@@ -24,6 +24,9 @@ def setLeaf : NatTree → Nat → Nat → NatTree
 def flipByte (t : NatTree) (o : Nat) : NatTree :=
   setLeaf t (o / 1024) (Nat.xor (t.get (o / 1024)) (2 ^ (8 * (o % 1024))))
 
+/-- The context of a file (`ProverAsm.Runtime.X64.Ctx`) with that byte changed. -/
+def flipC (C : ProverAsm.Runtime.X64.Ctx) (o : Nat) : ProverAsm.Runtime.X64.Ctx := { C with t := flipByte C.t o }
+
 end
 
 end ProverAsm.P02CertSrc

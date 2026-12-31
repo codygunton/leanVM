@@ -181,6 +181,8 @@ class Cert:
         c.stops()
         c.closed(bl_=c.bl,cuts=cuts,E=c.imgE)
         c.parse_part()
+        c.names_part()
+        c.first_part()
         if ROW8: c.code_all()
     def last(c): return f'lastOk S A {c.end[0]} {c.end[1]} ('+' + ('.join(str(c.at[n][4]) for n,_ in c.bl)+')'*len(c.bl)
     def whole(c):
@@ -291,12 +293,17 @@ class Cert:
         m.t.append('\n/-- All blocks of the layout, one after the other. -/\n'+wrap(f'theorem whole : {c.whole()} :=')+'\n  '+wrap('whole_of '+' '.join(f'part{x}_ok' for x in n)+' last_ok')+'\n')
         da=[x for x in n if x[0]!='F']
         m.t.append(f'''
+/-- **The objects of the images are at their places in the layout**: alignments, `TABLES` not at the address 0, the read-only objects off the writable statics, the vtables, the GOT slots and the
+thread-locals apart (`linkedOk`, main's check of the linked addresses). -/
+theorem linked : linkedOk (dataSecs (specOf fs ts) (layOf fs ts) Xs) proveImageAll execOnly = true :=
+  {wrapt('linked_of '+' '.join(f'rows{x}_ok' for x in da)+' '+' '.join(x+'_ok' for x,_ in LINK))}
+
 /-- **The layout**: `structuralOkExt`, `proverLayoutOk` and the checker's table of labels. -/
 theorem layout : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true ∧ proverLayoutOk (specOf fs ts) (layOf fs ts) Xs = true ∧
     ((layOf fs ts).labelTable (specOf fs ts)).all (fun e ↦ layoutAddr (specOf fs ts) (layOf fs ts) Xs e.1 == some e.2) = true := by
   obtain ⟨h, hl⟩ := whole
   refine ⟨structural_of_parts h hl, proverLayoutOk_of_parts functions_ok ?_, labelTable_ok h hl positive⟩
-  exact {wrapt('linked_of '+' '.join(f'rows{x}_ok' for x in da)+' '+' '.join(x+'_ok' for x,_ in LINK))}
+  exact linked
 
 /-- The layout's addresses are the look-up in the tree. -/
 theorem address (l : Kraken.Label) : layoutAddr (specOf fs ts) (layOf fs ts) Xs l = lk (labelKey l) := by
@@ -327,7 +334,7 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
   refine ⟨?_, ?_, fun bs h2 h3 h4 ↦ verify_tables h2 h h3 (Bool.and_eq_true_iff.mp (relocsK_ok h hr)).2 h4 (structural_tables h1 hl) cut⟩
 ''')
         for p,l in E: m.t.append('  · exact '+wrapt(f'Img.{p}image_of '+' '.join('Img.'+x for x in l)+' h address hr')+'\n')
-        m.t.append('\n#guard_axioms layout\n#guard_axioms address\n#guard_axioms stops\n#guard_axioms file\n')
+        m.t.append('\n#guard_axioms layout\n#guard_axioms linked\n#guard_axioms address\n#guard_axioms stops\n#guard_axioms file\n')
         # no shard is left out
         text=' '.join(x.text() for x in c.mods if x.name in(G+'Closed',G+'JoinCut')); words=set(layout.re.findall(r"[\w.]+",text))
         left=[t for t in used if t not in words and t.replace('Wave.L.','') not in words and not (t.startswith('TabP.rest') and t[5:] in words)]
@@ -432,7 +439,7 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         m.t.append('\n/-- The first byte of the stretch before the pair changed: the stretch is refused. -/\n'+wrap(f'theorem stretch_byte : ¬ ({flip(rq["lhs"],rq["q"])} = {rq["rhs"]}) := by')+'\n  decide +kernel\n')
         m.t.append('\n#guard_axioms function_byte\n#guard_axioms function_address_table\n#guard_axioms pair_good\n#guard_axioms pair_byte\n#guard_axioms pair_zero\n#guard_axioms stretch_byte\n')
         # the layout, the tables and the images
-        c.rf=Mod(G+'Refused',[G+x for x in('File','Look','Tables','Objects','Rows','Trees','Links')]+[R+'TablesFast',R+'LinkedFast','ProverAsm.Witness.ImageSplit','ProverAsm.Contract.Prove.ImageListsAll','ProverAsm.P02CertSrc.Control'],'Refused','controls of the layout, the tables and the images: each changed literal is refused',' Wave.L ProverAsm.P02CertSrc')
+        c.rf=Mod(G+'Refused',[G+x for x in('File','Look','Tables','Objects','Rows','Trees','Links')]+[R+'TablesFast',R+'LinkedFast','ProverAsm.Witness.ImageSplit','ProverAsm.Contract.Prove.ImageListsAll','ProverAsm.P02CertSrc.Control','ProverAsm.P02CertSrc.FirstPart',G+'ParseLit'],'Refused','controls of the layout, the tables and the images: each changed literal is refused',' Wave.L ProverAsm.P02CertSrc ProverAsm.Runtime.X64.ParseFast')
         c.add(c.rf); m=c.rf
         t0=X.ts[0]; hx=t0.hex; bad=('%02x'%(int(hx[:2],16)^1))+hx[2:]
         m.t.append('\n/-- The first cut table, its first byte changed. -/\n'+wrap(f'theorem table_byte : cutK S.C (({S(t0.names[0])}, {hexb(bad)}), {N(t0.va)}) = false := by')+'\n  decide +kernel\n')
@@ -442,7 +449,15 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         m.t.append('\n/-- The numbers of a block of objects, each address one too large. -/\n'+wrap('theorem row_address : rowsOk Y8 (RY8.map fun r ↦ { r with va := r.va + 1 }) = false := by')+'\n  decide +kernel\n')
         m.t.append('\n/-- A block of sections, one place too far in the tree. -/\n'+wrap(f'theorem block_place : shardOk S A Y8 {N(i+1)} {N(i2+1)} {N(j)} {N(j2)} {N(d)} = false := by')+'\n  decide +kernel\n')
         m.t.append('\n/-- The loaded segments twice: they overlap. -/\ntheorem segments_twice : relocsK ((S.ph ++ S.ph).filter fun p ↦ p.pType == PT_LOAD) S.C = false := by\n  decide +kernel\n')
-        m.t.append('\n#guard_axioms table_byte\n#guard_axioms image_byte\n#guard_axioms row_address\n#guard_axioms block_place\n#guard_axioms segments_twice\n')
+        # the names and the first values
+        e0=X.fs[0].labels[0] if False else None
+        lab=X.fs[0].names[0]; ad=c.adr[lab]
+        m.t.append('\n/-- The first function\'s label at an address one too large: the file does not bind it there. -/\n'+wrap(f'theorem name_address : bindK S.C S.N {N(key(lab))} {N(ad+1)} = false := by')+'\n  decide +kernel\n')
+        m.t.append('\n/-- The same label at its address is bound. -/\n'+wrap(f'theorem name_good : bindK S.C S.N {N(key(lab))} {N(ad)} = true := by')+'\n  decide +kernel\n')
+        on=c.L['P.onc'][0]; sa=c.adr[on[0]]+int(on[1]); po=next(p['off']+sa-p['va'] for p in c.f.ph if p['type']==1 and p['va']<=sa<p['va']+p['filesz'])
+        k=c.parse_tls
+        m.t.append('\n/-- The first byte of a `Once` word changed (it must be 3, `Complete`): the first values are refused. -/\n'+wrap(f'theorem once_byte : valuesK (staticWordK (flipC S.C {N(po)}) S.ph lk proveImageAll) (cellWordK (flipC S.C {N(po)}) S.ph lk {k} proveImageAll) proveImageAll = false := by')+'\n  decide +kernel\n')
+        m.t.append('\n#guard_axioms table_byte\n#guard_axioms image_byte\n#guard_axioms row_address\n#guard_axioms block_place\n#guard_axioms segments_twice\n#guard_axioms name_address\n#guard_axioms name_good\n#guard_axioms once_byte\n')
     def parse_part(c):
         """The parser's part: what the bridge's parser reads of the file (`ParseData.lean`), as literals, and the kernel's test that the parser accepts the tree and returns them."""
         rows={}
@@ -483,9 +498,87 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         mc.t.append('\n/-- The program headers of the layout\'s file lemma are the parser\'s. -/\ntheorem ph_eq : ph = W.ph := by\n  kernel_rfl\n')
         mc.t.append('\n/-- **The bridge\'s parser accepts the file that the tree stands for, and the literals `S.C`, `W`, `N` stand for its result.** The file is the tree\'s bytes: that the tree is `wave0.elf` is the generator\'s check, not a theorem. -/\n'
           +wrap('theorem whole : ∃ f, NativeRustc.Binary.Elf64.parse (ProverAsm.Runtime.X64.img C.t C.n) = .ok f ∧ NameTab f C N ∧ f.phdrs = W.ph ∧ f.ehdr = W.eh :=')+'\n  parse_fast W pHead pSym pDsym pRelD pRelP pDyn pTab pFrame pList pImps\n\n#guard_axioms whole\n')
+    def names_part(c):
+        """The names: each label of the layout is bound by the file (`bindK` along the tree of labels), the cells of the thread-locals, and each label in an operand has an address."""
+        X=c.X; n=c.end[1]; NS='ProverAsm.P02CertSrc.'
+        def awalk(T,part=511):
+            ps=[]
+            def go(t):
+                if t is None: return 'rfl'
+                if size(t)<=7 or size(t)>part: return f'(allT_node by_test {go(t[3])} {go(t[4])})'
+                ps.append((f'A_{len(ps)}',t)); return f'h{len(ps)-1}'
+            return go(T),ps
+        pf,ps=awalk(X.A)
+        bm=[]
+        for g in range(0,len(ps),6):
+            m=c.add(Mod(G+f'NameBind{g//6}',[G+'Trees',G+'ParseLit',NS+'NamesFast','ProverAsm.Heavy'],'S','the labels in a part of the tree are bound by the file',' Wave.L ProverAsm.Runtime.X64.ParseFast'))
+            for nm,_ in ps[g:g+6]: m.t.append(f'\ntheorem bind_{nm} : allT (bindK C N) {n} {nm} = true := by\n  decide +kernel\n')
+            bm.append((m.name,[nm for nm,_ in ps[g:g+6]]))
+        fb=[nn for nn,_ in c.bl if nn[0]=='F']; rm=[]
+        for g in range(0,len(fb),8):
+            m=c.add(Mod(G+f'NameRefs{g//8}',[G+'Code',G+'Trees',NS+'NamesPart','ProverAsm.Heavy'],'Wave.L','each label in an operand of some functions has an address',' '+NS.rstrip('.')))
+            for nm in fb[g:g+8]: m.t.append(f'\ntheorem refs_{nm} : RefsT A {n} ({nm}.map fnSec) = true := by\n  decide +kernel\n')
+            rm.append(m.name)
+        m=c.add(Mod(G+'NameRefsX',[G+'Code',G+'Objects',G+'Tables',G+'Trees',NS+'NamesPart','ProverAsm.Heavy'],'Wave.L','no table and no further section has a label in an operand but the stub\'s',' '+NS.rstrip('.')))
+        m.t.append(f'\ntheorem refs_rest : RefsT A {n} (ts.map tabSec ++ Xs) = true := by\n  decide +kernel\n')
+        cs=[(key(e[0]),int(e[1])) for e in c.L['P.loc']]
+        m=c.add(Mod(G+'Names',[G+'Closed',G+'ParseLit']+[b for b,_ in bm]+rm+[G+'NameRefsX',NS+'NamesPart','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the names**: each label of the layout is bound by the file',' Wave.L '+NS.rstrip('.')+' ProverAsm.Runtime.X64.ParseFast'))
+        m.t.append('\nlocal macro "by_test" : term => `(by decide +kernel)\n')
+        hs=' '.join(f'(h{i} : allT (bindK S.C S.N) {n} {nm} = true)' for i,(nm,_) in enumerate(ps))
+        m.t.append('\n'+wrap(f'theorem bind_of {hs} : allT (bindK S.C S.N) {n} A = true :=')+'\n  '+wrapt(pf)+'\n')
+        m.t.append('\n'+wrap('theorem bind_all : allT (bindK S.C S.N) '+str(n)+' A = true :=')+'\n  bind_of '+' '.join(f'S.bind_{nm}' for nm,_ in ps)+'\n')
+        fnm=' '.join(f'refs_{x}' for x in fb)
+        e=f'refs_{fb[-1]}'
+        for x in reversed(fb[:-1]): e=f'(RefsT.append refs_{x} {e})'
+        m.t.append('\n'+wrap(f'theorem refs_fns : RefsT A {n} (fs.map fnSec) = true := by')+'\n  simp only [fs, List.map_append]\n  exact '+wrapt(e)+'\n')
+        m.t.append(f'\ntheorem refs_all : RefsT A {n} (fs.map fnSec ++ (ts.map tabSec ++ Xs)) = true :=\n  RefsT.append refs_fns refs_rest\n')
+        m.t.append('\ntheorem locals_eq : proveImageAll.locals = '+ls(f'({N(k)}, {N(z)})' for k,z in cs)+'.map (fun c ↦ (strK c.1, c.2)) := by\n  kernel_rfl\n')
+        m.t.append('\ntheorem locals_ok : '+ls(f'({N(k)}, {N(z)})' for k,z in cs)+f'.all (cellK S.N) = true := by\n  decide +kernel\n')
+        m.t.append(f'''
+theorem count_eq : A.count = {n} := by
+  decide +kernel
+
+/-- **Each label of the layout is bound by the file, the thread-locals have cells, and each label in an operand has an address**: `namesOk`, with no library. -/
+theorem names {{f : File}} (h : NameTab f S.C S.N) :
+    namesOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) ((layOf fs ts).rawSectionsExt (specOf fs ts) Xs) [] = true := by
+  have hb := bind_all
+  rw [← count_eq] at hb
+  have hr := refs_all
+  rw [← count_eq] at hr
+  exact names_of_parts h Cert.whole.1 Cert.whole.2 locals_eq locals_ok hb hr
+
+#guard_axioms names
+''')
+    def first_part(c):
+        """The first values of the statics and thread-locals, the 16 bytes of each `tls_index`, and the places below `top` (`proverFirstOk`)."""
+        L=c.L; NS='ProverAsm.P02CertSrc.'
+        top=max(p['va']+p['memsz'] for p in c.f.ph if p['type']==1); k=c.parse_tls
+        rows=[]
+        for p in 'PE':
+            for e in L.get(f'{p}.tab',[]): rows.append((key(e[0]),0,int(e[1])))
+            for e in L.get(f'{p}.par',[]): rows.append((key(e[0]),int(e[1]),int(e[2])))
+            for e in L.get(f'{p}.slo',[]): rows.append((key(e[0]),int(e[1]),8))
+            for e in L.get(f'{p}.jum',[]): rows.append((key(e[0]),0,4*(len(e)-1)))
+            for e in L.get(f'{p}.rea',[]): rows.append((key(e[0]),0,int(e[1])))
+        m=c.add(Mod(G+'First',[G+'Closed',G+'ParseLit',G+'Look',NS+'FirstPart','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the first values**: the statics, the thread-locals and the places below `top`',' Wave.L '+NS.rstrip('.')))
+        m.d('rows','List (Nat × Nat × Nat)',ls(f'({N(a)}, {N(b)}, {N(z)})' for a,b,z in rows))
+        m.t.append('\ntheorem rows_eq : roRg proveImageAll ++ roRg execOnly = rows.map (fun r ↦ (strK r.1, r.2)) := by\n  kernel_rfl\n')
+        m.test('tops',f'rows.all (topK lk {N(top)})'); m.test('places',f'placesK lk {k} {k} {N(top)} proveImageAll')
+        m.test('values',f'valuesK (staticWordK S.C S.ph lk proveImageAll) (cellWordK S.C S.ph lk {k} proveImageAll) proveImageAll')
+        m.test('statics','proveImageAll.statics.all (staticK S.C S.ph lk)')
+        m.test('cells',f'(proveImageAll.locals.all fun s ↦ (cellWordK S.C S.ph lk {k} proveImageAll s.1 0 s.2).isSome)')
+        m.test('index','indexK S.C lk proveImageAll')
+        m.t.append(f'''
+/-- **The file\'s first values** (`FirstState`), the 16 bytes of each `tls_index` and the places below `top`: `proverFirstOk` of main, for the thread\'s block of {k} bytes. -/
+theorem first {{bs : ByteArray}} {{f : File}} (h : NameTab f S.C S.N) (hf : NativeRustc.Binary.Elf64.parse bs = .ok f) (hp : f.phdrs = S.ph) :
+    proverFirstOk (specOf fs ts) (layOf fs ts) Xs bs {k} {k} {N(top)} = true :=
+  first_of_parts h hf hp (funext fun l ↦ Cert.address l) (fun r hr ↦ rows_eq ▸ hr) tops places values statics cells index
+
+#guard_axioms first
+''')
     def end_mod(c):
         """The end statement: `LinkedFileFacts` for the bytes of the tree, from the parser's part and the certificate's."""
-        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
+        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
         m.t.append('''
 /-- **The linked file, by the kernel.** For the bytes `bs` of the tree `S.C` (the premise `hb`): the bridge\'s parser accepts them (the parser\'s part, proved from the literals), and the layout, the
 stop entries, the cut tables, the objects of both images and the code of every section are as `LinkedFileFacts` says.
@@ -493,7 +586,7 @@ stop entries, the cut tables, the objects of both images and the code of every s
 **`hb` is a premise.** That the tree is the linked test file `wave0.elf` is the generator\'s check of its sha256, not a theorem; and that this file is the one that ships is not said.
 `objdump`, `readelf` and Lean\'s own parser only propose literals; the kernel checks each of them against the tree. The library\'s addresses and what the library\'s functions do are not in this
 statement (see `ProverAsm.P02Cert.End` in the README). -/
-theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) : LinkedFileFacts bs fs ts Xs := by
+theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) : LinkedFileFacts bs fs ts Xs @K@ @TOP@ := by
   subst hb
   obtain ⟨f, hf, hN, hp, he⟩ := S.whole
   have hT := hN.toFileTab
@@ -508,16 +601,21 @@ theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
   have uniq : ∀ g, NativeRustc.Binary.Elf64.parse (ProverAsm.Runtime.X64.img S.C.t S.C.n) = .ok g → g = f :=
     fun g hg ↦ Except.ok.inj (hg.symm.trans hf)
   have hfile := Cert.file hT hph
-  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, Cert.layout, Cert.stops, hfile.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_⟩
+  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_⟩
   · obtain rfl := uniq g hg
     exact ⟨hN.dyn, hN.now, hN.loader⟩
+  · obtain rfl := uniq g hg
+    rw [hN.tls]
+    rfl
+  · obtain rfl := uniq g hg
+    exact Cert.names hN
   · obtain rfl := uniq g hg
     exact ⟨hfile.1, hfile.2.1⟩
   · obtain rfl := uniq g hg
     exact Code.code_all hT fun l ↦ Cert.address l
 
 #guard_axioms linked_file
-''')
+'''.replace('@K@',str(c.parse_tls)).replace('@TOP@',str(max(p['va']+p['memsz'] for p in c.f.ph if p['type']==1))))
     def pairs(c):
         """The thread-local pairs of the layout: 67 in the functions, none elsewhere, and each `leaq` has its `call` beside it (`pairsWhole`)."""
         n=sum(1 for s in c.X.fs for x in s.dirs if x[0]=='J')
@@ -602,7 +700,7 @@ def lean_run(name,pkg,*args):
 def make(elfp,asm,repo,pkg):
     pinned(elfp,asm,repo)
     lines,un,facts=data.lines(elfp,asm,repo); L=layout.lists(lean_run('Lists.lean',pkg)); f=elf.File(open(elfp,'rb').read())
-    X=layout.Layout(*layout.sections(lines,un,L,repo,asm),L); c=Cert(f,X,L); c.parse_text=lean_run('ParseData.lean',pkg,elfp); c.names=layout.re.findall(r'"([^"]+)"',layout.re.search(r'def stopEntries.*?\]\n',open(repo+'/formal/Bridge/ProverAsm/Statement/Runtime/Basic.lean').read(),layout.re.S)[0]); c.all(); return c
+    X=layout.Layout(*layout.sections(lines,un,L,repo,asm),L); c=Cert(f,X,L); c.parse_text=lean_run('ParseData.lean',pkg,elfp); c.parse_tls=[int(x) for x in [l for l in c.parse_text.splitlines() if l.startswith('tls ')][0].split()[1:]][1]; c.names=layout.re.findall(r'"([^"]+)"',layout.re.search(r'def stopEntries.*?\]\n',open(repo+'/formal/Bridge/ProverAsm/Statement/Runtime/Basic.lean').read(),layout.re.S)[0]); c.all(); return c
 
 if __name__=='__main__':
     import argparse
