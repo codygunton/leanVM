@@ -212,10 +212,34 @@ theorem realloc_call : CallAt "realloc" (fun a => RtPre (wrt 64) 64 sT a ∧ (re
   exact ⟨e.rtPre arg_rt, block_live, fun i hi => e.kept _ (arg_mapped (A := 0x100004D0) (n := 64) (by decide) i hi),
     by unfold NoWrap; decide, block_stack e, by decide, e.df⟩
 
-/-- **C12.17, `log10`**. -/
-theorem log10_call : CallAt "log10" (fun a => StackOk a 64) (NoEffectPost 64) := by
+/-- The vector registers before the call of `log10`: `1` in the low 64 bits of XMM0. -/
+def logZ : RegZmms := { ({} : RegZmms) with zmm0 := 1#512 }
+
+/-- The state before the call of `log10`: `mArg` with these. -/
+def mLog [End] : MachineData := { mArg 0 0 0 with zmms := logZ }
+
+theorem rtPre_zmms {rt : Runtime} {S : Nat} {σ : RtState} {m : MachineData} (z : RegZmms) (h : RtPre rt S σ m) :
+    RtPre rt S σ { m with zmms := z } := h
+
+theorem callData_zmms (m : MachineData) (z : RegZmms) (x : BitVec 64) : (callData { m with zmms := z } x).zmms = z := rfl
+
+/-- **C12.17, `log10`**, of a positive argument. -/
+theorem log10_call : CallAt "log10" (fun a => StackOk a 64 ∧ 0 < a.zmms.zmm0.toNat % 2 ^ 64 ∧ a.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧
+    (wrt 64).DataOk (scratchRet a 64) a.dmem) (NoEffectPost 64) := by
   obtain ⟨_⟩ := WarmProve.end_exists
-  exact call_at cj.log10 site_log10 (by decide) 0 0 0 fun k c e => e.stack arg_rt.1
+  obtain ⟨k, hd⟩ := site_log10
+  have hr : RtPre (wrt 64) (64 + 8) sT mLog := rtPre_zmms logZ (arg_rt (rdi := 0) (rsi := 0) (rdx := 0))
+  have hslot : SlotBound mLog "log10" := (hr.2.2.2.2.1.1 "log10" (by decide)).1
+  have hs : StackOk mLog 8 := ProverX64V3Clmul.Runtime.StackOk.mono hr.1 (by decide)
+  have hc := (edge_callData hd hslot hs).rtPre hr
+  have ha : step1 Host.exe ⟨mLog, Host.addrOf k⟩ (fun st ↦ st.data = callData mLog (Host.addrOf (k + 1)).toBitVec) :=
+    (got_enter hd hslot hs _).2 rfl
+  have hz : (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms.zmm0 = 1#512 := by
+    rw [show (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms = logZ from callData_zmms _ _ _]; rfl
+  have hP := And.intro hc.1 (And.intro (show 0 < (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms.zmm0.toNat % 2 ^ 64 by rw [hz, BitVec.toNat_one (by decide)]; decide)
+    (And.intro (show (callData mLog (Host.addrOf (k + 1)).toBitVec).zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 by rw [hz, BitVec.toNat_one (by decide)]; decide)
+      (show (wrt 64).DataOk _ _ from fun p b hp ↦ ⟨(hp _ _ hc.2.1).2, fun hw ↦ hc.2.2.2.1 p hw (hp _ _ hc.2.1).1⟩)))
+  exact ⟨k, _, _, hd, hslot, hs, ha, hP, (got_call cj.log10 hd hslot hs).2 _ ha hP⟩
 
 #guard_axioms memcpy_call
 #guard_axioms memset_call

@@ -298,7 +298,7 @@ theorem fixed_kit {q : BitVec 64} (h : (c : ProverX64V3Clmul.DispKit.DispCtx).X.
 theorem frameOk_of (he : Entry c) : ProverX64V3Clmul.DispKit.FrameOk K.kit c := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have := he.rsp16
-  refine ⟨hS, ?_, ?_, show 16 < 2016 by decide, ?_⟩
+  refine ⟨hS, ?_, ?_, show 24 ≤ 2016 by decide, ?_⟩
   · show c.lo.toNat + (c.S - 8) = c.base.toNat
     omega
   · show c.base.toNat + 2016 ≤ 2 ^ 64

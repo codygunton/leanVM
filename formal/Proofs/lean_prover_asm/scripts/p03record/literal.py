@@ -145,3 +145,19 @@ theorem slot_changed_not {{bs : ByteArray}} (hb : bs = img S.C.t S.C.n) {{run : 
 
 end {ns}
 """
+
+def library_module(n, digest):
+    """The C library of the recording at its addresses, less the load address: the instance of `LibAddrs`. Names that the loader bound to one function are labels of one section."""
+    q = lambda x: '"' + x + '"'; at = {}
+    for x, i, t in n['binds']: at.setdefault(n['libs'][i][1] + t - n['base'], []).append(x)
+    def lib(names):
+        o = []
+        for a, xs in sorted(at.items()):
+            xs = [x for x in sorted(xs) if x in names]
+            if xs: o.append(f"FlatSec.mk {N(a)} [{', '.join('.label ' + q(x) for x in xs)}, body] {ls(['0'] * len(xs) + ['1'])} 1")
+        return ',\n   '.join(o)
+    from image import die
+    import re
+    text = open(H + '/../../ProverAsm/P02Cert/Library.lean').read(); imps = re.findall(r'"([^"]+)"', text[text.index('def imports'):text.index('\n\n', text.index('def imports'))])
+    if (miss := [x for x in imps if x not in {b[0] for b in n['binds']}]): die(f'the recording has no function for the imports {miss}')
+    return open(H + '/library.lean.in').read().replace('@DIGEST@', digest).replace('@COUNT@', str(len(imps))).replace('@LIB@', lib(set(imps)))

@@ -309,7 +309,7 @@ theorem not_held {r : BitVec 64 × Nat} (hr : r ∈ callerRegions a m) (hq : InR
     · exact hP (.inl ⟨hT, .inl hx⟩)
     · exact hP (.inl ⟨hT, .inr (.inl hx)⟩)
     · by_cases h0 : 0 < i
-      · rw [((F.ready.live hT).2.2.2 i h0 hiT).2.2 ho] at hx
+      · rw [((F.ready.live hT).2.2.2 i h0 hiT).2.2.1 ho] at hx
         exact hP (.inr ⟨hT, .inl (.inl ⟨i, h0, hiT, .inl hx⟩)⟩)
       · obtain rfl : i = 0 := by omega
         exact ht hT ho hx
