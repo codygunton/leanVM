@@ -64,7 +64,7 @@ theorem fileCert : FileCert file S.C S.ph lk fs ts Xs where
   aligned := aligned_ok
 
 /-- The layout with the sections `lib` of a model library in a gap of it. -/
-theorem layout_lib {S' A' : KTree} {lib : List (FlatSec Instr ConstExpr)} {lo hi : Nat} (h : gapOk S A S' A' lib 282551 lo hi = true) :
+theorem layout_lib {S' A' : KTree} {lib : List (FlatSec Instr ConstExpr)} {lo hi : Nat} (h : gapOk S A S' A' lib 282781 lo hi = true) :
     (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true :=
   structural_gap _root_.Cert.whole.1 _root_.Cert.whole.2 h
 
