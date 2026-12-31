@@ -20,7 +20,7 @@ The places of the single functions are no premise: `ListPlaced` gives them, and 
 
 **Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, asks for a return or a stop entry: it excludes a request that does not return, so coverage of a real process is not established.
 
-**What is asked of the caller.** `ProgramCall`: the arguments, the `Program` in the layout, the shared memory, the image and the tables. `ProgramOf`, `Spelled`: the program in memory is the input's. `owned Lw`: the blocks that the witness's vectors own are live and apart. The stack `T`. No theorem gives this for a Rust caller, and it is not shown here that these premises hold together. That the pool is set up is a premise of the last two forms.
+**What is asked of the caller.** `ProgramCall`: the arguments, the `Program` in the layout, the shared memory, the image and the tables. `ProgramOf`, `Spelled`: the program in memory is the input's. `owned Lw`: the blocks that the witness's vectors own are live and apart. The stack `T`. No theorem gives this for a Rust caller. That they do not exclude each other: `caller_ends_together` (`CallerEndsTogether.lean`), on a model. That the pool is set up is a premise of the last two forms.
 
 **Not said**: what `ExecutorAtProgram` does not say; that a warm run calls neither setup. `AllocAbort` speaks of addresses of labels: that no other stop entry has such an address is not proved and not a premise here.
 
