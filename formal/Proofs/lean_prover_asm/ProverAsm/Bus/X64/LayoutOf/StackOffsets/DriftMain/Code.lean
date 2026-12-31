@@ -32,7 +32,7 @@ theorem driftsort_code_to {k kq kd k3 k4 km Sc Sm S : Nat} (hst : ∀ st, AllocS
     (h3 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure0.code k3)
     (h4 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code k4)
     (hm : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code km)
-    (hcpy : MemcpySpec Sc) (hSc : 1280 ≤ Sc) (hmal : MallocSpec rt Sm) (hfree : FreeSpec rt Sm)
+    (hcpy : MemcpySpec rt Sc) (hSc : 1280 ≤ Sc) (hmal : MallocSpec rt Sm) (hfree : FreeSpec rt Sm)
     (hSm : Sm + 4160 ≤ S) (hS : Sc + 22048 ≤ S) : DriftsortS Stp rt S :=
   driftsort_to hst hp hmal hfree hSm
     ((sorts_code_spec hq hd h3 h4 hm hcpy hSc).2.2 (S - 4160) (by omega)) (by omega)
@@ -47,7 +47,7 @@ theorem driftsort_code_spec {k kq kd k3 k4 km Sc Sm S : Nat}
     (h3 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure0.code k3)
     (h4 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code k4)
     (hm : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code km)
-    (hcpy : MemcpySpec Sc) (hSc : 1280 ≤ Sc) (hmal : MallocSpec rt Sm) (hfree : FreeSpec rt Sm)
+    (hcpy : MemcpySpec rt Sc) (hSc : 1280 ≤ Sc) (hmal : MallocSpec rt Sm) (hfree : FreeSpec rt Sm)
     (hSm : Sm + 4160 ≤ S) (hS : Sc + 22048 ≤ S) : DriftsortSpec rt S := by
   intro σ0 sizes xs sp c m0 hpre
   rw [entry_label hp]

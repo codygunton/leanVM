@@ -76,7 +76,7 @@ variable {rt : Runtime} {tb : BitVec 64} {off Sc S0 k0 k1 : Nat} {A : Attrs} {K 
 
 /-- **The turns of the thread loop at one entry of the closure**, a refused thread followed to a `RefusedEnd`. -/
 theorem spawnTurn_abort (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
-    (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) (hdr : RefusedDrops rt Sc) (hmsg : MessageHyps rt Sc tb e cst) {σ : RtState} {c : BitVec 64} {T : Nat} {m m1 : MachineData}
     (hE : StderrStart Sc σ tb m cst) (hk : OnceKept Sc σ c m m1) (h : ClosurePre rt Sc σ c (addrOf poolLabel) T m1)
     (hs : SpawnReady Sc σ c (addrOf poolLabel) tb m1) (p wp : BitVec 64) :
@@ -101,7 +101,7 @@ refused thread, or an end of a new thread's start. `hE`: the entry `m` has `stde
 theorem poolAbort_ends (hfew : ProcessorsFew s0) (hids : IdsLeft s0) (hattr : AttrsTaken s0) (hb : initStack Sc ≤ rt.budget)
     (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
-    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hdr : RefusedDrops rt Sc) (hmsg : MessageHyps rt Sc tb e cst) {σ : RtState} {T : Nat} {m : MachineData}
     (hm : PoolInitPre rt rt.budget σ T tb off m) (hE : StderrStart Sc σ tb m cst) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ (∃ σ' p wp, PoolInitPost rt rt.budget off σ T m st.data σ' p wp) ∧ st.data.df = false) ∨

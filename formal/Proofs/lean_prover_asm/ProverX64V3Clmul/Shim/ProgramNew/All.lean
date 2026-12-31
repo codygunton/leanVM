@@ -66,7 +66,7 @@ theorem program_new_to_all {k kg kc ku kf kd : Nat}
     (hpf : Placed ProverX64V3Clmul.Isa.RawVecInnerFinishGrow2.code kf)
     (hpd : Placed ProverX64V3Clmul.Isa.FieldKVec2.code kd)
     (hcal : CallocSpec rt Sc) (hmal : MallocSpec rt Sc) (hra : RustAllocSpec rt Sc)
-    (hfree : FreeSpec rt Sc) (hmc : MemcpySpec Sc) (hmm : MemmoveSpec Sc)
+    (hfree : FreeSpec rt Sc) (hmc : MemcpySpec rt Sc) (hmm : MemmoveSpec rt Sc)
     (hmalR : MallocSpec rt Sr) (hreR : ReallocSpec rt Sr)
     (hkh : KeccakHashSpec rt Sc) (hdrop : CompiledDropSpec rt Sc)
     (hmalD : MallocSpec rt Sm) (hfreeD : FreeSpec rt Sm) (hsort : Drift.DriftSpec rt Ss false)

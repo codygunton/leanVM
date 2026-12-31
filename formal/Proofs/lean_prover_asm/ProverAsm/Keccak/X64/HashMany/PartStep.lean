@@ -118,7 +118,7 @@ theorem allOf_retIs {c : Cut2} {d : MachineData} :
     | _ => trivial
 
 /-- A refuted leaf of a partial word's cut: its conditions do not hold. -/
-theorem pw_refuted (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem pw_refuted {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat} (hG : G < outLenN m0 / 128)
     {lf : Leaf} (hr : refutes pwAtom 0 lf = true) : ¬CondsOk (A.envAt k g st.data) lf.conds := by
   obtain ⟨h4, hwl⟩ := len_facts hpre hG
@@ -129,7 +129,7 @@ theorem pw_refuted (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64)
 
 /-- `out` at a leaf of a partial word's cut, its writes in the frame and the return address's
 slot. -/
-theorem out_kept (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem out_kept {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hArs : A.rs = pwRs)
     (h40 : g 40 = alignedBase m0) (h64 : g 64 = alignedBase m0 - BitVec.ofNat 64 8) {G : Nat}
     (hG : G < outLenN m0 / 128) {S' : SState} (hm : Match (A.envAt k g st.data) S' st'.data)
@@ -160,8 +160,8 @@ theorem writes_of_call {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
   exact hww
 
 /-- **A call of the partial word**, its walk's checks: its leaves refuted or at the call. -/
-theorem pw_call_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0) {A B : Cut2}
+theorem pw_call_step {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {j r : Nat} (hj : j < 4)
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat} (hb : PwBase m0 g st.data G)
     (hl : ∀ i < 4, g (94 + i) = g (200 + 4 * wordsN m0 + i))
@@ -198,8 +198,8 @@ theorem pw_call_step {tr : MachineState → (MachineState → Prop) → Prop} (h
 
 /-- **After lane `w`'s load**: to the padding's head when the tail has no partial word, else
 through the first call. -/
-theorem p1_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem p1_step {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) p1C (P1P m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) padC (PadP m0) g' st' ∧ NoNew m0 st'.data ∧
@@ -266,8 +266,8 @@ theorem p1_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : R
       (callOk2_of_callOkF hc) hargs (fun i _ => rfl) (fun h => absurd h (by decide)) hn) fun _ h => .inr h
 
 /-- **After call `j`** (1 to 3): to after call `j + 1`. -/
-theorem mc_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem mc_step {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     {j : Nat} (hj1 : 1 ≤ j) (hj : j < 4)
     (hA : At2 k m0 48 (Out S m0) (outH m0) (mcC j) (McP j m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
@@ -302,8 +302,8 @@ theorem mc_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : R
     rfl
 
 /-- **After the last call**: to the padding's head, the partial words XORed into the lanes. -/
-theorem mc4_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem mc4_step {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) (mcC 4) (McP 4 m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) padC (PadP m0) g' st' ∧ NoNew m0 st'.data ∧

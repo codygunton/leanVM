@@ -24,8 +24,8 @@ open NativeRustc NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.S
 /-- **The callees' contracts**, each with `Sc` bytes of stack. -/
 structure Callees [Host] (rt : Runtime) (Sc : Nat) : Prop where
   malloc : MallocSpec rt Sc
-  memcpy : MemcpySpec Sc
-  memset : MemsetSpec Sc
+  memcpy : MemcpySpec rt Sc
+  memset : MemsetSpec rt Sc
   free : FreeSpec rt Sc
 
 end

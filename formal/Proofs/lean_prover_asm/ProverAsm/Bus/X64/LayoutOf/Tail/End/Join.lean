@@ -49,8 +49,8 @@ structure CalL [Host] (Stp : MachineState → Prop) (rt : Runtime) (Sc : Nat) : 
   resV : ReserveAllocSpec rt Sc 8
   stk : StackTo Stp rt Sc
   sort : SortedTo Stp rt Sc
-  cpy : MemcpySpec Sc
-  mov : MemmoveSpec Sc
+  cpy : MemcpySpec rt Sc
+  mov : MemmoveSpec rt Sc
   dropM : DropMapTo Stp rt Sc
   cal : CallocSpec rt Sc
   dropTs : DropTablesTo Stp rt Sc

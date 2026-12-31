@@ -29,7 +29,7 @@ variable [Host] {S0 : Nat} {rt : Runtime} {S Ss : Nat} {σ0 : RtState} {T : Nat}
 /-- **What `commit_keeping`'s proof leaves open** (`KeepOpen`), from the same premises, with the sink's read-only memory
 from the loaded image (`ImageSource`). `CommitPre` does not give it. -/
 theorem keepOpen_image (hk : Absorb.CodePlaced Absorb.absorbCode)
-    (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc : MemcpySpec S0) (hb : rt.budget ≤ S0)
+    (hcal : CallocSpec rt S0) (hms : MemsetSpec rt S0) (hmc : MemcpySpec rt S0) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     (hI : ImageSource S σ0 T cell sc m0) :
     KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0 :=
@@ -57,9 +57,9 @@ theorem keep_spec_placed (hk : Absorb.CodePlaced Absorb.absorbCode)
     (hSn : Sn + 8 ≤ S) (hnew : ∀ nl, NewSpecAt rt rt True Sn 4 nl) (hSd : Sd + 8 ≤ S)
     (hstd : ∀ dim, StandardSpecAt rt rt True Sd dim)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx 4 E)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx 4 E)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off)
-    (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc0 : MemcpySpec S0) (hb : rt.budget ≤ S0)
+    (hcal : CallocSpec rt S0) (hms : MemsetSpec rt S0) (hmc0 : MemcpySpec rt S0) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) :
     ∀ σ0 T pool wp (sc : Scratches) msg, sc.tbs 0 = tb → sc.off = off →
       FragmentOrStop (Host.addrOf (k + 3267)) (Host.addrOf (k + 3673))

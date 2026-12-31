@@ -73,7 +73,7 @@ structure MountLibc [Host] {rt : Runtime} (R : Retries rt) (M : MountInfo rt) (S
   close : CloseSpec rt S
   malloc : MallocSpec rt S
   free : FreeSpec rt S
-  memcpy : MemcpySpec S
+  memcpy : MemcpySpec rt S
   bcmp : BcmpSpec S
   df : DfKept
 

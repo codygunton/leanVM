@@ -85,7 +85,7 @@ theorem rustMinStackAbsent_outer (B S0 : Nat) : ∃ kg, NativeRustcX64.Placed Pr
 
 /-- **C12.18: the premises of `spawnBranchSource` on the host and the library hold together.** The library makes no thread, and a new thread's start would be refused at once. -/
 theorem spawnBranchSource_outer (off : Nat) : ∃ (k Sc S0 Sw lib : Nat), LoopPlaced k ∧ SpawnExternal (wrt 4096) Sc S0 off refAttrs noKeys Sw lib StartRefused ∧
-    S0 + 400 ≤ Sc ∧ 416 ≤ Sc ∧ MallocSpec (wrt 4096) S0 ∧ ReallocSpec (wrt 4096) S0 ∧ MemcpySpec S0 ∧ CxaThreadAtexitSpec (wrt 4096) S0 ∧ CxaThreadAtexitLinked := by
+    S0 + 400 ≤ Sc ∧ 416 ≤ Sc ∧ MallocSpec (wrt 4096) S0 ∧ ReallocSpec (wrt 4096) S0 ∧ MemcpySpec (wrt 4096) S0 ∧ CxaThreadAtexitSpec (wrt 4096) S0 ∧ CxaThreadAtexitLinked := by
   obtain ⟨Sc, S0, _, _, k, Sw, lib, h⟩ := poolLibrary (B := 4096) (by decide) (by decide)
   have h := h off
   exact ⟨k, Sc, S0, Sw, lib, h.loop, h.spawn, h.stack, h.stack', h.malloc, h.realloc, h.memcpy, h.cxa, hostFactsS.cxa⟩

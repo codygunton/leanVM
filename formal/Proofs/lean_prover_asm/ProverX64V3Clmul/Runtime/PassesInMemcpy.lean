@@ -71,7 +71,7 @@ private theorem jump_step [Host] {l l' : Label} {k : Nat} (hp : Placed (jumpFn l
   simp only [jmpI, Instr.interp, Kraken.X64.Operation.interp, RelRegOrMem.interp, ConstExpr.interp!, AllIn, Int64.ofBitVec_toBitVec, ht]
 
 /-- **`memcpy` can meet its contract and pass the label of another function** (see the module's docstring). -/
-public theorem memcpySpec_passes : ∃ H : Host, (∀ S, @MemcpySpec H S) ∧ ∃ m, MemcpyPre m ∧ StackOk m 16 ∧ m.df = false ∧
+public theorem memcpySpec_passes {rt : Runtime} : ∃ H : Host, (∀ S, @MemcpySpec H rt S) ∧ ∃ m, MemcpyPre m ∧ StackOk m 16 ∧ m.df = false ∧
     ∀ t, @Trace H t → t 0 = ⟨m, Kraken.label! "memcpy"⟩ → (t 1).pc = Kraken.label! ProverX64V3Clmul.Prove.CpuProveExecution.entryLabel := by
   let _ : Host := passHost
   obtain ⟨k, hk⟩ := pass_placed (i := 0) (by decide)

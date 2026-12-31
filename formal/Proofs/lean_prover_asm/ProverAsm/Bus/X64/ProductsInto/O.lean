@@ -36,7 +36,7 @@ section
 variable [Host] {k S Sm : Nat} {cur : List E} {m0 : MachineData}
 
 /-- The transpose's bytes at the call. -/
-theorem tr_at (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64} {st st1 : MachineState}
+theorem tr_at {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g st)
     (hm : Match (o.envAt k g st.data) wO.S0 st1.data) :
     BytesAt st1.data.dmem (g 20 + BitVec.ofNat 64 448) (trBytes cur (g 22).toNat) := by
@@ -64,7 +64,7 @@ theorem tr_at (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {g : Nat → B
   rfl
 
 /-- **The vertical loop's head**: the transpose, then `memcpy`, to `mc`. -/
-theorem o_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) (hcpy : MemcpySpec Sm)
+theorem o_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) (hcpy : MemcpySpec rt Sm)
     (hSm : Sm + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g st) :
     Eventually (step1 Host.exe)

@@ -111,10 +111,10 @@ structure ColdLibs [Host] (rt : Runtime) (S Sr Sd S2 Sm Si : Nat) (tb : BitVec 6
   realloc : ReallocSpec rt Sr
   aligned : PosixMemalignSpec rt Sr
   free : FreeSpec rt Sr
-  memset : MemsetSpec Sr
-  memcpy : MemcpySpec Sr
-  memcpyM : MemcpySpec Sm
-  mem : MemSpecs rt.budget
+  memset : MemsetSpec rt Sr
+  memcpy : MemcpySpec rt Sr
+  memcpyM : MemcpySpec rt Sm
+  mem : MemSpecs rt rt.budget
   tls : TlsGetAddrSpec rt Sr tb
   plt : PltJmp "__tls_get_addr"
   drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off
@@ -141,10 +141,10 @@ structure ColdLibsDf [Host] (rt : Runtime) (S Sr Sd S2 Sm Si : Nat) (tb : BitVec
   realloc : ReallocSpec rt Sr
   aligned : PosixMemalignSpec rt Sr
   free : FreeSpec rt Sr
-  memset : MemsetSpec Sr
-  memcpy : MemcpySpec Sr
-  memcpyM : MemcpySpec Sm
-  mem : MemSpecs rt.budget
+  memset : MemsetSpec rt Sr
+  memcpy : MemcpySpec rt Sr
+  memcpyM : MemcpySpec rt Sm
+  mem : MemSpecs rt rt.budget
   tls : TlsGetAddrSpec rt Sr tb
   plt : PltJmp "__tls_get_addr"
   drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off

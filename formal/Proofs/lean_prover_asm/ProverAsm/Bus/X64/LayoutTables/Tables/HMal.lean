@@ -47,7 +47,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
   {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **From `hMal`**: a null block ends at `handle_error`; a block gets `memset` of its first 312 bytes. -/
-theorem hMal_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
+theorem hMal_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 hMal (PMal rt σ0 m0) g st) :
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 hSet (PSet rt σ0 m0) g' st') st := by

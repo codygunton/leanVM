@@ -62,7 +62,7 @@ theorem cS_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) {Pc : MachineData → Prop}
     (hspec : SpecR tr (Kraken.label! leafHashSym) Pc (LeafHashPost Sl))
     (hargs : st.cut = 0 → ∀ m, HashArgs m0 0 (8 * xs.length) (rowsOf st.leaves.rowBytes xs).length
-      (np + BitVec.ofNat 64 (32 * first)) m → LeafHashPre Sl m → Pc m)
+      (np + BitVec.ofNat 64 (32 * first)) m → LeafHashPre rt Sl m → Pc m)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
@@ -215,7 +215,7 @@ theorem cS_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
 
 /-- `cS_stepR` in the plain step. -/
 theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl)
+    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec rt Sl)
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
@@ -225,7 +225,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
           (rtRel σ0.own) ∨
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c28
         (P28 rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
-  cS_stepR liftO_step1 hp h hS hSl (Pc := LeafHashPre Sl) hspec (fun _ _ _ hP => hP) hA0
+  cS_stepR liftO_step1 hp h hS hSl (Pc := LeafHashPre rt Sl) hspec (fun _ _ _ hP => hP) hA0
 
 end
 

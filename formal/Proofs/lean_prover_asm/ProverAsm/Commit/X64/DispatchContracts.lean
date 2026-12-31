@@ -52,7 +52,7 @@ structure TheoremsSw (placed : ∀ [Host], Prop) (F : FramesSw) (commitAt oodAt 
     (commitLoc : CommitLoc) (oodLoc : OodLoc) : Prop where
   twiddle : ∀ [Host], placed → TwiddleSpec
   standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → StandardSpec rt F.standard
-  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec F.runLayers
+  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec rt F.runLayers
   transform : ∀ [Host] rt tb cell, placed → RuntimeContracts rt F.rt F.workers tb cell F.scratchOff →
     TransformSpec rt F.transform F.sink cell tb F.scratchOff
   rows : ∀ [Host] rt tb cell, placed → RuntimeContracts rt F.rt F.workers tb cell F.scratchOff →

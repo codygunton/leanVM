@@ -210,7 +210,7 @@ theorem aNM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
   exact hp
 
 /-- **Name `j`'s `memcpy`**, from `aNB j` to `aNC j`: its block then holds the name's bytes. -/
-theorem aNB_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem aNB_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {j : Nat} (hj : j < 18) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (aNB j) (fun g d => AFacts rt σ0 m0 (rA j cbP) [(g 105, nameLen j)] g d ∧ True) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (aNC j) (fun g d =>
@@ -333,7 +333,7 @@ theorem aNC_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
 /-- **`KECCAK_HEAD`'s names from name `j`**, `n` of them left: to the `in_` loop's head `aF1 0`, the 18 names
 pushed, or a stop entry (a failed allocation). -/
 theorem names_from (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) {Sm : Nat}
-    (hcpy : MemcpySpec Sm) (hSm : Sm + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) :
+    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) :
     ∀ n j, 18 - j = n → j < 18 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtT k S σ0 m0 (aN j) (fun g d => AFacts rt σ0 m0 (rA j cbP) [] g d ∧ True) g st →
       Eventually (step1 Host.exe) (fun st' => Stp st' ∨

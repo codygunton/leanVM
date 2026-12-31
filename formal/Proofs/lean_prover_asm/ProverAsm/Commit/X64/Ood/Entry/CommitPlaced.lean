@@ -72,7 +72,7 @@ theorem commit_ood_placed {kN kK kS kI kG kF kD ka kv kx kg kh km kt kr ke kp kl
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hmsg : proveCommitLoc.msg m0 ≠ 0)
-    (hcal : CallocSpec rt S0) (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hSD : max S0 invStack + 6656 ≤ S)
+    (hcal : CallocSpec rt S0) (hmc : MemcpySpec rt S0) (hms : MemsetSpec rt S0) (hSD : max S0 invStack + 6656 ≤ S)
     (hSt : St + 8 ≤ S) (htr : TransformSpecOnce InHole rt St Ss cell tb off)
     (hopen : Keep.KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧

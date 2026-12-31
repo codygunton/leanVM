@@ -101,7 +101,7 @@ The statement covers this. It also takes the facts on `finish`'s memory (`FinPre
 def finish_to_append : Prop :=
   ∀ [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : BitVec 64 → Prop} {rs : BitVec 64}, NativeRustcX64.Placed Execute.SegmentsRun.code k →
     NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt → NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc → NativeRustcX64.DfKept →
-    ClaimDrains rt F.Sd F.cell F.off → 208 ≤ F.Sd → rt.budget ≤ F.Sd → ReserveSpecFor coreReserveSym 200 8 true rt F.Sr → MemcpySpec F.Sm →
+    ClaimDrains rt F.Sd F.cell F.off → 208 ≤ F.Sd → rt.budget ≤ F.Sd → ReserveSpecFor coreReserveSym 200 8 true rt F.Sr → MemcpySpec rt F.Sm →
     RustAllocSpec rt F.Sa → F.FinPre rt → F.FixPre sb → F.CntPre rs → F.SrcPcs → ∀ {st : MachineState}, st.pc = Host.addrOf (k + 3625) →
     reg st.data .rsp = F.R → st.data.df = false → st.data.dmem = F.d →
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧

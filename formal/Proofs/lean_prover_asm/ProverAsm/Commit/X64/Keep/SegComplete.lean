@@ -35,8 +35,8 @@ reaches the return, from the whole level's cuts (`6 ≤ j`) only, or the `lock x
 cut (`j ≤ 4`) with that group's ghosts; under any step relation that takes the steps within `complete`'s
 accesses and in which `hash_many_from_state_uninit` meets its contract. The nodes' bytes are any set `Nd` that holds
 the nodes of the one climb: the group's (`hN1`) or the whole level's (`hN7`). -/
-theorem to_xaddN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : LiftN c Nd tr) (hk : Placed code k) (hp : PreC c) (hHM : HashManyN c Nd tr) {j : Nat} (hj : j ≠ 5)
+theorem to_xaddN {rt : Runtime} {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k) (hp : PreC c) (hHM : HashManyN rt c Nd tr) {j : Nat} (hj : j ≠ 5)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st)
     (hN1 : ∀ g' d, c.P10 g' d → Keep g g' → j ≤ 4 →
       ∀ q, c.groupNd (g' 21).toNat (g' 22).toNat (g' 20).toNat

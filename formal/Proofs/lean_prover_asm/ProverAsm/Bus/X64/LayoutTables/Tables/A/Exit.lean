@@ -195,7 +195,7 @@ theorem exit_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 frame's 1176 (B's records `rB0`), or a stop entry (a failed allocation). The callees: `malloc` (`Sr` bytes of
 stack), `memcpy` (`Sm`), `format_inner` (`Sf`) and the names' chain's `size_hint`. -/
 theorem phaseA (hp : Placed code k) {Sm Sf : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S)
-    (hcpy : MemcpySpec Sm) (hSm : Sm + 2064 ≤ S) (hfmt : FormatTo Stp rt Sf) (hSf : Sf + 2064 ≤ S)
+    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 2064 ≤ S) (hfmt : FormatTo Stp rt Sf) (hSf : Sf + 2064 ≤ S)
     (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) :
     Eventually (step1 Host.exe)
       (fun st => Stp st ∨ ∃ g, AtT k S σ0 m0 bA (GFacts rt σ0 m0 0 rB0 []) g st) ⟨m0, Host.addrOf k⟩ := by

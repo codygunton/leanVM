@@ -58,8 +58,8 @@ theorem chunks_loopR {tr : MachineState → (MachineState → Prop) → Prop} (h
   have hrt := apre_rt h
   -- the accesses of `LeafHasher::hash` on a chunk
   have hcL : ∀ (kc len cnt : Nat) (m : MachineData), HashArgs m0 (kc * len) len cnt (frameAt m0 96) m →
-      (kc + 1) * len ≤ 8 * xs.length → cnt ≤ 256 → LeafHashPre Sl m →
-      LeafHashPre Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
+      (kc + 1) * len ≤ 8 * xs.length → cnt ≤ 256 → LeafHashPre rt Sl m →
+      LeafHashPre rt Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
         ∀ q, LeafHash.leafHashWr Sl m q → blockWr S m0 st np first xs q := by
     intro kc len cnt m ha hlen hcnt hP
     obtain ⟨hW, hR⟩ := chunk_sets (st := st) (np := np) (first := first) hrt hSl ha hlen hcnt

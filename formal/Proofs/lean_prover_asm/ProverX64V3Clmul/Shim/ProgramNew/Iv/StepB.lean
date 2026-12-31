@@ -75,7 +75,7 @@ theorem tag_bytes {g : Nat → BitVec 64} {st st1 : MachineState}
   interval_cases i <;> rfl
 
 /-- **`bk`'s step**: the tag stored, the stacked words copied after it (`memcpy`), at `mc`. -/
-theorem bk_mc (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hmc : MemcpySpec Sc)
+theorem bk_mc (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hmc : MemcpySpec rt Sc)
     (hS : Sc + fsz ≤ S) (hr : r.Ok rt S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S bk (PBk rt r) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S mc (PMc rt r) g' st') st := by

@@ -41,10 +41,10 @@ the block's sets, `blockRd` and `blockWr`. -/
 structure BlockCalls (tr : MachineState → (MachineState → Prop) → Prop) (S : Nat) (m0 : MachineData) (st : Builder)
     (np : BitVec 64) (first : Nat) (xs : List K) (Sl Sh Sm : Nat) : Prop where
   leaf : SpecR tr (Kraken.label! leafHashSym)
-    (fun m ↦ LeafHashPre Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
+    (fun m ↦ LeafHashPre rt Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
       ∀ q, LeafHash.leafHashWr Sl m q → blockWr S m0 st np first xs q) (LeafHashPost Sl)
   many : SpecR tr (Kraken.label! hashManySym)
-    (fun m ↦ HashManyPre Sh m ∧ (∀ q, hashManyRd Sh m q → blockRd S m0 st np first xs q) ∧
+    (fun m ↦ HashManyPre rt Sh m ∧ (∀ q, hashManyRd Sh m q → blockRd S m0 st np first xs q) ∧
       ∀ q, hashManyWr Sh m q → blockWr S m0 st np first xs q) (HashManyPost Sh)
   copy : SpecR tr (Kraken.label! "memcpy")
     (fun m ↦ MemcpyPre m ∧ StackOk m Sm ∧ m.df = false ∧
@@ -84,8 +84,8 @@ theorem cS_to_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hL
           (rtRel σ0.own)) s) s0 := by
   -- the accesses of `LeafHasher::hash`
   have hargs : ∀ m, HashArgs m0 0 (8 * xs.length) (rowsOf st.leaves.rowBytes xs).length
-      (np + BitVec.ofNat 64 (32 * first)) m → LeafHashPre Sl m →
-      LeafHashPre Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
+      (np + BitVec.ofNat 64 (32 * first)) m → LeafHashPre rt Sl m →
+      LeafHashPre rt Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
         ∀ q, LeafHash.leafHashWr Sl m q → blockWr S m0 st np first xs q := by
     intro m ⟨hrsp, hrdi, hrsi, hrdx, hrcx, hr8⟩ hP
     rw [BitVec.add_zero] at hrsi

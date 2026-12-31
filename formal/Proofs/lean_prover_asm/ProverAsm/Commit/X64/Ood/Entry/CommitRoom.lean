@@ -52,7 +52,7 @@ if the sizes of the start are not `Sized`. -/
 theorem commit_ood_room (hP : CodePlaced commitCode)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime} {Full : Prop}
     (hR : RoomsM R Full S0) (hw : ∀ r, Weaker (R r) rt) (hb : rt.budget ≤ S0) (hfit : ∀ r, (R r).budget ≤ S0)
-    (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hcal : CallocSpec rt S0) (htls : ∀ r, TlsGetAddrSpec (R r) S0 tb)
+    (hmc : MemcpySpec rt S0) (hms : MemsetSpec rt S0) (hcal : CallocSpec rt S0) (htls : ∀ r, TlsGetAddrSpec (R r) S0 tb)
     (hplt : PltJmp "__tls_get_addr")
     (hdr : ∀ r, ProverX64V3Clmul.Pool.MleEvalPar.MleDrain (R r) (claimStack S0) cell off) {t a : Nat}
     (htr : ∀ r, TransformTo (fun s => AtStop s ∧ Full ∧ AllocStop s) (R (t + r)) rt (R r) (transformStack S0)

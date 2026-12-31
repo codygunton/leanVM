@@ -48,7 +48,7 @@ structure PassLib [Host] (c : Ctx) : Prop where
   pre : EntryPre c
   layout : Layout c
   free : FreeSpec c.rt (c.S + walkFrame)
-  cpy : MemcpySpec (c.S + walkFrame)
+  cpy : MemcpySpec c.rt (c.S + walkFrame)
   drop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame)
   counts : DispatchCounts c
 

@@ -47,7 +47,7 @@ theorem sorts_code_spec {kq kd k3 k4 km Sc : Nat}
     (hd : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure05.code kd)
     (h3 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure0.code k3)
     (h4 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code k4)
-    (hm : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code km) (hcpy : MemcpySpec Sc)
+    (hm : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code km) (hcpy : MemcpySpec rt Sc)
     (hSc : 1280 ≤ Sc) :
     (∀ L S, Sc + 944 + 128 * L ≤ S → QuicksortS Stp rt S L) ∧ (∀ S, Sc + 816 ≤ S → DriftSortS Stp rt S true) ∧
       ∀ S, Sc + 17888 ≤ S → DriftSortS Stp rt S false :=

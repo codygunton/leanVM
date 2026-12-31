@@ -371,8 +371,8 @@ theorem inLim_of_regions {E E' : Env} {lim : List (Nat × Nat × Nat)} {a : BitV
 open LeanVM.Parameters LeanVM.Protocol.KeccakHash in
 /-- **The prologue**: from the entry, with `HashManyPre`, the machine reaches the cut after the
 prologue, the aligned frame's base its ghost 40. -/
-theorem prologue_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0) :
+theorem prologue_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0) :
     Eventually tr (fun st => ∃ g, At2 k m0 48 (Out S m0) noH frameC (Pf m0) g st ∧
       NoNew m0 st.data) ⟨m0, Host.addrOf k⟩ := by
   have hpre0 := hpre
@@ -590,8 +590,8 @@ theorem prologue_spec {tr : MachineState → (MachineState → Prop) → Prop} (
 
 /-- **The head**: from `frameC`, with `HashManyPre`, the first group's head, or the remainder's
 when there is no group. -/
-theorem head_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem head_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) noH frameC (Pf m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g' st' ∧ NoNew m0 st'.data) ∨

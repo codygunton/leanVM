@@ -194,7 +194,7 @@ theorem from58 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 (bufBlk p 
     .inl ⟨regV f.hm .rax (.lit 0), by rw [hdx], by rw [hdx]; exact hM.le⟩⟩)
 
 /-- **From `52`**: the bytes read are copied behind the `Vec`'s. -/
-theorem from52 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec Sl) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0)
+theorem from52 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt Sl) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0)
     (hS : 96 + Sl ≤ S) (hM : Md rt S σ0 v p cap len R m0 σ p1 cap1 st.data) (hn : (reg st.data .rbx).toNat ≠ 0)
     (hroom : len + (reg st.data .rbx).toNat ≤ cap1) (hpc : st.pc = Host.addrOf (k + 52)) :
     Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
@@ -272,7 +272,7 @@ theorem from52 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec Sl) (he : 
   exact hM.r15
 
 /-- **From `83`**: the `Vec` has no room for the bytes read, so it grows first. -/
-theorem from83 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec Sl) (hres : ReserveStdSpec rt Sr)
+theorem from83 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt Sl) (hres : ReserveStdSpec rt Sr)
     (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0) (hS : 96 + Sl ≤ S) (hSr : 96 + Sr ≤ S)
     (hM : Md rt S σ0 v p cap len R m0 σ p cap st.data) (hroom : cap < len + (reg st.data .rbx).toNat)
     (h32 : (reg st.data .rbx).toNat ≤ 32)
@@ -431,7 +431,7 @@ theorem entry (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 (bufBlk p c
 /-- **The read loop**, by the results that std may still repeat. -/
 theorem loop (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     {Rt : Retries rt} {e : BitVec 64} (hread : ReadAnySpec Rt Sl e) (herr : ErrnoLocationSpec rt Sl e)
-    (hcpy : MemcpySpec Sl) (hres : ReserveStdSpec rt Sr) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0)
+    (hcpy : MemcpySpec rt Sl) (hres : ReserveStdSpec rt Sr) (he : Ent rt S σ0 (bufBlk p cap) v [(fd, 4)] R m0)
     (hS : 96 + Sl ≤ S) (hSr : 96 + Sr ≤ S) : ∀ n σ (st : MachineState), Rt.Left σ st.data.dmem n →
       Lp rt S σ0 v p cap len fd R m0 8 σ st.data → st.pc = Host.addrOf (k + 17) →
       Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
@@ -545,7 +545,7 @@ end
 /-- **`small_probe_read::<&File>` meets its contract**, with 96 bytes of stack besides its calls'. -/
 theorem probe_spec [Host] {k ki : Nat} (hp : NativeRustcX64.Placed code k)
     (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {rt : Runtime} {S Sl Sr : Nat} {Rt : Retries rt}
-    {e : BitVec 64} (hread : ReadAnySpec Rt Sl e) (herr : ErrnoLocationSpec rt Sl e) (hcpy : MemcpySpec Sl)
+    {e : BitVec 64} (hread : ReadAnySpec Rt Sl e) (herr : ErrnoLocationSpec rt Sl e) (hcpy : MemcpySpec rt Sl)
     (hres : ReserveStdSpec rt Sr) (hS : 96 + Sl ≤ S) (hSr : 96 + Sr ≤ S) : ProbeRefSpec rt S := by
   intro σ0 p cap len m0 ⟨h1, h2, h3⟩
   obtain ⟨R, hR⟩ := h1.2.1

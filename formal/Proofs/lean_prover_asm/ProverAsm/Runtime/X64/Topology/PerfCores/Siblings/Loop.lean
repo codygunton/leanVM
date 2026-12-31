@@ -194,7 +194,7 @@ structure Calls [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop where
   read : ReadStrSpec rt S tb
   trim : TrimSpec trimParallelLabel rt S
   alloc : RustAllocSpec rt S
-  memcpy : MemcpySpec S
+  memcpy : MemcpySpec rt S
   hash : HashOneSpec S
   rehash : SetRehashSpec rt S
   bcmp : BcmpSpec S

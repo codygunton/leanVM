@@ -70,8 +70,8 @@ theorem liftO_framed {S : Nat} {m0 : MachineData} (hW : ∀ q, scratchRet m0 S q
     .done _ ⟨h1, fun q hq ↦ h2 q fun h ↦ hq (hW q h)⟩
 
 /-- **The callees of `absorb` before `complete`, from their contracts**, writing only the block's bytes. -/
-theorem blockCalls_framed {S Sl Sh Sm : Nat} {m0 : MachineData} {st : Builder} {np : BitVec 64} {first : Nat}
-    {xs : List K} (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm) :
+theorem blockCalls_framed {rt : Runtime} {S Sl Sh Sm : Nat} {m0 : MachineData} {st : Builder} {np : BitVec 64} {first : Nat}
+    {xs : List K} (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm) :
     Absorb.BlockCalls (Framed (blockWr S m0 st np first xs)) S m0 st np first xs Sl Sh Sm where
   leaf := framed_spec hleaf fun _ _ h hQ q hq ↦ hQ.2.1.1 q fun h' ↦ hq (h.2 q (h'.elim .inr fun h' ↦
     .inl (Absorb.scratchRet_of_scratch h')))
@@ -96,7 +96,7 @@ from the contracts of its callees. The run writes only the call's stack, the nod
 theorem cXs_to_ret {Sl Sh Sm Sc : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hcomp : Complete.CompleteRuns Sc 4)
-    (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm)
+    (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : Absorb.HashedOk st first xs)
     (hS : Absorb.fsz ≤ S) (hSl : leafHashStack Sl + Absorb.fsz ≤ S) (hSh : hashManyStack Sh + Absorb.fsz ≤ S)
     (hSm : Sm + Absorb.fsz ≤ S) (hSc : Sc + Absorb.fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
@@ -342,7 +342,7 @@ after the block's other steps, and `LoneInv` holds. -/
 theorem sinkAt2_call {ka Sl Sh Sm Sy : Nat}
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hcomp : Complete.CompleteRuns Sy 4)
-    (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm)
+    (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
@@ -517,7 +517,7 @@ theorem sink_call {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc k
     (hpa : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code ka)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (honce : OnceCallSpec rt' (Sc + Once.closureFrame)) (hcomp : Complete.CompleteRuns Sy 4)
-    (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm)
+    (hleaf : LeafHashSpec rt' Sl) (hhm : HashManySpec rt' Sh) (hmc : MemcpySpec rt' Sm)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))
@@ -615,7 +615,7 @@ theorem sinkSpec_call {kc ka ki kf Sl Sh Sm Sy : Nat}
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hpf : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kf)
     (honce : OnceCallSpec rt (Sc + Once.closureFrame)) (hcal : CallocSpec rt Sc) (hcomp : Complete.CompleteRuns Sy 4)
-    (hleaf : LeafHashSpec Sl) (hhm : HashManySpec Sh) (hmc : MemcpySpec Sm)
+    (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S) (hRI : ReadImage m0) {σp : RtState}
     {dp : MachineData} (hps : PinStart rt σ0 T pool wp cell 4 sc m0 pin σp dp) (hcx : KeepCtx cx T 4 m0 msg)
     (hfa : NoWrap a cx.G0 ∧ ∀ i < cx.G0, keepArena σ0 T sc 4 m0 pin (a + BitVec.ofNat 64 i))

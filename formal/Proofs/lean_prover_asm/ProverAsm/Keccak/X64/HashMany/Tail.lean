@@ -106,7 +106,7 @@ theorem to_tail {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {S
     (fresh2_none (by decide)) (fun q hq => by cases hq) hP
 
 /-- **From after the last whole block's 4-way Keccak-f to the tail's head.** -/
-theorem back_tail (hpre : HashManyPre S m0)
+theorem back_tail {rt : Runtime} (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st)
     (hm : Match (backC.envAt k g st.data) wBack.S0 st'.data)
     (hpc : st'.pc = Host.addrOf (k + tailC.i))
@@ -150,7 +150,7 @@ theorem back_tail (hpre : HashManyPre S m0)
       exact hl ⟨i, hi⟩ j hj
 
 /-- **From a group's head to the tail's head**, `len < 136`. -/
-theorem group_tail (hpre : HashManyPre S m0)
+theorem group_tail {rt : Runtime} (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g st)
     (hm : Match (groupC.envAt k g st.data) wGroup.S3 st'.data)
     (hpc : st'.pc = Host.addrOf (k + tailC.i)) (hlen : lenN m0 < 136) :
@@ -185,8 +185,8 @@ theorem group_tail (hpre : HashManyPre S m0)
 
 /-- **From a group's head**: to its first whole block, or to the tail's head when `len < 136`; the
 slice bounds checks hold (`pre_arith`). -/
-theorem group_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem group_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) groupC (GroupP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st' ∧ NoNew m0 st'.data ∧
@@ -257,8 +257,8 @@ theorem group_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR 
 
 /-- **From after the 4-way Keccak-f**: to the next whole block, or to the tail's head after the
 last. -/
-theorem back_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem back_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g' st' ∧ NoNew m0 st'.data ∧

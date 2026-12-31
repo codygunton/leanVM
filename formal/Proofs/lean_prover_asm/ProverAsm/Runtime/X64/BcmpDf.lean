@@ -31,10 +31,10 @@ def BcmpSpecDf [Host] (S : Nat) : Prop :=
 
 /-- **The contracts of the C library's memory functions**, with `B` bytes of stack. The contract of `bcmp` has the
 direction flag too, at its entry and at its return. -/
-structure MemSpecs [Host] (B : Nat) : Prop where
-  copy : MemcpySpec B
-  move : MemmoveSpec B
-  fill : MemsetSpec B
+structure MemSpecs [Host] (rt : Runtime) (B : Nat) : Prop where
+  copy : MemcpySpec rt B
+  move : MemmoveSpec rt B
+  fill : MemsetSpec rt B
   cmp : Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre B m ∧ m.df = false) fun m m' ↦ BcmpPost B m m' ∧ m'.df = false
 
 end
@@ -59,7 +59,7 @@ theorem BcmpSpecDf.of_kept (hk : DfKept) (h : BcmpSpec S) : BcmpSpecDf S := fun 
 
 /-- **The contracts of the four memory functions**, from the runtime's contracts and `bcmp`'s with the flag. -/
 theorem MemSpecs.of_contracts {rt : Runtime} {tb cell : BitVec 64} {off : Nat} (h : Contracts rt S tb cell off)
-    (hb : BcmpSpecDf S) : MemSpecs S :=
+    (hb : BcmpSpecDf S) : MemSpecs rt S :=
   ⟨h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, hb⟩
 
 /-- **A call of `bcmp` in a segment of a claim, as the run of its code**: `MemCallIn` has the flag clear at the entry

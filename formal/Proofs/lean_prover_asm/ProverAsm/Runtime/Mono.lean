@@ -156,15 +156,15 @@ theorem SpecOrStop.weaken {e : Int64} {P P' : MachineData → Prop}
     (hQ : ∀ m m', P' m → Q m m' → Q' m m') : SpecOrStop e P' Q' :=
   fun m hm => Eventually.mono (h m (hP m hm)) fun _ hs => hs.imp_left fun ⟨a, b, c⟩ => ⟨a, b, hQ _ _ hm c⟩
 
-theorem MemcpySpec.up (h : MemcpySpec S) (hle : S ≤ S') : MemcpySpec S' :=
+theorem MemcpySpec.up (h : MemcpySpec rt S) (hle : S ≤ S') : MemcpySpec rt S' :=
   Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, StackOk.down b hle, c⟩)
     fun _ _ hm ⟨u, d⟩ => ⟨UpToScratch.up hm.2.1 hle u, d⟩
 
-theorem MemsetSpec.up (h : MemsetSpec S) (hle : S ≤ S') : MemsetSpec S' :=
+theorem MemsetSpec.up (h : MemsetSpec rt S) (hle : S ≤ S') : MemsetSpec rt S' :=
   Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, StackOk.down b hle, c⟩)
     fun _ _ hm ⟨u, d⟩ => ⟨UpToScratch.up hm.2.1 hle u, d⟩
 
-theorem MemmoveSpec.up (h : MemmoveSpec S) (hle : S ≤ S') : MemmoveSpec S' :=
+theorem MemmoveSpec.up (h : MemmoveSpec rt S) (hle : S ≤ S') : MemmoveSpec rt S' :=
   Spec.weaken h (fun _ ⟨⟨a, r⟩, d⟩ => ⟨⟨StackOk.down a hle, r⟩, d⟩)
     fun _ _ hm ⟨u, d⟩ => ⟨UpToScratch.up hm.1.1 hle u, d⟩
 
@@ -322,7 +322,7 @@ theorem PoolInitSpec.up {tb : BitVec 64} {off : Nat} (h : PoolInitSpec rt S tb o
 `Once::call`'s holds at each budget above `S` from its instance at `S`. -/
 theorem contracts_up {tb cell : BitVec 64} {off : Nat} (h : Contracts rt S tb cell off)
     (hle : S ≤ S') :
-    MemcpySpec S' ∧ MemmoveSpec S' ∧ MemsetSpec S' ∧ BcmpSpec S' ∧
+    MemcpySpec rt S' ∧ MemmoveSpec rt S' ∧ MemsetSpec rt S' ∧ BcmpSpec S' ∧
       MallocSpec rt S' ∧ CallocSpec rt S' ∧ ReallocSpec rt S' ∧ PosixMemalignSpec rt S' ∧
       FreeSpec rt S' ∧
       FutexWakeSpec S' ∧ TlsGetAddrSpec rt S' tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec rt S' ∧

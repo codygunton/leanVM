@@ -239,8 +239,8 @@ theorem LX.Got.blk {i : Nat} (hW : X.W l vp cap) (h : X.Got i s I l st) :
     simp only [VecHdr.block, hcne, ↓reduceIte, List.mem_singleton]⟩)
 
 /-- **`memcpy`** (`2957` to `2965`): the item's list in the room past the entry's elements. -/
-theorem LX.Got.copy (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
-    (hcp : MemcpySpec (X.c.S + walkFrame)) (h : X.Got 2957 s I l st)
+theorem LX.Got.copy {rt : Runtime} (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
+    (hcp : MemcpySpec rt (X.c.S + walkFrame)) (h : X.Got 2957 s I l st)
     (k : ∀ st', X.Got 2965 s I l st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hI := h.inn
   have h0 := hI.lh.mask_ne h.le h.full
@@ -444,10 +444,10 @@ theorem LX.Hit.short (h : X.Hit s I st) {f : Nat → List Nat} (hf : X.MapOk f s
   rwa [← hf.1, linksOf_some hv] at hB
 
 /-- **An item of the segment's own**, from the probe (`2882`) to `2968`: its list appended to its key's links. -/
-theorem LX.item_walk (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
+theorem LX.item_walk {rt : Runtime} (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
     (hr : LinksRehashKept X.c.rt (X.c.S + walkFrame))
     (hrs : ReserveAlloc coreReserveSym 4 4 X.c.rt (X.c.S + walkFrame))
-    (hcp : MemcpySpec (X.c.S + walkFrame)) {f : Nat → List Nat} (hf : X.MapOk f s.mp)
+    (hcp : MemcpySpec rt (X.c.S + walkFrame)) {f : Nat → List Nat} (hf : X.MapOk f s.mp)
     (hB : (f X.key.toNat).length + l.length < 2 ^ 59) {F n pos stride : Nat}
     (h : X.Ml s F n pos stride st) (kS : ∀ st', AllocAbort st' → R st')
     (k : ∀ s' st', X.Dn (fun c ↦ if c = X.key.toNat then f c ++ l else f c) s' st' → R st') :

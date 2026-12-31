@@ -45,7 +45,7 @@ theorem qs_level {S L : Nat} (hp : Placed code k) (hcl : Callees rt S L) : QsSpe
 
 /-- **`quicksort`'s contract**, for every limit `L`, with `144 (L + 1) + N` bytes of stack. -/
 theorem qs_spec {km : Nat} (hp : Placed code k) (hpm : Placed ProverX64V3Clmul.Isa.FieldKClosure02.code km)
-    {M Sd N : Nat} (hcpy : MemcpySpec M) (hdr : DriftSpec rt Sd true) (hM : M ≤ N) (hSd : Sd ≤ N)
+    {M Sd N : Nat} (hcpy : MemcpySpec rt M) (hdr : DriftSpec rt Sd true) (hM : M ≤ N) (hSd : Sd ≤ N)
     (hN : 256 ≤ N) : ∀ L S, 144 * (L + 1) + N ≤ S → QsSpec rt S L := by
   have hF : F = 144 := rfl
   intro L

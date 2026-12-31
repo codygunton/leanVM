@@ -64,7 +64,7 @@ theorem WorkerStartSpec.mono (hE : ∀ st, E st → E' st) (h : WorkerStartSpec 
 
 /-- **A first call of `Once::call` whose closure returns is a run of the machine to the call's return.** -/
 theorem onceFirst_run {Rd Wr : BitVec 64 → Prop} {st : MachineState} {post : MachineState → Prop} (hon : ∀ S, OnceCallSpec rt S)
-    (hM : MemSpecs rt.budget) (hc : CallocSpec rt rt.budget) (h : OnceFirstIn Host.exe rt Rd Wr st post) :
+    (hM : MemSpecs rt rt.budget) (hc : CallocSpec rt rt.budget) (h : OnceFirstIn Host.exe rt Rd Wr st post) :
     Eventually (step1 Host.exe) post st := by
   obtain ⟨m, pc⟩ := st
   obtain ⟨S, σ, f, Rc, Wc, Q, rfl, ⟨-, hpre⟩, -, -, -, hcl, hpost⟩ := h

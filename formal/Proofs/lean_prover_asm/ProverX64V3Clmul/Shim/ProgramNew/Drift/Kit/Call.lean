@@ -527,7 +527,7 @@ slice or the scratch (`s` any address when `ys` is empty), apart, to the cut aft
 call may write the cut's born regions (`clim`, in the slice and the scratch). After it, `t` holds
 `ys`, and every other byte of the slice, the scratch and the frame is as at the call. -/
 theorem memcpy_at {Stp : MachineState → Prop} (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
-    (hcpy : MemcpySpec (S - F)) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+    (hcpy : MemcpySpec rt (S - F)) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
     (hA : At2 k m0 F (Out F σ S m0) (Hv m0) A (Pq F rt σ S m0 A Q) g st)
     (hcA : FrameCut F A) (hcB : FrameCut F B) (hdB : (0, 0, F) ∈ B.dirty) (hbd : B.bounds = [])

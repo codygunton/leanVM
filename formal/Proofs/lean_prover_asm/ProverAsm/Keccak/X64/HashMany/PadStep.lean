@@ -155,7 +155,7 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- An input of the group has `len` bytes. -/
-theorem inputJ_length (hpre : HashManyPre S m0) {G j : Nat} (hG : G < outLenN m0 / 128)
+theorem inputJ_length {rt : Runtime} (hpre : HashManyPre rt S m0) {G j : Nat} (hG : G < outLenN m0 / 128)
     (hj : j < 4) : (inputJ m0 G j).length = lenN m0 := by
   have ha := pre_arith hpre hG
   have hjL : j * lenN m0 ≤ 3 * lenN m0 := Nat.mul_le_mul_right _ (by omega)
@@ -167,7 +167,7 @@ theorem inputJ_length (hpre : HashManyPre S m0) {G j : Nat} (hG : G < outLenN m0
   omega
 
 /-- The entry's regions but the frame are apart from `out`. -/
-theorem entry_out_apart (hpre : HashManyPre S m0) {r : Nat} {b : BitVec 64} {sz : Nat} (hr : r ≠ 0)
+theorem entry_out_apart {rt : Runtime} (hpre : HashManyPre rt S m0) {r : Nat} {b : BitVec 64} {sz : Nat} (hr : r ≠ 0)
     (h : (entryC.regions (entryG m0 48 labsE))[r]? = some (b, sz)) :
     Apart (reg m0 .r8) (reg m0 .r9).toNat b sz := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hos, hat, hgot⟩ := hpre
@@ -247,7 +247,7 @@ theorem entry_region {c : Cut} {g' : Nat → BitVec 64} (hrs : ∀ r < 9, c.rs[r
 
 /-- **`n` bytes of `out` from `o`** (ghost `v`), a new region 11 at a cut of the frame and the
 return address's slot: the group's 128 bytes at the last block's loop, an input's digest. -/
-theorem fresh_out (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
+theorem fresh_out {rt : Runtime} (hpre : HashManyPre rt S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
     {B : Cut2} {v len : Nat} (hrs : B.rs = pwRs ++ [(v, len)]) (hborn : B.born = [10]) {g' : Nat → BitVec 64}
     (h17 : g' 17 + BitVec.ofNat 64 48 = rspOf m0) (h40 : g' 40 = alignedBase m0)
     (h64 : g' 64 = alignedBase m0 - BitVec.ofNat 64 8)
@@ -323,8 +323,8 @@ theorem fresh_out (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem
     omega
 
 /-- **From the padding's head to the last block's loop.** -/
-theorem pad_step {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem pad_step {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) padC (PadP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g' st' ∧ NoNew m0 st'.data ∧

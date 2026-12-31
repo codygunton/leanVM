@@ -86,7 +86,7 @@ theorem formatInner_specV {tr : Steps} [TakesV tr] {σ : RtState} {ps : List Fmt
 
 omit [View] in
 /-- **`format_inner` meets its contract** in the program's own run, with the stop `FStop`. -/
-theorem formatInner_specS (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec S0)
+theorem formatInner_specS (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0)
     (hS : S0 + 400 ≤ S) (hS' : 416 ≤ S) : FormatInnerSpecS (step1 Host.exe) rt S :=
   fun σ _ _ _ m hm ↦
     letI : View := ⟨fun _ ↦ True, fun _ ↦ True, fun _ ↦ True, fun _ ↦ True, fun _ _ ↦ trivial, fun _ _ ↦ trivial,
@@ -102,7 +102,7 @@ theorem formatInner_specS (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : Real
 omit [View] in
 /-- **`format_inner` stops only at a failed allocation**, for a template and a text of at most `2 ^ 60` bytes: a
 capacity overflow needs more. -/
-theorem formatInner_alloc (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec S0)
+theorem formatInner_alloc (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0)
     (hS : S0 + 400 ≤ S) (hS' : 416 ≤ S) (σ : RtState) (ps : List FmtPiece) (args : List FmtArg)
     (ts : List (List UInt8)) (h1 : (fmtTemplate ps).length ≤ 2 ^ 60) (h2 : (fmtText ps ts).length ≤ 2 ^ 60) :
     SpecOr (step1 Host.exe) AllocStop (Kraken.label! fmtInnerLabel) (FormatInnerPre rt S σ ps args ts)
@@ -112,7 +112,7 @@ theorem formatInner_alloc (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : Real
 
 omit [View] in
 /-- **`format_inner` meets its contract.** -/
-theorem formatInner_spec (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec S0)
+theorem formatInner_spec (hp : FmtPlaced) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0)
     (hS : S0 + 400 ≤ S) (hS' : 416 ≤ S) : FormatInnerSpec rt S :=
   fun σ ps args ts m hm ↦ (formatInner_specS hp hmal hre hmc hS hS' σ ps args ts m hm).monoR fun _ h ↦ h.imp_right (·.1)
 

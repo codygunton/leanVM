@@ -113,14 +113,14 @@ theorem execution_unwritten [CallShape] {Bs : HeapBlock → Prop} (K : HeadCode 
     · exact .inl (List.mem_append_right _ hg)
 
 /-- **From `cpu::prove`'s entry `m` to its return with unconstrained reads**, for the run `e` that `execute_once` gives (`hone`), if it has one. -/
-theorem publish_unwritten [CallShape] (K : HeadCode cd) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+theorem publish_unwritten [CallShape] {rt : Runtime} (K : HeadCode cd) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
     (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
-    (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hu : e.unconstrainedReads ≠ []) :
+    (hmc : MemcpySpec rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hu : e.unconstrainedReads ≠ []) :
     Eventually (step1 Host.exe) (fun st ↦ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   have hsh := A.shared

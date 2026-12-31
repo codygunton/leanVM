@@ -60,8 +60,8 @@ variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : Mac
 
 /-- **The last block's 4-way Keccak-f**: from `tlC`, the loop and the block after it; the group's
 128 bytes of `out` (ghost 33) then hold the first four lanes of `keccakF1600` of each state. -/
-theorem tl_loop {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem tl_loop {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st) :
     ∃ G, G < outLenN m0 / 128 ∧ GroupAt m0 g G ∧
       BytesAt st.data.dmem (reg m0 .r8) (groupsOut m0 G) ∧ Eventually tr (fun st' =>

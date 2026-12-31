@@ -183,9 +183,9 @@ end PreC
 /-- **A level of the climb**: from the loop head `t` levels up, `hash_many_from_state_uninit` climbs level
 `level + t`, to `c10r`. The nodes' bytes are
 any set `Nd`. -/
-theorem c10_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+theorem c10_stepN {rt : Runtime} {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : LiftN c Nd tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyN c Nd tr) {g : Nat → BitVec 64}
+    (hp : PreC c) (hHM : HashManyN rt c Nd tr) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st)
     (hNd : ∀ q, c.groupNd (g 21).toNat (g 22).toNat (g 20).toNat (climbHeight 4 (g 20).toNat) q → Nd q) :
     Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
@@ -392,15 +392,15 @@ theorem c10_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState
         by rw [e28, e20]⟩, by rw [e27, e22], by rw [e29, e23]; exact h29, by rw [e29]; exact h29p⟩
 
 /-- `c10_stepN` for the whole nodes' buffer. -/
-theorem c10_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
-    (hp : PreC c) (hHM : HashManyR c tr) {g : Nat → BitVec 64}
+theorem c10_stepR {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr) (hk : Placed code k)
+    (hp : PreC c) (hHM : HashManyR rt c tr) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st) :
     Eventually tr (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st :=
   c10_stepN (Nd := c.buf) hlift hk hp hHM hA (hp.p10_buf hA.p)
 
 /-- **A level of the climb** (`c10_stepR`). -/
-theorem c10_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) {g : Nat → BitVec 64}
+theorem c10_step {rt : Runtime} (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec rt c.S0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out c.Hx c10 c.P10 g st) :
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out c.Hx c10r c.P10r g' s ∧ Keep g g' ∧
       g' 29 = g 29) st :=

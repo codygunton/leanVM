@@ -34,7 +34,7 @@ def coldPoolReturn : Prop :=
     -- the placed code
     NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0 → NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1 → LoopPlaced k → addrOf poolLabel ≠ 0 →
     -- the C library
-    SpawnExternal rt Sc S0 off A K Sw lib W → S0 + 400 ≤ Sc → 416 ≤ Sc → MallocSpec rt S0 → ReallocSpec rt S0 → PosixMemalignSpec rt Sc → MemcpySpec S0 → CxaThreadAtexitSpec rt S0 →
+    SpawnExternal rt Sc S0 off A K Sw lib W → S0 + 400 ≤ Sc → 416 ≤ Sc → MallocSpec rt S0 → ReallocSpec rt S0 → PosixMemalignSpec rt Sc → MemcpySpec rt S0 → CxaThreadAtexitSpec rt S0 →
     TlsGetAddrSpec rt Sc tb → PltJmp "__tls_get_addr" →
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       (∃ σ' p wp, PoolSetUp rt rt.budget σ σ' T tb p wp off m st.data ∧ PoolReady σ' T p wp cell (setUpScratches σ' off line) st.data.dmem ∧

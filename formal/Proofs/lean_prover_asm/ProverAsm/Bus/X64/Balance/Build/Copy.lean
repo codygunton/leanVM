@@ -74,7 +74,7 @@ none of `XA`) with `BaseE XA A Q`, returning to `c.B` (regions `rsF`, no aliases
 (RDI, RDX bytes) within a block of `L`, the source (RSI) mapped, not wrapping and apart from
 it; at `c.B` with `BaseE [] c.B Q'`, given `Q'` after the return, the blocks' bytes outside the destination kept and
 the destination holding the source's bytes. -/
-theorem memcpy_stepE (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
+theorem memcpy_stepE (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     {A : Cut2} {XA : List Nat} {Q Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseE rt S σ0 m0 a XA A Q) g st (rtRel σ0.own))
@@ -272,7 +272,7 @@ def QPA (a : BalanceArgs) : RtState → List (BitVec 64 × Nat) → (Nat → Bit
   fun _ L g _ => PA a L g
 
 /-- **The columns' `memcpy`** (871 to 880). -/
-theorem e871 (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
+theorem e871 (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c871 (BaseE rt S σ0 m0 a [] c871 (WQ a (Q871 a))) g st
       (rtRel σ0.own))
@@ -350,7 +350,7 @@ theorem e871 (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr 
           omega)⟩
 
 /-- **The publics' `memcpy`** (880 to 888), or none (`16 · 0` bytes, an edge). -/
-theorem e880 (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
+theorem e880 (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c880 (BaseE rt S σ0 m0 a [] c880 (WQ a (Q880 a))) g st
       (rtRel σ0.own))
@@ -547,7 +547,7 @@ theorem e888 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → Bit
       (by rcases ho with rfl | rfl | rfl | rfl <;> decide)
 
 /-- **The columns' block** (`c871`): a stop (null), or after the columns' `memcpy` at `c880`. -/
-theorem step_c871 (hp : Placed code k) (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0)
+theorem step_c871 (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0)
     (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c871 (BaseE rt S σ0 m0 a [] c871 (WQ a (Q871 a))) g st
       (rtRel σ0.own)) :
@@ -567,7 +567,7 @@ theorem step_c871 (hp : Placed code k) (hcpy : MemcpySpec Sr) (h : BalanceInputs
      fun st1 hl => (e871 hcpy h hSr hA h2 hc hl rfl).mono fun _ h => .inr h, trivial⟩
 
 /-- **After the columns' `memcpy`** (`c880`): after the publics' `memcpy`, at `c888`. -/
-theorem step_c880 (hp : Placed code k) (hcpy : MemcpySpec Sr) (h : BalanceInputs rt S σ0 a m0)
+theorem step_c880 (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0)
     (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c880 (BaseE rt S σ0 m0 a [] c880 (WQ a (Q880 a))) g st
       (rtRel σ0.own)) :

@@ -114,7 +114,7 @@ theorem pad_chunk {S : Nat} {rt : Runtime} {σ : RtState} {base : BitVec 64} {n 
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 2200#64) 8 (rspOf st.data + 1344#64).toNat)
     (h14 : reg st.data .r14 = rspOf st.data + 2192#64) (h15 : (reg st.data .r15).toNat = t) (hbp : reg st.data .rbp = addrOf "memset")
     (ht : 65536 * t < n) (hmap : Mapped st.data.dmem base (8 * n)) (hnw : NoWrap base (8 * n))
-    (hoff : ∀ q, InRange base (8 * n) q → ¬ scratchRet st.data (S + 8) q) (hspec : MemsetSpec S) :
+    (hoff : ∀ q, InRange base (8 * n) q → ¬ scratchRet st.data (S + 8) q) (hspec : MemsetSpec rt S) :
     let dst := base + BitVec.ofNat 64 (8 * (65536 * t))
     let size := 8 * min 65536 (n - 65536 * t)
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1226) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧

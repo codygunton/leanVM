@@ -66,7 +66,7 @@ theorem commit_ood {kF kD ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (hmsg : proveCommitLoc.msg m0 ≠ 0)
     (hSn : Sn + 8 ≤ S) (hnew : ∀ nl, NewSpecAt rt rt True Sn 4 nl)
     (hSD : Sd + 8 ≤ S) (hstd : ∀ dim, StandardSpecAt rt rt True Sd dim)
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSt : St + 8 ≤ S) (htr : TransformSpecOnce InHole rt St Ss cell tb off)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hSt : St + 8 ≤ S) (htr : TransformSpecOnce InHole rt St Ss cell tb off)
     (hopen : Keep.KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0) :
     Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
       OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by

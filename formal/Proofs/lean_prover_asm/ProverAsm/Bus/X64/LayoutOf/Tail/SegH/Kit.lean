@@ -64,7 +64,7 @@ theorem eff_own {ob : List Blk} (hc : CallOk rt S σ ob [] m) (hk : Kept m.dmem 
   · exact h.elim (fun h ↦ hgo l hl i hi (scratchRet_of_scratch h)) fun h ↦ (hb _ h).2.2.2 l hl i hi rfl
 
 /-- **`memcpy`** of `n` bytes. -/
-theorem copyTo (h : MemcpySpec S) {n : Nat} (hn : 0 < n) : CTo Stp rt S "memcpy" (fun m ↦ [(reg m .rdi, n)])
+theorem copyTo (h : MemcpySpec rt S) {n : Nat} (hn : 0 < n) : CTo Stp rt S "memcpy" (fun m ↦ [(reg m .rdi, n)])
     (fun m ↦ [(reg m .rdi, n)]) [] (fun _ m ↦ reg m .rdx = BitVec.ofNat 64 n ∧ n < 2 ^ 64 ∧
       Mapped m.dmem (reg m .rsi) n ∧ NoWrap (reg m .rsi) n ∧ Apart (reg m .rdi) n (reg m .rsi) n)
     fun m came m' ↦ came = [] ∧ ∀ i < n, m'.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) =
@@ -106,7 +106,7 @@ theorem copyTo (h : MemcpySpec S) {n : Nat} (hn : 0 < n) : CTo Stp rt S "memcpy"
     | some v => rfl
 
 /-- **`memmove`** of no byte. -/
-theorem moveTo (h : MemmoveSpec S) : CTo Stp rt S "memmove" (fun _ ↦ []) (fun _ ↦ []) []
+theorem moveTo (h : MemmoveSpec rt S) : CTo Stp rt S "memmove" (fun _ ↦ []) (fun _ ↦ []) []
     (fun _ m ↦ reg m .rdx = 0 ∧ ¬ InRange (rspOf m) 8 (reg m .rdi)) fun _ came _ ↦ came = [] := by
   intro σ m ⟨hc, hx, hap⟩
   have hrn : (reg m .rdx).toNat = 0 := by rw [hx]; rfl

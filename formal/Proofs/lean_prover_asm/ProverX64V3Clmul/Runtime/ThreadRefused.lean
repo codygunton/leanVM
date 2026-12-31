@@ -68,7 +68,7 @@ variable {rt : Runtime} {tb : BitVec 64} {off Sc S0 k0 k1 : Nat} {A : Attrs} {K 
 
 /-- **One turn of the thread loop on the possible runs from `s0`**, with the cause of a refused thread. -/
 theorem spawnTurn_cause (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
-    (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) : SpawnTurnOr rt Sc off k tb (OrUnmet (CauseEnd k W s0) s0) :=
   spawnTurn_by hp H (fun _ h ↦ .inl (.inl (allocAbort_of_stop h))) (fun _ h ↦ .inl (.inr (.inr (.inr h))))
     { ids := fun _ h _ _ _ ↦ .done _ (.inl (.inr (.inr (.inl (.inr h)))))
@@ -81,7 +81,7 @@ theorem spawnTurn_cause (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K 
 those of `poolInitIn_few`. -/
 theorem poolInitIn_cause (hfew : FewThreads s0) (hb : initStack Sc ≤ rt.budget) (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
-    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") : PoolInitIn (OrUnmet (CauseEnd k W s0) s0) rt rt.budget tb off := by
   refine PoolInitIn.up (S := initStack Sc) (fun σ T m hm ↦ ?_) hb
   by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! poolInitLabel⟩

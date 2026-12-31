@@ -42,7 +42,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 
 /-- **A walk storing in `P` or `N`, then `memcpy` from `P` to `N`**, from a cut with `QF`. -/
 theorem qf_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hcp : MemcpySpec Sc) {A B : Cut2} (hAr : A.rs = baseRs ++ nR3) (hlab : A.labels = labsIdx)
+    (hcp : MemcpySpec rt Sc) {A B : Cut2} (hAr : A.rs = baseRs ++ nR3) (hlab : A.labels = labsIdx)
     {cj w : Nat} {c91 c92 c95 c96 : BitVec 64} {fP fN : Nat → Option Src} {mid mid' : Option Nat}
     {E : List FNode → FNode → (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S A (QF rt r cj w c91 c92 c95 c96 fP fN mid E) g st) (h96 : c96 ≠ 0)

@@ -273,7 +273,7 @@ theorem Pre.scratch_out (hpre : Pre c) {d : MachineData} (hrsp : rspOf d = c.bas
   omega
 
 /-- **The call of `memset`**: the tile zeroed, then `afterMemset`. -/
-theorem staged_memset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr)
+theorem staged_memset {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH afterDiv (PA c) g st) :
     Eventually tr (fun st2 => ∃ g', At2 k c.m0 fsz c.Out NoH afterMemset (PM c) g' st2) st := by
   obtain ⟨hFr, hdf, h48, h49, hlow⟩ := hA.p
@@ -374,7 +374,7 @@ theorem staged_memset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run
     rfl
 
 /-- **The first `div`**: `per_tile` (ghost 40), then `afterDiv`. -/
-theorem staged_div (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {st1 : MachineState}
+theorem staged_div {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {st1 : MachineState}
     (hm : Match (entry.envAt k (gE c) c.m0) wEntry.S3 st1.data)
     (hpc : st1.pc = Host.addrOf (k + 32)) :
     Eventually tr (fun st => At2 k c.m0 fsz c.Out NoH afterDiv (PA c)

@@ -33,7 +33,7 @@ public section
 variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {tb : BitVec 64} {off Sw Sp So cd k k' : Nat} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
 
 /-- **`publish_to_entry_back` for an entry that may have `TOPOLOGY` set** (`hT`), from the contract of `execute_once` for such calls. For `tp = true` this is a premise on the state at the entry; no caller is shown to meet it. -/
-theorem publish_to_entry_back_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {tr tr' : MachineState → (MachineState → Prop) → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} (K : RunCode cd)
+theorem publish_to_entry_back_from [ProverAsm.Model.End.Repr.CallShape] {rt : Runtime} {tp : Bool} {tr tr' : MachineState → (MachineState → Prop) → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} (K : RunCode cd)
     (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} (hN : ∀ {P}, N e P → e.mem.pages ≤ P)
@@ -46,7 +46,7 @@ theorem publish_to_entry_back_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bo
     (hW2 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.afterCopy)
     (hW3 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.okRun)
     (hcall' : CallsIn tr' (Kraken.label! "memcpy") (Host.addrOf (k + 31)) fun _ ↦ False)
-    (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024)
+    (hmc : MemcpySpec rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ P ebl kbl σO HO, N e P ∧ AtPublished k b.rt (publishVocab tb off σ m m.dmem) bl (withPages e P) ks ebl kbl m σO HO st ∧
         Eventually tr' (fun q ↦ ∃ mx σ1 H1, q = ⟨mx, Host.addrOf cd⟩ ∧ ExecutionArgs m mx ∧
@@ -114,7 +114,7 @@ theorem publish_to_entry_back_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bo
 
 /-- **From `cpu::prove`'s entry `m` to 23, and from there to `prove_execution`'s entry**, for the run `e` that `execute_once` gives (`hone`), with or without an unconstrained read. `N`: the page counts of the contract, each at least `e`'s (`hN`). `tr`, `tr'`: the
 step relations before 23 and after it, with the function's walks and its calls. The last clause: from each return of `prove_execution` with an input error the machine comes to `cpu::prove`'s return with it. -/
-theorem publish_to_entry_back [ProverAsm.Model.End.Repr.CallShape] {tr tr' : MachineState → (MachineState → Prop) → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} (K : RunCode cd)
+theorem publish_to_entry_back [ProverAsm.Model.End.Repr.CallShape] {rt : Runtime} {tr tr' : MachineState → (MachineState → Prop) → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} (K : RunCode cd)
     (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} (hN : ∀ {P}, N e P → e.mem.pages ≤ P)
@@ -127,7 +127,7 @@ theorem publish_to_entry_back [ProverAsm.Model.End.Repr.CallShape] {tr tr' : Mac
     (hW2 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.afterCopy)
     (hW3 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.okRun)
     (hcall' : CallsIn tr' (Kraken.label! "memcpy") (Host.addrOf (k + 31)) fun _ ↦ False)
-    (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024)
+    (hmc : MemcpySpec rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ P ebl kbl σO HO, N e P ∧ AtPublished k b.rt (publishVocab tb off σ m m.dmem) bl (withPages e P) ks ebl kbl m σO HO st ∧
         Eventually tr' (fun q ↦ ∃ mx σ1 H1, q = ⟨mx, Host.addrOf cd⟩ ∧ ExecutionArgs m mx ∧

@@ -77,7 +77,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 
 /-- **The insert into the half, to `XL`.** -/
 theorem fx_xl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hmv : MemmoveSpec Sc) {cj w pi : Nat} (hpi : pi < 12) (hok : okF pi = true)
+    (hmv : MemmoveSpec rt Sc) {cj w pi : Nat} (hpi : pi < 12) (hok : okF pi = true)
     {ex : List HeapBlock} {D : BitVec 64 → Prop} {c91 c92 c95 c96 c97 c98 c99 c100 : BitVec 64}
     {h H : Nat}
     {g : Nat → BitVec 64} {st : MachineState}

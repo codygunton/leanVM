@@ -445,7 +445,7 @@ theorem g_tabNz (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
 /-- **`memset` of the padding's first `len - 1` elements, the call**: from the leaf of a cut `A` of G (no blocks)
 past the null test, at the call of `memset` (RDI the block, RSI `0`, RDX `24 · len - 24`), to `B`: `memset` zeroes
 the first `24 · len - 24` bytes. -/
-theorem g_tabSetCall (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem g_tabSetCall (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {iA iB retA retB : Nat} {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} {buf : Bool}
     {labs : List (Label × Nat × Nat)} {Sy : SState}
     (hok : callOk2 [] [] [] (cutG iA regsA wA [] retA buf labs) (cutG iB regsB wB [] retB buf labs)
@@ -566,7 +566,7 @@ theorem g_tabSetCall (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tabl
 /-- **`memset` of the padding's first `len - 1` elements**, from a cut `A` of G (no blocks) past the null test to
 `B`: the branch for one element is impossible (`2 ≤ len`); then `g_tabSetCall`, RDX from the padding's bytes
 (ghost 54). -/
-theorem g_tabSet (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem g_tabSet (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {iA iB retA retB : Nat} {regsA regsB : List (Reg64 × Sym)} {wA wB : List Write} {buf : Bool}
     {labs : List (Label × Nat × Nat)} {cs : List Nat} {c1 c2 : List (SBool × Bool)} {S1 Sy : SState} {jz : Nat}
     (hw : run code jt cs iA (cutG iA regsA wA [] retA buf labs).S = some

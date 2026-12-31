@@ -41,7 +41,7 @@ theorem AtFin.finish_to_drops [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Pr
     (hpO : NativeRustcX64.Placed DropGlue.RunVec2.oCode ko) (hpR : NativeRustcX64.Placed DropGlue.RowSet.rsCode kr)
     (hpG : NativeRustcX64.Placed DropGlue.Seg.sCode kg)
     (hd : ClaimDrains c.rt P.Sd P.cell P.off) (h208 : 208 ≤ P.Sd) (hbud : c.rt.budget ≤ P.Sd)
-    (hres : ReserveAllocFor coreReserveSym 200 8 c.rt z.Sr) (hcpy : MemcpySpec z.Sm) (halloc : RustAllocSpec c.rt z.Sa)
+    (hres : ReserveAllocFor coreReserveSym 200 8 c.rt z.Sr) (hcpy : MemcpySpec c.rt z.Sm) (halloc : RustAllocSpec c.rt z.Sa)
     (hgrow : GrowOneAllocFor eventGrowOneSym 32 8 c.rt z.Sap) (hmal : MallocSpec c.rt z.Sap)
     (hres24 : ReserveAllocFor coreReserveSym 24 8 c.rt z.Sap) (htls : TlsGetAddrSpec c.rt z.Sap (P.tbs 0))
     (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec c.rt z.Sap) {Sf : Nat} (hfreeO : FreeSpec c.rt Sf) (hSf : Sf + 80 ≤ z.Sap) :

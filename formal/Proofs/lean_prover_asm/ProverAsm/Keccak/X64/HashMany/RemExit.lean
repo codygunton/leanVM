@@ -115,7 +115,7 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : MachineState}
 
 /-- A byte of the 48 pushed bytes, the aligned frame or the outer memory is in the entry's stack. -/
-theorem stack_of (hpre : HashManyPre S m0) {a : BitVec 64}
+theorem stack_of {rt : Runtime} (hpre : HashManyPre rt S m0) {a : BitVec 64}
     (h : (rspOf m0).toNat - hashManyStack S ≤ a.toNat ∧ a.toNat < (rspOf m0).toNat) :
     InRange (stackOf m0 (hashManyStack S)) (hashManyStack S) a := by
   obtain ⟨hnR, -, -, -⟩ := stack_nums hpre
@@ -135,7 +135,7 @@ theorem stack_of (hpre : HashManyPre S m0) {a : BitVec 64}
 
 /-- **A `ret` leaf** is `Done` when `out` holds `remOut m0 n` and what the cut and the walk may have
 written lies in the entry's stack or `out`. -/
-theorem exit_post (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem exit_post {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hdf : st.data.df = false) {S' : SState}
     (hm : Match (A.envAt k g st.data) S' st'.data)
     (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (A.envAt k g st.data)))
@@ -164,7 +164,7 @@ theorem exit_post (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) 
 
 /-- What a cut of the frame and a walk writing in the aligned frame may have written: the entry's
 stack. -/
-theorem frame_cov (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem frame_cov {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hrs : A.rs = frameC.rs)
     (hdirty : A.dirty = [(0, 0, 48), (9, 0, 3136)]) (h40 : g 40 = alignedBase m0) (a : BitVec 64)
     (h : InLim (A.envAt k g st.data) (A.dirty ++ [(9, 0, 3136)]) a) :
@@ -214,8 +214,8 @@ variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : Mac
 
 /-- **From the remainder's head**: the return when the digests are the groups', else input
 `n & !3`. -/
-theorem rem_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem rem_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) remC (RemP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' => Done S m0 st' ∨
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) iC (IP m0) g' st' ∧ NoNew m0 st'.data) st := by

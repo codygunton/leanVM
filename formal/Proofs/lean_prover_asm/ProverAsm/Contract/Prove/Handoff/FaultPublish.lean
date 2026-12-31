@@ -104,7 +104,7 @@ theorem cpu_prove_fault {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.c
     (hl : ∀ q, scratchRet m0 S q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q) (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     {Stp : MachineState → Prop} (hex : ExecuteWithShared Stp V PR (faultCallees (Block := Block) e) XR rt Sc x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0)
-    (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       CpuSharedRet V (faultCallees (Block := Block) e) rt S Z x program ρ σ0 H0 m0 st.data) ∨ Stp st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
@@ -161,7 +161,7 @@ theorem publish_fault [CallShape] (hp : Placed ProverX64V3Clmul.Prove.CpuProve.c
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
     (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (faultRun e) (faultRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
-    (hmc : MemcpySpec (b.S - 1024)) (hfree : FreeSpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hS : 1024 ≤ b.S) :
+    (hmc : MemcpySpec b.rt (b.S - 1024)) (hfree : FreeSpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hS : 1024 ≤ b.S) :
     Eventually (step1 Host.exe) (fun st ↦ CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e m st ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   have hsh := A.shared

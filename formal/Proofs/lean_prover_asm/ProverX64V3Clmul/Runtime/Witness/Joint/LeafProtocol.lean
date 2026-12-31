@@ -19,7 +19,7 @@ attribute [local instance] hostS
 attribute [local instance high] instLabelsOfHost
 
 /-- **`LeafHasher::hash` meets its contract on the joint host**, at every stack `S`. -/
-theorem leafHashSpec_joint (S : Nat) : LeafHashSpec S := by
+theorem leafHashSpec_joint {rt : Runtime} (S : Nat) : LeafHashSpec rt S := by
   obtain ⟨k, hk⟩ := placedS_Commit_LeafHasherHash
   obtain ⟨km, hm⟩ := placedS_Keccak_LanesHashManyFromStateUninit
   obtain ⟨kf, hf⟩ := placedS_Keccak_Keccak256KeccakF

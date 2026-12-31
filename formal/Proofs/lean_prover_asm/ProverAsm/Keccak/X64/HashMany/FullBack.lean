@@ -155,8 +155,8 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **From the 4-way Keccak-f's head to after it.** -/
-theorem full_back {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem full_back {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) fullC (FullP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr
       (fun st' => At2 k m0 48 (Out S m0) (outH m0) backC (BackP m0) g st' ∧ NoNew m0 st'.data)

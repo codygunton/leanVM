@@ -296,7 +296,7 @@ theorem apartTables {out : BitVec 64} {len : Nat} (h : 0x2000 ≤ out.toNat) :
 
 /-- **`hash_many_from_state_uninit`'s precondition holds**, on four inputs of 8 bytes at `0x3000`,
 the state at `0x2010` and four digests at `0x4000`. -/
-theorem hashManyPre : HashManyPre 16 (entry 0x3000 32 8 0x2010 0x4000 128) := by
+theorem hashManyPre {rt : Runtime} : HashManyPre rt 16 (entry 0x3000 32 8 0x2010 0x4000 128) := by
   refine ⟨rfl, stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_, by decide, by decide, by decide,
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), bufAt_entry _ _ _ _ _ _ (by decide) (by decide),
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), by unfold Apart; decide,
@@ -327,7 +327,7 @@ theorem leafHasherAt : LeafHasherAt mem 0x2000#64 false 8 0 := by
 
 /-- **`LeafHasher::hash`'s precondition holds**, on that hasher, four rows of 8 bytes at `0x3000`
 and four digests at `0x4000`. -/
-theorem leafHashPre : LeafHashPre 16 (entry 0x2000 0x3000 32 0x4000 4 0) := by
+theorem leafHashPre {rt : Runtime} : LeafHashPre rt 16 (entry 0x2000 0x3000 32 0x4000 4 0) := by
   refine ⟨rfl, stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
     ⟨false, 8, 0, leafHasherAt, (fun h ↦ nomatch h), by decide⟩, by decide, by decide,
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), bufAt_entry _ _ _ _ _ _ (by decide) (by decide),
@@ -352,7 +352,7 @@ theorem leafHasherAt_staged : LeafHasherAt mem 0x2100#64 true 8 16 := by
 /-- **`LeafHasher::hash`'s precondition holds on a `Staged` hasher**, the one at `0x2100`, four rows
 of 8 bytes at `0x3000` and four digests at `0x4000`: its bound on `STAGE_TILE_BYTES * row_bytes`
 holds with the others. -/
-theorem leafHashPre_staged : LeafHashPre 16 (entry 0x2100 0x3000 32 0x4000 4 0) := by
+theorem leafHashPre_staged {rt : Runtime} : LeafHashPre rt 16 (entry 0x2100 0x3000 32 0x4000 4 0) := by
   refine ⟨rfl, stackOk_entry _ _ _ _ _ _ (by decide), fun t ht ↦ ?_,
     ⟨true, 8, 16, leafHasherAt_staged, fun _ ↦ by decide, by decide⟩, by decide, by decide,
     bufAt_entry _ _ _ _ _ _ (by decide) (by decide), bufAt_entry _ _ _ _ _ _ (by decide) (by decide),

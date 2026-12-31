@@ -363,7 +363,7 @@ theorem c1007_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 
 /-- **From the `BitFold`s built to the sums dispatch's head** (`c883` to `c1018`), or a stop. -/
 theorem to1018 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
-    (hset : MemsetSpec c.S) {g : Nat → BitVec 64} {st : MachineState}
+    (hset : MemsetSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st' (rtRel (RelC c))) st :=

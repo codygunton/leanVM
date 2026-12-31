@@ -75,13 +75,13 @@ theorem ColdClauseBy.clause {rt : Runtime} {S Si : Nat} {cell tb : BitVec 64} {o
   (h σ T pool wp sc a n Stp ho hst m he hK).eventually (fun _ h ↦ h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩) .inl) (fun _ h ↦ .inr (.inr h)) fun _ _ _ _ _ h ↦ h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩) .inl
 
 /-- **A fill's run in a process with no pool, with the setup's call and return named**, from its run to `__tls_get_addr`'s return. -/
-theorem cold_of_head_call {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill c n) {Sd : Nat} (hN : Fits C c Sd)
+theorem cold_of_head_call {rt : Runtime} {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill c n) {Sd : Nat} (hN : Fits C c Sd)
     {k : Nat} (hC : C.Ok)
     (hp : Placed C.code k) {cuts : List Nat} {back s' : Nat} (hW : SetupWalk C cuts back s') {Si : Nat}
     {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} {Gs : MachineState → Prop}
     (hup : PoolUpAt c.rt Si c.tb c.sc.off Pl Gs)
     (hPl : PlaceOk c.tb c.sc.off Pl) (hSi : C.fsz + Si ≤ c.S) (h8 : 8 ≤ Si) {Stp : MachineState → Prop}
-    (hst : FillStop c.a.trace c.a.prog Stp) (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
+    (hst : FillStop c.a.trace c.a.prog Stp) (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt c.rt.budget)
     (hD : FillClaimS c.rt Sd c.kind) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
     (hA : Eventually (step1 Host.exe) (fun st ↦ ∃ y σc, AtHead C k c (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) y σc
     st)
@@ -92,13 +92,13 @@ theorem cold_of_head_call {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : Col
     fun _ _ h ↦ h.imp_right (hle _)
 
 /-- **A fill's run in a process with no pool**, from its run to `__tls_get_addr`'s return. -/
-theorem cold_of_head {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill c n) {Sd : Nat} (hN : Fits C c Sd)
+theorem cold_of_head {rt : Runtime} {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill c n) {Sd : Nat} (hN : Fits C c Sd)
     {k : Nat} (hC : C.Ok)
     (hp : Placed C.code k) {cuts : List Nat} {back s' : Nat} (hW : SetupWalk C cuts back s') {Si : Nat}
     {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} {Gs : MachineState → Prop}
     (hup : PoolUpAt c.rt Si c.tb c.sc.off Pl Gs)
     (hPl : PlaceOk c.tb c.sc.off Pl) (hSi : C.fsz + Si ≤ c.S) (h8 : 8 ≤ Si) {Stp : MachineState → Prop}
-    (hst : FillStop c.a.trace c.a.prog Stp) (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
+    (hst : FillStop c.a.trace c.a.prog Stp) (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt c.rt.budget)
     (hD : FillClaimS c.rt Sd c.kind) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
     (hA : Eventually (step1 Host.exe) (fun st ↦ ∃ y σc, AtHead C k c (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) y σc
     st)
@@ -116,7 +116,7 @@ variable {rt : Runtime} {S Sr Sd Si k : Nat} {cell tb : BitVec 64} {off : Nat}
 theorem Set.cold_spec_call (hp : Placed ProverX64V3Clmul.Witness.TableFill.code k) (hSr : Sr + Set.O.fsz ≤ S)
     (hSd : Set.O.fsz + Sd + drainFrame ≤ S)
     (hSi : Set.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .set)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) (hD : FillClaimS rt Sd .set)
     (hdr : DrainSpecMachine rt Sd cell off)
     (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseBy rt S Si cell tb off Pl Gs setVtable.fill
     .set := by
@@ -131,7 +131,7 @@ theorem Set.cold_spec_call (hp : Placed ProverX64V3Clmul.Witness.TableFill.code 
 theorem Set.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill.code k) (hSr : Sr + Set.O.fsz ≤ S)
     (hSd : Set.O.fsz + Sd + drainFrame ≤ S)
     (hSi : Set.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .set)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) (hD : FillClaimS rt Sd .set)
     (hdr : DrainSpecMachine rt Sd cell off)
     (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl Gs setVtable.fill
     .set :=
@@ -140,9 +140,9 @@ theorem Set.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill.code k) (h
 /-- **`DEREF`'s fill in a process with no pool, with the setup's call and return named.** -/
 theorem Deref.cold_spec_call (hp : Placed ProverX64V3Clmul.Witness.TableFill2.code k) (hSr : Sr + Deref.O.fsz ≤ S)
     (hSd : Deref.O.fsz + Sd + drainFrame ≤ S)
-    (hSi : Deref.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSi : Deref.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .deref)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) (hD : FillClaimS rt Sd .deref)
     (hdr : DrainSpecMachine rt Sd cell off)
     (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseBy rt S Si cell tb off Pl Gs
         derefVtable.fill
@@ -157,9 +157,9 @@ theorem Deref.cold_spec_call (hp : Placed ProverX64V3Clmul.Witness.TableFill2.co
 /-- **`DEREF`'s fill in a process with no pool.** -/
 theorem Deref.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill2.code k) (hSr : Sr + Deref.O.fsz ≤ S)
     (hSd : Deref.O.fsz + Sd + drainFrame ≤ S)
-    (hSi : Deref.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSi : Deref.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .deref)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) (hD : FillClaimS rt Sd .deref)
     (hdr : DrainSpecMachine rt Sd cell off)
     (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl Gs
         derefVtable.fill
@@ -169,9 +169,9 @@ theorem Deref.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill2.code k)
 /-- **`JUMP`'s fill in a process with no pool, with the setup's call and return named.** -/
 theorem Jump.cold_spec_call (hp : Placed ProverX64V3Clmul.Witness.TableFill3.code k) (hSr : Sr + Jump.O.fsz ≤ S)
     (hSd : Jump.O.fsz + Sd + drainFrame ≤ S)
-    (hSi : Jump.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSi : Jump.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .jump)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) (hD : FillClaimS rt Sd .jump)
     (hdr : DrainSpecMachine rt Sd cell off)
     (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseBy rt S Si cell tb off Pl Gs
         jumpVtable.fill
@@ -186,9 +186,9 @@ theorem Jump.cold_spec_call (hp : Placed ProverX64V3Clmul.Witness.TableFill3.cod
 /-- **`JUMP`'s fill in a process with no pool.** -/
 theorem Jump.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill3.code k) (hSr : Sr + Jump.O.fsz ≤ S)
     (hSd : Jump.O.fsz + Sd + drainFrame ≤ S)
-    (hSi : Jump.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSi : Jump.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .jump)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) (hD : FillClaimS rt Sd .jump)
     (hdr : DrainSpecMachine rt Sd cell off)
     (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl Gs
         jumpVtable.fill
@@ -198,9 +198,9 @@ theorem Jump.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill3.code k) 
 /-- **`XOR` and `MUL`'s fill in a process with no pool, with the setup's call and return named.** -/
 theorem Arith.cold_spec_call (hp : Placed ProverX64V3Clmul.Witness.TableFill5.code k) (hSr : Sr + 8176 ≤ S)
     (hSd : 8176 + Sd + drainFrame ≤ S)
-    (hSi : 8176 + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSi : 8176 + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) {x : Bool} (hD : FillClaimS rt Sd (.arith x))
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) {x : Bool} (hD : FillClaimS rt Sd (.arith x))
     (hdr : DrainSpecMachine rt Sd cell off)
     (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseBy rt S Si cell tb off Pl Gs
         arithVtable.fill
@@ -218,9 +218,9 @@ theorem Arith.cold_spec_call (hp : Placed ProverX64V3Clmul.Witness.TableFill5.co
 /-- **`XOR` and `MUL`'s fill in a process with no pool.** -/
 theorem Arith.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill5.code k) (hSr : Sr + 8176 ≤ S)
     (hSd : 8176 + Sd + drainFrame ≤ S)
-    (hSi : 8176 + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSi : 8176 + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) {x : Bool} (hD : FillClaimS rt Sd (.arith x))
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) {x : Bool} (hD : FillClaimS rt Sd (.arith x))
     (hdr : DrainSpecMachine rt Sd cell off)
     (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl Gs
         arithVtable.fill
@@ -230,9 +230,9 @@ theorem Arith.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill5.code k)
 /-- **`KECCAK`'s fill in a process with no pool, with the setup's call and return named.** -/
 theorem Keccak.cold_spec_call (hp : Placed ProverX64V3Clmul.Witness.TableFill4.code k) (hSr : Sr + Keccak.O.fsz ≤ S)
     (hSd : Keccak.O.fsz + Sd + drainFrame ≤ S)
-    (hSi : Keccak.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSi : Keccak.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .keccak)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) (hD : FillClaimS rt Sd .keccak)
     (hdr : DrainSpecMachine rt Sd cell off)
     (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseBy rt S Si cell tb off Pl Gs
         keccakVtable.fill
@@ -247,9 +247,9 @@ theorem Keccak.cold_spec_call (hp : Placed ProverX64V3Clmul.Witness.TableFill4.c
 /-- **`KECCAK`'s fill in a process with no pool.** -/
 theorem Keccak.cold_spec (hp : Placed ProverX64V3Clmul.Witness.TableFill4.code k) (hSr : Sr + Keccak.O.fsz ≤ S)
     (hSd : Keccak.O.fsz + Sd + drainFrame ≤ S)
-    (hSi : Keccak.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSi : Keccak.O.fsz + Si ≤ S) (h8 : 8 ≤ Si) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .keccak)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) (hD : FillClaimS rt Sd .keccak)
     (hdr : DrainSpecMachine rt Sd cell off)
     (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) : ColdClauseS rt S Si cell tb off Pl Gs
         keccakVtable.fill
@@ -272,9 +272,9 @@ theorem cold_fills_spec_call {kS kD kJ kK kA tS tD tJ tA kC kI kF : Nat}
     (hSr : Sr + 72464 ≤ S) (hSd : 72464 + Sd + drainFrame ≤ S) (hSs : FillTramp.Set.O.fsz + 56 + rt.budget + 16 ≤ Sd)
     (hSe : FillTramp.Deref.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSj : FillTramp.Jump.O.fsz +
     (ProverX64V3Clmul.Field.Inv.invStack + 8) + rt.budget + 16 ≤ Sd)
-    (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
-    (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell off) (hK : FillClaimS rt Sd .keccak)
+    (hmem : MemSpecs rt rt.budget) (hdr : DrainSpecMachine rt Sd cell off) (hK : FillClaimS rt Sd .keccak)
     (hSi : 72464 + Si ≤ S) (h8 : 8 ≤ Si) (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) :
     ColdFillsSpecBy rt S Si cell tb off Pl Gs := by
   have leR : ∀ {n}, n ≤ 72464 → Sr + n ≤ S := fun hn => Nat.le_trans (Nat.add_le_add_left hn Sr) hSr
@@ -318,9 +318,9 @@ theorem cold_fills_spec {kS kD kJ kK kA tS tD tJ tA kC kI kF : Nat}
     (hSr : Sr + 72464 ≤ S) (hSd : 72464 + Sd + drainFrame ≤ S) (hSs : FillTramp.Set.O.fsz + 56 + rt.budget + 16 ≤ Sd)
     (hSe : FillTramp.Deref.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSj : FillTramp.Jump.O.fsz +
     (ProverX64V3Clmul.Field.Inv.invStack + 8) + rt.budget + 16 ≤ Sd)
-    (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr")
-    (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell off) (hK : FillClaimS rt Sd .keccak)
+    (hmem : MemSpecs rt rt.budget) (hdr : DrainSpecMachine rt Sd cell off) (hK : FillClaimS rt Sd .keccak)
     (hSi : 72464 + Si ≤ S) (h8 : 8 ≤ Si) (hup : PoolUpAt rt Si tb off Pl Gs) (hPl : PlaceOk tb off Pl) :
     ColdFillsSpecS rt S Si cell tb off Pl Gs :=
   fun _ _ hk ↦ (cold_fills_spec_call hpS hpD hpJ hpK hpA htS htD htJ htA hpC hpI hpF hSr hSd hSs hSe hSj hSa hmc htls hplt hmem hdr hK hSi h8 hup hPl _ _ hk).clause

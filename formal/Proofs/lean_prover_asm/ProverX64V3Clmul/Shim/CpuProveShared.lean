@@ -44,7 +44,7 @@ theorem cpu_prove_ready [Host] {Trace Block : Type} {k k' : Nat} (hp : Placed Pr
       (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hpe : ProveExecutionShared (readyVocab tb cell off σs ms).whole (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR C XR rt
       Sc x)
-    (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ∃ σ' H', CallPost rt S σ0 σ' (fun p ↦ InRange (reg m0 .rdi) 296 p ∨ HeldMem σ0 H0 p)
           (fun p ↦ False ∨ HeldMem σ0 H0 p) m0 st.data ∧ st.data.df = false ∧

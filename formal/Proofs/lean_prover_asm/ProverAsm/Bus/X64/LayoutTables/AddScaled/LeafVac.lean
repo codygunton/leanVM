@@ -152,7 +152,7 @@ theorem pls0_of (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
 
 /-- **The leaf edge where the key goes** (`vac`): the key's slot (`lw`), the keys' `memmove` (to `lf1`),
 or the full leaf's split (`ls0`). -/
-theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : Sr + 368 ≤ S)
+theorem vac_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) vac (PVac rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>

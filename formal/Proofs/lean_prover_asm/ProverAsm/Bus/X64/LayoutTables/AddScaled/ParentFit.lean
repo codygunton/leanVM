@@ -270,7 +270,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 
 /-- **The parent with room** (`uf0`): the key going up at its last edge, on to its slot (`uf3`); else the
 keys from the child's index on a slot on (`memmove`), on to `uf1`. -/
-theorem uf0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : Sr + 368 ≤ S)
+theorem uf0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf0 (PUf0 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -473,7 +473,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 
 /-- **The parent's keys moved** (`uf1`): its values from the child's index on a slot on (`memmove`), on to
 `uf2`. -/
-theorem uf1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : Sr + 368 ≤ S)
+theorem uf1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf1 (PUf1 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',

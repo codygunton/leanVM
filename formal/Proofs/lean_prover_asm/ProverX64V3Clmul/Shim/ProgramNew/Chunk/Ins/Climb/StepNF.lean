@@ -100,7 +100,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 
 /-- **A non-full parent's insert to `KL`**: the `memmove`s (`pi < n`), the entry's `Vec`. -/
 theorem nf_kl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hmv : MemmoveSpec Sc) {cj w pi n : Nat} (hn : n < 11) (hok : okNF pi n = true)
+    (hmv : MemmoveSpec rt Sc) {cj w pi n : Nat} (hn : n < 11) (hok : okNF pi n = true)
     {ex : List HeapBlock} {D : BitVec 64 → Prop} {c91 c92 c95 : BitVec 64} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : r.At S (Clk pi n) (QI rt r cj w ex 0 D 89 n pi idF (ENF c91 c92 c95)) g st) :

@@ -33,7 +33,7 @@ abbrev At1990 (c : Call)
   ∃ g', (g' 76).toNat = (g 76).toNat + 1 ∧ At2 k c.m0 2008 (OutT c) NoH c1990 (LoopA c pl) g' st (rtRel (RelC c))
 
 /-- `c1984` to `c1990`: the result moved. -/
-theorem s1984 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
+theorem s1984 {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c1984 (LoopB c pl fun _ ↦ []) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (At1990 c pl k g) st :=
@@ -42,7 +42,7 @@ theorem s1984 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec
       r1984.2.2.1 r1984.2.2.2.1 r1984.2.2.2.2 ww1984 e1990 e1990_cov, trivial⟩
 
 /-- `c2011` to `c1984`. -/
-theorem s2011 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
+theorem s2011 {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c2011 (LoopB c pl fun _ ↦ []) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (At1990 c pl k g) st :=
@@ -53,7 +53,7 @@ theorem s2011 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec
 
 /-- `c2006` to `c2011` or `c1984`: the old claim's weights. -/
 theorem s2006 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
-    (hmc : MemcpySpec c.S) {g : Nat → BitVec 64} {st : MachineState}
+    (hmc : MemcpySpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c2006 (LoopB c pl fun g ↦ vecBl (g 72) (g 73)) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (At1990 c pl k g) st :=
   At2.walk hp hA w2006 ⟨trivial, rfl, trivial⟩
@@ -80,7 +80,7 @@ theorem s2002 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec
 
 /-- **One iteration**: from the loop's head to `c1990`, the step counted, or a stop. -/
 theorem iter_step (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hpl : ProveLayerSpec c.rt c.S c.X pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.S)
+    (hpl : ProveLayerSpec c.rt c.S c.X pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ At1990 c pl k g st' ∨ AtStop st') st :=
@@ -136,7 +136,7 @@ theorem s1990 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec
 
 /-- **The layer loop**: from its head to `open`'s call, or a stop. -/
 theorem loop_run (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hpl : ProveLayerSpec c.rt c.S c.X pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.S) :
+    (hpl : ProveLayerSpec c.rt c.S c.X pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S) :
     ∀ n (g : Nat → BitVec 64) (st : MachineState), c.w.shape.depth - (g 76).toNat = n →
       At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c)) →
       Eventually (step1 Host.exe) (AtOpen c pl k) st := by
@@ -153,7 +153,7 @@ theorem loop_run (hp : Placed WitnessProve.code k) (he : Entry c)
 /-- **From the layer loop's head to the return**: the loop, `open`'s call, the drops and the
 return (`Done`), or a stop. -/
 theorem tail_1992 (hp : Placed WitnessProve.code k) (he : Entry c)
-    (hpl : ProveLayerSpec c.rt c.S c.X pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.S)
+    (hpl : ProveLayerSpec c.rt c.S c.X pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S)
     (hopen : OpenKSpec c.rt (c.S - 32) c.X) (hspan : SpanDropSpec c.rt c.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ Done c pl st' ∨ AtStop st') st :=

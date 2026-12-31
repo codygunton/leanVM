@@ -395,7 +395,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
 
 /-- **After `finish_grow`**: its error writes `ALLOC_FAILED` and returns; else the call of
 `memcpy`, the bytes into the new block. -/
-theorem post_step (hp : Placed code k) (hmc : MemcpySpec Sm) (hS : Sm + 80 ≤ S)
+theorem post_step (hp : Placed code k) (hmc : MemcpySpec rt Sm) (hS : Sm + 80 ≤ S)
     (F : Facts rt S σ0 bs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S 80 m0) NoH post (PostP rt σ0 S bs m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => Done rt S σ0 bs m0 st' ∨
@@ -583,7 +583,7 @@ public section
 /-- **`string_of` meets `StartK.StringOfSpec`**, placed at `k`, given `finish_growB7_`'s contract and
 `memcpy`'s with 80 bytes less of stack. -/
 theorem stringOf_spec [Host] {k : Nat} {rt : Runtime} {S Sf Sm : Nat} (hp : Placed code k)
-    (hfg : FgB7Spec rt Sf) (hmc : MemcpySpec Sm) (hSf : Sf + 80 ≤ S) (hSm : Sm + 80 ≤ S) :
+    (hfg : FgB7Spec rt Sf) (hmc : MemcpySpec rt Sm) (hSf : Sf + 80 ≤ S) (hSm : Sm + 80 ≤ S) :
     StartK.StringOfSpec rt S := by
   intro σ0 bs m0 ⟨hF, hbs, hlen, hnw, hsrc⟩
   have F : Facts rt S σ0 bs m0 := ⟨outPre_of hF, hbs, hlen, hnw, hsrc⟩

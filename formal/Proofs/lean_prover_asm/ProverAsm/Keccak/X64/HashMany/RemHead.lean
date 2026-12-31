@@ -106,7 +106,7 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData}
 
 /-- `n` bytes of the inputs: data memory, not wrapping, apart from the stack. -/
-theorem data_buf (hpre : HashManyPre S m0) {o n : Nat} (hn : 0 < n)
+theorem data_buf {rt : Runtime} (hpre : HashManyPre rt S m0) {o n : Nat} (hn : 0 < n)
     (ho : o + n ≤ (reg m0 .rsi).toNat) :
     BufAt m0 (hashManyStack S) (reg m0 .rdi + BitVec.ofNat 64 o) n := by
   obtain ⟨-, -, -, -, -, -, ⟨hmap, hnw, hap⟩, -⟩ := hpre
@@ -118,7 +118,7 @@ theorem data_buf (hpre : HashManyPre S m0) {o n : Nat} (hn : 0 < n)
   rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this
 
 /-- Input `i`'s bytes are bytes of the inputs. -/
-theorem input_le (hpre : HashManyPre S m0) {i : Nat} (hi : i < outLenN m0 / 32) :
+theorem input_le {rt : Runtime} (hpre : HashManyPre rt S m0) {i : Nat} (hi : i < outLenN m0 / 32) :
     i * lenN m0 + lenN m0 ≤ (reg m0 .rsi).toNat := by
   obtain ⟨-, -, -, -, -, hdl, -⟩ := hpre
   rw [hdl, show i * lenN m0 + lenN m0 = (i + 1) * lenN m0 by rw [Nat.succ_mul]]
@@ -126,7 +126,7 @@ theorem input_le (hpre : HashManyPre S m0) {i : Nat} (hi : i < outLenN m0 / 32) 
 
 /-- **`n` bytes from offset `o` of the inputs** as the new read-only region 10 (base ghost 73) of a
 cut over the frame's regions. -/
-theorem fresh_input (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
+theorem fresh_input {rt : Runtime} (hpre : HashManyPre rt S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
     {B : Cut2} {n : Nat} (hn0 : 0 < n) (hrs : B.rs = frameC.rs ++ [(73, n)])
     (hro : B.ro = frameC.ro ++ [10]) (hborn : B.born = [])
     {g' : Nat → BitVec 64} (h17 : g' 17 + BitVec.ofNat 64 48 = rspOf m0)
@@ -247,7 +247,7 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- The state's bytes are apart from `out`. -/
-theorem st_not_out (hpre : HashManyPre S m0) {j : Nat} (hj : j < 200) :
+theorem st_not_out {rt : Runtime} (hpre : HashManyPre rt S m0) {j : Nat} (hj : j < 200) :
     ¬outH m0 g (reg m0 .rcx + BitVec.ofNat 64 j) := by
   obtain ⟨-, -, -, -, -, -, -, ⟨-, hnws, -⟩, ⟨-, hnwo, -⟩, -, hos, -⟩ := hpre
   unfold NoWrap at hnws hnwo
@@ -260,7 +260,7 @@ theorem st_not_out (hpre : HashManyPre S m0) {j : Nat} (hj : j < 200) :
   omega
 
 /-- The state's lane `q` as a load of region 1, at a cut of the frame. -/
-theorem state_lane (hpre : HashManyPre S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+theorem state_lane {rt : Runtime} (hpre : HashManyPre rt S m0) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) (hrs : ∀ r < 10, A.rs[r]? = frameC.rs[r]?)
     (hdr : ∀ q ∈ A.dirty, q.1 ≠ 1 ∧ q.1 ∉ A.ro ∧ q.2.2 ≤ sizeAt A.toCut q.1) (hb : 1 ∉ A.born)
     {q : Nat} (hq : q < 25) :
@@ -291,8 +291,8 @@ theorem remSt_zero (m0 : MachineData) (i : Nat) : remSt m0 i 0 = remSt m0 0 0 :=
   simp [remSt, absorbBlocks]
 
 /-- **A cut of a block of input `i`** (`bC`'s regions, block `b`): within `hash_many`'s accesses. -/
-theorem bC_in {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
-    {P : (Nat → BitVec 64) → MachineData → Prop} (hpre : HashManyPre S m0)
+theorem bC_in {rt : Runtime} {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 Out H bC P g st) (h40 : g 40 = alignedBase m0)
     {i b : Nat} (hi : i < outLenN m0 / 32) (hb : 136 * (b + 1) ≤ lenN m0)
     (h73 : g 73 = reg m0 .rdi + BitVec.ofNat 64 (i * lenN m0 + 136 * b)) :
@@ -305,8 +305,8 @@ theorem bC_in {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 
 
 /-- **From the remainder's head**: the input's slices checked, its first whole block's head, or
 its tail's when `len < 136`. -/
-theorem in_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem in_spec {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) iC (IP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (outH m0) bC (BP m0) g' st' ∧ NoNew m0 st'.data ∧

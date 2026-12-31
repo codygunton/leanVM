@@ -191,7 +191,7 @@ theorem Stg.nt_eq (hs : Stg c) : c.count / c.pt + (if c.count % c.pt = 0 then 0 
   ceil_div hs.pt_pos
 
 /-- **From `afterMemset`**: with no digests the return, else the rows' `div`, `cutY`. -/
-theorem staged_afterMemset (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr)
+theorem staged_afterMemset {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH afterMemset (PM c) g st) :
     Eventually tr
       (fun st' => Done c st' ∨ ∃ g', At2 k c.m0 fsz c.Out NoH cutY (PY c) g' st') st := by
@@ -581,7 +581,7 @@ theorem add_ofNat_sub {x : BitVec 64} {a b : Nat} (hb : b ≤ a) (ha : a < 2 ^ 6
   omega
 
 /-- **From `cutY` to the loop**: tile `0`, no digests written. -/
-theorem staged_toL (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr)
+theorem staged_toL {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutY (PY c) g st) :
     Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutL (PL c 0) g' st') st := by
   obtain ⟨⟨⟨hFr, hdf, h48, h49, hlow⟩, h50, hz⟩, h56, hc0⟩ := hA.p

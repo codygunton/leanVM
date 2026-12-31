@@ -176,7 +176,7 @@ theorem LoopP.St.events [ObPin] (hL : Layout P.c) (hP : P.Ok0 d0) (hv : (lview P
 theorem LoopP.loop [ObPin] (hp : Placed code P.c.k) (hL : Layout P.c) (hK : KitImage P.c)
     (htb0 : DlogTableAt P.c.σ0 P.c.m0.dmem P.c.tb0) (hfree : FreeSpec P.c.rt (P.c.S + walkFrame))
     (hr : LinksRehashKept P.c.rt (P.c.S + walkFrame))
-    (hrs : ReserveAlloc coreReserveSym 4 4 P.c.rt (P.c.S + walkFrame)) (hcp : MemcpySpec (P.c.S + walkFrame))
+    (hrs : ReserveAlloc coreReserveSym 4 4 P.c.rt (P.c.S + walkFrame)) (hcp : MemcpySpec P.c.rt (P.c.S + walkFrame))
     (hP : P.Ok d0) (kS : ∀ st', AllocAbort st' → R st')
     (kE : ∀ v bl σ tb st', (lview P.T).fullList.length ≤ v → P.St 3022 bl σ tb [] (P.mem v) st' →
       Eventually (step1 Host.exe) R st') :

@@ -58,7 +58,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 
 /-- **The tables' loop**: row after row from `b49` to the return's block. -/
 theorem tables_loop (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S)
-    (hms : MemsetSpec Sc) (hmc : MemcpySpec Sc) : TablesLoop k rt S σ0 dim m0 := fun σ B P T _ h =>
+    (hms : MemsetSpec rt Sc) (hmc : MemcpySpec rt Sc) : TablesLoop k rt S σ0 dim m0 := fun σ B P T _ h =>
   (b49_ok hp c h).bind fun _ hR => Sym.loop (fun n s => ∃ i, n = dim - i ∧ RH k rt S σ0 dim m0 σ B P T i s)
     (fun _ _ ⟨i, hn, hI⟩ => (row_ok hp c hSc hms hmc hI).mono fun _ h' => h'.elim
       (fun hR' => .inr ⟨_, by have := hI.lt; omega, i + 1, rfl, hR'⟩) fun h127 => .inl ⟨σ, h127⟩)
@@ -72,7 +72,7 @@ holds. The three allocations take the runtime from `rt1` to `rt4`. -/
 theorem standard_run {rt1 rt2 rt3 rt4 : Runtime} {F : Prop} (w1 : Weaker rt1 rt2) (w2 : Weaker rt2 rt3)
     (w3 : Weaker rt3 rt4) (hp : Placed code k) (c : Env0 rt1 S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S)
     (hSi : invStack ≤ Sc) (hm1 : MallocTo rt1 rt2 F Sc (8 * dim)) (hm2 : MallocTo rt2 rt3 F Sc (8 * nOf dim))
-    (hm3 : MallocTo rt3 rt4 F Sc (6144 * dim)) (hmc : MemcpySpec Sc) (hms : MemsetSpec Sc)
+    (hm3 : MallocTo rt3 rt4 F Sc (6144 * dim)) (hmc : MemcpySpec rt4 Sc) (hms : MemsetSpec rt4 Sc)
     (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec rt4 S) (hf : FrobEntry σ0 S m0) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       StandardPost rt4 S σ0 dim m0 st.data ∧ StandardCaps dim m0 st.data) ∨ (AtStop st ∧ F ∧ AllocStop st))
@@ -101,7 +101,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 -/
 theorem standard_specAt (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hSi : invStack ≤ Sc)
     {R : Nat → Runtime} {F : Prop} (hw : ∀ {a b}, a ≤ b → Weaker (R b) (R a))
-    (hmal : ∀ n a, 0 < n → MallocTo (R (blockRoom n + a)) (R a) F Sc n) (hmc : MemcpySpec Sc) (hms : MemsetSpec Sc)
+    (hmal : ∀ n a, 0 < n → MallocTo (R (blockRoom n + a)) (R a) F Sc n) (hmc : MemcpySpec (R a) Sc) (hms : MemsetSpec (R a) Sc)
     (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (a : Nat) (hfree : FreeSpec (R a) S) (dim : Nat) :
     StandardSpecAt (R (stdRoom dim + a)) (R a) F S dim := by
   intro σ m hpre
@@ -117,20 +117,20 @@ theorem standard_specAt (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) 
 
 /-- **`standard`'s contract with the capacities**, from the callees' contracts. -/
 theorem standard_specT (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hSi : invStack ≤ Sc)
-    (hmal : MallocSpec rt Sc) (hmc : MemcpySpec Sc) (hms : MemsetSpec Sc)
+    (hmal : MallocSpec rt Sc) (hmc : MemcpySpec rt Sc) (hms : MemsetSpec rt Sc)
     (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec rt S) (dim : Nat) :
     StandardSpecAt rt rt True S dim :=
   standard_specAt (R := fun _ => rt) hp hSc hSi (fun _ => Weaker.rfl) (fun _ _ h => mallocTo_of hmal h) hmc hms hinv 0
     hfree dim
 
 theorem standard_specC (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hSi : invStack ≤ Sc)
-    (hmal : MallocSpec rt Sc) (hmc : MemcpySpec Sc) (hms : MemsetSpec Sc)
+    (hmal : MallocSpec rt Sc) (hmc : MemcpySpec rt Sc) (hms : MemsetSpec rt Sc)
     (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec rt S) : StandardSpecC rt S :=
   StandardSpecAt.spec (standard_specT hp hSc hSi hmal hmc hms hinv hfree)
 
 /-- **`standard`'s contract**, from the callees' contracts. -/
 theorem standard_spec (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hSi : invStack ≤ Sc)
-    (hmal : MallocSpec rt Sc) (hmc : MemcpySpec Sc) (hms : MemsetSpec Sc)
+    (hmal : MallocSpec rt Sc) (hmc : MemcpySpec rt Sc) (hms : MemsetSpec rt Sc)
     (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec rt S) : StandardSpec rt S :=
   (standard_specC hp hSc hSi hmal hmc hms hinv hfree).spec
 

@@ -78,7 +78,7 @@ variable [Host] {rt : Runtime} {S Sw off : Nat} {tb cell : BitVec 64}
 
 /-- **The library's functions for a claim that runs alone**, with no `DfKept`, at the runtime whose budget is the
 contracts' own. -/
-theorem loneLib_of_memSpecs (h : RuntimeContracts rt S Sw tb cell off) (hm : MemSpecs rt.budget) :
+theorem loneLib_of_memSpecs (h : RuntimeContracts rt S Sw tb cell off) (hm : MemSpecs rt rt.budget) :
     LoneLib (rt.withBudget S) tb := by
   have hc : BcmpSpecDf S := BcmpSpecDf.up hm.cmp h.1.1.1
   have hC := h.withBudget.1
@@ -111,7 +111,7 @@ theorem fillsSpecOn_withBudget {Stp : MachineState → Prop} (h : FillsSpecOn rt
 
 /-- **The build's contracts at `rt.withBudget S`**, from those of the progress statement at `rt`. The sort's contract
 and the walk of the fills stay premises. -/
-theorem buildLibs_of_contracts (hrc : RuntimeContracts rt S Sw tb cell off) (hm : MemSpecs rt.budget)
+theorem buildLibs_of_contracts (hrc : RuntimeContracts rt S Sw tb cell off) (hm : MemSpecs rt rt.budget)
     (hal : RustAllocSpec rt S) (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (hbl : BlockLanesIntoSpec rt Sb)
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (hSr : S ≤ Sr) (hSb : Sb ≤ Sr) (hSd : S ≤ Sd) (hSw : Sd ≤ Sw)
     (hsort : IpnsortHoleSpec rt Ss) (hfills : FillsRun AtStop (rt.withBudget S) Sbuild cd T pool wp cell tb sc) :

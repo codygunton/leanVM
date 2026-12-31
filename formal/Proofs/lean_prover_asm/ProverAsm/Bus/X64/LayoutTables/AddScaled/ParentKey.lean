@@ -253,7 +253,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 
 /-- **The key going up written into the parent** (`uf3`): at the last edge on to the new edge (`uf5`); else the
 edges from the child's on an edge on (`memmove`), on to `uf4`. -/
-theorem uf3_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : Sr + 368 ≤ S)
+theorem uf3_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf3 (PUf2 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>

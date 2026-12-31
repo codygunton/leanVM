@@ -60,8 +60,8 @@ theorem fills_run_of [Host] {cd : Nat} (hp : Placed code cd) (hc : FillsCode) (S
     (hSj : FillTramp.Jump.O.fsz + (ProverX64V3Clmul.Field.Inv.invStack + 8) + rt.budget + 16 ≤ Sd)
     (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSk : rt.budget + 8 + 51600 ≤ Sd)
     (hSp : ProverAsm.Statement.Keccak.keccakFStack + 8 + 51600 ≤ Sd) (hSl : 56 + 51600 ≤ Sd)
-    (hfree : FreeSpec rt Sr) (hcal : CallocSpec rt Sc) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
-    (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell sc.off) :
+    (hfree : FreeSpec rt Sr) (hcal : CallocSpec rt Sc) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt rt.budget) (hdr : DrainSpecMachine rt Sd cell sc.off) :
     FillsRun Stp rt S cd T pool wp cell tb sc := by
   obtain ⟨⟨_, pS⟩, ⟨_, pD⟩, ⟨_, pJ⟩, ⟨_, pK⟩, ⟨_, pA⟩, ⟨_, tS⟩, ⟨_, tD⟩, ⟨_, tJ⟩, ⟨_, tA⟩, ⟨_, tK⟩, ⟨_, pP⟩,
     ⟨_, pC⟩, ⟨_, pI⟩, ⟨_, pF⟩,

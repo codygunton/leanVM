@@ -95,7 +95,7 @@ theorem loop_cases {a : BitVec 64}
   · cases hb
 
 /-- **The groups before `G`** are outside what the loop and the block after it write. -/
-theorem out_before (hpre : HashManyPre S m0) {G : Nat} (hG : G < outLenN m0 / 128)
+theorem out_before {rt : Runtime} (hpre : HashManyPre rt S m0) {G : Nat} (hG : G < outLenN m0 / 128)
     (h40 : g 40 = alignedBase m0) (h33 : g 33 = reg m0 .r8 + BitVec.ofNat 64 (128 * G))
     {i : Nat} (hi : i < 128 * G) :
     ¬InLim (renEnv (tlC.envAt k g st.data) πT (startA 0).roRegions) postLim
@@ -114,8 +114,8 @@ theorem out_before (hpre : HashManyPre S m0) {G : Nat} (hG : G < outLenN m0 / 12
     omega
 
 /-- **The digests of `G + 1` groups in `out`**: from `tlC`, the loop and the block after it. -/
-theorem tl_out {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem tl_out {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) tlC (TlP m0) g st) :
     ∃ G, G < outLenN m0 / 128 ∧ GroupAt m0 g G ∧ Eventually tr (fun st' =>
       let E := renEnv (tlC.envAt k g st.data) πT (startA 0).roRegions

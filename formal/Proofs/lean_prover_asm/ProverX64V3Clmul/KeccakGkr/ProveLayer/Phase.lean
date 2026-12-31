@@ -116,8 +116,8 @@ theorem LSt.then {dr : List (Nat × Nat)} {m0 m : MachineData} {r r' : Nat} {X' 
 /-- **From the dispatch's end to the end of the skip phase** (`2689` to `2952`), or a stop. -/
 theorem tail_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) {Sp : Nat} (hSp : Sp + 6760 ≤ c.S)
-    (hmal : MallocSpec c.rt Sp) (hca : CallocSpec c.rt Sp) (hfree : FreeSpec c.rt Sp) (hset : MemsetSpec Sp)
-    (hmove : MemmoveSpec Sp) (hmc : MemcpySpec Sp)
+    (hmal : MallocSpec c.rt Sp) (hca : CallocSpec c.rt Sp) (hfree : FreeSpec c.rt Sp) (hset : MemsetSpec c.rt Sp)
+    (hmove : MemmoveSpec c.rt Sp) (hmc : MemcpySpec c.rt Sp)
     {pl : ℕ → Option Place} {tv : ℕ → ℕ → ℕ → BitVec 64} {p G : BitVec 64} {T gcap : Nat} (hT1 : 1 ≤ T) (hT64 : T < 2 ^ 57)
     {s : F192} {bin : ℕ → F192} {dr : List (Nat × Nat)} {m0 : MachineData} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 2689))

@@ -353,7 +353,7 @@ theorem Cr.reserve (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hr : ReserveStdS
   simp only [NativeRustcX64.bytesOf, List.getElem_map, List.getElem_range, hx, Option.getD_some]
 
 /-- **`memcpy` into a block** of the function's: `n > 0` bytes, to `o` in the block of `len` bytes at `a`. -/
-theorem Cr.cpyB (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hc : MemcpySpec S') (he : Ent rt S σ0 tb m0)
+theorem Cr.cpyB (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hc : MemcpySpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! "memcpy" ∧ retOf st.data = Host.addrOf (k + j)) {a : BitVec 64}
     {len o n : Nat} (hL : L.Perm ([(a, len)] ++ L')) (h0 : 0 < n) (hn : o + n ≤ len)
     (hdi : reg st.data .rdi = a + BitVec.ofNat 64 o) (hdx : (reg st.data .rdx).toNat = n)
@@ -403,7 +403,7 @@ theorem Cr.cpyB (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hc : MemcpySpec S')
   exact ⟨h1.trans hpc.2, hsv.1, hC, hk⟩
 
 /-- **`memcpy` into the frame**: `n > 0` bytes to the piece of `len` bytes at `o`. -/
-theorem Cr.cpyF (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hc : MemcpySpec S') (he : Ent rt S σ0 tb m0)
+theorem Cr.cpyF (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hc : MemcpySpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! "memcpy" ∧ retOf st.data = Host.addrOf (k + j))
     {o len n : Nat} (h0 : 0 < n) (hn : n ≤ len) (h8 : 8 ≤ o) (hl : o + len ≤ fsz)
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 o) (hdx : (reg st.data .rdx).toNat = n)

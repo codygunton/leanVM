@@ -142,7 +142,7 @@ theorem cold_2009 {Gs : MachineState → Prop} {Stp : MachineState → Prop} [hs
     (hi : ImageOffFrame S tb m0) (hc : ColdAt proveImage rt σ0 tb off line m0)
     (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hL : a.LanesHeld)
     (hlt : n < 2 ^ 64)
-    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec Sr) (hbl : BlockLanesS Stp rt Sr)
+    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec rt Sr) (hbl : BlockLanesS Stp rt Sr)
         (hbud : rt.budget ≤ S'')
     (hS : S'' + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S) (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328)
     (hd : DrainSpecMachine rt Sd cell off) (Lo : LoneLib rt tb)

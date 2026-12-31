@@ -73,7 +73,7 @@ def commitRoom (m : MachineData) : Nat :=
 /-- **The callees up to the first window**, from the placed code: `new`, `standard` and the window's `malloc` take
 `commitRoom` bytes of the room (`Rooms`), and `a` bytes are left. -/
 theorem keepCallees_placed (hP : CodePlaced commitCode) {R : Nat → Runtime} {F : Prop} (hR : Rooms R F S0)
-    (hb : rt.budget ≤ S0) (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hfree : ∀ a, FreeSpec (R a) S0) {S : Nat}
+    (hb : rt.budget ≤ S0) (hmc : MemcpySpec (R a) S0) (hms : MemsetSpec (R a) S0) (hfree : ∀ a, FreeSpec (R a) S0) {S : Nat}
     (hS : commitStack S0 ≤ S) {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K}
     {m : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m) (a : Nat) :
     KeepCallees (R (commitRoom m + a)) (R a) F S 4 m := by
@@ -113,7 +113,7 @@ library. `drain` and the pool's initializers are not among them. -/
 theorem commit_to_transformAt (hP : CodePlaced commitCode) {k : Nat}
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime} {F : Prop}
       {a : Nat}
-    (hR : Rooms R F S0) (hw : Weaker (R a) rt) (hb : rt.budget ≤ S0) (hmc : MemcpySpec S0) (hms : MemsetSpec S0)
+    (hR : Rooms R F S0) (hw : Weaker (R a) rt) (hb : rt.budget ≤ S0) (hmc : MemcpySpec rt S0) (hms : MemsetSpec rt S0)
     (hcal : CallocSpec rt S0) (hfree : ∀ a, FreeSpec (R a) S0) {S : Nat} (hS : commitStack S0 ≤ S) {σ0 : RtState}
     {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m : MachineData}
     (h : CommitPre (R (commitRoom m + a)) S σ0 T pool wp cell sc proveCommitLoc msg m)
@@ -134,7 +134,7 @@ theorem commit_to_transformAt (hP : CodePlaced commitCode) {k : Nat}
 (`commit_to_transformAt`): `transform`'s entry with `TransformCall`, or a stop. -/
 theorem commit_to_transform (hP : CodePlaced commitCode) {k : Nat}
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hb : rt.budget ≤ S0)
-    (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hmal : MallocSpec rt S0) (hcal : CallocSpec rt S0)
+    (hmc : MemcpySpec rt S0) (hms : MemsetSpec rt S0) (hmal : MallocSpec rt S0) (hcal : CallocSpec rt S0)
     (hfree : FreeSpec rt S0) {S : Nat} (hS : commitStack S0 ≤ S) {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
     {sc : Scratches} {msg : List K} {m : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m)
     (ho : KeepTls S σ0 T pool wp cell sc msg m) (hI : ImageSource S σ0 T cell sc m) :

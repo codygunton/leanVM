@@ -18,7 +18,7 @@ Scope: "Merkle completion with a supplied HashManySpec and a valid stack."
 Covered: the statement is `complete`'s contract at the batch width `4`, from `hash_many_from_state_uninit`'s contract
 and a stack bound. -/
 def C503Complete [Host] : Prop :=
-  ∀ {k : Nat}, Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code k → ∀ {S0 S : Nat}, HashManySpec S0 →
+  ∀ {k : Nat}, Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code k → ∀ {rt : Runtime} {S0 S : Nat}, HashManySpec rt S0 →
     ProverAsm.Commit.X64.Complete.fsz + hashManyStack S0 ≤ S → CompleteSpec S 4
 
 /-- **`complete`'s contract**, in the row's target. -/

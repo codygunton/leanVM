@@ -36,7 +36,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
 in `v` and the scratch). After it, `v`'s words `o` to `o + w` are `ys`, and every other byte of `v`
 and the scratch is as at the call. -/
 theorem memcpy_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S)
-    (hcpy : MemcpySpec (S - 128)) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+    (hcpy : MemcpySpec rt (S - 128)) {A B : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A Q) g st (rtRel σ.own))
     (hcA : FrameCut A) (hcB : FrameCut B) (hdB : (0, 0, 128) ∈ B.dirty) (hbd : B.bounds = [])

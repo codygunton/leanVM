@@ -40,8 +40,8 @@ variable [Host] {k S Sm n : Nat} {identity : List (Nat × Nat)} {values : Array 
   {m0 : MachineData}
 
 /-- **The rest's `memcpy`**: the slot's last bytes, to `c65`, the slot's rows at the output. -/
-theorem c55_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
-    (hcpy : MemcpySpec Sm) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
+theorem c55_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
+    (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c55 (fun g d => Bs S n m0 g d ∧ Q55 n identity values r base m0 g d) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH c65 (fun g d => Bs S n m0 g d ∧ Q65 n identity values r base m0 g d) g' st' ∧

@@ -121,10 +121,10 @@ example :
 the hasher at RDI that `LeafHasher::new(rowBytes, dataBytes, leafBytes)` makes (`LeafHasherAt` of `Contract.Commit.Merkle`,
 its state the zero prefix's), `rowBytes` per row, and the rows' padding zero (`RowsPadded`). At the return: the protocol's
 digests at RCX, and `LeafHashPost`'s frame. -/
-theorem leaf_hash_protocol [Host] {S rowBytes dataBytes leafBytes : Nat} (hs : LeafHashSpec S) (hd : dataBytes ≤ rowBytes)
+theorem leaf_hash_protocol [Host] {rt : Runtime} {S rowBytes dataBytes leafBytes : Nat} (hs : LeafHashSpec rt S) (hd : dataBytes ≤ rowBytes)
     (hr : rowBytes ≤ leafBytes) :
     Spec (Kraken.label! leafHashSym)
-      (fun m ↦ LeafHashPre S m ∧
+      (fun m ↦ LeafHashPre rt S m ∧
         ProverAsm.Contract.Commit.Merkle.LeafHasherAt m.dmem (reg m .rdi)
           (ProverAsm.Model.Merkle.LeafHasher.new rowBytes dataBytes leafBytes) ∧
         (reg m .rdx).toNat = (reg m .r8).toNat * rowBytes ∧

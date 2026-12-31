@@ -111,7 +111,7 @@ theorem ood_field (hP : CodePlaced commitCode) {k : Nat}
     (Nat.le_max_right _ _) hS
 
 /-- **A run of a segment's steps is a run of the program**, from the contracts of the memory functions. -/
-theorem quiet_run {rt : Runtime} (hM : MemSpecs rt.budget) {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop}
+theorem quiet_run {rt : Runtime} (hM : MemSpecs rt rt.budget) {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop}
     {st : MachineState} (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) : Eventually (step1 Host.exe) P st := by
   induction h with
   | done s h => exact .done _ h
@@ -121,7 +121,7 @@ theorem quiet_run {rt : Runtime} (hM : MemSpecs rt.budget) {Rd Wr : BitVec 64 �
     · exact (memCall_step1 hM h).bindR fun s1 hm => ih s1 hm.1
 
 /-- `RunLayersPre` with `LayersMore` is the entry of the proved contract, the table's dimension the last layer. -/
-theorem livePre_of {S : Nat} {a : RunLayersArgs} {m : MachineData} (h : RunLayersPre S a m) (hM : LayersMore S a m) :
+theorem livePre_of {S : Nat} {a : RunLayersArgs} {m : MachineData} (h : RunLayersPre rt S a m) (hM : LayersMore S a m) :
     ∃ ev tb, RunLayersLivePre S a.N ev tb a m := by
   obtain ⟨hdf, hal, hst, htab, htoff, -, ⟨ev, tb, hN, hNo, hNb⟩, hsi, hdx, hbuf, hbo, hlen, hpos, hsrc, hr9, h1, h2,
     h3, h4, hlive, hmap, -, -, ho, hf, hN63, hs⟩ := h
@@ -134,7 +134,7 @@ theorem livePre_of {S : Nat} {a : RunLayersArgs} {m : MachineData} (h : RunLayer
 omit [Host] in
 /-- **`RunLayersPre` gives `LayersMore`**: its `GotAt` holds `memcpy`'s address in the slot, off the stack and the
 buffer, and its last clauses are the stack arguments' `NoWrap` and `Apart`. -/
-theorem layersMore_of [Kraken.Labels] {S : Nat} {a : RunLayersArgs} {m : MachineData} (h : RunLayersPre S a m) :
+theorem layersMore_of [Kraken.Labels] {S : Nat} {a : RunLayersArgs} {m : MachineData} (h : RunLayersPre rt S a m) :
     LayersMore S a m := by
   obtain ⟨-, -, hst, -, -, ⟨hg, -⟩, -, -, -, -, hbo, -, -, -, -, -, -, -, -, -, -, hnw, hap, -⟩ := h
   obtain ⟨hb, hn, hs, har⟩ := hg "memcpy" (List.mem_singleton_self _)
@@ -172,7 +172,7 @@ theorem layersWide_eq {a : RunLayersArgs} (hN : a.N ≤ 63) (ho : a.outer ≤ a.
 /-- **`run_layers`' field**, with `LayersMore`, and with the direction flag in `bcmp`'s contract. -/
 theorem runLayers_field (hP : CodePlaced commitCode) (hC : Contracts rt S0 tb cell off) (hcmp : BcmpSpecDf S0) {S : Nat}
     (hS : S0 + 1824 ≤ S) (a : RunLayersArgs) :
-    SpecOrStop (Kraken.label! runLayersLabel) (fun m => RunLayersPre S a m ∧ LayersMore S a m) (RunLayersPost S a) := by
+    SpecOrStop (Kraken.label! runLayersLabel) (fun m => RunLayersPre rt S a m ∧ LayersMore S a m) (RunLayersPost S a) := by
   have C := CommitCode.of_placed hP
   obtain ⟨_, hpl⟩ := C.runLayers
   obtain ⟨_, hp0⟩ := C.oct
@@ -197,7 +197,7 @@ theorem runLayers_field (hP : CodePlaced commitCode) (hC : Contracts rt S0 tb ce
 /-- **`run_layers`' field from `RunLayersPre` alone**, with the direction flag in `bcmp`'s contract: `LayersMore` is
 `layersMore_of`. -/
 theorem runLayers_spec_field (hP : CodePlaced commitCode) (hC : Contracts rt S0 tb cell off) (hcmp : BcmpSpecDf S0)
-    {S : Nat} (hS : S0 + 1824 ≤ S) : RunLayersSpec S := fun a m h =>
+    {S : Nat} (hS : S0 + 1824 ≤ S) : RunLayersSpec rt S := fun a m h =>
   runLayers_field hP hC hcmp hS a m ⟨h, layersMore_of h⟩
 
 end

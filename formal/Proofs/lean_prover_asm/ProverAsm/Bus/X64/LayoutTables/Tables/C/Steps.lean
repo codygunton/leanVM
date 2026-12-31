@@ -52,7 +52,7 @@ theorem cM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
   g_tabNz hp hpre hS wCM (.inl (by decide +kernel)) cM_edge cM_within cM_cov hA rfl cM_labs
 
 /-- **`memset` of the padding's first `lenB - 1` elements**, from `cZ` to `cS`. -/
-theorem cZ_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem cZ_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 cZ (TabB rt σ0 m0 0 rBEnd lenC) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 cS (TabS rt σ0 m0 0 rBEnd lenC) g' st') st := by
   refine At2.walk hp hA (cuts := cutsC) (jt := jt) wCZ ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

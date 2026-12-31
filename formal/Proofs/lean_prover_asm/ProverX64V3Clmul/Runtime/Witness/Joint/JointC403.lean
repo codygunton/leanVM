@@ -18,10 +18,10 @@ attribute [local instance high] instLabelsOfHost
 
 /-- **C4.03's host premises on the joint host**: the five functions are placed, and the C library's memory functions
 meet their contracts at 64 bytes. -/
-example : ∃ k kO kQ kL kT, Placed ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers.code k ∧
+example {rt : Runtime} : ∃ k kO kQ kL kT, Placed ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers.code k ∧
     Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code kO ∧ Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code kQ ∧
     Placed ProverX64V3Clmul.Ntt.RunLayersClosure4.code kL ∧ Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kT ∧
-    MemSpecs 64 ∧ 64 + 1824 ≤ 1888 := by
+    MemSpecs rt 64 ∧ 64 + 1824 ≤ 1888 := by
   obtain ⟨k, hk⟩ := placedS_Ntt_AdditiveNttF64RunLayers
   obtain ⟨kO, hO⟩ := placedS_Ntt_RunLayersClosure2
   obtain ⟨kQ, hQ⟩ := placedS_Ntt_RunLayersClosure3

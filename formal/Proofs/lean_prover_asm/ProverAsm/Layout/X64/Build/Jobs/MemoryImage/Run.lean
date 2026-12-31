@@ -225,7 +225,7 @@ theorem memoryImage_run (hp : Placed code k) (rt : Runtime) {S T : Nat} (hS : rt
 `memcpy`'s contract with `S'` bytes of stack: it
 returns with the claim's blocks written, memory changed only there and on its stack, the callee-saved registers kept.
 -/
-theorem memoryImage_call (hp : Placed code k) {S S' : Nat} (hS : S' + 480 ≤ S) (hmc : MemcpySpec S')
+theorem memoryImage_call {rt : Runtime} (hp : Placed code k) {S S' : Nat} (hS : S' + 480 ≤ S) (hmc : MemcpySpec rt S')
     {y : MemoryImageEnv}
     {mem : ProverAsm.Model.Witness.Columns.Memory} {gpow : Array LeanVM.Parameters.K} {cells : Nat} {c : Claim}
     (hc : c.start < c.stop)

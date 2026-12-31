@@ -101,7 +101,7 @@ theorem publish_to_entry_leg [CallShape] {tr tr' : MachineState → (MachineStat
     (hW1 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.afterExec) (hW2 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.afterCopy)
     (hW3 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.okRun) (hcall' : CallsIn tr' (Kraken.label! "memcpy") (Host.addrOf (k + 31)) fun _ ↦ False)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
-    (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ P ebl kbl σ H, N e P ∧ AtPublished k rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H st ∧
         Eventually tr' (fun st' ↦ ∃ mx σ1 H1, st' = ⟨mx, Kraken.label! proveExecutionLabel⟩ ∧ ExecutionArgs m0 mx ∧
           SharedEntry (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 Sc σ1 H1 x program bl (withPages e P) ks ebl kbl ρ mx ∧
@@ -119,7 +119,7 @@ theorem publish_to_entry [CallShape] {rt : Runtime} {S ρ k kx : Nat} {σs σ0 :
     (once : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedReprOf Block N) rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
-    (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ P ebl kbl σ H, N e P ∧ AtPublished k rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H st ∧
         Eventually (step1 Host.exe) (fun st' ↦ ∃ mx σ1 H1, st' = ⟨mx, Kraken.label! proveExecutionLabel⟩ ∧ ExecutionArgs m0 mx ∧
           SharedEntry (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 Sc σ1 H1 x program bl (withPages e P) ks ebl kbl ρ mx ∧
@@ -230,7 +230,7 @@ theorem publish_placed_leg [CallShape] {tr tr' : MachineState → (MachineState 
     (hcall₃ : ∀ d, CallsIn (tr₃ d) (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (ke + 104)) (Ly d))
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
     (hpow : e.mem.len = 2 ^ e.mem.len.log2) (hlen : program.decoded.prog.length = 2 ^ program.decoded.prog.length.log2)
-    (hmc : MemcpySpec (b.S - 1024)) (hSo : So + 672 ≤ b.S - 1024) (hS : 3968 ≤ b.S)
+    (hmc : MemcpySpec rt (b.S - 1024)) (hSo : So + 672 ≤ b.S - 1024) (hS : 3968 ≤ b.S)
     (hlo : ∀ d r, ProverX64V3Clmul.DispKit.CallOrStop (Ly d) (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d r) (LayoutBack b.rt (execStack b) d r)) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ P, N e P ∧ ∃ ebl kbl σO HO,
       AtPublished kp b.rt (publishVocab tb off σ m m.dmem) bl (withPages e P) ks ebl kbl m σO HO st ∧
@@ -244,7 +244,7 @@ theorem publish_placed_leg [CallShape] {tr tr' : MachineState → (MachineState 
 
 /-- **The publication in the call of Prove**, with the stops `Ly d` of `layout_of` at its call from the state `d` at 69: `cpu::prove`'s entry to 23 with the run in `P` pages, for a `P` that `N` allows; from there, if each read of the run was written, to 69; and from
 there to the build's start at 118, to the range error at 112, or to such a stop. `once` is `execute_once`'s contract in this call. -/
-theorem publish_placed_to [CallShape] {Ly : MachineData → MachineState → Prop} {kp kx : Nat} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} (hN : ∀ {P}, N e P → e.mem.pages ≤ P) {Stp : MachineState → Prop}
+theorem publish_placed_to [CallShape] {rt : Runtime} {Ly : MachineData → MachineState → Prop} {kp kx : Nat} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} (hN : ∀ {P}, N e P → e.mem.pages ≤ P) {Stp : MachineState → Prop}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hpx : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kx)
     (hpe : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hpath : addrOf hrkPathError ≠ 0)
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hs : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
@@ -252,7 +252,7 @@ theorem publish_placed_to [CallShape] {Ly : MachineData → MachineState → Pro
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
     (hpow : e.mem.len = 2 ^ e.mem.len.log2) (hlen : program.decoded.prog.length = 2 ^ program.decoded.prog.length.log2)
-    (hmc : MemcpySpec (b.S - 1024)) (hSo : So + 672 ≤ b.S - 1024) (hS : 3968 ≤ b.S)
+    (hmc : MemcpySpec rt (b.S - 1024)) (hSo : So + 672 ≤ b.S - 1024) (hS : 3968 ≤ b.S)
     (hlo : ∀ d r, ProverX64V3Clmul.DispKit.CallOrStop (Ly d) (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d r) (LayoutBack b.rt (execStack b) d r)) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ P, N e P ∧ ∃ ebl kbl σO HO,
       AtPublished kp b.rt (publishVocab tb off σ m m.dmem) bl (withPages e P) ks ebl kbl m σO HO st ∧
@@ -267,7 +267,7 @@ theorem publish_placed_to [CallShape] {Ly : MachineData → MachineState → Pro
 
 /-- **The publication in the call of Prove**: `cpu::prove`'s entry to 23 with the run in `P` pages, for a `P` that `N` allows; from there, if each read of the run was written, to 69; and from there to
 the build's start at 118, to the range error at 112, or to a failed allocation inside this call of `layout_of`. `once` is `execute_once`'s contract in this call. -/
-theorem publish_placed [CallShape] {kp kx : Nat} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} (hN : ∀ {P}, N e P → e.mem.pages ≤ P) {Stp : MachineState → Prop}
+theorem publish_placed [CallShape] {rt : Runtime} {kp kx : Nat} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} (hN : ∀ {P}, N e P → e.mem.pages ≤ P) {Stp : MachineState → Prop}
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hpx : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kx)
     (hpe : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hpath : addrOf hrkPathError ≠ 0) (D : LayoutCall b.rt (execStack b) Sr szs secs sp sq sv)
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hs : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
@@ -275,7 +275,7 @@ theorem publish_placed [CallShape] {kp kx : Nat} {N : Execution (EntryTypes RunT
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
     (hpow : e.mem.len = 2 ^ e.mem.len.log2) (hlen : program.decoded.prog.length = 2 ^ program.decoded.prog.length.log2)
-    (hmc : MemcpySpec (b.S - 1024)) (hSo : So + 672 ≤ b.S - 1024) (hS : 3968 ≤ b.S) :
+    (hmc : MemcpySpec rt (b.S - 1024)) (hSo : So + 672 ≤ b.S - 1024) (hS : 3968 ≤ b.S) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ P, N e P ∧ ∃ ebl kbl σO HO,
       AtPublished kp b.rt (publishVocab tb off σ m m.dmem) bl (withPages e P) ks ebl kbl m σO HO st ∧
       (e.unconstrainedReads = [] → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (ke + 69) ∧ ∃ σL HL,

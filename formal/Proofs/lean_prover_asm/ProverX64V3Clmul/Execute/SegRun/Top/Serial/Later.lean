@@ -38,7 +38,7 @@ theorem again_head (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (h
 
 /-- **From the outputs' last drop** (4690): the loop's head at the dispatch's result. -/
 theorem drops_head (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c.S + walkFrame))
-    (hcpy : MemcpySpec (c.S + walkFrame)) (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame)) (hdc : DispatchCounts c)
+    (hcpy : MemcpySpec c.rt (c.S + walkFrame)) (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame)) (hdc : DispatchCounts c)
     (h : DropsDone c s t yp p n es' bl own σ tb st) (hP : PoolAt c σ tb (bl ++ own) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦
       ∃ w, Dispatch (segMachine c.plan) p (Pass.bs n c.threads) yp (some w) ∧ Face44 c w st') st := by

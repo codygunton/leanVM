@@ -56,7 +56,7 @@ theorem outLoop (hp : Placed code k) {Sl Sp Sr Sm Sn Sd kq ks kfa kdn ke kcm : N
     (hpdn : Placed ProverX64V3Clmul.Verifier.FieldEDyingNext.code kdn)
     (hpe : Placed ProverX64V3Clmul.Verifier.MulMul.code ke)
     (hpcm : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kcm) (hmal : MallocSpec rt Sr)
-    (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hmm : MemmoveSpec Sr) (hR : 176 ≤ Sr)
+    (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmm : MemmoveSpec rt Sr) (hR : 176 ≤ Sr)
     (hSq : keccakPlacedStack (Sr + 496) + 2064 ≤ S) (hmem : MemoryTo Stp rt Sm) (hSm : memoryStack Sm 1 + 2064 ≤ S)
     (hmia : MemoryIfAnyTo Stp rt Sn) (hSn : memoryIfAnyStack Sn 1 + 2064 ≤ S) (hdrop : DropFormsSpec rt Sd)
     (hSd : Sd + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
@@ -130,7 +130,7 @@ theorem phaseB (hp : Placed code k) {Sc Sl Sr Sd Sb Sk Sp Sm Sn Sg Sv So kq ks k
     (hpdn : Placed ProverX64V3Clmul.Verifier.FieldEDyingNext.code kdn)
     (hpe : Placed ProverX64V3Clmul.Verifier.MulMul.code ke)
     (hpcm : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kcm) (hmal : MallocSpec rt Sr)
-    (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hmm : MemmoveSpec Sr) (hR : 176 ≤ Sr)
+    (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmm : MemmoveSpec rt Sr) (hR : 176 ≤ Sr)
     (hSq : keccakPlacedStack (Sr + 496) + 2064 ≤ S) (hsd : StateDerivedTo Stp rt Sd) (hSd : Sd + 2064 ≤ S)
     (hbc : BytecodeTo Stp rt Sb) (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hlimb : KeccakLimbTo Stp rt Sk)
     (hSk : keccakLimbStack Sk + 2064 ≤ S) (hprod : ProdTo Stp rt Sp) (hSp : Sp + 2064 ≤ S) (hmem : MemoryTo Stp rt Sm)
