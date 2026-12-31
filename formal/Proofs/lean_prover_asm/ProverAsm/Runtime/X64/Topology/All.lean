@@ -128,10 +128,10 @@ structure SetupLibc [Host] {rt : Runtime} (R : Retries rt) (M : MountInfo rt) (S
   free : FreeSpec rt S
   memcpy : MemcpySpec S
   memset : MemsetSpec S
-  bcmp : BcmpSpec S
+  /-- With the direction flag clear at the return. -/
+  bcmp : BcmpSpecDf S
   tls : TlsGetAddrSpec rt S tb
   plt : PltJmp "__tls_get_addr"
-  df : DfKept
 
 end
 
@@ -172,7 +172,7 @@ variable [Host] {rt : Runtime} {R : Retries rt} {M : MountInfo rt} {S Sc : Nat} 
 
 theorem SetupLibc.mount (hL : SetupLibc R M Sc tb e) : Mount.MountLibc R M Sc e :=
   { file := hL.file, errno := hL.hrk.errno, close := hL.libc.close, malloc := hL.malloc, free := hL.free,
-    memcpy := hL.memcpy, bcmp := hL.bcmp, df := hL.df }
+    memcpy := hL.memcpy, bcmp := hL.bcmp }
 
 /-! ## The files -/
 
@@ -309,7 +309,7 @@ theorem quota_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1392 + Sc 
   have hnext : PathFwd.NextSpec (32 + Sc) :=
     PathNext.next_spec h3 (h3.label (j := 0) rfl) (Nat.le_add_right _ _)
   have heq : PathFwd.EqSpec (32 + Sc) :=
-    ComponentEq.eq_spec h4 (h4.label (j := 0) rfl) hL.df hL.bcmp (Nat.le_refl _)
+    ComponentEq.eq_spec h4 (h4.label (j := 0) rfl) hL.bcmp (Nat.le_refl _)
   exact
     { malloc := hL.malloc.up hle
       free := hL.free.up hle
@@ -349,8 +349,7 @@ theorem siblings_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1392 + 
       rehash := HashSet.Rehash.set_rehash_spec (S0 := 104 + Sc) h5 (hL.malloc.up (by omega)) (hL.memset.up (by omega))
         (hL.free.up (by omega)) (hash (by omega)) (by omega)
       bcmp := hL.bcmp.up hle
-      free := hL.free.up hle
-      df := hL.df }
+      free := hL.free.up hle }
 
 /-- **`perf_cores`' callees**, `1392` bytes of stack besides the C library's `Sc`. -/
 theorem core_deps (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1392 + Sc ≤ S) :

@@ -19,7 +19,8 @@ If `pthread_create` refuses a worker, or the stack size is refused twice, the cl
 - **`pool_message`**: the run then comes to `std::process::abort`, or it is at the stop of `__eprint` after a failed `write`.
 - **`pool_message_at`**: the same in one given execution, with the ends of a call of `write` (`EprintStuck`).
 
-**Open**: `<std::io::Error as Display>::fmt` is a premise (`ArgOk` of `errorArg`): its code is not in `Bridge/`.
+**Open**: `<std::io::Error as Display>::fmt` is a premise (`ArgOk` of `errorArg`): its code is not in `Bridge/`. **The pinned code does not meet
+this premise for an error of the system**: it jumps through the word `OS_FUNCTIONS`, which `ArgOk` leaves free.
 -/
 
 namespace ProverAsm.Runtime.Eprint.PoolSite

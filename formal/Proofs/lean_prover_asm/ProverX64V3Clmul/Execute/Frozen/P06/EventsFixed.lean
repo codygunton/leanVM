@@ -115,7 +115,7 @@ structure ColdLaunch [Host] (c : SegRun.Top.Ctx) (I : Image) (line : BitVec 64 �
 
 /-- **The completed events, with the facts that the frozen words lack**: the serial walk, the way to the launch of a dispatch, and the dispatch up to the join. -/
 def P06EventsFixed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
-  RuntimeContracts rt libcStack workerStack tls cell off → EventsLinked fns off → DfKept →
+  RuntimeContracts rt libcStack workerStack tls cell off → EventsLinked fns off → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off →
   -- The serial walk returns with the model's walk.
   (∀ (K : WalkMem.MemWalkKit) (S k : Nat), libcStack + 3344 ≤ S → Placed ExecuteMem.code k →
     ∀ σ plan prog (x : WalkState GPow) es stop bl tb b m r ks,
@@ -162,7 +162,7 @@ private theorem EventsLinked.segRun (h : EventsLinked fns off) : SegRunPlaced :=
 /-! ## The second clause -/
 
 /-- **From the entry, or from the loop's head, to the launch.** -/
-private theorem launch_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : EventsLinked fns off) (hdk : DfKept) {c : SegRun.Top.Ctx} {s t v : WalkState GPow}
+private theorem launch_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off) {c : SegRun.Top.Ctx} {s t v : WalkState GPow}
     {p : Prediction Arg} {n : Nat} {entry : MachineState} (hrt : c.rt = rt) (htls : c.σ0.tls 0 = tls) (hS : libcStack + 3344 ≤ c.S) (hp : Placed SegmentsRun.code c.k) (hC : CallFacts c)
     (hs : LoopBy s) (hstart : Leave.StartPre c ∧ PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨ ∃ es bl σ tb, Head c s es bl σ tb entry)
     (hw : Walk (execDriver c.plan).toInterp .first s (.ok (true, t))) (hpr : prep (execDriver c.plan) c.threads t (.ready p n v)) :
@@ -172,8 +172,8 @@ private theorem launch_fixed (hRC : RuntimeContracts rt libcStack workerStack tl
   have hsr := hF.segRun
   have hup := contracts_up hRC.1 (show libcStack ≤ c.S + WalkMem.walkFrame by omega)
   have L : Serial.Lib c := ⟨hp, hC.pre, hC.layout, hC.kit, hF.runPools, hup.2.2.2.2.1, hup.2.2.2.2.2.2.2.2.1⟩
-  have J := joinLib_of_contracts L hRC hsr hF.extra (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC).bcmp hS
-  have M := mergeLib_placed hRC (show libcStack + 1008 ≤ c.S + WalkMem.walkFrame by omega) hsr.merge (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC).bcmp
+  have J := joinLib_of_contracts L hRC hsr hF.extra hdk.bcmp hS
+  have M := mergeLib_placed hRC (show libcStack + 1008 ≤ c.S + WalkMem.walkFrame by omega) hsr.merge hdk.bcmp
   have W : Serial.WalkFails c := Serial.walkFails_of_mem (WalkMem.walkMem_placed (fns := WalkMem.walkMemCode.map fun b ↦ ("", b)) hRC hF.keccakPool (by
     rw [List.map_map]
     exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
@@ -302,7 +302,7 @@ private theorem warm_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
 
 open ProverAsm.Contract.Prove.EntryImage in
 /-- **The dispatch with no pool.** -/
-private theorem cold_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : EventsLinked fns off) (hdk : DfKept) {c : SegRun.Top.Ctx} {kw : Nat} {s t yp : WalkState GPow}
+private theorem cold_fixed (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off) {c : SegRun.Top.Ctx} {kw : Nat} {s t yp : WalkState GPow}
     {p : Prediction Arg} {n : Nat} {es : List Emit} {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {ob : BitVec 64} {st : MachineState} {s' : WalkState GPow} {gs : List SegOut}
     (hrt : c.rt = rt) (htls : c.σ0.tls 0 = tls) (hp : Placed SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code kw) (hC : CallFacts c) (hE : ∃ W, c.E = ExecOnce.topoEnv W)
     (ht : ShortTexts c) (he : EventsRoom c.plan) (hS : LaunchSeed c s t yp p n es bl own σ tb ob st)
@@ -329,7 +329,7 @@ private theorem cold_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
     · exact hwr q (.inr (.inr (.inr hq)))
   -- the setup's stops, inside the run from this launch
   have hstops := setupStops_ends (G := fun warm ↦ AllocationAbort warm ∨ NamedSetupStop c.rt (σ.tls 0) off kl StartRefused st warm) (s0 := st) hU.ends (fun _ h _ ↦ .inl h) fun _ h ↦ .inr (namedSetupStop_of h)
-  refine (eventually_tied (((Prep.launch_joined_cold_at Prep.allocAbort_ok hp L hcnt (hstops.pool hbud hpool (.of_spec hdk hpool)) (by omega) C held (S := Sd - SegRun.workerFrame) (by omega) r3 (by omega)
+  refine (eventually_tied (((Prep.launch_joined_cold_at Prep.allocAbort_ok hp L hcnt (hstops.pool hbud hpool hdk.pool) (by omega) C held (S := Sd - SegRun.workerFrame) (by omega) r3 (by omega)
     (hdr _ (by omega) r2) hR.1 hR.2 hit hsl.inTask hW hEl (fun P σ' l' d' h ↦ ?_) (topo_reads hE) hbx fun {σ1 pn _} _ _ _ ↦ hcl σ1 pn).mono fun warm h ↦ h.symm.imp_left
       fun ⟨σ1, pn, ⟨h1, h2, h3⟩, h4⟩ ↦ ⟨σ1, pn, ⟨⟨_, _, so⟩, h1, h2, h3⟩, h4.mono fun st' h ↦
         h.elim (fun h ↦ .inl (.inl h)) fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)⟩))).mono fun _ h ↦ h.symm
@@ -341,7 +341,7 @@ private theorem cold_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
 /-- **`P06EventsFixed` holds**, with no premise. -/
 theorem p06_eventsFixed : P06EventsFixed fns rt libcStack workerStack tls cell off := by
   intro hRC hF hdk
-  refine ⟨fun K S k hS hk σ plan prog x es stop bl tb b m r ks hw hin entry hpre ↦ walkClause hRC hF.keccakPool hF.table hF.worker hdk K S k hS hk σ plan prog x es stop bl tb _ hw hin entry hpre,
+  refine ⟨fun K S k hS hk σ plan prog x es stop bl tb b m r ks hw hin entry hpre ↦ WalkMem.walkMem_success hRC hF.keccakPool (fun b hb ↦ hF.worker.1 (walkMemCode_sub hb)) hF.worker.2 hS hk hw hin hpre,
     fun c s t v p n entry a1 a2 a3 a4 a5 a6 a7 a8 a9 ↦ launch_fixed hRC hF hdk a1 a2 a3 a4 a5 a6 a7 a8 a9,
     fun c kw s t yp p n es bl own σ tb st ob s' gs a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ↦ ⟨fun P l W ↦ warm_fixed hRC hF a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 W, fun I line Sd kl Q hC ↦
       cold_fixed hRC hF hdk a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 Q hC⟩⟩

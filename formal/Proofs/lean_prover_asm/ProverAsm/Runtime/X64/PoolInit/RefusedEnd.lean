@@ -12,8 +12,10 @@ public import ProverAsm.Runtime.X64.Eprint.PoolSiteWalks
   the place before the message where std's thread ids are used up.
 - `RefusedHyps`: what the proof takes.
 
-**Open**, premises on pinned code: `DropInitSpec`, `DropPacketSpec` and `DropThreadSpec`, the three drop functions that the closure calls here.
-The code of the first and the last is not among the ingested functions. The message is a hypothesis here, which `RefusedMessage.lean` proves.
+The three drop functions that the closure calls here meet their contracts (`refusedDrops`, `DropInit.lean`).
+
+**The message is a hypothesis that the pinned code does not meet as it is stated** (`MessageEnds`): `io::Error`'s `Display` jumps through the word
+`OS_FUNCTIONS`, and `PrintAt` leaves that word free. So `RefusedHyps` says nothing of the real code yet.
 -/
 
 namespace ProverAsm.Runtime.X64.PoolInit
@@ -113,7 +115,7 @@ structure RefusedDrops [Host] (rt : Runtime) (S : Nat) : Prop where
 
 /-! ## The hypotheses -/
 
-/-- **The message and the abort** from directive `721`: the ends are those of `RefusedEnd` but the assertion. -/
+/-- **Not met by the pinned code**, as `PrintAt` leaves the word `OS_FUNCTIONS` free. The message and the abort from directive `721`: the ends are those of `RefusedEnd` but the assertion. -/
 def MessageEnds [Host] (k : Nat) (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb e : BitVec 64) (m : MachineData) : Prop :=
   ∀ st, PrintAt k rt Sc σ c P tb m st → Eventually (step1 Host.exe) (RefusedEnd k e st) st
 

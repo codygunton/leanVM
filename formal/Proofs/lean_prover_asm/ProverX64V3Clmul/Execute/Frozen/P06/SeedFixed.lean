@@ -93,7 +93,7 @@ def P06SeedFixed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runt
   RuntimeContracts rt libcStack workerStack tls cell off →
   -- `DBG_PROF` is not set: an approved limit of the statement.
   ProverAsm.Runtime.GetenvDbgProfSpec rt libcStack →
-  SeedLinked fns → DfKept → SeedStacks startStack libcStack workerStack →
+  SeedLinked fns → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off → SeedStacks startStack libcStack workerStack →
   -- In each execution `r`, `start` returns with the program and with `TABLES` built, or an allocation fails, or a request for random bytes does not give them.
   (∀ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k →
     ∀ (r : Nat → MachineState) (i : Nat) (V : Seen) (e : BitVec 64), Trace r → HrkCallsOn r rt libcStack e V →
@@ -220,7 +220,7 @@ theorem p06_seedFixed : P06SeedFixed fns rt startStack libcStack workerStack tls
   let Ep := OrUnmet (PoolSetupEnd kl StartRefused ⟨m, Host.addrOf k⟩) ⟨m, Host.addrOf k⟩
   have hN : PoolUninit w.m0.dmem → SetupsEnd Et Ep rt' (σ.tls 0) off := fun hu ↦ (hC hu).ends
   let G (st : MachineState) : Prop := AllocationAbort st ∨ PoolUninit w.m0.dmem ∧ SetupStopOf Et Ep rt' (σ.tls 0) off ⟨m, Host.addrOf k⟩ st
-  have seed := seed_blocks (rt := rt') (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨m, Host.addrOf k⟩ st) (Cs := AllocationAbort) hk hks hke (onceCode_of P) hstart hw.loaded hsp hv hmax hRC (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC) henv
+  have seed := seed_blocks (rt := rt') (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨m, Host.addrOf k⟩ st) (Cs := AllocationAbort) hk hks hke (onceCode_of P) hstart hw.loaded hsp hv hmax hRC hdk henv
     (Nat.le_refl _) h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) SegRun.Top.Prep.allocAbort_ok
     ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends (setupsEnd_up (hN hu) hbud) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨hu, setupStop_down h hbud⟩⟩ { hw.pre with } hel
     (fun V d keep ↦ elems_src (rt := rt'.withBudget libcStack) { hw.pre with } hel keep) hT hP
@@ -263,8 +263,8 @@ theorem startWrites_eq [Kraken.Labels] : InRegions (startWrites tls) = StartWrit
 theorem startPre_fixed {b : Shim.Ctx} {x : Input} {R : BitVec 64 → Prop} {m : MachineData} (h : StartPreK b.rt b.S (InRegions (startWrites tls)) tls b.σ₀ x R b.buf b.cap m) :
     StartPreK b.rt b.S (StartWrites tls) tls b.σ₀ x R b.buf b.cap m := startWrites_eq (tls := tls) ▸ h
 
-/-- **The stacks from the bounds of the theorems on the prover's run** (`ProveLibrary`, and their `h1` to `h3`), and the room of each call of `execute_once`. -/
-theorem seedStacks_of_library {S Sc Sw So Sb : Nat} (B : ProverAsm.Contract.Prove.EntryImage.ProveLibrary rt Sb Sw So tls cell off) (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw)
+/-- **The stacks from the bounds of the theorems on the prover's run** (`ProveLibraryDf`, and their `h1` to `h3`), and the room of each call of `execute_once`. -/
+theorem seedStacks_of_library {S Sc Sw So Sb : Nat} (B : ProverAsm.Contract.Prove.EntryImage.ProveLibraryDf rt Sb Sw So tls cell off) (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw)
     (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) :
     SeedStacks Sb rt.budget Sw ∧ ∀ c : ExecOnce.Call, c.S = S + ExecOnce.segRunFrame → OnceRoom rt.budget c := by
   have e0 : Shim.Start.fsz = 976 := rfl

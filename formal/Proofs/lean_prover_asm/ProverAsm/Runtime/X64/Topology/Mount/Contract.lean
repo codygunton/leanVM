@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverX64V3Clmul.Shim.StartK.FromUtf8
 public import ProverAsm.Runtime.X64.Topology.Stops
 public import ProverAsm.Runtime.X64.Topology.Contract
@@ -89,8 +90,7 @@ structure MountDeps [Host] {rt : Runtime} (R : Retries rt) (M : MountInfo rt) (S
   malloc : MallocSpec rt S
   free : FreeSpec rt S
   memcpy : MemcpySpec S
-  bcmp : BcmpSpec S
-  df : DfKept
+  bcmp : BcmpSpecDf S
   /-- Pinned code. -/
   opens : OpenMountSpec M S tb
   intr : IntrSpec

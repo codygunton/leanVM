@@ -53,6 +53,11 @@ theorem BcmpSpecDf.keeps (h : BcmpSpecDf S) :
     Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre S m ∧ m.df = false) (fun m m' ↦ BcmpPost S m m' ∧ m'.df = m.df) := fun m hm ↦
   (h m hm).mono fun _ ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, h2, h3, h4.trans hm.2.symm⟩
 
+/-- **A call of `bcmp` keeps the flag**, for a caller with the flag clear. -/
+theorem BcmpSpecDf.call_keeps (h : BcmpSpecDf S) {st : MachineState} (hpc : st.pc = Kraken.label! "bcmp") (hp : BcmpPre S st.data) (hd : st.data.df = false) :
+    Eventually (step1 Host.exe) (fun st' ↦ RetOf (BcmpPost S) st.data st' ∧ st'.data.df = st.data.df) st :=
+  (Spec.apply h.keeps hpc ⟨hp, hd⟩).mono fun _ ⟨h1, h2, h3, h4⟩ ↦ ⟨⟨h1, h2, h3⟩, h4⟩
+
 /-- **From `BcmpSpec`, on a host where every step keeps the flag.** -/
 theorem BcmpSpecDf.of_kept (hk : DfKept) (h : BcmpSpec S) : BcmpSpecDf S := fun m ⟨hp, hd⟩ ↦
   ((h m hp).dfKept hk).mono fun _ ⟨⟨h1, h2, h3⟩, h4⟩ ↦ ⟨h1, h2, h3, h4.trans hd⟩

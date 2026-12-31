@@ -28,6 +28,10 @@ the thread-local layout and `SCRATCH`'s offset are the file's; the two alignment
 
 **Symbol versions** (`.gnu.version`) are looked at neither by the old checker nor by `file`.
 
+**At 67 places the file does not have the pinned instructions.** There the pinned code has two instructions, `leaq S@TLSLD(%rip), %rdi; callq __tls_get_addr@PLT`, and the linker put one instruction of its own in their 12 bytes, a read of `%fs:0` into RAX.
+The check accepts exactly these 12 bytes there, by a rule (`CodeAt.pair`): it does not decode them. The model's host has the pinned pair, so `Placed` speaks of the pair there, not of the bytes that run.
+This text does not say that both do the same. `TlsPair.relaxed_refines` says it for one pair, under premises on the C library and on the processor; P.03 has it for each of the 67 (`Deployment.P03.Target.p03`).
+
 **It speaks of the pinned test file only.** `p02_holds` is for `wave0.elf` (sha256 fixed in the generator); that this is the file that ships, and that a run loads these bytes, is a premise of the theorem, not said here.
 No field speaks of a call, a stack, a thread pointer or a process. -/
 def p02 (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (Xs : List (FlatSec Instr ConstExpr)) (k top : Nat) (calls : Entry → CallSite)
