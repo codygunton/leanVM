@@ -30,6 +30,15 @@ and the calling thread's thread-locals have their first values; each import's sl
 
 **What no recording can show**, and the text does not say: that the process's run is the model's run from the state of the model, and that the installed C library meets the contracts that the other rows assume.
 
+**At 67 places the process does not have the pinned instructions.** The linker put its own 12 bytes, one read of `%fs:0` into RAX, in the place of the pinned pair `leaq S@TLSLD(%rip), %rdi; callq __tls_get_addr@PLT`. The process has exactly these bytes there, and the model's host has the pair.
+For each of the 67, what the code after the pair reaches from every state that the contract allows, it reaches both through the model's pair and after the linker's bytes (`TlsPair.relaxed_refines`). The premises are inside the clause:
+
+- the contract of `__tls_get_addr` (`TlsGetAddrSpec`), that its stub jumps to it (`PltJmp`), and what the call asks of the state (`PairPre`);
+- the word at the thread pointer is the thread pointer. The clause `thread` shows it at the entry, not later;
+- `MovFs0`: what the processor does at the 12 bytes. This is our reading of the instruction. The model does not decode it, so no proof gives it.
+
+**No theorem says that a whole run with these bytes is the model's run.** The clause is for one pair at a time.
+
 **It speaks of one recorded call of `prove`** on one machine, with an empty environment and no address randomisation. -/
 def p03 (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (Xs : List (FlatSec Instr ConstExpr)) (k top : Nat) (calls : ProverAsm.P02CertSrc.Frozen.Entry → CallSite)
     (hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true) (e : ProverAsm.P02CertSrc.Frozen.Entry) (run : EntryRun) : Prop :=
