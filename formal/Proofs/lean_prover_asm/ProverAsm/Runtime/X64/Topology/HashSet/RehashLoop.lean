@@ -87,41 +87,8 @@ public section
 section
 variable [Kraken.Labels]
 
-/-- An alias's fact, from the address of its region. -/
-theorem al0 {env : Env} {r n : Nat} {a : BitVec 64} {x : Sym} (hb : env.regions[r]? = some (a, n))
-    (hx : x.eval env = a) : x.eval env = env.base r + BitVec.ofInt 64 0 := by
-  rw [Env.base_eq hb, hx]
-  exact (BitVec.add_zero _).symm
-
-/-- A region's alignment, as an aligned load checks it. -/
-theorem al16_ok {env : Env} {r n : Nat} {a : BitVec 64} (hb : env.regions[r]? = some (a, n)) (ha : a.toNat % 16 = 0) :
-    ((al16 r).1.eval env).toNat < (al16 r).2 := by
-  show ((Sym.bin .and .W64 (.ptr r ((0 : Nat) : Int)) (.lit 15)).eval env).toNat < 1
-  rw [Sym.eval, eval_ptr hb 0]
-  simp only [BinOp.apply, low_W64, ext_W64, Sym.eval]
-  rw [BitVec.toNat_and, show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod,
-    BitVec.toNat_add, show (BitVec.ofNat 64 0).toNat = 0 from rfl]
-  have := a.isLt
-  rw [Nat.add_zero, Nat.mod_eq_of_lt this]
-  omega
-
-theorem and_eval {env : Env} {x y : Sym} : (Sym.bin .and .W64 x y).eval env = x.eval env &&& y.eval env := by
-  simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-
-omit [Kraken.Labels] in
-theorem and_ofNat {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) :
-    BitVec.ofNat 64 x &&& BitVec.ofNat 64 y = BitVec.ofNat 64 (x &&& y) := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_and, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hx,
-    Nat.mod_eq_of_lt hy, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt Nat.and_le_left hx)]
-
 omit [Kraken.Labels] in
 theorem ofNat_self (x : BitVec 64) : BitVec.ofNat 64 x.toNat = x := by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
-
-omit [Kraken.Labels] in
-/-- One less, of a count. -/
-theorem pred_ofNat (n : Nat) : BitVec.ofNat 64 (n + 1) - BitVec.ofNat 64 1 = BitVec.ofNat 64 n := by
-  rw [BitVec.ofNat_add, BitVec.add_sub_cancel]
 
 theorem neg_eval {env : Env} {x : Sym} : (Sym.un .neg .W64 x).eval env = -x.eval env := by
   simp only [Sym.eval, UnOp.apply, low_W64, ext_W64]
@@ -449,33 +416,6 @@ theorem Cur.new_grp (h : Cur rt S σ0 R ctrl t m0 σ nb b G i u l st.data) {q : 
   obtain ⟨x, hx, hx0⟩ := h.room.pow.four
   rw [Env.base_eq (n := 16) rfl, addr_add, Nat.add_assoc]
   exact h.mid.mem.ctrlB _ (by omega)
-
-/-- **A group's mask is zero**, as `testl` checks it. -/
-theorem mask_zero {env : Env} {f : Nat → UInt8} (hg : GrpAt env 1 f) :
-    (SBool.cmp .eq .W32 (.bin .and .W32 (msk 1) (msk 1)) (.lit 0)).eval env =
-      decide (((msk 1).eval env).toNat = 0) :=
-  andZero32 (Nat.lt_trans (msk_specials hg).1 (by decide))
-
-/-- **The byte the slot's bucket has is full**, as `cmpb $0` and `jns` check it. -/
-theorem slot_test {env : Env} {a : BitVec 64} {c : UInt8} (hb : env.regions[1]? = some (a, 1))
-    (hc : env.mem0.get? a = some c) :
-    (SBool.not (.msb .W8 (.bin .sub .W8 (.load 1 0 1) (.lit 0)))).eval env = decide (c.toNat < 0x80) := by
-  have hl : env.load 1 0 1 = BitVec.ofNat 64 c.toNat := by
-    have hlt := c.toNat_lt
-    have hx : (BitVec.ofNat 64 c.toNat).toNat = c.toNat := by
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans hlt (by decide))]
-    have hw : WordAt env.mem0 a 1 (BitVec.ofNat 64 c.toNat).toNat := wordAt_of_bytes (by rw [hx]; exact hlt)
-      fun i hi ↦ by
-        obtain rfl : i = 0 := by omega
-        rw [show a + BitVec.ofNat 64 0 = a from BitVec.add_zero _, hc, byteOf, hx, Nat.mul_zero, Nat.pow_zero,
-          Nat.div_one, UInt8.ofNat_toNat]
-    rw [hx] at hw
-    exact load_word (by rw [Env.base_eq hb]; exact BitVec.add_zero _) hw
-  simp only [SBool.eval, Sym.eval, hl]
-  have key : ∀ x : BitVec 8, (!(low .W8 (BinOp.apply .sub .W8 (BitVec.ofNat 64 x.toNat) (BitVec.ofNat 64 0))).msb) =
-      decide (x.toNat < 0x80) := by decide
-  have := key c.toBitVec
-  exact this
 
 /-- **The slot is found**: from `163`, the probe at a group `q` with a byte that is not full. -/
 theorem at163 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
