@@ -187,6 +187,8 @@ class Cert:
         c.sites_part()
         c.wholes_part()
         c.places_part()
+        c.target_controls()
+        c.statics_part()
         if ROW8: c.code_all()
     def last(c): return f'lastOk S A {c.end[0]} {c.end[1]} ('+' + ('.join(str(c.at[n][4]) for n,_ in c.bl)+')'*len(c.bl)
     def whole(c):
@@ -234,14 +236,15 @@ class Cert:
         m=c.add(Mod(G+'Look',[G+'Trees',R+'KeyName'],'Wave.L','the look-up of an address')); m.t.append(f'\nnoncomputable abbrev lk : Nat → Option Nat := look A {N(c.end[1])}\n'); m.test('count_ok',f'Nat.beq A.count {N(c.end[1])}')
         m=c.add(Mod(G+'ImgRows',[R+'ImageRow',R+'HexList'],'Img','the objects of the images as numbers'))
         E=[]; O=[]; g={}
-        for p,I in (('P','proveImageAll'),('E','execOnly')):
+        for p,I in (('P','proveImageAll'),('E','execOnly'),('T','ProverAsm.P02CertSrc.targetImage')):
             for k,(f,ty,F,K,st) in c.KIND.items():
                 l=c.L.get(f'{p}.{k}',[]); rs=[]; g[p,k]=rs
                 for i in range(0,len(l),st):
                     r=f'{p}.{k}.r{i//st}'; m.d(r,ty,ls(c.row(k,e) for e in l[i:i+st])); rs.append(r)
                 eqs=[(f'{p}.{k}.eq{i}',f'({I}.{f}.drop ({i} * {st})).take {st}',f'{r}.map {F}') for i,r in enumerate(rs)]+[(f'{p}.{k}.last',f'{I}.{f}.drop ({len(rs)} * {st})',f'List.map {F} []')]
                 E.append((p,k,eqs)); O.append((p,k,[(f'{p}.{k}.ok{i}',f'{r}.all ({K} S.C lk)') for i,r in enumerate(rs)]))
-        imp=[G+x for x in ('File','Look','ImgRows')]+['ProverAsm.Contract.Prove.ImageListsAll','ProverX64V3Clmul.Execute.ExecOnce.ImageFrom','ProverAsm.Witness.ImageSplit']
+        c.g=g
+        imp=[G+x for x in ('File','Look','ImgRows')]+['ProverAsm.Contract.Prove.ImageListsAll','ProverX64V3Clmul.Execute.ExecOnce.ImageFrom','ProverAsm.Witness.ImageSplit','ProverAsm.P02CertSrc.TargetImage']
         for name,sel in (('ImgTab',lambda p,k:(p,k)==('P','tab')),('ImgObj',lambda p,k:(p,k)!=('P','tab'))):
             m=c.add(Mod(G+name,imp,'Img','objects of the images are in the file',' Wave.L'))
             for (p,k,es),(_,_,os_) in zip(E,O):
@@ -249,9 +252,9 @@ class Cert:
                     for e in es: m.eq(*e)
                     for n,b in os_: m.test(n,b)
         m=c.add(Mod(G+'JoinImages',imp,'Img','each object of an image is in the file, from the rows',' Wave.L'))
-        c.imgE=[(p,[n for q,k,es in E if q==p for n,_,_ in es]+[n for q,k,os_ in O if q==p for n,_ in os_]) for p in 'PE']
+        c.imgE=[(p,[n for q,k,es in E if q==p for n,_,_ in es]+[n for q,k,os_ in O if q==p for n,_ in os_]) for p in 'PET']
         u=lambda n:'h_'+n.replace('.','_')
-        for p,I in (('P','proveImageAll'),('E','execOnly')):
+        for p,I in (('P','proveImageAll'),('E','execOnly'),('T','ProverAsm.P02CertSrc.targetImage')):
             pe=' '.join(f'({u(n)} : {a} = {b})' for q,k,es in E if q==p for n,a,b in es); po=' '.join(f'({u(n)} : {b} = true)' for q,k,os_ in O if q==p for n,b in os_)
             m.ab(p+'rows','ImgK','ImgK.mk '+' '.join(('('+' ++ ('.join(g[p,k]+['[]'])+')'*(len(g[p,k])+1)) if g[p,k] else '[]' for k in c.KIND))
             m.t.append('\n'+wrap(f'theorem {p}image_of {pe} {po} {{f : File}} {{adr : Kraken.Label → Option Nat}} (h : FileTab f S.C) (hk : ∀ l, adr l = lk (labelKey l)) (hr : relocsK f.loadSegments S.C = true) : imageOk f adr {I} = true := by')+'\n')
@@ -328,6 +331,7 @@ addresses, and the checker accepts the cut tables. That a file has these premise
 theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
     imageOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) proveImageAll = true ∧
       imageOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) execOnly = true ∧
+      imageOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) ProverAsm.P02CertSrc.targetImage = true ∧
       ∀ bs, NativeRustc.Binary.Elf64.parse bs = .ok f → f.ehdr.eMachine = EM_X86_64 → f.hasNonExecStack = true →
         verifyX64Elf (specOf [] ts) bs (layOf [] ts) = .ok () := by
   have hr : relocsK f.loadSegments S.C = true := by
@@ -335,7 +339,7 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
     rw [hp]
     exact S.relocs_ok
   obtain ⟨h1, hl⟩ := whole
-  refine ⟨?_, ?_, fun bs h2 h3 h4 ↦ verify_tables h2 h h3 (Bool.and_eq_true_iff.mp (relocsK_ok h hr)).2 h4 (structural_tables h1 hl) cut⟩
+  refine ⟨?_, ?_, ?_, fun bs h2 h3 h4 ↦ verify_tables h2 h h3 (Bool.and_eq_true_iff.mp (relocsK_ok h hr)).2 h4 (structural_tables h1 hl) cut⟩
 ''')
         for p,l in E: m.t.append('  · exact '+wrapt(f'Img.{p}image_of '+' '.join('Img.'+x for x in l)+' h address hr')+'\n')
         m.t.append('\n#guard_axioms layout\n#guard_axioms linked\n#guard_axioms address\n#guard_axioms stops\n#guard_axioms file\n')
@@ -735,7 +739,7 @@ theorem pinned_tables {{bs : ByteArray}} (hb : bs = ProverAsm.Runtime.X64.img S.
     unfold File.hasNonExecStack
     rw [hp]
     decide +kernel
-  have hok := (Cert.file hT hph).2.2 _ hf hmach hstack
+  have hok := (Cert.file hT hph).2.2.2 _ hf hmach hstack
   obtain ⟨g, hg, hall⟩ := pinned_wholes (adr := fun l ↦ lk (labelKey l)) (hts := zip_tabs ts) hok lists_ok
   obtain rfl : g = f := Except.ok.inj (hg.symm.trans hf)
   refine ⟨g, hf, fun t ht ↦ ?_⟩
@@ -766,9 +770,71 @@ theorem linked_places : ∃ hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs
 
 #guard_axioms linked_places
 ''')
+    def target_controls(c):
+        """Refusals of the third image: for each pointer, each jump distance and each plain table of `targetImage`, the file with that one thing changed is refused; and the `WHIR_QUERIES` pointer led to the counts 112, 45, 27."""
+        NS='ProverAsm.P02CertSrc.'
+        m=c.add(Mod(G+'RefusedTargets',[G+'File',G+'Look',G+'ImgRows',R+'ImageRow',R+'FileFast',NS+'Control','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Img','refusals of the relocated objects that no list of an image has: one pointer, one jump distance, one plain byte changed',' Wave.L '+NS.rstrip('.')))
+        g=c.g; ok=[]
+        def chunks(k): return g['T',k]
+        # pointers
+        sl=c.L['T.slo']; pos=[c.adr[e[0]]+int(e[1]) for e in sl]
+        for i,r in enumerate(chunks('slo')):
+            ps=pos[i*100:(i+1)*100]
+            m.t.append(f'\ntheorem slot_each{i} : ((Img.{r}).zip {ls(map(N,ps))}).all (fun x ↦ !slotK (bumpC S.C x.2 8) lk x.1) = true := by\n  decide +kernel\n'); ok.append(f'slot_each{i}')
+        # the WHIR_QUERIES pointer
+        w=next((i for i,e in enumerate(sl) if c.adr[e[0]]+int(e[1])==0x1a5178),None)
+        assert w is not None,'WHIR_QUERIES pointer is not in the third image'
+        e=sl[w]; tgt=next(l for l,a in c.adr.items() if a==0x181788 and not l.startswith('@'))
+        m.t.append(f'\n/-- **`WHIR_QUERIES`** (`{e[0]}`+{e[1]}, at 0x1a5178): the first pointer, whose addend is 0x181668 (the counts 223, 56, 30) in the file, changed to 0x181788 (112, 45, 27): refused. -/\ntheorem whir_pointer : slotK (bumpC S.C {N(0x1a5178)} {N(0x181788-0x181668)}) lk ({N(key(e[0]))}, {N(int(e[1]))}, {N(key(e[2]))}) = false := by\n  decide +kernel\n\ntheorem whir_good : slotK S.C lk ({N(key(e[0]))}, {N(int(e[1]))}, {N(key(e[2]))}) = true := by\n  decide +kernel\n'); ok+=['whir_pointer','whir_good']
+        # jump distances
+        ju=c.L['T.jum']; jp=[c.file_off(c.adr[e[0]]) for e in ju]
+        for i,r in enumerate(chunks('jum')):
+            ps=jp[i*10:(i+1)*10]
+            m.t.append(f'\ntheorem jump_each{i} : ((Img.{r}).zip {ls(map(N,ps))}).all (fun x ↦ !jumpK (flipC S.C x.2) lk x.1) = true := by\n  decide +kernel\n'); ok.append(f'jump_each{i}')
+        # plain bytes
+        pa=c.L['T.par']; pp=[c.file_off(c.adr[e[0]]+int(e[1])) for e in pa]
+        for i,r in enumerate(chunks('par')):
+            ps=pp[i*100:(i+1)*100]
+            m.t.append(f'\ntheorem part_each{i} : ((Img.{r}).zip {ls(map(N,ps))}).all (fun x ↦ !partK (flipC S.C x.2) lk x.1) = true := by\n  decide +kernel\n'); ok.append(f'part_each{i}')
+        m.t.append('\n'+''.join(f'#guard_axioms {n}\n' for n in ok))
+    def statics_part(c):
+        """The writable statics: the tests of `staticsOk` on the literals, and controls: one first byte of each static, one address word, changed."""
+        NS='ProverAsm.P02CertSrc.'
+        m=c.add(Mod(G+'Statics',[G+'Look',G+'Parse',G+'Closed',NS+'Control',NS+'Statics','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the writable statics**: their first bytes and address words, and what the file refuses',' Wave.L '+NS.rstrip('.')))
+        m.t.append('''
+theorem statics_ok : staticsK S.C S.N S.ph lk = true := by
+  decide +kernel
+
+theorem header_ok : headerK S.ph = true := by
+  decide +kernel
+
+theorem functions_aligned : (layOf fs ts).codeAddrs.all (fun a ↦ a % 16 == 0) = true := by
+  decide +kernel
+
+/-- A first value changed in the file (one byte of the static\'s first bytes) is refused, for each listed static that has file bytes. -/
+theorem static_byte_each : staticBytes.all (fun b ↦ match firstFilePos S.ph lk b with
+    | some p => !bytesAtK (flipC S.C p) S.ph lk b
+    | none => true) = true := by
+  decide +kernel
+
+/-- There are listed statics with file bytes, so the control is not empty. -/
+theorem static_byte_some : 5 ≤ (staticBytes.filterMap (firstFilePos S.ph lk)).length := by
+  decide +kernel
+
+/-- One address word of a static changed (its relocation\'s addend raised) is refused, for each of the listed words. -/
+theorem static_word_each : staticWords.all (fun w ↦ match adrOf lk w.1 with
+    | some a => !wordAtK (bumpC S.C (a + w.2.1) 8) S.ph lk w
+    | none => false) = true := by
+  decide +kernel
+
+#guard_axioms statics_ok
+#guard_axioms static_byte_each
+#guard_axioms static_byte_some
+#guard_axioms static_word_each
+''')
     def end_mod(c):
         """The end statement: `LinkedFileFacts` for the bytes of the tree, from the parser's part and the certificate's."""
-        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First',G+'Wholes',G+'Places','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
+        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First',G+'Wholes',G+'Places',G+'Statics','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
         m.t.append('''
 /-- **The linked file, by the kernel.** For the bytes `bs` of the tree `S.C` (the premise `hb`): the bridge\'s parser accepts them (the parser\'s part, proved from the literals), and the layout, the
 stop entries, the cut tables, the objects of both images and the code of every section are as `LinkedFileFacts` says.
@@ -795,7 +861,7 @@ theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
     obtain rfl := uniq g hg
     rw [hph]
     decide +kernel
-  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, Wave.L.functions_ok, pinned_entries, linked_places, hint⟩
+  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, Wave.L.functions_ok, pinned_entries, linked_places, hint, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_⟩
   · obtain rfl := uniq g hg
     exact ⟨hN.dyn, hN.now, hN.loader⟩
   · obtain rfl := uniq g hg
@@ -813,6 +879,13 @@ theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
     exact ⟨hfile.1, hfile.2.1⟩
   · obtain rfl := uniq g hg
     exact Code.code_all hT fun l ↦ Cert.address l
+  · obtain rfl := uniq g hg
+    have := staticsOk_of_fast hN hph statics_ok
+    rwa [show adrOf lk = layoutAddr (specOf fs ts) (layOf fs ts) Xs from funext fun l ↦ (Cert.address l).symm] at this
+  · obtain rfl := uniq g hg
+    exact hfile.2.2.1
+  · obtain rfl := uniq g hg
+    exact ⟨headerAtZero_of hph header_ok, fun a ha ↦ Nat.eq_of_beq_eq_true (List.all_eq_true.mp functions_aligned a ha)⟩
 
 #guard_axioms linked_file
 '''.replace('@K@',str(c.parse_tls)).replace('@TOP@',str(max(p['va']+p['memsz'] for p in c.f.ph if p['type']==1))))

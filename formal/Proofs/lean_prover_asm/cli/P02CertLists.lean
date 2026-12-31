@@ -2,6 +2,7 @@ import ProverAsm.Contract.Prove.ImageListsAll
 import ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
 import ProverAsm.Runtime.X64.LinkedChecks
 import ProverAsm.P02CertSrc.RawLists
+import ProverAsm.P02CertSrc.TargetImage
 
 /-!
 # The lists of the statement, as text
@@ -29,6 +30,7 @@ def pr (p : String) (l : List (String × List String)) : IO Unit :=
 def main : IO Unit := do
   pr "P" (imgLines proveImageAll)
   pr "E" (imgLines execOnly)
+  pr "T" (imgLines ProverAsm.P02CertSrc.targetImage)
   for (l, k) in ProverAsm.P02CertSrc.rawLists.zipIdx do
     for t in l do IO.println s!"@R.{k} {t.1} {t.2.length}"
   pr "P" [("other", rgLines (otherRg proveImageAll))]

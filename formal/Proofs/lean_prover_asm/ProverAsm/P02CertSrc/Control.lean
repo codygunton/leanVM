@@ -27,6 +27,14 @@ def flipByte (t : NatTree) (o : Nat) : NatTree :=
 /-- The context of a file (`ProverAsm.Runtime.X64.Ctx`) with that byte changed. -/
 def flipC (C : ProverAsm.Runtime.X64.Ctx) (o : Nat) : ProverAsm.Runtime.X64.Ctx := { C with t := flipByte C.t o }
 
+/-- The relocations of a tree, with the addend of the one at the address `off` raised by `d`. -/
+def bumpRel (off d : Nat) : ProverAsm.Runtime.X64.RTree → ProverAsm.Runtime.X64.RTree
+  | .leaf lo hi rs => .leaf lo hi (rs.map fun r ↦ if r.offset == off then { r with addend := r.addend + Int64.ofNat d } else r)
+  | .node lo hi l r => .node lo hi (bumpRel off d l) (bumpRel off d r)
+
+/-- The context of a file with the addend of the relocation at `off` raised by `d`. -/
+def bumpC (C : ProverAsm.Runtime.X64.Ctx) (off d : Nat) : ProverAsm.Runtime.X64.Ctx := { C with rels := bumpRel off d C.rels }
+
 end
 
 end ProverAsm.P02CertSrc

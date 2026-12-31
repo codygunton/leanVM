@@ -14,6 +14,8 @@ public import ProverAsm.Runtime.X64.LinkedChecks
 public import ProverAsm.Runtime.X64.CutTables
 public import ProverAsm.P02CertSrc.NoAlias
 public import ProverAsm.P02CertSrc.Entries
+public import ProverAsm.P02CertSrc.TargetImage
+public import ProverAsm.P02CertSrc.Statics
 public import ProverAsm.P02CertSrc.LinkedPlacesImg
 public import Bridge.ProverAsm.StatementX64.FunctionsMore
 public import Bridge.ProverAsm.StatementX64.Rodata
@@ -39,6 +41,9 @@ For the bytes `bs`:
 - `noalias`: `NoFileAlias`: no writable load segment of the file covers a file byte that a range in a non-writable load segment has (from the program headers);
 - `functions`, `entries`: the layout's functions are the pinned ones (`proverFunctions ++ proverFunctionsMore`), and the two entry points are among them (`PinnedEntries`, the first part of main's `inventory_checked`, proved again in `Entries.lean` so that the certificate does not need the inventory's generated modules);
 - `places`: `LinkedPlacesOf`, the four fields of the frozen `LinkedPlaces` on main's images (jump tables near, relocated tables placed, jump tables apart, statics off 0), in the host of the layout;
+- `targets`: `imageOk` for `targetImage` (`TargetImage.lean`, from the held `P02M`): the 88 pointers, the 16 jump distances and the 3,016 plain bytes of the held relocated tables that no list of `proveImageAll` or `execOnly` has (for example `WHIR_QUERIES`, which `pcs::open` reads: its first pointer must lead to the counts 223, 56, 30). `ProverAsm.P02Cert.RefusedTargets` refuses each pointer (addend raised), each jump distance (one byte) and each plain table (one byte) changed once, and `WHIR_QUERIES` led to 112, 45, 27;
+- `statics`: `staticsOk` (held `P02M`; the old checker\'s `x64StaticExtCheck`, `x64DataAlignCheck` and first bytes): each static of `proveImageAll` is off 0 in a writable segment off `PT_GNU_RELRO` and the dynamic section, the first bytes of the listed statics (`staticBytes`), the words the loader fills with an address (`staticWords`), the two symbols they name, and the guard key at a multiple of 8. `ProverAsm.P02Cert.Statics` refuses one changed first byte of each static with file bytes and one raised address word of each listed word;
+- `header`: the first `PT_LOAD` maps the ELF header at the address 0 (`headerAtZero`), and every function is at a multiple of 16;
 - `images`: each object of the two images (`proveImageAll`, `execOnly`) is in the file at the layout's address (`imageOk`);
 - `code`: each section with an instruction is in the file: its range can be executed and not written, no relocation touches it, and main's `matchX64Program` accepts the bytes of each stretch
   between thread-local pairs, with the linker's 12 bytes at each pair (`SecCode`).
@@ -51,6 +56,7 @@ conditional on `LibAddrs`, a premise on the loader's addresses (and sizes, place
 (5) the two entry calls are in `Cert.entry_calls`, beside this structure; (6) that the bytes are the shipped file: `bs = img S.C.t S.C.n`
 is a premise, and the generator's hash check of `wave0.elf` is no theorem; (7) the machine's step at the linker's 12 bytes (`MovFs0`, a reading of the instruction), `__tls_get_addr`'s contract
 and the thread pointer's word: premises of `SecCode.relaxed_refines`; (8) any process: it is a statement on a file; (9) the frozen text's `LinkedPlaces` (patch `LinkedPlaces-1r4`) is on `proverRelro`, `proverData` and `RelroItem`, which main does not have: `places` is its four fields on main's images (`LinkedPlacesOf`), with a table of `slots` bounded by its last relocated word;
+(11) **symbol versions**: neither the old checker nor this statement reads `DT_VERSYM` or `DT_VERNEED`, so `sched_getaffinity@GLIBC_2.3.3` in place of `2.3.4` passes both; the file\'s imports are bound by name only; (12) what `targetImage`, `staticBytes` and `staticWords` do not reach of the held `proverRelro`, `proverData` and `proverStaticTargets` is not said by a kernel coverage check yet: that is `Cert.coverage`, which this commit does not have;
 (10) the frozen `P02` itself is `FrozenP02.lean` (`Frozen.P02`, each name main lacks defined as in the drafts, file and line in its docstring); `Frozen.p02_of_facts` derives it from this structure, and every clause not proved is a hypothesis named `h_...`: `h_search`, `h_verify`, `h_ext`, `h_got`, `h_placed`, `h_places`, `h_tls`, `h_table664`, `h_scratch`, `h_labels`, `h_alias_code`, `h_alias_rodata`, `h_alias_relro`, `h_pair_ex`, `h_pair_bytes`. Proved there: `PinnedEntries`, `ET_DYN`, bind-now, `PT_INTERP`, `ExecutePlaceValueAligned`, `ExecuteTableAligned`, `EntryCall` for both entries, the two sites differ.
 -/
 
@@ -86,6 +92,9 @@ structure LinkedFileFacts (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (X
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
     LinkedPlacesOf [proveImageAll, execOnly] ∧ ExecutePlaceValueAligned 0 ∧ ExecuteTableAligned 0
   interp : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → ∃ p ∈ f.phdrs, p.pType = PT_INTERP
+  statics : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → staticsOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) = true
+  targets : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → imageOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) targetImage = true
+  header : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → headerAtZero f = true ∧ ∀ a ∈ (layOf fs ts).codeAddrs, a % 16 = 0
 
 end
 
