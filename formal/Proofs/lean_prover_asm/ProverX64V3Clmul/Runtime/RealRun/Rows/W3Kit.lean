@@ -92,6 +92,8 @@ def grindSym : String :=
 def ligeroOpenSym : String := "_RNvMNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whirNtB2_13LigeroWitness4open"
 def queryPowersSym : String := "_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul5field6powers"
 def pcsOpenSym : String := "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3pcs4open"
+def balanceSym : String := "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul4leaf13prove_balance"
+def tableProveSym : String := "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul14table_sumcheck5prove"
 
 /-- The label of block `n` of `recursive_prover_with_prepared_basis`. -/
 def recBlock (n : Nat) : String := s!".LWhirRecursiveProverWithPreparedBasis_{n}"

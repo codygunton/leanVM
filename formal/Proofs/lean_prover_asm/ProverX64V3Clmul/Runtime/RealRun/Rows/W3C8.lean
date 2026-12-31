@@ -319,7 +319,7 @@ def w3C805 : Row := Row.gid {
 /-!
 # C8.08
 
-`DeploymentDraft.C8_08.TableInputCall`. From directive 4857 of `prove_execution` to its call of `table_sumcheck::prove`. The premises are on the state at 4857.
+`DeploymentDraft.C8_08.TableInputCall`. From the return of the call of `prove_balance` in `prove_execution` (directive 4854 in the pinned code; the draft says 4857: its numbers after 3783 are 3 above the pinned code) to its call of `table_sumcheck::prove`.
 
 The variables, and how each is read from the record:
 
@@ -348,7 +348,7 @@ def w3C808 : Row := Row.gid {
   id := "C8.08"
   thm := "DeploymentDraft.C8_08.TableInputCall"
   work := ["C8.08"]
-  stops := [atD "site" proveCode 4857]
+  stops := [atD "site" proveCode (callIdx proveCode balanceSym 0 + 1)]
   premises := [
     placedPremise "Placed" proveCode,
     codeAt (symOf proveCode) "site",
@@ -456,7 +456,7 @@ def w3C810Column : Row := Row.gid {
 /-!
 # C8.10
 
-`DeploymentDraft.C8_10.TableReturnAtCaller`. `table_sumcheck::prove`'s entry `m` (after the call at directive 5292 of `prove_execution`, the state `caller`) to the caller's directive 5293.
+`DeploymentDraft.C8_10.TableReturnAtCaller`. `table_sumcheck::prove`'s entry `m` (after the call at directive 5289 of `prove_execution` in the pinned code, the draft says 5292, the state `caller`) to the caller's next directive.
 
 The variables, and how each is read from the record:
 
@@ -484,7 +484,7 @@ def w3C810 : Row := Row.gid {
   id := "C8.10"
   thm := "DeploymentDraft.C8_10.TableReturnAtCaller"
   work := ["C8.10"]
-  stops := [atD "caller" proveCode 5292,
+  stops := [atD "caller" proveCode (callIdx proveCode tableProveSym 0),
     { id := "entry", sym := some (symOf tableCode), directive := some 0, after := some "caller", sameThread := true }]
   premises := [
     placedPremise "Placed" proveCode,
@@ -510,7 +510,10 @@ def w3C810 : Row := Row.gid {
     .notChecked "TablePre.RodataSafe" "needs rodataSafeB: RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared)",
     .notChecked "TablePre.Regions" "needs regionsB: Regions σ m S (a.regions m)",
     .notChecked "TablePre.ScratchPre" "needs scratchPreB: ScratchPre T sc (a.regions m)",
-    .notChecked "retOf" "needs a check of this clause: retOf m = addrOf (k + 5293)",
+    atHost "entry" "retOf" (fun h s ↦ letI : Host := h
+      match @placeOf h proveCode with
+      | some k => wordAtB s (s.reg .rsp) 8 (Host.addrOf (k + callIdx proveCode tableProveSym 0 + 1)).toBitVec.toNat
+      | none => false) (fun _ s ↦ s!"rsp = {regNat s "rsp"}"),
     ⟨"eq_hAdd", ["caller", "entry"], fun c ↦ c.at "caller" fun s ↦ c.at "entry" fun e ↦
       (verdictOf (decide (e.reg .rsp + 8#64 = s.reg .rsp)) s!"entry rsp {regNat e "rsp"}, caller rsp {regNat s "rsp"}", "")⟩,
     .notChecked "Mapped" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (frameAt caller 2192) 224",
