@@ -19,7 +19,7 @@ H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H]; sys.dont_wri
 import change
 
 PKG = os.path.dirname(os.path.dirname(H)); FORMAL = os.path.dirname(os.path.dirname(PKG)); RR = PKG + '/ProverX64V3Clmul/Runtime/RealRun'
-R = os.path.realpath(os.environ.get('REALRUN_RECORDS') or os.path.expanduser('~/.cache/leanvm-realrun')); EXE = PKG + '/.lake/build/bin/realrun'; DRAFTS = R + '/scratch'
+R = os.path.realpath(os.environ.get('REALRUN_RECORDS') or os.path.expanduser('~/.cache/leanvm-realrun')); EXE = PKG + '/.lake/build/bin/realrun'; DRAFTS = f'{R}/scratch/{hashlib.sha256(FORMAL.encode()).hexdigest()[:8]}'   # of this checkout
 LAKE = next((p for p in (os.path.expanduser('~/.elan/bin/lake'),) if os.path.exists(p)), 'lake')
 T = json.load(open(H + '/traces.json')); STANDARD = [n for n, t in T.items() if not t['what'].startswith('special')]
 die = lambda m: sys.exit(f'run.py: {m}'); hidden = lambda row: row.startswith('test:') or row == 'host'
@@ -170,17 +170,18 @@ end ProverX64V3Clmul.Runtime.RealRun.Rows
 def index():
     l = []
     for f in sorted(glob.glob(RR + '/Rows/*.lean')):
-        ds = re.findall(r'^def ([^\s:]+) : Row\b', open(f).read(), re.M); l += [(os.path.basename(f)[:-5], d) for d in ds]
+        l += [(os.path.basename(f)[:-5], d if not many else '*' + d) for d, many in re.findall(r'^def ([^\s:]+) : (List )?Row\b', open(f).read(), re.M)]
     l.sort(key=lambda x: x[0] != 'Host'); mods = dict.fromkeys(m for m, _ in l); nl = chr(10)
     open(RR + '/Rows.lean', 'w').write(f"""module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Load
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
 {nl.join('public import ProverX64V3Clmul.Runtime.RealRun.Rows.' + (m if re.fullmatch('[A-Za-z_][A-Za-z0-9_]*', m) else f'«{m}»') for m in mods)}
 
 /-!
 # The rows of the real-run check
 
-Written by `scripts/realrun/run.py index` from the files in `Rows/`: each `def NAME : Row`.
+Written by `scripts/realrun/run.py index` from the files in `Rows/`: each `def NAME : Row` or `List Row`. A row with the local stop names of `Kit.lean` (`entry`, `site`, `callee`) gets the record's.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
@@ -188,8 +189,8 @@ namespace ProverX64V3Clmul.Runtime.RealRun
 @[expose] public section
 
 /-- **The rows.** -/
-def rows : List Row := [
-{(',' + nl).join('  Rows.' + d for _, d in l)}]
+def rows : List Row := ([
+{(',' + nl).join('  Rows.' + d for _, d in l if d[0] != '*')}]{''.join(' ++' + nl + '  Rows.' + d[1:] for _, d in l if d[0] == '*')}).map Rows.Row.named
 
 end
 
@@ -200,15 +201,19 @@ def draft(files):
     """`lean -o` for each file, in the order given and then what they need; nothing goes into the repository."""
     os.makedirs(DRAFTS, exist_ok=True); env = dict(os.environ, LEAN_PATH=subprocess.run([LAKE, 'env', 'printenv', 'LEAN_PATH'], cwd=PKG, capture_output=True, text=True).stdout.strip() + ':' + DRAFTS, PATH=os.path.expanduser('~/.elan/bin') + ':' + os.environ['PATH'])
     src = {os.path.basename(f)[:-5].replace('.', '_').replace('-', '_'): f for f in files}
-    near = {os.path.basename(f)[:-5].replace('.', '_').replace('-', '_'): f for d in {os.path.dirname(os.path.abspath(f)) for f in files} for f in glob.glob(d + '/*.lean')}; done = {}
+    near = {os.path.basename(f)[:-5].replace('.', '_').replace('-', '_'): f for d in {os.path.dirname(os.path.abspath(f)) for f in files} for f in glob.glob(d + '/*.lean')}; done = {}; need = set(); path = env['LEAN_PATH'].split(':')
+    there = lambda i: any(os.path.exists(f'{d}/{i.replace(".", "/")}.olean') for d in path)
     def go(m, f):
         if m in done: return done[m]
         done[m] = False; t = open(f).read()
-        for i in re.findall(r'^(?:public )?import (\S+)', t, re.M):
-            if i in near and not go(i, near[i]): print(f'{m}: its import {i} fails'); return False
-        open(f'{DRAFTS}/{m}.lean', 'w').write(t); p = subprocess.run(['lean', '-o', f'{DRAFTS}/{m}.olean', '-i', f'{DRAFTS}/{m}.ilean', f'{DRAFTS}/{m}.lean'], cwd=PKG, env=env, capture_output=True, text=True)
-        done[m] = p.returncode == 0; print(f'{m}: ' + ('ok' if done[m] else 'FAILS\n' + (p.stdout + p.stderr)[:1500])); return done[m]
-    return not all([go(m, f) for m, f in src.items()])
+        imps = re.findall(r'^(?:public )?(?:meta )?import (?:all )?(\S+)', t, re.M); bad = [i for i in imps if i in near and not go(i, near[i])]; late = [i for i in imps if i not in near and not there(i)]
+        need.update('+' + i for i in late)
+        if bad or late: print(f'{m}: ' + (f'its import {bad[0]} fails' if bad else f'{len(late)} imports are not compiled here')); return False
+        open(f'{DRAFTS}/{m}.lean', 'w').write(t); p = subprocess.run(['lean', f'--root={DRAFTS}', '-o', f'{DRAFTS}/{m}.olean', '-i', f'{DRAFTS}/{m}.ilean', f'{DRAFTS}/{m}.lean'], cwd=PKG, env=env, capture_output=True, text=True)
+        done[m] = p.returncode == 0; print(f'{m}: ' + ('ok' if done[m] else 'FAILS\n' + '\n'.join('  ' + l.split('/')[-1] for l in (p.stdout + p.stderr).splitlines() if re.search(r'error[:(]|must be', l))[:3000])); return done[m]
+    ok = all([go(m, f) for m, f in src.items()])
+    if need: print('build first (a module that is gone from this tree stops the build):', ' '.join(sorted(need)))
+    return not ok
 
 # records and answers
 

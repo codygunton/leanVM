@@ -45,6 +45,8 @@ __pycache__/
 /formal/Proofs/lean_prover_asm/ProverAsm/Inventory/Parsed/
 # What `formal/Proofs/lean_prover_asm/scripts/clmul-map.py` writes: a local table of the CLMUL sites of the pinned assembly and the theorems found by name
 /formal/Proofs/lean_prover_asm/ProverAsm/FieldLanes64/CLMUL-SITES.tsv
+# What `formal/Proofs/lean_prover_asm/scripts/nt-fence.py` writes: a local table of the non-temporal stores of the pinned assembly and the fences after them
+/formal/Proofs/lean_prover_asm/scripts/nt-fence.tsv
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked/
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Emit/Glue/
