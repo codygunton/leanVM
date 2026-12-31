@@ -167,7 +167,7 @@ theorem pool_at_run_causes [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm
     -- The state at the call, with the input. `M`, `t`: what earlier calls left.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     (∀ S', b.rt.budget ≤ S' → S' ≤ Sw → PoolParts b.rt S' Sw tb cell off) ∧
@@ -184,7 +184,8 @@ theorem pool_at_run_causes [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm
 
 /-- **The pool in a legal call of Prove**, the first of a process or a later one: the parts that hold for each call (`PoolParts`), at each stack `S'` from the library's budget to a worker's; and the run from
 Prove's entry comes to a state `st` which is the build's start, and which a run from the entry reaches through `prove_execution`'s entry `mx` (`AtBuildStart`), or an end before it: Prove has returned (`ReturnK`: an error of the input), or the
-run stopped in `start`, or inside `execute_once`. Each end speaks of `st`. -/
+run stopped in `start`, or inside `execute_once`. Each end speaks of `st`.
+Its premise `hstart` (from `RandomStateSpec`) is refuted on the model host (`RandomStateFalse.not_randomStateSpec`); `pool_at_run_masked` is the repaired form. -/
 theorem pool_at_run [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd : Nat}
     {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
     {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
@@ -206,7 +207,8 @@ theorem pool_at_run [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statem
         (∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStart C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx st) ∨
         ReturnK C₀ b tb x st ∨ AllocAbort st ∨
         ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
-  let ⟨h0, h⟩ := pool_at_run_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  let ⟨h0, h⟩ := pool_at_run_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ
+    (fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right (·.resolve_right id)) hex Rp hparts
   ⟨h0, h.mono fun _ ↦ (Or.imp (fun ⟨mx, C, r, h⟩ ↦ ⟨mx, C, r, h.main⟩) (Or.imp_right (Or.imp_right fun ⟨σ, m, _, h⟩ ↦ ⟨σ, m, h⟩)))⟩
 end
 

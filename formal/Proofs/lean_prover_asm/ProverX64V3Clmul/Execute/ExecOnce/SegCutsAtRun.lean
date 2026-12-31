@@ -45,7 +45,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop allocAbort_ok)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy ShortBy CallLib LaunchLib lib_of_entry)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Shim (cpuProveLabel WitnessIn)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
+open ProverX64V3Clmul.Shim.StartK (startWrites)
 
 @[expose] public section
 
@@ -437,11 +437,11 @@ theorem prove_to_segcuts_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_to_segcuts_ends_or (E' := fun _ ↦ False) (C₀ := C₀) hN hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m _ hm ↦ hstart _ _ _ _ _ m hm) hex).mono
+  (prove_to_segcuts_ends_or (E' := fun _ ↦ False) (C₀ := C₀) hN hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex).mono
     fun _ h ↦ h.resolve_right (·.1)
 
 /-- **`leanvm_prover_prove` from its entry to the first dispatch of `segments::run`, with its cuts**, or to one of the other ends of `SegCutEnd`. The premises are those of
@@ -458,7 +458,7 @@ theorem prove_to_segcuts
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (SegCutEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=

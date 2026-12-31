@@ -1308,7 +1308,7 @@ theorem prove_to_cpu_prove_k {Trace Block : Type} {PR : ProgramRepr} {C : Callee
         ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧ OffFrame b σ.live ∧
         AtSlots b st.data ∧ ProgramApart bl st.data) ∨ FinalK C b tb x st)
       ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_to_cpu_prove_kept (S := AtAllocFailure) he .none himg hh hr hs hm hcw hR hcall hp (fun m _ hm ↦ hstart _ _ _ _ _ m hm) hpath hkeys hRm hstk hfree hdrop).mono fun _ h ↦
+  (prove_to_cpu_prove_kept (S := AtAllocFailure) he .none himg hh hr hs hm hcw hR hcall hp (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hpath hkeys hRm hstk hfree hdrop).mono fun _ h ↦
     h.imp_left fun ⟨h0, σ, program, bl, h1, h2, h3, h4, h5, h6, h7, _⟩ ↦ ⟨h0, σ, program, bl, h1, h2, h3, h4, h5, h6, h7⟩
 
 end

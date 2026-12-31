@@ -42,7 +42,7 @@ open ProverAsm.Model.Orch (Callees)
 open ProverAsm.Statement.Build.X64 (gPowBlocks)
 open ProverX64V3Clmul.Hints (GPowHdr DlogTableAt TableMem)
 open ProverX64V3Clmul.DispKit (Runs RunsBy eventually_runsBy)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc keysCell startWrites)
+open ProverX64V3Clmul.Shim.StartK (keysCell startWrites)
 
 @[expose] public section
 
@@ -358,7 +358,7 @@ theorem prove_after_error_or [Host] {E' : MachineState → Prop} {b : ProverX64V
 theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw So : Nat} {t : Option GPowHdr} {Block : Type}
     {C₀ : Callees (EntryTypes RunTrace Block)} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (B : ProveLibrary b.rt b.S Sw So tb cell off)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (I : LegalCall b x R tb cell off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) :
+    (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R) :
     Eventually (step1 Host.exe) (fun st ↦ RunsBy Host.exe (CallsCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st ∧
       (CallsCpuProve b tb cell off (callMem tb M t) x st ∨ AllocAbort st ∨ (ReturnK C₀ b tb x st ∧
       ∃ σ t', RtAt b.rt σ st.data.dmem ∧ (∀ q, σ.own q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone) ∧ KeptState σ tb off (withTables M st.data.dmem) t' st.data ∧
@@ -372,7 +372,7 @@ theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.
         ∃ t'', LegalCall b' x' (InMem R' b'.m0.dmem) tb cell off (withTables M st.data.dmem) t'' ∧
           ExecOnlyAt b'.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 (InMem R' b'.m0.dmem) b'.buf b'.cap b'.m0 ∧
           ∀ q, withTables M st.data.dmem q → ¬ InRegions execOnly.readOnly q))) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_after_error_or (E' := fun _ ↦ False) hl hp B hpath I hxo hMx hlk (fun m _ hm ↦ hstart _ _ _ _ _ m hm)).mono fun _ h ↦ h.imp_right (Or.imp_right (Or.imp_left (·.resolve_right id)))
+  (prove_after_error_or (E' := fun _ ↦ False) hl hp B hpath I hxo hMx hlk (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl)).mono fun _ h ↦ h.imp_right (Or.imp_right (Or.imp_left (·.resolve_right id)))
 
 end
 

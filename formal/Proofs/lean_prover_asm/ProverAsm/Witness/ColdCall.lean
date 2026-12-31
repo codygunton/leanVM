@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 /-!
 # The premises of the end theorem at a first call, on one host, but the contract of the random keys (x86-64)
 
-`ColdPremises` lists the premises of `prove_published_of_execute` (package `prover_end`) in its order, without `hrk : RandomStateSpec`. `cold_premises`: they hold together,
+`ColdPremises` lists the premises of `prove_published_of_execute` (package `prover_end`) in its order, without `hrk : RandomStateMasked`. `cold_premises`: they hold together,
 with no premise, on `ColdLib.host2` at the first call of a process: no pool, `TOPOLOGY` not detected, `TABLES` not built.
 
 **It is a consistency example on a model library**, and shows less than its list may suggest:

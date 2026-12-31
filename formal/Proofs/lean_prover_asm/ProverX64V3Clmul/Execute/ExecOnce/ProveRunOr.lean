@@ -6,13 +6,13 @@ import ProverAsm.Heavy
 /-!
 # One call of Prove, where `start` may stop in a further set `E'` (x86-64)
 
-`prove_run` asks of `start` that it returns or fails to allocate (`StartSpecAlloc`). Here `start`'s contract is asked at the one call that Prove makes, with the further stops `E'`
-(`StartEnds`), as a refused request for random bytes needs:
+`prove_run` asks of `start`, at the one call that Prove makes, that it returns or fails to allocate (`StartEnds AllocAbort`). Here it may also stop in `E'`, as a refused request for
+random bytes needs:
 
 - `prove_run_causes_or_each`: each trace from the entry comes to a state up to which `RunOut` holds of its own states, or one of them after the entry is in `E'`;
 - `prove_run_causes_or`: the same for some list of all states of a run; **`prove_run_or`**: with `LayoutCause`.
 
-`prove_run_causes_each`, `prove_run_causes` and `prove_run_ends` are the case `E' = ∅` (`StartSpecAlloc` gives `StartEnds AllocAbort`); they keep their own proofs.
+`prove_run_causes_each`, `prove_run_causes` and `prove_run_ends` are the case `E' = ∅`; they keep their own proofs.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
