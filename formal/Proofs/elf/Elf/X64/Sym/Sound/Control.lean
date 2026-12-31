@@ -274,6 +274,18 @@ theorem ok_fence (k : FenceKind) : OpOk env (.fence k : Operation w) := by
   cases h
   exact done_fall hm
 
+/-- `endbr64` marks a branch target and does nothing else. -/
+theorem ok_endbr64 : OpOk env (.endbr64 : Operation w) := by
+  intro S S' x m p _ hm h _
+  cases h
+  exact done_fall hm
+
+/-- A prefetch is a hint, with no effect on the state. -/
+theorem ok_prefetch (hint : PrefetchLevel) (a : AddrExpr) : OpOk env (.prefetch hint a : Operation w) := by
+  intro S S' x m p _ hm h _
+  cases h
+  exact done_fall hm
+
 end
 
 end NativeRustcX64.Sym
