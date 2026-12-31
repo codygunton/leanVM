@@ -8,7 +8,7 @@ import ProverEnd.BuildOnLoaded
 
 Form B of P.09 and P.10 is the run of `prove_build_each`: one execution from Prove's entry comes to the build's start, and
 from there to the window at 1856 (P.09) and to the join at 2009 and the packet at 2656 and 2658 (P.10), each or a stop of
-the build after the cuts that it passed; or it is at no state at 118 with `BuildStart` (`BuildOrEnd`). `start`'s contract
+the build after the cuts that it passed and before the next; or it is at no state at 118 with `BuildStart` (`BuildOrEnd`). `start`'s contract
 comes from the random keys (`startEnds_of_keys`).
 
 On `ColdLib.host2` every premise of that run holds together, the random keys among them (`cold_keys`), with one execution
@@ -46,7 +46,7 @@ attribute [local instance high] host2
 attribute [local instance high] instLabelsOfHost
 
 /-- **P.09 and P.10 (form B) on `host2`, by `prove_build_each`**: all its premises hold together, the random keys among
-them, so one execution from Prove's entry comes to the build's window and packet, or to a stop after the cuts it passed,
+them, so one execution from Prove's entry comes to the build's window and packet, or to a stop after the cuts it passed and before the next,
 or to an end of `BuildOrEnd`. -/
 example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : ProverX64V3Clmul.Shim.Ctx)
     (M : BitVec 64 → Prop) (cd : Nat) (ex : Execution wInput.prog)

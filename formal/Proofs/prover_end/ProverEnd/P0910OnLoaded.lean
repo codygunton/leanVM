@@ -19,7 +19,7 @@ set_option linter.concreteInstances false
 public section
 
 /-- `BuildOnLoaded`, by `prove_build_on_loaded`. -/
-theorem buildOnLoaded : BuildOnLoaded := fun hX hok ↦ ProverEnd.prove_build_on_loaded hX hok
+theorem buildOnLoaded : BuildOnLoaded := fun hX hok ↦ ProverEnd.prove_build_on_loaded_libDf hX hok
 
 /-- **P.09, form B, in a process that loaded a checked file**: `P09OnLoaded`. -/
 theorem p09OnLoaded : P09OnLoaded := buildOnLoaded

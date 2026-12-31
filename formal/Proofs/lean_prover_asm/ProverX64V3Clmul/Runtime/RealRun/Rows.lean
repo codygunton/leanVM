@@ -14,6 +14,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_04_eqEval
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_06
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_06_returns
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_07
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_08
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C202
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
@@ -97,6 +98,9 @@ def rows : List Row := ([
   Rows.rowC1_06,
   Rows.rowC1_05_returns,
   Rows.rowC1_06_returns,
+  Rows.rowC1_07,
+  Rows.rowC1_07Entry,
+  Rows.rowC1_07Sample,
   Rows.rowC1_08,
   Rows.c202,
   Rows.c206Run,
