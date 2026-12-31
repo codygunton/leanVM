@@ -31,6 +31,12 @@ def haltCode : List Directive := .label handleL :: ⸨prog|
 .Lcw_halt:
   jmp .Lcw_halt ⸩
 
+/-- `core::panicking::panic_fmt`. The pinned code of it is not among the functions here. -/
+def panicL : Label := "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt"
+
+/-- A label with no code, so that no function here has its address. -/
+def panicCode : List Directive := [.label panicL, .nops 16]
+
 /-- The pinned functions but `raw_vec::handle_error`, whose place `haltCode` takes. -/
 def kept : List Fn := functions.filter fun f ↦ f.sym != handleL
 
@@ -38,7 +44,7 @@ def kept : List Fn := functions.filter fun f ↦ f.sym != handleL
 def codesS : List Fn := Place.Cells.fns ++ kept
 
 /-- The kernel's functions, and those for the random keys. -/
-def kernelCode : Program := (zeroLabels.flatMap zeroCode) ++ (openAnyCode ++ (getrandomCode ++ (errnoCode ++ haltCode)))
+def kernelCode : Program := (zeroLabels.flatMap zeroCode) ++ (openAnyCode ++ (getrandomCode ++ (errnoCode ++ (haltCode ++ panicCode))))
 
 /-- The labels that `Place.All` has with no code and this library has with one. -/
 def madeLabels' : List Label := madeLabels ++ zeroLabels
@@ -150,7 +156,9 @@ theorem getenv_in : ∃ k, @NativeRustcX64.Placed hostS getenvCode k := libS_par
 
 theorem kernel_in {F : List Directive} {j : Nat} (h : F.IsInfixAt kernelCode j) : ∃ k, @NativeRustcX64.Placed hostS F k := libS_part (infix_right (infix_right (infix_left (infix_right h))))
 
-theorem halt_in : ∃ k, @NativeRustcX64.Placed hostS haltCode k := kernel_in (infix_right (infix_right (infix_right (infix_right (self_infix _)))))
+theorem halt_in : ∃ k, @NativeRustcX64.Placed hostS haltCode k := kernel_in (infix_right (infix_right (infix_right (infix_right (infix_left (self_infix _))))))
+
+theorem panic_in : ∃ k, @NativeRustcX64.Placed hostS panicCode k := kernel_in (infix_right (infix_right (infix_right (infix_right (infix_right (self_infix _))))))
 
 private theorem zeros_infix {l : Label} : ∀ {L : List Label}, l ∈ L → ∃ j, (zeroCode l).IsInfixAt (L.flatMap zeroCode) j
   | a :: L, h => by
