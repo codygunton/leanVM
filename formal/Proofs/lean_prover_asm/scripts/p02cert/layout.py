@@ -83,7 +83,7 @@ def sections(lines,unused,L,repo,asm):
     ts=[Section('T',int(a),len(h)//2,[(l,int(a))],2,hex=h) for _,l,a,h in (x.split(' ') for x in lines if x[0]=='T')]
     col=lambda k,*c: [e[i] for e in L.get(k,[]) for i in c]
     listed=set()
-    for p in 'PE':
+    for p in 'PET':
         for k in ('tab','par','rea','ali','weak','tls','sta','gt0','gw0','gt1','gw1'): listed.update(col(f'{p}.{k}',0))
         listed.update(col(f'{p}.slo',0,2)); listed.update(x for e in L.get(f'{p}.jum',[]) for x in e)
     drop={u for u in unused if u not in listed}

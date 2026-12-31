@@ -97,6 +97,7 @@ defaultTargets = [
   "ProverAsmModelSort",
   "ProverAsmBusSort",
   "ProverAsmBusTableInputs",
+  "ProverAsmP02Src",
 ]
 
 [leanOptions]
@@ -902,3 +903,16 @@ globs = ["ProverAsm.Bus.X64.TableInputs.+", "ProverAsm.Bus.X64.Sret.+"]
 name = "ProverAsmModelHashTable"
 roots = []
 globs = ["ProverAsm.Model.HashTable.+", "ProverAsm.Model.SipHash"]
+
+# The certificate that the linked test file passes main's checker (`scripts/p02cert/gen.py` writes `ProverAsm/P02Cert/` from the file; Git ignores it).
+# Not a default target: building it needs the file, which is not in the repository.
+[[lean_lib]]
+name = "ProverAsmP02Cert"
+roots = []
+globs = ["ProverAsm.P02Cert.+"]
+
+# The hand-written support of the certificate and of `P02Fixed`: needs no file, so every build checks it.
+[[lean_lib]]
+name = "ProverAsmP02Src"
+roots = []
+globs = ["ProverAsm.P02CertSrc.+"]

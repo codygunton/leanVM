@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.GatheredRun.BlockTurn
 public import ProverAsm.Commit.X64.Keep.Post
 import ProverAsm.Heavy
+import ProverAsm.Runtime.Bytes
 
 /-!
 # `run_layers` on a part of the layers: the closure's call
@@ -17,6 +18,9 @@ table is no prefix either: the evaluations' row `i` has `D - i` words, and `twid
 `RunLayersWide N` is the contract that the call needs, with a table of a dimension `D` of its own: `D` at least the last
 layer, with no list of live rows, within the bytes that the caller gives, and with `memcpy`'s GOT slot. It is an open
 input. `layers_call` proves `LayersCall` from it.
+
+`LayersGot`: the clauses of `RunLayersPre` on `memcpy`'s GOT slot (`GotAt`, apart from the buffer and the source) and on
+the stack arguments. `RunLayersWidePre.layersGot`: a call's entry gives them, the source apart from the slot.
 -/
 
 namespace ProverX64V3Clmul.Ntt.GatheredRun
@@ -91,6 +95,14 @@ structure RunLayersWidePost (S D : Nat) (a : RunLayersArgs) (m m' : MachineData)
   saved : Saved m m'
   df : m'.df = false
 
+/-- **The clauses of `RunLayersPre` on `memcpy`'s GOT slot and the stack arguments**: the slot holds `memcpy`'s
+address, apart from the stack, the buffer and the source; the return address and the arguments do not wrap around,
+and the arguments are apart from the buffer. -/
+def LayersGot (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
+  GotAt m S ((a.bufPtr, 8 * a.buf.length) :: (a.src.map fun s ↦ (s.1, 8 * s.2.length)).toList) ["memcpy"] ∧
+    NoWrap (rspOf m) (8 + (runLayersArgs m).2) ∧
+    Apart (runLayersArgs m).1 (runLayersArgs m).2 a.bufPtr (8 * a.buf.length)
+
 end
 
 /-- **`run_layers`' contract with a table of its own dimension**, with `N0` bytes of stack above the runtime's budget,
@@ -121,7 +133,7 @@ theorem nttAt_dim {d : DataMem} {p ev tb ev' tb' : BitVec 64} {D N : Nat} (h : N
 /-- **`RunLayersPre` holds of a call only if its last layer (R9) is the table's dimension.** -/
 theorem runLayersPre_dim [Kraken.Labels] {S D : Nat} {a : RunLayersArgs} {m : MachineData} {ev tb : BitVec 64}
     (h : RunLayersPre S a m) (hN : NttAt m.dmem (reg m .rdi) ev tb D) : D = a.N := by
-  obtain ⟨-, -, -, -, -, ⟨_, _, h', -⟩, -⟩ := h
+  obtain ⟨-, -, -, -, -, -, ⟨_, _, h', -⟩, -⟩ := h
   exact nttAt_dim hN h'
 
 /-! ## The values -/
@@ -214,6 +226,48 @@ theorem GroupAt.of_bytes {d : DataMem} {s : BitVec 64} {R : Nat} {G : Nat → Na
 theorem apart_of {a b : BitVec 64} {n k : Nat} (hn : 0 < n) (hk : 0 < k)
     (h : ∀ q, InRange a n q → ¬ InRange b k q) : Apart a n b k :=
   ProverX64V3Clmul.Trace.apart_of_not_inRange hn hk fun _ hi hin => h _ hin (ProverAsm.Runtime.inRange_ofLt hi)
+
+section
+variable [Kraken.Labels] {S D : Nat} {ev tb : BitVec 64} {a : RunLayersArgs} {m : MachineData}
+
+/-- **`LayersGot` from the slot's word**, off the stack and the buffer, the source apart from it, the arguments apart
+from the buffer. The buffer and the source are not empty. -/
+theorem layersGot_of
+    (hg : WordAt m.dmem (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat ∧ NoWrap (gotAddr "memcpy") 8)
+    (hgo : ∀ q, InRange (gotAddr "memcpy") 8 q → ¬ scratchRet m S q ∧ ¬ InRange a.bufPtr (8 * a.buf.length) q)
+    (hb : 0 < a.buf.length) (hsl : ∀ s ∈ a.src, s.2.length = a.buf.length)
+    (hgs : ∀ s ∈ a.src, ∀ q, InRange (gotAddr "memcpy") 8 q → ¬ InRange s.1 (8 * s.2.length) q)
+    (hargs : NoWrap (rspOf m) 56 ∧ Apart (off (rspOf m) 8) 48 a.bufPtr (8 * a.buf.length)) : LayersGot S a m := by
+  refine ⟨⟨fun l hl => ?_, List.pairwise_singleton _ _⟩, hargs.1, hargs.2⟩
+  obtain rfl := List.mem_singleton.mp hl
+  refine ⟨bytesAt_of_word hg.1, hg.2, apart_of (by decide) (by omega) fun q hq hq' => (hgo q hq).1 hq',
+    fun r hr => ?_⟩
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact apart_of (by decide) (by omega) fun q hq hq' => (hgo q hq).2 hq'
+  · cases hs : a.src with
+    | none =>
+      rw [hs] at hr
+      exact absurd hr List.not_mem_nil
+    | some s =>
+      rw [hs, Option.map_some, Option.toList_some, List.mem_singleton] at hr
+      subst hr
+      have hl := hsl s hs
+      exact apart_of (by decide) (by omega) fun q hq hq' => hgs s hs q hq hq'
+
+/-- The source is as long as the buffer. -/
+theorem RunLayersWidePre.srcLen (P : RunLayersWidePre S D ev tb a m) : ∀ s ∈ a.src, s.2.length = a.buf.length := by
+  intro ⟨p, xs⟩ hs
+  have h := P.src
+  rw [show a.src = some (p, xs) from hs] at h
+  exact h.2.2.2.1
+
+/-- **A call's entry gives `LayersGot`**, the source apart from `memcpy`'s GOT slot. -/
+theorem RunLayersWidePre.layersGot (P : RunLayersWidePre S D ev tb a m)
+    (hgs : ∀ s ∈ a.src, ∀ q, InRange (gotAddr "memcpy") 8 q → ¬ InRange s.1 (8 * s.2.length) q) :
+    LayersGot S a m :=
+  layersGot_of P.got P.gotOff (by rw [P.len]; exact Nat.mul_pos (Nat.two_pow_pos _) P.pos) P.srcLen hgs P.argsOff
+
+end
 
 /-- The table has evaluations. -/
 theorem nttEvals_pos {D : Nat} (h : 0 < D) : 0 < (nttEvals D).length :=
@@ -422,6 +476,11 @@ theorem layers_call {k N0 : Nat} (hR : RunLayersWide N0) (hN : N0 + 560 ≤ N) :
       have h := hargm (q - off (rspOf st.data) 8).toNat hq
       rw [BarFix.at_off] at h
       exact H.loop.off T.site T.co (.inr (hbw q hq')) h
+  -- the call's entry has `RunLayersPre`'s clauses on the GOT slot: the source is in the worker's lines too
+  have _hG : LayersGot S a st.data := hP.layersGot fun s hs q hq hq' => by
+    have hs' : some (X.line.1, ys) = some s := hs
+    obtain rfl := Option.some.inj hs'
+    exact (T.site.use (c := X.c) (.inl (hmc q hq))).2.2.1 (H.loop.rt q (hlines q (hsrc q hq')))
   have hval : ∀ r < X.y.rows, ∀ l < 64, layersWide X.y.gp.D a r l = X.y.blockG bl x t r l := fun r hr l hl =>
     blockG_eq hok hx (buf := lanesOf 64 xs) (src := lanesOf 64 ys)
       (fun i hi j hj => lanes_ofFn (R := X.y.rows) (fun r l => X.y.msgG x t r l) hi hj)

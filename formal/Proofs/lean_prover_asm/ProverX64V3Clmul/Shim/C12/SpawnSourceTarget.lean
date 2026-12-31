@@ -14,7 +14,7 @@ section
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Spawn ProverAsm.Runtime.X64.PoolInit ProverX64V3Clmul.DispKit
 
-/-- **No example of a state inside a turn of the loop (`SpawnInv` at directive `126`) is shown.** `Examples.spawnBranchSource_outer` shows the premises on the host and the library together.
+/-- **No example of a state inside a turn of the loop (`SpawnInv` at directive `126`) is shown.** `Runtime.Witness.C12.spawnBranchSource_outer` shows the premises on the host and the library together.
 
 **C12.18: a turn of the loop that makes the threads ends with the thread made, or at an end that names its cause on the possible runs from `s0`.** At `.L…_130` (directive `675`) a run from `s0` has a call of `pthread_create` that returned an error. At `.L…_135`
 (directive `700`) it has the second call of `pthread_attr_setstacksize`, with the size rounded up to a page, that returned an error (`ThreadRefused`). The other ends are a failed allocation, a failed assertion on the thread's attributes with its refused call, used

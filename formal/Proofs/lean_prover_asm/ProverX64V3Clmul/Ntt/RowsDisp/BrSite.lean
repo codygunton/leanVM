@@ -105,6 +105,7 @@ theorem DrainEntry.brAt (E : DrainEntry X c k S ls σ m0 o m) (h : PoolSite X c 
           rcases hl with rfl | rfl | rfl | rfl | rfl <;> exact ⟨by simp [runtimeSyms], by decide⟩
         exact E.got hD EA hB P hsym.1 hsym.2 hq
       · exact (use q (.inr hq)).1
+    rsGot := fun q hq => (J.reads q hq).elim (fun hf => (h.stack_off hp (hp.fr_stk hf.1)).2.2.1) (·.got)
     outNw := J.outNw
     outOff := fun i hi q hq => by
       have hq : x.Out q := ⟨i, hi, hq⟩
