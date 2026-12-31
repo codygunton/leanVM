@@ -32,7 +32,7 @@ open ProverAsm.Model.End (EntryTypes ReplayFacts)
 open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
+open ProverX64V3Clmul.Shim.StartK (startWrites)
 
 @[expose] public section
 
@@ -129,7 +129,7 @@ theorem prove_published_first
     (hI : LoadedImage entryImage b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (hP : ProcessStart b.σ₀ tb off b.m0.dmem)
     (I : ProveInput b x R) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x (InMem R b.m0.dmem))
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (PublishedEnd C₀ b tb (tb + addrOf workerIdDtpoffLabel) off cd S

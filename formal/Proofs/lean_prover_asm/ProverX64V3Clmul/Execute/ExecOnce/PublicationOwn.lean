@@ -42,7 +42,7 @@ open ProverX64V3Clmul.DispKit (NoneYet OrOff SetupEndOn SetupsEnd TopoOwn Trace)
 open ProverAsm.Contract.Bus.Callees (layoutOfLabel)
 open ProverX64V3Clmul.Shim (cpuProveLabel)
 open ProverAsm.Runtime.Spawn ProverAsm.Runtime.X64.PoolInit
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
+open ProverX64V3Clmul.Shim.StartK (startWrites)
 
 
 @[expose] public section
@@ -89,7 +89,7 @@ theorem publication_own_ends
     -- Only where the pool is not set up at the entry: the ends of the two setups that are allowed, `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. `setupsEnd_run` gives them with no premise, `setupsEnd_known` with named ends for `POOL`.
     (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex) :
     PublicationOwn r Block PagesOf Et Ep (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x := by
@@ -141,7 +141,7 @@ theorem publication_own_each {Sp S0 k0 k1 kl St lib : Nat} {At : Attrs} {K : Pth
     (hS : S0 + 400 ≤ Sp) (hS' : 416 ≤ Sp) (hmal : MallocSpec b.rt S0) (hre : ReallocSpec b.rt S0) (hpos : PosixMemalignSpec b.rt Sp) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec b.rt S0)
     (htls : TlsGetAddrSpec b.rt Sp tb) (hplt : PltJmp "__tls_get_addr")
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex) :
     PublicationOwn r Block PagesOf (TopoOwn r b.rt tb) (SetupEndOn kl W b.rt tb off r) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x :=
@@ -165,7 +165,7 @@ theorem publication_own_later
     -- The pool is set up at the entry.
     (hpool : ¬ PoolUninit b.m0.dmem)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex) :
     PublicationOwn r Block PagesOf (fun _ ↦ False) (fun _ ↦ False) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off M t x :=

@@ -33,7 +33,7 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Shim.ProveExec (headPre_of headRepr_run)
 open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn eventually_runsBy)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (joinStop_ok)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
+open ProverX64V3Clmul.Shim.StartK (startWrites)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 
 public section
@@ -84,7 +84,7 @@ theorem prove_publication
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (PublicationEnd C₀ b tb cell off kp cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ := by
@@ -105,7 +105,7 @@ theorem prove_publication
   have start : Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x st ∨ ReturnK C₀ b tb x st ∨ AllocAbort st) ∧
       RunsBy Host.exe (AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
     eventually_runsBy (fun _ ↦ .inl) ((prove_to_cpu_prove_kept (S := AllocAbort) (C := C₀) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp
-      (fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right (·.resolve_right id)) L.path
+      hstart L.path
       I.keys I.inputMapped I.live hlib'.2.2.2.2.2.2.2.2.1 hdrop).mono fun _ h ↦ h.imp_left fun ⟨hpc, σ, program, bl, a1, a2, a3, a4, a5, a6, a7, a8⟩ ↦
         ⟨hpc, σ, program, bl, ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩, publish_start a2 a3 a7 hρ L.path, ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3, a4.2⟩)
   refine start.bind fun st ⟨h, hr⟩ ↦ ?_

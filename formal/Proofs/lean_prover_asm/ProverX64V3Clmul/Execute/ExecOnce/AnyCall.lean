@@ -32,7 +32,7 @@ the contract that says more of an error, which is not `SegStopIn`. So neither en
 - That a call returns: each run may be at a stop. That Prove returns with a proof: nothing is said after 2658. So status 0, 3 (the buffer is too small) and 19 (no nonce was found) do not occur in `returned`.
 - **In `prove_call`** `lost` is open for each fault, and `frame` for a main frame of `2^28` cells or more. `prove_call_closed` has neither.
 - What caused status 4: no refused request is tied to it.
-- **That the random keys can fail.** `hstart : StartSpecAlloc` says that `start` returns or stops at a failed allocation. By reading the source, the pinned code panics if the system refuses
+- **That the random keys can fail.** `hstart : StartEnds AllocAbort` says that `start` returns or stops at a failed allocation. By reading the source, the pinned code panics if the system refuses
   the random bytes, so this premise asks too much, and `CallEnd` has no end for that panic. The theorem does not cover a real process.
 - That each stop is a failed allocation: a stop can be a capacity overflow, inside a setup or `segments::run` (`CallStop.setup`, `segment`), and for a run that fails at any allocation (`alloc`).
 - **An input that is not valid** (`ValidInput`). It is one with `2^30` instructions or more; or an instruction that does not decode; or a hint at a `pc` outside the program, two hint lists at one `pc`, or a
@@ -61,7 +61,7 @@ open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn eventually_runsBy)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (joinStop_ok)
 open ProverX64V3Clmul.Shim (EntryBase RunOk Hyp Ended Reported prove_back afterProve_ended)
 open ProverAsm.Statement (OutRegion)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites keysCell)
+open ProverX64V3Clmul.Shim.StartK (startWrites keysCell)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 
@@ -332,7 +332,7 @@ There is no other stop: `cpu::prove` calls nothing before it tests the rate. -/
 theorem prove_rate {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) (hρ : ¬ x.RateOk) :
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R) (hρ : ¬ x.RateOk) :
     Eventually (step1 Host.exe) (fun st ↦ ErrorBack b tb off M t x st ∨ EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain rfl := I.cellEq
   exact (prove_to_call (C₀ := C₀) hl hp hpath hlk hxo B I hMx hstart).bind fun _ h ↦ rate_of_known hl hm hp hcd hpath hxo B I hρ h.1
@@ -404,7 +404,7 @@ theorem prove_call_if {Ln : Prop}
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ (Ln → CallEndClosed Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∧ (¬ Ln → CallEnd Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l))) ⟨b.m0, Host.addrOf b.k⟩ := by
@@ -448,14 +448,14 @@ theorem prove_call
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ CallEnd Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_call_if (Ln := False) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hstart hrep).mono fun _ ⟨l, hs, h⟩ ↦ ⟨l, hs, h.2 id⟩
 
 /-- **`prove_call` without its two open ends**: a legal call of Prove with any valid input comes to an end of `CallEndClosed`, on the list of all states of its run, from the same premises.
-Limit: the contract of `start` (`hstart`) is a premise. It excludes a refused request for random bytes; by reading, no real process meets it for every state. -/
+Limit: the contract of `start` (`hstart`) is a premise. It excludes a refused request for random bytes. It is asked at the one call that Prove makes (`StartEnds`). -/
 theorem prove_call_closed
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -468,7 +468,7 @@ theorem prove_call_closed
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hrate : x.rho < 2 ^ 32)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ CallEndClosed Block b tb off cd S k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=

@@ -22,7 +22,7 @@ call of `start`, has the same gap. Here the contract asks only what the pinned c
 
 - **`RandomStateMasked`**: `RandomStateSpec` for the calls whose memory has the path's constant (`PathMaskAt`). `RandomStateSpec.masked`: the old contract gives it;
 - `RandomStateMasked.from`: it gives the contract for the calls from memory that agrees with one that has the constant on what `hashmap_random_keys` only reads (`RandomStateFrom`);
-- **`startEnds_masked`**: `start`'s contract at the one call that Prove makes (`StartEnds`), from the placed code, Prove's library and `RandomStateMasked`. The constant at that call comes from Prove's image
+- **`startEnds_of_keys`**: `start`'s contract at the one call that Prove makes (`StartEnds`), from the placed code, Prove's library and `RandomStateMasked`. The constant at that call comes from Prove's image
   in memory (`LegalCall.image`, `pathMask_of_image`), so no premise is on it.
 
 **Open**: `RandomStateMasked`, a contract of the library: it says that the keys come, also where the system could refuse random bytes.
@@ -62,9 +62,9 @@ end
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {Sw So off : Nat} {tb cell : BitVec 64} {x : Input} {R : BitVec 64 → Prop} {E : MachineState → Prop}
 
-/-- **`start`'s contract at the call that Prove makes**, from the placed code, Prove's library and the contract of the random keys for memory with the path's constant. Its stops: a failed allocation.
-It is stated with any further set `E` of stops, which it does not use, for the theorems that take one. -/
-theorem startEnds_masked (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
+/-- **`start`'s contract at the call that Prove makes**, from the placed code, Prove's library and the contract of the random keys for memory with the path's constant, with any further set `E` of
+stops, which it does not use, for the theorems that take one. -/
+theorem startEnds_of_keys_or (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     (hrk : RandomStateMasked b.rt (b.S - fsz) (InRegions (startWrites tb)) tb) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) :
     StartEnds (fun st ↦ ProverX64V3Clmul.Runtime.AllocAbort st ∨ E st) shimRepr b tb x R := by
   intro m hat hpre
@@ -80,10 +80,18 @@ theorem startEnds_masked (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb
   rw [e1] at h
   exact h.mono fun _ h ↦ h.imp_right (Or.imp_right False.elim)
 
+/-- **`start`'s contract at the call that Prove makes**, from the placed code, Prove's library and the contract of the random keys for memory with the path's constant. Its stop: a failed
+allocation. -/
+theorem startEnds_of_keys (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
+    (hrk : RandomStateMasked b.rt (b.S - fsz) (InRegions (startWrites tb)) tb) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) :
+    StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R :=
+  fun m hat hpre ↦ (startEnds_of_keys_or (E := fun _ ↦ False) hl B hT0 hrk himg m hat hpre).mono fun _ h ↦ h.imp_right (·.resolve_right id)
+
 end
 
 #guard_axioms RandomStateSpec.masked
 #guard_axioms RandomStateMasked.from
-#guard_axioms startEnds_masked
+#guard_axioms startEnds_of_keys_or
+#guard_axioms startEnds_of_keys
 
 end ProverX64V3Clmul.Shim.StartK

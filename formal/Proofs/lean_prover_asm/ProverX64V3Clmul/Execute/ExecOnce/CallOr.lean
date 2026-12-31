@@ -9,8 +9,8 @@ import ProverAsm.Heavy
 /-!
 # One call of Prove for any valid input, where `start` may stop in a further set `E'` (x86-64)
 
-`prove_call`, `prove_fault` and `prove_rate` ask of `start` that it returns or fails to allocate (`StartSpecAlloc`), at every call. Here `start`'s contract is asked at the one call that Prove makes, with
-the further stops `E'` (`StartEnds`), as a refused request for random bytes needs. From `cpu::prove`'s call on, `rate_of_known`, `fault_of_known` and `prove_run_or` say the rest:
+`prove_call`, `prove_fault` and `prove_rate` ask of `start`, at the one call that Prove makes, that it returns or fails to allocate (`StartEnds AllocAbort`). Here it may also stop in `E'`, as a
+refused request for random bytes needs. From `cpu::prove`'s call on, `rate_of_known`, `fault_of_known` and `prove_run_or` say the rest:
 
 - `prove_to_call_or`: from Prove's entry to `cpu::prove`'s call, a return before it, a failed allocation, or a state in `E'`;
 - `prove_fault_if_or`, **`prove_fault_or`**, **`prove_fault_closed_or`**: the ends of `prove_fault_if`, or a state in `E'`;
