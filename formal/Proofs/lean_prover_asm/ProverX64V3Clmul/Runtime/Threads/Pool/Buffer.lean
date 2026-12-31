@@ -53,7 +53,8 @@ structure BufC (J : Nat → Prop) (T : Nat) (p : BitVec 64) (S : Sys MachineStat
   one : ∀ g ∈ S.buf 0, (g.filter fun e ↦ decide (OnWords p e)).length ≤ 1
   shape : wordEnts p (S.buf 0) = [] ∨
     (∃ e, wordEnts p (S.buf 0) = [e] ∧ IsZ (entryAt p) e ∧ (wordsAt S.mem p).exited = 0) ∨
-    ∃ e₁ e₂, wordEnts p (S.buf 0) = [e₁, e₂] ∧ IsZ (exitedAt p) e₁ ∧ IsZ (entryAt p) e₂
+    (∃ e₁ e₂, wordEnts p (S.buf 0) = [e₁, e₂] ∧ IsZ (exitedAt p) e₁ ∧ IsZ (entryAt p) e₂) ∨
+    ∃ e, wordEnts p (S.buf 0) = [e] ∧ IsZ (exitedAt p) e
   quiet : wordEnts p (S.buf 0) ≠ [] → Closed (wordsAt S.mem p).entry ∧ joinedAny J T = 0
 
 /-! ## Bytes -/
@@ -203,12 +204,13 @@ open Classical in
 /-- The words' entries of a thread 0 buffer in the clause are plain stores of `0`. -/
 theorem wordEnts_isZ {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S : Sys MachineState DataMem Ent}
     (hc : BufC J T p S) {e : Ent} (he : e ∈ wordEnts p (S.buf 0)) : IsZ (exitedAt p) e ∨ IsZ (entryAt p) e := by
-  rcases hc.shape with h | ⟨e', h, hz, -⟩ | ⟨e₁, e₂, h, h₁, h₂⟩ <;> rw [h] at he
+  rcases hc.shape with h | ⟨e', h, hz, -⟩ | ⟨e₁, e₂, h, h₁, h₂⟩ | ⟨e', h, hz⟩ <;> rw [h] at he
   · cases he
   · rw [List.mem_singleton.1 he]; exact .inr hz
   · rcases List.mem_cons.1 he with rfl | he
     · exact .inl h₁
     · rw [List.mem_singleton.1 he]; exact .inr h₂
+  · rw [List.mem_singleton.1 he]; exact .inl hz
 
 open Classical in
 theorem mem_wordEnts {p : BitVec 64} {b : List (List Ent)} {e : Ent} {g : List Ent} (hg : g ∈ b) (he : e ∈ g)
@@ -282,7 +284,7 @@ theorem bufC_flush {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys Mach
       List.nil_append]
   have hw' : wordEnts p (S'.buf 0) = B.filter fun e ↦ decide (OnWords p e) := by
     simp only [wordEnts, hb', List.filter_append, hfA, List.nil_append]
-  rcases hc.shape with h0 | ⟨e', h1, hz', hx⟩ | ⟨e₁, e₂, h2, hz₁, hz₂⟩
+  rcases hc.shape with h0 | ⟨e', h1, hz', hx⟩ | ⟨e₁, e₂, h2, hz₁, hz₂⟩ | ⟨e₃, h3, hz₃⟩
   · rw [hw] at h0; cases h0
   · -- the store of `0` to the entry word lands on `exited = 0`
     rw [hw, List.cons.injEq] at h1
@@ -304,6 +306,14 @@ theorem bufC_flush {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys Mach
     have hex : (wordsAt S'.mem p).exited = 0 := by show wordOf S'.mem _ 8 = 0; rw [hm]; exact apply_zero hz₁ _
     refine ⟨⟨hwk, hone, .inr (.inl ⟨e₂, by rw [hw', hB], hz₂, hex⟩), fun _ ↦ ⟨hent ▸ hcl, hq⟩⟩,
       .inr ⟨hent ▸ hcl, hq⟩⟩
+  · -- the store of `0` to `exited` lands before the store to the entry word is buffered
+    rw [hw, List.cons.injEq] at h3
+    obtain ⟨rfl, hB⟩ := h3
+    obtain ⟨hcl, hq⟩ := hc.quiet (by rw [hw]; simp)
+    have hent : (wordsAt S'.mem p).entry = (wordsAt S.mem p).entry := by
+      show wordOf S'.mem _ 8 = _
+      rw [hm]; exact apply_off (fun x hx ↦ exited_not_entry (hz₃.bytes x hx).1) _
+    refine ⟨⟨hwk, hone, .inl (by rw [hw', hB]), fun h ↦ absurd (by rw [hw', hB]) h⟩, .inr ⟨hent ▸ hcl, hq⟩⟩
 
 end
 
