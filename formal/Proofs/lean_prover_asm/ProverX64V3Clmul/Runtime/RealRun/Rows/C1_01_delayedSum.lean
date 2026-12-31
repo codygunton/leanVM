@@ -1,0 +1,68 @@
+module
+
+public import ProverX64V3Clmul.Runtime.RealRun.RowLoop
+public import ProverAsm.Contract.Commit.MleEvalPar
+public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearMleEval
+
+/-!
+# C1.01:delayedSum
+
+`Deployment.C1.Target.delayedSum`: `dot_step` and `row_end`, the two turns of `mle_eval`'s row loop that sum without reducing and then reduce (`MleEval/RowLoop.lean`). From the loop's entry `m1` with `RowPre`, a state `DotAt h c`
+goes to `DotAt h (c + 1)` or `AtFold h`, and a state `AtFold h` to `AtL21 (h + 1)` or `AtL24`. The row checks the premises on the states of the loop.
+
+**The stops** (the checks are in `RowLoop.lean`):
+
+- `m1`: the first arrival at directive 85 of `mle_eval` (`L21`, row 0): the loop's entry.
+- `dot`: the second arrival at directive 92 after `m1`, on the same thread: a `DotAt h c` state.
+- `fold`: the second arrival at directive 129 after `m1`, on the same thread: an `AtFold h` state.
+
+The variables:
+
+- `k : ℕ`: where `mle_eval` is placed (the host's); the row prints it.
+- `X : RowCtx`: read from the registers at `m1` (`rowCtxOf`): `buf = rax`, `tp = r12`, `wp = rsi - 160`, `P = r14`, `W8 = rdx / 64`, `R = r15 / r14`.
+- `m1`: the state at `m1`. `h`, `c`: read from the registers at the arrival: `h = rcx`, `c = r10 / 64`. `st`: the state at the arrival.
+
+What the theorem claims: the two conclusions `Eventually …` are in the theorem; they are not checked.
+-/
+
+namespace ProverX64V3Clmul.Runtime.RealRun.Rows
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Commit.MleEvalPar
+
+@[expose] public section
+
+/-- A check on two stops: the entry `a` and a later one `b`. -/
+def at2 (name a b : String) (f : Host → Stop → Stop → Bool) (values : Stop → Stop → String) : Premise :=
+  { name, stops := [a, b], check := fun c ↦ c.at a fun s1 ↦ c.at b fun s ↦ c.onHost fun h ↦ (verdictOf (f h s1 s) (values s1 s), "") }
+
+/-- The registers of the loop, for the failure text. -/
+def rowRegs (s : Stop) : String :=
+  s!"rax {s.reg .rax} rcx {s.reg .rcx} rdx {s.reg .rdx} rsi {s.reg .rsi} r8 {s.reg .r8} r9 {s.reg .r9} r10 {s.reg .r10} r12 {s.reg .r12} r14 {s.reg .r14} r15 {s.reg .r15}"
+
+def rowC1_01_delayedSum : Row :=
+  let code := ProverX64V3Clmul.Field.MultilinearMleEval.code
+  let m1 := s!"{mleEvalLabel}@85"; let dot := s!"{mleEvalLabel}@92=<{m1}"; let fold := s!"{mleEvalLabel}@129=<{m1}"
+  let pre := fun (k : String) ↦ atStop m1 k rowPreB rowRegs
+  { id := "C1.01:delayedSum"
+    thm := "Deployment.C1.Target.delayedSum"
+    work := ["C1.01:delayedSum"]
+    stops := [{ id := m1, sym := some mleEvalLabel, directive := some 85 },
+      { id := dot, sym := some mleEvalLabel, directive := some 92, nth := 2, after := some m1, sameThread := true },
+      { id := fold, sym := some mleEvalLabel, directive := some 129, nth := 2, after := some m1, sameThread := true }]
+    premises := [
+      placedAt "c1:Placed" m1 code,
+      pre "c1:RowPre",
+      at2 "c1:DotAt" m1 dot (fun h s1 s ↦ letI : Host := h
+        match placeOf code with
+        | some k => fits s1.dataRegions && dotAtB s1 s k
+        | none => false) (fun _ s ↦ rowRegs s),
+      placedAt "c2:Placed" m1 code,
+      pre "c2:RowPre",
+      at2 "c2:AtFold" m1 fold (fun h s1 s ↦ letI : Host := h
+        match placeOf code with
+        | some k => fits s1.dataRegions && atFoldB s1 s k
+        | none => false) (fun _ s ↦ rowRegs s)] }
+
+end
+
+end ProverX64V3Clmul.Runtime.RealRun.Rows

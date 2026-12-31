@@ -9,7 +9,9 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_17_entropy
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_01
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_01_delayedSum
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_03
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_03_normInverse
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_03_serialPowers
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_04
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_04_eqEval
@@ -27,6 +29,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_04
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_04_normal
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_06
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_06_linearRunJob
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_07_absorb
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C302
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C306
@@ -95,7 +98,9 @@ def rows : List Row := ([
   Rows.rowC12_12,
   Rows.rowC12_17_entropy,
   Rows.rowC1_01,
+  Rows.rowC1_01_delayedSum,
   Rows.rowC1_03,
+  Rows.rowC1_03_normInverse,
   Rows.rowC1_03_serialPowers,
   Rows.rowC1_04,
   Rows.rowC1_04_eqEval,
@@ -116,6 +121,7 @@ def rows : List Row := ([
   Rows.rowC2_04_normal,
   Rows.rowC2_05,
   Rows.rowC2_06,
+  Rows.rowC2_06_linearRunJob,
   Rows.rowC2_07_absorb,
   Rows.rowC302,
   Rows.c306,
