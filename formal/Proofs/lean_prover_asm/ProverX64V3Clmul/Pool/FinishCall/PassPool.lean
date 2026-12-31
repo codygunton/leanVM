@@ -496,7 +496,16 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
     rw [hm]
     exact (Open.view_entry hKOk).wordAt (by decide)
   have hTb : 24 * F.T ≤ 2 ^ 64 := by unfold NoWrap workerBytes at hanw; omega
-  have hMem : Open.Mem KO st.data.dmem := Open.mem_of hrt0 (since_facts (sc := F.sc) hT E hL0 (fun _ hb _ _ ↦ hb)).live rfl hTb
+  have hMem : Open.Mem KO st.data.dmem := Open.mem_of (K := KO) (htop := fun q hq ↦ P0.near.kept q (h.stk_off (by
+      have h2 := h.stack.frame.stkBase
+      have h3 := h.stack.frame.hi
+      have h4 := h.stack.frame.lo
+      have hq : InRange F.R 8 q := hq
+      have := q.isLt
+      unfold stk InRange at *
+      rw [BitVec.toNat_sub, h2]
+      rw [BitVec.toNat_sub] at hq
+      omega)).1) hrt0 (since_facts (sc := F.sc) hT E hL0 (fun _ hb _ _ ↦ hb)).live rfl hTb
     (hword P0 (by decide) hwp) (hword P0 (by decide) hwl) (fun q ⟨_, ho, _⟩ ↦ no ho) fun q hq ↦ by
       have hq : InRange (F.R - 8#64 - BitVec.ofNat 64 (F.Sd + drainFrame)) (F.Sd + drainFrame + 8) q := hq
       refine P0.near.kept q (h.stk_off (h.drain_stk hrspm ?_)).1

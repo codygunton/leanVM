@@ -519,7 +519,7 @@ theorem poolLive2 : PoolLive σ2 pE wE 2 m.dmem := by
   obtain rfl : i = 1 := by omega
   have : σ2.thr 1 = recA := by decide
   rw [this]
-  exact ⟨by rw [live_eq2]; simp [threadBytes], by decide, fun h ↦ absurd h (not_started hi)⟩
+  exact ⟨by rw [live_eq2]; simp [threadBytes], by decide, fun h ↦ absurd h (not_started hi), by decide⟩
 
 omit [End] in
 theorem lateOff2 : LateOff σ2 pE wE 2 tbE widCell := fun _ q hq ↦ by

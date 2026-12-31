@@ -125,7 +125,7 @@ theorem viewMem_off {d : DataMem} {q : BitVec 64} (h : ¬ K.Seen q) : (K.viewMem
     slotsMem_off d fun o ho h' ↦ h (.inl ⟨o, ho, h'⟩)]
 
 theorem ctx_ok (hK : K.Ok) {d : MachineData} : (K.seen fin ret d).Ok :=
-  ⟨hK.two, hK.arr, hK.pool, hK.recd, hK.got, hK.stk, hK.own, hK.sep, hK.excl⟩
+  ⟨hK.two, hK.arr, hK.pool, hK.recd, hK.got, hK.stk, hK.own, hK.sep, hK.excl, hK.al⟩
 
 theorem seen_zone (hK : K.Ok) {q : BitVec 64} (h : K.Seen q) : K.In .own q ∨ K.In .pool q ∨ K.In .stk q := by
   have hp : ∀ {o}, o + 8 ≤ poolBytes → InRange (K.p + BitVec.ofNat 64 o) 8 q → K.In .pool q := fun ho hq ↦ by
@@ -293,7 +293,7 @@ public theorem quietOpen_view (hf : Quiet.Frag f k) (hK : K.Ok) {rt : Runtime} {
   have hK' := ctx_ok (fin := fin) (ret := Host.addrOf (k + K.C.call + 1)) (d := o.data) hK
   have hs' : Sat (K.seen fin (Host.addrOf (k + K.C.call + 1)) o.data) 0 1#64 s o.data := by
     refine ⟨⟨fun x hx ↦ ⟨(hs.regs.regs x hx).1, ?_⟩, fun c hc ↦ ⟨(hs.regs.zf c hc).1, ?_⟩⟩, ⟨fun x hx ↦ ?_, ⟨hs.mem.gen.1, ?_⟩, ⟨hs.mem.mem.wp, hs.mem.mem.len, hs.mem.mem.got,
-      hs.mem.mem.map, hs.mem.mem.hdl⟩, hs.mem.started, hs.mem.cut, hs.mem.w32, hs.mem.w0⟩, hs.df⟩
+      hs.mem.mem.map, hs.mem.mem.hdl, hs.mem.mem.top⟩, hs.mem.started, hs.mem.cut, hs.mem.w32, hs.mem.w0⟩, hs.df⟩
     · rw [eval_seen (hs.regs.regs x hx).1]; exact (hs.regs.regs x hx).2
     · rw [show c.eval ((K.seen fin (Host.addrOf (k + K.C.call + 1)) o.data).E 0 1#64) = c.eval (K.E 0 1#64) from
         pureB_eval (vs := []) (E := (K.seen fin (Host.addrOf (k + K.C.call + 1)) o.data).E 0 1#64) (E' := K.E 0 1#64) (fun _ _ ↦ rfl) c (hs.regs.zf c hc).1]

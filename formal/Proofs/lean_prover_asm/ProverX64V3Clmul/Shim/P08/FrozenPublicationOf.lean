@@ -277,7 +277,7 @@ theorem start_of (H : c.Premises) (h1 : c.ResultApart) (h2 : c.PublicApart) (h3 
     · exact hheld q hz hf
 
 /-- **The contracts of the library and of the setups at one stack.** -/
-theorem contracts_of (H : c.Premises) (h1 : c.RuntimeOk) (h2 : PosixMemalignSpec c.rt c.Sr) (h3 : Log10Spec c.Sr) (h4 : CxaThreadAtexitSpec c.rt c.Sr) (h5 : c.DrainStacks) :
+theorem contracts_of (H : c.Premises) (h1 : c.RuntimeOk) (h2 : PosixMemalignSpec c.rt c.Sr) (h3 : Log10Spec c.rt c.Sr) (h4 : CxaThreadAtexitSpec c.rt c.Sr) (h5 : c.DrainStacks) :
     RuntimeContracts c.rt c.lib (c.lib + 8224) c.tb (c.tb + addrOf workerIdDtpoffLabel) c.tlsOff := by
   have hr : c.Sr ≤ c.lib := Nat.le_max_left _ _
   have hi : c.Si ≤ c.lib := Nat.le_max_right _ _
@@ -314,7 +314,7 @@ theorem frozen_p08_of
     -- The library and the stacks.
     (h_runtimeFits : ∀ c : Call, c.Premises → c.RuntimeOk)
     (h_posixMemalign : ∀ c : Call, c.Premises → PosixMemalignSpec c.rt c.Sr)
-    (h_log10 : ∀ c : Call, c.Premises → Log10Spec c.Sr)
+    (h_log10 : ∀ c : Call, c.Premises → Log10Spec c.rt c.Sr)
     (h_threadAtexit : ∀ c : Call, c.Premises → CxaThreadAtexitSpec c.rt c.Sr)
     (h_dbgProf : ∀ c : Call, c.Premises → GetenvDbgProfSpec (c.rt.withBudget c.lib) c.lib)
     (h_drainStacks : ∀ c : Call, c.Premises → c.DrainStacks)

@@ -183,7 +183,7 @@ theorem PoolReady.carry (h : PoolReady σ T p wp cell sc d) (hthr : SameThreads 
     refine ⟨⟨P.align, pc, ⟨?_, ?_, fun i hi ↦ lmap Lp (inRange_add0 hi (show poolBytes ≤ 2 ^ 32 by decide)),
       p4, p5, p6, p7, p8, p9, (hla.2.2 _ Lw).1, p11,
       fun q hq ↦ ?_, panic⟩, P.workers, fun q hq ↦ ?_, fun hq ↦ ?_, fun i hi hq ↦ ?_, fun q hq ho ↦ ?_,
-      fun l hl i hi hq ↦ ?_, fun i hi hw ↦ ?_⟩, Lp, Lw, rcd, fun i h0 hi ↦ ?_⟩
+      fun l hl i hi hq ↦ ?_, fun i hi hw ↦ ?_, fun i h0 hi hw ↦ ?_⟩, Lp, Lw, rcd, fun i h0 hi ↦ ?_⟩
     · exact word p1 fun i hi ↦ .inl (.inr (.inl (by simpa using inPl (k := 0) (n := 8) (by decide) i hi)))
     · exact word p2 fun i hi ↦ .inl (.inr (.inl (inPl (k := 8) (by decide) i hi)))
     · obtain ⟨b, hb, h'⟩ := live q hq
@@ -208,9 +208,15 @@ theorem PoolReady.carry (h : PoolReady σ T p wp cell sc d) (hthr : SameThreads 
       refine ⟨apart_off (live_apart hla.2.1 _ r1 _ Lp fun e ↦ ?_) nw (hla.2.2 _ Lp).2.1 hin,
         apart_off (live_apart hla.2.1 _ r1 _ Lw r2) nw (hla.2.2 _ Lw).2.1 hin⟩
       simp [threadBytes, poolBytes] at e
-    · obtain ⟨-, l2, l3⟩ := L.2.2.2 i h0 hi
+    · refine parker_aligned ?_
+      rcases st i hi hw with ⟨s1, s2⟩ | ⟨-, s2⟩
+      · rw [s2, (L.2.2.2 i h0 hi).2.2.1 s1]
+        exact (L.2.2.2 i h0 hi).2.2.2
+      · rw [s2]
+        exact (L.2.2.2 i h0 hi).2.2.2
+    · obtain ⟨-, l2, l3, l4⟩ := L.2.2.2 i h0 hi
       rw [hthr.2]
-      refine ⟨hrl i h0 hi, l2, fun hw ↦ ?_⟩
+      refine ⟨hrl i h0 hi, l2, fun hw ↦ ?_, l4⟩
       rcases st i hi hw with ⟨s1, s2⟩ | ⟨-, s2⟩
       · exact s2.trans (l3 s1)
       · exact s2

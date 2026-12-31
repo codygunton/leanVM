@@ -282,13 +282,14 @@ theorem Woken.refl (wp : BitVec 64) (T : Nat) (St : BitVec 64 → Prop) (d : Dat
   ⟨fun _ h ↦ h, fun _ _ ↦ rfl⟩
 
 /-- What the wake loop needs of the pool at `p`, in memory `d`: the workers' array does not wrap
-around, and each started worker's parker word does not wrap around and is apart from the `Pool` and
-the array. -/
+around, and each started worker's parker word does not wrap around, is apart from the `Pool` and
+the array, and is at a multiple of 4. -/
 structure WakeOk (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop where
   array : NoWrap wp (workerBytes * T)
   parker : ∀ i < T, WordAt d (onceAddr wp i) 4 0 → NoWrap (parkerOf d wp i) 4 ∧
     ∀ j < 4, ¬ InRange p poolBytes (parkerOf d wp i + BitVec.ofNat 64 j) ∧
       ¬ InRange wp (workerBytes * T) (parkerOf d wp i + BitVec.ofNat 64 j)
+  aligned : ∀ i, 0 < i → i < T → WordAt d (onceAddr wp i) 4 0 → (parkerOf d wp i).toNat % 4 = 0
 
 /-- The pool's memory is apart from the statics a dispatch reads. -/
 theorem _root_.ProverAsm.Runtime.PoolPre.not_statics {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64}
@@ -302,7 +303,7 @@ theorem _root_.ProverAsm.Runtime.PoolPre.not_statics {p wp : BitVec 64} {T : Nat
 
 theorem _root_.ProverAsm.Runtime.PoolPre.wakeOk {p wp : BitVec 64} {T : Nat} {it cell : BitVec 64} {σ : RtState} {d : DataMem}
     (h : PoolPre p wp T it cell σ d) : WakeOk p wp T d :=
-  ⟨(PoolAt.array h.pool).2, h.parker⟩
+  ⟨(PoolAt.array h.pool).2, h.parker, h.parkAligned⟩
 
 omit [Kraken.Labels] in
 /-- Byte `o + i` of worker `j < T` is the array's. -/
@@ -350,7 +351,9 @@ theorem WakeOk.of_agree {p wp : BitVec 64} {T : Nat} {d d' : DataMem} (hw : Wake
   ⟨hw.array, fun i hi ho ↦ by
     have ho' := once_congr hi (fun q hq ↦ (h q hq).symm) ho
     rw [parkerOf_congr hi h]
-    exact hw.parker i hi ho'⟩
+    exact hw.parker i hi ho', fun i h0 hi ho ↦ by
+    rw [parkerOf_congr hi h]
+    exact hw.aligned i h0 hi (once_congr hi (fun q hq ↦ (h q hq).symm) ho)⟩
 
 omit [Kraken.Labels] in
 /-- The workers' array is as at the loop's start. -/
@@ -421,7 +424,9 @@ theorem _root_.ProverAsm.Runtime.PoolPre.of_pool {p wp : BitVec 64} {T : Nat} {i
     fun i hi hq ↦ h.cellApart i hi ((hpm _).mp hq), fun q hq ↦ hown q ((hpm q).mp hq),
     fun l hl i hi hq ↦ h.got l hl i hi ((hpm _).mp hq), fun i hi ho ↦ by
       rw [parkerOf_congr hi harr]
-      exact h.parker i hi (once_congr hi (fun q hq ↦ (harr q hq).symm) ho)⟩
+      exact h.parker i hi (once_congr hi (fun q hq ↦ (harr q hq).symm) ho), fun i h0 hi ho ↦ by
+      rw [parkerOf_congr hi harr]
+      exact h.parkAligned i h0 hi (once_congr hi (fun q hq ↦ (harr q hq).symm) ho)⟩
 
 /-- **The pool's facts survive** a change of memory that keeps the pool's memory and the statics,
 for a runtime that does not own the pool's memory. -/

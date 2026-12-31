@@ -322,6 +322,7 @@ def callSys (i : Nat) (s : St) (t : RelRegOrMem) : Out :=
   match stepD (.instr (.regular .W64 .W64 (.call t))) (atSys s) with
   | some (S, .call l) =>
     if l = "syscall" ∧ gotOnly s t = true ∧ (S.reg .rdi).map form = some (form (.lit 202)) ∧ (S.reg .rdx).map form = some (form (.lit 129)) ∧
+      s.ph = .loop ∧ (S.reg .rsi).map form = some (form (.bin .add .W64 (.var 5) (.lit 40))) ∧
       (S.reg .rsp).map form = some (form sp8) ∧ S.mem = [⟨0, 0, 8, .retAddr⟩] ∧
       (s.woke.regs.drop 1).all (fun x ↦ decide ((S.reg x.1).map form = some (form x.2))) then .next [(i + 1, s.woke)] else .bad
   | _ => .bad

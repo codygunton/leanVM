@@ -263,7 +263,7 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
       · exact hq.elim (fun h ↦ hkm q (hcm q h)) fun h ↦ hkm q (hl0.2.2.1 q (.inl h)).1
       · exact hq.elim (fun h ↦ (hl0.1 q h).1) fun h ↦ (hl0.2.2.1 q (.inl h)).2.1
   refine
-    { fr := ⟨hf.S8, hf.lo, hf.top, hf.f16, hf.al⟩
+    { fr := ⟨hf.S8, hf.lo, hf.top, hf.f24, hf.al⟩
       stkMapped := fun q hq ↦ hkd q (hU.stkOwn q hq) (hU.stkMapped q hq)
       stackX := fun q hq hs ↦ (shared q hs).elim
         (fun h ↦ hU.stkOwn q hq (hpf q h (hU.stkMapped q hq))) (hU.stackX q hq)

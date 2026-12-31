@@ -888,7 +888,8 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
   obtain ⟨hpkNw, hpkA⟩ := hc.wake.parker (t + 1) ht honce1
   have hpkLow := hc.parkLow (t + 1) ht honce1
   have hpkMap := hc.parkMapped (t + 1) ht honce1
-  rw [← hpk] at hpkNw hpkA hpkLow hpkMap
+  have hpkAl := hc.wake.aligned (t + 1) (Nat.succ_pos t) ht honce1
+  rw [← hpk] at hpkNw hpkA hpkLow hpkMap hpkAl
   set pk := parkerOf st.data.dmem wp (t + 1) with hpkdef
   have hbm : Mapped st.data.dmem (wAddr wp (t + 1)) 24 := fun i hi ↦ by
     rw [harr _ (wAddr_inRange ht hi), wAddr, add_ofNat_add_ofNat]
@@ -982,8 +983,11 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
       exact hwm.1 _ (hc.lowMapped _ (wakeSt_low hF hc.sw (inRange_off0 hi (by have := F.isLt; omega))))
     have hrdi : (reg dm .rdi).toNat = 202 := by rw [show reg dm .rdi = _ from hm'.regs .rdi _ rfl]; rfl
     have hrdx : (reg dm .rdx).toNat = 129 := by rw [show reg dm .rdx = _ from hm'.regs .rdx _ rfl]; rfl
+    have hrsi : reg dm .rsi = pk := (hm'.regs .rsi (.ptr 2 0) rfl).trans (add_ofInt_zero _)
     refine callAt_leaf (env := env) hpc' (l := "syscall") ht15 hwake
-      ⟨⟨hstk, hrdi, .inr hrdx⟩, hm'.df.trans hdf⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
+      ⟨⟨hstk, hrdi, hrdx, by rw [hrsi]; exact fun i hi ↦ hwm.1 _ (hpkMap i hi), by rw [hrsi]; exact hpkAl, fun i hi ↦ by
+        rw [hrspm, BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
+        exact hwm.1 _ (hc.lowMapped _ (hF.frame_low (by omega)))⟩, hm'.df.trans hdf⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
     obtain ⟨⟨hso, hsv⟩, hdf2⟩ := hq
     have hw2 : Woken wp T (wakeSt F Sw) d1 st2.data.dmem := hwm.of_st hsv.2 fun q hq' ↦ hso q fun hs ↦ hq' (by
       unfold scratch at hs

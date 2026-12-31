@@ -64,7 +64,7 @@ structure WakeCodeG (code : List Directive) (R : WakeRegs) where
      ⟨[(cOld, false)], p1, .callAt (.load 3 0 8) back⟩]
   p0_S : p0.reg .rsp = some (.ptr 0 8) ∧ p0.reg R.ctr = some R.next ∧ keepsAll p0 R.loopRegs = true ∧
     writesIn [2] p0 = true
-  p1_S : p1.reg .rsp = some (.ptr 0 0) ∧ p1.reg .rdi = some (.lit 202) ∧ p1.reg .rdx = some (.lit 129) ∧
+  p1_S : p1.reg .rsp = some (.ptr 0 0) ∧ p1.reg .rdi = some (.lit 202) ∧ p1.reg .rdx = some (.lit 129) ∧ p1.reg .rsi = some (.ptr 2 0) ∧
     keepsAll p1 (R.ctr :: R.loopRegs) = true ∧ writesIn [0, 2] p1 = true
   o0 : SState
   wO_eq : run code jt cuts back (init []) = some
@@ -244,7 +244,8 @@ theorem wake_parkG {k : Nat} (hp : Placed code k) (W : WakeCodeG code R) {Sw : N
   have hpkSt := hc.parkSt (t + 1) ht honce1
   have hpkMap := hc.parkMapped (t + 1) ht honce1
   have hpkG := hg.pk (t + 1) ht honce1
-  rw [← hpk] at hpkNw hpkA hpkSt hpkMap hpkG
+  have hpkAl := hc.wake.aligned (t + 1) (Nat.succ_pos t) ht honce1
+  rw [← hpk] at hpkNw hpkA hpkSt hpkMap hpkG hpkAl
   set pk := parkerOf st.data.dmem wp (t + 1) with hpkdef
   set ga := gotAddr "syscall" with hga
   have hgw : WordAt st.data.dmem ga 8 (Kraken.label! "syscall").toBitVec.toNat := hg.word_of hwk
@@ -310,7 +311,7 @@ theorem wake_parkG {k : Nat} (hp : Placed code k) (W : WakeCodeG code R) {Sw : N
         BitVec.add_zero]
   have c_end : R.cEnd.eval env = decide (t + 2 = T) := end_eval hc.t24 ht hlim hctr
   obtain ⟨hs0, hn0, hk0, hw0⟩ := W.p0_S
-  obtain ⟨hs1, hdi1, hdx1, hk1, hw1⟩ := W.p1_S
+  obtain ⟨hs1, hdi1, hdx1, hsi1, hk1, hw1⟩ := W.p1_S
   have hrsp8 : F - 8#64 + BitVec.ofInt 64 8 = F := BitVec.sub_add_cancel F 8#64
   have keep0 : ∀ {d : MachineData}, Match env W.p0 d → ∀ r ∈ R.loopRegs, reg d r = reg st.data r :=
     fun hm r hr ↦ reg_of_keepsAll (fun r v h ↦ hm.regs r v h) hk0 hr
@@ -353,8 +354,10 @@ theorem wake_parkG {k : Nat} (hp : Placed code k) (W : WakeCodeG code R) {Sw : N
       exact hwm.1 _ (hc.stMapped _ (Runtime.inRange_add (by omega) hi))
     have hrdi : (reg dm .rdi).toNat = 202 := by rw [show reg dm .rdi = _ from hm'.regs .rdi _ hdi1]; rfl
     have hrdx : (reg dm .rdx).toNat = 129 := by rw [show reg dm .rdx = _ from hm'.regs .rdx _ hdx1]; rfl
+    have hrsi : reg dm .rsi = pk := (hm'.regs .rsi _ hsi1).trans (add_ofInt_zero _)
     refine callAt_leaf (env := env) hpc' (l := "syscall") ht15 hwake
-      ⟨⟨hstk, hrdi, .inr hrdx⟩, hm'.df.trans hdf⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
+      ⟨⟨hstk, hrdi, hrdx, by rw [hrsi]; exact fun i hi ↦ hwm.1 _ (hpkMap i hi), by rw [hrsi]; exact hpkAl,
+        by rw [hrspm, BitVec.sub_add_cancel]; exact fun i hi ↦ hwm.1 _ (hc.frMapped i hi)⟩, hm'.df.trans hdf⟩ fun st2 hpc2 hrsp2 hq ↦ ?_
     obtain ⟨⟨hso, hsv⟩, hdf2⟩ := hq
     have hw2 : Woken wp T (wakeSt F Sw) d1 st2.data.dmem := hwm.of_st hsv.2 fun q hq' ↦ hso q fun hs ↦ hq' (by
       unfold scratch at hs

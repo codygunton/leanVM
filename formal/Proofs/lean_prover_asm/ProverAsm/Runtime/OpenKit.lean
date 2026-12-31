@@ -58,6 +58,8 @@ structure AtSys [Kraken.Labels] (K : Ctx) (t : Nat) (w : BitVec 64) (s : St) (re
   rsp : rspOf st.data = K.F - 8#64
   rdi : reg st.data .rdi = 202#64
   rdx : reg st.data .rdx = 129#64
+  rsi : reg st.data .rsi = K.thr (t + 1) + BitVec.ofNat 64 40
+  loop : s.ph = .loop
   df : st.data.df = false
   ret : Bytes st.data.dmem (K.F - 8#64) 8 ret.toBitVec
   regs : ∀ x ∈ s.regs, saved.contains x.1 = true → x.1 ≠ .rsp → pureS [] x.2 = true ∧ st.data.regs.get64 x.1 = x.2.eval (K.E t w)

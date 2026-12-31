@@ -49,7 +49,7 @@ structure CContracts [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop whe
   futexWake : FutexWakeSpec S
   tls : TlsGetAddrSpec rt S tb
   plt : PltJmp "__tls_get_addr"
-  log10 : Log10Spec S
+  log10 : Log10Spec rt S
   cxa : CxaThreadAtexitSpec rt S
 
 /-- A contract on the stripped host is one on the host. -/
@@ -72,7 +72,7 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
     @bcmp_spec (stripZmmsDfHost h) _ _ _ hp'
   have futexWake : @FutexWakeSpec (stripZmmsDfHost h) S :=
     @futexWake_spec (stripZmmsDfHost h) _ _ _ hp' hdf
-  have log10 : @Log10Spec (stripZmmsDfHost h) S :=
+  have log10 : @Log10Spec (stripZmmsDfHost h) (wrt B) S :=
     @log10_spec (stripZmmsDfHost h) _ _ _ hp'
   have tls : @TlsGetAddrSpec (stripZmmsDfHost h) (wrt B) S (BitVec.ofNat 64 tlsBase) :=
     @tlsGetAddr_spec (stripZmmsDfHost h) _ _ _ hp' hdf (wrt B)

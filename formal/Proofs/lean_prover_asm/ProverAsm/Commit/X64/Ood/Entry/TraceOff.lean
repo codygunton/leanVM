@@ -103,7 +103,7 @@ theorem TraceOff.lendOff (h : TraceOff σ T pool wp sc bs m.dmem) (hP : PoolRead
       exact hword hq 0 hT (.inr (.inl hx))
     · exact hstat hq (hdisp (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) hx
     · have hlive : PoolLive σ pool wp T m.dmem := hP.1.2.2.2.2.2.2.1 hT2
-      rw [(hlive.2.2.2 i h0 hi).2.2 hw] at hx
+      rw [(hlive.2.2.2 i h0 hi).2.2.1 hw] at hx
       exact (h.pool q hq).2 i h0 hi hx
     · exact hword hq i hi (.inr (.inl hx))
     · rcases hx with ⟨i, h0, hi, hx | ⟨l, hl', hx⟩⟩ | ⟨l, hl', hx⟩

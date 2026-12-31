@@ -73,7 +73,7 @@ theorem PubMemK.of_low (hI : HeadInv K c σc lines d0) (hT : 2 ≤ c.X.T)
     (hsl : slotsOk K = true) {d1 d : DataMem} (hM : PubMemK K c n d0 d1) (hk : Kept d1 d)
     (hs : SameOutside d1 d (InRange c.base 16)) : PubMemK K c n d0 d := by
   have hf := hI.fr
-  have := hf.lo; have := hf.top; have := hf.f16
+  have := hf.lo; have := hf.top; have := hf.f24
   have hfr : ∀ q, InRange c.base 16 q → InRange c.base K.fsz q := fun q hq ↦ by
     unfold InRange at hq ⊢; omega
   have hsh : ∀ q, c.X.Shared lines d0.dmem q → d.get? q = d1.get? q := fun q hq ↦
@@ -139,7 +139,7 @@ theorem call_step (hp : Placed code k)
   have hpa := PP.pool
   have hM := h.mem
   have hf := hI.fr
-  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8; have := hf.al
+  have := hf.lo; have := hf.top; have := hf.f24; have := hf.S8; have := hf.al
   have hvt := hI.vt
   have hkd : ∀ q, K.Stk c q → (st.data.dmem.get? q).isSome := fun q hq ↦
     hM.keep.kept _ (hI.stkMapped q hq)
@@ -180,7 +180,7 @@ theorem call_step (hp : Placed code k)
         rw [List.mem_singleton] at hr; subst hr; rw [hb0] at hb; cases hb; exact hin hin'
   have hM' := hM.of_low hI hT hsl (hm'.kept_ro hwf) hs
   have hret := ProverX64V3Clmul.Trace.wordAt_of_bytesAt
-    (hm'.bytesAt_write hb0 (o := 8) (n := 8) (v := .retAddr) (by have := hf.f16; omega)
+    (hm'.bytesAt_write hb0 (o := 8) (n := 8) (v := .retAddr) (by have := hf.f24; omega)
       (wroteAt_get (by rw [hmem]; decide)))
   have hrspm : rspOf st'.data = c.base + 8#64 := (hm'.regs .rsp _ hrsp).trans (by
     show c.base + BitVec.ofInt 64 8 = c.base + 8#64

@@ -177,7 +177,7 @@ theorem EntryAt.prk (E : EntryAt D) {i : Nat} {q : BitVec 64} (h0 : 0 < i) (hi :
   have h' := prk_rec h
   refine ⟨⟨E.there.two, .inr (.inr ⟨i, hi, hw, h⟩)⟩, live_mapped E.rt r1 h', .inl (.inl (.inl ⟨i, h0, hi, .inl ?_⟩)),
     apart_off (live_apart E.rt.2.1.2.1 _ r1 _ E.there.live.2.1 r2) (E.rt.2.1.2.2 _ r1).2.1 (E.rt.2.1.2.2 _ E.there.live.2.1).2.1 h'⟩
-  rw [← (E.there.live.2.2.2 i h0 hi).2.2 hw]
+  rw [← (E.there.live.2.2.2 i h0 hi).2.2.1 hw]
   exact h'
 
 /-- A byte off the pool's memory (`Disp.Barred`) is none of `Disp.Ctr`: for `LocalJob.bytes`. -/

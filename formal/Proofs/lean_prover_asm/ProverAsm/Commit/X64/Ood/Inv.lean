@@ -278,7 +278,7 @@ theorem shared_back {σ : RtState} {fr : List (BitVec 64 × Nat)} {lines : Nat �
   · exact shared_of_pool (pool_back hD (.inl h))
   · exact .inl (.inr h)
   · -- a started worker's thread block is its record
-    have he := ((hD.2.2.1.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho
+    have he := ((hD.2.2.1.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 ho
     rw [he, hs.2] at h
     exact .inr (.inr ⟨hT, .inl ⟨i, h0, hi, .inl h⟩⟩)
   · exact .inr (.inl ⟨i, hi, .inr h⟩)
@@ -293,7 +293,7 @@ theorem shared_mapped (h : OodPre rt S σ0 T pool wp cell sc proveOodLoc sponge 
   have hst := h.2.2.1.sharedApart.2.2.2.2.2
   rcases hq with hq | ⟨i, hi, ⟨hT, h0, ho, hq⟩ | hq⟩ | ⟨hT, hq⟩
   · exact PoolReady.reads_mapped hready (.inl hq)
-  · rw [((hready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho] at hq
+  · rw [((hready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 ho] at hq
     exact (hst hT).1 q (.inl (.inl ⟨i, h0, hi, .inl hq⟩))
   · exact (PoolReady.tlsByte hready hi (.inr (.inl hq))).1
   · exact (hst hT).1 q (.inl hq)

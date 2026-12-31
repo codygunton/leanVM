@@ -49,7 +49,7 @@ theorem host_lib (B : Nat) : ∃ Op, LibOk (wrt B) (BitVec.ofNat 64 tlsBase) Op 
     realloc := fun _ => realloc_spec hp host_dfKept hmemcpy
     futexWake := fun _ => futexWake_spec hp host_dfKept
     onceBegin := fun _ => once_begin hp host_dfKept
-    onceEnd := fun ho h _ _ => once_end_in hp ho h
+    onceEnd := fun ho h _ _ _ => once_end_in hp ho h
     onceDone := fun _ => once_done_ret hp host_dfKept }⟩
 
 /-- `WORKER_ID`'s word in the dispatcher's block of thread-local storage. -/

@@ -75,6 +75,19 @@ theorem sat_open {pR : Reg64} {ps : List Nat} {d : MachineData} (hm : Mem K d.dm
 section
 variable {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} {off : Nat} {cell : BitVec 64} {σ : RtState} {lines : Nat → BitVec 64 × Nat} {job : Job} {m : MachineData}
 
+omit [Kraken.Labels] in
+/-- The word above a call's return slot, `F` its address, is the caller's own stack. -/
+theorem top_stk {m0 : MachineData} {S : Nat} {F q : BitVec 64} (h1 : S ≤ (rspOf m0).toNat) (h2 : (rspOf m0).toNat + 8 ≤ 2 ^ 64)
+    (hlo : (rspOf m0).toNat ≤ F.toNat + S) (hhi : F.toNat ≤ (rspOf m0).toNat) (hq : InRange F 8 q) : scratchRet m0 S q := by
+  have e : (rspOf m0 - BitVec.ofNat 64 S).toNat = (rspOf m0).toNat - S := by
+    have := (rspOf m0).isLt
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
+  unfold scratchRet
+  rw [inRange_iff (by rw [e]; omega), e]
+  rw [inRange_iff (by omega)] at hq
+  omega
+
 /-- **What a site must know of its addresses**, from the runtime's state in a memory `d` and the pool at the view `m`. The site shows of its frame: there is room below it (`hF`), its own slots
 do not wrap around (`hown`) and are apart (`hsep`), and none of them is the pool's, its threads', the runtime's GOT's or `drain`'s stack (`hoff`). -/
 theorem ctx_ok_of {d : DataMem} (hrt : RtAt rt σ d) (h : PoolThere S K.T tbs off cell σ lines job K.wp m) (hp : reg m .rdi = K.p) (hsp : rspOf m = K.F - 8#64)
@@ -126,7 +139,7 @@ theorem ctx_ok_of {d : DataMem} (hrt : RtAt rt σ d) (h : PoolThere S K.T tbs of
   have e13 : ∀ q, K.In .own q → K.In .stk q → False := fun q h1 h2 ↦ (hoff q h1).2.2.2 (hstk q h2)
   have e14 : ∀ q, K.In .own q → K.In .got q → False := fun q h1 h2 ↦ hgm q h2 (hoff q h1).2.2.1
   have e15 : ∀ q, K.In .stk q → K.In .got q → False := fun q h1 h2 ↦ hgm q h2 (hgs q (hstk q h1))
-  refine ⟨h.two, hanw, hpnw, fun i h0 hi ↦ ?_, (hrt.2.2.1 "syscall" (by simp [runtimeSyms])).2.1, hF, hown, hsep, fun z z' q h1 h2 ↦ ?_⟩
+  refine ⟨h.two, hanw, hpnw, fun i h0 hi ↦ ?_, (hrt.2.2.1 "syscall" (by simp [runtimeSyms])).2.1, hF, hown, hsep, fun z z' q h1 h2 ↦ ?_, fun i h0 hi ↦ ?_⟩
   · rw [hthr]
     exact (hlm _ (hl.2.2.2 i h0 hi).1).2.1
   · cases z <;> cases z' <;> first
@@ -136,18 +149,21 @@ theorem ctx_ok_of {d : DataMem} (hrt : RtAt rt σ d) (h : PoolThere S K.T tbs of
       | exact (e7 q h1 h2).elim | exact (e7 q h2 h1).elim | exact (e8 q h1 h2).elim | exact (e8 q h2 h1).elim | exact (e9 q h1 h2).elim | exact (e9 q h2 h1).elim
       | exact (e10 q h1 h2).elim | exact (e10 q h2 h1).elim | exact (e11 q h1 h2).elim | exact (e11 q h2 h1).elim | exact (e12 q h1 h2).elim | exact (e12 q h2 h1).elim
       | exact (e13 q h1 h2).elim | exact (e13 q h2 h1).elim | exact (e14 q h1 h2).elim | exact (e14 q h2 h1).elim | exact (e15 q h1 h2).elim | exact (e15 q h2 h1).elim
+  · rw [hthr]
+    exact (hl.2.2.2 i h0 hi).2.2.2
 
 /-- **The memory that the window reads and does not write**, at the opening. -/
 theorem mem_of {d : DataMem} (hrt : RtAt rt σ d) (hl : PoolLive σ K.p K.wp K.T d) (hthr : K.thr = σ.thr) (hT : 24 * K.T ≤ 2 ^ 64)
     (hwp : WordAt d (K.p + BitVec.ofNat 64 poolWorkers) 8 K.wp.toNat) (hlen : WordAt d (K.p + BitVec.ofNat 64 poolWorkersLen) 8 K.T)
-    (hown : ∀ q, K.In .own q → (d.get? q).isSome) (hstk : ∀ q, K.In .stk q → (d.get? q).isSome) : Mem K d := by
+    (hown : ∀ q, K.In .own q → (d.get? q).isSome) (hstk : ∀ q, K.In .stk q → (d.get? q).isSome)
+    (htop : ∀ q, InRange K.F 8 q → (d.get? q).isSome) : Mem K d := by
   have hlm := hrt.2.1.2.2
   have hg := (hrt.2.2.1 "syscall" (by simp [runtimeSyms])).1
   have blk : ∀ {b : BitVec 64 × Nat} {q : BitVec 64}, b ∈ σ.live → InRange b.1 b.2 q → (d.get? q).isSome := fun {b q} hb hq ↦ by
     have := (hlm b hb).1 _ hq
     rwa [at_off] at this
   have arr : ∀ q, K.In .arr q → (d.get? q).isSome := fun q hq ↦ blk (b := (K.wp, workerBytes * K.T)) hl.2.1 hq
-  refine ⟨?_, ?_, ?_, fun z q hq ↦ ?_, fun i h0 hi ho ↦ ?_⟩
+  refine ⟨?_, ?_, ?_, fun z q hq ↦ ?_, fun i h0 hi ho ↦ ?_, htop⟩
   · have h := Bytes.of_wordAt hwp K.wp.isLt
     rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at h
   · exact Bytes.of_wordAt hlen (by omega)
@@ -165,7 +181,7 @@ theorem mem_of {d : DataMem} (hrt : RtAt rt σ d) (hl : PoolLive σ K.p K.wp K.T
       have := hg.1 _ hq
       rwa [at_off] at this
   · rw [hthr]
-    refine thr_bytes (fun o ho' ↦ arr _ ?_) ((hl.2.2.2 i h0 hi).2.2 ho)
+    refine thr_bytes (fun o ho' ↦ arr _ ?_) ((hl.2.2.2 i h0 hi).2.2.1 ho)
     show InRange K.wp (24 * K.T) _
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact inRange_at (by omega) hT

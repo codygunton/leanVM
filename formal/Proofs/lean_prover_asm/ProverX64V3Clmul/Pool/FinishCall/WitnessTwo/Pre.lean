@@ -236,17 +236,22 @@ theorem poolPre : PoolPre 0x12000#64 0x12300#64 2 (F L).it 0x10340#64 (sig L 0) 
       · have := rg (a := 0x12300#64) (n := 48) h (by decide)
         simp only [BitVec.toNat_ofNat] at this
         bv_omega
+  parkAligned i h0 hi _ := by
+    obtain rfl : i = 1 := by omega
+    rw [parker1]; decide
 
 theorem poolLive : PoolLive (sig L 0) 0x12000#64 0x12300#64 2 (mem L 0) := by
   have hr : ((0x12400#64, threadBytes) : BitVec 64 × Nat) ∈ (sig L 0).live ∧
       ((0x12400#64, threadBytes) : BitVec 64 × Nat) ≠ (0x12300#64, workerBytes * 2) :=
     ⟨mem_blocks.2 (.inr (.inr (.inr (.inl rfl)))), by decide⟩
-  refine ⟨mem_blocks.2 (.inr (.inl rfl)), mem_blocks.2 (.inr (.inr (.inl rfl))), fun i hi ho ↦ ?_, fun i h0 hi ↦ ⟨hr.1, hr.2, fun _ ↦ ?_⟩⟩
+  refine ⟨mem_blocks.2 (.inr (.inl rfl)), mem_blocks.2 (.inr (.inr (.inl rfl))), fun i hi ho ↦ ?_, fun i h0 hi ↦ ⟨hr.1, hr.2, fun _ ↦ ?_, ?_⟩⟩
   · rcases two hi with rfl | rfl
     · exact absurd (ho.2.symm.trans once0.2) (by decide)
     · rw [hand1]; exact hr
   · obtain rfl : i = 1 := by omega
     exact hand1
+  · obtain rfl : i = 1 := by omega
+    decide
 
 theorem cellsGot : ProverAsm.Runtime.CellsGot 2 tls 0 := fun i hi ↦ by
   refine ⟨?_, fun p hp ↦ gotApart1 (by have := word_iff hi hp; omega)⟩

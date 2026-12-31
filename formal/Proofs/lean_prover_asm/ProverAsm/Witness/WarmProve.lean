@@ -701,6 +701,7 @@ theorem pool_pre (hF : HostFacts G C) (hT : ThreadFacts C) :
     rw [e, nat_add (by omega)] at h1
     omega
   parker _ hi hw := absurd hw (not_started hi)
+  parkAligned _ _ hi hw := absurd hw (not_started hi)
 
 omit [End] in
 /-- What the threads write is off the pool and off what a dispatch reads. -/

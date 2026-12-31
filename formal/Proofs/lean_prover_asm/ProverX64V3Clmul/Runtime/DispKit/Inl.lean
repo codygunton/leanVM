@@ -93,7 +93,7 @@ or the callees' stack below the frame. -/
 theorem callee_low (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base + 8#64) {S : Nat}
     (hS : S + 8 ≤ c.S) {q : BitVec 64} (h : scratch m S q) :
     InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q := by
-  have := hf.lo; have := hf.top; have := hf.f16
+  have := hf.lo; have := hf.top; have := hf.f24
   have hb8 : (c.base + 8#64).toNat = c.base.toNat + 8 := toNat_add_ofNat _ _ (by omega)
   unfold scratch at h
   rw [hr] at h
@@ -171,7 +171,7 @@ theorem inl_step (hp : Placed code k) (hh : AtHeadK K k c σc lines n sh)
         ∀ r ∈ tr, reg st'.data r.1 = r.2.eval c sh.data)) st := by
   have hI := hh.inv
   have hf := hI.fr
-  have := hf.top; have := hf.f16
+  have := hf.top; have := hf.f24
   have hkd : ∀ q, K.Stk c q → (st.data.dmem.get? q).isSome := fun q hq ↦
     h.keep.kept _ (hI.stkMapped q hq)
   let env : Env := Env.ofMachine st.data [(c.base, K.fsz)] (fun _ ↦ 0)
@@ -233,7 +233,7 @@ theorem inl_step (hp : Placed code k) (hh : AtHeadK K k c σc lines n sh)
       · exact get?_of_unwritten hm' hwf hwi fun r hr b sz hb hin' ↦ by
           rw [List.mem_singleton] at hr; subst hr; rw [hb0] at hb; cases hb; exact hin hin'
     have hret := ProverX64V3Clmul.Trace.wordAt_of_bytesAt
-      (hm'.bytesAt_write hb0 (o := 8) (n := 8) (v := .retAddr) (by have := hf.f16; omega)
+      (hm'.bytesAt_write hb0 (o := 8) (n := 8) (v := .retAddr) (by have := hf.f24; omega)
         (wroteAt_get (by rw [hmem]; decide)))
     have kp : ∀ r ∈ K.callRegs.map Prod.fst ++ tr.map Prod.fst, reg st'.data r = reg st.data r :=
       fun r hr ↦ reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkeep hr
@@ -273,7 +273,7 @@ theorem clear_step (hp : Placed code k)
       st'.data.dmem.get? c.X.it = some 0) st := by
   have hI := hh.inv
   have hf := hI.fr
-  have := hf.top; have := hf.f16
+  have := hf.top; have := hf.f24
   have hkd0 : ∀ q, K.Stk c q → (st.data.dmem.get? q).isSome := fun q hq ↦ hkd (.inl hq)
   have hS0 : ∀ q, InRange c.base K.fsz q → ¬ c.X.Shared lines sh.data.dmem q := fun q hq ↦
     hI.stackX q ((hI.fr.frame_stk hq))

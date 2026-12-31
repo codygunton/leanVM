@@ -409,7 +409,10 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
   have hentry1 : WordAt m.dmem (pool + BitVec.ofNat 64 poolEntry) 8 0 := by
     rw [hm]
     exact (Open.view_entry hKOk).wordAt (by decide)
-  have hMem : Open.Mem KO o.data.dmem := Open.mem_of O.rt PF.live rfl hTb O.workers O.len (fun q ⟨c, ho,
+  have hMem : Open.Mem KO o.data.dmem := Open.mem_of (K := KO) (htop := fun q hq ↦ by
+      have hq : InRange (F + BitVec.ofNat 64 0) 8 q := by rw [BitVec.add_zero]; exact hq
+      rw [in_iff (by omega) (by decide)] at hq
+      exact (hstk q (P.stk q (by omega) (by omega))).1) O.rt PF.live rfl hTb O.workers O.len (fun q ⟨c, ho,
       hq⟩ ↦ (hstk q (hsl c (hC.rd.1 c (own_rd ho)) q hq).1).1)
     fun q hq ↦ by
     have hq : InRange (F - 8#64 - BitVec.ofNat 64 (Sd + drainFrame)) (Sd + drainFrame + 8) q := hq

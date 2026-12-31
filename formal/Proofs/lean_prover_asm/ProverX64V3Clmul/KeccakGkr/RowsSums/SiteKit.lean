@@ -100,6 +100,7 @@ structure AtOpen [Host] (k : Nat) (rt : Runtime) (S T : Nat) (tbs : Nat → BitV
   loc : ∀ q, scratchRet (view P k S T p wp F σ.thr o.data) (S + drainFrame) q → OffRt σ T tbs off lines q ∧ GotApart q 1
   there : PoolThere S T tbs off cell σ lines J wp (view P k S T p wp F σ.thr o.data)
   stk : ∀ q, InRange (F - 8#64 - BitVec.ofNat 64 (S + drainFrame)) (S + drainFrame + 8) q → (o.data.dmem.get? q).isSome
+  top : ∀ q, InRange F 8 q → (o.data.dmem.get? q).isSome
   bar : ∀ slot, (∀ q, ¬ slot q) → ∀ stk mem,
     BarFix (dispOf rt S T tbs off J cell σ lines 0 (view P k S T p wp F σ.thr o.data) slot (fun _ ↦ False) AtStop stk mem)
 
@@ -189,7 +190,7 @@ theorem AtOpen.dispatchAt (h : AtOpen P k rt S T tbs off cell σ lines p wp F J 
     (fun _ ho ↦ (hno _ ho).elim) (fun _ ho ↦ (hno _ ho).elim) fun q hq ↦ absurd hq (hown q)
   have hTb : 24 * T ≤ 2 ^ 64 := by unfold NoWrap workerBytes at hwn; omega
   have hMem : Open.Mem KO o.data.dmem := by
-    refine Open.mem_of h.rtO h.live rfl hTb h.array.1 h.array.2 (fun q hq ↦ absurd hq (hown q)) h.stk
+    refine Open.mem_of h.rtO h.live rfl hTb h.array.1 h.array.2 (fun q hq ↦ absurd hq (hown q)) h.stk h.top
   have hgen : Open.Bytes o.data.dmem p 8 KO.g0 := by
     have hw : WordAt o.data.dmem p 8 (wordOf o.data.dmem p 8) := ⟨fun i hi ↦ hMem.map .pool _ (inRange_ofNat (n := 640) (by omega) (by decide)), rfl⟩
     exact Open.Bytes.of_wordAt hw (Quiet.WordAt.lt64 hw)

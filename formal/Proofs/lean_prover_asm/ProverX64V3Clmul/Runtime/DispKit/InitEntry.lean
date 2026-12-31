@@ -217,13 +217,13 @@ theorem head_endsU (H : HeadCode code K rs) (hp : Placed code k) {st : MachineSt
     refine Env.wf_of_ro (env := env)
       ⟨⟨h.frMapped, hf.frame_nw⟩, ⟨h.inTask.1, c.X.it.isLt⟩,
         ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped h.topo, h.topoNw⟩, trivial⟩ ?_
-    have h01 : Apart c.base K.fsz c.X.it 1 := apart_of_not_inRange (by have := hf.f16; omega)
+    have h01 : Apart c.base K.fsz c.X.it 1 := apart_of_not_inRange (by have := hf.f24; omega)
       (by decide) fun i hi hin ↦ by
         obtain rfl : i = 0 := by omega
         rw [add_ofNat_zero] at hin
         exact h.frIt _ hin rfl
     have h02 : Apart c.base K.fsz (addrOf topologyLabel) topoBytes :=
-      apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
+      apart_of_not_inRange (by have := hf.f24; omega) (by decide) fun i hi hin ↦
         h.frTopo _ hin (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)
     have h12 : Apart c.X.it 1 (addrOf topologyLabel) topoBytes :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ by
@@ -426,7 +426,8 @@ theorem poolPre_of_init {σ σ' : RtState} {p wp it cell : BitVec 64} {T : Nat} 
     fun hq ↦ offF it hq (.inr (.inr (.inl rfl))),
     fun i hi hq ↦ offF _ hq (.inl (.inr (.inr (ProverX64V3Clmul.Runtime.inRange_add (by decide) hi)))),
     fun q hq ↦ (hfresh q hq).2,
-    fun l hl i hi hq ↦ offF _ hq (.inr (.inr (.inr ⟨l, hl, i, hi, rfl⟩))), fun i hi ho ↦ ?_⟩
+    fun l hl i hi hq ↦ offF _ hq (.inr (.inr (.inr ⟨l, hl, i, hi, rfl⟩))), fun i hi ho ↦ ?_,
+    fun i h0 hi ho ↦ parker_aligned (by rw [(hlive.2.2.2 i h0 hi).2.2.1 ho]; exact (hlive.2.2.2 i h0 hi).2.2.2)⟩
   obtain ⟨hb, hbw⟩ := hlive.2.2.1 i hi ho
   have hbp : ((threadOf d wp i, threadBytes) : BitVec 64 × Nat) ≠ (p, poolBytes) := fun e ↦
     absurd (congrArg Prod.snd e : threadBytes = poolBytes) (show threadBytes ≠ poolBytes by decide)

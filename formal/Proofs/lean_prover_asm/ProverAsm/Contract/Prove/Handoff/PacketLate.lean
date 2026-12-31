@@ -51,7 +51,7 @@ theorem not_shared_of (hP : PoolReady σ T pool wp cell sc d) (h1 : ¬ PoolLate 
   · exact hst (l := (poolLabel, 16)) (by simp [readyStatics]) (by decide) h
   · exact h2 h
   · exact hst (l := (globalPanicCountLabel, 8)) (by simp [readyStatics]) (Nat.le_refl _) h
-  · rw [((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 hw] at hx
+  · rw [((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 hw] at hx
     exact h1 (.inr ⟨hT, .inl (.inl ⟨i, h0, hi, .inl hx⟩)⟩)
   · rcases Nat.eq_zero_or_pos i with rfl | h0
     · rw [hP.1.2.2.2.2.1] at h2

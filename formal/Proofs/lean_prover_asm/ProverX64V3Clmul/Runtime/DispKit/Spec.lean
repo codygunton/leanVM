@@ -366,7 +366,7 @@ omit [Host] in
 theorem stackOk_of (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base + 8#64) {S : Nat}
     (hS : S + 8 ≤ c.S) (hk : ∀ q, K.Stk c q → (m.dmem.get? q).isSome) :
     StackOk m S := by
-  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
+  have := hf.lo; have := hf.top; have := hf.f24; have := hf.S8
   have hbase : (c.base + 8#64).toNat = c.base.toNat + 8 := toNat_add_ofNat _ _ (by omega)
   refine ⟨by rw [hr, hbase]; omega, by rw [hr, hbase]; omega, fun i hi ↦ ?_⟩
   refine hk _ ?_
@@ -387,7 +387,7 @@ omit [Host] in
 stack (`DispSite.Stk`) when `S + 8 ≤ c.S`. -/
 theorem scratchRet_stk (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base + 8#64)
     {S : Nat} (hS : S + 8 ≤ c.S) {q : BitVec 64} (hq : scratchRet m S q) : K.Stk c q := by
-  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
+  have := hf.lo; have := hf.top; have := hf.f24; have := hf.S8
   have hbase : (c.base + 8#64).toNat = c.base.toNat + 8 := toNat_add_ofNat _ _ (by omega)
   have e1 : (c.base + 8#64 - BitVec.ofNat 64 S).toNat = c.base.toNat + 8 - S := by
     rw [BitVec.toNat_sub_of_le (by
@@ -450,7 +450,7 @@ theorem pool_done {Stp : MachineState → Prop} (D : DispCode code K) (hp : Plac
   have PP := hI.pool hT
   have hsl := D.okSl
   have hf := hI.fr
-  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
+  have := hf.lo; have := hf.top; have := hf.f24; have := hf.S8
   have hPre := hpre md hd
   obtain ⟨dm, pcm⟩ := md
   have hpc0 : pcm = Kraken.label! drainLabel := hd.pc
@@ -538,7 +538,7 @@ theorem inl_done {Stp : MachineState → Prop} (D : DispCode code K) (I : InlCod
       have h3 : (decide (r.2 = DVal.lock) && regIn K.lockRegs r.1) = true := h2
       rw [I.okLR] at h3
       simp [regIn] at h3
-  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8; have := hf.al
+  have := hf.lo; have := hf.top; have := hf.f24; have := hf.S8; have := hf.al
   have hS0 : ∀ q, K.Stk c q → ¬ c.X.Shared lines sh.data.dmem q := hI.stackX
   have hhs : ∀ s ∈ K.hslots, s ∈ K.slots := fun s hs ↦
     of_decide_eq_true (List.all_eq_true.mp D.okHs s hs)

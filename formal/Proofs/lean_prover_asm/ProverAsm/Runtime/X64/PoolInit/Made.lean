@@ -47,7 +47,7 @@ structure PoolMade (σ : RtState) (m : MachineData) (σ' : RtState) (d : DataMem
     ∀ q, InRange (threadOf d wp j + BitVec.ofNat 64 threadParker) 4 q → NewAt σ m σ' d q)
   parked : ∀ j < T, i ≤ j → WordAt d (wp + BitVec.ofNat 64 (workerBytes * j + workerParked)) 1 0
   thrs : ∀ j, 0 < j → j < i → (σ'.thr j, threadBytes) ∈ σ'.live ∧ (σ'.thr j, threadBytes) ≠ (wp, workerBytes * T) ∧
-    (WordAt d (onceAddr wp j) 4 0 → threadOf d wp j = σ'.thr j) ∧
+    (WordAt d (onceAddr wp j) 4 0 → threadOf d wp j = σ'.thr j) ∧ (σ'.thr j).toNat % 8 = 0 ∧
     ∀ q, InRange (σ'.thr j) threadBytes q → σ.own q ∨ (m.dmem.get? q).isNone
   pLive : (p, poolBytes) ∈ σ'.live
   wLive : (wp, workerBytes * T) ∈ σ'.live
@@ -156,7 +156,7 @@ theorem PoolMade.live (h : PoolMade σ m σa d p wp T T tbs off) : PoolLive σa 
   ⟨h.pLive, h.wLive, fun j hj hz ↦ by
     rcases h.row j hj with h3 | ⟨-, -, -, hl, hne, -⟩
     · exact absurd (h3.2.symm.trans hz.2) (by decide)
-    · exact ⟨hl, hne⟩, fun j h0 hj ↦ ⟨(h.thrs j h0 hj).1, (h.thrs j h0 hj).2.1, (h.thrs j h0 hj).2.2.1⟩⟩
+    · exact ⟨hl, hne⟩, fun j h0 hj ↦ ⟨(h.thrs j h0 hj).1, (h.thrs j h0 hj).2.1, (h.thrs j h0 hj).2.2.1, (h.thrs j h0 hj).2.2.2.1⟩⟩
 
 /-- **The pool's memory is in live blocks.** -/
 theorem PoolMade.inLive (h : PoolMade σ m σa d p wp T i tbs off) (hl : LiveMapped σa d) {q : BitVec 64}
@@ -238,9 +238,9 @@ theorem PoolMade.step (h : PoolMade σ m σa d p wp T i tbs off)
       · rw [hto j hj]; exact hl _ hlv
       · rw [hto j hj]; exact hne
       · rw [hto j hj] at hq; exact hN q (.inl (.inr (.inr ⟨j, hj, hz, hq⟩)))
-  · obtain ⟨g1, g2, g3, g4⟩ := h.thrs j h0 hj
+  · obtain ⟨g1, g2, g3, ga, g4⟩ := h.thrs j h0 hj
     rw [ht]
-    refine ⟨hl _ g1, g2, fun hz ↦ ?_, g4⟩
+    refine ⟨hl _ g1, g2, fun hz ↦ ?_, ga, g4⟩
     by_cases hjT : j < T
     · rw [hto j hjT]
       refine g3 (hz.of_agree fun t ht ↦ (hw _ (worker_in h.wNw hjT (o := workerOnce) (n := 4) (by decide)
@@ -267,8 +267,8 @@ theorem PoolMade.base (h : PoolMade σ m σa d p wp T i tbs off) (hk : Kept m0.d
   exact ⟨h.le, fun q hq ↦ hN q (h.pNew q hq), fun q hq ↦ hN q (h.wNew q hq), h.pNw, h.wNw, h.dispatch, h.panicL, h.payload,
     h.workers, h.len, h.aligned, h.entry,
     fun j hj ↦ (h.row j hj).imp_right fun ⟨a, b, c, e, f, g⟩ ↦ ⟨a, b, c, e, f, fun q hq ↦ hN q (g q hq)⟩,
-    h.parked, fun j h0 hj ↦ ⟨(h.thrs j h0 hj).1, (h.thrs j h0 hj).2.1, (h.thrs j h0 hj).2.2.1, fun q hq ↦
-      ((h.thrs j h0 hj).2.2.2 q hq).imp_right (isNone_of_kept hk)⟩, h.pLive, h.wLive, h.keeps, fun j h0 hj ↦ ⟨(h.cells j h0 hj).1, fun q hq ↦
+    h.parked, fun j h0 hj ↦ ⟨(h.thrs j h0 hj).1, (h.thrs j h0 hj).2.1, (h.thrs j h0 hj).2.2.1, (h.thrs j h0 hj).2.2.2.1, fun q hq ↦
+      ((h.thrs j h0 hj).2.2.2.2 q hq).imp_right (isNone_of_kept hk)⟩, h.pLive, h.wLive, h.keeps, fun j h0 hj ↦ ⟨(h.cells j h0 hj).1, fun q hq ↦
       ⟨hN q ((h.cells j h0 hj).2 q hq).1, ((h.cells j h0 hj).2 q hq).2⟩⟩⟩
 
 end

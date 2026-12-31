@@ -361,10 +361,10 @@ theorem PoolLive.of_agree {σ σ' : RtState} {p wp : BitVec 64} {T : Nat} {d d' 
     obtain ⟨hb, hne⟩ := ht i hi ho'
     exact ⟨hlive _ hb (.inl ⟨parkerOf d wp i, inRange_parker (inRange_self (by decide)), hT,
       .inr (.inr ⟨i, hi, ho', inRange_self (by decide)⟩)⟩), hne⟩
-  · obtain ⟨hb, hne, he⟩ := hr i h0 hi
+  · obtain ⟨hb, hne, he, hal⟩ := hr i h0 hi
     rw [hthr.2, threadOf_congr hi harr]
     exact ⟨hlive _ hb (.inr ⟨i, h0, hi, rfl⟩), hne,
-      fun ho ↦ he (once_congr hi (fun q hq ↦ (harr q hq).symm) ho)⟩
+      fun ho ↦ he (once_congr hi (fun q hq ↦ (harr q hq).symm) ho), hal⟩
 
 /-- **The pool's layout apart** in memory `d`: the `Pool` apart from the workers' array, and each started worker's
 parker word neither a `Pool` byte nor the array's. -/
