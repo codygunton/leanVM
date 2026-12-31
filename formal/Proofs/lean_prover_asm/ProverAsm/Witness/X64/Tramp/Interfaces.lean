@@ -5,6 +5,7 @@ public import ProverAsm.Witness.X64.Lanes.Contract
 public import ProverAsm.Runtime.Sites.BlocksLink
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The Keccak GKR witness's trampolines: the pieces' contracts
@@ -58,7 +59,7 @@ sets
 that hold what the piece accesses (`In`). The run is inside a segment (`RunStepIn`): a call of `memcpy` is one step. -/
 def CodeRangeIn [Host] (rt : Runtime) (k i j : Nat) (In : (BitVec 64 → Prop) → (BitVec 64 → Prop) → MachineData → Prop)
     (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ Rd Wr m, In Rd Wr m → P m → Eventually (RunStepIn Host.exe rt Rd Wr)
+  ∀ Rd Wr m, In Rd Wr m → P m → Eventually (RunStepIn Host.exe rt.loose Rd Wr)
     (fun st ↦ st.pc = Host.addrOf (k + j) ∧ Q m st.data) ⟨m, Host.addrOf (k + i)⟩
 
 /-! ## Words and buffers -/

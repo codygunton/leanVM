@@ -7,6 +7,7 @@ public import Elf.X64.Sym.Cfg.Acc
 public import Elf.X64.Sym.WalkIn
 public import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.ClaimIn
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Trace.Srow
 
@@ -60,7 +61,7 @@ theorem pro_in (hp : Placed code K) (rt : Runtime) {Rd Wr : BitVec 64 → Prop}
     (hJ : ∀ p, scratchRet m0 S p → ¬ L.J .srow p) (hS : 56 ≤ S) (hst : StackOk m0 S)
     {s stop : Nat} (hrdi : reg m0 .rdi = L.data) (hrsi : reg m0 .rsi = BitVec.ofNat 64 s)
     (hrdx : reg m0 .rdx = BitVec.ofNat 64 stop) (hlt : s < stop) (hstop : stop < 2 ^ 64) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (Outer K m0 L S s stop s) ⟨m0, Host.addrOf (K + 0)⟩ := by
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (Outer K m0 L S s stop s) ⟨m0, Host.addrOf (K + 0)⟩ := by
   have hd := hinv.env
   have hst56 := stackOk_le hst hS
   let env : Env := { Env.ofMachine m0 [(stackBelow m0 56, 56), (L.data, 8)] with roRegions := [1] }
@@ -154,7 +155,7 @@ theorem head_in (hp : Placed code K) (rt : Runtime) {Rd Wr : BitVec 64 → Prop}
     (hinv : AppendInv .srow L m0.dmem) (hJ : ∀ p, scratchRet m0 S p → ¬ L.J .srow p)
     {s stop t : Nat} (hs : s ≤ t) (ht : t < L.n) {st : MachineState}
     (h : Outer K m0 L S s stop t st) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st' ↦ if L.len t = 0 then Next K m0 L S s stop t st'
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st' ↦ if L.len t = 0 then Next K m0 L S s stop t st'
       else Inner K m0 L S s stop t 0 st') st := by
   obtain ⟨hpc, hx, hm⟩ := h
   have hd := envAt_of_memAt hc hinv hJ hm
@@ -321,7 +322,7 @@ theorem head_in (hp : Placed code K) (rt : Runtime) {Rd Wr : BitVec 64 → Prop}
 /-- **A task's end, confined**: `next_spec`'s run, with no access. -/
 theorem next_in (hp : Placed code K) (rt : Runtime) (Rd Wr : BitVec 64 → Prop) {s stop t : Nat} (hstop : stop < 2 ^ 64) (ht : t < stop)
     {st : MachineState} (h : Next K m0 L S s stop t st) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st' ↦ if t + 1 = stop then Done K m0 L S s stop st'
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st' ↦ if t + 1 = stop then Done K m0 L S s stop st'
       else Outer K m0 L S s stop (t + 1) st') st := by
   obtain ⟨hpc, hx, hm⟩ := h
   have hwf := (Env.wf_nil st.data).toWFRo
@@ -380,7 +381,7 @@ theorem row_in (hp : Placed code K) (rt : Runtime) {Rd Wr : BitVec 64 → Prop}
     (h : Inner K m0 L S s stop t j st)
     (hRow : ∀ i < RowKind.size .srow, Rd (rowAddr .srow L.chunkPtr (L.pos t + j) + BitVec.ofNat 64 i) ∧
       Wr (rowAddr .srow L.chunkPtr (L.pos t + j) + BitVec.ofNat 64 i)) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st' ↦ if j + 1 = L.len t then Next K m0 L S s stop t st'
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st' ↦ if j + 1 = L.len t then Next K m0 L S s stop t st'
       else Inner K m0 L S s stop t (j + 1) st') st := by
   obtain ⟨hpc, hx, hr11, hrbx, hrax, hr14, hr10, hr15, hm⟩ := h
   have hd := envAt_of_memAt hc hinv hJ hm
@@ -561,7 +562,7 @@ theorem epi_in (hp : Placed code K) (rt : Runtime) {Rd Wr : BitVec 64 → Prop}
     (hScr : ∀ q, scratchRet m0 S q → Rd q ∧ Wr q) (hc : Consecutive L.pos L.len)
     (hJ : ∀ p, scratchRet m0 S p → ¬ L.J .srow p) (hS : 56 ≤ S) (hst : StackOk m0 S)
     {s stop : Nat} {st : MachineState} (h : Done K m0 L S s stop st) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ st'.data.dmem = st.data.dmem ∧ st'.data.df = m0.df ∧
       ∀ r, calleeSaved r = true → reg st'.data r = reg m0 r) st := by
   obtain ⟨hpc, hrsp, hsv, hkept, hdf, hm⟩ := h

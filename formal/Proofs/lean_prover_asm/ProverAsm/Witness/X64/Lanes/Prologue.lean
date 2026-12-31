@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.Lanes.Call
+public import ProverAsm.Runtime.X64.CallRule
 import Mathlib.Data.BitVec
 import Mathlib.Tactic.Ring
 
@@ -314,7 +315,7 @@ variable [Host] {c : Call} {rt : Runtime}
 /-- **The prologue**: from the closure's entry, the machine reaches the lane loop's head for lane
 `0`. -/
 theorem prologue_spec {k : Nat} (hp : Placed code k) (h : c.Ok) :
-    Eventually (RunStepIn Host.exe rt c.Rd c.Wr) (fun st ↦ st.pc = Host.addrOf (k + laneAt) ∧ c.LaneInv 0 st.data)
+    Eventually (RunStepIn Host.exe rt.loose c.Rd c.Wr) (fun st ↦ st.pc = Host.addrOf (k + laneAt) ∧ c.LaneInv 0 st.data)
       ⟨c.m0, Host.addrOf (k + 0)⟩ :=
   have hF := h.F_facts; have hS := h.rsp0_ge; have hSd : c.S = c.S' + 1328 := rfl; have hP := h.toNat_push
   walk_thenRun hp wP h.pEnv_wf (.of ⟨ProverAsm.Runtime.rwIn (h.stack_in (a := c.F) (n := 1248) (by omega) (by omega)),

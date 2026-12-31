@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.Seg2
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -131,7 +132,7 @@ theorem ready_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2
     {st : MachineState} (hco : ClaimOf D.T D.job.tasks c) (r : Rest4 k ka kf D y c m0 (γ.tok c.worker) st)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => Since D c m0 st.data.dmem s ∧ Still D y c m0 s.data.dmem ∧
         ∃ line len, γ.tok c.worker = lineTok line ∧ Ready k y m0 (cellOf D c) line len s) st := by
   obtain ⟨S, h'⟩ := r
@@ -173,7 +174,7 @@ theorem copy_run (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFi
     (hcap : ReservePcsSeg.W8 st.data.dmem (gbase m0 + 24#64) (BitVec.ofNat 64 line.2))
     (ht : γ.tok c.worker = (q, 64 * nc.toNat) :: lineTok line) (hax : (reg st.data .rax).setWidth 32 = 0#32)
     (htmp : ReservePcsSeg.W8 st.data.dmem (gbase m0 + 16#64) q) (hal : q.toNat % 64 = 0) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => FreeIn (D.rt.at γ.rt) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) s
         (SegPost D True A y.W Q n B c m0 3 γ st)) st := by
   have hO := h.ok
@@ -309,7 +310,7 @@ theorem seg3 (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code
     (hco : ClaimOf D.T D.job.tasks c) (r : Rest3 k ka kf D y c m0 (γ.tok c.worker) st)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => D.stop s ∨ SegPost D True A y.W Q n B c m0 3 γ st (fun _ => False) s ∨
         FreeIn (D.rt.at γ.rt) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) s
           (SegPost D True A y.W Q n B c m0 3 γ st)) st := by

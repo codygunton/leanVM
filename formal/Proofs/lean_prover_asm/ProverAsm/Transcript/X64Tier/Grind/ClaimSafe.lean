@@ -5,6 +5,7 @@ public import ProverAsm.Transcript.X64Tier.Grind.DispatchJob
 public import ProverAsm.Runtime.SlotJob
 public import ProverAsm.Runtime.Placed
 public import Elf.X64.Sym.WalkIn
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The grind job is safe on the pool's machine
@@ -370,7 +371,7 @@ theorem ghost_same (v : Nat) (γ : Ghost) {d d' : DataMem} (hk : Kept d d') : Gh
 /-- **A segment**: a claim runs within its footprint to a point or to an atomic access to `best`. -/
 theorem move (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hf : Placed ProverX64V3Clmul.Keccak.LanesFirstNonce.code kf)
     {v n : Nat} {r : Running} (hr : C.thr v = some r) (hl : r.left = n + 1) :
-    Eventually (RunStepIn Host.exe D.rt (gfp e data C v).rd (gfp e data C v).wr)
+    Eventually (RunStepIn Host.exe D.rt.loose (gfp e data C v).rd (gfp e data C v).wr)
       (fun st ↦ D.stop st ∨ SegEnd Host.exe (D.rt.at C.gh.rt) (D.tbs v) r.once (gfp e data C v).rd (gfp e data C v).wr
         (C.othRd (gfp e data C) v) (C.othWr (gfp e data C) v) (C.held v) (C.Shared D) st fun fr on st' ↦ ∃ γ,
           GhostStep v C.gh γ r.st.data.dmem st'.data.dmem ∧ (∀ q, fr q → γ.gone q) ∧
@@ -398,7 +399,7 @@ theorem move (hp : Placed FiatShamirProverFiatShamirStateClosure0.code k) (hf : 
     omega
   have hb : BestOk x.1 := hI.val.imp id fun h ↦ Nat.lt_of_lt_of_le h.1 hI.next
   rw [gfp_some hr]
-  refine (seg_run c hp hf (tr := RunStepIn Host.exe D.rt _ (scratchRet r.m0 grindClaimStack))
+  refine (seg_run c hp hf (tr := RunStepIn Host.exe D.rt.loose _ (scratchRet r.m0 grindClaimStack))
     (fun s P h ↦ .inl (step1Acc_iff.mp (h.mono hCR hCW))) hpt W.claim.1 hb (left := n) (hl ▸ W.fact) rfl W.here).monoR fun st1 h ↦ .inr ?_
   rcases h with ⟨pt', h1, h2, h3, h4⟩ | ⟨h1, h2⟩
   · refine .inl ⟨C.gh, ghost_same v _ h3, fun _ h ↦ h.elim, fun C' hM ↦ ?_⟩

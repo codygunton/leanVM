@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.Realize
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -24,13 +25,13 @@ def QuietIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 �
     (post : MachineState → Prop) : Prop :=
   let m := st.data
   (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__tls_get_addr@PLT" ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧
-    NoWrap (reg m .rdi) 16 ∧ m.df = false ∧
+    NoWrap (reg m .rdi) 16 ∧ CallRule m ∧
     (∀ q, scratchRet m S q ∨ InRange (reg m .rdi) 16 q → Rd q) ∧
     (∀ q, scratchRet m S q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
       m'.df = false) m st' → post st') ∨
-  (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__cxa_thread_atexit_impl" ∧ RtPre rt S σ m ∧ m.df = false ∧
+  (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__cxa_thread_atexit_impl" ∧ RtPre rt S σ m ∧ CallRule m ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       HoleKept m m') ∧ m'.df = false) m st' → post st')
@@ -40,7 +41,7 @@ def AlignedIn [Kraken.Labels] (rt : Runtime) (k n : Nat) (Rd Wr : BitVec 64 → 
     (post : MachineState → Prop) : Prop :=
   let m := st.data
   (reg m .rsi).toNat = 2 ^ k ∧ (reg m .rdx).toNat = n ∧
-    ∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "posix_memalign" ∧ PosixMemalignPre rt S σ m ∧ m.df = false ∧
+    ∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "posix_memalign" ∧ PosixMemalignPre rt S σ m ∧ CallRule m ∧
       (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧ (∀ q, InRange (reg m .rdi) 8 q → Wr q) ∧
       ∀ st', RetOf (fun m m' ↦ PosixMemalignPost rt S σ m m' ∧ m'.df = false) m st' → post st'
 

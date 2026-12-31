@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.Realize
+public import ProverAsm.Runtime.RunData
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.LibcWitness.Confine
@@ -122,11 +123,6 @@ def LockStep (K Sh : BitVec 64 → Prop) (on on' : Option OnceRun) (d d' : DataM
 section
 variable [Host] {rt : Runtime} {σ₀ : RtState} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st : MachineState}
   {P : MachineState → Prop}
-
-/-- A confined instruction changes only what it may write. -/
-theorem step1In_writes (h : step1In Host.exe Rd Wr st P) :
-    step1In Host.exe Rd Wr st fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem Wr :=
-  step1Acc_iff.mp (step1Acc_frame (step1Acc_iff.mpr h))
 
 /-- **An atomic access changes only its word**, on every host. -/
 theorem atomicAt_writes {a : BitVec 64 × Nat} (ha : AtomicAt Host.exe [a] st) (h : step1 Host.exe st P) :
@@ -270,44 +266,6 @@ theorem atomicAt_load {a : BitVec 64 × Nat} (ha : AtomicAt Host.exe [a] st) (hn
             | none => exact h.elim
             | some v => exact ⟨h, fun _ _ ↦ rfl⟩
     | _ => exact False.elim hi
-
-omit [Host] in
-theorem ret_of_scratch {m : MachineData} {S : Nat} {q : BitVec 64} (h : scratch m S q) : scratchRet m S q :=
-  Nat.lt_of_lt_of_le h (Nat.le_add_right _ _)
-
-omit [Host] in
-/-- A call that writes `X` and its own stack writes only within a set that has both. -/
-theorem upToScratch_writes {S : Nat} {Q : MachineData → MachineData → Prop} {m m' : MachineData}
-    {X : BitVec 64 → Prop} (hu : UpToScratch S Q m m')
-    (hQ : ∀ m2, Q m m2 → SameOutside m.dmem m2.dmem X) (hW : ∀ q, X q ∨ scratch m S q → Wr q) :
-    SameOutside m.dmem m'.dmem Wr := by
-  obtain ⟨⟨d, hd, hs⟩, -⟩ := hu
-  exact fun q hq ↦ (hs q fun h ↦ hq (hW q (.inr h))).trans (hQ _ hd q fun h ↦ hq (hW q (.inl h)))
-
-/-- A step inside a segment changes only what the claim may write. -/
-theorem runStepIn_writes (h : RunStepIn Host.exe rt Rd Wr st P) :
-    RunStepIn Host.exe rt Rd Wr st fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem Wr := by
-  rcases h with h | ⟨S, hb, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨S, hb, h1, h2, h3, h4, h5, h6⟩ |
-    ⟨S, hb, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨S, hb, h1, h2, h3, h4, h5, h6⟩
-  · exact .inl (step1In_writes h)
-  · exact .inr (.inl ⟨S, hb, h1, h2, h3, h4, h5, h6, fun s' hr ↦
-      ⟨h7 s' hr, upToScratch_writes hr.2.2.1 (fun _ hq ↦ hq.2.2.1) h6⟩⟩)
-  · exact .inr (.inr (.inl ⟨S, hb, h1, h2, h3, h4, h5, fun s' hr ↦
-      ⟨h6 s' hr, upToScratch_writes hr.2.2.1 (fun _ hq ↦ hq.2.2.1) h5⟩⟩))
-  · exact .inr (.inr (.inr (.inl ⟨S, hb, h1, h2, h3, h4, h5, h6, fun s' hr ↦
-      ⟨h7 s' hr, upToScratch_writes hr.2.2.1 (fun _ hq ↦ hq.2.2.1) h6⟩⟩)))
-  · exact .inr (.inr (.inr (.inr ⟨S, hb, h1, h2, h3, h4, h5, fun s' hr ↦
-      ⟨h6 s' hr, fun q hq ↦ hr.2.2.1.2.1 q fun hs ↦ hq (h5 q hs)⟩⟩)))
-
-/-- **A run inside a segment changes only what the claim may write.** -/
-theorem run_writes (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) :
-    Eventually (RunStepIn Host.exe rt Rd Wr)
-      (fun s' ↦ P s' ∧ SameOutside st.data.dmem s'.data.dmem Wr) st := by
-  induction h with
-  | done s h => exact .done _ ⟨h, fun _ _ ↦ rfl⟩
-  | step s mid h _ ih =>
-    exact .step _ _ (runStepIn_writes h) fun s1 ⟨hm, hs⟩ ↦
-      (ih s1 hm).monoR fun s2 ⟨hp, hs'⟩ ↦ ⟨hp, fun q hq ↦ (hs' q hq).trans (hs q hq)⟩
 
 theorem rtPostRel_kept {S : Nat} {σ σ' : RtState} {X Rel : BitVec 64 → Prop} {m m' : MachineData}
     (h : RtPostRel rt S σ σ' X Rel m m') (hs : ∀ q, scratch m S q → Wr q) (hX : ∀ q, X q → Wr q) :

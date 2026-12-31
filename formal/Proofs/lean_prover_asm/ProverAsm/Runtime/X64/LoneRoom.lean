@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.X64.SegCalls
 public import ProverAsm.Runtime.RunKept
 public import ProverAsm.Runtime.SlotJob
 public import ProverAsm.Contract.Commit.RoomRealloc
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -137,7 +138,7 @@ of the ghost state, to the end of the segment (`RoomEnd`). No stop is among the 
       (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q) →
     (∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) →
     (∀ b ∈ γ.rt.live, b ∉ D.σ.live → ∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.mem q) →
-    Eventually (RunStepIn Host.exe D.rt (jRd D True R W c m0 γ) (jWr D True W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True R W c m0 γ) (jWr D True W c m0 γ))
       (RoomEnd (D.rt.at γ.rt) (D.tbs c.worker) C (jRd D True R W c m0 γ) (jWr D True W c m0 γ)
         (SegPost D True A W Q n Ok c m0 i γ st)) st
 

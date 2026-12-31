@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.SrcOutWalks
 public import ProverX64V3Clmul.Ntt.GatheredRun.SrcGather
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.SrcOutWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.StreamWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.CopyWalks
@@ -186,7 +187,7 @@ structure PRet (c : PlainOut) (k : Nat) (d0 : DataMem) (x s b v12 : BitVec 64) (
 theorem plain_call (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (C : PlainOutCode c) (E : SpreadEnv d0 x s b R n I S Stk Rd Wr) {i : Nat} (hi : i < R)
     (hpc : st.pc = Host.addrOf (k + c.head)) (A : PRow c d0 x s b v12 R n I S i st.data) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (PRet c k d0 x s b v12 R n I S i) st := by
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (PRet c k d0 x s b v12 R n I S i) st := by
   obtain ⟨S1, hw, hs, hr⟩ := C.row
   obtain ⟨gs, gw, gm⟩ := slots_get hs
   simp only [rowRegsP, regsOk, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq] at hr
@@ -410,7 +411,7 @@ theorem plain_call (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V
 theorem plain_row (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (C : PlainOutCode c) (E : SpreadEnv d0 x s b R n I S Stk Rd Wr) {i : Nat} (hi : i < R)
     (hpc : st.pc = Host.addrOf (k + c.head)) (A : PRow c d0 x s b v12 R n I S i st.data) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s' =>
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s' =>
       (i + 1 < R → s'.pc = Host.addrOf (k + c.head) ∧ PRow c d0 x s b v12 R n I S (i + 1) s'.data) ∧
       (i + 1 = R → PlainEnd c k d0 x s b v12 R n I S s')) st := by
   refine (plain_call hS hk C E hi hpc A).bindR fun s1 B => ?_
@@ -511,7 +512,7 @@ theorem plain_rows (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V
     (C : PlainOutCode c) (E : SpreadEnv d0 x s b R n I S Stk Rd Wr) :
     ∀ (r i : Nat) (st : MachineState), i + (r + 1) = R → st.pc = Host.addrOf (k + c.head) →
       PRow c d0 x s b v12 R n I S i st.data →
-      Eventually (RunStepIn Host.exe rt Rd Wr) (PlainEnd c k d0 x s b v12 R n I S) st
+      Eventually (RunStepIn Host.exe rt.loose Rd Wr) (PlainEnd c k d0 x s b v12 R n I S) st
   | 0, i, st, hr, hpc, A => (plain_row hS hk C E (by omega) hpc A).monoR fun _ h => h.2 (by omega)
   | r + 1, i, st, hr, hpc, A => (plain_row hS hk C E (by omega) hpc A).bindR fun s' h =>
       plain_rows hS hk C E r (i + 1) s' (by omega) (h.1 (by omega)).1 (h.1 (by omega)).2

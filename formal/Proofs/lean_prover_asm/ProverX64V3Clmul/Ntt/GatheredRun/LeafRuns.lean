@@ -6,6 +6,7 @@ public import ProverAsm.Commit.X64.RunLayers.Quad.Spec
 public import ProverAsm.Commit.X64.RunLayers.Oct.Spec
 public import ProverAsm.Commit.X64.TwiddleCorrect
 public import Elf.X64.Sym.WalkIn
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -79,11 +80,11 @@ section
 variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop}
 
 /-- An instruction within the bytes is a step of the task. -/
-theorem lift_in : ∀ s P, step1Acc Rd Wr Host.exe s P → RunStepIn Host.exe rt Rd Wr s P :=
+theorem lift_in : ∀ s P, step1Acc Rd Wr Host.exe s P → RunStepIn Host.exe rt.loose Rd Wr s P :=
   fun _ _ h => .inl (step1Acc_iff.mp h)
 
 /-- A call of `memcpy` is one step of the task. -/
-theorem mcR_in : McR (RunStepIn Host.exe rt Rd Wr) Rd Wr rt.budget := fun m h =>
+theorem mcR_in : McR (RunStepIn Host.exe rt.loose Rd Wr) Rd Wr rt.budget := fun m h =>
   .step _ (fun st => RetOf (fun m m' => UpToScratch rt.budget MemcpyPost m m' ∧ m'.df = false) m st)
     (Or.inr (Or.inl ⟨rt.budget, Nat.le_refl _, rfl, h.1.1, h.1.2.1, h.1.2.2, h.2.1, h.2.2, fun _ hs => hs⟩))
     fun _ hs => .done _ hs
@@ -95,7 +96,7 @@ theorem twR_in {kt : Nat} (ht : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Addit
     (hst : ∀ q, scratchRet m0 S q → Rd q ∧ Wr q)
     (hrd : ∀ r ∈ nttRegionsL self ev tb N, ∀ q, InRange r.1 r.2 q → Rd q)
     (htab : ∀ t ∈ twiddleTables, ∀ q, InRange (Kraken.label! t.1).toBitVec t.2.length q → Rd q) :
-    TwR (RunStepIn Host.exe rt Rd Wr) S m0 blk n self N := fun Lr b d ⟨hpre, hself, hb, hsc⟩ =>
+    TwR (RunStepIn Host.exe rt.loose Rd Wr) S m0 blk n self N := fun Lr b d ⟨hpre, hself, hb, hsc⟩ =>
   ProverAsm.Commit.X64.twiddle_run ht (dim := N) (layer := Lr) (block := b) (twiddlePre_of hpre)
     fun ev' tb' hN' => by
     rw [hself] at hN'
@@ -125,8 +126,8 @@ theorem leaf_conf {kt : Nat} (ht : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Ad
     (hR : ∀ q, LeafRd S (nttRegionsL (self a) ev tb (N a) ++ cellRegions a) (blk a, 8 * be a)
       (src.map fun s => (s.1 + BitVec.ofNat 64 (8 * start), 8 * be a)) m q → Rd q)
     (hW : ∀ q, InRange (blk a) (8 * be a) q ∨ scratchRet m S q → Wr q) :
-    Conf (RunStepIn Host.exe rt Rd Wr) Rd Wr S m (blk a) (8 * be a) (offs a) (SrcB src start (8 * be a)) ∧
-      TwR (RunStepIn Host.exe rt Rd Wr) S m (blk a) (8 * be a) (self a) (N a) := by
+    Conf (RunStepIn Host.exe rt.loose Rd Wr) Rd Wr S m (blk a) (8 * be a) (offs a) (SrcB src start (8 * be a)) ∧
+      TwR (RunStepIn Host.exe rt.loose Rd Wr) S m (blk a) (8 * be a) (self a) (N a) := by
   obtain ⟨-, h0, -, -, -, -, ⟨_, _, -, hreg⟩, -, -, -, -, -, hbo⟩ := Layout.parts h
   have hself := hreg (self a, nttBytes) (List.mem_cons_self ..)
   have hrs : ∀ r ∈ nttRegionsL (self a) ev tb (N a) ++ cellRegions a, ∀ q, InRange r.1 r.2 q → Rd q :=

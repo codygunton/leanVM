@@ -16,6 +16,7 @@ public import ProverAsm.Layout.X64.Build.Jobs.PadTail.Head
 public import ProverAsm.Layout.X64.Build.Jobs.WordsEff
 public import ProverAsm.Layout.X64.Build.Jobs.Calls
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The pad tail's trampoline is a confined walk (x86-64)
@@ -384,7 +385,7 @@ theorem task_spec (hp : Placed code k) {S S' : Nat} (hb : rt.budget ≤ S') {m :
     (hstop : stop ≤ (n + fillChunk - 1) / fillChunk)
     (hrdx : reg m .rdx = BitVec.ofNat 64 stop) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b4Offset))
     (hL : LoopAt S m e base n start d1 t st.data) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st' ↦
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st' ↦
       st'.pc = (if t + 1 = stop then Host.addrOf (k + b13Offset) else Host.addrOf (k + b4Offset)) ∧
         LoopAt S m e base n start d1 (t + 1) st'.data) st := by
   have hfc : fillChunk = 65536 := rfl
@@ -687,7 +688,7 @@ theorem loop_spec (hp : Placed code k) {S S' : Nat} (hb : rt.budget ≤ S') {m :
     (hrdx : reg m .rdx = BitVec.ofNat 64 stop) :
     ∀ j t (st : MachineState), t + j = stop → start ≤ t → 0 < j →
       st.pc = Host.addrOf (k + b4Offset) → LoopAt S m e base n start d1 t st.data →
-      Eventually (RunStepIn Host.exe rt Rd Wr) (fun st' ↦ st'.pc = Host.addrOf (k + b13Offset) ∧
+      Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st' ↦ st'.pc = Host.addrOf (k + b13Offset) ∧
         LoopAt S m e base n start d1 stop st'.data) st
   | 0, _, _, _, _, hj, _, _ => absurd hj (Nat.lt_irrefl 0)
   | j + 1, t, st, htj, hst, _, hpc, hL => by
@@ -765,7 +766,7 @@ theorem trampoline_run (hp : Placed code k) {S S' : Nat} (hb : rt.budget ≤ S')
     (hinv : PadTailInv data e v base n m.dmem) (hdf : m.df = false)
     (hgot : WordAt m.dmem (gotAddr "memset") 8 memsetBV.toNat) (hgnw : NoWrap (gotAddr "memset") 8)
     (hgs : ∀ q, scratchRet m S q → GotApart q 1) (hI : Within Rd Wr S m data e v base n c.start c.stop) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       SameOutside (wordsEff [base] fillChunk n zero c m.dmem) st.data.dmem (scratch m S) ∧
       Saved m st.data ∧ st.data.df = false)
       ⟨m, Kraken.label! ProverAsm.Contract.Layout.padTailTrampoline⟩ := by

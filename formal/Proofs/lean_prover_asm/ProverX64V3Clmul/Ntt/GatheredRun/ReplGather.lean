@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.ReplWalks
 public import ProverX64V3Clmul.Ntt.GatheredRun.SrcGather
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.ReplWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.StreamWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.CopyWalks
@@ -82,7 +83,7 @@ theorem row_copy (hS : rt.budget ≤ S) (E : GatherEnv d0 x s b R n I S Stk Rd W
     (hdi : reg s1.data .rdi = s + BitVec.ofNat 64 (i * (8 * n)))
     (hsi : reg s1.data .rsi = x + BitVec.ofNat 64 (i * I)) (hdx : (reg s1.data .rdx).toNat = 8 * n)
     (hdf : s1.data.df = false) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s2 => s2.pc = ret ∧ reg s2.data .rsp = b + 8#64 ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s2 => s2.pc = ret ∧ reg s2.data .rsp = b + 8#64 ∧
       (∀ r, calleeSaved r = true → reg s2.data r = reg s1.data r) ∧ s2.data.df = false ∧
       Filled d0 s2.data.dmem x s b (8 * n) I S (i + 1)) s1 := by
   have h1 := E.low
@@ -171,7 +172,7 @@ theorem repl_row (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V3C
     (hgot : WordAt d0 (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat) (hgnw : NoWrap (gotAddr "memcpy") 8)
     (hgoff : ∀ q, InRange (gotAddr "memcpy") 8 q → Rd q ∧ ¬ Stk q ∧ ¬ InRange s (R * (8 * n)) q) {i : Nat}
     (hi : i < R) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 245)) (A : RRow d0 x s b R n I S i st.data) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s2 => s2.pc = Host.addrOf (k + 253) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s2 => s2.pc = Host.addrOf (k + 253) ∧
       RRet d0 x s b R n I S i s2.data) st := by
   obtain ⟨S1, hw, hs, hr⟩ := wRRow_run
   obtain ⟨-, gw, gm⟩ := slots_get hs

@@ -46,6 +46,28 @@ theorem CallRule.of_sub (h : (rspOf m0).toNat % 16 = 8) (hr : rspOf m = rspOf m0
 theorem CallRule.same (h : CallRule m0) (hr : rspOf m = rspOf m0) (hd : m.df = false) : CallRule m :=
   .sub (n := 0) h (by rw [hr, BitVec.sub_zero]) (by decide) hd
 
+/-- The rule from its two parts. -/
+theorem DataRule.of_data (hc : CallRule m) (hd : rt.DataOk W m.dmem) : DataRule rt W m := ⟨hc, hd⟩
+
+/-- The fixed bytes are in place where the runtime's invariant holds, and its state owns no byte of `W`. -/
+theorem Runtime.DataOk.of_inv {d : DataMem} (hi : rt.Inv σ d) (hW : ∀ p, W p → ¬ σ.own p) : rt.DataOk W d :=
+  fun p _ hp ↦ ⟨(hp σ d hi).2, fun hw ↦ hW p hw (hp σ d hi).1⟩
+
+/-- **The runtime `rt` with no fixed byte**: its one state owns nothing. A claim of the pool runs its segments at it (`RunStepIn`): the claim knows its own bytes only, so its
+calls of the memory functions give the calling rule alone. The pool's proof gives the fixed bytes (`run_data`), as it has the runtime's invariant at each segment's start. -/
+@[expose] def Runtime.loose (rt : Runtime) : Runtime :=
+  { rt with
+    Inv := fun σ _ ↦ (∀ p, ¬ σ.own p) ∧ ∀ i, σ.tls i = 0
+    inv_frame := fun _ _ _ h _ ↦ h
+    inv_rec := fun _ _ h i _ hi ↦ absurd (h.2 i) hi
+    inv_tls := fun _ _ _ h _ i hi _ ↦ absurd (h.2 i) hi }
+
+theorem Runtime.loose_fixes (d : DataMem) {p : BitVec 64} {b : Option UInt8} : ¬ rt.loose.Fixes p b := fun h ↦
+  (h ⟨fun _ ↦ False, [], fun _ ↦ 0, fun _ ↦ 0, fun _ ↦ 0⟩ d ⟨fun _ h ↦ h, fun _ ↦ rfl⟩).1
+
+/-- Without fixed bytes the rule is the calling rule. -/
+theorem DataRule.loose (h : CallRule m) : DataRule rt.loose W m := .of_data h fun _ _ hp ↦ absurd hp (Runtime.loose_fixes m.dmem)
+
 theorem DataRule.call (h : DataRule rt W m) : CallRule m := h.1
 
 /-- **The rule from the runtime's invariant**: its state owns no byte that the call may write. -/

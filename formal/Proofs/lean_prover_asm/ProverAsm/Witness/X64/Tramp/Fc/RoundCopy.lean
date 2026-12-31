@@ -4,6 +4,7 @@ public import ProverAsm.Witness.X64.Tramp.Fc.RoundCopyWalks
 public import ProverAsm.Witness.X64.Lanes.Commit
 public import ProverAsm.Runtime.LibcWitness.Heap
 public import Elf.X64.Got
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A round's stream copy into the extent
@@ -231,7 +232,7 @@ set_option maxRecDepth 8000 in
 /-- **The copy to the first `memcpy`'s return.** -/
 public theorem rc_part1 (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S) {m : MachineData}
     {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r) (hin : CopyIn Rd Wr S F u D) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + rc1Ret) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + rc1Ret) ∧
       Rc1Done S m st.data F u D) ⟨m, Host.addrOf (k + rcAt)⟩ := by
   let env := r1T.env m (rRegions F) (fun _ ↦ 0) (Host.addrOf (k + rc1Ret)).toBitVec
   have hwf : env.WFRo := rc_wf h (T := r1T) rfl _ _ (m' := m) (Kept.refl _)
@@ -515,7 +516,7 @@ set_option maxRecDepth 8000 in
 public theorem rc_part2 (hp : Placed code k) {S : Nat} {m d : MachineData}
     {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r)
     (hin : CopyIn Rd Wr S F u D) (h1 : Rc1Done S m d F u D) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + rlOut) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + rlOut) ∧
       Rc2Done S m st.data F u D) ⟨d, Host.addrOf (k + rc1Ret)⟩ := by
   have hs := h.stack
   have ht := h.top
@@ -645,7 +646,7 @@ set_option maxRecDepth 8000 in
 public theorem rc_part3 (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S) {m d : MachineData}
     {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r)
     (hin : CopyIn Rd Wr S F u D) (h2 : Rc2Done S m d F u D) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + rc2Ret) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + rc2Ret) ∧
       RcPost S m st.data F u D) ⟨d, Host.addrOf (k + rlOut)⟩ := by
   have hs := h.stack
   have ht := h.top
@@ -898,7 +899,7 @@ public theorem rc_part3 (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S) 
 with the slot's round `D` holding `u`'s 102400 bytes (`RcPost`). -/
 public theorem roundCopy_spec (hp : Placed code k) {S : Nat} (hcpy : rt.budget ≤ S) {m : MachineData}
     {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r) (hin : CopyIn Rd Wr S F u D) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + rc2Ret) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + rc2Ret) ∧
       RcPost S m st.data F u D) ⟨m, Host.addrOf (k + rcAt)⟩ :=
   (rc_part1 hp hcpy h hin).bindR fun st1 ⟨hpc1, h1⟩ ↦ by
     obtain ⟨d1, pc1⟩ := st1

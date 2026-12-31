@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Deep.IpGrow
 public import ProverX64V3Clmul.Ntt.Transpose.Zero
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -199,7 +200,7 @@ theorem last_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hpc : st
 theorem zero_run {d : DataMem} (C0 : Cx D x k ka kf kr N0 P Bad c m0 γ d) (hF : Frame (bodyW x m0 (cellOf D c)) m0 d)
     (hs : ScratchF d (cellOf D c) line (2 ^ 64 - 1) len) (ht : γ.tok c.worker = lineTok line) (hlt : len < x.need)
     (hcap : x.need ≤ line.2) (hmax : x.need ≤ 2 ^ 58) (A : At122 k x m0 i len d st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s => Kept d s.data.dmem ∧
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s => Kept d s.data.dmem ∧
       SameOutside d s.data.dmem (Wr0 D c m0 γ) ∧ At146 k x m0 i (cellOf D c) line len s) st := by
   have hmk : Kept d st.data.dmem := fun q hq => by rw [A.mem]; exact hq
   have C := C0.move hmk fun q _ => A.mem q
@@ -524,7 +525,7 @@ theorem len_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (ht : γ.t
 /-- **The resize**: from the lines ready to directive 157 with a length that is enough. -/
 theorem resize_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (ht : γ.tok c.worker = lineTok line)
     (R : Ready k x m0 i (cellOf D c) line len st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s => Kept st.data.dmem s.data.dmem ∧
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s => Kept st.data.dmem s.data.dmem ∧
       SameOutside st.data.dmem s.data.dmem (Wr0 D c m0 γ) ∧ ∃ len, Sized k x m0 i (cellOf D c) line len s) st := by
   have hfit := C.at_.shape.fits
   have hneed : x.need = (x.chunk + 7) / 8 := rfl

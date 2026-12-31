@@ -4,6 +4,7 @@ public import ProverAsm.Witness.X64.Tramp.PadLoop
 public import ProverX64V3Clmul.Pool.Basic
 public import ProverAsm.Runtime.Bytes
 public import Mathlib.Data.BitVec
+public import ProverAsm.Runtime.X64.CallRule
 import Mathlib.Tactic.Ring
 
 /-!
@@ -524,7 +525,7 @@ theorem slot_ne [Kraken.Labels] (hx : PadOk x) {s v : Nat} (hs : s < x.slots) (h
 state unchanged but RDI `512·s`. -/
 theorem slot_checks (hp : Placed code k) (hx : PadOk x) (hin : SlotsIn Rd Wr x) {s : Nat} {d : MachineData}
     (h : SlotHead x s d) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + 792) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + 792) ∧
       SlotHead x s st.data ∧ reg st.data .rdi = BitVec.ofNat 64 (512 * s) ∧
       reg st.data .rbp = reg d .rbp ∧ 512 * (s + 1) ≤ x.padLen ∧ st.data.dmem = d.dmem)
       ⟨d, Host.addrOf (k + slotAt)⟩ := by
@@ -955,7 +956,7 @@ variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {k : Nat} {x : PadCt
 theorem slot_copy1 (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) (hin : SlotsIn Rd Wr x) {s : Nat}
     {d : MachineData} (h : SlotHead x s d) (hrdi : reg d .rdi = BitVec.ofNat 64 (512 * s))
     (hpad : 512 * (s + 1) ≤ x.padLen) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + padLoopOut) ∧ Mid x s d st.data)
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + padLoopOut) ∧ Mid x s d st.data)
       ⟨d, Host.addrOf (k + 792)⟩ := by
   have N := slotNums hx h.slot hpad
   have hwf := rGot_wf (t := h2T) (vars := h2Vars x s) (ret := (Host.addrOf (k + 815)).toBitVec) hx
@@ -1167,7 +1168,7 @@ theorem slot_copy1 (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x)
 `s + 1`, or the task's end after the last slot. -/
 theorem slot_tail (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) (hin : SlotsIn Rd Wr x) {s : Nat}
     {d d4 : MachineData} (h : SlotHead x s d) (hpad : 512 * (s + 1) ≤ x.padLen) (M : Mid x s d d4) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ SlotStep x s d st.data ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ SlotStep x s d st.data ∧
       ((s + 1 < x.slots ∧ st.pc = Host.addrOf (k + slotAt) ∧ SlotHead x (s + 1) st.data) ∨
         (s + 1 = x.slots ∧ st.pc = Host.addrOf (k + taskEnd))))
       ⟨d4, Host.addrOf (k + padLoopOut)⟩ := by
@@ -1369,7 +1370,7 @@ theorem slot_tail (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) 
 `s + 1` or the task's end. -/
 public theorem slot_step (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) (hin : SlotsIn Rd Wr x) {s : Nat}
     {d : MachineData} (h : SlotHead x s d) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ SlotStep x s d st.data ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ SlotStep x s d st.data ∧
       ((s + 1 < x.slots ∧ st.pc = Host.addrOf (k + slotAt) ∧ SlotHead x (s + 1) st.data) ∨
         (s + 1 = x.slots ∧ st.pc = Host.addrOf (k + taskEnd))))
       ⟨d, Host.addrOf (k + slotAt)⟩ := by

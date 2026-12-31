@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement8
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement16
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement32
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Statement64
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `step_sums`' sums trampoline: a claim's confined walk
@@ -44,17 +45,17 @@ public section
 variable [Host]
 
 /-- Every step of the code within `Rd` and `Wr` is one of a claim's segment. -/
-theorem liftIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) : Lift (RunStepIn Host.exe rt Rd Wr) Rd Wr := fun _ _ h ↦ .inl (step1Acc_iff.mp h)
+theorem liftIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) : Lift (RunStepIn Host.exe rt.loose Rd Wr) Rd Wr := fun _ _ h ↦ .inl (step1Acc_iff.mp h)
 
 /-- `memset` in a claim's segment. -/
-theorem memsetIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) {S : Nat} (hS : rt.budget ≤ S) : MemsetR (RunStepIn Host.exe rt Rd Wr) Rd Wr S := by
+theorem memsetIn (rt : Runtime) (Rd Wr : BitVec 64 → Prop) {S : Nat} (hS : rt.budget ≤ S) : MemsetR (RunStepIn Host.exe rt.loose Rd Wr) Rd Wr S := by
   rintro m ⟨⟨hpre, hst, hdf⟩, hstk, hdst⟩
   refine .step _ (RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) m) (.inr (.inr (.inr (.inl ⟨S, hS, rfl, hpre, hst, hdf,
     fun q hq ↦ (hstk q hq).1, fun q hq ↦ hq.elim (hdst q) fun hq ↦ (hstk q (LibcWitness.scratch_scratchRet hq)).2, fun _ h ↦ h⟩)))) fun st h ↦ .done _ h
 
 /-- `fold_group`'s instances in a claim's segment. -/
 theorem foldsIn (hF : FoldsPlaced) (rt : Runtime) (Rd Wr : BitVec 64 → Prop) {S : Nat} (hS : FoldGroup.frame 64 + rt.budget ≤ S) :
-    ∀ N ∈ FoldGroup.chunkCounts, FoldGroupSpecR (RunStepIn Host.exe rt Rd Wr) Rd Wr N S := by
+    ∀ N ∈ FoldGroup.chunkCounts, FoldGroupSpecR (RunStepIn Host.exe rt.loose Rd Wr) Rd Wr N S := by
   intro N hN
   obtain ⟨k, hp⟩ := hF N hN
   have hm := memsetIn rt Rd Wr (Nat.le_refl rt.budget)
@@ -166,7 +167,7 @@ theorem claimRun (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced
   intro c ⟨hc0, hcn, _⟩ m ⟨hrdi, hrsi, hrdx, hst, _, hJ, _, hinv, _, hdf⟩ hgot
   let x : Ctx := ⟨y, c, m, S, FoldGroup.frame 64 + rt.budget⟩
   have hentry : (job y).entry = Host.addrOf (k + 0) := hp.label htr
-  show Eventually (RunStepIn Host.exe rt x.Rd x.Wr) _ (⟨m, (job y).entry⟩ : MachineState)
+  show Eventually (RunStepIn Host.exe rt.loose x.Rd x.Wr) _ (⟨m, (job y).entry⟩ : MachineState)
   rw [hentry, Nat.add_zero]
   exact trampoline (x := x) C hp (okOf hL hK hS hc0 hcn hrdi hrsi hrdx hst hJ hinv hdf hgot) (liftIn rt x.Rd x.Wr)
     (foldsIn hF rt x.Rd x.Wr (Nat.le_refl (FoldGroup.frame 64 + rt.budget))) (memsetIn rt x.Rd x.Wr (Nat.le_add_left rt.budget (FoldGroup.frame 64)))

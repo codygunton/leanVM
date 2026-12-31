@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.GatheredRun.SrcPlain
 public import ProverX64V3Clmul.Ntt.GatheredRun.SrcStage
 public import ProverX64V3Clmul.Ntt.GatheredRun.SrcStream
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.SrcOutWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.SrcWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.StreamWalks
@@ -451,7 +452,7 @@ theorem plain_out (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V3
     (hdf : st.data.df = false) (hp : WordAt st.data.dmem (b + BitVec.ofNat 64 32) 8 pass.toNat)
     (hx : ∀ d : MachineData, (∀ q, d.dmem.get? q = st.data.dmem.get? q) → reg d .r13 = v13 →
       c.dst.eval (envU b pass d) = x) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (PlainEnd c k st.data.dmem x s b v12 R n I S) st := by
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (PlainEnd c k st.data.dmem x s b v12 R n I S) st := by
   refine (toRun (plain_first hk C E P hR hpc hm0 hI h13 hdf)).bindR fun s1 ⟨i, hi, hpc1, W, hcx, hdx⟩ => ?_
   refine (toRun (plain_second hk C E P hR hi hpc1 hp W hcx hdx)).bindR fun s2 ⟨j, hj, hpc2, W2, hdi, h14, hdx2⟩ => ?_
   refine (toRun (plain_enter hk C E P hR hj hpc2 hp W2 (hx _ W2.mem W2.r13) hdi h14 hdx2)).bindR fun s3 ⟨hpc3, A⟩ => ?_

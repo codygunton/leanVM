@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.RunInit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -157,7 +158,7 @@ theorem run_seg2 {ka ki : Nat} {on : Option OnceRun} {st : MachineState}
         (liftStep c (RunStep.fn (frameAt m0 1344) .opens) s) →
       ClaimMove c.worker γ γ st.data.dmem s'.data.dmem (fun q ↦ scratchRet m Ss q ∨ InRange (lockWord m0) 4 q) →
       G (fun _ ↦ False) on' s') :
-    Eventually (RunStepIn Host.exe rt' Rd (scratchRet m Ss))
+    Eventually (RunStepIn Host.exe rt.loose' Rd (scratchRet m Ss))
       (fun st₁ ↦ AtStop st₁ ∨
         SegEnd Host.exe (rt.at γ.rt) tb on Rd (scratchRet m Ss) oR oW held Sh st₁ G) st := by
   rcases h2 with hP | ⟨hJ, hidle, hon, v, hv, hv0, hA⟩

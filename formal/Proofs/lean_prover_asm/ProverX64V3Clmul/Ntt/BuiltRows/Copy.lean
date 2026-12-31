@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.BuiltRows.Layers
 public import ProverX64V3Clmul.Ntt.BuiltRows.Entry
 public import ProverAsm.Witness.X64.Tramp.Stream
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -333,7 +334,7 @@ theorem copy_turn {d : DataMem} (hlo : c.start ≤ i) (hi : i < c.stop) (ht : γ
     (hlnw : line.1.toNat + 64 * line.2 ≤ 2 ^ 64) {j : Nat}
     (hj : j < (x.part i).live.length) (hpc : st.pc = Host.addrOf (k + x.v.n 231 210))
     (A : CRow D x k ka kf kr N0 c m0 γ i line.1 d j st.data) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s =>
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) (fun s =>
       CRow D x k ka kf kr N0 c m0 γ i line.1 d (j + 1) s.data ∧
         (j + 1 < (x.part i).live.length → s.pc = Host.addrOf (k + x.v.n 231 210)) ∧
         (j + 1 = (x.part i).live.length → s.pc = Host.addrOf (k + 22))) st := by
@@ -708,7 +709,7 @@ theorem copy_rows {d : DataMem} (hlo : c.start ≤ i) (hi : i < c.stop) (ht : γ
     (hlnw : line.1.toNat + 64 * line.2 ≤ 2 ^ 64) :
     ∀ (n j : Nat) (st : MachineState), n + j + 1 = (x.part i).live.length →
       st.pc = Host.addrOf (k + x.v.n 231 210) → CRow D x k ka kf kr N0 c m0 γ i line.1 d j st.data →
-      Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+      Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
         (Done D x k ka kf kr N0 c m0 γ i line.1 d) st := by
   intro n
   induction n with
@@ -727,7 +728,7 @@ theorem copy_rows {d : DataMem} (hlo : c.start ≤ i) (hi : i < c.stop) (ht : γ
 /-- **From `run_layers`' return to the task's end.** -/
 theorem rows_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hlo : c.start ≤ i) (hi : i < c.stop)
     (ht : γ.tok c.worker = lineTok line) (Z : Rowed k D x c m0 i line len st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
       (Done D x k ka kf kr N0 c m0 γ i line.1 st.data.dmem) st := by
   have hL := (C.at_.shape.task i (C.task_lt hi)).some
   have hle := Z.scr.2.2.2.1.2

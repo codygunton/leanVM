@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.ClaimIn
 public import ProverAsm.Runtime.RtCuts
 public import ProverAsm.Runtime.Order
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A dispatch whose claims fold into their worker's slot, with calls of `__tls_get_addr`
@@ -73,9 +74,9 @@ structure TlsBack [Kraken.Labels] (S S' : Nat) (tb : BitVec 64) (R W : BitVec 64
 goes on from every memory `d'` that agrees on the claim's own bytes, with the job's bytes `J` mapped. -/
 def TlsGo [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W J : BitVec 64 → Prop) (m : MachineData)
     (stop End : MachineState → Prop) : Nat → MachineState → Prop
-  | 0, st => Eventually (RunStepIn Host.exe rt (Mine S tb R W m) (fun q ↦ W q ∨ scratchRet m S q))
+  | 0, st => Eventually (RunStepIn Host.exe rt.loose (Mine S tb R W m) (fun q ↦ W q ∨ scratchRet m S q))
       (fun st1 ↦ stop st1 ∨ Stretch S W m st.data.dmem st1.data.dmem ∧ End st1) st
-  | k + 1, st => Eventually (RunStepIn Host.exe rt (Mine S tb R W m) (fun q ↦ W q ∨ scratchRet m S q))
+  | k + 1, st => Eventually (RunStepIn Host.exe rt.loose (Mine S tb R W m) (fun q ↦ W q ∨ scratchRet m S q))
       (fun st1 ↦ stop st1 ∨ Stretch S W m st.data.dmem st1.data.dmem ∧ ∃ S', TlsAt rt S S' R m st1 ∧
         ∀ st' d', TlsBack S S' tb R W m st1 st' →
           (∀ q, Mine S tb R W m q → d'.get? q = st'.data.dmem.get? q) → (∀ q, J q → (d'.get? q).isSome) →
@@ -265,7 +266,7 @@ theorem ClaimRunTls.walkB (E : EntryAt D) (hB : BarFix D) (hPl : Placed D.S D.T 
     (htok : ¬ False → ∀ b ∈ lineTok (D.lines c.worker), b ∈ γ.tok c.worker) :
     let K := effSlots V eff D.m.dmem
     let Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop := ownQ P eff D.m.dmem
-    Eventually (RunStepIn Host.exe D.rt (jRd D False R (K.Wr (ownW V P) m0) c m0 γ) (jWr D False (K.Wr (ownW V P) m0) c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D False R (K.Wr (ownW V P) m0) c m0 γ) (jWr D False (K.Wr (ownW V P) m0) c m0 γ))
       (fun st₁ ↦ D.stop st₁ ∨
         SegPost D False False (K.Wr (ownW V P) m0) (K.Done Q m0) (fun c ↦ N c + 1) (TlsB D Inv R V P J eff N) c m0 i γ st (fun _ ↦ False) st₁ ∨
         FreeIn (D.rt.at γ.rt) (jRd D False R (K.Wr (ownW V P) m0) c m0 γ) (jWr D False (K.Wr (ownW V P) m0) c m0 γ) st₁
