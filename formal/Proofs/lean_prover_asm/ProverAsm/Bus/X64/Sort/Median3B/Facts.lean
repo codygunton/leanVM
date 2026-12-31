@@ -51,7 +51,7 @@ def Median3BPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : Bit
     (key : Nat → Nat) (m : MachineData) : Prop :=
   RtPre rt S σ m ∧ ElemsAt UsizeAt 8 m.dmem v ps ∧ KeysAt σ S m v ps key ∧ 1 ≤ (reg m .rcx).toNat ∧
     (∀ p ∈ [reg m .rdi, reg m .rsi, reg m .rdx], RunAt v ps.length (reg m .rcx).toNat p) ∧
-    Regions σ m S [(v, 8 * ps.length)] ∧ m.df = false
+    Regions σ m S [(v, 8 * ps.length)] ∧ CallRule m
 
 /-- `median3_rec`'s return: memory as it was but for the stack, RAX the address of a word of the slice. -/
 def Median3BPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (v : BitVec 64) (ps : List Nat)

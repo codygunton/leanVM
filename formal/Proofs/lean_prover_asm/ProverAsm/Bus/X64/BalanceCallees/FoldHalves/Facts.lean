@@ -5,6 +5,7 @@ public import ProverAsm.Contract.Bus.BalanceCallees
 public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Heap
 public import ProverX64V3Clmul.Shim.Callees.Frame
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `from_iter<F192>`: memory and the entry state
@@ -94,7 +95,7 @@ theorem pre_parts (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) :
       Regions σ0 m0 S [(reg m0 .rdi, 24), (reg m0 .rsi, 24), (ptr, 24 * v.length), (rp, 24)] := by
   obtain ⟨h1, h2, ht, hto, hta, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := hpre
   obtain ⟨⟨hb, hal⟩, hbuf⟩ := ht _ (List.mem_singleton_self _)
-  refine ⟨h1, h2, ⟨hb, hbuf, hal, hta _ (List.mem_singleton_self _),
+  refine ⟨h1, (ProverAsm.Runtime.CallRule.df h2), ⟨hb, hbuf, hal, hta _ (List.mem_singleton_self _),
     hto _ (List.mem_singleton_self _)⟩, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
 
 theorem stack_facts (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) :
