@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Load
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.KeccakF
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.TableFill
@@ -51,6 +52,7 @@ def rows : List Row := [
   Rows.keccakFRow,
   Rows.memcpyRow,
   Rows.memsetRow,
+  Rows.mallocRow,
   Rows.windowRow,
   Rows.dfKeptRow,
   Rows.p05,

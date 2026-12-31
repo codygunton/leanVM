@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Check
+public import ProverX64V3Clmul.Runtime.RealRun.Cache
 public import Bridge.Elf.Binary.DecodeX64
 public import Kraken.X64.LabelSet
 
@@ -113,10 +114,15 @@ def codeVerdict (R : Rec) (s : Stop) (lookup : Label → Option Nat) (fn : (Stri
   | .pairs n => .notChecked s!"{n} thread-local pairs the linker relaxed; the rest of the function compared"
   | .bad e => .fails e
 
-/-- The host's labels as a table (build it once: a lookup that closed over it could be compiled to build it at each
-call). -/
-def Rec.labelMap (R : Rec) : Std.HashMap Label Nat :=
+def Rec.makeMap (R : Rec) : Std.HashMap Label Nat :=
   R.labelTab.foldl (fun m (l, a) ↦ if m.contains l then m else m.insert l a) {}
+
+initialize mapRef : IO.Ref (Option (Rec × Std.HashMap Label Nat)) ← IO.mkRef none
+
+unsafe def Rec.mapCached (R : Rec) : Std.HashMap Label Nat := cached mapRef Rec.makeMap R
+
+/-- The host's labels as a table; compiled code makes it once for a record. -/
+@[implemented_by Rec.mapCached] def Rec.labelMap (R : Rec) : Std.HashMap Label Nat := R.makeMap
 
 /-- **The code check** at the stop: each pinned function of the image, by name. -/
 def codeB (R : Rec) (s : Stop) : List (String × CodeRes) :=

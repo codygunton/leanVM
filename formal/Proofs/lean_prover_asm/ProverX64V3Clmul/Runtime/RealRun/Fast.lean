@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Check
+public import ProverX64V3Clmul.Runtime.RealRun.Cache
 
 /-!
 # The host's labels and addresses, evaluated fast
@@ -48,14 +49,22 @@ def walk (start : Int64) (sz al : Nat → Nat) : List Directive → Nat → Nat 
   | d :: ds, i, n, t =>
     walk start sz al ds (i + 1) (n + sizeD sz al i d) (addLabel t d (i, start + .ofNat n))
 
-def labelTable (h : Host) : Std.HashMap Label (Nat × Int64) := walk h.layout.start h.layout.instrSize h.layout.alignSize h.prog 0 0 {}
+def makeTable (h : Host) : Std.HashMap Label (Nat × Int64) := walk h.layout.start h.layout.instrSize h.layout.alignSize h.prog 0 0 {}
 
-@[instance_reducible]
+initialize tableRef : IO.Ref (Option (Host × Std.HashMap Label (Nat × Int64))) ← IO.mkRef none
+
+unsafe def tableCached (h : Host) : Std.HashMap Label (Nat × Int64) := cached tableRef makeTable h
+
+/-- The table of the host; compiled code makes it once for a host. -/
+@[implemented_by tableCached] def labelTable (h : Host) : Std.HashMap Label (Nat × Int64) := makeTable h
+
+@[instance_reducible, noinline]
 def labelsOf (t : Std.HashMap Label (Nat × Int64)) : Kraken.Labels where
   label? l := (t.get? l).map (·.2)
 
-@[instance_reducible]
-def labelsFast [h : Host] : Kraken.Labels := let t := labelTable h; labelsOf t
+/-- The host's labels from its table. It is always put in place at the use: compiled on its own, it would be a function of the label that makes the table at each call. -/
+@[instance_reducible, inline]
+def labelsFast [h : Host] : Kraken.Labels := labelsOf (labelTable h)
 
 /-- `labelFirst` from the table. -/
 def firstFast (t : Std.HashMap Label (Nat × Int64)) (n : Nat) : Directive → Bool
@@ -167,7 +176,7 @@ theorem walk_get? (l : Label) : ∀ (ds : List Directive) (i n : Nat) (t : Std.H
     | false => simp only [Bool.false_eq_true, ↓reduceIte, Option.none_or]; exact (hm _).symm
 
 theorem labelTable_get? (l : Label) : (labelTable h).get? l = (h.prog.findIdx? (·.isLabel l)).map fun j ↦ (j, Host.addrOf j) := by
-  unfold labelTable
+  unfold labelTable makeTable
   rw [walk_get? l h.prog 0 0 {} rfl (by simp [Kraken.Executable.sizeBefore])]
   simp
 
