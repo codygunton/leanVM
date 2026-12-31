@@ -25,7 +25,10 @@ theorem block_inv {f : File} {k : Nat} (hk : tlsBlock f = some k) :
     ∃ i p u, (List.range f.phdrs.length).filter (fun i ↦ f.phdrs[i]?.any (·.pType == 7)) = [i] ∧ f.phdrs[i]? = some p ∧
       readU64LE f.bytes (f.ehdr.ePhoff + f.ehdr.ePhentsize * i + 48) = some u ∧
       (u.toNat ≤ 1 ∨ (u.toNat &&& (u.toNat - 1) = 0 ∧ p.pVaddr % u.toNat = 0)) ∧
-      k = (if u.toNat ≤ 1 then p.pMemsz else (p.pMemsz + u.toNat - 1) / u.toNat * u.toNat) := by
+      k = (if u.toNat ≤ 1 then p.pMemsz else (p.pMemsz + u.toNat - 1) / u.toNat * u.toNat) ∧
+      p.pFilesz ≤ p.pMemsz ∧ k < 2 ^ 31 ∧
+      (f.ehdr.eType == ET_EXEC || f.ehdr.eType == ET_DYN &&
+        Option.any (fun x => x.any fun e => e.1 == DT_FLAGS_1 && e.2 &&& DF_1_PIE != 0) f.dynEntries) = true := by
   unfold tlsBlock at hk
   split at hk
   · next i hi =>
@@ -34,11 +37,14 @@ theorem block_inv {f : File} {k : Nat} (hk : tlsBlock f = some k) :
     dsimp only at hk
     split_ifs at hk with h1 h2 h3
     · obtain rfl := Option.some.inj hk
-      exact ⟨i, p, u, hi, hp, hu, .inl h1, by simp [h1]⟩
+      simp only [Bool.and_eq_true] at h2
+      obtain ⟨⟨⟨hexe, -⟩, hfs⟩, hk31⟩ := h2
+      exact ⟨i, p, u, hi, hp, hu, .inl h1, by simp [h1], Nat.ble_eq.mp hfs, by simpa [h1] using Nat.blt_eq.mp hk31, hexe⟩
     · obtain rfl := Option.some.inj hk
-      simp only [Bool.and_eq_true, Bool.or_eq_true, Nat.ble_eq, beq_iff_eq] at h3
-      obtain ⟨⟨⟨-, hal⟩, -⟩, -⟩ := h3
-      refine ⟨i, p, u, hi, hp, hu, ?_, by simp [h1]⟩
+      simp only [Bool.and_eq_true] at h3
+      obtain ⟨⟨⟨hexe, hal⟩, hfs⟩, hk31⟩ := h3
+      refine ⟨i, p, u, hi, hp, hu, ?_, by simp [h1], Nat.ble_eq.mp hfs, by simpa [h1] using Nat.blt_eq.mp hk31, hexe⟩
+      simp only [Bool.or_eq_true, Nat.ble_eq, Bool.and_eq_true, beq_iff_eq] at hal
       rcases hal with h | h
       · exact absurd h h1
       · exact .inr h
@@ -61,7 +67,7 @@ theorem seg_of_block {bs : ByteArray} {f : File} {k : Nat} (hf : parse bs = .ok 
     ∃ va memsz al, OldElf.x64TlsSegment bs = some (va, memsz, al) ∧ (al ≤ 1 ∨ va % al = 0) ∧ OldElf.x64TlsAlignUp memsz al = k := by
   obtain ⟨hb, hlen, hgood⟩ := parse_phdrs hf
   unfold GoodPh at hgood
-  obtain ⟨i, p, u, hi, hp, hu, hal, hkv⟩ := block_inv hk
+  obtain ⟨i, p, u, hi, hp, hu, hal, hkv, hfs, hk31, hexe⟩ := block_inv hk
   rw [hb] at hu
   have hlt : i < f.phdrs.length := (List.getElem?_eq_some_iff.mp hp).1
   have hi' : i ∈ (List.range f.phdrs.length).filter (fun i ↦ f.phdrs[i]?.any (·.pType == 7)) := by rw [hi]; simp

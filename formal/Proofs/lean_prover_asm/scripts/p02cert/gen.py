@@ -839,7 +839,7 @@ theorem static_word_each : staticWords.all (fun w ↦ match adrOf lk w.1 with
     def relro_part(c):
         """No other writable segment has the file bytes of a pinned relocated table (`relroAliasK`), and a control: the file's segments mapped a second time."""
         NS='ProverAsm.P02CertSrc.'
-        m=c.add(Mod(G+'RelroAlias',[G+'Look',G+'Parse',G+'Closed',NS+'P02Fixed',NS+'PlacesFacts','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the file bytes of the relocated tables**: in one segment, off each other writable one',' Wave.L '+NS.rstrip('.')))
+        m=c.add(Mod(G+'RelroAlias',[G+'Look',G+'Parse',G+'Closed',NS+'P02Fixed',NS+'P02Target',NS+'PlacesFacts','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the file bytes of the relocated tables**: in one segment, off each other writable one',' Wave.L '+NS.rstrip('.')))
         m.t.append('''
 theorem relro_alias_ok : relroAliasK S.ph S.C.n lk = true := by
   decide +kernel
@@ -908,7 +908,13 @@ theorem p02_fixed {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.
     P02Fixed bs fs ts Xs @K@ @TOP@ callsFrozen (linked_file hb).layout.1 :=
   p02Fixed_of_facts (linked_file hb) callsFrozen (List.all_eq_true.mp Code.pairs_whole) (calls_entry hb) calls_distinct (places_of_facts (linked_file hb) _) (h_tls hb) (h_scratch hb) (relro_alias hb)
 
+/-- **P.02** (`Deployment.P02.Target.p02`) for the pinned test file. -/
+theorem _root_.Deployment.P02.Target.p02_holds {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) :
+    Deployment.P02.Target.p02 bs fs ts Xs @K@ @TOP@ callsFrozen (linked_file hb).layout.1 :=
+  p02_fixed hb
+
 #guard_axioms p02_fixed
+#guard_axioms _root_.Deployment.P02.Target.p02_holds
 '''.replace('@K@',str(c.parse_tls)).replace('@TOP@',str(max(p['va']+p['memsz'] for p in c.f.ph if p['type']==1))))
     def coverage_part(c):
         """The coverage: every item of the held relocated tables and statics is reached by a test, or is in `notTied`; and every function has code. In pieces of 8 tables."""
