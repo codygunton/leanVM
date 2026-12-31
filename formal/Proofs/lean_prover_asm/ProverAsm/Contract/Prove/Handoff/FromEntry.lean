@@ -8,6 +8,7 @@ import ProverAsm.Heavy
 /-!
 # From `prove_execution`'s entry to the window and the end of its build
 
+- `entry_args118`: `entry_at118` with the way the arguments are read;
 - `entry_at118`: each state at 118 that the real run reaches has the build's start (`Entry`, `BuildRest`, `TABLES` built);
 - `from_entry`: from the entry through 69 and 118 to the cuts of the build, or to an error before it (`FrontErr`), or to a stop (`FromEntry`). `from_entry_causes` ends in `FromEntryOf`. There each state `d` at 69 that an end names is one that a possible run from the entry comes to, and from `d` one comes to the build's start, to the error exit or to the stop;
 - **`prove_execution_packets`**: the same at the call in Prove, from the caller's `ProveLibrary`, `BuildRunLink`, `AtProve` and `AtExecution`.
@@ -59,9 +60,8 @@ variable [Host] {cold : Option Nat} {rt : Runtime} {S T k unit cap tlsOff : Nat}
 
 local notation "Hw" => warmHold σ tb T pool wp sc mx.dmem
 
-/-- **The build's start in the real run**: each state at 118 that the run from `prove_execution`'s entry reaches (`At118At`) has `Entry`, `BuildRest` and `TABLES` built. The
-blocks that the caller keeps are the program's and `TABLES`' buffers. Those that the build and the trace's drop free are the run's and the lanes'. -/
-theorem entry_at118
+/-- **`entry_at118` with the way the arguments are read** (`CallerFacts`, `ArgBytes`): `a` is one choice of the build's arguments, for each replay the same reading of the memory at 118. -/
+theorem entry_args118
     (W : WarmBaseAt cold σ mx tb tlsOff (S + hF.P + 8) unit R buf cap T pool wp cell sc)
     (P : PoolPlaced σ T pool wp cell sc mx.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem)
     (hG : PoolGiven rt σ tb tlsOff bl mx sc cold)
@@ -74,9 +74,11 @@ theorem entry_at118
     (h1 : At118At cold rt Hw mx (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
     (hstack : program.stacked.map ProverAsm.Model.Shim.kOf = (bytecodeWords x.prog).toArray) (hρ : ρ = x.rho)
     (hlate : RegionsApart (proveImage.writable ++ proveImage.cells tb) (lateObjs mx)) :
-    ∃ a, Entry rt (S + 8) σ1 tb tlsOff x (reg mx .r8) img steps (bl ++ gPowBlocks m1.dmem) a m1 ∧
+    ∃ a bs, Entry rt (S + 8) σ1 tb tlsOff x (reg mx .r8) img steps (bl ++ gPowBlocks m1.dmem) a m1 ∧
       BuildRest (S + 8) σ1 tb tlsOff a m1 ∧ ProgramPowersAt σ1 m1.dmem ∧
-        ∀ b ∈ a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56), b ∈ ebl ++ kbl := by
+        (∀ b ∈ a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56), b ∈ ebl ++ kbl) ∧
+        CallerFacts rt Hw (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs ∧ ArgBytes mx d m1 bl (ebl ++ kbl) bs a ∧
+        ∃ g buf cap L inputs, a = argsOf e g program ks buf cap L inputs := by
   have hX := headRepr_run Block
   obtain ⟨a, bs, C, A, -, hI, hh, hs⟩ := runIn_of_at118 h1 h hL hC hrun
   have F := h1.start_of W P hpl hT hb hc hpath h hstk C A hI
@@ -135,7 +137,7 @@ theorem entry_at118
         · exact (hbl r hr).2.1.shared q hx (late_shared hq)
         · exact (SF.buffer_in hr).1.shared q hx (late_shared hq)
     · exact seed.offPool r hr q hx hq
-  refine ⟨a, ?_, hrest, ⟨F.tables, ?_⟩, fun b hb ↦ A.perm.subset hb⟩
+  refine ⟨a, bs, ?_, hrest, ⟨F.tables, ?_⟩, fun b hb ↦ A.perm.subset hb, C, A.toArgBytes, hs⟩
   swap
   · rcases F.tables.2.2.2.2 with h3 | ⟨h0, -⟩
     · exact absurd (h3.2.symm.trans F.built) (by decide)
@@ -248,6 +250,27 @@ theorem entry_at118
         obtain ⟨r, hr, hq⟩ := hq
         exact ⟨r, by simpa [Scratches.regions, coldScratch] using hr, hq⟩ }
 
+/-- **The build's start in the real run**: each state at 118 that the run from `prove_execution`'s entry reaches (`At118At`) has `Entry`, `BuildRest` and `TABLES` built. The
+blocks that the caller keeps are the program's and `TABLES`' buffers. Those that the build and the trace's drop free are the run's and the lanes'. -/
+theorem entry_at118
+    (W : WarmBaseAt cold σ mx tb tlsOff (S + hF.P + 8) unit R buf cap T pool wp cell sc)
+    (P : PoolPlaced σ T pool wp cell sc mx.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem)
+    (hG : PoolGiven rt σ tb tlsOff bl mx sc cold)
+    (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hc : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
+    (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+    (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
+    (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
+    (hrun : RunKnownAt x.prog img steps e program ks)
+    (hspan : ∀ g buf cap L inputs, (argsOf e g program ks buf cap L inputs).run.span < 2 ^ 60)
+    (h1 : At118At cold rt Hw mx (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
+    (hstack : program.stacked.map ProverAsm.Model.Shim.kOf = (bytecodeWords x.prog).toArray) (hρ : ρ = x.rho)
+    (hlate : RegionsApart (proveImage.writable ++ proveImage.cells tb) (lateObjs mx)) :
+    ∃ a, Entry rt (S + 8) σ1 tb tlsOff x (reg mx .r8) img steps (bl ++ gPowBlocks m1.dmem) a m1 ∧
+      BuildRest (S + 8) σ1 tb tlsOff a m1 ∧ ProgramPowersAt σ1 m1.dmem ∧
+        ∀ b ∈ a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56), b ∈ ebl ++ kbl := by
+  obtain ⟨a, _, h2, h3, h4, h5, -⟩ := entry_args118 W P hpl hG hT hb hc hpath h hstk hL hM hC hrun hspan h1 hstack hρ hlate
+  exact ⟨a, h2, h3, h4, h5⟩
+
 /-- **The error exit at 112 from the state `d` at 69**: the stack of the layout that `layout_of` made from `d` is too large. It is the second case of `FrontErr`, for this `d`. -/
 structure ErrAt112 (H : HoldSet) (rt : Runtime) (S k : Nat) (σ : RtState) (mx d : MachineData) (st : MachineState) : Prop where
   pc : st.pc = Host.addrOf (k + 112)
@@ -291,9 +314,9 @@ inductive FromEntryOf (Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds) {Blo
   | layout (d : MachineData) (runs : Runs Host.exe ⟨mx, Host.addrOf k⟩ ⟨d, Host.addrOf (k + 69)⟩) (h69 : At69 mx d) (stop : LayoutStopOf Lc rt S k d st)
 
 /-- **Where the run from `prove_execution`'s entry `mx` ends**, for a property `Q` of the build's cuts:
-- `build`: a state with `Q`, for the build's start `m1` that this run reached at 118, with its arguments `a`;
+- `build`: a state with `Q`, for a start `m1` of the build at 118 that a run from `mx` reaches, with its arguments `a`;
 - `front`: an error before the build (`FrontErr`);
-- `layout`: a stop inside the call of `layout_of` that this run makes from its state `d` at 69 (`LayoutStopIn`): that call has not returned. -/
+- `layout`: a stop that a run from a state `d` at 69 reaches inside its call of `layout_of` (`LayoutStopIn`): on this way that call has not returned. -/
 inductive FromEntry {Block : Type} (cold : Option Nat) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (rt : Runtime) (S k : Nat) (σ : RtState)
     (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
     (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (bl ebl kbl : List HeapBlock) (ρ : Nat)
@@ -445,6 +468,7 @@ end
 
 end
 
+#guard_axioms entry_args118
 #guard_axioms entry_at118
 #guard_axioms from_entry
 #guard_axioms from_entry_causes
