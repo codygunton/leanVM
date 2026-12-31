@@ -17,8 +17,8 @@ Each is a contract's row (`Rows/Plain.lean`, C2.05): one stop `entry`, the place
 
 `duplex(out = RDI, fs = RSI)`, `observe(fs = RDI, x = RSI)`, `add_scalar(ps = RDI, x = RSI)`, `add_root(ps = RDI, root = RSI)`,
 `into_proof(out = RDI, ps = RSI)`. The sponge, the scalar and the `ProverState`'s `proof`, `openings`, heap are ghosts that the
-theorem quantifies; the row chooses them by reading memory (`fsOf`, the scalar's three words; `proverStateAtB`: not there
-yet).
+theorem quantifies; the row chooses them by reading memory (`fsOf`, the scalar's three words, the root's four words, `psOf`
+with `proverStateAtB`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -144,7 +144,9 @@ def c305 : Row where
     psCallPre "AddRootPre: PsCallPre" "rdi" ++ [
     rcAtP "AddRootPre",
     noGroundP "AddRootPre" "rdi",
-    needs "AddRootPre: BytesAt m.dmem ra (digestBytes root) (rsi, 32 bytes)" "digestAtB (the root's 32 bytes)"]
+    onStop "entry" "AddRootPre: BytesAt m.dmem ra (digestBytes root) (ra = rsi, root its four words)" ["rsi"] fun s ↦
+      let ra := reg64 s "rsi"
+      bytesB s ra (LeanVM.Protocol.KeccakHash.digestBytes #v[wordOf s ra 0, wordOf s ra 1, wordOf s ra 2, wordOf s ra 3])]
 
 /-- **C3.08.** `intoProof_spec`: the placement, `ReserveSpec rt S` and `FreeSpec rt S`, then `IntoProofSpec rt S`. -/
 def c308 : Row where
