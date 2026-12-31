@@ -55,7 +55,7 @@ theorem prove_run_ends_trace {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} 
     ∃ k, (∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l (t' k) ∧ RunOut md W Et Ep LayoutCause C₀ b tb off cd S k0 ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∨ Refused k := by
   have := I.cellEq
   subst this
-  refine entry_on_trace_or hp L I ht h0 hstart (fun _ h ↦ .inr h) (fun k h ↦ .inl ?_) fun r hr hs ↦ ?_
+  refine entry_on_start hp L I ht h0 hstart (fun _ h ↦ .inr h) (fun k h ↦ .inl ?_) fun r hr hs ↦ ?_
   · obtain ⟨l, hl⟩ := runs_steps (h0 ▸ ht.runs (Nat.zero_le k))
     exact ⟨_, hl, runOut_of_passes hl hv hex ⟨_, .cons_cons _ (List.sublist_append_right l _), .inl h⟩ B⟩
   · exact (run_of_started hasAlloc_cause (C₀ := C₀) hmd hW hEt hEp (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr hs).mono fun _ h ↦ later_end fun _ e ↦ .inl (e ▸ h)
