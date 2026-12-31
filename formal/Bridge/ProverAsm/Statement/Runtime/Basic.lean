@@ -205,6 +205,12 @@ address. -/
 def GotOffStack [Kraken.Labels] (m : MachineData) (S : Nat) : Prop :=
   ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ scratchRet m S (gotAddr l + BitVec.ofNat 64 i)
 
+/-- **The calling rule at a function's entry** (the x86-64 System V ABI): the direction flag is clear. The rule also says that RSP is `8` modulo `16` (the caller
+aligns the stack to 16 bytes, and the call pushes the return address), and a library function may use that. Today `CallRule` has only the flag; the alignment follows when all
+callers give it (`CallRule.sub`). The ABI also fixes the control bits of MXCSR, the x87 control word, and that the x87 unit is not in
+MMX mode; the machine has none of these registers, so no contract can say them. -/
+abbrev CallRule (m : MachineData) : Prop := m.df = false
+
 /-- A call into the runtime: the stack has `S` bytes below RSP, which with the return address are
 apart from the runtime's memory, the runtime's invariant holds for `σ`, the live blocks are apart
 from the runtime's memory and from each other, and mapped, and the runtime's GOT slots hold its

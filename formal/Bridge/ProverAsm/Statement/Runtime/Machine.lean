@@ -442,7 +442,7 @@ structure QuietOpen [Kraken.Labels] (exe : Executable) (rt : Runtime) (S T : Nat
     (∃ a : BitVec 64 × Nat, (a = (reg m .rdi, 8) ∨ ∃ i, 0 < i ∧ i < T ∧ WordAt st.data.dmem (onceAddr wp i) 4 0 ∧
         a = (parkerOf st.data.dmem wp i, 4)) ∧
       AtomicAt exe [a] st ∧ step1In exe (InRange a.1 a.2) (InRange a.1 a.2) st fun st' ↦ J st' ∧ μ st' < μ st) ∨
-    ∃ S', rt.budget ≤ S' ∧ S' ≤ S + drainFrame ∧ rspOf st.data = rspOf m ∧ st.pc = Kraken.label! "syscall" ∧ FutexWakePre S' st.data ∧ st.data.df = false ∧
+    ∃ S', rt.budget ≤ S' ∧ S' ≤ S + drainFrame ∧ rspOf st.data = rspOf m ∧ st.pc = Kraken.label! "syscall" ∧ FutexWakePre S' st.data ∧ CallRule st.data ∧
       ∀ st', RetOf (fun m m' ↦ NoEffectPost S' m m' ∧ m'.df = false) st.data st' → J st' ∧ μ st' < μ st
   last : ∀ st, J st → st.pc = Kraken.label! drainLabel → rspOf st.data = rspOf m → reg st.data .rdi = reg m .rdi → st.data.df = false ∧
     ∀ q, priv q ∨ InRange (rspOf m) 8 q ∨ InRange (reg m .rdi) 8 q → st.data.dmem.get? q = m.dmem.get? q

@@ -8,9 +8,8 @@ public import Bridge.ProverAsm.Statement.Runtime.Basic
 The prover calls these C functions through their global offset table (GOT) slots (`callq
 *memcpy@GOTPCREL(%rip)`, `GotAt` in `Elf/X64/Spec/Got.lean`) or their procedure linkage table
 entries. Each contract is a `Spec` at the function's label, with a stack budget of `S` bytes below
-RSP that the function may overwrite (`UpToScratch`). `memcpy`, `memmove`, `memset`, the futex wake
-and `__tls_get_addr` take and leave the direction flag clear (`m.df = false`), as the System V ABI
-requires at a call and a return:
+RSP that the function may overwrite (`UpToScratch`). All but `bcmp` and `log10` are entered by the calling rule (`CallRule`)
+and say that they leave the direction flag clear:
 
 - `memcpy`, `memset`: the signature verifiers' contracts (`MemcpyPre`, `MemcpyPost`, `MemsetPre`,
   `MemsetPost` of `Elf/X64/Spec/Mem.lean`), with the scratch stack.
@@ -27,7 +26,7 @@ requires at a call and a return:
   through its GOT slot when the slot is not null, as in the pinned link.
 
 None of them says anything about the vector registers beyond what its postcondition states, so a
-call keeps none, and the others say nothing about the direction flag.
+call keeps none.
 -/
 
 namespace ProverAsm.Runtime
@@ -38,12 +37,12 @@ open NativeRustcX64
 
 /-- `memcpy`'s contract with the scratch stack. -/
 def MemcpySpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ m.df = false)
+  Spec (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ CallRule m)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
 
 /-- `memset`'s contract with the scratch stack. -/
 def MemsetSpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "memset") (fun m ↦ MemsetPre m ∧ StackOk m S ∧ m.df = false)
+  Spec (Kraken.label! "memset") (fun m ↦ MemsetPre m ∧ StackOk m S ∧ CallRule m)
     (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false)
 
 /-- `memmove(dest, src, n)`'s precondition (RDI, RSI, RDX): the stack, the two byte strings data
@@ -63,7 +62,7 @@ def MemmovePost (m m' : MachineData) : Prop :=
 
 /-- `memmove`'s contract with the scratch stack. -/
 def MemmoveSpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "memmove") (fun m ↦ MemmovePre S m ∧ m.df = false)
+  Spec (Kraken.label! "memmove") (fun m ↦ MemmovePre S m ∧ CallRule m)
     (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false)
 
 /-- `bcmp(a, b, n)`'s precondition (RDI, RSI, RDX): the stack, and the two byte strings data memory
@@ -97,7 +96,7 @@ def NoEffectPost (S : Nat) (m m' : MachineData) : Prop :=
 
 /-- `syscall`'s contract on a futex wake. -/
 def FutexWakeSpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "syscall") (fun m ↦ FutexWakePre S m ∧ m.df = false)
+  Spec (Kraken.label! "syscall") (fun m ↦ FutexWakePre S m ∧ CallRule m)
     (fun m m' ↦ NoEffectPost S m m' ∧ m'.df = false)
 
 /-- `__tls_get_addr`'s contract on a thread whose block of thread-local storage is at `tb`: RDI
@@ -108,7 +107,7 @@ live blocks are unchanged, and never in the hole (`HoleKept`). -/
 def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
   ∀ σ, Spec (Kraken.label! "__tls_get_addr")
     (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
-      m.df = false)
+      CallRule m)
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧
       HoleKept m m') ∧ m'.df = false)
@@ -126,7 +125,7 @@ stack. The record is the runtime's (`σ'.own`), never a block handed to the prog
 blocks are unchanged, and the hole is left alone (`HoleKept`), as for `__tls_get_addr`. EAX (`0`,
 or an error that `register` ignores) is not stated. -/
 def CxaThreadAtexitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ m.df = false)
+  ∀ σ, Spec (Kraken.label! "__cxa_thread_atexit_impl") (fun m ↦ RtPre rt S σ m ∧ CallRule m)
     (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       HoleKept m m') ∧ m'.df = false)
 

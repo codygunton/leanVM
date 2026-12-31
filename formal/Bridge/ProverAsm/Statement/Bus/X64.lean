@@ -287,7 +287,7 @@ holding `memcpy`'s address, apart from the stack and both slices (`GotAt`); the 
 Rust bounds a slice by `isize::MAX` bytes (the code's tail starts at `|cur| / 4` masked to 57 bits); the direction
 flag clear. -/
 def ProductsIntoPre [Kraken.Labels] (S : Nat) (cur : List E) (m : MachineData) : Prop :=
-  m.df = false ∧ StackOk m S ∧ RodataPre S productsIntoRodata
+  CallRule m ∧ StackOk m S ∧ RodataPre S productsIntoRodata
     [(reg m .rdi, 24 * cur.length), (reg m .rdx, 24 * (cur.length / 4))] m ∧
     (reg m .rsi).toNat = cur.length ∧ EsAt m.dmem (reg m .rdi) cur ∧
     (reg m .rcx).toNat = cur.length / 4 ∧ Mapped m.dmem (reg m .rdx) (24 * (cur.length / 4)) ∧

@@ -10,8 +10,8 @@ The pinned prover links the C library's allocator. Rust's allocation entries (`_
 `__rust_dealloc` (a call of `free`) and most calls of `__rust_alloc` (a call of `malloc`). So the
 contracts this module assumes are the C library's, at the labels its code calls: `malloc`,
 `calloc`, `realloc`, `posix_memalign` and `free`. Each is stated for every runtime state `σ`
-(`Runtime/Basic.lean`): the memory the runtime owns and the live heap blocks. Each takes and leaves
-the direction flag clear (`m.df = false`), as the System V ABI requires at a call and a return.
+(`Runtime/Basic.lean`): the memory the runtime owns and the live heap blocks. Each is
+entered by the calling rule (`CallRule`) and leaves the direction flag clear.
 
 - An allocation can fail: it returns a null pointer (or a nonzero error code, for
   `posix_memalign`), the live blocks are unchanged, and the caller keeps its memory. The prover
@@ -73,7 +73,7 @@ def Allocated [Kraken.Labels] (rt : Runtime) (S : Nat) (σ σ' : RtState) (m m' 
 /-- `malloc(n)` (RDI) of `n > 0` bytes. -/
 def MallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "malloc")
-    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
+    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false)
 
@@ -87,7 +87,7 @@ def CallocPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m m' : M
 /-- `calloc(k, n)` (RDI, RSI) of `k * n > 0` bytes. -/
 def CallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "calloc")
-    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ m.df = false)
+    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m)
     (fun m m' ↦ CallocPost rt S σ m m' ∧ m'.df = false)
 
 /-- `realloc(p, n)` (RDI, RSI) of the live block of `n0` bytes at `p`, data memory that does not
@@ -100,7 +100,7 @@ def ReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ n0, Spec (Kraken.label! "realloc")
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, n0) ∈ σ.live ∧ Mapped m.dmem (reg m .rdi) n0 ∧
       NoWrap (reg m .rdi) n0 ∧ (∀ i < n0, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
-      0 < (reg m .rsi).toNat ∧ m.df = false)
+      0 < (reg m .rsi).toNat ∧ CallRule m)
     (fun m m' ↦ let p := reg m .rdi; let n := (reg m .rsi).toNat; let q := reg m' .rax
       (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
         (q ≠ 0 ∧ RtPostRel rt S σ σ' (InRange p n0) (InRange p n0) m m' ∧ Handed S σ σ' (InRange p n0) m m' q n ∧
@@ -130,7 +130,7 @@ def PosixMemalignPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (m
 
 def PosixMemalignSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! "posix_memalign")
-    (fun m ↦ PosixMemalignPre rt S σ m ∧ m.df = false)
+    (fun m ↦ PosixMemalignPre rt S σ m ∧ CallRule m)
     (fun m m' ↦ PosixMemalignPost rt S σ m m' ∧ m'.df = false)
 
 /-- `free(p)`'s precondition (RDI): a null pointer, or the live block of `n` bytes at `p`, data
@@ -153,7 +153,7 @@ def FreePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (n : Nat) (
 /-- `free(p)` (RDI) of a null pointer, or of the live block of `n` bytes at `p`, which the runtime
 takes back. -/
 def FreeSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ n, Spec (Kraken.label! "free") (fun m ↦ FreePre rt S σ n m ∧ m.df = false)
+  ∀ σ n, Spec (Kraken.label! "free") (fun m ↦ FreePre rt S σ n m ∧ CallRule m)
     (fun m m' ↦ FreePost rt S σ n m m' ∧ m'.df = false)
 
 /-- `__rust_alloc`'s label in the pinned prover. -/
@@ -173,7 +173,7 @@ failure or a live block of `size` bytes aligned to `align`. The direction flag i
 and at the return, as the System V ABI requires and the C library's contracts take it. -/
 def RustAllocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! rustAllocLabel)
-    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
+    (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ CallRule m)
     (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
 
@@ -186,7 +186,7 @@ for any power of two. -/
 def RustAllocZeroedSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! rustAllocZeroedLabel)
     (fun m ↦ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧
-      ((reg m .rsi).toNat ≤ (reg m .rdi).toNat → (reg m .rsi).toNat ≤ 16) ∧ m.df = false)
+      ((reg m .rsi).toNat ≤ (reg m .rdi).toNat → (reg m .rsi).toNat ≤ 16) ∧ CallRule m)
     (fun m m' ↦ let n := (reg m .rdi).toNat; let p := reg m' .rax
       (∃ σ', Allocated rt S σ σ' m m' p n (fun p ↦ p.toNat % (reg m .rsi).toNat = 0) ∧
         (p ≠ 0 → BytesAt m'.dmem p (List.replicate n 0))) ∧ m'.df = false)
@@ -200,7 +200,7 @@ def RustReallocSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
     (fun m ↦ RtPre rt S σ m ∧ (reg m .rdi, (reg m .rsi).toNat) ∈ σ.live ∧
       Mapped m.dmem (reg m .rdi) (reg m .rsi).toNat ∧ NoWrap (reg m .rdi) (reg m .rsi).toNat ∧
       (∀ i < (reg m .rsi).toNat, ¬ scratchRet m S (reg m .rdi + BitVec.ofNat 64 i)) ∧
-      0 < (reg m .rcx).toNat ∧ PowTwo (reg m .rdx).toNat ∧ m.df = false)
+      0 < (reg m .rcx).toNat ∧ PowTwo (reg m .rdx).toNat ∧ CallRule m)
     (fun m m' ↦ let p := reg m .rdi; let n0 := (reg m .rsi).toNat; let n := (reg m .rcx).toNat
       let q := reg m' .rax
       (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨

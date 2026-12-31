@@ -619,18 +619,18 @@ def MemCallIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : 
     (post : MachineState → Prop) : Prop :=
   let m := st.data
   let n := (reg m .rdx).toNat
-  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "memcpy" ∧ MemcpyPre m ∧ StackOk m S ∧ m.df = false ∧
+  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "memcpy" ∧ MemcpyPre m ∧ StackOk m S ∧ CallRule m ∧
     (∀ q, InRange (reg m .rsi) n q ∨ scratchRet m S q → Rd q) ∧
     (∀ q, InRange (reg m .rdi) n q ∨ scratch m S q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) m st' → post st') ∨
-  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "memmove" ∧ MemmovePre S m ∧ m.df = false ∧
+  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "memmove" ∧ MemmovePre S m ∧ CallRule m ∧
     (∀ q, InRange (reg m .rsi) n q ∨ scratchRet m S q → Rd q) ∧
     (∀ q, InRange (reg m .rdi) n q ∨ scratch m S q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false) m st' → post st') ∨
-  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "memset" ∧ MemsetPre m ∧ StackOk m S ∧ m.df = false ∧
+  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "memset" ∧ MemsetPre m ∧ StackOk m S ∧ CallRule m ∧
     (∀ q, scratchRet m S q → Rd q) ∧ (∀ q, InRange (reg m .rdi) n q ∨ scratch m S q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) m st' → post st') ∨
-  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "bcmp" ∧ BcmpPre S m ∧ m.df = false ∧
+  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "bcmp" ∧ BcmpPre S m ∧ CallRule m ∧
     (∀ q, InRange (reg m .rdi) n q ∨ InRange (reg m .rsi) n q ∨ scratchRet m S q → Rd q) ∧
     (∀ q, scratch m S q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ BcmpPost S m m' ∧ m'.df = false) m st' → post st')
@@ -643,7 +643,7 @@ def CallocIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : M
     (post : MachineState → Prop) : Prop :=
   let m := st.data
   ∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "calloc" ∧ RtPre rt S σ m ∧
-   0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ m.df = false ∧
+   0 < (reg m .rdi).toNat * (reg m .rsi).toNat ∧ CallRule m ∧
    (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
    ∀ st', RetOf (fun m m' ↦ CallocPost rt S σ m m' ∧ m'.df = false) m st' → post st'
 
@@ -761,20 +761,20 @@ def RtCallIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 
     (st : MachineState) (post : MachineState → Prop) : Prop :=
   let m := st.data
   (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__tls_get_addr@PLT" ∧ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧
-    NoWrap (reg m .rdi) 16 ∧ m.df = false ∧
+    NoWrap (reg m .rdi) 16 ∧ CallRule m ∧
     (∀ q, scratchRet m S q ∨ InRange (reg m .rdi) 16 q → Rd q) ∧
     (∀ q, scratchRet m S q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
       m'.df = false) m st' → post st') ∨
-  (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__cxa_thread_atexit_impl" ∧ RtPre rt S σ m ∧ m.df = false ∧
+  (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__cxa_thread_atexit_impl" ∧ RtPre rt S σ m ∧ CallRule m ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       HoleKept m m') ∧ m'.df = false) m st' → post st') ∨
-  (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "posix_memalign" ∧ PosixMemalignPre rt S σ m ∧ m.df = false ∧
+  (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "posix_memalign" ∧ PosixMemalignPre rt S σ m ∧ CallRule m ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧ (∀ q, InRange (reg m .rdi) 8 q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ PosixMemalignPost rt S σ m m' ∧ m'.df = false) m st' → post st') ∨
-  (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "malloc" ∧ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false ∧
+  (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "malloc" ∧ RtPre rt S σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ (∃ σ', Allocated rt S σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (MallocAligned (reg m .rdi).toNat)) ∧ m'.df = false) m st' → post st') ∨
@@ -786,7 +786,7 @@ not the claim's. -/
 def FreeIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : (BitVec 64 → Prop) → MachineState → Prop) : Prop :=
   let m := st.data
-  ∃ S σ n, rt.Takes S σ ∧ st.pc = Kraken.label! "free" ∧ FreePre rt S σ n m ∧ m.df = false ∧
+  ∃ S σ n, rt.Takes S σ ∧ st.pc = Kraken.label! "free" ∧ FreePre rt S σ n m ∧ CallRule m ∧
     (∀ q, scratchRet m S q ∨ (reg m .rdi ≠ 0 ∧ InRange (reg m .rdi) n q) → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ FreePost rt S σ n m m' ∧ m'.df = false) m st' →
       post (fun q ↦ reg m .rdi ≠ 0 ∧ InRange (reg m .rdi) n q) st'
@@ -798,7 +798,7 @@ def ReallocIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : 
     (post : (BitVec 64 → Prop) → MachineState → Prop) : Prop :=
   let m := st.data; let p := reg m .rdi; let n := (reg m .rsi).toNat
   ∃ S σ n0, rt.Takes S σ ∧ st.pc = Kraken.label! "realloc" ∧ RtPre rt S σ m ∧ (p, n0) ∈ σ.live ∧ Mapped m.dmem p n0 ∧
-    NoWrap p n0 ∧ (∀ i < n0, ¬ scratchRet m S (p + BitVec.ofNat 64 i)) ∧ 0 < n ∧ m.df = false ∧
+    NoWrap p n0 ∧ (∀ i < n0, ¬ scratchRet m S (p + BitVec.ofNat 64 i)) ∧ 0 < n ∧ CallRule m ∧
     (∀ q, scratchRet m S q ∨ InRange p n0 q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ let q := reg m' .rax
       (∃ σ', ((q = 0 ∧ RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live) ∨
