@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverX64V3Clmul.Shim.StartK.FromUtf8
 public import ProverAsm.Runtime.X64.Topology.HashSet.RehashEnd
 public import ProverAsm.Runtime.X64.Topology.PerfCores.IoKit
@@ -218,15 +219,15 @@ theorem Cr.utf8 (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (he : Ent rt S σ0 t
     rw [hlen] at f2
     exact ⟨hw 1 _ (by decide) f1, hw 2 _ (by decide) f2⟩
 
-/-- **`bcmp`** of two readable ranges. The direction flag through it is the host's (`DfKept`). -/
-theorem Cr.bcmpAny (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (he : Ent rt S σ0 tb m0) (hdf : DfKept) (hb : BcmpSpec S')
+/-- **`bcmp`** of two readable ranges. The direction flag is clear at both ends. -/
+theorem Cr.bcmpAny (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (he : Ent rt S σ0 tb m0) (hb : BcmpSpecDf S')
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! "bcmp" ∧ retOf st.data = Host.addrOf (k + j))
     (hdi : Rd st.data.dmem (reg st.data .rdi) (reg st.data .rdx).toNat)
     (hsi : Rd st.data.dmem (reg st.data .rsi) (reg st.data .rdx).toNat) (hks : keptOk ex = true) :
     Eventually (step1 Host.exe) (fun st' ↦ Back rt S k σ0 tb R m0 ex j L st' ∧
       ∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) st := by
   have hcp := h.callPre he hS
-  refine ((Spec.apply hb hpc.1 ⟨hcp.1.1, hdi.1, hsi.1, hdi.2, hsi.2⟩).dfKept hdf).mono
+  refine (hb.call_keeps hpc.1 ⟨hcp.1.1, hdi.1, hsi.1, hdi.2, hsi.2⟩ h.fr.df).mono
     fun st' ⟨⟨h1, h2, _, h3, h4⟩, h5⟩ ↦ ⟨⟨h1.trans hpc.2, σ, h.call he hS (eff_scratch hcp ⟨h3, h4⟩ (h5.trans h.fr.df))
         h2
       (L' := L) (.refl _) (fun _ h ↦ h.elim) (fun _ h ↦ h) hks fun _ _ _ _ h ↦ h⟩, h4.1⟩
