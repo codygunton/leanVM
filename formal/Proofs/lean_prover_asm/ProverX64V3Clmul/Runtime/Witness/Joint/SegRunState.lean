@@ -32,7 +32,6 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial (CallLib LaunchLib LoopBy ShortB
 open ProverX64V3Clmul.Execute.WalkMem (fixedKit rowsHeld)
 open ProverX64V3Clmul.DispKit (Trace trace_exists)
 
-attribute [-instance] ProverAsm.Witness.Commit.labels
 attribute [local instance high] instLabelsOfHost
 attribute [local instance] shimShape
 

@@ -24,7 +24,6 @@ open ProverAsm.Model.End.Repr (shimShape)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (joinStop_ok)
 
-attribute [-instance] ProverAsm.Witness.Commit.labels
 attribute [local instance high] instLabelsOfHost
 
 section
