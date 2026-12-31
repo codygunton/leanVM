@@ -112,7 +112,7 @@ theorem call_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A :
     (hspec : ∀ σ m, Pc σ m → Eventually (step1 Host.exe) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc σ m st.data) ∨ AtStop st) ⟨m, Kraken.Labels.label! l⟩)
     (hPc : ∀ σ L, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L → Q σ L g st.data →
-      RtPre rt Sr σ st1.data → st1.data.df = false → Pc σ st1.data)
+      RtPre rt Sr σ st1.data → ProverAsm.Runtime.CallRule st1.data → Pc σ st1.data)
     {G : RtState → BitVec 64 → Prop}
     (hQ : ∀ σ L d2, StateB rt σ0 m0 a σ L st1.data → RegOk σ0 S m0 A entryB g L → Q σ L g st.data →
       Qc σ st1.data d2 → ∃ σ', RtPost rt Sr σ σ' (G σ) st1.data d2 ∧ KeepsLive σ σ' ∧
@@ -148,7 +148,8 @@ theorem call_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {A :
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
   have hpre := callee_rtPre h.toBalanceEntry hSr hrsp1 hs1.2.1 hs1.1
   have he : callEntry (A.envAt k g st.data) lf.stop = some (Kraken.Labels.label! l) := by rw [hstop]; rfl
-  refine Balance.At2.callStep (Stp := AtStop) hA hok hl he (hspec σ) (hPc σ L hs1 hreg hq hpre (hm.df.trans hdf))
+  refine Balance.At2.callStep (Stp := AtStop) hA hok hl he (hspec σ) (hPc σ L hs1 hreg hq hpre
+    (ProverAsm.Runtime.CallRule.of_sub h.toBalanceEntry.align hrsp1 (by decide) (hm.df.trans hdf)))
     (Rc := fun q => σ.own q ∨ scratch st1.data Sr q ∨ (G σ q ∧ ¬InLim (A.envAt k g st.data) c.clim q) ∨
       (st1.data.dmem.get? q).isNone)
     (H' := Hp σ0 m0) (P' := BaseB rt S σ0 m0 a c.B Q') (fun _ _ h => .inl h) fun st2 hq2 => ?_

@@ -225,7 +225,7 @@ theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : 
   have hpos : c.B.rs.all (0 < ·.2) = true := by rw [hrs, rsF_eq]; decide
   have hborn : (List.range' 7 (c.B.rs.length - 7)).all c.B.born.contains = true := by rw [hlenB]; rfl
   refine call_stepB h hSr hA hrsA hlabA hok hl hstop hp7 hcp (by rw [hcl]; rfl) hrs hpos hborn hbd
-    (Pc := fun _ m => MemcpyPre m ∧ StackOk m Sr ∧ m.df = false)
+    (Pc := fun _ m => MemcpyPre m ∧ StackOk m Sr ∧ ProverAsm.Runtime.DataRule rt (ProverAsm.Runtime.CopyMem Sr m) m)
     (Qc := fun _ m m' => UpToScratch Sr MemcpyPost m m' ∧ m'.df = false)
     (fun _ m hp => (hcpy m hp).mono fun _ h => .inl h) ?_
     (G := fun _ q => InRange (g jd) (g jn).toNat q) ?_ ?_ ?_
@@ -243,7 +243,15 @@ theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : 
       (Nat.le_refl _)).1 _ (List.mem_singleton_self _)).1.2
     have hS1 := hpre.1.1
     dsimp only at hoff
-    refine ⟨⟨LibcWitness.stackOk_zero hpre.1, fun j hj => ?_, fun j hj => ?_, ?_, ?_, ?_, ?_⟩, hpre.1, hdf⟩
+    -- The library's fixed bytes are the runtime's at `σ`: not the destination's, a block's, nor the callee's stack.
+    have hrule : ProverAsm.Runtime.DataRule rt (ProverAsm.Runtime.CopyMem Sr st1.data) st1.data :=
+      ProverAsm.Runtime.DataRule.of_inv hdf hpre.2.1 fun q hq => hq.elim
+        (fun hq => by
+          rw [hrdi, hrdx] at hq
+          obtain ⟨j, hj, rfl⟩ := ProverAsm.Commit.X64.InRange.exists hq
+          exact (blk_byte hB1 (InL.byte ⟨_, hmem, Nat.le_refl _, Nat.le_refl _⟩ hnw hj)).2.1)
+        (hpre.2.2.2.1 q)
+    refine ⟨⟨LibcWitness.stackOk_zero hpre.1, fun j hj => ?_, fun j hj => ?_, ?_, ?_, ?_, ?_⟩, hpre.1, hrule⟩
     · rw [hrdx] at hj
       rw [hrdi]
       exact (blk_byte hB1 (InL.byte ⟨_, hmem, Nat.le_refl _, Nat.le_refl _⟩ hnw hj)).2.2
