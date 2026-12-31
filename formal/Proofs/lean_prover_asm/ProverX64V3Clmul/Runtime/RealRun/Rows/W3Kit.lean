@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.PoolKit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import Bridge.ProverX64V3Clmul.Code.Witness.LayoutLayoutOf

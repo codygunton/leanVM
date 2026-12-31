@@ -42,7 +42,7 @@ def w3C701 : Row := Row.gid {
   premises := [
     placedPremise "Placed" layoutOfCode,
     codeAt (symOf layoutOfCode) "entry",
-    keyed (rtPreAt "entry" "") "pre.LayoutOfPre.RtPre",
+    rtPrePremise "pre.LayoutOfPre.RtPre" "entry" 2048,
     keyed (mappedAt "entry" "" "rdi" 208) "pre.LayoutOfPre.Mapped",
     .notChecked "pre.LayoutOfPre.toNat" "the ghost logBc is read from register rsi: it has no value to compare with",
     .notChecked "pre.LayoutOfPre.toNat#2" "the ghost logMem is read from register rdx: it has no value to compare with",
@@ -180,7 +180,7 @@ def w3C702 : Row := Row.gid {
     .notChecked "liveIn" "needs liveInB: liveIn m",
     keyed (dfAt "build" "") "df",
     keyed (rspModAt "build" "" 16 0) "eq_hMod",
-    keyed (rtPreAt "build" "") "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack",
+    rtPrePremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "build" 2048,
     .notChecked "RtPre.Inv" "a free predicate",
     .notChecked "FragmentFrame.le" "needs a check of this clause: 8 ≤ (rspOf m).toNat",
     .notChecked "FragmentFrame.NoWrap" "needs ksAtB: NoWrap (rspOf m) frameBytes",

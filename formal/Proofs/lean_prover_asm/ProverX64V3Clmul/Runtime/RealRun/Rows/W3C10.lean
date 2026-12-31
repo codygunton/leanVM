@@ -56,7 +56,7 @@ def w3C1001 : Row := Row.gid {
   stops := [entryStop pcsOpenCode]
   premises := [
     codeAt (symOf pcsOpenCode) "entry",
-    keyed (rtPreAt "entry" "") "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack",
+    rtPrePremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "entry" 2048,
     .notChecked "RtPre.Inv" "a free predicate",
     .notChecked "StateBuffers" "needs proverStateAtB: StateBuffers σ m ps sp proof openings",
     .notChecked "length" "needs the ghosts' values (read by their At-checks): ring.slices.length = 64",
@@ -112,12 +112,9 @@ def w3C1002 : Row := Row.gid {
   stops := [atD "call" proveCode (callIdx proveCode pcsOpenSym 0)]
   premises := [
     codeAt (symOf proveCode) "call",
-    keyed (rtPreAt "call" "") "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack",
+    rtPrePremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "call" 2048,
     .notChecked "RtPre.Inv" "a free predicate",
-    .notChecked "PoolReady.PoolReadyCore" "needs poolReadyB: PoolReadyCore σ threads pool wp cell sc m.dmem",
-    .notChecked "PoolReady.CellsGot" "needs the ghosts' values (read by their At-checks): CellsGot threads sc.tbs sc.off",
-    .notChecked "PoolReady.LateOff" "needs the ghosts' values (read by their At-checks): LateOff σ pool wp threads sc.tbs cell",
-    .notChecked "PoolReady.forall" "needs a check of this clause: 2 ≤ threads → ¬LateMem σ threads sc.tbs (sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧ (∀ (i : ℕ), 0 < i → i < thr…",
+    poolReadyPremise "PoolReady" "call",
     .notChecked "reg" "the ghost a.ps is read from register rdi: it has no value to compare with",
     .notChecked "reg#2" "the ghost commitData is read from register rsi: it has no value to compare with",
     .notChecked "reg#3" "the ghost commitStackVec is read from register rdx: it has no value to compare with",
@@ -208,7 +205,7 @@ def w3C1003 : Row := Row.gid {
     .notChecked "ProverStateAt.NoWrap" "needs the ghosts' values (read by their At-checks): NoWrap a.psBufs.openings.1 (24 * a.openings.length)",
     .notChecked "ProverStateAt.length" "needs the ghosts' values (read by their At-checks): a.psBufs.each.length = a.openings.length",
     .notChecked "ProverStateAt.forall" "needs vecAtB: ∀ (i : ℕ) (h : i < a.openings.length) (h' : i < a.psBufs.each.length), VecBytesAt m.dmem (off a.psBufs.open…",
-    keyed (rtPreAt "ring" "") "RingPre.RtPre",
+    rtPrePremise "RingPre.RtPre" "ring" 2048,
     keyed (rspModAt "ring" "" 16 0) "RingPre.eq_hMod",
     keyed (dfAt "ring" "") "RingPre.df",
     .notChecked "RingPre.RcAt" "needs rcAtB: RcAt m.dmem",
@@ -314,8 +311,8 @@ def w3C1005 : Row := Row.gid {
   stops := [atBlock "b122" 122]
   premises := [
     codeAt (symOf recCode) "b122",
-    keyed (rtPreAt "b122" "") "FragmentPre.RtPre",
-    .notChecked "FragmentPre.PoolReady" "needs poolReadyB: PoolReady σ threads pool wp cell sc m.dmem",
+    rtPrePremise "FragmentPre.RtPre" "b122" 2048,
+    poolReadyPremise "FragmentPre.PoolReady" "b122",
     keyed (rspModAt "b122" "" 16 0) "FragmentPre.eq_hMod",
     keyed (dfAt "b122" "") "FragmentPre.df",
     .notChecked "FragmentPre.CalleesPre" "needs calleesPreB: CalleesPre S σ threads pool wp tb cell openTables (loc.regions bufs m ++ loc.frame m ++ sc.regions threads) m",
@@ -392,8 +389,8 @@ def w3C1005Six : Row := Row.gid {
   stops := [atBlock "b108" 108]
   premises := [
     codeAt (symOf recCode) "b108",
-    keyed (rtPreAt "b108" "") "FragmentPre.RtPre",
-    .notChecked "FragmentPre.PoolReady" "needs poolReadyB: PoolReady σ threads pool wp cell sc m.dmem",
+    rtPrePremise "FragmentPre.RtPre" "b108" 2048,
+    poolReadyPremise "FragmentPre.PoolReady" "b108",
     keyed (rspModAt "b108" "" 16 0) "FragmentPre.eq_hMod",
     keyed (dfAt "b108" "") "FragmentPre.df",
     .notChecked "FragmentPre.CalleesPre" "needs calleesPreB: CalleesPre S σ threads pool wp tb cell openTables (loc.regions bufs m ++ loc.frame m ++ sc.regions threads) m",
@@ -481,7 +478,7 @@ def w3C1006 : Row := Row.gid {
   premises := [
     codeAt (symOf recCode) "b343",
     codeAt (symOf foldLsbCode) "entry",
-    keyed (rtPreAt "entry" "") "c1:pre.RtPre.StackOk & c1:pre.RtPre.LiveApart & c1:pre.RtPre.forall & c1:pre.RtPre.GotSlots & c1:pre.RtPre.GotOffStack",
+    rtPrePremise "c1:pre.RtPre.StackOk & c1:pre.RtPre.LiveApart & c1:pre.RtPre.forall & c1:pre.RtPre.GotSlots & c1:pre.RtPre.GotOffStack" "entry" 2048,
     .notChecked "c1:pre.RtPre.Inv" "a free predicate",
     keyed (dfAt "entry" "") "c1:pre.df",
     keyed (rspModAt "entry" "" 16 8) "c1:pre.eq_hMod",
@@ -494,7 +491,7 @@ def w3C1006 : Row := Row.gid {
     keyed (mappedAt "entry" "" "rdi" 24) "c1:pre.Mapped",
     .notChecked "c1:pre.Regions.forall" "needs regionsB: ∀ r ∈ [(reg m rdi, 24), (reg m rsi, 24 * xs.length), (reg m rcx, 24)], OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬…",
     .notChecked "c1:pre.Regions.Pairwise" "needs regionsB: Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2) [(reg m rdi, 24), (reg m rsi, 24 * xs.length), (reg m rcx, 24)]",
-    keyed (rtPreAt "b343" "") "c2:RtPre.StackOk & c2:RtPre.LiveApart & c2:RtPre.forall & c2:RtPre.GotSlots & c2:RtPre.GotOffStack",
+    rtPrePremise "c2:RtPre.StackOk & c2:RtPre.LiveApart & c2:RtPre.forall & c2:RtPre.GotSlots & c2:RtPre.GotOffStack" "b343" 2048,
     .notChecked "c2:RtPre.Inv" "a free predicate",
     .notChecked "c2:StateBuffers" "needs proverStateAtB: StateBuffers σ m ps sp proof openings",
     .notChecked "c2:CutTreeAt.VecAt" "needs vecAtB: VecAt m.dmem oldTree oldNodes (cutNodes oldHeight oldCut oldWord).length",
@@ -555,7 +552,7 @@ def w3C1006Later : Row := Row.gid {
   premises := [
     codeAt (symOf recCode) "b339",
     codeAt (symOf foldLsbCode) "entry",
-    keyed (rtPreAt "entry" "") "c1:pre.RtPre.StackOk & c1:pre.RtPre.LiveApart & c1:pre.RtPre.forall & c1:pre.RtPre.GotSlots & c1:pre.RtPre.GotOffStack",
+    rtPrePremise "c1:pre.RtPre.StackOk & c1:pre.RtPre.LiveApart & c1:pre.RtPre.forall & c1:pre.RtPre.GotSlots & c1:pre.RtPre.GotOffStack" "entry" 2048,
     .notChecked "c1:pre.RtPre.Inv" "a free predicate",
     keyed (dfAt "entry" "") "c1:pre.df",
     keyed (rspModAt "entry" "" 16 8) "c1:pre.eq_hMod",
@@ -568,7 +565,7 @@ def w3C1006Later : Row := Row.gid {
     keyed (mappedAt "entry" "" "rdi" 24) "c1:pre.Mapped",
     .notChecked "c1:pre.Regions.forall" "needs regionsB: ∀ r ∈ [(reg m rdi, 24), (reg m rsi, 24 * xs.length), (reg m rcx, 24)], OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬…",
     .notChecked "c1:pre.Regions.Pairwise" "needs regionsB: Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2) [(reg m rdi, 24), (reg m rsi, 24 * xs.length), (reg m rcx, 24)]",
-    keyed (rtPreAt "b339" "") "c2:RtPre.StackOk & c2:RtPre.LiveApart & c2:RtPre.forall & c2:RtPre.GotSlots & c2:RtPre.GotOffStack",
+    rtPrePremise "c2:RtPre.StackOk & c2:RtPre.LiveApart & c2:RtPre.forall & c2:RtPre.GotSlots & c2:RtPre.GotOffStack" "b339" 2048,
     .notChecked "c2:RtPre.Inv" "a free predicate",
     .notChecked "c2:StateBuffers" "needs proverStateAtB: StateBuffers σ m ps sp proof openings",
     .notChecked "c2:CutTreeAt.VecAt" "needs vecAtB: VecAt m.dmem oldTree oldNodes (cutNodes oldHeight oldCut oldWord).length",
@@ -616,7 +613,7 @@ def w3C1007 : Row := Row.gid {
   stops := [atD "grind" recCode (callIdx recCode grindSym 0)]
   premises := [
     codeAt (symOf recCode) "grind",
-    keyed (rtPreAt "grind" "") "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack",
+    rtPrePremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "grind" 2048,
     .notChecked "RtPre.Inv" "a free predicate",
     .notChecked "StateBuffers" "needs proverStateAtB: StateBuffers σ m ps sp proof openings",
     .notChecked "reg" "the ghost ps is read from register rdi: it has no value to compare with",
@@ -660,7 +657,7 @@ def w3C1007Terminal : Row := Row.gid {
   stops := [atD "grind" recCode (callIdx recCode grindSym 1)]
   premises := [
     codeAt (symOf recCode) "grind",
-    keyed (rtPreAt "grind" "") "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack",
+    rtPrePremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "grind" 2048,
     .notChecked "RtPre.Inv" "a free predicate",
     .notChecked "StateBuffers" "needs proverStateAtB: StateBuffers σ m ps sp proof openings",
     .notChecked "reg" "the ghost ps is read from register rdi: it has no value to compare with",
@@ -700,7 +697,7 @@ def w3C1008 : Row := Row.gid {
   stops := [atD "powers" recCode (callIdx recCode queryPowersSym 0 + 1)]
   premises := [
     codeAt (symOf recCode) "powers",
-    keyed (rtPreAt "powers" "") "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack",
+    rtPrePremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "powers" 2048,
     .notChecked "RtPre.Inv" "a free predicate",
     .notChecked "StateBuffers" "needs proverStateAtB: StateBuffers σ m a.ps a.sponge a.proof a.openings",
     .notChecked "toNat" "needs a check of this clause: a.ps.toNat = wordOf m.dmem (off (rspOf m) 7824) 8",
@@ -753,7 +750,7 @@ def w3C1009 : Row := Row.gid {
   stops := [atD "open" recCode (callIdx recCode ligeroOpenSym 0)]
   premises := [
     codeAt (symOf recCode) "open",
-    keyed (rtPreAt "open" "") "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack",
+    rtPrePremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "open" 2048,
     .notChecked "RtPre.Inv" "a free predicate",
     .notChecked "ExtBacking.lt" "needs a check of this clause: wordOf m.dmem codeword 8 < 2",
     .notChecked "ExtBacking.CodewordAt" "needs extBackingB: CodewordAt m.dmem codeword (cols + rate) rate (3 * 2 ^ k) (fun c => map (fun x => wordAt p (x * (3 * 2 ^ k)…",
@@ -811,7 +808,7 @@ def w3C1009Terminal : Row := Row.gid {
   stops := [atD "open" recCode (callIdx recCode ligeroOpenSym 1)]
   premises := [
     codeAt (symOf recCode) "open",
-    keyed (rtPreAt "open" "") "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack",
+    rtPrePremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "open" 2048,
     .notChecked "RtPre.Inv" "a free predicate",
     .notChecked "ExtBacking.lt" "needs a check of this clause: wordOf m.dmem codeword 8 < 2",
     .notChecked "ExtBacking.CodewordAt" "needs extBackingB: CodewordAt m.dmem codeword (cols + rate) rate (3 * 2 ^ k) (fun c => map (fun x => wordAt p (x * (3 * 2 ^ k)…",
@@ -877,7 +874,7 @@ def w3C1010 : Row := Row.gid {
     .notChecked "c1:lt" "needs the ghosts' values (read by their At-checks): 0 < chunk",
     .notChecked "c1:size" "needs the ghosts' values (read by their At-checks): w.size = 2 ^ p.size.log2",
     .notChecked "c1:size#2" "needs the ghosts' values (read by their At-checks): eq.size = w.size",
-    keyed (rtPreAt "b712" "") "c2:RtPre.StackOk & c2:RtPre.LiveApart & c2:RtPre.forall & c2:RtPre.GotSlots & c2:RtPre.GotOffStack",
+    rtPrePremise "c2:RtPre.StackOk & c2:RtPre.LiveApart & c2:RtPre.forall & c2:RtPre.GotSlots & c2:RtPre.GotOffStack" "b712" 2048,
     .notChecked "c2:RtPre.Inv" "a free predicate",
     keyed (frameRangeAt "b712" "" 224 8) "c2:toNat",
     keyed (frameRangeAt "b712" "" 1864 8) "c2:toNat#2",
@@ -942,7 +939,7 @@ def w3C1011 : Row := Row.gid {
   stops := [atBlock "b1292" 1292]
   premises := [
     codeAt (symOf recCode) "b1292",
-    keyed (rtPreAt "b1292" "") "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack",
+    rtPrePremise "RtPre.StackOk & RtPre.LiveApart & RtPre.forall & RtPre.GotSlots & RtPre.GotOffStack" "b1292" 2048,
     .notChecked "RtPre.Inv" "a free predicate",
     .notChecked "StateBuffers" "needs proverStateAtB: StateBuffers σ m ps sp proof openings",
     keyed (frameRangeAt "b1292" "" 7816 8) "WordAt.Mapped",
@@ -999,8 +996,8 @@ def w3C1012 : Row := Row.gid {
   stops := [entryStop openCode]
   premises := [
     codeAt (symOf openCode) "entry",
-    keyed (rtPreAt "entry" "") "OpenPre.RtPre",
-    .notChecked "OpenPre.PoolReady" "needs poolReadyB: PoolReady σ threads pool wp cell sc m.dmem",
+    rtPrePremise "OpenPre.RtPre" "entry" 2048,
+    poolReadyPremise "OpenPre.PoolReady" "entry",
     keyed (rspModAt "entry" "" 16 8) "OpenPre.eq_hMod",
     keyed (dfAt "entry" "") "OpenPre.df",
     .notChecked "OpenPre.CalleesPre" "needs calleesPreB: CalleesPre S σ threads pool wp tb cell openTables (a.regions ++ a.owned ++ a.psBufs.blocks ++ sc.regions th…",
