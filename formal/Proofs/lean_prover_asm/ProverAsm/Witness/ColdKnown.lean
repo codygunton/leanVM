@@ -31,7 +31,7 @@ attribute [local instance high] instLabelsOfHost
 example [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb eno : BitVec 64} {off Sw S Sc ke kp k ks kw Sp S0 k0 k1 kl St lib : Nat} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {T : Nat → MachineState} {V : Hrk.Seen}
     {At : Attrs} {Ks : PthreadKeys} {W : MachineState → Prop} (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) (q : PoolLibrary b.rt Sp S0 k0 k1 kl St lib tb off At Ks W)
     (hfew : ∀ p N, (T p).pc = Kraken.label! poolInitLabel → TopologyAt N (T p).data.dmem → N < threadCap) := fun {Block szs secs p r v} (E : LayoutSecs szs secs p r v) ↦
-  publication_ends_known (Block := Block) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.entry h.random h.mask
+  publication_ends_known (Block := Block) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.entry h.random h.mask
     h.tables hfew q.budget q.entry q.once q.loop q.pool q.spawn q.stack q.stack' q.malloc q.realloc q.memalign q.memcpy q.cxa q.tls q.plt
 
 attribute [local instance high] host2
