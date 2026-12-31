@@ -13,14 +13,15 @@ public import Bridge.ProverX64V3Clmul.Code.Isa.ErrorError
 public import Bridge.ProverX64V3Clmul.Code.Isa.OnceCall
 public import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowIsa
-public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
+public import Bridge.ProverX64V3Clmul.Code.Pool.TopologyPerfCores
+public import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 
 /-!
 # C12 on a record: the library's call-through-GOT rows, and the entry rows (C12.01, .02, .03, .12, .16, .17:destructor, .17:entropy)
 
-**A call site's row** (`gotRowAt`): `site` is the first call through the callee's GOT slot in the caller's code (the row's `code`),
-`callee` the callee's entry one step later. The premises on the inner state `a` are the checks at `callee`. Each row takes the caller
-whose call the run reaches early (`isa::Program::new`, its `finish_grow`, `segments::run`); `GotMem.lean` has memcpy's and memset's.
+**A call site's row** (`gotRowAt`): `site` is a call through the callee's GOT slot in the caller's code (the row's `code`; its first
+one, or the row's directive), `callee` the callee's entry one step later. The premises on the inner state `a` are the checks at
+`callee`. Each row takes a call that every recorded guest reaches; `GotMem.lean` has memcpy's and memset's.
 - C12.01: `memmoveGotReturn`, `bcmpGotReturn` (`S k m`).
 - C12.02: `mallocGotReturn`, `callocGotReturn`, `posix_memalignGotReturn` (`rt S k σ m`).
 - C12.03: `freeGotReturn`, `reallocGotReturn` (`rt S k n σ m`).
@@ -46,8 +47,8 @@ def memDst (pre : String) : List Premise := [
   noWrapRegAt "callee" pre "rdi" "rdx"]
 
 /-- **C12.01, memmove.** `memmoveGotReturn S k m`. -/
-def c1201memmove (code : List Directive) : Row :=
-  gotRowAt "C12.01:memmove" "Deployment.C12.Target.memmoveGotReturn" "memmove" "MemmoveSpec S" code (
+def c1201memmove (code : List Directive) (site : Option Nat := none) : Row :=
+  gotRowAt "C12.01:memmove" "Deployment.C12.Target.memmoveGotReturn" "memmove" "MemmoveSpec S" code site (
     [dfAt "callee" "MemmovePre S a",
      model "MemmovePre S a: StackOk a S (at callee): S the scratch stack" "S is chosen; checked as stackB at callee once S is fixed"] ++
     memDst "MemmovePre S a" ++ [
@@ -56,8 +57,8 @@ def c1201memmove (code : List Directive) : Row :=
     apartRetAt "callee" "MemmovePre S a" "rdi" "rdx"])
 
 /-- **C12.01, bcmp.** `bcmpGotReturn S k m`. -/
-def c1201bcmp (code : List Directive) : Row :=
-  gotRowAt "C12.01:bcmp" "Deployment.C12.Target.bcmpGotReturn" "bcmp" "BcmpSpec S" code (
+def c1201bcmp (code : List Directive) (site : Option Nat := none) : Row :=
+  gotRowAt "C12.01:bcmp" "Deployment.C12.Target.bcmpGotReturn" "bcmp" "BcmpSpec S" code site (
     [model "BcmpPre S a: StackOk a S (at callee): S the scratch stack" "S is chosen; checked as stackB at callee once S is fixed",
      mappedRegAt "callee" "BcmpPre S a" "rdi" "rdx",
      mappedRegAt "callee" "BcmpPre S a" "rsi" "rdx",
@@ -67,57 +68,57 @@ def c1201bcmp (code : List Directive) : Row :=
 /-! ## C12.02: malloc, calloc, posix_memalign -/
 
 /-- **C12.02, malloc.** `mallocGotReturn rt S k σ m`. -/
-def c1202malloc (code : List Directive) : Row :=
-  gotRowAt "C12.02:malloc" "Deployment.C12.Target.mallocGotReturn" "malloc" "MallocSpec rt S" code [
-    needs "RtPre rt S σ a (at callee)" "rtPreB (σ from stop.live)",
+def c1202malloc (code : List Directive) (site : Option Nat := none) : Row :=
+  gotRowAt "C12.02:malloc" "Deployment.C12.Target.mallocGotReturn" "malloc" "MallocSpec rt S" code site [
+    rtPreAt "callee" "(at callee)",
     onStop "callee" "0 < rdi (at callee)" ["rdi"] fun s ↦ decide (0 < regNat s "rdi"),
     dfAt "callee" "malloc"]
 
 /-- **C12.02, calloc.** `callocGotReturn rt S k σ m`. -/
-def c1202calloc (code : List Directive) : Row :=
-  gotRowAt "C12.02:calloc" "Deployment.C12.Target.callocGotReturn" "calloc" "CallocSpec rt S" code [
-    needs "RtPre rt S σ a (at callee)" "rtPreB (σ from stop.live)",
+def c1202calloc (code : List Directive) (site : Option Nat := none) : Row :=
+  gotRowAt "C12.02:calloc" "Deployment.C12.Target.callocGotReturn" "calloc" "CallocSpec rt S" code site [
+    rtPreAt "callee" "(at callee)",
     onStop "callee" "0 < rdi * rsi (at callee)" ["rdi", "rsi"] fun s ↦ decide (0 < regNat s "rdi" * regNat s "rsi"),
     dfAt "callee" "calloc"]
 
 /-- **C12.02, posix_memalign.** `posix_memalignGotReturn rt S k σ m`: `out` = RDI, `align` = RSI, `n` = RDX. -/
-def c1202posixMemalign (code : List Directive) : Row :=
-  gotRowAt "C12.02:posix_memalign" "Deployment.C12.Target.posix_memalignGotReturn" "posix_memalign" "PosixMemalignSpec rt S" code [
-    needs "PosixMemalignPre: RtPre rt S σ a (at callee)" "rtPreB (σ from stop.live)",
+def c1202posixMemalign (code : List Directive) (site : Option Nat := none) : Row :=
+  gotRowAt "C12.02:posix_memalign" "Deployment.C12.Target.posix_memalignGotReturn" "posix_memalign" "PosixMemalignSpec rt S" code site [
+    rtPreAt "callee" "PosixMemalignPre",
     onStop "callee" "PosixMemalignPre: align = 2^k, 3 ≤ k (align = rsi)" ["rsi"] fun s ↦
       isPow2 (regNat s "rsi") && decide (8 ≤ regNat s "rsi"),
     mappedAt "callee" "PosixMemalignPre" "rdi" 8,
     noWrapAt "callee" "PosixMemalignPre" "rdi" 8,
-    needs "PosixMemalignPre: ∀ i < 8, ¬ σ.own (out + i) ∧ ¬ scratchRet a S (out + i)" "notOwnedB, offStackB (σ from stop.live)",
-    needs "PosixMemalignPre: GotApart out 8" "gotApartB (Kinds.lean)",
+    notOwnedOffStackAt "callee" "PosixMemalignPre" "rdi" 8,
+    gotApartAt "callee" "PosixMemalignPre" "rdi" 8,
     onStop "callee" "PosixMemalignPre: 0 < n (rdx)" ["rdx"] fun s ↦ decide (0 < regNat s "rdx"),
     dfAt "callee" "posix_memalign"]
 
 /-! ## C12.03: free, realloc -/
 
 /-- **C12.03, free.** `freeGotReturn rt S k n σ m`: `p` = RDI; `n` is the live block's size (ghost). -/
-def c1203free (code : List Directive) : Row :=
-  gotRowAt "C12.03:free" "Deployment.C12.Target.freeGotReturn" "free" "FreeSpec rt S" code [
-    needs "FreePre rt S σ n a: RtPre rt S σ a (at callee)" "rtPreB (σ from stop.live)",
+def c1203free (code : List Directive) (site : Option Nat := none) : Row :=
+  gotRowAt "C12.03:free" "Deployment.C12.Target.freeGotReturn" "free" "FreeSpec rt S" code site [
+    rtPreAt "callee" "FreePre rt S σ n a",
     needs "FreePre rt S σ n a: p = 0 ∨ ((p, n) ∈ σ.live ∧ Mapped p n ∧ NoWrap p n ∧ off the stack)" "liveBlocksB (stop.live), offStackB",
     dfAt "callee" "free"]
 
 /-- **C12.03, realloc.** `reallocGotReturn rt S k n σ m`: `p` = RDI, `bytes` = RSI; `n` is the live block's size (ghost). -/
-def c1203realloc (code : List Directive) : Row :=
-  gotRowAt "C12.03:realloc" "Deployment.C12.Target.reallocGotReturn" "realloc" "ReallocSpec rt S" code [
-    needs "RtPre rt S σ a (at callee)" "rtPreB (σ from stop.live)",
+def c1203realloc (code : List Directive) (site : Option Nat := none) : Row :=
+  gotRowAt "C12.03:realloc" "Deployment.C12.Target.reallocGotReturn" "realloc" "ReallocSpec rt S" code site [
+    rtPreAt "callee" "(at callee)",
     needs "(rdi, n) ∈ σ.live, Mapped a.dmem rdi n, NoWrap rdi n, ∀ i < n, ¬ scratchRet a S (rdi + i)" "liveBlocksB (stop.live), offStackB",
     onStop "callee" "0 < rsi (at callee)" ["rsi"] fun s ↦ decide (0 < regNat s "rsi"),
     dfAt "callee" "realloc"]
 
-/-- **C12.01–.03 on a record**: each callee at its first call in a caller the run reaches early. -/
+/-- **C12.01–.03 on a record**: each callee at a call that every recorded guest reaches. -/
 def c12Calls : List Row := [
   c1201memmove ProverX64V3Clmul.Isa.ProgramNew.code,
-  c1201bcmp ProverX64V3Clmul.Execute.SegmentsRun.code,
+  c1201bcmp ProverX64V3Clmul.Pool.TopologyPerfCores.code (some 828),
   c1202malloc ProverX64V3Clmul.Isa.ProgramNew.code,
   c1202calloc ProverX64V3Clmul.Isa.ProgramNew.code,
-  c1202posixMemalign ProverX64V3Clmul.Runtime.FinishGrowIsa.code,
-  c1203free ProverX64V3Clmul.Isa.ProgramNew.code,
+  c1202posixMemalign ProverX64V3Clmul.Bus.GkrProveProductsWith.code (some 2806),
+  c1203free ProverX64V3Clmul.Isa.ProgramNew.code (some 830),
   c1203realloc ProverX64V3Clmul.Runtime.FinishGrowIsa.code]
 
 /-! ## C12.12, C12.16, C12.17 -/
@@ -148,7 +149,7 @@ def c1216 : Row where
     contract "dbgProfAbsentGetenv S0 (approved external premise: getenv(DBG_PROF) = NULL)",
     contract "MemcpySpec S0",
     model "S0 + 512 ≤ S" "the stacks of the model: chosen",
-    needs "EnvVarPre: RtPre rt S σ m" "rtPreB (σ from stop.live)",
+    rtPreAt "entry" "EnvVarPre",
     rspModAt "entry" "EnvVarPre" 16 8,
     dfAt "entry" "EnvVarPre",
     onStop "entry" "EnvVarPre: rdx = 8" ["rdx"] fun s ↦ decide (regNat s "rdx" = 8),
@@ -158,8 +159,8 @@ def c1216 : Row where
     needs "EnvVarPre: ∀ i < 8, ¬ scratchRet m S (key + i)" "offStackB (S the model's)",
     mappedAt "entry" "EnvVarPre" "rdi" 32,
     noWrapAt "entry" "EnvVarPre" "rdi" 32,
-    needs "EnvVarPre: GotApart res 32" "gotApartB (Kinds.lean)",
-    needs "EnvVarPre: ∀ i < 32, ¬ σ.own (res + i) ∧ ¬ scratchRet m S (res + i)" "notOwnedB, offStackB (σ from stop.live)",
+    gotApartAt "entry" "EnvVarPre" "rdi" 32,
+    notOwnedOffStackAt "entry" "EnvVarPre" "rdi" 32,
     needs "EnvVarPre: EnvLockAt S σ _ m (ENV_LOCK word 0, Mapped 12, NoWrap, GotApart)" "envLockAtB (the lock's word)",
     needs "EnvVarPre: EnvSlots S σ m (the GOT slots of getenv's callees)" "slotBoundB (Kinds.lean)"]
 
@@ -192,7 +193,7 @@ def c1217destructor (caller : String) (directive : Nat) : Row where
     needs "Host.prog[k]? = jmp through __cxa_thread_atexit_impl's GOT slot (k: site's directive on the host)"
       "jmpGotB on the host (C1210Producer: labels)",
     needs "SlotBound m \"__cxa_thread_atexit_impl\" (at site)" "slotBoundB (Kinds.lean)",
-    needs "RtPre rt S σ m (at site)" "rtPreB (σ from stop.live)",
+    rtPreAt "site" "(at site)",
     dfAt "site" "destructorTailReturn"]
 
 end

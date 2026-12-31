@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.LaneA
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
+public import ProverX64V3Clmul.Runtime.RealRun.Rt
+public import ProverX64V3Clmul.Runtime.RealRun.Regions
 
 /-!
 # The kit of the plain rows
@@ -70,10 +72,10 @@ def Row.global (r : Row) : Row :=
 /-- The directive of the first call of `l` through its GOT slot in `code`. -/
 def gotSite (code : List Directive) (l : String) : Nat := (code.findIdx? (· == gotCall l)).getD code.length
 
-/-- **A call-through-GOT row** at the first call of `l` in `code`: `GotMem.lean`'s `gotRow` (the call, the slot, `StackOk m 8`, the
-pushed return), then `inner`, the row's premises on `site` and `callee`. -/
-def gotRowAt (id thm l spec : String) (code : List Directive) (inner : List Premise) : Row :=
-  let sym := symOf code; let d := gotSite code l
+/-- **A call-through-GOT row** at the call of `l` at directive `site` of `code` (default: its first call there): `GotMem.lean`'s
+`gotRow` (the call, the slot, `StackOk m 8`, the pushed return), then `inner`, the row's premises on `site` and `callee`. -/
+def gotRowAt (id thm l spec : String) (code : List Directive) (site : Option Nat) (inner : List Premise) : Row :=
+  let sym := symOf code; let d := site.getD (gotSite code l)
   let call := s!"{sym}@{d}"; let entry := s!"{l}=<{call}"
   let r := gotRow id thm l sym code d spec []
   { r with premises := r.premises ++ inner.map (Premise.rename fun
@@ -138,6 +140,29 @@ def apartRegsAt (stop pre a len b len' : String) : Premise :=
 def apartRetAt (stop pre a len : String) : Premise :=
   onStop stop s!"{pre}: Apart {a} {len} rsp 8" [a, len, "rsp"] fun s ↦
     apartB (reg64 s a) (regNat s len) (reg64 s "rsp") 8
+
+/-- The C library's stack in the rows' model: `S`, as `GotMem.lean` takes it. -/
+def libStack : Nat := 2048
+
+/-- **`RtPre rt S σ a`** at the stop, `S = libStack`, `σ` chosen from the stop (`Stop.σ`), but the runtime's invariant. -/
+def rtPreAt (stop pre : String) : Premise :=
+  { name := s!"{pre}: RtPre rt S σ a (but rt.Inv σ)", stops := [stop]
+    check := fun c ↦ c.at stop fun s ↦ c.onHost fun h ↦ letI : Host := h
+      (verdictOf (rtPreB c.rcd s libStack) s!"rsp = {(s.reg .rsp).toNat}, live: {s.live.isSome}",
+        s!"S = {libStack}; {s.σText c.rcd}") }
+
+/-- `GotApart a n`, `a` the register `r`. -/
+def gotApartAt (stop pre r : String) (n : Nat) : Premise :=
+  { name := s!"{pre}: GotApart {r} {n}", stops := [stop]
+    check := fun c ↦ c.at stop fun s ↦ c.onHost fun h ↦ letI : Host := h
+      (verdictOf (gotApartB (reg64 s r) n) (showRegs s [r]), "") }
+
+/-- `∀ i < n, ¬ σ.own (a + i) ∧ ¬ scratchRet m S (a + i)`, `a` the register `r`, `S = libStack`, `σ` as `rtPreAt`'s. -/
+def notOwnedOffStackAt (stop pre r : String) (n : Nat) : Premise :=
+  { name := s!"{pre}: ∀ i < {n}, ¬ σ.own ({r} + i) ∧ ¬ scratchRet m S ({r} + i)", stops := [stop]
+    check := fun c ↦ c.at stop fun s ↦
+      (verdictOf (notOwnedB c.rcd s (reg64 s r) n && offStackRangeB s libStack (reg64 s r) n) (showRegs s [r, "rsp"]),
+        s!"S = {libStack}") }
 
 /-- A row's check that a register is a number, as the theorem says. -/
 def regP (stop name : String) (regs : List String) (f : Stop → Bool) : Premise := onStop stop name regs f

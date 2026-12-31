@@ -41,7 +41,7 @@ def c205 : Row where
 
 /-- **C12.17:log10**, at its one call site, in `execute_once` (`gotRowAt`). -/
 def c1217log10 : Row :=
-  gotRowAt "C12.17:log10" "Deployment.C12.Target.log10GotReturn" "log10" "Log10Spec S" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code [
+  gotRowAt "C12.17:log10" "Deployment.C12.Target.log10GotReturn" "log10" "Log10Spec S" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code none [
     model "StackOk a S (at callee): S the scratch stack" "S is chosen; checked as stackB at callee once S is fixed"]
 
 end

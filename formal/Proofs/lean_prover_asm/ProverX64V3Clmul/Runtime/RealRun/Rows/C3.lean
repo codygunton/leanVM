@@ -106,7 +106,7 @@ def c308 : Row where
     model "n = intoProofStack S; rt, S, σ" "rt, S, σ: the model's runtime and stack, chosen"] ++
     psCallPre "IntoProofPre: PsCallPre at rsi" "rsi" ++ [
     mappedAt "entry" "IntoProofPre" "rdi" 24,
-    needs "IntoProofPre: GotApart out 24 (rdi)" "gotApartB (Kinds.lean)"]
+    gotApartAt "entry" "IntoProofPre" "rdi" 24]
 
 end
 
