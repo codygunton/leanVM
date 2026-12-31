@@ -14,7 +14,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Contract.Commit.Room
 
 /-- C5.05 (finish) — `MerkleBuilder::finish`. The text was not fixed in advance: it repeats the landed statement.
-Row: "Merkle finish under the resize and entry conditions, not a proof of the actual window handoff."
+Scope: "Merkle finish under the resize and entry conditions, not a proof of the actual window handoff."
 Covered: the statement is `finish`'s contract for a batch width from `1` to `512`, from `realloc`'s and
 `drop_in_place::<Progress>`'s contracts and a stack bound. -/
 def C505Finish [Host] : Prop :=

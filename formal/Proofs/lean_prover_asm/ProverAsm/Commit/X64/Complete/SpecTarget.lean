@@ -14,7 +14,7 @@ open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Statement.Keccak
 
 /-- C5.03 (complete) — `MerkleBuilder::complete`. The text was not fixed in advance: it repeats the landed statement.
-Row: "Merkle completion with a supplied HashManySpec and a valid stack."
+Scope: "Merkle completion with a supplied HashManySpec and a valid stack."
 Covered: the statement is `complete`'s contract at the batch width `4`, from `hash_many_from_state_uninit`'s contract
 and a stack bound. -/
 def C503Complete [Host] : Prop :=

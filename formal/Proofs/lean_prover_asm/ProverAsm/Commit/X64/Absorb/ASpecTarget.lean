@@ -16,9 +16,9 @@ open ProverAsm.Statement.Keccak (HashManySpec hashManyStack LeafHashSpec leafHas
 open LeanVM.Parameters LeanVM.Semantics
 
 /-- C5.03 — `MerkleBuilder::absorb`. The text was not fixed in advance: it repeats the landed statement.
-Row: "`absorb` reads the rows and initializes their digests and owned nodes."
-Covered: `AbsorbSpec`'s return is the builder in the state of the model's `absorb` of the rows, for each call that meets
-`AbsorbPre`, with the callees' contracts as premises. -/
+Scope: "Absorb with its leaf, Once and completion contracts. The real concurrent caller is separate."
+Covered: the statement is `absorb`'s contract (`AbsorbSpec`) from the contracts of `LeafHasher::hash`, `Once::call` (with
+`OnceLock::initialize`'s placed code), `complete`, `hash_many_from_state_uninit`, `calloc` and `memcpy`. -/
 def C503 [Host] : Prop :=
   ∀ {k : Nat} {rt : Runtime} {S lanes : Nat}, Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k →
     0 < lanes → lanes ≤ 512 → ∀ {ki kc So Sl Sh Sm Sc : Nat},

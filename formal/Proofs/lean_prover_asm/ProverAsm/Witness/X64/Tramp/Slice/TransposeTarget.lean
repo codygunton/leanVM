@@ -14,7 +14,7 @@ open ProverAsm.Witness.X64.Tramp.Slice
 
 /-- C7.08 (transpose) — the witness slice's transpose. The text was not fixed in advance: it repeats the landed
 statement.
-Row: "The conditional slice transpose. It does not derive BuildPre for the actual witness build."
+Scope: "The conditional slice transpose. It does not derive BuildPre for the actual witness build."
 Covered: the statement is the slice's transpose from directive 161 to 484, for each state that meets the stage's start
 facts. -/
 def C708Transpose [Host] : Prop :=

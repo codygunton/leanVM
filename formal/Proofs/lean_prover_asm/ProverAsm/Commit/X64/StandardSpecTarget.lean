@@ -14,10 +14,9 @@ open ProverAsm.Contract.Commit.Room
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Commit.X64 ProverX64V3Clmul.Field.Inv
 
 /-- C4.01 — `AdditiveNttF64::standard`. The text was not fixed in advance: it repeats the landed statement.
-Row: "`AdditiveNttF64::standard` returns the exact additive domain, with initialized live evaluation and layer
-tables."
-Covered: `StandardSpec`'s return is the table of `standard(dim)` (`NttAt`), its two buffers fresh heap blocks, for each
-call that meets `StandardPre`, with the callees' contracts as premises. -/
+Scope: "The domain constructor under placement, inverse, allocation and size premises."
+Covered: the statement is `standard`'s contract (`StandardSpec`) from its placed code, `F64::inv`'s contract, the
+allocator's and the C library's contracts, and the stack bounds. -/
 def C401 [Host] : Prop :=
   ∀ {k : Nat} {rt : Runtime} {S : Nat}, Placed code k → ∀ {Sc : Nat}, 6648 + Sc ≤ S → invStack ≤ Sc →
     MallocSpec rt Sc → MemcpySpec Sc → MemsetSpec Sc →
