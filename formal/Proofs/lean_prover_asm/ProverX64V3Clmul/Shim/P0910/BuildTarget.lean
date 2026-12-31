@@ -25,8 +25,8 @@ open ProverX64V3Clmul ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Trace)
 open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
 
-/-- **P.09: one execution of Prove comes to the build's start, and from there to the window at 1856**, or a stop of the build after the cuts it
-passed; or it is at no state at 118 with `BuildStart`, and Prove returned or it is at a listed state (`BuildOrEnd`). The text was corrected on 31
+/-- **P.09: one execution of Prove comes to the build's start, and from there to the window at 1856**, or a stop of the build before the window
+with its claim (`CutOrStop`); or it is at no state at 118 with `BuildStart`, and Prove returned or it is at a listed state (`BuildOrEnd`). The text was corrected on 31
 December 2026.
 
 **The reason.** The text that was fixed first (`drafts/wave0/Build.lean:354` for `P09`, `:470` for `P10 := BuildReturn true`,
@@ -46,7 +46,11 @@ at the frozen base `eb503720c489`: `TraceAt` (the bytecode counts' buffer a `Vec
 an address).
 
 **Where it is stronger.** The clauses of `P09Gaps` and `P10Gaps` are conclusions at 118 (`BuildStart`), not premises, and `Entry` is a
-conclusion too. `PoolPlaces` says more (`words : WordsOff`), at 118, 2656 and 2658. -/
+conclusion too. `PoolPlaces` says more (`words : WordsOff`), at 118, 2656 and 2658.
+
+**Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
+1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
 def p09 [Host] : Prop :=
   ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
     {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
@@ -85,8 +89,12 @@ end Deployment.P09.Target
 namespace Deployment.P10.Target
 
 /-- **P.10: from the window, the join at 2009, the packet at 2656 and, after the trace's drop, at 2658**, or a stop of the build after the cuts
-it passed. The text was corrected on 31 December 2026; it is P.09's (`Deployment.P09.Target.p09`), one statement for both rows, with the reason
-and the comparison given there. -/
+it passed and before the next one with its claim. The text was corrected on 31 December 2026; it is P.09's (`Deployment.P09.Target.p09`), one statement for both rows, with the reason
+and the comparison given there.
+
+**Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
+1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
 def p10 [Host] : Prop := Deployment.P09.Target.p09
 
 theorem p10_eq [Host] : Deployment.P10.Target.p10 = ProverAsm.Wave0.Build.P10 := rfl

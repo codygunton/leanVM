@@ -74,8 +74,7 @@ structure MountLibc [Host] {rt : Runtime} (R : Retries rt) (M : MountInfo rt) (S
   malloc : MallocSpec rt S
   free : FreeSpec rt S
   memcpy : MemcpySpec S
-  bcmp : BcmpSpec S
-  df : DfKept
+  bcmp : BcmpSpecDf S
 
 end
 
@@ -147,7 +146,7 @@ theorem mount_deps (hC : MountCode) (hL : MountLibc R M Sc e) (hS : 728 + Sc ≤
   have hnext : PathFwd.NextSpec (32 + Sc) :=
     PathNext.next_spec h11 (h11.label (j := 0) rfl) (Nat.le_add_right _ _)
   have heq : PathFwd.EqSpec (32 + Sc) :=
-    ComponentEq.eq_spec h12 (h12.label (j := 0) rfl) hL.df hL.bcmp (Nat.le_refl _)
+    ComponentEq.eq_spec h12 (h12.label (j := 0) rfl) hL.bcmp (Nat.le_refl _)
   have hpath : PathBack.AsPathMem 200 :=
     PathBack.AsPath.asPath_mem (S0 := 8) h13 (PathBack.Parse.parse_spec h14 (Nat.le_refl 8)) (by decide)
   exact
@@ -158,7 +157,6 @@ theorem mount_deps (hC : MountCode) (hL : MountLibc R M Sc e) (hS : 728 + Sc ≤
       free := hL.free.up hle
       memcpy := hL.memcpy.up hle
       bcmp := hL.bcmp.up hle
-      df := hL.df
       opens := open_mount_spec h1 h2 hL.file.open64 hL.errno (by omega)
       intr := intr_spec h2
       reserve := fun fd bs ↦ Reserve.reserve_spec h3 (FinishGrow.finishGrow_spec h4 (malloc_with hL.file.malloc fd bs)
@@ -167,7 +165,7 @@ theorem mount_deps (hC : MountCode) (hL : MountLibc R M Sc e) (hS : 728 + Sc ≤
       trim := fun _ ↦ Trim.trim_spec h6 (by omega)
       memchr := fun _ ↦ Memchr.memchr_spec h7
       done := fun _ ↦ SplitBack.split_done_spec h8 (by omega)
-      back := fun _ ↦ SplitBack.split_back_spec h8 hL.df hL.bcmp (by omega)
+      back := fun _ ↦ SplitBack.split_back_spec h8 hL.bcmp (by omega)
       strip := StripPrefix.strip_prefix_spec (S' := 32 + Sc) (A := 200)
         ⟨hnext, heq, hpath, by omega, by omega, by omega⟩ h9 (h9.label (j := 0) rfl)
       starts := StartsWith.starts_with_spec (S' := 32 + Sc) ⟨hnext, heq, by omega, by omega⟩ h10

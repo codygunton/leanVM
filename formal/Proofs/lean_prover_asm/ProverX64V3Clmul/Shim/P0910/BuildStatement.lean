@@ -12,7 +12,8 @@ Prove's one call from `startEnds_of_keys`), on each modeled execution `r` from t
 not the frozen `P09` and `P10`** (`drafts/wave0/Build.lean:354`, `:470`), which start at 118 of `prove_execution` for every state with `Entry`.
 One text gives both rows. P.09's part is the first place of `BuildPlaces`: 1856, with `WindowAt`. P.10's part is the rest: the join at 2009 with
 the state's words, the packet at 2656 and, after the trace's drop, at 2658 (`PacketPlaces`), for one state of the pool and one witness. Each place
-is that or a stop of the build after the cuts that it passed (`StopAt`), and there or later a stop entry (`StopEntry`).
+is that or a stop of the build (`StopAt`) after the cuts that it passed, with no place from the last cut up to the stop at the next cut with its
+claim (`CutOrStop`), and at the stop or later a stop entry (`StopEntry`).
 
 **Premises left.**
 - *Linked file:* the placed code (`ListPlaced`, `MorePlaced`, the shim, `prove_execution`, `execute_once`, `segments::run`, `execute`'s memory
@@ -83,11 +84,11 @@ def BuildEach [Host] : Prop :=
     {r : Nat → MachineState} (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩),
     BuildOrEnd md C₀ b tb off cd M t x Rp r
 
-/-- **P.09, form B**: from the build's start at 118, the window at 1856, or a stop of the build after 118 (`BuildEach`). -/
+/-- **P.09, form B**: from the build's start at 118, the window at 1856, or a stop of the build before the window (`BuildEach`). -/
 def P09 [Host] : Prop := BuildEach
 
 /-- **P.10, form B**: from the window, the join at 2009, the packet at 2656 and, after the trace's drop, at 2658, or a stop of the build after
-the cuts that it passed (`BuildEach`). -/
+the cuts that it passed and before the next (`BuildEach`). -/
 def P10 [Host] : Prop := BuildEach
 
 end

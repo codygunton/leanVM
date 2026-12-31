@@ -468,14 +468,14 @@ theorem e2538_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
       (h3.hm.regs .r14 (.reg .r14) rfl).trans ((g2 .r14 rfl).trans r14)⟩
 
 /-- **The insert**, from `2465`: the hash in R15, a table with room. -/
-theorem insert_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S') (hfr : FreeSpec rt S')
+theorem insert_run (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S') (hfr : FreeSpec rt S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hroom : 1 ≤ t.growth)
     (hH : Hs rt S σ0 tb R m0 8 σ ctrl t (K.L P) (rex P K) st.data) (hbx : reg st.data .rbx = K.ks)
     (hbp : reg st.data .rbp = K.l) (h14 : reg st.data .r14 = P.q + BitVec.ofNat 64 (8 * K.i))
     (hpc : st.pc = Host.addrOf (k + 2465)) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2572) ∧ Dn rt S σ0 tb R m0 P K st'.data) st := by
   have hS1 : fsz ≤ S := by omega
-  refine Eventually.bind (probe_run hp hdf hcmp he hS hroom hH hbx hbp h14 hpc) fun st1 h1 ↦ ?_
+  refine Eventually.bind (probe_run hp hcmp he hS hroom hH hbx hbp h14 hpc) fun st1 h1 ↦ ?_
   rcases h1 with ⟨g1, h1⟩ | ⟨g1, h1⟩
   · exact e2538_run hp hfr he hS h1 g1
   · exact Eventually.bind (e2546_run hp he hS1 hroom h1 g1) fun st2 ⟨g2, h2⟩ ↦ e2551_run hp he hS1 hroom h2 g2

@@ -142,7 +142,11 @@ def readImage (j : Json) : Except String Image := do
       let ls ← (← arr o "labels").mapM fun l ↦ do return (← str l "label", ← num l "off")
       return (← num o "vaddr", ← num o "len", ls)
     | _ => pure []
-  return { functions, tables, objects, got := ← pairs "got" "sym" "vaddr", labels := ← pairs "labels" "label" "vaddr",
+  -- the thread-local accesses that the linker relaxed: it made no `tls_index`, and the certified layout has their labels at the file's address `0`
+  let tls ← match field? j "tls_index" with
+    | some (.arr xs) => xs.toList.mapM fun x ↦ do return (← x.getStr?, 0)
+    | _ => pure []
+  return { functions, tables, objects, got := ← pairs "got" "sym" "vaddr", labels := (← pairs "labels" "label" "vaddr") ++ tls,
            dtpoff := ← pairs "dtpoff" "label" "off" }
 
 /-- The stops' ids, in the record's order, with the stops. -/

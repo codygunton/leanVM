@@ -47,18 +47,20 @@ def placedP (name : String) (F : List Directive) : Premise :=
       | (.holds, g) =>
         match c.rcd.stops[0]? with
         | none => (.notReached ["the record's first stop"], g)
-        | some s => (((codeAt (symOf F) "first").check { c with stop := fun _ ↦ some s }).1, g)
+        | some s => let (v, t) := (codeAt (symOf F) "first").check { c with stop := fun _ ↦ some s }; (v, if t.isEmpty then g else s!"{g}; {t}")
       | r => r }
 
 /-- The premise `p` with its stops renamed by `f`: the check sees the stop `f id` where it asks for `id`. -/
 def Premise.rename (f : String → String) (p : Premise) : Premise :=
   { p with stops := p.stops.map f, check := fun c ↦ p.check { c with stop := fun id ↦ c.stop (f id) } }
 
-/-- **The record's ids** for a row's local stop ids (`FORMAT.md`): `sym` (an entry), `sym@d`, `callee=<site`. -/
+/-- **The record's ids** for a row's local stop ids (`FORMAT.md`): `sym` (an entry), `sym@d`, `callee=<site`; `#n` after an
+`n`-th arrival but the first. -/
 def Row.global (r : Row) : Row :=
+  let nth (q : StopReq) : String := if q.nth == 1 then "" else s!"#{q.nth}"
   let own (q : StopReq) : String := match q.sym, q.directive with
-    | some s, some 0 | some s, none => s
-    | some s, some d => s!"{s}@{d}"
+    | some s, some 0 | some s, none => s ++ nth q
+    | some s, some d => s!"{s}@{d}" ++ nth q
     | none, _ => q.id
   let first := r.stops.filterMap fun q ↦ if q.after.isNone then some (q.id, own q) else none
   let ids := r.stops.map fun q ↦ (q.id, match q.after with
@@ -68,6 +70,9 @@ def Row.global (r : Row) : Row :=
   { r with
     stops := r.stops.map fun q ↦ { q with id := f q.id, after := q.after.map f }
     premises := r.premises.map (Premise.rename f) }
+
+/-- `Row.global` for a row with local stop names; the others have the record's already. -/
+def Row.named (r : Row) : Row := if r.stops.any fun q ↦ ["entry", "site", "callee"].contains q.id then Row.global r else r
 
 /-- The directive of the first call of `l` through its GOT slot in `code`. -/
 def gotSite (code : List Directive) (l : String) : Nat := (code.findIdx? (· == gotCall l)).getD code.length

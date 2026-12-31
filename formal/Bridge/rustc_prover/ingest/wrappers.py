@@ -145,6 +145,12 @@ RUNTIME = [
     ("_RNvMs_NtNtCs8ZKwes1zzDd_3std6thread6threadNtB4_6Thread3new", "ThreadNew"),
     ("_RNvXNtNtCs8ZKwes1zzDd_3std6thread9spawnhookNtB2_10SpawnHooksNtNtNtCskADBYZwJmSU_4core3ops4drop4Drop4drop"
      "", "SpawnHooksDrop"),
+    # What `std::thread::spawn` drops when the host refuses the thread: `drop_glue::<Box<ThreadInit>>` and the last reference
+    # to the thread's `Inner`.
+    ("_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtCsgFX3jaOk65H_5alloc5boxed3BoxNtNtNtCs8ZKwes1zzDd_3std6thread9lifecycle"
+     "10ThreadInitEEB1g_", "ThreadInitDrop"),
+    ("_RNvMsn_NtCsgFX3jaOk65H_5alloc4syncINtB5_3ArcNtNtNtCs8ZKwes1zzDd_3std6thread6thread5InnerNtNtBM_5alloc6SystemE9drop_slow"
+     "BM_", "ThreadInnerDropSlow"),
 ]
 # Component functions whose `short_name` another directory's function has (`VecVec`), which would give that function's
 # labels the directory in front: symbol and Lean name.
