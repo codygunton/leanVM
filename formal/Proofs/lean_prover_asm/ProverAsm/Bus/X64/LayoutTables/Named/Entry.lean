@@ -177,7 +177,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80
       Nat.mod_eq_of_lt (by omega : cs.length * 8 + cs.length * 8 * 2 < 2 ^ 64)]
     omega
   have hPc := callee_rtPre_rt hC hSr hrsp hk1 hrt1
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, (df_leaf hm).trans (ProverAsm.Runtime.CallRule.df hdf)⟩ rfl
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ0) ⟨hPc, by rw [hrdi]; omega, ProverAsm.Runtime.CallRule.sub hdf hrsp (by decide) ((df_leaf hm).trans hdf.df)⟩ rfl
     (σ := []) (res := [(.rax, 20)]) (resM := []) (p := 4) (lim := [(0, 0, 80)])
     (clim := []) (cp := [])
     (Rc := fun a => σ0.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

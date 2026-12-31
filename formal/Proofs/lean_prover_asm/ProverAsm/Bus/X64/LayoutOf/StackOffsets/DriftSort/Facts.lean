@@ -55,7 +55,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {sizes xs
 theorem pre_base (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0) :
     Base rt S σ xs (rsMine sizes sp (reg m0 .r9) c) m0 := by
   obtain ⟨hrt, hv, hn, -, -, hms, -, -, -, ⟨he, hcs, hcl, hsz⟩, hreg, hdf, hend, -⟩ := hpre
-  refine ⟨hrt, hv, hn, hms, fun x hx => ?_, hreg, hdf.df, hend⟩
+  refine ⟨hrt, hv, hn, hms, fun x hx => ?_, hreg, hdf, hend⟩
   simp only [rsMine, List.mem_cons, List.not_mem_nil, or_false] at hx
   rcases hx with rfl | rfl | rfl
   · exact StackOffsets.usizes_mapped hsz
