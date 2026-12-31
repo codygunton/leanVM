@@ -21,7 +21,6 @@ The code of `TOPOLOGY`'s and `POOL`'s setups is proved to pass none of them. The
 
 - `file` (`FileFacts`): the linked file. The code of the functions, three sections, the places of some labels;
 - `room` (`StackBounds`): the bounds of the stacks;
-- `flag`: each step keeps the direction flag (`DfKept`);
 - `system` (`SetupSystem`): asked only where the pool is not set up at the call. The conditions on the system in the two setups;
 - `call` (`ProgramCall`) and `back` (`ReturnOff`): the state at the call. Prove's own call has the first by `Execute.ExecOnce.programCall_of_prove`, and the second by `returnOff_prove`, whose premise is the return address of `CallKnown.ret`;
 - `rate` to `completed`: the input is valid, the program is the input's, its serial run halts, and no hint looks at more cells than `eventsFit` allows.
@@ -93,8 +92,6 @@ structure FirstPremises [Host] (kp ke kl S Sl Sw : Nat) (rt : Runtime) (σ : RtS
   file : FileFacts kp ke kl
   /-- Bounds on numbers. They can be met with a larger stack. -/
   room : StackBounds rt S Sl Sw
-  /-- About each instruction of the process, so also of the C library. Not shown for a release library: a library that sets the direction flag, copies backwards and clears it again does not have it. -/
-  flag : DfKept
   /-- The system, asked only where the pool is not set up at the call: few processors, thread ids left, a thread's attributes taken, no huge range of memory or of CPUs. Not shown for a process. -/
   system : PoolUninit m.dmem → @SetupSystem (exitHost (exitAddrs kp ke (retOf m))) ⟨m, Host.addrOf kp⟩
   /-- Shown at Prove's own call by `prove_call`. -/
@@ -214,7 +211,7 @@ private theorem mask_of_run {A : List Int64} {P : MachineState → Prop} {s : Ma
 variable {kp ke S Sl Sb Sc Sw : Nat} {At : Attrs} {Ks : PthreadKeys} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off kl : Nat} {W : MachineState → Prop} {H : BitVec 64 → Prop} {x : Input} {program : Program} {bl : List HeapBlock} {y : WalkState GPow} {es : List Emit} {m : MachineData}
 
 /-- The same with the stack `T - 3968` for `layout_of`. -/
-private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e P}, N e P → e.mem.pages ≤ P) {T : Nat} (F : FileFacts kp ke kl) (b0 : 3968 ≤ T) (b2 : 28288 ≤ T) (b3 : rt.budget + 27184 ≤ T) (b4 : 2 * rt.budget + 9936 ≤ T) (b5 : rt.budget + 8224 ≤ Sw) (hdk : DfKept) (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W)
+private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e P}, N e P → e.mem.pages ≤ P) {T : Nat} (F : FileFacts kp ke kl) (b0 : 3968 ≤ T) (b2 : 28288 ≤ T) (b3 : rt.budget + 27184 ≤ T) (b4 : 2 * rt.budget + 9936 ≤ T) (b5 : rt.budget + 8224 ≤ Sw) (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W)
     (hN : PoolUninit m.dmem → @SetupSystem (exitHost (exitAddrs kp ke (retOf m))) ⟨m, Host.addrOf kp⟩)
     (I : ProgramCall shimShape rt T σ x program bl tb off H m) (hret : ReturnOff m) (hρ : x.RateOk) (hv : ValidInput x) (made : Shim.StartProgram x program) (hcomp : Wave0.Completed x program y es) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     (hpg : EachPages (Block := Unit) N x program y es) : FirstPublication N kp ke (T - 3968) rt σ tb off kl W x program bl y es m := by
@@ -227,6 +224,7 @@ private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrac
   have hcc : Clear callBodies (exitAddrs kp ke (retOf m)) := call_clear hs hkp hke (hret.sub fun F hF ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hF))))
   have hcs : Clear setupBodies (exitAddrs kp ke (retOf m)) := setup_clear hs hkp hke (hret.sub fun F hF ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_right _ hF))))
   have LC := runtime_exitHost hcs hl hcl0 ht (by omega) L V Th
+  have hdk := libDf_exitHost hcs hl hcl0 ht L V Th
   have e1 : Execute.SegRun.workerFrame = 2096 := rfl
   have e2 : Execute.WalkMem.walkFrame = 2688 := rfl
   have e3 : drainFrame = 128 := rfl
@@ -262,7 +260,7 @@ theorem publication_first {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTra
     (P : FirstPremises kp ke kl S Sl Sw rt σ tb off H x program bl y es m) (hpg : EachPages (Block := Unit) N x program y es) :
     FirstPublication N kp ke Sl rt σ tb off kl W x program bl y es m := by
   obtain ⟨b1, b2, b3, b4, b5⟩ := P.room
-  have h := first_at hNp (T := Sl + 3968) P.file (by omega) (by omega) (by omega) (by omega) b5 P.flag L V Th P.system (P.call.down b1) P.back P.rate P.valid P.made P.completed P.hints hpg
+  have h := first_at hNp (T := Sl + 3968) P.file (by omega) (by omega) (by omega) (by omega) b5 L V Th P.system (P.call.down b1) P.back P.rate P.valid P.made P.completed P.hints hpg
   rwa [Nat.add_sub_cancel] at h
 
 omit [Host] in

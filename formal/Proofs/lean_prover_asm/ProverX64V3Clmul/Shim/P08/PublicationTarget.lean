@@ -33,6 +33,7 @@ named hypothesis.
 - The buffer of the instructions' counts is at a multiple of 4, not of 8.
 
 **Stronger than the old text.**
+- `DfKept`, that no step of the process sets the direction flag, is gone. It is false for a C library that copies backwards. Of the library only `bcmp` is asked to return with the flag clear (in `LibraryPassesNoExit`).
 - The state at the call is `ProgramCall`, which does not ask that all constants are apart. Prove's own call has it (`Frozen.P08.prove_call`).
 - The two contracts of `layout_of` are no premises, nor are those of our other functions but the ones above.
 - The stops have names: a stop inside a setup is at a `TopoEnd` or a `PoolSetupEnd`, and a stop in `layout_of` is a failed allocation. The old text allows any stop entry.

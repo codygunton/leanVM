@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 - **`EnvironmentUnset`** is a premise: `DBG_PROF` and `RUST_MIN_STACK` are not set;
 - **`ThreadsPassNoExit`** is a premise with three open obligations: the same for `drain`, for the start of a new thread, and for std's code after a refused thread. This code is in the prover's file and is to be proved.
 
-`runtime_exitHost`: the contracts. `setups_exitHost`: the conditions of the two setups, `SetupConditions`, for their named ends.
+`runtime_exitHost`: the contracts. `libDf_exitHost`: `bcmp` and the two setups return there with the direction flag clear (`LibDf`); for `bcmp` this is a field of the premise on the library, for the setups it is proved. `setups_exitHost`: the conditions of the two setups, `SetupConditions`, for their named ends.
 -/
 
 namespace Frozen.P08
@@ -29,6 +29,8 @@ open ProverX64V3Clmul.DispKit (InBody stopLabels noStops SetupConditions SetupSy
 /-- **The C library where the pool is set up**: its contracts with `Sl` bytes of stack, and those of the functions that make a thread. `Sc`: the stack of a call in the setup, `Sw`: a job's, `lib`: what the library keeps of a new thread's stack. -/
 structure ThreadLibrary [Host] (rt : Runtime) (Sl Sc Sw lib : Nat) (At : Attrs) (Ks : PthreadKeys) (tb : BitVec 64) (off : Nat) : Prop where
   library : LibraryAt rt Sl tb
+  /-- `bcmp` returns with the direction flag clear, as the ABI asks. -/
+  flag : BcmpSpecDf Sl
   /-- `pthread_attr_init` and the other functions that a turn of the setup calls. -/
   calls : SpawnLibc rt At Sc
   /-- `pthread_create`, for each set `E` of ends of the new thread's start. -/
@@ -153,9 +155,44 @@ theorem runtime_exitHost (hA : Clear setupBodies A) (hl : ListPlaced) (hk : Plac
   obtain ⟨R, M, St, a, h1, h2⟩ := L.topology
   obtain ⟨lib, P⟩ := L.pool
   have P' := P
-  obtain ⟨hL, -, -, -, b1, b2, b3⟩ := P'
+  obtain ⟨hL, -, -, -, -, b1, b2, b3⟩ := P'
   exact @runtimeContracts_of_library (exitHost A) rt Sb Sc rt.budget Sw lib kl off tb _ At Ks (setupPlaced_exitHost hA hl hk) hL b1 b2 b3 L.fits (by rw [e])
     (@topology_init_all (exitHost A) rt R M rt.budget St tb a (setupCode_exitHost hA hl) h1 h2 (by rw [e]; exact ht)) T.drain hw (@spawn_of (exitHost A) _ _ _ _ _ _ _ _ _ _ P V.minStack T.start.2) T.refused
+
+/-- The setup of `TOPOLOGY` at the stops `AtStop`, with the direction flag clear at the return. -/
+private theorem topologyDf_wide {S : Nat} (h : TopologyInitDfIn TopoStop rt S tb) : TopologyInitDfIn AtStop rt S tb := fun σ m hm ↦
+  (h σ m hm).mono fun _ ↦ Or.imp_right fun h ↦ ⟨h.1, h.1⟩
+
+/-- **`PoolInitSpec`'s contract with the direction flag clear at the return**, from placed code, the library's contracts and the premises on the threads. The proof is that of `poolInitSpec_of_external`, which forgets the flag. -/
+private theorem poolInitDf_of {Sl lib : Nat} (hp : SetupPlaced kl) (L : LibraryAt rt Sl tb) (hl : Sl + 400 ≤ Sc) (hc : 416 ≤ Sc) (H : SpawnExternal rt Sc Sl off At Ks Sw lib AtStop)
+    (hR : IdExhaustedStops AtStop ∧ ∀ σ c P T m p wp, ClosurePre rt Sc σ c P T m → SpawnReady Sc σ c P tb m → RefusedTwice kl rt Sc σ c P tb off T m p wp At AtStop ∧ CreateFails kl rt Sc σ c P tb off T m p wp At AtStop) :
+    ProverX64V3Clmul.DispKit.PoolInitIn AtStop rt (initStack Sc) tb off := by
+  intro σ T m h
+  obtain ⟨_, hp0⟩ := hp.entry
+  obtain ⟨_, hp1⟩ := hp.once
+  obtain rfl : σ.tls 0 = tb := h.2.1
+  have hmal' := L.malloc.up (S' := Sc) (by omega)
+  have hpos := L.memalign.up (S' := Sc) (by omega)
+  have honce := OnceWalk.onceCall_spec (rt := rt) (S := Sc + 736) hp1
+  have hT : 1 ≤ T := (Entry.of_pre h).topo.elim fun _ h ↦ h.elim fun _ h ↦ h.2.2.2.2
+  rcases Nat.lt_or_ge T 2 with hT2 | hT2
+  · obtain rfl : T = 1 := by omega
+    exact poolInit_one hp0 hp.loop.closure honce hmal' hpos σ m h
+  · obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, h15, -⟩ := id h
+    exact poolInit_many hp0 hp.loop.closure honce hmal' hpos (L.tls.up (by omega)) L.plt
+      (spawnTurn_or hp.loop H (fun _ ↦ AllocStop.atStop) (fun _ h ↦ h) ⟨hR.1, sites_stop hp.loop.closure, hR.2⟩ hl hc L.malloc L.realloc L.memcpy L.cxa (h15 hT2).1) hT2 σ m h
+
+/-- **`bcmp` and the two setups return there with the direction flag clear.** -/
+theorem libDf_exitHost (hA : Clear setupBodies A) (hl : ListPlaced) (hk : Placed Pool.ParallelPoolClosure02.code kl) (ht : addrOf topologyLabel ≠ 0) (L : LibraryPassesNoExit A rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset A rt Sb)
+    (T : ThreadsPassNoExit A rt Sc Sw kl At Ks tb off W) : @ProverX64V3Clmul.DispKit.LibDf (exitHost A) rt rt.budget tb off := by
+  have e : @instLabelsOfHost (exitHost A) = @instLabelsOfHost _ := mask_inst
+  obtain ⟨R, M, St, a, h1, h2⟩ := L.topology
+  obtain ⟨lib, P⟩ := L.pool
+  have P' := P
+  obtain ⟨hL, hf, -, -, -, b1, b2, b3⟩ := P'
+  exact @ProverX64V3Clmul.DispKit.LibDf.mk (exitHost A) _ _ _ _ (@BcmpSpecDf.up (exitHost A) _ _ hf (by omega))
+    (@topologyDf_wide (exitHost A) _ _ _ (@topology_init_ends (exitHost A) _ _ _ _ _ _ _ (setupCode_exitHost hA hl) h1 h2 (by rw [e]; exact ht)))
+    (@poolInitIn_up (exitHost A) _ _ _ _ _ _ (@poolInitDf_of (exitHost A) _ _ _ _ _ _ _ _ _ _ (setupPlaced_exitHost hA hl hk) hL b1 b2 (@spawn_of (exitHost A) _ _ _ _ _ _ _ _ _ _ P V.minStack T.start.2) T.refused) b3)
 
 /-- **The conditions of the two setups there**, for the runs from `s0`, from the conditions on the system. -/
 theorem setups_exitHost (hA : Clear setupBodies A) (hl : ListPlaced) (hk : Placed Pool.ParallelPoolClosure02.code kl) (ht : addrOf topologyLabel ≠ 0) (hP : addrOf poolLabel ≠ 0) (L : LibraryPassesNoExit A rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset A rt Sb)
@@ -163,7 +200,7 @@ theorem setups_exitHost (hA : Clear setupBodies A) (hl : ListPlaced) (hk : Place
   have e : @instLabelsOfHost (exitHost A) = @instLabelsOfHost _ := mask_inst
   obtain ⟨lib, P⟩ := L.pool
   have P' := P
-  obtain ⟨hL, -, -, -, b1, b2, b3⟩ := P'
+  obtain ⟨hL, -, -, -, -, b1, b2, b3⟩ := P'
   obtain ⟨⟨k0, hk0⟩, ⟨k1, hk1⟩, hloop⟩ := setupPlaced_exitHost hA hl hk
   obtain ⟨-, -, -, -, -, -, -, uma, -, -, utl, -⟩ := @LibraryAt.up (exitHost A) _ _ _ _ hL (Nat.le_trans (Nat.le_add_right Sb 400) b1)
   obtain ⟨hmc, -, -, -, hml, -, hre, -, -, -, -, hpl, -, hcx⟩ := hL
@@ -175,4 +212,5 @@ end
 end Frozen.P08
 
 #guard_axioms Frozen.P08.runtime_exitHost
+#guard_axioms Frozen.P08.libDf_exitHost
 #guard_axioms Frozen.P08.setups_exitHost
