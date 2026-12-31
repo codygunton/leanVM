@@ -39,7 +39,9 @@ def c205 : Row where
     ⟨"FirstNoncePre: rsi < 25", ["fn_entry"], fun c ↦ c.at "fn_entry" fun s ↦
       (verdictOf (decide ((s.reg .rsi).toNat < 25)) s!"rsi = {(s.reg .rsi).toNat}", "")⟩]
 
-/-- **C12.17:log10**, at its one call site, in `execute_once` (`gotRowAt`). -/
+/-- **C12.17:log10**, at its one call site, in `execute_once` (`gotRowAt`). No run of Prove reaches it with `DBG_PROF` unset:
+`pretty_f64`, which calls it, is called only in the `DBG_PROF` profile's loop (`execute.rs:913`). That loop runs over
+`fn_ranges`, which the shim leaves empty (`shim/src/lib.rs:579`), so it is not reached even with `DBG_PROF` set. -/
 def c1217log10 : Row :=
   gotRowAt "C12.17:log10" "Deployment.C12.Target.log10GotReturn" "log10" "Log10Spec S" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code none [
     model "StackOk a S (at callee): S the scratch stack" "S is chosen; checked as stackB at callee once S is fixed"]
