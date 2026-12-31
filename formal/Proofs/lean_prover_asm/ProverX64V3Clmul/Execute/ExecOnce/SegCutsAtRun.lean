@@ -288,7 +288,7 @@ theorem call_cuts_tight {Stop : MachineState → Prop} {Sl Sw Sc k ks ke T : Nat
     {t : Option Hints.GPowHdr} {st : MachineState} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} {σ2 : RtState}
     (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) (loaded : ExecLoaded Z σ2 m2 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (j1 : ∀ st, JoinStop st → Stop st) (j2 : PoolUninit m0.dmem → SetupStops Stop (rt.withBudget Sl) tb off) (hG : ∀ q, G q → HeapByte Z σ2 m2 q)
     (hr : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st)
