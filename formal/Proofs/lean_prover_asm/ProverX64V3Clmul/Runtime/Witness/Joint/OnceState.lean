@@ -12,6 +12,8 @@ import ProverX64V3Clmul.Runtime.TraceBack
 its precondition. **This state is reached by a run**, with no stop on the way: the two calls before it get no memory from the
 runtime. The start of the run is built (`CallerCall.mQ`). From the reached state both theorems hold: the run returns with the
 postcondition, or it comes to a stop entry.
+
+For P.08's `p08AppendCountFixup` no pre-state is shown (`Joint/AfterJoin.lean`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint

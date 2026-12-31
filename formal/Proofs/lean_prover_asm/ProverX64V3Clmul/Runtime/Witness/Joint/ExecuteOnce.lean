@@ -20,6 +20,7 @@ These theorems need the pinned setups and `drain`'s code too, which the joint ho
 **They show that the premises do not exclude each other, and no more.** The host is a model with a model library, and the
 call is not shown to be one that a run reaches. The contracts are the theorems' conclusions. States that meet their
 preconditions are in `Joint/OnceState.lean` (`execute_once`) and `Joint/SegRunState.lean` (`segments::run`, `walk::<Mem>`).
+For P.08's `p08AppendCountFixup` no pre-state is shown (`Joint/AfterJoin.lean`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
