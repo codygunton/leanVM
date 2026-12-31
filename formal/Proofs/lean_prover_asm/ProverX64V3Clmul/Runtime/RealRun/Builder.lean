@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.Transcript
 public import ProverX64V3Clmul.Runtime.RealRun.Layouts
 public import ProverAsm.Contract.Commit.Merkle
+public import ProverX64V3Clmul.Runtime.RealRun.Alloc
 
 /-!
 # Checks of the Merkle builder at a stop
@@ -120,6 +121,19 @@ def builderAtB (s : Stop) (p : BitVec 64) (lanes : Nat) (v : BView) : Bool :=
     | none => wordAtB s (off p 304) 4 3
     | some (f, n) => wordAtB s (off p 304) 4 0 && usizeAtB s (off p 288) f.toNat && usizeAtB s (off p 296) n &&
         mappedAtB s f n
+
+/-- **`OnceErrnoOk S m w`** at the stop: the GOT slot of `__errno_location` mapped, not wrapping, off the `S` bytes of
+scratch stack, apart from the `Once` word at `w`. -/
+def onceErrnoOkB [Kraken.Labels] (s : Stop) (S : Nat) (w : BitVec 64) : Bool :=
+  let g := gotAddr "__errno_location"
+  mappedAtB s g 8 && stackB s S && offStackRangeB s S g 8 && apartB w 4 g 8
+
+/-- **`ClaimOnceVtableAt d`** at the stop: the vtable's `call_mut` slot holds the closure. -/
+def claimOnceVtableAtB [Kraken.Labels] (s : Stop) : Bool :=
+  let vt := ProverAsm.Runtime.addrOf ProverAsm.Statement.Commit.X64.claimOnceVtableLabel
+  wordAtB s (vt + BitVec.ofNat 64 ProverAsm.Statement.Commit.X64.vtableCallMut) 8
+      (Kraken.label! ProverAsm.Statement.Commit.X64.claimOnceClosureLabel).toBitVec.toNat &&
+    noWrapB vt (ProverAsm.Statement.Commit.X64.vtableCallMut + 8)
 
 /-- The builder's buffers that are not empty are live blocks of the stop's `σ`. -/
 def builderLiveB (R : Rec) (s : Stop) (p : BitVec 64) (v : BView) : Bool :=
@@ -363,6 +377,19 @@ theorem flagsAt_of {s : Stop} {p : BitVec 64} {lanes : Nat} (h : flagsAtB s (bvi
     FlagsAt s.data.dmem (bviewOf s p lanes).st (bviewOf s p lanes).fp (doneOf s (bviewOf s p lanes).fp) :=
   flagsAtV_of (fun j u hu ↦ by rw [bview_units]; exact unitsOf_zero s _ _ j u hu)
     (fun j u hj ↦ by rw [bview_units]; unfold unitsOf; exact ite_eq_right hj) h
+
+theorem onceErrnoOk_of [Kraken.Labels] {s : Stop} {S : Nat} {w : BitVec 64} (h : onceErrnoOkB s S w = true) :
+    ProverAsm.Contract.Commit.Merkle.OnceErrnoOk S s.data w := by
+  simp only [onceErrnoOkB, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨hm, hs⟩, ho⟩, ha⟩ := h
+  have ho' := offStackRange_of ho
+  exact ⟨⟨mappedAt_of hm, ho'.1, fun i hi ↦
+    ProverAsm.Runtime.Fragment.not_scratchRet_of_offStack (stack_of hs) ho' (inRange_add (by omega) hi)⟩, apart_of ha⟩
+
+theorem claimOnceVtableAt_of [Kraken.Labels] {s : Stop} (h : claimOnceVtableAtB s = true) :
+    ProverAsm.Statement.Commit.X64.ClaimOnceVtableAt s.data.dmem := by
+  simp only [claimOnceVtableAtB, Bool.and_eq_true] at h
+  exact ⟨wordAt_of h.1, noWrap_of h.2⟩
 
 theorem leafOk_of {h : LeafHasher} (hc : leafOkB h = true) : LeafOk h := by
   unfold LeafOk; exact of_decide_eq_true hc

@@ -150,6 +150,14 @@ def builderLiveP (pre r : String) : Premise :=
 def builderP (pre r name : String) (f : Stop → BView → Bool) : Premise :=
   onStop "entry" s!"{pre}: {name}" [r] fun s ↦ f s (bviewAt s r)
 
+@[nospecialize, noinline] def onceErrnoOkL (L : Kraken.Labels) (s : Stop) (S : Nat) (w : BitVec 64) : Bool :=
+  @onceErrnoOkB L s S w
+
+@[nospecialize, noinline] def claimOnceVtableAtL (L : Kraken.Labels) (s : Stop) : Bool := @claimOnceVtableAtB L s
+
+@[nospecialize, noinline] def errnoNotOwnedL (L : Kraken.Labels) (R : Rec) (s : Stop) : Bool :=
+  notOwnedB R s (@gotAddr L "__errno_location") 8
+
 /-- The conjuncts of `AbsorbPre rt S lanes σ st np up ups fp done first xs` at `entry`: the builder `rdi`, `first` = RSI, `xs` at RDX
 with `xs.length` = RCX. The ghosts `rt`, `σ`, `st`, `np`, `up`, `ups`, `fp`, `done` are the runtime's and the builder's. -/
 def absorbPre (pre : String) : List Premise := [
@@ -166,10 +174,16 @@ def absorbPre (pre : String) : List Premise := [
     ksAtB s (reg64 s "rdx") (ksOf s (reg64 s "rdx") (regNat s "rcx")),
   onStop "entry" s!"{pre}: 8 * xs.length < 2^63 (xs.length = rcx)" ["rcx"] fun s ↦ decide (8 * regNat s "rcx" < 2 ^ 63),
   needs s!"{pre}: TablesAt m S absorbTables" "tablesAtB (Kinds.lean)",
-  needs s!"{pre}: ClaimOnceVtableAt m.dmem" "claimOnceVtableAtB (the vtable's call_mut slot)",
+  { name := s!"{pre}: ClaimOnceVtableAt m.dmem", stops := ["entry"]
+    check := fun c ↦ c.at "entry" fun s ↦ c.onHost fun h ↦ (verdictOf (claimOnceVtableAtL (labelsOnce h) s) "", "") },
   needs s!"{pre}: Regions σ m S (rows, builder's regions, tables, the call_mut slot)" "regionsB (Kinds.lean: apart, off the stack, not owned, off the GOT slots)",
-  needs s!"{pre}: OnceErrnoOk S m (rdi + 304)" "onceErrnoB (the Once word, the GOT slot of __errno_location)",
-  needs s!"{pre}: ∀ i < 8, ¬ σ.own (gotAddr \"__errno_location\" + i)" "notOwnedB (σ from stop.live)"]
+  { name := s!"{pre}: OnceErrnoOk S m (rdi + 304)", stops := ["entry"]
+    check := fun c ↦ c.at "entry" fun s ↦ c.onHost fun h ↦
+      (verdictOf (onceErrnoOkL (labelsOnce h) s libStack (reg64 s "rdi" + 304#64)) (showRegs s ["rdi", "rsp"]),
+        s!"S = {libStack}") },
+  { name := s!"{pre}: ∀ i < 8, ¬ σ.own (gotAddr \"__errno_location\" + i)", stops := ["entry"]
+    check := fun c ↦ c.at "entry" fun s ↦ c.onHost fun h ↦
+      (verdictOf (errnoNotOwnedL (labelsOnce h) c.rcd s) "", "σ from stop.live") }]
 
 /-- **C2.07:absorb.** `absorb_spec_stack`: the seven placements, the runtime's contracts, then `AbsorbSpec` for four lanes. -/
 def c207Absorb : Row where
