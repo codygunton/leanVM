@@ -24,6 +24,7 @@ So the conditions do not contradict each other, nor the entry of either setup.
 
 - that the conditions can hold for a run that completes a setup;
 - that they can hold for the runs from the entry of Prove. A theorem on a call of Prove takes them for a start whose run gets to the build of the tables. Here the start is a setup's own entry, and no run from Prove's entry is looked at;
+- the same with each pinned function in place: on this host a loop stands for the pinned `raw_vec::handle_error`, which `SetupConditions` does not name. So the host has not all functions that a theorem on a call of Prove asks for;
 - anything of a real process or of a real C library. No thread is made on this host.
 -/
 
