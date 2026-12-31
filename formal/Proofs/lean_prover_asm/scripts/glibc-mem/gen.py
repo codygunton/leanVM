@@ -13,9 +13,10 @@ TEXTS = {
     "Memmove": (["memmove", "memcpy"],
                 ["__x86_rep_movsb_threshold", "__x86_shared_non_temporal_threshold", "__x86_rep_movsb_stop_threshold", "__x86_string_control"],
                 "b2a1c8b20da007a4066905d96ec0213754d8248c2495ba8b7c0b343df0454338"),
+    "Memcmp": (["bcmp"], [], "4f4e4e03975ecfa5d3dc887168945b5b475c223c4a320da46e5e86a6d1f99650"),
     "Memset": (["memset"], ["__x86_rep_stosb_threshold", "__x86_memset_non_temporal_threshold"], "8e995364cb928ef5769548e83910cde569d62695fcb8c16dadf46e5a140d78d2"),
 }
-BYTES = {"Memmove": range(1700, 1820), "Memset": range(380, 410)}  # the function's length in `.eh_frame`, to find the candidates
+BYTES = {"Memcmp": range(1000, 1060), "Memmove": range(1700, 1820), "Memset": range(380, 410)}  # the function's length in `.eh_frame`, to find the candidates
 
 
 def run(*a, ok=False):

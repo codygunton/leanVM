@@ -54,18 +54,22 @@ inductive Val where
   | dst (o : Int)
   /-- A number. -/
   | num (o : Int)
+  /-- The source minus the destination, plus an offset. -/
+  | diff (o : Int)
 
 /-- The value. -/
 def Val.val (F : Frame) : Val → BitVec 64
   | .src o => F.S + BitVec.ofInt 64 o
   | .dst o => F.D + BitVec.ofInt 64 o
   | .num o => BitVec.ofInt 64 o
+  | .diff o => F.S - F.D + BitVec.ofInt 64 o
 
 /-- The sum with a number. -/
 def Val.add : Val → Int → Val
   | .src o, c => .src (o + c)
   | .dst o, c => .dst (o + c)
   | .num o, c => .num (o + c)
+  | .diff o, c => .diff (o + c)
 
 /-- The roles of the registers that the moves use. -/
 abbrev Roles := List (Reg64 × Val)
@@ -81,6 +85,7 @@ def Adr.val (ρ : Roles) (a : Adr) : Option Val :=
     match ρ.lookup a.base, ρ.lookup i with
     | some v, some (.num x) => some (v.add (x + a.off.toInt))
     | some (.num x), some v => some (v.add (x + a.off.toInt))
+    | some (.diff x), some (.dst o) => some (.src (o + (x + a.off.toInt)))
     | _, _ => none
 
 /-- What each vector register holds: the source bytes at an offset, and how many. -/
@@ -208,6 +213,11 @@ theorem Val.val_add (v : Val) (c : Int) : (v.add c).val F = v.val F + BitVec.ofI
 theorem Roles.Ok.lookup {g : Reg64 → BitVec 64} (h : ρ.Ok F g) {r : Reg64} {v : Val} (hr : ρ.lookup r = some v) : g r = v.val F :=
   lookup_of_allOf (P := fun r (v : Val) ↦ g r = v.val F) (fun _ _ ↦ Reg64.eq_of_beq) h hr
 
+theorem diff_add (s d x o c : BitVec 64) : s - d + x + (d + o + c) = s + (o + (x + c)) := by
+  have e : s - d + (d + (o + (x + c))) = s + (o + (x + c)) := by rw [← BitVec.add_assoc, BitVec.sub_add_cancel]
+  rw [← e]
+  ac_rfl
+
 /-- An address by offsets is the address. -/
 theorem Adr.at_eq {g : Reg64 → BitVec 64} (h : ρ.Ok F g) {a : Adr} {v : Val} (ha : a.val ρ = some v) : a.at g = v.val F := by
   have hoff : a.off = BitVec.ofInt 64 a.off.toInt := BitVec.ofInt_toInt.symm
@@ -231,6 +241,12 @@ theorem Adr.at_eq {g : Reg64 → BitVec 64} (h : ρ.Ok F g) {a : Adr} {v : Val} 
       cases ha
       rw [h.lookup hb, h.lookup hx, Val.val_add, BitVec.ofInt_add, ← hoff, ← BitVec.add_assoc, ← BitVec.add_assoc, BitVec.add_comm _ (b.val F)]
       rfl
+    · next x o hx ho =>
+      cases ha
+      rw [h.lookup hx, h.lookup ho]
+      show F.S - F.D + BitVec.ofInt 64 x + (F.D + BitVec.ofInt 64 o + a.off) = F.S + BitVec.ofInt 64 (o + (x + a.off.toInt))
+      rw [BitVec.ofInt_add, BitVec.ofInt_add, ← hoff]
+      exact diff_add ..
     · cases ha
 
 theorem mapped_at {d : DataMem} {A : BitVec 64} {n w : Nat} {o : Int} (h : Mapped d A n) (h0 : 0 ≤ o) (hn : o + w ≤ n) : Mapped d (A + BitVec.ofInt 64 o) w := by

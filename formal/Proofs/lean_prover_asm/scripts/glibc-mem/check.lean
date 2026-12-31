@@ -1,4 +1,5 @@
 import Bridge.Elf.Binary.DecodeX64
+import ProverGlibc.Text.Memcmp
 import ProverGlibc.Text.Memmove
 import ProverGlibc.Text.Memset
 
@@ -29,7 +30,8 @@ def main (args : List String) : IO UInt32 := do
   let mut bad := 0
   for (name, pre, code, a, len, words) in [
       ("memmove", ProverGlibc.Text.Memmove.pre, ProverGlibc.Text.Memmove.code, ProverGlibc.Text.Memmove.addr, ProverGlibc.Text.Memmove.size, ProverGlibc.Text.Memmove.words),
-      ("memset", ProverGlibc.Text.Memset.pre, ProverGlibc.Text.Memset.code, ProverGlibc.Text.Memset.addr, ProverGlibc.Text.Memset.size, ProverGlibc.Text.Memset.words)] do
+      ("memset", ProverGlibc.Text.Memset.pre, ProverGlibc.Text.Memset.code, ProverGlibc.Text.Memset.addr, ProverGlibc.Text.Memset.size, ProverGlibc.Text.Memset.words),
+      ("bcmp", ProverGlibc.Text.Memcmp.pre, ProverGlibc.Text.Memcmp.code, ProverGlibc.Text.Memcmp.addr, ProverGlibc.Text.Memcmp.size, ProverGlibc.Text.Memcmp.words)] do
     match check f name (pre ++ code) a len words with
     | .ok () => IO.println s!"{name}: the text is the {len} bytes at {a}"
     | .error e => IO.eprintln s!"{name}: {e}"; bad := 1
