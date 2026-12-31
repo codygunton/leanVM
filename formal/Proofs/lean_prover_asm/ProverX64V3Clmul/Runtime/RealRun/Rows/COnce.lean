@@ -11,8 +11,9 @@ public import Bridge.ProverAsm.Statement.Runtime.Once
 writes the word. The premise on the call is `OncePre rt S σ f m ∧ P m` at the entry `m`, inside the conclusion's `SpecOrStopIn`. One stop: the
 entry of `Once::call` (the first arrival).
 
-**Ghosts**: `rt` (free), `S = libStack`, `σ = Stop.σ`, `f` the word at `RDX + 32` (the vtable's `call_mut`). `Stp`, `P`, `Q` are the caller's.
-`P m` and the closure's contract, which the theorem takes as a hypothesis of the caller, are contracts over all states.
+**Variables**: `rt` is free (the invariant is never checked); `S = libStack`; `σ = Stop.σ` (`Rt.lean`); `f` is the word at `RDX + 32` (the vtable's
+`call_mut`), printed; `k` is the placement on the record's host. `Stp`, `P`, `Q` are the caller's: `P m` is a free predicate and the closure's contract
+is a contract over all states.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -71,60 +72,59 @@ theorem oncePre_of [Kraken.Labels] {R : Rec} {s : Stop} {rt : Runtime} {f : Int6
     unfold Apart at this
     omega
 
-/-- The premises of `OncePre rt S σ f m` at the stop `st`, for `S = libStack`. -/
-def oncePrePremises (st : String) : List Premise :=
-  let rdi := ["rdi"]
-  [{ name := "OncePre: RtPre rt (S + onceFrame) σ m (but rt.Inv σ)", stops := [st]
-     check := fun c ↦ c.at st fun s ↦ c.onHost fun h ↦ letI : Host := h
+/-- The symbol of `Once::call`. -/
+def onceSym : String := symOf ProverX64V3Clmul.Isa.OnceCall.code
+
+/-- The checks of `OncePre rt S σ f m` at the entry, one for each part (`S = libStack`). -/
+def oncePreChecks : List Premise :=
+  let e := onceSym
+  [{ name := "pre.OncePre.RtPre", stops := [e]
+     check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
        (verdictOf (rtPreB c.rcd s onceStack) s!"rsp = {(s.reg .rsp).toNat}, live: {s.live.isSome}",
          s!"S = {libStack}; {s.σText c.rcd}") },
-   dfAt st "OncePre",
-   rspModAt st "OncePre" 16 8,
-   onStop st "OncePre: WordAt m.dmem rdi 4 3 ∨ WordAt m.dmem rdi 4 0" ["rdi"] fun s ↦ onceWordB s (reg64 s "rdi"),
-   noWrapAt st "OncePre" "rdi" 4,
-   { name := "OncePre: ∀ p, InRange rdi 4 p → ¬ σ.own p ∧ ¬ scratchRet m (S + onceFrame) p", stops := [st]
-     check := fun c ↦ c.at st fun s ↦
+   atStop e "pre.OncePre.df" dfB fun _ ↦ "df is set",
+   atStop e "pre.OncePre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) fun s ↦ s!"rsp {(s.reg .rsp).toNat}",
+   atStop e "pre.OncePre.Or" (fun s ↦ onceWordB s (reg64 s "rdi")) fun s ↦ s!"rdi {regNat s "rdi"}",
+   atStop e "pre.OncePre.NoWrap" (fun s ↦ noWrapB (reg64 s "rdi") 4) fun s ↦ s!"rdi {regNat s "rdi"}",
+   { name := "pre.OncePre.forall", stops := [e]
+     check := fun c ↦ c.at e fun s ↦
        (verdictOf (ownedOffB c.rcd s onceStack (reg64 s "rdi") 4) (showRegs s ["rdi", "rsp"]), s!"S = {libStack}") },
-   gotApartAt st "OncePre" "rdi" 4,
-   { name := "OncePre: WordAt m.dmem (rdx + 32) 8 f", stops := [st]
-     check := fun c ↦ c.at st fun s ↦
-       let a := reg64 s "rdx" + 32#64
-       (verdictOf (wordAtB s a 8 (wordVal s a 8) && wordBelowB s a 8) (showRegs s ["rdx"]), s!"f = {wordVal s a 8}") },
-   { name := "OncePre: NoWrap (rdx + 32) 8", stops := [st]
-     check := fun c ↦ c.at st fun s ↦ (verdictOf (noWrapB (reg64 s "rdx" + 32#64) 8) (showRegs s ["rdx"]), "") },
-   { name := "OncePre: ∀ p, InRange (rdx + 32) 8 p → ¬ scratchRet m (S + onceFrame) p ∧ ¬ InRange rdi 4 p", stops := [st]
-     check := fun c ↦ c.at st fun s ↦
-       let a := reg64 s "rdx" + 32#64
-       (verdictOf (offStackB s onceStack [(a, 8)] && apartB a 8 (reg64 s "rdi") 4) (showRegs s ["rdx", "rdi", "rsp"]),
-         s!"S = {libStack}") },
-   { name := "OncePre: OnceErrnoSlot (S + onceFrame) m", stops := [st]
-     check := fun c ↦ c.at st fun s ↦ c.onHost fun h ↦ letI : Host := h
-       (verdictOf (onceErrnoB s onceStack) s!"the slot is at {(gotAddr "__errno_location").toNat}, rsp {(s.reg .rsp).toNat}", "") },
-   { name := "OncePre: Apart rdi 4 (gotAddr __errno_location) 8", stops := [st]
-     check := fun c ↦ c.at st fun s ↦ c.onHost fun h ↦ letI : Host := h
-       (verdictOf (apartB (reg64 s "rdi") 4 (gotAddr "__errno_location") 8) (showRegs s rdi), "") }]
+   { name := "pre.OncePre.GotApart", stops := [e]
+     check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
+       (verdictOf (gotApartB (reg64 s "rdi") 4) (showRegs s ["rdi"]), "") },
+   atStop e "pre.OncePre.WordAt"
+     (fun s ↦ let a := reg64 s "rdx" + 32#64; wordAtB s a 8 (wordVal s a 8) && wordBelowB s a 8) (fun s ↦ showRegs s ["rdx"])
+     "f = the word at rdx + 32",
+   atStop e "pre.OncePre.NoWrap#2" (fun s ↦ noWrapB (reg64 s "rdx" + 32#64) 8) fun s ↦ showRegs s ["rdx"],
+   atStop e "pre.OncePre.forall#2"
+     (fun s ↦ let a := reg64 s "rdx" + 32#64; offStackB s onceStack [(a, 8)] && apartB a 8 (reg64 s "rdi") 4)
+     (fun s ↦ showRegs s ["rdx", "rdi", "rsp"]) s!"S = {libStack}",
+   atHost e "pre.OncePre.OnceErrnoSlot" (fun h s ↦ letI : Host := h; onceErrnoB s onceStack)
+     (fun h s ↦ letI : Host := h; s!"the slot is at {(gotAddr "__errno_location").toNat}, rsp {(s.reg .rsp).toNat}"),
+   atHost e "pre.OncePre.Apart" (fun h s ↦ letI : Host := h; apartB (reg64 s "rdi") 4 (gotAddr "__errno_location") 8)
+     (fun _ s ↦ showRegs s ["rdi"])]
 
 /-- **C12.14, `onceCall_spec`.** -/
-def c1214 : Row where
+def rowC1214 : Row where
   id := "C12.14"
   thm := "Deployment.C12.Target.onceCall_spec"
-  stops := [entryStop ProverX64V3Clmul.Isa.OnceCall.code]
+  work := ["C12.14"]
+  stops := [{ id := onceSym, sym := some onceSym }]
   premises :=
-    [placedP "Placed Isa.OnceCall.code k" ProverX64V3Clmul.Isa.OnceCall.code,
-     contract "∀ m, P m → SpecOrStopIn Stp f (OnceCallback rt S σ m) (OnceReturn σ m m1 m2 ∧ Q m m1 m2) (the closure's contract: the caller's premise)",
-     model "P m (the caller's precondition on the entry)" "P is the caller's: chosen as True"] ++
-    oncePrePremises "entry"
+    [placedPremise "Placed" ProverX64V3Clmul.Isa.OnceCall.code, { codeAt onceSym onceSym with name := "+ the code in memory" },
+     .notChecked "forall" "a contract over all states: the closure's contract, the caller's premise",
+     .notChecked "pre.P" "a free predicate"] ++ oncePreChecks
 
-/-- **C12.14:onceCallState_spec.** The same entry: the premise is `P m ∧ OncePre rt S σ f m`, the closure's contract is `OnceStateCallback → OnceStateReturn`. -/
-def c1214state : Row where
+/-- **C12.14:onceCallState_spec.** The same entry; the closure's contract is `OnceStateCallback → OnceStateReturn`. -/
+def rowC1214state : Row where
   id := "C12.14:onceCallState_spec"
   thm := "Deployment.C12.Target.onceCallState_spec"
-  stops := [entryStop ProverX64V3Clmul.Isa.OnceCall.code]
+  work := ["C12.14"]
+  stops := [{ id := onceSym, sym := some onceSym }]
   premises :=
-    [placedP "Placed Isa.OnceCall.code k" ProverX64V3Clmul.Isa.OnceCall.code,
-     contract "∀ m, P m → SpecOrStopIn Stp f (OnceStateCallback rt S σ m) (∃ w, OnceStateReturn σ w m m1 m2 ∧ Q m m1 m2) (the closure's contract: the caller's premise)",
-     model "P m (the caller's precondition on the entry)" "P is the caller's: chosen as True"] ++
-    oncePrePremises "entry"
+    [placedPremise "Placed" ProverX64V3Clmul.Isa.OnceCall.code, { codeAt onceSym onceSym with name := "+ the code in memory" },
+     .notChecked "forall" "a contract over all states: the closure's contract, the caller's premise",
+     .notChecked "pre.P" "a free predicate"] ++ oncePreChecks
 
 end
 
