@@ -47,7 +47,7 @@ structure BlockCalls (rt : Runtime) (tr : MachineState → (MachineState → Pro
     (fun m ↦ HashManyPre rt Sh m ∧ (∀ q, hashManyRd Sh m q → blockRd S m0 st np first xs q) ∧
       ∀ q, hashManyWr Sh m q → blockWr S m0 st np first xs q) (HashManyPost Sh)
   copy : SpecR tr (Kraken.label! "memcpy")
-    (fun m ↦ MemcpyPre m ∧ StackOk m Sm ∧ m.df = false ∧
+    (fun m ↦ MemcpyPre m ∧ StackOk m Sm ∧ DataRule rt (CopyMem Sm m) m ∧
       (∀ q, InRange (reg m .rsi) (reg m .rdx).toNat q ∨ scratchRet m Sm q → blockRd S m0 st np first xs q) ∧
       ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q ∨ scratch m Sm q → blockWr S m0 st np first xs q)
     (fun m m' ↦ UpToScratch Sm MemcpyPost m m' ∧ m'.df = false)
