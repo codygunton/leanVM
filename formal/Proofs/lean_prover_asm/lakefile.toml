@@ -97,6 +97,8 @@ defaultTargets = [
   "ProverAsmModelSort",
   "ProverAsmBusSort",
   "ProverAsmBusTableInputs",
+  "ProverAsmP02Src",
+  "ProverAsmP03Src",
 ]
 
 [leanOptions]
@@ -902,11 +904,22 @@ globs = ["ProverAsm.Model.HashTable.+", "ProverAsm.Model.SipHash"]
 [[lean_lib]]
 name = "ProverAsmP02Cert"
 roots = []
-globs = ["ProverAsm.P02Cert.+", "ProverAsm.P02CertSrc.+"]
+globs = ["ProverAsm.P02Cert.+"]
 
-# A process that has loaded the linked test file (`P03C`), from the certificate and a recording of the process (`scripts/p03record/record.py`). Not a
-# default target: `ProverAsm/P03/Cert.lean` and `TlsLd.lean` need the certificate, and nobody has approved the text.
+# The hand-written support of the certificate and of `P02Fixed`: needs no file, so every build checks it.
+[[lean_lib]]
+name = "ProverAsmP02Src"
+roots = []
+globs = ["ProverAsm.P02CertSrc.+"]
+
+# P.03, the loaded process: the text and its proof from the tests of a recording. Needs no file, so every build checks it.
+[[lean_lib]]
+name = "ProverAsmP03Src"
+roots = []
+globs = ["ProverAsm.P03.Text", "ProverAsm.P03.Record", "ProverAsm.P03.Loaded", "ProverAsm.P03.End", "ProverAsm.P03.Model", "ProverAsm.P03.Stub", "ProverAsm.P03.Refuted", "ProverAsm.P03.Fixed", "ProverAsm.P03.P03Target"]
+
+# P.03 for the linked test file and its recording (`scripts/p03record/build.sh` writes `ProverAsm/P03Rec/`; Git ignores it). Not a default target: it needs the P.02 certificate and the recording.
 [[lean_lib]]
 name = "ProverAsmP03"
 roots = []
-globs = ["ProverAsm.P03.+", "ProverAsm.P03Rec.+"]
+globs = ["ProverAsm.P03.Cert", "ProverAsm.P03.FixedCert", "ProverAsm.P03.TlsLd", "ProverAsm.P03Rec.Recording"]

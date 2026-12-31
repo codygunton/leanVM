@@ -16,9 +16,17 @@ import ProverAsm.Heavy
 Every other clause is the frozen one, on the same pinned lists (`pinnedSpec`). **What it says less than the frozen text:** that a program finds this layout by itself. **What it says more:** each label of the layout is resolved, not only those of the old checker's table; and the names of `file`, each bound to the one symbol of
 that name in the file.
 
-**No new assumption.** All fields are facts on the file `bs`. `file` is shown for the shipped file (`Cert.linked_file`); `p02Fixed_of_facts` derives each other field from it, but for the four hypotheses `h_places`, `h_tls`, `h_scratch`, `h_alias_relro`, which no theorem shows yet. No field speaks of a call, a stack or a process.
+**Facts added to the frozen text, and where each is shown** (at the prover's own call: the theorem; or "not shown"):
 
-**The example of the whole text is the shipped file:** the certificate's `Cert.linked_file` gives `file`, so the structure is not empty as soon as the four hypotheses are shown there. Until then nothing in Lean shows that all fields hold together.
+- `file` (main's checks of the parsed file: its sections, names, bindings, the code and the tables byte for byte, the targets and statics, coverage, places apart): for the pinned test file `wave0.elf`, `Cert.linked_file`. That the bytes of a run are those of this file, and that this file is the one that ships: not shown (the premise `hb` of the theorems).
+- `labels` (each label of the layout is resolved, not only the old checker's): `label_of_layout`, in the host of the layout.
+- `relocated`, `threadLocals`, `scratch`: `PlacesFacts.places_of_facts`, `Cert.h_tls`, `Cert.h_scratch`. Their frozen forms, in the old checker's host, are not shown.
+- `aliasCode`, `aliasTables`, `aliasRelocated`: `Cert.relro_alias` and the fields of `file`.
+- Symbol versions (`.gnu.version`): neither this text nor the old checker's search looks at them. Not shown.
+
+**No new assumption on the process.** All fields are facts on the file `bs`; none speaks of a call, a stack, a thread pointer or a process. The old checker's search and its test are replaced by `file`: what this says less is that a program finds this layout by itself; what it says more is the list above.
+
+**The example of the whole text is the pinned test file:** `Cert.p02_fixed` shows `P02Fixed` for it with no hypothesis, so the structure is not empty. It speaks of that file only.
 -/
 
 namespace ProverAsm.P02CertSrc
