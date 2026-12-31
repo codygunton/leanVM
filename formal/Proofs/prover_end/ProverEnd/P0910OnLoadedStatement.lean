@@ -1,0 +1,92 @@
+module
+
+public import ProverEnd.CallOnFile
+public import ProverX64V3Clmul.Execute.ExecOnce.ProveBuildEach
+public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
+
+/-!
+# P.09 and P.10 in a process that loaded a checked file, the statements (form B)
+
+`P09OnLoaded` and `P10OnLoaded` are option B of `drafts/w0-land/p0910/DECISION.md` (appendix 2) for a loaded file, held for decision
+(`DECIDE.md`, question 4): the statement of `prove_build_on_loaded`. The code, the link and the image come from two checks on a layout and a
+file and from the loader's rule. **They are not the frozen `P09` and `P10`** (`drafts/wave0/Build.lean:354`, `:470`), which start at 118 of
+`prove_execution` for every state with `Entry`. One text gives both rows: P.09's part is the window at 1856 (the first place of `BuildPlaces`),
+P.10's the join at 2009, the packet at 2656 and, after the trace's drop, at 2658 (`PacketPlaces`), each or a stop of the build after the cuts
+that it passed (`StopAt`).
+
+**Premises left.**
+- *Linked file:* the two checks `structuralOkExt` and `proverFileOk` (that the real file passes them is not shown) and the loader's rule
+  (`BytesLoaded`).
+- *Runtime:* the process at the call (`ProcessAt`), the library's contracts (`RuntimeContracts`), `DfKept` (a process with glibc 2.44 does not
+  meet it), `getenv` of `DBG_PROF` (`GetenvDbgProfSpec`), the stacks `max (budget + 128448) (2 * budget + 9936) ≤ b.S` and
+  `budget + 51888 ≤ Sw`, and the random keys for memory with the 16 bytes of the path's constant at `.LCPI1124_0` (`RandomStateMasked`, open: a
+  contract of the library that no proof discharges), which have no end for a refused request for random bytes. `RandomStateSpec`, which asks
+  the keys also from memory without those bytes, is not a premise: there the pinned code panics (`RandomStateFalse.not_randomStateSpec`).
+- *Earlier ends and the caller:* the rest of the call (`CallRest`), the memory of an earlier call off the executor's read-only objects (`hMx`),
+  a valid input with rate 1 to 4, the statement's executor halts on it, and `md.Ok x.adv` (nothing for `md = .any`; `eventsFit` for
+  `md = .alloc`).
+
+**Ends that the frozen text has not.** In the case that the execution is at no state at 118 with `BuildStart`: Prove's return before
+`cpu::prove`'s call (`EarlyBack`; status 4 where the callees have no run), its return with status 18 (`LateBack`), and the stops that `RunStop`
+lists (`start`, `execute_once`, `segments::run`, `layout_of`, `TOPOLOGY`'s setup). That case does not exclude a state at 118 with `Entry` alone.
+
+**Three constants whose meaning changed** since the frozen base `eb503720c489`; the frozen words have today's meaning here, and `Entry` is a
+conclusion (in `BuildStart`):
+- `TraceAt`: the bytecode counts' buffer is a `Vec32At`, alignment 4, not 8. It says less, at 118 and at 2656.
+- `LinkOk` (`groups` is `GroupApart`): tables of equal bytes may share an address. It says less, at 118.
+- `PoolPlaces`: one clause more, `words : WordsOff`. It says more, at 118 (a warm pool), 2656 and 2658.
+-/
+
+namespace ProverAsm.Wave0.Build
+
+open NativeRustcX64 NativeRustcX64.BinaryBridge LeanVM LeanVM.Semantics LeanVM.Prover
+open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
+open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement.Commit.X64
+open ProverAsm.Model.End (EntryTypes)
+open ProverAsm.Model.Orch (Callees)
+open NativeRustc.ElfWitness (Sizes FlatSec)
+open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
+open ProverX64V3Clmul.DispKit (Trace)
+open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
+open ProverEnd
+
+@[expose] public section
+
+/-- The text of `prove_build_on_loaded`, the one statement of `P09OnLoaded` and `P10OnLoaded`. -/
+def BuildOnLoaded : Prop :=
+  ∀ {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+    -- Checks on the layout and the file.
+    (hX : lay.structuralOkExt spec X = true) (_hok : proverFileOk spec lay X bs = true),
+    letI : Host := mkX64HostExt spec lay X hX
+    ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
+      {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}
+      {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog} {md : SegRun.Top.SegMode} {r : Nat → MachineState}
+      -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
+      (_hmd : md.Ok x.adv)
+      -- The call starts at Prove's place.
+      (_hk : b.k = kp)
+      -- The loader's rule.
+      (_hld : BytesLoaded bs b.m0.dmem)
+      -- The process and the call. `hMx`: the memory of an earlier call.
+      (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
+      (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
+      -- The library's contracts and the stacks.
+      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
+      (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
+      -- The random keys, for memory with the path's constant. There is no end for a refused request for random bytes.
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The input, and the statement's executor halts on it.
+      (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
+      -- `r` is one execution from the entry, which goes on as long as the machine can step.
+      (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩), BuildOrEnd md C₀ b tb off cd M t x (replayFactsOf hex) r
+
+/-- **P.09, form B, in a process that loaded a checked file**: the window at 1856, or a stop of the build after 118 (`BuildOnLoaded`). -/
+def P09OnLoaded : Prop := BuildOnLoaded
+
+/-- **P.10, form B, in a process that loaded a checked file**: from the window, the join at 2009 and the packet at 2656 and 2658, or a stop of
+the build after the cuts that it passed (`BuildOnLoaded`). -/
+def P10OnLoaded : Prop := BuildOnLoaded
+
+end
+
+end ProverAsm.Wave0.Build

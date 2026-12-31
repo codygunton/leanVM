@@ -32,7 +32,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 section
 variable {H0 : BitVec 64 → Prop} {y : WalkState GPow} {es : List Emit}
 
-theorem RunSecondIn.cut (h : RunSecondIn namedLeg (fun _ ↦ False) A Block b tb off S k ke H0 x program y es bl0 σ0 m0 m r L D) :
+theorem RunSecondIn.cut [ProverAsm.Model.End.Repr.CallShape] (h : RunSecondIn namedLeg (fun _ ↦ False) A Block b tb off S k ke H0 x program y es bl0 σ0 m0 m r L D) :
     CutAt A L D fun L' q ↦ RunSecondIn namedLeg (fun _ ↦ False) (fun p ↦ p = q) Block b tb off S k ke H0 x program y es bl0 σ0 m0 m r L' D := by
   obtain ⟨m2, σ1, H1, -, h2, h3, w, -, h | ⟨w1, K, σ, bl, t, w2, w3, e, -, h | ⟨e1, r2, -, hb, p, hp, ha⟩⟩⟩ := h
   · exact h.elim
@@ -40,7 +40,7 @@ theorem RunSecondIn.cut (h : RunSecondIn namedLeg (fun _ ↦ False) A Block b tb
   · exact (CutAt.last hp ha).back (sub_init (sub_init (sub_init (sub_init (sub_init (.refl _)))))) fun _ _ g j ↦
       ⟨m2, σ1, H1, sub_init (sub_init (sub_init (sub_init g))), h2, h3, w, sub_init (sub_init (sub_init g)), .inr ⟨w1, K, σ, bl, t, w2, w3, e, sub_init (sub_init g), .inr ⟨e1, r2, sub_init g, hb, p, g, j⟩⟩⟩
 
-theorem RunReturnedIn.cut (h : RunReturnedIn namedLeg (fun _ ↦ False) A Block b tb off S k ke H0 x program y es bl0 σ0 m0 m L D) :
+theorem RunReturnedIn.cut [ProverAsm.Model.End.Repr.CallShape] (h : RunReturnedIn namedLeg (fun _ ↦ False) A Block b tb off S k ke H0 x program y es bl0 σ0 m0 m L D) :
     CutAt A L D fun L' q ↦ RunReturnedIn namedLeg (fun _ ↦ False) (fun p ↦ p = q) Block b tb off S k ke H0 x program y es bl0 σ0 m0 m L' D := by
   obtain ⟨r, -, h | ⟨a, ⟨b1, p, hp, ha⟩ | ⟨b1, h⟩⟩⟩ := h
   · exact h.elim
@@ -48,7 +48,7 @@ theorem RunReturnedIn.cut (h : RunReturnedIn namedLeg (fun _ ↦ False) A Block 
   · exact h.cut.back (sub_init (.refl _)) fun _ _ g j ↦ ⟨r, g, .inr ⟨a, .inr ⟨b1, j⟩⟩⟩
 
 /-- **All calls of a run that halts, with no stop, cut at 23.** -/
-theorem RunCallsIn.cut (h : RunCallsIn namedLeg (fun _ ↦ False) A Block b tb off S k ks ke H0 x program y es bl0 σ0 m0 L D) :
+theorem RunCallsIn.cut [ProverAsm.Model.End.Repr.CallShape] (h : RunCallsIn namedLeg (fun _ ↦ False) A Block b tb off S k ks ke H0 x program y es bl0 σ0 m0 L D) :
     CutAt A L D fun L' q ↦ RunCallsIn namedLeg (fun _ ↦ False) (fun p ↦ p = q) Block b tb off S k ks ke H0 x program y es bl0 σ0 m0 L' D := by
   obtain ⟨m, -, h2, q, -, h | ⟨c, h4, h5, h⟩⟩ := h
   · exact h.elim
@@ -59,7 +59,7 @@ end
 section
 variable {Hm : DataMem → BitVec 64 → Prop} {e : ExecError}
 
-theorem FaultSecondOf.cut (h : FaultSecondOf (fun _ ↦ False) A Block b tb off S k ke Hm x program e bl0 σ0 m0 m r L D) :
+theorem FaultSecondOf.cut [ProverAsm.Model.End.Repr.CallShape] (h : FaultSecondOf (fun _ ↦ False) A Block b tb off S k ke Hm x program e bl0 σ0 m0 m r L D) :
     CutAt A L D fun L' q ↦ FaultSecondOf (fun _ ↦ False) (fun p ↦ p = q) Block b tb off S k ke Hm x program e bl0 σ0 m0 m r L' D := by
   obtain ⟨m2, σ1, H1, -, h2, h3, w, -, h | ⟨w1, r2, -, h | ⟨hb, p, hp, ha⟩⟩⟩ := h
   · exact h.elim
@@ -67,7 +67,7 @@ theorem FaultSecondOf.cut (h : FaultSecondOf (fun _ ↦ False) A Block b tb off 
   · exact (CutAt.last hp ha).back (sub_init (sub_init (sub_init (sub_init (.refl _))))) fun _ _ g j ↦
       ⟨m2, σ1, H1, sub_init (sub_init (sub_init g)), h2, h3, w, sub_init (sub_init g), .inr ⟨w1, r2, sub_init g, .inr ⟨hb, p, g, j⟩⟩⟩
 
-theorem FaultReturnedOf.cut (h : FaultReturnedOf (fun _ ↦ False) A Block b tb off S k ke Hm x program e bl0 σ0 m0 m L D) :
+theorem FaultReturnedOf.cut [ProverAsm.Model.End.Repr.CallShape] (h : FaultReturnedOf (fun _ ↦ False) A Block b tb off S k ke Hm x program e bl0 σ0 m0 m L D) :
     CutAt A L D fun L' q ↦ FaultReturnedOf (fun _ ↦ False) (fun p ↦ p = q) Block b tb off S k ke Hm x program e bl0 σ0 m0 m L' D := by
   obtain ⟨r, -, h | ⟨a, ⟨b1, p, hp, ha⟩ | ⟨b1, h⟩⟩⟩ := h
   · exact h.elim
@@ -75,7 +75,7 @@ theorem FaultReturnedOf.cut (h : FaultReturnedOf (fun _ ↦ False) A Block b tb 
   · exact h.cut.back (sub_init (.refl _)) fun _ _ g j ↦ ⟨r, g, .inr ⟨a, .inr ⟨b1, j⟩⟩⟩
 
 /-- **All calls of a run that fails, with no stop, cut at 23.** -/
-theorem FaultCallsIn.cut (h : FaultCallsIn (fun End L c D ↦ HeadsFullOf namedLeg (fun _ ↦ False) off (End L) L c D) (fun _ ↦ False) A Block b tb off S k ks ke Hm x program e bl0 σ0 m0 L D) :
+theorem FaultCallsIn.cut [ProverAsm.Model.End.Repr.CallShape] (h : FaultCallsIn (fun End L c D ↦ HeadsFullOf namedLeg (fun _ ↦ False) off (End L) L c D) (fun _ ↦ False) A Block b tb off S k ks ke Hm x program e bl0 σ0 m0 L D) :
     CutAt A L D fun L' q ↦ FaultCallsIn (fun End L c D ↦ HeadsFullOf namedLeg (fun _ ↦ False) off (End L) L c D) (fun _ ↦ False) (fun p ↦ p = q) Block b tb off S k ks ke Hm x program e bl0 σ0 m0 L' D := by
   obtain ⟨m, -, h2, q, -, h | ⟨c, h4, h5, h⟩⟩ := h
   · exact h.elim

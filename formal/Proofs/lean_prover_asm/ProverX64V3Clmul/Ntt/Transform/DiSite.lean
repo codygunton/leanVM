@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Deep.IpAloneEnd
 public import ProverX64V3Clmul.Ntt.Transform.DpArgs
+public import ProverX64V3Clmul.Ntt.Transform.DpPool
 public import ProverX64V3Clmul.Ntt.Transform.LoRoom
 import ProverAsm.Contract.Commit.BlockLog
 import ProverAsm.Heavy
@@ -159,7 +160,8 @@ theorem Call.ip_run (L : c.LateM it σ ls e.dmem) (hp : Pre c)
            start := rfl, first := rfl, rsp := rfl }
   refine Call.ip_at (D := c.deepDisp S σ ls e) (P := c.sinkPart Ss) hp hP hlt hw0 ht hN hk hka hkf hkr hL R.entryOk
     (lone_barFix R) (fun _ h => h) rfl (show 1 ≤ c.T by omega) rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
-    h1 h2 h3 (fun w _ => ?_) (fun q hq => ?_) hb (fun q hq => ?_) (fun q hq => L.ip_in hp hP hi hso ht hN hb hq) he hr
+    h1 h2 h3 (fun w _ => ?_) (fun q hq => ?_) hb (fun q hq => Call.ip_rsGot hp hP hi ht hN hq) (fun q hq => ?_)
+    (fun q hq => L.ip_in hp hP hi hso ht hN hb hq) he hr
     (jobByte_same S0.reads hj).1
   · show S ≤ (rspOf e).toNat ∧ (rspOf e).toNat + 8 ≤ 2 ^ 64
     rw [hsp, g4]
