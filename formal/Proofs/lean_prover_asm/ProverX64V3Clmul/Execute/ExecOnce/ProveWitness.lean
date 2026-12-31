@@ -88,8 +88,8 @@ theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedFromOf.witness [Host] {Z
     exact KeptState.at_cut hl hI hr hb B.image K Y hf htb hoff hP hpl
   exact h.imp_right fun ⟨p, _, _, hx⟩ ↦ ⟨p, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, _, hx⟩ ↦ ⟨p, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, hx⟩ ↦
     let ⟨σb, T, pool, wp, sc, chunk, w, h0, hw, _, _, P, W, _, _, _, K, hf, Y, hx⟩ := hx
-    ⟨p, σb, T, pool, wp, sc, chunk, w, h0, hw, P, kept P K hf Y, W, hx.mono fun _ hs ↦ hs.imp_right fun ⟨p, σd, _, P', W', _, _, _, _, _, K', hf', Y'⟩ ↦
-      ⟨p, σd, P', kept P' K' hf' Y', W'⟩⟩⟩⟩
+    ⟨p, σb, T, pool, wp, sc, chunk, w, h0, hw, P, kept P K hf Y, W, hx.mono fun _ ⟨p, σd, _, P', W', _, _, _, _, _, K', hf', Y'⟩ ↦
+      .inr ⟨p, σd, P', kept P' K' hf' Y', W'⟩⟩⟩⟩
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}

@@ -26,7 +26,7 @@ namespace ProverAsm.Witness.StopLib
 open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Runtime.LibcWitness.Threads
 open ProverAsm.Witness ProverAsm.Witness.Place ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Rests ProverAsm.Witness.PlaceOwners
 open ProverAsm.Witness.PlaceHost ProverAsm.Witness.LibHost ProverAsm.Witness.CallLabels ProverAsm.Witness.SeqHost
-open ProverAsm.Witness.ColdLib (madeLabels startL idsL dropL)
+open ProverAsm.Witness.ColdLib (madeLabels startL idsL)
 open ProverAsm.Runtime.Spawn (stderrFmtLabel)
 open Kraken.X64.Parser
 
@@ -57,8 +57,8 @@ def startCode : List Directive :=
 /-- The report of a refused start goes to `abort`, a stop entry. In std the message is printed before it. -/
 def reportCode : List Directive := stopAt stderrFmtLabel
 
-/-- The stand-ins: a worker's start routine, the report of used up thread ids, the drop of a start block. -/
-def standInsS : Program := startCode ++ (stopAt idsL ++ (stopAt dropL ++ reportCode))
+/-- The stand-ins: a worker's start routine, the report of used up thread ids. -/
+def standInsS : Program := startCode ++ (stopAt idsL ++ reportCode)
 
 /-- What makes the next label's address a multiple of `4`. -/
 def padS : Nat :=
@@ -140,9 +140,8 @@ theorem libc_in : ∃ k, @NativeRustcX64.Placed hostS (libcOf libNames) k := lib
 theorem memcpy_in : ∃ k, @NativeRustcX64.Placed hostS Common.Memcpy.code k := libS_part (infix_left (infix_right (self_infix _)))
 theorem memset_in : ∃ k, @NativeRustcX64.Placed hostS Common.Memset.code k := libS_part (infix_right (infix_left (self_infix _)))
 theorem start_in : ∃ k, @NativeRustcX64.Placed hostS startCode k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_left (self_infix _)))))))
-theorem report_in : ∃ k, @NativeRustcX64.Placed hostS reportCode k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_right (infix_right (infix_right (self_infix _)))))))))
+theorem report_in : ∃ k, @NativeRustcX64.Placed hostS reportCode k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_right (infix_right (self_infix _))))))))
 theorem ids_in : ∃ k, @NativeRustcX64.Placed hostS (stopAt idsL) k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_right (infix_left (self_infix _))))))))
-theorem drop_in : ∃ k, @NativeRustcX64.Placed hostS (stopAt dropL) k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_right (infix_right (infix_left (self_infix _)))))))))
 theorem threads_in {F : List Directive} {j : Nat} (h : F.IsInfixAt threadsCode j) : ∃ k, @NativeRustcX64.Placed hostS F k :=
   libS_part (infix_right (infix_right (infix_right (infix_left (infix_left h)))))
 theorem getenv_in : ∃ k, @NativeRustcX64.Placed hostS getenvCode k := libS_part (infix_right (infix_right (infix_left (infix_left (self_infix _)))))

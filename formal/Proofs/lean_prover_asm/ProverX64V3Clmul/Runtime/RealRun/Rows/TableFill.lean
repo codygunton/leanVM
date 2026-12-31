@@ -49,7 +49,7 @@ def onWindows (f : Stop → BitVec 64 → Bool) (c : Ctx) (s : Stop) : Verdict �
 def windowRow : Row :=
   let at_ := fun (name : String) (f : Stop → BitVec 64 → Bool) ↦
     ({ name := name, stops := [fillSym], check := fun c ↦ c.at fillSym (onWindows f c) } : Premise)
-  { id := "P.05:window", thm := "Deployment.P05.Target.p05", stops := [{ id := fillSym, sym := some fillSym }]
+  { id := "test:window", thm := "Deployment.P05.Target.p05", stops := [{ id := fillSym, sym := some fillSym }]
     premises := [
       at_ "Entry.inTask" (fun s it ↦ wordAtB s it 1 0),
       at_ "the windows and filled are apart (the first text has no more)" (fun s it ↦ pairwiseApartB (fillWs s it).dropLast),

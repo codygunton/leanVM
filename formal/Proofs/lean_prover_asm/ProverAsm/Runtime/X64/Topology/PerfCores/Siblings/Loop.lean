@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverAsm.Runtime.X64.Topology.Stops
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
@@ -197,9 +198,8 @@ structure Calls [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop where
   memcpy : MemcpySpec S
   hash : HashOneSpec S
   rehash : SetRehashSpec rt S
-  bcmp : BcmpSpec S
+  bcmp : BcmpSpecDf S
   free : FreeSpec rt S
-  df : DfKept
 
 section
 variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {R : List Blk} {m0 : MachineData}
@@ -233,7 +233,7 @@ theorem cpu_run (hp : NativeRustcX64.Placed code k) (hc : Calls rt S' tb) (he : 
   rcases h6 with ⟨g6, ⟨σ, ctrl, t, hr, h6⟩, a1, a2, a3⟩ | h6
   swap
   · exact .done _ (.inr h6)
-  refine Eventually.bind (insert_run hp hc.df hc.bcmp hc.free he hS hr h6 a1 a2 a3 g6) fun s7 ⟨g7, h7⟩ ↦ ?_
+  refine Eventually.bind (insert_run hp hc.bcmp hc.free he hS hr h6 a1 a2 a3 g6) fun s7 ⟨g7, h7⟩ ↦ ?_
   exact (e2572_run hp hc.free he hS h7 g7).mono fun _ ↦ .inl
 
 /-- Every CPU done: the end. -/

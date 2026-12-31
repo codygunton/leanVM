@@ -58,7 +58,7 @@ class Names:
         """A request (FORMAT.md) with its address in the file."""
         o = dict(sym=None, off=None, vaddr=None, directive=None, nth=q.get('nth', 1), same_thread=q.get('same_thread', False), ret=q.get('ret', False))
         if not o['ret']:
-            n = o['sym'] = s.find(q['sym']); k = q.get('directive'); off = int(q['off'], 16) if q.get('off') else 0
+            n = o['sym'] = s.find(q['sym']); k = q.get('directive'); off = q.get('off') or 0; off = off if isinstance(off, int) else int(off, 16)
             if k is not None:
                 code = s.code(n)
                 if k >= len(code): die(f'{n} has {len(code)} directives')
@@ -125,7 +125,7 @@ def regions_of(tr, maps, pages, path):
     return o
 
 def live_file(heap, path):
-    l = sorted(heap.live.items())
+    l = sorted(heap.blocks().items())
     with open(path, 'wb') as f: f.write(struct.pack(f'<{2 * len(l)}Q', *(x for e in l for x in e)))
     return dict(live=os.path.basename(path), count=len(l), how=heap.HOW)
 
@@ -209,4 +209,4 @@ if __name__ == '__main__':
     json.dump(dict(version=2, trace=a.trace, made_up=False, binary_sha256=sha(elf), argv=['wave0.elf', *a.args], **r), open(out + '/record.json', 'w'), indent=1); json.dump(img, open(out + '/image.json', 'w'), indent=0)
     for s in r['stops']: print(f'{s["id"]}: pc {s["pc"]}, {len(s["threads"])} thread(s)' + (f', {s["heap"]["count"]} live blocks' if s['heap'] else ''))
     for m in r['missed']: print(f'{m}: not reached')
-    if heap and heap.odd: print(f'freed, and never seen as given: {len(heap.odd)}')
+    if heap and heap.odd: print('freed, and never seen as given: ' + ', '.join(f'{p:#x} by {n}, called before {hx(a - int(r["base"], 16))}' for n, p, a in heap.odd[:5]))
