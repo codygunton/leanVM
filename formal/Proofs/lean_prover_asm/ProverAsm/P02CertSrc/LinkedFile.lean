@@ -36,10 +36,12 @@ For the bytes `bs`:
 The tools that propose the literals (`objdump`, `readelf`, Lean's own parser) are no part of the statement: the kernel checks each literal.
 
 **What it does not say, against the frozen `P02`** (the table of the gap page): (1) that the checker's own search returns this layout (`checkLinkedElfX64 … = .ok lay`): the layout is a given
-literal, checked; (2) `PinnedEntries` (main's `inventory_checked`, a separate theorem); (3) `LinkedPlaces`: whole tables, and that no writable alias covers the file's bytes (the code has `isExecNonWritable` and no relocation; the tables only through `imageOk`; `linked` has the read-only objects off the writable statics); (4) nothing (said by `names`, `first`, `linked`); (5) the library: the 62 imports at the loader's addresses (`LibAddrs`), the layout with the
-library in its gap, the stop entries `abort` and `_Unwind_Resume`, and what the library's functions do; (6) the two entry calls; (7) that the bytes are the shipped file: `bs = img S.C.t S.C.n`
-is a premise, and the generator's hash check of `wave0.elf` is no theorem; (8) the machine's step at the linker's 12 bytes (`MovFs0`, a reading of the instruction), `__tls_get_addr`'s contract
-and the thread pointer's word: premises of `SecCode.relaxed_refines`; (9) any process: it is a statement on a file.
+literal, checked; (2) `PinnedEntries` (main's `inventory_checked`, a separate theorem); (3) the WHOLE pinned tables of `LinkedPlaces` (`wholesOk` on the pinned lists is too slow for the kernel as
+written) and that no writable alias covers the file's bytes (the code has `isExecNonWritable` and no relocation; the tables only through `images`); (4) the library: `Cert.library` is
+conditional on `LibAddrs`, a premise on the loader's addresses, and says nothing of the stop entries `abort` and `_Unwind_Resume` or of the names with the library, or of what its functions do;
+(5) the two entry calls are in `Cert.entry_calls`, beside this structure; (6) that the bytes are the shipped file: `bs = img S.C.t S.C.n`
+is a premise, and the generator's hash check of `wave0.elf` is no theorem; (7) the machine's step at the linker's 12 bytes (`MovFs0`, a reading of the instruction), `__tls_get_addr`'s contract
+and the thread pointer's word: premises of `SecCode.relaxed_refines`; (8) any process: it is a statement on a file.
 -/
 
 namespace ProverAsm.P02CertSrc
