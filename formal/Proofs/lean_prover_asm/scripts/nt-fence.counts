@@ -1,0 +1,3 @@
+functions 730, noreturn 11, fenced 41, fenced by sfence/mfence 32
+instructions: lock 418, sfence 63, vmovntdq 134, xchg mem 237
+stream stores 134 in 23 functions: 132 all fenced by sfence/mfence, 2 all fenced by sfence/mfence in callers; in 0 functions some path unfenced
