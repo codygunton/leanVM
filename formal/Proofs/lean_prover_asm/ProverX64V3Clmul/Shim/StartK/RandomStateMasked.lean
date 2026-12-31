@@ -82,7 +82,7 @@ theorem startEnds_of_keys_or (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw S
 
 /-- **`start`'s contract at the call that Prove makes**, from the placed code, Prove's library and the contract of the random keys for memory with the path's constant. Its stop: a failed
 allocation. -/
-theorem startEnds_of_keys (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
+theorem startEnds_of_keys (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     (hrk : RandomStateMasked b.rt (b.S - fsz) (InRegions (startWrites tb)) tb) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) :
     StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R :=
   fun m hat hpre ↦ (startEnds_of_keys_or (E := fun _ ↦ False) hl B hT0 hrk himg m hat hpre).mono fun _ h ↦ h.imp_right (·.resolve_right id)

@@ -74,7 +74,7 @@ theorem prove_published_of_execute_limit
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (PublishedEndLimit AtStop AtStop AtStop C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_published_of_execute_limit_libDf hl hm hp hcd L E hlk hxo hT0
+  prove_published_of_execute_limit_libDf hl hm hp hcd L E hlk hxo hT0 hRC (.of_contracts hdk hRC) hge hrk hS hSw I hMx hv hρ hex
 
 end
 
