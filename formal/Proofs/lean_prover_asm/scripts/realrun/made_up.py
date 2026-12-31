@@ -29,8 +29,9 @@ def stop(i, id, after, at, pc, sp, lanes):
     def thread(t, rip, sp, rdi):
         g = dict.fromkeys('rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15'.split(), '0x0'); g.update(rsp=h(sp), rdi=h(rdi))
         return dict(tid=t, fs_base=h(FS), gs_base='0x0', rip=h(rip), gpr=g, rflags='0x202', mxcsr='0x1f80', zmm=['0x0'] * 32, stack=dict(lo=h(STACK), hi=h(STACK + 4096)))
+    open(f'{D}/live{i}.bin', 'wb').write(struct.pack('<2Q', FS + 0x800, 0x40))
     return dict(id=id, after=after, at=at, tid=100, pc=h(pc), threads=[thread(100, pc, sp, state), thread(101, LIBC + 0x80, STACK + 0x100, 0)], pages=f'pages{i}.bin', regions=regions,
-        heap=dict(live=[dict(addr=h(FS + 0x800), size='0x40')], how='made up'))
+        heap=dict(live=f'live{i}.bin', count=1, how='made up'))
 
 D = sys.argv[1]; os.makedirs(D, exist_ok=True); at = dict(sym=SYM, off='0x0', vaddr=h(CODE), directive=0, nth=1, same_thread=False, ret=False)
 back = dict(sym=None, off=None, vaddr=h(ret - BASE), directive=None, nth=1, same_thread=True, ret=True)

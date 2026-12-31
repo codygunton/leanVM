@@ -124,6 +124,11 @@ def regions_of(tr, maps, pages, path):
             o.append(dict(start=hx(m['start']), end=hx(m['end']), perms=m['perms'], name=m['name'], first=None if first is None else hx(first)))
     return o
 
+def live_file(heap, path):
+    l = sorted(heap.live.items())
+    with open(path, 'wb') as f: f.write(struct.pack(f'<{2 * len(l)}Q', *(x for e in l for x in e)))
+    return dict(live=os.path.basename(path), count=len(l), how=heap.HOW)
+
 def state(tr, out, i, q, tid, heap, pages):
     """The state of all threads, and all memory that can be read."""
     maps = maps_of(tr.pid); ths = []
@@ -132,7 +137,7 @@ def state(tr, out, i, q, tid, heap, pages):
         ths.append(dict(tid=t, fs_base=hx(r['fs_base']), gs_base=hx(r['gs_base']), rip=hx(r['rip']), gpr={k: hx(r[k]) for k in GPR}, rflags=hx(r['eflags'] & ~RF), mxcsr=hx(mx),
             zmm=[hx(v) for v in z], stack=s and dict(lo=hx(s['start']), hi=hx(s['end']))))
     return dict(q, tid=tid, pc=ths[0]['rip'], threads=ths, pages=f'pages{i}.bin', regions=regions_of(tr, maps, pages, f'{out}/pages{i}.bin'),
-        heap=None if heap is None else dict(live=[dict(addr=hx(a), size=hx(n)) for a, n in sorted(heap.live.items())], how=heap.HOW))
+        heap=None if heap is None else live_file(heap, f'{out}/live{i}.bin'))
 
 def run(argv, elf, img, places, out, cpus, aslr, trace_heap):
     tr = Tracee(argv, cpus, aslr); heap = None; stops = []; pages = Pages(f'{out}/mem.bin')
@@ -143,7 +148,7 @@ def run(argv, elf, img, places, out, cpus, aslr, trace_heap):
         if c != 'int3' or len(tr.known) != 1: die('the program does not come to the call of the entry')
         pts.arrive(t); pts.remove(start); libs = libraries(maps_of(tr.pid), elf); fn = asked(libs, [g['sym'] for g in img['got']])
         imports = [dict(sym=g['sym'], slot=hx(base + int(g['vaddr'], 16)), addr=hx(fn[g['sym']]) if g['sym'] in fn else None) for g in img['got']]
-        if trace_heap: heap = Heap(tr, {n: fn[n] for n in ALLOC}, lo, hi); [pts.add(a) for a in heap.at]
+        if trace_heap: heap = Heap(tr, pts, {n: fn[n] for n in ALLOC}, lo, hi)
         wait = []; rest = list(places)
         def arm(q, t=None):
             """The stop `q` is counted from now on; `t`: the thread of the stop before."""
@@ -154,7 +159,7 @@ def run(argv, elf, img, places, out, cpus, aslr, trace_heap):
         while wait:
             t, c = tr.event()
             if c is None: break
-            if c == 2 and heap: heap.back(t); continue
+            if heap and c in (0, 1, 2): heap.event(t, c); continue
             if c != 'int3': die(f'a stop with no reason ({c})')
             a, r = pts.arrive(t); hits = []
             for w in wait:
@@ -162,7 +167,7 @@ def run(argv, elf, img, places, out, cpus, aslr, trace_heap):
                     w['n'] += 1
                     if w['n'] == w['q']['at']['nth']: hits.append(w)
             if hits:
-                if heap: heap.back(t)   # a call of the allocator that ends at this very instruction has ended
+                if heap: heap.back(t); heap.settle()
                 pts.hide()
                 for w in hits:
                     if w['q']['at']['ret']: w['q']['at']['vaddr'] = hx(a - base)
@@ -171,7 +176,7 @@ def run(argv, elf, img, places, out, cpus, aslr, trace_heap):
                 for w in hits:
                     for q in [q for q in rest if q['after'] == w['q']['id']]: arm(q, t)
                 if not any(w['a'] == a for w in wait) and not (heap and a in heap.at): pts.remove(a)
-            if heap and a in heap.at: heap.entry(t, a, r)
+            if heap and a in heap.at: heap.entry(t, heap.at[a], r)
             pts.go(t, a)
         missed = [w['q']['id'] for w in wait] + [q['id'] for q in rest]
         return dict(base=hx(base), libs=[{k: v if k != 'base' else hx(v) for k, v in l.items() if k != 'ident'} for l in libs], imports=imports, missed=missed, stops=stops), heap
@@ -199,9 +204,9 @@ if __name__ == '__main__':
     if (out + '/').startswith(REPO + '/'): die('a record is never inside the repository')
     places = [names.place(q) for q in ids.values()]; os.makedirs(out, mode=0o700, exist_ok=True)
     for f in os.listdir(out):
-        if re.fullmatch(r'(mem|pages\d+)\.bin|(record|image)\.json', f): os.unlink(f'{out}/{f}')
+        if re.fullmatch(r'(mem|(pages|live)\d+)\.bin|(record|image)\.json', f): os.unlink(f'{out}/{f}')
     r, heap = run([elf, *a.args], elf, img, places, out, a.cpus, a.aslr, a.heap)
     json.dump(dict(version=2, trace=a.trace, made_up=False, binary_sha256=sha(elf), argv=['wave0.elf', *a.args], **r), open(out + '/record.json', 'w'), indent=1); json.dump(img, open(out + '/image.json', 'w'), indent=0)
-    for s in r['stops']: print(f'{s["id"]}: pc {s["pc"]}, {len(s["threads"])} thread(s)' + (f', {len(s["heap"]["live"])} live blocks' if s['heap'] else ''))
+    for s in r['stops']: print(f'{s["id"]}: pc {s["pc"]}, {len(s["threads"])} thread(s)' + (f', {s["heap"]["count"]} live blocks' if s['heap'] else ''))
     for m in r['missed']: print(f'{m}: not reached')
     if heap and heap.odd: print(f'freed, and never seen as given: {len(heap.odd)}')

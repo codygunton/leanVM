@@ -164,11 +164,25 @@ class Points:
         if a in p.old: p.tr.write(a, p.old[a]); p.tr.step(t); p.tr.write(a, b'\xcc')
 
 class Heap:
-    """The blocks that the C library gave to the code from `lo` to `hi`: each call of the allocator from there is seen at its entry and at its return (the debug register 2 of its thread)."""
+    """The blocks that the C library gave to the code from `lo` to `hi`: each call of the allocator from there is seen at its entry and at its return. The two frequent functions have
+    a debug register in all threads and the return has one of its thread, which costs no stop of the others; the rest are `Points`."""
     HOW = 'each call of malloc, calloc, realloc, posix_memalign and free of the C library that returns to the code of the program, from the call of the entry on'
-    def __init__(h, tr, at, lo, hi): h.tr, h.at, h.lo, h.hi, h.live, h.calls, h.odd = tr, {a: n for n, a in at.items()}, lo, hi, {}, {}, []
-    def entry(h, t, a, r):
-        ret = h.tr.word(r['rsp']); name = h.at[a]
+    FAST = ['malloc', 'free']
+    def __init__(h, tr, pts, at, lo, hi):
+        h.tr, h.fn, h.lo, h.hi, h.live, h.calls, h.odd = tr, at, lo, hi, {}, {}, []; h.at = {a: n for n, a in at.items() if n not in h.FAST}
+        for i, n in enumerate(h.FAST): tr.watch(i, at[n])
+        for a in h.at: pts.add(a)
+    def event(h, t, i):
+        """The debug register `i` of the thread `t`."""
+        if i == 2: h.back(t)
+        else: h.entry(t, h.FAST[i], h.tr.regs(t))
+    def settle(h):
+        """All threads are stopped: a call that has just returned has given its block."""
+        for t, c in h.tr.queue:
+            if c == 2: h.back(t)
+        h.tr.queue = [e for e in h.tr.queue if e[1] != 2]
+    def entry(h, t, name, r):
+        ret = h.tr.word(r['rsp'])
         if not h.lo <= ret < h.hi: return
         if name in ('free', 'realloc') and r['rdi'] and h.live.pop(r['rdi'], None) is None: h.odd.append((name, r['rdi']))
         if name != 'free': h.calls[t] = (name, r['rdi'], r['rsi'], r['rdx'], ret, r['rsp'] + 8); h.tr.debug(t, 2, ret)

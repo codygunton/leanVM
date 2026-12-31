@@ -1,6 +1,6 @@
 # A record, version 2
 
-A record is a directory with the stops of **one** run: `record.json`, `image.json`, `mem.bin` and one `pagesN.bin` for each stop. Every address, register and length is a hexadecimal
+A record is a directory with the stops of **one** run: `record.json`, `image.json`, `mem.bin`, and for each stop a `pagesN.bin` and a `liveN.bin`. Every address, register and length is a hexadecimal
 string `"0x…"`; an address is the process's own, but a `vaddr` is the file's (the process has `base + vaddr`). An `int` is a JSON number. What could not be read is `null`.
 
 **Memory.** `mem.bin` has pages of 4096 bytes, equal pages once; page 0 is all zeros. `pagesN.bin` has page numbers, each a little-endian `u32`. A region has `first`, the index in `pagesN.bin`
@@ -24,7 +24,7 @@ of its first page. The byte at `a` of a region is `mem[4096 * j + a % 4096]` wit
     RSP. A thread in the kernel shows its system call's registers.
   - `pages`: the name of `pagesN.bin`. `regions`: `[{start, end, perms, name, first}]`, ascending, all mappings; `perms` as in `/proc/PID/maps` (`rw-p`); `first`: `null` if there is no read
     permission, or for a page of the kernel. **Data memory of the model** is every byte of a region that can be read and is not executable; another byte is absent.
-  - `heap`: `null`, or `{live: [{addr, size}], how}`: the blocks that the C library gave to the program's code and has not taken back, from a trace of the calls of the allocator.
+  - `heap`: `null`, or `{live, count, how}`: `live` names a file `liveN.bin` of `count` (int) pairs of little-endian `u64`, address and size, ascending: the blocks that the C library gave to the program's code and has not taken back, from a trace of the calls of the allocator.
 
 ## A request for stops
 

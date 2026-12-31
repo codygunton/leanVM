@@ -16,7 +16,7 @@ fn capture(w: Witness, p: [verifier::E; 2], rate: usize) -> Witness {
 }
 EOF
 cd "$T/formal/Bridge/rustc_prover/roundtrip"
-sed -i '/^\[dev-dependencies\]/a aggregation = { path = "../../../../crates/aggregation" }\ndispatch = { path = "../../../../crates/dispatch" }\nlean_sphincs = { path = "../../../../crates/lean_sphincs" }' Cargo.toml
+sed -i '/^\[dev-dependencies\]/a aggregation = { path = "../../../../crates/aggregation" }\ndispatch = { path = "../../../../crates/dispatch" }\nlean_sphincs = { path = "../../../../crates/lean_sphincs" }\nlean_xmss = { path = "../../../../crates/lean_xmss" }' Cargo.toml
 { sed '/^#\[test\]/,$d' tests/roundtrip.rs; cat "$H/guests.rs"; } > tests/guests.rs
 GUESTS=$H OUT=$OUT cargo test --release --test guests guests
 ls -l "$OUT"

@@ -49,9 +49,15 @@ fn guests() {
         let message = [k; lean_sphincs::MESSAGE_LEN];
         (lean_sphincs::key_gen(&key), message, lean_sphincs::sign(&key, &message))
     }).collect::<Vec<_>>();
-    let node = |children: &[_], keys| aggregation::aggregate(children, vec![], sign(keys), None, aggregation::OutputClaims::All, 1).unwrap();
-    let (claims, proof, _) = node(&[], 0..1);
-    node(&[(claims, proof)], 1..4);
+    // 24 leanXMSS signatures: a loop over them is long enough to run as segments
+    let keys: Vec<_> = (0..4u8).map(|k| lean_xmss::LeanXmssExpandedSecretKey::pruned(&[k; lean_xmss::SECRET_KEY_LEN], 4).unwrap()).collect();
+    let xmss = (0..24u8).map(|i| {
+        let (key, message) = (&keys[usize::from(i % 4)], [i / 4; lean_xmss::MESSAGE_LEN]);
+        (key.public_key(), message, lean_xmss::sign(key, &message, u32::from(i / 4)))
+    });
+    let node = |children: &[_], xmss, keys| aggregation::aggregate(children, xmss, sign(keys), None, aggregation::OutputClaims::All, 1).unwrap();
+    let (claims, proof, _) = node(&[], vec![], 0..1);
+    node(&[(claims, proof)], xmss.collect(), 1..4);
     let (witness, public, _) = aggregation::CAPTURED.lock().unwrap().take().unwrap();
     let witness: Witness = witness.into_iter().map(|(n, es)| (n, es.into_iter().map(|e| e.into_iter().map(from_scalar).collect()).collect())).collect();
     save("recursion", &Flat::new(aggregation::unified_guest(), &witness, public.map(from_scalar)), 3);
