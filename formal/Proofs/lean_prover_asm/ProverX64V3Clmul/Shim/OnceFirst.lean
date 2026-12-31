@@ -4,6 +4,11 @@ public import ProverX64V3Clmul.Runtime.BodyOff
 public import ProverX64V3Clmul.Shim.CpuProveCalls
 public import ProverX64V3Clmul.Shim.ExecuteWith
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteOnce
+public meta import ProverX64V3Clmul.Runtime.BodyOff
+public meta import ProverX64V3Clmul.Runtime.BodyStep
+public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProve
+public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteWith
+public meta import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteOnce
 public meta import ProverX64V3Clmul.Shim.CpuProve
 public meta import ProverX64V3Clmul.Shim.CpuProveCuts
 public meta import ProverX64V3Clmul.Shim.ExecuteWithCuts
