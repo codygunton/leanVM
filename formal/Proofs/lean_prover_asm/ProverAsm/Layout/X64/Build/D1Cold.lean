@@ -25,8 +25,8 @@ namespace ProverAsm.Layout.X64.Build
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Contract.Layout ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
-open ProverAsm.Runtime.X64.DispSite (ColdEnd PoolUpAt keptRegs)
-open ProverAsm.Layout.X64.Build.Disp (PlAt cold_pool coldOk1)
+open ProverAsm.Runtime.X64.DispSite (SetupNamed ColdEnd PoolUpAt keptRegs)
+open ProverAsm.Layout.X64.Build.Disp (PlAt cold_pool_call coldOk1)
 open ProverAsm.Commit.X64.Keep (FreshK)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
@@ -70,6 +70,11 @@ variable [Host] {k kt : Nat} {rt : Runtime} {S Si off n : Nat} {σ0 σ σ' : RtS
   {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {a : BuildArgs} {pool wp0 p wp : BitVec 64}
       {line : BitVec 64 × Nat}
   {m0 m : MachineData} {d' : DataMem} {q : BitVec 64} {g : Nat → BitVec 64} {st e : MachineState}
+
+/-- Other facts at the moved start. -/
+theorem MovedAt.imp {gone : List (BitVec 64 × Nat)} {X Y : RtState → BitVec 64 → BitVec 64 → Scratches → MachineData → Prop} (h : MovedAt S σ0 gone tb off prog img steps a n line m0 X) (hX : ∀ σ1 p wp sc m1, X σ1 p wp sc m1 → Y σ1 p wp sc m1) :
+    MovedAt S σ0 gone tb off prog img steps a n line m0 Y :=
+  let ⟨rt₀, σ1, p, wp, sc, m1, e1, e2, e3, K, W, h⟩ := h; ⟨rt₀, σ1, p, wp, sc, m1, e1, e2, e3, K, W, hX _ _ _ _ _ h⟩
 
 omit [Host] in
 /-- The setup's stack is in the build's. -/
@@ -201,6 +206,52 @@ theorem cP_moved (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 po
         rw [hfb] at this
         omega
 
+/-- **D1 with no pool, with the setup's call and return named**: from the test of `POOL` (230), with more than `4096` words, to `split_stack`'s start (339) from a moved start that has the pool of this call (`r`). -/
+theorem d1_cold_call {Gs : MachineState → Prop} (hp : Placed code k)
+    (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure0.code kt)
+    (F : WarmStartAt (some n) rt S σ0 tb off prog img steps a 1 pool wp0 (coldScratch tb off line) m0)
+    (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0)) (hl : ImageLink proveImage tb)
+    (hc : ColdAt proveImage rt σ0 tb off line m0) (hup : PoolUpAt rt Si tb off (PlAt tb off) Gs) (h2 : 2 ≤ n)
+    (hlt : n < 2 ^ 64)
+    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) {Sd : Nat} (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
+    (h40 : 40 ≤ Sd)
+    (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
+    (hA : AtB k σ0 1 (coldScratch tb off line) (onFoot a m0) (tb + addrOf inTaskDtpoffLabel) m0 cP
+      (PD rt S σ0 n k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+    SetupNamed rt Si tb off n (PlAt tb off) Gs (fun o e ↦ ∃ c b r, o = some (c, b, r) ∧ MovedAt S σ0 [lineBlock line] tb off prog img steps a n line m0 fun σ1 p wp sc m1 ↦ p = r.p ∧ wp = r.wp ∧
+        ∃ g, AtB k σ1 n sc (onFoot a m1) (tb + addrOf inTaskDtpoffLabel) m1 c339
+          (PF rt S σ1 n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m1) k tb (tb + addrOf inTaskDtpoffLabel) m1) g e) st := by
+  obtain ⟨⟨⟨hB, σ, hr, hbuf⟩, -⟩, -, -⟩ := id hA.p
+  have h := F.buildPre
+  have h16 : 16 ≤ S := by omega
+  have hS8 := F.eight
+  have hS := F.runtime.1.1
+  have hi : ImageOffFrame S tb m0 := fun q ⟨r, hr, hq⟩ hx ↦ F.imageOffFrame q ⟨r, (List.mem_append.mp hr).elim
+    (fun h ↦ List.mem_append_left _ (prove_sub_all.all h)) (fun h ↦ List.mem_append_right _ (prove_sub_all.cells tb h)),
+    hq⟩ hx
+  have hrsp : rspOf st.data = rspOf m0 := by
+    refine (hA.m.regs .rsp (.ptr 0 8) rfl).trans ((eval_ptr (Fragment.region0 hA rfl st.data) 8).trans ?_)
+    rw [Fragment.fragBase_add m0 (Nat.le_refl 8)]
+    exact BitVec.add_zero _
+  refine (cold_pool_call hp coldOk1 hup hl hi hc h h2 hlt h8 hSi (PastAt.toL h (hr.past h)) hA.pc hrsp hB.1).bind (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h)
+    fun oc e ⟨c, b, σ', p, wp, ho, hpc, _, E⟩ ↦ ?_
+  cases ho
+  have B := BeforeSetup.of_along E.cold hr E.callKept E.callSame h16 hS
+  have hsi : ∀ q, scratchRet c.data Si q → scratchRet m0 S q := fun q ↦ cold_stack E.callRsp hSi hS
+  obtain ⟨d', M⟩ := exists_moved σ0 tb off [lineBlock line] m0 e.data
+  obtain ⟨W, K⟩ := F.moved F.gone_line hl hreads B E.up E.place M h2 hsi
+  have h1 := W.buildPre
+  have hA1 := cP_moved (a1 := onFoot a { m0 with dmem := d' }) F hreads hSi h16 hA hbuf hrsp E B M
+  have hret : word d' (rspOf m0) = word m0.dmem (rspOf m0) := congrFun (startG_moved (it := 0) F F.gone_line hreads B M)
+      16
+  have ee : (⟨e.data, Host.addrOf (k + 233)⟩ : MachineState) = e := by rw [← hpc]
+  rw [← ee]
+  refine (pub_open hp (.inr rfl) h1 hS8 h2 hA1).bind fun o ⟨σ2, hr2, ho, t, R⟩ ↦
+    (d1_run hp hpT h1 hd h40 hSd hbud h2 ho).mono fun e' ⟨σ3, lines, D⟩ ↦ ?_
+  exact ⟨c, b, _, rfl, _, movedRt σ0 σ σ' [lineBlock line] (lineBlock line), p, wp, setUpScratches σ' off line,
+      { m0 with dmem := d' }, rfl, rfl, hret, K, W, rfl, rfl, g,
+      done_front h1 hS8 h2 hr2 R D hA1⟩
+
 /-- **D1 with no pool**: from the test of `POOL` (230), with more than `4096` words, to a stop inside the setup or to
 `split_stack`'s start (339) from a moved start. -/
 theorem d1_cold {Gs : MachineState → Prop} (hp : Placed code k)
@@ -218,42 +269,15 @@ theorem d1_cold {Gs : MachineState → Prop} (hp : Placed code k)
       MovedAt S σ0 [lineBlock line] tb off prog img steps a n line m0 fun σ1 p wp sc m1 ↦
           ∃ g, AtB k σ1 n sc (onFoot a m1) (tb + addrOf inTaskDtpoffLabel) m1 c339
         (PF rt S σ1 n p wp (tb + addrOf workerIdDtpoffLabel) sc (onFoot a m1) k tb (tb + addrOf inTaskDtpoffLabel) m1) g
-            e) st := by
-  obtain ⟨⟨⟨hB, σ, hr, hbuf⟩, -⟩, -, -⟩ := id hA.p
-  have h := F.buildPre
-  have h16 : 16 ≤ S := by omega
-  have hS8 := F.eight
-  have hS := F.runtime.1.1
-  have hi : ImageOffFrame S tb m0 := fun q ⟨r, hr, hq⟩ hx ↦ F.imageOffFrame q ⟨r, (List.mem_append.mp hr).elim
-    (fun h ↦ List.mem_append_left _ (prove_sub_all.all h)) (fun h ↦ List.mem_append_right _ (prove_sub_all.cells tb h)),
-    hq⟩ hx
-  have hrsp : rspOf st.data = rspOf m0 := by
-    refine (hA.m.regs .rsp (.ptr 0 8) rfl).trans ((eval_ptr (Fragment.region0 hA rfl st.data) 8).trans ?_)
-    rw [Fragment.fragBase_add m0 (Nat.le_refl 8)]
-    exact BitVec.add_zero _
-  refine (cold_pool hp coldOk1 hup hl hi hc h h2 hlt h8 hSi (PastAt.toL h (hr.past h)) hA.pc hrsp hB.1).bind fun e he ↦
-      ?_
-  rcases he with he | ⟨hpc, m, σ', p, wp, E⟩
-  · exact .done _ (.inl he)
-  have B := BeforeSetup.of_along E.cold hr E.callKept E.callSame h16 hS
-  have hsi : ∀ q, scratchRet m Si q → scratchRet m0 S q := fun q ↦ cold_stack E.callRsp hSi hS
-  obtain ⟨d', M⟩ := exists_moved σ0 tb off [lineBlock line] m0 e.data
-  obtain ⟨W, K⟩ := F.moved F.gone_line hl hreads B E.up E.place M h2 hsi
-  have h1 := W.buildPre
-  have hA1 := cP_moved (a1 := onFoot a { m0 with dmem := d' }) F hreads hSi h16 hA hbuf hrsp E B M
-  have hret : word d' (rspOf m0) = word m0.dmem (rspOf m0) := congrFun (startG_moved (it := 0) F F.gone_line hreads B M)
-      16
-  have ee : (⟨e.data, Host.addrOf (k + 233)⟩ : MachineState) = e := by rw [← hpc]
-  rw [← ee]
-  refine (pub_open hp (.inr rfl) h1 hS8 h2 hA1).bind fun o ⟨σ2, hr2, ho, t, R⟩ ↦
-    (d1_run hp hpT h1 hd h40 hSd hbud h2 ho).mono fun e' ⟨σ3, lines, D⟩ ↦ .inr ?_
-  exact ⟨_, movedRt σ0 σ σ' [lineBlock line] (lineBlock line), p, wp, setUpScratches σ' off line,
-      { m0 with dmem := d' }, rfl, rfl, hret, K, W, g,
-      done_front h1 hS8 h2 hr2 R D hA1⟩
+            e) st :=
+  (d1_cold_call hp hpT F hreads hl hc hup h2 hlt h8 hSi hd h40 hSd hbud hA).eventually (fun _ ⟨_, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl)
+    fun _ _ _ _ _ ⟨_, _, _, _, h⟩ ↦ .inr (h.imp fun _ _ _ _ _ ⟨_, _, h⟩ ↦ h)
 
 end
 
 #guard_axioms cP_moved
+#guard_axioms d1_cold_call
 #guard_axioms d1_cold
+#guard_axioms MovedAt.imp
 
 end ProverAsm.Layout.X64.Build
