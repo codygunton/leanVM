@@ -21,7 +21,7 @@ namespace ProverAsm.Witness.StopLib
 open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Runtime.LibcWitness.Threads
 open ProverAsm.Witness ProverAsm.Witness.Place ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Rests ProverAsm.Witness.PlaceOwners
 open ProverAsm.Witness.PlaceHost ProverAsm.Witness.LibHost ProverAsm.Witness.CallLabels ProverAsm.Witness.SeqHost
-open ProverAsm.Witness.ColdLib (madeLabels startL idsL dropL)
+open ProverAsm.Witness.ColdLib (madeLabels startL idsL)
 open ProverAsm.Runtime.Spawn (stderrFmtLabel)
 open Kraken.X64.Parser
 
@@ -63,8 +63,8 @@ def startCode : List Directive :=
 /-- A label with no code: a run ends there. -/
 def reportCode : List Directive := [.label stderrFmtLabel, .nops 16]
 
-/-- The stand-ins: a worker's start routine, the report of used up thread ids, the drop of a start block. -/
-def standInsS : Program := startCode ++ (stopAt idsL ++ (stopAt dropL ++ reportCode))
+/-- The stand-ins: a worker's start routine, the report of used up thread ids. -/
+def standInsS : Program := startCode ++ (stopAt idsL ++ reportCode)
 
 /-- The library. -/
 def libS : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ ((getenvCode ++ kernelCode) ++ ((threadsCode ++ standInsS) ++ stubsS)))

@@ -116,7 +116,7 @@ theorem mountS : Topo.Mount.MountCode where
   reserve := placedS (f := Place.Runtime1.fReserveStd) (inRuntime1 _ (List.mem_of_getElem? (i := 54) rfl)) (by decide +kernel)
   grow := placedS (f := Place.Runtime1.fFinishGrowStd) (inRuntime1 _ (List.mem_of_getElem? (i := 17) rfl)) (by decide +kernel)
   utf8 := placedS (f := Place.Isa1.fConvertsFromUtf8) (inIsa1 _ (List.mem_of_getElem? (i := 2) rfl)) (by decide +kernel)
-  trim := placedS (f := Place.Runtime1.fTrimStd) (inRuntime1 _ (List.mem_of_getElem? (i := 66) rfl)) (by decide +kernel)
+  trim := placedS (f := Place.Runtime1.fTrimStd) (inRuntime1 _ (List.mem_of_getElem? (i := 68) rfl)) (by decide +kernel)
   memchr := placedS (f := Place.Runtime1.fMemchrAligned) (inRuntime1 _ (List.mem_of_getElem? (i := 37) rfl)) (by decide +kernel)
   split := placedS (f := Place.Runtime1.fSplitNextBack) (inRuntime1 _ (List.mem_of_getElem? (i := 59) rfl)) (by decide +kernel)
   strip := placedS (f := Place.Runtime1.fPathStripPrefix) (inRuntime1 _ (List.mem_of_getElem? (i := 46) rfl)) (by decide +kernel)
@@ -125,7 +125,7 @@ theorem mountS : Topo.Mount.MountCode where
   eq := placedS (f := Place.Runtime1.fPathComponentEq) (inRuntime1 _ (List.mem_of_getElem? (i := 41) rfl)) (by decide +kernel)
   asPath := placedS (f := Place.Runtime1.fPathAsPath) (inRuntime1 _ (List.mem_of_getElem? (i := 39) rfl)) (by decide +kernel)
   parse := placedS (f := Place.Runtime1.fPathParseBack) (inRuntime1 _ (List.mem_of_getElem? (i := 44) rfl)) (by decide +kernel)
-  toVec := placedS (f := Place.Runtime1.fToVecU8) (inRuntime1 _ (List.mem_of_getElem? (i := 65) rfl)) (by decide +kernel)
+  toVec := placedS (f := Place.Runtime1.fToVecU8) (inRuntime1 _ (List.mem_of_getElem? (i := 67) rfl)) (by decide +kernel)
 
 theorem fmtS : X64.Fmt.FmtPlaced where
   inner := placedS (f := Place.Runtime1.fFormatInner) (inRuntime1 _ (List.mem_of_getElem? (i := 29) rfl)) (by decide +kernel)
@@ -158,7 +158,7 @@ theorem setupCodeS : Topo.SetupCode where
   cstrNew := placedS (f := Place.Runtime1.fCStringNew) (inRuntime1 _ (List.mem_of_getElem? (i := 4) rfl)) (by decide +kernel)
   cstrOpen := placedS (f := Place.Runtime1.fCStrOpen) (inRuntime1 _ (List.mem_of_getElem? (i := 1) rfl)) (by decide +kernel)
   cstrStat := placedS (f := Place.Runtime1.fCStrStat) (inRuntime1 _ (List.mem_of_getElem? (i := 2) rfl)) (by decide +kernel)
-  statx := placedS (f := Place.Runtime1.fTryStatx) (inRuntime1 _ (List.mem_of_getElem? (i := 67) rfl)) (by decide +kernel)
+  statx := placedS (f := Place.Runtime1.fTryStatx) (inRuntime1 _ (List.mem_of_getElem? (i := 69) rfl)) (by decide +kernel)
   metadata := placedS (f := Place.Runtime1.fFsMetadata) (inRuntime1 _ (List.mem_of_getElem? (i := 31) rfl)) (by decide +kernel)
   kind := placedS (f := Place.Runtime1.fDecodeErrorKind) (inRuntime1 _ (List.mem_of_getElem? (i := 8) rfl)) (by decide +kernel)
   fsExists := placedS (f := Place.Runtime1.fFsExists) (inRuntime1 _ (List.mem_of_getElem? (i := 30) rfl)) (by decide +kernel)

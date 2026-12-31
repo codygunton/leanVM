@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 # The host of all pinned functions, with a library that makes no thread (x86-64)
 
 `host2` is the host of `Witness.Place.All` with another library after the same functions: the seven functions of `Threads/Code.lean` and
-the refusing `pthread_create` in place of labels with no code, and a jump to `abort` at three labels of pinned functions that are not in the
+the refusing `pthread_create` in place of labels with no code, and a jump to `abort` at two labels of pinned functions that are not in the
 package (`standIns`). The functions, the data windows and the owners' check are those of `Place.All`; only what has the new labels
 is checked here.
 
@@ -33,16 +33,13 @@ def madeLabels : List Label := ["pthread_attr_init", "pthread_attr_setstacksize"
 def startL : Label := "_RNvNvMs0_NtNtNtCs8ZKwes1zzDd_3std3sys6thread4unixNtB7_6Thread3new12thread_start"
 /-- The report of used up thread ids. -/
 def idsL : Label := "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new9exhausted"
-/-- The drop of a start block. -/
-def dropL : Label :=
-  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueINtNtCsgFX3jaOk65H_5alloc5boxed3BoxNtNtNtCs8ZKwes1zzDd_3std6thread9lifecycle10ThreadInitEEB1g_"
 
-def standIns : Program := stopAt startL ++ (stopAt idsL ++ stopAt dropL)
+def standIns : Program := stopAt startL ++ stopAt idsL
 
 /-- The labels with no code that stay. -/
 def stubs2 : Program := (stubLabels.filter fun l ↦ !madeLabels.contains l).flatMap fun l ↦ [.label l, .nops 16]
 
-def lib2 : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ (more ++ ((threadsCode ++ standIns) ++ stubs2)))
+def lib2 : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ (more ++ ((refusingCode ++ standIns) ++ stubs2)))
 
 /-- The rests of the owners that `Place.All`'s library does not have. -/
 def newRests : List Nat := ((progLabels lib2).map fun l ↦ Nat.mod (ownOf l) M).filter fun r ↦ !restLib.contains r
@@ -217,11 +214,11 @@ theorem open_in : ∃ k, @NativeRustcX64.Placed host2 openCode k :=
 theorem affinity_in : ∃ k, @NativeRustcX64.Placed host2 (stopAt "sched_getaffinity") k :=
   more_in (infix_right (infix_right (self_infix _)))
 
-theorem threads_in {F : List Directive} {j : Nat} (h : F.IsInfixAt threadsCode j) : ∃ k, @NativeRustcX64.Placed host2 F k :=
+theorem threads_in {F : List Directive} {j : Nat} (h : F.IsInfixAt refusingCode j) : ∃ k, @NativeRustcX64.Placed host2 F k :=
   lib2_part (infix_right (infix_right (infix_right (infix_left (infix_left h)))))
 
 /-- **The library's functions about threads are placed.** -/
-theorem threads2 : (∃ i, @NativeRustcX64.Placed host2 attrInitCode i) ∧ (∃ i, @NativeRustcX64.Placed host2 attrStackCode i) ∧
+theorem threads2 : (∃ i, @NativeRustcX64.Placed host2 attrRefuseCode i) ∧ (∃ i, @NativeRustcX64.Placed host2 attrStackCode i) ∧
     (∃ i, @NativeRustcX64.Placed host2 attrDestroyCode i) ∧ (∃ i, @NativeRustcX64.Placed host2 detachCode i) ∧
     (∃ i, @NativeRustcX64.Placed host2 sysconfCode i) ∧ (∃ i, @NativeRustcX64.Placed host2 dlsymCode i) ∧
     (∃ i, @NativeRustcX64.Placed host2 minStackCode i) ∧ ∃ i, @NativeRustcX64.Placed host2 createCode i :=
@@ -237,9 +234,7 @@ theorem standIn_in {l : Label} {j : Nat} (h : (stopAt l).IsInfixAt standIns j) :
   lib2_part (infix_right (infix_right (infix_right (infix_left (infix_right h)))))
 
 theorem startStop_in : ∃ k, @NativeRustcX64.Placed host2 (stopAt startL) k := standIn_in (infix_left (self_infix _))
-theorem idsStop_in : ∃ k, @NativeRustcX64.Placed host2 (stopAt idsL) k := standIn_in (infix_right (infix_left (self_infix _)))
-theorem dropStop_in : ∃ k, @NativeRustcX64.Placed host2 (stopAt dropL) k :=
-  standIn_in (infix_right (infix_right (self_infix _)))
+theorem idsStop_in : ∃ k, @NativeRustcX64.Placed host2 (stopAt idsL) k := standIn_in (infix_right (self_infix _))
 
 /-- `TOPOLOGY`'s words do not wrap, and `POOL` is not at `0`. -/
 theorem topology_wrap2 : NoWrap (@addrOf (@instLabelsOfHost host2) topologyLabel) topoBytes := by
@@ -254,7 +249,6 @@ theorem pool_ne2 : @addrOf (@instLabelsOfHost host2) poolLabel ≠ 0 := by
 end
 
 #guard_axioms threads2
-#guard_axioms dropStop_in
 #guard_axioms topology_wrap2
 #guard_axioms pool_ne2
 #guard_axioms labels2
