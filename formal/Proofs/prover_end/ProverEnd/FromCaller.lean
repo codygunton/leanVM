@@ -53,7 +53,7 @@ theorem prove_from_caller_of_execute
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
     -- The state at the call, and the program is the input's.
-    (I : @ProgramCall callerShape _ rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (I : ProgramCall callerShape rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (@ProgramEnd callerShape _ Block (progCtx k rt T σ m) tb (tb + addrOf workerIdDtpoffLabel) off cd (rt.budget + 5896) (fun _ ↦ H) x _ (replayFactsOf hex)) ⟨m, Host.addrOf k⟩ := by
