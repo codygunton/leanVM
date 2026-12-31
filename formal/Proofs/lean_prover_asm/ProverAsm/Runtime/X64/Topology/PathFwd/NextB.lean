@@ -235,7 +235,7 @@ theorem endB (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (h
     fun hE ↦ (sub_val (vn hE) (vk hE) hle).trans (Nat.sub_sub _ _ _)
   refine nwalk hp h hL.in_ win_nil w170 228 (by decide +kernel) ⟨rfl, rfl, rfl, trivial⟩ rfl hpc
     (fun _ hE ↦ hL.body_ok hE) (fun _ _ ↦ trivial) (fun _ _ _ hw ↦ nomatch hw)
-    ⟨fun _ _ _ _ _ hpc' _ ↦ stop (by simp [topoStops]) hpc'.1, fun E st' hE hm hc hpc' hI ↦ ?_,
+    ⟨fun E _ hE _ hc _ _ ↦ absurd (of_decide_eq_true ((ult_val (w64 (vn hE)) (w64 (vk hE))).symm.trans hc.1)) (Nat.not_lt.mpr hle), fun E st' hE hm hc hpc' hI ↦ ?_,
       fun E st' hE hm hc hpc' hI ↦ ?_, trivial⟩
   · -- skipped
     have hf1 := of_decide_eq_false ((byte_eq (vf hE) (by decide)).symm.trans (nott hc.1))
@@ -309,7 +309,8 @@ theorem loopB (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (
     (congrArg BitVec.toNat (hE.regv .r9)).trans hdx
   refine nwalk hp h hL.in_ win_nil w105 219 (by decide +kernel) ⟨rfl, rfl, rfl, trivial⟩ rfl hpc
     (fun _ hE ↦ hL.body_ok hE) (fun _ _ ↦ trivial) (fun _ _ _ hw ↦ nomatch hw)
-    ⟨fun _ _ _ _ hc' _ _ ↦ ?_, fun _ _ _ _ _ hpc' _ ↦ stop (by simp [topoStops]) hpc'.1,
+    ⟨fun _ _ _ _ hc' _ _ ↦ ?_, fun _ _ _ _ hc' _ _ ↦ absurd rfl (of_decide_eq_true ((ne_val (w := .W32) (x := 2) (y := 2)
+        (by rw [zext_mod (lo_merge.trans (lit_lo (by decide)))]; decide) (by rw [lit_toNat (by decide)]; decide)).symm.trans hc'.1)),
       fun E st' hE hm hc' hpc' hI ↦ ?_, fun E st' hE hm hc' hpc' hI ↦ ?_, trivial⟩
   · -- `front` is `2`
     exact absurd (of_decide_eq_true ((byte_eq (lo_merge.trans (lit_lo (c := 2) (by decide))) (by decide)).symm.trans

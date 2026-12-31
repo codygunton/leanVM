@@ -497,11 +497,11 @@ theorem loop (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64
     of_ne (of_not_t h) (eax.trans (h1.trans hneg.symm))
   refine ⟨fun st3 f3 ↦ ?_, fun st3 f3 ↦ ?_, fun st3 f3 ↦ ?_, fun st3 f3 ↦ ?_, fun st3 f3 ↦ ?_, trivial⟩ <;>
     have hc := f3.hc <;> rw [← hEnv] at hc
-  · -- A count above the buffer's size: the stop.
-    refine walk (ex' := []) hp he hS' (f3.st 8 (by decide +kernel)) 83 [] rfl (fun _ h ↦ nomatch h) w77 f3.pc rfl
-      ⟨(f3.st 8 (by decide +kernel)).fr.rsp, trivial⟩ (fun _ h ↦ nomatch h) [(0, 0, 8)] (by decide +kernel) rfl
-      (fun _ h ↦ nomatch h) rfl ⟨fun st4 f4 ↦ .done _ (.inr ⟨_, ?_, f4.pc.1⟩), trivial⟩
-    simp [topoStops]
+  · -- A count above the buffer's size.
+    have h1 := cnt hc.2.1
+    have h2 := HashSet.le64 (of_not_t hc.1)
+    rw [eax, show ((Sym.lit 33).eval env).toNat = 33 by rw [Sym.eval]; decide] at h2
+    omega
   · -- No room.
     obtain ⟨hM, hbx⟩ := md f3 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (cnt hc.2.2.1)
