@@ -115,7 +115,7 @@ structure PassMeets [Host] (rt : Runtime) (L Sw : Nat) (tls cell : BitVec 64) (o
 
 /-- **Each clause of `P06EventsFixed` applies in the execution `r` from its place `n` on.** `Stp`: the stops. -/
 structure EventsAtRun [Host] (Stp : MachineState → Prop) (rt : Runtime) (L Sw : Nat) (tls cell : BitVec 64) (off kl : Nat) (r : Nat → MachineState) (n : Nat) : Prop where
-  outer : RuntimeContracts rt L Sw tls cell off ∧ EventsLinked pinnedFns off ∧ DfKept
+  outer : RuntimeContracts rt L Sw tls cell off ∧ EventsLinked pinnedFns off ∧ ProverX64V3Clmul.DispKit.LibDf rt L tls off
   passes : ∃ i, n ≤ i ∧ (Stp (r i) ∨ ∃ e, HeadMeets rt L tls e e.x0 (r i) ∧ r i = ⟨e.m0, Host.addrOf e.k⟩ ∧ ∀ (k : Nat) (s : WalkState GPow), PassHead e.plan e.threads e.x0 k s →
     ∃ j, i ≤ j ∧ (Stp (r j) ∨ ∃ c, Later e c ∧ PassMeets rt L Sw tls cell off kl r c s j))
 
@@ -128,7 +128,7 @@ variable [Host] {fns : List (Kraken.Label × List Directive)} {rt : Runtime} {L 
 /-! ## The premises are all -/
 
 /-- **The first clause gives its conclusion at this state.** -/
-theorem WalkMeets.goes {stop : ProverAsm.Model.Execute.Stop} (h : WalkMeets rt L c x stop st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : DfKept) :
+theorem WalkMeets.goes {stop : ProverAsm.Model.Execute.Stop} (h : WalkMeets rt L c x stop st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off) :
     ∃ σ es bl, Eventually (step1 Host.exe) (fun st' ↦ AllocationAbort st' ∨ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧ WalkMem.WalkMemPost c.K rt c.S σ c.plan c.prog x es stop bl st.data st'.data) st := by
   obtain ⟨rfl, h1, ⟨k, hk, hpc⟩, ⟨b, m, r, ks, hw⟩, hin, σ, es, bl, tb, hpre⟩ := h
   obtain ⟨d, pc⟩ := st
@@ -136,14 +136,14 @@ theorem WalkMeets.goes {stop : ProverAsm.Model.Execute.Stop} (h : WalkMeets rt L
   exact ⟨σ, es, bl, (p06_eventsFixed hRC hF hdk).1 c.K c.S k h1 hk σ c.plan c.prog x es stop bl tb b m r ks hw hin d hpre⟩
 
 /-- **The second clause gives its conclusion at this state**, where the model's pass has a dispatch. -/
-theorem HeadMeets.goes (h : HeadMeets rt L tls c s st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : DfKept)
+theorem HeadMeets.goes (h : HeadMeets rt L tls c s st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off)
     (hw : Walk (execDriver c.plan).toInterp .first s (.ok (true, t))) (hp : prep (execDriver c.plan) c.threads t (.ready p n v)) :
     Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) st :=
   (p06_eventsFixed hRC hF hdk).2.1 c s t v p n st h.rt h.thread h.room h.code h.call h.bounds h.start hw hp
 
 /-- **The third clause gives its conclusion at this state**, where the segments all run. -/
-theorem JoinMeets.goes {s' : WalkState GPow} {gs : List SegOut} (h : JoinMeets rt L Sw tls cell off kl c s t yp p n st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : DfKept)
+theorem JoinMeets.goes {s' : WalkState GPow} {gs : List SegOut} (h : JoinMeets rt L Sw tls cell off kl c s t yp p n st) (hRC : RuntimeContracts rt L Sw tls cell off) (hF : EventsLinked fns off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off)
     (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))) :
     ∃ (es : List Emit) (ob : BitVec 64) (σ : RtState), Eventually (step1 Host.exe) (Joined s t yp p n es ob gs c) st ∨
       Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
@@ -221,7 +221,7 @@ theorem events_at_own
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set, an approved limit.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- A valid input, on which the statement's executor halts.
     (hv : ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
@@ -254,12 +254,12 @@ theorem events_at_own
   have stop_on : ∀ i, G (r i) → NamedStop b tb off kl (r i) := fun i h ↦ h.imp_right fun ⟨_, h⟩ ↦ setupStop_on h
   obtain ⟨Gw, hGw, wb, hw, seed⟩ := seed_heap (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := AllocAbort)
     (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv
-    hser.frame B.contracts (ProverX64V3Clmul.DispKit.LibDf.of_contracts B.df B.contracts) henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
+    hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
     ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends (hN (cold hu)) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨cold hu, h⟩⟩ A.pre
   rw [← hk] at seed
   obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hn
   · exact ⟨j, hj, .inl (stop_on j (h.resolve_right fun hn ↦ hn (runs j)))⟩
-  obtain ⟨c, hc, hcj, hcold, hpool⟩ := call_tight (rt := b.rt) (Sl := b.rt.budget) hks c2 c3 A.loaded B.contracts (ProverX64V3Clmul.DispKit.LibDf.of_contracts B.df B.contracts) h1 h2 h3 hGw (hn ▸ hr.runs hj) h
+  obtain ⟨c, hc, hcj, hcold, hpool⟩ := call_tight (rt := b.rt) (Sl := b.rt.budget) hks c2 c3 A.loaded B.contracts B.df h1 h2 h3 hGw (hn ▸ hr.runs hj) h
   replace hc : RunCallTight b.rt tb off S ks x program m c := hc
   have C := hc.1
   obtain ⟨Sc', L1, F0⟩ := C.libs
@@ -283,7 +283,7 @@ theorem events_at_own
     (fun hu Si hS h ↦ by
       rw [C.rt] at hS
       rw [C.rt, C.tls] at h ⊢
-      exact poolInit_tied (hN hu) (ProverX64V3Clmul.DispKit.LibDf.of_contracts B.df B.contracts) hS h) hp
+      exact poolInit_tied (hN hu) B.df hS h) hp
   · exact ⟨j', hj', .inl (stop_on j' (h.resolve_right fun hn ↦ hn (runs j')))⟩
   have hK' : FewKit c'.K := a1.kit ▸ hK ▸ ⟨tightKit_bare R', hnl⟩
   rw [C.tls] at L2
@@ -295,7 +295,7 @@ theorem events_at_own
 
 /-- **From a call of `execute_once` without segments in one execution of the prover, the first clause applies** at the call's one walk, or a stop stands in its place. The premises are those of `events_at_own`, without `eventsFit`. -/
 theorem serial_at_own (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- Only for a process with no pool: the conditions of the two setups.
@@ -325,7 +325,7 @@ theorem serial_at_own (hl : ListPlaced) (hm : MorePlaced) (hpl : Placed ExecuteE
   have stop_on : ∀ i, G (r i) → NamedStop b tb off kl (r i) := fun i h ↦ h.imp_right fun ⟨_, h⟩ ↦ setupStop_on h
   obtain ⟨_, -, wb, -, seed⟩ := seed_heap (rt := b.rt) (Sl := b.rt.budget) (S := S) (Cs := AllocAbort)
     (Stp := fun st ↦ G st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) hpl hks hke c1 hs A.loaded A.built A.made hv
-    hser.frame B.contracts (ProverX64V3Clmul.DispKit.LibDf.of_contracts B.df B.contracts) henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
+    hser.frame B.contracts B.df henv h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ h ↦ h) allocAbort_ok
     ⟨fun _ h ↦ .inl (.inl h), fun hu ↦ setupStops_ends (hN (cold hu)) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr ⟨cold hu, h⟩⟩ A.pre
   rw [← hk] at seed
   obtain ⟨j, hj, h | ⟨T, r1, t', h⟩⟩ := seed.along_trace hr hn

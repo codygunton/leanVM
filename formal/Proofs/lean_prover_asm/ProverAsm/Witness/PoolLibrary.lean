@@ -48,7 +48,7 @@ structure PoolLibrary [Host] (rt : Runtime) (Sp S0 k0 k1 kl St lib : Nat) (tb : 
 attribute [local instance high] host2
 
 /-- **They hold together**, with no premise. -/
-theorem pool_library {Sl : Nat} (hs : Sl ≤ 400) (off : Nat) : ∃ Sp k0 k1 kl St, PoolLibrary (wrt (Sl + 1312)) Sp Sl k0 k1 kl St 0 (BitVec.ofNat 64 tlsBase) off refAttrs noKeys AtStop := by
+theorem pool_library {Sl : Nat} (hs : Sl ≤ 400) (off : Nat) : ∃ Sp k0 k1 kl St, PoolLibrary (wrt (Sl + 1312)) Sp Sl k0 k1 kl St 0 (BitVec.ofNat 64 tlsBase) off noAttrs noKeys AtStop := by
   obtain ⟨Sp, B, St, h1, h2, h3, -, h5, h6, h7⟩ := budgets_fit (Sl := Sl) (lib := 0) (by omega)
   subst h6
   obtain ⟨kl, hp⟩ := cold_placed

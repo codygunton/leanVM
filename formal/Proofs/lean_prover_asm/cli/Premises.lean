@@ -242,10 +242,15 @@ def premisesOf (n : Name) : MetaM Json := do
 
 def readName (s : String) : Name := s.splitOn "." |>.foldl (fun n p ↦ .str n p) .anonymous
 
+unsafe def fetch (m : String) : IO Environment := do
+  enableInitializersExecution
+  importModules #[{ module := readName m }] {} (loadExts := true)
+
 unsafe def run (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let mut bad : UInt32 := 0
+  let mut last : Option (String × Environment) := none
   for a in args do
     let [n, ms] := a.splitOn "=" | IO.eprintln s!"premises: NAME=MODULE,... and not {a}"; return 2
     let name := readName n
@@ -254,8 +259,10 @@ unsafe def run (args : List String) : IO UInt32 := do
     for m in ms.splitOn "," do
       unless done do
         try
-          enableInitializersExecution
-          let env ← importModules #[{ module := readName m }] {} (loadExts := true)
+          let env ← match last with
+            | some (m', env) => if m' == m then pure env else fetch m
+            | none => fetch m
+          last := some (m, env)
           if env.contains name then
             let opts := (({} : Options).set `pp.fullNames false).set `pp.maxSteps (20000 : Nat)
             let ctx : Core.Context := { fileName := "premises", fileMap := default, maxHeartbeats := 0, maxRecDepth := 100000, options := opts }
