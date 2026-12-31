@@ -164,9 +164,9 @@ theorem once_in_tight {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} 
     (hset : PoolUninit m0.dmem → ProverX64V3Clmul.DispKit.SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs)
     (roomT : St + 8 ≤ S + segRunFrame) (roomP : Sp + 8 ≤ S + segRunFrame) (topo : TopologyInitSpec rt St tb) (pool : PoolInitSpec rt Sp tb off)
     (roomD : Sd + drainFrame ≤ S + segRunFrame) (roomC : rt.budget + 656 ≤ Sd) (drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
-    (lone : LoneLib rt tb) (hbc : BcmpSpec rt.budget) (hcode : OnceCode) (hroom : rt.budget + onceCallRoom ≤ S + segRunFrame)
+    (lone : LoneLib rt tb) (hbc : BcmpSpecDf rt.budget) (hcode : OnceCode) (hroom : rt.budget + onceCallRoom ≤ S + segRunFrame)
     (henv : EnvLookupSite rt (S + segRunFrame) off) (hkey : KeyConst (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0)
-    (hdk : DfKept) (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
+    (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off) (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunAtTight Stp rt tb off S0 S x program σ0 H0 m0)
     (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :

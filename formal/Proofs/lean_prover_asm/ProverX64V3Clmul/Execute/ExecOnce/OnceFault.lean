@@ -513,7 +513,7 @@ theorem once_known_fault_fact {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e :
       ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ ProverAsm.Statement.TranscriptTier.InRegions proveImage.fixed q)
-    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
+    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunInAnd (fun d a b ↦ Ln → WalkMem.LanesOnErr d a b) Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
@@ -525,7 +525,7 @@ theorem once_known_fault_fact {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e :
   rcases hf with ⟨m1, hf⟩ | ⟨hl, rfl⟩
   swap
   · -- the main frame is too large: the error comes before the walk
-    exact (early_call_of (Block := Block) (Rel := faultRunAny ⟨0, .outOfMemory⟩) (topoIf_stable (whole_stable _)) hpl h hsp hv hO hP shimRepr_name (WalkMem.bare_noLong (shimRepr_bare h.prog)) hl (L (onceVocab tb cell off σs ms w0).Sh).bcmp hdk hfmt hshort fun _ ↦ .inr rfl).mono
+    exact (early_call_of (Block := Block) (Rel := faultRunAny ⟨0, .outOfMemory⟩) (topoIf_stable (whole_stable _)) hpl h hsp hv hO hP shimRepr_name (WalkMem.bare_noLong (shimRepr_bare h.prog)) hl (L (onceVocab tb cell off σs ms w0).Sh).bcmp hfmt hshort fun _ ↦ .inr rfl).mono
       fun _ h ↦ h.imp (fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2, .inl ⟨post_fault a3, fun h ↦ absurd hl (Nat.not_le.2 h)⟩⟩) .inl
   have hnm : (program.decoded.witness.map (·.1)).Nodup := by
     obtain ⟨-, -, hwit, -⟩ := hsp.context hv
@@ -567,7 +567,7 @@ theorem once_known_fault_tight_from {Ln : Prop} {Block : Type} {n St Sp Sd : Nat
       ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ ProverAsm.Statement.TranscriptTier.InRegions proveImage.fixed q)
-    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
+    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunInAnd (fun d a b ↦ Ln → WalkMem.LanesOnErr d a b) Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
@@ -576,7 +576,7 @@ theorem once_known_fault_tight_from {Ln : Prop} {Block : Type} {n St Sp Sd : Nat
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteOncePost ((onceVocab tb cell off σs ms w0).whole.topoIf tp) (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program seg
         m st.data) ∨ Stp st ∨ (¬ Ln ∧ LostAt k e m st)) ⟨m, Host.addrOf k⟩ :=
-  (once_known_fault_fact (tp := tp) hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hal hset hcs hst hD hX hXO hI hfmt hnew hshort htls L hte henv hvi hfree hfs hSf hdk hkr hkm hseg hwalk).mono fun _ ↦ Or.imp_left fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2, a3.post⟩
+  (once_known_fault_fact (tp := tp) hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hal hset hcs hst hD hX hXO hI hfmt hnew hshort htls L hte henv hvi hfree hfs hSf hkr hkm hseg hwalk).mono fun _ ↦ Or.imp_left fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2, a3.post⟩
 
 
 /-- **`once_known_fault_tight`, where the ends of the two setups are asked only if the pool is not set up at the call** (`hset`). `hal`: `Stp` has a failed allocation. -/
@@ -596,7 +596,7 @@ theorem once_known_fault_tight_uninit {Ln : Prop} {Block : Type} {n St Sp Sd : N
       ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ ProverAsm.Statement.TranscriptTier.InRegions proveImage.fixed q)
-    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
+    (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame)
     (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
     (hseg : SegRunInAnd (fun d a b ↦ Ln → WalkMem.LanesOnErr d a b) Stp (onceVocab tb cell off σs ms w0).whole rt S (HeapByte Z σ0 m0)
       fun plan T s r t m1 R bl ↦ plan = (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 ∧ s = seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1 ∧ NoWrap (reg m1 .rsi) 48 ∧
@@ -605,7 +605,7 @@ theorem once_known_fault_tight_uninit {Ln : Prop} {Block : Type} {n St Sp Sd : N
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program seg
         m st.data) ∨ Stp st ∨ (¬ Ln ∧ LostAt k e m st)) ⟨m, Host.addrOf k⟩ :=
-  once_known_fault_tight_from (tp := false) hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hal (.of_stops hset) hcs hst hD hX hXO hI hfmt hnew hshort htls L hte henv hvi hfree hfs hSf hdk hkr hkm hseg hwalk
+  once_known_fault_tight_from (tp := false) hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hal (.of_stops hset) hcs hst hD hX hXO hI hfmt hnew hshort htls L hte henv hvi hfree hfs hSf hkr hkm hseg hwalk
 
 /-- **`once_known_fault` where the contract of `segments::run` is only for calls with few shared reads** (`TightAt`). -/
 theorem once_known_fault_tight {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : ExecError} (hpl : Placed code k)
@@ -633,7 +633,7 @@ theorem once_known_fault_tight {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e 
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ExecuteOncePost (onceVocab tb cell off σs ms w0).whole (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H program seg
         m st.data) ∨ Stp st ∨ (¬ Ln ∧ LostAt k e m st)) ⟨m, Host.addrOf k⟩ :=
-  once_known_fault_tight_uninit hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hset.alloc (fun _ ↦ hset) hcs hst hD hX hXO hI hfmt hnew hshort htls L hte henv hvi hfree hfs hSf hdk hkr hkm hseg hwalk
+  once_known_fault_tight_uninit hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hset.alloc (fun _ ↦ hset) hcs hst hD hX hXO hI hfmt hnew hshort htls L hte henv hvi hfree hfs hSf hkr hkm hseg hwalk
 
 /-- **A call of `execute_once` on the input of a run that fails**: from the entry it returns with the error, or with `None` if it has segments; or it ends in `Stp`, or without the clause `Ln`
 of the interpreters' contracts in `LostAt`. `hal`: `Stp` has each allocation failure's entry. The premises are `seed_run`'s, those of the code past the call, and the contracts of the two interpreters (`hseg`, `hwalk`). -/
