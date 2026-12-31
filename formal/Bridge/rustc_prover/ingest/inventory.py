@@ -137,7 +137,8 @@ library's code. `layout_of` reaches the drop of a `BTreeMap<usize, u64>`, and th
 it calls, compiled for the crate `verifier` (`VERIFIER_LIBRARY` in `rustc_prover/ingest/gaps.py`). `execute_once` calls
 `std::env::var::inner`. `__eprint` reaches the writer for stderr, `write_str` with `write_all`, and the wait for a lock that
 another thread has. `execute_once` and `walk` print `&String` and `u64` in hexadecimal. The start of the pool drops what a
-refused thread leaves (`RUNTIME` in `rustc_prover/ingest/wrappers.py`).
+refused thread leaves. A thread starts in `thread_start`, which creates the key of its destructors with `lazy_init`
+(`RUNTIME` in `rustc_prover/ingest/wrappers.py`).
 -/
 
 @[expose] public section
