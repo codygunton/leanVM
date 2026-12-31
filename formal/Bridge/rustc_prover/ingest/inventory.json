@@ -3,8 +3,9 @@
     "Verifier.MapBTreeMap", "Verifier.PairDriftsortMain", "Verifier.SortByClosure0", "Verifier.SortByClosure02",
     "Verifier.SortByClosure03", "Verifier.SortByClosure04", "Runtime.EnvVarInner",
     "Runtime.StderrWriteStr", "Runtime.StderrWriteAll", "Runtime.LockContended", "Runtime.FmtRefString", "Runtime.FmtLowerHex",
-    "Runtime.ThreadInitDrop", "Runtime.ThreadInnerDropSlow", "Runtime.ThreadStart", "Runtime.LazyKeyLazyInit"
+    "Runtime.ThreadInitDrop", "Runtime.ThreadInnerDropSlow", "Runtime.LazyKeyLazyInit", "Runtime.ThreadStart"
   ],
+  "aside": ["Runtime.ThreadStart"],
   "lists": [
     {"name": "Bus.balanceRodata", "labels": [
       ".LCPI332_0", ".LCPI332_1", ".LCPI332_2", ".LCPI332_3", ".LCPI332_5", ".LCPI332_6", ".LCPI332_7", ".LCPI382_0",

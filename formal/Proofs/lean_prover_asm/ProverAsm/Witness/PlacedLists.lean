@@ -112,9 +112,9 @@ theorem list_of : ListPlaced := fun f h ↦ by
 
 /-- **Each function of the second list is in the program.** -/
 theorem more_of : MorePlaced := by
-  unfold MorePlaced proverFunctionsMore
+  unfold MorePlaced proverFunctionsMain
   simp only [List.forall_mem_cons]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil⟩
   · exact hP Place.Verifier2.fMapBTreeMap (by unfold functions; simp [Place.Verifier2.fns])
   · exact hP Place.Verifier2.fPairDriftsortMain (by unfold functions; simp [Place.Verifier2.fns])
   · exact hP Place.Verifier2.fSortByClosure0 (by unfold functions; simp [Place.Verifier2.fns])
@@ -129,7 +129,6 @@ theorem more_of : MorePlaced := by
   · exact hP Place.Runtime1.fFmtLowerHex (by unfold functions; simp [Place.Runtime1.fns])
   · exact hP Place.Runtime1.fThreadInitDrop (by unfold functions; simp [Place.Runtime1.fns])
   · exact hP Place.Runtime1.fThreadInnerDropSlow (by unfold functions; simp [Place.Runtime1.fns])
-  · exact hP Place.Runtime1.fThreadStart (by unfold functions; simp [Place.Runtime1.fns])
   · exact hP Place.Runtime1.fLazyKeyLazyInit (by unfold functions; simp [Place.Runtime1.fns])
 
 end

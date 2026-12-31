@@ -8,7 +8,9 @@ Writes three modules of `Bridge/ProverAsm/StatementX64/`, or with `--check` fail
 - `Functions.lean`, from `prover-names.txt` (`wrappers.sh`): one list for each code directory (`busFns`, ...), each
   function as its entry label and its ingested code; their list `proverDirs`; and `proverFunctions`, its concatenation;
 - `FunctionsMore.lean`: `proverFunctionsMore`, the ingested functions that `inventory.json`'s `more` names
-  (`<Dir>.<Fn>`), in its order. They are not in `Functions.lean`;
+  (`<Dir>.<Fn>`), in its order. They are not in `Functions.lean`. The last of them are those that `aside` names, which the
+  hosts of the examples leave out (`proverFunctionsAside`): `proverFunctionsMore` is `proverFunctionsMain ++
+  proverFunctionsAside`;
 - `Rodata.lean`, from `inventory.json` and the pinned assembly (`../build.sh` writes it): `proverRodata` joins the table
   lists that the config's `lists` names, each label once, with `proverConstants` and `proverRelroTargets`, the labels of
   `constants` and `relro_targets` with their bytes in the assembly; and `proverRelroLocals`, the labels of
@@ -121,9 +123,11 @@ end ProverAsm.Statement.X64
 """
 
 
-def functions_more_lean(more: list[str]) -> str:
+def functions_more_lean(more: list[str], aside: list[str]) -> str:
+    main = more[:len(more) - len(aside)]
     imports = "".join(f"public import Bridge.ProverX64V3Clmul.Code.{f}\n" for f in more)
-    rows = ",\n".join(function_row(f"ProverX64V3Clmul.{f}") for f in more)
+    rows = ",\n".join(function_row(f"ProverX64V3Clmul.{f}") for f in main)
+    rows_aside = ",\n".join(function_row(f"ProverX64V3Clmul.{f}") for f in aside)
     return f"""module
 
 public import Bridge.Elf.X64.Basic
@@ -139,6 +143,10 @@ it calls, compiled for the crate `verifier` (`VERIFIER_LIBRARY` in `rustc_prover
 another thread has. `execute_once` and `walk` print `&String` and `u64` in hexadecimal. The start of the pool drops what a
 refused thread leaves. A thread starts in `thread_start`, which creates the key of its destructors with `lazy_init`
 (`RUNTIME` in `rustc_prover/ingest/wrappers.py`).
+
+`proverFunctionsAside`, the last of them ({len(aside)}), is not among the functions that the hosts of the examples are built
+from (`proverFunctionsMain` is): they have a stand-in at its label, until the start of a thread (`thread_start`) is proved
+(`aside` in `rustc_prover/ingest/inventory.json`).
 -/
 
 @[expose] public section
@@ -147,9 +155,16 @@ namespace ProverAsm.Statement.X64
 
 open NativeRustcX64
 
-/-- The ingested functions of the pinned prover that `proverFunctions` does not have. -/
-def proverFunctionsMore : List (String × Program) := [
+/-- The functions of `proverFunctionsMore` that the hosts of the examples have. -/
+def proverFunctionsMain : List (String × Program) := [
 {rows} ]
+
+/-- The functions of `proverFunctionsMore` that the hosts of the examples do not have. -/
+def proverFunctionsAside : List (String × Program) := [
+{rows_aside} ]
+
+/-- The ingested functions of the pinned prover that `proverFunctions` does not have. -/
+def proverFunctionsMore : List (String × Program) := proverFunctionsMain ++ proverFunctionsAside
 
 end ProverAsm.Statement.X64
 """
@@ -255,7 +270,10 @@ def main() -> None:
     if not os.path.isfile(ASM):
         sys.exit(f"inventory.py: no pinned assembly at {ASM} (run ../build.sh)")
     dirs = take_more(read_names(), cfg["more"])
-    texts = {"Functions.lean": functions_lean(dirs), "FunctionsMore.lean": functions_more_lean(cfg["more"]),
+    aside = cfg["aside"]
+    if not aside or aside != cfg["more"][len(cfg["more"]) - len(aside):]:
+        sys.exit("inventory.py: inventory.json: `aside` is not the end of `more`")
+    texts = {"Functions.lean": functions_lean(dirs), "FunctionsMore.lean": functions_more_lean(cfg["more"], aside),
              "Rodata.lean": rodata_lean(cfg, rc.Asm(ASM))}
     os.makedirs(OUT_DIR, exist_ok=True)
     stale = []
