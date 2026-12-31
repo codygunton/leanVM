@@ -103,10 +103,10 @@ theorem TopoInitIn.of_df {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : Topo.Top
       InRange (addrOf topologyLabel) topoSize q ∨ G q := fun q hq ↦ hq.imp_right fun hq ↦ hG q (hI.tls0 ▸ hq)
   refine (h σ m ⟨h1, hI.tls0, h2, h3, fun p hp ↦ ⟨h4 p hp, hI.off p hp⟩, h5, hI.once, hI.statics,
     hI.kept, hI.std, hI.vtable, hI.random, hI.image, hI.errno, hI.errnoTopo, hdf, hal⟩).mono fun _ h' ↦ h'.imp ?_ And.left
-  rintro ⟨hpc, hsp, σ', T, hsv, hinv, hla, hso, hown, hgot, p1, p2, p3, hd⟩
-  exact ⟨hpc, hsp, ⟨σ', T, hsv, hinv, hla, fun q hq ↦ hso q fun hx ↦ hq (hx.imp_right fun hx ↦
+  rintro ⟨hpc, hsp, σ', T, ⟨hsv, hinv, hla, hso, hown, hgot⟩, p1, p2, p3, p4, p5, p6, p7, p8, hd⟩
+  exact ⟨hpc, hsp, ⟨σ', T, ⟨hsv, hinv, hla, fun q hq ↦ hso q fun hx ↦ hq (hx.imp_right fun hx ↦
       hx.imp_right fun hx ↦ hx.imp_left (hw q)),
-    fun q hq ↦ (hown q hq).imp_right fun hx ↦ hx.imp_right (hw q), hgot, p1, p2, p3⟩, hd⟩
+    fun q hq ↦ (hown q hq).imp_right fun hx ↦ hx.imp_right (hw q), hgot⟩, p1, p2, p3, p4, p5, p6, p7, p8⟩, hd⟩
 
 /-- **The two setups end only in calls that `t` makes**, or off `t`, by their contracts with the flag (`hdk`) at each stack of at least the library's. -/
 theorem setupsEnd_own {rt : Runtime} {tb : BitVec 64} {off : Nat} (ht : Trace t) (hdk : LibDf rt rt.budget tb off) :

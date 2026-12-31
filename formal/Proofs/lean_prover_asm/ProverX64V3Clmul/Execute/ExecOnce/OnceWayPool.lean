@@ -177,7 +177,7 @@ theorem once_named_pool {W : BitVec 64 → Prop} {tp : Bool} {Stp Cs : MachineSt
     exact ⟨⟨hd.rsp, hd.rdi, hd.rsi, hd.rdx, hd.rcx, hd.r8⟩, h⟩
   have est : st = ⟨st.data, Kraken.label! segRunLabel⟩ := by rw [← hpc]
   obtain ⟨c, ⟨hcall, hc0, hσ, hE, hpool, ⟨pb, R', hK, hn, hsub, hpb⟩, hwide⟩, hthr⟩ :=
-    back_seg_way_pool (W := W) (tb := tb) (cell := tb + addrOf workerIdDtpoffLabel) (off := off) (σs := σ0) (ms := m0) (w0 := m0.dmem) (tp := tp) (Way := Way) (@hbind) (Block := Block) hpl h' hsp hv hl.once hP hl.labs hser hout htop (fun _ ↦ hT) h2' hlv hlb b1 hc (lone.free.up (by omega)) lone.free (by omega) hdk hkr hkm hm0
+    back_seg_way_pool (W := W) (tb := tb) (cell := tb + addrOf workerIdDtpoffLabel) (off := off) (σs := σ0) (ms := m0) (w0 := m0.dmem) (tp := tp) (Way := Way) (@hbind) (Block := Block) hpl h' hsp hv hl.once hP hl.labs hser hout htop (fun _ ↦ hT) h2' hlv hlb b1 hc (lone.free.up (by omega)) lone.free (by omega) hkr hkm hm0
     (X := fun c d ↦ RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ c.m0 = d ∧ c.σ0 = r ∧ (∃ W, c.E = topoEnv W) ∧ SegRun.Top.PoolCall c (tb + addrOf workerIdDtpoffLabel) off 0 ∧
       KitAt (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wbl c ∧ WideCall (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wbl tb off c) (fun R H1 bl t k1 k2 k3 kt k4 k5 ⟨pb, e2, k6⟩ ↦ by
       have hsame := eoReadsOf_same (c := callOf (rt.withBudget Sl) (S + segRunFrame) σ program m)
