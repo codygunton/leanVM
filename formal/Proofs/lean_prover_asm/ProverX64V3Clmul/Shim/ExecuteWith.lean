@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.ExecuteWithKit
+public import ProverAsm.Contract.Prove.ReturnFact
 public meta import ProverX64V3Clmul.Shim.ExecuteWithCuts
 public meta import ProverX64V3Clmul.Shim.ExecuteWithKit
 public meta import Elf.X64.Sym.WalkCmd
@@ -258,6 +259,12 @@ theorem leaf_keep_src (H : In V Z σz mz PR rt S σ0 H0 x program bl m0)
     (hw : writesWithin S' L = true) (hL : L.all okq = true) {a : BitVec 64}
     (ha : Src V H0 σ0 m0 a) : d.dmem.get? a = env.mem0.get? a :=
   hm.sameOutside_within hwf hw a fun h ↦ (H.mine (w0_facts H hS (inLim_w0' H hS he hL h)).1).2.1 ha
+
+/-- A fact of the shared bytes across the function's own writes. -/
+theorem Now.keeps_fact {σ1 : RtState} {H1 : BitVec 64 → Prop} {hd : List HeapBlock} {d d' : MachineData}
+    (N : Now V Z σz mz rt σ0 H0 m0 σ1 H1 hd d) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : frameSize ≤ S)
+    (hso : SameOutside d.dmem d'.dmem (W0 m0)) {Q : DataMem → Prop} (hQ : V.Keeps Q) (h : Q d.dmem) : Q d'.dmem :=
+  (hQ N.state fun p hp ↦ hso p fun hw ↦ (N.mine H (w0_facts H hS hw).1).2.1 (.inl hp)).1 h
 
 /-- `TOPOLOGY` across the function's own writes. -/
 theorem Now.topo {σ1 : RtState} {H1 : BitVec 64 → Prop} {hd : List HeapBlock} {d d' : MachineData}
@@ -1159,14 +1166,69 @@ theorem after1_step {Stp : MachineState → Prop} (hp : Placed code k)
   rw [show (⟨st1.data, Kraken.label! executeOnceLabel⟩ : MachineState) = st1 by rw [← hpc]] at h1
   exact h1.mono fun st2 h2 ↦ h2.elim (fun ⟨a1, a2, a3⟩ ↦ .inr (.inr (hback st2 a1 a2 a3))) fun h ↦ .inr (.inl h)
 
-/-- **After the second `execute_once`**: an error or an execution returns; `None` is dead, the
-serial run is never `None`, so `expect`'s panic is never reached. -/
-theorem after2_step (hp : Placed code k) (hrun : OnceRuns C R x program) (hS : frameSize ≤ S)
+/-- The end of `execute_with` keeps a fact `K` of the shared bytes. -/
+private theorem exit_fact (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (hS : frameSize ≤ S) {c : Cut2} {Q : OnceRes Trace Block} {off : Nat} {g : Nat → BitVec 64} {st st' : MachineState} {S' : SState}
+    (hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH c (OnceP V Z σz mz XR rt σ0 H0 m0 Q off) g st (rtRel (Rl V H0 σ0 m0))) (hreg : c.regions g = frameRs m0)
+    (hm : Match (c.envAt k g st.data) S' st'.data) (hw : writesWithin S' [(0, 0, frameSize), (1, 0, 296)] = true) {K : DataMem → Prop} (hK : V.Keeps K) (hs : K st.data.dmem) : K st'.data.dmem := by
+  have hreg' : (c.envAt k g st.data).regions = frameRs m0 := hreg
+  obtain ⟨σ1, H1, o, ks, ebl, kbl, N, -⟩ := hA.p
+  exact N.keeps_fact H hS ((hm.sameOutside_within hA.wf hw).mono fun a h ↦ inLim_w0' H hS hreg' (by decide) h) hK hs
+
+/-- `None` is in the slot after a first call that gave it. -/
+private theorem none_slot {Q : OnceRes Trace Block} {off : Nat} {g : Nat → BitVec 64} {d : MachineData} (h : OnceP V Z σz mz XR rt σ0 H0 m0 Q off g d) (hQ : ∀ o ks, Q o ks → o = .ok none) :
+    fieldOf d.dmem (base m0 + BitVec.ofNat 64 off) 0 = 2 ^ 64 - 1 := by
+  obtain ⟨_, _, o, ks, _, _, -, hR, -, hs, -⟩ := h
+  obtain rfl := hQ o ks hR
+  exact hs.1
+
+/-- **After the first `execute_once`, with a run or an error**: `execute_with` returns, and a fact `K` of the shared bytes still holds. -/
+private theorem first_fact (hp : Placed code k) (hrun : OnceRuns C R x program) (hS1 : frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1 (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g st (rtRel (Rl V H0 σ0 m0)))
+    (hn : fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 ≠ 2 ^ 64 - 1) {K : DataMem → Prop} (hK : V.Keeps K) (hs : K st.data.dmem) :
+    Eventually (step1 Host.exe) (fun st' ↦ Done V C XR rt S σ0 H0 x program m0 st' ∧ K st'.data.dmem) st := by
+  have hreg : after1.regions g = frameRs m0 := mk_regions hA
+  have h30 := ghost30 hA hreg (off := 328) (by heavy_decide)
+  have hv30 : (after1.envAt k g st.data).vars 30 = g 30 := rfl
+  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wAfter1 ⟨rfl, rfl, trivial, trivial, trivial⟩ ?_
+  refine ⟨?_, ?_, ?_, ?_, trivial⟩
+  · -- `ja` on `0 > len`: never
+    rintro st1 ⟨-, hc, -⟩
+    have h0 : ((SBool.cmp .ult .W64 (.lit 0) (.var 22)).not.and
+        (SBool.cmp .eq .W64 (.lit 0) (.var 22)).not).eval (after1.envAt k g st.data) = true := hc.1
+    rw [ja0_spec] at h0
+    cases h0
+  · -- `None`: not here
+    rintro st1 ⟨-, hc, -⟩
+    have hc2 : (SBool.cmp .eq .W64 (.var 30) (.lit 18446744073709551615)).eval
+        (after1.envAt k g st.data) = true := hc.2.1
+    rw [eqLit_spec (by decide), hv30, h30] at hc2
+    exact absurd (of_decide_eq_true hc2) hn
+  · -- an error
+    rintro st' ⟨hm, hc, hpc⟩
+    have hc1 : (SBool.cmp .eq .W64 (.var 30) (.lit 18446744073709551614)).eval
+        (after1.envAt k g st.data) = true := hc.1
+    rw [eqLit_spec (by decide), hv30] at hc1
+    exact .done _ ⟨exit_step H hS1 ⟨hrun.ok, hrun.err⟩ (by decide) hA hreg (by heavy_decide) hm hpc
+      (by heavy_decide) (by heavy_decide) (by heavy_decide)
+      (.inr ⟨by heavy_decide, by heavy_decide, of_decide_eq_true hc1⟩), exit_fact H hS1 hA hreg hm (by heavy_decide) hK hs⟩
+  · -- an execution
+    rintro st' ⟨hm, hc, hpc⟩
+    have hc1 : (SBool.cmp .eq .W64 (.var 30) (.lit 18446744073709551614)).eval
+        (after1.envAt k g st.data) = false := hc.1
+    have hc2 : (SBool.cmp .eq .W64 (.var 30) (.lit 18446744073709551615)).eval
+        (after1.envAt k g st.data) = false := hc.2.1
+    rw [eqLit_spec (by decide), hv30] at hc1 hc2
+    exact .done _ ⟨exit_step H hS1 ⟨hrun.ok, hrun.err⟩ (by decide) hA hreg (by heavy_decide) hm hpc
+      (by heavy_decide) (by heavy_decide) (by heavy_decide)
+      (.inl ⟨by heavy_decide, of_decide_eq_false hc2, of_decide_eq_false hc1⟩), exit_fact H hS1 hA hreg hm (by heavy_decide) hK hs⟩
+
+/-- **`after2_step` with a fact `K` of the shared bytes** that holds at the second call's return. -/
+private theorem after2_fact (hp : Placed code k) (hrun : OnceRuns C R x program) (hS : frameSize ≤ S)
     (H : In V Z σz mz PR rt S σ0 H0 x program bl m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after2
-      (OnceP V Z σz mz XR rt σ0 H0 m0 (Rerun R program) 32) g st (rtRel (Rl V H0 σ0 m0))) :
-    Eventually (step1 Host.exe) (Done V C XR rt S σ0 H0 x program m0) st := by
+      (OnceP V Z σz mz XR rt σ0 H0 m0 (Rerun R program) 32) g st (rtRel (Rl V H0 σ0 m0)))
+    {K : DataMem → Prop} (hK : V.Keeps K) (hs : K st.data.dmem) : Eventually (step1 Host.exe) (fun st' ↦ Done V C XR rt S σ0 H0 x program m0 st' ∧ K st'.data.dmem) st := by
   have hreg : after2.regions g = frameRs m0 := mk_regions hA
   have h30 := ghost30 hA hreg (off := 32) (by heavy_decide)
   have hv30 : (after2.envAt k g st.data).vars 30 = g 30 := rfl
@@ -1195,11 +1257,11 @@ theorem after2_step (hp : Placed code k) (hrun : OnceRuns C R x program) (hS : f
         (after2.envAt k g st.data)) = true := hc.2.1
       simpa using h
     rw [eqLit_spec (by decide), hv30] at hc1 hc2
-    exact .done _ (exit_step H hS
+    exact .done _ ⟨exit_step H hS
       ⟨fun e ks h ↦ h.2.elim fun ks0 h0 ↦ hrun.rerunOk e ks ks0 h0 h.1,
         fun e ks h ↦ h.2.elim fun ks0 h0 ↦ hrun.rerunErr e ks ks0 h0 h.1⟩ (by decide) hA hreg (by heavy_decide) hm hpc
       (by heavy_decide) (by heavy_decide) (by heavy_decide)
-      (.inl ⟨by heavy_decide, of_decide_eq_false hc1, of_decide_eq_false hc2⟩))
+      (.inl ⟨by heavy_decide, of_decide_eq_false hc1, of_decide_eq_false hc2⟩), exit_fact H hS hA hreg hm (by heavy_decide) hK hs⟩
   · -- an error
     rintro st' ⟨hm, hc, hpc⟩
     have hc1 : (SBool.cmp .eq .W64 (.var 30) (.lit 18446744073709551614)).eval
@@ -1208,11 +1270,67 @@ theorem after2_step (hp : Placed code k) (hrun : OnceRuns C R x program) (hS : f
         (after2.envAt k g st.data)) = false := hc.1
       simpa using h
     rw [eqLit_spec (by decide), hv30] at hc1
-    exact .done _ (exit_step H hS
+    exact .done _ ⟨exit_step H hS
       ⟨fun e ks h ↦ h.2.elim fun ks0 h0 ↦ hrun.rerunOk e ks ks0 h0 h.1,
         fun e ks h ↦ h.2.elim fun ks0 h0 ↦ hrun.rerunErr e ks ks0 h0 h.1⟩ (by decide) hA hreg (by heavy_decide) hm hpc
       (by heavy_decide) (by heavy_decide) (by heavy_decide)
-      (.inr ⟨by heavy_decide, by heavy_decide, of_decide_eq_true hc1⟩))
+      (.inr ⟨by heavy_decide, by heavy_decide, of_decide_eq_true hc1⟩), exit_fact H hS hA hreg hm (by heavy_decide) hK hs⟩
+
+/-- **After the second `execute_once`**: an error or an execution returns; `None` is dead, the
+serial run is never `None`, so `expect`'s panic is never reached. -/
+theorem after2_step (hp : Placed code k) (hrun : OnceRuns C R x program) (hS : frameSize ≤ S)
+    (H : In V Z σz mz PR rt S σ0 H0 x program bl m0)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after2
+      (OnceP V Z σz mz XR rt σ0 H0 m0 (Rerun R program) 32) g st (rtRel (Rl V H0 σ0 m0))) :
+    Eventually (step1 Host.exe) (Done V C XR rt S σ0 H0 x program m0) st :=
+  (after2_fact hp hrun hS H hA (K := fun _ ↦ True) .true trivial).mono fun _ ↦ And.left
+
+end
+
+section
+variable [Host] {Trace Block : Type} {V : ExecVocab} {Z : BitVec 64 → Prop} {σz : RtState} {mz : MachineData} {PR : ProgramRepr}
+  {C : Callees (EntryTypes Trace Block)} {R : OnceRel Trace Block} {XR : ExecRepr Trace Block} {rt : Runtime} {S Sc : Nat} {x : Input} {k : Nat}
+
+/-- **`execute_with_spec` with a fact `K` of the shared bytes at the return**, from the contract of `execute_once` with it. After a first call that gives `None` nothing is asked of `K`: the second call has no segments, so it does
+not give `None`. -/
+theorem execute_with_fact {Stp : MachineState → Prop} (hp : Placed code k) (hrun : ∀ program, OnceRuns C R x program) {K : DataMem → Prop} (hK : V.Keeps K) (hone : ExecuteOnceFact Stp V K PR R XR rt Sc x Z σz mz) (hS : Sc + 672 ≤ S) :
+    ExecuteWithFact Stp V K PR C XR rt S x Z σz mz := by
+  rintro σ0 H0 program bl m0 ⟨h1, h2, h3, h4, h5, h6, h7⟩
+  have H : In V Z σz mz PR rt S σ0 H0 x program bl m0 := ⟨h1, h2, h3, h4, h5, h6, h7⟩
+  have hS' : Sc + frameSize ≤ S := hS
+  have hS1 : frameSize ≤ S := by omega
+  rw [show Kraken.label! executeWithLabel = Host.addrOf k from hp.label (j := 0) rfl]
+  refine Eventually.mono (?_ : Eventually (step1 Host.exe) (fun st' ↦ (Done V C XR rt S σ0 H0 x program m0 st' ∧ K st'.data.dmem) ∨ Stp st') _) fun _ ↦ Or.imp_left fun ⟨⟨a, b, c⟩, d⟩ ↦ ⟨a, b, c, d⟩
+  refine (once_called hp hS1 H).bind fun st1 h ↦ ?_
+  have e1 := hone σ0 H0 program bl true st1.data (h.pre hS' H)
+  rw [show (⟨st1.data, Kraken.label! executeOnceLabel⟩ : MachineState) = st1 by rw [← h.pc]] at e1
+  refine e1.bind fun st2 e2 ↦ ?_
+  rcases e2 with ⟨a1, a2, a3⟩ | e2
+  swap
+  · exact .done _ (.inr e2)
+  by_cases hn : fieldOf st2.data.dmem (base m0 + BitVec.ofNat 64 328) 0 = 2 ^ 64 - 1
+  · -- `None`: the second call
+    obtain ⟨σ1, H1, h3⟩ := a3.post
+    obtain ⟨g, hA⟩ := h.back_left hS' H a1 a2 h3
+    refine (second_called (C := C) hp (hrun program) hS' H hA).bind fun st3 e3 ↦ ?_
+    rcases e3 with ⟨e3, -⟩ | ⟨-, ks, -, hpc, -, hPre, hback⟩
+    · exact absurd hn e3
+    have e4 := hone σ1 H1 program bl false st3.data hPre
+    rw [show (⟨st3.data, Kraken.label! executeOnceLabel⟩ : MachineState) = st3 by rw [← hpc]] at e4
+    refine e4.bind fun st4 e4 ↦ ?_
+    rcases e4 with ⟨b1, b2, b3⟩ | e4
+    swap
+    · exact .done _ (.inr e4)
+    rcases b3 with ⟨b3, hs⟩ | ⟨_, _, -, o, ks', _, _, ⟨hR, rfl⟩, -⟩
+    · obtain ⟨g', hA'⟩ := hback st4 b1 b2 b3
+      exact (after2_fact hp (hrun program) hS1 H hA' hK hs).mono fun _ ↦ .inl
+    · exact absurd hR ((hrun program).serial ks')
+  · rcases a3 with ⟨a3, hs⟩ | a3
+    · obtain ⟨g, hA⟩ := h.back hS' H a1 a2 a3
+      exact (first_fact hp (hrun program) hS1 H hA hn hK hs).mono fun _ ↦ .inl
+    · obtain ⟨g, hA⟩ := h.back hS' H a1 a2 a3
+      exact absurd (none_slot hA.p fun _ _ h ↦ h.2) hn
 
 end
 
@@ -1224,20 +1342,8 @@ theorem execute_with_spec [Host] {Trace Block : Type} {k : Nat} (hp : Placed cod
     {R : OnceRel Trace Block} {XR : ExecRepr Trace Block} {rt : Runtime} {S Sc : Nat} {x : Input}
     {Stp : MachineState → Prop} (hrun : ∀ program, OnceRuns C R x program)
     (hone : ExecuteOnceSharedIn Stp V PR R XR rt Sc x Z σz mz) (hS : Sc + 672 ≤ S) :
-    ExecuteWithShared Stp V PR C XR rt S x Z σz mz := by
-  rintro σ0 H0 program bl m0 ⟨h1, h2, h3, h4, h5, h6, h7⟩
-  have H : In V Z σz mz PR rt S σ0 H0 x program bl m0 := ⟨h1, h2, h3, h4, h5, h6, h7⟩
-  have hS' : Sc + frameSize ≤ S := hS
-  have hS1 : frameSize ≤ S := by omega
-  rw [show Kraken.label! executeWithLabel = Host.addrOf k from hp.label (j := 0) rfl]
-  refine Eventually.bind (entry_step (XR := XR) hp hone hS' H) fun st h ↦ ?_
-  rcases h with h | ⟨g, h⟩
-  · exact .done _ (.inr h)
-  refine Eventually.bind (after1_step (C := C) hp hone (hrun program) hS' H h) fun st h ↦ ?_
-  rcases h with h | h | ⟨g, h⟩
-  · exact .done _ (.inl h)
-  · exact .done _ (.inr h)
-  exact Eventually.mono (after2_step hp (hrun program) hS1 H h) fun _ h ↦ .inl h
+    ExecuteWithShared Stp V PR C XR rt S x Z σz mz :=
+  (execute_with_fact hp hrun (K := fun _ ↦ True) .true hone.fact hS).shared
 
 #guard_axioms execute_with_spec
 #guard_axioms AtFirstOnce.back_left
