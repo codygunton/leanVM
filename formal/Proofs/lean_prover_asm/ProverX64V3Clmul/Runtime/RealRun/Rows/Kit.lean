@@ -77,7 +77,7 @@ def gotSite (code : List Directive) (l : String) : Nat := (code.findIdx? (· == 
 def gotRowAt (id thm l spec : String) (code : List Directive) (site : Option Nat) (inner : List Premise) : Row :=
   let sym := symOf code; let d := site.getD (gotSite code l)
   let call := s!"{sym}@{d}"; let entry := s!"{l}=<{call}"
-  let r := gotRow id thm l sym code d spec []
+  let r := gotRow id thm l sym code d spec fun _ ↦ []
   { r with premises := r.premises ++ inner.map (Premise.rename fun
       | "site" => call
       | "callee" => entry
