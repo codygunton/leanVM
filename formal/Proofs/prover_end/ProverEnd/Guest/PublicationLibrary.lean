@@ -7,8 +7,8 @@ import ProverAsm.Heavy
 /-!
 # P.08's words for the pinned guest, from the contracts of the C library (x86-64)
 
-**`guest_publication_library`**: `guest_publication_reaches` with `LibraryContracts` in the place of `RuntimeContracts`, so the setups of `TOPOLOGY` and `POOL` are proved.
-It says nothing for a C library that can refuse a thread. `LibraryContracts.lean` says why, and lists what stays open.
+**`guest_publication_library`**: `guest_publication_reaches` with `LibraryContracts` in the place of `ProveLibrary`, so the setups of `TOPOLOGY` and `POOL` are proved.
+`LibraryContracts.lean` lists what stays open.
 -/
 
 namespace ProverEnd.Guest
@@ -33,7 +33,7 @@ public section
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {Lc : LibraryShape b.rt} {x : Input} {tb : BitVec 64} {off Sw S Sc kp ke : Nat} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- **P.08's words for this fork's pinned guest**, from the C library's contracts, with the serial run's page count at 23, 69 and 118. -/
+/-- **P.08's words for this fork's pinned guest**, from the C library's contracts, with the serial run's page count at 23, 69 and 118. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more. -/
 theorem guest_publication_library
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -54,7 +54,7 @@ theorem guest_publication_library
           Eventually (step1 Host.exe) (fun next ↦ BuildWords ke (execStack b) b.rt σ tb off x program bl m (publishedRun program y es) ⟨y.2.2.toList⟩ ebl kbl σL layout next ∨
             (next.pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc layout.data next.data) ∨ AtStop next) layout) out))
       ⟨m, Kraken.label! cpuProveLabel⟩ :=
-  guest_publication_reaches hf hl hm hke hkp L E (C.prove hl hS) hge h1 h2 h3 hv hρ A hap hld hcomp hprog hhints
+  publication_exact_plain hf hl hm hke hkp L E (C.prove hl hS) hge h1 h2 h3 hv hρ A hap hld hcomp fun h ↦ guest_grows reachesCall hv A.made hprog hhints h
 
 end
 

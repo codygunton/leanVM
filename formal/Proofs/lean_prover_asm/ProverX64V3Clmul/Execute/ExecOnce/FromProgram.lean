@@ -226,7 +226,7 @@ theorem prove_from_program_on [shape : CallShape]
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (ProgramEnd Block (progCtx k rt T σ m) tb (tb + addrOf workerIdDtpoffLabel) off cd S (fun _ ↦ H) x Rp) ⟨m, Host.addrOf k⟩ := by
   have hpc : Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel = Host.addrOf k := hk.label (j := 0) rfl
-  have h := cpu_prove_ends (b := progCtx k rt T σ m) (Hm := fun _ ↦ H) (Block := Block) StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool .wide hl hm hcd L E B hge h1 h2 h3 (I.atProve hM k)
+  have h := cpu_prove_ends (b := progCtx k rt T σ m) (Hm := fun _ ↦ H) (Block := Block) StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (SetupsEnd.wide (s0 := ⟨m, Host.addrOf k⟩)) hl hm hcd L E B hge h1 h2 h3 (I.atProve hM k)
     (publish_start I.pre I.shared I.apart hρ L.path) I.loaded I.tables (hpc ▸ .refl _) hv hex Rp hparts
   rwa [hpc] at h
 

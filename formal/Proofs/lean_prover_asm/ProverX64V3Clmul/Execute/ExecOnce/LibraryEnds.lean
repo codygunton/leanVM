@@ -11,10 +11,8 @@ import ProverAsm.Heavy
 /-!
 # P.05 to P.08 from the contracts of the C library (x86-64)
 
-**These forms say nothing for a C library that can refuse a thread**, as the premise `refusal` of `LibraryContracts` is false for it (`RefusalEnds`). The older forms have the same gap: `RuntimeContracts` holds for no such library.
-
 Each theorem here is one from Prove's entry with `LibraryContracts` in the place of `RuntimeContracts`: the setups of `TOPOLOGY` and `POOL`, which the older
-form takes as contracts, are proved. `ProveStacks` has the bounds on the stacks that `ProveLibrary` had. All other premises are unchanged. The conclusions are the same.
+form takes as contracts, are proved. `ProveStacks` has the bounds on the stacks that `ProveLibraryDf` had. All other premises are unchanged. The conclusions are the same.
 
 | target | theorem | the older form |
 |---|---|---|
@@ -24,9 +22,10 @@ form takes as contracts, are proved. `ProveStacks` has the bounds on the stacks 
 | P.08 | `publication_ends_library`, `prove_execution_path_library` | `publication_ends_run`, `prove_execution_path` |
 | the build's cuts | `prove_witness_library` | `prove_witness_kept` |
 
-Any other theorem with `ProveLibrary` takes `C.prove hl hS` for it.
+Any other theorem with `ProveLibraryDf` takes `C.prove hl hS` for it.
 
-**Not said**: `LibraryContracts` lists the premises on pinned code that stay (`drain`, a new thread's start, the ends after a refused thread). It is not shown for a real C library.
+**Not said**: `LibraryContracts` lists the premises on pinned code that stay (`drain`, a new thread's start). It is not shown for a real C library. Nor is it said what follows an end of `POOL`'s setup. By reading, and not proved: after
+a refused thread the code prints a message and calls `std::process::abort` (`pool` in `crates/prover/parallel/src/lib.rs`).
 -/
 
 namespace Frozen.P05
@@ -43,10 +42,10 @@ public section
 
 variable [Host] {Sw off : Nat} {tb : BitVec 64}
 
-/-- **P.05's text**, with `rt.budget` bytes of stack, from the C library's contracts. -/
+/-- **P.05's text**, with `rt.budget` bytes of stack, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more. -/
 theorem p05_fixed_library {rt : Runtime} {L : LibraryShape rt} (hl : ListPlaced) (C : LibraryContracts rt L Sw tb off) (ho : ScratchDtpoff off) :
     P05Setup rt rt.budget tb off ∧ P05Wait rt rt.budget Sw (tb + addrOf workerIdDtpoffLabel) off ∧ P05HoleWait rt rt.budget Sw (tb + addrOf workerIdDtpoffLabel) off ∧
-      P05ClaimLib rt tb (tb + addrOf workerIdDtpoffLabel) off ∧ Wave0.Runtime.P05Dispatch rt rt.budget tb (tb + addrOf workerIdDtpoffLabel) off ∧
+      P05ClaimLibDf rt tb (tb + addrOf workerIdDtpoffLabel) off ∧ P05DispatchDf rt rt.budget tb (tb + addrOf workerIdDtpoffLabel) off ∧
       (∀ Sbuild, P05BuildEntryFrozen rt Sbuild tb off) ∧ (∀ Si, rt.budget ≤ Si → P05BuildColdSetupFrozen rt Si tb off) ∧
       P05FreshPlacementFrozen rt rt.budget tb off ∧ P05PreservePlacement rt (tb + addrOf workerIdDtpoffLabel) ∧
       P05JoinedReturnFixed rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off :=
@@ -85,7 +84,7 @@ public section
 
 variable [Host] {off Sw kl : Nat} {b : ProverX64V3Clmul.Shim.Ctx} {Lc : LibraryShape b.rt} {x : Input} {R M : BitVec 64 → Prop} {t : Option GPowHdr} {tb eno : BitVec 64} {V : Seen} {S Sc cd k ks ke : Nat} {ex : Execution x.prog} {r : Nat → MachineState}
 
-/-- **P.06, the seed of the run**, from the C library's contracts. `hC`: only for a process with no pool, and only for the names of the setups' ends. -/
+/-- **P.06, the seed of the run**, from the C library's contracts. `hC`: only for a process with no pool, and only for the names of the setups' ends. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more. -/
 theorem seed_at_prove_library (Block : Type)
     -- The linked file and its image.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) (hpl : Placed ExecuteExecuteOnce.code k)
@@ -100,12 +99,12 @@ theorem seed_at_prove_library (Block : Type)
     (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hL : HrkCallsOn r b.rt b.rt.budget eno V)
     -- Only for a process with no pool.
     (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) :
-    (RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off ∧ GetenvDbgProfSpec b.rt b.rt.budget ∧ SeedLinked pinnedFns ∧ DfKept ∧ SeedStacks b.S b.rt.budget Sw) ∧
+    (RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off ∧ GetenvDbgProfSpec b.rt b.rt.budget ∧ SeedLinked pinnedFns ∧ ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off ∧ SeedStacks b.S b.rt.budget Sw) ∧
       (∃ i, StartMeets b.rt b.S b.rt.budget tb x V eno r i) ∧
       ∃ n, (∃ p c seg w, OnceMeets b.rt b.rt.budget tb (tb + addrOf workerIdDtpoffLabel) off kl x p c seg w (r n)) ∨ BeforeOnce Block b tb off M x V eno r n :=
   Frozen.P06.seed_at_prove Block hl hm hp hcd hpl hks hke L hlk hxo hmask hT0 (C.prove hl hS) hge h1 h2 h3 I hMx hv hρ hex hr h0 hL hC
 
-/-- **P.06, the events of the run**, from the C library's contracts. -/
+/-- **P.06, the events of the run**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more. -/
 theorem events_at_prove_library (Block : Type)
     -- An approved limit: each segment has room for its events.
     (hf : eventsFit x.adv = true)
@@ -119,10 +118,12 @@ theorem events_at_prove_library (Block : Type)
     -- The call.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- One execution from the entry, and its calls that ask for random bytes.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hL : HrkCallsOn r b.rt b.rt.budget eno V) :
-    ∃ n, EventsAtRun (ColdOrAbort AtStop AtStop b tb off) b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off r n ∨ BeforeOnce Block b tb off M x V eno r n ∨
-      ∃ p j, n ≤ j ∧ (ColdOrAbort AtStop AtStop b tb off (r j) ∨ ∃ c, WalkMeets b.rt b.rt.budget c (firstState x p) .never (r j)) :=
-  Frozen.P06.events_at_prove Block hf hl hm hp hcd hpl hks hke L hlk hxo hmask hT0 (C.prove hl hS) hge h1 h2 h3 I hMx hv hρ hex hr h0 hL
+    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hL : HrkCallsOn r b.rt b.rt.budget eno V)
+    -- Only for a process with no pool.
+    (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) :
+    ∃ n, EventsAtRun (NamedStop b tb off kl) b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off kl r n ∨ BeforeOnce Block b tb off M x V eno r n ∨
+      ∃ p j, n ≤ j ∧ (NamedStop b tb off kl (r j) ∨ ∃ c, WalkMeets b.rt b.rt.budget c (firstState x p) .never (r j)) :=
+  Frozen.P06.events_at_prove Block hf hl hm hp hcd hpl hks hke L hlk hxo hmask hT0 (C.prove hl hS) hge h1 h2 h3 I hMx hv hρ hex hr h0 hL hC
 
 end
 
@@ -179,7 +180,7 @@ public section
 variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {Lc : LibraryShape b.rt} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb : BitVec 64} {off Sw S Sc kp ke k ks kw cd : Nat}
   {t : Option GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
-/-- **P.05 at the prover's own calls**, from the C library's contracts. -/
+/-- **P.05 at the prover's own calls**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more. -/
 theorem p05_fixed_at_prove_library {V : Hrk.Seen} {eno : BitVec 64}
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -199,12 +200,12 @@ theorem p05_fixed_at_prove_library {V : Hrk.Seen} {eno : BitVec 64}
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     (∀ S', Frozen.P05.P05Fixed b.rt S' Sw tb (tb + addrOf workerIdDtpoffLabel) off) ∧
-      (PublicationEnds r Block PagesOf AtStop AtStop (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t
+      (PublicationEnds r Block PagesOf AtStop (PoolFrom b tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t
           (fun z σ pi hold a M' ↦ PoolBuildAt r b ke tb off x z σ pi hold a M' ∧ ClausesAt r b.rt Sw (execStack b + 8) ke tb off z σ a) x ∨
         ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) :=
   p05_fixed_at_prove hf hl hm hp hke hkp L E hlk hxo (C.prove hl hS) hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep
 
-/-- **P.07, the bound on the links at each pass**, from the C library's contracts. -/
+/-- **P.07, the bound on the links at each pass**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more. -/
 theorem prove_links_library
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -228,7 +229,7 @@ theorem prove_links_library
           LinkedOn namedLeg false (WayStop b tb off) off (fun _ ↦ True) (⟨b.m0, Host.addrOf b.k⟩ :: l) n c c.x0 (D ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [h]))) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_links hl hm hp hcd hpl hks hke L E hlk hxo (C.prove hl hS) hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
-/-- **P.08, the published run and each return with an error**, from the C library's contracts. -/
+/-- **P.08, the published run and each return with an error**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more. -/
 theorem publication_ends_library {V : Hrk.Seen} {eno : BitVec 64}
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
@@ -249,7 +250,7 @@ theorem publication_ends_library {V : Hrk.Seen} {eno : BitVec 64}
     PublicationEnds r Block PagesOf (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
   publication_ends_run hf hl hm hp hke hkp L E hlk hxo (C.prove hl hS) hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep
 
-/-- **P.05 to P.08 on one path of one execution**, from the C library's contracts. -/
+/-- **P.05 to P.08 on one path of one execution**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more. -/
 theorem prove_execution_path_library {V : Hrk.Seen} {eno : BitVec 64}
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
@@ -272,7 +273,7 @@ theorem prove_execution_path_library {V : Hrk.Seen} {eno : BitVec 64}
       (∀ i c σ program bl m, CallPlace r b tb off R M t x i c σ program bl m → ¬ x.RateOk) ∧ ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k :=
   prove_execution_path hf hl hm hp hke hkp hk hks hkw L E hlk hxo (C.prove hl hS) hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep
 
-/-- **The build's cuts with the whole `Witness`**, from the C library's contracts. -/
+/-- **The build's cuts with the whole `Witness`**, from the C library's contracts. If the setup of `POOL` does not return, the run is at one of these six ends of the call that it made: a failed allocation; the C library made no thread; std's assertion on one of the functions for thread attributes failed; std has no thread id left; a new thread could not make or set its thread-local key; `TOPOLOGY` has so many threads that their array has `2 ^ 63` bytes or more. -/
 theorem prove_witness_library
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
