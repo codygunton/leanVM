@@ -176,7 +176,7 @@ theorem pool_after_23 {So P p : Nat} {Hm : DataMem → BitVec 64 → Prop} {W : 
   · exact .ended ⟨hpq, hqz⟩ hE.1 hpool ⟨C, h⟩
   obtain ⟨hz, F, R, hpow, hR, hS', h118⟩ := id h
   have hB := ColdLibsDf.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
-  have hPi := hN.pool (Nat.le_add_right _ 8) hB.pool (.of_spec hB.df hB.pool)
+  have hPi := hN.pool (Nat.le_add_right _ 8) hB.pool hB.df
   exact .build ⟨hpq, hqz⟩ hE.1 hpool h (pool_build_ends hr (show r z = ⟨(r z).data, Host.addrOf (ke + 118)⟩ by rw [← hz]) (fun _ d ↦ poolInitIn_hole hPi d) (fun _ h ↦ h.on) K F hB hpow R hR hS')
     fun _ h ↦ pool_at_2656 h h118
 
