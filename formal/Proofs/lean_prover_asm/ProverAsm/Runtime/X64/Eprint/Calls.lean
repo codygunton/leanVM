@@ -57,8 +57,8 @@ structure Keeps [Host] (rt : Runtime) (Cm : Hrk.CallRel) (U : AskRel) (I : RtSta
   frame : ∀ {σ : RtState} {m m' : MachineData} {n : Nat}, I σ m.dmem n → (∀ p, σ.own p → m'.dmem.get? p = m.dmem.get? p) → I σ m'.dmem n
   down : ∀ {σ σ' : RtState} {d d' : DataMem} {n : Nat} {F : Kept} {st : MachineState}, U σ d σ' d' → I σ d n →
     (∀ n' < n, I σ' d' n' → Eventually (step1 Host.exe) (E n' F) st) → Eventually (step1 Host.exe) (D n F) st
-  call : ∀ {n : Nat} {F : Kept} {st : MachineState} {P : MachineState → Prop}, st.pc = Kraken.label! "write" → (rspOf st.data).toNat + 8 < top →
-    Cm st (fun r ↦ r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ P r) →
+  call : ∀ {n : Nat} {F : Kept} {st : MachineState} {P : MachineState → Prop}, st.pc = Kraken.label! "write" → reg st.data .rdi = 2#64 →
+    (rspOf st.data).toNat + 8 < top → Cm st (fun r ↦ r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ P r) →
     (∀ r, r.pc = retOf st.data → rspOf r.data = rspOf st.data + 8#64 ∧ P r → ∀ Y : Kept → MachineState → Prop,
       (∀ F st, E n F st → Y F st) → (FailedIntr e r.data → ∀ F st, D n F st → Y F st) →
         Eventually (step1 Host.exe) (Y (F.add st.data r.data)) r) → Eventually (step1 Host.exe) (E n F) st

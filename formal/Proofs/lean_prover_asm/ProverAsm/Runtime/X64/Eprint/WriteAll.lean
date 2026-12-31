@@ -471,7 +471,7 @@ private theorem loop {Cm : Hrk.CallRel} {U : AskRel} {I : RtState → DataMem �
   have hR := H.call.1.1.1
   have hcm := W.write σ st1.data hpre
   rw [show (⟨st1.data, Kraken.label! "write"⟩ : MachineState) = st1 by rw [← h.2.2.1]] at hcm
-  refine K.call h.2.2.1 (by omega) hcm fun r hpcr ⟨hspr, ⟨⟨σ', q1, q2, q3, q4, q5⟩, hdr⟩, hcnt⟩ Y hY hYD ↦ ?_
+  refine K.call h.2.2.1 hdi (by omega) hcm fun r hpcr ⟨hspr, ⟨⟨σ', q1, q2, q3, q4, q5⟩, hdr⟩, hcnt⟩ Y hY hYD ↦ ?_
   obtain ⟨h3, h4⟩ := H.called_false hS h1 hsp q1 q2 q3 q4 hdr svs_le
   have hreg := q1.1.1
   have h14 : reg r.data .r14 = reg st.data .r14 := (hreg .r14 rfl).trans (h.1.regs .r14 _ rfl)
