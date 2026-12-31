@@ -53,19 +53,80 @@ The branch is `prover-fv/worker/a/a-threads`. The design page is `docs/ai/prover
    - The first range goes head → `load20` → `load_run` → `first_run` → `xadd48` → `claim_run`; then `leave_run` at 96.
 7. **Then `run_lift`:** thread `i` reaches `drain`'s return with `Done` (callee-saved, `J`, `Kd` outside `[0, 80)` as at the entry) in every fair run where the other moves keep `R`.
 
-Afterwards: the Frame/ReadFrame fold (one parametric simulation of `Elf/X64/Frame.lean` and `Threads/ReadFrame.lean`).
+## Done after 1c
 
-## Next, in the coordinator's order (replaces earlier orders)
+- **The fold** (`e40b25dd57`, `build all` green): `Elf/X64/Frame.lean` proves the two-memory simulation once, `step1Acc_sim`, for any `Rel` with `MemSim Rd Wr Rel` (loads of checked bytes read the same, stores keep `Rel`). `step1_frame_dmem` is its instance for `MemFrame` with every access allowed (`AllAcc.of_all`, `Sym/Access.lean`), `step1Acc_agree` (`ReadFrame.lean`, now 73 lines) for `Ag`, `Block.lean`'s `interp_cont` for `Eq`. Main lands 1a-1c from this commit.
+- **D1 and D3** of the review's sixth read (`9a8c258b22`):
+  - D1: `run_lift` and `drain_ends` ask `hkeep` only from the entry `n` and while thread `i`'s own steps have kept a byte set `F` (`Lift.Quiet`). `F` is what the thread writes only after `drain` returns, by a write that always CHANGES it (a store of an equal value would leave `Quiet` true): a worker's `lock incq 384` (`exited`), thread 0's `lock incq` of the generation (offset 0) at the next opening, not the job words, which the next job may store unchanged. `StepAt` keeps `F`; `Hyp` gains `fFr`, `fCtr` (`F` apart from the frame and the counter); claims keep `F` by their `StepAt`.
+  - D3: `StepAt lib Call Spawn tb F R` has a library branch: a call by `LibCalls` (not the `syscall`, no `Spawn`), which returns (a leaf), lists its writes, and guarantees every post its ends within `R` meet. `can_step` builds its move (`Spans.libEntries_of`).
+- **Step 2, first part:** `Pool/Balance.lean`: the pool's words, worker phases, `joinedAny` (a `Finset` count), `Balance` (joins of the entry word = `exited` + joined workers, per JOIN), kept by a join, an exit and every other move; `site_quiet`. `Pool/Exit.lean`: `exit205`, the worker's `lock incq 384(%r14)` (directive 205 of the loop), one step from any memory: `exited` one more, nothing else changed (with `balance_exit`).
+- **Step 2, second part** (`f46ae0b822`, `c0e0b7a4fa`, `0fd168e156`, `c1555b4f6a` and the plain-step and loads commits after it; each module built alone, not `all`):
+  - `Pool/Join.lean`: `join201`, the `lock cmpxchgq %rcx, 256(%r14)` (directive 201), from Kraken's semantics of `cmpxchg` (`stepCmpxchg`, `ok_lockCmpxchgFork`; the pattern of `GrindClaim.cas_step`): both outcomes, from any memory.
+  - `Pool/Keeps.lean`: the worker's phase `phaseW k D` (joined at 202 with ZF set, 203, 204, 205, or `D`: in `drain`'s call; `D` is a parameter that holds at no place of the loop, see below); `step_of_acc`: a locked step from any memory is a step of the relation on an empty buffer, memory after it the end's (through `can_step` with `R` equality); `join_step` (both outcomes as `Sys` facts), `keeps_join`, `keeps_exit` keep `Balance`.
+  - `Pool/Loads.lean`: the generation's loads (63, 191, 207) and the entry word's (195), one step from any memory (`word_load`).
+  - `Pool/Inv.lean`: `Settled` = `Balance` ∨ (entry closed ∧ no worker joined). `Balance` alone is NOT an invariant: an opening stores `0` to `exited` (41517) before `0` to the entry word (41518), so in between `exited = 0` with the old joins still counted; the disjunct covers that window. Kept by `settled_same`, `settled_flush` (entries off both words), `settled_flush_closed` (the opening's other stores landing), `settled_zero` (both words `0`), `settled_join`, `settled_exit`, `settled_plain` (a plain step that keeps who is joined; `plain_step`: memory unchanged). `joined_blocks`: while a worker is joined, `exited ≠ joins entry`, so no site's spin (41543-41549) ends: the pool-level half of a worker's `hkeep`.
+- **The claims premise** (checked on `Ntt/Replicate/FnJob.lean`'s `repl_run`, a `ClaimRunIn`) does not have `Hyp.claim`'s form; reported to Main. The coordinator's decisions: Call's clause for `memcpy`/`memmove`/`memset`/`bcmp` is defined from the sequential contract (a lemma), and a stop branch ("returns, or stops at a named exit"). That work, D2 and the real site belong to the second worker (`ThreadSite`, worktree `a-thsite` from `f46ae0b822`: `Drain/Run.lean`, `Lift.lean`, `Threads/Site/*`). This worker keeps `Pool/*` and this section.
 
-`Kd` narrower than Pool[136,640) is accepted: `entry` and `exited` belong to the other threads while `drain` runs, and the site's wait states them from the pool's invariant.
+## Step 2, third part (worker `ThreadPool2`; each module built alone, not `all`)
 
-1. **The Frame/ReadFrame fold.**
-   - Make `Elf/X64/Frame.lean` and `Threads/ReadFrame.lean` one parametric simulation, then rebuild everything once.
-   - Tell Main when it builds with all, and give the commit. Main then lands steps 1a–1c as SUPPORT at once.
-2. **Step 2: the worker's loop**, with the pool's invariant. The draft is `docs/ai/prover-fv/drafts/live/THREADS-step2.lean.txt` (on Lucy); joins are counted per join.
-3. **One real site end to end.**
-   - Take the smallest site whose claims are already proved.
-   - Discharge `Hyp.claim` of `drain_ends` (`Drain/Run.lean`) once, for real, from a job's proof. This shows early whether the premise has the form the job proofs give.
-4. **Only then the general `DrainEnds`:** `Atomic`, `Keep`, safety.
+**The two blockers, settled:**
+1. **No return slot.** A worker's "joined" status comes from the run's history: set by its successful join (201), cleared by its exit (205). `drain`'s `F` for a worker is the entry word and `exited` (`WordByte p`; `words_not_frame`, `words_not_ctr` give `Hyp.fFr`, `Hyp.fCtr`). With `StepAt`'s "the step's writes avoid `F`" (ThreadSite, agreed, its item 3), no step inside `drain` or a claim can join, exit or buffer an entry on the two words, whatever its pc; a failed `cmpxchg` inside one changes no status. No fact about `drain`'s intermediate pcs is needed.
+2. **The cycle.** The invariant is proved along a run by strong induction over time (`inv_run`, `poolInv_run`); at the move from `m` the rely of a worker in `drain` is known on `[n, m)` only, which is what the safety forms need: `Pool/Prefix.lean` (`Lift.KeepOn`, `prefix_step`, `prefix_run`, no fairness; `38fdf5cbaa`) and ThreadSite's `drain_safe` / `SafeAt` on it (`Drain/Run.lean`, merged at `d7d50729ba`). "Settled over `Reach`" becomes "over a run's prefix": a history status does not live on `Reach` states.
 
-Where to start: `Hyp`, `Rely`, `Inv`, `Back`, `loop`, `drain_steps` and `drain_ends` in `Drain/Run.lean`, and `run_lift` in `Lift.lean`.
+**Done:**
+- `Pool/Walks.lean`, `Pool/Segs.lean` (`8f92c4c50e`): the loop's directives 55-68 and 189-210 walked with the 80-byte frame (RSP − 8 .. RSP + 72) as the only region, cut at the pool words' six accesses, 55 and 69; each walk a run within the frame (`WAcc`) from place to place (`WAt`); `try196_run` / `after202_run` give `AtJoin` (RCX = RAX + 1, RAX < 2^63) and `AtDrain` (return address 205, RDI = R14 = the pool, RSP = sp − 8).
+- `Pool/Sites.lean` (generated by `scripts/openings-gen.py`, `--check`), `Pool/Openings.lean` (`ce2e97ca79`): 71 openings in 28 functions, `OpeningShape` (the four-directive tail), `all_openings` and `openings_length` by `decide +kernel`, `opening_at`.
+- `Pool/Buffer.lean` (`59a2fd43e1`): `BufC` (no worker buffers a byte of the two words; thread 0 at most the opening's whole plain stores of `0`, to `exited` then the entry word, one per group; while either is buffered the entry word is closed and no worker joined; while only the entry word's is, `exited = 0`); `flush_split`; `bufC_flush`: every flush keeps `BufC` and `Settled`.
+- `Pool/Run.lean` (`e60bc4b06c` and the next commit): `PoolInv = BufC ∧ Settled`; `poolInv_quiet` (a step that changes neither word nor the joined set and buffers no entry on the words), `poolInv_join`, `poolInv_exit`, `poolInv_run`, `joined_blocks_run`; `wseg` (a loop segment is a `StepAt` run within `RW`, the frame's agreement) with `words_not_wframe`.
+
+**Left, in order:**
+1. **The history status in `Balance`.** `Balance`/`Settled`/`BufC` count `IsJoined phaseW S` with a state-only `phaseW k D`. Generalize `joinedSet` to a predicate on thread numbers (`J : Nat → Prop`, two of them for the states before and after a move) and instantiate it with `JoinedH r i m` (pc-joined at 202 with ZF / 203 / 204 / 205, or entered `drain` from 204 since its last stay at 205). Mechanical through `Balance`, `Keeps`, `Inv`, `Buffer`, `Run`.
+2. **A worker's steps by place**, discharging `poolInv_run`'s `hstep` for `who m ≥ 1`: the segments as `StepAt` runs (`wseg`; with `F = WordByte p` and ThreadSite's `can_step` "new entries avoid `F`", `poolInv_quiet`), the loads (`Pool/Loads.lean`, quiet), the join and exit (`poolInv_join`, `poolInv_exit`, from `AtJoin` and `exit205`), `drain` by `drain_safe` with the rely of `[n, m)` from `PoolInv` up to `m`. The parking path (69-188: `Thread::new`, `pthread_setspecific`, the futex) is not walked: a premise that it touches neither word.
+3. **`opening_keeps`**: thread 0's three stores of `0` buffered while the entry word is closed and no worker joined (after the previous site's wait, `site_quiet`), each one entry (`IsZ`, needs the pool 8-aligned for `Whole`), then `lock incq` on an empty buffer. Needs the entries of a `movq $0` from `stepS` (`entriesOf`), as `step_of_acc` does for locked steps.
+4. **`drain_ends`' premises for a worker**: `hkeep` from `joined_blocks_run` (no site's wait ends) and the site's obligation that thread 0 writes neither the job's words nor `R`'s bytes while it spins; `F`'s change at the exit (`exit205`: `exited` + 1).
+
+## Next, in the coordinator's order
+
+1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
+   - the worker's loop is ingested: `ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code` (`__rust_begin_short_backtrace` of `pool::{closure#0}::{closure#1}`, asm lines 233734-234067); its placement is in `Execute/SegRun/Top/WorkerCode.lean`;
+   - `phaseW` as a table of its directives (spin, marked, parking, joining, joined = inside `drain`'s call, other); walks of its segments as in `Drain/Walks.lean`, each segment confined (`Acc`-like) except the pool's word accesses (`lock cmpxchgq` 256, `lock incq` 384, `xchgb` parked), which are single steps from any view as `Drain/Counter.lean`;
+   - the loop's lock directives: 27, 39, 83, 86, 89 (thread handle and parker refcounts), 122 (`ThreadId` counter), 139, 145, 154 (parker), 201 (the join, `lock cmpxchgq %rcx, 256(%r14)`), 205 (the exit, done), 250, 261, 274; the call of `drain` is 203. The join is not a `oneStep` (`stepD` forks a `lock cmpxchg` whose success is not known, `Step.lockCmpxchgFork`): state it from `Kraken`'s semantics of `cmpxchg` directly, both outcomes, from any memory;
+   - `worker_keeps` by phase with `balance_join`/`balance_exit`/`balance_same`; `OpeningShape` and `all_openings` (one `decide +kernel`) and `opening_keeps`; then `PoolInv` over `Reach`.
+   - From `PoolInv`, a worker's `drain_ends` premise: `F` = its `exited` word bytes; `hkeep` in the window from `balance` (no close completes while it is joined) and `job` (the words fixed from opening to the wait).
+2. **One real site end to end**, with D2: make the claim's rely depend on its range, `R v w` (no other thread writes the footprint of tasks `[v, w)`), discharged by the `lock xadd` tiling; then discharge `Hyp.claim` once from a real job proof (the smallest site whose claims are proved).
+3. **Only then the general `DrainEnds`:** `Atomic`, `Keep`, safety.
+
+Where to start: `Pool/Balance.lean`; `Hyp`, `Rely`, `drain_ends` in `Drain/Run.lean`; `StepAt`, `Quiet`, `run_lift` in `Lift.lean`.
+
+## A site (lane A, line Site; branch `prover-fv/worker/a/a-thsite`)
+
+**Open premise `LibApart`** (`Threads/LibApart.lean`): the C library entries that the model tells apart are apart.
+`memcpy` and `memmove` form one class, since glibc resolves both to one function; they are apart from `bcmp`, `memset`, `__tls_get_addr` and `syscall`.
+P.02's certificate is to prove it from the checked layout (`LibAddrs`). Every theorem that takes it says so.
+
+- **The stop branch:** `Hyp.claim` ends in `Back ∧ J` or `stop`. `drain_ends` ends in `EndsAt`: the return with `J`, or `AtStop`.
+- **D2, a rely per range:** `Hyp` gains `Rc v w`.
+  - The claims run within `Rc v w`.
+  - `drain_ends` is a loop over the run (`to_first`, `xstep`, `to_next`; `pos_lift`, `xlift`, `claim_lift`).
+  - Its premise `hkeepC` asks for `Rc v w` only after the thread's `lock xadd` claimed the range (`XaddAt`).
+  - `XaddAt.tiles` / `XaddAt.apart`: no task is taken twice while the counter does not fall.
+  - `Lift.run_step`: `run_lift`'s step, factored out.
+- **Library calls** (`Site/MemCall.lean`, `Site/Witness.lean`, with `MemCalls`/`TlsCalls` in `Design/X64.lean`):
+  - `stepAt_mem`: a `MemCallIn` step is a `StepAt` step within a rely that gives `Ag Rd Wr`.
+  - `libCalls_exist`: a `LibCalls` with `MemCalls` and `TlsCalls` exists. Its `frame` and `agree` hold, and its reads at the TLS entry cover the `tls_index` word and the return slot.
+  - `Atomic` also forbids other threads to read a library call's writes during its window.
+- **The bridge:** `eventually_runStepIn` (`Site/MemCall.lean`) turns a run under `RunStepIn` within `Rd`/`Wr` (the sequential claim proofs) into a run under `StepAt` within any rely giving `Ag Rd Wr` that survives equal writes in `Wr`. It covers `step1In` → `step1Acc` and `MemCallIn` → `stepAt_mem`.
+- **The site, `replicate`** (`Site/Replicate.lean`):
+  - `SiteJ` is `J`: `ReplInv`, `WORKER_ID`, the stack below the frame, the GOT words, and the job's bytes mapped.
+  - `relyR` is `drain`'s rely; `relyC v w` adds agreement on the tasks' regions of `[v, w)`.
+  - `ReplSite` is the layout.
+  - `claimPre`: `ClaimPre` and `GotSeen` from `Calls` and `SiteJ`.
+  - `repl_claim`: `Hyp.claim` from `repl_run`.
+  - `repl_hyp`: the whole `Hyp`.
+  - `repl_drain_ends`: `drain_ends` at the site.
+- **Left to the pool line:** the premises `hkeep` (others keep `relyR`) and `hkeepC` (others keep `relyC v w` after this thread's `XaddAt`). They follow from `PoolInv` with `XaddAt.apart`.
+- **`drain_safe`** (`Drain/Run.lean`): the prefix form of `drain_ends`, with the rely only on `[n, M)` (`Lift.KeepOn`) and no fairness. Its conclusion is `SafeAt`: still running with `Quiet` up to `M`, or ended at some `n' ≤ M`.
+- **Writes avoid `F`:** `StepAt` now asks that no write is a byte of `F` (the write spans of an instruction, `Call.wr` of a library call).
+  - `can_step_buf`: a step adds no entry that names a byte of `F`.
+  - `Drain/Counter.lean`'s `ctr_wr`: the counter's accesses write only its word.
+  - The scratch stack of a library call lies inside the caller's `Wr` (`memIn`), which is the thread's own stack at the site (`Own`).

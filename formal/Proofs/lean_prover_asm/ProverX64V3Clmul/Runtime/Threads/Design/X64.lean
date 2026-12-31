@@ -190,6 +190,40 @@ structure LibCalls where
       st'.data = { s₁.data with dmem := st'.data.dmem } ∧
       ∀ q, rd tb st q ∨ wr tb st q → s₁.data.dmem.get? q = st'.data.dmem.get? q
 
+/-- The address `pc` is the entry of `memcpy`, `memmove`, `memset` or `bcmp`. -/
+def MemPc [Kraken.Labels] (pc : Int64) : Prop :=
+  pc = Kraken.label! "memcpy" ∨ pc = Kraken.label! "memmove" ∨ pc = Kraken.label! "memset" ∨
+    pc = Kraken.label! "bcmp"
+
+/-- The bytes a call of `memcpy`, `memmove`, `memset` or `bcmp` at `st` reads by its contract, with the runtime's
+stack budget: its stack and return address, the source (`memcpy`, `memmove`, `bcmp`'s second string), and `bcmp`'s
+first string. -/
+def memRd [Kraken.Labels] (rt : Runtime) (st : MachineState) (q : BitVec 64) : Prop :=
+  let m := st.data; let n := (reg m .rdx).toNat
+  scratchRet m rt.budget q ∨
+    ((st.pc = Kraken.label! "memcpy" ∨ st.pc = Kraken.label! "memmove" ∨ st.pc = Kraken.label! "bcmp") ∧
+      InRange (reg m .rsi) n q) ∨
+    (st.pc = Kraken.label! "bcmp" ∧ InRange (reg m .rdi) n q)
+
+/-- The bytes it writes: its stack below the return address, and the destination (`memcpy`, `memmove`, `memset`). -/
+def memWr [Kraken.Labels] (rt : Runtime) (st : MachineState) (q : BitVec 64) : Prop :=
+  let m := st.data; let n := (reg m .rdx).toNat
+  scratch m rt.budget q ∨
+    ((st.pc = Kraken.label! "memcpy" ∨ st.pc = Kraken.label! "memmove" ∨ st.pc = Kraken.label! "memset") ∧
+      InRange (reg m .rdi) n q)
+
+/-- **`memcpy`, `memmove`, `memset` and `bcmp` in the thread model** (trusted). At the entry of one of them, a call by
+any thread is the sequential contract that the sequential proofs use (`MemCallIn`), taken on the thread's VIEW: it
+reads `memRd` and writes `memWr`, and returns, as one step, to exactly the states that contract allows; `arch`
+buffers its writes as `LibEntries`, in any order. The iff fixes the call's stack at `rt.budget` bytes, the least that
+`MemCallIn` allows: a use with more stack passes to it. glibc's vector `memcpy` and `bcmp` read whole vectors, past
+the ends of their strings: those reads change nothing and are not in `memRd`. That no other thread writes `memRd`, or
+reads `memWr`, while the call runs is `Atomic`'s obligation. -/
+def MemCalls [Kraken.Labels] (rt : Runtime) (C : LibCalls) : Prop :=
+  ∀ tb st, MemPc st.pc →
+    C.rd tb st = memRd rt st ∧ C.wr tb st = memWr rt st ∧
+      ∀ P, C.call tb st P ↔ MemCallIn rt (memRd rt st) (memWr rt st) st P
+
 open Classical in
 /-- **A thread of the prover's process on x86-64**, with the C library's places `lib`, its calls `Call` (at the
 caller's thread pointer) and `pthread_create`'s contract `Spawn`. -/
@@ -222,25 +256,26 @@ def TlsCall [Kraken.Labels] (tb : BitVec 64) (st : MachineState) (P : MachineSta
       st.data st' →
       P st'
 
+/-- `Call` is `TlsCall` at `__tls_get_addr`'s entry. -/
+def TlsCalls [Kraken.Labels] (C : LibCalls) : Prop :=
+  ∀ tb st P, st.pc = Kraken.label! "__tls_get_addr@PLT" → (C.call tb st P ↔ TlsCall tb st P)
+
 /-- **A thread's `__tls_get_addr` returns its own block**: `tb` plus the offset in the `tls_index`. -/
 theorem tls_own [Host] {lib : Int64 → Prop} {Sp : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
-    {tb : BitVec 64} {C : LibCalls} (hC : C.call = TlsCall) {s : MachineState × DataMem} {s' : MachineState × List Ent}
-    (hl : lib s.1.pc) (h : Moves (arch lib C Sp) tb s s') :
-    reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8) := by
-  obtain ⟨h1, h2⟩ := h
-  simp only [arch, hC] at h1 h2
-  rcases h1 with ⟨-, hpc, -⟩ | ⟨hn, -⟩
-  · exact h2 (fun s' ↦ reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8))
-      (.inl ⟨hl, hpc, fun _ hr _ _ ↦ hr.2.2.1⟩)
-  · exact absurd hl hn
+    {tb : BitVec 64} {C : LibCalls} (hC : TlsCalls C) {s : MachineState × DataMem} {s' : MachineState × List Ent}
+    (hl : lib s.1.pc) (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT") (h : Moves (arch lib C Sp) tb s s') :
+    reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8) :=
+  h.2 (fun s' ↦ reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8))
+    (.inl ⟨hl, (hC tb (view s.1 s.2) _ hpc).2 ⟨hpc, fun _ hr _ _ ↦ hr.2.2.1⟩⟩)
 
 /-- **Two threads with two blocks get two addresses** from the same call. -/
 theorem tls_two [Host] {lib : Int64 → Prop} {Sp : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
     {tb tb' : BitVec 64} {s : MachineState × DataMem} {s' s'' : MachineState × List Ent} (hl : lib s.1.pc)
-    (ht : tb ≠ tb') {C : LibCalls} (hC : C.call = TlsCall) (h : Moves (arch lib C Sp) tb s s')
+    (hpc : s.1.pc = Kraken.label! "__tls_get_addr@PLT")
+    (ht : tb ≠ tb') {C : LibCalls} (hC : TlsCalls C) (h : Moves (arch lib C Sp) tb s s')
     (h' : Moves (arch lib C Sp) tb' s s'') :
     reg s'.1.data .rax ≠ reg s''.1.data .rax := by
-  rw [tls_own hC hl h, tls_own hC hl h']
+  rw [tls_own hC hl hpc h, tls_own hC hl hpc h']
   intro e
   exact ht (by simpa using congrArg (· - BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8)) e)
 
@@ -262,13 +297,19 @@ def OnePiece (l : MachineState) (m : DataMem) : Prop :=
 
 /-- **The proof obligation `Atomic`** on a run: each step of thread `i` that does not read in one piece (a vector,
 string or misaligned load, a library call) reads only bytes that its view keeps from its previous step (or from the
-start) to this one. The machine reads such a step's bytes at several moments in that window; the model at one. -/
+start) to this one. The machine reads such a step's bytes at several moments in that window; the model at one. And a
+library call's writes, which on the machine become visible before it returns, are read by no other thread's step in
+that window: the model has no run in which another thread sees them half done. -/
 def Atomic (r : Run (arch lib Call Spawn)) : Prop :=
   ∀ i k t, r.who k = i → Step (arch lib Call Spawn) i (r.s k) (r.s (k + 1)) → (r.s k).thr i = some t →
     ¬ OnePiece lib t.st ((r.s k).view (arch lib Call Spawn) i) →
-    ∀ q, Reads lib Call t.tb t.st ((r.s k).view (arch lib Call Spawn) i) q →
     ∀ j ≤ k, (∀ j', j ≤ j' → j' < k → ¬ (r.who j' = i ∧ Step (arch lib Call Spawn) i (r.s j') (r.s (j' + 1)))) →
-      ((r.s j).view (arch lib Call Spawn) i).get? q = ((r.s k).view (arch lib Call Spawn) i).get? q
+      (∀ q, Reads lib Call t.tb t.st ((r.s k).view (arch lib Call Spawn) i) q →
+        ((r.s j).view (arch lib Call Spawn) i).get? q = ((r.s k).view (arch lib Call Spawn) i).get? q) ∧
+      (lib t.st.pc → ∀ q, Call.wr t.tb (view t.st ((r.s k).view (arch lib Call Spawn) i)) q → ¬ Call.mem q →
+        ∀ j', j ≤ j' → j' < k → ∀ t', (r.s j').thr (r.who j') = some t' →
+          Step (arch lib Call Spawn) (r.who j') (r.s j') (r.s (j' + 1)) →
+          ¬ Reads lib Call t'.tb t'.st ((r.s j').view (arch lib Call Spawn) (r.who j')) q)
 
 /-! ## The pool's end -/
 
