@@ -24,9 +24,6 @@ open ProverAsm.Model.Trace (Emit)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 
--- a witness in the imports has a concrete `Host`; this theorem is for every host
-set_option linter.concreteInstances false
-
 public section
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cell : BitVec 64} {off Sw So cd : Nat}

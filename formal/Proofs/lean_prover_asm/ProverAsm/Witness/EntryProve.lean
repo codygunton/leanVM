@@ -32,6 +32,8 @@ open ProverAsm.Contract.Prove.EntryImage ProverAsm.Witness.ImageWindows
 open ProverAsm.Witness.EntryLoaded (dm mE argR stackE bytE wInput retE nat_ofNat nat_add no_buf not_own dm_get)
 open ProverAsm.Statement (Input InputAt OutputAt)
 
+attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+
 @[expose] public section
 
 /-! ## The clauses -/

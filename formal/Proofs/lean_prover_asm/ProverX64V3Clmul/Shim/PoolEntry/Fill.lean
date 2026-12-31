@@ -10,14 +10,14 @@ import ProverAsm.Layout.TableFill.Spec
 
 - `fillClause_placed`: each table's fill meets its contract, from the placed code and the runtime's contracts.
 - `p05_tableFillReturn_entry`, `p05_tableFillReturn_gap`: `P05TableFillReturn` with `Entry`, or with `FillGap`, as one more fact of the call.
-- `p05_tableFillReturn_of`: `P05TableFillReturn` itself, if each call that meets its precondition has `FillGap`.
+
+`P05TableFillReturn` itself is not proved: that each call with its precondition has `FillGap` is not shown, nor refuted.
 -/
 
 namespace ProverX64V3Clmul.Shim.PoolEntry
 
 open NativeRustcX64 Wave0.Runtime
 open ProverAsm.Statement ProverAsm.Runtime ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Layout (TableFillPre)
 open ProverAsm.Layout.TableFill
 
 set_option Elab.async false
@@ -65,22 +65,11 @@ theorem p05_tableFillReturn_gap : P05TableFillReturnWith FillGap rt S Sw Sf Sd c
   intro hb h h1 h2 h3 h4 hm v kind hk hD σ T p wp sc a _ hoff m ⟨hpre, hP, hg⟩
   exact fillReturn_of_clause (fillClause_placed hb h h1 h2 h3 h4 hm hk hD.claimAt) σ T p wp sc a hoff m ⟨entry_of_pre hpre hg, hP⟩
 
-/-- **The return of a table's fill, if each call has `FillGap`.** -/
-theorem p05_tableFillReturn_of
-    (hgap : ∀ σ T p wp (sc : Scratches) kind a m, sc.tbs 0 = tb → sc.off = off →
-      TableFillPre rt Sf σ T p wp cell tb sc kind a m → PoolPlacement σ T p wp cell sc m.dmem →
-      FillGap ⟨rt, Sf, σ, T, p, wp, cell, tb, sc, kind, a, m, none⟩) :
-    P05TableFillReturn rt S Sw Sf Sd cell tb off :=
-  fun hb h h1 h2 h3 h4 hm v kind hk hD σ T p wp sc a ht hoff m ⟨hpre, hP⟩ ↦
-    p05_tableFillReturn_gap hb h h1 h2 h3 h4 hm v kind hk hD σ T p wp sc a ht hoff m
-      ⟨hpre, hP, hgap σ T p wp sc kind a m ht hoff hpre hP⟩
-
 end
 
 end
 
 #guard_axioms p05_tableFillReturn_entry
 #guard_axioms p05_tableFillReturn_gap
-#guard_axioms p05_tableFillReturn_of
 
 end ProverX64V3Clmul.Shim.PoolEntry

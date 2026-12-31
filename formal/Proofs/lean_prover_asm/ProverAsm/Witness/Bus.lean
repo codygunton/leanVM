@@ -27,6 +27,8 @@ open NativeRustcX64 LeanVM.Parameters LeanVM.Prover ProverAsm.Runtime ProverAsm.
 open ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64 ProverAsm.Contract.Bus
 open ProverAsm.Witness.Commit XmssAsm.Witness
 
+attribute [local instance] ProverAsm.Witness.Commit.labels
+
 /-! ## Leaves -/
 
 theorem mulPairsA_ones (n : Nat) : mulPairsA (Array.replicate n (1 : E)) = Array.replicate (n / 2) 1 := by

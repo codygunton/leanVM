@@ -11,16 +11,19 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.EnvVarInner
 public import Bridge.ProverX64V3Clmul.Code.Runtime.StderrWriteStr
 public import Bridge.ProverX64V3Clmul.Code.Runtime.StderrWriteAll
 public import Bridge.ProverX64V3Clmul.Code.Runtime.LockContended
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtRefString
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FmtLowerHex
 
 /-!
 # More functions of the x86-64 prover pin
 
-Written by `rustc_prover/ingest/inventory.py`. `proverFunctionsMore`: 10 ingested functions of the pinned prover that
+Written by `rustc_prover/ingest/inventory.py`. `proverFunctionsMore`: 12 ingested functions of the pinned prover that
 `proverFunctions` (`Functions.lean`) does not have, each as its entry label and its ingested code. They are the standard
 library's code. `layout_of` reaches the drop of a `BTreeMap<usize, u64>`, and the stable sort of the map's pairs with what
 it calls, compiled for the crate `verifier` (`VERIFIER_LIBRARY` in `rustc_prover/ingest/gaps.py`). `execute_once` calls
 `std::env::var::inner`. `__eprint` reaches the writer for stderr, `write_str` with `write_all`, and the wait for a lock that
-another thread has (`RUNTIME` in `rustc_prover/ingest/wrappers.py`).
+another thread has. `execute_once` and `walk` print `&String` and `u64` in hexadecimal (`RUNTIME` in
+`rustc_prover/ingest/wrappers.py`).
 -/
 
 @[expose] public section
@@ -40,6 +43,8 @@ def proverFunctionsMore : List (String × Program) := [
     (ProverX64V3Clmul.Runtime.EnvVarInner.entryLabel, ProverX64V3Clmul.Runtime.EnvVarInner.code),
     (ProverX64V3Clmul.Runtime.StderrWriteStr.entryLabel, ProverX64V3Clmul.Runtime.StderrWriteStr.code),
     (ProverX64V3Clmul.Runtime.StderrWriteAll.entryLabel, ProverX64V3Clmul.Runtime.StderrWriteAll.code),
-    (ProverX64V3Clmul.Runtime.LockContended.entryLabel, ProverX64V3Clmul.Runtime.LockContended.code) ]
+    (ProverX64V3Clmul.Runtime.LockContended.entryLabel, ProverX64V3Clmul.Runtime.LockContended.code),
+    (ProverX64V3Clmul.Runtime.FmtRefString.entryLabel, ProverX64V3Clmul.Runtime.FmtRefString.code),
+    (ProverX64V3Clmul.Runtime.FmtLowerHex.entryLabel, ProverX64V3Clmul.Runtime.FmtLowerHex.code) ]
 
 end ProverAsm.Statement.X64

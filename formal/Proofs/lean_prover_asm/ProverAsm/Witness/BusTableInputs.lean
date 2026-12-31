@@ -27,7 +27,7 @@ def tabT : List (Label × Int64) := [(".LCPI764_2", 0x84000), (".LCPI764_1", 0x8
 
 /-- The GOT slot of the `j`-th of `runtimeSyms` at `0x91000 + 8 j`, the read-only data at `tabT`, the rest at
 `0x90000`. -/
-scoped instance (priority := high) labelsT : Kraken.Labels where
+@[instance_reducible, local instance high] def labelsT : Kraken.Labels where
   label? l := some <| if l ∈ gotLabels then Int64.ofNat (0x91000 + 8 * gotLabels.idxOf l)
     else (tabT.lookup l).getD 0x90000
 
