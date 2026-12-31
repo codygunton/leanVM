@@ -151,6 +151,10 @@ RUNTIME = [
      "10ThreadInitEEB1g_", "ThreadInitDrop"),
     ("_RNvMsn_NtCsgFX3jaOk65H_5alloc4syncINtB5_3ArcNtNtNtCs8ZKwes1zzDd_3std6thread6thread5InnerNtNtBM_5alloc6SystemE9drop_slow"
      "BM_", "ThreadInnerDropSlow"),
+    # The start routine of a thread that `Thread::new` gives to `pthread_create`, and the creation of the key of the
+    # destructors of the thread's locals, which it calls.
+    ("_RNvNvMs0_NtNtNtCs8ZKwes1zzDd_3std3sys6thread4unixNtB7_6Thread3new12thread_start", "ThreadStart"),
+    ("_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local3key4racyNtB2_7LazyKey9lazy_init", "LazyKeyLazyInit"),
 ]
 # Component functions whose `short_name` another directory's function has (`VecVec`), which would give that function's
 # labels the directory in front: symbol and Lean name.
