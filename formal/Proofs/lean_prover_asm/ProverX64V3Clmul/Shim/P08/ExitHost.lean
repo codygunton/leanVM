@@ -11,8 +11,6 @@ import ProverAsm.Heavy
 
 `exitHost A`: the host with data in place of the code at the addresses `A` (`Host.mask`). A run there is a run of the host itself that steps from no address of `A` (`eventually_shut`).
 
-`LibraryOff A`: the premise on the library, `drain` and the two setups, that they run no code at `A`.
-
 **`layoutOf_first`**: the contract of `layout_of` with this fact. Its premises: the placed code of `layout_of` and of its callees has no instruction at an address of `A` (`Clear`), and the seven library functions have their contracts at `exitHost A` too. In
 words: the library, while `layout_of` calls it, executes no instruction at `A`. Our own code is not a premise.
 
@@ -29,12 +27,6 @@ open ProverX64V3Clmul.DispKit (InBody siteOk noStops off_stops offOk off_site st
 
 /-- **The host with the code at the addresses `A` replaced by data.** No step starts there. -/
 @[reducible] noncomputable def exitHost [H : Host] (A : List Int64) : Host := H.mask (AtBad (· ∈ A))
-
-/-- **The library, `drain` and the two setups run no code at the addresses `A`**: they have their contracts, and `DBG_PROF` is not set, also at `exitHost A`, where no step can start at `A`. `S`: the library's stack, `Sw`: the largest of a worker.
-This is a premise. The contracts at the first host do not give it, as they do not say through which addresses a call runs. No real library is shown to meet it. -/
-structure LibraryOff [Host] (A : List Int64) (rt : Runtime) (S Sw : Nat) (tb : BitVec 64) (off : Nat) : Prop where
-  contracts : @RuntimeContracts (exitHost A) rt S Sw tb (tb + addrOf workerIdDtpoffLabel) off
-  profile : @GetenvDbgProfSpec (exitHost A) rt S
 
 /-- **No function of `Fs` has an instruction at an address of `A`.** -/
 def Clear [Host] (Fs : List (List Directive)) (A : List Int64) : Prop := ∀ F ∈ Fs, ∀ k, Placed F k → ∀ a ∈ A, ¬ InBody k F.length a
