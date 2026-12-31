@@ -4,6 +4,7 @@
 Runs FILE with the arguments ARG, stops the main thread before the first instruction of SYMBOL runs for the first time, and reads: the registers with
 the FS base, all mappings, the bytes of the image's segments, the thread's block and the word at RSP. Then it ends the process. x86-64 Linux, a
 position-independent executable that binds at once; standard library only. The stop is a hardware breakpoint, so no byte of the process is changed.
+The program runs with an empty environment and without address randomisation, so a second recording on the same machine is the same.
 
 In DIR: `maps.txt`, `regs.json`, `image.bin` (the image's memory from its base), `block.bin`, `recording.json` (all numbers of the Lean `Rec`), and with
 `--prover` the module `Recording.lean`: the recording as a literal, the eleven tests of `ProverAsm.P03.RecOk`, each evaluated by the kernel, and `P03C`
@@ -20,6 +21,7 @@ EXITKILL, DEBUGREG, WALL = 0x100000, 848, 0x40000000   # offsetof(struct user, u
 REGS = 'r15 r14 r13 r12 rbp rbx r11 r10 r9 r8 rax rcx rdx rsi rdi orig_rax rip cs eflags rsp ss fs_base gs_base ds es fs gs'.split()
 libc = ctypes.CDLL(None, use_errno=True)
 libc.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]; libc.ptrace.restype = ctypes.c_long
+NO_RANDOMIZE = 0x40000
 
 def ptrace(req, pid, addr=0, data=0):
     ctypes.set_errno(0); r = libc.ptrace(req, pid, addr, data)
@@ -51,7 +53,8 @@ def stop_at(argv, elf, img, entry, stdin):
     if pid == 0:
         try:
             if stdin: os.dup2(os.open(stdin, os.O_RDONLY), 0)
-            ptrace(TRACEME, 0); os.execv(elf, argv)
+            if libc.personality(ctypes.c_ulong(NO_RANDOMIZE)) == -1: os._exit(126)
+            ptrace(TRACEME, 0); os.execve(elf, argv, {})
         finally: os._exit(127)
     _, st = os.waitpid(pid, WALL)
     if not os.WIFSTOPPED(st): die('the program did not start')

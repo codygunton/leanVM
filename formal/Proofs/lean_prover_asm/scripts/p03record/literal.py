@@ -108,7 +108,7 @@ open ProverAsm.Contract.Prove.EntryImage
 '''
 def prover_names(n, img, entry):
     at = n['pc'] - n['base']; return dict(C='S.C', ph='S.ph', lk='Wave.L.lk', I='proveImageAll', names='loaderNames', at=f'(Cert.entryAt .{entry})', site=N(n['ret'] - n['base'] - 5), size=N(n['below']),
-        below=N(n['below']), top=N((img.top + 4095) // 4096 * 4096))
+        below=N(n['below']), top=N(img.top))
 def prover_module(n, img, entry, ns='ProverAsm.P03.Recorded', name='recording', doc='A recording of a process at the first instruction of an entry of the prover', controls=False):
     c = prover_names(n, img, entry)
     end = '' if controls else f'''
