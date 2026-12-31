@@ -73,7 +73,7 @@ theorem at128 (c : Cx Rt M S S0 k σ0 tb e R m0) {B f : BitVec 64} {fd : BitVec 
     (hpc : st.pc = Host.addrOf (k + 128)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
   refine Fm.step0 (j := 757) c.hp w128 c.he c.hS' h hpc rfl [(0, 0, 8), (0, 480, 496), (0, 504, 520), (0, 528, 536),
     (0, 552, 560), (0, 592, 600)] (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st1 l ↦ ?_, fun st1 l ↦ ?_, trivial⟩
-  · exact .done _ (.inr ⟨_, by simp [topoStops], l.pc.1⟩)
+  · exact .done _ (.inr (.of_call .mountLine c.hp l.pc (one_ne (l.hm.regs .rdi _ rfl))))
   have hne : reg st.data .rax ≠ 0 := ne64 l.hc.1
   have h1 := l.fm 8 rfl rfl
   obtain ⟨p, hp⟩ : ∃ p, p = reg st.data .rax := ⟨_, rfl⟩

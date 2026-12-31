@@ -233,7 +233,7 @@ theorem e1743_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb) 
       (by decide +kernel) ⟨fun st2 h3 ↦ ?_, trivial⟩
     refine Eventually.bind ((h3.pv rfl 0 rfl).reserve (n := 7) hd.reserve he hS h3.pc (h3.hm.rg .rdi _ rfl)
       ((h3.hm.rg .rsi _ rfl).trans ebx) (congrArg BitVec.toNat (h3.hm.rg .rdx _ rfl)) (h3.hm.rg .rcx _ rfl)
-      (h3.hm.rg .r8 _ rfl) (by omega)) fun st3 h4 ↦ ?_
+      (h3.hm.rg .r8 _ rfl) (by omega) fun h ↦ absurd h (by decide)) fun st3 h4 ↦ ?_
     rcases h4 with ⟨g1, _, C', P', g3, g4, g5⟩ | h4
     swap
     · exact .done _ (.inl (.inr h4))
@@ -372,7 +372,7 @@ theorem parent2_run (hp : NativeRustcX64.Placed code k) (hd : QuotaDeps rt S' tb
       (by decide +kernel) ⟨fun st5 h6 ↦ ?_, trivial⟩
     refine Eventually.bind ((h6.pv rfl 0 rfl).reserve (n := 1) hd.reserve he hS h6.pc (h6.hm.rg .rdi _ rfl)
       ((h6.hm.rg .rsi _ rfl).trans ebx4) (congrArg BitVec.toNat (h6.hm.rg .rdx _ rfl)) (h6.hm.rg .rcx _ rfl)
-      (h6.hm.rg .r8 _ rfl) (by rw [h5]; exact Nat.lt_succ_self _)) fun st6 h7 ↦ ?_
+      (h6.hm.rg .r8 _ rfl) (by rw [h5]; exact Nat.lt_succ_self _) fun h ↦ absurd h (by decide)) fun st6 h7 ↦ ?_
     rcases h7 with ⟨f1, _, C', P', f3, f4, _⟩ | h7
     swap
     · exact .done _ (.inl (.inr h7))

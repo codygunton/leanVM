@@ -28,14 +28,22 @@ open ProverX64V3Clmul.Runtime.PathAsPath (code jumpTargets)
 
 @[expose] public section
 
-/-- The `len` bytes at `q` are a part of the `n` bytes at `p`. -/
-def Part (p : BitVec 64) (n : Nat) (q : BitVec 64) (len : Nat) : Prop :=
-  ∃ i, q = p + BitVec.ofNat 64 i ∧ i + len ≤ n
+/-- The front is past the root at the entry. -/
+def Past (m0 : MachineData) : Prop := WordAt m0.dmem (reg m0 .rdi + 56#64) 1 2
+
+/-- The root byte is `1` only for a path that starts with `/`. -/
+def Slash (m0 : MachineData) (p : BitVec 64) : Prop := WordAt m0.dmem (reg m0 .rdi + 58#64) 1 1 → bts m0.dmem p 0 = 47
+
+/-- The `len` bytes at `q` are a part of the `n` bytes at `p`. They start later only for a front past the root. If not, their end
+is next to a byte of ASCII. -/
+def Part (m0 : MachineData) (p : BitVec 64) (n : Nat) (q : BitVec 64) (len : Nat) : Prop :=
+  ∃ i, q = p + BitVec.ofNat 64 i ∧ i + len ≤ n ∧ (i = 0 ∨ Past m0) ∧ (i = 0 → Slash m0 p → len < n → Edge (bts m0.dmem p) len)
 
 /-- What the function's run reaches. -/
 def Goal (S : Nat) (p : BitVec 64) (n : Nat) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ MemEff S NoG m0 st.data ∧
-    ∃ i j, i ≤ j ∧ j ≤ n ∧ reg st.data .rax = p + BitVec.ofNat 64 i ∧ (reg st.data .rdx).toNat = j - i
+    ∃ i j, i ≤ j ∧ j ≤ n ∧ reg st.data .rax = p + BitVec.ofNat 64 i ∧ (reg st.data .rdx).toNat = j - i ∧
+      (i = 0 ∨ Past m0) ∧ (i = 0 → Slash m0 p → j < n → Edge (bts m0.dmem p) j)
 
 /-- **A state of the body**, what is left of the path the `len` bytes at `q`. -/
 structure St (S : Nat) (p : BitVec 64) (n : Nat) (m0 : MachineData) (q : BitVec 64) (len : Nat) (m : MachineData) :
@@ -45,14 +53,16 @@ structure St (S : Nat) (p : BitVec 64) (n : Nat) (m0 : MachineData) (q : BitVec 
   rbp : reg m .rbp = fr 192 m0 + 184#64
   r14 : reg m .r14 = q
   rbx : (reg m .rbx).toNat = len
-  part : Part p n q len
+  part : Part m0 p n q len
 
-/-- **The copy of `self`** in the frame. -/
+/-- **The copy of `self`** in the frame, with the entry's front and root byte. -/
 structure Loc (m0 : MachineData) (q : BitVec 64) (len F R : Nat) (m : MachineData) : Prop where
   ptr : WordAt m.dmem (fr 192 m0 + BitVec.ofNat 64 80) 8 q.toNat
   len : WordAt m.dmem (fr 192 m0 + BitVec.ofNat 64 88) 8 len
   front : WordAt m.dmem (fr 192 m0 + BitVec.ofNat 64 136) 1 F
   root : WordAt m.dmem (fr 192 m0 + BitVec.ofNat 64 138) 1 R
+  front0 : WordAt m0.dmem (reg m0 .rdi + 56#64) 1 F
+  root0 : WordAt m0.dmem (reg m0 .rdi + 58#64) 1 R
 
 /-- **A loop's state.** -/
 structure Lp (S : Nat) (p : BitVec 64) (n F R : Nat) (m0 : MachineData) (q : BitVec 64) (len : Nat) (m : MachineData) :
@@ -74,23 +84,28 @@ theorem fn0 (h : StackOk m0 S) (hS : 192 ≤ S) : Fn S 192 192 NoG [] m0 :=
 theorem fn (h : StackOk m0 S) (hS : 192 ≤ S) : Fn S 192 144 NoG rs m0 := (fn0 h hS).re (by decide) (by decide)
 
 /-- The bytes of a part of the path. -/
-theorem Part.off (h : Part p n q len) (hP : Off S m0 p n) : Off S m0 q len := by
-  obtain ⟨i, rfl, hi⟩ := h
+theorem Part.off (h : Part m0 p n q len) (hP : Off S m0 p n) : Off S m0 q len := by
+  obtain ⟨i, rfl, hi, -⟩ := h
   by_cases h0 : len = 0
   · subst h0
     exact ⟨fun _ hi ↦ absurd hi (Nat.not_lt_zero _), Nat.le_of_lt (BitVec.isLt _), fun _ hi ↦ absurd hi
       (Nat.not_lt_zero _)⟩
   · exact hP.part hi (Nat.pos_of_ne_zero h0)
 
-/-- The part without its last bytes. -/
-theorem Part.cut (h : Part p n q len) {k : Nat} (hk : k ≤ len) : Part p n q k := by
-  obtain ⟨i, h1, h2⟩ := h
-  exact ⟨i, h1, by omega⟩
+/-- The part without its last component. -/
+theorem Part.cut (h : Part m0 p n q len) (hl : Loc m0 q len F R m) (hR : R ≤ 1) {c z t : Nat}
+    (hz : LastComp len (lbe F R len (bts m0.dmem q)) (bts m0.dmem q) c z t) : Part m0 p n q (len - z) := by
+  obtain ⟨i, h1, h2, h3, -⟩ := h
+  refine ⟨i, h1, by omega, h3, fun h0 hs _ ↦ ?_⟩
+  subst h0
+  obtain rfl : q = p := h1.trans (BitVec.add_zero _)
+  exact hz.edge (lbe_le _ _ _ _) (lbe_ascii hR fun h4 ↦ hs (h4 ▸ hl.root0))
 
 /-- The part without its first bytes. -/
-theorem Part.skip (h : Part p n q len) {k : Nat} (hk : k ≤ len) : Part p n (q + BitVec.ofNat 64 k) (len - k) := by
-  obtain ⟨i, rfl, h2⟩ := h
-  exact ⟨i + k, addr_add _ _ _, by omega⟩
+theorem Part.skip (h : Part m0 p n q len) (hf : Past m0) {k : Nat} (h0 : 0 < k) (hk : k ≤ len) :
+    Part m0 p n (q + BitVec.ofNat 64 k) (len - k) := by
+  obtain ⟨i, rfl, h2, -⟩ := h
+  exact ⟨i + k, addr_add _ _ _, by omega, .inr hf, fun h ↦ absurd h (by omega)⟩
 
 /-- The registers of the body, as the walks name them. -/
 theorem St.regs [Kraken.Labels] (h : St S p n m0 q len m) {E : Env} {Rs : List (BitVec 64 × Nat)}
@@ -124,7 +139,7 @@ theorem Loc.leaf [Kraken.Labels] (h : Loc m0 q len F R m) {E : Env} {Os Rs : Lis
   exact ⟨hE.wordKeep hm (r := 0) rfl (by decide) (hn 80 8 (by decide) (by decide)) h.ptr,
     hE.wordKeep hm (r := 0) rfl (by decide) (hn 88 8 (by decide) (by decide)) h.len,
     hE.wordKeep hm (r := 0) rfl (by decide) (hn 136 1 (by decide) (by decide)) h.front,
-    hE.wordKeep hm (r := 0) rfl (by decide) (hn 138 1 (by decide) (by decide)) h.root⟩
+    hE.wordKeep hm (r := 0) rfl (by decide) (hn 138 1 (by decide) (by decide)) h.root, h.front0, h.root0⟩
 
 /-- The copy at a leaf that writes its length. -/
 theorem Loc.cut [Kraken.Labels] (h : Loc m0 q len F R m) {E : Env} {Os Rs : List (BitVec 64 × Nat)}
@@ -142,7 +157,7 @@ theorem Loc.cut [Kraken.Labels] (h : Loc m0 q len F R m) {E : Env} {Os Rs : List
   rw [hk] at h1
   exact ⟨hE.wordKeep hm (r := 0) rfl (by decide) hp h.ptr, h1,
     hE.wordKeep hm (r := 0) rfl (by decide) (hn 136 1 (by decide) (by decide)) h.front,
-    hE.wordKeep hm (r := 0) rfl (by decide) (hn 138 1 (by decide) (by decide)) h.root⟩
+    hE.wordKeep hm (r := 0) rfl (by decide) (hn 138 1 (by decide) (by decide)) h.root, h.front0, h.root0⟩
 
 end
 
@@ -159,15 +174,18 @@ theorem at128 (hp : NativeRustcX64.Placed code k) (hs : StackOk m0 S) (hS : 192 
   rw [List.mem_singleton] at hlf
   subst hlf
   obtain ⟨h2, h3, h4⟩ := h.i.done (Os := []) (Rs := []) hE hm h1 (by decide) hpc1
-  obtain ⟨i, h5, h6⟩ := h.part
-  refine .done _ ⟨h2, h3, h4, i, i + len, by omega, h6, ?_, ?_⟩
+  obtain ⟨i, h5, h6, h7, h8⟩ := h.part
+  refine .done _ ⟨h2, h3, h4, i, i + len, by omega, h6, ?_, ?_, h7, fun h0 hs hj ↦ by
+    subst h0
+    rw [Nat.zero_add] at hj ⊢
+    exact h8 rfl hs hj⟩
   · exact (((hm.regs .rax _ rfl).trans (hE.regv .r14)).trans h.r14).trans h5
   · rw [show reg st1.data .rdx = _ from (hm.regs .rdx _ rfl).trans (hE.regv .rbx)]
     exact h.rbx.trans (by omega)
 
 /-- **The call of `parse_next_component_back`** on the copy, for a path longer than what does not count. -/
 theorem parse_call (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S) (hP : Off S m0 p n) (hR : R ≤ 1)
-    {st : MachineState} {E : Env} {i : Nat} (h : In S 192 NoG rs kp m0 st.data) (hpt : Part p n q len)
+    {st : MachineState} {E : Env} {i : Nat} (h : In S 192 NoG rs kp m0 st.data) (hpt : Part m0 p n q len)
     (hl : Loc m0 q len F R st.data) (hsp : reg st.data .rsp = fr 192 m0) (hdi : reg st.data .rdi = fr 192 m0 + 8#64)
     (hsi : reg st.data .rsi = fr 192 m0 + 80#64) (hb : lbe F R len (bts m0.dmem q) < len)
     (hpc : Stop.Ok E k st (.call parseLabel i)) {Q : MachineState → Prop}
@@ -237,7 +255,7 @@ theorem parse_call (hC : ParseSpec S0) (hs : StackOk m0 S) (hS : 192 + S0 ≤ S)
   refine cont st' c z t (h1.trans hpc.2) (h.call F' hsp hS h3 (fun v hv ↦ .inl ?_) (fun _ h ↦ nomatch h))
     (h2.trans (congrArg (· + 8#64) hsp)) h3.saved
     ⟨keep (by decide) (by decide) hl.ptr, keep (by decide) (by decide) hl.len, keep (by decide) (by decide) hl.front,
-      keep (by decide) (by decide) hl.root⟩ hlast (e8 ▸ h5) ?_
+      keep (by decide) (by decide) hl.root, hl.front0, hl.root0⟩ hlast (e8 ▸ h5) ?_
   · have := hG v hv
     unfold Low
     omega
@@ -300,7 +318,7 @@ theorem at88 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stack
       rbp := (hm.regs .rbp _ q2).trans (hE.ptr (r := 0) (o := 184) rfl rfl)
       r14 := (hE.keepR hm q3).trans hL.r14
       rbx := by rw [show reg st3.data .rbx = _ from hm.regs .rbx _ q4]; exact vd
-      part := h.part.cut (Nat.sub_le _ _) }
+      part := h.part.cut hl2 hR hz }
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl | rfl
   · -- A component.
@@ -376,7 +394,7 @@ theorem at109 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stac
       rbp := (hm.regs .rbp _ q2).trans (hE.ptr (r := 0) (o := 184) rfl rfl)
       r14 := (hE.keepR hm q3).trans hL.r14
       rbx := by rw [show reg st3.data .rbx = _ from hm.regs .rbx _ q4]; exact vd
-      part := h.part.cut (Nat.sub_le _ _) }
+      part := h.part.cut hl2 hR hz }
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl | rfl
   · -- A component.
@@ -452,7 +470,7 @@ theorem at175 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stac
       rbp := (hm.regs .rbp _ q2).trans (hE.ptr (r := 0) (o := 184) rfl rfl)
       r14 := (hE.keepR hm q3).trans hL.r14
       rbx := by rw [show reg st3.data .rbx = _ from hm.regs .rbx _ q4]; exact vd
-      part := h.part.cut (Nat.sub_le _ _) }
+      part := h.part.cut hl2 (Nat.zero_le 1) hz }
   rcases hlf with rfl | rfl | rfl | rfl
   · exact at128 hp hs hS' hpc3 (hL.toSt.leaf hE hm h3 rfl rfl rfl rfl)
   · have h7 := of_decide_eq_true (e1.symm.trans hc.1)
@@ -494,7 +512,7 @@ theorem at147 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stac
   induction len using Nat.strongRecOn with
   | ind len ih =>
   intro st h0 hpc h
-  obtain ⟨i, hqi, hin⟩ := h.part
+  obtain ⟨i, hqi, hin, -⟩ := h.part
   have hq := h.part.off hP
   -- The call, from a leaf that keeps the loop's state.
   have call : ∀ st1 : MachineState, st1.pc = Host.addrOf (k + 175) → Lp S p n F 0 m0 q len st1.data →

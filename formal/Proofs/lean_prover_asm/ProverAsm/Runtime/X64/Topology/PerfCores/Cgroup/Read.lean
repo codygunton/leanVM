@@ -381,7 +381,7 @@ theorem e10_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte
     rw [e] at hq
     exact Cr.step0 (j := 2733) (ex' := []) hp w2729 he hS1 (h.cr 8 hsp) hq (by decide +kernel)
       ⟨(h.cr 8 hsp).fr.rsp, trivial⟩ trivial [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ h) (by decide +kernel)
-      ⟨fun st2 h2 ↦ .done _ (.inr (.inr (.inr ⟨_, by simp [topoStops], h2.pc.1⟩))), trivial⟩
+      ⟨fun st2 h2 ↦ .done _ (.inr (.inr (.inr (.of_call .cgroupText hp h2.pc (one_ne (h2.hm.regs .rdi _ rfl)))))), trivial⟩
   · rename_i e
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hlo
     have hq := h.pc
