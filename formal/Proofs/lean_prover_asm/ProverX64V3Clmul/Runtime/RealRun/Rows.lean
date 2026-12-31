@@ -30,7 +30,9 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_04_normal
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_06
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_06_linearRunJob
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_07
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_07_absorb
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_08
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C302
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C306
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C307Bound
@@ -49,22 +51,36 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C408L0
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C408Pre
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4_01
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4_02
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_01
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_02
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03_complete
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_04
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_04L
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05_finish
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_06
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_07
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_08
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_01
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_02
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_03
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_04
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_06
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C6_09
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C8_03
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_05
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_05
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_06
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_07
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_08
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CPool
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CStackBudget
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CTopology
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CVec
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_06
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_07
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_08
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_09
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
@@ -127,7 +143,9 @@ def rows : List Row := ([
   Rows.rowC2_05,
   Rows.rowC2_06,
   Rows.rowC2_06_linearRunJob,
+  Rows.rowC2_07,
   Rows.rowC2_07_absorb,
+  Rows.rowC2_08,
   Rows.rowC302,
   Rows.c306,
   Rows.rowC307Bound,
@@ -146,23 +164,39 @@ def rows : List Row := ([
   Rows.rowC408Pre,
   Rows.rowC4_01,
   Rows.rowC4_02,
+  Rows.rowC5_01,
   Rows.rowC5_02,
   Rows.rowC5_03,
   Rows.rowC5_03_complete,
+  Rows.rowC5_04,
+  Rows.rowC5_04L,
   Rows.rowC5_05_finish,
+  Rows.rowC5_06,
+  Rows.rowC5_07,
+  Rows.rowC5_08,
+  Rows.rowC6_01,
+  Rows.rowC6_02,
+  Rows.rowC6_03,
+  Rows.rowC6_04,
+  Rows.rowC6_05,
+  Rows.rowC6_06,
+  Rows.rowC6_07,
+  Rows.rowC6_08,
+  Rows.rowC6_09,
   Rows.rowC8_03,
   Rows.rowC9_05,
-  Rows.rowD9_05,
-  Rows.rowD9_06,
-  Rows.rowD9_07,
-  Rows.rowD9_08,
-  Rows.rowD9_10,
   Rows.rowC1214,
   Rows.rowC1214state,
   Rows.rowC1208,
   Rows.rowC1205Budget,
   Rows.rowC1207,
   Rows.rowC1218Vec,
+  Rows.rowD9_05,
+  Rows.rowD9_06,
+  Rows.rowD9_07,
+  Rows.rowD9_08,
+  Rows.rowD9_09,
+  Rows.rowD9_10,
   Rows.dfKeptRow,
   Rows.mallocRow,
   Rows.memcpyRow,
