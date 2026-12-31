@@ -609,10 +609,10 @@ theorem leafOkA : LeafOk stA.leaves := ⟨by decide, by decide, fun h ↦ absurd
 
 theorem flagsA : FlagsAt dA stA none (fun _ ↦ false) := ⟨by decide, fun _ ↦ rfl, fun _ _ ↦ rfl⟩
 
+set_option maxRecDepth 8192 in
 /-- **`mA` meets `absorb`'s precondition** for the runtime `wrt 64` at `σA`, `absorbStack 64` bytes (`SA`), the batch
 width `4`, the builder `stA` with its buffers `q1`, `q2`, `q3` and no flags, no block done, leaf `0` and one row of one
 zero word. -/
-set_option maxRecDepth 8192 in
 theorem absorb_pre : AbsorbPre (wrt 64) SA 4 σA stA q1 q2 [q3] none (fun _ ↦ false) 0 [0] mA :=
   ⟨rtPreA, rfl, rspA16, builderA, mappedA' (by decide), flagsA, leafOkA, liveTailA, rfl, Nat.zero_le _, rfl, rowA,
     by decide, tablesA, claimA, regionsA, errnoA.1, errnoA.2⟩
