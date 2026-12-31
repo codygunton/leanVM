@@ -33,7 +33,7 @@ blocks `ex`: from cut `A` (the base regions, then regions inside `ex`), the call
 returns to `B` (no new region); the `n` bytes at `x + o1` hold those that were at `x + o2`; the
 other blocks of `ex` and `x`'s bytes outside the destination are kept. -/
 theorem memmove_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hmm : MemmoveSpec Sc) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
+    (hmm : MemmoveSpec rt Sc) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {cj : Nat} {ex : List HeapBlock} {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S A P g st) (hb : BlkG rt r cj ex g st.data) (hrs : A.rs.take 11 = baseRs)
     (hlab : A.labels = labsIdx)

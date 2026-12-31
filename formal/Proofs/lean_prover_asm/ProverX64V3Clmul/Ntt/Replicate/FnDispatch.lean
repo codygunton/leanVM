@@ -216,7 +216,8 @@ theorem pool_dispatch (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Ntt.Re
     (fun _ ho ↦ absurd ho List.not_mem_nil) fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil
   have hentry1 := hentry hKOk
   have hTb : 24 * X.T ≤ 2 ^ 64 := by unfold NoWrap workerBytes at hanw; omega
-  have hMem : Open.Mem KO d := Open.mem_of hP0.inv.rtAt (since_facts (sc := X.sc) hT E hL0 (hlive hP0)).live rfl hTb
+  have hMem : Open.Mem KO d := Open.mem_of (K := KO) (htop := fun q hq ↦ hP0.inv.stk h
+      (Open.top_stk (F := X.fb + 8#64) (by omega) (by omega) (by omega) (by omega) hq)) hP0.inv.rtAt (since_facts (sc := X.sc) hT E hL0 (hlive hP0)).live rfl hTb
     (hP0.word (by decide) hwp) (hP0.word (by decide) hwl)
     (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil) fun q hq ↦ by
       have hq : InRange (X.fb + 8#64 - 8#64 - BitVec.ofNat 64 (Sd + drainFrame)) (Sd + drainFrame + 8) q := hq

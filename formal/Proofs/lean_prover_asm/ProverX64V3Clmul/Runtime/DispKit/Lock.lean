@@ -377,14 +377,14 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
         ⟨fun i hi ↦ h.keep.kept _ ((ProverX64V3Clmul.Runtime.PoolAt.noPanic hpa).1 i hi), hI.pub.panicNw⟩,
         ⟨fun i hi ↦ h.keep.kept _ ((ProverX64V3Clmul.Runtime.PoolAt.bytes hpa).1 i hi), (ProverX64V3Clmul.Runtime.PoolAt.bytes hpa).2⟩, trivial⟩ ?_
     have h01 : Apart c.base K.fsz (addrOf poolLabel) 12 :=
-      apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
+      apart_of_not_inRange (by have := hf.f24; omega) (by decide) fun i hi hin ↦
         hS0 _ hin (.inr (.inl (by
           have := hPSt (o := 0) (i := i) (by omega); rwa [BitVec.add_zero] at this)))
     have h02 : Apart c.base K.fsz (addrOf globalPanicCountLabel) 8 :=
-      apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
+      apart_of_not_inRange (by have := hf.f24; omega) (by decide) fun i hi hin ↦
         hS0 _ hin (.inr (.inl (hGS i hi)))
     have h03 : Apart c.base K.fsz c.X.p 640 :=
-      apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
+      apart_of_not_inRange (by have := hf.f24; omega) (by decide) fun i hi hin ↦
         hS0 _ hin (.inl (.inl ⟨hT, hT, .inl (hPm i hi)⟩))
     have h31 : Apart c.X.p 640 (addrOf poolLabel) 12 :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦

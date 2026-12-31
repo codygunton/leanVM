@@ -233,7 +233,11 @@ theorem append_xwake {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt 
         have ho0 := once_congr hi (fun q hq ↦ (hArr q hq).symm) ho
         rw [eqM _ (parkM i hi ho j hj).1 (parkM i hi ho j hj).2, parkerOf_congr hi hArr]
         exact PoolAt.parkerMapped hT hpa hi ho0 j hj,
-      h24⟩
+      h24, fun i hi ↦ x.kept _ (r.rs.lowOk _ (by
+        have h1 := hF.lo
+        have h2 := hF.hi
+        unfold low InRange
+        bv_omega)).1⟩
   -- `syscall`'s GOT slot: the runtime's at the lock, off the pool's memory and the frame.
   have hgs := r.rs.rt.2.2.1 "syscall" hsys
   have hgot : WordAt st.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat :=

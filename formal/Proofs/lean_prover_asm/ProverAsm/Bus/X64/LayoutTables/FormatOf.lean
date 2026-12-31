@@ -218,13 +218,13 @@ theorem formatSpecI_of_inner (h : FormatInnerSpec rt S0) (hle : S0 ≤ S) : Form
 /-- **`FormatSpecI` from the code.** Open: the placement of `format_inner` and its callees (`FmtPlaced`), the contracts
 of `malloc`, `realloc` and `memcpy`, and the stack. -/
 theorem formatSpecI_spec (hp : ProverAsm.Runtime.X64.Fmt.FmtPlaced) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr)
-    (hcpy : MemcpySpec Sr) (hS : Sr + 400 ≤ S) (hS' : 416 ≤ S) : FormatSpecI rt S :=
+    (hcpy : MemcpySpec rt Sr) (hS : Sr + 400 ≤ S) (hS' : 416 ≤ S) : FormatSpecI rt S :=
   formatSpecI_of_inner (ProverAsm.Runtime.X64.Fmt.formatInner_spec hp hmal hre hcpy hS hS') (Nat.le_refl _)
 
 /-- **`FormatTo Stp` from the code**, for each set `Stp` with the entries of a failed
 allocation: for a text of at most `2 ^ 60` bytes the run does not take the code's branch for a capacity overflow. -/
 theorem formatSpecI_to {Stp : MachineState → Prop} [TakesAlloc Stp] (hp : ProverAsm.Runtime.X64.Fmt.FmtPlaced)
-    (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hS : Sr + 400 ≤ S) (hS' : 416 ≤ S) :
+    (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hS : Sr + 400 ≤ S) (hS' : 416 ≤ S) :
     FormatTo Stp rt S := fun σ sh n hsz m hm ↦ by
   rcases hsz with hw | hsz
   · exact (formatSpecI_spec hp hmal hre hcpy hS hS' σ sh n m hm).mono fun _ hs ↦ hs.imp_right (hw _)

@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Shim.P08.PublicationStatement
+public import ProverX64V3Clmul.Shim.P08.PublicationOn
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
 public import ProverAsm.Contract.Prove.PublishBuild
 public import ProverAsm.Contract.Prove.ReplayRowsOf
@@ -13,7 +13,9 @@ import ProverAsm.Heavy
 # P.08: the words of the publication from the records of the run (x86-64)
 
 - `packet_of`, `build_inputs`, `completed_of`: the parts;
-- **`publishedWords_of`** (23, from `AtPublished`), **`layoutWords_of`** (69, from `AtLayoutCall`), **`buildWords_of`** (118, from `AtBuildStart`), for the serial run `y`, `es` in `P` pages.
+- **`publishedWords_of`** (23, from `AtPublished`), **`layoutWords_of`** (69, from `AtLayoutCall`), **`buildWords_of`** (118, from `AtBuildStart`), for the serial run `y`, `es` in `P` pages;
+- each with `_on` for the program in the layout of `[CallShape]` (`callRepr`); `buildWords_of_on` concludes `BuildWordsOn` (`PublicationOn.lean`). The forms without
+  `_on` are the C entry's (`shimRepr`).
 -/
 
 namespace ProverX64V3Clmul.Wave0
@@ -24,7 +26,7 @@ open ProverAsm.Statement.Commit.X64 (PoolReady ScratchPre Regions RegionsApart)
 open ProverAsm.Statement.Build.X64 (GPowTablesAt gPowBlocks gPowTablesLabel)
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Model.End (EntryTypes HeapBlock)
-open ProverAsm.Model.End.Repr (shimRepr)
+open ProverAsm.Model.End.Repr (CallShape callRepr shimRepr)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Trace (Emit RowSet)
@@ -81,13 +83,13 @@ theorem packet_of [Host] {rt : Runtime} {σ : RtState} {d : DataMem} {ea va : Bi
     (h4 : RtAt rt σ d) (h5 : ∀ b ∈ ebl ++ kbl, b ∈ σ.live) (h6 : (ebl ++ kbl).Nodup) : ExecutionPacket rt σ ea va e ks ebl kbl d :=
   ⟨h1, h2, h3.1, h3.2, h4, blocks_packet h4 h5 h6⟩
 
-/-- **`BuildExecutionInputs` from `AtBuildStart`** for the published run, with `P` pages. The replay side is `rows_of_serial`'s. -/
-theorem build_inputs [Host] {rt : Runtime} {tb : BitVec 64} {tlsOff Sl P : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock}
+/-- **`BuildExecutionInputsOn` from `AtBuildStart`** for the published run, with `P` pages, for the program in the layout `callRepr`. The replay side is `rows_of_serial`'s. -/
+theorem build_inputs_on [CallShape] [Host] {rt : Runtime} {tb : BitVec 64} {tlsOff Sl P : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock}
     {y : WalkState GPow} {es : List Emit} {σ σL σB : RtState} {m d n : MachineData} {H HL : BitVec 64 → Prop} {a : ProverAsm.Contract.Layout.BuildArgs}
     (hv : ValidInput x) (hsp : Shim.StartProgram x program) (hcomp : Completed x program y es) (hP : y.1.pages ≤ P) (hu : (publishedRun program y es).unconstrainedReads = [])
     (L : AtLayoutCall rt (publishVocab tb tlsOff σ m m.dmem).topoed Sl program bl (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl m σL HL d)
     (B : AtBuildStart rt tb tlsOff Sl program bl (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl x.rho σ m σL d σB H a n) :
-    BuildExecutionInputs rt (Sl + 8) σB tb tlsOff (reg m .r8) x program bl (program.decoded.prog.toArray.map ProverAsm.Model.Execute.Op.toTables)
+    BuildExecutionInputsOn rt (Sl + 8) σB tb tlsOff (reg m .r8) x program bl (program.decoded.prog.toArray.map ProverAsm.Model.Execute.Op.toTables)
       (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl (proveLayoutOfLoc.layoutRs d) d n := by
   obtain ⟨m1, hser⟩ := hcomp.serial
   obtain ⟨g, buf, cap, inputs, rfl⟩ := B.args
@@ -122,6 +124,16 @@ theorem build_inputs [Host] {rt : Runtime} {tb : BitVec 64} {tlsOff Sl P : Nat} 
     have := le_foldl_max (bcCounts program y) hi
     omega
 
+/-- **`BuildExecutionInputs` from `AtBuildStart`**: `build_inputs_on` for the C entry's program. -/
+theorem build_inputs [Host] {rt : Runtime} {tb : BitVec 64} {tlsOff Sl P : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock}
+    {y : WalkState GPow} {es : List Emit} {σ σL σB : RtState} {m d n : MachineData} {H HL : BitVec 64 → Prop} {a : ProverAsm.Contract.Layout.BuildArgs}
+    (hv : ValidInput x) (hsp : Shim.StartProgram x program) (hcomp : Completed x program y es) (hP : y.1.pages ≤ P) (hu : (publishedRun program y es).unconstrainedReads = [])
+    (L : AtLayoutCall rt (publishVocab tb tlsOff σ m m.dmem).topoed Sl program bl (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl m σL HL d)
+    (B : AtBuildStart rt tb tlsOff Sl program bl (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl x.rho σ m σL d σB H a n) :
+    BuildExecutionInputs rt (Sl + 8) σB tb tlsOff (reg m .r8) x program bl (program.decoded.prog.toArray.map ProverAsm.Model.Execute.Op.toTables)
+      (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl (proveLayoutOfLoc.layoutRs d) d n :=
+  build_inputs_on hv hsp hcomp hP hu L B
+
 /-- `Completed` from the serial run. -/
 theorem completed_of [Host] {x : Input} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hv : ValidInput x)
     (hsp : Shim.StartProgram x program) (h : SerialRun x program m1 y es) : Completed x program y es := by
@@ -131,20 +143,20 @@ theorem completed_of [Host] {x : Input} {program : ProverAsm.Model.Shim.Program}
   exact hv.2.2.2.2
 
 section
-variable [Host] {rt : Runtime} {tb : BitVec 64} {tlsOff S P kp ke : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {y : WalkState GPow} {es : List Emit} {σ σO σL σB : RtState}
+variable [CallShape] [Host] {rt : Runtime} {tb : BitVec 64} {tlsOff S P kp ke : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {y : WalkState GPow} {es : List Emit} {σ σO σL σB : RtState}
   {m : MachineData} {HO HL : BitVec 64 → Prop} {out layout next : MachineState}
 
-/-- The transcript's start in a memory with the caller's bytes. -/
-theorem seedBytes_of (hv : ValidInput x) (hsp : Shim.StartProgram x program) (hpre : Shim.CpuProvePreGot shimRepr rt S σ x program bl x.rho m) {d : DataMem}
+/-- The transcript's start in a memory with the caller's bytes, for the program in the layout `callRepr`. -/
+theorem seedBytes_of_on (hv : ValidInput x) (hsp : Shim.StartProgram x program) (hpre : Shim.CpuProvePreGot callRepr rt S σ x program bl x.rho m) {d : DataMem}
     (h : ∀ q, InRange (reg m .rsi) 216 q ∨ InRange (reg m .r8) 48 q → d.get? q = m.dmem.get? q) : TranscriptSeedBytesAt x (reg m .rsi) (reg m .r8) d := by
   obtain ⟨-, -, hprog, -, -, -, -, -, hpub, -, hobj, -⟩ := id hpre
-  exact seed_bytes hv hsp hprog (hobj (reg m .r8, 48) (by simp)).1 hpub h
+  exact seed_bytes_on hv hsp hprog (hobj (reg m .r8, 48) (by simp)).1 hpub h
 
-/-- **The words at 23.** -/
-theorem publishedWords_of (hv : ValidInput x) (hsp : Shim.StartProgram x program) (hpre : Shim.CpuProvePreGot shimRepr rt S σ x program bl x.rho m)
+/-- **The words at 23**, for the program in the layout `callRepr`. -/
+theorem publishedWords_of_on (hv : ValidInput x) (hsp : Shim.StartProgram x program) (hpre : Shim.CpuProvePreGot callRepr rt S σ x program bl x.rho m)
     (B : AtPublished kp rt (publishVocab tb tlsOff σ m m.dmem) bl (withPages (serialExec (Block := Unit) program y es) P) ⟨y.2.2.toList⟩ ebl kbl m σO HO out) :
     PublishedWords kp rt σ x bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl out := by
-  refine ⟨B.pc, B.rsp, B.df, B.r12, σO, ?_, B.bl, seedBytes_of hv hsp hpre B.same, packet_of B.exec B.lanes B.wrap B.run B.live B.nodup, powers_preserved B.state, ?_⟩
+  refine ⟨B.pc, B.rsp, B.df, B.r12, σO, ?_, B.bl, seedBytes_of_on hv hsp hpre B.same, packet_of B.exec B.lanes B.wrap B.run B.live B.nodup, powers_preserved B.state, ?_⟩
   · have := B.tag
     rwa [show ProverAsm.Model.End.fieldOf out.data.dmem (rspOf out.data + BitVec.ofNat 64 376) 0 = ProverAsm.Runtime.wordOf out.data.dmem (off (rspOf out.data) 376) 8 from by
       show ProverAsm.Runtime.wordOf _ (rspOf out.data + BitVec.ofNat 64 376 + BitVec.ofNat 64 (8 * 0)) 8 = _
@@ -152,23 +164,54 @@ theorem publishedWords_of (hv : ValidInput x) (hsp : Shim.StartProgram x program
   · obtain ⟨T, hT⟩ := B.topo
     exact ⟨T, (ready_facts B.state.1).2.2.2 T hT, hT⟩
 
-/-- **The words at 69.** -/
-theorem layoutWords_of (hv : ValidInput x) (hsp : Shim.StartProgram x program) {Sc : Nat} (hpre : Shim.CpuProvePreGot shimRepr rt Sc σ x program bl x.rho m) (hpc : layout.pc = Host.addrOf (ke + 69))
+/-- **The words at 69**, for the program in the layout `callRepr`. -/
+theorem layoutWords_of_on (hv : ValidInput x) (hsp : Shim.StartProgram x program) {Sc : Nat} (hpre : Shim.CpuProvePreGot callRepr rt Sc σ x program bl x.rho m) (hpc : layout.pc = Host.addrOf (ke + 69))
     (L : AtLayoutCall rt (publishVocab tb tlsOff σ m m.dmem).topoed S program bl (withPages (serialExec (Block := Unit) program y es) P) ⟨y.2.2.toList⟩ ebl kbl m σL HL layout.data) :
     LayoutWords ke S rt σ x program m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL layout :=
-  ⟨hpc, L.rsi, L.r8, by rw [L.rsi, L.r8]; exact seedBytes_of hv hsp hpre L.same, by rw [L.progLen]; simp, L.memLen, L.rows,
+  ⟨hpc, L.rsi, L.r8, by rw [L.rsi, L.r8]; exact seedBytes_of_on hv hsp hpre L.same, by rw [L.progLen]; simp, L.memLen, L.rows,
     packet_of L.exec L.lanes L.wrap ⟨L.pre.2.2.2.1.2.1, L.pre.2.2.2.1.2.2.1, L.pre.2.2.2.1.2.2.2.2.1⟩ (fun b hb ↦ L.live b (List.mem_append_right _ hb)) L.nodup,
     powers_preserved L.state.1, L.pre⟩
 
-/-- **The words at 118.** -/
+/-- **The words at 118**, for the program in the layout `callRepr`. -/
+theorem buildWords_of_on (hv : ValidInput x) (hsp : Shim.StartProgram x program) {Sc : Nat} (hpre : Shim.CpuProvePreGot callRepr rt Sc σ x program bl x.rho m) (hcomp : Completed x program y es) (hP : y.1.pages ≤ P)
+    (hu : (publishedRun program y es).unconstrainedReads = []) (hpc : next.pc = Host.addrOf (ke + 118)) {a : ProverAsm.Contract.Layout.BuildArgs}
+    (L : AtLayoutCall rt (publishVocab tb tlsOff σ m m.dmem).topoed S program bl (withPages (serialExec (Block := Unit) program y es) P) ⟨y.2.2.toList⟩ ebl kbl m σL HL layout.data)
+    (B : AtBuildStart rt tb tlsOff S program bl (withPages (serialExec (Block := Unit) program y es) P) ⟨y.2.2.toList⟩ ebl kbl x.rho σ m σL layout.data σB HL a next.data) :
+    BuildWordsOn ke S rt σ tb tlsOff x program bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL layout next := by
+  obtain ⟨bs, hfrag, -⟩ := id B.layout
+  exact ⟨hpc, B.rsp, ⟨σB, B.layout⟩, B.liveIn, B.progPtr, ⟨B.slot, by rw [B.progPtr]; exact seedBytes_of_on hv hsp hpre B.same⟩, B.rate, B.df, B.align, σB, hfrag, B.frame, B.run, powers_preserved B.state.1,
+    build_inputs_on hv hsp hcomp hP hu L B⟩
+
+end
+
+section
+variable [Host] {rt : Runtime} {tb : BitVec 64} {tlsOff S P kp ke : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {y : WalkState GPow} {es : List Emit} {σ σO σL σB : RtState}
+  {m : MachineData} {HO HL : BitVec 64 → Prop} {out layout next : MachineState}
+
+/-- The transcript's start in a memory with the caller's bytes: `seedBytes_of_on` for the C entry's program. -/
+theorem seedBytes_of (hv : ValidInput x) (hsp : Shim.StartProgram x program) (hpre : Shim.CpuProvePreGot shimRepr rt S σ x program bl x.rho m) {d : DataMem}
+    (h : ∀ q, InRange (reg m .rsi) 216 q ∨ InRange (reg m .r8) 48 q → d.get? q = m.dmem.get? q) : TranscriptSeedBytesAt x (reg m .rsi) (reg m .r8) d :=
+  seedBytes_of_on hv hsp hpre h
+
+/-- **The words at 23**: `publishedWords_of_on` for the C entry's program. -/
+theorem publishedWords_of (hv : ValidInput x) (hsp : Shim.StartProgram x program) (hpre : Shim.CpuProvePreGot shimRepr rt S σ x program bl x.rho m)
+    (B : AtPublished kp rt (publishVocab tb tlsOff σ m m.dmem) bl (withPages (serialExec (Block := Unit) program y es) P) ⟨y.2.2.toList⟩ ebl kbl m σO HO out) :
+    PublishedWords kp rt σ x bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl out :=
+  publishedWords_of_on hv hsp hpre B
+
+/-- **The words at 69**: `layoutWords_of_on` for the C entry's program. -/
+theorem layoutWords_of (hv : ValidInput x) (hsp : Shim.StartProgram x program) {Sc : Nat} (hpre : Shim.CpuProvePreGot shimRepr rt Sc σ x program bl x.rho m) (hpc : layout.pc = Host.addrOf (ke + 69))
+    (L : AtLayoutCall rt (publishVocab tb tlsOff σ m m.dmem).topoed S program bl (withPages (serialExec (Block := Unit) program y es) P) ⟨y.2.2.toList⟩ ebl kbl m σL HL layout.data) :
+    LayoutWords ke S rt σ x program m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL layout :=
+  layoutWords_of_on hv hsp hpre hpc L
+
+/-- **The words at 118**: `buildWords_of_on` for the C entry's program; its words are the frozen `BuildWords` (`buildWordsOn_shim`). -/
 theorem buildWords_of (hv : ValidInput x) (hsp : Shim.StartProgram x program) {Sc : Nat} (hpre : Shim.CpuProvePreGot shimRepr rt Sc σ x program bl x.rho m) (hcomp : Completed x program y es) (hP : y.1.pages ≤ P)
     (hu : (publishedRun program y es).unconstrainedReads = []) (hpc : next.pc = Host.addrOf (ke + 118)) {a : ProverAsm.Contract.Layout.BuildArgs}
     (L : AtLayoutCall rt (publishVocab tb tlsOff σ m m.dmem).topoed S program bl (withPages (serialExec (Block := Unit) program y es) P) ⟨y.2.2.toList⟩ ebl kbl m σL HL layout.data)
     (B : AtBuildStart rt tb tlsOff S program bl (withPages (serialExec (Block := Unit) program y es) P) ⟨y.2.2.toList⟩ ebl kbl x.rho σ m σL layout.data σB HL a next.data) :
-    BuildWords ke S rt σ tb tlsOff x program bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL layout next := by
-  obtain ⟨bs, hfrag, -⟩ := id B.layout
-  exact ⟨hpc, B.rsp, ⟨σB, B.layout⟩, B.liveIn, B.progPtr, ⟨B.slot, by rw [B.progPtr]; exact seedBytes_of hv hsp hpre B.same⟩, B.rate, B.df, B.align, σB, hfrag, B.frame, B.run, powers_preserved B.state.1,
-    build_inputs hv hsp hcomp hP hu L B⟩
+    BuildWords ke S rt σ tb tlsOff x program bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL layout next :=
+  buildWords_of_on hv hsp hpre hcomp hP hu hpc L B
 
 end
 
@@ -176,6 +219,10 @@ end
 
 end ProverX64V3Clmul.Wave0
 
+#guard_axioms ProverX64V3Clmul.Wave0.build_inputs_on
+#guard_axioms ProverX64V3Clmul.Wave0.publishedWords_of_on
+#guard_axioms ProverX64V3Clmul.Wave0.layoutWords_of_on
+#guard_axioms ProverX64V3Clmul.Wave0.buildWords_of_on
 #guard_axioms ProverX64V3Clmul.Wave0.publishedWords_of
 #guard_axioms ProverX64V3Clmul.Wave0.layoutWords_of
 #guard_axioms ProverX64V3Clmul.Wave0.buildWords_of

@@ -148,7 +148,7 @@ variable [Host] {k : Nat}
 set_option maxHeartbeats 4000000 in
 /-- **From `.LLeanvmProverPinStringOf_3` to the function's return**, using `memcpy`'s contract
 (`MemcpySpec`). -/
-theorem copy_out (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec S)
+theorem copy_out {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec rt S)
     {buf rbx0 r140 r150 ra : BitVec 64} {m : MachineData} (h : CopyPre S buf rbx0 r140 r150 ra m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Int64.ofBitVec ra ∧
       rspOf st.data = rspOf m + 80#64 ∧ CopyPost S buf rbx0 r140 r150 m st.data)

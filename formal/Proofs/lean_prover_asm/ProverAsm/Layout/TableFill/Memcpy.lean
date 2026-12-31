@@ -72,7 +72,7 @@ a walk's leaf at the call (RDI region `0`'s `dO`, at least `8`, RSI its `sO`, RD
 apart, RSP the frame's base) whose writes are in the frame and `filled` reaches the cut `B` after it, under `memcpy`'s
 contract with `Sr` bytes of stack. The facts `P'` from the call's return, where the frame's bytes at `dO` are those at
 `sO` and the frame's other bytes those at the call. -/
-theorem frame_memcpy_kept (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hspec : MemcpySpec Sr) {A B : Cut2}
+theorem frame_memcpy_kept {rt : Runtime} (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hspec : MemcpySpec rt Sr) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hsh : HeadShape O A) (hBsh : HeadShape O B)
     (hBb : B.bounds = []) (hmem : MemAt c st.data) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)
@@ -263,7 +263,7 @@ theorem frame_memcpy_kept (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S
     · exact ha.elim
 
 /-- **A call of `memcpy` within the frame**, `frame_memcpy_kept` without the frame's other bytes. -/
-theorem frame_memcpy (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hspec : MemcpySpec Sr) {A B : Cut2}
+theorem frame_memcpy {rt : Runtime} (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hspec : MemcpySpec rt Sr) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) A P g st) (hsh : HeadShape O A) (hBsh : HeadShape O B)
     (hBb : B.bounds = []) (hmem : MemAt c st.data) {S : SState} (hm : Match (A.envAt k g st.data) S st1.data)

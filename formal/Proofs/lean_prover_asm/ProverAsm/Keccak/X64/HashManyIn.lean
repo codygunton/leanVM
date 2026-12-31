@@ -45,7 +45,7 @@ end
 /-- **`hash_many_from_state_uninit`'s contract, its accesses confined**, with a scratch stack of `S`
 bytes for `memcpy`, for every runtime `rt` (a step of `step0In` only names it for `calloc`). -/
 def HashManySpecIn [Host] (S : Nat) : Prop :=
-  ∀ rt, rt.budget ≤ S → ∀ m, HashManyPre S m →
+  ∀ rt, rt.budget ≤ S → ∀ m, HashManyPre rt S m →
     Eventually (step0In Host.exe rt (hashManyRd S m) (hashManyWr S m)) (RetOf (HashManyPost S) m)
       ⟨m, Kraken.label! hashManySym⟩
 
@@ -73,7 +73,7 @@ theorem step0In_mono {Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q
 `hash_many`'s accesses. -/
 theorem HashManySpecIn.specR {S : Nat} (h : HashManySpecIn S) (hb : rt.budget ≤ S) :
     SpecR (step0In Host.exe rt Rd Wr) (Kraken.label! hashManySym)
-      (fun m ↦ HashManyPre S m ∧ (∀ q, hashManyRd S m q → Rd q) ∧ ∀ q, hashManyWr S m q → Wr q)
+      (fun m ↦ HashManyPre rt S m ∧ (∀ q, hashManyRd S m q → Rd q) ∧ ∀ q, hashManyWr S m q → Wr q)
       (HashManyPost S) :=
   fun m ⟨hpre, hRd, hWr⟩ ↦ Eventually.of_imp (fun _ _ h ↦ step0In_mono hRd hWr h) (h rt hb m hpre)
 

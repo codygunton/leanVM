@@ -16,16 +16,16 @@ open Kraken.X64 NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime.Got
 
 public section
 
-theorem memcpyGotReturn_holds [Host] (S k : Nat) (m : MachineData) :
-    memcpyGotReturn S k m := fun h hd hsl hst =>
+theorem memcpyGotReturn_holds [Host] {rt : Runtime} (S k : Nat) (m : MachineData) :
+    memcpyGotReturn rt S k m := fun h hd hsl hst =>
     got_call h hd hsl hst
 
-theorem memsetGotReturn_holds [Host] (S k : Nat) (m : MachineData) :
-    memsetGotReturn S k m := fun h hd hsl hst =>
+theorem memsetGotReturn_holds [Host] {rt : Runtime} (S k : Nat) (m : MachineData) :
+    memsetGotReturn rt S k m := fun h hd hsl hst =>
     got_call h hd hsl hst
 
-theorem memmoveGotReturn_holds [Host] (S k : Nat) (m : MachineData) :
-    memmoveGotReturn S k m := fun h hd hsl hst =>
+theorem memmoveGotReturn_holds [Host] {rt : Runtime} (S k : Nat) (m : MachineData) :
+    memmoveGotReturn rt S k m := fun h hd hsl hst =>
     got_call h hd hsl hst
 
 theorem bcmpGotReturn_holds [Host] (S k : Nat) (m : MachineData) :

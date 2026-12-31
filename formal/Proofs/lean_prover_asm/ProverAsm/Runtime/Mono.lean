@@ -62,6 +62,13 @@ theorem StackOk.down {m : MachineData} {S S' : Nat} (hs : StackOk m S') (hle : S
   rwa [show rspOf m - BitVec.ofNat 64 S' + BitVec.ofNat 64 (S' - S + i) =
     rspOf m - BitVec.ofNat 64 S + BitVec.ofNat 64 i by bv_omega] at this
 
+/-- A parker word is at a multiple of 4, where its thread's block is at a multiple of 8. -/
+theorem parker_aligned {d : DataMem} {wp : BitVec 64} {i : Nat} (h : (threadOf d wp i).toNat % 8 = 0) :
+    (parkerOf d wp i).toNat % 4 = 0 := by
+  rw [show parkerOf d wp i = threadOf d wp i + BitVec.ofNat 64 threadParker from rfl, BitVec.toNat_add, BitVec.toNat_ofNat]
+  unfold threadParker
+  omega
+
 /-- A byte of the scratch stack and the return address is data memory. -/
 theorem mapped_of_scratchRet {m : MachineData} {S : Nat} (hs : StackOk m S) {p : BitVec 64}
     (h : scratchRet m S p) : (m.dmem.get? p).isSome := by
@@ -149,15 +156,15 @@ theorem SpecOrStop.weaken {e : Int64} {P P' : MachineData → Prop}
     (hQ : ∀ m m', P' m → Q m m' → Q' m m') : SpecOrStop e P' Q' :=
   fun m hm => Eventually.mono (h m (hP m hm)) fun _ hs => hs.imp_left fun ⟨a, b, c⟩ => ⟨a, b, hQ _ _ hm c⟩
 
-theorem MemcpySpec.up (h : MemcpySpec S) (hle : S ≤ S') : MemcpySpec S' :=
+theorem MemcpySpec.up (h : MemcpySpec rt S) (hle : S ≤ S') : MemcpySpec rt S' :=
   Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, StackOk.down b hle, c⟩)
     fun _ _ hm ⟨u, d⟩ => ⟨UpToScratch.up hm.2.1 hle u, d⟩
 
-theorem MemsetSpec.up (h : MemsetSpec S) (hle : S ≤ S') : MemsetSpec S' :=
+theorem MemsetSpec.up (h : MemsetSpec rt S) (hle : S ≤ S') : MemsetSpec rt S' :=
   Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, StackOk.down b hle, c⟩)
     fun _ _ hm ⟨u, d⟩ => ⟨UpToScratch.up hm.2.1 hle u, d⟩
 
-theorem MemmoveSpec.up (h : MemmoveSpec S) (hle : S ≤ S') : MemmoveSpec S' :=
+theorem MemmoveSpec.up (h : MemmoveSpec rt S) (hle : S ≤ S') : MemmoveSpec rt S' :=
   Spec.weaken h (fun _ ⟨⟨a, r⟩, d⟩ => ⟨⟨StackOk.down a hle, r⟩, d⟩)
     fun _ _ hm ⟨u, d⟩ => ⟨UpToScratch.up hm.1.1 hle u, d⟩
 
@@ -169,9 +176,17 @@ theorem FutexWakeSpec.up (h : FutexWakeSpec S) (hle : S ≤ S') : FutexWakeSpec 
   Spec.weaken h (fun _ ⟨⟨a, r⟩, d⟩ => ⟨⟨StackOk.down a hle, r⟩, d⟩)
     fun _ _ hm ⟨⟨so, sv⟩, d⟩ => ⟨⟨SameOutside.mono so fun _ => scratch_mono' hm.1.1 hle, sv⟩, d⟩
 
-theorem Log10Spec.up (h : Log10Spec S) (hle : S ≤ S') : Log10Spec S' :=
-  Spec.weaken h (fun _ a => StackOk.down a hle)
-    fun _ _ hm ⟨so, sv⟩ => ⟨SameOutside.mono so fun _ => scratch_mono' hm hle, sv⟩
+theorem Log10Spec.up (h : Log10Spec rt S) (hle : S ≤ S') : Log10Spec rt S' :=
+  Spec.weaken h (fun _ ⟨a, h0, h1, hd⟩ => ⟨StackOk.down a hle, h0, h1, fun p b hp =>
+      ⟨(hd p b hp).1, fun hs => (hd p b hp).2 (scratch_mono a hle hs)⟩⟩)
+    fun _ _ hm ⟨so, sv⟩ => ⟨SameOutside.mono so fun _ => scratch_mono' hm.1 hle, sv⟩
+
+/-- `log10`'s contract for a runtime `rt'` whose states are states of `rt`, with the same bytes or more. -/
+theorem Log10Spec.of_inv {rt' : Runtime} (hi : ∀ σ d, rt'.Inv σ d → ∃ σ0, rt.Inv σ0 d ∧ ∀ q, σ0.own q → σ.own q)
+    (h : Log10Spec rt S) : Log10Spec rt' S :=
+  Spec.weaken h (fun _ ⟨a, h0, h1, hd⟩ => ⟨a, h0, h1, fun p b hp => hd p b fun σ d hσ =>
+    let ⟨σ0, h2, h3⟩ := hi σ d hσ
+    ⟨h3 p (hp σ0 d h2).1, (hp σ0 d h2).2⟩⟩) fun _ _ _ h => h
 
 theorem TlsGetAddrSpec.up {tb : BitVec 64} (h : TlsGetAddrSpec rt S tb) (hle : S ≤ S') :
     TlsGetAddrSpec rt S' tb := fun σ =>
@@ -307,10 +322,10 @@ theorem PoolInitSpec.up {tb : BitVec 64} {off : Nat} (h : PoolInitSpec rt S tb o
 `Once::call`'s holds at each budget above `S` from its instance at `S`. -/
 theorem contracts_up {tb cell : BitVec 64} {off : Nat} (h : Contracts rt S tb cell off)
     (hle : S ≤ S') :
-    MemcpySpec S' ∧ MemmoveSpec S' ∧ MemsetSpec S' ∧ BcmpSpec S' ∧
+    MemcpySpec rt S' ∧ MemmoveSpec rt S' ∧ MemsetSpec rt S' ∧ BcmpSpec S' ∧
       MallocSpec rt S' ∧ CallocSpec rt S' ∧ ReallocSpec rt S' ∧ PosixMemalignSpec rt S' ∧
       FreeSpec rt S' ∧
-      FutexWakeSpec S' ∧ TlsGetAddrSpec rt S' tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec S' ∧
+      FutexWakeSpec S' ∧ TlsGetAddrSpec rt S' tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec rt S' ∧
       CxaThreadAtexitSpec rt S' ∧
       TopologyInitSpec rt S' tb ∧ PoolInitSpec rt S' tb off :=
   let ⟨_, _, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, _⟩ := h

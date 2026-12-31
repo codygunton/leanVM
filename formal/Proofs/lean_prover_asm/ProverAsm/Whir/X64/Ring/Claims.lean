@@ -641,7 +641,7 @@ theorem cN_call (hp : Placed code k)
 a panic. The claim's own fold (177) is not reached: the slices' capacity is below `2^63`. -/
 theorem cT_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
-    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
+    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cT
       (PB rt σ0 sc m0 fun _ => []) g st (rtRel σ0.own)) :
@@ -897,7 +897,7 @@ at `handle_error`. The copy, a block handed out along the fragment, is apart fro
 cut's regions. -/
 theorem cP_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
-    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
+    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cP
       (PP rt σ0 sc m0 sHat point.length) g st (rtRel σ0.own)) :
@@ -1032,7 +1032,7 @@ theorem cQ_step (hp : Placed code k)
 of stack. -/
 theorem cJ_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
-    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
+    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cJ
       (PJ rt σ0 sc m0 sHat point) g st (rtRel σ0.own)) :
@@ -1138,7 +1138,7 @@ theorem cJ_call (hp : Placed code k)
 `Sr + 8 ≤ S` bytes of stack: the states' `Vec` has room, and the walk writes the state's point's `Vec`. -/
 theorem cK_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
-    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
+    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cK
       (PK rt σ0 sc m0 sHat point) g st (rtRel σ0.own)) :

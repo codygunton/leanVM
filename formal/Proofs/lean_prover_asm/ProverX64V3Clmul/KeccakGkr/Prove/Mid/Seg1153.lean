@@ -603,7 +603,7 @@ theorem c1203_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mall
 
 /-- **`to_vec`'s `memcpy`** (`c1215` to `c1222`): a null clone stops; else the clone holds
 `block_weights`. -/
-theorem c1215_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
+theorem c1215_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1215 (P1215 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
@@ -747,7 +747,7 @@ theorem c1222_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 /-- **From `IN_TASK` cleared to the `AtInstance` stored** (`c1153` to `c1239`), or a stop (`to_vec`'s
 `malloc` failing). -/
 theorem seg_1153_1239 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
-    (hmal : MallocSpec c.rt c.S) (hmc : MemcpySpec c.S) {g : Nat → BitVec 64} {st : MachineState}
+    (hmal : MallocSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1153 (P1153 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1239 (P1239 c) g' st' (rtRel (RelC c))) st :=

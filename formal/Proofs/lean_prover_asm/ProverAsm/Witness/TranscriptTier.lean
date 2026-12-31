@@ -1005,7 +1005,7 @@ theorem poolPre_w {e : UInt64} {l : List (BitVec 64 × Nat)} (he : e.toNat ≤ 1
   refine ⟨by decide, poolClosed, poolAt he, ?_, fun q hq ↦ ⟨fun hs ↦ ?_, fun hs ↦ ?_⟩, off (BitVec.ofNat 64 tbA + 0, 1) (by simp [InRange])
     (by decide +kernel), fun i hi ↦ off (BitVec.ofNat 64 cellA, 8) (by simp only [InRange]; bv_omega)
     (by decide +kernel), fun q hq ho ↦ off (BitVec.ofNat 64 curA, 8) ho (by decide +kernel) hq,
-    fun l hl i hi hq ↦ ?_, fun i hi _ ↦ ?_⟩
+    fun l hl i hi hq ↦ ?_, fun i hi _ ↦ ?_, fun i _ hi _ ↦ ?_⟩
   · unfold Apart; simp only [BitVec.toNat_ofNat, poolA, wpA, poolBytes, workerBytes]; omega
   · unfold DispatchStatics at hs
     rw [topo_eq, pool_eq] at hs
@@ -1024,6 +1024,10 @@ theorem poolPre_w {e : UInt64} {l : List (BitVec 64 × Nat)} (he : e.toNat ≤ 1
     obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
     all_goals refine ⟨by unfold NoWrap; decide, fun j hj ↦ ⟨fun h ↦ ?_, fun h ↦ ?_⟩⟩
     all_goals simp only [InRange, poolA, wpA, poolBytes, workerBytes, threadParker] at h; bv_omega
+  · unfold parkerOf
+    rw [worker_handle i (by omega)]
+    obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+    all_goals decide
 
 /-- The runtime state with `1 + e` workers: it owns worker `1`'s `CURRENT`; the `Pool` at `poolA`, the workers' array at `wpA`
 and the `1 + e` started workers' thread blocks, at `0x30000000` and `0x30001000`, are live. -/
@@ -1104,7 +1108,10 @@ theorem poolLive_w {e : UInt64} (he : e.toNat ≤ 1) :
   have key : ∀ i < 1 + e.toNat, (thrW i, threadBytes) ∈ (σG e).live ∧
       (thrW i, threadBytes) ≠ (BitVec.ofNat 64 wpA, workerBytes * (1 + e.toNat)) := ?_
   · exact ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self, fun i hi _ ↦ ht i hi ▸ key i hi,
-      fun i _ hi ↦ ⟨(key i hi).1, (key i hi).2, fun _ ↦ ht i hi⟩⟩
+      fun i _ hi ↦ ⟨(key i hi).1, (key i hi).2, fun _ ↦ ht i hi, by
+        show (thrW i).toNat % 8 = 0
+        obtain rfl | rfl : i = 0 ∨ i = 1 := by omega
+        all_goals decide⟩⟩
   intro i hi
   refine ⟨List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)),
     fun h ↦ ?_⟩

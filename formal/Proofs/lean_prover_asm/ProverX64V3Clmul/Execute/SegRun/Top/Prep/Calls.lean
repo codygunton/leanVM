@@ -186,7 +186,7 @@ theorem alloc_next (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walk
 call writes (`hDw`), none safe at `Ready` but the `Mem`'s table's, none of the frame's kept bytes, in
 the template's ranges `clim` or in a block no region covers: the next template with the
 invariant, the `n` bytes copied. -/
-theorem copy_next (hL : Layout c) (hcpy : MemcpySpec (c.S + WalkMem.walkFrame))
+theorem copy_next {rt : Runtime} (hL : Layout c) (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame))
     (hr : FxOk c r yp es bl) {i i' ret ret' : Nat} {regs regs' : List (Reg64 × Sym)}
     {words words' : List Write} {A B : Cut2} (hAe : A = pc i regs words (ret := ret))
     (hBe : B = pc i' regs' words' (ret := ret')) {g : Nat → BitVec 64}

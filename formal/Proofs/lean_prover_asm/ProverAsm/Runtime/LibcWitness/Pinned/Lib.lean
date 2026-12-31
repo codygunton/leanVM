@@ -53,8 +53,8 @@ theorem lib_pinned {N : Names} (hp : NativeRustcX64.Placed (libcOf N) k) (hno : 
           fun _ hcb _ ↦ ⟨rfl, hcb, rfl⟩⟩).mono ?_
       rintro ⟨m1, _⟩ ⟨_, h1, -, -, h4, rfl, h6, rfl⟩
       exact ⟨m1, rfl, h6, h4, h1⟩
-    onceEnd := fun {_ _ o _ _} hop h hstk hsys ↦
-      OnceWalk.end_run ho hop h hstk hsys ((C o.S).futexWake) (Nat.le_refl _)
+    onceEnd := fun {_ _ o _ _} hop h hstk hsys hal ↦
+      OnceWalk.end_run ho hop h hstk hsys ((C o.S).futexWake) (Nat.le_refl _) hal
     onceDone := fun S σ f m hpre h0 ↦ OnceWalk.done_run (rt := wrt B) ho (st := ⟨m, _⟩) (Rd := fun _ ↦ True)
       (Wr := fun _ ↦ True) ⟨S, σ, f, rfl, ⟨trivial, hpre⟩, h0, fun _ _ ↦ trivial, fun _ _ ↦ trivial, fun _ h ↦ h⟩ }
 

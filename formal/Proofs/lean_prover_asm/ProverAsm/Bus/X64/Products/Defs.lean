@@ -728,7 +728,7 @@ structure Callees [Host] (enc : GroupEnc) (rt : Runtime) (F : Frames) (X : Prove
   leaveGroups : LeaveGroupsSpec rt F.leaveGroups
   eqTable : EqTableSpec rt F.eqTable X
   coarsen : CoarsenSpec rt F.coarsen
-  productsInto : ProductsIntoSpec F.productsInto
+  productsInto : ProductsIntoSpec rt F.productsInto
   rmsJob : RmsJobSpec rt F.job dtp cell
   famsJob : FamsJobSpec rt F.job dtp cell
   vMessageJob : VMessageJobSpec rt F.job dtp cell

@@ -43,7 +43,7 @@ variable [Host] {k : Nat} {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat →
 
 /-- **The copy's tail**: from `L19` with `h + B` bytes copied, the next task in R14 and `memcpy` of
 the bytes left: the chunk's `L` bytes copied, at directive `31`. -/
-theorem copy_tail (hp : Placed code k) (hmc : MemcpySpec Sm)
+theorem copy_tail (hp : Placed code k) (hmc : MemcpySpec rt Sm)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} (ht : t < cl.stop)
     {d5 : DataMem} (hk5 : Kept m.dmem d5)
     (hd5 : ∀ q, ¬ scratch m S q → ¬ y.Dst q → d5.get? q = m.dmem.get? q) {st : MachineData}
@@ -224,7 +224,7 @@ theorem next_step (hp : Placed code k)
 
 /-- **A task**: from the task loop's head at task `t`, the next task's head or the epilogue, or a
 stop entry. -/
-theorem task_step (hp : Placed code k) (hpi : ProductsIntoSpec Spi) (hmc : MemcpySpec Sm)
+theorem task_step (hp : Placed code k) (hpi : ProductsIntoSpec rt Spi) (hmc : MemcpySpec rt Sm)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} {st : MachineState}
     (hl : LoopAt k S y (vals cur y) cl m t st) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ Next k S y (vals cur y) cl m t st') st := by

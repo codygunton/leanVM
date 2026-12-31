@@ -29,7 +29,7 @@ structure Deps [Host] (rt : Runtime) (S : Nat) : Prop where
   utf8 : Utf8TagSpec S
   free : FreeSpec rt S
   alloc : RustAllocSpec rt S
-  memcpy : MemcpySpec S
+  memcpy : MemcpySpec rt S
 
 end
 

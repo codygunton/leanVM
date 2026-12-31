@@ -315,7 +315,7 @@ theorem pair_safe : Safe D Post GInv gfp where
               · exact low_shared (by omega) hz
               · have := slotR (by omega) hz; omega
           refine up (h1 _ _ _ (fun q hq ↦ rd q (scr_ret hq)) (fun q hq ↦ ⟨r, hr, .inr (.inr ⟨by rw [ho]; simp, hq⟩)⟩) (.inr ?_))
-          refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨o, rfl, by rw [hO.rdi]; exact ow, by rw [hO.rdi]; exact oq, rfl, hP.rsp, hP.saved, hP.df, hP.frame,
+          refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨o, rfl, by rw [hO.rdi]; exact ow, by rw [hO.rdi]; exact oq, by rw [hO.rdi]; decide, rfl, hP.rsp, hP.saved, hP.df, hP.frame,
             by rw [hO.rdi]; exact hrun.imp (·.of_agree hm2) (·.of_agree hm2), fun q hq ↦ rd q (scr_ret (hscr q hq)),
             fun q hq ↦ wr q (hscr q (scratch_scratchRet hq)), fun st' e1 e2 e3 e4 e5 _ e6 e7 ↦ ?_⟩))))))
           rw [hO.rdi] at e6 e7

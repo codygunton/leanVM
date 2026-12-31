@@ -129,7 +129,7 @@ theorem Aft.poolPre (h : Aft σ' d') : PoolPre pE wE 2 (tbE 0 + addrOf inTaskDtp
   have pm {q : BitVec 64} (hq : PoolMem pE wE 2 d' q) := h.poolMem hq
   rw [inTask]
   refine ⟨by decide, h.shut, ?_, .inl (by decide), fun q hq ↦ ⟨fun h' ↦ ?_, fun h' ↦ ?_⟩, fun hq ↦ ?_, fun i hi hq ↦ ?_, fun q hq ↦ h.own q (prog_of ?_),
-    fun l hl i hi hq ↦ ?_, fun i hi hw ↦ ?_⟩
+    fun l hl i hi hq ↦ ?_, fun i hi hw ↦ ?_, fun i h0 hi hw ↦ ?_⟩
   · unfold PoolAt NoPanic
     rw [host_pool, host_panic]
     refine ⟨h.word (A := 0x8800) w_pool (by unfold Keep; omega) (by decide), h.word (A := 0x8808) w_poolOnce (by unfold Keep; omega) (by decide),
@@ -405,7 +405,7 @@ of `Late` leads to a memory in which it has started: `CURRENT` goes from `0` to 
 word `0`. The site allows that change (`OthersOpen`), and its invariant holds after it. -/
 theorem late_open : WordAt opened.data.dmem 0x10000428#64 8 0 ∧ ∃ σ' d', Late (wrt 64) 2 wE tbE σ2 opened.data.dmem σ' d' ∧
     WordAt d' 0x10000428#64 8 0x10000360 ∧ WordAt d' (onceAddr wE 1) 4 0 ∧ threadOf d' wE 1 = recA ∧
-    OthersOpen 2 pE wE σ2.thr (fun q ↦ False ∨ False ∨ scratchRet m (512 + drainFrame) q ∨ InRange pE 8 q ∨
+    OthersOpen 2 pE wE σ2.thr (rspOf m) (fun q ↦ False ∨ False ∨ scratchRet m (512 + drainFrame) q ∨ InRange pE 8 q ∨
       InRange (pE + BitVec.ofNat 64 poolWorkers) 16 q ∨ ¬ GotApart q 1) opened.data.dmem d' ∧
     SiteJ pE m ⟨{ opened.data with dmem := d' }, opened.pc⟩ := by
   have hrt : RtAt (wrt 64) σ2 opened.data.dmem := rtAt_congr rtM (fun q h ↦ opened_eq (by have := own2 h; omega))
@@ -421,7 +421,7 @@ theorem late_open : WordAt opened.data.dmem 0x10000428#64 8 0 ∧ ∃ σ' d', La
   have t1 : σ'.tls 1 = 0x10000390#64 := by rw [hl.threads.1]; decide
   have t2 : σ'.thr 1 = recA := by rw [hl.threads.2]; decide
   rw [t1, t2] at c1
-  have ho : OthersOpen 2 pE wE σ2.thr (fun q ↦ False ∨ False ∨ scratchRet m (512 + drainFrame) q ∨ InRange pE 8 q ∨
+  have ho : OthersOpen 2 pE wE σ2.thr (rspOf m) (fun q ↦ False ∨ False ∨ scratchRet m (512 + drainFrame) q ∨ InRange pE 8 q ∨
       InRange (pE + BitVec.ofNat 64 poolWorkers) 16 q ∨ ¬ GotApart q 1) opened.data.dmem d' := by
     have mp : ∀ q : BitVec 64, q.toNat < 0x40001000 → (opened.data.dmem.get? q).isSome := fun q hq ↦ put_kept _ _ _ q (sm_kept q (End.kept q hq))
     refine ⟨fun q hq ↦ ?_, fun q hq hs ↦ hl.kept q (fun h ↦ ?_) hs, hl.woken⟩
@@ -443,11 +443,13 @@ theorem late_open : WordAt opened.data.dmem 0x10000428#64 8 0 ∧ ∃ σ' d', La
       · have := mp q (by omega)
         rw [Option.isNone_iff_eq_none.1 h] at this; cases this
     · have := own2 h
-      rcases hq with hq | hq | ⟨i, h0, hi, hq⟩
+      rcases hq with hq | hq | ⟨i, h0, hi, hq⟩ | hq
       · have := rg (A := 0x10000080) (n := 640) hq (by decide); omega
       · have := rg (A := 0x10000310) (n := 48) hq (by decide); omega
       · obtain rfl : i = 1 := by omega
         have := rg (A := 0x10000350) (n := 48) hq (by decide); omega
+      · rw [m_rsp] at hq
+        have := rg (A := 0x40000010) (n := 8) hq (by decide); omega
   exact ⟨hc, σ', d', hl, c1, c2, c3.trans t2, ho, (open2.others opened d' opened_J ho).1⟩
 
 /-- **Worker `1` starts late, after the site's wait**: if the library's worker is still PENDING there, one step of `Late` starts it, and the pool is ready

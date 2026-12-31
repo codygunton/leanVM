@@ -54,7 +54,7 @@ theorem spawn_labels (hp : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelP
 `.L…_135` comes from the refusal of this run's own call** (`SpawnEndBy`). -/
 theorem spawnBranchSourceBy (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
     (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
-    (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked)
     (hd : ∀ st : MachineState, (AllocStop st ∨ W st ∨ st.pc = Kraken.label! idExhaustedLabel ∨
         ∃ j ∈ [646, 657, 694], st.pc = Host.addrOf (k + j)) →

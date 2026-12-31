@@ -153,8 +153,8 @@ theorem tab_slot (hL : Layout c) (hso : Sofar c σ' lv tb m1.dmem) (p : BitVec 6
     (hp : InRange (c.ma + 48#64) 648 p) : ¬ InRange (c.R - 8#64) 8 p :=
   safe_not_slot (me := m1) hso (tab_safe hL hso hp)
 /-- **From 4693 to 4717.** -/
-theorem head_run (S : TSite c σ me lv tb F K)
-    (hcpy : MemcpySpec (c.S + WalkMem.walkFrame))
+theorem head_run {rt : Runtime} (S : TSite c σ me lv tb F K)
+    (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame))
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFrame))
     {st : MachineState} (hme : st.data = me) (hpc : st.pc = Host.addrOf (c.k + 4693))
     (hrsp : rspOf me = c.R) (hdf : me.df = false) {ob : BitVec 64} {cap nB : Nat} (hcap0 : cap ≠ 0)

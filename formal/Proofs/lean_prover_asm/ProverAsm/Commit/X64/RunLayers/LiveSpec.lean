@@ -12,6 +12,8 @@ return: a sweep leaves alone each block that holds none of them. With no list, a
 - `RunLayersLivePre`: `RunLayersWidePre`, with the list as `RunLayersPre` states it. `RunLayersLivePre.of_wide`.
 - `LiveRd`: the bytes that the call may read: those of `LayersRd`, and the list.
 - `RunLayersLivePost`: the rows that the call must leave right (`rowsOut`).
+- `RunLayersLivePre.layersGot`: a call's entry gives `RunLayersPre`'s clauses on `memcpy`'s GOT slot and the stack
+  arguments (`LayersGot`), the source apart from the slot.
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers.Wide
@@ -19,7 +21,7 @@ namespace ProverAsm.Commit.X64.RunLayers.Wide
 open NativeRustcX64 LeanVM.Parameters
 open ProverAsm.Runtime hiding Buf
 open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
-open ProverX64V3Clmul.Ntt.GatheredRun (RunLayersWidePre RunLayersWidePost LayersRd layersWide)
+open ProverX64V3Clmul.Ntt.GatheredRun (RunLayersWidePre RunLayersWidePost LayersRd layersWide LayersGot layersGot_of)
 
 set_option Elab.async false
 
@@ -101,6 +103,16 @@ theorem RunLayersLivePre.of_wide (P : RunLayersWidePre S D ev tb a m) : RunLayer
     P.bufOff, P.len, P.pos, P.src, P.r9, ⟨a1, a2, a3, a4⟩, ?_, P.argsMap, P.argsOff, P.layers⟩
   rw [P.live]
   exact a5
+
+/-- **A call's entry gives `LayersGot`**, the source apart from `memcpy`'s GOT slot. -/
+theorem RunLayersLivePre.layersGot (P : RunLayersLivePre S D ev tb a m)
+    (hgs : ∀ s ∈ a.src, ∀ q, InRange (gotAddr "memcpy") 8 q → ¬ InRange s.1 (8 * s.2.length) q) :
+    LayersGot S a m := by
+  refine layersGot_of P.got P.gotOff (by rw [P.len]; exact Nat.mul_pos (Nat.two_pow_pos _) P.pos) ?_ hgs P.argsOff
+  intro ⟨p, xs⟩ hs
+  have h := P.src
+  rw [show a.src = some (p, xs) from hs] at h
+  exact h.2.2.2.1
 
 omit [Kraken.Labels] in
 /-- With no list, all rows are right. -/

@@ -68,7 +68,7 @@ theorem Since.back_reads {ls : Nat → BitVec 64 × Nat} {m : MachineData}
     · exact .inl (.inl hq)
     · exact .inr (.inr ⟨by omega, .inl ⟨i, h0, hi, .inl hq⟩⟩)
   · exact .inl (.inr hq)
-  · have he := ((h.disp.2.2.1.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho
+  · have he := ((h.disp.2.2.1.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 ho
     rw [he, hthr.2] at hq
     exact .inr (.inr ⟨hT, .inl ⟨i, h0, hi, .inl hq⟩⟩)
   · exact .inr (.inl ⟨i, hi, .inr hq⟩)

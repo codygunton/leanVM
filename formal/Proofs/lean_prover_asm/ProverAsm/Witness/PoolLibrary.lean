@@ -40,7 +40,7 @@ structure PoolLibrary [Host] (rt : Runtime) (Sp S0 k0 k1 kl St lib : Nat) (tb : 
   malloc : MallocSpec rt S0
   realloc : ReallocSpec rt S0
   memalign : PosixMemalignSpec rt Sp
-  memcpy : MemcpySpec S0
+  memcpy : MemcpySpec rt S0
   cxa : CxaThreadAtexitSpec rt S0
   tls : TlsGetAddrSpec rt Sp tb
   plt : PltJmp "__tls_get_addr"

@@ -317,7 +317,7 @@ theorem AtWith.rest_back_known {ι : Type} (h : AtWith k m0 st1) (hp : Placed co
     (hX : ∀ {d a e bl}, XR.execAt d a e bl → ∃ i, (XR' i).execAt d a e bl) (hL : ∀ i {d p n ks}, XR.lanesAt d p n ks → (XR' i).lanesAt d p n ks)
     {K : DataMem → Prop} (hK : FromRuntime σ0 m0 K) (hKE : ∀ m d ebl kbl, Ex bl m d ebl kbl → K d.dmem)
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
-    (hmc : MemcpySpec Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (hmc : MemcpySpec rt Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
     (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
     ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st2 ∧ (XR' i).execAt st2.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
       Eventually (step1 Host.exe) (fun q ↦ ∃ (σ : RtState) (m : MachineData), q = ⟨m, Kraken.label! proveExecutionLabel⟩ ∧
@@ -372,7 +372,7 @@ theorem AtWith.rest_back {ι : Type} (h : AtWith k m0 st1) (hp : Placed code k) 
     {XR' : ι → ExecRepr Trace Block}
     (hX : ∀ {d a e bl}, XR.execAt d a e bl → ∃ i, (XR' i).execAt d a e bl) (hL : ∀ i {d p n ks}, XR.lanesAt d p n ks → (XR' i).lanesAt d p n ks)
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
-    (hmc : MemcpySpec Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (hmc : MemcpySpec rt Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
     (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
     ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st2 ∧ (XR' i).execAt st2.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
       Eventually (step1 Host.exe) (fun q ↦ ∃ (σ : RtState) (m : MachineData), q = ⟨m, Kraken.label! proveExecutionLabel⟩ ∧
@@ -393,7 +393,7 @@ theorem AtWith.rest {ι : Type} (h : AtWith k m0 st1) (hp : Placed code k) (hρ 
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
     (hpe : ∀ i σ ebl kbl m, ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m →
       Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : MemcpySpec Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (hmc : MemcpySpec rt Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
     (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
     ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st2 ∧ (XR' i).execAt st2.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
       Eventually (step1 Host.exe) (Stp' i ebl kbl) st2 := by
@@ -406,7 +406,7 @@ theorem AtWith.rest {ι : Type} (h : AtWith k m0 st1) (hp : Placed code k) (hρ 
 theorem AtWith.rest_err (h : AtWith k m0 st1) (hp : Placed code k) (hρ : 1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4)
     (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) {e : (EntryTypes Trace Block).ExecError} (hrun : (runOf C x program).1 = .error e)
     {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
-    (hmc : MemcpySpec Sc) (hfree : FreeSpec rt' Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
+    (hmc : MemcpySpec rt' Sc) (hfree : FreeSpec rt' Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
     (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
     st2.pc = Host.addrOf (k + 23) ∧ Eventually (step1 Host.exe) (Done C rt' S σ0 m0 x program) st2 := by
   obtain ⟨g, h⟩ := (with_facts (K := fun _ ↦ True) (Ex := Ex) (fun _ _ _ _ _ _ _ ↦ trivial) hS' hpre hρ h).2 st2 h1 h2 h3

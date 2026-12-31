@@ -97,7 +97,7 @@ theorem use_off (h : PoolReady σ T p wp cell sc d) (hp : PoolPlaces σ T p wp c
   · rw [h.1.2.2.2.2.1] at hq
     exact word_off h hT (.inl hq)
   · exact hst (globalPanicCountLabel, 8) (by simp) hq
-  · rw [((h.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).2.2 ho] at hq
+  · rw [((h.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).2.2.1 ho] at hq
     exact thr h2 i h0 hi hq
   · exact word_off h hi (.inl hq)
   · rcases hq with ⟨i, h0, hi, hq | ⟨l, hl, hq⟩⟩ | ⟨l, hl, hq⟩
@@ -157,7 +157,7 @@ theorem p05_freshPlacement [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off
       rw [su.main]
       exact hx
     · exact st (globalPanicCountLabel, 8) (by simp) hx
-    · rw [((R.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).2.2 ho] at hx
+    · rw [((R.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).2.2.1 ho] at hx
       exact still (.inr (.inr (.inr ⟨h2, .inl ⟨i, h0, hi, .inl hx⟩⟩)))
     · exact still (.inr (.inr (.inl ⟨i, hi, .inl hx⟩)))
     · rcases hx with ⟨i, h0, hi, hx | ⟨l, hl', hx⟩⟩ | ⟨l, hl', hx⟩
@@ -177,7 +177,7 @@ theorem p05_preservePlacement [Host] (rt : Runtime) (cell : BitVec 64) : P05Pres
       · exact .inl (.inl hx)
       · exact .inr (.inr ⟨hq.1, .inl ⟨i, h0, hi, .inl hx⟩⟩)
     · exact .inl (.inr hq)
-    · rw [((hR.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).2.2 ho, hth.2] at hq
+    · rw [((hR.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).2.2.1 ho, hth.2] at hq
       exact .inr (.inr ⟨h2, .inl ⟨i, h0, hi, .inl hq⟩⟩)
     · exact .inr (.inl ⟨i, hi, .inr hq⟩)
     · refine .inr (.inr ⟨h2, ?_⟩)

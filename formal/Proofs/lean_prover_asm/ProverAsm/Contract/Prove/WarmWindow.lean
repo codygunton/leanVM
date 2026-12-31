@@ -43,7 +43,7 @@ theorem build_cut {cell : BitVec 64} (h : BuildPreAt none rt S σ T pool wp cell
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hc : Callees1856 kr kf kb kl kn)
     (hpad : max Sr ProverAsm.Statement.Keccak.linearStack + 1408 ≤ S) (hmal : MallocSpec rt Sr)
     (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hpos : PosixMemalignSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hms : MemsetSpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hms : MemsetSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m c1856
@@ -69,7 +69,7 @@ theorem WarmStart.cut (F : WarmStart rt S σ tb tlsOff prog img steps a T pool w
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hc : Callees1856 kr kf kb kl kn)
     (hpad : max Sr ProverAsm.Statement.Keccak.linearStack + 1408 ≤ S) (hmal : MallocSpec rt Sr)
     (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hpos : PosixMemalignSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hms : MemsetSpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hms : MemsetSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) tlsOff) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m c1856
@@ -90,7 +90,7 @@ theorem WarmStart.window (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hc : Callees1856 kr kf kb kl kn)
     (hpad : max Sr ProverAsm.Statement.Keccak.linearStack + 1408 ≤ S) (hmal : MallocSpec rt Sr)
     (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hpos : PosixMemalignSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hms : MemsetSpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hms : MemsetSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) tlsOff) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (cd + 1856) ∧ ∃ σw,

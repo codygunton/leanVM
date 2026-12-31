@@ -455,7 +455,7 @@ theorem drain_alone (hd : NativeRustcX64.Placed ParallelDrain.code k) (ho : Nati
       have hw : WordAt m.dmem (onceAddr wp i) 4 0 := hw
       have h : InRange (parkerOf m.dmem wp i) 4 q := h
       exact (P.far q (.inr (.inr (.inr (.inl (.inl (.inl ⟨i, h0, hi, .inl
-        ((P.live.2.2.2 i h0 hi).2.2 hw ▸ prk_rec h)⟩))))))).1.2.1
+        ((P.live.2.2.2 i h0 hi).2.2.1 hw ▸ prk_rec h)⟩))))))).1.2.1
   have hrt' : ∀ d, SameOutside m.dmem d D.Local → Kept m.dmem d → RtAt rt σ d := fun d h1 h2 ↦
     rtAt_congr hrt (fun q hq ↦ h1 q fun h ↦ (hloc q (.inl h)).2.1 hq) (fun b hb q hq ↦ h2 q (live_mapped hrt hb hq))
       fun l hl i hi ↦ h1 _ fun h ↦ hgot _ h l hl i hi (by unfold InRange; rw [BitVec.sub_self]; decide)

@@ -189,7 +189,7 @@ theorem shared_warm (hP : PoolReady σ T pool wp cell sc d) {q : BitVec 64} (h :
   · exact .inr (hst (l := (poolLabel, 16)) (by decide +kernel) (show poolStaticBytes ≤ 16 by decide) hx)
   · exact .inl (.inr (.inl (.inr (.inl hx))))
   · exact .inr (hst (l := (globalPanicCountLabel, 8)) (by decide +kernel) (Nat.le_refl _) hx)
-  · rw [((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho] at hx
+  · rw [((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 ho] at hx
     exact .inl (.inl (.inr (.inr (.inr ⟨hT, .inl ⟨i, h0, hi, .inl hx⟩⟩))))
   · exact .inl (.inl (.inr (.inr (.inl ⟨i, hi, .inl hx⟩))))
   · exact .inl (.inl (.inr (.inr (.inr ⟨hT, .inl ⟨i, h0, hi, hx⟩⟩))))

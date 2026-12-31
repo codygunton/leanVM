@@ -285,7 +285,7 @@ theorem run_seg4 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
     hrun (fun q hq ↦ hRd q (.inl (hinS q hq))) fun q hq ↦ hWr q (.inl (hinS q (ret_of_scratch hq)))
   have hsh' : ∀ q, InRange (reg mo .rdi) 4 q → Sh q ∧ ¬oW q := by rw [hword]; exact hsh
   have hq' : ∀ q, InRange (reg mo .rdi) 4 q → ¬oR q := by rw [hword]; exact hquiet hsome
-  refine .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨_, rfl, hsh', hq', ?_⟩)))))))
+  refine .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨_, rfl, hsh', hq', by rw [hword]; exact (lockWord_aligned hs.pre _ (List.mem_singleton_self _)).2, ?_⟩)))))))
   obtain ⟨p1, p2, p3, p4, p5, p6, p7, p8, p9⟩ := hend
   refine ⟨p1, p2, p3, p4, p5, p6, p7, p8, fun s' q1 q2 q3 q4 q5 q6 q7 q8 ↦ ?_⟩
   have hP := p9 s' q1 q2 q3 q4 q5 q6 q7 q8

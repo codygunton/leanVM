@@ -63,7 +63,7 @@ theorem run_made (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ ea
 /-- **A merge**, from `mh2`: its runs' `quicksort`s, then the physical merge; to `mh` or `ps`. -/
 theorem merge_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {Sq L : Nat} (hSq : Sq + F ≤ S) (hqs : eager = false → QsSpec rt Sq L) (hL : 28 ≤ L)
-    (hcpy : MemcpySpec (S - F)) {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpySpec rt (S - F)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) mh2 (Pq rt σ S m0 mh2 (PMh2 m0 xs eager)) g st) :
     Eventually (step1 Host.exe) (MergeOut rt S σ eager xs m0 k g) st := by
   have hcp : ∀ {s : MachineState} {g' : Nat → BitVec 64}, KeepM g g' →
@@ -95,7 +95,7 @@ theorem merge_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ e
 scan kept. -/
 theorem mh_loop (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {Sq L : Nat} (hSq : Sq + F ≤ S) (hqs : eager = false → QsSpec rt Sq L) (hL : 28 ≤ L)
-    (hcpy : MemcpySpec (S - F)) :
+    (hcpy : MemcpySpec rt (S - F)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, (g 26).toNat = n →
       At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g st →
       Eventually (step1 Host.exe) (fun st' =>
@@ -125,7 +125,7 @@ moving it on. -/
 theorem ps_loop (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {Sq Lq L : Nat} (hSq : Sq + F ≤ S) (hqs32 : QsSpecLe rt Sq Lq 32)
     (hqs : eager = false → QsSpec rt Sq L) (hqsS : eager = false → QsSpec rt S L) (hL : 28 ≤ L)
-    (hcpy : MemcpySpec (S - F)) :
+    (hcpy : MemcpySpec rt (S - F)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, xs.length - (g 23).toNat = n →
       At2 k m0 F (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 xs eager)) g st →
       Eventually (step1 Host.exe) (DoneD rt S σ xs m0) st := by
@@ -161,7 +161,7 @@ theorem ps_loop (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
 stack; the final `quicksort` is a tail call, so its contract is also taken with `S` (`hqsS`). -/
 theorem drift_spec (hp : Placed code k) {Sq Lq L : Nat} (hSq : Sq + F ≤ S) (hqs32 : QsSpecLe rt Sq Lq 32)
     (hqs : eager = false → QsSpec rt Sq L) (hqsS : eager = false → QsSpec rt S L) (hL : 28 ≤ L)
-    (hcpy : MemcpySpec (S - F)) : DriftSpec rt S eager := by
+    (hcpy : MemcpySpec rt (S - F)) : DriftSpec rt S eager := by
   intro σ xs m0 hpre
   have hS : F ≤ S := by omega
   have hl : Kraken.label! driftLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl

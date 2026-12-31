@@ -172,7 +172,7 @@ theorem pool_held (R : RealAt rt c tb off Sh r1 H1 d1.dmem) (hv : VocabSt tb cel
   · exact ob pool_obj q (Nat.lt_of_lt_of_le hq (show poolStaticBytes ≤ 16 by decide))
   · exact ob worker_obj q (show InRange (tb + addrOf workerIdDtpoffLabel) 8 q from hv.cellEq ▸ hq)
   · exact ob panic_obj q hq
-  · rw [((hp.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho] at hq
+  · rw [((hp.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 ho] at hq
     exact thr i h0 hi hq
   · exact held q (.inr (.inr (.inl ⟨i, hi, .inl hq⟩)))
   · exact thr i h0 hi hq

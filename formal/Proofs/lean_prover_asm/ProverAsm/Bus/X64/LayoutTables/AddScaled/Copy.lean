@@ -34,7 +34,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
 /-- **The key's `memcpy`** into the new block: the clone (28), the spare block. -/
-theorem kc2_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : Sr + 368 ≤ S)
+theorem kc2_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) kc2 (PKc rt σ0 m0 f g tf tg true) g' st
         (rtRel σ0.own)) :

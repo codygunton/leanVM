@@ -43,7 +43,7 @@ theorem finish_to_drops [Host] {Stp : MachineState → Prop} [AllocEnds Stp] {fe
     (hpG : NativeRustcX64.Placed DropGlue.Seg.sCode kg)
     (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd)
     (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt F.Sr) (hfew : ∀ j < F.L, few (F.len0 + lanesLen F.nl (j + 1)))
-    (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
+    (hcpy : MemcpySpec rt F.Sm) (halloc : RustAllocSpec rt F.Sa)
     (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt F.Sap) (hmal : MallocSpec rt F.Sap)
     (hres24 : ReserveStopFor Stp coreReserveSym 24 8 rt F.Sap) (htls : TlsGetAddrSpec rt F.Sap (F.tbs 0))
     (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec rt F.Sap) {Sf : Nat} (hfreeO : FreeSpec rt Sf) (hSf : Sf + 80 ≤ F.Sap)

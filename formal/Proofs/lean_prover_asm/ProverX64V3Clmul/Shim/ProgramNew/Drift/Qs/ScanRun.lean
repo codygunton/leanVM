@@ -97,7 +97,7 @@ theorem ps1_run (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
 
 /-- **The first partition's scan**, and `memcpy` of its left part. -/
 theorem scan1 (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
-    (h14 : xs.length ≤ 2 ^ 14) (hcpy : MemcpySpec (S - F))
+    (h14 : xs.length ≤ 2 ^ 14) (hcpy : MemcpySpec rt (S - F))
     (h : AtQ rt σ S m0 k p0 (PP0 m0 xs rm L A cur B) st) :
     Eventually (step1 Host.exe) (AtQ rt σ S m0 k cl1 (PCl false m0 xs rm L A cur B)) st := by
   -- at the end of the last segment
@@ -189,7 +189,7 @@ theorem ps2_run (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
 
 /-- **The equal partition's scan**, and `memcpy` of its left part. -/
 theorem scan2 (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
-    (h14 : xs.length ≤ 2 ^ 14) (hcpy : MemcpySpec (S - F))
+    (h14 : xs.length ≤ 2 ^ 14) (hcpy : MemcpySpec rt (S - F))
     (h : AtQ rt σ S m0 k e0 (PP0 m0 xs rm L A cur B) st) :
     Eventually (step1 Host.exe) (AtQ rt σ S m0 k cl2 (PCl true m0 xs rm L A cur B)) st := by
   -- at the end of the last segment

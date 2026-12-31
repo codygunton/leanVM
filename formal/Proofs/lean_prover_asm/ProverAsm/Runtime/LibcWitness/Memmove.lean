@@ -394,7 +394,7 @@ theorem fwd_step (hp : Placed (libcOf N) k) {m : MachineData} (hpre : MemmovePre
 
 /-- **`memmove` meets its contract** wherever placed, in a host whose steps keep the direction
 flag. -/
-theorem memmove_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : MemmoveSpec S := by
+theorem memmove_spec {rt : Runtime} (hp : Placed (libcOf N) k) (hdf : DfKept) : MemmoveSpec rt S := by
   refine spec_df hdf fun m hpre _ => ?_
   have hpre' := hpre
   obtain ⟨hstk, hmd, -, hnd, hns, -⟩ := hpre'

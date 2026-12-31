@@ -36,10 +36,10 @@ attribute [local instance high] instLabelsOfHost
 attribute [local instance] shimShape
 
 /-- **From the call of `cpu::prove` to that of `execute_once`**, the heap and `TOPOLOGY` as they were. -/
-theorem ready_of [Host] {k ks ke km Sw kp cd S0 T : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl Lw : List HeapBlock}
+theorem ready_of [Host] {rt : Runtime} {k ks ke km Sw kp cd S0 T : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl Lw : List HeapBlock}
     {tb : BitVec 64} {off : Nat} {H : BitVec 64 → Prop} {m0 : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     (P : CallPremises shimShape (wrt 1312) S0 Sw kp cd σ x program bl tb off H m0 Lw) (E : ExecPremises k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es)
-    (hmc : ∀ S, MemcpySpec S) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem Cells1216.bump0) (hT : TopologyAt T m0.dmem) :
+    (hmc : ∀ S, MemcpySpec rt S) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem Cells1216.bump0) (hT : TopologyAt T m0.dmem) :
     ∃ (t : Nat → MachineState) (j : Nat), Trace t ∧ t 0 = ⟨m0, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧ (t j).pc = Kraken.label! executeOnceLabel ∧
       ExecuteOncePre (publishVocab tb off σ m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ H q) σ m0 callRepr ((wrt 1312).withBudget 1312)
         (8000 + segRunFrame + frameSize) σ H x program bl true (t j).data ∧

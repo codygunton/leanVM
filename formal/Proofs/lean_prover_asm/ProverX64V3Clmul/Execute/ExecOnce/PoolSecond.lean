@@ -67,7 +67,7 @@ theorem to_second_once_pool {hV : HasPool V} {W : BitVec 64 → Prop} (hWm : Poo
       (∀ u : MachineState, u.pc = retOf m → rspOf u.data = rspOf m + 8#64 → ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl ρ r H m u.data →
         Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V.topoed C rt S Z x program ρ σ0 H0 m0 st.data) u) →
       Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun c ↦ ∃ w, AtWith kp m0 w ∧ AtFirstOnce kw w.data c ∧
       ExecuteOncePre ((V.pooled hV W).topoIf tp) (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR rt So σ0 H0 x program bl true c.data ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 → ∀ σ1 H1, OnceLeft ((V.pooled hV W).topoIf tp) R XR rt So σ0 H0 program true c.data r.data σ1 H1 →

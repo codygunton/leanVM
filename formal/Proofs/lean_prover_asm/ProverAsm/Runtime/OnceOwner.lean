@@ -364,7 +364,7 @@ theorem SegEnd.lockStep_writes {on : Option OnceRun} {oR oW held Sh K : BitVec 6
     same d' fun q _ hw _ ↦ hd q hw
   rcases h with h | ⟨a, ha, hq, hat', h⟩ | ⟨S, σ, n, hb, h1, h2, h3, h4, h5⟩ |
     ⟨S, σ, n, hb, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ | h | ⟨h1, h2, h3, S, σ, f, h4, h5, h6, h7, h8, h⟩ |
-    ⟨o, h1, h2, h3, h⟩ | ⟨h2, S, σ, f, h4, h5, h6, h7, h8, h⟩ | ⟨h1, h2, h3, h4⟩
+    ⟨o, h1, h2, h3, ha, h⟩ | ⟨h2, S, σ, f, h4, h5, h6, h7, h8, h⟩ | ⟨h1, h2, h3, h4⟩
   · exact .inl ⟨h, off _ fun _ _ ↦ rfl⟩
   · refine .inr (.inl ⟨a, ha, hq, hat', ?_⟩)
     rcases h with ⟨h1, h⟩ | h
@@ -397,7 +397,7 @@ theorem SegEnd.lockStep_writes {on : Option OnceRun} {oR oW held Sh K : BitVec 6
     · exact (hn q hq).1 (h8 q (scratch_mono' h5.2.1.1 (Nat.le_add_left _ _) hf))
     · exact hqc hf
   · obtain ⟨k1, k2, k3, k4, k5, k6, k7, k8, h⟩ := h
-    refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨o, h1, h2, h3, k1, k2, k3, k4, k5, k6, k7, k8,
+    refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨o, h1, h2, h3, ha, k1, k2, k3, k4, k5, k6, k7, k8,
       fun st' a b c d e f g i ↦ ⟨h st' a b c d e f g i, .inr (.inr ⟨o, h1, rfl, k6, g, fun b' hb hne ↦ ?_⟩)⟩⟩))))))
     obtain ⟨⟨v, hv, hw⟩, hn⟩ := hK b' hb
     obtain ⟨u, hu0, hu, hu'⟩ := k6.word

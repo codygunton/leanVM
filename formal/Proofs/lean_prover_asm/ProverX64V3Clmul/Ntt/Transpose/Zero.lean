@@ -665,8 +665,8 @@ theorem c117_lane (hp : Placed code k) (hx : Ok x) {C : X64.Conf} (hset : X64.Me
 
 /-- **From a tile's start to the lane loop**: `.L…_13` takes the borrow and grows the lines to the
 tile, through `do_reserve_and_handle` (which may stop) and `memset`. -/
-theorem c98_lane (hp : Placed code k) (hx : Ok x)
-    (hres : ReserveLinesSpec x.rt x.S) (hset : MemsetSpec x.S)
+theorem c98_lane {rt : Runtime} (hp : Placed code k) (hx : Ok x)
+    (hres : ReserveLinesSpec x.rt x.S) (hset : MemsetSpec rt x.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g st (rtRel x.Rel)) :
     Eventually (step1 Host.exe)
       (fun st' ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g' st' (rtRel x.Rel)) ∨ AtStop st') st := by

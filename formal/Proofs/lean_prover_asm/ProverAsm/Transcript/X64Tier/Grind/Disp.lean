@@ -564,7 +564,7 @@ theorem disp_pre (htb : c.sc.tbs 0 = c.tb) {n : Nat} {g : Nat → BitVec 64} {st
         have h : (¬InRegions (c.stk :: c.rest ++ c.sc.regions c.T) q ∧ ¬c.σ.own q) ∧ (c.m0.dmem.get? q).isSome := by
           rcases hq with ⟨i, hi, ⟨-, h0, ho, hq⟩ | hq⟩ | ⟨-, hq⟩
           · -- A started worker's handle is the record that the runtime's state names.
-            rw [((hrt.2.2.1.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).2.2 ho, (disp_threads hrt).2] at hq
+            rw [((hrt.2.2.1.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).2.2.1 ho, (disp_threads hrt).2] at hq
             exact ⟨he.pool_off (.of_record h0 hi hq), he.pool_mapped (.of_record h0 hi hq)⟩
           · have hw : ThreadWord c.sc.tbs i q := .inl hq
             exact ⟨he.threadWord_off hi hw, ((he.ready.1.2.2.2.1 i hi).2.2.2.2.2.1 q hw).1⟩

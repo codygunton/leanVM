@@ -52,7 +52,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryImage.PoolPlaced.dispatch {freed : 
       · exact .inl (.inl hx)
       · exact .inr (.inr ⟨hq.1, .inl ⟨i, h0, hi, .inl hx⟩⟩)
     · exact .inl (.inr hq)
-    · rw [((hR.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).2.2 ho, hth.2] at hq
+    · rw [((hR.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).2.2.1 ho, hth.2] at hq
       exact .inr (.inr ⟨h2, .inl ⟨i, h0, hi, .inl hq⟩⟩)
     · exact .inr (.inl ⟨i, hi, .inr hq⟩)
     · refine .inr (.inr ⟨h2, ?_⟩)

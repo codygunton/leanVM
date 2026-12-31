@@ -491,7 +491,7 @@ Its premises, and who supplies each:
 
 `RowSet::append`'s own code is not claimed to be placed: the entry is its label. -/
 theorem append_call_of_passes {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k)
-    (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt F.Sr) (hfew : ∀ j < F.L, few (F.len0 + lanesLen F.nl (j + 1))) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
+    (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt F.Sr) (hfew : ∀ j < F.L, few (F.len0 + lanesLen F.nl (j + 1))) (hcpy : MemcpySpec rt F.Sm) (halloc : RustAllocSpec rt F.Sa)
     (h : F.FinPre rt) (hpcs : F.SrcPcs) (h1 : F.FixOut rt σ1 l1 m1) (h2 : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = F.R)
     (hrax : reg st.data .rax = F.it) (hdf : st.data.df = false) (hd : st.data.dmem = m2) :

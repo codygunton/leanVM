@@ -540,7 +540,7 @@ writes in the frame), with `PK` at `A`: the destination's bytes in the
 frame above the callee's stack and in the ranges `clim`, or in a block of the run off the segment
 and the values; to `B`, the cut of `memcpy`'s return, with `PB`, given `PV` after the call and the
 copy. -/
-theorem memcpy_stepG (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
+theorem memcpy_stepG {rt : Runtime} (he : Entry c) (hmc : MemcpySpec rt c.S) {A B : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
@@ -641,7 +641,7 @@ theorem memcpy_stepG (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
 
 
 /-- **`memcpy_stepG` with no ghost set**: the ghosts kept, `B`'s new regions from `8` on. -/
-theorem memcpy_step (he : Entry c) (hmc : MemcpySpec c.S) {A B : Cut2}
+theorem memcpy_step {rt : Runtime} (he : Entry c) (hmc : MemcpySpec rt c.S) {A B : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}

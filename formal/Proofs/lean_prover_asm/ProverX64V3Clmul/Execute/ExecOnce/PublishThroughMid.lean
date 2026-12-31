@@ -18,7 +18,7 @@ namespace ProverAsm.Contract.Prove.EntryImage
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Prove ProverAsm.Contract.Layout ProverAsm.Model.End ProverAsm.Statement
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel)
-open ProverAsm.Model.End.Repr (shimRepr)
+open ProverAsm.Model.End.Repr (shimRepr callRepr)
 open ProverX64V3Clmul.Shim
 open LeanVM LeanVM.Prover ProverAsm.Model.Orch
 open ProverX64V3Clmul.Shim.CpuProve (AtWith)
@@ -31,7 +31,7 @@ the program and the run are within the sizes that `layout_of` takes, `ExecEntry`
 `prove_execution` there (`ExecutionSharedRet`) the run comes to `cpu::prove`'s return, for the run `e0` with its own page count and the callees that give an input error (`lateCallees`). `TOPOLOGY` is set at this entry, at each return of `prove_execution` that is
 meant here, and at `cpu::prove`'s return: the run set it, so nothing is asked of it at the call. A stop says nothing of it.
 `tpr`: with `false`, the return is the same with nothing said of `TOPOLOGY`. -/
-@[expose] def EntryAt [Host] {Block : Type} (rt : Runtime) (tb : BitVec 64) (off S Sc : Nat) (σs σ0 : RtState) (ms m0 : MachineData) (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
+@[expose] def EntryAt [ProverAsm.Model.End.Repr.CallShape] [Host] {Block : Type} (rt : Runtime) (tb : BitVec 64) (off S Sc : Nat) (σs σ0 : RtState) (ms m0 : MachineData) (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (ρ : Nat) (e0 e : Execution (EntryTypes RunTrace Block)) (ks : Blocks) (ebl kbl : List HeapBlock) (st : MachineState) (tpr : Bool := true) : Prop :=
   st.pc = Kraken.label! proveExecutionLabel ∧ ∃ (σ1 : RtState) (H1 : BitVec 64 → Prop),
     SharedEntry (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 Sc σ1 H1 x program bl e ks ebl kbl ρ st.data ∧
@@ -43,29 +43,29 @@ meant here, and at `cpu::prove`'s return: the run set it, so nothing is asked of
         CpuSharedRet ((publishVocab tb off σ0 m0 m0.dmem).topoIf tpr) (Handoff.lateCallees e0 ks) rt S (callMine S m0) x program ρ σ0 H0 m0 f.data) u
 
 /-- **Directive 23 at `p`, with the run `e` and the lanes `ks`** in a page count `P` that `N` allows, and from there `prove_execution`'s entry with the same run in `P` pages. `tpr`: as in `EntryAt`. -/
-@[expose] def MidOfAt [Host] {Block : Type} (tpr : Bool) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (k : Nat) (rt : Runtime) (tb : BitVec 64) (off S Sc : Nat) (σs σ0 : RtState) (ms m0 : MachineData)
+@[expose] def MidOfAt [ProverAsm.Model.End.Repr.CallShape] [Host] {Block : Type} (tpr : Bool) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (k : Nat) (rt : Runtime) (tb : BitVec 64) (off S Sc : Nat) (σs σ0 : RtState) (ms m0 : MachineData)
     (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat) (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks) (p : MachineState) : Prop :=
   ∃ P ebl kbl σ H, N e P ∧ AtPublished k rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H p ∧
     Eventually (step1 Host.exe) (fun st ↦ EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e (withPages e P) ks ebl kbl st tpr ∧ TablesBuilt st.data.dmem) p
 
 /-- **`MidOfAt` with `TOPOLOGY` set at `cpu::prove`'s return.** -/
-abbrev MidOf [Host] {Block : Type} (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) := MidOfAt true N
+abbrev MidOf [ProverAsm.Model.End.Repr.CallShape] [Host] {Block : Type} (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) := MidOfAt true N
 
 variable [Host] {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S Sc So : Nat} {σs σ0 : RtState} {ms m0 : MachineData} {H0 : BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
   {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} {e0 e : Execution (EntryTypes RunTrace Block)} {ks : Blocks}
 
 /-- The entry with nothing said of `TOPOLOGY` at the return. -/
-theorem EntryAt.le {ebl kbl : List HeapBlock} {st : MachineState} (h : EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e0 e ks ebl kbl st) (tpr : Bool) : EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e0 e ks ebl kbl st tpr :=
+theorem EntryAt.le [ProverAsm.Model.End.Repr.CallShape] {ebl kbl : List HeapBlock} {st : MachineState} (h : EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e0 e ks ebl kbl st) (tpr : Bool) : EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e0 e ks ebl kbl st tpr :=
   let ⟨h1, σ1, H1, h2, h3, h4, h5, h6, h7⟩ := h
   ⟨h1, σ1, H1, h2, h3, h4, h5, h6, fun u a b c ↦ (h7 u a b c).mono fun _ ⟨d1, d2, d3⟩ ↦ ⟨d1, d2, CpuSharedRet.topoed_le (V := publishVocab tb off σ0 m0 m0.dmem) d3 tpr⟩⟩
 
 /-- 23 with nothing said of `TOPOLOGY` at the return. -/
-theorem MidOfAt.le {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} {k : Nat} {p : MachineState} (h : MidOf N k rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e ks p) (tpr : Bool) : MidOfAt tpr N k rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e ks p :=
+theorem MidOfAt.le [ProverAsm.Model.End.Repr.CallShape] {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} {k : Nat} {p : MachineState} (h : MidOf N k rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e ks p) (tpr : Bool) : MidOfAt tpr N k rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e ks p :=
   let ⟨P, ebl, kbl, σ, H, h1, h2, h3⟩ := h
   ⟨P, ebl, kbl, σ, H, h1, h2, h3.mono fun _ ⟨h4, h5⟩ ↦ ⟨h4.le tpr, h5⟩⟩
 
 /-- `AtExecutionWith` for callees `C` that give this run. -/
-theorem EntryAt.execution {ebl kbl : List HeapBlock} {st : MachineState} (h : EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e0 e ks ebl kbl st) {C : Callees (EntryTypes RunTrace Block)}
+theorem EntryAt.execution [ProverAsm.Model.End.Repr.CallShape] {ebl kbl : List HeapBlock} {st : MachineState} (h : EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e0 e ks ebl kbl st) {C : Callees (EntryTypes RunTrace Block)}
     (hC : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks)) :
     AtExecutionWith (OwnBlocks σ0 H0) C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st :=
   let ⟨h1, σ1, H1, h2, h3, h4, _⟩ := h
@@ -73,12 +73,12 @@ theorem EntryAt.execution {ebl kbl : List HeapBlock} {st : MachineState} (h : En
 
 /-- **From `cpu::prove`'s call through one or two calls of `execute_once` to 23, and from there to `prove_execution`'s entry.** The premises are those of `publish_through_second`, and that the page counts of `N` are the run's or more. For `tp = true`, where `TOPOLOGY` is set at `cpu::prove`'s call,
 the calls of `execute_once` come with it set. -/
-theorem publish_through_mid {tp : Bool} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} (hN : ∀ {P}, N e P → e.mem.pages ≤ P) {k k' : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
+theorem publish_through_mid [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} (hN : ∀ {P}, N e P → e.mem.pages ≤ P) {k k' : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0)
-    (hsh : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem) (hT : tp = true → ∃ T, TopologyAt T m0.dmem)
+    (hsh : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem) (hT : tp = true → ∃ T, TopologyAt T m0.dmem)
     -- A representation of the witness that the calls of `execute_once` get; its program is `shimRepr`'s.
-    {PR : ProgramRepr} (hPR : ∀ {d p q bl}, PR.programAt d p q bl → shimRepr.programAt d p q bl) (hpre0 : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hin0 : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0)
-    (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    {PR : ProgramRepr} (hPR : ∀ {d p q bl}, PR.programAt d p q bl → callRepr.programAt d p q bl) (hpre0 : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hin0 : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0)
+    (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun c ↦ ∃ w, AtWith k m0 w ∧ AtFirstOnce k' w.data c ∧
       ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (PR.only (· = program)) rt So σ0 H0 x program bl true c.data ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 →
@@ -114,7 +114,7 @@ theorem publish_through_mid {tp : Bool} {N : Execution (EntryTypes RunTrace Bloc
     (fun P σ1 H1 ebl kbl mx g1 g2 g3 g4 g5 g6 g7 g8 ↦ .done _ fun hnew ↦ ?_) hmc hSo hS).mono fun c ⟨w, a1, a2, a3, rest⟩ ↦
       ⟨w, a1, a2, a3, fun r1 k1 k2 σ1 H1 k3 ↦ (rest r1 k1 k2 σ1 H1 k3).mono fun st hst ↦ ?_⟩
   · obtain ⟨⟨f1, f2, f3, ⟨hP, f4⟩, f5⟩, f6⟩ := g1
-    replace f3 := (ProverAsm.Model.End.programAt_only (PR := shimRepr) (P := (· = program))).2 ⟨hPR (ProverAsm.Model.End.programAt_only.1 f3).1, rfl⟩
+    replace f3 := (ProverAsm.Model.End.programAt_only (PR := callRepr) (P := (· = program))).2 ⟨hPR (ProverAsm.Model.End.programAt_only.1 f3).1, rfl⟩
     have hfr : ProverX64V3Clmul.Shim.CpuProve.frameSize = 1024 := rfl
     have hbyte : ∀ {q}, callMine S m0 q → HeapByte (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 q := fun hq ↦ .inr (.inr (.inr (.inl hq)))
     refine ⟨⟨rfl, σ1, H1, ⟨⟨⟨f1, f2, (ProverAsm.Model.End.programAt_only.1 f3).1, f4, f5⟩, f6⟩,

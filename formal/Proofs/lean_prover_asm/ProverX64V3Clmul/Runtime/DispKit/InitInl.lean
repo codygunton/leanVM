@@ -184,7 +184,7 @@ theorem inl_stepU (hp : Placed code k) (hU : HeadInvU K c σ line d0) (hR : Head
         st'.data.df = false ∧ st'.data.dmem = st.data.dmem ∧
         ∀ r ∈ tr, reg st'.data r.1 = r.2.eval c d0)) st := by
   have hf := hU.fr
-  have := hf.top; have := hf.f16
+  have := hf.top; have := hf.f24
   let env : Env := Env.ofMachine st.data [(c.base, K.fsz)] (fun _ ↦ 0)
     (Host.addrOf (k + K.tback)).toBitVec
   have hwf : env.WFRo := (Env.wf_of (env := env)
@@ -268,7 +268,7 @@ theorem clear_stepU (hp : Placed code k) (hU : HeadInvU K c σ line d0) (hR : He
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (· = c.X.it) ∧
       st'.data.dmem.get? c.X.it = some 0) st := by
   have hf := hU.fr
-  have := hf.top; have := hf.f16
+  have := hf.top; have := hf.f24
   have hsl' : ∀ s ∈ K.hslots, s.2.1 = 8 → WordAt st.data.dmem (c.base + BitVec.ofNat 64 s.1) 8
       (s.2.2.eval c d0).toNat := fun s hs h8 ↦ by rw [← h8]; exact hslt s hs
   let env : Env := { Env.ofMachine st.data [(c.base, K.fsz), (c.X.it, 1)] with roRegions := [] }
@@ -344,7 +344,7 @@ theorem inl_doneU {Stp : MachineState → Prop} (I : InlCode code K rs) (hp : Pl
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneU K k c σ line Bf Val d0 σ' lines' st') st := by
   have hf := hU.fr
-  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8; have := hf.al
+  have := hf.lo; have := hf.top; have := hf.f24; have := hf.S8; have := hf.al
   have hsl8 : ∀ s ∈ K.hslots, 16 ≤ s.1 ∧ s.1 + s.2.1 ≤ K.fsz - 8 ∧ 0 < s.2.1 ∧ s.2.1 ≤ 8 :=
     fun s hs ↦ of_decide_eq_true (List.all_eq_true.mp hsl s
       (of_decide_eq_true (List.all_eq_true.mp hhs s hs)))

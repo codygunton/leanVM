@@ -65,7 +65,7 @@ theorem cL_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     (hargs : ∀ m, HashArgs m0 (kc * (st.leaves.rowBytes * (g 23).toNat)) (st.leaves.rowBytes * (g 23).toNat)
         (g 23).toNat (frameAt m0 96) m →
       (kc + 1) * (st.leaves.rowBytes * (g 23).toNat) ≤ 8 * xs.length → (g 23).toNat ≤ 256 →
-      LeafHashPre Sl m → Pc m)
+      LeafHashPre rt Sl m → Pc m)
     {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0
@@ -135,7 +135,7 @@ theorem cL_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hBT : ∀ t ∈ hashManyTables, t ∈ absorbTables := fun t ht => by
     unfold absorbTables; exact List.mem_cons_of_mem _ ht
   have hlenS : 96 + 32 * c ≤ fsz + 8 := by show 96 + 32 * c ≤ 16528 + 8; omega
-  have hPc : LeafHashPre Sl s1.data :=
+  have hPc : LeafHashPre rt Sl s1.data :=
     leafPre h hSl ((df_leaf hm).trans hdf) hk0 hrsp hmine (o := kc * (st.leaves.rowBytes * c))
       (len := st.leaves.rowBytes * c) (cnt := c) (out := frameAt m0 96) hrdi hrsi hrdx
       (by rw [Nat.succ_mul] at hR; omega) (Nat.mul_comm _ _) hrcx hr8 hc0' (by omega)
@@ -216,7 +216,7 @@ theorem cL_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
 
 /-- `cL_stepR` in the plain step. -/
 theorem cL_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl) {kc : Nat}
+    (hS : fsz ≤ S) {Sl : Nat} (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec rt Sl) {kc : Nat}
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0
@@ -225,7 +225,7 @@ theorem cL_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
       (PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s
         (rtRel σ0.own))
       s0 :=
-  cL_stepR liftO_step1 hp h hS hSl (Pc := LeafHashPre Sl) hspec (fun _ _ _ _ hP => hP) hA
+  cL_stepR liftO_step1 hp h hS hSl (Pc := LeafHashPre rt Sl) hspec (fun _ _ _ _ hP => hP) hA
 
 end
 

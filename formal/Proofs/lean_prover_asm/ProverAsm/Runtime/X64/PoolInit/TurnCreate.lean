@@ -98,7 +98,7 @@ theorem PoolMade.start (h : PoolMade σ m σa d p wp T i tbs off) (hi1 : 1 ≤ i
     (hx : tbs' i = x) (hxs : ∀ j, j ≠ i → tbs' j = tbs j) (hti : σb.thr i = t)
     (hts : ∀ j, j ≠ i → σb.thr j = σa.thr j) (htl : (t, threadBytes) ∈ σb.live)
     (ht : ∀ q, InRange t 48 q → NewAt σ m σb d' q ∧ ¬ PoolUses p wp T i tbs off d q) (htn : NoWrap t 48)
-    (hcs : ScratchAt d' (scratchCell x off) scratchEmpty)
+    (hta : t.toNat % 8 = 0) (hcs : ScratchAt d' (scratchCell x off) scratchEmpty)
     (hc : ∀ q, InRange (scratchCell x off) scratchCellBytes q →
       NewAt σ m σb d' q ∧ ¬ PoolUses p wp T i tbs off d q ∧ ¬ InRange t 48 q) :
     PoolMade σ m σb d' p wp T (i + 1) tbs' off := by
@@ -170,11 +170,11 @@ theorem PoolMade.start (h : PoolMade σ m σa d p wp T i tbs off) (hi1 : 1 ≤ i
     thrs := fun j h0 hj ↦ by
       by_cases hji : j = i
       · rw [hji, hti]
-        exact ⟨htl, hne, hhandle, fun q hq ↦ (ht q hq).1.1⟩
-      · obtain ⟨g1, g2, g3, g4⟩ := h.thrs j h0 (by omega)
+        exact ⟨htl, hne, hhandle, hta, fun q hq ↦ (ht q hq).1.1⟩
+      · obtain ⟨g1, g2, g3, ga, g4⟩ := h.thrs j h0 (by omega)
         obtain ⟨e1, -, e3⟩ := hen j (by omega) hji
         rw [hts j hji]
-        exact ⟨hl _ g1, g2, fun hz ↦ e3.trans (g3 (e1 hz)), g4⟩
+        exact ⟨hl _ g1, g2, fun hz ↦ e3.trans (g3 (e1 hz)), ga, g4⟩
     pLive := hl _ h.pLive
     wLive := hl _ h.wLive
     keeps := fun b hb ↦ hl _ (h.keeps b hb)
@@ -532,7 +532,7 @@ theorem StartRun.pool (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c
     (fun b hb ↦ r.liveSup b (lr hb) (a.not_gift.1 b hb)) r.row r.names.1
     (fun j hj ↦ (r.names.2.2 j hj).1.trans (congrFun a.turn.tls j)) r.names.2.1 (fun j hj ↦ (r.names.2.2 j hj).2)
     (r.liveSup _ (a.turn.live.mem_iff.2 (List.mem_append_left _ held_mem.2.2)) a.not_gift.2.1)
-    (fun q hq ↦ ⟨(r.held a held_mem.2.2 hq (by simp)).1, (a.blk held_mem.2.2 hq).2⟩) wt
+    (fun q hq ↦ ⟨(r.held a held_mem.2.2 hq (by simp)).1, (a.blk held_mem.2.2 hq).2⟩) wt a.given.align
     (scratchEmpty_congr r.img.2.2.2.2.2.2.2.2 r.scratch) fun q hq ↦ ?_
   · have hpw := pair_apart (b := (p, poolBytes)) (b' := (wp, workerBytes * T)) hd (lr hmade.pLive) (lr hmade.wLive)
       fun hc ↦ by

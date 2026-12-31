@@ -563,7 +563,7 @@ theorem post2_step (hp : NativeRustcX64.Placed code k) (hpre : RtPre rt S σ0 m0
     exact ⟨by rw [hd]; exact hH.1, hH.2⟩
 
 /-- **After `posix_memalign`**: the return of `0`, or `memset` of the block and the return. -/
-theorem post_step (hp : NativeRustcX64.Placed code k) (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S)
+theorem post_step (hp : NativeRustcX64.Placed code k) (hms : MemsetSpec rt Sp) (hS : Sp + 32 ≤ S)
     (hpre : RtPre rt S σ0 m0) (hn : 0 < (reg m0 .rdi).toNat) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
@@ -752,7 +752,7 @@ theorem scratch_ret {m : MachineData} {S : Nat} {a : BitVec 64} (h : scratch m S
 /-- **The entry's walk**: the tail call of `calloc`, or the call of `posix_memalign` and what
 follows it. -/
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hcal : CallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
-    (hms : MemsetSpec Sp) (hS : Sp + 32 ≤ S) (hpre : RtPre rt S σ0 m0)
+    (hms : MemsetSpec rt Sp) (hS : Sp + 32 ≤ S) (hpre : RtPre rt S σ0 m0)
     (hn : 0 < (reg m0 .rdi).toNat) (hdf : m0.df = false) {j : Nat} (hj : (reg m0 .rsi).toNat = 2 ^ j)
     (h16 : (reg m0 .rsi).toNat ≤ (reg m0 .rdi).toNat → (reg m0 .rsi).toNat ≤ 16) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
@@ -958,7 +958,7 @@ end
 /-- **`__rust_alloc_zeroed` meets `RustAllocZeroedSpec`**, from `calloc`'s contract with the same
 stack, and `posix_memalign`'s and `memset`'s with 32 bytes less. -/
 theorem rust_alloc_zeroed_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sp : Nat}
-    (hcal : CallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hms : MemsetSpec Sp)
+    (hcal : CallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hms : MemsetSpec rt Sp)
     (hS : Sp + 32 ≤ S) : RustAllocZeroedSpec rt S := by
   rintro σ0 m0 ⟨hpre, hn, ⟨j, hj⟩, h16, hdf⟩
   rw [show Kraken.label! rustAllocZeroedLabel = Host.addrOf k from hp.label (j := 0) rfl]

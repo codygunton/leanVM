@@ -100,7 +100,7 @@ theorem pl_11 (hpre : ClonePre rt S σ0 h par n m0) {g : Nat → BitVec 64} {d :
   omega
 
 /-- **Each cut of the table** reaches the return, a stop, or a cut of smaller measure. -/
-theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr)
+theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr)
     (hIH : 0 < h → CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 h n j) g st (rtRel σ0.own)) :
@@ -912,7 +912,7 @@ theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
   | j + 128, hA => exact absurd hA.p (fact_past (by omega) g st.data)
 
 /-- **The contract at height `h`**, from the contract at `h - 1` for the children. -/
-theorem clone_at (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (h : Nat)
+theorem clone_at (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (h : Nat)
     (hIH : 0 < h → CloneAt Stp rt Sr (h - 1)) : CloneAt Stp rt Sr h := by
   intro S σ0 par n hSr m0 hpre
   have hS : 192 ≤ S := by unfold cloneStack at hSr; omega
@@ -930,7 +930,7 @@ theorem clone_at (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
       (j := 46) { hA with p := ⟨hA.p.2.1, hA.p⟩ }
 
 /-- **`clone_subtree_spec` for each set `Stp` of stops that has the failed allocations.** -/
-theorem clone_subtree_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) :
+theorem clone_subtree_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) :
     CloneSubtreeTo Stp rt Sr := by
   have hall : ∀ h, CloneAt Stp rt Sr h := fun h => by
     induction h with
@@ -939,7 +939,7 @@ theorem clone_subtree_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : 
   exact fun S σ h par n => hall h S σ par n
 
 /-- **`clone_subtree`'s contract**, with `malloc`'s and `memcpy`'s: by induction on the height. -/
-theorem clone_subtree_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) :
+theorem clone_subtree_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) :
     CloneSubtreeSpec rt Sr :=
   CloneSubtreeTo.iff.mp (clone_subtree_to hp hmal hcpy)
 

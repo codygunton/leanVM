@@ -53,7 +53,7 @@ omit [Host] in
 /-- The frame's lowest `16` bytes are the frame's. -/
 theorem low_frame {q : BitVec 64} (hf : FrameOk K c) (h : InRange c.base 16 q) :
     InRange c.base K.fsz q := by
-  have := hf.f16
+  have := hf.f24
   unfold InRange at h ⊢; omega
 
 /-- **What a call from the frame keeps**: a byte of the call's stack off the frame's lowest `16`

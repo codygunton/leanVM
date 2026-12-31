@@ -165,7 +165,8 @@ theorem site_ctxOk_of (h : AppendCallSite rt S Sw Sd C m) (hT2 : 2 ≤ C.T)
   have late := E.ready.2.2.1 hT2
   have offLow : ∀ q, PoolMem C.p C.wp C.T m.dmem q ∨ WorkerMem C.σ C.wp C.T C.tbs m.dmem q → ¬ low C.F S q :=
     fun q hq hl ↦ (sh q hq).1 (hP.low_scr hl)
-  refine ⟨hT ▸ hT2, ?_, ?_, fun i h0 hi ↦ ?_, hgot.2.1, ?_, fun o ho ↦ ?_, fun o ho o' ho' hne ↦ ?_, fun z z' q h1 h2 ↦ ?_⟩
+  refine ⟨hT ▸ hT2, ?_, ?_, fun i h0 hi ↦ ?_, hgot.2.1, ?_, fun o ho ↦ ?_, fun o ho o' ho' hne ↦ ?_, fun z z' q h1 h2 ↦ ?_,
+    fun i h0 hi ↦ by rw [hthr]; exact (hlive.2.2.2 i h0 (hT ▸ hi)).2.2.2⟩
   · rw [hwp, hT]; unfold NoWrap workerBytes at hanw; exact hanw
   · rw [hp]; exact hpnw
   · rw [hthr]
@@ -380,7 +381,7 @@ theorem AtDOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho 
     have ho0 : WordAt m0.dmem (onceAddr C.wp i) 4 0 := once_congr hi (fun q hq ↦ (hArr q hq).symm) ho'
     have hthr : threadOf m0.dmem C.wp i = C.σ.thr i := by
       rcases w0.since.started i hi ho0 with ⟨hm, e⟩ | ⟨-, e⟩
-      · exact e.trans ((hlive.2.2.2 i h0 hi).2.2 hm)
+      · exact e.trans ((hlive.2.2.2 i h0 hi).2.2.1 hm)
       · exact e
     have h24 : 24 * C.T ≤ 2 ^ 64 := by
       have := (PoolAt.array hpa).2; unfold NoWrap workerBytes at this; omega
@@ -447,6 +448,12 @@ theorem AtDOpen.mapAll (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (h
     exact x.kept _ (by rw [hd]; exact DPool.lowMapped hs (slot_range_low hP.frameFit (by omega) hq))
   exact hc z q hr hw hq
 
+/-- The frame's word at RSP is mapped at the opening. -/
+theorem AtDOpen.topMapped (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho : AtDOpen P K0 rt S C m o) {q : BitVec 64}
+    (hq : InRange (slot C.F 0) 8 q) : (o.data.dmem.get? q).isSome := by
+  obtain ⟨σT, d0, m0, σL, hv, l, st, mL, hE, hs, hd, -, -, -, -, x⟩ := ho
+  exact x.kept _ (by rw [hd]; exact DPool.lowMapped hs (slot_range_low h.toAppendCallPre.frameFit (o := 0) (by decide) hq))
+
 /-- **The check's state at the opening** (`Open.sat_open`), for the site `mctx`: the pool in R13, no own slot holding it. -/
 theorem AtDOpen.sat {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho : AtDOpen P K0 rt S C m o)
     (hp : (xopenCtx C Sd P.cert C.σ.thr o.data).p = C.p) (hwp : (xopenCtx C Sd P.cert C.σ.thr o.data).wp = C.wp)
@@ -472,7 +479,10 @@ theorem AtDOpen.sat {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : MachineS
         rw [hT'] at hi
         rw [hwp'] at ho' ⊢
         rw [hthr']
-        exact hhdl i h0 hi ho'⟩ (by rw [hF']; exact hrsp) (by rw [hp']; exact hr13) hini (by rw [hp']; exact hg0)
+        exact hhdl i h0 hi ho',
+      fun q hq ↦ by
+        rw [hF', ← BitVec.add_zero C.F] at hq
+        exact AtDOpen.topMapped h ho hq⟩ (by rw [hF']; exact hrsp) (by rw [hp']; exact hr13) hini (by rw [hp']; exact hg0)
     (fun o' ho' ↦ by
       rw [hC'] at ho'
       have ho' : o' = 8 := List.mem_singleton.mp ho'

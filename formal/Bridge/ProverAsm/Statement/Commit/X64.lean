@@ -604,18 +604,25 @@ structure RunLayersArgs where
 def RunLayersArgs.rowsOut (a : RunLayersArgs) : List Nat :=
   a.live.elim (List.range (2 ^ (a.N - a.outer))) (·.2)
 
+/-- `run_layers`' stack arguments: the six words above the return address (`num_ntts`, `first_layer`,
+`outer_log`, `sub_idx`, the live rows' address and length). -/
+def runLayersArgs (m : MachineData) : BitVec 64 × Nat := (off (rspOf m) 8, 48)
+
 /-- `run_layers`'s entry state, with `S` bytes of stack: the table of `standard(N)` at RDI; the buffer, a slice
 of `2^(N - outer)` rows of `num_ntts` words, at RSI, RDX; the source, a slice as long, at RCX, R8 (a null
 address for `None`); `N` in R9; `num_ntts`, `first_layer`, `outer_log`, `sub_idx` and the live rows (a slice
 of rows of the sub-block in order, repeats allowed as `finished_rows` passes them, null for `None`) on the
-stack; `outer ≤ first ≤ N ≤ 63`, `sub < 2^outer`; `twiddle`'s tables (its closures call `twiddle`); the direction
-flag clear (it calls `memcpy`) and RSP `8` modulo `16` (the System V ABI's entry).
-The table, the buffer, the source and the live rows are apart and off the stack; the tables apart from the
-buffer. -/
-def RunLayersPre [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
+stack; `outer ≤ first ≤ N ≤ 63`, `sub < 2^outer`; `twiddle`'s tables (its closures call `twiddle`); `memcpy`'s
+GOT slot, apart from the buffer and the source (it and its closures call `memcpy`); the direction flag clear and
+RSP `8` modulo `16` (the System V ABI's entry).
+The table, the buffer, the source and the live rows are apart and off the stack; the tables and the stack
+arguments (`runLayersArgs`, not wrapping from the return address on, which the driver re-reads each layer and the
+closures through their captures) apart from the buffer, the only memory the call writes outside its stack. -/
+def RunLayersPre [Kraken.Labels] (rt : Runtime) (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
   let rows := 2 ^ (a.N - a.outer)
-  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+  DataRule rt (fun p ↦ scratchRet m S p ∨ InRange a.bufPtr (8 * a.buf.length) p) m ∧ (rspOf m).toNat % 16 = 8 ∧
   StackOk m S ∧ TablesAt m S runLayersTables ∧ ApartTables a.bufPtr (8 * a.buf.length) runLayersTables ∧
+  GotAt m S ((a.bufPtr, 8 * a.buf.length) :: (a.src.map fun s ↦ (s.1, 8 * s.2.length)).toList) ["memcpy"] ∧
   (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb a.N ∧
     (∀ r ∈ nttRegions (reg m .rdi) ev tb a.N, OffStack m S r.1 r.2) ∧
     ∀ r ∈ nttRegions (reg m .rdi) ev tb a.N, Apart r.1 r.2 a.bufPtr (8 * a.buf.length)) ∧
@@ -633,7 +640,8 @@ def RunLayersPre [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData)
         (∀ i (h : i < rs.length), UsizeAt m.dmem (off p (8 * i)) rs[i]) ∧ rs.Pairwise (· ≤ ·) ∧
         (∀ r ∈ rs, r < rows) ∧ OffStack m S p (8 * rs.length) ∧
         Apart p (8 * rs.length) a.bufPtr (8 * a.buf.length)) ∧
-  Mapped m.dmem (off (rspOf m) 8) 48 ∧
+  Mapped m.dmem (runLayersArgs m).1 (runLayersArgs m).2 ∧ NoWrap (rspOf m) (8 + (runLayersArgs m).2) ∧
+  Apart (runLayersArgs m).1 (runLayersArgs m).2 a.bufPtr (8 * a.buf.length) ∧
   a.outer ≤ a.first ∧ a.first ≤ a.N ∧ a.N ≤ 63 ∧ a.sub < 2 ^ a.outer
 
 /-- `run_layers`'s return: each row the call must leave right holds, in each lane, the layers from
@@ -648,8 +656,8 @@ def RunLayersPost (S : Nat) (a : RunLayersArgs) (m m' : MachineData) : Prop :=
     Saved m m'
 
 /-- **`run_layers`'s contract.** -/
-def RunLayersSpec [Host] (S : Nat) : Prop :=
-  ∀ a, SpecOrStop (Kraken.label! runLayersLabel) (RunLayersPre S a) (RunLayersPost S a)
+def RunLayersSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ a, SpecOrStop (Kraken.label! runLayersLabel) (RunLayersPre rt S a) (RunLayersPost S a)
 
 /-! ## The codeword an encode keeps -/
 
@@ -1676,7 +1684,7 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : �
   /-- `standard` builds the table of `standard(dim)`. -/
   standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → StandardSpec rt F.standard
   /-- `run_layers` runs the layers of one sub-block. -/
-  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec F.runLayers
+  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec rt F.runLayers
   /-- `transform` encodes a lane-major message and hands its rows to the sink. -/
   transform : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     TransformSpec rt F.transform F.sink cell tb F.scratchOff

@@ -103,7 +103,7 @@ stop of `transform` (`Stp`). `R i` is the runtime with `i` windows left, and `tr
 `R i`, its premises at `rt`. Each invariant is weaker with fewer windows left. -/
 theorem windows_runIn {Stp : MachineState → Prop} {R : Nat → Runtime} (hw : ∀ i, Weaker (R i) rt)
     (hR : ∀ i, Weaker (R (i + 1)) (R i)) (hp : Placed code k) {Sr Sm Ss : Nat} (hSr : Sr + 8 ≤ S) (hSm : Sm + 8 ≤ S)
-    (hmc : MemcpySpec Sm)
+    (hmc : MemcpySpec rt Sm)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel} (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
     (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : ∀ i, SinkStep (R i) Sr σ0 T pool wp cell sc m0 msg j H J) (n : Nat)
@@ -140,7 +140,7 @@ theorem windows_runIn {Stp : MachineState → Prop} {R : Nat → Runtime} (hw : 
 /-- `windows_runIn` at one runtime, with each stop. -/
 theorem windows_run (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     {Sr Sm Ss : Nat} (hSr : Sr + 8 ≤ S) (hSm : Sm + 8 ≤ S)
-    (hmc : MemcpySpec Sm)
+    (hmc : MemcpySpec rt Sm)
     {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)} {J : JRel}
     (htr : TransformRun rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J) (hJF : JFrame σ0 T sc m0 J)
     (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
@@ -247,7 +247,7 @@ theorem keep_runF {E : Bool → Prop} (hp : Placed code k)
     (hSn : Sn + 8 ≤ S) (hnew : ∀ nl, NewSpecAt rt rt True Sn lanes nl) (hSd : Sd + 8 ≤ S)
     (hstd : ∀ dim, StandardSpecAt rt rt True Sd dim)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
     (hSr : Sr + 8 ≤ S)
     {J : JPins → JRel} (hJ : JStart rt σ0 T pool wp cell lanes sc m0 J)
     (hJF : ∀ pin, (∃ σ d, PinStart rt σ0 T pool wp cell lanes sc m0 pin σ d) → JFrame σ0 T sc m0 (J pin))

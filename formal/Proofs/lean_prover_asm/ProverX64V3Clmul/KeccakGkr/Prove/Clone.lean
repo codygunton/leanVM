@@ -255,7 +255,7 @@ theorem c144_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Mallo
 
 
 /-- **From `c156`**: a null clone stops; otherwise the `memcpy` of the weights, at `c163`. -/
-theorem c156_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
+theorem c156_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c156 (P156 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨

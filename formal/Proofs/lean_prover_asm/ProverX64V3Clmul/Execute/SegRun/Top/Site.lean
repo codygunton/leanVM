@@ -146,7 +146,7 @@ theorem PoolSite.pool_off (h : PoolSite c P σ l tb lv d) {q : BitVec 64} (h1 : 
   · exact h2 (.inr (.inl hq))
   · exact h3 hq
   · exact h2 (.inr (.inr hq))
-  · have e := ((h.ready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho
+  · have e := ((h.ready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 ho
     exact (h1 hT).2 (.inl (.inl ⟨i, h0, hi, .inl (e ▸ hq)⟩))
   · rcases Nat.eq_zero_or_pos i with rfl | h0
     · exact h3 (e ▸ hq)

@@ -80,7 +80,7 @@ frame's lowest `16` bytes or the callees' stack below the frame. -/
 theorem wakeSt_facts (hf : FrameOk K c) {Sw : Nat} (hSw : Sw + 8 ≤ c.S) {q : BitVec 64}
     (h : wakeSt (c.base + 16#64) Sw q) :
     K.Stk c q ∧ (InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q) := by
-  have := hf.lo; have := hf.top; have := hf.f16
+  have := hf.lo; have := hf.top; have := hf.f24
   have hF : (c.base + 16#64).toNat = c.base.toNat + 16 := hf.base_add (by omega)
   have e := wakeSt_toNat (F := c.base + 16#64) (Sw := Sw) (by omega)
   unfold wakeSt at h
@@ -133,7 +133,7 @@ theorem PubMemK.of_woken (hI : HeadInv K c σc lines d0)
       rw [add_add_ofNat]
       exact ProverX64V3Clmul.Runtime.inRange_add (by decide) (by omega))
   -- A frame byte from offset `16`.
-  have := hf.lo; have := hf.top; have := hf.f16
+  have := hf.lo; have := hf.top; have := hf.f24
   have hFr : ∀ q, InRange c.base K.fsz q → ¬ InRange c.base 16 q → d.get? q = d1.get? q :=
     fun q hq h16 ↦ hu q (fun hpm _ ↦ hI.stackX q ((hI.fr.frame_stk hq)) (hPS q hpm))
       fun _ hx ↦ hx.elim h16 fun hl ↦ by
@@ -173,7 +173,7 @@ theorem wake_ctx {k : Nat} {sh : MachineState} (hh : AtHeadK K k c σc lines n s
   have PP := hI.pool hT
   have hpa := PP.pool
   have hf := hI.fr
-  have := hf.lo; have := hf.top; have := hf.f16
+  have := hf.lo; have := hf.top; have := hf.f24
   have hkd : ∀ q, (sh.data.dmem.get? q).isSome → (d1.get? q).isSome := hM.keep.kept
   have hS0 : ∀ q, K.Stk c q → ¬ c.X.Shared lines sh.data.dmem q := hI.stackX
   have hsys : "syscall" ∈ runtimeSyms := by simp [runtimeSyms]
@@ -197,7 +197,10 @@ theorem wake_ctx {k : Nat} {sh : MachineState} (hh : AtHeadK K k c σc lines n s
     fun i hi ho j hj hst ↦ hS0 _ (wakeSt_facts hf hSw hst).1
       (.inl (.inl ⟨hT, hpk ⟨i, hi, ho, ProverX64V3Clmul.Runtime.inRange_add (by decide) hj⟩⟩)),
     fun i hi ho ↦ ?_, ProverX64V3Clmul.Runtime.mul24_lt (by
-      have := (ProverX64V3Clmul.Runtime.PoolAt.array hpa).2; unfold NoWrap workerBytes at this; omega)⟩,
+      have := (ProverX64V3Clmul.Runtime.PoolAt.array hpa).2; unfold NoWrap workerBytes at this; omega),
+    fun i hi ↦ hkd _ (hI.stkMapped _ (by
+      rw [show (16#64 : BitVec 64) = BitVec.ofNat 64 16 from rfl, add_add_ofNat]
+      exact hf.frame_stack (by have := hf.f24; omega)))⟩,
     ⟨hgot, hgs.2.1, fun j hj hst ↦ hI.stkGot _ hsys j hj (wakeSt_facts hf hSw hst).1,
       fun i hi ho j hj hin ↦ PP.got _ hsys j hj (hpk ⟨i, hi, ho, hin⟩)⟩, hgot, hgs.2.1⟩
   have ho0 := once_congr hi (fun q hq ↦ (hM.arr q hq).symm) ho

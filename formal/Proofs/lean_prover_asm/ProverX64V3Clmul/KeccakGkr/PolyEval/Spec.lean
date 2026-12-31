@@ -300,7 +300,7 @@ theorem epilogue (hp : Placed code k) (hfree : FreeSpec rt S)
 /-- **`PolyEval::new` meets its contract** or stops on an allocation failure, given its
 callees'. -/
 theorem polyEval_spec (hp : Placed code k) (hpow : PowersSpec rt S)
-    (hmal : MallocSpec rt S) (hset : MemsetSpec S) (hmove : MemmoveSpec S) (hfree : FreeSpec rt S)
+    (hmal : MallocSpec rt S) (hset : MemsetSpec rt S) (hmove : MemmoveSpec rt S) (hfree : FreeSpec rt S)
     (σ : RtState) (s : F192) :
     Shim.SpecOrAlloc (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
       (PolyEvalPost rt S σ s) := by
@@ -316,7 +316,7 @@ theorem polyEval_spec (hp : Placed code k) (hpow : PowersSpec rt S)
 placed in the program. -/
 theorem polyEval_spec_placed (hp : Placed code k) {kp : Nat}
     (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) (hmal : MallocSpec rt S)
-    (hset : MemsetSpec S) (hmove : MemmoveSpec S) (hfree : FreeSpec rt S) (σ : RtState) (s : F192) :
+    (hset : MemsetSpec rt S) (hmove : MemmoveSpec rt S) (hfree : FreeSpec rt S) (σ : RtState) (s : F192) :
     Shim.SpecOrAlloc (Kraken.Labels.label! entryLabel) (PolyEvalPre rt S σ s)
       (PolyEvalPost rt S σ s) :=
   polyEval_spec hp (fun σ x ↦ powers_spec hpp hmal σ x) hmal hset hmove hfree σ s

@@ -128,7 +128,7 @@ theorem Pre.buf_toNat (hpre : Pre c) {a : BitVec 64} {len i : Nat} (h : BufAt c.
 
 /-- **A call of `memcpy` into slot `s`**: the last `kept` bytes of row `t * pt + s` there, the rest
 of `Mem` kept; then `B`, the ghosts as they were. -/
-theorem copy_call (hpre : Pre c) (hs : Stg c) (hr : Run c tr)
+theorem copy_call {rt : Runtime} (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr)
     {A B : Cut2} (hAr : A.rs = entry.rs) (hBr : B.rs = entry.rs) (hAb : A.born = [])
     (hAd : A.dirty = [(0, 0, fsz)]) (hBd : B.dirty = [(0, 0, fsz)]) (hBa : B.aliases = [])
     (hBb : B.bounds = [])

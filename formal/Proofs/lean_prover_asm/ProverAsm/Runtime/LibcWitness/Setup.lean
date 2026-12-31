@@ -656,7 +656,9 @@ theorem pool2_post {σ : RtState} {m m' : MachineData} {h : Nat} (hpre : RtPre (
   · -- The late worker's record is live.
     obtain rfl : i = 1 := by omega
     rw [hthr]
-    refine ⟨by simp [pool2σ, threadBytes], fun he => ?_, fun ho => absurd ho (honce 1 (by decide))⟩
+    refine ⟨by simp [pool2σ, threadBytes], fun he => ?_, fun ho => absurd ho (honce 1 (by decide)), by
+      have hal := hi.al
+      rw [BitVec.toNat_ofNat]; omega⟩
     have := congrArg BitVec.toNat (congrArg Prod.fst he)
     dsimp only at this
     rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat] at this

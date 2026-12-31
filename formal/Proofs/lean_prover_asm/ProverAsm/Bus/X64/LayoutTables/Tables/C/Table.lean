@@ -266,7 +266,7 @@ theorem cKo_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
 
 /-- **Phase C**, from B's exit `bEnd` to D's entry `arC`: the padding's block, `keccak_f` of the zero state,
 KECCAK's `Table` at the frame's 1832. -/
-theorem phaseC (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
+theorem phaseC (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hkf : VerifierKeccakFSpec) (hSk : verifierKeccakFStack + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g st) :
     Eventually (step1 Host.exe)

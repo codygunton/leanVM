@@ -43,9 +43,9 @@ theorem fills_spec {kS kD kJ kK kA tS tD tJ tA kC kI kF : Nat} (hpS : Placed Pro
     (hSr : Sr + 72464 ≤ S) (hSd : 72464 + Sd + drainFrame ≤ S) (hSs : FillTramp.Set.O.fsz + 56 + rt.budget + 16 ≤ Sd)
     (hSe : FillTramp.Deref.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSj : FillTramp.Jump.O.fsz +
         (ProverX64V3Clmul.Field.Inv.invStack + 8) + rt.budget + 16 ≤ Sd)
-    (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
         (hplt : PltJmp "__tls_get_addr")
-    (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell off) (hK : FillClaimS rt Sd .keccak) :
+    (hmem : MemSpecs rt rt.budget) (hdr : DrainSpecMachine rt Sd cell off) (hK : FillClaimS rt Sd .keccak) :
     FillsSpecS rt S cell tb off := by
   have leR : ∀ {n}, n ≤ 72464 → Sr + n ≤ S := fun hn => Nat.le_trans (Nat.add_le_add_left hn Sr) hSr
   have leD : ∀ {n}, n ≤ 72464 → n + Sd + drainFrame ≤ S := fun hn => by omega

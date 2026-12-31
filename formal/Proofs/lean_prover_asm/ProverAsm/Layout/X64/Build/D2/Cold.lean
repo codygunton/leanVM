@@ -88,7 +88,7 @@ theorem d2_cold_call {Gs : MachineState → Prop} (hp : Placed code k) (hup : Po
     (hi : ImageOffFrame S tb m0)
     (hc : ColdAt proveImage rt σ0 tb off line m0)
     (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hlt : n < 2 ^ 64)
-    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec Sr)
+    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec rt Sr)
     (hA : AtB k σ0 1 (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PEAt
         (some n) rt S σ0 1 pool wp cell
       (coldScratch tb off line) a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
@@ -111,7 +111,7 @@ theorem d2_cold {Gs : MachineState → Prop} (hp : Placed code k) (hup : PoolUpA
     (hi : ImageOffFrame S tb m0)
     (hc : ColdAt proveImage rt σ0 tb off line m0)
     (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hlt : n < 2 ^ 64)
-    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec Sr)
+    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec rt Sr)
     (hA : AtB k σ0 1 (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PEAt
         (some n) rt S σ0 1 pool wp cell
       (coldScratch tb off line) a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :

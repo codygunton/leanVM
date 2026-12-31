@@ -258,7 +258,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 
 /-- **The new node's child `J` relinked** (`un6`): on to the next (`un5`); the last, into the half: at its end
 (`ui3`), else its keys from the index on a slot on (`memmove`, on to `ui0`). -/
-theorem un6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : Sr + 368 ≤ S)
+theorem un6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0) {J : Nat}
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un6
       (PSp rt S σ0 m0 f g tf tg false (CNew J (ER J true))) g' st (rtRel σ0.own)) :

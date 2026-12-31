@@ -902,7 +902,7 @@ theorem post2_step (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt Sp) (h
 
 /-- **After `posix_memalign`**: the return of `0`, or `memcpy` of the old block's bytes into the
 new block, then `free`. -/
-theorem post_step (hp : NativeRustcX64.Placed code k) (hmc : MemcpySpec Sp) (hfr : FreeSpec rt Sp)
+theorem post_step (hp : NativeRustcX64.Placed code k) (hmc : MemcpySpec rt Sp) (hfr : FreeSpec rt Sp)
     (hS : Sp + 48 ≤ S) (hpre : RtPre rt S σ0 m0) (hold : Old σ0 S m0)
     (hn : 0 < (reg m0 .rcx).toNat) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st (rtRel fun a => σ0.own a ∨ blk m0 a)) :
@@ -1133,7 +1133,7 @@ theorem scratch_ret {m : MachineData} {S : Nat} {a : BitVec 64} (h : scratch m S
 /-- **The entry's walk**: the tail call of `realloc`, or the call of `posix_memalign` and what
 follows it. -/
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hral : ReallocSpec rt S) (hpm : PosixMemalignSpec rt Sp)
-    (hmc : MemcpySpec Sp) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤ S) (hpre : RtPre rt S σ0 m0)
+    (hmc : MemcpySpec rt Sp) (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤ S) (hpre : RtPre rt S σ0 m0)
     (hold : Old σ0 S m0) (hn : 0 < (reg m0 .rcx).toNat) (hdf : m0.df = false) {j : Nat}
     (hj : (reg m0 .rdx).toNat = 2 ^ j) :
     Eventually (step1 Host.exe) (Done rt S σ0 m0) ⟨m0, Host.addrOf k⟩ := by
@@ -1366,7 +1366,7 @@ end
 /-- **`__rust_realloc` meets `RustReallocSpec`**, from `realloc`'s contract with the same stack,
 and `posix_memalign`'s, `memcpy`'s and `free`'s with 48 bytes less. -/
 theorem rust_realloc_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sp : Nat}
-    (hral : ReallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hmc : MemcpySpec Sp)
+    (hral : ReallocSpec rt S) (hpm : PosixMemalignSpec rt Sp) (hmc : MemcpySpec rt Sp)
     (hfr : FreeSpec rt Sp) (hS : Sp + 48 ≤ S) : RustReallocSpec rt S := by
   rintro σ0 m0 ⟨hpre, hlive, -, hnw, hscr, hn, ⟨j, hj⟩, hdf⟩
   rw [show Kraken.label! rustReallocLabel = Host.addrOf k from hp.label (j := 0) rfl]

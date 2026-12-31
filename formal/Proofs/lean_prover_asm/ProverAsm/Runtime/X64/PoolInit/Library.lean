@@ -34,9 +34,9 @@ open ProverX64V3Clmul.DispKit (PoolInitIn)
 /-- **The contracts of the C library and the loader**, with `S` bytes of stack: those of `Contracts` that are about no pinned code but
 rustc's `memcpy` and `memset`. -/
 structure LibraryAt [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop where
-  memcpy : MemcpySpec S
-  memmove : MemmoveSpec S
-  memset : MemsetSpec S
+  memcpy : MemcpySpec rt S
+  memmove : MemmoveSpec rt S
+  memset : MemsetSpec rt S
   bcmp : BcmpSpec S
   malloc : MallocSpec rt S
   calloc : CallocSpec rt S
@@ -46,7 +46,7 @@ structure LibraryAt [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop wher
   futexWake : FutexWakeSpec S
   tls : TlsGetAddrSpec rt S tb
   plt : PltJmp "__tls_get_addr"
-  log10 : Log10Spec S
+  log10 : Log10Spec rt S
   cxa : CxaThreadAtexitSpec rt S
 
 /-- **The code of the setup**: its entry function, `Once::call`, the closure and what the thread loop calls. -/

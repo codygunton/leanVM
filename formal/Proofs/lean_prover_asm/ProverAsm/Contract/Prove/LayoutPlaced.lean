@@ -54,9 +54,9 @@ structure LayoutLib [Host] (rt : Runtime) (Sr : Nat) : Prop where
   calloc : CallocSpec rt Sr
   realloc : ReallocSpec rt Sr
   free : FreeSpec rt Sr
-  memset : MemsetSpec Sr
-  memcpy : MemcpySpec Sr
-  memmove : MemmoveSpec Sr
+  memset : MemsetSpec rt Sr
+  memcpy : MemcpySpec rt Sr
+  memmove : MemmoveSpec rt Sr
 
 /-- **What `layout_of` needs of the checked sections `secs`** of the linked file, laid out with the sizes `l`: `p`, `q`
 and `v` are the sections of the prefix `"in"`, of `KECCAK_HEAD` and of `String`'s `fmt::Write` table.

@@ -353,10 +353,10 @@ theorem launch_of (hL : Layout c) {s t : WalkState GPow} {p : Prediction Arg} {n
 /-- **Part (b)**: from `Ready` (1873) the machine stops or reaches `Launch` (2006), with what it
 gives beside it (`LaunchFacts`), the function's blocks (`launchOwn`). The callees: `Prediction::own`,
 `__rust_alloc`, `memcpy`, `GPow::new`. -/
-theorem ready_launch (hp : Placed code c.k) (hL : Layout c)
+theorem ready_launch {rt : Runtime} (hp : Placed code c.k) (hL : Layout c)
     (hown : OwnSpecA c.rt (c.S + WalkMem.walkFrame - ownFrame))
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
-    (hcpy : MemcpySpec (c.S + WalkMem.walkFrame))
+    (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame))
     (hN : GPowNewSpecA c.rt (c.S + WalkMem.walkFrame - gpowNewFrame)) {s t : WalkState GPow}
     {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {own : List Region}
     {σ : RtState} {tb : Option GPowHdr} (hR : Ready c s t yp p n es' bl own σ tb st)

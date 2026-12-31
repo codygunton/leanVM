@@ -135,7 +135,7 @@ theorem out_step (hp : Placed code k) (hpre : KeccakHashPre rt S σ bs m0) (g : 
 
 /-- **`keccak_hash` meets its contract**, given `keccak_f`'s and `memcpy`'s. -/
 theorem keccakHash_spec_of (hp : Placed code k) (hkf : VerifierKeccakFSpec) {Sm : Nat}
-    (hmc : MemcpySpec Sm) (hSm : Sm + 528 ≤ S) (hS : 1008 ≤ S) : KeccakHashSpec rt S := by
+    (hmc : MemcpySpec rt Sm) (hSm : Sm + 528 ≤ S) (hS : 1008 ≤ S) : KeccakHashSpec rt S := by
   intro σ bs m0 hpre
   have g := geo_of hpre hS
   rw [show Kraken.label! keccakHashLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
@@ -168,7 +168,7 @@ theorem keccakHash_spec_of (hp : Placed code k) (hkf : VerifierKeccakFSpec) {Sm 
 /-- **`keccak_hash` meets its contract**, from its placed code, `keccak_f`'s and `memcpy`'s contract:
 its frame's 528 bytes of stack, then `keccak_f`'s 480 or `memcpy`'s `Sm`. -/
 theorem keccakHash_spec {kf : Nat} (hp : Placed code k)
-    (hpf : Placed ProverX64V3Clmul.Verifier.HashKeccakF.code kf) {Sm : Nat} (hmc : MemcpySpec Sm)
+    (hpf : Placed ProverX64V3Clmul.Verifier.HashKeccakF.code kf) {Sm : Nat} (hmc : MemcpySpec rt Sm)
     (hSm : Sm + 528 ≤ S) (hS : 1008 ≤ S) : KeccakHashSpec rt S :=
   keccakHash_spec_of hp (verifierKeccakF_spec hpf) hmc hSm hS
 

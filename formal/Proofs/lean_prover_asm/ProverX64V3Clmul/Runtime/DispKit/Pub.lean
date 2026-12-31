@@ -296,13 +296,13 @@ end DispSite
 
 /-! ## The context's facts -/
 
-/-- **The frame's numbers**: the callees' stack (`S ≥ 8`) right below the frame, the frame of more
-than `16` bytes not wrapping around, its base `16`-aligned (RSP `16`-aligned at the head). -/
+/-- **The frame's numbers**: the callees' stack (`S ≥ 8`) right below the frame, the frame of
+`24` bytes or more not wrapping around, its base `16`-aligned (RSP `16`-aligned at the head). -/
 structure FrameOk (K : DispSite) (c : DispCtx) : Prop where
   S8 : 8 ≤ c.S
   lo : c.lo.toNat + (c.S - 8) = c.base.toNat
   top : c.base.toNat + K.fsz ≤ 2 ^ 64
-  f16 : 16 < K.fsz
+  f24 : 24 ≤ K.fsz
   al : c.base.toNat % 16 = 0
 
 /-- **The context's facts at the head**, the runtime at `σc`, the workers' scratches holding
@@ -880,13 +880,13 @@ theorem head_ends (H : HeadCode code K rs) (hp : Placed code k) {st : MachineSta
       ⟨⟨fun i hi' ↦ hI.stkMapped _ (hf.frame_stack hi'), hf.frame_nw⟩,
         ⟨hpub.inTask.1, c.X.it.isLt⟩,
         ⟨ProverX64V3Clmul.Runtime.TopologyAt.mapped hpub.topo, hpub.topoNw⟩, trivial⟩ ?_
-    have h01 : Apart c.base K.fsz c.X.it 1 := apart_of_not_inRange (by have := hf.f16; omega)
+    have h01 : Apart c.base K.fsz c.X.it 1 := apart_of_not_inRange (by have := hf.f24; omega)
       (by decide) fun i hi hin ↦ by
         obtain rfl : i = 0 := by omega
         rw [add_ofNat_zero] at hin
         exact hS0 _ hin hitS
     have h02 : Apart c.base K.fsz (addrOf topologyLabel) topoBytes :=
-      apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦ hS0 _ hin (hstS i hi)
+      apart_of_not_inRange (by have := hf.f24; omega) (by decide) fun i hi hin ↦ hS0 _ hin (hstS i hi)
     have h12 : Apart c.X.it 1 (addrOf topologyLabel) topoBytes :=
       apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ by
         have e := ProverX64V3Clmul.Runtime.eq_of_inRange_one hin

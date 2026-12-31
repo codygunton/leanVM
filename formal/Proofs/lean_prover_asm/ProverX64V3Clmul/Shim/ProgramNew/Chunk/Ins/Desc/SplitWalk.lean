@@ -213,7 +213,7 @@ theorem sa_reach (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h0 h1
   exact sa_step hr hS hw h0 (edgeOk2_of_edgeOkF h1.1) h1.2 h.2 hA
 
-theorem sb_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+theorem sb_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {cj w i : Nat} (hi : i ≤ 11) :
     r.Reach S (SB i) (SP rt r cj w QSB) (r.In S (C1 i) (SP rt r cj w (QC1 i))) := by
   obtain ⟨S0, hw, h⟩ := walkOk1 (sb_ok i (by omega))
@@ -221,7 +221,7 @@ theorem sb_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hcpy 
   obtain ⟨ok, ww, hl, cov, rsp0, rdi0, rsi0, rdx0, l11, w0, wl⟩ := h
   exact step_sb hr hS hSr hcpy hi hw ok ww hl cov rsp0 rdi0 rsi0 rdx0 l11 w0 wl
 
-theorem c1_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+theorem c1_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {cj w i : Nat} (hi : i ≤ 11) :
     r.Reach S (C1 i) (SP rt r cj w (QC1 i)) (r.In S (C2 i) (SP rt r cj w (QC2 i))) := by
   obtain ⟨S0, hw, h⟩ := walkOk1 (c1_ok i (by omega))
@@ -229,7 +229,7 @@ theorem c1_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hcpy 
   obtain ⟨ok, ww, hl, cov, rsp0, rdi0, rsi0, rdx0, l11, l12⟩ := h
   exact step_c1 hr hS hSr hcpy hi hw ok ww hl cov rsp0 rdi0 rsi0 rdx0 l11 l12
 
-theorem m1_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hmv : MemmoveSpec Sr)
+theorem m1_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hmv : MemmoveSpec rt Sr)
     {cj w i : Nat} (hi : i ≤ 11) (hlt : sidx i < sxlen i) :
     r.Reach S (M1 i) (SP rt r cj w (QM1 i)) (r.In S (M2 i) (SP rt r cj w (QM2 i))) := by
   obtain ⟨S0, hw, h⟩ := walkOk1 (m1_ok i (by omega) hlt)
@@ -247,7 +247,7 @@ theorem m2_reach (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11
   exact step_m2 hr hS hw (edgeOk2_of_edgeOkF h0.1) h0.2 h.2
 
 /-- **`C2 i` to `E i`**, through the `memmove`s when the key is not its half's last. -/
-theorem c2_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hmv : MemmoveSpec Sr)
+theorem c2_reach (hr : r.Ok rt S) (hS : fsz ≤ S) (hSr : Sr + fsz ≤ S) (hmv : MemmoveSpec rt Sr)
     {cj w i : Nat} (hi : i ≤ 11) :
     r.Reach S (C2 i) (SP rt r cj w (QC2 i)) (r.In S (E i) (SP rt r cj w (QM2 i))) := by
   have h := c2_ok i (by omega)
@@ -279,7 +279,7 @@ theorem e_reach (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11)
 
 /-- **A full leaf's split**, given the copies' contracts: `SA i` to the climb, a new root, or
 `malloc`'s failure. -/
-theorem split_leaf (hcpy : MemcpySpec Sr) (hmv : MemmoveSpec Sr) (hSr : Sr + fsz ≤ S)
+theorem split_leaf (hcpy : MemcpySpec rt Sr) (hmv : MemmoveSpec rt Sr) (hSr : Sr + fsz ≤ S)
     (hS : fsz ≤ S) : SplitLeaf rt S := by
   intro r hr cj w i g st hA
   have hi : i ≤ 11 := by

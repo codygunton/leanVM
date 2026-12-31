@@ -226,7 +226,7 @@ variable [Host] {k : Nat}
 the invariant at the entry `m`, the slot in place (`SlotReady`), and the caller's state `m0` below
 the entry's pushes. -/
 theorem claim_run (hp : Placed code k) {rt : Runtime} {S S' : Nat}
-    (hms : MemsetSpec S') (hS : closure1Frame + S' ≤ S) {E : SkipEnv} {M : SkipModel}
+    (hms : MemsetSpec rt S') (hS : closure1Frame + S' ≤ S) {E : SkipEnv} {M : SkipModel}
     {WitInv : DataMem → Prop} {WitFp Keep : BitVec 64 → Prop}
     (hlay : LayerSpec S' E.wit WitInv WitFp M.W.written M.blocks) (hwfr : WitFrame WitInv WitFp)
     (hstg : StageSpec k) {m : MachineData} {c : Claim} (hst : StackOk m S)

@@ -105,7 +105,7 @@ theorem mid_read {pi : Nat} {g : Nat → BitVec 64} {st : MachineState} (P : FNo
 
 /-- **The three copies** (`FB` to `F3`). -/
 theorem fb_f3 (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hcp : MemcpySpec Sc) {cj w pi : Nat} (hok : okF pi = true) {c91 c92 c95 : BitVec 64}
+    (hcp : MemcpySpec rt Sc) {cj w pi : Nat} (hok : okF pi = true) {c91 c92 c95 : BitVec 64}
     {E : List FNode → FNode → (Nat → BitVec 64) → Prop}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (FB pi) (fun g' d ↦ g' 96 ≠ 0 ∧

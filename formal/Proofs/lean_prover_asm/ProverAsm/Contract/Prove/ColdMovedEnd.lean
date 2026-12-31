@@ -28,8 +28,8 @@ theorem Cx.movedEnd9 [Host] {c : Cx} [∀ i, StopOk c.Stp { c.a with inputs := i
     (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure3Closure0.code kc)
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (hd : DrainSpecMachine c.rt Sd c.cell c.off) (hbud : c.rt.budget + 480 ≤ Sd) (hSf : Sd + drainFrame + 8 ≤ c.S)
-    (hSr : Sr + 8 ≤ c.S) (hSm : Sm + 488 ≤ c.S) (hfree : FreeSpec c.rt Sr) (hcpy : MemcpySpec Sr)
-        (hcpyM : MemcpySpec Sm)
+    (hSr : Sr + 8 ≤ c.S) (hSm : Sm + 488 ≤ c.S) (hfree : FreeSpec c.rt Sr) (hcpy : MemcpySpec c.rt Sr)
+        (hcpyM : MemcpySpec c.rt Sm)
     (hκ : ∃ κ, c.a.mem.len = 2 ^ κ) (hτ : TausFit c.a.layout)
     (hfills : ∀ T p wp sc, sc.off = c.off → FillsRun c.Stp c.rt c.S c.cd T p wp c.cell c.tb sc) : c.MovedEnd9 := by
   rintro s e ⟨rt₀, σ1, T, p, wp, sc, a1, m1, g, s1, St, hL, hQ, J⟩

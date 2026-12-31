@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.BarFix
 
 /-!
@@ -132,9 +133,9 @@ theorem since_facts (hT2 : 2 ≤ T) (E : EntryOk rt S σ0 T pool wp cell sc rs v
       · rw [h2]
         exact ⟨hthr i h1 hi, (hpl4 i h1 hi).2.1⟩
     · rw [L.threads.2]
-      refine ⟨hthr i h0 hi, (hpl4 i h0 hi).2.1, fun ho ↦ ?_⟩
+      refine ⟨hthr i h0 hi, (hpl4 i h0 hi).2.1, fun ho ↦ ?_, (hpl4 i h0 hi).2.2.2⟩
       rcases L.started i hi ho with ⟨h1, h2⟩ | ⟨-, h2⟩
-      · rw [h2]; exact (hpl4 i h0 hi).2.2 h1
+      · rw [h2]; exact (hpl4 i h0 hi).2.2.1 h1
       · exact h2
   · have word : ∀ {a : BitVec 64} {o n v : Nat}, o + 8 ≤ n ∧ n ≤ 2 ^ 32 → (∀ q, InRange a n q → ThreadRo q) →
         WordAt m.dmem (a + BitVec.ofNat 64 o) 8 v → WordAt d (a + BitVec.ofNat 64 o) 8 v := fun ho hr hw ↦
@@ -272,7 +273,7 @@ theorem poolReady_of_since (E : EntryOk rt S σ0 T pool wp cell sc rs vt m) (L :
       have h := F.shared q (F.poolB q hq).1 (F.poolB q hq).2
       ⟨h.1, h.2.2⟩
     refine ⟨PP.align, I.closed, ⟨?_, pst (o := 8) (by decide) hp8, fun i hi ↦ ?_, hpnw, I.lock, I.panicLock, I.payload, I.workers, I.len, fun i hi ↦ ?_, hanw,
-      fun q hq ↦ (old q hq).2, hnp'⟩, PP.workers, fun q hq ↦ ?_, fun hq ↦ ?_, fun i hi hq ↦ ?_, fun q hq ↦ (old q hq).1.1, fun l hl i hi hq ↦ ?_, fun i hi ho ↦ ?_⟩
+      fun q hq ↦ (old q hq).2, hnp'⟩, PP.workers, fun q hq ↦ ?_, fun hq ↦ ?_, fun i hi hq ↦ ?_, fun q hq ↦ (old q hq).1.1, fun l hl i hi hq ↦ ?_, fun i hi ho ↦ ?_, fun i h0 hi ho ↦ ?_⟩
     · have h := pst (o := 0) (n := 8) (by decide) (by rw [z]; exact hp0)
       rwa [z] at h
     · exact (old _ ⟨hT2, .inl (inRange_ofLt hi)⟩).2
@@ -298,6 +299,8 @@ theorem poolReady_of_since (E : EntryOk rt S σ0 T pool wp cell sc rs vt m) (L :
         · have h := hlo (σ0.thr i + BitVec.ofNat 64 threadParker + BitVec.ofNat 64 j) (.inl (.inl ⟨i, h1, hi, .inl
             (sub (inRange_ofLt hj) (show threadParker + 4 ≤ threadBytes by decide) (show threadBytes ≤ 2 ^ 32 by decide))⟩))
           exact ⟨h.1, h.2.1⟩
+    · have hr := F.live.2.2.2 i h0 hi
+      exact parker_aligned (by rw [hr.2.2.1 ho]; exact hr.2.2.2)
   · have hq := inRange_ofLt (a := addrOf poolLabel) hi
     rw [hstat _ (.inr (.inl hq)) (hst i hi)]
     exact hst i hi

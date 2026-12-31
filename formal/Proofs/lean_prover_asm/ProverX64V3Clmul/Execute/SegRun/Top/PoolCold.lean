@@ -90,7 +90,7 @@ theorem coldSrc_of_post (h : ColdAt I rt σ tb off line m) (hq : PoolInitPost rt
   · exact obj (ImageHere.static (.inr (.inl hq)))
   · exact obj (ImageHere.worker hq)
   · exact obj (ImageHere.static (.inr (.inr hq)))
-  · exact .inl (hfr q (.inr ⟨i, h0, hi, (hlive.2.2.2 i h0 hi).2.2 ho ▸ hq⟩)).1
+  · exact .inl (hfr q (.inr ⟨i, h0, hi, (hlive.2.2.2 i h0 hi).2.2.1 ho ▸ hq⟩)).1
   · rcases Nat.eq_zero_or_pos i with rfl | h0
     · rw [hmain] at hq
       exact obj (ImageHere.worker hq)

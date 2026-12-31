@@ -33,14 +33,14 @@ public section
 /-- **From `cpu::prove`'s call to the first call of `execute_once` with its precondition, and from each return `r` of it, for a run that fails with `e`**: 23 with the error; or, where it gives no result, the second call with its
 precondition, and 23 from each return of that. For `tp = true`, where `TOPOLOGY` is set at `cpu::prove`'s call, the calls of `execute_once` come with it set. `Q`: a fact of the shared bytes that each return with a result has; `Vr`: the shared memory
 with it, which `cpu::prove`'s return has. -/
-theorem publish_fault_mid [Host] {tp : Bool} {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S Sc So : Nat} {σs σ0 : RtState} {ms m0 : MachineData} {H0 : BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
+theorem publish_fault_mid [ProverAsm.Model.End.Repr.CallShape] [Host] {tp : Bool} {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S Sc So : Nat} {σs σ0 : RtState} {ms m0 : MachineData} {H0 : BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {k k' : Nat} {e : ExecError} {Vr : ExecVocab} {Q : DataMem → Prop}
     (hQ : (publishVocab tb off σ0 m0 m0.dmem).Keeps Q) (hV : ∀ {σ d H}, (publishVocab tb off σ0 m0 m0.dmem).Sh.At σ d H → Q d → Vr.Sh.At σ d H) (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl x.rho σ0 H0 m0)
-    (hsh : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hT : tp = true → ∃ T, TopologyAt T m0.dmem)
+    (hsh : SharedCall ProverAsm.Model.End.Repr.callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hT : tp = true → ∃ T, TopologyAt T m0.dmem)
     -- A representation of the witness that the calls of `execute_once` get.
     {PR : ProgramRepr} (hpre0 : CpuProvePreGot PR rt S σ0 x program bl x.rho m0) (hin0 : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0)
-    (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun c ↦ (∃ w, ProverX64V3Clmul.Shim.CpuProve.AtWith k m0 w ∧ ProverX64V3Clmul.Shim.ExecuteWith.AtFirstOnce k' w.data c) ∧
       ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (PR.only (· = program)) rt So σ0 H0 x program bl true c.data ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 →
@@ -109,12 +109,12 @@ theorem faultRun_some {Block : Type} {e : ExecError} {program : ProverAsm.Model.
   fun ⟨h, _⟩ ↦ h.elim (fun h ↦ Bool.false_ne_true h.1) fun h ↦ by cases h
 
 /-- **From `cpu::prove`'s call to 23 with the error, or a stop of `execute_once`'s contract** (`hone`), for each run that fails: also where the main frame alone is too large, so that `segments::run` is never called. A fact `Q` of the shared bytes that `execute_once` leaves with the error holds at `cpu::prove`'s return (`Vr`). -/
-theorem publish_fault_at23 [Host] {tp : Bool} {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S Sc So : Nat} {σs σ0 : RtState} {ms m0 : MachineData} {H0 : BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
+theorem publish_fault_at23 [ProverAsm.Model.End.Repr.CallShape] [Host] {tp : Bool} {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S Sc So : Nat} {σs σ0 : RtState} {ms m0 : MachineData} {H0 : BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {k k' : Nat} {e : ExecError} {Stp : MachineState → Prop} {Vr : ExecVocab} {Q : DataMem → Prop}
     (hQ : (publishVocab tb off σ0 m0 m0.dmem).Keeps Q) (hV : ∀ {σ d H}, (publishVocab tb off σ0 m0 m0.dmem).Sh.At σ d H → Q d → Vr.Sh.At σ d H) (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl x.rho σ0 H0 m0)
-    (hsh : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hT : tp = true → ∃ T, TopologyAt T m0.dmem) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S)
-    (hone : ExecuteOnceFact Stp ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) Q (shimRepr.only (· = program)) (faultRun e) (faultRepr Block) rt So x (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0) :
+    (hsh : SharedCall ProverAsm.Model.End.Repr.callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hT : tp = true → ∃ T, TopologyAt T m0.dmem) (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S)
+    (hone : ExecuteOnceFact Stp ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) Q (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (faultRun e) (faultRepr Block) rt So x (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0) :
     Eventually (step1 Host.exe) (fun p ↦ FaultAt23 Block k Vr rt S σ0 H0 x program e m0 p ∨ Stp p) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   refine (publish_fault_mid (tp := tp) (Block := Block) (e := e) hQ hV hp hpw h hsh hT h.pre h.inputs hmc hfree hSo hS).bind fun c ⟨⟨_, _, c1⟩, c2, hgo⟩ ↦ ?_
   obtain ⟨m, pc⟩ := c

@@ -209,7 +209,7 @@ theorem Call.LateM.bytes_back (h : c.LateM it σ ls d) (hp : Pre c) (hsh : c.Off
   · exact ⟨.inl (.inr hq), hp.reads_some (.inr hq)⟩
   · refine start hT (.inl ⟨i, h0, hi, .inl ?_⟩)
     rcases (L.woken hT).started (arr0 hT) hi hw with ⟨w0, e⟩ | ⟨-, e⟩
-    · rwa [e, ((hPR.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 w0] at hq
+    · rwa [e, ((hPR.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 w0] at hq
     · rwa [e] at hq
   · exact ⟨.inr (.inl ⟨i, hi, .inr hq⟩), ((hPR.1.2.2.2.1 i hi).2.2.2.2.2.1 q (.inl hq)).1⟩
   · refine start hT ?_

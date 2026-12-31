@@ -307,7 +307,7 @@ public section
 variable [Host] {k : Nat}
 
 /-- **`replicate`'s task closure meets its contract**, given `memcpy`'s. -/
-theorem repl_spec (hp : Placed code k) {S : Nat} (hmc : MemcpySpec S) : ReplSpec S := by
+theorem repl_spec {rt : Runtime} (hp : Placed code k) {S : Nat} (hmc : MemcpySpec rt S) : ReplSpec S := by
   intro c m hpre
   let R : Run := ⟨S, c, m⟩
   have h : R.Pre := hpre

@@ -226,7 +226,7 @@ or the next task's `b44` (`b135` after the last) with the totals `skipTask`'s, t
 kept, the run's effect a `Frame` writing `m0`'s stack, the box's first `30016` bytes and the
 totals. `SkipBlock::run` is `StageSpec`. -/
 theorem task_step (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
-    (hms : MemsetSpec S') {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
+    (hms : MemsetSpec rt S') {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
     {blocks : ℕ → ℕ → ℕ → BitVec 64} {A : TaskAddrs} {written nb len nG : Nat} {rounds : ℕ → ℕ}
     {sb : SkipBlock} {gs : ℕ → ℕ → BitVec 64} {tot : ℕ → ℕ → BitVec 64} {F stop : BitVec 64}
     {t : Nat} (hlay : LayerSpec S' A.wit WitInv WitFp written blocks) (hwfr : WitFrame WitInv WitFp)
@@ -638,7 +638,7 @@ RDI `t`, R12 the slot, R13 the task closure, R14 `F + 3816`, RBP `rbp0`, the fra
 totals the model's state `mst`'s. A stop, or `b135` with the totals `skipTask`'s over the tasks
 `t` to `stop`. -/
 theorem claim_loop (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
-    (hms : MemsetSpec S') {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
+    (hms : MemsetSpec rt S') {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
     {blocks : ℕ → ℕ → ℕ → BitVec 64} {A : TaskAddrs} {Wt : Layer.LayerWitness} {step nG : Nat}
     {ws : ℕ → Array (BitVec 64)} {gs : ℕ → ℕ → BitVec 64} {F rbp0 : BitVec 64} {stopN : Nat}
     (hlay : LayerSpec S' A.wit WitInv WitFp Wt.written blocks) (hwfr : WitFrame WitInv WitFp)

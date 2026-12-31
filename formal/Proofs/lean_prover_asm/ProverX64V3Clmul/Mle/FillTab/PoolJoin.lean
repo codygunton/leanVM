@@ -378,7 +378,8 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closu
     rw [hm]
     exact (Open.view_entry hKOk).wordAt (by decide)
   have hTb : 24 * X.T ≤ 2 ^ 64 := by unfold NoWrap workerBytes at hanw; omega
-  have hMem : Open.Mem KO d := Open.mem_of hrt0 (since_facts (sc := ⟨X.tbs, X.off, lines⟩) hT E hL0 hlive).live rfl hTb
+  have hMem : Open.Mem KO d := Open.mem_of (K := KO) (htop := fun q hq ↦ hM0.kept q (hmid.stack hpre
+      (Open.top_stk (F := fb m0 + 8#64) (by omega) (by omega) (by omega) (by omega) hq)).1) hrt0 (since_facts (sc := ⟨X.tbs, X.off, lines⟩) hT E hL0 hlive).live rfl hTb
     (hwo (by decide) hwp hM0) (hwo (by decide) hwl hM0)
     (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil) fun q hq ↦ by
       have hq : InRange (fb m0 + 8#64 - 8#64 - BitVec.ofNat 64 (Sd + drainFrame)) (Sd + drainFrame + 8) q := hq

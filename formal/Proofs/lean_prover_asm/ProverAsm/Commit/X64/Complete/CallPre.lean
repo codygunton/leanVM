@@ -108,14 +108,14 @@ theorem slots_in {h : Nat} (hN : c.N = 2 ^ h) {j i q : Nat} (hc : c.cut ≤ j) (
 
 /-- **`hash_many_from_state_uninit`'s precondition** on `m` nodes of level `j` from `f`, into their
 parents' slots, `ZERO_STATE` the state. -/
-theorem call_pre {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nodes, units })
+theorem call_pre {rt : Runtime} {h : Nat} (hN : c.N = 2 ^ h) {stc : Builder} (hst : ∃ nodes units, stc = { c.st with nodes, units })
     {d : MachineData} (hF : c.Fr stc d) (hk : Kept c.m0.dmem d.dmem) (hdf : d.df = false)
     (hrsp : rspOf d = rspOf c.m0 - BitVec.ofNat 64 fsz) {j f m : Nat} (hc : c.cut ≤ j) (hj : j + 1 ≤ h)
     (hm : m % 2 = 0) (hm0 : 0 < m) (hfm : f + m ≤ 2 ^ (h - j))
     (hrdi : reg d .rdi = c.nodeAddr j f) (hrsi : (reg d .rsi).toNat = 32 * m) (hrdx : (reg d .rdx).toNat = 64)
     (hrcx : reg d .rcx = (Kraken.label! zeroStateTable.1).toBitVec)
     (hr8 : reg d .r8 = c.nodeAddr (j + 1) (f / 2)) (hr9 : (reg d .r9).toNat = 32 * (m / 2)) :
-    HashManyPre c.S0 d := by
+    HashManyPre rt c.S0 d := by
   obtain ⟨hnw, -, -, -, -⟩ := hp.np_facts
   have hl : c.len = (2 * c.N) >>> c.cut - 1 := rfl
   have hidx : ∀ j' x, idx c.N c.cut j' x = flatStart c.N j' - flatStart c.N c.cut + x := fun _ _ => rfl

@@ -156,7 +156,7 @@ theorem shared_safe (hP : PoolReady σ T pool wp cell sc m.dmem) (hF : FragmentF
   have hst := hF.sharedApart.2.2.2.2.2
   rcases hq with hq | ⟨i, hi, ⟨hT, h0, ho', hq⟩ | hq⟩ | ⟨hT, hq⟩
   · exact PoolReady.reads_mapped hP (.inl hq)
-  · rw [((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho'] at hq
+  · rw [((hP.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 ho'] at hq
     exact (hst hT).1 q (.inl (.inl ⟨i, h0, hi, .inl hq⟩))
   · exact (PoolReady.tlsByte hP hi (.inr (.inl hq))).1
   · exact (hst hT).1 q (.inl hq)

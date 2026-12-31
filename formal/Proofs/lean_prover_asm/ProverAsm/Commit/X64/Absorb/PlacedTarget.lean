@@ -27,8 +27,8 @@ def absorb_spec_stack [Host] : Prop :=
     Placed ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code kh →
     Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf →
     Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code km →
-    OnceCallSpec rt (S0 + ProverAsm.Commit.X64.Once.closureFrame) → CallocSpec rt S0 → MemsetSpec S0 →
-    MemcpySpec S0 → AbsorbSpec rt (ProverAsm.Commit.X64.Absorb.absorbStack S0) 4
+    OnceCallSpec rt (S0 + ProverAsm.Commit.X64.Once.closureFrame) → CallocSpec rt S0 → MemsetSpec rt S0 →
+    MemcpySpec rt S0 → AbsorbSpec rt (ProverAsm.Commit.X64.Absorb.absorbStack S0) 4
 
 /-- C2.07:absorb, by the landed `absorb_spec_stack`. -/
 theorem absorb_spec_stack_holds [Host] : Deployment.C2.Target.absorb_spec_stack :=

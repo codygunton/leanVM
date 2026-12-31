@@ -39,7 +39,7 @@ theorem pad_step [Host] (rt : Runtime) (S : Nat) :
     (reg st.data .r15).toNat = t → reg st.data .rbp = addrOf "memset" →
     65536 * t < n → Mapped st.data.dmem base (8 * n) → NoWrap base (8 * n) →
     (∀ q, InRange base (8 * n) q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) →
-    MemsetSpec S →
+    MemsetSpec rt S →
     let dst := base + BitVec.ofNat 64 (8 * (65536 * t))
     let size := 8 * min 65536 (n - 65536 * t)
     Eventually (step1 Host.exe) (fun callee =>
@@ -135,7 +135,7 @@ theorem pad_zero [Host] (rt : Runtime) (S : Nat) :
     (reg st.data .r15).toNat = t → reg st.data .rbp = addrOf "memset" →
     65536 * t < n → Mapped st.data.dmem base (8 * n) → NoWrap base (8 * n) →
     (∀ q, InRange base (8 * n) q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) →
-    MemsetSpec S →
+    MemsetSpec rt S →
     let dst := base + BitVec.ofNat 64 (8 * (65536 * t))
     let size := 8 * min 65536 (n - 65536 * t)
     Eventually (step1 Host.exe) (fun callee =>

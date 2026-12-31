@@ -149,7 +149,7 @@ theorem gp_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool w
 /-- **The execution's move** (2624 to 2632). -/
 theorem mv_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
-    (hcpy : MemcpySpec Sr)
+    (hcpy : MemcpySpec rt Sr)
     (hA : AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ []) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2632 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (remL a))
         g'
@@ -539,7 +539,7 @@ theorem end_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool 
 
 /-- **2624 to 2656**: the execution moves to `480(%rsp)`, its pages and its two `Vec`s' buffers go back. -/
 theorem run_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
-    (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) {κ : Nat} (hκ : a.mem.len = 2 ^ κ)
+    (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) {κ : Nat} (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ []) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧
         BuildPostRtTabs rt S σ0 T pool wp cell tb sc

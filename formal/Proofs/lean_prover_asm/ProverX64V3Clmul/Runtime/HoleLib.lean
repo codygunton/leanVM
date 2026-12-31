@@ -24,7 +24,7 @@ public section
 variable [Host] {rt : Runtime} {tb cell : BitVec 64} {off : Nat}
 
 theorem loneLib_of_contracts (hk : BcmpSpecDf rt.budget) (h : Contracts rt rt.budget tb cell off) : LoneLib rt tb := by
-  have hm : MemSpecs rt.budget := .of_contracts h hk
+  have hm : MemSpecs rt rt.budget := .of_contracts h hk
   obtain ⟨-, -, -, -, -, -, h7, h8, h9, h10, h11, -, h13, h14, -, h16, -⟩ := h
   exact ⟨hm, h14, h13, h16, h10, h7, h8, h11, h9⟩
 

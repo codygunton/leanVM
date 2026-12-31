@@ -91,7 +91,7 @@ theorem SetupHead.frame (hU : HeadInvU K c σ line d0)
   · exact hw hx.1
   · have h1 := (hU.fr.out_stack hx).2
     have := hU.fr.top
-    have := hU.fr.f16
+    have := hU.fr.f24
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hq
     omega
   · exact (hE.offWrites hU q hx).1 hs
@@ -113,7 +113,7 @@ theorem poolSetup_step_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop}
       AtPoolT K s' rs k (initCtx c p wp σ'.tls) n d' st') st := by
   have hf := hU.fr
   have hoff := hE.offWrites hU
-  have := hf.top; have := hf.f16; have := hf.lo; have := hf.S8
+  have := hf.top; have := hf.f24; have := hf.lo; have := hf.S8
   simp only [setupKrOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hkr
   obtain ⟨⟨⟨hsv, hrs⟩, hit⟩, hdat⟩ := hkr
   have hstF : ∀ q, InRange c.base K.fsz q → K.Stk c q := fun q hq ↦ hf.frame_stk hq

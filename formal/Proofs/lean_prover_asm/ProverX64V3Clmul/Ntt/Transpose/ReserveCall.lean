@@ -496,7 +496,7 @@ theorem post_of_done (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) (
 `free` of the old block, and the rest. -/
 theorem regrow_call {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
-    (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) (hcpy : MemcpySpec Sa) (hfree : FreeSpec rt Sa)
+    (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) (hcpy : MemcpySpec rt Sa) (hfree : FreeSpec rt Sa)
     (hS : Sa + 128 ≤ S) {nc q : BitVec 64} {s2 : MachineState} (hpc : s2.pc = Host.addrOf (kf + 66))
     (hsp : rspOf s2.data = rspOf m0 - 128#64 + 8#64) (hM : Mid (resCall m0 h) k nc 64#64 64#64 s2.data)
     (hcap : W8 s2.data.dmem (rspOf m0 - 128#64 + 24#64) h.cap) (hc0 : 0 < h.cap.toNat)
@@ -631,7 +631,7 @@ theorem regrow_call {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.St
 functions with `Sa` bytes of stack. -/
 theorem reserve_lines {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code k)
     (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf)
-    (hpm : PosixMemalignSpec rt Sa) (hcpy : MemcpySpec Sa) (hfree : FreeSpec rt Sa) (hS : Sa + 128 ≤ S) :
+    (hpm : PosixMemalignSpec rt Sa) (hcpy : MemcpySpec rt Sa) (hfree : FreeSpec rt Sa) (hS : Sa + 128 ≤ S) :
     ReserveLinesSpec rt S := by
   intro σ h m0 ⟨I, hsum⟩
   have h01 := I.2.1.1.2.1

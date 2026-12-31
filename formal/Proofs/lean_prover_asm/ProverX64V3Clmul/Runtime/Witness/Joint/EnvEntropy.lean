@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 The premises of the corrected texts hold together on `Place.Stand.hostS` (`Joint/Host.lean`), and the texts give their conclusions:
 
 - **C12.16** (`Deployment.C12.Target.dbgProfLookup`): `std::env::var::inner` and `getenv`'s wrapper are placed; the witness's
-  `getenv`, which returns null for each name, meets the external premise `dbgProfAbsentGetenv S0` at each stack
+  `getenv`, which returns null for each name, meets the external premise `dbgProfAbsentGetenv rt S0` at each stack
   (`dbgProfAbsentGetenv_of`, on each host that places it); `memcpy` meets its contract. So `EnvVarDbgProfSpec rt S` holds for each
   runtime and each `S ≥ S0 + 512`.
 - **C12.17 (entropy)** (`Deployment.C12.Target.entropyReturnFrame`): `hashmap_random_keys` and its five callees are placed
@@ -35,9 +35,9 @@ open ProverAsm.Witness ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Stand
 
 /-- **The witness's `getenv` meets C12.16's external premise** on each host that places it and keeps the direction flag: it
 returns null and changes no byte. -/
-theorem dbgProfAbsentGetenv_of [Host] {k : Nat} (hp : NativeRustcX64.Placed getenvCode k) (hdf : DfKept) (S0 : Nat) :
-    Deployment.C12.Target.dbgProfAbsentGetenv S0 := by
-  intro m hm
+theorem dbgProfAbsentGetenv_of [Host] {k : Nat} (hp : NativeRustcX64.Placed getenvCode k) (hdf : DfKept) (rt : Runtime) (S0 : Nat) :
+    Deployment.C12.Target.dbgProfAbsentGetenv rt S0 := by
+  refine ProverX64V3Clmul.Execute.ExecOnce.getenvDbgProfSpec_iff.mp (ProverX64V3Clmul.Execute.ExecOnce.getenvDbgProfSpec_of_absent fun m hm ↦ ?_)
   refine (spec_df' hdf (P := fun m ↦ StackOk m S0 ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
       BytesAt m.dmem (reg m .rdi) ("DBG_PROF".toUTF8.toList ++ [0]))
     (Q := fun m m' ↦ reg m' .rax = 0#64 ∧ NoEffectPost S0 m m') (fun _ h ↦ h.2.2.1) (fun m hm ↦ ?_) m hm).mono
@@ -70,12 +70,12 @@ theorem getenvS : ∃ k, NativeRustcX64.Placed getenvCode k :=
 example (rt : Runtime) (S0 S : Nat) (hS : S0 + 512 ≤ S) : ∃ k k',
     NativeRustcX64.Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k ∧
     NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Getenv0.code k' ∧
-    Deployment.C12.Target.dbgProfAbsentGetenv S0 ∧ MemcpySpec S0 ∧ EnvVarDbgProfSpec rt S := by
+    Deployment.C12.Target.dbgProfAbsentGetenv rt S0 ∧ MemcpySpec rt S0 ∧ EnvVarDbgProfSpec rt S := by
   obtain ⟨k, hk⟩ := placedS (f := Place.Runtime1.fEnvVarInner)
     (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[10]? = some Place.Runtime1.fEnvVarInner from rfl))) (by decide +kernel)
   obtain ⟨k', hk'⟩ := placedS (f := Place.Runtime1.fGetenv0) (ColdLib.in_Runtime1 (by simp [Place.Runtime1.fns])) (by decide +kernel)
   obtain ⟨_, hg⟩ := getenvS
-  have ha := dbgProfAbsentGetenv_of hg dfKeptS S0
+  have ha := dbgProfAbsentGetenv_of hg dfKeptS rt S0
   obtain ⟨⟨-, -, hmc, -⟩, -⟩ := stand_contracts (Nat.le_refl S0) 0
   exact ⟨k, k', hk, hk', ha, hmc, Deployment.C12.Target.dbgProfLookup_holds rt S0 S k k' hk hk' ha hmc hS⟩
 

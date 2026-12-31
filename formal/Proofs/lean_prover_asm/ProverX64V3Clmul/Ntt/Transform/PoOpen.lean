@@ -209,6 +209,8 @@ theorem poCtx_sat (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) {S : Nat} (hS :
     (hO : Opened X c it m0.dmem o) (hsp : rspOf m = c.fbase) :
     Open.Sat (c.poCtx X S σ.thr o) 0 1#64 (Open.openSt X.pR [] X.cert) o := by
   have hM0 := hO.mem
+  obtain ⟨g1, g2, g3, g4⟩ := hp.geo
+  have hF : (c.fbase + 8#64).toNat = c.fbase.toNat + 8 := po_add (a := c.fbase) (o := 8) (by omega)
   have hw := ProverX64V3Clmul.Runtime.PoolAt.workers h.pool.pool
   have hb := ProverX64V3Clmul.Runtime.PoolAt.bytes h.pool.pool
   have hnw : c.wp.toNat + workerBytes * c.T ≤ 2 ^ 64 := (ProverX64V3Clmul.Runtime.PoolAt.array h.pool.pool).2
@@ -217,7 +219,8 @@ theorem poCtx_sat (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it) {S : Nat} (hS :
   have hlive : PoolLive σ c.pool c.wp c.T o.dmem :=
     (since_facts h.two (hp.entryOk h.two hs) (hM0.since h hX hp hs) fun b hb h1 _ => h.live b hb h1).live
   have hMem : Open.Mem (c.poCtx X S σ.thr o) o.dmem := by
-    refine Open.mem_of (K := c.poCtx X S σ.thr o) (hM0.rtAt h hX hp hs) hlive rfl (by show 24 * c.T ≤ 2 ^ 64; omega)
+    refine Open.mem_of (K := c.poCtx X S σ.thr o) (htop := fun q hq => hM0.kept q (h.stk q
+      (Open.top_stk (F := c.fbase + 8#64) (by omega) (by omega) (by omega) (by omega) hq))) (hM0.rtAt h hX hp hs) hlive rfl (by show 24 * c.T ≤ 2 ^ 64; omega)
       (ProverX64V3Clmul.Runtime.wordAt_pool hM0.pool (by decide)
         (fun j hj => by unfold ProverX64V3Clmul.Runtime.PubOff poolWorkers; omega) hw.1)
       (ProverX64V3Clmul.Runtime.wordAt_pool hM0.pool (by decide)

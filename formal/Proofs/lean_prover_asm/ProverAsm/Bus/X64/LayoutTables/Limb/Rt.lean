@@ -46,7 +46,7 @@ theorem keccakLimb_to_rt (hp : Placed code k) {ks kfa kdn ke kcm : Nat}
     {kv : Nat} (hpv : Placed ProverX64V3Clmul.Verifier.LayoutValueColumn.code kv)
     {kll kid : Nat} (hpll : Placed ProverX64V3Clmul.Verifier.LayoutLayoutLimb.code kll)
     (hpid : Placed ProverX64V3Clmul.Verifier.LayoutFormIntoIter2.code kid)
-    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hmm : MemmoveSpec Sr)
+    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmm : MemmoveSpec rt Sr)
     (hR : 176 ≤ Sr) (hSr : formAddStack Sr ≤ So) : KeccakLimbTo Stp rt So := by
   unfold formAddStack at hSr
   have hmul : EMulSpec Sr :=
@@ -72,7 +72,7 @@ theorem keccakLimb_spec_rt (hp : Placed code k) {ks kfa kdn ke kcm : Nat}
     {kv : Nat} (hpv : Placed ProverX64V3Clmul.Verifier.LayoutValueColumn.code kv)
     {kll kid : Nat} (hpll : Placed ProverX64V3Clmul.Verifier.LayoutLayoutLimb.code kll)
     (hpid : Placed ProverX64V3Clmul.Verifier.LayoutFormIntoIter2.code kid)
-    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hmm : MemmoveSpec Sr)
+    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmm : MemmoveSpec rt Sr)
     (hR : 176 ≤ Sr) (hSr : formAddStack Sr ≤ So) : KeccakLimbSpec rt So :=
   KeccakLimbTo.iff.mp (keccakLimb_to_rt hp hps hpfa hpdn hpe hpcm hpv hpll hpid hmal hfree hcpy hmm hR hSr)
 

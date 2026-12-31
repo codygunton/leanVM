@@ -8,18 +8,18 @@ public import Bridge.ProverAsm.Statement.Runtime.Basic
 The prover calls these C functions through their global offset table (GOT) slots (`callq
 *memcpy@GOTPCREL(%rip)`, `GotAt` in `Elf/X64/Spec/Got.lean`) or their procedure linkage table
 entries. Each contract is a `Spec` at the function's label, with a stack budget of `S` bytes below
-RSP that the function may overwrite (`UpToScratch`). Each is entered by the calling rule (`CallRule`).
-All but `bcmp` and `log10` say that they leave the direction flag clear:
+RSP that the function may overwrite (`UpToScratch`). All but `bcmp` and `log10` are entered by the calling rule (`CallRule`)
+and say that they leave the direction flag clear:
 
 - `memcpy`, `memset`: the signature verifiers' contracts (`MemcpyPre`, `MemcpyPost`, `MemsetPre`,
   `MemsetPost` of `Elf/X64/Spec/Mem.lean`), with the scratch stack.
 - `memmove`: as `memcpy`, with the source and the destination allowed to overlap.
 - `bcmp`: the low 32 bits of RAX are `0` exactly when the two byte strings are equal.
-- `syscall` with `SYS_futex` (`202`) and a wake operation: no effect on memory. The thread pool's
+- `syscall` with `SYS_futex` (`202`) and a wake operation on an aligned word of data memory: no effect on memory. The thread pool's
   dispatch wakes a parked worker so.
 - `__tls_get_addr`: RAX is the thread's block of thread-local storage plus the offset in the
   `tls_index` at RDI. The first call on a thread may allocate the block, in the runtime's memory.
-- `log10` (the C math library): no effect on memory; the result in XMM0 is not stated.
+- `log10` (the C math library), for an argument that is not zero and whose sign bit is clear: no effect on memory; the result in XMM0 is not stated.
 - `__cxa_thread_atexit_impl`: records a thread-local's destructor, in the runtime's memory, to run
   at the thread's exit. `std`'s `thread_local::destructors::linux_like::register`, which the first
   use of a thread-local with a destructor calls (the NTT's scratch, `ScratchAt`), tail-calls it
@@ -35,14 +35,18 @@ open NativeRustcX64
 
 @[expose] public section
 
+/-- What a call of `memcpy`, `memmove` or `memset` at `m` may write, with `S` bytes of stack: the destination (RDI, RDX bytes), and the call's stack; and the return address. -/
+def CopyMem (S : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
+  InRange (reg m .rdi) (reg m .rdx).toNat p ∨ scratchRet m S p
+
 /-- `memcpy`'s contract with the scratch stack. -/
-def MemcpySpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ CallRule m)
+def MemcpySpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  Spec (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
 
 /-- `memset`'s contract with the scratch stack. -/
-def MemsetSpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "memset") (fun m ↦ MemsetPre m ∧ StackOk m S ∧ CallRule m)
+def MemsetSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  Spec (Kraken.label! "memset") (fun m ↦ MemsetPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m)
     (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false)
 
 /-- `memmove(dest, src, n)`'s precondition (RDI, RSI, RDX): the stack, the two byte strings data
@@ -61,8 +65,8 @@ def MemmovePost (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (InRange d n) ∧ Saved m m'
 
 /-- `memmove`'s contract with the scratch stack. -/
-def MemmoveSpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "memmove") (fun m ↦ MemmovePre S m ∧ CallRule m)
+def MemmoveSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  Spec (Kraken.label! "memmove") (fun m ↦ MemmovePre S m ∧ DataRule rt (CopyMem S m) m)
     (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false)
 
 /-- `bcmp(a, b, n)`'s precondition (RDI, RSI, RDX): the stack, and the two byte strings data memory
@@ -80,15 +84,17 @@ def BcmpPost (S : Nat) (m m' : MachineData) : Prop :=
 
 /-- `bcmp`'s contract. -/
 def BcmpSpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre S m ∧ CallRule m) (BcmpPost S)
+  Spec (Kraken.label! "bcmp") (BcmpPre S) (BcmpPost S)
 
-/-- A wake on a futex, `syscall(SYS_futex, addr, op, n)` (RDI, RSI, RDX, RCX) with `op` a wake,
-`FUTEX_WAKE` (`1`) with or without `FUTEX_PRIVATE_FLAG` (`128`). -/
+/-- A wake on a futex, `syscall(SYS_futex, addr, op, n)` (RDI, RSI, RDX, RCX) with `op` a private wake,
+`FUTEX_WAKE` (`1`) with `FUTEX_PRIVATE_FLAG` (`128`), as every wake of the pinned code. The word at `addr` is data memory at a multiple of `4`: at another address the kernel refuses the call, and
+then `syscall` writes `errno`. The 8 bytes above the return address are data memory: `syscall` loads its seventh argument from there, whether the call has one or not. -/
 def FutexWakePre (S : Nat) (m : MachineData) : Prop :=
-  StackOk m S ∧ (reg m .rdi).toNat = 202 ∧ ((reg m .rdx).toNat = 1 ∨ (reg m .rdx).toNat = 129)
+  StackOk m S ∧ (reg m .rdi).toNat = 202 ∧ (reg m .rdx).toNat = 129 ∧
+    Mapped m.dmem (reg m .rsi) 4 ∧ (reg m .rsi).toNat % 4 = 0 ∧ Mapped m.dmem (rspOf m + 8#64) 8
 
 /-- A futex wake has no effect on memory but the scratch stack, and keeps the callee-saved
-registers. RAX (the count of woken threads, or an error) is not stated. -/
+registers. RAX (the count of woken threads) is not stated. -/
 def NoEffectPost (S : Nat) (m m' : MachineData) : Prop :=
   SameOutside m.dmem m'.dmem (scratch m S) ∧ Saved m m'
 
@@ -111,9 +117,11 @@ def TlsGetAddrSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
       HoleKept m m') ∧ m'.df = false)
 
 /-- `log10`'s contract: no effect on memory but the scratch stack. Its result (XMM0) is not
-stated. -/
-def Log10Spec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "log10") (fun m ↦ StackOk m S ∧ CallRule m) (NoEffectPost S)
+stated. The argument, the low 64 bits of XMM0, is not zero and has a clear sign bit: for zero or a negative number `log10` can report an error, and so write
+`errno`. It reads constants of `libm`, so the library's fixed bytes are in place, off the call's stack (`Runtime.DataOk`). -/
+def Log10Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  Spec (Kraken.label! "log10")
+    (fun m ↦ StackOk m S ∧ 0 < m.zmms.zmm0.toNat % 2 ^ 64 ∧ m.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet m S) m.dmem) (NoEffectPost S)
 
 /-- `__cxa_thread_atexit_impl(dtor, obj, dso)` (RDI, RSI, RDX)'s contract: it records the
 destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch

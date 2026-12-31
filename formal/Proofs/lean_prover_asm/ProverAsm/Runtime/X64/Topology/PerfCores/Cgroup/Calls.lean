@@ -232,7 +232,7 @@ theorem Cr.bcmpAny (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (he : Ent rt S σ
       (L' := L) (.refl _) (fun _ h ↦ h.elim) (fun _ h ↦ h) hks fun _ _ _ _ h ↦ h⟩, h4.1⟩
 
 /-- **`memcpy`** of the `n` bytes at `o` in a buffer into the block at `q`. -/
-theorem Cr.cpy (h : Cr rt S σ0 tb R m0 0 σ ((q, n) :: L) ex st.data) (he : Ent rt S σ0 tb m0) (hc : MemcpySpec S')
+theorem Cr.cpy (h : Cr rt S σ0 tb R m0 0 σ ((q, n) :: L) ex st.data) (he : Ent rt S σ0 tb m0) (hc : MemcpySpec rt S')
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! "memcpy" ∧ retOf st.data = Host.addrOf (k + j)) (h0 : 0 < n)
     (hb : ∀ b ∈ bufBlk p cap, b ∈ L) (hn : o + n ≤ cap) (hdi : reg st.data .rdi = q)
     (hsi : reg st.data .rsi = p + BitVec.ofNat 64 o) (hdx : (reg st.data .rdx).toNat = n) (hks : keptOk ex = true) :

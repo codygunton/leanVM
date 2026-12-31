@@ -249,7 +249,7 @@ freed and the open call, meets `G`, and is
 - after a call of `free` or `realloc`, which give a block back, or
 - after a call of the C library that uses the runtime's memory (`RtCallIn`), or
 - at the entry of the closure of `Once::call`, which has set the word RUNNING (`OnceBeginIn`); a claim opens one call at a time, or
-- at the return of the open call, which has set the word COMPLETE (`OnceEndIn`), or
+- at the return of the open call, which has set the word COMPLETE (`OnceEndIn`), the word at a multiple of 4, as the futex wake of a waiting caller asks, or
 - at the return of a call of `Once::call` on a COMPLETE word (`OnceDoneIn`), or
 - nowhere yet: the claim is at `Once::call` with the word RUNNING, and WAITS. This state has no move. The claim moves from a later
   state, where the word is another one. Another claim must have the call open that will publish the word, and the claim that
@@ -275,7 +275,7 @@ def SegEnd [Kraken.Labels] (exe : Executable) (rt : Runtime) (tb : BitVec 64) (o
   RtCallIn rt tb Rd Wr st (G (fun _ ↦ False) on) ∨
   (on = none ∧ word (reg st.data .rdi) ∧ quiet (reg st.data .rdi) ∧
     OnceBeginIn rt Rd Wr st fun o ↦ G (fun _ ↦ False) (some o)) ∨
-  (∃ o, on = some o ∧ word (reg o.m .rdi) ∧ quiet (reg o.m .rdi) ∧ OnceEndIn Rd Wr o st (G (fun _ ↦ False) none)) ∨
+  (∃ o, on = some o ∧ word (reg o.m .rdi) ∧ quiet (reg o.m .rdi) ∧ (reg o.m .rdi).toNat % 4 = 0 ∧ OnceEndIn Rd Wr o st (G (fun _ ↦ False) none)) ∨
   (word (reg st.data .rdi) ∧ OnceDoneIn rt Rd Wr st (G (fun _ ↦ False) on)) ∨
   (on = none ∧ held (reg st.data .rdi) ∧ word (reg st.data .rdi) ∧ st.pc = Kraken.label! onceCallLabel ∧
     OnceRunning st.data.dmem (reg st.data .rdi))
@@ -393,10 +393,10 @@ def OthersWait (p : BitVec 64) (slot : BitVec 64 → Prop) (d d' : DataMem) : Pr
     ∀ j, Waited p j d → Waited p j d'
 
 /-- What the other threads may do to memory from the opening of a dispatch to the call of `drain`: join, run claims, leave, start late, go to
-sleep. They write nothing in `keep`; the pool's bytes stay data memory, and the entries of the workers' array change as `Woken` says. -/
-def OthersOpen (T : Nat) (p wp : BitVec 64) (thr : Nat → BitVec 64) (keep : BitVec 64 → Prop) (d d' : DataMem) : Prop :=
+sleep. They write nothing in `keep`; the pool's bytes and the word above the site's return slot at `sp` (`syscall` loads it) stay data memory, and the entries of the workers' array change as `Woken` says. -/
+def OthersOpen (T : Nat) (p wp : BitVec 64) (thr : Nat → BitVec 64) (sp : BitVec 64) (keep : BitVec 64 → Prop) (d d' : DataMem) : Prop :=
   (∀ q, keep q → d'.get? q = d.get? q) ∧
-    (∀ q, InRange p poolBytes q ∨ InRange wp (workerBytes * T) q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (thr i) threadBytes q) →
+    (∀ q, InRange p poolBytes q ∨ InRange wp (workerBytes * T) q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (thr i) threadBytes q) ∨ InRange (sp + 8#64) 8 q →
       (d.get? q).isSome → (d'.get? q).isSome) ∧ Woken T wp thr d d'
 
 /-- **What a dispatch site does from the opening of the dispatch to the call of `drain`.** Workers join and run claims as soon as `Pool::entry` is open, before
@@ -430,7 +430,7 @@ structure QuietOpen [Kraken.Labels] (exe : Executable) (rt : Runtime) (S T : Nat
       ¬ InRange (parkerOf o.data.dmem wp i) 4 q) → m.dmem.get? q = o.data.dmem.get? q
   mapped : ∀ q, (m.dmem.get? q).isSome → (o.data.dmem.get? q).isSome
   woken : Woken T wp σ.thr m.dmem o.data.dmem
-  others : ∀ st d, J st → OthersOpen T (reg m .rdi) wp σ.thr (fun q ↦ slot q ∨ priv q ∨ scratchRet m (S + drainFrame) q ∨
+  others : ∀ st d, J st → OthersOpen T (reg m .rdi) wp σ.thr (rspOf m) (fun q ↦ slot q ∨ priv q ∨ scratchRet m (S + drainFrame) q ∨
     InRange (reg m .rdi) 8 q ∨ InRange (reg m .rdi + BitVec.ofNat 64 poolWorkers) 16 q ∨ ¬ GotApart q 1) st.data.dmem d →
     J ⟨{ st.data with dmem := d }, st.pc⟩ ∧ μ ⟨{ st.data with dmem := d }, st.pc⟩ ≤ μ st
   quiet : ∀ st, J st →

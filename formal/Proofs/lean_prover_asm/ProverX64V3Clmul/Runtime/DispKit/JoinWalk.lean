@@ -108,7 +108,7 @@ theorem drain_keeps (hh : AtHeadK K k c σc lines n sh)
     d.get? q = md.dmem.get? q := by
   have hI := hh.inv
   have hf := hI.fr
-  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
+  have := hf.lo; have := hf.top; have := hf.f24; have := hf.S8
   have hb8 : (c.base + 8#64).toNat = c.base.toNat + 8 := toNat_add_ofNat _ _ (by omega)
   refine hso q fun hx ↦ ?_
   rcases hq with ⟨hf, hc⟩ | ⟨hst, hle⟩
@@ -560,7 +560,7 @@ theorem join_step (hp : Placed code k)
   have PP := hI.pool hT
   have hpa := PP.pool
   have hf := hI.fr
-  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
+  have := hf.lo; have := hf.top; have := hf.f24; have := hf.S8
   have hpnw := (ProverX64V3Clmul.Runtime.PoolAt.bytes hpa).2
   have hkm : Kept sh.data.dmem md.data.dmem := hd.keep.kept
   have hcs' : ∀ r ∈ pR :: kr, calleeSaved r = true := fun r hr ↦ List.all_eq_true.mp hcs r hr
