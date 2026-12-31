@@ -34,7 +34,7 @@ private theorem lists_named : ∀ c ∈ BuildBodies ++ FillBodies ++ FillBodiesM
   intro c hc
   simp only [BuildBodies, FillBodies, FillBodiesMore, BuildBodiesMore, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact ⟨Place.Runtime1.fReserveCore, Place.Lists.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[49]? = some Place.Runtime1.fReserveCore from rfl)), rfl, by decide +kernel⟩
+  · exact ⟨Place.Runtime1.fReserveCore, Place.Lists.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[51]? = some Place.Runtime1.fReserveCore from rfl)), rfl, by decide +kernel⟩
   · exact ⟨Place.Pool1.fClosure0Closure0, Place.Lists.in_Pool1 (List.mem_of_getElem? (show Place.Pool1.fns[3]? = some Place.Pool1.fClosure0Closure0 from rfl)), rfl, by decide +kernel⟩
   · exact ⟨Place.Witness1.fSplitStackClosure3Closure0, Place.Lists.in_Witness1 (List.mem_of_getElem? (show Place.Witness1.fns[23]? = some Place.Witness1.fSplitStackClosure3Closure0 from rfl)), rfl, by decide +kernel⟩
   · exact ⟨Place.KeccakGkr4.fRunClosure1Closure0, Place.Lists.in_KeccakGkr4 (List.mem_of_getElem? (show Place.KeccakGkr4.fns[8]? = some Place.KeccakGkr4.fRunClosure1Closure0 from rfl)), rfl, by decide +kernel⟩
