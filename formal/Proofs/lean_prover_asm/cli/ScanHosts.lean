@@ -4,13 +4,14 @@ import Lean.Util.FoldConsts
 /-!
 # `scan-hosts`
 
-`lean --run cli/ScanHosts.lean [--partial] PACKAGE...` reads the compiled modules of the packages (default: this one and `../prover_end`) and reports each theorem whose type, and each definition whose type or value, speaks of one fixed machine:
+`lean --run cli/ScanHosts.lean [--partial] [--build-dir NAME] PACKAGE...` reads the compiled modules of the packages (default: this one and `../prover_end`) and reports each theorem whose type, and each definition whose type or value, speaks of one fixed machine:
 a constant with no parameter but numbers whose type is `Host`, `Kraken.Labels` or `Runtime`, or a definition that speaks of such a constant.
 
 A theorem of the proof is for each host. If its `variable` line has no `[Host]` and a module it imports has a global instance, Lean takes that instance and the theorem is about a model machine only. The text does not show it; the type does.
 
 - `allowed`: the modules that build model machines, or examples on them, and single declarations, each with its reason, by the prefix of their names. They are read, not reported.
 - A module with a source and no compiled file is an error, unless `--partial` is given.
+- `--build-dir NAME`: the compiled files are in `.lake/NAME` of each package (default `build`).
 
 It reads the files of each module by itself, so modules that no module can import together are no problem. Exit status 0 with no report, 1 with one, 2 if a file is missing.
 -/
@@ -67,9 +68,13 @@ def onMods {α : Type} (mods : Array Mod) (f : Mod → Array α) : Array α :=
 
 def main (args : List String) : IO UInt32 := do
   let part := args.contains "--partial"
-  let pkgs := match args.filter (· != "--partial") with
-    | [] => [".", "../prover_end"]
-    | l => l
+  let (dir, pkgs) := match args.filter (· != "--partial") with
+    | "--build-dir" :: d :: l => (d, l)
+    | l => ("build", l)
+  if let some a := pkgs.find? (·.startsWith "-") then
+    IO.eprintln s!"unknown option: {a}"
+    return 2
+  let pkgs := if pkgs.isEmpty then [".", "../prover_end"] else pkgs
   let mut mods : Array Mod := #[]
   let mut missing : Array Name := #[]
   let mut tasks : Array (Task (Except IO.Error Mod)) := #[]
@@ -81,7 +86,7 @@ def main (args : List String) : IO UInt32 := do
         unless f.extension == some "lean" do continue
         let parts : List String := (f.withExtension "").components.drop root.components.length
         let name := parts.foldl (fun n s ↦ .str n s) Name.anonymous
-        let olean : FilePath := parts.foldl (fun (p : FilePath) (s : String) ↦ p / s) (root / ".lake" / "build" / "lib" / "lean")
+        let olean : FilePath := parts.foldl (fun (p : FilePath) (s : String) ↦ p / s) (root / ".lake" / dir / "lib" / "lean")
         let olean : FilePath := olean.toString ++ ".olean"
         if ← olean.pathExists then tasks := tasks.push (← IO.asTask (readMod name olean))
         else missing := missing.push name
