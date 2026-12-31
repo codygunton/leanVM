@@ -74,10 +74,10 @@ structure EprintOuter (k kf ks ka ki : Nat) : Prop where
 
 /-- **C12.17: the premises of `diagnosticReturnFrame` on the host and the library hold together.** -/
 theorem diagnosticReturnFrame_outer : ∃ k kf ks ka ki, EprintOuter k kf ks ka ki := by
-  obtain ⟨k, h⟩ := placedS (f := Place.Runtime1.fStdioEprint) (inRuntime1 _ (by simp [Place.Runtime1.fns])) (by decide +kernel)
+  obtain ⟨k, h⟩ := placedS (f := Place.Runtime1.fStdioEprint) (inRuntime1 _ (by simp [Place.Runtime1.fns]))
   obtain ⟨kf, h1⟩ := fmtS.write
-  obtain ⟨ks, h2⟩ := placedS (f := Place.Runtime1.fStderrWriteStr) (inRuntime1 _ (by simp [Place.Runtime1.fns])) (by decide +kernel)
-  obtain ⟨ka, h3⟩ := placedS (f := Place.Runtime1.fStderrWriteAll) (inRuntime1 _ (by simp [Place.Runtime1.fns])) (by decide +kernel)
+  obtain ⟨ks, h2⟩ := placedS (f := Place.Runtime1.fStderrWriteStr) (inRuntime1 _ (by simp [Place.Runtime1.fns]))
+  obtain ⟨ka, h3⟩ := placedS (f := Place.Runtime1.fStderrWriteAll) (inRuntime1 _ (by simp [Place.Runtime1.fns]))
   obtain ⟨ki, h4⟩ := setupCodeS.mount.intr
   obtain ⟨_, hw⟩ := write_in
   obtain ⟨_, l1⟩ := libc_in
