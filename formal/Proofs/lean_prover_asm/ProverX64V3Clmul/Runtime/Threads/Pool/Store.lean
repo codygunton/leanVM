@@ -1,6 +1,23 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.Run
 import ProverX64V3Clmul.Runtime.Threads.Pool.Openings
 
+/-!
+# An opening's stores of `0` (threads, step 2)
+
+Thread 0 opens the pool by `movq $0` to the counter, to `exited` and to the entry word (`Pool/Openings.lean`), each
+a plain store into its buffer. Here is what such a store is in the relation, and that the three keep the invariant:
+
+- `stepS_of_interp`, `store_stepS`: the store writes one span, the 8 bytes at its address, and stores `0` there;
+- `store_group`: from any view, its entries are one plain entry, the whole word with `0` (`IsZ`), when the word is
+  8-aligned (one access, `Whole`), and no byte outside it changes;
+- `store_sys`, `store_step0`: thread 0's step there is a `Store0`: memory and the other buffers as they were, one
+  group `[e]` more in its own buffer, `IsZ a e`;
+- `opening_off`, `opening_exited`, `opening_entry`: the store to the counter, to `exited` (the entry word closed, no
+  worker joined, no entry on the words buffered) and to the entry word (after the store to `exited`, buffered or
+  landed) keep `PoolAt`. The `lock incq` of the generation that ends the opening drains the buffer and leaves both
+  words (`poolInv_same`).
+-/
+
 namespace ProverAsm.Threads.Pool
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
@@ -138,6 +155,155 @@ theorem store_stepS {j : Nat} {r : Reg64} {d : Int64} (hj : Host.prog[j]? = some
   rw [dite_eq_left_of_eq_true (eq_true h8)]
   simp only [AllS, show Width.W64.bytes = 8 from rfl, hld, List.nil_append]
   refine ⟨?_, ?_, ?_⟩ <;> trivial
+
+/-! ## The entries of the store -/
+
+omit [Host] in
+theorem mem_span8 {a : BitVec 64} (hnw : a.toNat + 8 ≤ 2 ^ 64) (q : BitVec 64) :
+    q ∈ addrs (span8 a hnw) ↔ InRange a 8 q := by
+  simp only [addrs, span8, Fin.val_castSucc, BitVec.val_toFin, List.mem_map, List.mem_range]
+  unfold InRange
+  constructor
+  · rintro ⟨i, hi, rfl⟩
+    have hi' : i < 8 := by omega
+    bv_omega
+  · intro h
+    exact ⟨(q - a).toNat, by omega, by bv_omega⟩
+
+omit [Host] in
+theorem toBytes_zero : ∀ k < 8, (Int.toBytes 8 0)[k]? = some 0 := by decide
+
+omit [Host] in
+/-- **The one entry of `movq $0` to an 8-aligned word**: from any view `d`, the store's entries are a single plain
+entry, the whole word with `0` (`IsZ`): an aligned 8-byte span is one access (`Whole`), and the store changes no byte
+outside it (no `Changed` bytes). -/
+theorem store_group {d : DataMem} {a : BitVec 64} (hnw : a.toNat + 8 ≤ 2 ^ 64) (hal : a.toNat % 8 = 0)
+    {cs : List Ent} (hc : Changed false d (Mem.storeInt d a 8 0) [span8 a hnw] cs) :
+    ∃ e, entriesOf false [span8 a hnw] (Mem.storeInt d a 8 0) ++ cs = [e] ∧ IsZ a e := by
+  have hwh : Whole (span8 a hnw) = true := by
+    simp only [Whole, span8, Fin.val_castSucc, BitVec.val_toFin]
+    simp [hal]
+  have hget : ∀ q, (Mem.storeInt d a 8 0).get? q = if (q - a).toNat < 8 then some 0 else d.get? q := fun q ↦ by
+    rw [Sym.get?_storeInt _ _ _ _ _ (Nat.le_refl _)]
+    split
+    · rename_i h; exact toBytes_zero _ h
+    · rfl
+  have hcs : cs = [] := List.eq_nil_iff_forall_not_mem.2 fun e he ↦ by
+    obtain ⟨q, -, hq, hne⟩ := hc.2 e he
+    have hn : ¬ InRange a 8 q := fun h ↦ hq _ List.mem_cons_self ((mem_span8 hnw q).2 h)
+    rw [hget] at hne
+    split at hne
+    · exact hn ‹_›
+    · exact hne rfl
+  subst hcs
+  refine ⟨⟨(addrs (span8 a hnw)).map fun q ↦ (q, (Mem.storeInt d a 8 0).get? q), false, false⟩,
+    by simp [entriesOf, hwh], ⟨rfl, rfl, fun x hx ↦ ?_, fun i hi ↦ ?_⟩⟩
+  · obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hx
+    have hin := (mem_span8 hnw q).1 hq
+    have hin' : (q - a).toNat < 8 := hin
+    refine ⟨hin, ?_⟩
+    show (Mem.storeInt d a 8 0).get? q = some 0
+    rw [hget]; simp only [hin', ↓reduceIte]
+  · exact ⟨(a + BitVec.ofNat 64 i, _), List.mem_map.2 ⟨_, (mem_span8 hnw _).2 (DrainWalk.in_lt hi (by decide)), rfl⟩, rfl⟩
+
+end
+
+/-! ## Thread 0's store, in the relation -/
+
+section
+variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
+  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
+
+/-- At the store's address the only instruction is the store. -/
+theorem at_store {j : Nat} {rr : Reg64} {d : Int64} (hj : Host.prog[j]? = some (storeZero rr d)) {k : Nat}
+    {i : Instr} {sz : Nat} (hk : Host.exe.program[k]? = some { directive := .instr i, size := sz })
+    (hka : Host.exe.addrOf k = Host.addrOf j) : (.instr i : Directive) = storeZero rr d := by
+  have hk' : Host.prog[k]? = some (.instr i) := by
+    rw [Host.exe_getElem?] at hk
+    obtain ⟨d', hd', he⟩ := Option.map_eq_some_iff.1 hk
+    cases he
+    exact hd'
+  have hj' : Host.prog[j]? = some (.instr _) := hj
+  rcases Nat.lt_trichotomy k j with h | rfl | h
+  · exact absurd hka (addr_lt hk' h)
+  · rw [hk'] at hj; exact Option.some.inj hj
+  · exact absurd hka.symm (addr_lt hj' h)
+
+/-- **A step of thread 0 at an opening's `movq $0, d(%r)`** to the 8-aligned word at `a`, data on its view: a plain
+store (`Store0`) of one entry, the whole word with `0`. -/
+theorem store_sys (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    {S S' : Sys MachineState DataMem Ent} {j : Nat} {rr : Reg64} {d : Int64}
+    (hj : Host.prog[j]? = some (storeZero rr d)) (hs : Step (arch lib Call Spawn) 0 S S') {t : Thr MachineState}
+    (ht : S.thr 0 = some t) (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf j) (hl : ¬ lib (Host.addrOf j))
+    {a : BitVec 64}
+    (ha : operandAddr .W64 { base := some (.reg rr), idx := none, disp := .int64 d } t.st.data.regs
+      ⟨Host.addrOf j, Host.addrOf (j + 1)⟩ = a)
+    (hnw : a.toNat + 8 ≤ 2 ^ 64) (hal : a.toNat % 8 = 0) {v : Int}
+    (hld : Mem.loadInt (S.view (arch lib Call Spawn) 0) a 8 = some v) :
+    ∃ e, S'.mem = S.mem ∧ (∀ j, j ≠ 0 → S'.buf j = S.buf j) ∧ S'.buf 0 = S.buf 0 ++ [[e]] ∧ IsZ a e := by
+  have hns : t.st.pc ≠ Kraken.label! "syscall" := by rw [hpc]; exact fun e ↦ hl (e ▸ hsys)
+  have hnd : ¬ FlushAt Host.exe t.st := by
+    rintro ⟨k, i, sz, hk, -, hka, hP⟩
+    have e := at_store hj hk (hka.trans hpc)
+    unfold storeZero at e
+    cases e
+    rcases hP with ⟨_, _, h⟩ | h <;> exact h
+  have hnt : ntAt (Host.addrOf j) = false := by
+    unfold ntAt
+    rw [decide_eq_false_iff_not]
+    rintro ⟨k, i, sz, hk, hka, hn⟩
+    have e := at_store hj hk hka
+    unfold storeZero at e
+    cases e
+    exact hn
+  have hsf : sfAt (Host.addrOf j) = false := by
+    unfold sfAt
+    rw [decide_eq_false_iff_not]
+    rintro ⟨k, i, sz, hk, hka, hn⟩
+    have e := at_store hj hk hka
+    unfold storeZero at e
+    cases e
+    exact hn
+  cases hs with
+  | @exec _ l es ht' _ _ _ _ _ hm =>
+    rw [ht] at ht'; cases ht'
+    have hstep : stepS Host.exe (view t.st (S.view (arch lib Call Spawn) 0)) fun st _ ws ↦
+        ∀ cs, Changed (ntAt t.st.pc) (S.view (arch lib Call Spawn) 0) st.data.dmem ws cs →
+          ∃ e, (if sfAt t.st.pc then [fenceEnt] else []) ++ entriesOf (ntAt t.st.pc) ws st.data.dmem ++ cs = [e] ∧
+            IsZ a e := by
+      have h0 := store_stepS (s := { t.st.data with dmem := S.view (arch lib Call Spawn) 0 }) hj ha hnw hld
+      show stepS Host.exe ⟨_, t.st.pc⟩ _
+      rw [hpc, hnt, hsf]
+      refine stepS.mono ?_ h0
+      rintro st _ ws ⟨-, hst, rfl⟩ cs hc
+      have hd : st.data.dmem = Mem.storeInt (S.view (arch lib Call Spawn) 0) a 8 0 := by rw [hst]
+      rw [hd] at hc ⊢
+      obtain ⟨e, he, hz⟩ := store_group hnw hal hc
+      exact ⟨e, by simpa using he, hz⟩
+    obtain ⟨e, he, hz⟩ : ∃ e, es = [e] ∧ IsZ a e :=
+      hm.2 (fun x ↦ ∃ e, x.2 = [e] ∧ IsZ a e) (.inr ⟨by rw [hpc]; exact hl, hstep⟩)
+    subst he
+    exact ⟨e, rfl, fun j hj ↦ by simp [Sys.set, hj], by simp [Sys.set], hz⟩
+  | execD ht' _ _ _ _ hd => rw [ht] at ht'; cases ht'; exact absurd (hd.resolve_right hns) hnd
+  | sleep ht' _ _ hw' => rw [ht] at ht'; cases ht'; simp [arch, hns] at hw'
+  | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
+  | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
+  | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
+  | spawn _ ht' _ _ _ hs' => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ hs'.1) (hpc ▸ hl)
+
+/-- **Thread 0's step at an opening's `movq $0, d(%r)`** in a run: a plain store (`Store0`) of one entry, the
+whole word at `a` with `0`. -/
+theorem store_step0 (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    {r : Run (arch lib Call Spawn)} {m j : Nat} {rr : Reg64} {d : Int64} (hj : Host.prog[j]? = some (storeZero rr d))
+    (hw : r.who m = 0) (hs : Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1))) {t : Thr MachineState}
+    (ht : (r.s m).thr 0 = some t) (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf j) (hl : ¬ lib (Host.addrOf j))
+    {a : BitVec 64}
+    (ha : operandAddr .W64 { base := some (.reg rr), idx := none, disp := .int64 d } t.st.data.regs
+      ⟨Host.addrOf j, Host.addrOf (j + 1)⟩ = a)
+    (hnw : a.toNat + 8 ≤ 2 ^ 64) (hal : a.toNat % 8 = 0) {v : Int}
+    (hld : Mem.loadInt ((r.s m).view (arch lib Call Spawn) 0) a 8 = some v) : ∃ e, Store0 r m e ∧ IsZ a e :=
+  let ⟨e, h1, h2, h3, hz⟩ := store_sys hsys hsp hj hs ht hr hpc hl ha hnw hal hld
+  ⟨e, ⟨hw, h1, h2, h3⟩, hz⟩
 
 end
 
