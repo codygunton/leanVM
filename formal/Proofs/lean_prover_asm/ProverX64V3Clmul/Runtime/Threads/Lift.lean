@@ -44,17 +44,6 @@ theorem exists_leaf {e : Effects} {P : MachineState → Prop} (h : e.AllAcc Rd W
     exact ⟨s, hs, fun P' h' => hall P' h'⟩
   | _ => exact h.elim
 
-/-- `AllAcc` for a weaker post. -/
-theorem allAcc_post {e : Effects} {P P' : MachineState → Prop} (hP : ∀ s, P s → P' s) (h : e.AllAcc Rd Wr P) :
-    e.AllAcc Rd Wr P' := by
-  induction e with
-  | done a => exact hP a h
-  | @undefined _ _ cont ih => exact fun v => ih v (h v)
-  | require_read_access sp cont ih => exact ⟨h.1, ih () h.2⟩
-  | require_write_access sp cont ih => exact ⟨h.1, ih () h.2⟩
-  | require_exec_access p cont ih => exact ih () h
-  | _ => exact h.elim
-
 theorem _root_.NativeRustcX64.Ag.trans {d₁ d₂ d₃ : DataMem} (h₁ : Ag Rd Wr d₁ d₂) (h₂ : Ag Rd Wr d₂ d₃) : Ag Rd Wr d₁ d₃ :=
   fun q hq => (h₁ q hq).trans (h₂ q hq)
 
@@ -128,7 +117,7 @@ theorem stepAt_of_acc {Rd Wr : BitVec 64 → Prop} (hA : ∀ d₁ d₂, R d₁ d
   refine ⟨hl, fun d hd => ?_⟩
   obtain ⟨m, pc⟩ := s
   have h3 := step1Acc_frame (step1Acc_agree (d₂ := d) (hA _ _ hd) (step1Acc_frame h))
-  refine Kraken.Effects.AllAcc.mono (fun _ _ => trivial) (fun _ _ => trivial) (allAcc_post ?_ h3)
+  refine Kraken.Effects.AllAcc.mono (fun _ _ => trivial) (fun _ _ => trivial) (h3.post ?_)
   rintro st ⟨⟨m₁, ⟨hP, hso₁⟩, hag, heq⟩, hso₂⟩
   exact ⟨m₁, hP, hW _ _ _ _ hd hso₁ hso₂ hag, heq⟩
 
@@ -165,7 +154,7 @@ theorem stepAt_any {s : MachineState} {P : MachineState → Prop} (hl : ¬ lib s
       Sym.step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe ⟨{ s.data with dmem := d }, s.pc⟩
         fun st ↦ P st ∧ R st.data.dmem st.data.dmem) :
     StepAt lib R s P :=
-  ⟨hl, fun d hd => allAcc_post (fun st hP => ⟨st.data, hP.1, hP.2, rfl⟩) (h d hd)⟩
+  ⟨hl, fun d hd => (h d hd).post fun st hP => ⟨st.data, hP.1, hP.2, rfl⟩⟩
 
 /-- **A thread at a confined step can move, and each move is that step**: it is enabled, and every step of it in
 the relation is an end of the confined step, with its memory. -/
@@ -187,7 +176,7 @@ theorem can_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, 
   have hwt : (arch lib Call Spawn).wait t.st = none := by simp [arch, hns]
   have hstep : ∀ P : MachineState × DataMem → Prop, (∀ st, (∃ m₁, mid ⟨m₁, st.pc⟩ ∧ R m₁.dmem st.data.dmem ∧
       st.data = { m₁ with dmem := st.data.dmem }) → P (st, st.data.dmem)) → (arch lib Call Spawn).step t.tb (t.st, S.mem) P :=
-    fun P hP => .inr ⟨hnl, Kraken.Effects.AllAcc.all (allAcc_post hP hA)⟩
+    fun P hP => .inr ⟨hnl, Kraken.Effects.AllAcc.all (hA.post hP)⟩
   refine ⟨?_, fun S' h' => ?_⟩
   · obtain ⟨st0, _, hall⟩ := exists_leaf hA
     have hm : Moves (arch lib Call Spawn) t.tb (t.st, S.mem) (st0, st0.data.dmem) := by

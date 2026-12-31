@@ -1317,6 +1317,17 @@ theorem step1Acc_agree [Host] {m : MachineData} {pc : Int64} {d₂ : DataMem} {P
     (ret₁ := fun pc s => .done ⟨s, pc⟩) (ret₂ := fun pc s => .done ⟨s, pc⟩)
     (fun a m₁ d₂' hf' h' => ⟨m₁, h', hf', rfl⟩) hstep
 
+/-- `AllAcc` for a weaker post. -/
+theorem _root_.Kraken.Effects.AllAcc.post {e : Effects} {P P' : MachineState → Prop} (hP : ∀ s, P s → P' s)
+    (h : e.AllAcc Rd Wr P) : e.AllAcc Rd Wr P' := by
+  induction e with
+  | done a => exact hP a h
+  | @undefined _ _ cont ih => exact fun v => ih v (h v)
+  | require_read_access sp cont ih => exact ⟨h.1, ih () h.2⟩
+  | require_write_access sp cont ih => exact ⟨h.1, ih () h.2⟩
+  | require_exec_access p cont ih => exact ih () h
+  | _ => exact h.elim
+
 end
 
 end
