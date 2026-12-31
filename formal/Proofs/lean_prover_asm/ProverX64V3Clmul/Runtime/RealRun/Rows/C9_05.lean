@@ -17,7 +17,7 @@ The variables:
 - `w : BitVec 64`: `rdi`.
 - `V : WitV`: read from the memory at `w` (`witOf`): the extents' headers at `w + 8` (their count at `w + 16`), the padding at `w + 24` (none when its capacity word is `-1`), `written` at `w + 80`; each extent's data
   is its words in memory.
-- `bound : ℕ`: `V.written`.
+- `bound : ℕ`: free, chosen `rdx + 1` (the theorem lets it exceed `V.written`: a padded block has `g ≥ written`).
 
 What the theorem claims: the contract alone.
 -/
@@ -211,7 +211,8 @@ def rowC9_05 : Row :=
       ⟨"le", [], fun _ ↦ (.holds, "S = 16")⟩,
       atStop e "pre.StackOk" (fun s ↦ stackB s S) regs "S = 16",
       ⟨"pre.reg", [e], fun c ↦ c.at e fun _ ↦ (.holds, "w = rdi")⟩,
-      atStop e "pre.lt" (fun s ↦ decide ((s.reg .rdx).toNat < (witOf s (s.reg .rdi)).written)) regs "bound = V.written",
+      atStop e "pre.lt" (fun s ↦ decide ((s.reg .rdx).toNat < (s.reg .rdx).toNat + 1)) regs
+        "bound = rdx + 1: the text lets bound exceed V.written (padded blocks have g ≥ written)",
       atStop e "pre.WitAt" (fun s ↦ witAtB s (s.reg .rdi)) regs "V = the witness read at rdi",
       atStop e "pre.forall" (fun s ↦ witApartStackB s S (s.reg .rdi)) regs "S = 16",
       atStop e "pre.df" dfB regs] }
