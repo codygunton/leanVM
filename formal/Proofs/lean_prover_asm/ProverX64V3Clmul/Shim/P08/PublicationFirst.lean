@@ -1,0 +1,193 @@
+import ProverX64V3Clmul.Shim.P08.ExitExecutor
+import ProverX64V3Clmul.Shim.P08.FrozenPublicationRun
+import ProverX64V3Clmul.Execute.ExecOnce.ProgramWordsAt
+import ProverX64V3Clmul.Execute.ExecOnce.PublicationNested
+import ProverX64V3Clmul.Execute.ExecOnce.CallRet
+import ProverAsm.Heavy
+
+/-!
+# The publication, each place reached for the first time (x86-64)
+
+**`publication_first`**: from the call of `cpu::prove` to 23, to 69 of `prove_execution` and to 118 or 112, nested, with the words of the text at each. Each place is the **first arrival** at the exits of its stretch: no state before it is at one of them, at a stop entry or at the entry of a
+failed allocation (`Before`). The states inside the calls count too. For our own code this is proved. For the library, `drain` and the two setups it is the premise `LibraryOff`.
+
+The premises are in six groups, `FirstPremises`:
+
+- `file` (`FileFacts`): the linked file. The code of the functions, three sections, the places of the stop labels;
+- `room` (`StackBounds`): the bounds of the stacks;
+- `flag`: each step keeps the direction flag (`DfKept`);
+- `library` (`LibraryOff`): the contracts of the library, of `drain` and of the two setups, and `DBG_PROF` not set, at the host with data at the exits;
+- `call` (`ProgramCall`) and `back` (`ReturnOff`): the state at the call. Prove's own call has the first by `Execute.ExecOnce.programCall_of_prove`, and the second by `returnOff_prove`, whose premise is the return address of `CallKnown.ret`;
+- `rate` to `completed`: the input is valid, the program is the input's, its serial run halts, and no hint looks at more cells than `eventsFit` allows.
+
+`EachPages PagesExact` is a premise apart: each run has the page count of the serial one. It is proved for the pinned guest in another package.
+
+**The words** are those of the text (`Wave0.PublishedWords`, `LayoutWords`, `BuildWords`), in this tree's meaning of the run in memory: the buffer of the instructions' counts is at a multiple of 4, and not of 8 as in `Frozen.P08.runRepr`.
+-/
+
+namespace Frozen.P08
+
+open ProverX64V3Clmul
+open NativeRustcX64 NativeRustcX64.Sym.Cfg NativeRustc.ElfWitness ProverAsm.Runtime ProverX64V3Clmul.Runtime
+open ProverAsm.Statement (Input ValidInput)
+open ProverAsm.Model.End (EntryTypes HeapBlock)
+open ProverAsm.Model.End.Repr (shimRepr shimShape)
+open ProverAsm.Model.Hints (GPow)
+open ProverAsm.Model.Execute (WalkState)
+open ProverAsm.Model.Trace (Emit)
+open ProverAsm.Contract.Prove (RunTrace)
+open ProverAsm.Contract.Prove.EntryImage hiding ImageHere readyVocab
+open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced layoutCode)
+open ProverAsm.Contract.Layout (LayoutOfFragErr proveLayoutOfLoc)
+open ProverX64V3Clmul.Execute.ExecOnce (PagesExact EachPages ProgramCall progCtx callBodies)
+open ProverX64V3Clmul.DispKit (InBody siteOk noStops stopLabels ColdStop offOk off_site)
+
+/-! ## The premises -/
+
+/-- Our functions that the three stretches run: `cpu::prove`, `prove_execution`, `layout_of` and `execute_with` with their callees. -/
+def ownBodies : List (List Directive) := Prove.CpuProve.code :: Prove.CpuProveExecution.code :: (layoutBodies ++ callBodies)
+
+/-- **The return address of the call is in none of these functions.** -/
+def ReturnOff [Host] (m : MachineData) : Prop := Clear ownBodies [retOf m]
+
+/-- **The linked file**, with `cpu::prove` at `kp` and `prove_execution` at `ke`:
+
+- `listed`, `more`: the ingested functions are in it;
+- `link`, `sections`: what the proofs read of its layout;
+- `stops`: no other label is at the address of a stop entry. -/
+structure FileFacts [Host] (kp ke : Nat) : Prop where
+  prove : Placed Prove.CpuProve.code kp
+  execution : Placed Prove.CpuProveExecution.code ke
+  listed : ListPlaced
+  more : MorePlaced
+  link : BuildRunLink
+  sections : ∃ szs secs p q v, LayoutSecs szs secs p q v
+  stops : LabelsAlone stopLabels
+
+/-- **The stacks**: `S` below the call of `cpu::prove`, `Sl` for `layout_of`, `Sw` for a worker, `rt.budget` for the library and the setups. -/
+structure StackBounds (rt : Runtime) (S Sl Sw : Nat) : Prop where
+  call : Sl + 3968 ≤ S
+  layout : 24320 ≤ Sl
+  library : rt.budget + 23216 ≤ Sl
+  tables : 2 * rt.budget + 5968 ≤ Sl
+  worker : rt.budget + 8224 ≤ Sw
+
+/-- **What is asked of a call of `cpu::prove`** at `m`, on the program `program` in the blocks `bl`, with the runtime at `σ` and the shared memory `H`; `y`, `es`: the end and the instructions of the serial run. -/
+structure FirstPremises [Host] (kp ke S Sl Sw : Nat) (rt : Runtime) (σ : RtState) (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (x : Input) (program : Program) (bl : List HeapBlock) (y : WalkState GPow) (es : List Emit) (m : MachineData) : Prop where
+  file : FileFacts kp ke
+  room : StackBounds rt S Sl Sw
+  flag : DfKept
+  library : LibraryOff (exitAddrs kp ke (retOf m)) rt rt.budget Sw tb off
+  call : ProgramCall shimShape rt S σ x program bl tb off H m
+  back : ReturnOff m
+  rate : x.RateOk
+  valid : ValidInput x
+  made : Shim.StartProgram x program
+  completed : Wave0.Completed x program y es
+  hints : ProverAsm.Model.Segments.eventsFit x.adv = true
+
+/-! ## The text -/
+
+/-- **The publication from the call of `cpu::prove` at `m`**: 23 with the run in memory, a failed allocation, or a stop inside a setup; from 23, if each read was written, 69 of `prove_execution` with the same run; from 69, 118 with the build's inputs, 112 with the range error, or a
+stop. Each is the first arrival at the exits of its stretch (`Before`). -/
+def FirstPublication [Host] (kp ke Sl : Nat) (rt : Runtime) (σ : RtState) (tb : BitVec 64) (off : Nat) (x : Input) (program : Program) (bl : List HeapBlock) (y : WalkState GPow) (es : List Emit) (m : MachineData) : Prop :=
+  let e := Wave0.publishedRun program y es
+  let ks : ProverAsm.Model.Orch.Blocks := ⟨y.2.2.toList⟩
+  let exits := [retOf m, Host.addrOf (kp + 67)]
+  Before [retOf m, Host.addrOf (kp + 23)] (fun out ↦ ColdStop out ∨
+    ∃ ebl kbl, Wave0.PublishedWords kp rt σ x bl m e ks ebl kbl out ∧
+      (e.unconstrainedReads = [] → Before (Host.addrOf (ke + 69) :: exits) (fun layout ↦
+        ∃ σL, Wave0.LayoutWords ke Sl rt σ x program m e ks ebl kbl σL layout ∧
+          Before (Host.addrOf (ke + 118) :: Host.addrOf (ke + 112) :: exits) (fun next ↦
+            Wave0.BuildWords ke Sl rt σ tb off x program bl m e ks ebl kbl σL layout next ∨
+              (next.pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr rt (Sl + 8) σL proveLayoutOfLoc layout.data next.data) ∨ AtStop next) layout) out)) ⟨m, Host.addrOf kp⟩
+
+/-! ## The proof -/
+
+private theorem own_apart : (ownBodies.all fun F ↦ offOk F F.length Prove.LeanvmProverProve.code 75) = true := by heavy_decide
+
+section
+variable [Host]
+
+/-- **A call that returns to directive 75 of Prove has `ReturnOff`.** Prove calls `cpu::prove` with this return address (`Execute.ExecOnce.CallKnown.ret`). -/
+theorem returnOff_prove {k : Nat} {m : MachineData} (hp : Placed Prove.LeanvmProverProve.code k) (hr : retOf m = Host.addrOf (k + 75)) : ReturnOff m := fun F hF _ hk a ha ↦ by
+  obtain rfl := List.mem_singleton.1 ha
+  rw [hr]
+  exact off_site (List.all_eq_true.1 own_apart F hF) hk hp
+
+private theorem Clear.sub {Fs Gs : List (List Directive)} {A : List Int64} (h : Clear Gs A) (hs : ∀ F ∈ Fs, F ∈ Gs) : Clear Fs A := fun F hF ↦ h F (hs F hF)
+
+omit [Host] in
+private theorem code_lengths : 67 ≤ Prove.CpuProve.code.length ∧ 112 ≤ Prove.CpuProveExecution.code.length := by decide +kernel
+
+theorem ReturnOff.outside {kp ke : Nat} {m : MachineData} (h : ReturnOff m) (hp : Placed Prove.CpuProve.code kp) (he : Placed Prove.CpuProveExecution.code ke) : RetOutside kp ke (retOf m) := by
+  have up : ∀ {k n n' : Nat} {a : Int64}, n ≤ n' → InBody k n a → InBody k n' a := fun hn ⟨j, hj, h⟩ ↦ ⟨j, Nat.lt_of_lt_of_le hj hn, h⟩
+  exact ⟨fun hb ↦ h _ List.mem_cons_self _ hp _ List.mem_cons_self (up code_lengths.1 hb), fun hb ↦ h _ (List.mem_cons_of_mem _ List.mem_cons_self) _ he _ List.mem_cons_self (up code_lengths.2 hb)⟩
+
+/-- The bodies of a call of `execute_with` are placed. -/
+private theorem call_placed (hl : ListPlaced) (hm : MorePlaced) {ke : Nat} (he : Placed Prove.CpuProveExecution.code ke) : ∀ F ∈ callBodies, ∃ k, Placed F k := fun F hF ↦ by
+  obtain ⟨h1, h2, h3, h4, h5⟩ := Execute.ExecOnce.execFns_of_listPlaced hl hm
+  rcases List.mem_append.1 hF with hF | hF
+  · simp only [Execute.ExecOnce.execBodies, List.mem_cons, List.not_mem_nil, or_false] at hF
+    rcases hF with rfl | rfl | rfl | rfl | rfl | rfl
+    exacts [(ProverAsm.Contract.Prove.PlacedCode.runCode hl hm he).executeWith, h1, h2, h3, h4, h5]
+  · obtain ⟨g, hg, rfl⟩ := List.mem_map.1 (Execute.ExecOnce.execCode_sub hF)
+    exact hl g hg
+
+/-- A step from no address of the masked places is one from none of `E`, from no stop entry and from no failed allocation. -/
+private theorem clean_of_exits {kp ke : Nat} {r : Int64} {E : List Int64} (hE : ∀ a ∈ E, a ∈ exitAddrs kp ke r) (s : MachineState) (P : MachineState → Prop) (h : s.pc ∉ exitAddrs kp ke r ∧ step1 Host.exe s P) : CleanStep E s P := by
+  have hs : ∀ l ∈ stopLabels, s.pc ≠ Kraken.label! l := fun l hl e ↦ h.1 (List.mem_append_right _ (List.mem_map.2 ⟨l, hl, e.symm⟩))
+  exact ⟨fun ha ↦ h.1 (hE _ ha), fun ⟨l, hl, e⟩ ↦ hs l (List.mem_append_left _ hl) e, fun ⟨l, hl, e⟩ ↦ hs l (List.mem_append_right _ hl) e, h.2⟩
+
+variable {kp ke S Sl Sw : Nat} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off : Nat} {H : BitVec 64 → Prop} {x : Input} {program : Program} {bl : List HeapBlock} {y : WalkState GPow} {es : List Emit} {m : MachineData}
+
+/-- The same with the stack `T - 3968` for `layout_of`. -/
+private theorem first_at {T : Nat} (F : FileFacts kp ke) (b0 : 3968 ≤ T) (b2 : 28288 ≤ T) (b3 : rt.budget + 27184 ≤ T) (b4 : 2 * rt.budget + 9936 ≤ T) (b5 : rt.budget + 8224 ≤ Sw) (hdk : DfKept) (L : LibraryOff (exitAddrs kp ke (retOf m)) rt rt.budget Sw tb off)
+    (I : ProgramCall shimShape rt T σ x program bl tb off H m) (hret : ReturnOff m) (hρ : x.RateOk) (hv : ValidInput x) (made : Shim.StartProgram x program) (hcomp : Wave0.Completed x program y es) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
+    (hpg : EachPages (Block := Unit) PagesExact x program y es) : FirstPublication kp ke (T - 3968) rt σ tb off x program bl y es m := by
+  obtain ⟨hkp, hke, hl, hm, link, ⟨_, _, _, _, _, E⟩, hs⟩ := F
+  have A := I.atProve made kp
+  obtain ⟨_, hser⟩ := hcomp.serial
+  have hout := hret.outside hkp hke
+  have ex : ∀ a ∈ [retOf m, Host.addrOf (kp + 23), Host.addrOf (kp + 67), Host.addrOf (ke + 69), Host.addrOf (ke + 112), Host.addrOf (ke + 118)], a ∈ exitAddrs kp ke (retOf m) := fun a ha ↦ List.mem_append_left _ ha
+  have hcl : Clear layoutBodies (exitAddrs kp ke (retOf m)) := layout_clear hs hkp hke (hret.sub fun F hF ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hF)))
+  have hcc : Clear callBodies (exitAddrs kp ke (retOf m)) := call_clear hs hkp hke (hret.sub fun F hF ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ hF)))
+  have e1 : Execute.SegRun.workerFrame = 2096 := rfl
+  have e2 : Execute.WalkMem.walkFrame = 2688 := rfl
+  have e3 : drainFrame = 128 := rfl
+  have e4 : Execute.ExecOnce.segRunFrame = 5136 := rfl
+  have e5 : Execute.ExecOnce.frameSize = 2896 := rfl
+  have hlay : ∀ (d : MachineData) (r : RtState), ReturnsBy (fun st next ↦ st.pc ∉ exitAddrs kp ke (retOf m) ∧ step1 Host.exe st next) AllocAbort (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (LayoutEntry rt (T - 3968) ke d r) (LayoutBack rt (T - 3968) d r) :=
+    fun d r m' hm' ↦ layoutOf_first (Sr := rt.budget + 176) (layoutCode hl hm.layout) E hcl (@LayoutLib.of_contracts (exitHost _) _ _ _ _ _ _ L.contracts.1 (Nat.le_add_right _ 176)) (by omega) (by omega) (by omega) (by omega) hm'.1
+  have hcopy : Shim.CpuProve.MemcpyBy (fun st next ↦ st.pc ∉ exitAddrs kp ke (retOf m) ∧ step1 Host.exe st next) (T - 1024) := fun m' hm' ↦ by
+    have h := (@contracts_up (exitHost _) _ _ _ _ _ _ L.contracts.1 (show rt.budget ≤ T - 1024 by omega)).1 m' hm'
+    have e : @instLabelsOfHost (exitHost (exitAddrs kp ke (retOf m))) = @instLabelsOfHost _ := mask_inst
+    have h := run_of_exitHost h
+    rwa [e] at h
+  have K := Execute.ExecOnce.legSteps_of (tc := fun st next ↦ st.pc ∉ exitAddrs kp ke (retOf m) ∧ step1 Host.exe st next) (tr := CleanStep [retOf m, Host.addrOf (kp + 23)]) (tr' := CleanStep [Host.addrOf (ke + 69), retOf m, Host.addrOf (kp + 67)])
+    (tr₃ := CleanStep [Host.addrOf (ke + 118), Host.addrOf (ke + 112), retOf m, Host.addrOf (kp + 67)]) (Stp := ColdStop) (Ly := fun _ ↦ AllocAbort) (m := m) hkp hke (by
+      rw [show (reg m .r9).toNat = x.rho from A.pre.2.2.2.2.2.2.2.2.2.1]
+      exact hρ)
+    (fun _ _ h ↦ own23 hs hkp hout h) (fun _ _ h ↦ own69 hs hkp hke hout h) (fun _ _ h ↦ own118 hs hkp hke hout h)
+    (clean_of_exits fun a ha ↦ ex a (by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha ⊢; tauto)) (clean_of_exits fun a ha ↦ ex a (by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha ⊢; tauto))
+    (clean_of_exits fun a ha ↦ ex a (by simp only [List.mem_cons, List.not_mem_nil, or_false] at ha ⊢; tauto))
+  have h := Execute.ExecOnce.nested_pages (b := progCtx kp rt T σ m) (N := PagesExact) (fun h ↦ Nat.le_of_eq (Eq.symm h)) hke hkp link b0 hv hρ A I.apart hcomp
+    (fun C hC ↦ executor_first (Sc := rt.budget + 6128) (S := rt.budget + 5896) (Sw := Sw) (T := T - 1024) hcc (call_placed hl hm hke) L hpg hf (publish_start A.pre A.shared I.apart hρ link.path) I.loaded made hv hdk (Nat.le_refl _) (by omega) (by omega) (by omega) hser hC)
+    hcopy hlay K
+  rw [show execStack (progCtx kp rt T σ m) = T - 3968 from rfl, show Kraken.label! Shim.cpuProveLabel = Host.addrOf kp from hkp.label (j := 0) rfl] at h
+  refine before_iff.2 (Eventually.monoR h fun _ ↦ Or.imp_right fun ⟨P, ebl, kbl, hP, w, h⟩ ↦ ?_)
+  obtain rfl : P = (Wave0.publishedRun program y es).mem.pages := hP
+  exact ⟨ebl, kbl, w, fun hu ↦ before_iff.2 (Eventually.monoR (h hu) fun _ ⟨σL, w, h⟩ ↦ ⟨σL, w, before_iff.2 (Eventually.monoR h fun _ ↦ Or.imp_right (·.imp_right fun h ↦ Shim.atStop_of_atAllocFailure h.1))⟩)⟩
+
+/-- **The publication, each place reached for the first time**, for each call that meets `FirstPremises`, where each run has the page count of the serial one. -/
+theorem publication_first (P : FirstPremises kp ke S Sl Sw rt σ tb off H x program bl y es m) (hpg : EachPages (Block := Unit) PagesExact x program y es) : FirstPublication kp ke Sl rt σ tb off x program bl y es m := by
+  obtain ⟨b1, b2, b3, b4, b5⟩ := P.room
+  have h := first_at (T := Sl + 3968) P.file (by omega) (by omega) (by omega) (by omega) b5 P.flag P.library (P.call.down b1) P.back P.rate P.valid P.made P.completed P.hints hpg
+  rwa [Nat.add_sub_cancel] at h
+
+end
+
+end Frozen.P08
+
+#guard_axioms Frozen.P08.publication_first
+#guard_axioms Frozen.P08.returnOff_prove

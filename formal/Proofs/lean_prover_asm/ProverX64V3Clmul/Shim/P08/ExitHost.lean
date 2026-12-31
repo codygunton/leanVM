@@ -75,14 +75,15 @@ theorem layoutCode_exitHost (h : Clear layoutBodies A) (C : LayoutCode) : @Layou
 
 variable {rt : Runtime} {S Sr : Nat} {l : Sizes} {secs : List (FlatSec Instr ConstExpr)} {p q v : FlatSec Instr ConstExpr}
 
-/-- **`layout_of` returns with its contract, or stops at a failed allocation, and it steps from no address of `A` before.** `hL`: the library's contracts at the host with no code at `A`. -/
-theorem layoutOf_first (D : LayoutCall rt S Sr l secs p q v) (hA : Clear layoutBodies A) (hL : @LayoutLib (exitHost A) rt Sr) {σ : RtState} {logBc logMem : Nat} {rows : Vector Nat 6} {m : MachineData} (hm : LayoutOfFormatPre rt S σ logBc logMem rows m) :
+/-- **`layout_of` returns with its contract, or stops at a failed allocation, and it steps from no address of `A` before.** `hL`: the library's contracts at the host with no code at `A`. `h0` to `h3`: the stacks, as in `LayoutCall`. -/
+theorem layoutOf_first (C : LayoutCode) (E : LayoutSecs l secs p q v) (hA : Clear layoutBodies A) (hL : @LayoutLib (exitHost A) rt Sr) (h0 : 176 ≤ Sr) (h1 : 2 * Sr + 5616 ≤ S) (h2 : Sr + 23040 ≤ S) (h3 : 24320 ≤ S)
+    {σ : RtState} {logBc logMem : Nat} {rows : Vector Nat 6} {m : MachineData} (hm : LayoutOfFormatPre rt S σ logBc logMem rows m) :
     Eventually (fun st next ↦ st.pc ∉ A ∧ step1 Host.exe st next)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LayoutOfPost rt S σ logBc logMem rows m st.data) ∨ AllocAbort st) ⟨m, Kraken.label! layoutOfLabel⟩ := by
   have hE : @LayoutSecs (@instLabelsOfHost (exitHost A)) l secs p q v := by
     rw [mask_inst]
-    exact D.linked
-  have h := @layoutOf_placed_alloc (exitHost A) rt S Sr l secs p q v (@LayoutCall.mk (exitHost A) _ _ _ _ _ _ _ _ (layoutCode_exitHost hA D.code) hL hE D.libStack D.tablesStack D.sortStack D.fixedStack) σ logBc logMem rows m (by
+    exact E
+  have h := @layoutOf_placed_alloc (exitHost A) rt S Sr l secs p q v (@LayoutCall.mk (exitHost A) _ _ _ _ _ _ _ _ (layoutCode_exitHost hA C) hL hE h0 h1 h2 h3) σ logBc logMem rows m (by
     rw [mask_inst]
     exact hm)
   refine run_of_exitHost ?_
