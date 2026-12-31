@@ -203,14 +203,20 @@ theorem rtPostW_seg (h : RtPostW rt S σ σ' W m m') (hH : SegHeld Z σ0 m0 S σ
     RtPostW (segRt rt Z σ0 m0) S (segSt Z σ0 m0 σ) (segSt Z σ0 m0 σ') W m m' :=
   ⟨rtPostRel_seg h.1 hH hs hW hl hk, fun p hp ↦ hp.elim (fun hp ↦ (h.2 p hp).imp_left .inl) fun hp ↦ .inl (.inr hp)⟩
 
-/-- **What a call from the start leaves at `segRt`, at `rt`**, with `RunSeg` over the call. -/
-theorem rtPostW_unseg (hpre : RtPre rt S σ0 m0) (hu : HoleUnmapped m0.dmem) (hZ : ∀ q, scratchRet m0 S q → Z q)
+/-- `rtPostW_unseg` with the facts at the entry for another runtime `rt0`. -/
+theorem rtPostW_unseg_at {rt0 : Runtime} (hpre : RtPre rt0 S σ0 m0) (hu : HoleUnmapped m0.dmem) (hZ : ∀ q, scratchRet m0 S q → Z q)
     (h : RtPostW (segRt rt Z σ0 m0) S (segSt Z σ0 m0 σ0) σ' W m0 m') :
     ∃ r : RtState, σ' = segSt Z σ0 m0 r ∧ RtPostW rt S σ0 r W m0 m' ∧ RunSeg Z σ0 m0 r m' := by
   obtain ⟨h1, hl⟩ := rtPostRel_watch.mp h.1
   obtain ⟨r, rfl, hp, hH⟩ := RtPostW.unhold ⟨h1, h.2⟩ (segHeld_start hpre hu hZ)
   exact ⟨r, rfl, hp, runSeg_of_held hu hpre.2.2.2.2.1 (RtPostRel.got hp.1) hH (fun b hb ↦ hl b (mem_seg.mpr hb))
     (fun q hq ↦ h1.1.2 q fun hx ↦ hx.elim hq id) h.2⟩
+
+/-- **What a call from the start leaves at `segRt`, at `rt`**, with `RunSeg` over the call. -/
+theorem rtPostW_unseg (hpre : RtPre rt S σ0 m0) (hu : HoleUnmapped m0.dmem) (hZ : ∀ q, scratchRet m0 S q → Z q)
+    (h : RtPostW (segRt rt Z σ0 m0) S (segSt Z σ0 m0 σ0) σ' W m0 m') :
+    ∃ r : RtState, σ' = segSt Z σ0 m0 r ∧ RtPostW rt S σ0 r W m0 m' ∧ RunSeg Z σ0 m0 r m' :=
+  rtPostW_unseg_at hpre hu hZ h
 
 /-! ## The clauses on objects and blocks -/
 
