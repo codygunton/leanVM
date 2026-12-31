@@ -45,7 +45,6 @@ open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 public section
 
 attribute [local instance high] instLabelsOfHost
-attribute [-instance] ProverAsm.Runtime.LibcWitness.host
 
 /-- **The premises at Prove's entry on one execution `T`.** -/
 structure EntryPremises [Host] (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Statement.Input) (R M : BitVec 64 → Prop) (tb : BitVec 64) (off Sw S Sc ke kp k ks kw : Nat) (t : Option ProverX64V3Clmul.Hints.GPowHdr)

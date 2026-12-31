@@ -37,7 +37,6 @@ open ProverX64V3Clmul.Execute.ExecOnce
 public section
 
 attribute [local instance high] instLabelsOfHost
-attribute [-instance] ProverAsm.Runtime.LibcWitness.host
 
 /-- The functions of the build are placed where the ingested functions are. -/
 theorem buildPlaced_of_list [Host] (hl : ListPlaced) : ∃ ke k1 k2 k3 k4 k5, BuildPlaced ke k1 k2 k3 k4 k5 := by

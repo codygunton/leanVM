@@ -29,9 +29,6 @@ open ProverAsm.Witness.EntryProve (tbP)
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
 
--- the imports have concrete instances of `Host`
-set_option linter.concreteInstances false
-
 public section
 
 attribute [local instance high] instLabelsOfHost
