@@ -27,6 +27,9 @@ the named state before it returns. That `r` is at this state inside the call is 
 
 **The premises** are those of `prove_run`. `hmd`: with `md = .alloc` no instruction's hints may look at more than `2 ^ 30 - 8` cells (`eventsFit`); with `md = .any` this is not asked. `md` concerns only the second case.
 
+**`prove_build_each_ends`**: the same from `start`'s contract at the one call that Prove makes (`StartEnds`), in place of its contract at every call (`StartSpecAlloc`), which does not fix the path's constant
+(`StartK/RandomStateMasked.lean`). `startEnds_masked` gives it.
+
 **Not said.**
 - That a failed allocation is one of the build. It is a label and a register (`AllocationStop`), so `r` can be at one at any place after 118, also after 2658, and then the first case holds with no cut named. That such a state has no cut before it is not said.
 - That a stop is the first one, or that `r` comes to no later cut after it. In the second case, that `r` is at no state at 118 at all.
@@ -314,9 +317,64 @@ theorem prove_build_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
   obtain ⟨i0, -, rfl, i1, hle, rfl, -⟩ := hpl _ hqs
   exact (hs ⟨i0, i1, σ, M', hold, a, hle, h⟩).elim
 
+/-- **`prove_build_each` from `start`'s contract at the one call that Prove makes** (`StartEnds`, with a failed allocation as its only stop), in place of `StartSpecAlloc`. -/
+theorem prove_build_each_ends {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
+    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
+    (hmd : md.Ok x.adv)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- `start`'s contract at Prove's call. It has no end for a refused request for random bytes.
+    (hstart : StartEnds (fun st ↦ AllocAbort st ∨ False) shimRepr b tb x R)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
+    -- `r` is one execution from the entry, which goes on as long as the machine can step.
+    {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
+    BuildOrEnd md C₀ b tb off cd M t x Rp r := by
+  obtain rfl := I.cellEq
+  have b1 := B.build
+  have hN := setupsEnd_run hr B
+  by_cases hs : ∃ i0 i1 σ M' hold a, i0 ≤ i1 ∧ BuildStart b (sharedMem tb M t) tb off cd x ex.memory Rp.steps (r i0) (r i1) σ M' hold a
+  · obtain ⟨i0, i1, σ, M', hold, a, hle, h⟩ := hs
+    exact .inl ⟨i0, i1, σ, M', hold, a, hle, h, h.places hr hl hm hcd B⟩
+  refine .inr ⟨fun i0 i1 σ M' hold a hle h ↦ hs ⟨i0, i1, σ, M', hold, a, hle, h⟩, ?_⟩
+  -- the chain of the call, on `r`
+  have hc : CanIn .each ⟨b.m0, Host.addrOf b.k⟩ [] ⟨b.m0, Host.addrOf b.k⟩ (fun L ↦ ProvePassesWith namedLeg true md (fun st ↦ AtStop st ∨ OrOff (TopoOwn r b.rt tb) r st ∨ OrOff (PoolOwn r b.rt tb off) r st) (OrOff (TopoOwn r b.rt tb) r)
+        (OrOff (PoolOwn r b.rt tb off) r) AllocCause PagesOf (EarlyBack C₀ b tb off M x) (LateOn md (OrOff (TopoOwn r b.rt tb) r) (OrOff (PoolOwn r b.rt tb off) r) AllocCause Block b tb off cd M t x) AllocAbort C₀ b tb (tb + addrOf workerIdDtpoffLabel) off
+        cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) := by
+    refine .next (entry_started I.hyp I.image hp (fun m hat hm ↦ (hstart m hat hm).mono fun _ h ↦ h.imp_right fun h ↦ h.resolve_right id)
+      L.path I.hole I.ready.random I.live fun q hq hx ↦ I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun s hs _ _ ↦ ?_
+    rcases hs with hs | hs
+    · exact run_passes_of_started_in (μ := .each) hasAlloc_alloc hmd (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hs
+    · exact .pure fun _ hL ↦ ⟨s, hL, .inl hs⟩
+  obtain ⟨n, h⟩ := EachTrace.met (h0 ▸ hc.each) hr
+  obtain ⟨T, h, hpl⟩ := h.places
+  have at_ : ∀ {q : MachineState}, q ∈ T → ∃ i, r i = q := fun hq ↦ by
+    obtain ⟨i, -, h, -⟩ := hpl [_] (List.singleton_sublist.2 hq)
+    exact ⟨i, h⟩
+  classical
+  by_cases he : ∃ i, EarlyBack C₀ b tb off M x (r i)
+  · exact .inl he
+  by_cases hb : ∃ i program m1 y es, ProverX64V3Clmul.Shim.StartProgram x program ∧ SerialRun x program m1 y es ∧ LateBack Block b tb off M t x program y es (r i)
+  · exact .inr (.inl hb)
+  by_cases hi : ∃ i, RunStop md (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd (r i)
+  · exact .inr (.inr ⟨Nat.find hi, Nat.find_spec hi, fun j hj ↦ Nat.find_min hi hj⟩)
+  obtain ⟨q, s, σ, M', hold, a, hqs, h⟩ := started_of_passes h hv hex (by omega) (fun q hq ↦ by obtain ⟨i, rfl⟩ := at_ hq; exact h0 ▸ hr.runs (Nat.zero_le i)) (fun q hq h ↦ by obtain ⟨i, rfl⟩ := at_ hq; exact hi ⟨i, h.on⟩)
+    (fun q hq h ↦ by obtain ⟨i, rfl⟩ := at_ hq; exact he ⟨i, h⟩) (fun q hq program m1 y es a1 a2 h ↦ by obtain ⟨i, rfl⟩ := at_ hq; exact hb ⟨i, program, m1, y, es, a1, a2, h⟩)
+  obtain ⟨i0, -, rfl, i1, hle, rfl, -⟩ := hpl _ hqs
+  exact (hs ⟨i0, i1, σ, M', hold, a, hle, h⟩).elim
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.BuildStart.retained
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_build_each
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_build_each_ends
