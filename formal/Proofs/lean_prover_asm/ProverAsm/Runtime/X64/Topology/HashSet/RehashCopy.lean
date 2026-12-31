@@ -26,26 +26,11 @@ public section
 
 /-! ## Values -/
 
-/-- The byte a one-byte store writes. -/
-theorem byte_trunc (y : BitVec 64) : byteOf (UnOp.apply .trunc .W8 y) 0 = UInt8.ofNat y.toNat := by
-  apply UInt8.toNat_inj.mp
-  rw [byteOf, UInt8.toNat_ofNat', UInt8.toNat_ofNat', Nat.mul_zero, Nat.pow_zero, Nat.div_one]
-  simp only [UnOp.apply]
-  rw [toNat_ext, toNat_low]
-  exact Nat.mod_mod _ _
-
-theorem shr57 (x : BitVec 64) : (BinOp.apply .shr .W64 x (BitVec.ofNat 64 57)).toNat = x.toNat / 2 ^ 57 := by
-  rw [ProverAsm.Commit.X64.shr_toNat _ (by decide)]
-  exact Nat.shiftRight_eq_div_pow _ _
-
 theorem trunc32_lo (z : BitVec 64) : (UnOp.apply .trunc .W32 z).toNat % 2 ^ 16 = z.toNat % 2 ^ 16 := by
   simp only [UnOp.apply]
   rw [toNat_ext, toNat_low]
   simp only [Width.bits]
   omega
-
-theorem word_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : v < 2 ^ 64 :=
-  Nat.lt_of_lt_of_eq (h.2 ▸ wordOf_lt_pow d a 8) (by decide)
 
 /-- Two ranges of one block are apart. -/
 theorem apart_in {a : BitVec 64} {N o n o' n' : Nat} (h : NoWrap a N) (h1 : o + n ≤ N) (h2 : o' + n' ≤ N)
@@ -54,24 +39,6 @@ theorem apart_in {a : BitVec 64} {N o n o' n' : Nat} (h : NoWrap a N) (h1 : o + 
   unfold NoWrap at h
   unfold Apart
   rw [toNat_add_of_lt (by omega), toNat_add_of_lt (by omega)]
-  omega
-
-/-- Ranges of two blocks apart are apart. -/
-theorem apart_sub {a a' : BitVec 64} {N N' o n o' n' : Nat} (h : NoWrap a N) (h' : NoWrap a' N')
-    (hd : Apart a N a' N') (h1 : o + n ≤ N) (h2 : o' + n' ≤ N') (hn : 0 < n) (hn' : 0 < n') :
-    Apart (a + BitVec.ofNat 64 o) n (a' + BitVec.ofNat 64 o') n' := by
-  unfold NoWrap at h h'
-  unfold Apart at hd ⊢
-  rw [toNat_add_of_lt (by omega), toNat_add_of_lt (by omega)]
-  omega
-
-/-- An offset of a block is in a part of it just when the numbers say so. -/
-theorem in_part {a : BitVec 64} {N o n q : Nat} (h : NoWrap a N) (h1 : o + n ≤ N) (hn : 0 < n) (hq : q < N) :
-    InRange (a + BitVec.ofNat 64 o) n (a + BitVec.ofNat 64 q) ↔ o ≤ q ∧ q < o + n := by
-  unfold NoWrap at h
-  have e1 : (a + BitVec.ofNat 64 o).toNat = a.toNat + o := toNat_add_of_lt (by omega)
-  have e2 : (a + BitVec.ofNat 64 q).toNat = a.toNat + q := toNat_add_of_lt (by omega)
-  rw [Sym.inRange_iff (by omega), e1, e2]
   omega
 
 section
