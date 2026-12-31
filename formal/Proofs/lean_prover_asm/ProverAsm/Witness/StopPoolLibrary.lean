@@ -30,21 +30,6 @@ public section
 
 attribute [local instance high] instLabelsOfHost
 
-/-- **A start routine that is refused at once** meets `WorkerStartSpec` with the ends `StartRefused`. -/
-theorem start_refused [Host] {rt : Runtime} {K : PthreadKeys} {S Sw off k : Nat} (hp : NativeRustcX64.Placed startCode k) :
-    WorkerStartSpec StartRefused rt K S Sw off := by
-  have run : ∀ {tb : BitVec 64} {H : Hand Nat} {I : OneThread Nat → OneThread Nat → Prop} {End : OneThread Nat → Prop} {c : OneThread Nat},
-      c.st.pc = Kraken.label! threadStartLabel → ThreadRun StartRefused rt K tb H I End c := by
-    intro tb H I End c hpc
-    refine .step _ (fun _ ↦ False) ⟨⟨fun _ ↦ False, fun _ ↦ False⟩, fun _ h ↦ h.elim id id |>.elim, fun _ h ↦ h.elim, fun _ h ↦ h.elim, ?_⟩
-      fun _ h ↦ h.elim
-    have hx : exec startCode (init []) = some (init [], .jump stderrFmtLabel) := rfl
-    exact Eventually.of_imp (fun s P hs ↦ .inl (.inl (step1Acc_iff.mp hs)))
-      (exec_atIn (Rd := fun _ ↦ False) (Wr := fun _ ↦ False) (env := Env.ofMachine c.st.data []) hp.1 hx (Env.wf_nil _).toWFRo
-        (fun r b n h ↦ by simp [Env.ofMachine] at h) (fun _ h ↦ nomatch h) (hpc.trans (hp.label (j := 0) rfl)) (match_nil _)
-        fun st _ hpc ↦ .done _ (.inl (.inr hpc)))
-  exact fun _ _ _ _ _ _ _ _ _ ↦ ⟨run rfl, run rfl⟩
-
 attribute [local instance high] hostS
 
 /-- **The code of the setup's closure is on the host**, with all that it calls. -/
@@ -106,7 +91,6 @@ theorem poolLibrary {B : Nat} (h1 : 1312 ≤ B) (h2 : B ≤ 2096688) :
 
 end
 
-#guard_axioms start_refused
 #guard_axioms poolLibrary_kl
 #guard_axioms poolLibrary
 

@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 # The host of all pinned functions, with a library that makes no thread (x86-64)
 
 `host2` is the host of `Witness.Place.All` with another library after the same functions: the seven functions of `Threads/Code.lean` and
-the refusing `pthread_create` in place of labels with no code, and a jump to `abort` at two labels of pinned functions that are not in the
+the refusing `pthread_create` in place of labels with no code, and a jump at two labels of pinned functions that are not in the
 package (`standIns`). The functions, the data windows and the owners' check are those of `Place.All`; only what has the new labels
 is checked here.
 
@@ -34,12 +34,12 @@ def startL : Label := "_RNvNvMs0_NtNtNtCs8ZKwes1zzDd_3std3sys6thread4unixNtB7_6T
 /-- The report of used up thread ids. -/
 def idsL : Label := "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new9exhausted"
 
-def standIns : Program := stopAt startL ++ stopAt idsL
+def standIns : Program := jumpTo startL keyFailLabel ++ stopAt idsL
 
 /-- The labels with no code that stay. -/
 def stubs2 : Program := (stubLabels.filter fun l ↦ !madeLabels.contains l).flatMap fun l ↦ [.label l, .nops 16]
 
-def lib2 : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ (more ++ ((refusingCode ++ standIns) ++ stubs2)))
+def lib2 : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ (more ++ ((threadsCode ++ standIns) ++ stubs2)))
 
 /-- The rests of the owners that `Place.All`'s library does not have. -/
 def newRests : List Nat := ((progLabels lib2).map fun l ↦ Nat.mod (ownOf l) M).filter fun r ↦ !restLib.contains r
@@ -214,11 +214,11 @@ theorem open_in : ∃ k, @NativeRustcX64.Placed host2 openCode k :=
 theorem affinity_in : ∃ k, @NativeRustcX64.Placed host2 (stopAt "sched_getaffinity") k :=
   more_in (infix_right (infix_right (self_infix _)))
 
-theorem threads_in {F : List Directive} {j : Nat} (h : F.IsInfixAt refusingCode j) : ∃ k, @NativeRustcX64.Placed host2 F k :=
+theorem threads_in {F : List Directive} {j : Nat} (h : F.IsInfixAt threadsCode j) : ∃ k, @NativeRustcX64.Placed host2 F k :=
   lib2_part (infix_right (infix_right (infix_right (infix_left (infix_left h)))))
 
 /-- **The library's functions about threads are placed.** -/
-theorem threads2 : (∃ i, @NativeRustcX64.Placed host2 attrRefuseCode i) ∧ (∃ i, @NativeRustcX64.Placed host2 attrStackCode i) ∧
+theorem threads2 : (∃ i, @NativeRustcX64.Placed host2 attrInitCode i) ∧ (∃ i, @NativeRustcX64.Placed host2 attrStackCode i) ∧
     (∃ i, @NativeRustcX64.Placed host2 attrDestroyCode i) ∧ (∃ i, @NativeRustcX64.Placed host2 detachCode i) ∧
     (∃ i, @NativeRustcX64.Placed host2 sysconfCode i) ∧ (∃ i, @NativeRustcX64.Placed host2 dlsymCode i) ∧
     (∃ i, @NativeRustcX64.Placed host2 minStackCode i) ∧ ∃ i, @NativeRustcX64.Placed host2 createCode i :=
@@ -229,12 +229,9 @@ theorem threads2 : (∃ i, @NativeRustcX64.Placed host2 attrRefuseCode i) ∧ (�
     threads_in (infix_right (infix_right (infix_right (infix_left (self_infix _))))),
     threads_in (infix_right (infix_right (infix_right (infix_right (self_infix _)))))⟩
 
-/-- **Each stand-in is placed.** -/
-theorem standIn_in {l : Label} {j : Nat} (h : (stopAt l).IsInfixAt standIns j) : ∃ k, @NativeRustcX64.Placed host2 (stopAt l) k :=
-  lib2_part (infix_right (infix_right (infix_right (infix_left (infix_right h)))))
-
-theorem startStop_in : ∃ k, @NativeRustcX64.Placed host2 (stopAt startL) k := standIn_in (infix_left (self_infix _))
-theorem idsStop_in : ∃ k, @NativeRustcX64.Placed host2 (stopAt idsL) k := standIn_in (infix_right (self_infix _))
+/-- **The stand-in for a worker's start routine is placed.** -/
+theorem startStop_in : ∃ k, @NativeRustcX64.Placed host2 (jumpTo startL keyFailLabel) k :=
+  lib2_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_left (self_infix _)))))))
 
 /-- `TOPOLOGY`'s words do not wrap, and `POOL` is not at `0`. -/
 theorem topology_wrap2 : NoWrap (@addrOf (@instLabelsOfHost host2) topologyLabel) topoBytes := by

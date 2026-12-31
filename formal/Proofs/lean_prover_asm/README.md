@@ -271,3 +271,26 @@ formal/Proofs/lean_prover_asm/scripts/place-gen.py --check  # fails when a modul
 - **The trap paths**: a call of `transcript_observe` or `transcript_absorb_nonce` with a grind's challenge waiting, and any call on bytes that are no state.
 
 [`TCB.md`](TCB.md) gives each of these with its reason.
+
+## The linked test file's certificate (not a default target)
+
+`scripts/p02cert/gen.py` writes `ProverAsm/P02Cert/` (about 110 modules, 27 MB, ignored by Git) from the linked test file `wave0.elf`, which is not in the repository: its path is
+`--elf` or `P02_ELF`, and the script stops unless its sha256 is the one in the script. It also needs `objdump` and `readelf`, the pinned assembly (`rustc_prover/pin.sh`) and
+the built imports of `cli/P02CertLists.lean`, which prints the statement's lists (`lake env lean --run`). `lake build ProverAsmP02Cert` then checks, for each parsed file that
+the literals stand for (`FileTab`): the layout, the stop entries, both images and the cut tables (`ProverAsm.P02Cert.Closed`), and the code of every function and of the linker's stub by main's
+`matchX64Program` (`ProverAsm.P02Cert.CodeAll`). `ProverAsm/P02CertSrc/` holds the hand-written lemmas of the code clause, among them `CodeMain.lean`, which accepts the linker's 12 bytes at a relaxed
+thread-local pair beside the old text. The certificate says nothing on whether the literals are the file that ships, or on a process.
+
+The library is `ProverAsm.P02Cert.Library.library` and `library_names` (from the premise `LibAddrs`, the recorded addresses of the 62 imports; the layout, the addresses, the stop entries and the names with it) and the two entry calls are `ProverAsm.P02Cert.Sites.entry_calls`.
+
+The end statement is `ProverAsm.P02Cert.End.linked_file`: from the premise that the bytes are the tree `S.C` it gives `ProverAsm.P02CertSrc.LinkedFileFacts` (the parser accepts the file, as the kernel
+proves from the literals; the layout; the stop entries; the cut tables by main's `verifyX64Elf`; both images; the code of every section). The docstring of `LinkedFileFacts` lists what it does not say.
+`SecCode.relaxed_refines` (`P02CertSrc/PairRefines.lean`) is main's `relaxed_refines` at each of the 67 thread-local places. The generator runs `cli/P02CertLists.lean` and `cli/P02CertParseData.lean`
+(`lake env lean --run`), whose imports must be built first (`lake build ProverAsm.P02CertSrc.ParseFast ProverAsm.Contract.Prove.ImageListsAll ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
+ProverAsm.Runtime.X64.LinkedChecks`); `objdump`, `readelf` and Lean's parser only propose literals, and the kernel checks each one.
+
+## The loaded process, P.03 (not a default target)
+
+`ProverAsm/P03/` says that a process at the first instruction of an entry has loaded the linked test file (`Deployment.P03.Target.p03`). `scripts/p03record/build.sh` writes the P.02 certificate and `ProverAsm/P03Rec/Recording.lean` (both ignored by Git)
+from the file and from one record of a process, and builds the theorem `Deployment.P03.Target.p03_holds`; with `--generate-only` it only writes. It refuses another file or record by the sha256 and never starts the prover. `scripts/p03record/record.py` made the record;
+that the process was as the record says is the premise `ProverAsm.P03.Shows`, which nothing proves. `scripts/p03record/test.py` tries the recorder on a small program.

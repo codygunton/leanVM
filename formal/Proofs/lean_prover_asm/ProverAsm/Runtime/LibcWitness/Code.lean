@@ -362,7 +362,7 @@ def pl1 : List Directive := ⸨prog|
 def plr : List Directive := ⸨prog|
   retq ⸩
 
-/-- `POOL`'s setup with two threads, its test: aborts unless `TOPOLOGY` holds two performance workers and no efficiency worker and the
+/-- `POOL`'s setup with two threads, its test: goes to `alloc::handle_alloc_error` unless `TOPOLOGY` holds two performance workers and no efficiency worker and the
 heap has room (the bump word `h` at most `heapEnd - 1104`). -/
 def pt2 : List Directive := ⸨prog|
 libcw_pool2:
@@ -380,7 +380,7 @@ libcw_pool2:
   movq $_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL, %rcx
   movq $_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new7COUNTER, %r8
   testq %rsi, %rsi
-  jne abort ⸩
+  jne _RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error ⸩
 
 /-- `POOL`'s setup with two threads: five blocks from the bump word, as `malloc` hands them out: the `Pool` at `h + 16`, the two
 workers' array at `h + 672`, worker `1`'s record at `h + 736` and its block of thread-local storage at `h + 800` (256 bytes), with an
@@ -419,7 +419,7 @@ def pl2 : List Directive := ⸨prog|
   movq %rdi, (%rcx)
   movl $0, 8(%rcx) ⸩
 
-/-- `POOL`'s setup's entry: aborts unless the bump word `h` is at most `0x1ffffa00`. -/
+/-- `POOL`'s setup's entry: goes to `alloc::handle_alloc_error` unless the bump word `h` is at most `0x1ffffa00`. -/
 def pa : List Directive := ⸨prog|
 _RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8parallel4PoolE10initializeNCINvB2_11get_or_initNCNvBW_4pool0E0zEBW_:
   movq $0x10000000, %rdx
@@ -428,7 +428,7 @@ _RINvMNtNtCs8ZKwes1zzDd_3std4sync9once_lockINtB3_8OnceLockRNtCsbEINLP2WzYj_8para
   subq %rax, %rdi
   shrq $63, %rdi
   testq %rdi, %rdi
-  jne abort ⸩
+  jne _RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error ⸩
 
 /-- A filler block from the bump word on, so that the next block, the `Pool`, is at a multiple of 128 (its alignment). Then `pl`. -/
 def pb : List Directive := ⸨prog|

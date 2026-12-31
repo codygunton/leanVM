@@ -18,7 +18,7 @@ or a stop in `Stp`. The call is that of the entry `m2`, which has the `TOPOLOGY`
 (`hist_restart`); `m2` differs from the entry in these bytes only.
 
 - `dispatch_of_entry_of`: the part up to 381 for names with `PoolOf W`;
-- `OnceStop`, `onceStop_ok`: the stops of a process that can set its pool up, and that a dispatch may reach
+- `OnceStop`: the stops of a process that can set its pool up
   (`StopsOk`): an allocation failure, a stop inside a setup, or the entry at which the dispatcher raises a claim's
   panic;
 - `PlanSite`: what `Plan::new`'s dispatch takes of the entry, the image and the pool's contracts.
@@ -95,16 +95,6 @@ structure PlanSite [Host] (Stp : MachineState → Prop) (rt : Runtime) (c : Call
 end
 
 public section
-
-/-- **A dispatch may reach these stops.** -/
-theorem onceStop_ok [Host] : StopsOk OnceStop := by
-  have ha : ∀ l ∈ ProverAsm.Statement.allocFailureEntries, l ∈ stopEntries := by decide +kernel
-  have hr : resumeUnwindLabel ∈ stopEntries := by decide +kernel
-  refine ⟨fun st h ↦ ?_, .inr fun _ h ↦ .inr h⟩
-  rcases h with (⟨l, hl, h⟩ | h) | h
-  · exact ⟨l, ha l hl, h⟩
-  · exact h.1
-  · exact ⟨_, hr, h⟩
 
 variable [Host] {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineData} {w0 : DataMem}
   {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 m : MachineData} {PR : ProgramRepr} {rt : Runtime} {S n : Nat}
@@ -426,7 +416,6 @@ theorem calls_of_entry [WalkMem.SitesLaw] (Q : MachineData → VecHdr → List R
           program.decoded.witness wb x.prog x.input.word0 x.input.word1 seg st) ⟨m, Host.addrOf k⟩ :=
   calls_of_entry_at Q hpl h hsp hv hO hP hN hSeg hmf hnm (hset.atMem _) hcs hst hD hX hXO hI hfmt hnew htls L hte henv
 
-#guard_axioms onceStop_ok
 #guard_axioms hintIn_same
 #guard_axioms calls_of_shared
 #guard_axioms dispatch_of_entry

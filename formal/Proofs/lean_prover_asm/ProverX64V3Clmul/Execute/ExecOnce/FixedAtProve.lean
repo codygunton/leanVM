@@ -14,7 +14,7 @@ import ProverAsm.Heavy
 - **the clause on the build applies there** (`BuildMet`): the code, the contracts, the stacks and the state meet each of its premises; or, with no pool at 118 and two threads or more, **the clause for a build with no pool applies** (`NoPoolMet`);
 - **the clause on the fills applies at each call of a fill with a pool** (`FillsMet`), for each of the six tables and each run from there.
 
-The premises are those of `p05_prove`. They have the functions of the pinned prover (`ListPlaced`, `MorePlaced`) and the library with the prover's stacks (`ProveLibrary`, which has `DfKept`).
+The premises are those of `p05_prove`. They have the functions of the pinned prover (`ListPlaced`, `MorePlaced`) and the library with the prover's stacks (`ProveLibraryDf`).
 
 In the clause with no pool the setup of `POOL` can stop at any stop entry. With `SetupConditions` for the runs from `r 0` it stops only at an end with a name (`NoPoolMet.run`; `ClausesAt` has the run from `r 0`).
 
@@ -59,7 +59,7 @@ theorem p05_fixed_at_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Pr
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
@@ -76,7 +76,7 @@ theorem p05_fixed_at_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Pr
   obtain rfl := I.cellEq
   have hb := B.build
   have hS : execStack b = b.S - 3968 := rfl
-  refine ⟨fun _ ↦ Frozen.P05.p05_fixed, (p05_prove (Block := Block) hf hl hm hp hke hkp L E hlk hxo B.toDf hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep).2.imp_left fun h ↦ h.start_mono fun z σ pi hold a M' h ↦ ⟨h, ?_⟩⟩
+  refine ⟨fun _ ↦ Frozen.P05.p05_fixed, (p05_prove (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep).2.imp_left fun h ↦ h.start_mono fun z σ pi hold a M' h ↦ ⟨h, ?_⟩⟩
   obtain ⟨_, _, m, -, H, -⟩ := h.1
   have hz := H.build.start.state
   have hrun := ProverX64V3Clmul.DispKit.Trace.runs hr (Nat.zero_le z)

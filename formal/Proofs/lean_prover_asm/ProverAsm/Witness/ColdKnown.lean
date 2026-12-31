@@ -38,7 +38,7 @@ attribute [local instance high] host2
 
 /-- **The premises of `publication_ends_known` but `hfew` and the replay hold together.** -/
 theorem cold_known : ∃ b R M Sw S Sc ke kp k ks kw T Sp k0 k1 kl St, EntryPremises b wInput R M tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) Sw S Sc ke kp k ks kw none T bumpW seenE ∧
-    PoolLibrary b.rt Sp 0 k0 k1 kl St 0 tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) noAttrs noKeys AtStop := by
+    PoolLibrary b.rt Sp 0 k0 k1 kl St 0 tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) refAttrs noKeys StartRefused := by
   obtain ⟨b, R, M, Sw, S, Sc, ke, kp, k, ks, kw, T, h, -, e⟩ := cold_entry (Sl := 0) (by decide)
   obtain ⟨Sp, k0, k1, kl, St, q⟩ := pool_library (Sl := 0) (by decide) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
   exact ⟨b, R, M, Sw, S, Sc, ke, kp, k, ks, kw, T, Sp, k0, k1, kl, St, h, e ▸ q⟩

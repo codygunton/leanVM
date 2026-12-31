@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.LibcWitness.Pinned.Kernel
+public import ProverAsm.Runtime.LibcWitness.Pinned.Write
 public import ProverAsm.Runtime.LibcWitness.Threads.Code
 public import ProverAsm.Runtime.X64.PoolInit.External
 public import ProverAsm.Witness.AbortChain
@@ -15,7 +16,9 @@ import ProverAsm.Heavy
 `hostS` is `ColdLib.host2` with another library: the kernel's functions of `LibcWitness/Pinned/Kernel.lean` in place of an `open64` and a `sched_getaffinity` that stop. **Each pinned function that has ingested code is on it** (`placedS`), the four that end a run with no memory too.
 What the last of these calls, std's `__rust_end_short_backtrace`, has no ingested code. A loop stands for it (`Abort.backCode`), and a run that has no memory ends there.
 
-A worker's start routine is a stand-in that goes to std's report of a refused thread key (`startCode`), where `ColdLib` goes to `abort`: here each start is refused. It says nothing of the pinned `thread_start`.
+It also has a `write` that returns `1` and writes nothing, and the label of std's error for a `write` that writes nothing (`ioCode`).
+
+A worker's start routine is a stand-in that goes to std's report of a refused thread key (`startCode`): each start is refused. It says nothing of the pinned `thread_start`.
 -/
 
 namespace ProverAsm.Witness.StopLib
@@ -24,7 +27,7 @@ open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Runtime.L
 open ProverAsm.Witness ProverAsm.Witness.Place ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Rests ProverAsm.Witness.PlaceOwners
 open ProverAsm.Witness.PlaceHost ProverAsm.Witness.LibHost ProverAsm.Witness.CallLabels ProverAsm.Witness.SeqHost
 open ProverAsm.Witness.ColdLib (madeLabels startL idsL)
-open ProverAsm.Runtime.Spawn (stderrFmtLabel)
+open ProverAsm.Runtime.Spawn (keyFailLabel)
 open Kraken.X64.Parser
 
 @[expose] public section
@@ -42,23 +45,32 @@ def processCode : List Directive := [.label "_RNvNtCs8ZKwes1zzDd_3std7process5ab
 def kernelCode : Program := (zeroLabels.flatMap zeroCode) ++ (openAnyCode ++ (getrandomCode ++ (errnoCode ++ (Abort.backCode ++ (panicCode ++ processCode)))))
 
 /-- The labels that `Place.All` has with no code and this library has with one. -/
-def madeLabels' : List Label := Abort.backL :: (madeLabels ++ zeroLabels)
+def madeLabels' : List Label := "write" :: Abort.backL :: (madeLabels ++ zeroLabels)
 
 /-- The labels with no code that stay. -/
 def stubsS : Program := (stubLabels.filter fun l ↦ !madeLabels'.contains l).flatMap fun l ↦ [.label l, .nops 16]
 
-/-- **Each start is refused**: a worker's start routine goes to `<Stderr as Write>::write_fmt`, one of the two ends in `StartRefused`. From there it goes on to `abort` (`reportCode`). -/
-def startCode : List Directive :=
-  [.label startL, .instr (.regular .W64 .W64 (.jmp (.rel (.sub (.label stderrFmtLabel) .after_current_instruction))))]
+/-- **Each start is refused**: a worker's start routine goes to std's report of a thread-local key that could not be used, an end in `StartRefused`. -/
+def startCode : List Directive := jumpTo startL keyFailLabel
 
-/-- The report of a refused start goes to `abort`, a stop entry. In std the message is printed before it. -/
-def reportCode : List Directive := stopAt stderrFmtLabel
+/-- The place of that report, with no code of its own. -/
+def reportCode : List Directive := [.label keyFailLabel, .nops 16]
 
 /-- The stand-ins: a worker's start routine, the report of used up thread ids. -/
 def standInsS : Program := startCode ++ (stopAt idsL ++ reportCode)
 
+/-- What makes the next label's address a multiple of `4`. -/
+def padS : Nat :=
+  (4 - bytes ((libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ ((getenvCode ++ kernelCode) ++ ((threadsCode ++ standInsS) ++ (stubsS ++ writeCode))))) % 4) % 4
+
+/-- The place of std's error for a `write` that writes nothing. -/
+def zeroErrorCode : List Directive := [.label ProverAsm.Runtime.Eprint.writeZeroLabel, .nops 16]
+
+/-- `write`, and the place of that error. -/
+def ioCode : Program := (writeCode ++ [.nops padS]) ++ zeroErrorCode
+
 /-- The library. -/
-def libS : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ ((getenvCode ++ kernelCode) ++ ((threadsCode ++ standInsS) ++ stubsS)))
+def libS : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ ((getenvCode ++ kernelCode) ++ ((threadsCode ++ standInsS) ++ (stubsS ++ ioCode))))
 
 /-- The rests of the owners that `Place.All`'s library does not have. -/
 def newRests : List Nat := ((progLabels libS).map fun l ↦ Nat.mod (ownOf l) M).filter fun r ↦ !restLib.contains r
@@ -127,12 +139,36 @@ theorem libc_in : ∃ k, @NativeRustcX64.Placed hostS (libcOf libNames) k := lib
 theorem memcpy_in : ∃ k, @NativeRustcX64.Placed hostS Common.Memcpy.code k := libS_part (infix_left (infix_right (self_infix _)))
 theorem memset_in : ∃ k, @NativeRustcX64.Placed hostS Common.Memset.code k := libS_part (infix_right (infix_left (self_infix _)))
 theorem start_in : ∃ k, @NativeRustcX64.Placed hostS startCode k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_left (self_infix _)))))))
-theorem report_in : ∃ k, @NativeRustcX64.Placed hostS reportCode k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_right (infix_right (infix_right (self_infix _)))))))))
+theorem report_in : ∃ k, @NativeRustcX64.Placed hostS reportCode k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_right (infix_right (self_infix _))))))))
 theorem ids_in : ∃ k, @NativeRustcX64.Placed hostS (stopAt idsL) k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_right (infix_left (self_infix _))))))))
-theorem drop_in : ∃ k, @NativeRustcX64.Placed hostS (stopAt dropL) k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_right (infix_right (infix_left (self_infix _)))))))))
 theorem threads_in {F : List Directive} {j : Nat} (h : F.IsInfixAt threadsCode j) : ∃ k, @NativeRustcX64.Placed hostS F k :=
   libS_part (infix_right (infix_right (infix_right (infix_left (infix_left h)))))
 theorem getenv_in : ∃ k, @NativeRustcX64.Placed hostS getenvCode k := libS_part (infix_right (infix_right (infix_left (infix_left (self_infix _)))))
+
+theorem io_in {F : List Directive} {j : Nat} (h : F.IsInfixAt ioCode j) : ∃ j, F.IsInfixAt libS j := ⟨_, infix_right (infix_right (infix_right (infix_right (infix_right h))))⟩
+
+theorem write_in : ∃ k, @NativeRustcX64.Placed hostS writeCode k := let ⟨_, h⟩ := io_in (infix_left (infix_left (self_infix _))); libS_part h
+
+/-- The error's place, at a multiple of `4`. -/
+theorem zeroError_at : ∃ j, zeroErrorCode.IsInfixAt libS j ∧ bytes (libS.take j) % 4 = 0 :=
+  ⟨_, infix_right (infix_right (infix_right (infix_right (infix_right (infix_right (self_infix _)))))), by decide +kernel⟩
+
+/-- **The address of a label of a host's library**, from its place `j`. -/
+theorem lib_addr {fs : List Fn} {L : List Label} {lib : Program} (hb : bytes (joined fs) ≤ PlaceHost.dataAt) (hL : L.length ≤ 2 ^ 20) (hl : bytes lib ≤ 2 ^ 20)
+    (h : LibOk fs L lib) {F : List Directive} {j : Nat} (hj : F.IsInfixAt lib j) {l : Label} (h0 : F[0]? = some (.label l)) :
+    @addrOf (@instLabelsOfHost (libHost fs L lib hb hL hl)) l = BitVec.ofNat 64 (PlaceHost.dataAt + 0x4000 * L.length + bytes (lib.take j)) := by
+  have hj1 : lib[j]? = some (.label l) := by
+    obtain ⟨t, ht⟩ := hj
+    have h1 := congrArg (·[0]?) ht
+    simp only [List.getElem?_drop, Nat.add_zero] at h1
+    rw [← h1, List.getElem?_append_left (List.getElem?_eq_some_iff.1 h0).1, h0]
+  have hj' : (placeProg fs L ++ lib)[(placeProg fs L).length + j]? = some (.label l) := by
+    rw [List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left, hj1]
+  have ht : (placeProg fs L ++ lib).take ((placeProg fs L).length + j) = placeProg fs L ++ lib.take j := by
+    rw [List.take_append, List.take_of_length_le (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
+  have e : @addrOf (@instLabelsOfHost (libHost fs L lib hb hL hl)) l = BitVec.ofNat 64 (bytes (placeProg fs L ++ lib.take j)) :=
+    congrArg (·.toBitVec) ((seq_label (lib_nodup h) hj').trans (congrArg (fun p ↦ Int64.ofNat (bytes p)) ht))
+  rw [e, bytes_append, place_bytes hb]
 
 theorem kernel_in {F : List Directive} {j : Nat} (h : F.IsInfixAt kernelCode j) : ∃ k, @NativeRustcX64.Placed hostS F k := libS_part (infix_right (infix_right (infix_left (infix_right h))))
 

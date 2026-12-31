@@ -14,7 +14,7 @@ section
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Spawn ProverAsm.Runtime.X64 ProverAsm.Runtime.X64.PoolInit
 open ProverX64V3Clmul.Pool.ParallelPoolClosure02 (code)
 
-/-- **No example of a state inside a turn of the loop (`SpawnInv` at directive `126`) is shown.** `Examples.rustMinStackAbsent_outer` shows the premises on the host and the library together.
+/-- **No example of a state inside a turn of the loop (`SpawnInv` at directive `126`) is shown.** `Runtime.Witness.C12.rustMinStackAbsent_outer` shows the premises on the host and the library together.
 
 **C12.05: where `RUST_MIN_STACK` is not set, std's lookup of it gives "no value".** `GetenvUnsetSpec` is the premise on the C library: its `getenv` returns `0` at this name. Then std's placed wrapper of `getenv` answers "no value" with `48` more bytes of
 stack, and the first half of a turn of the thread loop goes on to the call of `pthread_create`'s preparation, whether the word `MIN` is still zero or holds an earlier answer.

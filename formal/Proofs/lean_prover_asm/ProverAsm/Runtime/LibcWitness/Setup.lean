@@ -727,7 +727,7 @@ R8 `COUNTER`, memory unchanged; else it aborts. -/
 theorem poolTest2 (hp : NativeRustcX64.Placed libc k) {m : MachineData} {perf eff h : Nat}
     (hperf : WordAt m.dmem topoW 8 perf) (heff : WordAt m.dmem (topoW + 8#64) 8 eff)
     (hbump : WordAt m.dmem bumpW 8 h) (hh : h < 2 ^ 63) {R : MachineState → Prop}
-    (hstop : ¬ (perf = 2 ∧ eff = 0 ∧ h ≤ 0x1ffffbb0) → ∀ st, AtStop st → R st)
+    (hstop : ¬ (perf = 2 ∧ eff = 0 ∧ h ≤ 0x1ffffbb0) → ∀ st : MachineState, st.pc = Kraken.label! handleAllocErrorLabel → R st)
     (cont : ∀ st, st.pc = Host.addrOf (k + off 69) → perf = 2 → eff = 0 → h ≤ 0x1ffffbb0 →
       st.data.dmem = m.dmem → Saved m st.data → reg st.data .rsp = reg m .rsp →
       reg st.data .rcx = poolW → reg st.data .rax = BitVec.ofNat 64 h → reg st.data .rdx = bumpW → reg st.data .r8 = ctrW →
@@ -776,7 +776,7 @@ theorem poolTest2 (hp : NativeRustcX64.Placed libc k) {m : MachineData} {perf ef
         simp [hz, this])
   by_cases hab : ¬ (BitVec.ofNat 64 perf = 2#64 ∧ BitVec.ofNat 64 eff = 0#64 ∧ h ≤ 0x1ffffbb0)
   · rw [ite_eq_left hab] at hpc1
-    exact .done _ (hstop (fun ⟨h1, h2, h3⟩ => hab ⟨by rw [h1], by rw [h2], h3⟩) _ ⟨"abort", by simp [stopEntries], hpc1⟩)
+    exact .done _ (hstop (fun ⟨h1, h2, h3⟩ => hab ⟨by rw [h1], by rw [h2], h3⟩) _ hpc1)
   rw [ite_eq_right hab, nxt (i := 68) rfl] at hpc1
   obtain ⟨h1, h2, h3⟩ := Classical.not_not.mp hab
   refine cont st1 hpc1 (eq_of_ofNat64 (WordAt.lt64 hperf) (by decide) h1)
@@ -942,7 +942,7 @@ theorem host_startOff : StartOff := fun l hl q h1 h2 => by
 /-- **The filler**: from the setup's entry `m`, with room in the heap, the code reaches the setup proper with RSP and the callee-saved
 registers kept, in a memory where only the runtime's bytes changed, the runtime at `fillσ σ h`; without room it aborts. -/
 theorem fill_run (hp : NativeRustcX64.Placed libc k) {σ : RtState} {m : MachineData} {h : Nat} (hi : HeapInv σ m.dmem h) (hla : LiveApart σ m.dmem)
-    {R : MachineState → Prop} (hstop : ¬ h ≤ 0x1ffffa00 → ∀ st, AtStop st → R st)
+    {R : MachineState → Prop} (hstop : ¬ h ≤ 0x1ffffa00 → ∀ st : MachineState, st.pc = Kraken.label! handleAllocErrorLabel → R st)
     (cont : h ≤ 0x1ffffa00 → ∀ ma : MachineData, HeapInv (fillσ σ h) ma.dmem (alignUp h) → LiveApart (fillσ σ h) ma.dmem →
       SameOutside m.dmem ma.dmem σ.own → Saved m ma → rspOf ma = rspOf m →
       Eventually (step1 Host.exe) R ⟨ma, Host.addrOf (k + off 48)⟩) :
@@ -973,7 +973,7 @@ theorem fill_run (hp : NativeRustcX64.Placed libc k) {σ : RtState} {m : Machine
   by_cases hr : h ≤ 0x1ffffa00
   rotate_left
   · rw [ite_eq_left hr] at hpc1
-    exact .done _ (hstop hr _ ⟨"abort", by simp [stopEntries], hpc1⟩)
+    exact .done _ (hstop hr _ hpc1)
   rw [ite_eq_right (not_not_intro hr), nxt (i := 71) (b := pa) rfl] at hpc1
   have hd1 : st1.data.dmem = m.dmem := hm1.dmem_eq hwf0 rfl
   have hs1 : Saved m st1.data := Match.saved hm0 hm1 hwf0 rfl (by decide)
@@ -1130,7 +1130,7 @@ theorem pool_run' (hp : NativeRustcX64.Placed libc k) {σ : RtState} {T h : Nat}
     Eventually (step1 Host.exe) (fun st ↦
       (T = 1 ∧ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolPost (wrt B) S 0 σ 1 m st.data σ' p wp) ∨
       (T = 2 ∧ Pool2At (At2 σ h) B S σ m st) ∨
-      (AtStop st ∧ ¬ (WordAt m.dmem topoW 8 2 ∧ T = 2 ∧ h ≤ 0x1ffffbb0)))
+      (st.pc = Kraken.label! handleAllocErrorLabel ∧ ¬ (WordAt m.dmem topoW 8 2 ∧ T = 2 ∧ h ≤ 0x1ffffbb0)))
       ⟨m, Host.addrOf (k + off 48)⟩ := by
   rw [host_pool] at hmapP hstkP
   obtain ⟨perf, eff, hperf, heff, -, hT, -⟩ := htop
@@ -1196,7 +1196,7 @@ theorem pool_run (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} {σ : RtSt
     Eventually (step1 Host.exe) (fun st ↦
       (T = 1 ∧ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolPost (wrt B) S 0 σ 1 m st.data σ' p wp) ∨
       (T = 2 ∧ Pool2End B S σ m st) ∨
-      (AtStop st ∧ ¬ (WordAt m.dmem topoW 8 2 ∧ T = 2 ∧ ∃ h ≤ 0x1ffffa00, WordAt m.dmem bumpW 8 h)))
+      (st.pc = Kraken.label! handleAllocErrorLabel ∧ ¬ (WordAt m.dmem topoW 8 2 ∧ T = 2 ∧ ∃ h ≤ 0x1ffffa00, WordAt m.dmem bumpW 8 h)))
       ⟨m, Kraken.label! poolInitLabel⟩ := by
   obtain ⟨hpre, -, hnt, -, htop, -, -, hnp, -, -, hmapP, -, hstkP, hga, h2, -⟩ := hpre
   obtain ⟨h, hi⟩ := hpre.2.1
@@ -1261,7 +1261,7 @@ theorem poolInit_spec (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} : Poo
     rcases h with ⟨rfl, h1, h2, h3⟩ | ⟨rfl, h1, h2, ⟨σ', p, wp, -, h3, -⟩, -⟩ | ⟨h, -⟩
     · exact .inl ⟨h1, h2, h3⟩
     · exact .inl ⟨h1, h2, σ', p, wp, h3⟩
-    · exact .inr h
+    · exact .inr (.alloc (.inl h))
 
 /-- **With two performance workers and room in the heap, the setup returns.** -/
 theorem pool2_returns (hp : NativeRustcX64.Placed libc k) {tb : BitVec 64} {σ : RtState} {m : MachineData} {h : Nat} (hpre : PoolInitPre (wrt B) S tb σ 2 m)
