@@ -147,7 +147,7 @@ def mappedAtB (s : Stop) (a : BitVec 64) (n : Nat) : Bool := fits s.dataRegions 
 
 /-- `BytesAt` at the stop. -/
 def bytesB (s : Stop) (a : BitVec 64) (bs : List UInt8) : Bool :=
-  fits s.dataRegions && bytesFrom s.dataRegions a 0 bs
+  fits s.dataRegions && bytesAll s.dataRegions a 0 bs
 
 /-- `NoWrap`. -/
 def noWrapB (a : BitVec 64) (n : Nat) : Bool := decide (a.toNat + n ≤ 2 ^ 64)
@@ -192,7 +192,7 @@ theorem stack_of {s : Stop} {n : Nat} (h : stackB s n = true) : StackOk s.data n
 theorem bytes_of {s : Stop} {a : BitVec 64} {bs : List UInt8} (h : bytesB s a bs = true) : BytesAt s.data.dmem a bs := by
   rw [bytesB, Bool.and_eq_true] at h
   intro i hi
-  have := bytesFrom_of h.2 i hi
+  have := bytesAll_of h.2 i hi
   rw [Nat.zero_add] at this
   show (toMem s.dataRegions).get? _ = _
   rw [toMem_get? h.1, this]

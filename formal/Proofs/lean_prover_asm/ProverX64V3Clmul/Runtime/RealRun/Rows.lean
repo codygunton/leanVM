@@ -26,6 +26,10 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.KeccakF
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05P0910
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Plain
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.TableFill
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Blocked
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C10
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C7
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C8
 
 /-!
 # The rows of the real-run check
@@ -85,7 +89,49 @@ def rows : List Row := ([
   Rows.p0910,
   Rows.c205,
   Rows.c1217log10,
-  Rows.windowRow] ++
+  Rows.windowRow,
+  Rows.w3C701StackLog,
+  Rows.w3C703,
+  Rows.w3C703Windows,
+  Rows.w3C704,
+  Rows.w3C705,
+  Rows.w3C706,
+  Rows.w3C707,
+  Rows.w3C806,
+  Rows.w3C806Mle,
+  Rows.w3C807,
+  Rows.w3C807Slot,
+  Rows.w3C1001,
+  Rows.w3C1002,
+  Rows.w3C1003,
+  Rows.w3C1004,
+  Rows.w3C1005,
+  Rows.w3C1005Six,
+  Rows.w3C1006,
+  Rows.w3C1006Later,
+  Rows.w3C1007,
+  Rows.w3C1007Terminal,
+  Rows.w3C1008,
+  Rows.w3C1009,
+  Rows.w3C1009Terminal,
+  Rows.w3C1010,
+  Rows.w3C1011,
+  Rows.w3C1012,
+  Rows.w3C701,
+  Rows.w3C701Accepted,
+  Rows.w3C702Inputs,
+  Rows.w3C702,
+  Rows.w3C709,
+  Rows.w3C801,
+  Rows.w3C802,
+  Rows.w3C804,
+  Rows.w3C804Fold,
+  Rows.w3C805Root,
+  Rows.w3C805,
+  Rows.w3C808,
+  Rows.w3C809,
+  Rows.w3C810Column,
+  Rows.w3C810] ++
   Rows.c12Calls).map Rows.Row.named
 
 end
