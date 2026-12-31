@@ -60,7 +60,8 @@ def rows : List Row := [
   Rows.c1213,
   Rows.c206Run,
   Rows.c205,
-  Rows.c1217log10] ++
+  Rows.c1217log10,
+  Rows.c1217destructor] ++
   Rows.c12Calls ++
   -- Lane A's plain rows, at the record's stop ids (`Row.global`). C2.01 is `Rows.keccakFRow`.
   [Rows.c108, Rows.c803,
