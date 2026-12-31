@@ -45,7 +45,7 @@ theorem segRun_closed_narrow_pool_on [CallShape] {Stp : MachineState → Prop} {
   segRun_closed_tight_pool_on hps h hx loaded hsp hv hRC hdk h1 h2 h3 (.narrow hst) (.narrow h.merge (.of_contracts hRC.withBudget) (SegRun.Top.runFits_start hv hsp hser hf) hst) hset
 
 /-- **`segRun_closed_narrow_pool_on` for the C entry's program** (`shimRepr`). -/
-theorem segRun_closed_narrow_pool {Stp : MachineState → Prop} {tb : BitVec 64} {off S0 Sl Sw Sc ks : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+theorem segRun_closed_narrow_pool [ProverAsm.Model.End.Repr.CallShape] {Stp : MachineState → Prop} {tb : BitVec 64} {off S0 Sl Sw Sc ks : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} (hps : Placed SegmentsRun.code ks)
     (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
     (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
