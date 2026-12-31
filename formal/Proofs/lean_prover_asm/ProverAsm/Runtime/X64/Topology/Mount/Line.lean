@@ -71,7 +71,8 @@ theorem at265 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) {n : Nat} {v : BitV
     exact fun y hy ⟨b, hb, hq⟩ ↦ ho.2 y hy ⟨b, by
       rw [List.mem_singleton] at hb; subst hb; exact An.memP, hq⟩, by rw [a1]; exact w1, by
     rw [a1, addr_add]; exact w2, by rw [a2, a3]; omega,
-    l.hm.regs .rcx _ rfl, l.hm.regs .r8 _ rfl⟩) fun st2 hq ↦ ?_
+    l.hm.regs .rcx _ rfl, l.hm.regs .r8 _ rfl, by rw [a2]; omega, by
+      rw [a3]; exact fun h ↦ absurd h (by omega)⟩) fun st2 hq ↦ ?_
   rcases hq with ⟨g1, g2, σ', cap', p', ef, w1', w2', hcap', hby⟩ | hq
   rotate_left
   · exact .done _ (.inr hq)

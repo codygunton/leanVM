@@ -104,7 +104,7 @@ theorem pop_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E L D 
   have hg : reg m0 .rdi ∈ hd m0 := List.mem_cons_self
   obtain ⟨ho, -⟩ := h.st.gOut e.c hS hg
   refine Eventually.bind (stop_apply (D'.pop.1 σ P C.toNat E.toNat) hpc.1 ⟨h.st.call0 e.c hS, ?_, ?_,
-    h.st.bufC e.c hS h.memP h.le, fun h0 ↦ ?_, h.st.utf8Table e.c hS⟩) fun st2 h2 ↦ ?_
+    h.st.bufC e.c hS h.memP h.le, fun h0 ↦ ?_⟩) fun st2 h2 ↦ ?_
   · rw [hdi]; exact ho.1
   · rw [hdi]; exact vecW_at (i := 0) h.st (by simp) rfl h.le
   · rw [hdi]; exact h.st.hdr_buf e.c hS hg h.memP h.le h0

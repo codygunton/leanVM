@@ -134,7 +134,7 @@ include e
 /-- **The path's vector grows** to hold `j` more bytes. -/
 theorem reserve_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E L D N ex st.data) {i j : Nat}
     (hdi : reg st.data .rdi = reg m0 .rdi) (hsi : reg st.data .rsi = E) (hdx : (reg st.data .rdx).toNat = j)
-    (hcx : reg st.data .rcx = 1#64) (h8 : reg st.data .r8 = 1#64) (hlt : C.toNat < E.toNat + j)
+    (hcx : reg st.data .rcx = 1#64) (h8 : reg st.data .r8 = 1#64) (hlt : C.toNat < E.toNat + j) (hj : j < 2 ^ 61)
     (hpc : st.pc = Kraken.label! reserveStdLabel ∧ retOf st.data = Host.addrOf (k + i)) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + i) ∧
       ∃ σ' P' C', Q rt S σ0 take R m0 8 σ' P' C' E L D N [] st'.data ∧ E.toNat + j ≤ C'.toNat ∧
@@ -147,12 +147,14 @@ theorem reserve_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E 
   have hv : VecAt st.data.dmem (reg m0 .rdi) P C.toNat E.toNat :=
     vecW_at (i := 0) (P := P) (C := C) (E := E) h.st (by simp) rfl h.le
   refine Eventually.mono (stop_apply (D'.res.1 σ C.toNat P) hpc.1
-    ⟨h.st.callOk e.c hS (L' := bufBlk L D.toNat) (.refl _), ?_, ?_, ?_, ?_, ?_, hcx, h8⟩) fun st2 h2 ↦ ?_
+    ⟨h.st.callOk e.c hS (L' := bufBlk L D.toNat) (.refl _), ?_, ?_, ?_, ?_, ?_, hcx, h8, ?_, ?_⟩) fun st2 h2 ↦ ?_
   · rw [hdi]; exact out_prefix ho.1 (by decide)
   · rw [hdi]; exact fun i hi ⟨b, hb, hp⟩ ↦ hob i (by omega) ⟨b, h.memP b hb, hp⟩
   · rw [hdi]; exact hv.1
   · rw [hdi]; exact hv.2.1
   · rw [hsi, hdx]; exact hlt
+  · rw [hsi]; exact h.le
+  · rw [hdx]; exact fun h ↦ absurd h (by omega)
   refine h2.imp (fun ⟨h2, h3, σ', c2, P2, ef, w1, w2, h4, h5⟩ ↦ ?_) id
   obtain ⟨C2, rfl⟩ := word_bv w1
   rw [hdi] at w1 w2
@@ -248,7 +250,7 @@ theorem at32 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D N ex
   have hk := h.keep e hf rfl
   refine Eventually.bind (reserve_call e D' (h.leaf hf (d := 0) rfl rfl rfl rfl)
     ((hf.hm.regs .rdi _ rfl).trans (BitVec.add_zero _)) ((hf.hm.regs .rsi _ rfl).trans hr.r12)
-    (congrArg BitVec.toNat ((hf.hm.regs .rdx _ rfl).trans hr.r15)) (hf.hm.regs .rcx _ rfl) (hf.hm.regs .r8 _ rfl) hC
+    (congrArg BitVec.toNat ((hf.hm.regs .rdx _ rfl).trans hr.r15)) (hf.hm.regs .rcx _ rfl) (hf.hm.regs .r8 _ rfl) hC e.lt
     hf.pc) fun st2 h2 ↦ ?_
   rcases h2 with ⟨h2, σ', P', C', h3, h4, h5, h6⟩ | h2
   rotate_left
@@ -431,7 +433,7 @@ theorem at18 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D N ex
     refine Eventually.bind (reserve_call e D' (j := 1) (h.leaf hf (d := 0) rfl rfl rfl rfl)
       ((hf.hm.regs .rdi _ rfl).trans (BitVec.add_zero _)) ((hf.hm.regs .rsi _ rfl).trans hr.r12)
       (congrArg BitVec.toNat (hf.hm.regs .rdx _ rfl)) (hf.hm.regs .rcx _ rfl) (hf.hm.regs .r8 _ rfl)
-      (by rw [hCE]; omega) hf.pc) fun st2 h2 ↦ ?_
+      (by rw [hCE]; omega) (by decide) hf.pc) fun st2 h2 ↦ ?_
     rcases h2 with ⟨h2, σ', P', C', h3, h4, h5, h6⟩ | h2
     rotate_left
     · exact .done _ (.inr h2)
@@ -496,7 +498,7 @@ end
 /-- **`quota_v1`'s closure meets its contract.** The function takes 496 bytes of stack besides its callees'. -/
 theorem quota_read_spec [Host] {rt : Runtime} {S k : Nat} {tb : BitVec 64} {s : Stk} (hp : NativeRustcX64.Placed code k)
     (D' : Deps rt S tb s) (hS : 496 ≤ S) : QuotaReadSpec rt S tb := by
-  rintro σ0 p cap n q cap2 n2 m0 ⟨hio, ho1, hb1, ho2, hb2, hap, hv1, hv2, hnm, hlen, hoff, ha1, ha2, hio', hne⟩
+  rintro σ0 p cap n q cap2 n2 m0 ⟨hio, ho1, hb1, ho2, hb2, hap, hv1, hv2, hnm, hlen, hlt, hoff, ha1, ha2, hio', hne⟩
   rw [show Kraken.label! quotaReadLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   obtain ⟨C, rfl⟩ := word_bv hv1.1
   obtain ⟨E, rfl⟩ := word_bv hv1.2.2.1
@@ -512,7 +514,7 @@ theorem quota_read_spec [Host] {rt : Runtime} {S k : Nat} {tb : BitVec 64} {s : 
       rw [List.mem_singleton] at hb
       subst hb
       exact hap, hS, by decide, by decide⟩
-  have e : Ent rt S σ0 tb (bl p C q D) R m0 := ⟨hc, hlen, hnm, hoff, ha1, ha2, hio', hne⟩
+  have e : Ent rt S σ0 tb (bl p C q D) R m0 := ⟨hc, hlen, hlt, hnm, hoff, ha1, ha2, hio', hne⟩
   obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (hnm.1 0 (by omega))
   have hb47 : b ≠ 47 := fun h ↦ hne 0 (by omega) (hb.trans (congrArg some h))
   rw [show reg m0 .rdx + BitVec.ofNat 64 0 = reg m0 .rdx from BitVec.add_zero _] at hb

@@ -112,7 +112,8 @@ theorem at104 (hp : NativeRustcX64.Placed code k) (hP : NextPre S p n 1 m0) (hS 
       (h.cp.cut hE hm (v := .bin .sub .W64 (.reg .r15) (.lit 1)) (by decide) (by decide)
         (sub_val v15 (lit_toNat (by decide)) (Nat.le_refl 1)))
       ⟨Nat.zero_le _, fun _ i hi ↦ ?_, .inr (.inl rfl), fun s h2 h3 h4 h5 ↦
-        (h.cut.short (Nat.le_refl 1) h2 h3 h4 h5).elim, fun h8 h9 ↦ (h.cut.short_one (Nat.le_refl 1) h8 h9).elim⟩ ?_
+        (h.cut.short (Nat.le_refl 1) h2 h3 h4 h5).elim, fun h8 h9 ↦ (h.cut.short_one (Nat.le_refl 1) h8 h9).elim,
+        fun _ ↦ .inl rfl⟩ ?_
     · by_cases h2 : i = 0
       · subst h2
         exact .inl (hP.slash rfl).2
@@ -192,7 +193,7 @@ theorem at40 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hP : NextP
   · have h8 := of_decide_eq_false (e2.symm.trans hc.1)
     exact at263 hp hP hS' hpc3 (Bs.leaf hE hm h7 rfl rfl rfl rfl)
       (hc2.cut hE hm (v := .bin .sub .W64 (.reg .r15) (.load 0 16 8)) (by decide) (by decide) vd)
-      (h.cut.found hz (Nat.le_refl 1) h8) (out_copied hE hm vt (by decide))
+      (h.cut.found hz (Nat.le_refl 1) (fun _ ↦ by rw [(hP.slash rfl).2]; decide) h8) (out_copied hE hm vt (by decide))
 
 /-! ### Without a root -/
 
@@ -215,7 +216,8 @@ theorem at215 (hp : NativeRustcX64.Placed code k) (hP : NextPre S p n 0 m0) (hS 
       (h.cp.cut hE hm (v := .bin .sub .W64 (.reg .r12) (.lit 1)) (by decide) (by decide)
         (sub_val v12 (lit_toNat (by decide)) (Nat.le_refl 1)))
       ⟨Nat.zero_le _, fun h2 ↦ by omega, .inr (.inr ⟨by decide, by decide, hn⟩), fun s h2 h3 h4 h5 ↦
-        (h.cut.short (Nat.le_refl 1) h2 h3 h4 h5).elim, fun h8 h9 ↦ (h.cut.short_one (Nat.le_refl 1) h8 h9).elim⟩ ?_
+        (h.cut.short (Nat.le_refl 1) h2 h3 h4 h5).elim, fun h8 h9 ↦ (h.cut.short_one (Nat.le_refl 1) h8 h9).elim,
+        fun _ ↦ .inl rfl⟩ ?_
     rw [show reg st1.data .rcx = _ from hm.regs .rcx _ rfl]
     exact merge_mod (lit8 (by decide) (by decide))
   · have h2 : decide ((1 : Nat) < 1) = true := by
@@ -245,7 +247,7 @@ theorem start (hp : NativeRustcX64.Placed code k) (hP : NextPre S p n 0 m0) (hS 
     subst h3
     refine at261 hp hP hS hpc1 (Bs.leaf hE hm h2 rfl rfl rfl rfl) (n' := 0) (t := 255) (h.cp.leaf hE hm (by decide))
       ⟨Nat.zero_le _, fun _ i hi ↦ h.cut.dots i (Nat.zero_le _) hi, .inl rfl, fun s h3 h4 h5 h6 ↦
-        (h.cut.short (Nat.zero_le 1) h3 h4 h5 h6).elim, fun h8 h9 ↦ (h.cut.short_one (Nat.zero_le 1) h8 h9).elim⟩ ?_
+        (h.cut.short (Nat.zero_le 1) h3 h4 h5 h6).elim, fun h8 h9 ↦ (h.cut.short_one (Nat.zero_le 1) h8 h9).elim, fun _ ↦ .inl rfl⟩ ?_
     rw [show reg st1.data .rcx = _ from hm.regs .rcx _ rfl]
     exact merge_mod (lit8 (by decide) (by decide))
   · have h3 := of_decide_eq_true (e2.symm.trans hc.1)
@@ -297,7 +299,7 @@ theorem call0 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hP : Next
   · have h9 := of_decide_eq_true (e2.symm.trans hc.1)
     exact at263 hp hP hS' hpc3 (Bs.leaf hE hm h7 rfl rfl rfl rfl)
       (hc2.cut hE hm (v := .bin .sub .W64 (.reg .r12) (.load 0 16 8)) (by decide) (by decide) vd)
-      (h.cut.found hz hl h9) (out_copied hE hm vt (by decide))
+      (h.cut.found hz hl (lbe_ascii (Nat.zero_le 1) fun h ↦ absurd h (by decide)) h9) (out_copied hE hm vt (by decide))
   · have h9 := Classical.not_not.mp (of_decide_eq_false (e2.symm.trans hc.1))
     subst h9
     have h10 := hz.pos hb
