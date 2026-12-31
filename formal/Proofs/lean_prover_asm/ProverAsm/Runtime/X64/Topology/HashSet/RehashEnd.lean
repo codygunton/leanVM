@@ -158,27 +158,6 @@ theorem hdr_through {G : BitVec 64 → Prop} {tk gv : List Blk} {i : Nat} (he : 
   · exact not_zone he.out.1 he.off i hi (hB.zone _ (htk _ hw))
   · exact not_isNone_of_isSome (hc.1 i hi) hw
 
-omit [Kraken.Labels] in
-/-- The size of the old block, as the code computes it. -/
-theorem old_off {x : BitVec 64} {n q : Nat} (hx : x.toNat = n) (hn : n < 2 ^ 59) (hq : n + 1 = 4 * q) :
-    (((x + x * BitVec.ofNat 64 2) * BitVec.ofNat 64 8 + BitVec.ofNat 64 39) &&&
-      BitVec.ofNat 64 18446744073709551600).toNat = 24 * (n + 1) := by
-  rw [and_high (c := 4) (by decide)]
-  have h2 : (BitVec.ofNat 64 2).toNat = 2 := rfl
-  have h8 : (BitVec.ofNat 64 8).toNat = 8 := rfl
-  have h39 : (BitVec.ofNat 64 39).toNat = 39 := rfl
-  have e1 : (x * BitVec.ofNat 64 2).toNat = 2 * n := by
-    rw [BitVec.toNat_mul, hx, h2, Nat.mod_eq_of_lt (by omega)]
-    omega
-  have e2 : (x + x * BitVec.ofNat 64 2).toNat = 3 * n := by
-    rw [BitVec.toNat_add, hx, e1, Nat.mod_eq_of_lt (by omega)]
-    omega
-  have e3 : ((x + x * BitVec.ofNat 64 2) * BitVec.ofNat 64 8).toNat = 24 * n := by
-    rw [BitVec.toNat_mul, e2, h8, Nat.mod_eq_of_lt (by omega)]
-    omega
-  rw [BitVec.toNat_add, e3, h39, Nat.mod_eq_of_lt (by omega)]
-  omega
-
 /-- The environment of the end's walk: it writes the header. -/
 abbrev env386 (m0 m : MachineData) (ret : BitVec 64) : Env :=
   wenv 128 m0 [(reg m0 .rdi, 32)] [(gotAddr "free", 8)] m ret
@@ -371,15 +350,6 @@ theorem end_ret (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S) (hR : σ0.live.Pe
   obtain ⟨h1, h2, h3, h4⟩ := h.mid.base.fr.back hm hsp hpo rfl saved_all hpc
   exact .inl ⟨h1, h2, post_of h.room he.tab (hB1.eff hR (.of_eq (by rw [Ent.blk0 h0])) (fun _ h ↦ h) h3 h4) hl0.2.1 hm1
     h.mid.fill h.all w0 w8 w16 w24⟩
-
-omit [Host] in
-/-- No table is so large that its block's size wraps around to `0`. The code's constant is a variable here: the
-elaborator would unfold the literal. -/
-theorem no_wrap {n N : Nat} (hn : n < 2 ^ 59) (hN : ¬ N < 25 * 2 ^ 59) : (24 * (n + 1) + n) % 2 ^ 64 ≠ N :=
-    fun h ↦ by
-  have h1 : 24 * (n + 1) + n < 25 * 2 ^ 59 := by omega
-  have h2 : (24 * (n + 1) + n) % 2 ^ 64 = 24 * (n + 1) + n := Nat.mod_eq_of_lt (Nat.lt_trans h1 (by decide))
-  exact hN (Nat.lt_of_le_of_lt (Nat.le_of_eq (h.symm.trans h2)) h1)
 
 /-- **The old block's size is never `0`**, as the code checks it. -/
 theorem end_size (he : Ent rt S σ0 ctrl t m0) (h0 : t.mask ≠ 0) {m : MachineData} {ret : BitVec 64}
