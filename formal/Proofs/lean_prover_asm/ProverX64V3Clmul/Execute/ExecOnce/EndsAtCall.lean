@@ -63,7 +63,7 @@ theorem program_ends_run
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The state at the call, and the program is the input's.
-    (I : ProgramCall rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
+    (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
@@ -82,7 +82,7 @@ theorem program_ends_set_run
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The state at the call, and the program is the input's.
-    (I : ProgramCall rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
+    (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
     -- `TOPOLOGY` is set at the entry. No caller is shown to meet this.
     (hT : TopologySet m.dmem)
     -- The replay of an execution.
@@ -103,7 +103,7 @@ theorem pool_at_program_run
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The state at the call, and the program is the input's.
-    (I : ProgramCall rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
+    (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- `r` is one execution from `cpu::prove`'s entry.
@@ -115,7 +115,7 @@ theorem pool_at_program_run
 end
 
 section
-variable {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc kp ke : Nat} {M : BitVec 64 → Prop} {t : Option GPowHdr} {Block : Type}
+variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc kp ke : Nat} {M : BitVec 64 → Prop} {t : Option GPowHdr} {Block : Type}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {Et Ep : MachineState → Prop} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
   {y : WalkState GPow} {es : List Emit}
 

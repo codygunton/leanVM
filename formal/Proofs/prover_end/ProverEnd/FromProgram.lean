@@ -29,9 +29,6 @@ open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverAsm.Model.End (HeapBlock)
 open ProverX64V3Clmul.Shim (ProgramOf Spelled startProgram_iff)
 
--- a witness in the imports has a concrete `Host`; this theorem is for every host
-set_option linter.concreteInstances false
-
 public section
 
 variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {tb : BitVec 64} {off Sw cd : Nat}
@@ -47,7 +44,7 @@ theorem prove_from_program_of_execute
     (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hSw : rt.budget + 51888 ≤ Sw)
     -- The state at the call, and the program is the input's.
-    (I : ProgramCall rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (ProgramEnd Block (progCtx k rt T σ m) tb (tb + addrOf workerIdDtpoffLabel) off cd (rt.budget + 5896) (fun _ ↦ H) x (replayFactsOf hex)) ⟨m, Host.addrOf k⟩ := by

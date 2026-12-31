@@ -29,6 +29,7 @@ the calls share (`LateByte`).
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -45,7 +46,7 @@ open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn eventually_runsBy)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (joinStop_ok)
 open ProverX64V3Clmul.Shim (EntryBase RunOk Hyp Ended Reported prove_back_from afterProve_ended)
 open ProverAsm.Statement (OutRegion)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites keysCell)
+open ProverX64V3Clmul.Shim.StartK (startWrites keysCell)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 
@@ -193,7 +194,7 @@ theorem held_up (hM : withTables M mc.dmem = withTables M d) (hup : ∀ c ∈ σ
   exact h.imp_right fun ⟨c, hc, hm, hq⟩ ↦ ⟨c, hup c hc hm, hm, hq⟩
 
 /-- A byte that is fresh at the restarted entry, or shared there, is a `LateByte`. -/
-theorem late_byte (Z : Restarted shimRepr b tb cell off x R M t σ' m1 m' L d)
+theorem late_byte [CallShape] (Z : Restarted callRepr b tb cell off x R M t σ' m1 m' L d)
     (h : (b.restart d (σ'.without L)).Fresh q ∨ HeldMem (σ'.without L) (sharedMem tb (withTables M d) t) q) : LateByte b tb M t q := by
   have block : ∀ {c}, c ∈ (σ'.without L).live → Meets (sharedMem tb (withTables M d) t) c → InRange c.1 c.2 q → LateByte b tb M t q := fun {c} hc hm hq ↦ by
     rcases Z.step.new c hc with h0 | hn
@@ -211,7 +212,7 @@ theorem late_byte (Z : Restarted shimRepr b tb cell off x R M t σ' m1 m' L d)
   · exact block hc hm hq
 
 /-- **The shared memory at the call is off what Prove's code uses.** -/
-theorem lent_ok (Z : Restarted shimRepr b tb cell off x R M t σ' m1 m' L d) (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hM : withTables M mc.dmem = withTables M d)
+theorem lent_ok [CallShape] (Z : Restarted callRepr b tb cell off x R M t σ' m1 m' L d) (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hM : withTables M mc.dmem = withTables M d)
     (hup : ∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live)
     (A : AtProve b tb cell off (fun d ↦ sharedMem tb (withTables M d) t) x σ program bl mc) :
     LentOk (b.restart d (σ'.without L)) R (HeldMem σ (sharedMem tb (withTables M mc.dmem) t)) := by
@@ -746,11 +747,11 @@ theorem prove_late_error_causes
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (LateEndOf Lc C₀ b tb off cd S M t x) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_late_error_causes_or (E' := fun _ ↦ False) hLc hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m _ hm ↦ hstart _ _ _ _ _ m hm) hex Rp hparts).mono fun _ h ↦ h.resolve_right id
+  (prove_late_error_causes_or (E' := fun _ ↦ False) hLc hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex Rp hparts).mono fun _ h ↦ h.resolve_right id
 
 /-- **Each legal call of Prove with a valid input on which the statement's executor halts comes to the build, or to an end of `LateEnd`**: a stack that is too large is reported by Prove's return with
 status 18, and a later call is legal on the conditions of `later`. The premises are those of `prove_caller_kept`. One of them is `hex`, so the run has no unwritten read: an input that gives status 17 does not have these premises. -/
@@ -765,11 +766,11 @@ theorem prove_late_error
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (LateEnd C₀ b tb off cd S M t x) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_late_error_or (E' := fun _ ↦ False) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m _ hm ↦ hstart _ _ _ _ _ m hm) hex Rp hparts).mono fun _ h ↦ h.resolve_right id
+  (prove_late_error_or (E' := fun _ ↦ False) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex Rp hparts).mono fun _ h ↦ h.resolve_right id
 
 /-- **The status by number**, to compare with `cpu::prove_execution` and `status` of the Rust: at each end of `prove_late_error`, Prove has returned for the program that `start` made and its run `y`, `es`
 by the model's executor, with 17 if a read of the run was never written, and with 18 if each was and the stack is too large, and with no length and no `pc` (`prove_late_error` has these ends only for inputs on which

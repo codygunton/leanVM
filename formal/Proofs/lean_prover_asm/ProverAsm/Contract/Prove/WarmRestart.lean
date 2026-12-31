@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Model.End.CallShape
 public import ProverAsm.Contract.Prove.Assembly
 public import ProverAsm.Contract.Prove.TableShared
 import ProverAsm.Heavy
@@ -22,12 +23,12 @@ still not set up at `prove_execution`'s entry.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 open ProverX64V3Clmul.Hints (tableLabel)
 open ProverAsm.Model.End (HeapBlock fieldOf)
-open ProverAsm.Model.End.Repr (shimRepr)
 open LeanVM LeanVM.Prover
 
 @[expose] public section
@@ -170,12 +171,12 @@ variable [Host] {Trace Block : Type} {XR : ExecRepr Trace Block} {rt : Runtime} 
 
 /-- **`prove_execution`'s entry in `cpu::prove`'s run from `m0`**: `ProveExecutionShared`'s precondition, for the pinned
 prover's shared memory. -/
-def SharedEntry (XR : ExecRepr Trace Block) (rt : Runtime) (tb cell : BitVec 64) (off : Nat) (σs : RtState)
+def SharedEntry [CallShape] (XR : ExecRepr Trace Block) (rt : Runtime) (tb cell : BitVec 64) (off : Nat) (σs : RtState)
     (ms : MachineData) (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (S : Nat) (σ : RtState)
     (H : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes Trace Block))
     (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock) (ρ : Nat) (m : MachineData) : Prop :=
-  ProveExecutionFreedPre shimRepr XR rt S σ x program bl e ks ebl kbl ρ m ∧
+  ProveExecutionFreedPre callRepr XR rt S σ x program bl e ks ebl kbl ρ m ∧
     SharedAt (readyVocab tb cell off σs ms).whole S σ H
       [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .rdx, 296), (reg m .rcx, 24), (reg m .r8, 48)] m ∧
     (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) ∧
@@ -183,7 +184,7 @@ def SharedEntry (XR : ExecRepr Trace Block) (rt : Runtime) (tb cell : BitVec 64)
     SegReads Z σ0 m0 [(reg m .rsi, 216), (reg m .r8, 48)] ∧ HeldIn Z σ0 m0 σ H
 
 /-- **The image at `prove_execution`'s entry**, as at `cpu::prove`'s. -/
-theorem SharedEntry.callImage (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
+theorem SharedEntry.callImage [CallShape] (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0)
     (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q) :
     CallImage proveImageAll σ tb off S 0 (fun _ ↦ False) 0 0 mx := by
@@ -206,7 +207,7 @@ theorem SharedEntry.callImage (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0
 
 /-- **The held state at `prove_execution`'s entry**, for a pool that is ready there or not set up (`hpr`). `hpm`: the
 pool's memory is held by the caller's statics `H`; `hth`: no other thread's `SCRATCH` has the dispatcher's `IN_TASK`. -/
-theorem base_shared {cold : Option Nat} {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
+theorem base_shared [CallShape] {cold : Option Nat} {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
     (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem) (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
@@ -216,7 +217,7 @@ theorem base_shared {cold : Option Nat} {T : Nat} {pool wp : BitVec 64} {sc : Sc
     (hth : ∀ i, 0 < i → i < T →
       ¬ InRange (scratchCell (sc.tbs i) sc.off) scratchCellBytes (tb + addrOf inTaskDtpoffLabel)) :
     WarmBaseAt cold σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ GPowTablesAt σ mx.dmem ∧
-      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) shimRepr XR rt S σ x program bl e ks ebl kbl ρ
+      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) callRepr XR rt S σ x program bl e ks ebl kbl ρ
         mx := by
   have h0 := h
   obtain ⟨hpre, hsh, hbl, hsc, hrd, hin⟩ := h
@@ -274,11 +275,11 @@ theorem base_shared {cold : Option Nat} {T : Nat} {pool wp : BitVec 64} {sc : Sc
 /-- **The warm state at `prove_execution`'s entry**, with the warm set held there. `himg`: the image at `cpu::prove`'s
 entry `m0`; `hZ`: what the run may write holds no byte that the image fixes; `hwarm`: the pool was set up at the start
 `ms`. No other thread's `SCRATCH` has the dispatcher's `IN_TASK`: `PoolPlaces.cells`. -/
-theorem warmBase_shared (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
+theorem warmBase_shared [CallShape] (h : SharedEntry XR rt tb cell off σs ms Z σ0 m0 S σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb off n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem) (hwarm : ¬ PoolUninit ms.dmem) :
     ∃ T pool wp sc, WarmBase σ mx tb off S 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧ GPowTablesAt σ mx.dmem ∧
-      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) shimRepr XR rt S σ x program bl e ks ebl kbl ρ mx ∧
+      ProveExecutionHeldPre (warmHold σ tb T pool wp sc mx.dmem) callRepr XR rt S σ x program bl e ks ebl kbl ρ mx ∧
       (2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem) := by
   have hsh1 : (readyVocab tb cell off σs ms).Sh.At σ mx.dmem H := h.2.1.1
   obtain ⟨H₁, H₂, ⟨⟨M, hr, hH₁⟩, -, -, ht⟩, -, -, hH⟩ := hsh1

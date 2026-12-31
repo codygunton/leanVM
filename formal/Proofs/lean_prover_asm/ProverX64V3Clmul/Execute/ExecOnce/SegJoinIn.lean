@@ -13,6 +13,7 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime
@@ -29,12 +30,12 @@ open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn eventually_runsBy)
 open ProverX64V3Clmul.Execute.SegRun.Top (AtRet WarmJoin ColdJoin FewKit KitStops joins_of_launch_at)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy)
 open ProverX64V3Clmul.Runtime (AllocAbort)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
+open ProverX64V3Clmul.Shim.StartK (startWrites)
 
 @[expose] public section
 
 /-- **`FirstLaunch`, the call with few shared reads** (`RunCallTight`). -/
-structure FirstLaunchTight [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : Input) (m : MachineData)
+structure FirstLaunchTight [CallShape] [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : Input) (m : MachineData)
     (c : SegRun.Top.Ctx) (s : WalkState GPow) (st : MachineState) : Prop where
   call : ∃ program bl0 σ0 m0 bl, OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m ∧ RunCallTight b.rt tb off S ks x program m c ∧
     RunsBy Host.exe (PastSeedTight b tb off S k ks ke x program σ0 true m) ⟨m, Kraken.label! executeOnceLabel⟩ st
@@ -43,7 +44,7 @@ structure FirstLaunchTight [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 6
 
 /-- **The ends of the run** from Prove's entry `b`, as `SegJoinEnd`, with the stops of the claims in `Claim`, and the call with few shared reads. "None came before" is said of the states with
 such a call (`PastSeedTight`), so these are not ends of `SegJoinEnd`. -/
-inductive SegJoinEndIn [Host] (Claim : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx)
+inductive SegJoinEndIn [CallShape] [Host] (Claim : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx)
     (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop
   | kept {m : MachineData} {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n Sc : Nat} (at_ : FirstLaunchTight b tb off S k ks ke Hm x m c s st)
       (pool : 2 ≤ c.threads → ¬ PoolUninit m.dmem) (room : b.rt.budget + 6128 ≤ Sc) (join : WarmJoin Claim off Sc c s t yp p n st)
@@ -89,7 +90,7 @@ theorem prove_to_segjoin_at {J : MachineState → Prop}
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- The claims' stops. The call's other stops are not named here.
@@ -99,7 +100,7 @@ theorem prove_to_segjoin_at {J : MachineState → Prop}
         (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     Eventually (step1 Host.exe) (SegJoinEndIn J C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
-  have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ (Sp := AllocAbort) fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.resolve_right id
+  have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ (Sp := AllocAbort) hstart
   refine (eventually_runsBy (R := AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) (fun _ h ↦ .inl h) run).bind fun st ⟨h, hr⟩ ↦ ?_
   rcases h with ⟨hpc, program, bl0, σ0, m0, bl, seg, A⟩ | h | h
   rotate_left

@@ -72,6 +72,8 @@ jobs:
         run: python3 -I formal/Proofs/lean_prover_asm/scripts/image-gen.py
       - name: Write the decoder and its leaves from the bridge's decoder (the proofs' default targets read them)
         run: python3 -I formal/Proofs/lean_prover_asm/scripts/decoder-gen.py
+      - name: Write the claims' stack and the worker's chain from the pinned assembly (the proofs' default targets read them)
+        run: python3 -I formal/Proofs/lean_prover_asm/scripts/claim-stack-gen.py
       - name: Write the host of the pinned functions (`ProverAsmWitnessPlace` reads it)
         run: python3 -I formal/Proofs/lean_prover_asm/scripts/place-gen.py
       - name: Build in kernel mode

@@ -87,6 +87,7 @@ end ProverX64V3Clmul.Execute.SegRun.Top
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -98,7 +99,7 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.DispKit (OnPath namedLeg)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Shim (cpuProveLabel)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
+open ProverX64V3Clmul.Shim.StartK (startWrites)
 open ProverX64V3Clmul.Execute.SegRun.Top (LinkedOn PassesOn.linked)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (Face44)
 open scoped List
@@ -110,7 +111,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
 /-- **What a path of `prove_passes` says of the links**: a stop of `start` in `Sp`, Prove's return, a stop of `execute_once`'s way, or all passes with `LinksBy`. -/
-theorem links_of_passes {Sp : MachineState → Prop} {Rp : ReplayFacts x.prog x.input ex} {l : List MachineState}
+theorem links_of_passes [CallShape] {Sp : MachineState → Prop} {Rp : ReplayFacts x.prog x.input ex} {l : List MachineState}
     (h : ProvePasses Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) [⟨b.m0, Host.addrOf b.k⟩]) :
     (∃ q ∈ l, Sp q ∨ ReturnK C₀ b tb x q ∨ WayStop b tb off q) ∨
       ∃ (program : ProverAsm.Model.Shim.Program) (m : MachineData) (c : SegRun.Top.Ctx) (h : MachineState) (D : List MachineState) (n : Nat),
@@ -167,7 +168,7 @@ theorem prove_links
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ ProverAsm.Statement.TranscriptTier.InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x)
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, OnPath ⟨b.m0, Host.addrOf b.k⟩ l st ∧

@@ -36,10 +36,7 @@ open ProverAsm.Model.End (EntryTypes)
 open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
-open ProverX64V3Clmul.Shim.StartK (RandomStateSpec startWrites)
-
--- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
-set_option linter.concreteInstances false
+open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
 
 public section
 
@@ -81,9 +78,9 @@ theorem prove_published_on_file {spec : X64ElfSpec} {lay : X64ElfLayout} {X : Li
       (_hheld : ∀ r ∈ execOnly.readOnly,
         Mapped b.m0.dmem r.1 r.2 ∧ ∀ q, InRange r.1 r.2 q → OffRun b.σ₀ (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 q)
       (_hcells : ∀ r ∈ execOnly.readOnly, ∀ c ∈ proveImage.cells tb, ∀ q, InRange r.1 r.2 q → ¬ InRange c.1 c.2 q)
-      -- The library, the stacks and the entropy.
+      -- The library, the stacks and the entropy, for memory with the path's constant.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
-      (_hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
       -- The state at the call, with the input.
       (_I : LinkOk proveImageAll → LegalCall b x R tb cell off M t) (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)

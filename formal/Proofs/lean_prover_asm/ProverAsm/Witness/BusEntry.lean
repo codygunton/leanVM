@@ -70,7 +70,7 @@ def vtE : List (Label × Label) :=
 `0x38000` and its `@DTPOFF` `0x2000`, `WORKER_ID`'s `@DTPOFF` `-0x31000` (the scratches' block `sc`, `0x37000`,
 plus it is `WORKER_ID`'s word at `0x6000`), every other at `0x90000`; the GOT slot of the `j`-th of `runtimeSyms`
 at `0x91000 + 8 j`, holding `0x90000`. -/
-instance (priority := high) labelsE : Kraken.Labels where
+@[instance_reducible, local instance high] def labelsE : Kraken.Labels where
   label? l := some <| if l ∈ gotLabels then Int64.ofNat (0x91000 + 8 * gotLabels.idxOf l)
     else if l ∈ vtE.map (·.1) then Int64.ofNat (0x92000 + 0x40 * (vtE.map (·.1)).idxOf l)
     else if l = inTaskTlsIndexLabel then 0x38000
