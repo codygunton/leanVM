@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Tables.Drop
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `tables`' drops before `h343`: one buffer freed
@@ -117,13 +118,13 @@ theorem free_call (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
   have hB1 := hnb1 blk (by simp)
   -- `free`'s precondition
   have hptr : b.ptr ≠ 0 := hhdr.2.2.2.2.2.1
-  have hPc : FreePre rt Sr σ (24 * b.cap) st1.data ∧ st1.data.df = false :=
+  have hPc : FreePre rt Sr σ (24 * b.cap) st1.data ∧ ProverAsm.Runtime.CallRule st1.data :=
     ⟨freePre_live (rtPre_callee_rtPre_rt (pre_rt hpre) hSr hrsp hk0 hrt1)
       (by show (reg st1.data .rdi, 24 * b.cap) ∈ σ.live; rw [hrdi]; exact hliveBK blk (by simp))
       fun i hi h => by
         exact NewBlk.not_stack hpre hB1 hi (by
           have := (rtPre_callee_stack (pre_rt hpre) hSr hrsp h).1
-          rwa [show st1.data.regs.get64 .rdi = b.ptr from hrdi] at this), hm.df.trans hdf⟩
+          rwa [show st1.data.regs.get64 .rdi = b.ptr from hrdi] at this), ProverAsm.Runtime.CallRule.of_sub (n := 2064) hpre.2.1 hrsp (by decide) (hm.df.trans hdf)⟩
   have hRc : ∀ {a}, σ.own a ∨ scratch st1.data Sr a ∨ InRegions [blk] a ∨ (st1.data.dmem.get? a).isNone →
       ¬Mine σ0 S m0 a ∧ ¬InRegions K a := fun h =>
     rc_split_rt hpre hSr hrsp hk0 hrt1 hnb1 (fun y hy => hliveBK y (List.mem_append_right _ hy)) hFK h

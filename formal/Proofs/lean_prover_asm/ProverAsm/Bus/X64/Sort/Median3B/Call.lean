@@ -3,6 +3,7 @@ module
 public import ProverAsm.Bus.X64.Sort.Median3B.Facts
 public import ProverAsm.Bus.X64.Sort.Median3B.Walks
 public import Elf.X64.Sym.Cfg.Rt
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `median3_rec<&LeafBlock>`: its entry and its calls
@@ -62,7 +63,7 @@ theorem entry_at (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S) :
     fun i hi => by rw [toNat_add_ofNat _ _ (by rw [rsp_sub (by omega)]; omega), rsp_sub (by omega)]
   refine At2.entry2 (fsz := 64) (rest := []) (labs := []) (lw := []) (ret := 20) (ro := [])
     (wfro_of (fun x hx => ?_) (fun x hx => ?_) ?_) (fun w hw => by cases hw)
-    (fun r b n hr i hi => ?_) ⟨hpre.2.2.2.2.2.2, hpre.1.2.1⟩
+    (fun r b n hr i hi => ?_) ⟨(ProverAsm.Runtime.CallRule.df hpre.2.2.2.2.2.2), hpre.1.2.1⟩
   · have hx' : x ∈ [(rspOf m0 - BitVec.ofNat 64 64, 72)] := by rw [← entry_regions (k := k) (d := m0)]; exact hx
     rw [List.mem_singleton] at hx'
     subst hx'

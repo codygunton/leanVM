@@ -50,7 +50,7 @@ theorem e0_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 �
   have hS : 304 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wE0 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := e0_regs
-  exact a_mal (padF := fun g => [(g 50, 24)]) (A := e0) (B := e1) (σs := []) (j := 51) (N := 8) (p := 9)
+  exact a_mal (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) (padF := fun g => [(g 50, 24)]) (A := e0) (B := e1) (σs := []) (j := 51) (N := 8) (p := 9)
     (P := PE m0) (r := rB [] [] []) hmal (ctxB h hS) hSr (by decide) rfl rfl (hA.reP hA.p) (regsB h hS hA (by decide))
     (fun _ hL => mk_blkIn (rs0 := rs0) (bl := [(50, 24)]) rfl rfl (by decide) (by decide) hL) hm hpc e0_call (by decide)
     (by decide) hr1 hr2 (by decide) (by decide) rfl (by decide) (fun _ => rfl) (fun _ => rfl) (fun _ hg => hg)

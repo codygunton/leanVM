@@ -6,6 +6,7 @@ public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverAsm.Bus.X64.LayoutTables.Col.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Verifier.LayoutCol
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `col`: the key's buffer and the value
@@ -303,7 +304,7 @@ theorem pow_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
   have hPc := callee_rtPre_rt hC hSr hrsp hk0 hrt1
   have hpos : 0 < (reg st1.data .rdi).toNat := by
     rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 544) rfl]; show 0 < 544; decide
-  refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨hPc, hpos, (df_leaf hm).trans hdf⟩ rfl
+  refine Eventually.mono (At2.call hA hm hpc (hmal σ1) ⟨hPc, hpos, ProverAsm.Runtime.CallRule.of_sub hpre0.2.2.1 hrsp (by decide) ((df_leaf hm).trans hdf)⟩ rfl
     (σ := []) (res := [(.rax, 22)]) (resM := []) (p := 6) (lim := [(0, 0, 8)])
     (clim := []) (cp := [])
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone)

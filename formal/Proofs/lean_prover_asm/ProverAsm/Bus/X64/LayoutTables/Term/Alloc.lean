@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.LayoutTables.Term.Call
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A function that allocates block after block
@@ -240,7 +241,7 @@ theorem malloc_call_of_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a �
     (hbd : B.bounds = []) (hcov : (c.dirty ++ lim).all (covered σs (exOf [(.rax, j)] []) c B) = true)
     (hg : GhostsKept σs [j] (bs.map (·.1)) = true) {fix' : List (Nat × BitVec 64)}
     (hfx : ∀ p ∈ fix', ∀ d : MachineData, gC σs [(.rax, j)] [] (c.envAt k g st.data) d p.1 = p.2)
-    (h8 : 8 ≤ n) :
+    (h8 : 8 ≤ n) (hcr : ProverAsm.Runtime.CallRule m0) (hF16 : F % 16 = 0 := by decide) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B
       (AllocdPost rt σ0 m0 xs bs fix' j n) (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) st2
       (rtRel Rel)) st1 := by
@@ -260,7 +261,7 @@ theorem malloc_call_of_rt {Rel : BitVec 64 → Prop} (hRl0 : ∀ a, σ0.own a �
     hkx.frame (hm.sameOutside_within hA.wf hw) (lim_not_xs hC hstd hl fun r hr b n hb' i hi =>
       ((hb r hr b n hb').2.2 i hi).2.2)
   have hPc := callee_rtPre_rt hC hSr hrsp hk0s hrt1
-  refine At2.call hA hm hpc (hmal σ1) ⟨hPc, by rw [hdi]; omega, (df_leaf hm).trans hdf⟩ hi hok
+  refine At2.call hA hm hpc (hmal σ1) ⟨hPc, by rw [hdi]; omega, ProverAsm.Runtime.CallRule.sub hcr hrsp hF16 ((df_leaf hm).trans hdf)⟩ hi hok
     (Rc := fun a => σ1.own a ∨ scratch st1.data Sr a ∨ False ∨ (st1.data.dmem.get? a).isNone) ?_
   intro st2 ⟨⟨σ2, hal2⟩, hdf2⟩
   have hpost := hal2.1
@@ -326,7 +327,7 @@ theorem malloc_call_rt (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
     (hbd : B.bounds = []) (hcov : (c.dirty ++ lim).all (covered σs (exOf [(.rax, j)] []) c B) = true)
     (hg : GhostsKept σs [j] (bs.map (·.1)) = true) {fix' : List (Nat × BitVec 64)}
     (hfx : ∀ p ∈ fix', ∀ d : MachineData, gC σs [(.rax, j)] [] (c.envAt k g st.data) d p.1 = p.2)
-    (hn : n < 2 ^ 64) (h8 : 8 ≤ n) :
+    (hn : n < 2 ^ 64) (h8 : 8 ≤ n) (hcr : ProverAsm.Runtime.CallRule m0) (hF16 : F % 16 = 0 := by decide) :
     Eventually (step1 Host.exe) (fun st2 => At2 k m0 F (Out F xs σ0 S m0) (Hp σ0 m0) B
       (AllocdPost rt σ0 m0 xs bs fix' j n) (gC σs [(.rax, j)] [] (c.envAt k g st.data) st2.data) st2
       (rtRel σ0.own)) st1 :=
@@ -334,7 +335,7 @@ theorem malloc_call_rt (hC : Ctx F S xs σ0 m0) (hSr : Sr + F ≤ S) (hmal : Mal
     hsz hm hpc hi hsp (by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit n) hdi]
       show (BitVec.ofNat 64 n).toNat = n
-      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]) hok hp hw hl hal hbd hcov hg hfx h8
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]) hok hp hw hl hal hbd hcov hg hfx h8 hcr hF16
 
 /-- **After a `malloc`, its result nonzero**: at the cut `B`, whose last region `p` is the new block (base
 ghost `j`, `n` bytes, born) and whose others are `c`'s, one more block. -/

@@ -92,7 +92,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 20
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wEntry ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := entry_regs
-  exact a_mal (padF := fun _ => []) (A := entry) (B := m1) (σs := []) (j := 50) (N := 6) (p := 6) hmal hC hSr
+  exact a_mal (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) (padF := fun _ => []) (A := entry) (B := m1) (σs := []) (j := 50) (N := 6) (p := 6) hmal hC hSr
     (by decide) rfl rfl hA (regsM h hS hA (by decide)) (fun _ _ => blkIn_none (by decide) rfl) hm hpc entry_call
     (by decide) (by decide) hr1 hr2 (by decide) (by decide) (by decide) (by decide) (fun _ => rfl) (fun _ => rfl)
     (fun _ _ => trivial)
@@ -197,7 +197,7 @@ theorem c2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 208 �
   have hS : 208 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wC2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := c2_regs
-  exact a_mal (padF := fun _ => []) (A := c2) (B := m2) (σs := []) (j := 51) (N := 6) (p := 6) hmal (ctxM h hS) hSr
+  exact a_mal (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) (padF := fun _ => []) (A := c2) (B := m2) (σs := []) (j := 51) (N := 6) (p := 6) hmal (ctxM h hS) hSr
     (by decide) rfl rfl hA (regsM h hS hA (by decide)) (fun _ _ => blkIn_none (by decide) rfl) hm hpc c2_call
     (by decide) (by decide) hr1 hr2 (by decide) (by decide) c2_writes recsIn (fun _ => rfl) (fun _ => rfl)
     (fun _ hg => hg)
@@ -229,7 +229,7 @@ theorem b2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 208 �
   have hS : 208 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wB2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := b2_regs
-  exact a_mal (padF := fun g => [(g 51, 8)]) (A := b2) (B := m3) (σs := []) (j := 52) (N := 6) (p := 7)
+  exact a_mal (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) (padF := fun g => [(g 51, 8)]) (A := b2) (B := m3) (σs := []) (j := 52) (N := 6) (p := 7)
     (P := AddrG m0 (reg m0 .rsi)) (r := rC2 m0 fA vs) hmal (ctxM h hS) hSr
     (by decide) rfl rfl (hA.reP hA.p) (regsM h hS hA (by decide))
     (fun _ hL => mk_blkIn (rs0 := rs0) (bl := [(51, 8)]) rfl rfl (by decide) (by decide) hL) hm hpc b2_call (by decide)
