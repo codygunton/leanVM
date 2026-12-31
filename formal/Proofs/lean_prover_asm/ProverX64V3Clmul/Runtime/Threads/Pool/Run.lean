@@ -200,6 +200,35 @@ theorem step_bufs {S S' : Sys MachineState DataMem Ent} {i : Nat} (h : Step (arc
     · by_cases h : j' = j <;> simp [h]
     · by_cases h : i = j <;> simp [h, hb]
 
+/-- **A step of thread `i` that keeps the words on its view leaves them in memory**: memory is as it was, or the
+thread's view is memory before and after. -/
+theorem wordsSame_of_quietAt {r : Run (arch lib Call Spawn)} {p : BitVec 64} {m i : Nat}
+    (hs : Step (arch lib Call Spawn) i (r.s m) (r.s (m + 1))) (hq : Lift.QuietAt r i (WordByte p) m) :
+    WordsSame r p m := by
+  obtain ⟨-, hmem⟩ := step_bufs hs
+  have hk := hq.1
+  rcases hmem with h | ⟨h0, h1⟩
+  · exact ⟨by simp only [wordsAt, h], by simp only [wordsAt, h]⟩
+  have e0 : (r.s m).view (arch lib Call Spawn) i = (r.s m).mem := by simp [Sys.view, Arch.view, h0]
+  have e1 : (r.s (m + 1)).view (arch lib Call Spawn) i = (r.s (m + 1)).mem := by simp [Sys.view, Arch.view, h1]
+  rw [e0, e1] at hk
+  exact ⟨show wordOf _ (entryAt p) 8 = wordOf _ (entryAt p) 8 from
+      wordOf_tr fun n hn ↦ hk _ (.inl (in_lt hn (by decide))),
+    show wordOf _ (exitedAt p) 8 = wordOf _ (exitedAt p) 8 from
+      wordOf_tr fun n hn ↦ hk _ (.inr (in_lt hn (by decide)))⟩
+
+/-- **A worker stays joined while its steps are quiet on the words**: from its join through the rest of its loop
+to `drain` and every step of `drain`, up to its exit. -/
+theorem joinedH_stays {r : Run (arch lib Call Spawn)} {p : BitVec 64} {i n : Nat} (hn : JoinedH r p i n) :
+    ∀ e, Lift.Quiet r i (WordByte p) n (n + e) → JoinedH r p i (n + e)
+  | 0, _ => hn
+  | e + 1, hq => by
+    have ih := joinedH_stays hn e fun j h1 h2 hj ↦ hq j h1 (by omega) hj
+    by_cases hIS : Lift.IS r i (n + e)
+    · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hIS.2 (hq _ (by omega) (by omega) hIS)
+      exact (joinedH_same he hx).2 ih
+    · exact (joinedH_other hIS).2 ih
+
 /-- **A worker's step that keeps the words on its view and buffers none of them** (`QuietAt` of `drain`'s `F` for
 a worker, the entry word and `exited`) keeps the invariant: it leaves both words in memory, and so every status. This
 is every step of a worker but its join and its exit: the segments of its loop, its loads, and `drain`'s steps
@@ -207,19 +236,9 @@ is every step of a worker but its join and its exit: the segments of its loop, i
 theorem poolInv_worker {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T m i : Nat} (hi : 1 ≤ i)
     (hs : Step (arch lib Call Spawn) i (r.s m) (r.s (m + 1))) (hq : Lift.QuietAt r i (WordByte p) m)
     (hinv : PoolAt r p T m) : PoolAt r p T (m + 1) := by
-  obtain ⟨hbo, hmem⟩ := step_bufs hs
-  obtain ⟨hk, hbuf⟩ := hq
-  have hws : WordsSame r p m := by
-    rcases hmem with h | ⟨h0, h1⟩
-    · exact ⟨by simp only [wordsAt, h], by simp only [wordsAt, h]⟩
-    have e0 : (r.s m).view (arch lib Call Spawn) i = (r.s m).mem := by simp [Sys.view, Arch.view, h0]
-    have e1 : (r.s (m + 1)).view (arch lib Call Spawn) i = (r.s (m + 1)).mem := by simp [Sys.view, Arch.view, h1]
-    rw [e0, e1] at hk
-    exact ⟨show wordOf _ (entryAt p) 8 = wordOf _ (entryAt p) 8 from
-        wordOf_tr fun n hn ↦ hk _ (.inl (in_lt hn (by decide))),
-      show wordOf _ (exitedAt p) 8 = wordOf _ (exitedAt p) 8 from
-        wordOf_tr fun n hn ↦ hk _ (.inr (in_lt hn (by decide)))⟩
-  refine poolInv_same hws (hbo 0 (by omega)) (fun j hj0 e he ↦ ?_) hinv
+  have hbo := (step_bufs hs).1
+  have hbuf := hq.2
+  refine poolInv_same (wordsSame_of_quietAt hs hq) (hbo 0 (by omega)) (fun j hj0 e he ↦ ?_) hinv
   by_cases hji : j = i
   · subst hji
     exact (hbuf e he).imp id fun h ⟨x, hx, hw⟩ ↦ h x hx hw
@@ -384,6 +403,26 @@ theorem quietAt_of_stepAt (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb s
     Lift.QuietAt r i (WordByte p) m := by
   obtain ⟨l, -, hview, -, hk, hbuf⟩ := (Lift.can_step_buf hsys hsp ht htb hr hat hst).2 _ hIS.2
   exact ⟨hview ▸ hk, hbuf⟩
+
+/-- **`drain`'s rely for a joined worker, up to `M`** (`drain_safe`'s `hkeep`; `drain_ends`' with `M` every moment):
+from its join on, worker `i` stays joined while its steps are quiet on the words (`joinedH_stays`), so by the
+invariant no site's wait ends (`joined_blocks`); the moves of thread 0 keep `R` while its site waits (the site's
+guarantee: it writes neither the job's words nor `R`'s bytes in its spin), and the moves of the other workers keep
+`R` (their claims' footprints, `XaddAt.apart`). -/
+theorem worker_keepOn {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T i n M : Nat}
+    {R : DataMem → DataMem → Prop} (hi : 1 ≤ i) (hT : i < T) (hpool : ∀ m, m < M → PoolAt r p T m)
+    (hj : JoinedH r p i n)
+    (hsite : ∀ m, n ≤ m → m < M → ¬ Lift.IS r i m → r.who m = 0 →
+      (wordsAt (r.s m).mem p).exited ≠ joins (wordsAt (r.s m).mem p).entry →
+      R ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
+    (hoth : ∀ m, n ≤ m → m < M → ¬ Lift.IS r i m → r.who m ≠ 0 →
+      R ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :
+    Lift.KeepOn r i (WordByte p) R n n M := fun m h1 h2 hIS hq ↦ by
+  by_cases h0 : r.who m = 0
+  · have hJ := joinedH_stays hj (m - n) (by rwa [Nat.add_sub_cancel' h1])
+    rw [Nat.add_sub_cancel' h1] at hJ
+    exact hsite m h1 h2 hIS h0 (joined_blocks (J := fun j ↦ JoinedH r p j m) (hpool m h2).2 hi hT hJ)
+  · exact hoth m h1 h2 hIS h0
 
 /-- **What a worker's step at `m` is**, for the invariant, the worker of the loop at `k`: quiet on the two words
 (every step but its join and its exit: `quietAt_of_stepAt`, `quietAt_of_safe`), its join (at 201, not joined), or
