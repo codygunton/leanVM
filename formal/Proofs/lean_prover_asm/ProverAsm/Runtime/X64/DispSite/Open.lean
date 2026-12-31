@@ -187,9 +187,9 @@ theorem at_open (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k)
   have hpm : Mapped s.data.dmem pool 640 := fun i hi ↦ (pb (P.pool_in (inRange_ofLt hi))).2.2
   refine (pub_run hC hp hpc hrsp hdf (fun i hi ↦ (P.stk_byte P.since (P.frame (inRange_ofLt hi)).1).1) P.top hpm hpnw
     (fun i hi ↦ (pb (static_byte (.inl (.inr (.inl (inRange_ofLt hi)))))).2.2) E.shared.2.2.1 P.gpc
-    (apart_of hC.pos (by decide) fun q h1 h2 ↦ (pb (P.pool_in h2)).1 (P.frame h1).1)
-    (apart_of hC.pos (by decide) fun q h1 h2 ↦ P.ro_stk (sP h2) (P.frame h1).1)
-    (apart_of hC.pos (by decide) fun q h1 h2 ↦ P.ro_stk (sG h2) (P.frame h1).1)
+    (apart_of (by have := hC.pos; omega) (by decide) fun q h1 h2 ↦ (pb (P.pool_in h2)).1 (P.frame h1).1)
+    (apart_of (by have := hC.pos; omega) (by decide) fun q h1 h2 ↦ P.ro_stk (sP h2) (P.frame h1).1)
+    (apart_of (by have := hC.pos; omega) (by decide) fun q h1 h2 ↦ P.ro_stk (sG h2) (P.frame h1).1)
     (apart_of (by decide) (by decide) fun q h1 h2 ↦ np (sP h2) h1) (apart_of (by decide) (by decide) fun q h1 h2 ↦ np
         (sG h2) h1)
     (w0 PP.pool.1 fun i hi ↦ sP (inRange_ofLt (by unfold poolStaticBytes; omega)))

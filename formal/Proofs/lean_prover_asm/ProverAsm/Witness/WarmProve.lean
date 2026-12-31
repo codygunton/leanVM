@@ -701,6 +701,7 @@ theorem pool_pre (hF : HostFacts G C) (hT : ThreadFacts C) :
     rw [e, nat_add (by omega)] at h1
     omega
   parker _ hi hw := absurd hw (not_started hi)
+  parkAligned _ _ hi hw := absurd hw (not_started hi)
 
 omit [End] in
 /-- What the threads write is off the pool and off what a dispatch reads. -/
@@ -808,7 +809,7 @@ theorem pool_ready (hF : HostFacts G C) (hT : ThreadFacts C) :
     exact List.mem_cons_of_mem _ List.mem_cons_self
   · obtain rfl : i = 1 := by omega
     rw [show σ2.thr 1 = recA by decide, live_eq2]
-    exact ⟨List.mem_cons_self, by decide, fun h => absurd h (not_started hi)⟩
+    exact ⟨List.mem_cons_self, by decide, fun h => absurd h (not_started hi), by decide⟩
   · intro i hi
     have hi : i < 12 := hi
     have m := dispatch_statics (poolLabel, 16) (List.mem_cons_of_mem _ List.mem_cons_self)

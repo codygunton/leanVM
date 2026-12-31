@@ -65,17 +65,17 @@ theorem Call.Late.toM (h : c.Late it σ ls d) : c.LateM it σ ls d :=
 
 /-! ## The entry's bytes -/
 
-/-- **The precondition's regions**, the source and the window's header at their registers. -/
-theorem Pre.argRegions (hp : Pre c) : ∃ rs, (c.a.win, windowBytes) ∈ rs ∧
+/-- **The precondition's regions**: the arguments' `rs`, with the source and the window's header at their registers,
+and the tables `ts`. -/
+theorem Pre.argRegions (hp : Pre c) : ∃ rs ts, (c.a.win, windowBytes) ∈ rs ∧
     (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈ rs ∧ (reg c.m0 .r8, 32) ∈ rs ∧ reg c.m0 .rdx = c.a.win ∧
     WindowAt c.m0.dmem c.a.win c.a.w (c.a.windowRows * c.a.numNtts) c.a.numNtts c.a.firstRow ∧
-    Regions c.σ c.m0 c.S rs ∧ ScratchPre c.T c.sc rs ∧
-    SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc rs c.m0 := by
+    RegionsRo c.σ c.m0 c.S rs ts ∧ ScratchPre c.T c.sc (rs ++ ts) ∧
+    SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc (rs ++ ts) c.m0 ts := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, hrdx, hwin, -, -, -, -, -, -, -, hr8, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, hR, hSP, -, -, hSA, -⟩ := hp.pre
-  exact ⟨_, List.mem_append_left _ (by simp [TransformArgs.regions]),
-    List.mem_append_left _ (by simp [TransformArgs.regions]),
-    List.mem_append_left _ (by simp [TransformArgs.regions, hr8]), hrdx, hwin, hR, hSP, hSA⟩
+  exact ⟨_, _, by simp [TransformArgs.regions], by simp [TransformArgs.regions],
+    by simp [TransformArgs.regions, hr8], hrdx, hwin, hR, hSP, hSA⟩
 
 /-- What the pool's threads may write is of the pool's bytes at the entry. -/
 theorem Pre.late_bytes (hp : Pre c) (hT : 2 ≤ c.T) {q : BitVec 64}
@@ -133,8 +133,8 @@ theorem Pre.ws_quiet (hp : Pre c) (hit : c.ItOk it) (hin : c.InlShared it) (hs :
         ¬ InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q)
   rcases hq with hq | hq | hq
   · exact old (.inl hq)
-  · obtain ⟨rs, -, -, hr, -, -, hR, -, -⟩ := hp.argRegions
-    obtain ⟨-, ho, hg⟩ := region_off hp hR hr hq
+  · obtain ⟨_, _, -, -, hr, -, -, hR, -, -⟩ := hp.argRegions
+    obtain ⟨-, ho, hg⟩ := region_off hp hR (List.mem_append_left _ hr) hq
     obtain ⟨f1, f2, f3⟩ := hp.regs_free hit hin hs hc (.inl ⟨(reg c.m0 .r8, 32), by simp [Call.regs], hq⟩)
     have hP : ¬ PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q := fun hP => (hp.pool_off hP).2.2.2.2 hq
     exact ⟨⟨not_gone ho f3 f2, hg, f2, fun hT hx => hP (.inl (.inl ⟨hT, .inr (.inl hx)⟩)), .inr hq⟩, hP, f1⟩
@@ -144,12 +144,12 @@ theorem Pre.ws_quiet (hp : Pre c) (hit : c.ItOk it) (hin : c.InlShared it) (hs :
 theorem Pre.header_off (hp : Pre c) (hit : c.ItOk it) (hin : c.InlShared it) (hs : c.PubShared it)
     (hc : c.CallerOff it) {q : BitVec 64} (hq : InRange c.a.win windowBytes q) (hr : InRange (reg c.m0 .rdx) 33 q) :
     ¬ c.LateS it q := by
-  obtain ⟨rs, hw, -, hsrc, -, -, hR, -, hSA⟩ := hp.argRegions
-  obtain ⟨h1, ho, -⟩ := region_off hp hR hw hq
+  obtain ⟨_, _, hw, -, hsrc, -, -, hR, -, hSA⟩ := hp.argRegions
+  obtain ⟨h1, ho, -⟩ := region_off hp hR (List.mem_append_left _ hw) hq
   have hreg : InRegions c.regs q := ⟨(reg c.m0 .rdx, 33), by simp [Call.regs], hr⟩
   obtain ⟨f1, f2, f3⟩ := hp.regs_free hit hin hs hc (.inl hreg)
   have hP : ¬ PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q := fun hP =>
-    (hSA.2.2.2.1 q hP).2.2.2 ⟨_, List.mem_append_right _ hw, hq⟩
+    (hSA.2.2.2.1 q hP).2.2.2 ⟨_, List.mem_append_right _ (List.mem_append_left _ hw), hq⟩
   obtain ⟨hall, hpw⟩ := hp.entry_facts
   simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at hpw hall
   exact hp.far_lateS h1 (not_gone ho f3 f2) f2 f1
@@ -195,7 +195,7 @@ theorem Call.LateM.bytes_back (h : c.LateM it σ ls d) (hp : Pre c) (hsh : c.Off
     {q : BitVec 64} (hq : PoolBytes σ c.T c.pool c.wp c.cell c.sc.tbs d q) :
     PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q ∧ (c.m0.dmem.get? q).isSome := by
   have hPR : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hp.pre.2.2.2.1
-  obtain ⟨_, -, -, -, -, -, -, -, hSA⟩ := hp.argRegions
+  obtain ⟨_, _, -, -, -, -, -, -, -, hSA⟩ := hp.argRegions
   have L := h.core
   have arr0 : 2 ≤ c.T → ∀ q, InRange c.wp workerBytes q → d.get? q = c.m0.dmem.get? q := fun hT q hq =>
     L.mem q (hp.fixed_offS hsh hin (.inr (.inr ⟨hT, hq⟩)))
@@ -209,7 +209,7 @@ theorem Call.LateM.bytes_back (h : c.LateM it σ ls d) (hp : Pre c) (hsh : c.Off
   · exact ⟨.inl (.inr hq), hp.reads_some (.inr hq)⟩
   · refine start hT (.inl ⟨i, h0, hi, .inl ?_⟩)
     rcases (L.woken hT).started (arr0 hT) hi hw with ⟨w0, e⟩ | ⟨-, e⟩
-    · rwa [e, ((hPR.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 w0] at hq
+    · rwa [e, ((hPR.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 w0] at hq
     · rwa [e] at hq
   · exact ⟨.inr (.inl ⟨i, hi, .inr hq⟩), ((hPR.1.2.2.2.1 i hi).2.2.2.2.2.1 q (.inl hq)).1⟩
   · refine start hT ?_
@@ -223,7 +223,11 @@ theorem Call.LateM.sharedApart (h : c.LateM it σ ls m.dmem) (hp : Pre c) (hsh :
     SharedApart σ Sr c.pool c.wp c.T c.cell { c.sc with lines := ls }
       [(c.a.w, 8 * (c.a.windowRows * c.a.numNtts))] m := by
   have hPR : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hp.pre.2.2.2.1
-  obtain ⟨rs, -, hwr, hsrc, -, -, -, -, h1, h2, h3, h4, h5, h6⟩ := hp.argRegions
+  obtain ⟨rs, ts, -, hwr, hsrc, -, -, hR, -, h1, h2, h3, h4, h5, h6⟩ := hp.argRegions
+  have nw := fun {q} hx => hR.not_ro hwr (q := q) hx
+  have ns := fun {q} hx => hR.not_ro hsrc (q := q) hx
+  replace hwr := List.mem_append_left ts hwr
+  replace hsrc := List.mem_append_left ts hsrc
   have L := h.core
   have arr0 : 2 ≤ c.T → ∀ q, InRange c.wp workerBytes q → m.dmem.get? q = c.m0.dmem.get? q := fun hT q hq =>
     L.mem q (hp.fixed_offS hsh hin (.inr (.inr ⟨hT, hq⟩)))
@@ -234,7 +238,7 @@ theorem Call.LateM.sharedApart (h : c.LateM it σ ls m.dmem) (hp : Pre c) (hsh :
     have hg := not_gone a2 hm a3
     ⟨fun hx => a1 (hp.callee_stk hS hsp hx).1, fun ho => hg (L.own _ ho),
       fun hx => (L.scr_back hx).elim a3 hg⟩
-  have cells : ∀ {q : BitVec 64}, ¬ InRegions (c.sc.regions c.T ++ rs) q → ¬ InRegions (c.sc.regions c.T) q :=
+  have cells : ∀ {q : BitVec 64}, ¬ InRegions (c.sc.regions c.T ++ (rs ++ ts)) q → ¬ InRegions (c.sc.regions c.T) q :=
     fun hn ⟨r, hr, hx⟩ => hn ⟨r, List.mem_append_left _ hr, hx⟩
   refine ⟨fun q hq => ?_, h2, h3, fun q hq => ?_, fun hT q hq => ?_, ?_⟩
   · rcases PoolMem.back L.woken arr0 hq with hq' | ⟨i, h0, hi, hq'⟩
@@ -257,7 +261,7 @@ theorem Call.LateM.sharedApart (h : c.LateM it σ ls m.dmem) (hp : Pre c) (hsh :
     obtain ⟨b1, b2, b3⟩ := off a1 a2 a4 ((h6 hT).1 q (.inr hq))
     refine ⟨b1, b2, a3, b3, fun r hr hx => ?_⟩
     rw [List.mem_singleton.mp hr] at hx
-    exact absurd (a5 _ hwr hx) List.not_mem_nil
+    exact absurd (a5 _ hwr hx) (nw hx)
   · have h6' : StartReady c.σ c.T c.sc.tbs m.dmem := StartReady.of_agree h6
       (fun hT q hq hm => L.kept q
         (have ⟨_, a2, _, a4⟩ := h4 q (.inr (.inr ⟨hT, hq⟩)); not_gone a2 hm (cells a4)) hm)
@@ -265,7 +269,7 @@ theorem Call.LateM.sharedApart (h : c.LateM it σ ls m.dmem) (hp : Pre c) (hsh :
         obtain ⟨a1, a2, -, a4, a5⟩ := h5 hT q hq
         obtain ⟨p1, p2⟩ := (hPR.2.2.2 hT).2.2 q hq
         refine L.mem q (hp.far_lateS a1 (not_gone a2 ((h6 hT).1 q (.inr hq)) a4) a4
-          (fun hx => absurd (a5 _ hwr hx) List.not_mem_nil) (fun hx => absurd (a5 _ hsrc hx) List.not_mem_nil)
+          (fun hx => absurd (a5 _ hwr hx) (nw hx)) (fun hx => absurd (a5 _ hsrc hx) (ns hx))
           (fun e => hs.itRo hT (e ▸ hq)) fun _ hx => ?_)
         rcases hx with hx | hx | ⟨i, -, hi, hx⟩
         · exact p1 ⟨hT, .inl hx⟩

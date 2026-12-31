@@ -215,7 +215,7 @@ theorem Call.DAt.window {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc 
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     (hk : KeptOff c.σ.own c.m0.dmem d.dmem) :
     WindowAt d.dmem c.a.win c.a.w (c.a.windowRows * c.a.numNtts) c.a.numNtts c.a.firstRow := by
-  obtain ⟨ev, tb, -, hrdx, ⟨w0, w8, w16, w24, w32, hnw, hal, hmw⟩, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hall, -⟩, -⟩ :=
+  obtain ⟨ev, tb, -, hrdx, ⟨w0, w8, w16, w24, w32, hnw, hal, hmw⟩, -, -, -, -, -, -, -, -, -, -, -, -, hR, -⟩ :=
     hp.args
   have same : ∀ i < 33, d.dmem.get? (c.a.win + BitVec.ofNat 64 i) = c.m0.dmem.get? (c.a.win + BitVec.ofNat 64 i) :=
     fun i hi => by
@@ -231,7 +231,7 @@ theorem Call.DAt.window {g : Nat → BitVec 64} {d : MachineData} (h : c.DAt Sc 
       c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables :=
     List.mem_append_left _ (by simp [TransformArgs.regions])
   refine ⟨ProverAsm.Bus.X64.UsizeAt.of_eq w0 fun j hj => same j (by omega), word (by decide) w8, word (by decide) w16,
-    word (by decide) w24, fun i hi => ?_, hnw, hal, fun i hi => hk _ ((hall _ mw).2.1 i hi) (hmw i hi)⟩
+    word (by decide) w24, fun i hi => ?_, hnw, hal, fun i hi => hk _ ((hR.entry mw).2.1 i hi) (hmw i hi)⟩
   have h32 := w32 i hi
   have e : off c.a.win 32 + BitVec.ofNat 64 i = c.a.win + BitVec.ofNat 64 (32 + i) := by
     show c.a.win + BitVec.ofNat 64 32 + BitVec.ofNat 64 i = _

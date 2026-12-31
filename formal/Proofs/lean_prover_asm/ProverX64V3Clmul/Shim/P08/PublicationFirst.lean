@@ -15,7 +15,7 @@ The premises are in four parts. Three are assumptions or open obligations, each 
 
 - **`LibraryPassesNoExit`**: while the C library runs, it passes none of the exits;
 - **`EnvironmentUnset`**: `DBG_PROF` and `RUST_MIN_STACK` are not set;
-- **`ThreadsPassNoExit`**: the same for the pool's dispatch `drain` and for std's code for threads, three obligations that are still open.
+- **`ThreadsPassNoExit`**: the same for the pool's dispatch `drain` and for the start of a new thread, two obligations that are still open.
 
 The code of `TOPOLOGY`'s and `POOL`'s setups is proved to pass none of them. The fourth part is `FirstPremises`, the facts of the call:
 
@@ -211,7 +211,7 @@ private theorem mask_of_run {A : List Int64} {P : MachineState → Prop} {s : Ma
 variable {kp ke S Sl Sb Sc Sw : Nat} {At : Attrs} {Ks : PthreadKeys} {rt : Runtime} {σ : RtState} {tb : BitVec 64} {off kl : Nat} {W : MachineState → Prop} {H : BitVec 64 → Prop} {x : Input} {program : Program} {bl : List HeapBlock} {y : WalkState GPow} {es : List Emit} {m : MachineData}
 
 /-- The same with the stack `T - 3968` for `layout_of`. -/
-private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e P}, N e P → e.mem.pages ≤ P) {T : Nat} (F : FileFacts kp ke kl) (b0 : 3968 ≤ T) (b2 : 28288 ≤ T) (b3 : rt.budget + 27184 ≤ T) (b4 : 2 * rt.budget + 9936 ≤ T) (b5 : rt.budget + 8224 ≤ Sw) (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W)
+private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e P}, N e P → e.mem.pages ≤ P) {T : Nat} (F : FileFacts kp ke kl) (b0 : 3968 ≤ T) (b2 : 28288 ≤ T) (b3 : rt.budget + 27184 ≤ T) (b4 : 2 * rt.budget + 9936 ≤ T) (b5 : rt.budget + 8224 ≤ Sw) (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw Ks tb off W)
     (hN : PoolUninit m.dmem → @SetupSystem (exitHost (exitAddrs kp ke (retOf m))) ⟨m, Host.addrOf kp⟩)
     (I : ProgramCall shimShape rt T σ x program bl tb off H m) (hret : ReturnOff m) (hρ : x.RateOk) (hv : ValidInput x) (made : Shim.StartProgram x program) (hcomp : Wave0.Completed x program y es) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     (hpg : EachPages (Block := Unit) N x program y es) : FirstPublication N kp ke (T - 3968) rt σ tb off kl W x program bl y es m := by
@@ -223,8 +223,8 @@ private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrac
   have hcl : Clear layoutBodies (exitAddrs kp ke (retOf m)) := layout_clear hs hkp hke (hret.sub fun F hF ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_left _ hF)))
   have hcc : Clear callBodies (exitAddrs kp ke (retOf m)) := call_clear hs hkp hke (hret.sub fun F hF ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_left _ hF))))
   have hcs : Clear setupBodies (exitAddrs kp ke (retOf m)) := setup_clear hs hkp hke (hret.sub fun F hF ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_append_right _ (List.mem_append_right _ hF))))
-  have LC := runtime_exitHost hcs hl hcl0 ht (by omega) L V Th
-  have hdk := libDf_exitHost hcs hl hcl0 ht L V Th
+  have LC := runtime_exitHost hcs hl hcl0 ht hP (by omega) L V Th
+  have hdk := libDf_exitHost hcs hl hcl0 ht hP L V Th
   have e1 : Execute.SegRun.workerFrame = 2096 := rfl
   have e2 : Execute.WalkMem.walkFrame = 2688 := rfl
   have e3 : drainFrame = 128 := rfl
@@ -256,7 +256,7 @@ private theorem first_at {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrac
   exact ⟨P, ebl, kbl, hP, w, fun hu ↦ before_iff.2 (Eventually.monoR (h hu) fun _ ⟨σL, w, h⟩ ↦ ⟨σL, w, before_iff.2 (Eventually.monoR h fun _ ↦ Or.imp_right (·.imp_right fun h ↦ h.1))⟩)⟩
 
 /-- **The publication, each place reached for the first time**, for each call that meets `FirstPremises`, with the page counts that `N` allows, where each run has such a count (`hpg`). -/
-theorem publication_first {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e P}, N e P → e.mem.pages ≤ P) (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W)
+theorem publication_first {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e P}, N e P → e.mem.pages ≤ P) (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw Ks tb off W)
     (P : FirstPremises kp ke kl S Sl Sw rt σ tb off H x program bl y es m) (hpg : EachPages (Block := Unit) N x program y es) :
     FirstPublication N kp ke Sl rt σ tb off kl W x program bl y es m := by
   obtain ⟨b1, b2, b3, b4, b5⟩ := P.room
@@ -272,7 +272,7 @@ theorem oneMorePage_each (hv : ValidInput x) (made : Shim.StartProgram x program
   exact (hser.pages_cases hv made h1 h2).imp id fun h ↦ ⟨h.1, h.2, ProverAsm.Model.Segments.walk_clean hser.walk (Execute.ExecOnce.start_zero hser.start).2⟩
 
 /-- **The publication for each valid program.** -/
-theorem publication_each (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W)
+theorem publication_each (L : LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off) (V : EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb) (Th : ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw Ks tb off W)
     (P : FirstPremises kp ke kl S Sl Sw rt σ tb off H x program bl y es m) : FirstPublication OneMorePage kp ke Sl rt σ tb off kl W x program bl y es m :=
   publication_first (fun h ↦ h.elim (fun h ↦ Nat.le_of_eq h.symm) fun h ↦ h.1 ▸ Nat.le_succ _) L V Th P (oneMorePage_each P.valid P.made P.completed)
 

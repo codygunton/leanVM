@@ -196,7 +196,7 @@ theorem once_in_tight [CallShape] {k St Sp Sd kr km : Nat} {Stp Cs : MachineStat
 /-- **`execute_once` meets its contract in the published run's call of `cpu::prove`** from `m0`, for the run of the serial observation (`hser`), with
 unwritten reads or without them, in the pages of that run or one more (`pagedReprExact`). `hs`: the start of the call; `hl`: the image that the executor reads; `hseg`, `hwalk`: the contracts of the two interpreters; `henv`: the lookup of the profile's
 variable finds none, at the key `hkey`; `lone`, `hbc`: the C library's contracts, `hcode`: the placed code of the other callees. `hset`: `Stp` takes the stops inside a setup, for the setups' contracts
-(`topo`, `pool`) allow any stop entry; `Cs`: the stops of the dispatch's claims. -/
+(`topo`, `pool`) allow such ends; `Cs`: the stops of the dispatch's claims. -/
 theorem once_in_on [CallShape] {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow}
     (hpl : Placed code k) (hs : PublishStart rt tb off S0 x program bl0 ρ σ0 H0 m0)
     (hl : OnceImage (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)

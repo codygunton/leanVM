@@ -67,7 +67,7 @@ theorem Ok.leaf (hy : Ok y) (hA : At2 k y.x.m0 224 y.x.Out (Hx y) A P g st (rtRe
     (hB : BaseG y g) (hm : Match (A.envAt k g st.data) S st1.data) {lim : List (Nat × Nat × Nat)}
     (hl : lim.all (limOk t) = true) (hw : writesWithin S lim = true) :
     SameOutside st.data.dmem st1.data.dmem (fun a ↦ Clean y.x a ∨ ∃ p, t = [p] ∧ InRange (g p.1) p.2 a) :=
-  SameOutside.mono (hm.sameOutside_within hA.wf hw) fun _ h ↦ by
+  NativeRustcX64.SameOutside.mono (hm.sameOutside_within hA.wf hw) fun _ h ↦ by
     rcases lim_cases hAr hB (fun q hq ↦ limOk_spec (List.all_eq_true.mp hl q hq)) h with h | ⟨-, h⟩ | h
     · exact .inl (hy.frameClean h).1
     · exact .inl (hy.x.itArea.clean h)

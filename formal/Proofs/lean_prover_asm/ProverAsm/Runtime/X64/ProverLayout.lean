@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 (`proverLayout_facts`): the placed functions of the two lists, `LinkedFacts` for Prove's image and the executor's own
 objects, and the body of `LayoutSecs`.
 
-`CommitLink` is not in it (`LinkedChecks.lean`), and no field speaks of the memory of the process: that the file is
+No field speaks of the memory of the process: that the file is
 loaded at these addresses is a premise of its own.
 
 The two parts are apart, since the first compares whole functions: `proverCodeOk_of_mem` gives it without an evaluation

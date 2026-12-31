@@ -87,7 +87,7 @@ def Stop.σP (R : Rec) (s : Stop) : RtState where
   own := fun p ↦ (s.σ R).own p ∧ ¬ InRegions s.tlsRanges p
   live := (s.liveBV).getD []
   tls := s.tbs
-  thr := fun i ↦ if s.started i then s.threadRec i else 0
+  thr := fun i ↦ if i < s.threadCount ∧ s.started i = true then s.threadRec i else 0
   arg := fun _ ↦ 0
 
 /-- The choice, for the ghosts column. -/
@@ -131,17 +131,20 @@ def poolAtB (s : Stop) : Bool :=
     wordAtB s (p + BitVec.ofNat 64 poolWorkers) 8 wp.toNat && wordAtB s (p + BitVec.ofNat 64 poolWorkersLen) 8 T && mappedAtB s wp (workerBytes * T) &&
     noWrapB wp (workerBytes * T) && (poolRanges s).all (fun r ↦ mappedAtB s r.1 r.2) && noPanicB s
 
+/-- Each started worker's record is at a multiple of 8. -/
+def recAlignedB (s : Stop) : Bool := (List.range s.threadCount).all fun i ↦ i == 0 || (!s.started i || decide ((s.threadRec i).toNat % 8 = 0))
+
 def poolPreB (R : Rec) (s : Stop) : Bool :=
   let p := s.pool; let wp := s.workers; let T := s.threadCount; let c := p + BitVec.ofNat 64 poolEntry
   decide (p.toNat % 128 = 0) && decide (entryClosed ≤ wordVal s c 8) && wordAtB s c 8 (wordVal s c 8) && poolAtB s && apartB p poolBytes wp (workerBytes * T) &&
     regionsApartB (poolRanges s) (dispatchRanges s ++ [panicRange]) && regionsApartB (poolRanges s) [(s.tbs 0 + addrOf inTaskDtpoffLabel, 1)] && (poolRanges s).all (offOwnB R s) &&
-    regionsApartB (poolRanges s) runtimeGotRanges &&
+    regionsApartB (poolRanges s) runtimeGotRanges && recAlignedB s &&
     (List.range T).all fun i ↦ !s.started i || (let q := s.threadRec i + BitVec.ofNat 64 threadParker
       noWrapB q 4 && regionsApartB [(q, 4)] [(p, poolBytes), (wp, workerBytes * T)])
 
 def poolLiveB (R : Rec) (s : Stop) : Bool :=
   let L := (s.σP R).live; let a := (s.workers, workerBytes * s.threadCount)
-  L.contains (s.pool, poolBytes) && L.contains a && s.startedB &&
+  L.contains (s.pool, poolBytes) && L.contains a && s.startedB && recAlignedB s &&
     (List.range s.threadCount).all fun i ↦ !s.started i || (L.contains (s.threadRec i, threadBytes) && decide ((s.threadRec i, threadBytes) ≠ a))
 
 def scratchAtB (s : Stop) (cell : BitVec 64) (line : BitVec 64 × Nat) : Bool :=
@@ -330,16 +333,21 @@ theorem poolAt_of (h : poolAtB s = true) : PoolAt s.pool s.workers s.threadCount
   exact ⟨wordAt_of h1, wordAt_of h2, mappedAt_of h3, noWrap_of h4, wordAt_of h5, wordAt_of h6, wordAt_of h7, wordAt_of h8, wordAt_of h9, mappedAt_of h10, noWrap_of h11,
     fun q hq ↦ isSome_of_all h12 (poolMem_in (fits_of_mapped h3) hq), wordAt_of h13⟩
 
+theorem recAligned_of (h : recAlignedB s = true) {i : Nat} (h0 : 0 < i) (hi : i < s.threadCount) (hs : s.started i = true) : (s.threadRec i).toNat % 8 = 0 := by
+  have := List.all_eq_true.mp h i (List.mem_range.mpr hi)
+  rw [hs, Bool.not_true, Bool.false_or, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at this
+  exact this.resolve_left (by omega)
+
 theorem poolPre_of (h : poolPreB R s = true) :
     PoolPre s.pool s.workers s.threadCount (s.tbs 0 + addrOf inTaskDtpoffLabel) s.workerIdCell (s.σP R) s.data.dmem := by
   simp only [poolPreB, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, ha⟩, h10⟩ := h
   have hf : fits s.dataRegions = true := by
     simp only [wordAtB, Bool.and_eq_true] at h3
     exact fits_of_mapped h3.1
   have pin {q} (hq : PoolMem s.pool s.workers s.threadCount s.data.dmem q) := poolMem_in hf hq
   refine ⟨h1, ⟨_, h2, wordAt_of h3⟩, poolAt_of h4, apart_of h5, fun q hq ↦ ⟨fun hd ↦ ?_, fun hd ↦ ?_⟩, fun hq ↦ ?_, fun i hi hq ↦ ?_, fun q hq ↦ offOwn_all h8 (pin hq), fun l hl i hi hq ↦ ?_,
-    fun i hi ho ↦ ?_⟩
+    fun i hi ho ↦ ?_, fun i h0 hi ho ↦ parker_aligned (by rw [threadOf_eq hf]; exact recAligned_of ha h0 hi (started_of hf ho))⟩
   · exact regionsApart_of h6 q (pin hq) (inRegions_append.mpr (.inl (dispatchStatics_in hd)))
   · exact regionsApart_of h6 q (pin hq) (inRegions_append.mpr (.inr (panic_in hd)))
   · exact regionsApart_of h7 _ (pin hq) ⟨_, List.mem_singleton_self _, by simp [InRange]⟩
@@ -355,7 +363,7 @@ theorem poolPre_of (h : poolPreB R s = true) :
 
 theorem poolLive_of (hf : fits s.dataRegions = true) (h : poolLiveB R s = true) : PoolLive (s.σP R) s.pool s.workers s.threadCount s.data.dmem := by
   simp only [poolLiveB, Bool.and_eq_true, List.contains_iff_mem] at h
-  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, ha⟩, h4⟩ := h
   have handle {i} (hi : i < s.threadCount) (hs : s.started i = true) := by
     have := List.all_eq_true.mp h4 i (List.mem_range.mpr hi)
     rw [hs, Bool.not_true, Bool.false_or, Bool.and_eq_true, List.contains_iff_mem, decide_eq_true_eq] at this
@@ -367,9 +375,9 @@ theorem poolLive_of (hf : fits s.dataRegions = true) (h : poolLiveB R s = true) 
       have := List.all_eq_true.mp h3 i (List.mem_range.mpr hi)
       rw [Bool.or_eq_true, beq_iff_eq] at this
       exact this.resolve_left (by omega)
-    have e : (s.σP R).thr i = s.threadRec i := ite_eq_left hs
+    have e : (s.σP R).thr i = s.threadRec i := ite_eq_left ⟨hi, hs⟩
     rw [e]
-    exact ⟨(handle hi hs).1, (handle hi hs).2, fun _ ↦ threadOf_eq hf i⟩
+    exact ⟨(handle hi hs).1, (handle hi hs).2, fun _ ↦ threadOf_eq hf i, recAligned_of ha h0 hi hs⟩
 
 omit [Kraken.Labels] in
 theorem scratchAt_of {cell : BitVec 64} {line : BitVec 64 × Nat} (h : scratchAtB s cell line = true) : ScratchAt s.data.dmem cell line := by

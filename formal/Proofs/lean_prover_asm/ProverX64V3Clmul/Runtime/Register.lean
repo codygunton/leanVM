@@ -88,7 +88,8 @@ theorem head_mem : head.out.mem =
 theorem tail_mem : tail.out.mem = head.out.mem := by decide +kernel
 
 theorem tail_regs : tail.out.reg .rsp = some (.ptr 0 56) ∧
-    tail.out.reg .rdi = some (.reg .rsi) ∧ tail.out.reg .rsi = some (.reg .rdi) := by decide +kernel
+    tail.out.reg .rdi = some (.reg .rsi) ∧ tail.out.reg .rsi = some (.reg .rdi) ∧
+    tail.out.reg .rdx = some (.label dsoHandleWordLabel) := by decide +kernel
 
 theorem tail_keeps : keeps entryS tail.out = true := by decide +kernel
 
@@ -254,7 +255,7 @@ theorem register_specR (hp : Placed code k) {rt : Runtime} {S : Nat} {C : X64.Co
     (fun _ h ↦ by rw [tail_exit] at h; cases h) hm1 (fun r b n hb i hi ↦ (hRd r b n hb i hi).1)
     fun r b n hb hr i hi ↦ (hRd r b n hb i hi).2 hr) fun st2 ⟨hm2, hpc2⟩ ↦ ?_
   rw [tail_exit] at hpc2
-  obtain ⟨hrsp, hrdi, hrsi⟩ := tail_regs
+  obtain ⟨hrsp, -, -, hrdx⟩ := tail_regs
   -- What the pushes wrote: the 56 bytes below RSP.
   have hso : SameOutside m.dmem st2.data.dmem (InRange (rspOf m - 56#64) 56) := by
     intro q hq
@@ -286,7 +287,7 @@ theorem register_specR (hp : Placed code k) {rt : Runtime} {S : Nat} {C : X64.Co
     · cases hr'
   obtain ⟨d2, pc2⟩ := st2
   obtain rfl : pc2 = Kraken.label! "__cxa_thread_atexit_impl" := hpc2
-  refine (hcxa σ d2 ⟨⟨hpre, hm2.df.trans hdf⟩, hin2⟩).monoR
+  refine (hcxa σ d2 ⟨⟨hpre, hm2.df.trans hdf, hm2.regs .rdx _ hrdx⟩, hin2⟩).monoR
     fun st3 ⟨h1, h2, ⟨σ', hpost, hlive, hhk⟩, hdf3⟩ ↦ ⟨?_, ?_, ⟨σ', ?_, hlive, ?_⟩, hdf3⟩
   · rw [h1, hret]
   · rw [h2, hrsp2]

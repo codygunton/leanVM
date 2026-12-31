@@ -15,7 +15,7 @@ states is listed as an end inside the setup of `TOPOLOGY` or of `POOL`, then
 
 A setup's return is not an end: the theorem follows `r` after it, to 2658. No premise is added to those of `prove_run`.
 
-**Not said.** In the second case, that `r` is at the stop inside the call. Why a setup stops: any stop entry can be the end. In `RunOut`'s case `stopped` the first case names the setup's entry, and the stop is a later place of `r`, which can be after `n`.
+**Not said.** In the second case, that `r` is at the stop inside the call. Why `TOPOLOGY`'s setup stops: any stop entry can be its end. `POOL`'s has six named ends (`PoolInitEnd`). In `RunOut`'s case `stopped` the first case names the setup's entry, and the stop is a later place of `r`, which can be after `n`.
 A stop inside `layout_of` names a call that a possible run from the entry to the stop makes; that `r` makes this call is not said. The premises exclude a refused request for random bytes (`hstart`).
 A failed allocation is said by the addresses of labels (`AllocAbort`). That no other stop entry has one of these addresses is not proved and not a premise.
 -/

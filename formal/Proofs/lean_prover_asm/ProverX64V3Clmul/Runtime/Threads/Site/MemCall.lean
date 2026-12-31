@@ -2,6 +2,7 @@ import ProverX64V3Clmul.Runtime.Threads.Lift
 import ProverX64V3Clmul.Runtime.Threads.LibApart
 import ProverAsm.Runtime.Bytes
 import ProverX64V3Clmul.Runtime.Common
+import Elf.X64.Sym.WalkIn
 
 /-!
 # A call of `memcpy`, `memmove`, `memset` or `bcmp` is a step within a rely (threads, a site)
@@ -27,7 +28,7 @@ call is `memmove`'s contract.
 namespace ProverAsm.Threads.Site
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
-open ProverAsm.Threads.Lift (StepAt EndIn Keeps)
+open ProverAsm.Threads.Lift (StepAt StepA AtomAt EndIn Keeps)
 
 section
 variable [Kraken.Labels]
@@ -278,7 +279,8 @@ theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib 
     exact hq.imp (hrd q) (hwr q))
   have hv2 := Call.frame tb (view s d) _ hv
   have hwv : ∀ q, ¬ Wr q → ¬ Call.wr tb (view s d) q := fun q hq hw ↦ hq (hwr q (by rw [hcw'] at hw; exact hw))
-  refine ⟨fun st' o hs ↦ hsp _ _ _ _ hs hpc, ?_, ⟨wl, fun q hq ↦ hwl q (hwr q (by rw [hcw'] at hq; exact hq))⟩,
+  refine ⟨fun st' o hs ↦ hsp _ _ _ _ hs hpc, fun q hq hFq ↦ hF q hFq (hwr q (by rw [hcw'] at hq; exact hq)), ?_,
+    ⟨wl, fun q hq ↦ hwl q (hwr q (by rw [hcw'] at hq; exact hq))⟩,
     fun Q hQ ↦ (hiff' Q).2 (memCallIn_mono ?_ ((hiff' _).1 hv2))⟩
   · obtain ⟨st', hst'⟩ := memRet hA ((hiff' _).1 hv)
     exact ⟨st', fun Q hQ ↦ hst' Q ((hiff' Q).1 hQ)⟩
@@ -293,6 +295,54 @@ theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib 
     have h2 : st'.data.dmem.get? q = d.get? q := hso2 q (by rw [hwe]; exact fun h' ↦ hc (.inr h'))
     rw [h1, h2]
     exact hag q hq
+
+/-- **A call of `memcpy`, `memmove`, `memset` or `bcmp` reads atomically**, the library's calls being `MemCalls`,
+when `R` gives agreement on the caller's `Rd` and `Wr`: it reads `memRd`, within `Rd`, on which memories related by
+`R` agree, and writes `memWr`, within `Wr`. That no other thread reads `Wr` while it runs is `Atomic`'s premise on
+the others. -/
+theorem atomAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib : ∀ pc, MemPc pc → lib pc)
+    {Rd Wr : BitVec 64 → Prop}
+    (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂) {s : MachineState} {P : MachineState → Prop}
+    (h : MemCallIn rt Rd Wr s P) : AtomAt lib Call tb Wr R s := by
+  obtain ⟨hpc, hrd, hwr, -⟩ := memIn hA h
+  intro d _
+  obtain ⟨hcr, hcw, -⟩ := hC tb (view s d) hpc
+  refine ⟨.inr fun q hq d₁ d₂ hR ↦ hAg _ _ hR q (.inl ?_), fun _ q hq _ ↦ hwr q ?_⟩
+  · rcases hq with ⟨-, hq, -⟩ | ⟨hl, -⟩
+    · rw [hcr] at hq
+      exact hrd q hq
+    · exact absurd (hlib _ hpc) hl
+  · rw [hcw] at hq
+    exact hq
+
+omit [Host] in
+/-- Every address, listed. -/
+theorem mem_allAddrs (q : BitVec 64) : q ∈ (List.range (2 ^ 64)).map (BitVec.ofNat 64) :=
+  List.mem_map.mpr ⟨q.toNat, List.mem_range.mpr q.isLt, by simp⟩
+
+/-- **A run of the sequential proofs is a run within `R` that reads atomically** (`step1In` to `step1Acc`,
+`MemCallIn` by `stepAt_mem` and `atomAt_mem`): each step of a run under `RunStepIn` within `Rd` and `Wr` is a step
+within any rely `R` that gives agreement on `Rd` and `Wr` and holds again after equal writes in `Wr`, none of whose
+bytes is in `F`; it reads only bytes of `Rd`, and its library calls write only bytes of `Wr`. The library's places
+hold none of the program's code. `LibApart` is an OPEN premise, for P.02's certificate. -/
+theorem eventually_runStepIn {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart)
+    (hlibM : ∀ pc, MemPc pc → lib pc) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop}
+    (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
+    (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
+    (hF : ∀ q, F q → ¬ Wr q) {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (RunStepIn Host.exe rt Rd Wr) Q s) : Eventually (StepA lib Call Spawn tb F Wr R) Q s := by
+  induction h with
+  | done s hq => exact .done s hq
+  | step s mid hs _ ih =>
+    rcases hs with hs | hs
+    · by_cases hl : lib s.pc
+      · unfold step1In Executable.step at hs
+        rw [hlib _ hl] at hs
+        exact ih s hs
+      · exact .step s mid (Lift.stepA_of_acc hAg hW (fun q _ ↦ mem_allAddrs q) hF hl (step1Acc_iff.mpr hs)) ih
+    · exact .step s mid ⟨stepAt_mem hC hA hlibM hsp hAg hW (fun q _ ↦ mem_allAddrs q) hF hs,
+        atomAt_mem hC hA hlibM hAg hs⟩ ih
 
 end
 

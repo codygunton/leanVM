@@ -26,7 +26,7 @@ open ProverAsm.Contract.Layout (LayoutOfFragErr proveLayoutOfLoc)
 named hypothesis.
 
 **Weaker than the old text.**
-- An assumption on the C library and three open obligations on our own code. `LibraryPassesNoExit`: while the C library runs, it passes none of the exits. `ThreadsPassNoExit`: the same for the pool's dispatch, the start of a new thread, and std's code after a refused thread. The last is suspected false for a state in which another thread holds `stderr`. The old text asks "for the first time" too, and has no premise for it.
+- An assumption on the C library and two open obligations on our own code. `LibraryPassesNoExit`: while the C library runs, it passes none of the exits. `ThreadsPassNoExit`: the same for the pool's dispatch and the start of a new thread. The old text asks "for the first time" too, and has no premise for it.
 - `EnvironmentUnset`: the variables `DBG_PROF` and `RUST_MIN_STACK` are not set. The first limit was approved on 25 December 2026. The second is not approved yet.
 - More facts of the call (`FirstPremises`): the return address is in none of the functions, more bodies in the placed code, more stack, no hint looks at more than `2 ^ 30 - 8` cells, and with no pool the conditions `SetupSystem` on the system.
 - One page more is allowed, if the cells of the serial run fill its last page. No cell of it is written.
@@ -36,7 +36,7 @@ named hypothesis.
 - `DfKept`, that no step of the process sets the direction flag, is gone. It is false for a C library that copies backwards. Of the library only `bcmp` is asked to return with the flag clear (in `LibraryPassesNoExit`).
 - The state at the call is `ProgramCall`, which does not ask that all constants are apart. Prove's own call has it (`Frozen.P08.prove_call`).
 - The two contracts of `layout_of` are no premises, nor are those of our other functions but the ones above.
-- The stops have names: a stop inside a setup is at a `TopoEnd` or a `PoolSetupEnd`, and a stop in `layout_of` is a failed allocation. The old text allows any stop entry.
+- The stops have names: a stop inside a setup is at a `TopoEnd` or a `PoolSetupEnd`, and a stop in `layout_of` is a failed allocation. The old text allows any stop entry at both, but for `POOL`'s setup, whose ends are those of its contract (`PoolInitEnd`).
 
 So neither text gives the other.
 
@@ -47,8 +47,8 @@ def p08ExecutionPublication [Host] : Prop :=
     LibraryPassesNoExit (exitAddrs kp ke (retOf m)) rt Sb Sc Sw At Ks tb off →
     -- `DBG_PROF` and `RUST_MIN_STACK` are not set. The first is an approved limit, the second is not approved yet.
     EnvironmentUnset (exitAddrs kp ke (retOf m)) rt Sb →
-    -- Nor do the pool's dispatch and std's code for threads. Three open obligations, to be proved.
-    ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw kl At Ks tb off W →
+    -- Nor do the pool's dispatch and the start of a new thread. Two open obligations, to be proved.
+    ThreadsPassNoExit (exitAddrs kp ke (retOf m)) rt Sc Sw Ks tb off W →
     -- The linked file, the stacks, the system, the state at the call, and the input.
     FirstPremises kp ke kl S Sl Sw rt σ tb off H x program bl y es m →
     let e₀ := Wave0.publishedRun program y es

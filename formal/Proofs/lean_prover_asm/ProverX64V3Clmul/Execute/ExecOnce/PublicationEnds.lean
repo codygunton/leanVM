@@ -235,7 +235,7 @@ theorem publication_ends {Refused : Nat → Prop}
     · obtain ⟨g1, rfl⟩ := hex hU
       exact .fault hρ hx g1 hs.1 hs.2
 
-/-- **`publication_ends` with no premise on the setups**: an end inside a setup is a stop entry, with its call in `r` (`TopoOwn`, `PoolOwn`). The random bytes may be refused, asked for again for ever, or a request may not return. -/
+/-- **`publication_ends` with no premise on the setups**: an end inside a setup is a stop entry (`TOPOLOGY`'s) or one of the six ends of `PoolInitEnd` (`POOL`'s), with its call in `r` (`TopoOwn`, `PoolOwn`). The random bytes may be refused, asked for again for ever, or a request may not return. -/
 theorem publication_ends_run {V : Hrk.Seen} {eno : BitVec 64}
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.

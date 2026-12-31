@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Runtime.OnEach
 public import ProverX64V3Clmul.Execute.ExecOnce.SegJoinAtRun
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveFirst
@@ -70,9 +71,9 @@ def PassOnOf [Host] (Ep : MachineState → Prop) (b : ProverX64V3Clmul.Shim.Ctx)
   ∃ u, D ++ [u] <+ L ∧ (AtRet c u ∨ AllocAbort u ∨ ∃ s t yp p n Sc, LoopBy s ∧ b.rt.budget + 6128 ≤ Sc ∧ AtLaunch c s t yp p n u ∧
     JoinOn ClaimStop (PoolStopOf Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩) off Sc c s t yp p n u L (D ++ [u]))
 
-/-- **`PassOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`PassOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev PassOn [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (c : SegRun.Top.Ctx) (L D : List MachineState) : Prop :=
-  PassOnOf AtStop b tb off c L D
+  PassOnOf (PoolStops b tb off) b tb off c L D
 
 /-- **From the interpreter's call, the last of `D`, on the path `L`**: the first call `w` of `walk::<Mem>` in that call of `execute_once` (the clauses of `AtFirstWalk`), and its return `r` with its
 postcondition, or a failed allocation. -/
@@ -90,18 +91,18 @@ def SeedOnOf [CallShape] [Host] (Et Ep : MachineState → Prop) (b : ProverX64V3
     (seg = false ∧ SerialSeed b.rt S k ks ke x program σ0 m q ∧ WalkOn b.rt S k ks ke x program false L (D ++ [q])) ∨
     (seg = true ∧ ∃ c, RunCall b.rt tb off S ks x program m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧ PassOnOf Ep b tb off c L (D ++ [q]) ∧ WalkOn b.rt S k ks ke x program true L (D ++ [q])))
 
-/-- **`SeedOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`SeedOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev SeedOn [CallShape] [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (σ0 : RtState)
     (seg : Bool) (m : MachineData) (L D : List MachineState) : Prop :=
-  SeedOnOf AtStop AtStop b tb off S k ks ke x program σ0 seg m L D
+  SeedOnOf AtStop (PoolStops b tb off) b tb off S k ks ke x program σ0 seg m L D
 
 /-- **The stops of `execute_once`** in the run from Prove's entry (`once_tied_on`). `md`: how much is said of one in `segments::run`. -/
 def RunOnceStopOf [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et Ep : MachineState → Prop) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   AllocAbort st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ md.Stops (SegStopOf W (publishVocab tb off σ0 m0 m0.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩) st
 
-/-- **`RunOnceStopOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`RunOnceStopOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev RunOnceStop [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
-  RunOnceStopOf .any AtStop AtStop AtStop b tb off S σ0 m0 st
+  RunOnceStopOf .any (StopFrom b tb off) AtStop (PoolStops b tb off) b tb off S σ0 m0 st
 
 /-- **From the call of `execute_once` at `m`, the last of `D`, on the path `L`**: its return `r`, with its postcondition for the program's serial run `y`, `es`: with segments that run or
 `None`, without them that run. Or one of its stops. -/
@@ -110,10 +111,10 @@ def ReturnOnOf [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et E
   ∃ r, D ++ [r] <+ L ∧ (RunOnceStopOf md W Et Ep b tb off S σ0 m0 r ∨ (r.pc = retOf m ∧ rspOf r.data = rspOf m + 8#64 ∧
     ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) program seg m r.data))
 
-/-- **`ReturnOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`ReturnOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev ReturnOn [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (program : ProverAsm.Model.Shim.Program)
     (y : WalkState GPow) (es : List Emit) (σ0 : RtState) (m0 : MachineData) (seg : Bool) (m : MachineData) (L D : List MachineState) : Prop :=
-  ReturnOnOf .any AtStop AtStop AtStop Block b tb off S Hm program y es σ0 m0 seg m L D
+  ReturnOnOf .any (StopFrom b tb off) AtStop (PoolStops b tb off) Block b tb off S Hm program y es σ0 m0 seg m L D
 
 /-- **From `cpu::prove`'s call at `m0`, the last of `D`, on the path `L`**: a call of `execute_once` at `m`, with what holds there (`OwnOnce`), and from it `SeedOn` and `ReturnOn`. The run
 surely reaches it. -/
@@ -123,10 +124,10 @@ def FirstOnceOnOf [CallShape] [Host] (W Et Ep : MachineState → Prop) (Block : 
     SeedOnOf Et Ep b tb off S k ks ke x program σ0 seg m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩]) ∧
     ReturnOnOf .any W Et Ep Block b tb off S Hm program y es σ0 m0 seg m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩])
 
-/-- **`FirstOnceOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`FirstOnceOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev FirstOnceOn [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 : MachineData) (L D : List MachineState) : Prop :=
-  FirstOnceOnOf AtStop AtStop AtStop Block b tb off S k ks ke Hm x program y es bl0 σ0 m0 L D
+  FirstOnceOnOf (StopFrom b tb off) AtStop (PoolStops b tb off) Block b tb off S k ks ke Hm x program y es bl0 σ0 m0 L D
 
 /-- **From `cpu::prove`'s call at `m0`, the last of `D`, on the path `L`**: `prove_execution`'s entry at `mx`, for callees `C` that return the program's serial run `y`, `es` with `P` pages of
 memory, and from it `ExecutionOn` for that run. The blocks that no call shares are there, and at 118, as at `m0` (`OwnBlocks`). Or a stop inside a call of `execute_once` (`InOnce`). -/
@@ -142,11 +143,11 @@ def PublishedOnOf [CallShape] [Host] (W Et Ep : MachineState → Prop) (Block : 
         ∃ σ1 ebl kbl cold T pool wp sc, ExecutionOnOf Ep (OwnBlocks σ0 (Hm m0.dmem)) cold C (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 b.rt (execStack b) (b.rt.budget + 8) cd σ1 T pool wp cell tb sc off x
           program (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩ bl0 ebl kbl x.rho ex.memory Rp.steps mx L (D ++ [q]))
 
-/-- **`PublishedOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`PublishedOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev PublishedOn [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 : MachineData) (L D : List MachineState) : Prop :=
-  PublishedOnOf AtStop AtStop AtStop Block b tb cell off cd S Hm x Rp program y es bl0 σ0 m0 L D
+  PublishedOnOf (StopFrom b tb off) AtStop (PoolStops b tb off) Block b tb cell off cd S Hm x Rp program y es bl0 σ0 m0 L D
 
 /-- **From Prove's entry `b`, the last of `D`, on the path `L`**, for the statement's execution `ex` on the input and its replay `Rp`: `start`'s return, or one of its stops `Sp`; then `cpu::prove`'s
 call at `m0` on the `program` that `start` made, or Prove's return with an error of the input (`ReturnK`). There: what the call has (`AtProve`, `PublishStart`), the executor's
@@ -161,10 +162,10 @@ def ProveOnOf [CallShape] [Host] (W Et Ep : MachineState → Prop) {Block : Type
       EntryBlocks b H (Hm m0.dmem) σ0 m0 ∧ SerialRun x program m1 y es ∧
       FirstOnceOnOf W Et Ep Block b tb off S k ks ke Hm x program y es bl0 σ0 m0 L (D ++ [r] ++ [q]) ∧ PublishedOnOf W Et Ep Block b tb cell off cd S Hm x Rp program y es bl0 σ0 m0 L (D ++ [r] ++ [q])))
 
-/-- **`ProveOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`ProveOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev ProveOn [CallShape] [Host] {Block : Type} (Sp : MachineState → Prop) (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S k ks ke : Nat)
     (H : BitVec 64 → Prop) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (L D : List MachineState) : Prop :=
-  ProveOnOf AtStop AtStop AtStop Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D
+  ProveOnOf (StopFrom b tb off) AtStop (PoolStops b tb off) Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D
 
 end
 
@@ -428,7 +429,7 @@ theorem prove_onPath_of {Sp : MachineState → Prop}
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, OnPath ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       ProveOn Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) [⟨b.m0, Host.addrOf b.k⟩]) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_onPath_ends (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  prove_onPath_ends StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool .wide hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **One run of Prove on one path**: `prove_onPath_of` with `start`'s contract in the form that is proved, whose only stop is a failed allocation (`StartEnds AllocAbort`). -/
 theorem prove_onPath

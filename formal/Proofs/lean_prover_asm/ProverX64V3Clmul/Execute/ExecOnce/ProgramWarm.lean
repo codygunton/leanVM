@@ -78,7 +78,7 @@ theorem program_warm_trace [shape : CallShape]
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ n, Met e (ProgramWarmEnd Block (progCtx k rt T σ m) tb off cd H x program bl) n :=
-  (program_run_from_trace (tp := false) (Et := fun _ ↦ False) (Ep := fun _ ↦ False) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) ⟨fun _ hu ↦ absurd hu hpool, fun hu ↦ absurd hu hpool⟩ (fun h ↦ Bool.noConfusion h) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts).imp
+  (program_run_from_trace (tp := false) (W := AtStop) (Et := fun _ ↦ False) (Ep := fun _ ↦ False) (fun _ h ↦ h) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) ⟨fun _ hu ↦ absurd hu hpool, fun hu ↦ absurd hu hpool⟩ (fun h ↦ Bool.noConfusion h) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts).imp
     fun _ h ↦ h.mono fun _ _ h ↦ by
     cases h with
     | built h1 h2 h3 h4 _ => exact .built h1 h2 h3 h4

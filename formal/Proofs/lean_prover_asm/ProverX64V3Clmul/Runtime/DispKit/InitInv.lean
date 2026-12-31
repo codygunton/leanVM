@@ -23,7 +23,7 @@ thread's statics and its own scratch `line`, the vtable, and `POOL` not initiali
   `PoolInitSpec` is a trusted contract (a conjunct of `Contracts`) whose post, unlike the C library's
   and `drain`'s, does not state the flag, and no other clause of `Contracts` does for it; `drain`'s
   precondition, after it, asks the flag clear. `PoolInitIn` is a local hypothesis of its users.
-  Producer: `PoolInitIn.of_spec`, from `PoolInitSpec` in a host whose every step keeps the flag
+  Producer: `PoolInitEnds.of_spec`, from `PoolInitSpec` in a host whose every step keeps the flag
   (`DfKept`, already a hypothesis of `execute_once`'s steps and of the drops, itself open).
 -/
 
@@ -263,7 +263,7 @@ theorem headInv_of_init (hkm : Kept d0.dmem m.dmem)
       · exact hq.elim (fun h ↦ hkm q (hcm q h)) fun h ↦ hkm q (hl0.2.2.1 q (.inl h)).1
       · exact hq.elim (fun h ↦ (hl0.1 q h).1) fun h ↦ (hl0.2.2.1 q (.inl h)).2.1
   refine
-    { fr := ⟨hf.S8, hf.lo, hf.top, hf.f16, hf.al⟩
+    { fr := ⟨hf.S8, hf.lo, hf.top, hf.f24, hf.al⟩
       stkMapped := fun q hq ↦ hkd q (hU.stkOwn q hq) (hU.stkMapped q hq)
       stackX := fun q hq hs ↦ (shared q hs).elim
         (fun h ↦ hU.stkOwn q hq (hpf q h (hU.stkMapped q hq))) (hU.stackX q hq)
@@ -357,7 +357,7 @@ end HeadInvU
 
 end
 
-#guard_axioms PoolInitIn.of_spec
+#guard_axioms PoolInitEnds.of_spec
 #guard_axioms HeadInvU.headInv_of_init
 
 end ProverX64V3Clmul.DispKit
