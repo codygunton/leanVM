@@ -11,7 +11,9 @@ import ProverAsm.Heavy
 # C3.06's fixed text against `grindSearch`
 
 `Deployment.C3.Target.C306GrindSearch` is the fixed text of C3.06, under its file's imports and opens. It is
-`Deployment.C3.C306GrindSearch` by definition (`c306_eq`), so `grindSearch` proves it.
+`Deployment.C3.C306GrindSearch` up to its own `grindCall` and `match`, so `Deployment.C3.grindSearch` proves it. The
+two `match`es are different auxiliary definitions; `rfl` between the statements times out, because it unfolds
+`grindFound`'s search, so the proof generalizes the search and splits on its result instead.
 -/
 
 namespace Deployment.C3.Target
@@ -52,13 +54,18 @@ def C306GrindSearch [Host] : Prop :=
       | some x => ∃ n < 1024 * 512 * 64,
           x = LeanVM.Prover.nonceOf n ∧ passes n = true ∧ ∀ i < n, passes i = false
 
-/-- The fixed text is the statement that `Deployment.C3.grindSearch` proves. -/
-theorem c306_eq [Host] : Deployment.C3.Target.C306GrindSearch = Deployment.C3.C306GrindSearch := rfl
-
 /-- **The proof-of-work search of the WHIR prover**, in C3.06's fixed text. -/
-theorem grindSearch [Host] : Deployment.C3.Target.C306GrindSearch := Deployment.C3.grindSearch
+theorem grindSearch [Host] : Deployment.C3.Target.C306GrindSearch := by
+  intro k kg kd kn kc kr kf rt S0 Sw S tb cell off hk hg hd hn hc hr hf hC hS0 hSw hcl hA hB
+  obtain ⟨hcall, hlabel, hspec, hfound⟩ :=
+    Deployment.C3.grindSearch k kg kd kn kc kr kf rt S0 Sw S tb cell off hk hg hd hn hc hr hf hC hS0 hSw hcl hA hB
+  -- Generalize the search first: elaborating a term whose type is a `match` on `grindFound sp` runs the search.
+  generalize grindFound = found at hfound ⊢
+  refine ⟨hcall, hlabel, hspec, fun sp => ?_⟩
+  have h := hfound sp
+  revert h
+  cases found sp <;> exact id
 
-#guard_axioms c306_eq
 #guard_axioms grindSearch
 
 end Deployment.C3.Target
