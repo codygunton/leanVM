@@ -112,7 +112,7 @@ theorem program_run_from_trace [shape : CallShape] {tp : Bool} {Et Ep : MachineS
     · rcases hq with ⟨C, P, hP, hC, e1, e2⟩ | hq
       · obtain ⟨mx, pc⟩ := q
         obtain rfl : pc = Host.addrOf cd := e1.1.trans (hcd.label (j := 0) rfl)
-        obtain ⟨σ1, _, _, ebl, kbl, cold, Th, pool, wp, sc, hran, hrun⟩ := execution_inCuts_causes_in hasAlloc_alloc (fun hu ↦ ((hN.pool hu).poolIn (Nat.le_add_right _ 8) B.df (pool_at_build (b := progCtx k rt T σ m) B)).hole) (b0 := ⟨m, Host.addrOf k⟩)
+        obtain ⟨σ1, _, _, ebl, kbl, cold, Th, pool, wp, sc, hran, hrun⟩ := execution_inCuts_causes_in hasAlloc_alloc (fun hu ↦ ((hN.pool hu).run (Nat.le_add_right _ 8) (pool_at_build (b := progCtx k rt T σ m) B) (B.df.up (Nat.le_add_right _ 8)).pool).hole) (b0 := ⟨m, Host.addrOf k⟩)
           K L E B hv (runsProg_of_serial hv hM hser hex Rp hparts hP.1 (hC _ _ _)) A e1 e2
         obtain ⟨he, rfl⟩ := Prod.mk.inj ((hC _ _ _).symm.trans hran)
         obtain rfl := Except.ok.inj he
