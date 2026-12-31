@@ -6,6 +6,7 @@ public import ProverAsm.Bus.X64.Kit
 public import ProverAsm.Bus.X64.LayoutTables.Term.Alloc
 public import ProverAsm.Commit.X64.RunLayers.Layout
 public import ProverAsm.Commit.X64.Twiddle
+public import ProverAsm.Commit.X64.RegionsRo
 
 /-!
 # `rows` of a codeword that holds words: the entry and the regions of the cuts
@@ -153,7 +154,8 @@ theorem WordsPre.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {l
     obtain ⟨-, ⟨_, -, -, h40, -⟩, -⟩ := hntt
     simpa only [off, addr_add] using h40
   obtain ⟨rs, hrs, hsub⟩ := objs_regions (msgLen := msg.length) (ps := ps) (N := N) (ev := ev) (tb := tb) hbuf
-  rw [hrs, List.cons_append] at hreg
+  replace hreg := hreg.regions
+  rw [hrs] at hreg
   obtain ⟨hreg1, hreg2⟩ := hreg
   have hres1 := (List.pairwise_cons.mp hreg2).1
   have hapart : ∀ r ∈ objs ps xs.length w m0,
@@ -161,7 +163,7 @@ theorem WordsPre.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {l
     refine hreg1 r ?_
     rcases List.mem_cons.mp hr with rfl | hr
     · exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (List.mem_append_left _ (hsub r hr))
+    · exact List.mem_cons_of_mem _ (hsub r hr)
   have hwords : Mapped m0.dmem w (8 * xs.length) := fun i hi => by
     rw [hks.2 i (by rw [Twiddle.length_flatMap_toBytes]; exact hi)]
     rfl
@@ -177,7 +179,7 @@ theorem WordsPre.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {l
   exact {
     rtPre := hrt, df := hdf, dim := hdim, cwN := hN, cwn := hn, cwPtr := h56, cwLen := h64, words := hks
     cnt := ⟨harg, hcnt⟩, pos := hpos, lt := hlt, n0 := hn0, ps0 := hps0, mapped := hmapped
-    apart := hapart, res := fun r hr => hres1 r (List.mem_append_left _ (hsub r hr)), arg := hm.arg, size := hsize }
+    apart := hapart, res := fun r hr => hres1 r (hsub r hr), arg := hm.arg, size := hsize }
 
 /-- **The facts of the arm for a codeword kept whole.** -/
 theorem Whole.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {lane : Nat → Array K} {msg : List K}

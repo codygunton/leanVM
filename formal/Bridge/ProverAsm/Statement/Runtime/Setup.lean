@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import Bridge.ProverAsm.Statement.Runtime.SetupEnds
 
 /-!
 # The setups of `TOPOLOGY` and of the pool
@@ -522,9 +523,10 @@ worker's thread has its block of thread-local storage with its `SCRATCH` (at `@D
 the C library copies `.tdata` into a thread's block when it creates the thread). The blocks it adds to the live ones
 come from the runtime (`NewFromRt`), so none holds a byte of the dispatcher's thread-local storage.
 
-Or it stops (`SpecOrStop`): the pool's allocations can fail (`Vec::with_capacity` of `T` workers
-goes to `handle_alloc_error`), and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
-memory, a large `T` ends in `capacity_overflow` and nothing keeps `POOL` from being reset. For the same reason the facts about
+Or it comes to one of six named ends (`PoolInitEnd`), for the setup entered at this call: a failed allocation; no thread was made; an error for a thread's
+attributes; no thread id left; a new thread that could not make or set its key; or too many threads in `TOPOLOGY`. The end is the point where the code has seen it.
+What follows is not stated here; by reading, none of them returns to the caller. The postcondition asks for `POOL`'s bytes, and since `TOPOLOGY` and `POOL` are the program's, not the runtime's
+memory, nothing keeps `POOL` from being reset. For the same reason the facts about
 `POOL` are hypotheses: data memory that does not wrap around, off the scratch stack and the return
 address, apart from the GOT slots; and, no pool worker yet (`σ.tls i = 0`), with two threads or more `__cxa_thread_atexit_impl` linked (`CxaThreadAtexitLinked`: else std lists
 `SPAWN_HOOKS`' destructor in a thread-local of the dispatcher that is not in `spawnStatics`), `off` the
@@ -535,8 +537,8 @@ address, apart from the GOT slots; and, no pool worker yet (`σ.tls i = 0`), wit
 `TOPOLOGY` and `GLOBAL_PANIC_COUNT` off what it writes (`PoolInitSep`), the direction flag clear and RSP `8` modulo `16`. That the runtime owns none of these statics after the setup, so that a dispatch can ask it
 (`WorkerMem`), follows: `NoGift`. -/
 def PoolInitSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : Prop :=
-  ∀ σ T, SpecOrStop (Kraken.label! poolInitLabel)
-    (fun m ↦ RtPre rt S σ m ∧ σ.tls 0 = tb ∧ (∀ i, 0 < i → σ.tls i = 0) ∧
+  ∀ σ T m,
+    (RtPre rt S σ m ∧ σ.tls 0 = tb ∧ (∀ i, 0 < i → σ.tls i = 0) ∧
       (∀ q, InRange (tb + addrOf workerIdDtpoffLabel) 8 q → (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ∀ l ∈ startStatics, ¬ InRange (addrOf l.1) l.2 q) ∧
       TopologyAt T m.dmem ∧ T < 2 ^ 64 ∧ PoolUninit m.dmem ∧ NoPanic m.dmem ∧ PoolInitSep S σ m ∧
       OnceVtable S σ poolOnceVtableLabel poolOnceClosureLabel (addrOf poolLabel + 8#64) m ∧
@@ -547,8 +549,8 @@ def PoolInitSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : 
         InRange (addrOf topologyLabel) 24 p ∨ InRange (addrOf globalPanicCountLabel) 8 p ∨
           InRange (addrOf poolOnceVtableLabel + 32#64) 8 p) m ∧
         SpawnHooksIndex S σ (σ.tls 0) m ∧ PoolSlots S σ (σ.tls 0) m ∧ PoolImage S σ (σ.tls 0) m ∧ WorkerImage S σ (σ.tls 0) m) ∧
-      OnceErrnoSlot S m ∧ Apart (addrOf poolLabel) 16 (gotAddr "__errno_location") 8 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8)
-    (fun m m' ↦ ∃ σ' p wp, RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ'
+      OnceErrnoSlot S m ∧ Apart (addrOf poolLabel) 16 (gotAddr "__errno_location") 8 ∧ m.df = false ∧ (rspOf m).toNat % 16 = 8) →
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ (fun m' ↦ ∃ σ' p wp, RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ'
         (fun p ↦ InRange (addrOf poolLabel) 16 p ∨ (2 ≤ T ∧ InStatics (spawnStatics (σ.tls 0)) p)) m m' ∧
       σ'.tls 0 = σ.tls 0 ∧
       NoGift σ σ' m ∧ KeepsLive σ σ' ∧ PoolAt p wp T m'.dmem ∧ p.toNat % 128 = 0 ∧
@@ -557,7 +559,8 @@ def PoolInitSpec [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : 
         (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
       PoolLive σ' p wp T m'.dmem ∧ WorkersFresh S σ σ' p wp T σ'.tls off m m' ∧
       (StartApart σ' T σ'.tls ∧ ∀ i, 0 < i → i < T → σ'.tls i ≠ 0) ∧ HoleKept m m' ∧
-      NewFromRt σ σ' m)
+      NewFromRt σ σ' m) st.data) ∨
+      PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st) ⟨m, Kraken.label! poolInitLabel⟩
 
 end
 

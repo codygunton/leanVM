@@ -109,16 +109,16 @@ theorem Extends.lift (e : Extends h h') {Q : MachineState → Prop} {s : Machine
     · rw [hd] at hs
       exact ih s hs
 
-/-- **The premise on the library's calls passes to a host with more code.** -/
-theorem Extends.libDf (e : Extends h h') {rt : Runtime} {S off : Nat} {tb : BitVec 64} (l : @LibDf h rt S tb off) :
-    @LibDf h' rt S tb off := by
-  obtain ⟨b, t, p⟩ := l
+/-- **The premise on the library's calls passes to a host with more code**, where the setup of `POOL` ends only at the function for a failed allocation. -/
+theorem Extends.libDf (e : Extends h h') {rt : Runtime} {S off : Nat} {tb : BitVec 64} (b : @BcmpSpecDf h S)
+    (t : @Topo.TopologyInitDfIn h (@AtStop (@instLabelsOfHost h)) rt S tb)
+    (p : @PoolInitIn h (fun st ↦ st.pc = @Kraken.label! (@instLabelsOfHost h) handleAllocErrorLabel) rt S tb off) : @LibDf h' rt S tb off := by
   unfold BcmpSpecDf at b
   unfold Topo.TopologyInitDfIn SpecOrStopIn at t
   unfold PoolInitIn at p
   rw [← e.labels] at b t p
   exact @LibDf.mk h' _ _ _ _ (fun m hm ↦ e.lift (b m hm)) (fun σ m hm ↦ e.lift (t σ m hm))
-    fun σ T m hm ↦ e.lift (p σ T m hm)
+    fun σ T m hm ↦ (e.lift (p σ T m hm)).mono fun _ hx ↦ hx.imp_right fun ha ↦ @PoolInitEnd.alloc h' _ _ (.inl ha)
 
 end
 
@@ -249,7 +249,8 @@ attribute [local instance] host in
 /-- **It meets the premise on the library's calls**, for each runtime stack. -/
 theorem stdHost_libDf {B S : Nat} {tb : BitVec 64} : @LibDf stdHost (wrt B) S tb 0 := by
   obtain ⟨_, hp⟩ := host_libc
-  exact stdHost_extends.libDf (.of_kept host_dfKept (bcmp_spec hp) (topologyInit_spec hp) (poolInit_spec hp))
+  exact stdHost_extends.libDf (.of_kept host_dfKept (bcmp_spec hp)) (.of_kept host_dfKept (topologyInit_spec hp)) fun σ T m hm ↦
+    (Eventually.dfKept host_dfKept (poolInit_alloc hp σ T m hm)).mono fun _ h ↦ h.1.imp_left fun h1 ↦ ⟨h1.1, h1.2.1, h1.2.2, h.2.trans hm.df⟩
 
 /-! ## `DfKept` fails -/
 

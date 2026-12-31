@@ -95,7 +95,7 @@ theorem claimImage_of_inv (h : CommitPre rt S σ0 T pool wp cell sc proveCommitL
   have htabA : ∀ t ∈ absorbTables, ∀ q, InRange (Kraken.label! t.1).toBitVec t.2.length q → q ∈ readAddrs m0 :=
     fun t ht q hq => mem_readAddrs (r := ((Kraken.label! t.1).toBitVec, t.2.length))
       (List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)) hq
-  obtain ⟨-, -, -, -, -, -, -, -, hvt0, hrc, -, -, -, -, -, -, ⟨hreg, -⟩, -, -, hap, -⟩ := id h
+  obtain ⟨-, -, -, -, -, -, -, -, hvt0, hrc, -, -, -, -, -, -, -, -, -, hap, -⟩ := id h
   -- the tables: the round constants from `CommitPre`, the others from `ReadImage`
   have htab : ∀ t ∈ absorbTables, (BytesAt m0.dmem (Kraken.label! t.1).toBitVec t.2 ∧
       (Kraken.label! t.1).toBitVec.toNat % ProverAsm.Statement.tableAlign t.1 = 0) ∧
@@ -110,7 +110,7 @@ theorem claimImage_of_inv (h : CommitPre rt S σ0 T pool wp cell sc proveCommitL
       refine ⟨⟨hrc, ?_⟩, ?_, fun q hq he => ?_⟩
       · rw [show ProverAsm.Statement.tableAlign ProverAsm.Statement.Keccak.rcLabel = 1 by decide, Nat.mod_one]
       · show NoWrap _ ProverAsm.Statement.Keccak.rcBytes.length
-        rw [rcBytes_length]; exact (hreg _ hm).1.1
+        rw [rcBytes_length]; exact (h.regionEntry hm).1.1
       · have hq : InRange _ ProverAsm.Statement.Keccak.rcBytes.length q := hq
         rw [rcBytes_length] at hq
         exact hap q (slot_loc h (o' := 296) (n' := 8) (by decide) le_rfl le_rfl (by decide) (by decide) he) ⟨_, hm, hq⟩

@@ -1,5 +1,7 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.WholePath
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.PoolAtCallNamed
 public import ProverX64V3Clmul.Shim.PoolEntry.Rest
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
@@ -10,7 +12,7 @@ import ProverAsm.Heavy
 
 - **`p05_program`** (a Rust caller's call of `cpu::prove`) and **`p05_prove`** (Prove's C entry): `P05Rest`, and the two clauses at the build's start that the given execution `r` reaches (`PoolBuildAt`).
 
-**Each stop is a stop entry (`AtStop`)**: the ends of the setups are `AtStop` here, so no state of a setup's own entry stands for its stop (`PoolBuildEnds.stopEntry`, `listedStop_entry`, `layoutStop_entry`).
+**Each stop is a stop entry (`AtStop`) or a named end of `POOL`'s setup**: the ends of the setups are those of the trusted contracts here, so no state of a setup's own entry stands for its stop (`PoolBuildEnds.stopEntry`, `listedStop_entry`, `layoutStop_entry`).
 
 **`PoolBuildAt`** at 118: from this state each run goes to 2656 or to a stop, and each of the six fills is called and returns (`PoolStartAt`); and what `r` itself does, in its order, up to 2656 or to its first stop (`PoolSetupStartAt`). With no pool at 118 and two threads or more, the build gives a pool that is ready and placed at 2656, not one `DispatchRt` from the start.
 
@@ -36,10 +38,10 @@ open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt)
 
 @[expose] public section
 
-/-- **The two clauses at the build's start of `r`, its place `z` at 118**: for each run from there (`PoolStartAt`), and for `r` itself up to its first stop, a stop entry (`PoolSetupStartAt`). -/
+/-- **The two clauses at the build's start of `r`, its place `z` at 118**: for each run from there (`PoolStartAt`), and for `r` itself up to its first stop, a stop entry or a named end of `POOL`'s setup (`PoolSetupStartAt`). -/
 def PoolBuildAt [Host] (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (ke : Nat) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (z : Nat)
     (σ : RtState) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (M : BitVec 64 → Prop) : Prop :=
-  PoolStartAt r b ke tb off x z σ pi hold a M ∧ PoolSetupStartAt AtStop r b ke tb off x z σ pi hold a M
+  PoolStartAt r b ke tb off x z σ pi hold a M ∧ PoolSetupStartAt (PoolStops b tb off) r b ke tb off x z σ pi hold a M
 
 end
 
@@ -47,14 +49,14 @@ public section
 
 variable [Host] {r : Nat → MachineState} {x : ProverAsm.Statement.Input} {tb : BitVec 64} {off Sw S Sc kp ke : Nat} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- The trusted contracts let a setup stop at any stop entry. -/
-theorem setupsEnd_entry {rt : Runtime} : SetupsEnd (OrOff AtStop r) (OrOff AtStop r) rt tb off where
+/-- **The ends that the trusted contracts give the setups**: `TOPOLOGY`'s at any stop entry, `POOL`'s at one of its named ends. -/
+theorem setupsEnd_entry {rt : Runtime} {s0 : MachineState} : SetupsEnd (OrOff AtStop r) (OrOff (ProverX64V3Clmul.DispKit.PoolStopFrom tb off s0) r) rt tb off where
   topo _ _ _ h σ m hm := (h σ m hm).mono fun _ h ↦ h.imp_right .inl
-  pool _ _ h σ T m hm := (h σ T m hm).mono fun _ h ↦ h.imp_right .inl
+  pool _ _ h σ T m hm := (h.from σ T m hm).mono fun _ h ↦ h.imp_right .inl
 
-/-- **A listed stop is a stop entry**, where the setups' ends are. -/
-theorem listedStop_entry {b : ProverX64V3Clmul.Shim.Ctx} {st : MachineState} (h : ListedStop AtStop AtStop b tb off st) : AtStop st :=
-  h.elim (SegRun.Top.Prep.allocAbort_ok.1 st) (·.setupStop.1)
+/-- **A listed stop is a stop entry or a named end of `POOL`'s setup**, where the setups' ends are. -/
+theorem listedStop_entry {b : ProverX64V3Clmul.Shim.Ctx} {st : MachineState} (h : ListedStop AtStop (PoolStops b tb off) b tb off st) : StopFrom b tb off st :=
+  h.elim (fun h ↦ .inl (SegRun.Top.Prep.allocAbort_ok.1 st h)) ProverX64V3Clmul.DispKit.SetupStopOf.ends
 
 /-- **A stop in `layout_of` is a stop entry** too. -/
 theorem layoutStop_entry {rt : Runtime} {m : MachineData} {d z : Nat} (h : LayoutStop r rt S ke m d z) : AtStop (r z) :=
@@ -68,12 +70,12 @@ theorem startRefused_entry {b : ProverX64V3Clmul.Shim.Ctx} {V : Hrk.Seen} {eno :
   | fatal _ _ _ pc => exact ⟨Hrk.panicFmtLabel, by simp [stopEntries, Hrk.panicFmtLabel], pc⟩
   | device _ _ _ pc => exact ⟨Hrk.unwrapFailedLabel, by simp [stopEntries, Hrk.unwrapFailedLabel], pc⟩
 
-/-- **The build on `r` ends at 2656 with its fills and its pool, or at a stop entry.** -/
-theorem PoolBuildEnds.stopEntry {rt : Runtime} {Si k z : Nat} {σ : RtState} {a : BuildArgs} {m : MachineData} (h : PoolBuildEnds AtStop r rt S Si k σ tb off a m z) :
-    (∃ n, PoolWholeBy r rt S Si k σ tb off a m z n) ∨ ∃ n, z ≤ n ∧ AtStop (r n) := by
+/-- **The build on `r` ends at 2656 with its fills and its pool, or at a stop entry or a named end of `POOL`'s setup.** -/
+theorem PoolBuildEnds.stopEntry {b : ProverX64V3Clmul.Shim.Ctx} {rt : Runtime} {Si k z : Nat} {σ : RtState} {a : BuildArgs} {m : MachineData} (h : PoolBuildEnds (PoolStops b tb off) r rt S Si k σ tb off a m z) :
+    (∃ n, PoolWholeBy r rt S Si k σ tb off a m z n) ∨ ∃ n, z ≤ n ∧ StopFrom b tb off (r n) := by
   cases h with
   | built whole _ => exact .inl ⟨_, whole⟩
-  | stopped order stop _ _ => exact .inr ⟨_, order, buildStop_atStop stop⟩
+  | stopped order stop _ _ => exact .inr ⟨_, order, buildStop_stopFrom stop⟩
 
 /-- **P.05 for one given execution of a Rust caller's call of `cpu::prove`.** `T`: the stack below the call. The premises are for the second part only. -/
 theorem p05_program {rt : Runtime} {T : Nat} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {H : BitVec 64 → Prop} {m : MachineData}
@@ -92,7 +94,7 @@ theorem p05_program {rt : Runtime} {T : Nat} {σ : RtState} {program : ProverAsm
     -- `r` is one execution from `cpu::prove`'s entry.
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     (∀ S', Wave0.Runtime.P05Rest rt S' Sw tb (tb + addrOf workerIdDtpoffLabel) off) ∧
-      CallEnds r Block PagesOf AtStop AtStop AtStop (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolBuildAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
+      CallEnds r Block PagesOf AtStop (PoolStops (progCtx kp rt T σ m) tb off) AtStop (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolBuildAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
   ⟨fun _ ↦ Wave0.Runtime.p05Rest, (program_ends (Block := Block) hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 fun _ ↦ setupsEnd_entry).ends.start_mono fun _ _ _ _ _ _ h ↦
     ⟨h, h.setup (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_entry⟩⟩
 
@@ -116,7 +118,7 @@ theorem p05_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Prop} {cell
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     (∀ S', Wave0.Runtime.P05Rest b.rt S' Sw tb cell off) ∧
-      (PublicationEnds r Block PagesOf AtStop AtStop (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolBuildAt r b ke tb off x) x ∨
+      (PublicationEnds r Block PagesOf AtStop (PoolStops b tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolBuildAt r b ke tb off x) x ∨
         ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) := by
   obtain rfl := I.cellEq
   exact ⟨fun _ ↦ Wave0.Runtime.p05Rest, (publication_ends (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ setupsEnd_entry) hrep).imp_left fun h ↦ h.start_mono fun _ _ _ _ _ _ h ↦

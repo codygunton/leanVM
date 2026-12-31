@@ -193,7 +193,7 @@ theorem AllocGo.callee (hS : CallIn S R W m rest S' R' W' m')
     | tls h pc idx nw k =>
       exact .tls (hcall h) pc (fun q hq ↦ hS.rd q (idx q hq)) nw fun st' h1 h2 ↦
         go cs st' (hf1.back h.sub none h1 hf1.off) (k st' (h1.callee hS) h2)
-    | cxa h pc k => exact .cxa (hcall h) pc fun st' h1 ↦ go cs st' (hf1.back h.sub none h1 hf1.off) (k st' (h1.callee hS))
+    | cxa h pc dso k => exact .cxa (hcall h) pc dso fun st' h1 ↦ go cs st' (hf1.back h.sub none h1 hf1.off) (k st' (h1.callee hS))
     | malloc h pc pos k =>
       refine .malloc (hcall h) pc pos fun st' bs' h1 h2 ↦ ?_
       rcases h2 with ⟨h2, rfl⟩ | ⟨h2, h3, rfl⟩

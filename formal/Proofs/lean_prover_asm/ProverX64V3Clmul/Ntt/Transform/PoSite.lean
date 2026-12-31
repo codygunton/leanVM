@@ -388,12 +388,14 @@ theorem Pre.callee_ok (h : Pre c) {N : Nat} (hN : N + 624 ≤ c.S) {m : MachineD
     by rw [hsp, g4]; omega⟩
   exact ProverX64V3Clmul.Runtime.inRange_add (by omega) hi
 
-/-- `SharedApart` of the precondition, the source's record among its regions; the panic count does not wrap. -/
+/-- `SharedApart` of the precondition, the source's record among its regions, and none of the read-only ones where it has a byte; the panic count does not wrap. -/
 theorem Pre.sharedApart (h : Pre c) : NoWrap (addrOf globalPanicCountLabel) 8 ∧
-    ∃ rs, (reg c.m0 .r8, 32) ∈ rs ∧ SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc rs c.m0 := by
+    ∃ rs ro, (reg c.m0 .r8, 32) ∈ rs ∧ (∀ q, InRange (reg c.m0 .r8) 32 q → (reg c.m0 .r8, 32) ∉ ro) ∧
+      SharedApart c.σ c.S c.pool c.wp c.T c.cell c.sc rs c.m0 ro := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, hr8, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, hPF, -, hSA, -⟩ := h.pre
-  exact ⟨hPF.1.1, _, List.mem_append_left _ (by simp [TransformArgs.regions, hr8]), hSA⟩
+    -, -, -, hR, -, hPF, -, hSA, -⟩ := h.pre
+  have hm : (reg c.m0 .r8, 32) ∈ c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb := by simp [TransformArgs.regions, hr8]
+  exact ⟨hPF.1.1, _, _, List.mem_append_left _ hm, fun _ hq => hR.not_ro hm hq, hSA⟩
 
 /-- The `call` slot of a vtable of `transform` holds its trampoline. -/
 theorem Pre.slotAt (h : Pre c) {vtl : Label} (hm : (vtl, (transformVtables.lookup vtl).getD "") ∈ transformVtables) :
@@ -410,7 +412,7 @@ that dispatches. -/
 theorem Pre.entryAt (h : Pre c) {vtl : Label} (hm : (vtl, (transformVtables.lookup vtl).getD "") ∈ transformVtables)
     (hT : 2 ≤ c.T) (hs : c.PubShared it) (hv : c.VtOff it vtl) :
     ProverAsm.Runtime.EntryOk c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc [] (addrOf vtl) c.m0 := by
-  obtain ⟨-, rs, -, hSA⟩ := h.sharedApart
+  obtain ⟨-, rs, _, -, -, hSA⟩ := h.sharedApart
   refine ⟨h.pre.2.2.1, h.pre.2.2.2.1, SharedApart.of_sub hSA (fun _ hr => absurd hr List.not_mem_nil)
     fun _ hr => absurd hr List.not_mem_nil, hs.scr, fun _ ⟨_, hr, _⟩ => absurd hr List.not_mem_nil,
     fun _ _ _ ⟨_, hr, _⟩ => absurd hr List.not_mem_nil, fun q hq => ?_⟩
@@ -467,9 +469,9 @@ theorem Call.MemAt.callSince {g : Nat → BitVec 64} {d : MachineData} (h : c.Me
 theorem Call.MemAt.ro_same {g : Nat → BitVec 64} {d : MachineData} (h : c.MemAt Sc it g d) (hp : Pre c)
     (hSc : Sc + 624 ≤ c.S) (hs : c.PubShared it) (hT : 2 ≤ c.T) {q : BitVec 64} (hq : ThreadRo q) :
     d.dmem.get? q = c.m0.dmem.get? q := by
-  obtain ⟨-, rs, hsrc, hSA⟩ := hp.sharedApart
+  obtain ⟨-, rs, _, hsrc, hns, hSA⟩ := hp.sharedApart
   obtain ⟨h1, h2, -, -, h5⟩ := hSA.2.2.2.2.1 hT q hq
-  exact h.far_same hp hSc h1 h2 (fun hin => absurd (h5 _ hsrc hin) List.not_mem_nil)
+  exact h.far_same hp hSc h1 h2 (fun hin => absurd (h5 _ hsrc hin) (hns _ hin))
     (fun e => hs.itRo hT (by rw [← e]; exact hq)) ((hSA.2.2.2.2.2 hT).1 q (.inr hq))
 
 /-- **A cut's facts give a site of the pool's dispatch**, its registers and `IN_TASK`'s address given. -/

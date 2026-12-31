@@ -241,7 +241,11 @@ theorem Call.LateM.poolSite {X : PubSite} (h : c.LateM it σ ls m.dmem) (hX : X.
     (hr : X.regs0 c (reg m)) : PoolSite X c it ls σ m := by
   have hPR : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hp.pre.2.2.2.1
   have L := h.core
-  obtain ⟨rs, -, hwr, hsrc, -, -, -, -, hSA⟩ := hp.argRegions
+  obtain ⟨_, ts, -, hwr, hsrc, -, -, hR, -, hSA⟩ := hp.argRegions
+  have nw := fun {q} hx => hR.not_ro hwr (q := q) hx
+  have ns := fun {q} hx => hR.not_ro hsrc (q := q) hx
+  replace hwr := List.mem_append_left ts hwr
+  replace hsrc := List.mem_append_left ts hsrc
   refine ⟨hsp, hdf, hn, hi, hr, hT, L.rt, L.live, h.ready hp hsh hin,
     ⟨fun q hg hm => L.kept q (fun hx => hg (.inl hx)) hm, fun q hq => .inl (L.own q hq),
       fun i hi q hq => .inl (L.lines i hi q hq), L.threads,
@@ -251,7 +255,7 @@ theorem Call.LateM.poolSite {X : PubSite} (h : c.LateM it σ ls m.dmem) (hX : X.
   · obtain ⟨a1, a2, -, a4, a5⟩ := hSA.2.2.2.2.1 hT q hq
     obtain ⟨p1, p2⟩ := (hPR.2.2.2 hT).2.2 q hq
     exact L.mem q (hp.far_lateS a1 (not_gone a2 ((hSA.2.2.2.2.2 hT).1 q (.inr hq)) a4) a4
-      (fun hx => absurd (a5 _ hwr hx) List.not_mem_nil) (fun hx => absurd (a5 _ hsrc hx) List.not_mem_nil)
+      (fun hx => absurd (a5 _ hwr hx) (nw hx)) (fun hx => absurd (a5 _ hsrc hx) (ns hx))
       (fun e => hs.itRo hT (e ▸ hq)) fun hT => hp.quiet_late hT p1 p2)
   · obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hv hT q hq
     exact L.mem q (hp.far_lateS h2 (not_gone h1 (BarFix.mapped (hp.slotAt hX.vt).1.1 hq) h3) h3 (hvw q hq) h4 h5
@@ -336,7 +340,7 @@ theorem Call.OverAt.start (hk : NativeRustcX64.Placed AdditiveNttF64Transform.co
   obtain ⟨-, ⟨nwW, mpW⟩, -, -, -, nwT, -⟩ := hall
   have aFW : Apart c.fbase 632 (reg c.m0 .rdx) 33 := aFW
   have aFT : Apart c.fbase 632 (addrOf topologyLabel) 20 := aFT
-  obtain ⟨_, -, -, -, hrdx, hwin, -⟩ := hp.argRegions
+  obtain ⟨_, _, -, -, -, hrdx, hwin, -⟩ := hp.argRegions
   rw [hrdx] at aFW nwW mpW
   obtain ⟨w0, w8, -, w24, -, -, -, -⟩ := id hwin
   have hN63 : c.a.N ≤ 63 := by

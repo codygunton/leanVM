@@ -452,15 +452,15 @@ theorem libs_of_calls (C : Calls rt S Sr Ss Sd Si tb tlsOff) (hcpyM : MemcpySpec
     fillL := fL
     fillI := fI }
 
-/-- **Main's stop of the build gives the frozen one**: the setup's stop as `PoolStopIn` is a stop entry that runs from 118 and from the setup's
+/-- **Main's stop of the build gives the frozen one**: the setup's stop as `PoolStopIn` is a named end of the setup that runs from 118 and from the setup's
 entry reach. -/
-theorem buildStop_of {st : MachineState} (h : BuildStopOf AtStop rt k tb tlsOff m st) : BuildStop k m st :=
+theorem buildStop_of {st : MachineState} (h : BuildStopOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) rt k tb tlsOff m st) : BuildStop k m st :=
   h.imp_right fun ⟨h1, h2, _, _, hp⟩ ↦ let ⟨hs, m', r1, r2⟩ := PoolStopIn.run hp; ⟨h1, h2, hs, m', r1, r2⟩
 
 /-- The build's `ColdLibs` give `ColdLibsDf`: `POOL`'s setup returns with the flag clear, from `DfKept`. -/
 private theorem coldLibsDf_of {Sr Sd S2 Sm Si : Nat} (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff) :
     ProverAsm.Contract.Prove.EntryImage.ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff :=
-  { B with df := ProverX64V3Clmul.DispKit.PoolInitIn.of_spec B.df B.pool }
+  { B with df := ProverX64V3Clmul.DispKit.PoolInitEnds.of_spec B.df B.pool }
 
 /-- **The frozen P.09 at one entry**, from the run after 118 and the clauses that the frozen text does not give (`P09Gaps`). -/
 theorem p09_frozen_at (_hk : Placed Prove.CpuProveExecution.code k) (_hcodes : CodePlaced windowCode)

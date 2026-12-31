@@ -37,7 +37,7 @@ theorem caller_ends_together : ∃ (_ : Host) (rt : Runtime) (T Sw k cd : Nat) (
     -- `each_execution_from_caller`, `warm_execution_from_caller`, `set_execution_from_caller`
     (∃ n, Met e (@ProgramCallEnd callerShape _ Unit (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n) ∧
     (∃ n, Met e (@ProgramWarmEnd callerShape _ Unit (progCtx k rt T σ m) tb off cd H x program bl) n) ∧
-    (∃ n, Met e (@ProgramRunEnd callerShape _ true (fun _ ↦ False) (@AtStop instLabelsOfHost) Unit (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n) ∧
+    (∃ n, Met e (@ProgramRunEnd callerShape _ true (fun _ ↦ False) (ProverX64V3Clmul.Execute.ExecOnce.PoolStops (progCtx k rt T σ m) tb off) Unit (progCtx k rt T σ m) tb off cd (rt.budget + 5896) H x program bl) n) ∧
     -- `publication_own_caller`, `publication_own_caller_warm`
     @CallPublication callerShape _ e Unit PagesOf (TopoOwn e rt tb) (PoolOwn e rt tb off) (LayoutStop e rt (T - 3968) cd) k cd (progCtx k rt T σ m) tb off x σ program bl m 0 ∧
     @CallPublication callerShape _ e Unit PagesOf (fun _ ↦ False) (fun _ ↦ False) (LayoutStop e rt (T - 3968) cd) k cd (progCtx k rt T σ m) tb off x σ program bl m 0 ∧

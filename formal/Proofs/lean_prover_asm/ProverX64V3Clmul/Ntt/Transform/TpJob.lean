@@ -188,7 +188,7 @@ theorem Call.tcap_mapped {d : MachineData} (hp : Pre c) (hrl : ¬ ReadsLanes c.T
       NoWrap c.tcap.out (8 * c.tcap.outLen) ∧ NoWrap c.tcap.msg (8 * c.tcap.msgLen) ∧ c.tcap.out.toNat % 8 = 0 := by
   have hrows := hp.rows_full hrl
   obtain ⟨-, -, -, -, -, -, -, -, -, -, _, _, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hks, -⟩ := hp.pre
-  obtain ⟨ev, tb, -, -, ⟨-, -, -, -, -, hnw, hal, hmw⟩, -, -, -, -, -, -, -, -, -, -, -, -, ⟨hall, -⟩, -⟩ := hp.args
+  obtain ⟨ev, tb, -, -, ⟨-, -, -, -, -, hnw, hal, hmw⟩, -, -, -, -, -, -, -, -, -, -, -, -, hR, -⟩ := hp.args
   have mw : (c.a.w, 8 * (c.a.windowRows * c.a.numNtts)) ∈
       c.a.regions (reg c.m0 .rdi) (reg c.m0 .rsi) ev tb ++ tableRegions transformTables :=
     List.mem_append_left _ (by simp [TransformArgs.regions])
@@ -202,8 +202,8 @@ theorem Call.tcap_mapped {d : MachineData} (hp : Pre c) (hrl : ¬ ReadsLanes c.T
     exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _))
   refine ⟨fun i hi => ?_, fun i hi => ?_, Nat.le_trans (Nat.add_le_add_left hle _) hnw, hks.1, hal⟩
   · have hi' := Nat.lt_of_lt_of_le hi hle
-    exact hk _ ((hall _ mw).2.1 i hi') (hmw i hi')
-  · refine hk _ ((hall _ mm).2.1 i hi) ?_
+    exact hk _ ((hR.entry mw).2.1 i hi') (hmw i hi')
+  · refine hk _ ((hR.entry mm).2.1 i hi) ?_
     have hl : i < (c.a.msg.flatMap LeanVM.Parameters.K.toBytes).length := by
       rw [ProverAsm.Contract.Commit.length_flatMap_toBytes]
       exact hi
