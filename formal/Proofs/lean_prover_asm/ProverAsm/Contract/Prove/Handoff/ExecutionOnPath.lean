@@ -161,7 +161,7 @@ theorem build_onPath_ends_in {μ : ChainKind} {rt : Runtime} {S Sr Sd S2 Sm Si k
 /-- `build_onPath_ends_in` for some path (`Can`). -/
 theorem build_onPath_ends {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {M : BitVec 64 → Prop} {Ep : MachineState → Prop} (hE : PoolUninit m.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
-    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff) (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m)
+    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff) (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m)
     (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem) (hS : MemSafe proveImageAll σ M) :
     Can b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ BuildOnOf Ep rt S Si k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) :=
   build_onPath_ends_in (μ := .path) hE K F B hpow R hR hS
@@ -169,10 +169,10 @@ theorem build_onPath_ends {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtStat
 /-- **The build from its start at 118 on one path.** -/
 theorem build_onPath_in {μ : ChainKind} {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {M : BitVec 64 → Prop} (K : RunCode k)
-    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff) (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m)
+    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff) (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m)
     (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem) (hS : MemSafe proveImageAll σ M) :
     CanIn μ b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ BuildOn rt S Si k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) :=
-  build_onPath_ends_in (fun _ _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole B.pool)) K F B hpow R hR hS
+  build_onPath_ends_in (fun _ _ ↦ B.df.hole _) K F B hpow R hR hS
 
 /-- `build_onPath_in` for some path (`Can`). -/
 theorem build_onPath {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
