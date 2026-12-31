@@ -29,6 +29,7 @@ class Image:
         s.symtab, dyn = syms(2), syms(11)
         s.relas = [(o, i >> 32, i & 0xffffffff, a) for h in sh if h['type'] == 4 for o, i, a in (u('QQQ', h['off'] + 24 * k) for k in range(h['size'] // 24))]
         s.slots = [(dyn[y][0], o) for o, y, t, _ in s.relas if t in (6, 7)]
+        s.objects = {n for n, i, _, _, _ in dyn if i & 15 == 1}   # imports of data, as `stderr`: no function is bound
     def symbol(s, name):
         at = {v for n, _, x, v, _ in s.symtab if n == name and x}
         if len(at) != 1: die(f'{len(at)} symbols {name}')

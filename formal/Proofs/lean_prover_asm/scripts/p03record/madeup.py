@@ -20,11 +20,12 @@ for p in img.loads:
 maps += [[down(FS) - 4096, 8192, 0, 0, True, True, False, False], [LIB + 4096, 0x100000, 2, 4096, True, False, True, False], [STACK - 0x21000, 0x21000, 0, 0, True, True, False, False]]
 words = {o: (BASE + x) % 2**64 for o, y, t, x in img.relas if t == 8}; binds = []
 for name, o in img.slots:
+    if name in img.objects: words[o] = LIB + 0x200000; continue
     t = next((b[2] for b in binds if b[0] == name), 4096 + 16 * len(binds)); words[o] = LIB + t
     if not any(b[0] == name for b in binds): binds.append([name, 0, t])
 t = img.tls; block = img.raw[t['off']:t['off'] + t['filesz']].ljust(img.tls_size, b'\0') + FS.to_bytes(8, 'little'); site = img.call_sites(at)[0]
 n = dict(threads=1, base=BASE, backing=1, maps=maps, words=sorted(words.items()), libs=[[2, LIB, [(4096, 0x100000)]]], binds=binds, fs=FS, below=img.tls_size, block=block.hex(),
     pc=BASE + at, rsp=STACK - 0x108, ret=BASE + site + 5, df=False)
 o = os.path.dirname(os.path.dirname(H)) + '/ProverAsm/P03Rec'; os.makedirs(o, exist_ok=True)
-open(o + '/MadeUp.lean', 'w').write(prover_module(n, img, 'prove', 'ProverAsm.P03.MadeUp', 'madeUp', '**a made-up recording, of no process** (`madeup.py`)', True))
+open(o + '/MadeUp.lean', 'w').write(prover_module(n, img, 'ProverAsm.P03.MadeUp', 'madeUp', '**a made-up recording, of no process** (`madeup.py`)'))
 print(f'{len(words)} words, {len(maps)} mappings, {len(binds)} imports, call at {site:#x}')

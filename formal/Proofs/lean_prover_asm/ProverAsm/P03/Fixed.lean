@@ -7,12 +7,13 @@ import ProverAsm.Heavy
 /-!
 # `P03Fixed`: a process at an entry has loaded the program of `P02Fixed`
 
-`P03C` (`Text.lean`) with `P02Fixed` in the place of the clause of P.02, on one layout and one pair of call sites.
+**One fact here has no proof: `Shows`, that the process was as the recording says** (`Record.lean`). A program stopped the process and read it; Lean sees only what the program wrote. All else is proved from the recording and the file.
 
-**What it does not say.** It speaks of one moment, the first instruction of the entry: nothing of the return, which the text fixed first had. It does not say that the process's run is the model's run, nor that the installed C library meets
-its contracts.
+`P03Fixed` is `P03C` (`Text.lean`) with `P02Fixed` in the place of the clause of P.02, on one layout and one pair of call sites.
 
-**Examples.** For the linked test file the clauses follow from a recording that passes the tests, and from `Shows`, that the process was as the recording says (`FixedCert.lean`). No Lean term is a process with `Shows`.
+**What it does not say.** It speaks of one moment, the first instruction of the entry: nothing of the return, which the text fixed first had. It does not say that the process's run is the model's run, nor that the installed C library meets its contracts.
+
+**Example.** For the linked test file and one recorded process: `Deployment.P03.Target.p03_holds`, in the generated module `ProverAsm/P03Rec/Recording.lean`, under `Shows`. No Lean term is a process with `Shows`.
 -/
 
 namespace ProverAsm.P03

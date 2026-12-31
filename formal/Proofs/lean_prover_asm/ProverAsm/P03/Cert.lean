@@ -63,10 +63,10 @@ theorem fileCert : FileCert file S.C S.ph lk fs ts Xs where
   tables := tables_ok
   aligned := aligned_ok
 
-/-- The layout with the sections `lib` of a model library in a gap of it. -/
-theorem layout_lib {S' A' : KTree} {lib : List (FlatSec Instr ConstExpr)} {lo hi : Nat} (h : gapOk S A S' A' lib 282781 lo hi = true) :
+/-- The layout with the sections `lib` of a model library in a gap of it. `n` is the number of the layout's directives. -/
+theorem layout_lib : ∃ n, ∀ {S' A' : KTree} {lib : List (FlatSec Instr ConstExpr)} {lo hi : Nat}, gapOk S A S' A' lib n lo hi = true →
     (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true :=
-  structural_gap _root_.Cert.whole.1 _root_.Cert.whole.2 h
+  ⟨_, fun h ↦ structural_gap _root_.Cert.whole.1 _root_.Cert.whole.2 h⟩
 
 /-- **A recorded process has loaded the linked test file.** `hb`: the bytes `bs` are those of the certificate's tree. `hr`: the tests of the recording, by
 evaluation. `hs`: the process was as the recording says. -/

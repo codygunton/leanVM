@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""record.py --elf FILE --entry SYMBOL --out DIR [--stdin FILE] [--prover {prove,execute}] [-- ARG...]: a process at the first instruction of SYMBOL.
+"""record.py --elf FILE --entry SYMBOL --out DIR [--stdin FILE] [-- ARG...]: a process at the first instruction of SYMBOL.
 
 Runs FILE with the arguments ARG, stops the main thread before the first instruction of SYMBOL runs for the first time, and reads: the registers with
 the FS base, all mappings, the bytes of the image's segments, the thread's block and the word at RSP. Then it ends the process. x86-64 Linux, a
 position-independent executable that binds at once; standard library only. The stop is a hardware breakpoint, so no byte of the process is changed.
-The program runs with an empty environment and without address randomisation, so a second recording on the same machine is the same.
+The program runs with an empty environment and without address randomisation.
 
-In DIR: `maps.txt`, `regs.json`, `image.bin` (the image's memory from its base), `block.bin`, `recording.json` (all numbers of the Lean `Rec`), and with
-`--prover` the module `Recording.lean`: the recording as a literal, the eleven tests of `ProverAsm.P03.RecOk`, each evaluated by the kernel, and `P03C`
-from them. DIR is output, never committed.
+DIR must not be there. In it: `raw.json`, `image.bin` (the image's memory from its base), `block.bin`. DIR is output, never committed. `generate.py` writes the Lean module from it.
 
 What the script itself compares, since no literal repeats it: that the mapped file is FILE (device and inode), and that the code of each library in
 memory is its file's. It stops with an error if one differs. All else it only copies: the tests are Lean's."""
@@ -116,7 +114,7 @@ def numbers(raw, img):
             if im[k:k + 8] != img.start[k:k + 8]: words[k] = int.from_bytes(im[k:k + 8], 'little')
     for name, at in img.slots:
         v = words[at] = int.from_bytes(im[at:at + 8], 'little')
-        if v == 0: continue
+        if v == 0 or name in img.objects: continue
         hit = [(i, v - l['base']) for i, l in enumerate(raw['libs']) for a, n in l['exec'] if a <= v - l['base'] < a + n]
         if len(hit) != 1: die(f'the slot of {name} holds {v:#x}, which is not in the code of one library')
         if binds.setdefault(name, hit[0]) != hit[0]: die(f'two slots of {name} differ')
@@ -126,16 +124,26 @@ def numbers(raw, img):
         libs=[[l['backing'], l['base'], l['exec']] for l in raw['libs']], binds=[[n, *b] for n, b in binds.items()], fs=g['fs_base'], below=raw['below'],
         block=raw['block'].hex(), pc=g['rip'], rsp=g['rsp'], ret=raw['ret'], df=bool(g['eflags'] >> 10 & 1))
 
+PARTS = ['raw.json', 'image.bin', 'block.bin']
+
+def save(raw, img, entry, out):
+    """All that was read goes to files before anything is computed from it."""
+    os.makedirs(out); d = {k: v for k, v in raw.items() if k not in ('image', 'block')}; d['ids'] = [[*k, v] for k, v in raw['ids'].items()]
+    open(f'{out}/image.bin', 'wb').write(raw['image']); open(f'{out}/block.bin', 'wb').write(raw['block'])
+    json.dump(dict(elf_sha256=hashlib.sha256(img.raw).hexdigest(), entry=entry, raw=d), open(f'{out}/raw.json', 'w'), indent=1)
+
+def load(out, img):
+    d = json.load(open(f'{out}/raw.json'))
+    if d['elf_sha256'] != hashlib.sha256(img.raw).hexdigest(): die('the record is of another file')
+    raw = d['raw']; raw['ids'] = {(a, b): n for a, b, n in raw['ids']}; raw['image'], raw['block'] = (open(f'{out}/{x}.bin', 'rb').read() for x in ('image', 'block')); return raw
+
+def digest(out): return hashlib.sha256(b''.join(hashlib.sha256(open(f'{out}/{x}', 'rb').read()).digest() for x in PARTS)).hexdigest()
+
 if __name__ == '__main__':
-    from literal import prover_module
     ap = argparse.ArgumentParser(); ap.add_argument('--elf', required=True); ap.add_argument('--entry', required=True); ap.add_argument('--out', required=True)
-    ap.add_argument('--stdin'); ap.add_argument('--prover', choices=['prove', 'execute']); ap.add_argument('args', nargs='*')
+    ap.add_argument('--stdin'); ap.add_argument('args', nargs='*')
     a = ap.parse_args(); elf = os.path.realpath(a.elf); img = Image(open(elf, 'rb').read(), True)
-    os.makedirs(a.out, exist_ok=True); raw = record([a.elf, *a.args], elf, img, img.symbol(a.entry), a.stdin)
-    def put(f, x): open(f'{a.out}/{f}', 'wb' if isinstance(x, bytes) else 'w').write(x)
-    put('maps.txt', ''.join(f'{m["start"]:x}-{m["end"]:x} {m["perm"]} {m["off"]:x} {m["dev"]} {m["ino"]} {m["path"]}\n' for m in raw['maps']))
-    put('regs.json', json.dumps({k: hex(v) for k, v in raw['regs'].items()}, indent=1)); put('image.bin', raw['image']); put('block.bin', raw['block'])
-    n = numbers(raw, img)
-    put('recording.json', json.dumps(dict(elf_sha256=hashlib.sha256(img.raw).hexdigest(), entry=a.entry, libraries=raw['libs'], numbers=n), indent=1))
-    if a.prover: put('Recording.lean', prover_module(n, img, a.prover))
+    if os.path.exists(a.out): die(f'{a.out} is there already')
+    save(record([a.elf, *a.args], elf, img, img.symbol(a.entry), a.stdin), img, a.entry, a.out); print(f'sha256 {digest(a.out)}')
+    n = numbers(load(a.out, img), img)
     print(f'{a.entry}: base {n["base"]:#x}, {len(n["maps"])} mappings, {len(n["words"])} words, {len(n["binds"])} imports, {n["threads"]} thread(s)')
