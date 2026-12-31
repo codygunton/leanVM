@@ -36,5 +36,5 @@ One JSON object a line, `{"id", "sym", "directive" or "off", "nth", "after", "sa
   label, an alignment with no padding left out; the linker's thread-local pair has two.
 - `tables`: `[{label, vaddr, bytes}]`, read-only data, `bytes` as hexadecimal text in the order of memory, cut where the next table starts. The bytes are the file's.
 - `objects`: `[{vaddr, len, labels: [{label, off}]}]`, statics and relocated tables.
-- `got`: `[{sym, vaddr}]`, the slots. `tls_index`: `[label]`. `labels`: `[{label, vaddr}]`, the other names (`…@PLT`, `…@GOTPCREL`, functions outside the two lists).
+- `got`: `[{sym, vaddr}]`, the slots. `tls_index`: `[label]`, the `…@TLSLD` operands of accesses that the linker relaxed: they have no place in the file, and the layout's address `0`. `labels`: `[{label, vaddr}]`, the other names (`…@PLT`, `…@GOTPCREL`, functions outside the two lists).
   `dtpoff`: `[{label, off}]`, the operand of `label@DTPOFF`, modulo 2^64; the variable is at `fs_base + off`.

@@ -36,7 +36,7 @@ def codeAt (sym id : String) : Premise :=
       | none => (.notChecked "not a pinned function of the image", "")
       | some fn =>
         let tab := c.rcd.labelMap
-        (codeVerdict c.rcd s (fun l ↦ tab.get? l) fn, "") }
+        codeVerdict c.rcd s (fun l ↦ tab.get? l) fn }
 
 /-- `∃ k, Placed code k` on the record's host. -/
 def placedPremise (name : String) (code : List Directive) : Premise :=
@@ -50,7 +50,7 @@ def placedAt (name id : String) (code : List Directive) : Premise :=
     | _ => ""
   { name, stops := [id], check := fun c ↦
       match (placedPremise name code).check c with
-      | (.holds, g) => (((codeAt sym id).check c).1, g)
+      | (.holds, g) => let (v, t) := (codeAt sym id).check c; (v, if t.isEmpty then g else s!"{g}; {t}")
       | r => r }
 
 /-- **The row of a call of `l` through its GOT slot**: `code` is the function `sym` of the call, at its directive `d`; `pre e` has the premises on the state `a` at the entry `e` of `l`. -/
