@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.LaneA
 public import ProverX64V3Clmul.Execute.ExecOnce.Disp
+public import ProverX64V3Clmul.Runtime.RealRun.Pool
 
 /-!
 # C12.10 and C12.13 on a record: a pooled site's dispatch head and its join, at `execute_once`'s site
