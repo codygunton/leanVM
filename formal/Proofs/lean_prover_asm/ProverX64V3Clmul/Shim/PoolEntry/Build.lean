@@ -21,12 +21,13 @@ import ProverAsm.Heavy
   `ProgressLacks`;
 - `progressLacks_of_run`: the build's start in a call of the prover has it;
 - **`no_frozen_entry`**: with no pool and two threads or more, no state has the precondition of `P05BuildProgress`. So it says nothing of the build that sets the pool up;
-- **`p05_iff`**: `P05` holds exactly if its clauses on the table fills and on the build's progress do. **`p05_of`**: so it follows from `FillGap` and `ProgressLacks` at their entries.
+- **`p05_iff`**: `P05` holds exactly if its clauses on the table fills and on the build's progress do.
 
 **Why `P05BuildProgress` is not proved as it is written.** Its precondition does not give `ProgressLacks`. Two clauses can be seen without a machine: the bounds on the stacks allow `Sw < S + 2728`
 (`Progress.sizes_not_enough`), and the clauses on the layout's values allow a table with the height `64` and no placed column (`Progress.bareLayout_shape`), where the walk of the fills
 has no bound on the height. The other four are two contracts that say what the sort and the padding leave alone, and two functions that the text does not ask to be placed. This is no proof
-that the text is false.
+that the text is false. A state shows the second (`build_pre_lacks`, `ProverAsm/Witness/BuildLacks.lean`): it has the build's precondition and the pool's placement, and a table with no placed column. **`hLack_false`**: on a host with such a state the premise of
+`p05_buildProgress_of` is false. That state's labels are a table of addresses with no code, so no host with the prover's code is shown to have one.
 -/
 
 namespace ProverX64V3Clmul.Shim.PoolEntry
@@ -42,7 +43,7 @@ open ProverAsm.Layout.X64.Build ProverAsm.Layout.TableFill
 @[expose] public section
 
 /-- **What the build's walk needs and the precondition of `P05BuildProgress` does not say**: each of the first five tables has a placed column, a worker's stack has a claim's frames above `S`,
-the sort and the padding leave the hole alone, and two functions of the `KECCAK` witness are placed. -/
+the sort and the padding leave the hole alone, and two functions of the `KECCAK` witness are placed. The build's start in a call of the prover has it (`progressLacks_of_run`); the build's precondition alone does not give it (`hLack_false`, `build_pre_lacks`). -/
 structure ProgressLacks [Host] (rt : Runtime) (S Sw Ss Sp : Nat) (a : BuildArgs) : Prop where
   tablesPlaced : TablesPlaced a.layout
   claimRoom : S + 2728 ≤ Sw
@@ -137,7 +138,19 @@ theorem p05_buildProgress_lacks : P05BuildProgressWith (ProgressLacks rt S Sw) r
   have h := ProverAsm.Layout.X64.Build.Back.placed_of_build hpre.held.1 ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩ hd hso
   exact ⟨σ', lines, hd, ⟨h.scratch, h.starts, h.tables, h.buffers⟩, hit⟩
 
-/-- **`P05BuildProgress`, if each of its entries has `ProgressLacks`.** -/
+/-- With as many bytes of stack as there are addresses, a contract of the sort asks nothing. -/
+private theorem sort_huge (rt : Runtime) : IpnsortSpec rt (2 ^ 64) := fun _ _ m h ↦ absurd h.1.1.1 (Nat.not_le.2 (rspOf m).isLt)
+
+private theorem padding_huge (rt : Runtime) : PaddingSpec rt (2 ^ 64) := fun _ _ _ _ m h ↦ absurd h.1.1.1 (Nat.not_le.2 (rspOf m).isLt)
+
+/-- **The premise of `p05_buildProgress_of` is false** on a host with a state that has the build's precondition and the pool's placement, but a table with no placed column. -/
+theorem hLack_false {rt : Runtime} {S Sw : Nat} {tb cell : BitVec 64} {off Sb : Nat} {σ : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData} (h1 : sc.tbs 0 = tb) (h2 : sc.off = off)
+    (hb : BuildPre rt Sb σ T p wp cell tb sc proveBuildLoc a m) (hP : PoolPlacement σ T p wp cell sc m.dmem) (hn : ¬ TablesPlaced a.layout) :
+    ¬ ∀ Ss Sp σ T p wp (sc : Scratches) a m, IpnsortSpec rt Ss → PaddingSpec rt Sp → sc.tbs 0 = tb → sc.off = off →
+      BuildPre rt Sb σ T p wp cell tb sc proveBuildLoc a m → PoolPlacement σ T p wp cell sc m.dmem → ProgressLacks rt S Sw Ss Sp a :=
+  fun h ↦ hn (h _ _ σ T p wp sc a m (sort_huge rt) (padding_huge rt) h1 h2 hb hP).tablesPlaced
+
+/-- **`P05BuildProgress`, if each of its entries has `ProgressLacks`.** The premise is false on a host with a state as in `hLack_false`. -/
 theorem p05_buildProgress_of
     (hLack : ∀ Ss Sp σ T p wp (sc : Scratches) a m, IpnsortSpec rt Ss → PaddingSpec rt Sp → sc.tbs 0 = tb → sc.off = off →
       BuildPre rt Sbuild σ T p wp cell tb sc proveBuildLoc a m → PoolPlacement σ T p wp cell sc m.dmem → ProgressLacks rt S Sw Ss Sp a) :
@@ -156,14 +169,6 @@ theorem p05_iff : P05 rt S Sw tb cell off ↔ (S ≤ Sw → cell = tb + addrOf w
   · obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := p05Rest a b c d
     exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h a b c d⟩
 
-/-- **`P05`, if the calls of its two last clauses have what the proofs need**: `FillGap` at a table's fill, `ProgressLacks` at the build. -/
-theorem p05_of
-    (hgap : ∀ Sf σ T p wp (sc : Scratches) kind a m, sc.tbs 0 = tb → sc.off = off → TableFillPre rt Sf σ T p wp cell tb sc kind a m → PoolPlacement σ T p wp cell sc m.dmem →
-      FillGap ⟨rt, Sf, σ, T, p, wp, cell, tb, sc, kind, a, m, none⟩)
-    (hLack : ∀ Sbuild Ss Sp σ T p wp (sc : Scratches) a m, IpnsortSpec rt Ss → PaddingSpec rt Sp → sc.tbs 0 = tb → sc.off = off →
-      BuildPre rt Sbuild σ T p wp cell tb sc proveBuildLoc a m → PoolPlacement σ T p wp cell sc m.dmem → ProgressLacks rt S Sw Ss Sp a) : P05 rt S Sw tb cell off :=
-  p05_iff.2 fun _ _ _ _ ↦ ⟨fun Sf _ ↦ p05_tableFillReturn_of (hgap Sf), fun Sbuild _ ↦ p05_buildProgress_of (hLack Sbuild)⟩
-
 end
 
 /-- **The other starts are not in the frozen statement**: with no pool and two threads or more, no state has the frozen entry. -/
@@ -181,5 +186,5 @@ end ProverX64V3Clmul.Shim.PoolEntry
 #guard_axioms ProverX64V3Clmul.Shim.PoolEntry.p05_buildProgress_lacks
 #guard_axioms ProverX64V3Clmul.Shim.PoolEntry.p05_buildProgress_of
 #guard_axioms ProverX64V3Clmul.Shim.PoolEntry.p05_iff
-#guard_axioms ProverX64V3Clmul.Shim.PoolEntry.p05_of
+#guard_axioms ProverX64V3Clmul.Shim.PoolEntry.hLack_false
 #guard_axioms ProverX64V3Clmul.Shim.PoolEntry.no_frozen_entry
