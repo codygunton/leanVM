@@ -83,7 +83,7 @@ theorem poolBytes_late {d : DataMem} {q : BitVec 64} (hT : 2 ≤ T) (h : PoolRea
   obtain ⟨-, -, -, -, hcell, -, hlv, -, -⟩ := h.1
   rcases hq with h | ⟨i, hi, ⟨-, h0, hs, h⟩ | h⟩ | ⟨-, h⟩
   · exact .inl h
-  · rw [((hlv hT).2.2.2 i h0 hi).2.2 hs] at h
+  · rw [((hlv hT).2.2.2 i h0 hi).2.2.1 hs] at h
     exact .inr (.inl (.inl ⟨i, h0, hi, .inl h⟩))
   · rcases Nat.eq_zero_or_pos i with rfl | h0
     · exact .inl (.inr (.inr (.inr (.inl (by rw [hcell]; exact h)))))
