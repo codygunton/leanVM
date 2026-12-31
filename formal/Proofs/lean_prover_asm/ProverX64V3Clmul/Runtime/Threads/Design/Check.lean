@@ -2,10 +2,11 @@ import ProverX64V3Clmul.Runtime.Threads.Design.Run
 import ProverX64V3Clmul.Runtime.Threads.Design.X64
 
 /-!
-# Sanity checks of the run relation, on a toy machine (DESIGN DRAFT)
+# Sanity checks of the run relation, on toy machines (DESIGN DRAFT)
 
-The toy machine has a program counter and one register per thread, and a memory of numbers; its step is a
-function. Checked here:
+The toy machine `toy` has a program counter and one register per thread, and a memory of numbers; its step is a
+function, and every step drains (`Arch.direct`), so its runs are those of the interleaving: buffers stay empty
+(`sc_buf`). Checked here:
 
 1. An example run of two threads (`atomic_run`).
 2. A double claim: a pool whose claim is a load and a store has a run in which two threads take the same task
@@ -15,6 +16,19 @@ function. Checked here:
    pool's protocol (say so, check the generation, sleep on the word; the dispatcher bumps the generation, sets
    the word and wakes) never leaves a worker asleep once the dispatcher is done (`right_keeps`). The second
    needs the futex's two promises: the comparison and the sleep are one step, and a wake wakes a sleeper.
+4. A worker joins one dispatch twice (`double_join`).
+
+The machine `Tso.tso` buffers its plain stores (section 6):
+
+6. The store-buffer test: two threads each store, then load the other's word, and both read the old value
+   (`sb_both_old`).
+7. A silent store, which writes a byte's own value, is buffered and lands over another thread's later locked write
+   (`silent_lands`); on x86-64 a step's entries name every byte of its write spans, whatever the values
+   (`entries_bytes`).
+8. A wrong pool that the interleaving accepts and the buffers refuse: a dispatcher that closes the entry by a plain
+   store and then reads the joined count, against a worker that joins by a plain store and then reads the entry
+   (Dekker's handshake without a fence). With every step draining no run ends with the dispatcher done while the
+   worker is inside (`dekker_sc`); with buffers one does (`dekker_tso`).
 -/
 
 namespace ProverAsm.Threads.Toy
@@ -30,10 +44,17 @@ def upd (m : Mem) (a : BitVec 64) (v : Nat) : Mem := fun b ↦ if b = a then v e
 theorem upd_self {m : Mem} {a : BitVec 64} {v : Nat} : upd m a v a = v := by simp [upd]
 theorem upd_other {m : Mem} {a b : BitVec 64} {v : Nat} (h : b ≠ a) : upd m a v b = m b := by simp [upd, h]
 
-/-- The toy machine of the program `prog`, with futex waits at `wait` and wakes at `wake`. -/
+/-- An entry of the toy machine: the memory it leaves. -/
+abbrev E := Mem → Mem
+
+/-- The toy machine of the program `prog`, with futex waits at `wait` and wakes at `wake`; every step drains. -/
 def toy (prog : Loc × Mem → Option (Loc × Mem)) (wait : Loc → Option (BitVec 64 × Nat))
-    (wake : Loc → Option (BitVec 64)) : Arch Loc Mem where
-  step _ s P := ∃ s', prog s = some s' ∧ P s'
+    (wake : Loc → Option (BitVec 64)) : Arch Loc Mem E where
+  apply m e := e m
+  nt _ := false
+  step _ s P := ∃ s', prog s = some s' ∧ P (s'.1, [fun _ ↦ s'.2])
+  ready _ _ := True
+  direct _ := True
   wait := wait
   wake := wake
   word m a := m a
@@ -41,23 +62,51 @@ def toy (prog : Loc × Mem → Option (Loc × Mem)) (wait : Loc → Option (BitV
 
 variable {p : Loc × Mem → Option (Loc × Mem)} {w : Loc → Option (BitVec 64 × Nat)} {k : Loc → Option (BitVec 64)}
 
-theorem moves_iff {tb : BitVec 64} {s s' : Loc × Mem} : Moves (toy p w k) tb s s' ↔ p s = some s' := by
-  constructor
-  · rintro ⟨⟨s'', h, -⟩, h2⟩
-    have := h2 (· = s'') ⟨s'', h, rfl⟩
-    subst this
-    exact h
-  · intro h
-    exact ⟨⟨s', h, trivial⟩, fun P ⟨x, hx, hP⟩ ↦ by rw [h] at hx; cases hx; exact hP⟩
+theorem moves_of {tb : BitVec 64} {s : Loc × Mem} {l : Loc} {m : Mem} (h : p s = some (l, m)) :
+    Moves (toy p w k) tb s (l, [fun _ ↦ m]) :=
+  ⟨⟨_, h, trivial⟩, fun P ⟨x, hx, hP⟩ ↦ by rw [h] at hx; cases hx; exact hP⟩
 
-theorem exec_toy {S : Sys Loc Mem} {i : Nat} {t : Thr Loc} {l : Loc} {m : Mem} (ht : S.thr i = some t)
-    (hr : t.mode = .run) (hk : k t.st = none) (hw : w t.st = none) (hp : p (t.st, S.mem) = some (l, m)) :
-    Step (toy p w k) i S (S.set i { t with st := l } m) :=
-  .exec ht hr hk (by intro a v h; simp [toy, hw] at h) (moves_iff.2 hp)
+theorem moves_toy {tb : BitVec 64} {s : Loc × Mem} {l : Loc} {es : List E} {m : Mem}
+    (h : Moves (toy p w k) tb s (l, es)) (hv : (toy p w k).view s.2 es = m) : p s = some (l, m) := by
+  obtain ⟨⟨s', hs, -⟩, h2⟩ := h
+  obtain ⟨rfl, rfl⟩ : l = s'.1 ∧ es = [fun _ ↦ s'.2] := h2 (fun x ↦ x.1 = s'.1 ∧ x.2 = [fun _ ↦ s'.2]) ⟨s', hs, rfl, rfl⟩
+  subst hv
+  exact hs
 
-/-- Two threads, numbers `0` and `1`, at `d` and `x`, the memory all zero. -/
-def start (d x : Loc) : Sys Loc Mem :=
-  ⟨fun _ ↦ 0, fun j ↦ if j = 0 then some ⟨d, 0, .run⟩ else if j = 1 then some ⟨x, 1, .run⟩ else none⟩
+/-- Two threads, numbers `0` and `1`, at `d` and `x`, the memory all zero, the buffers empty. -/
+def start (d x : Loc) : Sys Loc Mem E :=
+  ⟨fun _ ↦ 0, fun j ↦ if j = 0 then some ⟨d, 0, .run⟩ else if j = 1 then some ⟨x, 1, .run⟩ else none, fun _ ↦ []⟩
+
+theorem exec_toy {S : Sys Loc Mem E} {i : Nat} {t : Thr Loc} {l : Loc} {m : Mem} (ht : S.thr i = some t)
+    (hr : t.mode = .run) (hk : k t.st = none) (hw : w t.st = none) (hp : p (t.st, S.mem) = some (l, m))
+    (hb : S.buf i = [] := by first | rfl | simp [Sys.set, start]) :
+    Step (toy p w k) i S (S.set i { t with st := l } m []) :=
+  .execD ht hr hk (by intro a v h; simp [toy, hw] at h) hb trivial (moves_of hp) rfl
+
+/-- **The toy machine's buffers stay empty.** -/
+theorem sc_buf {S S' : Sys Loc Mem E} {i : Nat} (hs : Step (toy p w k) i S S') (hb : ∀ j, S.buf j = []) :
+    ∀ j, S'.buf j = [] := by
+  cases hs with
+  | exec _ _ _ _ _ hd _ => exact absurd trivial hd
+  | spawn _ _ _ _ _ hs => exact hs.elim
+  | spurious => intro j; simp only [Sys.set]; split <;> simp [hb]
+  | wake => exact hb
+  | _ => intro j; simp only [Sys.set]; split <;> simp [hb]
+
+/-- Nothing flushes from empty buffers. -/
+theorem no_flush {L M B : Type} {A : Arch L M B} {S S' : Sys L M B} {i : Nat} (hb : ∀ j, S.buf j = []) :
+    ¬ Flush A i S S' := by
+  rintro (h | ⟨_, h, -⟩)
+  · exact h (hb i)
+  · rw [hb i] at h; simp at h
+
+/-- In a run of the toy machine the buffers stay empty. -/
+theorem reach_empty {S0 S : Sys Loc Mem E} (h : Reach (toy p w k) S0 S) (h0 : ∀ j, S0.buf j = []) :
+    ∀ j, S.buf j = [] := by
+  induction h with
+  | refl => exact h0
+  | tail _ _ hs ih => exact sc_buf hs ih
+  | flush _ _ hf ih => exact absurd hf (no_flush ih)
 
 /-! ## 1, 2: claims -/
 
@@ -91,11 +140,11 @@ def GoodC (a b : Loc) (c : Nat) : Prop :=
   a.1 ≤ 1 ∧ b.1 ≤ 1 ∧ c = a.1 + b.1 ∧ (a.1 = 1 → a.2 < c) ∧ (b.1 = 1 → b.2 < c) ∧
     (a.1 = 1 → b.1 = 1 → a.2 ≠ b.2)
 
-def InvC (S : Sys Loc Mem) : Prop :=
+def InvC (S : Sys Loc Mem E) : Prop :=
   ∃ a b, S.thr 0 = some ⟨a, 0, .run⟩ ∧ S.thr 1 = some ⟨b, 1, .run⟩ ∧ (∀ j, 2 ≤ j → S.thr j = none) ∧
     GoodC a b (S.mem ctr)
 
-theorem invC_step {S S' : Sys Loc Mem} {i : Nat} (h : InvC S)
+theorem invC_step {S S' : Sys Loc Mem E} {i : Nat} (h : InvC S)
     (hs : Step (toy claimAtomic (fun _ ↦ none) (fun _ ↦ none)) i S S') : InvC S' := by
   obtain ⟨a, b, h0, h1, hn, hG⟩ := h
   have hi : ∀ t, S.thr i = some t → (i = 0 ∧ t = ⟨a, 0, .run⟩) ∨ (i = 1 ∧ t = ⟨b, 1, .run⟩) := by
@@ -105,8 +154,9 @@ theorem invC_step {S S' : Sys Loc Mem} {i : Nat} (h : InvC S)
     · rw [h1] at ht; cases ht; exact .inr ⟨rfl, rfl⟩
     · rw [hn _ (by omega)] at ht; cases ht
   cases hs with
-  | exec ht _ _ _ hm =>
-    have hm := moves_iff.1 hm
+  | exec _ _ _ _ _ hd _ => exact absurd trivial hd
+  | execD ht _ _ _ _ _ hm hv =>
+    have hm := moves_toy hm hv
     rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · obtain ⟨a1, a2⟩ := a
       rcases a1 with _ | a1
@@ -126,21 +176,22 @@ theorem invC_step {S S' : Sys Loc Mem} {i : Nat} (h : InvC S)
         · simp only [GoodC, Sys.set, upd_self] at hG ⊢
           omega
       · simp [claimAtomic] at hm
-  | sleep _ _ hw => simp [toy] at hw
-  | wake _ _ _ hk => simp [toy] at hk
+  | sleep _ _ _ hw => simp [toy] at hw
+  | wake _ _ _ _ hk => simp [toy] at hk
   | spurious ht hm => rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> cases hm
   | resume ht hm => rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> cases hm
-  | spawn _ _ _ _ hs => exact hs.elim
+  | spawn _ _ _ _ _ hs => exact hs.elim
 
 /-- **The atomic claim tiles**: two threads that have claimed hold different tasks, in every reachable state. -/
-theorem atomic_tiles {S : Sys Loc Mem} (h : Reach (toy claimAtomic (fun _ ↦ none) (fun _ ↦ none))
+theorem atomic_tiles {S : Sys Loc Mem E} (h : Reach (toy claimAtomic (fun _ ↦ none) (fun _ ↦ none))
     (start (0, 0) (0, 0)) S) : ∀ r0 r1, S.thr 0 = some ⟨(1, r0), 0, .run⟩ → S.thr 1 = some ⟨(1, r1), 1, .run⟩ →
     r0 ≠ r1 := by
-  have : InvC S := by
+  have : InvC S ∧ ∀ j, S.buf j = [] := by
     induction h with
-    | refl => exact ⟨(0, 0), (0, 0), rfl, rfl, fun j hj ↦ by simp [start, show j ≠ 0 by omega, show j ≠ 1 by omega], by simp [GoodC, start]⟩
-    | tail _ _ hs ih => exact invC_step ih hs
-  obtain ⟨a, b, h0, h1, -, hG⟩ := this
+    | refl => exact ⟨⟨(0, 0), (0, 0), rfl, rfl, fun j hj ↦ by simp [start, show j ≠ 0 by omega, show j ≠ 1 by omega], by simp [GoodC, start]⟩, fun _ ↦ rfl⟩
+    | tail _ _ hs ih => exact ⟨invC_step ih.1 hs, sc_buf hs ih.2⟩
+    | flush _ _ hf ih => exact absurd hf (no_flush ih.2)
+  obtain ⟨⟨a, b, h0, h1, -, hG⟩, -⟩ := this
   intro r0 r1 e0 e1
   rw [h0] at e0; rw [h1] at e1
   cases e0; cases e1
@@ -172,17 +223,18 @@ def wakeAt2 : Loc → Option (BitVec 64)
   | (2, _) => some pk
   | _ => none
 
-theorem not_enabled {S : Sys Loc Mem} {i : Nat} {t : Thr Loc} (ht : S.thr i = some t) (hr : t.mode = .run)
+theorem not_enabled {S : Sys Loc Mem E} {i : Nat} {t : Thr Loc} (ht : S.thr i = some t) (hr : t.mode = .run)
     (hp : p (t.st, S.mem) = none) (hw : w t.st = none) (hk : k t.st = none) : ¬ Enabled (toy p w k) i S := by
   rintro ⟨t', ht', -, S', hs⟩
   rw [ht] at ht'; cases ht'
   cases hs with
-  | exec ht' _ _ _ hm => rw [ht] at ht'; cases ht'; rw [moves_iff, hp] at hm; cases hm
-  | sleep ht' _ hw' => rw [ht] at ht'; cases ht'; simp [toy, hw] at hw'
-  | wake _ ht' _ hk' => rw [ht] at ht'; cases ht'; simp [toy, hk] at hk'
+  | exec _ _ _ _ _ hd _ => exact absurd trivial hd
+  | execD ht' _ _ _ _ _ hm hv => rw [ht] at ht'; cases ht'; have := moves_toy hm hv; rw [hp] at this; cases this
+  | sleep ht' _ _ hw' => rw [ht] at ht'; cases ht'; simp [toy, hw] at hw'
+  | wake _ ht' _ _ hk' => rw [ht] at ht'; cases ht'; simp [toy, hk] at hk'
   | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
   | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
-  | spawn _ _ _ _ hs => exact hs.elim
+  | spawn _ _ _ _ _ hs => exact hs.elim
 
 /-- **The wrong pool loses a wake-up**: from the start there is a fair run in which, for ever, the generation is
 new and the worker sleeps. The worker checks the generation (`0`) and sleeps; the dispatcher bumps it, sees no
@@ -192,9 +244,10 @@ theorem wrong_loses : ∃ r : Run (toy wrongProg wrongWait wakeAt2), r.Fair ∧
     ∀ n, (r.s n).mem gen = 1 ∧ (r.s n).Asleep pk 1 := by
   have R := Reach.tail 0 (Reach.tail 0 (Reach.tail 1 (Reach.tail 1 (.refl (start (0, 0) (10, 0)))
     (exec_toy (p := wrongProg) (w := wrongWait) (k := wakeAt2) rfl rfl rfl rfl rfl))
-    (Step.sleep rfl rfl rfl rfl)) (exec_toy rfl rfl rfl rfl rfl)) (exec_toy rfl rfl rfl rfl rfl)
-  refine ⟨⟨fun _ ↦ _, fun _ ↦ 0, fun _ ↦ .inr ⟨fun i ↦ ?_, rfl⟩⟩, fun i n ↦ ⟨n, Nat.le_refl n, .inr ?_⟩, R,
-    fun _ ↦ ⟨rfl, _, rfl, rfl⟩⟩ <;>
+    (Step.sleep rfl rfl rfl rfl rfl)) (exec_toy rfl rfl rfl rfl rfl)) (exec_toy rfl rfl rfl rfl rfl)
+  have hb := reach_empty R fun _ ↦ rfl
+  refine ⟨⟨fun _ ↦ _, fun _ ↦ 0, fun _ ↦ .inr (.inr ⟨fun i ↦ ?_, hb, rfl⟩)⟩,
+    ⟨fun i n ↦ ⟨n, Nat.le_refl n, .inr ?_⟩, fun i n h ↦ absurd (hb i) h⟩, R, fun _ ↦ ⟨rfl, _, rfl, rfl⟩⟩ <;>
   · rcases i with _ | _ | i
     · exact not_enabled rfl rfl rfl rfl rfl
     · rintro ⟨t, ht, ha, -⟩; cases ht; exact ha pk rfl
@@ -222,7 +275,7 @@ def GoodW (d x : Nat) (md : Mode) (g f q : Nat) : Prop :=
     q = (if d = 4 then 1 else 0) ∧ (md ≠ .run → x = 12) ∧ (∀ a, md = .asleep a → a = pk ∧ d ≤ 2) ∧
     (d = 3 → x ≠ 12)
 
-def InvW (S : Sys Loc Mem) : Prop :=
+def InvW (S : Sys Loc Mem E) : Prop :=
   ∃ d x md, S.thr 0 = some ⟨(d, 0), 0, .run⟩ ∧ S.thr 1 = some ⟨(x, 0), 1, md⟩ ∧
     (∀ j, 2 ≤ j → S.thr j = none) ∧ GoodW d x md (S.mem gen) (S.mem flag) (S.mem pk)
 
@@ -233,7 +286,7 @@ theorem rightWait_eq {l : Loc} {q : BitVec 64 × Nat} (h : rightWait l = some q)
 theorem wakeAt2_eq {l : Loc} {a : BitVec 64} (h : wakeAt2 l = some a) : l.1 = 2 ∧ a = pk := by
   unfold wakeAt2 at h; split at h <;> simp_all
 
-theorem invW_step {S S' : Sys Loc Mem} {i : Nat} (h : InvW S) (hs : Step (toy rightProg rightWait wakeAt2) i S S') :
+theorem invW_step {S S' : Sys Loc Mem E} {i : Nat} (h : InvW S) (hs : Step (toy rightProg rightWait wakeAt2) i S S') :
     InvW S' := by
   obtain ⟨d, x, md, h0, h1, hn, hd, hx1, hx2, hg, hf, hq, hmd, has, h3⟩ := h
   have hi : ∀ t, S.thr i = some t → (i = 0 ∧ t = ⟨(d, 0), 0, .run⟩) ∨ (i = 1 ∧ t = ⟨(x, 0), 1, md⟩) := by
@@ -251,8 +304,9 @@ theorem invW_step {S S' : Sys Loc Mem} {i : Nat} (h : InvW S) (hs : Step (toy ri
   have pg : gen ≠ pk := by decide
   have pf : flag ≠ pk := by decide
   cases hs with
-  | exec ht hr hk hw hm =>
-    have hm := moves_iff.1 hm
+  | exec _ _ _ _ _ hd _ => exact absurd trivial hd
+  | execD ht hr hk hw _ _ hm hv =>
+    have hm := moves_toy hm hv
     rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · obtain rfl | rfl | rfl | rfl | rfl : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 4 := by omega
       · simp only [rightProg, Option.some.injEq, Prod.mk.injEq] at hm
@@ -304,7 +358,7 @@ theorem invW_step {S S' : Sys Loc Mem} {i : Nat} (h : InvW S) (hs : Step (toy ri
         refine ⟨d, 11, .run, by simp [Sys.set, h0], by simp [Sys.set], fun j hj ↦ by simp [Sys.set, n1 j hj, hn j hj], ?_⟩
         exact ⟨hd, by omega, by omega, hg, by simp at hf ⊢; exact hf, hq, by simp, by simp, by omega⟩
       · simp [rightProg] at hm
-  | sleep ht hr hw hv =>
+  | sleep ht hr _ hw hv =>
     rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · have := (rightWait_eq hw).1; simp at this; omega
     · have hr' : md = .run := hr
@@ -319,12 +373,12 @@ theorem invW_step {S S' : Sys Loc Mem} {i : Nat} (h : InvW S) (hs : Step (toy ri
       have : d ≠ 4 := by intro hd4; simp [hd4, hv] at hq
       have : d ≠ 3 := fun hd3 ↦ h3 hd3 rfl
       exact ⟨hd, hx1, hx2, hg, hf, hq, fun _ ↦ rfl, fun a ha ↦ (by cases ha; exact ⟨rfl, by omega⟩), h3⟩
-  | @wake t a l m W inst ht hr hk hm hW hne =>
+  | @wake t a l es m W inst ht hr _ hk hm hv hW hne =>
     rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · obtain ⟨hd2, rfl⟩ := wakeAt2_eq hk
       simp only at hd2
       subst hd2
-      have hm := moves_iff.1 hm
+      have hm := moves_toy hm hv
       simp only [rightProg, Option.some.injEq, Prod.mk.injEq] at hm
       obtain ⟨rfl, rfl⟩ := hm
       have hW1 : (∃ a, md = .asleep a) → W 1 := by
@@ -361,28 +415,29 @@ theorem invW_step {S S' : Sys Loc Mem} {i : Nat} (h : InvW S) (hs : Step (toy ri
     · have hm : md = .asleep a := hm
       refine ⟨d, x, .woken, by simp [Sys.set, h0], by simp [Sys.set], fun j hj ↦ by simp [Sys.set, n1 j hj, hn j hj], ?_⟩
       exact ⟨hd, hx1, hx2, hg, hf, hq, fun _ ↦ hmd (by rw [hm]; simp), fun a ha ↦ (by cases ha), h3⟩
-  | resume ht hm hmv =>
+  | resume ht hm _ hmv hv =>
     rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · cases hm
     · have hm : md = .woken := hm
       subst hm
       have hx : x = 12 := hmd (by simp)
       subst hx
-      have hmv := moves_iff.1 hmv
+      have hmv := moves_toy hmv hv
       simp only [rightProg, Option.some.injEq, Prod.mk.injEq] at hmv
       obtain ⟨rfl, rfl⟩ := hmv
       refine ⟨d, 11, .run, by simp [Sys.set, h0], by simp [Sys.set], fun j hj ↦ by simp [Sys.set, n1 j hj, hn j hj], ?_⟩
       exact ⟨hd, by omega, by omega, hg, by simp at hf ⊢; exact hf, hq, by simp, by simp, by omega⟩
-  | spawn _ _ _ _ hs => exact hs.elim
+  | spawn _ _ _ _ _ hs => exact hs.elim
 
 /-- **No lost wake-up**: in no reachable state is the dispatcher done while the worker sleeps. -/
-theorem right_keeps {S : Sys Loc Mem} (h : Reach (toy rightProg rightWait wakeAt2) (start (0, 0) (10, 0)) S) :
+theorem right_keeps {S : Sys Loc Mem E} (h : Reach (toy rightProg rightWait wakeAt2) (start (0, 0) (10, 0)) S) :
     ∀ d, S.thr 0 = some ⟨(d, 0), 0, .run⟩ → 3 ≤ d → ¬ S.Asleep pk 1 := by
-  have : InvW S := by
+  have : InvW S ∧ ∀ j, S.buf j = [] := by
     induction h with
-    | refl => exact ⟨0, 10, .run, rfl, rfl, fun j hj ↦ by simp [start, show j ≠ 0 by omega, show j ≠ 1 by omega], by simp [GoodW, start]⟩
-    | tail _ _ hs ih => exact invW_step ih hs
-  obtain ⟨d, x, md, h0, h1, -, hG⟩ := this
+    | refl => exact ⟨⟨0, 10, .run, rfl, rfl, fun j hj ↦ by simp [start, show j ≠ 0 by omega, show j ≠ 1 by omega], by simp [GoodW, start]⟩, fun _ ↦ rfl⟩
+    | tail _ _ hs ih => exact ⟨invW_step ih.1 hs, sc_buf hs ih.2⟩
+    | flush _ _ hf ih => exact absurd hf (no_flush ih.2)
+  obtain ⟨⟨d, x, md, h0, h1, -, hG⟩, -⟩ := this
   rintro d' e0 hd ⟨t, e1, ha⟩
   rw [h0] at e0; rw [h1] at e1
   cases e0; cases e1
@@ -408,9 +463,9 @@ def joinProg : Loc × Mem → Option (Loc × Mem)
     else none
 
 /-- The last dispatch had generation `5`, its entry is closed; the worker last saw `4` (it slept through it). -/
-def joinStart : Sys Loc Mem :=
+def joinStart : Sys Loc Mem E :=
   ⟨fun a ↦ if a = gen then 5 else if a = entry then 1000 else 0,
-    fun j ↦ if j = 0 then some ⟨(0, 0), 0, .run⟩ else if j = 1 then some ⟨(10, 4), 1, .run⟩ else none⟩
+    fun j ↦ if j = 0 then some ⟨(0, 0), 0, .run⟩ else if j = 1 then some ⟨(10, 4), 1, .run⟩ else none, fun _ ↦ []⟩
 
 set_option maxRecDepth 8000 in
 /-- **One worker joins the same dispatch twice**: it reads the old generation `5`, joins the entry that the
@@ -426,33 +481,214 @@ theorem double_join : ∃ S, Reach (toy joinProg (fun _ ↦ none) (fun _ ↦ non
 
 end ProverAsm.Threads.Toy
 
-/-! ## 5: the discipline refuses an unlocked read-modify-write of a shared word -/
+/-! ## 6 to 8: store buffers -/
+
+namespace ProverAsm.Threads.Tso
+
+open ProverAsm.Threads
+open ProverAsm.Threads.Toy (Mem Loc upd upd_self upd_other no_flush)
+
+/-- An entry: a word and its new value. -/
+abbrev W := BitVec 64 × Nat
+
+/-- The machine of `prog` with store buffers: a step gives the next location and the words it wrote, in order; the
+steps at `fence` drain. -/
+def tso (prog : Loc × Mem → Option (Loc × List W)) (fence : Loc → Prop) : Arch Loc Mem W where
+  apply m e := upd m e.1 e.2
+  nt _ := false
+  step _ s P := ∃ s', prog s = some s' ∧ P s'
+  ready _ _ := True
+  direct := fence
+  wait _ := none
+  wake _ := none
+  word m a := m a
+  spawn _ _ _ _ := False
+
+variable {p : Loc × Mem → Option (Loc × List W)} {f : Loc → Prop}
+
+theorem moves_iff {tb : BitVec 64} {s : Loc × Mem} {s' : Loc × List W} : Moves (tso p f) tb s s' ↔ p s = some s' := by
+  constructor
+  · rintro ⟨⟨s'', h, -⟩, h2⟩
+    have := h2 (· = s'') ⟨s'', h, rfl⟩
+    subst this
+    exact h
+  · intro h
+    exact ⟨⟨s', h, trivial⟩, fun P ⟨x, hx, hP⟩ ↦ by rw [h] at hx; cases hx; exact hP⟩
+
+/-- A plain step: its words join the buffer. -/
+theorem exec_buf {S : Sys Loc Mem W} {i : Nat} {t : Thr Loc} {l : Loc} {es : List W} (ht : S.thr i = some t)
+    (hr : t.mode = .run) (hf : ¬ f t.st) (hp : p (t.st, S.view (tso p f) i) = some (l, es)) :
+    Step (tso p f) i S (S.set i { t with st := l } S.mem (S.buf i ++ es)) :=
+  .exec ht hr rfl rfl trivial hf (moves_iff.2 hp)
+
+/-- A draining step, on an empty buffer: its words reach memory. -/
+theorem exec_dr {S : Sys Loc Mem W} {i : Nat} {t : Thr Loc} {l : Loc} {es : List W} (ht : S.thr i = some t)
+    (hr : t.mode = .run) (hb : S.buf i = []) (hf : f t.st) (hp : p (t.st, S.mem) = some (l, es)) :
+    Step (tso p f) i S (S.set i { t with st := l } ((tso p f).view S.mem es) []) :=
+  .execD ht hr rfl (by intro a v h; cases h) hb hf (moves_iff.2 hp) rfl
+
+/-- Two threads, numbers `0` and `1`, at `d` and `x`, the memory all zero, the buffers empty. -/
+def start (d x : Loc) : Sys Loc Mem W :=
+  ⟨fun _ ↦ 0, fun j ↦ if j = 0 then some ⟨d, 0, .run⟩ else if j = 1 then some ⟨x, 1, .run⟩ else none, fun _ ↦ []⟩
+
+def wx : BitVec 64 := 10
+def wy : BitVec 64 := 11
+
+/-- **6. The store-buffer test.** Thread 0: `0` store `1` to `x`, `1` load `y`; thread 1: `10` store `1` to `y`,
+`11` load `x`. -/
+def sbProg : Loc × Mem → Option (Loc × List W)
+  | ((0, r), _) => some ((1, r), [(wx, 1)])
+  | ((1, _), m) => some ((2, m wy), [])
+  | ((10, r), _) => some ((11, r), [(wy, 1)])
+  | ((11, _), m) => some ((12, m wx), [])
+  | _ => none
+
+/-- Both threads read the old value: each store waits in its thread's buffer while the other thread loads. -/
+theorem sb_both_old : ∃ S, Reach (tso sbProg fun _ ↦ False) (start (0, 0) (10, 0)) S ∧
+    S.thr 0 = some ⟨(2, 0), 0, .run⟩ ∧ S.thr 1 = some ⟨(12, 0), 1, .run⟩ :=
+  ⟨_, .tail 1 (.tail 0 (.tail 1 (.tail 0 (.refl _) (exec_buf rfl rfl id rfl)) (exec_buf rfl rfl id rfl))
+    (exec_buf rfl rfl id rfl)) (exec_buf rfl rfl id rfl), rfl, rfl⟩
+
+/-- **7. A silent store.** Thread 0: `0` store to `x` the value it reads there; thread 1: `10` a locked store of
+`5` to `x`. -/
+def silentProg : Loc × Mem → Option (Loc × List W)
+  | ((0, r), m) => some ((1, r), [(wx, m wx)])
+  | ((10, r), _) => some ((11, r), [(wx, 5)])
+  | _ => none
+
+/-- The silent store is buffered, thread 1's locked store reaches memory, then the silent store lands over it. -/
+theorem silent_lands : ∃ S, Reach (tso silentProg fun l ↦ l.1 = 10) (start (0, 0) (10, 0)) S ∧
+    S.thr 1 = some ⟨(11, 0), 1, .run⟩ ∧ S.mem wx = 0 ∧ S.buf 0 = [] ∧ S.buf 1 = [] :=
+  ⟨_, .flush 0 (.tail 1 (.tail 0 (.refl _) (exec_buf rfl rfl (by decide) rfl)) (exec_dr rfl rfl rfl rfl rfl))
+    (.head (by simp [Sys.set, start])), rfl, rfl, rfl, rfl⟩
+
+def closed : BitVec 64 := 20
+def joined : BitVec 64 := 21
+
+/-- **8. A wrong pool.** Dispatcher: `0` close (store `1` to `closed`), `1` read `joined`: no join, `3` done (the
+job's memory is the caller's again); else `4` wait. Worker: `10` join (store `1` to `joined`), `11` read `closed`:
+open, `13` inside the job; else `14` refused. -/
+def dekker : Loc × Mem → Option (Loc × List W)
+  | ((0, r), _) => some ((1, r), [(closed, 1)])
+  | ((1, r), m) => some ((if m joined = 0 then 3 else 4, r), [])
+  | ((10, r), _) => some ((11, r), [(joined, 1)])
+  | ((11, r), m) => some ((if m closed = 0 then 13 else 14, r), [])
+  | _ => none
+
+/-- **With buffers the dispatcher is done while the worker is inside.** -/
+theorem dekker_tso : ∃ S, Reach (tso dekker fun _ ↦ False) (start (0, 0) (10, 0)) S ∧
+    S.thr 0 = some ⟨(3, 0), 0, .run⟩ ∧ S.thr 1 = some ⟨(13, 0), 1, .run⟩ :=
+  ⟨_, .tail 1 (.tail 0 (.tail 1 (.tail 0 (.refl _) (exec_buf rfl rfl id rfl)) (exec_buf rfl rfl id rfl))
+    (exec_buf rfl rfl id rfl)) (exec_buf rfl rfl id rfl), rfl, rfl⟩
+
+/-- The dispatcher at `d`, the worker at `w`, the words `c` (closed) and `j` (joined), when every step drains. -/
+def Good (d w c j : Nat) : Prop :=
+  (d = 0 ∨ d = 1 ∨ d = 3 ∨ d = 4) ∧ (w = 10 ∨ w = 11 ∨ w = 13 ∨ w = 14) ∧ c = (if d = 0 then 0 else 1) ∧
+    j = (if w = 10 then 0 else 1) ∧ (d = 3 → w ≠ 13)
+
+def InvD (S : Sys Loc Mem W) : Prop :=
+  ∃ d w, S.thr 0 = some ⟨(d, 0), 0, .run⟩ ∧ S.thr 1 = some ⟨(w, 0), 1, .run⟩ ∧ (∀ j, 2 ≤ j → S.thr j = none) ∧
+    (∀ j, S.buf j = []) ∧ Good d w (S.mem closed) (S.mem joined)
+
+theorem invD_step {S S' : Sys Loc Mem W} {i : Nat} (h : InvD S) (hs : Step (tso dekker fun _ ↦ True) i S S') :
+    InvD S' := by
+  obtain ⟨d, w, h0, h1, hn, hb, hd, hw, hc, hj, h3⟩ := h
+  have hi : ∀ t, S.thr i = some t → (i = 0 ∧ t = ⟨(d, 0), 0, .run⟩) ∨ (i = 1 ∧ t = ⟨(w, 0), 1, .run⟩) := by
+    intro t ht
+    rcases i with _ | _ | i
+    · rw [h0] at ht; cases ht; exact .inl ⟨rfl, rfl⟩
+    · rw [h1] at ht; cases ht; exact .inr ⟨rfl, rfl⟩
+    · rw [hn _ (by omega)] at ht; cases ht
+  have cj : joined ≠ closed := by decide
+  have jc : closed ≠ joined := by decide
+  have bset : ∀ i' (t : Thr Loc) m, ∀ j, (S.set i' t m []).buf j = [] := fun i' t m j ↦ by
+    simp only [Sys.set]; split <;> simp [hb]
+  cases hs with
+  | exec _ _ _ _ _ hf _ => exact absurd trivial hf
+  | execD ht _ _ _ _ _ hm hv =>
+    have hm := moves_iff.1 hm
+    subst hv
+    rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · rcases hd with rfl | rfl | rfl | rfl
+      · simp only [dekker, Option.some.injEq, Prod.mk.injEq] at hm
+        obtain ⟨rfl, rfl⟩ := hm
+        refine ⟨1, w, by simp [Sys.set], by simp [Sys.set, h1], fun j hj ↦ by simp [Sys.set, show j ≠ 0 by omega, hn j hj],
+          bset _ _ _, ?_⟩
+        show Good 1 w (upd S.mem closed 1 closed) (upd S.mem closed 1 joined)
+        rw [upd_self, upd_other cj]
+        exact ⟨by omega, hw, rfl, hj, by omega⟩
+      · simp only [dekker, Option.some.injEq, Prod.mk.injEq] at hm
+        obtain ⟨rfl, rfl⟩ := hm
+        by_cases h0j : S.mem joined = 0
+        · have hw10 : w = 10 := by
+            by_cases e : w = 10
+            · exact e
+            · simp [e] at hj; omega
+          refine ⟨3, w, by simp [Sys.set, h0j], by simp [Sys.set, h1], fun j hj ↦ by simp [Sys.set, show j ≠ 0 by omega, hn j hj],
+            bset _ _ _, ⟨by omega, hw, by simp at hc ⊢; exact hc, hj, fun _ ↦ by omega⟩⟩
+        · refine ⟨4, w, by simp [Sys.set, h0j], by simp [Sys.set, h1], fun j hj ↦ by simp [Sys.set, show j ≠ 0 by omega, hn j hj],
+            bset _ _ _, ⟨by omega, hw, by simp at hc ⊢; exact hc, hj, by omega⟩⟩
+      · simp [dekker] at hm
+      · simp [dekker] at hm
+    · rcases hw with rfl | rfl | rfl | rfl
+      · simp only [dekker, Option.some.injEq, Prod.mk.injEq] at hm
+        obtain ⟨rfl, rfl⟩ := hm
+        refine ⟨d, 11, by simp [Sys.set, h0], by simp [Sys.set], fun j hj ↦ by simp [Sys.set, show j ≠ 1 by omega, hn j hj],
+          bset _ _ _, ?_⟩
+        show Good d 11 (upd S.mem joined 1 closed) (upd S.mem joined 1 joined)
+        rw [upd_self, upd_other jc]
+        exact ⟨hd, by omega, hc, rfl, by omega⟩
+      · simp only [dekker, Option.some.injEq, Prod.mk.injEq] at hm
+        obtain ⟨rfl, rfl⟩ := hm
+        by_cases h0c : S.mem closed = 0
+        · have hd0 : d = 0 := by
+            by_cases e : d = 0
+            · exact e
+            · simp [e] at hc; omega
+          refine ⟨d, 13, by simp [Sys.set, h0], by simp [Sys.set, h0c], fun j hj ↦ by simp [Sys.set, show j ≠ 1 by omega, hn j hj],
+            bset _ _ _, ⟨hd, by omega, hc, by simp at hj ⊢; exact hj, by omega⟩⟩
+        · refine ⟨d, 14, by simp [Sys.set, h0], by simp [Sys.set, h0c], fun j hj ↦ by simp [Sys.set, show j ≠ 1 by omega, hn j hj],
+            bset _ _ _, ⟨hd, by omega, hc, by simp at hj ⊢; exact hj, by omega⟩⟩
+      · simp [dekker] at hm
+      · simp [dekker] at hm
+  | sleep _ _ _ hw => cases hw
+  | wake _ _ _ _ hk => cases hk
+  | spurious ht hm => rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> cases hm
+  | resume ht hm => rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> cases hm
+  | spawn _ _ _ _ _ hs => exact hs.elim
+
+/-- **In the interleaving the dispatcher is never done while the worker is inside.** -/
+theorem dekker_sc {S : Sys Loc Mem W} (h : Reach (tso dekker fun _ ↦ True) (start (0, 0) (10, 0)) S) :
+    ¬ (S.thr 0 = some ⟨(3, 0), 0, .run⟩ ∧ S.thr 1 = some ⟨(13, 0), 1, .run⟩) := by
+  have : InvD S := by
+    induction h with
+    | refl => exact ⟨0, 10, rfl, rfl, fun j hj ↦ by simp [start, show j ≠ 0 by omega, show j ≠ 1 by omega],
+        fun _ ↦ rfl, by simp [Good, start]⟩
+    | tail _ _ hs ih => exact invD_step ih hs
+    | flush _ _ hf ih => obtain ⟨_, _, _, _, _, hb, _⟩ := ih; exact absurd hf (no_flush hb)
+  obtain ⟨d, w, h0, h1, -, -, hG⟩ := this
+  rintro ⟨e0, e1⟩
+  rw [h0] at e0; rw [h1] at e1
+  cases e0; cases e1
+  exact hG.2.2.2.2 rfl rfl
+
+end ProverAsm.Threads.Tso
+
+/-! ## 7, on x86-64: the entries do not depend on the values -/
 
 namespace ProverAsm.Threads.X64Check
 
-open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
+open NativeRustcX64 ProverAsm.Threads.X64
 
-/-- An unlocked `inc` of memory is no whole access: neither locked, nor one plain load, nor one plain store. -/
-theorem inc_refused [Kraken.Labels] (as : Width) (e : AddrExpr) (regs : Reg64s) (p : Std.Rco Int64) (a : BitVec 64)
-    (w : Nat) : ¬ (Locked (.regular as .W64 (.inc (.mem e))) regs p a w ∨
-      PlainLoad (.regular as .W64 (.inc (.mem e))) regs p a w ∨ PlainStore (.regular as .W64 (.inc (.mem e))) regs p a w) := by
-  rintro (h | h | h) <;> exact h
-
-/-- `lock incq` of the same word is one. -/
-theorem lock_inc_whole [Kraken.Labels] (as : Width) (e : AddrExpr) (regs : Reg64s) (p : Std.Rco Int64) :
-    Locked (.regular as .W64 (.lock .inc e)) regs p (operandAddr as e regs p) 8 :=
-  ⟨rfl, rfl⟩
-
-/-- **So an unlocked `inc` passes the discipline only as a step on its thread's own bytes**: if every directive at
-the state's address is an unlocked `inc` of memory, `Access` holds only by its first case, which asks the step to
-read and write `Own` and `Ro` only (the counter, shared, is in neither). -/
-theorem inc_only_owned [Host] {Own Ro : BitVec 64 → Prop} {Sh : BitVec 64 × Nat → Prop} {st : MachineState}
-    (hi : ∀ k i sz, Host.exe.program[k]? = some { directive := .instr i, size := sz } → Host.exe.addrOf k = st.pc →
-      ∃ as e, i = .regular as .W64 (.inc (.mem e)))
-    (h : Access Own Ro Sh st) : step1In Host.exe (fun q ↦ Own q ∨ Ro q) Own st (fun _ ↦ True) := by
-  rcases h with h | ⟨a, -, ⟨k, i, sz, hk, -, hpc, hw⟩, -⟩
-  · exact h
-  · obtain ⟨as, e, rfl⟩ := hi k i sz hk hpc
-    exact absurd hw (inc_refused as e _ _ a.1 a.2)
+/-- **A step's entries name every byte of its write spans, changed or not**: the bytes do not depend on the memory
+the step ends with. -/
+theorem entries_bytes (nt : Bool) (ws : List (Std.Rco Kraken.AddressBound)) (m m' : DataMem) :
+    (entriesOf nt ws m).map (fun e ↦ e.bytes.map Prod.fst) = (entriesOf nt ws m').map (fun e ↦ e.bytes.map Prod.fst) := by
+  unfold entriesOf
+  induction ws with
+  | nil => rfl
+  | cons sp ws ih =>
+    simp only [List.flatMap_cons, List.map_append, ih]
+    split <;> simp [List.map_map, Function.comp_def]
 
 end ProverAsm.Threads.X64Check
