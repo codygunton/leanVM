@@ -54,11 +54,13 @@ def placedP (name : String) (F : List Directive) : Premise :=
 def Premise.rename (f : String → String) (p : Premise) : Premise :=
   { p with stops := p.stops.map f, check := fun c ↦ p.check { c with stop := fun id ↦ c.stop (f id) } }
 
-/-- **The record's ids** for a row's local stop ids (`FORMAT.md`): `sym` (an entry), `sym@d`, `callee=<site`. -/
+/-- **The record's ids** for a row's local stop ids (`FORMAT.md`): `sym` (an entry), `sym@d`, `callee=<site`; `#n` after an
+`n`-th arrival but the first. -/
 def Row.global (r : Row) : Row :=
+  let nth (q : StopReq) : String := if q.nth == 1 then "" else s!"#{q.nth}"
   let own (q : StopReq) : String := match q.sym, q.directive with
-    | some s, some 0 | some s, none => s
-    | some s, some d => s!"{s}@{d}"
+    | some s, some 0 | some s, none => s ++ nth q
+    | some s, some d => s!"{s}@{d}" ++ nth q
     | none, _ => q.id
   let first := r.stops.filterMap fun q ↦ if q.after.isNone then some (q.id, own q) else none
   let ids := r.stops.map fun q ↦ (q.id, match q.after with
