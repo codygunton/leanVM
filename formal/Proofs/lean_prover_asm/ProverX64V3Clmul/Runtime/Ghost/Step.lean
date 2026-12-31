@@ -582,6 +582,10 @@ private theorem operation_interp_gh [Kraken.Labels] [AddressSize] {Rd₀ Wr₀ R
     dsimp only [Operation.interp] at h ⊢
     refine operand_gh src p hf (fun v m₁ d₂' hf1 h1 => ?_) h
     exact set_gh dst v p hf1 hnext h1
+  | movbe dst src =>
+    dsimp only [Operation.interp] at h ⊢
+    refine operand_gh src p hf (fun v m₁ d₂' hf1 h1 => ?_) h
+    exact set_gh dst _ p hf1 hnext h1
   | movsx dst src =>
     dsimp only [Operation.interp] at h ⊢
     refine regOrMem_gh src p hf (fun v m₁ d₂' hf1 h1 => ?_) h
@@ -1019,7 +1023,7 @@ private theorem operation_interp_gh [Kraken.Labels] [AddressSize] {Rd₀ Wr₀ R
     refine hnext _ d₂ ?_ h
     exact hf
   | nop => exact hnext _ _ hf h
-  | pause | fence _ => exact hnext _ _ hf h
+  | pause | fence _ | endbr64 => exact hnext _ _ hf h
   | ud2 => simp only [Operation.interp, Kraken.Effects.AllAcc] at h
   | cbw =>
     dsimp only [Operation.interp, MachineData.setReg] at h ⊢
