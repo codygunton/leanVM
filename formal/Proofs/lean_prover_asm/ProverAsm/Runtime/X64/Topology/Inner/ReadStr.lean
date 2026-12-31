@@ -111,7 +111,8 @@ theorem at200 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmu
     rfl
   · exact rounds hp c D hi _ σ' P' C' N' M st3 rfl ⟨hf3.state 8 rfl rfl, hle', hM,
       (hf3.hm.regs .r13 _ rfl).trans h13', (hf3.hm.regs .rbx _ rfl).trans (h3.fl (o := 488) (by simp)),
-      (hf3.hm.regs .r14 _ rfl).trans (h3.fl (o := 504) (by simp))⟩ (.inl hf3.pc)
+      (hf3.hm.regs .r14 _ rfl).trans (h3.fl (o := 504) (by simp))⟩
+      (.inl ⟨hf3.pc, (congrArg BitVec.toNat (hf3.hm.regs .rcx (.lit 0) rfl)).trans_le (Nat.zero_le _)⟩)
   · refine at412 hp c D ((hf3.state 8 rfl rfl).sub sub fun _ h ↦ h) hle' ((hf3.hm.regs .r13 _ rfl).trans h13')
       (fun _ ↦ ?_) hf3.pc
     rw [show reg st3.data .r14 = reg st2.data .rdx from hf3.hm.regs .r14 _ rfl]
@@ -128,7 +129,8 @@ theorem at165 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmu
     Eventually (step1 Host.exe) (Goal rt S σ0 m0) st :=
   h.go0 (n := 1) c hp w165 hpc 0 (exL P C 0#64 M) [] [(0, 464, 472)] (hr0 h) ⟨fun st1 hf ↦
     rounds hp c D hi _ σ P C 0#64 M st1 rfl ⟨hf.state 8 rfl rfl, Nat.zero_le _, hM, (hf.hm.regs .r13 _ rfl).trans h13,
-      (hf.hm.regs .rbx _ rfl).trans h12, hf.hm.regs .r14 _ rfl⟩ (.inl hf.pc), trivial⟩
+      (hf.hm.regs .rbx _ rfl).trans h12, hf.hm.regs .r14 _ rfl⟩
+      (.inl ⟨hf.pc, (congrArg BitVec.toNat (hf.hm.regs .rcx (.lit 0) rfl)).trans_le (Nat.zero_le _)⟩), trivial⟩
 
 /-- **The size of the first read**, from the hint `H`. -/
 theorem at147 (D : Deps Rt S tb e s) (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)

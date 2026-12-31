@@ -30,6 +30,8 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Ru
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement (leBytes zeros Areas Encodes OpRec AllPairs WordsAt InputAt OutputAt EntryPre TableDataAt)
 
+attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+
 @[expose] public section
 
 /-! ## The memory -/

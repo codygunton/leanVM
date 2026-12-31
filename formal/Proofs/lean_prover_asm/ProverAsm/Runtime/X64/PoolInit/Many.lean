@@ -170,6 +170,20 @@ def SpawnTurnOr [Host] (rt : Runtime) (Sc off k : Nat) (tb : BitVec 64) (E : Mac
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧
       ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) ∨ E st') st
 
+/-- **`SpawnTurnOr` at one entry `m` of the closure**, and one pool. -/
+def SpawnTurnAt [Host] (rt : Runtime) (Sc off k : Nat) (tb : BitVec 64) (E : MachineState → Prop) (σ : RtState) (c P : BitVec 64) (T : Nat)
+    (m : MachineData) (p wp : BitVec 64) : Prop :=
+  ∀ i, 1 ≤ i → i < T → ∀ σ1 tbs st, st.pc = Host.addrOf (k + 126) → SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data →
+    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 123) ∧
+      ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) ∨ E st') st
+
+/-- **`SpawnTurnThen` at one entry `m` of the closure**, and one pool. -/
+def SpawnTurnThenAt [Host] (rt : Runtime) (Sc off k : Nat) (tb : BitVec 64) (E : MachineState → Prop) (σ : RtState) (c P : BitVec 64) (T : Nat)
+    (m : MachineData) (p wp : BitVec 64) : Prop :=
+  ∀ i, 1 ≤ i → i < T → ∀ σ1 tbs st, st.pc = Host.addrOf (k + 126) → SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data →
+    (∀ st', (st'.pc = Host.addrOf (k + 123) ∧ ∃ σ2 tbs', SpawnInv rt Sc σ c P tb off T m p wp (i + 1) σ2 tbs' st'.data) → Eventually (step1 Host.exe) E st') →
+    Eventually (step1 Host.exe) E st
+
 /-- **One turn of the thread loop with what follows it**: if each state after the turn leads to `E`, the turn does. -/
 def SpawnTurnThen [Host] (rt : Runtime) (Sc off k : Nat) (tb : BitVec 64) (E : MachineState → Prop) : Prop :=
   ∀ σ c P T m p wp, ClosurePre rt Sc σ c P T m → SpawnReady Sc σ c P tb m → ∀ i, 1 ≤ i → i < T → ∀ σ1 tbs st,
@@ -742,7 +756,7 @@ theorem loop_test (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) �
 
 /-- **The loop** from its head with `f + 1` threads left to start. -/
 theorem spawn_loop (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P T m) (hT : T < 2 ^ 59)
-    (hs : SpawnReady Sc σ c P tb m) (hturn : SpawnTurnOr rt Sc off k tb E) {p w : BitVec 64} :
+    {p w : BitVec 64} (hturn : SpawnTurnAt rt Sc off k tb E σ c P T m p w) :
     ∀ (f i : Nat), 1 ≤ i → i + f + 1 = T → ∀ σ1 tbs (st : MachineState), st.pc = Host.addrOf (k + 126) →
       SpawnInv rt Sc σ c P tb off T m p w i σ1 tbs st.data →
       Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 616) ∧
@@ -751,7 +765,7 @@ theorem spawn_loop (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ 
   induction f with
   | zero =>
     intro i h1 hf σ1 tbs st hpc hi
-    refine Eventually.bind (hturn σ c P T m p w h hs i h1 (by omega) σ1 tbs st hpc hi) fun st1 hst1 ↦ ?_
+    refine Eventually.bind (hturn i h1 (by omega) σ1 tbs st hpc hi) fun st1 hst1 ↦ ?_
     rcases hst1 with ⟨hpc1, σ2, tbs2, hi1⟩ | hs'
     · refine (loop_test hp h.rtp hT (by omega) hpc1 hi1).mono fun st2 ⟨hi2, h2⟩ ↦ ?_
       rcases h2 with ⟨e, hpc2⟩ | ⟨hlt, -⟩
@@ -760,7 +774,7 @@ theorem spawn_loop (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ 
     · exact .done _ (.inr hs')
   | succ f ih =>
     intro i h1 hf σ1 tbs st hpc hi
-    refine Eventually.bind (hturn σ c P T m p w h hs i h1 (by omega) σ1 tbs st hpc hi) fun st1 hst1 ↦ ?_
+    refine Eventually.bind (hturn i h1 (by omega) σ1 tbs st hpc hi) fun st1 hst1 ↦ ?_
     rcases hst1 with ⟨hpc1, σ2, tbs2, hi1⟩ | hs'
     · refine Eventually.bind (loop_test hp h.rtp hT (by omega) hpc1 hi1) fun st2 ⟨hi2, h2⟩ ↦ ?_
       rcases h2 with ⟨e, -⟩ | ⟨-, hpc2⟩
@@ -927,23 +941,32 @@ theorem closure_to_loop (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec r
       · exact absurd hb hn
   exact (to_loop hp h hs htls hplt hpc5 hr5 hi5 h136 hmade hnb).mono fun st6 ⟨hpc6, σ3, hi6⟩ ↦ .inl ⟨hT, hpc6, _, σ3, _, _, hi6⟩
 
+/-- **`POOL`'s closure with `T ≥ 2` threads at one entry `m`**, from the C library's contracts and the turns of the loop from there
+(`SpawnTurnAt`), the ends in `E`. -/
+theorem closure_many_at (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
+    (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hT2 : 2 ≤ T) {σ : RtState} {c P : BitVec 64} (hE : ClosureEnds T P E)
+    {m : MachineData} (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
+    (hturn : ∀ p wp, SpawnTurnAt rt Sc off k tb E σ c P T m p wp) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ClosurePostT rt Sc σ c P tb off T m st.data) ∨ E st)
+      ⟨m, Kraken.label! poolOnceClosureLabel⟩ := by
+  refine Eventually.bind (closure_to_loop (off := off) hp hmal hpos htls hplt hT2 hE h hs) fun st6 h6 ↦ ?_
+  rcases h6 with ⟨hT, hpc6, p, σ3, tbs, wp, hi6⟩ | hs'
+  swap
+  · exact .done _ (.inr hs')
+  refine Eventually.bind (spawn_loop hp h hT (hturn _ _) (T - 2) 1 (by decide) (by omega) σ3 _ st6 hpc6 hi6)
+    fun st7 hst7 ↦ ?_
+  rcases hst7 with ⟨hpc7, σ4, tbs, hi7⟩ | hs'
+  · exact (finish_many hp hT2 h hs hpc7 hi7).mono fun _ h ↦ .inl h
+  · exact .done _ (.inr hs')
+
 /-- **`POOL`'s closure with `T ≥ 2` threads**, from the C library's contracts and one turn of the loop
 (`SpawnTurnOr`), the ends in `E`. -/
 theorem closure_many_or (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hturn : SpawnTurnOr rt Sc off k tb E)
     (hT2 : 2 ≤ T) (σ : RtState) (c P : BitVec 64) (hE : ClosureEnds T P E) :
     Fmt.SpecOr (step1 Host.exe) E (Kraken.label! poolOnceClosureLabel) (fun m ↦ ClosurePre rt Sc σ c P T m ∧ SpawnReady Sc σ c P tb m)
-      (ClosurePostT rt Sc σ c P tb off T) := by
-  intro m ⟨h, hs⟩
-  refine Eventually.bind (closure_to_loop (off := off) hp hmal hpos htls hplt hT2 hE h hs) fun st6 h6 ↦ ?_
-  rcases h6 with ⟨hT, hpc6, p, σ3, tbs, wp, hi6⟩ | hs'
-  swap
-  · exact .done _ (.inr hs')
-  refine Eventually.bind (spawn_loop hp h hT hs hturn (T - 2) 1 (by decide) (by omega) σ3 _ st6 hpc6 hi6)
-    fun st7 hst7 ↦ ?_
-  rcases hst7 with ⟨hpc7, σ4, tbs, hi7⟩ | hs'
-  · exact (finish_many hp hT2 h hs hpc7 hi7).mono fun _ h ↦ .inl h
-  · exact .done _ (.inr hs')
+      (ClosurePostT rt Sc σ c P tb off T) := fun m ⟨h, hs⟩ ↦
+  closure_many_at hp hmal hpos htls hplt hT2 hE h hs fun p wp ↦ hturn σ c P T m p wp h hs
 
 /-- **`POOL`'s closure with what follows it**: if each state at its return leads to `E`, its call does. -/
 theorem closure_many_then (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)

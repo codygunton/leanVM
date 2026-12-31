@@ -185,7 +185,7 @@ structure WritePre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (M : 
   rdx : reg m .rdx = M.tpl
   rcx : reg m .rcx = M.args
   lock : ∃ x : BitVec 64, WordAt m.dmem (reg m .rdi) 8 x.toNat ∧ WordAt m.dmem x 8 (addrOf stderrLabel).toNat ∧
-    ∀ i < 8, Unwritten σ S (writerRegions (reg m .rdi)) m (reg m .rdi + BitVec.ofNat 64 i) ∧
+    (NoWrap (reg m .rdi) 8 ∧ NoWrap x 8) ∧ ∀ i < 8, Unwritten σ S (writerRegions (reg m .rdi)) m (reg m .rdi + BitVec.ofNat 64 i) ∧
       Unwritten σ S (writerRegions (reg m .rdi)) m (x + BitVec.ofNat 64 i)
   error : WordAt m.dmem (reg m .rdi + 8#64) 8 0
   borrow : WordAt m.dmem (addrOf stderrLabel + 16#64) 8 0

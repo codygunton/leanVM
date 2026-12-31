@@ -1,5 +1,6 @@
 module
 
+public import Bridge.ProverX64V3Clmul.Code.Runtime.OsStrBoundary
 public import ProverAsm.Runtime.X64.Fmt.Spec
 public import ProverAsm.Runtime.X64.Hrk.Main
 public import ProverAsm.Runtime.X64.OnceCall
@@ -18,7 +19,6 @@ public import ProverAsm.Runtime.X64.Topology.Mount.All
 public import ProverAsm.Runtime.X64.Topology.Mount.Const
 public import ProverAsm.Runtime.X64.Topology.PathBack.Next
 public import ProverAsm.Runtime.X64.Topology.PathBack.Pop
-public import ProverAsm.Runtime.X64.Topology.PathBack.Slow
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Cgroup.Utf8
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Siblings.FormatProof
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Spec
@@ -249,14 +249,10 @@ theorem pop_any (hC : SetupCode) (hS : 376 ≤ S) : PathBack.PopSpec rt S := by
   obtain ⟨_, h1⟩ := hC.mount.parse
   obtain ⟨_, h2⟩ := hC.mount.asPath
   obtain ⟨_, h3⟩ := hC.nextBack
-  obtain ⟨_, h4⟩ := hC.boundary
-  obtain ⟨_, h5⟩ := hC.pop
-  obtain ⟨_, h6⟩ := hC.mount.utf8
+  obtain ⟨_, h4⟩ := hC.pop
   have hp := PathBack.Parse.parse_spec h1 (Nat.le_refl 8)
-  exact PathBack.Pop.pop_spec (S0 := 200) h5 (PathBack.Next.next_spec (S0 := 8) h3 hp (by decide))
-    (PathBack.AsPath.asPath_mem (S0 := 8) h2 hp (by decide))
-    (PathBack.Slow.slow_spec (S0 := 24) h4 (PathBack.Slow.utf8Mem
-      (ProverX64V3Clmul.Shim.Start.FromUtf8.fromUtf8_spec h6) (Nat.le_refl 24)) (by decide)) (by omega)
+  exact PathBack.Pop.pop_spec (S0 := 200) h4 (PathBack.Next.next_spec (S0 := 8) h3 hp (by decide))
+    (PathBack.AsPath.asPath_mem (S0 := 8) h2 hp (by decide)) (by omega)
 
 theorem quota_read_all (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1104 + Sc ≤ S) :
     QuotaReadSpec rt S tb := by

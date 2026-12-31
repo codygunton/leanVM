@@ -101,6 +101,22 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S S' d : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
   {m0 m m' : MachineData} {u : JU} {v : JV} {C P E D Q N : BitVec 64} {ex : List (Nat × BitVec 64)}
 
+/-- A mount point of `2 ^ 61` bytes is in a block. -/
+theorem Mnt.big (h : Mnt m v) (h1 : 2 ^ 61 ≤ v.K.toNat) : ∃ b ∈ pL C P D Q (v.B u), 2 ^ 61 ≤ b.2 := by
+  rcases h.at_ with h2 | ⟨n, h2, h3⟩
+  · exact ⟨(v.M, v.kb), List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (mem_buf (by omega)))),
+      by simp only; omega⟩
+  · have h4 := img_lt h2
+    simp only at h4
+    omega
+
+/-- A rest of `2 ^ 61` bytes is in a block. -/
+theorem JS.big_rest (h : JS rt S σ0 tb R m0 u v d C P E D Q N m) (h1 : 2 ^ 61 ≤ v.rl.toNat) :
+    ∃ b ∈ pL C P D Q (v.B u), 2 ^ 61 ≤ b.2 :=
+  let ⟨o, _, h2⟩ := h.rest
+  ⟨(u.ag, u.cg.toNat), List.mem_append_right _ (List.mem_append_right _ (List.mem_append_right _
+    (List.mem_append_right _ (mem_buf (by omega))))), by simp only; omega⟩
+
 theorem Mnt.pos (h : Mnt m v) : 0 < v.K.toNat :=
   let ⟨i, hi, _⟩ := h.ord
   Nat.lt_of_le_of_lt (Nat.zero_le i) hi

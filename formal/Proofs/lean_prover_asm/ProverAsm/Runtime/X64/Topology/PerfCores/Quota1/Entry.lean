@@ -356,7 +356,7 @@ theorem quota1_run (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S') 
   rcases g2 with ⟨h0, hC2⟩ | ⟨h0, hC2⟩
   · refine Cr.slot (j := 1433) (ex' := u.ws) hp w1425 he hS1 hC2 (.inl (by simp [runtimeSyms])) g1 (by decide +kernel)
       [(0, 0, 8), (0, 24, 48)] (by decide +kernel) rfl (fun _ h ↦ h) ms ⟨fun st3 h3 ↦ ?_, fun st3 h3 ↦ ?_, trivial⟩
-    · exact (stop_run hp w2746 he hS1 (h3.cr 8 rfl) h3.pc (by simp [topoStops]) (by decide +kernel)).mono
+    · exact (stop_run .quota1Path rfl (fun _ h ↦ h) hp w2746 he hS1 (h3.cr 8 rfl) h3.pc rfl (by decide +kernel)).mono
         fun _ h ↦ .inr h
     · exact absurd h0 (ne64 h3.hc.1)
   refine Cr.slot (j := 1433) (ex' := u.ws) hp w1425 he hS1 hC2 (.inl (by simp [runtimeSyms])) g1 (by decide +kernel)
@@ -377,7 +377,7 @@ theorem quota1_run (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S') 
   rcases d3 with ⟨e0, hC4⟩ | ⟨e0, hC4⟩
   · refine Cr.step0 (j := 0) (ex' := _) hp w1433 he hS1 hC4 d1 (by decide +kernel) ⟨hC4.fr.rsp, trivial⟩ trivial
       [(0, 72, 96)] (by decide +kernel) rfl (fun _ h ↦ h) ms4 ⟨fun st5 h5 ↦ ?_, fun st5 h5 ↦ ?_, trivial⟩
-    · exact (stop_run hp w2756 he hS1 (h5.cr 8 rfl) h5.pc (by simp [topoStops]) (by decide +kernel)).mono
+    · exact (stop_run .quota1Mount rfl (fun _ h ↦ h) hp w2756 he hS1 (h5.cr 8 rfl) h5.pc rfl (by decide +kernel)).mono
         fun _ h ↦ .inr h
     · exact absurd e0 (ne64 h5.hc.1)
   refine Cr.step0 (j := 0) (ex' := vecW 24 128#64 (reg st2.data .rax) 0#64 ++ u.ws) hp w1433 he hS1 hC4 d1

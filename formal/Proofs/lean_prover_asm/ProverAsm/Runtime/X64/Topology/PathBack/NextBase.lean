@@ -135,12 +135,12 @@ theorem Cut.step (h : Cut n b len) (hz : LastComp len l b c z 255) (hl : l ≤ 1
     · exact absurd (hz.single hl hn).2 (by decide)
 
 /-- **A component** is the result. -/
-theorem Cut.found (h : Cut n b len) (hz : LastComp len l b c z t) (hl : l ≤ 1) (ht : t ≠ 255) :
+theorem Cut.found (h : Cut n b len) (hz : LastComp len l b c z t) (hl : l ≤ 1) (h0 : l = 1 → b 0 < 128) (ht : t ≠ 255) :
     NextPost n b (len - z) t := by
   have h1 := h.le
   have h2 := hz.tags
   refine ⟨by omega, fun h3 ↦ by omega, .inr (.inr ⟨by omega, by omega, ?_⟩), fun s h3 h4 h5 h6 ↦ ?_,
-    fun h3 h4 ↦ ?_⟩
+    fun h3 h4 ↦ ?_, fun _ ↦ hz.edge hl h0⟩
   · have h3 : ¬ (len - c = 0 ∨ (len - c = 1 ∧ b c = 46)) := fun h4 ↦ ht (by
       rw [hz.tag]
       unfold tagOf

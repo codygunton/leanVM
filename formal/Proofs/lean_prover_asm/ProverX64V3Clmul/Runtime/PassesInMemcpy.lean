@@ -31,7 +31,6 @@ namespace ProverX64V3Clmul.DispKit
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg NativeRustcX64.BinaryBridge ProverAsm.Runtime
 open ProverAsm.Runtime.LibcWitness (libc spec lay dfKept_of_all memmove_spec step1In_at)
 
-attribute [-instance] Witness.labels
 
 /-- The label that this `memcpy` passes: that of `cpu::prove_execution`. -/
 def passed : Label := ProverX64V3Clmul.Prove.CpuProveExecution.entryLabel

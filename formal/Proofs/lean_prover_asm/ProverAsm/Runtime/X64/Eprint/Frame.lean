@@ -457,6 +457,14 @@ theorem write_pre (hS : 112 + S0 ≤ S) (h : Locked rt S σ0 tb M m0 σ m) : Wri
     have := (E.frame hS' (o := 40) (by decide)).1
     unfold NoWrap at hfw ⊢
     omega
+  have hw32 : NoWrap (fr m0 + 32#64) 8 := by
+    have : (fr m0 + 32#64).toNat = _ := (E.frame hS' (o := 32) (by decide)).1
+    unfold NoWrap at hfw ⊢
+    omega
+  have hw64 : NoWrap (fr m0 + 64#64) 8 := by
+    have : (fr m0 + 64#64).toNat = _ := (E.frame hS' (o := 64) (by decide)).1
+    unfold NoWrap at hfw ⊢
+    omega
   have hw16 : NoWrap (addrOf stderrLabel + BitVec.ofNat 64 16) 8 := by
     unfold NoWrap at hlw ⊢
     rw [toNat_add_of_lt (by omega)]
@@ -471,7 +479,7 @@ theorem write_pre (hS : 112 + S0 ≤ S) (h : Locked rt S σ0 tb M m0 σ m) : Wri
   have hin : ∀ r ∈ writerRegions (fr m0 + 32#64), ∀ i < r.2, InRegions (writerRegions (fr m0 + 32#64)) (r.1 + BitVec.ofNat 64 i) :=
     fun r hr i hi ↦ ⟨r, hr, inRange_at (hreg r hr).1 hi⟩
   refine ⟨E.call_pre hS hr h.rsp h.df, h.rsi, h.rdx, h.rcx, ⟨fr m0 + 64#64, ?_⟩, ?_, h.borrow, ?_, ?_⟩ <;> rw [h.rdi]
-  · refine ⟨h.writer, h.ptr, fun i hi ↦ ⟨?_, ?_⟩⟩
+  · refine ⟨h.writer, h.ptr, ⟨hw32, hw64⟩, fun i hi ↦ ⟨?_, ?_⟩⟩
     · rw [addr_add]
       exact ho _ (by omega) (by omega) (by omega)
     · rw [addr_add]

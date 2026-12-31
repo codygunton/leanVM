@@ -1,10 +1,11 @@
 module
 
-public import ProverAsm.Runtime.X64.Topology.Stops
+public import ProverAsm.Runtime.X64.Topology.Big
 public import ProverAsm.Runtime.X64.Topology.HashSet.Arith
 public import ProverAsm.Runtime.X64.Topology.HashSet.Kit
 public import ProverAsm.Runtime.X64.Topology.HashSet.Model
 public import ProverAsm.Runtime.X64.Topology.HashSet.RehashWalks
+public import ProverAsm.Runtime.X64.Topology.HashSet.Table
 public import ProverAsm.Heavy
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverAsm.Runtime.X64.Topology.HashSet.RehashWalks
@@ -35,12 +36,6 @@ open ProverX64V3Clmul.Std.MakeHasherClosure0 (code jumpTargets)
 structure TabMem (d : DataMem) (nb : BitVec 64) (b : Nat) (u : SetTab) : Prop where
   ctrlB : ∀ j < b + 15, d.get? (nb + BitVec.ofNat 64 (24 * b + j)) = some (u.ctrl j)
   elems : ∀ i < b, u.Full i → strE d (nb + BitVec.ofNat 64 (24 * (b - 1 - i))) (u.key i) ()
-
-/-- The block of a table of `b` buckets. -/
-abbrev tabBlk (nb : BitVec 64) (b : Nat) : Blk := (nb, 25 * b + 16)
-
-/-- A number of buckets: a power of two of at least 4. -/
-def Pow (b : Nat) : Prop := ∃ e, b = 2 ^ e ∧ 2 ≤ e
 
 /-- The old table's block. -/
 abbrev oldAt (ctrl : BitVec 64) (t : SetTab) : BitVec 64 := ctrl - BitVec.ofNat 64 (24 * (t.mask + 1))
@@ -89,7 +84,7 @@ structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List
   fill : Filled (b - 1) u l
 
 /-- What the function's run reaches: its return, or a stop. -/
-def Goal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (ctrl : BitVec 64) (t : SetTab) (m0 : MachineData)
+def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (ctrl : BitVec 64) (t : SetTab) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SetRehashPost rt S σ0 ctrl t m0 st.data) ∨ TopoStop st
 
@@ -99,41 +94,6 @@ abbrev envB (m0 m : MachineData) (Rs : List Blk) (ret : BitVec 64) : Env := wenv
 end
 
 public section
-
-/-! ## Addresses -/
-
-theorem add_sub_ofNat {x : BitVec 64} {p q : Nat} (h : q ≤ p) :
-    x + BitVec.ofNat 64 p - BitVec.ofNat 64 q = x + BitVec.ofNat 64 (p - q) := by
-  have h1 : BitVec.ofNat 64 p = BitVec.ofNat 64 (p - q) + BitVec.ofNat 64 q := by
-    rw [← BitVec.ofNat_add, Nat.sub_add_cancel h]
-  rw [h1, ← BitVec.add_assoc, BitVec.add_sub_cancel]
-
-/-- Bucket `i`, from the block's start. -/
-theorem bucket_base {nb : BitVec 64} {b i : Nat} (hi : i < b) :
-    bucketAt (nb + BitVec.ofNat 64 (24 * b)) 24 i = nb + BitVec.ofNat 64 (24 * (b - 1 - i)) := by
-  unfold bucketAt
-  rw [add_sub_ofNat (by omega), show 24 * b - 24 * (i + 1) = 24 * (b - 1 - i) by omega]
-
-theorem Pow.four {b : Nat} (h : Pow b) : ∃ q, b = 4 * q ∧ 0 < q := by
-  obtain ⟨e, rfl, he⟩ := h
-  refine ⟨2 ^ (e - 2), ?_, Nat.two_pow_pos _⟩
-  rw [show (4 : Nat) = 2 ^ 2 from rfl, ← Nat.pow_add]
-  congr 1
-  omega
-
-theorem Pow.succ {b : Nat} (h : Pow b) : ∃ n, b - 1 + 1 = 2 ^ n :=
-  let ⟨e, he, _⟩ := h
-  ⟨e, by rw [Nat.sub_add_cancel (he ▸ Nat.one_le_two_pow), he]⟩
-
-/-- **A table's block.** -/
-theorem block_pow {c : BitVec 64} {b : Nat} (h : Pow b) :
-    HashTable.block 24 c (b - 1) = [(c - BitVec.ofNat 64 (24 * b), 25 * b + 16)] := by
-  obtain ⟨q, hq, h0⟩ := h.four
-  have h1 : b - 1 + 1 = b := by omega
-  have h2 : ctrlOff 24 b = 24 * b := by unfold ctrlOff; omega
-  rw [HashTable.block, ite_eq_right (by omega), h1, h2]
-  congr 2
-  omega
 
 /-! ## A table's block in memory -/
 
@@ -344,16 +304,27 @@ theorem walkB (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
   · exact h.fr.next (Ws := []) he.pre.1 hS (fun _ h ↦ nomatch h) hh.1 hs (b := 8) rfl hex
       (of_decide_eq_true (List.all_eq_true.mp hd lf hlf)) rfl
 
-/-- **The overflow's panic**: a stop. -/
+omit [Host] in
+/-- A full table of so many strings has a block of `2 ^ 61` bytes. -/
+theorem Ent.table_big [Kraken.Labels] (he : Ent rt S σ0 ctrl t m0) (h : 2 ^ 57 ≤ t.items + 1) :
+    ∃ b ∈ setBlk ctrl t, 2 ^ 61 ≤ b.2 := by
+  have h1 := RawTable.capOf_lt t.mask
+  rw [he.items_eq] at h
+  refine ⟨tabBlk (oldAt ctrl t) (t.mask + 1), ?_, by simp only; omega⟩
+  rw [he.blk (by omega)]
+  exact List.mem_singleton_self _
+
+/-- **The overflow's panic**: a stop, with a large block. -/
 theorem at94 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
     (h : Base rt S σ0 R ctrl t m0 σ L ex 8 st.data) (hex : aboveOk 8 128 ex pu = true)
-    (hpc : st.pc = Host.addrOf (k + 94)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+    (hw : ∃ b ∈ L, 2 ^ 61 ≤ b.2) (hpc : st.pc = Host.addrOf (k + 94)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
   refine walkB hp he hS h hex (Rs := []) (fun _ h ↦ nomatch h) rfl (j := 99) (d := 0) w94 hpc (by decide +kernel)
     trivial trivial (fun _ h ↦ nomatch h) trivial trivial (by decide +kernel) (by decide +kernel)
-    fun lf hlf st1 hh _ _ ↦ ?_
+    fun lf hlf st1 hh hB1 _ ↦ ?_
   rw [List.mem_singleton] at hlf
   subst hlf
-  exact .done _ (.inr ⟨"_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt", by simp [topoStops], hh.2.2.1⟩)
+  obtain ⟨_, h1, h2⟩ := hw
+  exact .done _ (.inr (.of_call .setSize hp hh.2.2 ((hB1.body.bigLive h1 h2).range hB1.body.at_)))
 
 /-- **A failed allocation**: a stop. -/
 theorem at402 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
@@ -364,7 +335,7 @@ theorem at402 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
     fun lf hlf st1 hh _ _ ↦ ?_
   rw [List.mem_singleton] at hlf
   subst hlf
-  exact .done _ (.inr ⟨"_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error", by simp [topoStops], hh.2.2.1⟩)
+  exact .done _ (.inr (.of_call .setTable hp hh.2.2 trivial))
 
 end
 
