@@ -93,7 +93,7 @@ theorem RoomLib.segEnd (L : RoomLib rt R tb) {σ₀ : RtState} {C a r : Nat}
     refine ⟨_, σ', hpost st' ⟨h1, h2, ⟨σ', hc.imp (fun ⟨x, y, z⟩ => ⟨x, RtPostRel.weak (hw r) y, z⟩)
       fun ⟨x, y, z⟩ => ⟨x, RtPostRel.weak (hw r) y, z⟩, hh⟩, h4⟩, L.mono ha _ _ ?_⟩
     exact hc.elim (fun h => h.2.1.2.1) fun h => h.2.1.2.1
-  · rcases h with ⟨S, σ, ⟨hb, e⟩, hpc, hpre, hmap, hnw, hdf, -, -, hpost⟩ | ⟨S, σ, ⟨hb, e⟩, hpc, hpre, hdf, -, hpost⟩
+  · rcases h with ⟨S, σ, ⟨hb, e⟩, hpc, hpre, hmap, hnw, hdf, -, -, hpost⟩ | ⟨S, σ, ⟨hb, e⟩, hpc, hpre, hdf, hdso, -, hpost⟩
     · obtain rfl : σ = σ₀ := e
       have F : TlsGetAddrSpec (R r) S tb := (L.tls r).up hb
       obtain ⟨m, pc⟩ := st
@@ -106,7 +106,7 @@ theorem RoomLib.segEnd (L : RoomLib rt R tb) {σ₀ : RtState} {C a r : Nat}
       exact ⟨_, σ', hpost st' ⟨h1, h2, ⟨σ', RtPostRel.weak (hw r) hp, h3⟩, h4⟩, L.mono ha _ _ hp.2.1⟩
     · obtain rfl : σ = σ₀ := e
       have F : CxaThreadAtexitSpec (R r) S := (L.cxa r).up hb
-      refine (call_at (F σ) hpc ⟨RtPre.inv hpre hI, hdf⟩).monoR fun st' h => ?_
+      refine (call_at (F σ) hpc ⟨RtPre.inv hpre hI, hdf, hdso⟩).monoR fun st' h => ?_
       obtain ⟨h1, h2, ⟨σ', hp, h3⟩, h4⟩ := h
       exact ⟨_, σ', hpost st' ⟨h1, h2, ⟨σ', RtPostRel.weak (hw r) hp, h3⟩, h4⟩, L.mono ha _ _ hp.2.1⟩
   · obtain rfl : σ = σ₀ := e

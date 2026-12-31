@@ -120,7 +120,9 @@ at `sc.tbs 0 + addrOf inTaskDtpoffLabel` clear (`for_each` panics when it is set
 byte, the tables, the vtable, the round constants and the `tls_index` apart, off the stack, none of the
 runtime's (`Regions`); none of them a scratch's (`ScratchPre`); the panic counter apart (`PanicFree`); the
 read-only data none of the runtime's or the pool's (`RodataSafe`); the pool's memory and the statics a
-dispatch reads apart from what the call writes (`SharedApart`); the workers' scratches off the stack, as `InlineDispatchPre` asks
+dispatch reads apart from what the call writes (`SharedApart`), but what no code writes (the tables, the vtable, the
+`tls_index`, `ro`) may share bytes with what a worker's start only reads (`ThreadRo`), as in `OodPre`: the linker can
+make one `tls_index` for the module; the workers' scratches off the stack, as `InlineDispatchPre` asks
 for a dispatch inlined in the function's code; no byte of the hole data memory (`HoleUnmapped`), which a dispatch of claims that
 allocate asks. -/
 def FromCommittedPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
@@ -129,6 +131,8 @@ def FromCommittedPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T 
   let rs := fromCommittedRegions m col ++ tableRegions fromCommittedTables ++
     vtableRegions (dispatchVtables fromCommittedVtables) ++
     [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+  let ro := tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel]
   m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧ RtPre rt S σ m ∧ PoolReady σ T pool wp cell sc m.dmem ∧
     (reg m .rsi).toNat = sh.nLog ∧ (reg m .rdx).toNat = sh.depth ∧ sh.Valid ∧
     (reg m .rcx).toNat = instances ∧ instances ≤ sh.n ∧
@@ -144,7 +148,7 @@ def FromCommittedPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T 
       vtableRegions (dispatchVtables fromCommittedVtables) ++
       [(ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)] ++
       tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
-    SharedApart σ S pool wp T cell sc rs m ∧ (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
+    SharedApart σ S pool wp T cell sc rs m ro ∧ (∀ p, InRegions (sc.regions T) p → ¬ scratchRet m S p) ∧
     HoleUnmapped m.dmem
 
 /-- The heap blocks of the result: the `Vec<Extent>`'s buffer, the extent's when `written > 0`, the padding's when `padded`. -/

@@ -366,7 +366,7 @@ theorem once_closed_in {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km 
       (pagedRepr Block) (rt.withBudget Sl) tb off (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
   once_closed_in_on hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3
 
-/-- **`once_closed_in_on` with the stops in one set** `Stp`: `j1`, `j2`, `hst`: the stops of a dispatch and of the pool's setup are the caller's. -/
+/-- **`once_closed_in_on` with the stops in one set** `Stp`: `j1`, `j2`: it has the stops of a dispatch and of the pool's setup. -/
 theorem once_closed_on [CallShape] {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks)
@@ -375,10 +375,10 @@ theorem once_closed_on [CallShape] {Block : Type} {tb : BitVec 64} {off S0 Sl Sw
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (j1 : ∀ st, SegRun.Top.Prep.JoinStop st → Stp st) (j2 : ∀ st, DispKit.ColdStop st → Stp st) (hst : StopsOk Stp) :
+    (j1 : ∀ st, SegRun.Top.Prep.JoinStop st → Stp st) (j2 : ∀ st, DispKit.ColdStop st → Stp st) :
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
-  once_closed_in_on hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 Stp Stp (fun _ h ↦ h) (fun st h ↦ j2 st (.inl h)) hst j1 (setupStops_cold j2)
+  once_closed_in_on hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 Stp JoinStop j1 (fun _ h ↦ .inl h) joinStop_ok j1 (setupStops_cold j2)
 
 /-- **`once_closed_on` for the C entry's program** (`shimRepr`), with `LibDf` in the place of `DfKept`. -/
 theorem once_closed_libDf {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
@@ -389,10 +389,10 @@ theorem once_closed_libDf {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks 
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (j1 : ∀ st, SegRun.Top.Prep.JoinStop st → Stp st) (j2 : ∀ st, DispKit.ColdStop st → Stp st) (hst : StopsOk Stp) :
+    (j1 : ∀ st, SegRun.Top.Prep.JoinStop st → Stp st) (j2 : ∀ st, DispKit.ColdStop st → Stp st) :
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
-  once_closed_on hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 j1 j2 hst
+  once_closed_on hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 j1 j2
 
 /-- **`once_closed_on` for the C entry's program** (`shimRepr`). -/
 theorem once_closed {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
@@ -403,10 +403,10 @@ theorem once_closed {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : N
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (j1 : ∀ st, SegRun.Top.Prep.JoinStop st → Stp st) (j2 : ∀ st, DispKit.ColdStop st → Stp st) (hst : StopsOk Stp) :
+    (j1 : ∀ st, SegRun.Top.Prep.JoinStop st → Stp st) (j2 : ∀ st, DispKit.ColdStop st → Stp st) :
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
-  once_closed_libDf hpl hps hkm hcode h hx hs loaded hsp hv hser hRC (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC) henv h1 h2 h3 j1 j2 hst
+  once_closed_libDf hpl hps hkm hcode h hx hs loaded hsp hv hser hRC (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC) henv h1 h2 h3 j1 j2
 
 section
 variable {Trace Block : Type} {V : ExecVocab} {PR : ProverAsm.Model.End.ProgramRepr} {R : OnceRel Trace Block} {XR : ExecRepr Trace Block}

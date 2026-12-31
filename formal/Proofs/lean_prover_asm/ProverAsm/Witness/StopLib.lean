@@ -18,7 +18,7 @@ What the last of these calls, std's `__rust_end_short_backtrace`, has no ingeste
 
 It also has a `write` that returns `1` and writes nothing, and the label of std's error for a `write` that writes nothing (`ioCode`).
 
-A worker's start routine is a stand-in that goes to std's report of a refused thread key (`startCode`), where `ColdLib` goes to `abort`: here each start is refused. It says nothing of the pinned `thread_start`.
+A worker's start routine is a stand-in that goes to std's report of a refused thread key (`startCode`): each start is refused. It says nothing of the pinned `thread_start`.
 -/
 
 namespace ProverAsm.Witness.StopLib
@@ -27,7 +27,7 @@ open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Runtime.L
 open ProverAsm.Witness ProverAsm.Witness.Place ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Rests ProverAsm.Witness.PlaceOwners
 open ProverAsm.Witness.PlaceHost ProverAsm.Witness.LibHost ProverAsm.Witness.CallLabels ProverAsm.Witness.SeqHost
 open ProverAsm.Witness.ColdLib (madeLabels startL idsL)
-open ProverAsm.Runtime.Spawn (stderrFmtLabel)
+open ProverAsm.Runtime.Spawn (keyFailLabel)
 open Kraken.X64.Parser
 
 @[expose] public section
@@ -50,12 +50,11 @@ def madeLabels' : List Label := "write" :: Abort.backL :: (madeLabels ++ zeroLab
 /-- The labels with no code that stay. -/
 def stubsS : Program := (stubLabels.filter fun l ↦ !madeLabels'.contains l).flatMap fun l ↦ [.label l, .nops 16]
 
-/-- **Each start is refused**: a worker's start routine goes to `<Stderr as Write>::write_fmt`, one of the two ends in `StartRefused`. From there it goes on to `abort` (`reportCode`). -/
-def startCode : List Directive :=
-  [.label startL, .instr (.regular .W64 .W64 (.jmp (.rel (.sub (.label stderrFmtLabel) .after_current_instruction))))]
+/-- **Each start is refused**: a worker's start routine goes to std's report of a thread-local key that could not be used, an end in `StartRefused`. -/
+def startCode : List Directive := jumpTo startL keyFailLabel
 
-/-- The report of a refused start goes to `abort`, a stop entry. In std the message is printed before it. -/
-def reportCode : List Directive := stopAt stderrFmtLabel
+/-- The place of that report, with no code of its own. -/
+def reportCode : List Directive := [.label keyFailLabel, .nops 16]
 
 /-- The stand-ins: a worker's start routine, the report of used up thread ids. -/
 def standInsS : Program := startCode ++ (stopAt idsL ++ reportCode)

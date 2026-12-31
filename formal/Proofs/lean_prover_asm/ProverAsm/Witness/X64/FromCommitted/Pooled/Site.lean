@@ -54,14 +54,23 @@ theorem vt_at (hc : c.Pre) : VtableSlotAt c.m.dmem (addrOf fromCommittedVtableLa
 theorem vt_mapped (hc : c.Pre) (h : InRange (addrOf fromCommittedVtableLabel + BitVec.ofNat 64 vtableCall) 8 q) : (c.m.dmem.get? q).isSome :=
   LocalJob.mapped_at (vt_at hc).1.1 h
 
-/-- The words of the threads' code: read only. -/
+/-- `IN_TASK`'s byte is none of the precondition's read-only regions: none of them has one byte. -/
+theorem it_not_ro : (c.it, 1) ∉ tableRegions fromCommittedTables ++ vtableRegions (dispatchVtables fromCommittedVtables) ++
+    tlsIndexRegions [addrOf inTaskTlsIndexLabel] := by
+  have ht : ∀ t ∈ fromCommittedTables, t.2.length ≠ 1 := by decide +kernel
+  simp only [tableRegions, vtableRegions, dispatchVtables, tlsIndexRegions, List.map_map, List.mem_append, List.mem_map,
+    Function.comp_def, Prod.mk.injEq, List.mem_singleton, exists_eq_left, not_or, not_exists, not_and]
+  exact ⟨⟨fun t hm _ h1 ↦ ht t hm h1, fun _ _ _ h1 ↦ absurd h1 (by decide)⟩, fun _ h1 ↦ absurd h1 (by decide)⟩
+
+/-- The words of the threads' code: read only, and not `IN_TASK`'s byte, which the call writes. -/
 theorem threadRo (hc : c.Pre) (hT : 2 ≤ c.T) (h : ThreadRo q) :
-    ¬ scratchRet c.m c.S q ∧ ¬ c.σ.own q ∧ (c.m.dmem.get? q).isSome ∧ ¬ InRegions (c.sc.regions c.T) q ∧ ¬ InRegions c.rs q ∧
+    ¬ scratchRet c.m c.S q ∧ ¬ c.σ.own q ∧ (c.m.dmem.get? q).isSome ∧ ¬ InRegions (c.sc.regions c.T) q ∧ ¬ InRange c.it 1 q ∧
       ¬ PoolMem c.pool c.wp c.T c.m.dmem q ∧ ¬ LateMem c.σ c.T c.sc.tbs q := by
   have hP := hc.poolReady
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hSA, -⟩ := hc
   obtain ⟨h1, h2, -, h4, h5⟩ := hSA.2.2.2.2.1 hT q h
-  exact ⟨h1, h2, (hSA.2.2.2.2.2 hT).1 q (.inr h), h4, fun ⟨r, hr, hx⟩ ↦ (nomatch h5 r hr hx), (hP.2.2.2 hT).2.2 q h⟩
+  exact ⟨h1, h2, (hSA.2.2.2.2.2 hT).1 q (.inr h), h4, fun hx ↦ it_not_ro (h5 _ Fn.Pre.it_mem hx),
+    (hP.2.2.2 hT).2.2 q h⟩
 
 /-- **What a dispatch reads and nobody writes** is before the tasks as at the entry. -/
 theorem ro_same (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hT : 2 ≤ c.T) (hq : ReadOnly c.cell fromCommittedVtableLabel q) :
@@ -81,7 +90,7 @@ theorem ro_same (h : AtTasks c σ1 ext sv s) (hc : c.Pre) (hT : 2 ≤ c.T) (hq :
     · exact h4 ⟨_, List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_cons_of_mem _ List.mem_cons_self⟩, hx⟩
     · exact h2 hx
     · exact some_none h3 hx
-    · exact h5 ⟨_, Fn.Pre.it_mem, hx⟩
+    · exact h5 hx
   · have hin := vt_in hq
     refine h.past.same q ?_
     rintro ((hx | hx) | hx)

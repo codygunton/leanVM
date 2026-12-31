@@ -163,7 +163,7 @@ theorem PoolSite.opened {st : MachineState} (h : PoolSite X c it ls σ st.data)
     (hpc : st.pc = Host.addrOf (k + X.start)) :
     Eventually (step1 Host.exe) (fun o => o.pc = Host.addrOf (k + X.opens) ∧ Opened X c it st.data.dmem o.data)
       st := by
-  obtain ⟨hpanicNw, rs, -, hSA⟩ := hp.sharedApart
+  obtain ⟨hpanicNw, rs, _, -, -, hSA⟩ := hp.sharedApart
   have PP := h.pool
   have hpa := PP.pool
   have hnw : NoWrap c.fbase 632 := hp.fr_nw

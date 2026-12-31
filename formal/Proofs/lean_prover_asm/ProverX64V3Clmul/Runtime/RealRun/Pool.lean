@@ -87,7 +87,7 @@ def Stop.σP (R : Rec) (s : Stop) : RtState where
   own := fun p ↦ (s.σ R).own p ∧ ¬ InRegions s.tlsRanges p
   live := (s.liveBV).getD []
   tls := s.tbs
-  thr := fun i ↦ if s.started i then s.threadRec i else 0
+  thr := fun i ↦ if i < s.threadCount ∧ s.started i = true then s.threadRec i else 0
   arg := fun _ ↦ 0
 
 /-- The choice, for the ghosts column. -/
@@ -375,7 +375,7 @@ theorem poolLive_of (hf : fits s.dataRegions = true) (h : poolLiveB R s = true) 
       have := List.all_eq_true.mp h3 i (List.mem_range.mpr hi)
       rw [Bool.or_eq_true, beq_iff_eq] at this
       exact this.resolve_left (by omega)
-    have e : (s.σP R).thr i = s.threadRec i := ite_eq_left hs
+    have e : (s.σP R).thr i = s.threadRec i := ite_eq_left ⟨hi, hs⟩
     rw [e]
     exact ⟨(handle hi hs).1, (handle hi hs).2, fun _ ↦ threadOf_eq hf i, recAligned_of ha h0 hi hs⟩
 

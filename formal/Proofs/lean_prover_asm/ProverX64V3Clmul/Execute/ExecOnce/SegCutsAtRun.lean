@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.SeedOwnProve
 public import ProverX64V3Clmul.Execute.ExecOnce.TightKit
 public import ProverX64V3Clmul.Execute.SegRun.Top.OnceCallees
@@ -127,10 +128,10 @@ inductive SegCutEndOf [CallShape] [Host] (Et Ep : MachineState → Prop) {Block 
   | startup (stop : AllocAbort st)
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
 
-/-- **`SegCutEndOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`SegCutEndOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev SegCutEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop :=
-  SegCutEndOf AtStop AtStop C₀ b tb off S k ks ke Hm x st
+  SegCutEndOf AtStop (PoolStops b tb off) C₀ b tb off S k ks ke Hm x st
 
 end
 

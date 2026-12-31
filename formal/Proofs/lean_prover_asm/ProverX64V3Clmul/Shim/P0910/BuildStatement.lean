@@ -19,7 +19,8 @@ claim (`CutOrStop`), and at the stop or later a stop entry (`StopEntry`).
 - *Linked file:* the placed code (`ListPlaced`, `MorePlaced`, the shim, `prove_execution`, `execute_once`, `segments::run`, `execute`'s memory
   walk), the link (`BuildRunLink`, `LayoutSecs`, `ExecLink`) and the executor's read-only objects at the entry (`ExecOnlyAt`). That the real file
   meets them is not shown.
-- *Runtime:* the library's contracts and stacks (`ProveLibrary`, with `DfKept`, which a process with glibc 2.44 does not meet), `getenv` of
+- *Runtime:* the library's contracts and stacks (`ProveLibraryDf`, with `LibDf`: only `bcmp` and the two setups return with the direction flag
+  clear), `getenv` of
   `DBG_PROF` (`GetenvDbgProfSpec`), the three stack bounds `h1`–`h3`, the tables' label at a nonzero address (`hT0`), and the random keys for
   memory with the 16 bytes of the path's constant at `.LCPI1124_0` (`RandomStateMasked`, open: a contract of the library that no proof
   discharges), which has no end for a refused request for random bytes. `start`'s contract at every call (`StartSpecAlloc`) is not a premise:
@@ -72,7 +73,7 @@ def BuildEach [Host] : Prop :=
     (_L : BuildRunLink) (_E : LayoutSecs szs secs sp sq sv) (_hlk : ExecLink) (_hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (_hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (_B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (_B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (_h1 : b.rt.budget + 6128 ≤ Sc) (_h2 : Sc + SegRun.workerFrame ≤ Sw) (_h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (_I : LegalCall b x R tb cell off M t) (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)

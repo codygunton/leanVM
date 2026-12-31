@@ -111,7 +111,7 @@ private def coldBodies : List (List Directive) :=
     Runtime.FmtStrCore.code, Runtime.FmtString.code, Runtime.FmtUsize.code, Runtime.FmtU32.code, Runtime.Getenv0.code, Pool.ParallelDrain.code, Pool.TopologyTopologyClosure0.code, Pool.TopologyTopologyClosure02.code,
     Pool.TopologyPerfCores.code, Runtime.FileOpenC.code, libcOf Place.All.libNames, Common.Memcpy.code, Common.Memset.code, getenvCode, openCode, stopAt "sched_getaffinity",
     attrInitCode, attrStackCode, attrDestroyCode, detachCode, sysconfCode, dlsymCode, minStackCode, createCode,
-    stopAt startL, stopAt idsL]
+    jumpTo threadStartLabel keyFailLabel]
 
 private theorem cold_apart : (coldBodies.all beside) = true := by heavy_decide
 
@@ -133,14 +133,14 @@ private theorem cold_off (hp : Placed Prove.CpuProve.code kp) (he : Placed Prove
     ⟨op 22 rfl topoEntry_in, op 23 rfl topoSetup_in, op 24 rfl perfCores_in, op 25 rfl fileOpenC_in⟩ ⟨_, _, hl, Place.All.lib_flags⟩
     (op 27 rfl memcpy_in) (op 28 rfl memset_in) env (fun m b h1 h2 ↦ @open64_stops (exitHost (textPlaces kp ke retAddr)) _ ho m b h1 h2) (op 31 rfl affinity_in)
     ⟨op 32 rfl t1, op 33 rfl t2, op 34 rfl t3, op 35 rfl t4, op 36 rfl t5, op 37 rfl t6, op 38 rfl t7, op 39 rfl t8⟩
-    (op 40 rfl startStop_in) (op 41 rfl idsStop_in)⟩, env⟩
+    (op 40 rfl startStop_in)⟩, env⟩
 
 /-- **The runtime has its contracts with data at the places of the text**, and `DBG_PROF` is not set. -/
 theorem runtime_at_places (hp : Placed Prove.CpuProve.code kp) (he : Placed Prove.CpuProveExecution.code ke) (off : Nat) : ∃ Sw, 1312 + 51888 ≤ Sw ∧
     @RuntimeContracts (exitHost (textPlaces kp ke retAddr)) (wrt 1312) 1312 Sw EntryProve.tbP (EntryProve.tbP + addrOf workerIdDtpoffLabel) off ∧ @GetenvDbgProfSpec (exitHost (textPlaces kp ke retAddr)) (wrt 1312) 1312 := by
   obtain ⟨⟨k, C⟩, _, hg⟩ := cold_off hp he
   have e : @instLabelsOfHost (exitHost (textPlaces kp ke retAddr)) = @instLabelsOfHost host2 := mask_inst
-  obtain ⟨_, B, Sw, hB, hSw, -, -, hR, -⟩ := @cold_contracts (exitHost (textPlaces kp ke retAddr)) k C (by rw [e]; exact current2) (by rw [e]; exact topology_wrap2) (by rw [e]; exact pool_ne2) 0 0 (by decide) off
+  obtain ⟨_, B, Sw, hB, hSw, -, hR, -⟩ := @cold_contracts (exitHost (textPlaces kp ke retAddr)) k C (by rw [e]; exact current2) (by rw [e]; exact topology_wrap2) (by rw [e]; exact pool_ne2) 0 0 (by decide) off
   obtain rfl : B = 1312 := hB
   rw [e] at hR
   exact ⟨Sw, hSw, hR, @getenv_anyHost (exitHost (textPlaces kp ke retAddr)) _ hg _ _⟩

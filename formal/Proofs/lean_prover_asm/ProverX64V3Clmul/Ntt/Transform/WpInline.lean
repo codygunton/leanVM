@@ -230,8 +230,9 @@ theorem Call.lone_srcSite (H : c.PassEnv it k S) (hl : c.LayerOk s)
     (Nat.le_of_lt_succ (ProverAsm.Commit.X64.Keep.planFit_lt (by decide)))
   exact ⟨site, ⟨hroom, R0.got, hg, GJob.need_window SrcKind.Win.ne (hl.gp_ok hp) hheld site.winNw⟩,
     ⟨hp.num_pos, fun e => (hal e).2, fun e => (hal e).1⟩, hheld, h63, Nat.lt_of_lt_of_le hst1 hsN, hdom,
-    (hR.1 (c.a.win, windowBytes) (by simp [TransformArgs.regions])).1.1, hnw (o := 88) (n := 8) (by decide) (by decide),
-    (hR.1 (reg c.m0 .rsi, nttBytes) (by simp [TransformArgs.regions, nttRegions])).1.1,
+    (hR.entry (r := (c.a.win, windowBytes)) (by simp [TransformArgs.regions])).1.1,
+    hnw (o := 88) (n := 8) (by decide) (by decide),
+    (hR.entry (r := (reg c.m0 .rsi, nttBytes)) (by simp [TransformArgs.regions, nttRegions])).1.1,
     fun t ht => ⟨(htab t ht).2.2.1, (htab t ht).1.2⟩, rfl, H.room,
       fun _ hx => hx, fun _ _ => rfl⟩
 

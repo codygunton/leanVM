@@ -13,9 +13,6 @@ import ProverAsm.Heavy
 - `linkedFacts_of_ok`: `LinkedFacts I J`, the facts on linked addresses that the run of Prove takes;
 - `layoutSecs_of_ok`: the body of `LayoutSecs`.
 
-**`CommitLink` is not in it.** It asks that the shuffle tables of `run_layers` are apart, which is false where the linker
-merged them (`commitLink_not`). A caller takes it as a premise of its own, until `CommitPre` is decided.
-
 The check reads the sections once into lists of numbers: the address of each label (`labelTab`), the sections that begin
 with a label (`headTab`), and the bytes of the sections of a kind (`pickTab`). The read-only objects are in the sections
 that no static, GOT slot or `tls_index` begins, so they may share bytes with each other. The `tls_index`es are in the
@@ -163,7 +160,7 @@ def dataSecs (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr C
 
 /-! ## What the check gives -/
 
-/-- **What the run of Prove takes of the linked addresses**, but `CommitLink`:
+/-- **What the run of Prove takes of the linked addresses**:
 
 - `link`: `LinkOk I`;
 - `align`, `noWrap`, `got`, `off`, `gotOff`, `tlsOff`: these fields of `ObjectsAt I J`, `off` for the statics only;
