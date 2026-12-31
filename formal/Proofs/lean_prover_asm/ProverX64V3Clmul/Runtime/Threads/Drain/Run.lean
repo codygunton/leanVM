@@ -39,15 +39,17 @@ structure Rely [Kraken.Labels] (x : MachineData) (job : Job) (R : DataMem → Da
   trans : ∀ a b c, R a b → R b c → R a c
 
 section
-variable [Host] {lib : Int64 → Prop} {k : Nat} {x : MachineData} {job : Job} {R : DataMem → DataMem → Prop}
+variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
+  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64}
+  {F : BitVec 64 → Prop} {k : Nat} {x : MachineData} {job : Job} {R : DataMem → DataMem → Prop}
 
 /-- **A segment is a run within `R`.** -/
 theorem seg (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) (hR : Rely x job R)
-    {Q : MachineState → Prop} {s : MachineState} (h : Eventually (Acc x job) Q s) :
-    Eventually (StepAt lib R) Q s :=
+    (hF : ∀ q, F q → ¬ InRange (frame x) 88 q) {Q : MachineState → Prop} {s : MachineState} (h : Eventually (Acc x job) Q s) :
+    Eventually (StepAt lib Call Spawn tb F R) Q s :=
   eventually_stepAt (Rd := Kd x job) (Wr := InRange (frame x) 88) hlib
     (fun _ _ h q hq ↦ hR.ag _ _ h q (.inl (hq.elim id fun h ↦ .inl h))) hR.wr
-    (fun _ h ↦ mem_bytesOf h) h
+    (fun _ h ↦ mem_bytesOf h) hF h
 
 /-- No place of the library holds an instruction that `oneStep` checks. -/
 theorem not_lib (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
@@ -60,12 +62,12 @@ theorem not_lib (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
 
 /-- **An access of the counter is a step within `R`**, from whatever view, when the step changes only the counter
 and leaves its word data. -/
-theorem ctr_at (hR : Rely x job R) {s : MachineState} {P : MachineState → Prop} (hl : ¬ lib s.pc)
+theorem ctr_at (hR : Rely x job R) (hF : ∀ q, F q → ¬ InRange (ctrAt x) 8 q) {s : MachineState} {P : MachineState → Prop} (hl : ¬ lib s.pc)
     (h : ∀ d, R s.data.dmem d → Sym.step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe (view s d) fun st ↦
       P st ∧ SameOutside d st.data.dmem (InRange (ctrAt x) 8) ∧ Mapped st.data.dmem (ctrAt x) 8) :
-    StepAt lib R s P :=
+    StepAt lib Call Spawn tb F R s P :=
   stepAt_any hl fun d hd ↦ stepS.mono (fun _ _ _ ⟨⟨hP, hso, hm⟩, _⟩ ↦
-    ⟨⟨hP, hR.refl _ _ _ hd hso hm⟩, changed_of _ fun a _ hne ↦ mem_bytesOf
+    ⟨⟨hP, hR.refl _ _ _ hd hso hm, fun q hq ↦ hso q (hF q hq)⟩, changed_of _ fun a _ hne ↦ mem_bytesOf
       (Classical.byContradiction fun hc ↦ hne (hso a hc).symm)⟩) (stepS_of_step1Acc (h d hd))
 
 end
@@ -205,8 +207,12 @@ def Done (x : MachineData) (J : DataMem → Prop) (st : MachineState) : Prop :=
 
 /-- **What `drain`'s proof assumes**: its code placed, the library's places holding none of the program's code, the
 geometry, the rely `R`, and of the claims, from each call on a range, a run within `R` back with `Back` and `J`. `J`
-is what the claims need of memory: `R` keeps it, and so do writes to `drain`'s frame and the counter. -/
-structure Hyp [Host] (lib : Int64 → Prop) (k : Nat) (x : MachineData) (job : Job) (T : Nat)
+is what the claims need of memory: `R` keeps it, and so do writes to `drain`'s frame and the counter. `F` is what the
+thread writes only after `drain` returns (a worker's completion signal): apart from the frame and the counter, and the
+claims, by `StepAt`, keep it. A claim may call the C library (`StepAt`'s library steps) at the thread's block `tb`. -/
+structure Hyp [Host] (lib : Int64 → Prop) (Call : LibCalls)
+    (Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop) (tb : BitVec 64)
+    (F : BitVec 64 → Prop) (k : Nat) (x : MachineData) (job : Job) (T : Nat)
     (R : DataMem → DataMem → Prop) (J : DataMem → Prop) : Prop where
   hp : NativeRustcX64.Placed ParallelDrain.code k
   hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []
@@ -218,13 +224,17 @@ structure Hyp [Host] (lib : Int64 → Prop) (k : Nat) (x : MachineData) (job : J
   hsc : Apart (slotAt job) 8 (ctrAt x) 8
   hx : Mapped x.dmem (rspOf x) 8
   rely : Rely x job R
+  fFr : ∀ q, F q → ¬ InRange (frame x) 88 q
+  fCtr : ∀ q, F q → ¬ InRange (ctrAt x) 8 q
   jR : ∀ d₁ d₂, R d₁ d₂ → J d₁ → J d₂
   jW : ∀ d e, J d → SameOutside d e (fun q ↦ InRange (frame x) 88 q ∨ InRange (ctrAt x) 8 q) → J e
   claim : ∀ v w r st, Calls k x job T v w r st → Inv x job st.data.dmem → J st.data.dmem →
-    Eventually (StepAt lib R) (fun st' ↦ Back x job st st' ∧ J st'.data.dmem) st
+    Eventually (StepAt lib Call Spawn tb F R) (fun st' ↦ Back x job st st' ∧ J st'.data.dmem) st
 
 section
-variable [Host] {lib : Int64 → Prop} {k : Nat} {x : MachineData} {job : Job} {T : Nat}
+variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
+  {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64}
+  {F : BitVec 64 → Prop} {k : Nat} {x : MachineData} {job : Job} {T : Nat}
   {R : DataMem → DataMem → Prop} {J : DataMem → Prop}
 
 omit [Host] in
@@ -233,25 +243,25 @@ theorem acc_post [Host] {Rd Wr : BitVec 64 → Prop} {s : MachineState} {P Q : M
   Kraken.Effects.AllAcc.post hP h
 
 /-- **A load of the counter** is a step within `R`. -/
-theorem load_at (hy : Hyp lib k x job T R J) {g' : Reg64} {pc0 pc' : Int64} {lo : Nat} {s : MachineState}
+theorem load_at (hy : Hyp lib Call Spawn tb F k x job T R J) {g' : Reg64} {pc0 pc' : Int64} {lo : Nat} {s : MachineState}
     (hpc : s.pc = pc0) (hl : ¬ lib pc0) (hb : reg s.data .rbx = reg x .rdi) (hI : Inv x job s.data.dmem)
     (hJ : J s.data.dmem) (hlo : lo ≤ wordOf s.data.dmem (ctrAt x) 8)
     (hload : ∀ m : MachineData, reg m .rbx = reg x .rdi → Mapped m.dmem (ctrAt x) 8 →
       Sym.step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe ⟨m, pc0⟩ fun st ↦ st.pc = pc' ∧
         st.data.dmem = m.dmem ∧ st.data.df = m.df ∧ ∀ r, r ≠ g' → reg st.data r = reg m r) :
-    StepAt lib R s fun st ↦ st.pc = pc' ∧ st.data.df = s.data.df ∧ (∀ r, r ≠ g' → reg st.data r = reg s.data r) ∧
+    StepAt lib Call Spawn tb F R s fun st ↦ st.pc = pc' ∧ st.data.df = s.data.df ∧ (∀ r, r ≠ g' → reg st.data r = reg s.data r) ∧
       Inv x job st.data.dmem ∧ J st.data.dmem ∧ lo ≤ wordOf st.data.dmem (ctrAt x) 8 := by
   obtain ⟨sd, spc⟩ := s
   simp only at hpc
   subst hpc
-  refine ctr_at hy.rely hl fun d hd ↦ acc_post (fun st ⟨h1, h2, h3, h4⟩ ↦ ?_) (hload _ hb (hy.rely.ctr _ _ hd).1)
+  refine ctr_at hy.rely hy.fCtr hl fun d hd ↦ acc_post (fun st ⟨h1, h2, h3, h4⟩ ↦ ?_) (hload _ hb (hy.rely.ctr _ _ hd).1)
   have h2' : st.data.dmem = d := h2
   rw [h2']
   exact ⟨⟨h1, h3, h4, inv_ag hI (hy.rely.ag _ _ hd), hy.jR _ _ hd hJ, Nat.le_trans hlo (hy.rely.ctr _ _ hd).2⟩,
     fun _ _ ↦ rfl, (hy.rely.ctr _ _ hd).1⟩
 
 /-- **A `lock xadd` of the counter** is a step within `R`: RSI gets the counter's word, which is at least `lo`. -/
-theorem xadd_at (hy : Hyp lib k x job T R J) {pc0 pc' : Int64} {lo : Nat} {s : MachineState}
+theorem xadd_at (hy : Hyp lib Call Spawn tb F k x job T R J) {pc0 pc' : Int64} {lo : Nat} {s : MachineState}
     (hpc : s.pc = pc0) (hl : ¬ lib pc0) (hb : reg s.data .rbx = reg x .rdi) (hI : Inv x job s.data.dmem)
     (hJ : J s.data.dmem) (hlo : lo ≤ wordOf s.data.dmem (ctrAt x) 8)
     (hx : ∀ m : MachineData, reg m .rbx = reg x .rdi → Mapped m.dmem (ctrAt x) 8 →
@@ -260,14 +270,14 @@ theorem xadd_at (hy : Hyp lib k x job T R J) {pc0 pc' : Int64} {lo : Nat} {s : M
         (∀ r, r ≠ .rsi → reg st.data r = reg m r) ∧
         SameOutside m.dmem st.data.dmem (InRange (ctrAt x) 8) ∧ Kept m.dmem st.data.dmem ∧
         WordAt st.data.dmem (ctrAt x) 8 ((wordOf m.dmem (ctrAt x) 8 + (reg m .rsi).toNat) % 2 ^ 64)) :
-    StepAt lib R s fun st ↦ st.pc = pc' ∧ st.data.df = s.data.df ∧ lo ≤ (reg st.data .rsi).toNat ∧
+    StepAt lib Call Spawn tb F R s fun st ↦ st.pc = pc' ∧ st.data.df = s.data.df ∧ lo ≤ (reg st.data .rsi).toNat ∧
       (∀ r, r ≠ .rsi → reg st.data r = reg s.data r) ∧
       WordAt st.data.dmem (ctrAt x) 8 (((reg st.data .rsi).toNat + (reg s.data .rsi).toNat) % 2 ^ 64) ∧
       Inv x job st.data.dmem ∧ J st.data.dmem := by
   obtain ⟨sd, spc⟩ := s
   simp only at hpc
   subst hpc
-  refine ctr_at hy.rely hl fun d hd ↦ acc_post (fun st ⟨h1, h2, h3, h4, h5, h6, h7⟩ ↦ ?_) (hx _ hb (hy.rely.ctr _ _ hd).1)
+  refine ctr_at hy.rely hy.fCtr hl fun d hd ↦ acc_post (fun st ⟨h1, h2, h3, h4, h5, h6, h7⟩ ↦ ?_) (hx _ hb (hy.rely.ctr _ _ hd).1)
   have h3' : (reg st.data .rsi).toNat = wordOf d (ctrAt x) 8 := by
     rw [h3, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (wordOf8_lt _ _)]
   refine ⟨⟨h1, h2, ?_, h4, ?_, inv_ctr hy.g hy.hsc (inv_ag hI (hy.rely.ag _ _ hd)) h5 h6,
@@ -276,10 +286,10 @@ theorem xadd_at (hy : Hyp lib k x job T R J) {pc0 pc' : Int64} {lo : Nat} {s : M
   · rw [h3']; exact h7
 
 /-- The epilogue. -/
-theorem leave (hy : Hyp lib k x job T R J) {u : MachineState} (hpc : u.pc = Host.addrOf (k + 96))
-    (hO : Out x u.data) (hI : Inv x job u.data.dmem) (hJ : J u.data.dmem) : Eventually (StepAt lib R) (Done x J) u :=
+theorem leave (hy : Hyp lib Call Spawn tb F k x job T R J) {u : MachineState} (hpc : u.pc = Host.addrOf (k + 96))
+    (hO : Out x u.data) (hI : Inv x job u.data.dmem) (hJ : J u.data.dmem) : Eventually (StepAt lib Call Spawn tb F R) (Done x J) u :=
   eventually_weaken _ _ _ _ (fun _ ⟨h1, h2, h3, h4, h5⟩ ↦ ⟨h1, h2, h3, h4, by rw [h5]; exact hJ⟩)
-    (seg hy.hlib hy.rely (leave_run hy.hp hy.g hy.hx hI.fr hO hpc))
+    (seg hy.hlib hy.rely hy.fFr (leave_run hy.hp hy.g hy.hx hI.fr hO hpc))
 
 /-- After a claim and the counter's load: `drain`'s registers. -/
 theorem at_back {st s1 s2 : MachineState} {v w r : Nat} {g' : Reg64} (hg : calleeSaved g' = false) (hgs : g' ≠ .rsp)
@@ -296,17 +306,17 @@ theorem at_back {st s1 s2 : MachineState} {v w r : Nat} {g' : Reg64} (hg : calle
 
 /-- **From the load after a call** (58, or 94 with RBP `1`): the epilogue, or the next claim, whose start is at least
 the counter's word `lo` before the load. -/
-theorem after (hy : Hyp lib k x job T R J) {lo : Nat}
+theorem after (hy : Hyp lib Call Spawn tb F k x job T R J) {lo : Nat}
     (ih : ∀ v w st, lo ≤ v → Calls k x job T v w 93 st → reg st.data .rbp = 1 → Inv x job st.data.dmem →
-      J st.data.dmem → w ≤ wordOf st.data.dmem (ctrAt x) 8 → Eventually (StepAt lib R) (Done x J) st)
+      J st.data.dmem → w ≤ wordOf st.data.dmem (ctrAt x) 8 → Eventually (StepAt lib Call Spawn tb F R) (Done x J) st)
     {u : MachineState} (hpc : u.pc = Host.addrOf (k + 58) ∨ u.pc = Host.addrOf (k + 94) ∧ reg u.data .rbp = 1)
     (hA : At x job T u.data) (h13 : reg u.data .r13 = job.entry.toBitVec) (hI : Inv x job u.data.dmem)
-    (hJ : J u.data.dmem) (hlo : lo ≤ wordOf u.data.dmem (ctrAt x) 8) : Eventually (StepAt lib R) (Done x J) u := by
-  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely (back_run hy.hp hy.g hy.hT hI.fr hA hpc)) ?_
+    (hJ : J u.data.dmem) (hlo : lo ≤ wordOf u.data.dmem (ctrAt x) 8) : Eventually (StepAt lib Call Spawn tb F R) (Done x J) u := by
+  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely hy.fFr (back_run hy.hp hy.g hy.hT hI.fr hA hpc)) ?_
   rintro u1 ⟨hm1, ⟨hpc1, hO⟩ | ⟨hpc1, hA1, h131, hbp1, hq1⟩⟩
   · exact leave hy hpc1 hO (by rw [hm1]; exact hI) (by rw [hm1]; exact hJ)
   have hI1 : Inv x job u1.data.dmem := by rw [hm1]; exact hI
-  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely (next_run hy.hp hy.g hI1.fr hA1 hq1 hbp1 hpc1)) ?_
+  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely hy.fFr (next_run hy.hp hy.g hI1.fr hA1 hq1 hbp1 hpc1)) ?_
   rintro u2 ⟨hpc2, hm2, hA2, h132, hbp2, hax2, hb2⟩
   have hm : u2.data.dmem = u.data.dmem := hm2.trans hm1
   refine .step _ _ (xadd_at (lo := lo) hy hpc2 (not_lib hy.hlib hy.hp ok84) hA2.rbx (by rw [hm]; exact hI)
@@ -318,7 +328,7 @@ theorem after (hy : Hyp lib k x job T R J) {lo : Nat}
       (hr3 .r14 (by decide)).trans hA2.r14, by rw [hr3 .r15 (by decide)]; exact hA2.r15, hdf3.trans hA2.df,
       hI3.saves⟩
   have hax3 : reg u3.data .rax = reg u2.data .rsi := (hr3 .rax (by decide)).trans hax2
-  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely (claim2_run hy.hp hy.g hy.hroom hI3.fr hA3
+  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely hy.fFr (claim2_run hy.hp hy.g hy.hroom hI3.fr hA3
     (by rw [hr3 .r13 (by decide), h132, h131, h13]) (by rw [hr3 .rbp (by decide)]; exact hbp2)
     (by rw [hax3]; exact hb2) (by rw [hpc3]))) ?_
   rintro u4 (⟨hpc4, -, hm4, hO⟩ | ⟨hC, hbp4, hle4, hso4, hk4⟩)
@@ -333,9 +343,9 @@ theorem after (hy : Hyp lib k x job T R J) {lo : Nat}
 
 /-- **The loop**, by induction on the tasks left: from a call on the range from `v` to `w`, which returns to 57, or to
 93 with RBP `1`, with the counter at least `w`. -/
-theorem loop (hy : Hyp lib k x job T R J) : ∀ N v w r (st : MachineState), job.tasks - v ≤ N →
+theorem loop (hy : Hyp lib Call Spawn tb F k x job T R J) : ∀ N v w r (st : MachineState), job.tasks - v ≤ N →
     Calls k x job T v w r st → (r = 57 ∨ r = 93 ∧ reg st.data .rbp = 1) → Inv x job st.data.dmem → J st.data.dmem →
-    w ≤ wordOf st.data.dmem (ctrAt x) 8 → Eventually (StepAt lib R) (Done x J) st := by
+    w ≤ wordOf st.data.dmem (ctrAt x) 8 → Eventually (StepAt lib Call Spawn tb F R) (Done x J) st := by
   intro N
   induction N with
   | zero => intro v w r st hN hC; have := hC.lt; have := hC.le; omega
@@ -349,7 +359,7 @@ theorem loop (hy : Hyp lib k x job T R J) : ∀ N v w r (st : MachineState), job
     have hrbx1 : reg s1.data .rbx = reg x .rdi := (hB.saved .rbx rfl).trans hC.rbx
     have ih : ∀ v' w' st', w ≤ v' → Calls k x job T v' w' 93 st' → reg st'.data .rbp = 1 →
         Inv x job st'.data.dmem → J st'.data.dmem → w' ≤ wordOf st'.data.dmem (ctrAt x) 8 →
-        Eventually (StepAt lib R) (Done x J) st' := fun v' w' st' hv hC' hbp hI' hJ' hw' ↦
+        Eventually (StepAt lib Call Spawn tb F R) (Done x J) st' := fun v' w' st' hv hC' hbp hI' hJ' hw' ↦
       ihN v' w' 93 st' (by have := hC.lt; omega) hC' (.inr ⟨rfl, hbp⟩) hI' hJ' hw'
     rcases hr with rfl | ⟨rfl, hbp⟩
     · refine .step _ _ (load_at hy hpc1 (not_lib hy.hlib hy.hp ok57) hrbx1 hI1 hJ1 hlo1 fun m hb hmap ↦
@@ -364,12 +374,12 @@ theorem loop (hy : Hyp lib k x job T R J) : ∀ N v w r (st : MachineState), job
       exact after hy ih (.inr ⟨hpc2, hbp2.trans hbp⟩) hA2 h132 hI2 hJ2 hlo2
 
 /-- **`drain` from its entry is a run within `R` to its return**, for every host. -/
-theorem drain_steps (hy : Hyp lib k x job T R J) (hf : Mapped x.dmem (frame x) 88) (htop : TopologyAt T x.dmem)
+theorem drain_steps (hy : Hyp lib Call Spawn tb F k x job T R J) (hf : Mapped x.dmem (frame x) 88) (htop : TopologyAt T x.dmem)
     (hjob : JobAt (reg x .rdi) job x.dmem) (hdf : x.df = false) (htn : NoWrap (addrOf topologyLabel) topoBytes)
     (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : J x.dmem) :
-    Eventually (StepAt lib R) (Done x J) ⟨x, Kraken.label! drainLabel⟩ := by
-  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely (head_run hy.hp hy.g hf htop hjob hdf hy.hT4 htn hta)) ?_
+    Eventually (StepAt lib Call Spawn tb F R) (Done x J) ⟨x, Kraken.label! drainLabel⟩ := by
+  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely hy.fFr (head_run hy.hp hy.g hf htop hjob hdf hy.hT4 htn hta)) ?_
   rintro s0 ⟨hpc0, hH, hso0, hk0⟩
   have hslnw := slot_nw hsl.2
   have hI0 : Inv x job s0.data.dmem := ⟨hH.saves, fun i hi ↦ hk0 _ (hf i hi),
@@ -384,11 +394,11 @@ theorem drain_steps (hy : Hyp lib k x job T R J) (hf : Mapped x.dmem (frame x) 8
     exact ⟨h1.trans hH.rsp, (hr1 .rbx (by decide)).trans hH.rbx,
       by rw [hr1 .rax (by decide), hr1 .r12 (by decide)]; exact hH.t4, (hr1 .r13 (by decide)).trans hH.r13,
       (hr1 .r14 (by decide)).trans hH.r14, by rw [hr1 .r15 (by decide)]; exact hH.r15, hdf1.trans hH.df, hI1.saves⟩
-  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely (load_run hy.hp hy.g hy.hT hy.hT4 hI1.fr hH1 (by rw [hpc1]))) ?_
+  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely hy.fFr (load_run hy.hp hy.g hy.hT hy.hT4 hI1.fr hH1 (by rw [hpc1]))) ?_
   rintro s2 ⟨hm2, ⟨hpc2, hO⟩ | ⟨hpc2, hA2, h132, hq2⟩⟩
   · exact leave hy hpc2 hO (by rw [hm2]; exact hI1) (by rw [hm2]; exact hJ1)
   have hI2 : Inv x job s2.data.dmem := by rw [hm2]; exact hI1
-  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely (first_run hy.hp hy.g hI2.fr hA2 hq2 hpc2)) ?_
+  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely hy.fFr (first_run hy.hp hy.g hI2.fr hA2 hq2 hpc2)) ?_
   rintro s3 ⟨hpc3, hm3, hA3, h133, hdx3, hb3⟩
   have hI3 : Inv x job s3.data.dmem := by rw [hm3]; exact hI2
   have hJ3 : J s3.data.dmem := by rw [hm3, hm2]; exact hJ1
@@ -401,7 +411,7 @@ theorem drain_steps (hy : Hyp lib k x job T R J) (hf : Mapped x.dmem (frame x) 8
       (hr4 .r14 (by decide)).trans hA3.r14, by rw [hr4 .r15 (by decide)]; exact hA3.r15, hdf4.trans hA3.df,
       hI4.saves⟩
   have hdx4 : reg s4.data .rdx = reg s3.data .rsi := (hr4 .rdx (by decide)).trans hdx3
-  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely (claim_run hy.hp hy.g hy.hroom hI4.fr hA4
+  refine eventually_trans _ _ _ _ (seg hy.hlib hy.rely hy.fFr (claim_run hy.hp hy.g hy.hroom hI4.fr hA4
     (by rw [hr4 .r13 (by decide), h133, h132]) (by rw [hdx4]; exact hb3) hI4.slot hy.ha (by rw [hpc4]))) ?_
   rintro s5 (⟨hpc5, -, hm5, hO⟩ | ⟨hC, hle5, hso5, hk5⟩)
   · exact leave hy hpc5 hO (by rw [hm5]; exact hI4) (by rw [hm5]; exact hJ4)
@@ -413,25 +423,28 @@ theorem drain_steps (hy : Hyp lib k x job T R J) (hf : Mapped x.dmem (frame x) 8
   rw [Nat.mod_eq_of_lt (by omega)]
   omega
 
-/-- **`drain` in a fair run**: a thread that stands at `drain`'s entry, in a fair run in which every move but its own
-steps keeps `R` on its view, reaches `drain`'s return, with RSP 8 above, the callee-saved registers and the direction
-flag as at the entry, and `J` of its view. -/
-theorem drain_ends {Call : LibCalls} {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
-    (hy : Hyp lib k x job T R J) (hf : Mapped x.dmem (frame x) 88) (htop : TopologyAt T x.dmem)
+/-- **`drain` in a fair run**: a thread that stands at `drain`'s entry at `n` reaches `drain`'s return, with RSP 8
+above, the callee-saved registers and the direction flag as at the entry, and `J` of its view, in every fair run in
+which, from `n` on, every move but its own steps keeps `R` on its view while its own steps have kept the bytes of `F`
+(`Quiet`: `F` is what the thread writes after `drain` returns, before the others may break `R`, as a worker's
+completion signal). -/
+theorem drain_ends
+    (hy : Hyp lib Call Spawn tb F k x job T R J) (hf : Mapped x.dmem (frame x) 88) (htop : TopologyAt T x.dmem)
     (hjob : JobAt (reg x .rdi) job x.dmem) (hdf : x.df = false) (htn : NoWrap (addrOf topologyLabel) topoBytes)
     (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
     (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : J x.dmem)
     (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
-    (r : Run (arch lib Call Spawn)) (hfair : r.Fair) (i : Nat)
-    (hkeep : ∀ n, ¬ Lift.IS r i n →
-      R ((r.s n).view (arch lib Call Spawn) i) ((r.s (n + 1)).view (arch lib Call Spawn) i))
-    (n : Nat) (t : Thr MachineState) (ht : (r.s n).thr i = some t) (hr : t.mode = .run)
+    (r : Run (arch lib Call Spawn)) (hfair : r.Fair) (i n : Nat)
+    (hkeep : ∀ m, n ≤ m → ¬ Lift.IS r i m → Lift.Quiet r i F n m →
+      R ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
+    (t : Thr MachineState) (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
     (hat : Lift.At R t ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
-    ∃ n', n ≤ n' ∧ ∃ t', (r.s n').thr i = some t' ∧ t'.mode = .run ∧ t'.st.pc = retOf x ∧
+    ∃ n', n ≤ n' ∧ Lift.Quiet r i F n n' ∧ ∃ t', (r.s n').thr i = some t' ∧ t'.mode = .run ∧ t'.st.pc = retOf x ∧
       rspOf t'.st.data = rspOf x + 8#64 ∧ (∀ g, calleeSaved g = true → reg t'.st.data g = reg x g) ∧
       t'.st.data.df = false ∧ J ((r.s n').view (arch lib Call Spawn) i) := by
-  obtain ⟨n', hn', t', s', ht', hr', ⟨h1, h2, h3, h4, h5⟩, hv, hR⟩ :=
-    run_lift hsys hsp r hfair i hy.rely.trans hkeep (drain_steps hy hf htop hjob hdf htn hta hsl hJ) n t ht hr hat
+  obtain ⟨n', hn', hq', t', s', ht', -, hr', ⟨h1, h2, h3, h4, h5⟩, hv, hR⟩ :=
+    run_lift hsys hsp r hfair i hy.rely.trans n hkeep (drain_steps hy hf htop hjob hdf htn hta hsl hJ) n t
+      (Nat.le_refl n) (fun _ h1 h2 _ ↦ absurd h2 (by omega)) ht htb hr hat
   have hpc : t'.st.pc = s'.pc := congrArg (·.pc) hv
   have hregs : t'.st.data.regs = s'.data.regs := by
     have := congrArg (fun x : MachineState ↦ x.data.regs) hv
@@ -439,7 +452,7 @@ theorem drain_ends {Call : LibCalls} {Spawn : BitVec 64 → MachineState → Mac
   have hdf' : t'.st.data.df = s'.data.df := by
     have := congrArg (fun x : MachineState ↦ x.data.df) hv
     exact this
-  refine ⟨n', hn', t', ht', hr', hpc.trans h1, ?_, fun g hg ↦ ?_, hdf'.trans h4, hy.jR _ _ hR h5⟩
+  refine ⟨n', hn', hq', t', ht', hr', hpc.trans h1, ?_, fun g hg ↦ ?_, hdf'.trans h4, hy.jR _ _ hR h5⟩
   · show t'.st.data.regs.get64 .rsp = _
     rw [hregs]; exact h2
   · show t'.st.data.regs.get64 g = _

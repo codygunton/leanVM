@@ -214,6 +214,58 @@ theorem changed_of (nt : Bool) {m m' : DataMem} {ws : List (Std.Rco Kraken.Addre
     simp only [sel, List.mem_filter, decide_eq_true_eq] at ha
     exact ⟨a, rfl, ha.2.1, ha.2.2⟩
 
+/-- The list `l` without repeats. -/
+def nub : List (BitVec 64) → List (BitVec 64)
+  | [] => []
+  | a :: l => if a ∈ l then nub l else a :: nub l
+
+theorem mem_nub {a : BitVec 64} : ∀ {l : List (BitVec 64)}, a ∈ nub l ↔ a ∈ l
+  | [] => by simp [nub]
+  | b :: l => by
+    unfold nub
+    split
+    · rename_i hb
+      rw [mem_nub, List.mem_cons]
+      exact ⟨.inr, fun h ↦ h.elim (fun e ↦ e ▸ hb) id⟩
+    · rw [List.mem_cons, mem_nub, List.mem_cons]
+
+theorem nodup_nub : ∀ l : List (BitVec 64), (nub l).Nodup
+  | [] => List.nodup_nil
+  | b :: l => by
+    unfold nub
+    split
+    · exact nodup_nub l
+    · rename_i hb
+      exact List.nodup_cons.mpr ⟨fun h ↦ hb (mem_nub.mp h), nodup_nub l⟩
+
+open Classical in
+/-- **A library call that changes only bytes of `wl` has its entries** (`LibEntries`), one per changed byte. -/
+theorem libEntries_of {m m' : DataMem} {W : BitVec 64 → Prop} {wl : List (BitVec 64)}
+    (h : ∀ a, m.get? a ≠ m'.get? a → a ∈ wl) : ∃ es, LibEntries m m' W es := by
+  let sel := nub (wl.filter fun a ↦ decide (m.get? a ≠ m'.get? a))
+  have hsel : ∀ a, a ∈ sel ↔ m.get? a ≠ m'.get? a := fun a ↦ by
+    simp only [sel, mem_nub, List.mem_filter, decide_eq_true_eq]
+    exact ⟨And.right, fun hne ↦ ⟨h a hne, hne⟩⟩
+  refine ⟨sel.map fun a ↦ ⟨[(a, m'.get? a)], false, false⟩, ?_, ?_, fun e he ↦ ?_⟩
+  · apply Std.ExtHashMap.ext_getElem?
+    intro q
+    rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?, foldl_apply,
+      get_foldl_put q _ _ fun x hx ↦ ?_, fst_singletons]
+    · split
+      · rfl
+      · rename_i hq
+        exact Classical.byContradiction fun hne ↦ hq ((hsel q).mpr hne)
+    · simp only [List.mem_flatMap, List.mem_map] at hx
+      obtain ⟨_, ⟨a, -, rfl⟩, hx⟩ := hx
+      simp only [List.mem_singleton] at hx; subst hx; rfl
+  · have e := fst_singletons false (fun a ↦ m'.get? a) sel
+    rw [List.map_flatMap] at e
+    rw [e]
+    exact nodup_nub _
+  · simp only [List.mem_map] at he
+    obtain ⟨a, ha, rfl⟩ := he
+    exact ⟨a, _, false, rfl, .inr ((hsel a).mp ha)⟩
+
 /-- **The entries land the end memory**, the `sfence` marker included. -/
 theorem view_entries {nt : Bool} {m m' : DataMem} {ws : List (Std.Rco Kraken.AddressBound)} {cs : List Ent}
     (h : Changed nt m m' ws cs) (f : Bool) :
