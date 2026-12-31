@@ -135,7 +135,11 @@ def p05 : Row where
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
   premises := proveCallPremises
 
-/-- **P.09/P.10** (form B), `BuildEach`. -/
+/-- **P.09/P.10** (form B), `BuildEach`.
+
+**Limit:** as stated, a run that reaches an allocation exit at any point after directive 118, even after a later cut, meets this theorem's stop
+arm, so the theorem does not give the claims at 1856, 2009 and 2656 (and, for P.10, at 2658) for a run that fails an allocation later, for
+example in WHIR; a stronger form, which ties each stop to the cuts before it, is being proved. -/
 def p0910 : Row where
   id := "P.09/P.10:BuildEach"
   thm := "ProverAsm.Wave0.Build.BuildEach (prove_build_each)"
