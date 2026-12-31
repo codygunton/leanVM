@@ -34,6 +34,15 @@ def oneStep (code : List Directive) (j : Nat) (S S' : SState) : Bool :=
 /-- The environment of a counter access: the counter's word alone. -/
 abbrev envC (m : MachineData) (c : BitVec 64) : Env := Env.ofMachine m [(c, 8)]
 
+/-- At a load of the counter: its word alone and read-only, RBX 128 bytes below it. -/
+def tCtrRo : SState := initRo [0] [8] [(.rbx, .ptr 0 (-128))]
+
+/-- The state after directive `j` of `drain` from `tCtrRo`. -/
+def ctrRoS (j : Nat) : SState :=
+  match ParallelDrain.code[j]? with
+  | some d => ((stepD d tCtrRo).map (·.1)).getD (init [])
+  | none => init []
+
 end
 
 public section
@@ -188,6 +197,32 @@ omit [Host] in theorem ok48 : oneStep ParallelDrain.code 48 tCtr ctr48.S0 = true
 omit [Host] in theorem ok57 : oneStep ParallelDrain.code 57 tCtr ctr57.S0 = true := by decide +kernel
 omit [Host] in theorem ok84 : oneStep ParallelDrain.code 84 tCtr ctr84.S0 = true := by decide +kernel
 omit [Host] in theorem ok93 : oneStep ParallelDrain.code 93 tCtr ctr93.S0 = true := by decide +kernel
+omit [Host] in theorem ok20R : oneStep ParallelDrain.code 20 tCtrRo (ctrRoS 20) = true := by decide +kernel
+omit [Host] in theorem ok57R : oneStep ParallelDrain.code 57 tCtrRo (ctrRoS 57) = true := by decide +kernel
+omit [Host] in theorem ok93R : oneStep ParallelDrain.code 93 tCtrRo (ctrRoS 93) = true := by decide +kernel
+
+/-- **A load of the counter writes nothing**: the step from `tCtrRo`, the counter read-only, is accepted. -/
+theorem ctr_nowr (hp : Placed ParallelDrain.code k) {j : Nat} {S' : SState}
+    (hj : oneStep ParallelDrain.code j tCtrRo S' = true) {m : MachineData} {p : BitVec 64} (hb : reg m .rbx = p)
+    (hnw : NoWrap p poolBytes) (hmap : Mapped m.dmem (p + BitVec.ofNat 64 poolCounter) 8) :
+    step1Acc (fun _ ↦ True) (fun _ ↦ False) Host.exe ⟨m, Host.addrOf (k + j)⟩ fun _ ↦ True := by
+  have hwf := (envC_ok hb hnw hmap).1
+  have hwr : ({ Env.ofMachine m [(p + BitVec.ofNat 64 poolCounter, 8)] with roRegions := [0] } : Env).WFRo :=
+    Env.wf_of_ro ⟨⟨hmap, hwf.noWrap 0 _ _ rfl⟩, trivial⟩ fun r _ _ _ _ _ hr _ hb _ ↦ by
+      match r, hb with
+      | 0, _ => exact absurd (List.mem_singleton_self 0) hr
+      | _ + 1, hb => simp at hb
+  have hm : Match { Env.ofMachine m [(p + BitVec.ofNat 64 poolCounter, 8)] with roRegions := [0] } tCtrRo m :=
+    match_ofMachine_ro ⟨rfl, trivial⟩ ⟨by
+      show reg m .rbx = p + BitVec.ofNat 64 poolCounter + BitVec.ofInt 64 (-128)
+      rw [hb, BitVec.add_assoc, show BitVec.ofNat 64 poolCounter + BitVec.ofInt 64 (-128) = 0#64 by decide,
+        BitVec.add_zero], trivial⟩ trivial trivial trivial
+  refine Kraken.Effects.AllAcc.mono (fun _ _ ↦ trivial) (fun q hq ↦ ?_)
+    ((oneStep_sound hp hj hwr hm).post fun _ _ ↦ trivial)
+  obtain ⟨r, b, n, hr, hro, -⟩ := hq
+  match r, hr with
+  | 0, _ => exact hro (List.mem_singleton_self 0)
+  | _ + 1, hr => simp at hr
 
 variable {m : MachineData} {p : BitVec 64}
 

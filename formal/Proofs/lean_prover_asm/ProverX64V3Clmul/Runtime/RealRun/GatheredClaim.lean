@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.BuildArgs
+public import ProverX64V3Clmul.Runtime.RealRun.Pages
 public import ProverX64V3Clmul.Runtime.RealRun.Pool
 public import ProverX64V3Clmul.Runtime.RealRun.Layouts
 public import ProverX64V3Clmul.Ntt.GatheredRun.LoopHead
@@ -172,7 +173,7 @@ def wholeOf (rs : List Region) (a n : Nat) : Option Region :=
 /-- The `n` bytes from `a` are data memory at both stops, and the same, but where `free` holds of the offset. -/
 def sameOffBy (free : Nat → Bool) (s0 s : Stop) (a : BitVec 64) (n : Nat) : Bool :=
   fits s0.dataRegions && fits s.dataRegions && match wholeOf s0.dataRegions a.toNat n, wholeOf s.dataRegions a.toNat n with
-  | some g0, some g => let i0 := a.toNat - g0.base; let i := a.toNat - g.base; allBelow (fun j ↦ g0.get (i0 + j) == g.get (i + j) || free j) n
+  | some g0, some g => sameRun free g0 g (a.toNat - g0.base) (a.toNat - g.base) n
   | _, _ => allBelow (fun j ↦ (let b := byteAt s0.dataRegions (a + BitVec.ofNat 64 j).toNat; b.isSome && byteAt s.dataRegions (a + BitVec.ofNat 64 j).toNat == b) || free j) n
 
 /-- The `n` bytes from `a` are data memory at both stops, and the same. -/
