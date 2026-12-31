@@ -19,7 +19,7 @@ H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H]; sys.dont_wri
 import change
 
 PKG = os.path.dirname(os.path.dirname(H)); FORMAL = os.path.dirname(os.path.dirname(PKG)); RR = PKG + '/ProverX64V3Clmul/Runtime/RealRun'
-R = os.path.realpath(os.environ.get('REALRUN_RECORDS') or os.path.expanduser('~/.cache/leanvm-realrun')); EXE = PKG + '/.lake/build/bin/realrun'; DRAFTS = R + '/scratch'
+R = os.path.realpath(os.environ.get('REALRUN_RECORDS') or os.path.expanduser('~/.cache/leanvm-realrun')); EXE = PKG + '/.lake/build/bin/realrun'; DRAFTS = f'{R}/scratch/{hashlib.sha256(FORMAL.encode()).hexdigest()[:8]}'   # of this checkout
 LAKE = next((p for p in (os.path.expanduser('~/.elan/bin/lake'),) if os.path.exists(p)), 'lake')
 T = json.load(open(H + '/traces.json')); STANDARD = [n for n, t in T.items() if not t['what'].startswith('special')]
 die = lambda m: sys.exit(f'run.py: {m}'); hidden = lambda row: row.startswith('test:') or row == 'host'
@@ -200,15 +200,19 @@ def draft(files):
     """`lean -o` for each file, in the order given and then what they need; nothing goes into the repository."""
     os.makedirs(DRAFTS, exist_ok=True); env = dict(os.environ, LEAN_PATH=subprocess.run([LAKE, 'env', 'printenv', 'LEAN_PATH'], cwd=PKG, capture_output=True, text=True).stdout.strip() + ':' + DRAFTS, PATH=os.path.expanduser('~/.elan/bin') + ':' + os.environ['PATH'])
     src = {os.path.basename(f)[:-5].replace('.', '_').replace('-', '_'): f for f in files}
-    near = {os.path.basename(f)[:-5].replace('.', '_').replace('-', '_'): f for d in {os.path.dirname(os.path.abspath(f)) for f in files} for f in glob.glob(d + '/*.lean')}; done = {}
+    near = {os.path.basename(f)[:-5].replace('.', '_').replace('-', '_'): f for d in {os.path.dirname(os.path.abspath(f)) for f in files} for f in glob.glob(d + '/*.lean')}; done = {}; need = set(); path = env['LEAN_PATH'].split(':')
+    there = lambda i: any(os.path.exists(f'{d}/{i.replace(".", "/")}.olean') for d in path)
     def go(m, f):
         if m in done: return done[m]
         done[m] = False; t = open(f).read()
-        for i in re.findall(r'^(?:public )?import (\S+)', t, re.M):
-            if i in near and not go(i, near[i]): print(f'{m}: its import {i} fails'); return False
-        open(f'{DRAFTS}/{m}.lean', 'w').write(t); p = subprocess.run(['lean', '-o', f'{DRAFTS}/{m}.olean', '-i', f'{DRAFTS}/{m}.ilean', f'{DRAFTS}/{m}.lean'], cwd=PKG, env=env, capture_output=True, text=True)
-        done[m] = p.returncode == 0; print(f'{m}: ' + ('ok' if done[m] else 'FAILS\n' + (p.stdout + p.stderr)[:1500])); return done[m]
-    return not all([go(m, f) for m, f in src.items()])
+        imps = re.findall(r'^(?:public )?(?:meta )?import (?:all )?(\S+)', t, re.M); bad = [i for i in imps if i in near and not go(i, near[i])]; late = [i for i in imps if i not in near and not there(i)]
+        need.update('+' + i for i in late)
+        if bad or late: print(f'{m}: ' + (f'its import {bad[0]} fails' if bad else f'{len(late)} imports are not compiled here')); return False
+        open(f'{DRAFTS}/{m}.lean', 'w').write(t); p = subprocess.run(['lean', f'--root={DRAFTS}', '-o', f'{DRAFTS}/{m}.olean', '-i', f'{DRAFTS}/{m}.ilean', f'{DRAFTS}/{m}.lean'], cwd=PKG, env=env, capture_output=True, text=True)
+        done[m] = p.returncode == 0; print(f'{m}: ' + ('ok' if done[m] else 'FAILS\n' + '\n'.join('  ' + l.split('/')[-1] for l in (p.stdout + p.stderr).splitlines() if re.search(r'error[:(]|must be', l))[:3000])); return done[m]
+    ok = all([go(m, f) for m, f in src.items()])
+    if need: print('build first (a module that is gone from this tree stops the build):', ' '.join(sorted(need)))
+    return not ok
 
 # records and answers
 

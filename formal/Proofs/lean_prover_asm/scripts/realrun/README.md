@@ -45,7 +45,7 @@ file's head is what the program did not read: a premise can hide there. `look:` 
 
 **A statement on the model alone** (no state of a run in it): no stops, each key `.notChecked KEY "a statement on the model"`; the result is `nothing to run`.
 
-**A statement that is only a draft.** `./run.py draft FILE…` compiles the draft's text (and the drafts that it imports, from the same folder) into `RECORDS/scratch`, outside the repository; then `new-row` and
+**A statement that is only a draft.** `./run.py draft FILE…` compiles the draft's text (and the drafts that it imports, from the same folder) into `RECORDS/scratch`, outside the repository, for this checkout alone; then `new-row` and
 `complete` find its constants. The row's file names the constant as text only, so it can be committed. Never commit the draft with it.
 
 **After a merge** with a conflict in `RealRun/Rows.lean`: take either side and run `./run.py index`, which writes the list from the files.
