@@ -62,15 +62,30 @@ theorem not_lib (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
   have h2 := h1.symm.trans (hlib _ hl)
   simp at h2
 
-/-- **An access of the counter is a step within `R`**, from whatever view, when the step changes only the counter
+/-- **An access of the counter is a step within `R`**, from whatever view, when the step writes only the counter
 and leaves its word data. -/
 theorem ctr_at (hR : Rely x job R) (hF : ∀ q, F q → ¬ InRange (ctrAt x) 8 q) {s : MachineState} {P : MachineState → Prop} (hl : ¬ lib s.pc)
-    (h : ∀ d, R s.data.dmem d → Sym.step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe (view s d) fun st ↦
+    (h : ∀ d, R s.data.dmem d → Sym.step1Acc (fun _ ↦ True) (InRange (ctrAt x) 8) Host.exe (view s d) fun st ↦
       P st ∧ SameOutside d st.data.dmem (InRange (ctrAt x) 8) ∧ Mapped st.data.dmem (ctrAt x) 8) :
     StepAt lib Call Spawn tb F R s P :=
-  stepAt_any hl fun d hd ↦ stepS.mono (fun _ _ _ ⟨⟨hP, hso, hm⟩, _⟩ ↦
-    ⟨⟨hP, hR.refl _ _ _ hd hso hm, fun q hq ↦ hso q (hF q hq)⟩, changed_of _ fun a _ hne ↦ mem_bytesOf
-      (Classical.byContradiction fun hc ↦ hne (hso a hc).symm)⟩) (stepS_of_step1Acc (h d hd))
+  stepAt_any hl fun d hd ↦ stepS.mono (fun _ _ _ ⟨⟨hP, hso, hm⟩, hsp⟩ ↦
+    ⟨⟨hP, hR.refl _ _ _ hd hso hm, fun q hq ↦ hso q (hF q hq),
+      fun sp hs a ha hFa ↦ hF a hFa (hsp sp hs a (mem_addrs ha).1 (mem_addrs ha).2)⟩,
+      changed_of _ fun a _ hne ↦ mem_bytesOf (Classical.byContradiction fun hc ↦ hne (hso a hc).symm)⟩)
+    (stepS_of_step1Acc (h d hd))
+
+omit [Host] in
+/-- Two checks of one effect tree, together. -/
+theorem allAcc_and {A B A' B' : BitVec 64 → Prop} {P Q : MachineState → Prop} {e : Effects}
+    (h : e.AllAcc A B P) (h' : e.AllAcc A' B' Q) :
+    e.AllAcc (fun q ↦ A q ∧ A' q) (fun q ↦ B q ∧ B' q) (fun s ↦ P s ∧ Q s) := by
+  induction e with
+  | done a => exact ⟨h, h'⟩
+  | @undefined _ _ cont ih => exact fun v ↦ ih v (h v) (h' v)
+  | require_read_access sp cont ih => exact ⟨fun a h1 h2 ↦ ⟨h.1 a h1 h2, h'.1 a h1 h2⟩, ih () h.2 h'.2⟩
+  | require_write_access sp cont ih => exact ⟨fun a h1 h2 ↦ ⟨h.1 a h1 h2, h'.1 a h1 h2⟩, ih () h.2 h'.2⟩
+  | require_exec_access p cont ih => exact ih () h h'
+  | _ => exact h.elim
 
 end
 
@@ -261,7 +276,7 @@ theorem load_at (hy : Hyp lib Call Spawn tb F k x job T R Rc J stop) {g' : Reg64
     (hpc : s.pc = pc0) (hl : ¬ lib pc0) (hb : reg s.data .rbx = reg x .rdi) (hI : Inv x job s.data.dmem)
     (hJ : J s.data.dmem) (hlo : lo ≤ wordOf s.data.dmem (ctrAt x) 8)
     (hload : ∀ m : MachineData, reg m .rbx = reg x .rdi → Mapped m.dmem (ctrAt x) 8 →
-      Sym.step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe ⟨m, pc0⟩ fun st ↦ st.pc = pc' ∧
+      Sym.step1Acc (fun _ ↦ True) (InRange (ctrAt x) 8) Host.exe ⟨m, pc0⟩ fun st ↦ st.pc = pc' ∧
         st.data.dmem = m.dmem ∧ st.data.df = m.df ∧ ∀ r, r ≠ g' → reg st.data r = reg m r) :
     StepAt lib Call Spawn tb F R s fun st ↦ st.pc = pc' ∧ st.data.df = s.data.df ∧ (∀ r, r ≠ g' → reg st.data r = reg s.data r) ∧
       Inv x job st.data.dmem ∧ J st.data.dmem ∧ lo ≤ wordOf st.data.dmem (ctrAt x) 8 := by
@@ -279,7 +294,7 @@ theorem xadd_at (hy : Hyp lib Call Spawn tb F k x job T R Rc J stop) {pc0 pc' : 
     (hpc : s.pc = pc0) (hl : ¬ lib pc0) (hb : reg s.data .rbx = reg x .rdi) (hI : Inv x job s.data.dmem)
     (hJ : J s.data.dmem) (hlo : lo ≤ wordOf s.data.dmem (ctrAt x) 8)
     (hx : ∀ m : MachineData, reg m .rbx = reg x .rdi → Mapped m.dmem (ctrAt x) 8 →
-      Sym.step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe ⟨m, pc0⟩ fun st ↦ st.pc = pc' ∧ st.data.df = m.df ∧
+      Sym.step1Acc (fun _ ↦ True) (InRange (ctrAt x) 8) Host.exe ⟨m, pc0⟩ fun st ↦ st.pc = pc' ∧ st.data.df = m.df ∧
         reg st.data .rsi = BitVec.ofNat 64 (wordOf m.dmem (ctrAt x) 8) ∧
         (∀ r, r ≠ .rsi → reg st.data r = reg m r) ∧
         SameOutside m.dmem st.data.dmem (InRange (ctrAt x) 8) ∧ Kept m.dmem st.data.dmem ∧
@@ -319,14 +334,23 @@ theorem at_back {st s1 s2 : MachineState} {v w r : Nat} {g' : Reg64} (hg : calle
   rw [h1, hB.rsp, hC.rsp]
   bv_omega
 
+/-- **An access of the counter writes only its word** (`ctr_wr`). -/
+theorem wctr (hy : Hyp lib Call Spawn tb F k x job T R Rc J stop) {j : Nat} {S' : SState}
+    (hj : oneStep ParallelDrain.code j tCtr S' = true) {m : MachineData} (hb : reg m .rbx = reg x .rdi)
+    (hmap : Mapped m.dmem (ctrAt x) 8) {P : MachineState → Prop}
+    (h : Sym.step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe ⟨m, Host.addrOf (k + j)⟩ P) :
+    Sym.step1Acc (fun _ ↦ True) (InRange (ctrAt x) 8) Host.exe ⟨m, Host.addrOf (k + j)⟩ P :=
+  Kraken.Effects.AllAcc.mono (fun _ _ ↦ trivial) (fun _ h ↦ h.2) (Kraken.Effects.AllAcc.post (fun _ h ↦ h.1)
+    (allAcc_and h (ctr_wr hy.hp hj hb hy.g.pool hmap)))
+
 /-- A step within `R` reaches any weaker post. -/
 theorem stepAt_mono {s : MachineState} {P Q : MachineState → Prop} (hPQ : ∀ st, P st → Q st)
     (h : StepAt lib Call Spawn tb F R s P) : StepAt lib Call Spawn tb F R s Q := by
   have hE : ∀ st, Lift.EndIn R P st → Lift.EndIn R Q st := fun _ ⟨m₁, hP, h2, h3⟩ ↦ ⟨m₁, hPQ _ hP, h2, h3⟩
   rcases h with ⟨hl, h⟩ | ⟨hl, hs, h⟩
   · exact .inl ⟨hl, fun d hd ↦ stepS.mono (fun _ _ _ ⟨⟨h1, h2⟩, h3⟩ ↦ ⟨⟨hE _ h1, h2⟩, h3⟩) (h d hd)⟩
-  · exact .inr ⟨hl, hs, fun d hd ↦ ⟨(h d hd).1, (h d hd).2.1, (h d hd).2.2.1,
-      fun Q' hQ' ↦ (h d hd).2.2.2 Q' fun st h1 h2 ↦ hQ' st (hE st h1) h2⟩⟩
+  · exact .inr ⟨hl, hs, fun d hd ↦ ⟨(h d hd).1, (h d hd).2.1, (h d hd).2.2.1, (h d hd).2.2.2.1,
+      fun Q' hQ' ↦ (h d hd).2.2.2.2 Q' fun st h1 h2 ↦ hQ' st (hE st h1) h2⟩⟩
 
 /-! ## `drain` cut at its `lock xadd`s and its calls -/
 
@@ -362,7 +386,8 @@ theorem to_first (hy : Hyp lib Call Spawn tb F k x job T R Rc J stop) (hf : Mapp
     hsl.2⟩
   have hJ0 : J s0.data.dmem := hy.jW _ _ hJ fun q hq ↦ hso0 q fun h ↦ hq (.inl (in80 h))
   refine .step _ _ (load_at (lo := 0) hy hpc0 (not_lib hy.hlib hy.hp ok20) hH.rbx hI0 hJ0 (Nat.zero_le _)
-    fun m hb hmap ↦ acc_post (fun _ ⟨a, b, c, _, e⟩ ↦ ⟨a, b, c, e⟩) (load20 hy.hp hb hy.g.pool hmap)) ?_
+    fun m hb hmap ↦ wctr hy ok20 hb hmap
+      (acc_post (fun _ ⟨a, b, c, _, e⟩ ↦ ⟨a, b, c, e⟩) (load20 hy.hp hb hy.g.pool hmap))) ?_
   rintro s1 ⟨hpc1, hdf1, hr1, hI1, hJ1, -⟩
   have hH1 : Hd x job T s1.data := by
     have h1 : rspOf s1.data = rspOf s0.data := hr1 .rsp (by decide)
@@ -388,7 +413,8 @@ theorem xstep (hy : Hyp lib Call Spawn tb F k x job T R Rc J stop) {lo : Nat} {u
         (fun s ↦ Ends x J stop s ∨ Mid k x job T J lo (reg st.data .rsi).toNat (reg u.data .rsi).toNat s) st := by
   obtain ⟨hA, hb, hI, hJ, hlo, ⟨hpc, h13, hdx⟩ | ⟨hpc, h13, hbp, hax⟩⟩ := h
   · refine stepAt_mono (fun st ⟨hpc4, hdf4, hlo4, hr4, hw4, hI4, hJ4⟩ ↦ ⟨hlo4, ?_⟩) (xadd_at (lo := lo) hy hpc
-      (not_lib hy.hlib hy.hp ok48) hA.rbx hI hJ hlo fun m hb hmap ↦ xadd48 hy.hp hb hy.g.pool hmap)
+      (not_lib hy.hlib hy.hp ok48) hA.rbx hI hJ hlo fun m hb hmap ↦
+        wctr hy ok48 hb hmap (xadd48 hy.hp hb hy.g.pool hmap))
     have hA4 : At x job T st.data := by
       have h1 : rspOf st.data = rspOf u.data := hr4 .rsp (by decide)
       exact ⟨h1.trans hA.rsp, (hr4 .rbx (by decide)).trans hA.rbx, by rw [hr4 .r12 (by decide)]; exact hA.r12,
@@ -407,7 +433,8 @@ theorem xstep (hy : Hyp lib Call Spawn tb F k x job T R Rc J stop) {lo : Nat} {u
     rw [Nat.mod_eq_of_lt (by omega)]
     omega
   · refine stepAt_mono (fun st ⟨hpc3, hdf3, hlo3, hr3, hw3, hI3, hJ3⟩ ↦ ⟨hlo3, ?_⟩) (xadd_at (lo := lo) hy hpc
-      (not_lib hy.hlib hy.hp ok84) hA.rbx hI hJ hlo fun m hb hmap ↦ xadd84 hy.hp hb hy.g.pool hmap)
+      (not_lib hy.hlib hy.hp ok84) hA.rbx hI hJ hlo fun m hb hmap ↦
+        wctr hy ok84 hb hmap (xadd84 hy.hp hb hy.g.pool hmap))
     have hA3 : At x job T st.data := by
       have h1 : rspOf st.data = rspOf u.data := hr3 .rsp (by decide)
       exact ⟨h1.trans hA.rsp, (hr3 .rbx (by decide)).trans hA.rbx, by rw [hr3 .r12 (by decide)]; exact hA.r12,
@@ -455,13 +482,13 @@ theorem to_next (hy : Hyp lib Call Spawn tb F k x job T R Rc J stop) {v w r : Na
   have hlo1 : w ≤ wordOf s1.data.dmem (ctrAt x) 8 := Nat.le_trans hw hB.ctr
   have hrbx1 : reg s1.data .rbx = reg x .rdi := (hB.saved .rbx rfl).trans hC.rbx
   rcases hr with rfl | ⟨rfl, hbp⟩
-  · refine .step _ _ (load_at hy hpc1 (not_lib hy.hlib hy.hp ok57) hrbx1 hI1 hJ1 hlo1 fun m hb hmap ↦
-      acc_post (fun _ ⟨a, b, c, _, e⟩ ↦ ⟨a, b, c, e⟩) (load57 hy.hp hb hy.g.pool hmap)) ?_
+  · refine .step _ _ (load_at hy hpc1 (not_lib hy.hlib hy.hp ok57) hrbx1 hI1 hJ1 hlo1 fun m hb hmap ↦ wctr hy ok57 hb
+      hmap (acc_post (fun _ ⟨a, b, c, _, e⟩ ↦ ⟨a, b, c, e⟩) (load57 hy.hp hb hy.g.pool hmap))) ?_
     rintro s2 ⟨hpc2, hdf2, hr2, hI2, hJ2, hlo2⟩
     obtain ⟨hA2, h132, -⟩ := at_back rfl (by decide) hC hB hr2 hdf2 hI2
     exact after hy (.inl hpc2) hA2 h132 hI2 hJ2 hlo2
-  · refine .step _ _ (load_at hy hpc1 (not_lib hy.hlib hy.hp ok93) hrbx1 hI1 hJ1 hlo1 fun m hb hmap ↦
-      acc_post (fun _ ⟨a, b, c, _, e⟩ ↦ ⟨a, b, c, e⟩) (load93 hy.hp hb hy.g.pool hmap)) ?_
+  · refine .step _ _ (load_at hy hpc1 (not_lib hy.hlib hy.hp ok93) hrbx1 hI1 hJ1 hlo1 fun m hb hmap ↦ wctr hy ok93 hb
+      hmap (acc_post (fun _ ⟨a, b, c, _, e⟩ ↦ ⟨a, b, c, e⟩) (load93 hy.hp hb hy.g.pool hmap))) ?_
     rintro s2 ⟨hpc2, hdf2, hr2, hI2, hJ2, hlo2⟩
     obtain ⟨hA2, h132, hbp2⟩ := at_back rfl (by decide) hC hB hr2 hdf2 hI2
     exact after hy (.inr ⟨hpc2, hbp2.trans hbp⟩) hA2 h132 hI2 hJ2 hlo2
@@ -525,7 +552,7 @@ theorem xadd_mem (hy : Hyp lib Call Spawn tb F k x job T R Rc J stop) (hsys : li
   rw [hv0] at hmap
   let P : MachineState → Prop := fun st ↦ reg st.data .rsi = BitVec.ofNat 64 (wordOf S.mem (ctrAt x) 8) ∧
     WordAt st.data.dmem (ctrAt x) 8 ((wordOf S.mem (ctrAt x) 8 + (reg t.st.data .rsi).toNat) % 2 ^ 64)
-  have hs : StepAt lib Call Spawn t.tb F (· = ·) (X64.view t.st S.mem) P := by
+  have hs : StepAt lib Call Spawn t.tb (fun _ ↦ False) (· = ·) (X64.view t.st S.mem) P := by
     refine stepAt_any hl fun d hd ↦ ?_
     subst hd
     have hacc : Sym.step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe (X64.view (X64.view t.st S.mem) S.mem)
@@ -534,7 +561,7 @@ theorem xadd_mem (hy : Hyp lib Call Spawn tb F k x job T R Rc J stop) (hsys : li
       rcases hpc with e | e <;> rw [e]
       · exact acc_post (fun _ ⟨_, _, a, _, b, _, c⟩ ↦ ⟨⟨a, c⟩, b⟩) (xadd48 hy.hp hb hy.g.pool hmap)
       · exact acc_post (fun _ ⟨_, _, a, _, b, _, c⟩ ↦ ⟨⟨a, c⟩, b⟩) (xadd84 hy.hp hb hy.g.pool hmap)
-    exact stepS.mono (fun _ _ _ ⟨⟨hP, hso⟩, _⟩ ↦ ⟨⟨hP, rfl, fun q hq ↦ hso q (hy.fCtr q hq)⟩,
+    exact stepS.mono (fun _ _ _ ⟨⟨hP, hso⟩, _⟩ ↦ ⟨⟨hP, rfl, fun _ h ↦ h.elim, fun _ _ _ _ h ↦ h⟩,
       changed_of _ fun a _ hne ↦ mem_bytesOf (Classical.byContradiction fun hc ↦ hne (hso a hc).symm)⟩)
       (stepS_of_step1Acc hacc)
   have hat : Lift.At (· = ·) t (S.view (arch lib Call Spawn) i) (X64.view t.st S.mem) := by
