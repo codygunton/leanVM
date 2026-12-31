@@ -8,13 +8,13 @@ import ProverX64V3Clmul.Runtime.MetPlaces
 import ProverAsm.Heavy
 
 /-!
-# The build in one execution of Prove, with one pool and one witness and each stop after the last cut that it passed (x86-64)
+# The build in one execution of Prove, with one pool and one witness and each stop before the next cut (x86-64)
 
 **`prove_build_each`**: `r` is one execution from Prove's entry, which goes on as long as the machine can step. One of these holds (`BuildOrEnd`).
 
 - **`r` comes to the build's start** (118, `BuildStart`), after `prove_execution`'s entry, and from there `BuildPlaces` holds. It has the clauses in the order of the run, each at a place that is not before the last one: the window (1856), or a stop of the build; from the window the
-  join of the lanes' fill (2009), or a stop; from the join the build's end (2656), or a stop; from there the end of the trace's drop (2658), or a failed allocation. So a stop of the build stands after 118, and after each cut that is named before it (`StopAt`); there
-  or later `r` is at a stop entry of the build's own run (`StopEntry`).
+  join of the lanes' fill (2009), or a stop; from the join the build's end (2656), or a stop; from there the end of the trace's drop (2658). A stop of the build stands after the cuts named before it, and no place from the last cut up to the stop is at the next cut with
+  its claim (`CutOrStop`): a run that comes to a cut with its claim stops, if at all, before it. At the stop `r` is at a stop of the build (`StopAt`); there or later at a stop entry of the build's own run (`StopEntry`). The trace's drop has no stop (`dropTrace_nostop`).
   **At 2656 and at 2658 there is one state of the pool, one set of scratches and one witness**: for them the packet at both, the regions that the drop needs at 2656 (`LendOff`, `Regions`), and at 2658 all that the next stage gets (`AtCommit`). With one thread there is no pool, and
   `pool` and `wp` stand for nothing.
 - **`r` is at no state at 118 with the facts of `BuildStart`.** Then Prove returned at a place of `r` before `cpu::prove`'s call (`EarlyBack`; status 4 where the callees have no run, by `noRun_status`), or with status 18 (`LateBack`); or `r` is at a state that `RunStop` lists, at the least place with such
@@ -23,7 +23,7 @@ import ProverAsm.Heavy
 **A stop in a setup** (`TopoOwn`, `PoolOwn`) is one of two. `own`: it is the entry of a call of the setup that `r` makes; `r` never returns from this call, and comes to a stop at a later place. `other`: `r` made a call of the setup that returned, and another way through this call comes to
 the named state before it returns. That `r` is at this state inside the call is not said.
 
-`BuildStart.retained` has also `EndCut` at 2656: the state at 2658, or a failed allocation, for each way on from there.
+`BuildStart.retained` has the same places with no tie of a stop to the cuts before it (each a cut or a stop at some place from the last), and also `EndCut` at 2656: the state at 2658, or a failed allocation, for each way on from there.
 
 **The premises** are those of `prove_run`. `hmd`: with `md = .alloc` no instruction's hints may look at more than `2 ^ 30 - 8` cells (`eventsFit`); with `md = .any` this is not asked. `md` concerns only the second case.
 
@@ -31,7 +31,10 @@ the named state before it returns. That `r` is at this state inside the call is 
 (`StartK/RandomStateMasked.lean`).
 
 **Not said.**
-- That a failed allocation is one of the build. It is a label and a register (`AllocationStop`), so `r` can be at one at any place after 118, also after 2658, and then the first case holds with no cut named. That such a state has no cut before it is not said.
+- That a place before a stop is not at a cut's address: only that it is not there with the cut's claim (the window's `WindowAt`, the words at 2009, `PacketPlaces` at 2656). The run lemmas can not say more: the build calls library code (allocation, `POOL`'s setup,
+  the fills' drains) whose contracts say how a call ends, not through which addresses it runs, so a call may pass a cut's address before it returns. So a run that is at a cut's address without its claim and stops later meets the stop's case. The open way to
+  close it names the stop by its call site: the return word that `prove_execution` pushed, below its frame, is that of a call before the cut. It needs the stop side of `SpecOrStop` to keep the caller's frame up to the stop; today it says only `AtStop`.
+- That a failed allocation is one of the build. It is a label and a register (`AllocationStop`); the stop entry that `StopAt` asks at its place or later can be any such state.
 - That a stop is the first one, or that `r` comes to no later cut after it. In the second case, that `r` is at no state at 118 at all.
 - That the call of `cpu::prove` in `BuildStart` is a place of `r`.
 - That `r` itself makes the call of `layout_of`, or of the build's setup of `POOL`, that a stop names: it is a call of a run that is possible from the entry, or from 118.
@@ -73,7 +76,7 @@ def BuildStart [Host] (b : ProverX64V3Clmul.Shim.Ctx) (H : BitVec 64 → Prop) (
     ∃ (Z R H' : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (n unit cap : Nat) (buf : BitVec 64) (t : Option Hints.GPowHdr), ExecLoaded Z σ0 m0 tb tlsOff ∧ CallImage proveImageAll σ0 tb tlsOff n unit R buf cap m0 ∧
       EntryBlocks b H H' σ0 m0 ∧ ReadyFrom Z σ0 m0 σ tb tlsOff M s.data ∧ BuildFrom Z σ0 m0 S σ tb M t a s.data ∧ BlocksFrom (OwnBlocks σ0 H') m0 σ M a s.data
 
-/-- **The packet at the build's end, at the place `i` of `r` (2656), and at the end of the trace's drop, at a later place `j` (2658), or a failed allocation there**, for one state of the pool (with one thread there is none), one set of scratches and one witness `w` that the model builds
+/-- **The packet at the build's end, at the place `i` of `r` (2656), and at the end of the trace's drop, at a later place `j` (2658)**, for one state of the pool (with one thread there is none), one set of scratches and one witness `w` that the model builds
 from the arguments `a`. At `i` also the regions that the drop needs; at `j` also all that the next stage gets (`AtCommit`). `m`: the build's start; `cut`: the window. -/
 def PacketPlaces [Host] (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (H : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff cd : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m cut : MachineData) (i : Nat) : Prop :=
   let S := execStack b + 8
@@ -83,12 +86,12 @@ def PacketPlaces [Host] (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ct
     freed = traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ∧
     PacketAt b.rt S σb tb tlsOff x pi a hold freed m cut T pool wp sc w (r i).data ∧ (ProgramPowersAt σb (r i).data.dmem ∧ TablesBuilt (r i).data.dmem) ∧
     LendOff σb S T pool wp (tb + addrOf workerIdDtpoffLabel) sc w.q.toList freed (r i).data ∧ Regions σb (r i).data S ((proveBuildLoc.trace m, 224) :: freed) ∧
-    ∃ j, i ≤ j ∧ (AllocationStop (r j) ∨ (r j).pc = Host.addrOf (cd + 2658) ∧ ∃ σd, σd.live = freed.foldl List.erase σb.live ∧
+    ∃ j, i ≤ j ∧ (r j).pc = Host.addrOf (cd + 2658) ∧ ∃ σd, σd.live = freed.foldl List.erase σb.live ∧
       PacketAt b.rt S σd tb tlsOff x pi a hold [] m cut T pool wp sc w (r j).data ∧ (ProgramPowersAt σd (r j).data.dmem ∧ TablesBuilt (r j).data.dmem) ∧
       witnessBlocks (r j).data.dmem (proveBuildLoc.witness m) = witnessBlocks (r i).data.dmem (proveBuildLoc.witness m) ∧
       layoutBlocks a.layout (r j).data.dmem (frameAt m 1896) = layoutBlocks a.layout (r i).data.dmem (frameAt m 1896) ∧
       gPowBlocks (r j).data.dmem = gPowBlocks (r i).data.dmem ∧
-      AtCommit b H S cd tb tlsOff x pi hold a m cut σd T pool wp sc w (r j))
+      AtCommit b H S cd tb tlsOff x pi hold a m cut σd T pool wp sc w (r j)
 
 /-- **A stop of the build from its start `m`** (118), at a stop entry: a failed allocation; or, with no pool at 118 and two threads or more, a stop entry that a run from the entry of `POOL`'s setup reaches, which a run from 118 reaches. A failed allocation is a label and a register: `st` can be such a
 state at any place, also after the build. -/
@@ -100,15 +103,19 @@ def StopEntry [Host] (cd : Nat) (m : MachineData) (st : MachineState) : Prop :=
 def StopAt [Host] (r : Nat → MachineState) (rt : Runtime) (cd : Nat) (tb : BitVec 64) (tlsOff : Nat) (m : MachineData) (i : Nat) : Prop :=
   BuildStopOf (PoolOwn r rt tb tlsOff) rt cd tb tlsOff m (r i) ∧ ∃ n, i ≤ n ∧ StopEntry cd m (r n)
 
-/-- **The build in the execution `r` from its start at the place `i1`** (118), with the arguments `a`. Each next place is not before the last one. `Stop i`: `r` is at a stop of this build at `i` (`StopAt`). From 2656 on: `PacketPlaces`. `pi`: the public
-input. -/
+/-- **At a place `j` from `i`: the cut (`Cut j`, and from there `Then j`), or a stop (`Stop j`) with no place from `i` up to `j` at the cut.** So a run that comes to the cut stops, if at all, before it. -/
+def CutOrStop (Stop Cut Then : Nat → Prop) (i : Nat) : Prop :=
+  ∃ j, i ≤ j ∧ (Stop j ∧ (∀ k, i ≤ k → k ≤ j → ¬ Cut k) ∨ Cut j ∧ Then j)
+
+/-- **The build in the execution `r` from its start at the place `i1`** (118), with the arguments `a`: the window (1856), from there the join (2009), from there the build's end (2656) with `PacketPlaces`; each cut
+or a stop of this build (`Stop`, `StopAt`) with no place before it, from the last cut on, at this cut (`CutOrStop`). `pi`: the public input. -/
 def BuildPlaces [Host] (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (H : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff cd : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64) (σ : RtState) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (i1 : Nat) : Prop :=
   let S := execStack b + 8
   let m := (r i1).data
   let Stop := StopAt r b.rt cd tb tlsOff m
-  ∃ i2, i1 ≤ i2 ∧ (Stop i2 ∨ (r i2).pc = Host.addrOf (cd + 1856) ∧ (∃ σw, WindowAt b.rt S σ σw tb tlsOff a m (r i2).data) ∧
-    ∃ i3, i2 ≤ i3 ∧ (Stop i3 ∨ (r i3).pc = Host.addrOf (cd + 2009) ∧ ProverAsm.Statement.Commit.KsAt (r i3).data.dmem (stateBase (r i2).data) (keccakInputsOf a.blocks (shape a).n).toList ∧
-      ∃ i4, i3 ≤ i4 ∧ (Stop i4 ∨ (r i4).pc = Host.addrOf (cd + 2656) ∧ PacketPlaces r b H tb tlsOff cd x pi hold a m (r i2).data i4)))
+  CutOrStop Stop (fun i2 ↦ (r i2).pc = Host.addrOf (cd + 1856) ∧ ∃ σw, WindowAt b.rt S σ σw tb tlsOff a m (r i2).data)
+    (fun i2 ↦ CutOrStop Stop (fun i3 ↦ (r i3).pc = Host.addrOf (cd + 2009) ∧ ProverAsm.Statement.Commit.KsAt (r i3).data.dmem (stateBase (r i2).data) (keccakInputsOf a.blocks (shape a).n).toList)
+      (CutOrStop Stop (fun i4 ↦ (r i4).pc = Host.addrOf (cd + 2656) ∧ PacketPlaces r b H tb tlsOff cd x pi hold a m (r i2).data i4) fun _ ↦ True) i2) i1
 
 /-- **What one execution `r` of Prove from `b` came to**: the build's start and from there `BuildPlaces`; or `r` is at no state at 118 with `BuildStart`, and Prove returned before `cpu::prove`'s call, or with status 18, or `r` is at a state that `RunStop` lists, at the least place with such a state.
 `M`, `t`: the memory of an earlier call and `TABLES` at the call. `Rp`: the replay of the statement's execution `ex`. -/
@@ -175,16 +182,48 @@ theorem BuildStart.retained {r : Nat → MachineState} {i0 i1 κ Sw So : Nat} {c
   obtain ⟨i4, a4, h⟩ := h.along_trace hr rfl
   refine ⟨i4, a4, h.imp (stop (Nat.le_trans a2 (Nat.le_trans a3 a4))) fun ⟨p4, h⟩ ↦ ⟨p4, h.endCut, ?_⟩⟩
   obtain ⟨σb, T, pool, wp, sc, chunk, w, c1, c2, c3, c4, c5, -, c6, c7, c8, -, -, -, h⟩ := h
-  obtain ⟨i5, a5, h⟩ := h.along_trace hr rfl
-  exact ⟨σb, T, pool, wp, sc, chunk, w, c1, c2, c3, c4, c5, c6, c7, c8, i5, a5, h.imp_right fun ⟨p5, σd, d1, d2, d3, d4, d5, d6, d7, _, d8, d9, d10⟩ ↦
-    ⟨p5, σd, d1, d2, d4, d5, d6, d7, AtCommit.of_packet c1 c2 p5 d2 d3 d4 d8 d9 d10 hLd hI E hfrom hbuild hblocks hR.image⟩⟩
+  obtain ⟨i5, a5, p5, σd, d1, d2, d3, d4, d5, d6, d7, _, d8, d9, d10⟩ := h.along_trace hr rfl
+  exact ⟨σb, T, pool, wp, sc, chunk, w, c1, c2, c3, c4, c5, c6, c7, c8, i5, a5, p5, σd, d1, d2, d4, d5, d6, d7,
+    AtCommit.of_packet c1 c2 p5 d2 d3 d4 d8 d9 d10 hLd hI E hfrom hbuild hblocks hR.image⟩
+
+omit [Host] in
+/-- **`CutOrStop` from a place with the cut or a stop**, by the first such place. `hT`: a stop at a place `n` gives `Then` at each place up to `n`, so no place before a stop is at the
+cut. -/
+theorem CutOrStop.of_exists {Stop Cut Then : Nat → Prop} {i : Nat} (h : ∃ j, i ≤ j ∧ (Stop j ∨ Cut j ∧ Then j)) (hT : ∀ k n, k ≤ n → Stop n → Then k) :
+    CutOrStop Stop Cut Then i := by
+  classical
+  have he : ∃ d, Stop (i + d) ∨ Cut (i + d) ∧ Then (i + d) := let ⟨j, hj, h⟩ := h; ⟨j - i, by rwa [Nat.add_sub_of_le hj]⟩
+  refine ⟨i + Nat.find he, Nat.le_add_right _ _, ?_⟩
+  by_cases hc : Cut (i + Nat.find he) ∧ Then (i + Nat.find he)
+  · exact .inr hc
+  have hs := (Nat.find_spec he).resolve_right hc
+  refine .inl ⟨hs, fun k hk hkj hck ↦ ?_⟩
+  have hTk := hT k _ hkj hs
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hk
+  rcases Nat.lt_or_eq_of_le (Nat.le_of_add_le_add_left hkj) with hd | rfl
+  · exact Nat.find_min he hd (.inr ⟨hck, hTk⟩)
+  · exact hc ⟨hck, hTk⟩
+
+omit [Host] in
+/-- `CutOrStop` from a stop at the place `n`. -/
+theorem CutOrStop.of_stop {Stop Cut Then : Nat → Prop} {i n : Nat} (hn : i ≤ n) (hs : Stop n) (hT : ∀ k n, k ≤ n → Stop n → Then k) : CutOrStop Stop Cut Then i :=
+  CutOrStop.of_exists ⟨n, hn, .inl hs⟩ hT
 
 /-- `BuildPlaces` from the build's start. -/
 theorem BuildStart.places {r : Nat → MachineState} {i0 i1 κ Sw So : Nat} {cell : BitVec 64} {img : MemoryImage κ} {steps : Array Step} (h : BuildStart b H tb tlsOff cd x img steps (r i0) (r i1) σ M hold a) (hr : Trace r)
     (hl : ListPlaced) (hm : MorePlaced) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) (B : ProveLibraryDf b.rt b.S Sw So tb cell tlsOff) :
     BuildPlaces r b H tb tlsOff cd x (reg (r i0).data .r8) σ hold a i1 := by
   obtain ⟨i2, a2, h⟩ := h.retained hr hl hm hcd B
-  exact ⟨i2, a2, h.imp_right fun ⟨p2, hw, i3, a3, h⟩ ↦ ⟨p2, hw, i3, a3, h.imp_right fun ⟨p3, hk, i4, a4, h⟩ ↦ ⟨p3, hk, i4, a4, h.imp_right fun ⟨p4, _, h⟩ ↦ ⟨p4, h⟩⟩⟩⟩
+  dsimp only [BuildPlaces]
+  -- a stop at a place `n` gives what follows each cut up to `n`
+  have then3 : ∀ {C : Nat → Prop} k n, k ≤ n → StopAt r b.rt cd tb tlsOff (r i1).data n → CutOrStop (StopAt r b.rt cd tb tlsOff (r i1).data) C (fun _ ↦ True) k :=
+    fun _ _ hn hs ↦ CutOrStop.of_stop hn hs fun _ _ _ _ ↦ trivial
+  have then2 : ∀ {C C' : Nat → Prop} k n, k ≤ n → StopAt r b.rt cd tb tlsOff (r i1).data n →
+      CutOrStop (StopAt r b.rt cd tb tlsOff (r i1).data) C (CutOrStop (StopAt r b.rt cd tb tlsOff (r i1).data) C' fun _ ↦ True) k :=
+    fun _ _ hn hs ↦ CutOrStop.of_stop hn hs fun k n hn hs ↦ then3 k n hn hs
+  refine CutOrStop.of_exists ⟨i2, a2, h.imp_right fun ⟨p2, hw, i3, a3, h⟩ ↦ ⟨⟨p2, hw⟩, ?_⟩⟩ fun k n hn hs ↦ then2 k n hn hs
+  refine CutOrStop.of_exists ⟨i3, a3, h.imp_right fun ⟨p3, hk, i4, a4, h⟩ ↦ ⟨⟨p3, hk⟩, ?_⟩⟩ fun k n hn hs ↦ then3 k n hn hs
+  exact CutOrStop.of_exists ⟨i4, a4, h.imp_right fun ⟨p4, _, h⟩ ↦ ⟨⟨p4, h⟩, trivial⟩⟩ fun _ _ _ _ ↦ trivial
 
 end
 
@@ -263,7 +302,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
-/-- **One execution of Prove comes to the build's start, and from there to the window and to the packet for one pool and one witness, with each stop after the cuts that it passed; or it is at no state at 118 with `BuildStart`, and Prove returned or it is at a listed state** (`BuildOrEnd`). -/
+/-- **One execution of Prove comes to the build's start, and from there to the window and to the packet for one pool and one witness, with each stop before the next cut; or it is at no state at 118 with `BuildStart`, and Prove returned or it is at a listed state** (`BuildOrEnd`). -/
 theorem prove_build_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
     (hmd : md.Ok x.adv)
