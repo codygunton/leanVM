@@ -20,7 +20,6 @@ open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Trace)
-open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
 open ProverEnd
 
 /-- **P.09 in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window with its claim. The text was corrected on 31 December
@@ -33,8 +32,9 @@ and can not be proved from its premises (`P09Gaps`: the whole run's code, the st
 
 **Where it is weaker than the first text.** One execution from the shim's entry, not every state at 118; more premises: the two checks and the
 loader's rule (that the real file passes them is not shown), `ProcessAt`, `CallRest`, `RuntimeContracts`, `LibDf`, `GetenvDbgProfSpec`, the stacks
-`max (budget + 128448) (2 * budget + 9936) ≤ b.S` and `budget + 51888 ≤ Sw`, `RandomStateMasked`, a valid input with rate 1 to 4 on which the
-statement's executor halts; more ends (`EarlyBack`, `LateBack`, `RunStop`); `TraceAt` and `LinkOk` say less.
+`max (budget + 128448) (2 * budget + 9936) ≤ b.S` and `budget + 51888 ≤ Sw`, the check `pathMaskFileOk`, `HrkCallsOn`, a valid input with rate 1
+to 4 on which the statement's executor halts; more ends (`EarlyBack`, `LateBack`, `RunStop`, and `start` without random bytes: `StartRefusedAt`,
+`StartEndlessAt`, `StartBlockedAt`); `TraceAt` and `LinkOk` say less.
 
 **Where it is stronger.** No placed code, link or image is a premise: they follow from the checks. `P09Gaps`' clauses and `Entry` are
 conclusions at 118; `PoolPlaces` says more.
@@ -49,8 +49,8 @@ where a cgroup v1 `cpu` hierarchy is mounted at `/` (std then takes the parent o
 (`TRUST-2.md`, point 4). -/
 def p09OnLoaded : Prop :=
   ∀ {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
-    -- Checks on the layout and the file.
-    (hX : lay.structuralOkExt spec X = true) (_hok : proverFileOk spec lay X bs = true),
+    -- Checks on the layout and the file. `_hmask`: the value of the path's constant.
+    (hX : lay.structuralOkExt spec X = true) (_hok : proverFileOk spec lay X bs = true) (_hmask : pathMaskFileOk spec lay X bs = true),
     letI : Host := mkX64HostExt spec lay X hX
     ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
       {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}
@@ -67,12 +67,12 @@ def p09OnLoaded : Prop :=
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
-      -- The random keys, for memory with the path's constant. There is no end for a refused request for random bytes.
-      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
       -- `r` is one execution from the entry, which goes on as long as the machine can step.
-      (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩), BuildOrEnd md C₀ b tb off cd M t x (replayFactsOf hex) r
+      (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+      -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds.
+      {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64} (_hL : ProverAsm.Runtime.Hrk.HrkCallsOn r b.rt b.rt.budget e V), BuildOrStartEnd md C₀ b tb off cd M t x (replayFactsOf hex) V e r
 
 theorem p09OnLoaded_eq : Deployment.P09.Target.p09OnLoaded = ProverAsm.Wave0.Build.P09OnLoaded := rfl
 

@@ -39,7 +39,7 @@ alignment and DF.
 
 | premise | kind |
 |---|---|
-| `ProveLibrary` (RuntimeContracts, DfKept, stacks) for P.05, `ProveLibraryDf` (RuntimeContracts, LibDf, stacks) for P.09/P.10, `GetenvDbgProfSpec`, `RandomStateMasked` | contract |
+| `ProveLibrary` (RuntimeContracts, DfKept, stacks) and `RandomStateMasked` for P.05, `ProveLibraryDf` (RuntimeContracts, LibDf, stacks) and `HrkCallsOn` for P.09/P.10, `GetenvDbgProfSpec` | contract |
 | the stacks `Sc`, `Sw`, `S`; `M` and `t` (`MemSafe`, `mapped M`, keys off `M`, `hMx`); `Trace r`, `r 0` | model choice |
 | `notOwn`, `GotSlots σ₀`, `RtPre b.rt b.S σ₀ m0` | model choice of `σ₀`; with `σ₀ := Stop.σ`, check not written (`rtPreB`) |
 | `ListPlaced`, `MorePlaced` | check not written (`placedB` over the lists) |
@@ -79,8 +79,8 @@ def onInput (name : String) (f : Stop → InputDec → Bool) : Premise :=
     | .error e => (.fails s!"rdi = {(s.reg .rdi).toNat}: {e}", "")
     | .ok D => (verdictOf (f s D) s!"rdi = {(s.reg .rdi).toNat}, {inputGhosts D}", inputGhosts D)⟩
 
-/-- The premises that the two share, at the stop `call`, with the library's premise `lib`. -/
-def proveCallPremises (lib : Premise) : List Premise :=
+/-- The premises that the two share, at the stop `call`, with the library's premise `lib` and the premise `keys` on the random keys. -/
+def proveCallPremises (lib keys : Premise) : List Premise :=
   placedAt "Placed Prove.LeanvmProverProve.code b.k" ProverX64V3Clmul.Prove.LeanvmProverProve.code proveSym "call" ++
   placedAt "Placed Prove.CpuProveExecution.code cd" ProverX64V3Clmul.Prove.CpuProveExecution.code
     "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu15prove_execution" "call" ++ [
@@ -125,7 +125,7 @@ def proveCallPremises (lib : Premise) : List Premise :=
   model "hMx: M off execOnly.readOnly" "M is chosen",
   onInput "ValidInput x, 1 ≤ x.rho ≤ 4 (validInputB, validInput_of)" fun _ D ↦
     validInputB D.x && decide (1 ≤ D.x.rho) && decide (D.x.rho ≤ 4),
-  contract "RandomStateMasked b.rt (b.S - fsz) (startWrites tb) tb (the random keys)",
+  keys,
   needs "Exec.execute x.prog x.input x.adv = .ok ex; ReplayFacts, ReplayParts of it" "the statement's executor on the decoded x (compiled)"]
 
 /-- **P.05**, `pool_at_run_masked`. -/
@@ -134,6 +134,7 @@ def p05 : Row where
   thm := "ProverX64V3Clmul.Execute.ExecOnce.pool_at_run_masked"
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
   premises := proveCallPremises (contract "ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off (RuntimeContracts, DfKept, stacks)")
+    (contract "RandomStateMasked b.rt (b.S - fsz) (startWrites tb) tb (the random keys)")
 
 /-- **P.09/P.10** (form B), `BuildEach`.
 
@@ -142,9 +143,10 @@ def p05 : Row where
 library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
 def p0910 : Row where
   id := "P.09/P.10:BuildEach"
-  thm := "ProverAsm.Wave0.Build.BuildEach (prove_build_each)"
+  thm := "ProverAsm.Wave0.Build.BuildEach (prove_build_on)"
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
-  premises := proveCallPremises (contract "ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off (RuntimeContracts, LibDf, stacks)") ++
+  premises := proveCallPremises (contract "ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off (RuntimeContracts, LibDf, stacks)")
+    (contract "HrkCallsOn r b.rt b.rt.budget e V (the five functions for random bytes, if a call returns)") ++
     placedAt "Placed Execute.ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code
       "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute12execute_once" "call" ++
     placedAt "Placed Execute.SegmentsRun.code ks" ProverX64V3Clmul.Execute.SegmentsRun.code
@@ -152,6 +154,7 @@ def p0910 : Row where
     placedAt "Placed Execute.ExecuteMem.code ke" ProverX64V3Clmul.Execute.ExecuteMem.code
       "_RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_" "call" ++ [
     needs "md.Ok x.adv (for md = .alloc: eventsFit x.adv)" "decide eventsFit on the decoded advice",
+    needs "PathMaskAt b.m0.dmem (the 16 bytes of .LCPI1124_0)" "bytesB on the constant with the host's labels",
     model "Trace r, r 0 = ⟨b.m0, addrOf b.k⟩" "the record is of one run from call: its stops, not each step"]
 
 end

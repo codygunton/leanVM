@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunOwn
+public import ProverX64V3Clmul.Execute.ExecOnce.StartTrace
 import ProverX64V3Clmul.Execute.ExecOnce.CommitReadyOn
 import ProverX64V3Clmul.Execute.ExecOnce.EntryTrace
 import ProverAsm.Contract.Prove.Handoff.RetainedAll
@@ -128,6 +129,14 @@ def BuildOrEnd [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) {Block 
       ((∃ i, EarlyBack C₀ b tb tlsOff M x (r i)) ∨
         (∃ i program m1 y es, ProverX64V3Clmul.Shim.StartProgram x program ∧ SerialRun x program m1 y es ∧ LateBack Block b tb tlsOff M t x program y es (r i)) ∨
         ∃ i, Ends i ∧ ∀ j < i, ¬ Ends j)
+
+/-- **`BuildOrEnd`, or `start` got no random bytes and `r` is at no state at 118 with `BuildStart`**: at a place `i` of `r` the system refused them (`StartRefusedAt`), or they are asked again for
+ever (`StartEndlessAt`), or a request has no answer (`StartBlockedAt`). `V`: the calls that count as requests; `e`: the address of `errno`. -/
+def BuildOrStartEnd [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (tlsOff cd : Nat) (M : BitVec 64 → Prop) (t : Option Hints.GPowHdr)
+    (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (V : ProverAsm.Runtime.Hrk.Seen) (e : BitVec 64) (r : Nat → MachineState) : Prop :=
+  BuildOrEnd md C₀ b tb tlsOff cd M t x Rp r ∨
+    (∀ i0 i1 σ M' hold a, i0 ≤ i1 → ¬ BuildStart b (sharedMem tb M t) tb tlsOff cd x ex.memory Rp.steps (r i0) (r i1) σ M' hold a) ∧
+      ∃ i, ProverX64V3Clmul.Shim.StartK.StartRefusedAt b V e r i ∨ ProverX64V3Clmul.Shim.StartK.StartEndlessAt b e r i ∨ ProverX64V3Clmul.Shim.StartK.StartBlockedAt b r i
 
 end
 
@@ -296,6 +305,35 @@ private theorem started_of_passes (h : ProvePassesWith namedLeg true md W Et Ep 
     (fun _ h ↦ started_of_returned h ha hn hA hl hE hS hEr) h
   exact (passesOn_after h).elim fun _ h ↦ h.2
 
+/-- **The chain of one call of Prove on `r`, up to its place `n`, where `r` is at no state at 118 with `BuildStart`**: Prove returned before `cpu::prove`'s call, or with status 18, or `r` is at a
+state that `RunStop` lists, at the least place with such a state. -/
+private theorem ends_of_met {S k ks ke n : Nat} {Rp : ReplayFacts x.prog x.input ex} {r : Nat → MachineState} (hv : ProverAsm.Statement.ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) (hS : 3968 ≤ b.S)
+    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    (h : ProverX64V3Clmul.DispKit.Met r (fun L ↦ ProvePassesWith namedLeg true md (fun st ↦ AtStop st ∨ OrOff (TopoOwn r b.rt tb) r st ∨ OrOff (PoolOwn r b.rt tb tlsOff) r st) (OrOff (TopoOwn r b.rt tb) r)
+      (OrOff (PoolOwn r b.rt tb tlsOff) r) AllocCause PagesOf (EarlyBack C₀ b tb tlsOff M x) (LateOn md (OrOff (TopoOwn r b.rt tb) r) (OrOff (PoolOwn r b.rt tb tlsOff) r) AllocCause Block b tb tlsOff cd M t x) AllocAbort C₀ b tb
+      (tb + addrOf workerIdDtpoffLabel) tlsOff cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp L [r 0]) n)
+    (hs : ∀ i0 i1 σ M' hold a, i0 ≤ i1 → ¬ BuildStart b (sharedMem tb M t) tb tlsOff cd x ex.memory Rp.steps (r i0) (r i1) σ M' hold a) :
+    (∃ i, EarlyBack C₀ b tb tlsOff M x (r i)) ∨
+      (∃ i program m1 y es, ProverX64V3Clmul.Shim.StartProgram x program ∧ SerialRun x program m1 y es ∧ LateBack Block b tb tlsOff M t x program y es (r i)) ∨
+      ∃ i, RunStop md (TopoOwn r b.rt tb) (PoolOwn r b.rt tb tlsOff) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb tlsOff cd (r i) ∧
+        ∀ j < i, ¬ RunStop md (TopoOwn r b.rt tb) (PoolOwn r b.rt tb tlsOff) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb tlsOff cd (r j) := by
+  rw [h0] at h
+  obtain ⟨T, h, hpl⟩ := h.places
+  have at_ : ∀ {q : MachineState}, q ∈ T → ∃ i, r i = q := fun hq ↦ by
+    obtain ⟨i, -, h, -⟩ := hpl [_] (List.singleton_sublist.2 hq)
+    exact ⟨i, h⟩
+  classical
+  by_cases he : ∃ i, EarlyBack C₀ b tb tlsOff M x (r i)
+  · exact .inl he
+  by_cases hb : ∃ i program m1 y es, ProverX64V3Clmul.Shim.StartProgram x program ∧ SerialRun x program m1 y es ∧ LateBack Block b tb tlsOff M t x program y es (r i)
+  · exact .inr (.inl hb)
+  by_cases hi : ∃ i, RunStop md (TopoOwn r b.rt tb) (PoolOwn r b.rt tb tlsOff) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb tlsOff cd (r i)
+  · exact .inr (.inr ⟨Nat.find hi, Nat.find_spec hi, fun j hj ↦ Nat.find_min hi hj⟩)
+  obtain ⟨q, s, σ, M', hold, a, hqs, h⟩ := started_of_passes h hv hex hS (fun q hq ↦ by obtain ⟨i, rfl⟩ := at_ hq; exact h0 ▸ hr.runs (Nat.zero_le i)) (fun q hq h ↦ by obtain ⟨i, rfl⟩ := at_ hq; exact hi ⟨i, h.on⟩)
+    (fun q hq h ↦ by obtain ⟨i, rfl⟩ := at_ hq; exact he ⟨i, h⟩) (fun q hq program m1 y es a1 a2 h ↦ by obtain ⟨i, rfl⟩ := at_ hq; exact hb ⟨i, program, m1, y, es, a1, a2, h⟩)
+  obtain ⟨i0, -, rfl, i1, hle, rfl, -⟩ := hpl _ hqs
+  exact (hs i0 i1 σ M' hold a hle h).elim
+
 end
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
@@ -340,21 +378,59 @@ theorem prove_build_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     · exact run_passes_of_started_in (μ := .each) hasAlloc_alloc hmd (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hs
     · exact .pure fun _ hL ↦ ⟨s, hL, .inl hs⟩
   obtain ⟨n, h⟩ := EachTrace.met (h0 ▸ hc.each) hr
-  obtain ⟨T, h, hpl⟩ := h.places
-  have at_ : ∀ {q : MachineState}, q ∈ T → ∃ i, r i = q := fun hq ↦ by
-    obtain ⟨i, -, h, -⟩ := hpl [_] (List.singleton_sublist.2 hq)
-    exact ⟨i, h⟩
+  exact ends_of_met hv hex (by omega) hr h0 h fun i0 i1 σ M' hold a hle h ↦ hs ⟨i0, i1, σ, M', hold, a, hle, h⟩
+
+/-- **`prove_build_each` where `start`'s random bytes come from the contracts of the single calls that ask for them** (`HrkCallsOn`, for this execution): they may refuse, ask again for ever, or have no
+return. Then `r` comes to an end of `BuildOrEnd`, or `start` got no random bytes and `r` is at no state at 118 with `BuildStart` (`BuildOrStartEnd`). `hmask`: the 16 bytes of the path's constant at
+Prove's entry; `hT0`: `TABLES` is not at the address 0. -/
+theorem prove_build_on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
+    -- How much is said of a stop in `segments::run`: `.any` asks nothing, `.alloc` asks `eventsFit x.adv = true`.
+    (hmd : md.Ok x.adv)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
+    -- `r` is one execution from the entry, which goes on as long as the machine can step.
+    {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩)
+    -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds.
+    {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64} (hL : ProverAsm.Runtime.Hrk.HrkCallsOn r b.rt b.rt.budget e V) (hmask : ProverAsm.Runtime.Hrk.PathMaskAt b.m0.dmem) :
+    BuildOrStartEnd md C₀ b tb off cd M t x Rp V e r := by
+  obtain rfl := I.cellEq
+  have b1 := B.build
+  have hN := setupsEnd_run hr B
   classical
-  by_cases he : ∃ i, EarlyBack C₀ b tb off M x (r i)
-  · exact .inl he
-  by_cases hb : ∃ i program m1 y es, ProverX64V3Clmul.Shim.StartProgram x program ∧ SerialRun x program m1 y es ∧ LateBack Block b tb off M t x program y es (r i)
-  · exact .inr (.inl hb)
-  by_cases hi : ∃ i, RunStop md (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd (r i)
-  · exact .inr (.inr ⟨Nat.find hi, Nat.find_spec hi, fun j hj ↦ Nat.find_min hi hj⟩)
-  obtain ⟨q, s, σ, M', hold, a, hqs, h⟩ := started_of_passes h hv hex (by omega) (fun q hq ↦ by obtain ⟨i, rfl⟩ := at_ hq; exact h0 ▸ hr.runs (Nat.zero_le i)) (fun q hq h ↦ by obtain ⟨i, rfl⟩ := at_ hq; exact hi ⟨i, h.on⟩)
-    (fun q hq h ↦ by obtain ⟨i, rfl⟩ := at_ hq; exact he ⟨i, h⟩) (fun q hq program m1 y es a1 a2 h ↦ by obtain ⟨i, rfl⟩ := at_ hq; exact hb ⟨i, program, m1, y, es, a1, a2, h⟩)
-  obtain ⟨i0, -, rfl, i1, hle, rfl, -⟩ := hpl _ hqs
-  exact (hs ⟨i0, i1, σ, M', hold, a, hle, h⟩).elim
+  by_cases hs : ∃ i0 i1 σ M' hold a, i0 ≤ i1 ∧ BuildStart b (sharedMem tb M t) tb off cd x ex.memory Rp.steps (r i0) (r i1) σ M' hold a
+  · obtain ⟨i0, i1, σ, M', hold, a, hle, h⟩ := hs
+    exact .inl (.inl ⟨i0, i1, σ, M', hold, a, hle, h, h.places hr hl hm hcd B⟩)
+  have hs' : ∀ i0 i1 σ M' hold a, i0 ≤ i1 → ¬ BuildStart b (sharedMem tb M t) tb off cd x ex.memory Rp.steps (r i0) (r i1) σ M' hold a :=
+    fun i0 i1 σ M' hold a hle h ↦ hs ⟨i0, i1, σ, M', hold, a, hle, h⟩
+  -- the ends of `BuildOrEnd` where `r` is at no state at 118 with `BuildStart`
+  let X : Prop := (∃ i, EarlyBack C₀ b tb off M x (r i)) ∨
+    (∃ i program m1 y es, ProverX64V3Clmul.Shim.StartProgram x program ∧ SerialRun x program m1 y es ∧ LateBack Block b tb off M t x program y es (r i)) ∨
+    ∃ i, RunStop md (TopoOwn r b.rt tb) (PoolOwn r b.rt tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd (r i)
+  by_cases hX : X
+  · exact .inl (.inr ⟨hs', hX.imp id (Or.imp id fun hi ↦ ⟨Nat.find hi, Nat.find_spec hi, fun j hj ↦ Nat.find_min hi hj⟩)⟩)
+  -- from each place of `r` at `start`'s return the chain of the call comes to `X`
+  have key : ∀ i, StartReturned shimRepr b tb x (r i) → X := fun i hst ↦ by
+    have hc := run_passes_of_started_in (μ := .each) (C₀ := C₀) (W := fun st ↦ AtStop st ∨ OrOff (TopoOwn r b.rt tb) r st ∨ OrOff (PoolOwn r b.rt tb off) r st)
+      (Et := OrOff (TopoOwn r b.rt tb) r) (Ep := OrOff (PoolOwn r b.rt tb off) r) (S := S) (k := k) (ks := ks) (ke := ke) hasAlloc_alloc hmd (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) (fun _ ↦ hN) hl hm hp hcd hpl hks hke L E hlk hxo B hge
+      h1 h2 h3 I hMx hv hρ hex Rp hparts hst
+    rw [← h0] at hc
+    obtain ⟨n, h⟩ := ProverX64V3Clmul.DispKit.CanEach.met hc hr
+    exact (ends_of_met hv hex (by omega) hr h0 h hs').imp id (Or.imp id fun ⟨i, h, _⟩ ↦ ⟨i, h⟩)
+  obtain ⟨k, hk⟩ := entry_on_start (G := fun k ↦ (ProverX64V3Clmul.Shim.StartK.StartRefusedAt b V e r k ∨ ProverX64V3Clmul.Shim.StartK.StartEndlessAt b e r k ∨
+      ProverX64V3Clmul.Shim.StartK.StartBlockedAt b r k) ∨ X) hp L I hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ h ↦ .inl h)
+    (fun k h ↦ .inr (.inr (.inr ⟨k, .alloc (.inl h)⟩))) fun s hst _ ↦ .done _ fun i _ hi ↦ ⟨i, Nat.le_refl _, .inr (key i (hi ▸ hst))⟩
+  exact .inr ⟨hs', k, hk.resolve_right hX⟩
 
 end
 
@@ -362,3 +438,4 @@ end ProverX64V3Clmul.Execute.ExecOnce
 
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.BuildStart.retained
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_build_each
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_build_on

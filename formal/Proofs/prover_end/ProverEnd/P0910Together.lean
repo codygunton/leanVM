@@ -6,7 +6,8 @@ import ProverEnd.BuildOnLoaded
 /-!
 # The premises of P.09 and P.10 (form B) hold together on one host
 
-Form B of P.09 and P.10 is the run of `prove_build_each`: one execution from Prove's entry comes to the build's start, and
+`prove_build_each` is the run of form B of P.09 and P.10 with `start`'s contract in the place of the contracts of the single calls for random bytes
+(the landed P.09 and P.10 are `prove_build_on`'s text). One execution from Prove's entry comes to the build's start, and
 from there to the window at 1856 (P.09) and to the join at 2009 and the packet at 2656 and 2658 (P.10), each or a stop of
 the build after the cuts that it passed and before the next; or it is at no state at 118 with `BuildStart` (`BuildOrEnd`). `start`'s contract
 comes from the random keys (`startEnds_of_keys`).
@@ -22,7 +23,8 @@ not exclude each other, no more:
 
 - It is a first call: no pool, `TOPOLOGY` not detected. On this host `TOPOLOGY`'s setup stops when it is fresh, so the
   execution ends there; which case of `BuildOrEnd` it comes to is not said.
-- The forms on a loaded file (`prove_build_on_loaded`, the text of `P09OnLoaded` and `P10OnLoaded`) are not witnessed:
+- `prove_build_on`, the text of `P09` and `P10`, is not witnessed: no host here has `HrkCallsOn` for an execution.
+- The forms on a loaded file (`prove_build_on_loaded`, `prove_build_on_loaded_on`, the text of `P09OnLoaded` and `P10OnLoaded`) are not witnessed:
   `host2` is no `mkX64HostExt` of a file that passes `proverFileOk`. Neither are the warm forms of `leanvm_prover_prove`
   (`prove_warm`, `prove_warm_on_loaded`): the later call's state is shown at a runtime of 64 bytes only, below the 1312 that
   the library's contracts need on this host.
