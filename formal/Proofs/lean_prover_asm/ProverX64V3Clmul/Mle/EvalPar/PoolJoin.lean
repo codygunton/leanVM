@@ -308,6 +308,56 @@ structure PoolCall (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (X : Disp) 
     (mleJob (mleY m0 pt table.length p hi sl X.T) (addrOf vtLabel)) X.cell σc linesc X.wp st0 m (waitCtx X.p m).Slot
     (fun _ ↦ False) (Host.addrOf (k + 280)) J (Quiet.Inv (waitCtx X.p m) (k + 262) waitTable) (fun _ ↦ False)
 
+/-- What the pool path uses of its premises throughout: the frame's bound, `drain`'s stack, the pool's bytes and array, the
+job's layout, and where the pool's memory, the statics and the stack lie among the shared bytes. -/
+private structure PathFacts (k : Nat) (rt : Runtime) (S Sc : Nat) (σ : RtState) (X : Disp) (lines : Nat → BitVec 64 × Nat)
+    (m0 : MachineData) (table : List K) (pt : List E) (σc : RtState) (linesc : Nat → BitVec 64 × Nat) (p hi sl : BitVec 64)
+    (dz : DataMem) (Sd : Nat) : Prop where
+  fbW : (fb m0).toNat + 312 ≤ 2 ^ 64
+  Td : Sd + drainFrame + 304 ≤ S
+  pnw : NoWrap X.p poolBytes
+  anw : NoWrap X.wp (workerBytes * X.T)
+  thr0 : σ.thr = X.thr
+  ok : MleOk (mleY m0 pt table.length p hi sl X.T)
+  sr : ∀ {q : BitVec 64}, scratch m0 S q → scratchRet m0 S q
+  itS : ∀ {ls : Nat → BitVec 64 × Nat} {d : DataMem}, X.Shared ls d X.it
+  PMs : ∀ {q : BitVec 64}, PoolMem X.p X.wp X.T dz q → X.Shared linesc dz q
+  Pp : ∀ {q : BitVec 64}, InRange X.p poolBytes q → PoolMem X.p X.wp X.T dz q
+  Ap : ∀ {q : BitVec 64}, InRange X.wp (workerBytes * X.T) q → PoolMem X.p X.wp X.T dz q
+  anp : ∀ {q : BitVec 64}, InRange X.wp (workerBytes * X.T) q → ¬ InRange X.p poolBytes q
+  nscD : ∀ q, scratchRet m0 S q → ¬ X.Shared linesc dz q
+  Stat : ∀ {q : BitVec 64}, Statics q → X.Shared linesc dz q ∧ ¬ PoolMem X.p X.wp X.T dz q ∧ q ≠ X.it
+  gpcS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i)
+
+private theorem pathFacts {Sd : Nat} (hSd : Sd + drainFrame ≤ Sc) (hb0 : Base rt S Sc σ X lines m0)
+    (he : Ent rt S Sc σ X lines m0 table pt) {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {p hi sl : BitVec 64}
+    {dz : DataMem} {st : MachineState} (hT : 2 ≤ X.T)
+    (h : AtGo 220 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st) :
+    PathFacts k rt S Sc σ X lines m0 table pt σc linesc p hi sl dz Sd := by
+  obtain ⟨hS, -, -, -, -⟩ := hb0.geo
+  unfold stackNeed at hS
+  have hmid := h.mid
+  have hdisp := hmid.disp
+  have hpp := hdisp.pool hT
+  have hpnw := (PoolAt.bytes hpp.pool).2
+  have hanw := (PoolAt.array hpp.pool).2
+  exact {
+    fbW := hb0.fb_noWrap
+    Td := by omega
+    pnw := hpnw
+    anw := hanw
+    thr0 := hb0.disp.thr
+    ok := h.mleOk he
+    sr := fun hq ↦ FillTab.scratchRet_of_scratch hq
+    itS := .inr (.inl (.inr (.inl (FillTab.inRange_self _))))
+    PMs := fun hq ↦ .inl (.inl ⟨hT, .inl hq⟩)
+    Pp := fun hq ↦ ⟨hT, .inl hq⟩
+    Ap := fun hq ↦ ⟨hT, .inr (.inl hq)⟩
+    anp := fun hq ↦ not_inRange_of_apart hpp.workers hpnw hanw hq
+    nscD := fun q hq ↦ (hmid.stack hb0 hq).2.2.1
+    Stat := fun {q} hq ↦ ⟨.inr (.inl (.inl hq)), fun hm ↦ hpp.not_statics hm hq, fun he ↦ hdisp.pub.itStatics (he ▸ hq)⟩
+    gpcS := fun i hi ↦ .inr (.inr (FillTab.inRange_add_of_lt hi)) }
+
 /-- **From `POOL`'s test to the pool path's call of `drain`**: the lock and the job's words (`pool_lock`), then the facts of
 the call (`PoolCall`) at the store that opens the dispatch. -/
 theorem pool_dispatch (hp : Placed code k) {Sd : Nat} (hbud : rt.budget ≤ Sd) (hSd : Sd + drainFrame ≤ Sc)
@@ -322,33 +372,13 @@ theorem pool_dispatch (hp : Placed code k) {Sd : Nat} (hbud : rt.budget ≤ Sd) 
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
   have hFnw := hb0.fb_noWrap
-  have hfbW : (fb m0).toNat + 312 ≤ 2 ^ 64 := hFnw
-  have hTd : Sd + drainFrame + 304 ≤ S := by omega
   have hmid := h.mid
   have hdisp := hmid.disp
   have hpp := hdisp.pool hT
   have hpz := hpp.pool
-  have hpnw := (PoolAt.bytes hpz).2
-  have hanw := (PoolAt.array hpz).2
-  have hthr0 : σ.thr = X.thr := hb0.disp.thr
   set y := mleY m0 pt table.length p hi sl X.T with hy
-  have hok : MleOk y := h.mleOk he
-  have hsr : ∀ {q : BitVec 64}, scratch m0 S q → scratchRet m0 S q := fun hq ↦
-    FillTab.scratchRet_of_scratch hq
-  have hitS : ∀ {ls : Nat → BitVec 64 × Nat} {d : DataMem}, X.Shared ls d X.it :=
-    .inr (.inl (.inr (.inl (FillTab.inRange_self _))))
-  have hPMs : ∀ {q : BitVec 64}, PoolMem X.p X.wp X.T dz q → X.Shared linesc dz q := fun hq ↦
-    .inl (.inl ⟨hT, .inl hq⟩)
-  have hPp : ∀ {q : BitVec 64}, InRange X.p poolBytes q → PoolMem X.p X.wp X.T dz q := fun hq ↦ ⟨hT, .inl hq⟩
-  have hAp : ∀ {q : BitVec 64}, InRange X.wp (workerBytes * X.T) q → PoolMem X.p X.wp X.T dz q := fun hq ↦ ⟨hT, .inr (.inl hq)⟩
-  have hanp : ∀ {q : BitVec 64}, InRange X.wp (workerBytes * X.T) q → ¬ InRange X.p poolBytes q := fun hq ↦
-    not_inRange_of_apart hpp.workers hpnw hanw hq
-  have hnscD : ∀ q, scratchRet m0 S q → ¬ X.Shared linesc dz q := fun q hq ↦ (hmid.stack hb0 hq).2.2.1
-  have hStat : ∀ {q : BitVec 64}, Statics q → X.Shared linesc dz q ∧ ¬ PoolMem X.p X.wp X.T dz q ∧
-      q ≠ X.it := fun {q} hq ↦
-    ⟨.inr (.inl (.inl hq)), fun hm ↦ hpp.not_statics hm hq, fun he ↦ hdisp.pub.itStatics (he ▸ hq)⟩
-  have hgpcS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
-    .inr (.inr (FillTab.inRange_add_of_lt hi))
+  obtain ⟨hfbW, hTd, hpnw, hanw, hthr0, hok, hsr, hitS, hPMs, hPp, hAp, hanp, hnscD, hStat, hgpcS⟩ :=
+    pathFacts hSd hb0 he hT h
   -- To the opening.
   refine Eventually.bind (pool_lock hp hb0 he hT h) fun st0 h0 ↦ ?_
   have hM0 := h0.mem
@@ -532,32 +562,13 @@ theorem pool_path (hp : Placed code k) (hfree : FreeSpec rt Sc) {Sd : Nat}
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
   have hFnw := hb0.fb_noWrap
-  have hfbW : (fb m0).toNat + 312 ≤ 2 ^ 64 := hFnw
-  have hTd : Sd + drainFrame + 304 ≤ S := by omega
   have hmid := h.mid
   have hdisp := hmid.disp
   have hpp := hdisp.pool hT
   have hpz := hpp.pool
-  have hpnw := (PoolAt.bytes hpz).2
-  have hanw := (PoolAt.array hpz).2
   set y := mleY m0 pt table.length p hi sl X.T with hy
-  have hok : MleOk y := h.mleOk he
-  have hsr : ∀ {q : BitVec 64}, scratch m0 S q → scratchRet m0 S q := fun hq ↦
-    FillTab.scratchRet_of_scratch hq
-  have hitS : ∀ {ls : Nat → BitVec 64 × Nat} {d : DataMem}, X.Shared ls d X.it :=
-    .inr (.inl (.inr (.inl (FillTab.inRange_self _))))
-  have hPMs : ∀ {q : BitVec 64}, PoolMem X.p X.wp X.T dz q → X.Shared linesc dz q := fun hq ↦
-    .inl (.inl ⟨hT, .inl hq⟩)
-  have hPp : ∀ {q : BitVec 64}, InRange X.p poolBytes q → PoolMem X.p X.wp X.T dz q := fun hq ↦ ⟨hT, .inl hq⟩
-  have hAp : ∀ {q : BitVec 64}, InRange X.wp (workerBytes * X.T) q → PoolMem X.p X.wp X.T dz q := fun hq ↦ ⟨hT, .inr (.inl hq)⟩
-  have hanp : ∀ {q : BitVec 64}, InRange X.wp (workerBytes * X.T) q → ¬ InRange X.p poolBytes q := fun hq ↦
-    not_inRange_of_apart hpp.workers hpnw hanw hq
-  have hnscD : ∀ q, scratchRet m0 S q → ¬ X.Shared linesc dz q := fun q hq ↦ (hmid.stack hb0 hq).2.2.1
-  have hStat : ∀ {q : BitVec 64}, Statics q → X.Shared linesc dz q ∧ ¬ PoolMem X.p X.wp X.T dz q ∧
-      q ≠ X.it := fun {q} hq ↦
-    ⟨.inr (.inl (.inl hq)), fun hm ↦ hpp.not_statics hm hq, fun he ↦ hdisp.pub.itStatics (he ▸ hq)⟩
-  have hgpcS : ∀ i < 8, Statics (addrOf globalPanicCountLabel + BitVec.ofNat 64 i) := fun i hi ↦
-    .inr (.inr (FillTab.inRange_add_of_lt hi))
+  obtain ⟨hfbW, hTd, hpnw, hanw, -, hok, hsr, hitS, hPMs, hPp, hAp, hanp, hnscD, hStat, hgpcS⟩ :=
+    pathFacts hSd hb0 he hT h
   -- To `drain`'s call (`pool_dispatch`).
   refine Eventually.bind (pool_dispatch hp hbud hSd hb0 he hj E hro hT h) fun st0 ⟨m, P⟩ ↦ ?_
   obtain ⟨_, hDA⟩ := P.disp
