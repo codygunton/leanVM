@@ -66,7 +66,7 @@ def disjRegionsB (rs : List Region) : Bool := decide (List.Pairwise (fun g g' �
 /-- The region `g` is in the list, with the same base, size and, outside `R`, the same bytes. -/
 def pairedB (R : List (BitVec 64 × Nat)) (g : Region) (rs : List Region) : Bool :=
   rs.any fun g' ↦ decide (g'.base = g.base) && decide (g'.size = g.size) &&
-    allBelow (fun i ↦ inRegionsB R (g.base + i) || g.get i == g'.get i) g.size
+    allBelow (fun i ↦ g.get i == g'.get i || inRegionsB R (g.base + i)) g.size
 
 /-- **`sameOutsideB`, region by region**: the regions of each stop are pairwise disjoint, and each is paired with one of the other
 with the same base and size and the same bytes outside `R`. It reads each byte once (`sameOutsideB` looks each up in the lists). -/
@@ -111,6 +111,15 @@ def atFoldB [Host] (s1 s : Stop) (k : Nat) : Bool :=
     decide (s.reg .r12 = X.tp + BitVec.ofNat 64 (8 * (h * X.P))) && decide (s.reg .r15 = BitVec.ofNat 64 ((X.R - h) * X.P)) &&
     decide (h < X.R) &&
     accInB s.thread.zmms (accN (weightsAtS s1 X.wp X.W8) (ksRowS s1 X.tp X.P h X.W8) X.W8) && rowsB s1 s X h
+
+/-- For the text of a failure: the conjuncts of `dotAtB` (`atFold = false`) or `atFoldB` that are false. -/
+def rowWhy [Host] (s1 s : Stop) (k : Nat) (dot : Bool) : String :=
+  let X := rowCtxOf s1; let h := (s.reg .rcx).toNat; let c := if dot then (s.reg .r10).toNat / 64 else X.W8
+  let ps : List (String × Bool) := [("pc", pcB s (k + (if dot then 92 else 129))), ("regs", [Reg64.rax, .rbx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r13, .r14].all (fun r ↦ decide (s.reg r = s1.reg r))),
+    ("xmm0", decide (s.thread.zmms.get (AvxReg.xmm .mm0) = gSpill)), ("df", !s.df), ("kept", keptB s1 s), ("same", sameOutsideF s1 s [(X.buf, 24 * X.R)]),
+    ("r12", decide (s.reg .r12 = X.tp + BitVec.ofNat 64 (8 * (h * X.P)))), ("r15", decide (s.reg .r15 = BitVec.ofNat 64 ((X.R - h) * X.P))),
+    ("lt", decide (h < X.R)), ("acc", accInB s.thread.zmms (accN (weightsAtS s1 X.wp X.W8) (ksRowS s1 X.tp X.P h X.W8) c)), ("rows", rowsB s1 s X h)]
+  s!"h {h}, c {c}, R {X.R}, P {X.P}, W8 {X.W8}; false: " ++ ", ".intercalate ((ps.filter (!·.2)).map (·.1))
 
 end
 
@@ -206,12 +215,12 @@ theorem sameOutside_f {s0 s : Stop} {R : List (BitVec 64 × Nat)} (h : sameOutsi
     refine ⟨g', hg', ?_, ?_⟩
     · simp only [Region.has, Bool.and_eq_true, decide_eq_true_eq]
       omega
-    · rcases this with hin | he
+    · rcases this with he | hin
+      · have he := beq_iff_eq.mp he
+        simp only [Region.byte, hb, he]
       · exfalso; apply hp
         simp only [inRegionsB, List.any_eq_true, decide_eq_true_eq, BitVec.ofNat_toNat, BitVec.setWidth_eq] at hin
         exact hin
-      · have he := beq_iff_eq.mp he
-        simp only [Region.byte, hb, he]
   by_cases hex : ∃ g ∈ s0.dataRegions, g.has p.toNat = true
   · obtain ⟨g, hg, hhas⟩ := hex
     obtain ⟨g', hg', hh', hby⟩ := pair hg hhas (p0 g hg)

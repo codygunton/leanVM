@@ -32,8 +32,9 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Commit.MleEvalPar
 @[expose] public section
 
 /-- A check on two stops: the entry `a` and a later one `b`. -/
-def at2 (name a b : String) (f : Host → Stop → Stop → Bool) (values : Stop → Stop → String) : Premise :=
-  { name, stops := [a, b], check := fun c ↦ c.at a fun s1 ↦ c.at b fun s ↦ c.onHost fun h ↦ (verdictOf (f h s1 s) (values s1 s), "") }
+def at2 (name a b : String) (f : Host → Stop → Stop → Bool) (values : Host → Stop → Stop → String) : Premise :=
+  { name, stops := [a, b], check := fun c ↦ c.at a fun s1 ↦ c.at b fun s ↦ c.onHost fun h ↦
+      if f h s1 s then (.holds, "") else (.fails (values h s1 s), "") }
 
 /-- The registers of the loop, for the failure text. -/
 def rowRegs (s : Stop) : String :=
@@ -55,13 +56,13 @@ def rowC1_01_delayedSum : Row :=
       at2 "c1:DotAt" m1 dot (fun h s1 s ↦ letI : Host := h
         match placeOf code with
         | some k => fits s1.dataRegions && dotAtB s1 s k
-        | none => false) (fun _ s ↦ rowRegs s),
+        | none => false) (fun h s1 s ↦ letI : Host := h; match placeOf code with | some k => rowWhy s1 s k true | none => "not placed"),
       placedAt "c2:Placed" m1 code,
       pre "c2:RowPre",
       at2 "c2:AtFold" m1 fold (fun h s1 s ↦ letI : Host := h
         match placeOf code with
         | some k => fits s1.dataRegions && atFoldB s1 s k
-        | none => false) (fun _ s ↦ rowRegs s)] }
+        | none => false) (fun h s1 s ↦ letI : Host := h; match placeOf code with | some k => rowWhy s1 s k false | none => "not placed")] }
 
 end
 
