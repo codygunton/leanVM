@@ -51,7 +51,7 @@ theorem seg_call_named_pool {Wp : BitVec 64 → Prop} {Stp : MachineState → Pr
     (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
     (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) {W2 : BitVec 64 → Prop} {σ3 : RtState} {m3 : MachineData} (loaded : ExecLoaded W2 σ3 m3 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hway : ∀ {Sd S1 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (e : SegRun.Top.Ctx), e.k = ks → e.rt = rt.withBudget Sl → e.S = S → e.σ0.tls 0 = tb → (PoolUninit ms.dmem → PoolUninit m2.dmem) →
       SegRun.Top.Serial.CallLib e (e.σ0.tls 0) (e.σ0.tls 0 + addrOf workerIdDtpoffLabel) off Sd → SegRun.Top.Serial.LaunchLib e off S1 →
@@ -94,7 +94,7 @@ theorem seg_call_named_pool {Wp : BitVec 64 → Prop} {Stp : MachineState → Pr
     (poolCall_entry hcall)
   have hE : SegRun.Top.OnceEntry (fun s ↦ SegRun.Top.Serial.LoopBy s ∧ SegRun.Top.Serial.ShortBy s) (r.tls 0 + addrOf workerIdDtpoffLabel) off σ2 m2 H (e0.withW W) :=
     ⟨hst, hL, ⟨SegRun.Top.loopBy_seed, .start hv hsp⟩, hrest, ⟨W, rfl⟩, hC.here.loader.scratch, hro, hrd, hW, M, hM⟩
-  obtain ⟨L, F⟩ := SegRun.Top.onceLibs_of_contracts_at (A := fun _ ↦ True) (rt := rt.withBudget Sl) (S := S) (KE := fun _ _ _ _ ↦ True) hR hcode hx hdk hal hal' loaded.tableAt h1 h2 h3 R' H (e0.withW W) trivial rfl rfl rfl rfl rfl hks hE
+  obtain ⟨L, F⟩ := SegRun.Top.onceLibs_of_contracts_at (A := fun _ ↦ True) (rt := rt.withBudget Sl) (S := S) (KE := fun _ _ _ _ ↦ True) hR hcode hx hdk.withBudget hal hal' loaded.tableAt h1 h2 h3 R' H (e0.withW W) trivial rfl rfl rfl rfl rfl hks hE
   refine ⟨e0.withW W, ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hst, hL, ⟨Sc, L, F⟩, hr⟩, rfl, rfl, rfl, ⟨R', rfl, hTi.few, hTi.sub⟩, ⟨W, rfl⟩, hcall, hpre⟩,
     hbind (hway (e0.withW W) rfl rfl rfl rfl id L F hE hT hsh.2 (fun e he ↦ ?_) hpm ⟨⟨tightKit_bare R', hTi.few⟩, rfl, rfl⟩) fun _ hp ↦ .done _ (.inl ⟨hp.1, hp.2.1, SegRunPostShared.wide hTi.sub hp.2.2.1, hp.2.2.2⟩)⟩
   rw [show (e0.withW W).x0 = _ from seedState_start hser.start] at he
@@ -108,7 +108,7 @@ theorem once_named_pool {W : BitVec 64 → Prop} {tp : Bool} {Stp Cs : MachineSt
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (hc2 : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) (hps : Placed SegmentsRun.code ks)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : SetupsFrom tp m0.dmem Stp Stp (rt.withBudget Sl) tb off)
     (hW : PoolUninit m0.dmem → PoolEndsOf W Stp (rt.withBudget Sl) tb off)
@@ -138,7 +138,7 @@ theorem once_named_pool {W : BitVec 64 → Prop} {tp : Bool} {Stp Cs : MachineSt
   have hal' : (addrOf ".LCPI195_0").toNat % 32 = 0 := loaded.align (by decide +kernel)
   obtain ⟨_, hkr⟩ := hc2.merge.rowSetDrop
   have hl := loaded.image
-  have lone := ProverX64V3Clmul.Execute.loneLib_of_contracts hRC hdk
+  have lone := ProverX64V3Clmul.Execute.loneLib_of_contracts hRC hdk.bcmp
   have hroom : (rt.withBudget Sl).budget + onceCallRoom ≤ S + segRunFrame := by omega
   have roomS : Sl ≤ Sl ∧ Sl + 8 ≤ S + segRunFrame := by omega
   have roomD : Sc + SegRun.workerFrame + drainFrame ≤ S + segRunFrame := by omega
@@ -162,8 +162,8 @@ theorem once_named_pool {W : BitVec 64 → Prop} {tp : Bool} {Stp Cs : MachineSt
   have hws := fun V w ↦ hwf V (rt.withBudget Sl) (S + segRunFrame) w
   have hk : Kraken.label! executeOnceLabel = Host.addrOf k := hpl.label (j := 0) rfl
   have seed := seed_run_pool hpl h hsp hm0 hW hv hl.once hl.loop hl.seg hP hlive hvec hwl hws hser.frame hnm ⟨fun st h ↦ hcs st (hca st h), fun hu hc ↦ hset.topo (Bool.eq_false_iff.2 fun e ↦ (ExecVocab.topoIf_set h'.shared.1 e).elim fun _ ht ↦ not_topoCold ht hc) hu, hset.pool⟩ hcs hst
-    ⟨s1, s2, s3, s4, s5, roomS, roomS, topo, pool, roomD, by omega, hR.2.1 (Sc + SegRun.workerFrame) (by omega) h2, lone, once_claim hcode (by omega) hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
-    (once_lib hcode lone hbc hdk hroom) hl.errno (fun w _ h2 ↦ envLookup_of lockShared_pool henv (entry_of_shared h2 hsp hv hl.once ProverAsm.Model.End.Repr.shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed loaded.key) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩)))
+    ⟨s1, s2, s3, s4, s5, roomS, roomS, topo, pool, ⟨hdk.withBudget.topology, hdk.withBudget.pool⟩, roomD, by omega, hR.2.1 (Sc + SegRun.workerFrame) (by omega) h2, lone, once_claim hcode (by omega) hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
+    (once_lib hcode lone hdk.bcmp hroom) hl.errno (fun w _ h2 ↦ envLookup_of lockShared_pool henv (entry_of_shared h2 hsp hv hl.once ProverAsm.Model.End.Repr.shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed loaded.key) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩)))
   rw [← hk] at seed
   refine (ProverX64V3Clmul.DispKit.eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) seed).mono fun st ⟨hst, hrun⟩ ↦ ?_
   rcases hst with hst | ⟨w, T, r, t, Hq, hout, hT, b1, hbk, h2', hlv, hlb, hc⟩
@@ -177,7 +177,7 @@ theorem once_named_pool {W : BitVec 64 → Prop} {tp : Bool} {Stp Cs : MachineSt
     exact ⟨⟨hd.rsp, hd.rdi, hd.rsi, hd.rdx, hd.rcx, hd.r8⟩, h⟩
   have est : st = ⟨st.data, Kraken.label! segRunLabel⟩ := by rw [← hpc]
   obtain ⟨c, ⟨hcall, hc0, hσ, hE, hpool, ⟨pb, R', hK, hn, hsub, hpb⟩, hwide⟩, hthr⟩ :=
-    back_seg_way_pool (W := W) (tb := tb) (cell := tb + addrOf workerIdDtpoffLabel) (off := off) (σs := σ0) (ms := m0) (w0 := m0.dmem) (tp := tp) (Way := Way) (@hbind) (Block := Block) hpl h' hsp hv hl.once hP hl.labs hser hout htop (fun _ ↦ hT) h2' hlv hlb b1 hc (lone.free.up (by omega)) lone.free (by omega) hdk hkr hkm hm0
+    back_seg_way_pool (W := W) (tb := tb) (cell := tb + addrOf workerIdDtpoffLabel) (off := off) (σs := σ0) (ms := m0) (w0 := m0.dmem) (tp := tp) (Way := Way) (@hbind) (Block := Block) hpl h' hsp hv hl.once hP hl.labs hser hout htop (fun _ ↦ hT) h2' hlv hlb b1 hc (lone.free.up (by omega)) lone.free (by omega) hkr hkm hm0
     (X := fun c d ↦ RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ c.m0 = d ∧ c.σ0 = r ∧ (∃ W, c.E = topoEnv W) ∧ SegRun.Top.PoolCall c (tb + addrOf workerIdDtpoffLabel) off 0 ∧
       KitAt (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wbl c ∧ WideCall (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) wbl tb off c) (fun R H1 bl t k1 k2 k3 kt k4 k5 ⟨pb, e2, k6⟩ ↦ by
       have hsame := eoReadsOf_same (c := callOf (rt.withBudget Sl) (S + segRunFrame) σ program m)

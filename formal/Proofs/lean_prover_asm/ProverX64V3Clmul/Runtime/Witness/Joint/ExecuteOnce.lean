@@ -18,8 +18,9 @@ These theorems need the pinned setups and `drain`'s code too, which the joint ho
 - `p08_in_joint` (`once_in`), `p08_closed_joint` (`once_closed`): `execute_once`'s contract in the call.
 
 **They show that the premises do not exclude each other, and no more.** The host is a model with a model library, and the
-call is not shown to be one that a run reaches. The contracts are the theorems' conclusions: that a state meets
-`segments::run`'s precondition there is not shown.
+call is not shown to be one that a run reaches. The contracts are the theorems' conclusions. States that meet their
+preconditions are in `Joint/OnceState.lean` (`execute_once`) and `Joint/SegRunState.lean` (`segments::run`, `walk::<Mem>`).
+For P.08's `p08AppendCountFixup` no pre-state is shown (`Joint/AfterJoin.lean`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
@@ -56,12 +57,11 @@ structure ExecPremises [Host] (k ks ke km Sw : Nat) (σ : RtState) (x : ProverAs
   env : EnvLookupSite ((wrt 1312).withBudget 1312) (8000 + segRunFrame) off
   worker : 7440 + SegRun.workerFrame ≤ Sw
 
-theorem exec_premises : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List ProverAsm.Model.End.HeapBlock)
-    (tb : BitVec 64) (off S0 : Nat) (H : BitVec 64 → Prop) (m : MachineData) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit),
-    ExecPremises k ks ke km Sw σ x program bl tb off S0 H m m1 y es := by
-  let _ : Host := ProverAsm.Witness.ColdLib.host2
-  obtain ⟨_⟩ := ProverAsm.Witness.WarmProve.end_exists
-  obtain ⟨kp, cd, Sw, P, -⟩ := call_premises shaped_shim
+/-- **A call of `cpu::prove` by the C entry (`CallPremises`) gives them.** -/
+theorem exec_premises_of [Host] {T Sw kp cd : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl Lw : List ProverAsm.Model.End.HeapBlock}
+    {tb : BitVec 64} {off : Nat} {H : BitVec 64 → Prop} {m : MachineData} (P : CallPremises shimShape (wrt 1312) T Sw kp cd σ x program bl tb off H m Lw) :
+    ∃ (k ks ke km : Nat) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit),
+      ExecPremises k ks ke km Sw σ x program bl tb off T H m m1 y es := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced P.list
   obtain ⟨⟨k, hk⟩, ⟨ks, hks⟩, ⟨km, hkm⟩, ⟨_, hvar⟩, ⟨_, hget⟩⟩ := execFns_of_listPlaced P.list P.more
   obtain ⟨ke, hke⟩ := c2 ExecuteMem.code (by simp only [SegRun.Top.segRunCode, WalkMem.walkMemCode, List.mem_append, List.mem_cons, true_or])
@@ -70,7 +70,7 @@ theorem exec_premises : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x :
   have hw : 1312 + 51888 ≤ Sw := P.worker
   have hlock : (envLockLabel, 12) ∈ proveImageAll.statics := by decide +kernel
   have hnw : NoWrap (addrOf envLockLabel) 12 := (P.call.shared.image.imageLink P.link.path).link.noWrap _ (List.mem_append_right _ (List.mem_map.2 ⟨_, hlock, rfl⟩))
-  exact ⟨_, k, ks, ke, km, Sw, _, _, _, _, _, _, _, _, _, m1, y, es, {
+  exact ⟨k, ks, ke, km, m1, y, es, {
     once := hk
     seg := hks
     walk := hke
@@ -89,6 +89,15 @@ theorem exec_premises : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x :
     worker := by
       show 7440 + 2096 ≤ Sw
       omega }⟩
+
+theorem exec_premises : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List ProverAsm.Model.End.HeapBlock)
+    (tb : BitVec 64) (off S0 : Nat) (H : BitVec 64 → Prop) (m : MachineData) (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List ProverAsm.Model.Trace.Emit),
+    ExecPremises k ks ke km Sw σ x program bl tb off S0 H m m1 y es := by
+  let _ : Host := ProverAsm.Witness.ColdLib.host2
+  obtain ⟨_⟩ := ProverAsm.Witness.WarmProve.end_exists
+  obtain ⟨kp, cd, Sw, P, -⟩ := call_premises shaped_shim
+  obtain ⟨k, ks, ke, km, m1, y, es, hE⟩ := exec_premises_of P
+  exact ⟨_, k, ks, ke, km, Sw, _, _, _, _, _, _, _, _, _, m1, y, es, hE⟩
 
 section
 variable [Host] {k ks ke km Sw : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl : List ProverAsm.Model.End.HeapBlock}
@@ -117,7 +126,7 @@ theorem ExecPremises.aligned (P : ExecPremises k ks ke km Sw σ x program bl tb 
 /-- `segments::run`'s contract at `execute_once`'s calls. -/
 theorem ExecPremises.segRun (P : ExecPremises k ks ke km Sw σ x program bl tb off S0 H m m1 y es) :
     SegRunAtOnce AtStop ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m :=
-  segRun_closed P.seg P.segCode P.extra P.loaded P.made P.valid P.runtime P.df (Nat.le_refl _) P.worker (by decide) (fun st h ↦ joinStop_ok.1 st h)
+  segRun_closed P.seg P.segCode P.extra P.loaded P.made P.valid P.runtime (ProverX64V3Clmul.DispKit.LibDf.of_contracts P.df P.runtime) (Nat.le_refl _) P.worker (by decide) (fun st h ↦ joinStop_ok.1 st h)
     fun _ ↦ ProverX64V3Clmul.DispKit.setupStops_cold cold_atStop
 
 end
@@ -130,7 +139,7 @@ theorem p06_seg_joint : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x :
       ProverX64V3Clmul.DispKit.SetupStops AtStop (wrt 1312) tb off ∧ SegRunAtOnce AtStop (wrt 1312) tb off S0 8000 x program σ H m := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P⟩ := exec_premises
   have hl : SegRun.Top.OnceLibs (wrt 1312) 8000 (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 σ m (fun _ _ _ _ ↦ True) :=
-    SegRun.Top.onceLibs_of_contracts P.runtime P.segCode P.extra P.df P.aligned (P.loaded.align (by decide +kernel)) P.loaded.tableAt (Nat.le_refl _) P.worker (by decide)
+    SegRun.Top.onceLibs_of_contracts P.runtime P.segCode P.extra (ProverX64V3Clmul.DispKit.LibDf.of_contracts P.df P.runtime) P.aligned (P.loaded.align (by decide +kernel)) P.loaded.tableAt (Nat.le_refl _) P.worker (by decide)
   have h2 : ProverX64V3Clmul.DispKit.SetupStops AtStop (wrt 1312) tb off := ProverX64V3Clmul.DispKit.setupStops_cold cold_atStop
   exact ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P, hl, h2,
     SegRun.Top.segRun_of_libs P.seg P.aligned (by decide) P.valid P.made (fun st h ↦ joinStop_ok.1 st h) h2 (by decide) P.runtime.1 hl⟩
@@ -183,7 +192,7 @@ theorem p08_in_joint : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : 
   exact ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P, P.segRun, hw,
     once_in (St := 1312) (Sp := 1312) (Sd := 7440 + SegRun.workerFrame) (Cs := ProverX64V3Clmul.Runtime.AllocAbort) P.once P.start P.loaded.image P.made P.valid P.serial
       (ProverX64V3Clmul.DispKit.setupStops_cold cold_atStop) (fun st h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1) (fun _ h ↦ h) SegRun.Top.Prep.allocAbort_ok
-      (by decide) (by decide) topo pool (by decide) (by decide) (P.runtime.withBudget.2.1 _ (by decide) P.worker) (ProverX64V3Clmul.Execute.loneLib_of_contracts P.runtime P.df) hbc P.code
+      (by decide) (by decide) topo pool (by decide) (by decide) (P.runtime.withBudget.2.1 _ (by decide) P.worker) (ProverX64V3Clmul.Execute.loneLib_of_contracts P.runtime (ProverX64V3Clmul.DispKit.LibDf.of_contracts P.df P.runtime).bcmp) hbc P.code
       (by decide) P.env P.loaded.key P.df hkr P.spread P.segRun hw⟩
 
 #guard_axioms exec_premises

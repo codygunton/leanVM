@@ -43,6 +43,8 @@ __pycache__/
 /formal/Proofs/lean_prover_asm/ProverAsm/Witness/Place/
 # What `formal/Proofs/lean_prover_asm/scripts/inventory-gen.py` writes from the pinned assembly: never committed, regenerated before a build
 /formal/Proofs/lean_prover_asm/ProverAsm/Inventory/Parsed/
+# What `formal/Proofs/lean_prover_asm/scripts/clmul-map.py` writes: a local table of the CLMUL sites of the pinned assembly and the theorems found by name
+/formal/Proofs/lean_prover_asm/ProverAsm/FieldLanes64/CLMUL-SITES.tsv
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked/
 /formal/Proofs/lean_vm/LeanVM/Guest/Checked.lean
 /formal/Proofs/lean_vm/LeanVM/Guest/Emit/Glue/

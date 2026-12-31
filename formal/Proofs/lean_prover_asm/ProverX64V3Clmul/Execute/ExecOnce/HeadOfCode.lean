@@ -62,12 +62,12 @@ theorem err_run_of_code (hp : Placed code k) (he : Entry c)
 /-- **From the entry to `Plan::new`'s dispatch** (`head_run`), from the placed code of `ExecError::new` and
 `format_inner` and the C library's contracts. -/
 theorem head_run_of_code (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.length)
-    (he2 : Entry2 c nc hs ctrl N) (hidx : TlsIdx c) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
+    (he2 : Entry2 c nc hs ctrl N) (hidx : TlsIdx c) (hbcmp : BcmpSpecDf c.S)
     (hpe : Placed ProverX64V3Clmul.Execute.ExecErrorNew.code ke) (hf : FmtPlaced) (hc : LibSpecs c.rt S0)
     (hS : S0 + 576 ≤ c.S) {tb : BitVec 64} (htls : TlsGetAddrSpec c.rt c.S tb) (hplt : PltJmp "__tls_get_addr") :
     Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtC k c tlsC (PTls c nc hs ctrl N tb) g st) ∨ EarlyErr c st ∨
       HeadStop c st) ⟨c.m0, Host.addrOf k⟩ :=
-  head_run hp he he1 he2 hidx hbcmp hdk (twiceFormat_of_code hf hc (by omega))
+  head_run hp he he1 he2 hidx hbcmp (twiceFormat_of_code hf hc (by omega))
     (ErrNew.execErrorNew_of_code hpe hf hc hS) (hc.calloc.up (by omega)) (hc.malloc.up (by omega)) htls hplt
 
 end

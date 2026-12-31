@@ -581,7 +581,7 @@ theorem setup_pre {off : Nat} {line : BitVec 64 × Nat} {d m : MachineData} (hS 
 
 /-- **`TOPOLOGY`'s setup** (1464 to 1467 and back to 1057): a stop of the setup, in any `Stp` that
 takes the setups' stops, or `TOPOLOGY` detected, what it writes in `SetupKept`. -/
-theorem pad_setup {Stp : MachineState → Prop} (hdk : DfKept) {off : Nat} {line : BitVec 64 × Nat}
+theorem pad_setup {Stp : MachineState → Prop} {off : Nat} (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off) {line : BitVec 64 × Nat}
     (hset : SetupStops Stp rt tb off) (hspec : TopologyInitSpec rt S tb) (hS : 8 ≤ S) (hbS : rt.budget ≤ S) (hp : NativeRustcX64.Placed pe k)
     (hl : ImageLink I tb) (hI : setupImage.Sub I) (hpc : st.pc = Host.addrOf (k + 1464)) (hrt : RtPre rt (S + 8) σ st.data)
     (hal : (rspOf st.data).toNat % 16 = 0) (hdf : st.data.df = false) (hC : PadCold I rt S σ tb off line st.data) :
@@ -604,7 +604,7 @@ theorem pad_setup {Stp : MachineState → Prop} (hdk : DfKept) {off : Nat} {line
   have hQ : ∀ m m' : MachineData, ((∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m m' σ' T) ∧ m'.df = false) →
       ∀ q, InRange (rspOf st.data - 16#64) 16 q → (m.dmem.get? q).isSome → (m'.dmem.get? q).isSome := fun m m' ⟨⟨_, _, hpost⟩, _⟩ q hq hm =>
     hpost.1.keepOff q (hrt.2.2.2.1 q (hlow q hq)) hm
-  have hc := cold_call hp hlv ok1 hlv' ok2 (hset.topoCold (line := line) hbS hdk hspec hl hI σ) hQ (Nat.le_refl 16) hnw hpc
+  have hc := cold_call hp hlv ok1 hlv' ok2 (hset.topoCold (line := line) hbS (hdk.up hbS).topology hspec hl hI σ) hQ (Nat.le_refl 16) hnw hpc
     (BitVec.sub_add_cancel _ _).symm (fun i hi => hlm _ (ProverAsm.Runtime.inRange_add hi)) fun m A => setup_pre hS hl hI hrt hal hdf hC A
   refine hc.mono fun s hs => hs.imp_right fun ⟨m, m', A, ⟨⟨σ', T, post⟩, hdf'⟩, p2, rsp2, mem2, regs2, df2⟩ => ?_
   obtain ⟨hp', hg, hlv2, htop, hlt, hh, hn2, -, -⟩ := post
@@ -683,7 +683,7 @@ theorem inTask_after [Kraken.Labels] {I : Image} {S : Nat} {σ σ' : RtState} {t
 
 /-- **1050 to an end through `TOPOLOGY`'s setup**, in a process with no pool: a stop of the setup (`hset`: `Stp`
 takes them), or an end. `hspec`: the setup's contract with `S` bytes of stack; `hdk`: no step sets the direction flag. -/
-theorem pad_cold {Stp : MachineState → Prop} (hdk : DfKept) {off : Nat} {line : BitVec 64 × Nat}
+theorem pad_cold {Stp : MachineState → Prop} {off : Nat} (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off) {line : BitVec 64 × Nat}
     (hset : SetupStops Stp rt tb off) (hspec : TopologyInitSpec rt S tb) (hS : 8 ≤ S) (hbS : rt.budget ≤ S) (hp : NativeRustcX64.Placed pe k)
     (hpc : st.pc = Host.addrOf (k + 1050)) (h : PadAt rt S σ base n st.data) (h14 : (reg st.data .r14).toNat = n) (hl : ImageLink I tb)
     (hI : setupImage.Sub I) (hoff : PadOff σ tb base n st.data) (hC : PadCold I rt S σ tb off line st.data)

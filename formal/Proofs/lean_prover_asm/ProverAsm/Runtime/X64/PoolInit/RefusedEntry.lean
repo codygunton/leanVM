@@ -88,7 +88,7 @@ theorem StderrStart.vtable_entry (h : StderrStart Sc σ tb m cst) (hk : OnceKept
   obtain ⟨⟨h1, h2⟩, h3⟩ := h.vtable.1.entry hk.untouched
   have hos : (addrOf hrkOsFunctions, 8) ∈ eprintStatics tb := .tail _ (.tail _ (.tail _ (.head _)))
   exact ⟨⟨h1, fun q hq hc ↦ h2 q hq ⟨_, hos, hc⟩⟩, word_blk0 (n := 32) (by decide) (by decide) h3 h.vtable.2.1,
-    word_blk (o := 8) (n := 32) (by decide) (by decide) h3 h.vtable.2.2⟩
+    word_blk (o := 8) (n := 32) (by decide) (by decide) h3 h.vtable.2.2.1, h.vtable.2.2.2⟩
 
 end
 

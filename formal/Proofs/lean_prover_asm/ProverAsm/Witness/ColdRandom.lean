@@ -83,19 +83,19 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
 /-! ## They are the premises of the end theorems -/
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block C₀ szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  p05_call (Block := Block) (C₀ := C₀) h.list h.more h.prove h.execution h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid h.rate h.trace h.entry h.random h.mask h.tables
+  p05_call (Block := Block) (C₀ := C₀) h.list h.more h.prove h.execution h.link E h.exec h.objects h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid h.rate h.trace h.entry h.random h.mask h.tables
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  pool_at_prove_run (Block := Block) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid (Nat.lt_of_le_of_lt h.rate.2 (by decide))
+  pool_at_prove_run (Block := Block) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid (Nat.lt_of_le_of_lt h.rate.2 (by decide))
     h.trace h.entry h.random h.mask h.tables
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  prove_execution_path (Block := Block) h.fits h.list h.more h.prove h.execution h.cpuProve h.once h.segments h.walk h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid
+  prove_execution_path (Block := Block) h.fits h.list h.more h.prove h.execution h.cpuProve h.once h.segments h.walk h.link E h.exec h.objects h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid
     (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.entry h.random h.mask h.tables
 
 example (h : EntryPremises b x R M tb off Sw S Sc ke kp k ks kw t T eno V) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  publication_ends (Block := Block) (Et := TopoOwn T b.rt tb) (Ep := PoolOwn T b.rt tb off) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library h.getenv h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid
-    (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.entry (startOnTrace_calls h.list h.library h.tables h.trace h.random h.legal.image h.mask) fun _ ↦ setupsEnd_run h.trace h.library
+  publication_ends (Block := Block) (Et := TopoOwn T b.rt tb) (Ep := PoolOwn T b.rt tb off) h.fits h.list h.more h.prove h.execution h.cpuProve h.link E h.exec h.objects h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack h.legal h.kept h.valid
+    (Nat.lt_of_le_of_lt h.rate.2 (by decide)) h.trace h.entry (startOnTrace_calls h.list h.library.toDf h.tables h.trace h.random h.legal.image h.mask) fun _ ↦ setupsEnd_run h.trace h.library.toDf
 
 /-- The walk's code is one of the ingested functions. -/
 theorem walk_of_list (hl : ListPlaced) : ∃ i, Placed ExecuteMem.code i :=
@@ -125,7 +125,7 @@ theorem entropy2 : ∃ i, Placed entropyCode i := more_in (LibHost.infix_right (
 
 /-- **The premises at Prove's entry hold together at a first call**, with no premise. `Sl`: the stack that the C library's functions need, at most 400 bytes. -/
 theorem cold_entry {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k ks kw T,
-    EntryPremises b wInput R M tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) Sw S Sc ke kp k ks kw none T bumpW seenE ∧ (∃ ex, wInput.execution = .ok ex) ∧ b.rt.budget = Sl + 1312 := by
+    EntryPremises b wInput R M tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) Sw S Sc ke kp k ks kw none T bumpW seenE ∧ (∃ ex, wInput.execution = .ok ex) ∧ b.rt = wrt (Sl + 1312) := by
   obtain ⟨_, _, B, Sw, -, hB, hSw, -, hR, -⟩ := cold_holds (Sl := Sl) (lib := 0) (by omega) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
   obtain ⟨k, hk⟩ := prove2
   obtain ⟨ke, hke⟩ := execution2
@@ -163,7 +163,7 @@ theorem cold_entry {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k ks k
     entry := hT0
     random := (hrkCalls_of_lib dfKept2 entropy2 libc_in B B).on hT
     mask := pathMask_of_legal hI
-    tables := tables_pos windows2 }, CallInput.executes, hB⟩
+    tables := tables_pos windows2 }, CallInput.executes, congrArg wrt hB⟩
 
 end
 

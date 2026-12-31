@@ -125,7 +125,7 @@ theorem joins_of_launch_at_call {W : BitVec 64 → Prop} {J : MachineState → P
     (hcl' : ∀ {I : Image} {P : PoolPlace} {σ σ1 : RtState} {line : BitVec 64 × Nat} {lv : List Region} {tb : Option GPowHdr} {d d1 : DataMem},
       ColdStart I c P σ σ1 off line lv tb d d1 → Prep.ClaimRuns J (coldCtx c P σ1 (coldLines line) lv tb d1) S)
     (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
-    (hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitOf W Setup c.rt Si (c.σ0.tls 0) off) (h : AtLaunch c s t yp p n st) :
+    (hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn AtStop c.rt Si (c.σ0.tls 0) off → PoolInitOf W Setup c.rt Si (c.σ0.tls 0) off) (h : AtLaunch c s t yp p n st) :
     WarmJoin J off S c s t yp p n st ∨ ColdJoinCall W J Setup off c s t yp p n st := by
   obtain ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, hLa, hP, hr0, hF, hK, hbx, h112⟩ := h
   have hL := L0.join.lib.layout
@@ -162,7 +162,7 @@ theorem joins_of_launch_at_call {W : BitVec 64 → Prop} {J : MachineState → P
     replace C := C.withOff ho
     have hwr : ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q := fun q hq ↦ hl q (hq.imp_right (Or.imp_right (Or.imp_left fun h ↦
       scratchCell_off ho (c.σ0.tls 0) ▸ h)))
-    obtain ⟨Si, hbS, hSi, hinit⟩ := F.initUp
+    obtain ⟨Si, hbS, hSi, hinit, hdf⟩ := F.initUp
     refine .inr ⟨es, bl, own, σ, tb, ob, hN, hclear, I, line, C, hoff, hwr, Si, ?_⟩
     have hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q := fun q hq ↦ hwr q (.inr (.inr (.inr hq)))
     have hro : ∀ q, RoByte c q → Top.Plain c σ (c.σ0.tls 0) line st.data.dmem q := fun q hq ↦ ro_plain so L0.finish.ro hline hq
@@ -181,7 +181,7 @@ theorem joins_of_launch_at_call {W : BitVec 64 → Prop} {J : MachineState → P
       · exact hwr q (.inr (.inl hq))
       · exact hwr q (.inr (.inr (.inl (by rw [scratchCell_obj C.cold.loader.scratch]; exact hq))))
       · exact hline q hq
-    exact (Prep.launch_joined_start_at_call hJ hcl' hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L (hset (hwr _ (.inl (.inl (.inl (inRange_self (by decide)))))) Si hbS hinit) hSi C held F.room
+    exact (Prep.launch_joined_start_at_call hJ hcl' hs.counts L0.finish.ro L0.join.lib.pre hE L0.join.lib.placed L (hset (hwr _ (.inl (.inl (.inl (inRange_self (by decide)))))) Si hbS hinit hdf) hSi C held F.room
       (fun ctrl h1 h2 q hq ↦ hro q (hls.ro ctrl h1 h2 q hq)) hclear hwit hW hEl L0.finish.scr (fun _ _ _ _ h ↦ by rw [hE]; exact h.env_ok _) rfl F.budget F.drain
       hbx).mono fun _ _ ⟨s', e, σ1, p', wp, ho, hWp, P, e1, e2, h2028, K, h⟩ ↦ ⟨s', e, σ1, p', wp, ho, hWp, P, e1, e2, h2028, K, h.mono fun _ h ↦ h.imp_right (·.events hls)⟩
 
@@ -192,7 +192,7 @@ theorem joins_of_launch_at {J : MachineState → Prop} (hJ : StopsOk J) (hcl : P
     (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
     (hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn Setup c.rt Si (c.σ0.tls 0) off) (h : AtLaunch c s t yp p n st) :
     WarmJoin J off S c s t yp p n st ∨ ColdJoin J Setup off c s t yp p n st :=
-  (joins_of_launch_at_call hJ hcl hcl' L0 F hs (fun hw Si h1 h2 ↦ (hset hw Si h1 h2).of_true) h).imp_right ColdJoinCall.join
+  (joins_of_launch_at_call hJ hcl hcl' L0 F hs (fun hw Si h1 h2 _ ↦ (hset hw Si h1 h2).of_true) h).imp_right ColdJoinCall.join
 
 /-- **A launch goes on to the join**, with the pool set up (`WarmJoin`) or with none (`ColdJoin`). `hset`: the setup's contract with its stops in `Setup`. -/
 theorem joins_of_launch (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
