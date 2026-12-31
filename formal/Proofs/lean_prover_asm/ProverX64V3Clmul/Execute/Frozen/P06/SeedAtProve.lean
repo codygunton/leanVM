@@ -142,7 +142,7 @@ theorem own_at_prove (Block : Type) {So : Nat} (hl : ListPlaced) (hm : MorePlace
   have b1 := B.build
   have b2 := B.once
   have hlib := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S - 1024 by omega)
-  refine entry_on_start (G := fun n ↦ AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n) hp L I hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask)
+  refine entry_on_start (G := fun n ↦ AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n) hp L I hr h0 (startOnTrace_calls hl B.toDf hT0 hr hL I.image hmask)
     (fun k h ↦ .inr (.inr (.inr h))) (fun k h ↦ .inr (.inr (.inl h))) fun r1 hr1 hruns ↦ ?_
   have done : ∀ {st : MachineState}, (AtOwnOnce b tb off So (callMem tb M t) x st ∨ EarlyBack (Block := Block) noRun b tb off M x st ∨ AllocAbort st) →
       Later r 0 (fun n ↦ AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n) st := fun h i _ hi ↦ by
