@@ -125,7 +125,7 @@ theorem list2 : ListPlaced := fun f h ↦ by
 theorem more2 : MorePlaced := by
   unfold MorePlaced proverFunctionsMore
   simp only [List.forall_mem_cons]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun _ h ↦ absurd h List.not_mem_nil⟩
   · exact placed2 (f := Place.Verifier2.fMapBTreeMap) (by unfold functions; simp [Place.Verifier2.fns])
   · exact placed2 (f := Place.Verifier2.fPairDriftsortMain) (by unfold functions; simp [Place.Verifier2.fns])
   · exact placed2 (f := Place.Verifier2.fSortByClosure0) (by unfold functions; simp [Place.Verifier2.fns])
@@ -133,6 +133,9 @@ theorem more2 : MorePlaced := by
   · exact placed2 (f := Place.Verifier2.fSortByClosure03) (by unfold functions; simp [Place.Verifier2.fns])
   · exact placed2 (f := Place.Verifier2.fSortByClosure04) (by unfold functions; simp [Place.Verifier2.fns])
   · exact placed2 (f := Place.Runtime1.fEnvVarInner) (by unfold functions; simp [Place.Runtime1.fns])
+  · exact placed2 (f := Place.Runtime1.fStderrWriteStr) (by unfold functions; simp [Place.Runtime1.fns])
+  · exact placed2 (f := Place.Runtime1.fStderrWriteAll) (by unfold functions; simp [Place.Runtime1.fns])
+  · exact placed2 (f := Place.Runtime1.fLockContended) (by unfold functions; simp [Place.Runtime1.fns])
 
 theorem prove2 : ∃ k, Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code k :=
   proveFns2 (ProverX64V3Clmul.Prove.LeanvmProverProve.entryLabel, _) (List.mem_of_getElem? (i := 10) rfl)
