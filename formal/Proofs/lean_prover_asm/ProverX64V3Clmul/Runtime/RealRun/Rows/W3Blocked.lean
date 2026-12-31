@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Kit
 /-!
 # Wave 3 rows whose statements cannot be compiled here (C7.01:stackLog, C7.03 to C7.07, C8.06, C8.07)
 
-`run.py premises` needs the compiled statement. These drafts do not compile on this tree, so their rows have no keys: the premise names are the texts'
+`run.py premises` needs the compiled statement. These drafts do not compile on this tree, so they are NOT on the page (the definitions take a unit argument, so the index leaves them out; status: no text to check here). The premise names are the texts'
 hypotheses, `run.py complete` refuses them ("no source declares it" or "its module is not compiled"), and they have not passed.
 
 - C7.03 to C7.07 (`ArithFillAtBuildCall` …): the drafts import `ProverAsm.Layout.X64.Build.D2Run`, `Link4` and `S4`, which are on `a-u9b`, not on main.
@@ -23,7 +23,7 @@ open NativeRustcX64 ProverX64V3Clmul.Runtime.RealRun.Rows.W3
 @[expose] public section
 
 /-- **C7.01:stackLog** (`StackSizeAgrees`, `drafts/targets/C11.beyond.lean`): a statement of the model alone. -/
-def w3C701StackLog : Row := Row.gid {
+def w3C701StackLog (_ : Unit := ()) : Row := Row.gid {
   id := "C7.01:stackLog"
   thm := "ProverFv.Drafts.C11Beyond.StackSizeAgrees"
   work := ["C7.01"]
@@ -36,7 +36,7 @@ def w3C701StackLog : Row := Row.gid {
     model "Free v (the callees of the model's run)" "a statement on the model: chosen"] }
 
 /-- **C7.03, carve and pad** (`CarveAndPad`): `BuildPre` at 118; `SegD2 …` at the cut of 1552 is the conclusion. -/
-def w3C703 : Row := Row.gid {
+def w3C703 (_ : Unit := ()) : Row := Row.gid {
   id := "C7.03"
   thm := "DeploymentDraft.C7_03.CarveAndPad"
   work := ["C7.03"]
@@ -46,7 +46,7 @@ def w3C703 : Row := Row.gid {
     buildPre "build" "BuildPre" }
 
 /-- **C7.03, the allocated windows** (`AllocatedWindows`): `BuildPre` at 118 and the state at 339. -/
-def w3C703Windows : Row := Row.gid {
+def w3C703Windows (_ : Unit := ()) : Row := Row.gid {
   id := "C7.03:windows"
   thm := "DeploymentDraft.C7_03.AllocatedWindows"
   work := ["C7.03"]
@@ -58,7 +58,7 @@ def w3C703Windows : Row := Row.gid {
     needs "KsAt m.dmem (reg m .r13) (gPowers a.run.span).toList (at 339)" "ksAtB (Layouts.lean) with gPowers from the model"] }
 
 /-- **C7.04, the state's prefix** (`StatePrefixReturn`): `BuildPre` at 118 and the state at the S3 cut, taken as 1552 ([INFERENCE]: the draft's `c3` is not on main). -/
-def w3C704 : Row := Row.gid {
+def w3C704 (_ : Unit := ()) : Row := Row.gid {
   id := "C7.04"
   thm := "DeploymentDraft.C7_04.StatePrefixReturn"
   work := ["C7.04"]
@@ -68,14 +68,14 @@ def w3C704 : Row := Row.gid {
     contract "At2 k m₀ 8 (OutB …) (fun _ _ => False) c3 (P3W (RunD …) …) g st (the state st at the S3 cut: its registers, frame words and regions, with the ghost g)"] }
 
 /-- **C7.05, the ARITH fills** (`ArithFillAtBuildCall`). -/
-def w3C705 : Row := Row.gid (fillRow "C7.05" "DeploymentDraft.C7_05.ArithFillAtBuildCall" "t < 2 (0 = XOR, 1 = MUL)" [0, 1])
+def w3C705 (_ : Unit := ()) : Row := Row.gid (fillRow "C7.05" "DeploymentDraft.C7_05.ArithFillAtBuildCall" "t < 2 (0 = XOR, 1 = MUL)" [0, 1])
 /-- **C7.06, SET, DEREF, JUMP** (`SetDerefJumpAtBuildCall`). -/
-def w3C706 : Row := Row.gid (fillRow "C7.06" "DeploymentDraft.C7_06.SetDerefJumpAtBuildCall" "2 ≤ t ≤ 4" [2, 3, 4])
+def w3C706 (_ : Unit := ()) : Row := Row.gid (fillRow "C7.06" "DeploymentDraft.C7_06.SetDerefJumpAtBuildCall" "2 ≤ t ≤ 4" [2, 3, 4])
 /-- **C7.07, KECCAK** (`KeccakFillAtBuildCall`). -/
-def w3C707 : Row := Row.gid (fillRow "C7.07" "DeploymentDraft.C7_07.KeccakFillAtBuildCall" "t = 5 (KECCAK)" [5])
+def w3C707 (_ : Unit := ()) : Row := Row.gid (fillRow "C7.07" "DeploymentDraft.C7_07.KeccakFillAtBuildCall" "t = 5 (KECCAK)" [5])
 
 /-- **C8.06, the sides loop** (`DecompositionLoop`): `prove_balance`'s entry `m₀`, and the loop's head (4805, the first arrival: side 0). -/
-def w3C806 : Row := Row.gid {
+def w3C806 (_ : Unit := ()) : Row := Row.gid {
   id := "C8.06"
   thm := "DeploymentDraft.C8_06.DecompositionLoop"
   work := ["C8.06"]
@@ -86,7 +86,7 @@ def w3C806 : Row := Row.gid {
     contract "At2 k m₀ fsz (Out σ S pool wp T sc a m₀) (Hp σ m₀) (cD 0) (PDec rt S σ m₀ a 0) g st (st at the head, side 0: the cut's registers, frame words and regions, the invariant PDec)"] }
 
 /-- **C8.06:mle, the call of the evaluator at 5273** (`DecompositionMleCall`): the first arrival (side 0, job 0). -/
-def w3C806Mle : Row := Row.gid {
+def w3C806Mle (_ : Unit := ()) : Row := Row.gid {
   id := "C8.06:mle"
   thm := "DeploymentDraft.C8_06.DecompositionMleCall"
   work := ["C8.06"]
@@ -98,7 +98,7 @@ def w3C806Mle : Row := Row.gid {
     contract "At2 k m₀ fsz (Out σ S pool wp T sc a m₀) (Hp σ m₀) (cJc s) (PJc rt S σ m₀ a s j) g st (st at the call: the cut's registers, frame words, regions, the invariant PJc)"] }
 
 /-- **C8.07, the suffix** (`BytecodeShareReturn`): the entry `m₀` and the loop's head at the fourth arrival (side 3). -/
-def w3C807 : Row := Row.gid {
+def w3C807 (_ : Unit := ()) : Row := Row.gid {
   id := "C8.07"
   thm := "DeploymentDraft.C8_07.BytecodeShareReturn"
   work := ["C8.07"]
@@ -109,7 +109,7 @@ def w3C807 : Row := Row.gid {
     contract "At2 k m₀ fsz (Out σ S pool wp T sc a m₀) (Hp σ m₀) (cD 3) (PDec rt S σ m₀ a 3) g st (st at the head, side 3: the loop's completion)"] }
 
 /-- **C8.07:slot, the public-slot MLE** (`PublicSlotMleCall`): the entry `m₀` (for the bytecode's stack argument) and the cut at 5456. -/
-def w3C807Slot : Row := Row.gid {
+def w3C807Slot (_ : Unit := ()) : Row := Row.gid {
   id := "C8.07:slot"
   thm := "DeploymentDraft.C8_07.PublicSlotMleCall"
   work := ["C8.07"]

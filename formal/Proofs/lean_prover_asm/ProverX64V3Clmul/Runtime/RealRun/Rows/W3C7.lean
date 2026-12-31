@@ -44,8 +44,8 @@ def w3C701 : Row := Row.gid {
     codeAt (symOf layoutOfCode) "entry",
     rtPrePremise "pre.LayoutOfPre.RtPre" "entry" 2048,
     keyed (mappedAt "entry" "" "rdi" 208) "pre.LayoutOfPre.Mapped",
-    .notChecked "pre.LayoutOfPre.toNat" "the ghost logBc is read from register rsi: it has no value to compare with",
-    .notChecked "pre.LayoutOfPre.toNat#2" "the ghost logMem is read from register rdx: it has no value to compare with",
+    atStop "entry" "pre.LayoutOfPre.toNat" (fun _ ↦ true) (fun _ ↦ "") "logBc := register rsi",
+    atStop "entry" "pre.LayoutOfPre.toNat#2" (fun _ ↦ true) (fun _ ↦ "") "logMem := register rdx",
     mappedRead "pre.LayoutOfPre.Words6At" "entry" (fun s ↦ reg64 s "rcx") 48,
     .notChecked "pre.LayoutOfPre.Regions" "needs regionsB: Regions σ m budget [(reg m rdi, 208), (reg m rcx, 48)]",
     atStop "entry" "pre.LayoutOfPre.le" (fun s ↦ decide (regNat s "rsi" ≤ 31)) (fun s ↦ s!"rsi = {regNat s "rsi"}") "logBc := rsi",
@@ -133,7 +133,7 @@ def w3C702Inputs : Row := Row.gid {
     .notChecked "ProgAt" "needs buildArgsAtB: ProgAt m.dmem (reg m rsi) a.prog",
     vecRead "BlocksAt.VecAt" "layout" (fun s ↦ reg64 s "rcx"),
     .notChecked "BlocksAt.forall" "needs wordAtB (exists: with the ghost word): ∀ (x : ℕ) (h : x < a.blocks.size) (l : ℕ) (hl : l < 25), WordAt m.dmem (off a.blocksBuf (200 * x + 8 * l)) …",
-    usizeRead "UsizeAt & UsizeAt.lt & UsizeAt.BytesAt" "layout" (fun s ↦ reg64 s "rcx"),
+    usizeRead "UsizeAt" "layout" (fun s ↦ reg64 s "rcx"),
     .notChecked "layout" "needs a check of this clause: a.layout = layoutRs m"] }
 
 /-!

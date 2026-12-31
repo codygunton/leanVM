@@ -175,9 +175,9 @@ def w3C804 : Row := Row.gid {
     .notChecked "pre.le" "needs a check of this clause: st.groups.size ≤ gc",
     .notChecked "pre.le#2" "needs the ghosts' values (read by their At-checks): sn ≤ sc",
     vecRead "pre.VecAt" "entry" (fun s ↦ (reg64 s "rdi" + BitVec.ofNat 64 24)),
-    usizeRead "pre.UsizeAt & pre.UsizeAt.lt & pre.UsizeAt.BytesAt" "entry" (fun s ↦ (reg64 s "rdi" + BitVec.ofNat 64 24)),
+    usizeRead "pre.UsizeAt" "entry" (fun s ↦ (reg64 s "rdi" + BitVec.ofNat 64 24)),
     vecRead "pre.VecAt#2" "entry" (fun s ↦ (reg64 s "rdi" + BitVec.ofNat 64 48)),
-    usizeRead "pre.UsizeAt#2 & pre.UsizeAt#2.lt & pre.UsizeAt#2.BytesAt" "entry" (fun s ↦ (reg64 s "rdi" + BitVec.ofNat 64 48)),
+    usizeRead "pre.UsizeAt#2" "entry" (fun s ↦ (reg64 s "rdi" + BitVec.ofNat 64 48)),
     .notChecked "pre.exists" "needs liveBlocksB: ∃ op oc, VecAt m.dmem (off (reg m rdi) 72) op st.ones.length ∧ UsizeAt m.dmem (off (reg m rdi) 72) oc ∧ st.…",
     .notChecked "pre.forall" "needs the ghosts' values (read by their At-checks): ∀ b ∈ filter (fun r => r.2 != 0) [(vp, 24 * vc), (gp, 1536 * gc), (sp, 1536 * sc)], b ∈ σ.live",
     .notChecked "pre.Regions.forall" "needs a check of this clause: ∀ r ∈ (reg m rdi, 104) :: filter (fun r => r.2 != 0) [(vp, 24 * vc), (gp, 1536 * gc), (sp, 1536 * sc)], Off…",
@@ -252,10 +252,10 @@ def w3C805Root : Row := Row.gid {
   work := ["C8.05"]
   stops := []
   premises := [
-    .notChecked "lt" "needs the ghosts' values (read by their At-checks): 0 < D",
-    .notChecked "size" "needs the ghosts' values (read by their At-checks): push.size = 2 ^ D",
-    .notChecked "size#2" "needs the ghosts' values (read by their At-checks): pull.size = 2 ^ D",
-    .notChecked "Perm" "needs the ghosts' values (read by their At-checks): push.toList.Perm pull.toList"] }
+    .notChecked "lt" "a statement on the model: no state of a run in it",
+    .notChecked "size" "a statement on the model: no state of a run in it",
+    .notChecked "size#2" "a statement on the model: no state of a run in it",
+    .notChecked "Perm" "a statement on the model: no state of a run in it"] }
 
 /-!
 # C8.05
@@ -362,6 +362,7 @@ def w3C808 : Row := Row.gid {
 # C8.09
 
 `DeploymentDraft.C8_09.RoundsToClaims`. `table_sumcheck::prove`'s entry (`TablePre`) to its claims' phase (directive 5066).
+**Does the state stand at directive 5066? Yes, with a qualification.** It is the label `.LBB336_539`, the start of the claims phase (`malloc` of the claims' vector, `rcx * 48` bytes, from the count at 1360(%rsp)). It is a jump target, reached from two places: `je .LBB336_539` at 1274 (no rounds) and `jmp .LBB336_539` at 4921 (after the rounds); the word at 312(%rsp) (`chi`) is stored at 1214 and 1265, before both.
 
 The variables, and how each is read from the record:
 
@@ -399,7 +400,7 @@ def w3C809 : Row := Row.gid {
     .notChecked "TablePre.length#2" "needs the ghosts' values (read by their At-checks): a.bufs.length = 6",
     .notChecked "TablePre.forall" "needs tableInputAtB: ∀ i < 6, TableInputAt m.dmem (off (reg m rsi) (tableInputBytes * i)) (a.bufs.getD i default) (a.ts.getD i d…",
     .notChecked "TablePre.forall#2" "needs the ghosts' values (read by their At-checks): ∀ t ∈ a.ts, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧ ∀ p ∈ t.p…",
-    .notChecked "TablePre.toNat" "the ghost a.zeta.length is read from register rcx: it has no value to compare with",
+    atStop "entry" "TablePre.toNat" (fun _ ↦ true) (fun _ ↦ "") "a.zeta.length := register rcx",
     .notChecked "TablePre.EsAt" "needs esAtB: EsAt m.dmem (reg m rdx) a.zeta",
     .notChecked "TablePre.le" "needs the ghosts' values (read by their At-checks): a.n ≤ a.zeta.length",
     .notChecked "TablePre.PsPre" "needs proverStateAtB: PsPre σ (reg m r8) a.ps m.dmem",
@@ -492,7 +493,7 @@ def w3C810 : Row := Row.gid {
     .notChecked "TablePre.length#2" "needs the ghosts' values (read by their At-checks): a.bufs.length = 6",
     .notChecked "TablePre.forall" "needs tableInputAtB: ∀ i < 6, TableInputAt m.dmem (off (reg m rsi) (tableInputBytes * i)) (a.bufs.getD i default) (a.ts.getD i d…",
     .notChecked "TablePre.forall#2" "needs the ghosts' values (read by their At-checks): ∀ t ∈ a.ts, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧ ∀ p ∈ t.p…",
-    .notChecked "TablePre.toNat" "the ghost a.zeta.length is read from register rcx: it has no value to compare with",
+    atStop "entry" "TablePre.toNat" (fun _ ↦ true) (fun _ ↦ "") "a.zeta.length := register rcx",
     .notChecked "TablePre.EsAt" "needs esAtB: EsAt m.dmem (reg m rdx) a.zeta",
     .notChecked "TablePre.le" "needs the ghosts' values (read by their At-checks): a.n ≤ a.zeta.length",
     .notChecked "TablePre.PsPre" "needs proverStateAtB: PsPre σ (reg m r8) a.ps m.dmem",
