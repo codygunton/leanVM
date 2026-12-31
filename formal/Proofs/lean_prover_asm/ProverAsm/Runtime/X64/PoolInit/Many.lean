@@ -72,9 +72,6 @@ sym_walk wZ := run code jumpTargets [] 616 endS
 def VT [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (q : BitVec 64) : Prop :=
   V Sc σ c P m q ∨ InStatics (spawnStatics tb) q
 
-/-- The static in which std counts the threads' ids (one of `startStatics`). -/
-def threadIdCounterLabel : Label := "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new7COUNTER"
-
 /-- **Bytes that the closure's run does not write**, at `r`, from its entry `m`: data memory that does not wrap around,
 off the stack and the return address, and none of what the run may write (`VT`). -/
 def ReadOnly [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) (r : BitVec 64 × Nat) :

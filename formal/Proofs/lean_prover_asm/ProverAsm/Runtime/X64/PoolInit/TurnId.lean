@@ -22,9 +22,6 @@ open ProverX64V3Clmul.Pool.ParallelPoolClosure02
 
 @[expose] public section
 
-/-- `std::thread::ThreadId::new::exhausted`. -/
-def idExhaustedLabel : Label := "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new9exhausted"
-
 /-- **The thread ids used up: the machine reaches `E`**, from the function's entry with 16 bytes of stack. A premise about pinned code
 whose text is not in the package. -/
 def IdExhaustedStops [Host] (E : MachineState → Prop) : Prop :=

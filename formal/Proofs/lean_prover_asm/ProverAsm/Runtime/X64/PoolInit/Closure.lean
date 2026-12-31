@@ -65,9 +65,6 @@ structure ClosurePre [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c
 /-- `core::option::unwrap_failed`, which the closure calls if its slot is empty. -/
 def unwrapFailedLabel : Label := "_RNvNtCskADBYZwJmSU_4core6option13unwrap_failed"
 
-/-- `alloc::raw_vec::capacity_overflow`. -/
-def capacityOverflowLabel : Label := "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec17capacity_overflow"
-
 /-- The least number of threads whose array of `24` bytes a thread exceeds `2 ^ 63 - 1` bytes. -/
 def threadCap : Nat := 384307168202282326
 
