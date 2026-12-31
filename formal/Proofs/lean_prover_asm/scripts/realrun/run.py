@@ -9,6 +9,8 @@ check [TRACE ...] [--own NAME]   evaluates the rows; a line for each premise, ta
 rows                      judges all rows in RECORDS/results.tsv anew, of all checkouts, and writes rows.tsv
 forget ROW ...            takes rows that have another name now out of both files
 premises CONSTANT ...     prints the premises, their keys and kinds
+depends CONSTANT ... [--roots FILE]   the statements that rest on these constants (`cli/Depends.lean`), tab-separated: the statement, the constants that its text reaches, those that only its proof
+                          reaches. The statements are the names in FILE, one in a line; without it the constants of all rows. Needs the compiled modules; about two minutes
 draft FILE ...            compiles a draft of a statement outside the repository, so that `new-row` and `complete` find its constants
 modules                   the modules that `complete` needs, as arguments of the build
 index                     writes RealRun/Rows.lean from the files in Rows/ (after a merge conflict in it: `git checkout --theirs` it, then `index`)
@@ -78,6 +80,17 @@ def premises(consts):
         m = re.search(r'object file \S+ of module (\S+) does not exist', j.get('error', ''))
         if m: j['error'] = f'its module is not compiled here: build it first (+{m[1]})'
     return o
+
+def depends(consts, roots):
+    fs = []
+    for p in lean_path().split(':'):
+        s = f'{p}/../../../..'   # the package of the compiled modules; a file without its source is old
+        if os.path.realpath(s).startswith(FORMAL): fs += ((os.path.relpath(f, p)[:-6].replace('/', '.'), f, s) for f in glob.glob(p + '/**/*.olean', recursive=True))
+    fs = [f'{m}\t{f}' for m, f, s in fs if any(os.path.exists(f'{s}{u}/{m.replace(".", "/")}.lean') for u in ('', '/..'))]
+    with tempfile.TemporaryDirectory() as t:
+        if not roots: open(roots := t + '/roots', 'w').write('\n'.join({x['thm'] for x in row_keys([]).values()}))
+        open(t + '/files', 'w').write('\n'.join(fs))
+        return subprocess.run([os.path.expanduser('~/.elan/bin/lean'), '--run', PKG + '/cli/Depends.lean', t + '/files', roots, *consts], cwd=PKG).returncode
 
 def compare(names, j):
     """The errors of a row, and what is odd; `names`: the premises of the row, each with its reason if no run decides it."""
@@ -331,9 +344,9 @@ def test():
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('do', choices='new-row complete record check rows forget premises draft modules index test'.split()); ap.add_argument('names', nargs='*')
+    ap.add_argument('do', choices='new-row complete record check rows forget premises depends draft modules index test'.split()); ap.add_argument('names', nargs='*')
     for x in ('rows', 'own', 'id', 'work', 'stop'): ap.add_argument('--' + x)
-    ap.add_argument('--shared', action='store_true'); a = ap.parse_args(); rows = ['--rows', a.rows] if a.rows else []
+    ap.add_argument('--roots'); ap.add_argument('--shared', action='store_true'); a = ap.parse_args(); rows = ['--rows', a.rows] if a.rows else []
     if a.do in ('record', 'check'):
         names = a.names or STANDARD; folder = f'{R}/w/{a.own}' if a.own else R
         if any(n not in T for n in names): die(f'the traces are {", ".join(T)}')
@@ -348,5 +361,6 @@ if __name__ == '__main__':
             for p in j.get('premises', []): print(f'  {"  " if p["parent"] else ""}{p["key"]} [{p["kind"]}] {SHORT(p["text"])}')
             for c in j.get('claims', []): print(f'  claim {SHORT(c)}')
         sys.exit()
+    if a.do == 'depends': sys.exit(depends(a.names or die('a constant'), a.roots))
     if a.do == 'modules': print(' '.join(sorted({'+' + places(x['thm'])[0][1] for r, x in row_keys(rows).items() if not hidden(r) and places(x['thm'])}))); sys.exit()
     sys.exit(dict(complete=lambda: complete(rows), draft=lambda: draft(a.names), index=index, test=test, rows=again, forget=lambda: forget(a.names))[a.do]())

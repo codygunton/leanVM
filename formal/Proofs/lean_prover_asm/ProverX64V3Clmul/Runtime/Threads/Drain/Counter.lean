@@ -165,6 +165,22 @@ theorem ctr_xadd (hp : Placed ParallelDrain.code k) {j : Nat} {S' : SState}
         exact Nat.mod_mod_of_dvd _ (by decide))
     rwa [BitVec.add_zero] at h
 
+/-- **A step from `tCtr` writes only the counter's word.** -/
+theorem ctr_wr (hp : Placed ParallelDrain.code k) {j : Nat} {S' : SState} (hj : oneStep ParallelDrain.code j tCtr S' = true)
+    {m : MachineData} {p : BitVec 64} (hb : reg m .rbx = p) (hnw : NoWrap p poolBytes)
+    (hmap : Mapped m.dmem (p + BitVec.ofNat 64 poolCounter) 8) :
+    step1Acc (fun _ ↦ True) (InRange (p + BitVec.ofNat 64 poolCounter) 8) Host.exe ⟨m, Host.addrOf (k + j)⟩
+      fun _ ↦ True := by
+  obtain ⟨hwf, hm⟩ := envC_ok hb hnw hmap
+  refine Kraken.Effects.AllAcc.mono (fun _ _ ↦ trivial) (fun q hq ↦ ?_)
+    ((oneStep_sound hp hj hwf.toWFRo hm).post fun _ _ ↦ trivial)
+  obtain ⟨r, b, n, hr, -, i, hi, rfl⟩ := hq
+  match r, hr with
+  | 0, hr =>
+    cases hr
+    exact inRange_ofNat hi (by decide)
+  | _ + 1, hr => simp at hr
+
 /-! ## The five accesses -/
 
 omit [Host] in theorem ok20 : oneStep ParallelDrain.code 20 tCtr ctr20.S0 = true := by decide +kernel

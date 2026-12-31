@@ -560,13 +560,14 @@ theorem rodataSafeE (rs : List (BitVec 64 × Nat))
 /-- **The pool's memory and the statics are safe** at `m` (memory `dmE`, `S` bytes of stack) from the scratch
 and the regions `rs`: the bytes a dispatch reads are below `0x6500` and outside `[0x3900, 0x4000)` (the round
 constants' page), the runtime's GOT slots from `0x91000`, the stack above `0x6500`, the regions above `0x6500` or in
-that page. -/
+that page. With one thread, for every `ro`. -/
 theorem sharedApartE (S : Nat) (m : MachineData) (hd : m.dmem = dmE) (rs : List (BitVec 64 × Nat))
+    {ro : List (BitVec 64 × Nat)}
     (hst : 0x6500 ≤ (rspOf m - BitVec.ofNat 64 S).toNat ∧
       (rspOf m - BitVec.ofNat 64 S).toNat + (S + 8) ≤ 2 ^ 64)
     (hrs : ∀ r ∈ scr.regions 1 ++ rs, r.2 = 0 ∨ (r.1.toNat + r.2 ≤ 2 ^ 64 ∧
       (0x6500 ≤ r.1.toNat ∨ (0x3900 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x4000)))) :
-    SharedApart σE S 0x4000 0x5000 1 0x6000 scr rs m := by
+    SharedApart σE S 0x4000 0x5000 1 0x6000 scr rs m ro := by
   rw [SharedApart, hd]
   have hpc : addrOf globalPanicCountLabel = (0x3800 : BitVec 64) := by decide
   have hpool : ∀ q, PoolMem 0x4000 0x5000 1 dmE q → InRange 0x4000 640 q ∨ InRange 0x5000 24 q := by

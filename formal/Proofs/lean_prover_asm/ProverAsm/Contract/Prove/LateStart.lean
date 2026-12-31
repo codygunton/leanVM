@@ -118,7 +118,7 @@ theorem fixed_not_shared (h : CallImage proveImageAll σe tb off n unit R buf ca
   · exact hstat (r := (addrOf poolLabel, poolStaticBytes)) (by simp) hx
   · exact hR.workers 0 hT q (.inr (.inl (hP.cellEq ▸ hx))) hq
   · exact hstat (r := (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8)) (by simp) hx
-  · rw [((hP.live hT2).2.2.2 i h0 hi).2.2 hw] at hx
+  · rw [((hP.live hT2).2.2.2 i h0 hi).2.2.1 hw] at hx
     exact hlate ⟨hT2, .inl (.inl ⟨i, h0, hi, .inl hx⟩)⟩
   · exact hR.workers i hi q (.inr (.inl hx)) hq
   · exact hlate ⟨hT2, .inl hx⟩

@@ -16,10 +16,9 @@ open Kraken.X64 NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime.Got
 
 public section
 
-theorem log10GotReturn_holds [Host] (S k : Nat) (m : MachineData) :
-    log10GotReturn S k m := fun h hd hsl hst =>
+theorem log10GotReturn_holds [Host] (rt : Runtime) (S k : Nat) (m : MachineData) :
+    log10GotReturn rt S k m := fun h hd hsl hst =>
     got_call h hd hsl hst
-
 
 end
 

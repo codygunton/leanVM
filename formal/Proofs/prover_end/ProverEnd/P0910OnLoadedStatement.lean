@@ -12,13 +12,13 @@ public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
 file and from the loader's rule. **They are not the frozen `P09` and `P10`** (`drafts/wave0/Build.lean:354`, `:470`), which start at 118 of
 `prove_execution` for every state with `Entry`. One text gives both rows: P.09's part is the window at 1856 (the first place of `BuildPlaces`),
 P.10's the join at 2009, the packet at 2656 and, after the trace's drop, at 2658 (`PacketPlaces`), each or a stop of the build after the cuts
-that it passed (`StopAt`).
+that it passed (`StopAt`), with no place from the last cut up to the stop at the next cut with its claim (`CutOrStop`).
 
 **Premises left.**
 - *Linked file:* the two checks `structuralOkExt` and `proverFileOk` (that the real file passes them is not shown) and the loader's rule
   (`BytesLoaded`).
-- *Runtime:* the process at the call (`ProcessAt`), the library's contracts (`RuntimeContracts`), `DfKept` (a process with glibc 2.44 does not
-  meet it), `getenv` of `DBG_PROF` (`GetenvDbgProfSpec`), the stacks `max (budget + 128448) (2 * budget + 9936) ≤ b.S` and
+- *Runtime:* the process at the call (`ProcessAt`), the library's contracts (`RuntimeContracts`), `LibDf` (only `bcmp` and the two setups
+  return with the direction flag clear), `getenv` of `DBG_PROF` (`GetenvDbgProfSpec`), the stacks `max (budget + 128448) (2 * budget + 9936) ≤ b.S` and
   `budget + 51888 ≤ Sw`, and the random keys for memory with the 16 bytes of the path's constant at `.LCPI1124_0` (`RandomStateMasked`, open: a
   contract of the library that no proof discharges), which have no end for a refused request for random bytes. `RandomStateSpec`, which asks
   the keys also from memory without those bytes, is not a premise: there the pinned code panics (`RandomStateFalse.not_randomStateSpec`).
@@ -71,7 +71,7 @@ def BuildOnLoaded : Prop :=
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
       -- The library's contracts and the stacks.
-      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
+      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
       -- The random keys, for memory with the path's constant. There is no end for a refused request for random bytes.
       (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
@@ -80,11 +80,11 @@ def BuildOnLoaded : Prop :=
       -- `r` is one execution from the entry, which goes on as long as the machine can step.
       (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩), BuildOrEnd md C₀ b tb off cd M t x (replayFactsOf hex) r
 
-/-- **P.09, form B, in a process that loaded a checked file**: the window at 1856, or a stop of the build after 118 (`BuildOnLoaded`). -/
+/-- **P.09, form B, in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window (`BuildOnLoaded`). -/
 def P09OnLoaded : Prop := BuildOnLoaded
 
 /-- **P.10, form B, in a process that loaded a checked file**: from the window, the join at 2009 and the packet at 2656 and 2658, or a stop of
-the build after the cuts that it passed (`BuildOnLoaded`). -/
+the build after the cuts that it passed and before the next (`BuildOnLoaded`). -/
 def P10OnLoaded : Prop := BuildOnLoaded
 
 end

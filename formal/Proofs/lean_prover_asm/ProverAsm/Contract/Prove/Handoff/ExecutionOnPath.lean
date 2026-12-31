@@ -147,11 +147,11 @@ theorem build_onPath_ends_in {μ : ChainKind} {rt : Runtime} {S Sr Sd S2 Sm Si k
     · exact .pure fun _ hL ↦ ⟨w, ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans hL, .inr ⟨⟨p1, σw, hwin⟩, j, (List.sublist_append_left _ _).trans hL,
         .inr ⟨⟨p2, hks⟩, e, hL, .inl he⟩⟩⟩
     obtain ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h4, h5, h5w, h6, h7, h8, h9, h10, h11, hf⟩ := id he
-    refine .next hf fun f hf _ _ ↦ .pure fun _ hL ↦ ?_
+    refine .next hf fun f ⟨q1, σd, q2, q3, q4⟩ _ _ ↦ .pure fun _ hL ↦ ?_
     have hL1 := (List.sublist_append_left _ _).trans hL
     have hL2 := (List.sublist_append_left _ _).trans hL1
-    refine ⟨w, (List.sublist_append_left _ _).trans hL2, .inr ⟨⟨p1, σw, hwin⟩, j, hL2, .inr ⟨⟨p2, hks⟩, e, hL1, .inr ⟨⟨p3, he⟩, f, hL, hf.imp_right fun ⟨q1, σd, q2, q3, q4⟩ ↦
-      ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h5, h5w, h9, q1, σd, q2, q3, q4⟩⟩⟩⟩⟩
+    refine ⟨w, (List.sublist_append_left _ _).trans hL2, .inr ⟨⟨p1, σw, hwin⟩, j, hL2, .inr ⟨⟨p2, hks⟩, e, hL1, .inr ⟨⟨p3, he⟩, f, hL,
+      .inr ⟨σb, T, pool, wp, sc, chunk, wt, h1, h2, h3, h5, h5w, h9, q1, σd, q2, q3, q4⟩⟩⟩⟩⟩
   have pool : CanIn μ b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ PoolOnOf Ep rt S k σ tb tlsOff a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
     rcases progress_run_ends hE K F B hpow R with ⟨T, pool, wp, sc, h1, h2, h3, h4, h⟩ | ⟨h1, h2, h⟩
     · exact .next h fun p hp _ _ ↦ .pure fun _ hL ↦ ⟨p, hL, .inl ⟨T, pool, wp, sc, h1, h2, h3, h4, hp⟩⟩

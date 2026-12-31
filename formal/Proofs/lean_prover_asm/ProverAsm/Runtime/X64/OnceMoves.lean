@@ -128,7 +128,7 @@ theorem wake_match (hpre : OncePre rt S σ f m) {ret0 : BitVec 64} (hmt : Match 
 theorem wake_written {m2 : MachineData} {sys ret : BitVec 64} (hpre : OncePre rt S σ f m) {p : BitVec 64}
     (hp : Written (envQ m m2 sys ret) wakeW.S0 p) : InRange (rspOf m - 112#64) 8 p ∨ InRange (reg m .rdi) 4 p := by
   obtain ⟨w, hw, b, sz, hb, hlo, hhi⟩ := hp
-  have hw' := List.all_eq_true.mp wake_regs.2.2.2 w hw
+  have hw' := List.all_eq_true.mp wake_regs.2.2.2.2 w hw
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hw'
   obtain ⟨h112, hR, htop⟩ := frame_toNat hpre.1
   have hnw := hpre.2.2.2.2.1
@@ -154,7 +154,7 @@ theorem wake_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre rt
     (hstk : ∀ q, scratchRet m (S + onceFrame) q → (u.data.dmem.get? q).isSome)
     (h5 : WordAt u.data.dmem (reg m .rdi) 4 5) {w : Nat} (hw : WordAt u.data.dmem (onceStateAt m) 4 w)
     (hsys : WordAt u.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat) {Sw : Nat}
-    (hwake : FutexWakeSpec Sw) (hS : Sw ≤ S) :
+    (hwake : FutexWakeSpec Sw) (hS : Sw ≤ S) (hal : (reg m .rdi).toNat % 4 = 0) :
     Eventually (step1 Host.exe) (Returned m w (scratch m (S + onceFrame)) u) u := by
   have hcb := callback hpre h3 hmt
   have hrsp : rspOf t = rspOf m - 112#64 := hcb.2.2.2
@@ -167,13 +167,17 @@ theorem wake_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre rt
   have hm2 := wake_match hpre hmt hrsp hursp hsv hk h5 hsys (Host.addrOf (k + 87)).toBitVec
   refine walk_then (st := u) hp wake_eq hwf ⟨rfl, trivial⟩ hupc hm2 ⟨fun q hq ↦ ?_, trivial⟩
   obtain ⟨hmq, -, hqpc⟩ := hq
-  obtain ⟨rsp, rdi, rdx, -⟩ := wake_regs
+  obtain ⟨rsp, rdi, rdx, rsi, -⟩ := wake_regs
   -- The state at `syscall`'s entry.
   have hqrsp : rspOf q.data = rspOf m - 112#64 := by
     show q.data.regs.get64 .rsp = _
     rw [hmq.regs .rsp _ rsp]
     show rspOf m - 112#64 + BitVec.ofInt 64 0 = _
     rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero]
+  have hqrsi : reg q.data .rsi = reg m .rdi := by
+    show q.data.regs.get64 .rsi = _
+    rw [hmq.regs .rsi _ rsi]
+    exact (congrArg (reg m .rdi + ·) (show BitVec.ofInt 64 0 = 0#64 by decide)).trans (BitVec.add_zero _)
   have hqn : (rspOf q.data).toNat = (rspOf m).toNat - 112 := by rw [hqrsp, h112]
   have hkq : Kept u.data.dmem q.data.dmem := hmq.kept_ro hwf
   have hsq : SameOutside u.data.dmem q.data.dmem fun p ↦ InRange (rspOf m - 112#64) 8 p ∨ InRange (reg m .rdi) 4 p :=
@@ -189,7 +193,7 @@ theorem wake_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre rt
     rw [ProverX64V3Clmul.KeccakGkr.scratch_iff hR']
     omega
   have hstq : StackOk q.data Sw := ⟨by omega, by omega, fun i hi ↦ hkq _ (hstk _ (hscr _ (inRange_add hi)))⟩
-  refine callAt_leaf hqpc (Int64.ofBitVec_toBitVec _) hwake ⟨⟨hstq, ?_, .inr ?_⟩, hqdf⟩
+  refine callAt_leaf hqpc (Int64.ofBitVec_toBitVec _) hwake ⟨⟨hstq, ?_, ?_, ?_, ?_, fun i hi ↦ ?_⟩, hqdf⟩
     fun s hspc hsrsp ⟨hns, hsdf⟩ ↦ ?_
   · show (q.data.regs.get64 .rdi).toNat = 202
     rw [hmq.regs .rdi _ rdi]
@@ -197,6 +201,12 @@ theorem wake_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre rt
   · show (q.data.regs.get64 .rdx).toNat = 129
     rw [hmq.regs .rdx _ rdx]
     rfl
+  · rw [hqrsi]
+    exact fun i hi ↦ hkq _ (h5.1 i hi)
+  · rw [hqrsi]
+    exact hal
+  · rw [hqrsp, BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]
+    exact hkq _ (hfm _ (by omega))
   obtain ⟨hss, hssv⟩ := hns
   -- The frame above the return address's slot is as at the closure's return.
   have hframe : ∀ p : BitVec 64, (rspOf m).toNat - 104 ≤ p.toNat → p.toNat < (rspOf m).toNat + 8 →
@@ -291,7 +301,7 @@ theorem end_run (hp : NativeRustcX64.Placed OnceCall.code k) {o : OnceRun} (ho :
     {Rd Wr : BitVec 64 → Prop} {st : MachineState} {post : MachineState → Prop} (h : OnceEndIn Rd Wr o st post)
     (hstk : ∀ q, scratchRet o.m (o.S + onceFrame) q → (st.data.dmem.get? q).isSome)
     (hsys : WordAt st.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat) {Sw : Nat}
-    (hwake : FutexWakeSpec Sw) (hS : Sw ≤ o.S) : Eventually (step1 Host.exe) post st := by
+    (hwake : FutexWakeSpec Sw) (hS : Sw ≤ o.S) (hal : (reg o.m .rdi).toNat % 4 = 0) : Eventually (step1 Host.exe) post st := by
   obtain ⟨σ, f, hpre, h3, hmt, hra⟩ := id ho
   obtain ⟨hpc, hrsp2, hsv, hdf, hfr, hrun, -, -, hpost⟩ := id h
   have hcb := callback hpre h3 hmt
@@ -311,7 +321,7 @@ theorem end_run (hp : NativeRustcX64.Placed OnceCall.code k) {o : OnceRun} (ho :
         exact (scratchRet_iff hpre.1.1.1 htop).mpr (by omega))) hv.word hv.same
   rcases hrun with h1 | h5
   · exact end_lone hp ho h hstk h1
-  · exact Eventually.mono (wake_run hp hpre h3 hmt (hpc.trans hra) hrsp2 hsv hk hdf hstk h5 hw hsys hwake hS) hret
+  · exact Eventually.mono (wake_run hp hpre h3 hmt (hpc.trans hra) hrsp2 hsv hk hdf hstk h5 hw hsys hwake hS hal) hret
 
 end
 
