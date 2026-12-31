@@ -37,6 +37,19 @@ structure DispLay [Kraken.Labels] (X : Nat → MachineData) (job : Job) (J R : B
   ctrOwn : ∀ j q, InRange ctr 8 q → ¬ Own (X j) S q
   wTasks : ∀ c c' q, W c q → W c' q → ∃ t, c.start ≤ t ∧ t < c.stop ∧ c'.start ≤ t ∧ t < c'.stop
 
+/-- **`DispLay.wTasks` for a job whose claims write their tasks' regions** (`regionsW`, `replicate` and
+`step_sums`), the regions of two tasks disjoint (`TaskRegions.disjoint`): a byte two claims write lies in a task
+of both. -/
+theorem regionsW_common {Reg : Nat → BitVec 64 → Prop} {n : Nat}
+    (hd : ∀ t t', t < n → t' < n → t ≠ t' → ∀ p, Reg t p → ¬ Reg t' p) {c c' : Claim} {q : BitVec 64}
+    (h : regionsW Reg n c q) (h' : regionsW Reg n c' q) :
+    ∃ t, c.start ≤ t ∧ t < c.stop ∧ c'.start ≤ t ∧ t < c'.stop := by
+  obtain ⟨t, h1, h2, ht⟩ := h
+  obtain ⟨t', h1', h2', ht'⟩ := h'
+  by_cases e : t = t'
+  · subst e; exact ⟨t, h1, h2, h1', h2'⟩
+  · exact absurd ht'.2 (hd t t' ht.1 ht'.1 e q ht.2)
+
 section
 variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
   {Spawn : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
