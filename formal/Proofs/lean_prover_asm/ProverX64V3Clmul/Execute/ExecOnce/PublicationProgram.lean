@@ -40,7 +40,7 @@ public section
 variable [Host] {x : Input} {tb : BitVec 64} {off Sw S Sc kp ke : Nat} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : LeanVM.Semantics.Execution x.prog} {Et Ep : MachineState → Prop}
 
 /-- **The published run in one given execution of a Rust caller's call of `cpu::prove`**, for any ends `Et`, `Ep` of the two setups. `T`: the stack below the call. -/
-theorem publication_own_program [CallShape] {rt : Runtime} {T : Nat} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {H : BitVec 64 → Prop} {m : MachineData}
+theorem publication_own_program [shape : CallShape] {rt : Runtime} {T : Nat} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {H : BitVec 64 → Prop} {m : MachineData}
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
@@ -52,7 +52,7 @@ theorem publication_own_program [CallShape] {rt : Runtime} {T : Nat} {σ : RtSta
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The state at the call, and the program is the input's.
-    (I : ProgramCall rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
+    (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
     -- `r` is one execution from `cpu::prove`'s entry.
     {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- Only where the pool is not set up at the call: the ends of the two setups that are allowed, `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. `setupsEnd_run` gives them with no premise, `setupsEnd_known` with named ends for `POOL`.
