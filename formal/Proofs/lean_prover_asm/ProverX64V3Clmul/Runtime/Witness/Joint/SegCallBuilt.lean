@@ -6,10 +6,10 @@ import ProverX64V3Clmul.Execute.ExecOnce.CallsFrom
 import ProverAsm.Heavy
 
 /-!
-# The call of `segments::run`, from the built state of `execute_once`
+# The calls of `segments::run` and of `walk::<Mem>`, from the built state of `execute_once`
 
 `seg_call_built`: from a call of `execute_once` with its precondition, in the run of `cpu::prove`, for a program of one instruction: the state past the last allocation
-(`at1216_built`, built), and an execution from it to the call of `segments::run`, where the interpreter's precondition and the facts on the pool hold (`EndAtOf`). No stop is on this way.
+(`at1216_built`, built), and an execution from it to the call of the interpreter (`segments::run` if the flag `seg` in the state's register is set, else `walk::<Mem>`), where its precondition and the facts on the pool hold (`EndAtOf`). No stop is on this way.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
@@ -46,14 +46,14 @@ theorem hintRo_image [Host] {c : ProverX64V3Clmul.Execute.ExecOnce.Call} (hro : 
 variable [CallShape] [Host] {tb : BitVec 64} {off S0 k ks ke T ρ : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock} {σ0 σ : RtState}
   {H0 H : BitVec 64 → Prop} {m0 m : MachineData}
 
-/-- **The call of `segments::run` from the built state.** `t` is the execution: at `0` the state past the last allocation. -/
+/-- **The interpreter's call from the built state**, for each flag `seg`: the walk past 1216 reads the flag in a register only. `t` is the execution: at `0` the state past the last allocation. -/
 theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (hks : NativeRustcX64.Placed SegmentsRun.code ks) (hke : NativeRustcX64.Placed ExecuteMem.code ke)
     (hs : PublishStart ((wrt 1312).withBudget 1312) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
     (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr ((wrt 1312).withBudget 1312) (8000 + segRunFrame + frameSize) σ H
       x program bl true m)
     (hi : HeapInv σ m.dmem Cells1216.bump0) (hbase : 0x20000000 + 2896 ≤ (rspOf m).toNat) (hT : TopologyAt T m.dmem)
-    (h1 : program.decoded.prog.length = 1) (h2 : program.decoded.hints = []) (h3 : program.decoded.witness = []) (h4 : program.decoded.mainFrame = 0) :
+    (h1 : program.decoded.prog.length = 1) (h2 : program.decoded.hints = []) (h3 : program.decoded.witness = []) (h4 : program.decoded.mainFrame = 0) (seg : Bool) :
     ∃ (wb : List HeapBlock) (t : Nat → MachineState) (j : Nat) (r : RtState) (tab : Option Hints.GPowHdr), Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧
       EndAtOf ((wrt 1312).withBudget 1312) (callOf ((wrt 1312).withBudget 1312) (8000 + segRunFrame) σ program m) wb
         (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog
@@ -61,7 +61,7 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
         (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0)
         (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ H m (· ∈ onceBuf m)) 8000 T r tab (t j).data R bl ∧
           TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams (t j).data)
-        8000 T k ke ks true r tab (t j) := by
+        8000 T k ke ks seg r tab (t j) := by
   let rt : Runtime := (wrt 1312).withBudget 1312
   have hl := loaded.image
   obtain ⟨hI, hX⟩ := call_image hs hl h
@@ -95,19 +95,29 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
   have s2 : (program.decoded.compiled program.decoded.hints).hints = [] := h2
   have hF : c.fr.base.toNat = (rspOf m).toNat - 2896 := he.ok.rsp_toNat.2.2.2
   obtain ⟨G, F, ph, pn, hpp, lp, lq', st, hDs, hAt⟩ := at1216_built (k := k) (rt := rt) (Sh := V.Sh) (r := σ) (H := HeldMem σ H) he hlab hS.loop (hintRo_image hS.ro hS.image hl.errno)
-    (by show program.decoded.witness.map (·.1) = []; rw [h3]; rfl) (by omega) (fun _ _ h ↦ ⟨_, h⟩) rfl rfl hq.shared.1 hi hrt.2.2.1 hrt.2.2.2.2.1 s1 s2 program.decoded.witness x.input.word0 x.input.word1
+    (by show program.decoded.witness.map (·.1) = []; rw [h3]; rfl) (by omega) (fun _ _ h ↦ ⟨_, h⟩) rfl rfl hq.shared.1 hi hrt.2.2.1 hrt.2.2.2.2.1 s1 s2 program.decoded.witness x.input.word0 x.input.word1 seg
   have hS' : EntrySeg c (program.decoded.compiled program.decoded.hints) program.decoded.witness wb hk lq' ops := { hS with
     hints := fun j hj ↦ absurd hj (by rw [s2]; exact Nat.not_lt_zero _) }
   obtain ⟨hwf, hEn⟩ := hsp.plan hv program.decoded.witness
   obtain ⟨t, ht, h0⟩ := trace_exists st
-  have hrun := to_segRun (pr := x.prog) (v0 := x.input.word0) (v1 := x.input.word1) hpl hS' hDs (by rw [s2]; exact fun _ h ↦ by cases h) hwf (hEn.insMatch _) (by rw [s1, s2]; decide) (by decide)
-    (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s2]; decide) hAt
-  obtain ⟨j, -, a1, a2, σ', bl', a3, ak, a4, a7, a8, a9, a5⟩ := hrun.along_trace ht h0
-  rw [callState_nil] at a5
-  have hc : AtCalls k c (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 true (t j) :=
-    ⟨_, _, σ', bl', a2, a3, ak, a4, a7, ⟨hk, hS.vec, a8⟩, a1, fun g1 g2 g3 ↦ by
-      rw [show c.mf = 0 from h4]
-      exact a5 g1 g2 g3, a9⟩
+  have e4 : c.mf = 0 := h4
+  have hc : ∃ j, AtCalls k c (program.decoded.compiled program.decoded.hints) program.decoded.witness wb x.prog x.input.word0 x.input.word1 seg (t j) := by
+    cases seg with
+    | true =>
+      obtain ⟨j, -, a1, a2, σ', bl', a3, ak, a4, a7, a8, a9, a5⟩ := (to_segRun (pr := x.prog) (v0 := x.input.word0) (v1 := x.input.word1) hpl hS' hDs (by rw [s2]; exact fun _ h ↦ by cases h) hwf
+        (hEn.insMatch _) (by rw [s1, s2]; decide) (by decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s2]; decide) hAt).along_trace ht h0
+      rw [callState_nil] at a5
+      exact ⟨j, _, _, σ', bl', a2, a3, ak, a4, a7, ⟨hk, hS.vec, a8⟩, a1, fun g1 g2 g3 ↦ by
+        rw [e4]
+        exact a5 g1 g2 g3, a9⟩
+    | false =>
+      obtain ⟨j, -, a1, a2, a6, σ', bl', a3, ak, a4, a7, a8, a9, a5⟩ := (to_walkMem (pr := x.prog) (v0 := x.input.word0) (v1 := x.input.word1) hpl hS' hDs hwf
+        (hEn.insMatch _) (by rw [s1, s2]; decide) (by decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s1]; decide) (by rw [s2]; decide) hAt).along_trace ht h0
+      rw [callState_nil] at a5
+      exact ⟨j, _, _, σ', bl', a2, a3, ak, a4, a7, ⟨hk, hS.vec, a8⟩, a1, a6, fun g1 g2 g3 ↦ by
+        rw [e4]
+        exact a5 g1 g2 g3, a9⟩
+  obtain ⟨j, hc⟩ := hc
   obtain ⟨himg, -⟩ := hl.site V rt (8000 + segRunFrame) σ (HeldMem σ H) x program bl true m hq hI
   obtain ⟨r, tab, Hq, -, b2⟩ := calls_real (m2 := m) (W := HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) hT (topoRo_of hq hl.seg fun _ h ↦ h) hl.seg.got
     (fun q hq ↦ entryWr_heap h hq) hlive he hI (fun q hq ↦ (himg.fixed q hq).1)
@@ -117,5 +127,7 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
   obtain ⟨_, _, _, _, _, _, _, _, _, -, -, -, -, -, -, -, -, hA⟩ := hAt
   rw [h0]
   exact hA.pc
+
+#guard_axioms seg_call_built
 
 end ProverX64V3Clmul.Runtime.Witness.Joint

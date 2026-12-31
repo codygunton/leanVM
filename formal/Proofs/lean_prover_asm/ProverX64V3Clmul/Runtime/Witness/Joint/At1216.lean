@@ -9,7 +9,7 @@ import ProverAsm.Runtime.Ranges
 /-!
 # `execute_once` past its last allocation: a state
 
-`at1216_built`: from an entry of `execute_once` on the witness's heap (`HeapInv`), for a program of one instruction with no hint, a state at the cut 1216. **The state is
+`at1216_built`: from an entry of `execute_once` on the witness's heap (`HeapInv`), for a program of one instruction with no hint, a state at the cut 1216, for each value `seg` of the flag in RBP. **The state is
 built, not reached**: each allocation's contract allows a failure (`AllocAbort`), so no contract gives a run past the first one. All that a run would leave is there: the blocks handed out one after
 the other by the C library (`granted`), their bytes and the frame's (`Cells1216.puts`), and every other byte as at the entry.
 -/
@@ -48,30 +48,30 @@ variable [Host] {k : Nat} {c : Call} {rt : Runtime} {Sh : Shared} {r : RtState} 
 theorem at1216_built (he : Entry c) (hlb : EoLabRo c) (hro : LoopRo c) (hh : HintRo c (· = c.m0.dmem)) (hn : c.names = []) (hbase : 0x20000000 ≤ c.fr.base.toNat)
     (hw : ∀ σ d, HeapInv σ d 0x10300BD0 → rt.Inv σ d) (hrt : c.rt = sharedRt rt Sh (fun _ ↦ False) fun _ ↦ True) (hσ : c.σ = view r H fun _ ↦ False) (hs : Sh.At r c.m0.dmem H)
     (hi : HeapInv r c.m0.dmem bump0) (hla : LiveApart r c.m0.dmem) (hgs : GotSlots r c.m0.dmem) {cp : Compiled} (h1 : cp.prog.size = 1) (h2 : cp.hints = [])
-    (wit : List (String × List (List E))) (v0 v1 : E) :
+    (wit : List (String × List (List E))) (v0 v1 : E) (seg : Bool) :
     ∃ (G F : DataMem → Prop) (ph : Nat → PlanJob.PartHdr) (pn : Nat → Nat → BitVec 64) (hp lp : BitVec 64) (lq : Nat → BitVec 64) (st : MachineState),
-      DispSeg cp 0 lp [(gz c 32, 4 * cp.prog.size)] G (gz c) ∧
-      At1216 k c (fun _ ↦ False) (gz c) (planPCx c cp.prog.size cp.hints wit (gz c) [] F ph pn hp) lp cp.hints.length lq (listLen cp.hints) (listFirst cp.prog.size cp.hints)
-        [(gz c 32, 4 * cp.prog.size)] G 0 cp.prog.size v0 v1 true st := by
+      DispSeg cp 0 lp [(gz seg c 32, 4 * cp.prog.size)] G (gz seg c) ∧
+      At1216 k c (fun _ ↦ False) (gz seg c) (planPCx c cp.prog.size cp.hints wit (gz seg c) [] F ph pn hp) lp cp.hints.length lq (listLen cp.hints) (listFirst cp.prog.size cp.hints)
+        [(gz seg c 32, 4 * cp.prog.size)] G 0 cp.prog.size v0 v1 seg st := by
   obtain ⟨r', d', G⟩ := granted sizes r c.m0.dmem bump0 hi hla hgs (by decide) (by rw [nexts_eq]; decide)
   rw [blocks_eq, nexts_eq] at G
   have hF : c.fr.F = 2896 := rfl
   have hfc := he.ok.frame_clean
   have hnw : c.fr.base.toNat + 2904 ≤ 2 ^ 64 := hfc.1
   let cells := pubCells v0 v1
-  let e : MachineData := { regs := { rsp := ⟨c.fr.base + 8#64⟩, r13 := 1, r14 := ⟨c.vec⟩, rbp := 1 }, dmem := putAll d' (puts c cells) }
+  let e : MachineData := { regs := { rsp := ⟨c.fr.base + 8#64⟩, r13 := 1, r14 := ⟨c.vec⟩, rbp := ⟨BitVec.ofNat 64 seg.toNat⟩ }, dmem := putAll d' (puts seg c cells) }
   let st : MachineState := ⟨e, Host.addrOf (k + 1216)⟩
   -- the regions
-  have asc : (puts c cells).Pairwise fun a b ↦ a.1.toNat + a.2.1 ≤ b.1.toNat := by
+  have asc : (puts seg c cells).Pairwise fun a b ↦ a.1.toNat + a.2.1 ≤ b.1.toNat := by
     unfold puts
     simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, List.Pairwise.nil, and_true, false_imp_iff, implies_true, BitVec.toNat_ofNat]
     omega
-  have bnd : ∀ e ∈ puts c cells, e.1.toNat + e.2.1 ≤ 2 ^ 64 := by
+  have bnd : ∀ e ∈ puts seg c cells, e.1.toNat + e.2.1 ≤ 2 ^ 64 := by
     unfold puts
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, BitVec.toNat_ofNat]
     omega
-  have hin : ∀ x ∈ puts c cells, ∀ i < x.2.1, e.dmem.get? (x.1 + BitVec.ofNat 64 i) = some (x.2.2 i) := putAll_asc bnd asc
-  have hreg : ∀ x ∈ puts c cells, (x.1, x.2.1) ∈ [(idxP, 4), (cntP, 4), (ptP, 32), (strP, 32), (sl1, 256), (tg1, 16), (sl2, 256), (tg2, 16), (pgP, 2097152)] ∨ (x.1 = c.fr.base ∧ x.2.1 = 2896) := by
+  have hin : ∀ x ∈ puts seg c cells, ∀ i < x.2.1, e.dmem.get? (x.1 + BitVec.ofNat 64 i) = some (x.2.2 i) := putAll_asc bnd asc
+  have hreg : ∀ x ∈ puts seg c cells, (x.1, x.2.1) ∈ [(idxP, 4), (cntP, 4), (ptP, 32), (strP, 32), (sl1, 256), (tg1, 16), (sl2, 256), (tg2, 16), (pgP, 2097152)] ∨ (x.1 = c.fr.base ∧ x.2.1 = 2896) := by
     unfold puts
     simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, true_or, or_true, and_self]
   have hout : ∀ p, ¬ r.own p → ¬ InRange c.fr.base 2896 p → e.dmem.get? p = d'.get? p := fun p h1 h2 ↦ putAll_out _ _ fun x hx ↦ ⟨by have := bnd x hx; omega, fun hin ↦ by
@@ -128,7 +128,7 @@ theorem at1216_built (he : Entry c) (hlb : EoLabRo c) (hro : LoopRo c) (hh : Hin
       rw [hd, Option.isNone_iff_eq_none.mp hp] at some
       cases some)
   -- the frame's bytes
-  have hf : ∀ i < 2896, e.dmem.get? (c.fr.base + BitVec.ofNat 64 i) = some (wf (fw c) i) := hin (c.fr.base, 2896, wf (fw c)) (List.mem_of_getElem? (i := 9) rfl)
+  have hf : ∀ i < 2896, e.dmem.get? (c.fr.base + BitVec.ofNat 64 i) = some (wf (fw seg c) i) := hin (c.fr.base, 2896, wf (fw seg c)) (List.mem_of_getElem? (i := 9) rfl)
   have hret : ∀ i < 8, e.dmem.get? (c.fr.base + BitVec.ofNat 64 (2896 + i)) = some (Sym.byteOf (gE c 16) i) := fun i hi ↦ by
     have hcl := hfc.2.2 (2896 + i) (by rw [hF]; omega)
     have hno : ¬ r.own (c.fr.base + BitVec.ofNat 64 (2896 + i)) := fun h ↦ hcl (.inl (own _ h))
@@ -148,7 +148,7 @@ theorem at1216_built (he : Entry c) (hlb : EoLabRo c) (hro : LoopRo c) (hh : Hin
   · rw [h1]
     exact ⟨fun _ h ↦ by rw [h1, h2]; exact h, by rw [h1]; exact List.mem_singleton_self _, rfl, by rw [h1]; rfl, rfl, by rw [h2]; rfl, by rw [h2]; rfl⟩
   rw [h1, h2]
-  let x := planPCx c 1 [] wit (gz c) [] F ph pn 4
+  let x := planPCx c 1 [] wit (gz seg c) [] F ph pn 4
   have hG0 : HeldM c [(idxP, 4)] G0 := fun d1 d2 hag h pc hpc ↦ (h pc hpc).of_agree fun j hj ↦ by
     rw [BitVec.add_assoc, ← BitVec.ofNat_add]
     exact hag _ (.inl ⟨_, List.mem_singleton_self _, ProverAsm.Runtime.inRange_add (by dsimp only; omega)⟩)
@@ -185,7 +185,7 @@ theorem at1216_built (he : Entry c) (hlb : EoLabRo c) (hro : LoopRo c) (hh : Hin
     unfold memBlk ProverX64V3Clmul.Hints.GPowHdr.blocks ProverX64V3Clmul.Hints.IndexHdr.blocks
     rw [a1, a2]
     rfl
-  refine ⟨hdr0, [], [], fun _ ↦ none, [], gz c, gh, pth, fun _ ↦ pgP, strOk0 hro, ?_, rfl, ?_, ?_, hM, rfl, ⟨by show cntP ≠ 0; decide, by show cntP.toNat % 4 = 0; decide⟩, ?_⟩
+  refine ⟨hdr0, [], [], fun _ ↦ none, [], gz seg c, gh, pth, fun _ ↦ pgP, strOk0 hro, ?_, rfl, ?_, ?_, hM, by cases seg <;> rfl, ⟨by show cntP ≠ 0; decide, by show cntP.toNat % 4 = 0; decide⟩, ?_⟩
   · exact ⟨⟨fun h ↦ absurd rfl h, fun _ ↦ hro.grp.2.1, fun _ ↦ hro.grp.2.2⟩, fun _ h ↦ (by cases h), by show 0 < _; decide, by show 0 < _; decide, Nat.le_refl _, [], false, rfl⟩
   · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   · exact ⟨rfl, rfl, rfl, rfl⟩

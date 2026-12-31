@@ -91,13 +91,13 @@ section
 variable [Kraken.Labels]
 
 /-- The ghosts that are not the entry's. -/
-def gx (j : Nat) : BitVec 64 :=
+def gx (s : Bool) (j : Nat) : BitVec 64 :=
   match j with
   | 31 => 1 | 32 => idxP | 34 => 8 | 36 => 2 | 48 => 8 | 52 => addrOf anon15 | 57 => 8 | 60 => 8 | 62 => addrOf anon14 | 70 => 4
-  | 156 => addrOf lcpi0 | 168 => cntP | 170 => ptP | 171 => 4 | 172 => 4 | 175 => 1 | _ => 0
+  | 156 => addrOf lcpi0 | 168 => cntP | 170 => ptP | 171 => 4 | 172 => 4 | 175 => BitVec.ofNat 64 s.toNat | _ => 0
 
-/-- **The ghosts at 1216.** -/
-def gz (c : Call) (j : Nat) : BitVec 64 := if j < 23 then gE c j else gx j
+/-- **The ghosts at 1216**, the flag `segments` in the register: `s`. -/
+def gz (s : Bool) (c : Call) (j : Nat) : BitVec 64 := if j < 23 then gE c j else gx s j
 
 /-- The regions. -/
 abbrev regs0 (c : Call) : List (BitVec 64 × Nat) := entry.regions (gE c) ++ labRs
@@ -116,15 +116,15 @@ def fx (c : Call) (j : Nat) : BitVec 64 :=
   | 203 => 16 | 204 => sl2 | 205 => 16 | 206 => 16 | 207 => tg2 | 208 => 16 | 209 => 1 | 274 => addrOf anon14 | 278 => c.prog | 279 => 2 | _ => 0
 
 /-- The frame's word `j`. -/
-def fw (c : Call) (j : Nat) : BitVec 64 := match fwS j with
-  | some s => ev (gz c) (bs c) s
+def fw (s : Bool) (c : Call) (j : Nat) : BitVec 64 := match fwS j with
+  | some v => ev (gz s c) (bs c) v
   | none => fx c j
 
 /-- **The bytes of the blocks and of the frame.** -/
-def puts (c : Call) (cells : Nat → Cell) : List Put :=
+def puts (s : Bool) (c : Call) (cells : Nat → Cell) : List Put :=
   [(idxP, 4, fun _ ↦ 0), (cntP, 4, fun _ ↦ 0), (ptP, 32, wf fun _ ↦ pgP), (strP, 32, wf fun j ↦ (tab.strides.getD j 0).lane.toBitVec),
     (sl1, 256, wf (slotW tab.index)), (tg1, 16, fun i ↦ tab.index.tags.getD i 0), (sl2, 256, wf (slotW tab.coarse)), (tg2, 16, fun i ↦ tab.coarse.tags.getD i 0),
-    (pgP, 2097152, wf (pageW cells)), (c.fr.base, 2896, wf (fw c))]
+    (pgP, 2097152, wf (pageW cells)), (c.fr.base, 2896, wf (fw s c))]
 
 end
 
@@ -241,13 +241,13 @@ theorem fwS_none : (∀ j ∈ [135, 136, 187, 189, 190, 191, 192, 193, 194, 195,
     (∀ j < 64, fwS (210 + j) = none) ∧ fwS 188 = some (.var 170) := by
   decide +kernel
 
-variable {c : Call}
+variable {c : Call} {s : Bool}
 
-theorem fw_none {j : Nat} (h : fwS j = none) : fw c j = fx c j := by
+theorem fw_none {j : Nat} (h : fwS j = none) : fw s c j = fx c j := by
   unfold fw
   rw [h]
 
-theorem fw_188 : fw c 188 = ptP := by
+theorem fw_188 : fw s c 188 = ptP := by
   unfold fw
   rw [fwS_none.2.2]
   rfl
@@ -255,7 +255,7 @@ theorem fw_188 : fw c 188 = ptP := by
 variable {d : DataMem}
 
 /-- A word that the cut does not name. -/
-theorem fx_word (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = some (wf (fw c) i)) {o : Nat} {v : BitVec 64}
+theorem fx_word (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = some (wf (fw s c) i)) {o : Nat} {v : BitVec 64}
     (hm : o / 8 ∈ [135, 136, 187, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 274, 275, 276, 277, 278, 279, 282])
     (h8 : o % 8 = 0) (hn : o + 8 ≤ 2896) (hv : fx c (o / 8) = v) : WordAt d (c.fr.base + BitVec.ofNat 64 o) 8 v.toNat :=
   word_off hf h8 hn ((fw_none (fwS_none.1 _ hm)).trans hv)
@@ -265,7 +265,7 @@ theorem fx_first {i : Nat} (hi : i < 64) : fx c (210 + i) = (tab.first.getD i 0)
   exact (ite_eq_left ⟨by omega, by omega⟩).trans (by rw [Nat.add_sub_cancel_left])
 
 /-- **The interpreter's memory: the words that nothing writes before the walk.** -/
-theorem memW_at (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = some (wf (fw c) i)) : MemW c d where
+theorem memW_at (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = some (wf (fw s c) i)) : MemW c d where
   rdC := fx_word hf (o := 1520) (v := 0) (by decide) (by decide) (by decide) rfl
   rdP := fx_word hf (o := 1528) (v := 4) (by decide) (by decide) (by decide) rfl
   rdL := fx_word hf (o := 1536) (v := 0) (by decide) (by decide) (by decide) rfl
@@ -277,7 +277,7 @@ theorem memW_at (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = som
   cnt := fx_word hf (o := 2256) (v := 0) (by decide) (by decide) (by decide) rfl
 
 /-- **The g-power table.** -/
-theorem gpow_at (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = some (wf (fw c) i))
+theorem gpow_at (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = some (wf (fw s c) i))
     (hst : ∀ i < 32, d.get? (strP + BitVec.ofNat 64 i) = some (wf (fun j ↦ (tab.strides.getD j 0).lane.toBitVec) i))
     (hs1 : ∀ i < 256, d.get? (sl1 + BitVec.ofNat 64 i) = some (wf (slotW tab.index) i)) (ht1 : ∀ i < 16, d.get? (tg1 + BitVec.ofNat 64 i) = some (tab.index.tags.getD i 0))
     (hs2 : ∀ i < 256, d.get? (sl2 + BitVec.ofNat 64 i) = some (wf (slotW tab.coarse) i)) (ht2 : ∀ i < 16, d.get? (tg2 + BitVec.ofNat 64 i) = some (tab.coarse.tags.getD i 0)) :
@@ -315,7 +315,7 @@ theorem gpow_at (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = som
     rw [tab_coarse, i3]
     exact w2 80 48 1 (by decide) (by decide) (by decide) rfl
   · have hi' : i < 64 := by rw [tab_first] at hi; exact hi
-    have h1 : fw c (210 + i) = tab.first[i].lane.toBitVec :=
+    have h1 : fw s c (210 + i) = tab.first[i].lane.toBitVec :=
       (fw_none (fwS_none.2.1 i hi')).trans ((fx_first hi').trans (congrArg (·.lane.toBitVec) (getD_at hi)))
     have := word_at hf (j := 210 + i) (by omega)
     rw [h1] at this
@@ -323,7 +323,7 @@ theorem gpow_at (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = som
     exact this
 
 /-- **The page**, and the page table. -/
-theorem pages_at {cells : Nat → Cell} (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = some (wf (fw c) i))
+theorem pages_at {cells : Nat → Cell} (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = some (wf (fw s c) i))
     (hp : ∀ i < 32, d.get? (ptP + BitVec.ofNat 64 i) = some (wf (fun _ ↦ pgP) i)) (hg : ∀ i < 2097152, d.get? (pgP + BitVec.ofNat 64 i) = some (wf (pageW cells) i))
     (hc : ∀ i, (cells i).count < 2 ^ 32) : PagesAt d (memA c) pth (fun _ ↦ pgP) 1 cells := by
   refine ⟨⟨fx_word hf (o := 1496) (v := 4) (by decide) (by decide) (by decide) rfl, ?_⟩, ?_, by decide, fun i hi ↦ word_at hp (j := i) (by omega), fun i hi ↦ ?_⟩
@@ -364,11 +364,11 @@ theorem pages_at {cells : Nat → Cell} (hf : ∀ i < 2896, d.get? (c.fr.base + 
       rwa [show 8 * (4 * i + 3) + 4 = 32 * i + 28 by omega, BitVec.ofNat_add, ← BitVec.add_assoc] at this
 
 /-- **The cut's words.** -/
-theorem known_at {e : Env} (hv : e.vars = gz c) (hb : e.base = bs c) (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = some (wf (fw c) i))
+theorem known_at {e : Env} (hv : e.vars = gz s c) (hb : e.base = bs c) (hf : ∀ i < 2896, d.get? (c.fr.base + BitVec.ofNat 64 i) = some (wf (fw s c) i))
     (hret : ∀ i < 8, d.get? (c.fr.base + BitVec.ofNat 64 (2896 + i)) = some (Sym.byteOf (gE c 16) i)) :
     ∀ w ∈ w1216, w.r = 0 → ∀ i < w.n, d.get? (c.fr.base + BitVec.ofNat 64 (w.off + i)) = some (Sym.byteOf (w.v.eval e) i) := fun w hw h0 i hi ↦ by
   have hz : ∀ i < 16, d.get? (c.fr.base + BitVec.ofNat 64 (1080 + i)) = some (Sym.byteOf 0#64 (i % 4)) := fun i hi ↦ by
-    have h1 : fw c ((1080 + i) / 8) = 0#64 := by
+    have h1 : fw s c ((1080 + i) / 8) = 0#64 := by
       have : (1080 + i) / 8 = 135 ∨ (1080 + i) / 8 = 136 := by omega
       rcases this with e | e <;> rw [e, fw_none (fwS_none.1 _ (by decide))] <;> rfl
     rw [hf _ (by omega), wf, h1]
@@ -395,7 +395,7 @@ theorem known_at {e : Env} (hv : e.vars = gz c) (hb : e.base = bs c) (hf : ∀ i
     rw [show (8 + i) % 4 = i by omega, ← Nat.add_assoc] at this
     refine this.trans ?_
     show _ = some (Sym.byteOf (UnOp.apply .trunc .W32 (e.vars 30)) i)
-    rw [hv, show gz c 30 = 0#64 from rfl, show UnOp.apply .trunc .W32 0#64 = 0#64 by decide]
+    rw [hv, show gz s c 30 = 0#64 from rfl, show UnOp.apply .trunc .W32 0#64 = 0#64 by decide]
   · exact absurd h0 h
 
 end
