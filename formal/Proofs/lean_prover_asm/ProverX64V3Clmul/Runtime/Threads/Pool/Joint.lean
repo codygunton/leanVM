@@ -1,4 +1,4 @@
-import ProverX64V3Clmul.Runtime.Threads.Pool.Rely
+import ProverX64V3Clmul.Runtime.Threads.Pool.Self
 
 /-!
 # The joint rely of a dispatch's threads (threads, step 2)
@@ -11,7 +11,7 @@ footprints only before `m`.
 - `FootAt r j m Wr Rd`: at the move `m`, thread `j`'s step writes only `Wr` (on its view and in the entries it adds),
   reads only `Rd`, and its buffer names only `Wr`;
 - `keep_feet`: a move by another thread whose footprint `Wr` is apart from `K` (and `K` no library byte on its
-  view) keeps `K` on thread `i`'s view, a flush of `i`'s own keeping `K` (`hself`);
+  view) keeps `K` on thread `i`'s view; a flush of `i`'s own keeps its whole view (`self_keeps`);
 - `noRead_feet`: `Atomic`'s premise `NoReadOn` from the others' read sets;
 - `foot_in_drain`: a thread in `drain` (`drain_safe_rd`'s `FootOn` and `RdOn`) is within `WrAt` and `RdAt`, its
   buffer holding what it held at the entry or what it wrote since;
@@ -40,16 +40,16 @@ structure FootAt (r : Run (arch lib Call Spawn)) (j m : Nat) (Wr Rd : BitVec 64 
   buf : BufIn r j m Wr
 
 /-- **A move by another thread within its footprint keeps `K` on thread `i`'s view**, `K` apart from the mover's
-`Wr` and no byte the library keeps in the mover's view, a flush of `i`'s own keeping `K`. -/
+`Wr` and no byte the library keeps in the mover's view; a flush of `i`'s own keeps its view (`self_keeps`, the run's
+buffers starting with one value per byte in each group). -/
 theorem keep_feet {i m : Nat} {t : Thr MachineState} (hi : (r.s m).thr i = some t) (hr : t.mode = .run)
     (hn : ¬ IS r i m) {K Wr Rd : BitVec 64 → Prop} (hf : r.who m ≠ i → FootAt r (r.who m) m Wr Rd)
     (hK : r.who m ≠ i → ∀ q, K q → ¬ Wr q)
     (hlib : r.who m ≠ i → ∀ q, K q → ¬ Call.mem ((r.s m).view (arch lib Call Spawn) (r.who m)) q)
-    (hself : r.who m = i → Flush (arch lib Call Spawn) i (r.s m) (r.s (m + 1)) →
-      Lift.Keeps K ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :
+    (h0 : BufsOk (r.s 0)) :
     Lift.Keeps K ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) :=
   keep_other hi hr hn (fun hw hs q hq ↦ ((hf hw).wr ⟨rfl, hs⟩).1 q (hK hw q hq)) hlib
-    (fun hw e he y hy hKy ↦ hK hw _ hKy ((hf hw).buf e he y hy)) hself
+    (fun hw e he y hy hKy ↦ hK hw _ hKy ((hf hw).buf e he y hy)) fun _ hfl ↦ self_keeps h0 hfl
 
 /-- **No other thread reads `W`**, each mover's read set at each move being apart from it. -/
 theorem noRead_feet {i : Nat} {F W : BitVec 64 → Prop} {n₀ a b : Nat}

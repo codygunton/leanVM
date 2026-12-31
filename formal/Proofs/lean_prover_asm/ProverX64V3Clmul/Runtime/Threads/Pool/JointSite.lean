@@ -151,7 +151,8 @@ not its step has `KC i m` (its `KR` and its claims' bytes) kept, given
   `drain_safe_rd` and `foot_in_drain`);
 - `hC`, `hCo`: a thread out of `drain` writes within some `Wo` apart from every `KC`;
 - `hB0`: what a thread's buffer held at its entry is apart from every other thread's `KC`;
-- `hlib`, `hself`: `KC` holds no byte the library keeps on a mover's view, and a flush of `i`'s own keeps it;
+- `hlib`: `KC` holds no byte the library keeps on a mover's view (a flush of `i`'s own keeps its view: `self_keeps`,
+  from `h0`, one value per byte in each group of the start's buffers);
 - the layout (`DispLay`) and the counter not falling in the window (`CtrUp`).
 
 And every thread is within its footprint at every move: `WrD` and `RdAt` in `drain`, `Wo` and `Ro` out of it. -/
@@ -170,9 +171,7 @@ theorem site_keeps (hl : DispLay X job J R W cell S ctr) {a b : Nat} (hc : CtrUp
     (hB0 : ∀ i j m, In i m → In j m → j ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ B j q)
     (hlib : ∀ i m, In i m → r.who m ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q →
       ¬ Call.mem ((r.s m).view (arch lib Call Spawn) (r.who m)) q)
-    (hself : ∀ i m, In i m → r.who m = i → Flush (arch lib Call Spawn) i (r.s m) (r.s (m + 1)) →
-      Lift.Keeps (KC r i (n i) (X i) job R W (cell i) S (wk i) m)
-        ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) :
+    (h0 : BufsOk (r.s 0)) :
     (∀ M i m, m < M → In i m → ¬ IS r i m →
       Lift.Keeps (KC r i (n i) (X i) job R W (cell i) S (wk i) m)
         ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i)) ∧
@@ -195,7 +194,7 @@ theorem site_keeps (hl : DispLay X job J R W cell S ctr) {a b : Nat} (hc : CtrUp
       Rl i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) := by
     intro i m hi hn hf
     obtain ⟨t, ht, htr⟩ := hrun i m hi
-    refine keep_feet ht htr hn hf (fun hw' q hK hw ↦ ?_) (hlib i m hi) (hself i m hi)
+    refine keep_feet ht htr hn hf (fun hw' q hK hw ↦ ?_) (hlib i m hi) h0
     rcases hw with ⟨hj, hb | ⟨m', h1, h2, hwa⟩⟩ | ⟨hj, hw⟩
     · exact hB0 i _ m hi hj hw' q hK hb
     · obtain ⟨hai, -, hmb⟩ := hIn i m hi
