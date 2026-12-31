@@ -67,7 +67,7 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
   have hmc := @Mem.Memcpy.memcpy_spec (stripZmmsDfHost h) _ (hc.toStripZmmsDf Common.Memcpy.code_noZmmsDf)
   have hms := @Mem.Memset.memset_spec (stripZmmsDfHost h) _ (hs.toStripZmmsDf Common.Memset.code_noZmmsDf)
   have memmove : @MemmoveSpec (stripZmmsDfHost h) (wrt B) S :=
-    @memmove_spec (stripZmmsDfHost h) _ _ _ hp' hdf
+    @memmove_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
   have bcmp : @BcmpSpec (stripZmmsDfHost h) S :=
     @bcmp_spec (stripZmmsDfHost h) _ _ _ hp'
   have futexWake : @FutexWakeSpec (stripZmmsDfHost h) S :=
@@ -89,9 +89,9 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
   have cxa : @CxaThreadAtexitSpec (stripZmmsDfHost h) (wrt B) S :=
     @cxaThreadAtexit_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
   have memcpy : @MemcpySpec (stripZmmsDfHost h) (wrt B) S :=
-    @memcpy_contract (stripZmmsDfHost h) hdf _ hmc
+    @memcpy_contract (stripZmmsDfHost h) _ hdf _ hmc
   have memset : @MemsetSpec (stripZmmsDfHost h) (wrt B) S :=
-    @memset_contract (stripZmmsDfHost h) hdf _ hms
+    @memset_contract (stripZmmsDfHost h) _ hdf _ hms
   have plt := @tlsGetAddr_plt (stripZmmsDfHost h) _ _ hp'
   unfold MemmoveSpec at memmove
   unfold BcmpSpec at bcmp

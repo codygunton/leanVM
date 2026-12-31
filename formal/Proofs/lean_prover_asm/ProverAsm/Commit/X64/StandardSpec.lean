@@ -85,7 +85,7 @@ theorem standard_run {rt1 rt2 rt3 rt4 : Runtime} {F : Prop} (w1 : Weaker rt1 rt2
         (AtStop st ∧ F ∧ AllocStop st)) s :=
     fun h => .done _ (.inr h)
   refine entry_ok hp w1 c hm1 hSc fun st σ h1 => (fill_ok hp c2 h1).bind fun s hs => hs.elim (fun h18 => ?_) stop
-  refine (alloc2_ok w2 hp c2 hm2 hSc h18).bind fun s ⟨σ', h2⟩ => (copy_ok hp c3 hmc hSc h2).bind fun s hs =>
+  refine (alloc2_ok w2 hp c2 hm2 hSc h18).bind fun s ⟨σ', h2⟩ => (copy_ok hp c3 (MemcpySpec.weak w3 hmc) hSc h2).bind fun s hs =>
     hs.elim (fun ⟨P, h26⟩ => ?_) stop
   refine (rows_ok hp c3 h26).bind fun s h41 => (scale_ok hp c3 hinv hf (by omega) h41).bind fun s h47 =>
     (alloc3_ok w3 hp c3 hm3 hSc h47).bind fun s hs => hs.elim (fun ⟨σ'', T, h49⟩ => ?_) stop
@@ -101,8 +101,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 -/
 theorem standard_specAt (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hSi : invStack ≤ Sc)
     {R : Nat → Runtime} {F : Prop} (hw : ∀ {a b}, a ≤ b → Weaker (R b) (R a))
-    (hmal : ∀ n a, 0 < n → MallocTo (R (blockRoom n + a)) (R a) F Sc n) (hmc : MemcpySpec (R a) Sc) (hms : MemsetSpec (R a) Sc)
-    (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (a : Nat) (hfree : FreeSpec (R a) S) (dim : Nat) :
+    (hmal : ∀ n a, 0 < n → MallocTo (R (blockRoom n + a)) (R a) F Sc n) (a : Nat) (hmc : MemcpySpec (R a) Sc) (hms : MemsetSpec (R a) Sc)
+    (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec (R a) S) (dim : Nat) :
     StandardSpecAt (R (stdRoom dim + a)) (R a) F S dim := by
   intro σ m hpre
   obtain ⟨hdf, hal, hf⟩ := entryFacts_of_pre hpre
@@ -120,7 +120,7 @@ theorem standard_specT (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (
     (hmal : MallocSpec rt Sc) (hmc : MemcpySpec rt Sc) (hms : MemsetSpec rt Sc)
     (hinv : Spec (Kraken.label! invLabel) InvPre InvPost) (hfree : FreeSpec rt S) (dim : Nat) :
     StandardSpecAt rt rt True S dim :=
-  standard_specAt (R := fun _ => rt) hp hSc hSi (fun _ => Weaker.rfl) (fun _ _ h => mallocTo_of hmal h) hmc hms hinv 0
+  standard_specAt (R := fun _ => rt) hp hSc hSi (fun _ => Weaker.rfl) (fun _ _ h => mallocTo_of hmal h) 0 hmc hms hinv
     hfree dim
 
 theorem standard_specC (hp : Placed code k) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hSi : invStack ≤ Sc)

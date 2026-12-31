@@ -35,6 +35,18 @@ theorem DataRule.of_inv (hc : CallRule m) (_hi : rt.Inv σ m.dmem) (_hW : ∀ p,
 /-- **The rule at a call inside a function that has it**: memory changed since the entry only where the function may write, and the callee writes no more. -/
 theorem DataRule.sub (_h : DataRule rt W0 m0) (hc : CallRule m) (_hs : SameOutside m0.dmem m.dmem W0) (_hW : ∀ p, W p → W0 p) : DataRule rt W m := hc
 
+/-- The rule for a runtime `rt'` whose fixed bytes are fixed in `rt` too. -/
+theorem DataRule.weaken {rt' : Runtime} (h : DataRule rt W m) (_hf : ∀ p b, rt'.Fixes p b → rt.Fixes p b) : DataRule rt' W m := h
+
+/-- The rule for a callee that may write fewer bytes. -/
+theorem DataRule.mono (h : DataRule rt W0 m) (_hW : ∀ p, W p → W0 p) : DataRule rt W m := h
+
+/-- A runtime whose invariant gives that of another, for a state that owns no more, has the other's fixed bytes. -/
+theorem Runtime.Fixes.of_inv {rt' : Runtime} (h : ∀ σ d, rt'.Inv σ d → ∃ r, rt.Inv r d ∧ ∀ p, r.own p → σ.own p) {p : BitVec 64} {b : Option UInt8}
+    (hp : rt.Fixes p b) : rt'.Fixes p b := fun σ d hi ↦
+  let ⟨r, h1, h2⟩ := h σ d hi
+  ⟨h2 p (hp r d h1).1, (hp r d h1).2⟩
+
 end
 
 end ProverAsm.Runtime
