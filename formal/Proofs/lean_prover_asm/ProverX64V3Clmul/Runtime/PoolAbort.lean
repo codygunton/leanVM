@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.PoolSetupEnds
 public import ProverAsm.Runtime.X64.PoolInit.RefusedEntry
+public import ProverAsm.Runtime.X64.PoolInit.DropInit
 import ProverX64V3Clmul.Runtime.SetupNarrow
 import ProverAsm.Heavy
 
@@ -14,11 +15,11 @@ message and calls `std::process::abort`.
 - **`PoolAbortEnd`**: a failed allocation; after a refused thread `std::process::abort`, or `panic_fmt` in `__eprint` after a `write` for
   `stderr` that failed; or an end of a new thread's own start, in `W`;
 - **`poolAbort_ends`**: `POOL`'s setup on the possible runs from `s0` returns or is at such an end;
+- **`poolAbort_ends_placed`**: the same, with the drop functions proved (`refusedDrops`): it takes their code and `free`;
 - **`PoolAbortEnd.others`**: so it is at none of the other stop entries.
 
-**Open**, beside the premises of `poolSetup_ends`: `RefusedDrops`, the contracts of the three drop functions that the closure calls on this way
-(pinned code); in `MessageHyps` the premise on `io::Error`'s `Display`; and `StderrStart`, a condition on the caller: `stderr` is free at the
-setup's entry.
+**Open**, beside the premises of `poolSetup_ends`: in `MessageHyps` the premise on `io::Error`'s `Display` (pinned code); and `StderrStart`, a
+condition on the caller: `stderr` is free at the setup's entry.
 -/
 
 namespace ProverX64V3Clmul.DispKit
@@ -122,6 +123,19 @@ theorem poolAbort_ends (hfew : ProcessorsFew s0) (hids : IdsLeft s0) (hattr : At
     · exact .inr (.inl ((h.resolve_right fun hn ↦ hn hrs).setup hids hattr hrs))
     · exact .inr (.inr hrs)
 
+/-- **`poolAbort_ends` with the drop functions proved**: in place of their contracts it takes their code (`DropsPlaced`) and the C library's
+`free`. -/
+theorem poolAbort_ends_placed (hfew : ProcessorsFew s0) (hids : IdsLeft s0) (hattr : AttrsTaken s0) (hb : initStack Sc ≤ rt.budget)
+    (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
+    (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
+    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hdp : DropsPlaced) (hfr : FreeSpec rt S0) (hmsg : MessageHyps rt Sc tb e cst)
+    {σ : RtState} {T : Nat} {m : MachineData}
+    (hm : PoolInitPre rt rt.budget σ T tb off m) (hE : StderrStart Sc σ tb m cst) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ (∃ σ' p wp, PoolInitPost rt rt.budget off σ T m st.data σ' p wp) ∧ st.data.df = false) ∨
+      OrUnmet (PoolAbortEnd k e W s0) s0 st) ⟨m, Kraken.label! poolInitLabel⟩ :=
+  poolAbort_ends hfew hids hattr hb hp0 hp1 hp hP H hS hS' hmal hre hpos hmc hcxa htls hplt (refusedDrops hdp hfr (by omega) (by omega)) hmsg hm hE
+
 /-! ## The other stop entries -/
 
 /-- **An end at a stop entry** is a failed allocation, `std::process::abort` or `panic_fmt`, where the ends of a new thread's start are at no stop
@@ -163,4 +177,5 @@ end
 end ProverX64V3Clmul.DispKit
 
 #guard_axioms ProverX64V3Clmul.DispKit.poolAbort_ends
+#guard_axioms ProverX64V3Clmul.DispKit.poolAbort_ends_placed
 #guard_axioms ProverX64V3Clmul.DispKit.PoolAbortEnd.others
