@@ -189,6 +189,7 @@ class Cert:
         c.places_part()
         c.target_controls()
         c.statics_part()
+        c.relro_part()
         if ROW8: c.code_all()
     def last(c): return f'lastOk S A {c.end[0]} {c.end[1]} ('+' + ('.join(str(c.at[n][4]) for n,_ in c.bl)+')'*len(c.bl)
     def whole(c):
@@ -422,7 +423,7 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         m.t.append('\n/-- **Each function of the layout is in the file** (`SecCode`: executable and not writable, no relocation, main\'s `matchX64Program` on each stretch between thread-local pairs). -/\n'
           +wrap(f'theorem code_fns {{f : File}} {{adr : Kraken.Label → Option Nat}} (hf : FileTab f S.C) (hk : ∀ l, adr l = lk (labelKey l)) : ∀ r ∈ fs, SecCode f adr (fnSec r) := by')
           +'\n  rw [fs_eq]\n  exact '+wrapt(p)+'\n\n#guard_axioms code_fns\n')
-        c.pairs(); c.stub(); c.controls(); c.end_mod()
+        c.pairs(); c.stub(); c.controls(); c.end_mod(); c.fixed_part()
         c.ngroups=len(groups)
     def controls(c):
         """Refusals: one changed byte of a function, of a pair, or one wrong address, and the layout's and the tables' own changes; each must be refused."""
@@ -832,6 +833,52 @@ theorem static_word_each : staticWords.all (fun w ↦ match adrOf lk w.1 with
 #guard_axioms static_byte_some
 #guard_axioms static_word_each
 ''')
+    def relro_part(c):
+        """No other writable segment has the file bytes of a pinned relocated table (`relroAliasK`), and a control: the file's segments mapped a second time."""
+        NS='ProverAsm.P02CertSrc.'
+        m=c.add(Mod(G+'RelroAlias',[G+'Look',G+'Parse',G+'Closed',NS+'P02Fixed','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the file bytes of the relocated tables**: in one segment, off each other writable one',' Wave.L '+NS.rstrip('.')))
+        m.t.append('''
+theorem relro_alias_ok : relroAliasK S.ph S.C.n lk = true := by
+  decide +kernel
+
+/-- With each segment mapped a second time, at other addresses, the test refuses. -/
+theorem relro_alias_refused : relroAliasK (S.ph ++ S.ph.map fun p ↦ { p with pVaddr := p.pVaddr + 2 ^ 32 }) S.C.n lk = false := by
+  decide +kernel
+
+/-- **No writable alias of a relocated table**, in the form that `p02Fixed_of_facts` takes (`h_alias_relro`). -/
+theorem relro_alias {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → ∀ t ∈ Frozen.pinnedSpec.relroSecs,
+    ∃ v, layoutAddr (specOf fs ts) (layOf fs ts) Xs t.1 = some v ∧ Frozen.NoFileAlias f v (t.2.map OldElf.RelroItem.size).sum := by
+  subst hb
+  intro g hg
+  obtain ⟨f, hf, hN, hp, -⟩ := S.whole
+  obtain rfl : g = f := Except.ok.inj (hg.symm.trans hf)
+  have hz : g.bytes.size = S.C.n := by
+    rw [hN.toFileTab.bytes]
+    exact Array.size_ofFn
+  exact relroAlias_of_fast (hp.trans S.ph_eq.symm) (fun l ↦ Cert.address l) (hz ▸ relro_alias_ok)
+
+#guard_axioms relro_alias_ok
+#guard_axioms relro_alias_refused
+#guard_axioms relro_alias
+''')
+    def fixed_part(c):
+        """`P02Fixed` for the pinned file, with its open clauses as hypotheses."""
+        NS='ProverAsm.P02CertSrc.'
+        m=c.add(Mod(G+'Fixed',[G+'End',G+'Sites',G+'Pairs',G+'RelroAlias',NS+'P02Fixed','ProverAsm.Heavy'],'Cert','**the text `P02Fixed` for the linked file**',' Wave.L '+NS.rstrip('.')))
+        m.t.append('''
+/-- **`P02Fixed` for the bytes of the tree.** Each hypothesis `h_...` is a clause of it that no theorem shows yet. -/
+theorem p02_fixed {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n)
+    (h_places : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+      Frozen.LinkedPlaces)
+    (h_tls : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+      OldElf.LinkedTlsLayout bs)
+    (h_scratch : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+      OldElf.linkedScratchOff bs = some Frozen.hostScratchOff) :
+    P02Fixed bs fs ts Xs @K@ @TOP@ callsFrozen (linked_file hb).layout.1 :=
+  p02Fixed_of_facts (linked_file hb) callsFrozen (List.all_eq_true.mp Code.pairs_whole) (calls_entry hb) calls_distinct h_places h_tls h_scratch (relro_alias hb)
+
+#guard_axioms p02_fixed
+'''.replace('@K@',str(c.parse_tls)).replace('@TOP@',str(max(p['va']+p['memsz'] for p in c.f.ph if p['type']==1))))
     def end_mod(c):
         """The end statement: `LinkedFileFacts` for the bytes of the tree, from the parser's part and the certificate's."""
         m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First',G+'Wholes',G+'Places',G+'Statics','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))

@@ -12,7 +12,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Pool
 `proverX64ElfSpec`: the frozen `P02` names it `pinnedSpec`. Copied from `formal/Bridge/ProverAsm/StatementX64/BinaryX64.lean`, `Image.lean`, `Rodata.lean` and `Statement/Tables.lean` of the held tree `e584b425c5`,
 with all its fields: the 34 import slots (`extGotSyms`), the stub of `_Unwind_Resume` (`pltSyms`), the edges to outside functions (`checkExtTargets`), the relocated tables, the statics, the thread-locals.
 
-**What is main's and not the held tree's:** the functions are main's 725 (`proverFunctions ++ proverFunctionsMore`; the held tree had 718 of them), the read-only tables are main's 751, and `proverExtern` has one label more,
+**What is main's and not the held tree's:** the functions are main's 728 (`proverFunctions ++ proverFunctionsMore`; the held tree had 718 of them), the read-only tables are main's 751, and `proverExtern` has one label more,
 which the further functions name.
 -/
 
@@ -1193,7 +1193,7 @@ def externUnlisted : List Label := []
 def extern0 : List Label :=
   List.flatten [externCallee, externFunction, externUnstated, externPanic, externRelro, externUnlisted]
 
-/-- **The labels outside the checked sections**: the held list, and the one label that main's seven further functions add (a source place of a panic in `std::env`). -/
+/-- **The labels outside the checked sections**: the held list, and the one label that main's ten further functions add (a source place of a panic in `std::env`). -/
 def proverExtern : List Label := extern0 ++ [".Lanon.d74135bdccc798679365a46b1d65ca28.836"]
 
 /-- The alignment that the old specification asks of each table: `tableAlign` of the held tree (`formal/Bridge/ProverAsm/Statement/Tables.lean`). It asks more than main's. -/

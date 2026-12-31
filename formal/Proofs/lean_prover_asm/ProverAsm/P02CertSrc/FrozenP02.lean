@@ -18,7 +18,7 @@ import ProverAsm.Heavy
 
 `Frozen.P02` is the text of `P02` (`docs/ai/prover-fv/drafts/wave0/Host.lean:293-322`, sha `79892900d746`), clause by clause, with the old checker itself: `pinnedSpec`, `checkLinkedElfX64`, `verifyX64Elf`,
 `x64ExtEdgesOk`, `x64GotEvidenceOk`, `mkX64HostExt`, `X64ElfSpec`, `X64ElfLayout` and `RelroItem` are the definitions of the held tree `e584b425c5`, copied in `OldElf.lean`, `OldMatch.lean`, `OldChecker.lean`, `OldSpec.lean`.
-`OldSpec.lean` says what of the specification is main's and not the held tree's: seven more functions and one more outside name.
+`OldSpec.lean` says what of the specification is main's and not the held tree's: ten more functions and one more outside name.
 
 `p02_of_facts` derives it from `LinkedFileFacts` and the two entry calls, for the layout `layOld` (each object at the certificate's address of its label) and any further sections `X`. **Each clause that it does not prove is a hypothesis with its own name.**
 
