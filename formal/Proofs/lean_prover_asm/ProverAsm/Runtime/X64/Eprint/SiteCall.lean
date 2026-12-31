@@ -184,6 +184,28 @@ theorem site_call (hp : NativeRustcX64.Placed code k)
     · exact .inl hp
     · exact .inr hp.1
 
+omit [Host] in
+theorem forall₂_get {R : Sym × Label → Arg → Prop} : ∀ {ws : List (Sym × Label)} {xs : List Arg}, List.Forall₂ R ws xs →
+    ∀ (jj : Nat) (w : Sym × Label) (x : Arg), ws[jj]? = some w → xs[jj]? = some x → R w x
+  | _, _, .cons h _, 0, w, x, hw, hx => by
+    obtain rfl := Option.some.inj hw
+    obtain rfl := Option.some.inj hx
+    exact h
+  | _, _, .cons _ t, jj + 1, w, x, hw, hx => forall₂_get t jj w x hw hx
+
+/-- **`site_call`, with the arguments as a list**: `ws` and `xs` correspond one to one. -/
+theorem site_call' (hp : NativeRustcX64.Placed code k)
+    (hw : run code jt [] i (init [L + 8] [(.rsp, .ptr 0 8)]) = some [⟨[], S1, .call ProverX64V3Clmul.Runtime.StdioEprint.entryLabel j⟩])
+    (hpc : st.pc = Host.addrOf (k + i)) (h : Site rt S σ tb L st.data) (hl : a + 16 * ws.length ≤ L)
+    (hS1 : msgLeaf S1 tpl a ws = true)
+    (hv : List.Forall₂ (fun (w : Sym × Label) (x : Arg) ↦ x.val = w.1.eval (siteEnv st.data L (Host.addrOf (k + j)).toBitVec) ∧ x.fn = w.2) ws xs)
+    (hT : ConstAt σ S L tb st.data (addrOf tpl) (fmtTemplate ps))
+    (hI : ∀ x ∈ xs, x.Is st.data.dmem ∧ ∀ p, x.foot p → FrameRead σ S L tb st.data a xs.length p) :
+    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = Host.addrOf (k + j) ∧
+      rspOf st1.data = rspOf st.data - 8#64 ∧
+      EprintPre rt S σ tb (message (addrOf tpl) (rspOf st.data + BitVec.ofNat 64 a) ps xs) st1.data) st :=
+  site_call hp hw hpc h hl hv.length_eq.symm hS1 (fun jj v f x hw hx ↦ forall₂_get hv jj (v, f) x hw hx) hT hI
+
 /-- **What a call of `__eprint` takes of the library**, with `S` bytes of stack for it: `__eprint` and `core::fmt::write` take `112` each, `S0` and `Sa` are what
 the callees of each may use, `S1` what a call of the C library may use. The code of `__eprint` and of the writer, `__tls_get_addr`, and the contracts of `write`
 and `__errno_location` for the calls `Cm` and the results `U` that ask again. -/
@@ -237,6 +259,7 @@ theorem site_ends {t : Nat → MachineState} {p S0 S1 Sa ke kf ks ka ki : Nat} {
 end
 
 #guard_axioms site_call
+#guard_axioms site_call'
 #guard_axioms Site.shape
 #guard_axioms site_message
 #guard_axioms site_ends
