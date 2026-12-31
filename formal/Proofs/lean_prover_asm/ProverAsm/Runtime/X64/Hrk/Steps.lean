@@ -200,7 +200,7 @@ theorem SameR.of_saved {m m' : MachineData} (h : Regs6 m m') : SameR m m' :=
 theorem SameR.buf {m0 m m' : MachineData} (h : SameR m m') (hB : Buf m0 m) : Buf m0 m' := hB.congr h.1 h.2.2
 
 section
-variable [Host] {s0 : MachineState} {V : Seen} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {m0 m m1 : MachineData} {ret e : BitVec 64}
+variable [Host] {N : MachineState → Prop} {s0 : MachineState} {V : Seen} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {m0 m m1 : MachineData} {ret e : BitVec 64}
   {ex : Option (BitVec 64)} {k : Nat}
 
 /-- **A walk of the body**, `errno` at `ex` where it reads it, its calls returning to directive `j`. -/
@@ -317,22 +317,22 @@ theorem leaf_stat (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hM : Mid rt S σ0 m
 /-- **The first real stop**: the panic for an error of `getrandom` std does not handle. -/
 theorem panic_end (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hM : Body rt S σ0 m0 σ st.data) (hw : Refused V e) (hpc : st.pc = Host.addrOf (k + 168)) :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st :=
+    Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st :=
   mwalk he hS hp hM none (fun _ h ↦ nomatch h) w168 182 [(0, 0, 64)] rfl rfl hpc (body_ok hM) trivial
     (fun _ h ↦ nomatch h) fun lf hlf st' h _ _ ↦ by
       rw [List.mem_singleton] at hlf
       subst hlf
-      exact stopped_of h.2.2 (.inl ⟨rfl, rfl, hw⟩)
+      exact stopped_of h.2.2 ((h.1.regs .rsp _ rfl).trans (BitVec.add_zero _)) (.inl ⟨rfl, rfl, hw⟩)
 
 /-- **The second real stop**: `/dev/urandom` does not open or cannot be read. -/
 theorem fail_end (he : Entry rt S σ0 m0) (hS : 112 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hM : Body rt S σ0 m0 σ st.data) (hw : PathMaskAt m0.dmem → NoDevice V e m0) (hpc : st.pc = Host.addrOf (k + 194)) :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0 k) st :=
+    Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st :=
   mwalk he hS hp hM none (fun _ h ↦ nomatch h) w194 202 [(0, 0, 64)] rfl rfl hpc (body_ok hM) trivial
     (fun _ h ↦ nomatch h) fun lf hlf st' h _ _ ↦ by
       rw [List.mem_singleton] at hlf
       subst hlf
-      exact stopped_of h.2.2 (.inr ⟨rfl, rfl, hw⟩)
+      exact stopped_of h.2.2 ((h.1.regs .rsp _ rfl).trans (BitVec.add_zero _)) (.inr ⟨rfl, rfl, hw⟩)
 
 end
 
