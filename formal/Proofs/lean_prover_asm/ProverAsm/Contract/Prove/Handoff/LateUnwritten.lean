@@ -1,13 +1,15 @@
 module
 
 public import ProverAsm.Contract.Prove.Handoff.LatePublish
+import ProverX64V3Clmul.Runtime.BodyStep
 import ProverAsm.Heavy
 
 /-!
 # The return with unconstrained reads, for each run (x86-64)
 
 `execution_late_error` and `publish_late_error` ask that the run is one of the statement's program (`RunsProgAt`), which only an input on which the statement's executor halts gives. They use it for the
-call of `layout_of`. The test of the unconstrained reads comes before that call, so for a run with one nothing of the kind is asked:
+call of `layout_of`. The test of the unconstrained reads comes before that call, so for a run with one nothing of the kind is asked, and of `prove_execution` only the 69 directives before the layout need to be
+placed (`HeadCode`):
 
 - **`execution_unwritten`**: from `prove_execution`'s entry in the call of `cpu::prove`, for a run with an unconstrained read, each run comes to `prove_execution`'s return with that error (`LateError`);
 - **`publish_unwritten`**: from `cpu::prove`'s entry each run comes to its return with the error (`CpuLateReturn`), or to a stop of `execute_once`'s contract.
@@ -21,14 +23,31 @@ open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Prove.PlacedCode (RunCode)
 open ProverAsm.Model.End (HeapBlock fieldOf)
-open ProverX64V3Clmul.Shim.ProveExec (hF At69 headRepr_run headPre_of head_spec ErrPost all_sub)
+open ProverAsm.Model.End.Repr (shimRepr)
+open ProverX64V3Clmul.Shim.ProveExec (hF At69 headRepr_run headPre_of head_err ErrPost all_sub)
+
+@[expose] public section
+
+/-- **The code that `prove_execution` needs for its return with unconstrained reads**: its 69 directives before the layout, and the drop of the trace. -/
+structure HeadCode [Host] (cd : Nat) : Prop where
+  main : Placed (ProverX64V3Clmul.Prove.CpuProveExecution.code.take 69) cd
+  dropTrace : ∃ k, Placed ProverX64V3Clmul.Shim.Drop.Trace.code1.code k
+
+end
 
 public section
+
+theorem _root_.ProverAsm.Contract.Prove.PlacedCode.RunCode.head [Host] {cd : Nat} (K : RunCode cd) : HeadCode cd := ⟨K.main.take 69, K.dropTrace⟩
+
+/-- The label of `prove_execution` is where its code is. -/
+theorem HeadCode.entry [Host] {cd : Nat} (K : HeadCode cd) : Kraken.label! proveExecutionLabel = Host.addrOf cd := by
+  have h : ProverX64V3Clmul.Prove.CpuProveExecution.code[0]? = some (.label proveExecutionLabel) := rfl
+  exact K.main.label (j := 0) (by rw [List.getElem?_take, ite_eq_left (by decide)]; exact h)
 
 variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off Sw Sp So cd k k' : Nat} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
 
 /-- **From `prove_execution`'s entry `mx` in a call of Prove to its return with unconstrained reads**, for a run `e` that has one (`hu`). -/
-theorem execution_unwritten [CallShape] {Bs : HeapBlock → Prop} (K : RunCode cd) (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+theorem execution_unwritten [CallShape] {Bs : HeapBlock → Prop} (K : HeadCode cd) (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
     {m mx : MachineData} {σ1 : RtState} {H : BitVec 64 → Prop} {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
     {ebl kbl : List HeapBlock}
     (he : SharedEntry (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (b.S - 1024) σ1 H x program bl e ks ebl kbl x.rho mx)
@@ -70,9 +89,8 @@ theorem execution_unwritten [CallShape] {Bs : HeapBlock → Prop} (K : RunCode c
         exact List.mem_append_right _ (hF f hf))) hq hx ▸ hf)
     · obtain ⟨i, hi, rfl⟩ := range_offset hq
       exact isNone_not_some hx ((hla.2.2 c j1).1 i hi)
-  refine (head_spec K.main hp2 (by omega) hlib.2.2.2.2.2.2.2.2.1 hH).bind fun s hs ↦ ?_
-  rcases hs with ⟨h0, -, -⟩ | ⟨-, hpc, hrsp, σ', hE, g0, g1, g2, -, hur⟩
-  · exact absurd (List.length_eq_zero_iff.mp (hlen.symm.trans h0)) hu
+  refine (head_err K.main hp2 (by omega) hlib.2.2.2.2.2.2.2.2.1 hH fun h0 ↦ hu (List.length_eq_zero_iff.mp (hlen.symm.trans h0))).bind fun s hs ↦ ?_
+  obtain ⟨hpc, hrsp, σ', hE, g0, g1, g2, -, hur⟩ := hs
   have hne := hu
   have hug : ∀ c ∈ a.ur, c ∈ a.given Bf mx.dmem (reg mx .rdx) := fun c hc ↦ List.mem_append_left _ (List.mem_append_right _ hc)
   have hun : a.ur.Nodup := hH.run.nodup.sublist ((List.sublist_append_right _ _).trans (List.sublist_append_left _ _))
@@ -95,7 +113,7 @@ theorem execution_unwritten [CallShape] {Bs : HeapBlock → Prop} (K : RunCode c
     · exact .inl (List.mem_append_right _ hg)
 
 /-- **From `cpu::prove`'s entry `m` to its return with unconstrained reads**, for the run `e` that `execute_once` gives (`hone`), if it has one. -/
-theorem publish_unwritten [CallShape] (K : RunCode cd) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+theorem publish_unwritten [CallShape] (K : HeadCode cd) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
@@ -141,7 +159,7 @@ theorem publish_unwritten [CallShape] (K : RunCode cd) (B : ProveLibrary b.rt b.
         rcases ho with rfl | rfl
         · exact .inr ⟨(reg m .rsi, 216), by simp, by rwa [g6.rsi] at hq⟩
         · exact .inr ⟨(reg m .r8, 48), by simp, by rwa [g6.r8] at hq⟩
-    rw [show Kraken.label! proveExecutionLabel = Host.addrOf cd from K.main.label (j := 0) rfl]
+    rw [K.entry]
     refine (execution_unwritten (Bs := OwnBlocks σ (Hm m.dmem)) K B hE g7 hu).mono fun st ⟨k1, k2, err, σ', F, rbl, hL, _⟩ ↦ ?_
     have hfit : FitsLayout (lateCallees e ks) program (withPages e P) mx := by
       have hE1 := hE.1

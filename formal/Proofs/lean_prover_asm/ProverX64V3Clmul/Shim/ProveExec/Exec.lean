@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Shim.Drop.Trace.Exec
+import ProverX64V3Clmul.Shim.Drop.Trace.Spec
 public meta import ProverX64V3Clmul.Shim.Drop.Trace.Exec
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
@@ -29,7 +30,7 @@ namespace ProverX64V3Clmul.Shim.ProveExec
 
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverX64V3Clmul.Shim.Drop
-open ProverX64V3Clmul.Shim.Drop.Trace (sl Runs Same tz cz)
+open ProverX64V3Clmul.Shim.Drop.Trace (sl sl_len Runs Same tz cz)
 
 @[expose] public section
 
@@ -123,6 +124,20 @@ theorem pe_labels : pe[0]? = some (.label ProverX64V3Clmul.Prove.CpuProveExecuti
     pe[36]? = some (.label ".LCpuProveExecution_5") ∧ pe[42]? = some (.label ".LCpuProveExecution_6") ∧
     pe[48]? = some (.label ".LCpuProveExecution_8") ∧ pe[56]? = some (.label ".LCpuProveExecution_11") ∧
     pe[69]? = some (.label ".LCpuProveExecution_13") := by decide +kernel
+
+/-- A part of the first 69 directives is in the program, if they are placed. -/
+theorem head_in [Host] {k a n : Nat} (hp : Placed (pe.take 69) k) (h : a + n ≤ 69) (_ : 0 < n) : (sl pe a n).IsInfixAt Host.prog (k + a) := by
+  have hl := pe_len
+  refine List.isInfixAt_iff_getElem?.2 fun i hi ↦ ?_
+  rw [sl_len (by omega)] at hi
+  have h2 := List.isInfixAt_iff_getElem?.1 hp.1 (a + i) (by rw [List.length_take]; omega)
+  rw [Nat.add_assoc, h2, ← List.getElem?_eq_getElem, ← List.getElem?_eq_getElem]
+  simp only [sl, List.getElem?_take, List.getElem?_drop]
+  rw [ite_pos (by omega), ite_pos (by omega)]
+
+/-- A label among them is where it is. -/
+theorem head_label [Host] {k j : Nat} {l : Kraken.Label} (hp : Placed (pe.take 69) k) (hj : j < 69) (h : pe[j]? = some (.label l)) : Kraken.label! l = Host.addrOf (k + j) :=
+  hp.label (by rw [List.getElem?_take, ite_pos hj]; exact h)
 
 /-- **The entry's block**, then `Err(UnconstrainedReads)`'s. -/
 theorem xEntry : Runs (sl pe 0 15) pS fun S x ↦ EntryOk S x ∧ Runs (sl pe 15 10) S ErrOk := by

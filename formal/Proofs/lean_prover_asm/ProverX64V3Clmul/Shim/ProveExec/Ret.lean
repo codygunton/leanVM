@@ -214,7 +214,7 @@ theorem HeadPre.same (h : HeadPre rt S σ a B m) {W : BitVec 64 → Prop}
 only
 the stack and the result's first 32 bytes, gave the runtime nothing and kept every live block. The code frees `a.all`
 and returns to the entry's caller, the result's 32 bytes as in `st`. -/
-theorem tail_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
+theorem tail_ret {k k2 Sf : Nat} (hp : Placed (pe.take 69) k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
     (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) {st : MachineState} (hA : AtFree k a m st)
     {W : BitVec 64 → Prop} (hf : Frame rt σ σ1 W (fun _ ↦ False) m st.data)
     (hW : ∀ p, W p → scratch m (S + hF.P + 8) p ∨ InRange (reg m .rdi) 32 p) (hl : KeepsLive σ σ1)

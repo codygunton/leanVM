@@ -203,7 +203,7 @@ theorem program_fault_trace [shape : CallShape] {pc : Nat} {f : Exec.Fault}
     exact met_of_ends ht h0 (untie (.refl _) (go.mono fun _ h ↦ h.symm)) fun _ _ hf' h ↦ h.1.elim (fun h ↦ .inside hf' (h.imp_right (Or.imp_right .inr))) (.fault (b := progCtx k rt T σ m) hf' hf hal)
   rcases faultRun_of_fails hv hM hx with ⟨m1, y, es, hser, hne, hR⟩ | hb | ⟨m1, err, hf, hal, -⟩
   · have hu : (serialExec (Block := Block) program y es).unconstrainedReads ≠ [] := fun h ↦ hne (Array.toList_eq_nil_iff.1 h)
-    have go := publish_unwritten K B hk hcw A hs (once_tied_on (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df key h1 h2 h3 ⟨m, Host.addrOf k⟩) hlib.1 (by show S + segRunFrame + frameSize + 672 ≤ T - 1024; omega) hu
+    have go := publish_unwritten K.head B hk hcw A hs (once_tied_on (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df key h1 h2 h3 ⟨m, Host.addrOf k⟩) hlib.1 (by show S + segRunFrame + frameSize + 672 ≤ T - 1024; omega) hu
     rw [hpc] at go
     exact met_of_ends ht h0 (untie (.refl _) (go.mono fun _ h ↦ h.symm)) fun _ _ hf' h ↦ h.1.elim (fun h ↦ .inside hf' (h.imp And.left (Or.imp_right .inl))) (.noted (b := progCtx k rt T σ m) hf' hser hne hR)
   · have hF := execution_of_frame hv (hb.trans_eq (mainFrame_onePlan hv hM))
