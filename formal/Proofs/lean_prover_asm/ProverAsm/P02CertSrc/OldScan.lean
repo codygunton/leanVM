@@ -360,12 +360,13 @@ theorem dataPairs_snd (e d : Instr) : ∀ p ∈ dataPairs e d, p.2 ∈ dataMems 
 
 /-! ## The address that the search computes -/
 
-/-- An operand relative to RIP is a label with an addend, less the address after the instruction, as the compiler writes it. The addend is not negative and below `2 ^ 32`. -/
+/-- An operand relative to RIP is a label with an addend, less the address after the instruction, as the compiler writes it. The addend is from `-4096` to `2 ^ 32`. -/
 @[expose] def ripForm (a : AddrExpr) : Bool :=
   match a.base with
   | some .rip => match a.disp with
     | .sub (.label _) .after_current_instruction => true
     | .sub (.add (.label _) (.int64 c)) .after_current_instruction => Nat.blt c.toBitVec.toNat (2 ^ 32)
+    | .sub (.sub (.label _) (.int64 c)) .after_current_instruction => Nat.ble c.toBitVec.toNat 4096
     | _ => false
   | _ => true
 
@@ -375,6 +376,7 @@ theorem dataPairs_snd (e d : Instr) : ∀ p ∈ dataPairs e d, p.2 ∈ dataMems 
   | some .rip => match a.disp with
     | .sub (.label l) .after_current_instruction => some l
     | .sub (.add (.label l) (.int64 _)) .after_current_instruction => some l
+    | .sub (.sub (.label l) (.int64 _)) .after_current_instruction => some l
     | _ => none
   | _ => none
 
@@ -382,6 +384,17 @@ theorem rip_addr {np a c : Nat} (hc : c < 2 ^ 32) (ha : a < 2 ^ 62) : (Int64.ofN
   have : Int64.ofNat np + (Int64.ofNat a + Int64.ofNat c - Int64.ofNat np) = Int64.ofNat (a + c) := by
     apply Int64.toBitVec_inj.mp
     rw [Int64.toBitVec_add, Int64.toBitVec_sub, Int64.toBitVec_add]
+    simp only [Int64.toBitVec_ofNat']
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
+  rw [this, Int64.toBitVec_ofNat', BitVec.toNat_ofNat]
+  omega
+
+theorem rip_addr_sub {np a c : Nat} (hc : c ≤ a) (ha : a < 2 ^ 62) : (Int64.ofNat np + (Int64.ofNat a - Int64.ofNat c - Int64.ofNat np)).toBitVec.toNat = a - c := by
+  have : Int64.ofNat np + (Int64.ofNat a - Int64.ofNat c - Int64.ofNat np) = Int64.ofNat (a - c) := by
+    apply Int64.toBitVec_inj.mp
+    rw [Int64.toBitVec_add, Int64.toBitVec_sub, Int64.toBitVec_sub]
     simp only [Int64.toBitVec_ofNat']
     apply BitVec.eq_of_toNat_eq
     simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_ofNat]

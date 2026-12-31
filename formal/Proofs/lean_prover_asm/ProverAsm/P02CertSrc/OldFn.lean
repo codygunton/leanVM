@@ -36,12 +36,12 @@ def tabsRead : _root_.Program → List Label
   | _ :: ds => tabsRead ds
   | [] => []
 
-/-- **The lists `gs` and `rs` of the search** name the symbols `ss` and the labels `ts`, each at the address `adr` has for it (below `2 ^ 62`). -/
+/-- **The lists `gs` and `rs` of the search** name the symbols `ss` and the labels `ts`, each at the address `adr` has for it (for an address from 4096 to `2 ^ 62`). -/
 structure Found (adr : Label → Option Nat) (ss ts : List Label) (gs rs : List (Label × Nat)) : Prop where
   slots : gs.map (·.1) = ss
   tabs : rs.map (·.1) = ts
-  slotAt : ∀ p ∈ gs, ∃ l x, gotSymOf? l = some p.1 ∧ adr l = some x ∧ (x < 2 ^ 62 → p.2 = x)
-  tabAt : ∀ p ∈ rs, ∃ x, adr p.1 = some x ∧ (x < 2 ^ 62 → p.2 = x)
+  slotAt : ∀ p ∈ gs, ∃ l x, gotSymOf? l = some p.1 ∧ adr l = some x ∧ (4096 ≤ x → x < 2 ^ 62 → p.2 = x)
+  tabAt : ∀ p ∈ rs, ∃ x, adr p.1 = some x ∧ (4096 ≤ x → x < 2 ^ 62 → p.2 = x)
 
 end
 
@@ -58,7 +58,7 @@ theorem Found.append {ss ts ss' ts' : List Label} {gs rs gs' rs' : List (Label �
 
 private theorem slot_list {pc np : Nat} : ∀ {l : List (AddrExpr × AddrExpr)}, (∀ p ∈ l, SameMem pc np adr p.1 p.2 ∧ ripForm p.1 = true ∧ IsNum p.2) →
     (l.filterMap fun p ↦ extractGotAddrRef np p.1 p.2).map (·.1) = (l.map (·.1)).filterMap slotSym ∧
-      ∀ q ∈ l.filterMap (fun p ↦ extractGotAddrRef np p.1 p.2), ∃ l x, gotSymOf? l = some q.1 ∧ adr l = some x ∧ (x < 2 ^ 62 → q.2 = x)
+      ∀ q ∈ l.filterMap (fun p ↦ extractGotAddrRef np p.1 p.2), ∃ l x, gotSymOf? l = some q.1 ∧ adr l = some x ∧ (4096 ≤ x → x < 2 ^ 62 → q.2 = x)
   | [], _ => ⟨rfl, fun _ h ↦ absurd h List.not_mem_nil⟩
   | p :: l, h => by
     obtain ⟨h1, h2, h3⟩ := h p List.mem_cons_self
@@ -78,7 +78,7 @@ private theorem slot_list {pc np : Nat} : ∀ {l : List (AddrExpr × AddrExpr)},
 
 private theorem tab_list {pc np : Nat} : ∀ {l : List (AddrExpr × AddrExpr)}, (∀ p ∈ l, SameMem pc np adr p.1 p.2 ∧ ripForm p.1 = true ∧ IsNum p.2) →
     (l.filterMap fun p ↦ extractRipAddrRef np p.1 p.2).map (·.1) = (l.map (·.1)).filterMap ripLabel ∧
-      ∀ q ∈ l.filterMap (fun p ↦ extractRipAddrRef np p.1 p.2), ∃ x, adr q.1 = some x ∧ (x < 2 ^ 62 → q.2 = x)
+      ∀ q ∈ l.filterMap (fun p ↦ extractRipAddrRef np p.1 p.2), ∃ x, adr q.1 = some x ∧ (4096 ≤ x → x < 2 ^ 62 → q.2 = x)
   | [], _ => ⟨rfl, fun _ h ↦ absurd h List.not_mem_nil⟩
   | p :: l, h => by
     obtain ⟨h1, h2, h3⟩ := h p List.mem_cons_self
@@ -124,6 +124,7 @@ theorem ripLabel_mem {e : Instr} : ∀ l ∈ (dataMems e).filterMap ripLabel, l 
     unfold ripLabel at h
     split at h
     · split at h
+      · next hd => cases h; rw [hd]; exact List.mem_cons_self
       · next hd => cases h; rw [hd]; exact List.mem_cons_self
       · next hd => cases h; rw [hd]; exact List.mem_cons_self
       · cases h
