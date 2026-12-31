@@ -209,7 +209,7 @@ structure Ok : Prop where
   frW : ∀ s ∈ C.frW, s.1 + s.2 ≤ C.N ∧ ∀ o ∈ C.slots, s.1 + s.2 ≤ o ∨ o + 8 ≤ s.1
   relW : ∀ p ∈ C.regs, ∀ o ∈ p.2.rels, o + 8 ≤ C.N ∧ ∀ s ∈ C.frW, s.1 + s.2 ≤ o ∨ o + 8 ≤ s.1
   env : C.env < C.N
-  pos : 0 < C.N
+  pos : 8 ≤ C.N
   size : C.N ≤ 2 ^ 32
   waits : ∀ p ∈ C.regs, ∀ j ∈ p.2.waits, j < C.slots.length
   lslot : ∀ o ∈ C.lslot.toList, o + 8 ≤ C.N
