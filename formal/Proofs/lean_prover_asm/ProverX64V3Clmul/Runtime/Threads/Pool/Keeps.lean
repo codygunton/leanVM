@@ -87,7 +87,7 @@ theorem direct_step (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {S 
     (hns : t.st.pc ≠ Kraken.label! "syscall") (hd : FlushAt Host.exe t.st) (h : Step (arch lib Call Spawn) i S S') :
     S.buf i = [] ∧ S'.mem = S'.view (arch lib Call Spawn) i ∧ ∀ j, j ≠ i → S'.thr j = S.thr j := by
   cases h with
-  | exec ht' _ _ _ _ hnd _ => rw [ht] at ht'; cases ht'; exact absurd (.inl hd) hnd
+  | exec ht' _ _ _ _ hnd _ _ => rw [ht] at ht'; cases ht'; exact absurd (.inl hd) hnd
   | execD ht' _ _ _ hb _ _ _ =>
     rw [ht] at ht'; cases ht'
     exact ⟨hb, by simp [Sys.view, Sys.set, Arch.view], fun j hj ↦ by simp [Sys.set, hj]⟩

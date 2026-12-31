@@ -388,10 +388,10 @@ theorem wctr (hy : Hyp lib Call Spawn tb F k x job T R Rc Wc J stop) {j : Nat} {
 theorem stepAt_mono {s : MachineState} {P Q : MachineState → Prop} (hPQ : ∀ st, P st → Q st)
     (h : StepAt lib Call Spawn tb F R s P) : StepAt lib Call Spawn tb F R s Q := by
   have hE : ∀ st, Lift.EndIn R P st → Lift.EndIn R Q st := fun _ ⟨m₁, hP, h2, h3⟩ ↦ ⟨m₁, hPQ _ hP, h2, h3⟩
-  rcases h with ⟨hl, h⟩ | ⟨hl, hs, h⟩
+  rcases h with ⟨hl, h⟩ | ⟨hl, hs, ha, h⟩
   · exact .inl ⟨hl, fun d hd ↦ stepS.mono (fun _ _ _ ⟨⟨h1, h2⟩, h3⟩ ↦ ⟨⟨hE _ h1, h2⟩, h3⟩) (h d hd)⟩
-  · exact .inr ⟨hl, hs, fun d hd ↦ ⟨(h d hd).1, (h d hd).2.1, (h d hd).2.2.1, (h d hd).2.2.2.1,
-      fun Q' hQ' ↦ (h d hd).2.2.2.2 Q' fun st h1 h2 ↦ hQ' st (hE st h1) h2⟩⟩
+  · exact .inr ⟨hl, hs, ha, fun d hd ↦ ⟨(h d hd).1, (h d hd).2.1, (h d hd).2.2.1, (h d hd).2.2.2.1,
+      (h d hd).2.2.2.2.1, fun Q' hQ' ↦ (h d hd).2.2.2.2.2 Q' fun st h1 h2 ↦ hQ' st (hE st h1) h2⟩⟩
 
 /-- A step within `R` that reads atomically reaches any weaker post. -/
 theorem stepA_mono {W : BitVec 64 → Prop} {s : MachineState} {P Q : MachineState → Prop} (hPQ : ∀ st, P st → Q st)
@@ -401,11 +401,12 @@ theorem stepA_mono {W : BitVec 64 → Prop} {s : MachineState} {P Q : MachineSta
 /-- A step that keeps a larger set keeps a smaller one. -/
 theorem stepAt_anti {F₁ F₂ : BitVec 64 → Prop} (hF : ∀ q, F₁ q → F₂ q) {s : MachineState}
     {P : MachineState → Prop} (h : StepAt lib Call Spawn tb F₂ R s P) : StepAt lib Call Spawn tb F₁ R s P := by
-  rcases h with ⟨hl, h⟩ | ⟨hl, hs, h⟩
+  rcases h with ⟨hl, h⟩ | ⟨hl, hs, ha, h⟩
   · exact .inl ⟨hl, fun d hd ↦ stepS.mono (fun _ _ _ ⟨⟨h1, h2, h3⟩, h4⟩ ↦
       ⟨⟨h1, fun q hq ↦ h2 q (hF q hq), fun sp hsp a ha hq ↦ h3 sp hsp a ha (hF a hq)⟩, h4⟩) (h d hd)⟩
-  · exact .inr ⟨hl, hs, fun d hd ↦ ⟨(h d hd).1, fun q hq hq' ↦ (h d hd).2.1 q hq (hF q hq'), (h d hd).2.2.1,
-      (h d hd).2.2.2.1, fun Q hQ ↦ (h d hd).2.2.2.2 Q fun st h1 h2 ↦ hQ st h1 fun q hq ↦ h2 q (hF q hq)⟩⟩
+  · exact .inr ⟨hl, hs, ha, fun d hd ↦ ⟨(h d hd).1, fun q hq hq' ↦ (h d hd).2.1 q hq (hF q hq'), (h d hd).2.2.1,
+      (h d hd).2.2.2.1, (h d hd).2.2.2.2.1, fun Q hQ ↦ (h d hd).2.2.2.2.2 Q fun st h1 h2 ↦
+        hQ st h1 fun q hq ↦ h2 q (hq.imp (hF q) id)⟩⟩
 
 /-- A step that keeps a larger set keeps a smaller one, reading as it did. -/
 theorem stepA_anti {F₁ F₂ W : BitVec 64 → Prop} (hF : ∀ q, F₁ q → F₂ q) {s : MachineState}
@@ -596,7 +597,7 @@ theorem step_drains (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' 
   have hwk : (arch lib Call Spawn).wake t.st = none := by simp [arch, hns]
   have hwt : (arch lib Call Spawn).wait t.st = none := by simp [arch, hns]
   cases h with
-  | exec ht' _ _ _ _ hnd _ => rw [ht] at ht'; cases ht'; exact absurd (.inl hfl) hnd
+  | exec ht' _ _ _ _ hnd _ _ => rw [ht] at ht'; cases ht'; exact absurd (.inl hfl) hnd
   | execD _ _ _ _ hb _ _ _ => exact ⟨hb, by simp [Sys.set]⟩
   | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; rw [hwt] at hw; cases hw
   | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; rw [hwk] at hk; cases hk

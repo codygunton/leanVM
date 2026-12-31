@@ -56,21 +56,21 @@ theorem repl_worker_drain (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Repl
     (hnM : n ≤ M) (hpool : ∀ m, m < M → PoolAt r p T m)
     (hsite : ∀ m, n ≤ m → m < M → ¬ Lift.IS r i m → r.who m = 0 →
       (wordsAt (r.s m).mem p).exited ≠ joins (wordsAt (r.s m).mem p).entry →
-      relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)
+      relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)
         ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
     (hoth : ∀ m, n ≤ m → m < M → ¬ Lift.IS r i m → r.who m ≠ 0 →
-      relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)
+      relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)
         ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
     (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
       ¬ Lift.IS r i m → Lift.Quiet r i (WordByte p) n m →
-      relyC x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk v w
+      relyC Call.mem x (replJob env c) (replJ env c) (replR env c) (regionsW (taskReg c) (ntask c)) cell (replStack Smc) wk v w
         ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
     (hnr : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b →
       Lift.NoReadOn r i (WordByte p) (siteW x (regionsW (taskReg c) (ntask c)) (replStack Smc) wk v w) n (m₀ + 1) M) :
     ∃ J, DrainWalk.SafeAt r i n (F := WordByte p) (view t.st ((r.s n).view (arch lib Call Spawn) i)).data J M := by
   have hrdi : reg x .rdi = p := hxd ▸ hd.2.2.2.1
   have hV : (r.s n).view (arch lib Call Spawn) i = x.dmem := by rw [← hxd]; rfl
-  have hat : Lift.At (relyR x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
+  have hat : Lift.At (relyR Call.mem x (replJob env c) (replJ env c) (replR env c) cell (replStack Smc)) t
       ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩ := by
     refine ⟨?_, ?_⟩
     · rw [← hxd]

@@ -35,7 +35,8 @@ def AtomStep (r : Run (arch lib Call Spawn)) (i n k : Nat) : Prop :=
     ∀ j, n ≤ j → j ≤ k → (∀ j', j ≤ j' → j' < k → ¬ IS r i j') →
       (∀ q, Reads lib Call t.tb t.st ((r.s k).view (arch lib Call Spawn) i) q →
         ((r.s j).view (arch lib Call Spawn) i).get? q = ((r.s k).view (arch lib Call Spawn) i).get? q) ∧
-      (lib t.st.pc → ∀ q, Call.wr t.tb (view t.st ((r.s k).view (arch lib Call Spawn) i)) q → ¬ Call.mem q →
+      (lib t.st.pc → ∀ q, Call.wr t.tb (view t.st ((r.s k).view (arch lib Call Spawn) i)) q →
+        ¬ Call.mem ((r.s k).view (arch lib Call Spawn) i) q →
         ∀ j', j ≤ j' → j' < k → ∀ t', (r.s j').thr (r.who j') = some t' →
           Step (arch lib Call Spawn) (r.who j') (r.s j') (r.s (j' + 1)) →
           ¬ Reads lib Call t'.tb t'.st ((r.s j').view (arch lib Call Spawn) (r.who j')) q)

@@ -134,7 +134,7 @@ theorem direct_bufs (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {S 
     (hns : t.st.pc ≠ Kraken.label! "syscall") (hd : FlushAt Host.exe t.st) (h : Step (arch lib Call Spawn) i S S') :
     ∀ j, S'.buf j = S.buf j := by
   cases h with
-  | exec ht' _ _ _ _ hnd _ => rw [ht] at ht'; cases ht'; exact absurd (.inl hd) hnd
+  | exec ht' _ _ _ _ hnd _ _ => rw [ht] at ht'; cases ht'; exact absurd (.inl hd) hnd
   | execD ht' _ _ _ hb _ _ _ =>
     rw [ht] at ht'; cases ht'
     intro j; by_cases hj : j = i
@@ -184,16 +184,43 @@ theorem poolInv_same {r : Run (arch lib Call Spawn)} {p : BitVec 64} {T m : Nat}
   · rw [he, hja]; exact hc.quiet
   · exact fun h ↦ absurd rfl h
 
-/-- **A step of thread `i`** keeps every other buffer or empties it (a spawned thread's); memory is as it was, or
-thread `i`'s buffer was empty and is empty after (so its view is memory, before and after). -/
+omit [Host] in
+theorem get_foldl_put_off (q : BitVec 64) :
+    ∀ (bs : List (BitVec 64 × Option UInt8)) (m : DataMem), q ∉ bs.map Prod.fst → (bs.foldl put m).get? q = m.get? q
+  | [], _, _ => rfl
+  | x :: bs, m, h => by
+    rw [List.foldl_cons, get_foldl_put_off q bs _ fun h' ↦ h (List.mem_cons_of_mem _ h'), get_put]
+    have : x.1 ≠ q := fun e ↦ h (e ▸ List.mem_cons_self ..)
+    simp [this]
+
+open Classical in
+/-- **What a step lands at once is the library's**: a byte that the library does not keep in the stepping thread's
+view is as it was in memory. -/
+theorem landed_off {l : MachineState} {v m : DataMem} {es : List Ent} {q : BitVec 64} (hq : ¬ Call.mem v q) :
+    ((arch lib Call Spawn).view m ((arch lib Call Spawn).landed l v es)).get? q = m.get? q := by
+  unfold Arch.view
+  show (List.foldl Ent.apply m _).get? q = _
+  rw [foldl_apply]
+  refine get_foldl_put_off q _ m fun hm ↦ ?_
+  obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hm
+  obtain ⟨e, he, hxe⟩ := List.mem_flatMap.mp hx
+  have hn := (List.mem_filter.mp he).2
+  simp only [arch, decide_eq_true_eq] at hn
+  exact hq (hn.2.2 x hxe)
+
+/-- **A step of thread `i`** keeps every other buffer or empties it (a spawned thread's); memory is as it was but
+on the bytes the library keeps in the thread's view (which a library call lands at once), or thread `i`'s buffer
+was empty and is empty after (so its view is memory, before and after). -/
 theorem step_bufs {S S' : Sys MachineState DataMem Ent} {i : Nat} (h : Step (arch lib Call Spawn) i S S') :
-    (∀ j, j ≠ i → S'.buf j = S.buf j ∨ S'.buf j = []) ∧ (S'.mem = S.mem ∨ (S.buf i = [] ∧ S'.buf i = [])) := by
+    (∀ j, j ≠ i → S'.buf j = S.buf j ∨ S'.buf j = []) ∧
+      ((∀ q, ¬ Call.mem (S.view (arch lib Call Spawn) i) q → S'.mem.get? q = S.mem.get? q) ∨
+        (S.buf i = [] ∧ S'.buf i = [])) := by
   cases h with
-  | exec => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl rfl⟩
+  | exec => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl fun q hq ↦ landed_off hq⟩
   | execD _ _ _ _ hb => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inr ⟨hb, by simp [Sys.set]⟩⟩
-  | sleep => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl rfl⟩
+  | sleep => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl fun _ _ ↦ rfl⟩
   | wake _ _ _ hb => exact ⟨fun _ _ ↦ .inl rfl, .inr ⟨hb, hb⟩⟩
-  | spurious => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl rfl⟩
+  | spurious => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inl fun _ _ ↦ rfl⟩
   | resume _ _ hb => exact ⟨fun j hj ↦ .inl (by simp [Sys.set, hj]), .inr ⟨hb, by simp [Sys.set]⟩⟩
   | spawn j _ _ hb =>
     refine ⟨fun j' _ ↦ ?_, .inr ⟨hb, ?_⟩⟩
@@ -203,12 +230,16 @@ theorem step_bufs {S S' : Sys MachineState DataMem Ent} {i : Nat} (h : Step (arc
 /-- **A step of thread `i` that keeps the words on its view leaves them in memory**: memory is as it was, or the
 thread's view is memory before and after. -/
 theorem wordsSame_of_quietAt {r : Run (arch lib Call Spawn)} {p : BitVec 64} {m i : Nat}
-    (hs : Step (arch lib Call Spawn) i (r.s m) (r.s (m + 1))) (hq : Lift.QuietAt r i (WordByte p) m) :
+    (hs : Step (arch lib Call Spawn) i (r.s m) (r.s (m + 1))) (hq : Lift.QuietAt r i (WordByte p) m)
+    (hlw : ∀ q, WordByte p q → ¬ Call.mem ((r.s m).view (arch lib Call Spawn) i) q) :
     WordsSame r p m := by
   obtain ⟨-, hmem⟩ := step_bufs hs
   have hk := hq.1
   rcases hmem with h | ⟨h0, h1⟩
-  · exact ⟨by simp only [wordsAt, h], by simp only [wordsAt, h]⟩
+  · exact ⟨show wordOf _ (entryAt p) 8 = wordOf _ (entryAt p) 8 from
+        wordOf_tr fun n hn ↦ h _ (hlw _ (.inl (in_lt hn (by decide)))),
+      show wordOf _ (exitedAt p) 8 = wordOf _ (exitedAt p) 8 from
+        wordOf_tr fun n hn ↦ h _ (hlw _ (.inr (in_lt hn (by decide))))⟩
   have e0 : (r.s m).view (arch lib Call Spawn) i = (r.s m).mem := by simp [Sys.view, Arch.view, h0]
   have e1 : (r.s (m + 1)).view (arch lib Call Spawn) i = (r.s (m + 1)).mem := by simp [Sys.view, Arch.view, h1]
   rw [e0, e1] at hk

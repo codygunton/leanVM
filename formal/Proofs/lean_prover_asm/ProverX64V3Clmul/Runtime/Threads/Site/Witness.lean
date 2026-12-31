@@ -351,7 +351,7 @@ theorem libCalls_exist (hA : LibApart) (rt : Runtime) :
       ∀ q, InRange (reg st.data .rdi + 8#64) 8 q ∨ InRange (rspOf st.data) 8 q → C.rd tb st q := by
   have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ MemPc st.pc :=
     fun st h hm ↦ hA.ne.2.2.2.2.2.2 _ hm h
-  refine ⟨⟨wCall rt, fun _ ↦ wRd rt, fun _ ↦ wWr rt, fun _ ↦ False, w_frame rt, w_agree rt⟩,
+  refine ⟨⟨wCall rt, fun _ ↦ wRd rt, fun _ ↦ wWr rt, fun _ _ ↦ False, fun _ _ _ _ ↦ Iff.rfl, w_frame rt, w_agree rt⟩,
     fun tb st hm ↦ ⟨?_, ?_, fun P ↦ ?_⟩, fun tb st P h ↦ ?_, fun tb st h q hq ↦ ?_⟩
   · funext q; simp only [wRd, hm, ite_true]
   · funext q; simp only [wWr, hm, ite_true]

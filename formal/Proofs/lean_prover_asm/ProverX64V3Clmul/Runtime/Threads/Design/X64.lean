@@ -31,6 +31,20 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
   bytes it changed, each marked streaming or not (`LibEntries`: glibc's large `memcpy`, `memmove` and `memset` store
   by streaming stores, which may pass the caller's older stores); a call that drains is the case where they reach
   memory at once, which flushes can give.
+- **The C library's own memory** (`LibCalls.mem d`: the bytes the library keeps in the memory `d`, malloc's arenas
+  and the chunks it holds, headers and slack included, the `dtv`s, the thread descriptors; a function of the state,
+  as the runtime's `σ.own`: a freed block becomes the library's, an allocated one stops being it): a call's entry on
+  a byte that the library keeps in the caller's view when the call starts lands in memory in its step (`now`),
+  never through a buffer, so the library's calls take effect on its memory one after another, in the run's order
+  (glibc's locks and atomics).
+  The caller's own bytes that a call writes go through its buffer as above. A call reads through the caller's VIEW,
+  as the machine does by store forwarding. That no instruction of the program writes a byte the library keeps is
+  the obligation `LibOff`, proved, not assumed.
+- **An allocation** (`malloc`, `calloc`, `realloc`, `posix_memalign`) takes its region from the library only when
+  no other thread's buffer still holds a plain (not streaming) entry on a byte the library keeps or on the block it
+  returns (`gives`, `Gives`): C11 7.22.3p2, a deallocation synchronizes with the allocation that returns the same
+  memory, with glibc trusted to meet it. Streaming entries are not held back: a pending one may land on the new
+  owner's block, and a proof excludes it by the code's `sfence`.
 - A futex wait is `syscall` with RDI `202`, RDX `FUTEX_WAIT_PRIVATE` (128) or `FUTEX_WAIT_BITSET_PRIVATE` (137) and
   no time limit (R8 `0`); a wake is RDX `FUTEX_WAKE_PRIVATE` (129) of at least one. Shared (non-private) futex
   operations are not modeled: Linux keys them apart from private ones, and the pinned code uses none.
@@ -174,16 +188,23 @@ noncomputable def sfAt [Host] (pc : Int64) : Bool :=
 
 /-! ## The machine -/
 
+/-- **What the library keeps is told by its own bytes**: a memory that holds the bytes that the library keeps in `d`
+as `d` does has the same bytes kept, as the runtime's invariant is kept by writes outside its memory (`inv_frame`). -/
+def LibMemFrame (mem : DataMem → BitVec 64 → Prop) : Prop :=
+  ∀ d d', (∀ p, mem d p → d'.get? p = d.get? p) → ∀ q, mem d' q ↔ mem d q
+
 /-- **The C library, as the thread model takes it** (trusted): `call tb st P`, a call at `st` by the thread whose
 block is at `tb` returns, as one step, only to states of `P`; `rd tb st` and `wr tb st`, the bytes it reads and
-writes; `mem`, the library's own memory (malloc's arenas, the threads' `dtv`s and descriptors). A contract whose
-footprint is too small is caught: its effect outside `wr` is none (`frame`), and from a memory that agrees on its
-footprint it does the same (`agree`). -/
+writes; `mem d`, the bytes the library keeps in the memory `d` (malloc's arenas and the chunks it holds, the
+threads' `dtv`s and descriptors), told by those bytes themselves (`mem_frame`). A contract whose footprint is too
+small is caught: its effect outside `wr` is none (`frame`), and from a memory that agrees on its footprint it does
+the same (`agree`). -/
 structure LibCalls where
   call : BitVec 64 → MachineState → (MachineState → Prop) → Prop
   rd : BitVec 64 → MachineState → BitVec 64 → Prop
   wr : BitVec 64 → MachineState → BitVec 64 → Prop
-  mem : BitVec 64 → Prop
+  mem : DataMem → BitVec 64 → Prop
+  mem_frame : LibMemFrame mem
   frame : ∀ tb st P, call tb st P → call tb st fun st' ↦ P st' ∧ SameOutside st.data.dmem st'.data.dmem (wr tb st)
   agree : ∀ tb st P d, call tb st P → (∀ q, rd tb st q ∨ wr tb st q → st.data.dmem.get? q = d.get? q) →
     call tb ⟨{ st.data with dmem := d }, st.pc⟩ fun st' ↦ ∃ s₁, P s₁ ∧ st'.pc = s₁.pc ∧
@@ -224,6 +245,21 @@ def MemCalls [Kraken.Labels] (rt : Runtime) (C : LibCalls) : Prop :=
     C.rd tb st = memRd rt st ∧ C.wr tb st = memWr rt st ∧
       ∀ P, C.call tb st P ↔ MemCallIn rt (memRd rt st) (memWr rt st) st P
 
+/-- The address `pc` is the entry of an allocation: `malloc`, `calloc`, `realloc` or `posix_memalign`. -/
+def AllocPc [Kraken.Labels] (pc : Int64) : Prop :=
+  pc = Kraken.label! "malloc" ∨ pc = Kraken.label! "calloc" ∨ pc = Kraken.label! "realloc" ∨
+    pc = Kraken.label! "posix_memalign"
+
+/-- **The block that an allocation hands out**: the call at `l`, of `malloc`, `calloc`, `realloc` or
+`posix_memalign`, returned at `l'` with a block, and the byte `q` lies in it. -/
+def Gives [Kraken.Labels] (l l' : MachineState) (q : BitVec 64) : Prop :=
+  (l.pc = Kraken.label! "malloc" ∧ reg l'.data .rax ≠ 0 ∧ InRange (reg l'.data .rax) (reg l.data .rdi).toNat q) ∨
+  (l.pc = Kraken.label! "calloc" ∧ reg l'.data .rax ≠ 0 ∧
+    InRange (reg l'.data .rax) ((reg l.data .rdi).toNat * (reg l.data .rsi).toNat) q) ∨
+  (l.pc = Kraken.label! "realloc" ∧ reg l'.data .rax ≠ 0 ∧ InRange (reg l'.data .rax) (reg l.data .rsi).toNat q) ∨
+  (l.pc = Kraken.label! "posix_memalign" ∧ (reg l'.data .rax).setWidth 32 = 0 ∧
+    InRange (BitVec.ofNat 64 (wordOf l'.data.dmem (reg l.data .rdi) 8)) (reg l.data .rdx).toNat q)
+
 open Classical in
 /-- **A thread of the prover's process on x86-64**, with the C library's places `lib`, its calls `Call` (at the
 caller's thread pointer) and `pthread_create`'s contract `Spawn`. -/
@@ -247,6 +283,8 @@ noncomputable def arch [Host] (lib : Int64 → Prop) (Call : LibCalls)
     then some (reg l.data .rsi) else none
   word m a := wordOf m a 4
   spawn tb s s' o := Spawn tb (view s.1 s.2) s'.1 o ∧ s'.2 = s'.1.data.dmem
+  now l m e := decide (lib l.pc ∧ e.bytes ≠ [] ∧ ∀ x ∈ e.bytes, Call.mem m x.1)
+  gives l l' m e := lib l.pc ∧ AllocPc l.pc ∧ e.nt = false ∧ ∃ x ∈ e.bytes, Call.mem m x.1 ∨ Gives l l' x.1
 
 /-- `__tls_get_addr` as one step of a thread whose block is at `tb`: its contract (`TlsGetAddrSpec`), cut to the
 result; memory as it was. -/
@@ -288,7 +326,7 @@ variable [Host] (lib : Int64 → Prop) (Call : LibCalls)
 /-- **The step of a thread at `l`, seeing `m`, reads the byte `q`**: a byte of a read span of its instruction, or of
 its library call's footprint outside the library's own memory (whose atomicity is the library's). -/
 def Reads (tb : BitVec 64) (l : MachineState) (m : DataMem) (q : BitVec 64) : Prop :=
-  (lib l.pc ∧ Call.rd tb (view l m) q ∧ ¬ Call.mem q) ∨
+  (lib l.pc ∧ Call.rd tb (view l m) q ∧ ¬ Call.mem m q) ∨
     (¬ lib l.pc ∧ ¬ stepS Host.exe (view l m) fun _ rs _ ↦ ∀ sp ∈ rs, q ∉ addrs sp)
 
 /-- **The step reads in one piece**: an instruction whose reads are at most one whole span (`Whole`). -/
@@ -306,7 +344,8 @@ def Atomic (r : Run (arch lib Call Spawn)) : Prop :=
     ∀ j ≤ k, (∀ j', j ≤ j' → j' < k → ¬ (r.who j' = i ∧ Step (arch lib Call Spawn) i (r.s j') (r.s (j' + 1)))) →
       (∀ q, Reads lib Call t.tb t.st ((r.s k).view (arch lib Call Spawn) i) q →
         ((r.s j).view (arch lib Call Spawn) i).get? q = ((r.s k).view (arch lib Call Spawn) i).get? q) ∧
-      (lib t.st.pc → ∀ q, Call.wr t.tb (view t.st ((r.s k).view (arch lib Call Spawn) i)) q → ¬ Call.mem q →
+      (lib t.st.pc → ∀ q, Call.wr t.tb (view t.st ((r.s k).view (arch lib Call Spawn) i)) q →
+        ¬ Call.mem ((r.s k).view (arch lib Call Spawn) i) q →
         ∀ j', j ≤ j' → j' < k → ∀ t', (r.s j').thr (r.who j') = some t' →
           Step (arch lib Call Spawn) (r.who j') (r.s j') (r.s (j' + 1)) →
           ¬ Reads lib Call t'.tb t'.st ((r.s j').view (arch lib Call Spawn) (r.who j')) q)
@@ -351,12 +390,20 @@ thread's buffer holds, a byte that an idle pool does not touch (`PoolIdle`, `L.s
 library's (`Call.mem`): the job's memory, this dispatch's counter words, the caller's frame. Reads are not excluded:
 a late worker may read what an idle pool reads, and reading changes nothing for thread 0. -/
 def Keep (L : PoolLayout) (S : Sys MachineState DataMem Ent) : Prop :=
-  let F := fun q ↦ ¬ PoolIdle L S.mem q ∧ ¬ L.statics q ∧ ¬ Call.mem q
+  let F := fun q ↦ ¬ PoolIdle L S.mem q ∧ ¬ L.statics q ∧ ¬ Call.mem S.mem q
   ∀ j t, j ≠ 0 → S.thr j = some t → WritesOff lib Call t.tb t.st (S.view (arch lib Call Spawn) j) F ∧
     ∀ e ∈ (S.buf j).flatten, ∀ x ∈ e.bytes, ¬ F x.1
 
+/-- **The proof obligation `LibOff`** on a run: no instruction of the program writes a byte that the library keeps
+in the thread's view when it steps. With it, the library's bytes are never in a buffer by the program's doing, and a
+call that reads them through its view reads what the library wrote. -/
+def LibOff (r : Run (arch lib Call Spawn)) : Prop :=
+  ∀ i k t, r.who k = i → Step (arch lib Call Spawn) i (r.s k) (r.s (k + 1)) → (r.s k).thr i = some t →
+    ¬ lib t.st.pc → WritesOff lib Call t.tb t.st ((r.s k).view (arch lib Call Spawn) i)
+      (Call.mem ((r.s k).view (arch lib Call Spawn) i))
+
 /-- **The theorem that replaces `DrainSpec`, its shape**: from `S0` (thread 0 at the site's opening, each worker not
-started, in its loop or asleep), with the pool at `L`, every run meets `Atomic`, and `Ends` holds: each running thread
+started, in its loop or asleep), with the pool at `L`, every run meets `Atomic` and `LibOff`, and `Ends` holds: each running thread
 with an empty buffer can step or has ended the process in a named abort (`AbortStop`): a panic's stop entry is NO
 end, for any thread, so a job whose claims can panic does not meet it; in each fair run thread 0 reaches `out` for the
 FIRST time with `Post` of ITS VIEW (its own stores may still be buffered), `Post` being the job's own; never at an
@@ -364,7 +411,7 @@ address of `A` on the way (P.08's cuts); and from then on, up to the next openin
 off the job (`Keep`). That last clause is what `TCB-runtime.md`'s "Outside a dispatch" trusted. -/
 def DrainEnds (L : PoolLayout) (S0 : Sys MachineState DataMem Ent) (out : Int64) (Post : DataMem → Prop)
     (A : List Int64) : Prop :=
-  (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r) ∧
+  (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → Atomic lib Call Spawn r ∧ LibOff lib Call Spawn r) ∧
     Ends (arch lib Call Spawn) AbortStop AbortStop S0 (fun l ↦ l.pc = out)
       (fun S ↦ Post (S.view (arch lib Call Spawn) 0)) (Keep lib Call Spawn L) (Opens L) (fun l ↦ l.pc ∈ A)
 

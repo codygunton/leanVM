@@ -38,13 +38,24 @@ theorem _root_.ProverAsm.Threads.LibApart.ne (h : LibApart) :
     Kraken.label! "memcpy" ≠ Kraken.label! "bcmp" ∧ Kraken.label! "memmove" ≠ Kraken.label! "memset" ∧
     Kraken.label! "memmove" ≠ Kraken.label! "bcmp" ∧ Kraken.label! "memset" ≠ Kraken.label! "bcmp" ∧
     (∀ pc, MemPc pc → pc ≠ Kraken.label! "syscall") ∧ (∀ pc, MemPc pc → pc ≠ Kraken.label! "__tls_get_addr@PLT") := by
-  obtain ⟨h1, h2⟩ := h
+  obtain ⟨h1, h2, -⟩ := h
   simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or, List.nodup_nil,
     and_true] at h1 h2
   obtain ⟨⟨a1, a2, a3, a4⟩, ⟨b1, b2, b3⟩, ⟨c1, c2⟩, d1, -⟩ := h1
   obtain ⟨m1, m2, m3, m4⟩ := h2
   refine ⟨a2, a1, m2, m1, fun e ↦ b1 e.symm, ?_, ?_⟩ <;>
     rintro pc (rfl | rfl | rfl | rfl) <;> first | assumption | exact fun e ↦ by simp_all
+
+/-- No allocator is at the entry of a memory function. -/
+theorem _root_.ProverAsm.Threads.LibApart.alloc (h : LibApart) : ∀ pc, MemPc pc → ¬ AllocPc pc := by
+  intro pc hm ha
+  obtain ⟨-, -, h3⟩ := h
+  have h1 : pc ∈ [Kraken.label! "malloc", Kraken.label! "calloc", Kraken.label! "realloc",
+      Kraken.label! "posix_memalign"] := by
+    rcases ha with e | e | e | e <;> simp [e]
+  have h2 : pc ∈ [Kraken.label! "memcpy", Kraken.label! "memmove", Kraken.label! "memset", Kraken.label! "bcmp"] := by
+    rcases hm with e | e | e | e <;> simp [e]
+  exact h3 pc h1 h2
 
 /-! ## The stack below a budget -/
 
@@ -264,13 +275,13 @@ other thread reads `memWr` meanwhile, is `Atomic`'s: the rely `R` that the other
 layout. -/
 theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop} {wl : List (BitVec 64)}
-    (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
+    (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂) (hM : ∀ d₁ d₂, R d₁ d₂ → ∀ q, Wr q → ¬ Call.mem d₂ q)
     (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) {s : MachineState} {P : MachineState → Prop}
     (h : MemCallIn rt Rd Wr s P) : StepAt lib Call Spawn tb F R s P := by
   obtain ⟨hpc, hrd, hwr, hin⟩ := memIn hA h
   obtain ⟨hcr, hcw, hiff⟩ := hC tb s hpc
-  refine .inr ⟨hlib _ hpc, hA.ne.2.2.2.2.2.1 _ hpc, fun d hd ↦ ?_⟩
+  refine .inr ⟨hlib _ hpc, hA.ne.2.2.2.2.2.1 _ hpc, hA.alloc _ hpc, fun d hd ↦ ?_⟩
   obtain ⟨hcr', hcw', hiff'⟩ := hC tb (view s d) hpc
   have hag := hAg _ _ hd
   -- the call from `s`, its writes in `memWr`, from the view
@@ -279,7 +290,8 @@ theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib 
     exact hq.imp (hrd q) (hwr q))
   have hv2 := Call.frame tb (view s d) _ hv
   have hwv : ∀ q, ¬ Wr q → ¬ Call.wr tb (view s d) q := fun q hq hw ↦ hq (hwr q (by rw [hcw'] at hw; exact hw))
-  refine ⟨fun st' o hs ↦ hsp _ _ _ _ hs hpc, fun q hq hFq ↦ hF q hFq (hwr q (by rw [hcw'] at hq; exact hq)), ?_,
+  refine ⟨fun st' o hs ↦ hsp _ _ _ _ hs hpc, fun q hq hFq ↦ hF q hFq (hwr q (by rw [hcw'] at hq; exact hq)),
+    fun q hq ↦ hM _ _ hd q (hwr q (by rw [hcw'] at hq; exact hq)), ?_,
     ⟨wl, fun q hq ↦ hwl q (hwr q (by rw [hcw'] at hq; exact hq))⟩,
     fun Q hQ ↦ (hiff' Q).2 (memCallIn_mono ?_ ((hiff' _).1 hv2))⟩
   · obtain ⟨st', hst'⟩ := memRet hA ((hiff' _).1 hv)
@@ -287,7 +299,8 @@ theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib 
   rintro st' ⟨⟨s₁, ⟨hP, hso1⟩, hpc', hdata, hag1⟩, hso2⟩
   refine hQ st' ⟨s₁.data, by rw [hpc']; exact hP, hW _ _ _ _ hd (fun q hq ↦ hso1 q fun hw ↦ hq (hwr q (by
     rw [hcw] at hw; exact hw))) (fun q hq ↦ hso2 q (hwv q hq)) fun q hq ↦ ?_, hdata⟩
-    fun q hq ↦ hso2 q (hwv q (hF q hq))
+    fun q hq ↦ hso2 q (hq.elim (fun h ↦ hwv q (hF q h)) fun h hw ↦
+      hM _ _ hd q (hwr q (by rw [hcw'] at hw; exact hw)) h)
   by_cases hc : Call.rd tb s q ∨ Call.wr tb s q
   · exact hag1 q hc
   · have hwe : Call.wr tb (view s d) = Call.wr tb s := hcw'.trans hcw.symm
@@ -328,7 +341,7 @@ hold none of the program's code. `LibApart` is an OPEN premise, for P.02's certi
 theorem eventually_runStepIn {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart)
     (hlibM : ∀ pc, MemPc pc → lib pc) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc) {Rd Wr : BitVec 64 → Prop}
-    (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
+    (hAg : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂) (hM : ∀ d₁ d₂, R d₁ d₂ → ∀ q, Wr q → ¬ Call.mem d₂ q)
     (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
     (hF : ∀ q, F q → ¬ Wr q) {Q : MachineState → Prop} {s : MachineState}
     (h : Eventually (RunStepIn Host.exe rt Rd Wr) Q s) : Eventually (StepA lib Call Spawn tb F Wr R) Q s := by
@@ -341,7 +354,7 @@ theorem eventually_runStepIn {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApa
         rw [hlib _ hl] at hs
         exact ih s hs
       · exact .step s mid (Lift.stepA_of_acc hAg hW (fun q _ ↦ mem_allAddrs q) hF hl (step1Acc_iff.mpr hs)) ih
-    · exact .step s mid ⟨stepAt_mem hC hA hlibM hsp hAg hW (fun q _ ↦ mem_allAddrs q) hF hs,
+    · exact .step s mid ⟨stepAt_mem hC hA hlibM hsp hAg hM hW (fun q _ ↦ mem_allAddrs q) hF hs,
         atomAt_mem hC hA hlibM hAg hs⟩ ih
 
 end

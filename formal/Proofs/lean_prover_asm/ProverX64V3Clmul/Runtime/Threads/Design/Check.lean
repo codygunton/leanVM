@@ -60,6 +60,8 @@ def toy (prog : Loc × Mem → Option (Loc × Mem)) (wait : Loc → Option (BitV
   wake := wake
   word m a := m a
   spawn _ _ _ _ := False
+  now _ _ _ := false
+  gives _ _ _ _ := False
 
 variable {p : Loc × Mem → Option (Loc × Mem)} {w : Loc → Option (BitVec 64 × Nat)} {k : Loc → Option (BitVec 64)}
 
@@ -88,7 +90,7 @@ theorem exec_toy {S : Sys Loc Mem E} {i : Nat} {t : Thr Loc} {l : Loc} {m : Mem}
 theorem sc_buf {S S' : Sys Loc Mem E} {i : Nat} (hs : Step (toy p w k) i S S') (hb : ∀ j, S.buf j = []) :
     ∀ j, S'.buf j = [] := by
   cases hs with
-  | exec _ _ _ _ _ hd _ => exact absurd trivial hd
+  | exec _ _ _ _ _ hd _ _ => exact absurd trivial hd
   | spawn _ _ _ _ _ hs => exact hs.elim
   | spurious => intro j; simp only [Sys.set]; split <;> simp [hb]
   | wake => exact hb
@@ -155,7 +157,7 @@ theorem invC_step {S S' : Sys Loc Mem E} {i : Nat} (h : InvC S)
     · rw [h1] at ht; cases ht; exact .inr ⟨rfl, rfl⟩
     · rw [hn _ (by omega)] at ht; cases ht
   cases hs with
-  | exec _ _ _ _ _ hd _ => exact absurd trivial hd
+  | exec _ _ _ _ _ hd _ _ => exact absurd trivial hd
   | execD ht _ _ _ _ _ hm hv =>
     have hm := moves_toy hm hv
     rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
@@ -229,7 +231,7 @@ theorem not_enabled {S : Sys Loc Mem E} {i : Nat} {t : Thr Loc} (ht : S.thr i = 
   rintro ⟨t', ht', -, S', hs⟩
   rw [ht] at ht'; cases ht'
   cases hs with
-  | exec _ _ _ _ _ hd _ => exact absurd trivial hd
+  | exec _ _ _ _ _ hd _ _ => exact absurd trivial hd
   | execD ht' _ _ _ _ _ hm hv => rw [ht] at ht'; cases ht'; have := moves_toy hm hv; rw [hp] at this; cases this
   | sleep ht' _ _ hw' => rw [ht] at ht'; cases ht'; simp [toy, hw] at hw'
   | wake _ ht' _ _ hk' => rw [ht] at ht'; cases ht'; simp [toy, hk] at hk'
@@ -305,7 +307,7 @@ theorem invW_step {S S' : Sys Loc Mem E} {i : Nat} (h : InvW S) (hs : Step (toy 
   have pg : gen ≠ pk := by decide
   have pf : flag ≠ pk := by decide
   cases hs with
-  | exec _ _ _ _ _ hd _ => exact absurd trivial hd
+  | exec _ _ _ _ _ hd _ _ => exact absurd trivial hd
   | execD ht hr hk hw _ _ hm hv =>
     have hm := moves_toy hm hv
     rcases hi _ ht with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
@@ -504,6 +506,8 @@ def tso (prog : Loc × Mem → Option (Loc × List W)) (fence : Loc → Prop) : 
   wake _ := none
   word m a := m a
   spawn _ _ _ _ := False
+  now _ _ _ := false
+  gives _ _ _ _ := False
 
 variable {p : Loc × Mem → Option (Loc × List W)} {f : Loc → Prop}
 
@@ -519,8 +523,12 @@ theorem moves_iff {tb : BitVec 64} {s : Loc × Mem} {s' : Loc × List W} : Moves
 /-- A plain step: its words join the buffer. -/
 theorem exec_buf {S : Sys Loc Mem W} {i : Nat} {t : Thr Loc} {l : Loc} {es : List W} (ht : S.thr i = some t)
     (hr : t.mode = .run) (hf : ¬ f t.st) (hp : p (t.st, S.view (tso p f) i) = some (l, es)) :
-    Step (tso p f) i S (S.set i { t with st := l } S.mem (if es.isEmpty then S.buf i else S.buf i ++ [es])) :=
-  .exec ht hr rfl rfl trivial hf (moves_iff.2 hp)
+    Step (tso p f) i S (S.set i { t with st := l } S.mem (if es.isEmpty then S.buf i else S.buf i ++ [es])) := by
+  have h := Step.exec ht hr rfl rfl trivial hf (moves_iff.2 hp) fun _ _ _ _ h ↦ h
+  have e1 : ∀ l : List W, l.filter (fun _ ↦ false) = [] := fun l ↦ by induction l <;> simp_all [List.filter]
+  have e2 : ∀ l : List W, l.filter (fun _ ↦ !false) = l := fun l ↦ by induction l <;> simp_all [List.filter]
+  simp only [Arch.landed, Arch.held, tso, e1, e2] at h
+  exact h
 
 /-- A draining step, on an empty buffer: its words reach memory. -/
 theorem exec_dr {S : Sys Loc Mem W} {i : Nat} {t : Thr Loc} {l : Loc} {es : List W} (ht : S.thr i = some t)
@@ -605,7 +613,7 @@ theorem invD_step {S S' : Sys Loc Mem W} {i : Nat} (h : InvD S) (hs : Step (tso 
   have bset : ∀ i' (t : Thr Loc) m, ∀ j, (S.set i' t m []).buf j = [] := fun i' t m j ↦ by
     simp only [Sys.set]; split <;> simp [hb]
   cases hs with
-  | exec _ _ _ _ _ hf _ => exact absurd trivial hf
+  | exec _ _ _ _ _ hf _ _ => exact absurd trivial hf
   | execD ht _ _ _ _ _ hm hv =>
     have hm := moves_iff.1 hm
     subst hv
