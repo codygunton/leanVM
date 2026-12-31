@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
-"""The carry-less multiplies of the pinned prover assembly, each with the Lean theorems on main that cover it.
+"""Text heuristic over the Lean sources; not a proof of coverage.
+
+The carry-less multiplies of the pinned prover assembly, each with the Lean theorems on main whose names or ranges
+cover it, and the fixed target that owns its function.
 
 Reads `formal/Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s` (checked against `SHA256SUMS`) with the directive
 reader of `inventory-gen.py` (its `function`, with the assembler's padding from `clang`), so that a *directive index*
 is the index in the ingested `<Dir>.<Name>.code` of `Bridge/ProverX64V3Clmul/Code/`. Every `vpclmulqdq` and
-`pclmulqdq` directive is a CLMUL SITE. Writes `ProverAsm/FieldLanes64/CLMUL-SITES.tsv`, one row per site:
+`pclmulqdq` directive is a CLMUL SITE. Writes `ProverAsm/FieldLanes64/CLMUL-SITES.tsv` (git ignores it), one row per
+site:
 
-    function    `<Dir>.<Name>`, as `prover-names.txt`
-    directive   the index in `<Dir>.<Name>.code`
-    instruction the directive
-    covering    `none`, or up to three entries `kind:theorem@file:line` (strongest kind first), then `+N` for more
-    unread      for a `none` row: the Lean walks (`walk`) and steps or partial specs (`step`, `site`) of the function
-                that the script could not give a directive range (see below), so that `none` is not read as
-                "nothing proved there"
+    function      `<Dir>.<Name>`, as `prover-names.txt`
+    component     the rows (C1.01.., P.xx) that own the function, from `clmul-owners.tsv`: those whose text in
+                  `docs/ai/prover-fv/deployment-contracts.md` names it, else (marked `role:`) the row of its role; `none`
+    owner class   `merged` (a row with a `*Target.lean` on main, `MERGED`), `wave1`, `later`, or `none`; `role:` when the
+                  rows are by role. The best class of the rows
+    directive     the index in `<Dir>.<Name>.code`
+    instruction   the directive
+    found by name `none`, or up to three entries `kind:theorem@file:line` (strongest kind first), then `+N` for more
+    status        `found`; `none` (every Lean walk and partial spec of the function was ranged, and none holds the
+                  site); or `unread` (the function has one that the script could not range)
 
 The Lean sources of `ProverAsm/` and `ProverX64V3Clmul/` are read as text, never elaborated: nothing here is a proof,
 and the cover is a map to be read with the theorems. A function is the code of a `Placed <Dir>.<Name>.code`, or of the
@@ -40,9 +47,13 @@ kinds of cover, strongest first:
 
 A `Placed` hypothesis that is not the first covers its function through its own theorem, not the caller's.
 
-  clmul-map.py           write the table
-  clmul-map.py --check   fail unless the table is what the script writes
-  clmul-map.py --summary print the counts of functions, sites, covered and none, and the sites with none
+The counts of functions, sites, found, none and unread, by owner class, and the lists of the sites of merged and wave 1
+functions that stay none and of the functions that no target owns, are printed. `scripts/clmul-map.counts` holds the
+counts that the repository expects. Nothing else here is committed: the table is a local output.
+
+  clmul-map.py           write the table and print the counts and lists
+  clmul-map.py --check   fail unless the counts are those of `clmul-map.counts`
+  clmul-map.py --update  write `clmul-map.counts`
 """
 
 import argparse
@@ -58,6 +69,42 @@ PKG = HERE.parent
 OUT = PKG / "ProverAsm/FieldLanes64/CLMUL-SITES.tsv"
 KINDS = ["contract", "slice", "site", "prog", "walk"]
 SHOW = 3
+OWNERS = HERE / "clmul-owners.tsv"
+COUNTS = HERE / "clmul-map.counts"
+HEADLINE = "Text heuristic over the Lean sources; not a proof of coverage."
+
+# Rows by wave (`deployment-contracts.md`): Wave 1 is C1.01-06 and 08, C2.01-06, C3.01, 03, 04, 06-08, C4.01-03 and
+# C12 but 15 and 19; Wave 0 is P.xx. The rest are Wave 2 and 3: `later`.
+def wave1(row):
+    m = re.fullmatch(r"([CP])\.?(\d+)\.(\d+)", row)
+    if not m:
+        return False
+    c, n = m[2], int(m[3])
+    return {"1": n in (1, 2, 3, 4, 5, 6, 8), "2": n <= 6, "3": n in (1, 3, 4, 6, 7, 8), "4": n <= 3,
+            "12": n not in (15, 19)}.get(c, False) and m[1] == "C"
+
+# Rows with a `*Target.lean` on main (`ProverAsm/`, `ProverX64V3Clmul/`), by the row ids that the target names.
+MERGED = {"C1.01", "C1.02", "C1.03", "C1.04", "C1.05", "C1.06", "C1.07", "C1.08", "C2.01", "C2.02", "C2.03", "C2.04",
+          "C2.05", "C2.06", "C2.07", "C3.01", "C3.03", "C3.04", "C3.05", "C3.06", "C3.08", "C4.01", "C4.02", "C4.05",
+          "C5.02", "C5.03", "C5.05", "C7.08", "C8.03", "C9.05", "C10.07", "C11.10", "C12.01", "C12.02", "C12.03",
+          "C12.06", "C12.10", "C12.14", "C12.17", "P.04", "P.06", "P.07", "P.08", "P.09"}
+RANK = {"merged": 0, "wave1": 1, "later": 2, "none": 3}
+
+
+def owner_class(rows):
+    if not rows:
+        return "none"
+    return min(("merged" if r in MERGED else "wave1" if wave1(r) else "later" for r in rows), key=RANK.get)
+
+
+def owners():
+    """`{function: (rows, by role)}` from `clmul-owners.tsv`."""
+    out = {}
+    for l in OWNERS.read_text().split("\n"):
+        if l and not l.startswith("#"):
+            f, named, role = l.split("\t")
+            out[f] = ([x for x in (named or role).split(",") if x], not named)
+    return out
 
 
 def load(name, file):
@@ -84,6 +131,11 @@ MANUAL = [
 
 # --- The sites ------------------------------------------------------------------------------------------------------
 
+KEYS = {}      # (dir, name) -> the Rust names in the demangled symbol, lower case
+NOKEY = {"closure", "shim", "call_once", "parallel", "drain_into_slots", "for_each", "lean_vm_core", "primitives", "pcs",
+         "keccak_gkr", "std", "core", "alloc", "iter", "sync", "once", "vec", "cpu", "from", "function", "ops"}
+
+
 def sites():
     """`{(dir, name): (program, asm line of each directive or None)}` for the functions with a carry-less multiply."""
     ig = load("inventory_gen", "inventory-gen.py")
@@ -94,12 +146,14 @@ def sites():
     lines = ig.assembly()
     asm = ig.Assembled(lines, labels + config["relro_locals"])
     first, more = ig.read_functions(lines, asm.pads)
+    fs = load("field_sites", "field-sites.py")
     start = {l[:-1]: i for i, l in enumerate(lines) if l and l[0] != "." and l[0] not in " \t#" and l.endswith(":")}
     out = {}
     for f in first + more:
         clmul = [d for d, s in enumerate(f.program) if re.match(r"v?pclmulqdq\b", s)]
         if not clmul:
             continue
+        KEYS[f.dir, f.name] = {x.lower() for x in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", fs.demangle(f.symbol))} - NOKEY
         # the asm line of each instruction directive: the k-th instruction line is the k-th such directive
         instr_lines = []
         for i in range(start[f.symbol] + 1, len(lines)):
@@ -272,20 +326,34 @@ class World:
         return [(t, k) for t, k in c if t.path in sc]
 
     # -- the function that `code` names
-    def qualified(self, expr):
+    def qualified(self, expr, near=()):
+        """The function `<..>.<Dir>.<Name>` of `expr`; a bare `<Name>` in several dirs is the one in `near`'s dirs."""
         parts = expr.split(".")
         names = self.byname.get(parts[-1])
         if not names:
             return None
         if len(parts) >= 2 and parts[-2] in names:
             return parts[-2], parts[-1]
-        return (names[0], parts[-1]) if len(names) == 1 else None
+        if len(names) == 1:
+            return names[0], parts[-1]
+        hit = [d for d in names if d in near]
+        return (hit[0], parts[-1]) if len(hit) == 1 else None
+
+    def near(self, s, line):
+        """The components of the namespace and of the namespaces opened at `line` of `s`."""
+        out = set(s.ns_at[line].split("."))
+        for i, toks, _ in s.opens:
+            if i > line:
+                break
+            for t in toks:
+                out |= set(t.split("."))
+        return out
 
     def of_expr(self, s, line, expr):
         """The function of `<expr>.code`, as written at `line` of `s` (`expr` empty: the bare `code`)."""
         if not expr:
             return self.of_code(s, line)
-        f = self.qualified(expr)
+        f = self.qualified(expr, self.near(s, line))
         if f:
             return f
         hit = self.alias.get(expr + ".code") or self.alias.get(s.ns_at[line] + "." + expr + ".code")
@@ -357,6 +425,16 @@ class World:
             return int(expr)
         if depth > 6:
             return None
+        rf = re.fullmatch(r"([\w']+)\.(\w+)", expr)
+        if rf:      # a field of a record literal: `def s0 : Site := { i := 3014, iR := 6935, .. }`
+            vals = set()
+            for t, k in self.visible(s, rf[1]):
+                rhs = t.body(k).split(":=", 1)[1].strip() if ":=" in t.body(k) else ""
+                if rhs.startswith("{") and not re.match(r"\{\s*[\w']+\s+with\b", rhs):
+                    mm = re.search(rf"\b{rf[2]}\s*:=\s*(\d+)", rhs)
+                    vals.add(int(mm[1]) if mm else None)
+            if len(vals) == 1 and None not in vals:
+                return vals.pop()
         ap = re.fullmatch(r"\(([\w']+)((?:\s+[^\s()]+)+)\)\.i", expr)
         if ap:
             vals = {self.cut_i(t, k, depth, split_args(ap[2])) for t, k in self.visible(s, ap[1])}
@@ -526,13 +604,19 @@ def reach(program, start, cuts):
 
 
 SPEC = re.compile(r"(?i)spec|contract")
-PARTIAL_TITLE = re.compile(r"(?i)\b(handler|rounds?|panic|loops?|segments?|steps?|iteration|after|return|from `?\w+`? to)\b")
+PARTIAL_TITLE = re.compile(r"(?i)\b(handler|rounds?|panic|loops?|steps?|iteration|after|return|from `?\w+`? to)\b")
 # Theorems whose title says contract but whose code is a stretch of the function, read by hand.
 PARTIAL = {"keep_spec_placed": "commit_keeping, inlined in the middle of CpuProveExecution",
            "get_spec": "the zero test `get(k)` of an arithmetic handler of SegmentsSegment"}
 # Whole-function contracts whose title does not say so, read by hand: (dir, name, theorem, file).
 MANUAL_CONTRACT = [
     ("Witness", "LayoutLayoutOf", "layoutOf_spec", "ProverAsm/Bus/X64/LayoutOf/Tail/End/Format.lean"),
+    ("Execute", "HintsGPowClosure02", "closure_spec", "ProverX64V3Clmul/Hints/Closure.lean"),
+    ("Field", "MleEvalParClosure0", "eval_spec", "ProverX64V3Clmul/Pool/MleEvalPar/Eval.lean"),
+    ("Ntt", "RunLayersClosure2", "oct_spec", "ProverAsm/Commit/X64/RunLayers/Oct/Spec.lean"),
+    ("Ntt", "RunLayersClosure3", "quad_spec", "ProverAsm/Commit/X64/RunLayers/Quad/Spec.lean"),
+    ("Ntt", "RunLayersClosure4", "lone_spec", "ProverAsm/Commit/X64/RunLayers/Lone/Spec.lean"),
+    ("Whir", "RecursiveProverWithPreparedBasisClosure2Closure1", "recDrainSpec", "ProverAsm/Whir/X64/RecDrain/Spec.lean"),
 ]
 
 
@@ -560,7 +644,7 @@ def evidence(fns, w):
                 if f not in fns:
                     continue
                 if re.search(r"_steps?$|_run$|_walk$", name):
-                    unread[f].append(("step", s.path))
+                    continue
                 elif not SPEC.search(name.split(".")[-1]):
                     continue
                 elif re.search(r"addrOf\s*\(k|\bAt2 k\b|\bst\s*:\s*MachineState|\bst\.pc\b", sig):
@@ -572,7 +656,9 @@ def evidence(fns, w):
                 else:
                     doc = s.doc(i)
                     title = (re.search(r"\*\*(.*?)\*\*", doc) or re.search(r"/--\s*(.*?)(?:\.|-/)", doc) or [0, ""])[1]
-                    if name in PARTIAL or not re.search(r"(?i)contract|meets", title) or PARTIAL_TITLE.search(title):
+                    named = any(key in title.lower() for key in KEYS.get(f, ()))
+                    if (name in PARTIAL or not re.search(r"(?i)contract|meets", title) or PARTIAL_TITLE.search(title)
+                            or re.search(r"\d{3,}|→", title) or not named):
                         unread[f].append(("site", s.path))
                     else:
                         ev[f].append(("contract", None, name, s.path, i + 1))
@@ -686,8 +772,15 @@ def table():
     w = World(all_functions(), lean_files())
     ev, unread = evidence(set(fns), w)
     cov = cover(fns, ev, programs(fns, w))
-    rows, none = [], []
+    own = owners()
+    missing = {f"{d}.{n}" for d, n in fns} ^ set(own)
+    if missing:
+        sys.exit(f"clmul-map.py: clmul-owners.tsv and the functions differ: {sorted(missing)[:5]}")
+    rows = []
     for (d, n), (program, asm_lines) in sorted(fns.items()):
+        f = f"{d}.{n}"
+        comp, role = own[f]
+        cls = owner_class(comp)
         for k, p in enumerate(program):
             if not re.match(r"v?pclmulqdq\b", p):
                 continue
@@ -696,56 +789,58 @@ def table():
             text = ";".join(f"{kd}:{t}@{pa}:{ln}" for kd, t, pa, ln in c[:SHOW])
             if len(c) > SHOW:
                 text += f";+{len(c) - SHOW}"
-            note = ""
-            if not c and unread.get((d, n)):
-                u = collections.Counter(kind for kind, _ in unread[d, n])
-                note = ",".join(f"{kind}:{u[kind]}" for kind in sorted(u))
-            rows.append((f"{d}.{n}", str(k), p, text or "none", note))
-            if not c:
-                none.append((f"{d}.{n}", k))
-    body = "function\tdirective\tinstruction\tcovering\tunread\n" + "".join("\t".join(r) + "\n" for r in rows)
-    return body, rows, none
+            status = "found" if c else "unread" if unread.get((d, n)) else "none"
+            rows.append(dict(f=f, comp=("role:" if role else "") + (",".join(comp) or "none"), cls=cls, role=role,
+                             k=k, p=p, text=text or "none", status=status))
+    body = "function\tcomponent\towner class\tdirective\tinstruction\tfound by name\tstatus\n" + "".join(
+        "\t".join((r["f"], r["comp"], r["cls"], str(r["k"]), r["p"], r["text"], r["status"])) + "\n" for r in rows)
+    return body, rows
 
 
-def summary(rows, none):
-    funcs = {r[0] for r in rows}
-    kinds = collections.Counter()
+def report(rows):
+    """The lines of the report: the counts (what `--check` compares), then the lists."""
+    funcs = {r["f"] for r in rows}
+    count = collections.Counter(r["status"] for r in rows)
+    out = [f"functions {len(funcs)}, sites {len(rows)}, found {count['found']}, none {count['none']}, "
+           f"unread {count['unread']}"]
+    kinds = collections.Counter(r["text"].split(":")[0] for r in rows if r["status"] == "found")
+    out.append("found, by strongest kind: " + ", ".join(f"{k} {kinds[k]}" for k in KINDS if kinds[k]))
+    for cls in RANK:
+        fs = {r["f"] for r in rows if r["cls"] == cls}
+        c = collections.Counter(r["status"] for r in rows if r["cls"] == cls)
+        out.append(f"owner {cls}: functions {len(fs)}, sites {sum(c.values())}, found {c['found']}, "
+                   f"none {c['none']}, unread {c['unread']}")
+    out.append("")
+    hard = collections.defaultdict(list)
     for r in rows:
-        kinds[r[3].split(":")[0] if r[3] != "none" else "none"] += 1
-    placed = [r for r in rows if r[3] != "none" and any(
-        e.split(":")[0] in ("contract", "slice", "site", "walk") for e in r[3].split(";") if not e.startswith("+"))]
-    print(f"functions {len(funcs)}, sites {len(rows)}, covered {len(rows) - len(none)}, none {len(none)}")
-    print(f"covered by a contract, slice or walk of the placed code: {len(placed)}; "
-          f"by a field-product program only: {len(rows) - len(none) - len(placed)}")
-    print("strongest kind per site: " + ", ".join(f"{k} {v}" for k, v in sorted(kinds.items())))
-    unread = sum(1 for r in rows if r[3] == "none" and r[4])
-    print(f"none sites of a function with Lean walks or steps that the script does not range: {unread}; "
-          f"none with no placed Lean theorem of the function: {len(none) - unread}")
-    per = collections.defaultdict(list)
-    for f, k in none:
-        per[f].append(k)
-    print(f"functions with a none site: {len(per)}; with every site none: "
-          f"{sum(1 for f in per if len(per[f]) == sum(1 for r in rows if r[0] == f))}")
-    for f, ks in sorted(per.items()):
-        print(f"none: {f} ({len(ks)} sites) directives {','.join(map(str, ks))}")
+        if r["cls"] in ("merged", "wave1") and r["status"] != "found":
+            hard[r["f"], r["status"], r["cls"]].append(r["k"])
+    out.append("sites of merged and wave 1 functions that are not found (function, status, class, directives):")
+    out += [f"  {f} {s} {c} {','.join(map(str, ks))}" for (f, s, c), ks in sorted(hard.items())] or ["  (none)"]
+    out.append("functions that no target owns (no row names them):")
+    out += [f"  {f}" for f in sorted({r["f"] for r in rows if r["role"]})] or ["  (none)"]
+    return out
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true")
-    ap.add_argument("--summary", action="store_true")
+    ap.add_argument("--update", action="store_true")
     args = ap.parse_args()
-    body, rows, none = table()
-    if args.summary:
-        summary(rows, none)
-    elif args.check:
-        if not OUT.is_file() or OUT.read_text() != body:
-            sys.exit(f"clmul-map.py: {OUT.relative_to(PKG)} is stale: run the script")
-        print(f"{OUT.name} is up to date ({len(rows)} sites)")
-    else:
-        if not OUT.is_file() or OUT.read_text() != body:
-            OUT.write_text(body)
-        summary(rows, none)
+    print(HEADLINE)
+    body, rows = table()
+    lines = report(rows)
+    counts = "\n".join(lines[:lines.index("")]) + "\n"
+    if args.check:
+        if not COUNTS.is_file() or COUNTS.read_text() != counts:
+            sys.exit("clmul-map.py: the counts differ from clmul-map.counts:\n" + counts)
+        print(counts + "are those of clmul-map.counts")
+        return
+    if args.update:
+        COUNTS.write_text(counts)
+    if not OUT.is_file() or OUT.read_text() != body:
+        OUT.write_text(body)
+    print("\n".join(lines))
 
 
 if __name__ == "__main__":
