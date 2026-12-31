@@ -436,6 +436,37 @@ theorem site_drain_safe (sh : Shape T job Inv J R eff W)
     (site_hyp (tb := tb) sh hrun hC0 hA hlibM hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr)
     hst hf htop hjob hdf htn hta hsl hJ hnM hkeep hkeepC hnr t ht htb hr hat
 
+/-- **`drain` at the site up to a moment, with what it writes and reads** (`drain_safe_rd`): as `site_drain_safe`,
+and thread `i`'s steps write only `WrAt` (with `siteW`) and read only `RdAt` (with `siteRd`: `R`, the claim's bytes,
+the thread's stack). -/
+theorem site_drain_rd (sh : Shape T job Inv J R eff W)
+    (hrun : ClaimRunIn rt S T job cell Inv J eff W (fun _ ↦ R) stop)
+    (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hsp : ∀ tb st st' o, Spawn tb st st' o → ¬ MemPc st.pc)
+    (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (g : Geo x) (hT : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : job.tasks + 4096 ≤ 2 ^ 64)
+    (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
+    (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0) (hs : SiteLay x job J R cell S wk T F)
+    (fFr : ∀ q, F q → ¬ InRange (frame x) 88 q) (fCtr : ∀ q, F q → ¬ InRange (ctrAt x) 8 q)
+    (hst : ∀ s, stop s → AtStop s) (hf : Mapped x.dmem (frame x) 88) (htop : TopologyAt T x.dmem)
+    (hjob : JobAt (reg x .rdi) job x.dmem) (hdf : x.df = false)
+    (htn : NoWrap (addrOf topologyLabel) topoBytes) (hta : Apart (frame x) 88 (addrOf topologyLabel) topoBytes)
+    (hsl : VtableSlotAt x.dmem job.vtable vtableCall job.entry) (hJ : SiteJ Inv J cell wk x S x.dmem)
+    (hsys : lib (Kraken.label! "syscall")) (hspL : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    (r : Run (arch lib Call Spawn)) (i n M : Nat) (hnM : n ≤ M)
+    (hkeep : Lift.KeepOn r i F (relyR Call.mem x job J R cell S) n n M)
+    (hkeepC : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b → ∀ m, m₀ < m → m < M →
+      ¬ Lift.IS r i m → Lift.Quiet r i F n m → relyC Call.mem x job J R W cell S wk v w
+        ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
+    (hnr : ∀ m₀ v b w, n ≤ m₀ → XaddAt r i m₀ (ctrAt x) v b → w ≤ v + b →
+      Lift.NoReadOn r i F (siteW x W S wk v w) n (m₀ + 1) M)
+    (t : Thr MachineState) (ht : (r.s n).thr i = some t) (htb : t.tb = tb) (hr : t.mode = .run)
+    (hat : Lift.At (relyR Call.mem x job J R cell S) t ((r.s n).view (arch lib Call Spawn) i) ⟨x, Kraken.label! drainLabel⟩) :
+    SafeRd r i n (F := F) x job (SiteJ Inv J cell wk x S) (siteW x W S wk) (siteRd x R W S wk) M :=
+  drain_safe_rd hsys hspL r i n
+    (site_hyp (tb := tb) sh hrun hC0 hA hlibM hsp hp hlib g hT hT4 hroom ha hsc hx hal hs fFr fCtr)
+    hst hf htop hjob hdf htn hta hsl hJ hnM hkeep hkeepC hnr t ht htb hr hat
+
 /-- **What `drain` and its claims leave unchanged** (`site_drain_safe` with `F := keepF`): up to `M`, or up to
 `drain`'s end if it comes first, thread `i`'s steps keep every byte but the job's (`J`), its own stack and frame and
 the counter, on its view, and add to its buffer no entry naming one; and they meet `Atomic`'s clauses. The rely of
