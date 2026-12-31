@@ -7,6 +7,7 @@ public meta import ProverAsm.Transcript.X64Tier.AddRoot.Cuts
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddRoot
 public meta import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `add_root`: from `obs2`, the proof's room
@@ -368,7 +369,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK
   -- `do_reserve_and_handle`'s precondition.
   obtain ⟨-, rt0, hi0, hR⟩ := hR
   have hpre : ReservePreFor 1 1 false rt0 c.S c.σ c.h.proof st1.data := by
-    refine ⟨hm.df.trans hdf, ⟨⟨by rw [hrsp1N]; omega, by rw [hrsp1N]; omega,
+    refine ⟨ProverAsm.Runtime.CallRule.of (by rw [hrsp1N]; have := he.al; omega) (hm.df.trans hdf), ⟨⟨by rw [hrsp1N]; omega, by rw [hrsp1N]; omega,
       fun i hi => hk _ (he.stk_mapped (hin1 _ (inRange_add _ hi)))⟩,
       rt0.inv_frame c.σ _ _ hi0 ?_, LibcWitness.LiveApart.kept he.liveApart hk,
       fun p h => he.stkNO p (hin1 p h), he.got_keep he.got hso,
