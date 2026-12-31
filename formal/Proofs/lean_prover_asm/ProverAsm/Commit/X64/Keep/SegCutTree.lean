@@ -43,8 +43,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 /-- **The chunks' loop** (`absorb_loop`), under any step relation that takes `absorb`'s own steps and has its callees'
 contracts: from chunk `0`'s head through every chunk's leaves, climb and tops, to the cut tree's call of `complete`,
 every return in its contract at `cC`. -/
-theorem chunks_loopR {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
-    (hB : BlockCalls tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+theorem chunks_loopR {rt' : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
+    (hB : BlockCalls rt' tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs) (hS : fsz ≤ S)
     (hSl : leafHashStack Sl + fsz ≤ S) (hSh : hashManyStack Sh + fsz ≤ S) (hSm : Sm + fsz ≤ S) (hSc : Sc + fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
@@ -58,8 +58,8 @@ theorem chunks_loopR {tr : MachineState → (MachineState → Prop) → Prop} (h
   have hrt := apre_rt h
   -- the accesses of `LeafHasher::hash` on a chunk
   have hcL : ∀ (kc len cnt : Nat) (m : MachineData), HashArgs m0 (kc * len) len cnt (frameAt m0 96) m →
-      (kc + 1) * len ≤ 8 * xs.length → cnt ≤ 256 → LeafHashPre Sl m →
-      LeafHashPre Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
+      (kc + 1) * len ≤ 8 * xs.length → cnt ≤ 256 → LeafHashPre rt Sl m →
+      LeafHashPre rt Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → blockRd S m0 st np first xs q) ∧
         ∀ q, LeafHash.leafHashWr Sl m q → blockWr S m0 st np first xs q := by
     intro kc len cnt m ha hlen hcnt hP
     obtain ⟨hW, hR⟩ := chunk_sets (st := st) (np := np) (first := first) hrt hSl ha hlen hcnt
@@ -124,8 +124,8 @@ theorem chunks_loopR {tr : MachineState → (MachineState → Prop) → Prop} (h
         · exact .inl h'
 
 /-- **From the claimed block to `complete`'s entry in a cut tree** (`cS_to_intoR` for an uncut one). -/
-theorem cS_to_intoR_cut {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
-    (hB : BlockCalls tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+theorem cS_to_intoR_cut {rt' : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
+    (hB : BlockCalls rt' tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs) (hcut : st.cut ≠ 0)
     (hS : fsz ≤ S) (hSl : leafHashStack Sl + fsz ≤ S) (hSh : hashManyStack Sh + fsz ≤ S) (hSm : Sm + fsz ≤ S)
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
@@ -144,8 +144,8 @@ theorem cS_to_intoR_cut {tr : MachineState → (MachineState → Prop) → Prop}
 /-- **From the claimed block to `complete`'s entry in both trees**, under any step relation that takes `absorb`'s own
 steps and has its callees' contracts: the machine gets to `complete`'s entry, every return of `complete` in
 its contract at `cC`. `HashedOk` is the premise of `cS_into`. -/
-theorem cS_to_intoR_any {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
-    (hB : BlockCalls tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+theorem cS_to_intoR_any {rt' : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
+    (hB : BlockCalls rt' tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs) (hS : fsz ≤ S)
     (hSl : leafHashStack Sl + fsz ≤ S) (hSh : hashManyStack Sh + fsz ≤ S) (hSm : Sm + fsz ≤ S) (hSc : Sc + fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}

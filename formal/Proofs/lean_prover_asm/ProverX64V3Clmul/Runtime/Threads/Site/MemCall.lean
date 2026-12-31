@@ -280,9 +280,9 @@ theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib 
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) {s : MachineState} {P : MachineState → Prop}
     (h : MemCallIn rt Rd Wr s P) : StepAt lib Call Spawn tb F R s P := by
   obtain ⟨hpc, hrd, hwr, hin⟩ := memIn hA h
-  obtain ⟨hcr, hcw, hiff⟩ := hC tb s hpc
+  obtain ⟨hcr, hcw, hiff, -⟩ := hC tb s hpc
   refine .inr ⟨hlib _ hpc, hA.ne.2.2.2.2.2.1 _ hpc, hA.alloc _ hpc, fun d hd ↦ ?_⟩
-  obtain ⟨hcr', hcw', hiff'⟩ := hC tb (view s d) hpc
+  obtain ⟨hcr', hcw', hiff', -⟩ := hC tb (view s d) hpc
   have hag := hAg _ _ hd
   -- the call from `s`, its writes in `memWr`, from the view
   have hv := Call.agree tb s _ d (Call.frame tb s P ((hiff P).2 hin)) fun q hq ↦ hag q (by

@@ -31,7 +31,7 @@ the two calls have the same attributes, nor what the error is.
 def spawnBranchSource : Prop :=
   ∀ [Host] {k : Nat} {s0 : MachineState} {W : MachineState → Prop} {rt : Runtime} {tb : BitVec 64} {off Sc S0 : Nat} {A : Attrs} {K : PthreadKeys} {Sw lib : Nat},
     LoopPlaced k → SpawnExternal rt Sc S0 off A K Sw lib W → S0 + 400 ≤ Sc → 416 ≤ Sc →
-    MallocSpec rt S0 → ReallocSpec rt S0 → MemcpySpec S0 → CxaThreadAtexitSpec rt S0 → CxaThreadAtexitLinked →
+    MallocSpec rt S0 → ReallocSpec rt S0 → MemcpySpec rt S0 → CxaThreadAtexitSpec rt S0 → CxaThreadAtexitLinked →
     (Kraken.label! ".LParallelPoolClosure02_130" = Host.addrOf (k + 675) ∧ Kraken.label! ".LParallelPoolClosure02_135" = Host.addrOf (k + 700)) ∧
       SpawnTurnOr rt Sc off k tb (OrUnmet (KnownEnd k W s0) s0)
 

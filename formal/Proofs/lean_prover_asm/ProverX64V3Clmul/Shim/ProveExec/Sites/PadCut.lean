@@ -731,7 +731,7 @@ theorem pad_cold {Stp : MachineState → Prop} {off : Nat} (hdk : ProverX64V3Clm
 /-- **The first chunk after 1178**: the code enters the inline loop and calls `memset` on it; at the return (1226) it is zero. So the premises of `pad_zero`
 hold together at 1186 on each route to 1178. -/
 theorem pad_first (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k + 1178)) (h : PadAt rt S σ base n st.data) (h0 : 0 < n)
-    (hbx : (reg st.data .rbx).toNat = (n + 65535) / 65536) (hspec : MemsetSpec S) :
+    (hbx : (reg st.data .rbx).toNat = (n + 65535) / 65536) (hspec : MemsetSpec rt S) :
     Eventually (step1 Host.exe) (fun callee => callee.pc = Kraken.label! "memset" ∧ retOf callee.data = Host.addrOf (k + 1226) ∧
       reg callee.data .rdi = base ∧ (reg callee.data .rdx).toNat = 8 * min 65536 n ∧
       Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1226) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧

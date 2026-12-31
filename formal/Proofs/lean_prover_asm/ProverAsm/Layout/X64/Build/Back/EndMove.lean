@@ -102,7 +102,7 @@ theorem exec_same (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBu
 
 /-- **The execution's `memcpy`.** -/
 theorem move_call (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hcpy : MemcpySpec Sr)
+    (hcpy : MemcpySpec rt Sr)
     (hA : AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ []) g st) {lf : Leaf}
     (hstop : lf.stop = .call "memcpy" 2632)
     (hok : callT c2624 limF tgtM lf.S = true) (rsp : lf.S.reg .rsp = some (.ptr 0 0)) (rdi : lf.S.reg .rdi = some

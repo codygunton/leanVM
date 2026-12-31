@@ -89,8 +89,8 @@ theorem PreC.p10_29 (hp : PreC c) {g : Nat → BitVec 64} {d : MachineData} (h :
 (`1` to `5`) keeping its ghosts (`Keep`); the whole level's (`6` on) stay the whole level's, with its ghosts too. The
 nodes' bytes are any set `Nd` that holds the nodes of the group's climb at `node 1` and of the whole level's at
 `node 7`. -/
-theorem complete_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
-    (hlift : LiftN c Nd tr) (hk : Placed code k) (hp : PreC c) (hHM : HashManyN c Nd tr) (j : Nat) (hj : j ≠ 5)
+theorem complete_stepN {rt : Runtime} {Nd : BitVec 64 → Prop} {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : LiftN c Nd tr) (hk : Placed code k) (hp : PreC c) (hHM : HashManyN rt c Nd tr) (j : Nat) (hj : j ≠ 5)
     (g : Nat → BitVec 64) (st : MachineState) (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st)
     (hN1 : c.P10 g st.data → j = 1 →
       ∀ q, c.groupNd (g 21).toNat (g 22).toNat (g 20).toNat (climbHeight 4 (g 20).toNat) q → Nd q)
@@ -158,8 +158,8 @@ theorem complete_stepN {Nd : BitVec 64 → Prop} {tr : MachineState → (Machine
       omega
 
 /-- `complete_stepN` for the whole nodes' buffer. -/
-theorem complete_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr)
-    (hk : Placed code k) (hp : PreC c) (hHM : HashManyR c tr) (j : Nat) (hj : j ≠ 5)
+theorem complete_stepR {rt : Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hlift : Lift c tr)
+    (hk : Placed code k) (hp : PreC c) (hHM : HashManyR rt c tr) (j : Nat) (hj : j ≠ 5)
     (g : Nat → BitVec 64) (st : MachineState) (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
     Eventually tr (fun st' => (5 ≤ j ∧ c.Done st') ∨ ∃ j' g',
       At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data ∧
@@ -170,7 +170,7 @@ theorem complete_stepR {tr : MachineState → (MachineState → Prop) → Prop} 
 /-- **A step of `complete`**: from each cut to the return or a cut of smaller measure; the
 `lock xadd` (`node 5`) one machine step (`cX_xadd`), then the arrival's end (`cXa_step`), the others
 `complete_stepR`. -/
-theorem complete_step (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec c.S0) (j : Nat)
+theorem complete_step {rt : Runtime} (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec rt c.S0) (j : Nat)
     (g : Nat → BitVec 64) (st : MachineState) (htop : j = 5 → ∀ s, c.pin s)
     (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
     Eventually (step1 Host.exe) (fun st' => (5 ≤ j ∧ c.Done st') ∨ ∃ j' g',
@@ -210,7 +210,7 @@ theorem CompleteRuns.spec {S lanes : Nat} (h : CompleteRuns S lanes) : CompleteS
 /-- **`MerkleBuilder::complete` returns, with its postcondition,** at the batch width `4`, with
 `hash_many_from_state_uninit`'s contract for `S0` bytes of stack and `fsz + hashManyStack S0` bytes for
 `complete`. -/
-theorem complete_runs (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec S0)
+theorem complete_runs {rt : Runtime} (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec rt S0)
     (hS : fsz + hashManyStack S0 ≤ S) : CompleteRuns S 4 := by
   intro st np up ups fp level first n m hpre
   let c : Call := ⟨S, S0, m, st, np, up, ups, fp, level, first, n, fun _ => True⟩
@@ -231,7 +231,7 @@ theorem complete_runs (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec S0)
       (j := 6) hA
 
 /-- **`MerkleBuilder::complete` meets its contract** (`complete_runs`). -/
-theorem complete_spec (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec S0)
+theorem complete_spec {rt : Runtime} (hk : Placed code k) {S0 S : Nat} (hHM : HashManySpec rt S0)
     (hS : fsz + hashManyStack S0 ≤ S) : CompleteSpec S 4 := (complete_runs hk hHM hS).spec
 
 end

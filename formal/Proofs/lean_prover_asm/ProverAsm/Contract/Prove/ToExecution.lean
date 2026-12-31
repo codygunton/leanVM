@@ -104,7 +104,7 @@ theorem cpu_prove_to_execution_of [CallShape] {Stp : MachineState → Prop} {V :
     (hsh : SharedCall callRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
     (hone : ExecuteOnceSharedIn Stp V callRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
-    (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦
       (AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ J st.data.dmem) ∨
       (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' H',
@@ -135,7 +135,7 @@ theorem cpu_prove_to_execution [CallShape] {Stp : MachineState → Prop} {k k' S
     (hsh : SharedCall callRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
     (hone : ExecuteOnceSharedIn Stp (readyVocab tb cell off σs ms) callRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
-    (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦
       AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st ∨
       (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' H',
@@ -157,7 +157,7 @@ theorem cpu_prove_to_execution_built [CallShape] {Stp : MachineState → Prop} {
     (hsh : SharedCall callRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
     (hone : ExecuteOnceSharedIn Stp (readyVocab tb cell off σs ms) callRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
-    (hb : TablesBuilt m0.dmem) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc)
+    (hb : TablesBuilt m0.dmem) (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc)
     (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦
       (AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem) ∨

@@ -361,8 +361,8 @@ theorem libCalls_exist (hA : LibApart) (rt : Runtime) :
     fun st h hm ↦ hA.ne.2.2.2.2.2.2 _ hm h
   refine ⟨⟨wCall rt, fun _ ↦ wRd rt, fun _ ↦ wWr rt, fun _ _ ↦ False, fun _ _ _ _ ↦ Iff.rfl, fun _ ↦ True,
     fun _ _ _ ↦ Iff.rfl, fun tb st _ h ↦ w_mono rt tb st (fun _ hs ↦ ⟨hs, fun _ ↦ trivial⟩) h,
-    fun tb st _ _ hPQ h ↦ w_mono rt tb st hPQ h, w_frame rt, w_agree rt⟩,
-    fun tb st hm ↦ ⟨?_, ?_, fun P ↦ ?_⟩, fun tb st P h ↦ ?_, fun tb st h q hq ↦ ?_⟩
+    fun tb st _ _ hPQ h ↦ w_mono rt tb st hPQ h, w_frame rt, w_agree rt, fun _ _ ↦ true⟩,
+    fun tb st hm ↦ ⟨?_, ?_, fun P ↦ ?_, rfl⟩, fun tb st P h ↦ ?_, fun tb st h q hq ↦ ?_⟩
   · funext q; simp only [wRd, hm, ite_true]
   · funext q; simp only [wWr, hm, ite_true]
   · simp only [wCall, hm, ite_true]

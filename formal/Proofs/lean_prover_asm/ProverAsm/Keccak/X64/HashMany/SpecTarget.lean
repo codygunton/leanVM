@@ -19,12 +19,12 @@ buffer and runtime facts.
 The statement covers it: from the two placements and `memcpy`'s contract, `HashManySpec`; the callers' buffer and
 runtime facts stay in its precondition. -/
 def hash_many_spec_placed [Host] : Prop :=
-  ∀ k kf S, Placed ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code k →
-    Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf → MemcpySpec S → HashManySpec S
+  ∀ k kf rt S, Placed ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code k →
+    Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf → MemcpySpec rt S → HashManySpec rt S
 
 /-- C2.03, by the landed `hash_many_spec_placed`. -/
 theorem hash_many_spec_placed_holds [Host] : Deployment.C2.Target.hash_many_spec_placed :=
-  fun _ _ _ hp hpf hmc => ProverAsm.Keccak.X64.HashMany.hash_many_spec_placed hp hpf hmc
+  fun _ _ _ _ hp hpf hmc => ProverAsm.Keccak.X64.HashMany.hash_many_spec_placed hp hpf hmc
 
 /-- C2.03:confined. The text was not fixed in advance: it repeats the landed statement.
 

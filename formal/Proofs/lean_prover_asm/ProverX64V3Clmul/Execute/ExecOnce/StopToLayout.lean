@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Runtime.BodyOff
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProve
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import ProverX64V3Clmul.Runtime.OwnEnd
+public import ProverAsm.Runtime.X64.LoadedStops
 import Bridge.ProverAsm.StatementX64.Functions
 public meta import ProverX64V3Clmul.Runtime.BodyOff
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProve
@@ -44,7 +45,10 @@ private theorem no_stops : (noStops ProverX64V3Clmul.Prove.CpuProve.code = true 
 private theorem pool_sites : ∀ j ∈ [646, 657, 675, 694, 700], offOk ProverX64V3Clmul.Prove.CpuProve.code 67 ProverX64V3Clmul.Pool.ParallelPoolClosure02.code j = true ∧ offOk ProverX64V3Clmul.Prove.CpuProveExecution.code 69 ProverX64V3Clmul.Pool.ParallelPoolClosure02.code j = true := by heavy_decide
 
 /-- **The functions of std at which `POOL`'s setup can end and that are no stop entries**: a used up count of thread ids, a failed thread-local key, and the print of a message on keys. -/
-def poolEndLabels : List Label := [ProverAsm.Runtime.X64.PoolInit.idExhaustedLabel, ProverAsm.Runtime.Spawn.keyFailLabel, ProverAsm.Runtime.Spawn.stderrFmtLabel]
+@[expose] def poolEndLabels : List Label := [ProverAsm.Runtime.X64.PoolInit.idExhaustedLabel, ProverAsm.Runtime.Spawn.keyFailLabel, ProverAsm.Runtime.Spawn.stderrFmtLabel]
+
+/-- The list that the certificate shows `LabelsAlone` of (`ProverAsm.Runtime.X64.endsApart`). -/
+theorem poolEnds_eq : ProverAsm.Runtime.X64.poolEnds = poolEndLabels := rfl
 
 private theorem no_ends : (∀ d ∈ ProverX64V3Clmul.Prove.CpuProve.code, ∀ l ∈ poolEndLabels, d.isLabel l = false) ∧ ∀ d ∈ ProverX64V3Clmul.Prove.CpuProveExecution.code, ∀ l ∈ poolEndLabels, d.isLabel l = false :=
   ⟨by heavy_decide, by heavy_decide⟩

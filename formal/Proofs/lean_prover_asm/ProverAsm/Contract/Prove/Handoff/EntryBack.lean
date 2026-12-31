@@ -46,7 +46,7 @@ theorem publish_to_entry_back_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bo
     (hW2 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.afterCopy)
     (hW3 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.okRun)
     (hcall' : CallsIn tr' (Kraken.label! "memcpy") (Host.addrOf (k + 31)) fun _ ↦ False)
-    (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024)
+    (hmc : MemcpySpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ P ebl kbl σO HO, N e P ∧ AtPublished k b.rt (publishVocab tb off σ m m.dmem) bl (withPages e P) ks ebl kbl m σO HO st ∧
         Eventually tr' (fun q ↦ ∃ mx σ1 H1, q = ⟨mx, Host.addrOf cd⟩ ∧ ExecutionArgs m mx ∧
@@ -127,7 +127,7 @@ theorem publish_to_entry_back [ProverAsm.Model.End.Repr.CallShape] {tr tr' : Mac
     (hW2 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.afterCopy)
     (hW3 : Walks tr' ProverX64V3Clmul.Prove.CpuProve.code k (Sym.jumpTable ProverX64V3Clmul.Prove.CpuProve.code) ProverX64V3Clmul.Shim.CpuProve.cuts ProverX64V3Clmul.Shim.CpuProve.okRun)
     (hcall' : CallsIn tr' (Kraken.label! "memcpy") (Host.addrOf (k + 31)) fun _ ↦ False)
-    (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024)
+    (hmc : MemcpySpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ P ebl kbl σO HO, N e P ∧ AtPublished k b.rt (publishVocab tb off σ m m.dmem) bl (withPages e P) ks ebl kbl m σO HO st ∧
         Eventually tr' (fun q ↦ ∃ mx σ1 H1, q = ⟨mx, Host.addrOf cd⟩ ∧ ExecutionArgs m mx ∧

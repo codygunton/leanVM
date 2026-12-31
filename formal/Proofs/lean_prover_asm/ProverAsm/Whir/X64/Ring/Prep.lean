@@ -27,7 +27,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {T : Nat}
 /-- **To the challenges' copy**: from the fragment's start, `cA` with `PA`, or a stop. -/
 theorem to_cA (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
-    (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S) (hmal : MallocSpec rt Sr) (hmc : MemcpySpec Sr)
+    (hSr : Sr + 8 ≤ S) (hDS : duplexStack + 8 ≤ S) (hmal : MallocSpec rt Sr) (hmc : MemcpySpec rt Sr)
     (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hidx : (Kraken.Labels.label! inTaskLd).toBitVec = tlsIndex) (hDup : DuplexSpec) :
     Eventually (step1 Host.exe) (fun st => (∃ g, At2 k m0 8 (OutR S σ0 b point.length m0)

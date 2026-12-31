@@ -295,7 +295,7 @@ theorem mu_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
 /-- **From `mu1`**: `is_less(Y[b], X[a])`, the lesser word written at the output (the merge's word
 `a + b`); the next step (`mu`), or, a run done, the scratch's rest copied (`mf`). -/
 theorem mu1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
-    (hcpy : MemcpySpec (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpySpec rt (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) mu1 (Pq rt σ S m0 mu1 (PMu1 m0 sizes xs eager c sp)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 sizes xs eager c sp)) g' st
@@ -488,7 +488,7 @@ theorem mu1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt 
 
 /-- **The merge from the start runs to `mf`**: by induction on the words left. -/
 theorem mu_run (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
-    (hcpy : MemcpySpec (S - 816)) :
+    (hcpy : MemcpySpec rt (S - 816)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, muLeft g = n →
       At2 k m0 816 (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 sizes xs eager c sp)) g st (rtRel σ.own) →
       Eventually (step1 Host.exe) (fun st =>
@@ -642,7 +642,7 @@ theorem MergeOut.keep {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {si
 
 /-- **From the physical merge's `memcpy`** (`cp`): the merge done, to `mh` or `ps`. -/
 theorem cp_run (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
-    (hcpy : MemcpySpec (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpySpec rt (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (MergeOut Stp rt S σ eager sizes xs c m0 k g) st := by
   have hmf : ∀ {s : MachineState} {g1 : Nat → BitVec 64}, KeepM g g1 → ((∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf
@@ -663,7 +663,7 @@ theorem cp_run (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S 
 
 /-- **A merge** (`m51`): its runs' `quicksort`s, then the physical merge; to `mh` or `ps`. -/
 theorem m51_run (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
-    {Sq : Nat} (hSq : Sq + 816 ≤ S) (hqs : eager = false → QuicksortS Stp rt Sq 126) (hcpy : MemcpySpec (S - 816))
+    {Sq : Nat} (hSq : Sq + 816 ≤ S) (hqs : eager = false → QuicksortS Stp rt Sq 126) (hcpy : MemcpySpec rt (S - 816))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) m51 (Pq rt σ S m0 m51 (PM51 m0 sizes xs eager c)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (MergeOut Stp rt S σ eager sizes xs c m0 k g) st := by

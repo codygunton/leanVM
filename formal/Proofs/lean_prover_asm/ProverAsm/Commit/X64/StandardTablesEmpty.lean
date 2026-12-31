@@ -74,7 +74,7 @@ theorem ret_out (c : Env0 rt S σ0 dim m0) {o : Nat} (ho : o + 8 ≤ 6640) :
 
 /-- **A `memset` of part `t`'s 256 words**, at the call after a block that writes the return address only and
 keeps R15: `Emp (t + 1)` after the return. -/
-theorem emp_call (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hms : MemsetSpec Sc) {t : Nat}
+theorem emp_call (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hms : MemsetSpec rt Sc) {t : Nat}
     (ht : t < 3) {d0 : MachineData} (h : Emp rt S σ0 dim m0 σ B P T i t d0) {env : Env} {next : Int64}
     {st : MachineState} (hs : SameOutside d0.dmem st.data.dmem (InRange (frameLo m0) 8))
     (hk : Kept d0.dmem st.data.dmem) (hrsp : rspOf st.data = frameLo m0)
@@ -114,7 +114,7 @@ theorem emp_call (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (
     r15 := (hsv .r15 rfl).trans (h15.trans h.r15)
     emp := by omega } hsv
 
-variable (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hms : MemsetSpec Sc)
+variable (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (hms : MemsetSpec rt Sc)
 include hp c hSc hms
 
 omit hSc hms in
