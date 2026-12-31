@@ -142,7 +142,7 @@ theorem At118At.to_built [CallShape] {Sr Sd S2 Sm Si : Nat} {d m1 : MachineData}
     (hG : PoolGiven rt σ tb off bl mx sc cold)
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (h : ProveExecutionHeldPre Hw callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
@@ -178,7 +178,7 @@ theorem At118At.to_built [CallShape] {Sr Sd S2 Sm Si : Nat} {d m1 : MachineData}
     refine (WarmStart.stage_run K F hh hspan B hseed hrate hkeep hnew).mono fun st hx ↦ ?_
     rcases hx with hx | ⟨hpc, Q, σ', lines, W', E, D, hole⟩
     · exact .inr (.inl hx)
-    · obtain ⟨hA, hI⟩ := E.at2656 F D F.tbs F.offEq hc hw
+    · obtain ⟨hA, hI⟩ := E.at2656 F D F.tbs F.offEq hw
       exact .inl ⟨hpc, a, σ1, m1, σ', T, pool, wp, _, W', Q, ⟨d, h1⟩, hs, E, D, F.tbs, F.offEq,
         fun _ ↦ ⟨rfl, rfl, rfl, rfl⟩, nofun, hole1.trans hole, ⟨_, _, hA⟩, hI⟩
   | some nt =>
@@ -194,7 +194,7 @@ theorem At118At.to_built [CallShape] {Sr Sd S2 Sm Si : Nat} {d m1 : MachineData}
       rwa [h1.seedRegions_eq] at hq
     rcases hx with hx | ⟨hpc, Q, σ', p, wp', sc', W', E, D, h2, h3, hole⟩
     · exact .inr hx
-    · obtain ⟨hA, hI⟩ := E.at2656 F D h2 h3 hc hw
+    · obtain ⟨hA, hI⟩ := E.at2656 F D h2 h3 hw
       exact .inl ⟨hpc, a, σ1, m1, σ', nt, p, wp', sc', W', Q, ⟨d, h1⟩, hs, E, D, h2, h3, nofun,
         fun _ h ↦ Option.some.inj h, hole1.trans hole, ⟨_, _, hA⟩, hI⟩
 
@@ -206,7 +206,7 @@ theorem prove_execution_to_build_causes_on [CallShape] {Sf Sl Sr Sd S2 Sm Si : N
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (h : ProveExecutionHeldPre Hw callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
@@ -227,7 +227,7 @@ theorem prove_execution_to_build_causes_on [CallShape] {Sf Sl Sr Sd S2 Sm Si : N
   · exact hs.elim
   · obtain ⟨m1, pc⟩ := st
     obtain rfl : pc = _ := hpc
-    exact (h1.to_built K W hP0 hpl hG hT hb hbl hpath B hc hw h hstk hL hM hC hrun hspan).mono fun _ hx ↦
+    exact (h1.to_built K W hP0 hpl hG hT hb hbl hpath B hw h hstk hL hM hC hrun hspan).mono fun _ hx ↦
       hx.imp_right fun hx ↦ .inr (.build m1 hr hx)
   · exact .done _ (.inr (.inl hs))
   · exact .done _ (.inr (.inr (let ⟨d, hd, h, hs⟩ := hs; .layout d hd h (hs.to hLc))))
@@ -240,7 +240,7 @@ theorem prove_execution_to_build_causes {Sf Sl Sr Sd S2 Sm Si : Nat} {Lc : Prove
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
@@ -252,12 +252,12 @@ theorem prove_execution_to_build_causes {Sf Sl Sr Sd S2 Sm Si : Nat} {Lc : Prove
         (publicInputDigest x.input) mx st.data) ∨
       FrontErr Hw C rt S k σ x program e ks ebl kbl ρ mx st ∨
       ProveStopOf Lc rt S Si tb off k (fun _ ↦ False) mx st) ⟨mx, Host.addrOf k⟩ :=
-  prove_execution_to_build_causes_on hLc K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hc hw h hstk hL hM hC hrun hspan
+  prove_execution_to_build_causes_on hLc K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hw h hstk hL hM hC hrun hspan
 
 /-- **`prove_execution` from its entry to the build's end (2656)**, for each pool state at the entry.
 
 The premises that no theorem of the package gives: on the entry's state `W`, `hP0`, `hpl`, `hG`, `hT`, `hb`, `hstk`; on
-the caller `hL`, `hM`, `hC`; on the run `hrun`, `hspan`; on the linked file `K`, `hlo`, `hbl`, `hpath`, `hc`, `hw`; and
+the caller `hL`, `hM`, `hC`; on the run `hrun`, `hspan`; on the linked file `K`, `hlo`, `hbl`, `hpath`, `hw`; and
 the library with the stacks (`B`, `hfree`). -/
 theorem prove_execution_to_build_on [CallShape] {Sf Sl Sr Sd S2 Sm Si : Nat} (K : RunCode k)
     (W : WarmBaseAt cold σ mx tb off (S + hF.P + 8) unit R buf cap T pool wp cell sc)
@@ -266,7 +266,7 @@ theorem prove_execution_to_build_on [CallShape] {Sf Sl Sr Sd S2 Sm Si : Nat} (K 
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (h : ProveExecutionHeldPre Hw callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
@@ -278,7 +278,7 @@ theorem prove_execution_to_build_on [CallShape] {Sf Sl Sr Sd S2 Sm Si : Nat} (K 
         (publicInputDigest x.input) mx st.data) ∨
       FrontErr Hw C rt S k σ x program e ks ebl kbl ρ mx st ∨
       ProveStop rt S Si tb off k (fun _ ↦ False) mx st) ⟨mx, Host.addrOf k⟩ :=
-  (prove_execution_to_build_causes_on ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hc hw h hstk hL hM hC hrun hspan).mono fun _ ↦ (Or.imp_right (Or.imp_right ProveStopOf.main))
+  (prove_execution_to_build_causes_on ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hw h hstk hL hM hC hrun hspan).mono fun _ ↦ (Or.imp_right (Or.imp_right ProveStopOf.main))
 
 /-- **`prove_execution_to_build_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_to_build {Sf Sl Sr Sd S2 Sm Si : Nat} (K : RunCode k)
@@ -288,7 +288,7 @@ theorem prove_execution_to_build {Sf Sl Sr Sd S2 Sm Si : Nat} (K : RunCode k)
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
@@ -300,7 +300,7 @@ theorem prove_execution_to_build {Sf Sl Sr Sd S2 Sm Si : Nat} (K : RunCode k)
         (publicInputDigest x.input) mx st.data) ∨
       FrontErr Hw C rt S k σ x program e ks ebl kbl ρ mx st ∨
       ProveStop rt S Si tb off k (fun _ ↦ False) mx st) ⟨mx, Host.addrOf k⟩ :=
-  prove_execution_to_build_on K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hc hw h hstk hL hM hC hrun hspan
+  prove_execution_to_build_on K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hw h hstk hL hM hC hrun hspan
 
 /-- **`prove_execution_to_ood_on` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
 theorem prove_execution_to_ood_causes_on [CallShape] {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode k)
@@ -310,7 +310,7 @@ theorem prove_execution_to_ood_causes_on [CallShape] {Sf Sl Sr Sd S2 Sm Si S0 Sw
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
     (h : ProveExecutionHeldPre Hw callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
@@ -326,7 +326,7 @@ theorem prove_execution_to_ood_causes_on [CallShape] {Sf Sl Sr Sd S2 Sm Si S0 Sw
       ProveStopOf Lc rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ := by
-  refine (prove_execution_to_build_causes_on hLc (C := C) K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hc hw h hstk hL hM hC
+  refine (prove_execution_to_build_causes_on hLc (C := C) K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hw h hstk hL hM hC
     hrun hspan).bind fun st hs ↦ ?_
   rcases hs with ⟨hpc, hB⟩ | hs | hs
   · obtain ⟨m2, pc⟩ := st
@@ -351,7 +351,7 @@ theorem prove_execution_to_ood_causes {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} {Lc : P
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
     (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
@@ -367,7 +367,7 @@ theorem prove_execution_to_ood_causes {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} {Lc : P
       ProveStopOf Lc rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ :=
-  prove_execution_to_ood_causes_on hLc K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hc hw hR hSw hS hbc h hstk hL hM hC hrun hspan
+  prove_execution_to_ood_causes_on hLc K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hw hR hSw hS hbc h hstk hL hM hC hrun hspan
 
 /-- **`prove_execution` from its entry to the end of `ood_sample` (3748)**, for each pool state at the entry: the
 premises of `prove_execution_to_build_on`, and the commitment's `hR`, `hSw`, `hS` and `hbc`. -/
@@ -378,7 +378,7 @@ theorem prove_execution_to_ood_on [CallShape] {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat}
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
     (h : ProveExecutionHeldPre Hw callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
@@ -394,7 +394,7 @@ theorem prove_execution_to_ood_on [CallShape] {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat}
       ProveStop rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ :=
-  (prove_execution_to_ood_causes_on ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hc hw hR hSw hS hbc h hstk hL hM hC hrun hspan).mono fun _ ↦ (Or.imp_right (Or.imp_right ProveStopOf.main))
+  (prove_execution_to_ood_causes_on ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hw hR hSw hS hbc h hstk hL hM hC hrun hspan).mono fun _ ↦ (Or.imp_right (Or.imp_right ProveStopOf.main))
 
 /-- **`prove_execution_to_ood_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_to_ood {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} (K : RunCode k)
@@ -404,7 +404,7 @@ theorem prove_execution_to_ood {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} (K : RunCode k
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
     (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
@@ -420,7 +420,7 @@ theorem prove_execution_to_ood {Sf Sl Sr Sd S2 Sm Si S0 Sw : Nat} (K : RunCode k
       ProveStop rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
         (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
         (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ :=
-  prove_execution_to_ood_on K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hc hw hR hSw hS hbc h hstk hL hM hC hrun hspan
+  prove_execution_to_ood_on K W hP0 hpl hG hT hb hbl hpath hSf hfree hlo B hw hR hSw hS hbc h hstk hL hM hC hrun hspan
 
 /-- **`prove_execution_to_ood_shared_on` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
 theorem prove_execution_to_ood_shared_causes_on [CallShape] {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : MachineData}
@@ -431,7 +431,7 @@ theorem prove_execution_to_ood_shared_causes_on [CallShape] {Z H : BitVec 64 →
     (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
@@ -449,7 +449,7 @@ theorem prove_execution_to_ood_shared_causes_on [CallShape] {Z H : BitVec 64 →
           (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨cold, T, pool, wp, sc, hW, hT, hpre, hpl, hG, hP⟩ := pool_shared h himg hZ hu hpath ht
   exact ⟨cold, T, pool, wp, sc, hW, prove_execution_to_ood_causes_on hLc (C := C) K hW hP hpl hG hT hb
-    hbl hpath hSf hfree hlo B hc hw hR hSw hS hbc hpre hstk hL hM hC hrun hspan⟩
+    hbl hpath hSf hfree hlo B hw hR hSw hS hbc hpre hstk hL hM hC hrun hspan⟩
 
 /-- **`prove_execution_to_ood_shared_causes_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_to_ood_shared_causes {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : MachineData}
@@ -460,7 +460,7 @@ theorem prove_execution_to_ood_shared_causes {Z H : BitVec 64 → Prop} {σ0 σs
     (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
@@ -476,7 +476,7 @@ theorem prove_execution_to_ood_shared_causes {Z H : BitVec 64 → Prop} {σ0 σs
         ProveStopOf Lc rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
           (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ :=
-  prove_execution_to_ood_shared_causes_on hLc K h himg hZ hu ht hb hbl hpath hSf hfree hlo B hc hw hR hSw hS hbc hstk hL hM hC hrun hspan
+  prove_execution_to_ood_shared_causes_on hLc K h himg hZ hu ht hb hbl hpath hSf hfree hlo B hw hR hSw hS hbc hstk hL hM hC hrun hspan
 
 /-- **`prove_execution` from its entry in `cpu::prove`'s run to the end of `ood_sample` (3748)**, whether or not the
 pool is set up there: an earlier call or `execute_with` may have done it, or the build does it.
@@ -491,7 +491,7 @@ theorem prove_execution_to_ood_shared_on [CallShape] {Z H : BitVec 64 → Prop} 
     (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
@@ -507,7 +507,7 @@ theorem prove_execution_to_ood_shared_on [CallShape] {Z H : BitVec 64 → Prop} 
         ProveStop rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
           (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ :=
-  let ⟨cold, T, pool, wp, sc, hW, h⟩ := prove_execution_to_ood_shared_causes_on ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K h himg hZ hu ht hb hbl hpath hSf hfree hlo B hc hw hR hSw hS hbc hstk hL hM hC hrun hspan
+  let ⟨cold, T, pool, wp, sc, hW, h⟩ := prove_execution_to_ood_shared_causes_on ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K h himg hZ hu ht hb hbl hpath hSf hfree hlo B hw hR hSw hS hbc hstk hL hM hC hrun hspan
   ⟨cold, T, pool, wp, sc, hW, h.mono fun _ ↦ (Or.imp_right (Or.imp_right ProveStopOf.main))⟩
 
 /-- **`prove_execution_to_ood_shared_on` for the C entry's program** (`shimRepr`). -/
@@ -519,7 +519,7 @@ theorem prove_execution_to_ood_shared {Z H : BitVec 64 → Prop} {σ0 σs : RtSt
     (hb : TablesBuilt mx.dmem) (hbl : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
     (hSf : Sf + 48 ≤ S) (hfree : FreeSpec rt Sf)
     (hlo : LayoutCall rt S Sl szs secs sp sq sv) (B : ColdLibsDf rt (S + 8) Sr Sd S2 Sm Si tb off)
-    (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
+    (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8))
     (hR : RuntimeContracts rt S0 Sw tb cell off) (hSw : jobStack S0 ≤ Sw) (hS : commitStack S0 ≤ S + 8)
     (hbc : ProverAsm.Runtime.BcmpSpecDf S0)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
@@ -535,7 +535,7 @@ theorem prove_execution_to_ood_shared {Z H : BitVec 64 → Prop} {σ0 σs : RtSt
         ProveStop rt S Si tb off k (BuiltAt cold rt (S + 8) σ T pool wp cell tb off sc e program ks
           (LeanVM.Protocol.Verifier.fiatShamirIv (program.stacked.map ProverAsm.Model.Shim.kOf).toList)
           (publicInputDigest x.input) mx) mx st) ⟨mx, Host.addrOf k⟩ :=
-  prove_execution_to_ood_shared_on K h himg hZ hu ht hb hbl hpath hSf hfree hlo B hc hw hR hSw hS hbc hstk hL hM hC hrun hspan
+  prove_execution_to_ood_shared_on K h himg hZ hu ht hb hbl hpath hSf hfree hlo B hw hR hSw hS hbc hstk hL hM hC hrun hspan
 
 end
 

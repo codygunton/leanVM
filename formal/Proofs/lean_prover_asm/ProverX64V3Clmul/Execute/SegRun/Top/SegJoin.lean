@@ -125,7 +125,7 @@ theorem joins_of_launch_at_call {W : BitVec 64 → Prop} {J : MachineState → P
     (hcl' : ∀ {I : Image} {P : PoolPlace} {σ σ1 : RtState} {line : BitVec 64 × Nat} {lv : List Region} {tb : Option GPowHdr} {d d1 : DataMem},
       ColdStart I c P σ σ1 off line lv tb d d1 → Prep.ClaimRuns J (coldCtx c P σ1 (coldLines line) lv tb d1) S)
     (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s)
-    (hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitIn AtStop c.rt Si (c.σ0.tls 0) off → PoolInitOf W Setup c.rt Si (c.σ0.tls 0) off) (h : AtLaunch c s t yp p n st) :
+    (hset : c.E.writes c.m0 (addrOf poolLabel) → ∀ Si, c.rt.budget ≤ Si → PoolInitSpec c.rt Si (c.σ0.tls 0) off → PoolInitEnds c.rt Si (c.σ0.tls 0) off → PoolInitOf W Setup c.rt Si (c.σ0.tls 0) off) (h : AtLaunch c s t yp p n st) :
     WarmJoin J off S c s t yp p n st ∨ ColdJoinCall W J Setup off c s t yp p n st := by
   obtain ⟨es, bl, own, σ, tb, σ0, d0, lv0, bl0, it, bp, ob, hm, pg, hLa, hP, hr0, hF, hK, hbx, h112⟩ := h
   have hL := L0.join.lib.layout

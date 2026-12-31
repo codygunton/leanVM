@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 
 - `DropAt`: the state at 2658, with the packet, the memory that the process keeps, what stays as at 118, `LateFacts` and the model's witness;
 - `PastDrop`: a stop of the build, or an end `N` of the run, which reached such a state and went on from it;
-- `LateCuts.past`, **`fromEntry_past`**: a run with the cuts of the build goes on to `PastDrop`, if `N` is reached from each state with `DropAt`.
+- `LateCutsOf.past`, **`fromEntry_past`**: a run with the cuts of the build goes on to `PastDrop`, if `N` is reached from each state with `DropAt`.
 -/
 
 namespace ProverAsm.Contract.Prove.Handoff
@@ -34,33 +34,33 @@ structure DropAt [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (M : Bi
   fixed : ∀ q, FixedByte q → d.dmem.get? q = m.dmem.get? q
   stays : StaysAt S σ M tb (buildFreed a m) m σd T pool wp sc d
 
-/-- **The build's run from `m`, continued from 2658**: a stop of the build, or the end `N` at `st`, where the run from
+/-- **The build's run from `m`, continued from 2658**: a stop of the build, where the setup of `POOL` ends in `Ep`, or the end `N` at `st`, where the run from
 `m` reached a state `d` at 2658 with `DropAt`, and `st` from `d`. -/
-def PastDrop [Host] (N : RtState → Nat → BitVec 64 → BitVec 64 → Scratches → ProverAsm.Model.Witness.Columns.StackWitness → MachineData → MachineState → Prop)
+def PastDrop [Host] (Ep : MachineState → Prop) (N : RtState → Nat → BitVec 64 → BitVec 64 → Scratches → ProverAsm.Model.Witness.Columns.StackWitness → MachineData → MachineState → Prop)
     (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64)
     (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (st : MachineState) : Prop :=
-  BuildStop rt k tb tlsOff m st ∨ ∃ cut σd T pool wp sc w d, DropAt rt S σ M tb tlsOff x pi hold a m cut σd T pool wp sc w d ∧
+  BuildStopOf Ep rt k tb tlsOff m st ∨ ∃ cut σd T pool wp sc w d, DropAt rt S σ M tb tlsOff x pi hold a m cut σd T pool wp sc w d ∧
     Runs Host.exe ⟨m, Host.addrOf (k + 118)⟩ ⟨d, Host.addrOf (k + 2658)⟩ ∧ Runs Host.exe ⟨d, Host.addrOf (k + 2658)⟩ st ∧ N σd T pool wp sc w d st
 
 /-- **`RetainedFrom` with the run continued from 2658.** -/
-def PastFrom [Host] (N : RtState → Nat → BitVec 64 → BitVec 64 → Scratches → ProverAsm.Model.Witness.Columns.StackWitness → MachineData → MachineState → Prop)
+def PastFrom [Host] (Ep : MachineState → Prop) (N : RtState → Nat → BitVec 64 → BitVec 64 → Scratches → ProverAsm.Model.Witness.Columns.StackWitness → MachineData → MachineState → Prop)
     (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
     (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (st : MachineState) : Prop :=
-  BuildRest S σ tb tlsOff a m ∧ ∃ M t, ReadyFrom Z σ0 m0 σ tb tlsOff M m ∧ BuildFrom Z σ0 m0 S σ tb M t a m ∧ PastDrop N rt S k σ M tb tlsOff x pi hold a m st
+  BuildRest S σ tb tlsOff a m ∧ ∃ M t, ReadyFrom Z σ0 m0 σ tb tlsOff M m ∧ BuildFrom Z σ0 m0 S σ tb M t a m ∧ PastDrop Ep N rt S k σ M tb tlsOff x pi hold a m st
 
 end
 
 public section
 
-variable [Host] {rt : Runtime} {S k : Nat} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
+variable [Host] {Ep : MachineState → Prop} {rt : Runtime} {S k : Nat} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input} {pi : BitVec 64}
   {N : RtState → Nat → BitVec 64 → BitVec 64 → Scratches → ProverAsm.Model.Witness.Columns.StackWitness → MachineData → MachineState → Prop}
 
 /-- **From a cut of the build to `PastDrop`.** `hr`: the run from `m` reached the cut. -/
-theorem LateCuts.past {σ : RtState} {M : BitVec 64 → Prop} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {st : MachineState}
-    (h : LateCuts rt S k σ M tb tlsOff x pi hold a m st) (hr : Runs Host.exe ⟨m, Host.addrOf (k + 118)⟩ st)
+theorem LateCutsOf.past {σ : RtState} {M : BitVec 64 → Prop} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {st : MachineState}
+    (h : LateCutsOf Ep rt S k σ M tb tlsOff x pi hold a m st) (hr : Runs Host.exe ⟨m, Host.addrOf (k + 118)⟩ st)
     (hN : ∀ {cut σd T pool wp sc w d}, DropAt rt S σ M tb tlsOff x pi hold a m cut σd T pool wp sc w d →
       Eventually (step1 Host.exe) (N σd T pool wp sc w d) ⟨d, Host.addrOf (k + 2658)⟩) :
-    Eventually (step1 Host.exe) (PastDrop N rt S k σ M tb tlsOff x pi hold a m) st := by
+    Eventually (step1 Host.exe) (PastDrop Ep N rt S k σ M tb tlsOff x pi hold a m) st := by
   rcases h with h | ⟨-, h⟩
   · exact .done _ (.inl h)
   refine (reached h).bind fun joined ⟨h, r1⟩ ↦ ?_
@@ -84,12 +84,12 @@ theorem fromEntry_past {Block : Type} {cold : Option Nat} {C : ProverAsm.Model.O
     {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {bl ebl kbl : List HeapBlock} {ρ κ : Nat}
     {img : MemoryImage κ} {steps : Array Step} {mx m0 : MachineData} {Z : BitVec 64 → Prop} {st : MachineState}
     (h : FromEntry cold C rt S k σ1 T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx
-      (RetainedFrom Z σ0 m0 rt (S + 8) k · tb tlsOff x (reg mx .r8) · · ·) st)
+      (RetainedFromOf Ep Z σ0 m0 rt (S + 8) k · tb tlsOff x (reg mx .r8) · · ·) st)
     (hN : ∀ {σ hold a m M cut σd T pool wp sc w d}, Entry rt (S + 8) σ tb tlsOff x (reg mx .r8) img steps hold a m → BuildRest (S + 8) σ tb tlsOff a m →
       DropAt rt (S + 8) σ M tb tlsOff x (reg mx .r8) hold a m cut σd T pool wp sc w d →
       Eventually (step1 Host.exe) (N σd T pool wp sc w d) ⟨d, Host.addrOf (k + 2658)⟩) :
     Eventually (step1 Host.exe) (FromEntry cold C rt S k σ1 T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx
-      (PastFrom N Z σ0 m0 rt (S + 8) k · tb tlsOff x (reg mx .r8) · · ·)) st := by
+      (PastFrom Ep N Z σ0 m0 rt (S + 8) k · tb tlsOff x (reg mx .r8) · · ·)) st := by
   cases h with
   | build d m1 σ' a runs at_ entry cut =>
     obtain ⟨⟨-, hr⟩, R, M, t, hM, hB, hx⟩ := cut
@@ -99,7 +99,7 @@ theorem fromEntry_past {Block : Type} {cold : Option Nat} {C : ProverAsm.Model.O
 
 end
 
-#guard_axioms LateCuts.past
+#guard_axioms LateCutsOf.past
 #guard_axioms fromEntry_past
 
 end ProverAsm.Contract.Prove.Handoff

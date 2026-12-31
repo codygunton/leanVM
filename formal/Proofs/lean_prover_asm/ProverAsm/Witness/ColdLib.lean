@@ -9,7 +9,7 @@ import ProverAsm.Heavy
 # The host of all pinned functions, with a library that makes no thread (x86-64)
 
 `host2` is the host of `Witness.Place.All` with another library after the same functions: the seven functions of `Threads/Code.lean` and
-the refusing `pthread_create` in place of labels with no code, and a jump to `abort` at two labels of pinned functions that are not in the
+the refusing `pthread_create` in place of labels with no code, and a jump at two labels of pinned functions that are not in the
 package (`standIns`). The functions, the data windows and the owners' check are those of `Place.All`; only what has the new labels
 is checked here.
 
@@ -20,6 +20,7 @@ It is a module apart from the contracts: `Place.All` has an instance of `Host`, 
 namespace ProverAsm.Witness.ColdLib
 
 open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Runtime.LibcWitness.Threads
+open ProverAsm.Runtime.Spawn (keyFailLabel)
 open ProverAsm.Witness ProverAsm.Witness.Place ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Rests ProverAsm.Witness.PlaceOwners
 open ProverAsm.Witness.PlaceHost ProverAsm.Witness.LibHost ProverAsm.Witness.CallLabels ProverAsm.Witness.SeqHost
 
@@ -34,7 +35,7 @@ def startL : Label := "_RNvNvMs0_NtNtNtCs8ZKwes1zzDd_3std3sys6thread4unixNtB7_6T
 /-- The report of used up thread ids. -/
 def idsL : Label := "_RNvNvMNtNtCs8ZKwes1zzDd_3std6thread2idNtB4_8ThreadId3new9exhausted"
 
-def standIns : Program := stopAt startL ++ stopAt idsL
+def standIns : Program := jumpTo startL keyFailLabel ++ stopAt idsL
 
 /-- The labels with no code that stay. -/
 def stubs2 : Program := (stubLabels.filter fun l ↦ !madeLabels.contains l).flatMap fun l ↦ [.label l, .nops 16]
@@ -229,12 +230,9 @@ theorem threads2 : (∃ i, @NativeRustcX64.Placed host2 attrInitCode i) ∧ (∃
     threads_in (infix_right (infix_right (infix_right (infix_left (self_infix _))))),
     threads_in (infix_right (infix_right (infix_right (infix_right (self_infix _)))))⟩
 
-/-- **Each stand-in is placed.** -/
-theorem standIn_in {l : Label} {j : Nat} (h : (stopAt l).IsInfixAt standIns j) : ∃ k, @NativeRustcX64.Placed host2 (stopAt l) k :=
-  lib2_part (infix_right (infix_right (infix_right (infix_left (infix_right h)))))
-
-theorem startStop_in : ∃ k, @NativeRustcX64.Placed host2 (stopAt startL) k := standIn_in (infix_left (self_infix _))
-theorem idsStop_in : ∃ k, @NativeRustcX64.Placed host2 (stopAt idsL) k := standIn_in (infix_right (self_infix _))
+/-- **The stand-in for a worker's start routine is placed.** -/
+theorem startStop_in : ∃ k, @NativeRustcX64.Placed host2 (jumpTo startL keyFailLabel) k :=
+  lib2_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_left (self_infix _)))))))
 
 /-- `TOPOLOGY`'s words do not wrap, and `POOL` is not at `0`. -/
 theorem topology_wrap2 : NoWrap (@addrOf (@instLabelsOfHost host2) topologyLabel) topoBytes := by

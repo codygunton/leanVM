@@ -95,7 +95,7 @@ theorem Pre.pool_off (hp : Pre c) {q : BitVec 64}
     (h : PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q) :
     ¬ scratchRet c.m0 c.S q ∧ ¬ c.σ.own q ∧ GotApart q 1 ∧ ¬ InRegions (c.sc.regions c.T) q ∧
       ¬ InRange (reg c.m0 .r8) 32 q := by
-  obtain ⟨-, rs, hsrc, hSA⟩ := hp.sharedApart
+  obtain ⟨-, rs, _, hsrc, -, hSA⟩ := hp.sharedApart
   obtain ⟨h1, h2, h3, h4⟩ := hSA.2.2.2.1 q h
   exact ⟨h1, h2, h3, fun ⟨r, hr, hx⟩ => h4 ⟨r, List.mem_append_left _ hr, hx⟩,
     fun hx => h4 ⟨_, List.mem_append_right _ hsrc, hx⟩⟩
@@ -294,7 +294,7 @@ theorem Call.Late.reads_off (h : c.Late it σ ls d) (hp : Pre c) (hsh : c.OffSha
     rcases PoolMem.back h.core.woken (fun hT q hq => h.core.mem q (hp.fixed_off hsh hin (.inr (.inr ⟨hT, hq⟩)))) hq
       with hq | ⟨i, h0, hi, hq⟩
     · exact off (.inl (.inl hq)) (hp.reads_some (.inl hq))
-    · obtain ⟨-, rs, -, hSA⟩ := hp.sharedApart
+    · obtain ⟨-, rs, _, -, -, hSA⟩ := hp.sharedApart
       have hx : StartMem c.σ c.T c.sc.tbs q := .inl ⟨i, h0, hi, .inl hq⟩
       exact off (.inr (.inr ⟨hT, hx⟩)) ((hSA.2.2.2.2.2 hT).1 q (.inl hx))
   · exact off (.inl (.inr hq)) (hp.reads_some (.inr hq))

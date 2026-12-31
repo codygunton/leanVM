@@ -352,9 +352,7 @@ theorem same_of {free : Nat → Bool} {a : BitVec 64} {n : Nat} (h : sameOffBy f
   rw [Stop.dmem_data, Stop.dmem_data, toMem_get? f, toMem_get? f0]
   split at h
   · rename_i g0 g h0 h1
-    have h := allBelow_of h hi
-    rw [Bool.or_eq_true, beq_iff_eq] at h
-    refine h.imp_left fun h ↦ ?_
+    refine (sameRun_of h hi).imp_left fun h ↦ ?_
     have hb : a.toNat + i < 2 ^ 64 := by
       unfold wholeOf at h0
       split at h0

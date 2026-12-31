@@ -257,7 +257,7 @@ theorem seg1 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     have hq2 : QuietCall D m0 γ st.data.dmem D.rt.budget s2.data :=
       QuietCall.of hO hco r.stk hs0 hg hpl (fun q hq => hC.saved.2 q (hL.kept q hq)) hs2 hC.df (j := 512)
         (hsp2.trans (fr_zero m0)) (by omega)
-    refine hq2.cxa trivial hA hn (Nat.le_refl _) hC.pc fun σ' st' hp hl h1 h2 h3 => ?_
+    refine hq2.cxa trivial hA hn (Nat.le_refl _) hC.pc hC.dso fun σ' st' hp hl h1 h2 h3 => ?_
     -- the frame is above `register`'s 56 bytes, and the C library's
     have hab : ∀ o, o < 520 → st'.data.dmem.get? (fr m0 o) = s.data.dmem.get? (fr m0 o) := fun o ho =>
       (hq2.stack hO hpl hp (fr_stk hs0 hN ho) (fr_above hs0 hN (by omega) hsp2 ho)).trans

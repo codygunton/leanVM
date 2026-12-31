@@ -153,7 +153,7 @@ theorem mid_header (hp : Pre c) (hit : c.ItOk it) (hin : c.InlShared it) (hs : c
     (hc : c.CallerOff it) (hAr : A.rs = gaRs) (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) A P g s rel)
     (hL : c.LateM it σ ls s.data.dmem) {o v : Nat} (ho : o + 8 ≤ 33)
     (hu : UsizeAt c.m0.dmem (off c.a.win o) v) : (A.envAt k g s.data).load 1 o 8 = BitVec.ofNat 64 v := by
-  obtain ⟨_, -, -, -, hrdx, -⟩ := hp.argRegions
+  obtain ⟨_, _, -, -, -, hrdx, -⟩ := hp.argRegions
   have b1 : (A.envAt k g s.data).base 1 = c.a.win := by
     have h1 : (A.envAt k g s.data).base 1 = g Reg64.rdx.idx :=
       Env.base_eq (regions_at (j := Reg64.rdx.idx) (n := 33) (by rw [hAr]; rfl))

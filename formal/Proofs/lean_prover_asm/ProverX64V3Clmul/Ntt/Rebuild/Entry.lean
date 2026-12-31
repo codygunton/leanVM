@@ -340,7 +340,7 @@ theorem tls_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (hdf : st.dat
     have hq2 : QuietCall D m0 γ st.data.dmem D.rt.budget s2.data :=
       QuietCall.of hO C.co C.pre.stk h0 C.ghost C.solid (fun q hq => hC.saved.2 q (T.kept q hq)) hs2 hC.df (j := 320)
         (hsp2.trans (fr_zero m0)) (by omega)
-    refine hq2.cxa trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _) hC.pc fun σ' st' hp hl h1 h2 h3 => ?_
+    refine hq2.cxa trivial (fun h => h) (Nat.succ_ne_zero e) (Nat.le_refl _) hC.pc hC.dso fun σ' st' hp hl h1 h2 h3 => ?_
     -- the frame is above `register`'s 56 bytes, and the C library's
     have hab : ∀ o, o < 328 → st'.data.dmem.get? (fr m0 o) = s.data.dmem.get? (fr m0 o) := fun o ho =>
       (hq2.stack hO C.solid hp (C.fr_stk ho) (fr_above h0 (hsp2.trans (fr_zero m0)) (Nat.le_refl _) (by omega)

@@ -17,6 +17,7 @@ On `StopLib.hostS`:
 namespace ProverX64V3Clmul.Runtime.Witness.C12
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverAsm.Runtime.Eprint ProverAsm.Runtime.LibcWitness
+open ProverX64V3Clmul.DispKit (Trace CallThen)
 open ProverAsm.Witness ProverAsm.Witness.StopLib ProverAsm.Witness.EntryProve
 
 attribute [local instance high] instLabelsOfHost
@@ -62,15 +63,15 @@ theorem writerImageS : WriterImage where
     have : (0#64).toNat = 0 := rfl
     omega
 
-/-- The premises on the host and the library of a message, with the stacks `400`, `288`, `176` and `64`. -/
+/-- The premises on the host and the library of a message, with the stacks `400`, `288`, `176` and `64`, in each execution. -/
 structure EprintOuter (k kf ks ka ki : Nat) : Prop where
   code : Placed ProverX64V3Clmul.Runtime.StdioEprint.code k
   writer : WriterCode kf ks ka ki
   tls : TlsGetAddrSpec (wrt 64) 288 tbP
   plt : PltJmp "__tls_get_addr"
-  write : WriteCalls (wrt 64) Comes (againE (wrt 64)).Lowers 64 bumpW
+  write : ∀ r, Trace r → WriteCalls (wrt 64) (CallThen r) (fun _ _ _ _ ↦ True) 64 bumpW
   shape : Shape 0#64 [.lit [104, 105]] []
-  args : ∀ x ∈ ([] : List Arg), ArgOk (wrt 64) Comes (againE (wrt 64)).Lowers (againE (wrt 64)).Left 176 bumpW x
+  args : ∀ r, ∀ x ∈ ([] : List Arg), ArgOk (wrt 64) (CallThen r) (fun _ _ _ _ ↦ True) (fun _ _ _ ↦ True) 176 bumpW x
 
 /-- **C12.17: the premises of `diagnosticReturnFrame` on the host and the library hold together.** -/
 theorem diagnosticReturnFrame_outer : ∃ k kf ks ka ki, EprintOuter k kf ks ka ki := by
@@ -84,13 +85,17 @@ theorem diagnosticReturnFrame_outer : ∃ k kf ks ka ki, EprintOuter k kf ks ka 
   obtain ⟨_, l2⟩ := memcpy_in
   obtain ⟨_, l3⟩ := memset_in
   have C := cContracts (B := 64) (S := 288) l1 Place.All.lib_flags l2 l3
-  exact ⟨k, kf, ks, ka, ki, h, ⟨writerImageS, h1, h2, h3, h4⟩, C.tls, C.plt, writeCalls_of dfKeptS hw (StopRun.setupLibcS 64 64).hrk.errno, ⟨by decide, by decide, by decide⟩, nofun⟩
+  have W := writeCalls_of dfKeptS hw (StopRun.setupLibcS 64 64).hrk.errno
+  exact ⟨k, kf, ks, ka, ki, h, ⟨writerImageS, h1, h2, h3, h4⟩, C.tls, C.plt,
+    fun r ht ↦ ⟨W.errno, fun σ m hm ↦ ((W.write σ m hm).mono fun _ ⟨a, b, c, d⟩ ↦ ⟨a, b, c.mono fun _ _ _ _ _ ↦ trivial, d⟩).callThen ht fun _ h ↦ ⟨h.1, h.2.1⟩⟩,
+    ⟨by decide, by decide, by decide⟩, nofun⟩
 
 /-- **C12.18: the premises of `ioStopSource` on the host and the library hold together**, those of both calls. -/
 theorem ioStopSource_outer : (∃ k kf ks ka ki, EprintOuter k kf ks ka ki) ∧ ∃ V k kn kd ko ki kc,
     Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k ∧ Placed ProverX64V3Clmul.Isa.ErrorError.code kn ∧
     Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd ∧ Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko ∧
-    Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki ∧ Placed ProverX64V3Clmul.Isa.OnceCall.code kc ∧ HrkLibc (againE (wrt 64)) 64 bumpW V := by
+    Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki ∧ Placed ProverX64V3Clmul.Isa.OnceCall.code kc ∧
+    ∀ r, Trace r → HrkCallsOn r (wrt 64) 64 bumpW V := by
   obtain ⟨V, hV⟩ := (StopRun.setupLibcS 64 64).keys
   obtain ⟨k, h1⟩ := setupCodeS.keys
   obtain ⟨kn, h2⟩ := setupCodeS.error
@@ -98,7 +103,7 @@ theorem ioStopSource_outer : (∃ k kf ks ka ki, EprintOuter k kf ks ka ki) ∧ 
   obtain ⟨ko, h4⟩ := setupCodeS.mount.openC
   obtain ⟨ki, h5⟩ := setupCodeS.mount.intr
   obtain ⟨kc, h6⟩ := setupCodeS.once
-  exact ⟨diagnosticReturnFrame_outer, V, k, kn, kd, ko, ki, kc, h1, h2, h3, h4, h5, h6, hV⟩
+  exact ⟨diagnosticReturnFrame_outer, V, k, kn, kd, ko, ki, kc, h1, h2, h3, h4, h5, h6, fun _ ht ↦ hV.calls.on ht⟩
 
 #guard_axioms diagnosticReturnFrame_outer
 #guard_axioms ioStopSource_outer
