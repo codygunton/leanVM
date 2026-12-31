@@ -618,9 +618,9 @@ RSP `8` modulo `16` (the System V ABI's entry).
 The table, the buffer, the source and the live rows are apart and off the stack; the tables and the stack
 arguments (`runLayersArgs`, not wrapping from the return address on, which the driver re-reads each layer and the
 closures through their captures) apart from the buffer, the only memory the call writes outside its stack. -/
-def RunLayersPre [Kraken.Labels] (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
+def RunLayersPre [Kraken.Labels] (rt : Runtime) (S : Nat) (a : RunLayersArgs) (m : MachineData) : Prop :=
   let rows := 2 ^ (a.N - a.outer)
-  m.df = false ∧ (rspOf m).toNat % 16 = 8 ∧
+  DataRule rt (fun p ↦ scratchRet m S p ∨ InRange a.bufPtr (8 * a.buf.length) p) m ∧ (rspOf m).toNat % 16 = 8 ∧
   StackOk m S ∧ TablesAt m S runLayersTables ∧ ApartTables a.bufPtr (8 * a.buf.length) runLayersTables ∧
   GotAt m S ((a.bufPtr, 8 * a.buf.length) :: (a.src.map fun s ↦ (s.1, 8 * s.2.length)).toList) ["memcpy"] ∧
   (∃ ev tb, NttAt m.dmem (reg m .rdi) ev tb a.N ∧
@@ -656,8 +656,8 @@ def RunLayersPost (S : Nat) (a : RunLayersArgs) (m m' : MachineData) : Prop :=
     Saved m m'
 
 /-- **`run_layers`'s contract.** -/
-def RunLayersSpec [Host] (S : Nat) : Prop :=
-  ∀ a, SpecOrStop (Kraken.label! runLayersLabel) (RunLayersPre S a) (RunLayersPost S a)
+def RunLayersSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ a, SpecOrStop (Kraken.label! runLayersLabel) (RunLayersPre rt S a) (RunLayersPost S a)
 
 /-! ## The codeword an encode keeps -/
 
@@ -1684,7 +1684,7 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) (commitAt oodAt : �
   /-- `standard` builds the table of `standard(dim)`. -/
   standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → StandardSpec rt F.standard
   /-- `run_layers` runs the layers of one sub-block. -/
-  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec F.runLayers
+  runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec rt F.runLayers
   /-- `transform` encodes a lane-major message and hands its rows to the sink. -/
   transform : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     TransformSpec rt F.transform F.sink cell tb F.scratchOff

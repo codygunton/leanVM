@@ -53,7 +53,7 @@ structure WholeParts (rt : Runtime) (S Ss : Nat) (cell tb : BitVec 64) (off k Sc
   lib : LoneLib rt tb
   drain : DrainSpecMachine rt Sg cell off
   drainRepl : DrainSpecMachine rt (replStack Sr) cell off
-  memcpy : MemcpySpec Sr
+  memcpy : MemcpySpec rt Sr
   tlmStack : tlmStack St + 624 ≤ S
   claimStack : Sg + 1384 ≤ S
   replRoom : rt.budget ≤ Sr

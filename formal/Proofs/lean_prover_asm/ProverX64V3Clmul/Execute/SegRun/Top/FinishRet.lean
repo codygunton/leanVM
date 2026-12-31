@@ -42,7 +42,7 @@ theorem AtFin.finish_to_ret [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Pred
     (hpE : NativeRustcX64.Placed Execute.SegmentsEventGrowOne.code kE)
     (hpR : NativeRustcX64.Placed ReserveCore.code kR) (hpF : NativeRustcX64.Placed FinishGrowCore.code kF)
     (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd)
-    (hres : ReserveAllocFor coreReserveSym 200 8 rt F.Sr) (hcpy : MemcpySpec F.Sm) (halloc : RustAllocSpec rt F.Sa)
+    (hres : ReserveAllocFor coreReserveSym 200 8 rt F.Sr) (hcpy : MemcpySpec rt F.Sm) (halloc : RustAllocSpec rt F.Sa)
     (hmalSd : MallocSpec rt F.Sd) (hreSd : ReallocSpec rt F.Sd)
     (htls : TlsGetAddrSpec rt F.Sap (F.tbs 0))
     (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec rt F.Sap)

@@ -907,7 +907,7 @@ theorem ps_not_stack (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLo
 sample's return to `cA` with `Sr + 8 ≤ S` bytes of stack. -/
 theorem rC15_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
-    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec Sr)
+    (hSr : Sr + 8 ≤ S) (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) (hmc : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (rC 15)
       (PR rt σ0 sc m0 sHat point sponge 15) g st (rtRel σ0.own)) :

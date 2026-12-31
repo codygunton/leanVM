@@ -52,7 +52,7 @@ RCX the alignment and R8 the size; the `RawVecInner`, the stack and the block pa
 def ReservePreFor [Kraken.Labels] (size align : Nat) (layoutArgs : Bool) (rt : Runtime) (S : Nat)
     (σ : RtState) (h : VecHdr) (m : MachineData) : Prop :=
   let a := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ RawVecAt m.dmem a h ∧ (reg m .rsi).toNat ≤ h.cap.toNat ∧
+  CallRule m ∧ RtPre rt S σ m ∧ RawVecAt m.dmem a h ∧ (reg m .rsi).toNat ≤ h.cap.toNat ∧
     BlocksLive σ m.dmem (h.block size) ∧
     (layoutArgs = true → (reg m .rcx).toNat = align ∧ (reg m .r8).toNat = size) ∧
     Disjoint ((a, 16) :: stackRegion m S :: h.block size) ∧ NotOwned σ [(a, 16)] ∧ GotApart a 16
@@ -105,7 +105,7 @@ called when the `Vec` is full), and the block below `2^63` bytes, as a `RawVec` 
 def GrowOnePreFor [Kraken.Labels] (size : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr)
     (m : MachineData) : Prop :=
   let a := reg m .rdi
-  m.df = false ∧ RtPre rt S σ m ∧ RawVecAt m.dmem a h ∧ size * h.cap.toNat < 2 ^ 63 ∧
+  CallRule m ∧ RtPre rt S σ m ∧ RawVecAt m.dmem a h ∧ size * h.cap.toNat < 2 ^ 63 ∧
     BlocksLive σ m.dmem (h.block size) ∧
     Disjoint ((a, 16) :: stackRegion m S :: h.block size) ∧ NotOwned σ [(a, 16)] ∧ GotApart a 16
 

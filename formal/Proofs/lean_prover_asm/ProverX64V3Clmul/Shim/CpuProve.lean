@@ -1593,7 +1593,7 @@ theorem afterExec_step_in {tc tr : MachineState → (MachineState → Prop) → 
 
 /-- **The call of `memcpy`** by the machine's steps. -/
 theorem afterExec_step {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed code k)
-    (hK : FromRuntime σ0 m0 K) (hmc : MemcpySpec Sc) (hS : Sc + frameSize ≤ S)
+    (hK : FromRuntime σ0 m0 K) (hmc : MemcpySpec rt Sc) (hS : Sc + frameSize ≤ S)
     (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP K B XR C rt σ0 m0 x program 384) g st (rtRel σ0.own)) :
@@ -2129,7 +2129,7 @@ pushes, the 968 bytes, the callees' return address). -/
 theorem cpu_prove_spec [Host] {Trace Block : Type} {k : Nat} (hp : Placed code k)
     {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
     {rt : Runtime} {S Sc : Nat} {x : Input} (hex : ExecuteWithSpec PR C XR rt Sc x)
-    (hpe : ProveExecutionSpec PR C XR rt Sc x) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc)
+    (hpe : ProveExecutionSpec PR C XR rt Sc x) (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc)
     (hS : Sc + 1024 ≤ S) : CpuProveSpec PR C rt S x := by
   intro σ0 program bl ρ _ m0 hpre
   have hρ : (reg m0 .r9).toNat = ρ := hpre.2.2.2.2.2.2.2.2.2.1

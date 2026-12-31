@@ -282,7 +282,7 @@ theorem md_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
 /-- **From `md1`**: `is_less(Y[b-1], X[a-1])`, the greater word written at the output (the merge's
 word `a + b - 1`); the next step (`md`), or, a run done, the scratch's rest copied (`mf`). -/
 theorem md1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
-    (hcpy : MemcpySpec (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpySpec rt (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) md1 (Pq rt σ S m0 md1 (PMd1 m0 sizes xs eager c sp)) g st (rtRel σ.own)) :
     Eventually (step1 Host.exe) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 sizes xs eager c sp)) g' st
@@ -481,7 +481,7 @@ theorem md1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt 
 
 /-- **The merge from the end runs to `mf`**: by induction on the words left. -/
 theorem md_run (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
-    (hcpy : MemcpySpec (S - 816)) :
+    (hcpy : MemcpySpec rt (S - 816)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, mdLeft g = n →
       At2 k m0 816 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 sizes xs eager c sp)) g st (rtRel σ.own) →
       Eventually (step1 Host.exe) (fun st =>

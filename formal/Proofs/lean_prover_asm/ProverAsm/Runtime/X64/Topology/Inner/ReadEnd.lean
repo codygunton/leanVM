@@ -41,7 +41,7 @@ structure Stk where
 /-- **What the proof takes**: its callees' contracts, and that their stacks are within the function's. -/
 structure Deps [Host] {rt : Runtime} (Rt : Retries rt) (S : Nat) (tb e : BitVec 64) (s : Stk) : Prop where
   /-- The C library's. -/
-  mem : MemcpySpec s.mem ∧ 560 + s.mem ≤ S
+  mem : MemcpySpec rt s.mem ∧ 560 + s.mem ≤ S
   /-- Proof: `Topology/Stat`. -/
   opn : OpenCSpec rt s.opn tb ∧ 560 + s.opn ≤ S
   /-- Proof: `Topology/Stat`. -/

@@ -217,7 +217,7 @@ theorem Ret.post (h : Ret rt S σ0 n ps w m0 st) (hpre : RowsPre rt S σ0 T pool
     exact hj.elim (hla.1 _ hb 0 hpos) (not_none_of_some ((hla.2.2 _ hb).1 0 hpos))
 
 /-- **`rows` of a codeword kept whole.** -/
-theorem rows_whole (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hSr : Sr + 608 ≤ S)
+theorem rows_whole (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0)
     (hmore : RowsMore S σ0 T pool wp sc N n ps m0) (h0 : UsizeAt m0.dmem (reg m0 .rdx) 0) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧

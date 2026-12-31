@@ -194,7 +194,7 @@ theorem cpu_prove_to_execution_run [CallShape] {cd So : Nat} (K : RunCode cd) {R
     (hsh : SharedCall callRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
     (hone : ExecuteOnceShared (readyVocab tb cell off σs ms) callRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
-    (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦
       AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st ∨
       (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' H',
@@ -238,7 +238,7 @@ theorem prove_to_execution_run {cd : Nat} (K : RunCode cd) {Trace Block : Type} 
         (sharedMem tb (withTables M m.dmem) t) b.S σ program bl m →
       ExecuteOnceShared (readyVocab tb cell off b.σ₀ b.m0) ProverAsm.Model.End.Repr.shimRepr Rel XR b.rt So x
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (sharedMem tb (withTables M m.dmem) t) p) σ m)
-    (hmc : MemcpySpec Sc) (hfree' : FreeSpec b.rt Sc) (hSo : So + 672 ≤ Sc)
+    (hmc : MemcpySpec b.rt Sc) (hfree' : FreeSpec b.rt Sc) (hSo : So + 672 ≤ Sc)
     (hS : Sc + 1024 ≤ b.S) :
     Eventually (step1 Host.exe) (fun st ↦ (∃ σ program bl m, StartProgram x program ∧
         CpuProvePreGot ProverAsm.Model.End.Repr.shimRepr b.rt b.S σ x program bl x.rho m ∧

@@ -24,12 +24,12 @@ public section
 variable [Host] {rt : Runtime} {tb cell : BitVec 64} {off : Nat}
 
 theorem loneLib_of_contracts (hk : BcmpSpecDf rt.budget) (h : Contracts rt rt.budget tb cell off) : LoneLib rt tb := by
-  have hm : MemSpecs rt.budget := .of_contracts h hk
+  have hm : MemSpecs rt rt.budget := .of_contracts h hk
   obtain ⟨-, -, -, -, -, -, h7, h8, h9, h10, h11, -, h13, h14, -, h16, -⟩ := h
   exact ⟨hm, h14, h13, h16, h10, h7, h8, h11, h9⟩
 
 theorem loneLib_hole {d0 : DataMem} (h : LoneLib rt tb) : LoneLib (holeRt rt d0) tb :=
-  ⟨h.mem, h.plt, tls_get_addr_hole h.tls, cxa_thread_atexit_hole h.cxa, posix_memalign_hole h.memalign, malloc_hole h.malloc, calloc_hole h.calloc,
+  ⟨h.mem.of_inv fun _ d ⟨σ0, e, h1, _⟩ ↦ ⟨σ0, d, h1, fun q hq ↦ ⟨by rw [e]; exact .inl hq, rfl⟩⟩, h.plt, tls_get_addr_hole h.tls, cxa_thread_atexit_hole h.cxa, posix_memalign_hole h.memalign, malloc_hole h.malloc, calloc_hole h.calloc,
     free_hole h.free, realloc_hole h.realloc⟩
 
 /-- **`LoneLib` at `rt` and at each runtime that owns the hole.** -/

@@ -37,7 +37,7 @@ variable [Host] {k ks ke km Sw kp cd S0 T : Nat} {σ : RtState} {x : ProverAsm.S
 
 /-- The premises at the call of `execute_once` that the run of `cpu::prove` reaches, for a program with no witness. -/
 private theorem onceMeets_of (P : CallPremises shimShape (wrt 1312) S0 Sw kp cd σ x program bl tb off H m0 Lw) (E : ExecPremises k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es)
-    (hmc : ∀ S, MemcpySpec S) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem Cells1216.bump0) (hT : TopologyAt T m0.dmem) (h3 : program.decoded.witness = [])
+    (hmc : ∀ S, MemcpySpec (wrt 1312) S) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem Cells1216.bump0) (hT : TopologyAt T m0.dmem) (h3 : program.decoded.witness = [])
     (h4 : program.decoded.mainFrame = 0) :
     ∃ (t : Nat → MachineState) (j : Nat) (c : ExecOnce.Call) (w : RunStart), Trace t ∧ (t 0).pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ¬ PoolUninit w.m0.dmem ∧
       ∀ kl, OnceMeets ((wrt 1312).withBudget 1312) 1312 tb (tb + addrOf workerIdDtpoffLabel) off kl x program c true w (t j) := by
@@ -69,7 +69,7 @@ private theorem onceMeets_of (P : CallPremises shimShape (wrt 1312) S0 Sw kp cd 
 
 /-- The premises at the call of the walk, from the built state in that call of `execute_once`. -/
 private theorem walkMeets_built (P : CallPremises shimShape (wrt 1312) S0 Sw kp cd σ x program bl tb off H m0 Lw) (E : ExecPremises k ks ke km Sw σ x program bl tb off S0 H m0 m1 y es)
-    (hmc : ∀ S, MemcpySpec S) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem Cells1216.bump0) (hT : TopologyAt T m0.dmem)
+    (hmc : ∀ S, MemcpySpec (wrt 1312) S) (hsp : (rspOf m0).toNat = 0x40000008) (hi : HeapInv σ m0.dmem Cells1216.bump0) (hT : TopologyAt T m0.dmem)
     (f1 : program.decoded.prog.length = 1) (f2 : program.decoded.hints = []) (f3 : program.decoded.witness = []) (f4 : program.decoded.mainFrame = 0) :
     ∃ (t : Nat → MachineState) (j : Nat) (c : SegRun.Top.Ctx), Trace t ∧ (t 0).pc = Host.addrOf (k + 1216) ∧ WalkMeets ((wrt 1312).withBudget 1312) 1312 c c.x0 .never (t j) := by
   obtain ⟨t0, j0, -, -, -, hpre, hheap, hrsp, hT'⟩ := ready_of P E hmc hsp hi hT

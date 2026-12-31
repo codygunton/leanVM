@@ -233,7 +233,7 @@ def ReserveLinesSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
 `__tls_get_addr` on the thread's block `tb` and its PLT entry, `register`, and `pcs`'s
 `do_reserve_and_handle` on `Vec<Line>`. -/
 def TlmCallees [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop :=
-  MemcpySpec S ∧ MemsetSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧
+  MemcpySpec rt S ∧ MemsetSpec rt S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧
     Runtime.Register.RegisterSpec rt S ∧ ReserveLinesSpec rt S
 
 /-- **The closure's contract**, with `S` bytes of stack for its callees, on the dispatcher's block of

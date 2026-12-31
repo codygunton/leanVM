@@ -30,7 +30,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
   {ps : List (BitVec 64)} {m0 : MachineData}
 
 /-- **A name's cuts end** at the return, a stop in `Stp`, or the next name's head. -/
-theorem name_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hSr : Sr + 80 ≤ S)
+theorem name_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : NamedPre rt S σ0 cs ps m0) (hsz : Wide Stp ∨ ∀ s ∈ cs, s.utf8ByteSize < 2 ^ 63) {i : Nat}
         {g : Nat → BitVec 64}
         {st : MachineState}
@@ -50,7 +50,7 @@ theorem name_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
   exact lc_step hp hpre hS hA4
 
 /-- **The loop ends** at the return or a stop in `Stp`. -/
-theorem loop_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hSr : Sr + 80 ≤ S)
+theorem loop_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : NamedPre rt S σ0 cs ps m0) (hsz : Wide Stp ∨ ∀ s ∈ cs, s.utf8ByteSize < 2 ^ 63) :
     ∀ n i (g : Nat → BitVec 64) (st : MachineState), cs.length - i = n →
       At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lh (PH rt σ0 m0 cs i) g st (rtRel σ0.own) →
@@ -67,7 +67,7 @@ theorem loop_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
 
 /-- **`named_spec` for each set `Stp` of stops that has the failed allocations.** -/
 theorem named_to (hp : Placed code k) (hlab : Kraken.label! namedLabel = Host.addrOf (k + 0))
-    (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) : NamedTo Stp rt Sr := by
+    (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) : NamedTo Stp rt Sr := by
   intro S σ0 cs ps hS hsz m0 hpre
   have hSr : Sr + 80 ≤ S := hS
   rw [hlab, Nat.add_zero]
@@ -79,7 +79,7 @@ theorem named_to (hp : Placed code k) (hlab : Kraken.label! namedLabel = Host.ad
 
 /-- **`named` meets `NamedSpec`**, the runtime's callees needing `Sr` bytes of stack. -/
 theorem named_spec (hp : Placed code k) (hlab : Kraken.label! namedLabel = Host.addrOf (k + 0))
-    (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) : NamedSpec rt Sr :=
+    (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) : NamedSpec rt Sr :=
   NamedTo.iff.mp (named_to hp hlab hmal hcpy)
 
 end

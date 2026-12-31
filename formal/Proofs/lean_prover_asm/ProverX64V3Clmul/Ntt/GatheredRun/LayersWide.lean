@@ -131,8 +131,8 @@ theorem nttAt_dim {d : DataMem} {p ev tb ev' tb' : BitVec 64} {D N : Nat} (h : N
   rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h1.1, Nat.mod_eq_of_lt h2.1] at e
 
 /-- **`RunLayersPre` holds of a call only if its last layer (R9) is the table's dimension.** -/
-theorem runLayersPre_dim [Kraken.Labels] {S D : Nat} {a : RunLayersArgs} {m : MachineData} {ev tb : BitVec 64}
-    (h : RunLayersPre S a m) (hN : NttAt m.dmem (reg m .rdi) ev tb D) : D = a.N := by
+theorem runLayersPre_dim [Kraken.Labels] {rt : Runtime} {S D : Nat} {a : RunLayersArgs} {m : MachineData} {ev tb : BitVec 64}
+    (h : RunLayersPre rt S a m) (hN : NttAt m.dmem (reg m .rdi) ev tb D) : D = a.N := by
   obtain ⟨-, -, -, -, -, -, ⟨_, _, h', -⟩, -⟩ := h
   exact nttAt_dim hN h'
 

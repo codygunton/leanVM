@@ -261,10 +261,10 @@ theorem _root_.ProverAsm.Runtime.CxaThreadAtexitSpec.toR (h : CxaThreadAtexitSpe
 theorem _root_.ProverAsm.Runtime.TlsGetAddrSpec.toR {tb : BitVec 64} (h : TlsGetAddrSpec rt S tb) :
     TlsGetAddrR Conf.all rt S tb := fun σ m hm ↦ h σ m hm.1
 
-theorem _root_.ProverAsm.Runtime.MemcpySpec.toCallR (h : MemcpySpec S) :
+theorem _root_.ProverAsm.Runtime.MemcpySpec.toCallR (h : MemcpySpec rt S) :
     MemcpyR Conf.all S := fun m hm ↦ h m ⟨hm.1, hm.2.1, hm.2.2.1⟩
 
-theorem _root_.ProverAsm.Runtime.MemsetSpec.toCallR (h : MemsetSpec S) :
+theorem _root_.ProverAsm.Runtime.MemsetSpec.toCallR (h : MemsetSpec rt S) :
     MemsetR Conf.all S := fun m hm ↦ h m ⟨hm.1, hm.2.1, hm.2.2.1⟩
 
 theorem _root_.ProverAsm.Runtime.X64.FinishGrow.FgSpecQ.toR {gs : List Label} {sym : Label} {size al : Nat}

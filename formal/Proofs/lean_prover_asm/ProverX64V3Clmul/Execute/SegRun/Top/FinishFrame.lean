@@ -45,7 +45,7 @@ structure MergeLib [Host] (rt : Runtime) (S : Nat) : Prop where
   alloc : RustAllocSpec rt S
   free : FreeSpec rt S
   bcmp : BcmpSpec S
-  memcpy : MemcpySpec S
+  memcpy : MemcpySpec rt S
   /-- `bcmp` with the direction flag: what the merge calls. With `DfKept` it follows from `bcmp`. -/
   bcmpDf : BcmpSpecDf S
   args : ArgsSpec rt (S - argsFrame)

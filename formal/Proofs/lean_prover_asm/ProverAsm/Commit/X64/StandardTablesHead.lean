@@ -112,7 +112,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 
 /-- **Row `i`'s head** (`b57`, `b58` and its `memset`, `b59`): the copy, every part empty, or part 0's set-up. -/
 theorem rowHead_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S)
-    (hms : MemsetSpec Sc) {st : MachineState} (h : RH k rt S σ0 dim m0 σ B P T i st) :
+    (hms : MemsetSpec rt Sc) {st : MachineState} (h : RH k rt S σ0 dim m0 σ B P T i st) :
     Eventually (step1 Host.exe) (fun s => D2 k rt S σ0 dim m0 σ B P T i s ∨ AtB60 k rt S σ0 dim m0 σ B P T i s) st := by
   have hl := c.dim_le
   have hlt := h.lt

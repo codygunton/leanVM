@@ -36,7 +36,7 @@ variable [Host] {k : Nat} {x : Ctx}
 
 /-- **A tile**: from the head at tile `x.t` to the closure's return, a stop, or the head at tile
 `x.t + 1`. -/
-theorem tile_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset : MemsetSpec x.S)
+theorem tile_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec rt x.S) (hset : MemsetSpec rt x.S)
     (hres : ReserveLinesSpec x.rt x.S)
     (hreg : Runtime.Register.RegisterSpec x.rt x.S)
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) {g : Nat → BitVec 64} {st : MachineState}
@@ -61,7 +61,7 @@ theorem tile_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset
 
 /-- **The tile loop**, by the tiles left: from the head at tile `t` to the closure's return or a
 stop. -/
-theorem tile_loop (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S) (hset : MemsetSpec x.S)
+theorem tile_loop {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec rt x.S) (hset : MemsetSpec rt x.S)
     (hres : ReserveLinesSpec x.rt x.S)
     (hreg : Runtime.Register.RegisterSpec x.rt x.S)
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) :

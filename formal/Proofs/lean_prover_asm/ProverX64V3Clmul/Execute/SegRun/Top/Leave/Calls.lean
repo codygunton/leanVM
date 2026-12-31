@@ -180,7 +180,7 @@ theorem t_free (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hso : Sofar c 
   simp only [List.mem_singleton, List.not_mem_nil, or_false]
   exact and_comm
 /-- **`memcpy` of a g-power table's 648 bytes** from `src` to `dst`, bytes the run writes. -/
-theorem t_copy (hcpy : MemcpySpec (c.S + WalkMem.walkFrame)) (hL : Layout c)
+theorem t_copy {rt : Runtime} (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame)) (hL : Layout c)
     (hso : Sofar c σ lv tb me.dmem) (D : TRun c σ X me ds σ' m)
     {st1 : MachineState} (A : AtCall c σ X me lv ds tb σ' st1.data)
     (hpc : st1.pc = Kraken.label! "memcpy") {dst src : BitVec 64} (hrdi : reg st1.data .rdi = dst)
