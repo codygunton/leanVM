@@ -364,7 +364,7 @@ theorem coldCx_fills_named_ends {Ep : MachineState → Prop} (hE : ∀ d, Prover
       b4 C.memcpy (tls_get_addr_hole C.tls) C.plt C.mem (drainSpec_hole C.drain) hK }, hcall⟩
 
 /-- **The contracts of the table fills**, with a pool and with none, for the prover's build. The setup of `POOL` ends in `Ep` only (`hE`). -/
-theorem coldCx_fills_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb off) (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCode) :
+theorem coldCx_fills_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb off) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCode) :
     (coldCxOf Ep rt S Si off n cd σ tb pool wp line prog img steps a m).Fills (S - 8) (Sr + 512) :=
   (coldCx_fills_named_ends hE C hfc).1
 
