@@ -65,6 +65,7 @@ structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (tb : Bit
     (m0 : MachineData) : Prop where
   c : Ctx rt S 496 σ0 tb take R (hd m0) m0
   len : 3 ≤ (reg m0 .rcx).toNat
+  lt : (reg m0 .rcx).toNat < 2 ^ 61
   nm : CallerBytes σ0 S m0 (reg m0 .rdx) (reg m0 .rcx).toNat
   off : OffB take (reg m0 .rdx) (reg m0 .rcx).toNat
   ap1 : Apart (reg m0 .rdi) 24 (reg m0 .rdx) (reg m0 .rcx).toNat
@@ -86,7 +87,7 @@ def Fin (p : BitVec 64) (n : Nat) (d0 d : DataMem) (P : BitVec 64) (e : Nat) : P
   (e ≤ n ∧ ∀ i < e, d.get? (P + BitVec.ofNat 64 i) = d0.get? (p + BitVec.ofNat 64 i)) ∨ e ≤ 1
 
 /-- What the function's run reaches: its return, or a stop. -/
-def Goal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : List Blk) (m0 : MachineData)
+def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (take : List Blk) (m0 : MachineData)
     (p : BitVec 64) (n : Nat) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' p' cap' n' q' cap2' n2',
     Eff rt S σ0 σ' (QuotaG m0) take (bufBlk p' cap' ++ bufBlk q' cap2') m0 st.data ∧

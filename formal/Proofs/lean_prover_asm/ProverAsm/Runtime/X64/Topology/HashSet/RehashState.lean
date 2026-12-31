@@ -1,6 +1,6 @@
 module
 
-public import ProverAsm.Runtime.X64.Topology.Stops
+public import ProverAsm.Runtime.X64.Topology.Big
 public import ProverAsm.Runtime.X64.Topology.HashSet.Arith
 public import ProverAsm.Runtime.X64.Topology.HashSet.Kit
 public import ProverAsm.Runtime.X64.Topology.HashSet.Model
@@ -84,7 +84,7 @@ structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List
   fill : Filled (b - 1) u l
 
 /-- What the function's run reaches: its return, or a stop. -/
-def Goal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (ctrl : BitVec 64) (t : SetTab) (m0 : MachineData)
+def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (ctrl : BitVec 64) (t : SetTab) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ SetRehashPost rt S σ0 ctrl t m0 st.data) ∨ TopoStop st
 
@@ -304,16 +304,27 @@ theorem walkB (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
   · exact h.fr.next (Ws := []) he.pre.1 hS (fun _ h ↦ nomatch h) hh.1 hs (b := 8) rfl hex
       (of_decide_eq_true (List.all_eq_true.mp hd lf hlf)) rfl
 
-/-- **The overflow's panic**: a stop. -/
+omit [Host] in
+/-- A full table of so many strings has a block of `2 ^ 61` bytes. -/
+theorem Ent.table_big [Kraken.Labels] (he : Ent rt S σ0 ctrl t m0) (h : 2 ^ 57 ≤ t.items + 1) :
+    ∃ b ∈ setBlk ctrl t, 2 ^ 61 ≤ b.2 := by
+  have h1 := RawTable.capOf_lt t.mask
+  rw [he.items_eq] at h
+  refine ⟨tabBlk (oldAt ctrl t) (t.mask + 1), ?_, by simp only; omega⟩
+  rw [he.blk (by omega)]
+  exact List.mem_singleton_self _
+
+/-- **The overflow's panic**: a stop, with a large block. -/
 theorem at94 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
     (h : Base rt S σ0 R ctrl t m0 σ L ex 8 st.data) (hex : aboveOk 8 128 ex pu = true)
-    (hpc : st.pc = Host.addrOf (k + 94)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+    (hw : ∃ b ∈ L, 2 ^ 61 ≤ b.2) (hpc : st.pc = Host.addrOf (k + 94)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
   refine walkB hp he hS h hex (Rs := []) (fun _ h ↦ nomatch h) rfl (j := 99) (d := 0) w94 hpc (by decide +kernel)
     trivial trivial (fun _ h ↦ nomatch h) trivial trivial (by decide +kernel) (by decide +kernel)
-    fun lf hlf st1 hh _ _ ↦ ?_
+    fun lf hlf st1 hh hB1 _ ↦ ?_
   rw [List.mem_singleton] at hlf
   subst hlf
-  exact .done _ (.inr ⟨"_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt", by simp [topoStops], hh.2.2.1⟩)
+  obtain ⟨_, h1, h2⟩ := hw
+  exact .done _ (.inr (.of_call .setSize hp hh.2.2 ((hB1.body.bigLive h1 h2).range hB1.body.at_)))
 
 /-- **A failed allocation**: a stop. -/
 theorem at402 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) (hS : 128 ≤ S)
@@ -324,7 +335,7 @@ theorem at402 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
     fun lf hlf st1 hh _ _ ↦ ?_
   rw [List.mem_singleton] at hlf
   subst hlf
-  exact .done _ (.inr ⟨"_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error", by simp [topoStops], hh.2.2.1⟩)
+  exact .done _ (.inr (.of_call .setTable hp hh.2.2 trivial))
 
 end
 
