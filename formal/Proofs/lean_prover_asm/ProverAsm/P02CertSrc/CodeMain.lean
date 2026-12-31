@@ -4,9 +4,10 @@ public import ProverAsm.P02CertSrc.LoadedNames
 import ProverAsm.Heavy
 
 /-!
-# HELD: the code of the file by main's own matcher
+# The code of the file by main's own matcher
 
-Index row 8 with row 10 (a). `verifyX64ElfBytes` tests each function: its range can be executed and not written, no relocation touches it, and
+The rule for the thread-local pair that the linker relaxed (the 12 bytes `CodeAt.pair`) is written here beside main's checker, which refuses these bytes; it changes no file of main.
+`verifyX64ElfBytes` tests each function: its range can be executed and not written, no relocation touches it, and
 `matchX64Program` accepts its bytes. `SecCode` is that test, on the whole function (`SecCode.isMain`), or, where the linker relaxed a thread-local access, on each
 stretch between the pairs, with the linker's 12 bytes at each pair. Nothing else decodes or compares an instruction.
 -/

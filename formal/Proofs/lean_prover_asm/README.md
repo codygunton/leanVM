@@ -273,3 +273,9 @@ the built imports of `scripts/p02cert/Lists.lean`, which prints the statement's 
 the literals stand for (`FileTab`): the layout, the stop entries, both images and the cut tables (`ProverAsm.P02Cert.Closed`), and the code of every function and of the linker's stub by main's
 `matchX64Program` (`ProverAsm.P02Cert.CodeAll`). `ProverAsm/P02CertSrc/` holds the hand-written lemmas of the code clause, among them `CodeMain.lean`, which accepts the linker's 12 bytes at a relaxed
 thread-local pair beside the old text. The certificate says nothing on whether the literals are the file that ships, or on a process.
+
+The end statement is `ProverAsm.P02Cert.End.linked_file`: from the premise that the bytes are the tree `S.C` it gives `ProverAsm.P02CertSrc.LinkedFileFacts` (the parser accepts the file, as the kernel
+proves from the literals; the layout; the stop entries; the cut tables by main's `verifyX64Elf`; both images; the code of every section). The docstring of `LinkedFileFacts` lists what it does not say.
+`SecCode.relaxed_refines` (`P02CertSrc/PairRefines.lean`) is main's `relaxed_refines` at each of the 67 thread-local places. The generator runs `scripts/p02cert/Lists.lean` and `ParseData.lean`
+(`lake env lean --run`), whose imports must be built first (`lake build ProverAsm.P02CertSrc.ParseFast ProverAsm.Contract.Prove.ImageListsAll ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
+ProverAsm.Runtime.X64.LinkedChecks`); `objdump`, `readelf` and Lean's parser only propose literals, and the kernel checks each one.

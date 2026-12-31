@@ -4,7 +4,7 @@ public import ProverAsm.Runtime.X64.LoadedLayout
 
 /-! # The sections that have an instruction -/
 
-namespace P02CertSrc
+namespace ProverAsm.P02CertSrc
 
 open NativeRustc.Binary.Elf64 NativeRustc.Binary.X64 NativeRustc.ElfWitness NativeRustcX64
 
@@ -18,4 +18,4 @@ def hasCode (s : FlatSec Instr ConstExpr) : Bool :=
 
 end
 
-end P02CertSrc
+end ProverAsm.P02CertSrc

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """gen.py [--check] [--elf FILE] [--out DIR]: the certificate of the linked prover as plain Lean text in the folder OUT; `--check` compares instead of writing.
 
-Python computes the literals: from the file (elf.py), `objdump`/`readelf` and the pinned assembly (../data.py), and the names in the statement's lists
-(the lists of the statement, which `Lists.lean` prints). No Lean code computes one, and nothing here has trust: the kernel tests each literal. Forms in the text:
+Python computes the literals: **`objdump`, `readelf` and Lean's own parser (`ParseData.lean`) only propose them; the kernel checks each against the file's tree and trusts none of these tools.** From the file (elf.py), `objdump`/`readelf` and the pinned assembly (../data.py), and the names in the statement's lists
+(the lists of the statement, which `Lists.lean` prints). Two Lean programs of this folder print what Lean computes (`Lists.lean`, `ParseData.lean`); nothing here has trust: the kernel tests each literal. Forms in the text:
 - a number is a raw literal `(nat_lit n)` and a constructor has its own name: `.node 5 …` with numerals takes twice the time;
 - a list of small numbers or of bytes is one hexadecimal number, `hexL` or `hexB` (HexList.lean);
 - a closed equation is `by kernel_rfl`, a test is `by decide +kernel`."""
@@ -117,7 +117,7 @@ ROWGROUPS=['T0','T1','X0','Y0 Y1 Y2 Y3','Y4_0 Y4_1','Y4_2 Y4_3','Y4_4','Y5','Y6'
 
 class Cert:
     def __init__(c,f,X,L):
-        c.f,c.X,c.L=f,X,L; c.mods=[]
+        c.f,c.X,c.L=f,X,L; c.mods=[]; c.rec={}
         c.adr={}
         for s in X.all:
             for n,(k,a) in zip(s.names,s.labels): c.adr.setdefault(n,a)
@@ -180,6 +180,7 @@ class Cert:
         c.images()
         c.stops()
         c.closed(bl_=c.bl,cuts=cuts,E=c.imgE)
+        c.parse_part()
         if ROW8: c.code_all()
     def last(c): return f'lastOk S A {c.end[0]} {c.end[1]} ('+' + ('.join(str(c.at[n][4]) for n,_ in c.bl)+')'*len(c.bl)
     def whole(c):
@@ -367,12 +368,15 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
             for y,(r,d0,m0,u0) in enumerate(gs):
                 G_=f'{f}G{j}_{y}'; m.d(G_,'List PieceW',ls(f'({x}, {w}, {e}, {ls(T)})' for x,w,e,T in r))
                 d1=d0+sum(x[0] for x in r); m1=m0+sum(x[1] for x in r)
-                m.eq(f'{f}P{j}_{y}',f'(groupM S.C.t {q} {n} {f}L lk {v} {G_} ({f}D{j}.drop {d0}) ({f}N{j}.drop {m0}) {u0}, groupP {G_} ({f}D{j}.drop {d0}),\n      groupPlain {G_} ({f}D{j}.drop {d0}) && groupFit {n} {d1} {m1} {r[-1][2]} {G_} {d0} {m0} {u0})',
-                  f'\n    (groupD {G_} ({f}D{j}.drop {d0}), groupL {f}L {G_} ({f}D{j}.drop {d0}), true)')
+                lhs=f'(groupM S.C.t {q} {n} {f}L lk {v} {G_} ({f}D{j}.drop {d0}) ({f}N{j}.drop {m0}) {u0}, groupP {G_} ({f}D{j}.drop {d0}),\n      groupPlain {G_} ({f}D{j}.drop {d0}) && groupFit {n} {d1} {m1} {r[-1][2]} {G_} {d0} {m0} {u0})'
+                rhs=f'\n    (groupD {G_} ({f}D{j}.drop {d0}), groupL {f}L {G_} ({f}D{j}.drop {d0}), true)'
+                m.eq(f'{f}P{j}_{y}',lhs,rhs)
+                if (j,y)==(0,0): c.rec[i]=dict(lhs=lhs,rhs=rhs,q=q,v=v,n=n,grp=G_,K=f'{f}K',L=f'{f}L')
                 hs.append((f'{f}P{j}_{y}',d0,m0,u0))
             T_=lambda d0,m0,u0:f'From S.C {q} {n} {f}L lk {v} {f}D{j} {f}N{j} {d0} {m0} {u0}'
             pf=f'  have h : {T_(d,mm,n)} := .last (by kernel_rfl)\n'+''.join(f'  have h : {T_(d0,m0,u0)} := h.all {h}\n' for h,d0,m0,u0 in reversed(hs))
             m.t.append(f'\ntheorem {f}F{j} : {T_(0,0,0)} := by\n{pf}  exact h\n'); expr.append((v-s.va,n,v,q))
+        c.rec[i].update(o=o,expr=expr,pairs=pairs,k=k,labs=labs,va=s.va,mod=m.name)
         J=len(st)-1; P=f'{f}D{J}'; Q=f'{f}N{J}'
         go=lambda j:f'({f}F{j}.code hf hk (off := {expr[j][0]}) hs (p := {o}) (by kernel_rfl) {f}T {f}E (by kernel_rfl) (by decide +kernel))'
         r=go(J)
@@ -403,8 +407,138 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         m.t.append('\n/-- **Each function of the layout is in the file** (`SecCode`: executable and not writable, no relocation, main\'s `matchX64Program` on each stretch between thread-local pairs). -/\n'
           +wrap(f'theorem code_fns {{f : File}} {{adr : Kraken.Label → Option Nat}} (hf : FileTab f S.C) (hk : ∀ l, adr l = lk (labelKey l)) : ∀ r ∈ fs, SecCode f adr (fnSec r) := by')
           +'\n  rw [fs_eq]\n  exact '+wrapt(p)+'\n\n#guard_axioms code_fns\n')
-        c.stub()
+        c.pairs(); c.stub(); c.controls(); c.end_mod()
         c.ngroups=len(groups)
+    def controls(c):
+        """Refusals: one changed byte of a function, of a pair, or one wrong address, and the layout's and the tables' own changes; each must be refused."""
+        X=c.X; fs=X.fs; E=lambda l:f'{l}'
+        two=[i for i,s in enumerate(fs) if any(x[0]=='J' for x in s.dirs)]
+        plain=[i for i,s in enumerate(fs) if i not in two and len(s.dirs)>20 and i in c.rec]
+        ip=min(plain,key=lambda i:len(fs[i].dirs)); iq=min([i for i in two if c.rec[i]['expr'][0][1]>=8],key=lambda i:len(fs[i].dirs)); rp,rq=c.rec[ip],c.rec[iq]
+        lab=rp['labs'][0]; kb=key(lab); ad=c.adr[lab]
+        mods=sorted({rp['mod'],rq['mod']})
+        m=c.add(Mod(G+'RefusedCode',[G+'File',G+'CodeLk','ProverAsm.P02CertSrc.CodeText','ProverAsm.P02CertSrc.Control']+mods+['ProverAsm.Heavy'],'Code','controls of the code: a changed byte of a function, of a pair, and a wrong address, each refused',' ProverAsm.P02CertSrc'))
+        flip=lambda t,p:t.replace('S.C.t',f'(flipByte S.C.t {N(p)})',1)
+        m.t.append(f'\n/-! Function {ip} (no thread-local pair): its first stretch, as accepted by `f{ip}P0_0`. -/\n')
+        m.t.append('\n/-- Its first byte changed. -/\n'+wrap(f'theorem function_byte : ¬ ({flip(rp["lhs"],rp["q"])} = {rp["rhs"]}) := by')+'\n  decide +kernel\n')
+        m.t.append(f'\n/-- The address of the first label that an instruction names, one too large: the table of labels of the function (the tests of the stretches read their addresses from it) is refused. -/\nnoncomputable abbrev lkBad : Nat → Option Nat := fun k ↦ if k = {N(kb)} then some {N(ad+1)} else lk k\n')
+        m.t.append(f'\ntheorem function_address_table : ({rp["K"]}.atK lkBad && {rp["K"]}.clean) = false := by\n  decide +kernel\n')
+        o,expr,k=rq['o'],rq['expr'],rq['k']; off,n=expr[0][0],expr[0][1]; w=expr[1][0]; pos=o+off+n
+        T=lambda t:f'(Nat.beq ({N(off)} + {N(n)} + {N(12)}) {N(w)} && Nat.ble {N(w)} {N(k)} && bytesK {t} {N(pos)} relaxedBytes)'
+        m.t.append(f'\n/-! Function {iq} (with thread-local pairs): the 12 bytes of its first pair. -/\n')
+        m.t.append('\n/-- The linker\'s 12 bytes are there. -/\n'+wrap(f'theorem pair_good : {T("S.C.t")} = true := by')+'\n  decide +kernel\n')
+        for nm,d,what in (('pair_byte',0,'the first byte'),('pair_zero',8,'one of the four zero bytes')):
+            m.t.append(f'\n/-- {what[0].upper()+what[1:]} of the 12 changed. -/\n'+wrap(f'theorem {nm} : {T(f"(flipByte S.C.t {N(pos+d)})")} = false := by')+'\n  decide +kernel\n')
+        m.t.append('\n/-- The first byte of the stretch before the pair changed: the stretch is refused. -/\n'+wrap(f'theorem stretch_byte : ¬ ({flip(rq["lhs"],rq["q"])} = {rq["rhs"]}) := by')+'\n  decide +kernel\n')
+        m.t.append('\n#guard_axioms function_byte\n#guard_axioms function_address_table\n#guard_axioms pair_good\n#guard_axioms pair_byte\n#guard_axioms pair_zero\n#guard_axioms stretch_byte\n')
+        # the layout, the tables and the images
+        c.rf=Mod(G+'Refused',[G+x for x in('File','Look','Tables','Objects','Rows','Trees','Links')]+[R+'TablesFast',R+'LinkedFast','ProverAsm.Witness.ImageSplit','ProverAsm.Contract.Prove.ImageListsAll','ProverAsm.P02CertSrc.Control'],'Refused','controls of the layout, the tables and the images: each changed literal is refused',' Wave.L ProverAsm.P02CertSrc')
+        c.add(c.rf); m=c.rf
+        t0=X.ts[0]; hx=t0.hex; bad=('%02x'%(int(hx[:2],16)^1))+hx[2:]
+        m.t.append('\n/-- The first cut table, its first byte changed. -/\n'+wrap(f'theorem table_byte : cutK S.C (({S(t0.names[0])}, {hexb(bad)}), {N(t0.va)}) = false := by')+'\n  decide +kernel\n')
+        e=c.L['P.tab'][0]; a=c.adr[e[0]]; hb=c.bytes(a,int(e[1])); bad=('%02x'%(int(hb[:2],16)^1))+hb[2:]
+        m.t.append('\n/-- The first table of Prove\'s image, its first byte changed. -/\n'+wrap(f'theorem image_byte : tableK S.C lk ({N(key(e[0]))}, {hexb(bad)}) = false := by')+'\n  decide +kernel\n')
+        i,i2,j,j2,d=c.at['Y8']
+        m.t.append('\n/-- The numbers of a block of objects, each address one too large. -/\n'+wrap('theorem row_address : rowsOk Y8 (RY8.map fun r ↦ { r with va := r.va + 1 }) = false := by')+'\n  decide +kernel\n')
+        m.t.append('\n/-- A block of sections, one place too far in the tree. -/\n'+wrap(f'theorem block_place : shardOk S A Y8 {N(i+1)} {N(i2+1)} {N(j)} {N(j2)} {N(d)} = false := by')+'\n  decide +kernel\n')
+        m.t.append('\n/-- The loaded segments twice: they overlap. -/\ntheorem segments_twice : relocsK ((S.ph ++ S.ph).filter fun p ↦ p.pType == PT_LOAD) S.C = false := by\n  decide +kernel\n')
+        m.t.append('\n#guard_axioms table_byte\n#guard_axioms image_byte\n#guard_axioms row_address\n#guard_axioms block_place\n#guard_axioms segments_twice\n')
+    def parse_part(c):
+        """The parser's part: what the bridge's parser reads of the file (`ParseData.lean`), as literals, and the kernel's test that the parser accepts the tree and returns them."""
+        rows={}
+        for l in c.parse_text.splitlines():
+            k,*xs=l.split(' '); rows.setdefault(k,[]).append([int(x) for x in xs])
+        u=lambda t,n:f'({t}.ofNat {N(n)})'
+        nl=lambda xs:' '.join(map(N,xs))
+        eh=rows['eh'][0]
+        EH=f'Ehdr.mk {u("UInt16",eh[0])} {u("UInt16",eh[1])} {u("UInt64",eh[2])} {nl(eh[3:])}'
+        PH=lambda p:f'Phdr.mk {u("UInt32",p[0])} {u("UInt32",p[1])} {nl(p[2:])}'
+        SH=lambda x:f'Shdr.mk {N(x[0])} "" {u("UInt32",x[1])} {u("UInt64",x[2])} {nl(x[3:])}'
+        RA=lambda r:f'Rela.mk {N(r[0])} {u("UInt32",r[1])} {u("UInt32",r[2])} {u("Int64",r[3])}'
+        sh=rows['sh']; i0=next(i for i,x in enumerate(sh) if x[1]==2); sec=sh[i0]
+        nD=rows['nd'][0][0]; ra=rows['ra']; off=rows['off'][0]
+        m=c.add(Mod(G+'ParseLit',[G+'File','ProverAsm.P02CertSrc.ParseFast'],'S','the parser\'s result on the file, as literals',' ProverAsm.Runtime.X64.ParseFast'))
+        m.d('W','Wit',f'Wit.mk ({EH}) {ls("("+PH(p)+")" for p in rows["ph"])} {ls("("+SH(x)+")" for x in sh[:i0])} ({SH(sec)}) {ls("("+SH(x)+")" for x in sh[i0+1:])} ({SH(sh[eh[9]])}) ({SH(sh[sec[6]])}) '
+          f'{ls("("+u("UInt64",a)+", "+u("UInt64",b)+")" for a,b in rows["es"])} {ls(f"DSym.mk {N(k)} {N(x)}" for k,x in rows["ds"])} {N(off[0])} {N(off[1])} {N(off[2])} '
+          f'{ls("("+RA(r)+")" for r in ra[:nD])} {N(off[3])} {ls("("+RA(r)+")" for r in ra[nD:])} {N(off[4])}')
+        ktree(m,'M',layout.tree([(k,v) for k,v in rows['sy']]))
+        m.d('N','Names',f'Names.mk M {ls(f"Imp.mk {nl(x)}" for x in rows["im"])} {N(rows["tls"][0][0])} {N(rows["tls"][0][1])}')
+        cnt=sec[5]//24; ch=340; ps=[(min(ch,cnt-a),a) for a in range(0,cnt,ch)]
+        T='symT C.t C.n W.sec.shOffset W.sym.shOffset W.sym.shSize N.M'
+        names=[]
+        for k,(n,a) in enumerate(ps):
+            mm=c.add(Mod(G+f'ParseSym{k}',[G+'ParseLit','ProverAsm.Heavy'],'S','the symbols of the file, a piece of the table',' ProverAsm.Runtime.X64.ParseFast')); mm.test(f'pSym{k}',f'{T} {n} {a}'); names.append(f'pSym{k}')
+        mm=c.add(Mod(G+'ParseRest',[G+'ParseLit','ProverAsm.Heavy'],'S','the headers, the dynamic symbols, the relocations, the walk of the dynamic section, the frame and the imports',' ProverAsm.Runtime.X64.ParseFast'))
+        mm.test('pHead','headOk C.t C.n W')
+        mm.test('pDsym','dynT C.t C.n W.oY W.sO W.sS W.D 0'); mm.test('pRelD','relT C.t W.oD W.rD 0'); mm.test('pRelP','relT C.t W.oP W.rP 0')
+        mm.t.append('\n'+wrap('theorem pDyn : ∀ ds rD rP, dynW (win C.t C.n) (relO (win C.t C.n) W.oD W.rD.length W.oP W.rP.length rD rP) (symO (win C.t C.n) W.oY W.sO W.sS W.D.length ds) W.eh W.ph (named (win C.t C.n) W.raw W.str) = .ok (ds, rD ++ rP) :=')+'\n  fun _ _ _ ↦ rfl\n')
+        mm.test('pTab','tabOk C N W'); mm.eq('pFrame','frameP W.ph','C.frm'); mm.eq('pList','C.rels.list','W.rD ++ W.rP'); mm.eq('pImps','impsK (W.rD ++ W.rP) W.D','N.imps')
+        mm.eq('pCnt',f'{cnt}','W.cnt')
+        j=f'h{len(ps)-1}'
+        e=f'{names[-1]}'
+        for k in reversed(range(len(ps)-1)):
+            a=ps[k][0]; b=cnt-ps[k][1]-a; e=f'(symT_append (a := {a}) (b := {b}) (i := {ps[k][1]}) {names[k]} {e})'
+        mc=c.add(Mod(G+'Parse',[G+'ParseRest']+[G+f'ParseSym{k}' for k in range(len(ps))],'S','**the parser accepts the file and returns the literals**',' ProverAsm.Runtime.X64.ParseFast'))
+        mc.t.append('\n/-- The symbols, in one theorem. -/\n'+wrap(f'theorem pSym : {T} W.cnt 0 = true := by')+'\n  rw [← pCnt]\n  exact '+wrapt(e)+'\n')
+        mc.t.append('\n/-- The program headers of the layout\'s file lemma are the parser\'s. -/\ntheorem ph_eq : ph = W.ph := by\n  kernel_rfl\n')
+        mc.t.append('\n/-- **The bridge\'s parser accepts the file that the tree stands for, and the literals `S.C`, `W`, `N` stand for its result.** The file is the tree\'s bytes: that the tree is `wave0.elf` is the generator\'s check, not a theorem. -/\n'
+          +wrap('theorem whole : ∃ f, NativeRustc.Binary.Elf64.parse (ProverAsm.Runtime.X64.img C.t C.n) = .ok f ∧ NameTab f C N ∧ f.phdrs = W.ph ∧ f.ehdr = W.eh :=')+'\n  parse_fast W pHead pSym pDsym pRelD pRelP pDyn pTab pFrame pList pImps\n\n#guard_axioms whole\n')
+    def end_mod(c):
+        """The end statement: `LinkedFileFacts` for the bytes of the tree, from the parser's part and the certificate's."""
+        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
+        m.t.append('''
+/-- **The linked file, by the kernel.** For the bytes `bs` of the tree `S.C` (the premise `hb`): the bridge\'s parser accepts them (the parser\'s part, proved from the literals), and the layout, the
+stop entries, the cut tables, the objects of both images and the code of every section are as `LinkedFileFacts` says.
+
+**`hb` is a premise.** That the tree is the linked test file `wave0.elf` is the generator\'s check of its sha256, not a theorem; and that this file is the one that ships is not said.
+`objdump`, `readelf` and Lean\'s own parser only propose literals; the kernel checks each of them against the tree. The library\'s addresses and what the library\'s functions do are not in this
+statement (see `ProverAsm.P02Cert.End` in the README). -/
+theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) : LinkedFileFacts bs fs ts Xs := by
+  subst hb
+  obtain ⟨f, hf, hN, hp, he⟩ := S.whole
+  have hT := hN.toFileTab
+  have hph : f.phdrs = S.ph := hp.trans S.ph_eq.symm
+  have hmach : f.ehdr.eMachine = EM_X86_64 := by
+    rw [he]
+    decide +kernel
+  have hstack : f.hasNonExecStack = true := by
+    unfold File.hasNonExecStack
+    rw [hp]
+    decide +kernel
+  have uniq : ∀ g, NativeRustc.Binary.Elf64.parse (ProverAsm.Runtime.X64.img S.C.t S.C.n) = .ok g → g = f :=
+    fun g hg ↦ Except.ok.inj (hg.symm.trans hf)
+  have hfile := Cert.file hT hph
+  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, Cert.layout, Cert.stops, hfile.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_⟩
+  · obtain rfl := uniq g hg
+    exact ⟨hN.dyn, hN.now, hN.loader⟩
+  · obtain rfl := uniq g hg
+    exact ⟨hfile.1, hfile.2.1⟩
+  · obtain rfl := uniq g hg
+    exact Code.code_all hT fun l ↦ Cert.address l
+
+#guard_axioms linked_file
+''')
+    def pairs(c):
+        """The thread-local pairs of the layout: 67 in the functions, none elsewhere, and each `leaq` has its `call` beside it (`pairsWhole`)."""
+        n=sum(1 for s in c.X.fs for x in s.dirs if x[0]=='J')
+        m=c.add(Mod(G+'Pairs',[G+'Code',G+'Objects',G+'Tables','ProverAsm.Runtime.X64.TlsPairCheck','ProverAsm.Heavy'],'Code','the thread-local pairs of the layout',' Wave.L ProverAsm.Runtime.TlsPair'))
+        m.t.append(f'''
+/-- **{n} places**: the functions have {n} `leaq S@TLSLD(%rip), %rdi`. -/
+theorem pairs_count : (fs.map fun r ↦ (r.1.2.filter isTlsLea).length).sum = {n} := by
+  decide +kernel
+
+/-- No other section has one. -/
+theorem pairs_only_in_functions : (ts.map tabSec ++ Xs).all (fun s ↦ s.prog.all fun d ↦ !isTlsLea d) = true := by
+  decide +kernel
+
+/-- In each function, each half of a pair has the other beside it, so no label is between them (`pairsWhole_no_label`). -/
+theorem pairs_whole : fs.all (fun r ↦ pairsWhole r.1.2) = true := by
+  decide +kernel
+
+#guard_axioms pairs_count
+#guard_axioms pairs_only_in_functions
+#guard_axioms pairs_whole
+''')
     def stub(c):
         """The linker's stub `__tls_get_addr@PLT` (`jmp *__tls_get_addr@GOTPCREL(%rip)`) is a function of one instruction for the code clause."""
         from types import SimpleNamespace as NS
@@ -415,7 +549,7 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         c.fcode(m,'Stub',st)
         m.ab('stubSec','FlatSec Instr ConstExpr',sec(p))
         m.t.append('\n/-- The stub is the function `fStubx`. -/\ntheorem stub_eq : fnSec fStubx = stubSec := by\n  kernel_rfl\n')
-        m=c.add(Mod(G+'CodeAll',[G+'CodeFns',G+'CodeStub',G+'Objects',G+'Tables','ProverAsm.P02CertSrc.HasCode','ProverAsm.Heavy'],'Code','**the code of every section of the layout that has code**',' Wave.L P02CertSrc'))
+        m=c.add(Mod(G+'CodeAll',[G+'CodeFns',G+'CodeStub',G+'Objects',G+'Tables','ProverAsm.P02CertSrc.HasCode','ProverAsm.Heavy'],'Code','**the code of every section of the layout that has code**',' Wave.L ProverAsm.P02CertSrc'))
         m.t.append('''
 /-- The only section with code that is no function is the stub. -/
 theorem code_other : (ts.map tabSec ++ Xs).filter hasCode = [stubSec] := by
@@ -459,16 +593,16 @@ def pinned(elfp,asm,repo):
     want={l.split()[1]:l.split()[0] for l in open(repo+'/formal/Bridge/rustc_prover/SHA256SUMS') if l.strip()}['shim/asm/prover-x86v3clmul.s']
     if sha(rd(asm))!=want: raise SystemExit('gen.py: the assembly is not the pinned one (rustc_prover/pin.sh writes it)')
 
-def lean_lists(pkg):
-    """The lists of the statement, printed by `Lists.lean` (its imports must be built): `@KEY ENTRY` lines."""
-    r=subprocess.run(['lake','env','lean','--run',H+'/Lists.lean'],cwd=pkg,capture_output=True,text=True)
-    if r.returncode: raise SystemExit('gen.py: Lists.lean failed:\n'+r.stdout+r.stderr)
+def lean_run(name,pkg,*args):
+    """What a Lean program of this folder prints (its imports must be built)."""
+    r=subprocess.run(['lake','env','lean','--run',H+'/'+name,*args],cwd=pkg,capture_output=True,text=True)
+    if r.returncode: raise SystemExit(f'gen.py: {name} failed:\n'+r.stdout+r.stderr)
     return r.stdout
 
 def make(elfp,asm,repo,pkg):
     pinned(elfp,asm,repo)
-    lines,un,facts=data.lines(elfp,asm,repo); L=layout.lists(lean_lists(pkg)); f=elf.File(open(elfp,'rb').read())
-    X=layout.Layout(*layout.sections(lines,un,L,repo,asm),L); c=Cert(f,X,L); c.names=layout.re.findall(r'"([^"]+)"',layout.re.search(r'def stopEntries.*?\]\n',open(repo+'/formal/Bridge/ProverAsm/Statement/Runtime/Basic.lean').read(),layout.re.S)[0]); c.all(); return c
+    lines,un,facts=data.lines(elfp,asm,repo); L=layout.lists(lean_run('Lists.lean',pkg)); f=elf.File(open(elfp,'rb').read())
+    X=layout.Layout(*layout.sections(lines,un,L,repo,asm),L); c=Cert(f,X,L); c.parse_text=lean_run('ParseData.lean',pkg,elfp); c.names=layout.re.findall(r'"([^"]+)"',layout.re.search(r'def stopEntries.*?\]\n',open(repo+'/formal/Bridge/ProverAsm/Statement/Runtime/Basic.lean').read(),layout.re.S)[0]); c.all(); return c
 
 if __name__=='__main__':
     import argparse
