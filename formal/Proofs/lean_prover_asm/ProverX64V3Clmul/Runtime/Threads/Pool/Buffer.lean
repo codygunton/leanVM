@@ -47,14 +47,14 @@ noncomputable def wordEnts (p : BitVec 64) (b : List (List Ent)) : List Ent :=
 
 open Classical in
 /-- **The buffer clause** of the pool at `p` with the threads below `T`. -/
-structure BufC (phaseW : MachineState → WPhase) (T : Nat) (p : BitVec 64) (S : Sys MachineState DataMem Ent) :
+structure BufC (J : Nat → Prop) (T : Nat) (p : BitVec 64) (S : Sys MachineState DataMem Ent) :
     Prop where
   workers : ∀ j, j ≠ 0 → ∀ g ∈ S.buf j, ∀ e ∈ g, ¬ OnWords p e
   one : ∀ g ∈ S.buf 0, (g.filter fun e ↦ decide (OnWords p e)).length ≤ 1
   shape : wordEnts p (S.buf 0) = [] ∨
     (∃ e, wordEnts p (S.buf 0) = [e] ∧ IsZ (entryAt p) e ∧ (wordsAt S.mem p).exited = 0) ∨
     ∃ e₁ e₂, wordEnts p (S.buf 0) = [e₁, e₂] ∧ IsZ (exitedAt p) e₁ ∧ IsZ (entryAt p) e₂
-  quiet : wordEnts p (S.buf 0) ≠ [] → Closed (wordsAt S.mem p).entry ∧ joinedAny phaseW T S = 0
+  quiet : wordEnts p (S.buf 0) ≠ [] → Closed (wordsAt S.mem p).entry ∧ joinedAny J T = 0
 
 /-! ## Bytes -/
 
@@ -201,8 +201,8 @@ theorem isZ_on {p : BitVec 64} {e : Ent} (h : IsZ (exitedAt p) e ∨ IsZ (entryA
 
 open Classical in
 /-- The words' entries of a thread 0 buffer in the clause are plain stores of `0`. -/
-theorem wordEnts_isZ {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64} {S : Sys MachineState DataMem Ent}
-    (hc : BufC phaseW T p S) {e : Ent} (he : e ∈ wordEnts p (S.buf 0)) : IsZ (exitedAt p) e ∨ IsZ (entryAt p) e := by
+theorem wordEnts_isZ {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S : Sys MachineState DataMem Ent}
+    (hc : BufC J T p S) {e : Ent} (he : e ∈ wordEnts p (S.buf 0)) : IsZ (exitedAt p) e ∨ IsZ (entryAt p) e := by
   rcases hc.shape with h | ⟨e', h, hz, -⟩ | ⟨e₁, e₂, h, h₁, h₂⟩ <;> rw [h] at he
   · cases he
   · rw [List.mem_singleton.1 he]; exact .inr hz
@@ -221,12 +221,10 @@ variable [Host] {lib : Int64 → Prop} {Call : LibCalls}
 
 open Classical in
 /-- **Every flush keeps the buffer clause and the settled pool.** -/
-theorem bufC_flush {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent}
-    {j : Nat} (hc : BufC phaseW T p S) (hs : Settled phaseW T p S) (h : Flush (arch lib Call Spawn) j S S') :
-    BufC phaseW T p S' ∧ Settled phaseW T p S' := by
-  obtain ⟨hthr, hoth, hsub, hcase⟩ := flush_split h
-  have hjn : ∀ i, IsJoined phaseW S' i ↔ IsJoined phaseW S i := fun i ↦ by unfold IsJoined; rw [hthr]
-  have hja : joinedAny phaseW T S' = joinedAny phaseW T S := joinedAny_same hjn
+theorem bufC_flush {J : Nat → Prop} {T : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent}
+    {j : Nat} (hc : BufC J T p S) (hs : Settled J T p S) (h : Flush (arch lib Call Spawn) j S S') :
+    BufC J T p S' ∧ Settled J T p S' := by
+  obtain ⟨-, hoth, hsub, hcase⟩ := flush_split h
   -- the groups of a buffer after are parts of groups before
   have hmem : ∀ j' e, (∃ g ∈ S'.buf j', e ∈ g) → ∃ g ∈ S.buf j', e ∈ g := fun j' e ⟨g', hg', he⟩ ↦ by
     by_cases hj : j' = j
@@ -243,10 +241,10 @@ theorem bufC_flush {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64} 
     exact hc.workers j' hj' g₀ hg₀ e he₀
   -- the words as they were, and the entries on them
   have keep : (wordsAt S'.mem p).entry = (wordsAt S.mem p).entry → (wordsAt S'.mem p).exited = (wordsAt S.mem p).exited →
-      wordEnts p (S'.buf 0) = wordEnts p (S.buf 0) → BufC phaseW T p S' ∧ Settled phaseW T p S' := fun he hx hw ↦ by
-    refine ⟨⟨hwk, hone, ?_, ?_⟩, settled_same hs hjn he hx⟩
+      wordEnts p (S'.buf 0) = wordEnts p (S.buf 0) → BufC J T p S' ∧ Settled J T p S' := fun he hx hw ↦ by
+    refine ⟨⟨hwk, hone, ?_, ?_⟩, settled_same hs (fun _ _ ↦ Iff.rfl) he hx⟩
     · rw [hw, hx]; exact hc.shape
-    · rw [hw, he, hja]; exact hc.quiet
+    · rw [hw, he]; exact hc.quiet
   rcases hcase with ⟨hm, hfl⟩ | ⟨A, e, B, hb, hb', hm, hA⟩
   · refine keep (by simp [wordsAt, hm]) (by simp [wordsAt, hm]) ?_
     by_cases hj : j = 0
@@ -295,7 +293,7 @@ theorem bufC_flush {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64} 
       show wordOf S'.mem _ 8 = 0
       rw [hm, apply_off fun x hx ↦ entry_not_exited' (hz'.bytes x hx).1]
       exact hx
-    refine ⟨⟨hwk, hone, .inl (by rw [hw', hB]), fun h ↦ absurd (by rw [hw', hB]) h⟩, settled_zero hent hex (hja.trans hq)⟩
+    refine ⟨⟨hwk, hone, .inl (by rw [hw', hB]), fun h ↦ absurd (by rw [hw', hB]) h⟩, settled_zero hent hex hq⟩
   · -- the store of `0` to `exited` lands while the entry word is closed and no worker is joined
     rw [hw, List.cons.injEq] at h2
     obtain ⟨rfl, hB⟩ := h2
@@ -304,8 +302,8 @@ theorem bufC_flush {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64} 
       show wordOf S'.mem _ 8 = _
       rw [hm]; exact apply_off (fun x hx ↦ exited_not_entry (hz₁.bytes x hx).1) _
     have hex : (wordsAt S'.mem p).exited = 0 := by show wordOf S'.mem _ 8 = 0; rw [hm]; exact apply_zero hz₁ _
-    refine ⟨⟨hwk, hone, .inr (.inl ⟨e₂, by rw [hw', hB], hz₂, hex⟩), fun _ ↦ ⟨hent ▸ hcl, hja.trans hq⟩⟩,
-      .inr ⟨hent ▸ hcl, hja.trans hq⟩⟩
+    refine ⟨⟨hwk, hone, .inr (.inl ⟨e₂, by rw [hw', hB], hz₂, hex⟩), fun _ ↦ ⟨hent ▸ hcl, hq⟩⟩,
+      .inr ⟨hent ▸ hcl, hq⟩⟩
 
 end
 
