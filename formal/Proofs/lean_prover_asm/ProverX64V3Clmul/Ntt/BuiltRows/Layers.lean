@@ -701,6 +701,15 @@ theorem layers_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (ht : γ.tok 
       show (rspOf s1.data).toNat + 56 ≤ 2 ^ 64
       rw [a3, e]
       omega
+  -- the call's entry has `RunLayersPre`'s clauses on the GOT slot: the task's source holds no byte of a GOT slot
+  have _hG : ProverX64V3Clmul.Ntt.GatheredRun.LayersGot (D.rt.budget + N0) (layArgs x i line.1 xs) s1.data :=
+    (hcall hsh.dimPos).layersGot fun s hs q hq hq' => by
+      have hs' : some (x.srcAt i, x.ys i) = some s := hs
+      obtain rfl := Option.some.inj hs'
+      have hq'' : InRange (x.srcAt i) (8 * (x.ys i).length) q := hq'
+      rw [hyl] at hq''
+      exact C.at_.rsGot q ⟨_, hsrcR, hq''⟩ "memcpy" hgm (q - gotAddr "memcpy").toNat hq
+        (by rw [BarFix.at_off]; exact BarFix.self q)
   have R := C.at_.layers x.dim x.ev x.tb (layArgs x i line.1 xs) D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s1.data
     (hcall hsh.dimPos) (fun q hq => ?_) fun q hq => ?_
   · have es : (⟨s1.data, Kraken.label! runLayersLabel⟩ : MachineState) = s1 := by

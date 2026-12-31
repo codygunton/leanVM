@@ -279,6 +279,7 @@ theorem Call.LateM.ip_in {σ : RtState} {ls : Nat → BitVec 64 × Nat} {d : Dat
 /-- **The deep pass's site**, for each dispatch `D` of its job and each form `P` of the sink's code:
 
 - `hb`, `hd`: the bytes that the claims read, at `transform`'s entry and for the dispatch;
+- `hg`: the job's regions hold no byte of a GOT slot (`Call.ip_rsGot`);
 - `hin`, `he`, `hr`, `hH`: the dispatch's memory has the inputs and the job's heap of the entry, the job's words in the
   frame, and the window's rows before the deep layers. -/
 theorem Call.ip_at (hp : Pre c)
@@ -297,7 +298,7 @@ theorem Call.ip_at (hp : Pre c)
     (hPJ : P.J = c.J) (hPH : P.H = c.H) (hPf : P.first = c.a.firstRow) (hPk : P.k = c.a.blockLog c.T)
     (hPb : P.blk = c.blk) (h1 : Ss + 160 ≤ D.S) (h2 : c.rt.budget + 288 ≤ D.S) (h3 : c.rt.budget + N0 + 208 ≤ D.S)
     (hroom : ∀ w < D.T, D.S ≤ (D.stk w).toNat ∧ (D.stk w).toNat + 8 ≤ 2 ^ 64) (hbad : ∀ q, D.Stacks q → ¬ Bad q)
-    (hb : ∀ q, (c.ipArgs ev tb).R q → c.IpByte q)
+    (hb : ∀ q, (c.ipArgs ev tb).R q → c.IpByte q) (hg : ∀ q, InRegions (c.ipArgs ev tb).rs q → GotApart q 1)
     (hd : ∀ q, (c.ipArgs ev tb).R q → ¬ D.Local q ∧ (D.mem.get? q).isSome ∧ ¬ LocalJob.S0 D q ∧ ¬ D.Barred q ∧
       ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q)
     (hin : ∀ q, InRegions (c.ipIn ev tb) q → D.mem.get? q = c.m0.dmem.get? q) (he : c.DeepEnv D.mem)
@@ -377,7 +378,8 @@ theorem Call.ip_at (hp : Pre c)
       bad := hbad
       got := fun q hq => by
         rw [hPJ] at hq
-        exact job_got hP hq }
+        exact job_got hP hq
+      rsGot := hg }
 
 end
 

@@ -303,23 +303,13 @@ theorem _root_.ProverAsm.Contract.Prove.ReturnKept.state {t' : Option GPowHdr} (
 
 end
 
-/-- **A call after an error return.** `I` to `hMx`: the first call is legal (it can be a later one itself). `st` is a state that its run reaches, without `cpu::prove`'s call before it
-(`RunsBy`), which says nothing where the arguments fail `ArgsOk`. It is one of three:
-
-- `cpu::prove`'s call, with its facts (`CallsCpuProve`);
-- `AllocAbort`: a failed allocation of `start`, no capacity overflow. Prove's own code allocates nothing before `cpu::prove`'s call;
-- the return, with an error of the input. The runtime is at `σ` (`RtAt`), owns only what it owned at the call or what was unmapped there, and the process is in `KeptState`.
-  Each block that was live at the call is live, and one that holds a byte of the call's own objects has no kept byte, so the caller may free it (`CallerKeeps.free`). Each other live block,
-  such as a buffer of `TABLES` that this call built, was the runtime's or unmapped at the call: it is off the caller's stack and its other memory.
-  After the caller's own steps (`CallerKeeps`) **each new call `b'` of this thread is legal**, with the premises
-  `ExecOnlyAt` and `hMx` of `prove_published`, if the caller gives its own part: Prove's code at `b'.k`, `CallerInput`, and its objects off the bytes that the process keeps and off the
-  executor's read-only objects. No other premise is on the state. -/
-theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw So : Nat} {t : Option GPowHdr} {Block : Type}
+/-- **`prove_after_error`, where `start` may also stop in `E'`**. `hstart` is asked at each state that `AtStart` allows for this call. -/
+theorem prove_after_error_or [Host] {E' : MachineState → Prop} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw So : Nat} {t : Option GPowHdr} {Block : Type}
     {C₀ : Callees (EntryTypes RunTrace Block)} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (I : LegalCall b x R tb cell off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R) :
+    (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R) :
     Eventually (step1 Host.exe) (fun st ↦ RunsBy Host.exe (CallsCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st ∧
-      (CallsCpuProve b tb cell off (callMem tb M t) x st ∨ AllocAbort st ∨ (ReturnK C₀ b tb x st ∧
+      (CallsCpuProve b tb cell off (callMem tb M t) x st ∨ (AllocAbort st ∨ E' st) ∨ (ReturnK C₀ b tb x st ∧
       ∃ σ t', RtAt b.rt σ st.data.dmem ∧ (∀ q, σ.own q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone) ∧ KeptState σ tb off (withTables M st.data.dmem) t' st.data ∧
         (∀ c ∈ b.σ₀.live, c ∈ σ.live ∧ ((∃ q, InRange c.1 c.2 q ∧ CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 q) →
           ∀ q, InRange c.1 c.2 q → ¬ KeptByte σ tb (withTables M st.data.dmem) t' q ∧ ¬ InRegions execOnly.readOnly q)) ∧
@@ -354,6 +344,36 @@ theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.
   obtain ⟨t'', hK', hs⟩ := hK.keep hk.live hk.got k
   exact ⟨t'', I.later hK' hp' (C.toProve (hrt ▸ k.rt) k.hole) fun q hq hx ↦ (hobj q hq).1 (hs q hx), hK'.execOnlyAt hxo fun q hq ↦ (hobj q (hq.imp_left And.left)).2, hK'.mem_off⟩
 
+/-- **A call after an error return.** `I` to `hMx`: the first call is legal (it can be a later one itself). `st` is a state that a run from its entry reaches without `cpu::prove`'s call before it
+(`RunsBy`), which says nothing where the arguments fail `ArgsOk`. It is one of three:
+
+- `cpu::prove`'s call, with its facts (`CallsCpuProve`);
+- `AllocAbort`: a failed allocation of `start`, no capacity overflow. Prove's own code allocates nothing before `cpu::prove`'s call;
+- the return, with an error of the input. The runtime is at `σ` (`RtAt`), owns only what it owned at the call or what was unmapped there, and the process is in `KeptState`.
+  Each block that was live at the call is live, and one that holds a byte of the call's own objects has no kept byte, so the caller may free it (`CallerKeeps.free`). Each other live block,
+  such as a buffer of `TABLES` that this call built, was the runtime's or unmapped at the call: it is off the caller's stack and its other memory.
+  After the caller's own steps (`CallerKeeps`) **each new call `b'` of this thread is legal**, with the premises
+  `ExecOnlyAt` and `hMx` of `prove_published`, if the caller gives its own part: Prove's code at `b'.k`, `CallerInput`, and its objects off the bytes that the process keeps and off the
+  executor's read-only objects. No other premise is on the state. -/
+theorem prove_after_error [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R M : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw So : Nat} {t : Option GPowHdr} {Block : Type}
+    {C₀ : Callees (EntryTypes RunTrace Block)} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
+    (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (I : LegalCall b x R tb cell off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hlk : ExecLink) (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R) :
+    Eventually (step1 Host.exe) (fun st ↦ RunsBy Host.exe (CallsCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st ∧
+      (CallsCpuProve b tb cell off (callMem tb M t) x st ∨ AllocAbort st ∨ (ReturnK C₀ b tb x st ∧
+      ∃ σ t', RtAt b.rt σ st.data.dmem ∧ (∀ q, σ.own q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone) ∧ KeptState σ tb off (withTables M st.data.dmem) t' st.data ∧
+        (∀ c ∈ b.σ₀.live, c ∈ σ.live ∧ ((∃ q, InRange c.1 c.2 q ∧ CallByte (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0 q) →
+          ∀ q, InRange c.1 c.2 q → ¬ KeptByte σ tb (withTables M st.data.dmem) t' q ∧ ¬ InRegions execOnly.readOnly q)) ∧
+        (∀ c ∈ σ.live, c ∈ b.σ₀.live ∨ ∀ q, InRange c.1 c.2 q → b.σ₀.own q ∨ (b.m0.dmem.get? q).isNone) ∧
+        ∀ (b' : ProverX64V3Clmul.Shim.Ctx) (x' : ProverAsm.Statement.Input) (R' : BitVec 64 → Prop), b'.rt = b.rt →
+        CallerKeeps b.rt σ tb (withTables M st.data.dmem) t' st.data b'.σ₀ b'.m0 → Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b'.k → CallerInput b' x' R' →
+        (∀ q, CallByte (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 R' b'.buf b'.cap b'.m0 q →
+          ¬ KeptByte σ tb (withTables M st.data.dmem) t' q ∧ ¬ InRegions execOnly.readOnly q) →
+        ∃ t'', LegalCall b' x' (InMem R' b'.m0.dmem) tb cell off (withTables M st.data.dmem) t'' ∧
+          ExecOnlyAt b'.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 (InMem R' b'.m0.dmem) b'.buf b'.cap b'.m0 ∧
+          ∀ q, withTables M st.data.dmem q → ¬ InRegions execOnly.readOnly q))) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_after_error_or (E' := fun _ ↦ False) hl hp B hpath I hxo hMx hlk (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl)).mono fun _ h ↦ h.imp_right (Or.imp_right (Or.imp_left (·.resolve_right id)))
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
@@ -365,3 +385,4 @@ end ProverX64V3Clmul.Execute.ExecOnce
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.CallsCpuProve.published
 #guard_axioms ProverAsm.Contract.Prove.ReturnKept.state
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_after_error
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_after_error_or

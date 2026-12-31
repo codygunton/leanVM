@@ -59,7 +59,7 @@ open ProverX64V3Clmul.Execute.WalkMem (LanesOnErr)
 @[expose] public section
 
 section
-variable [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat)
+variable [ProverAsm.Model.End.Repr.CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat)
   (program : ProverAsm.Model.Shim.Program) (e : ExecError) (σ0 : RtState) (m0 : MachineData)
 
 /-- **A return `r` of the call of `execute_once` at `m`** for the run that fails with `e`: the error, or no result if the call has segments (`seg`). -/
@@ -70,7 +70,7 @@ def OnceFaultBack (σ : RtState) (H : BitVec 64 → Prop) (seg : Bool) (m : Mach
 end
 
 section
-variable [Host] (Stop A : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+variable [ProverAsm.Model.End.Repr.CallShape] [Host] (Stop A : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
   (program : ProverAsm.Model.Shim.Program) (e : ExecError) (bl0 : List HeapBlock) (σ0 : RtState) (m0 : MachineData)
 
 /-- **The second call of `execute_once`, without segments**, on the path `L` after the states `D`, whose last one is the return `r` of the first call at `m`: the call at `m2`, with its precondition where the first call left
@@ -78,7 +78,7 @@ the process; its call `w` of `walk::<Mem>` at the program's seed with no stop; i
 def FaultSecondOf (m : MachineData) (r : MachineState) (L D : List MachineState) : Prop :=
   ∃ (m2 : MachineData) (σ1 : RtState) (H1 : BitVec 64 → Prop), D ++ [⟨m2, Kraken.label! executeOnceLabel⟩] <+ L ∧
     OnceLeft (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) program true m r.data σ1 H1 ∧
-    (ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 shimRepr b.rt (S + segRunFrame + frameSize) σ1 H1 x program bl0 false m2 ∧ ∀ Lw, CallerOwn b.rt b.S σ0 (Hm m0.dmem) x program bl0 x.rho m0 Lw → OwnElems σ1 H1 m2 program) ∧
+    (ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 ProverAsm.Model.End.Repr.callRepr b.rt (S + segRunFrame + frameSize) σ1 H1 x program bl0 false m2 ∧ ∀ Lw, CallerOwn b.rt b.S σ0 (Hm m0.dmem) x program bl0 x.rho m0 Lw → OwnElems σ1 H1 m2 program) ∧
     ∃ w, D ++ [⟨m2, Kraken.label! executeOnceLabel⟩] ++ [w] <+ L ∧ (Stop w ∨ (w.pc = Host.addrOf ke ∧ retOf w.data = Host.addrOf (k + 1250) ∧ SecondCallAt b.rt S x program σ1 H1 m2 w) ∧
       ∃ r2, D ++ [⟨m2, Kraken.label! executeOnceLabel⟩] ++ [w] ++ [r2] <+ L ∧ (Stop r2 ∨ OnceFaultBack Block b tb off S program e σ0 m0 σ1 H1 false m2 r2 ∧ ∃ p, D ++ [⟨m2, Kraken.label! executeOnceLabel⟩] ++ [w] ++ [r2] ++ [p] <+ L ∧ A p))
 
@@ -91,11 +91,11 @@ end
 
 /-- **All calls of `execute_once` from `cpu::prove`'s call at `m0`, the last of `D`**, for a run that fails with `e`: the first call at `m` with its precondition, where the witness's elements own their blocks if the caller of `cpu::prove` owns them (`CallerOwn`); its call `c` of `segments::run` with all that it has there; the passes from it
 (`Heads`); and `FaultReturnedOf` after the epilogue of the last one. -/
-def FaultCallsIn [Host] (Heads : (List MachineState → List MachineState → Prop) → List MachineState → SegRun.Top.Ctx → List MachineState → Prop) (Stop A : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx)
+def FaultCallsIn [ProverAsm.Model.End.Repr.CallShape] [Host] (Heads : (List MachineState → List MachineState → Prop) → List MachineState → SegRun.Top.Ctx → List MachineState → Prop) (Stop A : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx)
     (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (e : ExecError) (bl0 : List HeapBlock) (σ0 : RtState) (m0 : MachineData)
     (L D : List MachineState) : Prop :=
   ∃ m : MachineData, D ++ [⟨m, Kraken.label! executeOnceLabel⟩] <+ L ∧
-    (ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 shimRepr b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) x program bl0 true m ∧ ∀ Lw, CallerOwn b.rt b.S σ0 (Hm m0.dmem) x program bl0 x.rho m0 Lw → OwnElems σ0 (Hm m0.dmem) m program) ∧
+    (ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 ProverAsm.Model.End.Repr.callRepr b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) x program bl0 true m ∧ ∀ Lw, CallerOwn b.rt b.S σ0 (Hm m0.dmem) x program bl0 x.rho m0 Lw → OwnElems σ0 (Hm m0.dmem) m program) ∧
     ∃ q, D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q] <+ L ∧ (Stop q ∨ ∃ c, SeedCallIn b.rt tb off S k ks x program σ0 (Hm m0.dmem) m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
       Heads (FaultReturnedOf Stop A Block b tb off S k ke Hm x program e bl0 σ0 m0 m) L c (D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q]))
 
@@ -106,7 +106,7 @@ public section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb : BitVec 64} {off Sw S Sc k ks ke : Nat} {Block : Type} {Et Ep : MachineState → Prop}
 
 /-- **The calls with other stops**, where each stop among the states `L` goes over. `hH`: the same for the passes. -/
-theorem FaultCallsIn.stops {Heads Heads' : (List MachineState → List MachineState → Prop) → List MachineState → SegRun.Top.Ctx → List MachineState → Prop} {Stop Stop' A : MachineState → Prop} {Hm : DataMem → BitVec 64 → Prop}
+theorem FaultCallsIn.stops [ProverAsm.Model.End.Repr.CallShape] {Heads Heads' : (List MachineState → List MachineState → Prop) → List MachineState → SegRun.Top.Ctx → List MachineState → Prop} {Stop Stop' A : MachineState → Prop} {Hm : DataMem → BitVec 64 → Prop}
     {program : ProverAsm.Model.Shim.Program} {e : ExecError} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {L D : List MachineState} (hs : ∀ q ∈ L, Stop q → Stop' q)
     (hH : ∀ {End End' : List MachineState → List MachineState → Prop} {c D}, (∀ D, End L D → End' L D) → Heads End L c D → Heads' End' L c D)
     (h : FaultCallsIn Heads Stop A Block b tb off S k ks ke Hm x program e bl0 σ0 m0 L D) : FaultCallsIn Heads' Stop' A Block b tb off S k ks ke Hm x program e bl0 σ0 m0 L D := by
@@ -117,7 +117,7 @@ theorem FaultCallsIn.stops {Heads Heads' : (List MachineState → List MachineSt
   exact ⟨m2, σ1, H1, s1, s2, s3, w, s4, s5.imp (at_ s4) fun ⟨s6, r2, s7, s8⟩ ↦ ⟨s6, r2, s7, s8.imp_left (at_ s7)⟩⟩
 
 /-- **The calls for a weaker fact at their end.** `hH`: the passes for another end. -/
-theorem FaultCallsIn.ends {Heads : (List MachineState → List MachineState → Prop) → List MachineState → SegRun.Top.Ctx → List MachineState → Prop} {Stop A A' : MachineState → Prop} {Hm : DataMem → BitVec 64 → Prop}
+theorem FaultCallsIn.ends [ProverAsm.Model.End.Repr.CallShape] {Heads : (List MachineState → List MachineState → Prop) → List MachineState → SegRun.Top.Ctx → List MachineState → Prop} {Stop A A' : MachineState → Prop} {Hm : DataMem → BitVec 64 → Prop}
     {program : ProverAsm.Model.Shim.Program} {e : ExecError} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {L D : List MachineState} (hA : ∀ q, A q → A' q)
     (hH : ∀ {End End' : List MachineState → List MachineState → Prop} {c D}, (∀ D, End L D → End' L D) → Heads End L c D → Heads End' L c D)
     (h : FaultCallsIn Heads Stop A Block b tb off S k ks ke Hm x program e bl0 σ0 m0 L D) : FaultCallsIn Heads Stop A' Block b tb off S k ks ke Hm x program e bl0 σ0 m0 L D := by
@@ -128,12 +128,12 @@ theorem FaultCallsIn.ends {Heads : (List MachineState → List MachineState → 
   exact ⟨m2, σ1, H1, s1, s2, s3, w, s4, s5.imp_right fun ⟨s6, r2, s7, s8⟩ ↦ ⟨s6, r2, s7, s8.imp_right fun ⟨hb, p, hp, ha⟩ ↦ ⟨hb, p, hp, hA p ha⟩⟩⟩
 
 /-- 23 of a run that fails, with nothing said of `TOPOLOGY` at the return. -/
-theorem _root_.ProverAsm.Contract.Prove.EntryImage.FaultAt23.le {kp : Nat} {V : ExecVocab} {rt : Runtime} {S' : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {e : ExecError} {m0 : MachineData} {p : MachineState}
+theorem _root_.ProverAsm.Contract.Prove.EntryImage.FaultAt23.le [ProverAsm.Model.End.Repr.CallShape] {kp : Nat} {V : ExecVocab} {rt : Runtime} {S' : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {e : ExecError} {m0 : MachineData} {p : MachineState}
     (h : FaultAt23 Block kp V.topoed rt S' σ0 H0 x program e m0 p) (tpr : Bool) : FaultAt23 Block kp (V.topoIf tpr) rt S' σ0 H0 x program e m0 p :=
   ⟨h.1, h.2.mono fun _ ⟨a, b, c⟩ ↦ ⟨a, b, c.topoed_le tpr⟩⟩
 
 /-- **From `cpu::prove`'s call at `m0`, all calls of `execute_once` for a run whose walk fails with `e`**, for some path or for each trace (`μ`). -/
-theorem faultCalls_in {tp : Bool} {μ : ChainKind} {Way : SegRun.Top.Ctx → (MachineState → Prop) → MachineState → Prop} {Heads : (List MachineState → List MachineState → Prop) → List MachineState → SegRun.Top.Ctx → List MachineState → Prop}
+theorem faultCalls_in [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {μ : ChainKind} {Way : SegRun.Top.Ctx → (MachineState → Prop) → MachineState → Prop} {Heads : (List MachineState → List MachineState → Prop) → List MachineState → SegRun.Top.Ctx → List MachineState → Prop}
     {km kp kw : Nat} {program : ProverAsm.Model.Shim.Program} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData}
     {Hm : DataMem → BitVec 64 → Prop} {C : List MachineState} {a0 : MachineState}
     -- The chain's first state, in a run from the call `b` of Prove; the stops are those of the runs from `b`.
