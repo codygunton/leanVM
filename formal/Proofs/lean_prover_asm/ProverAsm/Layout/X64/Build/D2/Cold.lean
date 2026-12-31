@@ -19,7 +19,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64 ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.Disp
-open ProverAsm.Runtime.X64.DispSite (ColdEnd PoolUpAt)
+open ProverAsm.Runtime.X64.DispSite (ColdEnd PoolUpAt SetupOnce SetupRun)
+open ProverX64V3Clmul.DispKit (OneCall)
 open ProverAsm.Model.Witness.Columns (Win Bufs splitStack committedLen carve placedOrder)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
@@ -52,6 +53,12 @@ def Cold2 [Host] (rt : Runtime) (Si S : Nat) (σ0 : RtState) (n : Nat) (pool wp 
         (tb + addrOf inTaskDtpoffLabel) m0 σ 0) g d ∧
     ColdEnd rt Si σ tb off line n (rspOf m0) (PlAt tb off) d.data m e.data σ' p wp'
 
+/-- **`Cold2` with the pool of the setup's call `r`**, entered with the data `m`. -/
+def Cold2By [Host] (rt : Runtime) (Si S : Nat) (σ0 : RtState) (n : Nat) (pool wp cell : BitVec 64) (tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat) (a : BuildArgs) (k : Nat) (m0 m : MachineData) (r : SetupRun) (e : MachineState) : Prop :=
+  e.pc = Host.addrOf (k + 1069) ∧ 2 ≤ n ∧ ∃ g d, 0 < (g 183).toNat ∧
+    AtT k m0 c1066 (TailOn (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a k tb (tb + addrOf inTaskDtpoffLabel) m0 r.σ 0) g d ∧
+    ColdEnd rt Si r.σ tb off line n (rspOf m0) (PlAt tb off) d.data m e.data r.σ' r.p r.wp
+
 end
 
 public section
@@ -72,6 +79,30 @@ theorem Tail.on (H : Tail cold rt S σ0 T pool wp cell sc a k tb it m0 J g d) :
   let ⟨wins, placed, h1, h2, h3, σc, dc, ba, σ, hb, P, hl, hs⟩ := H.rest
   ⟨σ, H.base, ⟨wins, placed, h1, h2, h3, σc, dc, ba, hb, hl, hs⟩, P, H.zero⟩
 
+theorem Cold2By.cold2 {m : MachineData} {r : SetupRun} {e : MachineState} (h : Cold2By rt Si S σ0 n pool wp cell tb off line a k m0 m r e) : Cold2 rt Si S σ0 n pool wp cell tb off line a k m0 e :=
+  let ⟨h1, h2, g, d, h3, h4, h5⟩ := h; ⟨h1, h2, g, d, _, m, _, _, _, h3, h4, h5⟩
+
+/-- **D2 with no pool, with the setup's call and return named**: from S2's end (1038) to D2's end (1552) and no call of the setup is named, or past the test of `POOL` (1069) with the pool of the call `r` (`Cold2By`). -/
+theorem d2_cold_call {Gs : MachineState → Prop} (hp : Placed code k) (hup : PoolUpAt rt Si tb off (PlAt tb off) Gs)
+    (hl : ImageLink proveImage tb)
+    (hi : ImageOffFrame S tb m0)
+    (hc : ColdAt proveImage rt σ0 tb off line m0)
+    (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hlt : n < 2 ^ 64)
+    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec Sr)
+    (hA : AtB k σ0 1 (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PEAt
+        (some n) rt S σ0 1 pool wp cell
+      (coldScratch tb off line) a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
+    SetupOnce rt Si tb off n (PlAt tb off) Gs (fun o e ↦ o = none ∧ EndAt (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a k tb m0 e ∨
+      ∃ c b r, o = some (c, b, r) ∧ Cold2By rt Si S σ0 n pool wp cell tb off line a k m0 c.data r e) st := by
+  refine OneCall.pre (start_step hp h hSr hms hA) fun s hs ↦ ?_
+  rcases hs with ⟨hn, g1, h0, hB⟩ | hs
+  · obtain ⟨σ, H⟩ := hB.p.on
+    refine (cold_pool_call hp coldOk2 hup hl hi hc h hn hlt h8 hSi H.past hB.pc (rsp_cut hB rfl rfl) H.base.base.1).map (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ h ↦ h)
+      fun c b r hb ↦ ⟨r, hb, fun e ⟨_, _, σ', p, wp', ho, hpc, _, E⟩ ↦ ?_⟩
+    cases ho
+    exact .inr ⟨c, b, _, rfl, hpc, hn, g1, s, h0, hB.imp H, E⟩
+  · exact .none (.done _ (.inl ⟨rfl, hs⟩))
+
 /-- **D2 with no pool**: from S2's end (1038) to D2's end (1552) with no pool; or to a stop inside the setup, or past
 the test of `POOL`
 (1069) with a pool. -/
@@ -85,21 +116,15 @@ theorem d2_cold {Gs : MachineState → Prop} (hp : Placed code k) (hup : PoolUpA
         (some n) rt S σ0 1 pool wp cell
       (coldScratch tb off line) a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
     Eventually (step1 Host.exe) (fun e ↦ EndAt (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a k tb m0 e ∨
-      Gs e ∨ Cold2 rt Si S σ0 n pool wp cell tb off line a k m0 e) st := by
-  refine (start_step hp h hSr hms hA).bind fun s hs ↦ ?_
-  rcases hs with ⟨hn, g1, h0, hB⟩ | hs
-  · obtain ⟨σ, H⟩ := hB.p.on
-    refine (cold_pool hp coldOk2 hup hl hi hc h hn hlt h8 hSi H.past hB.pc
-        (rsp_cut hB rfl rfl) H.base.base.1).mono fun e he ↦ ?_
-    rcases he with he | ⟨hpc, m, σ', p, wp', E⟩
-    · exact .inr (.inl he)
-    · exact .inr (.inr ⟨hpc, hn, g1, s, σ, m, σ', p, wp', h0, hB.imp H, E⟩)
-  · exact .done _ (.inl hs)
+      Gs e ∨ Cold2 rt Si S σ0 n pool wp cell tb off line a k m0 e) st :=
+  (d2_cold_call hp hup hl hi hc h hlt h8 hSi hSr hms hA).eventually (fun _ h ↦ h.elim (fun h ↦ .inl h.2) fun ⟨_, _, _, h, _⟩ ↦ nomatch h) (fun _ h ↦ .inr (.inl h))
+    fun _ _ _ _ _ h ↦ h.elim (fun h ↦ nomatch h.1) fun ⟨_, _, _, _, h⟩ ↦ .inr (.inr h.cold2)
 
 end
 
 end
 
+#guard_axioms d2_cold_call
 #guard_axioms d2_cold
 
 end ProverAsm.Layout.X64.Build.D2

@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.DispKit.Spec
+public import ProverX64V3Clmul.Runtime.DispKit.OneCall
 
 /-!
 # Inline pool dispatches: `POOL`'s setup at `POOL`'s test (x86-64)
@@ -8,7 +8,8 @@ public import ProverX64V3Clmul.Runtime.DispKit.Spec
 A dispatch whose caller has not set the pool up yet (`ProveStateUninit`'s path: `POOL`'s `Once`
 word not `0`, `PoolUninit`) takes the slow path at `POOL`'s test: it calls
 `OnceLock<&Pool>::initialize` (`poolInitLabel`, `PoolInitSpec`) and jumps back to the lock, right
-after the test. `init_step` runs it, for any contract of the call (`CallOrStop`):
+after the test. **`init_step_call`** runs it, for any contract of the call (`CallOrStop`), and names the
+states at the call and at its return (`OneCall`); `init_step` is the same with the two forgotten:
 
 - the walk from `POOL`'s test (`onceS`: region `0` the frame, RSP its `16`, region `1` `POOL`'s `12`
   bytes, read-only): each leaf the call's (`initLeaf`: the return address pushed at region `0`'s
@@ -94,10 +95,9 @@ public section
 
 variable [Host] {code : List Directive} {k : Nat}
 
-/-- **`POOL`'s setup**: from `POOL`'s test (`s`) with `POOL` not initialized, under the setup's
-contract (`P`, `Q`, stopping in `Stp`, keeping the frame mapped), to a stop in `Stp` or the lock's directive `s'` after the
-jump back from `back`, memory and the registers `kr` the call's return's. -/
-theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
+/-- **`POOL`'s setup, with its call and its return named**: from `POOL`'s test (`s`) with `POOL` not initialized, under the setup's contract (`P`, `Q`, stopping in `Stp`, keeping the frame mapped), to the setup's entry; from there to a stop in `Stp` or to the return `e`; and from `e` by the jump back from `back` to the lock's
+directive `s'`, memory and the registers `kr` those of `e`. -/
+theorem init_step_call (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
     {s back s' fsz : Nat} {l : Label} {kr : List Reg64} {lv lv' : List Leaf}
     (hw : run code jt cuts s (onceS fsz) = some lv) (hok : initOk l kr back lv = true)
     (hw' : run code jt cuts' back (callS fsz) = some lv') (hok' : jmpOk s' kr lv' = true)
@@ -110,10 +110,11 @@ theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : Li
     (hPmap : Mapped st.data.dmem (addrOf poolLabel) 12) (hap : Apart base fsz (addrOf poolLabel) 12)
     (hun : PoolUninit st.data.dmem)
     (hpre : ∀ m, AtSetupCall k back base kr st.data m → P m) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ m m', AtSetupCall k back base kr st.data m ∧
-      Q m m' ∧ st'.pc = Host.addrOf (k + s') ∧ rspOf st'.data = base + 16#64 ∧
-      (∀ q, st'.data.dmem.get? q = m'.dmem.get? q) ∧ (∀ r ∈ kr, reg st'.data r = reg m' r) ∧
-      st'.data.df = m'.df) st := by
+    OneCall (fun c ↦ c.pc = Kraken.label! l ∧ AtSetupCall k back base kr st.data c.data) Stp
+      (fun c e (_ : Unit) ↦ c.pc = Kraken.label! l ∧ AtSetupCall k back base kr st.data c.data ∧ e.pc = retOf c.data ∧ rspOf e.data = rspOf c.data + 8#64 ∧ Q c.data e.data)
+      (fun o st' ↦ ∃ c e, o = some (c, e, ()) ∧ st'.pc = Host.addrOf (k + s') ∧ rspOf st'.data = base + 16#64 ∧
+        (∀ q, st'.data.dmem.get? q = e.data.dmem.get? q) ∧ (∀ r ∈ kr, reg st'.data r = reg e.data r) ∧ st'.data.df = e.data.df) st := by
+  unfold OneCall
   -- The test's environment: the frame, `POOL`'s `12` bytes, the call's return address.
   set env : Env := { Env.ofMachine st.data [(base, fsz), (addrOf poolLabel, 12)] (fun _ ↦ 0)
     (Host.addrOf (k + back)).toBitVec with roRegions := [1] } with henv
@@ -188,10 +189,11 @@ theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : Li
   obtain ⟨dm, pcm⟩ := st1
   have hpc0 : pcm = Kraken.label! l := hpcl
   subst hpc0
-  refine Eventually.bind (hspec dm (hpre dm hA)) fun st2 h2 ↦ ?_
+  refine .done _ (.inr ⟨⟨rfl, hA⟩, (hspec dm (hpre dm hA)).mono fun st2 h2 ↦ ?_⟩)
   rcases h2 with ⟨hpc2, hrsp2, hq⟩ | hstop2
   swap
-  · exact .done _ (.inl hstop2)
+  · exact .inl hstop2
+  refine .inr ⟨(), ⟨rfl, hA, hpc2, hrsp2, hq⟩, ?_⟩
   -- The jump back to the lock.
   have hkm : Mapped st2.data.dmem base fsz := fun i hi ↦ hQk _ _ hq _ (inRange_of_lt _ hi) (hA.kept _ (hmap i hi))
   have hrsp2' : rspOf st2.data = base + 16#64 := by
@@ -217,15 +219,40 @@ theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : Li
   subst hlf
   obtain ⟨hm3, -, hpc3⟩ := h3
   rw [hstop'] at hpc3
-  refine .done _ (.inr ⟨dm, st2.data, hA, hq, hpc3, ?_, fun q ↦ ?_, fun r hr ↦ ?_, hm3.df⟩)
+  refine .done _ ⟨_, st2, rfl, hpc3, ?_, fun q ↦ ?_, fun r hr ↦ ?_, hm3.df⟩
   · exact (hm3.regs .rsp _ hrsp').trans (by
       show base + BitVec.ofInt 64 16 = base + 16#64
       rfl)
   · exact get?_of_unwritten hm3 hwf' hwi' fun r hr ↦ by cases hr
   · exact reg_of_keepsAll (fun r v h ↦ hm3.regs r v h) hkeep' hr
 
+/-- **`POOL`'s setup**: from `POOL`'s test (`s`) with `POOL` not initialized, under the setup's
+contract (`P`, `Q`, stopping in `Stp`, keeping the frame mapped), to a stop in `Stp` or the lock's directive `s'` after the
+jump back from `back`, memory and the registers `kr` the call's return's. -/
+theorem init_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
+    {s back s' fsz : Nat} {l : Label} {kr : List Reg64} {lv lv' : List Leaf}
+    (hw : run code jt cuts s (onceS fsz) = some lv) (hok : initOk l kr back lv = true)
+    (hw' : run code jt cuts' back (callS fsz) = some lv') (hok' : jmpOk s' kr lv' = true)
+    {Stp : MachineState → Prop} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
+    (hspec : CallOrStop Stp (Kraken.label! l) P Q) {base : BitVec 64}
+    (hQk : ∀ m m', Q m m' → ∀ q, InRange base fsz q → (m.dmem.get? q).isSome → (m'.dmem.get? q).isSome)
+    (h16 : 16 ≤ fsz) (hnw : NoWrap base fsz) {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + s)) (hrsp : rspOf st.data = base + 16#64)
+    (hmap : Mapped st.data.dmem base fsz) (hPnw : NoWrap (addrOf poolLabel) 12)
+    (hPmap : Mapped st.data.dmem (addrOf poolLabel) 12) (hap : Apart base fsz (addrOf poolLabel) 12)
+    (hun : PoolUninit st.data.dmem)
+    (hpre : ∀ m, AtSetupCall k back base kr st.data m → P m) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ m m', AtSetupCall k back base kr st.data m ∧
+      Q m m' ∧ st'.pc = Host.addrOf (k + s') ∧ rspOf st'.data = base + 16#64 ∧
+      (∀ q, st'.data.dmem.get? q = m'.dmem.get? q) ∧ (∀ r ∈ kr, reg st'.data r = reg m' r) ∧
+      st'.data.df = m'.df) st :=
+  (init_step_call hp hw hok hw' hok' hspec hQk h16 hnw hpc hrsp hmap hPnw hPmap hap hun hpre).eventually (fun _ ⟨_, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl) fun c e _ st' ⟨_, hA, _, _, hq⟩ ⟨_, _, h, h1⟩ ↦ by
+    cases h
+    exact .inr ⟨c.data, e.data, hA, hq, h1⟩
+
 end
 
+#guard_axioms init_step_call
 #guard_axioms init_step
 
 end ProverX64V3Clmul.DispKit
