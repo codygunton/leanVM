@@ -111,7 +111,7 @@ theorem startEnds_of_library (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So 
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, htls, hplt, -⟩ := B.contracts.1
   have e1 : b.S - fsz + fsz = b.S := Nat.sub_add_cancel (by omega)
   have hm : PathMaskAt m.dmem := pathMask_start himg (pathMaskImage_iff.mpr hmask) hat
-  have h := start_callOr_of_contracts (SM := InRegions (startWrites tb)) (S := b.S - fsz) (x := x) (R := R) hps (hps.label (j := 0) rfl) (startPlaced_of_list hl) B.df B.contracts hT0 (by omega)
+  have h := start_callOr_of_contracts (SM := InRegions (startWrites tb)) (S := b.S - fsz) (x := x) (R := R) hps (hps.label (j := 0) rfl) (startPlaced_of_list hl) B.contracts hT0 (by omega)
     (randomStateFrom_arms (s0 := ⟨m, Kraken.label! startLabel⟩) (randomPlaced_of_list hl) hL htls hplt (by omega) (by omega) hm) (by rwa [e1])
   rw [e1] at h
   exact (startCall_tied h).mono fun _ h ↦ h.imp_right (Or.imp_right fun h ↦ .inl ⟨m, hat, hr, h⟩)

@@ -132,7 +132,7 @@ theorem start_of_leaf (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So tb cell
     · exact fun i hi hs ↦ later_of_eventually ht (K st h1 h2 h3) i (Nat.le_trans ha hi) hs
     · exact fun i hi hs ↦ ⟨i, Nat.le_refl _, hA i (Nat.le_trans ha hi) (hs ▸ h)⟩
     · exact h
-  have h := start_callOr_cont_of_contracts (E := Later t a G) (SM := InRegions (startWrites tb)) (S := b.S - fsz) (x := x) (R := R) hps (hps.label (j := 0) rfl) (startPlaced_of_list hl) B.df B.contracts hT0 (by omega)
+  have h := start_callOr_cont_of_contracts (E := Later t a G) (SM := InRegions (startWrites tb)) (S := b.S - fsz) (x := x) (R := R) hps (hps.label (j := 0) rfl) (startPlaced_of_list hl) B.contracts hT0 (by omega)
     (fun σ m1 h1 h2 kR ↦ (randomState_later (p := a) (G := G) (randomPlaced_of_list hl) (hleaf a ha hs) htls hplt (by omega) (by omega) hm
       σ m1 h1 h2 fun r h3 h4 h5 ↦ (kR r h3 h4 h5).mono fun st h ↦ hend st (by rwa [e1] at h)).mono fun _ h ↦ .inr (.inr h)) (by rwa [e1])
   rw [e1] at h
