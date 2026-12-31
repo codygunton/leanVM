@@ -14,6 +14,7 @@ public import ProverAsm.Runtime.X64.LinkedChecks
 public import ProverAsm.Runtime.X64.CutTables
 public import ProverAsm.P02CertSrc.NoAlias
 public import ProverAsm.P02CertSrc.Entries
+public import ProverAsm.P02CertSrc.LinkedPlacesImg
 public import Bridge.ProverAsm.StatementX64.FunctionsMore
 public import Bridge.ProverAsm.StatementX64.Rodata
 
@@ -37,6 +38,7 @@ For the bytes `bs`:
 - `wholes`: each table of `proverRodata ++ proverRelroLocals` is WHOLE in the parsed file at the address of its label (main's `WholeTable`: read-only, all its bytes, no relocation writes them, aligned);
 - `noalias`: `NoFileAlias`: no writable load segment of the file covers a file byte that a range in a non-writable load segment has (from the program headers);
 - `functions`, `entries`: the layout's functions are the pinned ones (`proverFunctions ++ proverFunctionsMore`), and the two entry points are among them (`PinnedEntries`, the first part of main's `inventory_checked`, proved again in `Entries.lean` so that the certificate does not need the inventory's generated modules);
+- `places`: `LinkedPlacesOf`, the four fields of the frozen `LinkedPlaces` on main's images (jump tables near, relocated tables placed, jump tables apart, statics off 0), in the host of the layout;
 - `images`: each object of the two images (`proveImageAll`, `execOnly`) is in the file at the layout's address (`imageOk`);
 - `code`: each section with an instruction is in the file: its range can be executed and not written, no relocation touches it, and main's `matchX64Program` accepts the bytes of each stretch
   between thread-local pairs, with the linker's 12 bytes at each pair (`SecCode`).
@@ -48,7 +50,8 @@ literal, checked; (2) the rest of `inventory_checked` (the parsed lists and the 
 conditional on `LibAddrs`, a premise on the loader's addresses (and sizes, places, names, `abort` and `_Unwind_Resume` alone at theirs); they give the layout with the library, the imports at the entries' addresses, `stopsApart` and `namesOk` with it, and say nothing of what the library's functions do;
 (5) the two entry calls are in `Cert.entry_calls`, beside this structure; (6) that the bytes are the shipped file: `bs = img S.C.t S.C.n`
 is a premise, and the generator's hash check of `wave0.elf` is no theorem; (7) the machine's step at the linker's 12 bytes (`MovFs0`, a reading of the instruction), `__tls_get_addr`'s contract
-and the thread pointer's word: premises of `SecCode.relaxed_refines`; (8) any process: it is a statement on a file.
+and the thread pointer's word: premises of `SecCode.relaxed_refines`; (8) any process: it is a statement on a file; (9) the frozen text's `LinkedPlaces` (patch `LinkedPlaces-1r4`) is on `proverRelro`, `proverData` and `RelroItem`, which main does not have: `places` is its four fields on main's images (`LinkedPlacesOf`), with a table of `slots` bounded by its last relocated word;
+(10) names of the frozen `P02` that main lacks and that nothing here states: `x64ExtEdgesOk`, `x64GotEvidenceOk`, `LinkedTlsLayout`, `linkedScratchOff bs = some hostScratchOff`, the 664-byte `TABLE` relro item, `PinnedTlsPair` (its content is the 67 places of `SecCode.relaxed_refines`), `PT_INTERP` (`dynamic` says `runsWithoutLoader = false`), the `Host` labels equal the layout's `labelTable`.
 -/
 
 namespace ProverAsm.P02CertSrc
@@ -79,6 +82,9 @@ structure LinkedFileFacts (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (X
     SecCode f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) s
   functions : fs.map (·.1) = ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMore
   entries : ProverAsm.Inventory.PinnedEntries
+  places : ∃ hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true,
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+    LinkedPlacesOf [proveImageAll, execOnly] ∧ ExecutePlaceValueAligned 0 ∧ ExecuteTableAligned 0
 
 end
 

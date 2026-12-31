@@ -186,6 +186,7 @@ class Cert:
         c.library_part()
         c.sites_part()
         c.wholes_part()
+        c.places_part()
         if ROW8: c.code_all()
     def last(c): return f'lastOk S A {c.end[0]} {c.end[1]} ('+' + ('.join(str(c.at[n][4]) for n,_ in c.bl)+')'*len(c.bl)
     def whole(c):
@@ -718,9 +719,31 @@ theorem pinned_tables {{bs : ByteArray}} (hb : bs = ProverAsm.Runtime.X64.img S.
 
 #guard_axioms pinned_tables
 ''')
+    def places_part(c):
+        """`LinkedPlaces` of the frozen text, on main's images: four tests on the layout's addresses."""
+        NS='ProverAsm.P02CertSrc.'
+        m=c.add(Mod(G+'Places',[G+'Look',G+'Closed',NS+'LinkedPlacesImg','ProverAsm.Contract.Prove.ImageListsAll','ProverX64V3Clmul.Execute.ExecOnce.ImageFrom','ProverAsm.Heavy'],'Cert','**the places of the relocated tables and of the statics**',' Wave.L '+NS.rstrip('.')))
+        m.t.append('''
+theorem exec_ok : execK (fun l ↦ lk (labelKey l)) = true := by
+  decide +kernel
+
+theorem places_ok : placesOk (fun l ↦ lk (labelKey l)) [proveImageAll, execOnly] = true := by
+  decide +kernel
+
+/-- **`LinkedPlaces` on the layout\'s host**: the jump tables\' targets are within `2 ^ 31` bytes, the tables are off 0, aligned and end below `2 ^ 64`, no two jump tables share a byte, the statics are off 0. -/
+theorem linked_places : ∃ hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true,
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
+    LinkedPlacesOf [proveImageAll, execOnly] ∧ ExecutePlaceValueAligned 0 ∧ ExecuteTableAligned 0 := by
+  refine ⟨Cert.layout.1, ?_⟩
+  letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs Cert.layout.1
+  have hadr : ∀ l a, lk (labelKey l) = some a → (addrOf l).toNat = a := fun l a h ↦ layoutAddr_host Cert.layout.1 l a ((Cert.address l).trans h)
+  exact ⟨linkedPlaces_of_tests hadr places_ok, execute_of_tests hadr exec_ok⟩
+
+#guard_axioms linked_places
+''')
     def end_mod(c):
         """The end statement: `LinkedFileFacts` for the bytes of the tree, from the parser's part and the certificate's."""
-        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First',G+'Wholes','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
+        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First',G+'Wholes',G+'Places','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
         m.t.append('''
 /-- **The linked file, by the kernel.** For the bytes `bs` of the tree `S.C` (the premise `hb`): the bridge\'s parser accepts them (the parser\'s part, proved from the literals), and the layout, the
 stop entries, the cut tables, the objects of both images and the code of every section are as `LinkedFileFacts` says.
@@ -743,7 +766,7 @@ theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
   have uniq : ∀ g, NativeRustc.Binary.Elf64.parse (ProverAsm.Runtime.X64.img S.C.t S.C.n) = .ok g → g = f :=
     fun g hg ↦ Except.ok.inj (hg.symm.trans hf)
   have hfile := Cert.file hT hph
-  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, Wave.L.functions_ok, pinned_entries⟩
+  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, Wave.L.functions_ok, pinned_entries, linked_places⟩
   · obtain rfl := uniq g hg
     exact ⟨hN.dyn, hN.now, hN.loader⟩
   · obtain rfl := uniq g hg
