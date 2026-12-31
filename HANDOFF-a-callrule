@@ -1,0 +1,19 @@
+HANDOFF a-callrule (DataRuleSweep2, 2026-12-31). Not committed to the branch's history as code; this file only.
+Base: lane B callrule-step1 42e5e253e2 (today's bodies). a-callrule tip aa9a7ad744 (pushed; built with today's bodies over every changed module + SinkRoom). a-crfinal tip ed1fa8eb82.
+Test worktree a-crfinal = lane B's a5a21260ce + merge of lane B's shared layer prover-fv/worker/b/callrule-final 9d6c65b2f5 (434a12ca32, clean) + my site commits. NEVER lands. Push as prover-fv/worker/a/a-crfinal.
+Loop: `$PFV a build a-crfinal Proofs/lean_prover_asm --keep-going`; then `python3 /tmp/stubb.py Proofs/lean_prover_asm <log>` (run in a-crfinal/formal) to sorry lane B's red decls (UNCOMMITTED; `git checkout --` those files before any merge; commit only lane A paths). stubb's laneA prefix list includes ProverX64V3Clmul/Ntt, so lane B's Ntt/Replicate is not stubbed.
+Edit with perl -CSD -Mutf8 or sed, never plain perl with wide chars (it double-encodes the file).
+Ownership (FrozenP05): Keep/*, Absorb/*, LeafHash/* are all lane A. Lane B repairs Conf.claim/MemcpyR/MemsetR users (Ntt, BitFold, KeccakGkr, Layout/FillJob) and Runtime/*.
+Lane B's new signatures: MemcpyR/MemsetR second clause asks scratchRet; flag clause CallRule; BcmpSpec, Log10Spec ask CallRule; FinishGrow.FgPre/FgPreAl/FgPreQ first clause CallRule. Runtime.loose rt (no fixed byte; loose_fixes; DataRule.loose : CallRule m → DataRule rt.loose W m).
+Absorb route (approved): cM_topsR/cK_nextR take hfix : ∀ p b, rt'.Fixes p b → rt.Fixes p b and DataRule.weaken; hfix discharged at every caller (identity), never in a Pre. sink_call/sinkAt2_call take the memory callees at rt (absorb's runtime), allocator at rt'.
+DESIGN NEED (report to Main before acting): Commit/X64/Complete/CallPre.call_pre: hash_many asks DataRule rt (scratchRet ∨ r8/r9 range), but Complete.PreC/CompletePre/CompleteRuns carry no runtime. Needs a DataRule field in PreC from the caller (absorb) and DataRule.sub along complete's loop, which changes CompleteRuns' signature.
+Patterns: CallRule at a call `n` below entry: ProverAsm.Runtime.CallRule.sub <entry CallRule> hrsp (by decide) <df>, or .of_sub <entry align> ...; memcpy DataRule: DataRule.of_inv <CallRule> <rt.Inv σ at call> (dest bytes from NewBlk/out facts; scratchRet via callee_stack + stack_ok + RtOk.own). See WholeLoop, ScratchSort/Call memcpy_at, AM.cM_topsR.
+Red in a-crfinal round 9 (lane A), not yet fixed:
+  StackOffsets: DriftSort/QsCall:117, Quicksort/Call:151,208 (callee_pre-like: hdf param -> CallRule.sub of the entry rule, as Median3/Call), DriftMain/Sort:182.
+  Bus: BalanceCallees/{FoldHalves/Entry,TasksNext/Facts}, FoldWindow/Call, LayoutOf/Body/Rules (Ctx/AtB need entry CallRule), LayoutOf/{DropForms,DyingNext}/Free, LayoutTables/{AddScaled/Copy (memcpy DataRule), AddScaled/LeafMove (memmove DataRule), Clone/KeyLoop:477 (hrdi/hrdx are defined after hPc), Named/Copy:260 (memcpy DataRule; InRegions.cases and callee_stack are not in scope there; a WholeLoop-style attempt failed), Tables/HMal (memset DataRule), Extend/Reserve, FormAdd/Frame, Memory/TailPair, Recs/Free, SD/Pair, Tables/A/Kit, Tables/G/{DropF,Named,SD}}, Products/{Chunks/NextLevel/Call,E/Step,Slots/Tramp/Entry}, Sret/Cut, TableInputs/Powers.
+  Commit: Complete/CallPre (design above), Merkle/{CCall,EdgeE,EdgeMB} (allocator CallRule), StandardRowsAlloc:528 (memcpy DataRule).
+  Layout: FillJob/Tramp/Call, TableFill/Tls, X64/Build/Jobs/Calls, X64/Tables/CallocPad.
+  Transcript: AddRoot/Placed, AddScalar/Placed, Grind/Head, SampleQueries/Head.  Whir: PcsOpen/Steps (4), Ring/Claims (5).  Witness/X64/Confined.
+  Unclear owner: ProverX64V3Clmul/{Ntt/Transform/Tls1, Mle/*, Pool/Leaves/BlockProd}.
+Each round shows the next layer, so expect more behind these (~200 errors total in round 9, lane B's included).
+No claim-level sites with pauses met yet (none listed to FrozenP05).
