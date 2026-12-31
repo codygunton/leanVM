@@ -148,7 +148,7 @@ theorem own_at_prove (Block : Type) {So : Nat} (hl : ListPlaced) (hm : MorePlace
       Later r 0 (fun n ↦ AtOwnOnce b tb off So (callMem tb M t) x (r n) ∨ BeforeOnce Block b tb off M x V eno r n) st := fun h i _ hi ↦ by
     subst hi
     exact ⟨i, Nat.le_refl _, h.imp_right (.imp_right .inl)⟩
-  refine ((ProverX64V3Clmul.DispKit.eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (call_of_started_owned (C₀ := noRun (Block := Block)) hl hp hlk hxo B I hMx hr1))).bind fun st ⟨h, hr2⟩ ↦ ?_
+  refine ((ProverX64V3Clmul.DispKit.eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (call_of_started_owned (C₀ := noRun (Block := Block)) hl hp hlk hxo B.toDf I hMx hr1))).bind fun st ⟨h, hr2⟩ ↦ ?_
   rcases h with h | ⟨hpc, σ0, program, bl0, C, htab, Lw, hpre, hin, hLw⟩
   · exact .done _ (done (.inr h))
   obtain ⟨m0, pc⟩ := st
