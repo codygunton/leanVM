@@ -98,6 +98,7 @@ defaultTargets = [
   "ProverAsmBusSort",
   "ProverAsmBusTableInputs",
   "ProverAsmP02Src",
+  "ProverAsmP03Src",
 ]
 
 [leanOptions]
@@ -196,6 +197,12 @@ srcDir = "cli"
 [[lean_exe]]
 name = "check-transcript-kat"
 root = "CheckTranscriptKat"
+srcDir = "cli"
+
+# The real-run check of the pinned prover's records (`ProverX64V3Clmul/Runtime/RealRun`, `scripts/realrun/FORMAT.md`).
+[[lean_exe]]
+name = "realrun"
+root = "RealRun"
 srcDir = "cli"
 
 # Non-vacuity witnesses of the statements, a default target: the hypotheses of each entry point hold together.
@@ -910,3 +917,15 @@ globs = ["ProverAsm.P02Cert.+"]
 name = "ProverAsmP02Src"
 roots = []
 globs = ["ProverAsm.P02CertSrc.+"]
+
+# P.03, the loaded process: the text and its proof from the tests of a recording. Needs no file, so every build checks it.
+[[lean_lib]]
+name = "ProverAsmP03Src"
+roots = []
+globs = ["ProverAsm.P03.Text", "ProverAsm.P03.Record", "ProverAsm.P03.Loaded", "ProverAsm.P03.End", "ProverAsm.P03.Model", "ProverAsm.P03.Stub", "ProverAsm.P03.Refuted", "ProverAsm.P03.Fixed", "ProverAsm.P03.P03Target"]
+
+# P.03 for the linked test file and its recording (`scripts/p03record/build.sh` writes `ProverAsm/P03Rec/`; Git ignores it). Not a default target: it needs the P.02 certificate and the recording.
+[[lean_lib]]
+name = "ProverAsmP03"
+roots = []
+globs = ["ProverAsm.P03.Cert", "ProverAsm.P03.FixedCert", "ProverAsm.P03.TlsLd", "ProverAsm.P03Rec.+"]

@@ -898,7 +898,8 @@ theorem placed_of {A : List (String × Program)} {B : List Fn} (h : A.map (·.2)
         need(parts, f"{x}: no module has its functions")
         drop = [i for i, (_, n, _) in enumerate(r for r in rows if r[2] == d) if (d, n) in more]
         body += f"/-- The functions of the modules `{d}<k>` that `{x}` has. -/\ndef of{d} : List Fn :=\n  "
-        body += "".join("List.eraseIdx (" for _ in drop) + ("\n    " if drop else "") + " ++\n    ".join(
+        body += "\n  ".join("List.eraseIdx (" * len(drop[i:i + 6]) for i in range(0, len(drop), 6))
+        body += ("\n    " if drop else "") + " ++\n    ".join(
             " ++ ".join(f"Place.{p}.fns" for p in parts[i:i + 4]) for i in range(0, len(parts), 4))
         body += "".join(f") {i}" for i in reversed(drop)) + "\n\n"
         body += f"theorem {x}_placed : ∀ f ∈ {x}, ∃ k, @NativeRustcX64.Placed host f.2 k :=\n"
