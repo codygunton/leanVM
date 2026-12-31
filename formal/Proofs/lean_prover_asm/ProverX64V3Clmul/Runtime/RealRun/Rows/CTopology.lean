@@ -12,8 +12,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 **Variables**: `rt` is free; `tb` is the arriving thread's FS base (`σ.tls 0`, and the first of the record's threads); `σ = Stop.σT` (`Stop.σ`, with the program's thread-locals `KEYS` and `SPAWN_HOOKS` taken out of the runtime's memory: they lie in the C library's regions); `Sc = libStack`, `S = 2400 + Sc`; `m` is the stop's state;
 `e` (errno), `R`, `M`: the contracts' ghosts, not in a record. The record is at the first arrival: the `Once` word is `3`.
 
-`ColdTopology.image` is `not checked`: two of the nineteen parts of `TopoImage` are on `KEYS`' `tls_index`, which has no address when the linker relaxed the access; the other
-seventeen are one check, `+ TopoImage but its two parts on KEYS' tls_index` (`topoImage_of_rest` shows that the check leaves out exactly those two).
+`ColdTopology.image` is `TopoImage`, all nineteen parts (`topoImage_of`); two of them are on `KEYS`' `tls_index`, whose label has the load base in the real-run host.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -111,10 +110,9 @@ def rowC1207 : Row where
      { name := "ColdTopology.random", stops := [e]
        check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
          (verdictOf (randomInitB c.rcd s (topoTl s.tbOf) topoS) "RandomInit fails", g s) },
-     .notChecked "ColdTopology.image" "two parts of TopoImage are on KEYS' tls_index, which has no address when the linker relaxed the access; the other 17 are the check `+ TopoImage but its two parts on KEYS' tls_index`",
-     { name := "+ TopoImage but its two parts on KEYS' tls_index", stops := [e]
+     { name := "ColdTopology.image", stops := [e]
        check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
-         (verdictOf (topoImageRestB c.rcd s (topoTl s.tbOf) topoS s.tbOf) "a part of TopoImage fails", g s) },
+         (verdictOf (topoImageB c.rcd s (topoTl s.tbOf) topoS s.tbOf) "a part of TopoImage fails", g s) },
      atHost e "ColdTopology.errno" (fun h s ↦ letI : Host := h; onceErrnoB s topoS) (fun _ _ ↦ "the slot of __errno_location") "",
      atHost e "ColdTopology.errnoOff" (fun h _ ↦ letI : Host := h; apartB topoA 24 (gotAddr "__errno_location") 8) (fun _ _ ↦ "") "",
      atStop e "ColdTopology.df" dfB (fun _ ↦ "df is set"),

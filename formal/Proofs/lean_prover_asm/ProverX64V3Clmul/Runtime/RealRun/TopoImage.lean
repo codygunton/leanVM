@@ -111,6 +111,14 @@ def topoImageRestB (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) (S : Nat)
     wordAtB s (addrOf hrkOsTable + 8#64) 8 (addrOf decodeKindLabel).toNat &&
     jumpTabB s ".LJTI1108_0" 4 jt1108 && jumpTabB s ".LJTI977_0" 6 jt977
 
+/-- `TopoImage` at the stop: `TopoImageRest`, the region of `KEYS`' `tls_index`, and its word at `8`. -/
+def topoImageB (R : Rec) (s : Stop) (tl : List (BitVec 64 × Nat)) (S : Nat) (tb : BitVec 64) : Bool :=
+  topoImageRestB R s tl S tb &&
+    (let r := (addrOf keysTlsIndexLabel, 16)
+     mappedAtB s r.1 r.2 && noWrapB r.1 r.2 && ownedOffTB R s tl S r.1 r.2 &&
+       regionsApartB [r] ((addrOf topologyLabel, 24) :: topoStatics tb)) &&
+    wordAtB s (addrOf keysTlsIndexLabel + 8#64) 8 0
+
 end
 
 end
@@ -187,6 +195,18 @@ theorem topoImage_of_rest {S : Nat} {σ : RtState} {tb : BitVec 64} {m : Machine
   · exact h1 r (List.mem_append_left _ hA)
   · rw [List.mem_singleton.mp ht]; exact hr
   · exact h1 r (List.mem_append_right _ hB)
+
+theorem topoImage_of {R : Rec} {s : Stop} {tl : List (BitVec 64 × Nat)} {S : Nat} {tb : BitVec 64}
+    (h : topoImageB R s tl S tb = true) : TopoImage S (s.σT R tl) tb s.data := by
+  simp only [topoImageB, Bool.and_eq_true] at h
+  obtain ⟨⟨h1, h2⟩, h3⟩ := h
+  refine topoImage_of_rest (topoImageRest_of h1) ?_ (wordAt_of h3)
+  obtain ⟨⟨⟨hm, hn⟩, ho⟩, hl⟩ := h2
+  refine ⟨mappedAt_of hm, noWrap_of hn, fun p hp ↦ ?_⟩
+  have := ownedOffT_of ho p hp
+  have hq := regionsApart_of hl p ⟨_, List.mem_singleton_self _, hp⟩
+  exact ⟨this.2, this.1, fun hin ↦ hq ⟨_, List.mem_cons_self .., hin⟩,
+    fun ⟨r', hr', hin⟩ ↦ hq ⟨r', List.mem_cons_of_mem _ hr', hin⟩⟩
 
 end
 
