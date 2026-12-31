@@ -336,14 +336,80 @@ theorem grp_eval {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {
   rw [hx, show g 5 = m0.regs.get64 .rdi from hA.fixed.regs .rdi]
   simp only [BinOp.apply, low_W64, ext_W64]
 
+/-- **The calling rule for a callee of `hash_many`** that writes only within `hash_many`'s writes, at a
+call from the return address's slot below the aligned frame, memory the entry's outside `hash_many`'s
+writes: the slot is `8` modulo `16`, and the fixed bytes are the entry's (`DataRule.sub`). -/
+theorem call_rule {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {d : MachineData}
+    (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) (hdf : d.df = false)
+    (hs : SameOutside m0.dmem d.dmem (hashManyWr S m0)) {W : BitVec 64 → Prop}
+    (hW : ∀ p, W p → hashManyWr S m0 p) : ProverAsm.Runtime.DataRule rt W d := by
+  obtain ⟨-, -, hb1, -⟩ := stack_nums hpre
+  have h32 := alignedBase_mod m0
+  have hal : (rspOf d).toNat % 16 = 8 := by
+    rw [ersp, BitVec.toNat_sub, BitVec.toNat_ofNat]
+    omega
+  exact ProverAsm.Runtime.DataRule.sub (W0 := hashManyWr S m0) hpre.1
+    (ProverAsm.Runtime.CallRule.of hal hdf) hs hW
+
+/-- **Memory at a call from a cut of the partial word** (its regions `pwRs`): the entry's outside
+`hash_many`'s writes. The cut's dirty ranges and the walk's writes are in the stack's regions 0, 9
+and 10; the bytes the entry did not map are still unmapped (`NoNew`). -/
+theorem pw_mem {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {A : Cut2}
+    {P : (Nat → BitVec 64) → MachineData → Prop} (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st)
+    (hArs : A.rs = pwRs) (hAd : A.dirty = [(0, 0, 48), (9, 0, 3136), (10, 0, 8)])
+    (h40 : g 40 = alignedBase m0) (h64 : g 64 = alignedBase m0 - BitVec.ofNat 64 8)
+    {lim : List (Nat × Nat × Nat)} (hlim : ∀ q ∈ lim, q ∈ A.dirty) {S' : SState}
+    (hm : Match (A.envAt k g st.data) S' st'.data) (hww : writesWithin S' lim = true)
+    (hn : NoNew m0 st.data) : SameOutside m0.dmem st'.data.dmem (hashManyWr S m0) := by
+  obtain ⟨hnR, -, hb1, hb2⟩ := stack_nums hpre
+  have h17 : (g 17).toNat = (rspOf m0).toNat - 48 := by
+    have := congrArg BitVec.toNat hA.fixed.base
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat] at this
+    have := (g 17).isLt
+    have := (rspOf m0).isLt
+    omega
+  have e8 : (alignedBase m0 - BitVec.ofNat 64 8).toNat = (alignedBase m0).toNat - 8 := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
+  obtain ⟨r0, r9, r10, -⟩ := pw_regions (c := A.toCut) hArs g
+  have hlimW : ∀ a, InLim (A.envAt k g st.data) (A.dirty ++ lim) a → hashManyWr S m0 a := by
+    rintro a ⟨q, hq, b, sz, hb, ha1, ha2⟩
+    have hq' : q ∈ A.dirty := (List.mem_append.mp hq).elim id (hlim q)
+    rw [hAd] at hq'
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hq'
+    rcases hq' with rfl | rfl | rfl
+    · rw [show (A.envAt k g st.data).regions[0]? = some (g 17, 56) from r0] at hb
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+      dsimp only at ha1 ha2
+      exact stack_wr hpre (by omega) (by omega)
+    · rw [show (A.envAt k g st.data).regions[9]? = some (g 40, 3136) from r9, h40] at hb
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+      dsimp only at ha1 ha2
+      exact stack_wr hpre (by omega) (by omega)
+    · rw [show (A.envAt k g st.data).regions[10]? = some (g 64, 8) from r10, h64] at hb
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb)
+      dsimp only at ha1 ha2
+      rw [e8] at ha1 ha2
+      exact stack_wr hpre (by omega) (by omega)
+  refine SameOutside.drop_unm (hA.frame.trans (hm.sameOutside_within hA.wf hww)) (fun a h => ?_)
+    (hn.of_match hA.wf rfl hm)
+  rcases h with (h | h | h | h) | h
+  · exact .inl (hlimW a (inLim_append.mpr (.inl h)))
+  · exact .inl (.inr h)
+  · rw [out_iff hnR] at h
+    exact .inl (stack_wr hpre (by omega) (by omega))
+  · exact .inr h
+  · exact .inl (hlimW a (inLim_append.mpr (.inr h)))
+
 /-- **`memcpy`'s precondition** into the frame's bytes at `1280`: `n ≤ 136` bytes of the inputs from
-offset `o`; RSP the return address's slot below the frame. -/
+offset `o`; RSP the return address's slot below the frame; memory the entry's outside `hash_many`'s
+writes. -/
 theorem cpy_pre {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {o n : Nat} (hn : n ≤ 136)
     (ho : o + n ≤ (reg m0 .rsi).toNat) {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (erdi : reg d .rdi = alignedBase m0 + BitVec.ofNat 64 1280)
     (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) (erdx : (reg d .rdx).toNat = n)
-    (ersi : reg d .rsi = reg m0 .rdi + BitVec.ofNat 64 o) (hdf : d.df = false) :
-    MemcpyPre d ∧ StackOk d S ∧ d.df = false ∧
+    (ersi : reg d .rsi = reg m0 .rdi + BitVec.ofNat 64 o) (hdf : d.df = false)
+    (hs : SameOutside m0.dmem d.dmem (hashManyWr S m0)) :
+    MemcpyPre d ∧ StackOk d S ∧ ProverAsm.Runtime.DataRule rt (ProverAsm.Runtime.CopyMem S d) d ∧
       (∀ q, InRange (reg d .rsi) (reg d .rdx).toNat q ∨ ProverAsm.Runtime.scratchRet d S q →
         hashManyRd S m0 q) ∧
       ∀ q, InRange (reg d .rdi) (reg d .rdx).toNat q ∨ ProverAsm.Runtime.scratch d S q →
@@ -373,7 +439,10 @@ theorem cpy_pre {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {o
     refine ⟨fun q hq => hq.elim (data_in ho) fun hq => rd_of_wr (callee_wr hpre ersp hKS
       (Nat.le_refl _) hq), fun q hq => hq.elim (frame_wr hpre (by omega)) fun hq =>
       callee_wr hpre ersp hKS (by omega) hq⟩
-  refine ⟨?_, stack_ok hpre hk ersp hKS, hdf, hacc⟩
+  have hW : ∀ q, ProverAsm.Runtime.CopyMem S d q → hashManyWr S m0 q := fun q hq => by
+    rw [ProverAsm.Runtime.CopyMem, erdi, erdx] at hq
+    exact hq.elim (frame_wr hpre (by omega)) fun hq => callee_wr hpre ersp hKS (Nat.le_refl _) hq
+  refine ⟨?_, stack_ok hpre hk ersp hKS, call_rule hpre ersp hdf hs hW, hacc⟩
   simp only [MemcpyPre]
   rw [erdi, ersi, erdx, ersp]
   have hsw : NoWrap (reg m0 .rdi + BitVec.ofNat 64 o) n := by
@@ -399,8 +468,9 @@ theorem pw_pre {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {G 
     {d : MachineData} (hk : Kept m0.dmem d.dmem)
     (erdi : reg d .rdi = alignedBase m0 + BitVec.ofNat 64 1280)
     (ersp : rspOf d = alignedBase m0 - BitVec.ofNat 64 8) (erdx : (reg d .rdx).toNat = partN m0)
-    (ersi : reg d .rsi = srcA m0 G j) (hdf : d.df = false) :
-    MemcpyPre d ∧ StackOk d S ∧ d.df = false ∧
+    (ersi : reg d .rsi = srcA m0 G j) (hdf : d.df = false)
+    (hs : SameOutside m0.dmem d.dmem (hashManyWr S m0)) :
+    MemcpyPre d ∧ StackOk d S ∧ ProverAsm.Runtime.DataRule rt (ProverAsm.Runtime.CopyMem S d) d ∧
       (∀ q, InRange (reg d .rsi) (reg d .rdx).toNat q ∨ ProverAsm.Runtime.scratchRet d S q →
         hashManyRd S m0 q) ∧
       ∀ q, InRange (reg d .rdi) (reg d .rdx).toNat q ∨ ProverAsm.Runtime.scratch d S q →
@@ -412,7 +482,7 @@ theorem pw_pre {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {G 
     have := Nat.div_add_mod (lenN m0 % 136) 8
     unfold blkN wordsN partN; omega
   have hp8 : partN m0 < 8 := Nat.mod_lt _ (by decide)
-  exact cpy_pre hpre (by omega) (by omega) hk erdi ersp erdx ersi hdf
+  exact cpy_pre hpre (by omega) (by omega) hk erdi ersp erdx ersi hdf hs
 
 /-- **A leaf at a cut of the partial word**: `A` and `B` over the partial word's regions, dirty
 ranges and bounds, under `σ` that keeps the ghosts below 50 and the return address's slot. -/
@@ -604,7 +674,7 @@ theorem scratch_apart {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S 
 word at `1280`, zeroed): after it, at `B` with the partial word `j` at ghost `80 + j`. `σ` keeps
 the ghosts but `84` to `87`; before the last call it gives `84` to `86` the first three partial
 words. -/
-theorem pw_call {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem pw_call {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hpre : HashManyPre rt S m0) {A B : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {j r : Nat} (hj : j < 4)
     (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat} (hb : PwBase m0 g st.data G)
@@ -694,12 +764,13 @@ theorem pw_call {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (Machine
     show st'.data.regs.get64 .rsi = _
     rw [hm.regs _ _ hrsi, hsrc]
   have hk1 : Kept m0.dmem st'.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
-  have hPc := pw_pre hpre hG hj hk1 erdi ersp erdx ersi (hm.df.trans hdf)
   have hww : writesWithin S' pwLim = true := by
     have hok' := hok
     simp only [callOk2, Bool.and_eq_true] at hok'
     obtain ⟨⟨⟨⟨⟨-, hww⟩, -⟩, -⟩, -⟩, -⟩ := hok'
     exact hww
+  have hPc := pw_pre hpre hG hj hk1 erdi ersp erdx ersi (hm.df.trans hdf)
+    (pw_mem hpre hA hArs hAd h40 h64 (by rw [hAd]; decide) hm hww hnn)
   have hso01 := hm.sameOutside_within hA.wf hww
   have hdst : ∀ a, InRange (alignedBase m0 + BitVec.ofNat 64 1280) (partN m0) a →
       (alignedBase m0).toNat + 1280 ≤ a.toNat ∧ a.toNat < (alignedBase m0).toNat + 1280 + partN m0 := by

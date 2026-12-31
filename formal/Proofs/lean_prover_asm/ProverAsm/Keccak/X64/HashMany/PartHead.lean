@@ -260,7 +260,7 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The partial word's head**: from `partC` to `p1C`, lane `w` of the four states loaded. -/
-theorem part_head {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem part_head {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
