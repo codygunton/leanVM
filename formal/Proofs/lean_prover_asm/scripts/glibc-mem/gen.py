@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Writes the text of glibc's memory functions from a library file, for the proofs in `ProverX64V3Clmul/Runtime/Glibc`.
+"""Writes the text of glibc's memory functions from a library file, for the proofs in `ProverGlibc`.
 
 `gen.py [--lib FILE] [--out DIR] [--list]`. glibc is LGPL: its text is never committed. This script cuts each function out of the library by the
-ranges in `.eh_frame`, prints it as assembler text with labels, and accepts it only if the text's hash is the pinned one (`TEXTS`). The library itself must be one of
+ranges in `.eh_frame`, prints it as assembler text with labels (in a Lean module, git-ignored), and accepts it only if the text's hash is the pinned one (`TEXTS`). The library itself must be one of
 `libraries.txt` (`--any` lifts this; the text's hash is checked all the same). `--list` prints what it finds and writes nothing.
 """
 import argparse, bisect, hashlib, os, re, subprocess, sys
@@ -72,7 +72,7 @@ def text(lib, name, lo, hi):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--lib", default="/lib/x86_64-linux-gnu/libc.so.6")
-    ap.add_argument("--out", default=os.path.join(HERE, "../../ProverX64V3Clmul/Runtime/GlibcText"))
+    ap.add_argument("--out", default=os.path.join(HERE, "../../ProverGlibc/Text"))
     ap.add_argument("--any", action="store_true")
     ap.add_argument("--list", action="store_true")
     a = ap.parse_args()
@@ -101,27 +101,27 @@ def main():
             sys.exit(f"{a.lib}: {len(found)} functions have the pinned text of {name}")
         os.makedirs(a.out, exist_ok=True)
         lo, t = found[0]
-        with open(os.path.join(a.out, f"{name}.s"), "w") as f:
-            f.write(t)
         with open(os.path.join(a.out, f"{name}.lean"), "w") as f:
-            f.write(LEAN.format(name=name, rel=f"ProverX64V3Clmul/Runtime/GlibcText/{name}.s"))
+            f.write(LEAN.format(name=name, text=t))
         print(f"{name}: {hex(lo)} of {a.lib} ({known.get(sha, sha)})")
 
 
 LEAN = '''module
 
 public import Kraken.X64.Syntax
-public meta import Kraken.X64.Parser
 import Kraken.X64.Parser
 
 /-! Written by `scripts/glibc-mem/gen.py` from a library file. Not in Git: glibc's text is under the LGPL. -/
 
-namespace ProverX64V3Clmul.Runtime.GlibcText.{name}
+open Kraken.X64.Parser
+
+namespace ProverGlibc.Text.{name}
 
 /-- The function's text. -/
-@[expose] public def code : Program := include_x64 "{rel}"
+@[expose] public def code : Program := ⸨prog|
+{text}⸩
 
-end ProverX64V3Clmul.Runtime.GlibcText.{name}
+end ProverGlibc.Text.{name}
 '''
 
 if __name__ == "__main__":

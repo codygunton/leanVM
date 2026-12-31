@@ -191,4 +191,4 @@ __pycache__/
 /bindings/zig/**/.zig-cache/
 /bindings/zig/**/zig-out/
 # What `formal/Proofs/lean_prover_asm/scripts/glibc-mem/gen.py` writes from a library file (LGPL): never committed, not built by default
-/formal/Proofs/lean_prover_asm/ProverX64V3Clmul/Runtime/GlibcText/
+/formal/Proofs/lean_prover_asm/ProverGlibc/Text/

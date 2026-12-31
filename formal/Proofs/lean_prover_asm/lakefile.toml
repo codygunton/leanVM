@@ -220,6 +220,13 @@ name = "ProverAsmInventory"
 roots = []
 globs = ["ProverAsm.Inventory.+"]
 
+# glibc's own memory functions meet their contracts. Not a default target: `scripts/glibc-mem/build.sh` cuts the text out of
+# a library file into `ProverGlibc/Text`, which git ignores (glibc is LGPL), and builds this library.
+[[lean_lib]]
+name = "ProverGlibc"
+roots = []
+globs = ["ProverGlibc.+"]
+
 # The specification's prover and verifier compiled with the fast forms, copied once for every model's check.
 [[lean_lib]]
 name = "ProverAsmFast"
