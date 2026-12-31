@@ -373,7 +373,7 @@ theorem contracts_hole {cell : BitVec 64} (h : Contracts rt S tb cell off) (hd :
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, -, h20⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, malloc_hole h7, calloc_hole h8, realloc_hole h9, posix_memalign_hole h10,
       free_hole h11,
-    h12, tls_get_addr_hole h13, h14, h15, cxa_thread_atexit_hole h16, topology_init_hole h17, pool_init_hole h18, hd,
+    h12, tls_get_addr_hole h13, h14, h15.of_inv fun _ _ ⟨σ0, e, hi, _⟩ ↦ ⟨σ0, hi, fun _ hq ↦ e ▸ .inl hq⟩, cxa_thread_atexit_hole h16, topology_init_hole h17, pool_init_hole h18, hd,
     once_call_hole h20⟩
 
 end

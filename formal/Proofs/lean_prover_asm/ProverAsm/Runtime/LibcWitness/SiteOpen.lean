@@ -37,7 +37,7 @@ theorem prk_start (P : PoolThere S T tbs off cell σ lines job wp m) {o : DataMe
   obtain ⟨i, h0, hi, ho, hq⟩ := h
   have e : threadOf o wp i = σ.thr i := by
     by_cases hm : WordAt m.dmem (onceAddr wp i) 4 0
-    · exact ((hw i h0 hi).1 hm).2.trans ((P.live.2.2.2 i h0 hi).2.2 hm)
+    · exact ((hw i h0 hi).1 hm).2.trans ((P.live.2.2.2 i h0 hi).2.2.1 hm)
     · exact (hw i h0 hi).2 hm ho
   exact .inl ⟨i, h0, hi, .inl (e ▸ prk_rec hq)⟩
 

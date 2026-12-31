@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.Placed
 public import Bridge.ProverAsm.Statement.Commit.X64
 
@@ -209,7 +210,7 @@ theorem PoolReady.late [Kraken.Labels] {rt : Runtime} {T : Nat} {p wp cell : Bit
     live_mapped hl.rt (hl.live ▸ hb) hq
   obtain ⟨p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13⟩ := P.pool
   have panic : NoPanic d' := word p13 fun i hi ↦ .inr (.inl (inRange_add0 hi (by decide)))
-  refine ⟨⟨?_, fun _ ↦ ⟨P.align, ?_, ⟨?_, ?_, ?_, p4, ?_, ?_, ?_, ?_, ?_, ?_, p11, ?_, panic⟩, P.workers, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, h5, h6,
+  refine ⟨⟨?_, fun _ ↦ ⟨P.align, ?_, ⟨?_, ?_, ?_, p4, ?_, ?_, ?_, ?_, ?_, ?_, p11, ?_, panic⟩, P.workers, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, h5, h6,
     fun _ ↦ ⟨hl.live ▸ L.1, hl.live ▸ L.2.1, fun i hi hw ↦ hl.live ▸ rcd i hi hw, fun i h0 hi ↦ ?_⟩, ?_, panic⟩, h10, fun _ q hq ↦ ?_, fun _ ↦ ⟨fun hq ↦ ?_, fun i h0 hi ↦ by rw [congrFun hl.threads.1 i]; exact (h12 hT).2.1 i h0 hi, fun q hr ↦ ⟨fun hq ↦ ?_, fun hq ↦ ?_⟩⟩⟩
   · obtain ⟨a, b, t1, t2, t3, t4⟩ := h1
     refine ⟨a, b, word t1 fun i hi ↦ .inl (.inl ?_), word t2 fun i hi ↦ .inl (.inl ?_), word t3 fun i hi ↦ .inl (.inl ?_), t4⟩
@@ -249,13 +250,20 @@ theorem PoolReady.late [Kraken.Labels] {rt : Runtime} {T : Nat} {p wp cell : Bit
     refine ⟨apart_off (live_apart hr.2.1.2.1 _ r1 _ L.1 fun e ↦ ?_) nw (hr.2.1.2.2 _ L.1).2.1 hin,
       apart_off (live_apart hr.2.1.2.1 _ r1 _ L.2.1 r2) nw (hr.2.1.2.2 _ L.2.1).2.1 hin⟩
     simp [threadBytes, poolBytes] at e
+  · intro i h0 hi hw
+    refine parker_aligned ?_
+    rcases st i hi hw with ⟨s1, s2⟩ | ⟨-, s2⟩
+    · rw [s2, (L.2.2.2 i h0 hi).2.2.1 s1]
+      exact (L.2.2.2 i h0 hi).2.2.2
+    · rw [s2]
+      exact (L.2.2.2 i h0 hi).2.2.2
   · exact word h3 fun i hi ↦ .inl (.inr (.inr (inRange_add0 hi (by decide))))
   · exact hl.tls hr h4 cells
-  · obtain ⟨l1, l2, -⟩ := L.2.2.2 i h0 hi
-    refine ⟨by rw [thr, hl.live]; exact l1, by rw [thr]; exact l2, fun hw ↦ ?_⟩
+  · obtain ⟨l1, l2, -, l4⟩ := L.2.2.2 i h0 hi
+    refine ⟨by rw [thr, hl.live]; exact l1, by rw [thr]; exact l2, fun hw ↦ ?_, by rw [thr]; exact l4⟩
     rw [thr]
     rcases st i hi hw with ⟨s1, s2⟩ | ⟨-, s2⟩
-    · exact s2.trans ((L.2.2.2 i h0 hi).2.2 s1)
+    · exact s2.trans ((L.2.2.2 i h0 hi).2.2.1 s1)
     · exact s2
   · intro i hi
     refine hl.mapped (h8 i hi) (off _ (.inr (.inr (.inl (inRange_add0 hi (by decide))))))

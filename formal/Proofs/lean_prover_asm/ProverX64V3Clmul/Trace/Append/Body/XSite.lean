@@ -407,7 +407,7 @@ theorem PSite.At.cert (hX : P.Ok) (h : AppendCallSite rt S Sw Sd C m) (ho : P.At
     have ho0 : WordAt st.data.dmem (onceAddr C.wp i) 4 0 := once_congr hi (fun q hq ↦ (hArr q hq).symm) ho'
     have hthr : threadOf st.data.dmem C.wp i = C.σ.thr i := by
       rcases w.since.started i hi ho0 with ⟨hm, e⟩ | ⟨-, e⟩
-      · exact e.trans ((hlive.2.2.2 i h0 hi).2.2 hm)
+      · exact e.trans ((hlive.2.2.2 i h0 hi).2.2.1 hm)
       · exact e
     have harrB : ∀ j < 8, InRange C.wp (workerBytes * C.T) (C.wp + BitVec.ofNat 64 (24 * i) + BitVec.ofNat 64 j) :=
       fun j hj ↦ by

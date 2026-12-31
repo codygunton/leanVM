@@ -68,7 +68,7 @@ theorem contracts_hold {B S : Nat} (hB : B ≤ S) :
     memset_contract host_dfKept hmemset, bcmp_spec hp, malloc_spec hp host_dfKept,
     calloc_spec hp host_dfKept hmemset, realloc_spec hp host_dfKept hmemcpy,
     posixMemalign_spec hp host_dfKept, free_spec hp host_dfKept, futexWake_spec hp host_dfKept,
-    tlsGetAddr_spec hp host_dfKept (wrt B), tlsGetAddr_plt hp, log10_spec hp, cxaThreadAtexit_spec hp host_dfKept,
+    tlsGetAddr_spec hp host_dfKept (wrt B), tlsGetAddr_plt hp, log10_spec hp (wrt B), cxaThreadAtexit_spec hp host_dfKept,
     topologyInit_spec hp, poolInit_spec hp,
     drain_spec hp libc_flags hL, onceCall_spec hp host_dfKept⟩
 

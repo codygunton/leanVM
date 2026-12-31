@@ -73,7 +73,7 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
   have futexWake : @FutexWakeSpec (stripZmmsDfHost h) S :=
     @futexWake_spec (stripZmmsDfHost h) _ _ _ hp' hdf
   have log10 : @Log10Spec (stripZmmsDfHost h) (wrt B) S :=
-    @log10_spec (stripZmmsDfHost h) _ _ _ hp'
+    @log10_spec (stripZmmsDfHost h) _ _ _ hp' (wrt B)
   have tls : @TlsGetAddrSpec (stripZmmsDfHost h) (wrt B) S (BitVec.ofNat 64 tlsBase) :=
     @tlsGetAddr_spec (stripZmmsDfHost h) _ _ _ hp' hdf (wrt B)
   have malloc : @MallocSpec (stripZmmsDfHost h) (wrt B) S :=

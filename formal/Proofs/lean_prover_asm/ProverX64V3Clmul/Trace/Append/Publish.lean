@@ -983,7 +983,7 @@ theorem wake_park {kw : Nat} (hp : Placed wakeSeg kw) {S Sw : Nat} {F p wp : Bit
       exact hwm.1 _ (hc.lowMapped _ (wakeSt_low hF hc.sw (inRange_off0 hi (by have := F.isLt; omega))))
     have hrdi : (reg dm .rdi).toNat = 202 := by rw [show reg dm .rdi = _ from hm'.regs .rdi _ rfl]; rfl
     have hrdx : (reg dm .rdx).toNat = 129 := by rw [show reg dm .rdx = _ from hm'.regs .rdx _ rfl]; rfl
-    have hrsi : reg dm .rsi = pk := (hm'.regs .rsi (.ptr 2 0) rfl).trans (add_ofInt_zero _)
+    have hrsi : reg dm .rsi = pk := (hm'.regs .rsi _ rfl).trans (ProverX64V3Clmul.Runtime.parker_eval (hm0.aliases (.load 1 0 8) 2 (-40) rfl))
     refine callAt_leaf (env := env) hpc' (l := "syscall") ht15 hwake
       ⟨⟨hstk, hrdi, hrdx, by rw [hrsi]; exact fun i hi ↦ hwm.1 _ (hpkMap i hi), by rw [hrsi]; exact hpkAl, fun i hi ↦ by
         rw [hrspm, BitVec.add_assoc, show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, ← BitVec.ofNat_add]

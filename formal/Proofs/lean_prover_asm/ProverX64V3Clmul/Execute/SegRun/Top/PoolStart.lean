@@ -71,7 +71,7 @@ theorem poolUse_held {M : BitVec 64 → Prop} (hr : ReadyState σ tb (tb + addrO
   · exact stat (poolLabel, 16) (by decide +kernel) (Nat.lt_of_lt_of_le hq (show poolStaticBytes ≤ 16 by decide))
   · exact cell (ec ▸ hq)
   · exact stat (globalPanicCountLabel, 8) (by decide +kernel) hq
-  · have e := ((ready.1.2.2.2.2.2.2.1 hT).2.2.2 i h1 hi).2.2 ho
+  · have e := ((ready.1.2.2.2.2.2.2.1 hT).2.2.2 i h1 hi).2.2.1 ho
     exact hp hT q (.inr (.inl ⟨i, h1, hi, .inl (e ▸ hq)⟩))
   · rcases Nat.eq_zero_or_pos i with rfl | h1
     · exact cell (h0 ▸ hq)

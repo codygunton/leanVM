@@ -101,7 +101,7 @@ structure WakeCode (code : List Directive) (R : WakeRegs) where
      ⟨[(cOld, false)], p1, .callAt (.reg R.sys) back⟩]
   p0_S : p0.reg .rsp = some (.ptr 0 8) ∧ p0.reg R.ctr = some R.next ∧ keepsAll p0 R.loopRegs = true ∧
     writesIn [2] p0 = true
-  p1_S : p1.reg .rsp = some (.ptr 0 0) ∧ p1.reg .rdi = some (.lit 202) ∧ p1.reg .rdx = some (.lit 129) ∧ p1.reg .rsi = some (.ptr 2 0) ∧
+  p1_S : p1.reg .rsp = some (.ptr 0 0) ∧ p1.reg .rdi = some (.lit 202) ∧ p1.reg .rdx = some (.lit 129) ∧ p1.reg .rsi = some (.bin .add .W64 (.lit 40) (.load 1 0 8)) ∧
     keepsAll p1 (R.ctr :: R.loopRegs) = true ∧ writesIn [0, 2] p1 = true
   o0 : SState
   wO_eq : run code jt cuts back (init []) = some
@@ -403,7 +403,7 @@ theorem wake_park {k : Nat} (hp : Placed code k) (W : WakeCode code R) {Sw : Nat
       exact hwm.1 _ (hc.stMapped _ (Runtime.inRange_add (by omega) hi))
     have hrdi : (reg dm .rdi).toNat = 202 := by rw [show reg dm .rdi = _ from hm'.regs .rdi _ hdi1]; rfl
     have hrdx : (reg dm .rdx).toNat = 129 := by rw [show reg dm .rdx = _ from hm'.regs .rdx _ hdx1]; rfl
-    have hrsi : reg dm .rsi = pk := (hm'.regs .rsi _ hsi1).trans (add_ofInt_zero _)
+    have hrsi : reg dm .rsi = pk := (hm'.regs .rsi _ hsi1).trans (parker_eval (hm0.aliases (.load 1 0 8) 2 (-40) rfl))
     refine callAt_leaf (env := env) hpc' (l := "syscall") ht15 hwake
       ⟨⟨hstk, hrdi, hrdx, by rw [hrsi]; exact fun i hi ↦ hwm.1 _ (hpkMap i hi), by rw [hrsi]; exact hpkAl,
         by rw [hrspm, BitVec.sub_add_cancel]; exact fun i hi ↦ hwm.1 _ (hc.frMapped i hi)⟩, hm'.df.trans hdf⟩ fun st2 hpc2 hrsp2 hq ↦ ?_

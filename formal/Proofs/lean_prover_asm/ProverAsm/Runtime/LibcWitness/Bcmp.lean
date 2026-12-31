@@ -101,7 +101,7 @@ theorem futexWake_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : FutexWakeSpec
     ⟨h1, h2, fun _ _ => by rw [h3, hd1], hs1.trans h5⟩
 
 /-- **`log10` meets its contract.** -/
-theorem log10_spec (hp : Placed (libcOf N) k) {rt : Runtime} : Log10Spec rt S := by
+theorem log10_spec (hp : Placed (libcOf N) k) (rt : Runtime) : Log10Spec rt S := by
   intro m hpre
   rw [lbl hp (i := 17) rfl]
   exact Eventually.mono (ret0 hp rfl (by simp [lg]) e_lg rfl rfl rfl (by decide)

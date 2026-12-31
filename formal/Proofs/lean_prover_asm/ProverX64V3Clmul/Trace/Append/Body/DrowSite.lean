@@ -380,7 +380,7 @@ theorem AtDOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho 
     have ho0 : WordAt m0.dmem (onceAddr C.wp i) 4 0 := once_congr hi (fun q hq ↦ (hArr q hq).symm) ho'
     have hthr : threadOf m0.dmem C.wp i = C.σ.thr i := by
       rcases w0.since.started i hi ho0 with ⟨hm, e⟩ | ⟨-, e⟩
-      · exact e.trans ((hlive.2.2.2 i h0 hi).2.2 hm)
+      · exact e.trans ((hlive.2.2.2 i h0 hi).2.2.1 hm)
       · exact e
     have h24 : 24 * C.T ≤ 2 ^ 64 := by
       have := (PoolAt.array hpa).2; unfold NoWrap workerBytes at this; omega

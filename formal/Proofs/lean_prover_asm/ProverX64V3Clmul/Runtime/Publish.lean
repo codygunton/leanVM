@@ -487,6 +487,13 @@ section
 open NativeRustcX64.Sym
 open ProverX64V3Clmul.Trace (writesIn get?_of_unwritten eq_apply add_ofNat_apply)
 
+/-- The parker word's address, as the wake computes it from the record's address. -/
+theorem parker_eval [Kraken.Labels] {env : Env} {pk : BitVec 64} (h : (Sym.load 1 0 8).eval env = pk + BitVec.ofInt 64 (-40)) :
+    (Sym.bin .add .W64 (.lit 40) (.load 1 0 8)).eval env = pk := by
+  show BinOp.apply .add .W64 (BitVec.ofNat 64 40) ((Sym.load 1 0 8).eval env) = pk
+  rw [h, ProverX64V3Clmul.Trace.add_apply, BitVec.add_comm, BitVec.add_assoc,
+    show BitVec.ofInt 64 (-40) + BitVec.ofNat 64 40 = 0#64 by decide, BitVec.add_zero]
+
 theorem eq_of_inRange_one {a x : BitVec 64} (h : InRange a 1 x) : x = a := by
   unfold InRange at h
   have h0 : x - a = 0#64 := BitVec.eq_of_toNat_eq (by simp only [BitVec.toNat_ofNat]; omega)

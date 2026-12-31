@@ -196,7 +196,7 @@ theorem AtXOpen.cert {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (cert : Open
       rwa [Open.at_off] at this
   · -- A started worker's handle: `PoolLive` at the entry, the array the entry's.
     have ho0 := once_congr hi (fun q hq ↦ (hArr q hq).symm) ho'
-    have hthr := (hlive.2.2.2 i h0 hi).2.2 ho0
+    have hthr := (hlive.2.2.2 i h0 hi).2.2.1 ho0
     have h24 : 24 * C.T ≤ 2 ^ 64 := by
       have := (PoolAt.array hpa).2; unfold NoWrap workerBytes at this; omega
     have harrB : ∀ j < 8, InRange C.wp (workerBytes * C.T) (C.wp + BitVec.ofNat 64 (24 * i) + BitVec.ofNat 64 j) :=

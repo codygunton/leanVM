@@ -181,6 +181,13 @@ theorem Log10Spec.up (h : Log10Spec rt S) (hle : S ≤ S') : Log10Spec rt S' :=
       ⟨(hd p b hp).1, fun hs => (hd p b hp).2 (scratch_mono a hle hs)⟩⟩)
     fun _ _ hm ⟨so, sv⟩ => ⟨SameOutside.mono so fun _ => scratch_mono' hm.1 hle, sv⟩
 
+/-- `log10`'s contract for a runtime `rt'` whose states are states of `rt`, with the same bytes or more. -/
+theorem Log10Spec.of_inv {rt' : Runtime} (hi : ∀ σ d, rt'.Inv σ d → ∃ σ0, rt.Inv σ0 d ∧ ∀ q, σ0.own q → σ.own q)
+    (h : Log10Spec rt S) : Log10Spec rt' S :=
+  Spec.weaken h (fun _ ⟨a, h0, h1, hd⟩ => ⟨a, h0, h1, fun p b hp => hd p b fun σ d hσ =>
+    let ⟨σ0, h2, h3⟩ := hi σ d hσ
+    ⟨h3 p (hp σ0 d h2).1, (hp σ0 d h2).2⟩⟩) fun _ _ _ h => h
+
 theorem TlsGetAddrSpec.up {tb : BitVec 64} (h : TlsGetAddrSpec rt S tb) (hle : S ≤ S') :
     TlsGetAddrSpec rt S' tb := fun σ =>
   Spec.weaken (h σ) (fun _ ⟨a, r⟩ => ⟨RtPre.down hle a, r⟩)
