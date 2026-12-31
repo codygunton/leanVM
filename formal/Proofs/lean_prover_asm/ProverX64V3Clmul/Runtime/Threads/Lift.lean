@@ -431,6 +431,58 @@ theorem drain_wait (r : Run (arch lib Call Spawn)) (hfair : r.Fair) (i : Nat) :
         · exact hst ⟨j, hj1, hj, h⟩
         · exact hnk j (by omega) hj2 h
 
+/-- **A step within `R` of thread `i` is taken in the run**: in a fair run in which, from `n₀` on, every move but
+thread `i`'s own steps keeps `R` on its view while thread `i`'s steps have kept the bytes of `F` (`Quiet`), thread `i`,
+standing at `n` at the step, takes it at some `m`: up to `m` it stands where it stood, and after it its state is an
+end of the step within `R`, its view that end's memory. -/
+theorem run_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc)
+    (r : Run (arch lib Call Spawn)) (hfair : r.Fair) (i : Nat) {tb : BitVec 64} {F : BitVec 64 → Prop}
+    (htr : ∀ a b c, R a b → R b c → R a c) (n₀ : Nat)
+    (hkeep : ∀ k, n₀ ≤ k → ¬ IS r i k → Quiet r i F n₀ k →
+      R ((r.s k).view (arch lib Call Spawn) i) ((r.s (k + 1)).view (arch lib Call Spawn) i))
+    {s : MachineState} {mid : MachineState → Prop} (hs : StepAt lib Call Spawn tb F R s mid) :
+    ∀ n t, n₀ ≤ n → Quiet r i F n₀ n → (r.s n).thr i = some t → t.tb = tb → t.mode = .run →
+      At R t ((r.s n).view (arch lib Call Spawn) i) s →
+      ∃ m, n ≤ m ∧ IS r i m ∧ Quiet r i F n₀ (m + 1) ∧ (r.s m).thr i = some t ∧
+        At R t ((r.s m).view (arch lib Call Spawn) i) s ∧ ∃ l m₁, (r.s (m + 1)).thr i = some { t with st := l } ∧
+        (r.s (m + 1)).view (arch lib Call Spawn) i = l.data.dmem ∧ mid ⟨m₁, l.pc⟩ ∧ R m₁.dmem l.data.dmem ∧
+        l.data = { m₁ with dmem := l.data.dmem } := by
+  intro n t hn hq₀ ht htb hr hat
+  -- a first moment at which thread `i` steps, or cannot with an empty buffer
+  have hex : ∃ k, n ≤ k ∧ (IS r i k ∨ (¬ Enabled (arch lib Call Spawn) i (r.s k) ∧ (r.s k).buf i = [])) := by
+    by_cases hany : ∃ k, n ≤ k ∧ IS r i k
+    · obtain ⟨k, hk, h⟩ := hany; exact ⟨k, hk, .inl h⟩
+    · have hnone : ∀ k, n ≤ k → ¬ IS r i k := fun k hk h ↦ hany ⟨k, hk, h⟩
+      obtain ⟨ke, hke, hbe, -⟩ := (drain_wait r hfair i _ n (Nat.le_refl _)).resolve_left
+        fun ⟨k, hk, h⟩ ↦ hnone k hk h
+      obtain ⟨k, hk, hk'⟩ := hfair.threads i ke
+      rcases hk' with h | h
+      · exact absurd h (hnone k (by omega))
+      · have hs0 := size_mono r (a := ke) (k - ke) fun j h1 _ ↦ hnone j (by omega)
+        rw [show ke + (k - ke) = k by omega, hbe] at hs0
+        exact ⟨k, by omega, .inr ⟨h, size_eq_zero (by simp [size] at hs0 ⊢; omega)⟩⟩
+  obtain ⟨K, hK⟩ := hex
+  obtain ⟨k, hk, hmin⟩ := exists_min (P := fun k ↦ n ≤ k ∧ (IS r i k ∨
+    (¬ Enabled (arch lib Call Spawn) i (r.s k) ∧ (r.s k).buf i = []))) K K (Nat.le_refl _) hK
+  -- up to `k` thread `i` stands where it stood
+  have stay : ∀ e, n + e ≤ k → (r.s (n + e)).thr i = some t ∧
+      At R t ((r.s (n + e)).view (arch lib Call Spawn) i) s ∧ Quiet r i F n₀ (n + e) := by
+    intro e
+    induction e with
+    | zero => exact fun _ => ⟨ht, hat, hq₀⟩
+    | succ e ihe =>
+      intro hek
+      obtain ⟨htj, hatj, hqj⟩ := ihe (by omega)
+      have hnot : ¬ IS r i (n + e) := fun h ↦ hmin (n + e) (by omega) ⟨by omega, .inl h⟩
+      exact ⟨(not_step_keeps r hnot).2 t htj hr, hatj.move htr (hkeep _ (by omega) hnot hqj),
+        hqj.next fun h ↦ absurd h hnot⟩
+  obtain ⟨htk, hatk, hqk⟩ := (show n + (k - n) = k by omega) ▸ stay (k - n) (by omega)
+  obtain ⟨hen, hmv⟩ := can_step hsys hsp htk htb hr hatk hs
+  rcases hk.2 with hIS | ⟨hne, hbe⟩
+  · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp⟩ := hmv _ hIS.2
+    exact ⟨k, hk.1, hIS, hqk.next fun _ ↦ hview ▸ hkp, htk, hatk, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
+  · exact absurd (hen (.inl hbe)) hne
+
 /-- **A confined run of thread `i` is a run of it in the relation**: in a fair run in which, from `n₀` on, every move
 but thread `i`'s own steps keeps `R` on its view while thread `i`'s steps have kept the bytes of `F` (`Quiet`),
 thread `i`, standing at `n` where the run starts, reaches a state where the run ends, its steps having kept `F`. -/
@@ -448,46 +500,15 @@ theorem run_lift (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, 
   | done s hq => exact fun n t _ hq₀ ht htb hr hat => ⟨n, Nat.le_refl n, hq₀, t, s, ht, htb, hr, hq, hat⟩
   | step s mid hs _ ih =>
     intro n t hn hq₀ ht htb hr hat
-    -- a first moment at which thread `i` steps, or cannot with an empty buffer
-    have hex : ∃ k, n ≤ k ∧ (IS r i k ∨ (¬ Enabled (arch lib Call Spawn) i (r.s k) ∧ (r.s k).buf i = [])) := by
-      by_cases hany : ∃ k, n ≤ k ∧ IS r i k
-      · obtain ⟨k, hk, h⟩ := hany; exact ⟨k, hk, .inl h⟩
-      · have hnone : ∀ k, n ≤ k → ¬ IS r i k := fun k hk h ↦ hany ⟨k, hk, h⟩
-        obtain ⟨ke, hke, hbe, -⟩ := (drain_wait r hfair i _ n (Nat.le_refl _)).resolve_left
-          fun ⟨k, hk, h⟩ ↦ hnone k hk h
-        obtain ⟨k, hk, hk'⟩ := hfair.threads i ke
-        rcases hk' with h | h
-        · exact absurd h (hnone k (by omega))
-        · have hs0 := size_mono r (a := ke) (k - ke) fun j h1 _ ↦ hnone j (by omega)
-          rw [show ke + (k - ke) = k by omega, hbe] at hs0
-          exact ⟨k, by omega, .inr ⟨h, size_eq_zero (by simp [size] at hs0 ⊢; omega)⟩⟩
-    obtain ⟨K, hK⟩ := hex
-    obtain ⟨k, hk, hmin⟩ := exists_min (P := fun k ↦ n ≤ k ∧ (IS r i k ∨
-      (¬ Enabled (arch lib Call Spawn) i (r.s k) ∧ (r.s k).buf i = []))) K K (Nat.le_refl _) hK
-    -- up to `k` thread `i` stands where it stood
-    have stay : ∀ e, n + e ≤ k → (r.s (n + e)).thr i = some t ∧
-        At R t ((r.s (n + e)).view (arch lib Call Spawn) i) s ∧ Quiet r i F n₀ (n + e) := by
-      intro e
-      induction e with
-      | zero => exact fun _ => ⟨ht, hat, hq₀⟩
-      | succ e ihe =>
-        intro hek
-        obtain ⟨htj, hatj, hqj⟩ := ihe (by omega)
-        have hnot : ¬ IS r i (n + e) := fun h ↦ hmin (n + e) (by omega) ⟨by omega, .inl h⟩
-        exact ⟨(not_step_keeps r hnot).2 t htj hr, hatj.move htr (hkeep _ (by omega) hnot hqj),
-          hqj.next fun h ↦ absurd h hnot⟩
-    obtain ⟨htk, hatk, hqk⟩ := (show n + (k - n) = k by omega) ▸ stay (k - n) (by omega)
-    obtain ⟨hen, hmv⟩ := can_step hsys hsp htk htb hr hatk hs
-    rcases hk.2 with ⟨-, hst⟩ | ⟨hne, hbe⟩
-    · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp⟩ := hmv _ hst
-      have hat' : At R { t with st := l } ((r.s (k + 1)).view (arch lib Call Spawn) i) ⟨m₁, l.pc⟩ := by
-        rw [hview]
-        refine ⟨?_, hag₁⟩
-        show (⟨{ l.data with dmem := l.data.dmem }, l.pc⟩ : MachineState) = ⟨{ m₁ with dmem := l.data.dmem }, l.pc⟩
-        rw [← heq₁]
-      obtain ⟨k', hk', rest⟩ := ih _ hm₁ (k + 1) _ (by omega) (hqk.next fun _ ↦ hview ▸ hkp) hl htb hr hat'
-      exact ⟨k', by omega, rest⟩
-    · exact absurd (hen (.inl hbe)) hne
+    obtain ⟨k, hk, -, hqk, -, -, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩ :=
+      run_step hsys hsp r hfair i htr n₀ hkeep hs n t hn hq₀ ht htb hr hat
+    have hat' : At R { t with st := l } ((r.s (k + 1)).view (arch lib Call Spawn) i) ⟨m₁, l.pc⟩ := by
+      rw [hview]
+      refine ⟨?_, hag₁⟩
+      show (⟨{ l.data with dmem := l.data.dmem }, l.pc⟩ : MachineState) = ⟨{ m₁ with dmem := l.data.dmem }, l.pc⟩
+      rw [← heq₁]
+    obtain ⟨k', hk', rest⟩ := ih _ hm₁ (k + 1) _ (by omega) hqk hl htb hr hat'
+    exact ⟨k', by omega, rest⟩
 
 end
 
