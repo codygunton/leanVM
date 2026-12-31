@@ -79,7 +79,7 @@ attribute [local instance high] hostS
 /-- **C12.05: the premises of `rustMinStackAbsent` on the host and the library hold together**, for each stack `S0` of the C library. -/
 theorem rustMinStackAbsent_outer (B S0 : Nat) : ∃ kg, NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Getenv0.code kg ∧
     ProverAsm.Runtime.X64.EnvLookup.Closure.GetenvUnsetSpec minStackKey (wrt B) S0 := by
-  obtain ⟨kg, hg⟩ := placedS (f := Place.Runtime1.fGetenv0) (inRuntime1 _ (by simp [Place.Runtime1.fns])) (by decide +kernel)
+  obtain ⟨kg, hg⟩ := placedS (f := Place.Runtime1.fGetenv0) (inRuntime1 _ (by simp [Place.Runtime1.fns]))
   obtain ⟨_, he⟩ := getenv_in
   exact ⟨kg, hg, getenv_unset he _⟩
 

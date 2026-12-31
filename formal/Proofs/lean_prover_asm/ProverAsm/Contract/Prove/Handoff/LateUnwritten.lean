@@ -47,7 +47,7 @@ theorem HeadCode.entry [Host] {cd : Nat} (K : HeadCode cd) : Kraken.label! prove
 variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off Sw Sp So cd k k' : Nat} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
 
 /-- **From `prove_execution`'s entry `mx` in a call of Prove to its return with unconstrained reads**, for a run `e` that has one (`hu`). -/
-theorem execution_unwritten [CallShape] {Bs : HeapBlock → Prop} (K : HeadCode cd) (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+theorem execution_unwritten [CallShape] {Bs : HeapBlock → Prop} (K : HeadCode cd) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
     {m mx : MachineData} {σ1 : RtState} {H : BitVec 64 → Prop} {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
     {ebl kbl : List HeapBlock}
     (he : SharedEntry (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (b.S - 1024) σ1 H x program bl e ks ebl kbl x.rho mx)
@@ -113,7 +113,7 @@ theorem execution_unwritten [CallShape] {Bs : HeapBlock → Prop} (K : HeadCode 
     · exact .inl (List.mem_append_right _ hg)
 
 /-- **From `cpu::prove`'s entry `m` to its return with unconstrained reads**, for the run `e` that `execute_once` gives (`hone`), if it has one. -/
-theorem publish_unwritten [CallShape] (K : HeadCode cd) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+theorem publish_unwritten [CallShape] (K : HeadCode cd) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}

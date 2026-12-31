@@ -172,8 +172,8 @@ private theorem launch_fixed (hRC : RuntimeContracts rt libcStack workerStack tl
   have hsr := hF.segRun
   have hup := contracts_up hRC.1 (show libcStack ≤ c.S + WalkMem.walkFrame by omega)
   have L : Serial.Lib c := ⟨hp, hC.pre, hC.layout, hC.kit, hF.runPools, hup.2.2.2.2.1, hup.2.2.2.2.2.2.2.2.1⟩
-  have J := joinLib_of_contracts L hRC hsr hF.extra hdk hS
-  have M := mergeLib_placed hRC (show libcStack + 1008 ≤ c.S + WalkMem.walkFrame by omega) hsr.merge hdk
+  have J := joinLib_of_contracts L hRC hsr hF.extra (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC).bcmp hS
+  have M := mergeLib_placed hRC (show libcStack + 1008 ≤ c.S + WalkMem.walkFrame by omega) hsr.merge (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC).bcmp
   have W : Serial.WalkFails c := Serial.walkFails_of_mem (WalkMem.walkMem_placed (fns := WalkMem.walkMemCode.map fun b ↦ ("", b)) hRC hF.keccakPool (by
     rw [List.map_map]
     exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
@@ -329,7 +329,7 @@ private theorem cold_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
     · exact hwr q (.inr (.inr (.inr hq)))
   -- the setup's stops, inside the run from this launch
   have hstops := setupStops_ends (G := fun warm ↦ AllocationAbort warm ∨ NamedSetupStop c.rt (σ.tls 0) off kl StartRefused st warm) (s0 := st) hU.ends (fun _ h _ ↦ .inl h) fun _ h ↦ .inr (namedSetupStop_of h)
-  refine (eventually_tied (((Prep.launch_joined_cold_at Prep.allocAbort_ok hp L hcnt (hstops.poolIn hbud hdk hpool) (by omega) C held (S := Sd - SegRun.workerFrame) (by omega) r3 (by omega)
+  refine (eventually_tied (((Prep.launch_joined_cold_at Prep.allocAbort_ok hp L hcnt (hstops.pool hbud hpool (.of_spec hdk hpool)) (by omega) C held (S := Sd - SegRun.workerFrame) (by omega) r3 (by omega)
     (hdr _ (by omega) r2) hR.1 hR.2 hit hsl.inTask hW hEl (fun P σ' l' d' h ↦ ?_) (topo_reads hE) hbx fun {σ1 pn _} _ _ _ ↦ hcl σ1 pn).mono fun warm h ↦ h.symm.imp_left
       fun ⟨σ1, pn, ⟨h1, h2, h3⟩, h4⟩ ↦ ⟨σ1, pn, ⟨⟨_, _, so⟩, h1, h2, h3⟩, h4.mono fun st' h ↦
         h.elim (fun h ↦ .inl (.inl h)) fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)⟩))).mono fun _ h ↦ h.symm

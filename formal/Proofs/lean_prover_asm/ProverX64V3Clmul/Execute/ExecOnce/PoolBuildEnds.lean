@@ -156,7 +156,7 @@ private theorem pool_whole (h : BuildInPoolOf Ep rt S Si k σ M tb off x pi hold
 
 /-- **Each execution from the build's start at its place `z`**: the whole build to 2656 with no stop before it, or the first stop, with the whole build not done at or before it. `hE`: the setup of `POOL` ends in `Ep'`; `hEp`: at a place of `r` such an end is in `Ep`. -/
 theorem pool_build_ends {r : Nat → MachineState} {z : Nat} (hr : ProverX64V3Clmul.DispKit.Trace r) (hz : r z = ⟨m, Host.addrOf (k + 118)⟩) (hE : PoolUninit m.dmem → ∀ d, PoolInitIn Ep' (holeRt rt d) Si tb off) (hEp : ∀ i, Ep' (r i) → Ep (r i)) (K : RunCode k)
-    (F : ProverAsm.Contract.Prove.Handoff.Entry rt S σ tb off x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb off a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) off M m.dmem) (hS : MemSafe proveImageAll σ M) :
+    (F : ProverAsm.Contract.Prove.Handoff.Entry rt S σ tb off x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb off a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) off M m.dmem) (hS : MemSafe proveImageAll σ M) :
     PoolBuildEnds Ep r rt S Si k σ tb off a m z := by
   obtain ⟨n, hT, L, hN, h⟩ := ((build_inPool_made_in (μ := .each) (b0 := ⟨m, Host.addrOf (k + 118)⟩) (C0 := []) hE K F B hpow R hR hS).each).met_from hr hz
   by_cases hs : ∃ j ≤ n, BuildStopOf Ep rt k tb off m (r (z + j))

@@ -25,7 +25,7 @@ with the three bounds that are not in it, at `S = B + 5896`, the least one.
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 ProverAsm.Runtime
-open ProverAsm.Contract.Prove.EntryImage (ProveLibrary)
+open ProverAsm.Contract.Prove.EntryImage (ProveLibrary ProveLibraryDf)
 
 public section
 
@@ -57,6 +57,17 @@ theorem prove_stacks_iff {B T Sw : Nat} :
 theorem proveLibrary_of_stacks [Host] {rt : Runtime} {T Sw off : Nat} {tb cell : BitVec 64} (hRC : RuntimeContracts rt rt.budget Sw tb cell off) (hdk : DfKept)
     (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hW : rt.budget + 51888 ≤ Sw) :
     ∃ Sc, ProveLibrary rt T Sw (rt.budget + 5896 + segRunFrame + frameSize) tb cell off ∧ rt.budget + 6128 ≤ Sc ∧ Sc + SegRun.workerFrame ≤ Sw ∧
+      Sc + SegRun.workerFrame + drainFrame + 232 ≤ rt.budget + 5896 + WalkMem.walkFrame := by
+  obtain ⟨h1, h2⟩ := Nat.max_le.1 hT
+  obtain ⟨Sc, h⟩ := claim_stacks_iff.2 (⟨Nat.le_refl (rt.budget + 5896), by omega⟩ : _ ∧ rt.budget + 8224 ≤ Sw)
+  have e1 : segRunFrame = 5136 := rfl
+  have e2 : frameSize = 2896 := rfl
+  exact ⟨Sc, ⟨hRC, hdk, h1, h2, by omega, hW⟩, h⟩
+
+/-- `proveLibrary_of_stacks` with `LibDf` in the place of `DfKept`. -/
+theorem proveLibraryDf_of_stacks [Host] {rt : Runtime} {T Sw off : Nat} {tb cell : BitVec 64} (hRC : RuntimeContracts rt rt.budget Sw tb cell off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off)
+    (hT : max (rt.budget + 128448) (2 * rt.budget + 9936) ≤ T) (hW : rt.budget + 51888 ≤ Sw) :
+    ∃ Sc, ProveLibraryDf rt T Sw (rt.budget + 5896 + segRunFrame + frameSize) tb cell off ∧ rt.budget + 6128 ≤ Sc ∧ Sc + SegRun.workerFrame ≤ Sw ∧
       Sc + SegRun.workerFrame + drainFrame + 232 ≤ rt.budget + 5896 + WalkMem.walkFrame := by
   obtain ⟨h1, h2⟩ := Nat.max_le.1 hT
   obtain ⟨Sc, h⟩ := claim_stacks_iff.2 (⟨Nat.le_refl (rt.budget + 5896), by omega⟩ : _ ∧ rt.budget + 8224 ≤ Sw)

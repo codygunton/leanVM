@@ -3,6 +3,11 @@ import ProverAsm.Model.End.Shim
 import ProverAsm.Model.Bus.Leaves.BalanceBlocks
 import ProverAsm.Contract.Prove.FaultRun
 import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
+import ProverAsm.Heavy
+import LeanVM.Prover.Witness
+import Common.Probability
+import LeanVM.Protocol.ExperimentRpm
+import LeanVM.Protocol.EndToEnd.Complete.Rpm
 
 /-!
 # C11.10: the prover's model against the specification, on the executions of the executor
@@ -11,7 +16,7 @@ import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
   and proofs may rest on the text.
 - `ExecutedModelCompleteness`: `ProverEnd.modelCompleteness` for the same executions.
 
-**Neither text has a proof yet.** `ModelComputesProve` has two defects. It is circular: it speaks of any script `S`, and the specification's own
+**The first text has no proof yet**, and the second is proved from it (`executedModelCompleteness_of`). `ModelComputesProve` has two defects. It is circular: it speaks of any script `S`, and the specification's own
 script meets it. It is too wide: it speaks of every valid execution, also of one that no advice makes the executor return, and there the prover's
 model has nothing to say. Here the script is the one that a fixed model of the prover returns, and the execution is the one that `Exec.execute`
 returns.
@@ -177,46 +182,112 @@ def ExecutedModelIsProver : Prop :=
 
 /-! ## Completeness -/
 
-/-- **`S` is the script of the prover's model for the choice `c`**: some advice makes `Exec.execute` return
-the execution of `c`, the run has a witness, and the model of `cpu::prove` returns `S`. -/
-def IsModelScript (v : Free) (c : CompletenessChoice) (S : Script Unit) : Prop :=
-  ∃ (adv : Exec.Advice) (program : ProverAsm.Model.Shim.Program) (m : ProverAsm.Model.Execute.Mem GPow)
-    (y : WalkState GPow) (es : List Emit) (W : LeanVM.Prover.Witness) (stats : Stats),
-    Halts ⟨c.program, adv, c.input, c.ρ⟩ program m y es c.execution W ∧
-      Orch.prove (v.callees (haltRun program y es)) program program.decoded.witness
-        (c.input.word0, c.input.word1) c.ρ = .ok (S, stats)
+/-- **A run of the prover for the choice `c`**: an advice with which `Exec.execute` returns the execution of `c`, the program that `start` makes, the
+end of the serial walk and the witness. Nothing here speaks of the prover's model. -/
+structure ExecutedRun (c : CompletenessChoice) where
+  adv : Exec.Advice
+  program : ProverAsm.Model.Shim.Program
+  mem : ProverAsm.Model.Execute.Mem GPow
+  walk : WalkState GPow
+  emits : List Emit
+  witness : LeanVM.Prover.Witness
+  halts : Halts ⟨c.program, adv, c.input, c.ρ⟩ program mem walk emits c.execution witness
 
-/-- A choice that the prover's model answers: its execution is the one that `Exec.execute` returns for some
-advice, with a witness, at a rate from `1` to `4`. -/
-def Executed (v : Free) (c : CompletenessChoice) : Prop := ∃ S, IsModelScript v c S
+/-- The executor returns the execution of the choice for some advice, with a witness, at a rate from `1` to `4`. -/
+def Executed (c : CompletenessChoice) : Prop := Nonempty (ExecutedRun c)
+
+/-- A prover: the script that it gives for a run, or nothing. -/
+abbrev RunProver : Type := (c : CompletenessChoice) → ExecutedRun c → Option (Script Unit)
+
+/-- **The prover's model on a run**: the script of `Orch.prove`, or nothing where it returns an error. -/
+def modelScript (v : Free) : RunProver := fun c r ↦
+  match Orch.prove (v.callees (haltRun r.program r.walk r.emits)) r.program r.program.decoded.witness (c.input.word0, c.input.word1) c.ρ with
+  | .ok (S, _) => some S
+  | .error _ => none
+
+/-- The proof that a script gives. Without a script there is no proof. -/
+def proofFrom {M : Type → Type} [Monad M] (F : KeccakState → M KeccakState) (c : CompletenessChoice) :
+    Option (Script Unit) → M (Option Proof)
+  | some S => ProverEnd.runModel F c.program c.input S
+  | none => pure none
 
 open Classical in
-/-- The completeness experiment with the model's script on the executed choices, and the specification's
-prover on the others, which the event does not count. -/
-noncomputable def executedExperiment (v : Free) (S : CompletenessChoice → Script Unit)
-    (adversary : CompletenessAdversary) : Rpm.Comp (CompletenessChoice × Bool) := do
+/-- **The completeness experiment for the prover `P`.** On an executed choice `P` makes the proof, from the run that `R` picks. The other choices are
+not counted; there the specification's prover stands. -/
+noncomputable def executedExperiment (P : RunProver) (R : ∀ c, Executed c → ExecutedRun c) (adversary : CompletenessAdversary) :
+    Rpm.Comp (CompletenessChoice × Bool) := do
   let choice ← adversary
   let accepted ← proveAndVerify Rpm.queryPermutation choice.program choice.input
-    (if Executed v choice then
-      ProverEnd.runModel Rpm.queryPermutation choice.program choice.input (S choice)
+    (if h : Executed choice then proofFrom Rpm.queryPermutation choice (P choice (R choice h))
     else LeanVM.Prover.prove Rpm.queryPermutation choice.program choice.input choice.execution choice.ρ)
   return (choice, accepted)
+
+/-- **The prover `P` is complete on the executed choices**, whichever run `R` picks for each: an executed choice whose proof the verifier rejects, or
+for which `P` makes no proof, has probability at most `completenessBound Q`. -/
+def CompleteOnExecuted (P : RunProver) : Prop :=
+  ∀ (R : ∀ c, Executed c → ExecutedRun c) (adversary : CompletenessAdversary) (Q : Nat),
+    adversary.QueryCostAtMost Rpm.permutationCallCost Q →
+    Rpm.Pr (Rpm.run (executedExperiment P R adversary)) (fun outcome ↦ Executed outcome.1 ∧ outcome.2 = false) ≤ completenessBound Q
 
 /-- **C11.10, the prover's model is complete.** An adversary of cost at most `Q` chooses an execution that `Exec.execute` returns for some advice. The
 verifier rejects the proof of the prover's model, or the model makes none, with probability at most `completenessBound Q`.
 
 - **Date and source:** 31 December 2026. It is `ProverEnd.modelCompleteness` for the choices of `ExecutedModelIsProver`: the old theorem asks for
-  `ModelComputesProve`, so nobody can use it with the new text. The maintainer approved the new text; this consequence was not put to him apart.
-- **Premises:** on each executed choice `S` is a script that the prover's model returns, and the query bound. Such an `S` exists, as `Executed` asks
-  for one script for each such choice.
+  `ModelComputesProve`, so nobody can use it with the new text. The project's coordinator approved it as a consequence of the approved text.
+- **A model that fails counts as rejected.** Which choices count (`Executed`) says nothing of the model, and a model that returns an error makes no
+  proof. `ExecutedModelCheck.lean` shows that a prover that does nothing does not meet this text, nor does one with the empty script.
+- **The run is not unique.** Two advices can give one execution. The text holds for every way to pick the run (`R`).
 - **What it does not say:** the bound is over a random permutation, as in `Completeness`. It says nothing of Keccak-f[1600], and it does not count a
   valid choice that is not `Executed`.
-- **Not proved.** -/
-def ExecutedModelCompleteness : Prop :=
-  ∀ (v : Free) (S : CompletenessChoice → Script Unit), (∀ c, Executed v c → IsModelScript v c (S c)) →
-    ∀ (adversary : CompletenessAdversary) (Q : Nat),
-      adversary.QueryCostAtMost Rpm.permutationCallCost Q →
-      Rpm.Pr (Rpm.run (executedExperiment v S adversary))
-        (fun outcome ↦ Executed v outcome.1 ∧ outcome.2 = false) ≤ completenessBound Q
+- **Proved from `ExecutedModelIsProver`**, which has no proof yet (`executedModelCompleteness_of`). -/
+def ExecutedModelCompleteness : Prop := ∀ v : Free, CompleteOnExecuted (modelScript v)
+
+/-- **The prover `P` is the specification's prover on the executed choices**: `ExecutedModelIsProver` for any prover. -/
+def ProverOnExecuted (P : RunProver) : Prop :=
+  ∀ (c : CompletenessChoice) (r : ExecutedRun c), ∃ S, P c r = some S ∧
+    ∀ {M : Type → Type} [Monad M] (F : KeccakState → M KeccakState),
+      LeanVM.Prover.prove F c.program c.input c.execution c.ρ = ProverEnd.runModel F c.program c.input S
+
+theorem executedModelIsProver_iff : ExecutedModelIsProver ↔ ∀ v : Free, ProverOnExecuted (modelScript v) := by
+  constructor
+  · intro h v c r
+    obtain ⟨S, stats, h1, h2⟩ := h v _ _ _ _ _ _ _ r.halts
+    refine ⟨S, ?_, h2⟩
+    unfold modelScript
+    rw [h1]
+  · intro h v x program m y es t W hx
+    obtain ⟨S, h1, h2⟩ := h v ⟨x.prog, x.input, t, x.rho⟩ ⟨x.adv, program, m, y, es, W, hx⟩
+    unfold modelScript at h1
+    split at h1
+    · next S' stats h3 => exact ⟨S', stats, h3, by obtain rfl := Option.some.inj h1; exact h2⟩
+    · exact absurd h1 (by simp)
+
+/-- An executed choice is a valid one. -/
+theorem Executed.valid {c : CompletenessChoice} (h : Executed c) : c.Valid := by
+  obtain ⟨r⟩ := h
+  have hw := (isSome_witness?_iff c.program c.input c.execution).1 (Option.isSome_iff_exists.2 ⟨_, r.halts.witness⟩)
+  exact ⟨hw.1, hw.2, r.halts.rate⟩
+
+/-- **A prover that is the specification's on the executed choices is complete there.** -/
+theorem ProverOnExecuted.complete {P : RunProver} (hP : ProverOnExecuted P) : CompleteOnExecuted P := by
+  intro R adversary Q hQ
+  have e : executedExperiment P R adversary = completenessExperiment adversary := by
+    unfold executedExperiment completenessExperiment
+    congr 1
+    funext c
+    split_ifs with hc
+    · obtain ⟨S, h1, h2⟩ := hP c (R c hc)
+      rw [h1, h2]
+      rfl
+    · rfl
+  rw [e]
+  exact (Rpm.Pr_mono _ fun _ h ↦ ⟨h.1.valid, h.2⟩).trans (completeness_of_vcv completeness_holds_vcv adversary Q hQ)
+
+/-- **The model's completeness follows from the approved text.** -/
+theorem executedModelCompleteness_of (h : ExecutedModelIsProver) : ExecutedModelCompleteness :=
+  fun v ↦ (executedModelIsProver_iff.1 h v).complete
+
+#guard_axioms executedModelIsProver_iff
+#guard_axioms executedModelCompleteness_of
 
 end Deployment.C11.Target

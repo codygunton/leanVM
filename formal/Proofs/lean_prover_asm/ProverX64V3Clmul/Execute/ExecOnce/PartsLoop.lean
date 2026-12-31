@@ -275,7 +275,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {g0 : Nat → BitV
 
 /-- **A part's names**, from the loop's head to its ids. -/
 theorem part_names (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : StrRehashSpec c.rt c.S)
-    (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
+    (hbcmp : BcmpSpecDf c.S) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (hfree : FreeSpec c.rt c.S) (hmal : MallocSpec c.rt c.S)
     (hx : PartsH c g0 x) (ht : t < x.T) (hA : At492 k c D g0 x t st) :
     Eventually (step1 Host.exe) (fun st' ↦ At800 k c D g0 x t st' ∨ AllocAbort st') st := by
@@ -356,7 +356,7 @@ theorem part_names (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : St
       (fun d hd ↦ (hpart d hd.1).at') hA1).bind fun st2 h2 ↦ h2.elim (fun ⟨g2, hA2⟩ ↦ ?_) fun h2 ↦ .done _ (.inr h2)
     have hN := PartF.nms (h := x.ph t) (part := x.part t) hS.held hpart hP.mem.1 hpos
       (fun _ hb ↦ List.mem_append_left _ hb) (hx.ok t ht) (hx.off t ht)
-    refine (names_all hp he hl hrh hbcmp hdk hgs hgp hfree (wit := x.wit) (strs := [])
+    refine (names_all hp he hl hrh hbcmp hgs hgp hfree (wit := x.wit) (strs := [])
       (hx.rh.mono fun _ hd ↦ hd.1.1) (hx.wok.mono fun _ hd ↦ hd.1.1) hN hMr hbr hS hst.emp hst.ent (by omega) (by omega)
       hG h71 hA2).mono fun st3 h3 ↦ h3.imp_left ?_
     rintro ⟨H', ss', ps', tm', gl, g3, hS3, hE3, hI, hG3, h72, hA3⟩
@@ -543,7 +543,7 @@ theorem part_next (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hx : Part
 
 /-- **The parts from `t` on**: every one in the streams, at the slots' drop (925), or an allocation failure. -/
 theorem parts_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : StrRehashSpec c.rt c.S)
-    (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
+    (hbcmp : BcmpSpecDf c.S) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (hfree : FreeSpec c.rt c.S) (hmal : MallocSpec c.rt c.S)
     (hx : PartsH c g0 x) : ∀ (r t : Nat) (st : MachineState), t < x.T → x.T ≤ t + r → At492 k c D g0 x t st →
       Eventually (step1 Host.exe) (fun st' ↦ AtDone k c D c925 g0 x x.T (fun _ ↦ True) st' ∨
@@ -552,7 +552,7 @@ theorem parts_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : St
   induction r with
   | zero => exact fun t st h1 h2 _ ↦ absurd h1 (by omega)
   | succ r ih =>
-    exact fun t st h1 h2 hA ↦ (part_names hp he hl hrh hbcmp hdk hgs hgp hfree hmal hx h1 hA).bind fun st1 h3 ↦
+    exact fun t st h1 h2 hA ↦ (part_names hp he hl hrh hbcmp hgs hgp hfree hmal hx h1 hA).bind fun st1 h3 ↦
       h3.elim (fun h3 ↦ (part_ids hp he hl hfree hx h1 h3).bind fun st2 h4 ↦ (part_next hp he hl hx h1 h4).bind
         fun st3 h5 ↦ h5.elim (fun h5 ↦ .done _ (.inl h5.2)) fun ⟨h6, h5⟩ ↦ ih (t + 1) st3 h6 (by omega) h5)
         fun h3 ↦ .done _ (.inr h3)
