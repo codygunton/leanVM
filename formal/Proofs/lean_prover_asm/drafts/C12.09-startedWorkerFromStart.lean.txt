@@ -1,0 +1,45 @@
+-- C12.09, recommended form (draft, not built). The target `startedWorkerAt`
+-- (docs/ai/prover-fv/drafts/targets/C12.09.lean:23) is false as stated; why, by source line
+-- (formal/Bridge/rustc_prover/shim/asm/prover-x86v3clmul.s at fork main 017a94753f76):
+--
+-- 1. IN_TASK. Its conclusion asks `IN_TASK = 0` at the generation cut. `worker_main` sets it to 1 before
+--    the first generation load and never clears it on a worker (crates/prover/parallel/src/lib.rs:179,
+--    asm 233764 `movb $1, IN_TASK`; loads of `pool.generation` at 233803, 233815, 233856).
+-- 2. Entry. At `startCallLabel` (asm 240702) the start is no longer pending: `thread_start` has set
+--    `CURRENT` (406695) and freed the start block (406757) before `callq *24(%r12)` (406762). With the
+--    target's `CURRENT = 0` the worker's loop takes `init_current` (233777 `jbe .LBB576_53`, 234009), which
+--    makes a NEW record (Thread::new, malloc), so the handle published is not `σ.thr w` and
+--    `threadOf … = σ'.thr w`, `CURRENT = σ'.thr w + 16` with `Late.threads` (SameThreads) cannot hold.
+-- 3. No code, no library. `Host` is any program: nothing places the start's code, and the start calls
+--    `pthread_setspecific` (406683, 233890, 233941), `pthread_self`/`pthread_setname_np` (406733-406737),
+--    `LazyKey::lazy_init` → `pthread_key_create`/`pthread_key_delete` (401882-401932), `free` (406757,
+--    233560), `__tls_get_addr`, `memcpy`. Main's Bridge has contracts for `free`, `memcpy`,
+--    `__tls_get_addr`, `__cxa_thread_atexit_impl` (Statement/Runtime/{Alloc,Libc}.lean) and NONE for the
+--    five `threadSyms` pthread functions (Statement/Runtime/Tls.lean:99 lists their GOT slots only).
+--
+-- Recommended: start at the pthread entry, pending; IN_TASK = 1; the placement and the contracts as
+-- premises. `ThreadCalls rt S` (the five pthread contracts) does not exist on main: it is a new trusted
+-- statement (lane B's unapproved Bridge/ProverAsm/Statement/Runtime/ThreadRun.lean at 4241578b03 is one
+-- candidate). `StartPlaced` is `NativeRustcX64.Placed` of thread_start, the call_once shim, the hooks
+-- closure, `linux_like::register`, `LazyKey::lazy_init`, the worker's loop
+-- (Bridge/ProverX64V3Clmul/Code/Pool/Closure0Closure1Closure12.lean) and `OnceLock<Thread>::initialize`.
+-- LateStartFails (TCB-runtime.md) stays open: the post allows a stop entry.
+
+def threadStartLabel : Label :=
+  "_RNvNvMs0_NtNtNtCs8ZKwes1zzDd_3std3sys6thread4unixNtB7_6Thread3new12thread_start"
+
+def startedWorkerFromStart [Host] (rt : Runtime) (S T w : Nat) (tb cell : BitVec 64) (off : Nat)
+    (wp : BitVec 64) (generationPC : Int64) (σ : RtState) (entry : MachineState) : Prop :=
+  StartPlaced → Contracts rt S tb cell off → ThreadCalls rt S →
+  0 < w → w < T → entry.pc = Kraken.label! threadStartLabel → reg entry.data .rdi = σ.arg w →
+  RtPre rt S σ entry.data → ThreadRec (addrOf currentDtpoffLabel) σ entry.data.dmem w →
+  StartReady σ T σ.tls entry.data.dmem →
+  WordAt entry.data.dmem (σ.tls w + addrOf currentDtpoffLabel) 8 0 →
+  ¬ WordAt entry.data.dmem (onceAddr wp w) 4 0 →
+  Eventually (step1 Host.exe) (fun st ↦ st.pc = generationPC) entry →
+  Eventually (step1 Host.exe) (fun idle ↦ AtStop idle ∨ idle.pc = generationPC ∧
+    ∃ σ', Late rt T wp σ.tls σ entry.data.dmem σ' idle.data.dmem ∧
+      WordAt idle.data.dmem (onceAddr wp w) 4 0 ∧ threadOf idle.data.dmem wp w = σ'.thr w ∧
+      WordAt idle.data.dmem (σ'.tls w + addrOf workerIdDtpoffLabel) 8 w ∧
+      WordAt idle.data.dmem (σ'.tls w + addrOf inTaskDtpoffLabel) 1 1 ∧
+      WordAt idle.data.dmem (σ'.tls w + addrOf currentDtpoffLabel) 8 (σ'.thr w + 16#64).toNat) entry
