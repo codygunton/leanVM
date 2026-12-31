@@ -144,6 +144,7 @@ theorem others_move (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' 
     (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) {T m : Nat} (hinv : PoolAt r p T m)
     (hT : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     (hwork : 1 ≤ r.who m → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
+    (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i)
     (h0 : ¬ IS r 0 m) (hlive : (r.s m).thr 0 ≠ none) (hcl : Closed (wordsAt (r.s m).mem p).entry)
     (hq : joinedAny (fun j ↦ JoinedH r p j m) T = 0)
     (hex : ∀ e ∈ wordEnts p ((r.s m).buf 0), IsZ (exitedAt p) e) :
@@ -168,7 +169,7 @@ theorem others_move (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' 
   · have hw0 : r.who m ≠ 0 := fun h ↦ h0 ⟨h, h ▸ hst⟩
     obtain ⟨ht0, hb0⟩ := step_other hst (Ne.symm hw0) hlive
     rcases hwork (by omega) hst with hqt | ⟨t, ht, hr, hpc, hb, hcx, hax, -⟩ | ⟨t, -, -, -, -, hn⟩
-    · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hst hqt
+    · obtain ⟨he, hx⟩ := wordsSame_of_quietAt hst hqt (hlw _ (by omega) (hT hst) m)
       exact same ht0 hb0 he hx
     · obtain ⟨-, -, -, -, -, ⟨-, hrax, -, -⟩ | ⟨-, hmem⟩⟩ :=
         join_step hsys hsp hp ht hr hpc hl201 hb hnw (hmapE m) hcx hst
@@ -215,14 +216,14 @@ variable (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, Spawn tb
   (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8) {T m : Nat} (hinv : PoolAt r p T m)
   (hT : Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
   (hwork : 1 ≤ r.who m → Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m)
-  (h0 : ¬ IS r 0 m)
-include hsys hsp hp hl201 hnw hmapE hinv hT hwork h0
+  (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i) (h0 : ¬ IS r 0 m)
+include hsys hsp hp hl201 hnw hmapE hinv hT hwork hlw h0
 
 /-- **Closed and quiet, kept by every move but thread 0's steps.** -/
 theorem cw_next (h : CW r p T m) : CW r p T (m + 1) := by
   obtain ⟨hlive, hw, hcl, hq⟩ := h
   obtain ⟨hl', hq', he, ⟨hw', -⟩ | ⟨_, _, h1, -, -⟩⟩ :=
-    others_move hsys hsp hp hl201 hnw hmapE hinv hT hwork h0 hlive hcl hq (by rw [hw]; nofun)
+    others_move hsys hsp hp hl201 hnw hmapE hinv hT hwork hlw h0 hlive hcl hq (by rw [hw]; nofun)
   · exact ⟨hl', hw'.trans hw, by rw [he]; exact hcl, hq'⟩
   · rw [hw] at h1; cases h1
 
@@ -232,7 +233,7 @@ theorem win_next (h : Win r p T m) : Win r p T (m + 1) := by
   obtain ⟨hlive, ⟨e₁, hw, hz⟩ | ⟨hw, hx, hcl, hq⟩⟩ := h
   · obtain ⟨hcl, hq⟩ := hinv.1.quiet (by rw [hw]; nofun)
     obtain ⟨hl', hq', he, ⟨hw', -⟩ | ⟨e, B, h1, h2, hm⟩⟩ :=
-      others_move hsys hsp hp hl201 hnw hmapE hinv hT hwork h0 hlive hcl hq
+      others_move hsys hsp hp hl201 hnw hmapE hinv hT hwork hlw h0 hlive hcl hq
         (by rw [hw]; exact fun e he ↦ (List.mem_singleton.1 he) ▸ hz)
     · exact ⟨hl', .inl ⟨e₁, hw'.trans hw, hz⟩⟩
     · rw [hw, List.cons.injEq] at h1
@@ -241,7 +242,7 @@ theorem win_next (h : Win r p T m) : Win r p T (m + 1) := by
       show wordOf _ _ 8 = 0
       rw [hm]; exact apply_zero hz _
   · obtain ⟨hl', hq', he, ⟨hw', hx'⟩ | ⟨_, _, h1, -, -⟩⟩ :=
-      others_move hsys hsp hp hl201 hnw hmapE hinv hT hwork h0 hlive hcl hq (by rw [hw]; nofun)
+      others_move hsys hsp hp hl201 hnw hmapE hinv hT hwork hlw h0 hlive hcl hq (by rw [hw]; nofun)
     · exact ⟨hl', .inr ⟨hw'.trans hw, hx'.trans hx, by rw [he]; exact hcl, hq'⟩⟩
     · rw [hw] at h1; cases h1
 

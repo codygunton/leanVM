@@ -249,6 +249,8 @@ structure WorkerHyp (k : Nat) (r : Run (arch lib Call Spawn)) (p sp : BitVec 64)
     (Back k r i (m + 1) → ∃ t, (r.s (m + 1)).thr i = some t ∧ t.mode = .run ∧ rspOf t.st.data = sp ∧
       reg t.st.data .r14 = p)
   stop : ∀ n₀, StopAt r i n₀ → ∀ m, n₀ ≤ m → IS r i m → Lift.QuietAt r i (WordByte p) m
+  /-- The pool's two words are no library bytes on its view. -/
+  lw : WordsOff r p i
 
 /-- **Where worker `i` stands at `m`**, ready for its next step. -/
 inductive WPos (k : Nat) (r : Run (arch lib Call Spawn)) (p sp : BitVec 64) (i m : Nat) : Prop
@@ -364,14 +366,15 @@ theorem atDrain_of {t : Thr MachineState} {s : MachineState} {d : DataMem} (hat 
   · show t.st.data.regs.get64 .r14 = p; rw [hrg]; exact h.2.2.2.2.1
 
 /-- **Ready in `drain`**: ended at `m` (back at the exit, or at a stop entry), or still in it. -/
-theorem ready_drain {m n : Nat} {t₀ : Thr MachineState} (hnm : n ≤ m) (ht₀ : (r.s n).thr i = some t₀)
+theorem ready_drain (hlw : WordsOff r p i) {m n : Nat} {t₀ : Thr MachineState} (hnm : n ≤ m)
+    (ht₀ : (r.s n).thr i = some t₀)
     (hr₀ : t₀.mode = .run) (hd : AtDrain k sp p (view t₀.st ((r.s n).view (arch lib Call Spawn) i)))
     (hjn : JoinedH r p i n) (hq : Lift.Quiet r i (WordByte p) n m)
     (hne : ∀ n', n ≤ n' → n' < m → ¬ Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data n') :
     WPos (lib := lib) (Call := Call) (Spawn := Spawn) k r p sp i m := by
   by_cases hE : Ended r i (view t₀.st ((r.s n).view (arch lib Call Spawn) i)).data m
   · obtain ⟨t, ht, hr, ⟨hpc, hrsp, hcs⟩ | hst⟩ := hE
-    · have hJ := joinedH_stays hjn (m - n) (by rwa [Nat.add_sub_cancel' hnm])
+    · have hJ := joinedH_stays hlw hjn (m - n) (by rwa [Nat.add_sub_cancel' hnm])
       rw [Nat.add_sub_cancel' hnm] at hJ
       refine .ret t ht hr ⟨hpc.trans hd.2.1, ?_, (hcs .r14 rfl).trans hd.2.2.2.2.1⟩ hJ
       rw [hrsp, hd.2.2.1, BitVec.sub_add_cancel]
@@ -390,7 +393,7 @@ theorem ready_into {m : Nat} {t : Thr MachineState} {s : MachineState} (ht : (r.
   cases he with
   | step _ mid hs hrest => exact .into t s mid ht hr hat hs hrest hj
   | done _ hQ =>
-    exact ready_drain (Nat.le_refl _) ht hr (atDrain_of hat hQ (W.mapF m)) hj DrainWalk.quiet_nil
+    exact ready_drain W.lw (Nat.le_refl _) ht hr (atDrain_of hat hQ (W.mapF m)) hj DrainWalk.quiet_nil
       fun _ h1 h2 ↦ absurd h2 (by omega)
 
 include hp hlib hnw W in
@@ -414,16 +417,16 @@ theorem ready_off {m n₀ : Nat} (hle : n₀ ≤ m) (hfrom : OffFrom k r i n₀)
       · rw [show m' = m by omega]; exact fun hb ↦ hB ⟨by omega, hb⟩) hn
 
 /-- A quiet step leaves every status. -/
-theorem joinedH_quiet {m : Nat} (hIS : IS r i m) (hq : Lift.QuietAt r i (WordByte p) m) :
+theorem joinedH_quiet (hlw : WordsOff r p i) {m : Nat} (hIS : IS r i m) (hq : Lift.QuietAt r i (WordByte p) m) :
     JoinedH r p i (m + 1) ↔ JoinedH r p i m :=
-  let ⟨he, hx⟩ := wordsSame_of_quietAt hIS.2 hq
+  let ⟨he, hx⟩ := wordsSame_of_quietAt hIS.2 hq (hlw m)
   joinedH_same he hx
 
 /-- The status after a move that is quiet if it is the worker's step. -/
-theorem joinedH_next {m : Nat} (hq : IS r i m → Lift.QuietAt r i (WordByte p) m) :
+theorem joinedH_next (hlw : WordsOff r p i) {m : Nat} (hq : IS r i m → Lift.QuietAt r i (WordByte p) m) :
     JoinedH r p i (m + 1) ↔ JoinedH r p i m := by
   by_cases hIS : IS r i m
-  · exact joinedH_quiet hIS (hq hIS)
+  · exact joinedH_quiet hlw hIS (hq hIS)
   · exact joinedH_other hIS
 
 include hsys hsp in
@@ -454,7 +457,7 @@ theorem wpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
     by_cases hIS : IS r i m
     · obtain ⟨hq, l, m₁, hl, hm₁, hat', -, -⟩ := stepAt_run hsys hsp ht hr hat hs hIS
       exact ⟨fun _ ↦ .inl hq, ready_seg hl hr hat' (hrest _ hm₁)
-        (by rw [joinedH_quiet hIS hq]; exact hn)⟩
+        (by rw [joinedH_quiet W.lw hIS hq]; exact hn)⟩
     · have ht' := (Lift.not_step_keeps r hIS).2 t ht hr
       exact ⟨fun h ↦ absurd h hIS, .free t s mid ht' hr
         (Lift.At.move (R := RW sp) (fun _ _ _ h₁ h₂ ↦ rw_trans h₁ h₂) hat (W.frame m hIS)) hs hrest
@@ -466,7 +469,7 @@ theorem wpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
       have hat : At (fun d₁ d₂ ↦ d₂ = d₁) t ((r.s m).view (arch lib Call Spawn) i)
           (view t.st ((r.s m).view (arch lib Call Spawn) i)) := ⟨rfl, rfl⟩
       obtain ⟨hq, l, m₁, hl, ⟨hw', -⟩, -, -, heq⟩ := stepAt_run hsys hsp ht hr hat hs hIS
-      have hn' : ¬ JoinedH r p i (m + 1) := by rw [joinedH_quiet hIS hq]; exact hn
+      have hn' : ¬ JoinedH r p i (m + 1) := by rw [joinedH_quiet W.lw hIS hq]; exact hn
       have hrg : l.data.regs = m₁.regs := by rw [heq]
       have hwl : WReg k sp p (j + 1) l := ⟨hw'.1, by
         show l.data.regs.get64 .rsp = sp; rw [hrg]; exact hw'.2.1, by
@@ -497,7 +500,7 @@ theorem wpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
     by_cases hIS : IS r i m
     · obtain ⟨hq, l, m₁, hl, hm₁, hat', -, -⟩ := stepAt_run hsys hsp ht hr hat hs hIS
       exact ⟨fun _ ↦ .inl hq, ready_into W hl hr hat' (hrest _ hm₁)
-        (by rw [joinedH_quiet hIS hq]; exact hj)⟩
+        (by rw [joinedH_quiet W.lw hIS hq]; exact hj)⟩
     · have ht' := (Lift.not_step_keeps r hIS).2 t ht hr
       exact ⟨fun h ↦ absurd h hIS, .into t s mid ht' hr
         (Lift.At.move (R := RW sp) (fun _ _ _ h₁ h₂ ↦ rw_trans h₁ h₂) hat (W.frame m hIS)) hs hrest
@@ -511,7 +514,7 @@ theorem wpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
         · rwa [show n' = m + 1 by omega] at hq'
         · exact absurd (ended_of ht' hr' hend) (hne n' h1 h)
     exact ⟨fun hIS ↦ .inl (hq' m hnm (Nat.lt_succ_self m) hIS),
-      ready_drain (by omega) ht₀ hr₀ hd hjn hq' fun n' h1 h2 ↦ hne n' h1 (by omega)⟩
+      ready_drain W.lw (by omega) ht₀ hr₀ hd hjn hq' fun n' h1 h2 ↦ hne n' h1 (by omega)⟩
   | ret t ht hr hw hj =>
     by_cases hIS : IS r i m
     · refine ⟨fun _ ↦ .inr (.inr ⟨t, ht, hr, hw.1, hw.2.2, hj⟩), ?_⟩
@@ -526,7 +529,7 @@ theorem wpos_step (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
   | off n₀ hle hfrom hnb hn =>
     have hq := (W.off n₀ hfrom m hle hnb).1
     exact ⟨fun hIS ↦ .inl (hq hIS), ready_off hp hlib hnw W (by omega) hfrom
-      (fun m' h1 h2 ↦ hnb m' h1 (by omega)) (by rw [joinedH_next hq]; exact hn)⟩
+      (fun m' h1 h2 ↦ hnb m' h1 (by omega)) (by rw [joinedH_next W.lw hq]; exact hn)⟩
 
 include hsys hsp hp hlib hnw W in
 /-- **Where the worker stands, at every moment up to `M`** up to which the pool's invariant holds. -/
@@ -575,7 +578,7 @@ theorem poolInv_run_loop (hsys : lib (Kraken.label! "syscall"))
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1))
     (sp : Nat → BitVec 64) (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) T i) :
     ∀ m, PoolAt r p T m :=
-  poolInv_run_workers hsys hsp hp hl201 hl205 r hnw hmapE hmapX hjb h0 hT hsite
+  poolInv_run_workers hsys hsp hp hl201 hl205 r hnw hmapE hmapX hjb h0 hT (fun i h1 h2 ↦ (hW i h1 h2).lw) hsite
     (worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp hW)
 
 end
