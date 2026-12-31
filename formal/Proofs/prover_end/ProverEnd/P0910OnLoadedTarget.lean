@@ -37,7 +37,11 @@ loader's rule (that the real file passes them is not shown), `ProcessAt`, `CallR
 statement's executor halts; more ends (`EarlyBack`, `LateBack`, `RunStop`); `TraceAt` and `LinkOk` say less.
 
 **Where it is stronger.** No placed code, link or image is a premise: they follow from the checks. `P09Gaps`' clauses and `Entry` are
-conclusions at 118; `PoolPlaces` says more. -/
+conclusions at 118; `PoolPlaces` says more.
+
+**Limit:** as stated, a run that reaches an allocation exit at any point after directive 118, even after a later cut, meets this theorem's stop
+arm, so the theorem does not give the claims at 1856, 2009 and 2656 (and, for P.10, at 2658) for a run that fails an allocation later, for
+example in WHIR; a stronger form, which ties each stop to the cuts before it, is being proved. -/
 def p09OnLoaded : Prop :=
   ∀ {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
@@ -78,7 +82,11 @@ namespace Deployment.P10.Target
 
 /-- **P.10 in a process that loaded a checked file**: from the window, the join at 2009 and the packet at 2656 and 2658, or a stop of the build
 after the cuts it passed. The text was corrected on 31 December 2026; it is P.09's (`Deployment.P09.Target.p09OnLoaded`), with the reason and the
-comparison given there. -/
+comparison given there.
+
+**Limit:** as stated, a run that reaches an allocation exit at any point after directive 118, even after a later cut, meets this theorem's stop
+arm, so the theorem does not give the claims at 1856, 2009 and 2656 (and, for P.10, at 2658) for a run that fails an allocation later, for
+example in WHIR; a stronger form, which ties each stop to the cuts before it, is being proved. -/
 def p10OnLoaded : Prop := Deployment.P09.Target.p09OnLoaded
 
 theorem p10OnLoaded_eq : Deployment.P10.Target.p10OnLoaded = ProverAsm.Wave0.Build.P10OnLoaded := rfl
