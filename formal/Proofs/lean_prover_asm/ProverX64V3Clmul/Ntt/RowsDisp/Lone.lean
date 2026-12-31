@@ -84,6 +84,7 @@ theorem BrJob.lone (J : BrJob X c x kb ka kf kr N0) (L : c.Rec x.Out σ ls e.dme
           rcases hl with rfl | rfl | rfl | rfl | rfl <;> exact ⟨by simp [runtimeSyms], by decide⟩
         exact R0.got_free hsym.1 hsym.2 hq
       · exact use q (.inr hq)
+    rsGot := fun q hq => (J.reads q hq).elim (fun hf => hp.stk_got (hp.fr_stk hf.1)) (·.got)
     outNw := J.outNw
     outOff := fun i hi q hq => by
       have hq : x.Out q := ⟨i, hi, hq⟩
