@@ -60,6 +60,7 @@ example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : P
   obtain ⟨ex, hex⟩ := P.halts
   obtain ⟨r, hr, h0⟩ := exists_trace ⟨b.m0, Host.addrOf b.k⟩
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks P.runtime P.df P.stack P.worker
+  replace B := B.toDf
   exact ⟨b, M, cd, ex, hex, r, hr, h0, prove_build_each (md := .any) (C₀ := C₀) trivial P.list P.more P.prove P.execution
     W.once W.segments W.walk P.link E P.exec P.objects B P.getenv h1 h2 h3 P.legal P.kept P.valid P.rate
     (startEnds_of_keys P.list B P.tables hrk P.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _) hr h0⟩

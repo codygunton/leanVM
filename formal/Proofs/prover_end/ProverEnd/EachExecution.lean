@@ -73,6 +73,7 @@ theorem prove_each_execution
     PublicationEnds e Unit PagesOf (TopoOwn e b.rt tb) (PoolOwn e b.rt tb off) (LayoutStop e b.rt (execStack b) cd) kp cd b tb off R M t (PoolStartAt e b cd tb off x) x ∨
       ∃ n, StartRefusedAt b V eno e n ∨ StartEndlessAt b eno e n ∨ StartBlockedAt b e n := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
+  replace B := B.toDf
   exact publication_ends_run (Block := Unit) hf hl hm hp hcd hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate ht h0 hL hmask hT0 fun _ hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
 
 /-- **A later call, with `POOL` set up at Prove's entry** (`hwarm`), on each execution: as `prove_each_execution`, and no end is inside a setup. -/
@@ -100,6 +101,7 @@ theorem prove_warm_at
     PublicationEnds e Unit PagesOf (fun _ ↦ False) (fun _ ↦ False) (LayoutStop e b.rt (execStack b) cd) kp cd b tb off R M t (PoolStartAt e b cd tb off x) x ∨
       ∃ n, StartRefusedAt b V eno e n ∨ StartEndlessAt b eno e n ∨ StartBlockedAt b e n := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
+  replace B := B.toDf
   exact publication_ends (Block := Unit) hf hl hm hp hcd hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate ht h0 (startOnTrace_calls hl B hT0 ht hL I.image hmask) (fun hu ↦ absurd hu hwarm)
     fun _ hx ↦ ⟨replayFactsOf hx, replayParts_of_execute hx _⟩
 
