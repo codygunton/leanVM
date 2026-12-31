@@ -398,13 +398,13 @@ theorem tpl_bytes (hpre : FirstNoncePre m0) {d : MachineData} (hF : StackFrame m
       Nat.mod_eq_of_lt (by omega)]
   omega
 
-/-- **From the prologue's end**: the empty range returns none; else the first batch, from the
-range's start. -/
-theorem frame_step {tr : MachineState → (MachineState → Prop) → Prop}
+/-- **From the prologue's end, with the range's case**: the empty range returns none; else the first batch, from the
+range's start. `frame_step` and `frame_step_batch` (`FirstNonce/Reach.lean`) are its two uses. -/
+theorem frame_step_cases {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
     (hp : Placed code k) (hpre : FirstNoncePre m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 24 Out0 H0 frameC (FrameF m0) g st) :
-    Eventually tr (fun st' => Done m0 st' ∨
+    Eventually tr (fun st' => (¬startOf m0 < stopOf m0 ∧ Done m0 st') ∨
       ∃ g', At2 k m0 24 Out0 H0 (batch (posOf m0)) (fact m0 0) g' st') st := by
   obtain ⟨hF, hdf, h23, hal⟩ := hA.p
   have hst := hpre.2.1
@@ -427,8 +427,8 @@ theorem frame_step {tr : MachineState → (MachineState → Prop) → Prop}
         hc.1
       rw [hcmp] at h
       simpa using h
-    refine .done _ (.inl (ret_done hst rfl hA hF hdf h23 hm hpc chkFret.1
-      (fun _ h => (not_inLim_nil h).elim) ?_))
+    refine .done _ (.inl ⟨hge, ret_done hst rfl hA hF hdf h23 hm hpc chkFret.1
+      (fun _ h => (not_inLim_nil h).elim) ?_⟩)
     unfold Answer
     rw [firstPassing_eq hpos, res_stop hge]
     rw [NativeRustcX64.reg, hm.regs .rax _ chkFret.2]
@@ -513,6 +513,16 @@ theorem frame_step {tr : MachineState → (MachineState → Prop) → Prop}
       show gOf (σB wF.S2) (frameC.envAt k g st.data) r9G = _
       rw [hbase.r9, show (896 + 32 * (posOf m0 : Int)) = ((896 + 32 * posOf m0 : Nat) : Int) by omega,
         BitVec.ofInt_natCast]
+
+/-- **From the prologue's end**: the empty range returns none; else the first batch, from the
+range's start. -/
+theorem frame_step {tr : MachineState → (MachineState → Prop) → Prop}
+    (hlift : ∀ s P, step1Acc (Rd m0) (Wr m0) Host.exe s P → tr s P)
+    (hp : Placed code k) (hpre : FirstNoncePre m0) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : At2 k m0 24 Out0 H0 frameC (FrameF m0) g st) :
+    Eventually tr (fun st' => Done m0 st' ∨
+      ∃ g', At2 k m0 24 Out0 H0 (batch (posOf m0)) (fact m0 0) g' st') st :=
+  (frame_step_cases hlift hp hpre hA).monoR fun _ h => h.imp_left And.right
 
 end
 

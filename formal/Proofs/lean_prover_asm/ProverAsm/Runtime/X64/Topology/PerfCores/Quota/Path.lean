@@ -386,14 +386,16 @@ theorem PV.goS {cuts : List Nat} {i : Nat} {l : Label} {lv : List Leaf}
     subst hw
     exact hl.elim (slot_known hC.body.at_) fun hl ↦ he.libc_known hC.body hl
 
-/-- **A walk to a stop.** -/
-theorem stop_run {cuts : List Nat} {i j : Nat} {l : Label} {S1 : SState} {cs : List (SBool × Bool)} (hp : NativeRustcX64.Placed code k)
+/-- **A walk to a stop**: the call `c` for a failed allocation, with the alignment `1`. -/
+theorem stop_run {cuts : List Nat} {i j : Nat} {l : Label} {S1 : SState} {cs : List (SBool × Bool)} (c : TopoCall)
+    (hc : c.place = (ProverX64V3Clmul.Pool.TopologyPerfCores.code, j, l)) (hy : ∀ m, reg m .rdi ≠ 0 → c.Why m) (hp : NativeRustcX64.Placed code k)
     (hw : run code jumpTargets cuts i frameS = some [⟨cs, S1, .call l j⟩]) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
-    (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hpc : st.pc = Host.addrOf (k + i)) (hl : l ∈ topoStops)
+    (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hpc : st.pc = Host.addrOf (k + i)) (hl : S1.reg .rdi = some (.lit 1))
     (hlim : ([⟨cs, S1, .call l j⟩].all fun lf : Leaf ↦ writesWithin lf.S [(0, 0, 8)]) = true) :
     Eventually (step1 Host.exe) TopoStop st :=
   Cr.step0 (j := j) (ex' := []) hp hw he hS hC hpc (by simp [retsTo]) ⟨hC.fr.rsp, trivial⟩ trivial [(0, 0, 8)] hlim rfl
-    (fun _ h ↦ nomatch h) (by decide +kernel) ⟨fun st' h ↦ .done _ ⟨_, hl, h.pc.1⟩, trivial⟩
+    (fun _ h ↦ nomatch h) (by decide +kernel) ⟨fun st' h ↦ .done _ (.of_call c (by rw [hc]; exact hp) (by rw [hc]; exact h.pc)
+      (hy _ (one_ne (h.hm.regs .rdi _ hl)))), trivial⟩
 
 /-- A walk that writes no block leaves all of them. -/
 theorem PLf.same0 {lim : List (Nat × Nat × Nat)} {env : Env} {m : MachineData} {lf : Leaf}
@@ -439,7 +441,7 @@ theorem PV.pop (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : PopSpe
   rw [BitVec.add_zero] at hc
   have hO := hC.outOk he hS (o := 24) (n := 24) (by decide) (by decide)
   refine (stop_apply (hs σ P C.toNat E.toNat) hpc.1 ⟨hC.callOk he hS (tk := []) (.refl _), by rw [hdi]; exact hO,
-    by rw [hdi]; exact hC.vecAt (fun _ h ↦ List.mem_append_left _ h) hle, hc, fun h0 ↦ ?_, hC.widths he hS⟩).mono
+    by rw [hdi]; exact hC.vecAt (fun _ h ↦ List.mem_append_left _ h) hle, hc, fun h0 ↦ ?_⟩).mono
     fun st' hs' ↦ hs'.imp (fun ⟨h1, h2, n', e, hv, hn, h3, h4, _⟩ ↦ ?_) id
   · rw [hdi]
     refine apart_of_off (by decide) h0 hO.1.2.1 hc.2.1 fun i hi hq ↦ ?_
@@ -510,14 +512,14 @@ theorem PV.reserve (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Re
     (hpc : st.pc = Kraken.label! reserveStdLabel ∧ retOf st.data = Host.addrOf (k + j))
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 24) (hsi : reg st.data .rsi = E) {n : Nat}
     (hdx : (reg st.data .rdx).toNat = n) (hcx : reg st.data .rcx = 1#64) (hr8 : reg st.data .r8 = 1#64)
-    (hlt : C.toNat < E.toNat + n) :
+    (hlt : C.toNat < E.toNat + n) (hbig : 2 ^ 61 ≤ n → ∃ b ∈ pL C P D Q B, 2 ^ 61 ≤ b.2) :
     Eventually (step1 Host.exe) (fun st' ↦ (Ret k j st st' ∧ SameB (bufBlk Q D.toNat ++ B) st.data st'.data ∧
       ∃ C' P', PV rt S σ0 tb R m0 B ws 8 C' P' E D Q N st'.data ∧ E.toNat + n ≤ C'.toNat ∧
         ∀ i < C.toNat, st'.data.dmem.get? (P' + BitVec.ofNat 64 i) = st.data.dmem.get? (P + BitVec.ofNat 64 i)) ∨
           TopoStop st') st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   refine (hC.reserve hs he hS hpc (o := 24) (ex' := (40, E) :: (vecW 72 D Q N ++ ws)) (by decide) hdi (by rw [hsi]) hdx
-    hcx hr8 hlt (.refl _) (by simp) (by simp) (fun q hq ↦ ?_)
+    hcx hr8 hlt hle hbig (.refl _) (by simp) (by simp) (fun q hq ↦ ?_)
     (pcOk_in (ks := 40 :: ([72, 80, 88] ++ PerfCores.wk)) (fun q hq ↦ ?_) (by decide +kernel))).mono
       fun st' hs' ↦ hs'.imp (fun ⟨h1, h2, σ', C', P', h3, h4, h5, h6⟩ ↦
         ⟨⟨h1, h2⟩, h6, C', P', ⟨⟨σ', h4⟩, by omega, hle2, hwk⟩, h3, h5⟩) id
@@ -563,6 +565,16 @@ theorem PV.cpyF (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Memcp
   obtain ⟨b, h1, h2⟩ := hC.in_buf (P := P) (c := C.toNat) (i := i) mem_path (by omega)
   exact ⟨b, mem_path _ h1, h2⟩
 
+omit [Host] in
+/-- The pieces that the setup reads of the image are small. -/
+theorem img_lt [Kraken.Labels] {r : BitVec 64 × Nat} (h : r ∈ topoImageReads) : r.2 < 2 ^ 61 := by
+  have h1 : ((topoImageOwn ++ topoImageCallees).all fun r ↦ decide (r.2 < 2 ^ 61)) = true := by decide +kernel
+  rw [topoImageReads, List.mem_append, List.mem_append, List.mem_map, List.mem_map, List.mem_singleton] at h
+  rcases h with (⟨_, -, rfl⟩ | rfl) | ⟨r, hr, rfl⟩
+  · exact (by decide : 8 < 2 ^ 61)
+  · exact (by decide : 16 < 2 ^ 61)
+  · exact of_decide_eq_true (List.all_eq_true.mp h1 r hr)
+
 /-- **`quota_v1`'s closure** with the file name `l`, a constant of `n` bytes without a `/`. -/
 theorem PV.quota (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : QuotaReadSpec rt S' tb)
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
@@ -596,7 +608,7 @@ theorem PV.quota (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Quot
     by rw [hsi]; exact hC.offB he hS1 hsb (by decide), ?_,
     by rw [hdi]; exact hC.vecAt (fun _ h ↦ List.mem_append_left _ h) hle,
     by rw [hsi]; exact hC.vecAt (fun _ h ↦ List.mem_append_right _ (List.mem_append_left _ h)) hle2,
-    by rw [hdx, hcx]; exact hC.imgC he hS hr, by rw [hcx]; exact h3, by
+    by rw [hdx, hcx]; exact hC.imgC he hS hr, by rw [hcx]; exact h3, by rw [hcx]; exact img_lt hr, by
       rw [hdx, hcx]
       exact fun i hi hp ↦ he.named_zone (hnm i hi) (hC.body.zone _ (hsb _ hp)),
     by rw [hdi, hdx, hcx]; exact hap 24 (by decide) (by decide),

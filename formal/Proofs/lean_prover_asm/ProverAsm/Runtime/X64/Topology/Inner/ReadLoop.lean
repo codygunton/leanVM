@@ -637,7 +637,7 @@ theorem at245 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
   rw [hdi, hdx, hsi, hXe] at h4
   have hG : ∀ q, InRange (fr 560 m0 + BitVec.ofNat 64 8) 24 q → CallG 560 (hd m0) m0 [(8, 24)] [] q :=
     fun q hq ↦ .inl ⟨_, List.mem_singleton_self _, hq⟩
-  rcases h4 with ⟨w1, ef⟩ | ⟨q, w1, w2, -, ef, -⟩
+  rcases h4 with ⟨w1, ef, -⟩ | ⟨q, w1, w2, -, ef, -⟩
   · -- The allocator has no memory.
     have h5 := h1.st.call c hS ef h3 (L' := []) (by rw [List.append_nil]) [(8, 24)] [] hG (exW P C N) [] rfl rfl rfl
       (by simp) (fun _ h ↦ h)

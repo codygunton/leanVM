@@ -71,7 +71,7 @@ def freeOf (ex : List (Nat × BitVec 64)) (a n : Nat) : Bool :=
   (kept ex).all fun o ↦ decide (o + 8 ≤ a) || decide (a + n ≤ o)
 
 /-- **What the run reaches**: its return, or a stop. -/
-def Goal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
+def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
     (Eff rt S σ0 σ' (FindMountG m0) [] [] m0 st.data ∧ WordAt st.data.dmem (reg m0 .rdi) 8 (2 ^ 64 - 2)) ∨
     ∃ q n i j, Eff rt S σ0 σ' (FindMountG m0) [] (bufBlk q n) m0 st.data ∧ n < 2 ^ 64 - 2 ∧

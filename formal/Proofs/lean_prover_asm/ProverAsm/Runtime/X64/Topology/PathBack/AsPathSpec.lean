@@ -208,7 +208,7 @@ theorem at69 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stack
   exact at72 hp hC hs hS hP hR (by decide) hpc1
     { toSt := h.toSt.leaf hE hm h1 rfl rfl rfl rfl
       loc := ⟨h3, h4, hE.wordKeep hm (r := 0) rfl (by decide) (by decide) h2.front,
-        hE.wordKeep hm (r := 0) rfl (by decide) (by decide) h2.root⟩
+        hE.wordKeep hm (r := 0) rfl (by decide) (by decide) h2.root, h2.front0, h2.root0⟩
       rcx := hE.keepN hm rfl h.rcx
       rax := hE.keepN hm rfl h.rax }
 
@@ -248,7 +248,7 @@ theorem at61 (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hs : Stack
       rbp := (hm.regs .rbp _ q2).trans (hE.ptr (r := 0) (o := 184) rfl rfl)
       r14 := hq hm q3
       rbx := q4
-      part := h.part.skip h2 }
+      part := h.part.skip (let ⟨_, _, h⟩ := h.old; h.front0) h1 h2 }
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl
   · have h4 := of_decide_eq_true (e0.symm.trans hc.1)
@@ -483,8 +483,8 @@ theorem run_ok (hp : NativeRustcX64.Placed code k) (hC : ParseSpec S0) (hP : AsP
         rbp := (hm.regs .rbp _ q2).trans (hE.ptr (r := 0) (o := 184) rfl rfl)
         r14 := (hm.regs .r14 _ q3).trans vp
         rbx := by rw [show reg st1.data .rbx = _ from hm.regs .rbx _ q4]; exact vn
-        part := ⟨0, (BitVec.add_zero _).symm, by omega⟩
-        loc := ⟨f1, f2, f3, f4⟩
+        part := ⟨0, (BitVec.add_zero _).symm, by omega, .inl rfl, fun _ _ h ↦ absurd h (Nat.lt_irrefl n)⟩
+        loc := ⟨f1, f2, f3, f4, hP.comps.front, hP.comps.root⟩
         rcx := by rw [show reg st1.data .rcx = _ from hm.regs .rcx _ q5]; exact zext_val vF hF
         rax := by rw [show reg st1.data .rax = _ from hm.regs .rax _ q6]; exact zext_val vR hR' }
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
@@ -501,7 +501,11 @@ theorem asPath_mem [Host] {k S S0 : Nat} (hp : NativeRustcX64.Placed code k) (hC
     AsPathMem S := by
   intro p n F R m0 hP
   rw [show Kraken.label! asPathLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
-  exact run_ok hp hC hP hS
+  refine (run_ok hp hC hP hS).mono fun st ⟨h1, h2, h3, i, j, h4, h5, h6, h7, h8, h9⟩ ↦
+    ⟨h1, h2, h3, i, j, h4, h5, h6, h7, fun hF ↦ ?_⟩
+  subst hF
+  have h0 : i = 0 := h8.resolve_right fun h ↦ absurd (hP.comps.front.2.symm.trans h.2) (by decide)
+  exact ⟨h0, fun hs hj ↦ h9 h0 (fun h ↦ hs (hP.comps.root.2.symm.trans h.2)) hj⟩
 
 /-- **The same with the runtime's state**, which it leaves as it is. -/
 theorem asPath_spec [Host] {rt : Runtime} {S : Nat} (h : AsPathMem S) : AsPathSpec rt S := by
@@ -510,8 +514,8 @@ theorem asPath_spec [Host] {rt : Runtime} {S : Nat} (h : AsPathMem S) : AsPathSp
     ⟨_, wordAt_byte (a := reg m .rdi + 56#64) (h1.1 56 (by decide))⟩
   obtain ⟨F, hF⟩ := hF
   refine Eventually.mono (h p n F R m ⟨h0.1.1.1, h0.1.2.1, ⟨h1.1, h1.2.1, fun i hi ↦ (h1.2.2 i hi).2⟩,
-    ⟨h4.1, h4.2.1, fun i hi ↦ (h4.2.2 i hi).2⟩, ⟨h2, h3, hF, h5⟩, hR⟩) fun st ⟨h6, h7, h8, h9⟩ ↦
-    .inl ⟨h6, h7, h8.eff h0 (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h), h9⟩
+    ⟨h4.1, h4.2.1, fun i hi ↦ (h4.2.2 i hi).2⟩, ⟨h2, h3, hF, h5⟩, hR⟩) fun st ⟨h6, h7, h8, i, j, h9, h10, h11, h12, _⟩ ↦
+    .inl ⟨h6, h7, h8.eff h0 (fun _ h ↦ h.elim) (fun _ _ _ _ h ↦ h), i, j, h9, h10, h11, h12⟩
 
 end
 
