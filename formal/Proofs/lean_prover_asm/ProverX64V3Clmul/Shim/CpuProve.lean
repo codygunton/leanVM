@@ -755,9 +755,8 @@ theorem keep_off (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : fr
   obtain ⟨i, hi, rfl⟩ := addr_of_range (b := base m0) (a := a) (n := frameSize) (by omega) (by omega)
   exact scratchRet_frame hpre.1 hS (by omega)
 
-/-- **A `ret` leaf**: the return, DF clear, the runtime at `σ1`, `RtPostW` with the result as the
-gift; the leaf wrote only the function's writable bytes. -/
-theorem exit_rt (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+/-- `exit_rt` with the facts at the entry for another runtime `rt0`. -/
+theorem exit_rt_at {rt0 : Runtime} (hpre : CpuProvePreGot PR rt0 S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
     {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st st' : MachineState} {S' : SState} {lim : List (Nat × Nat × Nat)}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH c P g st (rtRel σ0.own)) (hreg : c.regions g = frameRs m0)
@@ -802,6 +801,22 @@ theorem exit_rt (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : fra
     · exact .inl h
     · exact .inr (.inl h)
   · exact hrt'.2.2.2 a ha
+
+/-- **A `ret` leaf**: the return, DF clear, the runtime at `σ1`, `RtPostW` with the result as the
+gift; the leaf wrote only the function's writable bytes. -/
+theorem exit_rt (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : frameSize ≤ S)
+    {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
+    {st st' : MachineState} {S' : SState} {lim : List (Nat × Nat × Nat)}
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH c P g st (rtRel σ0.own)) (hreg : c.regions g = frameRs m0)
+    (hm : Match (c.envAt k g st.data) S' st'.data)
+    (hpc : st'.pc = Int64.ofBitVec ((Sym.var 16).eval (c.envAt k g st.data)))
+    (hok : exitOk frameSize c.toCut S' (.var 16) lim = true)
+    (hL : (c.dirty ++ lim).all okq = true) (hdf : st.data.df = false) {σ1 : RtState}
+    (hrt : RtAt rt σ0 m0 σ1 st.data) :
+    st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ st'.data.df = false ∧
+      RtPostW rt S σ0 σ1 (InRange (reg m0 .rdi) 296) m0 st'.data ∧
+      SameOutside st.data.dmem st'.data.dmem (W0 m0) :=
+  exit_rt_at hpre hS hA hreg hm hpc hok hL hdf hrt
 
 /-- The ghosts at the entry: the rate's and the arguments'. -/
 theorem g0_reg (r : Reg64) : g0 m0 r.idx = reg m0 r := by
@@ -1885,8 +1900,8 @@ theorem okRun_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed
       exact hres
 
 
-/-- **The return from a cut after the result**: `FinP` is `cpu::prove`'s contract. -/
-theorem tail_step_in {tr : MachineState → (MachineState → Prop) → Prop} {i : Nat} (hW : Walks tr code k (jumpTable code) cuts (tail i)) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
+/-- `tail_step_in` with the facts at the entry for another runtime `rt0`. -/
+theorem tail_step_in_at {tr : MachineState → (MachineState → Prop) → Prop} {rt0 : Runtime} {i : Nat} (hW : Walks tr code k (jumpTable code) cuts (tail i)) (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0)
     (hS : frameSize ≤ S) (hi : i = 67 ∨ i = 96) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH (tail i) (FinP C rt σ0 m0 x program) g st (rtRel σ0.own)) :
     Eventually tr (Done C rt S σ0 m0 x program) st := by
@@ -1905,7 +1920,7 @@ theorem tail_step_in {tr : MachineState → (MachineState → Prop) → Prop} {i
       exitOk frameSize (tail i).toCut S' (.var 16) [] = true → S'.mem = [] →
       Done C rt S σ0 m0 x program st' := by
     intro S' st' hm hpc hok hmem
-    obtain ⟨h1, h2, hdf', hpost, -⟩ := exit_rt hpre hS hA hreg hm hpc hok
+    obtain ⟨h1, h2, hdf', hpost, -⟩ := exit_rt_at hpre hS hA hreg hm hpc hok
       (show (dRes ++ []).all okq = true by decide) hdf hrt
     have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf hmem
     exact ⟨h1, h2, σ2, hpost, hdf', hkl, rbl, by rw [hd]; exact hres, hO⟩
@@ -1914,6 +1929,13 @@ theorem tail_step_in {tr : MachineState → (MachineState → Prop) → Prop} {i
     exact hleaf hm hpc (by heavy_decide) (by heavy_decide)
   · refine hwalk wTail96 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
     exact hleaf hm hpc (by heavy_decide) (by heavy_decide)
+
+/-- **The return from a cut after the result**: `FinP` is `cpu::prove`'s contract. -/
+theorem tail_step_in {tr : MachineState → (MachineState → Prop) → Prop} {i : Nat} (hW : Walks tr code k (jumpTable code) cuts (tail i)) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
+    (hS : frameSize ≤ S) (hi : i = 67 ∨ i = 96) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH (tail i) (FinP C rt σ0 m0 x program) g st (rtRel σ0.own)) :
+    Eventually tr (Done C rt S σ0 m0 x program) st :=
+  tail_step_in_at hW hpre hS hi hA
 
 /-- **The return** by the machine's steps. -/
 theorem tail_step (hp : Placed code k) (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0)
@@ -1933,10 +1955,9 @@ theorem err_fields {env : Env} (he : env.regions = frameRs m0) {S' : SState} {d 
     ← base0 he]
   exact (wordOf_known hm (hk j hj) rfl).symm
 
-/-- **An error**: `Execution`'s error copied to the result, the lanes' buffer freed when its
-capacity is not `0`. -/
-theorem errRun_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + frameSize ≤ S)
-    (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
+/-- `errRun_step` with the facts at the entry for another runtime `rt0`. -/
+theorem errRun_step_at {rt0 : Runtime} {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + frameSize ≤ S)
+    (hpre : CpuProvePreGot PR rt0 S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 frameSize (Out σ0 S m0) NoH errRun (ErrP K B XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦ Done C rt S σ0 m0 x program st' ∨
@@ -1971,7 +1992,7 @@ theorem errRun_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Place
     intro st' ⟨hm, hc, hpc⟩
     have h0 : g 20 = 0 := of_decide_eq_true (hcap0 hc.1).symm
     have hk0 : kbl = [] := by rw [hkbl, h0]; rfl
-    obtain ⟨h1, h2, hdf', hpost, -⟩ := exit_rt hpre hS1 hA hreg hm hpc
+    obtain ⟨h1, h2, hdf', hpost, -⟩ := exit_rt_at hpre hS1 hA hreg hm hpc
       (lim := [(0, 0, frameSize), (1, 0, 104)]) (by heavy_decide) (by heavy_decide) hdf hrt
     exact .done _ (.inl ⟨h1, h2, σ1, hpost, hdf', fun b hb _ ↦ hkl b hb, ebl,
       hresult hm (by heavy_decide) (by heavy_decide), hO1⟩)
@@ -2088,6 +2109,16 @@ theorem errRun_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Place
         have hnd := hO.1
         rw [hkb, List.nodup_append] at hnd
         exact hnd.2.2 b hb _ (List.mem_singleton_self _) heq
+
+/-- **An error**: `Execution`'s error copied to the result, the lanes' buffer freed when its
+capacity is not `0`. -/
+theorem errRun_step {B : List HeapBlock → List HeapBlock → Prop} (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : Sc + frameSize ≤ S)
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) {g : Nat → BitVec 64}
+    {st : MachineState}
+    (hA : At2 k m0 frameSize (Out σ0 S m0) NoH errRun (ErrP K B XR C rt σ0 m0 x program) g st (rtRel σ0.own)) :
+    Eventually (step1 Host.exe) (fun st' ↦ Done C rt S σ0 m0 x program st' ∨
+      ∃ g', At2 k m0 frameSize (Out σ0 S m0) NoH (tail 96) (FinP C rt σ0 m0 x program) g' st' (rtRel σ0.own)) st :=
+  errRun_step_at hp hfree hS hpre hA
 
 
 end
