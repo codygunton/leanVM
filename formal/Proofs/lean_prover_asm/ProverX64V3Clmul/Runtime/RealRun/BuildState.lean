@@ -80,9 +80,11 @@ def BuildAreas.ro (A : BuildAreas) : List (BitVec 64 × Nat) := A.tabs ++ A.vt +
 def BuildAreas.rd (A : BuildAreas) : List (BitVec 64 × Nat) := A.tabs ++ A.vt ++ [rcRange, powersConstRange, powTablesRange]
 /-- The arguments' bytes but the layout's 208, which are in the frame. -/
 def BuildAreas.foot (A : BuildAreas) : List (BitVec 64 × Nat) := A.reads ++ (A.taken ++ A.trace) ++ A.lay
+/-- `proveBuildLoc.frame`: the frame's bytes that the fragment writes. -/
+def frameParts (s : Stop) : List (BitVec 64 × Nat) := [(0, 472), (480, 2408)].map fun r ↦ (off (s.reg .rsp) r.1, r.2)
 /-- The fragment's own regions in `FragmentFrame`. -/
-def BuildAreas.shared (A : BuildAreas) : List (BitVec 64 × Nat) :=
-  [(0, 472), (480, 2408)].map (fun r ↦ (off A.frame.1 r.1, r.2)) ++ A.taken ++ [A.inTask] ++ A.reads ++ A.trace ++ (A.vt ++ A.rod) ++ [powTablesRange]
+def BuildAreas.shared (s : Stop) (A : BuildAreas) : List (BitVec 64 × Nat) :=
+  frameParts s ++ A.taken ++ [A.inTask] ++ A.reads ++ A.trace ++ (A.vt ++ A.rod) ++ [powTablesRange]
 
 /-- The pool's memory and its threads' (`PoolLate`). -/
 def poolLateRanges (R : Rec) (s : Stop) : List (BitVec 64 × Nat) := poolRanges s ++ if 2 ≤ s.threadCount then lateRanges R s else []
@@ -115,59 +117,59 @@ def fragmentFrameB (R : Rec) (s : Stop) (S size : Nat) (rs ro : List (BitVec 64 
   decide (8 ≤ (s.reg .rsp).toNat) && noWrapB (s.reg .rsp) size && mappedAtB s (s.reg .rsp) size && offOwnB R s f && regionsApartB [f] scr &&
     sharedApartB R s S (f :: rs) ro && gotApartB f.1 f.2 && offStackB s S scr && (s.σP R).live.all fun b ↦ apartB b.1 b.2 f.1 f.2
 
-/-- **The parts of `BuildPre`**, each with its name, in the order of the text. -/
-def buildParts (R : Rec) (s : Stop) (S : Nat) (L : LayoutRs) (A : BuildAreas) : List (String × Bool) :=
+/-- **The parts of `BuildPre`**, each with its name, in the order of the text. A part is a function, so that a premise computes only the parts that it takes. -/
+def buildParts (R : Rec) (s : Stop) (S : Nat) (L : LayoutRs) (A : BuildAreas) : List (String × (Unit → Bool)) :=
   let F := A.foot; let live := (s.σP R).live; let late := poolLateRanges R s; let scr := s.scratches.regions s.threadCount
-  [("df, rsp", dfB s && decide ((s.reg .rsp).toNat % 16 = 0)),
-    ("FragmentFrame", fragmentFrameB R s S 2888 A.shared (tlsIndexRegions [addrOf inTaskTlsIndexLabel])),
-    ("RtPre", rtPreB R s S),
-    ("PoolReady", poolReadyB R s),
-    ("liveIn", decide (usizeOf s (off (s.reg .rsp) 112) = usizeOf s (off (s.reg .r12) 16))),
-    ("tls_index", mappedAtB s (addrOf inTaskTlsIndexLabel) 16 && wordAtB s (addrOf inTaskTlsIndexLabel + 8#64) 8 0),
-    ("IN_TASK", wordAtB s A.inTask.1 1 0),
-    ("ExecAt", execAtB s s.execPtr),
-    ("ProgAt", progAtB s (s.reg .r12)),
-    ("BlocksAt", blocksAtB s (s.reg .rbx)),
-    ("LayoutAt", layoutAtB s s.layoutPtr L),
-    ("inputs: not owned", F.all (offOwnB R s) && offOwnB R s (s.layoutPtr, 208)),
-    ("inputs: off the stack", offStackB s S F && offStackB s S [(s.layoutPtr, 208)]),
-    ("inputs: off the frame", regionsApartB F [A.frame]),
-    ("inputs: off the pool", regionsApartB ((s.layoutPtr, 208) :: F) late),
-    ("inputs: off the scratches", regionsApartB ((s.layoutPtr, 208) :: F) scr),
-    ("inputs: GotApart", regionsApartB ((s.layoutPtr, 208) :: F) runtimeGotRanges),
-    ("inputs: off the read-only data and IN_TASK", regionsApartB ((s.layoutPtr, 208) :: F) (A.ro ++ [A.inTask])),
-    ("the blocks are live", (A.taken ++ A.trace).all live.contains),
-    ("RegionsRo", regionsRoB R s S A.rw (A.tabs ++ [powersConstRange])),
-    ("the frame is off rs", regionsApartB [A.frame] A.rs),
-    ("ScratchPre", scratchPreB s (A.rs ++ [powTablesRange] ++ A.powers)),
-    ("TablesAt", tablesAtB s S (buildTabs ++ ProverAsm.Statement.Keccak.keccakFTables)),
-    ("RcAt", rcAtB s),
-    ("gPowersConst", wordAtB s (addrOf gPowersConst) 16 gPowersConstWord && decide ((addrOf gPowersConst).toNat % 16 = 0)),
-    ("VtablesAt", vtablesAtB s buildJobVtables && tableVtablesB s && vtablesAtB s tableFillVtables && vtableSlotB s gPowInitVtableLabel 32 gPowInitLabel),
-    ("GPowTablesAt, built", gPowTablesB R s),
-    ("TABLES is off the stack", offStackRangeB s S powTablesRange.1 56),
-    ("TABLES is off rs and the frame", regionsApartB [powTablesRange] (A.frame :: A.rs)),
-    ("PanicFree", panicFreeB s S (A.rd ++ scr)),
-    ("RodataSafe", rodataSafeB R s A.ro),
-    ("the layout's placements, KECCAK's height", lanesNoneB L),
-    ("gPowBlocks are off the stack", A.powers.all fun b ↦ offStackRangeB s S b.1 b.2),
-    ("gPowBlocks are off rs, the frame and TABLES", regionsApartB A.powers (A.frame :: (A.rs ++ [powTablesRange]))),
-    ("GotApart TABLES", gotApartB powTablesRange.1 56),
-    ("ShiftsFit", shiftsFitB L),
-    ("TableVars", tableVarsB L),
-    ("CarveOk", carveOkB L),
-    ("BytecodeWindowFits", windowFitsB s L),
-    ("CountsBelowSpan", countsBelowB s),
-    ("BytecodeCountsBelow", bytecodeBelowB s),
-    ("FillRodataPlaced", regionsApartB fillRodata [powTablesRange]),
-    ("RowsFitTaus", rowsFitB s L),
-    ("BlocksOffPool", regionsApartB (A.powers ++ A.trace) late),
-    ("the placements' block", A.lay.contains (vecPtr s (off s.layoutPtr 72), 24 * usizeOf s (off s.layoutPtr 72)) && A.lay.all fun b ↦ mappedAtB s b.1 b.2 && noWrapB b.1 b.2),
-    ("LayoutOff", regionsApartB A.lay A.taken),
-    ("HoleUnmapped", fits s.dataRegions && holeB s)]
+  [("df, rsp", fun _ ↦ dfB s && decide ((s.reg .rsp).toNat % 16 = 0)),
+    ("FragmentFrame", fun _ ↦ fragmentFrameB R s S 2888 (A.shared s) (tlsIndexRegions [addrOf inTaskTlsIndexLabel])),
+    ("RtPre", fun _ ↦ rtPreB R s S),
+    ("PoolReady", fun _ ↦ poolReadyB R s),
+    ("liveIn", fun _ ↦ decide (usizeOf s (off (s.reg .rsp) 112) = usizeOf s (off (s.reg .r12) 16))),
+    ("tls_index", fun _ ↦ mappedAtB s (addrOf inTaskTlsIndexLabel) 16 && wordAtB s (addrOf inTaskTlsIndexLabel + 8#64) 8 0),
+    ("IN_TASK", fun _ ↦ wordAtB s A.inTask.1 1 0),
+    ("ExecAt", fun _ ↦ execAtB s s.execPtr),
+    ("ProgAt", fun _ ↦ progAtB s (s.reg .r12)),
+    ("BlocksAt", fun _ ↦ blocksAtB s (s.reg .rbx)),
+    ("LayoutAt", fun _ ↦ layoutAtB s s.layoutPtr L),
+    ("inputs: not owned", fun _ ↦ F.all (offOwnB R s) && offOwnB R s (s.layoutPtr, 208)),
+    ("inputs: off the stack", fun _ ↦ offStackB s S F && offStackB s S [(s.layoutPtr, 208)]),
+    ("inputs: off the frame", fun _ ↦ regionsApartB F [A.frame]),
+    ("inputs: off the pool", fun _ ↦ regionsApartB ((s.layoutPtr, 208) :: F) late),
+    ("inputs: off the scratches", fun _ ↦ regionsApartB ((s.layoutPtr, 208) :: F) scr),
+    ("inputs: GotApart", fun _ ↦ regionsApartB ((s.layoutPtr, 208) :: F) runtimeGotRanges),
+    ("inputs: off the read-only data and IN_TASK", fun _ ↦ regionsApartB ((s.layoutPtr, 208) :: F) (A.ro ++ [A.inTask])),
+    ("the blocks are live", fun _ ↦ (A.taken ++ A.trace).all live.contains),
+    ("RegionsRo", fun _ ↦ regionsRoB R s S A.rw (A.tabs ++ [powersConstRange])),
+    ("the frame is off rs", fun _ ↦ regionsApartB [A.frame] A.rs),
+    ("ScratchPre", fun _ ↦ scratchPreB s (A.rs ++ [powTablesRange] ++ A.powers)),
+    ("TablesAt", fun _ ↦ tablesAtB s S (buildTabs ++ ProverAsm.Statement.Keccak.keccakFTables)),
+    ("RcAt", fun _ ↦ rcAtB s),
+    ("gPowersConst", fun _ ↦ wordAtB s (addrOf gPowersConst) 16 gPowersConstWord && decide ((addrOf gPowersConst).toNat % 16 = 0)),
+    ("VtablesAt", fun _ ↦ vtablesAtB s buildJobVtables && tableVtablesB s && vtablesAtB s tableFillVtables && vtableSlotB s gPowInitVtableLabel 32 gPowInitLabel),
+    ("GPowTablesAt, built", fun _ ↦ gPowTablesB R s),
+    ("TABLES is off the stack", fun _ ↦ offStackRangeB s S powTablesRange.1 56),
+    ("TABLES is off rs and the frame", fun _ ↦ regionsApartB [powTablesRange] (A.frame :: A.rs)),
+    ("PanicFree", fun _ ↦ panicFreeB s S (A.rd ++ scr)),
+    ("RodataSafe", fun _ ↦ rodataSafeB R s A.ro),
+    ("the layout's placements, KECCAK's height", fun _ ↦ lanesNoneB L),
+    ("gPowBlocks are off the stack", fun _ ↦ A.powers.all fun b ↦ offStackRangeB s S b.1 b.2),
+    ("gPowBlocks are off rs, the frame and TABLES", fun _ ↦ regionsApartB A.powers (A.frame :: (A.rs ++ [powTablesRange]))),
+    ("GotApart TABLES", fun _ ↦ gotApartB powTablesRange.1 56),
+    ("ShiftsFit", fun _ ↦ shiftsFitB L),
+    ("TableVars", fun _ ↦ tableVarsB L),
+    ("CarveOk", fun _ ↦ carveOkB L),
+    ("BytecodeWindowFits", fun _ ↦ windowFitsB s L),
+    ("CountsBelowSpan", fun _ ↦ countsBelowB s),
+    ("BytecodeCountsBelow", fun _ ↦ bytecodeBelowB s),
+    ("FillRodataPlaced", fun _ ↦ regionsApartB fillRodata [powTablesRange]),
+    ("RowsFitTaus", fun _ ↦ rowsFitB s L),
+    ("BlocksOffPool", fun _ ↦ regionsApartB (A.powers ++ A.trace) late),
+    ("the placements' block", fun _ ↦ A.lay.contains (vecPtr s (off s.layoutPtr 72), 24 * usizeOf s (off s.layoutPtr 72)) && A.lay.all fun b ↦ mappedAtB s b.1 b.2 && noWrapB b.1 b.2),
+    ("LayoutOff", fun _ ↦ regionsApartB A.lay A.taken),
+    ("HoleUnmapped", fun _ ↦ fits s.dataRegions && holeB s)]
 
 /-- **`BuildPre`**, but the runtime's invariant (`buildPre_of`). -/
-def buildPreB (R : Rec) (s : Stop) (S : Nat) (L : LayoutRs) : Bool := (buildParts R s S L (buildAreas s L)).all (·.2)
+def buildPreB (R : Rec) (s : Stop) (S : Nat) (L : LayoutRs) : Bool := (buildParts R s S L (buildAreas s L)).all (·.2 ())
 
 /-- The ghosts' values. -/
 def buildText (R : Rec) (s : Stop) (L : LayoutRs) (A : BuildAreas) : String :=
@@ -177,17 +179,20 @@ def buildText (R : Rec) (s : Stop) (L : LayoutRs) (A : BuildAreas) : String :=
 
 end
 
-/-- **The premise `BuildPre`** at the stop `id`: the text of a failure names the parts. -/
-def buildPremise (key id : String) : Premise :=
+/-- **The parts of `BuildPre` that `sel` takes**, at the stop `id`: the text of a failure names the parts. -/
+def buildPartsPremise (key id : String) (sel : String → Bool) : Premise :=
   { name := key, stops := [id], check := fun c ↦ c.at id fun s ↦ c.onHost fun h ↦ letI : Host := h
       match layoutOf s s.layoutPtr with
       | none => (.fails s!"no Layout at {s.layoutPtr.toNat}", "")
       | some L =>
         let A := buildAreas s L; let g := buildText c.rcd s L A
         if decide (2 ≤ s.threadCount) && !s.startedB then (.notChecked "a worker has not started: its record is not known", g)
-        else match (buildParts c.rcd s (buildStack s) L A).filter (!·.2) with
+        else match (buildParts c.rcd s (buildStack s) L A).filter fun p ↦ sel p.1 && !p.2 () with
           | [] => (.holds, g)
           | bad => (.fails (", ".intercalate (bad.map (·.1))) , g) }
+
+/-- **The premise `BuildPre`** at the stop `id`. -/
+def buildPremise (key id : String) : Premise := buildPartsPremise key id fun _ ↦ true
 
 end
 

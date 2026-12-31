@@ -109,6 +109,16 @@ theorem powers_of {h : K} : ∀ {n : Nat} {x : K} {a : BitVec 64}, powersB s h n
     rw [e, List.flatMap_cons]
     exact bytesAt_app (n := 8) (bytes_of hb.1) (by simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]) (powers_of hb.2)
 
+omit [Kraken.Labels] in
+/-- The powers' table at 339 of `prove_execution`. -/
+theorem gPowers_of {p : BitVec 64} {n : Nat} (hn : noWrapB p (8 * n) = true) (h : powersB s g n 1 p = true) :
+    KsAt s.data.dmem p (ProverAsm.Model.Witness.Columns.gPowers n).toList := by
+  have e : (ProverAsm.Model.Witness.Columns.gPowers n).toList = (List.range n).map fun i ↦ 1 * g ^ i := by
+    refine List.ext_getElem (by simp [ProverAsm.Model.Witness.Columns.gPowers]) fun i h1 h2 ↦ ?_
+    simp [ProverAsm.Model.Witness.Columns.gPowers]
+  rw [e]
+  exact ⟨by rw [List.length_map, List.length_range]; exact noWrap_of hn, powers_of h⟩
+
 theorem gPowTables_of (h : gPowTablesB R s = true) : GPowTablesAt (s.σP R) s.data.dmem ∧ TablesBuilt s.data.dmem := by
   simp only [gPowTablesB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h

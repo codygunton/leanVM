@@ -327,6 +327,10 @@ def buildArgsOf (s : Stop) (L : LayoutRs) (I : BitVec 64 → Prop) : BuildArgs :
     counts := usizeOf s (off e 272), cycles := usizeOf s (off e 280), memUsed := usizeOf s (off e 288)
     prog := progOf s (s.reg .r12), blocks := blocksOf s b, blocksBuf := vecPtr s b, blocksCap := usizeOf s b, layout := L, inputs := I }
 
+/-- **The model's layout of the run** at a stop at directive 69: the program at RSI, the execution as at 118 (`proveLayoutOfLoc.layoutRs`). -/
+def layoutRsOf (s : Stop) : LayoutRs :=
+  ProverAsm.Model.Layout.layoutOf (usizeOf s (off (s.reg .rsi) 16)).log2 (usizeOf s (off s.execPtr 24)).log2 (Vector.ofFn fun t ↦ usizeOf s (off s.execPtr (80 + 32 * t.val)))
+
 /-- `Run.span`. -/
 def spanOf (s : Stop) : Nat :=
   let e := s.execPtr; max (max (usizeOf s (off e 288)) (usizeOf s (off (s.reg .r12) 16))) (usizeOf s (off e 272))

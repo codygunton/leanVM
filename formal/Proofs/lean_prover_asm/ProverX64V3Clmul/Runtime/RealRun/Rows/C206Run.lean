@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.LaneA
+public import ProverX64V3Clmul.Runtime.RealRun.BuildState
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.RunClosure1Closure0
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.Closure1Closure1
@@ -56,12 +57,11 @@ def c206Run : Row where
     placedAt "Placed Keccak.WitnessXor.code kLin" ProverX64V3Clmul.Keccak.WitnessXor.code
       "_RINvNtCs98BHyqgxN8V_20keccak256_x86v3clmul9positions6linearAyj8_NvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness3xorEB14_"
       "pe_build" ++ [
-    needs "BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0 (at build)"
-      "buildPreB: the build's arguments (wordAtB), POOL/TOPOLOGY words, the tables' labels; σ0 from stop.live",
+    buildPremise "BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0 (at build)" "pe_build",
     model "rt.budget ≤ S'', S'' + 2728 ≤ Sd, Sd + 768 ≤ S, linearStack ≤ S'' + 1328" "the model's stacks: chosen",
     contract "DrainSpecMachine rt Sd cell sc.off",
     contract "LoneLib rt (sc.tbs 0)",
-    needs "HoleUnmapped m0.dmem (at build)" "holeB: no data region below the hole's end",
+    atStop "pe_build" "HoleUnmapped m0.dmem (at build)" (fun s ↦ fits s.dataRegions && holeB s) (fun _ ↦ "a data region in the hole"),
     needs "At3 none k … s (at cut): the stage's registers, frame, buffers, and the memory kept since m0"
       "cutGhosts/at2B for the cut's layout, sameOutsideB of build and cut"]
 

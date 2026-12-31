@@ -337,6 +337,12 @@ theorem layoutAt_of {a : BitVec 64} {L : LayoutRs} (h : layoutAtB s a L = true) 
 
 theorem execPtr_eq (hf : fits s.dataRegions = true) : proveBuildLoc.exec s.data = s.execPtr := congrArg (BitVec.ofNat 64) (wordOf_data hf _ 8)
 
+/-- The model's layout at 69, from the stop's words. -/
+theorem layoutRs_eq (hf : fits s.dataRegions = true) : proveLayoutOfLoc.layoutRs s.data = layoutRsOf s := by
+  have e : execAt s.data = s.execPtr := execPtr_eq hf
+  simp only [LayoutOfLoc.layoutRs, proveLayoutOfLoc, layoutRsOf, rowCountAt, e, wordOf_data hf]
+  rfl
+
 /-- **The arguments are in memory.** -/
 theorem at_of {L : LayoutRs} {I : BitVec 64 → Prop} (h1 : execAtB s s.execPtr = true) (h2 : progAtB s (s.reg .r12) = true) (h3 : blocksAtB s (s.reg .rbx) = true)
     (h4 : layoutAtB s s.layoutPtr L = true) : (buildArgsOf s L I).At proveBuildLoc s.data s.data.dmem := by
