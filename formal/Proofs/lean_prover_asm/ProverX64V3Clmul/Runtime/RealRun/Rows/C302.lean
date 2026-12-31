@@ -1,0 +1,68 @@
+module
+
+public import ProverX64V3Clmul.Runtime.RealRun.RowKit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+public import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirStateDuplex
+public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveFiatShamir
+public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowFiatShamir
+
+/-!
+# C302
+
+`Deployment.C3.C302InitAnnounce`. `prove_execution`, from `.LBB325_466` (directive 2950) to `commit_keeping`'s start (3267): the raw seed `duplex` and the eight sizes in schema order. The row checks the entry of the fragment: the stop `start` is the first arrival at directive 2950.
+
+The variables, and how each is read from the record:
+
+- `k : ℕ`: the directive where the code is placed on the record's host (`placeOf`)
+- `kd : ℕ`: the directive where the code is placed on the record's host (`placeOf`)
+- `kr : ℕ`: the directive where the code is placed on the record's host (`placeOf`)
+- `kf : ℕ`: the directive where the code is placed on the record's host (`placeOf`)
+- `rt : Runtime`: the model's runtime: no value; `rt.Inv` is a free predicate
+- `S : ℕ`: the stack of `RtPre`: `libStackW2` (the row has no other value)
+- `Sr : ℕ`: a stack size of the model: chosen by the row, not read from the record
+- `σ : RtState`: the runtime's state at the stop, as `Stop.σ` chooses it (`rtPreB` prints it)
+- `program : LeanIsaProgram`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
+- `pi : PublicInput`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
+- `logMem : ℕ`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
+- `rows : Vector ℕ 6`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
+- `ρ : ℕ`: a ghost of the theorem: no value chosen by the row; its premises are `not checked`
+- `m : MachineData`: the state at the stop (`Stop.data`)
+
+What the theorem claims; look for a premise that hides in it (an existence, a disjunction):
+
+- claim Eventually (step1 exe) (fun st => (st.pc = addrOf (k + 3267) ∧ ∃ σ' pv, StartPost rt S σ (fiatShamirIv (bytecodeWords program)) (publicInputDigest pi) m st.data σ' pv ∧ ProverStateAt σ' st.data.dmem (frameAt m 960) (foldl Transcri …
+
+`ProveSizes`: the ghosts `logMem`, `rows`, `ρ` are the frame words themselves; the check is that the words are mapped. `StartPre.base` is `ProveFrame` in one check: RSP modulo 16, `RtPre` but the runtime's invariant, the frame's 2888 bytes mapped, not wrapping and apart from the GOT slots, the round constants in place.
+-/
+
+namespace ProverX64V3Clmul.Runtime.RealRun.Rows
+
+open NativeRustcX64 ProverAsm.Runtime
+
+@[expose] public section
+
+def rowC302 : Row :=
+  let c_p := symOf (ProverX64V3Clmul.Prove.CpuProveExecution.code)
+  let s_p := s!"{c_p}@2950"
+  { id := "C302", thm := "Deployment.C3.C302InitAnnounce", work := ["C3.02"]
+    stops := [{ id := s_p, sym := some c_p, directive := some 2950 }]
+    premises := [
+      placedPremise "Placed" (ProverX64V3Clmul.Prove.CpuProveExecution.code),
+      placedPremise "Placed#2" (ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code),
+      placedPremise "Placed#3" (ProverX64V3Clmul.Runtime.ReserveFiatShamir.code),
+      placedPremise "Placed#4" (ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code),
+      .notChecked "MallocSpec" "a contract over all states",
+      .notChecked "ReallocSpec" "a contract over all states",
+      .notChecked "le" "S is the row's choice (libStackW2): the bound is arithmetic on chosen values",
+      .notChecked "le#2" "Sr is a stack size of the model: chosen by the row",
+      .notChecked "StartPre.init" "needs initPreB: the IV's and the public input's buffers (TranscriptInit.lean), not written yet",
+      proveFrameK s_p "StartPre.base",
+      frameMappedK s_p "ProveSizes.logMem" [2104],
+      frameMappedK s_p "ProveSizes.rows" [2056, 2064, 2072, 2080, 2088, 2096],
+      frameMappedK s_p "ProveSizes.rate" [136],
+codeAt c_p s_p] }
+
+end
+
+end ProverX64V3Clmul.Runtime.RealRun.Rows

@@ -9,8 +9,17 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C202
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C302
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C306
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C307Bound
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C307Stops
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C404
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C405
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C406
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C407
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C408Body
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C408L0
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C408Pre
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4C5
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
@@ -19,8 +28,6 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.KeccakF
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05P0910
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Plain
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.TableFill
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2C3
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2C4
 
 /-!
 # The rows of the real-run check
@@ -55,8 +62,17 @@ def rows : List Row := [
   Rows.c304,
   Rows.c305,
   Rows.c308,
+  Rows.rowC302,
   Rows.c306,
+  Rows.rowC307Bound,
+  Rows.rowC307Stops,
+  Rows.rowC404,
   Rows.c405,
+  Rows.rowC406,
+  Rows.rowC407,
+  Rows.rowC408Body,
+  Rows.rowC408L0,
+  Rows.rowC408Pre,
   Rows.c401,
   Rows.c402,
   Rows.c502,
@@ -72,22 +88,7 @@ def rows : List Row := [
   Rows.p0910,
   Rows.c205,
   Rows.c1217log10,
-  Rows.windowRow,
-  Rows.c302,
-  Rows.c302Input,
-  Rows.c303Stored,
-  Rows.c303Seg,
-  Rows.c307Bound,
-  Rows.c307Provenance,
-  Rows.c307Stops,
-  Rows.c307Handoff,
-  Rows.c307HandoffProv,
-  Rows.c404,
-  Rows.c406,
-  Rows.c407,
-  Rows.c408Body,
-  Rows.c408Pre,
-  Rows.c408Comp]
+  Rows.windowRow]
 
 end
 
