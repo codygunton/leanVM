@@ -426,7 +426,7 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         m.t.append('\n/-- **Each function of the layout is in the file** (`SecCode`: executable and not writable, no relocation, main\'s `matchX64Program` on each stretch between thread-local pairs). -/\n'
           +wrap(f'theorem code_fns {{f : File}} {{adr : Kraken.Label → Option Nat}} (hf : FileTab f S.C) (hk : ∀ l, adr l = lk (labelKey l)) : ∀ r ∈ fs, SecCode f adr (fnSec r) := by')
           +'\n  rw [fs_eq]\n  exact '+wrapt(p)+'\n\n#guard_axioms code_fns\n')
-        c.pairs(); c.stub(); c.controls(); c.end_mod(); c.tls_part(); c.fixed_part()
+        c.pairs(); c.stub(); c.controls(); c.end_mod(); c.tls_part(); c.p08_part(); c.fixed_part()
         c.ngroups=len(groups)
     def controls(c):
         """Refusals: one changed byte of a function, of a pair, or one wrong address, and the layout's and the tables' own changes; each must be refused."""
@@ -863,6 +863,31 @@ theorem relro_alias {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
 #guard_axioms relro_alias_ok
 #guard_axioms relro_alias_refused
 #guard_axioms relro_alias
+''')
+    def p08_part(c):
+        """P.08's `file` (`FileFacts`) for the linked file: the placements, the build link and the sections by `file_of_facts`; the stop entries' `LabelsAlone` stays a hypothesis; the two addresses by the kernel."""
+        NS='ProverAsm.P02CertSrc.'
+        m=c.add(Mod(G+'P08File',[G+'End',G+'Look',NS+'P08File','ProverAsm.Heavy'],'Cert','**the file part of P.08 for the linked file**',' Wave.L Frozen.P08 '+NS.rstrip('.')))
+        m.t.append('''
+/-- `TOPOLOGY` and `POOL` have addresses in the layout, and not `0`. -/
+theorem p08_addresses : (lk (labelKey topologyL)).any (0 < ·) = true ∧ (lk (labelKey poolL)).any (0 < ·) = true := by
+  decide +kernel
+
+/-- Control: shifted down, an address of `0` is refused. -/
+theorem p08_zero_refused : ((lk (labelKey topologyL)).map (· - 2 ^ 40)).any (0 < ·) = false := by
+  decide +kernel
+
+/-- **`FileFacts` of the publication for the linked file**, given that no other label is at a stop entry\'s address (`hs`). -/
+theorem p08_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n)
+    (hs : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+      LabelsAlone stopsL) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
+    ∃ kp ke kl, FileFacts kp ke kl :=
+  file_of_facts (linked_file hb) _ hs
+    ⟨by rw [Cert.address]; exact pos_of_any p08_addresses.1, by rw [Cert.address]; exact pos_of_any p08_addresses.2⟩
+
+#guard_axioms p08_addresses
+#guard_axioms p08_zero_refused
 ''')
     def tls_part(c):
         """`h_tls` and `h_scratch` of `P02Fixed`: the nine thread-locals and `SCRATCH` have `@DTPOFF` labels in the layout; `tls_of_facts` and `scratch_of_facts` do the rest."""
