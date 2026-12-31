@@ -55,7 +55,7 @@ def test():
             after = {l[2]: l for l in lines('', ['--rows', row], d + '/r')}
             for p in premises:
                 b, a = before.get((row, p)), after.get(p)
-                ok = b is not None and a is not None and a[3] == 'FAILS' and b[3] == ('holds' if held else 'FAILS'); bad += not ok
+                ok = b is not None and a is not None and a[3] == 'FAILS' and b[3] == {True: 'holds', False: 'FAILS', None: 'not checked'}[held]; bad += not ok
                 print(f'{"ok " if ok else "BAD"} {what}: {row}, {p}: {b and b[3]} before, {a and a[3]} after ({a and a[4]})')
     print('the tool refuses each false premise' if not bad else f'{bad} cases are wrong'); return bad > 0
 
