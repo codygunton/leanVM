@@ -122,6 +122,7 @@ theorem prove_build_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
       -- `r` is one execution from the entry, which goes on as long as the machine can step.
       (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩), BuildOrEnd md C₀ b tb off cd M t x (replayFactsOf hex) r := by
+  let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_build_on_loaded_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb cell off Sw M t Block C₀ ex md r hmd hk hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex hr h0

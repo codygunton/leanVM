@@ -97,6 +97,7 @@ theorem prove_warm_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List 
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         WarmEnd C₀ b tb off cd M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
+  let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, hW, H⟩ := prove_warm_on_loaded_libDf hX hok
   refine ⟨kp, cd, hW, ?_⟩
   intro b x R tb cell off Sw M t Block C₀ ex hk hld hpool hfit P C hMx hRC hdk hge hS hSw hrk hv hρ hex
