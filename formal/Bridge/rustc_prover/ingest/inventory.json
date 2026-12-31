@@ -2,7 +2,7 @@
   "more": [
     "Verifier.MapBTreeMap", "Verifier.PairDriftsortMain", "Verifier.SortByClosure0", "Verifier.SortByClosure02",
     "Verifier.SortByClosure03", "Verifier.SortByClosure04", "Runtime.EnvVarInner",
-    "Runtime.StderrWriteStr", "Runtime.StderrWriteAll", "Runtime.LockContended"
+    "Runtime.StderrWriteStr", "Runtime.StderrWriteAll", "Runtime.LockContended", "Runtime.FmtRefString", "Runtime.FmtLowerHex"
   ],
   "lists": [
     {"name": "Bus.balanceRodata", "labels": [

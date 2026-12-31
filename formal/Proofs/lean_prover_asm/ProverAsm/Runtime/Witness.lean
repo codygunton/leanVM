@@ -127,7 +127,7 @@ at `8 j`. -/
 def labelAddr (l : Label) : Int64 :=
   if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l) else 0x3000
 
-instance labels : Kraken.Labels := ⟨fun l ↦ some (labelAddr l)⟩
+@[instance_reducible, local instance] def labels : Kraken.Labels := ⟨fun l ↦ some (labelAddr l)⟩
 
 /-- No runtime function's label is a GOT slot's. -/
 theorem syms_not_got : ∀ l ∈ runtimeSyms, l ∉ gotLabels := by decide

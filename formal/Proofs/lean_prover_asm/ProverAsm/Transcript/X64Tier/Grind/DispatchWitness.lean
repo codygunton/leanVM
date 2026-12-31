@@ -15,6 +15,8 @@ namespace ProverAsm.Transcript.X64Tier.Grind
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.TranscriptTier ProverAsm.Witness.TranscriptTier
 
+attribute [local instance] ProverAsm.Witness.TranscriptTier.labels
+
 public section
 
 /-- A byte apart from the GOT slots, from a region that is. -/

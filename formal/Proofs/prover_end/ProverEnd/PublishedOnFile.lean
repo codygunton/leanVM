@@ -38,9 +38,6 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
 
--- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
-set_option linter.concreteInstances false
-
 public section
 
 section

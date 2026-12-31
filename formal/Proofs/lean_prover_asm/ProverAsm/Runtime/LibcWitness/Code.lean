@@ -11,8 +11,10 @@ Small x86-64 routines in Kraken's instruction set, at the labels of the runtime'
 
 - `memmove`: a byte loop, forward when the destination is below the source, backward when above;
 - `bcmp`: a byte loop, `0` in EAX when the two strings are equal, `1` at the first difference;
-- `syscall`, `log10` and `__cxa_thread_atexit_impl`: `ret` (the last records no destructor: the
-  witness never ends a thread);
+- `syscall`: the count asked (RDX) in RAX, as `getrandom`'s system call that gives all bytes, and no byte
+  written; a futex wake asks nothing of RAX;
+- `log10` and `__cxa_thread_atexit_impl`: `ret` (the last records no destructor: the witness never ends a
+  thread);
 - `__tls_get_addr`: RAX is `tlsBase` plus the `tls_index`'s offset; its procedure linkage table
   entry `__tls_get_addr@PLT`, at its own address, jumps through its GOT slot;
 - `Once::call`: the word `0` returns; else the word set to `1`, a call of the closure, and the word set to `0`;
@@ -130,8 +132,17 @@ libcw_bc_ret:
 
 /-! ## Stubs -/
 
+def sy0 : List Directive := ⸨prog|
+syscall:
+  movq %rdx, %rax ⸩
+
+def sysr : List Directive := ⸨prog|
+  retq ⸩
+
+/-- `sy0` and `sysr`, written out: `scripts/place-gen.py` reads the labels of each block. -/
 def sysc : List Directive := ⸨prog|
 syscall:
+  movq %rdx, %rax
   retq ⸩
 
 def lg : List Directive := ⸨prog|

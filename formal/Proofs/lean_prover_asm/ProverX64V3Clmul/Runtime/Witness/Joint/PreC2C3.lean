@@ -31,7 +31,6 @@ open ProverAsm.Statement ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.Transcript
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 
-attribute [-instance] ProverAsm.Witness.LayoutBuild.labelsB
 attribute [local instance] hostS
 attribute [local instance high] instLabelsOfHost
 

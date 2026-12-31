@@ -22,8 +22,6 @@ A worker can start late, or go to sleep, after Prove's return (`Late`). `CallerK
 - what `CallerKeeps` leaves out: a thread of the caller that changes this copy of std's statics, a signal handler that enters the prover, a call from another thread.
 -/
 
-set_option linter.concreteInstances false
-
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64

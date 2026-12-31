@@ -138,7 +138,7 @@ theorem lay_structuralOk : lay.structuralOk spec = true := by
   apply structuralOk_of_linear <;> decide +kernel
 
 /-- **The witness host.** -/
-instance host : Host := mkX64Host spec lay lay_structuralOk
+@[instance_reducible, local instance] def host : Host := mkX64Host spec lay lay_structuralOk
 
 theorem host_all : host.prog.all noZmmsDf = true :=
   mkX64Host_prog_all spec lay lay_structuralOk noZmmsDf (by decide +kernel) (fun _ ↦ rfl)

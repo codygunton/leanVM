@@ -27,7 +27,6 @@ open ProverAsm.Statement ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Contract.Commit.Merkle
 open XmssAsm.Witness (storeBytes HoldsAt holdsAt_storeBytes holdsAt_storeBytes_other)
 
-attribute [-instance] ProverAsm.Witness.LayoutBuild.labelsB
 attribute [local instance] hostS
 attribute [local instance high] instLabelsOfHost
 

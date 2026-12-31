@@ -22,6 +22,8 @@ namespace ProverAsm.Runtime.LibcWitness.Two
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 
+attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+
 /-- The bump value at the setup proper. -/
 abbrev hE : Nat := 0x10000070
 

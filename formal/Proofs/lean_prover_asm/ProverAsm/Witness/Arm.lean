@@ -54,7 +54,7 @@ def lay : ArmElfLayout where
 theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
 
 /-- The host of `spec` at `lay`. -/
-instance host : NativeRustcArm.Host := mkArmHost spec lay lay_structuralOk
+@[instance_reducible, local instance] def host : NativeRustcArm.Host := mkArmHost spec lay lay_structuralOk
 
 private theorem rcAddr : roundConstsAddr = (0x1000 : BitVec 64) :=
   (congrArg Int64.toBitVec ((ArmElfLayout.structuralOk_layout spec lay lay_structuralOk).2 0 (by decide))).trans
