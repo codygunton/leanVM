@@ -132,6 +132,39 @@ theorem settled_zero {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64
     (h0 : joinedAny phaseW T S = 0) : Settled phaseW T p S :=
   .inl (by simp [Balance, joins, he, hx, h0])
 
+/-! ## Plain steps -/
+
+/-- **A plain step** (at no draining instruction, no place of the library, not the `syscall`) leaves memory and the
+other threads as they were: its entries join its buffer. -/
+theorem plain_step (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {S S' : Sys MachineState DataMem Ent}
+    {i : Nat} {t : Thr MachineState} (ht : S.thr i = some t) (hr : t.mode = .run) (hl : ¬ lib t.st.pc)
+    (hns : t.st.pc ≠ Kraken.label! "syscall") (hnd : ¬ FlushAt Host.exe t.st) (h : Step (arch lib Call Spawn) i S S') :
+    S'.mem = S.mem ∧ (∀ j, j ≠ i → S'.thr j = S.thr j) ∧ ∃ l, S'.thr i = some { t with st := l } := by
+  cases h with
+  | @exec _ l _ ht' _ _ _ _ _ _ =>
+    rw [ht] at ht'; cases ht'
+    exact ⟨rfl, fun j hj ↦ by simp [Sys.set, hj], l, by simp only [Sys.set, ite_true]⟩
+  | execD ht' _ _ _ _ hd _ _ =>
+    rw [ht] at ht'; cases ht'
+    exact absurd (hd.resolve_right hns) hnd
+  | sleep ht' _ _ hw => rw [ht] at ht'; cases ht'; simp [arch, hns] at hw
+  | wake _ ht' _ _ hk => rw [ht] at ht'; cases ht'; simp [arch, hns] at hk
+  | spurious ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
+  | resume ht' hm => rw [ht] at ht'; cases ht'; rw [hr] at hm; cases hm
+  | spawn _ ht' _ _ _ hs => rw [ht] at ht'; cases ht'; exact absurd (hsp _ _ _ _ hs.1) hl
+
+/-- **A plain step that keeps who is joined keeps the pool settled** (memory is as it was). -/
+theorem settled_plain (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {phaseW : MachineState → WPhase}
+    {T : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent} {i : Nat} {t : Thr MachineState}
+    (ht : S.thr i = some t) (hr : t.mode = .run) (hl : ¬ lib t.st.pc) (hns : t.st.pc ≠ Kraken.label! "syscall")
+    (hnd : ¬ FlushAt Host.exe t.st) (hs : Settled phaseW T p S) (h : Step (arch lib Call Spawn) i S S')
+    (hj : IsJoined phaseW S' i ↔ IsJoined phaseW S i) : Settled phaseW T p S' := by
+  obtain ⟨hm, hoth, -⟩ := plain_step hsp ht hr hl hns hnd h
+  refine settled_same hs (fun j ↦ ?_) (by rw [wordsAt, wordsAt, hm]) (by rw [wordsAt, wordsAt, hm])
+  by_cases hji : j = i
+  · subst hji; exact hj
+  · unfold IsJoined; rw [hoth j hji]
+
 /-! ## The worker's join and exit -/
 
 variable {k : Nat}
