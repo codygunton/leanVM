@@ -61,7 +61,7 @@ open scoped List
 @[expose] public section
 
 section
-variable [Host] (F : LegRead) (Stop A : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+variable [ProverAsm.Model.End.Repr.CallShape] [Host] (F : LegRead) (Stop A : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
   (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 : MachineData)
 
 /-- **The return `r` of the call of `execute_once` at `m`**, for the serial run `y`, `es`: this run in memory, or no result if the call has segments (`seg`). `σ`, `H`: the runtime and the shared memory at the call. -/
@@ -74,7 +74,7 @@ the process; its call `w` of `walk::<Mem>` at the program's seed with no stop, w
 def RunSecondIn (m : MachineData) (r : MachineState) (L D : List MachineState) : Prop :=
   ∃ (m2 : MachineData) (σ1 : RtState) (H1 : BitVec 64 → Prop), D ++ [⟨m2, Kraken.label! executeOnceLabel⟩] <+ L ∧
     OnceLeft (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) b.rt (S + segRunFrame + frameSize) σ0 H0 program true m r.data σ1 H1 ∧
-    (ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 shimRepr b.rt (S + segRunFrame + frameSize) σ1 H1 x program bl0 false m2 ∧ ∀ Lw, CallerOwn b.rt b.S σ0 H0 x program bl0 x.rho m0 Lw → OwnElems σ1 H1 m2 program) ∧
+    (ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 ProverAsm.Model.End.Repr.callRepr b.rt (S + segRunFrame + frameSize) σ1 H1 x program bl0 false m2 ∧ ∀ Lw, CallerOwn b.rt b.S σ0 H0 x program bl0 x.rho m0 Lw → OwnElems σ1 H1 m2 program) ∧
     ∃ w, F L Stop (D ++ [⟨m2, Kraken.label! executeOnceLabel⟩]) w ∧ (Stop w ∨ (w.pc = Host.addrOf ke ∧ retOf w.data = Host.addrOf (k + 1250) ∧ SecondCallAt b.rt S x program σ1 H1 m2 w) ∧
       ∃ (K : WalkMem.MemWalkKit) (σ : RtState) (bl : List Region) (t : Option Hints.GPowHdr), K.Held = rowsHeld.Held ∧
         WalkCall K b.rt (S + 2448) σ (onePlan program) x.prog (firstState x program) [] .never bl t w ∧
@@ -92,7 +92,7 @@ def RunReturnedIn (m : MachineData) (L D : List MachineState) : Prop :=
 it has there; all passes from it; and `RunReturnedIn` after the epilogue of the last one. -/
 def RunCallsIn (L D : List MachineState) : Prop :=
   ∃ m : MachineData, D ++ [⟨m, Kraken.label! executeOnceLabel⟩] <+ L ∧
-    (ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 shimRepr b.rt (S + segRunFrame + frameSize) σ0 H0 x program bl0 true m ∧ ∀ Lw, CallerOwn b.rt b.S σ0 H0 x program bl0 x.rho m0 Lw → OwnElems σ0 H0 m program) ∧
+    (ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 ProverAsm.Model.End.Repr.callRepr b.rt (S + segRunFrame + frameSize) σ0 H0 x program bl0 true m ∧ ∀ Lw, CallerOwn b.rt b.S σ0 H0 x program bl0 x.rho m0 Lw → OwnElems σ0 H0 m program) ∧
     ∃ q, F L Stop (D ++ [⟨m, Kraken.label! executeOnceLabel⟩]) q ∧ (Stop q ∨ ∃ c, SeedCallIn b.rt tb off S k ks x program σ0 H0 m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
       HeadsFullOf F Stop off (RunReturnedIn F Stop A Block b tb off S k ke H0 x program y es bl0 σ0 m0 m L) L c (D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q]))
 
@@ -105,7 +105,7 @@ public section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb : BitVec 64} {off Sw S Sc cd kp k ks ke : Nat} {Block : Type} {Et Ep : MachineState → Prop}
 
 /-- **The chain for other stops**: each stop of `Stop` in it is a state of the path. -/
-theorem RunCallsIn.stops {Stop Stop' A : MachineState → Prop} {H0 : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData}
+theorem RunCallsIn.stops [ProverAsm.Model.End.Repr.CallShape] {Stop Stop' A : MachineState → Prop} {H0 : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData}
     {L D : List MachineState} (hs : ∀ q ∈ L, Stop q → Stop' q) (h : RunCallsIn namedLeg Stop A Block b tb off S k ks ke H0 x program y es bl0 σ0 m0 L D) : RunCallsIn namedLeg Stop' A Block b tb off S k ks ke H0 x program y es bl0 σ0 m0 L D := by
   have mem : ∀ {D : List MachineState} {q : MachineState}, D ++ [q] <+ L → q ∈ L := fun h ↦ h.subset (List.mem_append_right _ (List.mem_singleton_self _))
   obtain ⟨m, h1, h2, q, h3, h⟩ := h
@@ -113,14 +113,14 @@ theorem RunCallsIn.stops {Stop Stop' A : MachineState → Prop} {H0 : BitVec 64 
   exact fun ⟨m2, σ1, H1, g2, g3, g4, w, g5, g⟩ ↦ ⟨m2, σ1, H1, g2, g3, g4, w, g5, g.imp (hs w (mem g5)) (.imp_right fun ⟨K, σ, bl, t, g6, g7, e, g8, g⟩ ↦ ⟨K, σ, bl, t, g6, g7, e, g8, g.imp_left (hs e (mem g8))⟩)⟩
 
 /-- **The chain for a weaker fact at its end.** -/
-theorem RunCallsIn.ends {Stop A A' : MachineState → Prop} {H0 : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData}
+theorem RunCallsIn.ends [ProverAsm.Model.End.Repr.CallShape] {Stop A A' : MachineState → Prop} {H0 : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData}
     {L D : List MachineState} (hA : ∀ q, A q → A' q) (h : RunCallsIn namedLeg Stop A Block b tb off S k ks ke H0 x program y es bl0 σ0 m0 L D) : RunCallsIn namedLeg Stop A' Block b tb off S k ks ke H0 x program y es bl0 σ0 m0 L D := by
   obtain ⟨m, h1, h2, q, h3, h⟩ := h
   refine ⟨m, h1, h2, q, h3, h.imp_right fun ⟨c, h4, h5, h⟩ ↦ ⟨c, h4, h5, h.map (fun _ _ ↦ id) fun D ⟨r, g1, g⟩ ↦ ⟨r, g1, g.imp_right fun ⟨a, g⟩ ↦ ⟨a, g.imp (fun ⟨b1, p, b2, b3⟩ ↦ ⟨b1, p, b2, hA p b3⟩) (.imp_right ?_)⟩⟩⟩⟩
   exact fun ⟨m2, σ1, H1, g2, g3, g4, w, g5, g⟩ ↦ ⟨m2, σ1, H1, g2, g3, g4, w, g5, g.imp_right fun ⟨w1, K, σ, bl, t, g6, g7, e, g8, g⟩ ↦ ⟨w1, K, σ, bl, t, g6, g7, e, g8, g.imp_right fun ⟨e1, r2, g9, hb, p, hp, ha⟩ ↦ ⟨e1, r2, g9, hb, p, hp, hA p ha⟩⟩⟩
 
 /-- **The chain where each stop is the first one after the state that is named before it.** -/
-theorem RunCallsIn.first {Stop A : MachineState → Prop} {H0 : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData}
+theorem RunCallsIn.first [ProverAsm.Model.End.Repr.CallShape] {Stop A : MachineState → Prop} {H0 : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData}
     {L D : List MachineState} (h : RunCallsIn namedLeg Stop A Block b tb off S k ks ke H0 x program y es bl0 σ0 m0 L D) : RunCallsIn firstLeg Stop A Block b tb off S k ks ke H0 x program y es bl0 σ0 m0 L D := by
   obtain ⟨m, h1, h2, h⟩ := h
   refine ⟨m, h1, h2, leg_first h fun q ⟨c, h4, h5, h⟩ ↦ ⟨c, h4, h5, h.first fun D h ↦ leg_first h fun r g ↦ ⟨g.1, g.2.imp_right (.imp_right ?_)⟩⟩⟩
@@ -128,7 +128,7 @@ theorem RunCallsIn.first {Stop A : MachineState → Prop} {H0 : BitVec 64 → Pr
 
 /-- **From `cpu::prove`'s call at `m0`, all calls of `execute_once` for a program whose serial run halts**, for some path or for each trace (`μ`). `a0`: where the chain starts, on a run from `b`'s entry; the stops are those of
 the runs from this entry. -/
-theorem runCalls_in {tp : Bool} {μ : ChainKind} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {program : ProverAsm.Model.Shim.Program} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData}
+theorem runCalls_in [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {μ : ChainKind} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {program : ProverAsm.Model.Shim.Program} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData}
     {Hm : DataMem → BitVec 64 → Prop} {C : List MachineState} {a0 : MachineState} (hr0 : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ a0)
     -- How much is said of a stop in `segments::run`.
     (hmd : md.Ok x.adv)
