@@ -170,16 +170,17 @@ def At (R : DataMem → DataMem → Prop) (t : Thr MachineState) (d : DataMem) (
 memory relates to by `R`, it reads in one piece (`OnePiece`), or reads only bytes on which any two memories related by
 `R` agree, so the others, keeping `R`, change none of them while it runs; and a library call writes, outside the
 library's own memory, only bytes of `W`, which the others must not read while it runs. These are `Atomic`'s two
-clauses for the step, as far as the thread's own code gives them. -/
-def AtomAt (tb : BitVec 64) (W : BitVec 64 → Prop) (R : DataMem → DataMem → Prop) (s : MachineState) : Prop :=
+clauses for the step, as far as the thread's own code gives them. And the step reads only bytes of `Rd` (`Reads`),
+which tells the other threads which of their bytes it may read. -/
+def AtomAt (tb : BitVec 64) (W Rd : BitVec 64 → Prop) (R : DataMem → DataMem → Prop) (s : MachineState) : Prop :=
   ∀ d : DataMem, R s.data.dmem d →
     (OnePiece lib s d ∨ ∀ q, Reads lib Call tb s d q → ∀ d₁ d₂, R d₁ d₂ → d₁.get? q = d₂.get? q) ∧
-      (lib s.pc → ∀ q, Call.wr tb (view s d) q → ¬ Call.mem d q → W q)
+      (lib s.pc → ∀ q, Call.wr tb (view s d) q → ¬ Call.mem d q → W q) ∧ ∀ q, Reads lib Call tb s d q → Rd q
 
-/-- **A step within `R` that reads atomically** (`StepAt` and `AtomAt`). -/
-def StepA (tb : BitVec 64) (F W : BitVec 64 → Prop) (R : DataMem → DataMem → Prop) (s : MachineState)
+/-- **A step within `R` that reads atomically, only bytes of `Rd`** (`StepAt` and `AtomAt`). -/
+def StepA (tb : BitVec 64) (F W Rd : BitVec 64 → Prop) (R : DataMem → DataMem → Prop) (s : MachineState)
     (P : MachineState → Prop) : Prop :=
-  StepAt lib Call Spawn tb F R s P ∧ AtomAt lib Call tb W R s
+  StepAt lib Call Spawn tb F R s P ∧ AtomAt lib Call tb W Rd R s
 
 variable {lib Call Spawn}
 
@@ -662,18 +663,19 @@ theorem reads_rd {Rd Wr : BitVec 64 → Prop} {tb : BitVec 64} {l : MachineState
 which memories related by `R` agree. -/
 theorem atomAt_of_acc {Rd Wr W : BitVec 64 → Prop} {tb : BitVec 64} (hA : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
     {s : MachineState} {P : MachineState → Prop} (hl : ¬ lib s.pc) (h : Sym.step1Acc Rd Wr Host.exe s P) :
-    AtomAt lib Call tb W R s := by
+    AtomAt lib Call tb W Rd R s := by
   intro d hd
-  refine ⟨.inr fun q hq d₁ d₂ hR ↦ hA _ _ hR q (.inl ?_), fun h' ↦ absurd h' hl⟩
-  obtain ⟨m, pc⟩ := s
-  exact reads_rd hl (step1Acc_frame (step1Acc_agree (d₂ := d) (hA _ _ hd) (step1Acc_frame h))) hq
+  have hrd : ∀ q, Reads lib Call tb s d q → Rd q := fun q hq ↦ by
+    obtain ⟨m, pc⟩ := s
+    exact reads_rd hl (step1Acc_frame (step1Acc_agree (d₂ := d) (hA _ _ hd) (step1Acc_frame h))) hq
+  exact ⟨.inr fun q hq d₁ d₂ hR ↦ hA _ _ hR q (.inl (hrd q hq)), fun h' ↦ absurd h' hl, hrd⟩
 
 /-- **A confined step is a step within `R` that reads atomically** (`stepAt_of_acc`, `atomAt_of_acc`). -/
 theorem stepA_of_acc {Rd Wr F W : BitVec 64 → Prop} {wl : List (BitVec 64)} {tb : BitVec 64}
     (hA : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
     (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) {s : MachineState} {P : MachineState → Prop}
-    (hl : ¬ lib s.pc) (h : Sym.step1Acc Rd Wr Host.exe s P) : StepA lib Call Spawn tb F W R s P :=
+    (hl : ¬ lib s.pc) (h : Sym.step1Acc Rd Wr Host.exe s P) : StepA lib Call Spawn tb F W Rd R s P :=
   ⟨stepAt_of_acc hA hW hwl hF hl h, atomAt_of_acc hA hl h⟩
 
 /-- **Each step of a confined run is a step within `R` that reads atomically** (`eventually_stepAt`). -/
@@ -681,7 +683,7 @@ theorem eventually_stepA (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress
     {Rd Wr F W : BitVec 64 → Prop} {wl : List (BitVec 64)} {tb : BitVec 64} (hA : ∀ d₁ d₂, R d₁ d₂ → Ag Rd Wr d₁ d₂)
     (hW : ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ Wr → SameOutside d₂ e₂ Wr → Ag Rd Wr e₁ e₂ → R e₁ e₂)
     (hwl : ∀ q, Wr q → q ∈ wl) (hF : ∀ q, F q → ¬ Wr q) {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (Sym.step1Acc Rd Wr Host.exe) Q s) : Eventually (StepA lib Call Spawn tb F W R) Q s := by
+    (h : Eventually (Sym.step1Acc Rd Wr Host.exe) Q s) : Eventually (StepA lib Call Spawn tb F W Rd R) Q s := by
   induction h with
   | done s hq => exact .done s hq
   | step s mid hs _ ih =>
@@ -691,21 +693,23 @@ theorem eventually_stepA (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress
       exact ih s hs
     · exact .step s mid (stepA_of_acc hA hW hwl hF hl hs) ih
 
-/-- **A step proved from every view that `R` reaches, in one piece, is a step within `R` that reads atomically**
-(`stepAt_any`). -/
-theorem stepA_any {tb : BitVec 64} {F W : BitVec 64 → Prop} {s : MachineState} {P : MachineState → Prop}
+/-- **A step proved from every view that `R` reaches, in one piece, reading only `Rd`, is a step within `R` that
+reads atomically** (`stepAt_any`). -/
+theorem stepA_any {tb : BitVec 64} {F W Rd : BitVec 64 → Prop} {s : MachineState} {P : MachineState → Prop}
     (hl : ¬ lib s.pc)
     (h : ∀ d : DataMem, R s.data.dmem d → stepS Host.exe (view s d) fun st _ ws ↦
       (P st ∧ R st.data.dmem st.data.dmem ∧ Keeps F d st.data.dmem ∧ ∀ sp ∈ ws, ∀ a ∈ addrs sp, ¬ F a) ∧
         ∃ cs, Changed (ntAt s.pc) d st.data.dmem ws cs)
-    (hone : ∀ d : DataMem, R s.data.dmem d → OnePiece lib s d) :
-    StepA lib Call Spawn tb F W R s P :=
-  ⟨stepAt_any hl h, fun d hd ↦ ⟨.inl (hone d hd), fun h' ↦ absurd h' hl⟩⟩
+    (hone : ∀ d : DataMem, R s.data.dmem d → OnePiece lib s d)
+    (hrd : ∀ d : DataMem, R s.data.dmem d → ∀ q, Reads lib Call tb s d q → Rd q) :
+    StepA lib Call Spawn tb F W Rd R s P :=
+  ⟨stepAt_any hl h, fun d hd ↦ ⟨.inl (hone d hd), fun h' ↦ absurd h' hl, hrd d hd⟩⟩
 
-/-- A larger `W`. -/
-theorem AtomAt.mono {tb : BitVec 64} {W W' : BitVec 64 → Prop} (hW : ∀ q, W q → W' q) {s : MachineState}
-    (h : AtomAt lib Call tb W R s) : AtomAt lib Call tb W' R s :=
-  fun d hd ↦ ⟨(h d hd).1, fun hl q hq hm ↦ hW q ((h d hd).2 hl q hq hm)⟩
+/-- A larger `W` and `Rd`. -/
+theorem AtomAt.mono {tb : BitVec 64} {W W' Rd Rd' : BitVec 64 → Prop} (hW : ∀ q, W q → W' q)
+    (hRd : ∀ q, Rd q → Rd' q) {s : MachineState}
+    (h : AtomAt lib Call tb W Rd R s) : AtomAt lib Call tb W' Rd' R s :=
+  fun d hd ↦ ⟨(h d hd).1, fun hl q hq hm ↦ hW q ((h d hd).2.1 hl q hq hm), fun q hq ↦ hRd q ((h d hd).2.2 q hq)⟩
 
 end
 

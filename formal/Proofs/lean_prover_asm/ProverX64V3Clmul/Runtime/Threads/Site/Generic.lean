@@ -85,6 +85,11 @@ threads must not read these while thread `i` runs the claim (`Atomic`'s premise 
 def siteW (x : MachineData) (W : Claim → BitVec 64 → Prop) (S wk v w : Nat) (q : BitVec 64) : Prop :=
   W (clOf v w wk) q ∨ Own x S q
 
+/-- **What a claim reads**: `R`, the claim's bytes and the thread's own stack and frame. -/
+def siteRd (x : MachineData) (R : BitVec 64 → Prop) (W : Claim → BitVec 64 → Prop) (S wk v w : Nat)
+    (q : BitVec 64) : Prop :=
+  R q ∨ siteW x W S wk v w q
+
 /-- **What `drain` and its claims leave unchanged**: every byte but the job's (`J`), the thread's own stack and
 frame, and the counter. With `F := keepF`, `Quiet` says that thread `i`'s steps keep these bytes on its view and
 buffer no entry naming one: its first write of another byte is after `drain` returns. -/
@@ -244,7 +249,7 @@ theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T jo
     (g : Geo x) (hs : SiteLay x job J R cell S wk T F) {v w r : Nat} {st : MachineState}
     (hC : Calls k x job T v w r st) (hI : DrainWalk.Inv x job st.data.dmem) (hJ : SiteJ Inv J cell wk x S st.data.dmem) :
     Eventually (StepA lib Call Spawn tb (fun q ↦ F q ∨ ¬ siteW x W S wk v w q) (siteW x W S wk v w)
-      (relyC Call.mem x job J R W cell S wk v w))
+      (siteRd x R W S wk v w) (relyC Call.mem x job J R W cell S wk v w))
       (fun st' ↦ (Back x job st st' ∧ SiteJ Inv J cell wk x S st'.data.dmem) ∨ stop st') st := by
   obtain ⟨hco, hpre, hgs⟩ := claimPre g hs hC hI hJ
   have hrsp : rspOf st.data = frame x := hC.rsp
@@ -256,7 +261,8 @@ theorem site_claim (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T jo
   have hWo : ∀ q, W (clOf v w wk) q ∨ scratchRet m S q → ¬ InRange (ctrAt x) 8 q := fun q hq hc ↦
     hq.elim (fun h ↦ (hs.ctr q hc).1 (hWJ q h)) fun h ↦ (hs.own q (own_ret hrsp h)).2.2.2.2 hc
   refine eventually_weaken _ _ _ _ ?post (Lift.eventually_rel
-    (fun _ _ h ↦ ⟨h.1, h.2.mono fun q hq ↦ hq.imp id (own_ret hrsp)⟩)
+    (fun _ _ h ↦ ⟨h.1, h.2.mono (fun q hq ↦ hq.imp id (own_ret hrsp))
+      fun q hq ↦ hq.imp id fun h ↦ h.imp id (own_ret hrsp)⟩)
     (eventually_runStepIn hC0 hA hlibM hlib hsp ?hAg ?hM ?hW ?hF hrun))
   case hM =>
     intro d₁ d₂ h q hq
@@ -310,7 +316,8 @@ theorem site_hyp (sh : Shape T job Inv J R eff W) (hrun : ClaimRunIn rt S T job 
     (ha : Apart (frame x) 88 (slotAt job) 8) (hsc : Apart (slotAt job) 8 (ctrAt x) 8)
     (hx : Mapped x.dmem (rspOf x) 8) (hal : (ctrAt x).toNat % 8 = 0) (hs : SiteLay x job J R cell S wk T F)
     (fFr : ∀ q, F q → ¬ InRange (frame x) 88 q) (fCtr : ∀ q, F q → ¬ InRange (ctrAt x) 8 q) :
-    Hyp lib Call Spawn tb F k x job T (relyR Call.mem x job J R cell S) (relyC Call.mem x job J R W cell S wk) (siteW x W S wk)
+    Hyp lib Call Spawn tb F k x job T (relyR Call.mem x job J R cell S) (relyC Call.mem x job J R W cell S wk)
+      (siteW x W S wk) (siteRd x R W S wk)
       (SiteJ Inv J cell wk x S) stop where
   hp := hp
   hlib := hlib
