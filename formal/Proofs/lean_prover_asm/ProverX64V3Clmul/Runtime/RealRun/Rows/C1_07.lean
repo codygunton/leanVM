@@ -72,8 +72,8 @@ def oodLibc (e : String) : List Premise :=
     [ .notChecked "le" "free: rt.budget, the C library's stack; S0 = 2048 is chosen",
       libc "MallocSpec", libc "ReallocSpec", libc "PosixMemalignSpec", libc "FreeSpec", libc "TlsGetAddrSpec",
       .notChecked "PltJmp" "a contract of the linker's jump over all states", .notChecked "DrainSpec" "a contract over all states",
-      -- `closedStack S0 = 1744 + (max S0 24 + 152 + drainFrame)`, `frameSize = 3136` (`CommitConsts.lean`)
-      atStop e "le#2 & le#3 & le#4" (fun _ ↦ decide (1744 + (max 2048 24 + 152 + drainFrame) ≤ 4096 ∧ ProverAsm.Statement.TranscriptTier.duplexStack + 3136 ≤ 4096 ∧ 4096 + 8 ≤ oodStack)) (fun _ ↦ "") "S0 = 2048, Sr = 4096, S = 40000",
+      -- `closedStack S0 = 1744 + (max S0 24 + 152 + drainFrame)`, `frameSize = 112` (`PoolConsts.lean`)
+      atStop e "le#2 & le#3 & le#4" (fun _ ↦ decide (1744 + (max 2048 24 + 152 + drainFrame) ≤ 4096 ∧ ProverAsm.Statement.TranscriptTier.duplexStack + 112 ≤ 4096 ∧ 4096 + 8 ≤ oodStack)) (fun _ ↦ "") "S0 = 2048, Sr = 4096, S = 40000",
       atStop e "tbs & off" (fun _ ↦ true) (fun _ ↦ "") "tb and off are chosen as sc.tbs 0 and sc.off" ]
 
 /-- `AddRootSpec` and its stack. -/

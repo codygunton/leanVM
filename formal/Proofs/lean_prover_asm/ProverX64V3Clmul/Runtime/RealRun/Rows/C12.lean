@@ -134,15 +134,39 @@ def c12Calls : List Row := [
 
 /-! ## C12.12, C12.16, C12.17 -/
 
-/-- **C12.12.** `powersClaimsSafe k rt S T off n cap σ lines tbs m cell data vt e v base slot priv`: the entry of the job trampoline, `rdi` = the job. -/
+/-- The `lea` of the `g_powers` job's vtable in `prove_execution` (byte 1315), where `g_powers` is inlined. -/
+def gPowersSite : StopReq :=
+  { id := "c1212_site", sym := some "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu15prove_execution", off := some 1315 }
+
+/-- `drain`'s entry after that site on its thread: `m` of `EntryAt`, `rdi` = the pool, its job `g_powers`'. -/
+def gPowersDrain : StopReq :=
+  { id := "c1212_drain", sym := some "_RNvCsbEINLP2WzYj_8parallel5drain", directive := some 0, after := some "c1212_site",
+    sameThread := true }
+
+/-- **C12.12.** `powersClaimsSafe k rt S T off n cap σ lines tbs m cell data vt e v base slot priv`: `m` is `drain`'s entry
+(`EntryAt`, `JobAt (reg m .rdi)`: `rdi` the pool) for the `g_powers` job, not the trampoline's, where `rdi` is the closure. -/
 def c1212 : Row where
   id := "C12.12"
   thm := "Deployment.C12.Target.powersClaimsSafe"
-  stops := [entryStop ProverX64V3Clmul.Pool.Closure0Closure0.code]
+  stops := [gPowersSite, gPowersDrain]
   premises := [
     placedP "Placed Pool.Closure0Closure0.code k" ProverX64V3Clmul.Pool.Closure0Closure0.code,
     model "40 ≤ S, 0 < T, 0 < n, 8 * n ≤ cap" "the stacks, the pool's size and the buffer: chosen; n, cap from GPowersInv",
-    needs "(base, cap) ∈ σ.live" "liveBlocksB (stop.live)",
+    { name := "(base, cap) ∈ σ.live (base: v's word, v at e + 8, e at data, data at the job's word rdi + poolJob; " ++
+        "cap: base's traced size)"
+      stops := ["c1212_drain"]
+      check := fun c ↦ c.at "c1212_drain" fun s ↦
+        let w := fun (a : BitVec 64) ↦ BitVec.ofNat 64 (wordVal s a 8)
+        let data := w (s.reg .rdi + BitVec.ofNat 64 ProverAsm.Runtime.poolJob)
+        let e := w data
+        let v := w (e + 8#64)
+        let base := w v
+        let n := wordVal s (v + 16#64) 8
+        match liveSizeOf s base with
+        | some cap => (verdictOf (decide ((base, cap) ∈ (s.σ c.rcd).live)) s!"base = {base.toNat}, cap = {cap}",
+            s!"base = {base.toNat}, cap = {cap} (traced), n = {n}")
+        | none => (.fails (s!"base = {base.toNat} (n = {n}) is not a traced live block; rdi = {(s.reg .rdi).toNat}, " ++
+            s!"data = {data.toNat}, e = {e.toNat}, v = {v.toNat}, pc = {s.pc}"), "") },
     needs "JobAt m.dmem rdi job, GPowersInv m.dmem e v base n, WorkerIdsOk" "jobAtB (the job's words at rdi), wordAtB",
     needs "cell apart from the buffer base and from GPowersR" "apartB on the pool's words (the cell from fs_base)",
     needs "runtime: Placed S T stk σ m mem" "the model's runtime ghost: σ from stop.live",

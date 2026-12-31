@@ -279,12 +279,12 @@ theorem byte_of_sum (f : Nat → UInt8) {i : Nat} (hi : i < 8)
     UInt64.toNat_ofNat', hv, hsh, Nat.shiftRight_eq_div_pow]
   rw [Nat.pow_mul]; exact hd
 
-theorem bytesAt_words {d : DataMem} : ∀ (ws : List K) (a : BitVec 64),
+theorem ksBytes_of_words {d : DataMem} : ∀ (ws : List K) (a : BitVec 64),
     (∀ j (h : j < ws.length), BytesAt d (a + BitVec.ofNat 64 (8 * j)) (K.toBytes ws[j])) → BytesAt d a (ws.flatMap K.toBytes)
   | [], _, _ => fun i hi ↦ absurd hi (Nat.not_lt_zero i)
   | w :: ws, a, h => by
     have hl : (K.toBytes w).length = 8 := by simp [K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
-    have ih := bytesAt_words ws (a + 8#64) fun j hj ↦ by
+    have ih := ksBytes_of_words ws (a + 8#64) fun j hj ↦ by
       have := h (j + 1) (by simpa using hj)
       rwa [show a + BitVec.ofNat 64 (8 * (j + 1)) = a + 8#64 + BitVec.ofNat 64 (8 * j) by rw [Nat.mul_add, BitVec.ofNat_add]; bv_omega] at this
     intro i hi
@@ -303,7 +303,7 @@ theorem bytesAt_words {d : DataMem} : ∀ (ws : List K) (a : BitVec 64),
 theorem ksMem_of {s : Stop} {a : BitVec 64} {n : Nat} (h : ksMemB s a n = true) : KsAt s.data.dmem a (ksOf s a n) := by
   simp only [ksMemB, Bool.and_eq_true] at h
   have hl : (ksOf s a n).length = n := by simp [ksOf]
-  refine ⟨by rw [hl]; exact noWrap_of h.1, bytesAt_words _ _ fun j hj ↦ ?_⟩
+  refine ⟨by rw [hl]; exact noWrap_of h.1, ksBytes_of_words _ _ fun j hj ↦ ?_⟩
   rw [hl] at hj
   have hf : fits s.dataRegions = true := by have := h.2; rw [mappedAtB, Bool.and_eq_true] at this; exact this.1
   have hm := mappedAt_of h.2

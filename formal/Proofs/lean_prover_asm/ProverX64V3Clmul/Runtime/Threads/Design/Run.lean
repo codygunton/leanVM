@@ -1,0 +1,193 @@
+/-!
+# The threads of the prover's process: the run relation, with store buffers (DESIGN DRAFT)
+
+Not trusted, not used: no proof rests on this file until the coordinator and Cody have read
+`docs/ai/prover-fv/drafts/live/THREADS.md`. It states how a process of several threads steps, for any machine
+whose one-thread step is given (`Arch`); `X64.lean` gives the x86-64 instance. The store buffers are IN the model:
+everything is proved over it, and nothing rests on a reduction to sequential consistency.
+
+- A state (`Sys`) is the memory, the threads, and each thread's store buffer: the entries of its steps, a group per
+  step, oldest first. A
+  thread has its own registers (`Thr.st`), its own thread pointer `tb` (the base of its block of thread-local
+  storage) and its mode: running, asleep in a futex wait on a word, or woken from it.
+- A thread reads memory through its buffer (`Sys.view`: memory with the entries applied in order, the newest last).
+  Its step (`Arch.step`) runs on its view and gives the entries it wrote. A plain step appends them to the buffer as
+  one group (`Step.exec`); a draining step (`Arch.direct`: on x86 a locked instruction, `xchg` with memory, `mfence`,
+  the `syscall`) is taken only on an EMPTY buffer and writes memory at once (`Step.execD`). `Arch.ready` can hold a
+  step back (unused on x86).
+- `Flush`: an entry reaches memory. The oldest one does (`head`); so does any other entry `e` of a group `g` when
+  every entry of every OLDER group lets it pass (`Arch.pass a e`: on x86 when one of them is a streaming store and
+  neither is a fence marker). The entries of one group land in any order among themselves.
+- The futex is the only blocking call (`Arch.wait`, `Arch.wake`), taken on an empty buffer. A wait compares and
+  sleeps in one step; a wake of a word on which a thread sleeps wakes at least one of them; a sleeper may wake at any
+  time. `pthread_create` adds a thread (`Arch.spawn`), on an empty buffer, its own buffer empty.
+- A run (`Run`) is infinite; when no thread can move and every buffer is empty it stands still, so a deadlock is a
+  run too. `Run.Fair` is the model's two named assumptions: weak fairness of the threads' steps (the scheduler), and
+  that each buffer's oldest entry reaches memory in finite time (the processor drains its store buffers).
+-/
+
+namespace ProverAsm.Threads
+
+/-- How a thread is: running, asleep in a futex wait on the word at `a`, or woken from that wait. -/
+inductive Mode where
+  | run
+  | asleep (a : BitVec 64)
+  | woken
+  deriving DecidableEq
+
+/-- A thread: its own state `st` (on x86-64 Kraken's registers, flags and program counter), its thread pointer
+`tb`, and its mode. -/
+structure Thr (L : Type) where
+  st : L
+  tb : BitVec 64
+  mode : Mode
+
+/-- **A state of the process**: the memory, the threads by number (`none`: no such thread yet), and each thread's
+store buffer: a group of entries per step, oldest first. -/
+structure Sys (L M B : Type) where
+  mem : M
+  thr : Nat → Option (Thr L)
+  buf : Nat → List (List B)
+
+/-- **What a machine gives the process**:
+
+- `apply m e`: the entry `e` reaching the memory `m`; `pass a e`: `e` may reach memory before the older entry `a`
+  of an older step;
+- `step tb s P`: the step of a thread whose thread pointer is `tb`, from its state and the memory it sees, in
+  Kraken's style (omnisemantics): it is defined and every successor, a state and the entries the step wrote in
+  order, meets `P`;
+- `ready l b`: the thread at `l` may step with the buffer `b`; `direct l`: its step drains the buffer (it is taken
+  only on an empty one) and writes memory at once;
+- `wait l = some (a, v)`: the thread is at a futex wait on the 32-bit word at `a`, while it holds `v`;
+- `wake l = some a`: the thread is at a futex wake of at least one sleeper on the word at `a`;
+- `word m a`: the 32-bit word at `a`;
+- `spawn tb s s' o`: a call of `pthread_create` returns at `s'`, having made the thread `o` (`none`: it failed). -/
+structure Arch (L M B : Type) where
+  apply : M → B → M
+  pass : B → B → Prop
+  step : BitVec 64 → L × M → (L × List B → Prop) → Prop
+  ready : L → List (List B) → Prop
+  direct : L → Prop
+  wait : L → Option (BitVec 64 × Nat)
+  wake : L → Option (BitVec 64)
+  word : M → BitVec 64 → Nat
+  spawn : BitVec 64 → L × M → L × M → Option (Thr L) → Prop
+
+variable {L M B : Type}
+
+/-- The memory `m` with the entries `es` applied in order. -/
+def Arch.view (A : Arch L M B) (m : M) (es : List B) : M := es.foldl A.apply m
+
+/-- **Thread `i`'s view**: the memory as it reads it, through its buffer. -/
+def Sys.view (A : Arch L M B) (S : Sys L M B) (i : Nat) : M := A.view S.mem (S.buf i).flatten
+
+/-- **`s'` is a successor of `s`**: the step is defined there, and `s'` meets every guarantee that it gives. -/
+def Moves (A : Arch L M B) (tb : BitVec 64) (s : L × M) (s' : L × List B) : Prop :=
+  A.step tb s (fun _ ↦ True) ∧ ∀ P, A.step tb s P → P s'
+
+/-- Thread `i` is `t`, the memory `m`, its buffer `b`; the other threads and buffers are as they were. -/
+def Sys.set (S : Sys L M B) (i : Nat) (t : Thr L) (m : M) (b : List (List B)) : Sys L M B :=
+  ⟨m, fun j ↦ if j = i then some t else S.thr j, fun j ↦ if j = i then b else S.buf j⟩
+
+/-- Thread `j` sleeps on the word at `a`. -/
+def Sys.Asleep (S : Sys L M B) (a : BitVec 64) (j : Nat) : Prop :=
+  ∃ t, S.thr j = some t ∧ t.mode = .asleep a
+
+/-- **Thread `i` takes one step.** Only thread `i`, its buffer and the memory change.
+
+- `exec`: a running thread steps on its view, ready, not draining, at no futex call; its entries join its buffer;
+- `execD`: a running thread at a draining step, its buffer empty, steps on memory and writes it at once; at a futex
+  wait whose word does not hold the value it returns at once;
+- `sleep`: at a futex wait whose word holds the value, the thread sleeps: the comparison and the sleep are one step;
+- `wake`: at a futex wake the thread steps, and wakes the threads `W`, which sleep on the word: at least one, if
+  one does;
+- `spurious`: a sleeper wakes, for no reason; `resume`: a woken thread returns from its wait;
+- `spawn`: `pthread_create` makes the thread `o` with the free number `j`, its buffer empty. -/
+inductive Step (A : Arch L M B) (i : Nat) : Sys L M B → Sys L M B → Prop
+  | exec {S t l es} : S.thr i = some t → t.mode = .run → A.wake t.st = none → A.wait t.st = none →
+      A.ready t.st (S.buf i) → ¬ A.direct t.st → Moves A t.tb (t.st, S.view A i) (l, es) →
+      Step A i S (S.set i { t with st := l } S.mem (if es.isEmpty then S.buf i else S.buf i ++ [es]))
+  | execD {S t l es m} : S.thr i = some t → t.mode = .run → A.wake t.st = none →
+      (∀ a v, A.wait t.st = some (a, v) → A.word S.mem a ≠ v) → S.buf i = [] → A.direct t.st →
+      Moves A t.tb (t.st, S.mem) (l, es) → A.view S.mem es = m → Step A i S (S.set i { t with st := l } m [])
+  | sleep {S t a v} : S.thr i = some t → t.mode = .run → S.buf i = [] → A.wait t.st = some (a, v) →
+      A.word S.mem a = v → Step A i S (S.set i { t with mode := .asleep a } S.mem [])
+  | wake {S t a l es m} (W : Nat → Prop) [DecidablePred W] : S.thr i = some t → t.mode = .run → S.buf i = [] →
+      A.wake t.st = some a → Moves A t.tb (t.st, S.mem) (l, es) → A.view S.mem es = m →
+      (∀ j, W j → S.Asleep a j) → ((∃ j, S.Asleep a j) → ∃ j, W j) →
+      Step A i S ⟨m, fun j ↦ if j = i then some { t with st := l } else
+        if W j then (S.thr j).map ({ · with mode := .woken }) else S.thr j, S.buf⟩
+  | spurious {S t a} : S.thr i = some t → t.mode = .asleep a →
+      Step A i S (S.set i { t with mode := .woken } S.mem (S.buf i))
+  | resume {S t l es m} : S.thr i = some t → t.mode = .woken → S.buf i = [] → Moves A t.tb (t.st, S.mem) (l, es) →
+      A.view S.mem es = m → Step A i S (S.set i { t with st := l, mode := .run } m [])
+  | spawn {S t l m o} (j : Nat) : S.thr i = some t → t.mode = .run → S.buf i = [] → S.thr j = none →
+      A.spawn t.tb (t.st, S.mem) (l, m) o →
+      Step A i S ⟨m, fun k ↦ if k = i then some { t with st := l } else if k = j then o else S.thr k,
+        fun k ↦ if k = j then [] else S.buf k⟩
+
+/-- **Thread `i`'s oldest entry reaches memory** (an empty oldest group goes). -/
+def Sys.pop (A : Arch L M B) (S : Sys L M B) (i : Nat) : Sys L M B :=
+  match S.buf i with
+  | [] => S
+  | [] :: rest => ⟨S.mem, S.thr, fun j ↦ if j = i then rest else S.buf j⟩
+  | [e] :: rest => ⟨A.apply S.mem e, S.thr, fun j ↦ if j = i then rest else S.buf j⟩
+  | (e :: g) :: rest => ⟨A.apply S.mem e, S.thr, fun j ↦ if j = i then g :: rest else S.buf j⟩
+
+/-- **An entry of thread `i`'s buffer reaches memory**: the oldest (`head`), or the entry `j` of the group `k` when
+every entry of every older group lets it pass (`pass`); the entries of one group pass each other. -/
+inductive Flush (A : Arch L M B) (i : Nat) : Sys L M B → Sys L M B → Prop
+  | head {S} : S.buf i ≠ [] → Flush A i S (S.pop A i)
+  | pass {S g e} (k j : Nat) : (S.buf i)[k]? = some g → g[j]? = some e →
+      (∀ k' < k, ∀ g', (S.buf i)[k']? = some g' → ∀ a ∈ g', A.pass a e) →
+      Flush A i S ⟨A.apply S.mem e, S.thr, fun j' ↦ if j' = i then (S.buf i).set k (g.eraseIdx j) else S.buf j'⟩
+
+/-- **`S'` is reachable from `S`**, by steps and flushes of any threads. -/
+inductive Reach (A : Arch L M B) : Sys L M B → Sys L M B → Prop
+  | refl (S : Sys L M B) : Reach A S S
+  | tail {S S' S'' : Sys L M B} (i : Nat) : Reach A S S' → Step A i S' S'' → Reach A S S''
+  | flush {S S' S'' : Sys L M B} (i : Nat) : Reach A S S' → Flush A i S' S'' → Reach A S S''
+
+/-- **Thread `i` can step**, and is not asleep: a sleeper's only move is a wake-up for no reason, which no fairness
+promises. -/
+def Enabled (A : Arch L M B) (i : Nat) (S : Sys L M B) : Prop :=
+  ∃ t, S.thr i = some t ∧ (∀ a, t.mode ≠ .asleep a) ∧ ∃ S', Step A i S S'
+
+/-- **A run**: at each moment the thread `who n` steps or flushes, or no thread can step, every buffer is empty and
+the state stays. -/
+structure Run (A : Arch L M B) where
+  s : Nat → Sys L M B
+  who : Nat → Nat
+  next : ∀ n, Step A (who n) (s n) (s (n + 1)) ∨ Flush A (who n) (s n) (s (n + 1)) ∨
+    (∀ i, ¬ Enabled A i (s n)) ∧ (∀ i, (s n).buf i = []) ∧ s (n + 1) = s n
+
+/-- **A fair run**, the model's two named assumptions:
+
+- `threads` (weak fairness, the kernel's scheduler): from each moment on, each thread steps again or is, at some
+  moment, unable to step;
+- `drains` (the processor drains its store buffers): from each moment at which a thread's buffer is not empty, its
+  oldest entry reaches memory (or its empty oldest group goes) at some later moment. So each entry does, in finite
+  time. -/
+structure Run.Fair {A : Arch L M B} (r : Run A) : Prop where
+  threads : ∀ i n, ∃ k, n ≤ k ∧ ((r.who k = i ∧ Step A i (r.s k) (r.s (k + 1))) ∨ ¬ Enabled A i (r.s k))
+  drains : ∀ i n, (r.s n).buf i ≠ [] → ∃ k, n ≤ k ∧ (r.s k).buf i ≠ [] ∧ r.s (k + 1) = (r.s k).pop A i
+
+/-- **What a theorem about the pool proves**, from the state `S0` (thread 0 is the dispatcher):
+
+- safety: in each reachable state each running thread whose buffer is empty can step, or has ended the process:
+  thread 0 at `Stop0` (where its run fails), any thread at `Stop` (what ends the process; a caught panic is no such
+  end). A thread with entries left is not asked to step: its buffer drains first;
+- the end: in each fair run thread 0 reaches `Out` for the FIRST time at some `n`, and `Q` holds there, or a thread
+  ends the process at `n`; up to `n` thread 0 is never at a place of `Avoid` (P.08's cuts of the prover's own code);
+- after the end: `Keep` holds in EVERY state from `n` on, up to the first one in `Open` (the next opening). -/
+def Ends (A : Arch L M B) (Stop0 Stop : L → Prop) (S0 : Sys L M B) (Out : L → Prop) (Q Keep Open : Sys L M B → Prop)
+    (Avoid : L → Prop) : Prop :=
+  (∀ S, Reach A S0 S → ∀ i t, S.thr i = some t → t.mode = .run → S.buf i = [] →
+    (∃ S', Step A i S S') ∨ (i = 0 ∧ Stop0 t.st) ∨ Stop t.st) ∧
+  ∀ r : Run A, r.s 0 = S0 → r.Fair → ∃ n,
+    (∀ k < n, ∀ t, (r.s k).thr 0 = some t → ¬ Out t.st) ∧ (∀ k ≤ n, ∀ t, (r.s k).thr 0 = some t → ¬ Avoid t.st) ∧
+    (((∃ t, (r.s n).thr 0 = some t ∧ Out t.st) ∧ Q (r.s n) ∧
+        ∀ k, n ≤ k → (∀ j, n ≤ j → j ≤ k → ¬ Open (r.s j)) → Keep (r.s k)) ∨
+      ∃ i t, (r.s n).thr i = some t ∧ ((i = 0 ∧ Stop0 t.st) ∨ Stop t.st))
+
+end ProverAsm.Threads

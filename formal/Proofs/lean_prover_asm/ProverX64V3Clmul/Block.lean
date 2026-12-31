@@ -23,16 +23,10 @@ open NativeRustc NativeRustcX64
 
 public section
 
-/-- Memory frames of a memory with itself are equality. -/
-private theorem memFrame_self_eq {d₀ d₁ d₂ : DataMem} (h : MemFrame d₀ d₀ d₁ d₂) : d₂ = d₁ := by
-  apply Std.ExtHashMap.ext_getElem?
-  intro p
-  rw [← Std.ExtHashMap.get?_eq_getElem?, ← Std.ExtHashMap.get?_eq_getElem?]
-  cases h1 : d₁.get? p with
-  | some b => exact h.sub p b h1
-  | none =>
-    have h0 := (h.dom p).mp h1
-    rw [h.out p h0, h0]
+/-- Equal memories are a simulation for every access. -/
+private instance eq_sim : MemSim (fun _ => True) (fun _ => True) (fun d₁ d₂ : DataMem => d₁ = d₂) where
+  load h _ hl := h ▸ hl
+  store h _ _ _ := h ▸ rfl
 
 theorem Directive.interp_cont [Kraken.Labels] (d : Directive) (p : Std.Rco Int64) {m : MachineData}
     {next₁ next₂ : MachineData → Effects} {jmp₁ jmp₂ : Int64 → MachineData → Effects}
@@ -40,12 +34,12 @@ theorem Directive.interp_cont [Kraken.Labels] (d : Directive) (p : Std.Rco Int64
     (hnext : ∀ m₁, (next₁ m₁).All P → (next₂ m₁).All Q)
     (hjmp : ∀ a m₁, (jmp₁ a m₁).All P → (jmp₂ a m₁).All Q)
     (h : (d.interp m p next₁ jmp₁).All P) : (d.interp m p next₂ jmp₂).All Q := by
-  have := directive_interp_frame (d₀ := m.dmem) (d₂₀ := m.dmem) d p (m := m) (d₂ := m.dmem)
-    (MemFrame.init (MemSub.refl _)) (next₁ := next₁) (next₂ := next₂) (jmp₁ := jmp₁) (jmp₂ := jmp₂)
-    (P := P) (Q := Q)
-    (fun m₁ d₂' hf h' ↦ by rw [memFrame_self_eq hf]; exact hnext m₁ h')
-    (fun a m₁ d₂' hf h' ↦ by rw [memFrame_self_eq hf]; exact hjmp a m₁ h') h
-  simpa using this
+  have := directive_interp_frame (Rel := fun d₁ d₂ : DataMem => d₁ = d₂) d p (m := m) (d₂ := m.dmem) rfl
+    (next₁ := next₁) (next₂ := next₂) (jmp₁ := jmp₁) (jmp₂ := jmp₂) (P := P) (Q := Q)
+    (fun m₁ _ hf h' ↦ by subst hf; exact Kraken.Effects.AllAcc.of_all (hnext m₁ h'.all))
+    (fun a m₁ _ hf h' ↦ by subst hf; exact Kraken.Effects.AllAcc.of_all (hjmp a m₁ h'.all))
+    (Kraken.Effects.AllAcc.of_all h)
+  exact this.all
 
 variable [Host]
 
