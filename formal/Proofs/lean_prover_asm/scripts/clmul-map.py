@@ -91,6 +91,11 @@ MERGED = {"C1.01", "C1.02", "C1.03", "C1.04", "C1.05", "C1.06", "C1.07", "C1.08"
 RANK = {"merged": 0, "wave1": 1, "later": 2, "none": 3}
 
 
+# Functions that no execution reaches, whatever the proofs say: their sites are not `none`.
+UNREACHED = {f: "unreached: FnOnce::call_once slot-24 shim, never called (asm 449581; 456795, 456805)"
+             for f in ("Execute.HintsGPowShim", "Pool.CallOnceShim2")}
+
+
 def owner_class(rows):
     if not rows:
         return "none"
@@ -102,7 +107,7 @@ def owners():
     out = {}
     for l in OWNERS.read_text().split("\n"):
         if l and not l.startswith("#"):
-            f, named, role = l.split("\t")
+            f, named, role = l.split("\t")[:3]
             out[f] = ([x for x in (named or role).split(",") if x], not named)
     return out
 
@@ -789,7 +794,8 @@ def table():
             text = ";".join(f"{kd}:{t}@{pa}:{ln}" for kd, t, pa, ln in c[:SHOW])
             if len(c) > SHOW:
                 text += f";+{len(c) - SHOW}"
-            status = "found" if c else "unread" if unread.get((d, n)) else "none"
+            status = ("found" if c else "unreached" if f in UNREACHED else "unread" if unread.get((d, n))
+                      else "none")
             rows.append(dict(f=f, comp=("role:" if role else "") + (",".join(comp) or "none"), cls=cls, role=role,
                              k=k, p=p, text=text or "none", status=status))
     body = "function\tcomponent\towner class\tdirective\tinstruction\tfound by name\tstatus\n" + "".join(
@@ -802,21 +808,24 @@ def report(rows):
     funcs = {r["f"] for r in rows}
     count = collections.Counter(r["status"] for r in rows)
     out = [f"functions {len(funcs)}, sites {len(rows)}, found {count['found']}, none {count['none']}, "
-           f"unread {count['unread']}"]
+           f"unread {count['unread']}, unreached {count['unreached']}"]
     kinds = collections.Counter(r["text"].split(":")[0] for r in rows if r["status"] == "found")
     out.append("found, by strongest kind: " + ", ".join(f"{k} {kinds[k]}" for k in KINDS if kinds[k]))
     for cls in RANK:
         fs = {r["f"] for r in rows if r["cls"] == cls}
         c = collections.Counter(r["status"] for r in rows if r["cls"] == cls)
         out.append(f"owner {cls}: functions {len(fs)}, sites {sum(c.values())}, found {c['found']}, "
-                   f"none {c['none']}, unread {c['unread']}")
+                   f"none {c['none']}, unread {c['unread']}, unreached {c['unreached']}")
     out.append("")
     hard = collections.defaultdict(list)
     for r in rows:
         if r["cls"] in ("merged", "wave1") and r["status"] != "found":
             hard[r["f"], r["status"], r["cls"]].append(r["k"])
     out.append("sites of merged and wave 1 functions that are not found (function, status, class, directives):")
-    out += [f"  {f} {s} {c} {','.join(map(str, ks))}" for (f, s, c), ks in sorted(hard.items())] or ["  (none)"]
+    out += [f"  {f} {s} {c} {','.join(map(str, ks))}" for (f, s, c), ks in sorted(hard.items())
+            if s != "unreached"] or ["  (none)"]
+    out.append("unreached functions (status of their own):")
+    out += [f"  {f}: {why}" for f, why in UNREACHED.items()]
     out.append("functions that no target owns (no row names them):")
     out += [f"  {f}" for f in sorted({r["f"] for r in rows if r["role"]})] or ["  (none)"]
     return out
