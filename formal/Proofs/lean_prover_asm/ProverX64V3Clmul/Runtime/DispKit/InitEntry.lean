@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.DispKit.Threads
 public import ProverAsm.Runtime.DispatchRt
+public import ProverAsm.Runtime.Mono
 
 /-!
 # Inline pool dispatches: the dispatch whose test of `POOL` sets the pool up (x86-64)
