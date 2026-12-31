@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.StandardRowsExec
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `standard`'s rows' block
@@ -243,7 +244,7 @@ theorem alloc2_ok {rt' : Runtime} (hw : Weaker rt rt') {F : Prop} (hp : Placed c
     rw [← BitVec.ofNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     omega
   refine call_then hpc2 (hmal σ) ⟨rtPre_call ht2 c.entry (S' := Sc) (c := 6640) (by omega) (by omega) hrsp2,
-    hdi8, hm2.df.trans h.df⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf3⟩ => ?_
+    hdi8, ProverAsm.Runtime.CallRule.of_sub (n := 6640) c.align hrsp2 (by decide) (hm2.df.trans h.df)⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ', hal⟩, hfull⟩, hdf3⟩ => ?_
   replace ht2 := ht2.weak hw
   replace c := c.weak hw
   have hpost := hal.1
