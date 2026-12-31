@@ -110,7 +110,7 @@ variable [Host] {k S n : Nat} {rt : Runtime} {σ : RtState} {base : BitVec 64}
 
 /-- **The loop over the chunks** (1186 to 1552), from chunk `t`, `r` more after it: every byte of the slice from this chunk on is zero, and nothing else changes
 but the calls' stack. -/
-theorem pad_loop (hp : NativeRustcX64.Placed peCode k) (hspec : MemsetSpec S) : ∀ (r t : Nat) (st : MachineState), t + 1 + r = (n + 65535) / 65536 →
+theorem pad_loop (hp : NativeRustcX64.Placed peCode k) (hspec : MemsetSpec rt S) : ∀ (r t : Nat) (st : MachineState), t + 1 + r = (n + 65535) / 65536 →
     65536 * t < n → st.pc = Host.addrOf (k + 1186) → PadAt rt S σ base n st.data → reg st.data .r15 = BitVec.ofNat 64 t →
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1552) ∧ rspOf s.data = rspOf st.data ∧ PadAt rt S σ base n s.data ∧
       (∀ i, 8 * (65536 * t) ≤ i → i < 8 * n → s.data.dmem.get? (base + BitVec.ofNat 64 i) = some 0) ∧ Kept st.data.dmem s.data.dmem ∧
@@ -197,7 +197,7 @@ theorem pad_loop (hp : NativeRustcX64.Placed peCode k) (hspec : MemsetSpec S) : 
       · exact .inr hx
 
 /-- **The padding's loop from its entry** (1178 to 1552): the whole slice is zero, and nothing else changes but the calls' stack. -/
-theorem pad_inline (hp : NativeRustcX64.Placed peCode k) (hspec : MemsetSpec S) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 1178)) (hF : FrameOk st.data)
+theorem pad_inline (hp : NativeRustcX64.Placed peCode k) (hspec : MemsetSpec rt S) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 1178)) (hF : FrameOk st.data)
     (hO : FrameOff σ st.data) (I : PadMem rt S σ base n st.data) (h0 : 0 < n)
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 320#64) 8 (rspOf st.data + 2192#64).toNat) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1552) ∧ rspOf s.data = rspOf st.data ∧ PadMem rt S σ base n s.data ∧

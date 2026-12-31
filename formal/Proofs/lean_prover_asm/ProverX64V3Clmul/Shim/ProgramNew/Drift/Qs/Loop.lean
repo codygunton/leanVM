@@ -47,7 +47,7 @@ entries, and the recursion when the limit is not `0`, eager `drift::sort`,
 `memcpy`; each fits below the frame. -/
 structure Callees (rt : Runtime) (S L : Nat) : Prop where
   frame : F ≤ S
-  cpy : MemcpySpec (S - F)
+  cpy : MemcpySpec rt (S - F)
   eager : ∃ Sd, Sd + F ≤ S ∧ DriftSpec rt Sd true
   med : 0 < L → ∃ Sm, Sm + F ≤ S ∧ ∀ σ (ys : List Ent) v, Spec (Kraken.label! med3Label)
     (fun m => Median3Pre rt Sm σ EntAt 32 ys v m ∧ (reg m .rcx).toNat < 8 ^ 4)

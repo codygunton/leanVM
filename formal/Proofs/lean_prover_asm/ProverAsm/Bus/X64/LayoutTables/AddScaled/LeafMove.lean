@@ -175,7 +175,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
 /-- **The keys moved** (`lf1`): the values' `memmove`, on to `lf2`. -/
-theorem lf1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : Sr + 368 ≤ S)
+theorem lf1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) lf1 (PLf1 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',

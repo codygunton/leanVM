@@ -175,7 +175,7 @@ theorem Parts.keep_v (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {q : Nat
 the left part (side `q`), `cur`'s first `l` words, to the cut after the call (`Bc`, `cp1` or `cp2`,
 with the loop's regions and aliases only) with facts `Q'` that follow from `PCPW`. -/
 theorem to_cp (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S)
-    (hcpy : MemcpySpec (S - 128)) {A' Bc : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
+    (hcpy : MemcpySpec rt (S - 128)) {A' Bc : Cut2} {Q Q' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) A' (Pq rt σ S m0 A' Q) g st (rtRel σ.own)) (hcA : FrameCut A')
     (hcB : FrameCut Bc) (hrsB : Bc.rs = rs0) (halB : Bc.aliases = clos2 ++ []) (hbB : Bc.born = [])
@@ -254,7 +254,7 @@ def nxt4 : Sym := .bin .add .W64 (.lit 32) (.var 30)
 /-- **The unrolled loop's fourth store**, then its next round (`a0`), the single-word loop (`b0`),
 the pivot's turn (`pv`) or, at `cur`'s end, the left part's copy (`cp1`). The pivot's bounds check
 is refuted. -/
-theorem q4_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128))
+theorem q4_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {ℓ pp i t : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) q4

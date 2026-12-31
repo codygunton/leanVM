@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.X64.LoadedLayout
 public import ProverAsm.Runtime.X64.ProverLayout
+public import Bridge.ProverAsm.Statement.Runtime.SetupEnds
 import ProverAsm.Heavy
 
 /-!
@@ -33,16 +34,29 @@ def importedStops : List Label := ["abort", "_Unwind_Resume"]
 /-- The number `k` of a stop entry, or of none, is at the address `a` alone. -/
 def aloneAt (es : List (Nat × Nat)) (k a : Nat) : Bool := es.all fun e ↦ !Nat.beq e.2 a || Nat.beq e.1 k
 
-/-- `stopsApart` for the addresses `adr` and all labels `es` with their addresses. -/
-def stopsApartIn (adr : Label → Option Nat) (es : List (Nat × Nat)) : Bool :=
-  stopEntries.all fun s ↦ match adr s with
+/-- The labels `ls` are each alone at their address, for the addresses `adr` and all labels `es` with their addresses; a label
+with no address is one of `imp`. -/
+def apartIn (ls imp : List Label) (adr : Label → Option Nat) (es : List (Nat × Nat)) : Bool :=
+  ls.all fun s ↦ match adr s with
     | some a => aloneAt es (labelKey s) a
-    | none => importedStops.contains s
+    | none => imp.contains s
+
+/-- `apartIn` for the labels of a layout. -/
+def apartOf (ls imp : List Label) (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr)) : Bool :=
+  apartIn ls imp (layoutAddr spec lay X) (labelTab (dataSecs spec lay X) ++ codeTab (lay.rawSectionsExt spec X))
 
 /-- **No other label of the layout is at the address of a stop entry**, and each stop entry but the imported ones has an
 address. -/
 def stopsApart (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr)) : Bool :=
-  stopsApartIn (layoutAddr spec lay X) (labelTab (dataSecs spec lay X) ++ codeTab (lay.rawSectionsExt spec X))
+  apartOf stopEntries importedStops spec lay X
+
+/-- The three functions of std at which `POOL`'s setup can end and that are no stop entries: a used up count of thread ids, a
+failed thread-local key, and the print of a message on keys. -/
+def poolEnds : List Label := [PoolInit.idExhaustedLabel, Spawn.keyFailLabel, Spawn.stderrFmtLabel]
+
+/-- **No other label of the layout is at the address of one of `poolEnds`**, and each has an address. -/
+def endsApart (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Instr ConstExpr)) : Bool :=
+  apartOf poolEnds [] spec lay X
 
 end
 

@@ -48,7 +48,7 @@ def P08AppendCountFixup [Host] : Prop :=
     Placed Execute.TraceRowsClosure02.code kk → Placed DropGlue.RunVec2.oCode ko →
     Placed DropGlue.RowSet.rsCode kr → Placed DropGlue.Seg.sCode kg →
     DfKept → ClaimDrains c.rt P.Sd P.cell P.off → 208 ≤ P.Sd → c.rt.budget ≤ P.Sd →
-    ReserveSpecFor coreReserveSym 200 8 true c.rt z.Sr → MemcpySpec z.Sm → RustAllocSpec c.rt z.Sa →
+    ReserveSpecFor coreReserveSym 200 8 true c.rt z.Sr → MemcpySpec c.rt z.Sm → RustAllocSpec c.rt z.Sa →
     GrowOneSpecFor eventGrowOneSym 32 8 c.rt z.Sap → MallocSpec c.rt z.Sap →
     ReserveSpecFor coreReserveSym 24 8 true c.rt z.Sap → TlsGetAddrSpec c.rt z.Sap (P.tbs 0) →
     PltJmp "__tls_get_addr" → FreeSpec c.rt z.Sap → FreeSpec c.rt Sf → Sf + 80 ≤ z.Sap →

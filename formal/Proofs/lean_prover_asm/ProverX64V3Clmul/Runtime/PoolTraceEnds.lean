@@ -40,7 +40,7 @@ variable [Host] {k : Nat} {t : Nat → MachineState} {W E : MachineState → Pro
 theorem poolInitIn_on (ht : Trace t) (hfew : ∀ p T, (t p).pc = Kraken.label! poolInitLabel → TopologyAt T (t p).data.dmem → T < threadCap)
     (hb : initStack Sc ≤ rt.budget) (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
-    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") : PoolInitIn (OrOff (SetupEndOn k W rt tb off t) t) rt rt.budget tb off := fun σ T m hm ↦ by
   by_cases h : ∃ p, t p = ⟨m, Kraken.label! poolInitLabel⟩
   swap

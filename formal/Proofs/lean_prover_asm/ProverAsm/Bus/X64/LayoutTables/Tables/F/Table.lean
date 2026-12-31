@@ -50,7 +50,7 @@ theorem fTM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
   g_tabNz hp hpre hS wFTM (.inl (by decide +kernel)) fTM_edge fTM_within fTM_cov hA
 
 /-- **`memset` of the padding's first fourteen elements**, from `fTB` to `fTS`. -/
-theorem fTB_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem fTB_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 fTB (TabB rt σ0 m0 7 rTF 15) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fTS (TabS rt σ0 m0 7 rTF 15) g' st') st :=
   g_tabSet hp hset hSr hpre wFTB rfl fTB_call fTB_cov fTB_regs (by decide) (by decide)
@@ -72,7 +72,7 @@ theorem fTL_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
     fTL_words.1 fTL_words.2.1 fTL_words.2.2.1 fTL_words.2.2.2.1 (by decide) rfl rfl rfl rfl hA
 
 /-- **DEREF's `Table`**, from `fDr` to `gF`. -/
-theorem phaseFT (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
+theorem phaseFT (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fDr (GFacts rt σ0 m0 7 rDr []) g st) :
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gF (GFacts rt σ0 m0 0 {} []) g' st')

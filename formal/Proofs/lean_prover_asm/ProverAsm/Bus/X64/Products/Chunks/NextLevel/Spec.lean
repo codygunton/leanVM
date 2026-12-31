@@ -32,7 +32,7 @@ variable [Host] {k : Nat} {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat →
 
 /-- **The task loop**: from task `t`'s head, `j` tasks before the claim's end, the epilogue or a
 stop entry. -/
-theorem loop (hp : Placed code k) (hpi : ProductsIntoSpec Spi) (hmc : MemcpySpec Sm)
+theorem loop (hp : Placed code k) (hpi : ProductsIntoSpec rt Spi) (hmc : MemcpySpec rt Sm)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) :
     ∀ j t (st : MachineState), t + j = cl.stop → LoopAt k S y (vals cur y) cl m t st →
       Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ EpiAt k S y (vals cur y) cl m st') st
@@ -46,7 +46,7 @@ theorem loop (hp : Placed code k) (hpi : ProductsIntoSpec Spi) (hmc : MemcpySpec
 /-- **A claim's run**: the prologue, the task loop, the epilogue: back at the return address, the
 claim's tasks done but on the trampoline's stack, the callee-saved registers and mapped memory
 kept, the direction flag clear; or a stop entry. -/
-theorem claim_run (hp : Placed code k) (hpi : ProductsIntoSpec Spi) (hmc : MemcpySpec Sm)
+theorem claim_run (hp : Placed code k) (hpi : ProductsIntoSpec rt Spi) (hmc : MemcpySpec rt Sm)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       y.Done (vals cur y) m.dmem cl (scratch m S) cl.stop st.data.dmem ∧ Saved m st.data ∧
@@ -64,11 +64,11 @@ placed at `kpi` and its kernel at `kk` (`products_into_spec`, on a stack of `Spi
 `memcpy`'s contract on `Sm`, each within the trampoline's `S` below its frame. -/
 theorem nextLevelJob_spec {kpi kk : Nat} (hp : Placed code k)
     (hpp : Placed ProverX64V3Clmul.Bus.GkrProductsInto.code kpi)
-    (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hmc : MemcpySpec Sm)
+    (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hmc : MemcpySpec rt Sm)
     (hSmi : Sm + 3704 ≤ Spi) (hSk : 4096 ≤ Spi)
     (hSpi : Spi + 12376 ≤ S) (hSm : Sm + 12376 ≤ S) (rt : Runtime) (dtp : Nat) (cell : BitVec 64) :
     NextLevelJobSpec rt S dtp cell := by
-  have hpi : ProductsIntoSpec Spi := ProverAsm.Bus.X64.ProductsInto.products_into_spec hpp hpk hmc hSmi hSk
+  have hpi : ProductsIntoSpec rt Spi := ProverAsm.Bus.X64.ProductsInto.products_into_spec hpp hpk hmc hSmi hSk
   intro y vt a h cp cur inputs hch hnwh hinro hw hd8 hl4 hcur T tbs _ cl hcl σ lines m hpre
   obtain ⟨⟨hrdi, hrsi, hrdx, hst, -, hJ, -, ⟨hinv, hro, hreads, hap⟩, -, hdf⟩, -, hrt, hts, hoff⟩ :=
     hpre

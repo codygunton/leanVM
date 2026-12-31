@@ -88,7 +88,7 @@ theorem x_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S 
 /-- **The merge loop runs to the push**: by induction on the stack's length, each merge one
 shorter; the scan kept. -/
 theorem mh_loop (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
-    {Sq : Nat} (hSq : Sq + 816 ≤ S) (hqs : eager = false → QuicksortS Stp rt Sq 126) (hcpy : MemcpySpec (S - 816)) :
+    {Sq : Nat} (hSq : Sq + 816 ≤ S) (hqs : eager = false → QuicksortS Stp rt Sq 126) (hcpy : MemcpySpec rt (S - 816)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, (g 26).toNat = n →
       At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g st (rtRel σ.own) →
       Eventually (step1 Host.exe) (fun st =>
@@ -127,7 +127,7 @@ theorem mh_loop (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
 end moving it on. -/
 theorem ps_loop (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     {Sq Lq : Nat} (hSq : Sq + 816 ≤ S) (hqs32 : QuicksortLeS Stp rt Sq Lq 32)
-    (hqs : eager = false → QuicksortS Stp rt Sq 126) (hcpy : MemcpySpec (S - 816)) :
+    (hqs : eager = false → QuicksortS Stp rt Sq 126) (hcpy : MemcpySpec rt (S - 816)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, xs.length - (g 23).toNat = n →
       At2 k m0 816 (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 sizes xs eager c)) g st (rtRel σ.own) →
       Eventually (step1 Host.exe) (Done' Stp rt S σ sizes xs m0) st := by
@@ -166,7 +166,7 @@ theorem ps_loop (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
 `quicksort`'s for limits at most `126`, and `memcpy`'s, each with the stack below the frame. -/
 theorem drift_spec (hp : Placed code k) {Sq Lq : Nat} (hS : 816 ≤ S) (hSq : Sq + 816 ≤ S)
     (hqs32 : QuicksortLeS Stp rt Sq Lq 32) (hqs : eager = false → QuicksortS Stp rt Sq 126)
-    (hcpy : MemcpySpec (S - 816)) : DriftSortS Stp rt S eager := by
+    (hcpy : MemcpySpec rt (S - 816)) : DriftSortS Stp rt S eager := by
   intro σ sizes xs c sp m0 hpre
   have hl : Kraken.label! driftLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]

@@ -83,7 +83,7 @@ theorem build_2009 {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
     (hSf : Sd + drainFrame + 8 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0)) (hal : RustAllocSpec rt Sr)
     (hfree : FreeSpec rt Sr) (hres : ReserveS Stp rt Sr) (hsort : SortS Stp rt Ss)
-    (hms : MemsetSpec Sr)
+    (hms : MemsetSpec rt Sr)
     (hbl : BlockLanesS Stp rt Sr) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ Q, At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st)
       ⟨m0, Host.addrOf (cd + 118)⟩ :=

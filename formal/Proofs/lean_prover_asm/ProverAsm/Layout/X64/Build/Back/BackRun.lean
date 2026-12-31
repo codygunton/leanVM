@@ -39,7 +39,7 @@ theorem back_2624 {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code
     proveBuildLoc a m0)
     (hd : DrainSpecMachine rt Sd cell sc.off) (hSd480 : rt.budget + 480 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S)
-    (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ)
+    (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st) :
     Eventually (step1 Host.exe) (fun mid ↦ Stp mid ∨
       mid.pc = Host.addrOf (cd + 2624) ∧ At2624 Q rt S σ0 T pool wp cell tb sc a m0 mid.data ∧
@@ -62,7 +62,7 @@ theorem back_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code 
     proveBuildLoc a m0)
     (hd : DrainSpecMachine rt Sd cell sc.off) (hSd480 : rt.budget + 480 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S)
-    (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hκ : a.mem.len = 2 ^ κ)
+    (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
       st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data ∧

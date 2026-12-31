@@ -35,8 +35,8 @@ section
 variable [Host] {rt : Runtime} {S : Nat}
 
 /-- **A level of the climb.** -/
-theorem climb_step (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmv : MemmoveSpec Sc)
-    (hcp : MemcpySpec Sc) (hmal : MallocSpec rt Sc) : ClimbStep rt S := by
+theorem climb_step (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmv : MemmoveSpec rt Sc)
+    (hcp : MemcpySpec rt Sc) (hmal : MallocSpec rt Sc) : ClimbStep rt S := by
   intro r hr cj w h H g st hA
   obtain ⟨pi, n, hpin, hn11, hK⟩ := cl_clk hA
   rcases Nat.lt_or_ge n 11 with hn | hn

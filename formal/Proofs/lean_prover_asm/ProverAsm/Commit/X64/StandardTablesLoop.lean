@@ -170,7 +170,7 @@ theorem b49_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineStat
 /-- **`b55`, `b56`**: the copy of row `i`'s buffer to the tables, then row `i + 1`'s head, or after the last row
 the return's block. -/
 theorem b55_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S)
-    (hmc : MemcpySpec Sc) {i : Nat} {st : MachineState} (h : D2 k rt S σ0 dim m0 σ B P T i st) :
+    (hmc : MemcpySpec rt Sc) {i : Nat} {st : MachineState} (h : D2 k rt S σ0 dim m0 σ B P T i st) :
     Eventually (step1 Host.exe) (fun s => RH k rt S σ0 dim m0 σ B P T (i + 1) s ∨
       AtB127 k rt S σ0 dim m0 σ B P T s) st := by
   have hl := c.dim_le
@@ -331,7 +331,7 @@ theorem b55_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc :
 /-- **Row `i`**, from its head: its head, the set-up and span sums of each part with entries, the `memset` of the
 parts without, the copy, then row `i + 1`'s head or the return's block. -/
 theorem row_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S)
-    (hms : MemsetSpec Sc) (hmc : MemcpySpec Sc) {i : Nat} {st : MachineState}
+    (hms : MemsetSpec rt Sc) (hmc : MemcpySpec rt Sc) {i : Nat} {st : MachineState}
     (h : RH k rt S σ0 dim m0 σ B P T i st) :
     Eventually (step1 Host.exe) (fun s => RH k rt S σ0 dim m0 σ B P T (i + 1) s ∨
       AtB127 k rt S σ0 dim m0 σ B P T s) st := by

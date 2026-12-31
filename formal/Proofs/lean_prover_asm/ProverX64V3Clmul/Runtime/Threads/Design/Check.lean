@@ -700,12 +700,13 @@ theorem entries_bytes (nt : Bool) (ws : List (Std.Rco Kraken.AddressBound)) (m m
     simp only [List.flatMap_cons, List.map_append, ih]
     split <;> simp [List.map_map, Function.comp_def]
 
-/-- **On `arch`, a later plain store lands before an older streaming store** (SDM vol. 3A, 9.2.2): with a streaming
-store's group and then a plain store's in thread `i`'s buffer, the plain store reaches memory first. -/
+/-- **On `arch`, a later plain store lands before an older streaming store** to other bytes (SDM vol. 3A, 9.2.2):
+with a streaming store's group and then a plain store's in thread `i`'s buffer, the plain store reaches memory
+first. -/
 theorem plain_lands_first [Host] {lib : Int64 → Prop} {Call : LibCalls}
     {Sp : BitVec 64 → MachineState → MachineState → Option (Thr MachineState) → Prop}
     {S : Sys MachineState DataMem Ent} {i : Nat} {n p : Ent} (hn : n.nt = true) (hnf : n.fence = false)
-    (hpf : p.fence = false) (hb : S.buf i = [[n], [p]]) :
+    (hpf : p.fence = false) (hd : ∀ x ∈ n.bytes, ∀ y ∈ p.bytes, x.1 ≠ y.1) (hb : S.buf i = [[n], [p]]) :
     ∃ S', Flush (arch lib Call Sp) i S S' ∧ S'.mem = Ent.apply S.mem p ∧ S'.buf i = [[n], []] := by
   refine ⟨_, Flush.pass 1 0 (g := [p]) (by rw [hb]; rfl) rfl fun k' hk g' hg a ha ↦ ?_, rfl, by simp [hb]⟩
   obtain rfl : k' = 0 := by omega
@@ -713,7 +714,7 @@ theorem plain_lands_first [Host] {lib : Int64 → Prop} {Call : LibCalls}
   cases hg
   simp only [List.mem_singleton] at ha
   subst ha
-  exact ⟨hnf, .inl hpf, .inl hn⟩
+  exact ⟨hnf, .inl hpf, .inl hn, hd⟩
 
 /-- **On `arch`, an `sfence` emits its marker**: every step at an `sfence` buffers `fenceEnt` first. -/
 theorem sfence_marker [Host] {lib : Int64 → Prop} {Call : LibCalls}

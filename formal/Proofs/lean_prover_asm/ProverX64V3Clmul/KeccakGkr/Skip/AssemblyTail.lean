@@ -31,7 +31,7 @@ writes. A stop, or the return to `m`'s return address with the callee-saved regi
 run's effect a `Frame` writing `m0`'s stack, the box's sums and the totals, and the totals
 `skipTask`'s over the claim. -/
 theorem claim_tail (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
-    (hms : MemsetSpec S') {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
+    (hms : MemsetSpec rt S') {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop}
     {blocks : ℕ → ℕ → ℕ → BitVec 64} {A : TaskAddrs} {Wt : Layer.LayerWitness} {step nG : Nat}
     {ws : ℕ → Array (BitVec 64)} {gs : ℕ → ℕ → BitVec 64} {F : BitVec 64} {start stopN : Nat}
     {mst : SkipBlock × (ℕ → ℕ → BitVec 64)} {m : MachineData}

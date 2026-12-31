@@ -338,7 +338,7 @@ theorem from24 (hp : NativeRustcX64.Placed code k) (hcs : CStrFromVecSpec rt S0)
   · exact from82 hp he (by omega) hn hd hM1
 
 /-- **From `malloc`'s return**: a stop, or the call of `memcpy`. -/
-theorem from17 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec S0) (hcs : CStrFromVecSpec rt S0) (he : Entry rt S σ0 m0)
+theorem from17 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt S0) (hcs : CStrFromVecSpec rt S0) (he : Entry rt S σ0 m0)
     (hS : 80 + S0 ≤ S) (hn : len m0 + 1 < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + 17))
     (hM : M rt S σ0 m0 8 σ (if reg st.data .rax = 0 then [] else [(reg st.data .rax, len m0 + 1)])
       [(.r13, reg m0 .rsi)] st.data) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
@@ -390,7 +390,7 @@ theorem from17 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec S0) (hcs :
     (fun p hp ↦ .inr ⟨_, hL, hlt hp⟩) (fun o _ ho h ↦ hf.scr_zone (hf.frm_scr ho) (hzn _ h)) (b := 32) rfl rfl rfl)
 
 /-- **`CString::new` meets its contract**, with 80 bytes of stack besides its calls' `S0`. -/
-theorem cstr_new_spec (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hcpy : MemcpySpec S0)
+theorem cstr_new_spec (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hcpy : MemcpySpec rt S0)
     (hcs : CStrFromVecSpec rt S0)
     (hS : 80 + S0 ≤ S) : CStrNewSpec rt S := by
   rintro σ0 m0 ⟨h1, h2, h3, h4, h5, h6⟩

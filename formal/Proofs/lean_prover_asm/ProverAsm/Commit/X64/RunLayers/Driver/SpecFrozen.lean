@@ -72,13 +72,13 @@ precondition: `memcpy`'s GOT slot apart from the buffer and the source (`hGot`),
 the return address on (`hArgsWrap`), and the stack arguments apart from the buffer (`hArgsApart`). The held end's
 premises are named hypotheses too: the placed code of `run_layers`, its three closures and `twiddle` (`hp`, `hpO`,
 `hpQ`, `hpL`, `hpT`), the C library's memory functions with `Sm` bytes of stack (`hM`), and the stack (`hS`). -/
-theorem run_layers_spec_frozen [Host] {k kO kQ kL kT S Sm : Nat}
+theorem run_layers_spec_frozen [Host] {k kO kQ kL kT S Sm : Nat} {rt : Runtime}
     (hp : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers.code k)
     (hpO : Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code kO)
     (hpQ : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code kQ)
     (hpL : Placed ProverX64V3Clmul.Ntt.RunLayersClosure4.code kL)
     (hpT : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kT)
-    (hM : MemSpecs Sm) (hS : Sm + 1824 ≤ S)
+    (hM : MemSpecs rt Sm) (hS : Sm + 1824 ≤ S)
     (hGot : ∀ a m, RunLayersPre S a m →
       GotAt m S ((a.bufPtr, 8 * a.buf.length) :: (a.src.map fun s ↦ (s.1, 8 * s.2.length)).toList) ["memcpy"])
     (hArgsWrap : ∀ a m, RunLayersPre S a m → NoWrap (rspOf m) (8 + (runLayersArgs m).2))

@@ -274,7 +274,7 @@ theorem key_ret (hp : NativeRustcX64.Placed code k) (h : EnvVarPre rt S σ m) (h
 
 /-- **The lookup of `DBG_PROF` when it is unset**: `EnvVarDbgProfSpec`. The premise about the process is `hge`. -/
 theorem envVar_dbg {k' : Nat} (hp : NativeRustcX64.Placed code k) (hp' : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Getenv0.code k')
-    (hge : GetenvDbgProfSpec rt S0) (hmc : MemcpySpec S0) (hS : S0 + 512 ≤ S) : EnvVarDbgProfSpec rt S := by
+    (hge : GetenvDbgProfSpec rt S0) (hmc : MemcpySpec rt S0) (hS : S0 + 512 ≤ S) : EnvVarDbgProfSpec rt S := by
   intro σ m h
   rw [show Kraken.label! envVarLabel = Host.addrOf k from hp.label (j := 0) rfl]
   have hS464 : 464 ≤ S := by omega

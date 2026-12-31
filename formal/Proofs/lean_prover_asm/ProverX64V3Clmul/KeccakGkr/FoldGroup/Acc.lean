@@ -38,7 +38,7 @@ omit [Host] in
 /-- The plain step takes every confined one. -/
 theorem Lift.plain [Host] : Lift (step1 Host.exe) Rd Wr := fun _ _ h ↦ h.all
 
-theorem MemsetR.of_spec {S : Nat} (h : MemsetSpec S) : MemsetR (step1 Host.exe) Rd Wr S :=
+theorem MemsetR.of_spec {rt : Runtime} {S : Nat} (h : MemsetSpec rt S) : MemsetR (step1 Host.exe) Rd Wr S :=
   fun m hm ↦ h m hm.1
 
 /-- **A block** (`exec_at_ro`) under `tr`. -/

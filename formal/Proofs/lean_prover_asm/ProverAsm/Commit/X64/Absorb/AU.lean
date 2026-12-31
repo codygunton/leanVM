@@ -197,7 +197,7 @@ theorem leafPre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hapR : Apart out (32 * cnt) (reg m0 .rdx) (8 * xs.length))
     (hapT : ProverAsm.Statement.ApartTables out (32 * cnt) hashManyTables)
     (hapG : ∀ l ∈ absorbGot, Apart (gotAddr l) 8 out (32 * cnt)) :
-    LeafHashPre Sl d1 := by
+    LeafHashPre rt Sl d1 := by
   have hrt := apre_rt h
   obtain ⟨-, -, -, hleaf, -⟩ := apre_b h
   have hPmem : (reg m0 .rdi, builderBytes) ∈ aRs m0 st np up ups fp xs := by simp [aRs, builderRegions]
@@ -384,7 +384,7 @@ theorem cU_leafR {tr : MachineState → (MachineState → Prop) → Prop}
     (hSl : leafHashStack Sl + fsz ≤ S) {Pc : MachineData → Prop}
     (hspec : SpecR tr (Kraken.label! leafHashSym) Pc (LeafHashPost Sl))
     (hargs : ∀ m, HashArgs m0 0 (8 * xs.length) (rowsOf st.leaves.rowBytes xs).length
-      (np + BitVec.ofNat 64 (32 * first)) m → LeafHashPre Sl m → Pc m)
+      (np + BitVec.ofNat 64 (32 * first)) m → LeafHashPre rt Sl m → Pc m)
     {g : Nat → BitVec 64} {s0 s1 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own))
@@ -457,7 +457,7 @@ theorem cU_leafR {tr : MachineState → (MachineState → Prop) → Prop}
     rw [l248, l256, l264, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     show BinOp.apply .add .W64 (BinOp.apply .add .W64 np _) (BinOp.apply .shl .W64 (g 4) _) = _
     rw [rcx_cut0 _ _ _ (by rw [hf4]; have := apre_firstN h; omega), hf4, ← hout']
-  have hPc : LeafHashPre Sl s1.data := by
+  have hPc : LeafHashPre rt Sl s1.data := by
     have hNmem : (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)) ∈
         (builderRegions (reg m0 .rdi) np up ups fp st).tail := by simp [builderRegions]
     have hNB := apre_nodes h
@@ -631,7 +631,7 @@ theorem cU_leafR {tr : MachineState → (MachineState → Prop) → Prop}
 
 /-- `cU_leafR` in the plain step. -/
 theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hS : fsz ≤ S) {Sl : Nat}
-    (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec Sl) {g : Nat → BitVec 64} {s0 s1 : MachineState}
+    (hSl : leafHashStack Sl + fsz ≤ S) (hspec : LeafHashSpec rt Sl) {g : Nat → BitVec 64} {s0 s1 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own))
     (hm : Match (cS.envAt k g s0.data) wS.S0 s1.data)
@@ -642,7 +642,7 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
         (rtRel σ0.own)) s1 :=
-  cU_leafR h hS hSl (Pc := LeafHashPre Sl) hspec (fun _ _ hP => hP) hA hm ((cS_cut h hS hA).mp hc) hpc
+  cU_leafR h hS hSl (Pc := LeafHashPre rt Sl) hspec (fun _ _ hP => hP) hA hm ((cS_cut h hS hA).mp hc) hpc
 
 end
 

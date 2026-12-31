@@ -147,7 +147,7 @@ theorem right_lt {cur : List Nat} {pp : Nat} (hpp : pp < cur.length) :
 given the callees' contracts and, for the recursion on a first partition's right part, `quicksort`'s
 own for limits at most `L - 1`. -/
 theorem loop_run (hp : Placed code k) (hS : 200 ≤ S) (h3 : 0 < L → Median3S Stp rt (S - 128))
-    (h4 : Sort4S Stp rt (S - 128)) (hmg : MergeS Stp rt (S - 128)) (hcpy : MemcpySpec (S - 128))
+    (h4 : Sort4S Stp rt (S - 128)) (hmg : MergeS Stp rt (S - 128)) (hcpy : MemcpySpec rt (S - 128))
     {Sd : Nat} (hSd : Sd + 128 ≤ S) (hdr : DriftSortS Stp rt Sd true) {Sr N : Nat} (hSr : Sr + 128 ≤ S)
     (hqs : 0 < L → QuicksortLeS Stp rt Sr (L - 1) N) (hN : xs.length ≤ N)
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) :
@@ -246,7 +246,7 @@ callees' contracts with `S - 128` bytes of stack (`median3_rec` when the limit i
 theorem quick_spec (hp : Placed code k) {N : Nat} (hS : 200 ≤ S) (h3 : 0 < L → 32 < N → Median3S Stp rt (S - 128))
     (h4 : Sort4S Stp rt (S - 128)) (hmg : MergeS Stp rt (S - 128)) {Sr Sd : Nat}
     (hrec : 0 < L → 32 < N → Sr + 128 ≤ S ∧ QuicksortLeS Stp rt Sr (L - 1) N)
-    (hdr : 32 < N → Sd + 128 ≤ S ∧ DriftSortS Stp rt Sd true ∧ MemcpySpec (S - 128)) :
+    (hdr : 32 < N → Sd + 128 ≤ S ∧ DriftSortS Stp rt Sd true ∧ MemcpySpec rt (S - 128)) :
     QuicksortLeS Stp rt S L N := by
   intro σ sizes xs e c sp m0 ⟨hpre, hN⟩
   by_cases h32 : xs.length ≤ 32
@@ -273,7 +273,7 @@ theorem qs_step (hp : Placed code k) (hm3 : ∀ S, 1408 ≤ S → Median3S Stp r
     (h4 : ∀ S, 56 ≤ S → Sort4S Stp rt S) (hmg : ∀ S, 72 ≤ S → MergeS Stp rt S) :
     ∀ {S L N : Nat} (Sr Sd : Nat), 200 ≤ S →
       (0 < L → 32 < N → 1536 ≤ S ∧ Sr + 128 ≤ S ∧ QuicksortLeS Stp rt Sr (L - 1) N) →
-      (32 < N → Sd + 128 ≤ S ∧ DriftSortS Stp rt Sd true ∧ MemcpySpec (S - 128)) →
+      (32 < N → Sd + 128 ≤ S ∧ DriftSortS Stp rt Sd true ∧ MemcpySpec rt (S - 128)) →
       QuicksortLeS Stp rt S L N :=
   fun _ _ hS hrec hdr => quick_spec hp hS
     (fun hL hN => hm3 _ (by have := (hrec hL hN).1; omega)) (h4 _ (by omega)) (hmg _ (by omega))
