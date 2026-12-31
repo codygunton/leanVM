@@ -21,6 +21,7 @@ that `Frozen.P06.seed_at_prove` takes hold together on the host `hostS`, for one
 
 - `SetupSystem` for the runs from Prove's entry, the other part of `SetupConditions`. It is shown from the entry of each setup only (`StopConditions`), for runs that stop at their first allocation. From Prove's entry with a full heap it needs that `start` returns an error, and that Prove then returns, before a setup is called;
 - that a state at Prove's entry meets the premises of the first kind with this budget. `ColdRandom.cold_entry` has such a state on another host with a smaller budget, where the stack is `130160` bytes. Here `RuntimeContracts` and `SetupParts` have `2400` bytes, and the call then needs `130848`;
+- the code after a refused thread. The library refuses already a thread's attributes, so `RuntimeContracts` is not looked at there;
 - anything of a real process or of a real C library. No thread is made, a new thread's start routine is a stand-in that is refused, and the report of a refused start is a stand-in that goes to `abort`.
 -/
 
@@ -89,24 +90,21 @@ theorem contractsS {B Sw kl : Nat} (hl : LoopPlaced kl) (h1 : 2400 ≤ B) (hw : 
   obtain ⟨_, hst⟩ := StopLib.start_in
   obtain ⟨_, hre⟩ := StopLib.report_in
   obtain ⟨_, hid⟩ := StopLib.ids_in
-  obtain ⟨_, hdi⟩ := StopLib.drop_in
   obtain ⟨_, hon⟩ := StopLib.setupCodeS.once
   obtain ⟨_, hdr⟩ := StopLib.placedS (f := Place.Pool1.fParallelDrain) (StopLib.inPool1 _ (by simp [Place.Pool1.fns]))
   obtain ⟨_, a1⟩ := StopLib.attrInit_in
-  obtain ⟨_, a2⟩ := StopLib.attrStack_in
-  obtain ⟨_, a3⟩ := StopLib.attrDestroy_in
   obtain ⟨_, a5⟩ := StopLib.sysconf_in
   obtain ⟨_, a6⟩ := StopLib.dlsym_in
   obtain ⟨_, a7⟩ := StopLib.minStack_in
   obtain ⟨_, a8⟩ := StopLib.create_in
   have C := cContracts (B := B) (S := 16) hlib Place.All.lib_flags hmc hms
-  have hlc : SpawnLibc (wrt B) refAttrs 416 := spawnLibc_threads a1 a2 a3 a5 a6 a7
-  have H : SpawnExternal (wrt B) 416 16 off refAttrs noKeys Sw 0 AtStop := ⟨hlc, create_refuses a8, getenv_unset hge _, hs, start_aborts hst hre⟩
+  have hlc : SpawnLibc (wrt B) noAttrs 416 := spawnLibc_refusing a1 a5 a6 a7
+  have H : SpawnExternal (wrt B) 416 16 off noAttrs noKeys Sw 0 AtStop := ⟨hlc, create_refuses a8, getenv_unset hge _, hs, start_aborts hst hre⟩
   exact runtimeContracts_of_library ⟨StopLib.placedS (f := Place.Pool1.fParallelPoolClosure0) (StopLib.inPool1 _ (by simp [Place.Pool1.fns])), ⟨_, hon⟩, hl⟩
     ⟨C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free, C.futexWake, C.tls, C.plt, C.log10, C.cxa⟩ (by decide) (by decide) (by omega)
     ⟨Nat.le_refl _, StopLib.currentS B, fun _ ↦ trivial⟩ rfl (Topo.topology_init_ends StopLib.setupCodeS (setupLibcS B 0) h1 topology_ne).init.spec
     (fun _ _ _ ↦ drain_code hlib Place.All.lib_flags hmc hms hon hdr StopLib.topology_wrapS) hw H
-    ⟨ids_stop hid, fun _ _ _ _ _ _ _ h hs ↦ ⟨refused_twice hl.closure hdi hlc.attrDestroy h hs, create_fails hl.closure hdi h⟩⟩
+    ⟨ids_stop hid, fun _ _ _ _ _ _ _ _ _ ↦ ⟨refused_twice, create_fails⟩⟩
 
 /-- **The premises that speak of no state hold together**, for each place `off` of the scratch, with no premise left. What this does not show is in the module's text. -/
 theorem library_premises : ∃ kl, ∀ off, ∃ V, LibraryPremises (wrt 2400) 54288 tbP off kl bumpW V := by

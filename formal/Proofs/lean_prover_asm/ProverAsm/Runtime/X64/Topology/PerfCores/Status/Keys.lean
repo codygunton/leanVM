@@ -370,13 +370,13 @@ end
 
 /-- **The segment `key`**: from the status read, to the CPU list's start, to `1395` if no line has the key, or to a
 stop. -/
-theorem key_seg [Host] {rt : Runtime} {S S' k : Nat} {tb : BitVec 64} (hp : NativeRustcX64.Placed code k) (hdf : DfKept)
-    (hb : BcmpSpec S') (ht : TlsGetAddrSpec rt S' tb) (hplt : PltJmp "__tls_get_addr")
+theorem key_seg [Host] {rt : Runtime} {S S' k : Nat} {tb : BitVec 64} (hp : NativeRustcX64.Placed code k) (hb : BcmpSpecDf S')
+    (ht : TlsGetAddrSpec rt S' tb) (hplt : PltJmp "__tls_get_addr")
     (hh : RandomKeysSpec rt S') (htr : TrimSpec trimParallelLabel rt S') (hS : fsz + S' ≤ S) :
     Seg rt S tb (fun σ0 R m0 ↦ StatusIn rt S k σ0 tb R m0) (fun σ0 R m0 ↦ KeyEnd rt S k σ0 tb R m0) := by
   rintro σ0 R m0 he - st ⟨B, cap, cnt, ⟨hpc, σ, hC⟩, hcnt, hsi, hle, hbx, hax, htx⟩
   have hS1 : fsz ≤ S := by omega
-  refine Eventually.bind (lines_run hp hdf hb he hS (n := (reg st.data .rbp).toNat) (p := 0)
+  refine Eventually.bind (lines_run hp hb he hS (n := (reg st.data .rbp).toNat) (p := 0)
     ⟨⟨⟨σ, hC⟩, hle, htx, rfl⟩, Nat.zero_le _, .inl rfl, hsi, congrArg BitVec.toNat hax, congrArg BitVec.toNat hbx⟩ hpc)
     fun s1 h1 ↦ ?_
   rcases h1 with ⟨g1, g2, g3⟩ | ⟨g1, g2, p, c, g3, g4, g5, g6, g7⟩

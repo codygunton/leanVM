@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 `pthread_create`, and `700`, after the second `pthread_attr_setstacksize`), every run comes to a `RefusedEnd`.
 
 The way: `drop_init`, `destroy_attr` in the two orders of the code; `drop_packet` and `drop_thread` from `709`, where the two meet; the message, from
-`721`, is a hypothesis. Each drops the last reference, since the start block held the only others.
+`721`, is a hypothesis that the pinned code does not meet as it is stated (`MessageEnds`). Each drops the last reference, since the start block held the only others.
 -/
 
 namespace ProverAsm.Runtime.X64.PoolInit

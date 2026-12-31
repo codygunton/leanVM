@@ -169,7 +169,7 @@ class Heap:
     HOW = 'each call of malloc, calloc, realloc, posix_memalign and free of the C library that returns to the code of the program, from the call of the entry on'
     FAST = ['malloc', 'free']
     def __init__(h, tr, pts, at, lo, hi):
-        h.tr, h.fn, h.lo, h.hi, h.live, h.calls, h.odd = tr, at, lo, hi, {}, {}, []; h.at = {a: n for n, a in at.items() if n not in h.FAST}
+        h.tr, h.fn, h.lo, h.hi, h.live, h.calls, h.odd, h.taken = tr, at, lo, hi, {}, {}, [], {}; h.at = {a: n for n, a in at.items() if n not in h.FAST}
         for i, n in enumerate(h.FAST): tr.watch(i, at[n])
         for a in h.at: pts.add(a)
     def event(h, t, i):
@@ -184,8 +184,14 @@ class Heap:
     def entry(h, t, name, r):
         ret = h.tr.word(r['rsp'])
         if not h.lo <= ret < h.hi: return
-        if name in ('free', 'realloc') and r['rdi'] and h.live.pop(r['rdi'], None) is None: h.odd.append((name, r['rdi']))
+        if name in ('free', 'realloc') and r['rdi']:
+            n = h.live.pop(r['rdi'], None)
+            if n is not None: h.taken[t] = (h.fn[name], r['rdi'], n)
+            elif h.taken.get(t, (0, 0))[1] != r['rdi']: h.odd.append((name, r['rdi'], ret))   # a stop at the entry gives one arrival twice
         if name != 'free': h.calls[t] = (name, r['rdi'], r['rsi'], r['rdx'], ret, r['rsp'] + 8); h.tr.debug(t, 2, ret)
+    def blocks(h):
+        """The live blocks, all threads stopped. A block is live until the first instruction of the call that takes it back has run."""
+        return h.live | {p: n for t, (a, p, n) in h.taken.items() if t in h.tr.stopped and h.tr.regs(t)['rip'] == a}
     def back(h, t):
         """The return of the call of `t`, if it is that."""
         if t not in h.calls: return
