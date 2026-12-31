@@ -73,6 +73,8 @@ structure ColdStart [Host] (I : Image) (c : Ctx) (P : PoolPlace) (σ σ1 : RtSta
   held : PoolHeld (coldCtx c P σ1 (coldLines line) lv tb d1) P σ1 (coldLines line) d1
   /-- What the later parts take from the entry. -/
   entry : EntryPre (coldCtx c P σ1 (coldLines line) lv tb d1)
+  /-- The same end seen from the call's own entry: the rebased call, for the blocks `pn` that the setup left live. -/
+  back : (∃ W, c.E = topoEnv W) ∧ ∃ pn, (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧ DlogTableAt (c.rebase σ1 pn).σ0 c.m0.dmem c.tb0 ∧ Sofar (c.rebase σ1 pn) σ1 lv tb d1
 
 end
 
@@ -178,7 +180,8 @@ theorem ColdStart.of_setup (so : Sofar c σ lv tb d) (C : ColdSite I c σ (c.σ0
       blks := S1.blks
       table := S1.table }
     held := ⟨hoff, fun _ hq ↦ .inl hq⟩
-    entry := (hpre.rebase so H hpn).fresh so1 hE hstat hsh1 }
+    entry := (hpre.rebase so H hpn).fresh so1 hE hstat hsh1
+    back := ⟨⟨W, hE⟩, pn, hpn, table_rebase hpre.table.1 hpre.tabOff, so1⟩ }
 
 namespace ColdStart
 
