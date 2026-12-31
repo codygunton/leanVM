@@ -92,19 +92,45 @@ theorem flush_mem {S S' : Sys MachineState DataMem Ent} {j : Nat} (h : Flush (ar
 /-- The words' bytes: the entry word's and `exited`'s. -/
 def WordByte (p q : BitVec 64) : Prop := InRange (entryAt p) 8 q ∨ InRange (exitedAt p) 8 q
 
+/-- **A flush of entries off a word leaves the word as it was.** -/
+theorem flush_word {S S' : Sys MachineState DataMem Ent} {j : Nat} (h : Flush (arch lib Call Spawn) j S S')
+    {a : BitVec 64} (hav : ∀ g ∈ S.buf j, ∀ e ∈ g, ∀ x ∈ e.bytes, ¬ InRange a 8 x.1) :
+    wordOf S'.mem a 8 = wordOf S.mem a 8 := by
+  rcases flush_mem h with hm | ⟨g, hg, e, he, hm⟩
+  · rw [hm]
+  · rw [hm]
+    exact wordOf_tr fun n hn ↦ apply_get _ _ _ fun x hx hxq ↦ hav g hg e he x hx (hxq ▸ in_lt hn (by decide))
+
+/-- A flush leaves who is joined as it was. -/
+theorem flush_joined {phaseW : MachineState → WPhase} {S S' : Sys MachineState DataMem Ent} {j : Nat}
+    (h : Flush (arch lib Call Spawn) j S S') (i : Nat) : IsJoined phaseW S' i ↔ IsJoined phaseW S i := by
+  unfold IsJoined; rw [Lift.flush_thr h]
+
 /-- **A flush of entries that hold neither word keeps the pool settled.** -/
 theorem settled_flush {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64} {S S' : Sys MachineState DataMem Ent}
     {j : Nat} (hs : Settled phaseW T p S) (h : Flush (arch lib Call Spawn) j S S')
-    (hav : ∀ g ∈ S.buf j, ∀ e ∈ g, ∀ x ∈ e.bytes, ¬ WordByte p x.1) : Settled phaseW T p S' := by
-  have hthr := Lift.flush_thr h
-  have key : ∀ a : BitVec 64, (∀ q, InRange a 8 q → WordByte p q) → wordOf S'.mem a 8 = wordOf S.mem a 8 := by
-    intro a ha
-    rcases flush_mem h with hm | ⟨g, hg, e, he, hm⟩
-    · rw [hm]
-    · rw [hm]
-      exact wordOf_tr fun n hn ↦ apply_get _ _ _ fun x hx hxq ↦
-        hav g hg e he x hx (hxq ▸ ha _ (in_lt hn (by decide)))
-  refine settled_same hs (fun j ↦ by unfold IsJoined; rw [hthr]) (key _ fun _ h ↦ .inl h) (key _ fun _ h ↦ .inr h)
+    (hav : ∀ g ∈ S.buf j, ∀ e ∈ g, ∀ x ∈ e.bytes, ¬ WordByte p x.1) : Settled phaseW T p S' :=
+  settled_same hs (flush_joined h) (flush_word h fun g hg e he x hx h' ↦ hav g hg e he x hx (.inl h'))
+    (flush_word h fun g hg e he x hx h' ↦ hav g hg e he x hx (.inr h'))
+
+/-! ## An opening's stores of `0`, landing -/
+
+/-- **While the entry word is closed and no worker is joined**, a flush off the entry word (the opening's store of
+`0` to `exited`, or to the job's words and the counter) keeps it so. -/
+theorem settled_flush_closed {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64}
+    {S S' : Sys MachineState DataMem Ent} {j : Nat}
+    (hc : Closed (wordsAt S.mem p).entry ∧ joinedAny phaseW T S = 0) (h : Flush (arch lib Call Spawn) j S S')
+    (hav : ∀ g ∈ S.buf j, ∀ e ∈ g, ∀ x ∈ e.bytes, ¬ InRange (entryAt p) 8 x.1) : Settled phaseW T p S' :=
+  .inr ⟨by show closedBit ≤ wordOf S'.mem (entryAt p) 8; rw [flush_word h hav]; exact hc.1,
+    (joinedAny_same (flush_joined h)).trans hc.2⟩
+
+omit [Host] in
+/-- **The opening's store of `0` to the entry word, landed after its store of `0` to `exited`**: both words `0`, no
+worker joined, so the balance holds. -/
+theorem settled_zero {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64} {B : Type}
+    {S : Sys MachineState DataMem B} (he : (wordsAt S.mem p).entry = 0) (hx : (wordsAt S.mem p).exited = 0)
+    (h0 : joinedAny phaseW T S = 0) : Settled phaseW T p S :=
+  .inl (by simp [Balance, joins, he, hx, h0])
 
 /-! ## The worker's join and exit -/
 
