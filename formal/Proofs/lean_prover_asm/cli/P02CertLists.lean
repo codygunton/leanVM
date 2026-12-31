@@ -3,6 +3,8 @@ import ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
 import ProverAsm.Runtime.X64.LinkedChecks
 import ProverAsm.P02CertSrc.RawLists
 import ProverAsm.P02CertSrc.TargetImage
+import ProverAsm.P02CertSrc.Coverage
+import ProverAsm.P02CertSrc.PlacesApart
 
 /-!
 # The lists of the statement, as text
@@ -33,4 +35,11 @@ def main : IO Unit := do
   pr "T" (imgLines ProverAsm.P02CertSrc.targetImage)
   for (l, k) in ProverAsm.P02CertSrc.rawLists.zipIdx do
     for t in l do IO.println s!"@R.{k} {t.1} {t.2.length}"
+  for x in ProverAsm.P02CertSrc.untiedNamed do IO.println s!"@U {x.1} {x.2.1} {x.2.2}"
+  let hx := fun (bs : List UInt8) ↦ String.join (bs.map fun b ↦ let d := Nat.toDigits 16 b.toNat; String.ofList (if d.length < 2 then '0' :: d else d))
+  for p in ProverAsm.P02CertSrc.certTests.parts do IO.println s!"@C.p {p.1} {p.2.1} {hx p.2.2}"
+  for p in ProverAsm.P02CertSrc.certTests.slots do IO.println s!"@C.s {p.1} {p.2.1} {p.2.2}"
+  for p in ProverAsm.P02CertSrc.certTests.jumps do IO.println s!"@C.j {p.1} {" ".intercalate (p.2.map toString)}"
+  IO.println s!"@C.n {proveImageAll.parts.length + execOnly.parts.length} {ProverAsm.P02CertSrc.targetImage.parts.length} {ProverAsm.P02CertSrc.staticBytes.length} {proveImageAll.slots.length + execOnly.slots.length} {ProverAsm.P02CertSrc.targetImage.slots.length} {ProverAsm.P02CertSrc.staticWords.length} {proveImageAll.jumps.length + execOnly.jumps.length} {ProverAsm.P02CertSrc.targetImage.jumps.length}"
+  for x in ProverAsm.P02CertSrc.ownPlaces do IO.println s!"@O.o {x.1} {x.2.1} {x.2.2}"
   pr "P" [("other", rgLines (otherRg proveImageAll))]
