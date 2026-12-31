@@ -31,6 +31,27 @@ from there: a record has stops, not each step, so `Trace r` and `r 0 = ⟨b.m0, 
 - `M`, `t`: what earlier calls left: at the first call `M = ∅`, `t = none` (or `TABLES`' header if built); at a later call the
   pool's and the tables' memory, read from `POOL`'s and `TABLES`' words.
 - `ex`, `Rp`: the statement's executor's run of `x` (computed from `x`, not from the record).
+
+**What stays `not checked`, by kind.** A contract holds over all states and no run decides it; a model choice is a ghost the
+theorem quantifies and the row picks; the rest are state premises whose check is not written yet (the check it needs in
+brackets). `InputAt` and `ValidInput` are checked (`inputAtB`, `validInputB`); so are the placements, `StackOk`, RSP's
+alignment and DF.
+
+| premise | kind |
+|---|---|
+| `ProveLibrary` (RuntimeContracts, DfKept, stacks), `GetenvDbgProfSpec`, `RandomStateMasked` | contract |
+| the stacks `Sc`, `Sw`, `S`; `M` and `t` (`MemSafe`, `mapped M`, keys off `M`, `hMx`); `Trace r`, `r 0` | model choice |
+| `notOwn`, `GotSlots σ₀`, `RtPre b.rt b.S σ₀ m0` | model choice of `σ₀`; with `σ₀ := Stop.σ`, check not written (`rtPreB`) |
+| `ListPlaced`, `MorePlaced` | check not written (`placedB` over the lists) |
+| `BuildRunLink`, `ExecLink`, `LayoutSecs`, `addrOf gPowTablesLabel ≠ 0` | check not written (the host's labels and tables) |
+| `ExecOnlyAt`, `JumpTableAt`, `HintsJtAt` | check not written (`bytesB` on the read-only objects) |
+| `OutputAt` | check not written (`wordAtB` on the output's struct) |
+| the objects apart and not wrapping; `GotApart`; the input's areas off the output, buffer, stack; `GotOffStack`, `StartStatics` | check not written (`noWrapB`, `apartB`, `regionsApartB` on `D.regs` and the host's slots) |
+| `CallImage` (`LinkOk`, `FileAt`, `LoaderAt`, `HeldApart`) | check not written (`fileAtB`, `slotBoundB`, `linkOkB`) |
+| `HoleUnmapped` | check not written (`holeB` exists; not wired) |
+| `ReadyCall` | check not written (`wordAtB` on the statics, the threads' `SCRATCH`) |
+| `cellEq`, `inputHole`, `inputMapped`, `apart`, `live` | check not written (`dtpoff`, `mappedAtB` on `D.regs`, `apartB`, `stop.live`) |
+| `Exec.execute … = .ok ex`, `ReplayFacts`, `ReplayParts`; `md.Ok x.adv` (P.09/P.10) | check not written (the statement's executor on the decoded `x`) |
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
