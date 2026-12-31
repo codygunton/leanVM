@@ -43,7 +43,8 @@ reached, number of premises not checkable, time, keys). A row whose keys are not
 
 **Keys** (`cli/Premises.lean`). `complete` compares the names of the checks with the premises of the theorem as Lean has it. One check can have several keys, `"A & B"`. A key with parts (`A`, `A.x`, `A.y`) is covered by
 one check of `A`, or by a check for each part; `.notChecked "A"` is refused if a part of `A` could be checked. A check that is no premise has the name `"+ text"`. The list of `claims` in the
-file's head is what the program did not read: a premise can hide there. `look:` lines are for the reviewer: a premise that looks checkable and is not checked.
+file's head is what the program did not read: a premise can hide there. **A premise of the kind `plain` that is not checked is `OPEN`, and the row has not passed**, unless its reason begins with `free: ` and names the variable
+that no run fixes (`free: rt.budget`); these are `look:` lines, for the reviewer. "No check yet" is an open premise, and `.todo` says it better.
 
 **A statement on the model alone** (no state of a run in it): no stops, each key `.notChecked KEY "a statement on the model"`; the result is `nothing to run`.
 

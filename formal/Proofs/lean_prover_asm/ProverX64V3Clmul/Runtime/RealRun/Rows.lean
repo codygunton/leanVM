@@ -6,7 +6,13 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.Host
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1C8
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_01
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_03
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_03_serialPowers
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_04_eqEval
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_06
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_06_returns
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C202
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
@@ -14,6 +20,12 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C306
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C405
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4C5
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CPool
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CStackBudget
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CTopology
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CVec
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
@@ -47,7 +59,14 @@ def rows : List Row := ([
   Rows.c1213,
   Rows.c108,
   Rows.c803,
+  Rows.rowC1_01,
+  Rows.rowC1_03,
+  Rows.rowC1_03_serialPowers,
+  Rows.rowC1_04_eqEval,
   Rows.rowC1_05,
+  Rows.rowC1_06,
+  Rows.rowC1_05_returns,
+  Rows.rowC1_06_returns,
   Rows.c203,
   Rows.c203Confined,
   Rows.c204,
@@ -69,6 +88,13 @@ def rows : List Row := ([
   Rows.c503,
   Rows.c503Complete,
   Rows.c505Finish,
+  Rows.rowC9_05,
+  Rows.rowC1214,
+  Rows.rowC1214state,
+  Rows.rowC1208,
+  Rows.rowC1205Budget,
+  Rows.rowC1207,
+  Rows.rowC1218Vec,
   Rows.dfKeptRow,
   Rows.mallocRow,
   Rows.memcpyRow,
