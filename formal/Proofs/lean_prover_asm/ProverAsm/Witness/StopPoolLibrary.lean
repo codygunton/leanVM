@@ -49,14 +49,14 @@ attribute [local instance high] hostS
 
 /-- **The code of the setup's closure is on the host**, with all that it calls. -/
 theorem loopS : ∃ kl, LoopPlaced kl := by
-  obtain ⟨kl, h⟩ := placedS (f := Place.Pool1.fParallelPoolClosure02) (inPool1 _ (by simp [Place.Pool1.fns])) (by decide +kernel)
+  obtain ⟨kl, h⟩ := placedS (f := Place.Pool1.fParallelPoolClosure02) (inPool1 _ (by simp [Place.Pool1.fns]))
   exact ⟨kl, h,
-    ⟨placedS (f := Place.Runtime1.fThreadNew) (inRuntime1 _ (by simp [Place.Runtime1.fns])) (by decide +kernel),
-      placedS (f := Place.Runtime1.fCStringFromVec) (inRuntime1 _ (by simp [Place.Runtime1.fns])) (by decide +kernel),
-      placedS (f := Place.Isa1.fRawVecInnerFinishGrow) (inIsa1 _ (by simp [Place.Isa1.fns])) (by decide +kernel),
-      placedS (f := Place.Runtime1.fRegister) (inRuntime1 _ (by simp [Place.Runtime1.fns])) (by decide +kernel),
-      placedS (f := Place.Runtime1.fSpawnHooksDrop) (inRuntime1 _ (by simp [Place.Runtime1.fns])) (by decide +kernel)⟩,
-    fmtS, placedS (f := Place.Runtime1.fGetenv0) (inRuntime1 _ (by simp [Place.Runtime1.fns])) (by decide +kernel)⟩
+    ⟨placedS (f := Place.Runtime1.fThreadNew) (inRuntime1 _ (by simp [Place.Runtime1.fns])),
+      placedS (f := Place.Runtime1.fCStringFromVec) (inRuntime1 _ (by simp [Place.Runtime1.fns])),
+      placedS (f := Place.Isa1.fRawVecInnerFinishGrow) (inIsa1 _ (by simp [Place.Isa1.fns])),
+      placedS (f := Place.Runtime1.fRegister) (inRuntime1 _ (by simp [Place.Runtime1.fns])),
+      placedS (f := Place.Runtime1.fSpawnHooksDrop) (inRuntime1 _ (by simp [Place.Runtime1.fns]))⟩,
+    fmtS, placedS (f := Place.Runtime1.fGetenv0) (inRuntime1 _ (by simp [Place.Runtime1.fns]))⟩
 
 /-- `POOL` is not at the address `0`. -/
 theorem poolS_ne : addrOf poolLabel ≠ 0 := by
@@ -83,8 +83,8 @@ theorem poolLibrary_stacks {B Sp S0 Sw lib kl : Nat} (hl : LoopPlaced kl) (h1 : 
   obtain ⟨_, hlib⟩ := libc_in
   obtain ⟨_, hmc⟩ := memcpy_in
   obtain ⟨_, hms⟩ := memset_in
-  obtain ⟨k0, e0⟩ := placedS (f := Place.Pool1.fParallelPoolClosure0) (inPool1 _ (by simp [Place.Pool1.fns])) (by decide +kernel)
-  obtain ⟨k1, e1⟩ := placedS (f := Place.Isa1.fOnceCall) (inIsa1 _ (by simp [Place.Isa1.fns])) (by decide +kernel)
+  obtain ⟨k0, e0⟩ := placedS (f := Place.Pool1.fParallelPoolClosure0) (inPool1 _ (by simp [Place.Pool1.fns]))
+  obtain ⟨k1, e1⟩ := placedS (f := Place.Isa1.fOnceCall) (inIsa1 _ (by simp [Place.Isa1.fns]))
   have C := cContracts (B := B) (S := S0) hlib Place.All.lib_flags hmc hms
   have D := cContracts (B := B) (S := Sp) hlib Place.All.lib_flags hmc hms
   exact ⟨k0, k1, fun off ↦ ⟨h3, e0, e1, hl, poolS_ne, spawnS hs off, h1, h2, C.malloc, C.realloc, D.memalign, C.memcpy, C.cxa, D.tls, C.plt⟩⟩

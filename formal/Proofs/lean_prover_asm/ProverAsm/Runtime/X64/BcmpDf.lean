@@ -48,6 +48,11 @@ theorem BcmpSpecDf.up (h : BcmpSpecDf S) (hle : S ≤ S') : BcmpSpecDf S' :=
   Spec.weaken h (fun _ ⟨⟨a, r⟩, d⟩ ↦ ⟨⟨StackOk.down a hle, r⟩, d⟩)
     fun _ _ hm ⟨⟨e, so, sv⟩, d⟩ ↦ ⟨⟨e, SameOutside.mono so fun _ ↦ scratch_mono' hm.1.1 hle, sv⟩, d⟩
 
+/-- **`bcmp`'s contract, the flag kept**: from the one with the flag clear at both ends. -/
+theorem BcmpSpecDf.keeps (h : BcmpSpecDf S) :
+    Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre S m ∧ m.df = false) (fun m m' ↦ BcmpPost S m m' ∧ m'.df = m.df) := fun m hm ↦
+  (h m hm).mono fun _ ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, h2, h3, h4.trans hm.2.symm⟩
+
 /-- **From `BcmpSpec`, on a host where every step keeps the flag.** -/
 theorem BcmpSpecDf.of_kept (hk : DfKept) (h : BcmpSpec S) : BcmpSpecDf S := fun m ⟨hp, hd⟩ ↦
   ((h m hp).dfKept hk).mono fun _ ⟨⟨h1, h2, h3⟩, h4⟩ ↦ ⟨h1, h2, h3, h4.trans hd⟩

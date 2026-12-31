@@ -47,12 +47,12 @@ public section
 
 /-- **The pool from the build's start of `r` on**, from the build's precondition and the ready state there. -/
 theorem poolStart_of_known [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb : BitVec 64} {off Sw So ke z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}
-    (K : RunCode ke) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hr : Trace r) (hz : (r z).pc = Host.addrOf (ke + 118)) (h : BuildKnown b tb off x σB pi hold a (r z).data)
+    (K : RunCode ke) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hr : Trace r) (hz : (r z).pc = Host.addrOf (ke + 118)) (h : BuildKnown b tb off x σB pi hold a (r z).data)
     (hR : ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem) (hM : MemSafe proveImageAll σB M) : PoolStartAt r b ke tb off x z σB pi hold a M := by
   obtain ⟨ex, Rp, hx, F, R, hpow⟩ := h
   have b1 := B.build
   have hS : execStack b = b.S - 3968 := rfl
-  have hB := ColdLibs.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
+  have hB := ColdLibsDf.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
   have hrz : r z = ⟨(r z).data, Host.addrOf (ke + 118)⟩ := by rw [← hz]
   have hprog := progress_run K F hB hpow R
   refine ⟨ex, Rp, (r z).data, hx, ⟨buildDispatch_of_entry F, { start := { state := hrz, entry := F, rest := R, powers := hpow, progress := hprog }, fills := fillCalls_run K F hB hpow R }⟩, ?_, hR, hM⟩

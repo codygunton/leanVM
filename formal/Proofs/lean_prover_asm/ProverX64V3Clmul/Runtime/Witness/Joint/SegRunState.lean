@@ -136,11 +136,11 @@ theorem p06_seg_state : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x :
   have hR := E.runtime.withBudget
   have hal' : (addrOf ".LCPI195_0").toNat % 32 = 0 := E.loaded.align (by decide +kernel)
   have B : SegRun.Top.Serial.Lib (e0.withW W) := lib_of_entry E.seg hst (fun _ hq ↦ hq) hnw hC.here.noWrap.1 E.aligned hR.1 n2
-  have J := joinLib_of_contracts B hR E.segCode E.extra E.df n3
+  have J := joinLib_of_contracts B hR E.segCode E.extra (ProverX64V3Clmul.DispKit.LibDf.of_contracts E.df hR).bcmp n3
   have w : WalkMem.WalkMemSpecIn (e0.withW W).K (e0.withW W).rt (e0.withW W).S := E.walkMem (S := 8000) n3
   have L : CallLib (e0.withW W) tb (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) := .of_contracts J w hR E.segCode.merge (E.segCode.finish E.extra)
-    (E.segCode _ (by simp only [SegRun.Top.segRunCode, List.mem_append, List.mem_cons, true_or, or_true])) E.df n4 (by decide) E.worker (by decide) n5 htb hfit hro hrd
-  have F : LaunchLib (e0.withW W) off 7440 := .of_contracts hR htb
+    (E.segCode _ (by simp only [SegRun.Top.segRunCode, List.mem_append, List.mem_cons, true_or, or_true])) (ProverX64V3Clmul.DispKit.LibDf.of_contracts E.df hR).bcmp n4 (by decide) E.worker (by decide) n5 htb hfit hro hrd
+  have F : LaunchLib (e0.withW W) off 7440 := .of_contracts hR (ProverX64V3Clmul.DispKit.LibDf.of_contracts E.df hR).pool htb
     (E.segCode _ (by simp only [SegRun.Top.segRunCode, List.mem_append, List.mem_cons, true_or, or_true])) E.loaded.tableAt J.counts.own (gpowNew_of_contracts hR E.segCode n3)
     (workerPlaced_of_codes E.segCode E.extra hal') (by decide) E.worker n5 ⟨W, rfl⟩
   have h2 : ProverX64V3Clmul.DispKit.SetupStops AtStop ((wrt 1312).withBudget 1312) tb off := ProverX64V3Clmul.DispKit.setupStops_cold cold_atStop
