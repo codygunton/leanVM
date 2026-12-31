@@ -14,7 +14,6 @@ start (directive 3267 of `prove_execution`), `m1` at its end (3673). The premise
 - `m0`, `m1`: the states at 3267 and 3673
 
 `CommitEnd` is `commit_keeping`'s claim and a premise here, not decided by a run: the checks of what its two states decide are the `+ CommitPost` ones.
-**`CommitPre.Regions` fails on every linked program** (the linker gives equal tables one address): the row keeps the premise as the text has it, and `+ CommitPre.Regions, the tables may share bytes` is the corrected clause.
 The claim (`Eventually … AtOodHeld … MleEvalParPre`) is the conclusion.
 -/
 

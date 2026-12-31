@@ -6,9 +6,8 @@ public import ProverAsm.Commit.X64.Keep.CommitCode
 /-!
 # The checks that the C5 rows share
 
-`commitSizesPremises` (`CommitSizes msg m0`), `commitEndStates` (`C1.07`'s states, with `CommitPost` named `CommitEnd`), `commitRegionsRo` (`CommitPre.Regions` for tables that share an address), `codePlaced`
+`commitSizesPremises` (`CommitSizes msg m0`), `commitEndStates` (`C1.07`'s states, with `CommitPost` named `CommitEnd`), `codePlaced`
 (`CodePlaced commitCode`) and `keepTlsPremises` (`KeepTls S σ T pool wp cell sc msg m`, but the two conjuncts on `StartByte`).
-**`CommitPre.Regions` fails on every linked program**: it asks the read-only tables pairwise apart and the linker gives equal tables one address.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -30,11 +29,6 @@ def commitSizesPremises (e : String) : List Premise :=
 /-- `commitStates`, with `CommitPost` named `CommitEnd` as the text has it. -/
 def commitEndStates (e x : String) : List Premise :=
   (commitStates e x).map fun p ↦ if p.name = "CommitPost" then { p with name := "CommitEnd" } else p
-
-/-- `CommitPre.Regions` for the tables, which may share bytes (`CommitPreRo`'s clause). -/
-def commitRegionsRo (e : String) : Premise :=
-  regionsRoPremise "+ CommitPre.Regions, the tables may share bytes" e oodStack (fun h s ↦ letI : Host := h; commitMsg s :: commitResults s ++
-    vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) fun h _ ↦ letI : Host := h; tableRegions commitTables
 
 /-- A premise that holds where each of `ps` does: `fails` if one fails, `not checked` if one is. -/
 def allOf (name : String) (ps : List Premise) : Premise :=

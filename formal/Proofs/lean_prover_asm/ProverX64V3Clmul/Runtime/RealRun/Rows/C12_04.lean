@@ -84,15 +84,9 @@ def rowC12_04 : Row where
        check := fun c ↦ c.at "whEntry" fun s ↦ c.onHost fun h ↦ letI : Host := h
          (let rs := ProverAsm.Statement.tableRegions standardTables
           let n := 7824 + whirS s
-          verdictOf (regionsB c.rcd s n rs)
-            s!"the tables are on the stack, the runtime's, on a GOT slot or overlap: {rs.length} tables; off stack {rs.all fun r ↦ offStackRangeB s n r.1 r.2}; not owned {rs.all fun r ↦ notOwnedB c.rcd s r.1 r.2}; off GOT {rs.all fun r ↦ gotApartB r.1 r.2}; pairwise apart {decide (rs.Pairwise fun a b ↦ apartB a.1 a.2 b.1 b.2 = true)}; overlapping labels {((standardTables.zip rs).zip ((standardTables.zip rs).drop 1)).filter (fun (a, b) ↦ !apartB a.2.1 a.2.2 b.2.1 b.2.2) |>.take 3 |>.map fun (a, b) ↦ (a.1.1, b.1.1, a.2.1.toNat, a.2.2, b.2.1.toNat, b.2.2)}",
+          verdictOf (regionsRoAtB c.rcd s n [] rs)
+            s!"a table is on the stack, the runtime's or on a GOT slot: {rs.length} tables; off stack {rs.all fun r ↦ offStackRangeB s n r.1 r.2}; not owned {rs.all fun r ↦ notOwnedB c.rcd s r.1 r.2}; off GOT {rs.all fun r ↦ gotApartB r.1 r.2}",
             s!"S = {whirS s}") },
-     { name := "+ regions, the tables may share bytes", stops := ["whEntry"]
-       check := fun c ↦ c.at "whEntry" fun s ↦ c.onHost fun h ↦ letI : Host := h
-         (let rs := ProverAsm.Statement.tableRegions standardTables
-          let n := 7824 + whirS s
-          verdictOf (rs.all fun r ↦ offStackRangeB s n r.1 r.2 && notOwnedB c.rcd s r.1 r.2 && gotApartB r.1 r.2) "a table is on the stack, the runtime's or on a GOT slot",
-            s!"S = {whirS s}; `Regions` without the pairwise-apart clause") },
      atStops ["wh5111"] "c2:c3:Frame" (frameB · 464) fun s ↦ s!"rsp = {(s.reg .rsp).toNat}",
      pcAt "wh5111" "c2:c3:pc" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code 5111]
 

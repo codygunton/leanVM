@@ -11,7 +11,6 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5Kit
 `AtOodHeld` is one premise in the text, a conjunction that is mostly ghost: its `OodPre` part is checked by the `+ AtOodHeld.OodPre.` premises at `m`, the slots of `log_n` and the rate
 and the hole (`HoleKept`) by `+ AtOodHeld: …`; `After` (what the way left from `m0`) and `DataAt` (the data blocks the way made, with a runtime state that the walk chooses) are not
 decided by a run, so the premise is `not checked`.
-**`CommitPre.Regions` fails on every linked program** (see `C5.06`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -33,7 +32,7 @@ def rowC5_07 : Row :=
         .notChecked "MleEvalParSpec" "a contract over all states",
         .notChecked "DuplexSpec" "a contract over all states",
         .notChecked "ReserveSpec" "a contract over all states" ] ++
-      commitPrePremises "CommitPre." a.id oodStack ++ [commitRegionsRo a.id] ++ oodEntryPremises "OodEntry." a.id oodStack ++
+      commitPrePremises "CommitPre." a.id oodStack ++ oodEntryPremises "OodEntry." a.id oodStack ++
       [ .notChecked "AtOodHeld" "After and DataAt are over a runtime state and lines that the walk chooses (ghosts), and the data blocks it made: not decided by a run; OodPre, the slots and the hole are the + checks" ] ++
       oodPrePremises "+ AtOodHeld.OodPre." c.id oodStack ++
       [ two "+ AtOodHeld: the slots of log_n and the rate" (fun s u ↦ decide (u.frameWord 120 = s.frameWord 1992 ∧ u.frameWord 136 = s.frameWord 136)) fun s u ↦

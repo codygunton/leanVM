@@ -30,12 +30,12 @@ theorem frame_of {n : Nat} (h : frameB s n = true) : Frame s.data n := by
 /-- **`WhirEntry`** from its checks, the runtime's invariant given. -/
 theorem whirEntry_of {rt : Runtime} {S : Nat} (hdf : dfB s = true) (hal : decide ((s.reg .rsp).toNat % 16 = 8) = true)
     (hrt : rtPreB R s (7824 + S) = true) (hinv : rt.Inv (s.σ R) s.data.dmem) (ht : tablesAtB s (7824 + S) standardTables = true)
-    (hr : regionsB R s (7824 + S) (tableRegions standardTables) = true) : WhirEntry rt S (s.σ R) s.data where
+    (hr : regionsRoAtB R s (7824 + S) [] (tableRegions standardTables) = true) : WhirEntry rt S (s.σ R) s.data where
   df := df_of hdf
   align := by simpa [Stop.rsp_data] using hal
   rt := rtPre_of hrt hinv
   tables := tablesAt_of ht
-  regions := regions_of hr
+  regions := regionsRoAt_of hr
 
 end
 

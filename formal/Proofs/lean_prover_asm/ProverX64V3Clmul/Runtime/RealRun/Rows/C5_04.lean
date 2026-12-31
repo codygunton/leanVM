@@ -9,7 +9,6 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5Kit
 `S = 40000`, `S0 = 2048`; `σ`, `T`, `pool`, `wp`, `cell`, `sc` are of `Pool.lean`; `msg` is read off the frame (`Commit.lean`); `rt` is free; `Sn`, `Sd`, `Sr`, `Ss`, `Sw` are stacks of the model, chosen by the row.
 The claim (`Eventually … TransformCall …`) is the conclusion.
 
-**`CommitPre.Regions` fails on every linked program** (the linker gives equal tables one address): `+ CommitPre.Regions, the tables may share bytes` is the corrected clause.
 `KeepTls.it` and `KeepTls.indexByte` (`StartByte`) and `ImageSource` (`ImageAt`, `ImageKept`) have no check written yet.
 -/
 
@@ -25,7 +24,7 @@ def rowC5_04 : Row :=
     premises := List.flatten [
       [placedAt "Placed" a.id ProverX64V3Clmul.Prove.CpuProveExecution.code],
       [codePlaced],
-      commitPrePremises "CommitPre." a.id oodStack ++ [commitRegionsRo a.id],
+      commitPrePremises "CommitPre." a.id oodStack,
       keepTlsPremises a.id,
       [.notChecked "ImageSource.link" "check not written: ImageAt (the tables' bytes, the link, the apart tables)", .notChecked "ImageSource.run" "check not written: ImageKept (RunOff of the tables and slots)"],
       [.notChecked "RuntimeContracts.Contracts.RuntimeFits" "free: rt and its budget, a model choice"],

@@ -7,8 +7,6 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5Kit
 
 `ProverFV.Draft.C5.RealSinkEntryAtLoop`. `m` is the state at `commit_keeping`'s start (directive 3267 of `prove_execution`, the first arrival): the premises on it are those of `C5.04`. The loop's state (`At2 k m 8 … cL …`, `KeepCtx`, `PinStart`,
 the builder's ghosts `pin`, `cx`, `g`) is a predicate on ghost sets and the model's runtime states: no check is written, so these premises are `not checked`.
-
-**`CommitPre.Regions` fails on every linked program** (the linker gives equal tables one address); `+ CommitPre.Regions, the tables may share bytes` is the corrected clause.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -48,7 +46,7 @@ def rowC5_04L : Row :=
       [atStop a.id "le" (fun _ ↦ decide (8 ≤ oodStack)) (fun _ ↦ "") "S = 40000"],
       [.notChecked "le#2" "free: Sr, a stack of the model, chosen"],
       [.notChecked "le#3" "free: Ss, a stack of the model, chosen at least absorbStack S0"],
-      commitPrePremises "CommitPre." a.id oodStack ++ [commitRegionsRo a.id],
+      commitPrePremises "CommitPre." a.id oodStack,
       keepTlsPremises a.id,
       [.notChecked "ImageSource.link" "check not written: ImageAt (the tables' bytes, the link, the apart tables)", .notChecked "ImageSource.run" "check not written: ImageKept (RunOff of the tables and slots)"],
       [.notChecked "KeepCtx.hh" "a predicate on the builder's ghost context cx: no check written", .notChecked "KeepCtx.hb" "a predicate on the builder's ghost context cx: no check written", .notChecked "KeepCtx.hc" "a predicate on the builder's ghost context cx: no check written", .notChecked "KeepCtx.hl" "a predicate on the builder's ghost context cx: no check written", .notChecked "KeepCtx.hπ" "a predicate on the builder's ghost context cx: no check written", .notChecked "KeepCtx.hword" "a predicate on the builder's ghost context cx: no check written", .notChecked "KeepCtx.hlh" "a predicate on the builder's ghost context cx: no check written", .notChecked "KeepCtx.hrows" "a predicate on the builder's ghost context cx: no check written"],

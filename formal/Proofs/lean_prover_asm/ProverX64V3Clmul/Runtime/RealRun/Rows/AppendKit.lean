@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Pages
+public import ProverX64V3Clmul.Runtime.RealRun.Rseq
 public import ProverX64V3Clmul.Runtime.RealRun.Transcript
 public import ProverX64V3Clmul.Trace.Append.CallPre
 
@@ -287,7 +289,7 @@ def diffIn (s : Stop) (R : List Blk) (g : Region) : Nat × Nat :=
       else go (i + 1) fuel (if cnt == 0 then a else first) (cnt + 1)
   go 0 (g.size + 1) 0 0
 
-/-- `sameOutsideB`, in time linear in the memory: a region of `s0` is compared with the region of `s` at the same place and size byte by byte, at the
+/-- `sameOutsideB`, in time linear in the memory: a region of `s0` is compared with the region of `s` at the same place and size (`sameRun`: only the pages that differ), at the
 bytes outside `R`; a region with no such twin is compared by `byteAt`. -/
 def sameOutsideFast (s0 s : Stop) (R : List Blk) : Bool :=
   fits s0.dataRegions && fits s.dataRegions && (s0.dataRegions ++ s.dataRegions).all fun g ↦
@@ -295,17 +297,10 @@ def sameOutsideFast (s0 s : Stop) (R : List Blk) : Bool :=
         s.dataRegions.any (fun x ↦ x.base == g.base && x.size == g.size && x.perms == g.perms) then
       (s.dataRegions.find? fun x ↦ x.base == g.base && x.size == g.size && x.perms == g.perms) else none
     let touched := R.any fun r ↦ decide (r.1.toNat < g.base + g.size ∧ g.base < r.1.toNat + r.2)
-    let rec go (i fuel : Nat) : Bool :=
-      match fuel with
-      | 0 => true
-      | fuel + 1 =>
-        if i ≥ g.size then true else
-        let a := g.base + i
-        let same := match other with
-          | some x => x.get i == g.get i
-          | none => byteAt s.dataRegions a == byteAt s0.dataRegions a
-        if same || (touched && inRegionsB R a) then go (i + 1) fuel else false
-    go 0 (g.size + 1)
+    let free := fun i ↦ touched && inRegionsB R (g.base + i)
+    match other with
+    | some x => sameRun free x g 0 0 g.size
+    | none => allBelow (fun i ↦ byteAt s.dataRegions (g.base + i) == byteAt s0.dataRegions (g.base + i) || free i) g.size
 
 /-- The thread whose stack holds the address `a`. -/
 def stackOf (s : Stop) (a : Nat) : String :=
@@ -342,9 +337,8 @@ def tOutFrame (s t : Stop) : Bool :=
     wordAtB t (slotA s 88) 8 (pp s).toNat && wordAtB t (slotA s 152) 8 (nP s) && decide (t.reg .rbp = 0#64) && decide (t.reg .rsi = pp s) &&
     decide (0 < nP s)
 
-/-- The regions that `SameOutside` leaves out: the frame, and the stacks of the other threads, which run. -/
-def sameR (s : Stop) : List Blk :=
-  (Fr s - 8#64, 232) :: (s.threads.drop 1).map fun th ↦ (BitVec.ofNat 64 th.stackLo, th.stackHi - th.stackLo)
+/-- The region that `SameOutside` leaves out: the frame. -/
+def sameR (s : Stop) : List Blk := [(Fr s - 8#64, 232)]
 
 /-- `AtStart`'s premises: the entry `e` and the cut `a` (the `XOR` table's loop at part `0`). -/
 def atStart (e a : String) : List Premise := [
@@ -356,7 +350,7 @@ def atStart (e a : String) : List Premise := [
   twoP e a "AtStart.PWords" (fun _ s t ↦ wordAtB t (slotA s 88) 8 (pp s).toNat && wordAtB t (slotA s 152) 8 (nP s)),
   twoP e a "AtStart.Kept" (fun _ s t ↦ s.dataRegions.all fun g ↦ mappedB t.dataRegions (BitVec.ofNat 64 g.base) g.size)
     "each byte of the entry's data memory is still mapped",
-  twoP e a "AtStart.SameOutside" (fun _ s t ↦ sameOutsideFast s t (sameR s)) "the other threads' stacks (their thread descriptors change while they run) are excluded, as the frame is" (fun s t ↦ diffText s t (sameR s)) ]
+  twoP e a "AtStart.SameOutside" (fun _ s t ↦ sameOutsideFast s (t.keepRseq s) (sameR s)) "the later memory without the kernel's own writes since the entry (Stop.keepRseq)" (fun s t ↦ diffText s (t.keepRseq s) (sameR s)) ]
 
 /-- Table `SET`'s `RowSet` words are as at the entry. -/
 def hdrSame (s t : Stop) : Bool :=
