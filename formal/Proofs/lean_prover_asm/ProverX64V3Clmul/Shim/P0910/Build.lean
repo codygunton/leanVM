@@ -22,7 +22,7 @@ public section
 theorem buildEach [Host] : BuildEach :=
   fun {_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _} hmd hl hm hp hcd hpl hks hke L E hlk hxo hT0 B hge h1 h2 h3 I hMx hv hρ hrk hex Rp hparts
       {_} hr h0 ↦
-    prove_build_each hmd hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (startEnds_of_keys hl B hT0 hrk I.image) hex Rp hparts hr h0
+    prove_build_each hmd hl hm hp hcd hpl hks hke L E hlk hxo B.toDf hge h1 h2 h3 I hMx hv hρ (startEnds_of_keys hl B.toDf hT0 hrk I.image) hex Rp hparts hr h0
 
 /-- **P.09, form B**: `P09`. -/
 theorem p09 [Host] : P09 := buildEach
