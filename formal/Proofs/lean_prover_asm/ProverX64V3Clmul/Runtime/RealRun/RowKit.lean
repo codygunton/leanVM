@@ -34,7 +34,8 @@ def codeAt (sym id : String) : Premise :=
       match c.rcd.fns.find? (·.1.1 == sym) with
       | none => (.notChecked "not a pinned function of the image", "")
       | some fn =>
-        (codeVerdict c.rcd s c.rcd.lookup fn, "") }
+        let tab := c.rcd.labelMap
+        (codeVerdict c.rcd s (fun l ↦ tab.get? l) fn, "") }
 
 /-- `∃ k, Placed code k` on the record's host. -/
 def placedPremise (name : String) (code : List Directive) : Premise :=
