@@ -84,7 +84,7 @@ def BcmpPost (S : Nat) (m m' : MachineData) : Prop :=
 
 /-- `bcmp`'s contract. -/
 def BcmpSpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "bcmp") (BcmpPre S) (BcmpPost S)
+  Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre S m ∧ CallRule m) (BcmpPost S)
 
 /-- A wake on a futex, `syscall(SYS_futex, addr, op, n)` (RDI, RSI, RDX, RCX) with `op` a private wake,
 `FUTEX_WAKE` (`1`) with `FUTEX_PRIVATE_FLAG` (`128`), as every wake of the pinned code. The word at `addr` is data memory at a multiple of `4`: at another address the kernel refuses the call, and
@@ -121,7 +121,7 @@ stated. The argument, the low 64 bits of XMM0, is not zero and has a clear sign 
 `errno`. It reads constants of `libm`, so the library's fixed bytes are in place, off the call's stack (`Runtime.DataOk`). -/
 def Log10Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
   Spec (Kraken.label! "log10")
-    (fun m ↦ StackOk m S ∧ 0 < m.zmms.zmm0.toNat % 2 ^ 64 ∧ m.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet m S) m.dmem) (NoEffectPost S)
+    (fun m ↦ StackOk m S ∧ CallRule m ∧ 0 < m.zmms.zmm0.toNat % 2 ^ 64 ∧ m.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet m S) m.dmem) (NoEffectPost S)
 
 /-- `__cxa_thread_atexit_impl(dtor, obj, dso)` (RDI, RSI, RDX)'s contract: it records the
 destructor in the runtime's memory (which it may grow), and changes nothing else but the scratch
