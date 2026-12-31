@@ -1,7 +1,9 @@
 module
 
 public import ProverAsm.Contract.Prove.ExecuteOnceShared
+public import ProverAsm.Contract.Prove.HistShared
 public import ProverAsm.Contract.Prove.PublishShared
+public import ProverX64V3Clmul.Execute.ExecOnce.SegRunPost
 import ProverAsm.Heavy
 
 /-!
@@ -11,7 +13,9 @@ import ProverAsm.Heavy
 the one for an entry where `TOPOLOGY` is set, which then holds at each return too.
 
 - `ExecVocab.topoIf_at`, `topoIf_entry`, `topoIf_base`, `topoIf_set`: the state of one from that of the other;
-- `ExecuteOncePre.base`, `SharedReturn.base`: `execute_once`'s precondition and `execute_with`'s return without the fact.
+- `ExecuteOncePre.base`, `SharedReturn.base`: `execute_once`'s precondition and `execute_with`'s return without the fact;
+- `topoIf_stable` (`VStable`) and `Since.topoIf`: `execute_once`'s history, which does not speak of the fact;
+- **`SegRunStep.topoIf`**: a given step of `segments::run`, which says `TOPOLOGY` at its return, whatever the call gives. Nothing is said here of a return of `execute_once`.
 
 **Not said**: that some caller has set `TOPOLOGY`. `b = true` comes with a premise on the state at the entry; no caller is shown to meet it.
 -/
@@ -77,4 +81,41 @@ end
 
 end ProverAsm.Contract.Prove.EntryImage
 
+namespace ProverX64V3Clmul.Execute.ExecOnce
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
+open ProverAsm.Statement.TranscriptTier (Region)
+open ProverAsm.Model.End (HeapBlock)
+
+public section
+
+variable [Kraken.Labels] {V : ExecVocab} {b : Bool}
+
+theorem topoIf_stable (hV : VStable V) : VStable (V.topoIf b) := by
+  cases b with
+  | false => exact hV
+  | true => exact ⟨fun h h1 h2 h3 h4 h5 h6 h7 ↦ hV.sets h.1 h1 h2 h3 h4 h5 h6 h7⟩
+
+/-- The history does not speak of the fact. -/
+theorem _root_.ProverAsm.Contract.Prove.EntryImage.Since.topoIf {σ0 r : RtState} {H0 H Hq : BitVec 64 → Prop} {m0 : MachineData} {F0 : HeapBlock → Prop} {d : DataMem} (h : Since V σ0 H0 m0 F0 r d H Hq) :
+    Since (V.topoIf b) σ0 H0 m0 F0 r d H Hq := by
+  cases b with
+  | false => exact h
+  | true => exact ⟨h.held, h.same, h.grow, h.live, h.keeps, h.writes, h.frees⟩
+
+/-- **`segments::run`'s step leaves `TOPOLOGY` detected**, whatever the call gives. -/
+theorem SegRunStep.topoIf {rt : Runtime} {S T : Nat} {σ σ' : RtState} {H H' : BitVec 64 → Prop} {bl nb : List Region} {m m' : MachineData}
+    (h : SegRunStep V rt S σ σ' H H' T bl nb m m') : SegRunStep (V.topoIf b) rt S σ σ' H H' T bl nb m m' := by
+  cases b with
+  | false => exact h
+  | true =>
+    have s := h.step
+    exact ⟨⟨s.post, s.own, s.live, s.keeps, s.df, s.hole, ⟨s.state, T, h.topo⟩, s.grow, s.next, s.nextFrees⟩, h.threads, h.topo, h.out, h.apart, h.stack⟩
+
+end
+
+end ProverX64V3Clmul.Execute.ExecOnce
+
 #guard_axioms ProverAsm.Contract.Prove.EntryImage.ExecuteOncePre.base
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.topoIf_stable
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.SegRunStep.topoIf
