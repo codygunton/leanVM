@@ -97,7 +97,7 @@ theorem prove_any_call_closed_on_block {spec : X64ElfSpec} {lay : X64ElfLayout} 
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_any_call_closed_on_block_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb blk cell Sw M t hk hld hB htb P C hMx hRC hdk hge hS hSw hrk hv hrate
-  exact H b x R tb blk cell Sw M t hk hld hB htb P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
+  exact H hk hld hB htb P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
 
 end
 

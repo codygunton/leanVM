@@ -103,7 +103,7 @@ theorem prove_warm_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List 
   obtain ⟨kp, cd, ⟨k, ks, ke, hW⟩, H⟩ := prove_warm_on_loaded_libDf hX hok
   refine ⟨kp, cd, ⟨k, ks, ke, hW⟩, ?_⟩
   intro b x R tb cell off Sw M t Block C₀ ex hk hld hpool hfit P C hMx hRC hdk hge hS hSw hrk hv hρ hex
-  exact H b x R tb cell off Sw M t Block C₀ ex hk hld hpool hfit P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
+  exact H hk hld hpool hfit P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
 
 end
 

@@ -139,7 +139,7 @@ theorem prove_any_call_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : L
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_any_call_on_loaded_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb cell off Sw M t hk hld P C hMx hRC hdk hge hS hSw hrk hv hrate
-  exact H b x R tb cell off Sw M t hk hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
+  exact H hk hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
 
 /-- **The first call of Prove in a process that loaded a checked file, with any valid input.**
 `LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
@@ -196,7 +196,7 @@ theorem prove_any_call_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} 
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_any_call_on_loaded_first_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb off Sw hk hld P hF hP I hRC hdk hge hS hSw hrk hv hrate
-  exact H b x R tb off Sw hk hld P hF hP I hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
+  exact H hk hld P hF hP I hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
 
 /-- **`prove_any_call_on_loaded` with no open end** (`CallEndClosed`).
 Limit: the contract of the random keys (`RandomStateMasked`) is a premise. It excludes a refused request for random bytes.
@@ -256,7 +256,7 @@ theorem prove_any_call_closed_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout}
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_any_call_closed_on_loaded_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb cell off Sw M t hk hld P C hMx hRC hdk hge hS hSw hrk hv hrate
-  exact H b x R tb cell off Sw M t hk hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
+  exact H hk hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
 
 /-- **`prove_any_call_on_loaded_first` with no open end** (`CallEndClosed`).
 Limit: the contract of the random keys (`RandomStateMasked`) is a premise. It excludes a refused request for random bytes.
@@ -314,7 +314,7 @@ theorem prove_any_call_closed_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfL
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_any_call_closed_on_loaded_first_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb off Sw hk hld P hF hP I hRC hdk hge hS hSw hrk hv hrate
-  exact H b x R tb off Sw hk hld P hF hP I hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
+  exact H hk hld P hF hP I hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
 
 end
 

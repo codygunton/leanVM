@@ -127,7 +127,7 @@ theorem prove_build_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_build_on_loaded_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb cell off Sw M t Block C₀ ex md r hmd hk hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex hr h0
-  exact H b x R tb cell off Sw M t Block C₀ ex md r hmd hk hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex hr h0
+  exact H hmd hk hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex hr h0
 
 end
 

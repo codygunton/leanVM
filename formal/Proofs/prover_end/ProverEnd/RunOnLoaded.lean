@@ -131,7 +131,7 @@ theorem prove_run_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_run_on_loaded_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb cell off Sw M t Block C₀ ex hk hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
-  exact H b x R tb cell off Sw M t Block C₀ ex hk hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
+  exact H hk hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
 
 /-- **The first call of Prove in a process that loaded a checked file.**
 `LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
@@ -190,7 +190,7 @@ theorem prove_run_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_run_on_loaded_first_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb off Sw Block C₀ ex hk hld P hF hP I hRC hdk hge hS hSw hrk hv hρ hex
-  exact H b x R tb off Sw Block C₀ ex hk hld P hF hP I hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
+  exact H hk hld P hF hP I hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
 
 end
 
