@@ -21,7 +21,7 @@ set_option linter.unreachableTactic false
 set_option linter.auxLemma false
 
 /-- The displacement is a number. -/
-public def IsNum (a : AddrExpr) : Prop := ∃ v, a.disp = .int64 v
+@[expose] public def IsNum (a : AddrExpr) : Prop := ∃ v, a.disp = .int64 v
 
 /-- Each result has the property `P`. -/
 def Post {α : Type} (x : Except String α) (P : α → Prop) : Prop := ∀ v, x = .ok v → P v
