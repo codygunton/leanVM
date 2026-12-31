@@ -17,7 +17,10 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverAsm.Runtime.Sp
 
 @[expose] public section
 
-/-- **`io::Error`'s `Display` meets the contract of a message's argument**, at each place, for the errors that the closure makes here. -/
+/-- **`io::Error`'s `Display` meets the contract of a message's argument**, at each place, for the errors that the closure makes here.
+
+**The pinned code does not meet this premise.** For an error of the system it jumps through the word `OS_FUNCTIONS`, and `ArgOk` asks for the
+contract in each memory, whatever that word is. What takes `ErrorShown` holds only for a premise that the real code does not meet. -/
 def ErrorShown [Host] (rt : Runtime) (R : Retries rt) (Sa : Nat) (e : BitVec 64) (cst : List (BitVec 64 × List UInt8)) : Prop :=
   ∀ b r, RefusedError r → ArgOk rt Comes R.Lowers R.Left Sa e (errorArg b r cst)
 

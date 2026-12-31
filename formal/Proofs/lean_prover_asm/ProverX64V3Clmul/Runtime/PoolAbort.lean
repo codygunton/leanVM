@@ -18,7 +18,10 @@ message and calls `std::process::abort`.
 - **`poolAbort_ends_placed`**: the same, with the drop functions proved (`refusedDrops`): it takes their code and `free`;
 - **`PoolAbortEnd.others`**: so it is at none of the other stop entries.
 
-**Open**, beside the premises of `poolSetup_ends`: in `MessageHyps` the premise on `io::Error`'s `Display` (pinned code); and `StderrStart`, a
+**`poolAbort_ends` and `poolAbort_ends_placed` hold only for a premise that the real code does not meet**: `ErrorShown` in `MessageHyps`, on
+`io::Error`'s `Display`. It leaves the word `OS_FUNCTIONS` free, through which the code jumps.
+
+**Open**, beside the premises of `poolSetup_ends`: that premise, to be corrected and proved; and `StderrStart`, a
 condition on the caller: `stderr` is free at the setup's entry.
 -/
 
