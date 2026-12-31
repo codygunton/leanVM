@@ -144,10 +144,9 @@ theorem setupLibc_of (hdf : DfKept) {N : Names} {B S : Nat} {tb : BitVec 64} (hp
     free := C.free
     memcpy := C.memcpy
     memset := C.memset
-    bcmp := C.bcmp
+    bcmp := .of_kept hdf C.bcmp
     tls := C.tls
-    plt := C.plt
-    df := hdf }
+    plt := C.plt }
 
 end
 

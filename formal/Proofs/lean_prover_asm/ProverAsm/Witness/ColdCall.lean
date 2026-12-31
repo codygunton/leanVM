@@ -17,8 +17,8 @@ with no premise, on `ColdLib.host2` at the first call of a process: no pool, `TO
 **It is a consistency example on a model library**, and shows less than its list may suggest:
 
 - **`hrk` is not in it.** Nothing here says that it can be met beside these premises.
-- **It is no cold start that succeeds.** On this host `TOPOLOGY`'s setup stops when it is fresh, and `pthread_create` makes no thread. Both are allowed ends of the contracts.
-- Three pinned functions with no ingested code are stand-ins that jump to `abort`; `drain` is run by one thread; the library is not glibc.
+- **It is no cold start that succeeds.** On this host `TOPOLOGY`'s setup stops when it is fresh, and `pthread_attr_init` refuses, so no thread is asked for. Both are allowed ends of the contracts.
+- Two pinned functions with no ingested code are stand-ins that jump to `abort`; `drain` is run by one thread; the library is not glibc.
 - It is one state and an input of one instruction. It says nothing of a real process.
 -/
 

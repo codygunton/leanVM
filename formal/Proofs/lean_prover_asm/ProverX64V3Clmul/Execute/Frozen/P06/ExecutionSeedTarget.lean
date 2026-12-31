@@ -35,6 +35,7 @@ open ProverX64V3Clmul.Shim.StartK (StartPreK startWrites)
 - More ends of `execute_once`, only for a run that starts with no pool: a stop inside a setup of the pool, at an end with a name. This takes `SetupConditions`, which no theorem gives for a process.
 
 **Stronger than the old text.**
+- `LibDf` in the place of `DfKept`: only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. Changed on 31 December 2026.
 - It does not ask that the function for random bytes returns, only what each of the five library functions does if it returns.
 - It drops the separate facts of the call of `execute_once`. The run that makes the call gives them.
 
@@ -43,7 +44,7 @@ def executionSeed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Run
   RuntimeContracts rt libcStack workerStack tls cell off →
   -- `DBG_PROF` is not set: an approved limit of the statement.
   ProverAsm.Runtime.GetenvDbgProfSpec rt libcStack →
-  SeedLinked fns → DfKept → SeedStacks startStack libcStack workerStack →
+  SeedLinked fns → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off → SeedStacks startStack libcStack workerStack →
   -- In each execution `r`, `start` returns with the program and with `TABLES` built, or an allocation fails, or a request for random bytes does not give them.
   (∀ k, Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k →
     ∀ (r : Nat → MachineState) (i : Nat) (V : Seen) (e : BitVec 64), Trace r → HrkCallsOn r rt libcStack e V →
