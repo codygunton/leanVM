@@ -27,6 +27,17 @@ theorem CallRule.of (_h : (rspOf m).toNat % 16 = 8) (hd : m.df = false) : CallRu
 /-- **The rule at a call `n` bytes below the function's entry `m0`**, `n` a multiple of 16: RSP at the callee's entry is the function's own at its entry, less `n`. -/
 theorem CallRule.sub (_h : CallRule m0) (_hr : rspOf m = rspOf m0 - BitVec.ofNat 64 n) (_hn : n % 16 = 0) (hd : m.df = false) : CallRule m := hd
 
+/-- The rule at a call `n` bytes below the entry, from the entry's alignment as a clause of its own. -/
+theorem CallRule.of_sub (h : (rspOf m0).toNat % 16 = 8) (hr : rspOf m = rspOf m0 - BitVec.ofNat 64 n) (hn : n % 16 = 0) (hd : m.df = false) : CallRule m := by
+  refine .of ?_ hd
+  have := (rspOf m0).isLt
+  rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]
+  omega
+
+/-- The rule at a tail call: RSP is the entry's. -/
+theorem CallRule.same (h : CallRule m0) (hr : rspOf m = rspOf m0) (hd : m.df = false) : CallRule m :=
+  .sub (n := 0) h (by rw [hr, BitVec.ofNat_eq_ofNat, BitVec.sub_zero]) (by decide) hd
+
 theorem DataRule.call (h : DataRule rt W m) : CallRule m := h
 
 /-- **The rule from the runtime's invariant**: its state owns no byte that the call may write. -/
