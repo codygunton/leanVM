@@ -21,7 +21,9 @@ A first call of the prover sets up `TOPOLOGY` and `POOL`. The trusted contracts 
 
 `namedSetupStop_of` gives these ends for a stop inside a setup.
 
-**Not shown**: a process that meets the conditions. No theorem gives `SetupSystem` or `SetupLibc` for a process or for a model host. `pool_library` gives `PoolLibrary` on one model host.
+`StopConditions` shows that the conditions hold together on a model host, for the runs from the entry of each setup. Those runs stop at their first allocation.
+
+**Not shown**: a real process that meets the conditions; a run that completes a setup with them; a run from the entry of Prove with them.
 -/
 
 namespace ProverX64V3Clmul.DispKit

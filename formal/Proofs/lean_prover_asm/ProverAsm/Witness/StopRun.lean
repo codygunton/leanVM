@@ -67,6 +67,13 @@ theorem Low.regs {m m' : MachineData} (h : Low m) (h1 : m'.regs.get64 .r13 = m.r
   rw [show reg m' .r13 = reg m .r13 from h1, show reg m' .rbp = reg m .rbp from h2]
   exact h
 
+/-- R13 where `Once::call` calls the closure: an address of its frame. -/
+theorem once_r13 : e3W.S0.reg .r13 = some (.ptr 0 48) := by
+  have e : fO.S0 = e3W.S0 := by
+    have := Option.some.inj (fO.symm.trans entry3_eq)
+    simpa using this
+  exact e ▸ rfl
+
 section Run
 variable [Host] {k k' : Nat} {rt : Runtime} {Sc S : Nat} {σ σ0 : RtState} {m0 m m1 : MachineData}
 
