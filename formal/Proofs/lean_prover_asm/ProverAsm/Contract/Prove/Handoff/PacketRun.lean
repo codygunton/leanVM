@@ -381,7 +381,7 @@ theorem packets_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtSta
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) :
     Eventually (step1 Host.exe) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ :=
-  packets_run_ends (fun _ _ ↦ B.df.hole _) K F B hpow R
+  packets_run_ends (fun _ _ ↦ (B.df.hole _).from) K F B hpow R
 
 end
 

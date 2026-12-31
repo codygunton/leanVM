@@ -65,7 +65,7 @@ theorem faultCalls_full [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {μ : C
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off) (henv : EnvLookupSite (b.rt.withBudget b.rt.budget) (S + segRunFrame) off)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (h4 : S + segRunFrame + frameSize + 672 ≤ b.S - 1024) (h5 : b.S - 1024 + 1024 ≤ b.S)
-    -- The setups' ends, as far as this run can call them; `SetupsEnd.wide` is the case `AtStop`. For `tp = true`, `TOPOLOGY` is set at `cpu::prove`'s call, and `Et` can be empty.
+    -- The setups' ends, as far as this run can call them; `SetupsEnd.wide` is the case of the trusted contracts. For `tp = true`, `TOPOLOGY` is set at `cpu::prove`'s call, and `Et` can be empty.
     (hN : SetupsFrom tp m0.dmem Et Ep b.rt tb off) (hT : tp = true → TopologySet m0.dmem)
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hfit : eventsFit x.adv = true) :

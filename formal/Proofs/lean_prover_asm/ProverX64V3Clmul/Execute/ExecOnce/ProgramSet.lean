@@ -68,7 +68,7 @@ variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Stateme
   {H : BitVec 64 → Prop} {m : MachineData} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog} {e : Nat → MachineState}
 
 /-- **`program_run_trace` for an entry that may have `TOPOLOGY` set** (`hT`), with the setups' ends in `Et` and `Ep` as far as this run can call them (`hN`). -/
-theorem program_run_from_trace [shape : CallShape] {tp : Bool} {Et Ep : MachineState → Prop} (hEt : ∀ st, Et st → AtStop st) (hEp : ∀ st, Ep st → AtStop st)
+theorem program_run_from_trace [shape : CallShape] {tp : Bool} {W Et Ep : MachineState → Prop} (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st)
     -- The setups' ends, and `TOPOLOGY` at the entry. For `tp = true` a premise on the state there; no caller is shown to meet it.
     (hN : ProverX64V3Clmul.DispKit.SetupsFrom tp m.dmem Et Ep rt tb off) (hT : tp = true → TopologySet m.dmem)
     -- The placed code: `cpu::prove` at `k`, `prove_execution` at `cd`.
@@ -98,8 +98,8 @@ theorem program_run_from_trace [shape : CallShape] {tp : Bool} {Et Ep : MachineS
   have hs := publish_start I.pre I.shared I.apart hρ L.path
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv hM hex
   have hu : (serialExec (Block := Block) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 (hser.noted_nil hv hM hex)
-  have exact_ := once_limit_exact_from (tp := tp) (fun _ h ↦ h) hEt hEp (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m, Host.addrOf k⟩ hN
-  have once := once_limit_from (tp := tp) (fun _ h ↦ h) hEt hEp (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m, Host.addrOf k⟩ hN
+  have exact_ := once_limit_exact_from (tp := tp) hW hEt hEp (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m, Host.addrOf k⟩ hN
+  have once := once_limit_from (tp := tp) hW hEt hEp (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m, Host.addrOf k⟩ hN
   have go := publish_to_execution_from (N := PagesOf) hk hcw hs A.shared I.tables hT exact_ hlib.1 (by show S + segRunFrame + frameSize + 672 ≤ T - 1024; omega) (by show T - 1024 + 1024 ≤ T; omega)
   have back := publish_late_error_from hasAlloc_alloc K L E B hk hcw A hs hT once hlib.1 (by show S + segRunFrame + frameSize + 672 ≤ T - 1024; omega) fun P hP C hC ↦ runsProg_of_serial hv hM hser hex Rp hparts hP (hC _ _ _)
   rw [hpc] at go back
@@ -164,8 +164,8 @@ theorem program_run_set_trace [shape : CallShape]
     (ht : Trace e) (h0 : e 0 = ⟨m, Host.addrOf k⟩)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    ∃ n, Met e (ProgramRunEnd true (fun _ ↦ False) AtStop Block (progCtx k rt T σ m) tb off cd S H x program bl) n :=
-  program_run_from_trace (fun _ h ↦ h.elim) (fun _ h ↦ h) ⟨fun h ↦ Bool.noConfusion h, fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide).poolEnds⟩ (fun _ ↦ hT) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts
+    ∃ n, Met e (ProgramRunEnd true (fun _ ↦ False) (PoolStops (progCtx k rt T σ m) tb off) Block (progCtx k rt T σ m) tb off cd S H x program bl) n :=
+  program_run_from_trace (W := StopFrom (progCtx k rt T σ m) tb off) StopOrPool.of_stop (fun _ h ↦ h.elim) StopOrPool.of_pool ⟨fun h ↦ Bool.noConfusion h, fun _ ↦ (ProverX64V3Clmul.DispKit.SetupsEnd.wide).poolEnds⟩ (fun _ ↦ hT) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts
 
 /-- **`cpu::prove` from an entry with `TOPOLOGY` and `POOL` set up, on each execution, where the executor halts**: no state is listed as a stop of the kind `setup`. This does not replace `program_run_trace`. `hset` is a premise on the state at entry; no caller is shown to meet it. -/
 theorem program_run_ready_trace [shape : CallShape]
@@ -185,7 +185,7 @@ theorem program_run_ready_trace [shape : CallShape]
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     ∃ n, Met e (ProgramRunEnd true (fun _ ↦ False) (fun _ ↦ False) Block (progCtx k rt T σ m) tb off cd S H x program bl) n :=
-  program_run_from_trace (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) ⟨fun h ↦ Bool.noConfusion h, fun hu ↦ absurd hu hset.pool⟩ (fun _ ↦ hset.topo) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts
+  program_run_from_trace (W := AtStop) (fun _ h ↦ h) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) ⟨fun h ↦ Bool.noConfusion h, fun hu ↦ absurd hu hset.pool⟩ (fun _ ↦ hset.topo) hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ ht h0 hex Rp hparts
 
 end
 

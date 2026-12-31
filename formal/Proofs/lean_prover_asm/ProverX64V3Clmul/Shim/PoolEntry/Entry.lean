@@ -36,7 +36,7 @@ theorem p05_buildColdSetup : P05BuildColdSetup rt Si tb off := by
   intro _ hspec hl σ line T m h2 hT hc hs ht
   refine (ProverX64V3Clmul.DispKit.eventually_runTo
     (pool_setup hspec hl setup_sub_prove σ h2 hT m ⟨hc, hs, ht⟩)).mono fun st ⟨h, hr⟩ ↦ ?_
-  exact h.imp_right fun h ↦ ⟨⟨h, poolInitLabel, List.mem_cons_of_mem _ List.mem_cons_self, m, hr⟩, hr⟩
+  exact h.imp_right fun h ↦ ⟨.inr ⟨m, hr, h⟩, hr⟩
 
 omit [Host] in
 /-- A state has one count of threads. -/

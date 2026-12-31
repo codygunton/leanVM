@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverAsm.Contract.Prove.Handoff.LateReturn
 public import ProverAsm.Contract.Prove.Handoff.LatePublish
 public import ProverX64V3Clmul.Execute.ExecOnce.CallerAt
@@ -113,7 +114,7 @@ inductive LateEndOf [Host] (Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds)
           ExecOnlyAt b'.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 (InMem R' b'.m0.dmem) b'.buf b'.cap b'.m0 ∧ ∀ q, M' q → ¬ InRegions execOnly.readOnly q)
   | early (end_ : ReturnK C₀ b tb x st ∨ AllocAbort st)
   | inside {σ : RtState} {m : MachineData} (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
-      (stop : AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+      (stop : AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
   | layout {d : MachineData} (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨d, Host.addrOf (cd + 69)⟩) (stop : LayoutStopOf Lc b.rt (execStack b) cd d st)
 
 /-- **The ends of a call of Prove from `b`** for the input `x`, with `prove_execution` at `cd`:
@@ -140,7 +141,7 @@ inductive LateEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Blo
           ExecOnlyAt b'.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b'.S) 1 (InMem R' b'.m0.dmem) b'.buf b'.cap b'.m0 ∧ ∀ q, M' q → ¬ InRegions execOnly.readOnly q)
   | early (end_ : ReturnK C₀ b tb x st ∨ AllocAbort st)
   | inside {σ : RtState} {m : MachineData} (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
-      (stop : AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+      (stop : AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
   | layout {d : MachineData} (stop : LayoutStopIn b.rt (execStack b) cd d st)
 
 /-- `LateEndOf` gives `LateEnd`. -/
@@ -698,15 +699,15 @@ theorem prove_late_error_causes_or {E' : MachineState → Prop}
   obtain ⟨m, pc⟩ := st
   obtain rfl : pc = _ := hpc
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv A.made hex
-  have once := once_inside (G := fun st ↦ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
-    (fun _ h ↦ h.elim (fun h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1) fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 _ h.1)
+  have once := once_inside_of (W := StopFrom b tb off) (G := fun st ↦ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+    (fun _ h ↦ h.elim (fun h ↦ .inl (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1)) fun h ↦ h.elim (·.ends) fun h ↦ .inl (joinStop_ok.1 _ h.1))
     (once_tied (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩)
   have hcpu := publish_late_error_causes hLc K L E B hcp hcw A hs once hlib.1 (by omega) fun P hP C hC ↦ runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)
   have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
     (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld a9
     (hcpu.mono fun _ h ↦ (or_left_comm.1 h))
-  refine (untie (G := fun st ↦ (AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ∧
-      InOnce (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
+  refine (untie (G := fun st ↦ (AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ∧
+      InOnceOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (sharedMem tb (withTables M m.dmem) t) p) σ m ⟨b.m0, Host.addrOf b.k⟩ st) (P := LateEndOf Lc C₀ b tb off cd S M t x)
     hr (hret.mono fun _ h ↦ ?_)).mono fun _ hx ↦ hx.1.elim (fun h ↦ .inside hr h.1) id
   rcases h with ⟨k1, k2, k4, σe, M', t', k3⟩ | h | h | h
@@ -783,7 +784,7 @@ theorem LateEnd.status {st : MachineState} (h : LateEnd (Block := Block) C₀ b 
             (serialExec (Block := Block) program y es).mem.len.log2 (Vector.ofFn fun i : Fin 6 ↦ (ProverX64V3Clmul.Shim.ProveExec.rowCounts (serialExec (Block := Block) program y es).trace).getD i.val 0)).shape.mu ∧
           ProverAsm.Statement.status st.data = 18))) ∨
     AtBuildStart b tb cd st ∨ (ReturnK C₀ b tb x st ∨ AllocAbort st) ∨
-    (∃ σ m, AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ∨
+    (∃ σ m, AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ∨
     ∃ d, LayoutStopIn b.rt (execStack b) cd d st := by
   cases h with
   | start h => exact .inr (.inl h)

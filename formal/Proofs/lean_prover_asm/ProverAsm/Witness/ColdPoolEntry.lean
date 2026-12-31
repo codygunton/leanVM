@@ -67,7 +67,7 @@ end
 attribute [local instance high] host2
 
 /-- **The premises of `coldPool_ends` but the three on the runs hold together.** -/
-theorem cold_pool_entry : ∃ rt σ off m Sp S0 k0 k1 kl St, PoolEntry rt σ 2 tbP (tbP + addrOf workerIdDtpoffLabel) off scratchEmpty m Sp S0 k0 k1 kl St 0 noAttrs noKeys AtStop := by
+theorem cold_pool_entry : ∃ rt σ off m Sp S0 k0 k1 kl St, PoolEntry rt σ 2 tbP (tbP + addrOf workerIdDtpoffLabel) off scratchEmpty m Sp S0 k0 k1 kl St 0 refAttrs noKeys StartRefused := by
   have hF : HostFacts Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) := hostFacts2
   obtain ⟨Sp, k0, k1, kl, St, q⟩ := pool_library (Sl := 0) (by decide) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
   have hl := (linkC hF).of_sub prove_sub_all

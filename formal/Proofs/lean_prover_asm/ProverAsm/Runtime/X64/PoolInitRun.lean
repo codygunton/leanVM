@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # A run of `POOL`'s setup leaves the pool ready
 
-`pool_init_ready`: from the setup's entry, under its contract `PoolInitSpec`, the run returns with `PoolSetUp` and `PoolReady`, or reaches a stop entry.
+`pool_init_ready`: from the setup's entry, under its contract `PoolInitSpec`, the run returns with `PoolSetUp` and `PoolReady`, or comes to an end of `PoolInitEnd`.
 
 `PoolInitPost.setUp`: the contract's postcondition has the clauses of `PoolSetUp`.
 
@@ -29,12 +29,12 @@ theorem PoolInitPost.setUp [Kraken.Labels] {rt : Runtime} {S off T : Nat} {σ σ
   obtain ⟨hpost, hmain, -, hkeeps, hpool, halign, hclosed, -, hfresh, hlive, hworkers, ⟨-, hthreads⟩, -, hnew⟩ := h
   exact ⟨hpost, hmain, hkeeps, hnew, hpool, halign, hclosed, hfresh, hlive, hworkers, hthreads⟩
 
-/-- **The setup's run ends with the pool ready, or at a stop entry.** -/
+/-- **The setup's run ends with the pool ready, or at one of the setup's named ends.** -/
 theorem pool_init_ready [Host] {rt : Runtime} {S off T : Nat} {σ : RtState} {tb cell : BitVec 64} {line : BitVec 64 × Nat} {m : MachineData}
     (h : PoolInitSpec rt S tb off) (hpre : PoolInitPre rt S σ T tb off m) (hc : ColdPool S σ T tb cell off line m) :
     Eventually (step1 Host.exe)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolSetUp rt S σ σ' T tb p wp off m st.data ∧
-        PoolReady σ' T p wp cell (setUpScratches σ' off line) st.data.dmem) ∨ AtStop st)
+        PoolReady σ' T p wp cell (setUpScratches σ' off line) st.data.dmem) ∨ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st)
       ⟨m, Kraken.label! poolInitLabel⟩ :=
   (poolInitSpec_iff.mp h σ T m hpre).mono fun _ hst ↦ hst.imp_left fun ⟨hpc, hrsp, σ', p, wp, hp⟩ ↦
     have hs := hp.setUp hpre.2.1

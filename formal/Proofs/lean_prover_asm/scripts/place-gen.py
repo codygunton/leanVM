@@ -1115,7 +1115,7 @@ theorem stand_placed :
       { topology := some "OWN_TOPOLOGY", once := some "OWN_ONCE", pool := some "OWN_POOL" }) k) ∧
     (∃ k, NativeRustcX64.Placed Common.Memcpy.code k) ∧
     (∃ k, NativeRustcX64.Placed Common.Memset.code k) ∧ (∃ k, NativeRustcX64.Placed (stopAt topologyInitLabel) k) ∧
-      ∃ k, NativeRustcX64.Placed (stopAt poolInitLabel) k :=
+      ∃ k, NativeRustcX64.Placed (jumpTo poolInitLabel handleAllocErrorLabel) k :=
   ⟨⟨_, lib_part _ _ _ labelsS (infix_left (infix_right (self_infix _)))⟩,
     ⟨_, lib_part _ _ _ labelsS (infix_right (infix_left (self_infix _)))⟩,
     ⟨_, lib_part _ _ _ labelsS (infix_right (infix_right (infix_left (self_infix _))))⟩,
