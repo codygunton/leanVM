@@ -29,7 +29,7 @@ import ProverAsm.Heavy
 - the linked file and its image: `ListPlaced`, `MorePlaced`, the places of the code, `BuildRunLink`, `ExecLink`, `ExecOnlyAt`, `PathMaskAt`, `TABLES` not at the address 0;
 - the library and the stacks: `ProveLibrary`, and the bounds `h1` to `h3`; `HrkCallsOn`, on the calls of `r` that ask for random bytes; `GetenvDbgProfSpec`: `DBG_PROF` is not set, an approved limit;
 - the call: `LegalCall`, a valid input, a rate from 1 to 4, a statement whose executor halts; for the events `eventsFit`, an approved limit;
-- only for a process with no pool, in `seed_at_prove`: `SetupConditions` at Prove's entry.
+- only for a process with no pool: `SetupConditions` at Prove's entry.
 
 It speaks of the setups that the runs from there call. No theorem gives it for a process.
 -/
@@ -189,7 +189,7 @@ theorem seed_at_prove (Block : Type)
   obtain ⟨a1, a2, a3, a4, ⟨pool, a5⟩, a6⟩ := seedCall_facts A hv hser
   obtain rfl : σ0.tls 0 = tb := a5.tls
   exact ⟨n, .inl ⟨p, ⟨b.rt, S + segRunFrame, σ0, p.decoded.witness.map Prod.fst, p.decoded.mainFrame, (r n).data⟩, seg, _, rfl, rfl, rfl, hroom _ rfl, ⟨k, ke, ks, hpc.trans (hpl.label (j := 0) rfl), hpl, hke, hks⟩, a1, a2, ⟨rfl, a3⟩, rfl,
-    ⟨pool, a5⟩, a4, fun hu ↦ ⟨(hC (a6 hu)).system.later (h0 ▸ hr.runs (Nat.zero_le n)), (hC (a6 hu)).parts⟩⟩⟩
+    ⟨pool, a5⟩, a4, fun hu ↦ setupConditions_later (hC (a6 hu)) (h0 ▸ hr.runs (Nat.zero_le n))⟩⟩
 
 /-- **Each clause of `P06EventsFixed` applies in each execution of the prover from its entry**, from a call of `execute_once` with segments on, at each pass; or in the place of this call stands a `BeforeOnce`. A call without segments has one walk only: there the first clause applies. -/
 theorem events_at_prove (Block : Type)
@@ -205,13 +205,15 @@ theorem events_at_prove (Block : Type)
     -- The call.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- One execution from the entry, and its calls that ask for random bytes.
-    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hL : HrkCallsOn r b.rt b.rt.budget eno V) :
-    ∃ n, EventsAtRun (ColdOrAbort AtStop AtStop b tb off) b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off r n ∨ BeforeOnce Block b tb off M x V eno r n ∨
-      ∃ p j, n ≤ j ∧ (ColdOrAbort AtStop AtStop b tb off (r j) ∨ ∃ c, WalkMeets b.rt b.rt.budget c (firstState x p) .never (r j)) := by
+    (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) (hL : HrkCallsOn r b.rt b.rt.budget eno V)
+    -- Only for a process with no pool.
+    (hC : PoolUninit b.m0.dmem → SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) :
+    ∃ n, EventsAtRun (NamedStop b tb off kl) b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off kl r n ∨ BeforeOnce Block b tb off M x V eno r n ∨
+      ∃ p j, n ≤ j ∧ (NamedStop b tb off kl (r j) ∨ ∃ c, WalkMeets b.rt b.rt.budget c (firstState x p) .never (r j)) := by
   obtain ⟨n, ⟨hpc, p, bl0, σ0, m0, bl, seg, A⟩ | h⟩ := own_at_prove Block hl hm hp hcd L hlk hxo B I hMx hρ hr h0 hL hmask hT0
   · cases seg with
-    | true => exact ⟨n, .inl (events_at_own hf hl hm hpl hks hke L B hge h1 h2 h3 hv hex A hr h0 (by rw [← hpc]))⟩
-    | false => exact ⟨n, .inr (.inr ⟨p, serial_at_own hl hm hpl hks hke L B hge h1 h2 h3 hv hex A hr h0 (by rw [← hpc])⟩)⟩
+    | true => exact ⟨n, .inl (events_at_own hf hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr h0 (by rw [← hpc]))⟩
+    | false => exact ⟨n, .inr (.inr ⟨p, serial_at_own hl hm hpl hks hke L B hge h1 h2 h3 hv hex hC A hr h0 (by rw [← hpc])⟩)⟩
   · exact ⟨n, .inr (.inl h)⟩
 
 end

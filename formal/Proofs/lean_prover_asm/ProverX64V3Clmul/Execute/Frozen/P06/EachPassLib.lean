@@ -42,7 +42,7 @@ theorem segRun_each_lib [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r
     (L : CallLib e (e.σ0.tls 0) cell off Sd) (F : LaunchLib e off S) (hpre : Leave.StartPre e) (hc : Contracts e.rt S0 (e.σ0.tls 0) cell off) (hS : S0 ≤ e.S) (hpool : PoolRest e e.σ0 e.tb0 e.bl0 e.m0.dmem) (hx : LoopBy e.x0) (hx' : ShortBy e.x0)
     (hU : e.E.writes e.m0 (addrOf poolLabel) → U) (h1 : ∀ st, AllocAbort st → Stop st) (h2 : U → PoolEnds Stop e.rt (e.σ0.tls 0) off)
     (hset : U → ∀ Si, e.rt.budget ≤ Si → PoolInitSpec e.rt Si (e.σ0.tls 0) off → PoolInitIn Setup e.rt Si (e.σ0.tls 0) off) (hn : PassHead e.plan e.threads e.x0 k s) :
-    ∃ j, i ≤ j ∧ (Stop (r j) ∨ ∃ c, Later e c ∧ CallLib c (e.σ0.tls 0) cell off Sd ∧ LaunchLib c off S ∧ PassOnTrace Setup off r c s j) := by
+    ∃ j, i ≤ j ∧ (Stop (r j) ∨ ∃ c, Later e c ∧ CallLib c (e.σ0.tls 0) cell off Sd ∧ LaunchLib c off S ∧ (c.E.writes c.m0 (addrOf poolLabel) → U) ∧ PassOnTrace Setup off r c s j) := by
   have so := Leave.Sofar.entry hpre
   let G (c : Ctx) : Prop := Calls e (e.σ0.tls 0) cell off Sd S c ∧ (c.E.writes c.m0 (addrOf poolLabel) → U)
   have cold : ∀ {c I P σ σ1 line lv tb d d1}, G c → ColdStart I c P σ σ1 off line lv tb d d1 → G (coldCtx c P σ1 (coldLines line) lv tb d1) := fun h K ↦
@@ -83,7 +83,7 @@ theorem segRun_each_lib [WalkMem.SitesLaw] {U : Prop} {S0 k : Nat} (hr : Trace r
   have hN := KitStops.narrow (Stp := AllocAbort) (off := off) (Sc := S) hp (by rw [hla.rt]; exact hR : LibSpecs c.rt c.rt.budget) hf1 fun _ h ↦ h
   have hcont : Cont c s := h.elim fun _ ⟨_, _, _, h⟩ ↦ h.cont
   obtain ⟨_, hps⟩ := F1.closure
-  refine ⟨j, hj, .inr ⟨c, hla, L1, F1, pass_onTrace hr L1 F1 (fun _ h ↦ (hN c _ _ _ hk1 rfl rfl rfl L1 F1).2.serial hcont h) (hN c _ _ _ hk1 rfl rfl rfl L1 F1).1
+  refine ⟨j, hj, .inr ⟨c, hla, L1, F1, hw, pass_onTrace hr L1 F1 (fun _ h ↦ (hN c _ _ _ hk1 rfl rfl rfl L1 F1).2.serial hcont h) (hN c _ _ _ hk1 rfl rfl rfl L1 F1).1
     (fun P σ1 l lv tb d1 F' ↦ Prep.claimRuns_narrow (c := coldCtx c P σ1 l lv tb d1) hps F'.code F1.claimRoom F1.table (WalkMem.BareKit.short hk1.1) hk1.2 hf1.room) (fun σ1 pn ↦ Prep.claimRuns_narrow (c := c.rebase σ1 pn) hps F1.code F1.claimRoom F1.table (WalkMem.BareKit.short hk1.1) hk1.2 hf1.room) ?_ hs.1 hs.2 h⟩⟩
   intro h' Si hSi hsp
   rw [hla.rt] at hSi

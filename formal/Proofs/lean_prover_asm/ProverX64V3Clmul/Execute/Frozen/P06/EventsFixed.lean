@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Execute.Frozen.P06.CompletedEvents
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegJoin
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegPasses
 public import ProverX64V3Clmul.Execute.SegRun.Top.RunFits
+public import ProverAsm.Witness.SetupConditions
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.ClaimNarrow
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.ToLaunch
@@ -36,6 +37,8 @@ At the launch (`launch_facts`): `IN_TASK` is clear, and the environment lets the
 Here each environment that reads only `TOPOLOGY` will do. A pass after a setup of the pool in the same call has no `SegRunPre`; the second clause covers it too. The kit's `Held` is any.
 So neither of the two texts gives the other.
 
+**The ends with no pool**: the frozen text allows any stop entry inside a setup of the pool. This text names the ends (`NamedSetupStop`), and takes `SetupConditions` for it, only at a launch with no pool. No theorem gives `SetupConditions` for a process.
+
 **What it says more**: the launch comes with the pool's state (`PoolAt`), which gives the premises of the third clause (`launch_facts`).
 
 **At the prover's own calls** (`EventsAtProve.lean`, `SeedAtProve.lean`): `events_at_prove` shows all premises of each clause, at each pass.
@@ -55,7 +58,8 @@ open ProverAsm.Model.Trace (Emit)
 open LeanVM.Semantics (KeccakState)
 open ProverX64V3Clmul
 open ProverX64V3Clmul.Hints (GPowHdr)
-open ProverX64V3Clmul.DispKit (ColdStop)
+open ProverAsm.Runtime.Spawn (StartRefused)
+open ProverX64V3Clmul.DispKit (NamedSetupStop SetupConditions eventually_tied namedSetupStop_of setupStops_ends)
 open ProverX64V3Clmul.Execute
 open ProverX64V3Clmul.Execute.SegRun.Top
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy CallLib LaunchLib)
@@ -134,8 +138,9 @@ def P06EventsFixed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Ru
     ShortTexts c → EventsRoom c.plan →
     LaunchSeed c s t yp p n es bl own σ tb ob st → RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
     (∀ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off → Eventually (step1 Host.exe) (Joined s t yp p n es ob gs c) st) ∧
-    ∀ I line Sd, ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem libcStack workerStack tls off →
-      Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨
+    -- With no pool, under the conditions of the two setups: first the setup of the pool, or a stop inside it at an end with a name.
+    ∀ I line Sd kl, ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem libcStack workerStack tls off → SetupConditions rt tls off kl StartRefused st →
+      Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
         ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (Joined s t yp p n es ob gs (c.rebase σ1 pn)) warm) st)
 
 end
@@ -301,9 +306,9 @@ private theorem cold_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
     {p : Prediction Arg} {n : Nat} {es : List Emit} {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {ob : BitVec 64} {st : MachineState} {s' : WalkState GPow} {gs : List SegOut}
     (hrt : c.rt = rt) (htls : c.σ0.tls 0 = tls) (hp : Placed SegmentsRun.code c.k) (hps : Placed ExecuteRunClosure0.code kw) (hC : CallFacts c) (hE : ∃ W, c.E = ExecOnce.topoEnv W)
     (ht : ShortTexts c) (he : EventsRoom c.plan) (hS : LaunchSeed c s t yp p n es bl own σ tb ob st)
-    (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))) {I : Image} {line : BitVec 64 × Nat} {Sd : Nat}
-    (Q : ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem libcStack workerStack tls off) :
-    Eventually (step1 Host.exe) (fun warm ↦ ColdStop warm ∨
+    (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs))) {I : Image} {line : BitVec 64 × Nat} {Sd kl : Nat}
+    (Q : ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem libcStack workerStack tls off) (hU : SetupConditions rt tls off kl StartRefused st) :
+    Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
       ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (Joined s t yp p n es ob gs (c.rebase σ1 pn)) warm) st := by
   obtain ⟨C, held, hit, hW, hwr, hR, hroom⟩ := Q
   have hcl : ∀ (σ1 : RtState) (pn : List Region), Prep.ClaimRuns AllocationAbort (c.rebase σ1 pn) (Sd - SegRun.workerFrame) := fun σ1 pn ↦
@@ -322,10 +327,12 @@ private theorem cold_fixed (hRC : RuntimeContracts rt libcStack workerStack tls 
     · exact hwr q (.inr (.inl hq))
     · exact hwr q (.inr (.inr (.inl (by rw [scratchCell_obj C.cold.loader.scratch]; exact hq))))
     · exact hwr q (.inr (.inr (.inr hq)))
-  refine (Prep.launch_joined_cold_at Prep.allocAbort_ok hp L hcnt ((DispKit.setupStops_cold fun _ h ↦ h).poolIn hbud hdk hpool) (by omega) C held (S := Sd - SegRun.workerFrame) (by omega) r3 (by omega)
-    (hdr _ (by omega) r2) hR.1 hR.2 hit hsl.inTask hW hEl (fun P σ' l' d' h ↦ ?_) (topo_reads hE) hbx fun {σ1 pn _} _ _ _ ↦ hcl σ1 pn).mono fun warm h ↦ h.imp_right
+  -- the setup's stops, inside the run from this launch
+  have hstops := setupStops_ends (G := fun warm ↦ AllocationAbort warm ∨ NamedSetupStop c.rt (σ.tls 0) off kl StartRefused st warm) (s0 := st) hU.ends (fun _ h _ ↦ .inl h) fun _ h ↦ .inr (namedSetupStop_of h)
+  refine (eventually_tied (((Prep.launch_joined_cold_at Prep.allocAbort_ok hp L hcnt (hstops.poolIn hbud hdk hpool) (by omega) C held (S := Sd - SegRun.workerFrame) (by omega) r3 (by omega)
+    (hdr _ (by omega) r2) hR.1 hR.2 hit hsl.inTask hW hEl (fun P σ' l' d' h ↦ ?_) (topo_reads hE) hbx fun {σ1 pn _} _ _ _ ↦ hcl σ1 pn).mono fun warm h ↦ h.symm.imp_left
       fun ⟨σ1, pn, ⟨h1, h2, h3⟩, h4⟩ ↦ ⟨σ1, pn, ⟨⟨_, _, so⟩, h1, h2, h3⟩, h4.mono fun st' h ↦
-        h.elim (fun h ↦ .inl (.inl h)) fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)⟩
+        h.elim (fun h ↦ .inl (.inl h)) fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)⟩))).mono fun _ h ↦ h.symm
   rw [hE]
   exact h.env_ok _
 
@@ -336,8 +343,8 @@ theorem p06_eventsFixed : P06EventsFixed fns rt libcStack workerStack tls cell o
   intro hRC hF hdk
   refine ⟨fun K S k hS hk σ plan prog x es stop bl tb b m r ks hw hin entry hpre ↦ walkClause hRC hF.keccakPool hF.table hF.worker hdk K S k hS hk σ plan prog x es stop bl tb _ hw hin entry hpre,
     fun c s t v p n entry a1 a2 a3 a4 a5 a6 a7 a8 a9 ↦ launch_fixed hRC hF hdk a1 a2 a3 a4 a5 a6 a7 a8 a9,
-    fun c kw s t yp p n es bl own σ tb st ob s' gs a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ↦ ⟨fun P l W ↦ warm_fixed hRC hF a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 W, fun I line Sd Q ↦
-      cold_fixed hRC hF hdk a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 Q⟩⟩
+    fun c kw s t yp p n es bl own σ tb st ob s' gs a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ↦ ⟨fun P l W ↦ warm_fixed hRC hF a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 W, fun I line Sd kl Q hC ↦
+      cold_fixed hRC hF hdk a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 Q hC⟩⟩
 
 /-! ## The facts at the prover's own call -/
 

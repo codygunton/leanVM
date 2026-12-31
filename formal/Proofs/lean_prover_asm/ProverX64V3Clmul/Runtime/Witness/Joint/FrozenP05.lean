@@ -16,8 +16,9 @@ import ProverAsm.Heavy
 - **`sizes_hold`**: the bounds of the clause on the build hold together, with `S` the least stack of the library;
 - **`build_state`**: one state has the frozen `BuildPre`, so `BuildPreHeld` too, with the pool's placement and `TausFit`. `TausFit` says something: `bareLayout_shape` has a layout without it.
 
-**Not shown**: a state with `Entry` for a call of a fill with a pool. And one host with all premises at once: the host of `code_all` has no proof of `RuntimeContracts`, the other one has stand-ins in place of three functions
-of `RuntimeBodies`, and the labels of `build_state` have no code.
+**All premises together**, at one state of one host, with one thread: `fill_together` (`FixedTogether.lean`) for the clause on the fills, `build_together` (`BuildPool.lean`) for the clause on the build. With a pool of two threads: `fill_two` (`FillTwo.lean`), the clause on the fills.
+
+**Not shown**: the premises of the clause on a build with no pool, and those of the clause on the build with two threads or more.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
