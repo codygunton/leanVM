@@ -61,7 +61,7 @@ def hdrOf (s : Stop) (a : BitVec 64) : VecHdr := ⟨BitVec.ofNat 64 (wordVal s a
 def lenOf (s : Stop) (a : BitVec 64) : Nat := wordVal s (a + 16#64) 8
 
 /-- The `n` bytes from `p`. -/
-def bytesFrom (s : Stop) (p : BitVec 64) (n : Nat) : List UInt8 :=
+def bytesRead (s : Stop) (p : BitVec 64) (n : Nat) : List UInt8 :=
   (List.range n).map fun i ↦ UInt8.ofNat (wordVal s (p + BitVec.ofNat 64 i) 1)
 
 /-- A `Vec`'s length the check reads at most: beyond, the memory is not a `ProverState`'s. -/
@@ -70,7 +70,7 @@ def vecLenBound : Nat := 2 ^ 28
 /-- The `Vec<u8>` at `a`: its header and bytes, none when its length is beyond `vecLenBound` or its capacity. -/
 def bytesVecOf (s : Stop) (a : BitVec 64) : Option (VecHdr × List UInt8) :=
   let h := hdrOf s a; let n := lenOf s a
-  if n ≤ h.cap.toNat ∧ n ≤ vecLenBound then some (h, bytesFrom s h.ptr n) else none
+  if n ≤ h.cap.toNat ∧ n ≤ vecLenBound then some (h, bytesRead s h.ptr n) else none
 
 /-- **The ghosts of the `ProverState` at `a`**: the proof, the openings, the heap's headers. -/
 structure PsView where
