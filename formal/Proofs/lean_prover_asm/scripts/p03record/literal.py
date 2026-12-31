@@ -113,10 +113,10 @@ def prover_module(n, img, entry, ns='ProverAsm.P03.Recorded', name='recording', 
     c = prover_names(n, img, entry)
     end = '' if controls else f'''
 /-- **The recorded process has loaded the file**: `hs` is the premise that the process was as the recording says. -/
-theorem loaded {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) {{lib : List (FlatSec Instr ConstExpr)}}
-    (hX : (layOf Wave.L.fs Wave.L.ts).structuralOkExt (specOf Wave.L.fs Wave.L.ts) (Wave.L.Xs ++ lib) = true) {{run : EntryRun}} (hs : Shows {name} f run) :
-    P03C .{entry} f Wave.L.fs Wave.L.ts Wave.L.Xs lib hX run {c["site"]} {c["below"]} {c["size"]} {c["top"]} :=
-  Cert.loaded h hp hX {name}_ok hs
+theorem loaded {{bs : ByteArray}} (hb : bs = img S.C.t S.C.n) {{lib : List (FlatSec Instr ConstExpr)}}
+    (hX : (layOf Wave.L.fs Wave.L.ts).structuralOkExt (specOf Wave.L.fs Wave.L.ts) (Wave.L.Xs ++ lib) = true) {{run : EntryRun}} (hs : Shows {name} Cert.file run) :
+    NativeRustc.Binary.Elf64.parse bs = .ok Cert.file ∧ P03C .{entry} Cert.file Wave.L.fs Wave.L.ts Wave.L.Xs lib hX run {c["site"]} {c["below"]} {c["size"]} {c["top"]} :=
+  Cert.loaded hb hX {name}_ok hs
 
 #guard_axioms loaded
 '''

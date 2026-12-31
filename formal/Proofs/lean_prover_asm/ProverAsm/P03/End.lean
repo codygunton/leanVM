@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.P03.Loaded
+import all ProverAsm.Runtime.X64.LayoutShards
 import ProverAsm.Heavy
 
 /-!
@@ -146,6 +147,40 @@ private theorem cells_in {ls : List (Label × Nat)} {I : Image} (hI : I.locals =
   obtain rfl := Option.some.inj e
   exact h2
 
+/-! ## The code's bytes -/
+
+/-- The bytes of a range that is executable and not writable, in the process. -/
+private theorem code_bytes (h : FileTab f C) (hp : f.phdrs = ph) (hR : relocsK (loadPh ph) C = true) (hs : Shows r f run) (hw : wordsOk C ph S r = true)
+    {va n : Nat} (hx : f.isExecNonWritable va n = true) {bs : ByteArray} (hb : f.vaddrToSlice va n = some bs) {i : Nat} {b : UInt8}
+    (hi : bs.data.toList[i]? = some b) : run.initial.byteAt (run.image.base + va + i) = some b := by
+  have hR' : relocsK f.loadSegments C = true := by subst hp; exact hR
+  unfold File.isExecNonWritable File.vaddrFlags at hx
+  unfold File.vaddrToSlice at hb
+  cases hf : f.findLoadSegment va n with
+  | none => rw [hf] at hx; cases hx
+  | some p =>
+    rw [hf] at hx hb
+    simp only [Option.map_some, Bool.and_eq_true, beq_iff_eq] at hx
+    unfold File.findLoadSegment at hf
+    have hin := List.find?_some hf
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hin
+    obtain ⟨⟨i1, i2⟩, i3⟩ := hin
+    have hpm := List.mem_of_find?_eq_some hf
+    dsimp only at hb
+    unfold sliceBytes at hb
+    rw [ite_eq_left i3] at hb
+    obtain rfl := Option.some.inj hb
+    rw [Array.getElem?_toList, ByteArray.data_extract, Array.getElem?_extract] at hi
+    split at hi
+    · have hro := List.all_eq_true.mp (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp (relocsK_ok h hR')).1).2 p hpm
+      rw [hx.2, bne_self_eq_false, Bool.false_or, Bool.and_eq_true, Bool.not_eq_true'] at hro
+      have := (file_byte hs hpm (o := va - p.pVaddr + i) (by omega) (seg_bounds h hR' hpm).1
+        (word_none h hp hw (.inl ⟨p, hpm, hx.2, by omega, by omega⟩) (free_byte h hro.1 (by omega)) (dyn_byte h hro.2 (by omega)))
+        (by rw [← Nat.add_assoc]; exact hi)).1
+      rw [hs.place.1, Nat.add_assoc]
+      rwa [show p.pVaddr + (va - p.pVaddr + i) = va + i by omega] at this
+    · cases hi
+
 /-! ## The end -/
 
 variable {fs : List FnAt} {ts : List TabAt} {X lib : List (FlatSec Instr ConstExpr)}
@@ -188,6 +223,20 @@ theorem loaded_of_recording {e : Entry} {a site : Nat} (c : FileCert f C ph lk f
         simp only [Bool.and_eq_true, decide_eq_true_eq] at hin
         have := fixed_seg c.tab hp c.relocs hs h.maps h.words (List.mem_of_find?_eq_some hf) hx.2 hin.1.1 hin.1.2
         rwa [hx.1] at this
+    pairs := fun s hm hc l hl j hj ↦ by
+      have hsc := c.code s hm hc
+      have hraw : s ∈ (layOf fs ts).rawSectionsExt (specOf fs ts) (X ++ lib) := by
+        rw [raw_eq, ← List.append_assoc (ts.map tabSec), ← List.append_assoc]
+        exact List.mem_append_left _ hm
+      obtain ⟨-, -, bs, -, hbs, -⟩ := id hsc
+      obtain ⟨k0, hinf, h7, h5, hadr0, hby⟩ := hsc.pair_site hX hraw hl hj
+      refine ⟨fun i hi ↦ ?_, ?_⟩
+      · have h12 := congrArg (·[i]?) (hby bs hbs)
+        rw [List.getElem?_eq_getElem hi, Array.getElem?_toList, ByteArray.data_extract, Array.getElem?_extract] at h12
+        split at h12
+        · exact code_bytes c.tab hp c.relocs hs h.words hsc.1 hbs (by rw [Array.getElem?_toList]; exact h12)
+        · cases h12
+      · exact ⟨k0, hadr0, fun htls hplt _ hpre hself _ hmov _ cont ↦ TlsPair.relaxed_refines htls hplt hinf h7 h5 hpre hself hmov cont⟩
     tables := fun t ht ↦ by
       obtain ⟨p, hpm, hk⟩ := List.any_eq_true.mp (List.all_eq_true.mp c.tables t ht)
       simp only [Bool.and_eq_true, beq_iff_eq, Nat.ble_eq] at hk

@@ -1,12 +1,13 @@
 import ProverAsm.P03.Cert
 import ProverAsm.P03.Model
 import ProverAsm.P03.Stub
+import ProverAsm.Runtime.X64.Spawn.TlsLdImage
 
 /-!
 # The linked test file for the route through `__tls_get_addr`, at the entry of a first call
 
-The structure `TlsLdFacts` of `ProverAsm/Runtime/X64/Spawn/TlsLdImage.lean` names what a loaded instance must supply for one worker. `tlsLd_entry` has the
-same facts, in its order, **for the calling thread (worker 0) at the entry**, from `P03C`, the certificate and premises on the model's state alone.
+The structure `TlsLdFacts` of `ProverAsm/Runtime/X64/Spawn/TlsLdImage.lean` names what a loaded instance must supply for one worker. `tlsLd_entry` proves
+it **for the calling thread (worker 0) at the entry**, from `P03C`, the certificate and premises on the model's state alone.
 
 - `module`, `moduleWord`: **of the file's header, and not of a thread-local module.** The linker removed each `tls_index`, and the layout puts their labels
   at the address 0, so the word there is the ELF magic. The number of the module that the loader gives is in no `tls_index` of this file.
@@ -39,10 +40,9 @@ theorem first_cells : (proveImageAll.locals.all fun s ↦ (cellWordK S.C S.ph lk
   decide +kernel
 
 /-- **The file's first values are those that a first call asks.** The thread's block has 160 bytes. -/
-theorem first_ok {f : File} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
-    ProverAsm.Runtime.X64.firstOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) 160 proveImageAll = true := by
+theorem first_ok : ProverAsm.Runtime.X64.firstOk file (layoutAddr (specOf fs ts) (layOf fs ts) Xs) 160 proveImageAll = true := by
   rw [show layoutAddr (specOf fs ts) (layOf fs ts) Xs = adrOf lk from funext _root_.Cert.address]
-  exact firstOk_of_fast h hp first_values first_statics first_cells
+  exact firstOk_of_fast file_tab file_phdrs first_values first_statics first_cells
 
 /-- The slots of two imports are apart, by their addresses. -/
 noncomputable def slotPair (l l' : Kraken.Label) : Bool :=
@@ -69,38 +69,32 @@ theorem plt {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structura
     (List.mem_append_right ((layOf fs ts).rawSections (specOf fs ts)) (List.mem_append_left lib hs))
   exact pltJmp_of_placed (k := k) hP
 
-/-- **What the route through `__tls_get_addr` takes, for the calling thread at the entry `m`.** Premises beside `P03C`: the model's library is at the bound
+/-- **`TlsLdFacts` for the calling thread at the entry `m`.** `module` and `moduleWord` are of the ELF magic. Premises beside `P03C`: the model's library is at the bound
 addresses (`LibAt`), the model's memory is the process's (`ModelOf`, and no address more than it has mapped), and, of the runtime's state `σ`, where it has
 the thread's block, that it owns none of the image's slots and cells and has no live block over a slot. -/
-theorem tlsLd_entry {f : File} (hf : FileTab f S.C) (hp : f.phdrs = S.ph) {bs : ByteArray} (hb : NativeRustc.Binary.Elf64.parse bs = .ok f)
-    {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) {e : Entry} {run : EntryRun}
-    {site size top S' : Nat} (h : P03C e f fs ts Xs lib hX run site 160 size top) {m : MachineData} {σ : RtState} :
+theorem tlsLd_entry {lib : List (FlatSec Instr ConstExpr)} (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) {e : Entry} {run : EntryRun}
+    {site size top S' : Nat} (h : P03C e file fs ts Xs lib hX run site 160 size top) {m : MachineData} {σ : RtState} :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
     let tb := run.fsBase - BitVec.ofNat 64 run.image.base
-    LibAt run → ModelOf f (staticsAt (layoutAddr (specOf fs ts) (layOf fs ts) Xs) proveImageAll)
+    LibAt run → ModelOf file (staticsAt (layoutAddr (specOf fs ts) (layOf fs ts) Xs) proveImageAll)
         (cellsIn (layoutAddr (specOf fs ts) (layOf fs ts) Xs) 160 proveImageAll) (loaderNames.map gotAddr) (BitVec.ofNat 64 run.image.base)
         (run.fsBase - BitVec.ofNat 64 160) run.fsBase run.initial.state.data.dmem m.dmem →
       (∀ q, (m.dmem.get? q).isSome → ∃ v ∈ run.initial.maps, v.contains (q + BitVec.ofNat 64 run.image.base).toNat) →
       top + S' ≤ (rspOf m).toNat → (rspOf m).toNat + 8 ≤ 2 ^ 64 → 160 ≤ size →
       σ.tls 0 = tb → (∀ l ∈ runtimeSyms, ∀ i < 8, ¬ σ.own (gotAddr l + BitVec.ofNat 64 i)) → (∀ b ∈ σ.live, GotApart b.1 b.2) →
       (∀ off, ScratchDtpoff off → ∀ q, InRange (scratchCell tb off) scratchCellBytes q → ¬ σ.own q) →
-      ∃ off, ScratchDtpoff off ∧
-        0 < elfWord ∧ (∀ l ∈ proveImageAll.tls, ProverAsm.Runtime.WordAt m.dmem (addrOf l) 8 elfWord) ∧
-        σ.tls 0 ≠ 0 ∧ GotSlots σ m.dmem ∧ PltJmp "__tls_get_addr" ∧ OnceErrnoSlot S' m ∧
-        (∃ line, ScratchAt m.dmem (scratchCell (σ.tls 0) off) line ∧ (0 < line.2 → lineBlock line ∈ σ.live) ∧
-          ∀ q, InScratch (scratchCell (σ.tls 0) off) line q → ¬ σ.own q) ∧
-        HoleUnmapped m.dmem := by
+      ∃ off, ScratchDtpoff off ∧ TlsLdFacts proveImageAll σ 0 off elfWord S' m := by
   let : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) hX
   intro tb N M hm h1 h2 hsz ht ho hl hsc
   have hadr' := own_host hX
   have hadr : ∀ l a, lk (labelKey l) = some a → addrOf l = BitVec.ofNat 64 a := fun l a h ↦
     addr_ofNat hadr' ((_root_.Cert.address l).trans h)
-  obtain ⟨hL, -, hB, htb, hne, -, -⟩ := loaded_model hb h N M
+  obtain ⟨hL, -, hB, htb, hne, -, -⟩ := loaded_model (parse_file rfl) h N M
   obtain ⟨off, o1, o2⟩ := scratch_at
   have o1' : layoutAddr (specOf fs ts) (layOf fs ts) Xs scratchDtpoffLabel = some off := (_root_.Cert.address _).trans o1
   have hoff : ScratchDtpoff off := (hadr _ _ o1).symm
   refine ⟨off, hoff, by decide, fun l hl' ↦ ?_, ht ▸ hne, gotSlots_of_loaded h N M ho hl ?_, plt hX, errnoSlot_of_loaded h N M h1 h2, ?_, hole_of_loaded h hm⟩
-  · have := wordAt_bytes (bytesAt_of_file (hL f hb) (partAt_eq hf header_ok))
+  · have := wordAt_bytes (bytesAt_of_file (hL file (parse_file rfl)) (partAt_eq file_tab header_ok))
     rw [hadr l 0 (beq_iff_eq.mp (List.all_eq_true.mp index_zero l hl'))]
     exact this
   · refine slots_apart.imp fun {l l'} h ↦ ?_
@@ -115,7 +109,7 @@ theorem tlsLd_entry {f : File} (hf : FileTab f S.C) (hp : f.phdrs = S.ph) {bs : 
       omega
     · cases h
   · rw [ht]
-    refine ⟨scratchEmpty, scratch_of_loaded h (first_ok hf hp) o1' M ?_, fun h ↦ absurd h (by decide), fun q hq ↦ ?_⟩
+    refine ⟨scratchEmpty, scratch_of_loaded h first_ok o1' M ?_, fun h ↦ absurd h (by decide), fun q hq ↦ ?_⟩
     · have hv : tlsOff (layoutAddr (specOf fs ts) (layOf fs ts) Xs) 160 scratchDtpoffLabel = some ((off + 160) % 2 ^ 64) := by
         unfold tlsOff
         rw [o1']

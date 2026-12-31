@@ -1,14 +1,13 @@
-import ProverAsm.P02Cert.Closed
-import ProverAsm.P02Cert.CodeAll
+import ProverAsm.P02Cert.End
 import ProverAsm.Runtime.X64.StructGap
 import ProverAsm.P03.End
 
 /-!
 # The linked test file in a process, from its certificate
 
-`fileCert`: the certificate `ProverAsm.P02Cert` gives `FileCert`. `loaded`: **the text of P.03 for the linked test file**, from three named groups of
-premises: that the parsed file has the numbers of the certificate (`FileTab`, the parser's part), the tests of a recording (`RecOk`, by evaluation) and
-that the process was as the recording says (`Shows`). There is no recording of this file: these theorems hold for each that passes the tests.
+`file` is the parser's result for the bytes of the certificate's tree. `parse_file`: a file with these bytes (`hb`, the certificate's one premise) parses to
+it. `loaded`: **the text of P.03 for the linked test file**, from `hb`, the tests of a recording (`RecOk`, by evaluation) and the premise that the process
+was as the recording says (`Shows`). There is no recording of this file: the theorem holds for each that passes the tests.
 -/
 
 set_option maxRecDepth 100000
@@ -39,16 +38,27 @@ theorem entry_ok : ∀ e : Entry, lk (labelKey e.label) = some (entryAt e)
   | .prove => by decide +kernel
   | .execute => by decide +kernel
 
-/-- **The certificate of the linked test file**, for a parsed file that has its numbers. -/
-theorem fileCert {f : File} (h : FileTab f S.C) (hp : f.phdrs = S.ph) : FileCert f S.C S.ph lk fs ts Xs where
-  tab := h
-  phdrs := hp
+/-- **The linked test file**, as the parser gives it for the bytes of the tree. -/
+noncomputable def file : File := Classical.choose S.whole
+
+theorem file_tab : FileTab file S.C := (Classical.choose_spec S.whole).2.1.toFileTab
+
+theorem file_phdrs : file.phdrs = S.ph := (Classical.choose_spec S.whole).2.2.1.trans S.ph_eq.symm
+
+/-- The bytes of the tree parse to `file`. -/
+theorem parse_file {bs : ByteArray} (hb : bs = img S.C.t S.C.n) : NativeRustc.Binary.Elf64.parse bs = .ok file :=
+  hb ▸ (Classical.choose_spec S.whole).1
+
+/-- **The certificate of the linked test file.** -/
+theorem fileCert : FileCert file S.C S.ph lk fs ts Xs where
+  tab := file_tab
+  phdrs := file_phdrs
   relocs := S.relocs_ok
   address := _root_.Cert.address
-  code := Code.code_all h _root_.Cert.address
+  code := Code.code_all file_tab _root_.Cert.address
   cut := _root_.Cert.cut
-  prove := (_root_.Cert.file h hp).1
-  exec := (_root_.Cert.file h hp).2.1
+  prove := (_root_.Cert.file file_tab file_phdrs).1
+  exec := (_root_.Cert.file file_tab file_phdrs).2.1
   held := by rw [List.all_append, held_prove, held_exec]; rfl
   tables := tables_ok
   aligned := aligned_ok
@@ -58,13 +68,15 @@ theorem layout_lib {S' A' : KTree} {lib : List (FlatSec Instr ConstExpr)} {lo hi
     (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true :=
   structural_gap _root_.Cert.whole.1 _root_.Cert.whole.2 h
 
-/-- **A recorded process has loaded the linked test file.** -/
-theorem loaded {f : File} (h : FileTab f S.C) (hp : f.phdrs = S.ph) {lib : List (FlatSec Instr ConstExpr)}
+/-- **A recorded process has loaded the linked test file.** `hb`: the bytes `bs` are those of the certificate's tree. `hr`: the tests of the recording, by
+evaluation. `hs`: the process was as the recording says. -/
+theorem loaded {bs : ByteArray} (hb : bs = img S.C.t S.C.n) {lib : List (FlatSec Instr ConstExpr)}
     (hX : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true) {e : Entry} {r : Rec} {run : EntryRun} {site size top : Nat}
-    (hr : RecOk S.C S.ph lk proveImageAll loaderNames r (entryAt e) site size top) (hs : Shows r f run) :
-    P03C e f fs ts Xs lib hX run site r.below size top :=
-  loaded_of_recording (fileCert h hp) hX (entry_ok e) hr hs
+    (hr : RecOk S.C S.ph lk proveImageAll loaderNames r (entryAt e) site size top) (hs : Shows r file run) :
+    NativeRustc.Binary.Elf64.parse bs = .ok file ∧ P03C e file fs ts Xs lib hX run site r.below size top :=
+  ⟨parse_file hb, loaded_of_recording fileCert hX (entry_ok e) hr hs⟩
 
+#guard_axioms parse_file
 #guard_axioms fileCert
 #guard_axioms layout_lib
 #guard_axioms loaded

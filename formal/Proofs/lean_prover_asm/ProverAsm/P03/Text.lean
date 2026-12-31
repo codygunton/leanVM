@@ -5,6 +5,7 @@ public import ProverAsm.Runtime.X64.LayoutShards
 public import ProverAsm.Runtime.X64.LoadedStops
 public import ProverAsm.P02CertSrc.CodeMain
 public import ProverAsm.P02CertSrc.HasCode
+public import ProverAsm.P02CertSrc.PairRefines
 import ProverAsm.Heavy
 
 /-!
@@ -181,6 +182,21 @@ structure P03C (e : Entry) (f : File) (fs : List FnAt) (ts : List TabAt) (X lib 
   /-- **Code**: each section with code is the pinned program in the file, and the process has it from the file, executable and not writable. -/
   code : ∀ s ∈ fs.map fnSec ++ (ts.map tabSec ++ X), P02CertSrc.hasCode s = true →
     SecCode f (layoutAddr (specOf fs ts) (layOf fs ts) X) s ∧ FixedMapping run.initial run.image s.vaddr s.byteLen true
+  /-- **The thread-local pairs.** Where the pinned program has `leaq l(%rip), %rdi; callq __tls_get_addr@PLT`, the process has the linker's 12 bytes, and what
+  the code behind the pair reaches from each state that the contract of `__tls_get_addr` gives, it reaches from the model's pair and from the state after
+  the 12 bytes. **The premises are in the clause**, for each state `m` of the model: the contract (`TlsGetAddrSpec`), the stub (`PltJmp`), what the pair
+  asks (`PairPre`), the word at the thread pointer, and that the machine's step at the 12 bytes is `MovFs0`, a reading of the instruction. -/
+  pairs : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX
+    let tp := run.fsBase - BitVec.ofNat 64 run.image.base
+    ∀ s ∈ fs.map fnSec ++ (ts.map tabSec ++ X), P02CertSrc.hasCode s = true → ∀ l : Label, l.endsWith "@TLSLD" = true → ∀ j,
+      s.prog[j]? = (accessPair l)[0]? →
+      (∀ i (h : i < relaxedBytes.length), run.initial.byteAt (run.image.base + s.vaddr + (secOffset s j + i)) = some relaxedBytes[i]) ∧
+      ∃ n, Host.addrOf n = Int64.ofNat (s.vaddr + secOffset s j) ∧
+        ∀ {rt : Runtime} {S : Nat} {σ : RtState}, TlsGetAddrSpec rt S tp → PltJmp "__tls_get_addr" →
+          ∀ {m : MachineData}, TlsPair.PairPre rt S σ l m → ProverAsm.Runtime.WordAt m.dmem tp 8 tp.toNat →
+          ∀ {s' : MachineState}, TlsPair.MovFs0 tp ⟨m, Host.addrOf n⟩ s' → ∀ {Q : MachineState → Prop},
+          (∀ m', TlsPair.PairPost rt S σ tp m m' → Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (n + 2)⟩) →
+          Eventually (step1 Host.exe) Q ⟨m, Host.addrOf n⟩ ∧ Eventually (step1 Host.exe) Q s'
   /-- **Read-only tables**: each table of the layout is mapped from the file, not writable and not executable, with its bytes. -/
   tables : ∀ t ∈ ts, FixedMapping run.initial run.image t.2 t.1.2.length false ∧
     BytesAt run.initial.state.data.dmem (BitVec.ofNat 64 (run.image.base + t.2)) t.1.2
