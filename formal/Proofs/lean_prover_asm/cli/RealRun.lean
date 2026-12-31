@@ -45,6 +45,20 @@ def main (args : List String) : IO UInt32 := do
           IO.println line
           if (line.splitOn "\t")[3]? == some "FAILS" then failed := true
       return if failed then 1 else 0
+  | "--stage" :: dir :: _ =>
+    let t0 ← IO.monoMsNow
+    let L ← load dir
+    let say := fun (w : String) ↦ do IO.println s!"{(← IO.monoMsNow) - t0} ms {w}"
+    say "loaded"
+    say s!"fns {L.rcd.fns.length}"
+    say s!"extra {L.rcd.extra.length}"
+    say s!"labelTab {L.rcd.labelTab.length}"
+    say s!"structuralOkExt {L.rcd.layout.structuralOkExt L.rcd.spec L.rcd.extra}"
+    match L.rcd.stops[0]? with
+    | none => return 2
+    | some s => do
+      say s!"codeB {(codeB L.rcd s).length}"
+      return 0
   | "--code" :: dir :: _ =>
     let L ← load dir
     match L.rcd.stops[0]? with
