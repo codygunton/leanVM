@@ -31,7 +31,7 @@ import ProverAsm.Heavy
 - the call: `LegalCall`, a valid input, a rate from 1 to 4, a statement whose executor halts; for the events `eventsFit`, an approved limit;
 - only for a process with no pool, in `seed_at_prove`: `SetupConditions` at Prove's entry.
 
-No theorem gives `SetupConditions` for a process.
+It speaks of the setups that the runs from there call. No theorem gives it for a process.
 -/
 
 namespace Frozen.P06
@@ -50,7 +50,7 @@ open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel)
 open ProverAsm.Statement.TranscriptTier (InRegions)
 open ProverX64V3Clmul
-open ProverX64V3Clmul.DispKit (Later NamedSetupStop Runs SetupConditions SetupSystem Trace later_of_eventually)
+open ProverX64V3Clmul.DispKit (Later NamedSetupStop Runs SetupConditions Trace later_of_eventually)
 open ProverX64V3Clmul.Execute
 open ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.Hints (GPowHdr)
@@ -113,16 +113,6 @@ theorem OnceMeets.goes {x : Input} {p : ProverAsm.Model.Shim.Program} {c : ExecO
   exact (g x p c seg k ke ks pool w kl h1 h2 h3 a1 a2 a3 h4 h5 h6.1 h6.2 h7 h8 h9 h10).mono fun _ h ↦ h.imp_right (.imp_right fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩)
 
 /-! ## The premises hold -/
-
-/-- **The conditions on the system hold from each later state of the run.** -/
-theorem setupSystem_later {s0 s1 : MachineState} (h : SetupSystem s0) (hr : Runs Host.exe s0 s1) : SetupSystem s1 where
-  processors st T h1 := h.processors st T (hr.trans h1)
-  ids st h1 := h.ids st (hr.trans h1)
-  attrs e st := by
-    obtain ⟨a, b, c⟩ := h.attrs e st
-    exact ⟨fun ⟨m, h1, h2⟩ ↦ a ⟨m, hr.trans h1, h2⟩, fun ⟨m, h1, h2⟩ ↦ b ⟨m, hr.trans h1, h2⟩, fun ⟨m, h1, h2⟩ ↦ c ⟨m, hr.trans h1, h2⟩⟩
-  memory st h1 := h.memory st (hr.trans h1)
-  cpus st h1 := h.cpus st (hr.trans h1)
 
 /-- **`SeedLinked` for the pinned prover.** -/
 theorem seedLinked_of (hl : ListPlaced) (hm : MorePlaced) (hT0 : addrOf gPowTablesLabel ≠ 0) : SeedLinked pinnedFns :=
@@ -199,7 +189,7 @@ theorem seed_at_prove (Block : Type)
   obtain ⟨a1, a2, a3, a4, ⟨pool, a5⟩, a6⟩ := seedCall_facts A hv hser
   obtain rfl : σ0.tls 0 = tb := a5.tls
   exact ⟨n, .inl ⟨p, ⟨b.rt, S + segRunFrame, σ0, p.decoded.witness.map Prod.fst, p.decoded.mainFrame, (r n).data⟩, seg, _, rfl, rfl, rfl, hroom _ rfl, ⟨k, ke, ks, hpc.trans (hpl.label (j := 0) rfl), hpl, hke, hks⟩, a1, a2, ⟨rfl, a3⟩, rfl,
-    ⟨pool, a5⟩, a4, fun hu ↦ ⟨setupSystem_later (hC (a6 hu)).system (h0 ▸ hr.runs (Nat.zero_le n)), (hC (a6 hu)).parts⟩⟩⟩
+    ⟨pool, a5⟩, a4, fun hu ↦ ⟨(hC (a6 hu)).system.later (h0 ▸ hr.runs (Nat.zero_le n)), (hC (a6 hu)).parts⟩⟩⟩
 
 /-- **Each clause of `P06EventsFixed` applies in each execution of the prover from its entry**, from a call of `execute_once` with segments on, at each pass; or in the place of this call stands a `BeforeOnce`. A call without segments has one walk only: there the first clause applies. -/
 theorem events_at_prove (Block : Type)
@@ -230,7 +220,6 @@ end Frozen.P06
 
 #guard_axioms Frozen.P06.StartMeets.goes
 #guard_axioms Frozen.P06.OnceMeets.goes
-#guard_axioms Frozen.P06.setupSystem_later
 #guard_axioms Frozen.P06.start_at_prove
 #guard_axioms Frozen.P06.own_at_prove
 #guard_axioms Frozen.P06.seed_at_prove

@@ -162,7 +162,7 @@ theorem FirstStop.system {W : BitVec 64 → Prop} {s0 : MachineState} (h : First
     (h.place st hr).elim (fun hn ↦ hn ⟨l, by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
       rcases hl with rfl | rfl | rfl <;> simp [endLabels], e⟩) fun hn ↦ halt_off hE l hl (hn.1.symm.trans e)
-  refine ⟨⟨fun st T hr ht ↦ Nat.lt_trans (few st T hr ht) (by decide), fun st hr ht ↦ ?_, fun e st ↦ ⟨?_, ?_, ?_⟩, fun st hr ↦ no_big fun p hp ↦ low p ?_, fun st hr c hc hat hb ↦ ?_⟩, few⟩
+  refine ⟨.of_runs (fun st T hr ht ↦ Nat.lt_trans (few st T hr ht) (by decide)) (fun st hr ht ↦ ?_) (fun e st ↦ ⟨?_, ?_, ?_⟩) (fun st hr ↦ no_big fun p hp ↦ low p ?_) (fun st hr c hc hat hb ↦ ?_), few⟩
   · have := (tc.of_agree fun i hi ↦ h.same st hr _ (wc i hi)).2.symm.trans ht.2
     omega
   · exact fun ⟨c, hr, hg⟩ ↦ off _ (by simp) c hr hg.1
@@ -449,7 +449,7 @@ theorem topology_start (B : Nat) : ∃ (σ : RtState) (m : MachineData), ColdTop
 theorem topology_premises_stops_early : ∃ (σ : RtState) (m : MachineData), TopologyPremises (againE (wrt 64)) (emptyMount (wrt 64)) 0x4000 0x2000 tbP bumpW σ m ∧
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 1#64) ⟨m, Kraken.label! topologyInitLabel⟩ :=
   let ⟨σ, m, hc, hs, hf, hr⟩ := topology_start 64
-  ⟨σ, m, ⟨StopLib.setupCodeS, setupLibcS 64 0x2000, by decide, topology_ne, hf, hs.memory, hs.cpus, hc⟩, hr⟩
+  ⟨σ, m, ⟨StopLib.setupCodeS, setupLibcS 64 0x2000, by decide, topology_ne, hf, (hs.topology m (.refl _)).memory, (hs.topology m (.refl _)).cpus, hc⟩, hr⟩
 
 end
 
