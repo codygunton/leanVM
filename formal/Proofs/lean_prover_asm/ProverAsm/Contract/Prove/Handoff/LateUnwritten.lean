@@ -94,8 +94,8 @@ theorem execution_unwritten {Bs : HeapBlock → Prop} (K : RunCode cd) (B : Prov
       · exact .inr hg
     · exact .inl (List.mem_append_right _ hg)
 
-/-- **From `cpu::prove`'s entry `m` to its return with unconstrained reads**, for the run `e` that `execute_once` gives (`hone`), if it has one. -/
-theorem publish_unwritten (K : RunCode cd) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+/-- **`publish_unwritten` with `TOPOLOGY` detected at the return.** -/
+theorem publish_unwritten_topoed (K : RunCode cd) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
@@ -103,7 +103,7 @@ theorem publish_unwritten (K : RunCode cd) (B : ProveLibrary b.rt b.S Sw So tb (
     (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
     (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hu : e.unconstrainedReads ≠ []) :
-    Eventually (step1 Host.exe) (fun st ↦ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨ Stp st)
+    Eventually (step1 Host.exe) (fun st ↦ CpuLateReturn (publishVocab tb off σ m m.dmem).topoed b.rt b.S σ (Hm m.dmem) x program e ks m st ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   have hsh := A.shared
   have b1 := B.build
@@ -118,7 +118,7 @@ theorem publish_unwritten (K : RunCode cd) (B : ProveLibrary b.rt b.S Sw So tb (
     obtain ⟨g1, wbl, g2, g3⟩ := h.inputs
     exact ⟨g1, wbl, g2, g3⟩
   have hblive : ∀ c ∈ bl, c ∈ σ.live := hpre.2.2.2.1
-  refine Eventually.bind (cpu_prove_shared_mid_or (G := LateResult (lateCallees e ks) x program e ks) (Z := callMine b.S m) (Stp := Stp) (XR := pagedRepr Block) (XR' := pageRepr Block) (V := publishVocab tb off σ m m.dmem) (C := lateCallees e ks)
+  refine Eventually.bind (cpu_prove_shared_mid_at (G := LateResult (lateCallees e ks) x program e ks) (Z := callMine b.S m) (Stp := Stp) (XR := pagedRepr Block) (XR' := pageRepr Block) (V := publishVocab tb off σ m m.dmem) (C := lateCallees e ks)
     (Stp' := fun _ _ _ _ ↦ False)
     hp h.rate hpre ⟨tabled_start h.shared.1, h.shared.2⟩ hin hsh.hole (fun q hq ↦ hsh.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr) (fun _ ↦ rfl)
     (fun ⟨P, hP⟩ ↦ ⟨P, hP⟩) (fun _ _ _ _ _ hl ↦ hl) (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw (lateCallees_runs e ks x) hone hSo)
@@ -155,6 +155,19 @@ theorem publish_unwritten (K : RunCode cd) (B : ProveLibrary b.rt b.S Sw So tb (
   · rcases hst with hst | ⟨_, _, _, -, -, hst⟩
     · exact .done _ (.inr hst)
     · exact hst.mono fun _ h ↦ .inl (h.resolve_right id)
+
+/-- **From `cpu::prove`'s entry `m` to its return with unconstrained reads**, for the run `e` that `execute_once` gives (`hone`), if it has one. -/
+theorem publish_unwritten (K : RunCode cd) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
+    {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
+    {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
+    (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
+    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) b.rt Sp x
+      (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
+    (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hu : e.unconstrainedReads ≠ []) :
+    Eventually (step1 Host.exe) (fun st ↦ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨ Stp st)
+      ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ :=
+  (publish_unwritten_topoed K B hp hpw A h hone hmc hSo hu).mono fun _ ↦ Or.imp_left fun ⟨a, b, c, d⟩ ↦ ⟨a, b, c.weaken And.left, d⟩
 
 end
 

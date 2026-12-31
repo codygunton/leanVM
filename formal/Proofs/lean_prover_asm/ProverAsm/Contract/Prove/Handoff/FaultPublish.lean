@@ -155,14 +155,15 @@ theorem fault_bytes {Block : Type} (e : ExecError) (prog : LeanIsaProgram) (inpu
 
 variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {tb : BitVec 64} {off Sp k k' : Nat} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
 
-/-- **From `cpu::prove`'s entry `m` to its return with the fault.** -/
-theorem publish_fault (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
+/-- **`publish_fault` with a fact `Q` of the shared bytes** that `execute_once` leaves: `V'` is the shared memory with it. -/
+theorem publish_fault_fact {V' : ExecVocab} {Q : DataMem → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop} {e : ExecError}
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
-    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (faultRun e) (faultRepr Block) b.rt Sp x
+    (hQ : (publishVocab tb off σ m m.dmem).Keeps Q) (hV : ∀ {σ' d H}, (publishVocab tb off σ m m.dmem).Sh.At σ' d H → Q d → V'.Sh.At σ' d H)
+    (hone : ExecuteOnceFact Stp (publishVocab tb off σ m m.dmem) Q (shimRepr.only (· = program)) (faultRun e) (faultRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
     (hmc : MemcpySpec (b.S - 1024)) (hfree : FreeSpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hS : 1024 ≤ b.S) :
-    Eventually (step1 Host.exe) (fun st ↦ CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e m st ∨ Stp st)
+    Eventually (step1 Host.exe) (fun st ↦ CpuFaultReturn Block V' b.rt b.S σ (Hm m.dmem) x program e m st ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   have hsh := A.shared
   have hpre : ProverX64V3Clmul.Shim.CpuProvePreGot (shimRepr.only (· = program)) b.rt b.S σ x program bl x.rho m := by
@@ -171,8 +172,19 @@ theorem publish_fault (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw 
   have hin : InputsOff (shimRepr.only (· = program)) (Hm m.dmem) (fun _ ↦ False) b.S σ program bl m := by
     obtain ⟨g1, wbl, g2, g3⟩ := h.inputs
     exact ⟨g1, wbl, g2, g3⟩
-  exact cpu_prove_fault (Z := callMine b.S m) (V := publishVocab tb off σ m m.dmem) hp hpre ⟨tabled_start h.shared.1, h.shared.2⟩ hin hsh.hole (fun q hq ↦ hsh.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr)
-    (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw (faultCallees_runs e x) hone hSo) hmc hfree (by omega)
+  exact cpu_prove_err_fact hQ hV (Z := callMine b.S m) (V := publishVocab tb off σ m m.dmem) (C := faultCallees (Block := Block) e) hp h.rate hpre ⟨tabled_start h.shared.1, h.shared.2⟩ hin hsh.hole
+    (fun q hq ↦ hsh.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr) rfl (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_fact hpw (faultCallees_runs e x) hQ hone hSo) hmc hfree (by omega)
+
+/-- **From `cpu::prove`'s entry `m` to its return with the fault.** -/
+theorem publish_fault (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
+    {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop} {e : ExecError}
+    (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
+    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (faultRun e) (faultRepr Block) b.rt Sp x
+      (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
+    (hmc : MemcpySpec (b.S - 1024)) (hfree : FreeSpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hS : 1024 ≤ b.S) :
+    Eventually (step1 Host.exe) (fun st ↦ CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e m st ∨ Stp st)
+      ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ :=
+  publish_fault_fact hp hpw A h (Q := fun _ ↦ True) .true (fun h _ ↦ h) hone.fact hmc hfree hSo hS
 
 /-- **From `cpu::prove`'s entry `m` to its return with `InvalidRate`**, for a rate that it does not take. -/
 theorem publish_rate {C : ProverAsm.Model.Orch.Callees (EntryTypes RunTrace Block)} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) {σ : RtState} {program : ProverAsm.Model.Shim.Program}
