@@ -264,3 +264,12 @@ formal/Proofs/lean_prover_asm/scripts/place-gen.py --check  # fails when a modul
 - **The trap paths**: a call of `transcript_observe` or `transcript_absorb_nonce` with a grind's challenge waiting, and any call on bytes that are no state.
 
 [`TCB.md`](TCB.md) gives each of these with its reason.
+
+## The linked test file's certificate (not a default target)
+
+`scripts/p02cert/gen.py` writes `ProverAsm/P02Cert/` (about 110 modules, 27 MB, ignored by Git) from the linked test file `wave0.elf`, which is not in the repository: its path is
+`--elf` or `P02_ELF`, and the script stops unless its sha256 is the one in the script. It also needs `objdump` and `readelf`, the pinned assembly (`rustc_prover/pin.sh`) and
+the built imports of `scripts/p02cert/Lists.lean`, which prints the statement's lists (`lake env lean --run`). `lake build ProverAsmP02Cert` then checks, for each parsed file that
+the literals stand for (`FileTab`): the layout, the stop entries, both images and the cut tables (`ProverAsm.P02Cert.Closed`), and the code of every function and of the linker's stub by main's
+`matchX64Program` (`ProverAsm.P02Cert.CodeAll`). `ProverAsm/P02CertSrc/` holds the hand-written lemmas of the code clause, among them `CodeMain.lean`, which accepts the linker's 12 bytes at a relaxed
+thread-local pair beside the old text. The certificate says nothing on whether the literals are the file that ships, or on a process.
