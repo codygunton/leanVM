@@ -2,8 +2,10 @@ module
 
 public import ProverX64V3Clmul.Shim.PoolEntry.FrozenFixed
 public import ProverAsm.Contract.Prove.RunCode
-public import ProverAsm.Contract.Prove.Handoff.Defs
+public import ProverAsm.Contract.Prove.BuildCallsAt118
 import ProverAsm.Contract.Prove.RunLibs
+import ProverX64V3Clmul.Runtime.HoleDrain
+import ProverX64V3Clmul.Runtime.HoleCalls
 import ProverAsm.Layout.X64.Build.Shape
 import ProverAsm.Layout.X64.Tables.NCommitted
 import ProverAsm.Runtime.X64.RustAlloc
@@ -19,7 +21,9 @@ import ProverAsm.Heavy
   every premise of `P05BuildProgressFixed` and `P05TableFillReturnFixed` holds that speaks of no state. These two bounds are those of the prover (`ProveLibrary`);
 - `tausFit_at_prover`: the build's start in a call of the prover (`Handoff.Entry`) has `TausFit`.
 
-The remaining fact is `Entry` at a call of a fill: `p05_tableFillAtBuild` (`ProverAsm/Contract/Prove/BuildCallsAt118.lean`).
+- **`BuildMet`, `FillMet`**: all premises of the clause on the build, and of the clause on a fill, at one state. `BuildMet.run`, `FillMet.run`: with them the clause says what the run from this state does;
+- **`buildMet_of_start`, `fillsMet_of_start`**: the build's start in a call of the prover (`FillStart`) has `BuildMet`, and its run comes to each of the six calls of a fill with `FillMet`. With no pool at the start and two
+threads or more there is no `BuildMet`, and a call of a fill can come before the pool is set up (`ColdCall`).
 -/
 
 namespace Frozen.P05
@@ -125,8 +129,101 @@ theorem tausFit_at_prover {S κ : Nat} {σ : RtState} {x : Input} {pi : BitVec 6
 
 end
 
+/-! ## The clauses at one state -/
+
+@[expose] public section
+
+variable [Host]
+
+/-- **All premises of `P05BuildProgressFixed` at the state `m` at directive 118 of `prove_execution` at `k`**, for some stacks and names of the pool: the code, the contracts, the bounds, and the state. -/
+def BuildMet (rt : Runtime) (Sw Sbuild k : Nat) (tb cell : BitVec 64) (off : Nat) (σ : RtState) (a : BuildArgs) (m : MachineData) : Prop :=
+  BodiesPlaced (RuntimeBodies ++ BuildBodies ++ FillBodies ++ FillBodiesMore ++ BuildBodiesMore) ∧ Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
+    (∃ S Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm, RuntimeContracts rt S Sw tb cell off ∧ BuildFullBudget rt Sbuild S Sj Si Ss S2 Sm ∧ (S ≤ Sj ∧ Sj ≤ Sw ∧ S ≤ Si) ∧ MemcpySpec Sm ∧
+      (Sb + 8 ≤ Sbuild ∧ Sl + 8 ≤ Sbuild ∧ Sp + 8 ≤ Sbuild ∧ Sf + 8 ≤ Sbuild ∧ Ss + 8 ≤ Sbuild) ∧ (S ≤ SdFill ∧ SdFill ≤ Sw ∧ rt.budget + 4312 ≤ SdFill) ∧
+      (S + 72464 ≤ Sf ∧ Si + 72464 ≤ Sf ∧ 72464 + SdFill + drainFrame ≤ Sf) ∧ (S + 2728 ≤ Sw ∧ ClaimStack rt SdFill ∧ 13696 ≤ Ss ∧ S + 512 ≤ Sp) ∧ RustAllocSpec rt S ∧
+      ProverAsm.Statement.RawVec.ReserveSpecFor ProverAsm.Statement.RawVec.coreReserveSym 24 8 true rt S ∧ MemSpecs rt.budget ∧ BlockLanesIntoSpec rt Sb ∧ NCommittedSpec) ∧
+    ∃ T p wp, ∃ sc : ProverAsm.Statement.Commit.X64.Scratches, sc.tbs 0 = tb ∧ sc.off = off ∧ ProverAsm.Contract.Layout.BuildPreHeld rt Sbuild σ T p wp cell tb sc ProverAsm.Contract.Layout.proveBuildLoc a m ∧
+      PoolPlacement σ T p wp cell sc m.dmem ∧ TausFit a.layout
+
+/-- **All premises of `P05TableFillReturnFixed` at the state `s`, a call of table `t`'s fill**, for some stacks and names of the pool. -/
+def FillMet (rt : Runtime) (Sw Sf : Nat) (cell tb : BitVec 64) (off t : Nat) (s : MachineState) : Prop :=
+  BodiesPlaced (RuntimeBodies ++ FillBodies ++ FillBodiesMore) ∧ (∃ S Sd, RuntimeContracts rt S Sw tb cell off ∧ S ≤ Sd ∧ Sd ≤ Sw ∧ S + 72464 ≤ Sf ∧ 72464 + Sd + drainFrame ≤ Sf ∧ ClaimStack rt Sd) ∧
+    MemSpecs rt.budget ∧ ∃ v, (v, ProverAsm.Layout.X64.Build.S4.kindOf t) ∈ ProverAsm.Contract.Layout.tableKinds ∧ s.pc = Kraken.label! v.fill ∧
+    ∃ σ T p wp sc a, sc.tbs 0 = tb ∧ sc.off = off ∧ ProverAsm.Layout.TableFill.Entry ⟨rt, Sf, σ, T, p, wp, cell, tb, sc, ProverAsm.Layout.X64.Build.S4.kindOf t, a, s.data, none⟩ ∧ PoolPlacement σ T p wp cell sc s.data.dmem
+
+end
+
+public section
+
+variable [Host] {rt : Runtime} {Sw Sbuild Sf k t S Sm κ : Nat} {tb cell pi : BitVec 64} {off : Nat} {σ : RtState} {a : BuildArgs} {m : MachineData} {s : MachineState}
+
+/-- **`BuildMet` is all that the clause asks**: with it the clause gives the run to 2656. -/
+theorem BuildMet.run (h : BuildMet rt Sw Sbuild k tb cell off σ a m) (hc : ∀ S, P05BuildProgressFixed rt S Sw Sbuild tb cell off) :
+    ∃ T p wp, ∃ sc : ProverAsm.Statement.Commit.X64.Scratches, Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' lines, ProverAsm.Statement.Commit.X64.DispatchRt rt σ σ' p wp cell T sc a.taken lines m st.data ∧
+      PoolPlacement σ' T p wp cell { sc with lines := lines } st.data.dmem ∧ WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ AtStop st) ⟨m, Host.addrOf (k + 118)⟩ := by
+  obtain ⟨hb, hk, ⟨S, Sj, Sl, Sb, Sp, Sf, SdFill, Ss, Si, S2, Sm, c1, c2, ⟨c3, c4, c5⟩, c6, ⟨c7, c8, c9, c10, c11⟩, ⟨c12, c13, c14⟩, ⟨c15, c16, c17⟩, ⟨c18, c19, c20, c21⟩, c22, c23, c24, c25, c26⟩, T, p, wp, sc, h1, h2, h3, h4, h5⟩ := h
+  exact ⟨T, p, wp, sc, hc S hb c1 k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm hk c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21 c22 c23 c24 c25 c26 σ T p wp sc a h1 h2 m ⟨h3, h4, h5⟩⟩
+
+/-- **`FillMet` is all that the clause asks**: with it the clause gives the return of the fill, or a stop. -/
+theorem FillMet.run (h : FillMet rt Sw Sf cell tb off t s) (hc : ∀ S Sd, P05TableFillReturnFixed rt S Sw Sf Sd cell tb off) :
+    Eventually (step1 Host.exe) (fun e ↦ (e.pc = retOf s.data ∧ rspOf e.data = rspOf s.data + 8#64 ∧ WordAt e.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+      ∃ σ' T p wp sc, PoolPlacement σ' T p wp cell sc e.data.dmem) ∨ AtStop e) s := by
+  obtain ⟨hb, ⟨S, Sd, c1, c2, c3, c4, c5, c6⟩, c7, v, hv, hpc, σ, T, p, wp, sc, x, h1, h2, h3, h4⟩ := h
+  obtain ⟨d, pc⟩ := s
+  obtain rfl : pc = _ := hpc
+  exact (hc S Sd hb c1 c2 c3 c4 c5 c6 c7 v _ hv σ T p wp sc x h1 h2 d ⟨h3, h4⟩).mono fun _ h ↦ h.imp_left fun ⟨a1, a2, σ', lines, _, a4, a5, _⟩ ↦ ⟨a1, a2, a5, σ', T, p, wp, _, a4⟩
+
+open ProverAsm.Contract.Prove.Handoff in
+/-- **The build's start in a call of the prover meets the clause on the build**, or there is no pool and two threads or more are detected. -/
+theorem buildMet_of_start {x : Input} {img : LeanVM.Semantics.MemoryImage κ} {steps : Array LeanVM.Prover.Step} {hold : List (BitVec 64 × Nat)} (h : ListPlaced) (hk : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
+    (hrc : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hSw : rt.budget + 51888 ≤ Sw) (hSb : rt.budget + 124488 ≤ S)
+    (H : ProgressStart rt S k σ tb off x pi img steps hold a m s) :
+    BuildMet rt Sw S k tb (tb + addrOf workerIdDtpoffLabel) off σ (ProverAsm.Contract.Prove.EntryImage.onFoot a m) m ∨ PoolUninit m.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T m.dmem := by
+  rcases H.progress with ⟨T, p, wp, sc, h1, h2, h3, h4, -⟩ | ⟨h1, h2, -⟩
+  · exact .inl ⟨code_at_prover h, hk, premises_at_prover h hrc hdk hSw hSb, T, p, wp, sc, h1, h2, h3, ⟨h4.1, h4.2.1, h4.2.2.1, h4.2.2.2⟩, (tausFit_at_prover H.entry : TausFit a.layout)⟩
+  · exact .inr ⟨h1, h2⟩
+
+/-- **A call of a fill with a pool in the build of the prover meets the clause on the fills.** -/
+theorem fillMet_of_call {Stp : MachineState → Prop} {ret : Nat} (h : ListPlaced) (hrc : RuntimeContracts rt rt.budget Sw tb cell off) (hm : MemSpecs rt.budget) (hSw : rt.budget + 51888 ≤ Sw) (hSf : rt.budget + 124480 ≤ Sf)
+    (W : ProverAsm.Layout.X64.Build.S4.WarmCall Stp rt Sf cell tb off ret a t s) : FillMet rt Sw Sf cell tb off t s := by
+  have e2 : drainFrame = 128 := rfl
+  obtain ⟨v, h1, h2, -, σ, T, p, wp, sc, x, h4, h5, -, h7, h8, -⟩ := W
+  refine ⟨fun c hc ↦ code_at_prover h c ?_, ⟨rt.budget, rt.budget + 51888, hrc, by omega, hSw, by omega, by omega, by omega, by omega⟩, hm, v, h1, h2, σ, T, p, wp, sc, x, h4, h5, h7, ⟨h8.scratch, h8.starts, h8.tables, h8.buffers⟩⟩
+  simp only [List.mem_append] at hc ⊢
+  rcases hc with (hc | hc) | hc
+  · exact .inl (.inl (.inl (.inl hc)))
+  · exact .inl (.inl (.inr hc))
+  · exact .inl (.inr hc)
+
+/-- The contracts of the library for the runtime that owns the hole. -/
+private theorem contracts_owned (d : DataMem) (h : RuntimeContracts rt S Sw tb cell off) : RuntimeContracts (ProverX64V3Clmul.Runtime.holeRt rt d) S Sw tb cell off :=
+  ⟨ProverX64V3Clmul.Runtime.contracts_holeRt h.1, fun S' a b ↦ ProverX64V3Clmul.Runtime.drainSpec_hole (h.2.1 S' a b), fun S' ↦ ProverX64V3Clmul.Runtime.once_call_hole (h.2.2 S')⟩
+
+/-- **The six calls of the fills in the build from the state `m` at 118**, each at a state where the clause on the fills applies. With a pool at 118, or with one thread: each run comes to such a call, or to a failed
+allocation. With no pool and two threads or more: it comes to a call with no pool (`ColdCall`), or to such a call with the pool that the build has set up, or to a stop. -/
+@[expose] def FillsMet (rt : Runtime) (Sw S Si k : Nat) (tb : BitVec 64) (off : Nat) (a : BuildArgs) (m : MachineData) : Prop :=
+  let cell := tb + addrOf workerIdDtpoffLabel
+  (∀ t < 6, Eventually (step1 Host.exe) (fun s ↦ FillMet rt Sw (S - 8) cell tb off t s ∨ ProverAsm.Runtime.FailStop s) ⟨m, Host.addrOf (k + 118)⟩) ∨
+  (PoolUninit m.dmem ∧ ∃ n, 2 ≤ n ∧ TopologyAt n m.dmem ∧ ∀ t < 6,
+    let rt' := ProverX64V3Clmul.Runtime.holeRt rt m.dmem
+    let Stp := ProverAsm.Contract.Prove.EntryImage.ColdEndStop rt' Si tb off ⟨m, Host.addrOf (k + 118)⟩
+    Eventually (step1 Host.exe) (fun s ↦ (ProverAsm.Layout.X64.Build.S4.ColdCall Stp rt' (S - 8) Si cell tb off (k + 2113) a t n s ∨ FillMet rt' Sw (S - 8) cell tb off t s) ∨ Stp s) ⟨m, Host.addrOf (k + 118)⟩)
+
+open ProverAsm.Contract.Prove.Handoff in
+/-- **The calls of the fills in a build of the prover meet the clause on the fills**, where there is a pool. -/
+theorem fillsMet_of_start {Si : Nat} (h : ListPlaced) (hrc : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hSw : rt.budget + 51888 ≤ Sw) (hSb : rt.budget + 124488 ≤ S)
+    (H : FillCallsRun rt S Si k tb off a m) : FillsMet rt Sw S Si k tb off a m := by
+  have hm := (ProverAsm.Contract.Prove.EntryImage.loneLib_of_contracts hrc.1 hdk).mem
+  rcases H with H | ⟨h1, n, h2, h3, H⟩
+  · exact .inl fun t ht ↦ (H t ht).mono fun _ ↦ Or.imp_left (fillMet_of_call h hrc hm hSw (by omega))
+  · exact .inr ⟨h1, n, h2, h3, fun t ht ↦ (H t ht).mono fun _ ↦ Or.imp_left (Or.imp_right (fillMet_of_call h (contracts_owned _ hrc) hm hSw (show rt.budget + 124480 ≤ S - 8 by omega)))⟩
+
+end
+
 end Frozen.P05
 
 #guard_axioms Frozen.P05.code_at_prover
 #guard_axioms Frozen.P05.premises_at_prover
 #guard_axioms Frozen.P05.tausFit_at_prover
+#guard_axioms Frozen.P05.buildMet_of_start
+#guard_axioms Frozen.P05.fillsMet_of_start

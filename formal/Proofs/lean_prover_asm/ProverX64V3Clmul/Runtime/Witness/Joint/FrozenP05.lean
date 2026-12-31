@@ -1,23 +1,23 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.Host
 import ProverX64V3Clmul.Shim.PoolEntry.FrozenFixed
-import ProverAsm.Witness.LayoutBuild
+import ProverAsm.Witness.BuildLacks
 import ProverAsm.Contract.Prove.ProgressTaus
 import ProverAsm.Layout.TableFill.OfPre
 import ProverAsm.Layout.FillJob.Inv
 import ProverAsm.Heavy
 
 /-!
-# The facts that P.05 gained can hold (x86-64)
+# The premises of the new P.05 can hold (x86-64)
 
-`Frozen.P05.P05Fixed` has more premises than the frozen `P05`. Here is what shows that they are not empty, each at one instance:
+`Frozen.P05.P05Fixed` has other premises than the frozen `P05`. Here is what shows that they are not empty, each at one instance:
 
 - **`code_all`**: on the host of all pinned functions, each list of code is placed, the two new ones too;
 - **`code_and_contracts`**: on the host with stand-ins for `drain` and the two setups, `RuntimeContracts` and each list but `RuntimeBodies` hold together, for each stack `S` and `Sw`;
-- **`sizes_hold`**: the bounds of the frozen clause on the build and the new ones hold together, with `S` the least stack of the library;
-- **`buildPre_tausFit`**: one state has the frozen `BuildPre` and `TausFit`. `TausFit` says something: `bareLayout_shape` has a layout without it.
+- **`sizes_hold`**: the bounds of the clause on the build hold together, with `S` the least stack of the library;
+- **`build_state`**: one state has the frozen `BuildPre`, so `BuildPreHeld` too, with the pool's placement and `TausFit`. `TausFit` says something: `bareLayout_shape` has a layout without it.
 
-**Not shown**: a state with the frozen `TableFillPre` and `Entry` together, though the build's run reaches calls with `Entry` (`WarmStart.fillCalls`). And one host with all premises at once: the host of `code_all` has no proof
-of `RuntimeContracts`, the other one has stand-ins in place of three functions of `RuntimeBodies`, and the labels of `buildPre_tausFit` have no code.
+**Not shown**: a state with `Entry` for a call of a fill with a pool. And one host with all premises at once: the host of `code_all` has no proof of `RuntimeContracts`, the other one has stand-ins in place of three functions
+of `RuntimeBodies`, and the labels of `build_state` have no code.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
@@ -98,7 +98,7 @@ theorem code_and_contracts {B S : Nat} (hB : B ≤ S) (Sw : Nat) :
 
 /-! ## The sizes -/
 
-/-- **All bounds of `P05BuildProgressFixed` hold together**, for each runtime, with `S = rt.budget`. -/
+/-- **The bounds of `P05BuildProgressFixed` hold together**, for each runtime, with `S = rt.budget`. -/
 theorem sizes_hold (rt : ProverAsm.Runtime.Runtime) : ∃ Sw Sbuild Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm, BuildFullBudget rt Sbuild rt.budget Sj Si Ss S2 Sm ∧ rt.budget ≤ Sj ∧ Sj ≤ Sw ∧ rt.budget ≤ Si ∧
     Sb + 8 ≤ Sbuild ∧ Sl + 8 ≤ Sbuild ∧ Sp + 8 ≤ Sbuild ∧ Sf + 8 ≤ Sbuild ∧ Ss + 8 ≤ Sbuild ∧ rt.budget ≤ SdFill ∧ SdFill ≤ Sw ∧ rt.budget + 4312 ≤ SdFill ∧
     rt.budget + 72464 ≤ Sf ∧ Si + 72464 ≤ Sf ∧ 72464 + SdFill + drainFrame ≤ Sf ∧ rt.budget + 2728 ≤ Sw ∧ ClaimStack rt SdFill ∧ 13696 ≤ Ss ∧ rt.budget + 512 ≤ Sp := by
@@ -133,9 +133,11 @@ theorem buildPre_of_today [Kraken.Labels] {rt : ProverAsm.Runtime.Runtime} {S T 
   exact ProverAsm.Contract.Layout.usizeAt_agree hq fun i hi ↦ (hd _ ((ProverAsm.Layout.FillJob.Block.UsizeAt.of_restrictTo hw).2 i hi)).symm
 
 open ProverAsm.Witness.LayoutBuild in
-/-- **One state has the frozen `BuildPre` and `TausFit`.** -/
-theorem buildPre_tausFit : @Frozen.P05.BuildPre labelsB ProverAsm.Witness.Commit.rt stackBytes σB 1 0x4000 0x5000 0x6000 0x37000 ProverAsm.Witness.Commit.scr proveBuildLoc argsB sB ∧ TausFit argsB.layout := by
-  refine ⟨@buildPre_of_today labelsB _ _ _ _ _ _ _ _ _ _ _ _ build_pre fun q hq ↦ ?_, by unfold TausFit; decide +kernel⟩
+/-- **One state meets what the clause on the build asks of the state at 118**, in the frozen words and in the new ones. -/
+theorem build_state : @Frozen.P05.BuildPre labelsB ProverAsm.Witness.Commit.rt stackBytes σB 1 0x4000 0x5000 0x6000 0x37000 ProverAsm.Witness.Commit.scr proveBuildLoc argsB sB ∧
+    @ProverAsm.Contract.Layout.BuildPreHeld labelsB ProverAsm.Witness.Commit.rt stackBytes σB 1 0x4000 0x5000 0x6000 0x37000 ProverAsm.Witness.Commit.scr proveBuildLoc argsB sB ∧
+    @PoolPlacement labelsB σB 1 0x4000 0x5000 0x6000 ProverAsm.Witness.Commit.scr sB.dmem ∧ TausFit argsB.layout := by
+  refine ⟨@buildPre_of_today labelsB _ _ _ _ _ _ _ _ _ _ _ _ build_pre fun q hq ↦ ?_, (letI := labelsB; build_pre.held), placementB, by unfold TausFit; decide +kernel⟩
   have h : UsizeAt sB.dmem (off (off (off (proveBuildLoc.exec sB) 56) 192) 8) bc.toNat := by
     rw [exec_sB]
     exact usz_ws h_ex 32 _ (by decide) (by decide) (by decide) (by decide)
@@ -149,4 +151,4 @@ end ProverX64V3Clmul.Runtime.Witness.Joint
 #guard_axioms ProverX64V3Clmul.Runtime.Witness.Joint.code_all
 #guard_axioms ProverX64V3Clmul.Runtime.Witness.Joint.code_and_contracts
 #guard_axioms ProverX64V3Clmul.Runtime.Witness.Joint.sizes_hold
-#guard_axioms ProverX64V3Clmul.Runtime.Witness.Joint.buildPre_tausFit
+#guard_axioms ProverX64V3Clmul.Runtime.Witness.Joint.build_state

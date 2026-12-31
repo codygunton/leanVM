@@ -20,26 +20,29 @@ import ProverAsm.Heavy
 /-!
 # P.05 with the facts that its frozen words lack (x86-64)
 
-`P05Fixed` is the frozen `P05` with additions in two of its twelve clauses. **`p05_fixed`** proves it, with no premise. The additions:
+`P05Fixed` is the frozen `P05` with changes in two of its twelve clauses. **`p05_fixed`** proves it, with no premise. The changes:
 
-- **the return of a table's fill** (`P05TableFillReturnFixed`): the entry that the proof of the fill starts from (`Entry`) at the call, the stack of a claim (`ClaimStack`), and the placed code of `keccak_f`;
-- **the build's progress** (`P05BuildProgressFixed`): the exponent of each table's height is below 64 (`TausFit`) at the entry, four relations between the stacks, and the placed code of the functions that the build runs
-  and `BuildBodies` does not name (`BuildBodiesMore`).
+- **the return of a table's fill** (`P05TableFillReturnFixed`): the state at the call is the entry that the proof of the fill starts from (`Entry`), in place of `TableFillPre`. The frozen `TableFillPre` lets a window hold
+  the caller's `IN_TASK` byte. New premises: the stack of a claim (`ClaimStack`), and the placed code of `keccak_f`;
+- **the build's progress** (`P05BuildProgressFixed`): the state at 118 has `BuildPreHeld` in place of the frozen `BuildPre`, and the exponent of each table's height is below 64 (`TausFit`). New premises: four relations
+  between the stacks, and the placed code of the functions that the build runs and `BuildBodies` does not name (`BuildBodiesMore`). Dropped: the premises that the proof does not use.
 
-The new clause on the build also drops the frozen premises that its proof does not use. One of them is `P05TableFillReturn`: where that is false, the frozen clause says nothing. Three are contracts of jobs of which the
-package has no proof (`PadTailJobSpec`, `MemoryImageJobSpec`, `BytecodeCountersJobSpec`).
+**`BuildPreHeld` asks less than the frozen `BuildPre`**: the buffer of `bytecode_count` is at a multiple of 4, not of 8, and the read-only data can share bytes with each other. `BuildPre.today` and `BuildPre.held` give it.
 
-**The relation to the frozen words.** `P05TableFillReturn.fixed`: the frozen clause on the fills gives the new one. On the build neither text is shown to give the other: the new clause has more premises on the state, the
-stacks and the code, and fewer on contracts. Where the dropped premises hold, the frozen clause gives the new one.
+**Dropped premises of the build.** One of them is `P05TableFillReturn`: where that is false, the frozen clause says nothing. Three are contracts of jobs of which the package has no proof (`PadTailJobSpec`,
+`MemoryImageJobSpec`, `BytecodeCountersJobSpec`).
 
-**Limits.** The frozen `TraceAt` stays: the buffer of `bytecode_count` is at a multiple of 8. A state with this buffer at another multiple of 4 is not covered here; `p05_tableFillReturn_gap` and `p05_buildProgress_lacks` cover it.
+**The relation to the frozen words.** Neither text is shown to give the other. The new clauses speak of fewer states where the frozen precondition lacks `Entry` or `TausFit`, and of more states and hosts for the rest. The
+other ten clauses are the frozen ones.
+
+**It applies at the prover's own calls**: `p05_fixed_at_prove` (`ProverX64V3Clmul/Execute/ExecOnce/FixedAtProve.lean`).
 -/
 
 namespace Frozen.P05
 
 open NativeRustcX64
 open ProverAsm.Statement ProverAsm.Runtime ProverAsm.Statement.Commit.X64
-open ProverAsm.Contract.Layout (TausFit)
+open ProverAsm.Contract.Layout (TausFit BuildPreHeld)
 open ProverAsm.Contract.Prove.EntryImage hiding LinkOk ImageLink PoolPlaces PoolWarm ReadyState LeftReady SetUp
 open Wave0.Runtime
 
@@ -60,16 +63,15 @@ def BuildBodiesMore : List (List Directive) :=
     SplitStackClosure1Closure04.code, SplitStackClosure1Closure02.code]
 
 open ProverAsm.Contract.Layout ProverAsm.Statement.Build.X64 in
-/-- **The return of a table's fill**: the frozen `P05TableFillReturn` with `FillBodiesMore`, `ClaimStack` and `Entry`. -/
+/-- **The return of a table's fill**: the frozen `P05TableFillReturn` with `Entry` in place of `TableFillPre`, with `FillBodiesMore` and `ClaimStack`, and without the premise on the claims of the fill, which these two give. -/
 def P05TableFillReturnFixed [Host] (rt : Runtime) (S Sw Sf Sd : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   BodiesPlaced (RuntimeBodies ++ FillBodies ++ FillBodiesMore) → RuntimeContracts rt S Sw tb cell off →
   S ≤ Sd → Sd ≤ Sw → S + 72464 ≤ Sf → 72464 + Sd + drainFrame ≤ Sf →
   ClaimStack rt Sd → MemSpecs rt.budget →
-  ∀ v kind, (v, kind) ∈ tableKinds → FillClaimIn rt Sd kind →
+  ∀ v kind, (v, kind) ∈ tableKinds →
   ∀ σ T p wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →
     SpecOrStop (Kraken.label! v.fill)
-      (fun m => TableFillPre rt Sf σ T p wp cell tb sc kind a m ∧ PoolPlacement σ T p wp cell sc m.dmem ∧
-        ProverAsm.Layout.TableFill.Entry ⟨rt, Sf, σ, T, p, wp, cell, tb, sc, kind, a, m, none⟩)
+      (fun m => ProverAsm.Layout.TableFill.Entry ⟨rt, Sf, σ, T, p, wp, cell, tb, sc, kind, a, m, none⟩ ∧ PoolPlacement σ T p wp cell sc m.dmem)
       (fun m m' =>
         let ctx := reg m .rsi
         let cols := kind.fill (a.ctx kind) a.out
@@ -84,7 +86,7 @@ def P05TableFillReturnFixed [Host] (rt : Runtime) (S Sw Sf Sd : Nat) (cell tb : 
             ProverAsm.Statement.Commit.KsAt m'.dmem a.windows[i].1 (cols.getD i #[]).toList)
 
 open ProverAsm.Contract.Layout in
-/-- **The pool over the build**: the frozen `P05BuildProgress` with the two lists of code, `S + 2728 ≤ Sw`, `ClaimStack`, the stacks of the sort and of the padding, and `TausFit`; and without the frozen premises
+/-- **The pool over the build**: the frozen `P05BuildProgress` with the two lists of code, `S + 2728 ≤ Sw`, `ClaimStack`, the stacks of the sort and of the padding, and `TausFit`; with `BuildPreHeld` in place of the frozen `BuildPre`; and without the frozen premises
 that the proof does not use: the first setup of `POOL`, the wait and the library of a claim, the contracts of the jobs, of `lanes`, of `linear`, of the sort and of `Table::padding`, the claims of the fills, and
 `P05TableFillReturn`. No premise here is a clause of P.05. -/
 def P05BuildProgressFixed [Host] (rt : Runtime) (S Sw Sbuild : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
@@ -102,7 +104,7 @@ def P05BuildProgressFixed [Host] (rt : Runtime) (S Sw Sbuild : Nat) (tb cell : B
     MemSpecs rt.budget → BlockLanesIntoSpec rt Sb → NCommittedSpec →
     ∀ σ T p wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →
       FragmentOrStop (Host.addrOf (k + 118)) (Host.addrOf (k + 2656))
-        (fun m => BuildPre rt Sbuild σ T p wp cell tb sc proveBuildLoc a m ∧
+        (fun m => BuildPreHeld rt Sbuild σ T p wp cell tb sc proveBuildLoc a m ∧
           PoolPlacement σ T p wp cell sc m.dmem ∧ TausFit a.layout)
         (fun m m' => ∃ σ' lines, DispatchRt rt σ σ' p wp cell T sc a.taken lines m m' ∧
           PoolPlacement σ' T p wp cell { sc with lines := lines } m'.dmem ∧
@@ -114,23 +116,23 @@ def P05JoinedReturnFixed [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64
   (∀ Sf Sd, P05TableFillReturnFixed rt S Sw Sf Sd cell tb off) ∧
   (∀ Sbuild, S + 8 ≤ Sbuild → P05BuildProgressFixed rt S Sw Sbuild tb cell off)
 
-/-- **P.05 with the additions**: the frozen `P05` over `P05JoinedReturnFixed`. What was added, and why the prover's own call meets it (the theorems are in `FrozenAtProver.lean`, or named with their file):
+/-- **P.05 with the changes**: the frozen `P05` over `P05JoinedReturnFixed`. What is new, and why the prover's own call meets it. `p05_fixed_at_prove` has all of it together, for one given execution of Prove.
 
 In `P05TableFillReturnFixed`:
 
 - `Entry`, the entry that the fill's proof starts from: the build makes each call of a fill with a pool in it. `p05_tableFillAtBuild` (`WarmCall`), `ProverAsm/Contract/Prove/BuildCallsAt118.lean`;
-- `ClaimStack`, a worker's stack holds the claims of `KECCAK`: the prover's workers have `rt.budget + 51888` bytes. `premises_at_prover`;
-- `FillBodiesMore`, `keccak_f` is placed: it is one of the functions of the pinned prover. `code_at_prover`;
-- kept from the frozen text: `TableFillPre` at that call. **Not shown.** The proof does not use it.
+- `ClaimStack`, a worker's stack holds the claims of `KECCAK`: the prover's workers have `rt.budget + 51888` bytes. `fillMet_of_call`;
+- `FillBodiesMore`, `keccak_f` is placed: it is one of the functions of the pinned prover. `code_at_prover`.
 
 In `P05BuildProgressFixed`:
 
+- `BuildPreHeld`, the state at 118: `progress_run`, `ProverAsm/Contract/Prove/ProgressAt118.lean`;
 - `TausFit`, each table's exponent is below 64: `layout_of` gives at most 30. `tausFit_at_prover`;
 - `S + 2728 ≤ Sw`, `ClaimStack`, `13696 ≤ Ss`, `S + 512 ≤ Sp`, the stacks of a claim, of the sort and of the padding: the prover's stacks are larger. `premises_at_prover`;
 - `BuildBodiesMore`, the other functions that the build runs are placed: they are functions of the pinned prover. `code_at_prover`;
-- kept from the frozen text: the bounds on the stacks and the contracts of `__rust_alloc`, of `reserve`, of `block_lanes_into`, of `n_committed_columns` and of the library. `premises_at_prover`;
-- kept from the frozen text: `BuildPre` over the frozen `TraceAt`. **Not shown**: `progress_run` shows today's `BuildPre`, with the buffer of `bytecode_count` at a multiple of 4. The frozen one asks a multiple of 8, and
-  for a program of one instruction the allocator's contract does not give it. -/
+- kept from the frozen text, the bounds on the stacks and the contracts of `__rust_alloc`, of `reserve`, of `block_lanes_into`, of `n_committed_columns` and of the library: `premises_at_prover`.
+
+**Not covered**: a build that starts with no pool and two threads or more has no `BuildPreHeld`, and a call of a fill before the pool is set up has no `Entry` with a pool. The two clauses say nothing of them. -/
 def P05Fixed [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   S ≤ Sw → cell = tb + addrOf workerIdDtpoffLabel → ScratchDtpoff off →
   RuntimeContracts rt S Sw tb cell off →
@@ -147,16 +149,9 @@ public section
 
 variable [Host] {rt : Runtime} {S Sw Sbuild Sf Sd : Nat} {tb cell : BitVec 64} {off : Nat}
 
-/-! ## The frozen words give the new ones -/
-
 private theorem placed_left {l l' : List (List Directive)} (h : BodiesPlaced (l ++ l')) : BodiesPlaced l := fun c hc ↦ h c (List.mem_append_left _ hc)
 
 private theorem placed_right {l l' : List (List Directive)} (h : BodiesPlaced (l ++ l')) : BodiesPlaced l' := fun c hc ↦ h c (List.mem_append_right _ hc)
-
-/-- **The frozen clause on the fills gives the new one.** -/
-theorem P05TableFillReturn.fixed (h : P05TableFillReturn rt S Sw Sf Sd cell tb off) : P05TableFillReturnFixed rt S Sw Sf Sd cell tb off :=
-  fun hb hrc h1 h2 h3 h4 _ hm v kind hk hD σ T p wp sc a ht ho m ⟨hpre, hP, _⟩ ↦
-    h (placed_left hb) hrc h1 h2 h3 h4 hm v kind hk hD σ T p wp sc a ht ho m ⟨hpre, hP⟩
 
 /-! ## The new words hold -/
 
@@ -167,7 +162,7 @@ private theorem claims_fixed (hb : BodiesPlaced FillBodies) (hk : BodiesPlaced F
 
 /-- **The return of a table's fill.** -/
 theorem p05_tableFillReturn_fixed : P05TableFillReturnFixed rt S Sw Sf Sd cell tb off :=
-  fun hb hrc h1 h2 h3 h4 hs hm _ kind hk _ σ T p wp sc a _ ho m ⟨_, hP, hE⟩ ↦
+  fun hb hrc h1 h2 h3 h4 hs hm _ kind hk σ T p wp sc a _ ho m ⟨hE, hP⟩ ↦
     ProverX64V3Clmul.Shim.PoolEntry.fillReturn_of_clause
       (ProverX64V3Clmul.Shim.PoolEntry.fillClause_placed (placed_left hb) hrc h1 h2 h3 h4 hm hk (claims_fixed (placed_right (placed_left hb)) (placed_right hb) hs kind).claimAt) σ T p wp sc a ho m ⟨hE, hP⟩
 
@@ -175,8 +170,7 @@ open ProverAsm.Contract.Prove.Progress ProverAsm.Layout.X64.Build ProverAsm.Layo
 /-- **The pool over the build, without the premises that the proof does not use.** The build gives `Entry` at each call of a fill itself (`S4.fills_run`). -/
 theorem p05_buildProgress_fixed : P05BuildProgressFixed rt S Sw Sbuild tb cell off := by
   intro hbm hrc k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm hpk hB hS1 hS2 hSi hcpyM hSb hSl hSp hSf
-    hSs hD1 hD2 hD3 hF1 hF2 hF3 hroom hcs hSs2 hSp2 hRA hRes hMem hBL hNC σ T p wp sc a htb hoff m ⟨hpre₀, hP, hτ⟩
-  have hpre := hpre₀.today
+    hSs hD1 hD2 hD3 hF1 hF2 hF3 hroom hcs hSs2 hSp2 hRA hRes hMem hBL hNC σ T p wp sc a htb hoff m ⟨hpre, hP, hτ⟩
   have hbp := placed_left (placed_left hbm)
   have hbf₀ := placed_right hbp
   have hkf := placed_right (placed_left hbm)
@@ -237,15 +231,15 @@ theorem p05_buildProgress_fixed : P05BuildProgressFixed rt S Sw Sbuild tb cell o
   have hf : FillsRun AtStop (rt.withBudget S) Sbuild k T p wp cell tb sc :=
     S4.fills_run (Sr := Sr) (Sp := Sp) hpk hs.lib hSf hC.2.2.2.2.2.2.2.2.1 hNC hSp hpk2 (fillsSpecOn_withBudget hfs)
   refine (build_run hc hs (buildLibs_of_contracts hrc hMem hRA hRes hBL htb hoff h1 h2 h3 h4 (sortHole_placed hsort hSs2) hf)
-    hC.2.2.2.2.2.2.2.2.2.2.2.1 hC.2.2.1 hC.1 hcpyM (buildPreAt_withBudget.2 hpre.held.1) hτ hpre.held.2).mono fun st hx ↦ ?_
+    hC.2.2.2.2.2.2.2.2.2.2.2.1 hC.2.2.1 hC.1 hcpyM (buildPreAt_withBudget.2 hpre.1) hτ hpre.2).mono fun st hx ↦ ?_
   rcases hx with hx | ⟨hpc, hq⟩
   · exact .inr hx
   refine .inl ⟨hpc, ?_⟩
   obtain ⟨σ', _, -, -, -, -, -, ⟨lines, hd, -, -⟩, -, hit, -, hso, -⟩ := hq
-  have h := ProverAsm.Layout.X64.Build.Back.placed_of_build hpre.held.1 ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩ hd hso
+  have h := ProverAsm.Layout.X64.Build.Back.placed_of_build hpre.1 ⟨hP.scratch, hP.starts, hP.tables, hP.buffers⟩ hd hso
   exact ⟨σ', lines, hd, ⟨h.scratch, h.starts, h.tables, h.buffers⟩, hit⟩
 
-/-- **P.05 with the additions holds**, for every runtime, stack and thread base. -/
+/-- **P.05 with the changes holds**, for every runtime, stack and thread base. -/
 theorem p05_fixed : P05Fixed rt S Sw tb cell off := fun a b c d ↦ by
   obtain ⟨h1, h2, h3, h4, h5, -, -, -, h9, h10⟩ := p05Rest a b c d
   exact ⟨h1, h2, h3, h4, fun hb ↦ ⟨coldProgress, (h5 hb).2⟩, fun _ ↦ buildEntry, fun _ _ ↦ buildColdSetup, freshPlacement, h9, h10, fun _ _ ↦ p05_tableFillReturn_fixed, fun _ _ ↦ p05_buildProgress_fixed⟩
