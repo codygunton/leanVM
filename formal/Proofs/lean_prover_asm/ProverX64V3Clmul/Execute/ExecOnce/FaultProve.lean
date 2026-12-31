@@ -38,6 +38,7 @@ different stops. `prove_fault_if` is the one proof of both.
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -237,26 +238,24 @@ private theorem fault_from_call {st : MachineState} {G : MachineState → Prop} 
     ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hl hcb hcpu).mono fun _ h ↦ h.imp_left fun ⟨e1, ⟨hrate, hbuf, _, _, hw⟩, e2⟩ ↦ ⟨e1, fault_status hρ hrate hbuf hw, e2⟩
 
 /-- **What is known at `cpu::prove`'s call** at `st`, in a call of Prove from `b`: the runtime is at `σ`, and `start` made `program`, in the blocks `bl`. The parts are those that `return_from_call` takes. -/
-@[expose] def CallKnown (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (R M : BitVec 64 → Prop) (t : Option GPowHdr) (σ : RtState)
+@[expose] def CallKnown [CallShape] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (R M : BitVec 64 → Prop) (t : Option GPowHdr) (σ : RtState)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (st : MachineState) : Prop :=
   AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ program bl st.data ∧ ProverX64V3Clmul.Shim.ProgramApart bl st.data ∧
     ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (callMem tb M t st.data.dmem) p) σ st.data tb off ∧
-    EntryBlocks b (sharedMem tb M t) (callMem tb M t st.data.dmem) σ st.data ∧ CallRestart shimRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ program bl st
+    EntryBlocks b (sharedMem tb M t) (callMem tb M t st.data.dmem) σ st.data ∧ CallRestart callRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ program bl st
 
-/-- **From Prove's entry to `cpu::prove`'s call** (`CallKnown`), or to a return before it, or to a failed allocation of `start`. The input and the rate may be any: nothing is asked of them. -/
-theorem prove_to_call {So : Nat} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hlk : ExecLink)
+/-- **From Prove's entry to `cpu::prove`'s call** (`CallKnown`), or to a return before it, or to a failed allocation of `start`. The input and the rate may be any: nothing is asked of them.
+Of the placed code only Prove, the two functions of the drop of the program, and `extraCode` are asked. -/
+theorem prove_to_call_of {So kd kh : Nat} (hkd : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code kd) (hkh : Placed ProverX64V3Clmul.Isa.IsaRHintHashMap.code kh) (c3 : ExtraPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hlk : ExecLink)
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
     (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) :
     Eventually (step1 Host.exe) (fun st ↦ ((EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) ∧
       Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
-  obtain ⟨-, -, c3⟩ := execCode_of_listPlaced hl
   have b1 := B.build
   have b2 := B.once
   have hlib' := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S by omega)
   have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
-  obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
-  obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
   refine eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) ((entry_started I.hyp I.image hp (fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right (·.resolve_right id)) hpath I.hole
     I.ready.random I.live fun q hq hx ↦ I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))).bind fun r hr ↦ ?_)
   rcases hr with hr | hr
@@ -269,6 +268,17 @@ theorem prove_to_call {So : Nat} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul
   · exact .inr ⟨hpc, σ, program, bl, ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩, a7, ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3, a9, a10⟩
   · have hK := hk.state I hxo hMx
     exact .inl (.inl ⟨h1, σ, t', ⟨hk.inv, hk.live, hk.got⟩, hk.fresh, hK, hk.blocks, hK.laterCalls I hxo hk.live hk.got⟩)
+
+/-- **`prove_to_call_of`**, where the ingested functions are in the program. -/
+theorem prove_to_call {So : Nat} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hlk : ExecLink)
+    (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibrary b.rt b.S Sw So tb cell off)
+    (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
+    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) :
+    Eventually (step1 Host.exe) (fun st ↦ ((EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) ∧
+      Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
+  let ⟨_, hkd⟩ := isa_placed hl 31 rfl
+  let ⟨_, hkh⟩ := isa_placed hl 19 rfl
+  prove_to_call_of hkd hkh (execCode_of_listPlaced hl).2.2 hp hpath hlk hxo B I hMx hstart
 
 /-- **From `cpu::prove`'s call on, for a run of the statement's executor that fails**: the ends of `prove_fault_if`, with no premise on `start`. -/
 theorem fault_of_known {Ln : Prop} {pc : Nat} {f : Exec.Fault}
@@ -323,7 +333,7 @@ theorem fault_of_known {Ln : Prop} {pc : Nat} {f : Exec.Fault}
     have once := once_inside (G := fun st ↦ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
       (fun _ h ↦ h.elim (fun h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1) fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 _ h.1)
       (once_tied (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩)
-    have hcpu := publish_unwritten K B hcp hcw A hs once hlib.1 (by omega) hu
+    have hcpu := publish_unwritten K.head B hcp hcw A hs once hlib.1 (by omega) hu
     have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
       (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld a9
       hcpu

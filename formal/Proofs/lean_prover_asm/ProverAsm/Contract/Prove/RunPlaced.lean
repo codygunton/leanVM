@@ -28,6 +28,7 @@ at each place `cd` of `prove_execution`; `exists_runCode` gives such a place.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverAsm.Contract.Prove.PlacedCode (RunCode)
@@ -178,7 +179,6 @@ section
 open ProverAsm.Model.End
 open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverX64V3Clmul.Hints (GPowHdr)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Statement (AtAllocFailure)
 open ProverX64V3Clmul.Shim
 open LeanVM LeanVM.Prover ProverAsm.Model.Orch
@@ -189,10 +189,10 @@ variable [Host] {Trace Block : Type} {C : Callees (EntryTypes Trace Block)} {XR 
   {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
 
 /-- **From `cpu::prove`'s entry to `prove_execution`'s** (`cpu_prove_to_execution`), from the placed code. -/
-theorem cpu_prove_to_execution_run {cd So : Nat} (K : RunCode cd) {R : OnceRel Trace Block}
-    (hpre : CpuProvePreGot shimRepr rt S σ0 x program bl ρ m0)
-    (hsh : SharedCall shimRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
-    (hone : ExecuteOnceShared (readyVocab tb cell off σs ms) shimRepr R XR rt So x
+theorem cpu_prove_to_execution_run [CallShape] {cd So : Nat} (K : RunCode cd) {R : OnceRel Trace Block}
+    (hpre : CpuProvePreGot callRepr rt S σ0 x program bl ρ m0)
+    (hsh : SharedCall callRepr tb cell off σs ms H0 S σ0 program bl m0) (hrun : ∀ program, OnceRuns C R x program)
+    (hone : ExecuteOnceShared (readyVocab tb cell off σs ms) callRepr R XR rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦

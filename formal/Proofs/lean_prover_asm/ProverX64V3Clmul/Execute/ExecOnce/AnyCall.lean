@@ -44,6 +44,7 @@ the contract that says more of an error, which is not `SegStopIn`. So neither en
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -130,7 +131,7 @@ inductive CallStop [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off 
 - `stopped`: a state at a stop. For a run that halts, `prove_run` says more: which steps are before it;
 - `frame`, `lost`: **the two open ends**, both for a fault only. `frame`: `cpu::prove`'s entry with a main frame of `2^28` cells or more; the fault is `outOfMemory` at `pc` 0. `lost`: inside
   `execute_once`, with the right error in memory and a bad pointer in the lanes' `Vec` (`LanesLost`). Nothing is proved after these two states. -/
-inductive CallEnd [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (x : ProverAsm.Statement.Input)
+inductive CallEnd [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (x : ProverAsm.Statement.Input)
     (L : List MachineState) : Prop
   | returned {st : MachineState} (mem : st ∈ L) (back : ErrorBack b tb off M t x st)
   | refused {st : MachineState} (mem : st ∈ L) (back : EarlyBack (Block := Block) noRun b tb off M x st)
@@ -139,7 +140,7 @@ inductive CallEnd [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : Bi
       {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 m : MachineData} {c : SegRun.Top.Ctx}
       (rate : x.RateOk) (halts : x.execution = .ok ex)
       (path : [⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] <+ L)
-      (started : StartReturned shimRepr b tb x r) (at_ : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ0 program bl0 m0)
+      (started : StartReturned callRepr b tb x r) (at_ : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ0 program bl0 m0)
       (made : ProverX64V3Clmul.Shim.StartProgram x program) (serial : SerialRun x program m1 y es) (fits : ¬ StackTooLarge Block program y es) (call : RunCall b.rt tb off S ks x program m c)
       (steps : HeadsOnOf namedLeg true (fun _ ↦ False) off (ReturnedWhole AtStop False (sharedMem tb M t) Block PagesOf b tb off cd S k ke (callMem tb M t) x Rp program y es bl0 σ0 m0 m L) L c
         ([⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩]))
@@ -153,7 +154,7 @@ inductive CallEnd [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : Bi
 
 /-- **What a call of Prove from `b` came to, with no open end**: `CallEnd` without `frame` and `lost`, and with one more kind of stop. `segment`: a state at a stop inside `segments::run`, for a run that
 fails, of the contract that says more of an error (`SegStopLanes`), in the call of `cpu::prove` at `m`. -/
-inductive CallEndClosed [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (x : ProverAsm.Statement.Input)
+inductive CallEndClosed [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (x : ProverAsm.Statement.Input)
     (L : List MachineState) : Prop
   | returned {st : MachineState} (mem : st ∈ L) (back : ErrorBack b tb off M t x st)
   | refused {st : MachineState} (mem : st ∈ L) (back : EarlyBack (Block := Block) noRun b tb off M x st)
@@ -162,7 +163,7 @@ inductive CallEndClosed [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (t
       {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 m : MachineData} {c : SegRun.Top.Ctx}
       (rate : x.RateOk) (halts : x.execution = .ok ex)
       (path : [⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] <+ L)
-      (started : StartReturned shimRepr b tb x r) (at_ : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ0 program bl0 m0)
+      (started : StartReturned callRepr b tb x r) (at_ : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ0 program bl0 m0)
       (made : ProverX64V3Clmul.Shim.StartProgram x program) (serial : SerialRun x program m1 y es) (fits : ¬ StackTooLarge Block program y es) (call : RunCall b.rt tb off S ks x program m c)
       (steps : HeadsOnOf namedLeg true (fun _ ↦ False) off (ReturnedWhole AtStop False (sharedMem tb M t) Block PagesOf b tb off cd S k ke (callMem tb M t) x Rp program y es bl0 σ0 m0 m L) L c
         ([⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩]))
@@ -259,7 +260,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **Each return of a call is one that the statement allows.** A path that ends in no return is at 2658, at a named stop, or at one of the two open ends. -/
-theorem CallEnd.outcome {L : List MachineState} (h : CallEnd Block b tb off cd S k ks ke M t x L) :
+theorem CallEnd.outcome [CallShape] {L : List MachineState} (h : CallEnd Block b tb off cd S k ks ke M t x L) :
     (∃ st ∈ L, st.pc = retOf b.m0 ∧ ProverAsm.Statement.ProveOutcome x b.outp b.buf b.cap st.data.dmem (ProverAsm.Statement.status st.data)) ∨ (∃ f ∈ L, f.pc = Host.addrOf (cd + 2658)) ∨
       (∃ st ∈ L, CallStop b tb off cd S st) ∨ (∃ st ∈ L, st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ x.execution = .error (0, .outOfMemory)) ∨
       ∃ st ∈ L, ∃ err, LanesLost err ⟨b.m0, Host.addrOf b.k⟩ st := by
@@ -275,7 +276,7 @@ theorem CallEnd.outcome {L : List MachineState} (h : CallEnd Block b tb off cd S
   | lost mem _ _ _ _ lanes => exact .inr (.inr (.inr (.inr ⟨_, mem, _, lanes⟩)))
 
 /-- **Each return of a call is one that the statement allows.** A path that ends in no return is at 2658 or at a named stop. -/
-theorem CallEndClosed.outcome {L : List MachineState} (h : CallEndClosed Block b tb off cd S k ks ke M t x L) :
+theorem CallEndClosed.outcome [CallShape] {L : List MachineState} (h : CallEndClosed Block b tb off cd S k ks ke M t x L) :
     (∃ st ∈ L, st.pc = retOf b.m0 ∧ ProverAsm.Statement.ProveOutcome x b.outp b.buf b.cap st.data.dmem (ProverAsm.Statement.status st.data)) ∨ (∃ f ∈ L, f.pc = Host.addrOf (cd + 2658)) ∨
       (∃ st ∈ L, CallStop b tb off cd S st) ∨
       ∃ st ∈ L, ∃ σ m, SegStopLanes AtStop (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st := by

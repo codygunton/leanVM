@@ -16,6 +16,7 @@ capacity `n` and length `0` is not read, so the clause leaves it free. `SeedOwn`
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Contract.Layout (TablesBuilt)
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
@@ -24,7 +25,7 @@ open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 open ProverAsm.Statement.TranscriptTier (Region InRegions)
 open ProverAsm.Model.Execute (Plan WalkState planNew maxCells Compiled)
 open ProverAsm.Model.End (HeapBlock elemsBlocks elemBlocks)
-open ProverAsm.Model.End.Repr (shimRepr restrict_eq)
+open ProverAsm.Model.End.Repr (restrict_eq)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Shim (WitnessIn)
 open LeanVM.Parameters (E)
@@ -35,7 +36,7 @@ variable {d : DataMem} {p : BitVec 64} {ws : List (String × List (List E))} {wb
 
 open ProverX64V3Clmul.Shim.EntryImage in
 /-- **The elements' 48 bytes are in the blocks that hold the witness.** -/
-theorem witness_array (hw : WitnessIn shimRepr d p.toNat ws wb) {i j : Nat} (hi : i < ws.length) (hj : j < 48) :
+theorem witness_array [CallShape] (hw : WitnessIn callRepr d p.toNat ws wb) {i j : Nat} (hi : i < ws.length) (hj : j < 48) :
     InRegions wb (p + BitVec.ofNat 64 (48 * i) + BitVec.ofNat 64 j) := by
   refine Classical.byContradiction fun hn ↦ ?_
   have he := elem_at (hw (d.erase (p + BitVec.ofNat 64 (48 * i) + BitVec.ofNat 64 j)) fun b hb k hk ↦
@@ -49,7 +50,7 @@ variable [Host] {rt : Runtime} {tb : BitVec 64} {off S0 S : Nat} {x : Input} {pr
   {H0 : BitVec 64 → Prop} {m0 : MachineData}
 
 /-- **`seed_closed` at each call in the run of `cpu::prove` from `m0`**, for each buffer of the lanes' `Vec`. `hb`: `start` built `TABLES`; `hel`: the elements' own blocks. -/
-theorem seed_at_run_elems {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState → Prop} (hpl : Placed ExecuteExecuteOnce.code k)
+theorem seed_at_run_elems [CallShape] {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState → Prop} (hpl : Placed ExecuteExecuteOnce.code k)
     (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (hcode : OnceCode)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hb : TablesBuilt m0.dmem) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hmf : program.decoded.mainFrame < maxCells)
@@ -57,7 +58,7 @@ theorem seed_at_run_elems {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : Machin
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : PlanJob.StartStops AllocAbort Stp (rt.withBudget Sl) tb off m0)
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
-    (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
+    (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl seg m)
     (hel : ∀ b ∈ elemsBlocks m.dmem (reg m .rdx) 0 program.decoded.witness.length, b ∈ σ.live ∧ ¬ Meets H b ∧ b ∉ onceBuf m) :
     ∃ P : PoolSt, P.At σ tb (tb + addrOf workerIdDtpoffLabel) off m.dmem ∧

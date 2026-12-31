@@ -32,6 +32,7 @@ dispatch; and the epilogue after the last pass, or after a dispatch whose segmen
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -58,7 +59,7 @@ open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
 
 /-- **From `cpu::prove`'s call at `m0`, the last of `D`, on the path `L`**, in this order: the first call of `execute_once` at `m`, the call `c` of `segments::run` at the seed,
 all passes of its loop up to its epilogue (`HeadsOn`), and `ReturnedOn`. -/
-def CallsOnOf [Host] (F : LegRead) (ws : Bool) (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et Ep : MachineState → Prop) (Lc : LayoutEnds) (Block : Type) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop)
+def CallsOnOf [CallShape] [Host] (F : LegRead) (ws : Bool) (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et Ep : MachineState → Prop) (Lc : LayoutEnds) (Block : Type) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop)
     (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 : MachineData) (L D : List MachineState) : Prop :=
@@ -68,7 +69,7 @@ def CallsOnOf [Host] (F : LegRead) (ws : Bool) (md : ProverX64V3Clmul.Execute.Se
       HeadsOnOf F ws (WayStopOf md Et Ep b tb off) off (fun D ↦ ReturnedOnOf F md Et Ep Lc Block N b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D) L c (D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [q]))
 
 /-- **`CallsOnOf` where each state is only named on the path, of the walks of a pass only the first, and the setups' stops are any stop entry**, as the trusted contracts allow. -/
-abbrev CallsOn [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+abbrev CallsOn [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 : MachineData) (L D : List MachineState) : Prop :=
   CallsOnOf namedLeg false .any AtStop AtStop AtStop LayoutCause Block PagesFrom b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D
@@ -77,10 +78,10 @@ abbrev CallsOn [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVe
 call at `m0` on the `program` that `start` made, or Prove's return with an error of the input (`ReturnK`). There: what the call has (`AtProve`, `PublishStart`), the executor's
 image (`ExecLoaded`), `TABLES` built, the caller's blocks (`EntryBlocks`), and the program's serial run `y`, `es`. From it, for this one program and this one run, `CallsOn` and `X`: what is to be said more of the same
 path. `Xr`: more of an early return. -/
-def ProvePassesWith [Host] (F : LegRead) (ws : Bool) (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) {Block : Type} (W Et Ep : MachineState → Prop) (Lc : LayoutEnds) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop)
+def ProvePassesWith [CallShape] [Host] (F : LegRead) (ws : Bool) (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) {Block : Type} (W Et Ep : MachineState → Prop) (Lc : LayoutEnds) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop)
     (Xr : MachineState → Prop) (X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop) (Sp : MachineState → Prop) (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S k ks ke : Nat)
     (H : BitVec 64 → Prop) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (L D : List MachineState) : Prop :=
-  ∃ r, F L Sp D r ∧ (Sp r ∨ StartReturned shimRepr b tb x r ∧
+  ∃ r, F L Sp D r ∧ (Sp r ∨ StartReturned callRepr b tb x r ∧
     ∃ q, D ++ [r] ++ [q] <+ L ∧ ((ReturnK C₀ b tb x q ∧ Xr q) ∨ ∃ (m0 : MachineData) (σ0 : RtState) (program : ProverAsm.Model.Shim.Program) (bl0 : List HeapBlock)
         (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List Emit),
       q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ PublishStart b.rt tb off b.S x program bl0 x.rho σ0 (Hm m0.dmem) m0 ∧
@@ -91,9 +92,9 @@ def ProvePassesWith [Host] (F : LegRead) (ws : Bool) (md : ProverX64V3Clmul.Exec
 /-- **From Prove's entry `b`, the last of `D`, on the path `L`**, for the statement's execution `ex` on the input and its replay `Rp`: `start`'s return, or one of its stops `Sp`; then `cpu::prove`'s
 call at `m0` on the `program` that `start` made, or Prove's return with an error of the input (`ReturnK`). There: what the call has (`AtProve`, `PublishStart`), the executor's
 image (`ExecLoaded`), `TABLES` built, the caller's blocks (`EntryBlocks`), and the program's serial run `y`, `es`. From it, for this one program and this one run, `CallsOn`. -/
-def ProvePassesOf [Host] (F : LegRead) (ws : Bool) (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et Ep : MachineState → Prop) (Lc : LayoutEnds) {Block : Type} (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop) (Sp : MachineState → Prop) (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S k ks ke : Nat)
+def ProvePassesOf [CallShape] [Host] (F : LegRead) (ws : Bool) (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et Ep : MachineState → Prop) (Lc : LayoutEnds) {Block : Type} (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop) (Sp : MachineState → Prop) (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S k ks ke : Nat)
     (H : BitVec 64 → Prop) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (L D : List MachineState) : Prop :=
-  ∃ r, F L Sp D r ∧ (Sp r ∨ StartReturned shimRepr b tb x r ∧
+  ∃ r, F L Sp D r ∧ (Sp r ∨ StartReturned callRepr b tb x r ∧
     ∃ q, D ++ [r] ++ [q] <+ L ∧ (ReturnK C₀ b tb x q ∨ ∃ (m0 : MachineData) (σ0 : RtState) (program : ProverAsm.Model.Shim.Program) (bl0 : List HeapBlock)
         (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List Emit),
       q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ PublishStart b.rt tb off b.S x program bl0 x.rho σ0 (Hm m0.dmem) m0 ∧
@@ -102,7 +103,7 @@ def ProvePassesOf [Host] (F : LegRead) (ws : Bool) (md : ProverX64V3Clmul.Execut
       CallsOnOf F ws md W Et Ep Lc Block N b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L (D ++ [r] ++ [q])))
 
 /-- **`ProvePassesOf` where each state is only named on the path, of the walks of a pass only the first, and the setups' stops are any stop entry**, as the trusted contracts allow. -/
-abbrev ProvePasses [Host] {Block : Type} (Sp : MachineState → Prop) (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S k ks ke : Nat)
+abbrev ProvePasses [CallShape] [Host] {Block : Type} (Sp : MachineState → Prop) (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S k ks ke : Nat)
     (H : BitVec 64 → Prop) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (L D : List MachineState) : Prop :=
   ProvePassesOf namedLeg false .any AtStop AtStop AtStop LayoutCause PagesFrom Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D
 
@@ -111,7 +112,7 @@ end
 public section
 
 /-- What is said more is left out. -/
-theorem ProvePassesWith.passes [Host] {F : LegRead} {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {W Et Ep Xr : MachineState → Prop} {Lc : LayoutEnds} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop}
+theorem ProvePassesWith.passes [CallShape] [Host] {F : LegRead} {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {W Et Ep Xr : MachineState → Prop} {Lc : LayoutEnds} {X : MachineData → ProverAsm.Model.Shim.Program → WalkState GPow → List Emit → List MachineState → List MachineState → Prop}
     {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd S k ks ke : Nat} {H : BitVec 64 → Prop}
     {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {L D : List MachineState}
     (h : ProvePassesWith F ws md W Et Ep Lc N Xr X Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) : ProvePassesOf F ws md W Et Ep Lc N Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D := by
@@ -120,7 +121,7 @@ theorem ProvePassesWith.passes [Host] {F : LegRead} {ws : Bool} {md : ProverX64V
   rintro ⟨m0, σ0, program, bl0, m1, y, es, a1, a2, a3, a4, a5, a6, a7, a8, -⟩
   exact ⟨m0, σ0, program, bl0, m1, y, es, a1, a2, a3, a4, a5, a6, a7, a8⟩
 
-theorem ProvePassesOf.extra [Host] {F : LegRead} {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {W Et Ep Sp : MachineState → Prop} {Lc : LayoutEnds} {C₀ : Callees (EntryTypes RunTrace Block)} {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd S k ks ke : Nat}
+theorem ProvePassesOf.extra [CallShape] [Host] {F : LegRead} {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {W Et Ep Sp : MachineState → Prop} {Lc : LayoutEnds} {C₀ : Callees (EntryTypes RunTrace Block)} {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd S k ks ke : Nat}
     {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {L D : List MachineState}
     (h : ProvePassesOf F ws md W Et Ep Lc N Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) :
     ProvePassesWith F ws md W Et Ep Lc N (fun _ ↦ True) (fun _ _ _ _ _ _ ↦ True) Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D := by
@@ -133,7 +134,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
-theorem CallsOnOf.first {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {Lc : LayoutEnds} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Hm : DataMem → BitVec 64 → Prop} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock}
+theorem CallsOnOf.first [CallShape] {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {Lc : LayoutEnds} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Hm : DataMem → BitVec 64 → Prop} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock}
     {σ0 : RtState} {m0 : MachineData} {L D : List MachineState} (h : CallsOnOf namedLeg ws md W Et Ep Lc Block N b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D) :
     CallsOnOf firstLeg ws md W Et Ep Lc Block N b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D := by
   obtain ⟨m, bl, a1, a2, a3, a4, h⟩ := h
@@ -141,7 +142,7 @@ theorem CallsOnOf.first {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.Se
 
 /-- **The chain of `ProvePassesOf`, each leg up to its first stop** (`firstLeg`): where a stop may stand in the place of the next state, no state of the leg before the one that is named is in the set of
 these stops. So a stop that is named is the first of its leg, and a leg that goes on met none. `SeedOn`, `ReturnOn` and `BuildOn`, which stand beside the chain, stay as they are. -/
-theorem ProvePassesOf.first {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {Lc : LayoutEnds} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Sp : MachineState → Prop} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {Rp : ReplayFacts x.prog x.input ex} {L D : List MachineState}
+theorem ProvePassesOf.first [CallShape] {ws : Bool} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {Lc : LayoutEnds} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} {Sp : MachineState → Prop} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {Rp : ReplayFacts x.prog x.input ex} {L D : List MachineState}
     (h : ProvePassesOf namedLeg ws md W Et Ep Lc N Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) : ProvePassesOf firstLeg ws md W Et Ep Lc N Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D :=
   leg_first h fun _ ⟨h1, q, hq, h⟩ ↦ ⟨h1, q, hq, h.imp_right fun ⟨m0, σ0, program, bl0, m1, y, es, a1, a2, a3, a4, a5, a6, a7, h⟩ ↦
     ⟨m0, σ0, program, bl0, m1, y, es, a1, a2, a3, a4, a5, a6, a7, CallsOnOf.first h⟩⟩

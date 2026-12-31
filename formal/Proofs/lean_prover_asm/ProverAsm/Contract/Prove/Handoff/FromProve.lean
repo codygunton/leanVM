@@ -16,6 +16,7 @@ is valid, and each run that `execute_with` returns is one of the input's own pro
 
 namespace ProverAsm.Contract.Prove.Handoff
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -36,7 +37,7 @@ public section
   the run `e` that `execute_with` returned (`ran`);
 - `returned`: `cpu::prove`'s return to Prove. The clause gives the state there. It does not say why the call returned, nor what it returned;
 - `final`: Prove's return with an error of the input, or a failed allocation (`FinalK`). -/
-inductive PacketsEnd [Host] {Block : Type} (C : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd : Nat)
+inductive PacketsEnd [CallShape] [Host] {Block : Type} (C : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop
   | build {σ program bl m σ1 e ks ebl kbl cold T pool wp sc} {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {mx : MachineData}
       (at_ : AtProve b tb cell off Hm x σ program bl m)

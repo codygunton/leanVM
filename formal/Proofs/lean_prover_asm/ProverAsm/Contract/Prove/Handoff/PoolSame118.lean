@@ -81,8 +81,23 @@ theorem SharedEntry.poolOf118 {W : BitVec 64 → Prop} (h : SharedEntry (runRepr
     have o := (readyVocab tb cell' off σs ms).Sh.off hA q hq
     ⟨o.1, o.2.1, (h.2.1.2 q (.inl hq)).1⟩).same
 
+/-- **`POOL` is not set up at the call `ms`, if it is not at the build's start `m1`**: its bytes are those of `prove_execution`'s entry, where the shared memory has the history since the call (`ThreadsStep`). -/
+theorem SharedEntry.uninit118 (h : SharedEntry (runRepr Block) rt tb cell' off σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
+    (h1 : At118At cold rt HS me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hu : PoolUninit m1.dmem) : PoolUninit ms.dmem := by
+  have hA : (readyVocab tb cell' off σs ms).Sh.At σ mx.dmem H := h.2.1.1
+  have Q := h1.quiet_mem (X := InPool) h.1 fun q hq ↦
+    have hq := readyVocab_pool hA q hq
+    have o := (readyVocab tb cell' off σs ms).Sh.off hA q hq
+    ⟨o.1, o.2.1, (h.2.1.2 q (.inl hq)).1⟩
+  have hx : PoolUninit mx.dmem := ProverAsm.Runtime.WordAt.of_agree hu fun i hi ↦ by
+    rw [ProverAsm.Runtime.add_ofNat_add]
+    exact (Q.same _ (inRange_add (by omega))).symm
+  obtain ⟨M, t, hv, -⟩ := vocab_iff.1 hA
+  exact Classical.byContradiction fun hn ↦ (hv.thr.2 hn).2 hx
+
 end
 
+#guard_axioms SharedEntry.uninit118
 #guard_axioms SharedEntry.poolOf118
 #guard_axioms PoolWords.eq
 #guard_axioms SharedEntry.poolWords118

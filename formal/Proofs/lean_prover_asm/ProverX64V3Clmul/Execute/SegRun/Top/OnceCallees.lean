@@ -31,6 +31,7 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.X64
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial.A2 (A2Lib)
@@ -199,7 +200,7 @@ theorem onceLibs_of_contracts {σs : RtState} {ms : MachineData} {KE : (BitVec 6
   fun R H e a1 ↦ onceLibs_of_contracts_at FixedKit hRC h hx hdf hal hal' htab h1 h2 h3 R H e ⟨R, a1⟩ (by rw [a1]; rfl)
 
 /-- **`segRun_once` for each stop set `J`** of the claims (`hT`). -/
-theorem segRun_once_at {J Stp : MachineState → Prop} {S1 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {σ0 : RtState}
+theorem segRun_once_at [CallShape] {J Stp : MachineState → Prop} {S1 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {σ0 : RtState}
     {H0 : BitVec 64 → Prop} {m0 : MachineData} (hRC : RuntimeContracts rt S0 Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed SegmentsRun.code k)
     (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : ProverX64V3Clmul.DispKit.LibDf rt S0 tb off) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
     (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0) (h1 : S0 + 6128 ≤ Sc)
@@ -213,7 +214,7 @@ theorem segRun_once_at {J Stp : MachineState → Prop} {S1 k : Nat} {x : ProverA
     omega) hRC.1 (onceLibs_of_contracts hRC h hx hdf hal hal' htab h1 h2 h3)
 
 /-- **`segRun_once_at` for the calls with few shared reads** (`SegRunAtTight`). -/
-theorem segRun_once_tight {J Stp : MachineState → Prop} {S1 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {σ0 : RtState}
+theorem segRun_once_tight [CallShape] {J Stp : MachineState → Prop} {S1 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {σ0 : RtState}
     {H0 : BitVec 64 → Prop} {m0 : MachineData} (hRC : RuntimeContracts rt S0 Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed SegmentsRun.code k)
     (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : ProverX64V3Clmul.DispKit.LibDf rt S0 tb off) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
     (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0) (h1 : S0 + 6128 ≤ Sc)
@@ -228,7 +229,7 @@ theorem segRun_once_tight {J Stp : MachineState → Prop} {S1 k : Nat} {x : Prov
 
 /-- **`segments::run`'s contract at `execute_once`'s calls**, with a pool, or with none and a dispatch that sets it up. `hv`, `hsp`: the run's input and program;
 `j1`, `j2`: the stops of a dispatch and of the pool's setup are the caller's. -/
-theorem segRun_once {Stp : MachineState → Prop} {S1 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {σ0 : RtState}
+theorem segRun_once [CallShape] {Stp : MachineState → Prop} {S1 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {σ0 : RtState}
     {H0 : BitVec 64 → Prop} {m0 : MachineData} (hRC : RuntimeContracts rt S0 Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed SegmentsRun.code k)
     (h : SegRunPlaced) (hx : ExtraPlaced) (hdf : ProverX64V3Clmul.DispKit.LibDf rt S0 tb off) (hal : ∀ q ∈ ExecOnce.runRoData, (addrOf q.1).toNat % 16 = 0)
     (hal' : (addrOf ".LCPI195_0").toNat % 32 = 0) (htab : (addrOf Hints.tableLabel).toNat % 8 = 0) (h1 : S0 + 6128 ≤ Sc)

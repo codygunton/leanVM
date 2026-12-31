@@ -36,6 +36,7 @@ The parts: from the entry to `cpu::prove`'s the program's start frees none of th
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -74,7 +75,7 @@ def CallerCuts [Host] (b : ProverX64V3Clmul.Shim.Ctx) (H : BitVec 64 → Prop) (
           (∃ t, KeptState σd tb tlsOff (WarmMem σd T pool wp sc (tb + addrOf workerIdDtpoffLabel) ret.data.dmem) t ret.data) ∧ CallerKept b H σd ret.data)) stop)) joined)) cut))
 
 /-- **`cpu::prove`'s entry in Prove's call, with the caller's own blocks kept**: what `AtCpuProve` has, and `EntryBlocks`. -/
-def AtCallerKept [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
+def AtCallerKept [CallShape] [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
   st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, AtProve b tb cell off Hm x σ program bl st.data ∧
     PublishStart b.rt tb off b.S x program bl x.rho σ (Hm st.data.dmem) st.data ∧
     ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (Hm st.data.dmem) p) σ st.data tb off ∧ TablesBuilt st.data.dmem ∧
@@ -88,7 +89,7 @@ def AtCallerKept [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (o
   blocks kept (`notMet`). It is not said that it did not meet that entry without them: that is in `PublishedEnd`;
 - `inside`: the run reached `cpu::prove`'s entry with the caller's blocks (`caller`, `called`), and is in that call at a failed allocation, or at a stop of a setup or of `segments::run`, in a
   call of `execute_once` (`in_`). -/
-inductive KeptEndOf [Host] (W Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
+inductive KeptEndOf [CallShape] [Host] (W Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop
   | build {σ program bl m} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {P : Nat} {C : Callees (EntryTypes RunTrace Block)}
       {σ1 ebl kbl cold T pool wp sc} {mx : MachineData}
@@ -102,12 +103,12 @@ inductive KeptEndOf [Host] (W Et Ep : MachineState → Prop) {Block : Type} (C�
   | early (end_ : ReturnK C₀ b tb x st ∨ AllocAbort st) (notMet : RunsBy Host.exe (AtCallerKept b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
   | inside {σ program bl m} {y : WalkState GPow} {es : List Emit} (at_ : AtProve b tb cell off Hm x σ program bl m) (caller : EntryBlocks b (Hm b.m0.dmem) (Hm m.dmem) σ m)
       (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
-      (in_ : InOnceOf W (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
+      (in_ : InOnceOf W (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m ⟨b.m0, Host.addrOf b.k⟩ st)
       (stop : AllocAbort st ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf W (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
 
 /-- **`KeptEndOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
-abbrev KeptEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
+abbrev KeptEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop :=
   KeptEndOf AtStop AtStop AtStop C₀ b tb cell off cd S Hm x Rp st
 
@@ -129,7 +130,7 @@ theorem _root_.ProverAsm.Contract.Prove.EntryBlocks.kept {H H' : BitVec 64 → P
 
 /-- **The caller's own heap blocks on the build's run**, at 2656 and at 2658, with `KeptState`, for the cuts of the build with the caller's blocks (`RetainedWith`). `A`, `E`, `hl`: what `cpu::prove`'s entry
 `m` has (`AtCallerKept`). -/
-theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedWithOf.caller {k : Nat} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {cut : MachineState}
+theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedWithOf.caller [CallShape] {k : Nat} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {cut : MachineState}
     (h : RetainedWith (OwnBlocks σ (Hm m.dmem)) (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt S k σ1 tb off x pi hold a m1 cut) (A : AtProve b tb cell off Hm x σ program bl m)
     (E : EntryBlocks b (Hm b.m0.dmem) (Hm m.dmem) σ m) (hl : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) :
     CallerCuts b (Hm b.m0.dmem) S k tb off x pi hold a m1 cut := by

@@ -61,7 +61,7 @@ theorem RunStop.on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Lc : Layo
   | layout h0 h => exact .layout h0 h
 
 omit [Host] in
-private theorem names_mem {Z L : List MachineState} {q : MachineState} (h : Names Z L) (hq : q ∈ L) : q ∈ Z := by
+theorem names_mem {Z L : List MachineState} {q : MachineState} (h : Names Z L) (hq : q ∈ L) : q ∈ Z := by
   induction h with
   | nil => exact hq
   | cons d _ ih => exact (List.mem_cons.1 hq).elim (fun h ↦ h ▸ List.mem_cons_self) fun h ↦ List.mem_cons_of_mem _ (ih h)

@@ -7,19 +7,19 @@ import ProverAsm.Heavy
 /-!
 # The published run in one given execution of a Rust caller's call of `cpu::prove` (x86-64)
 
-**`publication_own_program`**: a Rust caller has a `Program` in memory and calls `cpu::prove` (`ProgramCall`); `r` is one execution from its entry. It is `publication_own_ends` without the C entry: the place of the call is 0. `CallPublication` is the same predicate.
+**`publication_own_program`**: the premise on the caller is `ProgramCall`: a `Program` is in memory, and `cpu::prove` is called; `r` is one execution from its entry. It is `publication_own_ends` without the C entry: the place of the call is 0. `CallPublication` is the same predicate.
 
 No premise is on `start`. `TOPOLOGY`'s setup asks for random bytes if the thread's keys are not drawn. Its contract (`TopologyInitSpec`) gives a return or a stop entry, so a request there that never returns is excluded by this premise.
 
-**Not said**: the return address of the call. That the aggregation's call is a `ProgramCall`: it asks that the program has no function ranges and no source lines, and the compiled guest has both.
+**Not said**: the return address of the call. That a real caller's state is a `ProgramCall`. The layout of the program is a parameter (`CallShape`); where a statement names none, it is the one of the C entry's program (`shimShape`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Model.End (HeapBlock EntryTypes)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Orch (Callees)
@@ -40,7 +40,7 @@ public section
 variable [Host] {x : Input} {tb : BitVec 64} {off Sw S Sc kp ke : Nat} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : LeanVM.Semantics.Execution x.prog} {Et Ep : MachineState → Prop}
 
 /-- **The published run in one given execution of a Rust caller's call of `cpu::prove`**, for any ends `Et`, `Ep` of the two setups. `T`: the stack below the call. -/
-theorem publication_own_program {rt : Runtime} {T : Nat} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {H : BitVec 64 → Prop} {m : MachineData}
+theorem publication_own_program [shape : CallShape] {rt : Runtime} {T : Nat} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {H : BitVec 64 → Prop} {m : MachineData}
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
@@ -52,7 +52,7 @@ theorem publication_own_program {rt : Runtime} {T : Nat} {σ : RtState} {program
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The state at the call, and the program is the input's.
-    (I : ProgramCall rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
+    (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
     -- `r` is one execution from `cpu::prove`'s entry.
     {r : Nat → MachineState} (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
     -- Only where the pool is not set up at the call: the ends of the two setups that are allowed, `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. `setupsEnd_run` gives them with no premise, `setupsEnd_known` with named ends for `POOL`.

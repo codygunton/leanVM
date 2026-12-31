@@ -39,6 +39,7 @@ that its executor halts (`hex`) and the facts on the replay (`ReplayFacts`, `Rep
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -59,14 +60,14 @@ public section
 
 /-- **`cpu::prove`'s entry in Prove's call**: the state `st` is that entry on a program that `start` made, with what the call has there (`AtProve`, `PublishStart`), the executor's image
 (`ExecLoaded`) and `TABLES` built. -/
-@[expose] def AtCpuProve [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
+@[expose] def AtCpuProve [CallShape] [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
   st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, AtProve b tb cell off Hm x σ program bl st.data ∧
     PublishStart b.rt tb off b.S x program bl x.rho σ (Hm st.data.dmem) st.data ∧
     ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (Hm st.data.dmem) p) σ st.data tb off ∧ TablesBuilt st.data.dmem
 
 /-- **`prove_execution`'s entry with the published run**: the state `st` is that entry (`AtExecution`) in a call of `cpu::prove` from `m` on the program that `start` made (`AtProve`), for
 callees that return the program's serial run, with at least its pages. `ExecLoaded`: the executor's image at `cpu::prove`'s entry, off all that the call may write. -/
-@[expose] def AtPublishedEntry [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+@[expose] def AtPublishedEntry [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     (st : MachineState) : Prop :=
   ∃ σ program bl m, ∃ (m1 : ProverAsm.Model.Execute.Mem GPow) (y : WalkState GPow) (es : List Emit) (P : Nat) (C : Callees (EntryTypes RunTrace Block)),
     AtProve b tb cell off Hm x σ program bl m ∧ ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off ∧ SerialRun x program m1 y es ∧ y.1.pages ≤ P ∧
@@ -75,17 +76,17 @@ callees that return the program's serial run, with at least its pages. `ExecLoad
 
 /-- **A run from Prove's entry `b` reaches `st` inside `execute_once`**, before `prove_execution`: it reaches `cpu::prove`'s entry `m` on the program that `start` made (`at_`, `called`), and
 in that call an entry of `execute_once` which has not returned with its postcondition, where that contract holds, with its ends in `W` and the stack `S` for the callees of `segments::run` (`inside`). `before`: a run from `b` to `st` that does not meet `prove_execution`'s entry with the published run. The three runs need not be the same one. -/
-structure InExecuteOf [Host] (W : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+structure InExecuteOf [CallShape] [Host] (W : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (y : WalkState GPow) (es : List Emit) (st : MachineState) : Prop where
   at_ : AtProve b tb cell off Hm x σ program bl m
   serial : ∃ m1, SerialRun x program m1 y es
   called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
-  inside : InOnceOf W (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
+  inside : InOnceOf W (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
     (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m ⟨b.m0, Host.addrOf b.k⟩ st
   before : RunsBy Host.exe (AtPublishedEntry Block b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st
 
 /-- **`InExecuteOf` where that contract's ends are the stop entries.** -/
-abbrev InExecute [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+abbrev InExecute [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (y : WalkState GPow) (es : List Emit) (st : MachineState) : Prop :=
   InExecuteOf AtStop Block b tb cell off S Hm x σ program bl m y es st
 
@@ -105,7 +106,7 @@ abbrev InExecute [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell 
 `W`: the ends of `execute_once`'s contract, in `claim` and `setup`.
 
 `cpu::prove` does not return before `prove_execution`'s entry. -/
-inductive PublishedEndOf [Host] (W Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
+inductive PublishedEndOf [CallShape] [Host] (W Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop
   | build {σ program bl m} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {P : Nat} {C : Callees (EntryTypes RunTrace Block)}
       {σ1 ebl kbl cold T pool wp sc} {mx : MachineData}
@@ -127,13 +128,13 @@ inductive PublishedEndOf [Host] (W Et Ep : MachineState → Prop) {Block : Type}
       (stop : SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
 
 /-- **The ends of the run where the setups' stops are any stop entry**, as the trusted contracts allow. -/
-abbrev PublishedEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
+abbrev PublishedEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop :=
   PublishedEndOf AtStop AtStop AtStop C₀ b tb cell off cd S Hm x Rp st
 
 /-- **The run from Prove's entry `b` up to `prove_execution`'s**: the state `st` is that entry with the published run (`AtPublishedEntry`), and a run from `b` to it meets no such state before; or an end
 before it: outside `execute_once` (`ReturnK`, `AllocAbort`, or `E`, before `cpu::prove`'s entry), or inside it (`InExecuteOf`). -/
-@[expose] def UpToEntryOf [Host] (W Et Ep E : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off S : Nat)
+@[expose] def UpToEntryOf [CallShape] [Host] (W Et Ep E : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
   (AtPublishedEntry Block b tb cell off Hm x st ∨
     ((ReturnK C₀ b tb x st ∨ AllocAbort st ∨ E st) ∧ RunsBy Host.exe (AtCpuProve b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st) ∨
@@ -238,6 +239,32 @@ theorem prove_to_published_entry_ends {W Et Ep E : MachineState → Prop} (hW : 
   refine (eventually_runsBy (R := AtPublishedEntry Block b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x) (fun _ ↦ .inl) front).mono fun _ ⟨h, hr⟩ ↦ ⟨?_, hr⟩
   exact h.imp_right fun h ↦ h.imp_right fun ⟨σ, program, bl, m, y, es, A, hser, hc, h, hi⟩ ↦ ⟨σ, program, bl, m, y, es, ⟨A, hser, hc, hi, hr⟩, h⟩
 
+/-- **From `prove_execution`'s entry with the published run**, for a run that came there from Prove's entry: to the cuts of the build and its other ends. No premise is on `start`. -/
+theorem published_of_entry {W Et Ep : MachineState → Prop}
+    -- The ends of the two setups.
+    (hN : SetupsEnd Et Ep b.rt tb off)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file.
+    (L : BuildRunLink) (Es : LayoutSecs szs secs sp sq sv)
+    -- The library and the stacks.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off)
+    -- The state at the call, with the input.
+    (I : LegalCall b x R tb cell off M t) (hv : ProverAsm.Statement.ValidInput x)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
+    {st : MachineState} (h : AtPublishedEntry Block b tb cell off (callMem tb M t) x st) (hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) :
+    Eventually (step1 Host.exe) (PublishedEndOf W Et Ep C₀ b tb cell off cd S (callMem tb M t) x Rp) st := by
+  have K := runCode hl hm hcd
+  obtain rfl := I.cellEq
+  obtain ⟨σ, program, bl, m, m1, y, es, P, C, A, hld, hser, hP, hC, e1, e2⟩ := h
+  obtain ⟨mx, pc⟩ := st
+  obtain rfl : pc = Host.addrOf cd := e1.1.trans (hcd.label (j := 0) rfl)
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, hran, hrun⟩ := prove_execution_retained_ends (hN.hole B.df (Nat.le_add_right _ 8) (pool_at_build B)) K L Es B hv (runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)) A e1 e2
+  obtain ⟨he, rfl⟩ := Prod.mk.inj ((hC _ _ _).symm.trans hran)
+  obtain rfl := Except.ok.inj he
+  exact hrun.mono fun _ hx ↦ .build A hld hser hP hC hr e1 e2 hx
+
 /-- **`prove_published_or`, where the two setups end in `Et` and `Ep` only** (`hN`). `W`: any set with the stop entries and these ends. -/
 theorem prove_published_ends {W Et Ep E : MachineState → Prop} (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st)
     -- The ends of the two setups.
@@ -257,16 +284,9 @@ theorem prove_published_ends {W Et Ep E : MachineState → Prop} (hW : ∀ st, A
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ PublishedEndOf W Et Ep C₀ b tb cell off cd S (callMem tb M t) x Rp st ∨
       E st ∧ RunsBy Host.exe (AtCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
-  have K := runCode hl hm hcd
-  obtain rfl := I.cellEq
   refine (prove_to_published_entry_ends (Block := Block) (C₀ := C₀) (S := S) hW hEt hEp hN hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).bind fun st ⟨h, hr⟩ ↦ ?_
-  rcases h with ⟨σ, program, bl, m, m1, y, es, P, C, A, hld, hser, hP, hC, e1, e2⟩ | ⟨h | h | h, early⟩ | ⟨σ, program, bl, m, y, es, hin, h⟩
-  · obtain ⟨mx, pc⟩ := st
-    obtain rfl : pc = Host.addrOf cd := e1.1.trans (hcd.label (j := 0) rfl)
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, hran, hrun⟩ := prove_execution_retained_ends (hN.hole B.df (Nat.le_add_right _ 8) (pool_at_build B)) K L Es B hv (runsProg_of_serial hv A.made hser hex Rp hparts hP (hC _ _ _)) A e1 e2
-    obtain ⟨he, rfl⟩ := Prod.mk.inj ((hC _ _ _).symm.trans hran)
-    obtain rfl := Except.ok.inj he
-    exact hrun.mono fun _ hx ↦ .inl <| .build A hld hser hP hC (hr.mono fun _ h ↦ h.elim) e1 e2 hx
+  rcases h with h | ⟨h | h | h, early⟩ | ⟨σ, program, bl, m, y, es, hin, h⟩
+  · exact (published_of_entry (C₀ := C₀) hN hl hm hcd L Es B I hv hex Rp hparts h (hr.mono fun _ h ↦ h.elim)).mono fun _ h ↦ .inl h
   · exact .done _ (.inl (.final h early hr))
   · exact .done _ (.inl (.startup h early hr))
   · exact .done _ (.inr ⟨h, early⟩)

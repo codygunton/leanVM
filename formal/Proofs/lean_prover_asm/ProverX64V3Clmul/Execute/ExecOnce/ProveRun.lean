@@ -36,6 +36,7 @@ the executor does not halt: there the run may read a cell that was never written
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -90,7 +91,7 @@ structure EarlyBack [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace B
 
 /-- **The state `f` at 2658 with all that the next stage gets**, for the run that `execute_once` published from `cpu::prove`'s call at `m0`: the memory's page count `P`, the entry `mx` of
 `prove_execution` with that run, the build's start `m1` with the arguments `a`, whose rows are those of the statement's execution `ex`, and `AtCommit`. -/
-def CommitReady [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (H : BitVec 64 → Prop) (tb : BitVec 64) (off cd : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
+def CommitReady [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (H : BitVec 64 → Prop) (tb : BitVec 64) (off cd : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 : MachineData)
     (f : MachineState) : Prop :=
   ∃ (P : Nat) (C : Callees (EntryTypes RunTrace Block)) (mx : MachineData) (σ1 : RtState) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m1 cut : MachineData),
@@ -103,13 +104,13 @@ def CommitReady [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (H : BitVe
 
 /-- **What a call of Prove from `b` came to**, on the path `L` from its entry, where the setups of `TOPOLOGY` and of `POOL` end in `Et` and in `Ep` (`W`: those and the stop entries), a stop in `layout_of` has a cause in `Lc`, and `md` is how much is said of a stop in `segments::run`, for the statement's execution `ex` on the input `x` and its replay `Rp`. `H`: the memory that the calls of Prove share, `Hm` with
 `TABLES`' buffers. Each state that a case names is on `L`, in the order of its `path`. -/
-inductive RunOut [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et Ep : MachineState → Prop) (Lc : LayoutEnds) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (M : BitVec 64 → Prop)
+inductive RunOut [CallShape] [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et Ep : MachineState → Prop) (Lc : LayoutEnds) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (M : BitVec 64 → Prop)
     (t : Option Hints.GPowHdr) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (L : List MachineState) : Prop
   /-- **An error of the input that Prove finds before `cpu::prove`'s call**: `start` returned at `r`, and Prove at `q` (`EarlyBack`). -/
-  | refused {r q : MachineState} (path : [⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [q] <+ L) (started : StartReturned shimRepr b tb x r) (back : EarlyBack C₀ b tb off M x q)
+  | refused {r q : MachineState} (path : [⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [q] <+ L) (started : StartReturned callRepr b tb x r) (back : EarlyBack C₀ b tb off M x q)
   /-- **A stack that is too large, status 18**: `start` returned at `r`, `cpu::prove` was called at `q` on the `program` that `start` made, and Prove returned at `f` (`LateBack`). -/
   | late {r q f : MachineState} {program : ProverAsm.Model.Shim.Program} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}
-      (path : [⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [q] ++ [f] <+ L) (started : StartReturned shimRepr b tb x r) (called : q.pc = Kraken.label! cpuProveLabel)
+      (path : [⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [q] ++ [f] <+ L) (started : StartReturned callRepr b tb x r) (called : q.pc = Kraken.label! cpuProveLabel)
       (made : ProverX64V3Clmul.Shim.StartProgram x program) (serial : SerialRun x program m1 y es) (back : LateBack Block b tb off M t x program y es f)
   /-- **The build is at its end and the trace is dropped.** `path`: `start`'s return `r`, `cpu::prove`'s call at `m0`, the first call of `execute_once` at `m`, its call `c` of `segments::run`. `made`,
   `serial`: the program and its serial run. `fits`: its stack is not too large. `steps`: all steps from there on, in order: each pass of `segments::run`, the return of the call, the
@@ -118,7 +119,7 @@ inductive RunOut [Host] (md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode) (W Et
   | built {r : MachineState} {program : ProverAsm.Model.Shim.Program} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState}
       {m0 m : MachineData} {c : SegRun.Top.Ctx}
       (path : [⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] <+ L)
-      (started : StartReturned shimRepr b tb x r) (at_ : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ0 program bl0 m0)
+      (started : StartReturned callRepr b tb x r) (at_ : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ0 program bl0 m0)
       (made : ProverX64V3Clmul.Shim.StartProgram x program) (serial : SerialRun x program m1 y es) (fits : ¬ StackTooLarge Block program y es) (call : RunCall b.rt tb off S ks x program m c)
       (steps : HeadsOnOf namedLeg true (fun _ ↦ False) off (ReturnedWhole Ep False (sharedMem tb M t) Block PagesOf b tb off cd S k ke (callMem tb M t) x Rp program y es bl0 σ0 m0 m L) L c
         ([⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩]))
@@ -194,7 +195,7 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {tb : BitVec 64} {cd S k ke : Nat} {H :
   {m0 m : MachineData} {D : List MachineState}
 
 /-- **The steps from `prove_execution`'s entry with no error end at 2658** (`CommitReady`). -/
-theorem EntryWhole.ready (h : EntryWhole Ep False H Block PagesOf b tb off cd Hm x Rp program y es bl0 σ0 m0 L D) (hv : ProverAsm.Statement.ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program)
+theorem EntryWhole.ready [CallShape] (h : EntryWhole Ep False H Block PagesOf b tb off cd Hm x Rp program y es bl0 σ0 m0 L D) (hv : ProverAsm.Statement.ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program)
     (hser : SerialRun x program m1 y es) : ∃ f ∈ L, CommitReady Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 f := by
   obtain ⟨⟨mx, _⟩, -, rfl, C, P, hP, hC, e1, σ1, _, _, _, _, _, _, h⟩ := h
   rcases h with ⟨_, -, h | ⟨-, _, -, h⟩⟩ | ⟨d, m2, σ, M, a, -, -, hE, w, j, -, -, -, -, -, h⟩
@@ -204,7 +205,7 @@ theorem EntryWhole.ready (h : EntryWhole Ep False H Block PagesOf b tb off cd Hm
     h.elim fillsTo_end fun ⟨_, _, _, _, h⟩ ↦ fillsTo_end h
   exact ⟨f, mem_last hf, P, C, mx, σ, _, a, m2, w.data, hser.pages_cases hv made hP.1 hP.2, hC, e1, hE, σd, T, pool, wp, sc, v, hc⟩
 
-theorem ReturnedWhole.ready (h : ReturnedWhole Ep False H Block PagesOf b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D) (hv : ProverAsm.Statement.ValidInput x)
+theorem ReturnedWhole.ready [CallShape] (h : ReturnedWhole Ep False H Block PagesOf b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L D) (hv : ProverAsm.Statement.ValidInput x)
     (made : ProverX64V3Clmul.Shim.StartProgram x program) (hser : SerialRun x program m1 y es) : ∃ f ∈ L, CommitReady Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 f := by
   obtain ⟨_, -, -, -, -, ⟨-, h⟩ | ⟨-, _, _, _, _, _, _, -, -, -, -, -, -, -, -, -, h⟩⟩ := h
   · exact h.ready hv made hser
@@ -222,8 +223,8 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
     (_ : MachineData) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (L D : List MachineState) : Prop :=
   ∃ f, D ++ [f] <+ L ∧ (¬ StackTooLarge Block program y es ∨ LateBack Block b tb off M t x program y es f ∨ RunStop md Et Ep Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd f)
 
-/-- **The ordered steps and the return with a late error, on one path**, from `start`'s return `r`. The premises are those of `prove_run_causes`, but none on `start`. -/
-theorem run_passes_of_started_in {μ : ChainKind} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop}
+/-- **The ordered steps and the return with a late error, on one path**, from `start`'s return `r`, for any set `Sp` of `start`'s stops. The premises are those of `prove_run_causes`, but none on `start`. -/
+theorem run_passes_of_started_in_with {μ : ChainKind} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep Sp : MachineState → Prop}
     -- How much is said of a stop in `segments::run`.
     {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
     -- The ends of the two setups.
@@ -242,7 +243,7 @@ theorem run_passes_of_started_in {μ : ChainKind} {md : ProverX64V3Clmul.Execute
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     -- the state at `start`'s return
     {r : MachineState} (hr : StartReturned shimRepr b tb x r) :
-    CanIn μ ⟨b.m0, Host.addrOf b.k⟩ [⟨b.m0, Host.addrOf b.k⟩] r (fun L ↦ ProvePassesWith namedLeg true md W Et Ep Lc PagesOf (EarlyBack C₀ b tb off M x) (LateOn md Et Ep Lc Block b tb off cd M t x) AllocAbort C₀ b tb cell off cd S k ks ke (sharedMem tb M t)
+    CanIn μ ⟨b.m0, Host.addrOf b.k⟩ [⟨b.m0, Host.addrOf b.k⟩] r (fun L ↦ ProvePassesWith namedLeg true md W Et Ep Lc PagesOf (EarlyBack C₀ b tb off M x) (LateOn md Et Ep Lc Block b tb off cd M t x) Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t)
         (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) := by
   have K := runCode hl hm hcd
   obtain ⟨_, hcp⟩ := K.cpuProve
@@ -258,7 +259,7 @@ theorem run_passes_of_started_in {μ : ChainKind} {md : ProverX64V3Clmul.Execute
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
   obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
   obtain rfl := I.cellEq
-  refine passes_of_started_in hLc (ws := true) (md := md) (C₀ := C₀) (Sp := AllocAbort) (Xr := EarlyBack C₀ b tb off M x) (X := LateOn md Et Ep Lc Block b tb off cd M t x) (N := PagesOf) (fun _ _ h ↦ h) hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ
+  refine passes_of_started_in hLc (ws := true) (md := md) (C₀ := C₀) (Sp := Sp) (Xr := EarlyBack C₀ b tb off M x) (X := LateOn md Et Ep Lc Block b tb off cd M t x) (N := PagesOf) (fun _ _ h ↦ h) hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ
     hex Rp hparts ?_ ?_ hr
   · rintro q h1 ⟨σ, t', hk⟩
     have hK := hk.state I hxo hMx
@@ -282,6 +283,30 @@ theorem run_passes_of_started_in {μ : ChainKind} {md : ProverX64V3Clmul.Execute
       · exact .inr (.inr (.alloc (.inl h)))
       · exact .inr (.inr (.setup h))
       · exact .inr (.inr (.segment (h.map fun _ h ↦ h.1)))
+
+/-- **The ordered steps and the return with a late error, on one path**, from `start`'s return `r`. The premises are those of `prove_run_causes`, but none on `start`. -/
+theorem run_passes_of_started_in {μ : ChainKind} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop}
+    -- How much is said of a stop in `segments::run`.
+    {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hmd : md.Ok x.adv)
+    -- The ends of the two setups.
+    (hW : ∀ st, AtStop st → W st) (hEt : ∀ st, Et st → W st) (hEp : ∀ st, Ep st → W st) (hN : PoolUninit b.m0.dmem → SetupsEnd Et Ep b.rt tb off)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The statement's executor halts, with the facts on its replay.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
+    -- the state at `start`'s return
+    {r : MachineState} (hr : StartReturned shimRepr b tb x r) :
+    CanIn μ ⟨b.m0, Host.addrOf b.k⟩ [⟨b.m0, Host.addrOf b.k⟩] r (fun L ↦ ProvePassesWith namedLeg true md W Et Ep Lc PagesOf (EarlyBack C₀ b tb off M x) (LateOn md Et Ep Lc Block b tb off cd M t x) AllocAbort C₀ b tb cell off cd S k ks ke (sharedMem tb M t)
+        (callMem tb M t) x Rp L [⟨b.m0, Host.addrOf b.k⟩]) :=
+  run_passes_of_started_in_with hLc hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr
 
 /-- `run_passes_of_started_in` for some path (`Can`). -/
 theorem run_passes_of_started {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop}
@@ -308,7 +333,7 @@ theorem run_passes_of_started {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
   run_passes_of_started_in (μ := .path) hLc hmd hW hEt hEp hN hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hex Rp hparts hr
 
 /-- **What the states of a run up to `st` say**, with `ProvePassesWith` and `start`'s stop a failed allocation. -/
-theorem runOut_of_passes {Lc : LayoutEnds} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {l : List MachineState} {st : MachineState} (hl : Steps ⟨b.m0, Host.addrOf b.k⟩ l st)
+theorem runOut_of_passes [CallShape] {Lc : LayoutEnds} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {W Et Ep : MachineState → Prop} {l : List MachineState} {st : MachineState} (hl : Steps ⟨b.m0, Host.addrOf b.k⟩ l st)
     (hv : ProverAsm.Statement.ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) {Rp : ReplayFacts x.prog x.input ex}
     (h : ProvePassesWith namedLeg true md W Et Ep Lc PagesOf (EarlyBack C₀ b tb off M x) (LateOn md Et Ep Lc Block b tb off cd M t x) AllocAbort C₀ b tb (tb + addrOf workerIdDtpoffLabel) off cd S k ks ke (sharedMem tb M t)
         (callMem tb M t) x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) [⟨b.m0, Host.addrOf b.k⟩]) (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) :
@@ -320,7 +345,7 @@ theorem runOut_of_passes {Lc : LayoutEnds} {md : ProverX64V3Clmul.Execute.SegRun
   · obtain ⟨D, q, L', e, hq, hf⟩ := exists_first hn
     exact .stopped (e ▸ List.mem_append_right _ List.mem_cons_self) hq e hf h.passes.first
   replace hn : ∀ q ∈ (⟨b.m0, Host.addrOf b.k⟩ :: l : List MachineState), ¬ RunStop md Et Ep Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q := fun q hq h ↦ hn ⟨q, hq, h⟩
-  obtain ⟨r, q, hq, h1, h | ⟨program, y, es, bl0, σ0, m0, m, c, ⟨m1, hser⟩, ⟨f, hf, hX⟩, rfl, hA, hc, hpath, hsteps, hpass⟩⟩ := h.whole (fun q hq h ↦ hn q hq (.alloc (.inl h))) (fun _ hq ↦ (hl.onPath.mem hq).1) hn
+  obtain ⟨r, q, hq, h1, h | ⟨program, y, es, bl0, σ0, m0, m, c, ⟨m1, hser⟩, ⟨f, hf, hX⟩, rfl, hA, hc, hpath, hsteps, hpass⟩⟩ := h.whole_on (fun q hq h ↦ hn q hq (.alloc (.inl h))) (fun _ hq ↦ (hl.onPath.mem hq).1) hn
   · exact .refused hq h1 h.2
   have hu : (serialExec (Block := Block) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 (hser.noted_nil hv hA.made hex)
   by_cases he : StackTooLarge Block program y es

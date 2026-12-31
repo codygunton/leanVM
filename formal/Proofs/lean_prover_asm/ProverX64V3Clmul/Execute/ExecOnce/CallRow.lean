@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.CallPath
 public import ProverX64V3Clmul.Execute.ExecOnce.PoolRow
+import ProverX64V3Clmul.Execute.ExecOnce.StartHistory
 import ProverX64V3Clmul.Execute.ExecOnce.CallsCut
 import ProverX64V3Clmul.Execute.ExecOnce.SerialRunOf
 import ProverAsm.Contract.Prove.RunLibs
@@ -67,10 +68,10 @@ public section
 variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb : BitVec 64} {off Sw S Sc kp ke k ks kw c : Nat} {Block : Type} {Et Ep : MachineState → Prop} {Hm : DataMem → BitVec 64 → Prop} {X : Nat → Nat → Prop}
   {Y : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop} {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- **One given execution from its call of `cpu::prove` at the place `c`**, with the executor's path and the pools from one 23, for a valid input and a rate of 1 to 4. `A`: the state at the call. The premises are those of `call_path`, but the ends of the setups are asked also where the pool is set up at the call. A setup of `PoolSet` is one that `r` calls; it is not said that it is before the place where the pool is seen. -/
+/-- **One given execution from its call of `cpu::prove` at the place `c`**, with the executor's path and the pools from one 23, for a valid input and a rate of 1 to 4. `A`: the state at the call. The premises are those of `call_path`. A setup of `PoolSet` is one that `r` calls; it is not said that it is before the place where the pool is seen. -/
 theorem call_row (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The ends of the two setups on `r`.
-    (hN : SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off)
+    (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hk : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks)
     (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
@@ -90,19 +91,23 @@ theorem call_row (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
       CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e m (r f) → X e.fault.code f)
     -- The replay of an execution, and what is known at the build's start at the place `z`.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
-    (start : ∀ {z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}, (r z).pc = Host.addrOf (ke + 118) → BuildKnown b tb off x σB pi hold a (r z).data →
+    (start : ∀ {z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}, (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → (r z).pc = Host.addrOf (ke + 118) → BuildKnown b tb off x σB pi hold a (r z).data →
       ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → Y z σB pi hold a M) :
     CallRow r Block Et Ep (PoolSet r b.rt tb off m.dmem) kp ke k ks kw b tb off S Hm X Y x σ program bl m c := by
+  -- what is known at the build's start, with the pool's history since the call
+  have start0 : ∀ {z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}, (r z).pc = Host.addrOf (ke + 118) → BuildKnown b tb off x σB pi hold a (r z).data →
+      ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M :=
+    fun h1 h2 h3 h4 hb ↦ start hb h1 h2 h3 h4
   rcases hx : x.execution with e | ex
-  · exact .other ⟨e, hx⟩ (call_path hfit (fun _ ↦ hN) (fun _ ↦ hN) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hc hs A hst hld hb next17 next18 nextF hrep start)
+  · exact .other ⟨e, hx⟩ (CallPath.at_start (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) (fun hb h ↦ h hb) (call_path (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) hfit (fun hu ↦ hN (A.uninit hu)) (fun hu ↦ hN (A.uninit hu)) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hc hs A hst hld hb next17 next18 nextF hrep start0))
   obtain ⟨m1, y, es, hser, hread⟩ := serialRun_of_execute hv A.made hx
   obtain ⟨Rp, hparts⟩ := hrep ex hx
   -- the executor's states, with the pool at 23
   have runs : ∀ tpr : Bool, ChainEnd (fun i ↦ r (c + i)) (WayStopOf .alloc Et Ep b tb off) (HaltChain namedLeg (fun _ ↦ False) (MidPoolOfAt tpr (PoolSet r b.rt tb off m.dmem) PagesOf kp b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) Block b tb off S k ks kw Hm x σ program bl m y es)
       (HaltChain firstLeg (WayStopOf .alloc Et Ep b tb off) (MidPoolOfAt tpr (PoolSet r b.rt tb off m.dmem) PagesOf kp b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) Block b tb off S k ks kw Hm x σ program bl m y es) := fun tpr ↦ by
     have hr0 : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r c) := hs c (Nat.le_refl c)
-    have h : CanIn .each (r c) [] ⟨m, Kraken.label! cpuProveLabel⟩ _ := runCalls_pool (Block := Block) (W := PoolSet r b.rt tb off m.dmem) (tp := false) (μ := .each) (md := .alloc) (C := []) hr0 hfit (.of_setups fun _ ↦ hN) nofun
-      (fun _ ↦ hN.poolEnds.on_tied (Et := OrOff Et r) fun _ h ↦ .inr h) DispKit.poolOf_start hl hm hke hkp hk hks hkw B hge h1 h2 h3 A hst hld hb hv hser
+    have h : CanIn .each (r c) [] ⟨m, Kraken.label! cpuProveLabel⟩ _ := runCalls_pool (Block := Block) (W := PoolSet r b.rt tb off m.dmem) (tp := false) (μ := .each) (md := .alloc) (C := []) hr0 hfit (.of_setups fun hu ↦ hN (A.uninit hu)) nofun
+      (fun hu ↦ (hN (A.uninit hu)).poolEnds.on_tied (Et := OrOff Et r) fun _ h ↦ .inr h) DispKit.poolOf_start hl hm hke hkp hk hks hkw B hge h1 h2 h3 A hst hld hb hv hser
     rw [← hc] at h
     obtain ⟨n, h⟩ := h.each.met_from hr rfl
     have h1 := met_le (P' := HaltChain namedLeg (WayStopOf .alloc Et Ep b tb off) (MidPoolOfAt tpr (PoolSet r b.rt tb off m.dmem) PagesOf kp b.rt tb off b.S (b.S - 1024) b.σ₀ σ b.m0 m (Hm m.dmem) x program bl x.rho (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) Block b tb off S k ks kw Hm x σ program bl m y es) h fun L hL h ↦ by
@@ -117,7 +122,7 @@ theorem call_row (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
       ⟨D, q, a1, fun L' g ↦ ⟨a3, a4 L' g⟩⟩
     obtain ⟨hpool, P, ebl, kbl, σO, HO, hP, h23, hgo⟩ := h.2.choose_spec.2.1
     exact .published hx hser (met_le h fun _ _ h ↦ h.2) (fun i hi ↦ clean i (hi.trans hn)) hP ⟨σO, HO, h23⟩
-      (after_23 hP.1 hl hm hke hkp L E B hv hρ hr A hb hser ⟨σO, HO, h23⟩ (hgo.mono fun _ ⟨a1, a2, _⟩ ↦ ⟨a1, a2⟩) (fun h ↦ (hcell h).imp fun _ h ↦ ⟨(Nat.add_le_add_left hn c).trans h.1, h.2⟩) (.inr ⟨hread, ex, hx⟩) hrep (next17 hser) (next18 hser) start)
+      (After23.at_start (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) (fun hb h ↦ h hb) (after_23 (Y := fun z σB pi hold a M ↦ (PoolUninit (r z).data.dmem → PoolUninit m.dmem) → Y z σB pi hold a M) hP.1 hl hm hke hkp L E B hv hρ hr A hb hser ⟨σO, HO, h23⟩ (hgo.mono fun _ ⟨a1, a2, _⟩ ↦ ⟨a1, a2⟩) (fun h ↦ (hcell h).imp fun _ h ↦ ⟨(Nat.add_le_add_left hn c).trans h.1, h.2⟩) (.inr ⟨hread, ex, hx⟩) hrep (next17 hser) (next18 hser) start0))
       hpool (pool_after_23 (Block := Block) hl hm hke L E B hv hx Rp hparts A hser hP.1 (hgo.mono fun _ ⟨⟨a1, σ1, H1, a2, a3, a4, _⟩, a5, a6⟩ ↦ ⟨⟨a1, σ1, H1, _, _, ebl, kbl, rfl, a2, a3, a4⟩, a5, a6⟩) hr hN)
   cases runs true with
   | whole chain clean => exact whole true chain clean nofun

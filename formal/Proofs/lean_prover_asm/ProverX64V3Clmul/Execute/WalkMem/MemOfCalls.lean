@@ -90,7 +90,7 @@ theorem memConflict_of_lib_short (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS :
 /-- **`Mem::conflict`.** -/
 theorem memConflict_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 656 ≤ S) :
     MemConflictBareSpec rt S :=
-  (memConflict_of_lib_short hp hc hS).of_imp fun _ _ ↦ BareAt.noLongName
+  (memConflict_of_lib_short hp hc hS).of_imp fun _ _ ↦ SitesShort.noLong
 
 /-- **`Mem::spread`**, the table of `g`'s powers kept by a failed call too: a capacity overflow only for a long name. -/
 theorem memSpread_of_lib_short (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 1008 ≤ S) :
@@ -106,7 +106,7 @@ theorem memSpread_of_lib_short (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S
 /-- **`Mem::spread`**, the table of `g`'s powers kept by a failed call too. -/
 theorem memSpread_of_lib (hp : MemFnsPlaced) (hc : LibSpecs rt S0) (hS : S0 + 1008 ≤ S) :
     Spread.MemSpreadKeepSpec rt S :=
-  (memSpread_of_lib_short hp hc hS).of_imp fun _ _ ↦ BareAt.noLongName
+  (memSpread_of_lib_short hp hc hS).of_imp fun _ _ ↦ SitesShort.noLong
 
 end
 

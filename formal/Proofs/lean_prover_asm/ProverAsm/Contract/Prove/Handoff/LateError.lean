@@ -21,6 +21,7 @@ blocks `Bs`, which no call shares, have the bytes of `cpu::prove`'s entry.
 
 namespace ProverAsm.Contract.Prove.Handoff
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Protocol.Verifier LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -183,8 +184,8 @@ section
 variable [Host] {Block : Type} {program : ProverAsm.Model.Shim.Program} {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {mx : MachineData}
 
 /-- **The code computes the model's stack** at directive 69, from the counts that it reads. -/
-theorem lateCallees_fits {rt : Runtime} {S ρ : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {bl ebl kbl : List HeapBlock} {ks ks' : ProverAsm.Model.Orch.Blocks} {P : Nat}
-    (h : ProveExecutionFreedPre ProverAsm.Model.End.Repr.shimRepr (runRepr Block) rt (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ x program bl (withPages e P) ks ebl kbl ρ mx) :
+theorem lateCallees_fits [CallShape] {rt : Runtime} {S ρ : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {bl ebl kbl : List HeapBlock} {ks ks' : ProverAsm.Model.Orch.Blocks} {P : Nat}
+    (h : ProveExecutionFreedPre ProverAsm.Model.End.Repr.callRepr (runRepr Block) rt (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ x program bl (withPages e P) ks ebl kbl ρ mx) :
     FitsLayout (lateCallees e ks') program (withPages e P) mx := fun d hA ↦ by
   obtain ⟨_, _, hh, -, -⟩ := headPre_of (headRepr_run Block) h
   obtain ⟨⟨hrt, -, hp, he, -, hlive, -, -, -, -, -, hobj⟩, -⟩ := id h
@@ -228,10 +229,10 @@ theorem lateResult_iff {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.
   exact ⟨_, by simp only [proveExecBytes, ProverAsm.Model.Orch.proveExecution, hu, hlt]; rfl, .inr ⟨hu, hlt, rfl⟩⟩
 
 /-- **An end with an error before the build (`FrontErr`) is one that the model gives**, for the run `e` whose memory the code has in `P` pages. -/
-theorem frontErr_result {H : HoldSet} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)} {rt : Runtime} {S S' k ρ P : Nat} {σ σ' : RtState}
+theorem frontErr_result [CallShape] {H : HoldSet} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)} {rt : Runtime} {S S' k ρ P : Nat} {σ σ' : RtState}
     {ks ks' : ProverAsm.Model.Orch.Blocks} {bl ebl kbl ebl' kbl' : List HeapBlock} {st : MachineState} {x : ProverAsm.Statement.Input}
     (h : FrontErr H C rt S' k σ' x program (withPages e P) ks ebl' kbl' ρ mx st)
-    (hp : ProveExecutionFreedPre ProverAsm.Model.End.Repr.shimRepr (runRepr Block) rt (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ x program bl (withPages e P) ks ebl kbl ρ mx) :
+    (hp : ProveExecutionFreedPre ProverAsm.Model.End.Repr.callRepr (runRepr Block) rt (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ x program bl (withPages e P) ks ebl kbl ρ mx) :
     LateResult (lateCallees e ks') x program e ks' := by
   have hC := lateCallees_fits (ks' := ks') hp
   by_cases hu : e.unconstrainedReads = []
@@ -241,9 +242,9 @@ theorem frontErr_result {H : HoldSet} {C : ProverAsm.Model.Orch.Callees (ProverA
   · exact IsLateError.result (e := withPages e P) (.inl ⟨hu, rfl⟩) hC x ks'
 
 /-- **At the build's start (118) the model gives no input error**: the code has tested the number of unconstrained reads and the size of the layout's stack. -/
-theorem no_result_at118 {cold : Option Nat} {rt : Runtime} {S S' ρ T P : Nat} {σ σ0 σ1 : RtState} {H : HoldSet} {m d m1 : MachineData} {pool wp cell tb : BitVec 64} {sc : Scratches}
+theorem no_result_at118 [CallShape] {cold : Option Nat} {rt : Runtime} {S S' ρ T P : Nat} {σ σ0 σ1 : RtState} {H : HoldSet} {m d m1 : MachineData} {pool wp cell tb : BitVec 64} {sc : Scratches}
     {x : ProverAsm.Statement.Input} {bl ebl kbl : List HeapBlock} {ks ks' : ProverAsm.Model.Orch.Blocks} (h : At118At cold rt H m S' σ0 T pool wp cell tb sc mx d σ1 m1)
-    (hp : ProveExecutionFreedPre ProverAsm.Model.End.Repr.shimRepr (runRepr Block) rt (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ x program bl (withPages e P) ks ebl kbl ρ mx) :
+    (hp : ProveExecutionFreedPre ProverAsm.Model.End.Repr.callRepr (runRepr Block) rt (S + ProverX64V3Clmul.Shim.ProveExec.hF.P + 8) σ x program bl (withPages e P) ks ebl kbl ρ mx) :
     ¬ LateResult (lateCallees e ks') x program e ks' := fun ⟨_, _, h'⟩ ↦ by
   obtain ⟨a, _, hh, hlen, -⟩ := headPre_of (headRepr_run Block) hp
   have hu : e.unconstrainedReads = [] := List.length_eq_zero_iff.mp (hlen.symm.trans (hh.at_.urLen.symm.trans h.reads))
@@ -258,7 +259,7 @@ variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {C : ProverAsm.Mo
   {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **`execution_late_error` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
-theorem execution_late_error_causes {Bs : HeapBlock → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem execution_late_error_causes [CallShape] {Bs : HeapBlock → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {mx : MachineData}
     {σ1 : RtState} {H : BitVec 64 → Prop} {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {ebl kbl : List HeapBlock}
@@ -355,8 +356,8 @@ theorem execution_late_error_causes {Bs : HeapBlock → Prop} {Lc : LayoutEnds} 
       · exact .inl (List.mem_append_right _ hg)
 
 /-- **From `prove_execution`'s entry `mx` in a call of Prove**, for the runtime `σ1`, the shared memory `H` and the run there, to the build's start with its facts, or to the return with an input error (`LateError`), or to a stop inside `layout_of`, called from a state `d` at directive 69 that a possible run comes to. The premises are
-those of `prove_execution_retained_blocks`. -/
-theorem execution_late_error {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+those of `prove_execution_retained_blocks_on`. -/
+theorem execution_late_error [CallShape] {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {mx : MachineData}
     {σ1 : RtState} {H : BitVec 64 → Prop} {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {ebl kbl : List HeapBlock}
