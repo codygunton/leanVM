@@ -307,7 +307,7 @@ theorem lev_leaf (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hM : BufInv 
         · exact h0
       refine (alloc_stepB h hSr hA hrsA' hlabA hcall hl hstop rfl rfl hrs hpos hborn (bx := [])
         (by rw [hbdB, List.append_nil])
-        (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
+        (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ ProverAsm.Runtime.CallRule m)
         (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
           (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
         hral (fun σ h1 h2 => ⟨h1, by rw [hrdi']; exact hpos', by rw [hrsi']; exact ⟨3, rfl⟩, h2⟩)

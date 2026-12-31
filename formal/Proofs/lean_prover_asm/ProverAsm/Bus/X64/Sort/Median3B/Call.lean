@@ -175,7 +175,7 @@ theorem callee_pre (hpre : Median3BPre rt S σ v ps key m0) (hS' : S' + 64 ≤ S
     Median3BPre rt S' σ v ps key d :=
   ⟨callee_rtPre hpre hS' hd hk0 hkeep hinv, src_of hpre hkeep,
     fun p hp => ⟨key_of hpre hkeep hp, callee_regions hpre hS' hd (hpre.2.2.1 p hp).2⟩, hq, hruns,
-    callee_regions hpre hS' hd hpre.2.2.2.2.2.1, hdf⟩
+    callee_regions hpre hS' hd hpre.2.2.2.2.2.1, ProverAsm.Runtime.CallRule.sub hpre.2.2.2.2.2.2 hd (by decide) hdf⟩
 
 /-- **What a call does**: a `CallEff` over a cut whose one region is the frame. -/
 theorem call_eff (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S) (hS' : S' + 64 ≤ S)

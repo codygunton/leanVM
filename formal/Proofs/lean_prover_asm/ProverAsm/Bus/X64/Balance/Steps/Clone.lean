@@ -87,7 +87,7 @@ theorem e1923_1924 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
   have hborn : (List.range' 7 (c1924.rs.length - 7)).all c1924.born.contains = true := by decide
   have hbd : c1924.bounds = alignF ++ [] := (List.append_nil _).symm
   refine (alloc_stepB h hSr hA (List.append_nil _).symm rfl hok hl hstop rfl rfl hrs hpsB hborn hbd
-    (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ m.df = false)
+    (Pc := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ ProverAsm.Runtime.CallRule m)
     (Qc := fun σ m m' => (∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
       (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false)
     (fun σ => hral σ) (fun _ h1 h2 => ⟨h1, by rw [hrdi]; exact hpos, ⟨3, by rw [hrsi]⟩, h2⟩) (n := (g 32).toNat) hpos
