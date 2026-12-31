@@ -44,7 +44,7 @@ open ProverX64V3Clmul.DispKit (Runs RunsBy SetupStopIn eventually_runsBy)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (joinStop_ok)
 open ProverX64V3Clmul.Shim (EntryBase RunOk Hyp Ended Reported prove_back afterProve_ended)
 open ProverAsm.Statement (OutRegion)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites keysCell)
+open ProverX64V3Clmul.Shim.StartK (startWrites keysCell)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 open ProverX64V3Clmul.Hints (GPowHdr TableMem)
 
@@ -148,7 +148,7 @@ theorem prove_reads_unwritten
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor fails on a cell that was never written.
     (hR : x.ReadsUnwritten) :
     Eventually (step1 Host.exe) (UnwrittenEnd C₀ b tb off S M t x) ⟨b.m0, Host.addrOf b.k⟩ := by
@@ -169,7 +169,7 @@ theorem prove_reads_unwritten
   -- to `cpu::prove`'s entry
   refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (prove_to_cpu_call (S := AllocAbort) (C := C₀)
     (G := fun PR' _ ↦ PR' = shimRepr) (X := InRegions execOnly.readOnly) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp
-    (fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right (·.resolve_right id)) L.path
+    hstart L.path
     I.keys I.inputMapped (fun _ _ _ _ _ _ ↦ ⟨shimRepr, hdrop, rfl, fun _ _ h ↦ h⟩) I.live hlib'.2.2.2.2.2.2.2.2.1)).bind fun st ⟨h, hr⟩ ↦ ?_
   rcases h with ⟨hpc, PR', σ, program, bl, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩ | h
   swap
@@ -187,7 +187,7 @@ theorem prove_reads_unwritten
   have once := once_inside (G := fun st ↦ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
     (fun _ h ↦ h.elim (fun h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1) fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 _ h.1)
     (once_tied (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩)
-  have hcpu := publish_unwritten K B hcp hcw A hs once hlib.1 (by omega) hu
+  have hcpu := publish_unwritten K.head B hcp hcw A hs once hlib.1 (by omega) hu
   have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
     (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld a9
     hcpu

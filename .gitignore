@@ -35,6 +35,10 @@ __pycache__/
 /formal/Proofs/lean_prover_asm/ProverAsm/Contract/Prove/ImageObjectsAll.lean
 # What `formal/Proofs/lean_prover_asm/scripts/decoder-gen.py` writes from the bridge's decoder and ELF parser: never committed, regenerated before a build
 /formal/Proofs/lean_prover_asm/ProverAsm/Runtime/X64/Decoder/Gen/
+# What `formal/Proofs/lean_prover_asm/scripts/claim-stack-gen.py` writes from the pinned assembly: never committed, regenerated before a build
+/formal/Proofs/lean_prover_asm/ProverAsm/Runtime/X64/Spawn/ClaimStackData.lean
+/formal/Proofs/lean_prover_asm/ProverAsm/Runtime/X64/Spawn/ClaimStackOk.lean
+/formal/Proofs/lean_prover_asm/ProverAsm/Runtime/X64/Spawn/WorkerChain.lean
 # What `formal/Proofs/lean_prover_asm/scripts/place-gen.py` writes from the pinned assembly and the ingestion: the same
 /formal/Proofs/lean_prover_asm/ProverAsm/Witness/Place/
 # What `formal/Proofs/lean_prover_asm/scripts/inventory-gen.py` writes from the pinned assembly: never committed, regenerated before a build

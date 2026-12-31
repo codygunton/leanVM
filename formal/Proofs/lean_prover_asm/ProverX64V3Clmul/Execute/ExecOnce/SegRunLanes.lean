@@ -64,7 +64,7 @@ def WalkMemInAnd [Host] (Y : DataMem → BitVec 64 → BitVec 64 → Prop) (Stp 
     (fun m m' ↦ WalkMem.WalkMemPost K rt S σ plan prog x es .never bl m m' ∧ Y m'.dmem (reg m .rdi) (reg m .r8))
 
 /-- **`WalkMemInAnd` with the shared reads `R`, for the calls where few of them are enough** (`TightAt`). -/
-def WalkMemInFew [Host] (Y : DataMem → BitVec 64 → BitVec 64 → Prop) (Stp : MachineState → Prop) (R : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (plan : Plan) (x : WalkState GPow) : Prop :=
+def WalkMemInFew [WalkMem.SitesLaw] [Host] (Y : DataMem → BitVec 64 → BitVec 64 → Prop) (Stp : MachineState → Prop) (R : BitVec 64 → Prop) (rt : Runtime) (S : Nat) (plan : Plan) (x : WalkState GPow) : Prop :=
   ∀ σ prog es bl tb, EntryImage.SpecOrStop Stp (Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel)
     (fun m ↦ WalkMem.WalkMemPre (fixedKit R rowsHeld) rt S σ plan prog x es .never bl tb m ∧ TightAt R plan prog x.2.1.streams m)
     (fun m m' ↦ WalkMem.WalkMemPost (fixedKit R rowsHeld) rt S σ plan prog x es .never bl m m' ∧ Y m'.dmem (reg m .rdi) (reg m .r8))
@@ -89,11 +89,11 @@ theorem SegRunInAnd.plain {Y : DataMem → BitVec 64 → BitVec 64 → Prop} (h 
   fun R r H plan prog T s bl t m hm ↦ (h R r H plan prog T s bl t m hm).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
 
 /-- **For fewer calls.** -/
-theorem WalkMemInAnd.few {Y : DataMem → BitVec 64 → BitVec 64 → Prop} {R : BitVec 64 → Prop} (h : WalkMemInAnd Y Stp (fixedKit R rowsHeld) rt S plan s) : WalkMemInFew Y Stp R rt S plan s :=
+theorem WalkMemInAnd.few [WalkMem.SitesLaw] {Y : DataMem → BitVec 64 → BitVec 64 → Prop} {R : BitVec 64 → Prop} (h : WalkMemInAnd Y Stp (fixedKit R rowsHeld) rt S plan s) : WalkMemInFew Y Stp R rt S plan s :=
   fun σ prog es bl tb m hm ↦ h σ prog es bl tb m hm.1
 
 /-- **A walk without a stop that may fail, for the calls where few reads are enough**: its stops are failed allocations. `W`: the contract of `walkMem_placed_few`. -/
-theorem walkIn_few {R : BitVec 64 → Prop} (W : ∀ K, WalkMem.WalkMemSpecLanesIf (¬ SegWalk.NoLong K.reads) K rt S) (hStp : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st)
+theorem walkIn_few [WalkMem.SitesLaw] {R : BitVec 64 → Prop} (W : ∀ K, WalkMem.WalkMemSpecLanesIf (¬ SegWalk.NoLong K.reads) K rt S) (hStp : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st)
     (hs : ProverAsm.Model.Segments.SizesBy s) : WalkMemInFew WalkMem.LanesOnErr Stp R rt S plan s := fun σ prog es bl tb m ⟨hm, R', hT⟩ ↦
   (W (tightKit R') σ plan prog s es .never bl tb ⟨nofun, hs⟩ m (hm.tight hT)).mono fun _ h ↦ h.imp (fun h ↦ ⟨h.1, h.2.1, h.2.2.1.wide hT.sub, h.2.2.2⟩)
     fun h ↦ hStp _ (h.abort fun hw ↦ hw.2 hT.few)

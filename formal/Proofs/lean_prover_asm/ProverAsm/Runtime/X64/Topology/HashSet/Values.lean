@@ -63,6 +63,42 @@ theorem addC64 (h : (SBool.cmp .addC .W64 a b).eval env = false) :
   simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.unsigned, bne_eq_false_iff_eq] at h
   exact Int.ofNat_inj.mp (h.trans (Int.natCast_add _ _).symm)
 
+/-- A carry: the sum is `2 ^ 64` or more. -/
+theorem addC_big (h : (SBool.cmp .addC .W64 a b).eval env = true) : 2 ^ 64 ≤ (a.eval env).toNat + (b.eval env).toNat := by
+  refine Classical.byContradiction fun hc ↦ ?_
+  simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.unsigned, bne_iff_ne] at h
+  refine h ?_
+  rw [BitVec.toNat_add, Nat.mod_eq_of_lt (show _ < 2 ^ 64 by omega)]
+  exact Int.natCast_add _ _
+
+/-- The greater of two is one of them. -/
+theorem max2_or : ((Sym.ite (.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))) a b).eval env).toNat = (a.eval env).toNat ∨
+    ((Sym.ite (.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))) a b).eval env).toNat = (b.eval env).toNat := by
+  cases h : (SBool.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))).eval env
+  · exact .inr (by rw [Sym.eval, h]; rfl)
+  · exact .inl (by rw [Sym.eval, h]; rfl)
+
+/-- At least 4: a greater value is the argument. -/
+theorem max4_big : 4 < ((Sym.ite (.not (.cmp .ult .W64 a (.lit 5))) a (.lit 4)).eval env).toNat →
+    ((Sym.ite (.not (.cmp .ult .W64 a (.lit 5))) a (.lit 4)).eval env).toNat = (a.eval env).toNat := fun h1 ↦ by
+  cases h : (SBool.not (.cmp .ult .W64 a (.lit 5))).eval env
+  · rw [Sym.eval, h] at h1
+    exact absurd h1 (by show ¬ 4 < (BitVec.ofNat 64 4).toNat; decide)
+  · rw [Sym.eval, h]
+    rfl
+
+/-- **Two flags**, each in a register's low byte: the byte `x or y` is `0` just when neither holds. -/
+theorem or_flags {x y : Sym} {c d : SBool} : (SBool.cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 x (.ite c (.lit 1) (.lit 0)))
+    (.bin .merge .W8 y (.ite d (.lit 1) (.lit 0)))) (.lit 0)).eval env = (!c.eval env && !d.eval env) := by
+  have hm : ∀ (u : BitVec 64) (e : SBool), low .W8 (BinOp.apply .merge .W8 u ((Sym.ite e (.lit 1) (.lit 0)).eval env)) =
+      if e.eval env then 1#8 else 0#8 := fun u e ↦ by
+    refine (setWidth_replaceLow u _).trans ?_
+    cases he : e.eval env <;> rw [Sym.eval, he] <;> rfl
+  show (low .W8 (ext .W8 (low .W8 (BinOp.apply .merge .W8 (x.eval env) ((Sym.ite c (.lit 1) (.lit 0)).eval env)) |||
+    low .W8 (BinOp.apply .merge .W8 (y.eval env) ((Sym.ite d (.lit 1) (.lit 0)).eval env)))) == low .W8 (BitVec.ofNat 64 0)) = _
+  rw [low_ext, hm, hm]
+  cases c.eval env <;> cases d.eval env <;> rfl
+
 /-- **The size's check**: `n` words are fewer than `2^64` bytes, if the byte that says otherwise is `0`. -/
 theorem fits {x y n : Sym} (h : (SBool.cmp .eq .W8 (.bin .or .W8 x (.bin .merge .W8 y
     (.ite (.not (.cmp .eq .W64 (.bin .shr .W64 n (.lit 61)) (.lit 0))) (.lit 1) (.lit 0)))) (.lit 0)).eval env =
@@ -107,6 +143,22 @@ theorem le_max (h : ((SBool.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64
   refine Classical.byContradiction fun hc ↦ ?_
   rw [decide_eq_false (by omega), decide_eq_false fun he ↦ hc (Nat.le_of_eq (congrArg BitVec.toNat he))] at h
   exact absurd h (by decide)
+
+/-- The smaller of two values, as `cmovb` computes it, is at most the first. -/
+theorem min_le : ((Sym.ite (.cmp .ult .W64 a b) a b).eval env).toNat ≤ (a.eval env).toNat := by
+  cases h : (SBool.cmp .ult .W64 a b).eval env
+  · rw [Sym.eval, h]
+    exact le64 h
+  · rw [Sym.eval, h]
+    exact Nat.le_refl _
+
+/-- `b < a`, as `cmova` after `cmp` tests it. -/
+theorem max_lt (h : ((SBool.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))).eval env) = true) :
+    (b.eval env).toNat < (a.eval env).toNat := by
+  rw [SBool.eval, Bool.and_eq_true] at h
+  have h1 := le64 (not_true h.1)
+  have h2 := of_decide_eq_false (eq64.symm.trans (not_true h.2))
+  exact Nat.lt_of_le_of_ne h1 fun h3 ↦ h2 (BitVec.eq_of_toNat_eq h3.symm)
 
 theorem ite_true (h : c.eval env = true) : (Sym.ite c a b).eval env = a.eval env := by
   rw [Sym.eval, h]

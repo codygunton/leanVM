@@ -12,7 +12,7 @@ public import ProverAsm.Runtime.X64.LoadedLayout
 - **the loader's rule**, `BytesLoaded`: the memory that the program can not write is the relocated file;
 - **the process and the call**, `ProcessAt`, `CallRest` and `hMx`: the functions that the loader bound, the statics, the thread-locals, that no object is the runtime's, the heap's or the
   call's, and the call itself;
-- **the library's contracts** and the stacks; **the entropy**, `RandomStateSpec`; the input, and that the statement's executor halts on it.
+- **the library's contracts** and the stacks; **the entropy**, `RandomStateMasked`; the input, and that the statement's executor halts on it.
 
 **Open on the file**: `hp` and `hcd` say where two functions are. The code of `X` is not compared
 with the file (`LoadedLayout.lean`).
@@ -33,7 +33,7 @@ open ProverAsm.Model.End (EntryTypes)
 open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
-open ProverX64V3Clmul.Shim.StartK (RandomStateSpec startWrites)
+open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
 
 -- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
 set_option linter.concreteInstances false
@@ -90,8 +90,8 @@ theorem prove_published_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
-      -- The entropy.
-      (_hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The entropy, for memory with the path's constant.
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
       -- The input, and the statement's executor halts on it.
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
       Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by

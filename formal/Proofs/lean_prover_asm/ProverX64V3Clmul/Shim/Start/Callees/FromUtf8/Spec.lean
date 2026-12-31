@@ -265,11 +265,12 @@ theorem loop_spec (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0) {j : 
 
 /-! ## The ends -/
 
-/-- **An end** writes the result and returns: `StartK.FromUtf8Post`. -/
+/-- **An end** writes the result and returns: `StartK.FromUtf8Post`, the word at `out` `0` or `1`. -/
 theorem end_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0) {st : MachineState}
     (hQ : Q k bs m0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
-      StartK.FromUtf8Post S bs m0 st'.data) st := by
+      StartK.FromUtf8Post S bs m0 st'.data ∧ (fieldOf st'.data.dmem (out m0) 0 = 0 ∨
+        fieldOf st'.data.dmem (out m0) 0 = 1)) st := by
   have hpre' := hpre
   obtain ⟨-, ⟨hS0, hS1, hSm⟩, hS, hom, honw, hoap, -⟩ := hpre'
   have hs24 := sub_toNat (x := rspOf m0) (n := 24) (by omega)
@@ -342,7 +343,7 @@ theorem end_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0) {st : 
       rw [hA.fixed.regs .rdx, hpre.2.2.2.2.2.2.2.1]
     have hwr : writesWithin wOk.S0 limO = true := by decide +kernel
     refine .done _ ⟨e1, e2, post rfl hA hm hwr e3 (hm.df.trans hA.p.1) ⟨fun _ ↦ rfl, fun _ ↦ f0⟩
-      fun _ ↦ ⟨f1, f2⟩⟩
+      (fun _ ↦ ⟨f1, f2⟩), .inl f0⟩
   · -- Invalid: `Err`.
     refine At2.walk hp hA err_ret ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
     obtain ⟨e1, e2, e3, -⟩ := hA.exit hm hpc err_exit
@@ -356,13 +357,15 @@ theorem end_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0) {st : 
     have hwr : writesWithin wErr.S0 limO = true := by decide +kernel
     have hv := hA.p.2.2
     refine .done _ ⟨e1, e2, post rfl hA hm hwr e3 (hm.df.trans hA.p.1)
-      ⟨fun h ↦ (by rw [f0] at h; cases h), fun h ↦ (by cases h)⟩ fun h ↦ (by rw [f0] at h; cases h)⟩
+      ⟨fun h ↦ (by rw [f0] at h; cases h), fun h ↦ (by cases h)⟩ (fun h ↦ (by rw [f0] at h; cases h)), .inr f0⟩
 
 end
 
-/-- **`core::str::from_utf8` meets `StartK.FromUtf8Spec`**, placed at `k`. -/
-theorem fromUtf8_spec [Host] {k S : Nat} (hp : Placed code k) : StartK.FromUtf8Spec S := by
-  intro bs m0 hpre
+/-- **`core::str::from_utf8` meets `StartK.FromUtf8Spec`**, placed at `k`, and the word at `out` is `0` or `1`. -/
+theorem fromUtf8_tag [Host] {k S : Nat} (hp : Placed code k) (bs : List UInt8) :
+    Spec (Kraken.label! ProverX64V3Clmul.Isa.ConvertsFromUtf8.entryLabel) (StartK.FromUtf8Pre S bs) fun m m' ↦
+      StartK.FromUtf8Post S bs m m' ∧ (fieldOf m'.dmem (out m) 0 = 0 ∨ fieldOf m'.dmem (out m) 0 = 1) := by
+  intro m0 hpre
   rw [show Kraken.label! ProverX64V3Clmul.Isa.ConvertsFromUtf8.entryLabel = Host.addrOf k
     from hp.label (j := 0) rfl]
   refine Eventually.bind (entry_step hp hpre) fun st h ↦ ?_
@@ -370,6 +373,11 @@ theorem fromUtf8_spec [Host] {k S : Nat} (hp : Placed code k) : StartK.FromUtf8S
   · exact end_step hp hpre h
   · exact Eventually.bind (loop_spec hp hpre h) fun st' h' ↦ end_step hp hpre h'
 
+/-- **`core::str::from_utf8` meets `StartK.FromUtf8Spec`**, placed at `k`. -/
+theorem fromUtf8_spec [Host] {k S : Nat} (hp : Placed code k) : StartK.FromUtf8Spec S := fun bs m0 hpre ↦
+  (fromUtf8_tag hp bs m0 hpre).mono fun _ ⟨h1, h2, h3, _⟩ ↦ ⟨h1, h2, h3⟩
+
+#guard_axioms fromUtf8_tag
 #guard_axioms fromUtf8_spec
 
 end

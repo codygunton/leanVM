@@ -25,6 +25,7 @@ by RDI. It names neither the call that went there nor the cause.
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime
@@ -42,7 +43,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top (AtRet WarmJoin ColdJoin joins_of_launc
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy)
 open ProverX64V3Clmul.Runtime (AllocAbort)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
+open ProverX64V3Clmul.Shim.StartK (startWrites)
 
 @[expose] public section
 
@@ -68,7 +69,7 @@ abbrev PoolStopIn [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : Ma
 
 /-- **What the three arms share**: the call of `execute_once` at `m`, its call `c` of `segments::run`, and the run from there to a launch, at `st`, of the pass from `s`, with no state of
 `PastSeed` before `st` in the run from `m`. -/
-structure FirstLaunch [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : Input) (m : MachineData)
+structure FirstLaunch [CallShape] [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : Input) (m : MachineData)
     (c : SegRun.Top.Ctx) (s : WalkState GPow) (st : MachineState) : Prop where
   call : ∃ program bl0 σ0 m0 bl, OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m ∧ RunCall b.rt tb off S ks x program m c ∧
     RunsBy Host.exe (PastSeed b tb off S k ks ke x program σ0 true m) ⟨m, Kraken.label! executeOnceLabel⟩ st
@@ -77,7 +78,7 @@ structure FirstLaunch [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (o
 
 /-- **The ends of the run** from Prove's entry `b`: the three arms, by the pool's state at the call of `execute_once` and at the launch, with the join, or one of the other arms of `SegCutEnd`, word for word:
 `none`, `serial`, `inside`, `final`, `startup`. -/
-inductive SegJoinEndOf [Host] (Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+inductive SegJoinEndOf [CallShape] [Host] (Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop
   | kept {m : MachineData} {c : SegRun.Top.Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n Sc : Nat} (at_ : FirstLaunch b tb off S k ks ke Hm x m c s st)
       (pool : 2 ≤ c.threads → ¬ PoolUninit m.dmem) (room : b.rt.budget + 6128 ≤ Sc) (join : WarmJoin ClaimStop off Sc c s t yp p n st)
@@ -103,7 +104,7 @@ inductive SegJoinEndOf [Host] (Et Ep : MachineState → Prop) {Block : Type} (C�
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
 
 /-- **`SegJoinEndOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
-abbrev SegJoinEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+abbrev SegJoinEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop :=
   SegJoinEndOf AtStop AtStop C₀ b tb off S k ks ke Hm x st
 
@@ -140,7 +141,7 @@ theorem prove_to_segjoin_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (SegJoinEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
@@ -178,7 +179,7 @@ theorem prove_to_segjoin
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (SegJoinEnd C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=

@@ -87,7 +87,7 @@ variable {c : Call} {x : PCx} {H : StrHdr} {ss : List StrE} {ps hsv : List Nat} 
 
 /-- **Few of the shared reads `R` are enough at the call.** `hT`: what the entry bounds; `src`, `hL`: the plan's bytes; `hP`, `hstr`, `hvs`: the streams, their names and their
 `Vec`; `hE`, `hsw`: the witness's columns, in the blocks `wb`; `hRp`, `hRw`: `R` has the program's bytes and these blocks'. -/
-theorem tightAt_call (hT : EntryTight c cp x.wit) (src : PlanSrc R d.dmem (reg d .rsi) cp ids mk at' ph) (hprog : ph.program = c.prog)
+theorem tightAt_call [WalkMem.SitesLaw] (hT : EntryTight c cp x.wit) (src : PlanSrc R d.dmem (reg d .rsi) cp ids mk at' ph) (hprog : ph.program = c.prog)
     (hL : PlanLists cp ids mk at' ph.lfirst plan) (hids : ids.length ≤ 2 ^ 32) (h0 : 0 < cp.prog.size) (hm : cp.prog.size + 2 < ProverAsm.Model.Hints.maxIndex)
     (hs0 : ∀ q, SegWalk.sitesFoot c.m0.dmem c.prog q → d.dmem.get? q = c.m0.dmem.get? q) (h728 : WordAt d.dmem (reg d .rdx + 728#64) 8 ph.program.toNat)
     (hP : PSt c x x.T H ss ps hsv) (hw : WitOf c x.wit x.we) (hmo : modelAt x x.T = planFold cp x.wit) (hstr : StrsAt c d.dmem H.s.ptr ss)
@@ -100,7 +100,7 @@ theorem tightAt_call (hT : EntryTight c cp x.wit) (src : PlanSrc R d.dmem (reg d
       exact (hstr i hi).1.choose_spec⟩
   let nr := regs (fun i (e : StrE) ↦ [(qf i, e.1.utf8ByteSize)]) ss 0
   let er := entRegs c.m0.dmem x.we x.wit
-  have hb : BareAt d.dmem ph.program := hprog ▸ hT.bare.of_foot hs0
+  have hb : SitesLaw.At d.dmem ph.program := hprog ▸ SitesLaw.of_foot hT.bare hs0
   have hss : ss.map (·.1) = (planFold cp x.wit).1 := by
     obtain ⟨_, _, e⟩ := hP.mod
     rw [← hmo, ← e]
@@ -165,7 +165,7 @@ theorem tightAt_call (hT : EntryTight c cp x.wit) (src : PlanSrc R d.dmem (reg d
       prog := fun _ hi ↦ .inr (.inr (.inr (.inr (.inr (.inl (inRange_add hi))))))
       ops := fun _ hi ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inl (inRange_add hi)))))))
       sites := fun _ h ↦ .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))}
-  refine ⟨T, tight_noLong src hb hT.size hT.lists hT.hints hT.arms hids hns hes, hTR,
+  refine ⟨T, tight_noLong src (SitesLaw.short hb) hT.size hT.lists hT.hints hT.arms hids hns hes, hTR,
     ⟨ph, ⟨fun d' hag ↦ src.shared_at hrd hL h0 (Nat.lt_trans hT.size (by decide)) hm hag, hb⟩, h728⟩, fun {x0 es bl} hx hO ↦ ?_⟩
   obtain ⟨hm, hs', ent, hc, pcs, rh, hk, h1, h2, h3, h4⟩ := hO
   have ep : hs'.ptr = H.s.ptr := BitVec.eq_of_toNat_eq (h2.streams.2.1.2.symm.trans hvs.2)

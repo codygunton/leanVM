@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.Topology.Big
 public import ProverAsm.Runtime.X64.Topology.Effect
 public import ProverAsm.Model.HashTable.Rehash
 
@@ -70,14 +71,16 @@ def growUsizeLabel : Label :=
 abbrev wordsBlk (p : BitVec 64) (cap : Nat) : List Blk := bufBlk p (8 * cap)
 
 /-- **`finish_grow(out, cap, p, n)`** (RDI, RSI, RDX, RCX), for elements of 8 bytes and `n > 0`: `out` holds `1` and
-the old block stays, or `out` holds `0` and the address of a block of `n` words that replaces it. -/
+the old block stays, or `out` holds `0` and the address of a block of `n` words that replaces it. After the `1` is the
+layout's alignment, or `0` where `n` is `2 ^ 60` or more. -/
 def GrowUsizeSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, Spec (Kraken.label! growUsizeLabel)
     (fun m ↦ CallOk rt S σ (wordsBlk (reg m .rdx) (reg m .rsi).toNat) m ∧ OutOk σ S m (reg m .rdi) 24 ∧
       (∀ i < 24, ¬ InBlks (wordsBlk (reg m .rdx) (reg m .rsi).toNat) (reg m .rdi + BitVec.ofNat 64 i)) ∧
       0 < (reg m .rcx).toNat)
     (fun m m' ↦ ∃ σ', (Eff rt S σ σ' (InRange (reg m .rdi) 24) (wordsBlk (reg m .rdx) (reg m .rsi).toNat)
-          (wordsBlk (reg m .rdx) (reg m .rsi).toNat) m m' ∧ WordAt m'.dmem (reg m .rdi) 8 1) ∨
+          (wordsBlk (reg m .rdx) (reg m .rsi).toNat) m m' ∧ WordAt m'.dmem (reg m .rdi) 8 1 ∧
+          ∃ a : BitVec 64, WordAt m'.dmem (reg m .rdi + 8#64) 8 a.toNat ∧ (a = 0 → 2 ^ 60 ≤ (reg m .rcx).toNat)) ∨
       ∃ q : BitVec 64, Eff rt S σ σ' (InRange (reg m .rdi) 24) (wordsBlk (reg m .rdx) (reg m .rsi).toNat)
           (wordsBlk q (reg m .rcx).toNat) m m' ∧ WordAt m'.dmem (reg m .rdi) 8 0 ∧
         WordAt m'.dmem (reg m .rdi + 8#64) 8 q.toNat)
@@ -87,12 +90,13 @@ def reserveUsizeLabel : Label :=
   "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECsbEINLP2WzYj_8parallel"
 
 /-- **`do_reserve_and_handle(v, len, add)`** (RDI, RSI, RDX) on the `RawVec<usize>` at `v`, its capacity `cap` and its
-address `p`: afterwards it has room for `len + add` words. -/
+address `p`: afterwards it has room for `len + add` words. Its only caller asks for the CPUs of a range from RBP to R13. -/
 def ReserveUsizeSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (p : BitVec 64) cap, SpecOrStop (Kraken.label! reserveUsizeLabel)
+  ∀ σ (p : BitVec 64) cap, TopoOrStop (Kraken.label! reserveUsizeLabel)
     (fun m ↦ CallOk rt S σ (wordsBlk p cap) m ∧ OutOk σ S m (reg m .rdi) 16 ∧
       (∀ i < 16, ¬ InBlks (wordsBlk p cap) (reg m .rdi + BitVec.ofNat 64 i)) ∧
-      WordAt m.dmem (reg m .rdi) 8 cap ∧ WordAt m.dmem (reg m .rdi + 8#64) 8 p.toNat)
+      WordAt m.dmem (reg m .rdi) 8 cap ∧ WordAt m.dmem (reg m .rdi + 8#64) 8 p.toNat ∧ (reg m .rsi).toNat ≤ cap ∧
+      (reg m .rdx).toNat ≤ (reg m .r13).toNat - (reg m .rbp).toNat + 1)
     (fun m m' ↦ ∃ σ' q cap', Eff rt S σ σ' (InRange (reg m .rdi) 16) (wordsBlk p cap) (wordsBlk q cap') m m' ∧
       WordAt m'.dmem (reg m .rdi) 8 cap' ∧ WordAt m'.dmem (reg m .rdi + 8#64) 8 q.toNat ∧
       (reg m .rsi).toNat + (reg m .rdx).toNat ≤ cap' ∧ cap ≤ cap' ∧ 0 < cap')
@@ -169,7 +173,7 @@ def SetRehashPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ctrl 
 
 /-- **`reserve_rehash` of the set of strings.** Its stops are the capacity's overflow and a failed allocation. -/
 def SetRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ ctrl t, SpecOrStop (Kraken.label! setRehashLabel) (SetRehashPre rt S σ ctrl t) (SetRehashPost rt S σ ctrl t)
+  ∀ σ ctrl t, TopoOrStop (Kraken.label! setRehashLabel) (SetRehashPre rt S σ ctrl t) (SetRehashPost rt S σ ctrl t)
 
 end
 

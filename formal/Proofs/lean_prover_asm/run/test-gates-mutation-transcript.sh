@@ -451,6 +451,19 @@ if wants place; then
   }
   printf '\n' >>"$decoder/ProverAsm/Runtime/X64/Decoder/Gen/Leaves.lean"
   expect_gate_reject "decoder-gen.py --check: one more byte" 'Leaves\.lean is stale' python3 -I "$decoder/scripts/decoder-gen.py" --check
+  # The claims' stack: the same, in a directory of its own (`Bridge` is a link).
+  claim="$tmp/claimstack/formal/Proofs/lean_prover_asm"
+  mkdir -p "$claim/scripts" "$claim/ProverAsm/Runtime/X64/Spawn"
+  ln -s "$root/formal/Bridge" "$tmp/claimstack/formal/Bridge"
+  cp "$pkg/scripts/claim-stack-gen.py" "$pkg/scripts/claim-stack-roots.txt" "$claim/scripts/"
+  expect_gate_reject "claim-stack-gen.py --check: a missing module" 'ClaimStackData\.lean is stale' python3 -I "$claim/scripts/claim-stack-gen.py" --check
+  python3 -I "$claim/scripts/claim-stack-gen.py" >"$tmp/gate.log" 2>&1 && python3 -I "$claim/scripts/claim-stack-gen.py" --check >>"$tmp/gate.log" 2>&1 || {
+    echo "FAIL: claim-stack-gen.py --check rejected the modules that the script wrote" >&2
+    cat "$tmp/gate.log" >&2
+    exit 1
+  }
+  printf '\n' >>"$claim/ProverAsm/Runtime/X64/Spawn/ClaimStackOk.lean"
+  expect_gate_reject "claim-stack-gen.py --check: one more byte" 'ClaimStackOk\.lean is stale' python3 -I "$claim/scripts/claim-stack-gen.py" --check
   place_gen="$place_pkg/scripts/place-gen.py"
   place="$place_pkg/ProverAsm/Witness/Place"
   if ! { python3 -I "$place_gen" && python3 -I "$place_gen" --check; } >"$tmp/gate.log" 2>&1; then
