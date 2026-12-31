@@ -174,8 +174,8 @@ at `st` touches only `Rd` and `Wr`):
 - `others`: a thread's step changes only its own ownership; `release`: it gives a byte up only at a step that
   drains its store buffer;
 - `access`: each instruction touches memory as `Access` allows (ATOMICITY);
-- `call`: a library call touches only its thread's bytes, `ro` and the library's memory, and starts with a drained
-  buffer, as does each futex step (both are the library's and the kernel's; their own atomicity is trusted);
+- `call`: a library call (a futex step included) touches only its thread's bytes, `ro` and the library's memory,
+  and its thread is not dirty there; the call's own atomicity is the library's and the kernel's, trusted;
 - `flushed`: no plain load of a byte that its thread neither owns nor finds `ro`, while it is dirty (Cohen and
   Schirmer's condition). -/
 structure Disciplined (CallIn : BitVec 64 → (BitVec 64 → Prop) → (BitVec 64 → Prop) → MachineState → Prop)
@@ -200,8 +200,24 @@ abbrev Buf := List DataMem
 /-- The memory as thread `i` reads it: memory, then its own buffered writes over it (store forwarding). -/
 def overlay (d : DataMem) (b : Buf) : DataMem := b.foldl (fun m w ↦ m.union w) d
 
-/-- The bytes that a step from `d` to `d'` wrote, with their new values. -/
-def writes (d d' : DataMem) : DataMem := d'.filter fun q v ↦ d.get? q != some v
+/-- **The bytes that the step at `st` writes**: those that no run of it avoids writing (Kraken's write requests,
+`step1In`), whether their value changes or not. A store of the value already there is a write: it is buffered,
+and its flush can land over another thread's later write. -/
+def Written (exe : Executable) (st : MachineState) (q : BitVec 64) : Prop :=
+  ¬ step1In exe (fun _ ↦ True) (fun r ↦ r ≠ q) st (fun _ ↦ True)
+
+open Classical in
+/-- **A step's buffer entry**: the bytes it wrote (`Written`), with their values in the memory `d'` after it. -/
+noncomputable def entry (exe : Executable) (st : MachineState) (d' : DataMem) : DataMem :=
+  d'.filter fun q _ ↦ decide (Written exe st q)
+
+omit [Host] in
+/-- A written byte is in the entry, with its new value, changed or not. -/
+theorem entry_get {exe : Executable} {st : MachineState} {d' : DataMem} {q : BitVec 64} (h : Written exe st q) :
+    (entry exe st d').get? q = d'.get? q := by
+  unfold entry
+  simp [Std.ExtHashMap.get?_eq_getElem?, h]
+  cases d'[q]? <;> rfl
 
 /-- A state of the x86-TSO machine: the SC state and each thread's store buffer. -/
 structure TSys where
@@ -211,9 +227,17 @@ structure TSys where
 /-- **One step of the x86-TSO machine** (Owens, Sarkar and Sewell's abstract machine, on our threads):
 
 - `sc`: a thread whose buffer is empty steps as in `Step` (a locked instruction or an `mfence` waits for this);
-- `buffered`: another instruction of a running thread reads memory through its own buffer and puts its writes at
-  the buffer's end; it unmaps nothing;
-- `flush`: the oldest buffered write of a thread reaches memory. -/
+- `buffered`: another instruction of a running thread reads memory through its own buffer and puts the bytes it
+  wrote (`entry`, changed or not) at the buffer's end; it unmaps nothing;
+- `flush`: the oldest buffer entry of a thread reaches memory.
+
+Two simplifications, TRUSTED with the machine. (1) A whole instruction's writes are one entry; on the machine a
+vector store or `rep movs` reaches memory in pieces. Under `Disciplined` such an instruction writes only bytes its
+thread owns, which no other thread reads, so the pieces are not seen. (2) A library call and a futex step run only
+on an empty buffer (`sc`); on the machine `memcpy`, `malloc` or `__tls_get_addr` start with the caller's writes
+still buffered. Under `Disciplined` the caller is not dirty there, so its buffer holds only writes to bytes it owns,
+which no other thread reads; and the library's own shared memory is reached by its locked instructions, which drain
+the buffer. So draining first changes no value that another thread reads. -/
 inductive TStep : TSys → TSys → Prop
   | sc {T : TSys} {S'} (i : Nat) : T.buf i = [] → Step (arch lib Call Spawn) i T.sys S' → TStep T ⟨S', T.buf⟩
   | buffered {T : TSys} {t l d'} (i : Nat) : T.sys.thr i = some t → t.mode = .run → ¬ lib t.st.pc →
@@ -221,7 +245,7 @@ inductive TStep : TSys → TSys → Prop
       Moves (arch lib Call Spawn) t.tb (t.st, overlay T.sys.mem (T.buf i)) (l, d') →
       (∀ q, ((overlay T.sys.mem (T.buf i)).get? q).isSome → (d'.get? q).isSome) →
       TStep T ⟨T.sys.set i { t with st := l } T.sys.mem,
-        fun j ↦ if j = i then T.buf i ++ [writes (overlay T.sys.mem (T.buf i)) d'] else T.buf j⟩
+        fun j ↦ if j = i then T.buf i ++ [entry Host.exe (view t.st (overlay T.sys.mem (T.buf i))) d'] else T.buf j⟩
   | flush {T : TSys} {w b} (i : Nat) : T.buf i = w :: b →
       TStep T ⟨{ T.sys with mem := T.sys.mem.union w }, fun j ↦ if j = i then b else T.buf j⟩
 
@@ -239,6 +263,28 @@ def TsoToSc (CallIn : BitVec 64 → (BitVec 64 → Prop) → (BitVec 64 → Prop
     (S0 : Sys MachineState DataMem) : Prop :=
   ∀ O, Disciplined lib Call Spawn CallIn S0 O → ∀ T, TReach lib Call Spawn ⟨S0, fun _ ↦ []⟩ T →
     (∀ i, T.buf i = []) → Reach (arch lib Call Spawn) S0 T.sys
+
+
+/-- **An infinite run of the x86-TSO machine**; it may stand still. -/
+structure TRun where
+  s : Nat → TSys
+  next : ∀ n, TStep lib Call Spawn (s n) (s (n + 1)) ∨ s (n + 1) = s n
+
+/-- **A fair run of the x86-TSO machine**: each thread that can move for ever moves again (as `Run.Fair`), and each
+thread's buffer, while not empty, flushes again: a buffered write reaches memory in finite time (FairFlush, a fact of
+the processor). -/
+def TRun.Fair (r : TRun lib Call Spawn) : Prop :=
+  (∀ i n, ∃ k, n ≤ k ∧ ((r.s (k + 1)).sys.thr i ≠ (r.s k).sys.thr i ∨ ¬ Enabled (arch lib Call Spawn) i (r.s k).sys)) ∧
+  ∀ i n, (r.s n).buf i ≠ [] → ∃ k, n ≤ k ∧ (r.s k).buf i ≠ [] ∧ (r.s (k + 1)).buf i = ((r.s k).buf i).tail
+
+/-- **The premise that carries an END from SC runs to the machine** (`TsoToScEnd`; OPEN, proved by nobody we cite):
+if every SC run keeps the discipline and every fair SC run from `S0` reaches `Q`, then every fair run of the x86-TSO
+machine reaches `Q` with its buffers empty. Cohen and Schirmer's theorem is about reachable states only (`TsoToSc`);
+this one needs `TRun.Fair`'s flushes. Until it is proved or accepted, `Ends` is proved of SC runs only. -/
+def TsoToScEnd (CallIn : BitVec 64 → (BitVec 64 → Prop) → (BitVec 64 → Prop) → MachineState → Prop)
+    (S0 : Sys MachineState DataMem) (Q : Sys MachineState DataMem → Prop) : Prop :=
+  ∀ O, Disciplined lib Call Spawn CallIn S0 O → (∀ r : Run (arch lib Call Spawn), r.s 0 = S0 → r.Fair → ∃ n, Q (r.s n)) →
+    ∀ r : TRun lib Call Spawn, r.s 0 = ⟨S0, fun _ ↦ []⟩ → r.Fair → ∃ n, (∀ i, (r.s n).buf i = []) ∧ Q (r.s n).sys
 
 end
 

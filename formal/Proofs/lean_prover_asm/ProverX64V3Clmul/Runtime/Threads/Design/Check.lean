@@ -455,4 +455,11 @@ theorem inc_only_owned [Host] {Own Ro Oth : BitVec 64 → Prop} {st : MachineSta
   · obtain ⟨as, e, rfl⟩ := hi k i sz hk hpc
     exact absurd hw (inc_refused as e _ _ a.1 a.2)
 
+/-- **A silent store is buffered**: a byte the step writes is in its buffer entry with its value after the step,
+even when that value was already in memory (`movq $0` to the counter, `exited`, the entry). So its flush can land
+over another thread's later write, as on the machine. -/
+theorem silent_store_buffered {exe : Executable} {st : MachineState} {d' : DataMem} {q : BitVec 64}
+    (hw : Written exe st q) (_hsame : st.data.dmem.get? q = d'.get? q) : (entry exe st d').get? q = d'.get? q :=
+  entry_get hw
+
 end ProverAsm.Threads.X64Check
