@@ -115,7 +115,7 @@ theorem CallPlace.call {i c : Nat} (h : CallPlace r b tb off R M t x i c σ prog
 
 /-- **From `cpu::prove`'s return `f` with an input error to Prove's return.** -/
 theorem prove_late_return {So : Nat} {f : MachineState} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (L : BuildRunLink)
-    (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+    (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (K : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩)
     (hf : CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (callMem tb M t m.dmem) x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m f) :
     Eventually (step1 Host.exe) (fun st ↦ LateStatus (serialExec (Block := Block) program y es) program b.outp st.data ∧ (CallStatus x b.outp st.data → ErrorBack b tb off M t x st)) f := by
@@ -132,7 +132,7 @@ theorem prove_late_return {So : Nat} {f : MachineState} (hl : ListPlaced) (hp : 
 
 /-- **The same for the fault `e` of a run that fails.** -/
 theorem prove_fault_return {So : Nat} {f : MachineState} {e : ExecError} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (L : BuildRunLink)
-    (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+    (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (K : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩)
     (hf : CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ (callMem tb M t m.dmem) x program e m f) :
     Eventually (step1 Host.exe) (fun st ↦ (ProverAsm.Statement.status st.data = e.fault.code ∧ ProverAsm.Statement.OutputWritten st.data.dmem b.outp 0 e.pc) ∧ (CallStatus x b.outp st.data → ErrorBack b tb off M t x st)) f := by
@@ -157,7 +157,7 @@ theorem publication_ends {Refused : Nat → Prop}
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
@@ -243,7 +243,7 @@ theorem publication_ends_run {V : Hrk.Seen} {eno : BitVec 64}
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)
@@ -264,7 +264,7 @@ theorem publication_ends_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl 
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)

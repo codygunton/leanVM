@@ -98,7 +98,7 @@ theorem StartRefused.stop {st : MachineState} (h : StartRefused b V e st) : Entr
   let ⟨_, _, h1, _, h2, h3⟩ := h; ⟨_, h1.trans h2, h3.call⟩
 
 /-- **`start`'s contract at this run's call**, from Prove's library and the contracts of the random bytes' five functions. `hmask`: the constant's bytes at Prove's entry. -/
-theorem startEnds_of_library (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hL : HrkLibc Q b.rt.budget e V)
+theorem startEnds_of_library (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hL : HrkLibc Q b.rt.budget e V)
     (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hmask : PathMaskAt b.m0.dmem) :
     StartEnds (fun st ↦ ProverX64V3Clmul.Runtime.AllocAbort st ∨ StartRefused b V e st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) shimRepr b tb x R := by
   intro m hat hpre
@@ -117,7 +117,7 @@ theorem startEnds_of_library (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So 
   exact (startCall_tied h).mono fun _ h ↦ h.imp_right (Or.imp_right fun h ↦ .inl ⟨m, hat, hr, h⟩)
 
 /-- **The same from the loaded file**: `f` has the statement's read-only tables (`hT`), and its read-only bytes are in memory at Prove's entry (`hF`). No premise is on the constant. -/
-theorem startEnds_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
+theorem startEnds_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     (hL : HrkLibc Q b.rt.budget e V) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hT : TablesIn f proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) :
     StartEnds (fun st ↦ ProverX64V3Clmul.Runtime.AllocAbort st ∨ StartRefused b V e st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) shimRepr b tb x R :=
   startEnds_of_library hl B hT0 hL himg (pathMask_of_loaded hT hF)

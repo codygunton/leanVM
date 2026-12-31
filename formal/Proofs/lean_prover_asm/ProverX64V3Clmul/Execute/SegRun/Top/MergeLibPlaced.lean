@@ -19,7 +19,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Merge (MergePlaced)
 
 /-- **The functions that the merge calls**, from the runtime's contracts. -/
 public theorem mergeLib_placed [Host] {rt : Runtime} {S0 S Sw off : Nat} {tb cell : BitVec 64} (hR : RuntimeContracts rt S0 Sw tb cell off)
-    (hS : S0 + 1008 ≤ S) (hp : MergePlaced) (hdk : DfKept) : MergeLib rt S :=
+    (hS : S0 + 1008 ≤ S) (hp : MergePlaced) (hdk : BcmpSpecDf S0) : MergeLib rt S :=
   have hc := LibSpecs.of_contracts hR
   .of_contracts hR (by have h : Args.argsFrame = 224 := rfl; omega) hp hdk (memGrowHole_of_lib hp.mem hc (by omega)) (memLinkHole_of_lib hp.mem hc (by omega))
     (memConflictHole_of_lib hp.mem hc (by omega)) (memSpreadHole_of_lib hp.mem hc hS)

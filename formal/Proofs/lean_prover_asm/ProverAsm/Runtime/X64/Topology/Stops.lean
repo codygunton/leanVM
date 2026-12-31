@@ -81,7 +81,7 @@ inductive TopoCall
   | cpuRange
   /-- `perf_cores`: no memory for the text of `/proc/self/cgroup`. -/
   | cgroupText
-  /-- `perf_cores`: a line of `/proc/self/cgroup` has an empty path. -/
+  /-- `perf_cores`: Rust's standard library (`available_parallelism`, module `cgroups`) panics on an empty path in a line of `/proc/self/cgroup`. -/
   | emptyPath
   /-- `perf_cores`, the quota of cgroup v2: no memory for the path. -/
   | quota2Path
@@ -137,7 +137,7 @@ def TopoCall.Why : TopoCall → MachineData → Prop
 def TopoStop [Host] (st : MachineState) : Prop := (∃ c : TopoCall, c.At st ∧ c.Why st.data) ∨ AllocStop st
 
 /-- **The calls that are left where no size is too large**: a failed allocation, whose layout has an alignment in RDI and not `0`; a
-kernel that gives no random bytes; a line of `/proc/self/cgroup` with an empty path. -/
+kernel that gives no random bytes; a line of `/proc/self/cgroup` with an empty path, on which Rust's standard library panics. -/
 def TopoCall.Real : TopoCall → MachineData → Prop
   | .reserveGrow, m | .cpusGrow, m | .toVec, m | .pathCopy, m | .mountLine, m | .siblings, m | .cgroupText, m | .quota2Path, m
   | .quota1Path, m | .quota2Mount, m | .quota1Mount, m | .cgroupPath, m => reg m .rdi ≠ 0

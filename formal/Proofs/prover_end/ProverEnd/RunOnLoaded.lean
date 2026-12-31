@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.DispKit.LibDf
 public import ProverEnd.CallOnFile
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveRun
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunOr
@@ -23,6 +24,7 @@ contradict each other if `X` has no code at `malloc`; and it is not known that `
 
 namespace ProverEnd
 
+open ProverX64V3Clmul.DispKit (LibDf)
 open NativeRustcX64 NativeRustcX64.BinaryBridge LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Runtime.X64 ProverAsm.Statement.Commit.X64
@@ -40,23 +42,65 @@ section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
 
-/-- **`prove_run` for a call on a file.** -/
+/-- **`prove_run` for a call on a file.**
+`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
+theorem prove_run_of_call_libDf (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t)
+    (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : LibDf b.rt b.rt.budget tb off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
+    (hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
+      RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
+  obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
+  obtain ⟨_, _, _, _, _, E⟩ := F.secs
+  exact (prove_run_or (md := .any) (W := AtStop) (Et := AtStop) (Ep := AtStop) (E' := fun _ ↦ False) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) F.list F.more W.prove
+    W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ (startEnds_of_keys_or F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex)
+    (replayParts_of_execute hex _)).mono fun _ ⟨l, hs, h⟩ ↦ ⟨l, hs, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
+
+/-- `prove_run_of_call_libDf`, on a host where every step keeps the direction flag. -/
 theorem prove_run_of_call (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t)
     (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
     (hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
     (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
-  obtain ⟨_, _, _, _, _, E⟩ := F.secs
-  exact (prove_run_or (md := .any) (W := AtStop) (Et := AtStop) (Ep := AtStop) (E' := fun _ ↦ False) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) F.list F.more W.prove
-    W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ (startEnds_of_keys_or F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex)
-    (replayParts_of_execute hex _)).mono fun _ ⟨l, hs, h⟩ ↦ ⟨l, hs, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
+      RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
+  prove_run_of_call_libDf W F hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
 
 end
 
-/-- **One call of Prove in a process that loaded a checked file**: `prove_run`'s conclusion, for each call, first or later. -/
+/-- **One call of Prove in a process that loaded a checked file**: `prove_run`'s conclusion, for each call, first or later.
+`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
+theorem prove_run_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+    -- Checks on the layout and the file.
+    (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
+    letI : Host := mkX64HostExt spec lay X hX
+    ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
+      {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}
+      {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
+      -- The call starts at Prove's place.
+      (_hk : b.k = kp)
+      -- The loader's rule.
+      (_hld : BytesLoaded bs b.m0.dmem)
+      -- The process and the call. `hMx`: the memory of an earlier call.
+      (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
+      (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
+      -- The library's contracts and the stacks.
+      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : LibDf b.rt b.rt.budget tb off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
+      (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
+      -- The random keys, for memory with the path's constant.
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The input, and the statement's executor halts on it.
+      (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
+      Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
+        RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
+  let : Host := mkX64HostExt spec lay X hX
+  obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
+  refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
+  intro b x R tb cell off Sw M t Block C₀ ex hk hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
+  exact prove_run_of_call_libDf (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hrk hv hρ hex
+
+/-- `prove_run_on_loaded_libDf`, on a host where every step keeps the direction flag. -/
 theorem prove_run_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
@@ -81,12 +125,42 @@ theorem prove_run_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
-  obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
+  obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_run_on_loaded_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb cell off Sw M t Block C₀ ex hk hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
-  exact prove_run_of_call (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hrk hv hρ hex
+  exact H hk hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
 
-/-- **The first call of Prove in a process that loaded a checked file.** -/
+/-- **The first call of Prove in a process that loaded a checked file.**
+`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
+theorem prove_run_on_loaded_first_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+    -- Checks on the layout and the file.
+    (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
+    letI : Host := mkX64HostExt spec lay X hX
+    ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb : BitVec 64} {off Sw : Nat} {Block : Type}
+      {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
+      -- The call starts at Prove's place.
+      (_hk : b.k = kp)
+      -- The loader's rule.
+      (_hld : BytesLoaded bs b.m0.dmem)
+      -- The process at its first call, and the call.
+      (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_hF : FirstState proveImageAll tb b.m0.dmem)
+      (_hP : ProcessStart b.σ₀ tb off b.m0.dmem) (_I : ProveInput b x R)
+      -- The library's contracts and the stacks.
+      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (_hdk : LibDf b.rt b.rt.budget tb off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
+      (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
+      -- The random keys, for memory with the path's constant.
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The input, and the statement's executor halts on it.
+      (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
+      Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
+        RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
+  let : Host := mkX64HostExt spec lay X hX
+  obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
+  refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
+  intro b x R tb off Sw Block C₀ ex hk hld P hF hP I hRC hdk hge hS hSw hrk hv hρ hex
+  exact prove_run_of_call_libDf (hk ▸ hW) (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) hRC hdk hge hS hSw hrk hv hρ hex
+
+/-- `prove_run_on_loaded_first_libDf`, on a host where every step keeps the direction flag. -/
 theorem prove_run_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
@@ -110,15 +184,18 @@ theorem prove_run_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
-  obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
+  obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_run_on_loaded_first_libDf hX hok
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb off Sw Block C₀ ex hk hld P hF hP I hRC hdk hge hS hSw hrk hv hρ hex
-  exact prove_run_of_call (hk ▸ hW) (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) hRC hdk hge hS hSw hrk hv hρ hex
+  exact H hk hld P hF hP I hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
 
 end
 
+#guard_axioms prove_run_of_call_libDf
 #guard_axioms prove_run_of_call
+#guard_axioms prove_run_on_loaded_libDf
 #guard_axioms prove_run_on_loaded
+#guard_axioms prove_run_on_loaded_first_libDf
 #guard_axioms prove_run_on_loaded_first
 
 end ProverEnd

@@ -36,14 +36,15 @@ namespace ProverAsm.Witness.StopRun
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk ProverAsm.Runtime.Topo ProverAsm.Runtime.LibcWitness ProverAsm.Runtime.LibcWitness.TopoStop ProverAsm.Runtime.LibcWitness.StopFull
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Witness.EntryProve (HostFacts tbP)
-open ProverAsm.Witness.StopLib (haltCode handleL panicL panicCode hostS)
+open ProverAsm.Witness.StopLib (panicL panicCode hostS)
+open ProverAsm.Witness.Abort (ChainPlaced chain abort_runs at_index label_next)
 open ProverX64V3Clmul.DispKit
 open NativeRustcX64.Sym.Cfg
 
 @[expose] public section
 
 /-- The entries of `raw_vec::handle_error` and `panic_fmt`, and of the C library's functions for a thread's attributes. -/
-def endLabels : List Label := [handleL, panicL, "pthread_attr_init", "pthread_attr_setstacksize", "pthread_attr_destroy"]
+def endLabels : List Label := [rawVecHandleErrorLabel, panicL, "pthread_attr_init", "pthread_attr_setstacksize", "pthread_attr_destroy"]
 
 /-- One of these entries. -/
 def Ends [Kraken.Labels] (a : Int64) : Prop := ∃ l ∈ endLabels, a = Kraken.label! l
@@ -59,36 +60,17 @@ variable [Host]
 
 /-! ## Addresses -/
 
-private theorem at_index {F : List Directive} {k e : Nat} {d : Directive} (hp : Placed F k) (h : F[e]? = some d) : Host.prog[k + e]? = some d := by
-  obtain ⟨he, rfl⟩ := List.getElem?_eq_some_iff.1 h
-  exact List.isInfixAt_iff_getElem?.1 hp.1 e he
-
-/-- A label has the address of the next directive. -/
-theorem label_next {G : List Directive} {k e : Nat} {l : Label} (hG : Placed G k) (h : G[e]? = some (.label l)) : Kraken.label! l = Host.addrOf (k + (e + 1)) := by
-  have h0 : Host.layout.size (k + e) = 0 := by simp only [Kraken.Layout.size, at_index hG h]
-  have h1 := Host.addrOf_succ (at_index hG h)
-  rw [h0] at h1
-  exact (hG.label h).trans (h1.trans (by simp)).symm
-
 /-- **No instruction of a placed function is at the entry of another one**, if neither has the other's entry label. `j`: the first directive of the other that has code. -/
 theorem off_entry {F G : List Directive} {k b j : Nat} (hF : Placed F k) (hG : Placed G b) (h : apart F G = true) (hj : j < G.length) (hz : 0 < Host.layout.size (b + j)) :
     ∀ i < F.length, 0 < Host.layout.size (k + i) → Host.addrOf (k + i) ≠ Host.addrOf (b + j) :=
   fun i hi hi' e ↦ off_of_apart hF hG h hj i hi (addr_unique hi' hz e)
 
-/-- **The loop does not leave its state.** -/
-theorem halt_step {k : Nat} (hp : Placed haltCode k) (m : MachineData) : step1 Host.exe ⟨m, Kraken.label! handleL⟩ (· = ⟨m, Kraken.label! handleL⟩) := by
-  have hd := at_index hp (e := 2) rfl
-  have h1 : Kraken.label! handleL = Host.addrOf (k + 1) := label_next hp (e := 0) rfl
-  have h2 : Kraken.label! ".Lcw_halt" = Host.addrOf (k + 2) := label_next hp (e := 1) rfl
-  have h3 : Kraken.label! ".Lcw_halt" = Host.addrOf (k + 1) := hp.label (j := 1) rfl
-  rw [h1, ← h3, h2]
-  refine (step_at hd (Sym.instr_size_pos hd)).2 ?_
-  have e : ∀ a b : Int64, Int64.ofBitVec (b + (a - b)).toBitVec = a := fun a b ↦ by rw [Int64.add_comm, Int64.sub_add_cancel, Int64.ofBitVec_toBitVec]
-  exact congrArg (fun x ↦ (⟨m, x⟩ : MachineState)) ((e (Kraken.label! ".Lcw_halt") (Host.addrOf (k + 2) + Int64.ofNat (Host.layout.size (k + 2)))).trans h2)
+/-- The code of `raw_vec::handle_error`. -/
+abbrev errorCode : List Directive := ProverX64V3Clmul.Isa.RawVecHandleError.code
 
 /-- The five functions behind `endLabels` are placed. -/
 structure EndsPlaced : Prop where
-  halt : ∃ k, Placed haltCode k
+  error : ∃ k, Placed errorCode k
   panic : ∃ k, Placed panicCode k
   init : ∃ k, Placed Threads.attrInitCode k
   stack : ∃ k, Placed Threads.attrStackCode k
@@ -96,17 +78,12 @@ structure EndsPlaced : Prop where
 
 /-- `F` has the entry label of none of the five functions, nor they its. -/
 @[expose] def apartEnds (F : List Directive) : Bool :=
-  [haltCode, panicCode, Threads.attrInitCode, Threads.attrStackCode, Threads.attrDestroyCode].all (apart F)
+  [errorCode, panicCode, Threads.attrInitCode, Threads.attrStackCode, Threads.attrDestroyCode].all (apart F)
 
 private theorem off_instr {F G : List Directive} {k b : Nat} {l : Label} {i0 : Instr} (hF : Placed F k) (hG : Placed G b) (h : apart F G = true) (h0 : G[0]? = some (.label l)) (h1 : G[1]? = some (.instr i0)) :
     ∀ i < F.length, 0 < Host.layout.size (k + i) → Host.addrOf (k + i) ≠ Kraken.label! l := fun i hi hz ↦ by
   rw [label_next hG h0]
   exact off_entry hF hG h (List.getElem?_eq_some_iff.1 h1).1 (Sym.instr_size_pos (at_index hG h1)) i hi hz
-
-/-- The loop's code is at the address of its label. -/
-theorem halt_addr {kh : Nat} (hh : Placed haltCode kh) : Kraken.label! handleL = Host.addrOf (kh + 2) := by
-  rw [label_next hh (e := 0) rfl, ← hh.label (j := 1) rfl]
-  exact label_next hh (e := 1) rfl
 
 theorem clear_ends {F : List Directive} (hE : EndsPlaced) (h : apartEnds F = true) : Clear Ends F := by
   intro k hF i hi hz ⟨l, hl, hb⟩
@@ -115,7 +92,7 @@ theorem clear_ends {F : List Directive} (hE : EndsPlaced) (h : apartEnds F = tru
   obtain ⟨a1, a2, a3, a4, a5⟩ := h
   simp only [endLabels, List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl | rfl | rfl
-  · exact off_entry hF hh a1 (j := 2) (by decide) (Sym.instr_size_pos (at_index hh (e := 2) rfl)) i hi hz (hb.trans (halt_addr hh))
+  · exact off_entry hF hh a1 (j := 1) (by decide) (Sym.instr_size_pos (at_index hh (e := 1) rfl)) i hi hz (hb.trans (label_next hh (e := 0) rfl))
   · refine off_entry hF hp a2 (j := 1) (by decide) ?_ i hi hz (hb.trans (label_next hp (e := 0) rfl))
     simp only [Kraken.Layout.size, at_index hp (e := 1) (d := .nops 16) rfl]
     decide
@@ -123,22 +100,42 @@ theorem clear_ends {F : List Directive} (hE : EndsPlaced) (h : apartEnds F = tru
   · exact off_instr hF h2 a4 rfl rfl i hi hz hb
   · exact off_instr hF h3 a5 rfl rfl i hi hz hb
 
-/-- The loop is at the entry of none of the C library's three functions. -/
-theorem halt_off (hE : EndsPlaced) : ∀ l ∈ ["pthread_attr_init", "pthread_attr_setstacksize", "pthread_attr_destroy"], Kraken.label! handleL ≠ Kraken.label! l := by
+/-- `raw_vec::handle_error` is at the entry of none of the C library's three functions. -/
+theorem error_off (hE : EndsPlaced) : ∀ l ∈ ["pthread_attr_init", "pthread_attr_setstacksize", "pthread_attr_destroy"], Kraken.label! rawVecHandleErrorLabel ≠ Kraken.label! l := by
   intro l hl
   obtain ⟨⟨kh, hh⟩, -, ⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩⟩ := hE
-  have hz := Sym.instr_size_pos (at_index hh (e := 2) rfl)
-  rw [halt_addr hh]
+  have hz := Sym.instr_size_pos (at_index hh (e := 1) rfl)
+  rw [show Kraken.label! rawVecHandleErrorLabel = _ from label_next hh (e := 0) rfl]
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
   rcases hl with rfl | rfl | rfl
-  · exact off_instr hh h1 (by decide +kernel) rfl rfl 2 (by decide) hz
-  · exact off_instr hh h2 (by decide +kernel) rfl rfl 2 (by decide) hz
-  · exact off_instr hh h3 (by decide +kernel) rfl rfl 2 (by decide) hz
+  · exact off_instr hh h1 (by decide +kernel) rfl rfl 1 (by decide) hz
+  · exact off_instr hh h2 (by decide +kernel) rfl rfl 1 (by decide) hz
+  · exact off_instr hh h3 (by decide +kernel) rfl rfl 1 (by decide) hz
 
-/-- **What a run to the first failed allocation leaves true in each state**: only `W` is written, and the run is at no address of `Ends`, or it is in the loop with a small R13 or one not above RBP. -/
+/-- The chain after a failed allocation is at none of the ends but the entry of `raw_vec::handle_error`. -/
+theorem chain_off (hE : EndsPlaced) {k0 k1 k2 k3 k4 : Nat} (hp : ChainPlaced k0 k1 k2 k3 k4) {r : BitVec 64} {d : DataMem} {st : MachineState} (h : Abort.In k0 k1 k2 k3 k4 r d st) : ¬ Ends st.pc := by
+  obtain ⟨⟨⟨F, hF, k, hk, i, hi, hz, e⟩, hn⟩, -⟩ := h.at hp
+  obtain ⟨-, ⟨kp, hpn⟩, ⟨_, h1⟩, ⟨_, h2⟩, ⟨_, h3⟩⟩ := hE
+  have ha : ∀ F ∈ chain, [panicCode, Threads.attrInitCode, Threads.attrStackCode, Threads.attrDestroyCode].all (apart F) = true := by decide +kernel
+  have ha := ha F hF
+  simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at ha
+  obtain ⟨a2, a3, a4, a5⟩ := ha
+  rintro ⟨l, hl, hb⟩
+  simp only [endLabels, List.mem_cons, List.not_mem_nil, or_false] at hl
+  rcases hl with rfl | rfl | rfl | rfl | rfl
+  · exact hn (hb.trans (label_next hp.error (e := 0) rfl))
+  all_goals rw [e] at hb
+  · refine off_entry hk hpn a2 (j := 1) (by decide) ?_ i hi hz (hb.trans (label_next hpn (e := 0) rfl))
+    simp only [Kraken.Layout.size, at_index hpn (e := 1) (d := .nops 16) rfl]
+    decide
+  · exact off_instr hk h1 a3 rfl rfl i hi hz hb
+  · exact off_instr hk h2 a4 rfl rfl i hi hz hb
+  · exact off_instr hk h3 a5 rfl rfl i hi hz hb
+
+/-- **What a run to the first failed allocation leaves true in each state**: only `W` is written, and the run is at no address of `Ends`, or it is at `raw_vec::handle_error` with a small R13 or one not above RBP. -/
 structure FirstStop (W : BitVec 64 → Prop) (s0 : MachineState) : Prop where
   same : ∀ st, Runs Host.exe s0 st → SameOutside s0.data.dmem st.data.dmem W
-  place : ∀ st, Runs Host.exe s0 st → ¬ Ends st.pc ∨ st.pc = Kraken.label! handleL ∧ (reg st.data .r13).toNat - (reg st.data .rbp).toNat < 2 ^ 56
+  place : ∀ st, Runs Host.exe s0 st → ¬ Ends st.pc ∨ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ (reg st.data .r13).toNat - (reg st.data .rbp).toNat < 2 ^ 56
 
 omit [Host] in
 /-- A byte range as long as `BigRange`'s is not in a memory whose bytes are all below `2 ^ 32`. -/
@@ -161,7 +158,7 @@ theorem FirstStop.system {W : BitVec 64 → Prop} {s0 : MachineState} (h : First
   have off : ∀ l ∈ ["pthread_attr_init", "pthread_attr_setstacksize", "pthread_attr_destroy"], ∀ st, Runs Host.exe s0 st → st.pc ≠ Kraken.label! l := fun l hl st hr e ↦
     (h.place st hr).elim (fun hn ↦ hn ⟨l, by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
-      rcases hl with rfl | rfl | rfl <;> simp [endLabels], e⟩) fun hn ↦ halt_off hE l hl (hn.1.symm.trans e)
+      rcases hl with rfl | rfl | rfl <;> simp [endLabels], e⟩) fun hn ↦ error_off hE l hl (hn.1.symm.trans e)
   refine ⟨.of_runs (fun st T hr ht ↦ Nat.lt_trans (few st T hr ht) (by decide)) (fun st hr ht ↦ ?_) (fun e st ↦ ⟨?_, ?_, ?_⟩) (fun st hr ↦ no_big fun p hp ↦ low p ?_) (fun st hr c hc hat hb ↦ ?_), few⟩
   · have := (tc.of_agree fun i hi ↦ h.same st hr _ (wc i hi)).2.symm.trans ht.2
     omega
@@ -174,8 +171,8 @@ theorem FirstStop.system {W : BitVec 64 → Prop} {s0 : MachineState} (h : First
   · have hend : Ends st.pc := by
       simp only [cpuCalls, List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with rfl | rfl | rfl
-      · exact ⟨handleL, List.mem_cons_self, hat.1⟩
-      · exact ⟨handleL, List.mem_cons_self, hat.1⟩
+      · exact ⟨rawVecHandleErrorLabel, List.mem_cons_self, hat.1⟩
+      · exact ⟨rawVecHandleErrorLabel, List.mem_cons_self, hat.1⟩
       · exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hat.1⟩
     have h1 := (h.place st hr).resolve_left fun h ↦ h hend
     unfold BigCpuRange at hb
@@ -203,24 +200,30 @@ theorem entry_of_cold {rt : Runtime} {Sc : Nat} {tb : BitVec 64} {σ : RtState} 
 
 end
 
-/-- **A run to the first failed allocation**, from its proof on this host and on the one where `Ends` is masked. -/
-theorem stopRun_of [H : Host] {W : BitVec 64 → Prop} {m0 : MachineData} {e : Int64} {kh : Nat} {P P' : MachineState → Prop} (hh : Placed haltCode kh) (h : Eventually (OnlyW W) P ⟨m0, e⟩)
-    (h' : Eventually (step1 (@Host.exe (H.mask (AtBad Ends)))) P' ⟨m0, e⟩) (hP : ∀ st, P st → st.pc = Kraken.label! handleL)
-    (hP' : ∀ st, P' st → st.pc = Kraken.label! handleL ∧ (reg st.data .r13).toNat - (reg st.data .rbp).toNat < 2 ^ 56) : FirstStop W ⟨m0, e⟩ := by
-  have halt : ∀ p : MachineState, p.pc = Kraken.label! handleL → step1 Host.exe p (· = p) := fun ⟨m, pc⟩ e ↦ by
-    simp only at e
-    subst e
-    exact halt_step hh m
-  refine ⟨fun st hr ↦ runs_within h (fun p hp ↦ halt p (hP p hp)) hr, fun st hr ↦ ?_⟩
-  rcases each_state (I := fun s ↦ ¬ Ends s.pc) (eventually_shut h') hr with h1 | ⟨p, hp, hr'⟩
-  · exact .inl h1
-  · rw [runs_fixed hr' (halt p (hP' p hp).1)]
-    exact .inr (hP' p hp)
+/-- std's `process::abort` is not at the address of `raw_vec::handle_error`. -/
+@[expose] def AbortApart [Host] : Prop := Kraken.label! "_RNvNtCs8ZKwes1zzDd_3std7process5abort" ≠ Kraken.label! rawVecHandleErrorLabel
+
+/-- **A run to the first failed allocation**, from its proof on this host and on the one where `Ends` is masked. `hW`: the 64 bytes below RSP there are in `W`; what the run calls after it writes only these. -/
+theorem stopRun_of [H : Host] {W : BitVec 64 → Prop} {m0 : MachineData} {e : Int64} {k0 k1 k2 k3 k4 : Nat} {P P' : MachineState → Prop} (hE : EndsPlaced) (hc : ChainPlaced k0 k1 k2 k3 k4) (ha : AbortApart)
+    (h : Eventually (OnlyW W) P ⟨m0, e⟩) (h' : Eventually (step1 (@Host.exe (H.mask (AtBad Ends)))) P' ⟨m0, e⟩)
+    (hP : ∀ st, P st → ProverX64V3Clmul.Runtime.AllocAbort st) (hW : ∀ st, P st → ∀ p, InRange (rspOf st.data - 64#64) 64 p → W p)
+    (hP' : ∀ st, P' st → ProverX64V3Clmul.Runtime.AllocAbort st ∧ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ (reg st.data .r13).toNat - (reg st.data .rbp).toNat < 2 ^ 56) : FirstStop W ⟨m0, e⟩ := by
+  refine ⟨fun st hr ↦ ?_, fun st hr ↦ ?_⟩
+  · rcases runs_past h hr with h1 | ⟨p, ⟨hp, h1⟩, hr'⟩
+    · exact h1
+    rcases abort_runs hc ha (hP p hp) hr' with rfl | h2
+    · exact h1
+    · exact fun q hq ↦ ((h2.at hc).2 q fun hx ↦ hq (hW p hp q hx)).trans (h1 q hq)
+  · rcases each_state (I := fun s ↦ ¬ Ends s.pc) (eventually_shut h') hr with h1 | ⟨p, hp, hr'⟩
+    · exact .inl h1
+    rcases abort_runs hc ha (hP' p hp).1 hr' with rfl | h2
+    · exact .inr (hP' _ hp).2
+    · exact .inl (chain_off hE hc h2)
 
 /-- **Each state of the run of `TOPOLOGY`'s setup with a full heap.** -/
-theorem topology_states [H : Host] {B Sc : Nat} {σ : RtState} {m0 : MachineData} {k k' kp ko kl kh : Nat} (hp : Placed codeI k) (hp' : Placed codeC k') (hpp : Placed codeP kp)
-    (hq : Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (hl : Placed lib0 kl) (hh : Placed haltCode kh)
-    (hc : ∀ F ∈ [codeI, codeC, codeP, ProverX64V3Clmul.Isa.OnceCall.code, lib0], Clear Ends F) (ht0 : addrOf topologyLabel ≠ 0) (hS : 832 ≤ Sc)
+theorem topology_states [H : Host] {B Sc : Nat} {σ : RtState} {m0 : MachineData} {k k' kp ko kl k0 k1 k2 k3 k4 : Nat} (hp : Placed codeI k) (hp' : Placed codeC k') (hpp : Placed codeP kp)
+    (hq : Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (hl : Placed lib0 kl) (hE : EndsPlaced) (hch : ChainPlaced k0 k1 k2 k3 k4) (ha : AbortApart)
+    (hc : ∀ F ∈ [codeI, codeC, codeP, ProverX64V3Clmul.Isa.OnceCall.code, lib0], Clear Ends F) (ht0 : addrOf topologyLabel ≠ 0) (hS : 896 ≤ Sc)
     (h : Entry (wrt B) Sc σ m0) (hf : Full m0.dmem) : FirstStop (WF Sc m0) ⟨m0, Kraken.label! topologyInitLabel⟩ := by
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have ms : ∀ {F : List Directive} {k : Nat}, F ∈ [codeI, codeC, codeP, ProverX64V3Clmul.Isa.OnceCall.code, lib0] → Placed F k → @Placed (H.mask (AtBad Ends)) F k := fun hF hp ↦
@@ -228,8 +231,11 @@ theorem topology_states [H : Host] {B Sc : Nat} {σ : RtState} {m0 : MachineData
   have hm := @topology_full (H.mask (AtBad Ends)) k k' Sc σ m0 B kp ko kl (ms (by simp) hp) (ms (by simp) hp') (ms (by simp) hpp) (ms (by simp) hq) (ms (by simp) hl)
     (by rw [mask_inst]; exact ht0) hS (by rw [mask_inst]; exact h) hf
   rw [mask_addrOf] at hm
-  refine stopRun_of hh (topology_full hp hp' hpp hq hl ht0 hS h hf) hm.step1 (fun _ h ↦ h.1) fun st hs ↦ ⟨by have h1 := hs.1; rwa [mask_inst] at h1, ?_⟩
-  have := hs.2.2
+  refine stopRun_of hE hch ha (topology_full hp hp' hpp hq hl ht0 hS h hf) hm.step1 (fun _ h ↦ .of_raw h.1 (by rw [h.2.1]; decide)) (fun _ h ↦ h.2.2.2) fun st hs ↦ ?_
+  have h1 := hs.1
+  rw [mask_inst] at h1
+  refine ⟨.of_raw h1 (by rw [hs.2.1]; decide), h1, ?_⟩
+  have := hs.2.2.1
   unfold Low at this
   omega
 
@@ -357,7 +363,23 @@ attribute [local instance high] instLabelsOfHost
 attribute [local instance high] hostS
 
 theorem endsS : EndsPlaced :=
-  ⟨StopLib.halt_in, StopLib.panic_in, StopLib.attrInit_in, StopLib.attrStack_in, StopLib.attrDestroy_in⟩
+  ⟨StopLib.placedS (f := Place.Isa1.fRawVecHandleError) (StopLib.inIsa1 _ (by simp [Place.Isa1.fns])), StopLib.panic_in, StopLib.attrInit_in, StopLib.attrStack_in, StopLib.attrDestroy_in⟩
+
+/-- The functions that end a run with no memory are placed. -/
+theorem chainS : ∃ k0 k1 k2 k3 k4, ChainPlaced k0 k1 k2 k3 k4 :=
+  let ⟨k0, h0⟩ := StopLib.placedS (f := Place.Isa1.fRawVecHandleError) (StopLib.inIsa1 _ (by simp [Place.Isa1.fns]))
+  let ⟨k1, h1⟩ := StopLib.placedS (f := Place.Isa1.fAllocHandleAllocError) (StopLib.inIsa1 _ (by simp [Place.Isa1.fns]))
+  let ⟨k2, h2⟩ := StopLib.placedS (f := Place.Isa1.fRustcRustAllocErrorHandler) (StopLib.inIsa1 _ (by simp [Place.Isa1.fns]))
+  let ⟨k3, h3⟩ := StopLib.placedS (f := Place.Isa1.fAllocRustOom) (StopLib.inIsa1 _ (by simp [Place.Isa1.fns]))
+  let ⟨k4, h4⟩ := StopLib.back_in
+  ⟨k0, k1, k2, k3, k4, h0, h1, h2, h3, h4⟩
+
+theorem abortS : AbortApart := fun e ↦ by
+  obtain ⟨ka, ha⟩ := StopLib.process_in
+  obtain ⟨kh, hh⟩ := endsS.error
+  refine off_entry hh ha (by decide +kernel) (j := 1) (by decide) ?_ 1 (by decide) (Sym.instr_size_pos (at_index hh (e := 1) rfl)) ((label_next hh (e := 0) rfl).symm.trans (e.symm.trans (label_next ha (e := 0) rfl)))
+  simp only [Kraken.Layout.size, at_index ha (e := 1) (d := .nops 16) rfl]
+  decide
 
 /-- The setup's functions are at none of the ends. -/
 theorem clearS : ∀ F ∈ [codeI, codeC, codeP, ProverX64V3Clmul.Isa.OnceCall.code, lib0], Clear Ends F := by
@@ -406,8 +428,8 @@ theorem topology_start (B : Nat) : ∃ (σ : RtState) (m : MachineData), ColdTop
   obtain ⟨kp, hpp⟩ := StopLib.setupCodeS.core
   obtain ⟨ko, hq⟩ := StopLib.setupCodeS.once
   obtain ⟨kl, hlib⟩ := StopLib.libc_in
-  obtain ⟨kh, hh⟩ := StopLib.halt_in
-  have run := topology_states hp hp' hpp hq hlib hh clearS topology_ne (by decide) he hf
+  obtain ⟨k0, k1, k2, k3, k4, hch⟩ := chainS
+  have run := topology_states hp hp' hpp hq hlib endsS hch abortS clearS topology_ne (by decide) he hf
   have z : ∀ i < 16, d'.get? (addrOf topologyLabel + BitVec.ofNat 64 i) = some 0 := fun i hi ↦ (hreg _ (ProverAsm.Runtime.inRange_add (by omega))).trans (topo_zero hF i hi)
   have z1 : ProverAsm.Runtime.WordAt d' (addrOf topologyLabel) 8 0 := by
     have := word8 z (n := 0) (by decide)

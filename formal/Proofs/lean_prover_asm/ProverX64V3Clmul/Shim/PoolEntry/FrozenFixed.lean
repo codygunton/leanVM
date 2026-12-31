@@ -28,7 +28,7 @@ import ProverAsm.Heavy
 - **the return of a table's fill** (`P05TableFillReturnFixed`): the state at the call is the entry that the proof of the fill starts from (`Entry`), in place of `TableFillPre`. The frozen `TableFillPre` lets a window hold
   the caller's `IN_TASK` byte. New premises: the stack of a claim (`ClaimStack`), and the placed code of `keccak_f`;
 - **the build's progress** (`P05BuildProgressFixed`): the state at 118 has `BuildPreHeld` in place of the frozen `BuildPre`, and the exponent of each table's height is below 64 (`TausFit`). New premises: four relations
-  between the stacks, and the placed code of the functions that the build runs and `BuildBodies` does not name (`BuildBodiesMore`). Dropped: the premises that the proof does not use.;
+  between the stacks, and the placed code of the functions that the build runs and `BuildBodies` does not name (`BuildBodiesMore`). Dropped: the premises that the proof does not use;
 - **the build with no pool** (`P05BuildNoPool`), new: a build that starts with no pool and two threads or more. `BuildPreHeld` is false there. The clause says what the build does to the pool, and what each call of a table's
   fill gets, before and after the setup. The setup of `POOL` can stop at any stop entry, as its contract allows; under the conditions of the two setups (`SetupConditions`) it stops only at an end with a name;
 - **the linked file** in `P05Dispatch`, `P05BuildEntry`, `P05BuildColdSetup` and `P05FreshPlacement`: today's `ImageLink`, in place of the frozen one, which asks that the read-only objects are pairwise apart. A linker that merges
@@ -139,7 +139,9 @@ open ProverAsm.Contract.Prove.Handoff (ProgramPowersAt) in
 open ProverX64V3Clmul.DispKit (Runs SetupConditions PoolSetupEnd) in
 /-- **The build with no pool at 118**, where two threads or more are detected: the first dispatch sets the pool up. The run is `NoPoolRun`, where the setup of `POOL` stops at any stop entry; and with `SetupConditions` for the runs from a
 state `s0` that comes to this start, the setup stops only at a `PoolSetupEnd`: a failed allocation, a refused thread, or a refused start of a new thread (`StartRefused`: the thread is at the function that
-reports a failed `pthread_setspecific`, or at the one that prints a failed `pthread_key_create`). -/
+reports a failed `pthread_setspecific`, or at the one that prints a failed `pthread_key_create`).
+
+**No example is shown**: no state, on any host, is shown to meet the premises together. `p05_fixed_at_prove` has them, but for `SetupConditions`, at the start that a given execution of Prove comes to with no pool. -/
 def P05BuildNoPool [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop :=
   ∀ k Sbuild Sr Sd S2 Sm Si, ProverAsm.Contract.Prove.PlacedCode.RunCode k → ColdLibs rt Sbuild Sr Sd S2 Sm Si tb off → rt.budget ≤ Si →
   ∀ σ x pi κ (img : LeanVM.Semantics.MemoryImage κ) (steps : Array LeanVM.Prover.Step) hold a (m : MachineData),
@@ -294,12 +296,12 @@ theorem noPoolRun_of {Et Ep : MachineState → Prop} (hN : ProverX64V3Clmul.Disp
     (B : ColdLibs rt Sbuild Sr Sd S2 Sm Si tb off) (hSi : rt.budget ≤ Si) {σ : RtState} {x : Input} {pi : BitVec 64} {img : LeanVM.Semantics.MemoryImage κ} {steps : Array LeanVM.Prover.Step} {hold : List (BitVec 64 × Nat)}
     {a : ProverAsm.Contract.Layout.BuildArgs} {m : MachineData} (F : ProverAsm.Contract.Prove.Handoff.Entry rt Sbuild σ tb off x pi img steps hold a m) (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest Sbuild σ tb off a m)
     (hu : PoolUninit m.dmem) (h2 : 2 ≤ n) (ht : TopologyAt n m.dmem) : NoPoolRun Ep rt Sbuild Si k tb off a n m := by
-  have hE := hN.hole B.df hSi B.pool
+  have hE := fun d ↦ (hN.pool hSi B.pool (.of_spec B.df B.pool)).hole d
   have cold : ∀ {T : Nat} {p wp : BitVec 64} {sc : Scratches}, PoolReady σ T p wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem → False := fun {T p wp sc} h ↦ by
     obtain rfl : T = n := ProverX64V3Clmul.Shim.PoolEntry.topologyAt_unique h.1.1 ht
     exact ready_not_uninit h h2 hu
   refine ⟨?_, fun t h6 ↦ ?_⟩
-  · rcases progress_run_ends (fun _ ↦ hE) K F B hpow R with ⟨_, _, _, _, -, -, h, -⟩ | ⟨-, -, h⟩
+  · rcases progress_run_ends (fun _ ↦ hE) K F B.toDf hpow R with ⟨_, _, _, _, -, -, h, -⟩ | ⟨-, -, h⟩
     · obtain ⟨⟨-, -, -, -, h, -⟩, -⟩ := h
       exact (cold h).elim
     · exact h
@@ -309,8 +311,8 @@ theorem noPoolRun_of {Et Ep : MachineState → Prop} (hN : ProverX64V3Clmul.Disp
     rcases F.dispatch with ⟨T, line, hT, ht', hc, ho⟩ | ⟨_, _, _, _, -, -, -, h, -⟩
     · obtain rfl : T = n := ProverX64V3Clmul.Shim.PoolEntry.topologyAt_unique ht' ht
       have W := F.coldStart h8 hpow R.link ht hc ho (R.window.warm_reads F) (R.window.tables_reads F) (R.window.layout_taken F) R.image
-      have h := (coldCx_env_ends hE (Si := Si) W F.args.lanesHeld F.spanBound F.link (R.window.image_reads F hc.once ht h2) F.imageOffFrame hc hT B hcb K.fills hcs).calls (coldCx_fills_ends hE B K.fills) h6
-        (coldCx_head B F.dispatcher hka hcs)
+      have h := (coldCx_env_ends hE (Si := Si) W F.args.lanesHeld F.spanBound F.link (R.window.image_reads F hc.once ht h2) F.imageOffFrame hc hT B.toDf hcb K.fills hcs).calls (coldCx_fills_ends hE B.toDf K.fills) h6
+        (coldCx_head B.toDf F.dispatcher hka hcs)
       exact (untie (.refl _) (h.mono fun _ ↦ Or.symm)).mono fun _ ⟨hx, hr⟩ ↦ hx.symm.imp_left (Or.imp (coldCall_untie hr) (warmCall_untie hr))
     · exact (cold h).elim
 

@@ -87,18 +87,18 @@ variable [Host] {rt : Runtime} {T Sw S Sc ke kp k ks kw : Nat} {σ : RtState} {x
 /-! ## They are the premises of the end theorems -/
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  program_execution_path (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call h.made (hr := h.trace) (h0 := h.entry)
+  program_execution_path (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call h.made (hr := h.trace) (h0 := h.entry)
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  program_call_row (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call h.made (hr := h.trace) (h0 := h.entry)
+  program_call_row (Block := Block) h.fits h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.call h.made (hr := h.trace) (h0 := h.entry)
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {Block szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  call_row (Block := Block) (b := progCtx kp rt T σ m) (c := 0) (Hm := fun _ ↦ H) (X := fun _ _ ↦ True) (Y := fun _ _ _ _ _ _ ↦ True) h.fits (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) h.trace h.library) h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E
-    h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.trace (h.entry.trans (by rw [show Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel = Host.addrOf kp from h.cpuProve.label (j := 0) rfl])) (fun n _ ↦ h.entry ▸ Trace.runs h.trace (Nat.zero_le n)) (h.call.atProve h.made kp) h.start h.call.loaded h.call.tables
+  call_row (Block := Block) (b := progCtx kp rt T σ m) (c := 0) (Hm := fun _ ↦ H) (X := fun _ _ ↦ True) (Y := fun _ _ _ _ _ _ ↦ True) h.fits (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) h.trace h.library.toDf) h.list h.more h.execution h.cpuProve h.once h.segments h.walk h.link E
+    h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate h.trace (h.entry.trans (by rw [show Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel = Host.addrOf kp from h.cpuProve.label (j := 0) rfl])) (fun n _ ↦ h.entry ▸ Trace.runs h.trace (Nat.zero_le n)) (h.call.atProve h.made kp) h.start h.call.loaded h.call.tables
     (fun _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ ↦ trivial) (start := fun _ _ _ _ _ ↦ trivial)
 
 example (h : ProgramPremises rt T Sw S Sc ke kp k ks kw σ x program bl tb off H m r y es) := fun {szs secs p q v} (E : LayoutSecs szs secs p q v) ↦
-  publication_exact_plain (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) h.fits h.list h.more h.execution h.cpuProve h.link E h.library h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate (h.call.atProve h.made kp) h.call.apart h.call.loaded h.completed h.grows
+  publication_exact_plain (b := progCtx kp rt T σ m) (Hm := fun _ ↦ H) h.fits h.list h.more h.execution h.cpuProve h.link E h.library.toDf h.getenv h.claimStack h.workerStack h.callerStack h.valid h.rate (h.call.atProve h.made kp) h.call.apart h.call.loaded h.completed h.grows
 
 end
 

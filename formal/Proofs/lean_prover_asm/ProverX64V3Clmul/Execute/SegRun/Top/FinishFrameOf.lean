@@ -160,7 +160,7 @@ theorem finishFrame : FinishFrame fns libcStack workerStack tls cell off := by
   have hM : Merge.MergePlaced := .of_codes fun code h ↦ by
     obtain ⟨f, hf, rfl⟩ := List.mem_map.mp (hP.1 (mergeFnCodes_subset h))
     exact hP.2 f hf
-  exact finish_frame_of_pre (mergeLib_placed (S := c.S + WalkMem.walkFrame) hR (by unfold WalkMem.walkFrame; omega) hM hdf) hp he hks' hpl hO hA hlk hob hr hm hsi hz
+  exact finish_frame_of_pre (mergeLib_placed (S := c.S + WalkMem.walkFrame) hR (by unfold WalkMem.walkFrame; omega) hM (.of_kept hdf hR.1.2.2.2.2.2.1)) hp he hks' hpl hO hA hlk hob hr hm hsi hz
 
 /-- **At the workers' join (2131) of a dispatch in the run** (`JoinedCut`), for the pass from `s` with the loop's bounds (`LoopBy`), `FinishFrame`'s premises on the state are there: `LinksBy s` from the
 bounds (`SizesBy.links`), and `AtRan`, `SiteIn` and the address of the results from the join. So `finish`'s entry follows, as in `FinishFrame`.

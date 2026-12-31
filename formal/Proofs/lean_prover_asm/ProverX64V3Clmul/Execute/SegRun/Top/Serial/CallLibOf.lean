@@ -27,14 +27,14 @@ variable [Host] {c : Ctx} {tls cell : BitVec 64} {off S0 Sw Sd : Nat}
 /-- **What the passes and the dispatches take of a call**, from the runtime's contracts at the C library's stack `S0` and the workers' `Sw`. `ro`, `reads`: facts of
 the real call, whose environment writes the pool's own bytes only (`Ctx.withW`). -/
 theorem CallLib.of_contracts (J : JoinLib c) (W : WalkMemSpecIn c.K c.rt c.S) (hR : RuntimeContracts c.rt S0 Sw tls cell off) (hm : MergePlaced) (hf : FinishPlaced)
-    (hg : ∃ k, Placed ProverX64V3Clmul.Execute.HintsGPowGPow.code k) (hdk : DfKept) (h1 : S0 + 1008 ≤ c.S + walkFrame) (h2 : S0 ≤ Sd) (h3 : Sd ≤ Sw) (h4 : 208 ≤ Sd)
+    (hg : ∃ k, Placed ProverX64V3Clmul.Execute.HintsGPowGPow.code k) (hdk : BcmpSpecDf S0) (h1 : S0 + 1008 ≤ c.S + walkFrame) (h2 : S0 ≤ Sd) (h3 : Sd ≤ Sw) (h4 : 208 ≤ Sd)
     (h5 : Sd + drainFrame + 232 ≤ c.S + walkFrame) (htls : c.σ0.tls 0 = tls) (hoff : ScratchDtpoff off) (ro : RoOff c) (reads : ∀ m q, c.E.reads m q → ¬ EnvW c q) :
     CallLib c tls cell off Sd where
   join := J
   walk := walkFails_of_mem W
   merge := mergeLib_placed hR h1 hm hdk
   drop := gpowDropH_of hg hR.1 (by omega)
-  finish := ⟨.of_contracts hR hf hm.rustAlloc hdk h2 h3 h4 h5, htls, hoff, ro, reads⟩
+  finish := ⟨.of_contracts hR hf hm.rustAlloc h2 h3 h4 h5, htls, hoff, ro, reads⟩
 
 /-- **`segments::run`**, from its entry to its epilogue (4843), or to a stop: with a pool, or with none and one dispatch that sets it up.
 The call `c'` that returns is the same call (`Later c c'`, see `segRun_libs`). -/
