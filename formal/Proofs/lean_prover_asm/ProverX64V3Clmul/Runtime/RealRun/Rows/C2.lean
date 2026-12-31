@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Builder
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import Bridge.ProverX64V3Clmul.Code.Keccak.Keccak256KeccakF
 public import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
@@ -121,18 +122,48 @@ def c206 : Row where
     apartAt "entry" "LinearPre" "rsi" positionsBytes "rdi" positionsBytes,
     needs "LinearPre: ApartTables out positionsBytes linearTables" "apartTablesB (Kinds.lean)"]
 
+/-- The tier's batch width, `lanes()` of `x86v3clmul`. -/
+def tierLanes : Nat := 4
+
+/-- The builder's ghosts at the register `r` (`bviewOf`). -/
+def bviewAt (s : Stop) (r : String) : BView := bviewOf s (reg64 s r) tierLanes
+
+/-- The ghosts' summary, for the row's output. -/
+def bviewText (v : BView) : String :=
+  s!"st: {v.st.numLeaves} leaves, cut {v.st.cut}, flags {if v.fp.isSome then "initialized" else "none"}; every node from the cut up written"
+
+/-- `BuilderAt m.dmem p lanes st np up ups fp`, `p` the register `r`, the ghosts read off the builder (`bviewOf`). -/
+def builderAtP (pre r : String) : Premise :=
+  { name := s!"{pre}: BuilderAt m.dmem {r} lanes st np up ups fp (lanes = {tierLanes})", stops := ["entry"]
+    check := fun c ↦ c.at "entry" fun s ↦
+      let v := bviewAt s r
+      (verdictOf (builderAtB s (reg64 s r) tierLanes v) (showRegs s [r]), bviewText v) }
+
+/-- The builder's buffers at the register `r` that are not empty are live blocks of `σ`. -/
+def builderLiveP (pre r : String) : Premise :=
+  { name := s!"{pre}: the builder's buffers are live blocks of σ (∀ r ∈ builderRegions.tail, 0 < r.2 → r ∈ σ.live)",
+    stops := ["entry"]
+    check := fun c ↦ c.at "entry" fun s ↦
+      (verdictOf (builderLiveB c.rcd s (reg64 s r) (bviewAt s r)) (showRegs s [r]), "σ from stop.live") }
+
+/-- A property of the builder's ghosts at the register `r`. -/
+def builderP (pre r name : String) (f : Stop → BView → Bool) : Premise :=
+  onStop "entry" s!"{pre}: {name}" [r] fun s ↦ f s (bviewAt s r)
+
 /-- The conjuncts of `AbsorbPre rt S lanes σ st np up ups fp done first xs` at `entry`: the builder `rdi`, `first` = RSI, `xs` at RDX
 with `xs.length` = RCX. The ghosts `rt`, `σ`, `st`, `np`, `up`, `ups`, `fp`, `done` are the runtime's and the builder's. -/
 def absorbPre (pre : String) : List Premise := [
-  needs s!"{pre}: RtPre rt S σ m" "rtPreB (σ from stop.live)",
+  rtPreAt "entry" pre,
   dfAt "entry" pre,
   rspModAt "entry" pre 16 8,
-  needs s!"{pre}: BuilderAt m.dmem rdi lanes st np up ups fp" "builderAtB (the builder's words, the nodes' blocks)",
+  builderAtP pre "rdi",
   mappedAt "entry" pre "rdi" 328,
-  needs s!"{pre}: FlagsAt m.dmem st fp done, LeafOk st.leaves" "flagsAtB, leafOkB (the builder's words)",
-  needs s!"{pre}: the builder's buffers are live blocks of σ (∀ r ∈ builderRegions.tail, 0 < r.2 → r ∈ σ.live)" "liveBlocksB (stop.live)",
-  needs s!"{pre}: first = rsi ≤ st.numLeaves" "builderAtB (numLeaves) and the register rsi",
-  needs s!"{pre}: KsAt m.dmem rdx xs, xs.length = rcx" "ksAtB (the rows' words at rdx)",
+  needs s!"{pre}: FlagsAt m.dmem st fp done" "flagsAtB (the flags and the model's Stage)",
+  builderP pre "rdi" "LeafOk st.leaves" fun _ v ↦ leafOkB v.st.leaves,
+  builderLiveP pre "rdi",
+  builderP pre "rdi" "first = rsi ≤ st.numLeaves" fun s v ↦ decide (regNat s "rsi" ≤ v.st.numLeaves),
+  onStop "entry" s!"{pre}: KsAt m.dmem rdx xs, xs.length = rcx (xs the rcx words at rdx)" ["rdx", "rcx"] fun s ↦
+    ksAtB s (reg64 s "rdx") (ksOf s (reg64 s "rdx") (regNat s "rcx")),
   onStop "entry" s!"{pre}: 8 * xs.length < 2^63 (xs.length = rcx)" ["rcx"] fun s ↦ decide (8 * regNat s "rcx" < 2 ^ 63),
   needs s!"{pre}: TablesAt m S absorbTables" "tablesAtB (Kinds.lean)",
   needs s!"{pre}: ClaimOnceVtableAt m.dmem" "claimOnceVtableAtB (the vtable's call_mut slot)",
