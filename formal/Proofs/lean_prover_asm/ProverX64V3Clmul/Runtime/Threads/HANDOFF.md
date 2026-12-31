@@ -73,3 +73,21 @@ The branch is `prover-fv/worker/a/a-threads`. The design page is `docs/ai/prover
 3. **Only then the general `DrainEnds`:** `Atomic`, `Keep`, safety.
 
 Where to start: `Pool/Balance.lean`; `Hyp`, `Rely`, `drain_ends` in `Drain/Run.lean`; `StepAt`, `Quiet`, `run_lift` in `Lift.lean`.
+
+## A site (lane A, line Site; branch `prover-fv/worker/a/a-thsite`)
+
+**Open premise `LibApart`** (`Threads/LibApart.lean`): the C library entries that the model tells apart are apart.
+`memcpy` and `memmove` form one class, since glibc resolves both to one function; they are apart from `bcmp`, `memset`, `__tls_get_addr` and `syscall`.
+P.02's certificate is to prove it from the checked layout (`LibAddrs`). Every theorem that takes it says so.
+
+- **The stop branch:** `Hyp.claim` ends in `Back ∧ J` or `stop`. `drain_ends` ends in `EndsAt`: the return with `J`, or `AtStop`.
+- **D2, a rely per range:** `Hyp` gains `Rc v w`.
+  - The claims run within `Rc v w`.
+  - `drain_ends` is a loop over the run (`to_first`, `xstep`, `to_next`; `pos_lift`, `xlift`, `claim_lift`).
+  - Its premise `hkeepC` asks for `Rc v w` only after the thread's `lock xadd` claimed the range (`XaddAt`).
+  - `XaddAt.tiles` / `XaddAt.apart`: no task is taken twice while the counter does not fall.
+  - `Lift.run_step`: `run_lift`'s step, factored out.
+- **Library calls** (`Site/MemCall.lean`, `Site/Witness.lean`, with `MemCalls`/`TlsCalls` in `Design/X64.lean`):
+  - `stepAt_mem`: a `MemCallIn` step is a `StepAt` step within a rely that gives `Ag Rd Wr`.
+  - `libCalls_exist`: a `LibCalls` with `MemCalls` and `TlsCalls` exists. Its `frame` and `agree` hold, and its reads at the TLS entry cover the `tls_index` word and the return slot.
+  - `Atomic` also forbids other threads to read a library call's writes during its window.
