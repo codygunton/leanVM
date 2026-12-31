@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Alloc
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteOnce
 public import ProverAsm.Runtime.X64.EnvLookup.Env
 public import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure0
