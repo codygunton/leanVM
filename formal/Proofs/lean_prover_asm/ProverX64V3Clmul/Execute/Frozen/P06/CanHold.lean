@@ -103,9 +103,6 @@ section
 open ProverAsm.Witness.CallerCall ProverAsm.Witness.ColdLib
 open ProverAsm.Model.End.Repr (shimShape)
 
-attribute [-instance] ProverAsm.Witness.Commit.labels
-attribute [local instance high] instLabelsOfHost
-
 /-- **The outer premises of both frozen texts but `StartEntropy`, and the plain hypotheses but `h_entropy`, hold together on one host.** -/
 theorem facts_hold : ∃ (_ : Host) (rt : Runtime) (libcStack workerStack off : Nat) (tls cell : BitVec 64),
     Given pinnedFns rt libcStack workerStack tls cell off ∧ PinnedCalleePlacement pinnedFns (startCode ++ seedCode) ∧
