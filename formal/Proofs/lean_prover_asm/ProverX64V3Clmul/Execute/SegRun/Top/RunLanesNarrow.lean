@@ -46,7 +46,7 @@ variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Sr off Sd Sc : N
   {KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop}
 
 /-- **`onceRuns_lanes` with each stop at a failed allocation**, for the kits with few shared reads. `hroom`: each segment's walk has room for its lists; `hp`, `hR`: the placed code and the C library for the merge's calls that make an error's text. -/
-theorem onceRuns_lanes_narrow {tb : BitVec 64} {plan : ProverAsm.Model.Execute.Plan} {x0 : WalkState GPow} (hroom : ∀ (s : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat), WalkRoom plan (segInit s p bs i))
+theorem onceRuns_lanes_narrow [WalkMem.SitesLaw] {tb : BitVec 64} {plan : ProverAsm.Model.Execute.Plan} {x0 : WalkState GPow} (hroom : ∀ (s : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat), WalkRoom plan (segInit s p bs i))
     (hp' : Merge.MergePlaced) (hR : LibSpecs rt rt.budget) (hst : ∀ st, AllocAbort st → Stp st) (h2 : PoolUninit ms.dmem → SetupStops Stp rt tb off) (hS : Sr ≤ S)
     (hcell : cell = tb + addrOf workerIdDtpoffLabel) (hc : Contracts rt Sr tb cell off) (hlib : OnceLibsAt FewKit rt S cell off Sd Sc σs ms KE) (hW : ∀ K, WalkMemSpecLanesIf (¬ SegWalk.NoLong K.reads) K rt S) :
     OnceRunsAnd LanesOnErr FewKit (fun p s ↦ p = plan ∧ s = x0) (fun s ↦ LoopBy s ∧ ShortBy s) Stp rt S cell off σs ms KE := by
@@ -58,7 +58,7 @@ theorem onceRuns_lanes_narrow {tb : BitVec 64} {plan : ProverAsm.Model.Execute.P
   have claims : ∀ {c}, OnceFam cell off Sd Sc σs ms H e c → Prep.ClaimRuns AllocAbort c Sc := fun h ↦ h.1.elim fun _ hr ↦ by
     have hk := hr.from.kit ▸ a0
     obtain ⟨_, hps⟩ := h.2.2.closure
-    exact Prep.claimRuns_narrow hps h.2.2.code h.2.2.claimRoom h.2.2.table hk.1 hk.2 (hr.from.plan.trans hF.1 ▸ hroom)
+    exact Prep.claimRuns_narrow hps h.2.2.code h.2.2.claimRoom h.2.2.table (WalkMem.BareKit.short hk.1) hk.2 (hr.from.plan.trans hF.1 ▸ hroom)
   have joins : Joins (OnceFam cell off Sd Sc σs ms H e) (fun s ↦ LoopBy s ∧ ShortBy s) Stp :=
     joins_of_at Prep.allocAbort_ok (fun _ h ↦ h) claims hG (fun h ↦ h.2.2) (fun s (h : LoopBy s ∧ ShortBy s) ↦ h.1) (fun h K ↦
       ⟨h.1.elim fun _ hr ↦ ⟨_, hr.setup hE.pre.rt.2.2.1 (fun b hb ↦ (hE.pre.live b hb).1) hE.writes K⟩, h.2.1.cold K, h.2.2.cold K⟩) (fun st h ↦ hst st h) fun h hw ↦ by
@@ -69,7 +69,7 @@ theorem onceRuns_lanes_narrow {tb : BitVec 64} {plan : ProverAsm.Model.Execute.P
     have h1 := h.2.2.claimRoom
     have h2 := h.2.2.room
     have h3 : LibSpecs c.rt c.rt.budget := by rw [hrt h]; exact hR
-    exact ⟨(hk h).1, WalkMem.memConflictBareHole_of_lib hp'.mem h3 (by omega), WalkMem.memSpreadBareHole_of_lib hp'.mem h3 (by omega)⟩
+    exact ⟨WalkMem.BareKit.short (hk h).1, WalkMem.memConflictBareHole_of_lib hp'.mem h3 (by omega), WalkMem.memSpreadBareHole_of_lib hp'.mem h3 (by omega)⟩
   have turns := turns_lanes_if (N := False) hG (fun {c} h ↦ by
     have e1 : c.S = S := (h.1.elim fun _ hr ↦ hr.from.stack).trans a5
     have hn := (hk h).2

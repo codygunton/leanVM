@@ -82,10 +82,10 @@ end ProverX64V3Clmul.DispKit
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Statement (Input)
 open ProverAsm.Model.End (HeapBlock)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Contract.Prove
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Contract.Layout (TablesBuilt)
@@ -93,9 +93,9 @@ open ProverAsm.Contract.Layout (TablesBuilt)
 @[expose] public section
 
 /-- **Prove's call of `cpu::prove` at the place `c`**, on the program `program` in the blocks `bl` that `start` made, with the runtime at `σ`: `start` returned at `i`; `m` is the state at the entry, with the return address in Prove's code, and what the publication asks of a caller. -/
-structure ProveCall [Host] (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr) (x : Input) (i c : Nat) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) : Prop where
+structure ProveCall [CallShape] [Host] (r : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr) (x : Input) (i c : Nat) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) : Prop where
   order : i ≤ c
-  started : StartReturned shimRepr b tb x (r i)
+  started : StartReturned callRepr b tb x (r i)
   entry : r c = ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩
   ret : retOf m = Host.addrOf (b.k + 75)
   call : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ program bl m
