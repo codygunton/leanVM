@@ -93,7 +93,7 @@ theorem recDrainSpec (hp : Placed code k)
   let P : Prm := ⟨T, data, v, rc, mc, pv, ev, cell, base, pp, ep, p, eq⟩
   have hpre : Pre rt S P c σ m :=
     ⟨hcp.1, hcp.2.1, hcp.2.2.1, hcp.2.2.2.1, hcp.2.2.2.2.2.1, hcp.2.2.2.2.2.2.1, hcp.2.2.2.2.2.2.2.1,
-      hcp.2.2.2.2.2.2.2.2.2, hrta.1, hrta.2, fun q hq => (hoffr q hq).1, hcl.1, hcl.2.1, hcl.2.2,
+      ProverAsm.Runtime.CallRule.of hcp.2.2.2.2.1 hcp.2.2.2.2.2.2.2.2.2, hrta.1, hrta.2, fun q hq => (hoffr q hq).1, hcl.1, hcl.2.1, hcl.2.2,
       fun q hq => (hoffr q hq).2.1⟩
   have hS : 112 ≤ S := by omega
   have hl : Kraken.label! recDrainLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
