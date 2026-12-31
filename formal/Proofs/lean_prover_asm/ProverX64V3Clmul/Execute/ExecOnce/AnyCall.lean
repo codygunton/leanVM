@@ -320,7 +320,7 @@ theorem rate_of_known_pool {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : 
 /-- **From `cpu::prove`'s call on, with a rate that is not taken**: the ends of `prove_rate`, with no premise on `start`. -/
 theorem rate_of_known {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) (I : LegalCall b x R tb cell off M t)
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (I : LegalCall b x R tb cell off M t)
     (hρ : ¬ x.RateOk)
     {st : MachineState} (h : (EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st) :
     Eventually (step1 Host.exe) (fun st ↦ ErrorBack b tb off M t x st ∨ EarlyBack C₀ b tb off M x st ∨ AllocAbort st) st :=
@@ -330,7 +330,7 @@ theorem rate_of_known {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : Place
 There is no other stop: `cpu::prove` calls nothing before it tests the rate. -/
 theorem prove_rate {So : Nat} (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
     (hstart : StartSpecAlloc shimRepr b.rt b.S (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb) (hρ : ¬ x.RateOk) :
     Eventually (step1 Host.exe) (fun st ↦ ErrorBack b tb off M t x st ∨ EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain rfl := I.cellEq

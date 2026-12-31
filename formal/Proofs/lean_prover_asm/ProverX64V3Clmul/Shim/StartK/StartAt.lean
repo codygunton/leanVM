@@ -111,7 +111,7 @@ private theorem at_dir (h : ListPlaced) (a : Nat) {i : Nat} {dir : List (String 
   h (l, F) (List.mem_flatten.mpr ⟨dir, List.mem_of_getElem? ha, List.mem_of_getElem? hb⟩)
 
 /-- **The call of `start` in one given execution, with what follows its return**, from the leaf in this form. -/
-theorem start_of_leaf (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
+theorem start_of_leaf (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hmask : PathMaskAt b.m0.dmem) (ht : Trace t)
     (hA : ∀ k, p ≤ k → ProverX64V3Clmul.Runtime.AllocAbort (t k) → G k) {m : MachineData} (hat : AtStart b m)
     (hleaf : ∀ a, p ≤ a → t a = ⟨m, Kraken.label! startLabel⟩ → LeafLater t a G b.rt b.rt.budget)
@@ -139,7 +139,7 @@ theorem start_of_leaf (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So tb cell
   exact later_of_eventually ht (h.mono hend) a (Nat.le_refl _) hs
 
 /-- **The call of `start` from the loaded file**, where the library's state bounds the results that ask again (`Retries`). -/
-theorem start_later_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
+theorem start_later_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     (hL : HrkLibc Q b.rt.budget e V) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hT : TablesIn f proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (ht : Trace t)
     (hA : ∀ k, p ≤ k → ProverX64V3Clmul.Runtime.AllocAbort (t k) → G k) (hG : ∀ k, StartRefusedAt b V e t k → G k) {m : MachineData} (hat : AtStart b m)
     (hpre : StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m)
@@ -148,7 +148,7 @@ theorem start_later_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced
   start_of_leaf hl B hT0 himg (pathMask_of_loaded hT hF) ht hA hat (fun a _ hs ↦ leafLater_of_retries (randomPlaced_of_list hl) hL ht fun i k mh h1 h2 h3 ↦ hG k ⟨a, i, m, mh, h1, h2, hs, hat, h3⟩) hpre K
 
 /-- **The call of `start` from the loaded file, with contracts that say nothing of how often a request may be asked again.** `G` then has `StartEndlessAt` too. -/
-theorem start_ends_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
+theorem start_ends_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     (hL : HrkCalls b.rt b.rt.budget e V) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hT : TablesIn f proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (ht : Trace t)
     (hA : ∀ k, p ≤ k → ProverX64V3Clmul.Runtime.AllocAbort (t k) → G k) (hG : ∀ k, StartRefusedAt b V e t k → G k) (hE : ∀ k, StartEndlessAt b e t k → G k) {m : MachineData} (hat : AtStart b m)
     (hpre : StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m)
@@ -157,7 +157,7 @@ theorem start_ends_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced)
   start_of_leaf hl B hT0 himg (pathMask_of_loaded hT hF) ht hA hat (fun a _ hs ↦ leafLater_ends (randomPlaced_of_list hl) hL ht (fun i k mh h1 h2 h3 ↦ hG k ⟨a, i, m, mh, h1, h2, hs, hat, h3⟩) fun i mh h1 h2 ↦ hE i ⟨a, m, mh, h1, hs, hat, h2⟩) hpre K
 
 /-- **The call of `start` from the loaded file, with contracts that say of a request only what holds if it returns.** `G` then has `StartBlockedAt` too. -/
-theorem start_on_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
+theorem start_on_of_file {f : NativeRustc.Binary.Elf64.File} (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     (hL : HrkCallsOn t b.rt b.rt.budget e V) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) (hT : TablesIn f proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (ht : Trace t)
     (hA : ∀ k, p ≤ k → ProverX64V3Clmul.Runtime.AllocAbort (t k) → G k) (hG : ∀ k, StartRefusedAt b V e t k → G k) (hE : ∀ k, StartEndlessAt b e t k → G k) (hB : ∀ k, StartBlockedAt b t k → G k) {m : MachineData} (hat : AtStart b m)
     (hpre : StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m)

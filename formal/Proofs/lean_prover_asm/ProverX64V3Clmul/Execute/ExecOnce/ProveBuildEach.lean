@@ -149,7 +149,7 @@ private theorem stopAt_of {rt : Runtime} {r : Nat → MachineState} {i1 i : Nat}
 
 /-- **From the build's start on, each cut at its place, with `EndCut` at 2656.** -/
 theorem BuildStart.retained {r : Nat → MachineState} {i0 i1 κ Sw So : Nat} {cell : BitVec 64} {img : MemoryImage κ} {steps : Array Step} (h : BuildStart b H tb tlsOff cd x img steps (r i0) (r i1) σ M hold a) (hr : Trace r)
-    (hl : ListPlaced) (hm : MorePlaced) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) (B : ProveLibrary b.rt b.S Sw So tb cell tlsOff) :
+    (hl : ListPlaced) (hm : MorePlaced) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) (B : ProveLibraryDf b.rt b.S Sw So tb cell tlsOff) :
     let S := execStack b + 8
     let pi := reg (r i0).data .r8
     let m := (r i1).data
@@ -159,8 +159,8 @@ theorem BuildStart.retained {r : Nat → MachineState} {i0 i1 κ Sw So : Nat} {c
         ∃ i4, i3 ≤ i4 ∧ (Stop i4 ∨ (r i4).pc = Host.addrOf (cd + 2656) ∧ EndCut b.rt S cd tb tlsOff x pi hold a m (r i2).data (r i4) ∧ PacketPlaces r b H tb tlsOff cd x pi hold a m (r i2).data i4))) := by
   obtain ⟨-, h118, F, hR, hpow, Z, R, H', σ0, m0, n, unit, cap, buf, t, hLd, hI, E, hfrom, hbuild, hblocks⟩ := h
   have b1 := B.build
-  have hB : ColdLibs b.rt (execStack b + 8) b.rt.budget (b.rt.budget + 51888) (max b.rt.budget 39656) b.rt.budget (b.rt.budget + 8) tb tlsOff :=
-    ColdLibs.of_contracts B.contracts B.df (by show b.rt.budget + 124488 ≤ b.S - 3968 + 8; omega) B.worker
+  have hB : ColdLibsDf b.rt (execStack b + 8) b.rt.budget (b.rt.budget + 51888) (max b.rt.budget 39656) b.rt.budget (b.rt.budget + 8) tb tlsOff :=
+    ColdLibsDf.of_contracts B.contracts B.df (by show b.rt.budget + 124488 ≤ b.S - 3968 + 8; omega) B.worker
   have hE := (setupsEnd_run hr B).hole B.df (Nat.le_add_right _ 8) (pool_at_build B)
   have hs : r i1 = ⟨(r i1).data, Host.addrOf (cd + 118)⟩ := by rw [← h118]
   have stop : ∀ {i : Nat}, i1 ≤ i → BuildStopOf (OrOff (PoolOwn r b.rt tb tlsOff) r) b.rt cd tb tlsOff (r i1).data (r i) → StopAt r b.rt cd tb tlsOff (r i1).data i :=
@@ -178,7 +178,7 @@ theorem BuildStart.retained {r : Nat → MachineState} {i0 i1 κ Sw So : Nat} {c
 
 /-- `BuildPlaces` from the build's start. -/
 theorem BuildStart.places {r : Nat → MachineState} {i0 i1 κ Sw So : Nat} {cell : BitVec 64} {img : MemoryImage κ} {steps : Array Step} (h : BuildStart b H tb tlsOff cd x img steps (r i0) (r i1) σ M hold a) (hr : Trace r)
-    (hl : ListPlaced) (hm : MorePlaced) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) (B : ProveLibrary b.rt b.S Sw So tb cell tlsOff) :
+    (hl : ListPlaced) (hm : MorePlaced) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) (B : ProveLibraryDf b.rt b.S Sw So tb cell tlsOff) :
     BuildPlaces r b H tb tlsOff cd x (reg (r i0).data .r8) σ hold a i1 := by
   obtain ⟨i2, a2, h⟩ := h.retained hr hl hm hcd B
   exact ⟨i2, a2, h.imp_right fun ⟨p2, hw, i3, a3, h⟩ ↦ ⟨p2, hw, i3, a3, h.imp_right fun ⟨p3, hk, i4, a4, h⟩ ↦ ⟨p3, hk, i4, a4, h.imp_right fun ⟨p4, _, h⟩ ↦ ⟨p4, h⟩⟩⟩⟩
@@ -270,7 +270,7 @@ theorem prove_build_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)

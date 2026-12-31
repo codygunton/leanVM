@@ -397,7 +397,7 @@ theorem dispatch_381_of (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc 
   · exact topoIs_at J.topo E.topo
 
 /-- **`dispatch_381` for the stops of a call in the memory `w`** (`StartStopsAt`; `hw`: in each state of the dispatch, a `TOPOLOGY` that is not set was not set in `w`). -/
-theorem dispatch_381_at (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hl : EoLabRo c) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept)
+theorem dispatch_381_at (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hl : EoLabRo c) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off)
     {Stp Cs : MachineState → Prop} {w : DataMem} (hset : StartStopsAt ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms w) (hw : ∀ r Hq d, Sh'.At r d Hq → TopoCold d → TopoCold w) (hcs : ∀ st, Cs st → Stp st) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
     (hR : ReadsOff c R) (hRm : ∀ q, R q → (c.m0.dmem.get? q).isSome) (hRg : ∀ q, R q → GotApart q 1) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N)
     (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs)
@@ -412,7 +412,7 @@ theorem dispatch_381_at (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc 
     (fun r Hq L d h1 h2 h3 ↦ (hlink r Hq L d h1 h2 h3).of) hA
 
 /-- **`Plan::new`'s dispatch in the walk**: a stop, or 381 with the parts, and `TOPOLOGY` detected. `hlink`: the walk's shared memory at 244 holds the ready state and takes its steps. -/
-theorem dispatch_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hl : EoLabRo c) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept)
+theorem dispatch_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hl : EoLabRo c) (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off)
     {Stp Cs : MachineState → Prop} (hset : StartStops ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms) (hcs : ∀ st, Cs st → Stp st) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off) (hf : c.fr.rt = plainRt rt Sh') (hI : EoImage c tb off σe)
     (hR : ReadsOff c R) (hRm : ∀ q, R q → (c.m0.dmem.get? q).isSome) (hRg : ∀ q, R q → GotApart q 1) (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N)
     (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs)

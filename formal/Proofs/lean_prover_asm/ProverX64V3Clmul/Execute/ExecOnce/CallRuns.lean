@@ -75,7 +75,7 @@ theorem call_runs {tp : Bool} (hfit : ProverAsm.Model.Segments.eventsFit x.adv =
     (hl : ListPlaced) (hm : MorePlaced) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd) (hcp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- `r` is one execution, with the call at the place `c`, on the way from the entry `b`; and the state at the call.
     (hr : Trace r) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) (hr0 : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r c))

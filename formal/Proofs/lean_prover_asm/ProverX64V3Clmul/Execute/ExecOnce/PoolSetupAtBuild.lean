@@ -48,7 +48,7 @@ theorem poolInitIn_hole [Host] {E : MachineState → Prop} {rt : Runtime} {S off
 
 /-- **The stop of the setup in the build is in `Ep`**, by the ends that are allowed the setups, where the pool is not set up at `z`. -/
 theorem PoolStartAt.setup [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb : BitVec 64} {off Sw So ke z : Nat} {Et Ep : MachineState → Prop} {σ : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop} (K : RunCode ke)
-    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hr : Trace r) (hN : PoolUninit (r z).data.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) (h : PoolStartAt r b ke tb off x z σ pi hold a M) :
+    (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hr : Trace r) (hN : PoolUninit (r z).data.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) (h : PoolStartAt r b ke tb off x z σ pi hold a M) :
     PoolSetupStartAt Ep r b ke tb off x z σ pi hold a M := by
   obtain ⟨ex, Rp, m, hx, h1, -, hR, hM⟩ := h
   have F := h1.build.start
