@@ -59,6 +59,12 @@ def rtPreJ (e pre : String) : List Premise := [
       (verdictOf (rtPreB c.rcd a libStackW2) (argsText a), s!"S = 2048; {a.σText c.rcd}") },
   .notChecked s!"{pre}.Inv" "free: rt.Inv, the runtime's invariant (rt is free)"]
 
+/-- `RtPre rt S σ a` as one key (the theorem has no parts for it); `rt.Inv` is not decided, `rt` being free. -/
+def rtPreOne (e k : String) : Premise :=
+  { name := k, stops := [e]
+    check := fun c ↦ c.at e fun a ↦ c.onHost fun h ↦ letI : Host := h
+      (verdictOf (rtPreB c.rcd a libStackW2) (argsText a), s!"S = 2048; rt.Inv is free; {a.σText c.rcd}") }
+
 /-- The string of `a`: `rdi`, `n` bytes: not owned, and off the stack. -/
 def rdiOff (e k : String) (n : Stop → Nat) : Premise :=
   { name := k, stops := [e]
@@ -91,7 +97,7 @@ def c1202calloc : Row :=
 def c1202posixMemalign : Row :=
   callRow "C12.02:posix_memalign" "Deployment.C12.Target.posix_memalignGotReturn_holds" "posix_memalign" "PosixMemalignSpec"
       ProverX64V3Clmul.Bus.GkrProveProductsWith.code (some 2806) fun e ↦
-    rtPreJ e "c2:PosixMemalignPre.RtPre" ++ [
+    [rtPreOne e "c2:PosixMemalignPre.RtPre",
     atStop e "c2:PosixMemalignPre.exists" (fun a ↦ decide (8 ≤ (a.reg .rsi).toNat) && isPow2 (a.reg .rsi).toNat) argsText,
     atStop e "c2:PosixMemalignPre.Mapped" (fun a ↦ mappedAtB a (a.reg .rdi) 8) argsText,
     atStop e "c2:PosixMemalignPre.NoWrap" (fun a ↦ noWrapB (a.reg .rdi) 8) argsText,
@@ -102,7 +108,7 @@ def c1202posixMemalign : Row :=
 
 def c1203free : Row :=
   callRow "C12.03:free" "Deployment.C12.Target.freeGotReturn_holds" "free" "FreeSpec" ProverX64V3Clmul.Isa.ProgramNew.code (some 830) fun e ↦
-    rtPreJ e "c2:FreePre.RtPre" ++ [
+    [rtPreOne e "c2:FreePre.RtPre",
     atStop e "c2:FreePre.Or" (fun a ↦ let p := a.reg .rdi
         p == 0 || match liveSize a p with
           | some n => mappedAtB a p n && noWrapB p n && offStackRangeB a libStackW2 p n

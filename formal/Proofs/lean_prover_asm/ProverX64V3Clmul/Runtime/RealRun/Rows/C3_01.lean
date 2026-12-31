@@ -29,7 +29,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Tr
 
 def rowC3_01 : Row :=
   let c_f := symOf (ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code)
-  let s_f := c_f
+  let s_f := "entry"
   { id := "C3.01", thm := "Deployment.C3.Target.duplex_spec", work := ["C3.01"]
     stops := [{ id := s_f, sym := some c_f, nth := 2 }]
     premises := [
