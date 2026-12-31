@@ -1,7 +1,7 @@
 import ProverAsm.Runtime.X64.OnceCall
 
 /-!
-# C12.14: the fixed text of `Once::call`'s two contracts
+# C12.14: the statements of `Once::call`'s two contracts, written out
 
 `onceCall_spec` and `onceCallState_spec` are the statements of `OnceWalk`'s theorems of these names, with their arguments
 in the text: where the pinned `Once::call` is placed, it meets `OnceCallSpec`, and `OnceCallStateSpec` for a closure that
@@ -12,11 +12,20 @@ namespace Deployment.C12.Target
 
 open NativeRustcX64 ProverAsm.Runtime
 
-/-- C12.14: `Once::call`'s contract, for each runtime and each stack for the closure. -/
+/-- **C12.14: `Once::call`'s contract, for each runtime and each stack for the closure.** The text was not fixed in advance: it repeats the landed statement.
+
+The row says: "Existing conditional OnceWalk body"
+
+The statement covers this. The contract C12.14 asks more, which is not here: the mapped word, the errno and GOT facts, the stack and the callback of
+the real callers. -/
 def onceCall_spec : Prop :=
   ∀ {rt : Runtime} {S : Nat} [Host] {k : Nat}, Placed ProverX64V3Clmul.Isa.OnceCall.code k → OnceCallSpec rt S
 
-/-- C12.14: the contract for a closure that writes the `Once` word. -/
+/-- **C12.14: the contract for a closure that writes the `Once` word.** The text was not fixed in advance: it repeats the landed statement.
+
+The row says: "Existing callback-aware OnceWalk body"
+
+The statement covers this. It says nothing of a real caller or of two threads in the call at once. -/
 def onceCallState_spec : Prop :=
   ∀ {rt : Runtime} {S : Nat} [Host] {k : Nat}, Placed ProverX64V3Clmul.Isa.OnceCall.code k → OnceCallStateSpec rt S
 

@@ -89,15 +89,15 @@ theorem turn_hyps (hc : TurnCallees rt Sc k A E) (h : ClosurePre rt Sc σ c P T 
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hl
     rcases hl with rfl | rfl | rfl | rfl <;> simp [poolLibcSyms]
 
-/-- **One turn of the spawn loop with what follows it**, from its callees and what is open of its own code. -/
-theorem spawnTurn_of (hc : TurnCallees rt Sc k A E) (ho : ∀ σ c P T m p wp, ClosurePre rt Sc σ c P T m →
-    SpawnReady Sc σ c P tb m → TurnOpen k rt Sc σ c P tb off T m p wp A E) : SpawnTurnThen rt Sc off k tb E :=
-  spawn_turn (A := A) (E := E) fun σ c P T m p wp h hs ↦ by
-    obtain ⟨h1, h2, h3⟩ := turn_hyps hc h hs (ho σ c P T m p wp h hs)
-    exact ⟨h1, h2, h3⟩
+/-- **One turn of the spawn loop with what follows it, at one entry of the closure**, from its callees and what is open of its own code
+there. -/
+theorem spawnTurn_of_at (hc : TurnCallees rt Sc k A E) (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
+    (ho : TurnOpen k rt Sc σ c P tb off T m p wp A E) : SpawnTurnThenAt rt Sc off k tb E σ c P T m p wp :=
+  let ⟨h1, h2, h3⟩ := turn_hyps hc h hs ho
+  spawn_turn_at h hs h1 h2 h3
 
 end
 
-#guard_axioms spawnTurn_of
+#guard_axioms spawnTurn_of_at
 
 end ProverAsm.Runtime.X64.PoolInit

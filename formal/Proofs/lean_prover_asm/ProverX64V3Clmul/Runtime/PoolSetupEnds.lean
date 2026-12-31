@@ -19,7 +19,7 @@ The trusted contract `PoolInitSpec` lets the setup stop at each of the 42 entrie
 - **`KnownEnd.stop`**: an end of the setup that is at a stop entry is a failed allocation. **`poolSetup_off`**: so it is at none of the entries that are not in `allocFailureEntries`, and at `raw_vec::handle_error` RDI is
   not `0`: no capacity overflow. This holds without the three premises, where `W` and the function for used up thread ids are at no stop entry.
 
-A refused thread is an end where the closure has seen the refusal, before it prints a message and aborts: what the code does after that is not said.
+A refused thread is an end where the closure has seen the refusal, before it prints a message and aborts. `PoolAbort.lean` follows the code from there to its end.
 
 **Open**: `ProcessorsFew`, `IdsLeft` and `AttrsTaken`, which are premises on the system, and the premises of `poolInitIn_room`, among them that a new thread's start meets its contract (`SpawnExternal.worker`).
 -/

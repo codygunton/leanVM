@@ -21,6 +21,8 @@ namespace ProverAsm.Witness.Pair
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Witness.Commit ProverAsm.Bus.X64.LayoutTables XmssAsm.Witness
 
+attribute [local instance] ProverAsm.Witness.Commit.labels
+
 set_option maxRecDepth 100000
 
 /-- The `Flushes`. -/

@@ -441,10 +441,11 @@ theorem no_thread (hp : NativeRustcX64.Placed code k)
     rw [test32, Bool.not_eq_false', decide_eq_true_eq] at hc
     exact absurd hc h0
 
-/-- **One turn of the spawn loop with what follows it**, from what its three parts take. -/
-theorem spawn_turn (H : TurnHyps rt Sc off k tb A E) : SpawnTurnThen rt Sc off k tb E := by
-  intro σ c P T m p wp h hs i hi1 hiT σ1 tbs st hpc hi hX
-  obtain ⟨H1, H2, H3⟩ := H σ c P T m p wp h hs
+/-- **One turn of the spawn loop with what follows it, at one entry of the closure**, from what its three parts take there. -/
+theorem spawn_turn_at (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m) (H1 : FirstHalf k rt Sc σ c P tb off T m p wp E)
+    (H2 : AttrHyps k rt Sc σ c P tb off T m p wp A E) (H3 : TailHyps k rt Sc σ c P tb off T m p wp A E) :
+    SpawnTurnThenAt rt Sc off k tb E σ c P T m p wp := by
+  intro i hi1 hiT σ1 tbs st hpc hi hX
   have hT : T < 2 ^ 64 := lt_two64 (w := 8) (by decide) (hi.w40.2 ▸ wordOf_lt_pow _ _ _)
   refine Eventually.bind (turn_first H1 h hs (by omega) hpc hi) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1
@@ -457,6 +458,11 @@ theorem spawn_turn (H : TurnHyps rt Sc off k tb A E) : SpawnTurnThen rt Sc off k
   rcases h3 with ⟨h0, nt, hnt, σ3, R3, tbs', a, x, hx, hJ⟩ | ⟨h0, σ3, R3, a, hv3⟩
   · exact .done _ (.inr (finish_turn H2 H3.slots h hs hnt hpc3 hr3 h15 hI h0 a hx hJ fun st' ⟨h1, σ4, h4⟩ ↦ hX st' ⟨h1, σ4, tbs', h4⟩))
   · exact (no_thread H2.placed (H3.slots _ (by simp)) h hs hpc3 hr3 h15 hI h0 a hv3).mono fun _ h' ↦ .inl ⟨h0, h'⟩
+
+/-- **One turn of the spawn loop with what follows it**, from what its three parts take. -/
+theorem spawn_turn (H : TurnHyps rt Sc off k tb A E) : SpawnTurnThen rt Sc off k tb E := fun σ c P T m p wp h hs ↦
+  let ⟨H1, H2, H3⟩ := H σ c P T m p wp h hs
+  spawn_turn_at h hs H1 H2 H3
 
 end Turn
 

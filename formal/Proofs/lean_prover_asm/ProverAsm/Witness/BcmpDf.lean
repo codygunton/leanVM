@@ -22,6 +22,8 @@ namespace ProverAsm.Runtime.LibcWitness
 
 open NativeRustcX64 ProverAsm.Runtime
 
+attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+
 public section
 
 /-- **`bcmp` meets the contract with the flag**, on a host where every step keeps the flag. -/

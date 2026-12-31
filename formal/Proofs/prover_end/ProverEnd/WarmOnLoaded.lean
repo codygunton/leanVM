@@ -28,9 +28,6 @@ open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Steps)
 open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites startEnds_of_keys startEnds_of_keys_or)
 
--- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
-set_option linter.concreteInstances false
-
 public section
 
 /-- **A call of Prove with the pool set up, in a process that loaded a checked file**: it comes to a return with an error of the input, to the end of the build, or to a failed allocation. No end is listed as a stop inside a setup. -/

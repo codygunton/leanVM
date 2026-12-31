@@ -35,7 +35,6 @@ public section
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {tb : BitVec 64} {off Sw S Sc kp ke : Nat} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-set_option linter.concreteInstances false in
 /-- **P.08's words for this fork's pinned guest**, with the serial run's page count at 23, 69 and 118. -/
 theorem guest_publication
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
