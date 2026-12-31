@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 # The premises of a cold setup hold together, on a host whose library makes no thread (x86-64)
 
 `ColdPlaced`: the pinned code of the two setups, of `Once::call`, of `drain` and of all that the thread loop calls; the witness's C library
-with a `pthread_attr_init` that refuses (`refusingCode`); and a jump to `abort` at two labels whose functions are not in the package: a
+with a `pthread_attr_init` that refuses (`threadsCode`); and a jump to `abort` at two labels whose functions are not in the package: a
 worker's start routine and the report of used up thread ids.
 
 `cold_contracts`: on each such host, for a library budget `Sl` and `lib` bytes kept of a thread's stack within 2 MiB, there are
@@ -47,7 +47,7 @@ structure ColdPlaced [Host] (k : Nat) : Prop where
   getenv : ∃ i, NativeRustcX64.Placed getenvCode i
   opens : TopoStop.OpenStops
   affinity : ∃ i, NativeRustcX64.Placed (stopAt "sched_getaffinity") i
-  threads : (∃ i, NativeRustcX64.Placed attrRefuseCode i) ∧ (∃ i, NativeRustcX64.Placed attrStackCode i) ∧
+  threads : (∃ i, NativeRustcX64.Placed attrInitCode i) ∧ (∃ i, NativeRustcX64.Placed attrStackCode i) ∧
     (∃ i, NativeRustcX64.Placed attrDestroyCode i) ∧ (∃ i, NativeRustcX64.Placed detachCode i) ∧
     (∃ i, NativeRustcX64.Placed sysconfCode i) ∧ (∃ i, NativeRustcX64.Placed dlsymCode i) ∧
     (∃ i, NativeRustcX64.Placed minStackCode i) ∧ ∃ i, NativeRustcX64.Placed createCode i

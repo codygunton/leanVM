@@ -39,7 +39,7 @@ def standIns : Program := stopAt startL ++ stopAt idsL
 /-- The labels with no code that stay. -/
 def stubs2 : Program := (stubLabels.filter fun l ↦ !madeLabels.contains l).flatMap fun l ↦ [.label l, .nops 16]
 
-def lib2 : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ (more ++ ((refusingCode ++ standIns) ++ stubs2)))
+def lib2 : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ (more ++ ((threadsCode ++ standIns) ++ stubs2)))
 
 /-- The rests of the owners that `Place.All`'s library does not have. -/
 def newRests : List Nat := ((progLabels lib2).map fun l ↦ Nat.mod (ownOf l) M).filter fun r ↦ !restLib.contains r
@@ -214,11 +214,11 @@ theorem open_in : ∃ k, @NativeRustcX64.Placed host2 openCode k :=
 theorem affinity_in : ∃ k, @NativeRustcX64.Placed host2 (stopAt "sched_getaffinity") k :=
   more_in (infix_right (infix_right (self_infix _)))
 
-theorem threads_in {F : List Directive} {j : Nat} (h : F.IsInfixAt refusingCode j) : ∃ k, @NativeRustcX64.Placed host2 F k :=
+theorem threads_in {F : List Directive} {j : Nat} (h : F.IsInfixAt threadsCode j) : ∃ k, @NativeRustcX64.Placed host2 F k :=
   lib2_part (infix_right (infix_right (infix_right (infix_left (infix_left h)))))
 
 /-- **The library's functions about threads are placed.** -/
-theorem threads2 : (∃ i, @NativeRustcX64.Placed host2 attrRefuseCode i) ∧ (∃ i, @NativeRustcX64.Placed host2 attrStackCode i) ∧
+theorem threads2 : (∃ i, @NativeRustcX64.Placed host2 attrInitCode i) ∧ (∃ i, @NativeRustcX64.Placed host2 attrStackCode i) ∧
     (∃ i, @NativeRustcX64.Placed host2 attrDestroyCode i) ∧ (∃ i, @NativeRustcX64.Placed host2 detachCode i) ∧
     (∃ i, @NativeRustcX64.Placed host2 sysconfCode i) ∧ (∃ i, @NativeRustcX64.Placed host2 dlsymCode i) ∧
     (∃ i, @NativeRustcX64.Placed host2 minStackCode i) ∧ ∃ i, @NativeRustcX64.Placed host2 createCode i :=

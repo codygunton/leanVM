@@ -127,9 +127,8 @@ theorem libc_in : ∃ k, @NativeRustcX64.Placed hostS (libcOf libNames) k := lib
 theorem memcpy_in : ∃ k, @NativeRustcX64.Placed hostS Common.Memcpy.code k := libS_part (infix_left (infix_right (self_infix _)))
 theorem memset_in : ∃ k, @NativeRustcX64.Placed hostS Common.Memset.code k := libS_part (infix_right (infix_left (self_infix _)))
 theorem start_in : ∃ k, @NativeRustcX64.Placed hostS startCode k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_left (self_infix _)))))))
-theorem report_in : ∃ k, @NativeRustcX64.Placed hostS reportCode k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_right (infix_right (infix_right (self_infix _)))))))))
+theorem report_in : ∃ k, @NativeRustcX64.Placed hostS reportCode k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_right (infix_right (self_infix _))))))))
 theorem ids_in : ∃ k, @NativeRustcX64.Placed hostS (stopAt idsL) k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_right (infix_left (self_infix _))))))))
-theorem drop_in : ∃ k, @NativeRustcX64.Placed hostS (stopAt dropL) k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_right (infix_right (infix_left (self_infix _)))))))))
 theorem threads_in {F : List Directive} {j : Nat} (h : F.IsInfixAt threadsCode j) : ∃ k, @NativeRustcX64.Placed hostS F k :=
   libS_part (infix_right (infix_right (infix_right (infix_left (infix_left h)))))
 theorem getenv_in : ∃ k, @NativeRustcX64.Placed hostS getenvCode k := libS_part (infix_right (infix_right (infix_left (infix_left (self_infix _)))))

@@ -18,7 +18,7 @@ import ProverAsm.Heavy
 On each host that places the witness's thread functions (`threadsCode`), for each runtime and each stack:
 
 - `spawnLibc_threads`: `SpawnLibc`, the seven functions besides `pthread_create`;
-- `spawnLibc_refusing`: `SpawnLibc` for the library whose `pthread_attr_init` refuses, with `noAttrs`: no attributes are ever initialized;
+- `spawnLibc_refusing`: the same with `noAttrs`, for which no attributes are ever initialized: `pthread_attr_init` refuses;
 - `create_refuses`: `PthreadCreateSpec`, by its case of a refusal: **no thread is ever made**, and the premise on the start routine is
   not used;
 - `getenv_unset`: `GetenvUnsetSpec` at each variable, from the witness's `getenv`.
@@ -48,7 +48,7 @@ def refAttrs : Attrs where
   Joinable _ _ _ := False
   join_frame _ _ _ _ h _ := h
 
-/-- **The attributes of a library that refuses them**: none are ever initialized, and no thread was ever made. -/
+/-- **The attributes of this library, which refuses them**: none are ever initialized, and no thread was ever made. -/
 def noAttrs : Attrs where
   Init _ _ := False
   Size _ _ _ := False
@@ -63,8 +63,7 @@ def retS : SState := init [8] [(.rsp, .ptr 0 0)]
 /-- The same with the word at RDI, region `1`. -/
 def outS : SState := init [8, 8] [(.rsp, .ptr 0 0), (.rdi, .ptr 1 0)]
 
-sym_walk wInit := run attrInitCode [] [] 0 outS
-sym_walk wRefuse := run attrRefuseCode [] [] 0 retS
+sym_walk wInit := run attrInitCode [] [] 0 retS
 sym_walk wStack := run attrStackCode [] [] 0 outS
 sym_walk wDestroy := run attrDestroyCode [] [] 0 retS
 sym_walk wConf := run sysconfCode [] [] 0 retS
@@ -186,14 +185,20 @@ theorem attr_run {code : List Directive} (hp : NativeRustcX64.Placed code k) {Sy
           rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl)
     rwa [BitVec.add_zero] at h
 
+/-- **`pthread_attr_init` refuses**: its contract holds for each notion of attributes. -/
+theorem attrInit_refuses {A : Attrs} {k1 : Nat} (h1 : NativeRustcX64.Placed attrInitCode k1) : AttrInitSpec rt A S := fun σ m hm ↦ by
+  rw [show Kraken.label! "pthread_attr_init" = Host.addrOf (k1 + 0) from h1.label (j := 0) rfl]
+  exact (const_run h1 wInit rfl rfl rfl rfl hm.1 (G := InRange (reg m .rdi) attrBytes) (fun q hq ↦ by
+    have h := (hm.2.1.2.2 (q - reg m .rdi).toNat hq).1
+    rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h) hm.2.2.1).mono
+    fun st ⟨a, b, c, _, e⟩ ↦ ⟨a, b, ⟨σ, c⟩, fun h ↦ absurd h (by rw [e]; decide)⟩
+
 /-- **The seven functions meet their contracts.** `pthread_detach`'s asks for a joinable handle, and this library makes none: it holds whatever the code is. -/
 theorem spawnLibc_threads {k1 k2 k3 k5 k6 k7 : Nat} (h1 : NativeRustcX64.Placed attrInitCode k1)
     (h2 : NativeRustcX64.Placed attrStackCode k2) (h3 : NativeRustcX64.Placed attrDestroyCode k3)
     (h5 : NativeRustcX64.Placed sysconfCode k5)
     (h6 : NativeRustcX64.Placed dlsymCode k6) (h7 : NativeRustcX64.Placed minStackCode k7) : SpawnLibc rt refAttrs S where
-  attrInit σ m hm := by
-    rw [show Kraken.label! "pthread_attr_init" = Host.addrOf (k1 + 0) from h1.label (j := 0) rfl]
-    exact (attr_run h1 wInit rfl rfl rfl rfl hm).mono fun st ⟨a, b, c, _, e⟩ ↦ ⟨a, b, ⟨σ, c⟩, fun _ ↦ ⟨_, e⟩⟩
+  attrInit := attrInit_refuses h1
   attrStack σ m hm := by
     rw [show Kraken.label! "pthread_attr_setstacksize" = Host.addrOf (k2 + 0) from h2.label (j := 0) rfl]
     exact (attr_run h2 wStack rfl rfl rfl rfl hm.1).mono fun st ⟨a, b, c, d, e⟩ ↦ ⟨a, b, ⟨σ, c⟩, .inl ⟨by rw [d]; rfl, e⟩⟩
@@ -217,16 +222,11 @@ theorem spawnLibc_threads {k1 k2 k3 k5 k6 k7 : Nat} (h1 : NativeRustcX64.Placed 
     exact (const_run h7 wMin rfl rfl rfl rfl hm (fun _ h ↦ h.elim) fun _ _ _ _ h ↦ h).mono
       fun st ⟨a, b, c, _, e⟩ ↦ ⟨a, b, ⟨σ, c⟩, by rw [e]; decide⟩
 
-/-- **The seven functions of the library that refuses attributes meet their contracts**: the functions that take initialized attributes are never
+/-- **The seven functions meet their contracts for `noAttrs`**: the functions that take initialized attributes are never
 called. -/
-theorem spawnLibc_refusing {k1 k5 k6 k7 : Nat} (h1 : NativeRustcX64.Placed attrRefuseCode k1) (h5 : NativeRustcX64.Placed sysconfCode k5)
+theorem spawnLibc_refusing {k1 k5 k6 k7 : Nat} (h1 : NativeRustcX64.Placed attrInitCode k1) (h5 : NativeRustcX64.Placed sysconfCode k5)
     (h6 : NativeRustcX64.Placed dlsymCode k6) (h7 : NativeRustcX64.Placed minStackCode k7) : SpawnLibc rt noAttrs S where
-  attrInit σ m hm := by
-    rw [show Kraken.label! "pthread_attr_init" = Host.addrOf (k1 + 0) from h1.label (j := 0) rfl]
-    exact (const_run h1 wRefuse rfl rfl rfl rfl hm.1 (G := InRange (reg m .rdi) attrBytes) (fun q hq ↦ by
-      have h := (hm.2.1.2.2 (q - reg m .rdi).toNat hq).1
-      rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at h) hm.2.2.1).mono
-      fun st ⟨a, b, c, _, e⟩ ↦ ⟨a, b, ⟨σ, c⟩, fun h ↦ absurd h (by rw [e]; decide)⟩
+  attrInit := attrInit_refuses h1
   attrStack _ _ hm := hm.2.elim
   attrDestroy _ _ hm := hm.2.elim
   detach _ _ hm := hm.2.elim
