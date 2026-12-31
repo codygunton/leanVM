@@ -48,7 +48,7 @@ abbrev xsU : List Nat := List.replicate 21 0
 abbrev xsE : List (Nat × LeanVM.Parameters.E) := List.replicate 21 (0, 0)
 
 /-- Every label at `0x1800`; runtime symbol `i`'s GOT slot at `0x2000 + 8 i`. -/
-instance labelsS : Kraken.Labels :=
+@[instance_reducible, local instance] def labelsS : Kraken.Labels :=
   ⟨fun l ↦ some (if l ∈ gotLabels then Int64.ofNat (0x2000 + 8 * gotLabels.idxOf l) else 0x1800)⟩
 
 /-- The GOT slots' segments: each holds `0x1800`. -/

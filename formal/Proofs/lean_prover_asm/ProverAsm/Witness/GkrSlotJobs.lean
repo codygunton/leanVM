@@ -20,6 +20,8 @@ namespace ProverAsm.Witness.GkrSlot
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement ProverAsm.Statement.Bus ProverAsm.Bus.X64.Products ProverAsm.Model.Gkr
 
+attribute [local instance high] ProverAsm.Witness.GkrSlot.labelsS
+
 /-- A `SplitEq` of three low bits and one high entry. -/
 def eq0 : SplitEq := ⟨#[], #[1], 3⟩
 

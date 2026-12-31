@@ -62,6 +62,18 @@ RUNTIME = [
     ("_RNvMsa_NtCskADBYZwJmSU_4core3fmtNtB5_9Formatter3pad", "FmtPad"),
     # What an error message on stderr runs; its own labels name the return address of its call of `panic_fmt`.
     ("_RNvNtNtCs8ZKwes1zzDd_3std2io5stdio7__eprint", "StdioEprint"),
+    # The writer for stderr that it gives to `core::fmt::write`, with the loop of its calls of `write`, and the wait for
+    # a lock that another thread has.
+    ("_RNvXNvNtNtCskADBYZwJmSU_4core2io5write17default_write_fmtINtB2_7AdapterNtNtNtCs8ZKwes1zzDd_3std2io5stdio10Stderr"
+     "LockENtNtB8_3fmt5Write9write_strB1d_", "StderrWriteStr"),
+    ("_RNvYNtNtNtNtCs8ZKwes1zzDd_3std3sys5stdio4unix6StderrNtNtNtCskADBYZwJmSU_4core2io5write5Write9write_allBa_",
+     "StderrWriteAll"),
+    ("_RNvMNtNtNtNtCs8ZKwes1zzDd_3std3sys4sync5mutex5futexNtB2_5Mutex14lock_contended", "LockContended"),
+    # The arguments of a message of the executor on stderr: `<&String as Display>::fmt` (with the crate `lean_vm_core`) and
+    # `<u64 as LowerHex>::fmt`.
+    ("_RNvXs1i_NtCskADBYZwJmSU_4core3fmtRNtNtCsgFX3jaOk65H_5alloc6string6StringNtB6_7Display3fmtCsfRVUItdVKpH_23lean_vm_core"
+     "_x86v3clmul", "FmtRefString"),
+    ("_RNvXsC_NtNtCskADBYZwJmSU_4core3fmt3numyNtB7_8LowerHex3fmt", "FmtLowerHex"),
     ("_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCs2L9M1WNSt1a_8verifier", "FmtStrVerifier"),
     ("_RNvXs1i_NtCskADBYZwJmSU_4core3fmtReNtB6_7Display3fmtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul", "FmtStrCore"),
     ("_RNvXsq_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt7Display3fmt.294", "FmtString"),

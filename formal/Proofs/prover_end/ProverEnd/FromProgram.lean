@@ -31,9 +31,6 @@ open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverAsm.Model.End (HeapBlock)
 open ProverX64V3Clmul.Shim (ProgramOf Spelled startProgram_iff)
 
--- a witness in the imports has a concrete `Host`; this theorem is for every host
-set_option linter.concreteInstances false
-
 public section
 
 variable [Host] {rt : Runtime} {T k : Nat} {σ : RtState} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {tb : BitVec 64} {off Sw cd : Nat}

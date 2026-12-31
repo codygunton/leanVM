@@ -16,6 +16,8 @@ namespace ProverAsm.Runtime.LibcWitness.Two
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 
+attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+
 variable [End] [Plc]
 
 /-! ## The runtime at a call -/

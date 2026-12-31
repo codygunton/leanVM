@@ -282,6 +282,7 @@ theorem from52 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec Sl) (he : 
 theorem from83 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec Sl) (hres : ReserveStdSpec rt Sr)
     (he : Ent rt S σ0 (bufBlk p cap) v [] R m0) (hS : 96 + Sl ≤ S) (hSr : 96 + Sr ≤ S)
     (hM : Md rt S σ0 v p cap len R m0 σ p cap st.data) (hroom : cap < len + (reg st.data .rbx).toNat)
+    (h32 : (reg st.data .rbx).toNat ≤ 32)
     (hpc : st.pc = Host.addrOf (k + 83)) : Eventually (step1 Host.exe) (Goal rt S σ0 v p cap len m0) st := by
   have hS' : 96 ≤ S := by omega
   have hle := hM.vec.2.2.2
@@ -297,7 +298,8 @@ theorem from83 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec Sl) (hres 
   have hGv : ∀ q, InRange v 16 q → InRange v 24 q := fun q hq ↦ Nat.lt_of_lt_of_le hq (by decide)
   have hnil : ∀ l : List Blk, l.Perm (l ++ []) := fun l ↦ .of_eq (List.append_nil l).symm
   refine Eventually.bind (Reserve.stop_apply (hres σ cap p) f.pc.1 ⟨s1.callOk he hSr rfl (hnil _), ?_, ?_, ?_, ?_, ?_,
-    regV f.hm .rcx (.lit 1), regV f.hm .r8 (.lit 1)⟩) fun st2 hq ↦ ?_
+    regV f.hm .rcx (.lit 1), regV f.hm .r8 (.lit 1), by rw [hsi]; exact hle, by
+      rw [hdx]; exact fun h ↦ absurd h (by omega)⟩) fun st2 hq ↦ ?_
   · rw [hdi]
     refine ⟨?_, fun l hl i hi hq ↦ ha.out.2 l hl i hi (hGv _ hq)⟩
     have := callerBytes_sub ha.out.1 (o := 0) (k := 16) (by decide) (by decide)
@@ -512,7 +514,7 @@ theorem loop (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustcX64
       (by decide +kernel) (cnt hc.2.2.1)
     have h1 := of_decide_eq_true (above64.symm.trans hc.1)
     rw [efree, eax] at h1
-    exact from83 hp hcpy hres he hS hSr hM (by rw [hbx]; omega) f3.pc
+    exact from83 hp hcpy hres he hS hSr hM (by rw [hbx]; omega) (by rw [hbx]; exact cnt hc.2.2.1) f3.pc
   · obtain ⟨hM, hbx⟩ := md f3 (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
       (by decide +kernel) (cnt hc.2.2.2.1)
     have h1 := of_decide_eq_false (above64.symm.trans hc.2.1)

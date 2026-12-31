@@ -32,7 +32,6 @@ open ProverAsm.Witness.WarmProve (static_at static_rg static_one window_in)
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Contract.Commit (length_flatMap_toBytes)
 
-attribute [-instance] ProverAsm.Witness.LayoutBuild.labelsB
 
 @[expose] public section
 

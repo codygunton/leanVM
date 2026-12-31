@@ -31,6 +31,8 @@ open ProverAsm.Contract.Commit (length_flatMap_toBytes length_nttTables)
 open XmssAsm.Witness (HoldsAt)
 open ProverX64V3Clmul.Mle.FillTab (DispParts mleDisp)
 
+attribute [local instance] ProverAsm.Witness.Commit.labels
+
 @[expose] public section
 
 /-- The stack's top: the end of `FROBENIUS`'s region, less the return address. -/
