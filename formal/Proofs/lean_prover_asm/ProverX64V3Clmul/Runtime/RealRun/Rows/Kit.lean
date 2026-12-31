@@ -47,7 +47,7 @@ def placedP (name : String) (F : List Directive) : Premise :=
       | (.holds, g) =>
         match c.rcd.stops[0]? with
         | none => (.notReached ["the record's first stop"], g)
-        | some s => (((codeAt (symOf F) "first").check { c with stop := fun _ ↦ some s }).1, g)
+        | some s => let (v, t) := (codeAt (symOf F) "first").check { c with stop := fun _ ↦ some s }; (v, if t.isEmpty then g else s!"{g}; {t}")
       | r => r }
 
 /-- The premise `p` with its stops renamed by `f`: the check sees the stop `f id` where it asks for `id`. -/
