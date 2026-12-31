@@ -124,9 +124,6 @@ def c1217log10 : Row :=
   callRow "C12.17:log10" "Deployment.C12.Target.log10GotReturn_holds" "log10" "Log10Spec" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code none fun e ↦ [
     atStop e "c2:StackOk" (stackB · libStackW2) argsText "S = 2048"]
 
-/-- **C12.01–.03 on a record**: each callee at a call that every recorded guest reaches. -/
-def c12Calls : List Row := [c1201memmove, c1201bcmp, c1202calloc, c1202posixMemalign, c1203free, c1203realloc]
-
 /-! ## C12.12, C12.16, C12.17 -/
 
 def gotJmp (l : Label) : Directive :=

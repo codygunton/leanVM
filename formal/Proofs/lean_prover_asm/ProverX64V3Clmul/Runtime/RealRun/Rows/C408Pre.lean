@@ -1,10 +1,10 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
-public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Whir.WhirRecursiveProverWithPreparedBasis
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Rows
+public import Bridge.ProverAsm.Statement.Commit.X64
 
 /-!
 # C4.08:pre: 

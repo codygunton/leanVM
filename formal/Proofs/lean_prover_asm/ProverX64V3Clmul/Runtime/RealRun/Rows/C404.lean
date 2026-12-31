@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Transform
 public import Bridge.ProverX64V3Clmul.Code.Ntt.TransposeLaneMajorClosure0Closure0
 public import Bridge.ProverX64V3Clmul.Code.Ntt.RunClosure0
@@ -72,7 +72,20 @@ def rowC404 : Row :=
       .notChecked "Parts.replBound" "free: the stacks of the model (Sr, c.S, drainFrame, replStack): chosen, no run fixes them",
       .notChecked "Parts.sinkStack" "free: the stacks of the model (Sg, Ss): chosen, no run fixes them",
       .notChecked "Parts.room" "open: c.rt.budget + 2384 ≤ Sg",
-      .notChecked "Entry.pre" "a contract over all states",
+      .notChecked "Entry.pre.pre.df" "open: c.m0.df = false",
+      .notChecked "Entry.pre.pre.eq_hMod" "open: (rspOf c.m0).toNat % 16 = 8",
+      .notChecked "Entry.pre.pre.RtPre" "open: RtPre c.rt c.S c.σ c.m0",
+      .notChecked "Entry.pre.pre.PoolReady" "open: PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem",
+      .notChecked "Entry.pre.pre.Ready" "open: c.j.Ready c.a.firstRow c.a.windowRows (c.a.blockLog c.T) (blockRows c.",
+      .notChecked "Entry.pre.pre.forall" "open: ∀ (p : BitVec 64), scratchRet c.m0 c.S p → ¬c.J p",
+      .notChecked "Entry.pre.pre.forall#2" "open: ∀ i < 8 * (c.a.windowRows * c.a.numNtts), ¬c.J (off c.a.w i)",
+      .notChecked "Entry.pre.pre.forall#3" "free: c.j, a law over all memories (the job is free)",
+      .notChecked "Entry.pre.pre.TablesAt" "open: TablesAt c.m0 c.S transformTables",
+      .notChecked "Entry.pre.pre.VtablesAt" "open: VtablesAt c.m0.dmem transformVtables",
+      .notChecked "Entry.pre.pre.exists" "a contract over all states",
+      .notChecked "Entry.pre.stack" "open: fsz ≤ c.S",
+      .notChecked "Entry.pre.argSrc" "open: Apart (off (rspOf c.m0) 8) 8 (reg c.m0 r8) 32",
+      .notChecked "Entry.pre.argRes" "open: Apart (off (rspOf c.m0) 8) 8 (reg c.m0 rdi) 48",
       .notChecked "Entry.itOk" "open: c.ItOk c.inTask",
       .notChecked "Entry.arg" "open: ∀ (q : BitVec 64), InRange (off (rspOf c.m0) 8) 8 q → ¬c.σ.own q ∧ ¬sc",
       .notChecked "Entry.offShared" "open: c.OffShared c.inTask",

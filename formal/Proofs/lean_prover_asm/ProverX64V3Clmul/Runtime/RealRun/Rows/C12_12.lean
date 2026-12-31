@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure0
 
 /-!
@@ -47,17 +47,27 @@ open NativeRustcX64 ProverAsm.Runtime
 @[expose] public section
 
 def rowC12_12 : Row :=
-  let c_f := symOf (ProverX64V3Clmul.Pool.Closure0Closure0.code)
-  let s_f := c_f
   { id := "C12.12", thm := "Deployment.C12.Target.powersClaimsSafe", work := ["C12.12"]
-    stops := [{ id := s_f, sym := some c_f }]
+    stops := [{ id := "c1212_site", sym := some "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu15prove_execution", off := some 1315 }, { id := "c1212_drain", sym := some "_RNvCsbEINLP2WzYj_8parallel5drain", directive := some 0, after := some "c1212_site", sameThread := true }]
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Pool.Closure0Closure0.code),
       .notChecked "le" "free: the stacks of the model (S): chosen, no run fixes them",
       .notChecked "lt" "open: 0 < T",
       .notChecked "lt#2" "open: 0 < n",
       .notChecked "le#2" "open: 8 * n ≤ cap",
-      .notChecked "mem" "open: (base, cap) ∈ σ.live",
+      { name := "mem", stops := ["c1212_drain"]
+        check := fun c ↦ c.at "c1212_drain" fun s ↦
+          let w := fun (a : BitVec 64) ↦ BitVec.ofNat 64 (wordVal s a 8)
+          let data := w (s.reg .rdi + BitVec.ofNat 64 ProverAsm.Runtime.poolJob)
+          let e := w data
+          let v := w (e + 8#64)
+          let base := w v
+          let n := wordVal s (v + 16#64) 8
+          match liveSizeOf s base with
+          | some cap => (verdictOf (decide ((base, cap) ∈ (s.σ c.rcd).live)) s!"base = {base.toNat}, cap = {cap}",
+              s!"base = {base.toNat}, cap = {cap} (traced), n = {n}")
+          | none => (.fails (s!"base = {base.toNat} (n = {n}) is not a traced live block; rdi = {(s.reg .rdi).toNat}, " ++
+              s!"data = {data.toNat}, e = {e.toNat}, v = {v.toNat}, pc = {s.pc}"), "") },
       .notChecked "JobAt.Ne" "open: (gPowersJob data vt n).data ≠ 0",
       .notChecked "JobAt.WordAt" "open: WordAt m.dmem (reg m rdi + ofNat 64 poolJob) 8 (gPowersJob data vt n).",
       .notChecked "JobAt.WordAt#2" "open: WordAt m.dmem (reg m rdi + ofNat 64 (poolJob + 8)) 8 (gPowersJob data ",
@@ -95,8 +105,8 @@ def rowC12_12 : Row :=
       .notChecked "JobOk.mapped" "open: ∀ (q : BitVec 64), GPowersJ data e v base n q → (get? { rt := rt, S :=",
       .notChecked "JobOk.off" "open: ∀ (q : BitVec 64), GPowersJ data e v base n q → ¬scratch { rt := rt, S",
       .notChecked "JobOk.reads" "open: ∀ (c : Claim) (q : BitVec 64), ClaimOf { rt := rt, S := S, T := T, tbs",
-      .notChecked "JobOk.writes" "open: ∀ (c : Claim) (q : BitVec 64), ClaimOf { rt := rt, S := S, T := T, tbs",
-{ codeAt (symOf (ProverX64V3Clmul.Pool.Closure0Closure0.code)) s_f with name := "+ the code of placement 1 in memory" }] }
+      .notChecked "JobOk.writes" "open: ∀ (c : Claim) (q : BitVec 64), ClaimOf { rt := rt, S := S, T := T, tbs"
+] }
 
 end
 

@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Twiddle
 public import Bridge.ProverAsm.Statement.Commit.X64
 

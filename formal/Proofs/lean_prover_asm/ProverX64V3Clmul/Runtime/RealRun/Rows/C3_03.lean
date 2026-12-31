@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirStateObserve
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 
@@ -39,10 +39,10 @@ def rowC3_03 : Row :=
       dfK s_f "pre.ObservePre.df",
       atStop s_f "pre.ObservePre.StackOk" (fun s ↦ stackB s (observeStack)) fun s ↦ s!"rsp {s.reg .rsp}",
       rcAtK s_f "pre.ObservePre.RcAt",
-      .notChecked "pre.ObservePre.FsAt" "open: FsAt m.dmem (reg m rdi) sponge",
-      .notChecked "pre.ObservePre.ground" "open: sponge.ground = none",
-      .notChecked "pre.ObservePre.BytesAt" "open: BytesAt m.dmem (reg m rsi) x.toBytes",
-      .notChecked "pre.ObservePre.Disjoint" "open: Disjoint [stackRegion m observeStack, (rcAddr, rcSize), (reg m rdi, st",
+      fsAtK s_f "pre.ObservePre.FsAt" (·.reg .rdi) true,
+      noGroundK s_f "pre.ObservePre.ground" (·.reg .rdi),
+      scalarK s_f "pre.ObservePre.BytesAt" (·.reg .rsi),
+      rcFsDisjointK s_f "pre.ObservePre.Disjoint" observeStack (·.reg .rdi) (·.reg .rsi) 24,
 { codeAt (symOf (ProverX64V3Clmul.Transcript.FiatShamirStateObserve.code)) s_f with name := "+ the code of placement 1 in memory" }] }
 
 end

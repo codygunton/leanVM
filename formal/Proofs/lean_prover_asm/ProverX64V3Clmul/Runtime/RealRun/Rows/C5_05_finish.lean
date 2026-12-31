@@ -1,10 +1,10 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderFinish
-public import ProverAsm.Contract.Commit.Merkle
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverAsm.Contract.Commit.Merkle
 
 /-!
 # C5.05:finish: 
@@ -47,16 +47,16 @@ def rowC5_05_finish : Row :=
       .notChecked "ReallocSpec" "a contract over all states",
       .notChecked "le" "free: the stacks of the model (S, Sr): chosen, no run fixes them",
       .notChecked "DropSpec" "a contract over all states",
-      .notChecked "lt" "open: 0 < lanes",
-      .notChecked "le#2" "open: lanes ≤ 512",
+      atStop s_f "lt" (fun _ ↦ decide (0 < tierLanes)) argsText "lanes = 4, the tier's batch width",
+      atStop s_f "le#2" (fun _ ↦ decide (tierLanes ≤ 512)) argsText "lanes = 4, the tier's batch width",
       rtPreK s_f "pre.FinishPre.RtPre",
       dfK s_f "pre.FinishPre.df",
-      .notChecked "pre.FinishPre.BuilderAt" "open: BuilderAt m.dmem (reg m rsi) lanes st np up ups fp",
+      builderAtK s_f "pre.FinishPre.BuilderAt" (·.reg .rsi),
       atStop s_f "pre.FinishPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rsi)) (builderBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "pre.FinishPre.Mapped#2" (fun s ↦ mappedAtB s ((s.reg .rdi)) (cutTreeBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
       .notChecked "pre.FinishPre.Regions" "open: Regions σ m S ((reg m rdi, cutTreeBytes) :: builderRegions (reg m rsi)",
-      .notChecked "pre.FinishPre.forall" "open: ∀ r ∈ (builderRegions (reg m rsi) np up ups fp st).tail, 0 < r.2 → r ∈",
-      .notChecked "pre.FinishPre.exists" "open: ∃ done, FlagsAt m.dmem st fp done",
+      builderLiveK s_f "pre.FinishPre.forall" (·.reg .rsi),
+      builderPK s_f "pre.FinishPre.exists" (·.reg .rsi) fun s v ↦ flagsAtB s v,
 { codeAt (symOf (ProverX64V3Clmul.Commit.MerkleBuilderFinish.code)) s_f with name := "+ the code of placement 1 in memory" }] }
 
 end

@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Commit.LeafHasherHash
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 
@@ -49,7 +49,7 @@ def rowC2_04_normal : Row :=
       atStop s_f "pre.LeafHashPre.Apart" (fun s ↦ apartB ((s.reg .rcx)) ((32 * (s.reg .r8).toNat)) ((s.reg .rdi)) (224)) fun s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "pre.LeafHashPre.Apart#2" (fun s ↦ apartB ((s.reg .rcx)) ((32 * (s.reg .r8).toNat)) ((s.reg .rsi)) ((s.reg .rdx).toNat)) fun s ↦ s!"rsp {s.reg .rsp}",
       atHost s_f "pre.LeafHashPre.ApartTables" (fun h s ↦ letI : Host := h; apartTablesB ((s.reg .rcx)) ((32 * (s.reg .r8).toNat)) hashManyTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
-      .notChecked "pre.LeafHashPre.GotAt" "open: GotAt m (leafHashStack S) [(reg m rcx, 32 * (reg m r8).toNat)] [\"memse",
+      gotAtK s_f "pre.LeafHashPre.GotAt" ((leafHashStack libStackW2)) (fun s ↦ [((s.reg .rcx), 32 * (s.reg .r8).toNat)]) ["memset", "memcpy"],
 { codeAt (symOf (ProverX64V3Clmul.Commit.LeafHasherHash.code)) s_f with name := "+ the code of placement 1 in memory" }] }
 
 end

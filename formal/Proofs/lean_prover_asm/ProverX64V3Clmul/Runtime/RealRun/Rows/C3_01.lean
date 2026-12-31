@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Transcript.FiatShamirStateDuplex
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 
@@ -31,15 +31,15 @@ def rowC3_01 : Row :=
   let c_f := symOf (ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code)
   let s_f := c_f
   { id := "C3.01", thm := "Deployment.C3.Target.duplex_spec", work := ["C3.01"]
-    stops := [{ id := s_f, sym := some c_f }]
+    stops := [{ id := s_f, sym := some c_f, nth := 2 }]
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code),
       dfK s_f "pre.DuplexPre.df",
       atStop s_f "pre.DuplexPre.StackOk" (fun s ↦ stackB s (duplexStack)) fun s ↦ s!"rsp {s.reg .rsp}",
       rcAtK s_f "pre.DuplexPre.RcAt",
-      .notChecked "pre.DuplexPre.FsAt" "open: FsAt m.dmem (reg m rsi) sponge",
+      fsAtK s_f "pre.DuplexPre.FsAt" (·.reg .rsi) false,
       atStop s_f "pre.DuplexPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rdi)) (scalarSize)) fun s ↦ s!"rsp {s.reg .rsp}",
-      .notChecked "pre.DuplexPre.Disjoint" "open: Disjoint [stackRegion m duplexStack, (rcAddr, rcSize), (reg m rsi, sta",
+      rcFsDisjointK s_f "pre.DuplexPre.Disjoint" duplexStack (·.reg .rsi) (·.reg .rdi) 24,
 { codeAt (symOf (ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code)) s_f with name := "+ the code of placement 1 in memory" }] }
 
 end

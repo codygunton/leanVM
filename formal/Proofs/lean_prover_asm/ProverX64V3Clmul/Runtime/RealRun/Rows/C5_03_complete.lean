@@ -1,10 +1,10 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderComplete
-public import ProverAsm.Contract.Commit.Merkle
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverAsm.Contract.Commit.Merkle
 
 /-!
 # C5.03:complete: 
@@ -48,19 +48,19 @@ def rowC5_03_complete : Row :=
       .notChecked "le" "open: fsz + hashManyStack S0 ≤ S",
       atStop s_f "pre.CompletePre.StackOk" (fun s ↦ stackB s (libStackW2)) fun s ↦ s!"rsp {s.reg .rsp}",
       dfK s_f "pre.CompletePre.df",
-      .notChecked "pre.CompletePre.BuilderAt" "open: BuilderAt m.dmem (reg m rdi) 4 st np up ups fp",
+      builderAtK s_f "pre.CompletePre.BuilderAt" (·.reg .rdi),
       atStop s_f "pre.CompletePre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rdi)) (builderBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
-      .notChecked "pre.CompletePre.NodesBound" "open: NodesBound st",
-      .notChecked "pre.CompletePre.forall" "open: ∀ r ∈ builderRegions (reg m rdi) np up ups fp st, OffStack m S r.1 r.2",
+      builderPK s_f "pre.CompletePre.NodesBound" (·.reg .rdi) fun _ v ↦ nodesBoundB v.st,
+      builderLiveK s_f "pre.CompletePre.forall" (·.reg .rdi),
       .notChecked "pre.CompletePre.Pairwise" "open: Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2) (builderRegions (reg m ",
       atStop s_f "pre.CompletePre.toNat" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: level := (reg m rsi).toNat",
       atStop s_f "pre.CompletePre.toNat#2" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: first := (reg m rdx).toNat",
       atStop s_f "pre.CompletePre.toNat#3" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: n := (reg m rcx).toNat",
-      .notChecked "pre.CompletePre.le" "open: st.cut ≤ level",
-      .notChecked "pre.CompletePre.exists" "open: ∃ k, n = 2 ^ k",
+      builderPK s_f "pre.CompletePre.le" (·.reg .rdi) fun s v ↦ decide (v.st.cut ≤ (s.reg .rsi).toNat),
+      atStop s_f "pre.CompletePre.exists" (fun s ↦ isPow2 (s.reg .rcx).toNat) argsText "n = RCX",
       atStop s_f "pre.CompletePre.eq_hMod" (fun s ↦ decide ((s.reg .rdx).toNat % (s.reg .rcx).toNat = 0)) fun s ↦ s!"rsp {s.reg .rsp}",
-      .notChecked "pre.CompletePre.le#2" "open: first + n ≤ st.width level",
-      .notChecked "pre.CompletePre.CompleteOk" "open: CompleteOk keccakF1600 64 st level first n",
+      builderPK s_f "pre.CompletePre.le#2" (·.reg .rdi) fun s v ↦ decide ((s.reg .rdx).toNat + (s.reg .rcx).toNat ≤ v.st.width (s.reg .rsi).toNat),
+      builderPK s_f "pre.CompletePre.CompleteOk" (·.reg .rdi) fun s v ↦ completeOkB LeanVM.Semantics.keccakF1600 64 v.st (s.reg .rsi).toNat (s.reg .rdx).toNat (s.reg .rcx).toNat,
       atHost s_f "pre.CompletePre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s (libStackW2) absorbTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
       .notChecked "pre.CompletePre.forall#2" "open: ∀ r ∈ builderRegions (reg m rdi) np up ups fp st, ApartTables r.1 r.2 ",
       .notChecked "pre.CompletePre.GotAt" "open: GotAt m S (builderRegions (reg m rdi) np up ups fp st) [\"memcpy\"]",

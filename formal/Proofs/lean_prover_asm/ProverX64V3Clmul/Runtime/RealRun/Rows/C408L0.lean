@@ -1,10 +1,10 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
-public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Whir.WhirRecursiveProverWithPreparedBasis
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Rows
+public import Bridge.ProverAsm.Statement.Commit.X64
 
 /-!
 # C4.08:l0: 
@@ -58,7 +58,26 @@ def rowC408L0 : Row :=
       .notChecked "SelectedRowsBody" "a contract over all states",
       placedPremise "Placed" (ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code),
       placedPremise "Placed#2" (ProverX64V3Clmul.Ntt.AdditiveNttF64Rows.code),
-      .notChecked "RuntimeContracts.Contracts" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.RuntimeFits" "open: RuntimeFits rt S0",
+      .notChecked "RuntimeContracts.Contracts.eq_cell" "open: cell = sc.tbs 0 + addrOf workerIdDtpoffLabel",
+      .notChecked "RuntimeContracts.Contracts.MemcpySpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.MemmoveSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.MemsetSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.BcmpSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.MallocSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.CallocSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.ReallocSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.PosixMemalignSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.FreeSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.FutexWakeSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.TlsGetAddrSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.PltJmp" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.Log10Spec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.CxaThreadAtexitSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.TopologyInitSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.PoolInitSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.DrainSpec" "a contract over all states",
+      .notChecked "RuntimeContracts.Contracts.OnceCallSpec" "a contract over all states",
       .notChecked "RuntimeContracts.forall" "a contract over all states",
       .notChecked "RuntimeContracts.forall#2" "a contract over all states",
       .notChecked "le" "S is the row's choice: arithmetic on chosen values",

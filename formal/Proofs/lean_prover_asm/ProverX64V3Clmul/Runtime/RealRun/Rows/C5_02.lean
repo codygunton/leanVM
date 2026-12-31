@@ -1,10 +1,10 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Commit.MerkleBuilderNew
-public import ProverAsm.Contract.Commit.Merkle
 public import Bridge.ProverAsm.Statement.Commit.X64
+public import ProverAsm.Contract.Commit.Merkle
 
 /-!
 # C5.02: 
@@ -53,7 +53,7 @@ def rowC5_02 : Row :=
       atStop s_f "pre.NewPre.eq_hMod" (fun s ↦ decide ((s.reg .rsp).toNat % 16 = 8)) fun s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "pre.NewPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rdi)) (builderBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
       atHost s_f "pre.NewPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s (libStackW2) keccakFTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
-      .notChecked "pre.NewPre.Regions" "open: Regions σ m S ((reg m rdi, builderBytes) :: tableRegions keccakFTables",
+      regionsK s_f "pre.NewPre.Regions" (libStackW2) (fun h s ↦ letI : Host := h; (((s.reg .rdi), builderBytes) :: tableRegions keccakFTables)),
       atStop s_f "pre.NewPre.toNat" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: numLeaves := (reg m rsi).toNat",
       atStop s_f "pre.NewPre.toNat#2" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: rowWords := (reg m rdx).toNat",
       atStop s_f "pre.NewPre.toNat#3" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: dataWords := (reg m rcx).toNat",

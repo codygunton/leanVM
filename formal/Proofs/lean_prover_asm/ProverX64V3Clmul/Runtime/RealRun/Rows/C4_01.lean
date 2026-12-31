@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Standard
 public import Bridge.ProverAsm.Statement.Commit.X64
 
@@ -39,7 +39,7 @@ def rowC4_01 : Row :=
     premises := [
       placedPremise "Placed" (ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code),
       .notChecked "le" "free: the stacks of the model (S, Sc): chosen, no run fixes them",
-      .notChecked "le#2" "open: invStack ≤ Sc",
+      .notChecked "le#2" "free: the stacks of the model (Sc, invStack): chosen, no run fixes them",
       .notChecked "MallocSpec" "a contract over all states",
       .notChecked "MemcpySpec" "a contract over all states",
       .notChecked "MemsetSpec" "a contract over all states",
@@ -50,7 +50,7 @@ def rowC4_01 : Row :=
       rtPreK s_f "pre.StandardPre.RtPre",
       atStop s_f "pre.StandardPre.Mapped" (fun s ↦ mappedAtB s ((s.reg .rdi)) (nttBytes)) fun s ↦ s!"rsp {s.reg .rsp}",
       atHost s_f "pre.StandardPre.TablesAt" (fun h s ↦ letI : Host := h; tablesAtB s (libStackW2) standardTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
-      .notChecked "pre.StandardPre.Regions" "open: Regions σ m S ((reg m rdi, nttBytes) :: tableRegions standardTables)",
+      regionsK s_f "pre.StandardPre.Regions" (libStackW2) (fun h s ↦ letI : Host := h; (((s.reg .rdi), nttBytes) :: tableRegions standardTables)),
       atStop s_f "pre.StandardPre.toNat" (fun _ ↦ true) (fun s ↦ s!"rsp {s.reg .rsp}") "chosen: dim := (reg m rsi).toNat",
       atStop s_f "pre.StandardPre.le" (fun s ↦ decide (1 ≤ (s.reg .rsi).toNat)) fun s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "pre.StandardPre.le#2" (fun s ↦ decide ((s.reg .rsi).toNat ≤ 63)) fun s ↦ s!"rsp {s.reg .rsp}",

@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddScalar
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 
@@ -45,8 +45,8 @@ def rowC3_04 : Row :=
       .notChecked "ReserveSpec" "a contract over all states",
       .notChecked "pre.AddScalarPre.PsCallPre" "open: PsCallPre rt (addScalarStack S) σ (reg m rdi) sponge proof openings h ",
       rcAtK s_f "pre.AddScalarPre.RcAt",
-      .notChecked "pre.AddScalarPre.ground" "open: sponge.ground = none",
-      .notChecked "pre.AddScalarPre.BytesAt" "open: BytesAt m.dmem (reg m rsi) x.toBytes",
+      noGroundK s_f "pre.AddScalarPre.ground" (·.reg .rdi),
+      scalarK s_f "pre.AddScalarPre.BytesAt" (·.reg .rsi),
 { codeAt (symOf (ProverX64V3Clmul.Transcript.ProverStateAddScalar.code)) s_f with name := "+ the code of placement 1 in memory" }] }
 
 end

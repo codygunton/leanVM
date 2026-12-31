@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Transcript.ProverStateAddRoot
 public import Bridge.ProverAsm.Statement.TranscriptTier.Contracts
 
@@ -45,8 +45,8 @@ def rowC3_05 : Row :=
       .notChecked "ReserveSpec" "a contract over all states",
       .notChecked "pre.AddRootPre.PsCallPre" "open: PsCallPre rt (addRootStack S) σ (reg m rdi) sponge proof openings h [(",
       rcAtK s_f "pre.AddRootPre.RcAt",
-      .notChecked "pre.AddRootPre.ground" "open: sponge.ground = none",
-      .notChecked "pre.AddRootPre.BytesAt" "open: BytesAt m.dmem (reg m rsi) (digestBytes root)",
+      noGroundK s_f "pre.AddRootPre.ground" (·.reg .rdi),
+      atStop s_f "pre.AddRootPre.BytesAt" (fun s ↦ let ra := s.reg .rsi; bytesB s ra (LeanVM.Protocol.KeccakHash.digestBytes #v[wordOf s ra 0, wordOf s ra 1, wordOf s ra 2, wordOf s ra 3])) argsText "root: its four words",
 { codeAt (symOf (ProverX64V3Clmul.Transcript.ProverStateAddRoot.code)) s_f with name := "+ the code of placement 1 in memory" }] }
 
 end

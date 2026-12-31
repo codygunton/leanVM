@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Port
 public import Bridge.ProverX64V3Clmul.Code.Keccak.Keccak256KeccakF
 public import Bridge.ProverX64V3Clmul.Code.Keccak.LanesHashManyFromStateUninit
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
@@ -50,7 +50,7 @@ def rowC2_03 : Row :=
       atStop s_f "pre.HashManyPre.Apart" (fun s ↦ apartB ((s.reg .r8)) ((s.reg .r9).toNat) ((s.reg .rdi)) ((s.reg .rsi).toNat)) fun s ↦ s!"rsp {s.reg .rsp}",
       atStop s_f "pre.HashManyPre.Apart#2" (fun s ↦ apartB ((s.reg .r8)) ((s.reg .r9).toNat) ((s.reg .rcx)) (200)) fun s ↦ s!"rsp {s.reg .rsp}",
       atHost s_f "pre.HashManyPre.ApartTables" (fun h s ↦ letI : Host := h; apartTablesB ((s.reg .r8)) ((s.reg .r9).toNat) hashManyTables) fun _ s ↦ s!"rsp {s.reg .rsp}",
-      .notChecked "pre.HashManyPre.GotAt" "open: GotAt m (hashManyStack S) [(reg m r8, (reg m r9).toNat)] [\"memcpy\"]",
+      gotAtK s_f "pre.HashManyPre.GotAt" ((hashManyStack libStackW2)) (fun s ↦ [((s.reg .r8), (s.reg .r9).toNat)]) ["memcpy"],
 { codeAt (symOf (ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code)) s_f with name := "+ the code of placement 1 in memory" },
 { codeAt (symOf (ProverX64V3Clmul.Keccak.Keccak256KeccakF.code)) s_f with name := "+ the code of placement 2 in memory" }] }
 
