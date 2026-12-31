@@ -119,7 +119,8 @@ def c503Complete : Row where
       decide (0 < regNat s "rcx") && decide (regNat s "rdx" % regNat s "rcx" = 0),
     builderP "CompletePre" "rdi" "st.cut ≤ level (level = rsi), first + n ≤ st.width level (first = rdx, n = rcx)" fun s v ↦
       decide (v.st.cut ≤ regNat s "rsi") && decide (regNat s "rdx" + regNat s "rcx" ≤ v.st.width (regNat s "rsi")),
-    needs "CompletePre: Builder.CompleteOk keccakF1600 64 st level first n" "completeOkB (the nodes' written flags and counters)",
+    builderP "CompletePre" "rdi" "Builder.CompleteOk keccakF1600 64 st level first n (level = rsi, first = rdx, n = rcx)"
+      fun s v ↦ completeOkB LeanVM.Semantics.keccakF1600 64 v.st (regNat s "rsi") (regNat s "rdx") (regNat s "rcx"),
     needs "CompletePre: TablesAt m S absorbTables" "tablesAtB (Kinds.lean)",
     needs "CompletePre: ∀ r ∈ builderRegions, ApartTables r.1 r.2 absorbTables" "apartTablesB (Kinds.lean)",
     needs "CompletePre: GotAt m S builderRegions [\"memcpy\"]" "gotAtB (Kinds.lean)"]
@@ -141,7 +142,7 @@ def c505Finish : Row where
     mappedAt "entry" "FinishPre" "rdi" 40,
     needs "FinishPre: Regions σ m S ((rdi, 40) :: builderRegions)" "regionsB (Kinds.lean)",
     builderLiveP "FinishPre" "rsi",
-    needs "FinishPre: ∃ done, FlagsAt m.dmem st fp done" "flagsAtB (the builder's words)"]
+    builderP "FinishPre" "rsi" "∃ done, FlagsAt m.dmem st fp done (done: the flags set)" fun s v ↦ flagsAtB s v]
 
 end
 

@@ -158,7 +158,7 @@ def absorbPre (pre : String) : List Premise := [
   rspModAt "entry" pre 16 8,
   builderAtP pre "rdi",
   mappedAt "entry" pre "rdi" 328,
-  needs s!"{pre}: FlagsAt m.dmem st fp done" "flagsAtB (the flags and the model's Stage)",
+  builderP pre "rdi" "FlagsAt m.dmem st fp done (done: the flags set)" fun s v ↦ flagsAtB s v,
   builderP pre "rdi" "LeafOk st.leaves" fun _ v ↦ leafOkB v.st.leaves,
   builderLiveP pre "rdi",
   builderP pre "rdi" "first = rsi ≤ st.numLeaves" fun s v ↦ decide (regNat s "rsi" ≤ v.st.numLeaves),
