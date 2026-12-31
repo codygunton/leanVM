@@ -1,7 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.CallRefused
-public import ProverX64V3Clmul.Shim.StartK.OfLibrary
+public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
 import ProverEnd.ReplayParts
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 
