@@ -50,12 +50,13 @@ def walk (start : Int64) (sz al : Nat → Nat) : List Directive → Nat → Nat 
 
 def labelTable (h : Host) : Std.HashMap Label (Nat × Int64) := walk h.layout.start h.layout.instrSize h.layout.alignSize h.prog 0 0 {}
 
-@[instance_reducible]
+@[instance_reducible, noinline]
 def labelsOf (t : Std.HashMap Label (Nat × Int64)) : Kraken.Labels where
   label? l := (t.get? l).map (·.2)
 
-@[instance_reducible]
-def labelsFast [h : Host] : Kraken.Labels := let t := labelTable h; labelsOf t
+/-- The host's labels from its table. It is always put in place at the use: compiled on its own, it would be a function of the label that makes the table at each call. -/
+@[instance_reducible, inline]
+def labelsFast [h : Host] : Kraken.Labels := labelsOf (labelTable h)
 
 /-- `labelFirst` from the table. -/
 def firstFast (t : Std.HashMap Label (Nat × Int64)) (n : Nat) : Directive → Bool
