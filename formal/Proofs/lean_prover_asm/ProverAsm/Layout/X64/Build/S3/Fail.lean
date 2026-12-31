@@ -42,7 +42,7 @@ theorem build_1856_fail [Host] {rt : Runtime} {S Sl Sr Ss Sd : Nat} {σ0 : RtSta
     (hSn : ProverAsm.Statement.Keccak.linearStack ≤ Sl) (hmal : MallocSpec rt Sr) (hmalL : MallocSpec rt Sl)
     (hcalL : CallocSpec rt Sl) (hreL : ReallocSpec rt Sl) (hfreeL : FreeSpec rt Sl) (htls : TlsGetAddrSpec rt Sr tb)
     (hplt : PltJmp "__tls_get_addr") (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 48 ≤ Sd)
-    (hSd : Sd + drainFrame + 8 ≤ S) (hal : RustAllocSpec rt Sr) (hfree : FreeSpec rt Sr) (hms : MemsetSpec Sr) :
+    (hSd : Sd + drainFrame + 8 ≤ S) (hal : RustAllocSpec rt Sr) (hfree : FreeSpec rt Sr) (hms : MemsetSpec rt Sr) :
     Eventually (step1 Host.exe) (At1856 FailStop none rt S σ0 T pool wp cell sc a cd tb m0) ⟨m0,
         Host.addrOf (cd + 118)⟩ :=
   haveI := StopOk.failStop hf

@@ -816,7 +816,7 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
 /-- **From `fill_eq_doubling`'s return (`c207`) to `slot_weights`' (`c267`)**: `mu[1..]` copied
 twice and the table freed, `eq` of the instance, the output's `block_weights`, the fourth division,
 the committed outputs' weights; at `c267` with `P267`, or a stop. -/
-theorem c207_to_267 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
+theorem c207_to_267 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.rt c.S)
     (hfree : FreeSpec c.rt c.S) (heq : Mle.EqTab.EqTableSpec c.rt c.Sc c.X)
     (hsw : ∀ σ lines D pp wp, SlotWeights.SwSpec c.rt (c.S - SlotWeights.frameBytes) c.Sc σ c.X
       lines D (shM c) (firstM c) pp wp 1 ((shM c).segments - 1))

@@ -295,7 +295,7 @@ theorem h347_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
   · exact .inr (.inr (.inr h))
 
 /-- **Phase H**: from `h343` to the return, or a stop entry. -/
-theorem phaseH (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
+theorem phaseH (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 h343 (HFacts rt σ0 m0 280 []) g st) :
     Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := by

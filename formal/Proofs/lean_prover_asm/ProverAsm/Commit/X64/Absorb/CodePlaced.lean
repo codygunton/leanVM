@@ -96,18 +96,18 @@ theorem AbsorbCode.firstNonce_spec : FirstNonceSpec :=
   h.firstNonce.elim fun _ hp => ProverAsm.Keccak.X64.FirstNonce.firstNonce_correct hp
 
 /-- `hash_many_from_state_uninit`'s contract, from `memcpy`'s. -/
-theorem AbsorbCode.hashMany_spec {S0 : Nat} (hmc : MemcpySpec S0) : HashManySpec S0 := by
+theorem AbsorbCode.hashMany_spec {S0 : Nat} (hmc : MemcpySpec rt S0) : HashManySpec rt S0 := by
   obtain ⟨_, hp⟩ := h.hashMany
   obtain ⟨_, hf⟩ := h.keccakF
   exact ProverAsm.Keccak.X64.HashMany.hash_many_spec_placed hp hf hmc
 
 /-- `LeafHasher::hash`'s contract, from `memset`'s and `memcpy`'s. -/
-theorem AbsorbCode.leafHash_spec {S0 : Nat} (hms : MemsetSpec S0) (hmc : MemcpySpec S0) : LeafHashSpec S0 := by
+theorem AbsorbCode.leafHash_spec {S0 : Nat} (hms : MemsetSpec rt S0) (hmc : MemcpySpec rt S0) : LeafHashSpec rt S0 := by
   obtain ⟨_, hp⟩ := h.leafHash
   exact LeafHash.leaf_hash_correct hp ⟨h.hashMany_spec hmc, hms, hmc⟩
 
 /-- `complete`'s contract at the batch width `4`, from `memcpy`'s. -/
-theorem AbsorbCode.complete_runs {S0 S : Nat} (hmc : MemcpySpec S0) (hS : Complete.fsz + hashManyStack S0 ≤ S) :
+theorem AbsorbCode.complete_runs {S0 S : Nat} (hmc : MemcpySpec rt S0) (hS : Complete.fsz + hashManyStack S0 ≤ S) :
     Complete.CompleteRuns S 4 := by
   obtain ⟨_, hp⟩ := h.complete
   exact Complete.complete_runs hp (h.hashMany_spec hmc) hS
@@ -125,7 +125,7 @@ theorem AbsorbCode.leafHashIn (S0 : Nat) : LeafHash.LeafHashSpecIn S0 := by
 
 /-- **`absorb`'s contract at the batch width `4` for `absorbStack S0` bytes**, from the caller's host and the contracts
 of `calloc`, `memset` and `memcpy`. -/
-theorem AbsorbCode.absorb_spec {S0 : Nat} (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc : MemcpySpec S0) :
+theorem AbsorbCode.absorb_spec {S0 : Nat} (hcal : CallocSpec rt S0) (hms : MemsetSpec rt S0) (hmc : MemcpySpec rt S0) :
     AbsorbSpec rt (absorbStack S0) 4 := by
   obtain ⟨_, hp⟩ := h.absorb
   obtain ⟨_, hpi⟩ := h.onceInit

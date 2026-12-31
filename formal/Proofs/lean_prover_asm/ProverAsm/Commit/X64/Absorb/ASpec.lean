@@ -106,8 +106,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 of `complete`, every return in its contract at `cC`, or a stop. -/
 theorem absorb_loop (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sl Sh Sm Sc : Nat}
-    (hleaf : LeafHashSpec Sl) (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec Sh)
-    (hSh : hashManyStack Sh + fsz ≤ S) (hmc : MemcpySpec Sm) (hSm : Sm + fsz ≤ S)
+    (hleaf : LeafHashSpec rt Sl) (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec rt Sh)
+    (hSh : hashManyStack Sh + fsz ≤ S) (hmc : MemcpySpec rt Sm) (hSm : Sm + fsz ≤ S)
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs 0) g s0
@@ -196,8 +196,8 @@ theorem to_xchg (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
 the call of `complete`, every return in its contract at `cC`, or a stop. -/
 theorem cS_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hC : HashedOk st first xs) (hS : fsz ≤ S) {Sl Sh Sm Sc : Nat}
-    (hleaf : LeafHashSpec Sl) (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec Sh)
-    (hSh : hashManyStack Sh + fsz ≤ S) (hmc : MemcpySpec Sm) (hSm : Sm + fsz ≤ S)
+    (hleaf : LeafHashSpec rt Sl) (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec rt Sh)
+    (hSh : hashManyStack Sh + fsz ≤ S) (hmc : MemcpySpec rt Sm) (hSm : Sm + fsz ≤ S)
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
@@ -221,9 +221,9 @@ theorem absorb_spec (hp : Placed code k) (hl0 : 0 < lanes) (hl : lanes ≤ 512) 
     (hpi : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code ki)
     (hpc : Placed ProverX64V3Clmul.Commit.MerkleProgressClosure02.code kc)
     (hcall : OnceCallSpec rt (So + Once.closureFrame)) (hcal : CallocSpec rt So)
-    (hSo : OnceInit.initStack So + fsz ≤ S) (hleaf : LeafHashSpec Sl)
-    (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec Sh) (hSh : hashManyStack Sh + fsz ≤ S)
-    (hmc : MemcpySpec Sm) (hSm : Sm + fsz ≤ S) (hcomp : CompleteSpec Sc lanes) (hSc : Sc + fsz ≤ S) :
+    (hSo : OnceInit.initStack So + fsz ≤ S) (hleaf : LeafHashSpec rt Sl)
+    (hSl : leafHashStack Sl + fsz ≤ S) (hhm : HashManySpec rt Sh) (hSh : hashManyStack Sh + fsz ≤ S)
+    (hmc : MemcpySpec rt Sm) (hSm : Sm + fsz ≤ S) (hcomp : CompleteSpec Sc lanes) (hSc : Sc + fsz ≤ S) :
     AbsorbSpec rt S lanes := by
   intro σ0 st np up ups fp done first xs m0 h0
   have hF := h0.2.2.2.2.2.1

@@ -169,7 +169,7 @@ theorem keep_start (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64} {of
     (hSn : Sn + 8 ≤ S) (hnew : ∀ nl, NewSpecAt rt rt True Sn lanes nl) (hSd : Sd + 8 ≤ S)
     (hstd : ∀ dim, StandardSpecAt rt rt True Sd dim)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
@@ -269,7 +269,7 @@ theorem keep_spec_image (hp : NativeRustcX64.Placed code k) {cell tb : BitVec 64
     (hSn : Sn + 8 ≤ S) (hnew : ∀ nl, NewSpecAt rt rt True Sn lanes nl) (hSd : Sd + 8 ≤ S)
     (hstd : ∀ dim, StandardSpecAt rt rt True Sd dim)
     (hSa : Sa + 8 ≤ S) (hmal : MallocSpec rt Sa) (hSf : Sf + 8 ≤ S) (hfree : FreeSpec rt Sf)
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hSx : Sx + 8 ≤ S) (hfn : FinishSpecH rt Sx lanes E)
     (hSr : Sr + 8 ≤ S) (htr : TransformSpecOnce InHole rt Sr Ss cell tb off) (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     (hopen : ∀ σ0 T pool wp sc msg m0, CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
       ImageSource S σ0 T cell sc m0 → KeepSink rt Ss lanes σ0 T pool wp cell sc msg m0) :

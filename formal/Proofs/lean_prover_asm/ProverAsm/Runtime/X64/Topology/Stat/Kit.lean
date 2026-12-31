@@ -774,7 +774,7 @@ theorem walkI {tb : BitVec 64} {out : Option Blk} (h : IoOk rt S σ0 tb [] m0)
   stepE hf hp hB hw he hrun (allOf_of_forall (retsTo_ok hj rfl)) hpc (img_match h hf hB rfl hr hb hk) lim hl hlim cont
 
 /-- **`memcpy`'s call** of `n` bytes, which may be none where the destination is above the return address. -/
-theorem memcpy_call {S0 n : Nat} (hcpy : MemcpySpec S0) {st : MachineState} (hpc : st.pc = Kraken.label! "memcpy")
+theorem memcpy_call {S0 n : Nat} (hcpy : MemcpySpec rt S0) {st : MachineState} (hpc : st.pc = Kraken.label! "memcpy")
     (hok : CallOk rt S0 σ [] st.data) (hn : (reg st.data .rdx).toNat = n)
     (hd : CallerBytes σ S0 st.data (reg st.data .rdi) n) (hs : CallerBytes σ S0 st.data (reg st.data .rsi) n)
     (hap : ∀ i < n, ¬ InRange (reg st.data .rdi) n (reg st.data .rsi + BitVec.ofNat 64 i))

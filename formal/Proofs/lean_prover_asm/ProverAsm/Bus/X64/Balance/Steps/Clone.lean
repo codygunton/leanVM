@@ -174,7 +174,7 @@ theorem e1924_1930 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 destination (ghost `jd`) the head of the blocks `(dst, n) :: L'`, the source (`js`) `n` bytes in a block of `L'`, `n`
 in ghost `jn`. After it the `n` bytes at the destination those at the source, `L'`'s bytes kept, at `c.B` with
 `BaseB c.B Q'` given `Q'` there, or at a stop. -/
-theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {A : Cut2} {Q Q' : RtState → List (BitVec 64 × Nat) → (Nat → BitVec 64) → MachineData → Prop}
     (hrsA : A.rs = rsF ++ []) (hlabA : A.labels = labsF) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A Q) g st (rtRel σ0.own))
@@ -325,7 +325,7 @@ theorem e_copy (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : 
       hB st2 σ σ' L L' hq hL hs2 hmov hk2⟩
 
 /-- **`memcpy(new, terms, 48 n)`** (1930 to 1931): the copy holds `group[0]`'s terms; the other blocks kept. -/
-theorem e1930_1931 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+theorem e1930_1931 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1930 (.callTo copyCall) lf = true) {st1 : MachineState}
@@ -452,7 +452,7 @@ theorem step_c1924 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 
 /-- **`memcpy`** (`c1930`): after it, at 1931, or a stop. -/
 theorem step_c1930 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
-    (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+    (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1930 (BaseB rt S σ0 m0 a c1930 Q1930) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => (∃ g,

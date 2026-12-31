@@ -75,7 +75,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
   {m0 : MachineData}
 
 /-- **The cuts at places 0 to 29**, as `cut_step`. -/
-theorem cut_step_a (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr)
+theorem cut_step_a (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (j : Nat) (hj : 0 ≤ j ∧ j < 30) (g' : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j) (fact rt S σ0 m0 f g tf tg j) g' st
@@ -178,7 +178,7 @@ theorem cut_step_a (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
 
 omit [TakesAlloc Stp] in
 /-- **The cuts at places 30 to 59**, as `cut_step`. -/
-theorem cut_step_b (hp : Placed code k) (hmm : MemmoveSpec Sr) (hfree : FreeSpec rt Sr)
+theorem cut_step_b (hp : Placed code k) (hmm : MemmoveSpec rt Sr) (hfree : FreeSpec rt Sr)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (j : Nat) (hj : 30 ≤ j ∧ j < 60) (g' : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j) (fact rt S σ0 m0 f g tf tg j) g' st
@@ -281,7 +281,7 @@ theorem cut_step_b (hp : Placed code k) (hmm : MemmoveSpec Sr) (hfree : FreeSpec
   | i + 30, hj, _ => exact absurd hj.2 (by omega)
 
 /-- **The cuts at places 60 to 89**, as `cut_step`. -/
-theorem cut_step_c (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hmm : MemmoveSpec Sr)
+theorem cut_step_c (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmm : MemmoveSpec rt Sr)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (j : Nat) (hj : 60 ≤ j ∧ j < 90) (g' : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j) (fact rt S σ0 m0 f g tf tg j) g' st
@@ -384,7 +384,7 @@ theorem cut_step_c (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
   | i + 30, hj, _ => exact absurd hj.2 (by omega)
 
 /-- **The cuts at places 90 to 118**, as `cut_step`. -/
-theorem cut_step_d (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hmm : MemmoveSpec Sr)
+theorem cut_step_d (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmm : MemmoveSpec rt Sr)
     (hmul : EMulSpec Sr) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (j : Nat) (hj : 90 ≤ j ∧ j < 119) (g' : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (node j) (fact rt S σ0 m0 f g tf tg j) g' st
@@ -500,7 +500,7 @@ theorem cut_step_d (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Memcpy
   | i + 29, hj, _ => exact absurd hj.2 (by omega)
 
 /-- **Each cut of the table** reaches the end or a cut of smaller measure. -/
-theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hmm : MemmoveSpec Sr)
+theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmm : MemmoveSpec rt Sr)
     (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hS : addScaledStack Sr ≤ S)
     (j : Nat) (g' : Nat → BitVec 64) (st : MachineState)
@@ -518,8 +518,8 @@ theorem cut_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySp
   exact absurd hA.p (fact_past rt S σ0 m0 f g tf tg (by rw [posL_length]; omega) g' st.data)
 
 /-- **`add_scaled_spec` for each set `Stp` of stops that has the failed allocations.** -/
-theorem add_scaled_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr)
-    (hmm : MemmoveSpec Sr) (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr) : AddScaledTo Stp rt Sr := by
+theorem add_scaled_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr)
+    (hmm : MemmoveSpec rt Sr) (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr) : AddScaledTo Stp rt Sr := by
   intro S σ0 f g tf tg hS m0 hpre
   have hl : Kraken.label! addScaledLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
@@ -530,8 +530,8 @@ theorem add_scaled_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : Mem
       (fun j g' st hA => cut_step hp hmal hcpy hmm hfree hmul hpre hS j g' st hA) (j := 0) hA
 
 /-- **`Form::add_scaled`'s contract**, with `malloc`'s, `memcpy`'s, `memmove`'s, `free`'s and `E`'s product's. -/
-theorem add_scaled_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr)
-    (hmm : MemmoveSpec Sr) (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr) : AddScaledSpec rt Sr :=
+theorem add_scaled_spec (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr)
+    (hmm : MemmoveSpec rt Sr) (hfree : FreeSpec rt Sr) (hmul : EMulSpec Sr) : AddScaledSpec rt Sr :=
   AddScaledTo.iff.mp (add_scaled_to hp hmal hcpy hmm hfree hmul)
 
 end

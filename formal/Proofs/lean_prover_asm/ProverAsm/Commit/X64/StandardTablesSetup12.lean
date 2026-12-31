@@ -117,7 +117,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 
 /-- **`b82`, `b83`**: after part 0, every part past it empty (`b52`, to the copy), or part 1's head at sum `0`. -/
 theorem b82_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S)
-    (hms : MemsetSpec Sc) {st : MachineState} (h : D0 k rt S σ0 dim m0 σ B P T i st) :
+    (hms : MemsetSpec rt Sc) {st : MachineState} (h : D0 k rt S σ0 dim m0 σ B P T i st) :
     Eventually (step1 Host.exe) (fun s => D2 k rt S σ0 dim m0 σ B P T i s ∨ H1 k rt S σ0 dim m0 σ B P T i 0 s) st := by
   have hl := c.dim_le
   have hlt := h.lt
@@ -243,7 +243,7 @@ theorem b82_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc :
 
 /-- **`b105`, `b106`**: after part 1, part 2 empty (`b53`, to the copy), or part 2's head at sum `0`. -/
 theorem b105_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S)
-    (hms : MemsetSpec Sc) {st : MachineState} (h : D1 k rt S σ0 dim m0 σ B P T i st) :
+    (hms : MemsetSpec rt Sc) {st : MachineState} (h : D1 k rt S σ0 dim m0 σ B P T i st) :
     Eventually (step1 Host.exe) (fun s => D2 k rt S σ0 dim m0 σ B P T i s ∨ H2 k rt S σ0 dim m0 σ B P T i 0 s) st := by
   have hl := c.dim_le
   have hlt := h.lt

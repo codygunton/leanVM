@@ -275,7 +275,7 @@ theorem pad_count (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addr
 
 /-- **The pad tail** from 1038, for the slice of `n` words at `base`, with `TOPOLOGY` detected at `T` threads and `IN_TASK` clear at `it`: the slice is zero at
 1552, or more than one chunk and two threads or more, at 1066. -/
-theorem pad_tail (hp : NativeRustcX64.Placed peCode k) (hspec : MemsetSpec S) (hpc : st.pc = Host.addrOf (k + 1038)) (hF : FrameOk st.data)
+theorem pad_tail (hp : NativeRustcX64.Placed peCode k) (hspec : MemsetSpec rt S) (hpc : st.pc = Host.addrOf (k + 1038)) (hF : FrameOk st.data)
     (hO : FrameOff σ st.data) (hrt : RtPre rt (S + 8) σ st.data) (h16 : (rspOf st.data).toNat % 16 = 0) (hdf : st.data.df = false)
     (hbx : reg st.data .rbx = base) (h14 : (reg st.data .r14).toNat = n) (hmap : Mapped st.data.dmem base (8 * n)) (hnw : NoWrap base (8 * n))
     (hoff : ∀ q, InRange base (8 * n) q → ¬ scratchRet st.data (S + 8) q ∧ ¬ InRange (rspOf st.data) 2208 q ∧ ¬ σ.own q)

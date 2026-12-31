@@ -92,7 +92,7 @@ private theorem name_ok {i : Nat} (h : i < 2 ^ 64) : (fmtText namePieces [Fmt.Nu
 /-- **The name's contract**, from the code of `format!` and the C library's `malloc`, `realloc` and `memcpy`, with `S0` bytes
 of stack for them. -/
 theorem name_format_spec [Host] {rt : Runtime} {S S0 : Nat} (hp : Fmt.FmtPlaced) (hmal : MallocSpec rt S0)
-    (hre : ReallocSpec rt S0) (hmc : MemcpySpec S0) (hS : S0 + 400 ≤ S) (hS' : 416 ≤ S) : NameFormatSpec rt S := by
+    (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hS : S0 + 400 ≤ S) (hS' : 416 ≤ S) : NameFormatSpec rt S := by
   rintro σ i a m ⟨⟨⟨h1, h2, -⟩, -, -⟩, ⟨h3, h4⟩, h5, h6, ⟨h7, h8, h9⟩, h10, h11⟩
   have hst := h1.1
   have hsn : NoWrap (rspOf m - BitVec.ofNat 64 S) (S + 8) := by

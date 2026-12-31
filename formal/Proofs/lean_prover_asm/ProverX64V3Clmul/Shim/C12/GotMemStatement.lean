@@ -17,8 +17,8 @@ move and equal/unequal compare cases. The adapters also state the stack/target t
 without assuming any callee range predicate for that transition.
 -/
 
-def memcpyGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
-  MemcpySpec S →
+def memcpyGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
+  MemcpySpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "memcpy")) .after_current_instruction⟩)))) →
     SlotBound m "memcpy" → StackOk m 8 →
@@ -29,8 +29,8 @@ def memcpyGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (UpToScratch S MemcpyPost a st.data ∧ st.data.df = false))
         ⟨m, Host.addrOf k⟩)
 
-def memsetGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
-  MemsetSpec S →
+def memsetGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
+  MemsetSpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "memset")) .after_current_instruction⟩)))) →
     SlotBound m "memset" → StackOk m 8 →
@@ -41,8 +41,8 @@ def memsetGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (UpToScratch S MemsetPost a st.data ∧ st.data.df = false))
         ⟨m, Host.addrOf k⟩)
 
-def memmoveGotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
-  MemmoveSpec S →
+def memmoveGotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
+  MemmoveSpec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "memmove")) .after_current_instruction⟩)))) →
     SlotBound m "memmove" → StackOk m 8 →

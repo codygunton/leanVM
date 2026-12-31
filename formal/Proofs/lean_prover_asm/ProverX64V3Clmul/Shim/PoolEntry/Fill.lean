@@ -29,7 +29,7 @@ variable [Host] {rt : Runtime} {S Sw Sf Sd : Nat} {cell tb : BitVec 64} {off : N
 
 /-- **Each table's fill meets its contract.** -/
 theorem fillClause_placed (hb : BodiesPlaced (RuntimeBodies ++ FillBodies)) (h : RuntimeContracts rt S Sw tb cell off) (h1 : S ≤ Sd) (h2 : Sd ≤ Sw)
-    (h3 : S + 72464 ≤ Sf) (h4 : 72464 + Sd + drainFrame ≤ Sf) (hm : MemSpecs rt.budget) {v : ProverAsm.Statement.Build.X64.TableVtable}
+    (h3 : S + 72464 ≤ Sf) (h4 : 72464 + Sd + drainFrame ≤ Sf) (hm : MemSpecs rt rt.budget) {v : ProverAsm.Statement.Build.X64.TableVtable}
     {kind : ProverAsm.Model.Witness.Tables.TableKind} (hk : (v, kind) ∈ ProverAsm.Contract.Layout.tableKinds) (hD : FillClaimAt rt Sd kind AtStop) :
     FillClauseAt rt Sf cell tb off v.fill kind AtStop := by
   have pl : ∀ {c}, c ∈ FillBodies → ∃ k, NativeRustcX64.Placed c k := fun hc ↦ hb _ (List.mem_append_right _ hc)
