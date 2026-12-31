@@ -18,6 +18,7 @@ namespace ProverAsm.Runtime.X64.PoolInit
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Runtime.Topo ProverAsm.Runtime.Spawn
 open ProverAsm.Runtime.Hrk (CallerBytes)
 open ProverX64V3Clmul.Pool.ParallelPoolClosure02
+open ProverX64V3Clmul.KeccakGkr (not_isNone_of_isSome)
 open ProverX64V3Clmul.DispKit (Runs eventually_runsBy)
 
 @[expose] public section
@@ -223,7 +224,20 @@ private theorem drop_init (H : RefusedHyps k rt Sc σ c P tb T m A e) {j : Nat} 
     Eventually (step1 Host.exe) (fun st' ↦ LeftAt k j rt Sc σ c P tb m pk t nm l st' ∧ reg st'.data .r15 = reg st.data .r15 ∧
       ∀ q, InRange (fb m) 744 q → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
   have hi' : Refused rt Sc σ c P tb m σ1 (heldBlks t s f pk nm l ++ []) R st.data := hi
-  refine (Spec.apply (H.drops.init σ1 p t s f pk nm i l) hpc ⟨hi'.entry H.pre H.ready hr, hdi, hg⟩).mono
+  obtain ⟨⟨hv, hvo⟩, hv1, hv2⟩ := H.vtable
+  have hvn : NoWrap (addrOf threadVtableLabel) 32 := hv.2.1
+  have hvk := fun q hq ↦ hi.ro_keep hv hvo (q := q) hq
+  have hvm : ∀ q, InRange (addrOf threadVtableLabel) 32 q → ((st.data.dmem.get? q).isSome ∧ ¬ σ1.own q) ∧ ¬ scratchRet st.data Sc q ∧
+      ¬ InBlks (heldBlks t s f pk nm l) q := fun q hq ↦ by
+    have h1 := hv.2.2.2 q hq
+    have h2 := mapped_inRange hv.2.2.1 hq
+    have h3 : ¬ σ.own q := fun ho ↦ h1.1 (.inl (.inr (.inr (.inl ho))))
+    exact ⟨hi.mine h2 h3, fun hc ↦ h1.2 (call_stack_sub H.pre hr hc), fun hb ↦ (hi.new q hb).elim h3 (not_isNone_of_isSome h2)⟩
+  have hvi : ∀ y < 32, InRange (addrOf threadVtableLabel) 32 (addrOf threadVtableLabel + BitVec.ofNat 64 y) := fun y hy ↦
+    inRange_ofNat hy (Nat.lt_trans hy (by decide))
+  have hvw : VtableWords st.data.dmem := ⟨word_blk0 (n := 32) (by decide) (by decide) hvk hv1, word_blk (o := 8) (n := 32) (by decide) (by decide) hvk hv2⟩
+  refine (Spec.apply (H.drops.init σ1 p t s f pk nm i l) hpc ⟨hi'.entry H.pre H.ready hr, hdi, hg, hvw,
+    ⟨fun y hy ↦ (hvm _ (hvi y hy)).1.1, hvn, fun y hy ↦ ⟨(hvm _ (hvi y hy)).1.2, (hvm _ (hvi y hy)).2.1⟩⟩, fun q hq ↦ (hvm q hq).2.2⟩).mono
     fun st2 ⟨hpc2, hr2, ⟨σ2, he⟩, h1, h2⟩ ↦ ?_
   obtain ⟨⟨R2, hi2⟩, hf, -⟩ := hi'.call H.pre H.ready hr he (fun _ h ↦ h.elim) fun q hq ↦ absurd hq not_inBlks_nil
   exact ⟨⟨hpc2.trans hret, hr2.trans (congrArg (· + 8#64) hr), (he.post.1.1 .rbx rfl).trans hbx, word24 H (fun _ h ↦ h.elim) hf hw, h1, h2,

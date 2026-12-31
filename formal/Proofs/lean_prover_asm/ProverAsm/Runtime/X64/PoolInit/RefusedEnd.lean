@@ -33,6 +33,9 @@ def dropPacketLabel : Label :=
   "_RNvMsn_NtCsgFX3jaOk65H_5alloc4syncINtB5_3ArcINtNtNtCs8ZKwes1zzDd_3std6thread9lifecycle6PacketuEE9drop_slowCsbEINLP2WzYj_8parallel"
 def dropThreadLabel : Label :=
   "_RNvMsn_NtCsgFX3jaOk65H_5alloc4syncINtB5_3ArcNtNtNtCs8ZKwes1zzDd_3std6thread6thread5InnerNtNtBM_5alloc6SystemE9drop_slowBM_"
+/-- `drop_glue` of the new thread's closure. -/
+def dropClosureLabel : Label :=
+  "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNCINvNtNtCs8ZKwes1zzDd_3std6thread9lifecycle15spawn_uncheckedNCNCNvCsbEINLP2WzYj_8parallel4pool0s_0uEs_0EB1G_"
 /-- `core::panicking::assert_failed` for two `c_int`s. -/
 def assertFailedLabel : Label := "_RINvNtCskADBYZwJmSU_4core9panicking13assert_failedllECs8ZKwes1zzDd_3std"
 /-- std's constant error for a stack size that is refused twice. -/
@@ -75,11 +78,17 @@ def PacketLeft (d : DataMem) (pk : BitVec 64) (n : Nat) : Prop :=
 def ThreadLeft (d : DataMem) (t nm : BitVec 64) (l n : Nat) : Prop :=
   WordAt d t 8 n ∧ WordAt d (t + 8#64) 8 1 ∧ WordAt d (t + 24#64) 8 nm.toNat ∧ WordAt d (t + 32#64) 8 l
 
+/-- **The words of the closure's vtable that its drop reads**: the closure's `drop_glue`, and its size. -/
+def VtableWords [Kraken.Labels] (d : DataMem) : Prop :=
+  WordAt d (addrOf threadVtableLabel) 8 (addrOf dropClosureLabel).toNat ∧ WordAt d (addrOf threadVtableLabel + 8#64) 8 64
+
 /-- **`drop_glue::<Box<ThreadInit>>`** of the start block at RDI: it frees the block and the closure, and drops one reference to the packet and
-one to the `Thread`, so one of each is left. -/
+one to the `Thread`, so one of each is left. It reads the closure's vtable, which is the caller's data memory and in none of the blocks. -/
 def DropInitSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ p t s f pk nm i l, Spec (Kraken.label! dropInitLabel)
-    (fun m ↦ CallOk rt S σ (turnBlks s f pk t [(nm, l)]) m ∧ reg m .rdi = s ∧ Given m.dmem p t s f pk nm i l)
+    (fun m ↦ CallOk rt S σ (turnBlks s f pk t [(nm, l)]) m ∧ reg m .rdi = s ∧ Given m.dmem p t s f pk nm i l ∧
+      VtableWords m.dmem ∧ Hrk.CallerBytes σ S m (addrOf threadVtableLabel) 32 ∧
+      ∀ q, InRange (addrOf threadVtableLabel) 32 q → ¬ InBlks (turnBlks s f pk t [(nm, l)]) q)
     (fun m m' ↦ (∃ σ', Eff rt S σ σ' NoG (turnBlks s f pk t [(nm, l)]) [(pk, 48), (t, 48), (nm, l)] m m') ∧
       PacketLeft m'.dmem pk 1 ∧ ThreadLeft m'.dmem t nm l 1)
 
@@ -115,6 +124,8 @@ structure RefusedHyps [Host] (k : Nat) (rt : Runtime) (Sc : Nat) (σ : RtState) 
   slot : SlotRead Sc σ c P tb m "pthread_attr_destroy"
   destroy : AttrDestroySpec rt A Sc
   drops : RefusedDrops rt Sc
+  vtable : (ReadOnly Sc σ c P tb m (addrOf threadVtableLabel, 32) ∧
+    ∀ q, InRange (addrOf threadVtableLabel) 32 q → ¬ InRange (addrOf hrkOsFunctions) 8 q) ∧ VtableWords m.dmem
   message : MessageEnds k rt Sc σ c P tb e m
 
 end

@@ -84,7 +84,7 @@ theorem spawnTurn_abort (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K 
   have hE1 := hE.entry hk
   have HR : RefusedHyps k rt Sc σ c (addrOf poolLabel) tb T m1 A e :=
     { placed := hp.closure, pre := h, ready := osReady_of hE1 hE.slot, slot := hs.image.slots _ (by simp [poolLibcSyms])
-      destroy := H.libc.attrDestroy, drops := hdr, message := message_ends hp.closure hmsg h hE1 }
+      destroy := H.libc.attrDestroy, drops := hdr, vtable := hE.vtable_entry hk, message := message_ends hp.closure hmsg h hE1 }
   have key : ∀ {st : MachineState}, ThreadRefused k s0 st → Eventually (step1 Host.exe) (RefusedEnd k e st) st →
       Eventually (step1 Host.exe) (OrUnmet (AbortKnown k e W s0) s0) st := fun {st} h1 h2 ↦ by
     by_cases hr : Runs Host.exe s0 st

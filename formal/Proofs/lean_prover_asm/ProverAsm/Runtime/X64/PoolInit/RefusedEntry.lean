@@ -28,7 +28,7 @@ def StartRead (Sc : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) (r : 
 
 /-- **What the setup's entry `m` has for a message on `stderr`**: `stderr` free, and not written by the setup; the statics of `__eprint`, data
 memory, pairwise apart, none of the runtime's and off the setup's stack; the words of the image that `__eprint` and the message's formatting
-read; and the slot of `pthread_attr_destroy` is not `OS_FUNCTIONS`. -/
+read; the vtable of a new thread's closure; and the slot of `pthread_attr_destroy` is not `OS_FUNCTIONS`. -/
 structure StderrStart (Sc : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineData) (cst : List (BitVec 64 × List UInt8)) : Prop where
   free : StderrFree m.dmem
   kept : ∀ q, InRange (addrOf stderrLabel) 24 q → OffSetup Sc σ tb m q
@@ -39,6 +39,7 @@ structure StderrStart (Sc : Nat) (σ : RtState) (tb : BitVec 64) (m : MachineDat
   words : ∀ w ∈ writerWords, StartRead Sc σ tb m (w.1, 8) ∧ WordAt m.dmem w.1 8 w.2.toNat
   digits : StartRead Sc σ tb m (addrOf fmtDigitsLabel, 200)
   consts : ∀ x ∈ (addrOf poolTemplateLabel, fmtTemplate poolPieces) :: cst, StartRead Sc σ tb m (x.1, x.2.length) ∧ BytesAt m.dmem x.1 x.2
+  vtable : StartRead Sc σ tb m (addrOf threadVtableLabel, 32) ∧ VtableWords m.dmem
   slot : ∀ q, InRange (gotAddr "pthread_attr_destroy") 8 q → ¬ InRange (addrOf hrkOsFunctions) 8 q
 
 end
@@ -79,6 +80,15 @@ theorem StderrStart.entry (h : StderrStart Sc σ tb m cst) (hk : OnceKept Sc σ 
     exact PoolInit.off_of_apart h2 s2 (h.statics _ hosm).2.1 hc hq
   · obtain ⟨g1, g2, g3, g4⟩ := h.statics r hr
     exact ⟨fun j hj ↦ hk.map _ (g1 j hj), g2, g3, fun q hq ↦ ⟨(g4 q hq).1, fun hs ↦ (g4 q hq).2 (hk.stack q hs)⟩⟩
+
+/-- **The closure's vtable** at the closure's entry. -/
+theorem StderrStart.vtable_entry (h : StderrStart Sc σ tb m cst) (hk : OnceKept Sc σ c m m1) :
+    (ReadOnly Sc σ c (addrOf poolLabel) tb m1 (addrOf threadVtableLabel, 32) ∧
+      ∀ q, InRange (addrOf threadVtableLabel) 32 q → ¬ InRange (addrOf hrkOsFunctions) 8 q) ∧ VtableWords m1.dmem := by
+  obtain ⟨⟨h1, h2⟩, h3⟩ := h.vtable.1.entry hk.untouched
+  have hos : (addrOf hrkOsFunctions, 8) ∈ eprintStatics tb := .tail _ (.tail _ (.tail _ (.head _)))
+  exact ⟨⟨h1, fun q hq hc ↦ h2 q hq ⟨_, hos, hc⟩⟩, word_blk0 (n := 32) (by decide) (by decide) h3 h.vtable.2.1,
+    word_blk (o := 8) (n := 32) (by decide) (by decide) h3 h.vtable.2.2⟩
 
 end
 
