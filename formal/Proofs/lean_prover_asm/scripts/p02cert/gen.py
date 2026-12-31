@@ -190,6 +190,7 @@ class Cert:
         c.target_controls()
         c.statics_part()
         c.coverage_part()
+        c.places_apart_part()
         if ROW8: c.code_all()
     def last(c): return f'lastOk S A {c.end[0]} {c.end[1]} ('+' + ('.join(str(c.at[n][4]) for n,_ in c.bl)+')'*len(c.bl)
     def whole(c):
@@ -881,9 +882,42 @@ theorem cov_one_byte : 1 ≤ (untiedW certTests ((heldTables.filter fun t ↦ t.
 #guard_axioms cov_no_statics
 #guard_axioms cov_one_byte
 ''')
+    def places_apart_part(c):
+        """The relocated objects, the statics and the pinned tables are apart: the witness is a chain of intervals (one per label of `ownPlaces`, its hull; name 0 for runs of pinned tables) that the kernel checks (`apartFast`)."""
+        NS='ProverAsm.P02CertSrc.'
+        hull={}
+        for e in c.L['O.o']:
+            a=c.adr[e[0]]+int(e[1]); z=a+int(e[2]); lo,hi=hull.get(e[0],(a,z)); hull[e[0]]=(min(lo,a),max(hi,z))
+        iv=sorted((lo,hi,key(l)) for l,(lo,hi) in hull.items())
+        for x,y in zip(iv,iv[1:]):
+            if x[1]>y[0]: raise SystemExit(f'objects of two labels meet: {x} {y}')
+        bs=sorted((c.adr[e[0]],c.adr[e[0]]+int(e[1])) for k in range(100) if f'R.{k}' in c.L for e in c.L[f'R.{k}'])
+        runs=[]
+        for lo,hi in bs:
+            if runs and lo<=runs[-1][1]: runs[-1][1]=max(runs[-1][1],hi)
+            else: runs.append([lo,hi])
+        allv=sorted(iv+[(lo,hi,0) for lo,hi in runs])
+        for x,y in zip(allv,allv[1:]):
+            if x[1]>y[0]: raise SystemExit(f'a pinned table meets an object: {x} {y}')
+        def tr(a,b):
+            if a>=b: return 'KTree.tip'
+            j=(a+b)//2; lo,hi,nm=allv[j]; return f'(KTree.node {N(lo)} {N(nm)} {N(hi)} {tr(a,j)} {tr(j+1,b)})'
+        m=c.add(Mod(G+'PlacesApart',[G+'Look',NS+'PlacesApart','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the objects are apart**',' Wave.L '+NS.rstrip('.')))
+        m.t.append('\nnoncomputable def placesW : KTree :=\n  '+wrap(tr(0,len(allv)))+'\n')
+        m.t.append(f'''
+theorem places_apart_ok : placesApartK placesW (fun l ↦ lk (labelKey l)) = true := by
+  decide +kernel
+
+/-- Control: the first interval moved one byte up into the next one is refused. -/
+theorem places_apart_moved : placesApartK (match placesW with | .node k i a l r => .node (k + 1) i (a + 1) l r | t => t) (fun l ↦ lk (labelKey l)) = false := by
+  decide +kernel
+
+#guard_axioms places_apart_ok
+#guard_axioms places_apart_moved
+''')
     def end_mod(c):
         """The end statement: `LinkedFileFacts` for the bytes of the tree, from the parser's part and the certificate's."""
-        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First',G+'Wholes',G+'Places',G+'Statics',G+'Coverage','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
+        m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First',G+'Wholes',G+'Places',G+'Statics',G+'Coverage',G+'PlacesApart','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
         m.t.append('''
 /-- **The linked file, by the kernel.** For the bytes `bs` of the tree `S.C` (the premise `hb`): the bridge\'s parser accepts them (the parser\'s part, proved from the literals), and the layout, the
 stop entries, the cut tables, the objects of both images and the code of every section are as `LinkedFileFacts` says.
@@ -910,7 +944,9 @@ theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
     obtain rfl := uniq g hg
     rw [hph]
     decide +kernel
-  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, Wave.L.functions_ok, pinned_entries, linked_places, hint, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, ⟨coverage, code_covered⟩⟩
+  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, Wave.L.functions_ok, pinned_entries, linked_places, hint, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, ⟨coverage, code_covered⟩, (by
+    have := placesApart_of places_apart_ok
+    rwa [show (fun l ↦ lk (labelKey l)) = layoutAddr (specOf fs ts) (layOf fs ts) Xs from funext fun l ↦ (Cert.address l).symm] at this)⟩
   · obtain rfl := uniq g hg
     exact ⟨hN.dyn, hN.now, hN.loader⟩
   · obtain rfl := uniq g hg
