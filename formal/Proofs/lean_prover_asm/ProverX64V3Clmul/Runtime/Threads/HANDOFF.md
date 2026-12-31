@@ -1,13 +1,36 @@
-# Threads, step 1c: where it stands (handoff)
+# Threads: where it stands (handoff)
 
-Branch `prover-fv/worker/a/a-threads`. Design page: `docs/ai/prover-fv/drafts/live/THREADS.md` (outside the repository); review: `THREADS-review.md` there.
+The branch is `prover-fv/worker/a/a-threads`. The design page is `docs/ai/prover-fv/drafts/live/THREADS.md`, outside the repository. Option A, store buffers in the model, is chosen; `THREADS-TSO.md` gives the reasons.
 
-Done in this folder: `Design/` (the run relation, `arch`, `Disciplined`, `DrainEnds`, checks), `ReadFrame.lean` (1a, `step1Acc_agree`), `Lift.lean` (1b: `StepAt`, `stepAt_of_acc`, `stepAt_any`, `can_step`, `run_lift`), `Drain/Walks.lean` (1c's walks: `headT` 0, `loadT` 21, `firstT` 40, `claimT` 49, `backT1` 58, `nextT` 77, `claim2T` 85, `backT2` 94 with the `Pool` region from offset 136 and RBX, RDI at `.ptr 1 (-136)`; `ctr20`, `ctr48`, `ctr57`, `ctr84`, `ctr93` with the whole `Pool`). Their leaves are in the module's header.
+## Done
 
-Left for 1c, in order:
+**The trusted text, with buffers:** `Design/{Run,X64,Check}.lean`, commit `ab84fd997d63`, built.
+- Run: views, `exec`/`execD`, `Flush`, and `Run.Fair` = `threads` + `drains`.
+- x86-64: entries from `stepS` write spans; `Atomic`; `DrainEnds` on thread 0's view; `Keep`.
+- Checks: `sb_both_old`, `silent_lands`, `entries_bytes`, `dekker_sc`, `dekker_tso`, and the old toy checks.
 
-1. `Drain/Steps.lean`: the run lemmas of `ProverAsm/Runtime/X64/Drain/Steps.lean` (`head_run`, `back_run`, `first_run`, `next_run`, `leave_run`) again, by `walk_thenAcc` (`Elf/X64/Sym/WalkAcc.lean`) instead of `walk_then`, in `Eventually (Sym.step1Acc Rd Wr Host.exe)`; the environment's region 1 is `(reg x .rdi + 136, 504)`; `At` and `Calls` without `ctr`; divisions by `step_divAcc` (`Elf/X64/Sym/Div.lean`; the old `div_run` is `step1`). `hop1_eq`, `hop2_eq` of the old `Walks.lean` serve (they read no memory). Each lemma ends at a counter access.
-2. One lemma per counter access, in `StepAt lib K` form by `stepAt_any`, from any memory `d`: the loads at 20 (into RDX), 57 and 93 (into RAX) give `wordOf d (p + 128) 8`; the `lock xadd` at 48 and 84 gives RSI the old word and adds the batch. Use the `ctr*` walks with `Env.ofMachine` of the state with memory `d`.
-3. The composition: `K` = the frame (88 bytes below the entry's RSP plus the return address), `Pool[136, 640)`, `TOPOLOGY`'s 20 bytes, the vtable's slot; each segment by `stepAt_of_acc` (its regions are inside `K`), joined with the counter steps by `eventually_trans`; the loop by induction on the tasks left (`job.tasks - v` falls at each `lock xadd` that claims a range); the claims as premises in `StepAt` form, for every `[Host]` (P.08's masked host). Then `run_lift` with the other threads keeping `K`.
+**1a:** `ReadFrame.lean` (`step1Acc_agree`, `AllAcc.post`).
 
-Watch: `Ag K K` is agreement on `K`; `StepAt`'s step is `step1Acc ⊤ ⊤` (the footprint is spent by `stepAt_of_acc`). `run_lift` needs `lib (label! "syscall")` and `Spawn` only at library places.
+**1c:**
+- `Drain/Walks.lean`: the walks. The Pool's only region is the job's 24 bytes; the counter's accesses are cut out.
+- `Drain/Steps.lean` (`b523bbaa79a3`): `head_run`, `load_run`, `first_run`, `claim_run`, `back_run`, `next_run`, `claim2_run`, `leave_run`. Each is in `Acc` = `step1Acc (Kd x job) (InRange (frame x) 88)`.
+- `Drain/Counter.lean` (`df27f2736d2f`): `load20`, `load57`, `load93`, `xadd48`, `xadd84`, each one machine step from any memory.
+
+## Broken
+
+`Lift.lean` (1b) no longer builds. It is still written for the interleaving: `Sys` with no buffers, `Step.exec`, and a `Run.Fair` that is now a structure.
+
+## Next: 1b on the view
+
+1. **x86 step entries.** The model needs `view ⊕ entries = the step's end memory`. Proving that from the write spans needs a frame lemma on `stepS` paths, which does not exist: `AccFrame` is for `AllAcc`. The plan is to change `arch`'s step to `∀ cs, Changed nt m m' ws cs → P (st, entriesOf nt ws m' ++ cs)`.
+   - `cs` are the bytes the step changed OUTSIDE its write spans (none, on Kraken's semantics), and the equation `foldl apply m (entriesOf … ++ cs) = m'` is part of `Changed`.
+   - In `stepAt_of_acc`, build `cs` from an enumeration of `Wr`, which is the frame's 88 bytes for `drain`.
+   - Tell Main: this changes the trusted text.
+2. **`StepAt R s P`:**
+   - `¬ lib`, and not at `sfence`;
+   - for every `d` with `R s.mem d`: `stepS (view s d)`, whose ends are `∃ m₁`, P, R and the registers' equality, and `∃ cs, Changed`.
+   - A step at `FlushAt` (a locked instruction) needs an empty buffer: `can_step` waits for `drains`, induction on the buffer's length while the thread is blocked.
+3. **`At R t d s`**, with `d` the thread's VIEW. The rely `hkeep` covers every transition that is not thread `i`'s own `Step`, its own flushes included: an own head flush leaves the view unchanged, by `foldl`.
+4. **`run_lift`:** as before, plus the drain wait. Then the composition (1c part 3): `K` = the frame, the job's words, `TOPOLOGY` and the slot; the counter's monotone rely; the claims as premises in `StepAt` form.
+
+Afterwards: `formal/LIMITATIONS.md` and `TCB-runtime.md` still describe `Disciplined` and the x86-TSO prose. Bring them in line with `X64.lean`'s header.
