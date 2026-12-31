@@ -19,12 +19,12 @@ build frees, the trace's and, by `At118At.tables_live`, the buffers of `TABLES`.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (GPowTablesAt gPowBlocks gPowTablesLabel)
 open ProverAsm.Contract.Bus.LayoutDrop (layoutBlocks)
 open ProverAsm.Model.End (HeapBlock)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF HeadRepr)
 
 public section
@@ -53,9 +53,9 @@ theorem WarmBaseAt.list_flat (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf
       exact hq
 
 /-- **What the build reads is off the image's bytes that the call holds.** -/
-theorem At118At.reads_image (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
+theorem At118At.reads_image [CallShape] (W : WarmBaseAt cold σ₀ m₀ tb off n unit R buf cap T pool wp cell sc)
     (h1 : At118At cold rt Hw m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hX : HeadRepr XR)
-    (h : ProveExecutionHeldPre Hw shimRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) :
+    (h : ProveExecutionHeldPre Hw callRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) :
     RegionsApart (warmList tb) (buildReads proveBuildLoc m1) := fun _ hq hx ↦
   h1.reads_off hX h hx (.inr (.inl (W.list_flat hq)))
 
@@ -66,17 +66,17 @@ theorem At118At.tables_same (h1 : At118At cold rt Hw m₀ (S + 8) σ T pool wp c
     (inRange_offset hi))))
 
 /-- **What the build reads is off the buffers of `TABLES`.** -/
-theorem At118At.tables_reads (hT : GPowTablesAt σ₀ m₀.dmem)
+theorem At118At.tables_reads [CallShape] (hT : GPowTablesAt σ₀ m₀.dmem)
     (h1 : At118At cold rt Hw m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hX : HeadRepr XR)
-    (h : ProveExecutionHeldPre Hw shimRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) :
+    (h : ProveExecutionHeldPre Hw callRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) :
     RegionsApart (gPowBlocks m1.dmem) (buildReads proveBuildLoc m1) := fun q ⟨b, hb, hq⟩ hx ↦ by
   rw [h1.tables_same] at hb
   exact h1.reads_off hX h hx (.inr (.inr ⟨b, gPow_live hT hb, .inr (.inr hb), hq⟩))
 
 /-- The buffers of `TABLES` at 118 were live at the entry. -/
-theorem At118At.tables_live (hT : GPowTablesAt σ₀ m₀.dmem)
+theorem At118At.tables_live [CallShape] (hT : GPowTablesAt σ₀ m₀.dmem)
     (h1 : At118At cold rt Hw m₀ (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
-    (h : ProveExecutionHeldPre Hw shimRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) :
+    (h : ProveExecutionHeldPre Hw callRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx) :
     ∀ b ∈ gPowBlocks m1.dmem, b ∈ σ.live := fun b hb ↦ by
   rw [h1.tables_same] at hb
   exact (h.2.1.hid b (mem_warm.mpr ⟨gPow_live hT hb, .inr (.inr hb)⟩)).1

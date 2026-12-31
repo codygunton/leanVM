@@ -17,10 +17,10 @@ before the call is not on the way.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Statement.Commit (off)
 open ProverAsm.Model.End (HeapBlock)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Orch (Execution Blocks)
 open ProverAsm.Layout.X64.Frag (PowLens)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre headPre_of headRepr_run frame_in scratch_ret)
@@ -33,8 +33,8 @@ variable {Block : Type} {prog : LeanIsaProgram} {κ : Nat} {img : MemoryImage κ
   {bl ebl : List HeapBlock} {m : MachineData}
 
 /-- **`RunSizes` from the run.** `hp`, `he`: the program at RSI and the run at RDX, in memory. -/
-theorem runSizes_of (h : RunKnownAt prog img steps e program ks)
-    (hp : shimRepr.programAt m.dmem (reg m .rsi) program bl)
+theorem runSizes_of [CallShape] (h : RunKnownAt prog img steps e program ks)
+    (hp : callRepr.programAt m.dmem (reg m .rsi) program bl)
     (hn : ∀ b ∈ bl, NoWrap b.1 b.2) (he : (runRepr Block).execAt m.dmem (reg m .rdx) e ebl) : RunSizes m := by
   have hr := (h ⟨fun _ ↦ 0, 0, 0, 0, 0⟩ 0 0 (proveLayoutOfLoc.layoutRs m) fun _ ↦ False).1
   refine ⟨?_, ?_, fun t ht ↦ ?_⟩
@@ -80,9 +80,9 @@ theorem runSizes_of (h : RunKnownAt prog img steps e program ks)
     | 5, _ => exact (Nat.le_of_eq g5).trans (hR 5 (by decide))
 
 /-- **At 69 both lengths that `layout_of`'s stretch reads are powers of two**, from the run. -/
-theorem powLens_of [Host] {rt : Runtime} {S ρ : Nat} {σ : RtState} {x : ProverAsm.Statement.Input}
+theorem powLens_of [CallShape] [Host] {rt : Runtime} {S ρ : Nat} {σ : RtState} {x : ProverAsm.Statement.Input}
     {kbl : List HeapBlock} {d : MachineData} (h : RunKnownAt prog img steps e program ks)
-    (hpre : ProveExecutionFreedPre shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m)
+    (hpre : ProveExecutionFreedPre callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ m)
     (hL : LayoutPre (S + hF.P + 8) σ m) (hA : At69 m d) : PowLens d := by
   obtain ⟨_, _, hh, -, -⟩ := headPre_of (headRepr_run Block) hpre
   obtain ⟨⟨hrt, -, hp, he, -, hlive, -, -, -, -, -, hobj⟩, -⟩ := id hpre

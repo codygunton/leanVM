@@ -96,7 +96,7 @@ theorem AtCall.link (C : EvCallees c) (hL : Layout c) (h : AtCall c σ hm (gless
   exact callBack_of_post hL h.sofar h.env h.rsp C.table0 h.rest hP hh
 
 /-- The `Mem`'s program is the plan's. -/
-theorem bare_of {d : DataMem} (henv : RunEnv c σ tb d) (hb : BareKit c.K) : Bare d c.ma := fun p hp ↦ by
+theorem bare_of {d : DataMem} (henv : RunEnv c σ tb d) (hb : ShortKit c.K) : Bare d c.ma := fun p hp ↦ by
   obtain ⟨ph, hsh, hpw⟩ := henv.shared
   obtain rfl : p = ph.program := BitVec.eq_of_toNat_eq (hp.2.symm.trans hpw.2)
   exact hb _ _ _ _ _ hsh
