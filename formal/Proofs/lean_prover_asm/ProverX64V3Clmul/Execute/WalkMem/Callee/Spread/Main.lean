@@ -42,7 +42,7 @@ public theorem mem_spread_keep (hp : Placed code k) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) (hfree : FreeSpec rt S) (hg : MemGrowSpec rt S)
     (hc : MemConflictBareSpec rt S) (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 rt S) :
     MemSpreadKeepSpec rt (S + 352) :=
-  mem_spread_keepOf framed_bare hp hmal hfree hg hc hgo
+  mem_spread_keepOf SitesShort.of_foot hp hmal hfree hg hc hgo
 
 /-- **`Mem::spread` meets `MemSpreadSpec`.** -/
 public theorem mem_spread_spec (hp : Placed code k) {rt : Runtime} {S : Nat}

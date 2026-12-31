@@ -17,12 +17,12 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Contract.Prove.Handoff
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Protocol.Verifier LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Prove.PlacedCode (RunCode)
 open ProverAsm.Model.End (HeapBlock fieldOf)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.DispKit (Runs)
 open ProverX64V3Clmul.Shim.ProveExec (At69)
 open NativeRustc.ElfWitness (Sizes FlatSec)
@@ -63,12 +63,12 @@ theorem AtBuildStartFrom.after {s s0 st : MachineState} (h : AtBuildStartFrom b 
   exact ⟨hpc, mx, σ1, cold, T, pool, wp, sc, d, σ', hr.trans h1, h⟩
 
 /-- **`publish_late_error` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
-theorem publish_late_error_causes {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+theorem publish_late_error_causes [CallShape] {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
-    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) b.rt Sp x
+    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
     (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     (hX : ∀ P, e.mem.pages ≤ P → ∀ C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) →
@@ -82,10 +82,10 @@ theorem publish_late_error_causes {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : Run
   have hthr : ThreadsStep b.σ₀ σ b.m0 m := by
     obtain ⟨_, _, hv, -⟩ := vocab_iff.1 hsh.shared.1
     exact hv.thr
-  have hpre : ProverX64V3Clmul.Shim.CpuProvePreGot (shimRepr.only (· = program)) b.rt b.S σ x program bl x.rho m := by
+  have hpre : ProverX64V3Clmul.Shim.CpuProvePreGot (callRepr.only (· = program)) b.rt b.S σ x program bl x.rho m := by
     obtain ⟨g1, g2, g3, g4⟩ := h.pre
     exact ⟨g1, g2, ProverAsm.Model.End.programAt_only.2 ⟨g3, rfl⟩, g4⟩
-  have hin : InputsOff (shimRepr.only (· = program)) (Hm m.dmem) (fun _ ↦ False) b.S σ program bl m := by
+  have hin : InputsOff (callRepr.only (· = program)) (Hm m.dmem) (fun _ ↦ False) b.S σ program bl m := by
     obtain ⟨g1, wbl, g2, g3⟩ := h.inputs
     exact ⟨g1, wbl, g2, g3⟩
   have hblive : ∀ c ∈ bl, c ∈ σ.live := hpre.2.2.2.1
@@ -141,12 +141,12 @@ theorem publish_late_error_causes {Lc : LayoutEnds} (hLc : HasAlloc Lc) (K : Run
     · exact hst.mono fun _ h ↦ h.elim (fun h ↦ .inr (.inr (.inl h))) fun h ↦ h.elim (fun h ↦ .inr (h.elim .inl fun h ↦ .inr (.inr (.inl h)))) fun h ↦ .inl (.inr h)
 
 /-- **From `cpu::prove`'s entry `m` to the build's start, or to `cpu::prove`'s return with an input error.** `hX`: the run is that of the program. -/
-theorem publish_late_error (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+theorem publish_late_error [CallShape] (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks}
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
-    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) b.rt Sp x
+    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
     (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     (hX : ∀ P, e.mem.pages ≤ P → ∀ C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) →

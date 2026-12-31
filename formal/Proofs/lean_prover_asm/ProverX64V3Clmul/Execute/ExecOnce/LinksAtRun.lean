@@ -87,6 +87,7 @@ end ProverX64V3Clmul.Execute.SegRun.Top
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -110,7 +111,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : Execution x.prog}
 
 /-- **What a path of `prove_passes` says of the links**: a stop of `start` in `Sp`, Prove's return, a stop of `execute_once`'s way, or all passes with `LinksBy`. -/
-theorem links_of_passes {Sp : MachineState → Prop} {Rp : ReplayFacts x.prog x.input ex} {l : List MachineState}
+theorem links_of_passes [CallShape] {Sp : MachineState → Prop} {Rp : ReplayFacts x.prog x.input ex} {l : List MachineState}
     (h : ProvePasses Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) [⟨b.m0, Host.addrOf b.k⟩]) :
     (∃ q ∈ l, Sp q ∨ ReturnK C₀ b tb x q ∨ WayStop b tb off q) ∨
       ∃ (program : ProverAsm.Model.Shim.Program) (m : MachineData) (c : SegRun.Top.Ctx) (h : MachineState) (D : List MachineState) (n : Nat),

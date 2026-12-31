@@ -163,7 +163,7 @@ private theorem hintRo_of {c : Call} (hro : EntryRo c) (hI : SegRunImage c.m0.dm
 
 /-- **From the dispatch's end to the interpreter's call**, for the call of a shared precondition. The state at 381 can
 have its events named by another call `c0` with the same main frame (`hlq`, `hev`: the lists' hints at `lq`). -/
-theorem calls_of_shared {V : ExecVocab} {c0 : Call} {R : BitVec 64 → Prop} {M : DataMem → Prop} {b1 E : List Region}
+theorem calls_of_shared [WalkMem.SitesLaw] {V : ExecVocab} {c0 : Call} {R : BitVec 64 → Prop} {M : DataMem → Prop} {b1 E : List Region}
     {g : Nat → BitVec 64} {ph : Nat → PartHdr} {ctrl : BitVec 64} {N : Nat} {lq lq' : Nat → BitVec 64}
     {st : MachineState} {hk : VecHdr} {wb : List Region} {ops : BitVec 64}
     (hpl : Placed code k)
@@ -292,7 +292,7 @@ theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
   exact dispatch_of_entry_at hpl h hsp hv hO hP hN hmf hnm hs (fun _ _ d _ ↦ hw d) hcs hst hD hfmt hnew htls L hlink
 
 /-- **`calls_of_entry`, where `TOPOLOGY`'s stops are asked only if it is not set at the call** (`StartStopsAt` for the call's own memory). -/
-theorem calls_of_entry_at (Q : MachineData → VecHdr → List Region → Prop) (hpl : Placed code k)
+theorem calls_of_entry_at [WalkMem.SitesLaw] (Q : MachineData → VecHdr → List Region → Prop) (hpl : Placed code k)
     (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 PR rt (S + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0)
     (hP : ProgramLaws PR) (hN : NameLaw PR)
@@ -366,7 +366,7 @@ theorem calls_of_entry_at (Q : MachineData → VecHdr → List Region → Prop) 
 are the shared memory's. `henv`: the environment's lookup, at the entry with the dispatch's `TOPOLOGY`. `hSeg`: what the
 calls take of the entry, for the lanes' header and the witness's blocks that `Q` names (`entrySeg_of`,
 `entrySeg_seed`). -/
-theorem calls_of_entry (Q : MachineData → VecHdr → List Region → Prop) (hpl : Placed code k)
+theorem calls_of_entry [WalkMem.SitesLaw] (Q : MachineData → VecHdr → List Region → Prop) (hpl : Placed code k)
     (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 PR rt (S + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0)
     (hP : ProgramLaws PR) (hN : NameLaw PR)

@@ -28,6 +28,7 @@ the calls share (`LateByte`).
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -192,7 +193,7 @@ theorem held_up (hM : withTables M mc.dmem = withTables M d) (hup : ∀ c ∈ σ
   exact h.imp_right fun ⟨c, hc, hm, hq⟩ ↦ ⟨c, hup c hc hm, hm, hq⟩
 
 /-- A byte that is fresh at the restarted entry, or shared there, is a `LateByte`. -/
-theorem late_byte (Z : Restarted shimRepr b tb cell off x R M t σ' m1 m' L d)
+theorem late_byte [CallShape] (Z : Restarted callRepr b tb cell off x R M t σ' m1 m' L d)
     (h : (b.restart d (σ'.without L)).Fresh q ∨ HeldMem (σ'.without L) (sharedMem tb (withTables M d) t) q) : LateByte b tb M t q := by
   have block : ∀ {c}, c ∈ (σ'.without L).live → Meets (sharedMem tb (withTables M d) t) c → InRange c.1 c.2 q → LateByte b tb M t q := fun {c} hc hm hq ↦ by
     rcases Z.step.new c hc with h0 | hn
@@ -210,7 +211,7 @@ theorem late_byte (Z : Restarted shimRepr b tb cell off x R M t σ' m1 m' L d)
   · exact block hc hm hq
 
 /-- **The shared memory at the call is off what Prove's code uses.** -/
-theorem lent_ok (Z : Restarted shimRepr b tb cell off x R M t σ' m1 m' L d) (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hM : withTables M mc.dmem = withTables M d)
+theorem lent_ok [CallShape] (Z : Restarted callRepr b tb cell off x R M t σ' m1 m' L d) (hcw : cell = tb + addrOf workerIdDtpoffLabel) (hM : withTables M mc.dmem = withTables M d)
     (hup : ∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live)
     (A : AtProve b tb cell off (fun d ↦ sharedMem tb (withTables M d) t) x σ program bl mc) :
     LentOk (b.restart d (σ'.without L)) R (HeldMem σ (sharedMem tb (withTables M mc.dmem) t)) := by

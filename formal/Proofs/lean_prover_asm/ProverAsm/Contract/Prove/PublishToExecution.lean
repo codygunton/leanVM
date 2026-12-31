@@ -16,17 +16,17 @@ and gives both for `P`.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel)
 open ProverAsm.Model.End (HeapBlock EntryTypes)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim
 open ProverAsm.Model.Orch (Execution Blocks Callees)
 
 @[expose] public section
 
 /-- **`AtExecution` with the blocks `Bs`** there as at `cpu::prove`'s entry `m0` (`BlocksAt`). -/
-def AtExecutionWith [Host] {Trace Block : Type} (Bs : HeapBlock → Prop) (C : Callees (EntryTypes Trace Block)) (XR : ProverAsm.Contract.Prove.ExecRepr Trace Block) (rt : Runtime)
+def AtExecutionWith [CallShape] [Host] {Trace Block : Type} (Bs : HeapBlock → Prop) (C : Callees (EntryTypes Trace Block)) (XR : ProverAsm.Contract.Prove.ExecRepr Trace Block) (rt : Runtime)
     (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms : MachineData) (H0 : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (S Sc : Nat) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (ρ : Nat) (st : MachineState) : Prop :=
   st.pc = Kraken.label! proveExecutionLabel ∧ ∃ σ H e ks ebl kbl, C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
@@ -38,7 +38,7 @@ end
 public section
 
 /-- The entry itself. -/
-theorem AtExecutionWith.at_ [Host] {Trace Block : Type} {Bs : HeapBlock → Prop} {C : Callees (EntryTypes Trace Block)} {XR : ProverAsm.Contract.Prove.ExecRepr Trace Block} {rt : Runtime} {tb cell : BitVec 64}
+theorem AtExecutionWith.at_ [CallShape] [Host] {Trace Block : Type} {Bs : HeapBlock → Prop} {C : Callees (EntryTypes Trace Block)} {XR : ProverAsm.Contract.Prove.ExecRepr Trace Block} {rt : Runtime} {tb cell : BitVec 64}
     {off : Nat} {σs σ0 : RtState} {ms m0 : MachineData} {H0 : BitVec 64 → Prop} {S Sc : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
     {bl : List HeapBlock} {ρ : Nat} {st : MachineState} (h : AtExecutionWith Bs C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st) :
     AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st :=
@@ -46,7 +46,7 @@ theorem AtExecutionWith.at_ [Host] {Trace Block : Type} {Bs : HeapBlock → Prop
   ⟨h0, σ, H, e, ks, ebl, kbl, h1, h2, h3⟩
 
 /-- An entry says nothing of no block. -/
-theorem AtExecution.none [Host] {Trace Block : Type} {C : Callees (EntryTypes Trace Block)} {XR : ProverAsm.Contract.Prove.ExecRepr Trace Block} {rt : Runtime} {tb cell : BitVec 64}
+theorem AtExecution.none [CallShape] [Host] {Trace Block : Type} {C : Callees (EntryTypes Trace Block)} {XR : ProverAsm.Contract.Prove.ExecRepr Trace Block} {rt : Runtime} {tb cell : BitVec 64}
     {off : Nat} {σs σ0 : RtState} {ms m0 : MachineData} {H0 : BitVec 64 → Prop} {S Sc : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program}
     {bl : List HeapBlock} {ρ : Nat} {st : MachineState} (h : AtExecution C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st) :
     AtExecutionWith (fun _ ↦ False) C XR rt tb cell off σs ms H0 σ0 m0 S Sc x program bl ρ st :=
@@ -64,10 +64,10 @@ theorem TablesKept.built {w d : DataMem} {σ : RtState} {H : BitVec 64 → Prop}
     exact inRange_offset (by omega)))).2).trans hb
 
 /-- **`publish_to_execution_blocks`, for the page counts that `N` allows.** -/
-theorem publish_to_execution_of {k k' : Nat} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
+theorem publish_to_execution_of [CallShape] {k k' : Nat} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0)
-    (hsh : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
-    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedReprOf Block N) rt So x
+    (hsh : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
+    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedReprOf Block N) rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦
@@ -78,10 +78,10 @@ theorem publish_to_execution_of {k k' : Nat} {N : Execution (EntryTypes RunTrace
   have hthr : ThreadsStep σs σ0 ms m0 := by
     obtain ⟨_, _, hv, -⟩ := vocab_iff.1 hsh.shared.1
     exact hv.thr
-  have hpre : CpuProvePreGot (shimRepr.only (· = program)) rt S σ0 x program bl ρ m0 := by
+  have hpre : CpuProvePreGot (callRepr.only (· = program)) rt S σ0 x program bl ρ m0 := by
     obtain ⟨g1, g2, g3, g4⟩ := h.pre
     exact ⟨g1, g2, ProverAsm.Model.End.programAt_only.2 ⟨g3, rfl⟩, g4⟩
-  have hin : InputsOff (shimRepr.only (· = program)) H0 (fun _ ↦ False) S σ0 program bl m0 := by
+  have hin : InputsOff (callRepr.only (· = program)) H0 (fun _ ↦ False) S σ0 program bl m0 := by
     obtain ⟨g1, wbl, g2, g3⟩ := h.inputs
     exact ⟨g1, wbl, g2, g3⟩
   refine Eventually.bind (cpu_prove_shared_mid (Z := callMine S m0) (Stp := Stp) (XR := pagedReprOf Block N) (XR' := pageReprOf Block N) (V := publishVocab tb off σ0 m0 m0.dmem)
@@ -114,10 +114,10 @@ theorem publish_to_execution_of {k k' : Nat} {N : Execution (EntryTypes RunTrace
       exact g3.mono fun _ hx ↦ .inl (let ⟨C, hx⟩ := hx hnew; ⟨C, P, hP, hx⟩)
 
 /-- **`publish_to_execution`, with the blocks that no call shares** kept from `cpu::prove`'s call. -/
-theorem publish_to_execution_blocks {k k' : Nat} {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
+theorem publish_to_execution_blocks [CallShape] {k k' : Nat} {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0)
-    (hsh : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
-    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) rt So x
+    (hsh : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
+    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦
@@ -127,10 +127,10 @@ theorem publish_to_execution_blocks {k k' : Nat} {Stp : MachineState → Prop} (
   publish_to_execution_of (N := fun e P ↦ e.mem.pages ≤ P) hp hpw h hsh hb hone hmc hSo hS
 
 /-- **`publish_to_execution_blocks`, with both bounds on the pages** `P` of the published run (`PagesOf`), from a contract of `execute_once` that has them (`pagedReprExact`). -/
-theorem publish_to_execution_pages {k k' : Nat} {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
+theorem publish_to_execution_pages [CallShape] {k k' : Nat} {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0)
-    (hsh : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
-    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedReprExact Block) rt So x
+    (hsh : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
+    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedReprExact Block) rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦
@@ -141,10 +141,10 @@ theorem publish_to_execution_pages {k k' : Nat} {Stp : MachineState → Prop} (h
 
 /-- **From `cpu::prove`'s call to `prove_execution`'s entry for the run `e`.** Else the run ends in `Stp`, where `execute_once`'s contract may end. The call does not return: the rate is in
 `1..=4` and `execute_once` gives no error. -/
-theorem publish_to_execution {k k' : Nat} {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
+theorem publish_to_execution [CallShape] {k k' : Nat} {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0)
-    (hsh : SharedCall shimRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
-    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) rt So x
+    (hsh : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
+    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦
