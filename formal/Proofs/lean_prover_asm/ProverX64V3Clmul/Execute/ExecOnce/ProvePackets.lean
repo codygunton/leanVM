@@ -127,7 +127,7 @@ inductive PublishedEndOf [CallShape] [Host] (W Et Ep : MachineState → Prop) {B
   | setup {σ program bl m} {y : WalkState GPow} {es : List Emit} (in_ : InExecuteOf W Block b tb cell off S Hm x σ program bl m y es st)
       (stop : SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
 
-/-- **The ends of the run where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **The ends of the run where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev PublishedEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop :=
   PublishedEndOf AtStop AtStop AtStop C₀ b tb cell off cd S Hm x Rp st

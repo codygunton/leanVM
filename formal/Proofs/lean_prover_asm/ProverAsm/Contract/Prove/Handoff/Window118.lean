@@ -299,10 +299,10 @@ def RetainedFromOf [Host] (Ep : MachineState → Prop) (Z : BitVec 64 → Prop) 
   (PacketCutsOf Ep rt S k σ tb tlsOff x pi hold a m cut ∧ Runs Host.exe ⟨m, Host.addrOf (k + 118)⟩ cut) ∧ BuildRest S σ tb tlsOff a m ∧
     ∃ M t, ReadyFrom Z σ0 m0 σ tb tlsOff M m ∧ BuildFrom Z σ0 m0 S σ tb M t a m ∧ RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m cut
 
-/-- **`RetainedFromOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`RetainedFromOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev RetainedFrom [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
     (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
-  RetainedFromOf AtStop Z σ0 m0 rt S k σ tb tlsOff x pi hold a m cut
+  RetainedFromOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) Z σ0 m0 rt S k σ tb tlsOff x pi hold a m cut
 
 /-- **`RetainedFrom` with the blocks `Bs`** at the build's start (`BlocksFrom`), for the same memory `M`. -/
 def RetainedWithOf [Host] (Ep : MachineState → Prop) (Bs : HeapBlock → Prop) (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
@@ -311,10 +311,10 @@ def RetainedWithOf [Host] (Ep : MachineState → Prop) (Bs : HeapBlock → Prop)
     ∃ M t, ReadyFrom Z σ0 m0 σ tb tlsOff M m ∧ BuildFrom Z σ0 m0 S σ tb M t a m ∧ BlocksFrom Bs m0 σ M a m ∧
       RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m cut
 
-/-- **`RetainedWithOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`RetainedWithOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev RetainedWith [Host] (Bs : HeapBlock → Prop) (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : MachineData) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat)
     (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
-  RetainedWithOf AtStop Bs Z σ0 m0 rt S k σ tb tlsOff x pi hold a m cut
+  RetainedWithOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) Bs Z σ0 m0 rt S k σ tb tlsOff x pi hold a m cut
 
 end
 
@@ -333,8 +333,8 @@ theorem pool_at_build (B : ProveLibraryDf b.rt b.S Sw So tb cell off) : PoolInit
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h⟩ := contracts_up B.contracts.1 (Nat.le_add_right b.rt.budget 8)
   exact h
 
-/-- **`prove_execution_retained`, with the blocks `Bs`** that `prove_execution`'s entry has as at `cpu::prove`'s (`RetainedWith`). The setup of `POOL` ends in `Ep` only (`hE`). -/
-theorem prove_execution_retained_blocks_ends_on [CallShape] {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+/-- **`prove_execution_retained`, with the blocks `Bs`** that `prove_execution`'s entry has as at `cpu::prove`'s (`RetainedWith`). The setup of `POOL` ends in `Ep m1` only (`hE`), `m1` the build's start at 118. -/
+theorem prove_execution_retained_blocks_ends_from [CallShape] {Bs : HeapBlock → Prop} {Ep : MachineData → MachineState → Prop} (hE : ∀ m1 d, ProverX64V3Clmul.DispKit.PoolInitIn (Ep m1) (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -343,7 +343,7 @@ theorem prove_execution_retained_blocks_ends_on [CallShape] {Bs : HeapBlock → 
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
-        (RetainedWithOf Ep Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st := by
+        fun σ' hold a m1 st' ↦ RetainedWithOf (Ep m1) Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd σ' tb off x (reg st.data .r8) hold a m1 st') st := by
   obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc, hkb⟩ := h
   obtain ⟨mx, pc⟩ := st
   obtain rfl : pc = Host.addrOf cd := hpc.trans (K.main.label (j := 0) rfl)
@@ -369,27 +369,40 @@ theorem prove_execution_retained_blocks_ends_on [CallShape] {Bs : HeapBlock → 
     ColdLibsDf.of_contracts B.contracts B.df (by omega) B.worker
   -- the image at the build's start, and the cuts for the memory of a ready state there, if there is one
   obtain ⟨cold, T, pool, wp, sc, -, hrun'⟩ := from_entry (C := C) (Q := fun σ' hold a m1 st ↦ BuildRest (execStack b + 8) σ' tb off a m1 ∧
-      (PacketCutsOf Ep b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) hold a m1 st ∧ Runs Host.exe ⟨m1, Host.addrOf (cd + 118)⟩ st) ∧
+      (PacketCutsOf (Ep m1) b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) hold a m1 st ∧ Runs Host.exe ⟨m1, Host.addrOf (cd + 118)⟩ st) ∧
       (∀ q ∈ buildFreed a m1, q ∈ ebl ++ kbl) ∧
       ((∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧
           BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1 ∧ BlocksFrom Bs m σ' M a m1) →
         ∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧
             BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1 ∧ BlocksFrom Bs m σ' M a m1 ∧
-          RetainedCutsOf Ep b.rt (execStack b + 8) cd σ' M tb off x (reg mx .r8) hold a m1 st))
+          RetainedCutsOf (Ep m1) b.rt (execStack b + 8) cd σ' M tb off x (reg mx .r8) hold a m1 st))
     K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path (by omega)
     hlib.2.2.2.2.2.2.2.2.1 (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by omega) (by omega))
     hstk hL hM hC hrun hspan (A.made.stacked hv) rfl fun σ' hold a m1 F R hpow hfr ↦ by
       by_cases hg : ∃ M t, ReadyFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m σ' tb off M m1 ∧
           BuildFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (execStack b + 8) σ' tb M t a m1 ∧ BlocksFrom Bs m σ' M a m1
       · obtain ⟨M, t, hM, hB', hBl⟩ := id hg
-        exact (reached (packets_retained_all_ends (fun _ ↦ hE) K F hB hpow R hM.ready hM.safe)).mono fun _ hx ↦ ⟨R, ⟨hx.1.packets, hx.2⟩, hfr, fun _ ↦ ⟨M, t, hM, hB', hBl, hx.1⟩⟩
-      · exact (reached (packets_run_ends (fun _ ↦ hE) K F hB hpow R)).mono fun _ hx ↦ ⟨R, hx, hfr, fun h ↦ absurd h hg⟩
+        exact (reached (packets_retained_all_ends (fun _ ↦ hE m1) K F hB hpow R hM.ready hM.safe)).mono fun _ hx ↦ ⟨R, ⟨hx.1.packets, hx.2⟩, hfr, fun _ ↦ ⟨M, t, hM, hB', hBl, hx.1⟩⟩
+      · exact (reached (packets_run_ends (fun _ ↦ hE m1) K F hB hpow R)).mono fun _ hx ↦ ⟨R, hx, hfr, fun h ↦ absurd h hg⟩
   refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun'.mono fun st hx ↦ ?_⟩
   cases hx with
   | build d m1 σ' a runs at_ entry cut =>
     exact .build d m1 σ' a runs at_ entry ⟨cut.2.1, cut.1, cut.2.2.2 (he'.build118 A.shared.image A.shared.writes at_ cut.1.image cut.2.2.1 hkb)⟩
   | front err => exact .front err
   | layout d runs h69 stop => exact .layout d runs h69 stop
+
+/-- **`prove_execution_retained`, with the blocks `Bs`** that `prove_execution`'s entry has as at `cpu::prove`'s (`RetainedWith`). The setup of `POOL` ends in `Ep` only (`hE`). -/
+theorem prove_execution_retained_blocks_ends_on [CallShape] {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
+    (hb : TablesBuilt st.data.dmem) :
+    ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+        (RetainedWithOf Ep Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st :=
+  prove_execution_retained_blocks_ends_from (Ep := fun _ ↦ Ep) (fun _ ↦ hE) K L E B hv hX A h hb
 
 /-- **`prove_execution_retained_blocks_ends_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_retained_blocks_ends {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
@@ -415,7 +428,7 @@ theorem prove_execution_retained_blocks_on [CallShape] {Bs : HeapBlock → Prop}
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (RetainedWith Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st :=
-  prove_execution_retained_blocks_ends_on (fun _ ↦ ((B.df.up (Nat.le_add_right _ 8)).pool.hole _).from) K L E B hv hX A h hb
+  prove_execution_retained_blocks_ends_from (Ep := fun m1 ↦ ProverX64V3Clmul.DispKit.PoolStopFrom tb off ⟨m1, Host.addrOf (cd + 118)⟩) (fun _ _ ↦ ((B.df.up (Nat.le_add_right _ 8)).pool.hole _).from) K L E B hv hX A h hb
 
 /-- **`prove_execution_retained_blocks_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_retained_blocks {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
@@ -475,8 +488,15 @@ theorem prove_execution_retained_on [CallShape] (K : RunCode cd) (L : BuildRunLi
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
-        (RetainedFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st :=
-  prove_execution_retained_ends_on (fun _ ↦ ((B.df.up (Nat.le_add_right _ 8)).pool.hole _).from) K L E B hv hX A h hb
+        (RetainedFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st := by
+  obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun⟩ := prove_execution_retained_blocks_on K L E B hv hX A h.none hb
+  refine ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun.mono fun st hx ↦ ?_⟩
+  cases hx with
+  | build d m1 σ' a runs at_ entry cut =>
+    obtain ⟨h1, h2, M, t, h3, h4, -, h5⟩ := cut
+    exact .build d m1 σ' a runs at_ entry ⟨h1, h2, M, t, h3, h4, h5⟩
+  | front err => exact .front err
+  | layout d runs h69 stop => exact .layout d runs h69 stop
 
 /-- **`prove_execution_retained_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_retained (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)

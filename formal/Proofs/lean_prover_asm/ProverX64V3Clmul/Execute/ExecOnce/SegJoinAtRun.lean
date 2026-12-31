@@ -63,7 +63,7 @@ def PoolStopOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (tb : BitVec 6
   ∃ Si, rt.budget ≤ Si ∧ PoolInitSpec rt Si tb off ∧ ∃ σ T, EndsIn Ep (Kraken.label! poolInitLabel) (PoolInitPre rt Si σ T tb off)
     (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt Si off σ T m m' σ' p wp) ∧ m'.df = false) s0 st
 
-/-- **`PoolStopOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`PoolStopOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev PoolStopIn [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
   PoolStopOf AtStop rt tb off s0 st
 
@@ -103,7 +103,7 @@ inductive SegJoinEndOf [CallShape] [Host] (Et Ep : MachineState → Prop) {Block
   | startup (stop : AllocAbort st)
       (early : RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
 
-/-- **`SegJoinEndOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`SegJoinEndOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev SegJoinEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop :=
   SegJoinEndOf AtStop AtStop C₀ b tb off S k ks ke Hm x st

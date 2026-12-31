@@ -70,9 +70,9 @@ abbrev ColdEndStop [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat)
 def ColdTiedOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
   ColdEndStopOf Ep rt Si tb off s e ∨ ¬ Runs Host.exe s e
 
-/-- **`ColdTiedOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`ColdTiedOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev ColdTied [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
-  ColdTiedOf AtStop rt Si tb off s e
+  ColdTiedOf (PoolStopFrom tb off s) rt Si tb off s e
 
 /-- **The data of the build's run from `m` with no pool**, `n` threads detected, with the hole owned; its setup of `POOL` ends in `Ep`. -/
 def coldCxOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S Si off n cd : Nat) (σ : RtState) (tb pool wp : BitVec 64) (line : BitVec 64 × Nat)
@@ -100,7 +100,7 @@ def coldCxOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S Si off n cd :
 abbrev coldCx [Host] (rt : Runtime) (S Si off n cd : Nat) (σ : RtState) (tb pool wp : BitVec 64) (line : BitVec 64 × Nat)
     (prog : LeanIsaProgram)
     {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (a : BuildArgs) (m : MachineData) : Cx :=
-  coldCxOf AtStop rt S Si off n cd σ tb pool wp line prog img steps a m
+  coldCxOf (PoolStopFrom tb off ⟨m, Host.addrOf (cd + 118)⟩) rt S Si off n cd σ tb pool wp line prog img steps a m
 
 /-- **The library, the pool's setup and its drain**, with the stacks: the library `Sr`, a claim `Sd` with `S2` for its
 calls, the setup `Si`,

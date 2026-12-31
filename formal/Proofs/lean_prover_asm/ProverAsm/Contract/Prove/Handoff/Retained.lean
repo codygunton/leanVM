@@ -587,10 +587,10 @@ def RetainedCutsOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat
       Eventually (step1 Host.exe) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨
         (stop.pc = Host.addrOf (k + 2656) ∧ RetainedCut rt S k σ M tb tlsOff x pi hold a m cut.data stop)) joined)) cut)
 
-/-- **`RetainedCutsOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`RetainedCutsOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev RetainedCuts [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
-  RetainedCutsOf AtStop rt S k σ M tb tlsOff x pi hold a m cut
+  RetainedCutsOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) rt S k σ M tb tlsOff x pi hold a m cut
 
 end
 

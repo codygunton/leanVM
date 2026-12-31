@@ -20,20 +20,10 @@ two setups' (`TOPOLOGY`, `POOL`) and `drain`'s. Here `Once::call`'s comes from t
   - `cores`: the contract of `perf_cores`, the one function of `TOPOLOGY`'s setup that is not proved;
   - `threads`: the C library's functions for threads, and a worker's start (`SpawnExternal`). Also that
     `RUST_MIN_STACK` is not set, and that a new thread's stack has room for std's default of 2 MiB (`StackLeft`);
-  - `refused`: after a refusal of the library the pinned code of `POOL`'s setup reaches a stop entry. Its first part is no refusal of the library (`IdExhaustedStops`): when
-    std's thread ids are used up, the pinned code that reports it reaches a stop entry;
-  - `topologyAt`: `TOPOLOGY` is not at the address 0; and five bounds on the stacks (`room…`).
+  - `topologyAt`, `poolAt`: `TOPOLOGY` and `POOL` are not at the address 0; and five bounds on the stacks (`room…`).
 
-**What stays assumed.** `perf_cores`, a worker's start and the code after a refusal are pinned code with no proof here. `drain`'s contract
-speaks of several threads and is trusted (`TCB-runtime.md`).
-
-**`threads` also speaks of code after a refusal.** Its `WorkerStartSpec` has the ends `AtStop`: a worker's start whose pthread key is refused goes on to a stop entry. The two
-functions where such a start ends (`StartRefused`) are no stop entries, so a proof of `WorkerStartSpec StartRefused` does not give it.
-
-**What `refused` and `PoolInitSpec` need of the runtime `rt`, by reading.** After a refused thread the code prints to `stderr`
-(`std::io::stdio::__eprint`) before it aborts, and for that it takes std's lock of `stderr`. No clause names the lock's word. The runtime's invariant (`rt.Inv`)
-can say that it is free, if the runtime owns the lock's bytes. For a runtime that does not say it, a state where the lock is taken is allowed, and there one thread alone waits for ever.
-No theorem here chooses such a runtime, or says that the parts can hold for a real library.
+**What stays assumed.** `perf_cores` and a worker's start are pinned code with no proof here. `drain`'s contract
+speaks of several threads and is trusted (`TCB-runtime.md`). A refusal of the library is a named end of `POOL`'s setup (`PoolInitEnd`), so nothing is asked of the code after it.
 -/
 
 namespace ProverAsm.Contract.Prove.PlacedCode
@@ -61,12 +51,11 @@ structure RuntimeParts [Host] (rt : Runtime) (Sl Sc Sp Sw lib : Nat) (tb : BitVe
   library : LibraryAt rt Sl tb
   cores : PerfCoresIn AtStop rt Sp tb
   drain : ∀ S', rt.budget ≤ S' → S' ≤ Sw → DrainSpec rt S' (tb + addrOf workerIdDtpoffLabel) off
-  threads : SpawnExternal rt Sc Sl off A K Sw lib AtStop
-  refused : IdExhaustedStops AtStop ∧ ∀ k, Placed ProverX64V3Clmul.Pool.ParallelPoolClosure02.code k → ∀ σ c P T m p wp,
-    ClosurePre rt Sc σ c P T m → SpawnReady Sc σ c P tb m →
-      RefusedTwice k rt Sc σ c P tb off T m p wp A AtStop ∧ CreateFails k rt Sc σ c P tb off T m p wp A AtStop
+  threads : SpawnExternal rt Sc Sl off A K Sw lib StartRefused
   /-- The linker does not place `TOPOLOGY` at the address `0`, which the setup's code takes for "taken". -/
   topologyAt : addrOf topologyLabel ≠ 0
+  /-- Nor `POOL`: there the setup's closure panics. -/
+  poolAt : addrOf poolLabel ≠ 0
   roomLibrary : Sl + 400 ≤ Sc
   roomSetup : 416 ≤ Sc
   roomPool : Sc + 896 ≤ rt.budget
@@ -136,9 +125,9 @@ theorem topologyInit_of_cores (h : ListPlaced) (hC : PerfCoresIn AtStop rt Sp tb
 /-- **The runtime's contracts from the placed code and `RuntimeParts`.** -/
 theorem RuntimeParts.contracts (P : RuntimeParts rt Sl Sc Sp Sw lib tb off A K) (h : ListPlaced) :
     RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off := by
-  obtain ⟨k, hk, hp⟩ := setupPlaced_of_list h
+  obtain ⟨k, hk, -⟩ := setupPlaced_of_list h
   exact runtimeContracts_of_library hk P.library P.roomLibrary P.roomSetup P.roomPool P.fits rfl
-    (topologyInit_of_cores h P.cores P.topologyAt P.roomCores) P.drain P.roomWorker P.threads ⟨P.refused.1, P.refused.2 k hp⟩
+    (topologyInit_of_cores h P.cores P.topologyAt P.roomCores) P.drain P.roomWorker P.poolAt P.threads
 
 end
 

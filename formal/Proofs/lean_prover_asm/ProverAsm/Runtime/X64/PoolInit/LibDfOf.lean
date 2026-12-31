@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.X64.PoolInit.Library
 public import ProverAsm.Runtime.X64.Topology.Top.Init
 public import ProverX64V3Clmul.Runtime.DispKit.LibDf
+import ProverAsm.Runtime.X64.PoolInit.SpecOf
 import ProverAsm.Runtime.X64.OnceCall
 import ProverAsm.Heavy
 

@@ -46,9 +46,9 @@ def FillsInOrderOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S Si k : 
       (fun t s r ↦ ColdDone rt' (S - 8) Si (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a t n s r ∨ WarmDone rt' (S - 8) (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a t s r)
       Stp 6 0 D)
 
-/-- **`FillsInOrderOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`FillsInOrderOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev FillsInOrder [Host] (rt : Runtime) (S Si k : Nat) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
-  FillsInOrderOf AtStop rt S Si k tb tlsOff a m L D
+  FillsInOrderOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) rt S Si k tb tlsOff a m L D
 
 end
 

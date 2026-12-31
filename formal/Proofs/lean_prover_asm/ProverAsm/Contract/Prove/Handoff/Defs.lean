@@ -198,9 +198,9 @@ def BuildStopOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (k : Nat) (tb
     (PoolUninit entry.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T entry.dmem) ∧
       ∃ Si, PoolInitSpec rt Si tb tlsOff ∧ PoolStopInOf Ep (ProverX64V3Clmul.Runtime.holeRt rt entry.dmem) Si tb tlsOff ⟨entry, Host.addrOf (k + 118)⟩ st)
 
-/-- **`BuildStopOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`BuildStopOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev BuildStop [Host] (rt : Runtime) (k : Nat) (tb : BitVec 64) (tlsOff : Nat) (entry : MachineData) (st : MachineState) : Prop :=
-  BuildStopOf AtStop rt k tb tlsOff entry st
+  BuildStopOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨entry, Host.addrOf (k + 118)⟩) rt k tb tlsOff entry st
 
 /-- **`TABLES` is built**: its header and its buffers, with the `Once` complete. -/
 def ProgramPowersAt [Kraken.Labels] (σ : RtState) (d : DataMem) : Prop :=
@@ -286,10 +286,10 @@ abbrev PacketCutsOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Na
       Eventually (step1 Host.exe) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨
         (stop.pc = Host.addrOf (k + 2656) ∧ EndCut rt S k tb tlsOff x pi hold a m cut.data stop)) joined)) cut)
 
-/-- **`PacketCutsOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`PacketCutsOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev PacketCuts [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (cut : MachineState) : Prop :=
-  PacketCutsOf AtStop rt S k σ tb tlsOff x pi hold a m cut
+  PacketCutsOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) rt S k σ tb tlsOff x pi hold a m cut
 
 end
 

@@ -2,8 +2,10 @@ module
 
 public import ProverAsm.Runtime.X64.PoolInit.TurnPool
 public import ProverX64V3Clmul.Runtime.DispKit.InitInvDef
+public import Bridge.ProverX64V3Clmul.Code.Isa.OnceCall
 import ProverAsm.Runtime.X64.PoolInit.Named
 import ProverX64V3Clmul.Runtime.SetupStopIn
+import ProverAsm.Runtime.X64.OnceCall
 import ProverAsm.Heavy
 
 /-!

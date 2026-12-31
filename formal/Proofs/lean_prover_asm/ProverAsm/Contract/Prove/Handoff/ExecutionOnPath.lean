@@ -70,10 +70,10 @@ def CutsOnOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ 
       ∃ e, D ++ [w] ++ [j] ++ [e] <+ L ∧ (BuildStopOf Ep rt k tb tlsOff m e ∨ (e.pc = Host.addrOf (k + 2656) ∧ RetainedCut rt S k σ M tb tlsOff x pi hold a m w.data e) ∧
         ∃ f, D ++ [w] ++ [j] ++ [e] ++ [f] <+ L ∧ (AllocationStop f ∨ DropDone rt S k σ M tb tlsOff x pi hold a m w.data e f))))
 
-/-- **`CutsOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`CutsOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev CutsOn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
-  CutsOnOf AtStop rt S k σ M tb tlsOff x pi hold a m L D
+  CutsOnOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) rt S k σ M tb tlsOff x pi hold a m L D
 
 /-- **The pool after the build** at a state after 118: `ProgressRun` with this state in the place of the run to it. -/
 def PoolOnOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
@@ -82,9 +82,9 @@ def PoolOnOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (σ 
         PoolPlacementAt σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc m.dmem ∧ ProgressCut rt k σ T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m p) ∨
       (PoolUninit m.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T m.dmem) ∧ PoolCutOf Ep rt k tb tlsOff m p))
 
-/-- **`PoolOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`PoolOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev PoolOn [Host] (rt : Runtime) (S k : Nat) (σ : RtState) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
-  PoolOnOf AtStop rt S k σ tb tlsOff a m L D
+  PoolOnOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) rt S k σ tb tlsOff a m L D
 
 /-- **The build from its start `m` at 118, on the path `L`**: its cuts, the six fills in their order with a pool's setup on a stack `Si`, and the pool after it. All three start at the same
 state, and are on the same path. This does not say where a fill is against the cuts. -/
@@ -94,10 +94,10 @@ structure BuildOnOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S Si k :
   fills : FillsInOrderOf Ep rt S Si k tb tlsOff a m L D
   pool : PoolOnOf Ep rt S k σ tb tlsOff a m L D
 
-/-- **`BuildOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`BuildOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev BuildOn [Host] (rt : Runtime) (S Si k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
-  BuildOnOf AtStop rt S Si k σ M tb tlsOff x pi hold a m L D
+  BuildOnOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨m, Host.addrOf (k + 118)⟩) rt S Si k σ M tb tlsOff x pi hold a m L D
 
 /-- **`prove_execution` from its entry `mx` on the path `L`**, after the states `D`, `mx`'s the last. First the state at 69, or the return of a run with unconstrained reads (`FrontErr`).
 Then the build's start at 118, with its facts, the ready state with the memory `M` that the process keeps (`ReadyFrom`, `BuildFrom`), the blocks `Bs` as at `cpu::prove`'s
@@ -116,12 +116,12 @@ def ExecutionOnOf [Host] (Ep : MachineState → Prop) {Block : Type} (Bs : HeapB
           ∃ M t, ReadyFrom Z σ0 m0 σ1 tb tlsOff M m1 ∧ BuildFrom Z σ0 m0 (S + 8) σ1 tb M t a m1 ∧ BlocksFrom Bs m0 σ1 M a m1 ∧
             BuildOnOf Ep rt (S + 8) Si k σ1 M tb tlsOff x (reg mx .r8) (bl ++ gPowBlocks m1.dmem) a m1 L (D ++ [s] ++ [s'])))
 
-/-- **`ExecutionOnOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`ExecutionOnOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev ExecutionOn [Host] {Block : Type} (Bs : HeapBlock → Prop) (cold : Option Nat) (C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)) (Z : BitVec 64 → Prop) (σ0 : RtState)
     (m0 : MachineData) (rt : Runtime) (S Si k : Nat) (σ : RtState) (T : Nat) (pool wp cell tb : BitVec 64) (sc : Scratches) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (program : ProverAsm.Model.Shim.Program) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks)
     (bl ebl kbl : List HeapBlock) (ρ : Nat) {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (mx : MachineData) (L D : List MachineState) : Prop :=
-  ExecutionOnOf AtStop Bs cold C Z σ0 m0 rt S Si k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx L D
+  ExecutionOnOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb tlsOff ⟨mx, Host.addrOf k⟩) Bs cold C Z σ0 m0 rt S Si k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx L D
 
 end
 
