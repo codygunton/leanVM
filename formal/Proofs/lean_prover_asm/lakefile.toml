@@ -199,6 +199,12 @@ name = "check-transcript-kat"
 root = "CheckTranscriptKat"
 srcDir = "cli"
 
+# The real-run check of the pinned prover's records (`ProverX64V3Clmul/Runtime/RealRun`, `scripts/realrun/FORMAT.md`).
+[[lean_exe]]
+name = "realrun"
+root = "RealRun"
+srcDir = "cli"
+
 # Non-vacuity witnesses of the statements, a default target: the hypotheses of each entry point hold together.
 [[lean_lib]]
 name = "ProverAsmWitness"
