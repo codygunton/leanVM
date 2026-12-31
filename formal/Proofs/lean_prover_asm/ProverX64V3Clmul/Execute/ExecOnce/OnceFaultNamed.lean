@@ -47,7 +47,7 @@ section
 variable [Host] {rt : Runtime} {tb : BitVec 64} {off S Sl Sw Sc ks T : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program} {σ2 : RtState} {m2 : MachineData} {Z G : BitVec 64 → Prop}
 
 /-- **`segments::run`'s contract at one call of `execute_once` at `mo`, for a run that fails, with the names of the call**: its runtime, its blocks, its kit, its environment and its pool. The premises are the same. -/
-theorem seg_call_fault_named {Stp : MachineState → Prop} {Way : SegRun.Top.Ctx → (MachineState → Prop) → MachineState → Prop}
+theorem seg_call_fault_named [ProverAsm.Model.End.Repr.CallShape] {Stp : MachineState → Prop} {Way : SegRun.Top.Ctx → (MachineState → Prop) → MachineState → Prop}
     (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
     (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) {W2 : BitVec 64 → Prop} {σ3 : RtState} {m3 : MachineData} (loaded : ExecLoaded W2 σ3 m3 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
@@ -129,13 +129,13 @@ variable [Host] {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineD
   {t : Option Hints.GPowHdr} {st : MachineState} {wb : List Region}
 
 /-- **From the call of `segments::run` to `execute_once`'s return**, for a run that fails, on the way that the call's contract says (`hseg`): `back_seg_way_from` for the error. The contract also gets the runtime and the shared reads there. -/
-theorem back_seg_fault_named {ι : Type} {Way : ι → (MachineState → Prop) → MachineState → Prop}
+theorem back_seg_fault_named [ProverAsm.Model.End.Repr.CallShape] {ι : Type} {Way : ι → (MachineState → Prop) → MachineState → Prop}
     (hbind : ∀ {c : ι} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
     {Block : Type} {tp : Bool} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
-    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)
+    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 ProverAsm.Model.End.Repr.callRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws ProverAsm.Model.End.Repr.callRepr) (hC : LabsRo Z σ0 m0)
     (hf : FaultRun x program m1 e) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q) (hT : tp = true → TopologyAt T w)
-    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl true
+    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 ProverAsm.Model.End.Repr.callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl true
       { m with dmem := w })
     (hlv : EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hlb : EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
@@ -159,7 +159,7 @@ theorem back_seg_fault_named {ι : Type} {Way : ι → (MachineState → Prop) �
         m st'.data) st := by
   obtain ⟨d0, pb, bl1, hd0, hpb, ⟨hk, hvk, g, P, st0, B0, F, rest, n1, n2, n3, hA, hm, hd, hrt, hb, rfl, hB, hN, hrest⟩, ⟨hpc, hret⟩, hpre, hsh⟩ := hc
   obtain ⟨hs2, hm2, hb0⟩ := back_facts h.base hout htop h2
-  have he := (entry_of_shared h2 hsp hv hO hP shimRepr_name).1
+  have he := (entry_of_shared h2 hsp hv hO hP ProverAsm.Model.End.Repr.callRepr_name).1
   have hbuf := hb0 hk 0 hvk
   rw [hbuf] at hb hpre hsh hpb
   -- the shared memory at the call
@@ -206,7 +206,7 @@ section
 variable [Host] {rt : Runtime}
 
 /-- **`once_way` for a run that fails**: from the call at `m`, a stop, or the call `c` of `segments::run` at the program's seed, with all that the call has there (`SeedCallIn`), and from it on the way `Way` to the return with the error or with `None`. `hb`: `TABLES` are built at `cpu::prove`'s call. For `tp = true` the call comes with `TOPOLOGY` set, so no stop of its setup is asked. After the error `TOPOLOGY` is set for each `tp`. -/
-theorem once_fault_named {tp : Bool} {Stp Cs : MachineState → Prop} {Way : SegRun.Top.Ctx → (MachineState → Prop) → MachineState → Prop}
+theorem once_fault_named [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {Stp Cs : MachineState → Prop} {Way : SegRun.Top.Ctx → (MachineState → Prop) → MachineState → Prop}
     (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
     {Block : Type} {tb : BitVec 64} {off S S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {e' : ExecError}
@@ -225,7 +225,7 @@ theorem once_fault_named {tp : Bool} {Stp Cs : MachineState → Prop} {Way : Seg
       Way e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧ SegRunPostShared e.K ((readyVocab (e.σ0.tls 0) (e.σ0.tls 0 + addrOf workerIdDtpoffLabel) off σs ms).tabled w).whole e.rt e.S
         e.σ0 H e.plan e.prog e.threads e.x0 e.es0 e.bl0 e.m0 r.data ∧ LanesOnErr r.data.dmem (reg e.m0 .rdi) (reg e.m0 .r8)) ⟨e.m0, Host.addrOf e.k⟩)
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
-    (h' : ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
+    (h' : ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 ProverAsm.Model.End.Repr.callRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl true m) :
     Eventually (step1 Host.exe) (fun q ↦ Stp q ∨ ∃ c, SeedCallIn (rt.withBudget Sl) tb off S k ks x program σ H m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
       Way c (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
@@ -247,7 +247,7 @@ theorem once_fault_named {tp : Bool} {Stp Cs : MachineState → Prop} {Way : Seg
   have hroom : (rt.withBudget Sl).budget + onceCallRoom ≤ S + segRunFrame := by omega
   have roomS : Sl ≤ Sl ∧ Sl + 8 ≤ S + segRunFrame := by omega
   have roomD : Sc + SegRun.workerFrame + drainFrame ≤ S + segRunFrame := by omega
-  have hP := ProverAsm.Model.End.Repr.shimRepr_laws
+  have hP := ProverAsm.Model.End.Repr.callRepr_laws
   obtain ⟨hI, hX⟩ := call_image hs hl h
   -- a live block has no byte of the call's stack and of the lanes' `Vec`
   have live : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m (S + segRunFrame + frameSize) q ∨ InRange (reg m .r9) 24 q) := fun b hb q hq hx ↦
@@ -268,7 +268,7 @@ theorem once_fault_named {tp : Bool} {Stp Cs : MachineState → Prop} {Way : Seg
   have hk : Kraken.label! executeOnceLabel = Host.addrOf k := hpl.label (j := 0) rfl
   have seed := seed_run_at hpl h hsp hv hl.once hl.loop hl.seg hP hlive hvec hwl hws hf.frame hnm ⟨fun st h ↦ hcs st (hca st h), fun hu hc ↦ hset.topo (Bool.eq_false_iff.2 fun e ↦ (ExecVocab.topoIf_set h'.shared.1 e).elim fun _ ht ↦ not_topoCold ht hc) hu, hset.pool⟩ hcs hst
     ⟨s1, s2, s3, s4, s5, roomS, roomS, topo, pool, ⟨hdk.withBudget.topology, hdk.withBudget.pool⟩, roomD, by omega, hR.2.1 (Sc + SegRun.workerFrame) (by omega) h2, lone, once_claim hcode (by omega) hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
-    (once_lib hcode lone hdk.bcmp hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once ProverAsm.Model.End.Repr.shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed loaded.key) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩)))
+    (once_lib hcode lone hdk.bcmp hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once ProverAsm.Model.End.Repr.callRepr_laws ProverAsm.Model.End.Repr.callRepr_name).1 h2 hs.image hl.fixed loaded.key) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩)))
   rw [← hk] at seed
   refine (ProverX64V3Clmul.DispKit.eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) seed).mono fun st ⟨hst, hrun⟩ ↦ ?_
   rcases hst with hst | ⟨w, T, r, t, Hq, hout, hT, b1, hbk, h2', hlv, hlb, hc⟩

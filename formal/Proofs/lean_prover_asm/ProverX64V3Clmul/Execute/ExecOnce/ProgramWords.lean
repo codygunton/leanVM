@@ -11,9 +11,15 @@ import ProverAsm.Heavy
 
 For the serial run `y`, `es` that is given (`Completed`), one execution `r` from `cpu::prove`'s entry:
 
-- `AfterPublished`: after 23, where each read was written: 69 with the words (`LayoutWords`), then 118 with the words (`BuildWords`), 112 with the range error, or a failed allocation in the call of `layout_of`; or a listed stop;
+- `AfterPublished`: after 23, where each read was written: 69 with the words (`LayoutWords`), then 118 with the words (`BuildWordsOn`, the frozen `BuildWords` for the program in the layout of `[CallShape]`), 112 with the range error, or a failed allocation in the call of `layout_of`; or a listed stop;
 - **`PublishedCall`**: 23 with the words (`PublishedWords`) and `AfterPublished`; or a listed stop on the way to 23 (`Before23`). Each listed stop is the first one from the call on;
-- **`CallWords.published`**: `CallWords`, the record of the call on every path, gives it for the run that is given; **`publishedCall_of_ends`**: so `CallEndsTo69` gives it; **`program_words`**: for a Rust caller's call.
+- **`CallWords.published`**: `CallWords`, the record of the call on every path, gives it for the run that is given; **`publishedCall_of_ends`**: so `CallEndsTo69` gives it; **`program_words_on`**: for a Rust caller's call, with the program in the layout `shape`; **`program_words`**: its case `shimShape`.
+
+**The layout parameter** (P.08, `DECIDE.md` question 3). `shape : CallShape` is the memory layout of the caller's `Program` at `cpu::prove`'s entry: how its 216 bytes and its heap blocks hold the
+instructions, hints, function ranges and source lines, with the laws the proofs read by. The conclusion names it at 118 (`BuildWordsOn`), so each layout is its own case; for the C entry's layout
+`shimShape` the words are the frozen `BuildWords` word for word (`buildWordsOn_shim`, `rfl`), and `program_words`, `program_words_at`, `program_words_exact` follow from their `_on` forms. The parameter adds
+no trust: no contract and no trusted file changes, and each layout needs its own premise `ProgramCall shape`. It does not say that the released binary's `Program` has any layout, or that the release runs
+the pinned code.
 
 The run, its lanes, their blocks and the page count `P` are the same at 23, 69 and 118.
 
@@ -26,7 +32,7 @@ The run, its lanes, their blocks and the page count `P` are the same at 23, 69 a
 - the text says that 23, 69, 118 and 112 are the first arrivals at their exits (`Before`). Here only their order on `r`, and no listed stop before them. The text speaks of a run by `Eventually`, this file of each execution `r`; that step is not in this file;
 - with the ends `TopoOwn`, `PoolOwn` a listed stop can be the entry of a setup that does not return. That state is no `ColdStop`; for ends that are stop entries it is one;
 - the stack for `layout_of` is `T - 3968` for the call's stack `T`. `program_words_at` (`ProgramWordsAt.lean`) has each smaller `Sl`, if the library's bounds hold at `Sl + 3968`;
-- the call has the C entry's layout of a `Program` (`shimRepr`), which the production caller does not have, and `DfKept` is a premise (in `ProveLibrary`), which is false for a process with this machine's C library.
+- `DfKept` is a premise (in `ProveLibrary`), which is false for a process with this machine's C library.
 
 **Not here, but in `program_ends`:** the returns with 17, 18 or a fault; and at 118 the build's precondition (`known`, `ready`), which a caller that goes on needs.
 -/
@@ -45,17 +51,17 @@ open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove
 open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.DispKit (InCall NoneYet OrOff SetupsEnd Trace stopLabels)
-open ProverX64V3Clmul.Wave0 (Completed publishedRun PublishedWords LayoutWords BuildWords)
+open ProverX64V3Clmul.Wave0 (Completed publishedRun PublishedWords LayoutWords BuildWords BuildWordsOn)
 
 @[expose] public section
 
 /-- **After 23 at the place `p`**, for a run where each read was written, with `P` pages (a count that `N` allows), in the blocks `ebl`, `kbl`. `Ly d₀ d z`: a stop at `z` in the call of `layout_of` that `r` makes from the state `d₀` at its place `d`. -/
-inductive AfterPublished [Host] (N : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Unit) → Nat → Prop) (r : Nat → MachineState) (Et Ep : MachineState → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program)
+inductive AfterPublished [ProverAsm.Model.End.Repr.CallShape] [Host] (N : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Unit) → Nat → Prop) (r : Nat → MachineState) (Et Ep : MachineState → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (m : MachineData) (c : Nat) (H0 : BitVec 64 → Prop) (tp : Bool) (y : WalkState GPow) (es : List Emit) (p P : Nat) (ebl kbl : List HeapBlock) : Prop
   /-- 69 at `d`, then at `z` the build's start (118), the range error (112), or a stop in the call of `layout_of`. -/
   | layout {d z : Nat} {σL : RtState} (order : p ≤ d ∧ d ≤ z) (clean : CleanTo r Et Ep b tb off c z)
       (words : LayoutWords ke (execStack b) b.rt σ x program m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL (r d))
-      (next : BuildWords ke (execStack b) b.rt σ tb off x program bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL (r d) (r z) ∨
+      (next : BuildWordsOn ke (execStack b) b.rt σ tb off x program bl m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL (r d) (r z) ∨
         ((r z).pc = Host.addrOf (ke + 112) ∧ LayoutOfFragErr b.rt (execStack b + 8) σL proveLayoutOfLoc (r d).data (r z).data) ∨ Ly (r d).data d z) : AfterPublished N r Et Ep Ly kp ke b tb off x σ program bl m c H0 tp y es p P ebl kbl
   /-- **69 at `d`, and the first listed stop at `n`.** No result of the call (118, or a return with an error: `ResultAt`) is at or before the stop. If the stop is before 69, it is at a state inside the call of `memcpy`, which returns (`inCopy`). `LabelsAlone stopLabels`: no other label of the loaded program is at a stop entry. -/
   | stopped {n d : Nat} {σL : RtState} (order : p ≤ n ∧ p ≤ d) (words : LayoutWords ke (execStack b) b.rt σ x program m (withPages (publishedRun program y es) P) ⟨y.2.2.toList⟩ ebl kbl σL (r d))
@@ -63,7 +69,7 @@ inductive AfterPublished [Host] (N : ProverAsm.Model.Orch.Execution (ProverAsm.M
       (before : NoneYet (ResultAt r Unit N kp ke b tb off H0 x σ program bl m c tp) n) : AfterPublished N r Et Ep Ly kp ke b tb off x σ program bl m c H0 tp y es p P ebl kbl
 
 /-- **The publication of the serial run `y`, `es` in the call of `cpu::prove` at the place `c` of `r`** (see the module's docstring). -/
-inductive PublishedCall [Host] (N : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Unit) → Nat → Prop) (r : Nat → MachineState) (Et Ep : MachineState → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program)
+inductive PublishedCall [ProverAsm.Model.End.Repr.CallShape] [Host] (N : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Unit) → Nat → Prop) (r : Nat → MachineState) (Et Ep : MachineState → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (m : MachineData) (c : Nat) (H0 : BitVec 64 → Prop) (tp : Bool) (y : WalkState GPow) (es : List Emit) : Prop
   /-- 23 at `p`. -/
   | published {p P : Nat} {ebl kbl : List HeapBlock} (order : c ≤ p) (clean : CleanTo r Et Ep b tb off c p) (pages : N (publishedRun program y es) P)
@@ -90,7 +96,7 @@ theorem serial_unique {y y' : WalkState GPow} {es es' : List Emit} {m1 m2 : Prov
 theorem CleanTo.upto {b : ProverX64V3Clmul.Shim.Ctx} {c n n' : Nat} (h : CleanTo r Et Ep b tb off c n) (hn : n' ≤ n) : CleanTo r Et Ep b tb off c n' := fun j h1 h2 ↦ h j h1 (Nat.lt_of_lt_of_le h2 hn)
 
 /-- **The publication of the given run from `CallWords`.** The run of the call is the given one, as a serial run is unique. A listed stop before 69 is in the call of `memcpy` (`listed_in_memcpy`). -/
-theorem CallWords.published {N : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Unit) → Nat → Prop} (hl : ListPlaced) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke)
+theorem CallWords.published [ProverAsm.Model.End.Repr.CallShape] {N : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Unit) → Nat → Prop} (hl : ListPlaced) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke)
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : SetupKind (Kraken.label! poolInitLabel) Ep) {b : ProverX64V3Clmul.Shim.Ctx} {Ly : MachineData → Nat → Nat → Prop} {H0 : BitVec 64 → Prop} {X : Nat → Nat → Prop} {Y : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop} {c : Nat} {tp : Bool}
     {y : WalkState GPow} {es : List Emit} (hcomp : Completed x program y es) (h : CallWords r N Et Ep Ef Ly kp ke b tb off H0 X Y x σ program bl m c tp) : PublishedCall N r Et Ep Ly kp ke b tb off x σ program bl m c H0 tp y es := by
   obtain ⟨m1, hser⟩ := hcomp.serial
@@ -123,13 +129,38 @@ theorem CallWords.published {N : ProverAsm.Model.Orch.Execution (ProverAsm.Model
   | faultStop _ run => exact (serial_not_fails hser run).elim
 
 /-- **The words of P.08 from the ends of the call**, for the serial run that is given. -/
-theorem publishedCall_of_ends {N : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Unit)} {P : Nat}, N e P → e.mem.pages ≤ P) (hl : ListPlaced) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke)
+theorem publishedCall_of_ends [ProverAsm.Model.End.Repr.CallShape] {N : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Unit) → Nat → Prop} (hNp : ∀ {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Unit)} {P : Nat}, N e P → e.mem.pages ≤ P) (hl : ListPlaced) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke)
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : SetupKind (Kraken.label! poolInitLabel) Ep) {b : ProverX64V3Clmul.Shim.Ctx} {Ly : MachineData → Nat → Nat → Prop} {H0 : BitVec 64 → Prop} {X : Nat → Nat → Prop} {Y : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop} {c Sp : Nat} {tp : Bool}
-    {y : WalkState GPow} {es : List Emit} (hv : ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hpre : ProverX64V3Clmul.Shim.CpuProvePreGot shimRepr b.rt Sp σ x program bl x.rho m) (hcomp : Completed x program y es)
+    {y : WalkState GPow} {es : List Emit} (hv : ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hpre : ProverX64V3Clmul.Shim.CpuProvePreGot ProverAsm.Model.End.Repr.callRepr b.rt Sp σ x program bl x.rho m) (hcomp : Completed x program y es)
     (h : CallEndsTo69 r Unit N Et Ep Ef Ly kp ke b tb off H0 X Y x σ program bl m c tp) : PublishedCall N r Et Ep Ly kp ke b tb off x σ program bl m c H0 tp y es :=
   (callWords_of_ends hNp hv hsp hpre h).published hl hkp hke ht hp hcomp
 
-/-- **P.08 for one given execution of a Rust caller's call of `cpu::prove`**, for a program that halts (`hcomp`). `T`: the stack below the call. The premises are those of `program_ends`, `hcomp`, and the kind of the setups' ends (`ht`, `hp`). -/
+/-- **P.08 for one given execution of a Rust caller's call of `cpu::prove`**, for a program that halts (`hcomp`). `T`: the stack below the call. The premises are those of `program_ends`, `hcomp`, and the kind of the setups' ends (`ht`, `hp`).  For the program in the layout `shape`. -/
+theorem program_words_on [shape : ProverAsm.Model.End.Repr.CallShape] {y : WalkState GPow} {es : List Emit}
+    -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
+    (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
+    -- The placed code, and the linked file.
+    (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibraryDf rt T Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec rt rt.budget)
+    (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The state at the call, and the program is the input's.
+    (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : ProverX64V3Clmul.Shim.StartProgram x program)
+    -- The replay of an execution.
+    (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
+    -- The serial run halts in `y`, with the instructions `es`.
+    (hcomp : Completed x program y es)
+    -- `r` is one execution from `cpu::prove`'s entry.
+    (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩)
+    -- The ends of the two setups that are allowed: `Et` for `TOPOLOGY`'s, `Ep` for `POOL`'s, or a state that is at no place of `r`. Asked where the pool is not set up at the call.
+    (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) rt tb off)
+    -- They are stop entries, or the setup's own entry: `topoOwn_kind`, `poolOwn_kind`.
+    (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : SetupKind (Kraken.label! poolInitLabel) Ep) :
+    PublishedCall PagesOf r Et Ep (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 H false y es :=
+  publishedCall_of_ends (b := progCtx kp rt T σ m) (fun h ↦ h.1) hl hkp hke ht hp hv hM I.pre hcomp (program_ends_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN)
+
+/-- **P.08 for one given execution of a Rust caller's call of `cpu::prove`**, for a program that halts (`hcomp`). `T`: the stack below the call. The premises are those of `program_ends`, `hcomp`, and the kind of the setups' ends (`ht`, `hp`).  The C entry's layout (`shimShape`): `program_words_on`. -/
 theorem program_words {y : WalkState GPow} {es : List Emit}
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
@@ -152,11 +183,13 @@ theorem program_words {y : WalkState GPow} {es : List Emit}
     -- They are stop entries, or the setup's own entry: `topoOwn_kind`, `poolOwn_kind`.
     (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : SetupKind (Kraken.label! poolInitLabel) Ep) :
     PublishedCall PagesOf r Et Ep (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off x σ program bl m 0 H false y es :=
-  publishedCall_of_ends (b := progCtx kp rt T σ m) (fun h ↦ h.1) hl hkp hke ht hp hv hM I.pre hcomp (program_ends hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 hN)
+  program_words_on hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hcomp hr h0 hN ht hp
+
 
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.CallWords.published
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.program_words_on
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.program_words

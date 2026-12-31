@@ -135,9 +135,8 @@ section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd : Nat}
   {M : BitVec 64 → Prop} {t : Option GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
 
-/-- **A legal call of Prove on an input whose execution reads an unwritten cell** comes to an end of `UnwrittenEnd`: the return with status 17, an earlier error return or stop, or, where the model's
-run fails after the read, `cpu::prove`'s entry (that case is open). A later call is legal on the conditions of `later`. The premises are those of `prove_late_error` without the ones on the statement's executor, and `hR` in their place. -/
-theorem prove_reads_unwritten
+/-- **`prove_reads_unwritten`, where `start` may also stop in `E'`**. `hstart` is asked at each state that `AtStart` allows for this call. -/
+theorem prove_reads_unwritten_or {E' : MachineState → Prop}
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     -- The linked file, and the executor's read-only objects at the entry.
@@ -147,11 +146,11 @@ theorem prove_reads_unwritten
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
-    -- The contract of `start`.
-    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
+    -- The contract of `start` at the call that Prove makes, with its stops: a failed allocation, or `E'`.
+    (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
     -- The statement's executor fails on a cell that was never written.
     (hR : x.ReadsUnwritten) :
-    Eventually (step1 Host.exe) (UnwrittenEnd C₀ b tb off S M t x) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (fun st ↦ UnwrittenEnd C₀ b tb off S M t x st ∨ E' st) ⟨b.m0, Host.addrOf b.k⟩ := by
   have K := runCode hl hm hcd
   obtain ⟨_, hcp⟩ := K.cpuProve
   obtain ⟨_, hcw⟩ := K.executeWith
@@ -167,14 +166,17 @@ theorem prove_reads_unwritten
   have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hlib0.2.2.2.2.2.2.2.2.1 (by omega)
   obtain rfl := I.cellEq
   -- to `cpu::prove`'s entry
-  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (prove_to_cpu_call (S := AllocAbort) (C := C₀)
+  refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) (prove_to_cpu_call (S := fun st ↦ AllocAbort st ∨ E' st) (C := C₀)
     (G := fun PR' _ ↦ PR' = shimRepr) (X := InRegions execOnly.readOnly) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp
     hstart L.path
     I.keys I.inputMapped (fun _ _ _ _ _ _ ↦ ⟨shimRepr, hdrop, rfl, fun _ _ h ↦ h⟩) I.live hlib'.2.2.2.2.2.2.2.2.1)).bind fun st ⟨h, hr⟩ ↦ ?_
-  rcases h with ⟨hpc, PR', σ, program, bl, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩ | h
-  swap
-  · exact .done _ (.early h)
+  rcases h with ⟨hpc, PR', σ, program, bl, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩ | h | h | h
+  rotate_left
+  · exact .done _ (.inl (.early (.inl h)))
+  · exact .done _ (.inl (.early (.inr h)))
+  · exact .done _ (.inr h)
   subst a0
+  refine Eventually.mono (?_ : Eventually (step1 Host.exe) (UnwrittenEnd C₀ b tb off S M t x) st) fun _ h ↦ .inl h
   have A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (fun d ↦ sharedMem tb (withTables M d) t) x σ program bl st.data := ⟨a1, a2, a3, callerPlaces_of I.hyp.toEntryBase a6 a5⟩
   have hs := publish_start a2 a3 a7 hρ L.path
   have hld := ExecLoaded.at_call_of hxo I.ready.table hMx a8 a3 hlk c3
@@ -202,6 +204,25 @@ theorem prove_reads_unwritten
     exact ⟨t'', I.later hK' hp' (C.toProve (hrt ▸ k.rt) k.hole) fun q hq hx ↦ (hobj q hq).1 (hs q hx), hK'.execOnlyAt hxo fun q hq ↦ (hobj q (hq.imp_left And.left)).2, hK'.mem_off⟩
   · exact .inl h
 
+/-- **A legal call of Prove on an input whose execution reads an unwritten cell** comes to an end of `UnwrittenEnd`: the return with status 17, an earlier error return or stop, or, where the model's
+run fails after the read, `cpu::prove`'s entry (that case is open). A later call is legal on the conditions of `later`. The premises are those of `prove_late_error` without the ones on the statement's executor, and `hR` in their place. -/
+theorem prove_reads_unwritten
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
+    -- The statement's executor fails on a cell that was never written.
+    (hR : x.ReadsUnwritten) :
+    Eventually (step1 Host.exe) (UnwrittenEnd C₀ b tb off S M t x) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_reads_unwritten_or (E' := fun _ ↦ False) hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hR).mono fun _ h ↦ h.resolve_right id
+
 end
 
 end
@@ -211,3 +232,4 @@ end ProverX64V3Clmul.Execute.ExecOnce
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.serialRun_of_unwritten
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.readsUnwritten_of_serial
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_reads_unwritten
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_reads_unwritten_or

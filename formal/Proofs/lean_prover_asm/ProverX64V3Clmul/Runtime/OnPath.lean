@@ -6,13 +6,14 @@ import ProverAsm.Heavy
 /-!
 # Several facts of one run, on one path (x86-64)
 
-`Eventually Q a` says that each run from `a` meets `Q`. Two such facts from one state speak of the same runs, but do not say in which order a run meets them. Here they are put on one path:
+`Eventually Q a` says that each run from `a` meets `Q`. Two such facts from one state speak of the same runs, but do not say in which order a run meets them. Here they are put on one path. **A path is a run that the machine can make**, given by its states. The theorems say: each run from `b` comes to a state `st` for which there is a path from `b` to `st` with `P`. They do
+not say that this path is the way by which that run came to `st`, if the machine has two ways to it:
 
 - `OnPath a l st`: a run from `a` to `st` through the states `l`, in this order;
 - `Eventually.along`: a run from `a` that has come to `c` met `Q` on its way, or it meets `Q` from `c` on;
-- `Can b C a P`: each path from `b` through the states `C`, then `a`, goes on to a path with `P`, and `P` stays when more states are named on it. `P` speaks of the list of all named states.
+- `Can b C a P`: from the end of each path from `b` through the states `C`, then `a`, each run comes to a state to which such a path can be continued, with `P`, and `P` stays when more states are named on it. `P` speaks of the list of all named states.
   That `C` is a sublist of it (`C <+ L`) says that the path goes through the states `C` in this order;
-- `Steps a l st`: a run from `a` to `st` with **every** state of it in `l`; **`Can.steps`**: the path with all states of the run;
+- `Steps a l st`: a run from `a` to `st` with **every** state of it in `l`; **`Can.steps`**: a path given by all its states;
 - `LegRead`: what a chain says of the next state `q` that it names after the states `D`, where the set of the stops there is `Stop`. `namedLeg`: `q` is on the path `L` after `D`. `firstLeg`: also, of
   the states that are after `D` on `L`, none before `q` is in `Stop`. **`first_or`**, `leg_first`: a chain with the first reading has the second, where a stop may stand in the place of the state;
 - `Can.next`: one more state, at which `Q` holds; `Can.and`: two facts on the same path; **`Can.path`**: the path.
@@ -33,7 +34,7 @@ def OnPath [Host] : MachineState → List MachineState → MachineState → Prop
   | a, [], st => Runs Host.exe a st
   | a, q :: l, st => Runs Host.exe a q ∧ OnPath q l st
 
-/-- **Each path from `b` through `C` and `a` goes on to a path with `P`**, a fact of the list of its named states that stays when more of them are named. -/
+/-- **From the end of each path from `b` through `C` and `a` each run comes to a state to which the path can be continued, with `P`**, a fact of the list of its named states that stays when more of them are named. -/
 def Can [Host] (b : MachineState) (C : List MachineState) (a : MachineState) (P : List MachineState → Prop) : Prop :=
   ∀ l st, OnPath b l st → C ++ [a] <+ b :: l →
     Eventually (step1 Host.exe) (fun st' ↦ ∃ l', OnPath b l' st' ∧ b :: l <+ b :: l' ∧ ∀ L, b :: l' <+ L → P L) st
@@ -210,11 +211,11 @@ theorem Can.next (h : Eventually (step1 Host.exe) Q a) (k : ∀ q, Q q → Runs 
     have := hc.append (List.Sublist.refl [q])
     simpa using this
 
-/-- **The path**, from `b` on. -/
+/-- **Each run from `b` comes to a state `st` for which there is a path from `b` to `st` with `P`.** -/
 theorem Can.path (h : Can b [] b P) : Eventually (step1 Host.exe) (fun st ↦ ∃ l, OnPath b l st ∧ P (b :: l)) b :=
   (h [] b (.refl b) (.refl _)).mono fun _ ⟨l, k1, _, k3⟩ ↦ ⟨l, k1, k3 _ (.refl _)⟩
 
-/-- **The path with all states of the run**, from `b` on. -/
+/-- **Each run from `b` comes to a state `st` for which there is a path from `b` to `st` with `P`**, given by all its states. It need not be the way of that run. -/
 theorem Can.steps (h : Can b [] b P) : Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps b l st ∧ P (b :: l)) b :=
   (h [] b (.refl b) (.refl _)).mono fun _ ⟨_, k1, _, k3⟩ ↦ k1.steps.imp fun _ ⟨h1, h2⟩ ↦ ⟨h1, k3 _ (h2.cons_cons _)⟩
 
