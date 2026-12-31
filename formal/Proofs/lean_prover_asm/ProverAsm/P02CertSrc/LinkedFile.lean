@@ -18,6 +18,7 @@ public import ProverAsm.P02CertSrc.HasCode
 For the bytes `bs`:
 
 - `parse`: the bridge's parser accepts them, for a x86-64 file with a non-executable stack;
+- `dynamic`: the file is `ET_DYN`, the loader binds it at once (`DT_BIND_NOW` or the flags), and it has an interpreter (`runsWithoutLoader = false`);
 - `layout`, `stops`: the layout is the checker's (`structuralOkExt`, `proverLayoutOk`, the table of labels), and no other label is at the address of a stop entry;
 - `tables`: main's `verifyX64Elf` accepts the file with the layout's cut tables;
 - `images`: each object of the two images (`proveImageAll`, `execOnly`) is in the file at the layout's address (`imageOk`);
@@ -30,10 +31,9 @@ The tools that propose the literals (`objdump`, `readelf`, Lean's own parser) ar
 literal, checked; (2) `PinnedEntries` (main's `inventory_checked`, a separate theorem); (3) `LinkedPlaces`: the first values of the statics and thread-locals, whole tables, `TABLE`,
 the alignments, and that no writable alias covers the file's bytes (the code has `isExecNonWritable` and no relocation; the tables only through `imageOk`); (4) that each name of the prover
 has the file's symbol, slot or stub (`NameBinding`), and that the labels of the operands are the file's; (5) the library: the 62 imports at the loader's addresses (`LibAddrs`), the layout with the
-library in its gap, the stop entries `abort` and `_Unwind_Resume`, and what the library's functions do; (6) `ET_DYN`, binds at once and the interpreter, which `parse_fast` tests but this
-statement does not repeat; (7) the two entry calls; (8) that the bytes are the shipped file: `bs = img S.C.t S.C.n` is a premise, and the generator's hash check of `wave0.elf` is no theorem;
-(9) the machine's step at the linker's 12 bytes (`MovFs0`, a reading of the instruction), `__tls_get_addr`'s contract and the thread pointer's word: premises of `SecCode.relaxed_refines`;
-(10) any process: it is a statement on a file.
+library in its gap, the stop entries `abort` and `_Unwind_Resume`, and what the library's functions do; (6) the two entry calls; (7) that the bytes are the shipped file: `bs = img S.C.t S.C.n`
+is a premise, and the generator's hash check of `wave0.elf` is no theorem; (8) the machine's step at the linker's 12 bytes (`MovFs0`, a reading of the instruction), `__tls_get_addr`'s contract
+and the thread pointer's word: premises of `SecCode.relaxed_refines`; (9) any process: it is a statement on a file.
 -/
 
 namespace ProverAsm.P02CertSrc
@@ -45,6 +45,7 @@ open ProverAsm.Contract.Prove.EntryImage ProverX64V3Clmul.Execute.ExecOnce
 
 structure LinkedFileFacts (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (Xs : List (FlatSec Instr ConstExpr)) : Prop where
   parse : ∃ f, NativeRustc.Binary.Elf64.parse bs = .ok f ∧ f.ehdr.eMachine = EM_X86_64 ∧ f.hasNonExecStack = true
+  dynamic : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → f.ehdr.eType = ET_DYN ∧ f.bindsNow = true ∧ f.runsWithoutLoader = false
   layout : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true ∧ proverLayoutOk (specOf fs ts) (layOf fs ts) Xs = true ∧
     ((layOf fs ts).labelTable (specOf fs ts)).all (fun e ↦ layoutAddr (specOf fs ts) (layOf fs ts) Xs e.1 == some e.2) = true
   stops : stopsApart (specOf fs ts) (layOf fs ts) Xs = true

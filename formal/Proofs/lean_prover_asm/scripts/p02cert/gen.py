@@ -508,7 +508,9 @@ theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
   have uniq : ∀ g, NativeRustc.Binary.Elf64.parse (ProverAsm.Runtime.X64.img S.C.t S.C.n) = .ok g → g = f :=
     fun g hg ↦ Except.ok.inj (hg.symm.trans hf)
   have hfile := Cert.file hT hph
-  refine ⟨⟨f, hf, hmach, hstack⟩, Cert.layout, Cert.stops, hfile.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_⟩
+  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, Cert.layout, Cert.stops, hfile.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_⟩
+  · obtain rfl := uniq g hg
+    exact ⟨hN.dyn, hN.now, hN.loader⟩
   · obtain rfl := uniq g hg
     exact ⟨hfile.1, hfile.2.1⟩
   · obtain rfl := uniq g hg
