@@ -85,15 +85,36 @@ def c303 : Row where
       bytesB s xa (E.ofLimbs (K.ofLane (wordOf s xa 0)) (K.ofLane (wordOf s xa 1)) (K.ofLane (wordOf s xa 2))).toBytes,
     rcFsDisjointP "ObservePre sponge x" observeStack "rdi" "rsi" 24]
 
+/-- `ProverStateAt σ m.dmem ps sponge proof openings h`, `ps` the register `r`, the ghosts read off the memory (`psOf`),
+`σ` the runtime's state chosen at the stop (`Stop.σ`). -/
+def proverStateAtP (pre r : String) : Premise :=
+  { name := s!"{pre}: ProverStateAt σ m.dmem {r} sponge proof openings h", stops := ["entry"]
+    check := fun c ↦ c.at "entry" fun s ↦
+      let a := reg64 s r
+      (verdictOf (proverStateAtB c.rcd s a) (showRegs s [r]),
+        match psOf s a with
+        | some v => s!"proof: {v.proof.length} bytes, openings: {v.openings.length}; σ from stop.live"
+        | none => "the Vecs' lengths are beyond their bounds") }
+
+/-- The scalar at the register `r`: its three words. -/
+def scalarAtP (pre r : String) : Premise :=
+  onStop "entry" s!"{pre}: BytesAt m.dmem xa x.toBytes (xa = {r}, x its three words)" [r] fun s ↦
+    let xa := reg64 s r
+    bytesB s xa (E.ofLimbs (K.ofLane (wordOf s xa 0)) (K.ofLane (wordOf s xa 1)) (K.ofLane (wordOf s xa 2))).toBytes
+
+/-- `sponge.ground = none`, the sponge the `ProverState` at the register `r` holds (`fsOf`). -/
+def noGroundP (pre r : String) : Premise :=
+  onStop "entry" s!"{pre}: sponge.ground = none" [r] fun s ↦ (fsOf s (reg64 s r)).ground.isNone
+
 /-- The conjuncts of `PsCallPre rt n σ ps sponge proof openings h extra`, `ps` the register `psReg`, at `entry`. -/
 def psCallPre (pre psReg : String) : List Premise := [
   dfAt "entry" pre,
   rspModAt "entry" pre 16 8,
-  needs s!"{pre}: RtPre rt n σ m" "rtPreB (σ from stop.live)",
-  needs s!"{pre}: ProverStateAt σ m.dmem {psReg} sponge proof openings h" "proverStateAtB (the state's words, the heap's blocks)",
-  needs s!"{pre}: Disjoint (stackRegion m n :: extra ++ (ps, psSize) :: h.blocks)" "disjointB (Kinds.lean)",
-  needs s!"{pre}: NotOwned σ ((ps, psSize) :: extra)" "notOwnedB (σ from stop.live)",
-  needs s!"{pre}: GotApart ps psSize" "gotApartB (Kinds.lean)"]
+  needs s!"{pre}: RtPre rt n σ m" "rtPreB with the row's n (n is the model's stack: chosen)",
+  proverStateAtP pre psReg,
+  needs s!"{pre}: Disjoint (stackRegion m n :: extra ++ (ps, psSize) :: h.blocks)" "disjointB with the row's n and extra",
+  needs s!"{pre}: NotOwned σ ((ps, psSize) :: extra)" "notOwnedB with the row's extra",
+  gotApartAt "entry" pre psReg psSize]
 
 /-- **C3.04.** `add_scalar_spec`: the placement, `DuplexSpec` and `ReserveSpec rt S`, then `AddScalarSpec rt S`. -/
 def c304 : Row where
@@ -106,9 +127,9 @@ def c304 : Row where
     contract "ReserveSpec rt S",
     model "n = addScalarStack S; rt, S, σ" "rt, S, σ: the model's runtime and stack, chosen"] ++
     psCallPre "AddScalarPre: PsCallPre" "rdi" ++ [
-    needs "AddScalarPre: RcAt m.dmem" "rcAtB (Kinds.lean)",
-    needs "AddScalarPre: sponge.ground = none" "fsAtB (the sponge's words)",
-    needs "AddScalarPre: BytesAt m.dmem xa x.toBytes (rsi, 24 bytes)" "scalarAtB (the scalar's words)"]
+    rcAtP "AddScalarPre",
+    noGroundP "AddScalarPre" "rdi",
+    scalarAtP "AddScalarPre" "rsi"]
 
 /-- **C3.05.** `add_root_spec`: the placement, `DuplexSpec` and `ReserveSpec rt S`, then `AddRootSpec rt S`. -/
 def c305 : Row where
@@ -121,8 +142,8 @@ def c305 : Row where
     contract "ReserveSpec rt S",
     model "n = addRootStack S; rt, S, σ" "rt, S, σ: the model's runtime and stack, chosen"] ++
     psCallPre "AddRootPre: PsCallPre" "rdi" ++ [
-    needs "AddRootPre: RcAt m.dmem" "rcAtB (Kinds.lean)",
-    needs "AddRootPre: sponge.ground = none" "fsAtB (the sponge's words)",
+    rcAtP "AddRootPre",
+    noGroundP "AddRootPre" "rdi",
     needs "AddRootPre: BytesAt m.dmem ra (digestBytes root) (rsi, 32 bytes)" "digestAtB (the root's 32 bytes)"]
 
 /-- **C3.08.** `intoProof_spec`: the placement, `ReserveSpec rt S` and `FreeSpec rt S`, then `IntoProofSpec rt S`. -/
