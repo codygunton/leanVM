@@ -305,7 +305,7 @@ theorem bC_in {rt : ProverAsm.Runtime.Runtime} {Out : BitVec 64 → Prop} {H : (
 
 /-- **From the remainder's head**: the input's slices checked, its first whole block's head, or
 its tail's when `len < 136`. -/
-theorem in_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+theorem in_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run rt S m0 tr)
     (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) iC (IP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
