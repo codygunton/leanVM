@@ -23,7 +23,7 @@ For each target, one host on which its premises hold at once:
 **What is not shown**: a run of the WHIR function from its entry to directive `4636`, a state inside a turn of the loop that makes the threads, and anything of a real C library.
 -/
 
-namespace ProverX64V3Clmul.Shim.C12.Examples
+namespace ProverX64V3Clmul.Runtime.Witness.C12
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Runtime.Spawn
 open ProverAsm.Contract.Prove.EntryImage (ProveLibrary)
@@ -97,4 +97,4 @@ end Stop
 #guard_axioms rustMinStackAbsent_outer
 #guard_axioms spawnBranchSource_outer
 
-end ProverX64V3Clmul.Shim.C12.Examples
+end ProverX64V3Clmul.Runtime.Witness.C12

@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 **What is not shown**: a growth that fails. The heap of this state has room, so this is an example of the premises, not of the error.
 -/
 
-namespace ProverX64V3Clmul.Shim.C12.Examples
+namespace ProverX64V3Clmul.Runtime.Witness.C12
 
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Runtime.X64.FinishGrow
 open ProverAsm.Statement.TranscriptTier
@@ -49,4 +49,4 @@ theorem rawVecNullFailureSource_example : ∃ k, Placed (ProverX64V3Clmul.Runtim
 
 #guard_axioms rawVecNullFailureSource_example
 
-end ProverX64V3Clmul.Shim.C12.Examples
+end ProverX64V3Clmul.Runtime.Witness.C12

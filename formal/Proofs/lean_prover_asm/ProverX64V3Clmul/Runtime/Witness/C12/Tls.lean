@@ -15,7 +15,7 @@ import ProverAsm.Heavy
 **What is not shown**: that a loader gives these words. The number `1` is written here by hand.
 -/
 
-namespace ProverX64V3Clmul.Shim.C12.Examples
+namespace ProverX64V3Clmul.Runtime.Witness.C12
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.LibcWitness
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
@@ -162,4 +162,4 @@ theorem tlsLdRuntimeImageAt_example : ∃ (σ : RtState) (off : Nat) (m : Machin
 
 #guard_axioms tlsLdRuntimeImageAt_example
 
-end ProverX64V3Clmul.Shim.C12.Examples
+end ProverX64V3Clmul.Runtime.Witness.C12
