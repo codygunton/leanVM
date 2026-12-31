@@ -165,7 +165,7 @@ theorem bytesAt_of_word {d : DataMem} {a v : BitVec 64} (h : WordAt d a 8 v.toNa
   rw [hv, WordAt.byte h hi', Sym.byteOf, Nat.pow_mul]
 
 /-- **The loader's GOT slot as a word**: `GotAt`'s bytes of `v`, as the word `v`. -/
-theorem wordAt_of_bytes {d : DataMem} {a v : BitVec 64} (h : BytesAt d a (Int.toBytes 8 v.toInt)) :
+theorem gotWord_of_bytes {d : DataMem} {a v : BitVec 64} (h : BytesAt d a (Int.toBytes 8 v.toInt)) :
     WordAt d a 8 v.toNat := by
   refine wordAt_of_digits (Nat.lt_of_lt_of_eq v.isLt (by decide)) fun i hi ↦ ?_
   have hl : i < (Int.toBytes 8 v.toInt).length := by simpa only [Int.toBytes_length] using hi

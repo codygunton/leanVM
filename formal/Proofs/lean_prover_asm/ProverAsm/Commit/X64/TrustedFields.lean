@@ -139,7 +139,7 @@ theorem layersMore_of [Kraken.Labels] {S : Nat} {a : RunLayersArgs} {m : Machine
   obtain ⟨-, -, hst, -, -, ⟨hg, -⟩, -, -, -, -, hbo, -, -, -, -, -, -, -, -, -, -, hnw, hap, -⟩ := h
   obtain ⟨hb, hn, hs, har⟩ := hg "memcpy" (List.mem_singleton_self _)
   have hbuf := har _ (List.mem_cons_self ..)
-  exact ⟨⟨wordAt_of_bytes hb, hn⟩, fun q hq => ⟨Fragment.not_scratchRet_of_offStack hst ⟨hn, hs⟩ hq,
+  exact ⟨⟨gotWord_of_bytes hb, hn⟩, fun q hq => ⟨Fragment.not_scratchRet_of_offStack hst ⟨hn, hs⟩ hq,
     fun hq' => not_inRange_both hbuf hn hbo.1 hq hq'⟩, ⟨hnw, hap⟩⟩
 
 omit [Host] in
