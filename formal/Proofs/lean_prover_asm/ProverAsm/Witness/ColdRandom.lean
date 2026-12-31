@@ -125,7 +125,7 @@ theorem entropy2 : ∃ i, Placed entropyCode i := more_in (LibHost.infix_right (
 
 /-- **The premises at Prove's entry hold together at a first call**, with no premise. `Sl`: the stack that the C library's functions need, at most 400 bytes. -/
 theorem cold_entry {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k ks kw T,
-    EntryPremises b wInput R M tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) Sw S Sc ke kp k ks kw none T bumpW seenE ∧ (∃ ex, wInput.execution = .ok ex) ∧ b.rt.budget = Sl + 1312 := by
+    EntryPremises b wInput R M tbP (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) Sw S Sc ke kp k ks kw none T bumpW seenE ∧ (∃ ex, wInput.execution = .ok ex) ∧ b.rt = wrt (Sl + 1312) := by
   obtain ⟨_, _, B, Sw, -, hB, hSw, -, hR, -⟩ := cold_holds (Sl := Sl) (lib := 0) (by omega) (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel)
   obtain ⟨k, hk⟩ := prove2
   obtain ⟨ke, hke⟩ := execution2
@@ -163,7 +163,7 @@ theorem cold_entry {Sl : Nat} (hs : Sl ≤ 400) : ∃ b R M Sw S Sc ke kp k ks k
     entry := hT0
     random := (hrkCalls_of_lib dfKept2 entropy2 libc_in B B).on hT
     mask := pathMask_of_legal hI
-    tables := tables_pos windows2 }, CallInput.executes, hB⟩
+    tables := tables_pos windows2 }, CallInput.executes, congrArg wrt hB⟩
 
 end
 

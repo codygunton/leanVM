@@ -82,7 +82,7 @@ theorem randomPlacedS : RandomPlaced where
   openC := placedS (f := Place.Runtime1.fFileOpenC)
     (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[11]? = some Place.Runtime1.fFileOpenC from rfl))) (by decide +kernel)
   interrupted := placedS (f := Place.Runtime1.fIsInterrupted)
-    (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[33]? = some Place.Runtime1.fIsInterrupted from rfl))) (by decide +kernel)
+    (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[35]? = some Place.Runtime1.fIsInterrupted from rfl))) (by decide +kernel)
   once := placedS_Isa_OnceCall
 
 /-- The model library's `syscall` (block `16`, `syscallCode`) is placed on the host. -/
