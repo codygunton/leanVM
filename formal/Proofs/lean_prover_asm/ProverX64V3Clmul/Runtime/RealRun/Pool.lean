@@ -172,13 +172,22 @@ def startReadyB (R : Rec) (s : Stop) : Bool :=
     wordAtB s (addrOf startVtableLabel + 24#64) 8 (addrOf startCallLabel).toNat && wordAtB s (addrOf handleVtableLabel + 32#64) 8 (addrOf handleClosureLabel).toNat &&
     threadTlsIndexes.all fun l ↦ wordAtB s (addrOf l + 8#64) 8 0)
 
+/-- **`WorkerIdsSet`**: each started worker `i` holds `i` in its `WORKER_ID`. -/
+def workerIdsSetB (s : Stop) : Bool :=
+  fits s.dataRegions && (List.range s.threadCount).all fun i ↦ i == 0 || !s.started i || wordAtB s (s.tbs i + addrOf workerIdDtpoffLabel) 8 i
+
+/-- The workers' `WORKER_ID` words, for the values column. -/
+def Stop.workerIdsText (s : Stop) : String :=
+  s!"WORKER_ID by worker: {(List.range s.threadCount).map fun i ↦ wordVal s (s.tbs i + addrOf workerIdDtpoffLabel) 8}; \
+    started: {(List.range s.threadCount).map s.started}"
+
 /-- **`PoolReady`.** -/
 def poolReadyB (R : Rec) (s : Stop) : Bool :=
   let T := s.threadCount
   topologyAtB s && (decide (T < 2) || poolPreB R s && poolLiveB R s) && wordAtB s s.workerIdCell 8 0 && tlsScratchB R s && noWrapB s.workerIdCell 8 && mappedAtB s (addrOf poolLabel) poolStaticBytes &&
     noPanicB s && cellsGotB s && lateOffB R s &&
     (decide (T < 2) || regionsApartB (lateRanges R s) [(s.tbs 0 + addrOf inTaskDtpoffLabel, 1)] && (List.range T).all (fun i ↦ i == 0 || decide (s.tbs i ≠ 0)) &&
-      regionsApartB threadRoRanges (poolRanges s ++ lateRanges R s))
+      regionsApartB threadRoRanges (poolRanges s ++ lateRanges R s)) && workerIdsSetB s
 
 /-- **`RodataSafe`.** -/
 def rodataSafeB (R : Rec) (s : Stop) (rs : List (BitVec 64 × Nat)) : Bool := rs.all fun r ↦ mappedAtB s r.1 r.2 && offOwnB R s r && regionsApartB [r] (poolRanges s)
@@ -261,6 +270,16 @@ theorem wordAt_iff (hf : fits s.dataRegions = true) {a : BitVec 64} {n v : Nat} 
 
 theorem started_of (hf : fits s.dataRegions = true) {i : Nat} (h : WordAt s.data.dmem (onceAddr s.workers i) 4 0) : s.started i = true := by
   rw [Stop.started, wordAt_iff hf h]; rfl
+
+/-- **The check of `WorkerIdsSet`.** -/
+theorem workerIdsSet_of (h : workerIdsSetB s = true) : WorkerIdsSet s.threadCount s.workers s.tbs s.data.dmem := by
+  simp only [workerIdsSetB, Bool.and_eq_true, List.all_eq_true, List.mem_range, Bool.or_eq_true, beq_iff_eq,
+    Bool.not_eq_true'] at h
+  intro i h0 hi hw
+  rcases h.2 i hi with (h1 | h1) | h1
+  · omega
+  · rw [started_of h.1 hw] at h1; cases h1
+  · exact wordAt_of h1
 
 theorem threadOf_eq (hf : fits s.dataRegions = true) (i : Nat) : threadOf s.data.dmem s.workers i = s.threadRec i := by rw [threadOf, wordOf_data hf]; rfl
 
@@ -430,10 +449,11 @@ theorem startReady_of (h : startReadyB R s = true) : StartReady (s.σP R) s.thre
 /-- **The check of `PoolReady`.** -/
 theorem poolReady_of (h : poolReadyB R s = true) : PoolReady (s.σP R) s.threadCount s.pool s.workers s.workerIdCell s.scratches s.data.dmem := by
   simp only [poolReadyB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h
   have hf := fits_of_mapped h6
   refine ⟨⟨topologyAt_of h1, fun hT ↦ poolPre_of (h2.resolve_left (by omega)).1, wordAt_of h3, tlsScratch_of h4, rfl, noWrap_of h5,
-    fun hT ↦ poolLive_of hf (h2.resolve_left (by omega)).2, mappedAt_of h6, wordAt_of h7⟩, cellsGot_of h8, lateOff_of h9, fun hT ↦ ?_⟩
+    fun hT ↦ poolLive_of hf (h2.resolve_left (by omega)).2, mappedAt_of h6, wordAt_of h7⟩, cellsGot_of h8, lateOff_of h9, fun hT ↦ ?_,
+    workerIdsSet_of h11⟩
   obtain ⟨⟨a1, a2⟩, a3⟩ := h10.resolve_left (by omega)
   refine ⟨fun hq ↦ ?_, fun i h0 hi ↦ ?_, fun q hq ↦ ⟨fun hp ↦ ?_, fun hp ↦ ?_⟩⟩
   · exact regionsApart_of a1 _ (lateMem_in hq) ⟨_, List.mem_singleton_self _, by simp [InRange, Stop.scratches]⟩

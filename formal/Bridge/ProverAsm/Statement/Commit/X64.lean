@@ -226,14 +226,16 @@ def PoolReadyCore [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVe
 /-- **The pool ready for a call that dispatches**: `PoolReadyCore`, and the `T` workers' `SCRATCH` cells apart from
 the runtime's GOT slots (`CellsGot`, a condition on the cells' addresses that `drain`'s contract takes), and what the pool's
 threads write (`LateMem`) off the pool, the statics that a dispatch reads (`LateOff`) and the dispatcher's `IN_TASK`; each worker's thread exists (`σ.tls i ≠ 0`), and what a
-worker's start only reads (`ThreadRo`) is none of what the pool's code writes. The second part and the two after it
+worker's start only reads (`ThreadRo`) is none of what the pool's code writes; each started worker's `WORKER_ID` holds its
+index (`WorkerIdsSet`, which `drain`'s contract takes: `PoolThere.vals`). The second part and the two after it
 speak of addresses only. A worker that the pool's setup starts has its cell where the runtime's memory or none was
 (`WorkersFresh`). -/
 def PoolReady [Kraken.Labels] (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
     (d : DataMem) : Prop :=
   PoolReadyCore σ T pool wp cell sc d ∧ CellsGot T sc.tbs sc.off ∧ LateOff σ pool wp T sc.tbs cell ∧
     (2 ≤ T → ¬ LateMem σ T sc.tbs (sc.tbs 0 + addrOf inTaskDtpoffLabel) ∧ (∀ i, 0 < i → i < T → σ.tls i ≠ 0) ∧
-      ∀ q, ThreadRo q → ¬ PoolMem pool wp T d q ∧ ¬ LateMem σ T sc.tbs q)
+      ∀ q, ThreadRo q → ¬ PoolMem pool wp T d q ∧ ¬ LateMem σ T sc.tbs q) ∧
+    WorkerIdsSet T wp sc.tbs d
 
 /-- **What a dispatch inlined in the call's own code needs** besides `PoolReady`, with `S` bytes of stack:
 the vtables `vts` and the `tls_index` of `IN_TASK@TLSLD` none of the runtime's or the pool's (`RodataSafe`),

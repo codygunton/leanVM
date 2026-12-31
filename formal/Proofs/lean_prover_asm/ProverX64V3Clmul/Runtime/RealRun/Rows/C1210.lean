@@ -68,6 +68,9 @@ def c1213 : Row where
     needs "DrainPre S T job cell 0 0 m, reg m .rdi = p (at drain)" "drainPreB, Stop.reg",
     needs "RtAt c.rt σ m.dmem, TlsScratch σ T tbs off lines m.dmem, scratchRet off the runtime" "the model's runtime ghost: σ from stop.live",
     needs "PoolThere, CounterRoom T job.tasks 0, JoinAt p m.dmem (at drain)" "wordAtB on POOL's words: counter 0, entry open",
+    atHost "eo_drain" "+ PoolThere.vals: WorkerIdsSet T wp tbs m.dmem (at drain), each started worker's WORKER_ID its index"
+      (fun h s ↦ letI : Host := h; workerIdsSetB s) (fun h s ↦ letI : Host := h; s.workerIdsText)
+      "T, wp, tbs: Stop.threadCount, Stop.workers, Stop.tbs (workerIdsSet_of)",
     needs "WordAt m.dmem c.X.it 1 1 (IN_TASK set), the itO/lockO frame words" "wordAtB",
     needs "out apart from IN_TASK and from the pool" "apartB on out's choice",
     contract "QuietOpen Host.exe c.rt S T wp σ … o m J μ (the quiet window)",

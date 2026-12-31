@@ -6,8 +6,8 @@ public import ProverAsm.Runtime.Late
 # The pool ready again after a change of the runtime and of memory
 
 `PoolReady.carry`: the pool stays ready from the runtime at `σ` in `d` to `σ'` in `d'`, if its fixed bytes (`PoolFixed`)
-are as before, its blocks stay live, and the workers' array changed at most as `Woken` says: a worker may have started
-meanwhile. It serves a write, a call of the C library and a dispatch alike: what they do to the array is the only
+are as before, its blocks stay live, the workers' array changed at most as `Woken` says (a worker may have started
+meanwhile), and the started workers' numbers stay theirs (`WorkerIdsSet`). It serves a write, a call of the C library and a dispatch alike: what they do to the array is the only
 difference, and one that leaves it alone gives `Woken.of_kept`.
 -/
 
@@ -126,9 +126,9 @@ theorem PoolReady.carry (h : PoolReady σ T p wp cell sc d) (hthr : SameThreads 
     (hpl : ∀ b ∈ σ.live, (∃ q, InRange b.1 b.2 q ∧ PoolMem p wp T d q) → b ∈ σ'.live)
     (hrl : ∀ i, 0 < i → i < T → (σ.thr i, threadBytes) ∈ σ'.live)
     (hpw : 2 ≤ T → PoolWords p wp T d') (hag : ∀ q, PoolFixed T wp cell q → d'.get? q = d.get? q)
-    (hwk : 2 ≤ T → Woken T wp σ.thr d d') :
+    (hwk : 2 ≤ T → Woken T wp σ.thr d d') (hids : WorkerIdsSet T wp sc.tbs d → WorkerIdsSet T wp sc.tbs d') :
       PoolReady σ' T p wp cell { sc with lines := lines' } d' := by
-  obtain ⟨⟨h1, h2, h3, -, h5, h6, h7, h8, h9⟩, h10, h11, h12⟩ := h
+  obtain ⟨⟨h1, h2, h3, -, h5, h6, h7, h8, h9⟩, h10, h11, h12, h13⟩ := h
   have word : ∀ {a : BitVec 64} {n v : Nat}, WordAt d a n v → (∀ i < n, PoolFixed T wp cell (a + BitVec.ofNat 64 i)) →
       WordAt d' a n v := fun hw hin ↦ wordAt_congr hw fun k hk ↦ hag _ (hin k hk)
   have inT : ∀ {k n : Nat}, k + n ≤ topoBytes → ∀ i < n,
@@ -218,7 +218,7 @@ theorem PoolReady.carry (h : PoolReady σ T p wp cell sc d) (hthr : SameThreads 
     fun hT ↦ (two hT).2, fun i hi ↦ ?_, panic⟩, h10, fun hT q hq ↦ h11 hT q ?_, fun hT ↦ ⟨fun hq ↦ (h12 hT).1 ?_,
       fun i h0 hi ↦ by rw [hthr.1]; exact (h12 hT).2.1 i h0 hi,
       fun q hq ↦ ⟨fun hm ↦ (grow hm).elim ((h12 hT).2.2 q hq).1 fun h' ↦ ((h12 hT).2.2 q hq).2 (late h'),
-        fun hl ↦ ((h12 hT).2.2 q hq).2 ?_⟩⟩⟩
+        fun hl ↦ ((h12 hT).2.2 q hq).2 ?_⟩⟩, hids h13⟩
   · obtain ⟨a, b, t1, t2, t3, t4⟩ := h1
     refine ⟨a, b, word t1 fun i hi ↦ .inl (.inl ?_), word t2 fun i hi ↦ .inl (.inl ?_),
       word t3 fun i hi ↦ .inl (.inl ?_), t4⟩
