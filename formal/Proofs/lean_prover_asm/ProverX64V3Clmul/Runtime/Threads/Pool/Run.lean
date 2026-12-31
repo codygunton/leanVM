@@ -387,7 +387,7 @@ theorem quietAt_of_safe {r : Run (arch lib Call Spawn)} {p : BitVec 64} {i n m :
     (hnot : ∀ n', n ≤ n' → n' ≤ m → ¬ ∃ t', (r.s n').thr i = some t' ∧ t'.mode = .run ∧
       DrainWalk.EndsAt x J t' ((r.s n').view (arch lib Call Spawn) i)) :
     Lift.QuietAt r i (WordByte p) m := by
-  rcases hs with hq | ⟨n', h1, -, hq, hend⟩
+  rcases hs with ⟨hq, -⟩ | ⟨n', h1, -, hq, -, hend⟩
   · exact hq m hnm (Nat.lt_succ_self m) hIS
   · rcases Nat.lt_or_ge m n' with h | h
     · exact hq m hnm h hIS
