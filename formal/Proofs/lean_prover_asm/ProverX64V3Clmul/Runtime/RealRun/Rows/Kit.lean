@@ -69,6 +69,9 @@ def Row.global (r : Row) : Row :=
     stops := r.stops.map fun q ↦ { q with id := f q.id, after := q.after.map f }
     premises := r.premises.map (Premise.rename f) }
 
+/-- `Row.global` for a row with local stop names; the others have the record's already. -/
+def Row.named (r : Row) : Row := if r.stops.any fun q ↦ ["entry", "site", "callee"].contains q.id then Row.global r else r
+
 /-- The directive of the first call of `l` through its GOT slot in `code`. -/
 def gotSite (code : List Directive) (l : String) : Nat := (code.findIdx? (· == gotCall l)).getD code.length
 
