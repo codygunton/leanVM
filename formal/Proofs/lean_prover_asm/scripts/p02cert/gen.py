@@ -406,7 +406,7 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         m.t.append('\n/-- **Each function of the layout is in the file** (`SecCode`: executable and not writable, no relocation, main\'s `matchX64Program` on each stretch between thread-local pairs). -/\n'
           +wrap(f'theorem code_fns {{f : File}} {{adr : Kraken.Label → Option Nat}} (hf : FileTab f S.C) (hk : ∀ l, adr l = lk (labelKey l)) : ∀ r ∈ fs, SecCode f adr (fnSec r) := by')
           +'\n  rw [fs_eq]\n  exact '+wrapt(p)+'\n\n#guard_axioms code_fns\n')
-        c.stub(); c.controls()
+        c.pairs(); c.stub(); c.controls()
         c.ngroups=len(groups)
     def controls(c):
         """Refusals: one changed byte of a function, of a pair, or one wrong address, and the layout's and the tables' own changes; each must be refused."""
@@ -442,6 +442,27 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         m.t.append('\n/-- A block of sections, one place too far in the tree. -/\n'+wrap(f'theorem block_place : shardOk S A Y8 {N(i+1)} {N(i2+1)} {N(j)} {N(j2)} {N(d)} = false := by')+'\n  decide +kernel\n')
         m.t.append('\n/-- The loaded segments twice: they overlap. -/\ntheorem segments_twice : relocsK ((S.ph ++ S.ph).filter fun p ↦ p.pType == PT_LOAD) S.C = false := by\n  decide +kernel\n')
         m.t.append('\n#guard_axioms table_byte\n#guard_axioms image_byte\n#guard_axioms row_address\n#guard_axioms block_place\n#guard_axioms segments_twice\n')
+    def pairs(c):
+        """The thread-local pairs of the layout: 67 in the functions, none elsewhere, and each `leaq` has its `call` beside it (`pairsWhole`)."""
+        n=sum(1 for s in c.X.fs for x in s.dirs if x[0]=='J')
+        m=c.add(Mod(G+'Pairs',[G+'Code',G+'Objects',G+'Tables','ProverAsm.Runtime.X64.TlsPairCheck','ProverAsm.Heavy'],'Code','the thread-local pairs of the layout',' Wave.L ProverAsm.Runtime.TlsPair'))
+        m.t.append(f'''
+/-- **{n} places**: the functions have {n} `leaq S@TLSLD(%rip), %rdi`. -/
+theorem pairs_count : (fs.map fun r ↦ (r.1.2.filter isTlsLea).length).sum = {n} := by
+  decide +kernel
+
+/-- No other section has one. -/
+theorem pairs_only_in_functions : (ts.map tabSec ++ Xs).all (fun s ↦ s.prog.all fun d ↦ !isTlsLea d) = true := by
+  decide +kernel
+
+/-- In each function, each half of a pair has the other beside it, so no label is between them (`pairsWhole_no_label`). -/
+theorem pairs_whole : fs.all (fun r ↦ pairsWhole r.1.2) = true := by
+  decide +kernel
+
+#guard_axioms pairs_count
+#guard_axioms pairs_only_in_functions
+#guard_axioms pairs_whole
+''')
     def stub(c):
         """The linker's stub `__tls_get_addr@PLT` (`jmp *__tls_get_addr@GOTPCREL(%rip)`) is a function of one instruction for the code clause."""
         from types import SimpleNamespace as NS
