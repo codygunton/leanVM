@@ -12,7 +12,7 @@ run is a wrong text or a bug.** One that holds is evidence on these runs, not a 
 `--rows A,B` takes some rows only. The answer is `holds`, `FAILS`, `not checked` (what no run can show: a contract over all states, a ghost with no chosen value) or `not reached`. The lines
 are in `results.tsv` of the records too. First build the Lean program: `lake build realrun` in `lean_prover_asm`.
 
-**The records** are outside the repository, in `~/prover-fv/inputs/records` (or `$REALRUN_RECORDS`). They hold a process's whole memory and never enter Git; the program starts with an empty environment.
+**The records** are outside the repository, in `$REALRUN_RECORDS` (or `~/.cache/leanvm-realrun`). They hold a process's whole memory and never enter Git; the program starts with an empty environment.
 `traces.json` has the three standard traces, which every row is checked on, and special ones. `guests/guests.sh` writes their inputs; the folder `elf/` has the linked test programs (`wave0.elf`, and `twice.elf` of
 `guests/twice.c`). `FORMAT.md` has the format. `record.py --calls SYM` lists the places that call a function of the C library, and `record.py --stop PLACE` makes a single record.
 
