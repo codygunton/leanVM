@@ -34,7 +34,7 @@ variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {tb : BitVec 64} 
 
 /-- **`publish_to_entry_back` for an entry that may have `TOPOLOGY` set** (`hT`), from the contract of `execute_once` for such calls. For `tp = true` this is a premise on the state at the entry; no caller is shown to meet it. -/
 theorem publish_to_entry_back_from {tp : Bool} {tr tr' : MachineState → (MachineState → Prop) → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} (K : RunCode cd)
-    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
+    (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} (hN : ∀ {P}, N e P → e.mem.pages ≤ P)
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m) (hT : tp = true → ∃ T, TopologyAt T m.dmem)
@@ -115,7 +115,7 @@ theorem publish_to_entry_back_from {tp : Bool} {tr tr' : MachineState → (Machi
 /-- **From `cpu::prove`'s entry `m` to 23, and from there to `prove_execution`'s entry**, for the run `e` that `execute_once` gives (`hone`), with or without an unconstrained read. `N`: the page counts of the contract, each at least `e`'s (`hN`). `tr`, `tr'`: the
 step relations before 23 and after it, with the function's walks and its calls. The last clause: from each return of `prove_execution` with an input error the machine comes to `cpu::prove`'s return with it. -/
 theorem publish_to_entry_back {tr tr' : MachineState → (MachineState → Prop) → Prop} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop} (K : RunCode cd)
-    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
+    (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop}
     {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} (hN : ∀ {P}, N e P → e.mem.pages ≤ P)
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
@@ -140,7 +140,7 @@ theorem publish_to_entry_back {tr tr' : MachineState → (MachineState → Prop)
   publish_to_entry_back_from (tp := false) K B hp hpw hN A h nofun hone hW0 hcall hW1 hW2 hW3 hcall' hmc hSo hpl hml hrl
 
 /-- **From `prove_execution`'s error exit `s` at 112 to its return with that error.** `d`: the state at 69 in the call from `mx`. `hu`: the run `e` has no unconstrained read. -/
-theorem execution_range_error {Bs : HeapBlock → Prop} {cell : BitVec 64} (K : RunCode cd) (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
+theorem execution_range_error {Bs : HeapBlock → Prop} {cell : BitVec 64} (K : RunCode cd) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
     {m mx d : MachineData} {σ1 : RtState} {H : BitVec 64 → Prop} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {ebl kbl : List HeapBlock} {s : MachineState}
     (he : SharedEntry (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m (b.S - 1024) σ1 H x program bl e ks ebl kbl x.rho mx)
     (hkb : BlocksAt Bs m (b.S - 1024) σ1 H (ebl ++ kbl) mx) (hu : e.unconstrainedReads = []) (hA : At69 mx d) (hL : LayoutOfFragPre b.rt (execStack b + 8) σ1 proveLayoutOfLoc d)

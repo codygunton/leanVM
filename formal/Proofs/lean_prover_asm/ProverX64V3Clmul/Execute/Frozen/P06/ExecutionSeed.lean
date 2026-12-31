@@ -422,7 +422,7 @@ theorem seed_of (hRC : RuntimeContracts rt libcStack workerStack tls cell off) (
   have hstart : PublishStart (rt'.withBudget libcStack) (σ.tls 0) off w.S0 x p w.bl0 w.rho w.σ0 w.H0 w.m0 := { hw.start with }
   have henv : EnvLookupSite (rt'.withBudget libcStack) (S + segRunFrame) off :=
     envLookup_once (P _ (by scode)) (P _ (by scode)) h_getenv hstart hRC (Nat.le_refl _) h3
-  refine (seed_blocks (rt := rt') (Stp := AllocationAbort) (Cs := AllocationAbort) hk hks hke (onceCode_of P) hstart hw.loaded hsp hv hmax hRC hdk henv (Nat.le_refl _) h2 h3
+  refine (seed_blocks (rt := rt') (Stp := AllocationAbort) (Cs := AllocationAbort) hk hks hke (onceCode_of P) hstart hw.loaded hsp hv hmax hRC (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC) henv (Nat.le_refl _) h2 h3
     (fun _ h ↦ h) (fun _ h ↦ h) SegRun.Top.Prep.allocAbort_ok (.of_ready (fun _ h ↦ h) hwarm) { hw.pre with } hel (fun V d keep ↦ elems_src (rt := rt'.withBudget libcStack) { hw.pre with } hel keep) hT.2 hP).mono
       fun st a ↦ a.imp_right fun ⟨T, r, t, ht, he⟩ ↦ ?_
   obtain ⟨a1, a2, pbs, bl, a3, a4⟩ := he

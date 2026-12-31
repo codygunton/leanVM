@@ -247,8 +247,8 @@ theorem launch_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extr
     obtain ⟨g, hg, rfl⟩ := List.mem_map.1 (hpin.1 (segRunCode_sub hb))
     exact hpin.2 g hg
   have L : Serial.Lib c := Serial.lib_of_entry hp hst hks hpl h_topologyNoWrap h_runRoAligned hRC.1 (by omega)
-  have J := joinLib_of_contracts L hRC hsr hx hdk hS
-  have M := mergeLib_placed hRC (show libcStack + 1008 ≤ c.S + WalkMem.walkFrame by omega) hsr.merge hdk
+  have J := joinLib_of_contracts L hRC hsr hx (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC).bcmp hS
+  have M := mergeLib_placed hRC (show libcStack + 1008 ≤ c.S + WalkMem.walkFrame by omega) hsr.merge (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hRC).bcmp
   have W : Serial.WalkFails c := Serial.walkFails_of_mem (WalkMem.walkMem_placed (fns := WalkMem.walkMemCode.map fun b ↦ ("", b)) hRC hal' (by
     rw [List.map_map]
     exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
@@ -339,7 +339,7 @@ theorem cold_of (hG : Given fns rt libcStack workerStack tls cell off) (h_extraC
     · exact hwr q (.inr (.inr (.inl (by rw [scratchCell_obj C.cold.loader.scratch]; exact hq))))
     · exact hwr q (.inr (.inr (.inr hq)))
   obtain ⟨_, _, -, -, -, hE⟩ := id hEnv
-  refine (Prep.launch_joined_cold_at Prep.allocAbort_ok hp L hcnt ((DispKit.setupStops_cold fun _ h ↦ h).poolIn hbud hdk hpool) (by omega) C held (S := Sd - SegRun.workerFrame) (by omega) r3 (by omega)
+  refine (Prep.launch_joined_cold_at Prep.allocAbort_ok hp L hcnt ((DispKit.setupStops_cold fun _ h ↦ h).pool hbud hpool (.of_spec hdk hpool)) (by omega) C held (S := Sd - SegRun.workerFrame) (by omega) r3 (by omega)
     (hdr _ (by omega) r2) hR.1 hR.2 hit hsl.inTask hW hEl (fun P σ' l' d' h ↦ ?_) (topo_reads hE) hbx fun {σ1 pn _} _ _ _ ↦ hcl σ1 pn).mono fun warm h ↦ h.imp_right
       fun ⟨σ1, pn, ⟨h1, h2, h3⟩, h4⟩ ↦ ⟨σ1, pn, ⟨⟨_, _, so⟩, h1, h2, h3⟩, h4.mono fun st' h ↦
         h.elim (fun h ↦ .inl (.inl h)) fun h ↦ .inr (let ⟨bl', own', σ', tb', h, _⟩ := joinedEvents_of h hrun; ⟨bl', own', σ', tb', h⟩)⟩

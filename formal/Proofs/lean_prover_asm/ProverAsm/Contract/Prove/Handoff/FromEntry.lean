@@ -427,7 +427,7 @@ accesses. It says more than `ProveModel.known`, which names some program. -/
 /-- **`prove_execution` in a call of Prove, from its entry to the cuts of the build** (`PacketCuts`, with the window at 1856 in them), or to `FrontErr`, or to a stop. `e` and `ks` are what `execute_with` returned. The stacks
 of the build's library follow from `ProveLibrary`. `RunsProg` and `ValidInput` are the caller's. -/
 theorem prove_execution_packets_on [CallShape] (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) (hX : RunsProg C x program) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
     (hb : TablesBuilt st.data.dmem) :
@@ -457,8 +457,8 @@ theorem prove_execution_packets_on [CallShape] (K : RunCode cd) (L : BuildRunLin
   have hlib := contracts_up B.contracts.1 (Nat.le_refl _)
   have hcell : cell = tb + addrOf workerIdDtpoffLabel := B.contracts.1.2.1
   subst hcell
-  have hB : ColdLibs b.rt (execStack b + 8) b.rt.budget (b.rt.budget + 51888) (max b.rt.budget 39656) b.rt.budget (b.rt.budget + 8) tb off :=
-    ColdLibs.of_contracts B.contracts B.df (by omega) B.worker
+  have hB : ColdLibsDf b.rt (execStack b + 8) b.rt.budget (b.rt.budget + 51888) (max b.rt.budget 39656) b.rt.budget (b.rt.budget + 8) tb off :=
+    ColdLibsDf.of_contracts B.contracts B.df (by omega) B.worker
   obtain ⟨cold, T, pool, wp, sc, -, hrun'⟩ := from_entry (C := C) K he' A.shared.image A.shared.writes A.shared.hole ht hb L.build L.path (by omega)
     hlib.2.2.2.2.2.2.2.2.1 (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by omega) (by omega))
     hstk hL hM hC hrun hspan (A.made.stacked hv) rfl fun σ' hold a m1 F R hpow _ ↦ packets_run K F hB hpow R
@@ -466,7 +466,7 @@ theorem prove_execution_packets_on [CallShape] (K : RunCode cd) (L : BuildRunLin
 
 /-- **`prove_execution_packets_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_packets (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
-    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (B : ProveLibraryDf b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) (hX : RunsProg C x program) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
     (hb : TablesBuilt st.data.dmem) :

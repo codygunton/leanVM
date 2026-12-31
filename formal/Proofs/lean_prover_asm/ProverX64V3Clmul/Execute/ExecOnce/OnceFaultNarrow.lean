@@ -38,7 +38,7 @@ theorem segRun_closed_lanes_narrow {Stp : MachineState → Prop} {tb : BitVec 64
     (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
     (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hf : eventsFit x.adv = true) (hst : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st) (hset : PoolUninit m0.dmem → SetupStops Stp (rt.withBudget Sl) tb off) :
     SegRunInLanes Stp (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) (OnceCallsTight (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0) := by
@@ -53,7 +53,7 @@ theorem segRun_closed_lanes_narrow {Stp : MachineState → Prop} {tb : BitVec 64
   have hR := hRC.withBudget
   refine SegRun.Top.segRun_in_and (KE := fun _ _ _ _ ↦ True) (A := SegRun.Top.FewKit) hps pools (by omega) (fun plan T s r t d R bl hD ↦ ?_) (fun R r H plan prog T s bl t m hD hpre ↦ ?_)
     (SegRun.Top.onceRuns_lanes_narrow (x0 := seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
-      (SegRun.Top.walkRoom_start hv hsp hf) h.merge (ProverX64V3Clmul.Execute.LibSpecs.of_contracts hR) hst hset (show Sl ≤ S by omega) rfl hR.1 (SegRun.Top.onceLibs_of_contracts_at _ hR h hx hdk pools hal' loaded.tableAt h1 h2 h3)
+      (SegRun.Top.walkRoom_start hv hsp hf) h.merge (ProverX64V3Clmul.Execute.LibSpecs.of_contracts hR) hst hset (show Sl ≤ S by omega) rfl hR.1 (SegRun.Top.onceLibs_of_contracts_at _ hR h hx hdk.withBudget pools hal' loaded.tableAt h1 h2 h3)
       fun K ↦ WalkMem.walkMem_placed_few (fns := WalkMem.walkMemCode.map fun b ↦ ("", b)) hR hal' (by
         rw [List.map_map]
         exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
@@ -72,7 +72,7 @@ theorem once_tied_fault_ends {Et Ep : MachineState → Prop} {Block : Type} {tb 
     (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : RunFails x program e)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hfit : eventsFit x.adv = true) (s0 : MachineState)
     (hN : PoolUninit m0.dmem → SetupsEnd Et Ep (rt.withBudget Sl) tb off) :
     ExecuteOnceSharedIn (fun st ↦ (ProverX64V3Clmul.Runtime.AllocAbort st ∨ SetupStopOf Et Ep (rt.withBudget Sl) tb off s0 st) ∨
@@ -91,7 +91,7 @@ theorem once_tied_fault_narrow {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc 
     (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hps : Placed SegmentsRun.code ks) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : RunFails x program e)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hfit : eventsFit x.adv = true) (s0 : MachineState) :
     ExecuteOnceSharedIn (fun st ↦ (ProverX64V3Clmul.Runtime.AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (faultRun e)

@@ -21,7 +21,9 @@ open ProverX64V3Clmul ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.SegRun P
 open ProverX64V3Clmul.Hints (GPowHdr)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 
-/-- **P.07: from the workers' join (2131) to `finish` (3625), or to a refused allocation.** At the join all workers of the pass from `s` have ended (`AtRan`), and in the model the segments `gs` succeed and their merge gives `w`.
+/-- **No example of a state inside `segments::run`, at the workers' join, is shown.** `Runtime.Witness.Joint.p07_finish_joint` shows the premises on the host together.
+
+**P.07: from the workers' join (2131) to `finish` (3625), or to a refused allocation.** At the join all workers of the pass from `s` have ended (`AtRan`), and in the model the segments `gs` succeed and their merge gives `w`.
 
 A corrected text. Approved on 31 December 2026 by the project's coordinator, on delegation from Cody Gunton; the bound `LinksBy` by Cody Gunton on 30 December 2026.
 
