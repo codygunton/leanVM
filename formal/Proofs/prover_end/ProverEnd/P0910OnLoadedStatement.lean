@@ -8,7 +8,7 @@ public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
 # P.09 and P.10 in a process that loaded a checked file, the statements (form B)
 
 `P09OnLoaded` and `P10OnLoaded` are option B of `drafts/w0-land/p0910/DECISION.md` (appendix 2) for a loaded file, held for decision
-(`DECIDE.md`, question 4): the statement of `prove_build_on_loaded_masked`. The code, the link and the image come from two checks on a layout and a
+(`DECIDE.md`, question 4): the statement of `prove_build_on_loaded`. The code, the link and the image come from two checks on a layout and a
 file and from the loader's rule. **They are not the frozen `P09` and `P10`** (`drafts/wave0/Build.lean:354`, `:470`), which start at 118 of
 `prove_execution` for every state with `Entry`. One text gives both rows: P.09's part is the window at 1856 (the first place of `BuildPlaces`),
 P.10's the join at 2009, the packet at 2656 and, after the trace's drop, at 2658 (`PacketPlaces`), each or a stop of the build after the cuts
@@ -52,7 +52,7 @@ open ProverEnd
 
 @[expose] public section
 
-/-- The text of `prove_build_on_loaded_masked`, the one statement of `P09OnLoaded` and `P10OnLoaded`. -/
+/-- The text of `prove_build_on_loaded`, the one statement of `P09OnLoaded` and `P10OnLoaded`. -/
 def BuildOnLoaded : Prop :=
   ∀ {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
