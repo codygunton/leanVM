@@ -64,7 +64,8 @@ def arch [Host] (lib : Int64 → Prop) (Call : LibCalls)
 result. -/
 def TlsCall [Kraken.Labels] (tb : BitVec 64) (st : MachineState) (P : MachineState → Prop) : Prop :=
   st.pc = Kraken.label! "__tls_get_addr@PLT" ∧
-    ∀ st', RetOf (fun m m' ↦ reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8)) st.data st' →
+    ∀ st', RetOf (fun m m' ↦ reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ m'.dmem = m.dmem)
+      st.data st' →
       P st'
 
 /-- **A thread's `__tls_get_addr` returns its own block**: `tb` plus the offset in the `tls_index`. -/
@@ -75,7 +76,7 @@ theorem tls_own [Host] {lib : Int64 → Prop} {Sp : BitVec 64 → MachineState �
   simp only [arch, hC] at h1 h2
   rcases h1 with ⟨-, hpc, -⟩ | ⟨hn, -⟩
   · exact h2 (fun s' ↦ reg s'.1.data .rax = tb + BitVec.ofNat 64 (wordOf s.2 (reg s.1.data .rdi + 8#64) 8))
-      (.inl ⟨hl, hpc, fun _ hr ↦ hr.2.2⟩)
+      (.inl ⟨hl, hpc, fun _ hr ↦ hr.2.2.1⟩)
   · exact absurd hl hn
 
 /-- **Two threads with two blocks get two addresses** from the same call. -/
@@ -224,6 +225,10 @@ structure PoolLayout where
   T : Nat
   tls : Nat → BitVec 64 × Nat
   stack : Nat → BitVec 64 × Nat
+  /-- The statics and GOT slots that the pool's threads read or write while idle or starting: `syscall`'s and
+  `__errno_location`'s GOT slots (233800, 233801), `pthread_setspecific`'s (233890), `ThreadId::new::COUNTER`
+  (233875), std's `DTORS` (233886): `TCB-runtime.md`'s `threadSyms` and `startStatics`. -/
+  statics : BitVec 64 → Prop
 
 /-- **The bytes an idle pool still touches** after a dispatch's end: the generation and `Pool::entry` (a late worker
 reads both, `movq (%r14)` and `movq 256(%r14)`, 233803 and 233952), the workers' records (parked, handle, `Once`),
@@ -244,14 +249,15 @@ holds: each running thread can step or has ended the process in a named abort (`
 NO end, for any thread, so a job whose claims can panic does not meet it; thread 0 reaches `out` for the FIRST time
 with `Post` of the memory, `Post` being the job's own (what its claims' runs prove); never at an address of `A` on the
 way (P.08's cuts); and from then on, up to the next opening (`Opens`: entry open again), thread 0 owns every byte that
-an idle pool does not touch (`PoolIdle`) and that is not the library's (`Call.mem`): the job's memory, this
+an idle pool does not touch (`PoolIdle`, `L.statics`), that is not the library's (`Call.mem`) and not read-only: the job's memory, this
 dispatch's counter words, the caller's frame. So by `Disciplined` no other thread touches them. That last clause is
 what `TCB-runtime.md`'s "Outside a dispatch" trusted. -/
 def DrainEnds (L : PoolLayout) (S0 : Sys MachineState DataMem) (out : Int64) (Post : DataMem → Prop)
     (A : List Int64) : Prop :=
   ∃ O, Disciplined lib Call Spawn S0 O ∧
     Ends (arch lib Call Spawn) AbortStop AbortStop S0 (fun l ↦ l.pc = out) (fun S ↦ Post S.mem)
-      (fun S ↦ ∀ q, ¬ PoolIdle L S.mem q → ¬ Call.mem q → O.own S 0 q) (Opens L) (fun l ↦ l.pc ∈ A)
+      (fun S ↦ ∀ q, ¬ PoolIdle L S.mem q → ¬ L.statics q → ¬ Call.mem q → ¬ O.ro S q → O.own S 0 q) (Opens L)
+      (fun l ↦ l.pc ∈ A)
 
 omit [Host] in
 /-- `Opens` is no trivial choice: with `Pool::entry` closed, a state is not at an opening, so `Keep` must hold there. -/
