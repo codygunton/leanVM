@@ -11,6 +11,7 @@ public import ProverAsm.Contract.Commit.Layout
 public import ProverAsm.Runtime.Fragment
 public import ProverAsm.Heavy
 public import ProverAsm.Commit.X64.RegionsRo
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The commitment's preconditions hold together
@@ -1020,8 +1021,8 @@ theorem runLayers_got : GotAt sRl 0 [(aRl.bufPtr, 8 * aRl.buf.length)] ["memcpy"
   rw [hg]; unfold Apart; decide
 
 /-- **`run_layers`' preconditions hold.** -/
-theorem runLayers_pre {rt : Runtime} : RunLayersPre rt 0 aRl sRl := by
-  refine ⟨rfl, by decide, stackOk0 sRl 22 (by decide) rfl rfl (by decide) (by decide), tablesAt_of sRl rfl _ _ (by decide),
+theorem runLayers_pre {rt : Runtime} : RunLayersPre rt.loose 0 aRl sRl := by
+  refine ⟨.loose (.of (by decide) rfl), by decide, stackOk0 sRl 22 (by decide) rfl rfl (by decide) (by decide), tablesAt_of sRl rfl _ _ (by decide),
     by unfold ApartTables Apart; decide, runLayers_got,
     ⟨nttEv, nttTb, nttAt_dm, ?_, ?_⟩, rfl,
     rfl, ⟨noWrap_of (by decide), hold 23 (by decide)⟩, by unfold OffStack NoWrap Apart; decide, rfl,

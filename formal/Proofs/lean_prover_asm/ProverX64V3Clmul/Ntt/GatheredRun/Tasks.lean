@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.GatheredRun.Seg1
 public import ProverX64V3Clmul.Ntt.GatheredRun.BlockTurn
 public import ProverAsm.Runtime.LocalPost
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -51,7 +52,7 @@ def LastRun [Host] (k : Nat) (D : Disp) {κ : SrcKind} (y : GJob κ) : Prop :=
     ClaimOf D.T D.job.tasks c → Still D y c m0 st.data.dmem → Sized k y m0 (cellOf D c) line len st →
     γ.tok c.worker = lineTok line → GhostOk D.rt D.T γ st.data.dmem → Solid D γ st.data.dmem →
     (∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) →
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => D.stop s ∨ TaskEnd D y c m0 γ line st.data.dmem s) st
 
 end
@@ -90,7 +91,7 @@ theorem task_run {y : GJob} (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Run
     (A : Sized k y m0 (cellOf D c) line len st) (ht : γ.tok c.worker = lineTok line)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => D.stop s ∨ TaskEnd D y c m0 γ line st.data.dmem s) st := by
   have hroom := hG.room
   have hS : 512 ≤ D.S := by omega
@@ -142,7 +143,7 @@ theorem seg4 {κ : SrcKind} {y : GJob κ} (hk : NativeRustcX64.Placed ProverX64V
     (hco : ClaimOf D.T D.job.tasks c) (r : Rest4 k ka kf D y c m0 (γ.tok c.worker) st)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => D.stop s ∨ SegPost D True False y.W (y.Q D.m.dmem) (fun _ => 5) (Bounds k ka kf D y) c m0 4 γ st
         (fun _ => False) s) st := by
   have hF := h.footOk hG hh

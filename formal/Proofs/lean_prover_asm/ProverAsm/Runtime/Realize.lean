@@ -3,6 +3,8 @@ module
 public import Bridge.ProverAsm.Statement.Runtime.Machine
 public import Elf.X64.Sym.Access
 public import Elf.X64.Sym.Cfg.Step1
+public import ProverAsm.Runtime.RunData
+public import ProverAsm.Runtime.X64.CallRule
 
 /-! # Steps that realize a model are safe on the machine
 
@@ -69,7 +71,7 @@ structure CodeSteps [Host] (D : Disp) (A : Prop) {Loc : Type} (steps : Claim →
     let oth := fun (F : Claim → MachineData → Nat → Ghost → DataMem × (Claim → Loc) → BitVec 64 → Prop) q ↦
       ∃ c' m0' i' on' st', Concurrent c c' ∧ At c' m0' i' γ on' st' s ∧
         (∀ p, ¬ D.Local p → st'.data.dmem.get? p = st.data.dmem.get? p) ∧ F c' m0' i' γ s q
-    Eventually (RunStepIn Host.exe D.rt (Rd c m0 i γ s) (Wr c m0 i γ s))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd c m0 i γ s) (Wr c m0 i γ s))
       (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) on (Rd c m0 i γ s) (Wr c m0 i γ s) (oth Rd) (oth Wr)
         held
         (fun q ↦ ¬ D.Local q ∧ (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧
@@ -144,7 +146,7 @@ structure CodeStepsG [Host] (D : Disp) (A : Prop) {Loc G : Type} (g0 : G) (steps
     let oth := fun (F : Claim → MachineData → Nat → Ghost → G → DataMem × (Claim → Loc) → BitVec 64 → Prop) q ↦
       ∃ c' m0' i' on' st', Concurrent c c' ∧ At c' m0' i' γ g on' st' s ∧
         (∀ p, ¬ D.Local p → st'.data.dmem.get? p = st.data.dmem.get? p) ∧ F c' m0' i' γ g s q
-    Eventually (RunStepIn Host.exe D.rt (Rd c m0 i γ g s) (Wr c m0 i γ g s))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd c m0 i γ g s) (Wr c m0 i γ g s))
       (fun st₁ ↦ D.stop st₁ ∨ SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) on (Rd c m0 i γ g s) (Wr c m0 i γ g s) (oth Rd) (oth Wr)
         held
         (fun q ↦ ¬ D.Local q ∧ (st.data.dmem.get? q).isSome ∧ ¬ γ.rt.own q ∧ ¬ γ.gone q ∧ ¬ D.Barred q ∧
@@ -708,6 +710,7 @@ theorem CodeStepsG.safe [Host] {A : Prop}
             exact .inr (.inr ⟨r'.m0, _, r'.once, r'.st, e ▸ ⟨by rw [R.worker, R'.worker]; exact Ne.symm hv,
               I.apart w _ r r' (Ne.symm hv) hr hr'⟩, e ▸ R'.at_, fun o ho ↦ ⟨_, r', o, hv, hr', ho, rfl⟩⟩)
         · exact .inr (.inl (h.finView _ _ _ _ _ _ I.rep hf R.view)))
+    replace hseg := run_data hseg (.of_inv (h.ghost _ _ _ _ (h.rep _ _ _ _ _ _ _ _ hat0)).1.1.1 fun q hq ↦ (h.foot _ _ _ _ _ _ _ _ q hat0 hq).2.1)
     rw [R.worker] at hseg
     refine Eventually.monoR hseg fun st₁ hs₁ ↦ hs₁.imp id fun hs₁ ↦ ?_
     refine SegEnd.mono (fun q _ ↦ ?_) (fun q _ ↦ ?_) (fun _ h ↦ h) (fun _ h ↦ h) (fun q hq ↦ ?_) (fun fr on' st' hG ↦ ?_) hs₁

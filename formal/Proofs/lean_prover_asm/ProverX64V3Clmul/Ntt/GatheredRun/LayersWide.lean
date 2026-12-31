@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.BlockTurn
 public import ProverAsm.Commit.X64.Keep.Post
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 import ProverAsm.Runtime.Bytes
 
@@ -111,7 +112,7 @@ def RunLayersWide [Host] (N0 : Nat) : Prop :=
   ∀ (D : Nat) (ev tb : BitVec 64) (a : RunLayersArgs) (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (m : MachineData),
     RunLayersWidePre (rt.budget + N0) D ev tb a m → (∀ q, LayersRd (rt.budget + N0) D ev tb a m q → Rd q) →
     (∀ q, InRange a.bufPtr (8 * a.buf.length) q ∨ scratch m (rt.budget + N0) q → Wr q) →
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st => st.pc = retOf m ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st => st.pc = retOf m ∧
       rspOf st.data = rspOf m + 8#64 ∧ RunLayersWidePost (rt.budget + N0) D a m st.data)
       ⟨m, Kraken.label! runLayersLabel⟩
 

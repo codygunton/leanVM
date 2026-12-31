@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Deep.IpResize
 public import ProverX64V3Clmul.Ntt.Deep.IpRows
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -325,7 +326,7 @@ theorem enter_layers (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem)
 /-- **`run_layers` on a task**: from 157 to its return. -/
 theorem layers_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (ht : γ.tok c.worker = lineTok line)
     (Z : Sized k x m0 i (cellOf D c) line len st) (hi : i < c.stop) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s =>
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun s =>
       Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (Wr0 D c m0 γ) ∧
         Rowed k D x c m0 i line len s) st := by
   have h0 := C.pre.stack

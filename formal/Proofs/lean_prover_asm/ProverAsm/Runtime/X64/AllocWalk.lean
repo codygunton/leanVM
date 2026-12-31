@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.AllocCallee
 public import ProverAsm.Runtime.X64.AllocCut
 public import ProverAsm.Runtime.X64.Topology.HashSet.Kit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -162,8 +163,8 @@ theorem allocWalk {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cu
       Kept st.data.dmem st1.data.dmem →
       SameOutside st.data.dmem st1.data.dmem (InLim (wenv F m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) lim) →
       OffWs S m0 Ws st.data.dmem st1.data.dmem → Ran S W m0 bs st.data.dmem st1.data.dmem →
-      Eventually (RunStepIn Host.exe rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st1) :
-    Eventually (RunStepIn Host.exe rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st := by
+      Eventually (RunStepIn Host.exe rt.loose (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st1) :
+    Eventually (RunStepIn Host.exe rt.loose (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st := by
   subst hro
   have hwf : (wenv F m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec).WFRo := wenv_wf h0 hF hstk
     (fun r hr ↦ (List.mem_append.mp hr).elim (fun h ↦ (hWs r h).win) fun h ↦ (hRs r h).win) hW2 hWR
@@ -240,7 +241,7 @@ theorem memsetStep {S' : Nat} {st : MachineState} (h : Frm S F 0 ex pu m0 st.dat
     (hS : F + S' ≤ S) (hpc : st.pc = Kraken.label! "memset")
     (hr : Rng S m0 st.data (AllocWr S W m0 bs) (reg st.data .rdi, (reg st.data .rdx).toNat)) {P : MachineState → Prop}
     (cont : ∀ st1, RetOf (fun m m' ↦ UpToScratch S' MemsetPost m m' ∧ m'.df = false) st.data st1 → P st1) :
-    Eventually (RunStepIn Host.exe rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st := by
+    Eventually (RunStepIn Host.exe rt.loose (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st := by
   have hsk := stackOk_down h0 h.stk h.rsp0 hS
   have h00 : StackOk st.data 0 := stackOk_down h0 h.stk h.rsp0 (show F + 0 ≤ S by omega)
   have hnw : NoWrap (rspOf st.data) 8 := by unfold NoWrap; have := hsk.2.1; omega

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.SrcWalks
 public import ProverX64V3Clmul.Ntt.GatheredRun.CopyRun
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.SrcWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.StreamWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.CopyWalks
@@ -156,7 +157,7 @@ theorem gather_turn (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64
     (E : GatherEnv d0 x s b R n I S Stk Rd Wr) (hw : WordAt f (b + BitVec.ofNat 64 24) 8 n)
     (hI : WordAt f (b + BitVec.ofNat 64 40) 8 (BitVec.ofNat 64 I).toNat) {i : Nat} (hi : i < R)
     (hpc : st.pc = Host.addrOf (k + 497)) (A : GRow d0 f x s b R n I S i st.data) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s' => GRow d0 f x s b R n I S (i + 1) s'.data ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s' => GRow d0 f x s b R n I S (i + 1) s'.data ∧
       (i + 1 < R → s'.pc = Host.addrOf (k + 497)) ∧ (i + 1 = R → s'.pc = Host.addrOf (k + 511))) st := by
   obtain ⟨S1, hw1, hs1, hr1⟩ := wWRow_run
   obtain ⟨S2, hw2, hs2, hr2⟩ := wWRowBack_run
@@ -397,7 +398,7 @@ theorem gather_rows (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64
     (hI : WordAt f (b + BitVec.ofNat 64 40) 8 (BitVec.ofNat 64 I).toNat) :
     ∀ (r i : Nat) (st : MachineState), i + (r + 1) = R → st.pc = Host.addrOf (k + 497) →
       GRow d0 f x s b R n I S i st.data →
-      Eventually (RunStepIn Host.exe rt Rd Wr)
+      Eventually (RunStepIn Host.exe rt.loose Rd Wr)
         (fun s' => s'.pc = Host.addrOf (k + 511) ∧ GRow d0 f x s b R n I S R s'.data) st
   | 0, i, st, hr, hpc, A => by
     refine (gather_turn hS hk E hw hI (by omega) hpc A).monoR fun s' ⟨A', _, h⟩ => ⟨h (by omega), ?_⟩

@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.Tramp.PadSlot
+public import ProverAsm.Runtime.X64.CallRule
 import Mathlib.Tactic.Ring
 public import ProverAsm.Runtime.X64.CallRule
 
@@ -463,7 +464,7 @@ variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {k : Nat} {x : PadCt
 the task's end with every slot done. -/
 public theorem slots_loop (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) (hin : SlotsIn Rd Wr x)
     {m : MachineData} : ∀ (j s : Nat) {d : MachineData}, x.slots - s = j + 1 → SlotHead x s d →
-      Done x m s d → Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦
+      Done x m s d → Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦
         st.pc = Host.addrOf (k + taskEnd) ∧ Done x m x.slots st.data)
         ⟨d, Host.addrOf (k + slotAt)⟩ := by
   intro j

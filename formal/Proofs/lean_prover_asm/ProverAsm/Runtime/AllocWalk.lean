@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.AllocCallee
 public import ProverAsm.Runtime.RunKept
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -44,7 +45,7 @@ variable [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → P
 
 /-- **A run inside a segment, then the rest of the walk.** -/
 theorem AllocGo.runs {k : Nat} {bs : List (BitVec 64 × Nat)} {st : MachineState}
-    (h : Eventually (RunStepIn Host.exe rt (AllocRd S R W m bs) (AllocWr S W m bs))
+    (h : Eventually (RunStepIn Host.exe rt.loose (AllocRd S R W m bs) (AllocWr S W m bs))
       (fun st1 ↦ stop st1 ∨ AllocGo rt S tb R W m Mid stop End k bs st1) st) :
     AllocGo rt S tb R W m Mid stop End k bs st :=
   .run ((run_kept h).monoR fun _ ⟨h1, h2, h3⟩ ↦ h1.imp_right fun h1 ↦ ⟨⟨h2, h3⟩, h1⟩)

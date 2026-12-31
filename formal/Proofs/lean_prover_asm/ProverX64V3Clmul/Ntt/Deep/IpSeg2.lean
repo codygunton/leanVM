@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Deep.IpGrow
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -47,7 +48,7 @@ theorem not_refused (h : rspOf st.data = fr m0 8) : ¬ Refused m0 st := fun hr =
 lines or more. -/
 theorem reserve_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ s.data.dmem)
     (A : AtReserve k x m0 i (cellOf D c) line len s) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s1 => (X64.Reserve.AtHandleError s1 ∧ 2 ^ 55 ≤ x.need) ∨
         ∃ nc, Nums x i line len (reg s.data) nc ∧ 4 ≤ nc.toNat ∧ nc.toNat ≤ 2 * x.need + 4 ∧
         ((line.2 = 0 ∧ ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg s.data)) ka kf 98 nc
@@ -242,7 +243,7 @@ theorem borrow_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hdf : 
 more. -/
 theorem seg2 (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.start ≤ i) (hi : i < c.stop)
     (hdf : st.data.df = false) (h : At2 k D x c m0 i (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => (D.stop s ∧ 2 ^ 55 ≤ x.need) ∨
         (Post0 D (IpBd k ka kf D x i) c m0 2 γ st (fun _ => False) s ∧ ¬ Refused m0 s) ∨
         ∃ n ≤ askMost x, AlignedIn (D.rt.at γ.rt) 6 n (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s

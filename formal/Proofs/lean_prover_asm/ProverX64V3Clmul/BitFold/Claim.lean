@@ -6,6 +6,7 @@ public import ProverAsm.Runtime.ClaimAlloc
 public import ProverAsm.Runtime.RunKept
 public import ProverAsm.Runtime.X64.ClaimConf
 public import ProverAsm.Commit.X64.Keep.Plan
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -201,7 +202,7 @@ theorem CallIn.ret (h : CallIn rt S S' R W m0 bs ws m) {bl bs' : List (BitVec 64
 /-- A run of the function's code is a run of the claim's segment, with its footprint. -/
 theorem seg_of {bl : List (BitVec 64 × Nat)} {P : MachineState → Prop} {st : MachineState}
     (h : Eventually (X64.Conf.claim rt (AllocRd S R W m0 (bl ++ bs)) (AllocWr S W m0 (bl ++ bs))).tr P st) :
-    Eventually (RunStepIn Host.exe rt (AllocRd S R W m0 (bl ++ bs)) (AllocWr S W m0 (bl ++ bs)))
+    Eventually (RunStepIn Host.exe rt.loose (AllocRd S R W m0 (bl ++ bs)) (AllocWr S W m0 (bl ++ bs)))
       (fun st1 ↦ P st1 ∧ Ran S W m0 (bl ++ bs) st.data.dmem st1.data.dmem) st := run_kept h
 
 omit [Host] in

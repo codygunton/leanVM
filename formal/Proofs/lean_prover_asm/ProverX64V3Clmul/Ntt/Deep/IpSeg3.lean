@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Deep.IpSeg2
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -100,7 +101,7 @@ theorem done_ready (C : Cx D x k ka kf kr N0 P Bad c m0 γ d) (hG : Grows x m0 (
 /-- **From boundary 4 the lines are ready**, after the rest of `do_reserve_and_handle`. -/
 theorem ready_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem)
     (r : At4 k ka kf D x c m0 i (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (Wr0 D c m0 γ) ∧
         ∃ line len, γ.tok c.worker = lineTok line ∧ Ready k x m0 i (cellOf D c) line len s) st := by
   rcases r with ⟨line, len, ht, R⟩ | ⟨line, len, sv, nc, q, ht, F, hG⟩
@@ -126,7 +127,7 @@ theorem copy_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.
     (hcap : ReservePcsSeg.W8 st.data.dmem (gbase m0 + 24#64) (BitVec.ofNat 64 line.2))
     (ht : γ.tok c.worker = (q, 64 * nc.toNat) :: lineTok line) (hax : (reg st.data .rax).setWidth 32 = 0#32)
     (htmp : ReservePcsSeg.W8 st.data.dmem (gbase m0 + 16#64) q) (hal : q.toNat % 64 = 0) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => FreeIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
         (Post0 D (IpBd k ka kf D x i) c m0 3 γ st)) st := by
   have hroom := C.at_.roomRt
@@ -238,7 +239,7 @@ theorem copy_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.
 /-- **Segment 3.** It stops only if the allocation failed. -/
 theorem seg3 (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (hlo : c.start ≤ i) (hi : i < c.stop)
     (h : At3 k ka kf D x c m0 i (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => (D.stop s ∧ Refused m0 st) ∨ Post0 D (IpBd k ka kf D x i) c m0 3 γ st (fun _ => False) s ∨
         FreeIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s (Post0 D (IpBd k ka kf D x i) c m0 3 γ st)) st := by
   -- a state with the lines ready ends the segment

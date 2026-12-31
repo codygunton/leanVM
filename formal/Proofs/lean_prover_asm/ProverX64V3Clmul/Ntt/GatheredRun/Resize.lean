@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.GatheredRun.ResizeWalks
 public import ProverX64V3Clmul.Ntt.GatheredRun.Seg3
 public import ProverX64V3Clmul.Ntt.Transpose.Zero
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.ResizeWalks
 import ProverAsm.Heavy
 
@@ -270,7 +271,7 @@ theorem zero_run {rt : Runtime} (hS : rt.budget ≤ S)
     (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (C : ResizeAt N S m0 cell line d Rd Wr) (hs : ScratchF d cell line (2 ^ 64 - 1) len) (hlt : len < (y.need + 7) / 8)
     (hcap : (y.need + 7) / 8 ≤ line.2) (hmax : (y.need + 7) / 8 ≤ 2 ^ 58) (A : At52 k y m0 cell len d st) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (At71 k y m0 line S d) st := by
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (At71 k y m0 line S d) st := by
   have hroom := C.room
   have hN : 512 ≤ N := by omega
   have h01 := C.stk.1
@@ -679,7 +680,7 @@ theorem resize_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.
     {line : BitVec 64 × Nat} {len : Nat} (R : Ready k y m0 (cellOf D c) line len st)
     (ht : γ.tok c.worker = lineTok line) (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (jWr D True y.W c m0 γ) ∧
         Still D y c m0 s.data.dmem ∧ ∃ len, Sized k y m0 (cellOf D c) line len s) st := by
   have C := ResizeAt.of h hG hco S R.scr ht hg hpl hh

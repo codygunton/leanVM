@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Rebuild.Reserve
 public import ProverX64V3Clmul.Ntt.Deep.IpSeg3
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -85,7 +86,7 @@ theorem done_ready (C : Cx D x k ka kf kr kl N0 c m0 γ d) (hG : Frame (capW x m
 /-- **From boundary 4 the lines are ready**, after the rest of `do_reserve_and_handle`. -/
 theorem ready_run (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem)
     (r : At4 k ka kf D x c m0 (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (Wr0 D c m0 γ) ∧
         ∃ line len, γ.tok c.worker = lineTok line ∧ Ready k x m0 (cellOf D c) line len s) st := by
   rcases r with ⟨line, len, ht, R⟩ | ⟨line, len, sv, nc, q, ht, F, hG⟩
@@ -111,7 +112,7 @@ theorem copy_run (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem)
     (hcap : ReservePcsSeg.W8 st.data.dmem (gbase m0 + 24#64) (BitVec.ofNat 64 line.2))
     (ht : γ.tok c.worker = (q, 64 * nc.toNat) :: lineTok line) (hax : (reg st.data .rax).setWidth 32 = 0#32)
     (htmp : ReservePcsSeg.W8 st.data.dmem (gbase m0 + 16#64) q) (hal : q.toNat % 64 = 0) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => FreeIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
 
           (Post0 D (Loc D x (At4 k ka kf D x)) c m0 e γ st)) st := by
@@ -224,7 +225,7 @@ theorem copy_run (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem)
 /-- **The growth**: from boundary 3 to 4. -/
 theorem grow_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem)
     (h : At3 k ka kf D x c m0 (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => D.stop s ∨ Post0 D (Loc D x (At4 k ka kf D x)) c m0 e γ st (fun _ => False) s ∨
         FreeIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
           (Post0 D (Loc D x (At4 k ka kf D x)) c m0 e γ st)) st := by

@@ -3,6 +3,7 @@ module
 public import ProverAsm.Layout.TableFill.Job
 public import ProverAsm.Layout.FnSite.Fn
 public import ProverAsm.Runtime.X64.LoneClaim
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `Table::fill` from `__tls_get_addr`'s return to its return
@@ -95,7 +96,7 @@ public section
 
 /-- **A claim that calls the C library's memory functions only is a run of the program**, from these functions' contracts. -/
 theorem quiet_run [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hM : MemSpecs rt rt.budget) {P : MachineState → Prop} {st : MachineState}
-    (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) : Eventually (step1 Host.exe) P st := by
+    (h : Eventually (RunStepIn Host.exe rt.loose Rd Wr) P st) : Eventually (step1 Host.exe) P st := by
   induction h with
   | done s h => exact .done _ h
   | step s mid h _ ih =>

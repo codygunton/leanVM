@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.BuiltRows.Kit
 public import ProverX64V3Clmul.Ntt.Deep.IpSeg1
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -533,7 +534,7 @@ theorem head_run (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.sto
 theorem tasked_end (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.stop)
     {line : BitVec 64 × Nat} (hline : ScratchAt st.data.dmem (cellOf D c) line) (htok : γ.tok c.worker = lineTok line)
     {s : MachineState} (T : Tasked k D x c m0 i st.data.dmem s) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => Post0 D (Loc D x i (At2 k D x)) c m0 e γ st (fun _ => False) s ∨
         RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
           (Post0 D (Loc D x i (At2 k D x)) c m0 e γ st fun _ => False)) s := by
@@ -599,7 +600,7 @@ theorem tasked_end (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.s
 /-- **The head**: from boundary `1 + 4 t` to `2 + 4 t`. -/
 theorem head_seg (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.stop)
     (hdf : st.data.df = false) (h : At1 k D x c m0 i (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => Post0 D (Loc D x i (At2 k D x)) c m0 e γ st (fun _ => False) s ∨
         RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
           (Post0 D (Loc D x i (At2 k D x)) c m0 e γ st fun _ => False)) st := by

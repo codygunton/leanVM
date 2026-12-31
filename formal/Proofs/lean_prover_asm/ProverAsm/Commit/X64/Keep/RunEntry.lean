@@ -3,6 +3,7 @@ module
 public import ProverAsm.Commit.X64.Keep.PubBound
 public import ProverAsm.Commit.X64.Keep.RunLink
 public import ProverAsm.Commit.X64.Keep.SegLoad
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -425,7 +426,7 @@ theorem run_seg0 {on : Option OnceRun} {st : MachineState}
     (hsh : ∀ q, InRange (lockWord m0) 4 q → Sh q ∧ ¬oW q)
     (hG : ∀ s', RunAt1 rt Ss σ0 T sc lanes m0 msg pin cx a ka w c i m γ on s' s →
       ClaimMove c.worker γ γ st.data.dmem s'.data.dmem (scratchRet m Ss) → G (fun _ ↦ False) on s') :
-    Eventually (RunStepIn Host.exe rt' Rd (scratchRet m Ss))
+    Eventually (RunStepIn Host.exe rt.loose' Rd (scratchRet m Ss))
       (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe rt₁ tb on Rd (scratchRet m Ss) oR oW held Sh st₁ G) st := by
   obtain ⟨M, hst⟩ : ∃ M, st = ⟨{ m with dmem := M }, (keepSink m0).entry⟩ := ⟨_, h0.at_⟩
   subst hst
@@ -437,7 +438,7 @@ theorem run_seg0 {on : Option OnceRun} {st : MachineState}
     show NoWrap (reg m .rdi) 8
     rw [hrdi]
     exact noWrap_slot h (by decide) (by decide)
-  have hrun := claim_toLoadG (tr := RunStepIn Host.exe rt' Rd (scratchRet m Ss))
+  have hrun := claim_toLoadG (tr := RunStepIn Host.exe rt.loose' Rd (scratchRet m Ss))
     (fun _ _ hs ↦ .inl (step1Acc_iff.mp hs)) hpc (hpc.label (j := 0) rfl) hpa hrt.1 hmap hnw hA hSs hRd fun _ hq ↦ hq
   refine (run_writes hrun).monoR fun st₁ ⟨hst₁, hso⟩ ↦ ?_
   rcases hst₁ with hst₁ | ⟨m1, ht, g, hL⟩

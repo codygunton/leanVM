@@ -7,6 +7,7 @@ public import Elf.X64.Sym.WalkIn
 public import Elf.X64.Sym.Cfg.Frame
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SlotSlicesClosure0Closure1
 public import ProverAsm.Runtime.LibcWitness.Steps
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 import ProverAsm.Heavy
 
@@ -93,7 +94,7 @@ abbrev Ran (bs : List (BitVec 64 × Nat)) (d d' : DataMem) : Prop := ProverAsm.R
 end
 
 /-- A step inside a segment of the claim while it holds the blocks `bs`. -/
-abbrev tr [Host] (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop := RunStepIn Host.exe x.rt (x.rd bs) (x.wr bs)
+abbrev tr [Host] (bs : List (BitVec 64 × Nat)) : MachineState → (MachineState → Prop) → Prop := RunStepIn Host.exe x.rt.loose (x.rd bs) (x.wr bs)
 
 end Ctx
 

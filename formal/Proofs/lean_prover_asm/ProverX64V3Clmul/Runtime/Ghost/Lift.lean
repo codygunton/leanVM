@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.Ghost.Run
 public import ProverX64V3Clmul.Runtime.Ghost.Call
 public import Elf.X64.Sym.Cfg.Acc
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -34,7 +35,7 @@ open NativeRustcX64.Sym.Cfg (SpecR)
 /-- **One step of a claim's ghost run** (see the module's docstring). It writes and frees no byte of the shared blocks `H`. -/
 def ClaimStep [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (m : MachineData) (g : MachineState)
     (mid : MachineState → Prop) : Prop :=
-  RunStepIn Host.exe (ghostRt rt S tb R W X m) (GRd S R W m g.data.dmem) (GWr S W H m g.data.dmem) g mid ∨ GAlloc rt S tb R W X H m g mid
+  RunStepIn Host.exe (ghostRt rt S tb R W X m).loose (GRd S R W m g.data.dmem) (GWr S W H m g.data.dmem) g mid ∨ GAlloc rt S tb R W X H m g mid
 
 /-- The machine's states that a state of `Q` stands for: the claim holds the blocks `bs` and reads the blocks `H`. -/
 def Stands [Kraken.Labels] (S : Nat) (tb : BitVec 64) (R W X : BitVec 64 → Prop) (H : List (BitVec 64 × Nat)) (m : MachineData) (Q : MachineState → Prop)

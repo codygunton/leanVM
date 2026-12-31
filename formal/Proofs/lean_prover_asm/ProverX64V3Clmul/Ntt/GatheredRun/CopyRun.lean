@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Ntt.GatheredRun.CopyWalks
 public import ProverX64V3Clmul.Ntt.GatheredRun.StreamCopy
 public import ProverAsm.Runtime.X64.ClaimConf
 public import ProverAsm.Witness.X64.Tramp.Stream
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.StreamWalks
 import all ProverX64V3Clmul.Ntt.GatheredRun.CopyWalks
 import ProverAsm.Heavy
@@ -264,7 +265,7 @@ theorem copy_regs (hc : c = copyA ∨ c = copyB) :
 theorem copy_line (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k)
     (C : CopyCode c) (E : CopyEnv d0 (lineDst base I J) s pass b R J S Stk Rd Wr) {i q : Nat} (hi : i < R) (hq : q < 8)
     (hpc : st.pc = Host.addrOf (k + c.line)) (A : CLine c d0 f (lineDst base I J) s base b I J S i q st.data) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s' =>
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s' =>
       CLine c d0 f (lineDst base I J) s base b I J S i (q + 1) s'.data ∧
         (q + 1 < 8 → s'.pc = Host.addrOf (k + c.line)) ∧ (q + 1 = 8 → s'.pc = Host.addrOf (k + c.done))) st := by
   obtain ⟨⟨sv1, sv2⟩, ⟨n1, n2⟩, -, ⟨t1, t2, t3, t4, t5⟩, -⟩ := copy_regs C.either
@@ -496,7 +497,7 @@ theorem copy_lines (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V
     (C : CopyCode c) (E : CopyEnv d0 (lineDst base I J) s pass b R J S Stk Rd Wr) {i : Nat} (hi : i < R) :
     ∀ (r q : Nat) (st : MachineState), q + (r + 1) = 8 → st.pc = Host.addrOf (k + c.line) →
       CLine c d0 f (lineDst base I J) s base b I J S i q st.data →
-      Eventually (RunStepIn Host.exe rt Rd Wr) (fun s' => s'.pc = Host.addrOf (k + c.done) ∧
+      Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s' => s'.pc = Host.addrOf (k + c.done) ∧
         CLine c d0 f (lineDst base I J) s base b I J S i 8 s'.data) st
   | 0, q, st, hr, hpc, A => by
     refine (copy_line hS hk C E hi (by omega) hpc A).monoR fun s' ⟨A', _, h⟩ => ⟨h (by omega), ?_⟩
@@ -871,7 +872,7 @@ theorem copy_row (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V3C
     (C : CopyCode c) (E : CopyEnv d0 (lineDst base I J) s pass b R J S Stk Rd Wr) {i : Nat} (hi : i < R)
     (hR : 64 * R < 2 ^ 64) (hpc : st.pc = Host.addrOf (k + c.head))
     (A : CRow c d0 (lineDst base I J) s pass base b R I J S i st.data) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s' => (i + 1 < R → s'.pc = Host.addrOf (k + c.head) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s' => (i + 1 < R → s'.pc = Host.addrOf (k + c.head) ∧
         CRow c d0 (lineDst base I J) s pass base b R I J S (i + 1) s'.data) ∧
       (i + 1 = R → BlockOut k d0 (lineDst base I J) s pass (b + 8#64) R (CopyMem b S) s')) st :=
   (toRun (copy_head hk C E hi hpc A)).bindR fun s1 ⟨hpc1, L, F⟩ =>
@@ -882,7 +883,7 @@ theorem copy_rows (hS : rt.budget ≤ S) (hk : NativeRustcX64.Placed ProverX64V3
     (C : CopyCode c) (E : CopyEnv d0 (lineDst base I J) s pass b R J S Stk Rd Wr) (hR : 64 * R < 2 ^ 64) :
     ∀ (r i : Nat) (st : MachineState), i + (r + 1) = R → st.pc = Host.addrOf (k + c.head) →
       CRow c d0 (lineDst base I J) s pass base b R I J S i st.data →
-      Eventually (RunStepIn Host.exe rt Rd Wr)
+      Eventually (RunStepIn Host.exe rt.loose Rd Wr)
         (BlockOut k d0 (lineDst base I J) s pass (b + 8#64) R (CopyMem b S)) st
   | 0, i, st, hr, hpc, A => (copy_row hS hk C E (by omega) hR hpc A).monoR fun _ h => h.2 (by omega)
   | r + 1, i, st, hr, hpc, A => (copy_row hS hk C E (by omega) hR hpc A).bindR fun s' h => by

@@ -5,6 +5,7 @@ public import ProverAsm.Witness.X64.Lanes.Contract
 public import ProverAsm.Runtime.LibcWitness.Heap
 public import ProverAsm.Witness.X64.Confined
 public import Elf.X64.Got
+public import ProverAsm.Runtime.X64.CallRule
 import Mathlib.Data.BitVec
 import Mathlib.Tactic.LinearCombination
 
@@ -337,7 +338,7 @@ set_option maxRecDepth 8000 in
 public theorem commit_part1 (hp : Placed code k) {S' : Nat} (hcpy : rt.budget ≤ S') {m : MachineData}
     {F cp gp R D W v8 v16 v24 : BitVec 64} {n s g w : Nat}
     (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (hin : CommitIn Rd Wr S' F D cp gp) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + call1Ret) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + call1Ret) ∧
       C1Done S' m st.data F R D W n g) ⟨m, Host.addrOf (k + commitAt)⟩ := by
   let env := c1T.env m (regions1 F cp gp) (vars1 w R) (Host.addrOf (k + call1Ret)).toBitVec
   have hwf : env.WFRo := commit_wf1 h _
@@ -563,7 +564,7 @@ public theorem commit_part2 (hp : Placed code k) {S' : Nat} {m d : MachineData}
     {F cp gp R D W v8 v16 v24 : BitVec 64} {n s g w : Nat}
     (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h1 : C1Done S' m d F R D W n g)
     (hin : CommitIn Rd Wr S' F D cp gp) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + loopOut) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + loopOut) ∧
       C2Done S' m st.data F R D) ⟨d, Host.addrOf (k + call1Ret)⟩ := by
   have hs := h.stack
   have ht := h.top
@@ -1168,7 +1169,7 @@ public theorem commit_part3 (hp : Placed code k) {S' : Nat} (hcpy : rt.budget �
     {F cp gp R D W v8 v16 v24 : BitVec 64} {n s g w : Nat}
     (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (h2 : C2Done S' m d F R D)
     (hin : CommitIn Rd Wr S' F D cp gp) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧
       CommitDone S' m st.data F R D) ⟨d, Host.addrOf (k + loopOut)⟩ := by
   refine walk_thenRun hp wC3 (commit_wf3 h h2 _) (.of ⟨ProverAsm.Runtime.rwIn (hin.frame8 h.stack),
     ProverAsm.Runtime.roIn (show 1 ∈ [1] by decide) hin.gotI, trivial⟩) ⟨rfl, trivial⟩ rfl (commit_match3 h h2 _)
@@ -1188,7 +1189,7 @@ public theorem commit_part3 (hp : Placed code k) {S' : Nat} (hcpy : rt.budget �
 public theorem commit_spec (hp : Placed code k) {S' : Nat} (hcpy : rt.budget ≤ S') {m : MachineData}
     {F cp gp R D W v8 v16 v24 : BitVec 64} {n s g w : Nat}
     (h : CommitOk S' m F cp gp R D W v8 v16 v24 n s g w) (hin : CommitIn Rd Wr S' F D cp gp) :
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun st ↦ st.pc = Host.addrOf (k + call2Ret) ∧
       CommitDone S' m st.data F R D) ⟨m, Host.addrOf (k + commitAt)⟩ :=
   (commit_part1 hp hcpy h hin).bindR fun ⟨d1, _⟩ ⟨hpc1, h1⟩ ↦ by
     simp only at hpc1

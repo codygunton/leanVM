@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Layout.X64.Build.Jobs.MemoryImage.Cols
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -212,7 +213,7 @@ theorem memoryImage_run (hp : Placed code k) (rt : Runtime) {S T : Nat} (hS : rt
   have hx : Ok x := ⟨hrdi, hrsi, hrdx, hst, hJ, hinv, hdf, hg "memcpy" (by decide), fun p hp ↦ hp.elim (hgc p) (hgs p),
     by show 480 ≤ S; omega, hpz, hb⟩
   have hcs : x.cl.stop * 1024 ≤ x.cells := (Nat.le_div_iff_mul_le (by decide)).mp (show c.stop ≤ cells / 1024 from hcn)
-  have hW : Runs x (RunStepIn Host.exe rt (fun q ↦ (InRegions (memoryImageReads y mem gpow) q ∨ CallGot q) ∨
+  have hW : Runs x (RunStepIn Host.exe rt.loose (fun q ↦ (InRegions (memoryImageReads y mem gpow) q ∨ CallGot q) ∨
       wordsW y.cols 1024 cells c q ∨
       scratchRet m S q) (fun q ↦ wordsW y.cols 1024 cells c q ∨ scratchRet m S q)) _ _ :=
     ⟨fun _ _ h ↦ .inl (step1Acc_iff.mp h), memcpy_in le_rfl, fun q hq ↦ ⟨.inr (.inr hq), .inr hq⟩, fun q hq ↦

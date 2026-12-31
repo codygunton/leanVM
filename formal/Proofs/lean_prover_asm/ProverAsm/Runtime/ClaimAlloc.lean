@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.ClaimTls
 public import ProverX64V3Clmul.Runtime.SegAlloc
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A dispatch whose claims allocate and free blocks
@@ -129,9 +130,9 @@ with the blocks that the claim then keeps. After each of them it goes on from ev
 def AllocGo [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 64 → Prop) (m : MachineData)
     (Mid : List (BitVec 64 × Nat) → DataMem → Prop) (stop : MachineState → Prop) (End : List (BitVec 64 × Nat) → MachineState → Prop) :
     Nat → List (BitVec 64 × Nat) → MachineState → Prop
-  | 0, bs, st => Eventually (RunStepIn Host.exe rt (AllocRd S R W m bs) (AllocWr S W m bs))
+  | 0, bs, st => Eventually (RunStepIn Host.exe rt.loose (AllocRd S R W m bs) (AllocWr S W m bs))
       (fun st1 ↦ stop st1 ∨ Ran S W m bs st.data.dmem st1.data.dmem ∧ End bs st1) st
-  | k + 1, bs, st => Eventually (RunStepIn Host.exe rt (AllocRd S R W m bs) (AllocWr S W m bs))
+  | k + 1, bs, st => Eventually (RunStepIn Host.exe rt.loose (AllocRd S R W m bs) (AllocWr S W m bs))
       (fun st1 ↦ stop st1 ∨ Ran S W m bs st.data.dmem st1.data.dmem ∧ AllocCall rt S tb R W m bs st1 fun bs' st' ↦
         Mid bs' st'.data.dmem ∧ AllocGo rt S tb R W m Mid stop End k bs' st') st
 
@@ -278,7 +279,7 @@ variable [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64} {R W : BitVec 64 → P
 
 /-- **A run inside a segment, then the rest of the walk.** -/
 theorem AllocGo.run {k : Nat} {bs : List (BitVec 64 × Nat)} {st : MachineState}
-    (h : Eventually (RunStepIn Host.exe rt (AllocRd S R W m bs) (AllocWr S W m bs))
+    (h : Eventually (RunStepIn Host.exe rt.loose (AllocRd S R W m bs) (AllocWr S W m bs))
       (fun st1 ↦ stop st1 ∨ Ran S W m bs st.data.dmem st1.data.dmem ∧ AllocGo rt S tb R W m Mid stop End k bs st1) st) :
     AllocGo rt S tb R W m Mid stop End k bs st := by
   cases k <;> rw [AllocGo] at * <;> refine eventually_trans _ _ _ _ h fun st1 h1 ↦ ?_ <;> rcases h1 with h1 | ⟨hr, h1⟩
@@ -343,7 +344,7 @@ at a call it is the call that ends the segment, and each return is the next boun
 theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d0 : DataMem} {i : Nat} {γ : Ghost} {st : MachineState}
     {bs : List (BitVec 64 × Nat)} {line : BitVec 64 × Nat} {last : Prop} {G : List (BitVec 64 × Nat) → MachineState → Prop}
     {X : MachineState → Prop} (hco : ClaimOf D.T D.job.tasks c)
-    (hgo : Eventually (RunStepIn Host.exe D.rt (AllocRd D.S R W m0 bs) (AllocWr D.S W m0 bs))
+    (hgo : Eventually (RunStepIn Host.exe D.rt.loose (AllocRd D.S R W m0 bs) (AllocWr D.S W m0 bs))
       (fun st1 ↦ D.stop st1 ∨ Ran D.S W m0 bs st.data.dmem st1.data.dmem ∧ (last ∧ End bs st1 ∨
         ¬ last ∧ AllocCall D.rt D.S (D.tbs c.worker) R W { m0 with dmem := d0 } bs st1 G ∨ X st1)) st)
     (hh : ClaimHeld D U c bs line (γ.tok c.worker) st.data.dmem) (hown : OwnOk D U R' W' R W c m0 γ st.data.dmem)
@@ -358,7 +359,7 @@ theorem AllocCall.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d
       B c m0 (i + 1) tk' st')
     (hend : last → ∀ st', End bs st' → ClaimHeld D U c [] line (lineTok line) st'.data.dmem →
       i + 1 = n c ∧ B c m0 (i + 1) (lineTok line) st' ∧ Q' c bs st'.data.dmem) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ))
       (fun st₁ ↦ D.stop st₁ ∨ Ran D.S W m0 bs st.data.dmem st₁.data.dmem ∧ X st₁ ∨
         SegPost D U False W' Q' n B c m0 i γ st (fun _ ↦ False) st₁ ∨
         FreeIn (D.rt.at γ.rt) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁ (SegPost D U False W' Q' n B c m0 i γ st) ∨
@@ -771,13 +772,13 @@ theorem AllocGo.seg (O : LocalJob.EntryOk D) {c : Claim} {m0 : MachineData} {d0 
       B c m0 (i + 1) tk' st')
     (hend : k = 0 → ∀ st', End bs st' → ClaimHeld D U c [] line (lineTok line) st'.data.dmem →
       i + 1 = n c ∧ B c m0 (i + 1) (lineTok line) st' ∧ Q' c bs st'.data.dmem) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ))
       (fun st₁ ↦ D.stop st₁ ∨ SegPost D U False W' Q' n B c m0 i γ st (fun _ ↦ False) st₁ ∨
         FreeIn (D.rt.at γ.rt) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁ (SegPost D U False W' Q' n B c m0 i γ st) ∨
         ReallocIn (D.rt.at γ.rt) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁ (SegPost D U False W' Q' n B c m0 i γ st) ∨
         RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R' W' c m0 γ) (jWr D U W' c m0 γ) st₁
           (SegPost D U False W' Q' n B c m0 i γ st fun _ ↦ False)) st := by
-  have key : ∀ {last : Prop} {G : List (BitVec 64 × Nat) → MachineState → Prop} (h : Eventually (RunStepIn Host.exe D.rt (AllocRd D.S R W m0 bs)
+  have key : ∀ {last : Prop} {G : List (BitVec 64 × Nat) → MachineState → Prop} (h : Eventually (RunStepIn Host.exe D.rt.loose (AllocRd D.S R W m0 bs)
       (AllocWr D.S W m0 bs)) (fun st1 ↦ D.stop st1 ∨ Ran D.S W m0 bs st.data.dmem st1.data.dmem ∧ (last ∧ End bs st1 ∨
         ¬ last ∧ AllocCall D.rt D.S (D.tbs c.worker) R W { m0 with dmem := d0 } bs st1 G ∨ False)) st) h1 h2, _ := fun h h1 h2 ↦
     Eventually.monoR (AllocCall.seg (X := fun _ ↦ False) (R' := R') (W' := W') (Q' := Q') (B := B) (n := n) (i := i) O hco h hh hown hg hpl hsrc htok hhu h1 h2)

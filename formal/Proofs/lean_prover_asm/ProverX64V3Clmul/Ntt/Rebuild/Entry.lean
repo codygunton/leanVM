@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Rebuild.Kit
 public import ProverX64V3Clmul.Ntt.Deep.IpSeg1
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -170,7 +171,7 @@ theorem enter_run (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (hpc : st.p
 theorem entry_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (hpc : st.pc = D.job.entry)
     (hreg : ∀ r, reg st.data r = reg m0 r) (hdf : st.data.df = false) (hF : Frame [] m0 st.data.dmem)
     (hrest : Rested D c (γ.tok c.worker) st.data.dmem) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
         (Post0 D (Loc D x (At1 k D x)) c m0 e γ st fun _ => False)) st := by
   have hO := C.at_.entryOk
@@ -298,7 +299,7 @@ theorem tls_run (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (hpc : st.pc 
 -/
 theorem tls_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (hdf : st.data.df = false)
     (h : At1 k D x c m0 (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
       (fun s => Post0 D (Loc D x (At2 k D x)) c m0 e γ st (fun _ => False) s ∨
         RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s
           (Post0 D (Loc D x (At2 k D x)) c m0 e γ st fun _ => False)) st := by

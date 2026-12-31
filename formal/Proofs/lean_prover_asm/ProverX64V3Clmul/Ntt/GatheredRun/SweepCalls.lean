@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.GatheredRun.SweepRows
 public import ProverX64V3Clmul.Ntt.GatheredRun.SweepWalks
 public import ProverX64V3Clmul.Ntt.GatheredRun.FillRun
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -50,7 +51,7 @@ def LeafIn [Host] {α : Type} (l : Label) (Pre : Nat → α → MachineData → 
     Pre (rt.budget + N0) a m → NttAt m.dmem (self a) ev tb (dim a) →
     (∀ q, LeafRd (rt.budget + N0) (nttRegionsL (self a) ev tb (dim a) ++ cells a) (blk a) (src a) m q → Rd q) →
     (∀ q, InRange (blk a).1 (blk a).2 q ∨ scratchRet m (rt.budget + N0) q → Wr q) →
-    Eventually (RunStepIn Host.exe rt Rd Wr) (fun s => s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr) (fun s => s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
       Post (rt.budget + N0) a m s.data) ⟨m, Kraken.label! l⟩
 
 /-- `s0`'s contract: a block of three layers. -/

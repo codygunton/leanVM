@@ -4,6 +4,7 @@ public import ProverAsm.Witness.X64.Tramp.Fc.Interfaces
 public import ProverAsm.Witness.X64.Tramp.Round.Spec
 public import ProverAsm.Witness.X64.Linear.Spec
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Witness.X64.Tramp.Fc.Interfaces
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Runtime.X64.CallRule
@@ -212,7 +213,7 @@ theorem fcLinear_spec (hp : Placed fcCode k) (hlin : Linear.LinearSpecIn) : FcLi
     · change InRange (stackOf s.data linearStack) roundStack p at h
       rw [hstk] at h
       exact hin.frame p (hbelowFB p h)
-  have linRun : Eventually (ProverAsm.Runtime.RunStepIn Host.exe rt Rd Wr)
+  have linRun : Eventually (ProverAsm.Runtime.RunStepIn Host.exe rt.loose Rd Wr)
       (fun st ↦ st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧ LinearPost s.data st.data) s := by
     obtain ⟨ds, ps⟩ := s
     obtain rfl : ps = _ := hpc.1

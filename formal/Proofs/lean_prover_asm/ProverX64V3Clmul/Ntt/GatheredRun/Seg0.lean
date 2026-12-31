@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Ntt.GatheredRun.Bounds
 public import ProverX64V3Clmul.Ntt.GatheredRun.Walks
 public import Elf.X64.Sym.WalkIn
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -32,7 +33,7 @@ public section
 
 /-- A run of the closure's code is a run of the claim's. -/
 theorem toRun [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop} {st : MachineState}
-    (h : Eventually (step1Acc Rd Wr Host.exe) P st) : Eventually (RunStepIn Host.exe rt Rd Wr) P st :=
+    (h : Eventually (step1Acc Rd Wr Host.exe) P st) : Eventually (RunStepIn Host.exe rt.loose Rd Wr) P st :=
   Eventually.of_imp (fun _ _ h => .inl (step1Acc_iff.mp h)) h
 
 /-- An address as an offset from another. -/
@@ -223,7 +224,7 @@ theorem seg0 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     {Rest : Claim → MachineData → Nat → List (BitVec 64 × Nat) → MachineState → Prop} (hn : 1 ≠ n c)
     {γ : Ghost} {st : MachineState} (hco : ClaimOf D.T D.job.tasks c) (hb : Bd k D y Rest c m0 0 (γ.tok c.worker) st)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun st₁ => RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ)
         (jWr D True y.W c m0 γ) st₁ (SegPost D True A y.W Q n (Bd k D y Rest) c m0 0 γ st fun _ => False)) st := by
   obtain ⟨r, a⟩ := hb

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Ntt.Transpose.CopyRest
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Ntt.Transpose.Walks
 
 /-!
@@ -272,7 +273,7 @@ theorem copy_out {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : MemcpyS
 the tile in the output and the call's stack. -/
 theorem copy_outIn (hp : Placed code k) (hx : Ok x) (hb : x.rt.budget ≤ x.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 176 x.Out (Hh x) c306 (P306 x) g st (rtRel x.Rel)) :
-    Eventually (RunStepIn Host.exe x.rt (CopyRd x (g 54)) (CopyWr x))
+    Eventually (RunStepIn Host.exe x.rt.loose (CopyRd x (g 54)) (CopyWr x))
       (fun st' ↦ ∃ g', At2 k x.m0 176 x.Out (Hd x) c30 (P30 x) g' st' (rtRel x.Rel) ∧ g' 54 = g 54) st :=
   copy_outR (C := X64.Conf.claim x.rt (CopyRd x (g 54)) (CopyWr x)) hp hx (ProverAsm.Runtime.X64.memcpyR_claim hb) hA
     ⟨fun _ h ↦ h, fun _ h ↦ h⟩

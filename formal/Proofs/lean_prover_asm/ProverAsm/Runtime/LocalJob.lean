@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.EndState
 public import ProverAsm.Runtime.Order
+public import ProverAsm.Runtime.X64.CallRule
 
 /-! # Jobs whose claims share nothing that one of them writes
 
@@ -117,7 +118,7 @@ structure LocalJob [Host] (D : Disp) (U A : Prop) (R W : Claim → BitVec 64 →
     (∀ b ∈ γ.rt.live, b ∉ D.σ.live → ∀ q, InRange b.1 b.2 q → RtMem D.σ D.T D.lines D.mem q) → SameThreads D.σ γ.rt →
     (¬ U → ∀ b ∈ lineTok (D.lines c.worker), b ∈ γ.tok c.worker) →
     (∀ p, InHole p → (D.mem.get? p).isNone → (st.data.dmem.get? p).isNone) →
-    Eventually (RunStepIn Host.exe D.rt (jRd D U R W c m0 γ) (jWr D U W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D U R W c m0 γ) (jWr D U W c m0 γ))
       (fun st₁ ↦ D.stop st₁ ∨ SegPost D U A W Q n B c m0 i γ st (fun _ ↦ False) st₁ ∨
         FreeIn (D.rt.at γ.rt) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st₁ (SegPost D U A W Q n B c m0 i γ st) ∨
         ReallocIn (D.rt.at γ.rt) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st₁ (SegPost D U A W Q n B c m0 i γ st) ∨

@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Linear.Spec
 public import ProverAsm.Witness.X64.Tramp.Round.Iota
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Witness.X64.Tramp.Round.Walks
 public import ProverAsm.Runtime.X64.CallRule
 
@@ -312,7 +313,7 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSp
     · change InRange (stackOf s.data linearStack) roundStack p at h
       rw [hstk] at h
       exact hin.frame p (hbelowFB p h)
-  have linRun : Eventually (RunStepIn Host.exe rt Rd Wr)
+  have linRun : Eventually (RunStepIn Host.exe rt.loose Rd Wr)
       (fun st ↦ st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧ LinearPost s.data st.data) s := by
     obtain ⟨ds, ps⟩ := s
     obtain rfl : ps = _ := hpc.1

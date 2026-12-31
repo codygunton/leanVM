@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.GatheredRun.GrowStates
 public import ProverX64V3Clmul.Ntt.GatheredRun.Seg0
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -52,7 +53,7 @@ theorem reserve_run (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGloba
     (hg : y.need ≤ 2 ^ 61) (h0 : StackOk m0 D.S) {line : BitVec 64 × Nat} {len : Nat} {st : MachineState}
     (A : AtReserve k y m0 (cellOf D c) line len st)
     (hR : ReservePcsSeg.Room (resOf k m0 (cellOf D c) line (reg st.data)) st.data.dmem) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => X64.Reserve.AtHandleError s ∨ ∃ nc, Nums y line len (reg st.data) nc ∧ 4 ≤ nc.toNat ∧
         ((line.2 = 0 ∧ ReservePcsSeg.AtMemalign (resOf k m0 (cellOf D c) line (reg st.data)) ka kf 98 nc
             (reg st.data .r12) st.data.dmem s) ∨
@@ -202,7 +203,7 @@ theorem seg2 (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k
     (hco : ClaimOf D.T D.job.tasks c) (r : Rests D y c m0 (γ.tok c.worker) st) (a : AtAlive k D y c m0 st)
     (hg : GhostOk D.rt D.T γ st.data.dmem) (hpl : Solid D γ st.data.dmem)
     (hh : ∀ q, InWords (γ.tok c.worker) q → RtMem D.σ D.T D.lines D.mem q) (hstop : ∀ st, AtStop st → D.stop st) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (fun s => D.stop s ∨ SegPost D True A y.W Q n B c m0 2 γ st (fun _ => False) s ∨
         RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ) s
           (SegPost D True A y.W Q n B c m0 2 γ st fun _ => False)) st := by

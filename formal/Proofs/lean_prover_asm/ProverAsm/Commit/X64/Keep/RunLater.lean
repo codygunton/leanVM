@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.PubNarrow
 public import ProverAsm.Runtime.SegRun
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverAsm.Commit.X64.LeafHash.Outer
 import ProverAsm.Heavy
 
@@ -14,7 +15,7 @@ functions, `memset` and `memcpy`. Their segments are proved for each `pre` of th
 `RunStepIn` with the same sets, words and boundaries (`segStepIn_run`).
 
 - `sinkAt2_segR`, `sinkAtX_segR`: the segment at boundary `2`, and the segment at each boundary from `3` on, for each
-  step relation `tr` that has the machine's steps. `tr := RunStepIn Host.exe rt _ _` with the identity is the machine's
+  step relation `tr` that has the machine's steps. `tr := RunStepIn Host.exe rt.loose _ _` with the identity is the machine's
   form.
 
 The boundary numbers and the model's states are those of `callAt`, where the initializer's call is one step.
@@ -51,7 +52,7 @@ theorem sinkAt2_segR {ka kq : Nat}
     (hleaf : LeafHash.LeafHashSpecIn Sl) (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hSc : Sc + Absorb.fsz ≤ Ss)
     (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
     {tr : MachineState → (MachineState → Prop) → Prop}
-    (hl : ∀ s₁ P, RunStepIn Host.exe rt (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m 2 s)
+    (hl : ∀ s₁ P, RunStepIn Host.exe rt.loose (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m 2 s)
       (sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m 2 s) s₁ P → tr s₁ P) :
     let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
@@ -80,7 +81,7 @@ theorem sinkAtX_segR {ka kq b : Nat} (hb3 : 3 ≤ b)
       (callRows cx m0 msg pin w i) σ₀ m st.data.dmem) (hSc : Sc + Absorb.fsz ≤ Ss)
     (hb : rt.budget ≤ S0) (hHM : HashManySpecIn S0) (hS0 : Complete.fsz + hashManyStack S0 ≤ Sc)
     {tr : MachineState → (MachineState → Prop) → Prop}
-    (hl : ∀ s₁ P, RunStepIn Host.exe rt (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m b s)
+    (hl : ∀ s₁ P, RunStepIn Host.exe rt.loose (sinkRd Ss m0 (laterRd Ss m0 msg pin cx w) c i σ m b s)
       (sinkWr Ss m0 (laterWr Ss m0 msg pin cx w) c i σ m b s) s₁ P → tr s₁ P) :
     let segs := pSegs cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i

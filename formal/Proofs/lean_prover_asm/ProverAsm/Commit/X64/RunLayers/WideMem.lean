@@ -5,6 +5,7 @@ public import ProverAsm.Commit.X64.RunLayers.WideRows
 public import ProverAsm.Commit.X64.RunLayers.WideWalks
 public import ProverAsm.Commit.X64.Keep.Hold
 public import ProverX64V3Clmul.Ntt.GatheredRun.SweepCalls
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverX64V3Clmul.Ntt.GatheredRun.BlockWalks
 import all ProverAsm.Commit.X64.RunLayers.WideWalks
 import ProverAsm.Heavy
@@ -101,7 +102,7 @@ structure Ok [Host] (X : WCx) (N : Nat) : Prop where
 
 /-- A run within the caller's bytes. -/
 abbrev Run [Host] (X : WCx) (P : MachineState → Prop) (st : MachineState) : Prop :=
-  Eventually (RunStepIn Host.exe X.rt X.Rd X.Wr) P st
+  Eventually (RunStepIn Host.exe X.rt.loose X.Rd X.Wr) P st
 
 /-- **At a point of the code**: the direction flag, the frame's words `ws`, the bytes changed so far. -/
 structure InW (X : WCx) (ws : List (Nat × BitVec 64)) (m : MachineData) : Prop where
