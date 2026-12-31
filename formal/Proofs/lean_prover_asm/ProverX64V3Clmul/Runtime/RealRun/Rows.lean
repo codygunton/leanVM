@@ -17,6 +17,8 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4C5
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Plain
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2C3
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2C4
 
 /-!
 # The rows of the real-run check
@@ -67,7 +69,11 @@ def rows : List Row := [
    Rows.c203, Rows.c203Confined, Rows.c204, Rows.c204Normal, Rows.c206, Rows.c207Absorb,
    Rows.c301, Rows.c303, Rows.c304, Rows.c305, Rows.c308,
    Rows.c401, Rows.c402, Rows.c502, Rows.c503, Rows.c503Complete, Rows.c505Finish,
-   Rows.c1212, Rows.c1216, Rows.c1217entropy].map Rows.Row.global
+   Rows.c1212, Rows.c1216, Rows.c1217entropy].map Rows.Row.global ++
+  -- The open Wave 2 rows of lane A (C3.02, C3.03, C3.07, C4.04, C4.06, C4.07, C4.08).
+  [Rows.c302, Rows.c302Input, Rows.c303Stored, Rows.c303Seg, Rows.c307Bound, Rows.c307Provenance, Rows.c307Stops,
+   Rows.c307Handoff, Rows.c307HandoffProv,
+   Rows.c404, Rows.c406, Rows.c407, Rows.c408Body, Rows.c408Pre, Rows.c408Comp].map Rows.Row.global
 
 end
 
