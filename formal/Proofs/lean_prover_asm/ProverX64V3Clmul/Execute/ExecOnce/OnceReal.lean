@@ -62,7 +62,7 @@ structure CallShare [Host] (tb cell : BitVec 64) (off : Nat) (σs : RtState) (ms
 /-- **At the interpreter's call, the callee's precondition at the real runtime** `rt`, in the state `r`: the frame's
 budget split, the pool's environment `topoEnv W` with `T` threads for each write set `W` in `G`: the dispatch's own set is known only here; at
 `segments::run`, `D` of the callee's blocks; at `walk::<Mem>`, that few of the shared reads are enough, for an entry with few bytes (`EntryTight`); and the walk's state behind the call, which owns the shared memory `Hq` (`CallBack`). -/
-def RealCall [Host] (k : Nat) (c : Call) (cp : Compiled) (wit : List (String × List (List E))) (wb : List Region)
+def RealCall [WalkMem.SitesLaw] [Host] (k : Nat) (c : Call) (cp : Compiled) (wit : List (String × List (List E))) (wb : List Region)
     (pr : LeanVM.Semantics.LeanIsaProgram) (v0 v1 : E) (rt : Runtime) (S T : Nat) (G : BitVec 64 → Prop)
     (D : (BitVec 64 → Prop) → List Region → Prop) (seg : Bool)
     (r : RtState) (Hq : BitVec 64 → Prop) (t : Option GPowHdr) (st : MachineState) : Prop :=
@@ -182,7 +182,7 @@ theorem fixed_area [Kraken.Labels] {c : Call} {τ : RtState} (he : Entry c) (hI 
       ((ProverX64V3Clmul.Runtime.inRange_iff hn').2 (by omega))
 
 /-- `RealCall` for a weaker `D`. -/
-theorem RealCall.monoD {k : Nat} {c : Call} {cp : Compiled} {wit : List (String × List (List E))} {wb : List Region} {pr : LeanVM.Semantics.LeanIsaProgram} {v0 v1 : E} {S T : Nat}
+theorem RealCall.monoD [WalkMem.SitesLaw] {k : Nat} {c : Call} {cp : Compiled} {wit : List (String × List (List E))} {wb : List Region} {pr : LeanVM.Semantics.LeanIsaProgram} {v0 v1 : E} {S T : Nat}
     {G : BitVec 64 → Prop} {D D' : (BitVec 64 → Prop) → List Region → Prop} {seg : Bool} {t : Option GPowHdr} {st : MachineState}
     (h : RealCall k c cp wit wb pr v0 v1 rt S T G D seg r Hq t st) (hD : ∀ R bl, D R bl → D' R bl) : RealCall k c cp wit wb pr v0 v1 rt S T G D' seg r Hq t st := by
   obtain ⟨d0, pb, bl, h1, h2, h3, h4⟩ := h
@@ -194,7 +194,7 @@ theorem RealCall.monoD {k : Nat} {c : Call} {cp : Compiled} {wit : List (String 
 /-- **The callee's precondition at the real runtime**, and the shared memory there. `hro`: the pool's dispatches write
 none of the read-only regions (`W`: any set that holds what the function may write, `hEW`), and these are off the GOT slots; `hlive`: no live block of the entry on the stack; `hI`, `hfix`: the image at the entry `m2`, its fixed bytes none of the walk's runtime; `hvec`: nor of the caller's
 `Vec<Lanes>`. -/
-theorem calls_real {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).whole σ H m F0} {S T k : Nat}
+theorem calls_real [WalkMem.SitesLaw] {h0 : HistPre ((readyVocab tb cell off σs ms).tabled w0).whole σ H m F0} {S T k : Nat}
     {program : ProverAsm.Model.Shim.Program} {cp : Compiled} {wit : List (String × List (List E))} {wb : List Region}
     {pr : LeanVM.Semantics.LeanIsaProgram} {v0 v1 : E} {seg : Bool} {st : MachineState} (hT : TopologyAt T w)
     (hro : ∀ p, InRegions segRunImageRegions p → ¬ W p ∧ ¬ InRange (addrOf topologyLabel) topoBytes p)

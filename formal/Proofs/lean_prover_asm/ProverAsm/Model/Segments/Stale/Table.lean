@@ -326,6 +326,11 @@ private theorem runHintS_tab {r : Run} (hr : RunOk r) (h : RHint) (sid : Nat) : 
     · exact Tab.pure ⟨hr, rfl⟩
   | _ => dsimp only [runHintS]; tab
 
+/-- **A hint keeps the table good, the run in the address space and its `pc`.** -/
+theorem runHintS_table {r r' : Run} {m m' : Mem GPow} {h : RHint} {sid : Nat} (hm : m.g.Inv) (hr : RunOk r) (hy : runHintS r h sid m = .ok (r', m')) :
+    m'.g.Inv ∧ RunOk r' ∧ r'.pc = r.pc :=
+  runHintS_tab hr h sid m r' m' hm hy
+
 /-! ## The instructions -/
 
 private theorem runArithS_tab (isXor : Bool) {r : Run} (hr : RunOk r) (a b c : Nat) : Tab (runArithS isXor r a b c) RunOk := by

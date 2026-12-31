@@ -21,6 +21,8 @@ import ProverAsm.Heavy
 So the executor's last return comes before 23. **The end of the chain** is one of two (`ChainEnd`): the whole chain, with no listed stop in `r` up to its end; or the first listed stop, before which no whole chain ended. So a stop that comes after 23 does not take the place of an
 executor's state. The listed stops are the same in both parts: a failed allocation, or an end inside a setup of `TOPOLOGY` (`Et`; `Ef` for a run that fails) or `POOL` (`Ep`). A capacity overflow outside the setups is not one of them. **`call_runs`** gives both parts from the state at the call.
 
+**The program is the C entry's** (`shimShape`): nothing is said here of one with function ranges and source lines.
+
 **Not said**: a run whose main frame alone is too large fails before any call of `segments::run`, and has no part here; that this 23 and the place of `RunAt23` are one place.
 -/
 

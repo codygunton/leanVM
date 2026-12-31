@@ -81,4 +81,7 @@ theorem c102BaseScale [Host] : C102BaseScale := by
 
 end
 
+#guard_axioms c102Scalar
+#guard_axioms c102BaseScale
+
 end ProverX64V3Clmul.Mle.C1

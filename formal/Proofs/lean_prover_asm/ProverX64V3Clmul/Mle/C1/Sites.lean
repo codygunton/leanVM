@@ -30,4 +30,6 @@ theorem c108FieldSites [Host] (ke kd km kp : Nat) : C108FieldSites ke kd km kp :
 
 end
 
+#guard_axioms c108FieldSites
+
 end Deployment.C1

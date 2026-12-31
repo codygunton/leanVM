@@ -18,13 +18,13 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Statement
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Bus.LayoutDrop (layoutBlocks)
 open ProverAsm.Contract.Transcript (piBytes)
 open ProverAsm.Model.End (HeapBlock fieldOf)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Commit.X64.Keep (OffHeap)
 open ProverX64V3Clmul.Shim.ProveExec (hF HeadRepr LayoutPre headPre_of headRepr_run)
 open LeanVM.Prover LeanVM.Parameters LeanVM.Semantics LeanVM.Extraction LeanVM
@@ -88,9 +88,9 @@ variable {cold : Option Nat} [Host] {Trace Block : Type} {XR : ExecRepr Trace Bl
 local notation "Hw" => warmHold σ tb T pool wp sc mx.dmem
 
 /-- **A process with no pool at the entry has none at 118.** -/
-theorem At118At.coldAt
+theorem At118At.coldAt [CallShape]
     (hX : HeadRepr XR)
-    (h : ProveExecutionHeldPre (warmHold σ tb 1 pool wp (coldScratch tb off line) mx.dmem) shimRepr XR rt
+    (h : ProveExecutionHeldPre (warmHold σ tb 1 pool wp (coldScratch tb off line) mx.dmem) callRepr XR rt
       (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (himg : ∀ r ∈ imageList tb, ∀ q, InRange r.1 r.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
     (h1 : At118At (some n) rt (warmHold σ tb 1 pool wp (coldScratch tb off line) mx.dmem) mx (S + 8) σ 1 pool wp cell
@@ -121,9 +121,9 @@ theorem At118At.seedRegions_eq {H : HoldSet} {me : MachineData}
   rw [h12]
 
 /-- **The transcript's seed at 118**: the program's IV and the public input's bytes, as at the entry. -/
-theorem At118At.seedIn (W : WarmBaseAt cold σ mx tb off nn unit R buf cap T pool wp cell sc)
+theorem At118At.seedIn [CallShape] (W : WarmBaseAt cold σ mx tb off nn unit R buf cap T pool wp cell sc)
     (h1 : At118At cold rt Hw mx (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hM : LateCaller σ mx)
-    (hprog : shimRepr.programAt mx.dmem (reg mx .rsi) program bl) {xi : PublicInput}
+    (hprog : callRepr.programAt mx.dmem (reg mx .rsi) program bl) {xi : PublicInput}
     (hpi : ∀ j < 6, fieldOf mx.dmem (reg mx .r8) j = (ProverAsm.Statement.publicInputWords xi).getD j 0)
     (hnw : ∀ r ∈ lateObjs mx, NoWrap r.1 r.2) :
     SeedIn (S + 8) σ1 T pool wp tb sc

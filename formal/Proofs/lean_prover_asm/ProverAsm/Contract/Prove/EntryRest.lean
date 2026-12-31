@@ -14,13 +14,13 @@ The pool's clauses speak of each pool that memory can show. `ready_unique` says 
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Statement
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (GPowTablesAt gPowBlocks gPowTablesLabel)
 open ProverAsm.Contract.Bus.LayoutDrop (layoutBlocks)
 open ProverAsm.Model.End (HeapBlock)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF LayoutPre headRepr_run)
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 
@@ -177,10 +177,10 @@ local notation "Hw" => warmHold σ tb T pool wp sc mx.dmem
 
 /-- **`BuildRest` for the state that the real run reaches at 118**, whether or not the pool is set up at the entry. The
 premises are those of `At118At.start`, and `PoolGiven`: what the caller knows of a pool that is not set up. -/
-theorem At118At.rest
+theorem At118At.rest [CallShape]
     (W : WarmBaseAt cold σ mx tb off (S + hF.P + 8) unit R buf cap T pool wp cell sc)
     (hG : PoolGiven rt σ tb off bl mx sc cold)
-    (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+    (h : ProveExecutionHeldPre Hw callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (h1 : At118At cold rt Hw mx (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
     (F : WarmStartAt cold rt (S + 8) σ1 tb off prog img steps a T pool wp sc m1)
     (hlay : a.layout = proveLayoutOfLoc.layoutRs d)
