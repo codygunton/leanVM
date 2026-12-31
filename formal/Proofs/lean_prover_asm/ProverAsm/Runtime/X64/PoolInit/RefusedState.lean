@@ -1,7 +1,6 @@
 module
 
 public import ProverAsm.Runtime.X64.PoolInit.TurnAttr
-public import ProverAsm.Runtime.X64.Eprint.Contract
 
 /-!
 # Between two calls after a refused thread (x86-64)
@@ -10,32 +9,25 @@ When the thread loop gets no thread, the closure of `POOL`'s setup drops what th
 aborts. The pool and the loop's words no longer matter there, and the code writes `OS_FUNCTIONS`, which no turn writes. So this stretch has
 its own invariant.
 
-- `EprintReady`: what `__eprint` finds in the image and in its statics, at the closure's entry;
+- `OsReady`: `OS_FUNCTIONS` at the closure's entry;
 - `Refused`: the run's frame and the blocks `Bs` that the stretch holds; `Refused.of_turn` gives it from a turn;
 - `refused_walk`: the stretch's own instructions; `Refused.call`: a call with an effect `Eff`.
 -/
 
 namespace ProverAsm.Runtime.X64.PoolInit
 
-open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Runtime.Topo ProverAsm.Runtime.Eprint
-open ProverAsm.Statement.Commit.X64
+open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Runtime.Topo
 open ProverX64V3Clmul.KeccakGkr (Frame Frame.of_postRel Frame.get_eq not_isNone_of_isSome scratch_iff)
 
 @[expose] public section
 
-/-- **What `__eprint` needs at the closure's entry `m`**: its statics are data memory, pairwise apart, none of the runtime's and off the
-closure's stack; `stderr` is free, and the setup does not write it; the words that it reads are in the image, and the setup writes none of
-them. The slot of `pthread_attr_destroy` is not `OS_FUNCTIONS`. -/
-structure EprintReady [Kraken.Labels] (Sc : Nat) (σ : RtState) (c P tb : BitVec 64) (m : MachineData) : Prop where
-  statics : ∀ r ∈ eprintStatics tb, Mapped m.dmem r.1 r.2 ∧ NoWrap r.1 r.2 ∧ GotApart r.1 r.2
-  off : ∀ r ∈ eprintStatics tb, ∀ q, InRange r.1 r.2 q → ¬ σ.own q ∧ ¬ scratchRet m (Sc + 736) q
-  apart : (eprintStatics tb).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2
-  free : StderrFree m.dmem
-  alone : ∀ q, InRange (addrOf stderrLabel) 24 q → ¬ VT Sc σ c P tb m q
-  index : ReadOnly Sc σ c P tb m (addrOf idIndexLabel, 16) ∧ WordAt m.dmem (addrOf idIndexLabel + 8#64) 8 0
-  indexOff : ∀ q, InRange (addrOf idIndexLabel) 16 q → ¬ InRange (addrOf hrkOsFunctions) 8 q
-  words : ∀ w ∈ writerWords, ReadOnly Sc σ c P tb m (w.1, 8) ∧ WordAt m.dmem w.1 8 w.2.toNat ∧
-    ∀ q, InRange w.1 8 q → ¬ InRegions (eprintStatics tb) q
+/-- **`OS_FUNCTIONS` at the closure's entry `m`**: data memory, none of the runtime's, off the closure's stack, off the runtime's GOT slots and
+off the slot of `pthread_attr_destroy`. -/
+structure OsReady [Kraken.Labels] (Sc : Nat) (σ : RtState) (m : MachineData) : Prop where
+  map : Mapped m.dmem (addrOf hrkOsFunctions) 8
+  nw : NoWrap (addrOf hrkOsFunctions) 8
+  got : GotApart (addrOf hrkOsFunctions) 8
+  off : ∀ q, InRange (addrOf hrkOsFunctions) 8 q → ¬ σ.own q ∧ ¬ scratchRet m (Sc + 736) q
   slot : ∀ q, InRange (gotAddr "pthread_attr_destroy") 8 q → ¬ InRange (addrOf hrkOsFunctions) 8 q
 
 /-- What the run may write until the abort: what the loop may write, and `OS_FUNCTIONS`. -/
@@ -67,22 +59,18 @@ variable [Kraken.Labels] {rt : Runtime} {Sc : Nat} {σ σ1 σ2 : RtState} {c P t
   {tbs : Nat → BitVec 64} {m d d' : MachineData} {Bs R Us take give B : List Topo.Blk} {G W : BitVec 64 → Prop}
   {env : Env} {Rs : List (BitVec 64 × Nat)} {Sy : SState}
 
-/-- `OS_FUNCTIONS` is one of the statics. -/
-theorem os_static : (addrOf hrkOsFunctions, 8) ∈ eprintStatics tb := by simp [eprintStatics]
-
-/-- A byte of a static is data memory, none of the runtime's and off the stack. -/
-theorem EprintReady.mine (he : EprintReady Sc σ c P tb m) {r : BitVec 64 × Nat} (hr : r ∈ eprintStatics tb) {q : BitVec 64}
-    (hq : InRange r.1 r.2 q) : (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet m (Sc + 736) q :=
-  ⟨mapped_inRange (he.statics r hr).1 hq, he.off r hr q hq⟩
+/-- A byte of `OS_FUNCTIONS` is data memory, none of the runtime's and off the stack. -/
+theorem OsReady.mine (he : OsReady Sc σ m) {q : BitVec 64} (hq : InRange (addrOf hrkOsFunctions) 8 q) :
+    (m.dmem.get? q).isSome ∧ ¬ σ.own q ∧ ¬ scratchRet m (Sc + 736) q := ⟨mapped_inRange he.map hq, he.off q hq⟩
 
 omit [Kraken.Labels] in
 theorem fb736 {q : BitVec 64} (hq : InRange (fb m) 736 q) : InRange (fb m) 744 q := Nat.lt_trans hq (by decide)
 
 /-- A byte the run got is neither on the stack nor in `OS_FUNCTIONS`. -/
-theorem got_off (h : ClosurePre rt Sc σ c P T m) (he : EprintReady Sc σ c P tb m) {q : BitVec 64}
+theorem got_off (h : ClosurePre rt Sc σ c P T m) (he : OsReady Sc σ m) {q : BitVec 64}
     (hn : σ.own q ∨ (m.dmem.get? q).isNone) : ¬ scratchRet m (Sc + 736) q ∧ ¬ InRange (addrOf hrkOsFunctions) 8 q :=
   ⟨fun hq ↦ hn.elim (stack_mine h.rtp hq).2 (not_isNone_of_isSome (stack_mine h.rtp hq).1),
-    fun hq ↦ have h1 := he.mine os_static hq; hn.elim h1.2.1 (not_isNone_of_isSome h1.1)⟩
+    fun hq ↦ have h1 := he.mine hq; hn.elim h1.2.1 (not_isNone_of_isSome h1.1)⟩
 
 /-- **A turn is such a state.** -/
 theorem Refused.of_turn (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R d) : Refused rt Sc σ c P tb m σ1 Bs R d :=
@@ -129,23 +117,22 @@ theorem Refused.ro_word (hi : Refused rt Sc σ c P tb m σ1 Bs R d) {a : BitVec 
 
 /-- **The environment of a walk** of this stretch is well formed: region `0` the frame, then `Us`, each a held block or `OS_FUNCTIONS`,
 then the read-only `Rs`. -/
-theorem Refused.wf (h : ClosurePre rt Sc σ c P T m) (he : EprintReady Sc σ c P tb m) (hi : Refused rt Sc σ c P tb m σ1 Bs R d)
+theorem Refused.wf (h : ClosurePre rt Sc σ c P T m) (he : OsReady Sc σ m) (hi : Refused rt Sc σ c P tb m σ1 Bs R d)
     (hr : env.regions = ((fb m, 744) :: Us) ++ Rs) (hd : env.mem0 = d.dmem)
     (hro : ∀ r, r ∉ env.roRegions → r < Us.length + 1 + Rs.length → r < Us.length + 1)
     (hU : ∀ b ∈ Us, (b ∈ Bs ∨ b = (addrOf hrkOsFunctions, 8)) ∧ 0 < b.2) (hUU : Us.Pairwise fun b b' ↦ Apart b.1 b.2 b'.1 b'.2)
     (hR : ∀ r ∈ Rs, ReadOnly Sc σ c P tb m r ∧ ∀ q, InRange r.1 r.2 q → ¬ InRange (addrOf hrkOsFunctions) 8 q) : env.WFRo := by
-  have hos := he.statics _ os_static
   have hsz : ∀ b ∈ Us, NoWrap b.1 b.2 ∧ Mapped d.dmem b.1 b.2 := fun b hb ↦ by
     rcases (hU b hb).1 with h1 | rfl
     · exact (hi.sized h1).symm
-    · refine ⟨hos.2.1, fun t ht ↦ ?_⟩
-      have h2 := he.mine os_static (inRange_ofNat ht (Nat.lt_trans ht (show 8 < 2 ^ 64 by decide)))
+    · refine ⟨he.nw, fun t ht ↦ ?_⟩
+      have h2 := he.mine (inRange_ofNat ht (Nat.lt_trans ht (show 8 < 2 ^ 64 by decide)))
       exact (hi.mine h2.1 h2.2.1).1
   have hoff : ∀ b ∈ Us, ∀ q, InRange b.1 b.2 q → ¬ scratchRet m (Sc + 736) q ∧ VR Sc σ c P tb m q := fun b hb q hq ↦ by
     rcases (hU b hb).1 with h1 | rfl
     · have h2 := hi.new q ⟨b, h1, hq⟩
       exact ⟨(got_off h he h2).1, .inl (.inl (.inr (.inr h2)))⟩
-    · exact ⟨(he.mine os_static hq).2.2, .inr hq⟩
+    · exact ⟨(he.mine hq).2.2, .inr hq⟩
   refine wfro_split hr (fun r h1 h2 ↦ ?_) (fun x hx ↦ ?_) ?_ fun x hx y hy ↦ ?_
   · rw [List.length_append, List.length_cons] at h2
     rw [List.length_cons]
@@ -210,10 +197,9 @@ theorem refused_same (hwf : env.WFRo) (he : env.regions = ((fb m, 744) :: Us) ++
       omega
 
 /-- **The state after the stretch's own instructions.** -/
-theorem Refused.step (h : ClosurePre rt Sc σ c P T m) (he : EprintReady Sc σ c P tb m) (hi : Refused rt Sc σ c P tb m σ1 Bs R d)
+theorem Refused.step (h : ClosurePre rt Sc σ c P T m) (he : OsReady Sc σ m) (hi : Refused rt Sc σ c P tb m σ1 Bs R d)
     (hk : Kept d.dmem d'.dmem) (hw : SameOutside d.dmem d'.dmem (RefusedW m Us))
     (hU : ∀ b ∈ Us, b ∈ Bs ∨ b = (addrOf hrkOsFunctions, 8)) (hdf : d'.df = false) : Refused rt Sc σ c P tb m σ1 Bs R d' := by
-  have hos := he.statics _ os_static
   refine ⟨hdf, frame_step hi.fr hk hw (fun q hq ↦ ?_) fun l hl j hj hq ↦ ?_, hi.live, hi.new⟩
   · rcases hq with hq | ⟨b, hb, hq⟩
     · have h1 := stack_mine h.rtp (fb_sr0 h.rtp (fb736 hq))
@@ -221,17 +207,17 @@ theorem Refused.step (h : ClosurePre rt Sc σ c P T m) (he : EprintReady Sc σ c
       exact frame_own hi.fr h1.1 h1.2
     · rcases hU b hb with h1 | rfl
       · exact ⟨.inl (.inl (.inr (.inr (hi.new q ⟨b, h1, hq⟩)))), hi.own ⟨b, h1, hq⟩⟩
-      · have h1 := he.mine os_static hq
+      · have h1 := he.mine hq
         exact ⟨.inr hq, frame_own hi.fr h1.1 h1.2.1⟩
   · have hg := got_mine h.rtp hl (inRange_ofNat hj (Nat.lt_trans hj (by decide)))
     rcases hq with hq | ⟨b, hb, hq⟩
     · exact hg.2.2 (fb_sr0 h.rtp (fb736 hq))
     · rcases hU b hb with h1 | rfl
       · exact (hi.new _ ⟨b, h1, hq⟩).elim hg.2.1 (not_isNone_of_isSome hg.1)
-      · exact hos.2.2 l hl j hj hq
+      · exact he.got l hl j hj hq
 
 /-- **A held block that is none of the walk's regions** is as it was. -/
-theorem Refused.blk_same (h : ClosurePre rt Sc σ c P T m) (he : EprintReady Sc σ c P tb m) (hi : Refused rt Sc σ c P tb m σ1 Bs R d)
+theorem Refused.blk_same (h : ClosurePre rt Sc σ c P T m) (he : OsReady Sc σ m) (hi : Refused rt Sc σ c P tb m σ1 Bs R d)
     (hw : SameOutside d.dmem d'.dmem (RefusedW m Us)) {q : BitVec 64} (hq : InBlks Bs q) (hU : ¬ InBlks Us q) :
     d'.dmem.get? q = d.dmem.get? q :=
   hw q fun hc ↦ hc.elim (fun hc ↦ (got_off h he (hi.new q hq)).1 (fb_sr0 h.rtp (fb736 hc))) hU
@@ -239,7 +225,7 @@ theorem Refused.blk_same (h : ClosurePre rt Sc σ c P T m) (he : EprintReady Sc 
 /-! ## Calls -/
 
 /-- **The entry of a call** that takes the blocks `take`. -/
-theorem Refused.entry (h : ClosurePre rt Sc σ c P T m) (he : EprintReady Sc σ c P tb m)
+theorem Refused.entry (h : ClosurePre rt Sc σ c P T m) (he : OsReady Sc σ m)
     (hi : Refused rt Sc σ c P tb m σ1 (take ++ B) R d) (hr : rspOf d = fb m) : CallOk rt Sc σ1 take d := by
   refine ⟨⟨rtPre_below h.rtp hi.fr hr (Nat.le_refl _), hi.df, ?_⟩, ⟨B ++ R, by rw [← List.append_assoc]; exact hi.live⟩,
     fun q ⟨b, hb, hin⟩ hc ↦ (got_off h he (hi.new q ⟨b, List.mem_append_left _ hb, hin⟩)).1 (call_stack_sub h hr hc)⟩
@@ -250,7 +236,7 @@ theorem Refused.entry (h : ClosurePre rt Sc σ c P T m) (he : EprintReady Sc σ 
 
 /-- **The state across a call** entered at the frame's base, which takes the blocks `take` and gives `give`, and writes the frame only in
 `G`: the frame's other bytes and the other blocks are as they were. -/
-theorem Refused.call (h : ClosurePre rt Sc σ c P T m) (hq : EprintReady Sc σ c P tb m)
+theorem Refused.call (h : ClosurePre rt Sc σ c P T m) (hq : OsReady Sc σ m)
     (hi : Refused rt Sc σ c P tb m σ1 (take ++ B) R d) (hr : rspOf d = fb m) (he : Eff rt Sc σ1 σ2 G take give d d')
     (hG : ∀ q, G q → InRange (fb m) 736 q) (hB : ∀ q, InBlks B q → ¬ InBlks take q) :
     (∃ R', Refused rt Sc σ c P tb m σ2 (give ++ B) R' d') ∧
@@ -307,7 +293,7 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb :
 
 /-- **One walk of this stretch.** -/
 theorem refused_walk (hp : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure02.code k)
-    (h : ClosurePre rt Sc σ c P T m) (he : EprintReady Sc σ c P tb m) {st : MachineState} {j : Nat} (hpc : st.pc = Host.addrOf (k + j))
+    (h : ClosurePre rt Sc σ c P T m) (he : OsReady Sc σ m) {st : MachineState} {j : Nat} (hpc : st.pc = Host.addrOf (k + j))
     (hi : Refused rt Sc σ c P tb m σ1 Bs R st.data) {cuts : List Nat} {S : SState} {lv : List Leaf}
     (hw : run ProverX64V3Clmul.Pool.ParallelPoolClosure02.code ProverX64V3Clmul.Pool.ParallelPoolClosure02.jumpTargets cuts j S = some lv)
     {env : Env} (hr : env.regions = ((fb m, 744) :: Us) ++ Rs) (hd : env.mem0 = st.data.dmem)
