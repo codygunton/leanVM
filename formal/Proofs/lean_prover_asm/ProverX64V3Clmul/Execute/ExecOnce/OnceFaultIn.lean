@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceFault
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceTied
 public import ProverX64V3Clmul.Execute.ExecOnce.SegLanes
@@ -168,16 +169,16 @@ theorem once_tied_fault_on [CallShape] {Block : Type} {tb : BitVec 64} {off S0 S
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : FaultRun x program m1 e)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState) :
-    ExecuteOnceSharedIn (fun st ↦ (AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopIn (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st ∨ LanesLost e s0 st) ∨
+    ExecuteOnceSharedIn (fun st ↦ (AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopOf (StopOrPool tb off s0) (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st ∨ LanesLost e s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (callRepr.only (· = program)) (faultRun e)
       (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
-  let G (st : MachineState) : Prop := AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopIn (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st
+  let G (st : MachineState) : Prop := AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopOf (StopOrPool tb off s0) (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st
   have hset := setupStops_abort (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := G) (fun _ h _ ↦ .inl h.1) fun _ h ↦ .inr (.inl h)
   have hjoin := setupStops_abort (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := fun st ↦ JoinStop st ∨ G st) (fun _ h _ ↦ .inr (.inl h.1)) fun _ h ↦
     .inr (.inr (.inl h))
   have call := once_closed_seg_fault (L := False) (Block := Block) hpl hkm hcode h hs loaded hsp hv (.inl ⟨m1, hf⟩) hRC hdk henv h1 h2 h3 hset.alloc (fun _ h ↦ h) allocAbort_ok hset
-    fun R r H plan prog T s bl t m hm ↦ ((segRunIn_tied (segRun_closed_on hps h hx loaded hsp hv hRC hdk h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ ↦ hjoin)) (fun _ h ↦ h)
-      (fun st h ↦ h.elim ProverX64V3Clmul.Shim.atStop_of_atAllocFailure fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 _ h.1) fun _ h ↦ .inr (.inr h)) R r H plan prog T s bl t m hm).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2, False.elim⟩
+    fun R r H plan prog T s bl t m hm ↦ ((segRunIn_ends (W := StopOrPool tb off s0) (fun _ h ↦ .inl h) (segRun_closed_on hps h hx loaded hsp hv hRC hdk h1 h2 h3 (fun _ h ↦ .inl (.inl h)) (fun _ ↦ hjoin)) (fun _ h ↦ h)
+      (fun st h ↦ h.elim (fun h ↦ .inl (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h)) fun h ↦ h.elim (·.ends) fun h ↦ .inl (joinStop_ok.1 _ h.1)) fun _ h ↦ .inr (.inr h)) R r H plan prog T s bl t m hm).mono fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2, False.elim⟩
   intro σ H p bl seg m hm
   by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! executeOnceLabel⟩
   swap
@@ -197,7 +198,7 @@ theorem once_tied_fault {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : FaultRun x program m1 e)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState) :
-    ExecuteOnceSharedIn (fun st ↦ (AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopIn (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st ∨ LanesLost e s0 st) ∨
+    ExecuteOnceSharedIn (fun st ↦ (AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopOf (StopOrPool tb off s0) (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st ∨ LanesLost e s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (faultRun e)
       (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
   once_tied_fault_on hpl hps hkm hcode h hx hs loaded hsp hv hf hRC hdk henv h1 h2 h3 s0
@@ -210,16 +211,16 @@ theorem once_tied_fault_closed_on [CallShape] {Block : Type} {tb : BitVec 64} {o
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : RunFails x program e)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState) :
-    ExecuteOnceSharedIn (fun st ↦ (AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopLanes AtStop (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
+    ExecuteOnceSharedIn (fun st ↦ (AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopLanes (StopFrom b tb off) (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (callRepr.only (· = program)) (faultRun e)
       (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
-  let G (st : MachineState) : Prop := AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopLanes AtStop (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st
+  let G (st : MachineState) : Prop := AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopLanes (StopFrom b tb off) (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st
   have hset := setupStops_abort (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := G) (fun _ h _ ↦ .inl h.1) fun _ h ↦ .inr (.inl h)
   have hjoin := setupStops_abort (rt := rt.withBudget Sl) (tb := tb) (off := off) (s0 := s0) (G := fun st ↦ JoinStop st ∨ G st) (fun _ h _ ↦ .inr (.inl h.1)) fun _ h ↦
     .inr (.inr (.inl h))
   have call := once_closed_seg_fault (L := True) (Block := Block) hpl hkm hcode h hs loaded hsp hv hf hRC hdk henv h1 h2 h3 hset.alloc (fun _ h ↦ h) allocAbort_ok hset
     fun R r H plan prog T s bl t m hm ↦ ((segRunIn_ends_lanes (fun _ h ↦ h) (segRun_closed_lanes_on hps h hx loaded hsp hv hRC hdk h1 h2 h3 (fun _ h ↦ .inl (.inl h)) hjoin) (fun _ h ↦ h)
-      (fun st h ↦ h.elim ProverX64V3Clmul.Shim.atStop_of_atAllocFailure fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 _ h.1) fun _ h ↦ .inr (.inr h)) R r H plan prog T s bl t m hm).mono
+      (fun st h ↦ h.elim (fun h ↦ .inl (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h)) fun h ↦ h.elim (·.ends) fun h ↦ .inl (joinStop_ok.1 _ h.1)) fun _ h ↦ .inr (.inr h)) R r H plan prog T s bl t m hm).mono
         fun _ h ↦ h.imp_left fun h ↦ ⟨h.1, h.2.1, h.2.2.1, fun _ ↦ h.2.2.2⟩
   exact fun σ H p bl seg m hm ↦ (call σ H p bl seg m hm).mono fun _ h ↦ h.imp_right (·.resolve_right fun h ↦ h.1 trivial)
 
@@ -231,7 +232,7 @@ theorem once_tied_fault_closed {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc 
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : RunFails x program e)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState) :
-    ExecuteOnceSharedIn (fun st ↦ (AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopLanes AtStop (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
+    ExecuteOnceSharedIn (fun st ↦ (AtAllocFailure st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopLanes (StopFrom b tb off) (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (faultRun e)
       (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
   once_tied_fault_closed_on hpl hps hkm hcode h hx hs loaded hsp hv hf hRC hdk henv h1 h2 h3 s0

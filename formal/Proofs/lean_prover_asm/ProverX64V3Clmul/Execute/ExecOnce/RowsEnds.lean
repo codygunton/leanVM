@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.RunAt
 import ProverAsm.Heavy
 
@@ -76,7 +77,7 @@ theorem pool_at_run_calls
     (∀ S', b.rt.budget ≤ S' → S' ≤ Sw → PoolParts b.rt S' Sw tb cell off) ∧ ∃ k,
       ((∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStart C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx (t' k)) ∨
         ReturnK C₀ b tb x (t' k) ∨ AllocAbort (t' k) ∨
-        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (t' k) ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨ StartRefusedAt b V eno t' k ∨ StartEndlessAt b eno t' k :=
+        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (t' k) ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨ StartRefusedAt b V eno t' k ∨ StartEndlessAt b eno t' k :=
   pool_at_run_trace (C₀ := C₀) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht h0 (startOnTrace_ends hl B hT0 hL I.image hT hF ht) hex Rp hparts
 
 /-- **The same for an execution whose requests are not asked again for ever.** -/
@@ -103,7 +104,7 @@ theorem pool_at_run_fair
     (∀ S', b.rt.budget ≤ S' → S' ≤ Sw → PoolParts b.rt S' Sw tb cell off) ∧ ∃ k,
       ((∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStart C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx (t' k)) ∨
         ReturnK C₀ b tb x (t' k) ∨ AllocAbort (t' k) ∨
-        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (t' k) ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨ StartRefusedAt b V eno t' k :=
+        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (t' k) ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨ StartRefusedAt b V eno t' k :=
   have h := pool_at_run_calls (C₀ := C₀) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht h0 hL hT hF hT0 hex Rp hparts
   ⟨h.1, h.2.imp fun k h ↦ h.imp_right fun h ↦ h.resolve_right (hfair k)⟩
 
@@ -185,7 +186,7 @@ theorem prove_run_calls
     (hT : TablesIn f ProverAsm.Statement.X64.proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (hT0 : addrOf gPowTablesLabel ≠ 0)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    ∃ k, (∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l (t' k) ∧ RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd S k0 ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∨ StartRefusedAt b V eno t' k ∨ StartEndlessAt b eno t' k :=
+    ∃ k, (∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l (t' k) ∧ RunOut .any (StopFrom b tb off) AtStop (PoolFrom b tb off) LayoutCause C₀ b tb off cd S k0 ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∨ StartRefusedAt b V eno t' k ∨ StartEndlessAt b eno t' k :=
   prove_run_trace (C₀ := C₀) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht h0 (startOnTrace_ends hl B hT0 hL I.image hT hF ht) hex Rp hparts
 
 /-- **The same for an execution whose requests are not asked again for ever.** -/
@@ -210,7 +211,7 @@ theorem prove_run_fair
     (hT : TablesIn f ProverAsm.Statement.X64.proverRodata) (hF : ReadOnlyLoaded f b.m0.dmem) (hT0 : addrOf gPowTablesLabel ≠ 0)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    ∃ k, (∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l (t' k) ∧ RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd S k0 ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∨ StartRefusedAt b V eno t' k :=
+    ∃ k, (∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l (t' k) ∧ RunOut .any (StopFrom b tb off) AtStop (PoolFrom b tb off) LayoutCause C₀ b tb off cd S k0 ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ∨ StartRefusedAt b V eno t' k :=
   (prove_run_calls (C₀ := C₀) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht h0 hL hT hF hT0 hex Rp hparts).imp fun k h ↦ h.imp_right fun h ↦ h.resolve_right (hfair k)
 
 end

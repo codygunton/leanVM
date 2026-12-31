@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Runtime.DispKit.LibDf
 public import ProverX64V3Clmul.Execute.ExecOnce.ProvePacketsLimit
 public import ProverEnd.Published
@@ -50,9 +51,9 @@ theorem prove_published_of_execute_limit_libDf
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (PublishedEndLimit AtStop AtStop AtStop C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (step1 Host.exe) (PublishedEndLimit (StopFrom b tb off) AtStop (PoolFrom b tb off) C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
-  exact (prove_published_limit_ends (E := fun _ ↦ False) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (startEnds_of_keys_or hl B hT0 hrk I.image)
+  exact (prove_published_limit_ends (E := fun _ ↦ False) StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool .wide hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (startEnds_of_keys_or hl B hT0 hrk I.image)
     hex (replayFactsOf hex) (replayParts_of_execute hex _)).mono fun _ h ↦ h.resolve_right (·.1)
 
 /-- `prove_published_of_execute_limit_libDf`, on a host where every step keeps the direction flag. -/
@@ -70,7 +71,7 @@ theorem prove_published_of_execute_limit
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (PublishedEndLimit AtStop AtStop AtStop C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (step1 Host.exe) (PublishedEndLimit (StopFrom b tb off) AtStop (PoolFrom b tb off) C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_published_of_execute_limit_libDf hl hm hp hcd L E hlk hxo hT0 hRC (.of_contracts hdk hRC) hge hrk hS hSw I hMx hv hρ hex
 
 end

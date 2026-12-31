@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.CallOr
 public import ProverX64V3Clmul.Execute.ExecOnce.CallAllocOnly
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunExact
@@ -57,11 +58,11 @@ theorem prove_run_allocOnly_or
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ ((RunOut .alloc AtStop AtStop AtStop AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
-      ∀ q, RunStop .alloc AtStop AtStop AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → AllocAbort q ∨ SetupStopOf AtStop AtStop b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨
-        ∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ PoolStopInOf AtStop (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q) ∨
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ ((RunOut .alloc (StopFrom b tb off) AtStop (PoolFrom b tb off) AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
+      ∀ q, RunStop .alloc AtStop (PoolFrom b tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → AllocAbort q ∨ SetupStopOf AtStop (PoolFrom b tb off) b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨
+        ∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ PoolStopInOf (PoolFrom b tb off) (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q) ∨
       ∃ q ∈ l, E' q)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_run_causes_or (md := .alloc) (W := AtStop) (Et := AtStop) (Ep := AtStop) hasAlloc_alloc hfit (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge
+  (prove_run_causes_or (md := .alloc) hasAlloc_alloc hfit StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge
     h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h.imp_left fun h ↦ ⟨h, fun _ ↦ RunStop.allocOnly⟩⟩
 
 /-- **`prove_run_allocOnly_exact`, where `start` may also stop in `E'`.** `hi` is a check on the linked file, which no file is shown to pass here. -/
@@ -84,9 +85,9 @@ theorem prove_run_allocOnly_exact_or
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ ((RunOut .alloc AtStop AtStop AtStop AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
-      ∀ q, RunStop .alloc AtStop AtStop AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → AllocExact q ∨ SetupStopOf AtStop AtStop b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨
-        (∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ PoolStopInOf AtStop (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q)) ∨
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ ((RunOut .alloc (StopFrom b tb off) AtStop (PoolFrom b tb off) AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
+      ∀ q, RunStop .alloc AtStop (PoolFrom b tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → AllocExact q ∨ SetupStopOf AtStop (PoolFrom b tb off) b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨
+        (∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ PoolStopInOf (PoolFrom b tb off) (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q)) ∨
       ∃ q ∈ l, E' q)) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_run_allocOnly_or hfit hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ ⟨l, hl, h⟩ ↦
     ⟨l, hl, h.imp_left fun ⟨h, _⟩ ↦ ⟨h, fun _ ↦ RunStop.allocOnly_exact hi⟩⟩
@@ -181,7 +182,7 @@ theorem prove_call_allocOnly_or
     · exact .stopped hm (.inr (.inl h))
   · -- it halts
     obtain ⟨Rp, hparts⟩ := hrep ex hx
-    refine (prove_run_causes_or (C₀ := noRun (Block := Block)) (md := .alloc) (W := AtStop) (Et := AtStop) (Ep := AtStop) hasAlloc_alloc hfit (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide)
+    refine (prove_run_causes_or (C₀ := noRun (Block := Block)) (md := .alloc) hasAlloc_alloc hfit StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (fun _ ↦ .wide)
       hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx Rp hparts).mono fun st ⟨l, hs, h⟩ ↦ ⟨l, hs, ?_⟩
     rcases h with h | h
     swap

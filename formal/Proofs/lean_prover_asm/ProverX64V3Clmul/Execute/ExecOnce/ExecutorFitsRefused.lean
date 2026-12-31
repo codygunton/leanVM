@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.ExecutorFits
 public import ProverX64V3Clmul.Shim.StartK.StartRefusedOn
 import ProverX64V3Clmul.Execute.ExecOnce.SegJoinNarrow
@@ -58,7 +59,7 @@ structure ExecutorFitsOr [Host] (E' : MachineState → Prop) (El : List MachineS
   /-- The first dispatch, from its launch to its join, in a call of `segments::run` with few shared reads (`FirstLaunchTight`: `tightKit R`, `NoLong R`). "No launch came before" is said of the launches of such calls. -/
   join : Eventually (step1 Host.exe) (fun st ↦ SegJoinEndIn AllocAbort C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩
   /-- The whole call, on the list of all states of the run up to `st`. -/
-  run : Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ (RunOut .alloc AtStop AtStop AtStop ProverAsm.Contract.Prove.EntryImage.LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ El l)) ⟨b.m0, Host.addrOf b.k⟩
+  run : Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ (RunOut .alloc (StopFrom b tb off) AtStop (PoolFrom b tb off) ProverAsm.Contract.Prove.EntryImage.LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ El l)) ⟨b.m0, Host.addrOf b.k⟩
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
@@ -87,7 +88,7 @@ theorem executor_fits_or {E' : MachineState → Prop}
   seed := prove_to_seed_own_ends_or .wide hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
   walk := prove_to_walk_ends_or .wide hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex
   join := prove_to_segjoin_narrow_or hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex hf
-  run := prove_run_or (md := .alloc) hf (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  run := prove_run_or (md := .alloc) hf StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **`executor_fits`, where the system may refuse random bytes to `start`.** -/
 theorem executor_fits_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitVec 64}

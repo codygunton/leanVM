@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.RowsOr
 public import ProverX64V3Clmul.Shim.StartK.StartRefusedOn
 import ProverAsm.Heavy
@@ -70,7 +71,7 @@ theorem pool_at_run_refused [Host] {b : ProverX64V3Clmul.Shim.Ctx} {V : Hrk.Seen
       Eventually (step1 Host.exe) (fun st ↦
         (∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStart C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx st) ∨
         ReturnK C₀ b tb x st ∨ AllocAbort st ∨ ((∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧ StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) st) ∧ RunsBy Host.exe (AtCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ∨
-        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
+        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨g, h⟩ := pool_at_run_or (E' := fun st ↦ StartRefused b V eno st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (Block := Block) (C₀ := C₀) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ (startEnds_of_file hl B hT0 hL I.image hT hF) hex Rp hparts
   exact ⟨g, h.mono fun _ h ↦ h.imp_right (Or.imp_right (Or.imp_right (Or.imp_left fun h ↦ ⟨(h.1.resolve_right fun hn ↦ hn (h.2.mono fun _ h ↦ h.elim)).on (.refl _), h.2⟩)))⟩
 

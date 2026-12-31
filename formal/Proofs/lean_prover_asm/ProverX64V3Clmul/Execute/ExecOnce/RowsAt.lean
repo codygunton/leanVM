@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.RowsTrace
 public import ProverX64V3Clmul.Shim.StartK.StartAt
 import ProverAsm.Heavy
@@ -74,7 +75,7 @@ theorem pool_at_run_at
     (∀ S', b.rt.budget ≤ S' → S' ≤ Sw → PoolParts b.rt S' Sw tb cell off) ∧ ∃ k,
       ((∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStart C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx (t' k)) ∨
         ReturnK C₀ b tb x (t' k) ∨ AllocAbort (t' k) ∨
-        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (t' k) ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨ StartRefusedAt b V eno t' k :=
+        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (t' k) ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨ StartRefusedAt b V eno t' k :=
   pool_at_run_trace (C₀ := C₀) hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ ht h0 (startOnTrace_of_file hl B hT0 hL I.image hT hF ht) hex Rp hparts
 
 /-- **`prove_links` on each given execution, where the system may refuse random bytes**: a place `k` with an end of the landed theorem, or with a refusal at its places in `t'`. -/

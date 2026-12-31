@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.LinksAtRun
 public import ProverX64V3Clmul.Execute.ExecOnce.PoolAtRun
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
@@ -87,8 +88,8 @@ theorem pool_at_run_causes_or
         (∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStartOf Lc C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx st) ∨
         ReturnK C₀ b tb x st ∨ AllocAbort st ∨ (E' st ∧ RunsBy Host.exe (AtCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ∨
         ∃ σ m, Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧
-          (SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)) ⟨b.m0, Host.addrOf b.k⟩ := by
-  refine ⟨fun _ h1 h2 ↦ poolParts_of_library hl B h1 h2, (prove_to_published_entry_ends (E := E') (Block := Block) (C₀ := C₀) (S := S) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide
+          (SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)) ⟨b.m0, Host.addrOf b.k⟩ := by
+  refine ⟨fun _ h1 h2 ↦ poolParts_of_library hl B h1 h2, (prove_to_published_entry_ends (E := E') (Block := Block) (C₀ := C₀) (S := S) StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool .wide
     hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).bind fun st ⟨h, hr⟩ ↦ ?_⟩
   replace hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st := hr.mono fun _ h ↦ h.elim
   rcases h with h | ⟨h, he⟩ | ⟨σ, _, _, m, _, _, hi, h⟩
@@ -116,7 +117,7 @@ theorem pool_at_run_or
       Eventually (step1 Host.exe) (fun st ↦
         (∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStart C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx st) ∨
         ReturnK C₀ b tb x st ∨ AllocAbort st ∨ (E' st ∧ RunsBy Host.exe (AtCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ∨
-        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
+        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨h0, h⟩ := pool_at_run_causes_or (E' := E') (Block := Block) (C₀ := C₀) ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
   exact ⟨h0, h.mono fun _ ↦ Or.imp (fun ⟨mx, C, r, h⟩ ↦ ⟨mx, C, r, h.main⟩) (Or.imp_right (Or.imp_right (Or.imp_right fun ⟨σ, m, _, h⟩ ↦ ⟨σ, m, h⟩)))⟩
 

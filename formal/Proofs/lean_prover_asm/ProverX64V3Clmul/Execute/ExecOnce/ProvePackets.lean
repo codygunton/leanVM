@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverAsm.Contract.Prove.StartedToCall
 public import ProverX64V3Clmul.Execute.ExecOnce.ExecAtCpu
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceOfExecution
@@ -88,7 +89,7 @@ structure InExecuteOf [CallShape] [Host] (W : MachineState → Prop) (Block : Ty
 /-- **`InExecuteOf` where that contract's ends are the stop entries.** -/
 abbrev InExecute [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (y : WalkState GPow) (es : List Emit) (st : MachineState) : Prop :=
-  InExecuteOf AtStop Block b tb cell off S Hm x σ program bl m y es st
+  InExecuteOf (StopFrom b tb off) Block b tb cell off S Hm x σ program bl m y es st
 
 /-- **The ends of the run** from Prove's entry `b`, for the statement's execution `ex` on the input and its replay `Rp`:
 
@@ -99,7 +100,7 @@ abbrev InExecute [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ct
 - `final`: Prove's return with an error of the input (`ReturnK`), before `cpu::prove`'s entry (`early`) and `prove_execution`'s (`before`);
 - `startup`: a failed allocation of `start`, no capacity overflow (`AllocAbort`), before the same two entries. Prove's own code allocates nothing there;
 - `claim`: inside a call of `execute_once`, before `prove_execution`'s entry (`InExecute`): a failed allocation, no capacity overflow (`AllocAbort`), or a stop inside a call of
-  `segments::run` (`SegStopIn`);
+  `segments::run` (`SegStopOf`);
 - In `build` a stop inside `POOL`'s setup, at the build's own dispatch, is itself in `Ep` too;
 - `setup`: inside such a call of `execute_once`, an end that a run from the entry reaches inside a setup: `st` itself is in `Et` for `TOPOLOGY`'s, in `Ep` for `POOL`'s.
 
@@ -130,7 +131,7 @@ inductive PublishedEndOf [CallShape] [Host] (W Et Ep : MachineState → Prop) {B
 /-- **The ends of the run where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev PublishedEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop :=
-  PublishedEndOf AtStop AtStop AtStop C₀ b tb cell off cd S Hm x Rp st
+  PublishedEndOf (StopFrom b tb off) AtStop (PoolFrom b tb off) C₀ b tb cell off cd S Hm x Rp st
 
 /-- **The run from Prove's entry `b` up to `prove_execution`'s**: the state `st` is that entry with the published run (`AtPublishedEntry`), and a run from `b` to it meets no such state before; or an end
 before it: outside `execute_once` (`ReturnK`, `AllocAbort`, or `E`, before `cpu::prove`'s entry), or inside it (`InExecuteOf`). -/
@@ -311,8 +312,8 @@ theorem prove_to_published_entry_called
     Eventually (step1 Host.exe) (fun st ↦
       (AtPublishedEntry Block b tb cell off (callMem tb M t) x st ∧ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ReturnK C₀ b tb x st ∨ AllocAbort st ∨
       ∃ σ m, Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧
-        (SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_to_published_entry_ends (E := fun _ ↦ False) (Block := Block) (C₀ := C₀) (S := S) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ
+        (SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_to_published_entry_ends (E := fun _ ↦ False) (Block := Block) (C₀ := C₀) (S := S) StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool .wide hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ
     (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex).mono fun _ ⟨h, hr⟩ ↦ h.elim (fun h ↦ .inl ⟨h, hr.mono fun _ h ↦ h.elim⟩) fun h ↦ .inr <| h.elim
       (fun ⟨h, _⟩ ↦ h.elim .inl fun h ↦ h.elim (.inr ∘ .inl) False.elim)
       fun ⟨σ, _, _, m, _, _, hi, h⟩ ↦ .inr (h.imp_right fun h ↦ ⟨σ, m, hi.called, h⟩)
@@ -335,7 +336,7 @@ theorem prove_to_published_entry
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (fun st ↦
       (AtPublishedEntry Block b tb cell off (callMem tb M t) x st ∧ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ∨ ReturnK C₀ b tb x st ∨ AllocAbort st ∨
-      ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
+      ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_to_published_entry_called hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).mono fun _ h ↦
     h.imp_right (Or.imp_right (Or.imp_right fun ⟨σ, m, _, h⟩ ↦ ⟨σ, m, h⟩))
 
@@ -356,7 +357,7 @@ theorem prove_published_or {E : MachineState → Prop}
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ PublishedEnd C₀ b tb cell off cd S (callMem tb M t) x Rp st ∨
       E st ∧ RunsBy Host.exe (AtCpuProve b tb cell off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_published_ends (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hp hcd L Es hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  prove_published_ends StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool .wide hl hm hp hcd L Es hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- **`leanvm_prover_prove` from its entry to `prove_execution`'s entry and the cuts of its build**, for the published run, or to one of the other ends of `PublishedEnd`. -/
 theorem prove_published

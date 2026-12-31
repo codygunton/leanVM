@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.AnyCall
 import ProverAsm.Contract.Prove.StartedEnds
 import ProverAsm.Contract.Prove.Handoff.LateUnwritten
@@ -71,7 +72,7 @@ open ProverX64V3Clmul.Runtime (holeRt)
 /-- **The stops of a call of Prove from `b`**: at the entry of a failed allocation, or at a stop entry inside a call of the setup of `TOPOLOGY` or `POOL`, in `execute_once` or in the build. -/
 def CallStopAlloc [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd : Nat) (st : MachineState) : Prop :=
   AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨
-    ∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ PoolStopInOf AtStop (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ st
+    ∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ PoolStopInOf (PoolFrom b tb off) (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ st
 
 /-- **What a call of Prove from `b` came to**, on the list `L` of all states of its run from the entry. As `CallEndClosed`, but for the stops (`CallStopAlloc`). -/
 inductive CallEndAlloc [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (M : BitVec 64 → Prop) (t : Option GPowHdr) (x : ProverAsm.Statement.Input)
@@ -177,15 +178,15 @@ theorem fault_allocOnly_of_known {pc : Nat} {f : Exec.Fault}
   rcases faultRun_of_fails hv A.made hx' with ⟨m1, y, es, hser, hne, hR⟩ | hl | ⟨m1, err, hf, hal, hex⟩
   · -- the run halts, with a noted read
     have hu : (serialExec (Block := Block) program y es).unconstrainedReads ≠ [] := fun h ↦ hne (Array.toList_eq_nil_iff.1 h)
-    have once := once_inside (G := fun st ↦ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
-      (fun _ h ↦ h.elim (fun h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1) (·.setupStop.1))
+    have once := once_inside_of (W := StopFrom b tb off) (G := fun st ↦ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
+      (fun _ h ↦ h.elim (fun h ↦ .inl (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1)) (·.ends))
       (once_tied_narrow (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 hfit ⟨b.m0, Host.addrOf b.k⟩)
     have hcpu := publish_unwritten K.head B hcp hcw A hs once hlib.1 (by omega) hu
     have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
       (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld a9
       hcpu
     refine (untie (G := fun st ↦ (AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st) ∧
-        InOnce (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
+        InOnceOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
           (fun p ↦ callMine b.S m p ∨ HeldMem σ (sharedMem tb (withTables M m.dmem) t) p) σ m ⟨b.m0, Host.addrOf b.k⟩ st) (P := fun st ↦ ErrorBack b tb off M t x st ∨ EarlyBack C₀ b tb off M x st ∨ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
       hr (hret.mono fun st h ↦ ?_)).mono fun _ hx ↦ hx.1.elim (fun h ↦ .inr (.inr h.1)) id
     rcases h with ⟨-, ret, ⟨k4, k5⟩, σe, M', t', k3⟩ | h
@@ -264,7 +265,7 @@ theorem prove_call_allocOnly
     · exact .stopped hm (.inr (.inl h))
   · -- it halts
     obtain ⟨Rp, hparts⟩ := hrep ex hx
-    refine (prove_run_causes (C₀ := noRun (Block := Block)) (md := .alloc) hasAlloc_alloc hfit (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx Rp hparts).mono fun st ⟨l, hs, h⟩ ↦ ⟨l, hs, ?_⟩
+    refine (prove_run_causes (C₀ := noRun (Block := Block)) (md := .alloc) hasAlloc_alloc hfit StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx Rp hparts).mono fun st ⟨l, hs, h⟩ ↦ ⟨l, hs, ?_⟩
     have last : ∀ {l' L' : List MachineState} {q : MachineState}, l' ++ [q] <+ L' → q ∈ L' := fun h ↦ h.subset (List.mem_append_right _ (List.mem_singleton_self _))
     cases h with
     | refused path _ back => exact early (last path) back

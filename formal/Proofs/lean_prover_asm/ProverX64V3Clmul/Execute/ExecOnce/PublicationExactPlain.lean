@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.PublicationNested
 public import ProverX64V3Clmul.Execute.ExecOnce.PublicationPlain
 public import ProverX64V3Clmul.Execute.ExecOnce.ProgramPages
@@ -101,7 +102,7 @@ theorem publication_exact_plain
   · refine Eventually.monoR h fun _ ↦ Or.imp_right fun ⟨P, ebl, kbl, hP, w, h⟩ ↦ ?_
     obtain rfl : P = (publishedRun program y es).mem.pages := hP
     exact ⟨ebl, kbl, w, fun hu ↦ Eventually.monoR (h hu) fun _ ⟨σL, w, h⟩ ↦ ⟨σL, w, Eventually.monoR h fun _ ↦ Or.imp_right (·.imp_right fun h ↦ atStop_of_atAllocFailure h.1)⟩⟩
-  · have h := executor_any_pages (Block := Unit) (Et := AtStop) (Ep := AtStop) (pagesExact_each hv A.made hser (hg hser)) hf hkx hpl hps hkm hvar hget c1 c2 c3 (publish_start A.pre A.shared hap hρ L.path) hld A.made hv B.contracts B.df hge h1 h2 h3
+  · have h := executor_any_pages (Block := Unit) (pagesExact_each hv A.made hser (hg hser)) hf hkx hpl hps hkm hvar hget c1 c2 c3 (publish_start A.pre A.shared hap hρ L.path) hld A.made hv B.contracts B.df hge h1 h2 h3
       (show S + segRunFrame + frameSize + 672 ≤ b.S - 1024 by omega) ⟨m', Kraken.label! ProverAsm.Contract.Prove.executeWithLabel⟩ (fun _ ↦ SetupsEnd.wide) hser hC σ' H' program' bl' m' hm'
     exact Eventually.monoR (eventually_tied h) fun _ ↦ Or.imp_right fun h ↦ h.elim (fun h ↦ .inl h.1) fun h ↦ .inr h.setupStop
 

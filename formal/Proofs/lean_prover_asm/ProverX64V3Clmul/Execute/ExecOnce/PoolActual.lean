@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.PoolAtCallNamed
 public import ProverX64V3Clmul.Shim.PoolEntry.Rest
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
@@ -47,14 +48,14 @@ public section
 
 variable [Host] {r : Nat → MachineState} {x : ProverAsm.Statement.Input} {tb : BitVec 64} {off Sw S Sc kp ke : Nat} {Block : Type} {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
-/-- The trusted contracts let a setup stop at any stop entry. -/
-theorem setupsEnd_entry {rt : Runtime} : SetupsEnd (OrOff AtStop r) (OrOff AtStop r) rt tb off where
+/-- **The ends that the trusted contracts give the setups**: `TOPOLOGY`'s at any stop entry, `POOL`'s at one of its named ends. -/
+theorem setupsEnd_entry {rt : Runtime} {s0 : MachineState} : SetupsEnd (OrOff AtStop r) (OrOff (ProverX64V3Clmul.DispKit.PoolStopFrom tb off s0) r) rt tb off where
   topo _ _ _ h σ m hm := (h σ m hm).mono fun _ h ↦ h.imp_right .inl
-  pool _ _ h σ T m hm := (h σ T m hm).mono fun _ h ↦ h.imp_right .inl
+  pool _ _ h σ T m hm := (h.from σ T m hm).mono fun _ h ↦ h.imp_right .inl
 
-/-- **A listed stop is a stop entry**, where the setups' ends are. -/
-theorem listedStop_entry {b : ProverX64V3Clmul.Shim.Ctx} {st : MachineState} (h : ListedStop AtStop AtStop b tb off st) : AtStop st :=
-  h.elim (SegRun.Top.Prep.allocAbort_ok.1 st) (·.setupStop.1)
+/-- **A listed stop is a stop entry or a named end of `POOL`'s setup**, where the setups' ends are. -/
+theorem listedStop_entry {b : ProverX64V3Clmul.Shim.Ctx} {st : MachineState} (h : ListedStop AtStop (PoolFrom b tb off) b tb off st) : StopFrom b tb off st :=
+  h.elim (fun h ↦ .inl (SegRun.Top.Prep.allocAbort_ok.1 st h)) ProverX64V3Clmul.DispKit.SetupStopOf.ends
 
 /-- **A stop in `layout_of` is a stop entry** too. -/
 theorem layoutStop_entry {rt : Runtime} {m : MachineData} {d z : Nat} (h : LayoutStop r rt S ke m d z) : AtStop (r z) :=
@@ -92,7 +93,7 @@ theorem p05_program {rt : Runtime} {T : Nat} {σ : RtState} {program : ProverAsm
     -- `r` is one execution from `cpu::prove`'s entry.
     (hr : Trace r) (h0 : r 0 = ⟨m, Host.addrOf kp⟩) :
     (∀ S', Wave0.Runtime.P05Rest rt S' Sw tb (tb + addrOf workerIdDtpoffLabel) off) ∧
-      CallEnds r Block PagesOf AtStop AtStop AtStop (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolBuildAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
+      CallEnds r Block PagesOf (StopFrom (progCtx kp rt T σ m) tb off) AtStop (PoolFrom (progCtx kp rt T σ m) tb off) (LayoutStop r rt (T - 3968) ke) kp ke (progCtx kp rt T σ m) tb off H (fun _ _ ↦ True) (PoolBuildAt r (progCtx kp rt T σ m) ke tb off x) x σ program bl m 0 :=
   ⟨fun _ ↦ Wave0.Runtime.p05Rest, (program_ends (Block := Block) hf hl hm hke hkp L E B hge h1 h2 h3 hv hρ I hM hrep hr h0 fun _ ↦ setupsEnd_entry).ends.start_mono fun _ _ _ _ _ _ h ↦
     ⟨h, h.setup (b := progCtx kp rt T σ m) (runCode hl hm hke) B hr fun _ ↦ setupsEnd_entry⟩⟩
 
@@ -116,7 +117,7 @@ theorem p05_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Prop} {cell
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     (∀ S', Wave0.Runtime.P05Rest b.rt S' Sw tb cell off) ∧
-      (PublicationEnds r Block PagesOf AtStop AtStop (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolBuildAt r b ke tb off x) x ∨
+      (PublicationEnds r Block PagesOf AtStop (PoolFrom b tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t (PoolBuildAt r b ke tb off x) x ∨
         ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) := by
   obtain rfl := I.cellEq
   exact ⟨fun _ ↦ Wave0.Runtime.p05Rest, (publication_ends (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 (startOnTrace_calls hl B hT0 hr hL I.image hmask) (fun _ ↦ setupsEnd_entry) hrep).imp_left fun h ↦ h.start_mono fun _ _ _ _ _ _ h ↦

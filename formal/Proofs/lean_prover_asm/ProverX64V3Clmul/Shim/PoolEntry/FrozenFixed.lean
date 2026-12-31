@@ -147,7 +147,7 @@ def P05BuildNoPool [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop :=
   ∀ σ x pi κ (img : LeanVM.Semantics.MemoryImage κ) (steps : Array LeanVM.Prover.Step) hold a (m : MachineData),
     ProverAsm.Contract.Prove.Handoff.Entry rt Sbuild σ tb off x pi img steps hold a m → ProgramPowersAt σ m.dmem → BuildRest Sbuild σ tb off a m →
     PoolUninit m.dmem → ∀ n, 2 ≤ n → TopologyAt n m.dmem →
-    NoPoolRun AtStop rt Sbuild Si k tb off a n m ∧
+    NoPoolRun (ProverX64V3Clmul.DispKit.PoolStopFrom tb off ⟨m, Host.addrOf (k + 118)⟩) rt Sbuild Si k tb off a n m ∧
     ∀ s0 kl, SetupConditions rt tb off kl ProverAsm.Runtime.Spawn.StartRefused s0 → Runs Host.exe s0 ⟨m, Host.addrOf (k + 118)⟩ →
       NoPoolRun (PoolSetupEnd kl ProverAsm.Runtime.Spawn.StartRefused s0) rt Sbuild Si k tb off a n m
 

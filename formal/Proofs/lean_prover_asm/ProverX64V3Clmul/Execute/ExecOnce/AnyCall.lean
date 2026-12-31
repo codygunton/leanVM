@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.FaultProve
 import ProverAsm.Contract.Prove.BuildRows
 import ProverAsm.Model.Layout.LayoutOf
@@ -24,7 +25,7 @@ import ProverAsm.Heavy
 **`CallEnd.outcome`**: each return has a status and output words that the statement allows (`ProveOutcome`). It says no more of the return: the statement's frame of memory (`Returns`) is not claimed.
 
 **`prove_call_closed`**: the same call without the two open ends (`CallEndClosed`, `CallEndClosed.outcome`): each path that ends in no return is at 2658 or at a stop that has a name. For a fault a stop inside `segments::run` is then `SegStopLanes`, a stop of
-the contract that says more of an error, which is not `SegStopIn`. So neither end gives the other.
+the contract that says more of an error, which is not `SegStopOf`. So neither end gives the other.
 
 **The replay** (`hrep`). `lean_vm` proves that the statement's replay of an execution gives it back. This package can not import it, so it is a premise here: `ProverEnd.prove_any_call` has none.
 
@@ -112,12 +113,12 @@ structure ErrorBack [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off
 overflow). `alloc`: an allocation failure's entry, by a capacity overflow too; `prove_call` uses it only for a run that fails. `setup`, `segment`: inside a setup of `TOPOLOGY` or `POOL`, or inside `segments::run`, in the
 call of `cpu::prove` at `m`. -/
 inductive CallStop [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S : Nat) (st : MachineState) : Prop
-  | run (h : RunStop .any AtStop AtStop LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd st)
+  | run (h : RunStop .any AtStop (PoolFrom b tb off) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd st)
   | abort (h : AllocAbort st)
   | alloc (h : ProverAsm.Statement.AtAllocFailure st)
   | setup (h : SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
   | segment {σ : RtState} {m : MachineData} (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
-      (h : SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+      (h : SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
 
 /-- **What a call of Prove from `b` came to**, on the list `L` of all states of its run from the entry.
 
@@ -171,7 +172,7 @@ inductive CallEndClosed [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.
       (ready : ∃ f ∈ L, CommitReady Block b (sharedMem tb M t) tb off cd (callMem tb M t) x Rp program y es bl0 σ0 m0 f)
   | stopped {st : MachineState} (mem : st ∈ L) (stop : CallStop b tb off cd S st)
   | segment {st : MachineState} {σ : RtState} {m : MachineData} (mem : st ∈ L) (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
-      (stop : SegStopLanes AtStop (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+      (stop : SegStopLanes (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
 
 end
 
@@ -279,7 +280,7 @@ theorem CallEnd.outcome [CallShape] {L : List MachineState} (h : CallEnd Block b
 theorem CallEndClosed.outcome [CallShape] {L : List MachineState} (h : CallEndClosed Block b tb off cd S k ks ke M t x L) :
     (∃ st ∈ L, st.pc = retOf b.m0 ∧ ProverAsm.Statement.ProveOutcome x b.outp b.buf b.cap st.data.dmem (ProverAsm.Statement.status st.data)) ∨ (∃ f ∈ L, f.pc = Host.addrOf (cd + 2658)) ∨
       (∃ st ∈ L, CallStop b tb off cd S st) ∨
-      ∃ st ∈ L, ∃ σ m, SegStopLanes AtStop (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st := by
+      ∃ st ∈ L, ∃ σ m, SegStopLanes (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st := by
   cases h with
   | returned mem back => exact .inl ⟨_, mem, back.pc, back.status.outcome⟩
   | refused mem back status =>

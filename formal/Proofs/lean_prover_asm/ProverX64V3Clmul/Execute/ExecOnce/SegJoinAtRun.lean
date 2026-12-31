@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.SegCutsAtRun
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegJoin
 import ProverX64V3Clmul.Execute.ExecOnce.SeedStops
@@ -65,7 +66,7 @@ def PoolStopOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (tb : BitVec 6
 
 /-- **`PoolStopOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev PoolStopIn [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
-  PoolStopOf AtStop rt tb off s0 st
+  PoolStopOf (ProverX64V3Clmul.DispKit.PoolStopFrom tb off s0) rt tb off s0 st
 
 /-- **What the three arms share**: the call of `execute_once` at `m`, its call `c` of `segments::run`, and the run from there to a launch, at `st`, of the pass from `s`, with no state of
 `PastSeed` before `st` in the run from `m`. -/
@@ -106,7 +107,7 @@ inductive SegJoinEndOf [CallShape] [Host] (Et Ep : MachineState → Prop) {Block
 /-- **`SegJoinEndOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev SegJoinEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : Input) (st : MachineState) : Prop :=
-  SegJoinEndOf AtStop AtStop C₀ b tb off S k ks ke Hm x st
+  SegJoinEndOf AtStop (PoolFrom b tb off) C₀ b tb off S k ks ke Hm x st
 
 end
 

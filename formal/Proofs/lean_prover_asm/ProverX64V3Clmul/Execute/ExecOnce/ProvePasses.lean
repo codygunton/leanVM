@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Runtime.OnEach
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveSteps
 public import ProverX64V3Clmul.Execute.SegRun.Top.PassesOnPath
@@ -72,7 +73,7 @@ def CallsOnOf [CallShape] [Host] (F : LegRead) (ws : Bool) (md : ProverX64V3Clmu
 abbrev CallsOn [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd S k ks ke : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input)
     {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState)
     (m0 : MachineData) (L D : List MachineState) : Prop :=
-  CallsOnOf namedLeg false .any AtStop AtStop AtStop LayoutCause Block PagesFrom b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D
+  CallsOnOf namedLeg false .any (StopFrom b tb off) AtStop (PoolFrom b tb off) LayoutCause Block PagesFrom b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D
 
 /-- **From Prove's entry `b`, the last of `D`, on the path `L`**, for the statement's execution `ex` on the input and its replay `Rp`: `start`'s return, or one of its stops `Sp`; then `cpu::prove`'s
 call at `m0` on the `program` that `start` made, or Prove's return with an error of the input (`ReturnK`). There: what the call has (`AtProve`, `PublishStart`), the executor's
@@ -105,7 +106,7 @@ def ProvePassesOf [CallShape] [Host] (F : LegRead) (ws : Bool) (md : ProverX64V3
 /-- **`ProvePassesOf` where each state is only named on the path, of the walks of a pass only the first, and the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev ProvePasses [CallShape] [Host] {Block : Type} (Sp : MachineState → Prop) (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S k ks ke : Nat)
     (H : BitVec 64 → Prop) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (L D : List MachineState) : Prop :=
-  ProvePassesOf namedLeg false .any AtStop AtStop AtStop LayoutCause PagesFrom Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D
+  ProvePassesOf namedLeg false .any (StopFrom b tb off) AtStop (PoolFrom b tb off) LayoutCause PagesFrom Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D
 
 end
 
@@ -473,7 +474,7 @@ theorem prove_passes_of {Sp : MachineState → Prop}
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, OnPath ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       ProvePasses Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) [⟨b.m0, Host.addrOf b.k⟩]) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_passes_can (md := .any) (N := PagesFrom) (Xr := fun _ ↦ True) (X := fun _ _ _ _ _ _ ↦ True) (fun _ _ h ↦ h.1) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+  (prove_passes_can (md := .any) (N := PagesFrom) (Xr := fun _ ↦ True) (X := fun _ _ _ _ _ _ ↦ True) (fun _ _ h ↦ h.1) trivial StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
     (fun _ _ _ ↦ trivial) fun _ _ _ _ _ _ ↦ .pure fun _ _ ↦ trivial).path.mono fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h.passes⟩
 
 /-- **`prove_passes_of` with all states of the run, each leg up to its first stop.** `l` has every state of a run from the entry to `st` (`Steps`). Where a stop may stand in the place of the next
@@ -489,8 +490,8 @@ theorem prove_passes_stops {Sp : MachineState → Prop}
     (hstart : StartEnds Sp shimRepr b tb x R)
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      ProvePassesOf firstLeg true .any AtStop AtStop AtStop LayoutCause PagesFrom Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) [⟨b.m0, Host.addrOf b.k⟩]) ⟨b.m0, Host.addrOf b.k⟩ :=
-  (prove_passes_can (md := .any) (N := PagesFrom) (Xr := fun _ ↦ True) (X := fun _ _ _ _ _ _ ↦ True) (fun _ _ h ↦ h.1) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+      ProvePassesOf firstLeg true .any (StopFrom b tb off) AtStop (PoolFrom b tb off) LayoutCause PagesFrom Sp C₀ b tb cell off cd S k ks ke (sharedMem tb M t) (callMem tb M t) x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) [⟨b.m0, Host.addrOf b.k⟩]) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_passes_can (md := .any) (N := PagesFrom) (Xr := fun _ ↦ True) (X := fun _ _ _ _ _ _ ↦ True) (fun _ _ h ↦ h.1) trivial StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (fun _ ↦ .wide) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
     (fun _ _ _ ↦ trivial) fun _ _ _ _ _ _ ↦ .pure fun _ _ ↦ trivial).steps.mono fun _ ⟨l, hl, h⟩ ↦ ⟨l, hl, h.passes.first⟩
 
 /-- **One run of Prove, pass by pass.** `prove_passes_of` with `start`'s contract in the form that is proved, whose only stop is a failed allocation (`StartEnds AllocAbort`). -/

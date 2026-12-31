@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverEnd.Refused
 import ProverX64V3Clmul.Shim.StartK.PathMaskImage
 
@@ -78,7 +79,7 @@ theorem prove_run_of_execute_refused_image {md : ProverX64V3Clmul.Execute.SegRun
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      (RunOut md AtStop AtStop AtStop ProverAsm.Contract.Prove.EntryImage.LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q, StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) q)) ⟨b.m0, Host.addrOf b.k⟩ :=
+      (RunOut md (StopFrom b tb off) AtStop (PoolFrom b tb off) ProverAsm.Contract.Prove.EntryImage.LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l) ∨ ∃ q, StartRefusedOn b V eno (⟨b.m0, Host.addrOf b.k⟩ :: l) q)) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_run_of_execute_refused (Q := Q) hmd hl hm hp hcd hpl hks hke L E hlk hxo hRC hdk hge hL (pathMask_of_image I.image.file) hT0 hS hSw I hMx hv hρ hex
 
 end

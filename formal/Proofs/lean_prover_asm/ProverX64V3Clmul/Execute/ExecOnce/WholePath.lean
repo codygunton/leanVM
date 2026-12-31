@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 # A path of Prove with no stop has all its cuts (x86-64)
 
 In `ProveInOrder` each clause may end at a stop, and the path goes on. So its text alone admits a path where one clause ends early and a later cut of another clause is there. **`ProveInOrder.whole`**:
-if no state that the path names is at a stop entry (`AtStop`), no clause ends early. The path then has, *in this order*: `start`'s return, `cpu::prove`'s call, the call of `execute_once`, the
+if no state that the path names is at a stop entry or at a named end of `POOL`'s setup (`StopFrom`), no clause ends early. The path then has, *in this order*: `start`'s return, `cpu::prove`'s call, the call of `execute_once`, the
 seed, the launch and the join (or the epilogue, with no launch named), `execute_once`'s return, `prove_execution`'s entry, 69, 118, 1856, 2009, 2656, 2658, and after 118 all six fills in their order.
 What is left are two ends with an error: Prove's return for a bad input (`ReturnK`), and `FrontErr`: `prove_execution`'s return for unconstrained reads, or its state at 112 after `layout_of`'s error.
 -/
@@ -36,8 +36,8 @@ open scoped List
 
 @[expose] public section
 
-/-- No state of the path is at a stop entry. -/
-def NoStop [Host] (L : List MachineState) : Prop := ∀ q ∈ L, ¬ AtStop q
+/-- No state of the path is at a stop entry, or at a named end of `POOL`'s setup. -/
+def NoStop [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (L : List MachineState) : Prop := ∀ q ∈ L, ¬ StopFrom b tb off q
 
 /-- **The six fills in their order on the path `L`, after the states `D`, with no stop**: `FillsInOrder` where no chain ends early. -/
 def FillsWhole [Host] (rt : Runtime) (S Si k : Nat) (tb : BitVec 64) (tlsOff : Nat) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
@@ -80,56 +80,56 @@ theorem fillsOn_noStop {Call : Nat → MachineState → Prop} {Done : Nat → Ma
 
 variable [Host] {st : MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd S k ks ke : Nat}
 
-/-- A `WayStop` is a stop entry. -/
-theorem WayStopOf.atStop (h : WayStop b tb off st) : AtStop st := h.elim (joinStop_ok.1 st) (·.setupStop.1)
+/-- A `WayStop` is one of the ends of `StopFrom`. -/
+theorem WayStopOf.stopFrom (h : WayStop b tb off st) : StopFrom b tb off st := h.elim (fun h ↦ .inl (joinStop_ok.1 st h)) ProverX64V3Clmul.DispKit.SetupStopOf.ends
 
-/-- A `RunOnceStop` is a stop entry. -/
-theorem RunOnceStopOf.atStop {σ0 : RtState} {m0 : MachineData} (h : RunOnceStop b tb off S σ0 m0 st) : AtStop st :=
-  h.elim (fun h ↦ atStop_of_atAllocFailure h.1) fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 st h.1
+/-- A `RunOnceStop` is one of the ends of `StopFrom`. -/
+theorem RunOnceStopOf.stopFrom {σ0 : RtState} {m0 : MachineData} (h : RunOnceStop b tb off S σ0 m0 st) : StopFrom b tb off st :=
+  h.elim (fun h ↦ .inl (atStop_of_atAllocFailure h.1)) fun h ↦ h.elim ProverX64V3Clmul.DispKit.SetupStopOf.ends fun h ↦ .inl (joinStop_ok.1 st h.1)
 
 /-- A stop at a failed allocation is a stop entry. -/
 theorem allocationStop_atStop (h : AllocationStop st) : AtStop st := atStop_of_atAllocFailure h.1
 
-/-- A stop of the build is a stop entry. -/
-theorem buildStop_atStop {rt : Runtime} {m : MachineData} (h : BuildStop rt k tb off m st) : AtStop st := by
+/-- A stop of the build is one of the ends of `StopFrom`. -/
+theorem buildStop_stopFrom {rt : Runtime} {m : MachineData} (h : BuildStopOf (PoolFrom b tb off) rt k tb off m st) : StopFrom b tb off st := by
   rcases h with h | ⟨-, -, _, -, _, _, h⟩
-  · exact allocationStop_atStop h
-  · exact h.1
+  · exact .inl (allocationStop_atStop h)
+  · exact .inr h.1
 
 /-- A stop inside `layout_of` is a stop entry. -/
 theorem layoutStopIn_atStop {rt : Runtime} {d : MachineData} (h : LayoutStopIn rt S k d st) : AtStop st := by
   obtain ⟨_, h, -⟩ := h
   exact h.1
 
-/-- A `ColdEndStop` is a stop entry. -/
-theorem coldEndStop_atStop {rt : Runtime} {Si : Nat} {s : MachineState} (h : ColdEndStop rt Si tb off s st) : AtStop st := by
+/-- A `ColdEndStopOf` is one of the ends of `StopFrom`. -/
+theorem coldEndStop_stopFrom {rt : Runtime} {Si : Nat} {s : MachineState} (h : ColdEndStopOf (PoolFrom b tb off) rt Si tb off s st) : StopFrom b tb off st := by
   rcases h with h | ⟨_, _, h⟩
-  · exact h.atStop
-  · exact h.1
+  · exact .inl h.atStop
+  · exact .inr h.1
 
 /-- **`prove_execution` with no early end.** -/
 theorem executionOn_whole {Block : Type} {Bs : HeapBlock → Prop} {cold : Option Nat} {C : Callees (EntryTypes RunTrace Block)} {Z : BitVec 64 → Prop} {σ0 σ : RtState} {m0 mx : MachineData} {rt : Runtime}
     {Si T : Nat} {pool wp : BitVec 64} {sc : Scratches} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)}
     {kss : ProverAsm.Model.Orch.Blocks} {bl ebl kbl : List HeapBlock} {ρ κ : Nat} {img : MemoryImage κ} {steps : Array Step}
-    (h : ExecutionOn Bs cold C Z σ0 m0 rt S Si k σ T pool wp cell tb sc off x program e kss bl ebl kbl ρ img steps mx L D) (hn : NoStop L) :
+    (h : ExecutionOnOf (PoolFrom b tb off) Bs cold C Z σ0 m0 rt S Si k σ T pool wp cell tb sc off x program e kss bl ebl kbl ρ img steps mx L D) (hn : NoStop b tb off L) :
     ExecutionWhole rt (S + 8) Si k tb off x img steps bl mx (FrontErr (warmHold σ tb T pool wp sc mx.dmem) C rt S k σ x program e kss ebl kbl ρ mx) L D := by
   obtain ⟨s, hs, h | ⟨d, rfl, h69, s', hs', h⟩⟩ := h
   · exact .inl ⟨s, hs, .inl h⟩
   rcases h with h | h | ⟨m1, σ1, a, rfl, -, hE, -, -, M, t, -, -, -, hb⟩
   · exact .inl ⟨_, hs, .inr ⟨rfl, s', hs', h⟩⟩
-  · exact absurd (layoutStopIn_atStop h) (hn s' (last_mem hs'))
+  · exact absurd (.inl (layoutStopIn_atStop h)) (hn s' (last_mem hs'))
   obtain ⟨w, hw, h⟩ := hb.cuts
-  obtain ⟨⟨w1, -⟩, j, hj, h⟩ := h.resolve_left fun h ↦ hn w (last_mem hw) (buildStop_atStop h)
-  obtain ⟨⟨j1, -⟩, e, he, h⟩ := h.resolve_left fun h ↦ hn j (last_mem hj) (buildStop_atStop h)
-  obtain ⟨⟨e1, e2⟩, f, hf, h⟩ := h.resolve_left fun h ↦ hn e (last_mem he) (buildStop_atStop h)
-  replace h := h.resolve_left fun h ↦ hn f (last_mem hf) (allocationStop_atStop h)
+  obtain ⟨⟨w1, -⟩, j, hj, h⟩ := h.resolve_left fun h ↦ hn w (last_mem hw) (buildStop_stopFrom h)
+  obtain ⟨⟨j1, -⟩, e, he, h⟩ := h.resolve_left fun h ↦ hn j (last_mem hj) (buildStop_stopFrom h)
+  obtain ⟨⟨e1, e2⟩, f, hf, h⟩ := h.resolve_left fun h ↦ hn e (last_mem he) (buildStop_stopFrom h)
+  replace h := h.resolve_left fun h ↦ hn f (last_mem hf) (.inl (allocationStop_atStop h))
   rcases hb.fills with hF | ⟨hu, n, h2, hT, hF⟩
-  · exact .inr ⟨d, m1, w, j, e, f, σ1, M, a, hf, h69, hE, w1, j1, e1, e2, h, .inl (fillsOn_noStop (fun q hq h ↦ hn q hq (FailStop.atStop h)) hF)⟩
-  · exact .inr ⟨d, m1, w, j, e, f, σ1, M, a, hf, h69, hE, w1, j1, e1, e2, h, .inr ⟨hu, n, h2, hT, fillsOn_noStop (fun q hq h ↦ hn q hq (coldEndStop_atStop h)) hF⟩⟩
+  · exact .inr ⟨d, m1, w, j, e, f, σ1, M, a, hf, h69, hE, w1, j1, e1, e2, h, .inl (fillsOn_noStop (fun q hq h ↦ hn q hq (.inl (FailStop.atStop h))) hF)⟩
+  · exact .inr ⟨d, m1, w, j, e, f, σ1, M, a, hf, h69, hE, w1, j1, e1, e2, h, .inr ⟨hu, n, h2, hT, fillsOn_noStop (fun q hq h ↦ hn q hq (coldEndStop_stopFrom h)) hF⟩⟩
 
 /-- **From a state in the call of `execute_once` at `m`, with no early end**: its return `r`, then `prove_execution`'s entry `q` with the published run, then `ExecutionWhole`. -/
 theorem BackOnOf.whole_on [CallShape] {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program}
-    {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 m : MachineData} (h : BackOn Block b tb off cd S Hm x Rp program y es bl0 σ0 m0 m L D) (hn : NoStop L) :
+    {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 m : MachineData} (h : BackOn Block b tb off cd S Hm x Rp program y es bl0 σ0 m0 m L D) (hn : NoStop b tb off L) :
     ∃ r q, D ++ [r] ++ [q] <+ L ∧ r.pc = retOf m ∧ rspOf r.data = rspOf m + 8#64 ∧
       ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) program true m r.data ∧
       q.pc = Host.addrOf cd ∧ ∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), y.1.pages ≤ P ∧
@@ -137,13 +137,13 @@ theorem BackOnOf.whole_on [CallShape] {Block : Type} {Hm : DataMem → BitVec 64
         ∃ σ1 ebl kbl T pool wp sc, ExecutionWhole b.rt (execStack b + 8) (b.rt.budget + 8) cd tb off x ex.memory Rp.steps bl0 q.data (FrontErr (warmHold σ1 tb T pool wp sc q.data.dmem) C b.rt (execStack b) cd σ1 x program
           (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩ ebl kbl x.rho q.data) L (D ++ [r] ++ [q]) := by
   obtain ⟨r, hr, h⟩ := h
-  obtain ⟨⟨r1, r2, r3⟩, q, hq, h⟩ := h.resolve_left fun h ↦ hn r (last_mem hr) h.atStop
-  obtain ⟨mx, P, C, rfl, hP, -, e1, -, σ1, ebl, kbl, cold, T, pool, wp, sc, h⟩ := h.resolve_left fun h ↦ hn q (last_mem hq) h.1.atStop
+  obtain ⟨⟨r1, r2, r3⟩, q, hq, h⟩ := h.resolve_left fun h ↦ hn r (last_mem hr) h.stopFrom
+  obtain ⟨mx, P, C, rfl, hP, -, e1, -, σ1, ebl, kbl, cold, T, pool, wp, sc, h⟩ := h.resolve_left fun h ↦ hn q (last_mem hq) (.inl h.1.atStop)
   exact ⟨r, _, hq, r1, r2, r3, rfl, C, P, hP, e1, σ1, ebl, kbl, T, pool, wp, sc, executionOn_whole h hn⟩
 
 /-- **`whole_on` for the C entry's program** (`shimRepr`). -/
 theorem BackOnOf.whole {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program}
-    {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 m : MachineData} (h : BackOn Block b tb off cd S Hm x Rp program y es bl0 σ0 m0 m L D) (hn : NoStop L) :
+    {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 m : MachineData} (h : BackOn Block b tb off cd S Hm x Rp program y es bl0 σ0 m0 m L D) (hn : NoStop b tb off L) :
     ∃ r q, D ++ [r] ++ [q] <+ L ∧ r.pc = retOf m ∧ rspOf r.data = rspOf m + 8#64 ∧
       ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) program true m r.data ∧
       q.pc = Host.addrOf cd ∧ ∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), y.1.pages ≤ P ∧
@@ -155,20 +155,20 @@ theorem BackOnOf.whole {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x :
 /-- **From `cpu::prove`'s call, with no early end**: the call of `execute_once` at `m`, the seed's call `c` of `segments::run`, its launch and join (or its epilogue, with no launch named), and from the last
 of these `BackOn.whole`. `J`: the join, if the path names a launch. -/
 theorem WayOnOf.whole_on [CallShape] {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program}
-    {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} (h : WayOn Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D) (hn : NoStop L) :
+    {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} (h : WayOn Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D) (hn : NoStop b tb off L) :
     ∃ (m : MachineData) (c : SegRun.Top.Ctx) (u : MachineState) (J : List MachineState), RunCall b.rt tb off S ks x program m c ∧
       ((AtRet c u ∧ J = []) ∨ ∃ s t yp p n j c', AtLaunch c s t yp p n u ∧ GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ J = [j]) ∧
       BackOn Block b tb off cd S Hm x Rp program y es bl0 σ0 m0 m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [u] ++ J) := by
   obtain ⟨m, _, -, -, -, -, q, hq, h⟩ := h
-  obtain ⟨c, hc, rfl, u, hu, h⟩ := h.resolve_left fun h ↦ hn q (last_mem hq) h.atStop
-  rcases h.resolve_left fun h ↦ hn u (last_mem hu) h.atStop with ⟨h1, h⟩ | ⟨s, t, yp, p, n, -, h1, j, hj, h⟩
+  obtain ⟨c, hc, rfl, u, hu, h⟩ := h.resolve_left fun h ↦ hn q (last_mem hq) h.stopFrom
+  rcases h.resolve_left fun h ↦ hn u (last_mem hu) h.stopFrom with ⟨h1, h⟩ | ⟨s, t, yp, p, n, -, h1, j, hj, h⟩
   · exact ⟨m, c, u, [], hc, .inl ⟨h1, rfl⟩, by rwa [List.append_nil]⟩
-  · obtain ⟨c', h2, h3, h⟩ := h.resolve_left fun h ↦ hn j (last_mem hj) h.atStop
+  · obtain ⟨c', h2, h3, h⟩ := h.resolve_left fun h ↦ hn j (last_mem hj) h.stopFrom
     exact ⟨m, c, u, [j], hc, .inr ⟨s, t, yp, p, n, j, c', h1, h2, h3, rfl⟩, h⟩
 
 /-- **`whole_on` for the C entry's program** (`shimRepr`). -/
 theorem WayOnOf.whole {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input} {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {program : ProverAsm.Model.Shim.Program}
-    {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} (h : WayOn Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D) (hn : NoStop L) :
+    {y : WalkState GPow} {es : List Emit} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} (h : WayOn Block b tb off cd S k ks ke Hm x Rp program y es bl0 σ0 m0 L D) (hn : NoStop b tb off L) :
     ∃ (m : MachineData) (c : SegRun.Top.Ctx) (u : MachineState) (J : List MachineState), RunCall b.rt tb off S ks x program m c ∧
       ((AtRet c u ∧ J = []) ∨ ∃ s t yp p n j c', AtLaunch c s t yp p n u ∧ GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ J = [j]) ∧
       BackOn Block b tb off cd S Hm x Rp program y es bl0 σ0 m0 m L (D ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [u] ++ J) :=
@@ -176,7 +176,7 @@ theorem WayOnOf.whole {Block : Type} {Hm : DataMem → BitVec 64 → Prop} {x : 
 
 /-- **A path of Prove with no stop has all its cuts, in order.** `Sp`: the stops of `start`, which are stop entries. Else Prove returned with an error of the input. -/
 theorem ProveInOrder.whole_on [CallShape] {Block : Type} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
-    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProveInOrder Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop L) :
+    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProveInOrder Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop b tb off L) :
     ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned callRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
       ∃ (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData) (c : SegRun.Top.Ctx) (u : MachineState) (J : List MachineState),
         q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧
@@ -189,7 +189,7 @@ theorem ProveInOrder.whole_on [CallShape] {Block : Type} {Sp : MachineState → 
               (FrontErr (warmHold σ1 tb T pool wp sc mx.data.dmem) C b.rt (execStack b) cd σ1 x program (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩ ebl kbl x.rho mx.data) L
               (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [u] ++ J ++ [r'] ++ [mx])) := by
   obtain ⟨r, hr, h⟩ := h
-  obtain ⟨h1, q, hq, h⟩ := h.resolve_left fun h ↦ hn r (last_mem hr) (hSp r h)
+  obtain ⟨h1, q, hq, h⟩ := h.resolve_left fun h ↦ hn r (last_mem hr) (.inl (hSp r h))
   refine ⟨r, q, hq, h1, h.imp_right ?_⟩
   rintro ⟨m0, σ0, program, bl0, m1, y, es, rfl, hA, -, -, -, -, -, h⟩
   obtain ⟨m, c, u, J, hc, hu, h⟩ := h.whole_on hn
@@ -198,7 +198,7 @@ theorem ProveInOrder.whole_on [CallShape] {Block : Type} {Sp : MachineState → 
 
 /-- **`whole_on` for the C entry's program** (`shimRepr`). -/
 theorem ProveInOrder.whole {Block : Type} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
-    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProveInOrder Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop L) :
+    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProveInOrder Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop b tb off L) :
     ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned shimRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
       ∃ (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData) (c : SegRun.Top.Ctx) (u : MachineState) (J : List MachineState),
         q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧

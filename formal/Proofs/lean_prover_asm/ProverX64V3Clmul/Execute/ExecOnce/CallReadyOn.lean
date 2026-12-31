@@ -35,7 +35,7 @@ theorem CallEndClosed.readyOn [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.C
       ProverX64V3Clmul.Shim.StartProgram x program ∧ SerialRun x program m1 y es ∧ ¬ StackTooLarge Block program y es ∧ RunCall b.rt tb off S ks x program m c ∧
       CommitReadyOn Block b (sharedMem tb M t) tb off cd (callMem tb M t) x Rp program y es bl0 σ0 m0
         ([⟨b.m0, Host.addrOf b.k⟩] ++ [r] ++ [⟨m0, Kraken.label! cpuProveLabel⟩] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩]) L f) ∨
-    ∃ st ∈ L, st.pc = retOf b.m0 ∨ CallStop b tb off cd S st ∨ ∃ σ m, SegStopLanes AtStop (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st := by
+    ∃ st ∈ L, st.pc = retOf b.m0 ∨ CallStop b tb off cd S st ∨ ∃ σ m, SegStopLanes (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st := by
   cases h with
   | returned mem back => exact .inr ⟨_, mem, .inl back.pc⟩
   | refused mem back _ => exact .inr ⟨_, mem, .inl back.ret.1⟩

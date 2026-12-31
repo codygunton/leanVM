@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.PoolActual
 public import ProverX64V3Clmul.Shim.PoolEntry.FrozenAtProver
 import ProverX64V3Clmul.Execute.ExecOnce.EntryTrace
@@ -69,7 +70,7 @@ theorem p05_fixed_at_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Pr
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     (∀ S', Frozen.P05.P05Fixed b.rt S' Sw tb cell off) ∧
-      (PublicationEnds r Block PagesOf AtStop AtStop (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t
+      (PublicationEnds r Block PagesOf AtStop (PoolFrom b tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t
           (fun z σ pi hold a M' ↦ PoolBuildAt r b ke tb off x z σ pi hold a M' ∧ ClausesAt r b.rt Sw (execStack b + 8) ke tb off z σ a) x ∨
         ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) := by
   obtain rfl := I.cellEq

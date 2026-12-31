@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverAsm.Contract.Prove.Handoff.FaultPublish
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceFaultIn
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveRun
@@ -96,9 +97,9 @@ inductive FaultEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Bl
       (made : ProverX64V3Clmul.Shim.StartProgram x program) (serial : SerialRun x program m1 y es) (noted : y.1.unwrittenReads ≠ #[])
       (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
       (stop : AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨
-        SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+        SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
   | inside {σ : RtState} {m : MachineData} (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
-      (stop : ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+      (stop : ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
   | lost {program : ProverAsm.Model.Shim.Program} {m1 : ProverAsm.Model.Execute.Mem GPow} {err : ExecError} (made : ProverX64V3Clmul.Shim.StartProgram x program) (fails : FaultRun x program m1 err)
       (allowed : x.RateOk ∧ x.FaultsWith err.fault.code err.pc) (exact_ : ¬ x.ReadsUnwritten → faultStatus f = some err.fault.code ∧ err.pc = pc)
       (lanes : LanesLost err ⟨b.m0, Host.addrOf b.k⟩ st)
@@ -125,10 +126,10 @@ inductive FaultEndClosed [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTr
       (made : ProverX64V3Clmul.Shim.StartProgram x program) (serial : SerialRun x program m1 y es) (noted : y.1.unwrittenReads ≠ #[])
       (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
       (stop : AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨
-        SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+        SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
   | inside {σ : RtState} {m : MachineData} (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩)
       (stop : ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨
-        SegStopLanes AtStop (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+        SegStopLanes (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
 
 end
 
@@ -322,7 +323,7 @@ theorem fault_of_known {Ln : Prop} {pc : Nat} {f : Exec.Fault}
     have hret := fault_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
       (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hld a9
       hcpu
-    refine (untie (G := fun st ↦ ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopLanes AtStop (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+    refine (untie (G := fun st ↦ ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopLanes (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
       (P := fun st ↦ (Ln → FaultEndClosed C₀ b tb off S M t x pc f st) ∧ (¬ Ln → FaultEnd C₀ b tb off S M t x pc f st)) hr (hret.mono fun st h ↦ ?_)).mono fun _ hx ↦ hx.1.elim (fun h ↦ ⟨fun _ ↦ .inside hr h, fun h ↦ absurd hL h⟩) id
     rcases h with ⟨k2, ⟨k4, k5⟩, σe, M', t', k3⟩ | h
     · exact .inr ⟨fun _ ↦ .returned A.made hf k2 k4 k5 ⟨hρ, hal⟩ hex k3 (k3.kept.laterCalls I hxo k3.rt.2.1 k3.rt.2.2), fun h ↦ absurd hL h⟩
@@ -330,15 +331,15 @@ theorem fault_of_known {Ln : Prop} {pc : Nat} {f : Exec.Fault}
   rcases faultRun_of_fails hv A.made hx with ⟨m1, y, es, hser, hne, hR⟩ | hl | ⟨m1, err, hf, hal, hex⟩
   · -- the run halts, with a noted read
     have hu : (serialExec (Block := Block) program y es).unconstrainedReads ≠ [] := fun h ↦ hne (Array.toList_eq_nil_iff.1 h)
-    have once := once_inside (G := fun st ↦ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
-      (fun _ h ↦ h.elim (fun h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1) fun h ↦ h.elim (·.setupStop.1) fun h ↦ joinStop_ok.1 _ h.1)
+    have once := once_inside_of (W := StopFrom b tb off) (G := fun st ↦ AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+      (fun _ h ↦ h.elim (fun h ↦ .inl (ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1)) fun h ↦ h.elim (·.ends) fun h ↦ .inl (joinStop_ok.1 _ h.1))
       (once_tied (Block := Block) hpl hps hkm c1 c2 c3 hs hld A.made hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨b.m0, Host.addrOf b.k⟩)
     have hcpu := publish_unwritten K.head B hcp hcw A hs once hlib.1 (by omega) hu
     have hret := late_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
       (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hs hld a9
       hcpu
-    refine (untie (G := fun st ↦ (AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ∧
-        InOnce (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
+    refine (untie (G := fun st ↦ (AllocAbort st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ∧
+        InOnceOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedRepr Block) b.rt (S + segRunFrame + frameSize) x
           (fun p ↦ callMine b.S m p ∨ HeldMem σ (sharedMem tb (withTables M m.dmem) t) p) σ m ⟨b.m0, Host.addrOf b.k⟩ st) (P := fun st ↦ (Ln → FaultEndClosed C₀ b tb off S M t x pc f st) ∧ (¬ Ln → FaultEnd C₀ b tb off S M t x pc f st))
       hr (hret.mono fun st h ↦ ?_)).mono fun _ hx ↦ hx.1.elim (fun h ↦ ⟨fun _ ↦ .halted A.made hser hne hr h.1, fun _ ↦ .halted A.made hser hne hr h.1⟩) id
     rcases h with ⟨-, k2, ⟨k4, k5⟩, σe, M', t', k3⟩ | h
@@ -360,7 +361,7 @@ theorem fault_of_known {Ln : Prop} {pc : Nat} {f : Exec.Fault}
     have hret := fault_from_call I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
       (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A hld a9
       hcpu
-    refine (untie (G := fun st ↦ ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st ∨
+    refine (untie (G := fun st ↦ ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st ∨
         LanesLost err ⟨b.m0, Host.addrOf b.k⟩ st) (P := fun st ↦ (Ln → FaultEndClosed C₀ b tb off S M t x pc f st) ∧ (¬ Ln → FaultEnd C₀ b tb off S M t x pc f st))
       hr (hret.mono fun st h ↦ ?_)).mono fun _ hx ↦ hx.1.elim (fun h ↦ ?_) id
     · rcases h with ⟨k2, ⟨k4, k5⟩, σe, M', t', k3⟩ | h
@@ -435,7 +436,7 @@ theorem FaultEnd.outcome {pc : Nat} {f : Exec.Fault} {st : MachineState} (h : Fa
     (st.pc = retOf b.m0 ∧ ProverAsm.Statement.ProveOutcome x b.outp b.buf b.cap st.data.dmem (ProverAsm.Statement.status st.data)) ∨
     (st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ program, ProverX64V3Clmul.Shim.StartProgram x program ∧ ProverAsm.Model.Execute.maxCells ≤ (onePlan program).mainFrame) ∨
     (EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨
-    (∃ σ m, ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ∨
+    (∃ σ m, ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ∨
     ∃ err, LanesLost err ⟨b.m0, Host.addrOf b.k⟩ st := by
   cases h with
   | returned _ _ ret status written allowed _ _ _ =>
@@ -451,8 +452,8 @@ theorem FaultEnd.outcome {pc : Nat} {f : Exec.Fault} {st : MachineState} (h : Fa
 theorem FaultEndClosed.outcome {pc : Nat} {f : Exec.Fault} {st : MachineState} (h : FaultEndClosed (Block := Block) C₀ b tb off S M t x pc f st) :
     (st.pc = retOf b.m0 ∧ ProverAsm.Statement.ProveOutcome x b.outp b.buf b.cap st.data.dmem (ProverAsm.Statement.status st.data)) ∨
     (EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨
-    ∃ σ m, ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st ∨
-      SegStopLanes AtStop (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st := by
+    ∃ σ m, ProverAsm.Statement.AtAllocFailure st ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st ∨
+      SegStopLanes (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st := by
   cases h with
   | returned _ _ ret status written allowed _ _ _ =>
     exact .inl ⟨ret.1, .inr (.inr (.inr (.inr (.inr (.inr ⟨allowed.1, _, by rw [status]; exact allowed.2, written⟩)))))⟩

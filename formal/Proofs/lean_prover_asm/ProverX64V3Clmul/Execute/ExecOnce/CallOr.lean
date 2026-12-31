@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.AnyCall
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunOr
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
@@ -169,7 +170,7 @@ theorem prove_call_if_or {Ln : Prop}
     exact path (prove_fault_if_or (Ln := Ln) (C₀ := noRun (Block := Block)) hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx) fun st l hm h ↦ callEnds_of_fault I hv hrate hρ hx hm h
   · -- it halts
     obtain ⟨Rp, hparts⟩ := hrep ex hx
-    refine (prove_run_or (md := .any) (W := AtStop) (Et := AtStop) (Ep := AtStop) (C₀ := noRun (Block := Block)) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide)
+    refine (prove_run_or (md := .any) (C₀ := noRun (Block := Block)) trivial StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (fun _ ↦ .wide)
       hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hx Rp hparts).mono fun st ⟨l, hs, h⟩ ↦ ⟨l, hs, ?_⟩
     rcases h with h | h
     swap

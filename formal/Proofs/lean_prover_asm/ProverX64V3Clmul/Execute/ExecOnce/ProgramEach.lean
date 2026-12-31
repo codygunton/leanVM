@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.AnyCall
 public import ProverX64V3Clmul.Execute.ExecOnce.CommitReadyOn
 public import ProverX64V3Clmul.Execute.ExecOnce.FromProgram
@@ -60,7 +61,7 @@ inductive ProgramCallEnd [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul
   /-- The states have, in this order, the entry, `prove_execution`'s entry, 118, 1856, 2656, and the end of the trace's drop (2658) with all that the next stage gets; and no listed stop is among them. -/
   | built {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (halts : Exec.execute x.prog x.input x.adv = .ok ex)
       (serial : SerialRun x program m1 y es) (fits : ¬ StackTooLarge Block program y es) (ready : ∃ f, CommitReadyOn Block b H tb off cd (fun _ ↦ H) x Rp program y es bl b.σ₀ b.m0 [⟨b.m0, Host.addrOf b.k⟩] L f)
-      (clean : ∀ q ∈ L, ¬ RunStop (.limit x.adv) AtStop AtStop AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q)
+      (clean : ∀ q ∈ L, ¬ RunStop (.limit x.adv) AtStop (PoolFrom b tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q)
   /-- The stack of the run's layout is too large: the return with that error. -/
   | late {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {f : MachineState} (mem : f ∈ L) (serial : SerialRun x program m1 y es) (large : StackTooLarge Block program y es)
       (ret : CpuLateReturn (publishVocab tb off b.σ₀ b.m0 b.m0.dmem) b.rt b.S b.σ₀ H x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ b.m0 f)
@@ -74,10 +75,10 @@ inductive ProgramCallEnd [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul
   | rate {f : MachineState} (mem : f ∈ L) (rate : ¬ (1 ≤ x.rho ∧ x.rho ≤ 4)) (pc : f.pc = retOf b.m0) (rsp : rspOf f.data = rspOf b.m0 + 8#64)
       (ret : CpuSharedRet (publishVocab tb off b.σ₀ b.m0 b.m0.dmem) (faultCallees (Block := Block) ⟨0, .outOfMemory⟩) b.rt b.S (callMine b.S b.m0) x program x.rho b.σ₀ H b.m0 f.data)
   /-- A listed stop, for an input on which the executor halts. One inside `segments::run` that is no failed allocation has `eventsFit x.adv = false`: some instruction's hints look at more than `2 ^ 30 - 8` cells. -/
-  | stopped {f : MachineState} (mem : f ∈ L) (stop : RunStop (.limit x.adv) AtStop AtStop AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd f)
+  | stopped {f : MachineState} (mem : f ∈ L) (stop : RunStop (.limit x.adv) AtStop (PoolFrom b tb off) AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd f)
   /-- A listed stop, for an input on which it does not. -/
   | inside {f : MachineState} (mem : f ∈ L) (stop : ProverAsm.Statement.AtAllocFailure f ∨ SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ f ∨
-      SegStopIn (publishVocab tb off b.σ₀ b.m0 b.m0.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ f ∨ SegStopLanes AtStop (publishVocab tb off b.σ₀ b.m0 b.m0.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ f)
+      SegStopOf (StopFrom b tb off) (publishVocab tb off b.σ₀ b.m0 b.m0.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ f ∨ SegStopLanes (StopFrom b tb off) (publishVocab tb off b.σ₀ b.m0 b.m0.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ f)
 
 end
 
@@ -120,16 +121,16 @@ theorem program_run_trace [shape : CallShape]
   have hs := publish_start I.pre I.shared I.apart hρ L.path
   obtain ⟨m1, y, es, hser, -⟩ := serialRun_of_execute hv hM hex
   have hu : (serialExec (Block := Block) program y es).unconstrainedReads = [] := Array.toList_eq_nil_iff.2 (hser.noted_nil hv hM hex)
-  have hN : SetupsEnd AtStop AtStop rt tb off := .wide
-  have exact_ := once_limit_exact (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m, Host.addrOf k⟩ (fun _ ↦ .wide)
-  have once := once_limit (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m, Host.addrOf k⟩ (fun _ ↦ .wide)
+  have hN : SetupsEnd AtStop (PoolFrom (progCtx k rt T σ m) tb off) rt tb off := .wide
+  have exact_ := once_limit_exact StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m, Host.addrOf k⟩ (fun _ ↦ .wide)
+  have once := once_limit StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (Block := Block) hpl hps hkm c1 c2 c3 hs I.loaded hM hv hser B.contracts B.df (envLookup_once hvar hget hge hs B.contracts h1 h3) h1 h2 h3 ⟨m, Host.addrOf k⟩ (fun _ ↦ .wide)
   have go := publish_to_execution_pages hk hcw hs A.shared I.tables exact_ hlib.1 (by show S + segRunFrame + frameSize + 672 ≤ T - 1024; omega) (by show T - 1024 + 1024 ≤ T; omega)
   have back := publish_late_error_causes hasAlloc_alloc K L E B hk hcw A hs once hlib.1 (by show S + segRunFrame + frameSize + 672 ≤ T - 1024; omega) fun P hP C hC ↦ runsProg_of_serial hv hM hser hex Rp hparts hP (hC _ _ _)
   rw [hpc] at go back
-  let Stop := RunStop (.limit x.adv) AtStop AtStop AllocCause (Runs Host.exe ⟨m, Host.addrOf k⟩) (progCtx k rt T σ m) tb off cd
+  let Stop := RunStop (.limit x.adv) AtStop (PoolFrom (progCtx k rt T σ m) tb off) AllocCause (Runs Host.exe ⟨m, Host.addrOf k⟩) (progCtx k rt T σ m) tb off cd
   -- the way to `prove_execution`'s entry and on from it, and the return with an error
   have both : CanIn .each ⟨m, Host.addrOf k⟩ [⟨m, Host.addrOf k⟩] ⟨m, Host.addrOf k⟩ fun L ↦
-      ((∃ q ∈ L, Stop q) ∨ EntryOnOf namedLeg AtStop AllocCause Block PagesOf (progCtx k rt T σ m) tb off cd (fun _ ↦ H) x Rp program y es bl σ m L [⟨m, Host.addrOf k⟩, ⟨m, Host.addrOf k⟩]) ∧
+      ((∃ q ∈ L, Stop q) ∨ EntryOnOf namedLeg (PoolFrom (progCtx k rt T σ m) tb off) AllocCause Block PagesOf (progCtx k rt T σ m) tb off cd (fun _ ↦ H) x Rp program y es bl σ m L [⟨m, Host.addrOf k⟩, ⟨m, Host.addrOf k⟩]) ∧
       ((∃ q ∈ L, Stop q) ∨ ¬ StackTooLarge Block program y es ∨ ∃ f ∈ L, CpuLateReturn (publishVocab tb off σ m m.dmem) rt T σ H x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m f) := by
     refine .and (.next go fun q hq _ hr ↦ ?_) (.next back fun q hq _ hr ↦ .pure fun _ hL ↦ ?_)
     · rcases hq with ⟨C, P, hP, hC, e1, e2⟩ | hq

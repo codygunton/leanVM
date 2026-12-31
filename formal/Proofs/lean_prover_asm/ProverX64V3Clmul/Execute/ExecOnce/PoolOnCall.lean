@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.AnyCall
 public import ProverX64V3Clmul.Execute.ExecOnce.PoolAtRun
 public import ProverX64V3Clmul.Execute.ExecOnce.StartTrace
@@ -71,13 +72,13 @@ def PoolEnd [Host] (Block : Type) (C₀ : Callees (EntryTypes RunTrace Block)) (
   (∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧
     ((∃ H σ program e ks ebl kbl, FrontErr H C b.rt (execStack b) cd σ x program e ks ebl kbl x.rho mx (t' k)) ∨ ∃ d, Runs Host.exe ⟨mx, Host.addrOf cd⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopIn b.rt (execStack b) cd d (t' k))) ∨
   ReturnK C₀ b tb x (t' k) ∨ AllocAbort (t' k) ∨
-  (∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (t' k) ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨
+  (∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (t' k) ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨
   StartRefusedAt b V eno t' k ∨ StartEndlessAt b eno t' k ∨ StartBlockedAt b t' k
 
 /-- **An end of `t'` at its place `k`, where the executor fails**: Prove's return with an error (`ErrorBack`, or `EarlyBack` before `cpu::prove`'s call), a stop, or no random bytes. -/
 def FailEnd [Host] (Block : Type) (t' : Nat → MachineState) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S cd : Nat) (M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr) (V : Hrk.Seen) (eno : BitVec 64) (x : ProverAsm.Statement.Input) (k : Nat) : Prop :=
   ErrorBack b tb off M t x (t' k) ∨ EarlyBack (Block := Block) noRun b tb off M x (t' k) ∨ CallStop b tb off cd S (t' k) ∨
-  (∃ σ m, SegStopLanes AtStop (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨ StartRefusedAt b V eno t' k ∨ StartEndlessAt b eno t' k ∨ StartBlockedAt b t' k
+  (∃ σ m, SegStopLanes (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨ StartRefusedAt b V eno t' k ∨ StartEndlessAt b eno t' k ∨ StartBlockedAt b t' k
 
 end
 
@@ -154,7 +155,7 @@ theorem p05_call
       · exact .done _ fun k hk ↦ .inr (.inr (.inl (hk ▸ h.ret)))
       · exact .done _ fun k hk ↦ .inr (.inr (.inr (.inl (hk ▸ h))))
       -- from `cpu::prove`'s call to `prove_execution`'s entry, or a stop in `execute_once`
-      refine (published_entry_of_call (Block := Block) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hcd B hge h1 h2 h3 I hv hx
+      refine (published_entry_of_call (Block := Block) StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool .wide hl hm hcd B hge h1 h2 h3 I hv hx
         ⟨hpc, σ, program, bl, C.1, publish_start C.1.pre C.1.shared C.2.1 hρ L.path, C.2.2.1, htab⟩ hs).bind fun st h ↦ ?_
       rcases h with h | ⟨σ, _, _, m, _, _, -, -, -, h, -⟩
       swap

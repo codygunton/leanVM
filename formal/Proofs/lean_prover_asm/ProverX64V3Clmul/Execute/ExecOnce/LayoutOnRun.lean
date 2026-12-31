@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.ProvePackets
 public import ProverX64V3Clmul.Execute.ExecOnce.RunsProgOf
 public import ProverAsm.Contract.Prove.Handoff.LayoutOn
@@ -13,7 +14,7 @@ import ProverAsm.Heavy
 large), or to an end of the call of `layout_of` that `r` makes after 69 (`LayoutOwn`). In that last case `own` says: `r` is at the call's entry, later at a failed allocation, and never returns from the call.
 
 **Not said.** In `LayoutOwn`'s case `other` the call returned in `r`, and `r` is at a failed allocation that another run of the same call reaches before it returns. What comes after 118 is in `prove_run_own`; the two theorems are of the same execution, and each has its own places.
-An end inside a setup or inside `segments::run`, before `prove_execution`, names a call that a possible run makes (`SetupStopIn`, `SegStopIn`); that `r` makes this call is not said. A failed allocation is said by the addresses of labels (`AllocAbort`). That no other stop entry has one of these addresses is not proved and not a premise.
+An end inside a setup or inside `segments::run`, before `prove_execution`, names a call that a possible run makes (`SetupStopIn`, `SegStopOf`); that `r` makes this call is not said. A failed allocation is said by the addresses of labels (`AllocAbort`). That no other stop entry has one of these addresses is not proved and not a premise.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -59,7 +60,7 @@ theorem prove_layout_on {r : Nat → MachineState}
     (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
     ∃ i, (ReturnK C₀ b tb x (r i) ∨ AllocAbort (r i) ∨
         ∃ σ m, Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧
-          (SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (r i) ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (r i))) ∨
+          (SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (r i) ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (r i))) ∨
       AtPublishedEntry Block b tb cell off (callMem tb M t) x (r i) ∧ ThroughLayout r b.rt (execStack b) cd (r i).data i := by
   obtain ⟨i, -, h⟩ := (prove_to_published_entry_called (C₀ := C₀) (Block := Block) hl hm hp hcd L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex).along_trace hr h0
   refine ⟨i, h.symm.imp id fun ⟨h, _⟩ ↦ ⟨h, ?_⟩⟩

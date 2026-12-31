@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.StartTrace
 public import ProverX64V3Clmul.Execute.ExecOnce.RowsOr
 import ProverAsm.Heavy
@@ -65,7 +66,7 @@ theorem pool_at_run_trace
     (∀ S', b.rt.budget ≤ S' → S' ≤ Sw → PoolParts b.rt S' Sw tb cell off) ∧ ∃ k,
       ((∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStart C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx (t' k)) ∨
         ReturnK C₀ b tb x (t' k) ∨ AllocAbort (t' k) ∨
-        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (t' k) ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨ Refused k := by
+        ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ (t' k) ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ (t' k)) ∨ Refused k := by
   refine ⟨fun _ h1 h2 ↦ poolParts_of_library hl B h1 h2, entry_on_start hp L I ht h0 hstart (fun _ h ↦ .inr h) (fun _ h ↦ .inl (.inr (.inr (.inl h)))) fun r hr _ ↦ ?_⟩
   -- to `cpu::prove`'s call, or Prove's return
   refine (cpu_prove_of_started (C₀ := C₀) hl hp L hlk hxo B I hMx hρ hr).bind fun st h ↦ later_at ht h0 fun hs ↦ ?_
@@ -73,7 +74,7 @@ theorem pool_at_run_trace
   swap
   · exact .done _ (later_end fun _ e ↦ .inl (.inr (.inl (e ▸ h))))
   -- to `prove_execution`'s entry, or a stop in `execute_once`
-  refine (published_entry_of_call (Block := Block) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hcd B hge h1 h2 h3 I hv hex h hs).bind fun st h ↦ later_at ht h0 fun hs ↦ ?_
+  refine (published_entry_of_call (Block := Block) StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool .wide hl hm hcd B hge h1 h2 h3 I hv hex h hs).bind fun st h ↦ later_at ht h0 fun hs ↦ ?_
   rcases h with h | ⟨σ, _, _, m, _, _, -, -, -, h, -⟩
   · exact (pool_of_entry hasAlloc_cause hl hm hcd L E B I hv hex Rp hparts h hs).mono fun _ ⟨mx, C, r, h⟩ ↦ later_end fun _ e ↦ .inl (.inl ⟨mx, C, r, e ▸ h.main⟩)
   · exact .done _ (later_end fun _ e ↦ .inl (.inr (.inr (h.imp (e ▸ ·) fun h ↦ ⟨σ, m, e ▸ h⟩))))

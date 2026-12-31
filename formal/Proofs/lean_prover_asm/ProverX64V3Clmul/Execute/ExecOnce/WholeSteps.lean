@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.ProvePasses
 public import ProverX64V3Clmul.Execute.ExecOnce.WholePath
 public import ProverAsm.Contract.Prove.Handoff.BuildInPool
@@ -12,7 +13,7 @@ import ProverAsm.Heavy
 # A path of Prove with no stop has all its steps (x86-64)
 
 In `ProveSteps` and `ProvePasses` a stop ends a chain in the place of the next state, and the path may still go on. Here: if no state of the path is at one of the stops of `RunStop`, no chain ends early.
-Each of them is at a stop entry (`RunStop.atStop`), so this holds for a path with no such state (`NoStop`): `ProveSteps.whole`, `ProvePasses.whole`.
+Each of them is at a stop entry or at a named end of `POOL`'s setup (`RunStop.stopFrom`), so this holds for a path with no such state (`NoStop`): `ProveSteps.whole`, `ProvePasses.whole`.
 
 - `RunStop`: the stops of a call of Prove by their kinds: a failed allocation, a setup's stop, the entry of an allocation failure, of a capacity overflow or of `resume_unwind`, a stop inside `layout_of`;
 - `BuildWhole`: 1856, 2009, the call and the return of each of the six fills, 2656 with a ready pool, 2658 with `AtCommit` (`EndWhole`), in one chain; `ExecutionInWhole`: 69, 118 and `BuildWhole`, or an end with
@@ -152,14 +153,14 @@ theorem fillsTo_noStop {Call : Nat → MachineState → Prop} {Done : Nat → Ma
 
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd S k ks ke : Nat} {H : BitVec 64 → Prop} {W Et Ep At : MachineState → Prop} {Lc : LayoutEnds} {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
 
-/-- Where the setups' stops are stop entries, each of these stops is at a stop entry. -/
-theorem RunStop.atStop {st : MachineState} (h : RunStop .any AtStop AtStop LayoutCause At b tb off cd st) : AtStop st := by
+/-- Where the setups' ends are those of the trusted contracts, each of these stops is one of the ends of `StopFrom`. -/
+theorem RunStop.stopFrom {st : MachineState} (h : RunStop .any AtStop (PoolFrom b tb off) LayoutCause At b tb off cd st) : StopFrom b tb off st := by
   cases h with
-  | alloc h => exact h.elim (fun h ↦ atStop_of_atAllocFailure h.1) (Or.elim · allocationStop_atStop FailStop.atStop)
-  | setup h => exact SetupStopOf.setupStop h |>.1
-  | pool _ h => exact coldEndStop_atStop (.inr h)
-  | segment h => exact joinStop_ok.1 st h
-  | layout _ h => exact layoutStopIn_atStop h
+  | alloc h => exact .inl <| h.elim (fun h ↦ atStop_of_atAllocFailure h.1) (Or.elim · allocationStop_atStop FailStop.atStop)
+  | setup h => exact SetupStopOf.ends h
+  | pool _ h => exact coldEndStop_stopFrom (.inr h)
+  | segment h => exact .inl (joinStop_ok.1 st h)
+  | layout _ h => exact .inl (layoutStopIn_atStop h)
 
 /-- What is said of a stop in `segments::run` is left out. -/
 theorem RunStop.wide {st : MachineState} (h : RunStop md Et Ep Lc At b tb off cd st) : RunStop .any Et Ep Lc At b tb off cd st := by
@@ -365,21 +366,21 @@ theorem ProvePassesWith.whole {ws : Bool} {Block : Type} {N : ProverAsm.Model.Or
 /-- **A path of Prove with no state at a stop entry has all its steps, in order** (`ProveSteps`). `Sp`: the stops of `start`, which are stop entries. Else Prove returned with an error of the input. `J`: after the
 launch the join and `finish`'s entry (`FinishOr`), if the path names a launch. -/
 theorem ProveSteps.whole_on [CallShape] {Block : Type} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
-    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProveSteps Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop L) :
+    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProveSteps Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop b tb off L) :
     ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned callRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
       ∃ (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData) (c : SegRun.Top.Ctx) (u : MachineState) (J : List MachineState),
         q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧
         ((AtRet c u ∧ J = []) ∨ ∃ s t yp p n j c' f, AtLaunch c s t yp p n u ∧ GoesOn c off c' ∧ JoinedCut c' s t yp p n j ∧ FinishOr c' s t yp p n f ∧ J = [j] ++ [f]) ∧
         ReturnedWhole AtStop True H Block PagesFrom b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L
           (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [u] ++ J)) := by
-  obtain ⟨r, q, hq, h1, h⟩ := ProveStepsOf.whole_on h (fun q hq h ↦ hn q hq (hSp q h)) (At := fun _ ↦ True) (fun _ _ ↦ trivial) fun q hq h ↦ hn q hq h.atStop
+  obtain ⟨r, q, hq, h1, h⟩ := ProveStepsOf.whole_on h (fun q hq h ↦ hn q hq (.inl (hSp q h))) (At := fun _ ↦ True) (fun _ _ ↦ trivial) fun q hq h ↦ hn q hq h.stopFrom
   refine ⟨r, q, hq, h1, h.imp_right ?_⟩
   rintro ⟨program, y, es, bl0, σ0, m0, m, c, u, J, a1, a2, a3, a4, a5⟩
   exact ⟨program, y, es, bl0, σ0, m0, m, c, u, J, a1, a2, a3, a4, a5 True fun _ ↦ trivial⟩
 
 /-- **`whole_on` for the C entry's program** (`shimRepr`). -/
 theorem ProveSteps.whole {Block : Type} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
-    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProveSteps Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop L) :
+    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProveSteps Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop b tb off L) :
     ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned shimRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
       ∃ (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData) (c : SegRun.Top.Ctx) (u : MachineState) (J : List MachineState),
         q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧
@@ -391,7 +392,7 @@ theorem ProveSteps.whole {Block : Type} {Sp : MachineState → Prop} {C₀ : Cal
 /-- **A path of Prove with no state at a stop entry has every pass of `segments::run`, and all other steps, in order** (`ProvePasses`). The list of passes has no stop, and each pass of the model's run is in it: for
 each `n` where the model's run has its pass `n` at `s`, a state of the path is at the loop's head for `s`. -/
 theorem ProvePasses.whole_on [CallShape] {Block : Type} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
-    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProvePasses Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop L) :
+    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProvePasses Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop b tb off L) :
     ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned callRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
       ∃ (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData) (c : SegRun.Top.Ctx),
         q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧
@@ -399,14 +400,14 @@ theorem ProvePasses.whole_on [CallShape] {Block : Type} {Sp : MachineState → P
         HeadsOn (fun _ ↦ False) off (ReturnedWhole AtStop True H Block PagesFrom b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L) L c
           (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩]) ∧
         ∀ (n : Nat) (s : WalkState GPow), PassHead c.plan c.threads c.x0 n s → ∃ c' st, st ∈ L ∧ Face44 c' s st) := by
-  obtain ⟨r, q, hq, h1, h⟩ := (ProvePassesOf.extra h).whole_on (fun q hq h ↦ hn q hq (hSp q h)) (At := fun _ ↦ True) (fun _ _ ↦ trivial) fun q hq h ↦ hn q hq h.atStop
+  obtain ⟨r, q, hq, h1, h⟩ := (ProvePassesOf.extra h).whole_on (fun q hq h ↦ hn q hq (.inl (hSp q h))) (At := fun _ ↦ True) (fun _ _ ↦ trivial) fun q hq h ↦ hn q hq h.stopFrom
   refine ⟨r, q, hq, h1, h.imp And.left ?_⟩
   rintro ⟨program, y, es, bl0, σ0, m0, m, c, -, -, a1, a2, a3, a4, a5, a6⟩
   exact ⟨program, y, es, bl0, σ0, m0, m, c, a1, a2, a3, a4, a5 True fun _ ↦ trivial, a6⟩
 
 /-- **`whole_on` for the C entry's program** (`shimRepr`). -/
 theorem ProvePasses.whole {Block : Type} {Sp : MachineState → Prop} {C₀ : Callees (EntryTypes RunTrace Block)} {H : BitVec 64 → Prop} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
-    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProvePasses Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop L) :
+    {ex : Execution x.prog} {Rp : ReplayFacts x.prog x.input ex} (h : ProvePasses Sp C₀ b tb cell off cd S k ks ke H Hm x Rp L D) (hSp : ∀ st, Sp st → AtStop st) (hn : NoStop b tb off L) :
     ∃ r q, D ++ [r] ++ [q] <+ L ∧ StartReturned shimRepr b tb x r ∧ (ReturnK C₀ b tb x q ∨
       ∃ (program : ProverAsm.Model.Shim.Program) (y : WalkState GPow) (es : List Emit) (bl0 : List HeapBlock) (σ0 : RtState) (m0 m : MachineData) (c : SegRun.Top.Ctx),
         q = ⟨m0, Kraken.label! cpuProveLabel⟩ ∧ AtProve b tb cell off Hm x σ0 program bl0 m0 ∧ RunCall b.rt tb off S ks x program m c ∧

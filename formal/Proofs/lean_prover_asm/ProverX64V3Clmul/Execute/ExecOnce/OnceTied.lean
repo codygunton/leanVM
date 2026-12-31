@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceClosed
 public import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
 public import ProverX64V3Clmul.Runtime.SetupStopIn
@@ -13,7 +14,7 @@ import ProverAsm.Heavy
 
 - a failed allocation (`AllocAbort`), anywhere;
 - a stop that a run from the given state reaches inside a setup of the pool (`SetupStopIn`);
-- a stop that a run from the given state reaches inside a call of `segments::run` (`SegStopIn`). It may be a capacity overflow: a segment's claim grows its vector of events with no bound below
+- a stop that a run from the given state reaches inside a call of `segments::run` (`SegStopOf`). It may be a capacity overflow: a segment's claim grows its vector of events with no bound below
   `2^57` entries. Here `resume_unwind` can be a stop. It can also be one inside a setup, as `SetupStopIn` allows each stop entry there.
 
 So the plan, the walk with no segments, and the code after the interpreter stop only at a failed allocation, or inside a setup.
@@ -47,9 +48,6 @@ returns with that postcondition, or the run ends in `W`. -/
           ⟨m, Kraken.label! segRunLabel⟩)
       (SegRunPostShared (fixedKit R rowsHeld) V rt S r H plan prog T s [] bl) s0 st
 
-/-- **`SegStopOf` where the run ends at stop entries only.** -/
-public abbrev SegStopIn [Host] (V : ExecVocab) (rt : Runtime) (S : Nat) (s0 st : MachineState) : Prop := SegStopOf AtStop V rt S s0 st
-
 public section
 
 variable [Host] {rt : Runtime} {S : Nat}
@@ -69,14 +67,6 @@ theorem segRunIn_ends {W : MachineState → Prop} (hW : ∀ st, AtStop st → W 
     · exact .inl (hJ st hs)
     · exact .inr hs
   · exact .done _ (.inr (.inr hr))
-
-/-- **`segments::run`'s contract with its own stops inside its call**, in the run from `s0`: `JoinStop` becomes `SegStopIn`. `hA`: the other stops `J`
-are stops too. -/
-theorem segRunIn_tied {V : ExecVocab} {s0 : MachineState} {G J : MachineState → Prop} {B : BitVec 64 → Prop}
-    {D : Plan → Nat → WalkState GPow → RtState → Option Hints.GPowHdr → MachineData → (BitVec 64 → Prop) → List Region → Prop}
-    (h : SegRunIn (fun st ↦ (JoinStop st ∨ J st) ∨ ¬ Runs Host.exe s0 st) V rt S B D) (hJ : ∀ st, J st → G st) (hA : ∀ st, J st → AtStop st) (hG : ∀ st, SegStopIn V rt S s0 st → G st) :
-    SegRunIn (fun st ↦ G st ∨ ¬ Runs Host.exe s0 st) V rt S B D :=
-  segRunIn_ends (fun _ h ↦ h) h hJ hA hG
 
 /-- **`once_ends_exact` for an entry that may have `TOPOLOGY` set.** For `tp = true` it is the contract for the calls with `TOPOLOGY` set: a premise on the state at the entry, which no caller is shown to meet. Then `hN` asks
 nothing of the ends of `TOPOLOGY`'s setup, so `Et` can be empty. `once_ends_exact` follows from the case `tp = false`. -/
@@ -136,7 +126,7 @@ theorem once_tied_exact_on [CallShape] {Block : Type} {tb : BitVec 64} {off S0 S
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState) :
-    ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopIn (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
+    ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopOf (StopOrPool tb off s0) (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
   once_ends_exact (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 s0 fun _ ↦ .wide
@@ -149,7 +139,7 @@ theorem once_tied_exact {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState) :
-    ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopIn (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
+    ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopOf (StopOrPool tb off s0) (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
   once_tied_exact_on hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 s0
@@ -162,7 +152,7 @@ theorem once_tied_on [CallShape] {Block : Type} {tb : BitVec 64} {off S0 Sl Sw S
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState) :
-    ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopIn (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
+    ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopOf (StopOrPool tb off s0) (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
   (once_tied_exact_on hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 s0).paged
@@ -175,7 +165,7 @@ theorem once_tied {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (s0 : MachineState) :
-    ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopIn (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
+    ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopIn (rt.withBudget Sl) tb off s0 st ∨ SegStopOf (StopOrPool tb off s0) (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S s0 st) ∨
       ¬ Runs Host.exe s0 st) (publishVocab tb off σ0 m0 m0.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
   once_tied_on hpl hps hkm hcode h hx hs loaded hsp hv hser hRC hdk henv h1 h2 h3 s0
@@ -184,7 +174,6 @@ end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
-#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.segRunIn_tied
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.once_ends_exact_from
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.once_ends_exact
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.once_ends

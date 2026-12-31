@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.ProvePackets
 import ProverX64V3Clmul.Execute.ExecOnce.ExecPlacedOf
 import ProverAsm.Heavy
@@ -91,7 +92,7 @@ inductive ProgramEndOf [CallShape] [Host] (W Et Ep : MachineState → Prop) (Blo
 /-- **The ends where each stop is any stop entry**, as the trusted contracts allow. -/
 abbrev ProgramEnd [CallShape] [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off cd S : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (st : MachineState) : Prop :=
-  ProgramEndOf AtStop AtStop AtStop Block b tb cell off cd S Hm x Rp st
+  ProgramEndOf (StopFrom b tb off) AtStop (PoolFrom b tb off) Block b tb cell off cd S Hm x Rp st
 
 end
 
@@ -225,7 +226,7 @@ theorem prove_from_program_on [shape : CallShape]
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (ProgramEnd Block (progCtx k rt T σ m) tb (tb + addrOf workerIdDtpoffLabel) off cd S (fun _ ↦ H) x Rp) ⟨m, Host.addrOf k⟩ := by
   have hpc : Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel = Host.addrOf k := hk.label (j := 0) rfl
-  have h := cpu_prove_ends (b := progCtx k rt T σ m) (Hm := fun _ ↦ H) (Block := Block) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) .wide hl hm hcd L E B hge h1 h2 h3 (I.atProve hM k)
+  have h := cpu_prove_ends (b := progCtx k rt T σ m) (Hm := fun _ ↦ H) (Block := Block) StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool .wide hl hm hcd L E B hge h1 h2 h3 (I.atProve hM k)
     (publish_start I.pre I.shared I.apart hρ L.path) I.loaded I.tables (hpc ▸ .refl _) hv hex Rp hparts
   rwa [hpc] at h
 
