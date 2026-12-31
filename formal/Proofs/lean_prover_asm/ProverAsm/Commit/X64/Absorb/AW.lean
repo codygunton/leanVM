@@ -195,7 +195,7 @@ theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     Eventually tr (fun s => (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (kc + 1)) g' s
         (rtRel σ0.own)) ∨
-      IntoTree Sc lanes m0 st np up ups first xs (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
+      IntoTree rt Sc lanes m0 st np up ups first xs (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s)
       s0 := by
@@ -271,10 +271,6 @@ theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
         show g 4 = reg m0 .rsi from hA.fixed.regs .rsi, apre_first h]
     have hrcx : (reg s1.data .rcx).toNat = (g 20).toNat >>> st.cut := by
       rw [show reg s1.data .rcx = _ from hm.regs .rcx _ wM_call_regs.2.2.2.1]; exact h36
-    have hPc : CompletePre Sc lanes stF np up ups (some fl) st.cut (first >>> st.cut) ((g 20).toNat >>> st.cut)
-        s1.data :=
-      completePre h hSc ((df_leaf hm).trans hdf) hk0 hrsp hmine hcN hcc hB1 (fun h0 => (hnone h0).2) hsome hpos
-        hrdi hrsi hrdx hrcx (by rw [hcc]) hpow' hal' (by simpa [Builder.width, hcN] using hfn') hok
     -- the runtime at the call
     have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
     have hregOk : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (cM.envAt k g s0.data).regions[r]? = some (b, n) →
@@ -284,6 +280,11 @@ theorem cM_nextR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     have hσ1 : RtIn rt σ0 m0 (Xa m0 st np up ups fp) σ s1.data :=
       rtIn_leaf hrt hS hX hA hregOk hm eCM_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
         ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
+    have hPc : CompletePre rt Sc lanes stF np up ups (some fl) st.cut (first >>> st.cut) ((g 20).toNat >>> st.cut)
+        s1.data :=
+      completePre h hSc ((df_leaf hm).trans hdf) hk0 hrsp hmine hcN hcc hB1 (fun h0 => (hnone h0).2) hsome hpos
+        hrdi hrsi hrdx hrcx (by rw [hcc]) hpow' hal' (by simpa [Builder.width, hcN] using hfn') hok
+        hσ1.1 fun a ho => (hσ.2.2.2 a ho).imp_right fun h => h.elim id False.elim
     have hW : ∀ a, BuilderWrites (reg m0 .rdi) np up ups (absorbSt st first xs) a → Xn m0 st np up ups a :=
       fun a hw => builderWrites_xn h (by rw [hst]; exact hFN) (by rw [hst]; exact hFc) hw
     rw [← hst] at hgrow
@@ -347,7 +348,7 @@ theorem cM_next (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     Eventually (step1 Host.exe) (fun s => AtStop s ∨ (∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cH
       (PH rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs (kc + 1)) g' s
         (rtRel σ0.own)) ∨
-      IntoComplete Sc lanes (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
+      IntoComplete rt Sc lanes (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s)
       s0 :=

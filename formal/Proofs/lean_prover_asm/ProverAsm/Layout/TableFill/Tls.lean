@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.CallRule
 public import ProverAsm.Layout.TableFill.Win
 public import Elf.X64.Sym.Cfg.RtKeep
 public import ProverX64V3Clmul.Runtime.Common
@@ -30,6 +31,8 @@ structure OffsOk (O : Offs) (c : Call) : Prop where
   pos : 0 < O.nCols
   pad : c.kind.padding.size = O.nCols
   rows : O.rowsLen = traceRowsOff c.kind + 24
+  /-- The frame keeps the calling rule at a call from its base. -/
+  al : O.fsz % 16 = 0
 
 /-- A cut with the head's regions, aliases and labels. -/
 structure HeadShape (O : Offs) (A : Cut2) : Prop where
@@ -232,7 +235,7 @@ theorem tls_call (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls :
     (H' := fun _ _ => False) (P' := P') (rel := rtRel c.σ.own) hA.toRel hm hpc
     (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt c.σ)
     ⟨hpre, by rw [hrdi1]; exact fun i hi => hk1 _ (tls_use he hi).1.mapped, by rw [hrdi1]; exact he.tlsNw,
-      hmem1.1⟩ rfl hok fun st2 hq => ?_
+      ProverAsm.Runtime.CallRule.of_sub he.align hrsp1 hO.al hmem1.1⟩ rfl hok fun st2 hq => ?_
   obtain ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩ := hq
   rw [hrdi1, h8] at hrax
   have hgres : gC σ [(.rax, res)] [] env st2.data res = c.tb := by

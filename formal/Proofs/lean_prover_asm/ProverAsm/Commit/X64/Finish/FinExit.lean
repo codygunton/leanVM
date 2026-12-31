@@ -209,7 +209,8 @@ theorem fdpre (h : FinishPre rt S lanes σ0 st np up ups fp m0) {m1 : MachineDat
   refine ⟨⟨⟨by rw [hrsp]; exact hS0, by rw [hrsp]; exact hS1,
       by rw [hrsp]; exact fun i hi => stack_mapped_rt hrt (fun a => xf_off h) hk hi⟩,
       hσ.1, hσ.2.1, fun a ha => hσ.not_stack hrt (fun a => xf_off h) ((hsr a).mp ha), hσ.2.2.1,
-      fun l hl i hi ha => hrt.2.2.2.2.2 l hl i hi ((hsr _).mp ha)⟩, hdf, ?_, ?_, ?_, ?_, ?_,
+      fun l hl i hi ha => hrt.2.2.2.2.2 l hl i hi ((hsr _).mp ha)⟩,
+      ProverAsm.Runtime.CallRule.same h.2.1 hrsp hdf, ?_, ?_, ?_, ?_, ?_,
     fun j hj => ?_, fun b hb hb2 => ?_, ⟨fun r hr => ?_, ?_⟩⟩
   · exact fusize_p h hso (by decide) h272
   · rw [off_off]; exact fusize_p h hso (by decide) h280

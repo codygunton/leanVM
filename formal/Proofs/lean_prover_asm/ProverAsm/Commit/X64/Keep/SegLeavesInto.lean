@@ -78,7 +78,7 @@ theorem cS_to_intoR {rt' : Runtime} {tr : MachineState → (MachineState → Pro
     (hS : fsz ≤ S) (hSl : leafHashStack Sl + fsz ≤ S) (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually tr (fun s ↦ IntoTree Sc 4 m0 st np up ups first xs (fun s ↦ ∃ g',
+    Eventually tr (fun s ↦ IntoTree rt Sc 4 m0 st np up ups first xs (fun s ↦ ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s) s0 := by

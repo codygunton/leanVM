@@ -70,20 +70,20 @@ theorem hashedSt_cut (st : Builder) (first : Nat) (xs : List K) : (hashedSt st f
 The callee's stack is below `absorb`'s frame. A byte of the nodes or the counters that the hashed builder does not write
 is as at `m0`. The flags are not such bytes: the claim has set its own. Every return in `complete`'s contract goes on in
 `Ret`. -/
-def IntoTree [Host] (Sc lanes : Nat) (m0 : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
+def IntoTree [Host] (rt : Runtime) (Sc lanes : Nat) (m0 : MachineData) (st : Builder) (np up : BitVec 64) (ups : List (BitVec 64))
     (first : Nat) (xs : List K) (Ret : MachineState → Prop) (s : MachineState) : Prop :=
   s.pc = Kraken.label! completeLabel ∧ rspOf s.data = rspOf m0 - BitVec.ofNat 64 fsz ∧
     reg s.data .rdi = reg m0 .rdi ∧
     (∀ a, Xn m0 st np up ups a → ¬BuilderWrites (reg m0 .rdi) np up ups (hashedSt st first xs) a →
       s.data.dmem.get? a = m0.dmem.get? a) ∧
-    ∃ fp1, CompletePre Sc lanes (hashedSt st first xs) np up ups fp1 st.cut (first >>> st.cut)
+    ∃ fp1, CompletePre rt Sc lanes (hashedSt st first xs) np up ups fp1 st.cut (first >>> st.cut)
         ((rowsOf st.leaves.rowBytes xs).length >>> st.cut) s.data ∧
       ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
         CompletePost Sc lanes (hashedSt st first xs) np up ups fp1 st.cut (first >>> st.cut)
           ((rowsOf st.leaves.rowBytes xs).length >>> st.cut) s.data s2.data → Ret s2
 
 /-- `IntoTree` from the call's builder and group in the caller's own form. -/
-theorem IntoTree.of [Host] {Sc lanes : Nat} {m0 : MachineData} {st : Builder} {np up : BitVec 64}
+theorem IntoTree.of [Host] {rt : Runtime} {Sc lanes : Nat} {m0 : MachineData} {st : Builder} {np up : BitVec 64}
     {ups : List (BitVec 64)} {first : Nat} {xs : List K} {Ret : MachineState → Prop} {s : MachineState}
     {st1 : Builder} {fp1 : Option (BitVec 64 × Nat)} {level f n : Nat} (hpc : s.pc = Kraken.label! completeLabel)
     (hrsp : rspOf s.data = rspOf m0 - BitVec.ofNat 64 fsz) (hrdi : reg s.data .rdi = reg m0 .rdi)
@@ -91,17 +91,17 @@ theorem IntoTree.of [Host] {Sc lanes : Nat} {m0 : MachineData} {st : Builder} {n
     (hn : (rowsOf st.leaves.rowBytes xs).length >>> st.cut = n)
     (hkeep : ∀ a, Xn m0 st np up ups a → ¬BuilderWrites (reg m0 .rdi) np up ups st1 a →
       s.data.dmem.get? a = m0.dmem.get? a)
-    (hP : CompletePre Sc lanes st1 np up ups fp1 level f n s.data)
+    (hP : CompletePre rt Sc lanes st1 np up ups fp1 level f n s.data)
     (hK : ∀ s2 : MachineState, s2.pc = retOf s.data → rspOf s2.data = rspOf s.data + 8#64 →
       CompletePost Sc lanes st1 np up ups fp1 level f n s.data s2.data → Ret s2) :
-    IntoTree Sc lanes m0 st np up ups first xs Ret s := by
+    IntoTree rt Sc lanes m0 st np up ups first xs Ret s := by
   subst hst hl hf hn
   exact ⟨hpc, hrsp, hrdi, hkeep, fp1, hP, hK⟩
 
 /-- `IntoTree` without the builder and the entry's bytes. -/
-theorem IntoTree.into [Host] {Sc lanes : Nat} {m0 : MachineData} {st : Builder} {np up : BitVec 64}
+theorem IntoTree.into [Host] {rt : Runtime} {Sc lanes : Nat} {m0 : MachineData} {st : Builder} {np up : BitVec 64}
     {ups : List (BitVec 64)} {first : Nat} {xs : List K} {Ret : MachineState → Prop} {s : MachineState}
-    (h : IntoTree Sc lanes m0 st np up ups first xs Ret s) : IntoComplete Sc lanes Ret s := by
+    (h : IntoTree rt Sc lanes m0 st np up ups first xs Ret s) : IntoComplete rt Sc lanes Ret s := by
   obtain ⟨hpc, -, -, -, fp1, hP, hK⟩ := h
   exact ⟨hpc, _, np, up, ups, fp1, _, _, _, hP, hK⟩
 
@@ -201,7 +201,7 @@ theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0
         (rtRel σ0.own)) :
-    Eventually tr (IntoTree Sc lanes m0 st np up ups first xs fun s => ∃ g',
+    Eventually tr (IntoTree rt Sc lanes m0 st np up ups first xs fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s0 := by
@@ -285,9 +285,6 @@ theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     rw [show reg s1.data .rdx = _ from hm.regs .rdx _ wU_call_regs.2.2.1]; exact hf4
   have hrcx : (reg s1.data .rcx).toNat = n := by
     rw [show reg s1.data .rcx = _ from hm.regs .rcx _ wU_call_regs.2.2.2.1]; exact hn
-  have hPc : CompletePre Sc lanes (leavesSt st first xs) np up ups (some fl) 0 first n s1.data :=
-    completePre h hSc ((df_leaf hm).trans hdf) hk0 hrsp hmine hnN hnc hB1 (fun h0 => (hnone h0).2) hsome hpos
-      hrdi hrsi hrdx hrcx (by simp [hcut]) ⟨c, hpow⟩ hal (by simpa [Builder.width] using hfn) hok
   -- the runtime at the call
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
   have hregOk : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (cU.envAt k g s0.data).regions[r]? = some (b, n) →
@@ -297,6 +294,10 @@ theorem cU_intoR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
   have hσ1 : RtIn rt σ0 m0 (Xa m0 st np up ups fp) σ s1.data :=
     rtIn_leaf hrt hS hX hA hregOk hm eC_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
+  have hPc : CompletePre rt Sc lanes (leavesSt st first xs) np up ups (some fl) 0 first n s1.data :=
+    completePre h hSc ((df_leaf hm).trans hdf) hk0 hrsp hmine hnN hnc hB1 (fun h0 => (hnone h0).2) hsome hpos
+      hrdi hrsi hrdx hrcx (by simp [hcut]) ⟨c, hpow⟩ hal (by simpa [Builder.width] using hfn) hok
+      hσ1.1 fun a ho => (hσ.2.2.2 a ho).imp_right fun h => h.elim id False.elim
   have hW : ∀ a, BuilderWrites (reg m0 .rdi) np up ups
       (Builder.complete keccakF1600 64 (leavesSt st first xs) 0 first n) a → Xn m0 st np up ups a :=
     fun a hw => builderWrites_xn h hcN hcc hw
@@ -336,7 +337,7 @@ theorem cU_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete rt Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s)
