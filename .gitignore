@@ -184,3 +184,5 @@ __pycache__/
 /bindings/zig/**/.native/
 /bindings/zig/**/.zig-cache/
 /bindings/zig/**/zig-out/
+# What `formal/Proofs/lean_prover_asm/scripts/p02cert/gen.py` writes from the linked test file: never committed, not built by default
+/formal/Proofs/lean_prover_asm/P02Cert/
