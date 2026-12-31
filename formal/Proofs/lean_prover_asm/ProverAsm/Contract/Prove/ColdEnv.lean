@@ -196,6 +196,14 @@ theorem ColdLibsDf.fills (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off)
     b1 b2 b3 b4 b5 b6 b7 (free_hole C.free) (calloc_hole C.calloc) C.memcpy
     (tls_get_addr_hole C.tls) C.plt C.mem (by rw [ho]; exact drainSpec_hole C.drain)
 
+/-- **The table fills for each place of the pool**, with the hole owned: `ColdLibsDf.fills`. -/
+theorem ColdLibs.fills (C : ColdLibs rt S Sr Sd S2 Sm Si tb off)
+    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hfc : S4.FillsCode) (Stp : MachineState → Prop) (d0 : DataMem) (T : Nat) (p wp : BitVec 64) (sc : Scratches)
+        (ho : sc.off = off) :
+    FillsRun Stp (holeRt rt d0) S cd T p wp (tb + addrOf workerIdDtpoffLabel) tb sc :=
+  C.toDf.fills hp hfc Stp d0 T p wp sc ho
+
 /-- **A stop that a run from `s` reaches inside the setup**, as runs: from `s` to the setup's entry, and from there to the
 stop. -/
 theorem PoolStopIn.run {s e : MachineState} (h : PoolStopIn rt Si tb off s e) : SetupStop e ∧ ∃ m' : MachineData,

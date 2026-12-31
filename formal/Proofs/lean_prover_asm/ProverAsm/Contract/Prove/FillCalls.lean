@@ -52,6 +52,11 @@ theorem ColdLibsDf.fillSpecs (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hfc : 
     fills_spec pS pD pJ pK pA tS tD tJ tA pC pI pF (Sr := Sr) (Sd := Sd) (by omega) (by omega) b1 b2 b3
       b4 C.memcpy C.tls C.plt C.mem C.drain (keccak_claim tK pC pP b5 b6 b7)⟩
 
+/-- **The contracts of the methods of the tables**, from the library and the placed code: `ColdLibsDf.fillSpecs`. -/
+theorem ColdLibs.fillSpecs (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCode) :
+    NCommittedSpec ∧ PaddingKeptSpec rt (Sr + 512) ∧ FillsSpecS rt (S - 8) (tb + addrOf workerIdDtpoffLabel) tb off :=
+  C.toDf.fillSpecs hfc
+
 /-- **From a start with a pool the run reaches the call of each table's fill**, or a failed allocation. -/
 theorem WarmStart.fillCalls (F : WarmStart rt S σ tb off prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
     (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)

@@ -55,6 +55,13 @@ theorem _root_.ProverAsm.Runtime.Topo.TopologyInitDfIn.of_kept (hk : DfKept) (ht
     h.1.imp (fun ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u, v⟩ ↦
       ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u, v, h.2.trans hm.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩) fun h ↦ ⟨h, h⟩
 
+/-- **`TOPOLOGY`'s contract with named ends and the flag, on a host where every step keeps the flag.** -/
+theorem _root_.ProverAsm.Runtime.Topo.TopologyInitDfIn.of_in {Stp : MachineState → Prop} (hk : DfKept) (ht : Topo.TopologyInitIn Stp rt S tb) :
+    Topo.TopologyInitDfIn Stp rt S tb :=
+  fun σ m hm ↦ (Eventually.dfKept hk (ht σ m hm)).mono fun _ h ↦
+    h.1.imp_left fun ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u, v⟩ ↦
+      ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u, v, h.2.trans hm.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+
 /-- **From the contracts, on a host where every step keeps the flag.** -/
 theorem LibDf.of_kept (hk : DfKept) (hb : BcmpSpec S) (ht : TopologyInitSpec rt S tb) (hp : PoolInitSpec rt S tb off) :
     LibDf rt S tb off where
@@ -117,6 +124,7 @@ end
 
 end
 
+#guard_axioms ProverAsm.Runtime.Topo.TopologyInitDfIn.of_in
 #guard_axioms LibDf.of_kept
 #guard_axioms LibDf.of_contracts
 #guard_axioms LibDf.up
