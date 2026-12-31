@@ -184,6 +184,7 @@ class Cert:
         c.names_part()
         c.first_part()
         c.library_part()
+        c.sites_part()
         if ROW8: c.code_all()
     def last(c): return f'lastOk S A {c.end[0]} {c.end[1]} ('+' + ('.join(str(c.at[n][4]) for n,_ in c.bl)+')'*len(c.bl)
     def whole(c):
@@ -597,6 +598,42 @@ theorem library {{E : List (Kraken.Label × Option Nat)}} {{lib : List (FlatSec 
 #guard_axioms library
 ''')
         c.nimps=len(imps)
+    def file_off(c,p):
+        return next(q['off']+p-q['va'] for q in c.f.ph if q['type']==1 and q['va']<=p<q['va']+q['filesz'])
+    def sites_part(c):
+        """The two calls of the entries, by the kernel: the caller's five bytes, decoded, at the entry's address."""
+        X=c.X; NS='ProverAsm.P02CertSrc.'; f=c.f
+        m=c.add(Mod(G+'Sites',[G+'Parse',G+'Closed',G+'Code',NS+'SitesFast','ProverAsm.Heavy'],'Cert','**the two calls of the entries**',' Wave.L '+NS.rstrip('.')))
+        cal='wave0_call_entry'
+        sy=[x for x in f.symtab if x[0]==cal and x[1]%16==2]; assert len(sy)==1
+        lo,sz=sy[0][4],sy[0][5]
+        out=[]
+        for tag,lab,L in (('prove','leanvm_prover_prove','ProverAsm.Statement.proveLabel'),('execute','leanvm_prover_execute','ProverAsm.Statement.executeLabel')):
+            v=c.adr[lab]; i=next(j for j,x in enumerate(X.fs) if x.names[0]==lab)
+            pcs=[p for p in range(lo,lo+sz-4) if f.raw[c.file_off(p)]==0xE8 and p+5+int.from_bytes(f.raw[c.file_off(p)+1:c.file_off(p)+5],'little',signed=True)==v]
+            assert len(pcs)==1,(lab,pcs); pc=pcs[0]; o=c.file_off(pc)
+            m.t.append(f'''
+theorem site_{tag} : siteK S.C S.N fs (labelKey {L}) {v} {i} (labelKey "{cal}") {pc} {o} = true := by
+  decide +kernel
+
+theorem decode_{tag} : NativeRustc.Binary.X64.decodeX64Instr ⟨((List.range 5).map fun j ↦ imgByte S.C.t ({o} + j)).toArray⟩ 0 {pc} =
+    .ok (.regular .W64 .W64 (.call (.rel (.int64 (Int64.ofNat {v})))), 5) := by
+  decide +kernel
+''')
+            out.append((tag,L,pc))
+        (_,L1,p1),(_,L2,p2)=out
+        m.t.append(f'''
+/-- **Both entries are called** by `{cal}`, at the pcs {p1} and {p2}: each is a decoded `call` of the layout\'s address of the entry, in the function\'s code of the file, executable and not writable, not relocated. -/
+theorem entry_calls {{bs : ByteArray}} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f →
+    EntryCall f (layOf fs ts) (specOf fs ts) {L1} "{cal}" {p1} ∧ EntryCall f (layOf fs ts) (specOf fs ts) {L2} "{cal}" {p2} := by
+  subst hb
+  intro g hg
+  obtain ⟨f, hf, hN, -, -⟩ := S.whole
+  obtain rfl : g = f := Except.ok.inj (hg.symm.trans hf)
+  exact ⟨entryCall_of_fast hN site_{out[0][0]} decode_{out[0][0]}, entryCall_of_fast hN site_{out[1][0]} decode_{out[1][0]}⟩
+
+#guard_axioms entry_calls
+''')
     def end_mod(c):
         """The end statement: `LinkedFileFacts` for the bytes of the tree, from the parser's part and the certificate's."""
         m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
