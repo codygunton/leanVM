@@ -20,12 +20,12 @@ open NativeRustcX64 ProverAsm.Runtime
 
 def mallocRow : Row :=
   gotRow "C12.02:malloc" "Deployment.C12.Target.mallocGotReturn_holds" "malloc" "_RNvMs0_NtCsd8h9mZOP97a_3isa7programNtB5_7Program3new" ProverX64V3Clmul.Isa.ProgramNew.code 909
-      "MallocSpec rt S" fun e ↦ [
-    { name := "RtPre rt S σ a, but its invariant", stops := [e], check := fun c ↦ c.at e fun a ↦ c.onHost fun h ↦ letI : Host := h
+      "MallocSpec" fun e ↦ [
+    { name := "c2:RtPre.StackOk & c2:RtPre.LiveApart & c2:RtPre.forall & c2:RtPre.GotSlots & c2:RtPre.GotOffStack", stops := [e], check := fun c ↦ c.at e fun a ↦ c.onHost fun h ↦ letI : Host := h
         (verdictOf (rtPreB c.rcd a 2048) (argsText a), s!"S = 2048; {a.σText c.rcd}") },
-    .notChecked "RtPre: rt.Inv σ a.dmem" "the runtime's invariant is a free predicate",
-    atStop e "0 < rdi" (fun a ↦ decide (0 < (a.reg .rdi).toNat)) argsText,
-    atStop e "a.df = false" dfB argsText]
+    .notChecked "c2:RtPre.Inv" "the runtime's invariant is a free predicate",
+    atStop e "c2:lt" (fun a ↦ decide (0 < (a.reg .rdi).toNat)) argsText,
+    atStop e "c2:df" dfB argsText]
 
 end
 
