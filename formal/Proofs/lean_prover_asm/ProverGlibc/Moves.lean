@@ -132,6 +132,7 @@ theorem ofBytes_digit : ∀ (l : List UInt8) (i : Nat), i < l.length → UInt8.o
     rw [← ofBytes_digit l i (Nat.lt_of_succ_lt_succ hi), show 2 ^ (8 * (i + 1)) = 256 * 2 ^ (8 * i) by rw [Nat.mul_add, Nat.pow_add, Nat.mul_comm],
       ← Nat.div_div_eq_div_mul, show (Nat.ofBytes l * 256 + b.toNat) / 256 = Nat.ofBytes l by omega]
 
+set_option exponentiation.threshold 600 in
 /-- **A vector load**: the `n` mapped bytes from `A` are the low bytes of the register's new value. -/
 theorem load_bytes {d : DataMem} {A : BitVec 64} {k n : Nat} (hk : k = 8 * n) (hn : n ≤ 64) (hm : Mapped d A n) :
     ∃ v, Mem.loadInt d A n = some v ∧ ∀ i < n, zb ((BitVec.ofInt k v).setWidth 512) i = (d.get? (A + BitVec.ofNat 64 i)).getD 0 := by
@@ -229,6 +230,7 @@ omit [Kraken.Labels] in
 theorem width_bytes (w : AvxWidth) : w.bits = 8 * w.bytes ∧ w.bytes ≤ 64 ∧ 0 < w.bytes := by cases w <;> decide
 
 omit [Kraken.Labels] in
+set_option exponentiation.threshold 600 in
 /-- A write of a register, at the full width. -/
 theorem get512_setAvx (z : RegZmms) {w : AvxWidth} (r : AvxReg w) (v : BitVec w.bits) (q : RegMm) :
     (z.set r v).get512 q = if r.base = q then v.setWidth 512 else z.get512 q := by
