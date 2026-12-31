@@ -28,6 +28,8 @@ open ProverAsm.Statement.Commit.X64 (frameAt)
 open ProverAsm.Statement.Transcript ProverAsm.Statement.TranscriptTier
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 
+attribute [local instance] ProverAsm.Witness.TranscriptTier.labels
+
 set_option maxRecDepth 100000
 
 /-! ## The memory -/

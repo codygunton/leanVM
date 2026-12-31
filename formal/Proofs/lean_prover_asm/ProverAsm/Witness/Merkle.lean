@@ -36,7 +36,7 @@ abbrev resN : Nat := 0x10000000
 
 /-- The round constants at `0x1000`, every other label at `0x1800`; runtime symbol `i`'s GOT slot at
 `0x2000 + 8 i`. -/
-instance labelsN : Kraken.Labels :=
+@[instance_reducible, local instance] def labelsN : Kraken.Labels :=
   ⟨fun l ↦ some (if l ∈ gotLabels then Int64.ofNat (0x2000 + 8 * gotLabels.idxOf l)
     else if l = ProverAsm.Statement.Keccak.rcLabel then 0x1000 else 0x1800)⟩
 

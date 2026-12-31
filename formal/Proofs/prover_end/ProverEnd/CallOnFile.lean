@@ -25,9 +25,6 @@ open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 
--- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
-set_option linter.concreteInstances false
-
 @[expose] public section
 
 /-- **The places of the functions that a run of Prove names**: `leanvm_prover_prove` at `kp`, `prove_execution` at `cd`, `execute_once` at `k`, `segments::run` at `ks`, `walk::<Mem>` at `ke`. Each

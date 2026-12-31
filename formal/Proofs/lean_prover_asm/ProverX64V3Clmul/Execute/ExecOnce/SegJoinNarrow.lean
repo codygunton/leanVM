@@ -30,7 +30,7 @@ open ProverAsm.Statement.TranscriptTier (InRegions)
 open ProverX64V3Clmul.Execute.SegRun.Top (PlanStops runFits_start)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (allocAbort_ok)
 open ProverX64V3Clmul.Runtime (AllocAbort)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
+open ProverX64V3Clmul.Shim.StartK (startWrites)
 
 public section
 
@@ -51,7 +51,7 @@ theorem prove_to_segjoin_narrow
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- The bound on the hints, which no premise of the statement gives.

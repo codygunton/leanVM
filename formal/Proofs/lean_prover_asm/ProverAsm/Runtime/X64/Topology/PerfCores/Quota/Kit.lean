@@ -317,7 +317,8 @@ theorem Cr.reserve (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hr : ReserveStdS
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! reserveStdLabel ∧ retOf st.data = Host.addrOf (k + j))
     {o n a : Nat} {c p : BitVec 64} (h8 : 8 ≤ o) (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 o)
     (hsi : (reg st.data .rsi).toNat = n) (hdx : (reg st.data .rdx).toNat = a) (hcx : reg st.data .rcx = 1#64)
-    (hr8 : reg st.data .r8 = 1#64) (hlt : c.toNat < n + a) (hL : L.Perm (bufBlk p c.toNat ++ L'))
+    (hr8 : reg st.data .r8 = 1#64) (hlt : c.toNat < n + a) (hle : n ≤ c.toNat)
+    (hbig : 2 ^ 61 ≤ a → ∃ b ∈ L, 2 ^ 61 ≤ b.2) (hL : L.Perm (bufBlk p c.toNat ++ L'))
     (hc : (o, c) ∈ ex) (hp : (o + 8, p) ∈ ex) (hsub : ∀ q ∈ ex', q ∈ ex) (hok : pcOk (kept ex') [(o, 16)] = true) :
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ ∃ σ' c' p', n + a ≤ c'.toNat ∧
@@ -334,7 +335,9 @@ theorem Cr.reserve (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hr : ReserveStdS
   refine (stop_apply (hr σ c.toNat p) hpc.1 ⟨h.callOk he hS hL, by rw [hdi]; exact h.outOk he hS h8 (by omega),
     by rw [hdi]; exact h.offB he (by omega) (fun _ ⟨b, hb', hp⟩ ↦ ⟨b, hb b hb', hp⟩) (by omega),
     by rw [hdi]; exact hw1, by rw [hdi, addr_add]; exact hw2,
-    by omega, hcx, hr8⟩).mono fun st' hs ↦ hs.imp
+    by omega, hcx, hr8, by rw [hsi]; exact hle, by
+      rw [hdx]
+      exact fun ha ↦ let ⟨_, h1, h2⟩ := hbig ha; h.body.bigLive h1 h2⟩).mono fun st' hs ↦ hs.imp
       (fun ⟨h1, h2, σ', cap', p', e, w1, w2, w3, w4⟩ ↦ ?_) id
   rw [hdi] at e w1 w2
   rw [addr_add] at w2

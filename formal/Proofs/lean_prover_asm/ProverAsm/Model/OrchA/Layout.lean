@@ -18,7 +18,7 @@ The glue: the orchestration's `Callees.layoutOf` is `layoutOfA`, `layout_of`'s m
 (`BuildKeepsLayout`, `cpu/layout.rs`'s `build`, which the witness build's model proves).
 
 `layout_of` places the columns on a slot of `q_keccak` nowhere, where the specification's
-`placementsOf` places them on their slot of `q_keccak`'s block (`placements_masked`); the two
+`placementsOf` places them on their slot of `q_keccak`'s block (`placements`); the two
 agree on every other column (`PlacementsAgree`, `layout_contracts`).
 -/
 
@@ -82,7 +82,7 @@ theorem buildLayout_of_witness {prog : LeanIsaProgram} {input : PublicInput}
 /-! ## The layout's contracts -/
 
 /-- A column off `q_keccak`'s slots keeps its placement through the mask of `layoutOf_eq`. -/
-theorem getD_masked (ps : List (Option Placement)) {c : Nat} (hc : keccakSlot c = none) :
+theorem getD (ps : List (Option Placement)) {c : Nat} (hc : keccakSlot c = none) :
     (ps.zipIdx.map fun (p, c) ↦ if (keccakSlot c).isSome then none else p).getD c none =
       ps.getD c none := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_zipIdx]
@@ -132,7 +132,7 @@ theorem layout_contracts (C : Callees T) (blk : Layout.Block → T.Block)
     rw [hlb, (Bus.Balance.witness_layout hW).2]
   dsimp only
   rw [hl, hlog, hlayout, hlb', hlm, hrows]
-  exact ⟨hm.symm, hr, fun c hc ↦ by rw [hp, getD_masked _ hc], hs⟩
+  exact ⟨hm.symm, hr, fun c hc ↦ by rw [hp, getD _ hc], hs⟩
 
 end
 

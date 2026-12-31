@@ -214,7 +214,7 @@ theorem e414_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hal
     have hC1 := h.cr 8 rfl
     exact Cr.step0 (j := 2740) (ex' := base cap p q len) hp w2733 he hS1 hC1 h.pc (by decide +kernel)
       ⟨hC1.fr.rsp, trivial⟩ trivial [(0, 0, 8), (0, 64, 68)] (by decide +kernel) rfl (fun _ h ↦ h)
-      (base_miss (by decide +kernel)) ⟨fun st2 h2 ↦ stop ⟨_, by simp [topoStops], h2.pc.1⟩, trivial⟩
+      (base_miss (by decide +kernel)) ⟨fun st2 h2 ↦ stop (.of_call .emptyPath hp h2.pc trivial), trivial⟩
   all_goals
     have hne : reg st.data .r13 ≠ 0 := ne64 h.hc.2.1
     have hpos := pos_of_ne hne
@@ -261,7 +261,7 @@ theorem e414_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hal
     · have hC3 := h3.cr 8 rfl
       exact Cr.step0 (j := 2765) (ex' := []) hp w2761 he hS1 hC3 h3.pc (by decide +kernel) ⟨hC3.fr.rsp, trivial⟩ trivial
         [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ nomatch h) (by decide +kernel)
-        ⟨fun st4 h4 ↦ stop ⟨_, by simp [topoStops], h4.pc.1⟩, trivial⟩
+        ⟨fun st4 h4 ↦ stop (.of_call .cgroupPath hp h4.pc (one_ne (h4.hm.regs .rdi _ rfl))), trivial⟩
     · have hq2 : reg st2.data .rax ≠ 0 := ne64 h3.hc.1
       have hC3 := h3.cr 0 rfl
       rw [ite_eq_right hq2] at hC3
