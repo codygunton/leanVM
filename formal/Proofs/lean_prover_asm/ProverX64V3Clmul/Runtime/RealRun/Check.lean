@@ -172,38 +172,6 @@ def placedB [Host] (F : List Directive) : Bool :=
   | some k => decide (Placed F k)
   | none => false
 
-/-- `bytesB`'s comparison from the `k`-th byte, walking the list once (`bytesB` indexes it at each byte). -/
-def bytesGo (rs : List Region) (a : BitVec 64) : List UInt8 → Nat → Bool
-  | [], _ => true
-  | b :: t, k => (byteAt rs (a + BitVec.ofNat 64 k).toNat == some b) && bytesGo rs a t (k + 1)
-
-/-- `bytesB`, compiled: the data regions filtered once, the bytes walked once. -/
-def bytesFast (s : Stop) (a : BitVec 64) (bs : List UInt8) : Bool :=
-  let rs := s.dataRegions
-  fits rs && bytesGo rs a bs 0
-
-end
-
-public section
-
-theorem bytesGo_eq (rs : List Region) (a : BitVec 64) : ∀ (bs : List UInt8) (k : Nat),
-    bytesGo rs a bs k = (List.range bs.length).all fun i ↦ byteAt rs (a + BitVec.ofNat 64 (k + i)).toNat == bs[i]?
-  | [], _ => by simp [bytesGo]
-  | b :: t, k => by
-    rw [bytesGo, bytesGo_eq rs a t (k + 1), List.length_cons, List.range_succ_eq_map, List.all_cons, List.all_map]
-    have hf : ((fun i ↦ byteAt rs (a + BitVec.ofNat 64 (k + i)).toNat == (b :: t)[i]?) ∘ Nat.succ) =
-        fun i ↦ byteAt rs (a + BitVec.ofNat 64 (k + 1 + i)).toNat == t[i]? := by
-      funext i
-      simp only [Function.comp_apply, Nat.succ_eq_add_one, List.getElem?_cons_succ]
-      rw [Nat.add_assoc, Nat.add_comm 1 i]
-    rw [hf, List.getElem?_cons_zero]
-    simp only [Nat.add_zero]
-
-@[csimp] theorem bytes_csimp : @bytesB = @bytesFast := by
-  funext s a bs
-  rw [bytesFast, bytesGo_eq]
-  simp [bytesB]
-
 end
 
 /-! ## The lemmas -/
