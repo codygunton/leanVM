@@ -265,7 +265,7 @@ theorem store_sys (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o,
     cases e
     exact hn
   cases hs with
-  | @exec _ l es ht' _ _ _ _ _ hm =>
+  | @exec _ l es ht' _ _ _ _ _ hm _ =>
     rw [ht] at ht'; cases ht'
     have hstep : stepS Host.exe (view t.st (S.view (arch lib Call Spawn) 0)) fun st _ ws ↦
         ∀ cs, Changed (ntAt t.st.pc) (S.view (arch lib Call Spawn) 0) st.data.dmem ws cs →
@@ -283,6 +283,8 @@ theorem store_sys (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o,
     obtain ⟨e, he, hz⟩ : ∃ e, es = [e] ∧ IsZ a e :=
       hm.2 (fun x ↦ ∃ e, x.2 = [e] ∧ IsZ a e) (.inr ⟨by rw [hpc]; exact hl, hstep⟩)
     subst he
+    have hl' : ¬ lib t.st.pc := by rw [hpc]; exact hl
+    rw [Lift.landed_nolib hl', Lift.held_nolib hl']
     exact ⟨e, rfl, fun j hj ↦ by simp [Sys.set, hj], by simp [Sys.set], hz⟩
   | execD ht' _ _ _ _ hd => rw [ht] at ht'; cases ht'; exact absurd (hd.resolve_right hns) hnd
   | sleep ht' _ _ hw' => rw [ht] at ht'; cases ht'; simp [arch, hns] at hw'

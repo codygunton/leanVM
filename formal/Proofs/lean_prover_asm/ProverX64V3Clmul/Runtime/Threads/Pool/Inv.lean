@@ -134,9 +134,10 @@ theorem plain_step (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {S S
     (h : Step (arch lib Call Spawn) i S S') :
     S'.mem = S.mem ∧ (∀ j, j ≠ i → S'.thr j = S.thr j) ∧ ∃ l, S'.thr i = some { t with st := l } := by
   cases h with
-  | @exec _ l _ ht' _ _ _ _ _ _ =>
+  | @exec _ l _ ht' _ _ _ _ _ _ _ =>
     rw [ht] at ht'; cases ht'
-    exact ⟨rfl, fun j hj ↦ by simp [Sys.set, hj], l, by simp only [Sys.set, ite_true]⟩
+    exact ⟨by simp only [Sys.set]; rw [Lift.landed_nolib hl]; rfl, fun j hj ↦ by simp [Sys.set, hj], l,
+      by simp only [Sys.set, ite_true]⟩
   | execD ht' _ _ _ _ hd _ _ =>
     rw [ht] at ht'; cases ht'
     exact absurd (hd.resolve_right hns) hnd

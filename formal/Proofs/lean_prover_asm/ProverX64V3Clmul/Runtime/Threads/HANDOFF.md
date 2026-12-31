@@ -171,3 +171,52 @@ P.02's certificate is to prove it from the checked layout (`LibAddrs`). Every th
   - `can_step_buf`: a step adds no entry that names a byte of `F`.
   - `Drain/Counter.lean`'s `ctr_wr`: the counter's accesses write only its word.
   - The scratch stack of a library call lies inside the caller's `Wr` (`memIn`), which is the thread's own stack at the site (`Own`).
+
+## A thread's start (lane A, C12.09; worktree `a-thstart`, worker `ThreadStart`)
+
+**The statement (sent to Main, the shape approved by the plan owner):** `start_safe` in `Threads/Start/*`, the safety
+form of `drain_safe`: from thread `i` at `thread_start`'s entry (RDI the start block `arg`, RSP `sp`, the thread-locals
+as the image holds them, the start block as `Worker.ReadyAt` without its `σ` clauses), with the others keeping the hand
+(`workerHand`/`StartRely` of `PoolInit/External.lean` moved onto the run: its own bytes and `ro`; the start block up
+to its `free`; the `Thread`'s count only lowered, at most `x0` times; `DTORS` stable once nonzero) from `n` up to `M`:
+at `M` it still runs its start, or by `M` it is at a NAMED stop (each entry with its cause, as `PoolInitEnd`), or at
+the first generation load (asm 233803, `Closure0Closure1Closure12` directive 51 [to recheck]) with RSP `sp - 376`,
+R14 the pool, R13 `0`, and on its view `WORKER_ID = num`, `IN_TASK = 1`, `CURRENT = t + 16`, the entry's handle `t`
+and `Once` word `0`, the count `c + 2` (`c ≤ x0`), `DTORS ≠ 0`. Rulings: the end is the first generation load (the
+rest is the pool line's); TLS through ONE accessor (a `blockOf tb o`), no other TLS arithmetic, so that a per-thread fs
+base can replace it; `StartCalls` (free, `__cxa_thread_atexit_impl`, the pthread calls) goes into `Design`, each clause
+defined from its sequential contract (`FreeIn`, `RtCallIn`'s atexit clause, `PthreadCallIn`), with a witness lemma.
+
+**Ingested for it** (lane B, `EprintSites`): `thread_start` and `LazyKey::lazy_init`, branch
+`prover-fv/worker/a/ingest-thread` commit `86016f9e04` (modules `ProverX64V3Clmul.Runtime.ThreadStart`,
+`ProverX64V3Clmul.Runtime.LazyKeyLazyInit`), not landed; wait for its next push (stand-ins at `thread_start`'s label
+in `ColdLib`/`StopLib` are being reworked).
+
+**The library-memory change (L1-L4, the plan owner's ruling; trusted text, NOT committed: it lands on Cody's word for
+the C11 sentence).** The diff is uncommitted in `a-thstart` and saved as `docs/ai/prover-fv/drafts/live/LIBMEM-DESIGN.diff`:
+- `Design/Run.lean`: `Arch.now l m e` (an entry of a step at `l`, the thread's view `m`, lands in memory in the step),
+  `Arch.gives l l' m e` (an allocation's region, on which no other buffer's entry may lie); `Step.exec` lands
+  `landed` and buffers `held`, and takes the allocation guard.
+- `Design/X64.lean`: `LibCalls.mem : DataMem → BitVec 64 → Prop` by state, with `mem_frame` (`LibMemFrame`);
+  `now` = a library call's entry all of whose bytes the library keeps in the view; `gives` = an allocation (`AllocPc`),
+  a plain (not `nt`) entry on a library byte or on the returned block (`Gives`); `Reads`/`Atomic`/`Keep` use
+  `Call.mem` of the view/memory; new obligation `LibOff` (no instruction writes a library byte), in `DrainEnds`.
+  `LIMITATIONS.md` says both halves.
+- `Lift.lean`: `StepAt`'s library branch is not an allocation, writes no library byte, and guarantees
+  `Keeps (F ∪ Call.mem d)`; `can_step_buf` repaired (nothing lands for such a step); `landed_nolib`, `held_nolib`.
+- `Site/MemCall.lean` (`stepAt_mem`/`eventually_runStepIn` take `hM`: the footprint holds no library byte),
+  `LibApart` (allocators apart; `LibApart.alloc`), `Site/Generic.lean` (`relyR Lm`/`relyC Lm`: `J`, the stack and the
+  counter hold no library byte; `rely_ok`/`relyR_out` take `LibMemFrame Lm`), `Site/Witness.lean` (`mem := ∅`).
+- Built: `Design/*`, `Lift`, `Site/MemCall` and everything before them. NOT built yet: `Pool/Run.lean`
+  (`step_bufs` now says memory changes only on library bytes of the stepping thread's view; `wordsSame_of_quietAt`
+  takes `hlw`: the pool's words are no library bytes in that view), so `joinedH_stays`, `poolInv_worker` and their
+  callers in `Pool/{Run,Position,Window}.lean` need that premise threaded (a run-level `∀ m i q, WordByte p q →
+  ¬ Call.mem ((r.s m).view i) q`, to be given at the pool's level); then `Site/{Replicate,StepSums}`, `Pool/SiteRepl`
+  (their `hat`/`hkeep` now carry `relyR`'s library conjunct).
+
+**Left, in order:** finish that repair and build all 35 thread modules; `StartCalls` and `startCalls_exist` (merge
+construction of `Site/Witness.lean`); the start's walks (shim, hooks closure `Closure0Closure1Closure0`, the loop head
+0..51 of `Closure0Closure1Closure12` with `OnceLock<Thread>::initialize`; `thread_start` and `lazy_init` once lane B
+lands them) lifted by `eventually_stepA`/`stepA_any` (count `lock incq`/`decq`, `DTORS` cmpxchg) and library steps for
+`free`/pthread calls (a `StepAt` variant whose library writes land, since they write library bytes); `start_safe`;
+the real-run check (the records must reach a worker's start; recursion uses 8 threads).

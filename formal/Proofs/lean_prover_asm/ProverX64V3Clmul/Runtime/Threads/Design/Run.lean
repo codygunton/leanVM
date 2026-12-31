@@ -12,7 +12,8 @@ everything is proved over it, and nothing rests on a reduction to sequential con
   storage) and its mode: running, asleep in a futex wait on a word, or woken from it.
 - A thread reads memory through its buffer (`Sys.view`: memory with the entries applied in order, the newest last).
   Its step (`Arch.step`) runs on its view and gives the entries it wrote. A plain step appends them to the buffer as
-  one group (`Step.exec`); a draining step (`Arch.direct`: on x86 a locked instruction, `xchg` with memory, `mfence`,
+  one group (`Step.exec`), but the entries that land at once (`Arch.now`: on x86 those on the C library's own memory)
+  reach memory in the step; a draining step (`Arch.direct`: on x86 a locked instruction, `xchg` with memory, `mfence`,
   the `syscall`) is taken only on an EMPTY buffer and writes memory at once (`Step.execD`). `Arch.ready` can hold a
   step back (unused on x86).
 - `Flush`: an entry reaches memory. The oldest one does (`head`); so does any other entry `e` of a group `g` when
@@ -61,7 +62,12 @@ structure Sys (L M B : Type) where
 - `wait l = some (a, v)`: the thread is at a futex wait on the 32-bit word at `a`, while it holds `v`;
 - `wake l = some a`: the thread is at a futex wake of at least one sleeper on the word at `a`;
 - `word m a`: the 32-bit word at `a`;
-- `spawn tb s s' o`: a call of `pthread_create` returns at `s'`, having made the thread `o` (`none`: it failed). -/
+- `spawn tb s s' o`: a call of `pthread_create` returns at `s'`, having made the thread `o` (`none`: it failed);
+- `now l m e`: the entry `e` of a step at `l` lands in memory in the step, never through the buffer, the stepping
+  thread's view being `m` (on x86 an entry of a C library call on a byte that the library keeps in `m`,
+  `LibCalls.mem`);
+- `gives l l' m e`: the step from `l` to `l'`, the stepping thread's view being `m`, takes a region from the library
+  (an allocation) on which the entry `e` of ANOTHER thread's buffer must not lie. -/
 structure Arch (L M B : Type) where
   apply : M → B → M
   pass : B → B → Prop
@@ -72,8 +78,16 @@ structure Arch (L M B : Type) where
   wake : L → Option (BitVec 64)
   word : M → BitVec 64 → Nat
   spawn : BitVec 64 → L × M → L × M → Option (Thr L) → Prop
+  now : L → M → B → Bool
+  gives : L → L → M → B → Prop
 
 variable {L M B : Type}
+
+/-- The entries of a step at `l` from the view `m` that reach memory in the step (`now`). -/
+def Arch.landed (A : Arch L M B) (l : L) (m : M) (es : List B) : List B := es.filter (A.now l m)
+
+/-- The entries of a step at `l` from the view `m` that join its buffer. -/
+def Arch.held (A : Arch L M B) (l : L) (m : M) (es : List B) : List B := es.filter fun e ↦ !A.now l m e
 
 /-- The memory `m` with the entries `es` applied in order. -/
 def Arch.view (A : Arch L M B) (m : M) (es : List B) : M := es.foldl A.apply m
@@ -95,7 +109,9 @@ def Sys.Asleep (S : Sys L M B) (a : BitVec 64) (j : Nat) : Prop :=
 
 /-- **Thread `i` takes one step.** Only thread `i`, its buffer and the memory change.
 
-- `exec`: a running thread steps on its view, ready, not draining, at no futex call; its entries join its buffer;
+- `exec`: a running thread steps on its view, ready, not draining, at no futex call; its entries join its buffer,
+  but those that land at once (`now`), which reach memory; a region that the step takes from the library
+  (`gives`) has no entry of another thread's buffer on it;
 - `execD`: a running thread at a draining step, its buffer empty, steps on memory and writes it at once; at a futex
   wait whose word does not hold the value it returns at once;
 - `sleep`: at a futex wait whose word holds the value, the thread sleeps: the comparison and the sleep are one step;
@@ -106,7 +122,9 @@ def Sys.Asleep (S : Sys L M B) (a : BitVec 64) (j : Nat) : Prop :=
 inductive Step (A : Arch L M B) (i : Nat) : Sys L M B → Sys L M B → Prop
   | exec {S t l es} : S.thr i = some t → t.mode = .run → A.wake t.st = none → A.wait t.st = none →
       A.ready t.st (S.buf i) → ¬ A.direct t.st → Moves A t.tb (t.st, S.view A i) (l, es) →
-      Step A i S (S.set i { t with st := l } S.mem (if es.isEmpty then S.buf i else S.buf i ++ [es]))
+      (∀ j, j ≠ i → ∀ e ∈ (S.buf j).flatten, ¬ A.gives t.st l (S.view A i) e) →
+      Step A i S (S.set i { t with st := l } (A.view S.mem (A.landed t.st (S.view A i) es))
+        (if (A.held t.st (S.view A i) es).isEmpty then S.buf i else S.buf i ++ [A.held t.st (S.view A i) es]))
   | execD {S t l es m} : S.thr i = some t → t.mode = .run → A.wake t.st = none →
       (∀ a v, A.wait t.st = some (a, v) → A.word S.mem a ≠ v) → S.buf i = [] → A.direct t.st →
       Moves A t.tb (t.st, S.mem) (l, es) → A.view S.mem es = m → Step A i S (S.set i { t with st := l } m [])
