@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 # The build's run to its window (118 to 1856)
 
 `window_run`: from the build's start the machine reaches 1856 with the allocated window of the `KECCAK` state (`WindowAt`), or it is at a stop of the build (`BuildStop`). It asks
-nothing of the writer after 1856. Its premises beside `Entry` are the placed code, the library with its stacks (`ColdLibs`), `WindowRest`, and that `TABLES` is built.
+nothing of the writer after 1856. Its premises beside `Entry` are the placed code, the library with its stacks (`ColdLibsDf`), `WindowRest`, and that `TABLES` is built.
 -/
 
 namespace ProverAsm.Contract.Prove.Handoff
@@ -74,7 +74,7 @@ theorem window_of_state [Host] {rt : Runtime} {S : Nat} {σ₀ σ : RtState} {T 
 theorem window_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
-    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : WindowRest S σ tb tlsOff a m) :
     Eventually (step1 Host.exe) (WindowCut rt S k σ tb tlsOff a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have n1 := R.warm_reads F

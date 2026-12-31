@@ -64,7 +64,7 @@ theorem fill_together : ∃ B Sw, FillMet (wrt B) Sw (B + 124480) cellJ tbP offJ
   have e2 : drainFrame = 128 := rfl
   have hb : (wrt B).budget = B := rfl
   obtain ⟨hE, hP⟩ := fill_entry_placed (B := B) (S := B + 124480) hostFacts2 (by omega)
-  refine ⟨B, Sw, fun c hc ↦ code_at_prover hl c ?_, ⟨B, B + 51888, hrc, by omega, h2, by omega, by omega, by omega, by omega⟩, (loneLib_of_contracts hrc.1 hdk).mem,
+  refine ⟨B, Sw, fun c hc ↦ code_at_prover hl c ?_, ⟨B, B + 51888, hrc, by omega, h2, by omega, by omega, by omega, by omega⟩, (loneLib_of_contracts hrc.1 (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hrc).bcmp).mem,
     ProverAsm.Statement.Build.X64.setVtable, List.mem_of_getElem? (i := 2) rfl, rfl, σC, 1, 0, 0, _, argsC, rfl, rfl, hE, hP⟩
   simp only [List.mem_append] at hc ⊢
   rcases hc with (hc | hc) | hc

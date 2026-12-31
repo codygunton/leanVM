@@ -58,7 +58,7 @@ theorem cold_from {J : MachineState → Prop} {es : List Emit} {bl own : List Re
   have hls := hP.links L0.finish.reads
   obtain ⟨W, hE⟩ := F.env
   have so := L.sofar
-  obtain ⟨Si, hbS, hSi, hinit⟩ := F.initUp
+  obtain ⟨Si, hbS, hSi, hinit, -⟩ := F.initUp
   have hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q := fun q hq ↦ hwr q (.inr (.inr (.inr hq)))
   have hro : ∀ q, RoByte c q → Top.Plain c σ (c.σ0.tls 0) line st.data.dmem q := fun q hq ↦ ro_plain so L0.finish.ro hline hq
   have henv := L.launch.env.1.table
