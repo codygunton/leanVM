@@ -74,14 +74,16 @@ structure Image where
 
 /-- **A record**: one run's load address, imports (`sym`, the slot, `dlsym`'s address), and stops. -/
 structure Rec where
+  trace : String := ""
   base : Nat
   madeUp : Bool
   image : Image
   imports : List (String × Nat × Option Nat) := []
   stops : Array Stop
+  missed : List String := []
   deriving Inhabited
 
-/-- The pinned functions, in `image.json`'s order. -/
+/-- The pinned functions. -/
 def pinned : List (String × Program) := proverFunctions ++ proverFunctionsMore
 
 /-! ## A stop as Kraken's state -/
@@ -114,12 +116,14 @@ def Thread.regs (t : Thread) : Reg64s where
   r14 := t.r "r14"
   r15 := t.r "r15"
 
-/-- The first 16 vector registers (Kraken's model has 16). -/
+/-- The 32 vector registers. -/
 def Thread.zmms (t : Thread) : RegZmms :=
   let z := fun i ↦ BitVec.ofNat 512 (t.zmm.getD i 0)
   { zmm0 := z 0, zmm1 := z 1, zmm2 := z 2, zmm3 := z 3, zmm4 := z 4, zmm5 := z 5, zmm6 := z 6, zmm7 := z 7,
     zmm8 := z 8, zmm9 := z 9, zmm10 := z 10, zmm11 := z 11, zmm12 := z 12, zmm13 := z 13, zmm14 := z 14,
-    zmm15 := z 15 }
+    zmm15 := z 15, zmm16 := z 16, zmm17 := z 17, zmm18 := z 18, zmm19 := z 19, zmm20 := z 20, zmm21 := z 21,
+    zmm22 := z 22, zmm23 := z 23, zmm24 := z 24, zmm25 := z 25, zmm26 := z 26, zmm27 := z 27, zmm28 := z 28,
+    zmm29 := z 29, zmm30 := z 30, zmm31 := z 31 }
 
 /-- The arithmetic flags of RFLAGS. -/
 def Thread.status (t : Thread) : StatusFlags :=
@@ -127,7 +131,7 @@ def Thread.status (t : Thread) : StatusFlags :=
     (t.rflags.testBit 11)
 
 /-- The thread's state over the data memory `rs`. -/
-def Thread.data (t : Thread) (rs : List Region) : MachineData where
+noncomputable def Thread.data (t : Thread) (rs : List Region) : MachineData where
   regs := t.regs
   zmms := t.zmms
   status := t.status
@@ -138,29 +142,57 @@ def Thread.data (t : Thread) (rs : List Region) : MachineData where
 def Stop.thread (s : Stop) : Thread := (s.threads.find? (·.tid == s.tid)).getD default
 
 /-- **The model's data at the stop**: the arriving thread over the data memory. -/
-def Stop.data (s : Stop) : MachineData := s.thread.data s.dataRegions
+noncomputable def Stop.data (s : Stop) : MachineData := s.thread.data s.dataRegions
 
 /-- **The model's state at the stop.** -/
-def Stop.state (s : Stop) : MachineState := ⟨s.data, Int64.ofNat s.pc⟩
+noncomputable def Stop.state (s : Stop) : MachineState := ⟨s.data, Int64.ofNat s.pc⟩
+
+/-- A register of the arriving thread, without the memory: what the checks read. -/
+def Stop.reg (s : Stop) (r : Reg64) : BitVec 64 := s.thread.regs.get64 r
+
+/-- The direction flag of the arriving thread. -/
+def Stop.df (s : Stop) : Bool := s.thread.rflags.testBit 10
+
+end
+
+public section
+
+theorem Stop.reg_data (s : Stop) (r : Reg64) : reg s.data r = s.reg r := rfl
+
+theorem Stop.rsp_data (s : Stop) : rspOf s.data = s.reg .rsp := rfl
+
+theorem Stop.df_data (s : Stop) : s.data.df = s.df := rfl
+
+theorem Stop.dmem_data (s : Stop) : s.data.dmem = toMem s.dataRegions := rfl
+
+end
+
+@[expose] public section
 
 /-! ## The layout as the host -/
 
-/-- The specification: the pinned functions, the tables' bytes as the record's image has them, no GOT symbol checked. -/
+/-- The functions of `image.json` that are pinned, by symbol, with their code, file address and sizes. -/
+def Rec.fns (R : Rec) : List ((String × Program) × Nat × List Nat) :=
+  R.image.functions.filterMap fun (sym, va, szs) ↦ (pinned.lookup sym).map fun F ↦ ((sym, F), va, szs)
+
+/-- The specification: the pinned functions of the image, the tables' bytes as the image has them, no GOT symbol
+checked. -/
 def Rec.spec (R : Rec) : X64ElfSpec where
-  codeFns := pinned
+  codeFns := R.fns.map (·.1)
   rodataSecs := R.image.tables.map fun (l, _, bs) ↦ (l, bs)
   gotSyms := []
   hiddenSyms := []
 
 /-- **The layout at the record's addresses.** -/
 def Rec.layout (R : Rec) : X64ElfLayout where
-  codeAddrs := R.image.functions.map fun (_, va, _) ↦ R.base + va
-  instrSizes := R.image.functions.map fun (_, _, szs) ↦ szs
+  codeAddrs := R.fns.map fun (_, va, _) ↦ R.base + va
+  instrSizes := R.fns.map fun (_, _, szs) ↦ szs
   rodataAddrs := R.image.tables.map fun (_, va, _) ↦ R.base + va
   gotAddrs := R.image.got.map fun (sym, va) ↦ (sym, R.base + va)
 
-/-- The functions of `image.json` are the pinned ones, by name, in order. -/
-def Rec.namesOk (R : Rec) : Bool := R.image.functions.map (·.1) == pinned.map (·.1)
+/-- The image's functions that are not pinned (they get no section). -/
+def Rec.unknownFns (R : Rec) : List String :=
+  (R.image.functions.filter fun (sym, _, _) ↦ (pinned.lookup sym).isNone).map (·.1)
 
 /-- **The host of the record**, with no further section, when the layout passes `structuralOkExt`. -/
 def Rec.host (R : Rec) : Option Host :=

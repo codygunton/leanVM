@@ -108,21 +108,21 @@ def StopReq.json (q : StopReq) : String :=
   let str := fun (s : String) ↦ "\"" ++ s ++ "\""
   let opt := fun (o : Option String) ↦ o.elim "null" str
   let place := match q.directive, q.off with
-    | some d, _ => s!"\"directive\":{d}"
-    | none, some o => s!"\"off\":{o}"
-    | none, none => "\"directive\":null"
-  s!"\{\"id\":{str q.id},\"place\":\{\"sym\":{opt q.sym},{place}},\"nth\":{q.nth},\"after\":{opt q.after}," ++
+    | some d, _ => s!",\"directive\":{d}"
+    | none, some o => s!",\"off\":{o}"
+    | none, none => ""
+  s!"\{\"id\":{str q.id},\"sym\":{opt q.sym}{place},\"nth\":{q.nth},\"after\":{opt q.after}," ++
     s!"\"same_thread\":{q.sameThread},\"ret\":{q.ret}}"
 
 /-! ## The checks of the kinds of premise -/
 
 /-- The direction flag is clear. -/
-def dfB (s : Stop) : Bool := !s.data.df
+def dfB (s : Stop) : Bool := !s.df
 
 /-- `StackOk` at the stop, for `n` bytes below RSP. -/
 def stackB (s : Stop) (n : Nat) : Bool :=
-  fits s.dataRegions && decide (n ≤ (rspOf s.data).toNat) && decide ((rspOf s.data).toNat + 8 ≤ 2 ^ 64) &&
-    mappedB s.dataRegions (rspOf s.data - BitVec.ofNat 64 n) (n + 8)
+  fits s.dataRegions && decide (n ≤ (s.reg .rsp).toNat) && decide ((s.reg .rsp).toNat + 8 ≤ 2 ^ 64) &&
+    mappedB s.dataRegions (s.reg .rsp - BitVec.ofNat 64 n) (n + 8)
 
 /-- `Mapped` at the stop. -/
 def mappedAtB (s : Stop) (a : BitVec 64) (n : Nat) : Bool := fits s.dataRegions && mappedB s.dataRegions a n
@@ -161,7 +161,7 @@ end
 
 public section
 
-theorem df_of {s : Stop} (h : dfB s = true) : s.data.df = false := by simpa [dfB] using h
+theorem df_of {s : Stop} (h : dfB s = true) : s.data.df = false := by simpa [dfB, Stop.df_data] using h
 
 theorem mappedAt_of {s : Stop} {a : BitVec 64} {n : Nat} (h : mappedAtB s a n = true) : Mapped s.data.dmem a n := by
   simp only [mappedAtB, Bool.and_eq_true] at h
@@ -169,6 +169,7 @@ theorem mappedAt_of {s : Stop} {a : BitVec 64} {n : Nat} (h : mappedAtB s a n = 
 
 theorem stack_of {s : Stop} {n : Nat} (h : stackB s n = true) : StackOk s.data n := by
   simp only [stackB, Bool.and_eq_true, decide_eq_true_eq] at h
+  rw [StackOk, Stop.rsp_data, Stop.dmem_data]
   exact ⟨h.1.1.2, h.1.2, mapped_of h.1.1.1 h.2⟩
 
 theorem bytes_of {s : Stop} {a : BitVec 64} {bs : List UInt8} (h : bytesB s a bs = true) : BytesAt s.data.dmem a bs := by
