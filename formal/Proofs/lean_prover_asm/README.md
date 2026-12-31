@@ -291,6 +291,9 @@ ProverAsm.Runtime.X64.LinkedChecks`); `objdump`, `readelf` and Lean's parser onl
 
 ## The loaded process, P.03 (not a default target)
 
-`ProverAsm/P03/` says that a process at the first instruction of an entry has loaded the linked test file (`Deployment.P03.Target.p03`). `scripts/p03record/build.sh` writes the P.02 certificate and `ProverAsm/P03Rec/Recording.lean` (both ignored by Git)
+`ProverAsm/P03/` says that a process at the first instruction of an entry has loaded the linked test file (`Deployment.P03.Target.p03`). `scripts/p03record/build.sh` writes the P.02 certificate, `ProverAsm/P03Rec/Recording.lean` and `ProverAsm/P03Rec/Library.lean` (all ignored by Git)
 from the file and from one record of a process, and builds the theorem `Deployment.P03.Target.p03_holds`; with `--generate-only` it only writes. It refuses another file or record by the sha256 and never starts the prover. `scripts/p03record/record.py` made the record;
 that the process was as the record says is the premise `ProverAsm.P03.Shows`, which nothing proves. `scripts/p03record/test.py` tries the recorder on a small program.
+
+`ProverAsm.P03.Recorded.lib_addrs` (`Library.lean`) proves the premise `LibAddrs` for the recorded addresses of the 62 imports. So `p08_file_recorded` and `p03_recorded` speak of one host, the file with the library at these addresses, and `lib_apart`
+shows `LibApart` there. In this process `memmove` is `memcpy` (`memmove_memcpy`). The library's code is not in that host: one byte stands for each function, so no contract of a library function can be proved there.

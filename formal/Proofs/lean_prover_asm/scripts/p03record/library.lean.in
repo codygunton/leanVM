@@ -66,15 +66,14 @@ theorem mem_entries {l : Kraken.Label} {o : Option Nat} (h : (l, o) ∈ entries)
 theorem import_here {l : Kraken.Label} (hl : l ∈ imports) :
     ∃ a, recording.bound (labelKey l) = some a ∧ recording.base ≤ a ∧ (labelKey l, a - recording.base) ∈ codeTab lib := by
   have h := List.all_eq_true.mp here_ok l hl
-  dsimp only at h
   split at h
   · next a e =>
     obtain ⟨h1, h2⟩ := Bool.and_eq_true_iff.mp h
     obtain ⟨⟨k, v⟩, he, h2⟩ := List.any_eq_true.mp h2
     obtain ⟨h2, h3⟩ := Bool.and_eq_true_iff.mp h2
-    obtain rfl : k = labelKey l := Nat.eq_of_beq_eq_true h2
-    obtain rfl : v = a - recording.base := Nat.eq_of_beq_eq_true h3
-    exact ⟨a, e, Nat.le_of_ble_eq_true h1, he⟩
+    refine ⟨a, e, Nat.le_of_ble_eq_true h1, ?_⟩
+    rw [← Nat.eq_of_beq_eq_true h2, ← Nat.eq_of_beq_eq_true h3]
+    exact he
   · cases h
 
 /-- **`LibAddrs` for the recorded process**: the premise on the library's addresses has a real instance. -/
@@ -86,15 +85,15 @@ theorem lib_addrs : LibAddrs imports proveImageAll.weak entries lib where
     obtain ⟨hl, e⟩ := mem_entries h
     obtain ⟨b, hb, -, hc⟩ := import_here hl
     unfold entry at e
-    rw [hb] at e
-    cases e
+    rw [hb, Option.map_some] at e
+    rw [Option.some.inj e]
     exact hc
   weak l h := by
     obtain ⟨hl, e⟩ := mem_entries h
     obtain ⟨b, hb, -⟩ := import_here hl
     unfold entry at e
-    rw [hb] at e
-    cases e
+    rw [hb, Option.map_some] at e
+    exact absurd e.symm (Option.some_ne_none _)
   distinct := by decide +kernel
   known := by decide +kernel
   alone s hs a h e he hv := by
@@ -183,7 +182,8 @@ theorem lib_apart :
     letI : Host := libHost
     ProverAsm.Threads.LibApart := by
   let host : Host := libHost
-  unfold ProverAsm.Threads.LibApart
+  change (["memcpy", "bcmp", "memset", "__tls_get_addr@PLT", "syscall"].map fun l ↦ Kraken.label! l).Nodup ∧
+    Kraken.label! "memmove" ∉ ["bcmp", "memset", "__tls_get_addr@PLT", "syscall"].map fun l ↦ Kraken.label! l
   refine ⟨List.pairwise_map.mpr (apart_ok.1.imp fun h ↦ apart_label h), fun h ↦ ?_⟩
   obtain ⟨l, hl, e⟩ := List.mem_map.mp h
   exact apart_label (List.all_eq_true.mp apart_ok.2 l hl) e.symm
