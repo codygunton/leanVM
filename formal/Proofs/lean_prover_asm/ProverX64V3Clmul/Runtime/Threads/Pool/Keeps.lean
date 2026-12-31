@@ -157,7 +157,7 @@ theorem step_of_acc (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' 
     refine stepS.mono ?_ (stepS_of_step1Acc (Kraken.Effects.AllAcc.post
       (P' := fun st ↦ P st ∧ SameOutside S.mem st.data.dmem (InRange a 8)) (fun st hP ↦ ⟨hP, hso st hP⟩) h))
     rintro st _ _ ⟨⟨hP, hs'⟩, -⟩
-    exact ⟨⟨⟨hP, hs'⟩, rfl, fun _ h ↦ h.elim⟩,
+    exact ⟨⟨⟨hP, hs'⟩, rfl, fun _ h ↦ h.elim, fun _ _ _ _ h ↦ h⟩,
       changed_of _ fun q _ hne ↦ mem_bytesOf (Classical.byContradiction fun hc ↦ hne (hs' q hc).symm)⟩
   obtain ⟨l, hl', hview, ⟨m₁, hP, hR, heq⟩, -⟩ := (can_step hsys hsp ht rfl hr hat hst).2 S' hs
   obtain ⟨ld, lpc⟩ := l

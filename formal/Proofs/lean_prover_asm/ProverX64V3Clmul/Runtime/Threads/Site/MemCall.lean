@@ -279,7 +279,8 @@ theorem stepAt_mem {rt : Runtime} (hC : MemCalls rt Call) (hA : LibApart) (hlib 
     exact hq.imp (hrd q) (hwr q))
   have hv2 := Call.frame tb (view s d) _ hv
   have hwv : ∀ q, ¬ Wr q → ¬ Call.wr tb (view s d) q := fun q hq hw ↦ hq (hwr q (by rw [hcw'] at hw; exact hw))
-  refine ⟨fun st' o hs ↦ hsp _ _ _ _ hs hpc, ?_, ⟨wl, fun q hq ↦ hwl q (hwr q (by rw [hcw'] at hq; exact hq))⟩,
+  refine ⟨fun st' o hs ↦ hsp _ _ _ _ hs hpc, fun q hq hFq ↦ hF q hFq (hwr q (by rw [hcw'] at hq; exact hq)), ?_,
+    ⟨wl, fun q hq ↦ hwl q (hwr q (by rw [hcw'] at hq; exact hq))⟩,
     fun Q hQ ↦ (hiff' Q).2 (memCallIn_mono ?_ ((hiff' _).1 hv2))⟩
   · obtain ⟨st', hst'⟩ := memRet hA ((hiff' _).1 hv)
     exact ⟨st', fun Q hQ ↦ hst' Q ((hiff' Q).1 hQ)⟩
