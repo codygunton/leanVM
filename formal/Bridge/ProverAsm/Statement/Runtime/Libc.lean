@@ -35,14 +35,18 @@ open NativeRustcX64
 
 @[expose] public section
 
+/-- What a call of `memcpy`, `memmove` or `memset` at `m` may write, with `S` bytes of stack: the destination (RDI, RDX bytes), and the call's stack; and the return address. -/
+def CopyMem (S : Nat) (m : MachineData) (p : BitVec 64) : Prop :=
+  InRange (reg m .rdi) (reg m .rdx).toNat p ∨ scratchRet m S p
+
 /-- `memcpy`'s contract with the scratch stack. -/
-def MemcpySpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ CallRule m)
+def MemcpySpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  Spec (Kraken.label! "memcpy") (fun m ↦ MemcpyPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m)
     (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false)
 
 /-- `memset`'s contract with the scratch stack. -/
-def MemsetSpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "memset") (fun m ↦ MemsetPre m ∧ StackOk m S ∧ CallRule m)
+def MemsetSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  Spec (Kraken.label! "memset") (fun m ↦ MemsetPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m)
     (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false)
 
 /-- `memmove(dest, src, n)`'s precondition (RDI, RSI, RDX): the stack, the two byte strings data
@@ -61,8 +65,8 @@ def MemmovePost (m m' : MachineData) : Prop :=
     SameOutside m.dmem m'.dmem (InRange d n) ∧ Saved m m'
 
 /-- `memmove`'s contract with the scratch stack. -/
-def MemmoveSpec [Host] (S : Nat) : Prop :=
-  Spec (Kraken.label! "memmove") (fun m ↦ MemmovePre S m ∧ CallRule m)
+def MemmoveSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  Spec (Kraken.label! "memmove") (fun m ↦ MemmovePre S m ∧ DataRule rt (CopyMem S m) m)
     (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false)
 
 /-- `bcmp(a, b, n)`'s precondition (RDI, RSI, RDX): the stack, and the two byte strings data memory

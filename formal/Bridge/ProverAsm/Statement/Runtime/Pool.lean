@@ -614,20 +614,20 @@ of their own (the C library's), each called at its entry as its runtime contract
 `MemsetSpec`, `BcmpSpec`, with some `S` bytes of stack), whose accesses are the contract's region, within `Rd` and `Wr`, and
 every return the contract allows reaches `post`. The regions: `memcpy` and `memmove` read their source and write their
 destination, `memset` writes its destination, `bcmp` reads its two strings and writes none; each its stack and return address.
-None touches the runtime's memory. That a call accesses only its region is trusted (`TCB-runtime.md`, the x86-TSO item). -/
+None writes the runtime's memory. Its fixed bytes (`Runtime.DataOk`), which the first three read, are the runtime's, so they are not in `Rd`, and no claim writes them (`Conf.Good`). That a call accesses only its region and these bytes is trusted (`TCB-runtime.md`, the x86-TSO item). -/
 def MemCallIn [Kraken.Labels] (rt : Runtime) (Rd Wr : BitVec 64 → Prop) (st : MachineState)
     (post : MachineState → Prop) : Prop :=
   let m := st.data
   let n := (reg m .rdx).toNat
-  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "memcpy" ∧ MemcpyPre m ∧ StackOk m S ∧ CallRule m ∧
+  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "memcpy" ∧ MemcpyPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m ∧
     (∀ q, InRange (reg m .rsi) n q ∨ scratchRet m S q → Rd q) ∧
     (∀ q, InRange (reg m .rdi) n q ∨ scratch m S q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ UpToScratch S MemcpyPost m m' ∧ m'.df = false) m st' → post st') ∨
-  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "memmove" ∧ MemmovePre S m ∧ CallRule m ∧
+  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "memmove" ∧ MemmovePre S m ∧ DataRule rt (CopyMem S m) m ∧
     (∀ q, InRange (reg m .rsi) n q ∨ scratchRet m S q → Rd q) ∧
     (∀ q, InRange (reg m .rdi) n q ∨ scratch m S q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ UpToScratch S MemmovePost m m' ∧ m'.df = false) m st' → post st') ∨
-  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "memset" ∧ MemsetPre m ∧ StackOk m S ∧ CallRule m ∧
+  (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "memset" ∧ MemsetPre m ∧ StackOk m S ∧ DataRule rt (CopyMem S m) m ∧
     (∀ q, scratchRet m S q → Rd q) ∧ (∀ q, InRange (reg m .rdi) n q ∨ scratch m S q → Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ UpToScratch S MemsetPost m m' ∧ m'.df = false) m st' → post st') ∨
   (∃ S, rt.budget ≤ S ∧ st.pc = Kraken.label! "bcmp" ∧ BcmpPre S m ∧ CallRule m ∧

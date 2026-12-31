@@ -211,6 +211,11 @@ callers give it (`CallRule.sub`). The ABI also fixes the control bits of MXCSR, 
 MMX mode; the machine has none of these registers, so no contract can say them. -/
 abbrev CallRule (m : MachineData) : Prop := m.df = false
 
+/-- **The calling rule for a function that reads fixed bytes of the C library's data**, as `memcpy`, `memmove` and `memset` do (glibc's thresholds), or that calls such a
+function. The rule also says that these bytes are in place in memory and that none of them is in `W`, the bytes that the call may write (`Runtime.DataOk`). Today `DataRule`
+has only the flag; the bytes follow when all callers give them (`DataRule.of_inv`, `DataRule.sub`). -/
+abbrev DataRule (_rt : Runtime) (_W : BitVec 64 → Prop) (m : MachineData) : Prop := CallRule m
+
 /-- A call into the runtime: the stack has `S` bytes below RSP, which with the return address are
 apart from the runtime's memory, the runtime's invariant holds for `σ`, the live blocks are apart
 from the runtime's memory and from each other, and mapped, and the runtime's GOT slots hold its

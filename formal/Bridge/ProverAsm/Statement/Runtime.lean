@@ -53,7 +53,7 @@ def RuntimeFits [Kraken.Labels] (rt : Runtime) (S : Nat) : Prop := rt.budget ≤
 
 /-- **The runtime's contracts.** -/
 def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  RuntimeFits rt S ∧ cell = tb + addrOf workerIdDtpoffLabel ∧ MemcpySpec S ∧ MemmoveSpec S ∧ MemsetSpec S ∧ BcmpSpec S ∧
+  RuntimeFits rt S ∧ cell = tb + addrOf workerIdDtpoffLabel ∧ MemcpySpec rt S ∧ MemmoveSpec rt S ∧ MemsetSpec rt S ∧ BcmpSpec S ∧
     MallocSpec rt S ∧ CallocSpec rt S ∧ ReallocSpec rt S ∧ PosixMemalignSpec rt S ∧
     FreeSpec rt S ∧
     FutexWakeSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec rt S ∧
