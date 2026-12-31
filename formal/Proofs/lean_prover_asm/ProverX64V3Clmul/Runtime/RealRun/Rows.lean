@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.Load
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Host
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C11_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_12
@@ -80,6 +81,7 @@ namespace ProverX64V3Clmul.Runtime.RealRun
 /-- **The rows.** -/
 def rows : List Row := ([
   Rows.hostRow,
+  Rows.rowC11_10,
   Rows.c1201memmove,
   Rows.c1201bcmp,
   Rows.c1202calloc,
