@@ -7,6 +7,7 @@ The real-run check of the pinned prover's records (`scripts/realrun/FORMAT.md`),
 proof.
 
 - `realrun --stops [--rows a,b]`: the stops the rows need, one JSON object a line, each id once.
+- `realrun --keys [--rows a,b]`: the premises that the rows name (`Row.keys`).
 - `realrun --check DIR [--rows a,b]`: one TSV line per premise (row id, trace, premise, verdict, reason or values, the
   chosen ghosts). Exit status 1 if a line `FAILS`, 2 if the record cannot be read.
 -/
@@ -28,6 +29,10 @@ def main (args : List String) : IO UInt32 := do
       unless seen.contains q.id do
         IO.println q.json
         seen := q.id :: seen
+    return 0
+  | "--keys" :: rest =>
+    for r in pick rest do
+      for l in r.keys do IO.println l
     return 0
   | "--check" :: dir :: rest =>
     let L : Option Loaded ← try
@@ -71,5 +76,5 @@ def main (args : List String) : IO UInt32 := do
         | .ok => pure ()
       return 0
   | _ =>
-    IO.eprintln "usage: realrun --stops [--rows a,b] | realrun --check DIR [--rows a,b]"
+    IO.eprintln "usage: realrun --stops [--rows a,b] | realrun --keys [--rows a,b] | realrun --check DIR [--rows a,b]"
     return 2

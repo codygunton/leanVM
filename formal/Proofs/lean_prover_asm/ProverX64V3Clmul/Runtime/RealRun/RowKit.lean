@@ -29,7 +29,7 @@ def atHost (id name : String) (f : Host → Stop → Bool) (values : Host → St
 
 /-- The code of `sym` in the memory at the stop `id` is the pinned code. -/
 def codeAt (sym id : String) : Premise :=
-  { name := "the code in memory", stops := [id]
+  { name := "+ the code in memory", stops := [id]
     check := fun c ↦ c.at id fun s ↦
       match c.rcd.fns.find? (·.1.1 == sym) with
       | none => (.notChecked "not a pinned function of the image", "")
@@ -49,17 +49,17 @@ def gotRow (id thm l sym : String) (code : List Directive) (d : Nat) (contract :
     stops := [{ id := call, sym := some sym, directive := some d }, { id := entry, sym := some l, after := some call, sameThread := true }]
     premises := [
       .notChecked contract "a contract of the C library over all states",
-      { name := s!"Host.prog[k]? = callq *{l}@GOTPCREL(%rip)", stops := [call]
+      { name := "getElem?", stops := [call]
         check := fun c ↦ c.at call fun s ↦ c.onHost fun h ↦ letI : Host := h
           match placeOf code with
           | none => (.fails "the function is not in the program", "")
           | some k => (verdictOf (instrAtB (k + d) (gotCall l) && pcB s (k + d)) s!"pc {s.pc}", s!"k = {k + d}") },
       codeAt sym call,
-      { name := s!"SlotBound m \"{l}\"", stops := [call]
+      { name := "SlotBound", stops := [call]
         check := fun c ↦ c.at call fun s ↦ c.onHost fun h ↦ letI : Host := h
           (verdictOf (slotBoundB s l) s!"the slot at {(gotAddr l).toNat} holds {wordVal s (gotAddr l) 8}, the function is at {(Kraken.label! l).toBitVec.toNat}", "") },
-      { name := "StackOk m 8", stops := [call], check := fun c ↦ c.at call fun s ↦ (verdictOf (stackB s 8) s!"rsp {s.reg .rsp}", "") },
-      { name := "a is the state that the call gives", stops := [call, entry]
+      { name := "StackOk", stops := [call], check := fun c ↦ c.at call fun s ↦ (verdictOf (stackB s 8) s!"rsp {s.reg .rsp}", "") },
+      { name := "c2:step1", stops := [call, entry]
         check := fun c ↦ c.at call fun s ↦ c.at entry fun a ↦ c.onHost fun h ↦ letI : Host := h
           match placeOf code with
           | none => (.fails "the function is not in the program", "")
