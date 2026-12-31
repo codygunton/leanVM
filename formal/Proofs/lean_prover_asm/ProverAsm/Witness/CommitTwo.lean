@@ -3,6 +3,7 @@ module
 public import ProverAsm.Witness.TransformTwo
 public import ProverAsm.Commit.X64.Keep.StackBudget
 public import ProverAsm.Contract.Prove.ImageTables
+public import ProverAsm.Commit.X64.RegionsRoTables
 import ProverAsm.Heavy
 
 /-!
@@ -250,6 +251,11 @@ theorem commit_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 655
     · exact hR.free r hr q hq
     · have := slot_byte ⟨r, hr, hq⟩
       exact .inl (by unfold Area; omega)
+  have hRo : RegionsRo sT (mC G C) S ((proveCommitLoc.msg (mC G C), 8 * (zs 1024).length) ::
+      proveCommitLoc.results (mC G C) ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
+      (tableRegions commitTables) := .of_mid (by rw [hrs]; exact hR.regions hF hs)
+  rw [hmsg] at hRo
   unfold CommitPre
   dsimp only
   rw [hrs, hframe, hlog, hrate, hlen, hmsg]
@@ -260,7 +266,7 @@ theorem commit_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 655
       (v := (claimOnceVtableLabel, claimOnceClosureLabel)) hF hD (fun v hv => List.mem_singleton.mp hv ▸ claim_mem)
       List.mem_cons_self,
     ((file_at hF hD).table _ rc_table).1, ⟨by unfold NoWrap; rw [hlm]; decide, hold_commit 0 (by decide)⟩, hlm.symm,
-    by decide, by decide, by decide, ⟨1, by rw [hlm], by decide, by decide⟩, hR.regions hF hs,
+    by decide, by decide, by decide, ⟨1, by rw [hlm], by decide, by decide⟩, hRo,
     fun r hr => ?_, fun r hr => ?_, fun q hq hr => ?_, hfree.scratch hF hT, hfree.panic hF hT hs,
     rodata_safe hD fun r hr q hq => ?_, hole_unmapped hD⟩
   · show BitVec.ofNat 64 0x1FFFFFFFFFFFFFFF = BitVec.ofNat 64 (2 ^ 61 - 1)

@@ -271,7 +271,7 @@ theorem RunOff.scratchRet (hK : RunOff S σ0 T sc m0 r)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hq : InRange r.1 r.2 q) :
     ¬ ProverAsm.Runtime.scratchRet m0 S q := fun hs => by
   obtain ⟨h1, h2⟩ := hK.stack q hq
-  have hF : FragmentFrame σ0 pool wp cell T sc S 2888 _ m0 := h.2.2.1
+  have hF : FragmentFrame σ0 pool wp cell T sc S 2888 _ m0 _ := h.2.2.1
   have hstk : StackOk m0 S := h.2.2.2.1.1
   have hS0 := hstk.1
   have hS1 := hstk.2.1

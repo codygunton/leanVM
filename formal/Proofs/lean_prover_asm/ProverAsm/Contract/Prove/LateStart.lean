@@ -17,8 +17,7 @@ memory that is none of the runtime's, off the stack, off what a dispatch or the 
 - `LateState`: the facts at 2656 that the two preconditions need, each with one source;
 - `LateState.commitPre`, `LateState.oodStart`: the two preconditions.
 
-One premise is on the linked file and is not in `LinkOk`: `CommitLink`, that the commitment's read-only objects and two
-vtables of the pool's threads are pairwise apart. It is a statement on addresses only.
+Two read-only objects of the image may share bytes: the linker merges equal constants. No premise asks that they are apart.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
@@ -51,12 +50,6 @@ structure RegOk [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp cell
   stack : ∀ q, InRange r.1 r.2 q → ¬ scratchRet m S q
   shared : ∀ q, InRange r.1 r.2 q → ¬ Shared σ T pool wp cell sc m.dmem q
   scratch : ∀ q, InRange r.1 r.2 q → ¬ InRegions (sc.regions T) q
-
-/-- **The linked file's part**: the commitment's tables, its jobs' vtables, the round constants, and the two vtables
-that a pool's thread reads at its start, are pairwise apart. -/
-def CommitLink [Kraken.Labels] : Prop :=
-  (commitRo ++ [(addrOf startVtableLabel, 32), (addrOf handleVtableLabel, 40)] : List (BitVec 64 × Nat)).Pairwise
-    fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2
 
 section
 variable {cold : Option Nat}
@@ -201,23 +194,6 @@ theorem oodRo_pos (hr : r ∈ (oodRo : List (BitVec 64 × Nat))) : 0 < r.2 := by
       exact show 0 < ProverAsm.Statement.TranscriptTier.rcSize by decide
   · obtain ⟨t, -, rfl⟩ := List.mem_map.mp hr
     exact Nat.succ_pos _
-
-/-- **What the pool's threads only read is in none of the commitment's read-only objects.** -/
-theorem threadRo_off (hl : LinkOk proveImageAll) (hc : CommitLink) {q : BitVec 64} (hq : ThreadRo q) :
-    ¬ InRegions commitRo q := fun ⟨r, hr, hx⟩ ↦ by
-  have hro := commitRo_readOnly hr
-  have hnw : NoWrap r.1 r.2 := hl.noWrap r (List.mem_append_left _ (commitRo_fixed hr))
-  have hnwf : ∀ {s : BitVec 64 × Nat}, s ∈ proveImageAll.fixed → NoWrap s.1 s.2 := fun hs ↦
-    hl.noWrap _ (List.mem_append_left _ hs)
-  obtain ⟨-, -, hcr⟩ := List.pairwise_append.mp hc
-  rcases hq with (⟨l, hl', hq⟩ | hq | hq) | ⟨l, hl', hq⟩
-  · exact Fragment.not_apart hnw (hnwf (got_fixed (threadSyms_mem l hl'))) hx hq
-      (hl.gotOff r (List.mem_append_left _ hro) l (List.mem_append_left _ (threadSyms_mem l hl')))
-  · exact Fragment.not_apart hnw (hnwf (read_fixed threadVtables_mem.1)) hx hq (hcr r hr _ List.mem_cons_self)
-  · exact Fragment.not_apart hnw (hnwf (read_fixed threadVtables_mem.2)) hx hq
-      (hcr r hr _ (List.mem_cons_of_mem _ List.mem_cons_self))
-  · exact Fragment.not_apart (hnwf (tls_fixed (threadIndex_mem l hl'))) hnw hq hx
-      (hl.tlsOff l (threadIndex_mem l hl') r hro)
 
 theorem threadRo_fixed {q : BitVec 64} (hq : ThreadRo q) : FixedByte q := by
   rcases hq with (⟨l, hl, hq⟩ | hq | hq) | ⟨l, hl, hq⟩
@@ -373,17 +349,28 @@ theorem LateState.commit_ok (H : LateState rt me S σ T pool wp cell sc msg cp m
       exact slot_ok H.frame H.rt.1 H.eight h1 h2 h3
   · exact H.fixed h (commitRo_fixed hr) (commitRo_pos hr)
 
-/-- The commitment's regions are pairwise apart. -/
-theorem LateState.commit_pw (H : LateState rt me S σ T pool wp cell sc msg cp m)
-    (h : CallImage proveImageAll σe tb off n unit R buf cap me) (hc : CommitLink) :
-    ((msgR m msg :: startLoc.results m) ++ commitRo).Pairwise fun r r' ↦ Apart r.1 r.2 r'.1 r'.2 := by
+/-- **The commitment's regions are `CommitPre`'s**: two read-only objects may share bytes. -/
+theorem LateState.commit_regions (H : LateState rt me S σ T pool wp cell sc msg cp m)
+    (h : CallImage proveImageAll σe tb off n unit R buf cap me) :
+    RegionsRo σ m S (msgR m msg :: startLoc.results m) commitRo := by
   have ok := fun {r} hr ↦ H.commit_ok h (r := r) hr
   have hres : ∀ {r}, r ∈ startLoc.results m → ∀ q, InRange r.1 r.2 q → Fragment.InFrag m 2888 q := fun hr q hq ↦ by
     rw [results_eq] at hr
     obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
     exact H.frame.inFrag_slot (resSlots_ok.1 s hs).2.1 hq
-  refine List.pairwise_append.mpr ⟨List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, ?_⟩, (List.pairwise_append.mp hc).1,
-    fun r hr r' hr' ↦ ?_⟩
+  -- the message and the results are apart from the read-only regions
+  have hX : ∀ r ∈ msgR m msg :: startLoc.results m, ∀ r' ∈ commitRo, Apart r.1 r.2 r'.1 r'.2 := fun r hr r' hr' ↦ by
+    refine (ok (List.mem_append_left _ hr)).apart (ok (List.mem_append_right _ hr')) fun q hq hx ↦ ?_
+    have hf : FixedByte q := ⟨r', commitRo_fixed hr', hx⟩
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact H.msg_fixed hq hf
+    · exact (H.image.stack q hf).2 (hres hr q hq)
+  have item : ∀ r ∈ (msgR m msg :: startLoc.results m) ++ commitRo, OffStack m S r.1 r.2 ∧
+      (∀ i < r.2, ¬ σ.own (Statement.Commit.off r.1 i)) ∧ GotApart r.1 r.2 := fun r hr ↦
+    have hk := H.commit_ok h hr
+    ⟨hk.offStack H.rt.1, fun i hi ↦ hk.own _ (inRange_offset hi), hk.got⟩
+  refine ⟨⟨fun r hr ↦ item r (List.mem_append_left _ hr), List.pairwise_cons.mpr ⟨fun r hr ↦ ?_, ?_⟩⟩,
+    fun t ht ↦ item t (List.mem_append_right _ ht), fun t ht r hr ↦ ProverAsm.Commit.X64.Apart.symm (hX r hr t ht)⟩
   · exact (ok (List.mem_append_left _ List.mem_cons_self)).apart
       (ok (List.mem_append_left _ (List.mem_cons_of_mem _ hr))) fun q hq hx ↦ H.msg_frame hq (hres hr q hx)
   · rw [results_eq]
@@ -391,11 +378,6 @@ theorem LateState.commit_pw (H : LateState rt me S σ T pool wp cell sc msg cp m
     obtain ⟨-, h2, h3⟩ := resSlots_ok.1 s hs
     obtain ⟨-, h2', h3'⟩ := resSlots_ok.1 s' hs'
     exact slots_apart H.frame.2.1 h2 h2' h3 h3' hd
-  · refine (ok (List.mem_append_left _ hr)).apart (ok (List.mem_append_right _ hr')) fun q hq hx ↦ ?_
-    have hf : FixedByte q := ⟨r', commitRo_fixed hr', hx⟩
-    rcases List.mem_cons.mp hr with rfl | hr
-    · exact H.msg_fixed hq hf
-    · exact (H.image.stack q hf).2 (hres hr q hq)
 
 theorem LateState.file (H : LateState rt me S σ T pool wp cell sc msg cp m)
     (h : CallImage proveImageAll σe tb off n unit R buf cap me) : FileAt proveImageAll m.dmem :=
@@ -421,18 +403,15 @@ theorem LateState.vtables (H : LateState rt me S σ T pool wp cell sc msg cp m)
 
 /-! ## The two preconditions -/
 
-/-- What the threads only read is in none of the regions of `CommitPre`. -/
-theorem LateState.commit_ro (H : LateState rt me S σ T pool wp cell sc msg cp m)
-    (h : CallImage proveImageAll σe tb off n unit R buf cap me) (hc : CommitLink) (hT : 2 ≤ T) {q : BitVec 64}
-    (hq : ThreadRo q) (hr : r ∈ (msgR m msg :: startLoc.results m) ++ commitRo) (hx : InRange r.1 r.2 q) : False := by
-  rcases List.mem_append.mp hr with hr | hr
-  · rcases List.mem_cons.mp hr with rfl | hr
-    · exact H.msg_fixed hx (threadRo_fixed hq)
-    · rw [results_eq] at hr
-      obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
-      exact List.not_mem_nil ((H.frame.sharedApart.2.2.2.2.1 hT q hq).2.2.2.2 _ List.mem_cons_self
-        (H.frame.inFrag_slot (resSlots_ok.1 s hs).2.1 hx))
-  · exact threadRo_off h.link hc hq ⟨r, hr, hx⟩
+/-- What the threads only read is in none of the regions of `CommitPre` that the commitment writes. -/
+theorem LateState.commit_ro (H : LateState rt me S σ T pool wp cell sc msg cp m) (hT : 2 ≤ T) {q : BitVec 64}
+    (hq : ThreadRo q) (hr : r ∈ msgR m msg :: startLoc.results m) (hx : InRange r.1 r.2 q) : False := by
+  rcases List.mem_cons.mp hr with rfl | hr
+  · exact H.msg_fixed hx (threadRo_fixed hq)
+  · rw [results_eq] at hr
+    obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hr
+    exact List.not_mem_nil ((H.frame.sharedApart.2.2.2.2.1 hT q hq).2.2.2.2 _ List.mem_cons_self
+      (H.frame.inFrag_slot (resSlots_ok.1 s hs).2.1 hx))
 
 theorem LateState.frm_in (H : LateState rt me S σ T pool wp cell sc msg cp m) (hr : r ∈ startLoc.frame m)
     {q : BitVec 64} (hq : InRange r.1 r.2 q) : Fragment.InFrag m 2888 q := by
@@ -492,15 +471,15 @@ theorem oodSlots : ∀ v ∈ mleEvalVtables ++ fillEqVtables, (v.1, vtableCall, 
 
 /-- The frame with the regions of `CommitPre` and the slots that the commitment writes. -/
 theorem LateState.commit_frame (H : LateState rt me S σ T pool wp cell sc msg cp m)
-    (h : CallImage proveImageAll σe tb off n unit R buf cap me) (hc : CommitLink) :
+    (h : CallImage proveImageAll σe tb off n unit R buf cap me) :
     FragmentFrame σ pool wp cell T sc S 2888 (((msgR m msg :: startLoc.results m) ++ commitRo) ++
-      startLoc.frame m) m := by
+      startLoc.frame m) m commitRo := by
   refine frame_with H.frame (fun q hq ⟨r, hr, hx⟩ ↦ ?_) fun hT q hq r hr hx ↦ ?_
   · rcases List.mem_append.mp hr with hr | hr
     · exact (H.commit_ok h hr).shared q hx hq
     · exact H.frag_shared (H.frm_in hr hx) hq
   · rcases List.mem_append.mp hr with hr | hr
-    · exact (H.commit_ro h hc hT hq hr hx).elim
+    · exact (List.mem_append.mp hr).elim (fun hr ↦ (H.commit_ro hT hq hr hx).elim) id
     · exact absurd ((H.frame.sharedApart.2.2.2.2.1 hT q hq).2.2.2.2 _ List.mem_cons_self (H.frm_in hr hx))
         List.not_mem_nil
 
@@ -552,18 +531,16 @@ theorem LateState.safe (H : LateState rt me S σ T pool wp cell sc msg cp m)
           H.frame.sharedApart.1 _ hp (.inr (.inr (.inr hs)))⟩
     · exact hsafe (List.mem_append_right _ hr)
 
-/-- **`CommitPre` at 2656.** -/
+/-- **`CommitPre` at 2656.** `hw`: the linked file. -/
 theorem LateState.commitPre (H : LateState rt me S σ T pool wp cell sc msg cp m)
-    (h : CallImage proveImageAll σe tb off n unit R buf cap me) (hc : CommitLink)
+    (h : CallImage proveImageAll σe tb off n unit R buf cap me) 
     (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
     CommitPre rt S σ T pool wp cell sc startLoc msg m := by
   obtain ⟨⟨z1, z2, z3, z4, z5⟩, z6⟩ := H.sizes.clauses H.rate.1 H.rate.2
   have e := commitRs_eq (m := m) (msg := msg)
-  have hF := H.commit_frame h hc
+  have hF := H.commit_frame h
   have hpan := H.panic h
-  have hreg : Regions σ m S ((msgR m msg :: startLoc.results m) ++ commitRo) :=
-    ⟨fun r hr ↦ have hk := H.commit_ok h hr
-      ⟨hk.offStack H.rt.1, fun i hi ↦ hk.own _ (inRange_offset hi), hk.got⟩, H.commit_pw h hc⟩
+  have hreg := H.commit_regions h
   have hfa : RegionsApart (startLoc.frame m) ((msgR m msg :: startLoc.results m) ++ commitRo) := fun q hq ↦ H.frm_off hq
   have hscr : ProverAsm.Statement.Commit.X64.ScratchPre T sc
       (((msgR m msg :: startLoc.results m) ++ commitRo) ++ startLoc.frame m) := fun q hq ⟨r, hr, hx⟩ ↦ by
@@ -576,7 +553,7 @@ theorem LateState.commitPre (H : LateState rt me S σ T pool wp cell sc msg cp m
     (H.commit_ok h (List.mem_append_left _ (List.mem_cons_of_mem _ hr))).some _ (inRange_offset hi)
   have hcl := (H.file h).slot (claimOnceVtableLabel, vtableCallMut, claimOnceClosureLabel) claim_mem
   have hrc := ((H.file h).table _ rc_mem).1
-  rw [← e] at hF hpan hreg hfa hscr
+  rw [← e] at hF hpan hfa hscr
   exact ⟨H.df, H.align, hF, H.rt, H.ready, ⟨H.live, z6⟩, H.tables h (fun t ht ↦ commitTables_mem ht) commitTables_pos,
     H.vtables h commitSlots commitVtables_sub, ⟨hcl, hw⟩, hrc, H.ks, z1, z2, z3, z4, z5, hreg, hrm, hfm, hfa, hscr,
     hpan, H.safe h, H.hole⟩
@@ -658,8 +635,7 @@ end
 
 end
 
-#guard_axioms threadRo_off
-#guard_axioms LateState.commit_pw
+#guard_axioms LateState.commit_regions
 #guard_axioms LateState.commitPre
 #guard_axioms LateState.oodStart
 

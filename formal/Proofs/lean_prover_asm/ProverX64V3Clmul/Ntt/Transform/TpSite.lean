@@ -264,7 +264,7 @@ theorem DrainEntry.tlm_site (E : DrainEntry tileSite c it k S c.sc.lines σ m0.d
     subst hD
     refine free_write (rt := c.rt) (S' := S) (σ0 := c.σ) (σ := σ) (sc := c.sc) (md := m) (m := c.m0) (job := c.tlmJob)
       (lines := c.sc.lines) (c0 := 0) (stk := stk) (mem := mem) (priv := fun _ => False) (stop := stop) f.pool f.off.2.1
-      (hv.window q hw) (fun hr => ?_) (hslot q) ((hp.input_pool hN hq').2 h.two)
+      (hv.window q hw) (fun hr => ?_) (hslot q) ((hp.input_pool hN hq').2 h.two hw)
     rw [E.rsp] at hr
     exact (hI q hq').1 (hp.fr_stk (Nat.lt_of_lt_of_le hr (by decide)))
   · rw [hdata] at hq

@@ -112,14 +112,17 @@ theorem region_byte (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane ms
   obtain ⟨-, -, -, -, ev', tb', hN', -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, hscr, -, hsh⟩ := hpre
   obtain ⟨rfl, rfl⟩ : ev = ev' ∧ tb = tb' := ProverX64V3Clmul.Ntt.Transform.ntt_unique hN hN'
   have hres : Apart (reg m0 .rdi) 24 r.1 r.2 := by
-    have h := hR.2
-    rw [rowsRegions, List.cons_append, List.cons_append, List.cons_append] at h
-    refine (List.pairwise_cons.mp h).1 r ?_
-    rwa [rowsRegions, List.cons_append, List.cons_append, List.cons_append, List.tail_cons] at hr
-  have hrdi : NoWrap (reg m0 .rdi) 24 := (hR.1 (reg m0 .rdi, 24) (List.mem_append_left _ (by
+    have h := hR.pw
+    rw [rowsRegions, List.cons_append, List.cons_append] at h
+    rw [rowsRegions, List.cons_append, List.cons_append, List.cons_append, List.tail_cons] at hr
+    rcases List.mem_append.mp hr with hr | hr
+    · exact (List.pairwise_cons.mp h).1 r hr
+    · exact hR.cross' (r := (reg m0 .rdi, 24)) (by
+        rw [rowsRegions, List.cons_append, List.cons_append]; exact List.mem_cons_self) hr
+  have hrdi : NoWrap (reg m0 .rdi) 24 := (hR.entry (r := (reg m0 .rdi, 24)) (List.mem_append_left _ (by
     rw [rowsRegions, List.cons_append, List.cons_append]; exact List.mem_cons_self))).1.1
   replace hr := List.mem_of_mem_tail hr
-  obtain ⟨⟨hnw, hap⟩, hown, hgot⟩ := hR.1 r hr
+  obtain ⟨⟨hnw, hap⟩, hown, hgot⟩ := hR.entry hr
   obtain ⟨i, hi, rfl⟩ := InRange.exists hq
   refine ⟨hm, hown i hi, fun l hl j hj hx => ?_, fun hx => ?_, fun hx => hscr _ hx ⟨r, hr, hq⟩, fun hx => ?_,
     fun hx => not_both_of_apart hres hrdi hnw hx hq⟩
@@ -207,7 +210,7 @@ theorem Since.keeps (hW : ∀ q, W q → InRange (reg m0 .rdi) 24 q ∨ RtMem σ
 theorem Since.keeps_ro (hW : ∀ q, W q → InRange (reg m0 .rdi) 24 q ∨ RtMem σ0 T sc.lines m0.dmem q) (hT : 2 ≤ T)
     (hq : ThreadRo q) : d.get? q = m0.dmem.get? q := hs.same q fun hx => by
   have hP := (hpre.2.2.2.1.2.2.2 hT).2.2 q hq
-  obtain ⟨-, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hsh⟩ := hpre
+  obtain ⟨-, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, -, -, hsh⟩ := hpre
   obtain ⟨ha, hb, -, he, hf⟩ := hsh.2.2.2.2.1 hT q hq
   have hm := (hsh.2.2.2.2.2 hT).1 q (.inr hq)
   rcases hx with (hx | hx | hx | (hx | ⟨-, hx⟩) | (⟨i, hi, hx⟩ | hx | hx)) | hx
@@ -220,9 +223,9 @@ theorem Since.keeps_ro (hW : ∀ q, W q → InRange (reg m0 .rdi) 24 q ∨ RtMem
   · exact hb hx
   · exact not_none_of_some hm hx
   · rcases hW q hx with hx | hx
-    · have := hf (reg m0 .rdi, 24) (List.mem_append_left _ (by
-        rw [rowsRegions, List.cons_append, List.cons_append]; exact List.mem_cons_self)) hx
-      cases this
+    · have hm : (reg m0 .rdi, 24) ∈ rowsRegions m0 msg.length ps.length ev tb N := by
+        rw [rowsRegions, List.cons_append, List.cons_append]; exact List.mem_cons_self
+      exact hR.not_ro hm hx (hf _ (List.mem_append_left _ hm) hx)
     · exact not_rtMem hm hb he hx
 
 include hmore

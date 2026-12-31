@@ -66,11 +66,9 @@ structure BuildRunLink [Kraken.Labels] : Prop where
   build : BuildLink
   path : addrOf hrkPathError ≠ 0
 
-/-- **The linked file's part for the run into the commitment**: `BuildRunLink`, the read-only data that the
-commitment's jobs read are apart (`CommitLink`), and the vtables of the claims' and of `TABLES`' `Once` do not wrap
+/-- **The linked file's part for the run into the commitment**: `BuildRunLink`, and the vtables of the claims' and of `TABLES`' `Once` do not wrap
 around. -/
 structure ProveLink [Kraken.Labels] : Prop extends BuildRunLink where
-  commit : CommitLink
   claim : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)
   gPow : NoWrap (addrOf gPowInitVtableLabel) 40
 
@@ -291,7 +289,7 @@ theorem prove_execution_ends_causes_on [CallShape] {Lc : ProverAsm.Contract.Prov
     (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by
     omega)
       (by omega))
-    (ColdLibsDf.of_contracts B.contracts B.df (by omega) B.worker) L.commit L.claim B.contracts
+    (ColdLibsDf.of_contracts B.contracts B.df (by omega) B.worker) L.claim B.contracts
     (by have := B.worker; omega) (by omega) B.df.bcmp hstk hL hM hC hrun (X.span program e ks A.made
     hran)
   have hA : AtProveExecution C b tb cell off Hm x σ program bl m σ1 e ks ebl kbl mx cold T pool wp sc :=

@@ -16,6 +16,7 @@ constants. This module is the contract the proofs use:
 - a table and a writable region are apart (`RegionsRo.cross`, `RegionsRo.cross'`);
 - one table with the writable regions is `Regions` (`RegionsRo.regions_cons`);
 - fewer regions or tables (`RegionsRo.mono`);
+- a writable region shares no byte with a table (`RegionsRo.not_shared`), and one that has a byte is no table (`RegionsRo.not_ro`);
 - `Regions` of the writable regions and the tables together, all apart, gives `RegionsRo` (`RegionsRo.of_regions`).
 
 No lemma gives two tables apart: they may share bytes.
@@ -70,6 +71,28 @@ theorem RegionsRo.of_regions (h : Regions σ m S (rs ++ ts)) : RegionsRo σ m S 
   obtain ⟨hrs, -, hx⟩ := List.pairwise_append.mp hpw
   exact ⟨⟨fun r hr ↦ hall r (List.mem_append_left _ hr), hrs⟩, fun t ht ↦ hall t (List.mem_append_right _ ht),
     fun t ht r hr ↦ ProverAsm.Commit.X64.Apart.symm (hx r hr t ht)⟩
+
+omit [Kraken.Labels] in
+/-- No byte is in two regions that are apart. -/
+theorem not_both_apart {a a' q : BitVec 64} {n n' : Nat} (h : NoWrap a n) (h' : NoWrap a' n') (hap : Apart a n a' n') (hq : InRange a n q)
+    (hq' : InRange a' n' q) : False := by
+  unfold InRange at hq hq'
+  unfold NoWrap at h h'
+  unfold Apart at hap
+  rw [BitVec.toNat_sub] at hq hq'
+  have := q.isLt
+  have := a.isLt
+  have := a'.isLt
+  omega
+
+/-- **No byte is in a writable region and in a table.** -/
+theorem RegionsRo.not_shared (h : RegionsRo σ m S rs ts) {r t : BitVec 64 × Nat} (hr : r ∈ rs) (ht : t ∈ ts) {q : BitVec 64} (hq : InRange r.1 r.2 q) :
+    ¬ InRange t.1 t.2 q :=
+  not_both_apart (h.1.1 r hr).1.1 (h.2.1 t ht).1.1 (h.cross' hr ht) hq
+
+/-- **A writable region with a byte `q` is no table**, so a clause that lets a table have `q` does not let it. -/
+theorem RegionsRo.not_ro (h : RegionsRo σ m S rs ts) {r : BitVec 64 × Nat} (hr : r ∈ rs) {q : BitVec 64} (hq : InRange r.1 r.2 q) : r ∉ ts :=
+  fun ht ↦ h.not_shared hr ht hq hq
 
 end
 
