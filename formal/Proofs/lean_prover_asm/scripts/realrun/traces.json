@@ -1,0 +1,6 @@
+{
+ "plain": {"guest": "plain.flat", "sha256": "b61f49b873cb7fc8ea40411b1ad120366c946a24c38bca63f543ef547810d8fe", "elf": "wave0.elf", "args": ["prove", "GUEST", "OUT"], "cpus": 1, "what": "no KECCAK, rate 1/2, one thread"},
+ "keccak": {"guest": "keccak.flat", "sha256": "2d4b7ffbfd6c30b9a46547cd78ca617148041bef6cc080c0b68db87f6cd88501", "elf": "wave0.elf", "args": ["prove", "GUEST", "OUT"], "cpus": 4, "what": "128 KECCAK rows, a loop that runs as segments, rate 1/4, four threads"},
+ "recursion": {"guest": "recursion.flat", "sha256": "538ed2416e314c946eb54c00e6c3d87cf0327ab3b896e4f906cb1189c8ba7456", "elf": "wave0.elf", "args": ["prove", "GUEST", "OUT"], "cpus": 8, "what": "the aggregation guest over one child and three signatures, rate 1/8, eight threads"},
+ "twice": {"guest": "keccak.flat", "sha256": "2d4b7ffbfd6c30b9a46547cd78ca617148041bef6cc080c0b68db87f6cd88501", "elf": "twice.elf", "args": ["prove", "GUEST", "2"], "cpus": 4, "what": "special: two calls in one process"}
+}
