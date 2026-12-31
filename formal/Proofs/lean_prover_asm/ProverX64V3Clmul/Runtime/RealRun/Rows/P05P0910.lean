@@ -7,6 +7,7 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteOnce
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
 public import ProverX64V3Clmul.Shim.Contracts
+public import ProverX64V3Clmul.Runtime.RealRun.Input
 
 /-!
 # P.05 and P.09/P.10 (form B) on a record: one call of Prove
@@ -45,6 +46,18 @@ mapping's `lo`), 8 kept back for the return address of the deepest call. -/
 def calleeStack (s : Stop) : Nat :=
   (s.reg .rsp).toNat - ProverX64V3Clmul.Shim.frameSize - s.thread.stackLo - 8
 
+/-- The decoded input's shape and `R`'s regions, as ghosts. -/
+def inputGhosts (D : InputDec) : String :=
+  s!"x: logSize {D.x.prog.logSize}, {D.x.adv.hints.length} hint pcs, {D.x.adv.streams.length} streams, " ++
+    s!"mainFrame {D.x.adv.mainFrame}, rho {D.x.rho}; R = {D.regs.map fun r ↦ (r.1.toNat, r.2)}"
+
+/-- A check on the input decoded from RDI's words at `call` (`decodeInput`). -/
+def onInput (name : String) (f : Stop → InputDec → Bool) : Premise :=
+  ⟨name, ["call"], fun c ↦ c.at "call" fun s ↦
+    match decodeInput s (s.reg .rdi) with
+    | .error e => (.fails s!"rdi = {(s.reg .rdi).toNat}: {e}", "")
+    | .ok D => (verdictOf (f s D) s!"rdi = {(s.reg .rdi).toNat}, {inputGhosts D}", inputGhosts D)⟩
+
 /-- The premises that the two share, at the stop `call`. -/
 def proveCallPremises : List Premise :=
   placedAt "Placed Prove.LeanvmProverProve.code b.k" ProverX64V3Clmul.Prove.LeanvmProverProve.code proveSym "call" ++
@@ -62,7 +75,8 @@ def proveCallPremises : List Premise :=
   model "b.rt.budget + 6128 ≤ Sc, Sc + workerFrame ≤ Sw, Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame"
     "the model's stacks: chosen",
   -- LegalCall b x R tb cell off M t, by its fields
-  needs "LegalCall.hyp: EntryHyp b x R: InputAt R m0 rdi x" "inputAtB (decode x from RDI's 192 bytes)",
+  onInput "LegalCall.hyp: EntryHyp b x R: InputAt R m0 rdi x (inputAtB, inputAt_of; R = InRegions of the struct and its areas)"
+    fun s D ↦ inputAtB s (s.reg .rdi) D,
   needs "EntryHyp: OutputAt m0 rsi b.buf b.cap 1" "outputAtB (wordAtB on the output's struct)",
   ⟨"EntryHyp: StackOk m0 (frameSize + b.S)", ["call"], fun c ↦ c.at "call" fun s ↦
     let n := calleeStack s
@@ -88,7 +102,8 @@ def proveCallPremises : List Premise :=
   needs "LegalCall: inputHole, inputMapped (the input's areas mapped, off the hole)" "mappedAtB on R's regions",
   needs "LegalCall.apart: the held memory off the call's bytes; live: the stack off the live blocks" "apartB; stop.live",
   model "hMx: M off execOnly.readOnly" "M is chosen",
-  needs "ValidInput x, 1 ≤ x.rho ≤ 4" "decide on the decoded x (inputAtB)",
+  onInput "ValidInput x, 1 ≤ x.rho ≤ 4 (validInputB, validInput_of)" fun _ D ↦
+    validInputB D.x && decide (1 ≤ D.x.rho) && decide (D.x.rho ≤ 4),
   contract "RandomStateMasked b.rt (b.S - fsz) (startWrites tb) tb (the random keys)",
   needs "Exec.execute x.prog x.input x.adv = .ok ex; ReplayFacts, ReplayParts of it" "the statement's executor on the decoded x (compiled)"]
 
