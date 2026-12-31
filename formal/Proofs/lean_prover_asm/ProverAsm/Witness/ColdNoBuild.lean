@@ -85,7 +85,7 @@ theorem closed_placed (hb : BuildPlaced ke k1 k2 k3 k4 k5) : ∃ k, @ColdPlaced 
     (fun m b h1 h2 ↦ @open64_stops (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ ho m b h1 h2) (lib_shut hb affinity_in (by decide +kernel))
     ⟨lib_shut hb t1 (by decide +kernel), lib_shut hb t2 (by decide +kernel), lib_shut hb t3 (by decide +kernel), lib_shut hb t4 (by decide +kernel), lib_shut hb t5 (by decide +kernel), lib_shut hb t6 (by decide +kernel),
       lib_shut hb t7 (by decide +kernel), lib_shut hb t8 (by decide +kernel)⟩
-    (lib_shut hb startStop_in (by decide +kernel)) (lib_shut hb idsStop_in (by decide +kernel)) (lib_shut hb dropStop_in (by decide +kernel))⟩
+    (lib_shut hb startStop_in (by decide +kernel)) (lib_shut hb idsStop_in (by decide +kernel))⟩
 
 /-- **The model library makes no build**: it has its contracts at the first host, and at the host where the code of the build is data, with the same stacks. -/
 theorem library_no_build (hb : BuildPlaced ke k1 k2 k3 k4 k5) {Sl : Nat} (hs : Sl ≤ 400) (off : Nat) : ∃ B Sw, B = Sl + 1312 ∧ B + 51888 ≤ Sw ∧

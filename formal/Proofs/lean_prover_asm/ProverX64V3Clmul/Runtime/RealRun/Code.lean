@@ -99,20 +99,17 @@ def codeRes (R : Rec) (s : Stop) (lookup : Label → Option Nat) (fn : (String �
     | e :: _ => .bad s!"{sym}: {e}"
     | [] => if np == 0 then .ok else .pairs np
 
-/-- **One function's code in the record**: an error, or none (also for a function with relaxed pairs). -/
-def codeErr (R : Rec) (s : Stop) (lookup : Label → Option Nat) (fn : (String × Program) × Nat × List Nat) :
-    Option String :=
-  match codeRes R s lookup fn with
-  | .bad e => some e
-  | _ => none
+/-- For the ghosts: the pairs of a function where the process has the linker's bytes. -/
+def pairsText (n : Nat) : String := s!"holds with the linker's bytes at {n} thread-local pairs"
 
-/-- One function's code as a verdict: relaxed pairs are `not checked`, the rest of the function compared. -/
+/-- One function's code as a verdict. At a pair that the linker relaxed the 12 bytes are the linker's (`relaxedPair`, the rule of the certified layout), not those of the pinned directives: that the two do the same is the line
+`ELF-TLS-CALL` of `TCB-runtime.md`. The text says how many. -/
 def codeVerdict (R : Rec) (s : Stop) (lookup : Label → Option Nat) (fn : (String × Program) × Nat × List Nat) :
-    Verdict :=
+    Verdict × String :=
   match codeRes R s lookup fn with
-  | .ok => .holds
-  | .pairs n => .notChecked s!"{n} thread-local pairs the linker relaxed; the rest of the function compared"
-  | .bad e => .fails e
+  | .ok => (.holds, "")
+  | .pairs n => (.holds, pairsText n)
+  | .bad e => (.fails e, "")
 
 def Rec.makeMap (R : Rec) : Std.HashMap Label Nat :=
   R.labelTab.foldl (fun m (l, a) ↦ if m.contains l then m else m.insert l a) {}
@@ -129,12 +126,22 @@ def codeB (R : Rec) (s : Stop) : List (String × CodeRes) :=
   let tab := R.labelMap
   R.fns.map fun fn ↦ (fn.1.1, codeRes R s (fun l ↦ tab.get? l) fn)
 
+/-- **The relaxed thread-local pairs** at the stop: each function's pairs, by their byte offset in it (the end of each segment
+but the last). -/
+def tlsPairs (R : Rec) (s : Stop) : List (String × Nat) :=
+  R.fns.flatMap fun ((sym, F), va, szs) ↦
+    match bytesOf s.codeRegions (R.base + va) (szs.foldl (· + ·) 0) with
+    | none => []
+    | some bs =>
+      let (segs, _) := segments bs F szs 0 [] [] 0 [] 0
+      (segs.dropLast.map fun g ↦ (sym, g.off + g.len))
+
 /-- A list of errors, the first five. -/
 def firstFive (es : List String) : String :=
   "; ".intercalate (es.take 5) ++ (if es.length > 5 then s!" (+{es.length - 5})" else "")
 
-/-- The premise of the code check, at the record's first stop: `FAILS` for a function whose bytes are not its code,
-`not checked` for one with thread-local pairs that the linker relaxed (the rest of it compared). -/
+/-- The premise of the code check, at the record's first stop: `FAILS` for a function whose bytes are not its code;
+at the thread-local pairs that the linker relaxed the bytes are the linker's. -/
 def codePremise : Premise :=
   ⟨"code of the pinned functions", [], fun c ↦
     match c.rcd.stops[0]? with
@@ -145,9 +152,7 @@ def codePremise : Premise :=
       let pr := rs.filterMap fun | (f, .pairs n) => some (f, n) | _ => none
       let n := c.rcd.fns.length
       if !bad.isEmpty then (.fails (firstFive bad), s!"{n} functions")
-      else if !pr.isEmpty then
-        (.notChecked s!"{pr.length} of {n} functions hold {(pr.map (·.2)).sum} thread-local pairs the linker relaxed; \
-          the rest of them compared", "")
+      else if !pr.isEmpty then (.holds, s!"{n} functions; {pr.length} of them: {pairsText (pr.map (·.2)).sum}")
       else (.holds, s!"{n} functions")⟩
 
 end

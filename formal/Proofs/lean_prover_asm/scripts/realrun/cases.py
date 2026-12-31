@@ -19,6 +19,9 @@ def block(r):
 
 def slot(r): st = r.stop(COPY); a = r.label('memcpy@GOTPCREL'); r.write(st, a, struct.pack('<Q', int.from_bytes(r.read(st, a, 8), 'little') + 16))
 
+MLE = '_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear8mle_eval=<_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear12mle_eval_par@28'; POOL = '_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL'
+def pool_word(r, off, v): st = r.stop(MLE); r.write(st, int.from_bytes(r.read(st, r.label(POOL), 8), 'little') + off, struct.pack('<Q', v))
+
 CASES = [
     ('a register: RDI points at the round constants', lambda r: r.register(KF, 'rdi', r.label(RC)), 'C2.01', ['pre.KeccakFPre.ApartTables'], True),
     ('a register: RSP is where nothing is mapped', lambda r: r.register(KF, 'rsp', 0x1000), 'C2.01', ['pre.KeccakFPre.StackOk'], True),
@@ -28,7 +31,8 @@ CASES = [
     ('the slot of memcpy is 16 higher', slot, 'C12.01:memcpy', ['SlotBound'], True),
     ('source and destination overlap', lambda r: r.register(ENTRY, 'rsi', lambda v: int(r.stop(ENTRY)['threads'][0]['gpr']['rdi'], 16) + 8), 'C12.01:memcpy', ['c2:MemcpyPre', 'c2:step1'], True),
     ('a live block over a GOT slot', block, 'C12.02:malloc', ['c2:RtPre.StackOk & c2:RtPre.LiveApart & c2:RtPre.forall & c2:RtPre.GotSlots & c2:RtPre.GotOffStack'], True),
-    ('one bit of the code of a function with a thread-local pair, off the pair', lambda r: r.flip(r.r['stops'][0]['id'], r.label(PAIRS) + 1), 'host', ['code of the pinned functions'], None),
+    ('one bit of the code of a function with a thread-local pair, off the pair', lambda r: r.flip(r.r['stops'][0]['id'], r.label(PAIRS) + 1), 'host', ['code of the pinned functions'], True),
+    ('the entry count of the pool is not closed', lambda r: pool_word(r, 256, 0), 'C1.05', ['pre.MleEvalPre.PoolReady'], True),
     ("a window of a table's fill over IN_TASK (the first text of P.05 allows it)", window, 'test:window', ['Entry.wsPw: windows, filled and IN_TASK are apart'], True),
     ('nothing: the C library of this host has a `std`', None, 'test:DfKept', ['DfKept'], False),
 ]

@@ -7,7 +7,7 @@ import Lean
 the first that has the constant is read. `scripts/realrun/run.py` compares the premises with the checks of a row, so that a premise with no check is seen by a script.
 
 **What is a premise.** Each hypothesis of the statement, in its conclusion too, and each part of the precondition of a contract (`Spec`, `SpecOrStop`, ...) in the conclusion. A premise that is a
-conjunction or a structure, after its definition is unfolded, has its parts as children, one level deep. A definition in the conclusion is unfolded if it is a target or speaks of a run.
+conjunction or a structure, after its definition is unfolded, has its parts as children, one level deep, and deeper where a part speaks of runs. A definition in the conclusion is unfolded if it is a target or speaks of a run.
 
 **Keys.** A premise has the name of its hypothesis, or that of its head constant; a part has the key of the whole, a dot, and its own name; `#2` marks the second of one name; `c1:` the first part of
 a conclusion that is a conjunction.
@@ -158,12 +158,28 @@ def emit (key : String) (parent : Option String) (e : Expr) (seen : IO.Ref (Std.
   let kd ← kindOf e seen
   modify fun s ↦ { s with premises := s.premises.push (key, parent, kd, t) }
 
-/-- One premise, with its parts one level deep. -/
+/-- The parts of a premise, one level deep. A part that speaks of runs and has parts of its own, one of which does not, is entered too: else a plain fact would hide behind the word `contract`. -/
+partial def emitParts (key : String) (e : Expr) (seen : IO.Ref (Std.HashMap Name Bool)) (depth : Nat) : M Unit := do
+  let _ ← parts e fun ps ↦ do
+    if depth > 0 && !(← ps.anyM fun (_, p) ↦ return (← kindOf p seen) == "plain" || (← kindOf p seen) == "contract" && (← hasPlain p seen 3)) then return
+    for (n, p) in ps do
+      let k ← fresh s!"{key}.{n}"
+      emit k (some key) p seen
+      if (← kindOf p seen) == "contract" && depth < 4 then emitParts k p seen (depth + 1)
+where
+  hasPlain (e : Expr) (seen : IO.Ref (Std.HashMap Name Bool)) : Nat → M Bool
+    | 0 => return false
+    | fuel + 1 => do
+      let r ← IO.mkRef false
+      let _ ← parts e fun ps ↦ do
+        r.set (← ps.anyM fun (_, p) ↦ do if (← kindOf p seen) == "plain" then return true else hasPlain p seen fuel)
+      r.get
+
+/-- One premise, with its parts. -/
 def premise (key : String) (e : Expr) (seen : IO.Ref (Std.HashMap Name Bool)) : M Unit := do
   let key ← fresh key
   emit key none e seen
-  let _ ← parts e fun ps ↦ do
-    for (n, p) in ps do emit (← fresh s!"{key}.{n}") (some key) p seen
+  emitParts key e seen 0
 
 /-- A hypothesis: a conjunction that is written out gives one premise for each part. -/
 def hypothesis (pre name : String) (e : Expr) (seen : IO.Ref (Std.HashMap Name Bool)) : M Unit := do
@@ -242,10 +258,15 @@ def premisesOf (n : Name) : MetaM Json := do
 
 def readName (s : String) : Name := s.splitOn "." |>.foldl (fun n p ↦ .str n p) .anonymous
 
+unsafe def fetch (m : String) : IO Environment := do
+  enableInitializersExecution
+  importModules #[{ module := readName m }] {} (loadExts := true)
+
 unsafe def run (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   enableInitializersExecution
   let mut bad : UInt32 := 0
+  let mut last : Option (String × Environment) := none
   for a in args do
     let [n, ms] := a.splitOn "=" | IO.eprintln s!"premises: NAME=MODULE,... and not {a}"; return 2
     let name := readName n
@@ -254,8 +275,10 @@ unsafe def run (args : List String) : IO UInt32 := do
     for m in ms.splitOn "," do
       unless done do
         try
-          enableInitializersExecution
-          let env ← importModules #[{ module := readName m }] {} (loadExts := true)
+          let env ← match last with
+            | some (m', env) => if m' == m then pure env else fetch m
+            | none => fetch m
+          last := some (m, env)
           if env.contains name then
             let opts := (({} : Options).set `pp.fullNames false).set `pp.maxSteps (20000 : Nat)
             let ctx : Core.Context := { fileName := "premises", fileMap := default, maxHeartbeats := 0, maxRecDepth := 100000, options := opts }

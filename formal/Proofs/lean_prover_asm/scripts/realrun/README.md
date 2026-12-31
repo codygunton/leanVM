@@ -32,7 +32,9 @@ reached, number of premises not checkable, time, keys). A row whose keys are not
    return. The `id` is the place written out, so two rows with one place share the stop.
 3. `premises`: `.todo KEY` becomes a check. `atStop KEY stop fun s ↦ …` reads the state, `atHost` needs the addresses too; `placedPremise KEY sym` and `codeAt` are for `Placed`; `gotRow` has all premises of a
    call through the GOT, and its last argument is the list of the callee's own premises, a function of the state's symbols (`fun _ ↦ []`: none). Read registers by `s.reg .rdi`, memory and labels by the checks
-   of `Kinds.lean`, `State.lean`, `Rt.lean` and `Check.lean`. Examples: `Rows/KeccakF.lean` (one stop), `Rows/GotMem.lean` (two stops of one call).
+   of `Kinds.lean`, `State.lean`, `Rt.lean` and `Check.lean`. `PoolKit.lean` has the premises on the runtime, the pool,
+   the workers' scratches and read-only data (`RtPre`, `PoolReady`, `RodataSafe`, `RegionsRo`, `ScratchPre`, `PanicFree`, `SharedApart`). Examples: `Rows/KeccakF.lean` (one stop), `Rows/GotMem.lean` (two stops of
+   one call), `Rows/C1_05.lean` (a pool). **Take the call that the theorem is for**: the first arrival at a function can be on a worker, where a dispatcher's contract is false and another one is meant.
    **Each check needs a lemma that its `true` gives the premise.** State the value of each ghost in the second field.
    Read labels by the host's instance (`letI : Host := h`) and the code by `codeAt`: their tables are made once (`Cache.lean`). A table of your own is bound with `let` and is no argument in `[…]`, or the
    compiler makes it again at each use.
@@ -41,11 +43,12 @@ reached, number of premises not checkable, time, keys). A row whose keys are not
 
 **Keys** (`cli/Premises.lean`). `complete` compares the names of the checks with the premises of the theorem as Lean has it. One check can have several keys, `"A & B"`. A key with parts (`A`, `A.x`, `A.y`) is covered by
 one check of `A`, or by a check for each part; `.notChecked "A"` is refused if a part of `A` could be checked. A check that is no premise has the name `"+ text"`. The list of `claims` in the
-file's head is what the program did not read: a premise can hide there. `look:` lines are for the reviewer: a premise that looks checkable and is not checked.
+file's head is what the program did not read: a premise can hide there. **A premise of the kind `plain` that is not checked is `OPEN`, and the row has not passed**, unless its reason begins with `free: ` and names the variable
+that no run fixes (`free: rt.budget`); these are `look:` lines, for the reviewer. "No check yet" is an open premise, and `.todo` says it better.
 
 **A statement on the model alone** (no state of a run in it): no stops, each key `.notChecked KEY "a statement on the model"`; the result is `nothing to run`.
 
-**A statement that is only a draft.** `./run.py draft FILE…` compiles the draft's text (and the drafts that it imports, from the same folder) into `RECORDS/scratch`, outside the repository; then `new-row` and
+**A statement that is only a draft.** `./run.py draft FILE…` compiles the draft's text (and the drafts that it imports, from the same folder) into `RECORDS/scratch`, outside the repository, for this checkout alone; then `new-row` and
 `complete` find its constants. The row's file names the constant as text only, so it can be committed. Never commit the draft with it.
 
 **After a merge** with a conflict in `RealRun/Rows.lean`: take either side and run `./run.py index`, which writes the list from the files.
