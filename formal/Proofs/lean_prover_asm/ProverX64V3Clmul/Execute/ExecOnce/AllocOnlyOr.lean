@@ -9,8 +9,8 @@ import ProverAsm.Heavy
 /-!
 # The runs with few stops, where `start` may stop in a further set `E'` (x86-64)
 
-`prove_run_allocOnly`, `prove_run_allocOnly_exact`, `prove_warm`, `prove_fault_allocOnly` and `prove_call_allocOnly` ask of `start` that it returns or fails to allocate (`StartSpecAlloc`), at every
-call. Here `start`'s contract is asked at the one call that Prove makes, with the further stops `E'` (`StartEnds`). Each has the ends of its theorem without `_or`, or a state in `E'`:
+`prove_run_allocOnly`, `prove_run_allocOnly_exact`, `prove_warm`, `prove_fault_allocOnly` and `prove_call_allocOnly` ask of `start`, at the one call that Prove makes, that it returns or fails to
+allocate (`StartEnds AllocAbort`). Here it may also stop in `E'`. Each has the ends of its theorem without `_or`, or a state in `E'`:
 
 - `prove_run_allocOnly_or`, `prove_run_allocOnly_exact_or`, `prove_warm_or`: from `prove_run_causes_or`;
 - `prove_fault_allocOnly_or`: from `prove_to_call_or` and `fault_allocOnly_of_known`;

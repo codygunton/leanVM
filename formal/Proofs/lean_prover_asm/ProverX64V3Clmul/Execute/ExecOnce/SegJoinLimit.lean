@@ -33,7 +33,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Prep (JoinStop)
 open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy)
 open ProverX64V3Clmul.Execute.SegRun.Top (LimitStop limitStop_ok)
 open ProverX64V3Clmul.Runtime (AllocAbort)
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
+open ProverX64V3Clmul.Shim.StartK (startWrites)
 
 public section
 
@@ -44,7 +44,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R : BitVec 64 → P
   {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
 
 /-- **`prove_to_segjoin` with the cause of the claims' internal stops.**
-Limit: the contract of `start` (`hstart`) is a premise. It excludes a refused request for random bytes; by reading, no real process meets it for every state. -/
+Limit: the contract of `start` (`hstart`) is a premise. It excludes a refused request for random bytes. It is asked at the one call that Prove makes (`StartEnds`). -/
 theorem prove_to_segjoin_limit
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -57,7 +57,7 @@ theorem prove_to_segjoin_limit
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     Eventually (step1 Host.exe) (SegJoinEndIn (LimitStop x.adv) C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=

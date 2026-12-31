@@ -29,7 +29,7 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Runs Steps SetupStopOf)
 open ProverX64V3Clmul.Runtime (holeRt)
-open ProverX64V3Clmul.Shim.StartK (RandomStateSpec RandomStateMasked startWrites startSpec_of_library startEnds_masked)
+open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites startEnds_of_keys startEnds_of_keys_or)
 
 -- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
 set_option linter.concreteInstances false
@@ -38,48 +38,6 @@ public section
 
 /-- **One call of Prove in a process that loaded a checked file, whose stop entries have different addresses.** -/
 theorem prove_run_allocOnly_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
-    -- Checks on the layout and the file.
-    (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true)
-    -- One more check on the layout, which `proverFileOk` is not known to give: no other label is at a stop entry's address.
-    (hap : stopsApart spec lay X = true) :
-    letI : Host := mkX64HostExt spec lay X hX
-    ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
-      {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}
-      {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
-      -- The call starts at Prove's place.
-      (_hk : b.k = kp)
-      -- The loader's rule.
-      (_hld : BytesLoaded bs b.m0.dmem)
-      -- The process and the call. `hMx`: the memory of an earlier call.
-      (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
-      (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
-      -- The library's contracts and the stacks.
-      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
-      (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
-      -- The random keys.
-      (_hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
-      -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
-      (_hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
-      -- The input, and the statement's executor halts on it.
-      (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
-      Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-        RunOut .alloc AtStop AtStop AtStop AllocCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
-        ∀ q, RunStop .alloc AtStop AtStop AllocCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q → AllocExact q ∨ SetupStopOf AtStop AtStop b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q ∨
-          ∃ (m : MachineData) (Si : Nat), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Host.addrOf (cd + 118)⟩ ∧ PoolStopInOf AtStop (holeRt b.rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ q) ⟨b.m0, Host.addrOf b.k⟩ := by
-  let : Host := mkX64HostExt spec lay X hX
-  obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
-  refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t Block C₀ ex hk hld P C hMx hRC hdk hge hS hSw hrk hfit hv hρ hex
-  have W := hk ▸ hW
-  have F := callOnFile_of_loaded hX hok hld P C hMx
-  obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
-  obtain ⟨_, _, _, _, _, E⟩ := F.secs
-  exact prove_run_allocOnly_exact (stops_inj_of_layout hX hap) hfit F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ (startSpec_of_library F.list B F.tables hrk) hex
-    (replayFactsOf hex) (replayParts_of_execute hex _)
-
-/-- **`prove_run_allocOnly_on_loaded` with the contract of the random keys for memory with the path's constant** (`RandomStateMasked`). `RandomStateSpec` asks the keys also of memory
-without it, where the pinned code panics (`RandomStateFalse.not_randomStateSpec`); `start`'s contract is asked here at Prove's one call (`startEnds_masked`). -/
-theorem prove_run_allocOnly_on_loaded_masked {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true)
     -- One more check on the layout, which `proverFileOk` is not known to give: no other label is at a stop entry's address.
@@ -117,7 +75,7 @@ theorem prove_run_allocOnly_on_loaded_masked {spec : X64ElfSpec} {lay : X64ElfLa
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
   exact (prove_run_allocOnly_exact_or (E' := fun _ ↦ False) (stops_inj_of_layout hX hap) hfit F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3
-    F.legal F.apart hv hρ (startEnds_masked F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _)).mono fun _ ⟨l, hs, h⟩ ↦
+    F.legal F.apart hv hρ (startEnds_of_keys_or F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _)).mono fun _ ⟨l, hs, h⟩ ↦
     ⟨l, hs, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
 
 end
@@ -125,4 +83,3 @@ end
 end ProverEnd
 
 #guard_axioms ProverEnd.prove_run_allocOnly_on_loaded
-#guard_axioms ProverEnd.prove_run_allocOnly_on_loaded_masked
