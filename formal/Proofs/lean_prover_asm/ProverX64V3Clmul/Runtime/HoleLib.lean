@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 - `loneLib_hole`: `LoneLib` for the runtime that owns the hole.
 - `loneLibs_of_contracts`: both from the same two hypotheses.
 
-The contracts and `DfKept` are hypotheses. `DfKept` is about every step of the host, so also about the C library's code, where the host places it.
+The contracts are hypotheses, `bcmp`'s with the direction flag clear at the return (`BcmpSpecDf`).
 -/
 
 namespace ProverX64V3Clmul.Runtime
@@ -23,8 +23,8 @@ public section
 
 variable [Host] {rt : Runtime} {tb cell : BitVec 64} {off : Nat}
 
-theorem loneLib_of_contracts (hk : DfKept) (h : Contracts rt rt.budget tb cell off) : LoneLib rt tb := by
-  have hm : MemSpecs rt.budget := .of_contracts h (.of_kept hk h.2.2.2.2.2.1)
+theorem loneLib_of_contracts (hk : BcmpSpecDf rt.budget) (h : Contracts rt rt.budget tb cell off) : LoneLib rt tb := by
+  have hm : MemSpecs rt.budget := .of_contracts h hk
   obtain ⟨-, -, -, -, -, -, h7, h8, h9, h10, h11, -, h13, h14, -, h16, -⟩ := h
   exact ⟨hm, h14, h13, h16, h10, h7, h8, h11, h9⟩
 
@@ -33,7 +33,7 @@ theorem loneLib_hole {d0 : DataMem} (h : LoneLib rt tb) : LoneLib (holeRt rt d0)
     free_hole h.free, realloc_hole h.realloc⟩
 
 /-- **`LoneLib` at `rt` and at each runtime that owns the hole.** -/
-theorem loneLibs_of_contracts (hk : DfKept) (h : Contracts rt rt.budget tb cell off) :
+theorem loneLibs_of_contracts (hk : BcmpSpecDf rt.budget) (h : Contracts rt rt.budget tb cell off) :
     LoneLib rt tb ∧ ∀ d0 : DataMem, LoneLib (holeRt rt d0) tb :=
   ⟨loneLib_of_contracts hk h, fun _ ↦ loneLib_hole (loneLib_of_contracts hk h)⟩
 

@@ -74,7 +74,7 @@ open ProverX64V3Clmul.Shim.ProveExec (hF At69 headPre_of headRepr_run)
 @[expose] public section
 
 /-- **23 at the place `p`**, after the call at `c`: the serial run `y`, `es` of the program is published, in `P` pages (`N`). `own`: how `r` came there. -/
-structure RunAt23 [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program)
+structure RunAt23 [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (m : MachineData) (c p : Nat) (y : WalkState GPow) (es : List Emit) (P : Nat) (ebl kbl : List HeapBlock) : Prop where
   order : c ≤ p
   serial : ∃ m1, SerialRun x program m1 y es
@@ -83,7 +83,7 @@ structure RunAt23 [Host] (r : Nat → MachineState) (Block : Type) (N : Executio
   own : Own r (OnTo23 kp) (Kraken.label! executeWithLabel) (Host.addrOf (kp + 23)) c p
 
 /-- **69 of `prove_execution` at the place `d`**, after 23 at `p`, with the same run in the same blocks; each read of it was written, and the statement's executor halts. `σL`, `HL`: the runtime and the shared memory there. -/
-structure RunAt69 [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program)
+structure RunAt69 [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (m : MachineData) (p d : Nat) (y : WalkState GPow) (es : List Emit) (P : Nat) (ebl kbl : List HeapBlock) (σL : RtState) (HL : BitVec 64 → Prop) : Prop where
   order : p ≤ d
   read : y.1.unwrittenReads = #[]
@@ -93,28 +93,28 @@ structure RunAt69 [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat)
   own : Own r (OnTo69 kp ke) (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) p d
 
 /-- **`r` has no listed stop from the place `c` on and before `n`.** -/
-def CleanTo [Host] (r : Nat → MachineState) (Et Ep : MachineState → Prop) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off c n : Nat) : Prop := ∀ j, c ≤ j → j < n → ¬ ListedStop Et Ep b tb off (r j)
+def CleanTo [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Et Ep : MachineState → Prop) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off c n : Nat) : Prop := ∀ j, c ≤ j → j < n → ¬ ListedStop Et Ep b tb off (r j)
 
 /-- **The run is published at the place `j`** (`RunAt23`), for some run and blocks. -/
-def PublishedBy [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c : Nat) (j : Nat) : Prop :=
+def PublishedBy [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c : Nat) (j : Nat) : Prop :=
   ∃ y es P ebl kbl, RunAt23 r Block N kp b tb off x σ program bl m c j y es P ebl kbl
 
 /-- **Where each read was written, `r` comes from 23 at `p` to 69**, on the same run in the same blocks. The only call on this way is `memcpy` (`RunAt69.own`), and it returns. -/
-def GoesTo69 [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (p : Nat) (y : WalkState GPow) (es : List Emit) (P : Nat) (ebl kbl : List HeapBlock) : Prop :=
+def GoesTo69 [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (p : Nat) (y : WalkState GPow) (es : List Emit) (P : Nat) (ebl kbl : List HeapBlock) : Prop :=
   y.1.unwrittenReads = #[] → ∃ d σL HL, RunAt69 r Block kp ke b tb off x σ program bl m p d y es P ebl kbl σL HL
 
 /-- **The run is published at the place `j`** (`RunAt23`), for some run and blocks, and `r` goes on to 69 (`GoesTo69`). -/
-def PublishedTo69 [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c : Nat) (j : Nat) : Prop :=
+def PublishedTo69 [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c : Nat) (j : Nat) : Prop :=
   ∃ y es P ebl kbl, RunAt23 r Block N kp b tb off x σ program bl m c j y es P ebl kbl ∧ GoesTo69 r Block kp ke b tb off x σ program bl m j y es P ebl kbl
 
 /-- **The place `n` is on the way to 23**: 23 comes after it, or `r` came by `cpu::prove`'s own code to `u`, and the call of `execute_with` ended in a listed stop at `n'`, which is not before `n`. -/
-def Before23 [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (Et Ep : MachineState → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c n : Nat) : Prop :=
+def Before23 [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (Et Ep : MachineState → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c n : Nat) : Prop :=
   (∃ p, n < p ∧ PublishedTo69 r Block N kp ke b tb off x σ program bl m c p) ∨
     ∃ u n', u ≤ n' ∧ n ≤ n' ∧ Own r (OnTo23 kp) (Kraken.label! executeWithLabel) (Host.addrOf (kp + 23)) c u ∧ ListedStop Et Ep b tb off (r n')
 
 /-- **At the last place the execution `r` came to a result of `cpu::prove`'s call at `c`**: the build's start, or `cpu::prove`'s return with an error. No case is a stop. `X s f`: what the caller adds after the return at `f` with status `s`. `Y z σB pi hold a M`: what is known at the build's start at `z`, for the runtime state `σB`, the public input at `pi`, the blocks `hold` that the caller keeps, the ready state's memory `M`, and **the same arguments `a`** as in `args` and `known`.
 `tp`: with `true`, a return with 17 or 18 leaves `TOPOLOGY` set. -/
-inductive CallReached [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat)
+inductive CallReached [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat)
     (H0 : BitVec 64 → Prop) (X : Nat → Nat → Prop) (Y : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c : Nat) (tp : Bool) : Nat → Prop
   /-- **The published run comes to the build's start**, and its stack fits. -/
   | built {p d z P : Nat} {y : WalkState GPow} {es : List Emit} {ebl kbl : List HeapBlock} {σL σB : RtState} {HL : BitVec 64 → Prop} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop} (at23 : RunAt23 r Block N kp b tb off x σ program bl m c p y es P ebl kbl)
@@ -137,7 +137,7 @@ inductive CallReached [Host] (r : Nat → MachineState) (Block : Type) (N : Exec
       (ret : CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ H0 x program e m (r f)) (after : X e.fault.code f) : CallReached r Block N kp ke b tb off H0 X Y x σ program bl m c tp f
 
 /-- **A result of the call at the place `j`**, with nothing of what the caller adds. -/
-def ResultAt [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat)
+def ResultAt [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat)
     (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c : Nat) (tp : Bool) (j : Nat) : Prop :=
   CallReached r Block N kp ke b tb off H0 (fun _ _ ↦ True) (fun _ _ _ _ _ _ ↦ True) x σ program bl m c tp j
 
@@ -145,7 +145,7 @@ def ResultAt [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (En
 So a failed allocation after the build's start, or after the return, is in no case. The cases are in the table at the top of the file.
 
 `Et`, `Ep`: the ends of the setups of `TOPOLOGY` and `POOL`, `Ef`: of `TOPOLOGY`'s for a run that fails. `Ly d₀ d z`: a stop at `z` in the call of `layout_of` that `r` makes from the state `d₀` at its place `d`. `X`, `Y`, `tp`: as in `CallReached`. -/
-inductive CallEnds [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (Et Ep Ef : MachineState → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat)
+inductive CallEnds [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (Et Ep Ef : MachineState → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat)
     (H0 : BitVec 64 → Prop) (X : Nat → Nat → Prop) (Y : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c : Nat) (tp : Bool := false) : Prop
   /-- A result: the build's start, or a return with an error. -/
   | reached {z : Nat} (at_ : CallReached r Block N kp ke b tb off H0 X Y x σ program bl m c tp z) (clean : (∃ m1 y es, SerialRun x program m1 y es) → CleanTo r Et Ep b tb off c z) (cleanF : (∃ e, RunFails x program e) → CleanTo r Ef Ep b tb off c z)
@@ -163,7 +163,7 @@ inductive CallEnds [Host] (r : Nat → MachineState) (Block : Type) (N : Executi
 
 /-- **`CallEnds` with the way of a listed stop** (`PublishedTo69`, `Before23`). Two cases differ: `publishedStop` has `to69`, and `stopped` has `way`. In `stopped`, `unpublished` speaks only of a 23 from which `r` goes on to 69; `CallEndsTo69.ends` gives `CallEnds`,
 where it speaks of each 23. -/
-inductive CallEndsTo69 [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (Et Ep Ef : MachineState → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat)
+inductive CallEndsTo69 [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (Et Ep Ef : MachineState → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat)
     (H0 : BitVec 64 → Prop) (X : Nat → Nat → Prop) (Y : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c : Nat) (tp : Bool := false) : Prop
   /-- A result: the build's start, or a return with an error. -/
   | reached {z : Nat} (at_ : CallReached r Block N kp ke b tb off H0 X Y x σ program bl m c tp z) (clean : (∃ m1 y es, SerialRun x program m1 y es) → CleanTo r Et Ep b tb off c z) (cleanF : (∃ e, RunFails x program e) → CleanTo r Ef Ep b tb off c z)
@@ -200,21 +200,21 @@ theorem first_place {A B : Nat → Prop} {i n : Nat} (hi : i ≤ n) (h : A n ∨
 variable {tp : Bool} {X' : Nat → Nat → Prop} {Y' : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop}
 
 /-- A result is at or after the call. -/
-theorem CallReached.le {z : Nat} (h : CallReached r Block N kp ke b tb off H0 X Y x σ program bl m c tp z) : c ≤ z := by
+theorem CallReached.le [ProverAsm.Model.End.Repr.CallShape] {z : Nat} (h : CallReached r Block N kp ke b tb off H0 X Y x σ program bl m c tp z) : c ≤ z := by
   cases h with
   | built at23 at69 _ order => exact at23.order.trans (at69.order.trans order)
   | large at23 _ _ order => exact at23.order.trans (order.1.trans (order.2.1.trans (order.2.2.1.trans (order.2.2.2.1.trans order.2.2.2.2))))
   | unwritten at23 _ _ order => exact at23.order.trans (order.1.trans (order.2.1.trans order.2.2))
   | fault order => exact order
 
-theorem CallReached.mono {z : Nat} (hX : ∀ s f, X s f → X' s f) (hY : ∀ z σB pi hold a M, Y z σB pi hold a M → Y' z σB pi hold a M) (h : CallReached r Block N kp ke b tb off H0 X Y x σ program bl m c tp z) : CallReached r Block N kp ke b tb off H0 X' Y' x σ program bl m c tp z := by
+theorem CallReached.mono [ProverAsm.Model.End.Repr.CallShape] {z : Nat} (hX : ∀ s f, X s f → X' s f) (hY : ∀ z σB pi hold a M, Y z σB pi hold a M → Y' z σB pi hold a M) (h : CallReached r Block N kp ke b tb off H0 X Y x σ program bl m c tp z) : CallReached r Block N kp ke b tb off H0 X' Y' x σ program bl m c tp z := by
   cases h with
   | built at23 at69 fits order pc args own known ready => exact .built at23 at69 fits order pc args own known (hY _ _ _ _ _ _ ready)
   | large at23 at69 large order entry pc range own error ret after => exact .large at23 at69 large order entry pc range own error ret (hX _ _ after)
   | unwritten at23 reads fails order entry own error ret after => exact .unwritten at23 reads fails order entry own error ret (hX _ _ after)
   | fault order fails run allowed exact_ ret after => exact .fault order fails run allowed exact_ ret (hX _ _ after)
 
-theorem CallReached.result {z : Nat} (h : CallReached r Block N kp ke b tb off H0 X Y x σ program bl m c tp z) : ResultAt r Block N kp ke b tb off H0 x σ program bl m c tp z := h.mono (fun _ _ _ ↦ trivial) fun _ _ _ _ _ _ _ ↦ trivial
+theorem CallReached.result [ProverAsm.Model.End.Repr.CallShape] {z : Nat} (h : CallReached r Block N kp ke b tb off H0 X Y x σ program bl m c tp z) : ResultAt r Block N kp ke b tb off H0 x σ program bl m c tp z := h.mono (fun _ _ _ ↦ trivial) fun _ _ _ _ _ _ _ ↦ trivial
 
 omit [Host] in
 /-- A run does not both halt and fail. -/
@@ -225,17 +225,17 @@ theorem serial_not_fails {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.M
   · exact absurd h.frame (Nat.not_lt.2 h')
 
 /-- **A run that fails is published nowhere.** -/
-theorem not_published {e : ExecError} (h : RunFails x program e) (n : Nat) : NoneYet (PublishedBy r Block N kp b tb off x σ program bl m c) n := fun _ _ ⟨_, _, _, _, _, h'⟩ ↦ by
+theorem not_published [ProverAsm.Model.End.Repr.CallShape] {e : ExecError} (h : RunFails x program e) (n : Nat) : NoneYet (PublishedBy r Block N kp b tb off x σ program bl m c) n := fun _ _ ⟨_, _, _, _, _, h'⟩ ↦ by
   obtain ⟨_, h'⟩ := h'.serial
   exact serial_not_fails h' h
 
 /-- 69 after `prove_execution`'s entry at `q`, seen from 23 at `p`. -/
-theorem EntryAt69.run {p q d P : Nat} {y : WalkState GPow} {es : List Emit} {ebl kbl : List HeapBlock} {σL : RtState} {HL : BitVec 64 → Prop} (h : EntryAt69 r Block kp ke b tb off x σ program bl m q d y es P ebl kbl σL HL) (hpq : p ≤ q)
+theorem EntryAt69.run [ProverAsm.Model.End.Repr.CallShape] {p q d P : Nat} {y : WalkState GPow} {es : List Emit} {ebl kbl : List HeapBlock} {σL : RtState} {HL : BitVec 64 → Prop} (h : EntryAt69 r Block kp ke b tb off x σ program bl m q d y es P ebl kbl σL HL) (hpq : p ≤ q)
     (o : Own r (OnTo69 kp ke) (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) p q) : RunAt69 r Block kp ke b tb off x σ program bl m p d y es P ebl kbl σL HL :=
   ⟨hpq.trans h.order, h.read, h.halts, h.pc, h.at_, o.trans h.own⟩
 
 /-- **An end after `prove_execution`'s entry at `q` is a result of the call at `c`**, with 23 at `p`. -/
-theorem PlainEnd.reached {p q e P : Nat} {y : WalkState GPow} {es : List Emit} {ebl kbl : List HeapBlock} (h : PlainEnd r Block kp ke b tb off H0 x σ program bl m tp y es P ebl kbl q e) (at23 : RunAt23 r Block N kp b tb off x σ program bl m c p y es P ebl kbl) (hpq : p ≤ q)
+theorem PlainEnd.reached [ProverAsm.Model.End.Repr.CallShape] {p q e P : Nat} {y : WalkState GPow} {es : List Emit} {ebl kbl : List HeapBlock} (h : PlainEnd r Block kp ke b tb off H0 x σ program bl m tp y es P ebl kbl q e) (at23 : RunAt23 r Block N kp b tb off x σ program bl m c p y es P ebl kbl) (hpq : p ≤ q)
     (o : Own r (OnTo69 kp ke) (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) p q) : ResultAt r Block N kp ke b tb off H0 x σ program bl m c tp e := by
   cases h with
   | built at69 fits order pc args own known ready => exact .built at23 (at69.run hpq o) fits order pc args own known ready
@@ -248,11 +248,11 @@ private theorem listed {n : Nat} (hs : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩
     h.imp (fun ⟨S, h1, h2, σ, h⟩ ↦ ⟨S, h1, h2, σ, h.1.on, h.2⟩) fun ⟨S, h1, h2, σ, T, h⟩ ↦ ⟨S, h1, h2, σ, T, h.1.on, h.2⟩
 
 /-- **`execute_once`'s contract in this call for a run that halts**, with the ends `Et`, `Ep` of the setups, asked where the pool is not set up. -/
-theorem once_run (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hl : ListPlaced) (hm : MorePlaced) (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+theorem once_run [ProverAsm.Model.End.Repr.CallShape] (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hl : ListPlaced) (hm : MorePlaced) (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program)
     (hst : PublishStart b.rt tb off b.S x program bl x.rho σ H0 m) (hld : ExecLoaded (fun q ↦ callMine b.S m q ∨ HeldMem σ H0 q) σ m tb off) (hN : PoolUninit m.dmem → SetupsEnd Et Ep b.rt tb off)
     {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} (hser : SerialRun x program m1 y es) :
-    ExecuteOnceSharedIn (fun st ↦ ListedStop Et Ep b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (oneRun (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩)
+    ExecuteOnceSharedIn (fun st ↦ ListedStop Et Ep b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (oneRun (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩)
       (pagedReprOf Block PagesOf) b.rt (S + segRunFrame + frameSize) x (fun q ↦ callMine b.S m q ∨ HeldMem σ H0 q) σ m := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨⟨_, hpl⟩, ⟨_, hps⟩, ⟨_, hkm⟩, hvar, hget⟩ := execFns_of_listPlaced hl hm
@@ -264,18 +264,18 @@ theorem once_run (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hl : Li
       · exact Bool.noConfusion (h.1.symm.trans hf))
 
 /-- **The same for a run that fails.** -/
-theorem once_fault (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hl : ListPlaced) (hm : MorePlaced) (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+theorem once_fault [ProverAsm.Model.End.Repr.CallShape] (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hl : ListPlaced) (hm : MorePlaced) (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (made : ProverX64V3Clmul.Shim.StartProgram x program)
     (hst : PublishStart b.rt tb off b.S x program bl x.rho σ H0 m) (hld : ExecLoaded (fun q ↦ callMine b.S m q ∨ HeldMem σ H0 q) σ m tb off) (hN : PoolUninit m.dmem → SetupsEnd Ef Ep b.rt tb off)
     {e : ExecError} (hrun : RunFails x program e) :
-    ExecuteOnceSharedIn (fun st ↦ ListedStop Ef Ep b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (faultRun e)
+    ExecuteOnceSharedIn (fun st ↦ ListedStop Ef Ep b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (faultRun e)
       (faultRepr Block) b.rt (S + segRunFrame + frameSize) x (fun q ↦ callMine b.S m q ∨ HeldMem σ H0 q) σ m := by
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
   obtain ⟨⟨_, hpl⟩, ⟨_, hps⟩, ⟨_, hkm⟩, hvar, hget⟩ := execFns_of_listPlaced hl hm
   exact once_tied_fault_ends (Block := Block) hpl hps hkm c1 c2 c3 hst hld made hv hrun B.contracts B.df (envLookup_once hvar hget hge hst B.contracts h1 h3) h1 h2 h3 hf ⟨b.m0, Host.addrOf b.k⟩ hN
 
 /-- **Such an end has 69 before it**, or the run read a cell that is never written. -/
-theorem PlainEnd.goesTo69 {p q e P : Nat} {y : WalkState GPow} {es : List Emit} {ebl kbl : List HeapBlock} (h : PlainEnd r Block kp ke b tb off H0 x σ program bl m tp y es P ebl kbl q e) (hpq : p ≤ q)
+theorem PlainEnd.goesTo69 [ProverAsm.Model.End.Repr.CallShape] {p q e P : Nat} {y : WalkState GPow} {es : List Emit} {ebl kbl : List HeapBlock} (h : PlainEnd r Block kp ke b tb off H0 x σ program bl m tp y es P ebl kbl q e) (hpq : p ≤ q)
     (o : Own r (OnTo69 kp ke) (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) p q) : GoesTo69 r Block kp ke b tb off x σ program bl m p y es P ebl kbl := fun hu ↦ by
   cases h with
   | built at69 _ _ _ _ _ _ _ => exact ⟨_, _, _, at69.run hpq o⟩
@@ -283,18 +283,18 @@ theorem PlainEnd.goesTo69 {p q e P : Nat} {y : WalkState GPow} {es : List Emit} 
   | unwritten reads _ _ _ _ _ _ => exact absurd hu reads.1
 
 /-- **`call_endsTo69` for an entry that may have `TOPOLOGY` set** (`hT`), from the contract of `execute_once` for such calls. For `tp = true` this is a premise on the state at the entry; no caller is shown to meet it. -/
-theorem call_endsTo69_from {tp : Bool} (hNp : ∀ {e : Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
+theorem call_endsTo69_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hNp : ∀ {e : Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks.
-    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call of `cpu::prove` at the place `c`, on the way from the entry `b`.
     (hr : Trace r) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n)) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProverX64V3Clmul.Shim.ProgramApart bl m) (htab : TablesBuilt m.dmem) (hT : tp = true → ∃ T, TopologyAt T m.dmem) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
     -- `execute_once`'s contract in this call, for a run that halts and for one that fails.
     (once : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es →
-      ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ((publishVocab tb off σ m m.dmem).topoIf tp) (shimRepr.only (· = program))
+      ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ((publishVocab tb off σ m m.dmem).topoIf tp) (ProverAsm.Model.End.Repr.callRepr.only (· = program))
         (oneRun (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) (pagedReprOf Block N) b.rt So x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m)
-    (onceF : ∀ {e : ExecError}, RunFails x program e → ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Ef r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program))
+    (onceF : ∀ {e : ExecError}, RunFails x program e → ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Ef r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program))
         (faultRun e) (faultRepr Block) b.rt So x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m)
     -- What the caller does after each error return at the place `f`.
     (next17 : ∀ {f : Nat} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es → y.1.unwrittenReads ≠ #[] → x.ReadsUnwritten →
@@ -402,7 +402,7 @@ theorem call_endsTo69_from {tp : Bool} (hNp : ∀ {e : Execution (EntryTypes Run
   · exact .faultStop h1 ⟨pc, ft, hx⟩ hrun h3 hcl (none (fun j hj hlt ↦ (h4 j hj hlt).1) h5)
 
 /-- **It gives `CallEnds`**: where a 23 is at or before the stop, whatever follows it, the case is `publishedStop`. -/
-theorem CallEndsTo69.ends (h : CallEndsTo69 r Block N Et Ep Ef Ly kp ke b tb off H0 X Y x σ program bl m c tp) : CallEnds r Block N Et Ep Ef Ly kp ke b tb off H0 X Y x σ program bl m c tp := by
+theorem CallEndsTo69.ends [ProverAsm.Model.End.Repr.CallShape] (h : CallEndsTo69 r Block N Et Ep Ef Ly kp ke b tb off H0 X Y x σ program bl m c tp) : CallEnds r Block N Et Ep Ef Ly kp ke b tb off H0 X Y x σ program bl m c tp := by
   cases h with
   | reached at_ clean cleanF => exact .reached at_ clean cleanF
   | layoutStop at23 at69 order stop first before => exact .layoutStop at23 at69 order stop first before
@@ -415,18 +415,18 @@ theorem CallEndsTo69.ends (h : CallEndsTo69 r Block N Et Ep Ef Ly kp ke b tb off
   | faultStop order fails run stop first before => exact .faultStop order fails run stop first before
 
 /-- **`call_ends` for an entry that may have `TOPOLOGY` set** (`hT`), from the contract of `execute_once` for such calls. For `tp = true` this is a premise on the state at the entry; no caller is shown to meet it. -/
-theorem call_ends_from {tp : Bool} (hNp : ∀ {e : Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
+theorem call_ends_from [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} (hNp : ∀ {e : Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks.
-    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call of `cpu::prove` at the place `c`, on the way from the entry `b`.
     (hr : Trace r) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n)) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProverX64V3Clmul.Shim.ProgramApart bl m) (htab : TablesBuilt m.dmem) (hT : tp = true → ∃ T, TopologyAt T m.dmem) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
     -- `execute_once`'s contract in this call, for a run that halts and for one that fails.
     (once : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es →
-      ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ((publishVocab tb off σ m m.dmem).topoIf tp) (shimRepr.only (· = program))
+      ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) ((publishVocab tb off σ m m.dmem).topoIf tp) (ProverAsm.Model.End.Repr.callRepr.only (· = program))
         (oneRun (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) (pagedReprOf Block N) b.rt So x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m)
-    (onceF : ∀ {e : ExecError}, RunFails x program e → ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Ef r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program))
+    (onceF : ∀ {e : ExecError}, RunFails x program e → ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Ef r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program))
         (faultRun e) (faultRepr Block) b.rt So x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m)
     -- What the caller does after each error return at the place `f`.
     (next17 : ∀ {f : Nat} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es → y.1.unwrittenReads ≠ #[] → x.ReadsUnwritten →
@@ -443,18 +443,18 @@ theorem call_ends_from {tp : Bool} (hNp : ∀ {e : Execution (EntryTypes RunTrac
   (call_endsTo69_from hNp hl hm hke hkp L E B hv hρ hr hs A hap htab hT hc once onceF next17 next18 nextF hrep start).ends
 
 /-- **What one given execution comes to from a call of `cpu::prove`**, for a valid input and a rate of 1 to 4. -/
-theorem call_ends (hNp : ∀ {e : Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
+theorem call_ends [ProverAsm.Model.End.Repr.CallShape] (hNp : ∀ {e : Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks.
-    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call of `cpu::prove` at the place `c`, on the way from the entry `b`.
     (hr : Trace r) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n)) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProverX64V3Clmul.Shim.ProgramApart bl m) (htab : TablesBuilt m.dmem) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
     -- `execute_once`'s contract in this call, for a run that halts and for one that fails.
     (once : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es →
-      ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program))
+      ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program))
         (oneRun (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) (pagedReprOf Block N) b.rt So x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m)
-    (onceF : ∀ {e : ExecError}, RunFails x program e → ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Ef r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program))
+    (onceF : ∀ {e : ExecError}, RunFails x program e → ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Ef r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program))
         (faultRun e) (faultRepr Block) b.rt So x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m)
     -- What the caller does after each error return at the place `f`.
     (next17 : ∀ {f : Nat} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es → y.1.unwrittenReads ≠ #[] → x.ReadsUnwritten →
@@ -471,18 +471,18 @@ theorem call_ends (hNp : ∀ {e : Execution (EntryTypes RunTrace Block)} {P : Na
   call_ends_from (tp := false) hNp hl hm hke hkp L E B hv hρ hr hs A hap htab nofun hc once onceF next17 next18 nextF hrep start
 
 /-- **What one given execution comes to from a call of `cpu::prove`**, for a valid input and a rate of 1 to 4. -/
-theorem call_endsTo69 (hNp : ∀ {e : Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
+theorem call_endsTo69 [ProverAsm.Model.End.Repr.CallShape] (hNp : ∀ {e : Execution (EntryTypes RunTrace Block)} {P : Nat}, N e P → e.mem.pages ≤ P)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks.
-    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call of `cpu::prove` at the place `c`, on the way from the entry `b`.
     (hr : Trace r) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n)) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hap : ProverX64V3Clmul.Shim.ProgramApart bl m) (htab : TablesBuilt m.dmem) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩)
     -- `execute_once`'s contract in this call, for a run that halts and for one that fails.
     (once : ∀ {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es →
-      ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program))
+      ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Et r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program))
         (oneRun (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩) (pagedReprOf Block N) b.rt So x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m)
-    (onceF : ∀ {e : ExecError}, RunFails x program e → ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Ef r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program))
+    (onceF : ∀ {e : ExecError}, RunFails x program e → ExecuteOnceSharedIn (fun st ↦ ListedStop (OrOff Ef r) (OrOff Ep r) b tb off st ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.callRepr.only (· = program))
         (faultRun e) (faultRepr Block) b.rt So x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m)
     -- What the caller does after each error return at the place `f`.
     (next17 : ∀ {f : Nat} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es → y.1.unwrittenReads ≠ #[] → x.ReadsUnwritten →
@@ -499,7 +499,7 @@ theorem call_endsTo69 (hNp : ∀ {e : Execution (EntryTypes RunTrace Block)} {P 
   call_endsTo69_from (tp := false) hNp hl hm hke hkp L E B hv hρ hr hs A hap htab nofun hc once onceF next17 next18 nextF hrep start
 
 /-- **For an input on which the statement's executor halts, the ends give `CallPublication`**: the published run with no listed stop before it, or the first listed stop. `hpow`: the tables of `g`'s powers at the call. -/
-theorem CallEnds.publication {ex : LeanVM.Semantics.Execution x.prog} {tp : Bool} (h : CallEnds r Block N Et Ep Ef Ly kp ke b tb off H0 X Y x σ program bl m c tp) (hpow : ProgramPowersAt σ m.dmem) (hx : x.execution = .ok ex) :
+theorem CallEnds.publication [ProverAsm.Model.End.Repr.CallShape] {ex : LeanVM.Semantics.Execution x.prog} {tp : Bool} (h : CallEnds r Block N Et Ep Ef Ly kp ke b tb off H0 X Y x σ program bl m c tp) (hpow : ProgramPowersAt σ m.dmem) (hx : x.execution = .ok ex) :
     CallPublication r Block N Et Ep Ly kp ke b tb off x σ program bl m c := by
   have stop : ∀ {n}, c ≤ n → ListedStop Et Ep b tb off (r n) → CallPublication r Block N Et Ep Ly kp ke b tb off x σ program bl m c := fun {n} hcn h ↦ by
     obtain ⟨k, h1, h2, h3, h4⟩ := first_place (A := fun k ↦ ∃ p d, PublishedAt r Block N Ly kp ke b tb off x σ program bl m c p d k) (B := fun k ↦ ListedStop Et Ep b tb off (r k)) hcn (.inr h)

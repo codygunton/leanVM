@@ -45,7 +45,7 @@ def BuildKnown [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Na
   ∃ (ex : LeanVM.Semantics.Execution x.prog) (Rp : ReplayFacts x.prog x.input ex), x.execution = .ok ex ∧ Handoff.Entry b.rt (execStack b + 8) σB tb off x pi ex.memory Rp.steps hold a m ∧ BuildRest (execStack b + 8) σB tb off a m ∧ ProgramPowersAt σB m.dmem
 
 /-- **69 of `prove_execution` at the place `d`**, after its entry at `q`, with the run `y`, `es` in the blocks `ebl`, `kbl`; each read of it was written, and the statement's executor halts. `σL`, `HL`: the runtime and the shared memory there. -/
-structure EntryAt69 [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program)
+structure EntryAt69 [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (m : MachineData) (q d : Nat) (y : WalkState GPow) (es : List Emit) (P : Nat) (ebl kbl : List HeapBlock) (σL : RtState) (HL : BitVec 64 → Prop) : Prop where
   order : q ≤ d
   read : y.1.unwrittenReads = #[]
@@ -56,7 +56,7 @@ structure EntryAt69 [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Na
 
 /-- **An end of `r` after `prove_execution`'s entry at the place `q`**, at the last place. The cases are at the top of the file. `X s f`: what the caller adds after `cpu::prove`'s return at `f` with status `s`. `Y z σB pi hold a M`: what is known at the build's start at `z`, with the same arguments `a` as in `args` and `known`.
 `tp`: with `true`, a return leaves `TOPOLOGY` set. -/
-inductive EndFrom [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (H0 : BitVec 64 → Prop) (X : Nat → Nat → Prop)
+inductive EndFrom [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (H0 : BitVec 64 → Prop) (X : Nat → Nat → Prop)
     (Y : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (tp : Bool)
     (y : WalkState GPow) (es : List Emit) (P : Nat) (ebl kbl : List HeapBlock) (q : Nat) : Nat → Prop
   /-- **The build's start**, and the stack fits. -/
@@ -74,7 +74,7 @@ inductive EndFrom [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat)
       (ret : CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tp) b.rt b.S σ H0 x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m (r f)) (after : X 17 f) : EndFrom r Block kp ke b tb off H0 X Y x σ program bl m tp y es P ebl kbl q f
 
 /-- **`EndFrom` with nothing of what the caller adds.** -/
-abbrev PlainEnd [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (tp : Bool)
+abbrev PlainEnd [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (tp : Bool)
     (y : WalkState GPow) (es : List Emit) (P : Nat) (ebl kbl : List HeapBlock) (q e : Nat) : Prop :=
   EndFrom r Block kp ke b tb off H0 (fun _ _ ↦ True) (fun _ _ _ _ _ _ ↦ True) x σ program bl m tp y es P ebl kbl q e
 
@@ -87,7 +87,7 @@ variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : 
   {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {m : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {tp : Bool}
 
 /-- An end with `TOPOLOGY` set is an end. -/
-theorem EndFrom.plain {e : Nat} (h : EndFrom r Block kp ke b tb off H0 X Y x σ program bl m tp y es P ebl kbl q e) : EndFrom r Block kp ke b tb off H0 X Y x σ program bl m false y es P ebl kbl q e := by
+theorem EndFrom.plain [ProverAsm.Model.End.Repr.CallShape] {e : Nat} (h : EndFrom r Block kp ke b tb off H0 X Y x σ program bl m tp y es P ebl kbl q e) : EndFrom r Block kp ke b tb off H0 X Y x σ program bl m false y es P ebl kbl q e := by
   have low : ∀ {f}, CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tp) b.rt b.S σ H0 x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m (r f) →
       CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ H0 x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m (r f) := fun ⟨h1, h2, h3, h4⟩ ↦ ⟨h1, h2, h3.weaken fun h ↦ ExecVocab.topoIf_base h, h4⟩
   cases h with
@@ -96,7 +96,7 @@ theorem EndFrom.plain {e : Nat} (h : EndFrom r Block kp ke b tb off H0 X Y x σ 
   | unwritten reads fails order entry error ret after => exact .unwritten reads fails order entry error (low ret) after
 
 /-- An end is at or after the entry. -/
-theorem EndFrom.le {e : Nat} (h : EndFrom r Block kp ke b tb off H0 X Y x σ program bl m tp y es P ebl kbl q e) : q ≤ e := by
+theorem EndFrom.le [ProverAsm.Model.End.Repr.CallShape] {e : Nat} (h : EndFrom r Block kp ke b tb off H0 X Y x σ program bl m tp y es P ebl kbl q e) : q ≤ e := by
   cases h with
   | built at69 _ order => exact at69.order.trans order
   | large at69 _ order => exact at69.order.trans (order.1.trans (order.2.1.trans order.2.2))
@@ -108,7 +108,7 @@ theorem layoutStop_abort {d z : Nat} (h : LayoutStop r b.rt (execStack b) ke (r 
   h.2.1
 
 /-- **An end, with what the caller adds.** -/
-theorem PlainEnd.fill {e : Nat} (h : PlainEnd r Block kp ke b tb off H0 x σ program bl m tp y es P ebl kbl q e)
+theorem PlainEnd.fill [ProverAsm.Model.End.Repr.CallShape] {e : Nat} (h : PlainEnd r Block kp ke b tb off H0 x σ program bl m tp y es P ebl kbl q e)
     (next17 : ∀ {f : Nat}, y.1.unwrittenReads ≠ #[] → x.ReadsUnwritten → CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tp) b.rt b.S σ H0 x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m (r f) → X 17 f)
     (next18 : ∀ {f : Nat} {ex : LeanVM.Semantics.Execution x.prog}, y.1.unwrittenReads = #[] → x.execution = .ok ex → StackTooLarge Block program y es →
       CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tp) b.rt b.S σ H0 x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m (r f) → X 18 f)
@@ -125,11 +125,11 @@ theorem PlainEnd.fill {e : Nat} (h : PlainEnd r Block kp ke b tb off H0 x σ pro
   | unwritten reads fails order entry error ret _ => exact .unwritten reads fails order entry error ret (next17 reads.1 reads.2 ret)
 
 /-- **From `prove_execution`'s entry at the place `q` of the execution `r`**, with the run `y`, `es` in the blocks `ebl`, `kbl`: an end, or a failed allocation in the call of `layout_of`. -/
-theorem end_from_entry {mx : MachineData} {σ1 : RtState} {H1 : BitVec 64 → Prop} (hPp : (serialExec (Block := Block) program y es).mem.pages ≤ P)
+theorem end_from_entry [ProverAsm.Model.End.Repr.CallShape] {mx : MachineData} {σ1 : RtState} {H1 : BitVec 64 → Prop} (hPp : (serialExec (Block := Block) program y es).mem.pages ≤ P)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks.
-    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution; the call of `cpu::prove` was at `m`.
     (hr : Trace r) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (htab : TablesBuilt m.dmem) (hser : SerialRun x program m1 y es)
     -- The state at the entry.

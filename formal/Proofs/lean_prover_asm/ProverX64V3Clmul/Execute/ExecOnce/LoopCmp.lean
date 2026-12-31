@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverX64V3Clmul.Execute.ExecOnce.LoopClr
 import ProverAsm.Heavy
 
@@ -48,7 +49,7 @@ theorem held_scratch (he : Entry c) {σ' : RtState} {d : MachineData} (hrt : c.f
     exact (he.ok.clean_of_area hb).2.2 i hi (he.ok.scratch_out hd h)
 
 /-- **`bcmp`'s call and return** on two strings of one length: the result in ghost `z`. -/
-theorem bcmp_ret (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpec c.S) (hdk : DfKept) {A B : Cut2}
+theorem bcmp_ret (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpecDf c.S) {A B : Cut2}
     {mA : List (Nat × Nat)} (hrsA : A.rs = rs2 ++ mA) (hrsB : B.rs = rs2 ++ mA) (hlb : A.labels = labels2)
     (hdA : A.dirty = lim0) (hdB : B.dirty = lim0) (hbA : A.bounds = frameAl) (hbB : B.bounds = frameAl) {z q : Nat}
     (hz : 53 ≤ z) (hz' : z ≠ 156) (hq : 12 + mA.length ≤ q) {S : SState}
@@ -103,7 +104,7 @@ theorem bcmp_ret (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpec c.S) (hdk : Df
     rw [List.find?_cons_of_neg (by simpa using Ne.symm hj)]
     rfl
   refine (At2.call (B := B) (P' := fun g' d ↦ PAft c g0 bl M g' d ∧ ((g' z).setWidth 32 = 0 ↔ s1 = s2))
-    (H' := fun g a ↦ heap c g a ∨ D a) hA hm hpc (spec_df hdk hbcmp) hPc rfl
+    (H' := fun g a ↦ heap c g a ∨ D a) hA hm hpc hbcmp.keeps ⟨hPc, hL.df⟩ rfl
     (σ := []) (res := [(.rax, z)]) (resM := []) (p := q) (lim := lim0) (clim := []) (cp := [])
     (Rc := scratch st1.data c.S) hok fun st2 ⟨⟨hiff, hso, hsaved⟩, hdf2⟩ ↦ ?_).mono fun st2 h ↦
       ⟨_, hgo st2.data, h.p.2, { h with p := h.p.1 }⟩
@@ -136,7 +137,7 @@ variable {X : Region} {o : Nat} {e p ctrl : BitVec 64} {s : String} {v n m b : N
 
 /-- **543's call**: the bucket's key, as long as the name, compared with it, to 551: ghost 129's low half is zero
 exactly when it is the name. -/
-theorem c543_call (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpec c.S) (hdk : DfKept) (H : NmH c bl M X o e p s)
+theorem c543_call (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpecDf c.S) (H : NmH c bl M X o e p s)
     (hT : TabIn bl M ctrl t tm) (hE : TabEnt M ctrl t) (hL : Left t s n m) (hG : BktG g1 e p s v ctrl t n m b g)
     (hA : AtD k c D c543 (PAft c g0 bl M) g st) {st1 : MachineState}
     (hm : Match (c543.envAt k g st.data) wk543.S3 st1.data)
@@ -202,7 +203,7 @@ theorem c543_call (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpec c.S) (hdk : D
     have h' : BinOp.apply .add .W64 (g 62) (BinOp.apply .mul .W64 (g 127) (BitVec.ofNat 64 8)) = g 128 + 24#64 :=
       h.trans (congrArg (· + BitVec.ofInt 64 24) b13)
     simpa only [BinOp.apply, low_W64, ext_W64] using h'
-  refine bcmp_ret he hl hbcmp hdk (A := c543) (B := c551) (mA := [(124, 16), (128, 24)]) rfl rfl rfl rfl rfl rfl rfl
+  refine bcmp_ret he hl hbcmp (A := c543) (B := c551) (mA := [(124, 16), (128, 24)]) rfl rfl rfl rfl rfl rfl rfl
     (z := 129) (q := 14) (by decide) (by decide) (by decide) hok (fun g' d hg a ha ↦ ?_) (fun r b2 n2 h12 hr ↦ ?_) hM hA
     hP r0 hm hpc hdi hsi hdx hlen hqw hwp (hq _ hmem1).2.2.2 (H.ref _ hmem1).2.2
   · have a1' : g' 62 + g' 126 = g' 124 := by

@@ -146,7 +146,7 @@ theorem seed_heap [CallShape] {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : Ma
     (hke : Placed ExecuteMem.code ke) (hcode : OnceCode)
     (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0) (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hb : TablesBuilt m0.dmem) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hmf : program.decoded.mainFrame < maxCells)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : PlanJob.StartStops AllocAbort Stp (rt.withBudget Sl) tb off m0)
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
@@ -178,7 +178,7 @@ theorem seed_heap [CallShape] {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : Ma
   have e6 : onceCallRoom = 1584 := rfl
   obtain ⟨-, -, -, -, -, hbc, -, -, -, -, -, -, -, -, -, -, topo, pool, -⟩ := id hR.1
   have drain := hR.2.1 (Sc + SegRun.workerFrame) (by omega) h2
-  have lone := ProverX64V3Clmul.Execute.loneLib_of_contracts hRC hdk
+  have lone := ProverX64V3Clmul.Execute.loneLib_of_contracts hRC hdk.bcmp
   have hl := loaded.image
   have hroom : (rt.withBudget Sl).budget + onceCallRoom ≤ S + segRunFrame := by omega
   have roomS : Sl ≤ Sl ∧ Sl + 8 ≤ S + segRunFrame := by omega
@@ -199,9 +199,9 @@ theorem seed_heap [CallShape] {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : Ma
     rw [hwit]
     exact hv.2.2.2.2
   refine ⟨_, fun q hq ↦ entryWr_heap h hq, wb, hw, (seed_end_of hpl hke hks h hsp hv hl.once hl.loop hl.seg hlive hvec hwl hws hmf hnm hTa hset hcs hst
-    ⟨s1, s2, s3, s4, s5, roomS, roomS, topo, pool, roomD, by omega, drain, lone, once_claim hcode (by omega) hca⟩ hX
+    ⟨s1, s2, s3, s4, s5, roomS, roomS, topo, pool, ⟨hdk.withBudget.topology, hdk.withBudget.pool⟩, roomD, by omega, drain, lone, once_claim hcode (by omega) hca⟩ hX
     (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
-    (once_lib hcode lone hbc hdk hroom) hl.errno
+    (once_lib hcode lone hdk.bcmp hroom) hl.errno
     (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once callRepr_laws callRepr_name).1 h2 hs.image hl.fixed loaded.key)
     (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩)))).mono fun st a ↦ a.imp_right fun ⟨T, r, t, _, he⟩ ↦ ⟨T, r, t, he⟩⟩
 
@@ -233,7 +233,7 @@ theorem poolCall_entry {c : SegRun.Top.Ctx} {cell : BitVec 64} {off Sd : Nat} (h
 theorem call_tight [WalkMem.SitesLaw] {Sl Sw Sc k ks ke T : Nat} {G Z : BitVec 64 → Prop} {wb : List Region} {m m2 : MachineData} {σ r : RtState}
     {t : Option Hints.GPowHdr} {st : MachineState} {σ2 : RtState}
     (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) (loaded : ExecLoaded Z σ2 m2 tb off)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hG : ∀ q, G q → HeapByte Z σ2 m2 q)
     (hr : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st)
@@ -264,15 +264,15 @@ theorem call_tight [WalkMem.SitesLaw] {Sl Sw Sc k ks ke T : Nat} {G Z : BitVec 6
   have hS : Sl + 3344 ≤ S := by omega
   have hS' : Sl ≤ S := by omega
   have B : SegRun.Top.Serial.Lib (e0.withW W) := lib_of_entry hks hst (fun _ hq ↦ hq) hnw hC.here.noWrap.1 hal hR.1 hS'
-  have J := joinLib_of_contracts B hR hcode hx hdk hS
+  have J := joinLib_of_contracts B hR hcode hx hdk.bcmp hS
   have w : WalkMem.WalkMemSpecIn (e0.withW W).K (e0.withW W).rt (e0.withW W).S := WalkMem.walkMem_placed (fns := WalkMem.walkMemCode.map fun b ↦ ("", b)) hR hal' (by
       rw [List.map_map]
       exact fun b hb ↦ List.mem_map.2 ⟨b, hb, rfl⟩) (fun f hf ↦ by
       obtain ⟨b, hb, rfl⟩ := List.mem_map.1 hf
       exact hcode.walk b hb) hS
   have L : CallLib (e0.withW W) tb (tb + addrOf workerIdDtpoffLabel) off (Sc + SegRun.workerFrame) := .of_contracts J w hR hcode.merge (hcode.finish hx)
-    (hcode _ (by simp only [SegRun.Top.segRunCode, List.mem_append, List.mem_cons, true_or, or_true])) hdk (by show Sl + 1008 ≤ S + _; omega) (by omega) h2 (by omega) h3 ht hfit hro hrd
-  have F : LaunchLib (e0.withW W) off Sc := .of_contracts hR ht
+    (hcode _ (by simp only [SegRun.Top.segRunCode, List.mem_append, List.mem_cons, true_or, or_true])) hdk.bcmp (by show Sl + 1008 ≤ S + _; omega) (by omega) h2 (by omega) h3 ht hfit hro hrd
+  have F : LaunchLib (e0.withW W) off Sc := .of_contracts hR hdk.withBudget.pool ht
     (hcode _ (by simp only [SegRun.Top.segRunCode, List.mem_append, List.mem_cons, true_or, or_true])) loaded.tableAt J.counts.own (gpowNew_of_contracts hR hcode hS)
     (workerPlaced_of_codes hcode hx hal') h1 h2 h3 ⟨W, rfl⟩
   have hcold : (e0.withW W).E.writes (e0.withW W).m0 (addrOf poolLabel) → PoolUninit m0.dmem := by
@@ -289,7 +289,7 @@ theorem call_cuts_tight [WalkMem.SitesLaw] {Stop : MachineState → Prop} {Sl Sw
     {t : Option Hints.GPowHdr} {st : MachineState} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} {σ2 : RtState}
     (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) (loaded : ExecLoaded Z σ2 m2 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (j1 : ∀ st, JoinStop st → Stop st) (j2 : PoolUninit m0.dmem → SetupStops Stop (rt.withBudget Sl) tb off) (hG : ∀ q, G q → HeapByte Z σ2 m2 q)
     (hr : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st)
@@ -316,7 +316,7 @@ theorem call_cuts [WalkMem.SitesLaw] {Stop : MachineState → Prop} {Sl Sw Sc k 
     {t : Option Hints.GPowHdr} {st : MachineState} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} {σ2 : RtState}
     (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) (loaded : ExecLoaded Z σ2 m2 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
-    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (j1 : ∀ st, JoinStop st → Stop st) (j2 : PoolUninit m0.dmem → SetupStops Stop (rt.withBudget Sl) tb off) (hG : ∀ q, G q → HeapByte Z σ2 m2 q)
     (hr : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st)
@@ -339,7 +339,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R : BitVec 64 → P
 setup, with no pool at Prove's entry. The premises are those of `prove_to_segcuts_ends`. -/
 theorem past_of_own {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off) (hl : ListPlaced) (hm : MorePlaced)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (I : LegalCall b x R tb cell off M t) (hv : ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock}
     {σ0 : RtState} {m0 m : MachineData} {seg : Bool} (A : OwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x program bl0 σ0 m0 bl seg m)
@@ -382,30 +382,32 @@ theorem past_of_own {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt t
     · exact .inl (.inl h)
     · exact .inr (.inr ⟨rfl, c, hc, hr2, .inr ⟨s, t1, yp, p, n, hb, h.1⟩⟩)
 
-/-- **`prove_to_segcuts`, where the two setups end in `Et` and `Ep` only** (`hN`). -/
-theorem prove_to_segcuts_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off)
+/-- **`prove_to_segcuts_ends`, with one more end `E'`**: a state in `E'`, which the premise allows as a stop of `start`. Before it the run did not come to
+`AtOwnOnce`. -/
+theorem prove_to_segcuts_ends_or {E' : MachineState → Prop} {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off)
     -- The placed code.
     (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The contract of `start`.
-    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
+    (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
-  have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ (Sp := AllocAbort) hstart
+    Eventually (step1 Host.exe) (fun st ↦ SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ := by
+  have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ (Sp := fun st ↦ AllocAbort st ∨ E' st) hstart
   obtain rfl := I.cellEq
   refine (eventually_runsBy (R := AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) (fun _ h ↦ .inl h) run).bind fun st ⟨h, hr⟩ ↦ ?_
   rcases h with ⟨hpc, program, bl0, σ0, m0, bl, seg, A⟩ | h | h
   rotate_left
-  · exact .done _ (.final h hr)
-  · exact .done _ (.startup h hr)
+  · exact .done _ (.inl (.final h hr))
+  · exact .done _ (h.elim (fun h ↦ .inl (.startup h hr)) fun h ↦ .inr ⟨h, hr⟩)
+  suffices h : Eventually (step1 Host.exe) (SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) st from h.mono fun _ ↦ .inl
   obtain ⟨m, pc⟩ := st
   obtain rfl : pc = Kraken.label! executeOnceLabel := hpc
   have hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! executeOnceLabel⟩ := hr.mono fun _ h ↦ h.elim
@@ -422,6 +424,26 @@ theorem prove_to_segcuts_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et
     rw [hc.rt]
     exact setupStops_ends hN (fun _ h _ ↦ .inl (.inl h.1)) fun _ h ↦ .inr h
 
+/-- **`prove_to_segcuts`, where the two setups end in `Et` and `Ep` only** (`hN`). -/
+theorem prove_to_segcuts_ends {Et Ep : MachineState → Prop} (hN : SetupsEnd Et Ep b.rt tb off)
+    -- The placed code.
+    (hl : ListPlaced) (hm : MorePlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hcd : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
+    (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke)
+    -- The linked file, and the executor's read-only objects at the entry.
+    (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    -- The state at the call, with the input. `hMx`: the memory of an earlier call.
+    (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- The contract of `start`.
+    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
+    -- The statement's executor halts.
+    (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    Eventually (step1 Host.exe) (SegCutEndOf Et Ep C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+  (prove_to_segcuts_ends_or (E' := fun _ ↦ False) (C₀ := C₀) hN hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex).mono
+    fun _ h ↦ h.resolve_right (·.1)
+
 /-- **`leanvm_prover_prove` from its entry to the first dispatch of `segments::run`, with its cuts**, or to one of the other ends of `SegCutEnd`. The premises are those of
 `prove_to_seed_own`. -/
 theorem prove_to_segcuts
@@ -431,7 +453,7 @@ theorem prove_to_segcuts
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
@@ -448,6 +470,7 @@ end
 #guard_axioms call_cuts
 #guard_axioms call_cuts_tight
 #guard_axioms past_of_own
+#guard_axioms prove_to_segcuts_ends_or
 #guard_axioms prove_to_segcuts_ends
 #guard_axioms prove_to_segcuts
 

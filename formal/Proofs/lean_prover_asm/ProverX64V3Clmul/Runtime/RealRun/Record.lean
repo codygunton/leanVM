@@ -9,7 +9,7 @@ public import Bridge.ProverAsm.StatementX64.FunctionsMore
 /-!
 # A record of the pinned prover's run: its stops as Kraken's states, its layout as the host
 
-The record's format is `scripts/realrun/FORMAT.md` (lane B's recorder). Here, its contents as Lean values, without the JSON
+The record's format is `scripts/realrun/FORMAT.md`. Here, its contents as Lean values, without the JSON
 (`Load.lean` reads them):
 
 - `Thread`, `Stop`, `Image`, `Rec`.

@@ -82,7 +82,7 @@ theorem executor_at_program_on (shape : CallShape) {Et Ep : MachineState → Pro
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     @ExecutorPlaced shape _ Et Ep Block r (progCtx kp rt T σ m) tb off (rt.budget + 5896) kp H x ex hex program bl := by
   let := shape
-  obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hT hSw
+  obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hT hSw
   obtain ⟨⟨cd, hcd⟩, ⟨kw, hkw⟩, ⟨k, hpl⟩, ⟨ks, hks⟩, ⟨ke, hke⟩⟩ := places hl
   exact ⟨cd, kw, k, ks, ke, hcd, hkw, hpl, hks, hke, executor_at_program hfit hl hm hkp hcd hkw hpl hks hke L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hpre hin hLw hv hρ hr h0 hN hex _ (replayParts_of_execute hex _)⟩
 
@@ -105,7 +105,7 @@ theorem executor_at_caller
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     @ExecutorPlaced callerShape _ (TopoOwn r rt tb) (PoolOwn r rt tb off) Block r (progCtx kp rt T σ m) tb off (rt.budget + 5896) kp H x ex hex program bl := by
-  obtain ⟨_, B, -⟩ := proveLibrary_of_stacks hRC hdk hT hSw
+  obtain ⟨_, B, -⟩ := proveLibraryDf_of_stacks hRC (.of_contracts hdk hRC) hT hSw
   exact executor_at_program_on callerShape hfit hl hm hkp L E hRC hdk hge hT hSw I hP hsp hpre hin hLw hv hρ hr h0 (fun _ ↦ setupsEnd_run (b := progCtx kp rt T σ m) hr B) hex
 
 /-- **The same with the pool set up at the call**: a failed allocation is the only stop. -/

@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.RealRun.Check
+public import ProverX64V3Clmul.Runtime.RealRun.Fast
 public import Bridge.ProverAsm.Statement.Runtime
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 

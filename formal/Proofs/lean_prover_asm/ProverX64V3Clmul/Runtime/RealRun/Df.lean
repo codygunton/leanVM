@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.RealRun.Check
+public import ProverX64V3Clmul.Runtime.RealRun.Fast
 public import Elf.X64.Frame
 import Elf.X64.DfHost
 import all Elf.X64.Frame

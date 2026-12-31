@@ -75,7 +75,7 @@ theorem p05_fixed_at_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Pr
   obtain rfl := I.cellEq
   have hb := B.build
   have hS : execStack b = b.S - 3968 := rfl
-  refine ⟨fun _ ↦ Frozen.P05.p05_fixed, (p05_prove (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep).2.imp_left fun h ↦ h.start_mono fun z σ pi hold a M' h ↦ ⟨h, ?_⟩⟩
+  refine ⟨fun _ ↦ Frozen.P05.p05_fixed, (p05_prove (Block := Block) hf hl hm hp hke hkp L E hlk hxo B.toDf hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep).2.imp_left fun h ↦ h.start_mono fun z σ pi hold a M' h ↦ ⟨h, ?_⟩⟩
   obtain ⟨_, _, m, -, H, -⟩ := h.1
   have hz := H.build.start.state
   have hrun := ProverX64V3Clmul.DispKit.Trace.runs hr (Nat.zero_le z)

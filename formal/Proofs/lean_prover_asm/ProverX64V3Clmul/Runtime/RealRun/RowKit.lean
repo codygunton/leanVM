@@ -2,16 +2,20 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Kinds
 public import ProverX64V3Clmul.Runtime.RealRun.Code
+public import ProverX64V3Clmul.Runtime.RealRun.Fast
 
 /-!
 # Premises that many rows have
 
-- `codeAt sym stop`: the bytes of the pinned function `sym` in the memory at the stop are its code (`codeErr`). `Placed` alone holds on the record's host by construction, as the host is made of the
+- `codeAt sym stop`: the bytes of the pinned function `sym` in the memory at the stop are its code (`codeVerdict`). `Placed` alone holds on the record's host by construction, as the host is made of the
   pinned code: a row that has a `Placed` premise has this one too.
+- `gotRow`: the row of a call of a library function through its GOT slot, with the state at the call and the one at the function's entry.
 - `atStop`, `atHost`: a check at one stop, and one that also reads labels or the program.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
+
+open NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
 
@@ -30,15 +34,40 @@ def codeAt (sym id : String) : Premise :=
       match c.rcd.fns.find? (·.1.1 == sym) with
       | none => (.notChecked "not a pinned function of the image", "")
       | some fn =>
-        let tab : Std.HashMap Label Nat := c.rcd.labelTab.foldl (fun m (l, a) ↦ if m.contains l then m else m.insert l a) {}
-        match codeErr c.rcd s (fun l ↦ tab.get? l) fn with
-        | none => (.holds, "")
-        | some e => (.fails e, "") }
+        let tab := c.rcd.labelMap
+        (codeVerdict c.rcd s (fun l ↦ tab.get? l) fn, "") }
 
 /-- `∃ k, Placed code k` on the record's host. -/
 def placedPremise (name : String) (code : List Directive) : Premise :=
   { name, check := fun c ↦ c.onHost fun h ↦ letI : Host := h
       (verdictOf (placedB code) "the code is not placed", s!"k = {placeOf code}") }
+
+/-- **The row of a call of `l` through its GOT slot**: `code` is the function `sym` of the call, at its directive `d`; `pre e` has the premises on the state `a` at the entry `e` of `l`. -/
+def gotRow (id thm l sym : String) (code : List Directive) (d : Nat) (contract : String) (pre : String → List Premise) : Row :=
+  let call := s!"{sym}@{d}"; let entry := s!"{l}=<{call}"
+  { id, thm
+    stops := [{ id := call, sym := some sym, directive := some d }, { id := entry, sym := some l, after := some call, sameThread := true }]
+    premises := [
+      .notChecked contract "a contract of the C library over all states",
+      { name := s!"Host.prog[k]? = callq *{l}@GOTPCREL(%rip)", stops := [call]
+        check := fun c ↦ c.at call fun s ↦ c.onHost fun h ↦ letI : Host := h
+          match placeOf code with
+          | none => (.fails "the function is not in the program", "")
+          | some k => (verdictOf (instrAtB (k + d) (gotCall l) && pcB s (k + d)) s!"pc {s.pc}", s!"k = {k + d}") },
+      codeAt sym call,
+      { name := s!"SlotBound m \"{l}\"", stops := [call]
+        check := fun c ↦ c.at call fun s ↦ c.onHost fun h ↦ letI : Host := h
+          (verdictOf (slotBoundB s l) s!"the slot at {(gotAddr l).toNat} holds {wordVal s (gotAddr l) 8}, the function is at {(Kraken.label! l).toBitVec.toNat}", "") },
+      { name := "StackOk m 8", stops := [call], check := fun c ↦ c.at call fun s ↦ (verdictOf (stackB s 8) s!"rsp {s.reg .rsp}", "") },
+      { name := "a is the state that the call gives", stops := [call, entry]
+        check := fun c ↦ c.at call fun s ↦ c.at entry fun a ↦ c.onHost fun h ↦ letI : Host := h
+          match placeOf code with
+          | none => (.fails "the function is not in the program", "")
+          | some k => (verdictOf (pushedB s a (Kraken.label! l) (Host.addrOf (k + d + 1))) s!"pc {a.pc}, rsp {s.reg .rsp} and {a.reg .rsp}", "a: the recorded state at the entry") }] ++
+      pre entry }
+
+/-- The registers of a call's arguments. -/
+def argsText (a : Stop) : String := s!"rdi {a.reg .rdi} rsi {a.reg .rsi} rdx {a.reg .rdx} rsp {a.reg .rsp}"
 
 end
 

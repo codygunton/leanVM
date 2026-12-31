@@ -23,7 +23,7 @@ open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement (Input SliceAt)
 open ProverAsm.Statement.TranscriptTier (InRegions)
 open ProverAsm.Model.End (HeapBlock ProgramRepr elemsBlocks elemBlocks)
-open ProverAsm.Model.End.Repr (shimRepr)
+open ProverAsm.Model.End.Repr (CallShape callRepr shimRepr)
 open ProverX64V3Clmul.Shim (WitnessIn CpuProvePreGot)
 open ProverX64V3Clmul.Shim.CpuProve (AtWith)
 open ProverX64V3Clmul.Shim.ExecuteWith (AtFirstOnce)
@@ -32,7 +32,7 @@ open LeanVM.Parameters (E)
 public section
 
 /-- **The list of exactly the elements' own blocks serves too.** -/
-theorem owned_shrink {d : DataMem} {p : BitVec 64} {ws : List (String × List (List E))} {wb L : List HeapBlock} (hw : WitnessIn (owned L) d p.toNat ws wb) : WitnessIn (owned (elemsBlocks d p 0 ws.length)) d p.toNat ws wb := by
+theorem owned_shrink [CallShape] {d : DataMem} {p : BitVec 64} {ws : List (String × List (List E))} {wb L : List HeapBlock} (hw : WitnessIn (owned L) d p.toNat ws wb) : WitnessIn (owned (elemsBlocks d p 0 ws.length)) d p.toNat ws wb := by
   intro d' hd
   have h' := hw d' hd
   have hs : WitnessIn shimRepr d p.toNat ws wb := fun d' hd ↦ (slice_owned (hw d' hd)).1
@@ -51,15 +51,15 @@ section
 variable [Kraken.Labels] {rt : Runtime} {S ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {x : Input} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock}
 
 /-- **One representation for the whole call of `cpu::prove` at `m0`**, with a list `L` of blocks that the caller owns; `L` is empty if the caller is not known to own the elements' blocks. -/
-theorem caller_repr (hp : CpuProvePreGot shimRepr rt S σ0 x program bl ρ m0) (hi : InputsOff shimRepr H0 (fun _ ↦ False) S σ0 program bl m0) :
-    ∃ (PR : ProgramRepr) (L : List HeapBlock), (∀ {d p q bl}, PR.programAt d p q bl → shimRepr.programAt d p q bl) ∧ CpuProvePreGot PR rt S σ0 x program bl ρ m0 ∧ InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0 ∧
+theorem caller_repr [CallShape] (hp : CpuProvePreGot callRepr rt S σ0 x program bl ρ m0) (hi : InputsOff callRepr H0 (fun _ ↦ False) S σ0 program bl m0) :
+    ∃ (PR : ProgramRepr) (L : List HeapBlock), (∀ {d p q bl}, PR.programAt d p q bl → callRepr.programAt d p q bl) ∧ CpuProvePreGot PR rt S σ0 x program bl ρ m0 ∧ InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0 ∧
       (∀ b ∈ L, b ∈ σ0.live ∧ ¬ Meets H0 b) ∧
       ∀ {V : ExecVocab} {Z : BitVec 64 → Prop} {rt' : Runtime} {S' : Nat} {σ : RtState} {H : BitVec 64 → Prop} {bl' : List HeapBlock} {seg : Bool} {m : MachineData},
         ExecuteOncePre V Z σ0 m0 (PR.only (· = program)) rt' S' σ H x program bl' seg m →
-        ExecuteOncePre V Z σ0 m0 shimRepr rt' S' σ H x program bl' seg m ∧ ((∀ b ∈ L, b ∈ σ.live) → ∀ Lw, CallerOwn rt S σ0 H0 x program bl ρ m0 Lw → OwnElems σ H m program) := by
+        ExecuteOncePre V Z σ0 m0 callRepr rt' S' σ H x program bl' seg m ∧ ((∀ b ∈ L, b ∈ σ.live) → ∀ Lw, CallerOwn rt S σ0 H0 x program bl ρ m0 Lw → OwnElems σ H m program) := by
   by_cases h : ∃ Lw, CallerOwn rt S σ0 H0 x program bl ρ m0 Lw
   swap
-  · refine ⟨shimRepr, [], id, hp, hi, fun _ hb ↦ absurd hb List.not_mem_nil, fun h' ↦ ⟨{ h' with prog := (ProverAsm.Model.End.programAt_only.1 h'.prog).1, inputs := h'.inputs }, fun _ Lw O ↦ absurd ⟨Lw, O⟩ h⟩⟩
+  · refine ⟨callRepr, [], id, hp, hi, fun _ hb ↦ absurd hb List.not_mem_nil, fun h' ↦ ⟨{ h' with prog := (ProverAsm.Model.End.programAt_only.1 h'.prog).1, inputs := h'.inputs }, fun _ Lw O ↦ absurd ⟨Lw, O⟩ h⟩⟩
   obtain ⟨Lw, ⟨h1, h2, h3, h4, h5, h6, ⟨wb, hw, h7⟩, h8⟩, ⟨g1, wb', hw', g2⟩, hL⟩ := h
   refine ⟨owned (elemsBlocks m0.dmem (reg m0 .rdx) 0 program.decoded.witness.length), elemsBlocks m0.dmem (reg m0 .rdx) 0 program.decoded.witness.length, id, ⟨h1, h2, h3, h4, h5, owned_shrink hw m0.dmem fun _ _ _ _ ↦ rfl, ⟨wb, owned_shrink hw, h7⟩, h8⟩, ⟨g1, wb', owned_shrink hw', g2⟩, fun b hb ↦ ?_, fun h' ↦ ?_⟩
   · -- its first byte is in a block that holds the witness; both are live, so they are one

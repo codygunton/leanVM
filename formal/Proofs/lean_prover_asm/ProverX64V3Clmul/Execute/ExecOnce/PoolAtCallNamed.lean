@@ -66,14 +66,14 @@ theorem PublicationEnds.start_mono {N : Execution (EntryTypes RunTrace Block) �
 
 /-- **`pool_at_program`'s record with the setup's stop in the build in `Ep`.** -/
 theorem PoolAtCall.setup_program {So : Nat} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} {Ef : MachineState → Prop} {Ly : MachineData → Nat → Nat → Prop} {H0 : BitVec 64 → Prop} {X : Nat → Nat → Prop} {c : Nat} (hl : ListPlaced) (hm : MorePlaced)
-    (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hr : Trace r) (hN : SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off)
+    (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hr : Trace r) (hN : SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off)
     (h : PoolAtCall b.rt Sw tb cell off (CallEnds r Block N Et Ep Ef Ly kp ke b tb off H0 X (PoolStartAt r b ke tb off x) x σ program bl m c)) :
     PoolAtCall b.rt Sw tb cell off (CallEnds r Block N Et Ep Ef Ly kp ke b tb off H0 X (PoolSetupStartAt Ep r b ke tb off x) x σ program bl m c) :=
   h.mono (CallEnds.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (runCode hl hm hke) B hr fun _ ↦ hN)
 
 /-- **`pool_at_prove`'s record with the setup's stop in the build in `Ep`.** `Q`: `start`'s refusals. -/
 theorem PoolAtCall.setup_prove {So : Nat} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} {Ly : MachineData → Nat → Nat → Prop} {Q : Prop} (hl : ListPlaced) (hm : MorePlaced)
-    (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hr : Trace r) (hN : SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off)
+    (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hr : Trace r) (hN : SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off)
     (h : PoolAtCall b.rt Sw tb cell off (PublicationEnds r Block N Et Ep Ly kp ke b tb off R M t (PoolStartAt r b ke tb off x) x ∨ Q)) :
     PoolAtCall b.rt Sw tb cell off (PublicationEnds r Block N Et Ep Ly kp ke b tb off R M t (PoolSetupStartAt Ep r b ke tb off x) x ∨ Q) :=
   h.mono (Or.imp_left (PublicationEnds.start_mono fun _ _ _ _ _ _ ↦ PoolStartAt.setup (runCode hl hm hke) B hr fun _ ↦ hN))
@@ -86,7 +86,7 @@ theorem pool_at_prove_known {V : Hrk.Seen} {eno : BitVec 64} {Sp S0 k0 k1 kl St 
     -- The linked file, and the executor's read-only objects at the entry.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hrate : x.rho < 2 ^ 32)

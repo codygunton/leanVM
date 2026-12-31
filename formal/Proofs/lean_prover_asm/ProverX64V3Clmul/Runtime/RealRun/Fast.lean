@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Check
+public import ProverX64V3Clmul.Runtime.RealRun.Cache
 
 /-!
 # The host's labels and addresses, evaluated fast
@@ -36,22 +37,34 @@ def sizeTo (sz al : Nat → Nat) : List Directive → Nat → Nat → Nat → Na
 
 def addrOfFast [h : Host] (k : Nat) : Int64 := h.layout.start + .ofNat (sizeTo h.layout.instrSize h.layout.alignSize h.prog 0 k 0)
 
+/-- The table with the entry `v` for the label `d`, if `d` is a label and has none. -/
+def addLabel (t : Std.HashMap Label (Nat × Int64)) (d : Directive) (v : Nat × Int64) : Std.HashMap Label (Nat × Int64) :=
+  match d with
+  | .label l => if t.contains l then t else t.insert l v
+  | _ => t
+
 /-- **The first place of each label, and its address.** The list begins at the place `i`, `n` bytes after `start`. -/
 def walk (start : Int64) (sz al : Nat → Nat) : List Directive → Nat → Nat → Std.HashMap Label (Nat × Int64) → Std.HashMap Label (Nat × Int64)
   | [], _, _, t => t
   | d :: ds, i, n, t =>
-    walk start sz al ds (i + 1) (n + sizeD sz al i d) (match d with
-      | .label l => if t.contains l then t else t.insert l (i, start + .ofNat n)
-      | _ => t)
+    walk start sz al ds (i + 1) (n + sizeD sz al i d) (addLabel t d (i, start + .ofNat n))
 
-def labelTable (h : Host) : Std.HashMap Label (Nat × Int64) := walk h.layout.start h.layout.instrSize h.layout.alignSize h.prog 0 0 {}
+def makeTable (h : Host) : Std.HashMap Label (Nat × Int64) := walk h.layout.start h.layout.instrSize h.layout.alignSize h.prog 0 0 {}
 
-@[instance_reducible]
+initialize tableRef : IO.Ref (Option (Host × Std.HashMap Label (Nat × Int64))) ← IO.mkRef none
+
+unsafe def tableCached (h : Host) : Std.HashMap Label (Nat × Int64) := cached tableRef makeTable h
+
+/-- The table of the host; compiled code makes it once for a host. -/
+@[implemented_by tableCached] def labelTable (h : Host) : Std.HashMap Label (Nat × Int64) := makeTable h
+
+@[instance_reducible, noinline]
 def labelsOf (t : Std.HashMap Label (Nat × Int64)) : Kraken.Labels where
   label? l := (t.get? l).map (·.2)
 
-@[instance_reducible]
-def labelsFast [h : Host] : Kraken.Labels := let t := labelTable h; labelsOf t
+/-- The host's labels from its table. It is always put in place at the use: compiled on its own, it would be a function of the label that makes the table at each call. -/
+@[instance_reducible, inline]
+def labelsFast [h : Host] : Kraken.Labels := labelsOf (labelTable h)
 
 /-- `labelFirst` from the table. -/
 def firstFast (t : Std.HashMap Label (Nat × Int64)) (n : Nat) : Directive → Bool
@@ -60,7 +73,7 @@ def firstFast (t : Std.HashMap Label (Nat × Int64)) (n : Nat) : Directive → B
 
 /-- `Placed F k` from the table: the code is there, and each of its labels is the first of its name. -/
 def placedAtFast (h : Host) (t : Std.HashMap Label (Nat × Int64)) (F : List Directive) (k : Nat) : Bool :=
-  F.isPrefixOf (h.prog.drop k) && F.zipIdx.all fun (d, j) ↦ firstFast t (k + j) d
+  decide (F <+: h.prog.drop k) && F.zipIdx.all fun (d, j) ↦ firstFast t (k + j) d
 
 def placeFast (t : Std.HashMap Label (Nat × Int64)) (F : List Directive) : Option Nat :=
   match F.head? with
@@ -92,10 +105,12 @@ theorem sizeD_eq {i : Nat} {d : Directive} (hd : h.prog[i]? = some d) : sizeD h.
   rw [hd]
   cases d <;> rfl
 
+omit h in
 theorem getElem?_of_drop {l : List Directive} {i : Nat} {d : Directive} {ds : List Directive} (hs : l.drop i = d :: ds) : l[i]? = some d := by
   have := congrArg (·[0]?) hs
   simpa [List.getElem?_drop] using this
 
+omit h in
 theorem drop_succ_of {l : List Directive} {i : Nat} {d : Directive} {ds : List Directive} (hs : l.drop i = d :: ds) : l.drop (i + 1) = ds := by
   rw [← List.tail_drop, hs]; rfl
 
@@ -124,42 +139,44 @@ theorem addrOf_eq (k : Nat) : Host.addrOf k = addrOfFast k := by
   rw [sizeTo_eq h.prog 0 k 0 rfl (by simp [Kraken.Executable.sizeBefore]), Nat.zero_add]
   rfl
 
+omit h in
+theorem addLabel_get? (t : Std.HashMap Label (Nat × Int64)) (d : Directive) (v : Nat × Int64) (l : Label) :
+    (addLabel t d v).get? l = (t.get? l).or (if d.isLabel l = true then some v else none) := by
+  cases d with
+  | label l' =>
+    show (if t.contains l' = true then t else t.insert l' v).get? l = (t.get? l).or (if (l' == l) = true then some v else none)
+    by_cases he : l' = l
+    · subst he
+      simp only [beq_self_eq_true, ↓reduceIte, Std.HashMap.get?_eq_getElem?]
+      by_cases hc : l' ∈ t
+      · rw [ite_eq_left (Std.HashMap.mem_iff_contains.mp hc), Std.HashMap.getElem?_eq_some_getElem hc]; rfl
+      · rw [ite_eq_right (fun h' ↦ hc (Std.HashMap.mem_iff_contains.mpr h')), Std.HashMap.getElem?_insert_self, Std.HashMap.getElem?_eq_none hc]; rfl
+    · have hb : (l' == l) = false := beq_false_of_ne he
+      simp only [hb, Bool.false_eq_true, ↓reduceIte, Option.or_none, Std.HashMap.get?_eq_getElem?]
+      split
+      · rfl
+      · rw [Std.HashMap.getElem?_insert, hb]; rfl
+  | _ => simp [addLabel, Kraken.Directive.isLabel]
+
 theorem walk_get? (l : Label) : ∀ (ds : List Directive) (i n : Nat) (t : Std.HashMap Label (Nat × Int64)), h.prog.drop i = ds → n = Host.exe.sizeBefore i →
     (walk h.layout.start h.layout.instrSize h.layout.alignSize ds i n t).get? l =
       (t.get? l).or ((ds.findIdx? (·.isLabel l)).map fun j ↦ (i + j, Host.addrOf (i + j)))
   | [], i, n, t, _, _ => by simp [walk]
   | d :: ds, i, n, t, hs, hn => by
-    have ih := walk_get? l ds (i + 1) (n + sizeD h.layout.instrSize h.layout.alignSize i d)
-    have ih := fun t ↦ ih t (drop_succ_of hs) (by rw [sizeBefore_step (getElem?_of_drop hs), hn])
-    rw [walk, ih, List.findIdx?_cons]
     have ha : h.layout.start + .ofNat n = Host.addrOf i := by rw [hn]; rfl
     have hm : ∀ o : Option Nat, (o.map fun j ↦ j + 1).map (fun j ↦ (i + j, Host.addrOf (i + j))) =
         o.map fun j ↦ (i + 1 + j, Host.addrOf (i + 1 + j)) := by
       intro o; cases o with
       | none => rfl
       | some j => simp only [Option.map_some, show i + (j + 1) = i + 1 + j by omega]
-    by_cases hd : d.isLabel l = true
-    · obtain rfl := Kraken.Directive.isLabel_iff.mp hd
-      simp only [hd, ↓reduceIte, Option.map_some, Nat.add_zero, ha]
-      by_cases hc : t.contains l = true
-      · simp only [hc, ↓reduceIte]
-        obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (by simpa using hc : (t.get? l).isSome = true)
-        rw [hv]; rfl
-      · have hn : t.get? l = none := by simpa using hc
-        simp only [hc, Bool.false_eq_true, ↓reduceIte, hn]
-        simp
-    · simp only [hd, Bool.false_eq_true, ↓reduceIte, hm]
-      congr 1
-      split
-      · rename_i l' 
-        have hne : l' ≠ l := by rintro rfl; exact hd (by simp)
-        split
-        · rfl
-        · simp [Std.HashMap.getElem?_insert, hne]
-      · rfl
+    rw [walk, walk_get? l ds (i + 1) _ _ (drop_succ_of hs) (by rw [sizeBefore_step (getElem?_of_drop hs), hn]), addLabel_get?, List.findIdx?_cons, Option.or_assoc]
+    congr 1
+    cases d.isLabel l with
+    | true => simp only [↓reduceIte, Option.some_or, Option.map_some, Nat.add_zero, ha]
+    | false => simp only [Bool.false_eq_true, ↓reduceIte, Option.none_or]; exact (hm _).symm
 
 theorem labelTable_get? (l : Label) : (labelTable h).get? l = (h.prog.findIdx? (·.isLabel l)).map fun j ↦ (j, Host.addrOf j) := by
-  unfold labelTable
+  unfold labelTable makeTable
   rw [walk_get? l h.prog 0 0 {} rfl (by simp [Kraken.Executable.sizeBefore])]
   simp
 
@@ -195,36 +212,30 @@ theorem findIdx?_label (l : Label) : h.prog.findIdx? (· = .label l) = ((labelTa
 
 theorem placeFast_eq (F : List Directive) : placeOf F = placeFast (labelTable h) F := by
   unfold placeOf placeFast
-  split
-  · exact findIdx?_label _
-  · rfl
+  cases F.head? with
+  | none => rfl
+  | some d =>
+    cases d with
+    | label l => exact findIdx?_label l
+    | _ => rfl
 
 theorem placedAtFast_iff (F : List Directive) (k : Nat) : placedAtFast h (labelTable h) F k = true ↔ Placed F k := by
   unfold placedAtFast Placed
-  rw [Bool.and_eq_true, List.isPrefixOf_iff_prefix, List.all_eq_true]
+  rw [Bool.and_eq_true, decide_eq_true_iff, List.all_eq_true]
+  have one : ∀ j d, firstFast (labelTable h) (k + j) d = true ↔ labelFirst k j d := by
+    intro j d
+    cases d with
+    | label l => rw [labelFirst, findIdx?_label, firstFast, beq_iff_eq]
+    | _ => exact iff_of_true rfl trivial
   refine and_congr Iff.rfl ⟨fun ha j hj ↦ ?_, fun ha x hx ↦ ?_⟩
-  · have := ha (F[j], j) (by rw [List.mem_zipIdx_iff_getElem?]; exact List.getElem?_eq_getElem hj)
-    unfold labelFirst
-    split
-    · rename_i l he
-      simp only [he, firstFast, beq_iff_eq] at this
-      rw [findIdx?_label]; exact this
-    · trivial
-  · obtain ⟨d, j⟩ := x
-    rw [List.mem_zipIdx_iff_getElem?] at hx
-    obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.mp hx
-    have := ha j hj
-    show firstFast _ _ _ = true
-    unfold firstFast
-    split
-    · rename_i l he
-      dsimp only at he
-      rw [he, labelFirst, findIdx?_label] at this
-      simpa using this
-    · rfl
+  · exact (one j _).mp (ha (F[j], j) (by rw [List.mem_zipIdx_iff_getElem?]; exact List.getElem?_eq_getElem hj))
+  · rw [List.mem_zipIdx_iff_getElem?] at hx
+    obtain ⟨hj, he⟩ := List.getElem?_eq_some_iff.mp hx
+    exact (one x.2 x.1).mpr (he ▸ ha x.2 hj)
 
 theorem placedFast_eq (F : List Directive) : placedB F = placedFast F := by
-  unfold placedB placedFast
+  show (match placeOf F with | some k => decide (Placed F k) | none => false) =
+    (match placeFast (labelTable h) F with | some k => placedAtFast h (labelTable h) F k | none => false)
   rw [placeFast_eq]
   cases placeFast (labelTable h) F with
   | none => rfl

@@ -615,7 +615,7 @@ theorem RetainedCutsOf.packets {Ep : MachineState → Prop} {cut : MachineState}
 /-- `RetainedCut` from the build's end and the ready state there. -/
 private theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Option Nat} {T₀ T : Nat} {pool₀ wp₀ pool wp : BitVec 64}
     {sc₀ sc : Scratches} {w : ProverAsm.Model.Witness.Columns.StackWitness} {cut : MachineData} {stop : MachineState}
-    (K : RunCode k) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+    (K : RunCode k) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (hpow : ProgramPowersAt σ m.dmem)
     (W : WarmStartAt cold rt₀ S σ tb tlsOff x.prog img steps a T₀ pool₀ wp₀ sc₀ m) (hpc : stop.pc = Host.addrOf (k + 2656))
     (E : EndAt rt S σ σb T pool wp tb tlsOff sc a w (ProverAsm.Layout.X64.Build.stackQ cut) (fiatShamirIv (bytecodeWords x.prog))
@@ -656,7 +656,7 @@ private theorem retained_of_build {rt₀ : Runtime} {σb : RtState} {cold : Opti
   exact b2
 
 /-- The run where a pool is there at 118, or none is needed. -/
-private theorem retained_warm {Ep : MachineState → Prop} (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+private theorem retained_warm {Ep : MachineState → Prop} (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
     (W : WarmStart rt S σ tb tlsOff x.prog img steps a T pool wp sc m) (hT : T < 2 ^ 64)
     (hs : ScratchPre T sc ((rspOf m - BitVec.ofNat 64 S, S + 2888) :: (buildReads proveBuildLoc m ++ a.taken ++
@@ -717,7 +717,7 @@ private theorem retained_warm {Ep : MachineState → Prop} (K : RunCode k) (F : 
 /-- **The build's run and the trace's drop, with the memory that the process keeps**: `packets_run` for a start that does not set the pool up (`hu`), from the ready state at 118
 with the safe memory `M`. At 2656 and at 2658 the ready state holds `WarmMem` of the packet's pool, whose bytes were in `M`, or the runtime's, unmapped or in a live block
 at 118. -/
-theorem packets_retained {Ep : MachineState → Prop} (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+theorem packets_retained {Ep : MachineState → Prop} (K : RunCode k) (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
     (hS : MemSafe proveImageAll σ M) (hu : ¬ (PoolUninit m.dmem ∧ ∃ T, 2 ≤ T ∧ TopologyAt T m.dmem)) :
     Eventually (step1 Host.exe) (RetainedCutsOf Ep rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by

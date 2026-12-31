@@ -5,12 +5,12 @@ record: runs the program for each trace of traces.json (without a name: the thre
 check:  evaluates every row on each record; one line for each premise, tab-separated: row, trace, premise, `holds` | `FAILS` | `not checked` | `not reached`, reason or values, ghosts.
         It writes the lines to RECORDS/results.tsv too, and ends with the count of each row over the traces. Exit status 1 if a premise fails.
 test:   the tool's own test: known false premises must fail, and the true ones hold.
---rows A,B: these rows alone. RECORDS is ~/prover-fv/inputs/records, or $REALRUN_RECORDS; it has guests/ (guests/guests.sh) and elf/ (the linked test programs)."""
+--rows A,B: these rows alone (a row `test:…` is a known false premise, and is shown only if it is named). RECORDS is $REALRUN_RECORDS, or ~/.cache/leanvm-realrun; it has guests/ (guests/guests.sh) and elf/ (the linked test programs)."""
 import argparse, hashlib, json, os, subprocess, sys, tempfile
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H]; sys.dont_write_bytecode = True
 import change
 
-R = os.environ.get('REALRUN_RECORDS') or os.path.expanduser('~/prover-fv/inputs/records'); EXE = os.path.dirname(os.path.dirname(H)) + '/.lake/build/bin/realrun'
+R = os.environ.get('REALRUN_RECORDS') or os.path.expanduser('~/.cache/leanvm-realrun'); EXE = os.path.dirname(os.path.dirname(H)) + '/.lake/build/bin/realrun'
 T = json.load(open(H + '/traces.json')); STANDARD = [n for n, t in T.items() if not t['what'].startswith('special')]
 
 def lean(*a, ok=(0,)):
@@ -33,7 +33,7 @@ def record(names, rows):
 def lines(name, rows, where=None): return [l.split('\t') for l in lean('--check', where or f'{R}/{name}', *rows, ok=(0, 1)).splitlines()]
 
 def check(names, rows):
-    all_ = [l for n in names for l in lines(n, rows)]
+    all_ = [l for n in names for l in lines(n, rows) if rows or not l[0].startswith('test:')]
     with open(R + '/results.tsv', 'w') as f: f.writelines('\t'.join(l) + '\n' for l in all_)
     for l in all_: print('\t'.join(l))
     print()
@@ -55,7 +55,7 @@ def test():
             after = {l[2]: l for l in lines('', ['--rows', row], d + '/r')}
             for p in premises:
                 b, a = before.get((row, p)), after.get(p)
-                ok = b is not None and a is not None and a[3] == 'FAILS' and b[3] == ('holds' if held else 'FAILS'); bad += not ok
+                ok = b is not None and a is not None and a[3] == 'FAILS' and b[3] == {True: 'holds', False: 'FAILS', None: 'not checked'}[held]; bad += not ok
                 print(f'{"ok " if ok else "BAD"} {what}: {row}, {p}: {b and b[3]} before, {a and a[3]} after ({a and a[4]})')
     print('the tool refuses each false premise' if not bad else f'{bad} cases are wrong'); return bad > 0
 
