@@ -214,7 +214,7 @@ theorem prove_to_seed_own_ends_or {E' : MachineState → Prop} {Et Ep : MachineS
   have e3 : segRunFrame = 5136 := rfl
   have e4 : drainFrame = 128 := rfl
   have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
-  have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ (Sp := AllocAbort) fun m _ hm ↦ (hstart _ _ _ _ _ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.resolve_right id
+  have run := prove_to_own (C₀ := C₀) hl hm hp hcd L hlk hxo B I hMx hρ (Sp := fun st ↦ AllocAbort st ∨ E' st) hstart
   obtain rfl := I.cellEq
   have hlock : (envLockLabel, 12) ∈ proveImageAll.statics := by decide +kernel
   have hnw : NoWrap (addrOf envLockLabel) 12 := (I.image.imageLink L.path).link.noWrap _ (List.mem_append_right _ (List.mem_map.2 ⟨_, hlock, rfl⟩))

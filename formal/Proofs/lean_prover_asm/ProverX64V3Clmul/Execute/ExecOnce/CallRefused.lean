@@ -203,7 +203,7 @@ theorem prove_call_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : BitVec 6
       rcases h with h | ⟨q, hq, h⟩
       · exact ⟨l, hs, .inl h⟩
       · -- the list with the request and its return
-        have hm := hs.onPath.mem hq
+        have hm := hs.onPath.mem (List.mem_cons_of_mem _ hq)
         obtain ⟨l', h1, h2⟩ := (h.resolve_right fun hn ↦ hn hm.1).on hm.2
         exact ⟨l', h1, .inr ⟨q, h2⟩⟩
 
@@ -231,7 +231,7 @@ theorem prove_call_closed_refused {V : Hrk.Seen} {Q : Hrk.Retries b.rt} {eno : B
       rcases h with h | ⟨q, hq, h⟩
       · exact ⟨l, hs, .inl h⟩
       · -- the list with the request and its return
-        have hm := hs.onPath.mem hq
+        have hm := hs.onPath.mem (List.mem_cons_of_mem _ hq)
         obtain ⟨l', h1, h2⟩ := (h.resolve_right fun hn ↦ hn hm.1).on hm.2
         exact ⟨l', h1, .inr ⟨q, h2⟩⟩
 
