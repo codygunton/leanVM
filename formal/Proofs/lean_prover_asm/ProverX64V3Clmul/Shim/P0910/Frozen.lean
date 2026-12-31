@@ -457,6 +457,11 @@ entry reach. -/
 theorem buildStop_of {st : MachineState} (h : BuildStopOf AtStop rt k tb tlsOff m st) : BuildStop k m st :=
   h.imp_right fun ⟨h1, h2, _, _, hp⟩ ↦ let ⟨hs, m', r1, r2⟩ := PoolStopIn.run hp; ⟨h1, h2, hs, m', r1, r2⟩
 
+/-- The build's `ColdLibs` give `ColdLibsDf`: `POOL`'s setup returns with the flag clear, from `DfKept`. -/
+private theorem coldLibsDf_of {Sr Sd S2 Sm Si : Nat} (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff) :
+    ProverAsm.Contract.Prove.EntryImage.ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff :=
+  { B with df := ProverX64V3Clmul.DispKit.PoolInitIn.of_spec B.df B.pool }
+
 /-- **The frozen P.09 at one entry**, from the run after 118 and the clauses that the frozen text does not give (`P09Gaps`). -/
 theorem p09_frozen_at (_hk : Placed Prove.CpuProveExecution.code k) (_hcodes : CodePlaced windowCode)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (C : Calls rt S Sr Ss Sd Si tb tlsOff) (G : P09Gaps rt S Sr Sd Si k σ tb tlsOff a m) :
@@ -481,7 +486,7 @@ theorem p09_frozen_at (_hk : Placed Prove.CpuProveExecution.code k) (_hcodes : C
     tables := G.tables
     layout := G.layout
     threads := G.threads }
-  exact (packets_run G.code F B G.powers R).mono fun _ h ↦ h.elim (fun h ↦ .inr (buildStop_of h)) fun ⟨hpc, σw, hw, _⟩ ↦ .inl ⟨hpc, σw, hw⟩
+  exact (packets_run G.code F (coldLibsDf_of B) G.powers R).mono fun _ h ↦ h.elim (fun h ↦ .inr (buildStop_of h)) fun ⟨hpc, σw, hw, _⟩ ↦ .inl ⟨hpc, σw, hw⟩
 
 /-- **The frozen P.10 at one entry**, from the run after 118 and the clauses that the frozen text does not give (`P10Gaps`). -/
 theorem p10_frozen_at {drop : Nat} (_hk : Placed Prove.CpuProveExecution.code k) (_hcodes : CodePlaced (windowCode ++ finishCode))
@@ -505,7 +510,7 @@ theorem p10_frozen_at {drop : Nat} (_hk : Placed Prove.CpuProveExecution.code k)
     tables := G.tables
     layout := G.layout
     threads := G.threads }
-  exact packets_run G.code F B hpow R
+  exact packets_run G.code F (coldLibsDf_of B) hpow R
 
 end
 
