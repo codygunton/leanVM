@@ -67,13 +67,13 @@ theorem SetupsFrom.later {d' : DataMem} (h : SetupsFrom tp d Et Ep rt tb off) (h
 theorem PoolEnds.poolIn (h : PoolEnds Stp rt tb off) (hS : rt.budget ≤ S) (hdk : DfKept) (hp : PoolInitSpec rt S tb off) : PoolInitIn Stp rt S tb off := h.run hS hp (.of_spec hdk hp)
 
 /-- **`TOPOLOGY`'s setup in a process with no pool**, its stops in `Stp`. -/
-theorem TopoEnds.topoCold {I : Image} {line : BitVec 64 × Nat} (h : TopoEnds Stp rt tb) (hbS : rt.budget ≤ S) (hdk : DfKept) (hspec : TopologyInitSpec rt S tb)
+theorem TopoEnds.topoCold {I : Image} {line : BitVec 64 × Nat} (h : TopoEnds Stp rt tb) (hbS : rt.budget ≤ S) (hdk : Topo.TopologyInitDfIn AtStop rt S tb) (hspec : TopologyInitSpec rt S tb)
     (hl : ImageLink I tb) (hI : setupImage.Sub I) : TopoInitIn Stp rt S (ColdCall I rt S tb off line) (InStatics (topoStatics tb)) :=
   h.run hbS (fun σ m ⟨h1, _, _, _, _, hdf, hal, h, ht, hs⟩ ↦ by
     have hS : SetupStack I S σ tb line m := ⟨h1.1, fun q hq ↦ ⟨h1.2.2.2.1 q hq, hs q hq⟩, h1.2.2.2.2.2, hdf, hal⟩
     obtain ⟨-, p1, -, -, p2, -, p3, p4, p5, p6, p7, p8, p9, p10, p11, -, -⟩ := topologyPre_of_cold h hl hS hI (.inl ht)
     obtain rfl := p1
-    exact ⟨rfl, fun p hp ↦ (p2 p hp).2, p3, p4, p5, p6, p7, p8, p9, p10, p11⟩) hspec (topoInitIn_at hdk hspec hl hI)
+    exact ⟨rfl, fun p hp ↦ (p2 p hp).2, p3, p4, p5, p6, p7, p8, p9, p10, p11⟩) hspec (topoInitIn_of_df hdk hl hI)
 
 /-- **The setups' ends inside a run from `s0`**, or a state that no run from `s0` reaches. `h` also has that `POOL` was not set up at the start. -/
 theorem SetupsFrom.tied (hN : SetupsFrom tp d Et Ep rt tb off)
