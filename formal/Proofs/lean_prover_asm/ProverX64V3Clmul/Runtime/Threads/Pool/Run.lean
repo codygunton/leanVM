@@ -182,6 +182,26 @@ theorem poolInv_exit (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st'
 
 end
 
+/-! ## `drain`'s `F` for a worker -/
+
+/-- **The two words are apart from `drain`'s frame**: `F` of a worker's `drain` (the entry word and `exited`, which
+its join and exit write) meets `Hyp.fFr`. -/
+theorem words_not_frame {x : MachineData} (g : ProverAsm.Runtime.DrainWalk.Geo x) {q : BitVec 64}
+    (h : WordByte (reg x .rdi) q) : ¬ InRange (DrainWalk.frame x) 88 q := by
+  have ha := g.apart
+  have hp := g.pool
+  unfold Apart NoWrap poolBytes at *
+  unfold WordByte entryAt exitedAt InRange DrainWalk.frame at *
+  bv_omega
+
+/-- **The two words are apart from the counter**: `F` meets `Hyp.fCtr`. -/
+theorem words_not_ctr {x : MachineData} (g : ProverAsm.Runtime.DrainWalk.Geo x) {q : BitVec 64}
+    (h : WordByte (reg x .rdi) q) : ¬ InRange (DrainWalk.ctrAt x) 8 q := by
+  have hp := g.pool
+  unfold NoWrap poolBytes at hp
+  unfold WordByte entryAt exitedAt InRange DrainWalk.ctrAt poolCounter at *
+  bv_omega
+
 /-! ## Along a run -/
 
 section
