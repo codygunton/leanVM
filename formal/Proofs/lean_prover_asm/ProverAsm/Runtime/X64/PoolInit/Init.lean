@@ -1038,6 +1038,8 @@ theorem poolInit_then {k' : Nat} (hp : NativeRustcX64.Placed code k)
       fun st h' ↦ h'.elim (fun ⟨a, b, c⟩ ↦ hX st ⟨a, b, c.many h.1.noThread⟩) (.done _)) σ m h
   · exact poolInit_of_closure_then hp honce (fun σ c P m e h hX ↦ closure_many_then hp' hmal hpos htls hplt (hturn hT2) hT2 (e ▸ hE) h.1 (h.2 hT2) hX) σ m h
 
+end Run
+
 end
 
 #guard_axioms poolInit_or_at

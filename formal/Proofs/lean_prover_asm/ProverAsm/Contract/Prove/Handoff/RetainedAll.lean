@@ -155,7 +155,7 @@ theorem packets_retained_all [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {�
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
     (hS : MemSafe proveImageAll σ M) : Eventually (step1 Host.exe) (RetainedCuts rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ :=
-  packets_retained_all_ends (fun _ _ ↦ B.df.hole _) K F B hpow R hR hS
+  packets_retained_all_ends (fun _ _ ↦ (B.df.hole _).from) K F B hpow R hR hS
 
 end
 

@@ -415,7 +415,7 @@ theorem prove_execution_retained_blocks_on [CallShape] {Bs : HeapBlock → Prop}
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (RetainedWith Bs (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st :=
-  prove_execution_retained_blocks_ends_on (fun _ ↦ (B.df.up (Nat.le_add_right _ 8)).pool.hole _) K L E B hv hX A h hb
+  prove_execution_retained_blocks_ends_on (fun _ ↦ ((B.df.up (Nat.le_add_right _ 8)).pool.hole _).from) K L E B hv hX A h hb
 
 /-- **`prove_execution_retained_blocks_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_retained_blocks {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
@@ -476,7 +476,7 @@ theorem prove_execution_retained_on [CallShape] (K : RunCode cd) (L : BuildRunLi
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (RetainedFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) · · ·)) st :=
-  prove_execution_retained_ends_on (fun _ ↦ (B.df.up (Nat.le_add_right _ 8)).pool.hole _) K L E B hv hX A h hb
+  prove_execution_retained_ends_on (fun _ ↦ ((B.df.up (Nat.le_add_right _ 8)).pool.hole _).from) K L E B hv hX A h hb
 
 /-- **`prove_execution_retained_on` for the C entry's program** (`shimRepr`). -/
 theorem prove_execution_retained (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)

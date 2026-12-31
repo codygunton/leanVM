@@ -235,7 +235,7 @@ theorem _root_.ProverAsm.Contract.Prove.Handoff.fillsInOrder_run_in {μ : ChainK
     (F : Handoff.Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : Handoff.ProgramPowersAt σ m.dmem) (R : _root_.ProverAsm.Contract.Prove.EntryImage.BuildRest S σ tb tlsOff a m) :
     CanIn μ b C ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ FillsInOrder rt S Si k tb tlsOff a m L (C ++ [⟨m, Host.addrOf (k + 118)⟩])) :=
-  ProverAsm.Contract.Prove.Handoff.fillsInOrder_run_ends_in (fun _ _ ↦ B.df.hole _) K F B hpow R
+  ProverAsm.Contract.Prove.Handoff.fillsInOrder_run_ends_in (fun _ _ ↦ (B.df.hole _).from) K F B hpow R
 
 /-- `fillsInOrder_run_in` for some path (`Can`). -/
 theorem _root_.ProverAsm.Contract.Prove.Handoff.fillsInOrder_run {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat} {x : ProverAsm.Statement.Input}

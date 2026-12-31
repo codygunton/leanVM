@@ -393,7 +393,7 @@ theorem build_inPool_in {μ : ChainKind} (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
     (hS : MemSafe proveImageAll σ M) : CanIn μ b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ BuildInPool rt S Si k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) :=
-  build_inPool_ends_in (fun _ _ ↦ B.df.hole _) K F B hpow R hR hS
+  build_inPool_ends_in (fun _ _ ↦ (B.df.hole _).from) K F B hpow R hR hS
 
 /-- `build_inPool_in` for some path (`Can`). -/
 theorem build_inPool (K : RunCode k)
@@ -421,7 +421,7 @@ theorem build_inCuts_in {μ : ChainKind} (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
     (hS : MemSafe proveImageAll σ M) : CanIn μ b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ BuildInCuts rt S Si k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) :=
-  build_inCuts_ends_in (fun _ _ ↦ B.df.hole _) K F B hpow R hR hS
+  build_inCuts_ends_in (fun _ _ ↦ (B.df.hole _).from) K F B hpow R hR hS
 
 /-- `build_inCuts_in` for some path (`Can`). -/
 theorem build_inCuts (K : RunCode k)
@@ -543,7 +543,7 @@ theorem execution_inCuts_in [CallShape] {μ : ChainKind} {Bs : HeapBlock → Pro
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
       CanIn μ b0 C0 st (fun L ↦ ExecutionIn Bs cold C (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b) (b.rt.budget + 8) cd σ1 T pool wp cell tb sc off x program e ks
         bl ebl kbl x.rho img steps st.data L (C0 ++ [st])) :=
-  execution_inCuts_ends_in (fun _ _ ↦ (B.df.up (Nat.le_add_right _ 8)).pool.hole _) K L E B hv hX A h hb
+  execution_inCuts_ends_in (fun _ _ ↦ ((B.df.up (Nat.le_add_right _ 8)).pool.hole _).from) K L E B hv hX A h hb
 
 /-- `execution_inCuts_in` for some path (`Can`). -/
 theorem execution_inCuts [CallShape] {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)

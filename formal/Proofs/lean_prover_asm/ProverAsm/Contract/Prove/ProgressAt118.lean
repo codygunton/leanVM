@@ -139,7 +139,7 @@ theorem progress_run {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {t
     {κ : Nat} {img : MemoryImage κ} {steps : Array Step} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) : ProgressRun rt S k σ tb tlsOff a m :=
-  progress_run_ends (fun _ _ ↦ B.df.hole _) K F B hpow R
+  progress_run_ends (fun _ _ ↦ (B.df.hole _).from) K F B hpow R
 
 variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cell : BitVec 64} {off Sw So cd : Nat}
   {Hm : DataMem → BitVec 64 → Prop} {Block : Type} {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block)}

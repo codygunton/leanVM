@@ -62,19 +62,19 @@ def SetupStopOf (Et Ep : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) 
   ∃ S, rt.budget ≤ S ∧ PoolInitSpec rt S tb off ∧ ∃ σ T, EndsIn Ep (Kraken.label! poolInitLabel) (PoolInitPre rt S σ T tb off)
     (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt S off σ T m m' σ' p wp) ∧ m'.df = false) s0 st
 
-/-- **A named end of `POOL`'s setup that the run from `s0` calls**: for one entry `m`, a possible run from `s0` comes to the setup's entry with `m`, which has all that the contract asks; from there a
+/-- **A named end of `POOL`'s setup that the run from `s0` calls**: for one entry `m`, a possible run from `s0` comes to the setup's entry with `m`, which has all that the contract asks (for a runtime `rt`: in the build it also owns the hole); from there a
 possible run comes to `st` before the call returns; and `st` is an end of `PoolInitEnd` for the setup entered at this `m`. -/
-def PoolEndIn (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
-  ∃ S σ T m, PoolInitPre rt S σ T tb off m ∧ Runs Host.exe s0 ⟨m, Kraken.label! poolInitLabel⟩ ∧
+def PoolEndIn (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
+  ∃ rt S σ T m, PoolInitPre rt S σ T tb off m ∧ Runs Host.exe s0 ⟨m, Kraken.label! poolInitLabel⟩ ∧
     RunsBy Host.exe (Returned (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt S off σ T m m' σ' p wp) ∧ m'.df = false) m) ⟨m, Kraken.label! poolInitLabel⟩ st ∧
     PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st
 
 /-- **The set of ends for `POOL`'s setup that its trusted contract gives, for the runs from `s0`**: `PoolEndIn`, or a state that no possible run from `s0` comes to. For a state on such a run the second case is empty
 (`SetupStopOf.named`). -/
-def PoolStopFrom (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop := PoolEndIn rt tb off s0 st ∨ ¬ Runs Host.exe s0 st
+def PoolStopFrom (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop := PoolEndIn tb off s0 st ∨ ¬ Runs Host.exe s0 st
 
 /-- **A stop inside a setup that the run from `s0` calls**: any stop entry inside `TOPOLOGY`'s, a named end inside `POOL`'s (`SetupStopOf.named`). -/
-abbrev SetupStopIn (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop := SetupStopOf AtStop (PoolStopFrom rt tb off s0) rt tb off s0 st
+abbrev SetupStopIn (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop := SetupStopOf AtStop (PoolStopFrom tb off s0) rt tb off s0 st
 
 /-- **The two setups stop in `Et` and in `Ep` only**, at each stack of at least `rt.budget` where they have their trusted contracts, whose stops are any (`AtStop`). -/
 structure SetupsEnd (Et Ep : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop where
@@ -141,14 +141,14 @@ theorem SetupStopOf.ends {Et Ep : MachineState → Prop} (h : SetupStopOf Et Ep 
   h.imp (fun ⟨_, _, _, _, h⟩ ↦ h.1) fun ⟨_, _, _, _, _, h⟩ ↦ h.1
 
 /-- **`POOL`'s setup for the runs from `s0`**, its ends in `PoolStopFrom`: at the entry `m` that such a run comes to, the end is one of the setup entered at `m`. -/
-theorem PoolInitEnds.from {S : Nat} (h : PoolInitEnds rt S tb off) : PoolInitIn (PoolStopFrom rt tb off s0) rt S tb off := fun σ T m hm ↦ by
+theorem PoolInitEnds.from {S : Nat} (h : PoolInitEnds rt S tb off) : PoolInitIn (PoolStopFrom tb off s0) rt S tb off := fun σ T m hm ↦ by
   by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! poolInitLabel⟩
   · exact (eventually_runsBy (R := Returned (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt S off σ T m m' σ' p wp) ∧ m'.df = false) m) (fun _ h' ↦ .inl h') (h σ T m hm)).mono fun st h1 ↦
-      h1.1.imp_right fun he ↦ .inl ⟨S, σ, T, m, hm, hr, h1.2, he⟩
+      h1.1.imp_right fun he ↦ .inl ⟨rt, S, σ, T, m, hm, hr, h1.2, he⟩
   · exact .done _ (.inr (.inr hr))
 
 /-- **What the trusted contracts say of the runs from `s0`**: `TOPOLOGY`'s setup stops at a stop entry, `POOL`'s at one of its named ends. -/
-theorem SetupsEnd.wide : SetupsEnd AtStop (PoolStopFrom rt tb off s0) rt tb off := ⟨fun _ _ _ h ↦ h, fun _ _ h ↦ h.from⟩
+theorem SetupsEnd.wide : SetupsEnd AtStop (PoolStopFrom tb off s0) rt tb off := ⟨fun _ _ _ h ↦ h, fun _ _ h ↦ h.from⟩
 /-- An end inside a setup is on a possible run from `s0`. -/
 theorem SetupStopOf.runs {Et Ep : MachineState → Prop} (h : SetupStopOf Et Ep rt tb off s0 st) : Runs Host.exe s0 st := by
   rcases h with ⟨_, -, -, _, -, m, -, h1, h2⟩ | ⟨_, -, -, _, _, -, m, -, h1, h2⟩ <;> exact h1.trans (h2.mono fun _ h ↦ h.elim)
@@ -156,13 +156,13 @@ theorem SetupStopOf.runs {Et Ep : MachineState → Prop} (h : SetupStopOf Et Ep 
 /-- **`SetupStopIn` in plain words**: a stop entry inside `TOPOLOGY`'s setup, or a named end of `POOL`'s, for the entry at which the run from `s0` called it. -/
 theorem SetupStopOf.named (h : SetupStopIn rt tb off s0 st) :
     (∃ S, rt.budget ≤ S ∧ TopologyInitSpec rt S tb ∧ ∃ σ, EndsIn AtStop (Kraken.label! topologyInitLabel) (TopoInitPre rt S (fun σ m ↦ TopoSetupIn S σ tb m) σ)
-      (fun m m' ↦ (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m m' σ' T) ∧ m'.df = false) s0 st) ∨ PoolEndIn rt tb off s0 st :=
+      (fun m m' ↦ (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m m' σ' T) ∧ m'.df = false) s0 st) ∨ PoolEndIn tb off s0 st :=
   have hr := h.runs
   h.imp_right fun ⟨_, _, _, _, _, h, _⟩ ↦ h.resolve_right fun hn ↦ hn hr
 
 /-- The tied stop is a `SetupStop`. -/
 theorem SetupStopOf.setupStop (h : SetupStopIn rt tb off s0 st) : SetupStop st := by
-  rcases h.named with ⟨_, -, -, _, h, m, -, -, hr⟩ | ⟨_, _, _, m, -, -, hr, he⟩
+  rcases h.named with ⟨_, -, -, _, h, m, -, -, hr⟩ | ⟨_, _, _, _, m, -, -, hr, he⟩
   · exact .inl ⟨h, m, hr.runTo⟩
   · exact .inr ⟨m, hr.runTo, he⟩
 
