@@ -179,9 +179,10 @@ def buildText (R : Rec) (s : Stop) (L : LayoutRs) (A : BuildAreas) : String :=
 
 end
 
-/-- **The parts of `BuildPre` that `sel` takes**, at the stop `id`: the text of a failure names the parts. -/
-def buildPartsPremise (key id : String) (sel : String → Bool) : Premise :=
+/-- **The parts of `BuildPre` that `sel` takes**, at the stop `id` as `view` shows it: the text of a failure names the parts. -/
+def buildPartsPremise (key id : String) (sel : String → Bool) (view : Stop → Stop := fun s ↦ s) : Premise :=
   { name := key, stops := [id], check := fun c ↦ c.at id fun s ↦ c.onHost fun h ↦ letI : Host := h
+      let s := view s
       match layoutOf s s.layoutPtr with
       | none => (.fails s!"no Layout at {s.layoutPtr.toNat}", "")
       | some L =>
@@ -192,7 +193,7 @@ def buildPartsPremise (key id : String) (sel : String → Bool) : Premise :=
           | bad => (.fails (", ".intercalate (bad.map (·.1))) , g) }
 
 /-- **The premise `BuildPre`** at the stop `id`. -/
-def buildPremise (key id : String) : Premise := buildPartsPremise key id fun _ ↦ true
+def buildPremise (key id : String) (view : Stop → Stop := fun s ↦ s) : Premise := buildPartsPremise key id (fun _ ↦ true) view
 
 end
 
