@@ -183,6 +183,7 @@ class Cert:
         c.parse_part()
         c.names_part()
         c.first_part()
+        c.library_part()
         if ROW8: c.code_all()
     def last(c): return f'lastOk S A {c.end[0]} {c.end[1]} ('+' + ('.join(str(c.at[n][4]) for n,_ in c.bl)+')'*len(c.bl)
     def whole(c):
@@ -576,6 +577,26 @@ theorem first {{bs : ByteArray}} {{f : File}} (h : NameTab f S.C S.N) (hf : Nati
 
 #guard_axioms first
 ''')
+    def library_part(c):
+        """The library: the 62 imports, the prover's side of the gap, and `library` from `LibAddrs`."""
+        X=c.X; NS='ProverAsm.P02CertSrc.'
+        imps=sorted(x.names[0][:-len('@GOTPCREL')] for x in X.P if x.names and x.names[0].endswith('@GOTPCREL') and len(x.names)==1)
+        m=c.add(Mod(G+'Library',[G+'Closed',G+'Trees',NS+'LibPart','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the library**: the imports, and what a recording of their addresses gives',' Wave.L '+NS.rstrip('.')))
+        m.d('imports','List Kraken.Label',ls(map(S,imps)))
+        m.test('secs_out','Wave.L.S.entries.all secOut'); m.test('imports_new','imports.all (fun l ↦ newK A (labelKey l))')
+        m.t.append(f'''
+theorem room : {sum(c.at[b][4] for b,_ in c.bl)} + libRoom ≤ shift := by
+  decide +kernel
+
+/-- **The library by its addresses.** `h` is the premise that a recording gives: the loader\'s address of each of the {len(imps)} imports (`LibAddrs`). The code of the library is free. -/
+theorem library {{E : List (Kraken.Label × Option Nat)}} {{lib : List (FlatSec Instr ConstExpr)}} (h : LibAddrs imports proveImageAll.weak E lib) :
+    LibraryFacts fs ts Xs E lib := by
+  have hX := gap_of_addrs whole.1 whole.2 secs_out imports_new room h
+  exact ⟨hX, import_addr whole.1 imports_new h hX⟩
+
+#guard_axioms library
+''')
+        c.nimps=len(imps)
     def end_mod(c):
         """The end statement: `LinkedFileFacts` for the bytes of the tree, from the parser's part and the certificate's."""
         m=c.add(Mod(G+'End',[G+'Parse',G+'Closed',G+'CodeAll',G+'Names',G+'First','ProverAsm.P02CertSrc.LinkedFile','ProverAsm.Heavy'],'Cert','**the end statement of the certificate**',' Wave.L ProverAsm.P02CertSrc'))
