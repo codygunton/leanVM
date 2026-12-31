@@ -1,0 +1,59 @@
+module
+
+public import ProverAsm.Runtime.X64.LayoutShards
+public import ProverAsm.Runtime.X64.LinkedFast
+public import ProverAsm.Runtime.X64.TablesFast
+public import ProverAsm.Runtime.X64.LoadedStops
+public import ProverAsm.Contract.Prove.ImageListsAll
+public import ProverX64V3Clmul.Execute.ExecOnce.ImageFrom
+public import ProverAsm.P02CertSrc.CodeMain
+public import ProverAsm.P02CertSrc.HasCode
+
+/-!
+# What the certificate says of a linked file
+
+`LinkedFileFacts bs fs ts Xs` is the end statement of the certificate (`ProverAsm.P02Cert.End.linked_file`), for the layout of the prover that the lists `fs` (the functions),
+`ts` (the cut tables) and `Xs` (the further sections) give. It is not the statement `P02` and does not replace it (see `ProverAsm.P02Cert.End` for what it leaves out).
+
+For the bytes `bs`:
+
+- `parse`: the bridge's parser accepts them, for a x86-64 file with a non-executable stack;
+- `layout`, `stops`: the layout is the checker's (`structuralOkExt`, `proverLayoutOk`, the table of labels), and no other label is at the address of a stop entry;
+- `tables`: main's `verifyX64Elf` accepts the file with the layout's cut tables;
+- `images`: each object of the two images (`proveImageAll`, `execOnly`) is in the file at the layout's address (`imageOk`);
+- `code`: each section with an instruction is in the file: its range can be executed and not written, no relocation touches it, and main's `matchX64Program` accepts the bytes of each stretch
+  between thread-local pairs, with the linker's 12 bytes at each pair (`SecCode`).
+
+The tools that propose the literals (`objdump`, `readelf`, Lean's own parser) are no part of the statement: the kernel checks each literal.
+
+**What it does not say, against the frozen `P02`** (the table of the gap page): (1) that the checker's own search returns this layout (`checkLinkedElfX64 … = .ok lay`): the layout is a given
+literal, checked; (2) `PinnedEntries` (main's `inventory_checked`, a separate theorem); (3) `LinkedPlaces`: the first values of the statics and thread-locals, whole tables, `TABLE`,
+the alignments, and that no writable alias covers the file's bytes (the code has `isExecNonWritable` and no relocation; the tables only through `imageOk`); (4) that each name of the prover
+has the file's symbol, slot or stub (`NameBinding`), and that the labels of the operands are the file's; (5) the library: the 62 imports at the loader's addresses (`LibAddrs`), the layout with the
+library in its gap, the stop entries `abort` and `_Unwind_Resume`, and what the library's functions do; (6) `ET_DYN`, binds at once and the interpreter, which `parse_fast` tests but this
+statement does not repeat; (7) the two entry calls; (8) that the bytes are the shipped file: `bs = img S.C.t S.C.n` is a premise, and the generator's hash check of `wave0.elf` is no theorem;
+(9) the machine's step at the linker's 12 bytes (`MovFs0`, a reading of the instruction), `__tls_get_addr`'s contract and the thread pointer's word: premises of `SecCode.relaxed_refines`;
+(10) any process: it is a statement on a file.
+-/
+
+namespace ProverAsm.P02CertSrc
+
+open NativeRustc.Binary.Elf64 NativeRustc.Binary.X64 NativeRustc.ElfWitness NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Runtime.X64
+open ProverAsm.Contract.Prove.EntryImage ProverX64V3Clmul.Execute.ExecOnce
+
+@[expose] public section
+
+structure LinkedFileFacts (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (Xs : List (FlatSec Instr ConstExpr)) : Prop where
+  parse : ∃ f, NativeRustc.Binary.Elf64.parse bs = .ok f ∧ f.ehdr.eMachine = EM_X86_64 ∧ f.hasNonExecStack = true
+  layout : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true ∧ proverLayoutOk (specOf fs ts) (layOf fs ts) Xs = true ∧
+    ((layOf fs ts).labelTable (specOf fs ts)).all (fun e ↦ layoutAddr (specOf fs ts) (layOf fs ts) Xs e.1 == some e.2) = true
+  stops : stopsApart (specOf fs ts) (layOf fs ts) Xs = true
+  tables : verifyX64Elf (specOf [] ts) bs (layOf [] ts) = .ok ()
+  images : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f →
+    imageOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) proveImageAll = true ∧ imageOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) execOnly = true
+  code : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → ∀ s ∈ fs.map fnSec ++ (ts.map tabSec ++ Xs), hasCode s = true →
+    SecCode f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) s
+
+end
+
+end ProverAsm.P02CertSrc
