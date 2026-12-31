@@ -384,7 +384,9 @@ the job's arguments, its regions, and the contract of `run_layers`.
 
 - `bytes`: a byte that the claims read, or a byte of the output's parts, is shared data memory, off the runtime's, the
   pool's and the scratches' cells.
-- `outNw`, `outOff`, `outApart`: the output's parts are apart from each other and from what the claims read. -/
+- `outNw`, `outOff`, `outApart`: the output's parts are apart from each other and from what the claims read.
+- `rsGot`: the job's regions hold no byte of the runtime's GOT slots (`run_layers` reads `memcpy`'s slot and a task's
+  source). -/
 structure BrAt [Host] (D : Disp) (x : BrArgs) (k ka kf kr N0 : Nat) : Prop where
   entryOk : LocalJob.EntryOk D
   stop : ∀ st, AtStop st → D.stop st
@@ -405,6 +407,7 @@ structure BrAt [Host] (D : Disp) (x : BrArgs) (k ka kf kr N0 : Nat) : Prop where
   bytes : ∀ q, x.R q ∨ (∃ i < x.cnt, InRange (x.part i).dst (x.outLen i) q) → ¬ D.Local q ∧ (D.mem.get? q).isSome ∧
     ¬ RtMem D.σ D.T D.lines D.mem q ∧ ¬ D.Barred q ∧
     ∀ w < D.T, ¬ InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q
+  rsGot : ∀ q, InRegions x.rs q → GotApart q 1
   outNw : ∀ i < x.cnt, NoWrap (x.part i).dst (x.outLen i)
   outOff : ∀ i < x.cnt, ∀ q, InRange (x.part i).dst (x.outLen i) q → ¬ x.R q ∧ ¬ D.Fixed q
   outApart : ∀ i < x.cnt, ∀ j < x.cnt, i ≠ j → ∀ q, InRange (x.part i).dst (x.outLen i) q →

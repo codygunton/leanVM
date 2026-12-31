@@ -128,18 +128,23 @@ theorem Cx.task_lt (C : Cx D x k ka kf kr N0 P Bad c m0 γ d) (hi : i < c.stop) 
   rw [C.at_.tasks] at h1
   omega
 
-/-- The task's rows are in the window. -/
-theorem Cx.row_in (C : Cx D x k ka kf kr N0 P Bad c m0 γ d) (hi : i < c.stop)
-    (hq : InRange (x.rowAddr i) (8 * x.chunk) q) : x.R q := by
+/-- The task's rows are in the window, a region of the job. -/
+theorem Cx.row_rs (C : Cx D x k ka kf kr N0 P Bad c m0 γ d) (hi : i < c.stop)
+    (hq : InRange (x.rowAddr i) (8 * x.chunk) q) : InRegions x.rs q := by
   have hle := C.at_.shape.task_le (C.task_lt hi)
   have hj : (q - x.rowAddr i).toNat < 8 * x.chunk := hq
-  refine .inl ⟨winRegion x.w x.p.numNtts x.held, by simp [IpArgs.rs], ?_⟩
+  refine ⟨winRegion x.w x.p.numNtts x.held, by simp [IpArgs.rs], ?_⟩
   have e := BarFix.at_off (x.rowAddr i) q
   generalize (q - x.rowAddr i).toNat = j at hj e
   rw [← e]
   show InRange x.w (8 * x.len) (x.w + BitVec.ofNat 64 (8 * (i * x.chunk)) + BitVec.ofNat 64 j)
   rw [ProverAsm.Runtime.add_ofNat_add]
   exact ProverAsm.Runtime.inRange_ofLt (by omega)
+
+/-- The task's rows are in the window. -/
+theorem Cx.row_in (C : Cx D x k ka kf kr N0 P Bad c m0 γ d) (hi : i < c.stop)
+    (hq : InRange (x.rowAddr i) (8 * x.chunk) q) : x.R q :=
+  .inl (C.row_rs hi hq)
 
 theorem Cx.row_nw (C : Cx D x k ka kf kr N0 P Bad c m0 γ d) (hi : i < c.stop) :
     NoWrap (x.rowAddr i) (8 * x.chunk) := by
@@ -455,6 +460,15 @@ theorem layers_run (C : Cx D x k ka kf kr N0 P Bad c m0 γ st.data.dmem) (ht : �
     · show x.p.logD - x.lt ≤ x.p.deepStart
       have := hsh.sub
       omega
+  -- the call's entry has `RunLayersPre`'s clauses on the GOT slot: the task's rows hold no byte of a GOT slot
+  have _hG : ProverX64V3Clmul.Ntt.GatheredRun.LayersGot (D.rt.budget + N0) (ipArgs x i line.1 xs ys) s1.data :=
+    (hcall hsh.dimPos).layersGot fun s hs q hq hq' => by
+      have hs' : some (x.rowAddr i, ys) = some s := hs
+      obtain rfl := Option.some.inj hs'
+      have hq'' : InRange (x.rowAddr i) (8 * ys.length) q := hq'
+      rw [hyl] at hq''
+      exact C.at_.rsGot q (C.row_rs hi hq'') "memcpy" hgm (q - gotAddr "memcpy").toNat hq
+        (by rw [BarFix.at_off]; exact BarFix.self q)
   have R := C.at_.layers x.p.logD x.ev x.tb (ipArgs x i line.1 xs ys) D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ) s1.data
     (hcall hsh.dimPos) (fun q hq => ?_) fun q hq => ?_
   · have es : (⟨s1.data, Kraken.label! runLayersLabel⟩ : MachineState) = s1 := by

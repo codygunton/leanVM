@@ -14,6 +14,7 @@ import ProverAsm.Heavy
 - `Call.ip_far`: a byte of the inputs or of the window at `transform`'s entry. It is off the stack, the runtime, the GOT
   slots, the scratches, the pool's bytes and the sink's job. `JobOff.inputs` gives the last part.
 - `Call.ip_shared`: what the deep pass's site needs of each byte that the claims read (`Call.IpByte`).
+- `Call.ip_rsGot`: the job's regions hold no byte of a GOT slot.
 - `Call.DeepSet.tramp`: the code of the claims (`TrampOk`) at the site of 1036, from the closure's proof (`ipTrampOk`).
 -/
 
@@ -120,6 +121,29 @@ theorem Call.ip_far (hp : Pre c)
   · exact inp ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
       List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩ ⟨hp.window_job hq, hfr q hq⟩
 
+/-- **The job's regions hold no byte of a GOT slot**: the frame's words are on the stack, the others are inputs or the
+window. -/
+theorem Call.ip_rsGot (hp : Pre c)
+    (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
+    (hin : c.InlShared it) (ht : c.ScratchTls it) (hN : NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N)
+    (hq : InRegions (c.ipArgs ev tb).rs q) : GotApart q 1 := by
+  have hRt : RtPre c.rt c.S c.σ c.m0 := hp.pre.2.2.1
+  obtain ⟨ev', tb', hN', -, -, hI⟩ := hp.inputs hin
+  obtain ⟨rfl, rfl⟩ := ntt_unique hN hN'
+  rcases ip_cases hp.fr_nw hq with ⟨hf, -, -⟩ | ⟨r, hr, hq⟩ | hq
+  · have hst := hp.fr_stk hf
+    exact fun l hl i hi hx => hRt.2.2.2.2.2 l hl i hi (by
+      rw [← BarFix.one hx] at hst
+      exact hst)
+  · rcases List.mem_append.mp hr with hr | hr
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl
+      · exact (hP.2.2.2.2.2.2.1.slot q hq).2.2.1
+      · exact ht.got q hq
+    · exact (hI q ⟨r, List.mem_append_right _ (List.mem_cons_of_mem _ hr), hq⟩).2.2.1
+  · exact (hI q ⟨(c.a.w, 8 * (c.a.windowRows * c.a.numNtts)),
+      List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self), hq⟩).2.2.1
+
 /-- **Each byte that the claims read, at the entry.** -/
 theorem Call.ip_shared (hp : Pre c)
     (hP : TransformPreOnce Bad Host.exe c.rt c.S Ss c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.J c.H c.m0)
@@ -217,7 +241,8 @@ theorem Call.DeepSet.tramp {s : MachineData} (h : c.DeepSet it ls σ s) (hp : Pr
   refine ⟨_, ProverX64V3Clmul.Ntt.Deep.ipTrampOk J (Call.ip_at (it := it) hp hP h.lt hw0 hti hN hk hka hkf hkr hL
     (En.ok Pl) hB (fun _ hx => hx) rfl (Nat.le_refl _) rfl rfl rfl rfl rfl e1 e2 e3 e4 e5 e6 e7 e8 h1 h2 h3
     (fun w hw => ⟨(Pl.room w hw).1, (Pl.room w hw).2.1⟩)
-    (fun q hq => E.stacks_off hp hS hBad (fun q hq => (hP.1 q hq).1) rfl Pl hq) hb (fun q hq => ?_) (fun q hq => ?_)
+    (fun q hq => E.stacks_off hp hS hBad (fun q hq => (hP.1 q hq).1) rfl Pl hq) hb
+    (fun q hq => Call.ip_rsGot hp hP hin hti hN hq) (fun q hq => ?_) (fun q hq => ?_)
     (h.env.keep fun i h40 hi h104 => ?_) (h.rows.keep fun q hq => (use q (far q (.inr hq))).2)
     (E.heap_disp X deepSite_ok hp hS hC S0 h.job rfl Pl)) r hlen hwords⟩
   · -- the bytes that the claims read, for the dispatch
