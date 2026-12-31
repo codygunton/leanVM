@@ -199,18 +199,8 @@ private theorem passMeets_of {Setup : MachineState → Prop} {r : Nat → Machin
 
 variable {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {tb : BitVec 64} {S Sc k ks ke : Nat} {Hm : DataMem → BitVec 64 → Prop} {ex : Execution x.prog} {r : Nat → MachineState}
 
-/-- **The conditions on the system hold from each later state of the run.** -/
-theorem setupSystem_later {s0 s1 : MachineState} (h : SetupSystem s0) (hr : Runs Host.exe s0 s1) : SetupSystem s1 where
-  processors st T h1 := h.processors st T (hr.trans h1)
-  ids st h1 := h.ids st (hr.trans h1)
-  attrs e st := by
-    obtain ⟨a, b, c⟩ := h.attrs e st
-    exact ⟨fun ⟨m, h1, h2⟩ ↦ a ⟨m, hr.trans h1, h2⟩, fun ⟨m, h1, h2⟩ ↦ b ⟨m, hr.trans h1, h2⟩, fun ⟨m, h1, h2⟩ ↦ c ⟨m, hr.trans h1, h2⟩⟩
-  memory st h1 := h.memory st (hr.trans h1)
-  cpus st h1 := h.cpus st (hr.trans h1)
-
 /-- **The conditions of the two setups hold from each later state of the run.** -/
-theorem setupConditions_later {W : MachineState → Prop} {s0 s1 : MachineState} (h : SetupConditions rt tls off kl W s0) (hr : Runs Host.exe s0 s1) : SetupConditions rt tls off kl W s1 := ⟨setupSystem_later h.system hr, h.parts⟩
+theorem setupConditions_later {W : MachineState → Prop} {s0 s1 : MachineState} (h : SetupConditions rt tls off kl W s0) (hr : Runs Host.exe s0 s1) : SetupConditions rt tls off kl W s1 := ⟨h.system.later hr, h.parts⟩
 
 /-- **The ends of the two setups on the execution `r`**, with their names. -/
 private theorem namedEnds (hC : SetupConditions b.rt tb off kl StartRefused ⟨b.m0, Host.addrOf b.k⟩) (hu : PoolUninit b.m0.dmem) (hr : Trace r) (h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩) :
