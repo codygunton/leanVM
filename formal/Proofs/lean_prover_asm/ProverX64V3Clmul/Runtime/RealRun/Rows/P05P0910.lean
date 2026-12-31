@@ -78,11 +78,10 @@ def stackLe (name : String) (a b : Stop → Nat) : Premise :=
 
 /-- The names of the premises, in P.09's statement and in P.05's. -/
 def callKeys : List (String × String) := [("ListPlaced", "hl"), ("MorePlaced", "hm"), ("Placed", "hp"), ("Placed#2", "hcd"), ("BuildRunLink", "L"), ("LayoutSecs", "E"), ("ExecLink", "hlk"),
-  ("ExecOnlyAt", "hxo"), ("Ne", "hT0"), ("ProveLibrary.df", "B.df"), ("ProveLibrary.build", "B.build"), ("ProveLibrary.layout", "B.layout"),
-  ("ProveLibrary.once", "B.once"), ("ProveLibrary.worker", "B.worker"), ("GetenvDbgProfSpec", "hge"), ("le", "h1"), ("le#2", "h2"), ("le#3", "h3"), ("LegalCall", "I"), ("forall", "hMx"),
+  ("ExecOnlyAt", "hxo"), ("Ne", "hT0"), ("GetenvDbgProfSpec", "hge"), ("le", "h1"), ("le#2", "h2"), ("le#3", "h3"), ("LegalCall", "I"), ("forall", "hMx"),
   ("ValidInput", "hv"), ("le#4", "le"), ("le#5", "le#2"), ("RandomStateMasked", "hrk"), ("execute", "hex"), ("ReplayParts", "hparts")]
 
-/-- The premises that the two share, at the stop `call`, by P.09's names. -/
+/-- The premises that the two share, at the stop `call`, by P.09's names; `B`: the name of the library's premise. -/
 def proveCallPremises (B : String) : List Premise := contractsOf s!"{B}.contracts" ++ [
   stackLe s!"{B}.contracts.Contracts.RuntimeFits" (fun _ ↦ callBudget) fun _ ↦ callS + 5136 + 2896,
   atHost "call" s!"{B}.contracts.Contracts.eq_cell" (fun h s ↦ letI : Host := h; mappedAtB s (s.tbs 0 + addrOf workerIdDtpoffLabel) 8)
@@ -98,11 +97,11 @@ def proveCallPremises (B : String) : List Premise := contractsOf s!"{B}.contract
   atHost "call" "LayoutSecs" (fun h _ ↦ letI : Host := h; layoutSecsB) (fun _ _ ↦ "layoutSecsB") "szs, secs := three sections at the three labels (callSecs)",
   onCallParts "ExecOnlyAt" fun p ↦ p.startsWith "LinkOk" || p.startsWith "FileAt" || p.startsWith "HeldApart",
   atHost "call" "Ne" (fun h _ ↦ letI : Host := h; decide (addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)) (fun _ _ ↦ "the label is at 0"),
-  .notChecked "ProveLibrary.df" "a contract of the C library over all states",
-  stackLe "ProveLibrary.build" (fun _ ↦ callBudget + 128448) callStack,
-  stackLe "ProveLibrary.layout" (fun _ ↦ 2 * callBudget + 9936) callStack,
-  stackLe "ProveLibrary.once" (fun _ ↦ callS + 5136 + 2896 + 1696) callStack,
-  stackLe "ProveLibrary.worker" (fun _ ↦ callBudget + 51888) fun _ ↦ callSw,
+  .notChecked s!"{B}.df" "a contract of the C library over all states",
+  stackLe s!"{B}.build" (fun _ ↦ callBudget + 128448) callStack,
+  stackLe s!"{B}.layout" (fun _ ↦ 2 * callBudget + 9936) callStack,
+  stackLe s!"{B}.once" (fun _ ↦ callS + 5136 + 2896 + 1696) callStack,
+  stackLe s!"{B}.worker" (fun _ ↦ callBudget + 51888) fun _ ↦ callSw,
   .notChecked "GetenvDbgProfSpec" "a contract of the C library over all states",
   stackLe "le" (fun _ ↦ callBudget + 6128) fun _ ↦ callSc,
   stackLe "le#2" (fun _ ↦ callSc + 2096) fun _ ↦ callSw,
@@ -126,15 +125,15 @@ def p05 : Row where
 
 /-- **P.09/P.10** (form B), `BuildEach`.
 
-**Limit:** as stated, a run that reaches an allocation exit at any point after directive 118, even after a later cut, meets this theorem's stop
-arm, so the theorem does not give the claims at 1856, 2009 and 2656 (and, for P.10, at 2658) for a run that fails an allocation later, for
-example in WHIR; a stronger form, which ties each stop to the cuts before it, is being proved. -/
+**Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
+1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
 def p0910 : Row where
   id := "P.09/P.10:BuildEach"
   thm := "ProverAsm.Wave0.Build.BuildEach"
   work := ["P.09", "P.10"]
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
-  premises := proveCallPremises "ProveLibrary" ++ [
+  premises := proveCallPremises "ProveLibraryDf" ++ [
     placedPremise "Placed#3" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code, codeAt "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute12execute_once" "call",
     placedPremise "Placed#4" ProverX64V3Clmul.Execute.SegmentsRun.code, codeAt "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run" "call",
     placedPremise "Placed#5" ProverX64V3Clmul.Execute.ExecuteMem.code, codeAt "_RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_" "call",

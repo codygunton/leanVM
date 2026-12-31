@@ -761,7 +761,7 @@ theorem back (hp : NativeRustcX64.Placed code k) (h : Entry rt Sc σ T tb m0)
     hpool.aligned, ⟨_, Nat.le_refl _, hpool.entry⟩, fun hT2 ↦ usable_agree (hlock hT2) fun q hq ↦ ?_, fun q hq ↦ ?_,
     hpool.live, hth.fresh (fun q hs ↦ istack_mine hrt hs) (fun q hq ↦ hpool.inLive hla.2.2 hq) fun j h0 hj ↦
       ⟨(hpool.cells j h0 hj).1, fun q hq ↦ ((hpool.cells j h0 hj).2 q hq).2.2⟩,
-    ⟨hth.startApart (fun j h0 hj ↦ ⟨(hpool.thrs j h0 hj).1, (hpool.thrs j h0 hj).2.2.2⟩) (by rw [htls0]; exact hid)
+    ⟨hth.startApart (fun j h0 hj ↦ ⟨(hpool.thrs j h0 hj).1, (hpool.thrs j h0 hj).2.2.2.2⟩) (by rw [htls0]; exact hid)
       fun hT2 l hl q hq ↦ ?_, hth.named⟩, ?_, hth.blocks⟩,
     hdf'.trans hdf⟩)
   · -- the return address
@@ -818,7 +818,7 @@ theorem back (hp : NativeRustcX64.Placed code k) (h : Entry rt Sc σ T tb m0)
     omega
   · rcases hq with hq | ⟨j, h0, hj, hq⟩
     · exact ⟨(hpool.mem hq).1, (hpool.mem hq).2.1, hoffS q (hpool.mem hq).1⟩
-    · obtain ⟨g1, -, -, g4⟩ := hpool.thrs j h0 hj
+    · obtain ⟨g1, -, -, -, g4⟩ := hpool.thrs j h0 hj
       obtain ⟨t, ht, rfl⟩ := exists_of_inRange hq
       exact ⟨g4 _ hq, hla.1 _ g1 t ht, hoffS _ (g4 _ hq)⟩
   · have hr : (addrOf l.1, l.2) ∈ spawnStatics tb := List.mem_append_right _ (List.mem_map_of_mem hl)

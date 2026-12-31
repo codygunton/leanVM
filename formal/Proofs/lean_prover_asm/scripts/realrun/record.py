@@ -58,7 +58,7 @@ class Names:
         """A request (FORMAT.md) with its address in the file."""
         o = dict(sym=None, off=None, vaddr=None, directive=None, nth=q.get('nth', 1), same_thread=q.get('same_thread', False), ret=q.get('ret', False))
         if not o['ret']:
-            n = o['sym'] = s.find(q['sym']); k = q.get('directive'); off = int(q['off'], 16) if q.get('off') else 0
+            n = o['sym'] = s.find(q['sym']); k = q.get('directive'); off = q.get('off') or 0; off = off if isinstance(off, int) else int(off, 16)
             if k is not None:
                 code = s.code(n)
                 if k >= len(code): die(f'{n} has {len(code)} directives')

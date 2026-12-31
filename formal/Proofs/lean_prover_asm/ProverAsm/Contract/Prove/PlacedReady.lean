@@ -97,7 +97,7 @@ theorem placed_of_ready (h : PoolReady σ T p wp cell sc d) (hpl : 2 ≤ T → P
     · exact .inl (.inl (.inr (.inl hq)))
     · exact .inl (.inl (.inr (.inr hq)))
     · exact .inl (.inr (.inl hq))
-    · exact .inr (.inr (.inl ⟨h2, i, h0, hi, ((h.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).2.2 ho ▸ hq⟩))
+    · exact .inr (.inr (.inl ⟨h2, i, h0, hi, ((h.1.2.2.2.2.2.2.1 h2).2.2.2 i h0 hi).2.2.1 ho ▸ hq⟩))
     · exact .inr (.inr (.inr ⟨i, hi, .inl hq⟩))
     · exact .inr (.inr (.inl ⟨h2, i, h0, hi, hq⟩))
     · exact .inr (.inr (.inr ⟨i, hi, .inr ⟨h0, hq⟩⟩))

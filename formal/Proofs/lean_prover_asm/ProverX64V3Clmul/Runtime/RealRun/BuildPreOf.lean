@@ -27,7 +27,7 @@ variable {s : Stop}
 
 /-! ## The regions -/
 
-theorem ptr_eq (hf : fits s.dataRegions = true) (a : BitVec 64) : BitVec.ofNat 64 (wordOf s.data.dmem (off a 8) 8) = vecPtr s a := congrArg (BitVec.ofNat 64) (wordOf_data hf _ 8)
+theorem ptr_eq (hf : fits s.dataRegions = true) (a : BitVec 64) : BitVec.ofNat 64 (ProverAsm.Runtime.wordOf s.data.dmem (off a 8) 8) = vecPtr s a := congrArg (BitVec.ofNat 64) (wordOf_data hf _ 8)
 
 theorem owned_eq (hf : fits s.dataRegions = true) (a : BitVec 64) (n : Nat) : ownedBlock s.data.dmem a n = ownedOf s a n := by
   unfold ownedBlock ownedOf
@@ -143,15 +143,6 @@ theorem inRange_off {b : BitVec 64} {n i : Nat} (h : i < n) : InRange b n (b + B
   rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
   exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
 
-theorem fragmentFrame_of {S size : Nat} {rs ro : List (BitVec 64 × Nat)} (h : fragmentFrameB R s S size rs ro = true) :
-    FragmentFrame (s.σP R) s.pool s.workers s.workerIdCell s.threadCount s.scratches S size rs s.data ro := by
-  simp only [fragmentFrameB, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩ := h
-  have hf := fits_of_mapped h3
-  refine ⟨h1, noWrap_of h2, mappedAt_of h3, fun i hi ↦ ⟨offOwn_add h4 i hi, fun hx ↦ ?_⟩, sharedApart_of hf h6, gotApart_of h7, fun p hp hx ↦ offStack_of h8 p hx hp, fun b hb ↦ ?_⟩
-  · exact regionsApart_of h5 _ ⟨_, List.mem_singleton_self _, inRange_off hi⟩ hx
-  · exact apart_of (List.all_eq_true.mp h9 b hb)
-
 theorem poolLate_in (hf : fits s.dataRegions = true) {q : BitVec 64} (h : PoolLate (s.σP R) s.pool s.workers s.threadCount s.scratches.tbs s.data.dmem q) :
     InRegions (poolLateRanges R s) q := by
   rw [poolLateRanges, inRegions_append]
@@ -219,7 +210,7 @@ theorem buildPre_of {S : Nat} {L : LayoutRs} {rt : Runtime} (h : buildPreB R s S
       exact isSome_of_mapped (mappedAt_of (hlay b hb).1) hx
     · rw [hT]; exact regionsApart_of g7 q hq'
   have hlive' : proveBuildLoc.liveIn s.data := by
-    show wordOf s.data.dmem (off (s.reg .rsp) 112) 8 = wordOf s.data.dmem (off (s.reg .r12) 16) 8
+    show ProverAsm.Runtime.wordOf s.data.dmem (off (s.reg .rsp) 112) 8 = ProverAsm.Runtime.wordOf s.data.dmem (off (s.reg .r12) 16) 8
     rw [wordOf_data hf, wordOf_data hf]; exact a6
   have hplace : ∀ p, InRange (vecPtr s (off s.layoutPtr 72)) (24 * usizeOf s (off s.layoutPtr 72)) p → argFoot (buildArgsOf s L fun _ ↦ False) s.data p ∧ ¬ InRange (rspOf s.data) 2888 p :=
     fun p hp ↦ ⟨.inr (.inr (by
@@ -232,7 +223,7 @@ theorem buildPre_of {S : Nat} {L : LayoutRs} {rt : Runtime} (h : buildPreB R s S
   have hsc := scratchPre_of d4
   have hpf := panicFree_of e8
   have hro := rodataSafe_of e9
-  have hff := fragmentFrame_of a3
+  have hff := fragmentFrame_of hf a3
   unfold BuildPre
   dsimp only
   rw [hR, hT, hX, hG, hpb]

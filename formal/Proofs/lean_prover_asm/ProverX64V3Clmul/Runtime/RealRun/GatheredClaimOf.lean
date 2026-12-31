@@ -85,7 +85,7 @@ variable [Kraken.Labels] {R : Rec} {s0 s : Stop} {rt : Runtime} {stop : MachineS
 theorem drain_rdi : reg (drainData s0) .rdi = s0.pool := rfl
 
 theorem gwp_eq (hf : fits s0.dataRegions = true) : (gdisp R s0 rt stop).wp = s0.workers := by
-  show BitVec.ofNat 64 (wordOf s0.data.dmem (reg (drainData s0) .rdi + BitVec.ofNat 64 poolWorkers) 8) = _
+  show BitVec.ofNat 64 (ProverAsm.Runtime.wordOf s0.data.dmem (reg (drainData s0) .rdi + BitVec.ofNat 64 poolWorkers) 8) = _
   rw [drain_rdi, wordOf_data hf]
   rfl
 

@@ -14,6 +14,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_04_eqEval
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_06
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_06_returns
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_07
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_08
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C202
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
@@ -48,6 +49,11 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03_complete
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05_finish
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C8_03
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_06
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_07
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_08
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CPool
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CStackBudget
@@ -97,6 +103,9 @@ def rows : List Row := ([
   Rows.rowC1_06,
   Rows.rowC1_05_returns,
   Rows.rowC1_06_returns,
+  Rows.rowC1_07,
+  Rows.rowC1_07Entry,
+  Rows.rowC1_07Sample,
   Rows.rowC1_08,
   Rows.c202,
   Rows.c206Run,
@@ -131,6 +140,11 @@ def rows : List Row := ([
   Rows.rowC5_05_finish,
   Rows.rowC8_03,
   Rows.rowC9_05,
+  Rows.rowD9_05,
+  Rows.rowD9_06,
+  Rows.rowD9_07,
+  Rows.rowD9_08,
+  Rows.rowD9_10,
   Rows.rowC1214,
   Rows.rowC1214state,
   Rows.rowC1208,
@@ -182,6 +196,7 @@ def rows : List Row := ([
   Rows.w3C804,
   Rows.w3C804Fold,
   Rows.w3C805Root,
+  Rows.w3C805OldRo,
   Rows.w3C805,
   Rows.w3C808,
   Rows.w3C809,

@@ -212,7 +212,7 @@ theorem shared_some (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
   have hst := e.frame.sharedApart.2.2.2.2.2
   rcases hq with hq | ⟨i, hi, ⟨hT, h0, ho, hq⟩ | hq⟩ | ⟨hT, hq⟩
   · exact PoolReady.reads_mapped hready (.inl hq)
-  · rw [((hready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho] at hq
+  · rw [((hready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 ho] at hq
     exact (hst hT).1 q (.inl (.inl ⟨i, h0, hi, .inl hq⟩))
   · exact (PoolReady.tlsByte hready hi (.inr (.inl hq))).1
   · exact (hst hT).1 q (.inl hq)

@@ -15,16 +15,19 @@ named RandomInit sites. C12.06 supplies image/TLS and targets; C12.05 supplies s
 C12.18 owes entropy stop provenance.
 -/
 
-/-- C12.17 · Normal log10 call adapter. Its consumer needs a return, not an XMM0 value. -/
-def log10GotReturn [Host] (S k : Nat) (m : MachineData) : Prop :=
-  Log10Spec S →
+/-- C12.17 · Normal log10 call adapter. Its consumer needs a return, not an XMM0 value.
+
+The text was corrected on 31 December 2026, with `Log10Spec`: the state at the callee's entry also has an argument that is not zero and has a clear sign bit, and the C
+library's fixed bytes in place. The pinned code calls `log10` with an absolute value that it has compared with zero. -/
+def log10GotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
+  Log10Spec rt S →
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "log10")) .after_current_instruction⟩)))) →
     SlotBound m "log10" → StackOk m 8 →
     step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
     (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
-      (StackOk a S) → Eventually (step1 Host.exe)
+      StackOk a S ∧ 0 < a.zmms.zmm0.toNat % 2 ^ 64 ∧ a.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet a S) a.dmem → Eventually (step1 Host.exe)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (NoEffectPost S a st.data))
         ⟨m, Host.addrOf k⟩)
 

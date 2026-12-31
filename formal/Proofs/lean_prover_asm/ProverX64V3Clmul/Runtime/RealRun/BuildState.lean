@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.BuildArgs
+public import ProverX64V3Clmul.Runtime.RealRun.Commit
 
 /-!
 # `BuildPre` at a stop
@@ -110,12 +111,6 @@ def gPowTablesB (R : Rec) (s : Stop) : Bool :=
       let v := off a (24 * k); let cap := usizeOf s v; let b := vecPtr s v
       mappedAtB s v 24 && decide (usizeOf s (off v 16) = 2 ^ 16) && decide (2 ^ 16 ≤ cap) && L.contains (b, 8 * cap) && noWrapB b (8 * 2 ^ 16) &&
         powersB s (g ^ 2 ^ (16 * k)) (2 ^ 16) 1 b
-
-/-- `FragmentFrame`. -/
-def fragmentFrameB (R : Rec) (s : Stop) (S size : Nat) (rs ro : List (BitVec 64 × Nat)) : Bool :=
-  let f := (s.reg .rsp - 8#64, size + 8); let scr := s.scratches.regions s.threadCount
-  decide (8 ≤ (s.reg .rsp).toNat) && noWrapB (s.reg .rsp) size && mappedAtB s (s.reg .rsp) size && offOwnB R s f && regionsApartB [f] scr &&
-    sharedApartB R s S (f :: rs) ro && gotApartB f.1 f.2 && offStackB s S scr && (s.σP R).live.all fun b ↦ apartB b.1 b.2 f.1 f.2
 
 /-- **The parts of `BuildPre`**, each with its name, in the order of the text. A part is a function, so that a premise computes only the parts that it takes. -/
 def buildParts (R : Rec) (s : Stop) (S : Nat) (L : LayoutRs) (A : BuildAreas) : List (String × (Unit → Bool)) :=
