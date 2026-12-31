@@ -94,7 +94,7 @@ theorem prove_any_call_closed_on_block {spec : X64ElfSpec} {lay : X64ElfLayout} 
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
         CallEndClosed Unit b tb off cd (b.rt.budget + 5896) k ks ke M t x (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
-  obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_any_call_closed_on_block_libDf hX hok
+  obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_any_call_closed_on_block_libDf hX hok hfst hoff
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
   intro b x R tb blk cell Sw M t hk hld hB htb P C hMx hRC hdk hge hS hSw hrk hv hrate
   exact H hk hld hB htb P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hrate
