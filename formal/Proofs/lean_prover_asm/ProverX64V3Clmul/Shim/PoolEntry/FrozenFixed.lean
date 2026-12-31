@@ -28,7 +28,7 @@ import ProverAsm.Heavy
 - **the return of a table's fill** (`P05TableFillReturnFixed`): the state at the call is the entry that the proof of the fill starts from (`Entry`), in place of `TableFillPre`. The frozen `TableFillPre` lets a window hold
   the caller's `IN_TASK` byte. New premises: the stack of a claim (`ClaimStack`), and the placed code of `keccak_f`;
 - **the build's progress** (`P05BuildProgressFixed`): the state at 118 has `BuildPreHeld` in place of the frozen `BuildPre`, and the exponent of each table's height is below 64 (`TausFit`). New premises: four relations
-  between the stacks, and the placed code of the functions that the build runs and `BuildBodies` does not name (`BuildBodiesMore`). Dropped: the premises that the proof does not use.;
+  between the stacks, and the placed code of the functions that the build runs and `BuildBodies` does not name (`BuildBodiesMore`). Dropped: the premises that the proof does not use;
 - **the build with no pool** (`P05BuildNoPool`), new: a build that starts with no pool and two threads or more. `BuildPreHeld` is false there. The clause says what the build does to the pool, and what each call of a table's
   fill gets, before and after the setup. The setup of `POOL` can stop at any stop entry, as its contract allows; under the conditions of the two setups (`SetupConditions`) it stops only at an end with a name;
 - **the linked file** in `P05Dispatch`, `P05BuildEntry`, `P05BuildColdSetup` and `P05FreshPlacement`: today's `ImageLink`, in place of the frozen one, which asks that the read-only objects are pairwise apart. A linker that merges
