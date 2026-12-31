@@ -145,6 +145,7 @@ theorem join_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o,
     (hcx : (reg t.st.data .rcx).toNat = (reg t.st.data .rax).toNat + 1)
     (hs : Step (arch lib Call Spawn) i S S') :
     (∀ j, j ≠ i → S'.thr j = S.thr j) ∧ ∃ l, S'.thr i = some { t with st := l } ∧ l.pc = Host.addrOf (k + 202) ∧
+      (∀ g, g ≠ .rax → reg l.data g = reg t.st.data g) ∧
       ((l.data.status.zf = true ∧ (wordsAt S.mem p).entry = (reg t.st.data .rax).toNat ∧
           (wordsAt S'.mem p).entry = (wordsAt S.mem p).entry + 1 ∧
           (wordsAt S'.mem p).exited = (wordsAt S.mem p).exited) ∨
@@ -157,7 +158,10 @@ theorem join_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o,
       rcases h3 with ⟨-, -, -, hso, -⟩ | ⟨-, -, hd, -, -⟩
       · exact hso
       · intro q _; rw [hd]) hs
-  refine ⟨hj, l, hl', hpc', ?_⟩
+  refine ⟨hj, l, hl', hpc', ?_, ?_⟩
+  · rcases hcase with ⟨-, -, hg, -, -⟩ | ⟨-, -, -, -, hg⟩
+    · exact fun g _ ↦ hg g
+    · exact hg
   rcases hcase with ⟨hw, hzf, -, hso, hwa⟩ | ⟨-, hzf, hd, -, -⟩
   · refine .inl ⟨hzf, hw, ?_, ?_⟩
     · show wordOf S'.mem (p + 256#64) 8 = wordOf S.mem (p + 256#64) 8 + 1
@@ -176,15 +180,16 @@ theorem exit_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o,
     (hr : t.mode = .run) (hpc : t.st.pc = Host.addrOf (k + 205)) (hl : ¬ lib (Host.addrOf (k + 205)))
     (hb : reg t.st.data .r14 = p) (hnw : NoWrap p poolBytes) (hmap : Mapped S.mem (exitedAt p) 8)
     (hxe : (wordsAt S.mem p).exited + 1 < 2 ^ 64) (hs : Step (arch lib Call Spawn) i S S') :
-    (∀ j, j ≠ i → S'.thr j = S.thr j) ∧ (∃ l, S'.thr i = some { t with st := l } ∧ l.pc = Host.addrOf (k + 206)) ∧
+    (∀ j, j ≠ i → S'.thr j = S.thr j) ∧ (∃ l, S'.thr i = some { t with st := l } ∧ l.pc = Host.addrOf (k + 206) ∧
+      ∀ g, reg l.data g = reg t.st.data g) ∧
       (wordsAt S'.mem p).entry = (wordsAt S.mem p).entry ∧
       (wordsAt S'.mem p).exited = (wordsAt S.mem p).exited + 1 := by
   have hfl : FlushAt Host.exe t.st := flushAt_lock (hp.1.getElem?_of exitD_at rfl) hpc
   have h0 := exit205 (m := { t.st.data with dmem := S.mem }) hp hb hnw hmap
   rw [← hpc] at h0
-  obtain ⟨l, hl', hm, hj, hpc', -, -, hso, hwa⟩ := step_of_acc (a := exitedAt p) hsys hsp ht hr (hpc ▸ hl) hfl h0
+  obtain ⟨l, hl', hm, hj, hpc', -, hg, hso, hwa⟩ := step_of_acc (a := exitedAt p) hsys hsp ht hr (hpc ▸ hl) hfl h0
     (fun st h ↦ h.2.2.2.1) hs
-  refine ⟨hj, ⟨l, hl', hpc'⟩, ?_, ?_⟩
+  refine ⟨hj, ⟨l, hl', hpc', hg⟩, ?_, ?_⟩
   · show wordOf S'.mem (p + 256#64) 8 = wordOf S.mem (p + 256#64) 8
     rw [hm]
     exact wordOf_tr fun j hj ↦ hso _ (entry_not_exited hj).2

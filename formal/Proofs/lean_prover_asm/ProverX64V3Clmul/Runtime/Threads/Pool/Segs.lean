@@ -18,11 +18,13 @@ segment goes from one place to the next:
 
 - `spin55_run`: from the spin's head to the generation's load (63);
 - `spin64_run`: from after it to the entry word's load (195), back to 63, or to the parking (69);
+- `spin66_run`: from the spin's count check (66), where the parking path comes back, to 63 or 69;
 - `seen192_run`, `seen208_run`: from after the loads at 191 and 207 to the spin's head or to 195;
 - `try196_run`: from after the entry word's load to 191, or to the join (201) with RCX one more than RAX and RAX
   below `2^63` (`AtJoin`);
 - `after202_run`: from after the join to 191, to the join again, or into `drain` (`AtDrain`: its return address the
   exit, 205, its argument the pool, RSP 8 below `sp`);
+- `after202_zf`: the same by the join's outcome: ZF set into `drain`, ZF clear to 191 or the join;
 - `back206_run`: from after the exit to the load at 207.
 -/
 
@@ -147,6 +149,14 @@ theorem spin64_run {u : MachineState} (hu : WAt k sp p 64 u) :
       fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (.inl (leaf_wat hnw hu hs rfl rfl hq))),
       fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (.inr (leaf_wat hnw hu hs rfl rfl hq))), trivial⟩
 
+/-- **From the spin's count check** (66, where the parking path comes back): to the generation's load or the
+parking. -/
+theorem spin66_run {u : MachineState} (hu : WAt k sp p 66 u) :
+    Eventually (WAcc sp) (fun st ↦ WAt k sp p 63 st ∨ WAt k sp p 69 st) u :=
+  wwalk (ret := 0) hp spin66 hnw hu ⟨trivial, trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_wat hnw hu hs rfl rfl hq)), trivial⟩
+
 /-- **After the generation's load at 191**: to the spin's head or the entry word's load. -/
 theorem seen192_run {u : MachineState} (hu : WAt k sp p 192 u) :
     Eventually (WAcc sp) (fun st ↦ WAt k sp p 55 st ∨ WAt k sp p 195 st) u :=
@@ -180,6 +190,23 @@ theorem after202_run {u : MachineState} (hu : WAt k sp p 202 u) :
         rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero], (hs.regs .rdi _ rfl).trans hu.r14,
         (hs.regs .r14 _ rfl).trans hu.r14,
         fun n hn ↦ hs.kept_ro (envW_wf hu.mapped hnw _).toWFRo _ (hu.mapped n hn)⟩)), trivial⟩
+
+/-- **After the join, by its outcome**: with ZF set (a success) into `drain`; with ZF clear to the load at 191 or to
+the join again. -/
+theorem after202_zf {u : MachineState} (hu : WAt k sp p 202 u) :
+    Eventually (WAcc sp) (fun st ↦ (u.data.status.zf = false ∧ (WAt k sp p 191 st ∨ AtJoin k sp p st)) ∨
+      (u.data.status.zf = true ∧ AtDrain k sp p st)) u :=
+  wwalk (ret := (Host.addrOf (k + 205)).toBitVec) hp after202 hnw hu ⟨trivial, trivial, rfl, trivial⟩
+    ⟨fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨by simpa [SBool.eval, envW, Env.ofMachine] using hc.2.1,
+        .inl (leaf_wat hnw hu hs rfl rfl hq)⟩),
+      fun _ ⟨hs, hc, hq⟩ ↦ .done _ (.inl ⟨by simpa [SBool.eval, envW, Env.ofMachine] using hc.2.1,
+        .inr (leaf_join hnw hu hs rfl rfl rfl rfl hc.1 hq)⟩),
+      fun st ⟨hs, hc, hq1, hq2⟩ ↦ .done _ (.inr ⟨by simpa [SBool.eval, envW, Env.ofMachine] using hc.1, hq1, hq2, by
+        refine (hs.regs .rsp _ rfl).trans ?_
+        show sp - 8#64 + BitVec.ofInt 64 0 = sp - 8#64
+        rw [show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero], (hs.regs .rdi _ rfl).trans hu.r14,
+        (hs.regs .r14 _ rfl).trans hu.r14,
+        fun n hn ↦ hs.kept_ro (envW_wf hu.mapped hnw _).toWFRo _ (hu.mapped n hn)⟩), trivial⟩
 
 /-- **After the exit**: to the generation's load at 207. -/
 theorem back206_run {u : MachineState} (hu : WAt k sp p 206 u) : Eventually (WAcc sp) (WAt k sp p 207) u :=

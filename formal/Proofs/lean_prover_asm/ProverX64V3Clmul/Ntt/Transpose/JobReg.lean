@@ -152,7 +152,7 @@ theorem head_seg {kr : Nat} (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtim
     have hq2 : QuietCall D m0 γ st.data.dmem D.rt.budget s2.data :=
       QuietCall.of h.ok w.claim b.stk h0 w.ghost w.solid (fun q hq => hC.saved.2 q (hk2 q hq)) hs3 hC.df (j := 176)
         hsp2 (by omega)
-    refine hq2.cxaIn trivial hA0 hn (Nat.le_refl _) hC.pc fun σ' s3 hpost hlive e1 e2 e3 => ?_
+    refine hq2.cxaIn trivial hA0 hn (Nat.le_refl _) hC.pc hC.dso fun σ' s3 hpost hlive e1 e2 e3 => ?_
     have hown : ∀ q, Own D t c m0 q → s3.data.dmem.get? q = s.data.dmem.get? q := fun q hq => by
       refine (quiet_own h b.pre b.stk w.claim w.solid hq2 (by omega) hsp2 hpost q hq).trans (hC.same q fun h' => ?_)
       rcases hq with ⟨i, hi, rfl⟩ | hq | hq

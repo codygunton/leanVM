@@ -42,7 +42,7 @@ def w3C703 : Row := Row.gid {
   work := ["C7.03"]
   stops := [atD "build" proveCode 118]
   premises := provePlaced "build" ++ [
-    model "8 ≤ S" "the model's stack: chosen"] ++
+    atStop "build" "8 ≤ S" (fun s ↦ decide (8 ≤ buildStack s)) (fun s ↦ s!"S = {buildStack s}") "S := buildStack"] ++
     buildPre "build" "BuildPre" }
 
 /-- **C7.03, the allocated windows** (`AllocatedWindows`): `BuildPre` at 118 and the state at 339. -/
@@ -53,9 +53,11 @@ def w3C703Windows : Row := Row.gid {
   stops := [atD "build" proveCode 118, afterD "powers" proveCode 339 "build"]
   premises := provePlaced "build" ++
     buildPre "build" "BuildPre" ++ [
-    needs "rspOf m = rspOf m₀ (m at 339, m₀ at 118)" "rspEqB between build and powers",
+    { name := "rspOf m = rspOf m₀ (m at 339, m₀ at 118)", stops := ["build", "powers"], check := fun c ↦ c.at "build" fun s ↦ c.at "powers" fun s' ↦
+        (verdictOf (s'.reg .rsp == s.reg .rsp) s!"rsp {s'.reg .rsp} and {s.reg .rsp}", "") },
     contract "∃ σ' lines, DispatchRt rt σ σ' pool wp cell T sc [] lines m₀ m (the pool's contract over the powers' dispatch)",
-    needs "KsAt m.dmem (reg m .r13) (gPowers a.run.span).toList (at 339)" "ksAtB (Layouts.lean) with gPowers from the model"] }
+    { name := "KsAt m.dmem (reg m .r13) (gPowers a.run.span).toList (at 339)", stops := ["build", "powers"], check := fun c ↦ c.at "build" fun s ↦ c.at "powers" fun s' ↦
+        (verdictOf (noWrapB (s'.reg .r13) (8 * spanOf s) && fits s'.dataRegions && powersB s' LeanVM.Parameters.g (spanOf s) 1 (s'.reg .r13)) s!"r13 {s'.reg .r13}", s!"a.run.span = {spanOf s}") }] }
 
 /-- **C7.04, the state's prefix** (`StatePrefixReturn`): `BuildPre` at 118 and the state at the S3 cut, taken as 1552 ([INFERENCE]: the draft's `c3` is not on main). -/
 def w3C704 : Row := Row.gid {

@@ -177,7 +177,7 @@ theorem LibOk.step0 (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (h
 theorem LibOk.rtStep (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (hK : ∀ q, K q → Q q) (hWr : ∀ q, Wr q → W q)
     (h : RtCallIn rt tb Rd Wr st post) (t : Tr rt Q K d0 st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
-  rcases h with ⟨S, σ, -, hpc, hpre, hmap, hnw, hdf, -, hw, hpost⟩ | ⟨S, σ, -, hpc, hpre, hdf, hrw, hpost⟩ |
+  rcases h with ⟨S, σ, -, hpc, hpre, hmap, hnw, hdf, -, hw, hpost⟩ | ⟨S, σ, -, hpc, hpre, hdf, hdso, hrw, hpost⟩ |
     ⟨S, σ, -, hpc, hpre, hdf, hrw, hout, hpost⟩ | ⟨S, σ, -, hpc, hpre, hpos, hdf, hrw, hpost⟩ |
     ⟨S, σ, -, hpc, hpre, hpos, hdf, hrw, hpost⟩
   · obtain ⟨m, pc⟩ := st
@@ -189,7 +189,7 @@ theorem LibOk.rtStep (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (
     obtain ⟨-, -, ⟨σ', hp, -⟩, -⟩ := h
     exact L.call hW hK t hpre.2.1 hp (fun q hq => hWr q (hw q (scratch_scratchRet hq))) (fun _ h => h.elim)
       (noGift_of_post hp)
-  · refine (Spec.apply (L.cxa S σ) hpc ⟨hpre, hdf⟩).mono fun st' h => ⟨hpost st' h, ?_⟩
+  · refine (Spec.apply (L.cxa S σ) hpc ⟨hpre, hdf, hdso⟩).mono fun st' h => ⟨hpost st' h, ?_⟩
     obtain ⟨-, -, ⟨σ', hp, -⟩, -⟩ := h
     exact L.call hW hK t hpre.2.1 hp (fun q hq => hWr q (hrw q (scratch_scratchRet hq)).2) (fun _ h => h.elim)
       (noGift_of_post hp)

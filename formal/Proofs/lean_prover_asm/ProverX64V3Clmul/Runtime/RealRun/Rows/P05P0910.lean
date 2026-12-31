@@ -1,13 +1,13 @@
 module
 
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.LaneA
+public import ProverX64V3Clmul.Runtime.RealRun.CallImage
+public import ProverX64V3Clmul.Runtime.RealRun.RowKit
+public import ProverAsm.Model.Segments.EventsFit
 public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteOnce
 public import Bridge.ProverX64V3Clmul.Code.Execute.SegmentsRun
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteMem
-public import ProverX64V3Clmul.Shim.Contracts
-public import ProverX64V3Clmul.Runtime.RealRun.Input
 
 /-!
 # P.05 and P.09/P.10 (form B) on a record: one call of Prove
@@ -16,56 +16,28 @@ public import ProverX64V3Clmul.Runtime.RealRun.Input
 `prove_build_each`, `Shim/P0910/BuildStatement.lean`) take the same premises at Prove's call; `BuildEach` adds the placements of
 `execute_once`, `segments::run` and `execute`'s memory walk, `md.Ok x.adv`, and the execution `r` itself.
 
-**One stop**: `call`, the entry of `leanvm_prover_prove` (directive 0), the arrival of the call to check (the first, or a later one
-with `nth`: a later call is the one with a pool and with `M`, `t` from the earlier calls). `r` (BuildEach) is the record's run
-from there: a record has stops, not each step, so `Trace r` and `r 0 = ⟨b.m0, …⟩` are what the record is of, not checked.
+**One stop**: `call`, the first arrival at the entry of `leanvm_prover_prove`: the first call of the process. A later call has a pool, a `TABLE` and an `M` from the calls before it:
+its checks are not written, and `call` is never one.
 
-**Ghosts**, of the context `b : Shim.Ctx` and the call:
+**Ghosts**, of the context `b : Shim.Ctx` and the call (`CallImage.lean`):
 - `b.k`, `cd`, `k`, `ks`, `ke`: the placements on the record's host. `b.m0`: the state at `call`.
-- `b.S`: the callees' stack, chosen as the mapped bytes below the frame (`RSP - frameSize` down to the thread's stack mapping's
-  `lo`, as much as `StackOk` needs); `S`, `Sc`, `Sw`: the model's stacks, chosen; `b.rt`, `b.σ₀`: the model's runtime, `σ₀`'s live
-  blocks from `stop.live` when the record traces the heap.
-- `b.buf`, `b.cap`: the output's buffer, read from the output's struct at RSI. `x`: the input, decoded from RDI's 192 bytes
-  (program, public input, advice, rate); `R`: the input's areas (its vectors' buffers).
-- `tb`: the thread's `fs_base`; `cell = tb + dtpoff(WORKER_ID)`; `off = dtpoff(SCRATCH)` (`image.json`'s `dtpoff`).
-- `M`, `t`: what earlier calls left: at the first call `M = ∅`, `t = none` (or `TABLES`' header if built); at a later call the
-  pool's and the tables' memory, read from `POOL`'s and `TABLES`' words.
-- `ex`, `Rp`: the statement's executor's run of `x` (computed from `x`, not from the record).
+- `b.S`: the mapped bytes below the frame, 8 kept back. `b.rt.budget`: `callBudget`. `Sc`, `Sw`, `S`: the least that the inequalities allow. `b.σ₀`: `Stop.σC`.
+- `b.buf`, `b.cap`: the output's buffer, read from the struct at RSI. `x`: the input, decoded from RDI's 192 bytes; `R`: the input's areas, as far as they are data memory (`InMem`).
+- `tb`: the thread's FS base; `cell`: its `WORKER_ID`; `off`: `SCRATCH`'s `@DTPOFF`; `M`: the dispatcher's own thread-locals (`OwnThread`); `t = none`.
+- `szs`, `secs`, `sp`, `sq`, `sv`: three sections at the labels that the premise names (`callSecs`). `md`: `.alloc`, which asks `eventsFit x.adv`. `ex`: the statement's executor's run of `x`. `r 0`: the state at `call`.
 
-**What stays `not checked`, by kind.** A contract holds over all states and no run decides it; a model choice is a ghost the
-theorem quantifies and the row picks; the rest are state premises whose check is not written yet (the check it needs in
-brackets). `InputAt` and `ValidInput` are checked (`inputAtB`, `validInputB`); so are the placements, `StackOk`, RSP's
-alignment and DF.
+`LegalCall`, `ExecOnlyAt` and `hMx` have the checks of the image, the statics' first values and the caller's part (`callParts`), from which `CallImageOf.lean` proves them.
 
-| premise | kind |
-|---|---|
-| `ProveLibrary` (RuntimeContracts, DfKept, stacks) for P.05, `ProveLibraryDf` (RuntimeContracts, LibDf, stacks) for P.09/P.10, `GetenvDbgProfSpec`, `RandomStateMasked` | contract |
-| the stacks `Sc`, `Sw`, `S`; `M` and `t` (`MemSafe`, `mapped M`, keys off `M`, `hMx`); `Trace r`, `r 0` | model choice |
-| `notOwn`, `GotSlots σ₀`, `RtPre b.rt b.S σ₀ m0` | model choice of `σ₀`; with `σ₀ := Stop.σ`, check not written (`rtPreB`) |
-| `ListPlaced`, `MorePlaced` | check not written (`placedB` over the lists) |
-| `BuildRunLink`, `ExecLink`, `LayoutSecs`, `addrOf gPowTablesLabel ≠ 0` | check not written (the host's labels and tables) |
-| `ExecOnlyAt`, `JumpTableAt`, `HintsJtAt` | check not written (`bytesB` on the read-only objects) |
-| `OutputAt` | check not written (`wordAtB` on the output's struct) |
-| the objects apart and not wrapping; `GotApart`; the input's areas off the output, buffer, stack; `GotOffStack`, `StartStatics` | check not written (`noWrapB`, `apartB`, `regionsApartB` on `D.regs` and the host's slots) |
-| `CallImage` (`LinkOk`, `FileAt`, `LoaderAt`, `HeldApart`) | check not written (`fileAtB`, `slotBoundB`, `linkOkB`) |
-| `HoleUnmapped` | check not written (`holeB` exists; not wired) |
-| `ReadyCall` | check not written (`wordAtB` on the statics, the threads' `SCRATCH`) |
-| `cellEq`, `inputHole`, `inputMapped`, `apart`, `live` | check not written (`dtpoff`, `mappedAtB` on `D.regs`, `apartB`, `stop.live`) |
-| `Exec.execute … = .ok ex`, `ReplayFacts`, `ReplayParts`; `md.Ok x.adv` (P.09/P.10) | check not written (the statement's executor on the decoded `x`) |
+**Not checked**: the contracts of the library; the runtime's invariant, a model choice; `Trace r`; `ReplayParts`, which `ProverEnd.replay_of_execute` proves of each run of the executor.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
 
-open NativeRustcX64
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.X64
 
 @[expose] public section
 
 def proveSym : String := "leanvm_prover_prove"
-
-/-- **The callees' stack `b.S`, chosen**: every byte of the thread's stack mapping below the frame (`RSP - frameSize` down to the
-mapping's `lo`), 8 kept back for the return address of the deepest call. -/
-def calleeStack (s : Stop) : Nat :=
-  (s.reg .rsp).toNat - ProverX64V3Clmul.Shim.frameSize - s.thread.stackLo - 8
 
 /-- The decoded input's shape and `R`'s regions, as ghosts. -/
 def inputGhosts (D : InputDec) : String :=
@@ -79,61 +51,77 @@ def onInput (name : String) (f : Stop → InputDec → Bool) : Premise :=
     | .error e => (.fails s!"rdi = {(s.reg .rdi).toNat}: {e}", "")
     | .ok D => (verdictOf (f s D) s!"rdi = {(s.reg .rdi).toNat}, {inputGhosts D}", inputGhosts D)⟩
 
-/-- The premises that the two share, at the stop `call`, with the library's premise `lib`. -/
-def proveCallPremises (lib : Premise) : List Premise :=
-  placedAt "Placed Prove.LeanvmProverProve.code b.k" ProverX64V3Clmul.Prove.LeanvmProverProve.code proveSym "call" ++
-  placedAt "Placed Prove.CpuProveExecution.code cd" ProverX64V3Clmul.Prove.CpuProveExecution.code
-    "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu15prove_execution" "call" ++ [
-  needs "ListPlaced, MorePlaced (each listed function placed)" "placedB over proverFunctions ++ proverFunctionsMore (one premise per function)",
-  needs "BuildRunLink (BuildLink, hrkPathError's address ≠ 0)" "the host's labels (Rec.image.labels/objects)",
-  needs "LayoutSecs szs secs sp sq sv (the layout tables' sections)" "the host's tables (Rec.image.tables)",
-  needs "ExecLink" "the host's labels",
-  needs "ExecOnlyAt b.σ₀ tb (frameSize + b.S) 1 R b.buf b.cap b.m0 (the executor's read-only objects at the entry)"
-    "bytesB on each read-only object (tables, vtables) with the host's labels",
-  needs "addrOf gPowTablesLabel ≠ 0" "the host's labels",
-  lib,
-  contract "GetenvDbgProfSpec b.rt b.rt.budget",
-  model "b.rt.budget + 6128 ≤ Sc, Sc + workerFrame ≤ Sw, Sc + workerFrame + drainFrame + 232 ≤ S + walkFrame"
-    "the model's stacks: chosen",
-  -- LegalCall b x R tb cell off M t, by its fields
-  onInput "LegalCall.hyp: EntryHyp b x R: InputAt R m0 rdi x (inputAtB, inputAt_of; R = InRegions of the struct and its areas)"
-    fun s D ↦ inputAtB s (s.reg .rdi) D,
-  needs "EntryHyp: OutputAt m0 rsi b.buf b.cap 1" "outputAtB (wordAtB on the output's struct)",
-  ⟨"EntryHyp: StackOk m0 (frameSize + b.S)", ["call"], fun c ↦ c.at "call" fun s ↦
-    let n := calleeStack s
-    (verdictOf (stackB s (ProverX64V3Clmul.Shim.frameSize + n)) s!"rsp = {(s.reg .rsp).toNat}, stack lo = {s.thread.stackLo}",
-      s!"b.S = {n}")⟩,
-  ⟨"EntryHyp: RSP ≡ 8 mod 16", ["call"], fun c ↦ c.at "call" fun s ↦
-    (verdictOf ((s.reg .rsp).toNat % 16 == 8) s!"rsp = {(s.reg .rsp).toNat}", "")⟩,
-  ⟨"EntryHyp: DF clear", ["call"], fun c ↦ c.at "call" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
-  needs "EntryHyp: JumpTableAt m0 b.k, HintsJtAt m0" "bytesB on the jump tables with the host's labels",
-  needs "EntryHyp: the objects (stack, input, output, jump table, buffer) do not wrap and are apart" "noWrapB, apartB on b.objs (Stop.reg)",
-  model "EntryHyp: the objects not the runtime's (notOwn), GotSlots σ₀, rt: RtPre b.rt b.S σ₀ m0"
-    "σ₀ is the model's runtime: chosen from stop.live",
-  needs "EntryHyp: the objects and the hints' jump table apart from the GOT slots (GotApart)" "gotApartB on the host's GOT slots",
-  needs "EntryHyp: the input's areas off the output, buffer, stack" "apartB on R's regions",
-  needs "EntryHyp: GotOffStack m0 b.S, StartStatics" "the host's GOT slots and statics' labels",
-  needs "LegalCall.image: CallImage proveImageAll σ₀ tb off … (LinkOk, FileAt, LoaderAt, HeldApart)"
-    "the image's checks: fileAtB (the tables' bytes), loaderAtB (GOT slots bound: slotBoundB), linkOkB",
-  needs "LegalCall.hole: HoleUnmapped m0.dmem" "holeB",
-  needs "LegalCall.ready: ReadyCall σ₀ tb cell off M t (TOPOLOGY, POOL, the scratch lines, TABLES, the dlog table)"
-    "readyB on the statics' words (wordAtB), the threads' SCRATCH; at the first call: POOL uninit",
-  model "LegalCall.safe: MemSafe proveImageAll σ₀ M; mapped M; keys off M" "M is chosen from the earlier calls",
-  needs "LegalCall.cellEq: cell = tb + dtpoff(WORKER_ID)" "Rec.image.dtpoff and fs_base",
-  needs "LegalCall: inputHole, inputMapped (the input's areas mapped, off the hole)" "mappedAtB on R's regions",
-  needs "LegalCall.apart: the held memory off the call's bytes; live: the stack off the live blocks" "apartB; stop.live",
-  model "hMx: M off execOnly.readOnly" "M is chosen",
-  onInput "ValidInput x, 1 ≤ x.rho ≤ 4 (validInputB, validInput_of)" fun _ D ↦
-    validInputB D.x && decide (1 ≤ D.x.rho) && decide (D.x.rho ≤ 4),
-  contract "RandomStateMasked b.rt (b.S - fsz) (startWrites tb) tb (the random keys)",
-  needs "Exec.execute x.prog x.input x.adv = .ok ex; ReplayFacts, ReplayParts of it" "the statement's executor on the decoded x (compiled)"]
+/-- The parts of `callParts` that `sel` takes: the text of a failure names the parts. -/
+def onCallParts (name : String) (sel : String → Bool) : Premise :=
+  ⟨name, ["call"], fun c ↦ c.at "call" fun s ↦ c.onHost fun h ↦ letI : Host := h
+    match decodeInput s (s.reg .rdi) with
+    | .error e => (.fails s!"rdi = {(s.reg .rdi).toNat}: {e}", "")
+    | .ok D =>
+      let g := s!"b.S = {callStack s}, buf = {(outBuf s).1.toNat}, cap = {(outBuf s).2}, tb = {(s.tbs 0).toNat}, M: the own thread-locals, t = none, {(s.liveBV.getD []).length} live blocks"
+      match (callParts c.rcd s D).filter fun p ↦ sel p.1 && !p.2 () with
+      | [] => (.holds, g)
+      | bad => (.fails (", ".intercalate (bad.map (·.1))), g)⟩
 
-/-- **P.05**, `pool_at_run_masked`. -/
+/-- The library's stack `b.rt.budget`: chosen, as `libStack` of the other rows. -/
+def callBudget : Nat := 2048
+
+/-- `SegRun.workerFrame`, `WalkMem.walkFrame`, `segRunFrame` and `execute_once`'s `frameSize` (their modules import the executor's proofs; `CallImageOf.lean` checks the numbers). -/
+def callFrames : List Nat := [2096, 2688, 5136, 2896]
+
+def callSc : Nat := callBudget + 6128
+def callSw : Nat := max (callSc + 2096) (callBudget + 51888)
+def callS : Nat := callSc + 2096 + drainFrame + 232 - 2688
+
+/-- An inequality of the model's stacks, at the numbers chosen. -/
+def stackLe (name : String) (a b : Stop → Nat) : Premise :=
+  atStop "call" name (fun s ↦ decide (a s ≤ b s)) (fun s ↦ s!"{a s} > {b s}") s!"b.rt.budget = {callBudget}, Sc = {callSc}, Sw = {callSw}, S = {callS}, b.S: the mapped stack below the frame"
+
+/-- The names of the premises, in P.09's statement and in P.05's. -/
+def callKeys : List (String × String) := [("ListPlaced", "hl"), ("MorePlaced", "hm"), ("Placed", "hp"), ("Placed#2", "hcd"), ("BuildRunLink", "L"), ("LayoutSecs", "E"), ("ExecLink", "hlk"),
+  ("ExecOnlyAt", "hxo"), ("Ne", "hT0"), ("GetenvDbgProfSpec", "hge"), ("le", "h1"), ("le#2", "h2"), ("le#3", "h3"), ("LegalCall", "I"), ("forall", "hMx"),
+  ("ValidInput", "hv"), ("le#4", "le"), ("le#5", "le#2"), ("RandomStateMasked", "hrk"), ("execute", "hex"), ("ReplayParts", "hparts")]
+
+/-- The premises that the two share, at the stop `call`, by P.09's names; `B`: the name of the library's premise. -/
+def proveCallPremises (B : String) : List Premise := contractsOf s!"{B}.contracts" ++ [
+  stackLe s!"{B}.contracts.Contracts.RuntimeFits" (fun _ ↦ callBudget) fun _ ↦ callS + 5136 + 2896,
+  atHost "call" s!"{B}.contracts.Contracts.eq_cell" (fun h s ↦ letI : Host := h; mappedAtB s (s.tbs 0 + addrOf workerIdDtpoffLabel) 8)
+    (fun h s ↦ letI : Host := h; s!"cell = {(s.tbs 0 + addrOf workerIdDtpoffLabel).toNat} is not mapped") "cell := the thread's WORKER_ID, by the program's DTPOFF",
+  placedPremise "Placed" ProverX64V3Clmul.Prove.LeanvmProverProve.code, codeAt proveSym "call",
+  placedPremise "Placed#2" ProverX64V3Clmul.Prove.CpuProveExecution.code, codeAt "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu15prove_execution" "call",
+  atHost "call" "ListPlaced" (fun h _ ↦ letI : Host := h; proverFunctions.all fun F ↦ placedB F.2)
+    (fun h _ ↦ letI : Host := h; s!"not placed: {(proverFunctions.filter fun F ↦ !placedB F.2).map (·.1)}") s!"{proverFunctions.length} functions",
+  atHost "call" "MorePlaced" (fun h _ ↦ letI : Host := h; proverFunctionsMore.all fun F ↦ placedB F.2)
+    (fun h _ ↦ letI : Host := h; s!"not placed: {(proverFunctionsMore.filter fun F ↦ !placedB F.2).map (·.1)}") s!"{proverFunctionsMore.length} functions",
+  atHost "call" "BuildRunLink" (fun h _ ↦ letI : Host := h; linksB) (fun _ _ ↦ "linksB"),
+  atHost "call" "ExecLink" (fun h _ ↦ letI : Host := h; linksB) (fun _ _ ↦ "linksB"),
+  atHost "call" "LayoutSecs" (fun h _ ↦ letI : Host := h; layoutSecsB) (fun _ _ ↦ "layoutSecsB") "szs, secs := three sections at the three labels (callSecs)",
+  onCallParts "ExecOnlyAt" fun p ↦ p.startsWith "LinkOk" || p.startsWith "FileAt" || p.startsWith "HeldApart",
+  atHost "call" "Ne" (fun h _ ↦ letI : Host := h; decide (addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)) (fun _ _ ↦ "the label is at 0"),
+  .notChecked s!"{B}.df" "a contract of the C library over all states",
+  stackLe s!"{B}.build" (fun _ ↦ callBudget + 128448) callStack,
+  stackLe s!"{B}.layout" (fun _ ↦ 2 * callBudget + 9936) callStack,
+  stackLe s!"{B}.once" (fun _ ↦ callS + 5136 + 2896 + 1696) callStack,
+  stackLe s!"{B}.worker" (fun _ ↦ callBudget + 51888) fun _ ↦ callSw,
+  .notChecked "GetenvDbgProfSpec" "a contract of the C library over all states",
+  stackLe "le" (fun _ ↦ callBudget + 6128) fun _ ↦ callSc,
+  stackLe "le#2" (fun _ ↦ callSc + 2096) fun _ ↦ callSw,
+  stackLe "le#3" (fun _ ↦ callSc + 2096 + drainFrame + 232) fun _ ↦ callS + 2688,
+  onCallParts "LegalCall" fun _ ↦ true,
+  onCallParts "forall" (["LinkOk.off", "HeldApart.cellsOff"].contains ·),
+  onInput "ValidInput" fun _ D ↦ validInputB D.x,
+  onInput "le#4" fun _ D ↦ decide (1 ≤ D.x.rho),
+  onInput "le#5" fun _ D ↦ decide (D.x.rho ≤ 4),
+  .notChecked "RandomStateMasked" "a contract of the C library over all states",
+  onInput "execute" fun _ D ↦ (LeanVM.Prover.Exec.execute D.x.prog D.x.input D.x.adv).isOk,
+  .notChecked "ReplayParts" "a statement on the model: of the statement's executor alone; ProverEnd.replay_of_execute proves it, with Rp, of each of its runs"]
+
+/-- **P.05**, `pool_at_run_masked`: its premises on the state at the call. The states that its conclusion speaks of (the keys `c1:…`) are not checked here. -/
 def p05 : Row where
   id := "P.05:pool_at_run_masked"
   thm := "ProverX64V3Clmul.Execute.ExecOnce.pool_at_run_masked"
+  work := ["P.05"]
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
-  premises := proveCallPremises (contract "ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off (RuntimeContracts, DfKept, stacks)")
+  premises := (proveCallPremises "B").map (Premise.renameTo callKeys)
 
 /-- **P.09/P.10** (form B), `BuildEach`.
 
@@ -142,17 +130,16 @@ def p05 : Row where
 library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
 def p0910 : Row where
   id := "P.09/P.10:BuildEach"
-  thm := "ProverAsm.Wave0.Build.BuildEach (prove_build_each)"
+  thm := "ProverAsm.Wave0.Build.BuildEach"
+  work := ["P.09", "P.10"]
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
-  premises := proveCallPremises (contract "ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off (RuntimeContracts, LibDf, stacks)") ++
-    placedAt "Placed Execute.ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code
-      "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute12execute_once" "call" ++
-    placedAt "Placed Execute.SegmentsRun.code ks" ProverX64V3Clmul.Execute.SegmentsRun.code
-      "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run" "call" ++
-    placedAt "Placed Execute.ExecuteMem.code ke" ProverX64V3Clmul.Execute.ExecuteMem.code
-      "_RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_" "call" ++ [
-    needs "md.Ok x.adv (for md = .alloc: eventsFit x.adv)" "decide eventsFit on the decoded advice",
-    model "Trace r, r 0 = ⟨b.m0, addrOf b.k⟩" "the record is of one run from call: its stops, not each step"]
+  premises := proveCallPremises "ProveLibraryDf" ++ [
+    placedPremise "Placed#3" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code, codeAt "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute12execute_once" "call",
+    placedPremise "Placed#4" ProverX64V3Clmul.Execute.SegmentsRun.code, codeAt "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run" "call",
+    placedPremise "Placed#5" ProverX64V3Clmul.Execute.ExecuteMem.code, codeAt "_RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_" "call",
+    onInput "Ok" fun _ D ↦ ProverAsm.Model.Segments.eventsFit D.x.adv,
+    .notChecked "Trace" "a contract over all steps: the record has stops, not each step",
+    atHost "call" "eq_r" (fun h s ↦ letI : Host := h; (placeOf ProverX64V3Clmul.Prove.LeanvmProverProve.code).any (pcB s)) (fun _ s ↦ s!"pc {s.pc}") "r 0 := the state at the stop"]
 
 end
 

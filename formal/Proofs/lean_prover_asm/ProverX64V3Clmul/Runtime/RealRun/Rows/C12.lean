@@ -166,7 +166,10 @@ def c1217destructor : Row :=
         check := fun c ↦ c.at site fun s ↦ c.onHost fun h ↦ letI : Host := h
           (verdictOf (slotBoundB s l) s!"the slot holds {wordVal s (gotAddr l) 8}", "") }] ++
       rtPreJ site "RtPre" ++ [
-      dfK site "df"] }
+      dfK site "df",
+      { name := "reg", stops := [site]
+        check := fun c ↦ c.at site fun s ↦ c.onHost fun h ↦ letI : Host := h
+          (verdictOf (s.reg .rdx == ProverAsm.Runtime.addrOf ProverAsm.Runtime.dsoHandleWordLabel) s!"rdx = {(s.reg .rdx).toNat}", "the image's word for the handle") }] }
 
 end
 

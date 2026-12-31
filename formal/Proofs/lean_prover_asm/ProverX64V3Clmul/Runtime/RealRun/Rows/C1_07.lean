@@ -27,9 +27,6 @@ The variables: `S0 = Sx = 2048` and `Sr = 4096` are chosen, and `S = 40000`, whi
 `off` is `sc.off`, `rt` is free. `msg`, `sponge`, `proof`, `pv`, `p` are read off the frame (`Commit.lean`).
 
 **`CommitPost` is what `commit_keeping`'s theorem claims, a premise here.** Its parts that the two states decide are checked: the stack pointer, the live registers and slots, and `row_words`.
-
-**`CommitPre.Regions` fails on every linked program**: it asks that the read-only tables are pairwise apart, and the linker gives equal tables one address. `+ CommitPre.Regions, the tables may share bytes`
-is the clause of `CommitPreRo` (`Contract/Prove/LateStartRo.lean`), without that condition.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -86,8 +83,7 @@ def commitStates (e x : String) : List Premise :=
   let two := fun (name : String) (f : Stop → Stop → Bool) (t : Stop → Stop → String) ↦
     ({ name, stops := [e, x], check := fun c ↦ c.at e fun a ↦ c.at x fun b ↦ (verdictOf (f a b) (t a b), "") } : Premise)
   commitPrePremises "CommitPre." e oodStack ++ oodEntryPremises "OodEntry." e oodStack ++
-    [ regionsRoPremise "+ CommitPre.Regions, the tables may share bytes" e oodStack (fun h s ↦ letI : Host := h; commitMsg s :: commitResults s ++
-        vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)]) fun h _ ↦ letI : Host := h; tableRegions commitTables, .notChecked "CommitPost" "the runtime's state after the call, the tables and the tree in memory: `commit_keeping`'s claim, checked in part below",
+    [ .notChecked "CommitPost" "the runtime's state after the call, the tables and the tree in memory: `commit_keeping`'s claim, checked in part below",
       two "+ CommitPost: RSP" (fun a b ↦ decide (b.reg .rsp = a.reg .rsp)) fun a b ↦ s!"{a.reg .rsp} and {b.reg .rsp}",
       two "+ CommitPost: RegsAt" (fun a b ↦ decide (b.reg .rbp = BitVec.ofNat 64 (a.frameWord 1696) ∧ b.reg .r13 = BitVec.ofNat 64 (a.frameWord 136) ∧
         b.reg .r14 = BitVec.ofNat 64 (a.frameWord 1840))) fun a b ↦ s!"rbp {b.reg .rbp}, r13 {b.reg .r13}, r14 {b.reg .r14}; {a.frameWord 1696} {a.frameWord 136} {a.frameWord 1840}",

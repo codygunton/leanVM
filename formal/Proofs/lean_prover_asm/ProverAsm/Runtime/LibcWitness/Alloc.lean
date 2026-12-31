@@ -422,7 +422,7 @@ theorem free_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : FreeSpec (wrt B) S
 nothing, and the runtime's state is unchanged. -/
 theorem cxaThreadAtexit_spec (hp : Placed (libcOf N) k) (hdf : DfKept) : CxaThreadAtexitSpec (wrt B) S := by
   intro σ
-  refine spec_df hdf fun m hpre _ => ?_
+  refine spec_df' hdf (fun _ h => h.2.1) fun m ⟨hpre, _⟩ => ?_
   rw [lbl hp (i := 56) rfl]
   exact Eventually.mono (ret0 hp rfl (by simp [cxa]) e_cxa rfl rfl rfl (by decide)
     (st := ⟨m, _⟩) rfl (stackOk_zero hpre.1) rfl rfl) fun _ ⟨h1, h2, h3, _, h5⟩ =>
