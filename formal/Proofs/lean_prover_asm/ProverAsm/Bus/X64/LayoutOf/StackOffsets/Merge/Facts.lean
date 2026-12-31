@@ -65,7 +65,9 @@ theorem pre_parts [Kraken.Labels] (hpre : MergePre rt S σ sizes l r sp m0) :
       SizesRefAt m0.dmem (reg m0 .rcx) sp sizes ∧
       Regions σ m0 S ((reg m0 .rdx, 8 * (l ++ r).length) ::
         rsPre (l ++ r).length sizes.length (reg m0 .rdi) sp (reg m0 .rcx)) ∧
-      m0.df = false := hpre
+      m0.df = false :=
+  let ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := hpre
+  ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13.df⟩
 
 omit [Host] in
 /-- The stack's bounds at the entry. -/
