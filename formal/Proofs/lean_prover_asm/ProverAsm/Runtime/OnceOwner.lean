@@ -324,13 +324,13 @@ theorem rtPostRel_kept {S : Nat} {σ σ' : RtState} {X Rel : BitVec 64 → Prop}
 what the claim may write. -/
 theorem rtCallIn_writes (h : RtCallIn (rt.at σ₀) tb Rd Wr st P) :
     RtCallIn (rt.at σ₀) tb Rd Wr st fun s' ↦ P s' ∧ KeptBut Wr σ₀ st.data.dmem s'.data.dmem := by
-  rcases h with ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h⟩ |
+  rcases h with ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩ |
     ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h6, h⟩ <;>
   obtain rfl : σ = σ₀ := h1.2
   · refine .inl ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, fun st' h' ↦ ⟨h st' h', ?_⟩⟩
     obtain ⟨-, -, ⟨σ', hr, -⟩, -⟩ := h'
     exact rtPostRel_kept hr (fun q hq ↦ h8 q (ret_of_scratch hq)) fun _ h ↦ False.elim h
-  · refine .inr (.inl ⟨S, σ, h1, h2, h3, h4, h5, fun st' h' ↦ ⟨h st' h', ?_⟩⟩)
+  · refine .inr (.inl ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' h' ↦ ⟨h st' h', ?_⟩⟩)
     obtain ⟨-, -, ⟨σ', hr, -⟩, -⟩ := h'
     exact rtPostRel_kept hr (fun q hq ↦ (h5 q (ret_of_scratch hq)).2) fun _ h ↦ False.elim h
   · refine .inr (.inr (.inl ⟨S, σ, h1, h2, h3, h4, h5, h6, fun st' h' ↦ ⟨h st' h', ?_⟩⟩))
