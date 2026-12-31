@@ -59,7 +59,7 @@ def lay : X64ElfLayout where
 theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
 
 /-- The host of `spec` at `lay`. -/
-instance host : Host := mkX64Host spec lay lay_structuralOk
+@[instance_reducible, local instance] def host : Host := mkX64Host spec lay lay_structuralOk
 
 private theorem rcAddr : roundConstsAddr = (0x1000 : BitVec 64) :=
   (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide))).trans (by decide)

@@ -31,9 +31,6 @@ open ProverX64V3Clmul.DispKit (Runs Steps SetupStopOf)
 open ProverX64V3Clmul.Runtime (holeRt)
 open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites startEnds_of_keys startEnds_of_keys_or)
 
--- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
-set_option linter.concreteInstances false
-
 public section
 
 /-- **One call of Prove in a process that loaded a checked file, whose stop entries have different addresses.** -/

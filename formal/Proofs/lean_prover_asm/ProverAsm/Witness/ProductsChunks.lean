@@ -31,6 +31,8 @@ open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverAsm.Statement.Comm
 open ProverAsm.Statement ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Bus.X64.Products
 open ProverAsm.Witness.Commit ProverAsm.Witness.BusEntry XmssAsm.Witness ProverAsm.Model.Gkr
 
+attribute [local instance high] ProverAsm.Witness.BusEntry.labelsE
+
 /-! ## `fold_scalar`'s job -/
 
 abbrev dataF : BitVec 64 := 0x500000
