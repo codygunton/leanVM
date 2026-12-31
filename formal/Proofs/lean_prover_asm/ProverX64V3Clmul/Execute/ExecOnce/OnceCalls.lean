@@ -16,6 +16,7 @@ import ProverAsm.Heavy
 or a stop in `Stp`. The call is that of the entry `m2`, which has the `TOPOLOGY` that the dispatch detected
 (`hist_restart`); `m2` differs from the entry in these bytes only.
 
+- `dispatch_of_entry_of`: the part up to 381 for names with `PoolOf W`;
 - `OnceStop`, `onceStop_ok`: the stops of a process that can set its pool up, and that a dispatch may reach
   (`StopsOk`): an allocation failure, a stop inside a setup, or the entry at which the dispatcher raises a claim's
   panic;
@@ -32,7 +33,7 @@ open ProverAsm.Contract.Prove
 open ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Model.Execute
 open ProverAsm.Model.End
-open ProverX64V3Clmul.DispKit (ColdStop)
+open ProverX64V3Clmul.DispKit (ColdStop PoolEndsOf)
 open ProverX64V3Clmul.Execute.ExecuteExecuteOnce (code)
 open ProverX64V3Clmul.Execute.ExecOnce.PlanJob
 open ProverX64V3Clmul.Execute.SegWalk (ExecErrorNewAllocSpec)
@@ -209,8 +210,8 @@ theorem calls_of_shared [WalkMem.SitesLaw] {V : ExecVocab} {c0 : Call} {R : BitV
     ⟨word 0 (by decide), word 1 (by decide), word 2 (by decide)⟩
     ⟨word 3 (by decide), word 4 (by decide), word 5 (by decide)⟩ hev hx hp
 
-/-- **`dispatch_of_entry` for the stops of a call in the memory `w`** (`StartStopsAt`; `hw` as in `dispatch_381_at`). -/
-theorem dispatch_of_entry_at {V : ExecVocab} (hpl : Placed code k)
+/-- **`dispatch_of_entry_at` for names with `PoolOf W`** (`hp0`), with a new pool in `W` (`hW`). -/
+theorem dispatch_of_entry_of {V : ExecVocab} {W : BitVec 64 → Prop} (hW : PoolUninit ms.dmem → PoolEndsOf W Stp rt tb off) (hp0 : ∀ r Hq d, V.Sh.At r d Hq → PoolOf W d) (hpl : Placed code k)
     (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0)
     (hP : ProgramLaws PR) (hN : NameLaw PR) (hmf : program.decoded.mainFrame < maxCells)
@@ -220,7 +221,7 @@ theorem dispatch_of_entry_at {V : ExecVocab} (hpl : Placed code k)
     (htls : TlsGetAddrSpec rt S tb) (L : OnceLib (plainRt rt V.Sh) S)
     (hlink : ∀ r Hq Lb d, (onceCall V rt S σ H program m).fr.RtNow (plainView r Hq) Lb d →
       (onceCall V rt S σ H program m).fr.Keeps d → V.Sh.At r d.dmem Hq →
-      HeldLink V.Sh (readyVocab tb cell off σs ms) rt (ImgRw tb) r d Hq) :
+      HeldLinkOf (PoolOf W) V.Sh (readyVocab tb cell off σs ms) rt (ImgRw tb) r d Hq) :
     ∃ ctrl N, HintMapAt (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) m.dmem (reg m .rsi)
         program.decoded.hints ctrl N ∧
       Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (g : Nat → BitVec 64) (b1 E : List Region) (ph : Nat → PartHdr)
@@ -262,9 +263,33 @@ theorem dispatch_of_entry_at {V : ExecVocab} (hpl : Placed code k)
     · exact h.progGot.at_byte hq
     · exact (h.rt.2.2.2.2.1.2.1 b (h.blLive b hb)).at_byte hq
   have hcnt : (program.decoded.hints.flatMap (·.2)).length < 2 ^ 32 := (seed_sizes hsp hv hmf).1
-  exact (dispatch_381_at (σs := σs) (ms := ms) hpl he he2 hD.lab hD.vtNw L.df hset hw hcs hD.roomT hD.roomP hD.topo hD.pool rfl
+  exact (dispatch_381_of (σs := σs) (ms := ms) hpl he he2 hD.lab hD.vtNw L.df hW hp0 hset hw hcs hD.roomT hD.roomP hD.topo hD.pool rfl
     hD.img hro hmap hgot hM hcnt hD.plan hD.vt hD.roomD hD.budget hst hD.drain hD.lone hD.clos hlink a1).mono
     fun s2 a2 ↦ a2.imp_right fun ⟨b1, E, ph, hx, hp, T, hT, ht⟩ ↦ ⟨_, b1, E, ph, _, T, hx, hp, hT, ht⟩
+
+/-- **`dispatch_of_entry` for the stops of a call in the memory `w`** (`StartStopsAt`; `hw` as in `dispatch_381_at`). -/
+theorem dispatch_of_entry_at {V : ExecVocab} (hpl : Placed code k)
+    (h : ExecuteOncePre V Z σ0 m0 PR rt (S + frameSize) σ H x program bl seg m)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0)
+    (hP : ProgramLaws PR) (hN : NameLaw PR) (hmf : program.decoded.mainFrame < maxCells)
+    (hnm : (program.decoded.witness.map (·.1)).Nodup) {w : DataMem} (hset : PlanJob.StartStopsAt ProverX64V3Clmul.Runtime.AllocAbort Stp rt tb off ms w) (hw : ∀ r Hq d, V.Sh.At r d Hq → TopoCold d → TopoCold w) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
+    (hD : PlanSite Cs rt (onceCall V rt S σ H program m) σ tb cell off St Sp Sd)
+    (hfmt : TwiceFormatSpec (plainRt rt V.Sh) S) (hnew : ExecErrorNewAllocSpec (plainRt rt V.Sh) S)
+    (htls : TlsGetAddrSpec rt S tb) (L : OnceLib (plainRt rt V.Sh) S)
+    (hlink : ∀ r Hq Lb d, (onceCall V rt S σ H program m).fr.RtNow (plainView r Hq) Lb d →
+      (onceCall V rt S σ H program m).fr.Keeps d → V.Sh.At r d.dmem Hq →
+      HeldLink V.Sh (readyVocab tb cell off σs ms) rt (ImgRw tb) r d Hq) :
+    ∃ ctrl N, HintMapAt (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) m.dmem (reg m .rsi)
+        program.decoded.hints ctrl N ∧
+      Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (g : Nat → BitVec 64) (b1 E : List Region) (ph : Nat → PartHdr)
+        (M : DataMem → Prop) (T : Nat),
+        PlanParts (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) (onceCall V rt S σ H program m)
+            program.decoded.prog.length program.decoded.hints M (fun _ ↦ False) b1 g E
+            (EoDone (onceCall V rt S σ H program m) program.decoded.prog.length program.decoded.hints ctrl N g E) ph ∧
+          PlanDone k (onceCall V rt S σ H program m) program.decoded.prog.length program.decoded.hints M (fun _ ↦ False)
+            b1 g st ∧ T < 2 ^ 64 ∧ TopologyAt T st.data.dmem) ⟨m, Host.addrOf k⟩ :=
+  dispatch_of_entry_of (W := fun _ ↦ True) (fun hu ↦ ⟨fun hS hs hc ↦ ((hset.pool hu).run hS hs hc).of_true⟩) (fun _ _ _ _ _ _ _ ↦ trivial) hpl h hsp hv hO hP hN hmf hnm hset hw hcs hst hD hfmt hnew htls L
+    fun r Hq Lb d h1 h2 h3 ↦ (hlink r Hq Lb d h1 h2 h3).of
 
 /-- **From the entry to the end of `Plan::new`'s dispatch** (381), or a stop. The names of the witness are distinct and
 the main frame is in bounds, so no early error returns. `hlink`: the walk's shared memory takes the dispatch's step. -/

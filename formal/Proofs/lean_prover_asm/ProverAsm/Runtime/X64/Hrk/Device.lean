@@ -410,13 +410,13 @@ theorem end_lim (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) {p : BitVec 64}
 end
 
 section
-variable [Host] {s0 : MachineState} {V : Seen} {rt : Runtime} {R : Retries rt} {S S0 : Nat} {σ0 σ σ' : RtState} {mi m1 m m' : MachineData}
+variable [Host] {N : MachineState → Prop} {On : MachineState → Prop} {V : Seen} {rt : Runtime} {R : Retries rt} {Cm : CallRel} {U : AskRel} {I : RtState → DataMem → Nat → Prop} {S S0 : Nat} {σ0 σ σ' : RtState} {mi m1 m m' : MachineData}
   {e : BitVec 64} {k ko ki : Nat}
 
 /-- What the closure's run reaches. -/
-@[expose] def Goal (s0 : MachineState) (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (mi m1 : MachineData)
+@[expose] def Goal (N : MachineState → Prop) (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (mi m1 : MachineData)
     (st : MachineState) : Prop :=
-  (st.pc = retOf m1 ∧ rspOf st.data = rspOf m1 + 8#64 ∧ Post V e rt S σ0 mi m1 st.data) ∨ ¬ Runs Host.exe s0 st
+  (st.pc = retOf m1 ∧ rspOf st.data = rspOf m1 + 8#64 ∧ Post V e rt S σ0 mi m1 st.data) ∨ N st
 
 /-- The body's state at a machine with the same registers and memory. -/
 theorem Mid.same (hM : Mid rt S σ0 mi m1 σ m) (hr : m'.regs = m.regs) (hd : m'.dmem = m.dmem) (hf : m'.df = m.df) :
@@ -475,7 +475,7 @@ theorem end_ok (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hM : Mid rt S σ0 mi 
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 464 8).eval (env mi m ret)))
     (h : ∃ w, WordAt st.data.dmem (sa mi 136) 4 w ∧ (w = 0 ∧ WordAt st.data.dmem (sa mi 24) 8 0 ∨
       ∃ v : BitVec 64, v ≠ 0#64 ∧ WordAt st.data.dmem (sa mi 24) 8 v.toNat ∧ (PathMaskAt mi.dmem → OpenFailed V e))) :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 mi m1) st := by
+    Eventually (step1 Host.exe) (Goal N V e rt S σ0 mi m1) st := by
   have ld : ∀ {o : Nat} {x : BitVec 64}, (o, x) ∈ saves m1 → o ≤ 640 →
       (Sym.load 0 o 8).eval (env mi m ret) = x :=
     fun {o x} h hle ↦ load_reg (a := sa mi (640 - o)) (sa_add hle) (hM.saved (o, x) h)
@@ -590,7 +590,7 @@ theorem err_written {S1 : SState} {ret : BitVec 64} {t : Sym} (hm : Match (env m
 theorem dev_back (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 45)) (hM : Mid rt S σ0 mi m1 σ st.data)
     (h : WordAt st.data.dmem (sa mi 224) 4 0 ∨ WordAt st.data.dmem (sa mi 224) 4 1 ∧ ∃ v : BitVec 64, v ≠ 0#64 ∧
-      WordAt st.data.dmem (sa mi 216) 8 v.toNat ∧ (PathMaskAt mi.dmem → OpenFailed V e)) : Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 mi m1) st := by
+      WordAt st.data.dmem (sa mi 216) 8 v.toNat ∧ (PathMaskAt mi.dmem → OpenFailed V e)) : Eventually (step1 Host.exe) (Goal N V e rt S σ0 mi m1) st := by
   have hB := he.base
   have tag : ∀ t : Nat, t < 2 ^ 32 → WordAt st.data.dmem (sa mi 224) 4 t →
       ∀ w ∈ [(⟨0, 416, 4, .lit t⟩ : Write)], ∀ i < w.n,
@@ -749,11 +749,13 @@ theorem vec_ok (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hp : NativeRustcX64.P
 /-- **The body**, from the first vector instruction. -/
 theorem dev_body (he : Pre rt S σ0 mi m1) (hS : 640 + (80 + S0) ≤ S) (hp : NativeRustcX64.Placed code k)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
-    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : LibcIn s0 R S0 e V) {st : MachineState}
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {W : Seen} {A : Label → Int64 → Prop} (hA : A "open64" (Host.addrOf (ko + 95)))
+    (hW : HrkCallsWith rt Cm U S0 e W) {Z : BitVec 64 → Prop} {E D : Nat → Seen → MachineState → Prop} (hX : Keeps rt Cm U I W A e Z E D) {F : Seen} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 26)) (hM : Mid rt S σ0 mi m1 σ st.data)
     (hv0 : Two st.data .mm0 0 ones) (hv1 : Two st.data .mm1 0 0) (hv2 : Two st.data .mm2 ones ones)
-    (hv3 : Two st.data .mm3 ones 0) :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 mi m1) st := by
+    (hv3 : Two st.data .mm3 ones 0) (hx : Z (rspOf mi - 640#64 - 80#64))
+    {q : Nat} (K : ∀ q F', Seen.Le F F' → ∀ r, r.pc = retOf m1 ∧ rspOf r.data = rspOf m1 + 8#64 ∧ Post F' e rt S σ0 mi m1 r.data → Eventually (step1 Host.exe) (E q F') r) :
+    Eventually (step1 Host.exe) (E q F) st := by
   have hS' : 640 ≤ S := by omega
   have hB := he.base
   have h1 := hB.rt.1.1
@@ -770,6 +772,7 @@ theorem dev_body (he : Pre rt S σ0 mi m1) (hS : 640 + (80 + S0) ≤ S) (hp : Na
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl
   · -- A zero byte in the path: not with the image's constant.
+    refine Eventually.bind (p := Goal (fun _ ↦ False) F e rt S σ0 mi m1) ?_ fun st' h ↦ h.elim (K q F .refl st') False.elim
     refine end_ok he hS' hM3 h4.1 hk4 (h4.1.sameOutside_within hwf rfl) rfl ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨rfl, rfl⟩
       h4.2.2 (err_written h4.1 rfl h74 fun hpm ↦ ?_)
     have hl := (hv hpm).ok (env := env mi st3.data (Host.addrOf (k + 45)).toBitVec)
@@ -818,11 +821,9 @@ theorem dev_body (he : Pre rt S σ0 mi m1) (hS : 640 + (80 + S0) ≤ S) (hp : Na
   have hpre : Open.Pre rt (80 + S0) σ st4.data := open_pre he hS hM3 hr4 hrsp4 hdi4
     ((h4.1.regs .rsi _ rfl).trans (a (j := 8) (by decide))) ((h4.1.regs .rdx _ rfl).trans (a (j := 392) (by decide)))
     hdf4 hcons
-  refine (Open.open_ok (Nat.le_refl _) hpo hpi hL (h4.2.2.1.trans (hpo.label (j := 0) rfl)) hpre).bind
-    fun st5 h5 ↦ ?_
-  rcases h5 with ⟨hpc5, hrsp5, ⟨σ', hr5⟩, hsv5, hdf5, hres⟩ | h5
-  swap
-  · exact .done _ (.inr h5)
+  refine Open.open_ok (Nat.le_refl _) hpo hpi hA hW hX (h4.2.2.1.trans (hpo.label (j := 0) rfl)) hpre
+    (by rw [show rspOf st4.data = _ from hrsp4]; exact hx) fun q F' hle st5 h5 ↦ ?_
+  obtain ⟨hpc5, hrsp5, ⟨σ', hr5⟩, hsv5, hdf5, hres⟩ := h5
   have hr5' : Run rt σ σ' (Wm S mi) st4.data st5.data := hr5.mono fun p hp ↦ by
     rcases hp with (hp | hp) | hp
     · left
@@ -841,15 +842,18 @@ theorem dev_body (he : Pre rt S σ0 mi m1) (hS : 640 + (80 + S0) ≤ S) (hp : Na
       (hsv5 .r15 rfl).trans ((g4 .r15 _ rfl).trans (BitVec.add_zero _)), hdf5⟩
     ⟨(hsv5 .r12 rfl).trans (g4 .r12 _ rfl), (hsv5 .r13 rfl).trans (g4 .r13 _ rfl)⟩
   rw [hdi4, sa_add (by decide)] at hres
+  refine Eventually.bind (p := Goal (fun _ ↦ False) F' e rt S σ0 mi m1) ?_ fun st' h ↦ h.elim (K q F' hle st') False.elim
   exact dev_back he hS' hp (hpc5.trans h4.2.2.2) hM5 (hres.imp id fun ⟨h1, hf, v, hv, h2⟩ ↦
     ⟨h1, v, fun h0 ↦ absurd (h0 ▸ hv) (by decide), h2, fun _ ↦ hf⟩)
 
 /-- **The closure.** -/
 theorem dev_ok (hS : 640 + (80 + S0) ≤ S) (hp : NativeRustcX64.Placed code k)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
-    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : LibcIn s0 R S0 e V) {st : MachineState}
-    (hpc : st.pc = Kraken.label! hrkDeviceClosure) (he : Pre rt S σ0 mi st.data) :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 mi st.data) st := by
+    (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {W : Seen} {A : Label → Int64 → Prop} (hA : A "open64" (Host.addrOf (ko + 95)))
+    (hW : HrkCallsWith rt Cm U S0 e W) {Z : BitVec 64 → Prop} {E D : Nat → Seen → MachineState → Prop} (hX : Keeps rt Cm U I W A e Z E D) {F : Seen} {st : MachineState}
+    (hpc : st.pc = Kraken.label! hrkDeviceClosure) (he : Pre rt S σ0 mi st.data) (hx : Z (rspOf mi - 640#64 - 80#64))
+    {q : Nat} (K : ∀ q F', Seen.Le F F' → ∀ r, r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Post F' e rt S σ0 mi st.data r.data → Eventually (step1 Host.exe) (E q F') r) :
+    Eventually (step1 Host.exe) (E q F) st := by
   have hS' : 640 ≤ S := by omega
   have hB := he.base
   have h1 := hB.rt.1.1
@@ -924,11 +928,11 @@ theorem dev_ok (hS : 640 + (80 + S0) ≤ S) (hp : NativeRustcX64.Placed code k)
     refine sa_word hB he.run hrun1 (by omega) (by decide) hw fun i hi hx ↦ ?_
     rw [(sa_byte hB (n := 176) (i := i) (by omega) (by omega)).1] at hx
     omega
-  refine dev_body he hS hp hpo hpi hL h.2.2 ⟨hrun1.mono fun p hp ↦ hp.imp id fun hp ↦ .inl (by
+  refine dev_body he hS hp hpo hpi hA hW hX h.2.2 ⟨hrun1.mono fun p hp ↦ hp.imp id fun hp ↦ .inl (by
       rw [Sym.inRange_iff (by rw [sa_nat hB (by omega)]; omega), sa_nat hB (by omega)]
       omega), ?_, fun q hq ↦ ?_, fun q hq ↦ ?_, ?_, ?_, h.1.regs .r12 _ rfl, h.1.regs .r13 _ rfl⟩
     (.of h.1 rfl) (.of h.1 rfl) (.of h.1 rfl)
-    (.of h.1 rfl)
+    (.of h.1 rfl) hx K
   · exact ⟨(h.1.regs .rsp _ rfl).trans (sa_add (n := 640) (j := 8) (by decide)),
       (h.1.regs .rbp _ rfl).trans (sa_add (n := 640) (j := 456) (by decide)),
       (h.1.regs .rbx _ rfl).trans (BitVec.add_zero _),

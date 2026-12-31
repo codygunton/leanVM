@@ -146,9 +146,9 @@ theorem rtNow_lent {S : Nat} {σ : RtState} {H : BitVec 64 → Prop} {m : Machin
 theorem free_lent {S : Nat} {d : DataMem} (h : FreeSpec rt S) : FreeSpec (lentRt rt Sh K P N L d) S :=
   ((h.shared Sh K P).hold.watch fun _ _ hs hx c hc ↦ hx c (hs hc)).track L
 
-/-- **The call's result** at that runtime. `hres`: the result is data memory. -/
-theorem post_lent {S ρ : Nat} {σ σ' : RtState} {H H' : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {m m' : MachineData}
-    (h : CpuProveEnd C (sharedRt b.rt Sh K P) S (view σ H K) (view σ' H' K) x program ρ m m') (hv : RtPre (sharedRt b.rt Sh K P) S (view σ H K) m) (hu : HoleUnmapped m.dmem)
+/-- `post_lent` with the facts at the call for another shared memory `Sh0`. -/
+theorem post_lent_at {Sh0 : Shared} {S ρ : Nat} {σ σ' : RtState} {H H' : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {m m' : MachineData}
+    (h : CpuProveEnd C (sharedRt b.rt Sh K P) S (view σ H K) (view σ' H' K) x program ρ m m') (hv : RtPre (sharedRt b.rt Sh0 K P) S (view σ H K) m) (hu : HoleUnmapped m.dmem)
     (hu' : HoleUnmapped m'.dmem) (hres : ∀ q, InRange (reg m .rdi) 296 q → (m.dmem.get? q).isSome)
     (hL : ∀ c ∈ L, c ∈ (view σ H K).live) (hL' : ∀ c ∈ L, c ∈ (view σ' H' K).live) (hN : ∀ c ∈ (view σ' H' K).live, N c) :
     CpuProvePostM C (lentRt b.rt Sh K P N L m.dmem) S ((view σ H K).hold (holeSet m.dmem)) x program ρ m m' := by
@@ -163,6 +163,14 @@ theorem post_lent {S ρ : Nat} {σ σ' : RtState} {H H' : BitVec 64 → Prop} {p
     exact h3 c hc h0
   · rw [holeSet_live]
     exact (h5.2 c hc).2.1
+
+/-- **The call's result** at that runtime. `hres`: the result is data memory. -/
+theorem post_lent {S ρ : Nat} {σ σ' : RtState} {H H' : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {m m' : MachineData}
+    (h : CpuProveEnd C (sharedRt b.rt Sh K P) S (view σ H K) (view σ' H' K) x program ρ m m') (hv : RtPre (sharedRt b.rt Sh K P) S (view σ H K) m) (hu : HoleUnmapped m.dmem)
+    (hu' : HoleUnmapped m'.dmem) (hres : ∀ q, InRange (reg m .rdi) 296 q → (m.dmem.get? q).isSome)
+    (hL : ∀ c ∈ L, c ∈ (view σ H K).live) (hL' : ∀ c ∈ L, c ∈ (view σ' H' K).live) (hN : ∀ c ∈ (view σ' H' K).live, N c) :
+    CpuProvePostM C (lentRt b.rt Sh K P N L m.dmem) S ((view σ H K).hold (holeSet m.dmem)) x program ρ m m' :=
+  post_lent_at h hv hu hu' hres hL hL' hN
 
 /-- **The runtime itself at the return**, with the shared memory in its state, and the hole unmapped. -/
 theorem lent_end {s : RtState} {d d0 : DataMem} (hn : RtNow (b.lent (lentRt b.rt Sh K P N L d0) F L) s d) (hla : LiveApart b.σ₀ b.m0.dmem) (hL : ∀ c ∈ L, c ∈ b.σ₀.live)
@@ -198,6 +206,12 @@ theorem lent_end {s : RtState} {d d0 : DataMem} (hn : RtNow (b.lent (lentRt b.rt
   · by_cases hm : Meets H c
     · exact .inr fun q hq ↦ hf1 q (.inr (.inr ⟨c, hc, hm, hq⟩))
     · exact .inl (hX c (mem_view.mpr ⟨hc, hm⟩))
+
+/-- **The end of Prove with less asked of the shared memory.** -/
+theorem ended_weaken {Sh' : Shared} {C : Callees (EntryTypes Trace Block)} {r : Run} {d : DataMem} {st : MachineState} (hS : ∀ {σ d H}, Sh'.At σ d H → Sh.At σ d H)
+    (h : Ended C (b.lent (lentRt b.rt Sh' K P N L d) F L) x r st) : Ended C (b.lent (lentRt b.rt Sh K P N L d) F L) x r st := by
+  obtain ⟨h1, ⟨_, ⟨_, rfl, ⟨_, rfl, ⟨r, H, d₁, rfl, g1, g2, ⟨g3, g4⟩, g5⟩, hH⟩, hX⟩, hl, hg, hf⟩, h2⟩ := h
+  exact ⟨h1, ⟨_, ⟨_, rfl, ⟨_, rfl, ⟨r, H, d₁, rfl, g1, g2, ⟨hS g3, g4⟩, g5⟩, hH⟩, hX⟩, hl, hg, hf⟩, h2⟩
 
 end
 

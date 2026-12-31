@@ -53,7 +53,7 @@ open ProverX64V3Clmul.Shim (cpuProveLabel)
 /-- **A listed stop on the way to the published run**: a failed allocation, or an end inside a setup of `TOPOLOGY` (`Et`) or `POOL` (`Ep`) of the call of Prove from `b`. -/
 def ListedStop [Host] (Et Ep : MachineState → Prop) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (q : MachineState) : Prop := AllocAbort q ∨ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ q
 
-/-- The other form for the number of pages: exactly the serial run's. **No theorem has it.** By reading, it does not hold where the cells fill their last page. -/
+/-- The other form for the number of pages: exactly the serial run's. `program_words_exact` has it for a program that meets a condition. By reading, it does not hold for each program whose cells fill their last page. -/
 def PagesExact {Block : Type} (e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)) (P : Nat) : Prop := P = e.mem.pages
 
 /-- **What the execution `r` came to from its place `c` on, where it calls `cpu::prove` with the state `m`**, on the program `program` in the blocks `bl` with the runtime at `σ`. All states are named by their places in `r`.

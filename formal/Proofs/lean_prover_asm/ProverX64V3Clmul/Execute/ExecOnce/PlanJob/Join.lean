@@ -9,6 +9,7 @@ import ProverAsm.Heavy
 
 - `At378`: before the clear of `IN_TASK`; `site_378` from the pool's site, `lone_378` from the closure's run on the caller's thread;
 - `names_in`: the names' bytes are the program's;
+- `plan_inline_pool`, **`plan_ready_pool`**: from 371 or the lock to 381, where `POOL` stays as it is;
 - **`plan_381`**: from 244 to 381 with `JobDone`, or to a stop.
 -/
 
@@ -186,7 +187,7 @@ theorem lone_381 (hp' : Placed code k) (he : Entry c) (hS : 8 ≤ c.S) (E : Ente
     (hslot : ∀ t < e.tasks, ∀ q, InRange (e.slot t) 56 q → e.Slots 0 e.tasks q)
     (hpc : st1.pc = Host.addrOf (k + 378)) (hrsp : rspOf st1.data = siteF c) (hdf : st1.data.df = false)
     (hrg : ∀ x ∈ ([.rbx, .rbp, .r13] : List Reg64), reg st1.data x = reg d1 x) :
-    Eventually (step1 Host.exe) (At381 k rt c tb off (readyVocab tb cell off σs ms) e ls R r H st.data) st1 := by
+    Eventually (step1 Host.exe) (fun st' ↦ At381 k rt c tb off (readyVocab tb cell off σs ms) e ls R r H st.data st' ∧ ∀ q, InPool q → st'.data.dmem.get? q = d1.dmem.get? q) st1 := by
   have R1 := E.real
   obtain ⟨i1, i2, -⟩ := it_img R1
   obtain ⟨-, -, -, a4⟩ := callee_stk (Sc := Sc) he hr hx hSc
@@ -207,21 +208,23 @@ theorem lone_381 (hp' : Placed code k) (he : Entry c) (hS : 8 ≤ c.S) (E : Ente
     · exact (hWH _ hx').2.2.2 hs
     · have := (a4 _ hx').2
       omega
-  refine (clear_run hp' he hS R1 A).mono fun st' ⟨a1, a2, a3, a4', a5, a6⟩ ↦ ⟨a1, a2, a3, fun x hx ↦ (a4' x hx).trans ?_, ?_⟩
+  refine (clear_run hp' he hS R1 A).mono fun st' ⟨a1, a2, a3, a4', a5, a6⟩ ↦ ?_
+  have J : JobDone rt c (readyVocab tb cell off σs ms) (fun _ ↦ False) (e.Slots 0 e.tasks) Nm e.tasks e.slot (fun t ↦ numberTask (taskHints ls t)) r1 H1 d1 σ1 H1 bs ph st'.data :=
+    lone_done he R1 h hms (fun q hq ↦ ⟨(a4 q hq).1, by have := (a4 q hq).2; omega⟩) L (fun q hq ↦ ⟨(hWH q hq).1, (hWH q hq).2.1, (hWH q hq).2.2.1⟩) (fun q hq ↦ (hNH q hq).1)
+        hperm hparts hslot a6 a5
+  refine ⟨⟨a1, a2, a3, fun x hx ↦ (a4' x hx).trans ?_, ?_⟩, J.pool⟩
   · show d1.regs.get64 x = st.data.regs.get64 x
     rw [E.regs]
-  · exact ⟨r1, H1, d1, T, _, Nm, σ1, H1, bs, ph, E, fun q hq ↦ (hNH q hq).2,
-      lone_done he R1 h hms (fun q hq ↦ ⟨(a4 q hq).1, by have := (a4 q hq).2; omega⟩) L (fun q hq ↦ ⟨(hWH q hq).1, (hWH q hq).2.1, (hWH q hq).2.2.1⟩) (fun q hq ↦ (hNH q hq).1)
-        hperm hparts hslot a6 a5⟩
+  · exact ⟨r1, H1, d1, T, _, Nm, σ1, H1, bs, ph, E, fun q hq ↦ (hNH q hq).2, J⟩
 
-/-- **The inline path** (371 to 381): the closure on the caller's thread, or no task. -/
-theorem plan_inline (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hS : 8 ≤ c.S) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
+/-- **The inline path** (371 to 381), where `POOL` stays as it is. -/
+theorem plan_inline_pool (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hS : 8 ≤ c.S) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (E : Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T)
     (hHq : ∀ q, H q → Hq q) (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data) (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N))
     (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c) (hSc : Sc ≤ c.S) (hL : LoneLib rt tb)
     {stop : MachineState → Prop} (hcl : ClosFn rt Sc tb stop) (hpc : s.pc = Host.addrOf (k + 371)) (h : HeadS c tb d1 s.data) :
     Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨
-      At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') s := by
+      At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st' ∧ ∀ q, InPool q → st'.data.dmem.get? q = d1.dmem.get? q) s := by
   have R1 := E.real
   obtain ⟨b1, b2, b3⟩ := base_nums he
   have hF : frameSize = 2896 := rfl
@@ -316,8 +319,18 @@ theorem plan_inline (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs c
     have hs : x ∈ initKr := (show ∀ x ∈ ([.rbx, .rbp, .r13] : List Reg64), x ∈ initKr by simp [initKr]) x hx
     exact (hrg1 x hx).trans (h.regs x hs)
 
-/-- **The dispatch with the runtime set up**, from the two places where `plan_enter` ends (371 or the lock) to 381, or a stop of a claim, which is in `Cs` (`StopsOk`). -/
-theorem plan_ready (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) {Cs : MachineState → Prop} (hS : 8 ≤ c.S)
+/-- **The inline path** (371 to 381): the closure on the caller's thread, or no task. -/
+theorem plan_inline (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hS : 8 ≤ c.S) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
+    (R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (E : Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T)
+    (hHq : ∀ q, H q → Hq q) (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data) (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N))
+    (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c) (hSc : Sc ≤ c.S) (hL : LoneLib rt tb)
+    {stop : MachineState → Prop} (hcl : ClosFn rt Sc tb stop) (hpc : s.pc = Host.addrOf (k + 371)) (h : HeadS c tb d1 s.data) :
+    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨
+      At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') s :=
+  (plan_inline_pool hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro hSc hL hcl hpc h).mono fun _ h ↦ h.imp_right And.left
+
+/-- **`plan_ready`, where `POOL` stays as it is.** -/
+theorem plan_ready_pool (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) {Cs : MachineState → Prop} (hS : 8 ≤ c.S)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem)
     (E : Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T) (hHq : ∀ q, H q → Hq q)
     (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data) (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N))
@@ -326,9 +339,9 @@ theorem plan_ready (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ct
     (hs1 : (s.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 s.data) ∨
       ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t s) :
     Eventually (step1 Host.exe) (fun st' ↦ Cs st' ∨
-      At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') s := by
+      At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st' ∧ ∀ q, InPool q → st'.data.dmem.get? q = d1.dmem.get? q) s := by
   rcases hs1 with ⟨hpc, h⟩ | ⟨p, wp, sc, M, t, A⟩
-  · exact plan_inline hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro (by omega) hL (hcl tb) hpc h
+  · exact plan_inline_pool hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro (by omega) hL (hcl tb) hpc h
   have ag := eo_agree he R0 E A.st hHq hrt hk
   have hSl : ∀ q, (eoPlan c g hs.length).Slots 0 (eoPlan c g hs.length).tasks q → ¬ H1 q ∧ ¬ OnStk c q := fun q hq ↦ by
     have hin := slot_in hq
@@ -337,8 +350,13 @@ theorem plan_ready (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ct
   refine (plan_lock hp' he he2 hA R0 E hHq hrt hk hH hG hro hvt hSd hbud hst hd hcl A).bind fun s2 h2 ↦ ?_
   rcases h2 with h2 | ⟨σ1, l1, X⟩
   · exact .done _ (.inl h2)
-  refine (clear_run hp' he hS E.real (site_378 he hA E A hSd (fun q hq ↦ (hSl q hq).2) X)).mono fun s3 ⟨a1, a2, a3, a4, a5, a6⟩ ↦ .inr ⟨a1, a2, a3, fun x hx ↦ (a4 x hx).trans ?_, ?_⟩
-  · show d1.regs.get64 x = st.data.regs.get64 x
+  refine (clear_run hp' he hS E.real (site_378 he hA E A hSd (fun q hq ↦ (hSl q hq).2) X)).mono fun s3 ⟨a1, a2, a3, a4, a5, a6⟩ ↦ .inr ?_
+  suffices h : ∃ r1' H1' d1' T Fd Nm r2 H2 bs ph, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1' H1' d1' T ∧ (∀ q, Nm q → R q) ∧
+      JobDone rt c (readyVocab tb cell off σs ms) Fd ((eoPlan c g hs.length).Slots 0 (eoPlan c g hs.length).tasks) Nm (eoPlan c g hs.length).tasks (eoPlan c g hs.length).slot
+        (fun t ↦ numberTask (taskHints (eoLists nc hs) t)) r1' H1' d1' r2 H2 bs ph s3.data ∧ d1' = d1 by
+    obtain ⟨r1', H1', d1', T', Fd, Nm, r2, H2, bs, ph, h1, h2, h3, h4⟩ := h
+    refine ⟨⟨a1, a2, a3, fun x hx ↦ (a4 x hx).trans ?_, r1', H1', d1', T', Fd, Nm, r2, H2, bs, ph, h1, h2, h3⟩, h4 ▸ h3.pool⟩
+    show d1.regs.get64 x = st.data.regs.get64 x
     rw [E.regs]
   · obtain ⟨m1, m2⟩ := env_mem he he2 hA hrt hH hG hro ag
     have hJ : ∀ q, planJ s.data.dmem (eoPlan c g hs.length) (eoLists nc hs) (hintPtr c ctrl N) q → ¬ H1 q := by
@@ -352,7 +370,20 @@ theorem plan_ready (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ct
           exact (quiet_byte R0 E A.st a1 a2 a3 a4).2.2.2
       · exact (hSl q hq).1
     obtain ⟨H2, bs, ph, D⟩ := site_done he E.real A hSd X hJ (plan_slot_in m1.slotsNW) a6 a5
-    exact ⟨r1, H1, d1, T, _, _, σ1, H2, bs, ph, E, fun q hq ↦ names_in he hA hH hM ag hq, D⟩
+    exact ⟨r1, H1, d1, T, _, _, σ1, H2, bs, ph, E, fun q hq ↦ names_in he hA hH hM ag hq, D, rfl⟩
+
+/-- **The dispatch with the runtime set up**, from the two places where `plan_enter` ends (371 or the lock) to 381, or a stop of a claim, which is in `Cs` (`StopsOk`). -/
+theorem plan_ready (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) {Cs : MachineState → Prop} (hS : 8 ≤ c.S)
+    (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (R0 : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem)
+    (E : Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T) (hHq : ∀ q, H q → Hq q)
+    (hrt : c.fr.RtNow (plainView r Hq) (eoBlks g hs bl) st.data) (hk : c.fr.Keeps st.data) (hH : EoHints c nc hs ctrl N (hintPtr c ctrl N))
+    (hM : HintMapAt R c.m0.dmem c.prog hs ctrl N) (hG : EoGot c nc hs (hintPtr c ctrl N)) (hro : EoPlanRo c) (hvt : EoVt c) (hSd : Sd + drainFrame ≤ c.S)
+    (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk Cs) (hd : DrainSpecMachine rt Sd cell off) (hL : LoneLib rt tb) (hcl : ∀ tb', ClosFn rt Sd tb' Cs)
+    (hs1 : (s.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 s.data) ∨
+      ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t s) :
+    Eventually (step1 Host.exe) (fun st' ↦ Cs st' ∨
+      At381 k rt c tb off (readyVocab tb cell off σs ms) (eoPlan c g hs.length) (eoLists nc hs) R r H st.data st') s :=
+  (plan_ready_pool hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro hvt hSd hbud hst hd hL hcl hs1).mono fun _ h ↦ h.imp_right And.left
 
 /-- **`Plan::new`'s dispatch** (244 to 381) at the real runtime, or a stop in `Stp`: a stop of the two setups (`hset`), or of a
 claim, which is in `Cs` (`StopsOk`). -/
@@ -372,6 +403,7 @@ theorem plan_381 (hp' : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
   · exact (plan_ready hp' he he2 hS hA R0 E hHq hrt hk hH hM hG hro hvt hSd hbud hst hd hL hcl h1).mono fun _ h ↦ h.imp_left (hcs _)
 end
 
+#guard_axioms plan_ready_pool
 #guard_axioms plan_ready
 #guard_axioms plan_381
 

@@ -183,16 +183,16 @@ theorem frame_held (he : EntryBase c x R) {o n : Nat} (hon : o + n ≤ frameSize
   rw [addr_add]
   exact held_frame he (by omega)
 
-/-- **The call of `cpu::prove` at `s1`, and Prove's code after it.** `hA` to `hpc`: the cut before the call and the leaf to it; `hn1`, `ht1`: the runtime at the call, and the blocks that Prove gives back
-later; `hret`: this one call, which returns or ends in `Stp`; `KP`: the code after the return, to an end `E`. -/
-theorem prove_back {E Stp : MachineState → Prop} (H : Hyp PR c x R r) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s1 : MachineState}
+/-- **`prove_back_from` with the facts at the call for another runtime `rt0`**: the code after the call has what `cpu::prove` left and the call did not have. -/
+theorem prove_back_from_at {rt0 : Runtime} {E : MachineState → Prop} {u : MachineState} (H : Hyp PR c x R r) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s1 : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH callProve P g s (rtRel c.σ₀.own)) (hgw : GW r 0 0 g) (hrate : x.rho < 2 ^ 32) (hbuf : ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0)) (houtp : g 22 = c.outp)
     (hm : Match (callProve.envAt c.k g s.data) wCallProve.S0 s1.data) (hpc : Stop.Ok (callProve.envAt c.k g s.data) c.k s1 (.call cpuProveLabel afterProve.i))
-    {σ : RtState} (hn1 : RtNow c σ s1.data.dmem) (ht1 : TodoOk c σ (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem)
+    {σ : RtState} (hn1 : RtNow { c with rt := rt0 } σ s1.data.dmem) (ht1 : TodoOk c σ (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem)
     (KP : ∀ g s dp rb, At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) E s)
-    (hret : Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s1.data ∧ rspOf st.data = rspOf s1.data + 8#64 ∧ CpuProvePostM C c.rt c.S σ x r.program x.rho s1.data st.data) ∨ Stp st) s1) :
-    Eventually (step1 Host.exe) (fun st ↦ E st ∨ Stp st) s1 := by
+    (hret : u.pc = retOf s1.data ∧ rspOf u.data = rspOf s1.data + 8#64 ∧ CpuProvePostM C c.rt c.S σ x r.program x.rho s1.data u.data) :
+    Eventually (step1 Host.exe) E u := by
   have he := H.he
+  have he0 : EntryBase { c with rt := rt0 } x R := { input := he.input, output := he.output, stack := he.stack, align := he.align, df := he.df, jt := he.jt, noWrap := he.noWrap, apart := he.apart, notOwn := he.notOwn, gotApart := he.gotApart, hintsJt := he.hintsJt, hintsJtApart := he.hintsJtApart, hintsJtOwn := he.hintsJtOwn, hintsJtGot := he.hintsJtGot, areas := he.areas, got := he.got, gotStack := he.gotStack }
   have hA0 : callProve.rs[0]? = some (17, frameSize + 8) := rfl
   have hfs : frameSize = 912 := rfl
   have hk1 : KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
@@ -209,25 +209,19 @@ theorem prove_back {E Stp : MachineState → Prop} (H : Hyp PR c x R r) {P : (Na
   have hscr : ∀ a, scratch s1.data c.S a → c.Below a := fun a h ↦ by
     unfold scratch at h
     rwa [hrsp1] at h
-  refine Eventually.bind (At2.callS (Stp := Stp) (H' := NoH) hA hm hpc
-    (Pc := fun m ↦ m = s1.data)
-    (Qc := CpuProvePostM C c.rt c.S σ x r.program x.rho)
-    (fun m hm1 ↦ by
-      subst hm1
-      have e : (⟨s1.data, Kraken.label! cpuProveLabel⟩ : MachineState) = s1 := by rw [← hpc.1]
-      rw [e]
-      exact hret) rfl rfl
-    (σ := []) (res := []) (resM := resM13) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 48, 344)])
-    (cp := []) (Rc := Rc c σ (fun _ ↦ False) s1.data) (B := afterProve)
-    (P' := fun g' d ↦ ∃ dp rb, PF C c x r dp rb rb 0 0 g' d) (by heavy_decide) ?_) fun s2 h ↦ ?_
-  · intro s2 hq
+  obtain ⟨g', h⟩ : ∃ g', At2 c.k c.m0 frameSize c.Out NoH afterProve (fun g' d ↦ ∃ dp rb, PF C c x r dp rb rb 0 0 g' d) g' u (rtRel c.σ₀.own) := by
+    refine ⟨_, At2.call_result (H' := NoH) hA hm (Qc := CpuProvePostM C c.rt c.S σ x r.program x.rho) rfl
+      (σ := []) (res := []) (resM := resM13) (p := 6) (lim := [(0, 0, 8)]) (clim := [(0, 48, 344)])
+      (cp := []) (Rc := Rc c σ (fun _ ↦ False) s1.data) (B := afterProve)
+      (P' := fun g' d ↦ ∃ dp rb, PF C c x r dp rb rb 0 0 g' d) (by heavy_decide) (hret.1.trans hpc.2) hret.2.1 hret.2.2 ?_⟩
+    intro s2 hq
     obtain ⟨σ', ⟨hrp, hown'⟩, hdf2, hkl, bl, hres, hO⟩ := hq
     rw [hrdi] at hrp hres
     -- The slot's bytes are the frame's.
     have hslot : ∀ a, InRange (c.base + BitVec.ofNat 64 48) 296 a → c.Held a :=
       fun a h ↦ frame_held he (by decide) h
     have hto : TodoOk c σ' (r.elems 0 ++ r.wb ++ r.bl) r.dh s2.data.dmem :=
-      todo_post he hn1 ht1 (W := InRange (c.base + BitVec.ofNat 64 48) 296)
+      todo_post (c := { c with rt := rt0 }) he0 hn1 ht1 (W := InRange (c.base + BitVec.ofNat 64 48) 296)
         (hrp.2.2.2.1.mono fun a h ↦ by
           rcases h with h | h | h | h
           · exact .inl h
@@ -251,7 +245,7 @@ theorem prove_back {E Stp : MachineState → Prop} (H : Hyp PR c x R r) {P : (Na
       fun _ hq ↦ (List.not_mem_nil hq).elim,
       fun a h ↦ .inl (covered_all (ex := exOf [] resM13) (gC_gok _ _ _ _ _) (by heavy_decide)
         (h.elim id False.elim)),
-      s2.data.dmem, bl, ⟨σ', hn2, todo_owned hn1 hk1 ht1 hO fun b hb ↦ (hto.2 b hb).1⟩, hdf2,
+      s2.data.dmem, bl, ⟨σ', hn2, todo_owned (c := { c with rt := rt0 }) hn1 hk1 ht1 hO fun b hb ↦ (hto.2 b hb).1⟩, hdf2,
       hgw.mono (fun j hj ↦ hg' _ j (by omega)) ((hg' _ 66 (by omega)).trans hgw.len)
         ((hg' _ 67 (by omega)).trans hgw.fpc) hgw.lt,
       fun b hb i hi ↦ (hto.2 b hb).2.2.1 i hi, hrate, hbuf, (hg' _ 22 (by omega)).trans houtp,
@@ -277,10 +271,29 @@ theorem prove_back {E Stp : MachineState → Prop} (H : Hyp PR c x R r) {P : (Na
         BitVec.ofNat 64 (8 * k) from (addr_add _ _ _).symm, word_eq hmap, BitVec.toNat_ofNat,
         Nat.mod_eq_of_lt (LibcWitness.wordOf_lt _ _)]
       rfl
-  · rcases h with h | h
-    · obtain ⟨dp, rb, hp2⟩ := h.p
-      exact (KP _ _ dp rb { h with p := hp2 }).mono fun _ ↦ .inl
-    · exact .done _ (.inr h)
+  obtain ⟨dp, rb, hp2⟩ := h.p
+  exact KP _ _ dp rb { h with p := hp2 }
+
+/-- **From a return `u` of `cpu::prove`** with its postcondition to `E`, where the run from the cut after this call ends (`KP`). `s1`: the call. -/
+theorem prove_back_from {E : MachineState → Prop} {u : MachineState} (H : Hyp PR c x R r) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s1 : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH callProve P g s (rtRel c.σ₀.own)) (hgw : GW r 0 0 g) (hrate : x.rho < 2 ^ 32) (hbuf : ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0)) (houtp : g 22 = c.outp)
+    (hm : Match (callProve.envAt c.k g s.data) wCallProve.S0 s1.data) (hpc : Stop.Ok (callProve.envAt c.k g s.data) c.k s1 (.call cpuProveLabel afterProve.i))
+    {σ : RtState} (hn1 : RtNow c σ s1.data.dmem) (ht1 : TodoOk c σ (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem)
+    (KP : ∀ g s dp rb, At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) E s)
+    (hret : u.pc = retOf s1.data ∧ rspOf u.data = rspOf s1.data + 8#64 ∧ CpuProvePostM C c.rt c.S σ x r.program x.rho s1.data u.data) :
+    Eventually (step1 Host.exe) E u :=
+  prove_back_from_at (rt0 := c.rt) H hA hgw hrate hbuf houtp hm hpc hn1 ht1 KP hret
+
+/-- **The call of `cpu::prove` at `s1`, and Prove's code after it.** `hA` to `hpc`: the cut before the call and the leaf to it; `hn1`, `ht1`: the runtime at the call, and the blocks that Prove gives back
+later; `hret`: this one call, which returns or ends in `Stp`; `KP`: the code after the return, to an end `E`. -/
+theorem prove_back {E Stp : MachineState → Prop} (H : Hyp PR c x R r) {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {s s1 : MachineState}
+    (hA : At2 c.k c.m0 frameSize c.Out NoH callProve P g s (rtRel c.σ₀.own)) (hgw : GW r 0 0 g) (hrate : x.rho < 2 ^ 32) (hbuf : ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0)) (houtp : g 22 = c.outp)
+    (hm : Match (callProve.envAt c.k g s.data) wCallProve.S0 s1.data) (hpc : Stop.Ok (callProve.envAt c.k g s.data) c.k s1 (.call cpuProveLabel afterProve.i))
+    {σ : RtState} (hn1 : RtNow c σ s1.data.dmem) (ht1 : TodoOk c σ (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem)
+    (KP : ∀ g s dp rb, At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) E s)
+    (hret : Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s1.data ∧ rspOf st.data = rspOf s1.data + 8#64 ∧ CpuProvePostM C c.rt c.S σ x r.program x.rho s1.data st.data) ∨ Stp st) s1) :
+    Eventually (step1 Host.exe) (fun st ↦ E st ∨ Stp st) s1 :=
+  hret.bind fun _ h ↦ h.elim (fun h ↦ (prove_back_from H hA hgw hrate hbuf houtp hm hpc hn1 ht1 KP h).mono fun _ ↦ .inl) fun h ↦ .done _ (.inr h)
 
 /-- **The call of `cpu::prove`**: from `callProve`, its contract (`CpuProveSpec`), to `afterProve`
 with `PF` in the memory the call leaves (or an allocation failure), then the entry's end. -/
