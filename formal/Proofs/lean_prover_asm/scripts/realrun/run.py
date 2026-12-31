@@ -82,6 +82,9 @@ def compare(names, j):
     ps = {p['key']: p for p in j['premises']}; kids = {}; err, odd = [], []; seen = {}
     for p in ps.values():
         if p['parent']: kids.setdefault(p['parent'], []).append(p['key'])
+    def up(k):
+        while ps[k]['parent']: k = ps[k]['parent']; yield k
+    def down(k): return [y for x in kids.get(k, []) for y in [x, *down(x)]]
     for name, why in names:
         if name.startswith('+ '): continue
         for k in name.split(' & '):
@@ -89,13 +92,13 @@ def compare(names, j):
             if k in seen: err.append(f'double: {k}')
             seen[k] = why
             if why == 'TODO': err.append(f'to do: {k}')
-            elif why and k in kids and any(ps[x]['kind'] == 'plain' for x in kids[k]): err.append(f'not checked as a whole, but it has parts that a run can show: {k} ({", ".join(kids[k])})')
-            elif why and ps[k]['kind'] == 'plain': odd.append(f'plain, and not checked: {k} ({why})')
+            elif why and any(ps[x]['kind'] == 'plain' for x in down(k)): err.append(f'not checked as a whole, but it has parts that a run can show: {k} ({", ".join(down(k))})')
+            elif why and ps[k]['kind'] == 'plain': odd.append(f'{k}: {why}')
     for k, p in ps.items():
-        if p['parent']:
-            if k in seen and p['parent'] in seen: err.append(f'double: {k}, and {p["parent"]} has it already')
-            if k not in seen and p['parent'] not in seen and any(x in seen for x in kids[p['parent']]): err.append(f'missing: {k}: {SHORT(p["text"])}')
-        elif k not in seen and not any(x in seen for x in kids.get(k, [])): err.append(f'missing: {k}: {SHORT(p["text"])}')
+        above = [x for x in up(k) if x in seen]
+        if k in seen and above: err.append(f'double: {k}, and {above[0]} has it already')
+        if k in seen or above or any(x in seen for x in down(k)): continue
+        if not p['parent'] or any(x in seen for x in down(p['parent'])): err.append(f'missing: {k}: {SHORT(p["text"])}')
     return err, odd
 
 def row_keys(rows):
@@ -108,10 +111,10 @@ def complete(rows):
     rs = {r: x for r, x in row_keys(rows).items() if not hidden(r)}; js = premises([x['thm'] for x in rs.values()]); bad = 0; state = {}
     for r, x in rs.items():
         j = js[x['thm']]; err, odd = ([f'{x["thm"]}: {j["error"]}'], []) if 'error' in j else compare(x['names'], j); bad += bool(err)
-        if 'is not compiled here' not in j.get('error', ''): state[r] = 'ok' if not err else f'{len(err)} errors'
-        print(f'{r}: ' + (f'ok, {len(j["premises"])} keys of {x["thm"]}' if not err else f'{len(err)} errors'))
+        if 'is not compiled here' not in j.get('error', ''): n = sum(not o.split(': ', 1)[1].startswith('free: ') for o in odd); state[r] = f'{len(err)} errors' if err else f'{n} plain ones not checked' if n else 'ok'
+        print(f'{r}: ' + (f'ok, {len(j["premises"])} keys of {x["thm"]}' if state.get(r) == 'ok' else state.get(r, 'not compared')))
         for e in err: print(f'  ERROR {e}')
-        for e in odd: print(f'  look: {e}')
+        for e in odd: print(('  look: ' if ': free: ' in e else '  OPEN ') + e)
     with locked('keys.json') as p:
         old = json.load(open(p)) if os.path.exists(p) else {}
         old.update({r: dict(state=s, time=now()) for r, s in state.items()}); json.dump(old, open(p, 'w'), indent=0)
@@ -130,12 +133,14 @@ def new_row(const, id, work, stop):
     def note(p, ind): return textwrap.fill(f'`{p["key"]}` [{p["kind"]}]: {SHORT(p["text"])}', 172, initial_indent=f'{ind}-- ', subsequent_indent=f'{ind}--   ', break_long_words=False, break_on_hyphens=False)
     def line(p): return (f'      .notChecked "{p["key"]}" "a contract over all states"' if p['kind'] == 'contract' and not p['key'].endswith('step1') else
         f'      .notChecked "{p["key"]}" "a free predicate"' if p['kind'] == 'free' else f'      .todo "{p["key"]}"')
+    leaves = lambda p: [y for x in kids[p['key']] for y in leaves(x)] if p['key'] in kids else [p]
+    def write(p, lead=''):
+        ks = kids.get(p['key'], [])
+        if ks and any(k['kind'] != 'plain' for k in leaves(p)):   # some parts can never be checked: a line for each part
+            for i, k in enumerate(ks): write(k, (lead + note(p, '      ') + '\n') if i == 0 else '')
+        else: o.append(lead + note(p, '      ') + ''.join('\n' + note(k, '        ') for k in ks) + '\n' + line(p))
     for p in j['premises']:
-        if p['parent']: continue
-        ks = kids.get(p['key'], []); open_ = [k for k in ks if k['kind'] != 'plain']
-        if ks and open_:   # some parts can never be checked: a line for each part
-            o += [(note(p, '      ') + '\n' if k is ks[0] else '') + note(k, '      ') + '\n' + line(k) for k in ks]
-        else: o.append(note(p, '      ') + ''.join('\n' + note(k, '        ') for k in ks) + '\n' + line(p))
+        if not p['parent']: write(p)
     e = lambda s: s.replace('-/', '- /')
     stops = f'{{ id := "{stop}", sym := some "{stop}" }}' if stop else ''
     text = f"""module

@@ -58,7 +58,7 @@ def rowC1_05 : Row :=
       placedAt "Placed#4" e ProverX64V3Clmul.Field.MultilinearFillEqTable.code,
       placedAt "Placed#5" e ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code,
       placedAt "Placed#6" e ProverX64V3Clmul.Pool.Closure0Closure02.code,
-      .notChecked "le" "rt is free: its budget is the C library's stack, and S0 = 2048 is chosen",
+      .notChecked "le" "free: rt.budget, the C library's stack; S0 = 2048 is chosen",
       libc "MallocSpec", libc "PosixMemalignSpec", libc "FreeSpec", libc "TlsGetAddrSpec",
       .notChecked "PltJmp" "a contract of the linker's jump over all states",
       .notChecked "DrainSpec" "a contract over all states",
