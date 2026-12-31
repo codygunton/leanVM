@@ -277,7 +277,8 @@ theorem Still.move {q : BitVec 64} (hq : F.Still q) (hr : RtReach F.T F.p F.wp F
 `WORKER_ID` and the threads' own words as before. -/
 theorem PassCtx.move (h : F.PassCtx rt) (hr : RtReach F.T F.p F.wp F.σ F.lines F.d σ1 l1 d1) (hrt : RtAt rt σ1 d1)
     (htls : TlsScratch σ1 F.T F.tbs F.off l1 d1)
-    (hs : ∀ q, Statics q ∨ InRange F.cell 8 q ∨ (2 ≤ F.T ∧ ThreadRo q) → d1.get? q = F.d.get? q) : (F.move σ1 l1 d1).PassCtx rt := by
+    (hs : ∀ q, Statics q ∨ InRange F.cell 8 q ∨ (2 ≤ F.T ∧ ThreadRo q) → d1.get? q = F.d.get? q)
+    (hid : WorkerIdsSet F.T F.wp F.tbs F.d → WorkerIdsSet F.T F.wp F.tbs d1) : (F.move σ1 l1 d1).PassCtx rt := by
   have hlow : ∀ q, scratchRet F.m0 F.S0 q → ¬ RtMem F.σ F.T F.lines F.d q := fun q hq ↦ by
     rintro (h' | h' | ⟨i, hi, h'⟩)
     · exact h.rtp.2.2.2.1 q hq h'
@@ -301,7 +302,7 @@ theorem PassCtx.move (h : F.PassCtx rt) (hr : RtReach F.T F.p F.wp F.σ F.lines 
   have hent : 2 ≤ F.T → ∃ vt, EntryOk rt F.S0 σ1 F.T F.p F.wp F.cell { F.sc with lines := l1 } [] vt { F.m0 with dmem := d1 } := fun hT ↦ by
     obtain ⟨vt, E⟩ := h.ex hT
     have hready : ProverAsm.Statement.Commit.X64.PoolReady σ1 F.T F.p F.wp F.cell { F.sc with lines := l1 } d1 :=
-      poolReady_of_since E (fun hT ↦ (hr.pool hT).1) hr.threads (fun b hb hn _ ↦ hr.keep b hb hn) htls (fun hT ↦ (hr.pool hT).2) fun q hq _ ↦ hs q (by
+      poolReady_of_since E (fun hT ↦ (hr.pool hT).1) hr.threads (fun b hb hn _ ↦ hr.keep b hb hn) htls (fun hT ↦ (hr.pool hT).2) hid fun q hq _ ↦ hs q (by
         rcases hq with hq | hq | hq | hq
         · exact .inl (.inl hq)
         · exact .inl (.inr (.inl hq))
