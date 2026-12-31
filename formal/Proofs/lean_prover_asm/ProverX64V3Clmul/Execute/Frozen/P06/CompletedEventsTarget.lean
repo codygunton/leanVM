@@ -37,6 +37,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy CallLib LaunchLib)
 - With no pool it also takes `SetupConditions`, which no theorem gives for a process.
 
 **Stronger than the old text.**
+- `LibDf` in the place of `DfKept`: only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. Changed on 31 December 2026.
 - Any environment that reads only `TOPOLOGY` will do, and any `Held` of the kit.
 - It covers a pass after a setup of the pool in the same call.
 - The launch comes with the pool's state.
@@ -44,7 +45,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial (LoopBy CallLib LaunchLib)
 
 So neither text gives the other. `Frozen.P06.events_at_prove`: at the prover's own calls the premises of each clause hold, at each pass, under the premises of that theorem. -/
 def completedEvents [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) : Prop :=
-  RuntimeContracts rt libcStack workerStack tls cell off → EventsLinked fns off → DfKept →
+  RuntimeContracts rt libcStack workerStack tls cell off → EventsLinked fns off → ProverX64V3Clmul.DispKit.LibDf rt libcStack tls off →
   -- The serial walk returns with the model's walk.
   (∀ (K : WalkMem.MemWalkKit) (S k : Nat), libcStack + 3344 ≤ S → Placed ExecuteMem.code k →
     ∀ σ plan prog (x : WalkState GPow) es stop bl tb b m r ks,

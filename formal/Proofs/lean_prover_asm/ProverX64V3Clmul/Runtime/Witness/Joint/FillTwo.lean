@@ -586,7 +586,7 @@ theorem fill_two : ∃ B Sw s, FillMet (wrt B) Sw (B + 124480) cellJ tbP offJ 2 
   have hb : (wrt B).budget = B := rfl
   have hE := entryT (B := B) (S := B + 124480) hostFacts2 threads2 (by omega)
   refine ⟨B, Sw, ⟨mT slotOf (startOf cellsAt), Kraken.label! ProverAsm.Statement.Build.X64.setVtable.fill⟩, ⟨fun c hc ↦ code_at_prover hl c ?_,
-    ⟨B, B + 51888, hrc, by omega, h2, by omega, by omega, by omega, by omega⟩, (loneLib_of_contracts hrc.1 (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hrc).bcmp).mem,
+    ⟨B, B + 51888, hrc, by omega, h2, by omega, by omega, by omega, by omega⟩, (loneLib_of_contracts hrc.1 hdk.bcmp).mem,
     ProverAsm.Statement.Build.X64.setVtable, List.mem_of_getElem? (i := 2) rfl, rfl, σL, 2, pE, wE, _, argsC, WarmProve.tb_eq.symm, rfl, hE, placementT hostFacts2 threads2⟩, hE.ready.1.1, ?_⟩
   · simp only [List.mem_append] at hc ⊢
     rcases hc with (hc | hc) | hc

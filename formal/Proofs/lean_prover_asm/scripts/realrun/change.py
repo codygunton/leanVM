@@ -5,7 +5,7 @@ H = lambda s: int(s, 16); hx = lambda n: f'{n:#x}'
 
 class Record:
     def __init__(s, src, dst):
-        shutil.rmtree(dst, ignore_errors=True); shutil.copytree(src, dst); s.dir = dst; s.r = json.load(open(dst + '/record.json')); s.img = json.load(open(dst + '/image.json')); s.base = H(s.r['base'])
+        shutil.rmtree(dst, ignore_errors=True); shutil.copytree(src, dst, copy_function=shutil.copyfile); os.chmod(dst, 0o700); s.dir = dst; s.r = json.load(open(dst + '/record.json')); s.img = json.load(open(dst + '/image.json')); s.base = H(s.r['base'])
     def stop(s, id): return next(x for x in s.r['stops'] if x['id'] == id)
     def place(s, st, a):
         """The page of the address `a` at the stop `st`: its index in the file of page numbers, and its number."""
