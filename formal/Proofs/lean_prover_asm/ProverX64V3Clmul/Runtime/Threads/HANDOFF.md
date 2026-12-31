@@ -55,16 +55,17 @@ The branch is `prover-fv/worker/a/a-threads`. The design page is `docs/ai/prover
 
 Afterwards: the Frame/ReadFrame fold (one parametric simulation of `Elf/X64/Frame.lean` and `Threads/ReadFrame.lean`).
 
-## Next, in Main's order
+## Next, in the coordinator's order (replaces earlier orders)
 
-1. **The rest of `DrainEnds` for `drain`.**
-   - **`Atomic`:** each instruction of `drain`'s code accesses each shared word once. The counter's accesses are single aligned 8-byte loads or `lock xadd`, and the job's words are read-only.
-   - **`Keep` and the safety clause, from tiling:** each task runs once, by the counter's `lock xadd`. The claims start at the `xadd`'s old value, and each new claim starts at or above the previous end (`loop` in `Drain/Run.lean` has this).
-   - Belonging to the site rather than to `drain`: all joined workers have left before the wait ends. State what `drain` alone gives.
-2. **Fold `Elf/X64/Frame.lean` and `Threads/ReadFrame.lean`** into one parametric simulation. This is required before landing, and one full rebuild is fine.
+`Kd` narrower than Pool[136,640) is accepted: `entry` and `exited` belong to the other threads while `drain` runs, and the site's wait states them from the pool's invariant.
 
-**Where to start:**
-- `Drain/Run.lean` (`Hyp`, `Rely`, `Inv`, `Back`, `loop`, `drain_steps`, `drain_ends`) and `Lift.lean` (`run_lift`).
-- `drain_ends` gives thread `i` reaching the return; it proves neither `Atomic`, nor `Keep`, nor safety.
-- `Hyp.claim` is a premise that the job's proofs must discharge.
-- The kept set is the job's words, not Pool[136,640): this must be reported to the coordinator.
+1. **The Frame/ReadFrame fold.**
+   - Make `Elf/X64/Frame.lean` and `Threads/ReadFrame.lean` one parametric simulation, then rebuild everything once.
+   - Tell Main when it builds with all, and give the commit. Main then lands steps 1a–1c as SUPPORT at once.
+2. **Step 2: the worker's loop**, with the pool's invariant. The draft is `docs/ai/prover-fv/drafts/live/THREADS-step2.lean.txt` (on Lucy); joins are counted per join.
+3. **One real site end to end.**
+   - Take the smallest site whose claims are already proved.
+   - Discharge `Hyp.claim` of `drain_ends` (`Drain/Run.lean`) once, for real, from a job's proof. This shows early whether the premise has the form the job proofs give.
+4. **Only then the general `DrainEnds`:** `Atomic`, `Keep`, safety.
+
+Where to start: `Hyp`, `Rely`, `Inv`, `Back`, `loop`, `drain_steps` and `drain_ends` in `Drain/Run.lean`, and `run_lift` in `Lift.lean`.
