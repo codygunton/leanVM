@@ -186,3 +186,5 @@ __pycache__/
 /bindings/zig/**/zig-out/
 # What `formal/Proofs/lean_prover_asm/scripts/p02cert/gen.py` writes from the linked test file: never committed, not built by default
 /formal/Proofs/lean_prover_asm/ProverAsm/P02Cert/
+# What formal/Proofs/lean_prover_asm/scripts/p03record writes: recordings of a process as Lean text, never committed
+/formal/Proofs/lean_prover_asm/ProverAsm/P03Rec/

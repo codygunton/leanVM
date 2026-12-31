@@ -903,3 +903,10 @@ globs = ["ProverAsm.Model.HashTable.+", "ProverAsm.Model.SipHash"]
 name = "ProverAsmP02Cert"
 roots = []
 globs = ["ProverAsm.P02Cert.+", "ProverAsm.P02CertSrc.+"]
+
+# A process that has loaded the linked test file (`P03C`), from the certificate and a recording of the process (`scripts/p03record/record.py`). Not a
+# default target: `ProverAsm/P03/Cert.lean` and `Control.lean` need the certificate, and nobody has approved the text.
+[[lean_lib]]
+name = "ProverAsmP03"
+roots = []
+globs = ["ProverAsm.P03.+", "ProverAsm.P03Rec.+"]
