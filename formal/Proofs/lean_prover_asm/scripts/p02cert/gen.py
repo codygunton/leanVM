@@ -867,7 +867,7 @@ theorem relro_alias {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
     def p08_part(c):
         """P.08's `file` (`FileFacts`) for the linked file: the placements, the build link and the sections by `file_of_facts`; the stop entries' `LabelsAlone` stays a hypothesis; the two addresses by the kernel."""
         NS='ProverAsm.P02CertSrc.'
-        m=c.add(Mod(G+'P08File',[G+'End',G+'Look',NS+'P08File','ProverAsm.Heavy'],'Cert','**the file part of P.08 for the linked file**',' Wave.L Frozen.P08 '+NS.rstrip('.')))
+        m=c.add(Mod(G+'P08File',[G+'End',G+'Look',G+'Library',NS+'P08File','ProverAsm.Heavy'],'Cert','**the file part of P.08 for the linked file with the library**',' Wave.L Frozen.P08 '+NS.rstrip('.')))
         m.t.append('''
 /-- `TOPOLOGY` and `POOL` have addresses in the layout, and not `0`. -/
 theorem p08_addresses : (lk (labelKey topologyL)).any (0 < ·) = true ∧ (lk (labelKey poolL)).any (0 < ·) = true := by
@@ -877,20 +877,39 @@ theorem p08_addresses : (lk (labelKey topologyL)).any (0 < ·) = true ∧ (lk (l
 theorem p08_zero_refused : ((lk (labelKey topologyL)).map (· - 2 ^ 40)).any (0 < ·) = false := by
   decide +kernel
 
-/-- **`FileFacts` of the publication for the linked file**, given that no other label is at a stop entry\'s address (`hs`). -/
-theorem p08_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n)
-    (hs : letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
-      LabelsAlone stopsL) :
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs (linked_file hb).layout.1
-    ∃ kp ke kl, FileFacts kp ke kl :=
-  file_of_facts (linked_file hb) _ hs
-    ⟨by rw [Cert.address]; exact pos_of_any p08_addresses.1, by rw [Cert.address]; exact pos_of_any p08_addresses.2⟩
+/-- No import is `TOPOLOGY`, `POOL`, and none of the two imported stop entries is a weak name. -/
+theorem imports_ne_topology : imports.all (fun i ↦ !Nat.beq (labelKey i) (labelKey topologyL)) = true := by
+  decide +kernel
 
-/-- **The two imported stop entries have no label in the layout** (`abort`, `_Unwind_Resume`: the file has `abort@GOTPCREL` and `_Unwind_Resume@PLT`, other names). The address of such a label is Kraken\\'s `unresolvedLabel`, an `opaque` constant: nothing is known of it, so `LabelsAlone stopLabels` cannot be shown for this file. -/
+theorem imports_ne_pool : imports.all (fun i ↦ !Nat.beq (labelKey i) (labelKey poolL)) = true := by
+  decide +kernel
+
+theorem stops_not_weak : importedStops.all (fun s ↦ !proveImageAll.weak.contains s) = true := by
+  decide +kernel
+
+theorem ne_of_all {l : Kraken.Label} (h : imports.all (fun i ↦ !Nat.beq (labelKey i) (labelKey l)) = true) : ∀ i ∈ imports, labelKey i ≠ labelKey l := fun i hi e ↦ by
+  have := List.all_eq_true.mp h i hi
+  simp [e] at this
+
+/-- **`FileFacts` of the publication for the linked file with the C library at the loader\'s addresses** (`LibAddrs`): the layout `Xs ++ lib`. There `abort` and `_Unwind_Resume`, which the file imports, have an address, so the stop entries are `LabelsAlone` (`labelsAlone_stopLabels`). -/
+theorem p08_file_lib {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
+    (h : LibAddrs imports proveImageAll.weak E lib) :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) (library h).choose
+    ∃ kp ke kl, FileFacts kp ke kl :=
+  file_of_lib (linked_file hb) (library h) h (fun s hs ↦ whole.1.own s hs)
+    (fun s hs ↦ ⟨List.contains_iff_mem.mp (List.all_eq_true.mp stops_imported s hs), fun hm ↦ by
+      have := List.all_eq_true.mp stops_not_weak s hs
+      rw [List.contains_iff_mem.mpr hm] at this
+      cases this⟩)
+    ⟨by rw [Cert.address]; exact pos_of_any p08_addresses.1, by rw [Cert.address]; exact pos_of_any p08_addresses.2⟩
+    ⟨ne_of_all imports_ne_topology, ne_of_all imports_ne_pool⟩
+
+/-- **The two imported stop entries have no label in the layout of the file\\'s own part** (`abort`, `_Unwind_Resume`: the file has `abort@GOTPCREL` and `_Unwind_Resume@PLT`, other names). The address of such a label is Kraken\\'s `unresolvedLabel`, an `opaque` constant. So in that program, without the C library, `LabelsAlone stopLabels` cannot be shown. The program of P.08 is the file with the library (`p08_file_lib`), where both have an address. -/
 theorem p08_imported_absent : (stopEntries.filter fun l ↦ (lk (labelKey l)).isNone) = ["abort", "_Unwind_Resume"] := by
   decide +kernel
 
 #guard_axioms p08_imported_absent
+#guard_axioms p08_file_lib
 #guard_axioms p08_addresses
 #guard_axioms p08_zero_refused
 ''')
