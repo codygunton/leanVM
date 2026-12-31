@@ -42,7 +42,7 @@ def w3C703 : Row := Row.gid {
   work := ["C7.03"]
   stops := [atD "build" proveCode 118]
   premises := provePlaced "build" ++ [
-    model "8 ≤ S" "the model's stack: chosen"] ++
+    atStop "build" "8 ≤ S" (fun s ↦ decide (8 ≤ buildStack s)) (fun s ↦ s!"S = {buildStack s}") "S := buildStack"] ++
     buildPre "build" "BuildPre" }
 
 /-- **C7.03, the allocated windows** (`AllocatedWindows`): `BuildPre` at 118 and the state at 339. -/
