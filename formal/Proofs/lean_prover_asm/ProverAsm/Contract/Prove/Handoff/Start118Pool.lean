@@ -68,7 +68,7 @@ theorem start118_pool {Bs : HeapBlock → Prop} {Lc : LayoutEnds} (hLc : HasAllo
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
     (hb : TablesBuilt st.data.dmem) {W : BitVec 64 → Prop} (hW : PoolOf W st.data.dmem) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ pi hold σ1 a M, StartPoolAt W b tb off cd x pi img steps hold σ1 a M s) ∨ EndsBefore118 Lc C b tb cd x program st.data s) st := by
+    Eventually (step1 Host.exe) (fun s ↦ (∃ pi hold σ1 a M, StartPoolAt W b tb off cd x pi img steps hold σ1 a M s ∧ (PoolUninit s.data.dmem → PoolUninit b.m0.dmem)) ∨ EndsBefore118 Lc C b tb cd x program st.data s) st := by
   obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc, hkb⟩ := h
   obtain ⟨mx, pc⟩ := st
   obtain rfl : pc = Host.addrOf cd := hpc.trans (K.main.label (j := 0) rfl)
@@ -106,7 +106,7 @@ theorem start118_pool {Bs : HeapBlock → Prop} {Lc : LayoutEnds} (hLc : HasAllo
     obtain rfl : pc = _ := hpc
     obtain ⟨a, hE, hR, hpow, hfr⟩ := entry_at118 W0 hP hpl hG hT hb L.build L.path hpre hstk hL hM hC hrun hspan h1' (A.made.stacked hv) rfl hK.late
     obtain ⟨M, t, hMr, -, -⟩ := he'.build118 A.shared.image A.shared.writes h1' hR.image hfr hkb
-    exact .inl ⟨_, _, σ', a, M, rfl, hE, hR, hpow, hMr.ready, hMr.safe, he'.poolOf118 h1' hW⟩
+    exact .inl ⟨_, _, σ', a, M, ⟨rfl, hE, hR, hpow, hMr.ready, hMr.safe, he'.poolOf118 h1' hW⟩, fun hz ↦ he'.uninit118 h1' hz⟩
   · exact .inr (.inl ⟨σ1, e, ks, ebl, kbl, T, pool, wp, sc, .inr ⟨hpc, d, hA, he2⟩⟩)
   · exact .inr (.inr ⟨d, hs'.to hLc⟩)
 

@@ -57,9 +57,9 @@ theorem prove_call_row_ends {cell : BitVec 64} {R M : BitVec 64 → Prop} {t : O
     CallRow r Block Et Ep (PoolSet r b.rt tb off m.dmem) kp ke k ks kw b tb off S (callMem tb M t) (ProveBack r b tb off M t x) (PoolStartRow Ep r b ke tb off x) x σ program bl m c := by
   obtain rfl := I.cellEq
   have C := Q.known
-  refine call_row hf hN hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr Q.entry (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) C.1 (publish_start C.1.pre C.1.shared C.2.1 hρ L.path) C.2.2.1 Q.tables
+  refine call_row hf (fun _ ↦ hN) hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr Q.entry (fun n _ ↦ h0 ▸ hr.runs (Nat.zero_le n)) C.1 (publish_start C.1.pre C.1.shared C.2.1 hρ L.path) C.2.2.1 Q.tables
     (fun {f m1 y es} hser hne hU h ↦ ?_) (fun {f m1 y es ex} hser hread hx hlarge h ↦ ?_) (fun {f pc ft e} hx hal hex h ↦ ?_)
-    hrep fun hz h hR hM ↦ (poolStart_of_known (runCode hl hm hke) B hr hz h hR hM).setup (runCode hl hm hke) B hr (fun _ ↦ hN) |>.row
+    hrep fun _ hz h hR hM ↦ (poolStart_of_known (runCode hl hm hke) B hr hz h hR hM).setup (runCode hl hm hke) B hr (fun _ ↦ hN) |>.row
   · obtain ⟨n, hfn, hs, back⟩ := (prove_late_return hl hp L hxo B I hρ C h).along_trace hr rfl
     have h17 := hs.1.elim (·.2) fun h ↦ absurd (Array.toList_eq_nil_iff.1 h.1) hne
     exact ⟨n, hfn, back (.unwritten hρ hU h17 hs.2), h17⟩
