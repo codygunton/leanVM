@@ -181,7 +181,7 @@ theorem launch_cold_at {J : MachineState → Prop} (hJ : StopsOk J)
   obtain ⟨Si, hbS, hSi, hinit, hdf⟩ := F.initUp
   replace hinit : PoolInitIn Stop c.rt Si (c.σ0.tls 0) off := by
     rw [L0.finish.tls] at hinit hdf ⊢
-    exact h2.pool hbS hinit hdf
+    exact h2.run hbS hinit hdf
   have so := L.sofar
   have hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q := fun q hq ↦ hwr q (.inr (.inr (.inr hq)))
   have hro : ∀ q, RoByte c q → Top.Plain c σ (c.σ0.tls 0) line st.data.dmem q := fun q hq ↦ ro_plain so L0.finish.ro hline hq
