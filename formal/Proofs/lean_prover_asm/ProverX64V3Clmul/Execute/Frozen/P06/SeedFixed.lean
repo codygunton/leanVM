@@ -18,19 +18,19 @@ The facts are in four groups. Beside each: where it is shown at the prover's own
 
 - `SeedLinked`, **the linked file**. `code`: the placed code, with 28 bodies that the frozen lists do not name (`seedExtraCode_sub`, `randomCode_sub`). `tables`: `TABLES` are not at the address 0. `fixedFacts_hold`: they hold on one model host.
 - `SeedStacks`, `OnceRoom`, **the stacks** (`seedStacks_of_library`, from the bounds that the theorems on the prover's run take).
-- `StartPreK`, **the call of `start`**: the data and the statics of `start` in the form of its proof (`startPre_fixed`: the call of Prove has it by `to_start`).
-- `SeedCallFacts`, **the call of `execute_once`**: the input is valid, a run of `cpu::prove` makes the call, and the witness's elements own their blocks (`seedCall_facts`: each call of a run of Prove has them, `OwnOnce`).
+- `StartPreK`, `PathMaskAt`, **the call of `start`**: the data and the statics of `start` in the form of its proof, and 16 bytes of one constant (`start_at_prove`).
+- `SeedCallFacts`, **the call of `execute_once`**: the input is valid, a run of `cpu::prove` makes the call, and the witness's elements own their blocks (`seedCall_facts`: each call of a run of Prove has them, `OwnOnce`). `seed_at_prove` shows all premises of both clauses there.
 
 **The contracts of the process**, by name in the text: `GetenvDbgProfSpec`, and `HrkCallsOn`, of the five functions of the C library that `start` asks for random bytes.
 
 **Weaker than the frozen conclusion**: the ends. The frozen text has the return and a failed allocation only, and it asks that the entropy function returns (`StartEntropy`).
 
-- `start` has three ends more (`RandomBytesEnd`): the system refuses the random bytes, a request is asked again for ever, or a request has no answer. So nothing is asked of the entropy. The clause is about one execution `r` of the machine, as two of these ends are
+- `start` has three ends more (`RandomBytesEnd`): the system refuses the random bytes, a request is asked again for ever, or a request has no answer. So the text does not ask that a request returns or succeeds. It asks what each function does if it returns (`HrkCallsOn`). The clause is about one execution `r` of the machine, as two of these ends are
   no states.
 - A call of `execute_once` from a run with no pool may set the pool up, and this can stop too. The text says so for that run only: the stop is inside a setup that the call makes and that did not return, at an end with a name (`NamedSetupStop`). This takes
   `SetupConditions`: few processors, thread ids left, a small memory, and the code and the library of the two setups. A new thread's own start ends in `StartRefused`.
 
-**What the text asks less than the frozen one**: the separate facts of the call of `execute_once` (`Entry` to `LoopRo`, the data at its arguments, `EnvLookupP`), which `OnceRun` gives as the code needs them; and all facts on the entropy.
+**What the text asks less than the frozen one**: the separate facts of the call of `execute_once` (`Entry` to `LoopRo`, the data at its arguments, `EnvLookupP`), which `OnceRun` gives as the code needs them; and that the entropy function returns.
 So neither of the two texts gives the other.
 
 **Open**: which list of ends the text has for the random bytes and for a run with no pool.
