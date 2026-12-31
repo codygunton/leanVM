@@ -125,13 +125,14 @@ def Runtime.at (rt : Runtime) (σ₀ : RtState) : Runtime := { rt with pre := (�
 /-- A call that a claim takes from `σ`, with `S` bytes of stack: the stack is enough, and `σ` is a state from which a claim's call may start (`Runtime.pre`). -/
 def Runtime.Takes (rt : Runtime) (S : Nat) (σ : RtState) : Prop := rt.budget ≤ S ∧ rt.pre σ
 
-/-- **A fixed byte of the C library's data**: in every state of the runtime the byte at `p` is the runtime's and holds `b`. The library, `libm` included, has such bytes from
-its file or writes them at its start, and no call changes them after. The runtime's invariant says which they are. -/
-def Runtime.Fixes (rt : Runtime) (p : BitVec 64) (b : UInt8) : Prop := ∀ σ d, rt.Inv σ d → σ.own p ∧ d.get? p = some b
+/-- **A fixed byte of the runtime's memory**: in every state of the runtime the byte at `p` is the runtime's, and it holds `b`, or it is not mapped (`none`). The library, `libm`
+included, has the bytes that it holds from its file or its start writes them, and no call changes them after: the thresholds that glibc's `memcpy`, `memmove` and `memset` read, for
+one. A fixed byte that is not mapped: those of the lowest page, which Linux gives to no process (`vm.mmap_min_addr`). The runtime's invariant says which bytes are fixed. -/
+def Runtime.Fixes (rt : Runtime) (p : BitVec 64) (b : Option UInt8) : Prop := ∀ σ d, rt.Inv σ d → σ.own p ∧ d.get? p = b
 
-/-- **The library's fixed bytes are in place in the memory `d`**, and none of them is in `W`, the bytes that a call may write. `rt.Inv σ d` gives the first, and that
-`σ` owns no byte of `W` the second. -/
-def Runtime.DataOk (rt : Runtime) (W : BitVec 64 → Prop) (d : DataMem) : Prop := ∀ p b, rt.Fixes p b → d.get? p = some b ∧ ¬ W p
+/-- **The fixed bytes are as the runtime says in the memory `d`**, and none of them is in `W`, the bytes that a call may write. `rt.Inv σ d` gives the first, and that `σ` owns no byte of `W`
+the second. -/
+def Runtime.DataOk (rt : Runtime) (W : BitVec 64 → Prop) (d : DataMem) : Prop := ∀ p b, rt.Fixes p b → d.get? p = b ∧ ¬ W p
 
 /-- The live heap blocks are pairwise apart: two blocks handed out, in one call or in two, share no
 byte. -/
