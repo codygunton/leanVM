@@ -309,7 +309,7 @@ globs = ["ProverAsm.Bus.X64.Flush.+"]
 [[lean_lib]]
 name = "ProverAsmBusBalance"
 roots = []
-globs = ["ProverAsm.Bus.X64.Balance.+"]
+globs = ["ProverAsm.Bus.X64.Balance.+", "ProverAsm.Bus.X64.Fams.+", "ProverAsm.Bus.X64.VFold.+"]
 
 # `RawVecInner::reserve::do_reserve_and_handle` and `finish_grow` against `RawVec.ReserveSpecFor`
 # (`ProverAsm/Runtime/X64/Reserve*`), through the symbolic executor's cuts.

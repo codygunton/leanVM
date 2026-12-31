@@ -19,12 +19,12 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement (Input)
 open ProverAsm.Statement.TranscriptTier (Region InRegions)
 open ProverAsm.Model.End (HeapBlock elemsBlocks elemBlocks)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim (WitnessIn CpuProvePreGot)
 open ProverX64V3Clmul.Shim.CpuProve (AtWith)
 open ProverX64V3Clmul.Shim.ExecuteWith (AtFirstOnce)
@@ -36,7 +36,7 @@ def OwnElems [Kraken.Labels] (σ : RtState) (H : BitVec 64 → Prop) (m : Machin
   ∀ b ∈ elemsBlocks m.dmem (reg m .rdx) 0 program.decoded.witness.length, b ∈ σ.live ∧ ¬ Meets H b ∧ b ∉ onceBuf m
 
 /-- **What a caller of `cpu::prove` owns at the call at `m`**: the arguments with the witness in memory, where each block that an element names is in `Lw`; and the blocks `Lw` are live. -/
-def CallerOwn [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop) (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat) (m : MachineData) (Lw : List HeapBlock) : Prop :=
+def CallerOwn [CallShape] [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (H : BitVec 64 → Prop) (x : Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat) (m : MachineData) (Lw : List HeapBlock) : Prop :=
   CpuProvePreGot (owned Lw) rt S σ x program bl ρ m ∧ InputsOff (owned Lw) H (fun _ ↦ False) S σ program bl m ∧ ∀ b ∈ Lw, b ∈ σ.live
 
 end
@@ -51,9 +51,9 @@ variable [Host] {rt : Runtime} {S1 : Nat} {V : ExecVocab} {Z H : BitVec 64 → P
 
 /-- **Blocks in which the walk reads the witness**, at a call of `execute_once`: `wbl` are the elements' own where the call has them; they are among blocks that hold the witness; each is live and off the lanes' buffer; and the plan's walk finds the
 columns in them, in each memory that differs from the call's on the shared memory only. -/
-theorem witness_blocks (h : ExecuteOncePre V Z σ0 m0 shimRepr rt S1 σ H x program bl seg m) :
+theorem witness_blocks [CallShape] (h : ExecuteOncePre V Z σ0 m0 callRepr rt S1 σ H x program bl seg m) :
     ∃ wbl : List Region, (OwnElems σ H m program → wbl = elemsBlocks m.dmem (reg m .rdx) 0 program.decoded.witness.length) ∧
-      (∃ wb, WitnessIn shimRepr m.dmem (reg m .rdx).toNat program.decoded.witness wb ∧ ∀ b ∈ wbl, b ∈ wb) ∧
+      (∃ wb, WitnessIn callRepr m.dmem (reg m .rdx).toNat program.decoded.witness wb ∧ ∀ b ∈ wbl, b ∈ wb) ∧
       (∀ b ∈ wbl, b ∈ (view σ (HeldMem σ H) fun _ ↦ False).live ∧ b ∉ onceBuf m) ∧
       ∀ (V' : ExecVocab) (rt' : Runtime) (So : Nat) (w : DataMem), (∀ q, ¬ HeldMem σ H q → w.get? q = m.dmem.get? q) →
         WitSrc wbl w program.decoded.witness (witWe (onceCall V' rt' So σ (HeldMem σ H) program { m with dmem := w })) := by
@@ -86,7 +86,7 @@ theorem witness_blocks (h : ExecuteOncePre V Z σ0 m0 shimRepr rt S1 σ H x prog
     exact (h.rt.2.2.1.2.2 b (hel b (e ▸ hm)).1).2.1) rfl (hw w (hsame keep))
 
 /-- **The first call of `execute_once` in a call of `cpu::prove` has the elements' own blocks**, where the caller owns them. -/
-theorem _root_.ProverX64V3Clmul.Shim.ExecuteWith.AtFirstOnce.elems {kp kw S Sc So ρ : Nat} {Lw : List HeapBlock} {w c : MachineState} {H0 : BitVec 64 → Prop} (hc : AtFirstOnce kw w.data c) (hw : AtWith kp m0 w) (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
+theorem _root_.ProverX64V3Clmul.Shim.ExecuteWith.AtFirstOnce.elems [CallShape] {kp kw S Sc So ρ : Nat} {Lw : List HeapBlock} {w c : MachineState} {H0 : BitVec 64 → Prop} (hc : AtFirstOnce kw w.data c) (hw : AtWith kp m0 w) (hρ : 1 ≤ ρ ∧ ρ ≤ 4)
     (O : CallerOwn rt S σ0 H0 x program bl ρ m0 Lw) (hsh : SharedAt V S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0) (hu : HoleUnmapped m0.dmem)
     (hl : ∀ q, scratchRet m0 S q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) : OwnElems σ0 H0 c.data program :=
   ((hc.own (Z := callMine S m0) (So := So) hw hρ O.1 hsh O.2.1 hu hl (fun _ ↦ .inl) (fun _ ↦ .inr) hSo hS).own O.2.2).2

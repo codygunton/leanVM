@@ -386,7 +386,7 @@ theorem core_deps (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 1392 + Sc 
       reserve := HashSet.Reserve.reserve_usize_spec (S0 := 32 + Sc) h8
         (HashSet.Grow.grow_usize_spec h9 hL.malloc hL.realloc (Nat.le_refl _)) (by omega) }
 
-/-- **`TOPOLOGY`'s setup ends at its return or at one of eight stops** (`topoStops`), with the direction flag clear at the return and
+/-- **`TOPOLOGY`'s setup ends at its return or at one of six stops** (`topoStops`), with the direction flag clear at the return and
 `2400` bytes of stack besides the C library's `Sc`. `ht0`: the linker does not place `TOPOLOGY` at address `0`. -/
 theorem topology_init_ends (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 2400 + Sc ≤ S)
     (ht0 : addrOf topologyLabel ≠ 0) : TopologyInitDfIn TopoStop rt S tb := by

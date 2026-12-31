@@ -135,10 +135,11 @@ Before you delete or copy a lemma: the package imports `formal/Proofs/lean_sig_a
 formal/Bridge/rustc_prover/pin.sh
 python3 -I formal/Proofs/lean_prover_asm/scripts/image-gen.py
 python3 -I formal/Proofs/lean_prover_asm/scripts/decoder-gen.py
+python3 -I formal/Proofs/lean_prover_asm/scripts/claim-stack-gen.py
 formal/Proofs/lean_prover_asm/scripts/place-gen.py
 ```
 
-`image-gen.py` writes `ProverAsm/Contract/Prove/ImageObjectsAll.lean` from the pinned assembly and the ingestion. Git ignores it too, committed modules import it, and `place-gen.py` reads it. `decoder-gen.py` writes `ProverAsm/Runtime/X64/Decoder/Gen/` from `Bridge/Elf/Binary/{DecodeX64,Elf64}.lean` and `scripts/decoder-heads.txt`: run it before a build too, and again after a change to one of the three. With `--check`, each script fails when a module that it writes is missing or stale.
+`image-gen.py` writes `ProverAsm/Contract/Prove/ImageObjectsAll.lean` from the pinned assembly and the ingestion. Git ignores it too, committed modules import it, and `place-gen.py` reads it. `decoder-gen.py` writes `ProverAsm/Runtime/X64/Decoder/Gen/` from `Bridge/Elf/Binary/{DecodeX64,Elf64}.lean` and `scripts/decoder-heads.txt`: run it before a build too, and again after a change to one of the three. `claim-stack-gen.py` writes `ProverAsm/Runtime/X64/Spawn/{ClaimStackData,ClaimStackOk,WorkerChain}.lean` from the pinned assembly, the ingestion and `scripts/claim-stack-roots.txt` (the call targets of `prove_execution`'s first 3748 directives): run it before a build, and again after a change to the pinned assembly. With `--check`, each script fails when a module that it writes is missing or stale.
 
 ## 8. The known answers
 

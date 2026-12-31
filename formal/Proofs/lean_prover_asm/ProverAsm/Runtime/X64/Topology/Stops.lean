@@ -6,8 +6,9 @@ public import Bridge.ProverAsm.Statement.Runtime.Basic
 /-!
 # The stop entries that `TOPOLOGY`'s setup can reach (x86-64)
 
-The trusted contract `TopologyInitSpec` lets the setup stop at each of the 42 entries of `stopEntries`. The pinned code of the setup and of the functions that it calls has calls of eight of them (`topoStops`). The proofs of these
-functions have their stops in `TopoStop`, so the other 34 entries are no end of the setup.
+The trusted contract `TopologyInitSpec` lets the setup stop at each of the 42 entries of `stopEntries`. The pinned code of the setup and of the functions that it calls has calls of eight of them. Two of these calls
+are never reached: `Option::unwrap_failed` in the closure of `Once::call`, and `panic` in the two directions of `Components`' iterator. The other six entries are `topoStops`. The proofs of these
+functions have their stops in `TopoStop`, so the other 36 entries are no end of the setup.
 
 `TopoOrStop` is `SpecOrStop` with these stops. `TopoStop.stopIn` gives the form of `SpecOrStopIn`.
 -/
@@ -18,13 +19,17 @@ open NativeRustcX64
 
 @[expose] public section
 
-/-- **The entries of `stopEntries` that the setup's code calls.** -/
+/-- **The entries of `stopEntries` at which the setup may stop**, with the places of the calls:
+
+- `handle_alloc_error`, `raw_vec::handle_error`: a failed allocation, or a size that no allocation can have;
+- `raw_vec::capacity_overflow`: `CString::new` of a path of `2 ^ 63 - 1` bytes or more;
+- `panic_fmt`: `hashmap_random_keys` without random bytes, `reserve_rehash` of a set that is too large, `PathBuf::pop`, and `perf_cores`;
+- `Result::unwrap_failed`: `hashmap_random_keys`, whose fallback device gives no bytes;
+- `slice_index_fail`: `perf_cores`, for a line of `/proc/self/cgroup` with an empty path. -/
 def topoStops : List Label := [
     "_RNvNtCsgFX3jaOk65H_5alloc5alloc18handle_alloc_error",
     "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec17capacity_overflow",
     "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error",
-    "_RNvNtCskADBYZwJmSU_4core6option13unwrap_failed",
-    "_RNvNtCskADBYZwJmSU_4core9panicking5panic",
     "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt",
     "_RNvNtCskADBYZwJmSU_4core6result13unwrap_failed",
     "_RNvNtNtCskADBYZwJmSU_4core5slice5index16slice_index_fail"]

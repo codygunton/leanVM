@@ -613,7 +613,7 @@ public theorem memConflict_specOf {B : DataMem → BitVec 64 → Prop} (hp : Pla
 /-- **`Mem::conflict` meets `MemConflictBareSpec`**, from `ExecError::new`'s contract. -/
 public theorem memConflict_spec (hp : Placed code k) {rt : Runtime} {S : Nat}
     (he : ExecErrorNewBareSpec rt S) : MemConflictBareSpec rt (S + 80) :=
-  memConflict_specOf hp framed_bare he
+  memConflict_specOf hp SitesShort.of_foot he
 
 end
 

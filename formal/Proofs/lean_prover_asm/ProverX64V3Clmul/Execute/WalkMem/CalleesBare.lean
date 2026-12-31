@@ -28,10 +28,10 @@ open ProverX64V3Clmul.Execute.SegWalk (u32Arg errBytes NewErrAt ErrNewPre ErrNew
 
 /-- **`ExecError::new`** (`ExecErrorNewAllocSpec`): only names of the program at RSI may stop it at a capacity overflow. -/
 def ExecErrorNewBareSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, SpecOrFail (Kraken.label! execErrorNewLabel) (ErrNewPre rt S σ) (fun m ↦ ¬ BareAt m.dmem (reg m .rsi))
+  ∀ σ, SpecOrFail (Kraken.label! execErrorNewLabel) (ErrNewPre rt S σ) (fun m ↦ ¬ SitesShort m.dmem (reg m .rsi))
     (fun m m' ↦ ErrNewPost rt S σ (fun i ↦ m.dmem.get? (reg m .rcx + BitVec.ofNat 64 i)) m m')
 
-/-- **`Mem::conflict`** (`MemConflictSpec`): only names of the `Mem`'s program may stop it at a capacity overflow. -/
+/-- **`Mem::conflict`** (`MemConflictSpec`): only a program with long names or many lines may stop it at a capacity overflow. -/
 def MemConflictBareSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrFail (Kraken.label! memConflictLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m ∧

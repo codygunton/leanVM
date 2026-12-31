@@ -1,6 +1,7 @@
 module
 
 import ProverX64V3Clmul.Runtime.DfRun
+import ProverX64V3Clmul.Runtime.BodyStep
 public import ProverX64V3Clmul.Shim.ProveExec.Ret
 
 /-!
@@ -163,16 +164,12 @@ theorem head_ok {k : Nat} (hp : Placed pe k) (h : HeadPre rt S σ a B m) (hu : a
   have hl := pe_len
   exact head_ok_of (sl_in hp (by omega) (by decide)) (hp.label pe_labels.2.2.2.2.2.2.2) h hu
 
-/-- **The head of `cpu::prove_execution`**: from its entry, directive 69 with no unconstrained read, or the return with
-`Err(UnconstrainedReads)`. -/
-theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
-    (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) :
-    Eventually (step1 Host.exe) (fun st ↦
-      (a.urLen = 0 ∧ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ∨
-      (a.urLen ≠ 0 ∧ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-        HeadErr rt (S + hF.P + 8) σ a (a.all B m.dmem (reg m .rdx)) m st.data)) ⟨m, Host.addrOf k⟩ := by
-  by_cases hu : a.urLen = 0
-  · exact (head_ok hp h hu).mono fun _ h ↦ .inl ⟨hu, h⟩
+/-- **The head of `cpu::prove_execution` for a run with unconstrained reads**: from its entry, the return with `Err(UnconstrainedReads)`. Of the function only the 69 directives before the layout
+are asked to be placed. -/
+theorem head_err {k k2 Sf : Nat} (hp : Placed (pe.take 69) k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
+    (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) (hu : a.urLen ≠ 0) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      HeadErr rt (S + hF.P + 8) σ a (a.all B m.dmem (reg m .rdx)) m st.data) ⟨m, Host.addrOf k⟩ := by
   have hl := pe_len
   have hwf := h.env_wf
   have hr0 : (eEnv m).regions[0]? = some (frm hF m) := rfl
@@ -188,7 +185,7 @@ theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
   have l48 : (eEnv m).load 1 48 8 = BitVec.ofNat 64 a.urLen := by rw [eLoad, h.at_.urLen]
   refine hm0.df_then (exec_at (R := fun st ↦ Match (eEnv m) S1 st.data ∧ PcOk (eEnv m)
       (.cond (tz 48) ".LCpuProveExecution_13") (Host.addrOf (k + 0 + (sl pe 0 15).length)) st)
-    (sl_in hp (by omega) (by decide)) hx1 hwf (fun _ h ↦ by cases h) rfl hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
+    (head_in hp (by omega) (by decide)) hx1 hwf (fun _ h ↦ by cases h) rfl hm0 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st1 ⟨hm1, hpc1⟩ hdf1 ↦ ?_
   simp only [PcOk] at hpc1
   rw [tz_eval l48 hlen, sl_len (by omega)] at hpc1
@@ -197,7 +194,7 @@ theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
   refine hm1.df_then (exec_at (R := fun st ↦ Match (eEnv m) S2 st.data ∧ PcOk (eEnv m)
       (.cond (.cmp .eq .W64 (.load 3 0 8) (.lit 0)) ".LCpuProveExecution_3")
       (Host.addrOf (k + 15 + (sl pe 15 10).length)) st)
-    (sl_in hp (by omega) (by decide)) hx2 hwf (fun _ h ↦ by cases h) hpc1 hm1 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
+    (head_in hp (by omega) (by decide)) hx2 hwf (fun _ h ↦ by cases h) hpc1 hm1 fun st h1 h2 ↦ .done _ ⟨h1, h2⟩)
     fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
   simp only [PcOk] at hpc2
   rw [sl_len (by omega), Nat.add_assoc] at hpc2
@@ -222,7 +219,7 @@ theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
       pc := by
         by_cases hc : a.lanesCap = 0
         · simp only [hc, decide_true, ↓reduceIte] at hpc2
-          exact .inr ⟨hc, hpc2.trans (hp.label pe_labels.2.2.1)⟩
+          exact .inr ⟨hc, hpc2.trans (head_label hp (by decide) pe_labels.2.2.1)⟩
         · simp only [hc, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc2
           exact .inl ⟨hc, (hm2.regs _ _ hcx2).trans (BitVec.add_zero _), hpc2⟩ }
   have hs2 := h.written hm2 hwr2
@@ -239,7 +236,7 @@ theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
   have hh : HoleKept m st2.data := HoleKept.of_sameOutside hs2 fun q hq ↦
     hq.elim (fun hq ↦ (h.stack (scratch_ret (frame_in h.run hq))).2) fun hq ↦ (hres hq.2).2.2.1
   refine (tail_ret hp hp2 hS hfree h hA hf (fun q hq ↦ hq.imp (frame_in h.run) fun h ↦ h.2) (fun _ h ↦ h)
-    (fun _ h ↦ h) hh).mono fun st' ⟨hpc, hrsp, σ', hE, hr⟩ ↦ .inr ⟨hu, hpc, hrsp, σ', hE, ?_⟩
+    (fun _ h ↦ h) hh).mono fun st' ⟨hpc, hrsp, σ', hE, hr⟩ ↦ ⟨hpc, hrsp, σ', hE, ?_⟩
   -- the result's words
   have hnr : NoWrap (reg m .rdi) 32 := by
     have := (h.run.obj (reg m .rdi, 296) (by simp)).2.1
@@ -262,9 +259,22 @@ theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
   obtain ⟨hg, hn⟩ := ur_kept h.run.nodup hu hb
   exact ⟨hE.keeps b (h.run.live b hg) hn, hn⟩
 
+/-- **The head of `cpu::prove_execution`**: from its entry, directive 69 with no unconstrained read, or the return with
+`Err(UnconstrainedReads)`. -/
+theorem head_spec {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2) (hS : Sf + 48 ≤ S)
+    (hfree : FreeSpec rt Sf) (h : HeadPre rt S σ a B m) :
+    Eventually (step1 Host.exe) (fun st ↦
+      (a.urLen = 0 ∧ st.pc = Host.addrOf (k + 69) ∧ At69 m st.data) ∨
+      (a.urLen ≠ 0 ∧ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+        HeadErr rt (S + hF.P + 8) σ a (a.all B m.dmem (reg m .rdx)) m st.data)) ⟨m, Host.addrOf k⟩ := by
+  by_cases hu : a.urLen = 0
+  · exact (head_ok hp h hu).mono fun _ h ↦ .inl ⟨hu, h⟩
+  · exact (head_err (hp.take 69) hp2 hS hfree h hu).mono fun _ h ↦ .inr ⟨hu, h⟩
+
 end
 
 #guard_axioms head_ok
+#guard_axioms head_err
 #guard_axioms head_spec
 
 end ProverX64V3Clmul.Shim.ProveExec

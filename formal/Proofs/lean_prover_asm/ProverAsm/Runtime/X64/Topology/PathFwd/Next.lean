@@ -330,7 +330,7 @@ theorem endA (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (h
     fun hE ↦ (sub_val (vn hE) (vk hE) hle).trans (Nat.sub_sub _ _ _)
   refine nwalk hp h hL.in_ win_nil w82 228 (by decide +kernel) ⟨rfl, rfl, rfl, trivial⟩ rfl hpc
     (fun _ hE ↦ body_ok hL hE) (fun _ _ ↦ trivial) (fun _ _ _ hw ↦ nomatch hw)
-    ⟨fun _ _ _ _ _ hpc' _ ↦ stop (by simp [topoStops]) hpc'.1, fun E st' hE hm hc hpc' hI ↦ ?_,
+    ⟨fun E _ hE _ hc _ _ ↦ absurd (of_decide_eq_true ((ult_val (w64 (vn hE)) (w64 (vk hE))).symm.trans hc.1)) (Nat.not_lt.mpr hle), fun E st' hE hm hc hpc' hI ↦ ?_,
       fun E st' hE hm hc hpc' hI ↦ ?_, trivial⟩
   · -- skipped
     have hf1 := of_decide_eq_false ((byte_eq (vf hE) (by decide)).symm.trans (nott hc.1))
