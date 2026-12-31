@@ -679,7 +679,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} (hR : Res
         exact inRange_sub h (by simp only [stackRegion]; rw [hr1SN, hstk]; omega)
           (by simp only [stackRegion]; rw [hr1SN, hstk]; omega)
     have hpre := reserve_pre he.pre hk (hso0.mono fun _ h => .inl h) (hm.df.trans hA.p)
-      (by rw [hr1N]; omega) (by rw [hr1N]; omega) hin hrdi hrsi
+      (by rw [hr1N]; omega) (by rw [hr1N]; omega) hin hrdi hrsi (by rw [hr1N]; have := he.pre.2.1; omega)
     let Rc : BitVec 64 → Prop := fun a => c.σ.own a ∨ scratch st1.data Sr a ∨ InRegions c.old a ∨
       (st1.data.dmem.get? a).isNone
     -- the call's footprint misses the regions

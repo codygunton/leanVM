@@ -238,7 +238,7 @@ theorem l_malQ (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S) (h : LayoutLimbP
   have hF1 := l_keepQ h hS hAs hA h22 hA.p (W := []) (fun _ h => nomatch h) (fun _ h => nomatch h) hm
     (callOk2_within hok) hwo hlb (by simp) (by simp [hun])
   have hx := frame8_leaf h hS hAs h8w h7 hA h22 hm hun
-  exact held_malloc hmal hC hSr hBl hBal hA hstd hm hpc hF1
+  exact held_malloc (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) hmal hC hSr hBl hBal hA hstd hm hpc hF1
     (fun s hat => blkQ hrs hborn hb7 hat hx hpadL) hok hcv hrsp
     (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact Nat.mod_eq_of_lt hsz) h8
     (recsIn_rL (by simp)) hbd hj hpad (fun d2 => ⟨by

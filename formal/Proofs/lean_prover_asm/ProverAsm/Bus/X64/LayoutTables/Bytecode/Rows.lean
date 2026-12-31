@@ -88,7 +88,7 @@ theorem d0_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 �
   have hS : 304 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD0 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := d0_regs
-  exact a_mal (padF := fun _ => []) (A := d0) (B := d1) (σs := []) (j := 52) (N := 7) (p := 7) hmal (ctxC h hS) hSr
+  exact a_mal (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) (padF := fun _ => []) (A := d0) (B := d1) (σs := []) (j := 52) (N := 7) (p := 7) hmal (ctxC h hS) hSr
     (by decide) rfl rfl hA (regsC h hS hA (by decide)) (fun _ _ => blkIn_none (by decide) rfl) hm hpc d0_call
     (by decide) (by decide) hr1 hr2 (by decide) (by decide) d0_writes recsIn (fun _ => rfl) (fun _ => rfl)
     (fun _ hg => hg)
@@ -138,7 +138,7 @@ theorem d3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 �
   have hS : 304 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := d3_regs
-  exact a_mal (padF := fun _ => []) (A := d3) (B := d4) (σs := []) (j := 53) (N := 7) (p := 7) hmal (ctxC h hS) hSr
+  exact a_mal (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) (padF := fun _ => []) (A := d3) (B := d4) (σs := []) (j := 53) (N := 7) (p := 7) hmal (ctxC h hS) hSr
     (by decide) rfl rfl hA (regsC h hS hA (by decide)) (fun _ _ => blkIn_none (by decide) rfl) hm hpc d3_call
     (by decide) (by decide) hr1 hr2 (by decide) (by decide) d3_writes recsIn (fun _ => rfl) (fun _ => rfl)
     (fun _ hg => hg)
@@ -170,7 +170,7 @@ theorem d5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 �
   have hS : 304 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD5 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := d5_regs
-  exact a_mal (padF := fun g => [(g 53, 8)]) (A := d5) (B := d6) (σs := []) (j := 54) (N := 7) (p := 8)
+  exact a_mal (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) (padF := fun g => [(g 53, 8)]) (A := d5) (B := d6) (σs := []) (j := 54) (N := 7) (p := 8)
     (P := fun _ => True) (r := r4 m0 ops) hmal (ctxC h hS) hSr
     (by decide) rfl rfl (hA.reP hA.p) (regsC h hS hA (by decide))
     (fun _ hL => mk_blkIn (rs0 := rs1) (bl := [(53, 8)]) rfl rfl (by decide) (by decide) hL) hm hpc d5_call (by decide)
@@ -441,7 +441,7 @@ theorem f2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 �
   have hS : 304 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := f2_regs
-  exact a_mal (padF := fun _ => []) (A := f2) (B := f3) (σs := []) (j := 55) (N := 7) (p := 7) hmal (ctxC h hS) hSr
+  exact a_mal (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) (padF := fun _ => []) (A := f2) (B := f3) (σs := []) (j := 55) (N := 7) (p := 7) hmal (ctxC h hS) hSr
     (by decide) rfl rfl hA (regsC h hS hA (by decide)) (fun _ _ => blkIn_none (by decide) rfl) hm hpc f2_call
     (by decide) (by decide) hr1 hr2 (by decide) (by decide) f2_writes recsIn (fun _ => rfl) (fun _ => rfl)
     (fun _ hg => hg)
@@ -473,7 +473,7 @@ theorem f4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 �
   have hS : 304 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wF4 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := f4_regs
-  exact a_mal (padF := fun g => [(g 55, 8)]) (A := f4) (B := f5) (σs := []) (j := 56) (N := 7) (p := 8)
+  exact a_mal (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) (padF := fun g => [(g 55, 8)]) (A := f4) (B := f5) (σs := []) (j := 56) (N := 7) (p := 8)
     (P := fun _ => True) (r := r5 m0 ops) hmal (ctxC h hS) hSr
     (by decide) rfl rfl (hA.reP hA.p) (regsC h hS hA (by decide))
     (fun _ hL => mk_blkIn (rs0 := rs1) (bl := [(55, 8)]) rfl rfl (by decide) (by decide) hL) hm hpc f4_call (by decide)

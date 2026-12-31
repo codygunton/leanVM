@@ -66,6 +66,8 @@ include hc
 
 theorem Ctx.df : m0.df = false := hc.1.1
 
+theorem Ctx.al : (rspOf m0).toNat % 16 = 8 := hc.1.2.1
+
 theorem Ctx.rtPre : RtPre rt (intoProofStack S) σ0 m0 := hc.1.2.2.1
 
 theorem Ctx.stack : StackOk m0 (intoProofStack S) := hc.rtPre.1

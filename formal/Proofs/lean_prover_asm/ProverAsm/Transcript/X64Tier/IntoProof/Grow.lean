@@ -345,7 +345,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
     {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h)))
     {st1 : MachineState} (hm : Match (c6.envAt k g st.data) w6.S1 st1.data)
-    (hpc : Stop.Ok (c6.envAt k g st.data) k st1 (.call reserveSym 56)) (hal0 : (rspOf m0).toNat % 16 = 8) :
+    (hpc : Stop.Ok (c6.envAt k g st.data) k st1 (.call reserveSym 56)) :
     Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st1 := by
   obtain ⟨hbase, hrd, c, j, hcN, hj, h21, h22, h23, σ', hpv, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
@@ -398,7 +398,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
     exact one_le_ite _ _
   -- `do_reserve_and_handle`'s precondition
   have hpre : ReservePreFor 1 1 false rt S σ' hpv st1.data := by
-    refine ⟨ProverAsm.Runtime.CallRule.of_sub hal0 rsp1 (by decide) (hm.df.trans hbase.2.2), ⟨?_, hH1.inv, hH1.apart, fun p hp' ho => ?_, hH1.got,
+    refine ⟨ProverAsm.Runtime.CallRule.of_sub hc.al rsp1 (by decide) (hm.df.trans hbase.2.2), ⟨?_, hH1.inv, hH1.apart, fun p hp' ho => ?_, hH1.got,
       fun l hl i hi hin => hc.got_not_ours hl hi (.inl (inRange_widen
         (by unfold scratchRet at hin; rw [hrS] at hin; exact hin) (by unfold intoProofStack; omega)))⟩,
       ?_, ?_, hH1.vec.2.1, (fun h => nomatch h), ?_, fun p hp' => ?_, ?_⟩

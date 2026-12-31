@@ -218,6 +218,8 @@ theorem poCtx_sat (hX : X.Ok) (hp : Pre X c) {S : Nat} (hS : S + drainFrame + 60
   rw [hwb] at hnw
   have hlive : PoolLive σ c.pool c.wp c.T o.dmem :=
     (since_facts h.two hp.entry (hM0.since h hX hp) fun b hb h1 _ => h.live b hb h1).live
+  obtain ⟨g1, g2, g3, g4⟩ := hp.geo
+  have hF8 : (c.fbase + 8#64).toNat = c.fbase.toNat + 8 := po_add (a := c.fbase) (o := 8) (by omega)
   have hMem : Open.Mem (c.poCtx X S σ.thr o) o.dmem := by
     refine Open.mem_of (K := c.poCtx X S σ.thr o) (htop := fun q hq => hM0.kept q (h.stk q
       (Open.top_stk (F := c.fbase + 8#64) (by omega) (by omega) (by omega) (by omega) hq))) (hM0.rtAt h hX hp) hlive rfl (by show 24 * c.T ≤ 2 ^ 64; omega)

@@ -45,6 +45,7 @@ structure ArmPre [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (N n : Nat) (ps
     (w : BitVec 64) (m0 : MachineData) : Prop where
   rtPre : RtPre rt S σ0 m0
   df : m0.df = false
+  al : (rspOf m0).toNat % 16 = 8
   dim : UsizeAt m0.dmem (off (reg m0 .rsi) 40) N
   cwN : UsizeAt m0.dmem (off (reg m0 .rdx) 8) N
   cwn : UsizeAt m0.dmem (off (reg m0 .rdx) 16) n
@@ -139,7 +140,7 @@ theorem WordsPre.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {l
     {v : Nat} (h : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0)
     (hm : RowsMore S σ0 T pool wp sc N n ps m0) (h0 : UsizeAt m0.dmem (reg m0 .rdx) v) (hv2 : v ≠ 2)
     (hv : VecKAt m0.dmem (off (reg m0 .rdx) 48) w xs) : WordsPre rt S σ0 N n ps xs w m0 := by
-  obtain ⟨hdf, -, hrt, -, ev, tb, hntt, ⟨hN, hn, hst, deep, maxG, hdeep, hmax, -, -, -⟩, -, -, hcnt, hps0, hpos, -,
+  obtain ⟨hdf, hal, hrt, -, ev, tb, hntt, ⟨hN, hn, hst, deep, maxG, hdeep, hmax, -, -, -⟩, -, -, hcnt, hps0, hpos, -,
     hlt, hn0, -, hres, harg, -, -, -, hreg, -⟩ := h
   have hw0 := (ProverAsm.Bus.X64.wordAt_of_usizeAt h0).2
   obtain ⟨⟨cap, h48, h56, h64, -⟩, hks⟩ := hv
@@ -175,7 +176,7 @@ theorem WordsPre.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {l
     · exact hwords
   have hsize : 8 * (n * ps.length) < 2 ^ 63 := by rw [Nat.mul_comm n]; exact hm.size
   exact {
-    rtPre := hrt, df := hdf, dim := hdim, cwN := hN, cwn := hn, cwPtr := h56, cwLen := h64, words := hks
+    rtPre := hrt, df := hdf, al := hal, dim := hdim, cwN := hN, cwn := hn, cwPtr := h56, cwLen := h64, words := hks
     cnt := ⟨harg, hcnt⟩, pos := hpos, lt := hlt, n0 := hn0, ps0 := hps0, mapped := hmapped
     apart := hapart, res := fun r hr => hres1 r (List.mem_append_left _ (hsub r hr)), arg := hm.arg, size := hsize }
 

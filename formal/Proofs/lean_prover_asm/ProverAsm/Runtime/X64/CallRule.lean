@@ -36,7 +36,7 @@ theorem CallRule.of_sub (h : (rspOf m0).toNat % 16 = 8) (hr : rspOf m = rspOf m0
 
 /-- The rule at a tail call: RSP is the entry's. -/
 theorem CallRule.same (h : CallRule m0) (hr : rspOf m = rspOf m0) (hd : m.df = false) : CallRule m :=
-  .sub (n := 0) h (by rw [hr, BitVec.ofNat_eq_ofNat, BitVec.sub_zero]) (by decide) hd
+  .sub (n := 0) h (by rw [hr]; simp) (by decide) hd
 
 theorem DataRule.call (h : DataRule rt W m) : CallRule m := h
 

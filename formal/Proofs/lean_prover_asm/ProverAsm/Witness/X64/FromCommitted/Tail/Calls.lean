@@ -59,7 +59,7 @@ theorem Ok.leaf (hx : Ok x) (hA : At2 k x.m0 224 x.Out Hn A P g st (rtRel x.own)
     (hl : ∀ q ∈ lim, q ∈ [(0, 0, 224), (1, 0, 88), (2, 0, 1), (5, 0, 40)]) (hw : writesWithin S lim = true) :
     SameOutside st.data.dmem st1.data.dmem
       (fun a ↦ Clean x a ∨ (A.rs = rs ++ [(36, 40)] ∧ InRange (g 36) 40 a)) :=
-  SameOutside.mono (hm.sameOutside_within hA.wf hw) fun _ h ↦ hx.limClean (hx.limCases hrs hB hl h)
+  NativeRustcX64.SameOutside.mono (hm.sameOutside_within hA.wf hw) fun _ h ↦ hx.limClean (hx.limCases hrs hB hl h)
 
 /-- A leaf's writes from a cut without the `Vec`'s buffer. -/
 theorem Ok.leaf5 (hx : Ok x) (hA : At2 k x.m0 224 x.Out Hn A P g st (rtRel x.own)) (hrs : A.rs = rs) (hB : BaseG x g)

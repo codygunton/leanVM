@@ -67,9 +67,9 @@ theorem add_scalar_stop_spec {k kr kf Sr : Nat} (hp : Placed code k)
         AddScalarPost rt S σ sponge proof openings h x m0 st.data) ∨
       ReserveStopAt ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, x⟩ k kr kf st)
       ⟨m0, Host.addrOf k⟩ := by
-  obtain ⟨⟨hdf, _, ⟨hstack, hinv, hla, hscr, hgot, hoff⟩, hps, hdisj, hno, hgps⟩, hrc, hg, hx⟩ := hpre
+  obtain ⟨⟨hdf, hal, ⟨hstack, hinv, hla, hscr, hgot, hoff⟩, hps, hdisj, hno, hgps⟩, hrc, hg, hx⟩ := hpre
   exact add_scalar_stop hp hr hpf (c := ⟨⟨rt, S, σ, sponge, proof, openings, h, m0⟩, x⟩)
-    ⟨hdf, hstack, hinv, hla, hscr, hgot, hoff, hgps, hps, hdisj, hno, hrc, hg, hx⟩ hD hmal hre hS
+    ⟨hdf, hal, hstack, hinv, hla, hscr, hgot, hoff, hgps, hps, hdisj, hno, hrc, hg, hx⟩ hD hmal hre hS
 
 end
 

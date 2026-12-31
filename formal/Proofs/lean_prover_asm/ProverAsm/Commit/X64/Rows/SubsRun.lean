@@ -97,7 +97,7 @@ theorem Rebuilt.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
     (h : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0) (hm : RowsMore S σ0 T pool wp sc N n ps m0)
     (h2 : UsizeAt m0.dmem (reg m0 .rdx) 2) :
     ∃ deep maxG nl, Rebuilt rt S σ0 N start deep maxG nl n lane msg ps m0 := by
-  obtain ⟨hdf, -, hrt, -, ev, tb, hntt, ⟨hN, hn, hst, deep, maxG, hdeep, hmax, hsd, hdN, harm⟩, hr8, hks, hcnt, hps0,
+  obtain ⟨hdf, hal, hrt, -, ev, tb, hntt, ⟨hN, hn, hst, deep, maxG, hdeep, hmax, hsd, hdN, harm⟩, hr8, hks, hcnt, hps0,
     hpos, -, hlt, hn0, hN63, hres, harg, -, -, -, hreg, -⟩ := h
   have hw2 := (ProverAsm.Bus.X64.wordAt_of_usizeAt h2).2
   rcases harm with ⟨h0, -⟩ | ⟨h0, -⟩ | ⟨-, nl, hnl, hlane⟩
@@ -134,7 +134,7 @@ theorem Rebuilt.of_pre {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
         rw [hks.2 i (by rw [Twiddle.length_flatMap_toBytes]; exact hi)]
         rfl
   exact ⟨deep, maxG, nl,
-    { rtPre := hrt, df := hdf, dim := hdim, cwN := hN, cwn := hn, cnt := ⟨harg, hcnt⟩, pos := hpos, lt := hlt
+    { rtPre := hrt, df := hdf, al := hal, dim := hdim, cwN := hN, cwn := hn, cnt := ⟨harg, hcnt⟩, pos := hpos, lt := hlt
       n0 := hn0, ps0 := hps0, mapped := hmapped, apart := hapart
       res := fun r hr => (List.pairwise_cons.mp hreg.2).1 r (List.mem_append_left _ (hsub r hr))
       arg := hm.arg, size := by rw [Nat.mul_comm n]; exact hm.size

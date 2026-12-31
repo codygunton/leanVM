@@ -107,7 +107,7 @@ theorem mal_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 224 
   have hS : 224 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) hw ⟨by rw [← hret]; rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
-  exact a_mal (padF := padF) (A := A) (B := B) (N := 8) hmal (ctxK h hS) hSr hBl hBal hBb (hA.reP hA.p)
+  exact a_mal (hcr := ProverAsm.Runtime.CallRule.of h.1.2.2.1 h.1.2.1) (padF := padF) (A := A) (B := B) (N := 8) hmal (ctxK h hS) hSr hBl hBal hBb (hA.reP hA.p)
     (regsK h hS hA hAs (hP _ hA.p.2.1)) (hbl g) hm hpc hok hwo hcv hr.1 hr.2 hsz h8 hun hrec hj hpad hQ
 
 /-! ## A column's leaf -/

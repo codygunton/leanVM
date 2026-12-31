@@ -192,7 +192,8 @@ theorem siz_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 
       (B := post) hC hSr hmal hA hstd (by decide +kernel) (by decide) hm hpc rfl rfl hdi
       (σs := [(25, .load 3 56 8), (26, .load 3 64 8)]) (j := 24) (p := 6) (lim := [(0, 0, 608)]) (by decide +kernel)
       (by decide) (by decide +kernel) (by decide +kernel) rfl rfl (by decide +kernel) (by decide)
-      (fix' := (21, BitVec.ofNat 64 ps.length) :: fixL n ps.length xs.length w) (fun p hp d => ?_) (by omega))
+      (fix' := (21, BitVec.ofNat 64 ps.length) :: fixL n ps.length xs.length w) (fun p hp d => ?_) (by omega)
+      (ProverAsm.Runtime.CallRule.of hW.al hW.df))
       fun st2 h => ⟨_, h⟩
     simp only [fixL, List.mem_cons, List.not_mem_nil, or_false] at hp
     rcases hp with rfl | rfl | rfl | rfl | rfl

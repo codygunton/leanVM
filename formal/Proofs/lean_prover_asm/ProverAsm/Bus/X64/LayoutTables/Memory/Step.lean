@@ -94,14 +94,15 @@ theorem a_mal (hmal : MallocSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F �
     (h8 : 8 ≤ sz) (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec : RecsIn F r)
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
     (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
-    {Q : (Nat → BitVec 64) → Prop} (hP : ∀ d2, P g → Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
+    {Q : (Nat → BitVec 64) → Prop} (hP : ∀ d2, P g → Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2))
+    (hcr : ProverAsm.Runtime.CallRule m0) (hF16 : F % 16 = 0 := by decide) :
     Eventually (step1 Host.exe)
       (fun st2 => ∃ g', AtF k F S σ0 m0 B (fun g' d => HMal rt σ0 m0 F Q r (padF g') j sz g' d) g' st2) st1 := by
   have hF := Held.leaf hC hA hA.p hstd (hbl _ fun _ h => h) hm (callOk2_within hok) hwo hun hrec
   exact held_malloc hmal hC hSr hBl hBal hA hstd hm hpc hF
     (fun s _ => hbl _ fun x hx => List.mem_append_left _ hx) hok hcv hrsp
     (by rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi]; exact Nat.mod_eq_of_lt hsz) h8 hrec
-    (fun d2 q hq => by rw [hBb] at hq; cases hq) hj hpad fun d2 => hP d2 hF.2.1
+    (fun d2 q hq => by rw [hBb] at hq; cases hq) hj hpad (fun d2 => hP d2 hF.2.1) hcr hF16
 
 /-- **The words of a record built inline**: the height `0`. -/
 theorem height0 {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}

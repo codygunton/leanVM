@@ -72,7 +72,7 @@ theorem liftO_framed {S : Nat} {m0 : MachineData} (hW : ∀ q, scratchRet m0 S q
 /-- **The callees of `absorb` before `complete`, from their contracts**, writing only the block's bytes. -/
 theorem blockCalls_framed {rt : Runtime} {S Sl Sh Sm : Nat} {m0 : MachineData} {st : Builder} {np : BitVec 64} {first : Nat}
     {xs : List K} (hleaf : LeafHashSpec rt Sl) (hhm : HashManySpec rt Sh) (hmc : MemcpySpec rt Sm) :
-    Absorb.BlockCalls (Framed (blockWr S m0 st np first xs)) S m0 st np first xs Sl Sh Sm where
+    Absorb.BlockCalls rt (Framed (blockWr S m0 st np first xs)) S m0 st np first xs Sl Sh Sm where
   leaf := framed_spec hleaf fun _ _ h hQ q hq ↦ hQ.2.1.1 q fun h' ↦ hq (h.2 q (h'.elim .inr fun h' ↦
     .inl (Absorb.scratchRet_of_scratch h')))
   many := framed_spec hhm fun _ _ h hQ q hq ↦ hQ.2.1.1 q fun h' ↦ hq (h.2 q (h'.elim .inr fun h' ↦

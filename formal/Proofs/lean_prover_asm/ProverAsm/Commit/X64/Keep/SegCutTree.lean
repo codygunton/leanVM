@@ -44,7 +44,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S lanes : Nat} {σ0 : RtState} {st : B
 contracts: from chunk `0`'s head through every chunk's leaves, climb and tops, to the cut tree's call of `complete`,
 every return in its contract at `cC`. -/
 theorem chunks_loopR {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
-    (hB : BlockCalls tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+    (hB : BlockCalls rt tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
     (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs) (hS : fsz ≤ S)
     (hSl : leafHashStack Sl + fsz ≤ S) (hSh : hashManyStack Sh + fsz ≤ S) (hSm : Sm + fsz ≤ S) (hSc : Sc + fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
@@ -125,7 +125,7 @@ theorem chunks_loopR {tr : MachineState → (MachineState → Prop) → Prop} (h
 
 /-- **From the claimed block to `complete`'s entry in a cut tree** (`cS_to_intoR` for an uncut one). -/
 theorem cS_to_intoR_cut {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
-    (hB : BlockCalls tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+    (hB : BlockCalls rt tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs) (hcut : st.cut ≠ 0)
     (hS : fsz ≤ S) (hSl : leafHashStack Sl + fsz ≤ S) (hSh : hashManyStack Sh + fsz ≤ S) (hSm : Sm + fsz ≤ S)
     (hSc : Sc + fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
@@ -145,7 +145,7 @@ theorem cS_to_intoR_cut {tr : MachineState → (MachineState → Prop) → Prop}
 steps and has its callees' contracts: the machine gets to `complete`'s entry, every return of `complete` in
 its contract at `cC`. `HashedOk` is the premise of `cS_into`. -/
 theorem cS_to_intoR_any {tr : MachineState → (MachineState → Prop) → Prop} (hL : LiftO S m0 tr) {Sl Sh Sm Sc : Nat}
-    (hB : BlockCalls tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
+    (hB : BlockCalls rt tr S m0 st np first xs Sl Sh Sm) (hp : NativeRustcX64.Placed code k)
     (h : AbsorbPreW rt S 4 σ0 st np up ups fp done first xs m0) (hC : HashedOk st first xs) (hS : fsz ≤ S)
     (hSl : leafHashStack Sl + fsz ≤ S) (hSh : hashManyStack Sh + fsz ≤ S) (hSm : Sm + fsz ≤ S) (hSc : Sc + fsz ≤ S)
     {g : Nat → BitVec 64} {s0 : MachineState}
