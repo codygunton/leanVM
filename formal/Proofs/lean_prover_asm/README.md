@@ -140,6 +140,7 @@ From `formal/Proofs/lean_prover_asm`:
 ```sh
 python3 -I scripts/image-gen.py          # writes Contract/Prove/ImageObjectsAll.lean, which the build reads; first formal/Bridge/rustc_prover/pin.sh
 scripts/place-gen.py                     # writes ProverAsm/Witness/Place/, which the build reads; first scripts/image-gen.py
+scripts/decoder-gen.py                   # writes ProverAsm/Runtime/X64/Decoder/Gen/, which the build reads
 lake build                               # every library, the witnesses among them, with warnings as errors
 run/prover-check.sh                      # the known answers, then the axioms of the end theorems and the witnesses
 run/axioms.sh                            # the axiom footprint of every checked declaration (--kernel: of the kernel-mode build)
