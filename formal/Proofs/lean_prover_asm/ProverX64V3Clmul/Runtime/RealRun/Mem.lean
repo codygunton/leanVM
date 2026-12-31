@@ -27,6 +27,7 @@ structure Region where
   size : Nat
   get : Nat → UInt8
   perms : String := ""
+  name : String := ""
 
 /-- The region holds the address `a`. -/
 def Region.has (g : Region) (a : Nat) : Bool := decide (g.base ≤ a) && decide (a < g.base + g.size)
