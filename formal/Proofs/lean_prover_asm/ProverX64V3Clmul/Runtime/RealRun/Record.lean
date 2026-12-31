@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Mem
 public import Elf.X64.HostExt
+public import Bridge.Elf.X64.Spec.Mem
 public import Bridge.ProverAsm.StatementX64.Functions
 public import Bridge.ProverAsm.StatementX64.FunctionsMore
 
@@ -157,7 +158,7 @@ end
 
 public section
 
-theorem Stop.reg_data (s : Stop) (r : Reg64) : reg s.data r = s.reg r := rfl
+theorem Stop.reg_data (s : Stop) (r : Reg64) : NativeRustcX64.reg s.data r = s.reg r := rfl
 
 theorem Stop.rsp_data (s : Stop) : rspOf s.data = s.reg .rsp := rfl
 
