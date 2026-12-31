@@ -43,7 +43,7 @@ structure OnceLib [Host] (rt : Runtime) (S : Nat) : Prop where
   free : FreeSpec rt S
   malloc : MallocSpec rt S
   calloc : CallocSpec rt S
-  memcpy : MemcpySpec S
+  memcpy : MemcpySpec rt S
   new : ∃ Sg, Sg + gpowNewFrame = S ∧ GPowNewAllocSpec rt Sg
   grow : ∃ Sm, Sm + Grow.growFrame = S ∧ Grow.GrowHoleAbortSpec rt Sm
 

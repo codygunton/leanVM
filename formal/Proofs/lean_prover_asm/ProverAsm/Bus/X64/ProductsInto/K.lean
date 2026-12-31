@@ -109,7 +109,7 @@ theorem g18_of {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g 
 
 /-- A callee's scratch stack, entered from the local area, misses the regions of a cut from `f`
 on. -/
-theorem below_apart (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs = baseRs)
+theorem below_apart {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) {c : Cut2} (hc : c.rs = baseRs)
     {g : Nat → BitVec 64} (hf : Fixed m0 48 g) (hl : LocOk m0 (g 20))
     (h21 : g 21 = g 20 - BitVec.ofNat 64 8) (h18 : g 18 = gotAddr "memcpy") (h19 : g 19 = tblAddr)
     {d : MachineData} {r : Nat} {b : BitVec 64} {n : Nat} (hr : (c.envAt k g d).regions[r]? = some (b, n))
@@ -146,7 +146,7 @@ theorem below_apart (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) {c : Cut
 
 /-- **A call of the kernel** from a cut from `f` on to `B`: operands at local 448, 640, 832 and
 1024, the result at `ro`. -/
-theorem kcall (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) (hk : VerticalProductsSpec Sk)
+theorem kcall {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) (hk : VerticalProductsSpec Sk)
     (hSk : Sk + 3704 ≤ S) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st st1 : MachineState} {Sy : SState} {i : Nat}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) A P g st) (hB : Base S cur m0 g st.data)
@@ -274,7 +274,7 @@ theorem kcall (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S) (hk : Vertical
     · exact .inr (.inl h)
 
 /-- **After `memcpy`**: groups 0 to 3 to the operands, the kernel's first call, to `k1`. -/
-theorem mc_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S)
+theorem mc_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S)
     (hk : VerticalProductsSpec Sk) (hSk : Sk + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) mc (Pmc S cur m0) g st) :
     Eventually (step1 Host.exe)
@@ -322,7 +322,7 @@ theorem mc_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 370
 
 /-- **After the kernel's first call**: groups 4 to 7 to the operands, the kernel's second call, to
 `k2`. -/
-theorem k1_step (hp : Placed code k) (hpre : ProductsIntoPre S cur m0) (hS : 3704 ≤ S)
+theorem k1_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S)
     (hk : VerticalProductsSpec Sk) (hSk : Sk + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) k1 (Pk1 S cur m0) g st) :
     Eventually (step1 Host.exe)

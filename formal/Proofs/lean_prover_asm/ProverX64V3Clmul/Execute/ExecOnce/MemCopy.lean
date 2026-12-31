@@ -43,7 +43,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl : List Region}
   {g0 g : Nat → BitVec 64} {st : MachineState} {u : Nat} {h : GPowHdr}
 
 /-- **1052's step**: `memcpy` returns with `g` in `Mem` (1070). -/
-theorem c1052_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcpy : MemcpySpec c.S) (hM : HeldM c bl M)
+theorem c1052_step {rt : Runtime} (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hcpy : MemcpySpec rt c.S) (hM : HeldM c bl M)
     (hA : AtD k c D c1052 (PGp c g0 bl M u h) g st) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g', (∀ j, g' j = g j) ∧
       AtD k c D c1070 (PGm c g0 bl M u h) g' st') st := by

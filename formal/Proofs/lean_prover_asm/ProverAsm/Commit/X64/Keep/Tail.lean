@@ -331,7 +331,7 @@ theorem walkT (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (
 start: `memcpy` writes the copy and its own stack, both protected, so the runtime, the table, the blocks handed out
 along the fragment and `J` keep, and the 328 bytes at `480` are the builder's (`CopyAt`). -/
 theorem memcpy_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {Sm : Nat}
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hJF : JFrame σ0 T sc m0 J) {A B : Cut2}
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hJF : JFrame σ0 T sc m0 J) {A B : Cut2}
     {P P' : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st s1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) A P g st (relK σ0 T sc m0)) (hrs : A.rs = rsL)
     (hl : A.labels = labsL) (hBr : B.rs.length ≤ 4) (hBa : B.aliases = []) (hBb : B.bounds = [])
@@ -441,7 +441,7 @@ theorem memcpy_call (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg
 /-- **`memcpy` of the builder to `480`** after the last window, the codeword keeping the buffer (the one window of
 the whole domain, its tag `t` the defer flag's byte): `cC` with `PC` (`memcpy_call`). -/
 theorem memcpy_leaf (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {Sm : Nat}
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hJF : JFrame σ0 T sc m0 J) {g : Nat → BitVec 64}
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hJF : JFrame σ0 T sc m0 J) {g : Nat → BitVec 64}
     {st s1 : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT (PT rt σ0 T pool wp cell sc m0 msg J) g st
       (relK σ0 T sc m0))
@@ -494,7 +494,7 @@ plan keeps nothing (`cFr`, `PFr`), or `memcpy` of the builder when the codeword 
 the buffer (`cC`, `PC`, `memcpy_leaf`). The panic at 7851 is dead: the flag's byte is `0` or `1`. The `memcpy` that
 keeps nothing of an empty window is dead. -/
 theorem cT_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {Sm : Nat}
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hJF : JFrame σ0 T sc m0 J) {g : Nat → BitVec 64} {st : MachineState}
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hJF : JFrame σ0 T sc m0 J) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT (PT rt σ0 T pool wp cell sc m0 msg J) g st
       (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s =>
@@ -747,7 +747,7 @@ theorem cFr_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc 
 /-- **From `cF`: `memcpy` of the builder to `480`**, the plan keeping nothing, to `cC2` with `PC2`
 (`memcpy_call`). -/
 theorem cF_step (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) {Sm : Nat}
-    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hJF : JFrame σ0 T sc m0 J) {g : Nat → BitVec 64} {st : MachineState}
+    (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hJF : JFrame σ0 T sc m0 J) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cF (PF rt σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0)) :
     Eventually (step1 Host.exe) (fun s => ∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC2

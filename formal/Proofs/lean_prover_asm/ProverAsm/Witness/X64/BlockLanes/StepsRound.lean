@@ -449,8 +449,8 @@ theorem Ok.sroundOk (hx : Ok x) {b : BitVec 64} (hb : x.sl = some b) {g : Nat �
         exact .inl (hx.frS (by omega)) }
 
 /-- **A round with a slot** by `slotRound_spec`: round `r`'s `u` is the model's image. -/
-theorem c460_stepS (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.Keccak.LinearSpec)
-    (hcpy : MemcpySpec x.S') {b : BitVec 64} (hb : x.sl = some b) {g : Nat → BitVec 64} {st : MachineState}
+theorem c460_stepS {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.Keccak.LinearSpec)
+    (hcpy : MemcpySpec rt x.S') {b : BitVec 64} (hb : x.sl = some b) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c460 true) (P460 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c590 true) (P590 x) g' st' (rtRel x.σ0.own) ∧
@@ -530,8 +530,8 @@ theorem c460_stepS (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.
       exact hw
 
 /-- **A round**: the state and `u` after it, the slot's round stored if there is a slot. -/
-theorem c460_step (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.Keccak.LinearSpec)
-    (hcpy : x.tag = true → MemcpySpec x.S') {g : Nat → BitVec 64} {st : MachineState}
+theorem c460_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.Keccak.LinearSpec)
+    (hcpy : x.tag = true → MemcpySpec rt x.S') {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c460 x.tag) (P460 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c590 x.tag) (P590 x) g' st' (rtRel x.σ0.own) ∧

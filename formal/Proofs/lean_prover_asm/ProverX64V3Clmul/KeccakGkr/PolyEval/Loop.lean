@@ -302,7 +302,7 @@ theorem rsp_call {ret : BitVec 64} {S' : SState} {d d' : MachineData}
   exact this
 
 /-- **`b12` and `memset`**: chunk `c`'s slots, the frame's table zeroed. -/
-theorem memset_step (hp : Placed code k) (hset : MemsetSpec S)
+theorem memset_step (hp : Placed code k) (hset : MemsetSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {c : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b12Offset)) (A : AtC rt S σ s m0 pbuf σc buf c st.data)
     {R : MachineState → Prop}
@@ -518,7 +518,7 @@ theorem chunk_step (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {c : Nat}
     at this
 
 /-- **`b17` and `memmove`**: the frame's table copied to table `c` of the buffer. -/
-theorem memmove_step (hp : Placed code k) (hmove : MemmoveSpec S)
+theorem memmove_step (hp : Placed code k) (hmove : MemmoveSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {c : Nat} {w : Nat → F192} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b17Offset)) (T : AtT rt S σ s m0 pbuf σc buf c w st.data)
     {R : MachineState → Prop}
@@ -713,7 +713,7 @@ theorem next_step (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {c : Nat}
         hw V.w152, hw V.w160, by rw [hd6]; exact V.tabs, V.buf, by omega⟩
 
 /-- **The chunks**: from chunk `c` at `b12`, the end `b19` with all tables. -/
-theorem loop (hp : Placed code k) (hset : MemsetSpec S) (hmove : MemmoveSpec S)
+theorem loop (hp : Placed code k) (hset : MemsetSpec rt S) (hmove : MemmoveSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop}
     (hend : ∀ st, st.pc = Host.addrOf (k + b19Offset) →
       Ed rt S σ s m0 pbuf σc buf (reg m0 .rdx) st.data → Eventually (step1 Host.exe) R st) :

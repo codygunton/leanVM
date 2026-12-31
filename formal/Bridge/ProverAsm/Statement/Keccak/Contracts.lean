@@ -192,11 +192,11 @@ def FirstNoncePost (m m' : MachineData) : Prop :=
 `out` a whole number `n` of digests and `data` `n` inputs of `len` bytes (the Rust's `assert_eq!`),
 `out` below `2^63` bytes (a slice's bound, `isize::MAX`, which the code's check of the lengths
 assumes), `out` writable and apart from what is read; its tables, and `memcpy`'s GOT slot. -/
-def HashManyPre (S : Nat) (m : MachineData) : Prop :=
+def HashManyPre (rt : Runtime) (S : Nat) (m : MachineData) : Prop :=
   let n := hashManyStack S
   let data := reg m .rdi; let dataLen := (reg m .rsi).toNat; let len := (reg m .rdx).toNat
   let st := reg m .rcx; let out := reg m .r8; let outLen := (reg m .r9).toNat
-  m.df = false ∧ StackOk m n ∧ TablesAt m n hashManyTables ∧
+  DataRule rt (fun p ↦ scratchRet m n p ∨ InRange out outLen p) m ∧ StackOk m n ∧ TablesAt m n hashManyTables ∧
     outLen % 32 = 0 ∧ outLen < 2 ^ 63 ∧ dataLen = outLen / 32 * len ∧
     BufAt m n data dataLen ∧ BufAt m n st 200 ∧ BufAt m n out outLen ∧
     Apart out outLen data dataLen ∧ Apart out outLen st 200 ∧ ApartTables out outLen hashManyTables ∧
@@ -251,11 +251,11 @@ chunked by `per_tile * row_bytes` with `per_tile ≤ STAGE_TILE_BYTES / image`, 
 wrap (a zero chunk size panics, any other wrap fails `hash_many_from_state_uninit`'s `assert_eq!`).
 A `Direct` hasher hashes the rows in place, which `hash_many_from_state_uninit`'s contract covers for
 every `row_bytes`. -/
-def LeafHashPre (S : Nat) (m : MachineData) : Prop :=
+def LeafHashPre (rt : Runtime) (S : Nat) (m : MachineData) : Prop :=
   let n := leafHashStack S
   let h := reg m .rdi; let rows := reg m .rsi; let rowsLen := (reg m .rdx).toNat
   let out := reg m .rcx; let count := (reg m .r8).toNat
-  m.df = false ∧ StackOk m n ∧ TablesAt m n hashManyTables ∧
+  DataRule rt (fun p ↦ scratchRet m n p ∨ InRange out (32 * count) p) m ∧ StackOk m n ∧ TablesAt m n hashManyTables ∧
     (∃ staged rowBytes image, LeafHasherAt m.dmem h staged rowBytes image ∧
       (staged → 0 < image ∧ image ≤ stageTileBytes ∧ 0 < rowBytes ∧
         stageTileBytes * rowBytes < 2 ^ 64) ∧ rowsLen = count * rowBytes) ∧
@@ -286,20 +286,20 @@ def KeccakFSpec [Host] : Prop := Spec (Kraken.label! keccakFSym) KeccakFPre Kecc
 def FirstNonceSpec [Host] : Prop := Spec (Kraken.label! firstNonceSym) FirstNoncePre FirstNoncePost
 
 /-- **`hash_many_from_state_uninit`'s contract**, with a scratch stack of `S` bytes for `memcpy`. -/
-def HashManySpec [Host] (S : Nat) : Prop := Spec (Kraken.label! hashManySym) (HashManyPre S) (HashManyPost S)
+def HashManySpec [Host] (rt : Runtime) (S : Nat) : Prop := Spec (Kraken.label! hashManySym) (HashManyPre rt S) (HashManyPost S)
 
 /-- **`linear`'s contract.** -/
 def LinearSpec [Host] : Prop := Spec (Kraken.label! linearSym) LinearPre LinearPost
 
 /-- **`LeafHasher::hash`'s contract**, with a scratch stack of `S` bytes for `memset` and
 `memcpy`. -/
-def LeafHashSpec [Host] (S : Nat) : Prop := Spec (Kraken.label! leafHashSym) (LeafHashPre S) (LeafHashPost S)
+def LeafHashSpec [Host] (rt : Runtime) (S : Nat) : Prop := Spec (Kraken.label! leafHashSym) (LeafHashPre rt S) (LeafHashPost S)
 
 /-- The contracts `hash_many_from_state_uninit` calls. -/
-def HashManyCallees [Host] (S : Nat) : Prop := KeccakFSpec ∧ MemcpySpec S
+def HashManyCallees [Host] (rt : Runtime) (S : Nat) : Prop := KeccakFSpec ∧ MemcpySpec rt S
 
 /-- The contracts `LeafHasher::hash` calls. -/
-def LeafHashCallees [Host] (S : Nat) : Prop := HashManySpec S ∧ MemsetSpec S ∧ MemcpySpec S
+def LeafHashCallees [Host] (rt : Runtime) (S : Nat) : Prop := HashManySpec rt S ∧ MemsetSpec rt S ∧ MemcpySpec rt S
 
 end ProverAsm.Statement.Keccak
 

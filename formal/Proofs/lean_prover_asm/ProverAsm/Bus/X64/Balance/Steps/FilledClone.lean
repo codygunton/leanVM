@@ -463,7 +463,7 @@ theorem e2205_2211 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     (hkp 1001 (by decide)).trans h1001⟩
 
 /-- **`memcpy(new, terms, 48 n)`** (2211 to 2212): the clone's terms `group[j + 1]`'s. -/
-theorem e2211_2212 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+theorem e2211_2212 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2211 (BaseB rt S σ0 m0 a c2211 Q2211) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c2211 (.callTo cpy2211) lf = true) {st1 : MachineState}
@@ -1206,7 +1206,7 @@ theorem step_c2205 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 
 /-- **`memcpy`** (`c2211`): after it, at 2212, or a stop. -/
 theorem step_c2211 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
-    (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr) {g : Nat →
+    (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr) {g : Nat →
         BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2211 (BaseB rt S σ0 m0 a c2211 Q2211) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => (∃ g,

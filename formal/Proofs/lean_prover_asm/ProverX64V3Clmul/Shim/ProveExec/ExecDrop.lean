@@ -47,7 +47,7 @@ variable [Host] {k kt S Sf N : Nat} {rt : Runtime} {σ : RtState} {st : MachineS
 is as it was, and not the runtime's at 2658. The frame's bytes from 8 on are as they were but for the word at 448, now the
 source's word at 288, and the 296 bytes at 480. RBP is as it was. -/
 theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Placed ProverX64V3Clmul.Execute.TraceTraceTrace.code kt)
-    (hcpy : MemcpySpec S) (hfree : FreeSpec rt S) (hfree' : FreeSpec rt Sf) (hS : Sf + 48 ≤ S)
+    (hcpy : MemcpySpec rt S) (hfree : FreeSpec rt S) (hfree' : FreeSpec rt Sf) (hS : Sf + 48 ≤ S)
     (hpc : st.pc = Host.addrOf (k + 2624)) (hF : FrameOk st.data) (hO : FrameOff σ st.data)
     (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false)
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 192#64) 8 src.toNat) (hm : Mapped st.data.dmem src 296) (hn : NoWrap src 296)

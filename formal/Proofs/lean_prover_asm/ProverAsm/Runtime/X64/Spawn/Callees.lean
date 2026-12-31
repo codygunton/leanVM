@@ -52,7 +52,7 @@ public section
 
 /-- **The functions that a turn calls meet their contracts**, `S0` bytes of stack left to the C library. -/
 theorem spawnFns [Host] {rt : Runtime} {S S0 : Nat} (hP : SpawnPlaced) (hF : Fmt.FmtPlaced) (hS : S0 + 400 ≤ S)
-    (hS' : 416 ≤ S) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec S0)
+    (hS' : 416 ≤ S) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0)
     (hcxa : CxaThreadAtexitSpec rt S0) : SpawnFns rt S := by
   obtain ⟨_, hn⟩ := hP.new
   obtain ⟨_, hc⟩ := hP.cstr

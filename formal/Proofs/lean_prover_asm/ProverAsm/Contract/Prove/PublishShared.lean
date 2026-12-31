@@ -429,7 +429,7 @@ theorem cpu_prove_shared_mid_at {ι : Type} {k : Nat} (hp : Placed ProverX64V3Cl
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl ρ r H m st.data ∧ G) ∨
         Stp' i ebl kbl st) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : MemcpySpec Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
         (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧
@@ -455,7 +455,7 @@ theorem cpu_prove_shared_mid_or {ι : Type} {k : Nat} (hp : Placed ProverX64V3Cl
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl ρ r H m st.data ∧ G) ∨
         Stp' i ebl kbl st) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : MemcpySpec Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
         (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧
@@ -498,7 +498,7 @@ theorem cpu_prove_err_fact {V' : ExecVocab} {Q : DataMem → Prop} (hQ : V.Keeps
     (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     (hC : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.error err, ks)) {Stp : MachineState → Prop}
-    (hex : ExecuteWithFact Stp V Q PR C XR rt Sc x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
+    (hex : ExecuteWithFact Stp V Q PR C XR rt Sc x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0) (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V' C rt S Z x program ρ σ0 H0 m0 st.data) ∨ Stp st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, -, h8, h9, h10, h11, h12⟩ := hpre
@@ -543,7 +543,7 @@ theorem cpu_prove_shared_mid {ι : Type} {k : Nat} (hp : Placed ProverX64V3Clmul
       (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) → RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m → HeldIn (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r H → ExecutionArgs m0 m →
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m →
       Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : MemcpySpec Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0
         (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) st)

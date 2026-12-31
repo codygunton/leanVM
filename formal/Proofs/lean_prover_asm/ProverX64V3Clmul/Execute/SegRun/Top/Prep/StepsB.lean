@@ -230,8 +230,8 @@ theorem vec_next (hp : Placed code c.k) (hL : Layout c)
 /-! ## The `Mem`'s table copied to `R + 1744` -/
 
 /-- **From `cNew`**: `memcpy(R + 1744, Mem + 48, 648)` returns to `cTake`, or a stop. -/
-theorem new_next (hp : Placed code c.k) (hL : Layout c)
-    (hcpy : MemcpySpec (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
+theorem new_next {rt : Runtime} (hp : Placed code c.k) (hL : Layout c)
+    (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cNew (PNew c r) g st c.rel) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
@@ -308,8 +308,8 @@ theorem new_next (hp : Placed code c.k) (hL : Layout c)
 /-! ## The new table put in the `Mem` -/
 
 /-- **From `cTake`**: `memcpy(Mem + 48, R + 1024, 648)` returns to `cPut`, or a stop. -/
-theorem take_next (hp : Placed code c.k) (hL : Layout c)
-    (hcpy : MemcpySpec (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
+theorem take_next {rt : Runtime} (hp : Placed code c.k) (hL : Layout c)
+    (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cTake (PTake c r) g st c.rel) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨

@@ -358,8 +358,8 @@ theorem own_next (hp : Placed code c.k) (hL : Layout c)
 
 /-- **From `cPages`**: a null block stops the run; else `memcpy(copy, [Mem + 8], 8 pages)` returns
 to `cCopied`. -/
-theorem pages_next (hp : Placed code c.k) (hL : Layout c)
-    (hcpy : MemcpySpec (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
+theorem pages_next {rt : Runtime} (hp : Placed code c.k) (hL : Layout c)
+    (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cPages (PPages c r) g st c.rel) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨

@@ -148,8 +148,8 @@ theorem TakenAt.loop [ObPin] (h : TakenAt c i s t yp p n j es' bl own ab σ tb d
     hLk.hdr, h176, o1, o2, o3, o4⟩
 
 /-- **The links' stage**: from output `j`'s links taken next (`2767`) to the events (`3022`), or a stop. -/
-theorem links_stage [ObPin] (C : Callees c) (hr : LinksRehashKept c.rt (c.S + walkFrame))
-    (hrs : ReserveAlloc coreReserveSym 4 4 c.rt (c.S + walkFrame)) (hcp : MemcpySpec (c.S + walkFrame))
+theorem links_stage [ObPin] {rt : Runtime} (C : Callees c) (hr : LinksRehashKept c.rt (c.S + walkFrame))
+    (hrs : ReserveAlloc coreReserveSym 4 4 c.rt (c.S + walkFrame)) (hcp : MemcpySpec rt (c.S + walkFrame))
     (h : MidAt c s t yp p n j es' bl own ab σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ LinksOut c s t yp p n j es' own ab st') st := by
   have hL := C.layout

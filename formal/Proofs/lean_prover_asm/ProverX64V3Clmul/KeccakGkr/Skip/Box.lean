@@ -120,8 +120,8 @@ stack, `j` bytes below `m0`'s RSP. A stop, or at `b40` a live block `q` of `3011
 `32`-aligned, the runtime's or unmapped at `b35`, holding the box (`BoxAt`); R15 `q`; the run's
 effect a `Frame` that writes `m0`'s stack and `q` and gives the runtime nothing; the frame's other
 bytes kept (`FrameKept`). -/
-theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : MemsetSpec S')
-    (hmc : MemcpySpec S') (hpm : PosixMemalignSpec rt S') {σ0 σ : RtState} {m0 : MachineData}
+theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : MemsetSpec rt S')
+    (hmc : MemcpySpec rt S') (hpm : PosixMemalignSpec rt S') {σ0 σ : RtState} {m0 : MachineData}
     {V : BitVec 64 → Prop} (h0 : RtPre rt S σ0 m0) {F b0 b1 b2 : BitVec 64} {st : MachineState}
     (hf : Frame rt σ0 σ V (fun _ ↦ False) m0 st.data)
     (hpc : st.pc = Host.addrOf (k + b35Offset)) (hrsp : rspOf st.data = F)

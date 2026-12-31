@@ -54,7 +54,7 @@ def c203 : Row where
   premises := [
     placedP "Placed Keccak.LanesHashManyFromStateUninit.code k" ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code,
     placedP "Placed Keccak.Keccak256KeccakF.code kf" ProverX64V3Clmul.Keccak.Keccak256KeccakF.code,
-    contract "MemcpySpec S"] ++ hashManyPre "HashManyPre S"
+    contract "MemcpySpec rt S"] ++ hashManyPre "HashManyPre rt S"
 
 /-- **C2.03:confined.** `hash_many_specIn`: both placements, then `HashManySpecIn S`, whose precondition is `HashManyPre S`'s kinds. -/
 def c203Confined : Row where
@@ -64,7 +64,7 @@ def c203Confined : Row where
   premises := [
     placedP "Placed Keccak.LanesHashManyFromStateUninit.code k" ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code,
     placedP "Placed Keccak.Keccak256KeccakF.code kf" ProverX64V3Clmul.Keccak.Keccak256KeccakF.code] ++
-    hashManyPre "HashManySpecIn S (HashManyPre S's kinds)"
+    hashManyPre "HashManySpecIn S (HashManyPre rt S's kinds)"
 
 /-- The conjuncts of `LeafHashPre S` at `entry`: `h` = RDI, `rows` = RSI, `rowsLen` = RDX, `out` = RCX, `count` = R8. -/
 def leafHashPre (pre : String) : List Premise := [
@@ -95,7 +95,7 @@ def c204 : Row where
     placedP "Placed Commit.LeafHasherHash.code k" ProverX64V3Clmul.Commit.LeafHasherHash.code,
     placedP "Placed Keccak.LanesHashManyFromStateUninit.code km" ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code,
     placedP "Placed Keccak.Keccak256KeccakF.code kf" ProverX64V3Clmul.Keccak.Keccak256KeccakF.code] ++
-    leafHashPre "LeafHashSpecIn S (LeafHashPre S's kinds)"
+    leafHashPre "LeafHashSpecIn S (LeafHashPre rt S's kinds)"
 
 /-- **C2.04:normal.** `leaf_hash_correct`: the placement, `LeafHashCallees S`, then `LeafHashSpec S`. -/
 def c204Normal : Row where
@@ -104,7 +104,7 @@ def c204Normal : Row where
   stops := [entryStop ProverX64V3Clmul.Commit.LeafHasherHash.code]
   premises := [
     placedP "Placed Commit.LeafHasherHash.code k" ProverX64V3Clmul.Commit.LeafHasherHash.code,
-    contract "LeafHashCallees S (HashManySpec S, MemsetSpec S, MemcpySpec S)"] ++ leafHashPre "LeafHashPre S"
+    contract "LeafHashCallees rt S (HashManySpec rt S, MemsetSpec rt S, MemcpySpec rt S)"] ++ leafHashPre "LeafHashPre rt S"
 
 /-- **C2.06.** `linear_spec`: `Placed Keccak.WitnessXor.code k → LinearSpec`. `a` = RDI, `out` = RSI. -/
 def c206 : Row where
@@ -155,8 +155,8 @@ def c207Absorb : Row where
     placedP "Placed Commit.MerkleBuilderComplete.code km" ProverX64V3Clmul.Commit.MerkleBuilderComplete.code,
     contract "OnceCallSpec rt (S0 + closureFrame)",
     contract "CallocSpec rt S0",
-    contract "MemsetSpec S0",
-    contract "MemcpySpec S0",
+    contract "MemsetSpec rt S0",
+    contract "MemcpySpec rt S0",
     model "the stack bounds of AbsorbSpec's sums ≤ S" "the model's stacks: chosen"] ++
     absorbPre "AbsorbPre rt S 4 σ st np up ups fp done first xs"
 

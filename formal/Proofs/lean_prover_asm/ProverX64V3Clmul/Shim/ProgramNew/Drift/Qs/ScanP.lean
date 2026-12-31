@@ -439,7 +439,7 @@ theorem pv_ps (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hK : xs.length ≤ Kn
 
 /-- **The scan at `n`**: `memcpy` copies the left part to `cur`'s start. -/
 theorem jn_cl (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hK : xs.length ≤ Kn m0)
-    (hcpy : MemcpySpec (S - F)) (hC : WCut C [] []) (hD : WCut D [] [])
+    (hcpy : MemcpySpec rt (S - F)) (hC : WCut C [] []) (hD : WCut D [] [])
     (hA : At2 k m0 F (Kit.Out F σ S m0) (Hv m0) C (Kit.Pq F rt σ S m0 C (PJn side m0 xs rm L A cur B t)) g st)
     (hm : Match (C.envAt k g st.data) Sy s.data) {j : Nat}
     (hpc : Stop.Ok (C.envAt k g st.data) k s (.call "memcpy" j)) (hj : D.i = j)

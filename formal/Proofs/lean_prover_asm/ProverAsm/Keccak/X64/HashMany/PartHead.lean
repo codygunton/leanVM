@@ -85,7 +85,7 @@ variable [Host] {S : Nat} {m0 : MachineData}
 
 /-- The entry's regions 1 to 8 (the state, the tables and the GOT's word) are buffers apart from
 the stack, at any cut with the entry's first nine regions over ghosts with the entry's values. -/
-theorem frame_buf (hpre : HashManyPre S m0) {c : Cut} {g : Nat → BitVec 64}
+theorem frame_buf {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {c : Cut} {g : Nat → BitVec 64}
     (hrs : ∀ r < 9, c.rs[r]? = rsE[r]?) (hg : ∀ j ∈ [2, 18, 19, 20, 21, 22, 23, 24],
       g j = entryG m0 48 labsE j)
     {r : Nat} (hr0 : r ≠ 0) (hr9 : r < 9) {b : BitVec 64} {sz : Nat}
@@ -110,7 +110,7 @@ theorem frame_buf (hpre : HashManyPre S m0) {c : Cut} {g : Nat → BitVec 64}
   exact entry_buf htab hbs hgot hr0 he
 
 /-- **The return address's slot below the frame**, a new region 10, born in the outer memory. -/
-theorem fresh_ret (hpre : HashManyPre S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
+theorem fresh_ret {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {d : MachineData} (hk : Kept m0.dmem d.dmem)
     {B : Cut2} (hrs : B.rs = pwRs) (hborn : B.born = [10])
     {g' : Nat → BitVec 64} (h17 : g' 17 + BitVec.ofNat 64 48 = rspOf m0)
     (h40 : g' 40 = alignedBase m0) (h64 : g' 64 = alignedBase m0 - BitVec.ofNat 64 8)
@@ -227,7 +227,7 @@ theorem partC_rsE : ∀ r < 9, partC.rs[r]? = rsE[r]? := fun r hr => by
   rw [show partC.rs = frameC.rs from rfl, frameC_rs, List.getElem?_append_left (by simp [rsE]; omega)]
 
 /-- The out buffer is apart from the partial word's writes. -/
-theorem out_not_pw (hpre : HashManyPre S m0) {E : Env}
+theorem out_not_pw {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0) {E : Env}
     (h9 : E.regions[9]? = some (alignedBase m0, 3136))
     (h10 : E.regions[10]? = none ∨ E.regions[10]? = some (alignedBase m0 - BitVec.ofNat 64 8, 8))
     {i : Nat} (hi : i < outLenN m0) : ¬InLim E pwLim (reg m0 .r8 + BitVec.ofNat 64 i) := by
@@ -260,8 +260,8 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **The partial word's head**: from `partC` to `p1C`, lane `w` of the four states loaded. -/
-theorem part_head {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem part_head {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) partC (PartP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
       ∃ g', At2 k m0 48 (Out S m0) (outH m0) p1C (P1P m0) g' st' ∧ NoNew m0 st'.data ∧

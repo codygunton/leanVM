@@ -100,7 +100,7 @@ theorem Pre.out_toNat (hpre : Pre c) {a l : Nat} (h : a + l ≤ 32 * c.count) (h
   refine ⟨toNat_add_ofNat _ _ (by omega), hnw, by omega⟩
 
 /-- **The call of `hash_many_from_state_uninit`** on the tile's slots: the digests of its rows. -/
-theorem stepC (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t : Nat}
+theorem stepC {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {t : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutC (PF c t) g st) :
     Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutH (PH c t) g' st') st := by
   obtain ⟨hx, hmem⟩ := hA.p
@@ -191,7 +191,7 @@ theorem stepC (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {
   unfold Apart at hhap
   have hh24 : (c.h + BitVec.ofNat 64 24).toNat = c.h.toNat + 24 := toNat_add_ofNat _ _ (by omega)
   -- The callee's precondition.
-  have hpre1 : HashManyPre c.S st1.data := by
+  have hpre1 : HashManyPre rt c.S st1.data := by
     refine ⟨hm.df.trans hmem.df, callee_stackOk hpre.stack hpre.callee_le hrsp hk0,
       hpre.tablesAt_callee hk0 hsame hrsp, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · show (reg st1.data .r9).toNat % 32 = 0
@@ -349,7 +349,7 @@ theorem Mem.retile {d : MachineData} {done t t' : Nat} (h : Mem c d done t 0) : 
   ⟨h.df, h.fr, h.zero, fun _ hs => absurd hs (Nat.not_lt_zero _), h.out⟩
 
 /-- **After a tile's digests**: the next tile's head, or the return after the last tile. -/
-theorem stepH (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t : Nat}
+theorem stepH {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {t : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutH (PH c t) g st) :
     Eventually tr
       (fun st' => Done c st' ∨ ∃ g', At2 k c.m0 fsz c.Out NoH cutL (PL c (t + 1)) g' st') st := by
@@ -433,7 +433,7 @@ theorem stepH (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {
     omega
 
 /-- **The outer loop**: from tile `t`'s head, the return. -/
-theorem outer (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) :
+theorem outer {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) :
     ∀ n t (g : Nat → BitVec 64) (st : MachineState), c.nt - t = n →
       At2 k c.m0 fsz c.Out NoH cutL (PL c t) g st → Eventually tr (Done c) st := by
   intro n
@@ -452,7 +452,7 @@ theorem outer (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) :
     · exact ih (t + 1) g4 st4 (by omega) h4
 
 /-- **The `Staged` arm**, from the entry's first `div`. -/
-theorem staged (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {st1 : MachineState}
+theorem staged {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {st1 : MachineState}
     (hm : Match (entry.envAt k (gE c) c.m0) wEntry.S3 st1.data)
     (hpc : st1.pc = Host.addrOf (k + 32)) : Eventually tr (Done c) st1 :=
   (staged_div hp hpre hs hr hm hpc).bindR fun _ hA => (staged_memset hp hpre hs hr hA).bindR
@@ -461,7 +461,7 @@ theorem staged (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) 
         outer hp hpre hs hr _ 0 g4 st4 rfl h4
 
 /-- **`LeafHasher::hash`'s run** under any step relation the run goes under (`Run`). -/
-theorem leaf_hash_run (hp : Placed code k) (hpre : Pre c) (hr : Run c tr) :
+theorem leaf_hash_run {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : Run rt c tr) :
     Eventually tr (Done c) ⟨c.m0, Kraken.label! leafHashSym⟩ := by
   rw [show Kraken.label! leafHashSym = Host.addrOf k from (hp.label (j := 0) rfl).trans (by rw [Nat.add_zero])]
   refine entry_spec hp hpre hr fun htag st1 hm hpc => staged hp hpre ?_ hr hm hpc
@@ -470,7 +470,7 @@ theorem leaf_hash_run (hp : Placed code k) (hpre : Pre c) (hr : Run c tr) :
     by simpa [stageTileBytes] using hT, hpre.rowsLt, hpre.outLt⟩
 
 /-- The callees' contracts make `step1` a relation the run goes under. -/
-theorem Run.ofCallees (hc : LeafHashCallees c.S) : Run c (step1 Host.exe) :=
+theorem Run.ofCallees {rt : Runtime} (hc : LeafHashCallees rt c.S) : Run rt c (step1 Host.exe) :=
   let ⟨hHM, hMS, hMC⟩ := hc
   ⟨fun _ _ h => Kraken.Effects.AllAcc.all h, fun m h => hHM m h.1,
     fun m ⟨h1, h2, h3, _⟩ => hMC m ⟨h1, h2, h3⟩, fun m ⟨h1, h2, h3, _⟩ => hMS m ⟨h1, h2, h3⟩⟩
@@ -478,7 +478,7 @@ theorem Run.ofCallees (hc : LeafHashCallees c.S) : Run c (step1 Host.exe) :=
 /-- `hash_many_from_state_uninit`'s confined contract makes `step0In` within `c.Rd` and `c.Wr` a
 relation the run goes under, `memset` and `memcpy` one step each. -/
 theorem Run.ofIn (hHM : ProverAsm.Keccak.X64.HashManySpecIn c.S) (rt : Runtime) (hb : rt.budget ≤ c.S) :
-    Run c (step0In Host.exe rt c.Rd c.Wr) :=
+    Run rt c (step0In Host.exe rt c.Rd c.Wr) :=
   ⟨fun _ _ h => .inl (step1Acc_iff.mp h), hHM.specR hb, ProverAsm.Keccak.X64.memcpy_specR hb,
     ProverAsm.Keccak.X64.memset_specR hb⟩
 
@@ -489,7 +489,7 @@ end
 `LeafHashSpec S`, each step of the run reading only `leafHashRd` and writing only `leafHashWr` of the
 entry state, a call of `memset` or `memcpy` one step within them (`step0In`, `LeafCallIn`). -/
 def LeafHashSpecIn [Host] (S : Nat) : Prop :=
-  ∀ rt, rt.budget ≤ S → ∀ m, LeafHashPre S m →
+  ∀ rt, rt.budget ≤ S → ∀ m, LeafHashPre rt S m →
     Eventually (step0In Host.exe rt (leafHashRd S m) (leafHashWr S m)) (RetOf (LeafHashPost S) m)
       ⟨m, Kraken.label! leafHashSym⟩
 
@@ -499,8 +499,8 @@ theorem leaf_hash_specIn [Host] {k : Nat} (hp : Placed code k) {S : Nat}
   leaf_hash_run (c := ⟨S, m0⟩) hp (Pre.of hpre) (Run.ofIn hHM rt hb)
 
 /-- **`LeafHasher::hash` meets its contract**, given its callees'. -/
-theorem leaf_hash_correct [Host] {k : Nat} (hp : Placed code k) {S : Nat} (hc : LeafHashCallees S) :
-    LeafHashSpec S := fun m0 hpre =>
+theorem leaf_hash_correct [Host] {rt : Runtime} {k : Nat} (hp : Placed code k) {S : Nat} (hc : LeafHashCallees rt S) :
+    LeafHashSpec rt S := fun m0 hpre =>
   leaf_hash_run (c := ⟨S, m0⟩) hp (Pre.of hpre) (Run.ofCallees hc)
 
 end

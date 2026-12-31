@@ -172,7 +172,7 @@ theorem claimRun (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced
     (foldsIn hF rt x.Rd x.Wr (Nat.le_refl (FoldGroup.frame 64 + rt.budget))) (memsetIn rt x.Rd x.Wr (Nat.le_add_left rt.budget (FoldGroup.frame 64)))
 
 /-- **The trampoline called by the site itself**, on all the tasks: the machine's own steps, `memset` by its contract. -/
-theorem inlineRun (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) {S S' : Nat} (hms : MemsetSpec S') (hS : stackRoom L S' S)
+theorem inlineRun {rt : Runtime} (hp : Placed code k) (hL : L = L1 ∨ L = L2) (hF : FoldsPlaced) {S S' : Nat} (hms : MemsetSpec rt S') (hS : stackRoom L S' S)
     (y : Layout) (hK : y.K = L.K) (htr : code[0]? = some (.label y.tramp)) :
     SpecOrStop (Kraken.label! y.tramp) (fun m ↦ reg m .rdi = y.e ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 y.tasks ∧ StackOk m S ∧
         (∀ q, scratchRet m S q → ¬ Bytes y q) ∧ Inv y m.dmem ∧ m.df = false ∧ GotSeen m S)

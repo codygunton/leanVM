@@ -24,22 +24,22 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 @[expose] public section
 
 /-- `memcpy`'s contract with the scratch stack and the direction flag, from rustc's `memcpy`. -/
-theorem memcpy_contract [Host] (hdf : DfKept) {S : Nat}
-    (h : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : MemcpySpec S :=
+theorem memcpy_contract [Host] {rt : Runtime} (hdf : DfKept) {S : Nat}
+    (h : Spec (Kraken.label! "memcpy") MemcpyPre MemcpyPost) : MemcpySpec rt S :=
   spec_df' hdf (fun _ h => h.2.2) fun m hm => Eventually.mono (h m hm.1) fun _ ⟨h1, h2, h3⟩ =>
     ⟨h1, h2, upToScratch_of h3 h3.2.2.2.2⟩
 
 /-- `memset`'s contract with the scratch stack and the direction flag, from rustc's `memset`. -/
-theorem memset_contract [Host] (hdf : DfKept) {S : Nat}
-    (h : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : MemsetSpec S :=
+theorem memset_contract [Host] {rt : Runtime} (hdf : DfKept) {S : Nat}
+    (h : Spec (Kraken.label! "memset") MemsetPre MemsetPost) : MemsetSpec rt S :=
   spec_df' hdf (fun _ h => h.2.2) fun m hm => Eventually.mono (h m hm.1) fun _ ⟨h1, h2, h3⟩ =>
     ⟨h1, h2, upToScratch_of h3 h3.2.2.2.2⟩
 
 /-- **The contracts of the C library**, for the runtime `rt`, the stack `S` and the dispatcher's block at `tb`. -/
 structure CContracts [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop where
-  memcpy : MemcpySpec S
-  memmove : MemmoveSpec S
-  memset : MemsetSpec S
+  memcpy : MemcpySpec rt S
+  memmove : MemmoveSpec rt S
+  memset : MemsetSpec rt S
   bcmp : BcmpSpec S
   malloc : MallocSpec rt S
   calloc : CallocSpec rt S
@@ -66,8 +66,8 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
   have hp' := hp.toStripZmmsDf hno
   have hmc := @Mem.Memcpy.memcpy_spec (stripZmmsDfHost h) _ (hc.toStripZmmsDf Common.Memcpy.code_noZmmsDf)
   have hms := @Mem.Memset.memset_spec (stripZmmsDfHost h) _ (hs.toStripZmmsDf Common.Memset.code_noZmmsDf)
-  have memmove : @MemmoveSpec (stripZmmsDfHost h) S :=
-    @memmove_spec (stripZmmsDfHost h) _ _ _ hp' hdf
+  have memmove : @MemmoveSpec (stripZmmsDfHost h) (wrt B) S :=
+    @memmove_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
   have bcmp : @BcmpSpec (stripZmmsDfHost h) S :=
     @bcmp_spec (stripZmmsDfHost h) _ _ _ hp'
   have futexWake : @FutexWakeSpec (stripZmmsDfHost h) S :=
@@ -88,10 +88,10 @@ theorem cContracts [h : Host] {N : Names} {k kc ks B S : Nat} (hp : NativeRustcX
     @free_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
   have cxa : @CxaThreadAtexitSpec (stripZmmsDfHost h) (wrt B) S :=
     @cxaThreadAtexit_spec (stripZmmsDfHost h) _ _ _ _ hp' hdf
-  have memcpy : @MemcpySpec (stripZmmsDfHost h) S :=
-    @memcpy_contract (stripZmmsDfHost h) hdf _ hmc
-  have memset : @MemsetSpec (stripZmmsDfHost h) S :=
-    @memset_contract (stripZmmsDfHost h) hdf _ hms
+  have memcpy : @MemcpySpec (stripZmmsDfHost h) (wrt B) S :=
+    @memcpy_contract (stripZmmsDfHost h) _ hdf _ hmc
+  have memset : @MemsetSpec (stripZmmsDfHost h) (wrt B) S :=
+    @memset_contract (stripZmmsDfHost h) _ hdf _ hms
   have plt := @tlsGetAddr_plt (stripZmmsDfHost h) _ _ hp'
   unfold MemmoveSpec at memmove
   unfold BcmpSpec at bcmp

@@ -49,7 +49,7 @@ def memDst (pre : String) : List Premise := [
 
 /-- **C12.01, memmove.** `memmoveGotReturn S k m`. -/
 def c1201memmove (code : List Directive) (site : Option Nat := none) : Row :=
-  gotRowAt "C12.01:memmove" "Deployment.C12.Target.memmoveGotReturn" "memmove" "MemmoveSpec S" code site (
+  gotRowAt "C12.01:memmove" "Deployment.C12.Target.memmoveGotReturn" "memmove" "MemmoveSpec rt S" code site (
     [dfAt "callee" "MemmovePre S a",
      model "MemmovePre S a: StackOk a S (at callee): S the scratch stack" "S is chosen; checked as stackB at callee once S is fixed"] ++
     memDst "MemmovePre S a" ++ [
@@ -148,7 +148,7 @@ def c1216 : Row where
     placedP "Placed Runtime.EnvVarInner.code k" ProverX64V3Clmul.Runtime.EnvVarInner.code,
     placedP "Placed Runtime.Getenv0.code k'" ProverX64V3Clmul.Runtime.Getenv0.code,
     contract "dbgProfAbsentGetenv S0 (approved external premise: getenv(DBG_PROF) = NULL)",
-    contract "MemcpySpec S0",
+    contract "MemcpySpec rt S0",
     model "S0 + 512 ≤ S" "the stacks of the model: chosen",
     rtPreAt "entry" "EnvVarPre",
     rspModAt "entry" "EnvVarPre" 16 8,

@@ -70,7 +70,7 @@ theorem getenvS : ∃ k, NativeRustcX64.Placed getenvCode k :=
 example (rt : Runtime) (S0 S : Nat) (hS : S0 + 512 ≤ S) : ∃ k k',
     NativeRustcX64.Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k ∧
     NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Getenv0.code k' ∧
-    Deployment.C12.Target.dbgProfAbsentGetenv S0 ∧ MemcpySpec S0 ∧ EnvVarDbgProfSpec rt S := by
+    Deployment.C12.Target.dbgProfAbsentGetenv S0 ∧ MemcpySpec rt S0 ∧ EnvVarDbgProfSpec rt S := by
   obtain ⟨k, hk⟩ := placedS (f := Place.Runtime1.fEnvVarInner)
     (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[10]? = some Place.Runtime1.fEnvVarInner from rfl))) (by decide +kernel)
   obtain ⟨k', hk'⟩ := placedS (f := Place.Runtime1.fGetenv0) (ColdLib.in_Runtime1 (by simp [Place.Runtime1.fns])) (by decide +kernel)

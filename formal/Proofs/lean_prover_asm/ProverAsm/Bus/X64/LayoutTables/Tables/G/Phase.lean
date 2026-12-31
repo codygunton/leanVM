@@ -282,7 +282,7 @@ theorem phaseG3 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
 /-- **From phase G to the return**: phase G, the drops and phase H, from `gF` to the return or a stop entry. -/
 theorem phaseG (hp : Placed code k) (hnamed : NamedTo Stp rt Sn) (hSn : namedStack Sn + 2064 ≤ S)
     (hc9 : ColsSpec 9 Sc) (hc5 : ColsSpec 5 Sc) (hSc : Sc + 2064 ≤ S) (hmal : MallocSpec rt Sr)
-    (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) {Sg : Nat} (hdrop : DropFormsSpec rt Sg)
+    (hfree : FreeSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S) {Sg : Nat} (hdrop : DropFormsSpec rt Sg)
     (hSg : Sg + 2064 ≤ S)
     (hprod : ProdTo Stp rt Sp) (hSp : Sp + 2064 ≤ S) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 2064 ≤ S)
     (hcol : ColTo Stp rt Sl) (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedTo Stp rt Sd) (hSd : Sd + 2064 ≤ S)

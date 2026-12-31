@@ -34,8 +34,8 @@ def c401 : Row where
     placedP "Placed Ntt.AdditiveNttF64Standard.code k" ProverX64V3Clmul.Ntt.AdditiveNttF64Standard.code,
     model "6648 + Sc ≤ S, invStack ≤ Sc" "the stacks of the model: chosen",
     contract "MallocSpec rt Sc",
-    contract "MemcpySpec Sc",
-    contract "MemsetSpec Sc",
+    contract "MemcpySpec rt Sc",
+    contract "MemsetSpec rt Sc",
     contract "F64::inv's contract (InvPre / InvPost)",
     contract "FreeSpec rt S",
     dfAt "entry" "StandardPre",
@@ -95,9 +95,9 @@ def c503 : Row where
     model "0 < lanes ≤ 512, the stack sums ≤ S" "lanes and the stacks of the model: chosen",
     contract "OnceCallSpec rt S0",
     contract "CallocSpec rt S0",
-    contract "LeafHashSpec Sl",
-    contract "HashManySpec Sh",
-    contract "MemcpySpec Sm",
+    contract "LeafHashSpec rt Sl",
+    contract "HashManySpec rt Sh",
+    contract "MemcpySpec rt Sm",
     contract "CompleteSpec Sc lanes"] ++ absorbPre "AbsorbPre rt S lanes σ st np up ups fp done first xs"
 
 /-- **C5.03:complete.** `C503Complete`: the placement and `HashManySpec S0`, the stack bound, then `CompleteSpec S lanes`. -/
@@ -107,7 +107,7 @@ def c503Complete : Row where
   stops := [entryStop ProverX64V3Clmul.Commit.MerkleBuilderComplete.code]
   premises := [
     placedP "Placed Commit.MerkleBuilderComplete.code k" ProverX64V3Clmul.Commit.MerkleBuilderComplete.code,
-    contract "HashManySpec S0",
+    contract "HashManySpec rt S0",
     model "fsz + hashManyStack S0 ≤ S; StackOk m S" "S, S0 are chosen; checked as stackB at entry once S is fixed",
     dfAt "entry" "CompletePre",
     needs "CompletePre: BuilderAt m.dmem rdi lanes st np up ups fp, NodesBound st" "builderAtB (the builder's words)",

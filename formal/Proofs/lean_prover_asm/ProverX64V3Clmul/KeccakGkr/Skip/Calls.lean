@@ -255,7 +255,7 @@ theorem malloc_call [Host] {S : Nat} (hmal : MallocSpec rt S) {st : MachineState
 /-- **A call of `memset`** on `n` bytes at `a`, none the runtime's, off the GOT slots and the
 callee's stack: `memset` returns, the callee-saved registers and the direction flag kept, the bytes
 `RSI`'s low byte, its effect a `Frame` from the entry writing the scratch stack and the bytes. -/
-theorem memset_call [Host] {S : Nat} (hms : MemsetSpec S) {st : MachineState}
+theorem memset_call [Host] {S : Nat} (hms : MemsetSpec rt S) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "memset") (hpre : RtPre rt S σ st.data)
     (hdf : st.data.df = false) (hM : Mapped st.data.dmem (reg st.data .rdi) (reg st.data .rdx).toNat)
     (hN : NoWrap (reg st.data .rdi) (reg st.data .rdx).toNat) (hn : 0 < (reg st.data .rdx).toNat)
@@ -302,7 +302,7 @@ theorem memset_call [Host] {S : Nat} (hms : MemsetSpec S) {st : MachineState}
 and off the GOT slots and the callee's stack: `memcpy` returns, the callee-saved registers and the
 direction flag kept, the destination the source's bytes, its effect a `Frame` from the entry writing
 the scratch stack and the destination. -/
-theorem memcpy_call [Host] {S : Nat} (hmc : MemcpySpec S) {st : MachineState}
+theorem memcpy_call [Host] {S : Nat} (hmc : MemcpySpec rt S) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "memcpy") (hpre : RtPre rt S σ st.data)
     (hdf : st.data.df = false) (hM : Mapped st.data.dmem (reg st.data .rdi) (reg st.data .rdx).toNat)
     (hN : NoWrap (reg st.data .rdi) (reg st.data .rdx).toNat) (hn : 0 < (reg st.data .rdx).toNat)

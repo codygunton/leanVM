@@ -17,11 +17,11 @@ Normal-return leaf hashing with an explicit LeafHashCallees premise. The confine
 
 The statement covers it: placed, and given `LeafHashCallees`, `LeafHashSpec`. -/
 def leaf_hash_correct [Host] : Prop :=
-  ∀ k S, Placed ProverX64V3Clmul.Commit.LeafHasherHash.code k → LeafHashCallees S → LeafHashSpec S
+  ∀ k rt S, Placed ProverX64V3Clmul.Commit.LeafHasherHash.code k → LeafHashCallees rt S → LeafHashSpec rt S
 
 /-- C2.04:normal, by the landed `leaf_hash_correct`. -/
 theorem leaf_hash_correct_holds [Host] : Deployment.C2.Target.leaf_hash_correct :=
-  fun _ _ hp hc => ProverAsm.Commit.X64.LeafHash.leaf_hash_correct hp hc
+  fun _ _ _ hp hc => ProverAsm.Commit.X64.LeafHash.leaf_hash_correct hp hc
 
 #guard_axioms leaf_hash_correct_holds
 

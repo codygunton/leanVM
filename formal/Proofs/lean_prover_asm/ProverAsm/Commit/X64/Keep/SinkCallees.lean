@@ -105,8 +105,8 @@ theorem winRealized_callees (hk : Absorb.AbsorbCode) (hb : rt.budget ≤ S0)
   exact ⟨sinkL m0 (ctrWords m0 pin), (· = lockWord m0), sinkL_ctr_aligned hps, sinkRealized_callees hk hb hSs h⟩
 
 /-- **The sink's contract, its callees placed**, from the contracts of `calloc`, `memset` and `memcpy`. -/
-theorem sinkSpec_callees (hk : Absorb.AbsorbCode) (hcal : CallocSpec rt S0) (hms : MemsetSpec S0)
-    (hmc : MemcpySpec S0) (hSs : Absorb.absorbStack S0 ≤ Ss)
+theorem sinkSpec_callees (hk : Absorb.AbsorbCode) (hcal : CallocSpec rt S0) (hms : MemsetSpec rt S0)
+    (hmc : MemcpySpec rt S0) (hSs : Absorb.absorbStack S0 ≤ Ss)
     (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) :
     SinkSpec rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin) := by
   obtain ⟨h1, h2, h3⟩ := absorbStack_fits hSs
@@ -124,7 +124,7 @@ theorem sinkSpec_callees (hk : Absorb.AbsorbCode) (hcal : CallocSpec rt S0) (hms
 each pin, context, place of the model's flags and window. The start `m0` has `CommitPre` and the sink's
 tables and slots in its memory (`ReadImage`). -/
 theorem keepSink_placed (hk : Absorb.CodePlaced Absorb.absorbCode)
-    (hcal : CallocSpec rt S0) (hms : MemsetSpec S0) (hmc : MemcpySpec S0) (hb : rt.budget ≤ S0)
+    (hcal : CallocSpec rt S0) (hms : MemsetSpec rt S0) (hmc : MemcpySpec rt S0) (hb : rt.budget ≤ S0)
     (hSs : Absorb.absorbStack S0 ≤ Ss) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) (hS : 8 ≤ S)
     (hRI : ReadImage m0) : KeepSink rt Ss 4 σ0 T pool wp cell sc msg m0 :=
   fun _ σ d hps _ hcx _ hg hah ↦

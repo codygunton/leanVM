@@ -63,7 +63,7 @@ theorem fa_mapped (he : Entry c) {d : DataMem} (hk : KeptRel (rtRel (RelC c)) c.
 /-- **The result moved into the claim**: from a loop cut `A` with no old block left, its leaf
 calling `memcpy(claim, result, 456)` with the step counted, writing only the return address, to
 `c1990`. -/
-theorem loop_copy (he : Entry c) (hmc : MemcpySpec c.S) {A : Cut2} (hAc : DropCut A)
+theorem loop_copy {rt : Runtime} (he : Entry c) (hmc : MemcpySpec rt c.S) {A : Cut2} (hAc : DropCut A)
     {ob : (Nat → BitVec 64) → List Region} {g : Nat → BitVec 64} {st : MachineState}
     (hob : ob g = []) (hA : At2 k c.m0 2008 (OutT c) NoH A (LoopB c pl ob) g st (rtRel (RelC c)))
     {S : SState} {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)

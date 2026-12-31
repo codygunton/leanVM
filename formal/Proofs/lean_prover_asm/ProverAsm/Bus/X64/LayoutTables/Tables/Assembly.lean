@@ -64,7 +64,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
   {S Sr Sn Sc Sp Sa Sl Sd Sb Sm Sk Sx Sq Sz Sy Sf Sg So Sv : Nat} {σ0 : RtState} {m0 : MachineData}
 
 /-- **From phase B's exit to the return**: phases C to H, from `bEnd` to the return or a stop in `Stp`. -/
-theorem fromBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr)
+theorem fromBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hset : MemsetSpec rt Sr)
     (hSr : Sr + 2064 ≤ S) (hdrop : DropFormsSpec rt Sg) (hSg : Sg + 2064 ≤ S) (hkf : VerifierKeccakFSpec)
     (hSk' : verifierKeccakFStack + 2064 ≤ S) (hnamed : NamedTo Stp rt Sn) (hSn : namedStack Sn + 2064 ≤ S)
     (hfa : FlushesArithTo Stp rt Sz) (hSz : flushesArithStack Sz + 2064 ≤ S) (hc9 : ColsSpec 9 Sc)
@@ -107,7 +107,7 @@ def PhaseBRest (Stp : MachineState → Prop) (k : Nat) (rt : Runtime) (S : Nat) 
 
 /-- **Phases A and B**: from `tables`' entry, in a state with `TablesPreI`, the run reaches phase B's exit `bEnd` or a
 stop in `Stp`, given the rest of phase B (`PhaseBRest`). -/
-theorem toBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hSr : Sr + 2064 ≤ S)
+theorem toBEnd (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hdrop : DropFormsSpec rt Sg) (hSg : Sg + 2064 ≤ S) (hfmt : FormatTo Stp rt Sf) (hSf : Sf + 2064 ≤ S)
     (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (hc4 : ColsSpec 4 Sc) (hSc : Sc + 2064 ≤ S)
     (hcol : ColTo Stp rt Sl) (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedTo Stp rt Sd) (hSd : Sd + 2064 ≤ S)
@@ -157,8 +157,8 @@ theorem tables_stacks {Sr S : Nat} (h : flushesArithStack Sr + 2064 ≤ S) :
 
 /-- **`tables_spec` for each set `Stp` of stops that has the failed allocations.** -/
 theorem tables_to (hp : Placed code k)
-    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr)
-    (hmm : MemmoveSpec Sr) (hres : Wide Stp → VerifierReserveSpec rt Sr 24)
+    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hset : MemsetSpec rt Sr) (hcpy : MemcpySpec rt Sr)
+    (hmm : MemmoveSpec rt Sr) (hres : Wide Stp → VerifierReserveSpec rt Sr 24)
     (hgrow : FormsGrowTo Stp rt Sg) (hSg : Sg + 48 ≤ Sr)
     (hR : 176 ≤ Sr) (hS : flushesArithStack Sr + 2064 ≤ S)
     {kf ka kc kd kn ks kfa kdn kdf ke kcm ksq kpr kpa kcl kcc kx k9 k5 k4 k3 kq : Nat}
@@ -243,8 +243,8 @@ proved here: the runtime's (`malloc`, `free`, `memset`, `memcpy`, `memmove`, `re
 here runs within `Sr` bytes of stack plus its own frames (`placed` within `Sr + 496`); `flushes_arith`'s stack for
 `Sr` is within `S - 2064`; the four `cols` run within `Sc ≥ 152` (`cols9_spec`'s frame, the largest). -/
 theorem tables_spec (hp : Placed code k)
-    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr)
-    (hmm : MemmoveSpec Sr) (hres : VerifierReserveSpec rt Sr 24)
+    (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hset : MemsetSpec rt Sr) (hcpy : MemcpySpec rt Sr)
+    (hmm : MemmoveSpec rt Sr) (hres : VerifierReserveSpec rt Sr 24)
     (hgrow : ProverAsm.Statement.RawVec.GrowOneSpecFor formsGrowOneLabel 24 8 rt Sg) (hSg : Sg + 48 ≤ Sr)
     (hR : 176 ≤ Sr) (hS : flushesArithStack Sr + 2064 ≤ S)
     {kf ka kc kd kn ks kfa kdn kdf ke kcm ksq kpr kpa kcl kcc kx k9 k5 k4 k3 kq : Nat}

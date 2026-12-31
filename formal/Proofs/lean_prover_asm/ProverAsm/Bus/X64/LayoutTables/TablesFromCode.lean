@@ -77,7 +77,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp] {rt : Runtime} {S
 
 /-- **`tablesI` for each set `Stp` of stops that has the failed allocations.** -/
 theorem tablesTo (P : PlacedT) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr) (hmov : MemmoveSpec Sr)
+    (hset : MemsetSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmov : MemmoveSpec rt Sr)
     (hr : 176 ≤ Sr) (h1 : 2 * Sr + 4704 ≤ Sc) : TablesTo Stp rt Sc := by
   obtain ⟨⟨_, p⟩, ⟨_, pk⟩, ⟨_, pa⟩, ⟨_, pc⟩, ⟨_, pd⟩, ⟨_, pn⟩, ⟨_, ps⟩, ⟨_, pfa⟩, ⟨_, pdn⟩, ⟨_, pdf⟩, ⟨_, pe⟩, ⟨_, pcm⟩,
     ⟨_, psq⟩, ⟨_, ppr⟩, ⟨_, ppa⟩, ⟨_, pcl⟩, ⟨_, pcc⟩, ⟨_, px⟩, ⟨_, p9⟩, ⟨_, p5⟩, ⟨_, p4⟩, ⟨_, p3⟩, ⟨_, pq⟩, ⟨_, pl⟩,
@@ -122,7 +122,7 @@ theorem tablesTo (P : PlacedT) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt S
 
 /-- **`tables()` meets `TablesSpecI`**: `Sr` bytes of stack for the runtime's functions. -/
 theorem tablesI (P : PlacedT) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hset : MemsetSpec Sr) (hcpy : MemcpySpec Sr) (hmov : MemmoveSpec Sr)
+    (hset : MemsetSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmov : MemmoveSpec rt Sr)
     (hr : 176 ≤ Sr) (h1 : 2 * Sr + 4704 ≤ Sc) : TablesSpecI rt Sc :=
   TablesTo.iff.mp (tablesTo P hmal hre hfree hset hcpy hmov hr h1)
 

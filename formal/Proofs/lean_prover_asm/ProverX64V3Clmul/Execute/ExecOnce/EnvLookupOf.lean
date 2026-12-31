@@ -64,7 +64,7 @@ theorem getenvDbgProfSpec_of_absent [Host] {rt : Runtime} {S : Nat}
 
 /-- **The lookup's contract at its site in `execute_once`**, from the placed code and the two calls. `hge`: `DBG_PROF` is not set. -/
 theorem EnvLookupSite.of_getenv [Host] {rt : Runtime} {k k' S0 S off : Nat} (hp : Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k)
-    (hp' : Placed ProverX64V3Clmul.Runtime.Getenv0.code k') (hge : GetenvDbgProfSpec rt S0) (hmc : MemcpySpec S0) (hS : S0 + 512 ≤ S)
+    (hp' : Placed ProverX64V3Clmul.Runtime.Getenv0.code k') (hge : GetenvDbgProfSpec rt S0) (hmc : MemcpySpec rt S0) (hS : S0 + 512 ≤ S)
     (hnw : NoWrap (addrOf envLockLabel) 12) : EnvLookupSite rt S off :=
   .of_spec (ProverAsm.Runtime.X64.EnvLookup.Inner.envVar_dbg hp hp' hge hmc hS) hnw
 

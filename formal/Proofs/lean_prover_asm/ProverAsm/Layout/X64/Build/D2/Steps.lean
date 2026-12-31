@@ -147,7 +147,7 @@ theorem word_loose (H : TailT cold rt S σ0 T pool wp cell sc a k tb m0 J g st.d
 
 /-- **A chunk's `memset`**, from the leaf that calls it. -/
 theorem memset_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
-    (hms : MemsetSpec Sr) {t : Nat}
+    (hms : MemsetSpec rt Sr) {t : Nat}
     (hA : AtT k m0 cMS (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t (65536 * t)) g st) {lf : Leaf}
     (ho : oldTo 260 cMS tgtD lf = true)
     (hstop : lf.stop = .call "memset" 1226) (hrsp : lf.S.reg .rsp = some (.ptr 0 0)) (hrdi : lf.S.reg .rdi = some atU)

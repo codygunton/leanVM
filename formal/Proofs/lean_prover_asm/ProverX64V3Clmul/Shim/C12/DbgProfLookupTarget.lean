@@ -32,7 +32,7 @@ postcondition is the walk's own (the result words `1` and `2^64 − 1`, the runt
 def dbgProfLookup [Host] (rt : Runtime) (S0 S k k' : Nat) : Prop :=
   NativeRustcX64.Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k →
   NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Getenv0.code k' →
-  dbgProfAbsentGetenv S0 → MemcpySpec S0 → S0 + 512 ≤ S → EnvVarDbgProfSpec rt S
+  dbgProfAbsentGetenv S0 → MemcpySpec rt S0 → S0 + 512 ≤ S → EnvVarDbgProfSpec rt S
 
 theorem dbgProfAbsentGetenv_eq [Host] : Deployment.C12.Target.dbgProfAbsentGetenv = Deployment.C12.dbgProfAbsentGetenv := rfl
 

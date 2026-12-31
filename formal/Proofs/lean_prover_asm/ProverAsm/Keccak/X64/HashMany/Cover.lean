@@ -65,7 +65,7 @@ variable [Kraken.Labels] {S : Nat} {m0 : MachineData}
 theorem rd_of_wr {q : BitVec 64} (h : hashManyWr S m0 q) : hashManyRd S m0 q := .inl h
 
 /-- **A byte of the entry's stack**, from `hashManyStack S` below RSP to the return address. -/
-theorem stack_wr (hpre : HashManyPre S m0) {q : BitVec 64}
+theorem stack_wr {rt : Runtime} (hpre : HashManyPre rt S m0) {q : BitVec 64}
     (h1 : (rspOf m0).toNat - hashManyStack S ≤ q.toNat) (h2 : q.toNat < (rspOf m0).toNat + 8) :
     hashManyWr S m0 q := by
   obtain ⟨-, ⟨hnR, -, -⟩, -⟩ := hpre
@@ -75,7 +75,7 @@ theorem stack_wr (hpre : HashManyPre S m0) {q : BitVec 64}
   exact .inl (inRange_of_toNat (by rw [e]; omega) (by rw [e]; omega))
 
 /-- **The `n` bytes from `b`** within the entry's stack. -/
-theorem stack_bytes (hpre : HashManyPre S m0) {b : BitVec 64} {n : Nat} (hnw : b.toNat + n ≤ 2 ^ 64)
+theorem stack_bytes {rt : Runtime} (hpre : HashManyPre rt S m0) {b : BitVec 64} {n : Nat} (hnw : b.toNat + n ≤ 2 ^ 64)
     (h1 : (rspOf m0).toNat - hashManyStack S ≤ b.toNat) (h2 : b.toNat + n ≤ (rspOf m0).toNat + 8) :
     ∀ i < n, hashManyWr S m0 (b + BitVec.ofNat 64 i) := fun i hi => by
   have := toNat_add_ofNat b i (by omega)
@@ -96,7 +96,7 @@ theorem out_wr {o n : Nat} (ho : o + n ≤ (reg m0 .r9).toNat) :
 
 /-- The stack's numbers: the aligned frame and the callees' stack below it inside the entry's
 stack. -/
-theorem stack_nums (hpre : HashManyPre S m0) :
+theorem stack_nums {rt : Runtime} (hpre : HashManyPre rt S m0) :
     hashManyStack S ≤ (rspOf m0).toNat ∧ (rspOf m0).toNat + 8 ≤ 2 ^ 64 ∧
       (rspOf m0).toNat - hashManyStack S + 9 + max Keccak.keccakFStack S ≤ (alignedBase m0).toNat ∧
       (alignedBase m0).toNat + 3136 ≤ (rspOf m0).toNat - 48 := by
@@ -108,7 +108,7 @@ theorem stack_nums (hpre : HashManyPre S m0) :
   exact ⟨hnR, hR8, by omega, hb2⟩
 
 /-- **The return address's slot below the aligned frame**, the callees' return address. -/
-theorem slot_wr (hpre : HashManyPre S m0) :
+theorem slot_wr {rt : Runtime} (hpre : HashManyPre rt S m0) :
     ∀ i < 8, hashManyWr S m0 (alignedBase m0 - BitVec.ofNat 64 8 + BitVec.ofNat 64 i) := by
   obtain ⟨hnR, hR8, hb1, hb2⟩ := stack_nums hpre
   have e : (alignedBase m0 - BitVec.ofNat 64 8).toNat = (alignedBase m0).toNat - 8 := by
@@ -117,7 +117,7 @@ theorem slot_wr (hpre : HashManyPre S m0) :
 
 /-- **A callee's stack**, `n' ≤ n + 8` bytes from `n` below RSP the slot below the aligned frame
 (its return address in the slot), `n ≤ max keccakFStack S`. -/
-theorem callee_wr (hpre : HashManyPre S m0) {m : MachineData}
+theorem callee_wr {rt : Runtime} (hpre : HashManyPre rt S m0) {m : MachineData}
     (hrsp : rspOf m = alignedBase m0 - BitVec.ofNat 64 8) {n n' : Nat}
     (hn : n ≤ max Keccak.keccakFStack S) (hn' : n' ≤ n + 8) {q : BitVec 64}
     (hq : InRange (rspOf m - BitVec.ofNat 64 n) n' q) : hashManyWr S m0 q := by
@@ -133,7 +133,7 @@ theorem callee_wr (hpre : HashManyPre S m0) {m : MachineData}
   exact stack_wr hpre (by omega) (by omega)
 
 /-- **`n` bytes of the aligned frame from offset `o`.** -/
-theorem frame_wr (hpre : HashManyPre S m0) {o n : Nat} (ho : o + n ≤ 3136) {q : BitVec 64}
+theorem frame_wr {rt : Runtime} (hpre : HashManyPre rt S m0) {o n : Nat} (ho : o + n ≤ 3136) {q : BitVec 64}
     (hq : InRange (alignedBase m0 + BitVec.ofNat 64 o) n q) : hashManyWr S m0 q := by
   obtain ⟨hnR, hR8, hb1, hb2⟩ := stack_nums hpre
   have e : (alignedBase m0 + BitVec.ofNat 64 o).toNat = (alignedBase m0).toNat + o :=
@@ -183,7 +183,7 @@ variable [Host] {S k : Nat} {m0 : MachineData} {Out : BitVec 64 → Prop}
 
 /-- **A cut's regions within `hash_many`'s accesses**: the entry's (`rsE`), then `X` from region 9,
 given `X`'s bytes. -/
-theorem cut_inE (hpre : HashManyPre S m0) (hA : At2 k m0 48 Out H c P g st) {X : List (Nat × Nat)}
+theorem cut_inE {rt : Runtime} (hpre : HashManyPre rt S m0) (hA : At2 k m0 48 Out H c P g st) {X : List (Nat × Nat)}
     (hrs : c.rs = rsE ++ X) (hlab : c.labels = frameC.labels) (hro : ∀ r ∈ roE, r ∈ c.ro)
     (hX : ∀ (j : Nat) (p : Nat × Nat), X[j]? = some p → ∀ i < p.2,
       hashManyRd S m0 (g p.1 + BitVec.ofNat 64 i) ∧
@@ -275,7 +275,7 @@ theorem cut_inE (hpre : HashManyPre S m0) (hA : At2 k m0 48 Out H c P g st) {X :
 
 /-- **A cut's regions within `hash_many`'s accesses**: `frameC`'s, then `X` from region 10, given
 `X`'s bytes. -/
-theorem cut_in (hpre : HashManyPre S m0) (hA : At2 k m0 48 Out H c P g st) {X : List (Nat × Nat)}
+theorem cut_in {rt : Runtime} (hpre : HashManyPre rt S m0) (hA : At2 k m0 48 Out H c P g st) {X : List (Nat × Nat)}
     (hrs : c.rs = frameC.rs ++ X) (hlab : c.labels = frameC.labels) (hro : ∀ r ∈ roE, r ∈ c.ro)
     (h40 : g 40 = alignedBase m0)
     (hX : ∀ (j : Nat) (p : Nat × Nat), X[j]? = some p → ∀ i < p.2,
@@ -299,13 +299,13 @@ theorem cut_in (hpre : HashManyPre S m0) (hA : At2 k m0 48 Out H c P g st) {X : 
     exact hX j p hp i hi
 
 /-- `cut_in` for a cut with `frameC`'s regions alone. -/
-theorem cut_in0 (hpre : HashManyPre S m0) (hA : At2 k m0 48 Out H c P g st)
+theorem cut_in0 {rt : Runtime} (hpre : HashManyPre rt S m0) (hA : At2 k m0 48 Out H c P g st)
     (hrs : c.rs = frameC.rs) (hlab : c.labels = frameC.labels) (hro : ∀ r ∈ roE, r ∈ c.ro)
     (h40 : g 40 = alignedBase m0) : c.In (hashManyRd S m0) (hashManyWr S m0) g :=
   cut_in hpre hA (X := []) (by rw [hrs, List.append_nil]) hlab hro h40 fun _ _ h => by simp at h
 
 /-- **A cut of the inputs' slices**: `frameC`'s regions, then read-only slices of the inputs. -/
-theorem in_data (hpre : HashManyPre S m0) (hA : At2 k m0 48 Out H c P g st) {X : List (Nat × Nat)}
+theorem in_data {rt : Runtime} (hpre : HashManyPre rt S m0) (hA : At2 k m0 48 Out H c P g st) {X : List (Nat × Nat)}
     (hrs : c.rs = frameC.rs ++ X) (hlab : c.labels = frameC.labels) (hro : ∀ r ∈ roE, r ∈ c.ro)
     (h40 : g 40 = alignedBase m0)
     (hX : ∀ (j : Nat) (p : Nat × Nat), X[j]? = some p → 10 + j ∈ c.ro ∧
@@ -318,7 +318,7 @@ theorem in_data (hpre : HashManyPre S m0) (hA : At2 k m0 48 Out H c P g st) {X :
 
 /-- **A cut of the callees' return slot**: `frameC`'s regions, the slot below the aligned frame
 (ghost 64), then slices of `out`. -/
-theorem in_slot (hpre : HashManyPre S m0) (hA : At2 k m0 48 Out H c P g st) {X : List (Nat × Nat)}
+theorem in_slot {rt : Runtime} (hpre : HashManyPre rt S m0) (hA : At2 k m0 48 Out H c P g st) {X : List (Nat × Nat)}
     (hrs : c.rs = frameC.rs ++ (64, 8) :: X) (hlab : c.labels = frameC.labels)
     (hro : ∀ r ∈ roE, r ∈ c.ro) (h40 : g 40 = alignedBase m0)
     (h64 : g 64 = alignedBase m0 - BitVec.ofNat 64 8)

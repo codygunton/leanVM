@@ -320,7 +320,7 @@ theorem mSym_eval {env : Env} {t : Nat} (h58 : env.vars 58 = BitVec.ofNat 64 (c.
   exact this
 
 /-- **`cutR` to `cutC`**: the walk to the call of `hash_many_from_state_uninit`. -/
-theorem stepR (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t : Nat}
+theorem stepR {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {t : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutR (PF c t) g st) :
     Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutC (PF c t) g' st') st := by
   obtain ⟨hx, hmem⟩ := hA.p
@@ -336,7 +336,7 @@ theorem stepR (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {
       (hm.sameOutside_within hA.wf (edgeOk2_writes okRC))⟩⟩
 
 /-- **`cutI` to `cutM1`**: slot `2j` copied. -/
-theorem stepI (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t j : Nat}
+theorem stepI {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {t j : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out NoH cutI (PI c t j (2 * j)) g st) :
     Eventually tr (fun st' => At2 k c.m0 fsz c.Out NoH cutM1 (PI c t j (2 * j + 1)) g st') st := by
@@ -357,7 +357,7 @@ theorem stepI (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {
   · exact (hm.regs .rdx (.var 51) rfl).trans hgl.kept
 
 /-- **`cutM1` to `cutM2`**: slot `2j + 1` copied. -/
-theorem stepM1 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t j : Nat}
+theorem stepM1 {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {t j : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out NoH cutM1 (PI c t j (2 * j + 1)) g st) :
     Eventually tr (fun st' => At2 k c.m0 fsz c.Out NoH cutM2 (PI c t j (2 * j + 2)) g st') st := by
@@ -380,7 +380,7 @@ theorem stepM1 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) 
 
 /-- **`cutM2`**: on to the next pair; or the slots filled, through the last slot's copy when their
 count is odd. -/
-theorem stepM2 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t j : Nat}
+theorem stepM2 {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {t j : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out NoH cutM2 (PI c t j (2 * j + 2)) g st) :
     Eventually tr
@@ -476,7 +476,7 @@ theorem stepM2 (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) 
     · exact (hm.regs .rdx (.var 51) rfl).trans hgl.kept
 
 /-- **The inner loop**: from pair `j`, the slots filled. -/
-theorem inner (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t : Nat} :
+theorem inner {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {t : Nat} :
     ∀ n j (g : Nat → BitVec 64) (st : MachineState), c.nr t / 2 - j = n →
       At2 k c.m0 fsz c.Out NoH cutI (PI c t j (2 * j)) g st →
       Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutC (PF c t) g' st') st := by
@@ -495,7 +495,7 @@ theorem inner (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {
     · exact .done _ h3
 
 /-- **`cutX` to `cutC`**: one slot, or the inner loop. -/
-theorem stepX (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t : Nat}
+theorem stepX {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {t : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutX (PX c t) g st) :
     Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutC (PF c t) g' st') st := by
   obtain ⟨hx, hmem⟩ := hA.p
@@ -612,7 +612,7 @@ theorem toX (hpre : Pre c) (hs : Stg c) {t : Nat} {g : Nat → BitVec 64} {st : 
     exact nrSym_eval hs (ts := .var 53) hgl.tt h8 hgl.pt hdone
 
 /-- **From the outer loop's head**: the tile's rows' `div` (32 or 64 bits), then `cutX`. -/
-theorem stepL (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run c tr) {t : Nat}
+theorem stepL {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hs : Stg c) (hr : Run rt c tr) {t : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out NoH cutL (PL c t) g st) :
     Eventually tr (fun st' => ∃ g', At2 k c.m0 fsz c.Out NoH cutX (PX c t) g' st') st := by
   have hin := hpre.cut_in hA rfl rfl rfl

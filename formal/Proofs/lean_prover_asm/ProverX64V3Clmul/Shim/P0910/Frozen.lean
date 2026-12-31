@@ -156,9 +156,9 @@ structure Calls [Host] (rt : Runtime) (S Sr Ss Sd Si : Nat) (tb : BitVec 64) (tl
   realloc : ReallocSpec rt Sr
   aligned : PosixMemalignSpec rt Sr
   free : FreeSpec rt Sr
-  copy : MemcpySpec Sr
-  moveBytes : MemmoveSpec Sr
-  set : MemsetSpec Sr
+  copy : MemcpySpec rt Sr
+  moveBytes : MemmoveSpec rt Sr
+  set : MemsetSpec rt Sr
   cmp : Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre Sr m ∧ m.df = false)
     (fun m m' ↦ BcmpPost Sr m m' ∧ m'.df = false)
   tls : TlsGetAddrSpec rt Sr tb
@@ -242,7 +242,7 @@ def BuildReturn [Host] (prepared : Bool) : Prop :=
     Entry rt S σ tb tlsOff x pi img steps hold a m → Calls rt S Sr Ss Sd Si tb tlsOff →
     -- B: form B's stacks follow from two bounds in the library's budget (`proveLibrary_of_stacks`): the claim has
     -- `rt.budget + 51888` bytes, more than `FinishStacks.fillClaim` asks (`P10Gaps` names the difference).
-    FinishStacks rt S Sr Sd Si S2 Sm → MemcpySpec Sm → (prepared = true → ProgramPowersAt σ m.dmem) →
+    FinishStacks rt S Sr Sd Si S2 Sm → MemcpySpec rt Sm → (prepared = true → ProgramPowersAt σ m.dmem) →
     Placed Execute.TraceTraceTrace.code drop → Sr + 56 ≤ S →
     Eventually (step1 Host.exe) (fun cut ↦ BuildStop k m cut ∨
       (cut.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m cut.data ∧
@@ -402,13 +402,13 @@ theorem loader_all {m : MachineData} (h : LoaderAt proveImage tlsOff m) : Loader
   cxa := h.cxa
 
 /-- **The build's library and stacks from `Calls`** and the stacks that it lacks. -/
-theorem libs_of_calls (C : Calls rt S Sr Ss Sd Si tb tlsOff) (hcpyM : MemcpySpec Sm) (h8 : 8 ≤ Si) (hcopyM : Sm + 488 ≤ S)
+theorem libs_of_calls (C : Calls rt S Sr Ss Sd Si tb tlsOff) (hcpyM : MemcpySpec rt Sm) (h8 : 8 ≤ Si) (hcopyM : Sm + 488 ≤ S)
     (hb : rt.budget ≤ S2) (hc : S2 + 2728 ≤ Sd) (hl : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328)
     (fB : rt.budget + 51608 ≤ Sd) (fS : 51888 ≤ Sd) (fD : 72464 + Sd + drainFrame + 8 ≤ S) (fL : Sr + 72464 + 8 ≤ S)
     (fI : Si + 72464 + 8 ≤ S) : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff := by
   have e := C.libBudget
   subst e
-  have mem : ProverAsm.Runtime.MemSpecs rt.budget := {
+  have mem : ProverAsm.Runtime.MemSpecs rt rt.budget := {
     copy := C.copy
     move := C.moveBytes
     fill := C.set
@@ -491,7 +491,7 @@ theorem p09_frozen_at (_hk : Placed Prove.CpuProveExecution.code k) (_hcodes : C
 /-- **The frozen P.10 at one entry**, from the run after 118 and the clauses that the frozen text does not give (`P10Gaps`). -/
 theorem p10_frozen_at {drop : Nat} (_hk : Placed Prove.CpuProveExecution.code k) (_hcodes : CodePlaced (windowCode ++ finishCode))
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (C : Calls rt S Sr Ss Sd Si tb tlsOff)
-    (K : FinishStacks rt S Sr Sd Si S2 Sm) (hcpyM : MemcpySpec Sm) (hpow : ProgramPowersAt σ m.dmem)
+    (K : FinishStacks rt S Sr Sd Si S2 Sm) (hcpyM : MemcpySpec rt Sm) (hpow : ProgramPowersAt σ m.dmem)
     (_hdrop : Placed Execute.TraceTraceTrace.code drop) (_hSr : Sr + 56 ≤ S) (G : P10Gaps rt S Sd Si k σ tb tlsOff a m) :
     Eventually (step1 Host.exe) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have B := libs_of_calls C hcpyM G.setupMin K.memoryCopy K.workerBudget K.claim K.linear G.fillClaim G.fillWorker K.fillDrain K.fillLib K.fillInit

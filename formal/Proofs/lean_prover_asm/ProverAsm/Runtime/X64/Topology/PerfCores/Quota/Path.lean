@@ -531,7 +531,7 @@ theorem PV.reserve (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Re
     · exact List.mem_cons_of_mem _ (in72 hwk q hq)
 
 /-- **`memcpy` into the path's buffer**: `n` bytes, to `o`. -/
-theorem PV.cpy (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : MemcpySpec S') (he : Ent rt S σ0 tb m0)
+theorem PV.cpy (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : MemcpySpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! "memcpy" ∧ retOf st.data = Host.addrOf (k + j)) {o n : Nat}
     (h0 : 0 < n) (hn : o + n ≤ C.toNat) (hdi : reg st.data .rdi = P + BitVec.ofNat 64 o)
     (hdx : (reg st.data .rdx).toNat = n)
@@ -548,7 +548,7 @@ theorem PV.cpy (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : Memcpy
       ⟨⟨h1, h2⟩, h4, ⟨⟨σ, by rw [pL, hb]; exact h3⟩, hle, hle2, hwk⟩⟩
 
 /-- **`memcpy` of the path into the frame**, to the piece of `len` bytes at `o`. -/
-theorem PV.cpyF (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : MemcpySpec S') (he : Ent rt S σ0 tb m0)
+theorem PV.cpyF (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : MemcpySpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! "memcpy" ∧ retOf st.data = Host.addrOf (k + j)) {o len n : Nat}
     (h0 : 0 < n) (hn : n ≤ len) (hE : n ≤ E.toNat) (h8 : 8 ≤ o) (hl : o + len ≤ fsz)
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 o) (hsi : reg st.data .rsi = P)

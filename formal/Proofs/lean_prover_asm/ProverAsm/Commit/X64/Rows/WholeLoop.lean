@@ -61,7 +61,7 @@ theorem sizes (hW : Whole rt S σ0 N n ps xs w m0) {i : Nat} (hi : i < ps.length
 sym_walk wLp := run code jtW cutsW lp.i lp.S
 
 /-- **The row of one position**, by `memcpy`. -/
-theorem lp_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 608 ≤ S) (hW : Whole rt S σ0 N n ps xs w m0)
+theorem lp_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S) (hW : Whole rt S σ0 N n ps xs w m0)
     {i : Nat} (hi : i < ps.length)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) lp (AtHead rt σ0 m0 n ps xs.length w i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) aft
@@ -334,7 +334,7 @@ theorem aft_step (hp : Placed code k) (hS : 608 ≤ S) (hW : Whole rt S σ0 N n 
       exact (hsame j (by rw [Nat.mul_comm n]; exact hj)).trans (hfill j hj)
 
 /-- **The loop**, from any position that is left. -/
-theorem loop_run (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 608 ≤ S)
+theorem loop_run (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : Whole rt S σ0 N n ps xs w m0) : ∀ r i, i + r + 1 = ps.length → ∀ g st,
       At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) lp (AtHead rt σ0 m0 n ps xs.length w i) g st (rtRel σ0.own) →
       Eventually (step1 Host.exe) (Ret rt S σ0 n ps w m0) st
@@ -348,7 +348,7 @@ theorem loop_run (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 608 ≤
       | r + 1, h => exact loop_run hp hcpy hSr hW r (i + 1) (by omega) g2 st2 h2
 
 /-- **The arm, from the entry to the return.** -/
-theorem whole_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec Sr) (hSr : Sr + 608 ≤ S)
+theorem whole_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : Whole rt S σ0 N n ps xs w m0) :
     Eventually (step1 Host.exe) (fun st => Ret rt S σ0 n ps w m0 st ∨ AtStop st) ⟨m0, Host.addrOf k⟩ := by
   have hS : 608 ≤ S := by omega

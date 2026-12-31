@@ -379,7 +379,7 @@ after a run from `m0` with no gifts; the frame on
 words `blocks round (t % written)` inside `WitFp`, the sums zero, the invariant kept; RSP, R15 the
 box, RBX, RBP and R12 to R14 kept; the run's effect a `Frame` writing `m0`'s stack and the sums;
 the frame's bytes from `F` kept but for the words `task_call` writes and the block's. -/
-theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : MemsetSpec S')
+theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : MemsetSpec rt S')
     {WitInv : DataMem → Prop} {WitFp : BitVec 64 → Prop} {blocks : ℕ → ℕ → ℕ → BitVec 64}
     {F fc slot wp nbp lay rnds wit box buf : BitVec 64} {written nb len t round : Nat}
     (hlay : LayerSpec S' wit WitInv WitFp written blocks) (hwfr : WitFrame WitInv WitFp)

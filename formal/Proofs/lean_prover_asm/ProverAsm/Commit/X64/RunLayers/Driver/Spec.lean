@@ -41,13 +41,13 @@ def budgetRt (B : Nat) : Runtime where
 /-- **`run_layers` meets its contract**, its code, its closures' and `twiddle`'s placed, given the contracts of the C
 library's memory functions with `Sm` bytes of stack, `Sm + 1824 ≤ S` (the radix-8 closure's 1600 bytes and the
 driver's 224). -/
-theorem run_layers_spec_memSpecs [Host] {k kO kQ kL kT S : Nat}
+theorem run_layers_spec_memSpecs [Host] {rt : Runtime} {k kO kQ kL kT S : Nat}
     (hp : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers.code k)
     (hpO : Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code kO)
     (hpQ : Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code kQ)
     (hpL : Placed ProverX64V3Clmul.Ntt.RunLayersClosure4.code kL)
-    (hpT : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kT) {Sm : Nat} (hM : MemSpecs Sm)
-    (hS : Sm + 1824 ≤ S) : RunLayersSpec S := by
+    (hpT : Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kT) {Sm : Nat} (hM : MemSpecs rt Sm)
+    (hS : Sm + 1824 ≤ S) : RunLayersSpec rt S := by
   obtain ⟨N0, rfl⟩ := Nat.exists_eq_add_of_le hS
   have hL : RunLayersLive (1824 + N0) := run_layers_live (NL := 1600) hp (oct_in hpO hpT (Nat.le_refl _))
     (quad_in hpQ hpT (by omega)) (lone_in hpL hpT (by omega)) (by omega)

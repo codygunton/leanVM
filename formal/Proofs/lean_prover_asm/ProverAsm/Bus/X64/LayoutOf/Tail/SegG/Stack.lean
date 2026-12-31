@@ -79,7 +79,7 @@ theorem stackTo_code {kv kq kd k3 k4 km Sc : Nat} (hst : ∀ st, AllocStop st �
     (h3 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure0.code k3)
     (h4 : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure02.code k4)
     (hm : Placed ProverX64V3Clmul.Verifier.StackOffsetsClosure0Closure03.code km) (hmal : MallocSpec rt Sm)
-    (hcal : CallocSpec rt Sm) (hfree : FreeSpec rt Sm) (hcpy : MemcpySpec Sc) (hSc : 1280 ≤ Sc)
+    (hcal : CallocSpec rt Sm) (hfree : FreeSpec rt Sm) (hcpy : MemcpySpec rt Sc) (hSc : 1280 ≤ Sc)
     (hSm : Sm + 4240 ≤ S) (hS : Sc + 22128 ≤ S) : StackTo Stp rt S :=
   stackTo_of (Sr := S - 80) hst hp hpi hmal hcal hfree (by omega)
     (fun _ hmal' hfree' ↦ DriftMain.driftsort_code_to hst hpv hq hd h3 h4 hm hcpy hSc hmal' hfree' (by omega)

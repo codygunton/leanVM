@@ -60,7 +60,7 @@ theorem first_2009 {Gs : MachineState → Prop} {Stp : MachineState → Prop} [h
     (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m0))
     (hi : ImageOffFrame S tb m0) (hc : ColdAt proveImage rt σ0 tb off line m0)
     (hL : (onFoot a m0).LanesHeld) (hlt : n < 2 ^ 64) (h8 : 8 ≤ Si)
-    (hSi : Si + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec Sr) (hbl : BlockLanesS Stp rt Sr)
+    (hSi : Si + 8 ≤ S) (hSr : Sr + 8 ≤ S) (hms : MemsetSpec rt Sr) (hbl : BlockLanesS Stp rt Sr)
     (hd1 : DrainSpecMachine rt S1 (tb + addrOf workerIdDtpoffLabel) off) (hb1 : rt.budget + 48 ≤ S1)
     (hS1 : S1 + drainFrame + 8 ≤ S) (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
     (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)

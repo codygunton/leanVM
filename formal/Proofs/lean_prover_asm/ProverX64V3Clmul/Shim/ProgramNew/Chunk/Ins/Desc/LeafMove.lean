@@ -79,7 +79,7 @@ section
 variable [Host] {rt : Runtime} {S : Nat}
 
 /-- **A leaf's insert at `i` after its keys' `memmove`**: the values' `memmove`, then the entry. -/
-theorem leafMove (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmm : MemmoveSpec Sc) :
+theorem leafMove (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmm : MemmoveSpec rt Sc) :
     LeafMove rt S := by
   intro r hr cj w i g st hA
   obtain ⟨ns, n, hB, hl, he, hat, hn, hna, hiL, hins, h85, h84⟩ := hA.p

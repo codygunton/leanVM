@@ -339,9 +339,9 @@ structure PublicationCalls [Host] (rt : Runtime) (Sr Sd Si : Nat) (tb : BitVec 6
   calloc : CallocSpec rt Sr
   realloc : ReallocSpec rt Sr
   free : FreeSpec rt Sr
-  memcpy : MemcpySpec Sr
-  memset : MemsetSpec Sr
-  move : MemmoveSpec Sr
+  memcpy : MemcpySpec rt Sr
+  memset : MemsetSpec rt Sr
+  move : MemmoveSpec rt Sr
   compare : BcmpSpec Sr
   rustAlloc : RustAllocSpec rt Sr
   rustAllocZeroed : RustAllocZeroedSpec rt Sr

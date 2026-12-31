@@ -214,8 +214,8 @@ theorem RunCfg.Ok.stopAt (h : E.Ok) {Stp : MachineState → Prop} (hs : ∀ st, 
 
 /-- **The program's own run** is one, by the runtime's contracts at each stack from the budget on. -/
 theorem seq_ok {rt : Runtime} (hm : ∀ S, rt.budget ≤ S → MallocSpec rt S) (hc : ∀ S, rt.budget ≤ S → CallocSpec rt S)
-    (hr : ∀ S, rt.budget ≤ S → ReallocSpec rt S) (hf : ∀ S, rt.budget ≤ S → FreeSpec rt S) (hcp : ∀ S, rt.budget ≤ S → MemcpySpec S)
-    (hmv : ∀ S, rt.budget ≤ S → MemmoveSpec S) (hms : ∀ S, rt.budget ≤ S → MemsetSpec S) : (seqCfg rt).Ok where
+    (hr : ∀ S, rt.budget ≤ S → ReallocSpec rt S) (hf : ∀ S, rt.budget ≤ S → FreeSpec rt S) (hcp : ∀ S, rt.budget ≤ S → MemcpySpec rt S)
+    (hmv : ∀ S, rt.budget ≤ S → MemmoveSpec rt S) (hms : ∀ S, rt.budget ≤ S → MemsetSpec rt S) : (seqCfg rt).Ok where
   stop _ h _ := h
   run _ _ h := h.step1
   own _ _ _ := trivial

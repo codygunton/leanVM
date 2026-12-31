@@ -278,7 +278,7 @@ theorem a_push (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {c : Cut2} {r :
 
 /-- **`memcpy` into a block the code is filling**, from a cut `A` of A to `B` at the same ghosts: the block `b`
 (region `rd` of `A`, one of `pad`) then holds the `len` bytes `bs` of read-only data at `src`. -/
-theorem a_memcpy (hcpy : MemcpySpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem a_memcpy (hcpy : MemcpySpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {A B : Cut2} (hA0 : Std0 A = true) (hB0 : Std0 B = true) (hAr : A.rs.take 10 = rsGb false) (hBr : B.rs = A.rs)
     (hAl : LabsOk A = true) (hBal : B.aliases = []) (hBb : B.bounds = alignedG) (hbn : BornG A = true)
     (hd : DirtyG A = true) {P0 : (Nat → BitVec 64) → MachineData → Prop} {r : ARecs}

@@ -32,7 +32,7 @@ set_option Elab.async false
 /-- **The contracts of the C library's functions**, with the runtime's budget of stack, on the thread whose block of
 thread-local storage is at `tb`. -/
 structure LoneLib [Host] (rt : Runtime) (tb : BitVec 64) : Prop where
-  mem : MemSpecs rt.budget
+  mem : MemSpecs rt rt.budget
   plt : PltJmp "__tls_get_addr"
   tls : TlsGetAddrSpec rt rt.budget tb
   cxa : CxaThreadAtexitSpec rt rt.budget

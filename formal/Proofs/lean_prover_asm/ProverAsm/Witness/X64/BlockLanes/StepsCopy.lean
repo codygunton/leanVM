@@ -247,7 +247,7 @@ theorem inFrameLim (hx : Ok x) {c : Cut2} (hrs : c.rs = rs) (hd : (6, 0, 1256) �
   · simp only; omega
 
 /-- **The copy into the slot's round `0`** by its contract. -/
-theorem c382_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S') {b : BitVec 64}
+theorem c382_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec rt x.S') {b : BitVec 64}
     (hb : x.sl = some b) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c382 true) (P62 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe)
@@ -305,8 +305,8 @@ theorem c382_step (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec x.S') {b :
       exact hw
 
 /-- **From the slice to the first `lanes` call's return**: the slot's round `0`, then segment `0`. -/
-theorem c372_step (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S')
-    (hcpy : x.tag = true → MemcpySpec x.S') {g : Nat → BitVec 64} {st : MachineState}
+theorem c372_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S')
+    (hcpy : x.tag = true → MemcpySpec rt x.S') {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c372 x.tag) (P62 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c429 x.tag) (P429 x) g' st' (rtRel x.σ0.own)) st := by

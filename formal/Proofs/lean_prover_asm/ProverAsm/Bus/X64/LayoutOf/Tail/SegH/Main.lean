@@ -279,7 +279,7 @@ theorem part_in {p a : BitVec 64} {n o m : Nat} (ho : o + m ≤ n) (ha : InRange
   exact inRange_base (by omega)
 
 /-- **A call that writes nothing and takes no block.** -/
-theorem move_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hmov : MemmoveSpec Sc) (hQ : Stays R Q) {o : Nat} (ho : o < 192)
+theorem move_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hmov : MemmoveSpec rt Sc) (hQ : Stays R Q) {o : Nat} (ho : o < 192)
     (hck : toCall [] A B "memmove" [(.rdi, .ptr 18 o), (.rdx, .lit 0)] [] [] [] [] = true) (hrs : B.rs = A.rs)
     (h18 : (A.regions g)[18]? = some (g 109, 192)) (hA : St rt S σ0 m0 k R Q A [] g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ St rt S σ0 m0 k R Q B [] g st1 ∨ Stp st1) st := by
@@ -305,7 +305,7 @@ theorem move_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hmov : MemmoveSpec Sc) (hQ
   exact List.mem_of_getElem? (i := 10) (by unfold blks; rw [List.getElem?_drop]; exact h18)
 
 /-- **The copy of four words** from leaf 8 to leaf 9. -/
-theorem copy_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hcpy : MemcpySpec Sc) (hQ : Stays R Q) {o j : Nat} {v : Nat → Sym}
+theorem copy_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hcpy : MemcpySpec rt Sc) (hQ : Stays R Q) {o j : Nat} {v : Nat → Sym}
     (ho : o + 88 ≤ 192) (hck : copyCk A B o j v = true) (hrs : B.rs = A.rs)
     (h17 : (A.regions g)[17]? = some (g 108, 192)) (h18 : (A.regions g)[18]? = some (g 109, 192))
     (hA : St rt S σ0 m0 k R Q A [] g st) :
@@ -488,8 +488,8 @@ theorem tree_at (hw : ∀ w ∈ z0.words, ∀ i < w.n, st.data.dmem.get? ((z0.en
       · exact hv _ hr
 
 /-- **1234 to 1479.** -/
-theorem segH (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hfree : FreeSpec rt Sc) (hcpy : MemcpySpec Sc)
-    (hmov : MemmoveSpec Sc) : SegH Stp rt S σ0 m0 k := by
+theorem segH (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hfree : FreeSpec rt Sc) (hcpy : MemcpySpec rt Sc)
+    (hmov : MemmoveSpec rt Sc) : SegH Stp rt S σ0 m0 k := by
   intro kap bl P hk hP g st hA
   have hlt : ∀ i < 108, (kvOf kap i).2 < 2 ^ 64 := fun i hi ↦ by
     obtain ⟨-, σ1, H1⟩ := hA.p

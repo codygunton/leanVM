@@ -54,8 +54,8 @@ def μ (cur : List E) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) : Nat 
   | 5 => 2 * (R - (g 27).toNat) + 1 | 6 => 2 * (R - (g 27).toNat) | _ => 0
 
 /-- **Each cut's step.** -/
-theorem cut_step (hp : Placed code k) (hcpy : MemcpySpec Sm) (hk : VerticalProductsSpec Sk)
-    (hmul : TailMulEq) (hSm : Sm + 3704 ≤ S) (hSk : Sk + 3704 ≤ S) (hpre : ProductsIntoPre S cur m0)
+theorem cut_step {rt : Runtime} (hp : Placed code k) (hcpy : MemcpySpec rt Sm) (hk : VerticalProductsSpec Sk)
+    (hmul : TailMulEq) (hSm : Sm + 3704 ≤ S) (hSk : Sk + 3704 ≤ S) (hpre : ProductsIntoPre rt S cur m0)
     (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 48 (Out S m0) ((fun _ => Hout cur m0) j) (node j) (fact S cur m0 j) g st) :
     Eventually (step1 Host.exe) (fun st' => Done S cur m0 st' ∨ ∃ j' g',
@@ -104,9 +104,9 @@ theorem cut_step (hp : Placed code k) (hcpy : MemcpySpec Sm) (hk : VerticalProdu
 
 /-- **`gkr::products_into` meets its contract**, with `memcpy`'s contract for `Sm` bytes of stack,
 its kernel placed at `kk`, and `Sm + 3704`, `4096` bytes for `products_into`. -/
-theorem products_into_spec (hp : Placed code k)
-    (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hcpy : MemcpySpec Sm)
-    (hSm : Sm + 3704 ≤ S) (hSk : 4096 ≤ S) : ProductsIntoSpec S := by
+theorem products_into_spec {rt : Runtime} (hp : Placed code k)
+    (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hcpy : MemcpySpec rt Sm)
+    (hSm : Sm + 3704 ≤ S) (hSk : 4096 ≤ S) : ProductsIntoSpec rt S := by
   intro cur m0 hpre
   have hk := Kernel.vertical_products_spec hpk (Sk := 392) (by decide)
   have hS : 3704 ≤ S := by omega

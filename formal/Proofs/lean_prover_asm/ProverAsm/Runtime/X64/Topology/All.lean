@@ -126,8 +126,8 @@ structure SetupLibc [Host] {rt : Runtime} (R : Retries rt) (M : MountInfo rt) (S
   realloc : ReallocSpec rt S
   memalign : PosixMemalignSpec rt S
   free : FreeSpec rt S
-  memcpy : MemcpySpec S
-  memset : MemsetSpec S
+  memcpy : MemcpySpec rt S
+  memset : MemsetSpec rt S
   bcmp : BcmpSpec S
   tls : TlsGetAddrSpec rt S tb
   plt : PltJmp "__tls_get_addr"

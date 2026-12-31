@@ -36,7 +36,7 @@ structure Hyp [Host] (PR : ProgramRepr) (c : Ctx) (x : Input) (R : BitVec 64 →
   hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k
   hfree : FreeSpec c.rt c.S
   hdrop : ProgramDropSpec PR c.rt c.S
-  hmemcpy : MemcpySpec c.S
+  hmemcpy : MemcpySpec c.rt c.S
 
 /-- The index of `cpu::prove`'s error variant (`ProveError`'s order), `0` for a proof. -/
 def errIdx {T : Types} : Except (ProveError T) (List UInt8) → Nat

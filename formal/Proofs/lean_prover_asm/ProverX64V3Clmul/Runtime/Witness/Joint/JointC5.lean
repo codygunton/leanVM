@@ -55,9 +55,9 @@ example (lanes : Nat) : ∃ k kf, Placed ProverX64V3Clmul.Commit.MerkleBuilderNe
 
 /-- **C5.03 (complete) on the joint host**: `complete`, `hash_many_from_state_uninit` and `keccak_f` are placed and
 `memcpy` meets its contract at 64 bytes, so `complete` meets its contract at the batch width `4`. -/
-example : ∃ k kh kf, Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code k ∧
+example {rt : Runtime} : ∃ k kh kf, Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code k ∧
     Placed ProverX64V3Clmul.Keccak.LanesHashManyFromStateUninit.code kh ∧
-    Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf ∧ HashManySpec 64 ∧
+    Placed ProverX64V3Clmul.Keccak.Keccak256KeccakF.code kf ∧ HashManySpec rt 64 ∧
     CompleteSpec (ProverAsm.Commit.X64.Complete.fsz + hashManyStack 64) 4 := by
   obtain ⟨k, hk⟩ := placedS_Commit_MerkleBuilderComplete
   obtain ⟨kh, hh⟩ := placedS_Keccak_LanesHashManyFromStateUninit
@@ -73,8 +73,8 @@ open ProverAsm.Commit.X64.Absorb
 `keccak_f` and `complete` are placed and the runtime's `Once::call`, `calloc`, `memset` and `memcpy` meet their contracts
 at 64 bytes. So the callees' contracts that `absorb_spec` takes hold, from their proofs, and `absorb` meets its contract
 at the batch width `4` on `absorbStack 64` bytes. -/
-example : ∃ k, Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k ∧
-    ProverAsm.Statement.Keccak.LeafHashSpec 64 ∧ HashManySpec 64 ∧
+example {rt : Runtime} : ∃ k, Placed ProverX64V3Clmul.Commit.MerkleBuilderAbsorb.code k ∧
+    ProverAsm.Statement.Keccak.LeafHashSpec rt 64 ∧ HashManySpec rt 64 ∧
     CompleteSpec (ProverAsm.Commit.X64.Complete.fsz + hashManyStack 64) 4 ∧ AbsorbSpec (wrt 64) (absorbStack 64) 4 := by
   obtain ⟨k, hk⟩ := placedS_Commit_MerkleBuilderAbsorb
   obtain ⟨_, hi⟩ := placedS_Commit_MerkleProgressClosure0

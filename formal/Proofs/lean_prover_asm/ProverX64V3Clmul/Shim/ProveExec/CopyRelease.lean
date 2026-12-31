@@ -47,7 +47,7 @@ theorem copy_release (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
     (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false)
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 192#64) 8 src.toNat) (hm : Mapped st.data.dmem src 296) (hn : NoWrap src 296)
     (ha : Apart (rspOf st.data) 2208 src 296) (hoff : ∀ q, InRange src 296 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q)
-    (hcpy : MemcpySpec S) (hfree : FreeSpec rt S) (ps : List (BitVec 64))
+    (hcpy : MemcpySpec rt S) (hfree : FreeSpec rt S) (ps : List (BitVec 64))
     (hb : ProverAsm.Runtime.WordAt st.data.dmem (src + 8#64) 8 b.toNat) (hc : ProverAsm.Runtime.WordAt st.data.dmem (src + 16#64) 8 ps.length)
     (hcap : 8 * ps.length ≤ cap) (hlen : ps.length < 2 ^ 64)
     (hw : ∀ j (hj : j < ps.length), ProverAsm.Runtime.WordAt st.data.dmem (b + BitVec.ofNat 64 (8 * j)) 8 ps[j].toNat)

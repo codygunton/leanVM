@@ -98,8 +98,8 @@ theorem block_region9 : (blockC.regions g)[9]? = some (g 40, 3136) := by
 /-- **Input `l`'s word**, as the machine reads it at a cut: the eight bytes from `off` of a region
 `r` at offset `o` of the input, the region read-only and not born, are the model's word at
 `o + off`. -/
-theorem inputL_word {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hpre : HashManyPre S m0) (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {l : Nat}
+theorem inputL_word {rt : ProverAsm.Runtime.Runtime} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hpre : HashManyPre rt S m0) (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {l : Nat}
     (hl : l < outLenN m0 / 32) {r n o off : Nat} {b0 : BitVec 64}
     (hr : (A.regions g)[r]? = some (b0, n)) (hborn : r ∉ A.born)
     (hdr : ∀ q ∈ A.dirty, q.1 ≠ r ∧ q.1 ∉ A.ro ∧ q.2.2 ≤ sizeAt A.toCut q.1)
@@ -147,8 +147,8 @@ theorem inputL_word {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop
 /-- **An input's word**, as the machine reads it at a cut: the eight bytes from `off` of a region
 `r` at offset `o` of input `j` of group `G`, the region read-only and not born, are the model's
 word at `o + off`. -/
-theorem input_word {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
-    (hpre : HashManyPre S m0) (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat}
+theorem input_word {rt : ProverAsm.Runtime.Runtime} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hpre : HashManyPre rt S m0) (hA : At2 k m0 48 (Out S m0) (outH m0) A P g st) {G : Nat}
     (hG : G < outLenN m0 / 128) {r n j o off : Nat} {b0 : BitVec 64}
     (hr : (A.regions g)[r]? = some (b0, n)) (hborn : r ∉ A.born)
     (hdr : ∀ q ∈ A.dirty, q.1 ≠ r ∧ q.1 ∉ A.ro ∧ q.2.2 ≤ sizeAt A.toCut q.1) (hj : j < 4)
@@ -159,7 +159,7 @@ theorem input_word {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
   rw [hbase, Nat.add_mul, Nat.mul_assoc, Nat.mul_comm (lenN m0) G, Nat.mul_assoc]
 
 /-- **An input's word**, as the machine reads it at a block's head, is the model's. -/
-theorem block_word (hpre : HashManyPre S m0)
+theorem block_word {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st) {G b : Nat}
     (hG : G < outLenN m0 / 128) (hBA : BlockAt m0 g G b) (hb : 136 * (b + 1) ≤ lenN m0) {i j : Nat}
     (hi : i < 17) (hj : j < 4) :
@@ -170,7 +170,7 @@ theorem block_word (hpre : HashManyPre S m0)
   simp [blockOf, rate, Nat.mul_comm b 136]
 
 /-- Lane `i` of state `j` in the walk's atoms is the lane of `preState`. -/
-theorem block_exp (hpre : HashManyPre S m0)
+theorem block_exp {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st) {G b : Nat}
     (hG : G < outLenN m0 / 128) (hBA : BlockAt m0 g G b) (hb : 136 * (b + 1) ≤ lenN m0)
     (hl : ∀ i < 25, ∀ j < 4, g (200 + 4 * i + j) = laneAt (ProverAsm.Model.Keccak.Sponge.absorbBlocks
@@ -191,7 +191,7 @@ theorem block_exp (hpre : HashManyPre S m0)
     simp [hi]
 
 /-- **The last leaf of `wBlock`** is at the 4-way Keccak-f's head. -/
-theorem block_full (hpre : HashManyPre S m0)
+theorem block_full {rt : ProverAsm.Runtime.Runtime} (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st)
     (hm : Match (blockC.envAt k g st.data) wBlock.S136 st'.data)
     (hpc : st'.pc = Host.addrOf (k + fullC.i)) :
@@ -244,8 +244,8 @@ theorem block_atoms (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g 
     | (rw [h58, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega)
 
 /-- **From a whole block's head to the 4-way Keccak-f's head.** -/
-theorem block_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0)
+theorem block_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0)
     (hA : At2 k m0 48 (Out S m0) (outH m0) blockC (BlockP m0) g st) (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>
       At2 k m0 48 (Out S m0) (outH m0) fullC (FullP m0) g st' ∧ NoNew m0 st'.data) st := by

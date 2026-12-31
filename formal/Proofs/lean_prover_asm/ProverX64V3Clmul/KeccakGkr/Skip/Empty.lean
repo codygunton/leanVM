@@ -59,7 +59,7 @@ blocks at a placement `pl` (`NewSlot`), live; RDI the claim's start (R14), to `b
 below `stop` and to `b135` when not; the claim's end kept; the run's effect a `Frame` that writes
 `m0`'s stack, the new blocks and the slot, and gives the runtime nothing. -/
 theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S')
-    (hms : MemsetSpec S') (hmc : MemcpySpec S') (hpm : PosixMemalignSpec rt S')
+    (hms : MemsetSpec rt S') (hmc : MemcpySpec rt S') (hpm : PosixMemalignSpec rt S')
     (hca : CallocSpec rt S') {σ0 σ : RtState} {m0 : MachineData} {V : BitVec 64 → Prop}
     (h0 : RtPre rt S σ0 m0) {F run initS W slot : BitVec 64} {n stop : Nat} {st : MachineState}
     (hf : Frame rt σ0 σ V (fun _ ↦ False) m0 st.data)

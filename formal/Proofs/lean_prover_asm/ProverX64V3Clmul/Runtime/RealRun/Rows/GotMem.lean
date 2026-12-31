@@ -26,13 +26,13 @@ def tableGrow : String :=
   "_RINvMs6_NtCs3BTM885nGDo_9hashbrown3rawINtB6_8RawTableTmINtNtCsgFX3jaOk65H_5alloc3vec3VecNtCsd8h9mZOP97a_3isa5RHintEEE14reserve_rehashNCINvNtB8_3map11make_hashermBR_NtNtNtCs8ZKwes1zzDd_3std4hash6random11RandomStateE0ECs4d0hOShpCcT_17leanvm_prover_pin"
 
 def memcpyRow : Row :=
-  gotRow "C12.01:memcpy" "Deployment.C12.Target.memcpyGotReturn_holds" "memcpy" programNew ProverX64V3Clmul.Isa.ProgramNew.code 824 "MemcpySpec S" fun e ↦ [
+  gotRow "C12.01:memcpy" "Deployment.C12.Target.memcpyGotReturn_holds" "memcpy" programNew ProverX64V3Clmul.Isa.ProgramNew.code 824 "MemcpySpec rt S" fun e ↦ [
     atStop e "MemcpyPre a" memcpyPreB argsText,
     atStop e "StackOk a S" (stackB · 2048) argsText "S = 2048",
     atStop e "a.df = false" dfB argsText]
 
 def memsetRow : Row :=
-  gotRow "C12.01:memset" "Deployment.C12.Target.memsetGotReturn_holds" "memset" tableGrow ProverX64V3Clmul.Isa.IsaRHintClosure0.code 116 "MemsetSpec S" fun e ↦ [
+  gotRow "C12.01:memset" "Deployment.C12.Target.memsetGotReturn_holds" "memset" tableGrow ProverX64V3Clmul.Isa.IsaRHintClosure0.code 116 "MemsetSpec rt S" fun e ↦ [
     atStop e "MemsetPre a" memsetPreB argsText,
     atStop e "StackOk a S" (stackB · 2048) argsText "S = 2048",
     atStop e "a.df = false" dfB argsText]

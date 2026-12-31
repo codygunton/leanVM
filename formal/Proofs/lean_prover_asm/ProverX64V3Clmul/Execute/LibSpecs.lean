@@ -26,9 +26,9 @@ structure LibSpecs [Host] (rt : Runtime) (S0 : Nat) : Prop where
   calloc : CallocSpec rt S0
   realloc : ReallocSpec rt S0
   free : FreeSpec rt S0
-  memcpy : MemcpySpec S0
-  memmove : MemmoveSpec S0
-  memset : MemsetSpec S0
+  memcpy : MemcpySpec rt S0
+  memmove : MemmoveSpec rt S0
+  memset : MemsetSpec rt S0
 
 end
 

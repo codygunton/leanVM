@@ -369,7 +369,7 @@ open ProverAsm.Contract.Layout ProverAsm.Statement.Build.X64 in
 def P05TableFillReturn [Host] (rt : Runtime) (S Sw Sf Sd : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   BodiesPlaced (RuntimeBodies ++ FillBodies) → RuntimeContracts rt S Sw tb cell off →
   S ≤ Sd → Sd ≤ Sw → S + 72464 ≤ Sf → 72464 + Sd + drainFrame ≤ Sf →
-  MemSpecs rt.budget →
+  MemSpecs rt rt.budget →
   ∀ v kind, (v, kind) ∈ tableKinds → FillClaimIn rt Sd kind →
   ∀ σ T p wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →
     SpecOrStop (Kraken.label! v.fill)
@@ -468,13 +468,13 @@ def P05BuildProgress [Host] (rt : Runtime) (S Sw Sbuild : Nat) (tb cell : BitVec
     NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
     BuildFullBudget rt Sbuild S Sj Si Ss S2 Sm → S ≤ Sj → Sj ≤ Sw →
     S ≤ Si → PoolInitSpec rt Si tb off → P05BuildColdSetup rt Si tb off →
-    MemcpySpec Sm → P05HoleWait rt S Sw cell off → P05ClaimLib rt tb cell off →
+    MemcpySpec rt Sm → P05HoleWait rt S Sw cell off → P05ClaimLib rt tb cell off →
     Sb + 8 ≤ Sbuild → Sl + 8 ≤ Sbuild → Sp + 8 ≤ Sbuild → Sf + 8 ≤ Sbuild → Ss + 8 ≤ Sbuild →
     S ≤ SdFill → SdFill ≤ Sw → rt.budget + 4312 ≤ SdFill →
     S + 72464 ≤ Sf → Si + 72464 ≤ Sf → 72464 + SdFill + drainFrame ≤ Sf →
     RustAllocSpec rt S →
     ProverAsm.Statement.RawVec.ReserveSpecFor ProverAsm.Statement.RawVec.coreReserveSym 24 8 true rt S →
-    MemSpecs rt.budget → (∀ kind, FillClaimIn rt SdFill kind) →
+    MemSpecs rt rt.budget → (∀ kind, FillClaimIn rt SdFill kind) →
     GPowersJobSpec rt Sj off cell → PadTailJobSpec rt Sj off cell → MemoryImageJobSpec rt Sj off cell →
     BytecodeCountersJobSpec rt Sj off cell → ProverAsm.Witness.X64.Lanes.LanesSpec rt Sl →
     ProverAsm.Statement.Keccak.LinearSpec → BlockLanesIntoSpec rt Sb → NCommittedSpec → PaddingSpec rt Sp →

@@ -336,7 +336,7 @@ variable [Host] {k : Nat} {c : Call}
 
 /-- **From `c207`**: `mu[1..]` copied into the frame at code offset `576`, `mu[0]`'s limbs in
 ghosts, at `c218`. -/
-theorem c207_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
+theorem c207_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦
@@ -594,7 +594,7 @@ theorem c218_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : Free
       · exact not_isNone_of_isSome (frameByte he hrun1 hr1 (t := t) (by omega) (by omega)).2.1 hx
 
 /-- **From `c220`**: `mu[1..]` copied into the first claim, from code offset `1584`, at `c227`. -/
-theorem c220_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec c.S)
+theorem c220_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c220 (P220 c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c227 (P227 c) g st' (rtRel (RelC c))) st := by

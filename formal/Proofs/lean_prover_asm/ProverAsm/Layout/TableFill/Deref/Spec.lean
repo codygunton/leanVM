@@ -26,7 +26,7 @@ variable {c : Call} (he : Entry c) (hk : c.kind = .deref) (hS : O.fsz ≤ c.S) (
 include he hk hS hp
 
 /-- **From the entry to `__tls_get_addr`'s return**, a pool set up or not. -/
-theorem atHead {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
+theorem atHead {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec c.rt Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
     (hplt : PltJmp "__tls_get_addr") : Eventually (step1 Host.exe)
       (fun st => ∃ y σc, AtHead fn k c (rspOf c.m0 - BitVec.ofNat 64 fn.fsz + 8#64) y σc st) ⟨c.m0, Host.addrOf k⟩ := by
   refine (toHead he hk hS hp).bind fun st1 ⟨_, h1⟩ => ?_
@@ -44,9 +44,9 @@ theorem fits {Sd : Nat} (hSd : O.fsz + Sd + drainFrame ≤ c.S) : Fits fn c Sd :
 /-- **The fill's run**: a stop or the return with `FillPost`. -/
 theorem run (hw : c.cold = none) {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
     {Sr Sd : Nat}
-    (hSr : Sr + O.fsz ≤ c.S) (hSd : O.fsz + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr
+    (hSr : Sr + O.fsz ≤ c.S) (hSd : O.fsz + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec c.rt Sr) (htls : TlsGetAddrSpec c.rt Sr
     c.tb)
-    (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
+    (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimAt c.rt Sd .deref Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
@@ -60,8 +60,8 @@ end
 /-- **`DerefTable::fill`'s contract** at one stop (`FillClauseAt`): `Sr` bytes of stack for the C library's functions, `Sd` for a
 claim. -/
 theorem deref_spec_at {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k) (hSr : Sr + O.fsz ≤ S)
-    (hSd : O.fsz + Sd + drainFrame ≤ S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) {Stp : MachineState → Prop} (hD : FillClaimAt rt Sd .deref Stp)
+    (hSd : O.fsz + Sd + drainFrame ≤ S) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) {Stp : MachineState → Prop} (hD : FillClaimAt rt Sd .deref Stp)
     (hdr : DrainSpecMachine rt Sd cell off) :
     FillClauseAt rt S cell tb off derefVtable.fill .deref Stp := by
   intro σ T pool wp sc a hoff hst hso m he
@@ -74,8 +74,8 @@ theorem deref_spec_at {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off 
 
 /-- **`DerefTable::fill`'s contract** (`FillClauseS`), from the contract at one stop. -/
 theorem deref_spec {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k) (hSr : Sr + O.fsz ≤ S)
-    (hSd : O.fsz + Sd + drainFrame ≤ S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .deref)
+    (hSd : O.fsz + Sd + drainFrame ≤ S) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) (hD : FillClaimS rt Sd .deref)
     (hdr : DrainSpecMachine rt Sd cell off) :
     FillClauseS rt S cell tb off derefVtable.fill .deref := by
   intro σ T pool wp sc a Stp hoff hst m he
@@ -87,7 +87,7 @@ theorem deref_spec {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : N
 theorem deref_fill {kt kc : Nat} {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k)
     (hpT : Placed ProverX64V3Clmul.Witness.Closure0Closure23.code kt) (hpC : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kc)
     (hSr : Sr + O.fsz ≤ S) (hSd : O.fsz + Sd + drainFrame ≤ S) (hSm : FillTramp.Deref.O.fsz + 56 + rt.budget + 16 ≤ Sd)
-    (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt.budget)
+    (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt rt.budget)
     (hdr : DrainSpecMachine rt Sd cell off) : FillClauseS rt S cell tb off derefVtable.fill .deref :=
   deref_spec hp hSr hSd hmc htls hplt (by omega) hmem (fun _ _ _ _ _ _ _ hst => FillTramp.Deref.deref_claim hst hpT hpC
       le_rfl hSm) hdr

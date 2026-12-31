@@ -203,7 +203,7 @@ theorem hashManyPre_at (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first
     (hrdi : reg d1 .rdi = x) (hrsi : (reg d1 .rsi).toNat = 32 * m) (hrdx : (reg d1 .rdx).toNat = 64)
     (hrcx : reg d1 .rcx = (Kraken.label! zeroStateTable.1).toBitVec) (hr8 : reg d1 .r8 = y)
     (hr9 : (reg d1 .r9).toNat = 32 * (m / 2)) :
-    HashManyPre Sh d1 := by
+    HashManyPre rt Sh d1 := by
   have hrt := apre_rt h
   have hS : fsz ≤ S := by omega
   have hBT : ∀ t ∈ hashManyTables, t ∈ absorbTables := fun t ht => by
@@ -348,7 +348,7 @@ theorem cK_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hS : fsz ≤ S) {Sh : Nat} (hSh : hashManyStack Sh + fsz ≤ S) {Rd Wr : BitVec 64 → Prop}
     (hspec : SpecR tr (Kraken.label! hashManySym)
-      (fun m => HashManyPre Sh m ∧ (∀ q, hashManyRd Sh m q → Rd q) ∧ ∀ q, hashManyWr Sh m q → Wr q)
+      (fun m => HashManyPre rt Sh m ∧ (∀ q, hashManyRd Sh m q → Rd q) ∧ ∀ q, hashManyWr Sh m q → Wr q)
       (HashManyPost Sh))
     (hacc : ∀ m, ManyArgs m0 m → (∀ q, hashManyRd Sh m q → Rd q) ∧ ∀ q, hashManyWr Sh m q → Wr q) {kc t : Nat}
     {g : Nat → BitVec 64} {s0 : MachineState}
@@ -407,7 +407,7 @@ theorem cK_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
     rw [show reg s1.data .r9 = _ from hm.regs .r9 _ wI_call_regs.2.2.2.2.2.1]
     show (BinOp.apply .shl .W64 (BinOp.apply .shr .W64 (g 42) (BitVec.ofNat 64 1)) (BitVec.ofNat 64 5)).toNat = _
     rw [shl5_toNat _ (by rw [hhalf]; omega), hhalf]
-  have hPc : HashManyPre Sh s1.data :=
+  have hPc : HashManyPre rt Sh s1.data :=
     hashManyPre_at h hSh ((df_leaf hm).trans hdf) hk0 hrsp hmine (x := g 38) (y := g 39) hbufs hme hm2 hm256 hrdi hrsi
         hrdx
       hrcx hr8 hr9
@@ -486,7 +486,7 @@ theorem cK_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlift
 
 /-- `cK_stepR` in the plain step, from the callee's plain contract. -/
 theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
-    (hS : fsz ≤ S) {Sh : Nat} (hSh : hashManyStack Sh + fsz ≤ S) (hspec : HashManySpec Sh) {kc t : Nat}
+    (hS : fsz ≤ S) {Sh : Nat} (hSh : hashManyStack Sh + fsz ≤ S) (hspec : HashManySpec rt Sh) {kc t : Nat}
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
       (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0

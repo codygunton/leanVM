@@ -722,7 +722,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
 /-- **The keys' `memcpy`** (`ls3`): the leaf's keys past the middle into the new leaf, on to `ls4`. -/
-theorem ls3_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : Sr + 368 ≤ S)
+theorem ls3_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls3 (PLs3 rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',
@@ -874,7 +874,7 @@ theorem ls3_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
   exact ⟨hmk, g68, g69, g70, g71, g72⟩
 
 /-- **The values' `memcpy`** (`ls4`): the leaf's values past the middle into the new leaf, on to `ls5`. -/
-theorem ls4_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : Sr + 368 ≤ S)
+theorem ls4_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls4 (PLs4 rt σ0 m0 f g tf tg false) g' st
         (rtRel σ0.own)) :

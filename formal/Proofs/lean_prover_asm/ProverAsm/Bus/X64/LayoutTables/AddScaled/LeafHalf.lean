@@ -436,7 +436,7 @@ theorem ls5_mem (hS : 368 ≤ S) (hC : Ctx rt 368 S (xs0 m0 tf) σ0 m0) {P : (Na
 
 /-- **After the copies** (`ls5`): the leaf's length the middle, the middle's value read; the key's half
 chosen. At its end the key's slot (`ls8`), else its keys from the index on move a slot on (`ls6`). -/
-theorem ls5_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : Sr + 368 ≤ S)
+theorem ls5_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls5 (PLs4 rt σ0 m0 f g tf tg true) g' st
         (rtRel σ0.own)) :
@@ -916,7 +916,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
   {m0 : MachineData} {g' : Nat → BitVec 64} {st : MachineState}
 
 /-- **The half's keys moved** (`ls6`): its values' `memmove`, on to `ls7`. -/
-theorem ls6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : Sr + 368 ≤ S)
+theorem ls6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls6 (PLs6 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' => ∃ g'',

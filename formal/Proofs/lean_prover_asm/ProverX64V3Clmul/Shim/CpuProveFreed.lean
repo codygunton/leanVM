@@ -428,7 +428,7 @@ theorem cpu_prove_freed_from [Host] {Trace Block : Type} {k : Nat} (hp : Placed 
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
     (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) {K : DataMem → Prop} (hK : FromRuntime σ0 m0 K)
     {Stp : MachineState → Prop} (hex : ExecuteWithFrom K S Stp σ0 m0 PR C XR rt Sc x)
-    (hpe : ProveExecutionFrom K Stp σ0 m0 PR C XR rt Sc x program bl ρ) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc)
+    (hpe : ProveExecutionFrom K Stp σ0 m0 PR C XR rt Sc x program bl ρ) (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc)
     (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       CpuProvePostM C rt S σ0 x program ρ m0 st.data) ∨ Stp st) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
@@ -459,7 +459,7 @@ frees, `memcpy`'s and `free`'s, the callees' stack `Sc` with `Sc + 1024 ≤ S`. 
 theorem cpu_prove_freed_spec [Host] {Trace Block : Type} {k : Nat} (hp : Placed code k)
     {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {XR : ExecRepr Trace Block}
     {rt : Runtime} {S Sc : Nat} {x : Input} (hex : ExecuteWithSpec PR C XR rt Sc x)
-    (hpe : ProveExecutionFreedSpec PR C XR rt Sc x) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc)
+    (hpe : ProveExecutionFreedSpec PR C XR rt Sc x) (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc)
     (hS : Sc + 1024 ≤ S) : CpuProveSpec PR C rt S x := by
   intro σ0 program bl ρ _ m0 hpre
   exact cpu_prove_freed_from hp hpre (K := fun _ ↦ True) (fun _ _ _ h ↦ h)

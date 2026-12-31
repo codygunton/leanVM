@@ -40,7 +40,7 @@ theorem publish_fault_mid [ProverAsm.Model.End.Repr.CallShape] [Host] {tp : Bool
     (hsh : SharedCall ProverAsm.Model.End.Repr.callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hT : tp = true → ∃ T, TopologyAt T m0.dmem)
     -- A representation of the witness that the calls of `execute_once` get.
     {PR : ProgramRepr} (hpre0 : CpuProvePreGot PR rt S σ0 x program bl x.rho m0) (hin0 : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0)
-    (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun c ↦ (∃ w, ProverX64V3Clmul.Shim.CpuProve.AtWith k m0 w ∧ ProverX64V3Clmul.Shim.ExecuteWith.AtFirstOnce k' w.data c) ∧
       ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (PR.only (· = program)) rt So σ0 H0 x program bl true c.data ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 →
@@ -113,7 +113,7 @@ theorem publish_fault_at23 [ProverAsm.Model.End.Repr.CallShape] [Host] {tp : Boo
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {k k' : Nat} {e : ExecError} {Stp : MachineState → Prop} {Vr : ExecVocab} {Q : DataMem → Prop}
     (hQ : (publishVocab tb off σ0 m0 m0.dmem).Keeps Q) (hV : ∀ {σ d H}, (publishVocab tb off σ0 m0 m0.dmem).Sh.At σ d H → Q d → Vr.Sh.At σ d H) (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k)
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl x.rho σ0 H0 m0)
-    (hsh : SharedCall ProverAsm.Model.End.Repr.callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hT : tp = true → ∃ T, TopologyAt T m0.dmem) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S)
+    (hsh : SharedCall ProverAsm.Model.End.Repr.callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hT : tp = true → ∃ T, TopologyAt T m0.dmem) (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S)
     (hone : ExecuteOnceFact Stp ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) Q (ProverAsm.Model.End.Repr.callRepr.only (· = program)) (faultRun e) (faultRepr Block) rt So x (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0) :
     Eventually (step1 Host.exe) (fun p ↦ FaultAt23 Block k Vr rt S σ0 H0 x program e m0 p ∨ Stp p) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   refine (publish_fault_mid (tp := tp) (Block := Block) (e := e) hQ hV hp hpw h hsh hT h.pre h.inputs hmc hfree hSo hS).bind fun c ⟨⟨_, _, c1⟩, c2, hgo⟩ ↦ ?_

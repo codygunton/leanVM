@@ -46,7 +46,7 @@ structure Deps [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (s : Stk) : Prop
   /-- Proof: `reserve_spec` (`Read/Reserve.lean`). -/
   res : ReserveStdSpec rt s.res ∧ 496 + s.res ≤ S
   /-- The C library's. -/
-  mem : MemcpySpec s.mem ∧ 496 + s.mem ≤ S
+  mem : MemcpySpec rt s.mem ∧ 496 + s.mem ≤ S
   /-- Proof: `Topology/Stat`. -/
   opn : OpenCSpec rt s.opn tb ∧ 496 + s.opn ≤ S
   /-- Proof: `Topology/Stat`. -/

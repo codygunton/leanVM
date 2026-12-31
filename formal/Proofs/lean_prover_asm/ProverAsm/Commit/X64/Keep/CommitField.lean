@@ -73,9 +73,9 @@ def commitRoom (m : MachineData) : Nat :=
 /-- **The callees up to the first window**, from the placed code: `new`, `standard` and the window's `malloc` take
 `commitRoom` bytes of the room (`Rooms`), and `a` bytes are left. -/
 theorem keepCallees_placed (hP : CodePlaced commitCode) {R : Nat → Runtime} {F : Prop} (hR : Rooms R F S0)
-    (hb : rt.budget ≤ S0) (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hfree : ∀ a, FreeSpec (R a) S0) {S : Nat}
+    (hb : rt.budget ≤ S0) (a : Nat) (hmc : MemcpySpec (R a) S0) (hms : MemsetSpec (R a) S0) (hfree : ∀ a, FreeSpec (R a) S0) {S : Nat}
     (hS : commitStack S0 ≤ S) {σ0 : RtState} {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K}
-    {m : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m) (a : Nat) :
+    {m : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m) :
     KeepCallees (R (commitRoom m + a)) (R a) F S 4 m := by
   have hC := CommitCode.of_placed hP
   obtain ⟨-, -, -, he⟩ := commit_fits hb (Nat.le_refl _) hS
@@ -95,8 +95,8 @@ theorem keepCallees_placed (hP : CodePlaced commitCode) {R : Nat → Runtime} {F
     ⟨he.new, Merkle.new_specAt hpN (hpN.label (j := 0) rfl) le_rfl hR
       (ProverAsm.Keccak.X64.Scalar.keccakF_correct hpK) _⟩,
     ⟨by omega, Standard.standard_specAt hpS le_rfl (Nat.le_max_right _ _) hR.weak
-      (fun n a hn => (hR.malloc n a hn).up hi) (hmc.up hi) (hms.up hi)
-      (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) _ ((hfree _).up (by omega)) _⟩,
+      (fun n a hn => (hR.malloc n a hn).up hi) _ (hmc.up hi) (hms.up hi)
+      (ProverX64V3Clmul.Field.Inv.inv_spec hpI hpG) ((hfree _).up (by omega)) _⟩,
     hr1, fun b _ => (hR.malloc _ a (winWords_pos h b)).of_weak
       (hR.weak (by unfold blockRoom; have := hwin b; omega))⟩
 
@@ -113,7 +113,7 @@ library. `drain` and the pool's initializers are not among them. -/
 theorem commit_to_transformAt (hP : CodePlaced commitCode) {k : Nat}
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {R : Nat → Runtime} {F : Prop}
       {a : Nat}
-    (hR : Rooms R F S0) (hw : Weaker (R a) rt) (hb : rt.budget ≤ S0) (hmc : MemcpySpec S0) (hms : MemsetSpec S0)
+    (hR : Rooms R F S0) (hw : Weaker (R a) rt) (hb : rt.budget ≤ S0) (hmc : MemcpySpec rt S0) (hms : MemsetSpec rt S0)
     (hcal : CallocSpec rt S0) (hfree : ∀ a, FreeSpec (R a) S0) {S : Nat} (hS : commitStack S0 ≤ S) {σ0 : RtState}
     {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m : MachineData}
     (h : CommitPre (R (commitRoom m + a)) S σ0 T pool wp cell sc proveCommitLoc msg m)
@@ -125,7 +125,7 @@ theorem commit_to_transformAt (hP : CodePlaced commitCode) {k : Nat}
       ⟨m, Host.addrOf (k + 3267)⟩ := by
   obtain ⟨hs, -, -, he⟩ := commit_fits hb (Nat.le_refl _) hS
   have hr1 := he.runtime
-  have hc := keepCallees_placed hP hR hb hmc hms hfree hS (h.weak ((hR.weak (Nat.le_add_left _ _)).trans hw)) a
+  have hc := keepCallees_placed hP hR hb a (MemcpySpec.weak hw hmc) (MemsetSpec.weak hw hms) hfree hS (h.weak ((hR.weak (Nat.le_add_left _ _)).trans hw))
   exact transform_premises_at_commit hp hw hc he.transform (by decide) (by decide) h ho
     (keepOpen_image (hP.mono (List.subset_append_left _ _)) hcal hms hmc hb hs.absorb ((h.weak hc.weaker).weak hw)
       (by omega) hI)
@@ -134,7 +134,7 @@ theorem commit_to_transformAt (hP : CodePlaced commitCode) {k : Nat}
 (`commit_to_transformAt`): `transform`'s entry with `TransformCall`, or a stop. -/
 theorem commit_to_transform (hP : CodePlaced commitCode) {k : Nat}
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) (hb : rt.budget ≤ S0)
-    (hmc : MemcpySpec S0) (hms : MemsetSpec S0) (hmal : MallocSpec rt S0) (hcal : CallocSpec rt S0)
+    (hmc : MemcpySpec rt S0) (hms : MemsetSpec rt S0) (hmal : MallocSpec rt S0) (hcal : CallocSpec rt S0)
     (hfree : FreeSpec rt S0) {S : Nat} (hS : commitStack S0 ≤ S) {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
     {sc : Scratches} {msg : List K} {m : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m)
     (ho : KeepTls S σ0 T pool wp cell sc msg m) (hI : ImageSource S σ0 T cell sc m) :

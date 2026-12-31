@@ -286,8 +286,8 @@ the output, `⌊|cur| / 4⌋` slots, mapped; both off the stack and apart; the c
 holding `memcpy`'s address, apart from the stack and both slices (`GotAt`); the level's bytes below `2 ^ 63`, as
 Rust bounds a slice by `isize::MAX` bytes (the code's tail starts at `|cur| / 4` masked to 57 bits); the direction
 flag clear. -/
-def ProductsIntoPre [Kraken.Labels] (S : Nat) (cur : List E) (m : MachineData) : Prop :=
-  m.df = false ∧ StackOk m S ∧ RodataPre S productsIntoRodata
+def ProductsIntoPre [Kraken.Labels] (rt : Runtime) (S : Nat) (cur : List E) (m : MachineData) : Prop :=
+  DataRule rt (fun p ↦ scratchRet m S p ∨ InRange (reg m .rdx) (24 * (cur.length / 4)) p) m ∧ StackOk m S ∧ RodataPre S productsIntoRodata
     [(reg m .rdi, 24 * cur.length), (reg m .rdx, 24 * (cur.length / 4))] m ∧
     (reg m .rsi).toNat = cur.length ∧ EsAt m.dmem (reg m .rdi) cur ∧
     (reg m .rcx).toNat = cur.length / 4 ∧ Mapped m.dmem (reg m .rdx) (24 * (cur.length / 4)) ∧
@@ -306,8 +306,8 @@ def ProductsIntoPost (S : Nat) (cur : List E) (m m' : MachineData) : Prop :=
     Saved m m'
 
 /-- **`products_into`'s contract.** -/
-def ProductsIntoSpec [Host] (S : Nat) : Prop :=
-  ∀ cur, SpecOrStop (Kraken.label! productsIntoLabel) (ProductsIntoPre S cur) (ProductsIntoPost S cur)
+def ProductsIntoSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
+  ∀ cur, SpecOrStop (Kraken.label! productsIntoLabel) (ProductsIntoPre rt S cur) (ProductsIntoPost S cur)
 
 /-! ## `table_sumcheck::prove` -/
 
@@ -410,7 +410,7 @@ structure Theorems (placed : ∀ [Host], Prop) (F : Frames) : Prop where
   table : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff →
     TableSpec rt F.table cell tb F.scratchOff
   /-- `products_into` forms the products of a level's four-tuples. -/
-  productsInto : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → ProductsIntoSpec F.productsInto
+  productsInto : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → ProductsIntoSpec rt F.productsInto
 
 end
 

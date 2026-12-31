@@ -129,7 +129,7 @@ accesses. -/
 theorem leafHash_specR {rt' : Runtime} {Rd Wr : BitVec 64 → Prop} {Sl : Nat} (h : LeafHash.LeafHashSpecIn Sl)
     (hb : rt'.budget ≤ Sl) :
     SpecR (step0In Host.exe rt' Rd Wr) (Kraken.label! leafHashSym)
-      (fun m ↦ LeafHashPre Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → Rd q) ∧ ∀ q, LeafHash.leafHashWr Sl m q → Wr q)
+      (fun m ↦ LeafHashPre rt Sl m ∧ (∀ q, LeafHash.leafHashRd Sl m q → Rd q) ∧ ∀ q, LeafHash.leafHashWr Sl m q → Wr q)
       (LeafHashPost Sl) :=
   fun m ⟨hpre, hRd, hWr⟩ ↦
     Eventually.of_imp (fun _ _ h ↦ ProverAsm.Keccak.X64.step0In_mono hRd hWr h) (h rt' hb m hpre)
@@ -348,7 +348,7 @@ theorem into_to_xaddN {Nd : BitVec 64 → Prop} {kq : Nat}
     · exact .inr (.inr (.inr (.inr (.inr (.inl hq)))))
     · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr hq)))))))
   have hW' : ∀ q, Complete.nodeWr c Nd q → Wr q := fun q hq ↦ hWr q (hW q hq)
-  have hHMN : Complete.HashManyN c Nd (step0In Host.exe rt' Rd Wr) :=
+  have hHMN : Complete.HashManyN rt c Nd (step0In Host.exe rt' Rd Wr) :=
     HashManySpecIn.toN hR hW' hb (show HashManySpecIn c.S0 from hHM)
   -- the nodes of the one climb
   obtain ⟨-, hin, hn0⟩ := hp.level_le

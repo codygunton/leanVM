@@ -427,7 +427,7 @@ variable [Host] {k : Nat} {rt : Runtime} {C : SCtx}
 
 /-- **Output `j`'s lanes copied** (`L733`, `4576`, to `L734`, `4584`): `memcpy` appends them to
 `steps`' bytes. -/
-theorem mid_copy (hp : Placed code k) (h : SFix rt C) (hcpy : MemcpySpec C.Sm) {j : Nat} (hj : j < C.L)
+theorem mid_copy (hp : Placed code k) (h : SFix rt C) (hcpy : MemcpySpec rt C.Sm) {j : Nat} (hj : j < C.L)
     (hn0 : 0 < C.nl j) {st : MachineState} (hm : StepsMid k 4576 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) st) :
     Eventually (step1 Host.exe) (StepsMid k 4584 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl (j + 1))) st := by
   obtain ⟨hpc, hrsp, hr15, hdf, hr14, hr12, hrbx, σ, hh, hr13, hcap, hs, hal⟩ := hm
@@ -1002,7 +1002,7 @@ variable [Host] {k : Nat} {rt : Runtime} {C : SCtx}
 /-- **Output `j`'s step** (`L735`, `4591`): its lanes appended, growing `steps` when short, to the
 next output or past the last; or a stop. -/
 theorem steps_one {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (h : SFix rt C)
-    (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec C.Sm) {j : Nat}
+    (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec rt C.Sm) {j : Nat}
     (hj : j < C.L) {st : MachineState} (hat : StepsAt k rt C j st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (j + 1 = C.L ∧ StepsDone k rt C st') ∨
       (j + 1 < C.L ∧ StepsAt k rt C (j + 1) st')) st := by
@@ -1125,7 +1125,7 @@ theorem steps_one {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → P
 
 /-- **The steps loop** (`L735` to `L739`): from output `j`, every output's lanes appended, or a stop. -/
 theorem steps_loop {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (h : SFix rt C)
-    (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec C.Sm) :
+    (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec rt C.Sm) :
     ∀ n j (st : MachineState), j + n = C.L → 0 < n → StepsAt k rt C j st →
       Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ StepsDone k rt C st') st
   | 0, _, _, _, h0, _ => absurd h0 (Nat.lt_irrefl 0)

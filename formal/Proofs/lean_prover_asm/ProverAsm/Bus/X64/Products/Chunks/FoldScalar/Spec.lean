@@ -139,7 +139,7 @@ theorem claim_run (hp : Placed code k) (hfw : FoldWindowSpec S')
 at `kw` (`foldWindowSpec`, on a stack of `S'` bytes, `memcpy`'s contract on `Sm`, `Sm + 448 ≤ S'`),
 `32` below the trampoline's own `S`. -/
 theorem foldScalarJob_spec {kw Sm : Nat} (hp : Placed code k)
-    (hpw : Placed ProverX64V3Clmul.Bus.FoldScalarClosure2.code kw) (hcpy : MemcpySpec Sm)
+    (hpw : Placed ProverX64V3Clmul.Bus.FoldScalarClosure2.code kw) (hcpy : MemcpySpec rt Sm)
     (hSm : Sm + 448 ≤ S') (hS : S' + 32 ≤ S)
     (rt : Runtime) (dtp : Nat) (cell : BitVec 64) : FoldScalarJobSpec rt S dtp cell := by
   have hfw : FoldWindowSpec S' := ProverAsm.Bus.X64.FoldWindow.foldWindowSpec hpw hcpy hSm
