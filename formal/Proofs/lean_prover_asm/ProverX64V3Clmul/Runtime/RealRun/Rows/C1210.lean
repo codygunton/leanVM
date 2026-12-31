@@ -40,8 +40,7 @@ def c1210 : Row where
   id := "C12.10"
   thm := "Deployment.C12.Target.readyDispatchSelection (eoD)"
   stops := [{ id := "eo_head", sym := some executeOnceSym, directive := some 244 }]
-  premises := [
-    placedP "Placed ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code,
+  premises := placedAt "Placed ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code executeOnceSym "eo_head" ++ [
     model "Sd + drainFrame + 8 ≤ c.S, Sw + 8 ≤ c.S" "the stacks of the model: chosen",
     contract "FutexWakeSpec Sw",
     ⟨"AtHeadK.df", ["eo_head"], fun c ↦ c.at "eo_head" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
@@ -59,9 +58,8 @@ def c1213 : Row where
     { id := "eo_head", sym := some executeOnceSym, directive := some 244 },
     { id := "eo_drain", sym := some drainSym, directive := some 0, after := some "eo_head", sameThread := true },
     { id := "eo_back", sym := some executeOnceSym, directive := some 300, after := some "eo_head", sameThread := true }]
-  premises := [
+  premises := placedAt "Placed ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code executeOnceSym "eo_head" ++ [
     needs "¬ DispatchStatics c.X.cell c.X.it" "dtpoff labels and the statics' labels of the host",
-    placedP "Placed ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code,
     model "K.back < D.un < K.done, 2 ≤ n, S + drainFrame + 8 ≤ c.S" "the site's constants and the model's stacks; n = RBX at head",
     needs "FrameOk K c, ctx.Ok, (unEnv K c p m).WFRo" "the frame's words at drain (wordAtB), Stop.reg",
     needs "c.X.it = tbs 0 + dtpoff(IN_TASK), c.X.cell = tbs 0 + dtpoff(WORKER_ID)" "dtpoff labels of the host, fs_base",

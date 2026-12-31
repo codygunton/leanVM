@@ -98,7 +98,7 @@ private theorem stop_on {i : Nat} (h : AllocAbort (r i) ∨ PoolUninit b.m0.dmem
 /-- **From a call of `execute_once` with segments, in one given execution of Prove.** -/
 theorem stages_of_own [CallShape] (hf : eventsFit x.adv = true) (hN : PoolUninit b.m0.dmem → SetupsEnd (OrOff (ColdEnd b Et) r) (OrOff (ColdEnd b Ep) r) b.rt tb off) (hl : ListPlaced) (hm : MorePlaced)
     (hpl : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (L : BuildRunLink)
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (hv : ValidInput x) (hex : Exec.execute x.prog x.input x.adv = .ok ex) {program : ProverAsm.Model.Shim.Program} {bl0 bl : List HeapBlock}
     {σ0 : RtState} {m0 m : MachineData} (A : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl true m)

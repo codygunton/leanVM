@@ -52,7 +52,7 @@ theorem entry_on_start {G : Nat → Prop} (hp : Placed ProverX64V3Clmul.Prove.Le
   exact this.imp fun _ h ↦ h.2
 
 /-- **`start`'s contract on the execution `t'`, from the contracts of the single calls that ask for random bytes**: they may refuse, ask for the same call again for ever, or have no return. `hmask`: the bytes of the path's constant at Prove's entry. -/
-theorem startOnTrace_calls {So : Nat} {V : Hrk.Seen} {eno : BitVec 64} (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (ht : Trace t') (hL : HrkCallsOn t' b.rt b.rt.budget eno V)
+theorem startOnTrace_calls {So : Nat} {V : Hrk.Seen} {eno : BitVec 64} (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (ht : Trace t') (hL : HrkCallsOn t' b.rt b.rt.budget eno V)
     (himg : CallImage proveImageAll b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (hmask : PathMaskAt b.m0.dmem) :
     StartOnTrace t' (fun k ↦ StartRefusedAt b V eno t' k ∨ StartEndlessAt b eno t' k ∨ StartBlockedAt b t' k) shimRepr b tb x R :=
   fun _ hR hA m hat hpre K ↦ .done _ (start_of_leaf hl B hT0 himg hmask ht (fun k _ h ↦ hA k h) hat (fun a _ hs ↦ leafLater_on (randomPlaced_of_list hl) hL ht

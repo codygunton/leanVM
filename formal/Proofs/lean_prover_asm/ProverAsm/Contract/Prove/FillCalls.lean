@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # The build's run from 118 to the call of each table's fill (x86-64)
 
-- `ColdLibs.fillSpecs`: the contracts that the calls take, from the library and the placed code;
+- `ColdLibsDf.fillSpecs`: the contracts that the calls take, from the library and the placed code;
 - `WarmStart.fillCalls`: from a start with a pool, or with one thread, the run reaches the call of each table's fill (`WarmCall`), or a failed allocation;
 - `coldCx_fillCalls`: from a start with no pool, the run reaches the call of each table's fill, with no pool (`ColdCall`) or with the one that the run
   set up (`WarmCall`), or a stop of this run.
@@ -37,7 +37,7 @@ variable {rt : Runtime} {S Sr Sd S2 Sm Si : Nat} {σ : RtState} {tb : BitVec 64}
   {cd kt kj ka kr kf kb kl kn kR kL kc km : Nat}
 
 /-- **The contracts of the methods of the tables**, from the library and the placed code. -/
-theorem ColdLibs.fillSpecs (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCode) :
+theorem ColdLibsDf.fillSpecs (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCode) :
     NCommittedSpec ∧ PaddingKeptSpec rt (Sr + 512) ∧ FillsSpecS rt (S - 8) (tb + addrOf workerIdDtpoffLabel) tb off := by
   have h1 := C.fillB
   have h2 := C.fillS
@@ -52,9 +52,14 @@ theorem ColdLibs.fillSpecs (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hfc : S4.F
     fills_spec pS pD pJ pK pA tS tD tJ tA pC pI pF (Sr := Sr) (Sd := Sd) (by omega) (by omega) b1 b2 b3
       b4 C.memcpy C.tls C.plt C.mem C.drain (keccak_claim tK pC pP b5 b6 b7)⟩
 
+/-- **The contracts of the methods of the tables**, from the library and the placed code: `ColdLibsDf.fillSpecs`. -/
+theorem ColdLibs.fillSpecs (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCode) :
+    NCommittedSpec ∧ PaddingKeptSpec rt (Sr + 512) ∧ FillsSpecS rt (S - 8) (tb + addrOf workerIdDtpoffLabel) tb off :=
+  C.toDf.fillSpecs hfc
+
 /-- **From a start with a pool the run reaches the call of each table's fill**, or a failed allocation. -/
 theorem WarmStart.fillCalls (F : WarmStart rt S σ tb off prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
-    (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
+    (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn) (ht : t < 6) :
     Eventually (step1 Host.exe) (fun s ↦ WarmCall FailStop rt (S - 8) (tb + addrOf workerIdDtpoffLabel) tb off (cd + 2113) a t s ∨ FailStop s)
       ⟨m, Host.addrOf (cd + 118)⟩ := by
@@ -183,7 +188,7 @@ theorem coldCx_fillCalls (F : WarmStartAt (some n) rt S σ tb off prog img steps
     (hspan : a.run.span < 2 ^ 60) (hl : ImageLink proveImage tb) (hreads : RegionsApart (imageList tb)
         (buildReads proveBuildLoc m))
     (hi : ImageOffFrame S tb m) (hc : ColdAt proveImage rt σ tb off line m) (hn : n < 2 ^ 64)
-    (hd : σ.tls 0 = tb) (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
+    (hd : σ.tls 0 = tb) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn) (ht : t < 6) :
     Eventually (step1 Host.exe) (Cx.CallAt { coldCx rt S Si off n cd σ tb pool wp line prog img steps a m with
       Stp := ColdEndStop (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ } (S - 8) t) ⟨m, Host.addrOf (cd + 118)⟩ := by

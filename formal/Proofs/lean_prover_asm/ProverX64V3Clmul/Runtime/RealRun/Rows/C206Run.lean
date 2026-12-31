@@ -48,11 +48,14 @@ def c206Run : Row where
     { id := "pe_build", sym := some proveExecutionSym, directive := some 118 },
     { id := "pe_cut", sym := some proveExecutionSym, directive := some 1856, after := some "pe_build", sameThread := true },
     { id := "pe_job", sym := some runClosureSym, directive := some 0, after := some "pe_cut" }]
-  premises := [
-    placedP "Placed Prove.CpuProveExecution.code k" ProverX64V3Clmul.Prove.CpuProveExecution.code,
-    placedP "Placed KeccakGkr.RunClosure1Closure0.code kR" ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code,
-    placedP "Placed KeccakGkr.Closure1Closure1.code kL" ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code,
-    placedP "Placed Keccak.WitnessXor.code kLin" ProverX64V3Clmul.Keccak.WitnessXor.code,
+  premises :=
+    placedAt "Placed Prove.CpuProveExecution.code k" ProverX64V3Clmul.Prove.CpuProveExecution.code proveExecutionSym "pe_build" ++
+    placedAt "Placed KeccakGkr.RunClosure1Closure0.code kR" ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code runClosureSym "pe_build" ++
+    placedAt "Placed KeccakGkr.Closure1Closure1.code kL" ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code
+      "_RNCINvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness5blockNCNCNvB4_3runs_0s_0Es_0B6_" "pe_build" ++
+    placedAt "Placed Keccak.WitnessXor.code kLin" ProverX64V3Clmul.Keccak.WitnessXor.code
+      "_RINvNtCs98BHyqgxN8V_20keccak256_x86v3clmul9positions6linearAyj8_NvNtCsgcXrHLfkoV6_21keccak_gkr_x86v3clmul7witness3xorEB14_"
+      "pe_build" ++ [
     needs "BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0 (at build)"
       "buildPreB: the build's arguments (wordAtB), POOL/TOPOLOGY words, the tables' labels; σ0 from stop.live",
     model "rt.budget ≤ S'', S'' + 2728 ≤ Sd, Sd + 768 ≤ S, linearStack ≤ S'' + 1328" "the model's stacks: chosen",

@@ -126,7 +126,7 @@ theorem ExecPremises.aligned (P : ExecPremises k ks ke km Sw σ x program bl tb 
 /-- `segments::run`'s contract at `execute_once`'s calls. -/
 theorem ExecPremises.segRun (P : ExecPremises k ks ke km Sw σ x program bl tb off S0 H m m1 y es) :
     SegRunAtOnce AtStop ((wrt 1312).withBudget 1312) tb off S0 8000 x program σ H m :=
-  segRun_closed P.seg P.segCode P.extra P.loaded P.made P.valid P.runtime P.df (Nat.le_refl _) P.worker (by decide) (fun st h ↦ joinStop_ok.1 st h)
+  segRun_closed P.seg P.segCode P.extra P.loaded P.made P.valid P.runtime (ProverX64V3Clmul.DispKit.LibDf.of_contracts P.df P.runtime) (Nat.le_refl _) P.worker (by decide) (fun st h ↦ joinStop_ok.1 st h)
     fun _ ↦ ProverX64V3Clmul.DispKit.setupStops_cold cold_atStop
 
 end
@@ -139,7 +139,7 @@ theorem p06_seg_joint : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x :
       ProverX64V3Clmul.DispKit.SetupStops AtStop (wrt 1312) tb off ∧ SegRunAtOnce AtStop (wrt 1312) tb off S0 8000 x program σ H m := by
   obtain ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P⟩ := exec_premises
   have hl : SegRun.Top.OnceLibs (wrt 1312) 8000 (tb + addrOf workerIdDtpoffLabel) off (7440 + SegRun.workerFrame) 7440 σ m (fun _ _ _ _ ↦ True) :=
-    SegRun.Top.onceLibs_of_contracts P.runtime P.segCode P.extra P.df P.aligned (P.loaded.align (by decide +kernel)) P.loaded.tableAt (Nat.le_refl _) P.worker (by decide)
+    SegRun.Top.onceLibs_of_contracts P.runtime P.segCode P.extra (ProverX64V3Clmul.DispKit.LibDf.of_contracts P.df P.runtime) P.aligned (P.loaded.align (by decide +kernel)) P.loaded.tableAt (Nat.le_refl _) P.worker (by decide)
   have h2 : ProverX64V3Clmul.DispKit.SetupStops AtStop (wrt 1312) tb off := ProverX64V3Clmul.DispKit.setupStops_cold cold_atStop
   exact ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P, hl, h2,
     SegRun.Top.segRun_of_libs P.seg P.aligned (by decide) P.valid P.made (fun st h ↦ joinStop_ok.1 st h) h2 (by decide) P.runtime.1 hl⟩
@@ -192,7 +192,7 @@ theorem p08_in_joint : ∃ (_ : Host) (k ks ke km Sw : Nat) (σ : RtState) (x : 
   exact ⟨_, k, ks, ke, km, Sw, σ, x, program, bl, tb, off, S0, H, m, m1, y, es, P, P.segRun, hw,
     once_in (St := 1312) (Sp := 1312) (Sd := 7440 + SegRun.workerFrame) (Cs := ProverX64V3Clmul.Runtime.AllocAbort) P.once P.start P.loaded.image P.made P.valid P.serial
       (ProverX64V3Clmul.DispKit.setupStops_cold cold_atStop) (fun st h ↦ ProverX64V3Clmul.Shim.atStop_of_atAllocFailure h.1) (fun _ h ↦ h) SegRun.Top.Prep.allocAbort_ok
-      (by decide) (by decide) topo pool (by decide) (by decide) (P.runtime.withBudget.2.1 _ (by decide) P.worker) (ProverX64V3Clmul.Execute.loneLib_of_contracts P.runtime P.df) hbc P.code
+      (by decide) (by decide) topo pool (by decide) (by decide) (P.runtime.withBudget.2.1 _ (by decide) P.worker) (ProverX64V3Clmul.Execute.loneLib_of_contracts P.runtime (ProverX64V3Clmul.DispKit.LibDf.of_contracts P.df P.runtime).bcmp) hbc P.code
       (by decide) P.env P.loaded.key P.df hkr P.spread P.segRun hw⟩
 
 #guard_axioms exec_premises

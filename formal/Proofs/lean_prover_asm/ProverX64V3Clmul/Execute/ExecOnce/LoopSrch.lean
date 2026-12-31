@@ -23,7 +23,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl0 : List Region
   {h : StrHdr} {ss : List StrE} {ps : List Nat} {tm : String → Option Nat} {we : Nat → BitVec 64 × Nat} {i : Nat}
 
 /-- **625's step**: another length, past the entry; the same one, to `bcmp`'s return, its result zero for the name. -/
-theorem c625_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
+theorem c625_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpecDf c.S)
     (hS : StrA c bl0 M0 h ss ps tm) (H : NmH c bl0 M0 X o e p s) (hW : WitOk c M0 we) (hi : i < c.n)
     (hb : ∀ j < i, c.names[j]? ≠ some s) (h135 : g 135 = c.entryAt i) (h136 : g 136 = BitVec.ofNat 64 (48 * (c.n - i)))
     (hA : AtNew k c D c625 g0 g1 bl0 M0 e p s v h ss ps g st) :
@@ -89,7 +89,7 @@ theorem c625_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : B
       rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add]
       exact ProverX64V3Clmul.Hints.inRange_off0 (by omega)
     subst hqq
-    refine (bcmp_ret he hl hbcmp hdk (A := c625) (B := c632) (mA := [(135, 48)]) rfl rfl rfl rfl rfl rfl rfl
+    refine (bcmp_ret he hl hbcmp (A := c625) (B := c632) (mA := [(135, 48)]) rfl rfl rfl rfl rfl rfl rfl
       (z := 137) (q := 13) (by decide) (by decide) (by decide) k2 (fun g' d hg a ha ↦ ?_) (fun r b2 n2 h12 hr ↦ ?_)
       hS.heldM hA.at' hP r0 hm hpc hdi hsi hdx heq hqw hwp wb (H.ref _ hmem1).2.2).mono fun st2 ⟨g', hg, hiff, hA2⟩ ↦
         .inr (.inr ⟨g', (hg 135 (by decide)).trans h135, (hg 136 (by decide)).trans h136, hiff.trans ?_,
@@ -131,7 +131,7 @@ theorem c632_miss (hp : Placed code k) (he : Entry c) (hS : StrA c bl0 M0 h ss p
   · exact absurd (hz.symm.trans hc.2.1) (by decide)
 
 /-- **The search** from entry `i`. -/
-theorem srch_from (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
+theorem srch_from (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpecDf c.S)
     (hS : StrA c bl0 M0 h ss ps tm) (H : NmH c bl0 M0 X o e p s) (hW : WitOk c M0 we) :
     ∀ (r i : Nat) (g : Nat → BitVec 64) (st : MachineState), c.n ≤ i + r → i < c.n →
       (∀ j < i, c.names[j]? ≠ some s) → g 135 = c.entryAt i → g 136 = BitVec.ofNat 64 (48 * (c.n - i)) →
@@ -149,7 +149,7 @@ theorem srch_from (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : B
         Eventually (step1 Host.exe) (AtEnd k c D g0 g1 bl0 M0 e p s v h ss ps) st1 := fun st1 h1 ↦
       h1.elim (fun h1 ↦ .done _ (.inl h1)) fun ⟨hlt, hb', g', a1, a2, hA'⟩ ↦
         ih (i + 1) g' st1 (by omega) hlt hb' a1 a2 hA'
-    refine (c625_step hp he hl hbcmp hdk hS H hW hi hb h135 h136 hA).bind fun st1 h1 ↦ ?_
+    refine (c625_step hp he hl hbcmp hS H hW hi hb h135 h136 hA).bind fun st1 h1 ↦ ?_
     rcases h1 with h1 | h1 | ⟨g', a1, a2, hiff, hA'⟩
     · exact next st1 (.inl h1)
     · exact next st1 (.inr h1)
@@ -158,13 +158,13 @@ theorem srch_from (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : B
       · exact (c632_miss hp he hS hi hb hs a1 a2 (fun h0 ↦ hs (hiff.mp h0)) hA').bind next
 
 /-- **The search in the witness.** -/
-theorem srch (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpec c.S) (hdk : DfKept)
+theorem srch (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpecDf c.S)
     (hS : StrA c bl0 M0 h ss ps tm) (H : NmH c bl0 M0 X o e p s) (hW : WitOk c M0 we)
     (hA : AtSrch k c D g0 g1 bl0 M0 e p s v h ss ps st) :
     Eventually (step1 Host.exe) (AtEnd k c D g0 g1 bl0 M0 e p s v h ss ps) st := by
   rcases hA with h1 | ⟨i, hi, hb, g, h135, h136, hA⟩
   · exact .done _ (.inl h1)
-  · exact srch_from hp he hl hbcmp hdk hS H hW c.n i g st (by omega) hi hb h135 h136 hA
+  · exact srch_from hp he hl hbcmp hS H hW c.n i g st (by omega) hi hb h135 h136 hA
 
 #guard_axioms srch
 

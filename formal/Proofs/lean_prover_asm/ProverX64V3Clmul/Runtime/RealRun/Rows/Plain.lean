@@ -27,15 +27,14 @@ open NativeRustcX64 ProverAsm.Statement.Keccak
 def c205 : Row where
   id := "C2.05"
   thm := "Deployment.C2.Target.firstNonce_correct"
-  stops := [{ id := "entry", sym := some firstNonceSym, directive := some 0 }]
-  premises := [
-    placedP "Placed Keccak.LanesFirstNonce.code k" ProverX64V3Clmul.Keccak.LanesFirstNonce.code,
-    ⟨"FirstNoncePre: df = false", ["entry"], fun c ↦ c.at "entry" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
-    ⟨"FirstNoncePre: StackOk m firstNonceStack", ["entry"], fun c ↦ c.at "entry" fun s ↦
+  stops := [{ id := "fn_entry", sym := some firstNonceSym, directive := some 0 }]
+  premises := placedAt "Placed Keccak.LanesFirstNonce.code k" ProverX64V3Clmul.Keccak.LanesFirstNonce.code firstNonceSym "fn_entry" ++ [
+    ⟨"FirstNoncePre: df = false", ["fn_entry"], fun c ↦ c.at "fn_entry" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
+    ⟨"FirstNoncePre: StackOk m firstNonceStack", ["fn_entry"], fun c ↦ c.at "fn_entry" fun s ↦
       (verdictOf (stackB s firstNonceStack) s!"rsp = {(s.reg .rsp).toNat}", "")⟩,
     needs "FirstNoncePre: TablesAt m firstNonceStack firstNonceTables" "tablesAtB (Kinds.lean)",
     needs "FirstNoncePre: BufAt m firstNonceStack rdi 200" "bufAtB (Kinds.lean)",
-    ⟨"FirstNoncePre: rsi < 25", ["entry"], fun c ↦ c.at "entry" fun s ↦
+    ⟨"FirstNoncePre: rsi < 25", ["fn_entry"], fun c ↦ c.at "fn_entry" fun s ↦
       (verdictOf (decide ((s.reg .rsi).toNat < 25)) s!"rsi = {(s.reg .rsi).toNat}", "")⟩]
 
 /-- **C12.17:log10**, at one call site of `log10` (its caller and directive are the row's: `site`). -/

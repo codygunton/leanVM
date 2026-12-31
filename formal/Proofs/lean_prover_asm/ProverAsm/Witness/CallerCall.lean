@@ -637,7 +637,7 @@ theorem call_premises [End] {L : CallShape} {ws : List Nat} {bl : List HeapBlock
   obtain rfl : B = 1312 := hB
   have hX : InWindows := fun l hl ↦ windows2 l hl
   have hT : ThreadFacts (startOf Place.All.cellsAt) := ⟨fun l hl ↦ ⟨cells2 (warm_in2.1 l hl).1, (warm_in2.1 l hl).2⟩, warm_in2.2⟩
-  obtain ⟨k, hk⟩ := proveFns2 (ProverX64V3Clmul.Prove.CpuProve.entryLabel, _) (List.mem_of_getElem? (i := 0) rfl)
+  obtain ⟨k, hk⟩ := PlacedLists.proveFns_of (fun _ h ↦ placed2 h) (ProverX64V3Clmul.Prove.CpuProve.entryLabel, _) (List.mem_of_getElem? (i := 0) rfl)
   obtain ⟨cd, hcd⟩ := execution2
   obtain ⟨p1, p2⟩ := poolQ (ws := ws) hostFacts2 hT
   exact ⟨k, cd, Sw, {

@@ -92,7 +92,7 @@ theorem premises_at_prover (h : ListPlaced) (hrc : RuntimeContracts rt rt.budget
       ProverAsm.Statement.RawVec.ReserveSpecFor ProverAsm.Statement.RawVec.coreReserveSym 24 8 true rt S ∧ MemSpecs rt.budget ∧ BlockLanesIntoSpec rt Sb ∧ NCommittedSpec := by
   have e1 : ProverAsm.Statement.Keccak.linearStack = 40984 := rfl
   have e2 : drainFrame = 128 := rfl
-  have L := ProverAsm.Contract.Prove.EntryImage.loneLib_of_contracts hrc.1 hdk
+  have L := ProverAsm.Contract.Prove.EntryImage.loneLib_of_contracts hrc.1 (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hrc).bcmp
   obtain ⟨_, pA⟩ := placed_in h (dir := isaFns) (a := 4) (b := 42) (l := ProverX64V3Clmul.Isa.RustcRustAlloc.entryLabel) (F := ProverX64V3Clmul.Isa.RustcRustAlloc.code) rfl rfl
   obtain ⟨_, pR⟩ := placed_in h (dir := runtimeFns) (a := 10) (b := 47) (l := ProverX64V3Clmul.Runtime.ReserveCore.entryLabel) (F := ProverX64V3Clmul.Runtime.ReserveCore.code) rfl rfl
   obtain ⟨_, pG⟩ := placed_in h (dir := runtimeFns) (a := 10) (b := 13) (l := ProverX64V3Clmul.Runtime.FinishGrowCore.entryLabel) (F := ProverX64V3Clmul.Runtime.FinishGrowCore.code) rfl rfl
@@ -228,7 +228,7 @@ open ProverAsm.Contract.Prove.Handoff in
 /-- **The calls of the fills in a build of the prover meet the clause on the fills**, where there is a pool. -/
 theorem fillsMet_of_start {Si : Nat} (h : ListPlaced) (hrc : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (hSw : rt.budget + 51888 ≤ Sw) (hSb : rt.budget + 124488 ≤ S)
     (H : FillCallsRun rt S Si k tb off a m) : FillsMet rt Sw S Si k tb off a m := by
-  have hm := (ProverAsm.Contract.Prove.EntryImage.loneLib_of_contracts hrc.1 hdk).mem
+  have hm := (ProverAsm.Contract.Prove.EntryImage.loneLib_of_contracts hrc.1 (ProverX64V3Clmul.DispKit.LibDf.of_contracts hdk hrc).bcmp).mem
   rcases H with H | ⟨h1, n, h2, h3, H⟩
   · exact .inl fun t ht ↦ (H t ht).mono fun _ ↦ Or.imp_left (fillMet_of_call h hrc hm hSw (by omega))
   · exact .inr ⟨h1, n, h2, h3, fun t ht ↦ (H t ht).mono fun _ ↦ Or.imp_left (Or.imp_right (fillMet_of_call h (contracts_owned _ hrc) hm hSw (show rt.budget + 124480 ≤ S - 8 by omega)))⟩

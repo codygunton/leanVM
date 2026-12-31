@@ -38,15 +38,25 @@ def c306 : Row where
   id := "C3.06"
   thm := "Deployment.C3.Target.C306GrindSearch"
   stops := [{ id := "grind_site", sym := some whirRecursiveSym, directive := some 3209 }]
-  premises := [
-    placedP "Placed Whir.WhirRecursiveProverWithPreparedBasis.code k" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code,
-    placedP "Placed Transcript.ProverStateGrind.code kg" ProverX64V3Clmul.Transcript.ProverStateGrind.code,
-    placedP "Placed Transcript.FiatShamirStateDuplex.code kd" ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code,
-    placedP "Placed Keccak.LanesFirstNonce.code kn" ProverX64V3Clmul.Keccak.LanesFirstNonce.code,
-    placedP "Placed Transcript.FiatShamirProverFiatShamirStateClosure0.code kc"
-      ProverX64V3Clmul.Transcript.FiatShamirProverFiatShamirStateClosure0.code,
-    placedP "Placed Runtime.ReserveFiatShamir.code kr" ProverX64V3Clmul.Runtime.ReserveFiatShamir.code,
-    placedP "Placed Runtime.FinishGrowFiatShamir.code kf" ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code,
+  premises :=
+    placedAt "Placed Whir.WhirRecursiveProverWithPreparedBasis.code k" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code
+      whirRecursiveSym "grind_site" ++
+    placedAt "Placed Transcript.ProverStateGrind.code kg" ProverX64V3Clmul.Transcript.ProverStateGrind.code
+      "_RNvMNtCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul10transcriptNtB2_11ProverState5grind" "grind_site" ++
+    placedAt "Placed Transcript.FiatShamirStateDuplex.code kd" ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code
+      "_RNvMs_CsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmulNtB4_15FiatShamirState6duplex" "grind_site" ++
+    placedAt "Placed Keccak.LanesFirstNonce.code kn" ProverX64V3Clmul.Keccak.LanesFirstNonce.code
+      "_RNvNtCs98BHyqgxN8V_20keccak256_x86v3clmul5lanes11first_nonce" "grind_site" ++
+    placedAt "Placed Transcript.FiatShamirProverFiatShamirStateClosure0.code kc"
+      ProverX64V3Clmul.Transcript.FiatShamirProverFiatShamirStateClosure0.code
+      "_RNCINvCsbEINLP2WzYj_8parallel10find_firstNCNCNvMs_CsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmulNtBM_15FiatShamirState5grinds_00E0BM_"
+      "grind_site" ++
+    placedAt "Placed Runtime.ReserveFiatShamir.code kr" ProverX64V3Clmul.Runtime.ReserveFiatShamir.code
+      "_RINvNvMs2_NtCsgFX3jaOk65H_5alloc7raw_vecINtB8_11RawVecInnerpE7reserve21do_reserve_and_handleNtNtBa_5alloc6GlobalECsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul"
+      "grind_site" ++
+    placedAt "Placed Runtime.FinishGrowFiatShamir.code kf" ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code
+      "_RNvMs5_NtCsgFX3jaOk65H_5alloc7raw_vecNtB5_11RawVecInner11finish_growCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul"
+      "grind_site" ++ [
     contract "RuntimeContracts rt S0 Sw tb cell off",
     model "S0 + 80 ≤ S, S ≤ Sw, grindClaimStack ≤ S" "the stacks of the model's runtime: chosen, not recorded",
     needs "Grind.StaticsGot: each static, and each of std's start statics, apart from the GOT slots" "staticsGotB on the host's labels",

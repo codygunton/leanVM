@@ -41,8 +41,7 @@ def c202 : Row where
     { id := "fn_entry", sym := some firstNonceSym, directive := some 0 },
     { id := "fn_post", sym := some firstNonceSym, directive := some ProverAsm.Keccak.X64.FirstNonce.post.i, after := some "fn_entry",
       sameThread := true }]
-  premises := [
-    placedP "Placed Keccak.LanesFirstNonce.code k" ProverX64V3Clmul.Keccak.LanesFirstNonce.code,
+  premises := placedAt "Placed Keccak.LanesFirstNonce.code k" ProverX64V3Clmul.Keccak.LanesFirstNonce.code firstNonceSym "fn_entry" ++ [
     ⟨"StackOk m0 firstNonceStack", ["fn_entry"], fun c ↦ c.at "fn_entry" fun s ↦
       (verdictOf (stackB s firstNonceStack) s!"rsp = {(s.reg .rsp).toNat}", "")⟩,
     needs "At2 k m0 24 Out0 H0 post _ g st (pc, Fixed m0 24 g, WFRo, Match, KeptRel, frame, outer, born)"

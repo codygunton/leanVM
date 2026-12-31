@@ -42,8 +42,7 @@ def c405 : Row where
   stops := [
     { id := "gp_claim", sym := some runClosure0Sym, directive := some 0 },
     { id := "gp_octet", sym := some runClosure0Sym, directive := some 941, after := some "gp_claim", sameThread := true }]
-  premises := [
-    placedP "Placed Ntt.RunClosure0.code k" ProverX64V3Clmul.Ntt.RunClosure0.code,
+  premises := placedAt "Placed Ntt.RunClosure0.code k" ProverX64V3Clmul.Ntt.RunClosure0.code runClosure0Sym "gp_claim" ++ [
     contract "LoopCalls k N (the fill's, run_layers' and the stage's contracts)",
     needs "Site D y, GrowOk D y, LaneOk y (the job's words at m0's RDI)" "gJobOf (decode y from the claim stop), siteB",
     needs "D.job.tasks = y.gp.step / 8" "gJobOf, and the job's words (wordAtB)",

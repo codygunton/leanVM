@@ -1,6 +1,10 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Load
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.KeccakF
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.TableFill
 public import ProverX64V3Clmul.Runtime.RealRun.Code
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05P0910
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C202
@@ -37,6 +41,11 @@ def hostRow : Row where
 /-- **The rows.** -/
 def rows : List Row := [
   hostRow,
+  Rows.keccakFRow,
+  Rows.memcpyRow,
+  Rows.memsetRow,
+  Rows.windowRow,
+  Rows.dfKeptRow,
   Rows.p05,
   Rows.p0910,
   Rows.c202,

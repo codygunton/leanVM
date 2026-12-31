@@ -49,7 +49,6 @@ structure FinishPlaced [Host] : Prop where
 block `tls`, `WORKER_ID` at `cell` and `SCRATCH` at the offset `off`. -/
 structure FinishCalls [Host] (rt : Runtime) (S Sd : Nat) (tls cell : BitVec 64) (off : Nat) : Prop where
   code : FinishPlaced
-  df : DfKept
   budget : rt.budget ≤ Sd
   cellE : cell = tls + addrOf workerIdDtpoffLabel
   memcpy : MemcpySpec Sd
@@ -75,12 +74,11 @@ theorem _root_.ProverAsm.Runtime.RustAllocSpec.up (h : RustAllocSpec rt Sr) (hle
   Spec.weaken (h σ) (fun _ ⟨a, r⟩ ↦ ⟨RtPre.down hle a, r⟩) fun _ _ hm ⟨⟨σ', al⟩, d⟩ ↦ ⟨⟨σ', Allocated.up hm.1 hle al⟩, d⟩
 
 /-- **From the C library's contracts at `Sr`** and the pool's dispatch at a claim's stack `Sd`. -/
-theorem FinishCalls.of_parts (code : FinishPlaced) (df : DfKept) (hb : rt.budget ≤ Sr) (hcell : cell = tls + addrOf workerIdDtpoffLabel)
+theorem FinishCalls.of_parts (code : FinishPlaced) (hb : rt.budget ≤ Sr) (hcell : cell = tls + addrOf workerIdDtpoffLabel)
     (hcpy : MemcpySpec Sr) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tls)
     (hplt : PltJmp "__tls_get_addr") (halloc : RustAllocSpec rt Sr) (hd : DrainSpec rt Sd cell off) (hle : Sr ≤ Sd) (h208 : 208 ≤ Sd)
     (hfit : Sd + drainFrame + 232 ≤ S) : FinishCalls rt S Sd tls cell off where
   code := code
-  df := df
   budget := Nat.le_trans hb hle
   cellE := hcell
   memcpy := hcpy.up hle
@@ -96,13 +94,12 @@ theorem FinishCalls.of_parts (code : FinishPlaced) (df : DfKept) (hb : rt.budget
 
 /-- **From the runtime's contracts of the end statements**, at a claim's stack `Sd` from their `S0` to the workers' `Sw`. `hra`: `__rust_alloc`'s placed code. -/
 theorem FinishCalls.of_contracts (hR : RuntimeContracts rt S0 Sw tls cell off) (code : FinishPlaced)
-    (hra : ∃ k, Placed Isa.RustcRustAlloc.code k) (df : DfKept) (hle : S0 ≤ Sd) (hw : Sd ≤ Sw) (h208 : 208 ≤ Sd)
+    (hra : ∃ k, Placed Isa.RustcRustAlloc.code k) (hle : S0 ≤ Sd) (hw : Sd ≤ Sw) (h208 : 208 ≤ Sd)
     (hfit : Sd + drainFrame + 232 ≤ S) : FinishCalls rt S Sd tls cell off := by
   obtain ⟨_, hra⟩ := hra
   obtain ⟨⟨⟨hb, -⟩, hcell, hcpy, -, -, -, hmal, -, hre, hpm, hfree, -, htls, hplt, -⟩, hd, -⟩ := hR
   exact
     { code := code
-      df := df
       budget := Nat.le_trans hb hle
       cellE := hcell
       memcpy := hcpy.up hle

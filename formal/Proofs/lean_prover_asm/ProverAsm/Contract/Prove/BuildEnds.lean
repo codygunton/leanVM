@@ -45,7 +45,7 @@ theorem WarmStartAt.stage
     (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60) (hl : ImageLink proveImage tb)
     (hreads : RegionsApart (imageList tb) (buildReads proveBuildLoc m)) (hi : ImageOffFrame S tb m)
     (hc : ColdAt proveImage rt σ tb off line m) (hn : n < 2 ^ 64) (hd : σ.tls 0 = tb)
-    (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
+    (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn)
     {iv pi : LeanVM.Protocol.Digest256} {w : BitVec 64} {hold : List (BitVec 64 × Nat)}
     (hs : SeedIn S σ 1 pool wp tb (coldScratch tb off line) iv pi w m)
@@ -83,7 +83,7 @@ the one at 118. `Lo`, `hcpyM` and the stacks are those of
 `WarmStart.build`. -/
 theorem WarmStart.stage {T : Nat} {sc : Scratches}
     (F : WarmStart rt S σ tb off prog img steps a T pool wp sc m) (hL : a.LanesHeld) (hspan : a.run.span < 2 ^ 60)
-    (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
+    (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn)
     {iv pi : LeanVM.Protocol.Digest256} {w : BitVec 64} {hold : List (BitVec 64 × Nat)}
     (hs : SeedIn S σ T pool wp tb sc iv pi w m)

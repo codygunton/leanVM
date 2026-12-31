@@ -161,12 +161,16 @@ def load (dir : System.FilePath) : IO Loaded := do
   let missed ← ex (match field? rj "missed" with
     | some (.arr xs) => xs.toList.mapM fun x ↦ x.getStr?
     | _ => pure [])
+  let stds ← ex ((← ex (arr rj "libs")).flatMapM fun l ↦ do
+    match field? l "df_sites" with
+    | some (.arr xs) => (xs.toList.filter fun x ↦ (str x "op").toOption == some "std").mapM fun x ↦ num x "addr"
+    | _ => pure [])
   return { ids, rcd := {
     trace := (str rj "trace").toOption.getD ""
     base := ← ex (num rj "base")
     madeUp := flag rj "made_up"
     image := ← ex (readImage ij)
-    imports, missed, stops := stops.toArray } }
+    imports, missed, stds, stops := stops.toArray } }
 
 /-- The check's context of a loaded record. -/
 def Loaded.ctx (L : Loaded) : Ctx := ⟨L.rcd, L.rcd.host, fun id ↦ ((L.ids.zip L.rcd.stops.toList).lookup id)⟩

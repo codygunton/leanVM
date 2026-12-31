@@ -176,20 +176,20 @@ theorem err_run_kept (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewAll
   exact (err_run_kept_of hp he (fun σ m hm _ _ ↦ hnew σ m hm) hA).mono fun _ h ↦ h.imp_right fun h ↦ .inr ⟨herr, h⟩
 
 /-- **The whole of a call that has an early error**: from the entry to the caller, with the lanes' `Vec` as at the entry, or to a stop of the error's contract, or of the message for a name given twice. `h`: a name given twice, or a main frame that is too large. -/
-theorem early_run_of {Stp : MachineState → Prop} (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hfmt : TwiceFormatSpec c.rt c.S)
+theorem early_run_of {Stp : MachineState → Prop} (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpecDf c.S) (hfmt : TwiceFormatSpec c.rt c.S)
     (hnew : ErrNewAt c Stp) (h : c.GivenTwice ∨ ProverAsm.Model.Execute.maxCells ≤ c.mf) :
     Eventually (step1 Host.exe) (fun st ↦ EarlyErrKept c st ∨ Stp st ∨ c.GivenTwice ∧ ProverAsm.Statement.AtAllocFailure st) ⟨c.m0, Host.addrOf k⟩ := by
-  refine (checks_run_twice hp he hbcmp hdk hfmt (entry_at he)).bind fun s1 h1 ↦ ?_
+  refine (checks_run_twice hp he hbcmp hfmt (entry_at he)).bind fun s1 h1 ↦ ?_
   rcases h1 with ⟨g1, h1⟩ | ⟨g1, h1⟩ | h1
   · exact (h.elim h1.p.none (Nat.not_le.2 h1.p.mf)).elim
   · exact (err_run_kept_of hp he hnew h1).mono fun _ h ↦ h.imp_right .inl
   · exact .done _ (.inr (.inr h1))
 
 /-- **The whole of a call that has an early error**: from the entry to the caller, with the lanes' `Vec` as at the entry, or to a stop. `h`: a name given twice, or a main frame that is too large. -/
-theorem early_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpec c.S) (hdk : DfKept) (hfmt : TwiceFormatSpec c.rt c.S)
+theorem early_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpecDf c.S) (hfmt : TwiceFormatSpec c.rt c.S)
     (hnew : ExecErrorNewAllocSpec c.rt c.S) (h : c.GivenTwice ∨ ProverAsm.Model.Execute.maxCells ≤ c.mf) :
     Eventually (step1 Host.exe) (fun st ↦ EarlyErrKept c st ∨ HeadStop c st) ⟨c.m0, Host.addrOf k⟩ :=
-  (early_run_of hp he hbcmp hdk hfmt (fun σ m hm _ _ ↦ hnew σ m hm) h).mono fun _ h1 ↦ h1.imp_right fun h1 ↦ .inr ⟨h, h1.elim id (·.2)⟩
+  (early_run_of hp he hbcmp hfmt (fun σ m hm _ _ ↦ hnew σ m hm) h).mono fun _ h1 ↦ h1.imp_right fun h1 ↦ .inr ⟨h, h1.elim id (·.2)⟩
 
 end
 

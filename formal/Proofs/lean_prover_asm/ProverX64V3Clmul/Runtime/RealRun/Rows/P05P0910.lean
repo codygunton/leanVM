@@ -46,9 +46,10 @@ def calleeStack (s : Stop) : Nat :=
   (s.reg .rsp).toNat - ProverX64V3Clmul.Shim.frameSize - s.thread.stackLo - 8
 
 /-- The premises that the two share, at the stop `call`. -/
-def proveCallPremises : List Premise := [
-  placedP "Placed Prove.LeanvmProverProve.code b.k" ProverX64V3Clmul.Prove.LeanvmProverProve.code,
-  placedP "Placed Prove.CpuProveExecution.code cd" ProverX64V3Clmul.Prove.CpuProveExecution.code,
+def proveCallPremises : List Premise :=
+  placedAt "Placed Prove.LeanvmProverProve.code b.k" ProverX64V3Clmul.Prove.LeanvmProverProve.code proveSym "call" ++
+  placedAt "Placed Prove.CpuProveExecution.code cd" ProverX64V3Clmul.Prove.CpuProveExecution.code
+    "_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu15prove_execution" "call" ++ [
   needs "ListPlaced, MorePlaced (each listed function placed)" "placedB over proverFunctions ++ proverFunctionsMore (one premise per function)",
   needs "BuildRunLink (BuildLink, hrkPathError's address ≠ 0)" "the host's labels (Rec.image.labels/objects)",
   needs "LayoutSecs szs secs sp sq sv (the layout tables' sections)" "the host's tables (Rec.image.tables)",
@@ -103,10 +104,13 @@ def p0910 : Row where
   id := "P.09/P.10:BuildEach"
   thm := "ProverAsm.Wave0.Build.BuildEach (prove_build_each)"
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
-  premises := proveCallPremises ++ [
-    placedP "Placed Execute.ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code,
-    placedP "Placed Execute.SegmentsRun.code ks" ProverX64V3Clmul.Execute.SegmentsRun.code,
-    placedP "Placed Execute.ExecuteMem.code ke" ProverX64V3Clmul.Execute.ExecuteMem.code,
+  premises := proveCallPremises ++
+    placedAt "Placed Execute.ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code
+      "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute12execute_once" "call" ++
+    placedAt "Placed Execute.SegmentsRun.code ks" ProverX64V3Clmul.Execute.SegmentsRun.code
+      "_RNvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu8segments3run" "call" ++
+    placedAt "Placed Execute.ExecuteMem.code ke" ProverX64V3Clmul.Execute.ExecuteMem.code
+      "_RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_" "call" ++ [
     needs "md.Ok x.adv (for md = .alloc: eventsFit x.adv)" "decide eventsFit on the decoded advice",
     model "Trace r, r 0 = ⟨b.m0, addrOf b.k⟩" "the record is of one run from call: its stops, not each step"]
 
