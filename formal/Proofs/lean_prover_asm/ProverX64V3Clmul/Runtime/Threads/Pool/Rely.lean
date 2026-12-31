@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.Run
+import ProverAsm.Runtime.TaskRegions
 
 /-!
 # The rely among a dispatch's threads: the pieces of the joint induction (threads, step 2)
@@ -83,6 +84,33 @@ theorem keep_other {i m : Nat} {t : Thr MachineState} (hi : (r.s m).thr i = some
         refine foldl_apply_agree _ (apply_get _ _ _ fun y hy hyq ↦ hflush hw e ?_ y hy (hyq ▸ hq))
         rw [hb]; simp
   · rw [he]
+
+/-! ## Two claims write apart -/
+
+omit [Host] in
+/-- **Claims on no common task write apart**, the tasks' regions being disjoint (`TaskRegions.disjoint`). -/
+theorem regionsW_apart {Reg : Nat → BitVec 64 → Prop} {n : Nat}
+    (hd : ∀ t t', t < n → t' < n → t ≠ t' → ∀ p, Reg t p → ¬ Reg t' p) {c c' : Claim}
+    (hap : ∀ t, c.start ≤ t → t < c.stop → ¬ (c'.start ≤ t ∧ t < c'.stop)) {p : BitVec 64}
+    (h : regionsW Reg n c p) : ¬ regionsW Reg n c' p := by
+  rintro ⟨t', h1', h2', ht'⟩
+  obtain ⟨t, h1, h2, ht⟩ := h
+  by_cases e : t = t'
+  · subst e; exact hap t h1 h2 ⟨h1', h2'⟩
+  · exact hd t t' ht.1 ht'.1 e p ht.2 ht'.2
+
+/-- **The claims of two `lock xadd`s write apart**: the earlier's tasks within `[v₁, v₁ + b₁)` and the later's within
+`[v₂, v₂ + b₂)`, the counter not falling between, take no task twice (`XaddAt.apart`), so their regions are apart. -/
+theorem claims_apart {Reg : Nat → BitVec 64 → Prop} {n : Nat}
+    (hd : ∀ t t', t < n → t' < n → t ≠ t' → ∀ p, Reg t p → ¬ Reg t' p) {i j m₁ m₂ v₁ b₁ v₂ b₂ : Nat}
+    {ctr : BitVec 64} (h₁ : DrainWalk.XaddAt r i m₁ ctr v₁ b₁) (h₂ : DrainWalk.XaddAt r j m₂ ctr v₂ b₂)
+    (hlt : m₁ < m₂) (hroom : v₁ + b₁ < 2 ^ 64)
+    (hmono : ∀ m, m₁ < m → m < m₂ → wordOf (r.s m).mem ctr 8 ≤ wordOf (r.s (m + 1)).mem ctr 8)
+    {c c' : Claim} (hc : v₁ ≤ c.start ∧ c.stop ≤ v₁ + b₁) (hc' : v₂ ≤ c'.start ∧ c'.stop ≤ v₂ + b₂)
+    {p : BitVec 64} (h : regionsW Reg n c p) : ¬ regionsW Reg n c' p :=
+  regionsW_apart hd (fun _ h1 h2 ⟨h3, h4⟩ ↦
+    h₁.apart h₂ hlt hroom hmono ⟨Nat.le_trans hc.1 h1, Nat.lt_of_lt_of_le h2 hc.2⟩
+      ⟨Nat.le_trans hc'.1 h3, Nat.lt_of_lt_of_le h4 hc'.2⟩) h
 
 /-! ## The buffer clause -/
 
