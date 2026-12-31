@@ -18,8 +18,8 @@ These theorems need the pinned setups and `drain`'s code too, which the joint ho
 - `p08_in_joint` (`once_in`), `p08_closed_joint` (`once_closed`): `execute_once`'s contract in the call.
 
 **They show that the premises do not exclude each other, and no more.** The host is a model with a model library, and the
-call is not shown to be one that a run reaches. The contracts are the theorems' conclusions: that a state meets
-`segments::run`'s precondition there is not shown.
+call is not shown to be one that a run reaches. The contracts are the theorems' conclusions. States that meet their
+preconditions are in `Joint/OnceState.lean` (`execute_once`) and `Joint/SegRunState.lean` (`segments::run`, `walk::<Mem>`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint

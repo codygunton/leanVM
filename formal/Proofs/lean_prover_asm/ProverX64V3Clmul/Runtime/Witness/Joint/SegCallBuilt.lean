@@ -3,6 +3,7 @@ import ProverX64V3Clmul.Execute.ExecOnce.SeedAtRun
 import ProverX64V3Clmul.Execute.ExecOnce.SegCutsAtRun
 import ProverX64V3Clmul.Runtime.TraceBack
 import ProverX64V3Clmul.Execute.ExecOnce.CallsFrom
+import ProverX64V3Clmul.Execute.ExecOnce.OnceTotal
 import ProverAsm.Heavy
 
 /-!
@@ -59,8 +60,9 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
         (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog
         (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)
         (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0)
-        (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ H m (· ∈ onceBuf m)) 8000 T r tab (t j).data R bl ∧
-          TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams (t j).data)
+        (fun R bl ↦ CallShare tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 (EntryWr tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m0.dmem σ H m (· ∈ onceBuf m)) 8000 T r tab (t j).data R bl ∧
+          TightAt R (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1 x.prog (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1.streams (t j).data ∧
+          ∃ H1, (publishVocab tb off σ0 m0 m0.dmem).Sh.At r (t j).data.dmem H1 ∧ ∀ q, HeldMem r H1 q → ¬ scratchRet (t j).data (8000 + segRunFrame) q ∧ ¬ WalkMem.WalkW (t j).data bl q)
         8000 T k ke ks seg r tab (t j) := by
   let rt : Runtime := (wrt 1312).withBudget 1312
   have hl := loaded.image
@@ -76,10 +78,10 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
   obtain ⟨wb, hwit, hwl⟩ := h.witness
   have hprog := h.prog
   have hrt := h.rt
-  have h : ExecuteOncePre (onceVocab tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem).whole (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr
-      rt (8000 + segRunFrame + frameSize) σ H x program bl true m := { h with shared := ⟨tabled_start h.shared.1.1, h.shared.2⟩ }
+  have h : ExecuteOncePre (onceVocab tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m0.dmem).whole (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr
+      rt (8000 + segRunFrame + frameSize) σ H x program bl true m := h
   have hp := h.preVocab hX
-  let V := callVocab tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m.dmem σ H m h.histPre m.dmem
+  let V := callVocab tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0 m0.dmem σ H m h.histPre m.dmem
   have hq : ExecuteOncePre V (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr rt (8000 + segRunFrame + frameSize) σ (HeldMem σ H) x program bl true m :=
     hp.change (V' := V) (e := m.dmem) ⟨hp.shared.1.1, fun _ _ ↦ rfl, hp.shared.1.2.2⟩ (fun _ ↦ rfl) fun _ _ ↦ rfl
   let c := onceCall V rt (8000 + segRunFrame) σ (HeldMem σ H) program m
@@ -119,11 +121,24 @@ theorem seg_call_built (hpl : NativeRustcX64.Placed ExecuteExecuteOnce.code k) (
         exact a5 g1 g2 g3, a9⟩
   obtain ⟨j, hc⟩ := hc
   obtain ⟨himg, -⟩ := hl.site V rt (8000 + segRunFrame) σ (HeldMem σ H) x program bl true m hq hI
-  obtain ⟨r, tab, Hq, -, b2⟩ := calls_real (m2 := m) (W := HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) hT (topoRo_of hq hl.seg fun _ h ↦ h) hl.seg.got
+  obtain ⟨r, tab, Hq, b1, b2⟩ := calls_real (m2 := m) (W := HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) hT (topoRo_of hq hl.seg fun _ h ↦ h) hl.seg.got
     (fun q hq ↦ entryWr_heap h hq) hlive he hI (fun q hq ↦ (himg.fixed q hq).1)
     (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩))) hc
-  have b3 := b2.monoD fun _ _ h3 ↦ And.intro h3.1 (h3.2 (.of_sums (callRepr_bare hprog) (hsp.sums hv)))
-  refine ⟨wb, t, j, r, tab, ht, ?_, endAtOf_of (c := callOf rt (8000 + segRunFrame) σ program m) (c' := c) hks hke rfl rfl rfl rfl (show NoWrap c.fr.base (frameSize + 8) from frame_noWrap he) b3⟩
+  obtain ⟨d0, pb, bl1, hd0, hpb, hcb, hcall⟩ := b2
+  obtain ⟨hk', -, g, P, st0, B0, Fo, rest, n1, n2, n3, -, -, hd, hrt', hb, hbl, -, -, -⟩ := id hcb
+  subst hbl
+  -- the shared memory at the call
+  obtain ⟨⟨H1, k1, -, -, k4⟩, -, -⟩ := b1
+  have hheld : ∀ q, HeldMem r H1 q → Hq q := fun q hq ↦ (k4.held q).2 (.inl hq)
+  have hoff : ∀ q, HeldMem r H1 q → ¬ scratchRet (t j).data (8000 + segRunFrame) q ∧ ¬ WalkMem.WalkW (t j).data (Fo ++ hk'.block _) q := fun q hq ↦ ⟨fun hx ↦
+    he.ok.not_scratchRet_of_heapish (hrt'.own q (.inr (.inl (.inl (hheld q hq))))) (he.ok.scratch_sub hd.rsp hx),
+    fun hx ↦ (wOwn_call he hS.live hrt' hd hb q hx).1 (.inr (.inl (.inl (hheld q hq))))⟩
+  refine ⟨wb, t, j, r, tab, ht, ?_, endAtOf_of (c := callOf rt (8000 + segRunFrame) σ program m) (c' := c) hks hke rfl rfl rfl rfl (show NoWrap c.fr.base (frameSize + 8) from frame_noWrap he)
+    ⟨d0, pb, _, hd0, hpb, hcb, ?_⟩⟩
+  rotate_left
+  · cases seg with
+    | false => exact hcall
+    | true => exact ⟨hcall.1, hcall.2.1, hcall.2.2.1, hcall.2.2.2 (.of_sums (callRepr_bare hprog) (hsp.sums hv)), H1, k1, hoff⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, -, -, -, -, -, -, -, -, hA⟩ := hAt
   rw [h0]
   exact hA.pc
