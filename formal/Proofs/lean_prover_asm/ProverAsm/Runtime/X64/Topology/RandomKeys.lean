@@ -34,7 +34,7 @@ public theorem randomKeys_spec [Host] {V : Seen} {rt : Runtime} {R : Retries rt}
   fun σ m ⟨h1, h2, h3, h4⟩ ↦
     (hashmap_random_keys_spec hS hp hpn hpd hpo hpi hpc hL σ m ⟨h1, h2, h4, fun r hr ↦ (h3 r hr).1⟩).mono fun _ h ↦
       h.imp (fun ⟨a, b, c, d, _⟩ ↦ ⟨a, b, c, d⟩) fun h ↦
-        h.elim (fun h ↦ ⟨panicFmtLabel, by decide, h.1⟩) fun h ↦ ⟨unwrapFailedLabel, by decide, h.1⟩
+        h.elim (fun h ↦ .of_call .keysError hp ⟨h.1, h.2.1⟩ trivial) fun h ↦ .of_call .keysDevice hp ⟨h.1, h.2.1⟩ trivial
 
 #guard_axioms randomKeys_spec
 

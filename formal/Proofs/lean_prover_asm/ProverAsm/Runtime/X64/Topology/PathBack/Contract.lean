@@ -17,7 +17,8 @@ For the other directories, as an `Eff`:
   if it is the old one, every byte is `/` or `.` (`PathOrd`); and popping a file name of three bytes or more gives at
   most what was before it, if that is not empty.
 
-Inside this directory, as a `MemEff`: `ParseSpec`, `NextBackSpec`, `AsPathMem`, `SlowPathSpec`.
+Inside this directory, as a `MemEff`: `ParseSpec`, `NextBackSpec`, `AsPathMem`. Each cut of a path is next to a byte of
+ASCII (`Edge`).
 -/
 
 namespace ProverAsm.Runtime.Topo.PathBack
@@ -37,10 +38,6 @@ def nextBackLabel : Label :=
 /-- `Components::as_path`. -/
 def asPathLabel : Label :=
   "_RNvMs8_NtCs8ZKwes1zzDd_3std4pathNtB5_10Components7as_path"
-
-/-- `os_str::Slice::try_check_public_boundary::slow_path`. -/
-def slowPathLabel : Label :=
-  "_RNvNvMs7_NtNtNtCs8ZKwes1zzDd_3std3sys6os_str5bytesNtB7_5Slice25try_check_public_boundary9slow_path"
 
 /-- `PathBuf::pop`. -/
 def popLabel : Label :=
@@ -156,6 +153,48 @@ theorem LastComp.congr {n l : Nat} {b b' : Nat → Nat} {c z t : Nat} (h : LastC
         simp [tagOf]
       · rw [hb (c + 1) (by omega)]
 
+/-- **A cut at `x` next to a byte of ASCII**, so not in a character. -/
+def Edge (b : Nat → Nat) (x : Nat) : Prop := x = 0 ∨ b (x - 1) < 128 ∨ b x < 128
+
+theorem Edge.congr {b b' : Nat → Nat} {n x : Nat} (h : Edge b x) (hx : x < n) (hb : ∀ i < n, b i = b' i) : Edge b' x := by
+  unfold Edge at h ⊢
+  rwa [← hb (x - 1) (by omega), ← hb x hx]
+
+theorem lbe_le (F R n : Nat) (b : Nat → Nat) : lbe F R n b ≤ 1 := by
+  unfold lbe
+  split
+  · split
+    · split <;> decide
+    · exact Nat.le_refl 1
+  · exact Nat.zero_le 1
+
+/-- What does not count is a byte of ASCII: the root's `/` or a first `.`. -/
+theorem lbe_ascii {F R n : Nat} {b : Nat → Nat} (hR : R ≤ 1) (hs : R = 1 → b 0 = 47) (h : lbe F R n b = 1) : b 0 < 128 := by
+  unfold lbe at h
+  split at h
+  · split at h
+    · split at h
+      · rename_i h1
+        have := h1.2.1
+        omega
+      · omega
+    · have := hs (by omega)
+      omega
+  · omega
+
+/-- **The last component is cut off next to its separator**, or after what does not count. -/
+theorem LastComp.edge {n l : Nat} {b : Nat → Nat} {c z t : Nat} (h : LastComp n l b c z t) (hl : l ≤ 1) (h0 : l = 1 → b 0 < 128) :
+    Edge b (n - z) := by
+  have h1 := h.cn
+  rcases h.sep with ⟨h2, h3⟩ | ⟨h2, h3, h4⟩
+  · rw [show n - z = l by omega]
+    rcases (by omega : l = 0 ∨ l = 1) with h4 | h4
+    · exact .inl h4
+    · rw [h4]
+      exact .inr (.inl (h0 h4))
+  · rw [show n - z = c - 1 by omega]
+    exact .inr (.inr (by rw [h3]; decide))
+
 /-- The entry of `parse_next_component_back(out, self)` (RDI, RSI). -/
 structure ParsePre (S : Nat) (p : BitVec 64) (n F R : Nat) (m : MachineData) : Prop where
   stk : StackOk m S
@@ -186,11 +225,12 @@ structure AsPathPre (S : Nat) (p : BitVec 64) (n F R : Nat) (m : MachineData) : 
   comps : CompsAt m.dmem (reg m .rdi) p n F R
   root : R ≤ 1
 
-/-- **`as_path(self)`.** -/
+/-- **`as_path(self)`.** With the front at the start it drops only the path's end, and its cut is next to a byte of ASCII. -/
 def AsPathMem [Host] (S : Nat) : Prop :=
   ∀ p n F R, Spec (Kraken.label! asPathLabel) (AsPathPre S p n F R)
     (fun m m' ↦ MemEff S NoG m m' ∧ ∃ i j, i ≤ j ∧ j ≤ n ∧ reg m' .rax = p + BitVec.ofNat 64 i ∧
-      (reg m' .rdx).toNat = j - i)
+      (reg m' .rdx).toNat = j - i ∧
+      (F = 1 → i = 0 ∧ ((R = 1 → bts m.dmem p 0 = 47) → j < n → Edge (bts m.dmem p) j)))
 
 /-- The bytes `next_back(out, self)` (RDI, RSI) writes. -/
 def NextG (m : MachineData) (q : BitVec 64) : Prop := InRange (reg m .rdi) 56 q ∨ InRange (reg m .rsi) 59 q
@@ -214,18 +254,19 @@ structure NextPre (S : Nat) (p : BitVec 64) (n R : Nat) (m : MachineData) : Prop
 /-- **What `next_back` leaves**: the path cut to `n'` bytes, its tag `t` (`6` the root, `7` a first `.`, `255` none).
 No component but the root: the path has only separators and dots. A component: the path is shorter. A last name of
 three bytes or more after a separator at `s > 0`: the path is cut there. Three bytes or more with no separator but
-perhaps the first: a byte or none stays. -/
+perhaps the first: a byte or none stays. The cut is next to a byte of ASCII. -/
 structure NextPost (n : Nat) (b : Nat → Nat) (n' t : Nat) : Prop where
   le : n' ≤ n
   none : t = 255 ∨ t = 6 → ∀ i < n, b i = 47 ∨ b i = 46
   some : t = 255 ∨ t = 6 ∨ (6 < t ∧ t < 10 ∧ n' < n)
   name : ∀ s, 0 < s → s + 4 ≤ n → b s = 47 → (∀ i, s < i → i < n → b i ≠ 47) → t = 9 ∧ n' = s
   one : 3 ≤ n → (∀ i, 1 ≤ i → i < n → b i ≠ 47) → n' ≤ 1 ∧ (t = 8 ∨ t = 9)
+  edge : n' < n → Edge b n'
 
 theorem NextPost.congr {n : Nat} {b b' : Nat → Nat} {n' t : Nat} (h : NextPost n b n' t) (hb : ∀ i < n, b i = b' i) :
     NextPost n b' n' t := by
   refine ⟨h.le, fun h1 i hi ↦ by rw [← hb i hi]; exact h.none h1 i hi, h.some, fun s h1 h2 h3 h4 ↦ ?_,
-    fun h1 h2 ↦ h.one h1 fun i h3 h4 ↦ by rw [hb i h4]; exact h2 i h3 h4⟩
+    fun h1 h2 ↦ h.one h1 fun i h3 h4 ↦ by rw [hb i h4]; exact h2 i h3 h4, fun h1 ↦ (h.edge h1).congr h1 hb⟩
   exact h.name s h1 h2 (by rw [hb s (by omega)]; exact h3) fun i h5 h6 ↦ by rw [hb i h6]; exact h4 i h5 h6
 
 /-- **`next_back(out, self)`.** -/

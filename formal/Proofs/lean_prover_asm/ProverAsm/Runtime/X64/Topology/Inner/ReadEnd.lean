@@ -73,7 +73,7 @@ def Fn (d : DataMem) (L : List Blk) (ws : List (Nat × Nat × BitVec 64)) : Prop
     ∃ P C N : BitVec 64, L = bufBlk P C.toNat ∧ ws = vecW 0 P C N ∧ N.toNat ≤ C.toNat ∧ StrAt d P N.toNat
 
 /-- What the function's run reaches: its return, or a stop. -/
-def Goal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
+def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
     (Eff rt S σ0 σ' (fun q ↦ InRange (reg m0 .rdi) 24 q ∨ IoG q) [] [] m0 st.data ∧
       WordAt st.data.dmem (reg m0 .rdi) 8 (2 ^ 64 - 1) ∧

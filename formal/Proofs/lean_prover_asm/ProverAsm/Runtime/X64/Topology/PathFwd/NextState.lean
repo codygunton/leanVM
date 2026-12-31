@@ -240,10 +240,6 @@ end
 
 /-! ## The ends -/
 
-/-- A stop entry. -/
-theorem stop {l : Label} (hl : l ∈ topoStops) (h : st.pc = Kraken.label! l) :
-    Eventually (step1 Host.exe) (Goal S p n m0) st := .done _ (.inr ⟨l, hl, h⟩)
-
 /-- **The return**, from a leaf that popped the caller's registers. -/
 theorem ret (hI : In S 32 (NextG m0) rs kp m0 m) {Rs : List (BitVec 64 × Nat)} {E : Env} {L : SState}
     (hE : EnvOf E m (regsOf 32 m0 (Os m0) Rs)) (hm : Match E L st.data) (h1 : In S 32 (NextG m0) rs kp m0 st.data)

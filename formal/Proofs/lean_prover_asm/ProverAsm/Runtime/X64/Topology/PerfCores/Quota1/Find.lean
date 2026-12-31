@@ -175,8 +175,8 @@ theorem e1561_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   have hv := h1.pv rfl 0 rfl
   have hJ := h.walk he h1 (fun _ ↦ rfl) hv (h1.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)
   refine Eventually.bind (hv.reserve hre he hS h1.pc (h1.hm.regs .rdi _ rfl) ((h1.hm.regs .rsi _ rfl).trans h13)
-    (congrArg BitVec.toNat ((h1.hm.regs .rdx _ rfl).trans h.2.1)) (h1.hm.regs .rcx _ rfl) (h1.hm.regs .r8 _ rfl) hlt)
-    fun st2 h2 ↦ ?_
+    (congrArg BitVec.toNat ((h1.hm.regs .rdx _ rfl).trans h.2.1)) (h1.hm.regs .rcx _ rfl) (h1.hm.regs .r8 _ rfl) hlt
+    (JS.big_rest h.1)) fun st2 h2 ↦ ?_
   rcases h2 with ⟨g1, g2, C', P', g3, g4, _⟩ | h2
   · have hJ2 := hJ.ret he g1 g3 g2
     refine g3.go0 hp w1568 he (by omega) g1.1 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
@@ -261,7 +261,7 @@ theorem e1504_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     have hJ1 := hJ.walk he h3 (fun _ ↦ rfl) hv (h3.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)
     refine Eventually.bind (hv.reserve (n := 1) hre he hS h3.pc (h3.hm.regs .rdi _ rfl) ((h3.hm.regs .rsi _ rfl).trans
       e13) (congrArg BitVec.toNat (h3.hm.regs .rdx _ rfl)) (h3.hm.regs .rcx _ rfl) (h3.hm.regs .r8 _ rfl)
-      (by rw [h2]; exact Nat.lt_succ_self _)) fun st3 h4 ↦ ?_
+      (by rw [h2]; exact Nat.lt_succ_self _) fun h ↦ absurd h (by decide)) fun st3 h4 ↦ ?_
     rcases h4 with ⟨g1, g2, C', P', g3, g4, _⟩ | h4
     · have hJ2 := hJ1.ret he g1 g3 g2
       refine g3.go0 hp w1587 he (by omega) g1.1 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)
@@ -384,7 +384,7 @@ theorem e1570_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
   have hJ := h.walk he h1 (fun _ ↦ rfl) hv (h1.same0.sub fun _ h ↦ List.mem_append_right _ h) (by decide)
   refine Eventually.bind (hv.reserve hre he hS h1.pc (h1.hm.regs .rdi _ rfl) (h1.hm.regs .rsi _ rfl)
     (congrArg BitVec.toNat ((h1.hm.regs .rdx _ rfl).trans h.1.r12)) (h1.hm.regs .rcx _ rfl) (h1.hm.regs .r8 _ rfl)
-    (by omega)) fun st2 h2 ↦ ?_
+    (by omega) (Mnt.big h.1.mt)) fun st2 h2 ↦ ?_
   rcases h2 with ⟨g1, g2, C', P', g3, g4, _⟩ | h2
   · have hJ2 := hJ.ret he g1 g3 g2
     refine g3.go0 hp w1577 he (by omega) g1.1 0 (by decide +kernel) [] (by decide +kernel) rfl (by decide +kernel)

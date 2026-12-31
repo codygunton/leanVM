@@ -140,9 +140,9 @@ private theorem ones_div {L : Nat} (hL : L < 64) :
   · rw [Nat.sub_add_cancel hp, hpq]; omega
 
 /-- **`capacity_to_buckets(x)` for `x ≥ 15`**: with `x ≤ 2^61 - 1` (the code's
-check), a power `2^e` of at least `32` and at most `2^62` above `8 x / 7`. -/
+check), a power `2^e` of at least `32` and at most `2^62` above `8 x / 7`, and below `4 x`. -/
 theorem rB_spec {x : BitVec 64} (h15 : 15 ≤ x.toNat) (h61 : x.toNat ≤ 2305843009213693951) :
-    ∃ e, (rB x).toNat + 1 = 2 ^ e ∧ 5 ≤ e ∧ e ≤ 62 ∧ 8 * x.toNat < 7 * 2 ^ e + 7 := by
+    ∃ e, (rB x).toNat + 1 = 2 ^ e ∧ 5 ≤ e ∧ e ≤ 62 ∧ 8 * x.toNat < 7 * 2 ^ e + 7 ∧ 2 ^ e < 4 * x.toNat := by
   have e1 : (yB x).toNat = 8 * x.toNat := by
     simp only [yB, BinOp.apply, low_W64, ext_W64]
     rw [show shiftCount .W64 (BitVec.ofNat 64 3) = 3 from rfl, BitVec.toNat_shiftLeft,
@@ -223,12 +223,21 @@ theorem rB_spec {x : BitVec 64} (h15 : 15 ≤ x.toNat) (h61 : x.toNat ≤ 230584
     have h1 : tn - 1 < 2 ^ 62 := by omega
     have h2 : Nat.log2 (tn - 1) < 62 := (Nat.log2_lt hun).mpr h1
     omega
-  refine ⟨L + 1, by omega, by omega, he, by omega⟩
+  have hge : 2 ^ L ≤ tn - 1 := by rw [← hL]; exact Nat.log2_self_le hun
+  refine ⟨L + 1, by omega, by omega, he, by omega, by rw [Nat.pow_succ]; omega⟩
+
+/-- The bucket count for `x ≥ 15` is below `4 x`. -/
+theorem big_lt {x : BitVec 64} (h15 : 15 ≤ x.toNat) (h61 : x.toNat ≤ 2305843009213693951) :
+    (BinOp.apply .add .W64 (rB x) (BitVec.ofNat 64 1)).toNat < 4 * x.toNat := by
+  obtain ⟨e, he, h5, h58, h7, h8⟩ := rB_spec h15 h61
+  have h58' : 2 ^ e ≤ 2 ^ 62 := Nat.pow_le_pow_right (by decide) h58
+  rw [add_toNat (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
+  exact he ▸ h8
 
 /-- **The bucket count for `x ≥ 15`** holds `x` entries. -/
 theorem bOk_big {x : BitVec 64} (h15 : 15 ≤ x.toNat) (h61 : x.toNat ≤ 2305843009213693951) :
     BOk x.toNat (BinOp.apply .add .W64 (rB x) (BitVec.ofNat 64 1)) := by
-  obtain ⟨e, he, h5, h58, h7⟩ := rB_spec h15 h61
+  obtain ⟨e, he, h5, h58, h7, -⟩ := rB_spec h15 h61
   have hb : (BinOp.apply .add .W64 (rB x) (BitVec.ofNat 64 1)).toNat = 2 ^ e := by
     have h58' : 2 ^ e ≤ 2 ^ 62 := Nat.pow_le_pow_right (by decide) h58
     rw [add_toNat (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]
@@ -264,6 +273,14 @@ theorem bOk_small {x : BitVec 64} (h1 : 1 ≤ x.toNat) (h15 : x.toNat < 15) :
   · exact ⟨2, h, by decide⟩
   · exact ⟨3, h, by decide⟩
   · exact ⟨4, h, by decide⟩
+
+/-- The bucket count for `1 ≤ x < 15` is 16 or less. -/
+theorem small_le {x : BitVec 64} (h1 : 1 ≤ x.toNat) (h15 : x.toNat < 15) : (smallB x).toNat ≤ 16 := by
+  obtain ⟨h, -⟩ := small_table ⟨x.toNat, h15⟩ h1
+  have hx : BitVec.ofNat 64 x.toNat = x := by
+    apply BitVec.eq_of_toNat_eq; rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt x.isLt]
+  rw [hx] at h
+  omega
 
 /-- The code's `growth_left` and mask, checked for each power of two from `4` to `2^62`. -/
 private theorem cap_table : ∀ e : Fin 61,
@@ -302,6 +319,15 @@ theorem mulC64 {a b : Sym} (h : (SBool.cmp .mulC .W64 a b).eval env = false) :
   simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.unsigned, bne_eq_false_iff_eq] at h
   simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
   exact Int.ofNat_inj.mp (h.trans (Int.natCast_mul _ _).symm)
+
+/-- A carry of the product: there are `2 ^ 59` buckets or more. -/
+theorem mul_big (h : (SBool.cmp .mulC .W64 b (.lit 24)).eval env = true) : 2 ^ 59 ≤ (b.eval env).toNat := by
+  refine Classical.byContradiction fun hc ↦ ?_
+  simp only [SBool.eval, CmpOp.apply, low_W64, BitVec.unsigned, bne_iff_ne] at h
+  refine h ?_
+  have h24 : ((Sym.lit 24).eval env).toNat = 24 := rfl
+  rw [BitVec.toNat_mul, h24, Nat.mod_eq_of_lt (show _ < 2 ^ 64 by omega)]
+  exact Int.natCast_mul _ _
 
 /-- `24 b` rounded up to a multiple of 16: the control bytes' place in the block. -/
 def offS (b : Sym) : Sym :=
@@ -351,6 +377,28 @@ theorem size_eq {e : Nat} (hb : (b.eval env).toNat = 2 ^ e) (he : 2 ≤ e)
   refine ⟨hle, a2, a3, ?_⟩
   rw [sizeS, add64, BitVec.toNat_add, a3, a2, Nat.mod_eq_of_lt (by omega)]
   omega
+
+/-- **The size's check** fails only for `2 ^ 59` buckets or more. -/
+theorem size_big {x y : Sym} {e : Nat} (hb : (b.eval env).toNat = 2 ^ e) (he : 2 ≤ e)
+    (hm : (SBool.cmp .mulC .W64 b (.lit 24)).eval env = false)
+    (h : (SBool.cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 x (.ite (.and (.not (.cmp .ult .W64 (sizeS b) (.lit 9223372036854775792)))
+      (.not (.cmp .eq .W64 (sizeS b) (.lit 9223372036854775792)))) (.lit 1) (.lit 0))) (.bin .merge .W8 y
+      (.ite (.cmp .addC .W64 (.bin .add .W64 b (.lit 16)) (offS b)) (.lit 1) (.lit 0)))) (.lit 0)).eval env = false) :
+    2 ^ 59 ≤ (b.eval env).toNat := by
+  obtain ⟨-, z2, z3, z4⟩ := size_eq hb he hm
+  refine Classical.byContradiction fun hc ↦ ?_
+  have h58 : e ≤ 58 := by
+    by_contra hc'
+    exact hc (hb ▸ Nat.pow_le_pow_right (by decide) (by omega))
+  have hle : (b.eval env).toNat ≤ 2 ^ 58 := hb ▸ Nat.pow_le_pow_right (by decide) h58
+  rw [or_flags, Bool.and_eq_false_iff, Bool.not_eq_false', Bool.not_eq_false'] at h
+  rcases h with h | h
+  · have h2 := max_lt h
+    rw [z4, show ((Sym.lit 9223372036854775792).eval env).toNat = 2 ^ 63 - 16 by
+      show (BitVec.ofNat 64 9223372036854775792).toNat = _; decide] at h2
+    omega
+  · have h2 := addC_big h
+    omega
 
 end
 

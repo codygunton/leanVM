@@ -32,6 +32,8 @@ structure Ent [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitV
   off : ∀ i < 16, ¬ InBlks (wordsBlk p cap) (reg m0 .rdi + BitVec.ofNat 64 i)
   cap0 : WordAt m0.dmem (reg m0 .rdi) 8 cap
   ptr0 : WordAt m0.dmem (reg m0 .rdi + 8#64) 8 p.toNat
+  len : (reg m0 .rsi).toNat ≤ cap
+  add : (reg m0 .rdx).toNat ≤ (reg m0 .r13).toNat - (reg m0 .rbp).toNat + 1
 
 /-- The function's writes. -/
 def Wr (S : Nat) (m0 : MachineData) (p : BitVec 64) : Prop := scratch m0 S p ∨ InRange (reg m0 .rdi) 16 p
@@ -46,7 +48,7 @@ def cs : List Reg64 := [.rbp, .r12, .r13, .r15]
 abbrev envR (m0 m : MachineData) (ret : BitVec 64) : Env := wenv 48 m0 [(reg m0 .rdi, 16)] [] m ret
 
 /-- What the function's run reaches: its return, or a stop. -/
-def Goal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap : Nat) (m0 : MachineData)
+def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (p : BitVec 64) (cap : Nat) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ' q cap',
     Eff rt S σ0 σ' (InRange (reg m0 .rdi) 16) (wordsBlk p cap) (wordsBlk q cap') m0 st.data ∧
@@ -110,37 +112,74 @@ section
 variable [Host] {rt : Runtime} {S S0 k : Nat} {σ0 σ : RtState} {p : BitVec 64} {cap : Nat} {L R : List Blk}
   {m0 : MachineData} {st : MachineState}
 
+/-- **A size that is too large** comes from a large live block, or from a range of `2 ^ 56` CPUs or more. -/
+theorem big_of (he : Ent rt S σ0 p cap m0) (hR : σ0.live.Perm (wordsBlk p cap ++ R)) {m : MachineData}
+    (hB : Body rt σ0 (wordsBlk p cap) (Wr S m0) R m0 σ (wordsBlk p cap) m)
+    (h : 2 ^ 60 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ∨ 2 ^ 60 ≤ cap + cap) : BigRange m.dmem ∨ BigCpuRange m0 := by
+  have h1 := he.len
+  have h2 := he.add
+  by_cases h3 : 2 ^ 58 ≤ cap
+  · exact .inl (hB.big hR (big_buf hR (by omega)))
+  · refine .inr ?_
+    unfold BigCpuRange
+    omega
+
+omit [Host] in
+/-- The range is in two registers that the function does not write. -/
+theorem cpus_reg {m m1 : MachineData} (h : BigCpuRange m) (h1 : ∀ r ∈ [Reg64.r13, .rbp], reg m1 r = reg m r) : BigCpuRange m1 := by
+  unfold BigCpuRange
+  rw [h1 .r13 (by simp), h1 .rbp (by simp)]
+  exact h
+
 /-- The overflow's call of `handle_error`. -/
 theorem at28 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S)
     (hB : Body rt σ0 (wordsBlk p cap) (Wr S m0) R m0 σ L st.data)
-    (hr : rspOf st.data = fr 48 m0 + BitVec.ofNat 64 8) (hpc : st.pc = Host.addrOf (k + 28)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) st := by
+    (hr : rspOf st.data = fr 48 m0 + BitVec.ofNat 64 8) (hw : BigRange st.data.dmem ∨ BigCpuRange st.data)
+    (hpc : st.pc = Host.addrOf (k + 28)) : Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) st := by
   refine wstep (Ws := [(reg m0 .rdi, 16)]) (Rs := []) (j := 31) hp w28 (env_wf he hS hB) hpc (by decide +kernel) rfl
     ⟨rfl, rfl, trivial⟩ ⟨hr, trivial⟩ trivial (fun _ h ↦ nomatch h) trivial trivial [(0, 0, 8)] (by decide +kernel)
-    fun lf hlf st1 h _ _ ↦ ?_
+    fun lf hlf st1 h hk _ ↦ ?_
   rw [List.mem_singleton] at hlf
   subst hlf
-  exact .done _ (.inr ⟨"_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error", by simp [topoStops], h.2.2.1⟩)
+  refine .done _ (.inr (.of_call .cpusSum hp h.2.2 (hw.imp (·.kept hk) fun hw ↦ cpus_reg hw fun r hr ↦ ?_)))
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+  rcases hr with rfl | rfl
+  · exact h.1.regs .r13 (.reg .r13) rfl
+  · exact h.1.regs .rbp (.reg .rbp) rfl
 
-/-- The error's call of `handle_error`. -/
+/-- The error's call of `handle_error`: RDI is the word at `16` in the frame. -/
 theorem at31 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S)
     (hB : Body rt σ0 (wordsBlk p cap) (Wr S m0) R m0 σ L st.data)
-    (hr : rspOf st.data = fr 48 m0 + BitVec.ofNat 64 8) (hpc : st.pc = Host.addrOf (k + 31)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) st := by
+    (hr : rspOf st.data = fr 48 m0 + BitVec.ofNat 64 8) {a : BitVec 64}
+    (ha : WordAt st.data.dmem (fr 48 m0 + BitVec.ofNat 64 16) 8 a.toNat)
+    (hw : a = 0 → BigRange st.data.dmem ∨ BigCpuRange st.data)
+    (hpc : st.pc = Host.addrOf (k + 31)) : Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) st := by
   refine wstep (Ws := [(reg m0 .rdi, 16)]) (Rs := []) (j := 35) hp w31 (env_wf he hS hB) hpc (by decide +kernel) rfl
     ⟨rfl, rfl, trivial⟩ ⟨hr, trivial⟩ trivial (fun _ h ↦ nomatch h) trivial trivial [(0, 0, 8)] (by decide +kernel)
-    fun lf hlf st1 h _ _ ↦ ?_
+    fun lf hlf st1 h hk _ ↦ ?_
   rw [List.mem_singleton] at hlf
   subst hlf
-  exact .done _ (.inr ⟨"_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error", by simp [topoStops], h.2.2.1⟩)
+  have hl : (Sym.load 0 16 8).eval (envR m0 st.data (Host.addrOf (k + 35)).toBitVec) = a :=
+    (load_word rfl ha).trans (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
+  have hdi : reg st1.data .rdi = a := (h.1.regs .rdi (.load 0 16 8) rfl).trans hl
+  refine .done _ (.inr (.of_call .cpusGrow hp h.2.2 ?_))
+  by_cases h0 : a = 0
+  · refine .inr ((hw h0).imp (·.kept hk) fun hw ↦ cpus_reg hw fun r hr ↦ ?_)
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact h.1.regs .r13 (.reg .r13) rfl
+    · exact h.1.regs .rbp (.reg .rbp) rfl
+  · exact .inl (hdi ▸ h0)
 
 /-- **From `finish_grow`'s return**: `n` words are asked for; its result is at `8` in the frame. -/
 theorem back19 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 p cap m0) (hS : 48 ≤ S)
     (hR : σ0.live.Perm (wordsBlk p cap ++ R)) {n : BitVec 64}
     (hB : Body rt σ0 (wordsBlk p cap) (Wr S m0) R m0 σ L st.data) (hf : Fr 48 8 [] pu cs m0 st.data)
     (hbx : reg st.data .rbx = reg m0 .rdi) (h14 : reg st.data .r14 = n) (hpc : st.pc = Host.addrOf (k + 19))
-    (hout : WordAt st.data.dmem (fr 48 m0 + BitVec.ofNat 64 8) 8 1 ∨ ∃ q : BitVec 64,
-      L.Perm (wordsBlk q n.toNat) ∧ WordAt st.data.dmem (fr 48 m0 + BitVec.ofNat 64 16) 8 q.toNat)
+    (hout : (WordAt st.data.dmem (fr 48 m0 + BitVec.ofNat 64 8) 8 1 ∧ ∃ a : BitVec 64,
+      WordAt st.data.dmem (fr 48 m0 + BitVec.ofNat 64 16) 8 a.toNat ∧ (a = 0 → BigRange st.data.dmem ∨ BigCpuRange m0)) ∨ ∃ q : BitVec 64,
+      L.Perm (wordsBlk q n.toNat) ∧ WordAt st.data.dmem (fr 48 m0 + BitVec.ofNat 64 16) 8 q.toNat ∧
+      WordAt st.data.dmem (fr 48 m0 + BitVec.ofNat 64 8) 8 0)
     (h1 : (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ n.toNat) (h2 : cap ≤ n.toNat) (h3 : 0 < n.toNat) :
     Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) st := by
   refine wstep (Ws := [(reg m0 .rdi, 16)]) (Rs := []) (j := 0) hp w19 (env_wf he hS hB) hpc (by decide +kernel)
@@ -148,12 +187,29 @@ theorem back19 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 p cap m0) 
     trivial trivial [(1, 0, 16)] (by decide +kernel) fun lf hlf st1 h hk hs ↦ ?_
   have hB1 := body_leaf he hS hB hk hs (b := 0) rfl (by decide)
   rcases List.mem_cons.mp hlf with rfl | hlf
-  · obtain ⟨hm, -, hpc1⟩ := h
-    exact at31 hp he hS hB1 ((hm.regs .rsp _ rfl).trans (eval_ptr (sz := 56) rfl 8)) hpc1
+  · obtain ⟨hm, hc, hpc1⟩ := h
+    rcases hout with ⟨-, a, ha, hb⟩ | ⟨q, -, -, hw⟩
+    · have hs1 : SameOutside st.data.dmem st1.data.dmem (InLim (envR m0 st.data (Host.addrOf (k + 0)).toBitVec) []) :=
+        hm.sameOutside_within (env_wf he hS hB) (by decide +kernel)
+      refine at31 hp he hS hB1 ((hm.regs .rsp _ rfl).trans (eval_ptr (sz := 56) rfl 8))
+        (ha.of_agree fun i _ ↦ hs1 _ fun ⟨_, h, _⟩ ↦ nomatch h) (fun h0 ↦ (hb h0).imp (·.kept hk) fun hb ↦ cpus_reg hb fun r hr ↦ ?_) hpc1
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl
+      · exact (hm.regs .r13 (.reg .r13) rfl).trans (hf.cs .r13 (by simp [cs]))
+      · exact (hm.regs .rbp (.reg .rbp) rfl).trans (hf.cs .rbp (by simp [cs]))
+    · -- The result is a block: the other branch.
+      have hw' : WordAt st.data.dmem (fr 48 m0 + BitVec.ofNat 64 8) 8 (0#64).toNat := hw
+      have h4 : WordAt st.data.dmem (fr 48 m0 + BitVec.ofNat 64 8) 4 (0#64).toNat :=
+        wordAt_of_bytes (by decide) fun i hi ↦ by rw [addr_add]; exact hw'.bytes i (by omega)
+      have hl : (Sym.load 0 8 4).eval (envR m0 st.data (Host.addrOf (k + 0)).toBitVec) = 0#64 := load_word rfl h4
+      have hc' : (SBool.cmp .eq .W32 (.load 0 8 4) (.lit 1)).eval (envR m0 st.data (Host.addrOf (k + 0)).toBitVec) =
+        true := hc.1
+      rw [SBool.eval, hl] at hc'
+      exact absurd (show CmpOp.apply .eq .W32 0#64 (BitVec.ofNat 64 1) = true from hc') (by decide)
   rw [List.mem_singleton] at hlf
   subst hlf
   obtain ⟨hm, hc, hpc1⟩ := h
-  rcases hout with hw | ⟨q, hL, hw⟩
+  rcases hout with ⟨hw, -⟩ | ⟨q, hL, hw, -⟩
   · -- The result is an error: the other branch.
     have hc' : (SBool.cmp .eq .W32 (.load 0 8 4) (.lit 1)).eval (envR m0 st.data (Host.addrOf (k + 0)).toBitVec) =
       false := hc.1
@@ -188,8 +244,17 @@ theorem at0 (hp : NativeRustcX64.Placed code k) (hg : GrowUsizeSpec rt S0) (he :
     [(0, 0, 48)] (by decide +kernel) fun lf hlf st1 h hk hs ↦ ?_
   have hB1 := body_leaf he hS' hB0 hk hs (b := 48) rfl (by decide)
   rcases List.mem_cons.mp hlf with rfl | hlf
-  · obtain ⟨hm, -, hpc1⟩ := h
-    exact at28 hp he hS' hB1 ((hm.regs .rsp _ rfl).trans (eval_ptr (sz := 56) rfl 8)) hpc1
+  · obtain ⟨hm, hc, hpc1⟩ := h
+    have hsum := addC_big (show (SBool.cmp .addC .W64 (.reg .rdx) (.reg .rsi)).eval (envR m0 m0 (Host.addrOf (k + 19)).toBitVec) =
+      true from hc.1)
+    refine at28 hp he hS' hB1 ((hm.regs .rsp _ rfl).trans (eval_ptr (sz := 56) rfl 8)) ((big_of he hR hB1 (.inl ?_)).imp id
+      fun hb ↦ cpus_reg hb fun r hr ↦ ?_) hpc1
+    · have h2 : 2 ^ 64 ≤ (reg m0 .rdx).toNat + (reg m0 .rsi).toNat := hsum
+      omega
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl
+      · exact hm.regs .r13 (.reg .r13) rfl
+      · exact hm.regs .rbp (.reg .rbp) rfl
   rw [List.mem_singleton] at hlf
   subst hlf
   obtain ⟨hm, hc, hpc1⟩ := h
@@ -209,7 +274,8 @@ theorem at0 (hp : NativeRustcX64.Placed code k) (hg : GrowUsizeSpec rt S0) (he :
   have hsn : (reg st1.data .rsi).toNat = cap := by rw [hsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hc64]
   -- The new one.
   have hN : (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ (reg st1.data .r14).toNat ∧
-      cap ≤ (reg st1.data .r14).toNat ∧ 0 < (reg st1.data .r14).toNat := by
+      cap ≤ (reg st1.data .r14).toNat ∧ 0 < (reg st1.data .r14).toNat ∧ (2 ^ 60 ≤ (reg st1.data .r14).toNat →
+        2 ^ 60 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ∨ 2 ^ 60 ≤ cap + cap) := by
     have hv := congrArg BitVec.toNat (hm.regs .r14 _ rfl)
     have hsum := addC64 hc.1
     have hdbl : ((Sym.bin .add .W64 (.load 1 0 8) (.load 1 0 8)).eval
@@ -223,17 +289,30 @@ theorem at0 (hp : NativeRustcX64.Placed code k) (hg : GrowUsizeSpec rt S0) (he :
       (.bin .add .W64 (.load 1 0 8) (.load 1 0 8)))) (.not (.cmp .eq .W64 (.bin .add .W64 (.reg .rdx) (.reg .rsi))
       (.bin .add .W64 (.load 1 0 8) (.load 1 0 8))))) (.bin .add .W64 (.reg .rdx) (.reg .rsi))
       (.bin .add .W64 (.load 1 0 8) (.load 1 0 8))) (env := envR m0 m0 (Host.addrOf (k + 19)).toBitVec)
-    rw [← hv] at h2
+    have h5 := max4_big (a := .ite (.and (.not (.cmp .ult .W64 (.bin .add .W64 (.reg .rdx) (.reg .rsi))
+      (.bin .add .W64 (.load 1 0 8) (.load 1 0 8)))) (.not (.cmp .eq .W64 (.bin .add .W64 (.reg .rdx) (.reg .rsi))
+      (.bin .add .W64 (.load 1 0 8) (.load 1 0 8))))) (.bin .add .W64 (.reg .rdx) (.reg .rsi))
+      (.bin .add .W64 (.load 1 0 8) (.load 1 0 8))) (env := envR m0 m0 (Host.addrOf (k + 19)).toBitVec)
+    have h6 := max2_or (a := .bin .add .W64 (.reg .rdx) (.reg .rsi)) (b := .bin .add .W64 (.load 1 0 8) (.load 1 0 8))
+      (env := envR m0 m0 (Host.addrOf (k + 19)).toBitVec)
+    rw [hdbl, hsum] at h6
+    rw [← hv] at h2 h5
     have h3 : (reg m0 .rdx).toNat + (reg m0 .rsi).toNat ≤ _ := h1.1
     have h4 : _ ≤ (reg st1.data .r14).toNat ∧ 0 < (reg st1.data .r14).toNat := h2
-    exact ⟨by omega, by omega, h4.2⟩
+    have h7 : 4 < (reg st1.data .r14).toNat → (reg st1.data .r14).toNat = _ := h5
+    refine ⟨by omega, by omega, h4.2, fun h8 ↦ ?_⟩
+    have h9 := h7 (by omega)
+    rcases h6 with h6 | h6
+    · have h10 : _ = (reg m0 .rdx).toNat + (reg m0 .rsi).toNat := h6
+      exact .inl (by omega)
+    · exact .inr (by omega)
   -- The call.
   obtain ⟨ho, hoff⟩ := frame_out (F := 48) (S' := S0) (o := 8) (n := 24) hB1 he.pre he.ok.2.2 hf1.rsp0 hS (by decide)
     (by decide) (by decide)
   have hok : CallOk rt S0 σ0 (wordsBlk p cap) st1.data := hB1.callOk he.ok hf1.rsp0 hS (by decide) hf1.df
     (L' := []) (by rw [List.append_nil])
   refine Eventually.bind (Spec.apply (hg σ0) hpc1.1 ⟨by rw [hdx, hsn]; exact hok, by rw [hdi]; exact ho,
-    by rw [hdx, hsn, hdi]; exact hoff, by rw [hcx]; exact hN.2.2⟩) fun st2 ⟨h1, h2, σ', hq⟩ ↦ ?_
+    by rw [hdx, hsn, hdi]; exact hoff, by rw [hcx]; exact hN.2.2.1⟩) fun st2 ⟨h1, h2, σ', hq⟩ ↦ ?_
   rw [hdx, hsn, hdi, hcx] at hq
   have h0 := he.pre.1.1
   have hG : ∀ q, InRange (fr 48 m0 + BitVec.ofNat 64 8) 24 q → Wr S m0 q ∨ InBlks (wordsBlk p cap) q := fun q hq ↦ by
@@ -246,27 +325,31 @@ theorem at0 (hp : NativeRustcX64.Placed code k) (hg : GrowUsizeSpec rt S0) (he :
       rw [Sym.inRange_iff ho.1.2.1, fr_off he.pre.1 hS' (by omega), fr_off he.pre.1 hS' (by omega)] at hq
       omega
   have fin : ∀ gv, Eff rt S0 σ0 σ' (InRange (fr 48 m0 + BitVec.ofNat 64 8) 24) (wordsBlk p cap) gv st1.data st2.data →
-      (WordAt st2.data.dmem (fr 48 m0 + BitVec.ofNat 64 8) 8 1 ∨ ∃ q : BitVec 64,
+      ((gv = wordsBlk p cap ∧ WordAt st2.data.dmem (fr 48 m0 + BitVec.ofNat 64 8) 8 1 ∧ ∃ a : BitVec 64,
+          WordAt st2.data.dmem (fr 48 m0 + BitVec.ofNat 64 16) 8 a.toNat ∧ (a = 0 → 2 ^ 60 ≤ (reg st1.data .r14).toNat)) ∨ ∃ q : BitVec 64,
         gv = wordsBlk q (reg st1.data .r14).toNat ∧
-          WordAt st2.data.dmem (fr 48 m0 + BitVec.ofNat 64 16) 8 q.toNat) →
+          WordAt st2.data.dmem (fr 48 m0 + BitVec.ofNat 64 16) 8 q.toNat ∧ WordAt st2.data.dmem (fr 48 m0 + BitVec.ofNat 64 8) 8 0) →
       Eventually (step1 Host.exe) (Goal rt S σ0 p cap m0) st2 := fun gv e hw ↦ by
     obtain ⟨hB2, hf2⟩ := eff_next (b := 32) hB1 hf1 he.pre he.ok.2.2 hS (fun _ h ↦ .inl h) (by decide) (by decide)
       (by decide) e h2 (L' := []) (by rw [List.append_nil]) hG hGf
     have hcs : ∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r := e.post.1.1
     refine back19 (n := reg st1.data .r14) hp he hS' hR hB2 hf2
       ((hcs .rbx rfl).trans ((hm.regs .rbx _ rfl).trans (BitVec.add_zero _))) (hcs .r14 rfl) (h1.trans hpc1.2)
-      (hw.imp id fun ⟨q, h3, h4⟩ ↦ ⟨q, by rw [h3, List.append_nil], h4⟩) hN.1 hN.2.1 hN.2.2
-  rcases hq with ⟨e, hw⟩ | ⟨q, e, -, hw⟩
-  · exact fin _ e (.inl hw)
-  · refine fin _ e (.inr ⟨q, rfl, ?_⟩)
+      (hw.imp (fun ⟨h3, h4, a, h5, h6⟩ ↦ ⟨h4, a, h5, fun h0 ↦ by
+        rw [h3, List.append_nil] at hB2
+        exact big_of he hR hB2 (hN.2.2.2 (h6 h0))⟩) fun ⟨q, h3, h4⟩ ↦ ⟨q, by rw [h3, List.append_nil], h4⟩) hN.1 hN.2.1 hN.2.2.1
+  rcases hq with ⟨e, hw, a, ha, hb⟩ | ⟨q, e, h0, hw⟩
+  · refine fin _ e (.inl ⟨rfl, hw, a, ?_, hb⟩)
+    rwa [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add] at ha
+  · refine fin _ e (.inr ⟨q, rfl, ?_, h0⟩)
     rwa [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, addr_add] at hw
 
 /-- **`do_reserve_and_handle` meets its contract**, with 48 bytes of stack besides `finish_grow`'s. -/
 theorem reserve_usize_spec (hp : NativeRustcX64.Placed code k) (hg : GrowUsizeSpec rt S0) (hS : 48 + S0 ≤ S) :
     ReserveUsizeSpec rt S := by
-  rintro σ0 p cap m0 ⟨h1, h2, h3, h4, h5⟩
+  rintro σ0 p cap m0 ⟨h1, h2, h3, h4, h5, h6, h7⟩
   rw [show Kraken.label! reserveUsizeLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
-  exact at0 hp hg ⟨h1, h2, h3, h4, h5⟩ hS
+  exact at0 hp hg ⟨h1, h2, h3, h4, h5, h6, h7⟩ hS
 
 #guard_axioms reserve_usize_spec
 
