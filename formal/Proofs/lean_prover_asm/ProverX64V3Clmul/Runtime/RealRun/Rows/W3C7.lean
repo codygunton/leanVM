@@ -5,7 +5,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Kit
 /-!
 # Wave 3, C7 on a record: the layout and the build
 
-The rows of `drafts/targets/C7.01.lean`, `C7.02.lean`, `C7.09.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C7.03 to C7.07 (their drafts import modules that are not on main), C7.01:stackLog (it imports `ProverEnd.Complete`) are in `W3Blocked.lean`.
+The rows of `drafts/targets/C7.01.lean`, `C7.02.lean`, `C7.09.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C7.03 to C7.07 are in `W3C7R.lean`, C7.01:stackLog (it imports `ProverEnd.Complete`) in `W3Blocked.lean`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
