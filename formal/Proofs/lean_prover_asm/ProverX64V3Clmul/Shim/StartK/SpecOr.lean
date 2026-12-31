@@ -55,7 +55,7 @@ theorem startSpecOr {H : Hasher} (hps : Placed ProverX64V3Clmul.Prove.LeanvmProv
 theorem start_callOr_cont_of_contracts (hps : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hl : Kraken.label! startLabel = Host.addrOf k) (hp : StartPlaced)
     (h : RuntimeContracts rt S0 Sw tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
     (hks : RandomStateCont (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ StartPostK shimRepr rt (S + fsz) SM tb σ x m st.data) ∨ ProverX64V3Clmul.Runtime.AllocAbort st ∨ E st) rt S SM tb m.dmem) (hpre : StartPreK rt (S + fsz) SM tb σ x R buf cap m) : StartCallOr E shimRepr rt (S + fsz) SM tb σ x m :=
-  start_callOr_cont hps hl (startCalleesCore_of_contracts hp h hT0 hS) hks (by omega) hpre
+  start_callOr_cont hps hl (startCalleesCore_of_contracts hp h.alloc hT0 hS) hks (by omega) hpre
 
 /-- **One call of `start`**, from the placed code and the runtime's contracts. -/
 theorem start_callOr_of_contracts (hps : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hl : Kraken.label! startLabel = Host.addrOf k) (hp : StartPlaced)
@@ -67,7 +67,7 @@ theorem start_callOr_of_contracts (hps : Placed ProverX64V3Clmul.Prove.LeanvmPro
 theorem startSpecOr_of_contracts (hps : Placed ProverX64V3Clmul.Prove.LeanvmProverPinStart.code k) (hl : Kraken.label! startLabel = Host.addrOf k) (hp : StartPlaced)
     (h : RuntimeContracts rt S0 Sw tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
     (hks : RandomStateSpecOr E rt S SM tb) : StartSpecOr E shimRepr rt (S + fsz) SM tb :=
-  startSpecOr hps hl (startCalleesCore_of_contracts hp h hT0 hS) hks (by omega)
+  startSpecOr hps hl (startCalleesCore_of_contracts hp h.alloc hT0 hS) hks (by omega)
 
 end
 

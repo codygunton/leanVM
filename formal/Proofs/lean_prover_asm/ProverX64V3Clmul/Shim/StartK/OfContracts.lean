@@ -47,7 +47,7 @@ variable [Host] {rt : Runtime} {S0 Sw S : Nat} {tb cell : BitVec 64} {off : Nat}
 
 /-- **`Program::new`'s contract**, its stops only failed allocations, from the placed code and the runtime's
 contracts. -/
-theorem programNew_of_contracts (hp : StartPlaced) (h : RuntimeContracts rt S0 Sw tb cell off)
+theorem programNew_of_contracts (hp : StartPlaced) (h : AllocLibrary rt S0)
     (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S) :
     ProgramNew.ProgramNewAllocSpec rt S := by
   obtain ⟨k, hpn⟩ := hp.programNew
@@ -78,11 +78,11 @@ theorem programNew_of_contracts (hp : StartPlaced) (h : RuntimeContracts rt S0 S
 /-- **`start`'s callees but `RandomState::new` meet their contracts**, for the hasher `sipU32`: from their code and the runtime's
 contracts at `S0`. -/
 theorem startCalleesCore_of_contracts (hp : StartPlaced)
-    (h : RuntimeContracts rt S0 Sw tb cell off)
+    (h : AllocLibrary rt S0)
     (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S) :
     StartCalleesCore rt S ProverAsm.Model.SipHash.sipU32 := by
   have hpn := programNew_of_contracts hp h hT0 hS
-  obtain ⟨⟨-, -, hcpy, -, hset, -, hmal, -, hre, -, hfree, -⟩, -⟩ := h
+  obtain ⟨hcpy, -, hset, hmal, -, hre, -, hfree, -⟩ := h
   obtain ⟨_, hfg3⟩ := hp.finishGrow
   have hfg : ∀ size, ProverAsm.Runtime.X64.FinishGrow.FgSpecAl
       ProverAsm.Runtime.X64.GrowOneCopies.pinFgSym rt (S0 + 80) size :=
@@ -138,7 +138,7 @@ theorem startCallees_of_contracts {SM : BitVec 64 → Prop} (hp : StartPlaced)
     (h : RuntimeContracts rt S0 Sw tb cell off)
     (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0) (hS : S0 + 10608 ≤ S)
     (hrk : RandomStateSpec rt S SM tb) : StartCallees rt S ProverAsm.Model.SipHash.sipU32 SM tb :=
-  { startCalleesCore_of_contracts hp h hT0 hS with randomState := hrk }
+  { startCalleesCore_of_contracts hp h.alloc hT0 hS with randomState := hrk }
 
 end
 
