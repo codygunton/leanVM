@@ -53,10 +53,10 @@ structure LibOk [Host] (rt : Runtime) (tb : BitVec 64) (Op : OnceRun → Prop) :
         WordAt m1.dmem (reg m .rdi) 4 1 ∧ Op ⟨S, m, m1⟩)
       ⟨m, Kraken.label! onceCallLabel⟩
   /-- The closure's return in an open call runs to `Once::call`'s, the word COMPLETE. The call's stack is data memory,
-  and the GOT slot of `syscall`, which the pinned code calls if the word says that a caller waits, has its value. -/
+  and the GOT slot of `syscall`, which the pinned code calls if the word says that a caller waits, has its value. The word is at a multiple of 4. -/
   onceEnd : ∀ {Rd Wr : BitVec 64 → Prop} {o : OnceRun} {st : MachineState} {post : MachineState → Prop}, Op o →
     OnceEndIn Rd Wr o st post → (∀ q, scratchRet o.m (o.S + onceFrame) q → (st.data.dmem.get? q).isSome) →
-    WordAt st.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat →
+    WordAt st.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat → (reg o.m .rdi).toNat % 4 = 0 →
     Eventually (step1 Host.exe) post st
   /-- `Once::call` on the word COMPLETE returns, and changes only its stack. -/
   onceDone : ∀ (S : Nat) (σ : RtState) (f : Int64) (m : MachineData), OncePre rt S σ f m → WordAt m.dmem (reg m .rdi) 4 0 →
@@ -226,7 +226,7 @@ theorem LibOk.segEnd (L : LibOk rt tb Op) (hW : ∀ q, Wr q → Q q ∧ ¬ K q) 
     (h : SegEnd Host.exe rt tb on Rd Wr oR oW held Sh st G) (t : Tr rt Q K d0 st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ ∃ fr on', G fr on' st' ∧ (∀ o, on' = some o → Op o) ∧
       ∀ q, K q → st'.data.dmem.get? q = d0.get? q) st := by
-  rcases h with h | ⟨a, -, haS, hat, ⟨-, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, ho, hwd, -, h⟩ | ⟨-, h⟩ | ⟨-, h, -⟩
+  rcases h with h | ⟨a, -, haS, hat, ⟨-, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, ho, hwd, -, hal, h⟩ | ⟨-, h⟩ | ⟨-, h, -⟩
   · exact .done _ ⟨_, _, h, hop, t.keep⟩
   · refine .step _ _ (atomicAt_writes hat h) fun st' ⟨h1, h2⟩ => .done _ ⟨_, _, h1, hop, fun q hq => ?_⟩
     exact (h2 q fun hr => (hSh q (haS q hr).1).2 hq).trans (t.keep q hq)
@@ -263,7 +263,7 @@ theorem LibOk.segEnd (L : LibOk rt tb Op) (hW : ∀ q, Wr q → Q q ∧ ¬ K q) 
     refine (L.onceEnd (hop o ho) (post := fun st' ↦ G (fun _ ↦ False) none st' ∧ SameOutside st.data.dmem st'.data.dmem
       fun p ↦ InRange (reg o.m .rdi) 4 p ∨ scratch o.m (o.S + onceFrame) p)
       ⟨k1, k2, k3, k4, k5, k6, k7, k8, fun st' a b c d e f g i => ⟨hpost st' a b c d e f g i, i⟩⟩
-      (fun q hq => hRd q (k7 q hq)) hsys).mono fun st' ⟨h1, h2⟩ => ⟨_, _, h1, (fun _ e => nomatch e), fun q hq =>
+      (fun q hq => hRd q (k7 q hq)) hsys hal).mono fun st' ⟨h1, h2⟩ => ⟨_, _, h1, (fun _ e => nomatch e), fun q hq =>
         (h2 q ?_).trans (t.keep q hq)⟩
     rintro (h | h)
     · exact (hSh q (hwd q h).1).2 hq
