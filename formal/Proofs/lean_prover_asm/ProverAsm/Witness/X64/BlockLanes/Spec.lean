@@ -38,7 +38,7 @@ theorem blockLanes_run [Host] {k kL : Nat}
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code kL) {rt : Runtime} {S S' : Nat}
     (hms : MallocSpec rt S') (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hlin : LinearSpec)
     (hS : S' + 1400 ≤ S) (hl : linearStack ≤ S') (hc : 744 ≤ S') {slot : Option (BitVec 64)}
-    (hcpy : slot.isSome = true → MemcpySpec S') (σ : RtState) (depth : Nat) :
+    (hcpy : slot.isSome = true → MemcpySpec rt S') (σ : RtState) (depth : Nat) :
     ∀ m, BlockLanesPre rt S σ depth slot m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧
       rspOf st.data = rspOf m + 8#64 ∧ BlockLanesPost rt S σ depth slot m st.data) ∨ FailStop st)
       ⟨m, Kraken.label! ProverAsm.Contract.Layout.blockLanesIntoLabel⟩ := by
@@ -54,7 +54,7 @@ theorem blockLanes_run [Host] {k kL : Nat}
 theorem blockLanes_spec [Host] {k kL : Nat}
     (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code k)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code kL) {rt : Runtime} {S S' : Nat}
-    (hms : MallocSpec rt S') (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hcpy : MemcpySpec S')
+    (hms : MallocSpec rt S') (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hcpy : MemcpySpec rt S')
     (hlin : LinearSpec) (hS : S' + 1400 ≤ S) (hl : linearStack ≤ S') (hc : 744 ≤ S') :
     BlockLanesSpec rt S := fun σ depth _ m hpre ↦
   (blockLanes_run hp hpL hms hcs hfs hlin hS hl hc (fun _ ↦ hcpy) σ depth m hpre).mono fun _ h ↦
@@ -123,7 +123,7 @@ theorem blockLanes_spec_placed [Host] {k kL kLin : Nat}
     (hp : Placed ProverX64V3Clmul.KeccakGkr.WitnessBlockLanesInto.code k)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) {rt : Runtime} {S S' : Nat}
-    (hms : MallocSpec rt S') (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hcpy : MemcpySpec S')
+    (hms : MallocSpec rt S') (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hcpy : MemcpySpec rt S')
     (hS : S' + 1400 ≤ S) (hl : linearStack ≤ S') (hc : 744 ≤ S') :
     BlockLanesSpec rt S :=
   blockLanes_spec hp hpL hms hcs hfs hcpy (Linear.linear_spec hpLin) hS hl hc

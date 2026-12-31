@@ -97,7 +97,7 @@ theorem SpawnKnown.external (h : SpawnKnown rt Sc S0 off A K Sw lib) : SpawnExte
 
 /-- **One turn of the thread loop on the possible runs from `s0`**, each refusal with its cause. -/
 theorem spawnTurn_ends (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
-    (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) : SpawnTurnOr rt Sc off k tb (OrUnmet (KnownEnd k W s0) s0) :=
   spawnTurn_known hp H (fun _ h ↦ .inl (.inl (allocAbort_of_stop h))) (fun _ h ↦ .inl (.inr (.inr (.inr (.inr h)))))
     { ids := fun _ h _ _ _ ↦ .done _ (.inl (.inr (.inr (.inr (.inl h)))))
@@ -109,7 +109,7 @@ theorem spawnTurn_ends (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K S
 /-- **`POOL`'s setup on the possible runs from `s0`, with few threads**: it returns, or it is at an end of `KnownEnd`. The premises are those of `poolInitIn_cause`. -/
 theorem poolInitIn_known (hfew : FewThreads s0) (hb : initStack Sc ≤ rt.budget) (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
-    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") : PoolInitIn (OrUnmet (KnownEnd k W s0) s0) rt rt.budget tb off := by
   refine PoolInitIn.up (S := initStack Sc) (fun σ T m hm ↦ ?_) hb
   by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! poolInitLabel⟩
@@ -124,7 +124,7 @@ theorem poolInitIn_known (hfew : FewThreads s0) (hb : initStack Sc ≤ rt.budget
 /-- **The same with the code of a refused start**, if the pinned start routine meets `StartKnownSpec` (a premise in `H`). -/
 theorem poolInitIn_known_start (hfew : FewThreads s0) (hb : initStack Sc ≤ rt.budget) (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnKnown rt Sc S0 off A K Sw lib)
-    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") : PoolInitIn (OrUnmet (KnownEnd k StartRefusedBy s0) s0) rt rt.budget tb off :=
   poolInitIn_known hfew hb hp0 hp1 hp hP H.external hS hS' hmal hre hpos hmc hcxa htls hplt
 

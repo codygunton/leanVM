@@ -390,7 +390,7 @@ theorem memset_same {S : Nat} {m m' : MachineData} (h : UpToScratch S MemsetPost
   rwa [List.getElem_replicate] at this
 
 /-- **From `malloc`'s return**: a failed allocation is a stop; else the control bytes are set to `EMPTY`. -/
-theorem at102 (hp : NativeRustcX64.Placed code k) (hset : MemsetSpec S0) (hh1 : HashOneSpec S0) (he : Ent rt S σ0 ctrl t m0)
+theorem at102 (hp : NativeRustcX64.Placed code k) (hset : MemsetSpec rt S0) (hh1 : HashOneSpec S0) (he : Ent rt S σ0 ctrl t m0)
     (hS : 128 + S0 ≤ S) (hb : BOk (t.items + 1) (reg st.data .r13)) (hbn : (reg st.data .r13).toNat = b)
     (hble : b ≤ 2 ^ 59)
     (fin : ∀ st σ u l, Done rt S σ0 R ctrl t m0 σ (nb := nb) (b := b) u l st.data → st.pc = Host.addrOf (k + 386) →
@@ -525,7 +525,7 @@ theorem at102 (hp : NativeRustcX64.Placed code k) (hset : MemsetSpec S0) (hh1 : 
   exact this
 
 /-- **The block's size, and `malloc`.** -/
-theorem at77 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec S0) (hh1 : HashOneSpec S0)
+theorem at77 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec rt S0) (hh1 : HashOneSpec S0)
     (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S) (hb : BOk (t.items + 1) (reg st.data .r13))
     (hb4 : (reg st.data .r13).toNat < 4 * (t.items + 1) ∨ (reg st.data .r13).toNat ≤ 16)
     (fin : ∀ st σ nb b u l, Done rt S σ0 R ctrl t m0 σ nb b u l st.data → st.pc = Host.addrOf (k + 386) →
@@ -585,7 +585,7 @@ theorem at77 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset
       (Host.addrOf (k + 102)).toBitVec) he1 he2 hh.2.1.2.1 hh.2.1.1) hh.2.2
 
 /-- **The new number of buckets.** -/
-theorem at33 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec S0) (hh1 : HashOneSpec S0)
+theorem at33 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec rt S0) (hh1 : HashOneSpec S0)
     (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S) (h12 : (reg st.data .r12).toNat = t.items + 1)
     (fin : ∀ st σ nb b u l, Done rt S σ0 R ctrl t m0 σ nb b u l st.data → st.pc = Host.addrOf (k + 386) →
       Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st)
@@ -625,7 +625,7 @@ theorem at33 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset
     · exact small_le (by omega) h15'
 
 /-- **The entry.** -/
-theorem at0 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec S0) (hfree : FreeSpec rt S0)
+theorem at0 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec rt S0) (hfree : FreeSpec rt S0)
     (hh1 : HashOneSpec S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S) :
     Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 128 ≤ S := by omega
@@ -707,7 +707,7 @@ theorem at0 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset 
     (sizeM_val n8 hmask n24)
 
 /-- **`reserve_rehash` of the set of strings meets its contract**, with 128 bytes of stack besides its calls' `S0`. -/
-theorem set_rehash_spec (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec S0) (hfree : FreeSpec rt S0)
+theorem set_rehash_spec (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec rt S0) (hfree : FreeSpec rt S0)
     (hh1 : HashOneSpec S0) (hS : 128 + S0 ≤ S) : SetRehashSpec rt S := by
   rintro σ0 ctrl t m0 ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
   rw [show Kraken.label! setRehashLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]

@@ -156,7 +156,7 @@ variable [Host] {c : Ctx} {s t yp w : WalkState GPow} {p : Prediction Arg} {n : 
 /-- **From 4693 to BL's test**, whatever the outcome: `Q` from 4717, given what the rest of the tail
 needs. -/
 theorem tail_head (hp : Placed code c.k) (hL : Layout c)
-    (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hcpy : MemcpySpec (c.S + WalkMem.walkFrame))
+    (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFrame))
     (hT : TailAt c s t yp p n es' bl own buf σ tb st) (hA : h.At c yp.1.g st.data.dmem)
     (hown : ∀ b, b ∈ own ↔ b ∈ h.vecs ∨ b ∈ h.hg.blocks yp.1.g ∨ b ∈ buf)
@@ -236,7 +236,7 @@ theorem failed_dispatch (h : Failed c p n yp) :
     exact this
 /-- **The tail**, from 4693. A pool's state at the tail (`PoolAt`) is there at `continue` and at the epilogue too. -/
 theorem tail_run (hp : Placed code c.k) (hL : Layout c) (hpre : EntryPre c)
-    (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hcpy : MemcpySpec (c.S + WalkMem.walkFrame))
+    (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFrame)) (hdc : DispatchCounts c)
     (hT : TailAt c s t yp p n es' bl own buf σ tb st) :
     Eventually (step1 Host.exe) (fun st' ↦

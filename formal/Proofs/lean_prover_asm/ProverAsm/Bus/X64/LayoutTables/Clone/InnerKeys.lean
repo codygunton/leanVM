@@ -93,7 +93,7 @@ theorem ik0_step (hp : Placed code k)
           (rtRel σ0.own)) st :=
   key_null hp wIk0 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
 
-theorem iq0_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
+theorem iq0_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (hh : 0 < h)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 0) (Pq (innerK h n 0) rt σ0 m0 n 0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -131,7 +131,7 @@ theorem ik1_step (hp : Placed code k)
           (rtRel σ0.own)) st :=
   key_null hp wIk1 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
 
-theorem iq1_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
+theorem iq1_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (hh : 0 < h)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 1) (Pq (innerK h n 1) rt σ0 m0 n 1) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -169,7 +169,7 @@ theorem ik2_step (hp : Placed code k)
           (rtRel σ0.own)) st :=
   key_null hp wIk2 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
 
-theorem iq2_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
+theorem iq2_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (hh : 0 < h)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 2) (Pq (innerK h n 2) rt σ0 m0 n 2) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -207,7 +207,7 @@ theorem ik3_step (hp : Placed code k)
           (rtRel σ0.own)) st :=
   key_null hp wIk3 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
 
-theorem iq3_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
+theorem iq3_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (hh : 0 < h)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 3) (Pq (innerK h n 3) rt σ0 m0 n 3) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -245,7 +245,7 @@ theorem ik4_step (hp : Placed code k)
           (rtRel σ0.own)) st :=
   key_null hp wIk4 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
 
-theorem iq4_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
+theorem iq4_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (hh : 0 < h)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 4) (Pq (innerK h n 4) rt σ0 m0 n 4) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -283,7 +283,7 @@ theorem ik5_step (hp : Placed code k)
           (rtRel σ0.own)) st :=
   key_null hp wIk5 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
 
-theorem iq5_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
+theorem iq5_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (hh : 0 < h)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 5) (Pq (innerK h n 5) rt σ0 m0 n 5) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -321,7 +321,7 @@ theorem ik6_step (hp : Placed code k)
           (rtRel σ0.own)) st :=
   key_null hp wIk6 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
 
-theorem iq6_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
+theorem iq6_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (hh : 0 < h)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 6) (Pq (innerK h n 6) rt σ0 m0 n 6) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -359,7 +359,7 @@ theorem ik7_step (hp : Placed code k)
           (rtRel σ0.own)) st :=
   key_null hp wIk7 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
 
-theorem iq7_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
+theorem iq7_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (hh : 0 < h)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 7) (Pq (innerK h n 7) rt σ0 m0 n 7) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -397,7 +397,7 @@ theorem ik8_step (hp : Placed code k)
           (rtRel σ0.own)) st :=
   key_null hp wIk8 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
 
-theorem iq8_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
+theorem iq8_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (hh : 0 < h)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 8) (Pq (innerK h n 8) rt σ0 m0 n 8) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -435,7 +435,7 @@ theorem ik9_step (hp : Placed code k)
           (rtRel σ0.own)) st :=
   key_null hp wIk9 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
 
-theorem iq9_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
+theorem iq9_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (hh : 0 < h)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 9) (Pq (innerK h n 9) rt σ0 m0 n 9) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>
@@ -473,7 +473,7 @@ theorem ik10_step (hp : Placed code k)
           (rtRel σ0.own)) st :=
   key_null hp wIk10 rfl rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (fun _ h => h) hA
 
-theorem iq10_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 192 ≤ S)
+theorem iq10_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 ≤ S)
     (hpre : ClonePre rt S σ0 h par n m0) (hh : 0 < h)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (iq 10) (Pq (innerK h n 10) rt σ0 m0 n 10) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>

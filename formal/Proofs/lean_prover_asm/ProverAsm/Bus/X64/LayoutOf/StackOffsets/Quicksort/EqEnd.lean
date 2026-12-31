@@ -102,7 +102,7 @@ theorem f2_scan (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp 
 
 /-- **The equal partition's single-word loop's store**, then the loop again (`f0`), the pivot's
 turn (`ep`) or, at `cur`'s end, the left part's copy (`cp2`). -/
-theorem f2_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128))
+theorem f2_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {ℓ pp i t : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) f2
@@ -275,7 +275,7 @@ theorem ep_scan (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp 
 /-- **The equal partition's pivot's turn**: the pivot to the left part, then the scan past it in the
 unrolled loop (`e0`) or the single-word loop (`f0`) or, the pivot `cur`'s last word, the left part's
 copy (`cp2`). The pivot's bounds checks are refuted, and so is the turn again (`n ≠ n`). -/
-theorem ep_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128))
+theorem ep_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {ℓ pp : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ep

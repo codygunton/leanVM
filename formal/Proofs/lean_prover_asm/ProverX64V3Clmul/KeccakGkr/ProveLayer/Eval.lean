@@ -31,7 +31,7 @@ variable [Host] {rt : Runtime} {S k kp : Nat}
 
 /-- **`PolyEval::new`'s contract, the hole left alone.** -/
 theorem polyEval_hole (hp : Placed PolyEvalNew.code k) (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp)
-    (hmal : MallocSpec rt S) (hset : MemsetSpec S) (hmove : MemmoveSpec S) (hfree : FreeSpec rt S)
+    (hmal : MallocSpec rt S) (hset : MemsetSpec rt S) (hmove : MemmoveSpec rt S) (hfree : FreeSpec rt S)
     (σ : RtState) (s : F192) :
     Shim.SpecOrAlloc (Kraken.Labels.label! PolyEvalNew.entryLabel) (PolyEval.PolyEvalPre rt S σ s)
       (fun m m' ↦ PolyEval.PolyEvalPost rt S σ s m m' ∧ HoleKept m m') := by
@@ -98,7 +98,7 @@ variable [Host] {k kn kp : Nat} {c : DispCtx} {X : BitVec 64 → Prop} {σ : RtS
 /-- **The evaluation tables built** (`2778` to `2784`): `PolyEval::new(s, 56)` at the frame's `5328`, or a stop. -/
 theorem table_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     (hpp : Placed ProverX64V3Clmul.Field.FieldPowers.code kp) {Sp : Nat} (hSp : Sp + 6760 ≤ c.S)
-    (hmal : MallocSpec c.rt Sp) (hset : MemsetSpec Sp) (hmove : MemmoveSpec Sp) (hfree : FreeSpec c.rt Sp)
+    (hmal : MallocSpec c.rt Sp) (hset : MemsetSpec c.rt Sp) (hmove : MemmoveSpec c.rt Sp) (hfree : FreeSpec c.rt Sp)
     {Ls : List (BitVec 64 × Nat)} {dr : List (Nat × Nat)} {m0 : MachineData} {s : F192} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 2778)) (H0 : Hp c 16 X Ls dr m0 σ st.data) (hc : EvalConsts X st.data.dmem)
     (hsA : F192At st.data.dmem (c.base + BitVec.ofNat 64 2000) s) :

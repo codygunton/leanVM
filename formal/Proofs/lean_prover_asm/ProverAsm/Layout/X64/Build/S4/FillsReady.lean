@@ -309,8 +309,8 @@ theorem fills_run_of_pre [Host] {cd : Nat} (hp : Placed code cd) (hc : FillsCode
     (hSj : FillTramp.Jump.O.fsz + (ProverX64V3Clmul.Field.Inv.invStack + 8) + rt.budget + 16 ≤ Sd)
     (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSk : rt.budget + 8 + 51600 ≤ Sd)
     (hSp : ProverAsm.Statement.Keccak.keccakFStack + 8 + 51600 ≤ Sd) (hSl : 56 + 51600 ≤ Sd)
-    (hfree : FreeSpec rt Sr) (hcal : CallocSpec rt Sc) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
-    (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell sc.off) :
+    (hfree : FreeSpec rt Sr) (hcal : CallocSpec rt Sc) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt rt.budget) (hdr : DrainSpecMachine rt Sd cell sc.off) :
     FillsRunPre Stp rt S cd T pool wp cell tb sc :=
   (S4.fills_run_of hp hc Stp hSr hSc hSd hSf hSs hSe hSj hSa hSk hSp hSl hfree hcal hmc htls hplt hmem hdr).pre
 
@@ -322,8 +322,8 @@ theorem fills_run_of_ready [Host] {cd : Nat} (hp : Placed code cd) (hc : FillsCo
     (hSj : FillTramp.Jump.O.fsz + (ProverX64V3Clmul.Field.Inv.invStack + 8) + rt.budget + 16 ≤ Sd)
     (hSa : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd) (hSk : rt.budget + 8 + 51600 ≤ Sd)
     (hSp : ProverAsm.Statement.Keccak.keccakFStack + 8 + 51600 ≤ Sd) (hSl : 56 + 51600 ≤ Sd)
-    (hfree : FreeSpec rt Sr) (hcal : CallocSpec rt Sc) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb)
-    (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell sc.off) :
+    (hfree : FreeSpec rt Sr) (hcal : CallocSpec rt Sc) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb)
+    (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt rt.budget) (hdr : DrainSpecMachine rt Sd cell sc.off) :
     Ready.FillsRun Stp rt S cd T pool wp cell tb sc :=
   fillsRunPre_iff.1 (fills_run_of_pre hp hc Stp hSr hSc hSd hSf hSs hSe hSj hSa hSk hSp hSl hfree
     hcal hmc htls hplt hmem hdr)

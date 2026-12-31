@@ -516,7 +516,7 @@ theorem ui3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0
 
 /-- **The key's header written into the half** (`ui0`): then its values from the index on a slot on (`memmove`),
 on to the value (`ui1`). -/
-theorem ui0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : Sr + 368 ≤ S)
+theorem ui0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ui0
       (PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true false false false false EU0)) g' st (rtRel σ0.own)) :
@@ -710,7 +710,7 @@ theorem ui0_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : S
 
 /-- **The key's value written into the half** (`ui1`): then its edges from the index on an edge on (`memmove`),
 on to the new edge (`ui2`). -/
-theorem ui1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec Sr) (hSr : Sr + 368 ≤ S)
+theorem ui1_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ui1
       (PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true false true false EU1)) g' st (rtRel σ0.own)) :

@@ -104,7 +104,7 @@ theorem growTo {n kf : Nat} (hp : Placed ProverX64V3Clmul.Bus.LeafBlockGrowOne.c
 
 /-- **The callees' contracts**: `Sr` bytes of stack for the runtime's functions, the failed allocations in `Stp`. -/
 theorem calL (P : PlacedL) (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr)
-    (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec Sr) (hmov : MemmoveSpec Sr) {Stp : MachineState → Prop}
+    (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hmov : MemmoveSpec rt Sr) {Stp : MachineState → Prop}
     (ha : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st) (htab : ∀ σ, Body.SpecTo Stp
       (Kraken.label! ProverAsm.Bus.X64.LayoutTables.tablesLabel) (TablesImagePre rt Sc σ) (TablesImagePost rt Sc σ))
     (h1 : Sr + 22128 ≤ Sc) (h2 : 23408 ≤ Sc) : CalL Stp rt Sc := by
@@ -146,7 +146,7 @@ theorem calL (P : PlacedL) (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr) (
 Open: `tables()`. -/
 theorem layoutOf_format' {k : Nat} (hp : Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) (P : PlacedL)
     (hmal : MallocSpec rt Sr) (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hcpy : MemcpySpec Sr) (hmov : MemmoveSpec Sr) {Stp : MachineState → Prop}
+    (hcpy : MemcpySpec rt Sr) (hmov : MemmoveSpec rt Sr) {Stp : MachineState → Prop}
     (ha : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st) (htab : ∀ σ, Body.SpecTo Stp
       (Kraken.label! ProverAsm.Bus.X64.LayoutTables.tablesLabel) (TablesImagePre rt Sc σ) (TablesImagePost rt Sc σ))
     (h1 : Sr + 22128 ≤ Sc) (h2 : 23408 ≤ Sc) (hS : Sc + 912 ≤ S) : LayoutOfFormatTo Stp rt S :=

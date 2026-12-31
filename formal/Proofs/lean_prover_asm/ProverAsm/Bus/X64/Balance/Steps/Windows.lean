@@ -737,7 +737,7 @@ theorem e2008_2016 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
     (gv 33).trans h32, (gv 32).trans h34, (gv 35).trans h33, (gv 36).trans h35, (gv 31).trans g34.symm⟩
 
 /-- **`memcpy(new, terms, 48 n)`** (2016 to 2017): the delta's terms `group[j]`'s. -/
-theorem e2016_2017 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+theorem e2016_2017 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2016 (BaseB rt S σ0 m0 a c2016 Q2016) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c2016 (.callTo copyCallD) lf = true) {st1 : MachineState}
@@ -882,7 +882,7 @@ theorem step_c2008 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 
 /-- **`memcpy`** (`c2016`): after it, at 2017, or a stop. -/
 theorem step_c2016 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
-    (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec Sr)
+    (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hcpy : MemcpySpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2016 (BaseB rt S σ0 m0 a c2016 Q2016) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st => (∃ g,

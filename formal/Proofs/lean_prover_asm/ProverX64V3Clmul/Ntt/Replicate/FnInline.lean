@@ -384,7 +384,7 @@ theorem skip_leaf {σ1 : RtState} {t : Nat} {st : MachineState} (hA : AtInl 212 
       not_taskReg_skip hs q)]
 
 /-- **A task's copy**: `memcpy` of task `t`'s bytes, to the next task. -/
-theorem call_leaf (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec Smc) (hSmc : Smc + 176 ≤ X.S)
+theorem call_leaf (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec rt Smc) (hSmc : Smc + 176 ≤ X.S)
     {σ1 : RtState} {t : Nat} (ht : t < ntask X.cap) {st : MachineState} (hA : AtInl 212 t t k rt X σ1 st)
     (hs : ¬ X.cap.Skip t) {S : SState} (hok : callOk S = true) (hwf : (headEnv k X t st.data).WFRo)
     {st' : MachineState} (hm : Match (headEnv k X t st.data) S st'.data)
@@ -559,7 +559,7 @@ theorem cond_in (hf : FrameAt X d.dmem) :
 end
 
 /-- **The task's body** after a `div` (64-bit at 223, 32-bit at 231): the copy or the skip. -/
-theorem body (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec Smc)
+theorem body (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec rt Smc)
     (hSmc : Smc + 176 ≤ X.S) {σ1 : RtState} {t : Nat} (ht : t < ntask X.cap) {st : MachineState}
     (hA : AtInl 212 t t k rt X σ1 st) (hwf : (headEnv k X t st.data).WFRo) (hR64 : X.R < 2 ^ 64)
     {i : Nat} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv)
@@ -626,7 +626,7 @@ theorem body (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} 
 
 /-- **A task**: from the head (212) with task `t`, `replicas` tested, `t` divided by it, the copy or the
 skip, to the next task (208). -/
-theorem task_step (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec Smc)
+theorem task_step (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec rt Smc)
     (hSmc : Smc + 176 ≤ X.S) {σ1 : RtState} {t : Nat} (ht : t < ntask X.cap) {st : MachineState}
     (hA : AtInl 212 t t k rt X σ1 st) : Eventually (step1 Host.exe) (AtInl 208 t (t + 1) k rt X σ1) st := by
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS
@@ -757,7 +757,7 @@ theorem next_step (hp : Placed code k) (h : X.Pre rt) {σ1 : RtState} {t : Nat} 
       hd ▸ hA.inv, hd ▸ hA.frame, hd ▸ hA.itSlot, fun q hq ↦ hd ▸ hA.pool q hq, fun q hq ↦ hd ▸ hA.win q hq⟩
 
 /-- **The loop** from task `t` to the end. -/
-theorem loop (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec Smc)
+theorem loop (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec rt Smc)
     (hSmc : Smc + 176 ≤ X.S) {σ1 : RtState} :
     ∀ n t, t + n = ntask X.cap → t < ntask X.cap → ∀ st, AtInl 212 t t k rt X σ1 st →
       Eventually (step1 Host.exe) (AtDone k rt X σ1 X.sc.lines) st := by
@@ -771,7 +771,7 @@ theorem loop (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} 
 
 /-- **The inline path**: from `.LBB628_9` (176), the closure's captures read back, `memcpy`'s GOT word, the
 tasks in order, to `IN_TASK`'s clear (351). -/
-theorem inline_path (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec Smc)
+theorem inline_path (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) {Smc : Nat} (hmc : MemcpySpec rt Smc)
     (hSmc : Smc + 176 ≤ X.S) {σ1 : RtState} {st : MachineState} (hA : AtGo 176 k rt X σ1 st) :
     Eventually (step1 Host.exe) (AtDone k rt X σ1 X.sc.lines) st := by
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS

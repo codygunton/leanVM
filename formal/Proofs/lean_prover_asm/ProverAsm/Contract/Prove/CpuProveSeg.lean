@@ -241,7 +241,7 @@ theorem cpu_prove_seg {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.cod
     (hKr : CpuProve.FromRuntime (segSt Z σ0 m0 σ0) m0 K) {Stp : MachineState → Prop}
     (hex : CpuProve.ExecuteWithFrom K S Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) Sc x)
     (hpe : CpuProve.ProveExecutionFrom K Stp (segSt Z σ0 m0 σ0) m0 PR C XR (segRt rt Z σ0 m0) Sc x program bl ρ)
-    (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ∃ σ', CpuProveEnd C rt S σ0 σ' x program ρ m0 st.data ∧ RunSeg Z σ0 m0 σ' st.data) ∨ Stp st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
@@ -263,7 +263,7 @@ theorem cpu_prove_seg_of_clauses {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.C
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     (hex : ExecuteWithSeg (fun _ ↦ True) S AtAllocFailure Z σ0 m0 PR C XR rt Sc x)
     (hpe : ProveExecutionSeg Z σ0 m0 PR C XR rt Sc x)
-    (hmc : MemcpySpec Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ∃ σ', CpuProveEnd C rt S σ0 σ' x program ρ m0 st.data ∧ RunSeg Z σ0 m0 σ' st.data) ∨ AtAllocFailure st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=

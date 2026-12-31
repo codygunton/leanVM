@@ -101,7 +101,7 @@ theorem regions_got {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
   · rw [hj]; rfl
 
 /-- **`memset(buf, 0, 48 n - 48)`** (`c910` to `c919`): all but the last entry zero. -/
-theorem c910_step (hp : Placed WitnessProve.code k) (he : Entry c) (hset : MemsetSpec c.S)
+theorem c910_step {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hset : MemsetSpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c910 (PSum c) g st (rtRel (RelC c))) :
     Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c919 (PZ k919 c) g st' (rtRel (RelC c)))

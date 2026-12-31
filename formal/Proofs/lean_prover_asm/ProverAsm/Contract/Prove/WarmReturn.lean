@@ -53,11 +53,11 @@ theorem build_nested {cell : BitVec 64} (h : BuildPreAt none rt S σ T pool wp c
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (hpad : max Sr ProverAsm.Statement.Keccak.linearStack + 1408 ≤ S) (hmal : MallocSpec rt Sr)
     (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hpos : PosixMemalignSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hms : MemsetSpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hms : MemsetSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2)
     (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hSj : Sd + 768 ≤ S) (hSm : Sm + 488 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
-    (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm) (hτ : TausFit a.layout)
+    (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm) (hτ : TausFit a.layout)
     (hfills : FillsRun FailStop rt S cd T pool wp cell tb sc) :
     Eventually (step1 Host.exe) (fun cut ↦ FailStop cut ∨ (cut.pc = Host.addrOf (cd + 1856) ∧
       (∃ σw, StateWindow rt S σ σw T pool wp cell tb sc a m cut.data) ∧
@@ -94,7 +94,7 @@ theorem window_unhole {cell : BitVec 64} {d0 : DataMem} {σw : RtState} {m' : Ma
 
 /-- **The library at a claim's budget, with the hole owned.** -/
 theorem loneLib_hole {d0 : DataMem} {t : BitVec 64} (L : LoneLib rt t) : LoneLib (holeRt rt d0) t :=
-  ⟨L.mem, L.plt, tls_get_addr_hole L.tls, cxa_thread_atexit_hole L.cxa, posix_memalign_hole L.memalign,
+  ⟨L.mem.of_inv fun _ d ⟨σ0, e, h1, _⟩ ↦ ⟨σ0, d, h1, fun q hq ↦ ⟨by rw [e]; exact .inl hq, rfl⟩⟩, L.plt, tls_get_addr_hole L.tls, cxa_thread_atexit_hole L.cxa, posix_memalign_hole L.memalign,
     malloc_hole L.malloc, calloc_hole L.calloc, free_hole L.free, realloc_hole L.realloc⟩
 
 /-- **118 to 2656 for a warm start, with the cuts at 1856, 2009 and 2624**, the hole left alone (`HoleKept`, in
@@ -113,11 +113,11 @@ theorem WarmStart.nested (F : WarmStart rt S σ tb tlsOff prog img steps a T poo
     (hpM : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code km)
     (hpad : max Sr ProverAsm.Statement.Keccak.linearStack + 1408 ≤ S) (hmal : MallocSpec rt Sr)
     (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hpos : PosixMemalignSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hms : MemsetSpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hms : MemsetSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
     (hd : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) tlsOff) (hbud : rt.budget ≤ S2)
     (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hSj : Sd + 768 ≤ S) (hSm : Sm + 488 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
-    (hcpy : MemcpySpec Sr) (hcpyM : MemcpySpec Sm)
+    (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm)
     (hfills : ∀ d0, FillsRun FailStop (holeRt rt d0) S cd T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc) :
     Eventually (step1 Host.exe) (fun cut ↦ FailStop cut ∨ (cut.pc = Host.addrOf (cd + 1856) ∧
       (∃ σw, StateWindow rt S σ σw T pool wp (tb + addrOf workerIdDtpoffLabel) tb sc (onFoot a m) m cut.data) ∧

@@ -71,7 +71,7 @@ theorem publish_late_error_from [CallShape] {tp : Bool} {Lc : LayoutEnds} (hLc :
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m) (hT : tp = true → ∃ T, TopologyAt T m.dmem)
     (hone : ExecuteOnceSharedIn Stp ((publishVocab tb off σ m m.dmem).topoIf tp) (callRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
-    (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
+    (hmc : MemcpySpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     (hX : ∀ P, e.mem.pages ≤ P → ∀ C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) →
       RunsProgAt C x program img steps) :
     Eventually (step1 Host.exe) (fun st ↦ (AtBuildStartFrom b tb cd ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨ CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tp) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨
@@ -149,7 +149,7 @@ theorem publish_late_error_causes [CallShape] {Lc : LayoutEnds} (hLc : HasAlloc 
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
     (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
-    (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
+    (hmc : MemcpySpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     (hX : ∀ P, e.mem.pages ≤ P → ∀ C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) →
       RunsProgAt C x program img steps) :
     Eventually (step1 Host.exe) (fun st ↦ (AtBuildStartFrom b tb cd ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨
@@ -165,7 +165,7 @@ theorem publish_late_error [CallShape] (K : RunCode cd) (L : BuildRunLink) (E : 
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
     (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
-    (hmc : MemcpySpec (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
+    (hmc : MemcpySpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     (hX : ∀ P, e.mem.pages ≤ P → ∀ C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) →
       RunsProgAt C x program img steps) :
     Eventually (step1 Host.exe) (fun st ↦ (AtBuildStart b tb cd st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨

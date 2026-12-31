@@ -38,7 +38,7 @@ theorem cpu_prove_mid_back [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed
       (∀ u : MachineState, u.pc = retOf m → rspOf u.data = rspOf m + 8#64 → ProveExecutionFreedPost C rt' Sc σ x program e ks ebl kbl ρ m u.data →
         Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuProvePostM C rt S σ0 x program ρ m0 st.data) u) →
       Eventually tr' (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : MemcpySpec Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
         Eventually tr' (Stp' i ebl kbl) st)

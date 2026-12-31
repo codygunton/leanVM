@@ -49,7 +49,7 @@ variable [Host] {k : Nat} {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat →
 /-- **A `memcpy` of the copy**: from its call, RSP the frame's base, RDI and RSI the chunk's and the
 stage's bytes from offset `c`, RDX `n`: back at directive `i` with the `n` bytes copied, memory
 written only there and in `Wc`, the callee-saved registers kept. -/
-theorem copy_call (hmc : MemcpySpec Sm)
+theorem copy_call (hmc : MemcpySpec rt Sm)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} (ht : t < cl.stop)
     {c n : Nat} (hcn : c + n ≤ Lof y t) {env : Env} {i : Nat} {st : MachineState}
     (hpc : Stop.Ok env k st (.call "memcpy" i)) (hk : Kept m.dmem st.data.dmem)
@@ -110,7 +110,7 @@ theorem copy_call (hmc : MemcpySpec Sm)
 /-- **The assertion and the first `memcpy`**: from `products_into`'s return, the `h` bytes up to
 the chunk's next 64-byte boundary copied (`Stage` at `h`, directive `113`), or the assertion's
 panic. -/
-theorem copy1 (hp : Placed code k) (hmc : MemcpySpec Sm)
+theorem copy1 (hp : Placed code k) (hmc : MemcpySpec rt Sm)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} (ht : t < cl.stop)
     {d0 : DataMem} {st5 : MachineState} (hr : PiRet k S m y cur t d0 st5)
     (hk5 : Kept m.dmem st5.data.dmem)

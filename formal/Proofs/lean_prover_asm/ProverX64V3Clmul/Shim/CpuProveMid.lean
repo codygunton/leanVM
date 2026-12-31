@@ -154,7 +154,7 @@ theorem cpu_prove_mid_or [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed c
     (hpe : ∀ i σ ebl kbl m, ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m →
       Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ProveExecutionFreedPost C rt' Sc σ x program e ks ebl kbl ρ m st.data ∧ G) ∨
         Stp' i ebl kbl st) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : MemcpySpec Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
         Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuProvePostM C rt S σ0 x program ρ m0 st.data ∧ G) ∨ Stp' i ebl kbl st) st)
@@ -170,7 +170,7 @@ theorem cpu_prove_err_at [Host] {Trace Block : Type} {k : Nat} (hp : Placed code
     (hrun : C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.error e, ks))
     {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {Stp : MachineState → Prop}
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
-    (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x) (hmc : MemcpySpec Sc) (hfree : FreeSpec rt' Sc) (hS : Sc + 1024 ≤ S) :
+    (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x) (hmc : MemcpySpec rt' Sc) (hfree : FreeSpec rt' Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuProvePostM C rt' S σ0 x program ρ m0 st.data) ∨ Stp st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   have hr9 : (reg m0 .r9).toNat = ρ := hpre.2.2.2.2.2.2.2.2.2.1
@@ -213,7 +213,7 @@ theorem cpu_prove_mid [Host] {Trace Block ι : Type} {k : Nat} (hp : Placed code
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem) (hex : ExecuteWithFromAnd S Ex Stp σ0 m0 PR C XR rt Sc x)
     (hpe : ∀ i σ ebl kbl m, ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl ρ m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m →
       Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
-    (hmc : MemcpySpec Sc) (hS : Sc + 1024 ≤ S) :
+    (hmc : MemcpySpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st ∧
         (XR' i).execAt st.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
