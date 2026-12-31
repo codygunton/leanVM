@@ -121,6 +121,9 @@ jobs:
       - name: Write the decoder and its leaves from the bridge's decoder (the proofs' default targets read them)
         if: inputs.targets == ''
         run: python3 -I formal/Proofs/lean_prover_asm/scripts/decoder-gen.py
+      - name: Write the claims' stack and the worker's chain from the pinned assembly (the proofs' default targets read them)
+        if: inputs.targets == ''
+        run: python3 -I formal/Proofs/lean_prover_asm/scripts/claim-stack-gen.py
       # `place-gen.py` reads the image's lists. The scan reads what the three scripts wrote.
       - name: Write the host of the pinned functions (`ProverAsmWitnessPlace` reads it)
         if: inputs.targets == ''
@@ -189,6 +192,7 @@ jobs:
           python3 -I Proofs/lean_prover_asm/scripts/place-gen.py --check
           python3 -I Proofs/lean_prover_asm/scripts/image-gen.py --check
           python3 -I Proofs/lean_prover_asm/scripts/decoder-gen.py --check
+          python3 -I Proofs/lean_prover_asm/scripts/claim-stack-gen.py --check
       # The statement's lists of the pin's functions and tables, read again from the assembly by a parser that shares no
       # code with the ingestion: the kernel proves that both readers found the same (`ProverAsm/Inventory`). Its modules
       # are generated, so they are scanned for proof escapes here. The test changes an operand and a byte, and the

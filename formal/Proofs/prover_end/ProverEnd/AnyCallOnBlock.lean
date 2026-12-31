@@ -23,7 +23,7 @@ open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Steps)
-open ProverX64V3Clmul.Shim.StartK (RandomStateSpec startWrites)
+open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites)
 
 -- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
 set_option linter.concreteInstances false
@@ -31,7 +31,7 @@ set_option linter.concreteInstances false
 public section
 
 /-- **`prove_any_call_closed_on_loaded` with the places from the file**: `ProcessAt` is not a premise.
-Limit: the contract of `start` (`RandomStateSpec`) is a premise. It excludes a refused request for random bytes; coverage of a real process is not established. -/
+Limit: the contract of the random keys (`RandomStateMasked`) is a premise. It excludes a refused request for random bytes; coverage of a real process is not established. -/
 theorem prove_any_call_closed_on_block {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     {kt size top off : Nat}
     -- Checks on the layout and the file.
@@ -51,8 +51,8 @@ theorem prove_any_call_closed_on_block {spec : X64ElfSpec} {lay : X64ElfLayout} 
       -- The library's contracts and the stacks.
       (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
       (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
-      -- The random keys.
-      (_hrk : RandomStateSpec b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The random keys, for memory with the path's constant.
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
       -- The input.
       (_hv : ProverAsm.Statement.ValidInput x) (_hrate : x.rho < 2 ^ 32),
       Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
