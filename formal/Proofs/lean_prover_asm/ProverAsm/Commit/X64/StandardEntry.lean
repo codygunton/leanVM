@@ -5,6 +5,7 @@ public import ProverAsm.Commit.X64.StandardMath
 public import NativeRustcProverX64.Transcript.Proof.SampleInv
 public import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Standard
 public meta import Bridge.ProverX64V3Clmul.Code.Ntt.AdditiveNttF64Standard
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `standard`'s entry: the frame, then the basis's `malloc`
@@ -232,7 +233,7 @@ theorem entry_ok (hp : Placed code k) {rt rt' : Runtime} (hw : Weaker rt rt') {F
     (c : Env0 rt S σ0 dim m0) {Sm : Nat} (hmal : MallocTo rt rt' F Sm (8 * dim)) (hSm : 6648 + Sm ≤ S)
     {R : MachineState → Prop} (cont : ∀ st σ, AM1 k rt' F S σ0 dim m0 st σ → Eventually (step1 Host.exe) R st) :
     Eventually (step1 Host.exe) R ⟨m0, Kraken.label! standardLabel⟩ := by
-  obtain ⟨⟨hrt, hout, -, hreg, hrsi, hd1, hd63⟩, hdf, -, hS⟩ := c
+  obtain ⟨⟨hrt, hout, -, hreg, hrsi, hd1, hd63⟩, hdf, hal0, hS⟩ := c
   have he : Entry rt S σ0 m0 :=
     ⟨hrt, (hreg.1 _ List.mem_cons_self), hout⟩
   have hstk := hrt.1
@@ -320,7 +321,7 @@ theorem entry_ok (hp : Placed code k) {rt rt' : Runtime} (hw : Weaker rt rt') {F
       BitVec.toNat_ofNat]
     omega
   refine call_then hpc2 (hmal σ0) ⟨rtPre_call ht2 he (S' := Sm) (c := 6640) (by omega) (by omega) hrsp2,
-    hn, (hm2.df).trans hdf⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ, hal⟩, hfull⟩, hdf3⟩ => ?_
+    hn, ProverAsm.Runtime.CallRule.of_sub hal0 hrsp2 (by decide) ((hm2.df).trans hdf)⟩ fun s3 hpc3 hrsp3 ⟨⟨⟨σ, hal⟩, hfull⟩, hdf3⟩ => ?_
   replace ht2 := ht2.weak hw
   replace he := he.weak hw
   have hpost := hal.1
