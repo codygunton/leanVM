@@ -17,11 +17,12 @@ import ProverX64V3Clmul.Shim.P08.PublicationFirst
 - *left out*: the two contracts of `layout_of` from the premises after 69. The proof has them. The contracts of our own functions, which the fixed form also asks, are left out too;
 - *in the place of the entry and the precondition*: `ProgramCall`, which Prove's own call has. The fixed entry asks that all objects of a group are apart, and a linker that merges equal constants can make that false;
 - *in the place of the library's contracts at three stacks*: the first two of these premises, at one stack `rt.budget`, with four contracts more: `posix_memalign`, `log10`, `__cxa_thread_atexit_impl`, and `getenv` for `DBG_PROF`;
+- *in the place of `DfKept`*, that no step of the process sets the direction flag: only that `bcmp` returns with the flag clear, a part of `LibraryPassesNoExit`. `DfKept` is false for a C library that copies backwards;
 - *new*: `ReturnOff`, `eventsFit`, the facts of the linked file, and the bounds of the stacks;
 - *named ends*: a stop inside a setup is a `TopoEnd` or a `PoolSetupEnd`, under the conditions `SetupSystem` on the system, which are asked only where the pool is not set up at the call. A stop in `layout_of` is a failed allocation. The fixed form allows any stop entry at both;
 - *weaker words*: the buffer of the instructions' counts is at a multiple of 4. The fixed form says 8, and the allocator is asked for 4 only.
 
-**Not said**: that the page more leaves the bytes of the proof as they are; that a call which meets all premises exists (`first_premises_example` in `ProverAsm/Witness/PublicationExample.lean`: the facts of the call hold together but for one, for a small program on a model host); that a release meets one of the three premises or `DfKept`.
+**Not said**: that the page more leaves the bytes of the proof as they are; that a call which meets all premises exists (`first_premises_example` in `ProverAsm/Witness/PublicationExample.lean`: the facts of the call hold together but for one, for a small program on a model host); that a release meets one of the three premises.
 -/
 
 namespace Frozen.P08

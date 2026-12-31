@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverAsm.Runtime.X64.Topology.KeptOff
 public import ProverAsm.Heavy
 public meta import ProverAsm.Heavy
@@ -427,7 +428,7 @@ theorem bytes_one {d : DataMem} {b : BitVec 64} {y : UInt8} (h : d.get? b = some
     Option.getD_some]
 
 /-- **From `119`**: the separator is at `i`; the call of `bcmp`. -/
-theorem from119 (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S0) (he : Entry rt S σ p n a e x m0)
+theorem from119 (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S0) (he : Entry rt S σ p n a e x m0)
     (hS : 128 + S0 ≤ S) {st : MachineState} (hM : Mid S m0 8 (exs m0 n a) st.data)
     (hdi : reg st.data .rdi = reg m0 .rdi) (h15 : reg st.data .r15 = 0#64) (hax : reg st.data .rax = p) {i : Nat}
     (hai : a ≤ i) (hie : i < e) (h10 : reg st.data .r10 = BitVec.ofNat 64 a)
@@ -493,7 +494,7 @@ theorem from119 (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpS
     unfold BcmpPre
     simp only [adi, asi, adx]
     exact ⟨stackOk_down he.pre.1 (stackAt_of_kept he.pre.1 hk1) hsp1 hS, (one g1).1, (one g2).1, (one g1).2, (one g2).2⟩
-  refine Eventually.bind ((Spec.apply hcmp hpc1.1 hpre).dfKept hdf) fun st2 ⟨⟨r1, r2, r3, r4, r5⟩, r6⟩ ↦ ?_
+  refine Eventually.bind (hcmp.call_keeps hpc1.1 hpre hF.df) fun st2 ⟨⟨r1, r2, r3, r4, r5⟩, r6⟩ ↦ ?_
   simp only [adi, asi, adx] at r3
   have hoff : ∀ q, ¬ scratchRet m0 S q → ¬ scratch st1.data S0 q := fun q hq h ↦ hq (by
     have h1 := he.pre.1.1
@@ -516,7 +517,7 @@ theorem from119 (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpS
 /-! ## The entry -/
 
 /-- **The entry**: from the search on, by its end. -/
-theorem from0 (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S0) (he : Entry rt S σ p n a e x m0)
+theorem from0 (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S0) (he : Entry rt S σ p n a e x m0)
     (hS : 128 + S0 ≤ S) :
     Eventually (step1 Host.exe) (Goal rt S σ p n a e x m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 128 ≤ S := by omega
@@ -634,19 +635,19 @@ theorem from0 (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpSpe
     rwa [show a + (i - a) = i by omega]
   rcases hend with ⟨hpc2, i, hi, h12, hx, hoff⟩ | ⟨hpc2, hoff⟩
   · have hi : i < e - a := hi
-    refine from119 hp hdf hcmp he hS hM2 h2.rdi h2.r15 h2.rax (i := a + i) (by omega) (by omega) h10 h11
+    refine from119 hp hcmp he hS hM2 h2.rdi h2.r15 h2.rax (i := a + i) (by omega) (by omega) h10 h11
       (by rw [Nat.add_sub_cancel_left]; exact h12) ((q0 i hi).symm.trans hx) (no _ hoff) hpc2
   · exact from165 hp he hS' hM2 h2.rdi h2.r15 h2.rax (no 0 hoff) hpc2
 
 end
 
 /-- **`next_back` of a split that is not finished**, with 128 bytes of stack besides `bcmp`'s `S0`. The direction flag
-through `bcmp` is the host's (`DfKept`): `bcmp`'s contract does not state it. -/
-theorem split_back_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) (hdf : DfKept) {rt : Runtime} {S S0 : Nat}
-    (hcmp : BcmpSpec S0) (hS : 128 + S0 ≤ S) : SplitBackSpec rt S := by
+is clear at both ends of the call of `bcmp`. -/
+theorem split_back_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S S0 : Nat}
+    (hcmp : BcmpSpecDf S0) (hS : 128 + S0 ≤ S) : SplitBackSpec rt S := by
   intro σ p n a e x m0 ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
   rw [show Kraken.label! splitBackLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
-  exact (from0 hp hdf hcmp ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ hS).mono fun st hg ↦ .inl hg
+  exact (from0 hp hcmp ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ hS).mono fun st hg ↦ .inl hg
 
 /-- **`next_back` of a finished split**, with 128 bytes of stack. -/
 theorem split_done_spec [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S : Nat} (hS : 128 ≤ S) :

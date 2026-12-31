@@ -47,7 +47,7 @@ variable {Block : Type} {N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace
 from `s0` (`DispKit.eventually_tied`). The setups' ends and the runs are those of `exitHost A`. `hN` is asked for a process with no pool. -/
 theorem executor_first {Et Ep : MachineState → Prop} {s0 : MachineState} (hN : PoolUninit m.dmem → @SetupsEnd (exitHost A) Et Ep rt tb off) (hA : Clear callBodies A) (hP : ∀ F ∈ callBodies, ∃ k, Placed F k) (L : @RuntimeContracts (exitHost A) rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hg : @GetenvDbgProfSpec (exitHost A) rt rt.budget)
     (hpg : EachPages N x program y es) (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hs : PublishStart rt tb off S0 x program bl x.rho σ H0 m) (hld : ExecLoaded (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m tb off)
-    (hst : Shim.StartProgram x program) (hv : ValidInput x) (hdk : DfKept)
+    (hst : Shim.StartProgram x program) (hv : ValidInput x) (hdk : @ProverX64V3Clmul.DispKit.LibDf (exitHost A) rt rt.budget tb off)
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + Execute.SegRun.workerFrame ≤ Sw) (h3 : Sc + Execute.SegRun.workerFrame + drainFrame + 232 ≤ S + Execute.WalkMem.walkFrame) (h4 : S + segRunFrame + frameSize + 672 ≤ T)
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hser : SerialRun x program m1 y es) {C : Callees (EntryTypes RunTrace Block)} (hC : ∀ p, OnceRuns C (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) x p) :
     ExecuteWithSharedBy (fun st next ↦ st.pc ∉ A ∧ step1 Host.exe st next) (fun st ↦ (AllocAbort st ∨ @SetupStopOf (exitHost A) Et Ep rt tb off s0 st) ∨ ¬ Runs (@Host.exe (exitHost A)) s0 st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) C (ProverAsm.Contract.Prove.pagedReprOf Block N) rt T x (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m := by
@@ -64,7 +64,7 @@ theorem executor_first {Et Ep : MachineState → Prop} {s0 : MachineState} (hN :
   obtain ⟨_, p3⟩ := op 3 rfl
   intro σ' H' program' bl' m' hm'
   have h := Execute.ExecOnce.executor_any_pages (H := exitHost A) (Et := Et) (Ep := Ep) hpg hf p0 p1 p2 p3 (op 4 rfl) (op 5 rfl) c1 c2 c3
-    (S0 := S0) (σ := σ) (H0 := H0) (bl := bl) (m := m) (tb := tb) (off := off) (rt := rt) (x := x) (program := program) (by rw [e]; exact hs) (loaded_exitHost hA hld) hst hv (by rw [e]; exact L) hdk.mask hg
+    (S0 := S0) (σ := σ) (H0 := H0) (bl := bl) (m := m) (tb := tb) (off := off) (rt := rt) (x := x) (program := program) (by rw [e]; exact hs) (loaded_exitHost hA hld) hst hv (by rw [e]; exact L) hdk hg
     h1 h2 h3 h4 s0 (by rw [e]; exact hN) hser hC σ' H' program' bl' m' (by rw [e]; exact hm')
   have h' := run_of_exitHost h
   rw [e] at h'

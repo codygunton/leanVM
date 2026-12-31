@@ -186,7 +186,6 @@ theorem first_premises_example : ∃ (_ : Host) (kp ke kl S Sl Sw : Nat) (rt : R
   refine ⟨host2, kp, ke, kl, _, 24528, Sw, _, _, _, _, _, _, _, _, y, es, _, fun hs ↦ {
     file := ⟨P.prove, P.execution, P.list, P.more, P.link, P.secs, hs, hkl, topology_ne2, pool_ne2⟩
     room := ⟨by decide, by decide, by decide, by decide, Nat.le_trans (by decide) hSw⟩
-    flag := P.df
     system := fun h ↦ absurd h P.warm
     call := P.call
     back := by

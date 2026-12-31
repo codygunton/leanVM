@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverAsm.Runtime.X64.Topology.RandomKeys
 public import ProverAsm.Runtime.X64.Topology.Stops
 public import ProverAsm.Runtime.X64.Topology.PerfCores.State
@@ -182,7 +183,7 @@ variable [Host] {rt : Runtime} {S S' k j : Nat} {σ0 σ : RtState} {tb : BitVec 
   {m0 : MachineData} {ex : List (Nat × BitVec 64)} {st : MachineState}
 
 /-- **`bcmp(a, b, n)`**: RAX's low half is `0` exactly if the bytes are the same. -/
-theorem Cr.bcmp (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hdf : DfKept) (hb : BcmpSpec S') (he : Ent rt S σ0 tb m0)
+theorem Cr.bcmp (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hb : BcmpSpecDf S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! "bcmp" ∧ retOf st.data = Host.addrOf (k + j)) {a b : BitVec 64}
     {n : Nat} (hdi : reg st.data .rdi = a) (hsi : reg st.data .rsi = b) (hdx : (reg st.data .rdx).toNat = n)
     (ha : Rd st.data.dmem a n) (hb' : Rd st.data.dmem b n) (hks : keptOk ex = true) :
@@ -191,10 +192,10 @@ theorem Cr.bcmp (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hdf : DfKept) (hb :
       ((reg st'.data .rax).setWidth 32 = 0 ↔ NativeRustcX64.bytesOf st.data.dmem a n =
         NativeRustcX64.bytesOf st.data.dmem b n)) st := by
   have hpre := h.callPre he hS
-  refine (((Spec.apply hb hpc.1 (by
+  refine ((hb.call_keeps hpc.1 (by
     unfold BcmpPre
     simp only [hdi, hsi, hdx]
-    exact ⟨hpre.1.1, ha.1, hb'.1, ha.2, hb'.2⟩)).dfKept hdf)).mono fun st' ⟨⟨h1, h2, h3, h4, h5⟩, h6⟩ ↦ ?_
+    exact ⟨hpre.1.1, ha.1, hb'.1, ha.2, hb'.2⟩) h.fr.df)).mono fun st' ⟨⟨h1, h2, h3, h4, h5⟩, h6⟩ ↦ ?_
   simp only [hdi, hsi, hdx] at h3
   have e := eff_scratch hpre ⟨h4, h5⟩ (h6.trans h.fr.df)
   exact ⟨⟨h1.trans hpc.2, σ, h.call he hS e h2 (.refl _) (fun _ h ↦ h.elim) (fun _ h ↦ h) hks fun _ _ _ _ h ↦ h⟩,

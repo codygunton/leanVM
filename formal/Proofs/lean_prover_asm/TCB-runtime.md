@@ -179,7 +179,7 @@ The contracts above say what a call returns. They do not say through which addre
 
 | Premise | What it assumes | State |
 |---|---|---|
-| `LibraryPassesNoExit` | While the C library runs, it passes none of the exits. In Lean: the library and the loader have their contracts also at the host with data in place of the code at the exits, where no step can start there. It includes the functions that make a thread | Trusted. No library is shown to meet it |
+| `LibraryPassesNoExit` | While the C library runs, it passes none of the exits. In Lean: the library and the loader have their contracts also at the host with data in place of the code at the exits, where no step can start there. It includes the functions that make a thread. It also asks that `bcmp` returns with the direction flag clear (`BcmpSpecDf`) | Trusted. No library is shown to meet it |
 | `EnvironmentUnset` | The environment variables `DBG_PROF` and `RUST_MIN_STACK` are not set, and `getenv` passes none of the exits while it looks them up. `RUST_MIN_STACK` changes only the stack size of the workers | Trusted, a limit on the caller's process |
 | `ThreadsPassNoExit` | The same as the first for `drain`, for the start of a new thread, and for std's code after a refused thread | Three open obligations on code of the pinned file, to be proved. The third is suspected false as stated where another thread holds `stderr`, as `PoolInitSpec` is |
 
