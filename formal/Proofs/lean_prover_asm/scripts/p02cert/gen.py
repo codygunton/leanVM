@@ -886,6 +886,11 @@ theorem p08_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C
   file_of_facts (linked_file hb) _ hs
     ⟨by rw [Cert.address]; exact pos_of_any p08_addresses.1, by rw [Cert.address]; exact pos_of_any p08_addresses.2⟩
 
+/-- **The two imported stop entries have no label in the layout** (`abort`, `_Unwind_Resume`: the file has `abort@GOTPCREL` and `_Unwind_Resume@PLT`, other names). The address of such a label is Kraken\\'s `unresolvedLabel`, an `opaque` constant: nothing is known of it, so `LabelsAlone stopLabels` cannot be shown for this file. -/
+theorem p08_imported_absent : (stopEntries.filter fun l ↦ (lk (labelKey l)).isNone) = ["abort", "_Unwind_Resume"] := by
+  decide +kernel
+
+#guard_axioms p08_imported_absent
 #guard_axioms p08_addresses
 #guard_axioms p08_zero_refused
 ''')
