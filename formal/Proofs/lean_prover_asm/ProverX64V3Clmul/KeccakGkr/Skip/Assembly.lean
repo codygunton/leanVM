@@ -58,7 +58,7 @@ on an empty slot its new blocks, the claim's tasks and the return, with `ClaimOu
 theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitFp Keep := by
   unfold Closure1RunStatement Closure1Run SpecOrStop
   dsimp only
-  intro hp hdk hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hwfr hstg Ready c hcl σ lines m hP
+  intro hp hS hmal hca hpm hms hmc htls hplt hcell htlsL hlay hwfr hstg Ready c hcl σ lines m hP
   obtain ⟨⟨hrdi, hrsi, hrdx, hst, hal, hsJ, hcellW, hI, -, hdf⟩, hheap, hrt, -, hoffJ⟩ := hP
   obtain ⟨hstart, hstopT, hwT⟩ := hcl
   rw [show (skipJob E M vt).entry = Host.addrOf (k + b0Offset) from entry_label hp]
@@ -288,7 +288,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
         have hNw' := hNw
         unfold NoWrap at hNw'
         exact (hw.of_agree fun i hi ↦ hag1 _ (.inl (.weights (inRange_off (by omega) (by omega))))).2
-    refine (claim_run hp hdk hms hS hlay hwfr hstg hst hal ⟨hstart, hstopT, hwT⟩ hI hsJ h0 hF3 hpc3
+    refine (claim_run hp hms hS hlay hwfr hstg hst hal ⟨hstart, hstopT, hwT⟩ hI hsJ h0 hF3 hpc3
       hrsp3 (by rw [hrdi3, hr142, ← hrdi2]; exact hrdi')
       ((hcs3 .r12 (by decide) (by decide) (by decide)).trans hr122)
       ((hcs3 .r13 (by decide) (by decide) (by decide)).trans hr132)
@@ -414,7 +414,7 @@ theorem closure1_run : Closure1RunStatement k rt S S' tbs off E M vt WitInv WitF
       exact wordAt_of_agree (fun i hi ↦ (hR.blk b hb _ (hin i hi)).2.2.2.2) fun i hi ↦
         hag1' _ (hH b hb _ (hin i hi)).1 (hH b hb _ (hin i hi)).2.2
           (mapped_of_inRange (hbl b hb).2.1 (hin i hi))
-    refine (claim_run hp hdk hms hS hlay hwfr hstg hst hal ⟨hstart, hstopT, hwT⟩ hI hsJ h0 hf0 hpc2
+    refine (claim_run hp hms hS hlay hwfr hstg hst hal ⟨hstart, hstopT, hwT⟩ hI hsJ h0 hf0 hpc2
       hrsp2 hrdi' hr122 hr132 hrbp2 (hdf2.trans hdf1) hstop2 (by rw [hd2]; exact hsv1)
       (fun p hp ↦ ⟨hnown1 p (hso p hp).1 (hsM p hp), by rw [hd2]; exact hkS p hp⟩)
       (fun i hi ↦ by rw [hd2]; exact hret1 i hi) (fun p h ↦ by rw [hd2]; exact hag1 p (.inl h)) hR
