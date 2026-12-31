@@ -600,7 +600,7 @@ theorem used_start {σ : RtState} {lines : Nat → BitVec 64 × Nat} {d : Machin
   · exact (hrt.2.2.2.1 q hq).imp .inl fun hr => let ⟨hT, hl⟩ := lateMem_record hr; lateMem_worker hT hl
   · exact .inl (.inr hq)
   · refine .inr (.inr ⟨hT, .inl ⟨i, h0, hi, .inl ?_⟩⟩)
-    have hl := ((hrt.2.2.1.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 hw
+    have hl := ((hrt.2.2.1.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 hw
     rwa [← hth.2, ← hl]
   · exact .inr (.inl ⟨i, hi, .inr hin⟩)
   · exact .inr (.inr ⟨hT, startMem_start hth hs⟩)

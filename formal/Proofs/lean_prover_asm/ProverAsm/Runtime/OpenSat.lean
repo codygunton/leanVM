@@ -77,6 +77,7 @@ structure Ok [Kraken.Labels] : Prop where
   own : ∀ o ∈ K.C.own, K.F.toNat + o + 8 ≤ 2 ^ 64
   sep : ∀ o ∈ K.C.own, ∀ o' ∈ K.C.own, o ≠ o' → o + 8 ≤ o' ∨ o' + 8 ≤ o
   excl : ∀ z z' q, K.In z q → K.In z' q → z = z'
+  al : ∀ i, 0 < i → i < K.T → (K.thr i).toNat % 8 = 0
 
 end Ctx
 
@@ -90,6 +91,7 @@ structure Mem [Kraken.Labels] (K : Ctx) (d : DataMem) : Prop where
   got : Bytes d (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec
   map : ∀ z q, K.In z q → (d.get? q).isSome
   hdl : ∀ i, 0 < i → i < K.T → WordAt d (onceAddr K.wp i) 4 0 → Bytes d (K.wp + BitVec.ofNat 64 (24 * i)) 8 (K.thr i)
+  top : ∀ q, InRange K.F 8 q → (d.get? q).isSome
 
 /-- The registers and ZF. -/
 structure RegS [Kraken.Labels] (K : Ctx) (t : Nat) (w : BitVec 64) (s : St) (d : MachineData) : Prop where
@@ -197,6 +199,7 @@ theorem Mem.frame {d d' : DataMem} (h : Mem K d) (hk : ∀ q, (d.get? q).isSome 
     exact inRange_at (by omega) (by decide))
   got := h.got.congr fun i hi ↦ hg _ (inRange_at hi (by decide))
   map z q hq := hk q (h.map z q hq)
+  top q hq := hk q (h.top q hq)
   hdl i h0 hi ho := by
     have harr : ∀ o < 24, d'.get? (K.wp + BitVec.ofNat 64 (24 * i) + BitVec.ofNat 64 o) = d.get? (K.wp + BitVec.ofNat 64 (24 * i) + BitVec.ofNat 64 o) :=
       fun o ho ↦ ha _ (by

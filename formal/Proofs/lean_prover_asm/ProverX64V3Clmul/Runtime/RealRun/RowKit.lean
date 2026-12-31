@@ -20,6 +20,15 @@ open NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
 
+/-- The premise under another statement's key: `keys` has the pairs (a name that is not in it stays). -/
+def Premise.renameTo (keys : List (String × String)) (p : Premise) : Premise := { p with name := (keys.lookup p.name).getD p.name }
+
+/-- The contracts of `RuntimeContracts`, by the keys below `key`: of each callee, over all states. `RuntimeFits` and `eq_cell` are the row's. -/
+def contractsOf (key : String) : List Premise :=
+  (["MemcpySpec", "MemmoveSpec", "MemsetSpec", "BcmpSpec", "MallocSpec", "CallocSpec", "ReallocSpec", "PosixMemalignSpec", "FreeSpec", "FutexWakeSpec", "TlsGetAddrSpec", "PltJmp", "Log10Spec",
+    "CxaThreadAtexitSpec", "TopologyInitSpec", "PoolInitSpec", "DrainSpec", "OnceCallSpec"].map ("Contracts." ++ ·) ++ ["forall", "forall#2"]).map fun k ↦
+    .notChecked s!"{key}.{k}" "a contract over all states"
+
 /-- A premise on the state at one stop: its check, and the values to print when it fails. -/
 def atStop (id name : String) (f : Stop → Bool) (values : Stop → String) (ghosts : String := "") : Premise :=
   { name, stops := [id], check := fun c ↦ c.at id fun s ↦ (verdictOf (f s) (values s), ghosts) }

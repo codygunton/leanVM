@@ -376,7 +376,7 @@ theorem topoInit_pre (hkm : Kept d0.dmem m.dmem)
       fun l hl i hi hq ↦ hT.stkGot l hl i hi (scratchRet_stk hf hr hS hq)⟩,
     fun i hi ↦ hkm _ (hT.topoMap i hi), hT.topoNw,
     fun q hq hs ↦ (hT.topoOff q (.inl hq)).1 (scratchRet_stk hf hr hS hs), hT.topoGot, hdf, ?_, hRd⟩
-  have := hf.top; have := hf.f16; have := hf.al
+  have := hf.top; have := hf.f24; have := hf.al
   rw [hr, toNat_add_ofNat _ _ (by omega)]
   omega
 
@@ -427,7 +427,7 @@ theorem headInvU_of_topo (hkm : Kept d0.dmem m.dmem)
       (d0.dmem.get? (scratchCell (c.X.tbs 0) c.X.off + BitVec.ofNat 64 i)).isSome :=
     hT0.1.2.2.2.2.2.2.2.2.1
   refine
-    { fr := ⟨hf.S8, hf.lo, hf.top, hf.f16, hf.al⟩
+    { fr := ⟨hf.S8, hf.lo, hf.top, hf.f24, hf.al⟩
       stkMapped := fun q hq ↦ hkd q (hT.stkOwn q hq) (hT.stkMapped q hq)
       stackX := hT.stackX
       stkOwn := fun q hq ↦ ownN q (hT.stkMapped q hq) (hT.stkOwn q hq)
@@ -538,7 +538,7 @@ theorem TopoHead.frame (hT : HeadInvT K c σ line G d0) {σ' : RtState} {T : Nat
   · exact hw hx.1
   · have h1 := (hT.fr.out_stack hx).2
     have := hT.fr.top
-    have := hT.fr.f16
+    have := hT.fr.f24
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega)] at hq
     omega
   · exact (hT.topoOff q hx).1 hs
@@ -552,13 +552,13 @@ theorem headEnv_wf (hf : FrameOk K c) {d : MachineData} (hfm : Mapped d.dmem c.b
     (htn : NoWrap (addrOf topologyLabel) topoBytes) (hfi : ∀ q, InRange c.base K.fsz q → q ≠ c.X.it)
     (hft : ∀ q, InRange c.base K.fsz q → ¬ InRange (addrOf topologyLabel) topoBytes q)
     (hit : ¬ InRange (addrOf topologyLabel) topoBytes c.X.it) : (K.headEnv c d).WFRo := by
-  have h01 : Apart c.base K.fsz c.X.it 1 := apart_of_not_inRange (by have := hf.f16; omega)
+  have h01 : Apart c.base K.fsz c.X.it 1 := apart_of_not_inRange (by have := hf.f24; omega)
     (by decide) fun i hi hin ↦ by
       obtain rfl : i = 0 := by omega
       rw [add_ofNat_zero] at hin
       exact hfi _ hin rfl
   have h02 : Apart c.base K.fsz (addrOf topologyLabel) topoBytes :=
-    apart_of_not_inRange (by have := hf.f16; omega) (by decide) fun i hi hin ↦
+    apart_of_not_inRange (by have := hf.f24; omega) (by decide) fun i hi hin ↦
       hft _ hin (inRange_of_lt _ hi)
   have h12 : Apart c.X.it 1 (addrOf topologyLabel) topoBytes :=
     apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦
@@ -612,7 +612,7 @@ theorem topo_step (H : HeadCode code K rs) (hp : Placed code k) {jt : List (Nat 
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ σ' T d1, TopoHead K c σ line G st.data σ' T d1 ∧
       (AtInlU K k (topoCtx c T) rs d1 st' ∨ AtPoolU K rs k (topoCtx c T) H.pool n d1 st')) st := by
   have hf := hT.fr
-  have := hf.top; have := hf.f16; have := hf.lo; have := hf.S8
+  have := hf.top; have := hf.f24; have := hf.lo; have := hf.S8
   simp only [topoKrOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hkr
   obtain ⟨⟨⟨hsv, hrs⟩, hits⟩, hdat⟩ := hkr
   have hstF : ∀ q, InRange c.base K.fsz q → K.Stk c q := fun q hq ↦ hf.frame_stk hq

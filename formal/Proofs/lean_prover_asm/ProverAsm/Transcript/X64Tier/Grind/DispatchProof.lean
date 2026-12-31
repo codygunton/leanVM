@@ -226,7 +226,10 @@ theorem dispatch_spec_ns {kc kf : Nat} (hp : Placed code k) (hc : Placed FiatSha
     rw [hm]
     exact (Open.view_entry hKOk).wordAt (by decide)
   have hTb : 24 * T ≤ 2 ^ 64 := by unfold NoWrap workerBytes at hanw; omega
-  have hMem : Open.Mem KO st0.data.dmem := Open.mem_of hrt0 (since_facts (sc := sc) hT E hL0 hlive).live rfl hTb
+  have hMem : Open.Mem KO st0.data.dmem := Open.mem_of (K := KO) (htop := fun q hq ↦ hM0.kept q (mapped_of h.stack.2.2
+      ((inRange_toNat (dispatchStack S + 8) (toNat_subN h1) (by omega)).mpr (by
+        have := (inRange_toNat 8 rfl (by omega)).mp (show InRange F 8 q from hq); omega))))
+    hrt0 (since_facts (sc := sc) hT E hL0 hlive).live rfl hTb
     (hw0 (by decide) hwp hM0) (hw0 (by decide) hwl hM0) (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil) fun q hq ↦ by
       have hq : InRange (F - 8#64 - BitVec.ofNat 64 (S + drainFrame)) (S + drainFrame + 8) q := hq
       rw [← hrspm] at hq

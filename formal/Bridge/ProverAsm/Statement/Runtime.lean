@@ -56,7 +56,7 @@ def Contracts [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) 
   RuntimeFits rt S ∧ cell = tb + addrOf workerIdDtpoffLabel ∧ MemcpySpec S ∧ MemmoveSpec S ∧ MemsetSpec S ∧ BcmpSpec S ∧
     MallocSpec rt S ∧ CallocSpec rt S ∧ ReallocSpec rt S ∧ PosixMemalignSpec rt S ∧
     FreeSpec rt S ∧
-    FutexWakeSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec S ∧
+    FutexWakeSpec S ∧ TlsGetAddrSpec rt S tb ∧ PltJmp "__tls_get_addr" ∧ Log10Spec rt S ∧
     CxaThreadAtexitSpec rt S ∧
     TopologyInitSpec rt S tb ∧ PoolInitSpec rt S tb off ∧ DrainSpec rt S cell off ∧ OnceCallSpec rt S
 

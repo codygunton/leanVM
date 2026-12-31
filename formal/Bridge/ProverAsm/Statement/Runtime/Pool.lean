@@ -1080,7 +1080,7 @@ def PoolLive (σ : RtState) (p wp : BitVec 64) (T : Nat) (d : DataMem) : Prop :=
     (∀ i < T, WordAt d (onceAddr wp i) 4 0 →
       (threadOf d wp i, threadBytes) ∈ σ.live ∧ (threadOf d wp i, threadBytes) ≠ (wp, workerBytes * T)) ∧
     ∀ i, 0 < i → i < T → (σ.thr i, threadBytes) ∈ σ.live ∧ (σ.thr i, threadBytes) ≠ (wp, workerBytes * T) ∧
-      (WordAt d (onceAddr wp i) 4 0 → threadOf d wp i = σ.thr i)
+      (WordAt d (onceAddr wp i) 4 0 → threadOf d wp i = σ.thr i) ∧ (σ.thr i).toNat % 8 = 0
 
 /-- **The read-only words of the loaded image that only the threads' code reads**, the byte `q` of them: the GOT slots of `threadSyms`, and the vtables of the
 two closures that a worker's start calls. -/
@@ -1176,7 +1176,7 @@ def LateOff (σ : RtState) (p wp : BitVec 64) (T : Nat) (tbs : Nat → BitVec 64
 apart from the workers' array; the pool's memory apart from the statics (`DispatchStatics`) and
 `GLOBAL_PANIC_COUNT`, from `it` and the cell, and neither the runtime's nor a GOT slot's; each
 started worker's parker word does not wrap around and is apart from the `Pool` and the workers'
-array. -/
+array; from worker 1 on it is at a multiple of 4, as a futex wake asks (`FutexWakePre`). -/
 structure PoolPre (p wp : BitVec 64) (T : Nat) (it cell : BitVec 64) (σ : RtState) (d : DataMem) :
     Prop where
   align : p.toNat % 128 = 0
@@ -1192,6 +1192,7 @@ structure PoolPre (p wp : BitVec 64) (T : Nat) (it cell : BitVec 64) (σ : RtSta
   parker : ∀ i < T, WordAt d (onceAddr wp i) 4 0 → NoWrap (parkerOf d wp i) 4 ∧
     ∀ j < 4, ¬ InRange p poolBytes (parkerOf d wp i + BitVec.ofNat 64 j) ∧
       ¬ InRange wp (workerBytes * T) (parkerOf d wp i + BitVec.ofNat 64 j)
+  parkAligned : ∀ i, 0 < i → i < T → WordAt d (onceAddr wp i) 4 0 → (parkerOf d wp i).toNat % 4 = 0
 
 end
 

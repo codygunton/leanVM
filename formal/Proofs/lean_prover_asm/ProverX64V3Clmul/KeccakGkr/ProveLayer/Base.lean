@@ -163,7 +163,7 @@ theorem LSt.call (h : LSt c 8 X dr m0 σ m) {Si : Nat} (hSi : Si + 8 ≤ c.S)
       · rcases callee_low h.fr h.rsp hSi h' with h' | h'
         · have hj16 : j < 16 := by
             have := h.fr.top
-            have := h.fr.f16
+            have := h.fr.f24
             rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hbj] at h'
             omega
           exact ho _ h.low ⟨Nat.zero_le _, hj16⟩
@@ -183,7 +183,7 @@ the callees' stack below the frame. -/
 theorem scratchRet_low {K : DispSite} (hf : FrameOk K c) {m : MachineData} (hr : rspOf m = c.base + 8#64) {Si : Nat}
     (hSi : Si + 8 ≤ c.S) {q : BitVec 64} (h : scratchRet m Si q) :
     InRange c.base 16 q ∨ InRange c.lo (c.S - 8) q := by
-  have := hf.lo; have := hf.top; have := hf.f16; have := hf.S8
+  have := hf.lo; have := hf.top; have := hf.f24; have := hf.S8
   have hs := hf.stk_iff.mp (scratchRet_stk hf hr hSi h)
   by_cases hq : c.base.toNat ≤ q.toNat
   · refine .inl ?_
@@ -197,7 +197,7 @@ theorem scratchRet_low {K : DispSite} (hf : FrameOk K c) {m : MachineData} (hr :
 theorem LSt.offScratch (h : LSt c 8 X dr m0 σ m) {Si : Nat} (hSi : Si + 8 ≤ c.S) {o : Nat} (h16 : 16 ≤ o)
     (ho : o < 74480) : ¬ scratchRet m Si (c.base + BitVec.ofNat 64 o) := fun hq ↦ by
   have hb := h.fr.base_add (o := o) ho
-  have := h.fr.top; have := h.fr.f16
+  have := h.fr.top; have := h.fr.f24
   rcases scratchRet_low h.fr h.rsp hSi hq with hq | hq
   · rw [ProverX64V3Clmul.Runtime.inRange_iff (by omega), hb] at hq
     omega
