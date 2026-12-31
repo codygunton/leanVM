@@ -7,7 +7,6 @@ public import Bridge.ProverX64V3Clmul.Code.Isa.LinuxHashmapRandomKeys
 public import Bridge.ProverX64V3Clmul.Code.Pool.TopologyPerfCores
 public import Bridge.ProverX64V3Clmul.Code.Runtime.CStringNew
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FindMountpoint
-public import Bridge.ProverX64V3Clmul.Code.Runtime.PathBufPop
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveStd
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ToVecU8
 public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal3
@@ -17,7 +16,7 @@ public import Bridge.ProverX64V3Clmul.Code.Std.MakeHasherClosure0
 # The calls of a stop entry that `TOPOLOGY`'s setup can reach (x86-64)
 
 The trusted contract `TopologyInitSpec` lets the setup stop at each of the 42 entries of `stopEntries`. The pinned code of the setup and of the functions that it calls has calls of eight of them. Two of these calls
-are never reached: `Option::unwrap_failed` in the closure of `Once::call`, and `panic` in the two directions of `Components`' iterator. The other six entries are `topoStops`.
+are never reached: `Option::unwrap_failed` in the closure of `Once::call`, and `panic` in the two directions of `Components`' iterator. The other six entries are `topoStops`. The panic of `PathBuf::pop`, for a cut in a character, is not reached either: a byte of ASCII is next to each cut.
 
 `TopoCall` lists the calls that the setup can reach, and `TopoStop` says that the machine has just made one of them (`TopoCall.At`), with what the walk knows of its cause (`TopoCall.Why`):
 
@@ -72,8 +71,6 @@ inductive TopoCall
   | setSize
   /-- `reserve_rehash` of the set of sibling lists: no memory. -/
   | setTable
-  /-- `PathBuf::pop`: the cut is in a character. -/
-  | popCut
   /-- `hashmap_random_keys`: `getrandom` failed with an error that std does not answer by the device. -/
   | keysError
   /-- `hashmap_random_keys`: the fallback device gives no bytes. -/
@@ -109,7 +106,6 @@ def TopoCall.place : TopoCall → List Directive × Nat × Label
   | .mountLine => (ProverX64V3Clmul.Runtime.FindMountpoint.code, 757, rawVecHandleErrorLabel)
   | .setSize => (ProverX64V3Clmul.Std.MakeHasherClosure0.code, 99, "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt")
   | .setTable => (ProverX64V3Clmul.Std.MakeHasherClosure0.code, 406, handleAllocErrorLabel)
-  | .popCut => (ProverX64V3Clmul.Runtime.PathBufPop.code, 72, "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt")
   | .keysError => (ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code, 182, "_RNvNtCskADBYZwJmSU_4core9panicking9panic_fmt")
   | .keysDevice => (ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code, 202, "_RNvNtCskADBYZwJmSU_4core6result13unwrap_failed")
   | .siblings => (ProverX64V3Clmul.Pool.TopologyPerfCores.code, 2601, rawVecHandleErrorLabel)
@@ -135,7 +131,7 @@ def TopoCall.Why : TopoCall → MachineData → Prop
   | .cpuRange, m => BigCpuRange m
   | .toVec, m | .pathCopy, m | .mountLine, m | .siblings, m | .cgroupText, m | .quota2Path, m | .quota1Path, m | .quota2Mount, m
   | .quota1Mount, m | .cgroupPath, m => reg m .rdi ≠ 0
-  | .setTable, _ | .popCut, _ | .keysError, _ | .keysDevice, _ | .emptyPath, _ => True
+  | .setTable, _ | .keysError, _ | .keysDevice, _ | .emptyPath, _ => True
 
 /-- **The machine is at a stop of the setup**: it has just made one of the calls of `TopoCall`. Or it is at a failed allocation in `format!` or in `CString::_from_vec_unchecked`, whose contracts do not name the call. -/
 def TopoStop [Host] (st : MachineState) : Prop := (∃ c : TopoCall, c.At st ∧ c.Why st.data) ∨ AllocStop st
@@ -145,7 +141,7 @@ kernel that gives no random bytes; a line of `/proc/self/cgroup` with an empty p
 def TopoCall.Real : TopoCall → MachineData → Prop
   | .reserveGrow, m | .cpusGrow, m | .toVec, m | .pathCopy, m | .mountLine, m | .siblings, m | .cgroupText, m | .quota2Path, m
   | .quota1Path, m | .quota2Mount, m | .quota1Mount, m | .cgroupPath, m => reg m .rdi ≠ 0
-  | .setTable, _ | .popCut, _ | .keysError, _ | .keysDevice, _ | .emptyPath, _ => True
+  | .setTable, _ | .keysError, _ | .keysDevice, _ | .emptyPath, _ => True
   | .reserveSum, _ | .cpusSum, _ | .pathSize, _ | .setSize, _ | .cpuRange, _ => False
 
 /-- The calls whose sizes come from the kernel's list of CPUs. -/

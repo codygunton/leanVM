@@ -441,7 +441,7 @@ theorem PV.pop (h : PV rt S σ0 tb R m0 B ws 0 C P E D Q N st.data) (hs : PopSpe
   rw [BitVec.add_zero] at hc
   have hO := hC.outOk he hS (o := 24) (n := 24) (by decide) (by decide)
   refine (stop_apply (hs σ P C.toNat E.toNat) hpc.1 ⟨hC.callOk he hS (tk := []) (.refl _), by rw [hdi]; exact hO,
-    by rw [hdi]; exact hC.vecAt (fun _ h ↦ List.mem_append_left _ h) hle, hc, fun h0 ↦ ?_, hC.widths he hS⟩).mono
+    by rw [hdi]; exact hC.vecAt (fun _ h ↦ List.mem_append_left _ h) hle, hc, fun h0 ↦ ?_⟩).mono
     fun st' hs' ↦ hs'.imp (fun ⟨h1, h2, n', e, hv, hn, h3, h4, _⟩ ↦ ?_) id
   · rw [hdi]
     refine apart_of_off (by decide) h0 hO.1.2.1 hc.2.1 fun i hi hq ↦ ?_
