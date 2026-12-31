@@ -118,7 +118,7 @@ theorem rel_core (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T 
   have hlow := h.low
   have hhigh := h.high
   have hSF := E.rt.1.1
-  have h0 : 0 < C.fsz := Nat.lt_of_le_of_lt (Nat.zero_le _) hC.env
+  have h0 : 0 < C.fsz := Nat.lt_of_lt_of_le (Nat.succ_pos _) hC.env
   have hsc := fun q ↦ h.stk_iff (q := q)
   have stc := fun {q} hq ↦ h.readOnly hT (q := q) hq
   have npo := fun {q} (hq : ReadOnly cell (addrOf C.vt) q) ↦ (stc hq).2.1

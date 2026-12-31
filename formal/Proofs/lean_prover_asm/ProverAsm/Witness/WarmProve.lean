@@ -809,7 +809,7 @@ theorem pool_ready (hF : HostFacts G C) (hT : ThreadFacts C) :
     exact List.mem_cons_of_mem _ List.mem_cons_self
   · obtain rfl : i = 1 := by omega
     rw [show σ2.thr 1 = recA by decide, live_eq2]
-    exact ⟨List.mem_cons_self, by decide, fun h => absurd h (not_started hi)⟩
+    exact ⟨List.mem_cons_self, by decide, fun h => absurd h (not_started hi), by decide⟩
   · intro i hi
     have hi : i < 12 := hi
     have m := dispatch_statics (poolLabel, 16) (List.mem_cons_of_mem _ List.mem_cons_self)

@@ -245,7 +245,7 @@ theorem at_open (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T p
     fun h1 h2 hx ↦ ProverX64V3Clmul.Trace.apart_of_not_inRange h1 h2 fun i hi hin ↦ hx _ hin (inRange_ofLt hi)
   have np : ∀ {q}, ReadOnly cell (addrOf C.vt) q → ¬ InRange pool poolBytes q := fun hq hx ↦ (st hq).2.1 ⟨hT, .inl hx⟩
   have fs := fun {q} hq ↦ h.frame_stk (q := q) hq
-  have h0 : 0 < C.fsz := Nat.lt_of_le_of_lt (Nat.zero_le _) hC.env
+  have h0 : 0 < C.fsz := Nat.lt_of_lt_of_le (Nat.succ_pos _) hC.env
   refine (pub_run hC hp hpc hrsp hdf henv (fun i hi ↦ (hstk _ (fs (inRange_ofLt hi))).1) h.top (fun i hi ↦ (hpb _
       (hpl (inRange_ofLt hi))).2.2) hpnw
     (fun i hi ↦ by rw [fx (sP (inRange_ofLt hi))]; exact (st (sP (inRange_ofLt hi))).1) E.shared.2.2.1 h.panicNw
