@@ -240,8 +240,8 @@ theorem nodup_nub : ∀ l : List (BitVec 64), (nub l).Nodup
 
 open Classical in
 /-- **A library call that changes only bytes of `wl` has its entries** (`LibEntries`), one per changed byte. -/
-theorem libEntries_of {m m' : DataMem} {W : BitVec 64 → Prop} {wl : List (BitVec 64)}
-    (h : ∀ a, m.get? a ≠ m'.get? a → a ∈ wl) : ∃ es, LibEntries m m' W es := by
+theorem libEntries_of {m m' : DataMem} {W : BitVec 64 → Prop} {wl : List (BitVec 64)} {fd : Bool}
+    (h : ∀ a, m.get? a ≠ m'.get? a → a ∈ wl) : ∃ es, LibEntries m m' W fd es := by
   let sel := nub (wl.filter fun a ↦ decide (m.get? a ≠ m'.get? a))
   have hsel : ∀ a, a ∈ sel ↔ m.get? a ≠ m'.get? a := fun a ↦ by
     simp only [sel, mem_nub, List.mem_filter, decide_eq_true_eq]

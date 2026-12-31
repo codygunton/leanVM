@@ -334,7 +334,8 @@ theorem can_step_buf (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st'
         entries_off hcs hk hw⟩) (hs d hR)
     · refine .inl ⟨hpc ▸ hl, ?_⟩
       show Call.call t.tb (view t.st d) fun st ↦
-        ∀ es, LibEntries d st.data.dmem (Call.wr t.tb (view t.st d)) es → Q (st, es)
+        ∀ es, LibEntries d st.data.dmem (Call.wr t.tb (view t.st d)) (Call.fenced t.tb (view t.st d)) es →
+          Q (st, es)
       rw [hv']
       obtain ⟨-, hwF, -, -, hcall⟩ := hs d hR
       refine hcall _ fun st he hk es hes ↦ hQ _ ⟨hes.1, he, hk, fun e he' y hy hF ↦ ?_⟩
