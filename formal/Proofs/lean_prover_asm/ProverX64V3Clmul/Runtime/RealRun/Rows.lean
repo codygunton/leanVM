@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Load
 public import ProverX64V3Clmul.Runtime.RealRun.Code
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05P0910
 
 /-!
 # The rows of the real-run check
@@ -30,7 +31,9 @@ def hostRow : Row where
 
 /-- **The rows.** -/
 def rows : List Row := [
-  hostRow]
+  hostRow,
+  Rows.p05,
+  Rows.p0910]
 
 end
 

@@ -32,11 +32,11 @@ def c205 : Row where
     placedP "Placed Keccak.LanesFirstNonce.code k" ProverX64V3Clmul.Keccak.LanesFirstNonce.code,
     ⟨"FirstNoncePre: df = false", ["entry"], fun c ↦ c.at "entry" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
     ⟨"FirstNoncePre: StackOk m firstNonceStack", ["entry"], fun c ↦ c.at "entry" fun s ↦
-      (verdictOf (stackB s firstNonceStack) s!"rsp = {(s.thread.r "rsp").toNat}", "")⟩,
+      (verdictOf (stackB s firstNonceStack) s!"rsp = {(s.reg .rsp).toNat}", "")⟩,
     needs "FirstNoncePre: TablesAt m firstNonceStack firstNonceTables" "tablesAtB (Kinds.lean)",
     needs "FirstNoncePre: BufAt m firstNonceStack rdi 200" "bufAtB (Kinds.lean)",
     ⟨"FirstNoncePre: rsi < 25", ["entry"], fun c ↦ c.at "entry" fun s ↦
-      (verdictOf (decide ((s.thread.r "rsi").toNat < 25)) s!"rsi = {(s.thread.r "rsi").toNat}", "")⟩]
+      (verdictOf (decide ((s.reg .rsi).toNat < 25)) s!"rsi = {(s.reg .rsi).toNat}", "")⟩]
 
 /-- **C12.17:log10**, at one call site of `log10` (its caller and directive are the row's: `site`). -/
 def c1217log10 (caller : String) (directive : Nat) : Row where
@@ -50,7 +50,7 @@ def c1217log10 (caller : String) (directive : Nat) : Row where
     needs "Host.prog[k]? = call through log10's GOT slot (k: site's directive on the host)" "callGotB on the host (C1210Producer: labels)",
     needs "SlotBound m \"log10\" (at site)" "slotBoundB (Kinds.lean)",
     ⟨"StackOk m 8 (at site)", ["site"], fun c ↦ c.at "site" fun s ↦
-      (verdictOf (stackB s 8) s!"rsp = {(s.thread.r "rsp").toNat}", "")⟩,
+      (verdictOf (stackB s 8) s!"rsp = {(s.reg .rsp).toNat}", "")⟩,
     model "StackOk a S (at callee): S the scratch stack" "S is chosen; checked as stackB at callee once S is fixed"]
 
 end

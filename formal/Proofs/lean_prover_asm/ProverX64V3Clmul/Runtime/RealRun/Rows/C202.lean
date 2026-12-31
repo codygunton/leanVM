@@ -44,7 +44,7 @@ def c202 : Row where
   premises := [
     placedP "Placed Keccak.LanesFirstNonce.code k" ProverX64V3Clmul.Keccak.LanesFirstNonce.code,
     ⟨"StackOk m0 firstNonceStack", ["entry"], fun c ↦ c.at "entry" fun s ↦
-      (verdictOf (stackB s firstNonceStack) s!"rsp = {(s.thread.r "rsp").toNat}", "")⟩,
+      (verdictOf (stackB s firstNonceStack) s!"rsp = {(s.reg .rsp).toNat}", "")⟩,
     needs "At2 k m0 24 Out0 H0 post _ g st (pc, Fixed m0 24 g, WFRo, Match, KeptRel, frame, outer, born)"
       "cutGhosts post k for g, at2B with Out0/H0",
     needs "fact: Base.frame, StackFrame m0 st (same memory outside the stack)" "sameOutsideB of two stops",
@@ -56,7 +56,7 @@ def c202 : Row where
     needs "fact: Base.res, firstOf g = startOf m0 (the first batch)" "cutGhosts post k",
     needs "fact: Base.r9, g r9G = g 23 + 896 + 32 * posOf m0" "cutGhosts post k",
     ⟨"fact: Base.pos, posOf m0 < 25", ["entry"], fun c ↦ c.at "entry" fun s ↦
-      (verdictOf (decide ((s.thread.r "rsi").toNat < 25)) s!"rsi = {(s.thread.r "rsi").toNat}", "")⟩,
+      (verdictOf (decide ((s.reg .rsi).toNat < 25)) s!"rsi = {(s.reg .rsi).toNat}", "")⟩,
     needs "fact: RoundF m0 22 true g, the four states after 22 rounds and their parities"
       "cutGhosts post k, and bytesOfB for the template"]
 

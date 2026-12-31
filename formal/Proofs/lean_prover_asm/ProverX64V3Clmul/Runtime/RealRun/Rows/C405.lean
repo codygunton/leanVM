@@ -54,7 +54,7 @@ def c405 : Row where
     needs "y.need ≤ 8 * len" "gJobOf, and the scratch's words at fs_base + dtpoff(SCRATCH) (wordAtB)",
     ⟨"AtOctet.df: st.df = false", ["octet"], fun c ↦ c.at "octet" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
     ⟨"AtOctet.rax: t = 0", ["octet"], fun c ↦ c.at "octet" fun s ↦
-      (verdictOf (s.thread.r "rax" == 0) s!"rax = {(s.thread.r "rax").toNat}", "")⟩,
+      (verdictOf (s.thread.r "rax" == 0) s!"rax = {(s.reg .rax).toNat}", "")⟩,
     needs "AtOctet.rsp, r15, r12: RSP = fr m0 8, R15 = y.pass, R12 = y.ntt" "gJobOf; Stop.reg",
     needs "AtOctet.loop: Loop y m0 cell line st.data.dmem" "gJobOf, the loop's words (wordAtB), sameOutsideB",
     needs "AtOctet.byte: WordAt (fr m0 240) 8 (64 * t)" "wordAtB",

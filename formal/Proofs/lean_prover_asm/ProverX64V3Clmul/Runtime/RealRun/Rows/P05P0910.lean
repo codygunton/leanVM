@@ -43,7 +43,7 @@ def proveSym : String := "leanvm_prover_prove"
 /-- **The callees' stack `b.S`, chosen**: every byte of the thread's stack mapping below the frame (`RSP - frameSize` down to the
 mapping's `lo`), 8 kept back for the return address of the deepest call. -/
 def calleeStack (s : Stop) : Nat :=
-  (s.thread.r "rsp").toNat - ProverX64V3Clmul.Shim.frameSize - s.thread.stackLo - 8
+  (s.reg .rsp).toNat - ProverX64V3Clmul.Shim.frameSize - s.thread.stackLo - 8
 
 /-- The premises that the two share, at the stop `call`. -/
 def proveCallPremises : List Premise := [
@@ -65,10 +65,10 @@ def proveCallPremises : List Premise := [
   needs "EntryHyp: OutputAt m0 rsi b.buf b.cap 1" "outputAtB (wordAtB on the output's struct)",
   ⟨"EntryHyp: StackOk m0 (frameSize + b.S)", ["call"], fun c ↦ c.at "call" fun s ↦
     let n := calleeStack s
-    (verdictOf (stackB s (ProverX64V3Clmul.Shim.frameSize + n)) s!"rsp = {(s.thread.r "rsp").toNat}, stack lo = {s.thread.stackLo}",
+    (verdictOf (stackB s (ProverX64V3Clmul.Shim.frameSize + n)) s!"rsp = {(s.reg .rsp).toNat}, stack lo = {s.thread.stackLo}",
       s!"b.S = {n}")⟩,
   ⟨"EntryHyp: RSP ≡ 8 mod 16", ["call"], fun c ↦ c.at "call" fun s ↦
-    (verdictOf ((s.thread.r "rsp").toNat % 16 == 8) s!"rsp = {(s.thread.r "rsp").toNat}", "")⟩,
+    (verdictOf ((s.reg .rsp).toNat % 16 == 8) s!"rsp = {(s.reg .rsp).toNat}", "")⟩,
   ⟨"EntryHyp: DF clear", ["call"], fun c ↦ c.at "call" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
   needs "EntryHyp: JumpTableAt m0 b.k, HintsJtAt m0" "bytesB on the jump tables with the host's labels",
   needs "EntryHyp: the objects (stack, input, output, jump table, buffer) do not wrap and are apart" "noWrapB, apartB on b.objs (Stop.reg)",
