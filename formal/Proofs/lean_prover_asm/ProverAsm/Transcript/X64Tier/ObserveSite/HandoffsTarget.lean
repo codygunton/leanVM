@@ -21,7 +21,9 @@ the names it uses that main lacks (`bytesRequested`, `newProofCap`, `rawVecStopA
 `handoffProvenance_frozen` derives the frozen text from it with one named hypothesis for each:
 
 - `hRoom`: the held end takes `Sr + 136 ≤ S` (the stack of `send`'s reserve call) and `Sr + 80 ≤ Sa` (of
-  `add_scalar`'s); the frozen text has neither.
+  `add_scalar`'s); the frozen text has neither. `hRoom` says that the frozen premises imply them, which is false in
+  general, so the frozen text is not derivable as it stands. `C307HandoffProvenanceRoom` is the frozen text with the
+  two bounds as premises, and `handoffProvenanceRoom` proves it from the held end with `hDecided` alone.
 - `hDecided`: at a reserve entry the held end has the arms of `reserve_stop` with the block arm (the allocator returns
   non-null) going on to the next reserve call (`HandoffN`); the frozen text needs the run to stop at the reserve entry
   it names (`reserveStopFrom`, whose refusal arm has RAX `0` at the return). `hDecided` says that at a reserve entry
@@ -235,27 +237,88 @@ private theorem frozen_of_handoff
 
 end
 
-/-- **The frozen C3.07 handoff text from the held end**, given `hRoom` and `hDecided`. -/
-theorem handoffProvenance_frozen [Host]
-    -- The frozen text lacks the two stack bounds of the held end: `send`'s reserve call needs `Sr + 136 ≤ S`,
-    -- `add_scalar`'s `Sr + 80 ≤ Sa`. As stated (for all `Sr S Sa`) this hypothesis is false: the frozen text needs
-    -- the two bounds among its premises.
-    (hRoom : ∀ Sr S Sa : Nat, Sr + 136 ≤ S ∧ Sr + 80 ≤ Sa)
+/-- **C3.07's frozen handoff text with the held end's two stack bounds**: `C307HandoffProvenance` with
+`Sr + 136 ≤ S` (`send`'s reserve call) and `Sr + 80 ≤ Sa` (`add_scalar`'s) added as premises after `¬ ThreadRo …`. -/
+def C307HandoffProvenanceRoom [Host] : Prop :=
+  ∀ k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off σ T p wp (sc : Scratches)
+    sponge bytes openings heap ps (m : MachineData),
+    Placed Whir.WhirRecursiveProverWithPreparedBasis.code k →
+    Placed Runtime.ReserveFiatShamir.code kr → Placed Runtime.FinishGrowFiatShamir.code kf →
+    Placed Transcript.ProverStateSend.code ks → Placed Transcript.ProverStateAddScalar.code ka →
+    Placed Transcript.ProverStateGrind.code kg → Placed Transcript.FiatShamirStateObserve.code ko →
+    Placed Transcript.FiatShamirStateDuplex.code kd → Placed Keccak.LanesFirstNonce.code kn →
+    Placed Transcript.FiatShamirProverFiatShamirStateClosure0.code kc →
+    RuntimeContracts rt Sr Sw tb cell off → Sr + 80 ≤ Sg → Sg ≤ Sw → grindClaimStack ≤ Sg →
+    ProverAsm.Transcript.X64Tier.Grind.StaticsGot → ¬ ThreadRo (tb + addrOf inTaskDtpoffLabel) →
+    Sr + 136 ≤ S → Sr + 80 ≤ Sa →
+    C307ReserveProvenance → ObserveSpec →
+    ProverAsm.Contract.Bus.BalanceCallees.SendSpec rt (S - 8) → AddScalarSpec rt Sa →
+    GrindSpec rt Sg tb cell off → sc.tbs 0 = tb → sc.off = off → S ≤ grindStack Sg + 8 →
+    (∀ x, observeStack + 16 ≤ S → SitePre rt S σ sponge bytes openings heap x ps m →
+      GrindReady rt Sg tb cell σ T p wp sc sponge bytes openings heap ps whirSite.frame m →
+      Eventually (step1 Host.exe) (fun s =>
+        (s.pc = Host.addrOf (k + 3210) ∧
+          GrindBack rt S Sg tb cell σ T p wp sc sponge bytes openings heap x ps m s.data) ∨
+        (atWhirReserve kr ks ka kg true s ∧ ∃ h,
+          ProverAsm.Statement.RawVec.RawVecAt s.data.dmem (reg s.data .rdi) h ∧ reserveStopFrom kr kf h s))
+        ⟨m, Host.addrOf (k + 3193)⟩) ∧
+    (∀ xs, addScalarStack Sa + 8 ≤ S →
+      PolyPre rt S Sg tb cell σ T p wp sc sponge bytes openings heap xs ps m →
+      Eventually (step1 Host.exe) (fun s =>
+        (s.pc = Host.addrOf (k + 7698) ∧
+          PolyPost rt S Sg tb cell σ T p wp sc sponge bytes openings heap xs ps m s.data) ∨
+        (atWhirReserve kr ks ka kg false s ∧ ∃ h,
+          ProverAsm.Statement.RawVec.RawVecAt s.data.dmem (reg s.data .rdi) h ∧ reserveStopFrom kr kf h s))
+        ⟨m, Host.addrOf (k + 7687)⟩)
+
+/-- **The frozen text with the two bounds, from the held end**, given `hDecided`. -/
+theorem handoffProvenanceRoom [Host]
     -- The frozen text names the reserve entry where the run stops (`reserveStopFrom`, refusal with RAX `0`); the held
     -- end has at each reserve entry the block arm going on to the next call (`HandoffN`). This hypothesis fixes at
     -- the entry whether the allocator's return is null on every path or every path goes on.
     (hDecided : ∀ (kr kf : Nat) (h : VecHdr) (K : MachineState → Prop) (s : MachineState),
       ReserveCases kr kf h K s → ReserveCases kr kf h (fun _ => False) s ∨ Eventually (step1 Host.exe) K s) :
-    C307HandoffProvenance := by
+    C307HandoffProvenanceRoom := by
   intro k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off σ T p wp sc sponge bytes openings heap ps m
-    hp hpr hpf hps hpa hpg hpo hpd hpn hpc hC hS0 hSw hcl hA hB _ _ _ _ _ htb hoff hSS
-  obtain ⟨hS, hSa⟩ := hRoom Sr S Sa
+    hp hpr hpf hps hpa hpg hpo hpd hpn hpc hC hS0 hSw hcl hA hB hS hSa _ _ _ _ _ htb hoff hSS
   obtain ⟨h1, h2⟩ := Deployment.C3.handoffProvenance k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off σ T p
     wp sc sponge bytes openings heap ps m hp hpr hpf hps hpa hpg hpo hpd hpn hpc hC hS0 hSw hcl hA hB hS hSa htb hoff hSS
   have hAR : ∀ (b : Bool) s, AtWhirReserve kr ks ka kg b s → atWhirReserve kr ks ka kg b s := fun _ _ h => h
   exact ⟨fun x hSo hs hg => (h1 x hSo hs hg).bind (frozen_of_handoff (hDecided kr kf) (hAR true) 2),
     fun xs hSa' hpp => (h2 xs hSa' hpp).bind (frozen_of_handoff (hDecided kr kf) (hAR false) (xs.length + 1))⟩
 
+/-- **The frozen C3.07 handoff text from the held end**, given `hRoom` and `hDecided`. -/
+theorem handoffProvenance_frozen [Host]
+    -- The frozen premises give the two stack bounds of the held end. This is false in general: the frozen text omits
+    -- both bounds (`Sr + 136 ≤ S` for `send`'s reserve call, `Sr + 80 ≤ Sa` for `add_scalar`'s), so the frozen text is
+    -- not derivable as it stands; `C307HandoffProvenanceRoom` is it with the two bounds added.
+    -- The frozen text's bound variables; those that only its conclusion uses are written with `_` and their types.
+    (hRoom : ∀ k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off (_σ : RtState) (_T : Nat) (_p _wp : BitVec 64)
+    (sc : Scratches) (_sponge : LeanVM.Protocol.Compile.Sponge) (_bytes : List UInt8) (_openings : List (List UInt8))
+    (_heap : PsHeap) (_ps : BitVec 64) (_m : MachineData),
+    Placed Whir.WhirRecursiveProverWithPreparedBasis.code k →
+    Placed Runtime.ReserveFiatShamir.code kr → Placed Runtime.FinishGrowFiatShamir.code kf →
+    Placed Transcript.ProverStateSend.code ks → Placed Transcript.ProverStateAddScalar.code ka →
+    Placed Transcript.ProverStateGrind.code kg → Placed Transcript.FiatShamirStateObserve.code ko →
+    Placed Transcript.FiatShamirStateDuplex.code kd → Placed Keccak.LanesFirstNonce.code kn →
+    Placed Transcript.FiatShamirProverFiatShamirStateClosure0.code kc →
+    RuntimeContracts rt Sr Sw tb cell off → Sr + 80 ≤ Sg → Sg ≤ Sw → grindClaimStack ≤ Sg →
+    ProverAsm.Transcript.X64Tier.Grind.StaticsGot → ¬ ThreadRo (tb + addrOf inTaskDtpoffLabel) →
+    C307ReserveProvenance → ObserveSpec →
+    ProverAsm.Contract.Bus.BalanceCallees.SendSpec rt (S - 8) → AddScalarSpec rt Sa →
+    GrindSpec rt Sg tb cell off → sc.tbs 0 = tb → sc.off = off → S ≤ grindStack Sg + 8 →
+      Sr + 136 ≤ S ∧ Sr + 80 ≤ Sa)
+    (hDecided : ∀ (kr kf : Nat) (h : VecHdr) (K : MachineState → Prop) (s : MachineState),
+      ReserveCases kr kf h K s → ReserveCases kr kf h (fun _ => False) s ∨ Eventually (step1 Host.exe) K s) :
+    C307HandoffProvenance := by
+  intro k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off σ T p wp sc sponge bytes openings heap ps m
+    hp hpr hpf hps hpa hpg hpo hpd hpn hpc hC hS0 hSw hcl hA hB hRP hO hSe hAd hG htb hoff hSS
+  obtain ⟨hS, hSa⟩ := hRoom k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off σ T p wp sc sponge bytes openings
+    heap ps m hp hpr hpf hps hpa hpg hpo hpd hpn hpc hC hS0 hSw hcl hA hB hRP hO hSe hAd hG htb hoff hSS
+  exact handoffProvenanceRoom hDecided k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off σ T p wp sc sponge bytes
+    openings heap ps m hp hpr hpf hps hpa hpg hpo hpd hpn hpc hC hS0 hSw hcl hA hB hS hSa hRP hO hSe hAd hG htb hoff hSS
+
+#guard_axioms handoffProvenanceRoom
 #guard_axioms handoffProvenance_frozen
 
 end Deployment.C3.Target
