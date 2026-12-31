@@ -117,9 +117,9 @@ theorem prove_run_cold
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
-      RunOut .alloc AtStop (fun st ↦ PoolUninit b.m0.dmem ∧ AtStop st) (fun st ↦ PoolUninit b.m0.dmem ∧ AtStop st) AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
-  prove_run_causes (md := .alloc) hasAlloc_alloc hfit (fun _ h ↦ h) (fun _ h ↦ h.2) (fun _ h ↦ h.2) (fun hu ↦ ⟨fun _ _ _ h σ m hm ↦ (h σ m hm).mono fun _ h ↦ h.imp_right (⟨hu, ·⟩),
-    fun _ _ h σ T m hm ↦ (h σ T m hm).mono fun _ h ↦ h.imp_right (⟨hu, ·⟩)⟩) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
+      RunOut .alloc (StopFrom b tb off) (fun st ↦ PoolUninit b.m0.dmem ∧ AtStop st) (fun st ↦ PoolUninit b.m0.dmem ∧ PoolStops b tb off st) AllocCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ :=
+  prove_run_causes (md := .alloc) hasAlloc_alloc hfit StopOrPool.of_stop (fun _ h ↦ .inl h.2) (fun _ h ↦ .inr h.2) (fun hu ↦ ⟨fun _ _ _ h σ m hm ↦ (h σ m hm).mono fun _ h ↦ h.imp_right (⟨hu, ·⟩),
+    fun _ _ h σ T m hm ↦ (h.from (s0 := ⟨b.m0, Host.addrOf b.k⟩) σ T m hm).mono fun _ h ↦ h.imp_right (⟨hu, ·⟩)⟩) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- `RunOut` with no stop in a setup, in short. -/
 theorem RunOut.warm [CallShape] {Rp : ReplayFacts x.prog x.input ex} {l : List MachineState}

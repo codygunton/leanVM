@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.ProvePackets
 public import ProverX64V3Clmul.Execute.ExecOnce.KeptAt
 import ProverX64V3Clmul.Execute.ExecOnce.CallerAt
@@ -39,11 +40,11 @@ open ProverAsm.Contract.Prove (WitnessKept)
 
 /-- **The build's end and the drop's end with the whole `Witness`**, for a run from the build's start `m`: at 2656 and at 2658 the packet, the memory that the process keeps (`KeptState`)
 and `WitnessKept`, for the witness `w` that the model builds from `a`. A run from 2656 that does not reach 2658 is at a failed allocation. -/
-def WitnessCuts [Host] (rt : Runtime) (S k : Nat) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs)
+def WitnessCuts [Host] (Ep : MachineState → Prop) (rt : Runtime) (S k : Nat) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input) (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs)
     (m : MachineData) (cut : MachineState) : Prop :=
-  BuildStop rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧
-    Eventually (step1 Host.exe) (fun joined ↦ BuildStop rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
-      Eventually (step1 Host.exe) (fun stop ↦ BuildStop rt k tb tlsOff m stop ∨ (stop.pc = Host.addrOf (k + 2656) ∧ ∃ σb T pool wp sc chunk w, 0 < chunk ∧
+  BuildStopOf Ep rt k tb tlsOff m cut ∨ (cut.pc = Host.addrOf (k + 1856) ∧
+    Eventually (step1 Host.exe) (fun joined ↦ BuildStopOf Ep rt k tb tlsOff m joined ∨ (joined.pc = Host.addrOf (k + 2009) ∧
+      Eventually (step1 Host.exe) (fun stop ↦ BuildStopOf Ep rt k tb tlsOff m stop ∨ (stop.pc = Host.addrOf (k + 2656) ∧ ∃ σb T pool wp sc chunk w, 0 < chunk ∧
         ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w ∧
         PacketAt rt S σb tb tlsOff x pi a hold (traceBlocks stop.data.dmem (proveBuildLoc.trace m)) m cut.data T pool wp sc w stop.data ∧
         (∃ t, KeptState σb tb tlsOff (WarmMem σb T pool wp sc (tb + addrOf workerIdDtpoffLabel) stop.data.dmem) t stop.data) ∧ WitnessKept a w stop.data ∧
@@ -61,13 +62,13 @@ inductive WitnessEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace 
       (runs : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩)
       (entry : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho ⟨mx, Host.addrOf cd⟩)
       (run : FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩ bl ebl kbl x.rho ex.memory Rp.steps mx
-        (fun _ ↦ WitnessCuts b.rt (execStack b + 8) cd tb off x (reg mx .r8)) st)
+        (fun _ ↦ WitnessCuts (PoolStops b tb off) b.rt (execStack b + 8) cd tb off x (reg mx .r8)) st)
   | final (end_ : ReturnK C₀ b tb x st) (early : RunsBy Host.exe (AtCpuProve b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
       (before : RunsBy Host.exe (AtPublishedEntry Block b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
   | startup (stop : AllocAbort st) (early : RunsBy Host.exe (AtCpuProve b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
       (before : RunsBy Host.exe (AtPublishedEntry Block b tb cell off Hm x) ⟨b.m0, Host.addrOf b.k⟩ st)
   | claim {σ program bl m} {y : WalkState GPow} {es : List Emit} (in_ : InExecute Block b tb cell off S Hm x σ program bl m y es st)
-      (stop : AllocAbort st ∨ SegStopIn (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
+      (stop : AllocAbort st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st)
   | setup {σ program bl m} {y : WalkState GPow} {es : List Emit} (in_ : InExecute Block b tb cell off S Hm x σ program bl m y es st)
       (stop : SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
 
@@ -77,9 +78,9 @@ public section
 
 /-- **The whole `Witness` on the build's run**, at 2656 and at 2658, for the cuts that `PublishedEnd.build` has. -/
 theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedFromOf.witness [Host] {Z R : BitVec 64 → Prop} {σ σ1 : RtState} {m m1 : MachineData} {tb buf : BitVec 64} {off S n unit cap k : Nat}
-    {a : BuildArgs} {rt : Runtime} {x : ProverAsm.Statement.Input} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {cut : MachineState}
-    (h : RetainedFrom Z σ m rt S k σ1 tb off x pi hold a m1 cut) (hl : ExecLoaded Z σ m tb off) (hI : CallImage proveImageAll σ tb off n unit R buf cap m) :
-    WitnessCuts rt S k tb off x pi hold a m1 cut := by
+    {a : BuildArgs} {rt : Runtime} {x : ProverAsm.Statement.Input} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {cut : MachineState} {Ep : MachineState → Prop}
+    (h : RetainedFromOf Ep Z σ m rt S k σ1 tb off x pi hold a m1 cut) (hl : ExecLoaded Z σ m tb off) (hI : CallImage proveImageAll σ tb off n unit R buf cap m) :
+    WitnessCuts Ep rt S k tb off x pi hold a m1 cut := by
   obtain ⟨-, B, M, t, hr, hb, h⟩ := h
   have kept : ∀ {σ' T pool wp sc w freed c m'}, PacketAt rt S σ' tb off x pi a hold freed m1 c T pool wp sc w m' → RetainedAt σ1 M m1 σ' tb off T pool wp sc m' →
       (∀ q, FixedByte q → m'.dmem.get? q = m1.dmem.get? q) → StaysAt S σ1 M tb (buildFreed a m1) m1 σ' T pool wp sc m' →

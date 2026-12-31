@@ -835,16 +835,6 @@ def WorkerStartSpec [Host] (E : MachineState → Prop) (rt : Runtime) (K : Pthre
     (Worker.Ready x0 (threadStack S Sw) off) (fun _ _ arg _ d ↦ workerHand x0 arg d) (WorkerDid x0 (threadStack S Sw) off)
     (Worker.Ran rt x0 (threadStack S Sw) off)
 
-/-- std's `key::unix::fail`, which reports that a pthread key could not be used and aborts. -/
-def keyFailLabel : Label := "_RNvNtNtNtNtCs8ZKwes1zzDd_3std3sys12thread_local3key4unix4fail"
-
-/-- `<Stderr as Write>::write_fmt`, which a worker's start calls only to report that no pthread key could be made. -/
-def stderrFmtLabel : Label := "_RNvYNtNtNtNtCs8ZKwes1zzDd_3std3sys5stdio4unix6StderrNtNtNtCskADBYZwJmSU_4core2io5write5Write9write_fmtBa_"
-
-/-- **A worker's start was refused**: the run is at the function that reports a failed `pthread_setspecific`, or at the one that prints a failed
-`pthread_key_create`. Neither is a stop entry; std aborts after the message. -/
-def StartRefused [Kraken.Labels] (st : MachineState) : Prop := st.pc = Kraken.label! keyFailLabel ∨ st.pc = Kraken.label! stderrFmtLabel
-
 /-- **The stack is enough**: a job's stack holds a library call at the runtime's budget, and a worker's need and the `lib` bytes that the library
 keeps are within 2 MiB, std's default size. A process that sets `RUST_MIN_STACK` is not covered. -/
 def StackLeft (rt : Runtime) (S Sw lib : Nat) : Prop := rt.budget ≤ Sw ∧ threadStack S Sw + lib ≤ 2097152

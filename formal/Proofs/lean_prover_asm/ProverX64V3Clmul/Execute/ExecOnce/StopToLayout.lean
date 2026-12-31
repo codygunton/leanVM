@@ -11,6 +11,7 @@ public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProve
 public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.TopologyTopologyClosure0
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.ParallelPoolClosure0
+public meta import Bridge.ProverX64V3Clmul.Code.Pool.ParallelPoolClosure02
 import ProverAsm.Heavy
 
 /-!
@@ -18,10 +19,10 @@ import ProverAsm.Heavy
 
 From 23 of `cpu::prove` to 69 of `prove_execution` the code makes one call, `memcpy`, and has no allocation. From 69 to 118 or 112 it makes one call, `layout_of`.
 
-- `SetupKind`: a setup's ends are stop entries, or the setup's own entry. `TopoOwn` and `PoolOwn` are of this kind (`topoOwn_kind`, `poolOwn_kind`);
+- `SetupKind`: a setup's ends are stop entries, or the setup's own entry. `TopoOwn` is of this kind (`topoOwn_kind`). `PoolKind`: or places of the named ends of `POOL`'s setup, as for `PoolOwn` (`poolOwn_kind`);
 - **`listed_in_memcpy`**: on the way from 23 to 69 a listed stop is in the call of `memcpy`; **`stop_in_layout`**: on the way from 69 to 118 or 112 a stop entry is in the call of `layout_of`.
 
-The premise `LabelsAlone stopLabels` is on the loaded program: no other label is at the address of such an entry. **Not said**: that `memcpy` comes to no such address. Its contract says only that it returns.
+The premise `LabelsAlone stopLabels` is on the loaded program: no other label is at the address of such an entry. `LabelsAlone poolEndLabels` says it of three functions of std at which `POOL`'s setup can end. **Not said**: that `memcpy` comes to no such address. Its contract says only that it returns.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -40,11 +41,32 @@ private theorem setup_sites : offOk ProverX64V3Clmul.Prove.CpuProve.code 67 Prov
 private theorem no_stops : (noStops ProverX64V3Clmul.Prove.CpuProve.code = true ∧ 67 ≤ ProverX64V3Clmul.Prove.CpuProve.code.length) ∧ noStops ProverX64V3Clmul.Prove.CpuProveExecution.code = true ∧ 112 ≤ ProverX64V3Clmul.Prove.CpuProveExecution.code.length :=
   ⟨⟨by heavy_decide, by heavy_decide⟩, by heavy_decide, by heavy_decide⟩
 
+private theorem pool_sites : ∀ j ∈ [646, 657, 675, 694, 700], offOk ProverX64V3Clmul.Prove.CpuProve.code 67 ProverX64V3Clmul.Pool.ParallelPoolClosure02.code j = true ∧ offOk ProverX64V3Clmul.Prove.CpuProveExecution.code 69 ProverX64V3Clmul.Pool.ParallelPoolClosure02.code j = true := by heavy_decide
+
+/-- **The functions of std at which `POOL`'s setup can end and that are no stop entries**: a used up count of thread ids, a failed thread-local key, and the print of a message on keys. -/
+def poolEndLabels : List Label := [ProverAsm.Runtime.X64.PoolInit.idExhaustedLabel, ProverAsm.Runtime.Spawn.keyFailLabel, ProverAsm.Runtime.Spawn.stderrFmtLabel]
+
+private theorem no_ends : (∀ d ∈ ProverX64V3Clmul.Prove.CpuProve.code, ∀ l ∈ poolEndLabels, d.isLabel l = false) ∧ ∀ d ∈ ProverX64V3Clmul.Prove.CpuProveExecution.code, ∀ l ∈ poolEndLabels, d.isLabel l = false :=
+  ⟨by heavy_decide, by heavy_decide⟩
+
+private theorem entry_labels : (∃ l, ProverX64V3Clmul.Prove.CpuProve.code[0]? = some (.label l)) ∧ ∃ l, ProverX64V3Clmul.Prove.CpuProveExecution.code[0]? = some (.label l) := ⟨⟨_, rfl⟩, _, rfl⟩
+
 variable [Host] {r : Nat → MachineState} {kp ke p d z n off : Nat} {tb : BitVec 64} {b : ProverX64V3Clmul.Shim.Ctx} {Et Ep : MachineState → Prop}
 
 /-- No instruction of `cpu::prove` before 67 and none of `prove_execution` before 69 is at a stop entry. -/
 private theorem off69 (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hs : LabelsAlone stopLabels) (q : Int64) (h : InBody kp 67 q ∨ InBody ke 69 q) : ∀ l ∈ stopLabels, q ≠ Kraken.label! l :=
   h.elim (off_stops hs no_stops.1.1 no_stops.1.2 hkp) (off_stops hs no_stops.2.1 (Nat.le_trans (by decide) no_stops.2.2) hke)
+
+/-- No instruction of a function without these labels is at one of them. -/
+private theorem off_ends_in {F : List Directive} {k N : Nat} {q : Int64} (hF : Placed F k) (h0 : ∃ l, F[0]? = some (.label l)) (no : ∀ d ∈ F, ∀ l ∈ poolEndLabels, d.isLabel l = false) (hN : N ≤ F.length) (hs : LabelsAlone poolEndLabels)
+    (h : InBody k N q) : ∀ l ∈ poolEndLabels, q ≠ Kraken.label! l := by
+  obtain ⟨j, hj, hz, rfl⟩ := h
+  obtain ⟨_, h0⟩ := h0
+  exact off_labels hs hF h0 (fun l hl h' ↦ Bool.noConfusion ((no _ hl l h').symm.trans (Kraken.Directive.isLabel_iff.2 rfl))) (Nat.lt_of_lt_of_le hj hN) hz
+
+/-- No such instruction is at one of `poolEndLabels`. -/
+private theorem off_ends (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hs : LabelsAlone poolEndLabels) (q : Int64) (h : InBody kp 67 q ∨ InBody ke 69 q) : ∀ l ∈ poolEndLabels, q ≠ Kraken.label! l :=
+  h.elim (off_ends_in hkp entry_labels.1 no_ends.1 no_stops.1.2 hs) (off_ends_in hke entry_labels.2 no_ends.2 (Nat.le_trans (by decide) no_stops.2.2) hs)
 
 private theorem pool_body (j : Nat) {l : String} {B : Program} (h : ProverAsm.Statement.X64.poolFns[j]? = some (l, B)) (hl : ListPlaced) : ∃ k, Placed B k :=
   hl (l, B) (List.mem_flatten.2 ⟨_, List.mem_of_getElem? (l := ProverAsm.Statement.X64.proverDirs) (i := 8) rfl, List.mem_of_getElem? h⟩)
@@ -52,19 +74,45 @@ private theorem pool_body (j : Nat) {l : String} {B : Program} (h : ProverAsm.St
 /-- **The kinds of end that a setup of the entry `e` has here**: a stop entry, or the setup's own entry (the end of a call that does not return, `OwnEnd.own`). -/
 @[expose] def SetupKind (e : Int64) (E : MachineState → Prop) : Prop := ∀ q, E q → AtStop q ∨ q.pc = e
 
+/-- **The kinds of end that `POOL`'s setup has here**: a stop entry; its own entry; a place in the closure that makes the threads where the code has just seen a refusal; or an entry of `poolEndLabels`. -/
+@[expose] def PoolKind (E : MachineState → Prop) : Prop :=
+  ∀ q, E q → AtStop q ∨ q.pc = Kraken.label! poolInitLabel ∨ (∃ k, Placed ProverX64V3Clmul.Pool.ParallelPoolClosure02.code k ∧ ∃ j ∈ [646, 657, 675, 694, 700], q.pc = Host.addrOf (k + j)) ∨ ∃ l ∈ poolEndLabels, q.pc = Kraken.label! l
+
+/-- The named ends of `POOL`'s setup are of this kind. -/
+theorem poolInitEnd_kind {s0 q : MachineState} (h : PoolInitEnd s0 q) :
+    AtStop q ∨ (∃ k, Placed ProverX64V3Clmul.Pool.ParallelPoolClosure02.code k ∧ ∃ j ∈ [646, 657, 675, 694, 700], q.pc = Host.addrOf (k + j)) ∨ ∃ l ∈ poolEndLabels, q.pc = Kraken.label! l := by
+  cases h with
+  | alloc h => exact .inl (h.elim (fun h ↦ ⟨_, by decide +kernel, h⟩) fun h ↦ ⟨_, by decide +kernel, h.1⟩)
+  | thread code h => exact .inr (.inl ⟨_, code, h.elim (fun h ↦ ⟨_, by decide, h.1⟩) fun h ↦ ⟨_, by decide, h.1⟩⟩)
+  | attr code h => exact .inr (.inl ⟨_, code, h.elim (fun h ↦ ⟨_, by decide, h.1⟩) fun h ↦ h.elim (fun h ↦ ⟨_, by decide, h.1⟩) fun h ↦ ⟨_, by decide, h.1⟩⟩)
+  | ids _ h => exact .inr (.inr ⟨_, by simp [poolEndLabels], h⟩)
+  | start _ _ h => exact .inr (.inr (h.elim (fun h ↦ ⟨_, by simp [poolEndLabels], h⟩) fun h ↦ ⟨_, by simp [poolEndLabels], h.1⟩))
+  | capacity h => exact .inl ⟨_, by decide +kernel, h⟩
+
+omit [Host] in
+private theorem entry_site : siteOk ProverX64V3Clmul.Prove.CpuProve.code 0 = true := by decide +kernel
+
+/-- **`cpu::prove`'s entry is at no end of `POOL`'s setup.** -/
+theorem poolInitEnd_off_entry (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hs : LabelsAlone stopLabels) (hs' : LabelsAlone poolEndLabels) {s0 q : MachineState} (e : q.pc = Host.addrOf kp) : ¬ PoolInitEnd s0 q := fun h ↦ by
+  have hq : InBody kp 67 q.pc := e ▸ first_in entry_site hkp (by decide)
+  rcases poolInitEnd_kind h with ⟨l, hl, e⟩ | ⟨k, hk, j, hj, e⟩ | ⟨l, hl, e⟩
+  · exact off_stops hs no_stops.1.1 no_stops.1.2 hkp hq l (List.mem_append_left _ hl) e
+  · exact off_site (pool_sites j hj).1 hkp hk (e ▸ hq)
+  · exact off_ends_in hkp entry_labels.1 no_ends.1 no_stops.1.2 hs' hq l hl e
+
 theorem topoOwn_kind {t : Nat → MachineState} {rt : Runtime} : SetupKind (Kraken.label! topologyInitLabel) (TopoOwn t rt tb) := fun _ h ↦ by
   rcases h with ⟨at_, entered, -, -, -⟩ | ⟨stop, -, -, -, -⟩
   · exact .inr (at_ ▸ entered.1)
   · exact .inl stop
 
-theorem poolOwn_kind {t : Nat → MachineState} {rt : Runtime} : SetupKind (Kraken.label! poolInitLabel) (PoolOwn t rt tb off) := fun _ h ↦ by
+theorem poolOwn_kind {t : Nat → MachineState} {rt : Runtime} : PoolKind (PoolOwn t rt tb off) := fun _ h ↦ by
   rcases h with ⟨at_, entered, -, -, -⟩ | ⟨stop, -, -, -, -⟩
-  · exact .inr (at_ ▸ entered.1)
-  · exact .inl stop
+  · exact .inr (.inl (at_ ▸ entered.1))
+  · exact (poolInitEnd_kind stop).imp_right .inr
 
-/-- **A listed stop between 23 and 69 is in the call of `memcpy`.** At a setup's own entry too: `cpu::prove` before 67 and `prove_execution` before 69 are not there. -/
-theorem listed_in_memcpy (hl : ListPlaced) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hs : LabelsAlone stopLabels)
-    (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : SetupKind (Kraken.label! poolInitLabel) Ep)
+/-- **A listed stop between 23 and 69 is in the call of `memcpy`.** At a setup's own entry and at a named end of `POOL`'s setup too: `cpu::prove` before 67 and `prove_execution` before 69 are not there. -/
+theorem listed_in_memcpy (hl : ListPlaced) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hs : LabelsAlone stopLabels) (hs' : LabelsAlone poolEndLabels)
+    (ht : SetupKind (Kraken.label! topologyInitLabel) Et) (hp : PoolKind Ep)
     (h : Own r (OnTo69 kp ke) (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) p d) (hn : p ≤ n) (hd : n < d) (hstop : ListedStop Et Ep b tb off (r n)) :
     InCall r (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) p d n := by
   obtain ⟨s1, s2, s3, s4⟩ := setup_sites
@@ -72,14 +120,21 @@ theorem listed_in_memcpy (hl : ListPlaced) (hkp : Placed ProverX64V3Clmul.Prove.
   obtain ⟨k2, h2⟩ := pool_body 11 rfl hl
   have e1 : Kraken.label! topologyInitLabel = Host.addrOf k1 := h1.label (j := 0) rfl
   have e2 : Kraken.label! poolInitLabel = Host.addrOf k2 := h2.label (j := 0) rfl
-  refine (h.clear (exits := [Host.addrOf k1, Host.addrOf k2]) ?_ (off69 hkp hke hs) hn hd).resolve_left fun hc ↦ ?_
+  -- a place that is none of the own code is in the call
+  have away (hx : ¬ (InBody kp 67 (r n).pc ∨ InBody ke 69 (r n).pc)) : InCall r (Kraken.label! "memcpy") (Host.addrOf (kp + 31)) p d n :=
+    (h.clear (exits := [(r n).pc]) (fun x hm ↦ by rw [List.mem_singleton.1 hm]; exact hx) (off69 hkp hke hs) hn hd).resolve_left fun hc ↦ hc.1 (List.mem_singleton.2 rfl)
+  refine (h.clear (exits := [Host.addrOf k1, Host.addrOf k2]) ?_ (off69 hkp hke hs) hn hd).elim (fun hc ↦ ?_) id
   · simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
     exact ⟨fun hx ↦ hx.elim (off_first s1 hkp h1) (off_first s2 hke h1), fun hx ↦ hx.elim (off_first s3 hkp h2) (off_first s4 hke h2)⟩
   · obtain ⟨c1, c2, c3⟩ := hc
     rcases hstop with h | ⟨_, -, -, _, h⟩ | ⟨_, -, -, _, _, h⟩
-    · exact c3 h.1
-    · exact (ht _ h.1).elim c2 fun e ↦ c1 (by rw [e, e1]; exact List.mem_cons_self)
-    · exact (hp _ h.1).elim c2 fun e ↦ c1 (by rw [e, e2]; exact List.mem_cons_of_mem _ List.mem_cons_self)
+    · exact (c3 h.1).elim
+    · exact ((ht _ h.1).elim c2 fun e ↦ c1 (by rw [e, e1]; exact List.mem_cons_self)).elim
+    · rcases hp _ h.1 with h | e | ⟨k, hk, j, hj, e⟩ | ⟨l, hl, e⟩
+      · exact (c2 h).elim
+      · exact (c1 (by rw [e, e2]; exact List.mem_cons_of_mem _ List.mem_cons_self)).elim
+      · exact away (e ▸ fun hx ↦ hx.elim (off_site (pool_sites j hj).1 hkp hk) (off_site (pool_sites j hj).2 hke hk))
+      · exact away fun hx ↦ off_ends hkp hke hs' _ hx l hl e
 
 /-- **A stop between 69 and 118 or 112 is in the call of `layout_of`.** -/
 theorem stop_in_layout (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hs : LabelsAlone stopLabels)

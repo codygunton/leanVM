@@ -32,7 +32,7 @@ structure TopoEnds (E : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) :
 
 /-- **`POOL`'s setup ends in `E` only**, at each stack of at least `rt.budget` where it has its trusted contract. -/
 structure PoolEnds (E : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop where
-  run : ∀ {S : Nat}, rt.budget ≤ S → PoolInitSpec rt S tb off → PoolInitIn AtStop rt S tb off → PoolInitIn E rt S tb off
+  run : ∀ {S : Nat}, rt.budget ≤ S → PoolInitSpec rt S tb off → PoolInitEnds rt S tb off → PoolInitIn E rt S tb off
 
 /-- **The two setups end in `Et` and `Ep` only, as far as a run from the memory `d` can call them**: none if `POOL` is set up there, and for `tp = true` not `TOPOLOGY`'s. -/
 structure SetupsFrom (tp : Bool) (d : DataMem) (Et Ep : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop where
