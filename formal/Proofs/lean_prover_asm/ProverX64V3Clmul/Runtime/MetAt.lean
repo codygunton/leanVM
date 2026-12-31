@@ -10,7 +10,7 @@ import ProverAsm.Heavy
 `Trace t` is one modeled execution, with the state `t k` after `k` steps: it goes on as long as the machine can step.
 
 - **`Met t P n`**: `P` holds of the list of this execution's own states `t 0`, .., `t n`, in their order, where one may stand more than once in one place;
-- **`EachTrace.met`**: if each trace from the first state has `P`, this execution has such a place `n`. `CanEach.met`: a chain from the first state;
+- **`EachTrace.met`**: if each trace from the first state has `P`, this execution has such a place `n`; `EachTrace.met_from`: the same from a place `p` of it. `CanEach.met`: a chain from the first state;
 - **`OnEach.of_trace`**: the other direction. If each execution that goes on from a state comes to a place from which each trace has `R`, so does each trace from the state;
 - **`CanEach.call`**: a callee in a chain. For each execution from the call: it comes to a return (`Ret`), from which the chain goes on, or it has met the states `S` in their order (`Visits`), which is an end. The order is that of the
   execution itself, and no other branch of the callee counts.
@@ -208,6 +208,9 @@ theorem EachTrace.met (h : EachTrace (t 0) P) (ht : Trace t) : ∃ n, Met t P n 
   rw [Nat.zero_add] at h1
   exact ⟨n, h1, h2⟩
 
+/-- The same from a place `p` of the execution. -/
+theorem EachTrace.met_from (h : EachTrace b P) (ht : Trace t) (hp : t p = b) : ∃ n, Met (fun k ↦ t (p + k)) P n := EachTrace.met (t := fun k ↦ t (p + k)) (hp ▸ h) (ht.shift p)
+
 /-- **A chain from the first state and then `t i` gives `P` of this execution's own states.** -/
 theorem CanEach.met (h : CanEach (t 0) [t 0] (t i) P) (ht : Trace t) : ∃ n, Met t P n := by
   obtain ⟨n, h0, e, h1⟩ := ht.trail i
@@ -226,6 +229,56 @@ theorem CanEach.met (h : CanEach (t 0) [t 0] (t i) P) (ht : Trace t) : ∃ n, Me
 /-- A fact of a state of this execution, for `P` that holds of each list with such a state after the first one. -/
 theorem Trace.met (ht : Trace t) (h : Q (t i)) (hP : ∀ L q, Q q → [t 0, q] <+ L → P L) : ∃ n, Met t P n :=
   CanEach.met (i := i) (.pure fun L hL ↦ hP L _ h hL) ht
+
+/-- **`Met`, cut at the last state that the claim needs**: where `P` needs only a part of the list that ends with `f`, `P'` holds of the execution's states up to a place where it is at `f`. -/
+theorem Met.cut {P' : MachineState → List MachineState → Prop} (h : Met t P n) (hP : ∀ L, P L → ∃ A f, A ++ [f] <+ L ∧ ∀ L', A ++ [f] <+ L' → P' f L') : ∃ k ≤ n, Met t (P' (t k)) k := by
+  obtain ⟨h1, M, h2, h3⟩ := h
+  obtain ⟨A, f, h4, h5⟩ := hP M h3
+  obtain ⟨u, v, rfl, h6, h7⟩ := List.append_sublist_iff.1 h4
+  obtain ⟨v1, v2, rfl⟩ := List.append_of_mem (List.singleton_sublist.1 h7)
+  rw [← List.append_assoc] at h2
+  obtain ⟨X, Y, eX, hX, -⟩ := names_split h2
+  obtain ⟨T1, e1, e2, hT, -⟩ := trail_split h1 eX
+  have hl : T1.length + Y.length = n := by simpa [states] using (congrArg List.length e2).symm
+  obtain ⟨k, hk, rfl⟩ : ∃ k ≤ n, T1 = states t 0 k := by
+    refine ⟨T1.length, by omega, ?_⟩
+    rw [← hl, states_append] at e2
+    exact (List.append_inj e2 (by simp [states])).1.symm
+  obtain rfl : f = t k := by simpa using trail_end (i := 0) hT
+  exact ⟨k, hk, hT, _, e1 ▸ hX, h5 _ ((h6.trans (List.sublist_append_left _ _)).append_right _)⟩
+
+omit [Host] in
+theorem Visits.weaken {S : List MachineState} (h : Visits t p S k) {p' : Nat} (hp : p' ≤ p) : Visits t p' S k := by
+  cases S with
+  | nil => exact Nat.le_trans hp h
+  | cons q S => exact let ⟨j, h1, h2⟩ := h; ⟨j, Nat.le_trans hp h1, h2⟩
+
+omit [Host] in
+/-- **States that are named in their order are visited in this order.** -/
+theorem Names.visits {M S : List MachineState} {d : Nat} (h : Names (t p :: states t p d) M) (hS : S <+ M) : Visits t p S (p + d) := by
+  generalize e : t p :: states t p d = T at h
+  induction h generalizing p d S with
+  | nil => cases e
+  | @cons T M q h ih =>
+    obtain ⟨e1, e2⟩ := List.cons.inj e
+    subst e1
+    have rest : ∀ {S}, S <+ M → Visits t p S (p + d) := fun {S} hS ↦ by
+      cases d with
+      | zero =>
+        obtain rfl : T = [] := e2.symm
+        cases h
+        obtain rfl := List.sublist_nil.1 hS
+        exact Nat.le_refl p
+      | succ d =>
+        rw [states_cons] at e2
+        exact (show p + 1 + d = p + (d + 1) by omega) ▸ (ih hS e2).weaken (Nat.le_succ p)
+    rcases List.sublist_cons_iff.1 hS with h | ⟨S', rfl, h⟩
+    · exact rest h
+    · exact ⟨p, Nat.le_refl p, rfl, rest h⟩
+  | @again T M q h ih =>
+    rcases List.sublist_cons_iff.1 hS with h | ⟨S', rfl, h⟩
+    · exact ih h e
+    · exact ⟨p, Nat.le_refl p, (List.cons.inj e).1, ih h e⟩
 
 /-! ## From each execution to each trace -/
 
@@ -353,6 +406,8 @@ theorem CanEach.call {Ret : MachineState → Prop} {Way : List MachineState → 
 end
 
 #guard_axioms EachTrace.met
+#guard_axioms Met.cut
+#guard_axioms Names.visits
 #guard_axioms CanEach.met
 #guard_axioms OnEach.of_trace
 #guard_axioms CanEach.call
