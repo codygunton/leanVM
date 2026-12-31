@@ -13,8 +13,8 @@ The ghosts are read from the record, by a `Stop` function each:
 - The runtime's state (`Stop.σP`): `Stop.σ`, less the threads' thread-local variables that contracts name (`Stop.tlsRanges`), which are the program's, and with `thr i` the record of worker `i`, read from the workers' array.
   **A worker that has not started has no record there** (`Stop.startedB`): a check of `PoolLive` is then `not checked`, not `FAILS`.
 
-**A `tls_index`** (a `…@TLSLD` label) is in the program only if the linker kept the local-dynamic accesses. If it relaxed them, no such label has an address, and a premise on one has nothing to be checked on. The
-checks take the indexes to look at (`idx`), and the lemmas are for all of them; with fewer, a check says that the rest holds (`PoolKit.lean`).
+**A `tls_index`** (a `…@TLSLD` label): the linker relaxed the thread-local accesses of the test programs and made none. The certified layout has these labels at the file's address `0`, so in the process at the load base,
+the ELF header, whose second word is `0`. There a premise on one is checked; the real code never reads these bytes.
 
 With one thread there is no pool, and the parts that begin with `2 ≤ T →` hold by that.
 
@@ -165,16 +165,12 @@ def cellsGotB (s : Stop) : Bool := (List.range s.threadCount).all fun i ↦ regi
 def lateOffB (R : Rec) (s : Stop) : Bool :=
   decide (s.threadCount < 2) || regionsApartB (lateRanges R s) ([(s.pool, poolBytes), (s.workers, workerBytes * s.threadCount)] ++ dispatchRanges s ++ [panicRange])
 
-/-- `ThreadRo`'s bytes with the indexes `idx`. -/
-def roRanges (idx : List Label) : List (BitVec 64 × Nat) :=
-  threadSyms.map (fun l ↦ (gotAddr l, 8)) ++ [(addrOf startVtableLabel, 32), (addrOf handleVtableLabel, 40)] ++ idx.map fun l ↦ (addrOf l, 16)
-
-def startReadyB (R : Rec) (s : Stop) (idx : List Label := threadTlsIndexes) : Bool :=
+def startReadyB (R : Rec) (s : Stop) : Bool :=
   let T := s.threadCount
-  decide (T < 2) || ((startRanges R s ++ roRanges idx).all (fun r ↦ mappedAtB s r.1 r.2) &&
+  decide (T < 2) || ((startRanges R s ++ threadRoRanges).all (fun r ↦ mappedAtB s r.1 r.2) &&
     regionsApartB (startRanges R s) ((List.range T).map fun w ↦ (s.tbs w + addrOf workerIdDtpoffLabel, 8)) && threadSyms.all (fun l ↦ slotBoundB s l) &&
     wordAtB s (addrOf startVtableLabel + 24#64) 8 (addrOf startCallLabel).toNat && wordAtB s (addrOf handleVtableLabel + 32#64) 8 (addrOf handleClosureLabel).toNat &&
-    idx.all fun l ↦ wordAtB s (addrOf l + 8#64) 8 0)
+    threadTlsIndexes.all fun l ↦ wordAtB s (addrOf l + 8#64) 8 0)
 
 /-- **`PoolReady`.** -/
 def poolReadyB (R : Rec) (s : Stop) : Bool :=
@@ -188,11 +184,11 @@ def poolReadyB (R : Rec) (s : Stop) : Bool :=
 def rodataSafeB (R : Rec) (s : Stop) (rs : List (BitVec 64 × Nat)) : Bool := rs.all fun r ↦ mappedAtB s r.1 r.2 && offOwnB R s r && regionsApartB [r] (poolRanges s)
 
 /-- **`SharedApart`**, for `S` bytes of stack, the call's regions `rs`, the read-only ones `ro`. -/
-def sharedApartB (R : Rec) (s : Stop) (S : Nat) (rs ro : List (BitVec 64 × Nat)) (idx : List Label := threadTlsIndexes) : Bool :=
+def sharedApartB (R : Rec) (s : Stop) (S : Nat) (rs ro : List (BitVec 64 × Nat)) : Bool :=
   let T := s.threadCount; let stk := (s.reg .rsp - BitVec.ofNat 64 S, S + 8); let reads := poolRanges s ++ dispatchRanges s ++ [panicRange] ++ workerRanges R s
   regionsApartB (poolRanges s) (dispatchRanges s ++ [panicRange]) && noWrapB (addrOf topologyLabel) topoBytes && noWrapB (addrOf poolLabel) poolStaticBytes &&
     reads.all (offOwnB R s) && regionsApartB reads (stk :: runtimeGotRanges ++ s.scratches.regions T ++ rs) &&
-    (decide (T < 2) || (roRanges idx).all (offOwnB R s) && regionsApartB (roRanges idx) (stk :: runtimeGotRanges ++ s.scratches.regions T ++ rs.filter (!ro.contains ·))) && startReadyB R s idx
+    (decide (T < 2) || threadRoRanges.all (offOwnB R s) && regionsApartB threadRoRanges (stk :: runtimeGotRanges ++ s.scratches.regions T ++ rs.filter (!ro.contains ·))) && startReadyB R s
 
 /-- **`ScratchPre`.** -/
 def scratchPreB (s : Stop) (rs : List (BitVec 64 × Nat)) : Bool := regionsApartB (s.scratches.regions s.threadCount) rs
