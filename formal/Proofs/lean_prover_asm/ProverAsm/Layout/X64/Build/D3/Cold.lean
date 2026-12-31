@@ -21,7 +21,8 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64 ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.Disp ProverAsm.Layout.X64.Build.S3
-open ProverAsm.Runtime.X64.DispSite (ColdEnd PoolUpAt)
+open ProverAsm.Runtime.X64.DispSite (ColdEnd PoolUpAt SetupNamed SetupRun)
+open ProverX64V3Clmul.DispKit (NamedCall)
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
 
 set_option Elab.async false
@@ -63,6 +64,14 @@ def Cold3 [Host] (rt : Runtime) (Si S : Nat) (σ0 : RtState) (n : Nat) (pool wp 
       (env3 (rspOf m0) a.blocksBuf (g 204) (g 209) a.blocks.size L (g 208).toNat) s.data d ∧
     ColdEnd rt Si σ tb off line n (rspOf m0) (PlAt tb off) d.data m e.data σ' p wp'
 
+/-- **`Cold3` with the pool of the setup's call `r`**, entered with the data `m`. -/
+def Cold3By [Host] (rt : Runtime) (Si S : Nat) (σ0 : RtState) (n : Nat) (pool wp cell tb : BitVec 64) (off : Nat) (line : BitVec 64 × Nat) (a : BuildArgs) (cd S'' Sd : Nat) (m0 : MachineData) (g : Nat → BitVec 64)
+    (s : MachineState) (m : MachineData) (r : SetupRun) (e : MachineState) : Prop :=
+  e.pc = Host.addrOf (cd + 1895) ∧ ∃ d L, From3 (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0 L r.σ g s ∧
+    Test3 (some n) cd rt S σ0 1 pool wp cell (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0 (coldScratch tb off line).lines [] (fun _ ↦ False) r.σ S'' Sd
+      (env3 (rspOf m0) a.blocksBuf (g 204) (g 209) a.blocks.size L (g 208).toNat) s.data d ∧
+    ColdEnd rt Si r.σ tb off line n (rspOf m0) (PlAt tb off) d.data m e.data r.σ' r.p r.wp
+
 end
 
 public section
@@ -70,6 +79,36 @@ public section
 section
 variable [Host] {rt : Runtime} {S Si off n : Nat} {σ0 : RtState} {pool wp cell tb : BitVec 64}
   {line : BitVec 64 × Nat} {a : BuildArgs} {cd : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {s : MachineState}
+
+theorem Cold3By.cold3 {S'' Sd : Nat} {m : MachineData} {r : SetupRun} {e : MachineState} (h : Cold3By rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s m r e) : Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e :=
+  let ⟨h1, d, L, h2, h3, h4⟩ := h; ⟨h1, d, L, _, m, _, _, _, h2, h3, h4⟩
+
+/-- **D3 with no pool, with the setup's call and return named**: from S3's end (1856) to S4's start (2009) and no call of the setup is named, or past the test of `POOL` (1895) with the pool of the call `r` (`Cold3By`); or a stop where the allocator fails. -/
+theorem d3_cold_call {Gs : MachineState → Prop} (hp : Placed code cd) {kR kL kLin S'' Sd : Nat}
+    (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (hup : PoolUpAt rt Si tb off (PlAt tb off) Gs)
+        (hl : ImageLink proveImage tb)
+    (hi : ImageOffFrame S tb m0) (hc : ColdAt proveImage rt σ0 tb off line m0)
+    (h : BuildPreAt (some n) rt S σ0 1 pool wp cell tb (coldScratch tb off line) proveBuildLoc a m0) (hL : a.LanesHeld)
+    (hlt : n < 2 ^ 64)
+    (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) (hbud : rt.budget ≤ S'') (hS : S'' + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
+    (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328) (hd : DrainSpecMachine rt Sd cell off)
+        (Lo : LoneLib rt tb)
+    (hA : AtT cd m0 c1856 (S3.PD (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0) g s) :
+    SetupNamed rt Si tb off n (PlAt tb off) Gs (fun o e ↦ FailStop e ∨ o = none ∧ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e ∨
+      ∃ c b r, o = some (c, b, r) ∧ Cold3By rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s c.data r e) s := by
+  obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h hL (by omega) hA
+  have F : From3 (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0 L σ g s := ⟨hA, hR, hV, h3⟩
+  refine NamedCall.pre (run_site_at hp hpR hpL hpLin h hbud hS hSd hlin hd Lo h.hole h3) fun d hd ↦ ?_
+  rcases hd with hx | ⟨σ1, l1, E⟩ | ⟨-, hT⟩
+  · exact .none (.done _ (.inl hx))
+  · exact .none (.done _ (.inr (.inl ⟨rfl, L, σ, σ1, l1, F, E⟩)))
+  · obtain ⟨hpc, hn, perf, eff, -, H, P, -⟩ := id hT
+    refine (cold_pool_call hp coldOk3 hup hl hi hc h hn hlt h8 hSi P hpc H.rsp (H.df.trans h3.df)).map (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ h ↦ h)
+      fun c b r hb ↦ ⟨r, hb, fun e ⟨_, _, σ', p, wp', ho, hpc', _, E⟩ ↦ ?_⟩
+    cases ho
+    exact .inr (.inr ⟨c, b, _, rfl, hpc', d, L, F, hT, E⟩)
 
 /-- **D3 with no pool**: from S3's end (1856) to S4's start (2009) with no pool, or to a stop where the allocator
 fails; or to a stop
@@ -87,18 +126,9 @@ theorem d3_cold {Gs : MachineState → Prop} (hp : Placed code cd) {kR kL kLin S
         (Lo : LoneLib rt tb)
     (hA : AtT cd m0 c1856 (S3.PD (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0) g s) :
     Eventually (step1 Host.exe) (fun e ↦ FailStop e ∨ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e ∨
-      Gs e ∨ Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e) s := by
-  obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h hL (by omega) hA
-  have F : From3 (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0 L σ g s := ⟨hA, hR, hV, h3⟩
-  refine (run_site_at hp hpR hpL hpLin h hbud hS hSd hlin hd Lo h.hole h3).bind fun d hd ↦ ?_
-  rcases hd with hx | ⟨σ1, l1, E⟩ | ⟨-, hT⟩
-  · exact .done _ (.inl hx)
-  · exact .done _ (.inr (.inl ⟨L, σ, σ1, l1, F, E⟩))
-  · obtain ⟨hpc, hn, perf, eff, -, H, P, -⟩ := id hT
-    refine (cold_pool hp coldOk3 hup hl hi hc h hn hlt h8 hSi P hpc H.rsp (H.df.trans h3.df)).mono fun e he ↦ ?_
-    rcases he with he | ⟨hpc', m, σ', p, wp', E⟩
-    · exact .inr (.inr (.inl he))
-    · exact .inr (.inr (.inr ⟨hpc', d, L, σ, m, σ', p, wp', F, hT, E⟩))
+      Gs e ∨ Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e) s :=
+  (d3_cold_call hp hpR hpL hpLin hup hl hi hc h hL hlt h8 hSi hbud hS hSd hlin hd Lo hA).eventually (fun _ h ↦ h.imp_right (·.elim (fun h ↦ .inl h.2) fun ⟨_, _, _, h, _⟩ ↦ nomatch h)) (fun _ h ↦ .inr (.inr (.inl h)))
+    fun _ _ _ _ _ h ↦ h.imp_right (·.elim (fun h ↦ nomatch h.1) fun ⟨_, _, _, _, h⟩ ↦ .inr (.inr h.cold3))
 
 /-- **The build with no pool from S2's end (1038)**: to S4's start (2009) with still no pool, or to a stop in `Stp` or
 inside the setup, or
@@ -141,6 +171,8 @@ end
 end
 
 #guard_axioms cold_2009
+#guard_axioms d3_cold_call
 #guard_axioms d3_cold
+#guard_axioms Cold3By.cold3
 
 end ProverAsm.Layout.X64.Build.D3
