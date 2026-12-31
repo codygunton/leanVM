@@ -117,7 +117,7 @@ ROWGROUPS=['T0','T1','X0','Y0 Y1 Y2 Y3','Y4_0 Y4_1','Y4_2 Y4_3','Y4_4','Y5','Y6'
 
 class Cert:
     def __init__(c,f,X,L):
-        c.f,c.X,c.L=f,X,L; c.mods=[]
+        c.f,c.X,c.L=f,X,L; c.mods=[]; c.rec={}
         c.adr={}
         for s in X.all:
             for n,(k,a) in zip(s.names,s.labels): c.adr.setdefault(n,a)
@@ -367,12 +367,15 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
             for y,(r,d0,m0,u0) in enumerate(gs):
                 G_=f'{f}G{j}_{y}'; m.d(G_,'List PieceW',ls(f'({x}, {w}, {e}, {ls(T)})' for x,w,e,T in r))
                 d1=d0+sum(x[0] for x in r); m1=m0+sum(x[1] for x in r)
-                m.eq(f'{f}P{j}_{y}',f'(groupM S.C.t {q} {n} {f}L lk {v} {G_} ({f}D{j}.drop {d0}) ({f}N{j}.drop {m0}) {u0}, groupP {G_} ({f}D{j}.drop {d0}),\n      groupPlain {G_} ({f}D{j}.drop {d0}) && groupFit {n} {d1} {m1} {r[-1][2]} {G_} {d0} {m0} {u0})',
-                  f'\n    (groupD {G_} ({f}D{j}.drop {d0}), groupL {f}L {G_} ({f}D{j}.drop {d0}), true)')
+                lhs=f'(groupM S.C.t {q} {n} {f}L lk {v} {G_} ({f}D{j}.drop {d0}) ({f}N{j}.drop {m0}) {u0}, groupP {G_} ({f}D{j}.drop {d0}),\n      groupPlain {G_} ({f}D{j}.drop {d0}) && groupFit {n} {d1} {m1} {r[-1][2]} {G_} {d0} {m0} {u0})'
+                rhs=f'\n    (groupD {G_} ({f}D{j}.drop {d0}), groupL {f}L {G_} ({f}D{j}.drop {d0}), true)'
+                m.eq(f'{f}P{j}_{y}',lhs,rhs)
+                if (j,y)==(0,0): c.rec[i]=dict(lhs=lhs,rhs=rhs,q=q,v=v,n=n,grp=G_,K=f'{f}K',L=f'{f}L')
                 hs.append((f'{f}P{j}_{y}',d0,m0,u0))
             T_=lambda d0,m0,u0:f'From S.C {q} {n} {f}L lk {v} {f}D{j} {f}N{j} {d0} {m0} {u0}'
             pf=f'  have h : {T_(d,mm,n)} := .last (by kernel_rfl)\n'+''.join(f'  have h : {T_(d0,m0,u0)} := h.all {h}\n' for h,d0,m0,u0 in reversed(hs))
             m.t.append(f'\ntheorem {f}F{j} : {T_(0,0,0)} := by\n{pf}  exact h\n'); expr.append((v-s.va,n,v,q))
+        c.rec[i].update(o=o,expr=expr,pairs=pairs,k=k,labs=labs,va=s.va,mod=m.name)
         J=len(st)-1; P=f'{f}D{J}'; Q=f'{f}N{J}'
         go=lambda j:f'({f}F{j}.code hf hk (off := {expr[j][0]}) hs (p := {o}) (by kernel_rfl) {f}T {f}E (by kernel_rfl) (by decide +kernel))'
         r=go(J)
@@ -403,8 +406,42 @@ theorem file {{f : File}} (h : FileTab f S.C) (hp : f.phdrs = S.ph) :
         m.t.append('\n/-- **Each function of the layout is in the file** (`SecCode`: executable and not writable, no relocation, main\'s `matchX64Program` on each stretch between thread-local pairs). -/\n'
           +wrap(f'theorem code_fns {{f : File}} {{adr : Kraken.Label → Option Nat}} (hf : FileTab f S.C) (hk : ∀ l, adr l = lk (labelKey l)) : ∀ r ∈ fs, SecCode f adr (fnSec r) := by')
           +'\n  rw [fs_eq]\n  exact '+wrapt(p)+'\n\n#guard_axioms code_fns\n')
-        c.stub()
+        c.stub(); c.controls()
         c.ngroups=len(groups)
+    def controls(c):
+        """Refusals: one changed byte of a function, of a pair, or one wrong address, and the layout's and the tables' own changes; each must be refused."""
+        X=c.X; fs=X.fs; E=lambda l:f'{l}'
+        two=[i for i,s in enumerate(fs) if any(x[0]=='J' for x in s.dirs)]
+        plain=[i for i,s in enumerate(fs) if i not in two and len(s.dirs)>20 and i in c.rec]
+        ip=min(plain,key=lambda i:len(fs[i].dirs)); iq=min([i for i in two if c.rec[i]['expr'][0][1]>=8],key=lambda i:len(fs[i].dirs)); rp,rq=c.rec[ip],c.rec[iq]
+        lab=rp['labs'][0]; kb=key(lab); ad=c.adr[lab]
+        mods=sorted({rp['mod'],rq['mod']})
+        m=c.add(Mod(G+'RefusedCode',[G+'File',G+'CodeLk','ProverAsm.P02CertSrc.CodeText','ProverAsm.P02CertSrc.Control']+mods+['ProverAsm.Heavy'],'Code','controls of the code: a changed byte of a function, of a pair, and a wrong address, each refused',' ProverAsm.P02CertSrc'))
+        flip=lambda t,p:t.replace('S.C.t',f'(flipByte S.C.t {N(p)})',1)
+        m.t.append(f'\n/-! Function {ip} (no thread-local pair): its first stretch, as accepted by `f{ip}P0_0`. -/\n')
+        m.t.append('\n/-- Its first byte changed. -/\n'+wrap(f'theorem function_byte : ¬ ({flip(rp["lhs"],rp["q"])} = {rp["rhs"]}) := by')+'\n  decide +kernel\n')
+        m.t.append(f'\n/-- The address of the first label that an instruction names, one too large: the table of labels of the function (the tests of the stretches read their addresses from it) is refused. -/\nnoncomputable abbrev lkBad : Nat → Option Nat := fun k ↦ if k = {N(kb)} then some {N(ad+1)} else lk k\n')
+        m.t.append(f'\ntheorem function_address_table : ({rp["K"]}.atK lkBad && {rp["K"]}.clean) = false := by\n  decide +kernel\n')
+        o,expr,k=rq['o'],rq['expr'],rq['k']; off,n=expr[0][0],expr[0][1]; w=expr[1][0]; pos=o+off+n
+        T=lambda t:f'(Nat.beq ({N(off)} + {N(n)} + {N(12)}) {N(w)} && Nat.ble {N(w)} {N(k)} && bytesK {t} {N(pos)} relaxedBytes)'
+        m.t.append(f'\n/-! Function {iq} (with thread-local pairs): the 12 bytes of its first pair. -/\n')
+        m.t.append('\n/-- The linker\'s 12 bytes are there. -/\n'+wrap(f'theorem pair_good : {T("S.C.t")} = true := by')+'\n  decide +kernel\n')
+        for nm,d,what in (('pair_byte',0,'the first byte'),('pair_zero',8,'one of the four zero bytes')):
+            m.t.append(f'\n/-- {what[0].upper()+what[1:]} of the 12 changed. -/\n'+wrap(f'theorem {nm} : {T(f"(flipByte S.C.t {N(pos+d)})")} = false := by')+'\n  decide +kernel\n')
+        m.t.append('\n/-- The first byte of the stretch before the pair changed: the stretch is refused. -/\n'+wrap(f'theorem stretch_byte : ¬ ({flip(rq["lhs"],rq["q"])} = {rq["rhs"]}) := by')+'\n  decide +kernel\n')
+        m.t.append('\n#guard_axioms function_byte\n#guard_axioms function_address_table\n#guard_axioms pair_good\n#guard_axioms pair_byte\n#guard_axioms pair_zero\n#guard_axioms stretch_byte\n')
+        # the layout, the tables and the images
+        c.rf=Mod(G+'Refused',[G+x for x in('File','Look','Tables','Objects','Rows','Trees','Links')]+[R+'TablesFast',R+'LinkedFast','ProverAsm.Witness.ImageSplit','ProverAsm.Contract.Prove.ImageListsAll','ProverAsm.P02CertSrc.Control'],'Refused','controls of the layout, the tables and the images: each changed literal is refused',' Wave.L ProverAsm.P02CertSrc')
+        c.add(c.rf); m=c.rf
+        t0=X.ts[0]; hx=t0.hex; bad=('%02x'%(int(hx[:2],16)^1))+hx[2:]
+        m.t.append('\n/-- The first cut table, its first byte changed. -/\n'+wrap(f'theorem table_byte : cutK S.C (({S(t0.names[0])}, {hexb(bad)}), {N(t0.va)}) = false := by')+'\n  decide +kernel\n')
+        e=c.L['P.tab'][0]; a=c.adr[e[0]]; hb=c.bytes(a,int(e[1])); bad=('%02x'%(int(hb[:2],16)^1))+hb[2:]
+        m.t.append('\n/-- The first table of Prove\'s image, its first byte changed. -/\n'+wrap(f'theorem image_byte : tableK S.C lk ({N(key(e[0]))}, {hexb(bad)}) = false := by')+'\n  decide +kernel\n')
+        i,i2,j,j2,d=c.at['Y8']
+        m.t.append('\n/-- The numbers of a block of objects, each address one too large. -/\n'+wrap('theorem row_address : rowsOk Y8 (RY8.map fun r ↦ { r with va := r.va + 1 }) = false := by')+'\n  decide +kernel\n')
+        m.t.append('\n/-- A block of sections, one place too far in the tree. -/\n'+wrap(f'theorem block_place : shardOk S A Y8 {N(i+1)} {N(i2+1)} {N(j)} {N(j2)} {N(d)} = false := by')+'\n  decide +kernel\n')
+        m.t.append('\n/-- The loaded segments twice: they overlap. -/\ntheorem segments_twice : relocsK ((S.ph ++ S.ph).filter fun p ↦ p.pType == PT_LOAD) S.C = false := by\n  decide +kernel\n')
+        m.t.append('\n#guard_axioms table_byte\n#guard_axioms image_byte\n#guard_axioms row_address\n#guard_axioms block_place\n#guard_axioms segments_twice\n')
     def stub(c):
         """The linker's stub `__tls_get_addr@PLT` (`jmp *__tls_get_addr@GOTPCREL(%rip)`) is a function of one instruction for the code clause."""
         from types import SimpleNamespace as NS
