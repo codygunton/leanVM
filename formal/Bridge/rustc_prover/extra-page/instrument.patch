@@ -1,0 +1,24 @@
+diff --git a/crates/prover/lean_vm_core/src/cpu/execute.rs b/crates/prover/lean_vm_core/src/cpu/execute.rs
+index 761facfd41..66cf07b8b1 100644
+--- a/crates/prover/lean_vm_core/src/cpu/execute.rs
++++ b/crates/prover/lean_vm_core/src/cpu/execute.rs
+@@ -921,6 +921,7 @@ fn execute_once(
+     // (the boundary tables read a dense image).
+     let mem_used = m.used;
+     let cells = mem_used.next_power_of_two();
++    eprintln!("  EXEC pages {} used {mem_used} mem.len {cells} segments-allowed {segments}", m.pages.len());
+     Ok(Some(Execution {
+         mem: Memory {
+             pages: m.pages,
+diff --git a/crates/prover/lean_vm_core/src/cpu/segments.rs b/crates/prover/lean_vm_core/src/cpu/segments.rs
+index 818c2e7954..553408bfd7 100644
+--- a/crates/prover/lean_vm_core/src/cpu/segments.rs
++++ b/crates/prover/lean_vm_core/src/cpu/segments.rs
+@@ -246,6 +246,7 @@ pub(super) fn run(
+         m.reserve(reach as usize);
+         m.g.grow_to(reach as usize);
+         let merged = dispatch(plan, m, run, steps, &pred, &bounds);
++        eprintln!("  DISPATCH segments {segments} merged {merged} reach {reach} threads {}", parallel::num_threads());
+         #[cfg(test)]
+         LOOPS.with(|l| l.set((l.get().0 + 1, l.get().1 + usize::from(merged))));
+         if !merged {
