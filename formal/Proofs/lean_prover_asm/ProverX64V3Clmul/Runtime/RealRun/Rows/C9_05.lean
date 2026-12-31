@@ -17,7 +17,7 @@ The variables:
 - `w : BitVec 64`: `rdi`.
 - `V : WitV`: read from the memory at `w` (`witOf`): the extents' headers at `w + 8` (their count at `w + 16`), the padding at `w + 24` (none when its capacity word is `-1`), `written` at `w + 80`; each extent's data
   is its words in memory.
-- `bound : ℕ`: free, chosen `rdx + 1` (the theorem lets it exceed `V.written`: a padded block has `g ≥ written`).
+- `bound : ℕ`: free, chosen `rdx + 1` (the theorem lets it exceed `V.written`: a padded block has `g ≥ written`). Only `pre.lt` names `bound`: `Skip.LayerSpec`'s precondition has `rdx < bound` and its conclusion does not use it.
 
 What the theorem claims: the contract alone.
 -/
