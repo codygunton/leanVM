@@ -85,7 +85,7 @@ theorem call_of_started_owned {So : Nat} (hl : ListPlaced) (hp : Placed ProverX6
 
 /-- **From `start`'s return `r` to `cpu::prove`'s call** (`CallKnown`), with `TABLES` built there; or to a return before it. No premise is on `start`. -/
 theorem call_of_started_built {So : Nat} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hlk : ExecLink)
-    (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibrary b.rt b.S Sw So tb cell off)
+    (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
     {r : MachineState} (hr : StartReturned shimRepr b tb x r) :
     Eventually (step1 Host.exe) (fun st ↦ (EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st ∧ TablesBuilt st.data.dmem) r :=

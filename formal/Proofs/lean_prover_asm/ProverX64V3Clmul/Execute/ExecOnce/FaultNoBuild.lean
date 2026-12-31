@@ -372,7 +372,7 @@ variable [H : Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {R M : BitVec 64
 /-- **From the call of `cpu::prove` on an input on which the executor fails to Prove's return, or to a stop entry**, on any host. -/
 theorem back_any {ke pc : Nat} {f : Exec.Fault} (W : WayPlaced b.k ke)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
@@ -416,7 +416,7 @@ theorem back_any {ke pc : Nat} {f : Exec.Fault} (W : WayPlaced b.k ke)
 
 /-- **From Prove's entry on an input on which the executor fails to its return, or to a stop entry**, on any host. -/
 theorem entry_any {ke pc : Nat} {f : Exec.Fault} (W : WayPlaced b.k ke) (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hlk : ExecLink) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget) (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget) (hstart : StartSpecAlloc shimRepr b.rt b.S (InRegions (startWrites tb)) tb)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f)) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf b.m0 ∧ rspOf st.data = rspOf b.m0 + 8#64) ∨ AtStop st) ⟨b.m0, Host.addrOf b.k⟩ := by
@@ -433,7 +433,7 @@ theorem entry_any {ke pc : Nat} {f : Exec.Fault} (W : WayPlaced b.k ke) (hpath :
 variable {ke k1 k2 k3 k4 k5 : Nat}
 
 /-- The library, with the direction flag and the stacks, at the host with the build closed. -/
-private theorem library_open (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuild ke k1 k2 k3 k4 k5 b.rt Sw tb off) :
+private theorem library_open (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuild ke k1 k2 k3 k4 k5 b.rt Sw tb off) :
     @ProveLibrary (closedHost (buildFns ke k1 k2 k3 k4 k5)) b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off :=
   @ProveLibrary.mk (closedHost (buildFns ke k1 k2 k3 k4 k5)) _ _ _ _ _ _ _ lib.contracts B.df.mask B.build B.layout B.once B.worker
 
@@ -443,7 +443,7 @@ theorem fail_off_call
     (hl : ListPlaced) (hm : MorePlaced) {pc : Nat} {f : Exec.Fault} (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hb : BuildPlaced ke k1 k2 k3 k4 k5) (L : BuildRunLink)
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `lib`: a library call, while it runs, executes no instruction of the build.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuild ke k1 k2 k3 k4 k5 b.rt Sw tb off)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuild ke k1 k2 k3 k4 k5 b.rt Sw tb off)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The legal call of Prove, on an input on which the statement's executor fails, at its call of `cpu::prove`.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
@@ -467,7 +467,7 @@ theorem fail_off_entry
     (hl : ListPlaced) (hm : MorePlaced) {pc : Nat} {f : Exec.Fault} (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hb : BuildPlaced ke k1 k2 k3 k4 k5) (L : BuildRunLink) (hlk : ExecLink)
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library, `start` and the stacks. `lib`, `hstart`: a call of these, while it runs, executes no instruction of the build.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuild ke k1 k2 k3 k4 k5 b.rt Sw tb off) (hstart : StartNoBuild ke k1 k2 k3 k4 k5 b.rt b.S tb)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuild ke k1 k2 k3 k4 k5 b.rt Sw tb off) (hstart : StartNoBuild ke k1 k2 k3 k4 k5 b.rt b.S tb)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The legal call of Prove, on an input on which the statement's executor fails. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f)) :
@@ -519,7 +519,7 @@ theorem fail_no_build_call
     (hl : ListPlaced) (hm : MorePlaced) {pc : Nat} {f : Exec.Fault} (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hb : BuildPlaced ke k1 k2 k3 k4 k5) (L : BuildRunLink)
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library and the stacks. `lib`: a library call, while it runs, executes no instruction of the build.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuild ke k1 k2 k3 k4 k5 b.rt Sw tb off)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuild ke k1 k2 k3 k4 k5 b.rt Sw tb off)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The legal call of Prove, on an input on which the statement's executor fails, at its call of `cpu::prove`.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))
@@ -537,7 +537,7 @@ theorem fail_no_build
     (hl : ListPlaced) (hm : MorePlaced) {pc : Nat} {f : Exec.Fault} (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hb : BuildPlaced ke k1 k2 k3 k4 k5) (L : BuildRunLink) (hlk : ExecLink)
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     -- The library, `start` and the stacks. `lib`, `hstart`: a call of these, while it runs, executes no instruction of the build.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuild ke k1 k2 k3 k4 k5 b.rt Sw tb off) (hstart : StartNoBuild ke k1 k2 k3 k4 k5 b.rt b.S tb)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (lib : LibraryNoBuild ke k1 k2 k3 k4 k5 b.rt Sw tb off) (hstart : StartNoBuild ke k1 k2 k3 k4 k5 b.rt b.S tb)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The legal call of Prove, on an input on which the statement's executor fails. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hx : x.execution = .error (pc, f))

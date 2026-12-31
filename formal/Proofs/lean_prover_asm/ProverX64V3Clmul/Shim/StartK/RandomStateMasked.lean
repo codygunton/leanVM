@@ -64,7 +64,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {Sw So off : Nat} {tb cell : Bit
 
 /-- **`start`'s contract at the call that Prove makes**, from the placed code, Prove's library and the contract of the random keys for memory with the path's constant. Its stops: a failed allocation.
 It is stated with any further set `E` of stops, which it does not use, for the theorems that take one. -/
-theorem startEnds_masked (hl : ListPlaced) (B : ProveLibrary b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
+theorem startEnds_masked (hl : ListPlaced) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) (hT0 : addrOf ProverAsm.Statement.Build.X64.gPowTablesLabel ≠ 0)
     (hrk : RandomStateMasked b.rt (b.S - fsz) (InRegions (startWrites tb)) tb) (himg : CallImage proveImageAll b.σ₀ tb off (frameSize + b.S) 1 R b.buf b.cap b.m0) :
     StartEnds (fun st ↦ ProverX64V3Clmul.Runtime.AllocAbort st ∨ E st) shimRepr b tb x R := by
   intro m hat hpre

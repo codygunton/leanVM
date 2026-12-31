@@ -248,7 +248,7 @@ theorem published_of_entry {W Et Ep : MachineState → Prop}
     -- The linked file.
     (L : BuildRunLink) (Es : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off)
     -- The state at the call, with the input.
     (I : LegalCall b x R tb cell off M t) (hv : ProverAsm.Statement.ValidInput x)
     -- The statement's executor halts, with the facts on its replay.
