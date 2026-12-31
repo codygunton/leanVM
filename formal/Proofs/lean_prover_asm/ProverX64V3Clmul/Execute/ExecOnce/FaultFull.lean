@@ -50,7 +50,7 @@ public section
 variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb : BitVec 64} {off Sw S Sc k ks ke : Nat} {Block : Type} {Et Ep : MachineState → Prop}
 
 /-- **From `cpu::prove`'s call at `m0`, all calls of `execute_once` for a run whose walk fails with `e`**, for some path or for each trace (`μ`), with all passes of `segments::run` and the states in them (`HeadsFullOf`). `TOPOLOGY` is set at `cpu::prove`'s return with the fault, and for `tp = false` nothing is asked of it at the entry. A stop says nothing of `TOPOLOGY`. -/
-theorem faultCalls_full {tp : Bool} {μ : ChainKind}
+theorem faultCalls_full [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {μ : ChainKind}
     {km kp kw : Nat} {program : ProverAsm.Model.Shim.Program} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData}
     {Hm : DataMem → BitVec 64 → Prop} {C : List MachineState} {a0 : MachineState}
     -- The chain's first state, in a run from the call `b` of Prove; the stops are those of the runs from `b`.
@@ -62,7 +62,7 @@ theorem faultCalls_full {tp : Bool} {μ : ChainKind}
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ0 program bl0 m0) (hs : PublishStart b.rt tb off b.S x program bl0 x.rho σ0 (Hm m0.dmem) m0)
     (hl : ExecLoaded (fun p ↦ callMine b.S m0 p ∨ HeldMem σ0 (Hm m0.dmem) p) σ0 m0 tb off) (hb : TablesBuilt m0.dmem) (hv : ProverAsm.Statement.ValidInput x) (hf : FaultRun x program m1 e)
     -- The library and the stacks.
-    (hRC : RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (b.rt.withBudget b.rt.budget) (S + segRunFrame) off)
+    (hRC : RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf b.rt b.rt.budget tb off) (henv : EnvLookupSite (b.rt.withBudget b.rt.budget) (S + segRunFrame) off)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     (h4 : S + segRunFrame + frameSize + 672 ≤ b.S - 1024) (h5 : b.S - 1024 + 1024 ≤ b.S)
     -- The setups' ends, as far as this run can call them; `SetupsEnd.wide` is the case `AtStop`. For `tp = true`, `TOPOLOGY` is set at `cpu::prove`'s call, and `Et` can be empty.

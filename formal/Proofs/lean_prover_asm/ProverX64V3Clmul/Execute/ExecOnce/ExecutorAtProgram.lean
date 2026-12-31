@@ -76,7 +76,7 @@ theorem executor_at_program [shape : CallShape] {Et Ep : MachineState → Prop}
     -- The linked file.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary rt T Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec rt rt.budget)
+    (B : ProveLibraryDf rt T Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec rt rt.budget)
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, and the program is the input's. `Lw`: the blocks that the witness's vectors own.
     (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : StartProgram x program) (hpre : CpuProvePreGot (owned Lw) rt T σ x program bl x.rho m)
@@ -135,7 +135,7 @@ theorem executor_at_program_warm [shape : CallShape]
     -- The linked file.
     (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary rt T Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec rt rt.budget)
+    (B : ProveLibraryDf rt T Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec rt rt.budget)
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, and the program is the input's. `Lw`: the blocks that the witness's vectors own.
     (I : ProgramCall shape rt T σ x program bl tb off H m) (hM : StartProgram x program) (hpre : CpuProvePreGot (owned Lw) rt T σ x program bl x.rho m)

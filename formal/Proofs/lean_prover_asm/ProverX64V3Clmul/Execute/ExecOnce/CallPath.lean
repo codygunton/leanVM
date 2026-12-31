@@ -51,12 +51,13 @@ open ProverAsm.Contract.Prove.PlacedCode (ListPlaced MorePlaced runCode)
 open ProverX64V3Clmul.DispKit (namedLeg firstLeg Met met_le OrOff Runs SetupsEnd Trace)
 open ProverX64V3Clmul.Execute.SegRun.Top (HeadsFullOf)
 open ProverX64V3Clmul.Shim (cpuProveLabel)
+open ProverAsm.Model.End.Repr (CallShape)
 open scoped List
 
 @[expose] public section
 
 section
-variable [Host] (F : ProverX64V3Clmul.DispKit.LegRead) (Stop A : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks kw : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (σ : RtState)
+variable [ProverAsm.Model.End.Repr.CallShape] [Host] (F : ProverX64V3Clmul.DispKit.LegRead) (Stop A : MachineState → Prop) (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks kw : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (σ : RtState)
   (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData)
 
 /-- **The executor's chain from the call of `cpu::prove` at `m`** for a run that halts, up to a state with `A`. -/
@@ -70,7 +71,7 @@ end
 /-- **One call of `cpu::prove` in the execution `r`, at the place `c`**, with the state `m`, on `program` in the blocks `bl` with the runtime at `σ` and the shared memory `Hm m.dmem`. The cases are in the table in the head of the file.
 `Et`, `Ep`: the ends of the setups of `TOPOLOGY` and `POOL`, `Ef`: of `TOPOLOGY`'s for a run that fails. `X s f`: what the caller adds after the return at `f` with status `s`. `Y z σB pi hold a M`: what is known at the build's start at `z` (`EndFrom`). `kp`, `ke`, `k`, `ks`, `kw`: the places of
 `cpu::prove`, `prove_execution`, `execute_once`, `segments::run` and `walk::<Mem>`. -/
-inductive CallPath [Host] (r : Nat → MachineState) (Block : Type) (Et Ef Ep : MachineState → Prop) (kp ke k ks kw : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (X : Nat → Nat → Prop) (Y : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop)
+inductive CallPath [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (Et Ef Ep : MachineState → Prop) (kp ke k ks kw : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S : Nat) (Hm : DataMem → BitVec 64 → Prop) (X : Nat → Nat → Prop) (Y : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop)
     (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c : Nat) : Prop
   /-- **The whole chain, and what follows its 23.** -/
   | published {n P : Nat} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {ebl kbl : List HeapBlock} (serial : SerialRun x program m1 y es)
@@ -126,15 +127,15 @@ private theorem first_of {T Q : Nat → Prop} {n : Nat} (hc : c ≤ n) (h : Q n)
     exact .inr ⟨l, l1, l3, l4, fun j j1 j2 ↦ f3 j j1 (by omega)⟩
   · exact .inl ⟨f, f1, f0, f2, fun i g1 g2 g3 ↦ hs ⟨i, g1, g2, g3⟩⟩
 
-/-- **One given execution from its call of `cpu::prove` at the place `c`**, for a valid input and a rate of 1 to 4. `A`: the state at the call. -/
-theorem call_path (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
+/-- **One given execution from its call of `cpu::prove` at the place `c`**, for a valid input and a rate of 1 to 4, for the program in the layout of `[CallShape]`. `A`: the state at the call. -/
+theorem call_path_on [CallShape] (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The ends of the two setups on `r`, for a run that halts and for one that fails, where the pool is not set up at the call.
     (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) (hNf : PoolUninit m.dmem → SetupsEnd (OrOff Ef r) (OrOff Ep r) b.rt tb off)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hk : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks)
     (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
-    (B : ProveLibrary b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, with the call at the place `c`, on the way from the entry `b`; and the state at the call.
     (hr : Trace r) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n))
@@ -222,8 +223,38 @@ theorem call_path (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
       | stopped stop first before order chain => exact .failedStop ⟨pc, ft, hx⟩ hrun stop first before order chain
       | whole chain clean => exact whole false chain clean fun _ ↦ ⟨_, Nat.add_le_add_left (Nat.le_of_not_lt fun h ↦ clean _ (Nat.le_of_lt h) late) c, late⟩
 
+
+/-- **One given execution from its call of `cpu::prove` at the place `c`**, for a valid input and a rate of 1 to 4: `call_path_on` for the C entry's program. `A`: the state at the call. -/
+theorem call_path (hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
+    -- The ends of the two setups on `r`, for a run that halts and for one that fails, where the pool is not set up at the call.
+    (hN : PoolUninit m.dmem → SetupsEnd (OrOff Et r) (OrOff Ep r) b.rt tb off) (hNf : PoolUninit m.dmem → SetupsEnd (OrOff Ef r) (OrOff Ep r) b.rt tb off)
+    -- The placed code, and the linked file.
+    (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hk : Placed ExecuteExecuteOnce.code k) (hks : Placed SegmentsRun.code ks)
+    (hkw : Placed ExecuteMem.code kw) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    -- The library and the stacks. `hge`: `DBG_PROF` is not set.
+    (B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb (tb + addrOf workerIdDtpoffLabel) off) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    -- `r` is one execution, with the call at the place `c`, on the way from the entry `b`; and the state at the call.
+    (hr : Trace r) (hc : r c = ⟨m, Kraken.label! cpuProveLabel⟩) (hs : ∀ n, c ≤ n → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ (r n))
+    (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hst : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
+    (hld : ExecLoaded (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m tb off) (hb : TablesBuilt m.dmem)
+    -- What the caller does after each error return at the place `f`.
+    (next17 : ∀ {f : Nat} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}, SerialRun x program m1 y es → y.1.unwrittenReads ≠ #[] → x.ReadsUnwritten →
+      CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m (r f) → X 17 f)
+    (next18 : ∀ {f : Nat} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit} {ex : LeanVM.Semantics.Execution x.prog}, SerialRun x program m1 y es → y.1.unwrittenReads = #[] → x.execution = .ok ex → StackTooLarge Block program y es →
+      CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program (serialExec (Block := Block) program y es) ⟨y.2.2.toList⟩ m (r f) → X 18 f)
+    (nextF : ∀ {f pc : Nat} {ft : Exec.Fault} {e : ExecError}, x.execution = .error (pc, ft) → x.FaultsWith e.fault.code e.pc → (¬ x.ReadsUnwritten → faultStatus ft = some e.fault.code ∧ e.pc = pc) →
+      CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e m (r f) → X e.fault.code f)
+    -- The replay of an execution, and what is known at the build's start at the place `z`.
+    (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps)
+    (start : ∀ {z : Nat} {σB : RtState} {pi : BitVec 64} {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {M : BitVec 64 → Prop}, (r z).pc = Host.addrOf (ke + 118) → BuildKnown b tb off x σB pi hold a (r z).data →
+      ReadyState σB tb (tb + addrOf workerIdDtpoffLabel) off M (r z).data.dmem → MemSafe proveImageAll σB M → Y z σB pi hold a M) :
+    CallPath r Block Et Ef Ep kp ke k ks kw b tb off S Hm X Y x σ program bl m c :=
+  call_path_on hfit hN hNf hl hm hke hkp hk hks hkw L E B hge h1 h2 h3 hv hρ hr hc hs A hst hld hb next17 next18 nextF hrep start
+
 end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.call_path_on
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.call_path

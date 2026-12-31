@@ -39,12 +39,12 @@ open ProverX64V3Clmul.DispKit (Trace)
 @[expose] public section
 
 /-- **An end at the place `e` after 23 at `p`**, by some entry of `prove_execution`, with nothing of what the caller adds. `tp`: as in `EndFrom`. -/
-def EndAfter [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData)
+def EndAfter [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData)
     (y : WalkState GPow) (es : List Emit) (P : Nat) (ebl kbl : List HeapBlock) (p e : Nat) (tp : Bool := false) : Prop :=
   ∃ q, p ≤ q ∧ PlainEnd r Block kp ke b tb off H0 x σ program bl m tp y es P ebl kbl q e
 
 /-- **What the execution `r` comes to from its place `p`, directive 23 of `cpu::prove`**, for the run `y`, `es` published in `P` pages in the blocks `ebl`, `kbl`. The cases are at the top of the file. `Et`, `Ep`: the ends of the two setups that are listed stops. `X`, `Y`: as in `EndFrom`. -/
-inductive After23 [Host] (r : Nat → MachineState) (Block : Type) (Et Ep : MachineState → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (H0 : BitVec 64 → Prop) (X : Nat → Nat → Prop)
+inductive After23 [ProverAsm.Model.End.Repr.CallShape] [Host] (r : Nat → MachineState) (Block : Type) (Et Ep : MachineState → Prop) (kp ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (H0 : BitVec 64 → Prop) (X : Nat → Nat → Prop)
     (Y : Nat → RtState → BitVec 64 → List (BitVec 64 × Nat) → BuildArgs → (BitVec 64 → Prop) → Prop) (x : ProverAsm.Statement.Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData)
     (y : WalkState GPow) (es : List Emit) (P : Nat) (ebl kbl : List HeapBlock) (p : Nat) : Prop
   /-- **The first end, at `e`**, after `prove_execution`'s entry at `q`. -/
@@ -65,11 +65,11 @@ variable [Host] {r : Nat → MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {x : 
   {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl ebl kbl : List HeapBlock} {m : MachineData} {m1 : ProverAsm.Model.Execute.Mem GPow} {y : WalkState GPow} {es : List Emit}
 
 /-- **From 23 at the place `p` of the execution `r`**, for a valid input and a rate of 1 to 4. -/
-theorem after_23 {tpr : Bool} (hPp : (serialExec (Block := Block) program y es).mem.pages ≤ P)
+theorem after_23 [ProverAsm.Model.End.Repr.CallShape] {tpr : Bool} (hPp : (serialExec (Block := Block) program y es).mem.pages ≤ P)
     -- The placed code, and the linked file.
     (hl : ListPlaced) (hm : MorePlaced) (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     -- The library and the stacks.
-    (B : ProveLibrary b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+    (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution; the call of `cpu::prove` was at `m`.
     (hr : Trace r) (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (htab : TablesBuilt m.dmem) (hser : SerialRun x program m1 y es)
     -- The run is published at `p`, and `prove_execution`'s entry follows.

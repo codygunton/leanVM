@@ -44,7 +44,7 @@ example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : P
   obtain ⟨_, _, _, _, _, E⟩ := P.secs
   obtain ⟨_, hex⟩ := P.halts
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks P.runtime P.df P.stack P.worker
-  exact ⟨b, Sw, (pool_at_run_masked (C₀ := C₀) P.list P.more P.prove P.execution P.link E P.exec P.objects P.tables B
+  exact ⟨b, Sw, (pool_at_run_masked (C₀ := C₀) P.list P.more P.prove P.execution P.link E P.exec P.objects P.tables B.toDf
     P.getenv h1 h2 h3 P.legal P.kept P.valid P.rate hrk hex (replayFactsOf hex) (replayParts_of_execute hex _)).1⟩
 
 /-- **`prove_published_of_execute` on `host2`**: all its premises hold, the random keys among them, so Prove's run from

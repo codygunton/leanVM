@@ -10,6 +10,9 @@ public import ProverAsm.Runtime.SegQuiet
 public import ProverX64V3Clmul.Field.Inv
 public import ProverX64V3Clmul.Ntt.GatheredRun.Closed
 import ProverAsm.Heavy
+import ProverAsm.Runtime.Bytes
+import ProverAsm.Runtime.Fragment
+import ProverAsm.Runtime.Ranges
 
 /-!
 # The fields of the trusted `Commit.X64.Theorems` that are proved
@@ -21,9 +24,10 @@ One premise places the code (`CodePlaced commitCode`). The runtime's contracts a
 - `ood_field`: the field `ood`, with `RuntimeContracts` in place of `Contracts`. `ood_sample` dispatches a job whose
   claims need `claimStack S0` bytes, more than the `S0` bytes of the C library's functions. `Contracts` has `drain`'s
   contract at `S0` only.
-- `runLayers_field`: the field `runLayers`, with and without a list of live rows, with premises that `RunLayersPre` does
-  not have (`LayersMore`), and with the contract of `bcmp` that says that the direction flag is clear at the return
-  (`BcmpSpecDf`). `BcmpSpec` in `Contracts` does not say so.
+- `runLayers_field`: the field `runLayers`, with and without a list of live rows, with premises in the form of the
+  proved contract (`LayersMore`), and with the contract of `bcmp` that says that the direction flag is clear at the
+  return (`BcmpSpecDf`). `BcmpSpec` in `Contracts` does not say so. `layersMore_of`: `RunLayersPre` gives `LayersMore`;
+  `runLayers_spec_field`: so the field holds with `RunLayersPre` alone, with `BcmpSpecDf`.
 
 **The fields `transform`, `rows` and `commit` have no proof here.**
 -/
@@ -49,7 +53,8 @@ public section
 section
 variable [Kraken.Labels]
 
-/-- **What `run_layers` needs and `RunLayersPre` does not say**:
+/-- **What `run_layers` needs of `memcpy`'s GOT slot and of its stack arguments**, as the proved contract states it
+(`layersMore_of` gives it from `RunLayersPre`):
 
 - `got`, `gotOff`: `memcpy`'s GOT slot holds its address, off the stack and off the buffer. The code calls `memcpy`
   through the slot;
@@ -118,13 +123,24 @@ theorem quiet_run {rt : Runtime} (hM : MemSpecs rt.budget) {Rd Wr : BitVec 64 �
 /-- `RunLayersPre` with `LayersMore` is the entry of the proved contract, the table's dimension the last layer. -/
 theorem livePre_of {S : Nat} {a : RunLayersArgs} {m : MachineData} (h : RunLayersPre S a m) (hM : LayersMore S a m) :
     ∃ ev tb, RunLayersLivePre S a.N ev tb a m := by
-  obtain ⟨hdf, hal, hst, htab, htoff, ⟨ev, tb, hN, hNo, hNb⟩, hsi, hdx, hbuf, hbo, hlen, hpos, hsrc, hr9, h1, h2, h3,
-    h4, hlive, hmap, ho, hf, hN63, hs⟩ := h
+  obtain ⟨hdf, hal, hst, htab, htoff, -, ⟨ev, tb, hN, hNo, hNb⟩, hsi, hdx, hbuf, hbo, hlen, hpos, hsrc, hr9, h1, h2,
+    h3, h4, hlive, hmap, -, -, ho, hf, hN63, hs⟩ := h
   exact ⟨ev, tb, {
     df := hdf, align := hal, stack := hst, tables := htab, tablesOff := htoff, got := hM.got, gotOff := hM.gotOff,
     ntt := hN, nttOff := fun r hr => ⟨hNo r hr, hNb r hr⟩, rsi := hsi, rdx := hdx, buf := hbuf, bufOff := hbo,
     len := hlen, pos := hpos, src := hsrc, r9 := hr9, args := ⟨h1, h2, h3, h4⟩, live := hlive, argsMap := hmap,
     argsOff := hM.args, layers := ⟨ho, hf, Nat.le_refl _, hN63, hs⟩ }⟩
+
+omit [Host] in
+/-- **`RunLayersPre` gives `LayersMore`**: its `GotAt` holds `memcpy`'s address in the slot, off the stack and the
+buffer, and its last clauses are the stack arguments' `NoWrap` and `Apart`. -/
+theorem layersMore_of [Kraken.Labels] {S : Nat} {a : RunLayersArgs} {m : MachineData} (h : RunLayersPre S a m) :
+    LayersMore S a m := by
+  obtain ⟨-, -, hst, -, -, ⟨hg, -⟩, -, -, -, -, hbo, -, -, -, -, -, -, -, -, -, -, hnw, hap, -⟩ := h
+  obtain ⟨hb, hn, hs, har⟩ := hg "memcpy" (List.mem_singleton_self _)
+  have hbuf := har _ (List.mem_cons_self ..)
+  exact ⟨⟨gotWord_of_bytes hb, hn⟩, fun q hq => ⟨Fragment.not_scratchRet_of_offStack hst ⟨hn, hs⟩ hq,
+    fun hq' => not_inRange_both hbuf hn hbo.1 hq hq'⟩, ⟨hnw, hap⟩⟩
 
 omit [Host] in
 /-- The rows that a call must leave right are rows of the sub-block. -/
@@ -178,6 +194,12 @@ theorem runLayers_field (hP : CodePlaced commitCode) (hC : Contracts rt S0 tb ce
     rw [← layersWide_eq hN ho hf hs (rowsOut_lt hpre hr) hl]
     exact hpost.rows r hr l hl
 
+/-- **`run_layers`' field from `RunLayersPre` alone**, with the direction flag in `bcmp`'s contract: `LayersMore` is
+`layersMore_of`. -/
+theorem runLayers_spec_field (hP : CodePlaced commitCode) (hC : Contracts rt S0 tb cell off) (hcmp : BcmpSpecDf S0)
+    {S : Nat} (hS : S0 + 1824 ≤ S) : RunLayersSpec S := fun a m h =>
+  runLayers_field hP hC hcmp hS a m ⟨h, layersMore_of h⟩
+
 end
 
 end
@@ -186,5 +208,7 @@ end
 #guard_axioms standard_field
 #guard_axioms ood_field
 #guard_axioms runLayers_field
+#guard_axioms layersMore_of
+#guard_axioms runLayers_spec_field
 
 end ProverAsm.Commit.X64
