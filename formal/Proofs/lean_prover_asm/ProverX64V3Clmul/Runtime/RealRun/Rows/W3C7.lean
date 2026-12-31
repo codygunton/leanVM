@@ -46,7 +46,7 @@ def w3C701 : Row := Row.gid {
     keyed (mappedAt "entry" "" "rdi" 208) "pre.LayoutOfPre.Mapped",
     .notChecked "pre.LayoutOfPre.toNat" "the ghost logBc is read from register rsi: it has no value to compare with",
     .notChecked "pre.LayoutOfPre.toNat#2" "the ghost logMem is read from register rdx: it has no value to compare with",
-    .notChecked "pre.LayoutOfPre.Words6At" "needs layoutAtB: Words6At m.dmem (reg m rcx) rows",
+    mappedRead "pre.LayoutOfPre.Words6At" "entry" (fun s ↦ reg64 s "rcx") 48,
     .notChecked "pre.LayoutOfPre.Regions" "needs regionsB: Regions σ m budget [(reg m rdi, 208), (reg m rcx, 48)]",
     atStop "entry" "pre.LayoutOfPre.le" (fun s ↦ decide (regNat s "rsi" ≤ 31)) (fun s ↦ s!"rsi = {regNat s "rsi"}") "logBc := rsi",
     atStop "entry" "pre.LayoutOfPre.le#2" (fun s ↦ decide (regNat s "rdx" ≤ 32)) (fun s ↦ s!"rdx = {regNat s "rdx"}") "logMem := rdx",
@@ -131,10 +131,9 @@ def w3C702Inputs : Row := Row.gid {
     .notChecked "ExecAt.UsizeAt#5" "needs usizeAtB: UsizeAt m.dmem (off (execAt m) 280) a.cycles",
     .notChecked "ExecAt.UsizeAt#6" "needs usizeAtB: UsizeAt m.dmem (off (execAt m) 288) a.memUsed",
     .notChecked "ProgAt" "needs buildArgsAtB: ProgAt m.dmem (reg m rsi) a.prog",
-    .notChecked "BlocksAt.VecAt" "needs vecAtB: VecAt m.dmem (reg m rcx) a.blocksBuf a.blocks.size",
+    vecRead "BlocksAt.VecAt" "layout" (fun s ↦ reg64 s "rcx"),
     .notChecked "BlocksAt.forall" "needs wordAtB (exists: with the ghost word): ∀ (x : ℕ) (h : x < a.blocks.size) (l : ℕ) (hl : l < 25), WordAt m.dmem (off a.blocksBuf (200 * x + 8 * l)) …",
-    .notChecked "UsizeAt.lt" "needs the ghosts' values (read by their At-checks): a.blocksCap < 2 ^ 64",
-    .notChecked "UsizeAt.BytesAt" "needs ksAtB: BytesAt m.dmem (reg m rcx) (wordBytes a.blocksCap.toUInt64)",
+    usizeRead "UsizeAt & UsizeAt.lt & UsizeAt.BytesAt" "layout" (fun s ↦ reg64 s "rcx"),
     .notChecked "layout" "needs a check of this clause: a.layout = layoutRs m"] }
 
 /-!
@@ -230,10 +229,10 @@ def w3C709 : Row := Row.gid {
     .notChecked "LayoutAt.LBlocksVecAt#2" "needs layoutAtB: LBlocksVecAt m.dmem (off (frameAt m 1896) 24) a.layout.pull",
     .notChecked "LayoutAt.LBlocksVecAt#3" "needs layoutAtB: LBlocksVecAt m.dmem (off (frameAt m 1896) 48) a.layout.count",
     .notChecked "LayoutAt.exists" "needs layoutAtB: ∃ p, VecAt m.dmem (off (frameAt m 1896) 72) p a.layout.placements.length ∧ ∀ (i : ℕ) (h : i < a.layout.plac…",
-    .notChecked "LayoutAt.UsizeAt" "needs usizeAtB: UsizeAt m.dmem (off (frameAt m 1896) 96) a.layout.shape.mu",
-    .notChecked "LayoutAt.UsizeAt#2" "needs usizeAtB: UsizeAt m.dmem (off (frameAt m 1896) 104) a.layout.shape.nLanes",
-    .notChecked "LayoutAt.Words6At" "needs layoutAtB: Words6At m.dmem (off (frameAt m 1896) 112) a.layout.taus",
-    .notChecked "LayoutAt.Words6At#2" "needs layoutAtB: Words6At m.dmem (off (frameAt m 1896) 160) a.layout.rows",
+    usizeRead "LayoutAt.UsizeAt" "site" (fun s ↦ ((reg64 s "rsp" + BitVec.ofNat 64 1896) + BitVec.ofNat 64 96)),
+    usizeRead "LayoutAt.UsizeAt#2" "site" (fun s ↦ ((reg64 s "rsp" + BitVec.ofNat 64 1896) + BitVec.ofNat 64 104)),
+    mappedRead "LayoutAt.Words6At" "site" (fun s ↦ ((reg64 s "rsp" + BitVec.ofNat 64 1896) + BitVec.ofNat 64 112)) 48,
+    mappedRead "LayoutAt.Words6At#2" "site" (fun s ↦ ((reg64 s "rsp" + BitVec.ofNat 64 1896) + BitVec.ofNat 64 160)) 48,
     .notChecked "forall" "needs ksAtB: ∀ j < w.words.size, ∃ p, VecAt m.dmem (off virtOut (24 * j)) p (w.words.getD j #[]).size ∧ KsAt m.dmem p (w…",
     .notChecked "forall#2" "needs ksAtB: ∀ j < w.inputs.size, ∃ p, VecAt m.dmem (off virtIn (24 * j)) p (w.inputs.getD j #[]).size ∧ KsAt m.dmem p (…"] }
 

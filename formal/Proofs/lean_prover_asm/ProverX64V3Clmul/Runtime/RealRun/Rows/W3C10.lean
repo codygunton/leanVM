@@ -208,7 +208,7 @@ def w3C1003 : Row := Row.gid {
     rtPrePremise "RingPre.RtPre" "ring" 2048,
     keyed (rspModAt "ring" "" 16 0) "RingPre.eq_hMod",
     keyed (dfAt "ring" "") "RingPre.df",
-    .notChecked "RingPre.RcAt" "needs rcAtB: RcAt m.dmem",
+    rcRead "RingPre.RcAt" "ring",
     .notChecked "RingPre.TablesAt" "needs tablesAtB: TablesAt m S openTables",
     .notChecked "RingPre.RodataSafe" "needs rodataSafeB: RodataSafe σ pool wp threads m.dmem ringRodata",
     .notChecked "RingPre.StateAt" "needs a check of this clause: StateAt m.dmem (ps m) a.sponge",

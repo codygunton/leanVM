@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
 public import ProverX64V3Clmul.Runtime.RealRun.PoolKit
+public import ProverX64V3Clmul.Runtime.RealRun.Transcript
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import Bridge.ProverX64V3Clmul.Code.Witness.LayoutLayoutOf
@@ -46,6 +47,26 @@ def frameRangeAt (stop pre : String) (off n : Nat) : Premise :=
 /-- `rsp + a + n ≤ 2^64`. -/
 def rspTopAt (stop : String) (a : Nat) : Premise :=
   onStop stop s!"(rspOf m).toNat + {a} ≤ 2 ^ 64" ["rsp"] fun s ↦ decide (regNat s "rsp" + a ≤ 2 ^ 64)
+
+/-- `UsizeAt` at `a`: the ghost is the word that the record has there. -/
+def usizeRead (key stop : String) (a : Stop → BitVec 64) : Premise :=
+  atStop stop key (fun s ↦ usizeAtB s (a s) (wordVal s (a s) 8)) (fun s ↦ s!"the word at {(a s).toNat}") "the ghost := the word read there"
+
+/-- `VecAt` at `a`: the buffer and the length are the words that the record has there. -/
+def vecRead (key stop : String) (a : Stop → BitVec 64) : Premise :=
+  atStop stop key (fun s ↦ vecAtB s (a s) (vecPtr s (a s)) (wordVal s ((a s) + 16#64) 8)) (fun s ↦ s!"the vector at {(a s).toNat}") "the buffer and the length := the words read there"
+
+/-- `Mapped` of `n` bytes at `a`. -/
+def mappedRead (key stop : String) (a : Stop → BitVec 64) (n : Nat) : Premise :=
+  atStop stop key (fun s ↦ mappedAtB s (a s) n) (fun s ↦ s!"{n} bytes at {(a s).toNat}")
+
+/-- `ProverStateAt` at `a`: the ghosts are read off the memory (`psOf`). -/
+def psRead (key stop : String) (a : Stop → BitVec 64) : Premise :=
+  { name := key, stops := [stop], check := fun c ↦ c.at stop fun s ↦ (verdictOf (proverStateAtB c.rcd s (a s)) s!"the ProverState at {(a s).toNat}", "the sponge, the proof and the openings := read off the memory") }
+
+/-- `RcAt m.dmem`. -/
+def rcRead (key stop : String) : Premise :=
+  atHost stop key (fun h s ↦ letI : Host := h; rcAtB s) (fun _ _ ↦ "the round constants")
 
 /-- The recorder's ids for a row's local stop ids (`FORMAT.md`): `SYM@K`, then `:N` (an arrival other than the first), `=` (the same
 thread as `AFTER`), then `<AFTER`; the premises' stops are renamed. -/
