@@ -145,7 +145,8 @@ theorem step_of_acc (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' 
     (h : Sym.step1Acc (fun _ ↦ True) (fun _ ↦ True) Host.exe (view t.st S.mem) P)
     (hso : ∀ st, P st → SameOutside S.mem st.data.dmem (InRange a 8))
     (hs : Step (arch lib Call Spawn) i S S') :
-    ∃ l, S'.thr i = some { t with st := l } ∧ S'.mem = l.data.dmem ∧ (∀ j, j ≠ i → S'.thr j = S.thr j) ∧ P l := by
+    ∃ l, S'.thr i = some { t with st := l } ∧ S'.mem = l.data.dmem ∧ (∀ j, j ≠ i → S'.thr j = S.thr j) ∧
+      P l := by
   obtain ⟨hb, hm, hj⟩ := direct_step hsp ht hr hl (fun e ↦ hl (e ▸ hsys)) hd hs
   have hv : S.view (arch lib Call Spawn) i = S.mem := by simp [Sys.view, Arch.view, hb]
   have hat : At (fun d₁ d₂ ↦ d₂ = d₁) t (S.view (arch lib Call Spawn) i) (view t.st S.mem) :=
@@ -168,7 +169,8 @@ theorem step_of_acc (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' 
 
 omit [Host] in
 theorem entry_not_exited {p : BitVec 64} {i : Nat} (hi : i < 8) :
-    ¬ InRange (entryAt p) 8 (exitedAt p + BitVec.ofNat 64 i) ∧ ¬ InRange (exitedAt p) 8 (entryAt p + BitVec.ofNat 64 i) := by
+    ¬ InRange (entryAt p) 8 (exitedAt p + BitVec.ofNat 64 i) ∧
+      ¬ InRange (exitedAt p) 8 (entryAt p + BitVec.ofNat 64 i) := by
   unfold InRange entryAt exitedAt
   constructor <;> bv_omega
 
@@ -240,7 +242,8 @@ theorem keeps_join (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o
     (hcx : (reg t.st.data .rcx).toNat = (reg t.st.data .rax).toNat + 1)
     (hc : (wordsAt S.mem p).entry + 1 < closedBit) (hbal : Balance (phaseW k D) T p S)
     (hs : Step (arch lib Call Spawn) i S S') : Balance (phaseW k D) T p S' := by
-  obtain ⟨hn0, hoth, ⟨-, h1, he, hx⟩ | ⟨h1, hmem⟩⟩ := join_step hsys hsp hp hD ht hr hpc hl hb hnw hmap hcx hs
+  obtain ⟨hn0, hoth, ⟨-, h1, he, hx⟩ | ⟨h1, hmem⟩⟩ :=
+    join_step hsys hsp hp hD ht hr hpc hl hb hnw hmap hcx hs
   · exact balance_join hbal hi hT hn0 h1 hoth he hc hx
   · exact balance_same_i hbal hn0 h1 hoth hmem
 

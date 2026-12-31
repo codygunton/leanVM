@@ -62,7 +62,8 @@ end
 theorem apply_get (m : DataMem) (e : Ent) (q : BitVec 64) (h : ∀ x ∈ e.bytes, x.1 ≠ q) :
     (Ent.apply m e).get? q = m.get? q := by
   rw [apply_eq]
-  suffices ∀ (bs : List (BitVec 64 × Option UInt8)) (m : DataMem), (∀ x ∈ bs, x.1 ≠ q) → (bs.foldl put m).get? q = m.get? q
+  suffices ∀ (bs : List (BitVec 64 × Option UInt8)) (m : DataMem), (∀ x ∈ bs, x.1 ≠ q) →
+      (bs.foldl put m).get? q = m.get? q
     from this _ m h
   intro bs
   induction bs with
@@ -138,7 +139,8 @@ theorem settled_zero {phaseW : MachineState → WPhase} {T : Nat} {p : BitVec 64
 other threads as they were: its entries join its buffer. -/
 theorem plain_step (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {S S' : Sys MachineState DataMem Ent}
     {i : Nat} {t : Thr MachineState} (ht : S.thr i = some t) (hr : t.mode = .run) (hl : ¬ lib t.st.pc)
-    (hns : t.st.pc ≠ Kraken.label! "syscall") (hnd : ¬ FlushAt Host.exe t.st) (h : Step (arch lib Call Spawn) i S S') :
+    (hns : t.st.pc ≠ Kraken.label! "syscall") (hnd : ¬ FlushAt Host.exe t.st)
+    (h : Step (arch lib Call Spawn) i S S') :
     S'.mem = S.mem ∧ (∀ j, j ≠ i → S'.thr j = S.thr j) ∧ ∃ l, S'.thr i = some { t with st := l } := by
   cases h with
   | @exec _ l _ ht' _ _ _ _ _ _ =>
@@ -180,7 +182,8 @@ theorem settled_join (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st'
     (hcx : (reg t.st.data .rcx).toNat = (reg t.st.data .rax).toNat + 1)
     (hc : (wordsAt S.mem p).entry + 1 < closedBit)
     (hset : Settled (phaseW k D) T p S) (hs : Step (arch lib Call Spawn) i S S') : Settled (phaseW k D) T p S' := by
-  obtain ⟨hn0, hoth, ⟨-, h1, he, hx⟩ | ⟨h1, hmem⟩⟩ := join_step hsys hsp hp hD ht hr hpc hl hb hnw hmap hcx hs
+  obtain ⟨hn0, hoth, ⟨-, h1, he, hx⟩ | ⟨h1, hmem⟩⟩ :=
+    join_step hsys hsp hp hD ht hr hpc hl hb hnw hmap hcx hs
   · rcases hset with hbal | ⟨hcl, -⟩
     · exact .inl (balance_join hbal hi hT hn0 h1 hoth he hc hx)
     · exact absurd hcl (by unfold Closed; omega)
