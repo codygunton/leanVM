@@ -199,7 +199,7 @@ def c1216 : Row where
     needs "EnvVarPre: EnvLockAt S σ _ m (ENV_LOCK word 0, Mapped 12, NoWrap, GotApart)" "envLockAtB (the lock's word)",
     needs "EnvVarPre: EnvSlots S σ m (the GOT slots of getenv's callees)" "slotBoundB (Kinds.lean)"]
 
-/-- **C12.17:entropy.** `entropyReturnFrame R S S0 e V k kn kd ko ki kc`: no state premise; the six placements. -/
+/-- **C12.17:entropy.** `entropyReturnFrame rt S S0 e V k kn kd ko ki kc`: the six placements; the premises on the state at the entry are not decided. -/
 def c1217entropy : Row where
   id := "C12.17:entropy"
   thm := "Deployment.C12.Target.entropyReturnFrame"
@@ -212,11 +212,15 @@ def c1217entropy : Row where
     placedP "Placed Runtime.IsInterrupted.code ki" ProverX64V3Clmul.Runtime.IsInterrupted.code,
     placedP "Placed Isa.OnceCall.code kc" ProverX64V3Clmul.Isa.OnceCall.code,
     model "832 + S0 ≤ S" "the stacks of the model: chosen",
-    contract "HrkLibc R S0 e V (getrandom, open64, read, libc and kernel contracts)"]
+    contract "HrkCallsOn r rt S0 e V (getrandom, open64, read, libc and kernel contracts)",
+    model "Trace r, LeafPre rt S σ m, PathMaskAt m.dmem" "the execution and its state at the entry: not decided here"]
 
 /-- `jmpq *l@GOTPCREL(%rip)`: `gotCall`'s tail form. -/
 def gotJmp (l : Label) : Directive :=
   .instr (.regular .W64 .W64 (.jmp (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))
+
+/-- RDX is the address of `l`. -/
+@[nospecialize, noinline] def rdxIsL (L : Kraken.Labels) (s : Stop) (l : Label) : Bool := reg64 s "rdx" == @ProverAsm.Runtime.addrOf L l
 
 /-- **C12.17:destructor**, at the one tail `jmp` through the GOT slot of `__cxa_thread_atexit_impl`, in
 `std::sys::thread_local::destructors::linux_like::register` (`site`). `destructorTailReturn rt S k σ m`, `m` the state at
@@ -243,7 +247,10 @@ def c1217destructor : Row :=
         check := fun c ↦ c.at site fun s ↦ c.onHost fun h ↦
           (verdictOf (slotBoundL (labelsOnce h) s l) "the slot does not hold the function's address", "") },
       rtPreAt site "destructorTailReturn",
-      dfAt site "destructorTailReturn"] }
+      dfAt site "destructorTailReturn",
+      { name := "reg m .rdx = addrOf dsoHandleWordLabel", stops := [site]
+        check := fun c ↦ c.at site fun s ↦ c.onHost fun h ↦
+          (verdictOf (rdxIsL (labelsOnce h) s ProverAsm.Runtime.dsoHandleWordLabel) (showRegs s ["rdx"]), "") }] }
 
 end
 

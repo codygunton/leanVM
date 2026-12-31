@@ -373,10 +373,10 @@ theorem rtCall_mono [Kraken.Labels] {rt : Runtime} {tb : BitVec 64} {Rd Wr Rd' W
     {st : MachineState} {G G' : MachineState → Prop} (h1 : ∀ q, Rd q → Rd' q) (h2 : ∀ q, Wr q → Wr' q)
     (hG : ∀ s, G s → G' s) (h : RtCallIn rt tb Rd Wr st G) : RtCallIn rt tb Rd' Wr' st G' := by
   refine RtCallIn.mono hG ?_
-  rcases h with ⟨S, σ, a1, a2, a3, a4, a5, a6, a7, a8, h⟩ | ⟨S, σ, a1, a2, a3, a4, a5, h⟩ |
+  rcases h with ⟨S, σ, a1, a2, a3, a4, a5, a6, a7, a8, h⟩ | ⟨S, σ, a1, a2, a3, a4, ad, a5, h⟩ |
     ⟨S, σ, a1, a2, a3, a4, a5, a6, h⟩ | ⟨S, σ, a1, a2, a3, a4, a5, a6, h⟩ | ⟨S, σ, a1, a2, a3, a4, a5, a6, h⟩
   · exact .inl ⟨S, σ, a1, a2, a3, a4, a5, a6, fun q hq => h1 q (a7 q hq), fun q hq => h2 q (a8 q hq), h⟩
-  · exact .inr (.inl ⟨S, σ, a1, a2, a3, a4, fun q hq => ⟨h1 q (a5 q hq).1, h2 q (a5 q hq).2⟩, h⟩)
+  · exact .inr (.inl ⟨S, σ, a1, a2, a3, a4, ad, fun q hq => ⟨h1 q (a5 q hq).1, h2 q (a5 q hq).2⟩, h⟩)
   · exact .inr (.inr (.inl ⟨S, σ, a1, a2, a3, a4, fun q hq => ⟨h1 q (a5 q hq).1, h2 q (a5 q hq).2⟩,
       fun q hq => h2 q (a6 q hq), h⟩))
   · exact .inr (.inr (.inr (.inl ⟨S, σ, a1, a2, a3, a4, a5, fun q hq => ⟨h1 q (a6 q hq).1, h2 q (a6 q hq).2⟩, h⟩)))
