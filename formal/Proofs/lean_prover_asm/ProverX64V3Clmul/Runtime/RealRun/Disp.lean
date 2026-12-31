@@ -225,6 +225,32 @@ theorem inRange_self' (a : BitVec 64) {n : Nat} (hn : 0 < n) : InRange a n a := 
   unfold InRange
   simpa using hn
 
+/-- A byte that is in none of the static ranges: `DispAt.apart`. -/
+theorem dispApart_of {q : BitVec 64} (a : ∀ r ∈ dStatics ++ [(s.workerIdCell, 8), dIdx] ++ dCells s ++ [dVt, dConst], ¬ InRange r.1 r.2 q) :
+    ¬ Statics q ∧ ¬ InRange (s.disp R).cell 8 q ∧ ¬ InRange (addrOf inTaskTlsIndexLabel) 16 q ∧
+      (∀ i < (s.disp R).T, ¬ InRange (scratchCell ((s.disp R).tbs i) (s.disp R).off) scratchCellBytes q) ∧
+      ¬ InRange vtSlot 8 q ∧ ¬ InRange (addrOf fillConst) 32 q := by
+  refine ⟨fun hs ↦ ?_, fun hc ↦ a (s.workerIdCell, 8) (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))) hc,
+    fun hc ↦ a dIdx (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))))) hc,
+    fun i hi hc ↦ a _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))) hc,
+    fun hc ↦ a dVt (List.mem_append_right _ (List.mem_cons_self ..)) hc,
+    fun hc ↦ a dConst (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))) hc⟩
+  obtain ⟨r, hr, hq'⟩ := statics_in hs
+  exact a r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)))) hq'
+
+/-- A byte that is in none of the ranges the dispatch reads or a worker owns: `DispAt.cellsApart`. -/
+theorem dispCellsApart_of (hf : fits s.dataRegions = true) {q : BitVec 64}
+    (a : ∀ r ∈ dStatics ++ [dIt s, (s.workerIdCell, 8), dVt] ++ workerRanges R s, ¬ InRange r.1 r.2 q) :
+    ¬ PubBytes (s.disp R).it (s.disp R).cell q ∧ ¬ InRange vtSlot 8 q ∧ ¬ (s.disp R).Work s.data.dmem q := by
+  refine ⟨fun hp ↦ ?_, fun hv ↦ a dVt (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))))) hv, fun hw ↦ ?_⟩
+  · rcases hp with hp | hp | hp
+    · obtain ⟨r, hr, hq'⟩ := statics_in hp
+      exact a r (List.mem_append_left _ (List.mem_append_left _ hr)) hq'
+    · exact a (dIt s) (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..))) (by rw [← disp_it R s]; exact hp)
+    · exact a (s.workerIdCell, 8) (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))) hp
+  · obtain ⟨r, hr, hq'⟩ := workerMem_in hf (workerMem_thr rfl hw)
+    exact a r (List.mem_append_right _ hr) hq'
+
 theorem dispAt_of (hf : fits s.dataRegions = true) (h : dispAtB R s = true) :
     DispAt (s.disp R) (s.σP R) s.scratches.lines s.data.dmem := by
   simp only [dispAtB, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, List.all_eq_true] at h
@@ -287,15 +313,7 @@ theorem dispAt_of (hf : fits s.dataRegions = true) (h : dispAtB R s = true) :
     exact gotApart_byte (fun p hp hg ↦ regionsApart_of h22 p hp hg) hin'
   · intro q hq
     have hw := w_in hf hq
-    have a := fun (r : BitVec 64 × Nat) (hr : r ∈ dStatics ++ [(s.workerIdCell, 8), dIdx] ++ dCells s ++ [dVt, dConst]) (hq' : InRange r.1 r.2 q) ↦
-      regionsApart_of h24 q hw ⟨r, hr, hq'⟩
-    refine ⟨fun hs ↦ ?_, fun hc ↦ a (s.workerIdCell, 8) (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)))) hc,
-      fun hc ↦ a dIdx (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))))) hc,
-      fun i hi hc ↦ a _ (List.mem_append_left _ (List.mem_append_right _ (cm hi))) hc,
-      fun hc ↦ a dVt (List.mem_append_right _ (List.mem_cons_self ..)) hc,
-      fun hc ↦ a dConst (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))) hc⟩
-    obtain ⟨r, hr, hq'⟩ := statics_in hs
-    exact a r (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hr)))) hq'
+    exact dispApart_of fun r hr hq' ↦ regionsApart_of h24 q hw ⟨r, hr, hq'⟩
   · intro i hi q hq hfx
     exact regionsApart_of h25 q ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, hq⟩ (fixed_in hf hfx)
   · intro i hi j hj hc
@@ -303,16 +321,7 @@ theorem dispAt_of (hf : fits s.dataRegions = true) (h : dispAtB R s = true) :
   · intro j hj hw
     exact regionsApart_of h28 _ ⟨dConst, List.mem_singleton_self _, inRange_add (by show 32 < 2 ^ 64; decide) hj⟩ (workerMem_in hf (workerMem_thr rfl hw))
   · intro i hi q hq
-    have a := fun (r : BitVec 64 × Nat) (hr : r ∈ dStatics ++ [dIt s, (s.workerIdCell, 8), dVt] ++ workerRanges R s) (hq' : InRange r.1 r.2 q) ↦
-      regionsApart_of h29 q ⟨_, cm hi, hq⟩ ⟨r, hr, hq'⟩
-    refine ⟨fun hp ↦ ?_, fun hv ↦ a dVt (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))))) hv, fun hw ↦ ?_⟩
-    · rcases hp with hp | hp | hp
-      · obtain ⟨r, hr, hq'⟩ := statics_in hp
-        exact a r (List.mem_append_left _ (List.mem_append_left _ hr)) hq'
-      · exact a (dIt s) (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..))) (by rw [← disp_it R s]; exact hp)
-      · exact a (s.workerIdCell, 8) (List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))) hp
-    · obtain ⟨r, hr, hq'⟩ := workerMem_in hf (workerMem_thr rfl hw)
-      exact a r (List.mem_append_right _ hr) hq'
+    exact dispCellsApart_of hf fun r hr hq' ↦ regionsApart_of h29 q ⟨_, cm hi, hq⟩ ⟨r, hr, hq'⟩
   · intro q hq i hi hc
     exact regionsApart_of h30 q (bar_in hf hq) ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, hc⟩
   · intro hT hl

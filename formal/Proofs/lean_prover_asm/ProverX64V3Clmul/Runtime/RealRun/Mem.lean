@@ -20,14 +20,31 @@ open NativeRustcX64
 
 @[expose] public section
 
+/-- The little-endian `u32` at the index `i`. -/
+def u32At (b : ByteArray) (i : Nat) : Nat :=
+  (b.get! (4 * i)).toNat + 256 * ((b.get! (4 * i + 1)).toNat + 256 * ((b.get! (4 * i + 2)).toNat +
+    256 * (b.get! (4 * i + 3)).toNat))
+
+/-- Bytes in the pages of `mem`: the page of the byte at offset `i` has its number at the index `first + i / 4096` of `pages`. -/
+structure PageSrc where
+  mem : ByteArray
+  pages : ByteArray
+  start : Nat
+  first : Nat
+
+def PageSrc.get (p : PageSrc) (i : Nat) : UInt8 := p.mem.get! (4096 * u32At p.pages (p.first + i / 4096) + (p.start + i) % 4096)
+
 /-- A recorded region: `size` bytes from the address `base`, the one at offset `i` being `get i` (a lookup in the
-record's pages, no copy). -/
+record's pages, no copy). `src`: the pages that `get` reads, if it reads pages: a check can compare two regions by the
+pages' numbers (`Pages.lean`). -/
 structure Region where
   base : Nat
   size : Nat
   get : Nat → UInt8
   perms : String := ""
   name : String := ""
+  src : Option PageSrc := none
+  src_ok : ∀ p, src = some p → get = p.get := by intro _ h; cases h
 
 /-- The region holds the address `a`. -/
 def Region.has (g : Region) (a : Nat) : Bool := decide (g.base ≤ a) && decide (a < g.base + g.size)

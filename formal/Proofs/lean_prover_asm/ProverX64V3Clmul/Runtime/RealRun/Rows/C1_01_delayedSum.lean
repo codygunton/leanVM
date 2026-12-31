@@ -22,7 +22,8 @@ The variables:
 
 - `k : ℕ`: where `mle_eval` is placed (the host's); the row prints it.
 - `X : RowCtx`: read from the registers at `m1` (`rowCtxOf`): `buf = rax`, `tp = r12`, `wp = rsi - 160`, `P = r14`, `W8 = rdx / 64`, `R = r15 / r14`.
-- `m1`: the state at `m1`. `h`, `c`: read from the registers at the arrival: `h = rcx`, `c = r10 / 64`. `st`: the state at the arrival.
+- `m1`: the state at `m1`. `h`, `c`: read from the registers at the arrival: `h = rcx`, `c = r10 / 64`. `st`: the state at the arrival, without
+  the kernel's own writes since `m1` (`Rseq.lean`): in the trace `recursion` the kernel moves the thread to another processor between `m1` and `fold`.
 
 What the theorem claims: the two conclusions `Eventually …` are in the theorem; they are not checked.
 -/
@@ -33,10 +34,10 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Commit.MleEvalPar
 
 @[expose] public section
 
-/-- A check on two stops: the entry `a` and a later one `b`. -/
+/-- A check on two stops: the entry `a` and a later one `b`, without the kernel's own writes between them (`Stop.keepRseq`). -/
 def at2 (name a b : String) (f : Host → Stop → Stop → Bool) (values : Host → Stop → Stop → String) : Premise :=
   { name, stops := [a, b], check := fun c ↦ c.at a fun s1 ↦ c.at b fun s ↦ c.onHost fun h ↦
-      if f h s1 s then (.holds, "") else (.fails (values h s1 s), "") }
+      let s := s.keepRseq s1; if f h s1 s then (.holds, "") else (.fails (values h s1 s), "") }
 
 /-- The registers of the loop, for the failure text. -/
 def rowRegs (s : Stop) : String :=
@@ -65,7 +66,7 @@ def rowC1_01_delayedSum : Row :=
       pre "c2:RowPre",
       { name := "c2:AtFold", stops := [m1, fold, next]
         check := fun c ↦ c.at m1 fun s1 ↦ c.at fold fun s ↦ c.at next fun s' ↦ c.onHost fun h ↦ letI : Host := h
-          let ss := if 2 ≤ (rowCtxOf s1).R then [s, s'] else [s]
+          let ss := (if 2 ≤ (rowCtxOf s1).R then [s, s'] else [s]).map fun s ↦ s.keepRseq s1
           match placeOf code with
           | some k =>
             match ss.find? fun s ↦ !(fits s1.dataRegions && atFoldB s1 s k) with

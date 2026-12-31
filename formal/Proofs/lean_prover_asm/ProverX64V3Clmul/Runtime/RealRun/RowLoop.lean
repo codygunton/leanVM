@@ -1,7 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.RowKit
-public import ProverX64V3Clmul.Runtime.RealRun.State
+public import ProverX64V3Clmul.Runtime.RealRun.Pages
+public import ProverX64V3Clmul.Runtime.RealRun.Rseq
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Cb
 public import ProverX64V3Clmul.Mle.MleEval.Rows
 
@@ -80,10 +81,10 @@ def disjRegionsB (rs : List Region) : Bool := decide (List.Pairwise (fun g g' �
 /-- The region `g` is in the list, with the same base, size and, outside `R`, the same bytes. -/
 def pairedB (R : List (BitVec 64 × Nat)) (g : Region) (rs : List Region) : Bool :=
   rs.any fun g' ↦ decide (g'.base = g.base) && decide (g'.size = g.size) &&
-    allBelow (fun i ↦ g.get i == g'.get i || inRegionsB R (g.base + i)) g.size
+    sameRun (fun i ↦ inRegionsB R (g.base + i)) g g' 0 0 g.size
 
 /-- **`sameOutsideB`, region by region**: the regions of each stop are pairwise disjoint, and each is paired with one of the other
-with the same base and size and the same bytes outside `R`. It reads each byte once (`sameOutsideB` looks each up in the lists). -/
+with the same base and size and the same bytes outside `R`. It reads only the pages that differ (`sameOutsideB` looks each byte up in the lists). -/
 def sameOutsideF (s0 s : Stop) (R : List (BitVec 64 × Nat)) : Bool :=
   fits s0.dataRegions && fits s.dataRegions && disjRegionsB s0.dataRegions && disjRegionsB s.dataRegions &&
     s0.dataRegions.all (pairedB R · s.dataRegions) && s.dataRegions.all (pairedB R · s0.dataRegions)
@@ -92,7 +93,7 @@ def sameOutsideF (s0 s : Stop) (R : List (BitVec 64 × Nat)) : Bool :=
 def keptB (s1 s : Stop) : Bool := fits s1.dataRegions && s1.dataRegions.all fun g ↦ mappedAtB s (BitVec.ofNat 64 g.base) g.size
 
 /-- The rows already written are the model's. -/
-def rowsB (s1 s : Stop) (X : RowCtx) (h : Nat) : Bool :=
+def doneRowsB (s1 s : Stop) (X : RowCtx) (h : Nat) : Bool :=
   allBelow (fun x ↦ eAtEB s (X.buf + BitVec.ofNat 64 (24 * x)) (rowValS s1 X x)) h
 
 /-- `RowBase X m1 d`: `s1` the loop's entry, `s` the state. -/
@@ -116,7 +117,7 @@ def dotAtB [Host] (s1 s : Stop) (k : Nat) : Bool :=
     decide (s.reg .r12 = X.tp + BitVec.ofNat 64 (8 * (h * X.P))) && decide (s.reg .r15 = BitVec.ofNat 64 ((X.R - h) * X.P)) &&
     decide (s.reg .r9 = X.wp + BitVec.ofNat 64 (192 * c + 160)) && decide (s.reg .r10 = BitVec.ofNat 64 (64 * c)) &&
     decide (h < X.R) && decide (c < X.W8) &&
-    accInB s.thread.zmms (rowSums s1 X h c) && rowsB s1 s X h
+    accInB s.thread.zmms (rowSums s1 X h c) && doneRowsB s1 s X h
 
 /-- `AtFold k X m1 h st` at the arrival `s` at directive 129; `h = rcx`. -/
 def atFoldB [Host] (s1 s : Stop) (k : Nat) : Bool :=
@@ -124,7 +125,7 @@ def atFoldB [Host] (s1 s : Stop) (k : Nat) : Bool :=
   pcB s (k + 129) && rowBaseB s1 s X && decide (s.reg .rcx = BitVec.ofNat 64 h) &&
     decide (s.reg .r12 = X.tp + BitVec.ofNat 64 (8 * (h * X.P))) && decide (s.reg .r15 = BitVec.ofNat 64 ((X.R - h) * X.P)) &&
     decide (h < X.R) &&
-    accInB s.thread.zmms (rowSums s1 X h X.W8) && rowsB s1 s X h
+    accInB s.thread.zmms (rowSums s1 X h X.W8) && doneRowsB s1 s X h
 
 /-- For the text of a failure: the conjuncts of `dotAtB` (`atFold = false`) or `atFoldB` that are false. -/
 def rowWhy [Host] (s1 s : Stop) (k : Nat) (dot : Bool) : String :=
@@ -132,7 +133,7 @@ def rowWhy [Host] (s1 s : Stop) (k : Nat) (dot : Bool) : String :=
   let ps : List (String × Bool) := [("pc", pcB s (k + (if dot then 92 else 129))), ("regs", [Reg64.rax, .rbx, .rdx, .rsi, .rdi, .rsp, .rbp, .r8, .r13, .r14].all (fun r ↦ decide (s.reg r = s1.reg r))),
     ("xmm0", decide (s.thread.zmms.get (AvxReg.xmm .mm0) = gSpill)), ("df", !s.df), ("kept", keptB s1 s), ("same", sameOutsideF s1 s [(X.buf, 24 * X.R)]),
     ("r12", decide (s.reg .r12 = X.tp + BitVec.ofNat 64 (8 * (h * X.P)))), ("r15", decide (s.reg .r15 = BitVec.ofNat 64 ((X.R - h) * X.P))),
-    ("lt", decide (h < X.R)), ("acc", accInB s.thread.zmms (rowSums s1 X h c)), ("rows", rowsB s1 s X h)]
+    ("lt", decide (h < X.R)), ("acc", accInB s.thread.zmms (rowSums s1 X h c)), ("rows", doneRowsB s1 s X h)]
   s!"h {h}, c {c}, R {X.R}, P {X.P}, W8 {X.W8}; false: " ++ ", ".intercalate ((ps.filter (!·.2)).map (·.1))
 
 end
@@ -247,14 +248,13 @@ theorem sameOutside_f {s0 s : Stop} {R : List (BitVec 64 × Nat)} (h : sameOutsi
     simp only [pairedB, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hpair
     obtain ⟨g', hg', ⟨hb, hs⟩, hall⟩ := hpair
     simp only [Region.has, Bool.and_eq_true, decide_eq_true_eq] at hhas
-    have := allBelow_iff.mp hall (p.toNat - g.base) (by omega)
-    rw [show g.base + (p.toNat - g.base) = p.toNat by omega, Bool.or_eq_true] at this
+    have := sameRun_of hall (show p.toNat - g.base < g.size by omega)
+    rw [show g.base + (p.toNat - g.base) = p.toNat by omega, Nat.zero_add] at this
     refine ⟨g', hg', ?_, ?_⟩
     · simp only [Region.has, Bool.and_eq_true, decide_eq_true_eq]
       omega
     · rcases this with he | hin
-      · have he := beq_iff_eq.mp he
-        simp only [Region.byte, hb, he]
+      · simp only [Region.byte, hb, he]
       · exfalso; apply hp
         simp only [inRegionsB, List.any_eq_true, decide_eq_true_eq, BitVec.ofNat_toNat, BitVec.setWidth_eq] at hin
         exact hin
@@ -284,7 +284,7 @@ theorem rowPre_of [Kraken.Labels] {s1 : Stop} (h : rowPreB s1 = true) : RowPre (
   exact ⟨h1, h2, h3, h4, h5, h6, h7, mappedAt_of h8, noWrap_of h9, mappedAt_of h10, noWrap_of h11, mappedAt_of h12, noWrap_of h13,
     apart_of h14, apart_of h15⟩
 
-theorem rowsOf [Kraken.Labels] {s1 s : Stop} {X : RowCtx} {h : Nat} (hf1 : fits s1.dataRegions = true) (hr : rowsB s1 s X h = true) :
+theorem doneRowsOf [Kraken.Labels] {s1 s : Stop} {X : RowCtx} {h : Nat} (hf1 : fits s1.dataRegions = true) (hr : doneRowsB s1 s X h = true) :
     ∀ x < h, EAt s.data.dmem (X.buf + BitVec.ofNat 64 (24 * x)) (rowVal s1.data.dmem X.wp X.tp X.P X.W8 x) := by
   intro x hx
   rw [rowVal_data hf1]
@@ -294,7 +294,7 @@ theorem dotAt_of [Host] {s1 s : Stop} {k : Nat} (hf1 : fits s1.dataRegions = tru
     DotAt k (rowCtxOf s1) s1.data ((s.reg .rcx).toNat) ((s.reg .r10).toNat / 64) s.state := by
   simp only [dotAtB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hpc, hb⟩, hrcx⟩, hr12⟩, hr15⟩, hr9⟩, hr10⟩, hlt⟩, hclt⟩, hacc⟩, hrows⟩ := h
-  refine ⟨of_decide_eq_true hpc, rowBase_of hb, hrcx, hr12, hr15, hr9, hr10, hlt, hclt, ?_, rowsOf hf1 hrows⟩
+  refine ⟨of_decide_eq_true hpc, rowBase_of hb, hrcx, hr12, hr15, hr9, hr10, hlt, hclt, ?_, doneRowsOf hf1 hrows⟩
   have := accIn_of hacc
   rw [rowSums_eq] at this
   rw [weightsAt_data hf1, ksRow_data hf1]
@@ -304,7 +304,7 @@ theorem atFold_of [Host] {s1 s : Stop} {k : Nat} (hf1 : fits s1.dataRegions = tr
     AtFold k (rowCtxOf s1) s1.data ((s.reg .rcx).toNat) s.state := by
   simp only [atFoldB, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨hpc, hb⟩, hrcx⟩, hr12⟩, hr15⟩, hlt⟩, hacc⟩, hrows⟩ := h
-  refine ⟨of_decide_eq_true hpc, rowBase_of hb, hrcx, hr12, hr15, hlt, ?_, rowsOf hf1 hrows⟩
+  refine ⟨of_decide_eq_true hpc, rowBase_of hb, hrcx, hr12, hr15, hlt, ?_, doneRowsOf hf1 hrows⟩
   have := accIn_of hacc
   rw [rowSums_eq] at this
   rw [weightsAt_data hf1, ksRow_data hf1]

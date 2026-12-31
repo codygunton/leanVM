@@ -73,11 +73,6 @@ def hexBytes (s : String) : List UInt8 :=
 /-- Sizes as one hexadecimal digit each. -/
 def hexDigits (s : String) : List Nat := s.toList.map fun c ↦ (hexNat (String.singleton c)).getD 0
 
-/-- The little-endian `u32` at the index `i`. -/
-def u32At (b : ByteArray) (i : Nat) : Nat :=
-  (b.get! (4 * i)).toNat + 256 * ((b.get! (4 * i + 1)).toNat + 256 * ((b.get! (4 * i + 2)).toNat +
-    256 * (b.get! (4 * i + 3)).toNat))
-
 /-- The little-endian `u64` at the index `i`. -/
 def u64At (b : ByteArray) (i : Nat) : Nat :=
   (List.range 8).foldr (fun k acc ↦ (b.get! (8 * i + k)).toNat + 256 * acc) 0
@@ -86,9 +81,11 @@ def u64At (b : ByteArray) (i : Nat) : Nat :=
 def pagedRegion (mem pages : ByteArray) (start stop first : Nat) (perms name : String) : Region where
   base := start
   size := stop - start
-  get := fun i ↦ mem.get! (4096 * u32At pages (first + i / 4096) + (start + i) % 4096)
+  get := PageSrc.get ⟨mem, pages, start, first⟩
   perms := perms
   name := name
+  src := some ⟨mem, pages, start, first⟩
+  src_ok := fun _ h ↦ by cases h; rfl
 
 def readThread (j : Json) : Except String Thread := do
   let g ← field j "gpr"
