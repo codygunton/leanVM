@@ -27,6 +27,7 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime
@@ -79,7 +80,7 @@ def AtFirstWalk [Host] (rt : Runtime) (S k ks ke : Nat) (x : ProverAsm.Statement
 
 - `walk`: that call, in the call of `execute_once` at `m` that this run reached (`AtFirstWalk`);
 - `final`, `startup`, `inside`: those of `SeedOwnEnd`, each before the interpreter's call. From there to the walk there is no stop. -/
-inductive FirstWalkEndOf [Host] (Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+inductive FirstWalkEndOf [CallShape] [Host] (Et Ep : MachineState → Prop) {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop
   | walk {program : ProverAsm.Model.Shim.Program} {bl0 : List HeapBlock} {σ0 : RtState} {m0 : MachineData} {bl : List HeapBlock} {seg : Bool} {m : MachineData}
       (call : OwnOnce b tb off (S + segRunFrame + frameSize) Hm x program bl0 σ0 m0 bl seg m) (runs : Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st)
@@ -95,7 +96,7 @@ inductive FirstWalkEndOf [Host] (Et Ep : MachineState → Prop) {Block : Type} (
       (stop : AllocAbort st ∨ PoolUninit b.m0.dmem ∧ SetupStopOf Et Ep b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st)
 
 /-- **`FirstWalkEndOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
-abbrev FirstWalkEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
+abbrev FirstWalkEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off S k ks ke : Nat)
     (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
   FirstWalkEndOf AtStop AtStop C₀ b tb off S k ks ke Hm x st
 

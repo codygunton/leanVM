@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.Topology.Stops
 public import ProverAsm.Runtime.X64.Topology.Effect
 public import ProverAsm.Model.HashTable.Rehash
 
@@ -89,7 +90,7 @@ def reserveUsizeLabel : Label :=
 /-- **`do_reserve_and_handle(v, len, add)`** (RDI, RSI, RDX) on the `RawVec<usize>` at `v`, its capacity `cap` and its
 address `p`: afterwards it has room for `len + add` words. -/
 def ReserveUsizeSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ (p : BitVec 64) cap, SpecOrStop (Kraken.label! reserveUsizeLabel)
+  ∀ σ (p : BitVec 64) cap, TopoOrStop (Kraken.label! reserveUsizeLabel)
     (fun m ↦ CallOk rt S σ (wordsBlk p cap) m ∧ OutOk σ S m (reg m .rdi) 16 ∧
       (∀ i < 16, ¬ InBlks (wordsBlk p cap) (reg m .rdi + BitVec.ofNat 64 i)) ∧
       WordAt m.dmem (reg m .rdi) 8 cap ∧ WordAt m.dmem (reg m .rdi + 8#64) 8 p.toNat)
@@ -169,7 +170,7 @@ def SetRehashPost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (ctrl 
 
 /-- **`reserve_rehash` of the set of strings.** Its stops are the capacity's overflow and a failed allocation. -/
 def SetRehashSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ ctrl t, SpecOrStop (Kraken.label! setRehashLabel) (SetRehashPre rt S σ ctrl t) (SetRehashPost rt S σ ctrl t)
+  ∀ σ ctrl t, TopoOrStop (Kraken.label! setRehashLabel) (SetRehashPre rt S σ ctrl t) (SetRehashPost rt S σ ctrl t)
 
 end
 

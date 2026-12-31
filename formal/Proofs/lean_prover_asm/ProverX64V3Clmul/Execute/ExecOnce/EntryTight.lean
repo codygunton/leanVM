@@ -2,13 +2,13 @@ module
 
 public import ProverAsm.Model.End.InputSums
 public import ProverX64V3Clmul.Execute.ExecOnce.CallReads
-public import ProverX64V3Clmul.Execute.WalkMem.BareAt
+public import ProverX64V3Clmul.Execute.WalkMem.SitesShort
 import ProverAsm.Heavy
 
 /-!
 # What the entry says of the number of the bytes read (x86-64)
 
-`EntryTight c cp wit`: the program of the call `c` has no functions and no lines, and the sums of its lists' sizes are small. A valid input gives both (`EntryTight.of_sums`).
+`EntryTight c cp wit`: the functions and the lines of the program of the call `c` have few bytes, and the sums of its lists' sizes are small. A valid input gives both (`EntryTight.of_sums`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
@@ -19,9 +19,9 @@ open ProverAsm.Model.End (InputSums armLen)
 open ProverX64V3Clmul.Execute.WalkMem
 open LeanVM.Parameters (E)
 
-/-- **The program `cp` of the call `c` has no names, and its lists and the witness `wit` have few bytes.** -/
-public structure EntryTight (c : Call) (cp : Compiled) (wit : List (String × List (List E))) : Prop where
-  bare : BareAt c.m0.dmem c.prog
+/-- **The program `cp` of the call `c` has few bytes of names and lines, and its lists and the witness `wit` have few bytes.** -/
+public structure EntryTight [WalkMem.SitesLaw] (c : Call) (cp : Compiled) (wit : List (String × List (List E))) : Prop where
+  bare : SitesLaw.At c.m0.dmem c.prog
   size : cp.prog.size < 2 ^ 30
   lists : cp.hints.length < 2 ^ 32
   hints : (cp.hints.map (·.2.length)).sum ≤ 2 ^ 32
@@ -31,7 +31,7 @@ public structure EntryTight (c : Call) (cp : Compiled) (wit : List (String × Li
   values : (wit.map fun w ↦ (w.2.map List.length).sum).sum ≤ 2 ^ 32
 
 /-- **For `start`'s program.** -/
-public theorem EntryTight.of_sums {c : Call} {program : ProverAsm.Model.Shim.Program} (hb : BareAt c.m0.dmem c.prog) (h : InputSums program) :
+public theorem EntryTight.of_sums [WalkMem.SitesLaw] {c : Call} {program : ProverAsm.Model.Shim.Program} (hb : SitesLaw.At c.m0.dmem c.prog) (h : InputSums program) :
     EntryTight c (program.decoded.compiled program.decoded.hints) program.decoded.witness :=
   ⟨hb, h.size, h.lists, h.hints, h.arms, h.names, h.entries, h.values⟩
 

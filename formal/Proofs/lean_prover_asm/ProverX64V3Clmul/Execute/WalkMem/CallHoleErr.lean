@@ -11,7 +11,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.CallHole
 `MemConflictHoleSpec`, `MemSpreadHoleSpec`. The last two write an `ExecError`'s 104 bytes; an error of `Mem::spread`
 keeps the g-power table of the `Mem` it leaves.
 
-`MemConflictBareHoleSpec`, `MemSpreadBareHoleSpec`: the last two with fewer stops where the program has no names (`Bare`).
+`MemConflictBareHoleSpec`, `MemSpreadBareHoleSpec`: the last two with fewer stops where the program has no long names (`Bare`).
 -/
 
 namespace ProverX64V3Clmul.Execute.WalkMem
@@ -60,7 +60,7 @@ def MemSpreadHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
             WordAt m.dmem (reg m .rsi + 764#64) 4 pc ∧ (∀ i < 4, f i = some 0) ∧
             ∀ b ∈ eb, b ∉ hm'.blocks x') m m') ∧ HoleKept m m')
 
-/-- **`Mem::conflict`** (`MemConflictBareSpec`), the hole left alone. Only a name of the program may stop it at a capacity overflow (`Bare`). -/
+/-- **`Mem::conflict`** (`MemConflictBareSpec`), the hole left alone. Only a program with long names or many lines may stop it at a capacity overflow (`Bare`). -/
 def MemConflictBareHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrFail (Kraken.label! memConflictLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m ∧
@@ -73,7 +73,7 @@ def MemConflictBareHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
           ∀ w, WordAt m.dmem (addrOf tableLabel + BitVec.ofNat 64 onceOff) 4 w →
             WordAt m'.dmem (addrOf tableLabel + BitVec.ofNat 64 onceOff) 4 w) m m') ∧ HoleKept m m')
 
-/-- **`Mem::spread`** (`Spread.MemSpreadKeepSpec`), the hole left alone. Only a name of the program may stop it at a capacity overflow. -/
+/-- **`Mem::spread`** (`Spread.MemSpreadKeepSpec`), the hole left alone. Only a program with long names or many lines may stop it at a capacity overflow. -/
 def MemSpreadBareHoleSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ hm (x : Mem GPow) tb (v : E), SpecOrFail (Kraken.label! memSpreadLabel)
     (fun m ↦ MemCallPre rt S σ (reg m .rsi) hm x tb m ∧ ErrArgs σ S (reg m .rsi) hm x tb v m)

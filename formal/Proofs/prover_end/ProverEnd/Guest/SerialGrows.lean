@@ -41,7 +41,7 @@ open ProverAsm.Model (popsHint)
 public section
 
 /-- **Each valid execution of the guest reaches `main`'s last call**, with `1` in cell 46 of `main`'s frame. -/
-def ReachesCall : Prop :=
+@[expose] def ReachesCall : Prop :=
   ∀ {input : PublicInput} {t : Execution guestProgram}, ValidExecution guestProgram input t →
     ∃ k, SafeReached guestProgram t.memory k ⟨addressOfIndex 12027, 1⟩ ∧ t.memory.read (addressOfIndex 46) = some 1
 

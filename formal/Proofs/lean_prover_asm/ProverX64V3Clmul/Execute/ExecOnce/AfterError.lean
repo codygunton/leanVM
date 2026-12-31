@@ -30,6 +30,7 @@ the state:
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Contract.Layout (TablesBuilt)
@@ -82,7 +83,7 @@ structure CallerInput [Host] (b : ProverX64V3Clmul.Shim.Ctx) (x : ProverAsm.Stat
 /-- **`cpu::prove`'s entry in Prove's call**, for any rate: the state `st` is that entry on a program that `start` made, with what the call has there (`AtProve`), the executor's image
 (`ExecLoaded`) and `TABLES` built, and `PublishStart` if the rate is one of the four. Prove checks only that the rate is a `u32` and the buffer is there (`ArgsOk`), so its run gets here also with
 another rate, such as `9`: `cpu::prove` refuses that one. -/
-def CallsCpuProve [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
+def CallsCpuProve [CallShape] [Host] (b : ProverX64V3Clmul.Shim.Ctx) (tb cell : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (st : MachineState) : Prop :=
   st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ArgsOk b x ∧ ∃ σ program bl, AtProve b tb cell off Hm x σ program bl st.data ∧
     ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (Hm st.data.dmem) p) σ st.data tb off ∧ TablesBuilt st.data.dmem ∧
     (1 ≤ x.rho ∧ x.rho ≤ 4 → PublishStart b.rt tb off b.S x program bl x.rho σ (Hm st.data.dmem) st.data)
@@ -105,7 +106,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} 
   {m m' : MachineData}
 
 /-- With a good rate, it is the entry from which the published run goes on (`AtCpuProve`). -/
-theorem CallsCpuProve.published {Hm : DataMem → BitVec 64 → Prop} {st : MachineState} (h : CallsCpuProve b tb cell off Hm x st) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) : AtCpuProve b tb cell off Hm x st :=
+theorem CallsCpuProve.published [CallShape] {Hm : DataMem → BitVec 64 → Prop} {st : MachineState} (h : CallsCpuProve b tb cell off Hm x st) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) : AtCpuProve b tb cell off Hm x st :=
   let ⟨h0, _, σ, program, bl, h1, h2, h3, h4⟩ := h
   ⟨h0, σ, program, bl, h1, h4 hρ, h2, h3⟩
 

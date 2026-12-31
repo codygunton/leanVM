@@ -29,6 +29,8 @@ without it: no such return at all. For a main frame that is too large nothing is
 
 **`call_path`** gives a case for each valid input and a rate of 1 to 4. The premises speak of the state at the call, which no caller is shown to meet, and of the ends of the two setups on `r`; none is a contract of `start` or speaks of random bytes (`AtProve` has a program that `start` returns in the model, `StartProgram`).
 
+**The program is the C entry's** (`shimShape`): nothing is said here of one with function ranges and source lines.
+
 **The facts at each state**: `SeedCallIn` at the call of `segments::run`; `WalkBack` at each walk's return; `LaunchFull` at 2006, 2028 and 2131; `SecondCallAt` at the call of `walk::<Mem>` without segments. Where the model's segments succeed, the join has `JoinedEvents` (`EventsJoined.events`).
 
 **Not said**: how `r` goes from the call of `cpu::prove` to 23, step by step (`Own`; the chain names states in their order, and `CallEnds` has the steps); that a stop is inside the call of the executor in another way than by its place: no listed stop is before it, and no whole chain ended before it. The exact number of pages (`PagesOf`: one more is possible).
