@@ -17,9 +17,9 @@ import ProverAsm.Heavy
   where these admit no failure: no refused `getrandom`, no failed `open64` and no failed `read`. The pinned code then has no stop:
   each stop of `randomState_call` needs such a failure (`AtEntropyCause`).
 - **`randomStateMasked_stand`**, on `Place.Stand.hostS` (the host of `Joint/Host.lean`) for the witness's runtime `wrt B` and its
-  thread block `EntryProve.tbP`, at each stack of at least `B + 848` bytes: `RandomStateMasked`, from one premise, the contract of
-  `syscall(SYS_getrandom, ..)` (`GetrandomSyscallSpec`). The witness's other four functions of the C library meet theirs
-  (`hrkLibc_of`); its `syscall` is a lone `ret`, which keeps RAX and so does not meet that one.
+  thread block `EntryProve.tbP`, at each stack of at least `B + 848` bytes: `RandomStateMasked`, with no premise. The witness's
+  four functions for the random keys and the model library's `syscall`, which returns the count asked (`syscallCode`), meet the
+  contracts of `HrkLibc` (`hrkLibc_of`, `syscall_spec`).
 
 **What this shows.** On the host where the runtime's premises hold together, the random keys' contract asks nothing that the
 pinned code cannot give, once `syscall` returns the count asked. The witness's `getrandom` writes no byte, so the keys are the
@@ -85,16 +85,21 @@ theorem randomPlacedS : RandomPlaced where
     (ColdLib.in_Runtime1 (List.mem_of_getElem? (show Place.Runtime1.fns[33]? = some Place.Runtime1.fIsInterrupted from rfl))) (by decide +kernel)
   once := placedS_Isa_OnceCall
 
+/-- The model library's `syscall` (block `16`, `syscallCode`) is placed on the host. -/
+theorem syscallS : ∃ k, NativeRustcX64.Placed syscallCode k :=
+  ⟨_, lib_part _ _ _ labelsS (infix_left (infix_right (in_libc (i := 16) (b := syscallCode) rfl)))⟩
+
 /-- The witness's four functions for the random keys are placed on the host. -/
 theorem entropyS : ∃ k, NativeRustcX64.Placed entropyCode k :=
   ⟨_, lib_part _ _ _ labelsS (infix_right (infix_right (infix_right (infix_left (infix_right (infix_left (self_infix _)))))))⟩
 
-/-- **`RandomStateMasked` on the witness host**, for the witness's runtime and thread block, from the contract of
-`syscall(SYS_getrandom, ..)`. -/
-theorem randomStateMasked_stand {B S : Nat} (hS : B + 848 ≤ S) {SM : BitVec 64 → Prop}
-    (hs : GetrandomSyscallSpec (againE (wrt B)) B bumpW seenE.syscall) :
+/-- **`RandomStateMasked` on the witness host**, for the witness's runtime and thread block, at each stack of at least
+`B + 848` bytes. -/
+theorem randomStateMasked_stand {B S : Nat} (hS : B + 848 ≤ S) {SM : BitVec 64 → Prop} :
     RandomStateMasked (wrt B) S SM EntryProve.tbP := by
   obtain ⟨_, he⟩ := entropyS
+  obtain ⟨_, hsy⟩ := syscallS
+  have hs := syscall_spec (rt := wrt B) dfKeptS hsy B bumpW
   obtain ⟨⟨-, -, -, -, -, -, -, -, -, -, -, -, htls, hplt, -⟩, -⟩ := stand_contracts (Nat.le_refl B) 0
   exact randomStateMasked_of randomPlacedS (hrkLibc_of dfKeptS he (ownsBump_wrt B) B hs) no_refused no_open_failed
     no_read_failed htls hplt hS (by omega)
