@@ -1,0 +1,47 @@
+import ProverAsm.Commit.X64.RunLayers.Driver.Spec
+import ProverAsm.Heavy
+
+/-!
+# C4.03: the corrected text against the landed one
+
+`Deployment.C4.Target.C403` is C4.03's corrected text: the statement of
+`ProverAsm.Commit.X64.RunLayers.Driver.run_layers_spec_memSpecs` under its file's opens, so that theorem proves it (`c403`). The text
+that was fixed first is `RunLayersSpec` with the precondition of `Statement/Commit/X64.lean` at `eb503720c4`
+(`drafts/wave1/C4.03.md`), ported word for word as `ProverAsm.Commit.X64.RunLayers.Frozen.RunLayersSpec` (`Driver/SpecFrozen.lean`).
+-/
+
+namespace Deployment.C4.Target
+open NativeRustcX64 LeanVM.Parameters
+open ProverAsm.Runtime hiding Buf
+open ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+
+/-- **C4.03: `run_layers` meets its contract**, its code, its closures' and `twiddle`'s placed, given the contracts of the C library's memory
+functions with `Sm` bytes of stack and `Sm + 1824 ≤ S`. The text was corrected on 31 December 2026.
+
+**The reason.** The text that was fixed first, `RunLayersSpec S` under the frozen `RunLayersPre`, can not be proved: its precondition does not
+say that `memcpy`'s GOT slot is off the buffer and the source, that the stack arguments do not wrap around from the return address on, or
+that they are apart from the buffer, and the pinned code calls `memcpy` through that slot and reads those arguments while it writes the
+buffer. `run_layers_spec_frozen` derives the fixed text from the landed end with exactly these three as hypotheses (`hGot`, `hArgsWrap`,
+`hArgsApart`). It also named no placed code and no contract of the C library.
+
+**Where it is weaker than the first text.** Its precondition (today's `RunLayersPre`) asks the three clauses more: `memcpy`'s slot (`GotAt`),
+the stack arguments not wrapping, and the stack arguments apart from the buffer. It has the placed code of `run_layers`, its three closures
+and `twiddle`, `MemSpecs Sm` and `Sm + 1824 ≤ S` as premises.
+
+**Where it is stronger.** Nothing: the post (`RunLayersPost`) and the contract's form (`SpecOrStop`) are the first text's. -/
+def C403 [Host] : Prop :=
+  ∀ {k kO kQ kL kT S : Nat},
+    Placed ProverX64V3Clmul.Ntt.AdditiveNttF64RunLayers.code k →
+    Placed ProverX64V3Clmul.Ntt.RunLayersClosure2.code kO →
+    Placed ProverX64V3Clmul.Ntt.RunLayersClosure3.code kQ →
+    Placed ProverX64V3Clmul.Ntt.RunLayersClosure4.code kL →
+    Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kT → ∀ {Sm : Nat}, MemSpecs Sm →
+    Sm + 1824 ≤ S → RunLayersSpec S
+
+/-- **`run_layers`' contract**, in the row's corrected text. -/
+theorem c403 [Host] : Deployment.C4.Target.C403 :=
+  fun hp hpO hpQ hpL hpT _ hM hS ↦ ProverAsm.Commit.X64.RunLayers.Driver.run_layers_spec_memSpecs hp hpO hpQ hpL hpT hM hS
+
+#guard_axioms c403
+
+end Deployment.C4.Target
