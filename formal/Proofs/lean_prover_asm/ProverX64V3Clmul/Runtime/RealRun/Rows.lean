@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Host
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_04
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_18Io
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1C8
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2
@@ -46,6 +48,8 @@ def rows : List Row := ([
   Rows.c1217destructor,
   Rows.c1210,
   Rows.c1213,
+  Rows.rowC12_04,
+  Rows.rowC1218Io,
   Rows.c108,
   Rows.c803,
   Rows.rowC1_05,
