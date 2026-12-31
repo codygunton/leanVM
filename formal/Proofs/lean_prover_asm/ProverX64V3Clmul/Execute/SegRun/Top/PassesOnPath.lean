@@ -1,10 +1,10 @@
 module
 
 public import ProverX64V3Clmul.Runtime.OnEach
+public import ProverX64V3Clmul.Execute.SegRun.Top.FinCalls
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegFinish
 import ProverX64V3Clmul.Execute.SegRun.Top.RanNext
 import ProverX64V3Clmul.Execute.SegRun.Top.RanEnds
-import ProverX64V3Clmul.Execute.SegRun.Top.FinCalls
 import ProverX64V3Clmul.Execute.SegRun.Top.SegRunShared
 import ProverAsm.Heavy
 
@@ -19,7 +19,7 @@ import ProverAsm.Heavy
 - `PassesOn k`: at most `k` passes, one after the other, and `End` from the epilogue on; `HeadsOn`: the first head, then `PassesOn` for some `k`;
 - `F` in these says what a next state is (`LegRead`): `namedLeg`, or by **`HeadsOnOf.first`** `firstLeg`: each leg up to its first stop. `ws`: with all calls of `walk::<Mem>` of each pass, or only with the
   first. `HeadsOn` is for `namedLeg` and without `ws`;
-- `join_to_head`: from the join to `finish`'s entry, and from it to the next head; `passes_onPath`: all passes; **`segRun_way`**: from `segments::run`'s entry through all passes to its return
+- `join_to_drops`: from the join to `finish`'s entry, from it to 4690, after its append and the drop of the outputs (`AtDrops`), and to the next head; `join_to_head`: the same without 4690; `passes_onPath`: all passes; **`segRun_way`**: from `segments::run`'s entry through all passes to its return
   (`SegWay`).
 
 The count `k` exists by the measure of `Serial.passes`: each pass that goes on takes a step, and a run has fewer than `maxSteps`.
@@ -132,6 +132,15 @@ structure PassStops [Host] (J Stop : MachineState → Prop) (c : Ctx) (S : Nat) 
   serial : ∀ {s : WalkState GPow} {st}, Cont c s → PassStop c s st → Stop st
   merge : ∀ {p : Prediction Arg} {n : Nat} {yp : WalkState GPow} {st}, ProverX64V3Clmul.Runtime.FailStop (Failed c p n yp ∧ ¬ Merge.BareMerge c) st → Stop st
 
+/-- **The outputs are dropped** at `d` (4690), after `finish` with its append, from `finish`'s entry `f` (3625): the objects hold the dispatch's result (`DropsDone`), with the pool there; and the facts of
+`finish`'s passes, of the append and of the drops, for the values that `finish` read at `f` (`FinishWords`). -/
+def AtDrops [Host] (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (f d : MachineState) : Prop :=
+  (∃ (es : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState) (tb : Option ProverX64V3Clmul.Hints.GPowHdr), Leave.DropsDone c s t yp p n es bl own σ tb d ∧ SiteIn c σ tb (bl ++ own) d.data.dmem ∧
+    ExecOnce.LinksStatic d.data.dmem c.ma) ∧
+  ∃ (es : List ProverAsm.Model.Trace.Emit) (bl own : List Region) (σ : RtState) (tb : Option ProverX64V3Clmul.Hints.GPowHdr) (P : PoolPlace) (l : Nat → BitVec 64 × Nat) (obl : Nat → List Region)
+    (fx : Nat → List (BitVec 64 × Nat)) (z : StackParts), AtFin c s t yp p n es bl own σ tb f ∧ AtSite c P σ l tb (bl ++ own) f.data.dmem ∧ z.Fit (c.S + walkFrame) P.Sd ∧
+      FinishWords c P σ l obl fx z f.data.dmem d
+
 end
 
 public section
@@ -239,13 +248,14 @@ theorem SegWayOf.bind {ws : Bool} {Q Q' : MachineState → Prop} (h : SegWayOf w
 theorem SegWay.bind {Q Q' : MachineState → Prop} (h : SegWay b Stop Stop' off c Q st) (hq : ∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stop r) r) :
     SegWay b Stop Stop' off c Q' st := SegWayOf.bind h hq
 
-/-- **From the workers' join of a dispatch**: to `finish`'s entry, and from it to the next head, at the state that the model's pass gives; or, where the segments or their merge fail, to the
-epilogue of the model's last pass; or to a stop. The steps are those of `join_through_finish`, up to the next head. -/
-theorem join_to_head {J : MachineState → Prop} (L0 : CallLib c tls cell off Sd) (hP : PassStops J Stop c S) (hs : LoopBy s) {es : List ProverAsm.Model.Trace.Emit} {bl own : List Region}
+/-- **`join_to_head` with 4690**, for the two stops of this part: a failed allocation (`ha`), and the merge's (`hm`): from the workers' join to `finish`'s entry, from it to 4690 or to a stop, and from there to the next head. After 4690 there is no stop. -/
+theorem join_to_drops (L0 : CallLib c tls cell off Sd) (ha : ∀ {st}, AllocAbort st → Stop st)
+    (hm : ∀ {p : Prediction Arg} {n : Nat} {yp : WalkState GPow} {st}, ProverX64V3Clmul.Runtime.FailStop (Failed c p n yp ∧ ¬ Merge.BareMerge c) st → Stop st) (hs : LoopBy s) {es : List ProverAsm.Model.Trace.Emit} {bl own : List Region}
     {σ : RtState} {tb : Option ProverX64V3Clmul.Hints.GPowHdr} {ob : BitVec 64} (h : AtRan c s t yp p n es bl own σ tb st) (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat) :
     Eventually (step1 Host.exe) (fun f ↦ Stop f ∨ (Failed c p n yp ∧ LastPass c s ∧ AtRet c f) ∨ (∃ es ob gs, AtFinish c s t yp p n es ob gs (topParts c) f) ∧
-      Eventually (step1 Host.exe) (fun h ↦ Stop h ∨ ∃ w, Walk (execInterp c.plan) .first s (.ok (true, t)) ∧ body (execDriver c.plan) (segMachine c.plan) c.threads t (.cont w) ∧ Face44 c w h) f) st := by
+      Eventually (step1 Host.exe) (fun d ↦ Stop d ∨ AtDrops c s t yp p n f d ∧ Eventually (step1 Host.exe) (fun h ↦ ∃ w, Walk (execInterp c.plan) .first s (.ok (true, t)) ∧
+        body (execDriver c.plan) (segMachine c.plan) c.threads t (.cont w) ∧ Face44 c w h) d) f) st := by
   have hT : ∀ {σ tb lv d}, SiteIn c σ tb lv d → 0 < c.threads := fun ⟨_, _, hS, _⟩ ↦ by
     obtain ⟨_, _, -, -, -, -, h1⟩ := hS.ready.1.1
     exact h1
@@ -259,7 +269,7 @@ theorem join_to_head {J : MachineState → Prop} (L0 : CallLib c tls cell off Sd
   · obtain ⟨v, hv, rfl⟩ := id h.ran.pass
     exact .inr (.inl ⟨hf, .of_body (o := .abort) hv.walk (body_of_ready hv.prep (Leave.failed_dispatch hf)) nofun, h1⟩)
   swap
-  · exact .inl (hP.merge h1)
+  · exact .inl (hm h1)
   refine .inr (.inr ⟨?_, ?_⟩)
   · -- `finish`'s entry, as `finish_frame` has it
     have hz : (topParts c).Fit (c.S + walkFrame) P.Sd := by
@@ -281,17 +291,28 @@ theorem join_to_head {J : MachineState → Prop} (L0 : CallLib c tls cell off Sd
   have ho : BitVec.ofNat 64 off = BitVec.ofNat 64 P.off := F.scr.trans hh1.fit.symm
   replace S : AtSite c { P with Sd := Sd, off := off } σ1 l tb1 (bl' ++ own') f.data.dmem := ⟨S.toPoolSite.withPlace F.calls.fit ho, S.inTask, S.clear⟩
   replace hh1 := hh1.withPlace (Sd := Sd) ho
-  refine (hA.finish_calls W.pre W.layout S hh1 (hA.finInput S hh1 F.ro W.kit (F.reads _) hls1) hls1 hp F.calls rfl rfl F.tls).bind fun st2 h2 ↦ ?_
-  rcases h2 with h2 | ⟨es2, bl2, own2, σ2, tb2, D, hS, hls2⟩
+  refine (hA.finish_calls_words W.pre W.layout S hh1 (hA.finInput S hh1 F.ro W.kit (F.reads _) hls1) hls1 hp F.calls rfl rfl F.tls).mono fun st2 h2 ↦ ?_
+  rcases h2 with h2 | ⟨⟨es2, bl2, own2, σ2, tb2, D, hS, hls2⟩, obl, fx, z, hz, hw⟩
   · have hks : yp.2.2.size ≤ yp.2.1.steps := by
       obtain ⟨v, hv, rfl⟩ := id hA.pass
       exact ((hs.reaches hv.walk.reaches).sizes.reaches (ProverAsm.Model.Segments.prep_serial hv.prep)).ks
-    exact .done _ (.inl (hP.alloc (h2.abort fun h ↦ h hks)))
+    exact .inl (ha (h2.abort fun h ↦ h hks))
+  refine .inr ⟨⟨⟨es2, bl2, own2, σ2, tb2, D, hS, hls2⟩, _, bl', own', σ1, tb1, _, l, obl, fx, z, hA, S, hz, hw⟩, ?_⟩
   obtain ⟨_, _, hD, -⟩ := D.model
   have L : PassLib c := .of_join L0.join L0.merge.memcpy L0.drop
   obtain ⟨v, hpass, rfl⟩ := D.pass
   exact (drops_head L.placed L.pre L.layout L.free L.cpy L.drop L.counts D (hS.poolAt hD.base.sofar (hT hS) hls2)).mono fun _ ⟨w, hdw, h2⟩ ↦
-    .inr ⟨w, hpass.walk, ⟨_, hpass.prep, _, hdw, rfl⟩, h2⟩
+    ⟨w, hpass.walk, ⟨_, hpass.prep, _, hdw, rfl⟩, h2⟩
+
+/-- **From the workers' join of a dispatch**: to `finish`'s entry, and from it to the next head, at the state that the model's pass gives; or, where the segments or their merge fail, to the
+epilogue of the model's last pass; or to a stop. The steps are those of `join_through_finish`, up to the next head. -/
+theorem join_to_head {J : MachineState → Prop} (L0 : CallLib c tls cell off Sd) (hP : PassStops J Stop c S) (hs : LoopBy s) {es : List ProverAsm.Model.Trace.Emit} {bl own : List Region}
+    {σ : RtState} {tb : Option ProverX64V3Clmul.Hints.GPowHdr} {ob : BitVec 64} (h : AtRan c s t yp p n es bl own σ tb st) (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
+    (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat) :
+    Eventually (step1 Host.exe) (fun f ↦ Stop f ∨ (Failed c p n yp ∧ LastPass c s ∧ AtRet c f) ∨ (∃ es ob gs, AtFinish c s t yp p n es ob gs (topParts c) f) ∧
+      Eventually (step1 Host.exe) (fun h ↦ Stop h ∨ ∃ w, Walk (execInterp c.plan) .first s (.ok (true, t)) ∧ body (execDriver c.plan) (segMachine c.plan) c.threads t (.cont w) ∧ Face44 c w h) f) st :=
+  (join_to_drops L0 hP.alloc hP.merge hs h hsi hls hob).mono fun _ ↦ Or.imp_right <| Or.imp_right <| And.imp_right fun h ↦
+    h.bind fun _ h ↦ h.elim (fun h ↦ .done _ (.inl h)) fun h ↦ h.2.mono fun _ ↦ .inr
 
 /-- **The calls of `walk::<Mem>` on the path**, from the call `w` for iteration `k`. `hO`, `hF`: from where the pass is over, and from the launch, what `Over` and `Fin` say. -/
 theorem walks_onPath_in {μ : ChainKind} {κ : Type} {Out Fn : MachineState → Prop} {Over Fin : κ → List MachineState → List MachineState → MachineState → Prop} {pc mk : Nat}
@@ -319,7 +340,7 @@ theorem walks_onPath {κ : Type} {Out Fn : MachineState → Prop} {Over Fin : κ
 pool (`hcold`). `J`, `hP`, `h2`: the stops of their claims, their other ones and those of the pool's setup. `hT`: a stop of `Stop` that the run from `b` reaches is one of `Stop'`; `hret`: `End` from each epilogue. -/
 theorem passes_onPath_in {μ : ChainKind} {ws : Bool} {End : List MachineState → List MachineState → Prop} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hF : ∀ {c}, G c → LaunchLib c off S)
     (hcold : ∀ {c c'}, G c → GoesOn c off c' → G c') {J : MachineState → Prop} (hJ : StopsOk J) (hP : ∀ {c}, G c → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st)
-    (h2 : ∀ {c}, G c → c.E.writes c.m0 (addrOf poolLabel) → SetupStops Stop c.rt tls off) (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q)
+    (h2 : ∀ {c}, G c → c.E.writes c.m0 (addrOf poolLabel) → ProverX64V3Clmul.DispKit.PoolEnds Stop c.rt tls off) (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q)
     (hret : ∀ c q C, G c → AtRet c q → CanIn μ b C q (fun L ↦ End L (C ++ [q]))) (c : Ctx) (s : WalkState GPow) (st : MachineState) (C : List MachineState) (hc : G c)
     (hs : LoopBy s ∧ ShortBy s) (h : Face44 c s st) : CanIn μ b C st (fun L ↦ ∃ k, PassesOn namedLeg ws Stop' off (End L) L k c s (C ++ [st])) := by
   have L0 := hG hc
@@ -395,7 +416,7 @@ decreasing_by all_goals omega
 /-- `passes_onPath_in` for some path (`Can`). -/
 theorem passes_onPath {ws : Bool} {End : List MachineState → List MachineState → Prop} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (hF : ∀ {c}, G c → LaunchLib c off S)
     (hcold : ∀ {c c'}, G c → GoesOn c off c' → G c') {J : MachineState → Prop} (hJ : StopsOk J) (hP : ∀ {c}, G c → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st)
-    (h2 : ∀ {c}, G c → c.E.writes c.m0 (addrOf poolLabel) → SetupStops Stop c.rt tls off) (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q)
+    (h2 : ∀ {c}, G c → c.E.writes c.m0 (addrOf poolLabel) → ProverX64V3Clmul.DispKit.PoolEnds Stop c.rt tls off) (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q)
     (hret : ∀ c q C, G c → AtRet c q → Can b C q (fun L ↦ End L (C ++ [q]))) (c : Ctx) (s : WalkState GPow) (st : MachineState) (C : List MachineState) (hc : G c)
     (hs : LoopBy s ∧ ShortBy s) (h : Face44 c s st) : Can b C st (fun L ↦ ∃ k, PassesOn namedLeg ws Stop' off (End L) L k c s (C ++ [st])) :=
   passes_onPath_in (μ := .path) hG hF hcold hJ hP h1 h2 hT hret c s st C hc hs h
@@ -403,7 +424,7 @@ theorem passes_onPath {ws : Bool} {End : List MachineState → List MachineState
 /-- **`segments::run` from its entry through all its passes to its return** with `SegRunPostShared`. The premises are those of `segRun_finish` but its last, which this does not need; `hT`: the
 stops in the run from `b`; and in the place of the stops of a dispatch any set `J` of the claims' stops, with the other stops of the calls (`hP`). -/
 theorem segRun_way_in {μ : ChainKind} {ws : Bool} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) {J : MachineState → Prop} (hJ : StopsOk J)
-    (hP : ∀ c, c.rt = e.rt → c.K = e.K → c.plan = e.plan → c.x0 = e.x0 → LaunchLib c off S → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st) (h2 : PoolUninit ms.dmem → SetupStops Stop e.rt (e.σ0.tls 0) off)
+    (hP : ∀ c, c.rt = e.rt → c.K = e.K → c.plan = e.plan → c.x0 = e.x0 → LaunchLib c off S → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st) (h2 : PoolUninit ms.dmem → ProverX64V3Clmul.DispKit.PoolEnds Stop e.rt (e.σ0.tls 0) off)
     (L : CallLib e (e.σ0.tls 0) cell off Sd) (F : LaunchLib e off S) (hp : Placed SegmentsRun.code e.k) (hc : Contracts e.rt S0 (e.σ0.tls 0) cell off) (hS : S0 ≤ e.S)
     (hE : OnceEntry (fun s ↦ LoopBy s ∧ ShortBy s) cell off σs ms H e) (hTb : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q) (hk : TablesKept w e.σ0 e.m0.dmem H) :
     SegWayIn μ ws b Stop Stop' off e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧
@@ -426,7 +447,7 @@ theorem segRun_way_in {μ : ChainKind} {ws : Bool} {S0 : Nat} {σs : RtState} {m
 
 /-- `segRun_way_in` for some path (`Can`). -/
 theorem segRun_way {ws : Bool} {S0 : Nat} {σs : RtState} {ms : MachineData} {H : BitVec 64 → Prop} {w : DataMem} (hT : ∀ q, Stop q → Runs Host.exe b q → Stop' q) {J : MachineState → Prop} (hJ : StopsOk J)
-    (hP : ∀ c, c.rt = e.rt → c.K = e.K → c.plan = e.plan → c.x0 = e.x0 → LaunchLib c off S → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st) (h2 : PoolUninit ms.dmem → SetupStops Stop e.rt (e.σ0.tls 0) off)
+    (hP : ∀ c, c.rt = e.rt → c.K = e.K → c.plan = e.plan → c.x0 = e.x0 → LaunchLib c off S → PassStops J Stop c S) (h1 : ∀ st, J st → Stop st) (h2 : PoolUninit ms.dmem → ProverX64V3Clmul.DispKit.PoolEnds Stop e.rt (e.σ0.tls 0) off)
     (L : CallLib e (e.σ0.tls 0) cell off Sd) (F : LaunchLib e off S) (hp : Placed SegmentsRun.code e.k) (hc : Contracts e.rt S0 (e.σ0.tls 0) cell off) (hS : S0 ≤ e.S)
     (hE : OnceEntry (fun s ↦ LoopBy s ∧ ShortBy s) cell off σs ms H e) (hTb : ∀ q, TableMem e.tb0 q → HeldMem e.σ0 H q) (hk : TablesKept w e.σ0 e.m0.dmem H) :
     SegWayOf ws b Stop Stop' off e (fun r ↦ r.pc = retOf e.m0 ∧ rspOf r.data = rspOf e.m0 + 8#64 ∧

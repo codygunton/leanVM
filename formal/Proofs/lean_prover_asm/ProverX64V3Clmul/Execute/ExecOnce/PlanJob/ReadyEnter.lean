@@ -15,6 +15,7 @@ import ProverAsm.Heavy
 - `lock_of_setups`: from `POOL`'s test (259) to the lock (262);
 - **`plan_enter_ready`**: from 244 to the lock or to the inline path (371), with no stop;
 - `StartStops`, **`plan_enter_start`**: `plan_enter` where the setups' stops are asked only if the pool was not set up at the run's start.
+- `StartStopsAt`, **`plan_enter_start_at`**: the same, with `TOPOLOGY`'s stops asked only if it was not set in the memory `w` of the call.
 
 A process whose pool is not set up is not covered: the first dispatch calls the setups, and these have stops that are no allocation failure.
 -/
@@ -37,18 +38,34 @@ structure StartStops [Host] (Al Stp : MachineState → Prop) (rt : Runtime) (tb 
   alloc : ∀ st, Al st → Stp st
   setup : PoolUninit ms.dmem → SetupStops Stp rt tb off
 
+/-- **The stops of a run from the start `ms`, for a call of `execute_once` in the memory `w`**: `Al`, those of `POOL`'s setup if `ms` has no pool, and those of `TOPOLOGY`'s setup if also `w` has it not set. -/
+structure StartStopsAt [Host] (Al Stp : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) (ms : MachineData) (w : DataMem) : Prop where
+  alloc : ∀ st, Al st → Stp st
+  topo : PoolUninit ms.dmem → TopoCold w → TopoEnds Stp rt tb
+  pool : PoolUninit ms.dmem → PoolEnds Stp rt tb off
+
 end
 
 public section
 
 variable [Host] {rt : Runtime} {k : Nat} {c : Call} {nc : Nat} {hs : List (Nat × List RHint)} {ctrl : BitVec 64} {N : Nat} {tb cell : BitVec 64} {off : Nat}
-  {σs : RtState} {ms : MachineData} {r : RtState} {H : BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState} {Al Stp : MachineState → Prop}
+  {σs : RtState} {ms : MachineData} {r : RtState} {H : BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState} {Al Stp : MachineState → Prop} {w : DataMem}
 
 /-- With a pool at the start no setup's stop is asked. -/
 theorem StartStops.of_ready (h : ∀ st, Al st → Stp st) (hu : ¬ PoolUninit ms.dmem) : StartStops Al Stp rt tb off ms := ⟨h, fun hx ↦ absurd hx hu⟩
 
 /-- The stops of `plan_enter` are enough. -/
 theorem StartStops.of_setups (h : ∀ st, Al st → Stp st) (hs : SetupStops Stp rt tb off) : StartStops Al Stp rt tb off ms := ⟨h, fun _ ↦ hs⟩
+
+/-- **The stops of a run from `ms` are those for a call in each memory `w`.** -/
+theorem StartStops.atMem (h : StartStops Al Stp rt tb off ms) (w : DataMem) : StartStopsAt Al Stp rt tb off ms w :=
+  ⟨h.alloc, fun hu _ ↦ (h.setup hu).topoEnds, fun hu ↦ (h.setup hu).poolEnds⟩
+
+/-- There is a memory `w` for all calls: one that has `TOPOLOGY` not set, if any has. -/
+theorem StartStops.exists_at (h : StartStops Al Stp rt tb off ms) : ∃ w, StartStopsAt Al Stp rt tb off ms w ∧ ∀ d, TopoCold d → TopoCold w := by
+  by_cases hc : ∃ d, TopoCold d
+  · exact ⟨hc.choose, h.atMem _, fun _ _ ↦ hc.choose_spec⟩
+  · exact ⟨ms.dmem, h.atMem _, fun d hd ↦ absurd ⟨d, hd⟩ hc⟩
 
 /-- **A pool that was set up at the run's start is set up at each point of the run.** -/
 theorem setupsDone_of_start {d : DataMem} (h : (readyVocab tb cell off σs ms).Sh.At r d H) (hu : ¬ PoolUninit ms.dmem) : SetupsDone d := by
@@ -115,16 +132,25 @@ theorem plan_enter_ready (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc 
   · exact .done _ ⟨r, H, st.data, T, .refl h hlt ht, .inl ⟨h1.pc, .of_u (X := eoX tb off T) he hS rfl (it_offstk h) h1.rsp h1.df h1.keep h1.regs⟩⟩
   · exact (lock_of_setups hp he hS h hlt ht (hpu h1.T2) h1).mono fun s2 ⟨r2, H2, d2, E, hy⟩ ↦ ⟨r2, H2, d2, T, E, .inr hy⟩
 
-/-- **`plan_enter`, the setups' stops asked only if the pool was not set up at the run's start `ms`.** -/
-theorem plan_enter_start (hset : StartStops Al Stp rt tb off ms) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
+/-- **`plan_enter`, where `TOPOLOGY`'s stops are asked only if it was not set in the memory `w`** (`StartStopsAt`; `hw`: a `TOPOLOGY` that is not set now was not set there). -/
+theorem plan_enter_start_at (hset : StartStopsAt Al Stp rt tb off ms w) (hw : TopoCold st.data.dmem → TopoCold w) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St Sp : Nat} (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb)
     (hpool : PoolInitSpec rt Sp tb off) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
       ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
         ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st := by
   by_cases hu : PoolUninit ms.dmem
-  · exact plan_enter (hset.setup hu) hp he he2 hvn hdk hSt hSp htopo hpool hA h
+  · exact plan_enter_from (fun ht ↦ hset.topo hu (hw ht)) (hset.pool hu) hp he he2 hvn hdk hSt hSp htopo hpool hA h
   · exact (plan_enter_ready hp he he2 (by omega) hA h (setupsDone_of_start h.sh hu)).mono fun _ ↦ .inr
+
+/-- **`plan_enter`, the setups' stops asked only if the pool was not set up at the run's start `ms`.** -/
+theorem plan_enter_start (hset : StartStops Al Stp rt tb off ms) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
+    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St Sp : Nat} (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb)
+    (hpool : PoolInitSpec rt Sp tb off) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
+      ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
+        ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st :=
+  plan_enter_start_at (hset.atMem _) id hp he he2 hvn hdk hSt hSp htopo hpool hA h
 
 end
 

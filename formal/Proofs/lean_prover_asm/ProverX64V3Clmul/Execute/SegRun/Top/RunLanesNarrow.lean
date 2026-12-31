@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.RunLanes
 public import ProverX64V3Clmul.Execute.SegRun.Top.RunFits
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.ClaimNarrow
 import ProverX64V3Clmul.Execute.WalkMem.HolesOfLib
+import ProverX64V3Clmul.Runtime.SetupsFrom
 import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
 import ProverAsm.Heavy
 
@@ -46,7 +47,7 @@ variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Sr off Sd Sc : N
 
 /-- **`onceRuns_lanes` with each stop at a failed allocation**, for the kits with few shared reads. `hroom`: each segment's walk has room for its lists; `hp`, `hR`: the placed code and the C library for the merge's calls that make an error's text. -/
 theorem onceRuns_lanes_narrow {tb : BitVec 64} {plan : ProverAsm.Model.Execute.Plan} {x0 : WalkState GPow} (hroom : ∀ (s : WalkState GPow) (p : Prediction Arg) (bs : List Nat) (i : Nat), WalkRoom plan (segInit s p bs i))
-    (hp' : Merge.MergePlaced) (hR : LibSpecs rt rt.budget) (hst : ∀ st, AllocAbort st → Stp st) (h2 : SetupStops Stp rt tb off) (hS : Sr ≤ S)
+    (hp' : Merge.MergePlaced) (hR : LibSpecs rt rt.budget) (hst : ∀ st, AllocAbort st → Stp st) (h2 : PoolUninit ms.dmem → SetupStops Stp rt tb off) (hS : Sr ≤ S)
     (hcell : cell = tb + addrOf workerIdDtpoffLabel) (hc : Contracts rt Sr tb cell off) (hlib : OnceLibsAt FewKit rt S cell off Sd Sc σs ms KE) (hW : ∀ K, WalkMemSpecLanesIf (¬ SegWalk.NoLong K.reads) K rt S) :
     OnceRunsAnd LanesOnErr FewKit (fun p s ↦ p = plan ∧ s = x0) (fun s ↦ LoopBy s ∧ ShortBy s) Stp rt S cell off σs ms KE := by
   intro R H e a0 a1 a2 a3 a4 a5 hp hF hE
@@ -60,9 +61,9 @@ theorem onceRuns_lanes_narrow {tb : BitVec 64} {plan : ProverAsm.Model.Execute.P
     exact Prep.claimRuns_narrow hps h.2.2.code h.2.2.claimRoom h.2.2.table hk.1 hk.2 (hr.from.plan.trans hF.1 ▸ hroom)
   have joins : Joins (OnceFam cell off Sd Sc σs ms H e) (fun s ↦ LoopBy s ∧ ShortBy s) Stp :=
     joins_of_at Prep.allocAbort_ok (fun _ h ↦ h) claims hG (fun h ↦ h.2.2) (fun s (h : LoopBy s ∧ ShortBy s) ↦ h.1) (fun h K ↦
-      ⟨h.1.elim fun _ hr ↦ ⟨_, hr.setup hE.pre.rt.2.2.1 (fun b hb ↦ (hE.pre.live b hb).1) hE.writes K⟩, h.2.1.cold K, h.2.2.cold K⟩) (fun st h ↦ hst st h) fun h ↦ by
+      ⟨h.1.elim fun _ hr ↦ ⟨_, hr.setup hE.pre.rt.2.2.1 (fun b hb ↦ (hE.pre.live b hb).1) hE.writes K⟩, h.2.1.cold K, h.2.2.cold K⟩) (fun st h ↦ hst st h) fun h hw ↦ by
         rw [hrt h, ht]
-        exact fun _ ↦ h2
+        exact (h2 (h.1.elim fun _ hr ↦ hr.pool_cold hw)).poolEnds
   have hk : ∀ {c}, OnceFam cell off Sd Sc σs ms H e c → FewKit c.K := fun h ↦ h.1.elim fun _ hr ↦ hr.from.kit ▸ a0
   have bare : ∀ {c}, OnceFam cell off Sd Sc σs ms H e c → Merge.BareMerge c := fun {c} h ↦ by
     have h1 := h.2.2.claimRoom

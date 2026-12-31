@@ -114,7 +114,7 @@ theorem segRun_pass {S0 n : Nat} (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2
     refine (pass_ready hc.2.1.join hc.2.1.walk hs.1.sizes hw hp h).bind fun st1 h1' ↦ ?_
     rcases h1' with h1' | ⟨es, bl, own, σ, tb, hR, hP⟩
     · exact .done _ (.inl (h1 _ (.inl h1'.1)))
-    refine (cuts_of_ready h1 (fun _ ↦ hc.1.rt ▸ h2) hc.2.1 hc.2.2 hs.1 ⟨_, _, _, _, es, bl, own, σ, tb, hR, hP⟩).mono fun st2 h ↦ ?_
+    refine (cuts_of_ready h1 (fun _ ↦ hc.1.rt ▸ h2.poolEnds) hc.2.1 hc.2.2 hs.1 ⟨_, _, _, _, es, bl, own, σ, tb, hR, hP⟩).mono fun st2 h ↦ ?_
     rcases h with h | ⟨t', yp', p', n', h⟩
     · exact .inl (h1 _ (.inl h.1))
     · obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, hLa, -⟩ := id h.1

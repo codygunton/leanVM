@@ -113,6 +113,49 @@ theorem call_image (hs : PublishStart rt tb off S0 x program bl0 ρ σ0 H0 m0) {
     refine (h.run.1.offHeap (hs.not_src ⟨r, ?_, hx⟩)).2.2
     exact (List.mem_append.mp hr).elim (fun hr ↦ List.mem_append_left _ (List.mem_append_right _ hr)) (List.mem_append_right _)
 
+/-- **`once_in_tight` for each `tp`**, with the setups' ends that such a call can meet (`SetupsFrom`). For `tp = true` it is the contract for calls with `TOPOLOGY` set, a
+premise on the state at the entry; then each return has it set too, and no stop inside its setup is asked. -/
+theorem once_in_tight_from {tp : Bool} {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow}
+    (hpl : Placed code k) (hs : PublishStart rt tb off S0 x program bl0 ρ σ0 H0 m0)
+    (hl : OnceImage (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
+    (hset : ProverX64V3Clmul.DispKit.SetupsFrom tp m0.dmem Stp Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs)
+    (roomT : St + 8 ≤ S + segRunFrame) (roomP : Sp + 8 ≤ S + segRunFrame) (topo : TopologyInitSpec rt St tb) (pool : PoolInitSpec rt Sp tb off)
+    (roomD : Sd + drainFrame ≤ S + segRunFrame) (roomC : rt.budget + 656 ≤ Sd) (drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
+    (lone : LoneLib rt tb) (hbc : BcmpSpec rt.budget) (hcode : OnceCode) (hroom : rt.budget + onceCallRoom ≤ S + segRunFrame)
+    (henv : EnvLookupSite rt (S + segRunFrame) off) (hkey : KeyConst (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0)
+    (hdk : DfKept) (hkr : Placed DropGlue.RowSet.rsCode kr) (hkm : Placed ExecuteMemMem.code km)
+    (hseg : SegRunAtTight Stp rt tb off S0 S x program σ0 H0 m0)
+    (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+      (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
+    ExecuteOnceSharedIn Stp ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt
+      (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
+  intro σ H p bl seg m ht0
+  have h := ht0.base
+  obtain ⟨hprog, rfl⟩ := ProverAsm.Model.End.programAt_only.1 h.prog
+  have h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x p bl
+      seg m := { h with prog := hprog, inputs := h.inputs }
+  have ht : ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x p bl
+      seg m := { h with shared := ht0.shared }
+  obtain ⟨hI, hX⟩ := call_image hs hl h
+  -- a live block has no byte of the call's stack and of the lanes' `Vec`
+  have live : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m (S + segRunFrame + frameSize) q ∨ InRange (reg m .r9) 24 q) := fun b hb q hq hx ↦
+    h.notSrc q hx (h.run.1.live b hb q hq)
+  have hlive := stackOff_of_bytes h.rt fun q hq b hb hx ↦ live b hb q hx (.inl hq)
+  have hvec : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .r9) 24 := fun b hb ↦ by
+    obtain ⟨-, hn, -, -, hb0, -⟩ := h.rt.2.2.1.2.2 b hb
+    exact Fragment.apart_of_disjoint hb0 (by decide) hn (h.objs (reg m .r9, 24) (by simp [onceWr])).2.1 fun q hq hs ↦ live b hb q hq (.inr hs)
+  obtain ⟨s1, s2, s3, s4, s5⟩ := hl.site _ _ _ _ _ _ _ _ _ _ (h.preVocab hX) hI
+  -- the setups' contracts at stacks of at least the library's
+  have hT : rt.budget ≤ max rt.budget St ∧ max rt.budget St + 8 ≤ S + segRunFrame := by unfold onceCallRoom at hroom; omega
+  have hP : rt.budget ≤ max rt.budget Sp ∧ max rt.budget Sp + 8 ≤ S + segRunFrame := by unfold onceCallRoom at hroom; omega
+  have hw : Eventually (step1 Host.exe) _ ⟨m, Host.addrOf k⟩ := once_known_from (Block := Block) hpl ht hsp hv hser hl.once hl.loop hl.seg hl.labs shimRepr_laws hlive hvec (fun st h ↦ hcs st (hca st h)) hset hcs hst
+    ⟨s1, s2, s3, s4, s5, hT, hP, topo.up (Nat.le_max_right _ _), pool.up (Nat.le_max_right _ _), roomD, by omega, drain, lone, once_claim hcode roomC hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
+    (once_lib hcode lone hbc hdk hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed hkey) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩))) (lone.free.up (by omega)) lone.free (by unfold onceCallRoom at hroom; omega) hkr hkm
+    (fun R r H' plan prog T s bl' t d ⟨a, ⟨e0, e, hw, b, b2⟩, c⟩ ↦ hseg R r H' plan prog T s bl' t d ⟨a, ⟨⟨e0, e, hw, σ, H, bl, seg, m, h, b⟩, b2⟩, c⟩) hwalk
+  rw [show Kraken.label! executeOnceLabel = Host.addrOf k from hpl.label (j := 0) rfl]
+  exact hw
+
 /-- **`once_in` where the contract of `segments::run` is only for calls with few shared reads** (`SegRunAtTight`): `execute_once` makes no other. -/
 theorem once_in_tight {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow}
     (hpl : Placed code k) (hs : PublishStart rt tb off S0 x program bl0 ρ σ0 H0 m0)
@@ -128,29 +171,8 @@ theorem once_in_tight {k St Sp Sd kr km : Nat} {Stp Cs : MachineState → Prop} 
     (hwalk : ∀ R, WalkMemIn Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt
-      (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 := by
-  intro σ H p bl seg m h
-  obtain ⟨hprog, rfl⟩ := ProverAsm.Model.End.programAt_only.1 h.prog
-  have h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x p bl
-      seg m := { h with prog := hprog, inputs := h.inputs }
-  obtain ⟨hI, hX⟩ := call_image hs hl h
-  -- a live block has no byte of the call's stack and of the lanes' `Vec`
-  have live : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ (scratchRet m (S + segRunFrame + frameSize) q ∨ InRange (reg m .r9) 24 q) := fun b hb q hq hx ↦
-    h.notSrc q hx (h.run.1.live b hb q hq)
-  have hlive := stackOff_of_bytes h.rt fun q hq b hb hx ↦ live b hb q hx (.inl hq)
-  have hvec : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .r9) 24 := fun b hb ↦ by
-    obtain ⟨-, hn, -, -, hb0, -⟩ := h.rt.2.2.1.2.2 b hb
-    exact Fragment.apart_of_disjoint hb0 (by decide) hn (h.objs (reg m .r9, 24) (by simp [onceWr])).2.1 fun q hq hs ↦ live b hb q hq (.inr hs)
-  obtain ⟨s1, s2, s3, s4, s5⟩ := hl.site _ _ _ _ _ _ _ _ _ _ (h.preVocab hX) hI
-  -- the setups' contracts at stacks of at least the library's
-  have hT : rt.budget ≤ max rt.budget St ∧ max rt.budget St + 8 ≤ S + segRunFrame := by unfold onceCallRoom at hroom; omega
-  have hP : rt.budget ≤ max rt.budget Sp ∧ max rt.budget Sp + 8 ≤ S + segRunFrame := by unfold onceCallRoom at hroom; omega
-  have hw : Eventually (step1 Host.exe) _ ⟨m, Host.addrOf k⟩ := once_known_uninit (Block := Block) hpl h hsp hv hser hl.once hl.loop hl.seg hl.labs shimRepr_laws hlive hvec (fun st h ↦ hcs st (hca st h)) hset hcs hst
-    ⟨s1, s2, s3, s4, s5, hT, hP, topo.up (Nat.le_max_right _ _), pool.up (Nat.le_max_right _ _), roomD, by omega, drain, lone, once_claim hcode roomC hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (lone.tls.up (by omega))
-    (once_lib hcode lone hbc hdk hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed hkey) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩))) (lone.free.up (by omega)) lone.free (by unfold onceCallRoom at hroom; omega) hkr hkm
-    (fun R r H' plan prog T s bl' t d ⟨a, ⟨e0, e, hw, b, b2⟩, c⟩ ↦ hseg R r H' plan prog T s bl' t d ⟨a, ⟨⟨e0, e, hw, σ, H, bl, seg, m, h, b⟩, b2⟩, c⟩) hwalk
-  rw [show Kraken.label! executeOnceLabel = Host.addrOf k from hpl.label (j := 0) rfl]
-  exact hw
+      (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 :=
+  once_in_tight_from (tp := false) hpl hs hl hsp hv hser (.of_stops hset) hcs hca hst roomT roomP topo pool roomD roomC drain lone hbc hcode hroom henv hkey hdk hkr hkm hseg hwalk
 
 /-- **`execute_once` meets its contract in the published run's call of `cpu::prove`** from `m0`, for the run of the serial observation (`hser`), with
 unwritten reads or without them, in the pages of that run or one more (`pagedReprExact`). `hs`: the start of the call; `hl`: the image that the executor reads; `hseg`, `hwalk`: the contracts of the two interpreters; `henv`: the lookup of the profile's
@@ -179,6 +201,7 @@ end
 
 #guard_axioms call_image
 #guard_axioms SegRunAtOnce.tight
+#guard_axioms once_in_tight_from
 #guard_axioms once_in_tight
 #guard_axioms once_in
 

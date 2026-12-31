@@ -51,7 +51,7 @@ theorem once_in_fault_tight {L : Prop} {k St Sp Sd kr km : Nat} {Stp Cs : Machin
     (hpl : Placed code k) (hs : PublishStart rt tb off S0 x program bl0 ρ σ0 H0 m0)
     (hl : OnceImage (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : RunFails x program e)
-    (hset : ProverX64V3Clmul.DispKit.SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs)
+    (hset : PoolUninit m0.dmem → ProverX64V3Clmul.DispKit.SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs)
     (roomT : rt.budget ≤ St ∧ St + 8 ≤ S + segRunFrame) (roomP : rt.budget ≤ Sp ∧ Sp + 8 ≤ S + segRunFrame) (topo : TopologyInitSpec rt St tb) (pool : PoolInitSpec rt Sp tb off)
     (roomD : Sd + drainFrame ≤ S + segRunFrame) (roomC : rt.budget + 656 ≤ Sd) (drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off)
     (lone : LoneLib rt tb) (hbc : BcmpSpec rt.budget) (hcode : OnceCode) (hroom : rt.budget + onceCallRoom ≤ S + segRunFrame)
@@ -76,7 +76,7 @@ theorem once_in_fault_tight {L : Prop} {k St Sp Sd kr km : Nat} {Stp Cs : Machin
     obtain ⟨-, hn, -, -, hb0, -⟩ := h.rt.2.2.1.2.2 b hb
     exact Fragment.apart_of_disjoint hb0 (by decide) hn (h.objs (reg m .r9, 24) (by simp [onceWr])).2.1 fun q hq hs ↦ live b hb q hq (.inr hs)
   obtain ⟨s1, s2, s3, s4, s5⟩ := hl.site _ _ _ _ _ _ _ _ _ _ (h.preVocab hX) hI
-  have hw : Eventually (step1 Host.exe) _ ⟨m, Host.addrOf k⟩ := once_known_fault_tight (Block := Block) hpl h hsp hv hf hl.once hl.loop hl.seg hl.labs shimRepr_laws hlive hvec hset hcs hst
+  have hw : Eventually (step1 Host.exe) _ ⟨m, Host.addrOf k⟩ := once_known_fault_tight_uninit (Block := Block) hpl h hsp hv hf hl.once hl.loop hl.seg hl.labs shimRepr_laws hlive hvec (fun st h ↦ hcs st (hca st h)) hset hcs hst
     ⟨s1, s2, s3, s4, s5, roomT, roomP, topo, pool, roomD, by omega, drain, lone, once_claim hcode roomC hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (fun Sh ↦ once_errNew_short hcode lone hroom Sh fun st h ↦ hcs st (hca st h)) (lone.tls.up (by omega))
     (once_lib hcode lone hbc hdk hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once shimRepr_laws shimRepr_name).1 h2 hs.image hl.fixed hkey) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩))) (lone.free.up (by omega)) lone.free (by unfold onceCallRoom at hroom; omega) hdk hkr hkm
     (fun R r H' plan prog T s bl' t d ⟨a, ⟨e0, e, hw, b, b2⟩, c⟩ ↦ hseg R r H' plan prog T s bl' t d ⟨a, ⟨⟨e0, e, hw, σ, H, bl, seg, m, h, b⟩, b2⟩, c⟩) hwalk
@@ -102,7 +102,7 @@ theorem once_in_fault {L : Prop} {k St Sp Sd kr km : Nat} {Stp Cs : MachineState
     ∀ σ H p bl seg m, ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 (shimRepr.only (· = program)) rt (S + segRunFrame + frameSize) σ H x p bl seg m →
       Eventually (step1 Host.exe) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
         (¬ L ∧ LostAt k e m st)) ⟨m, Kraken.label! executeOnceLabel⟩ :=
-  once_in_fault_tight hpl hs hl hsp hv hf hset hcs hca hst roomT roomP topo pool roomD roomC drain lone hbc hcode hroom henv hkey hdk hkr hkm
+  once_in_fault_tight hpl hs hl hsp hv hf (fun _ ↦ hset) hcs hca hst roomT roomP topo pool roomD roomC drain lone hbc hcode hroom henv hkey hdk hkr hkm
     (fun R r H plan prog T s bl t m ⟨a, b1, c⟩ ↦ hseg R r H plan prog T s bl t m ⟨a, b1.1, c⟩) fun R ↦ (hwalk R).few
 
 end
@@ -118,7 +118,7 @@ theorem once_closed_seg_fault_tight {L : Prop} {Stp Cs : MachineState → Prop} 
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : RunFails x program e)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept) (henv : EnvLookupSite (rt.withBudget Sl) (S + segRunFrame) off)
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
-    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : SetupStops Stp (rt.withBudget Sl) tb off)
+    (hcs : ∀ st, Cs st → Stp st) (hca : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Cs st) (hst : StopsOk Cs) (hset : PoolUninit m0.dmem → SetupStops Stp (rt.withBudget Sl) tb off)
     (hseg : SegRunInAnd (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) (OnceCallsTight (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0)) :
     ∀ σ H p bl seg m, ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 (ProverAsm.Model.End.Repr.shimRepr.only (· = program))
         (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H x p bl seg m →
@@ -156,7 +156,7 @@ theorem once_closed_seg_fault {L : Prop} {Stp Cs : MachineState → Prop} {Block
         (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H x p bl seg m →
       Eventually (step1 Host.exe) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
         (¬ L ∧ LostAt k e m st)) ⟨m, Kraken.label! executeOnceLabel⟩ :=
-  once_closed_seg_fault_tight hpl hkm hcode h hs loaded hsp hv hf hRC hdk henv h1 h2 h3 hcs hca hst hset
+  once_closed_seg_fault_tight hpl hkm hcode h hs loaded hsp hv hf hRC hdk henv h1 h2 h3 hcs hca hst (fun _ ↦ hset)
     (fun R r H plan prog T s bl t m ⟨a, b1, c⟩ ↦ hseg R r H plan prog T s bl t m ⟨a, b1.1, c⟩)
 
 /-- **`execute_once` in the published run's call of `cpu::prove`**, for a run that fails with `e`, its stops in the run from `s0`. The premises are `once_tied_exact`'s, with `hf` for the run that halts. -/

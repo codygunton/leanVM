@@ -31,6 +31,18 @@ public section
 
 variable [Host] {rt : Runtime} {S : Nat}
 
+/-- **`segRun_closed_narrow` from the ends of `POOL`'s setup only** (`PoolEnds`). -/
+theorem segRun_closed_narrow_pool {Stp : MachineState → Prop} {tb : BitVec 64} {off S0 Sl Sw Sc ks : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+    {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} (hps : Placed SegmentsRun.code ks)
+    (h : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced)
+    (loaded : ExecLoaded (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 tb off)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
+    (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : DfKept)
+    (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hser : SerialRun x program m1 y es) (hf : eventsFit x.adv = true)
+    (hst : ∀ st, AllocAbort st → Stp st) (hset : PoolUninit m0.dmem → ProverX64V3Clmul.DispKit.PoolEnds Stp (rt.withBudget Sl) tb off) : SegRunAtTight Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 :=
+  segRun_closed_tight_pool hps h hx loaded hsp hv hRC hdk h1 h2 h3 (.narrow hst) (.narrow h.merge (.of_contracts hRC.withBudget) (SegRun.Top.runFits_start hv hsp hser hf) hst) hset
+
 /-- **`segRun_closed` with the failed allocations as the only stops of the segments**, for the calls with few shared reads. -/
 theorem segRun_closed_narrow {Stp : MachineState → Prop} {tb : BitVec 64} {off S0 Sl Sw Sc ks : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} (hps : Placed SegmentsRun.code ks)
@@ -41,7 +53,7 @@ theorem segRun_closed_narrow {Stp : MachineState → Prop} {tb : BitVec 64} {off
     (h1 : Sl + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hser : SerialRun x program m1 y es) (hf : eventsFit x.adv = true)
     (hst : ∀ st, AllocAbort st → Stp st) (hset : PoolUninit m0.dmem → SetupStops Stp (rt.withBudget Sl) tb off) : SegRunAtTight Stp (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0 :=
-  segRun_closed_tight hps h hx loaded hsp hv hRC hdk h1 h2 h3 (.narrow hst) (.narrow h.merge (.of_contracts hRC.withBudget) (SegRun.Top.runFits_start hv hsp hser hf) hst) hset
+  segRun_closed_narrow_pool hps h hx loaded hsp hv hRC hdk h1 h2 h3 hser hf hst (fun hu ↦ (hset hu).poolEnds)
 
 /-- **`once_tied` with no stop inside `segments::run`.** -/
 theorem once_tied_narrow {Block : Type} {tb : BitVec 64} {off S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}

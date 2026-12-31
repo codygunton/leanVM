@@ -86,7 +86,7 @@ theorem OnceLibs.fixed (h : OnceLibs rt S cell off Sd Sc σs ms KE) : OnceLibsAt
 
 /-- **`onceRuns_of_libs_at` for the calls whose kit satisfies `A`**, for the calls with the plan `plan` and the first state `x0` (`hT`). -/
 theorem onceRuns_of_libs_for {A : MemWalkKit → Prop} {tb : BitVec 64} {J : MachineState → Prop} {plan : ProverAsm.Model.Execute.Plan} {x0 : WalkState GPow} (hJ : ClaimStops J Stp) (hT : KitStops A J Stp rt off Sc plan x0)
-    (h2 : PoolUninit ms.dmem → SetupStops Stp rt tb off) (hS : Sr ≤ S)
+    (h2 : PoolUninit ms.dmem → ProverX64V3Clmul.DispKit.PoolEnds Stp rt tb off) (hS : Sr ≤ S)
     (hcell : cell = tb + addrOf workerIdDtpoffLabel) (hc : Contracts rt Sr tb cell off) (hlib : OnceLibsAt A rt S cell off Sd Sc σs ms KE) :
     OnceRunsFor A (fun p s ↦ p = plan ∧ s = x0) (fun s ↦ LoopBy s ∧ ShortBy s) Stp rt S cell off σs ms KE := by
   intro R H e a0 a1 a2 a3 a4 a5 hp hF hE
@@ -110,7 +110,7 @@ theorem onceRuns_of_libs_for {A : MemWalkKit → Prop} {tb : BitVec 64} {J : Mac
 
 /-- **`onceRuns_of_libs` for each stop set `J`** of the claims, for the calls with the plan `plan` and the first state `x0` (`hT`). -/
 theorem onceRuns_of_libs_at {tb : BitVec 64} {J : MachineState → Prop} {plan : ProverAsm.Model.Execute.Plan} {x0 : WalkState GPow} (hJ : ClaimStops J Stp) (hT : PlanStops J Stp rt off Sc plan x0)
-    (h2 : PoolUninit ms.dmem → SetupStops Stp rt tb off) (hS : Sr ≤ S)
+    (h2 : PoolUninit ms.dmem → ProverX64V3Clmul.DispKit.PoolEnds Stp rt tb off) (hS : Sr ≤ S)
     (hcell : cell = tb + addrOf workerIdDtpoffLabel) (hc : Contracts rt Sr tb cell off) (hlib : OnceLibs rt S cell off Sd Sc σs ms KE) :
     OnceRunsAt (fun p s ↦ p = plan ∧ s = x0) (fun s ↦ LoopBy s ∧ ShortBy s) Stp rt S cell off σs ms KE :=
   fun R H e a1 ↦ onceRuns_of_libs_for hJ hT.kit h2 hS hcell hc hlib.fixed R H e ⟨R, a1⟩ (by rw [a1]; rfl)
@@ -120,7 +120,7 @@ the dispatcher's thread pointer `tb` (`hcell`). -/
 theorem onceRuns_of_libs {tb : BitVec 64} (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : SetupStops Stp rt tb off) (hS : Sr ≤ S)
     (hcell : cell = tb + addrOf workerIdDtpoffLabel) (hc : Contracts rt Sr tb cell off) (hlib : OnceLibs rt S cell off Sd Sc σs ms KE) :
     OnceRuns (fun s ↦ LoopBy s ∧ ShortBy s) Stp rt S cell off σs ms KE :=
-  fun R H e a1 a2 a3 a4 a5 hp hE ↦ onceRuns_of_libs_at (.wide h1) (.wide h1) (fun _ ↦ h2) hS hcell hc hlib R H e a1 a2 a3 a4 a5 hp ⟨rfl, rfl⟩ hE
+  fun R H e a1 a2 a3 a4 a5 hp hE ↦ onceRuns_of_libs_at (.wide h1) (.wide h1) (fun _ ↦ h2.poolEnds) hS hcell hc hlib R H e a1 a2 a3 a4 a5 hp ⟨rfl, rfl⟩ hE
 
 /-- **`segRun_of_libs` for each stop set `J`** of the claims, at the program's plan and first state (`hT`). -/
 theorem segRun_of_libs_at {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {H0 : BitVec 64 → Prop} {J : MachineState → Prop}
@@ -129,7 +129,7 @@ theorem segRun_of_libs_at {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statement
     (hJ : ClaimStops J Stp)
     (hT : PlanStops J Stp rt off Sc (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1))
-    (h2 : PoolUninit ms.dmem → SetupStops Stp rt tb off) (hS : Sr ≤ S)
+    (h2 : PoolUninit ms.dmem → ProverX64V3Clmul.DispKit.PoolEnds Stp rt tb off) (hS : Sr ≤ S)
     (hc : Contracts rt Sr tb (tb + addrOf workerIdDtpoffLabel) off)
     (hlib : OnceLibs rt S (tb + addrOf workerIdDtpoffLabel) off Sd Sc σs ms KE) : SegRunAtOnce Stp rt tb off S0 S x program σs H0 ms :=
   segRun_atOnce_at hp hal hroom ⟨loopBy_seed, ShortBy.start hv hsp⟩ (onceRuns_of_libs_at hJ hT h2 hS rfl hc hlib)
@@ -141,7 +141,7 @@ theorem segRun_of_libs_tight {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statem
     (hJ : ClaimStops J Stp)
     (hT : KitStops FewKit J Stp rt off Sc (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1))
-    (h2 : PoolUninit ms.dmem → SetupStops Stp rt tb off) (hS : Sr ≤ S)
+    (h2 : PoolUninit ms.dmem → ProverX64V3Clmul.DispKit.PoolEnds Stp rt tb off) (hS : Sr ≤ S)
     (hc : Contracts rt Sr tb (tb + addrOf workerIdDtpoffLabel) off)
     (hlib : OnceLibsAt FewKit rt S (tb + addrOf workerIdDtpoffLabel) off Sd Sc σs ms KE) : SegRunAtTight Stp rt tb off S0 S x program σs H0 ms :=
   segRun_atTight hp hal hroom ⟨loopBy_seed, ShortBy.start hv hsp⟩ (onceRuns_of_libs_for hJ hT h2 hS rfl hc hlib)
@@ -154,7 +154,7 @@ theorem segRun_of_libs {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statement.In
     (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : SetupStops Stp rt tb off) (hS : Sr ≤ S)
     (hc : Contracts rt Sr tb (tb + addrOf workerIdDtpoffLabel) off)
     (hlib : OnceLibs rt S (tb + addrOf workerIdDtpoffLabel) off Sd Sc σs ms KE) : SegRunAtOnce Stp rt tb off S0 S x program σs H0 ms :=
-  segRun_of_libs_at hp hal hroom hv hsp (.wide h1) (.wide h1) (fun _ ↦ h2) hS hc hlib
+  segRun_of_libs_at hp hal hroom hv hsp (.wide h1) (.wide h1) (fun _ ↦ h2.poolEnds) hS hc hlib
 
 end
 
