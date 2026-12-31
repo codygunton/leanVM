@@ -37,7 +37,7 @@ open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.Back ProverAsm.Layout
     ProverAsm.Layout.X64.Build.S3
 open ProverAsm.Layout.X64.Tables ProverAsm.Layout.TableFill
 open ProverAsm.Runtime.X64.DispSite (PoolUpAt)
-open ProverX64V3Clmul.DispKit (SetupStop Runs RunsBy StopsIn EndsIn PoolInitIn callOrStop_tied eventually_runsBy)
+open ProverX64V3Clmul.DispKit (PoolStopFrom SetupStop Runs RunsBy StopsIn EndsIn PoolInitIn callOrStop_tied eventually_runsBy)
 open ProverX64V3Clmul.Runtime
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 
@@ -51,9 +51,9 @@ def PoolStopInOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (Si : Nat) (
   ∃ σ T, EndsIn Ep (Kraken.label! poolInitLabel) (PoolInitPre rt Si σ T tb off)
     (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt Si off σ T m m' σ' p wp) ∧ m'.df = false) s e
 
-/-- **`PoolStopInOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`PoolStopInOf` with the named ends of the trusted contract**, for the entry at which the run from `s` called the setup (`PoolStopFrom`). -/
 abbrev PoolStopIn [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
-  PoolStopInOf AtStop rt Si tb off s e
+  PoolStopInOf (PoolStopFrom tb off s) rt Si tb off s e
 
 /-- **The ends of the build's run from `s` with no pool that are no result**: a failed allocation, or a stop inside the
 pool's setup that this
@@ -61,18 +61,18 @@ run calls. -/
 def ColdEndStopOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
   FailStop e ∨ PoolStopInOf Ep rt Si tb off s e
 
-/-- **`ColdEndStopOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`ColdEndStopOf` with the named ends of the trusted contract.** -/
 abbrev ColdEndStop [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
-  ColdEndStopOf AtStop rt Si tb off s e
+  ColdEndStopOf (PoolStopFrom tb off s) rt Si tb off s e
 
 /-- The same, or a state that no run from `s` reaches. The walk is for these stops; no walk carries `s`
 (`setupStops_tied`). -/
 def ColdTiedOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
   ColdEndStopOf Ep rt Si tb off s e ∨ ¬ Runs Host.exe s e
 
-/-- **`ColdTiedOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`ColdTiedOf` where the setups' stops are what the trusted contracts allow**: for `POOL`'s one of its named ends (`PoolStopFrom`). -/
 abbrev ColdTied [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
-  ColdTiedOf AtStop rt Si tb off s e
+  ColdTiedOf (PoolStopFrom tb off s) rt Si tb off s e
 
 /-- **The data of the build's run from `m` with no pool**, `n` threads detected, with the hole owned; its setup of `POOL` ends in `Ep`. -/
 def coldCxOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S Si off n cd : Nat) (σ : RtState) (tb pool wp : BitVec 64) (line : BitVec 64 × Nat)
@@ -96,11 +96,11 @@ def coldCxOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S Si off n cd :
   m0 := m
   Stp := ColdTiedOf Ep (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩
 
-/-- **`coldCxOf` where that setup's stops are any stop entry**, as the trusted contract allows. -/
+/-- **`coldCxOf` where that setup ends at one of its named ends**, as the trusted contract says. -/
 abbrev coldCx [Host] (rt : Runtime) (S Si off n cd : Nat) (σ : RtState) (tb pool wp : BitVec 64) (line : BitVec 64 × Nat)
     (prog : LeanIsaProgram)
     {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (a : BuildArgs) (m : MachineData) : Cx :=
-  coldCxOf AtStop rt S Si off n cd σ tb pool wp line prog img steps a m
+  coldCxOf (PoolStopFrom tb off ⟨m, Host.addrOf (cd + 118)⟩) rt S Si off n cd σ tb pool wp line prog img steps a m
 
 /-- **The library, the pool's setup and its drain**, with the stacks: the library `Sr`, a claim `Sd` with `S2` for its
 calls, the setup `Si`,
@@ -150,7 +150,7 @@ structure ColdLibsDf [Host] (rt : Runtime) (S Sr Sd S2 Sm Si : Nat) (tb : BitVec
   drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off
   lone : LoneLib rt tb
   /-- `POOL`'s setup returns with the direction flag clear. -/
-  df : ProverX64V3Clmul.DispKit.PoolInitIn AtStop rt Si tb off
+  df : ProverX64V3Clmul.DispKit.PoolInitEnds rt Si tb off
   pool : PoolInitSpec rt Si tb off
   si8 : 8 ≤ Si
   si : Si + 8 ≤ S
@@ -209,8 +209,9 @@ stop. -/
 theorem PoolStopIn.run {s e : MachineState} (h : PoolStopIn rt Si tb off s e) : SetupStop e ∧ ∃ m' : MachineData,
     ProverX64V3Clmul.DispKit.RunTo Host.exe s ⟨m', Kraken.label! poolInitLabel⟩ ∧
       ProverX64V3Clmul.DispKit.RunTo Host.exe ⟨m', Kraken.label! poolInitLabel⟩ e := by
-  obtain ⟨_, _, h1, m', -, r1, r2⟩ := h
-  exact ⟨⟨h1, poolInitLabel, by simp, m', r2.runTo⟩, m', r1.runTo, r2.runTo⟩
+  obtain ⟨_, _, h1, m1, -, r1, r2⟩ := h
+  obtain ⟨_, _, _, _, m', -, r1', r2', he⟩ := h1.resolve_right fun hn ↦ hn (r1.trans (r2.mono fun _ h ↦ h.elim))
+  exact ⟨.inr ⟨m', r2'.runTo, he⟩, m', r1'.runTo, r2'.runTo⟩
 
 /-- **The setup for each end in `Ep` that a run from `s` reaches**, with the hole owned. -/
 theorem poolUp_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb off) (d0 : DataMem) (s : MachineState) :
@@ -317,7 +318,7 @@ theorem coldCx_env (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 p
     (coldCx rt S Si off n cd σ tb pool wp line prog img steps a m).Env
         (max Sr ProverAsm.Statement.Keccak.linearStack + 1400)
       Sd S2 Sm kt kj kR kL kn kc km :=
-  coldCx_env_ends (fun _ ↦ C.df.hole _) F hL hspan hl hreads hi hc hn C hcode hfc hcs
+  coldCx_env_ends (fun _ ↦ (C.df.hole _).from) F hL hspan hl hreads hi hc hn C hcode hfc hcs
 
 /-- **The contracts before 1038**, for the prover's build. -/
 theorem coldCx_head {Ep : MachineState → Prop} (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hd : σ.tls 0 = tb)
@@ -379,7 +380,7 @@ theorem coldCx_fills_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3C
 /-- **The contracts of the table fills**, with a pool and with none, for the prover's build. -/
 theorem coldCx_fills (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCode) :
     (coldCx rt S Si off n cd σ tb pool wp line prog img steps a m).Fills (S - 8) (Sr + 512) :=
-  coldCx_fills_ends (fun _ ↦ C.df.hole _) C hfc
+  coldCx_fills_ends (fun _ ↦ (C.df.hole _).from) C hfc
 
 /-- **118 to 2656 with no pool at 118, for the prover's build and each count of threads**: the nested cuts of
 `Cx.Nest`, the stops those that
@@ -408,7 +409,7 @@ theorem coldCx_run (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 p
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn) :
     Eventually (step1 Host.exe) { coldCx rt S Si off n cd σ tb pool wp line prog img steps a m with
       Stp := ColdEndStop (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ }.Nest ⟨m, Host.addrOf (cd + 118)⟩ :=
-  coldCx_run_ends (fun _ ↦ C.df.hole _) F hL hspan hl hreads hi hc hn hd C hcode hpA hfc hcs
+  coldCx_run_ends (fun _ ↦ (C.df.hole _).from) F hL hspan hl hreads hi hc hn hd C hcode hpA hfc hcs
 
 end
 

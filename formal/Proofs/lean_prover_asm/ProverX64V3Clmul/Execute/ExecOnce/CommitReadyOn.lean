@@ -78,7 +78,7 @@ theorem CommitReadyOn.ready [CallShape] (h : CommitReadyOn Block b H tb off cd H
   exact ⟨P, C, mx, σ1, hold, a, m1, w.data, h1, h2, h3, h4, h5⟩
 
 /-- **`CommitPre` at 2658**, with `ood_sample`'s start and the image there, for the witness that the model builds from the arguments `a`; and `a` is what the build's start `m1` on the path has. -/
-theorem CommitReadyOn.commitPre_on [CallShape] (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f) (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
+theorem CommitReadyOn.commitPre_on [CallShape] (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
     f.pc = Host.addrOf (cd + 2658) ∧ ∃ (mx m1 : MachineData) (σ1 : RtState) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
         (v : ProverAsm.Model.Witness.Columns.StackWitness) (chunk : Nat),
       D ++ [⟨mx, Host.addrOf cd⟩] ++ [⟨m1, Host.addrOf (cd + 118)⟩] ++ [f] <+ L ∧
@@ -89,11 +89,11 @@ theorem CommitReadyOn.commitPre_on [CallShape] (h : CommitReadyOn Block b H tb o
   obtain ⟨_, _, mx, σ1, _, hold, a, m1, _, _, hp, -, -, -, F, -, -, -, -, σ, T, pool, wp, sc, v, h⟩ := h
   have h8 := Nat.le_add_left 8 (execStack b)
   obtain ⟨chunk, h0, hb⟩ := h.built
-  refine ⟨h.pc, mx, m1, σ1, hold, a, σ, T, pool, wp, sc, v, chunk, .trans ?_ hp, F, F.rows, h0, hb, h.commitPre F h8 hc hw, h.oodStart F h8, h.imageSource F h8⟩
+  refine ⟨h.pc, mx, m1, σ1, hold, a, σ, T, pool, wp, sc, v, chunk, .trans ?_ hp, F, F.rows, h0, hb, h.commitPre F h8 hw, h.oodStart F h8, h.imageSource F h8⟩
   exact ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).append_right _
 
 /-- **`commitPre_on` for the C entry's program** (`shimRepr`). -/
-theorem CommitReadyOn.commitPre (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f) (hc : CommitLink) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
+theorem CommitReadyOn.commitPre (h : CommitReadyOn Block b H tb off cd Hm x Rp program y es bl0 σ0 m0 D L f) (hw : NoWrap (addrOf claimOnceVtableLabel) (vtableCallMut + 8)) :
     f.pc = Host.addrOf (cd + 2658) ∧ ∃ (mx m1 : MachineData) (σ1 : RtState) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
         (v : ProverAsm.Model.Witness.Columns.StackWitness) (chunk : Nat),
       D ++ [⟨mx, Host.addrOf cd⟩] ++ [⟨m1, Host.addrOf (cd + 118)⟩] ++ [f] <+ L ∧
@@ -101,7 +101,7 @@ theorem CommitReadyOn.commitPre (h : CommitReadyOn Block b H tb off cd Hm x Rp p
       0 < chunk ∧ ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some v ∧
       CommitPre b.rt (execStack b + 8) σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc startLoc v.q.toList f.data ∧
       OodStart (execStack b + 8) σ T pool wp (tb + addrOf workerIdDtpoffLabel) sc v.q.toList f.data ∧ ImageSource (execStack b + 8) σ T (tb + addrOf workerIdDtpoffLabel) sc f.data :=
-  CommitReadyOn.commitPre_on h hc hw
+  CommitReadyOn.commitPre_on h hw
 
 /-! ## The passes, with the states before them kept -/
 

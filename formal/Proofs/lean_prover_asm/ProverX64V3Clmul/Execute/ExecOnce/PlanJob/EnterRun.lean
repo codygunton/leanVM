@@ -255,7 +255,7 @@ theorem enter_det (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
 
 /-- **`enter_pool` with the address of the pool**: the pool at the lock is in `W`, if so is the one at the head, if there is one, and a new one. -/
 theorem enter_pool_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop} (hset : PoolEndsOf W Stp rt tb off) (hp : Placed code k) (he : Entry c)
-    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {Sp : Nat} (hdk : PoolInitIn ProverAsm.Runtime.AtStop rt Sp tb off) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S)
+    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {Sp : Nat} (hdk : ProverX64V3Clmul.DispKit.PoolInitEnds rt Sp tb off) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S)
     (hpool : PoolInitSpec rt Sp tb off) {d : MachineData} (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H d.dmem) {T n : Nat} (hlt : T < 2 ^ 64)
     (ht : TopologyAt T d.dmem) (hP : AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 n d st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧ (PoolOf W d.dmem → PoolOf W d1.dmem) ∧
@@ -405,7 +405,7 @@ theorem enter_pool_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop} (hs
 
 /-- **From `POOL`'s test to the lock**, through `POOL`'s setup if there is no pool. -/
 theorem enter_pool {Stp : MachineState → Prop} (hset : PoolEnds Stp rt tb off) (hp : Placed code k) (he : Entry c)
-    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {Sp : Nat} (hdk : PoolInitIn ProverAsm.Runtime.AtStop rt Sp tb off) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S)
+    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {Sp : Nat} (hdk : ProverX64V3Clmul.DispKit.PoolInitEnds rt Sp tb off) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S)
     (hpool : PoolInitSpec rt Sp tb off) {d : MachineData} (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H d.dmem) {T n : Nat} (hlt : T < 2 ^ 64)
     (ht : TopologyAt T d.dmem) (hP : AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 n d st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧

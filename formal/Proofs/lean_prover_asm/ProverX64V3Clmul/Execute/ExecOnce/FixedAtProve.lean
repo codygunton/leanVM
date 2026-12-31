@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Execute.ExecOnce.StopFrom
 public import ProverX64V3Clmul.Execute.ExecOnce.PoolActual
 public import ProverX64V3Clmul.Shim.PoolEntry.FrozenAtProver
 import ProverX64V3Clmul.Execute.ExecOnce.EntryTrace
@@ -15,7 +16,7 @@ import ProverAsm.Heavy
 
 The premises are those of `p05_prove`. They have the functions of the pinned prover (`ListPlaced`, `MorePlaced`) and the library with the prover's stacks (`ProveLibraryDf`).
 
-In the clause with no pool the setup of `POOL` can stop at any stop entry. With `SetupConditions` for the runs from `r 0` it stops only at an end with a name (`NoPoolMet.run`; `ClausesAt` has the run from `r 0`).
+In the clause with no pool the setup of `POOL`, if it does not return, is at one of these six ends (`PoolStops`): a failed allocation; no thread made; a failed assertion of std on a thread's attributes; no thread id left; a new thread that could not make or set its thread-local key; or too many threads for the array of the workers. With `SetupConditions` for the runs from `r 0` it stops only at an end with a name (`NoPoolMet.run`; `ClausesAt` has the run from `r 0`).
 
 **Not said**: that `r` reaches the build's start. It can end before, as `p05_prove` says.
 -/
@@ -69,7 +70,7 @@ theorem p05_fixed_at_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Pr
     -- The replay of an execution.
     (hrep : ∀ ex, x.execution = .ok ex → ∃ Rp : ReplayFacts x.prog x.input ex, ReplayParts x.prog x.input x.adv ex Rp.steps) :
     (∀ S', Frozen.P05.P05Fixed b.rt S' Sw tb cell off) ∧
-      (PublicationEnds r Block PagesOf AtStop AtStop (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t
+      (PublicationEnds r Block PagesOf AtStop (PoolStops b tb off) (LayoutStop r b.rt (execStack b) ke) kp ke b tb off R M t
           (fun z σ pi hold a M' ↦ PoolBuildAt r b ke tb off x z σ pi hold a M' ∧ ClausesAt r b.rt Sw (execStack b + 8) ke tb off z σ a) x ∨
         ∃ k, StartRefusedAt b V eno r k ∨ StartEndlessAt b eno r k ∨ StartBlockedAt b r k) := by
   obtain rfl := I.cellEq

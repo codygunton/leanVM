@@ -80,7 +80,7 @@ theorem AllocGo.perm : ∀ (k : Nat) (bs bs' : List (BitVec 64 × Nat)) (st : Ma
     | pause h => exact .pause fun d' hd ↦ go hp (h d' fun q hq ↦ hd q (hq.perm hp))
     | tls h pc idx nw k =>
       exact .tls h pc idx nw fun st' h1 h2 ↦ go hp (k st' (h1.perm hp) h2)
-    | cxa h pc k => exact .cxa h pc fun st' h1 ↦ go hp (k st' (h1.perm hp))
+    | cxa h pc dso k => exact .cxa h pc dso fun st' h1 ↦ go hp (k st' (h1.perm hp))
     | malloc h pc pos k =>
       refine .malloc h pc pos fun st' cs h1 h2 ↦ ?_
       rcases h2 with ⟨h2, rfl⟩ | ⟨h2, h3, rfl⟩

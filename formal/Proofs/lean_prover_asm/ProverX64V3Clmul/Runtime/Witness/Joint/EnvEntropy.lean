@@ -16,15 +16,15 @@ The premises of the corrected texts hold together on `Place.Stand.hostS` (`Joint
   (`dbgProfAbsentGetenv_of`, on each host that places it); `memcpy` meets its contract. So `EnvVarDbgProfSpec rt S` holds for each
   runtime and each `S ≥ S0 + 512`.
 - **C12.17 (entropy)** (`Deployment.C12.Target.entropyReturnFrame`): `hashmap_random_keys` and its five callees are placed
-  (`randomPlacedS`), and the witness's C library meets `HrkLibc` (`hrkLibc_of`, `RandomState.lean`) for the runtime `wrt B` with the retries `againE`.
-  So `EntropyReturnsOrFails (wrt B) S` holds for each `S ≥ 832 + B`.
+  (`randomPlacedS`), and the witness's C library meets `HrkCallsOn` in each execution (from `hrkLibc_of`, `RandomState.lean`), for the runtime `wrt B`.
+  So each execution that enters the function has one of the named ends, for each `S ≥ 832 + B`.
 
 **What it shows.** The premises do not contradict each other or the placed code. The witness's `getenv` and C library are
 stand-ins: that the process's environment has no `DBG_PROF`, and the real C library's contracts, stay assumptions.
 
-**Not built: a starting state.** Both conclusions are contracts, for each state of their precondition; no state is built here
+**Not built: a starting state.** Both conclusions are for each state of a precondition; no state is built here
 that meets one: for C12.16 a state with `EnvVarPre rt S σ` (the key `DBG_PROF` at RSI, `ENV_LOCK` free, the GOT slots), for
-C12.17 one with the precondition of `EntropyReturnsOrFails` (the 16-byte output, `OS_FUNCTIONS`' state, the runtime).
+C12.17 one with `LeafPre` and `PathMaskAt` (the 16-byte output, `OS_FUNCTIONS`' state, the runtime, the path's constant).
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
@@ -79,9 +79,12 @@ example (rt : Runtime) (S0 S : Nat) (hS : S0 + 512 ≤ S) : ∃ k k',
   obtain ⟨⟨-, -, hmc, -⟩, -⟩ := stand_contracts (Nat.le_refl S0) 0
   exact ⟨k, k', hk, hk', ha, hmc, Deployment.C12.Target.dbgProfLookup_holds rt S0 S k k' hk hk' ha hmc hS⟩
 
-/-- **C12.17 (entropy) on the joint host**: the six functions are placed and the witness's C library meets `HrkLibc` for the
-runtime `wrt B` (retries `againE`), so for each stack `832 + B ≤ S` a call of `hashmap_random_keys` returns or stops at a named failure. -/
-example (B S : Nat) (hS : 832 + B ≤ S) : EntropyReturnsOrFails (wrt B) S := by
+/-- **C12.17 (entropy) on the joint host**: the six functions are placed and the witness's C library meets `HrkCallsOn` in each execution, for the
+runtime `wrt B`. So for each stack `832 + B ≤ S` an execution that enters `hashmap_random_keys` has one of the named ends. -/
+example (B S : Nat) (hS : 832 + B ≤ S) (r : Nat → MachineState) (p : Nat) (σ : RtState) (m : MachineData) (ht : ProverX64V3Clmul.DispKit.Trace r)
+    (h0 : r p = ⟨m, Kraken.label! hashmapRandomKeysLabel⟩) (hm : LeafPre (wrt B) S σ m) (hc : PathMaskAt m.dmem) :
+    ∃ j, p ≤ j ∧ (ProverX64V3Clmul.DispKit.BackFrom m (r j) ∧ LeafPost (wrt B) S σ m (r j).data ∨
+      ∃ i, p ≤ i ∧ (EntropyAt r i seenE bumpW m j ∨ EntropyEndless r i bumpW m ∨ EntropyBlocked r i m j)) := by
   obtain ⟨_, he⟩ := entropyS
   obtain ⟨_, hsy⟩ := syscallS
   have hL := hrkLibc_of dfKeptS he (ownsBump_wrt B) B (syscall_spec (rt := wrt B) dfKeptS hsy B bumpW)
@@ -92,7 +95,7 @@ example (B S : Nat) (hS : 832 + B ≤ S) : EntropyReturnsOrFails (wrt B) S := by
   obtain ⟨_, h4⟩ := P.openC
   obtain ⟨_, h5⟩ := P.interrupted
   obtain ⟨_, h6⟩ := P.once
-  exact Deployment.C12.Target.entropyReturnFrame_holds _ S B bumpW seenE _ _ _ _ _ _ hS h1 h2 h3 h4 h5 h6 hL
+  exact Deployment.C12.Target.entropyReturnFrame_holds _ S B bumpW seenE _ _ _ _ _ _ hS h1 h2 h3 h4 h5 h6 r p σ m ht (hL.calls.on ht) h0 hm hc
 
 end
 

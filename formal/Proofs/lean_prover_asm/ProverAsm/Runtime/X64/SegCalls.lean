@@ -31,6 +31,7 @@ def QuietIn [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (Rd Wr : BitVec 64 �
       reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
       m'.df = false) m st' → post st') ∨
   (∃ S σ, rt.Takes S σ ∧ st.pc = Kraken.label! "__cxa_thread_atexit_impl" ∧ RtPre rt S σ m ∧ m.df = false ∧
+    reg m .rdx = addrOf dsoHandleWordLabel ∧
     (∀ q, scratchRet m S q → Rd q ∧ Wr q) ∧
     ∀ st', RetOf (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
       HoleKept m m') ∧ m'.df = false) m st' → post st')
@@ -57,9 +58,9 @@ theorem QuietIn.call (h : QuietIn rt tb Rd Wr st P) : RtCallIn rt tb Rd Wr st P 
 theorem AlignedIn.call (h : AlignedIn rt k n Rd Wr st P) : RtCallIn rt tb Rd Wr st P := .inr (.inr (.inl h.2.2))
 
 theorem QuietIn.mono (hP : ∀ st', P st' → P' st') (h : QuietIn rt tb Rd Wr st P) : QuietIn rt tb Rd Wr st P' := by
-  rcases h with ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, h5, h⟩
+  rcases h with ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, h⟩ | ⟨S, σ, h1, h2, h3, h4, hd, h5, h⟩
   · exact .inl ⟨S, σ, h1, h2, h3, h4, h5, h6, h7, h8, fun st' h' ↦ hP _ (h st' h')⟩
-  · exact .inr ⟨S, σ, h1, h2, h3, h4, h5, fun st' h' ↦ hP _ (h st' h')⟩
+  · exact .inr ⟨S, σ, h1, h2, h3, h4, hd, h5, fun st' h' ↦ hP _ (h st' h')⟩
 
 theorem AlignedIn.mono (hP : ∀ st', P st' → P' st') (h : AlignedIn rt k n Rd Wr st P) :
     AlignedIn rt k n Rd Wr st P' := by

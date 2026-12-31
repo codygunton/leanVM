@@ -7,7 +7,7 @@ import ProverAsm.Heavy
 /-!
 # The linked file's premises on a host
 
-`prove_execution`'s run to 3748 has three premises on the linked file alone: `CommitLink`, `BuildLink`, and that
+`prove_execution`'s run to 3748 has two premises on the linked file alone: `BuildLink`, and that
 `CLAIM_ONCE_VTABLE` does not wrap around. Here they hold on each host that puts the image's labels in windows of their
 own (`HostFacts`). `Witness/Place/Entry.lean` and `Witness/Place/Stand.lean` have such hosts, with the placed code.
 -/
@@ -19,20 +19,11 @@ open ProverAsm.Contract.Prove.EntryImage ProverAsm.Witness.ImageWindows
 open ProverAsm.Statement ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout (buildVtables)
 
-/-- The objects of the commitment's read-only data and the two vtables of a thread's start, by label. -/
-def commitObjs : List (Label × Nat) :=
-  commitTables.map (fun t ↦ (t.1, t.2.length)) ++ dispatchVtables (commitVtables ++ transformVtables) ++
-    [(Keccak.rcLabel, TranscriptTier.rcSize)] ++ [(startVtableLabel, 32), (handleVtableLabel, 40)]
-
 /-- The build's vtables and the round constants, by label. -/
 def buildObjs : List (Label × Nat) := buildVtables ++ [(Keccak.rcLabel, TranscriptTier.rcSize)]
 
 /-- The build's tables and `g_powers`' constant, by label. -/
 def buildTabs : List (Label × Nat) := buildTs.map (fun t ↦ (t.1, t.2.length)) ++ [(gPowersConst, 16)]
-
-theorem commitObjs_in : ∀ l ∈ commitObjs, l.1 ∈ proveLabels ∧ l.2 ≤ 0x4000 := by decide +kernel
-
-theorem commitObjs_nodup : (commitObjs.map (·.1)).Nodup := by decide +kernel
 
 theorem buildObjs_in : ∀ l ∈ buildObjs, l.1 ∈ proveLabels ∧ l.2 ≤ 0x4000 := by decide +kernel
 
@@ -60,13 +51,6 @@ theorem objs_pairwise (hF : HostFacts G C) {ls : List (Label × Nat)}
     (h : ∀ l ∈ ls, l.1 ∈ proveLabels ∧ l.2 ≤ 0x4000) (hn : (ls.map (·.1)).Nodup) :
     (ls.map fun l ↦ (addrOf l.1, l.2)).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1 r'.2 :=
   List.pairwise_map.mpr ((List.pairwise_map.mp hn).imp_of_mem fun ha hb hab ↦ objs_apart hF (h _ ha) (h _ hb) hab)
-
-/-- **`CommitLink`** on the host. -/
-theorem commit_link (hF : HostFacts G C) : CommitLink := by
-  have h := objs_pairwise hF commitObjs_in commitObjs_nodup
-  unfold commitObjs at h
-  simp only [List.map_append, List.map_map] at h
-  exact h
 
 /-- **`BuildLink`** on the host. -/
 theorem build_link (hF : HostFacts G C) : BuildLink := by
@@ -108,7 +92,6 @@ end
 
 end
 
-#guard_axioms commit_link
 #guard_axioms build_link
 #guard_axioms claim_wrap
 

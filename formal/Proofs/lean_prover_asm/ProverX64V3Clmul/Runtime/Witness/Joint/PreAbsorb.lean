@@ -559,7 +559,7 @@ theorem claimA : ProverAsm.Statement.Commit.X64.ClaimOnceVtableAt dA := by
     ProverAsm.Statement.Commit.X64.vtableCallMut, ProverAsm.Statement.Commit.X64.claimOnceClosureLabel) claim_mem
   have hcl' := ProverAsm.Runtime.WordAt.of_agree hcl fun i hi =>
     dA_out (notWr (imgByte (slot_fixed claim_mem) (inR hi (by decide))))
-  exact ⟨hcl', linksS.2.2⟩
+  exact ⟨hcl', linksS.2⟩
 
 theorem rowA : Commit.KsAt dA (BitVec.ofNat 64 0x20020000) [0] := by
   have hl : ([0] : List LeanVM.Parameters.K).flatMap LeanVM.Parameters.K.toBytes = List.replicate 8 0 := by
