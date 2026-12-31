@@ -66,7 +66,7 @@ def text(lib, name, lo, hi):
         i += 1
     if len(named) != len(words):
         raise ValueError("a data word is missing")
-    return "\n".join(out) + "\n"
+    return "\n".join(out) + "\n", named
 
 
 def main():
@@ -87,22 +87,22 @@ def main():
             if hi - lo != BYTES[name]:
                 continue
             try:
-                t = text(a.lib, name, lo, hi)
+                t, named = text(a.lib, name, lo, hi)
             except (ValueError, StopIteration):
                 continue
             h = hashlib.sha256(t.encode()).hexdigest()
             if a.list:
                 print(name, hex(lo), hex(hi), h)
             if h == pin:
-                found.append((lo, t))
+                found.append((lo, t, named))
         if a.list:
             continue
         if len(found) != 1:
             sys.exit(f"{a.lib}: {len(found)} functions have the pinned text of {name}")
         os.makedirs(a.out, exist_ok=True)
-        lo, t = found[0]
+        lo, t, named = found[0]
         with open(os.path.join(a.out, f"{name}.lean"), "w") as f:
-            f.write(LEAN.format(name=name, text=t))
+            f.write(LEAN.format(name=name, text=t, addr=hex(lo), words=", ".join(f'("{w}", {hex(x)})' for x, w in named.items())))
         print(f"{name}: {hex(lo)} of {a.lib} ({known.get(sha, sha)})")
 
 
@@ -120,6 +120,12 @@ namespace ProverGlibc.Text.{name}
 /-- The function's text. -/
 @[expose] public def code : Program := ⸨prog|
 {text}⸩
+
+/-- Its address in the file, and those of the data words. Only `check.lean` reads them. -/
+public def addr : Nat := {addr}
+
+/-- The addresses of the data words. -/
+public def words : List (String × Nat) := [{words}]
 
 end ProverGlibc.Text.{name}
 '''
