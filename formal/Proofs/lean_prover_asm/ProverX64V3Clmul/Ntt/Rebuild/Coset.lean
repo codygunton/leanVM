@@ -450,6 +450,14 @@ theorem layers_call (R : CosAt D x k ka kf kr kl N0 c m0 γ line len d0 t o i st
         rw [L.rsp, elow]
         omega, apart_of (by decide) hb0 fun q h1 h2 => C1.tok_stk (hbq q h2) (hargm q h1)⟩
       layers := ⟨Nat.le_refl _, hst, hdp, hdim, T.lt⟩ }
+  -- the call's entry has `RunLayersPre`'s clauses on the GOT slot: the source is the worker's line
+  have _hG : ProverX64V3Clmul.Ntt.GatheredRun.LayersGot (D.rt.budget + N0) (layArgs x line.1 xs t o i) s1.data :=
+    hcall.layersGot fun s hs q hq hq' => by
+      have hs' : some (line.1, stageL x t o) = some s := hs
+      obtain rfl := Option.some.inj hs'
+      have hq'' : InRange line.1 (8 * (stageL x t o).length) q := hq'
+      rw [hyl] at hq''
+      exact (shr (hgr q hq)).2.1 (hstg q hq'')
   have G := C.at_.layers x.p.logD x.ev x.tb (layArgs x line.1 xs t o i) D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ) s1.data
     hcall (fun q hq => ?_) fun q hq => ?_
   · have es : (⟨s1.data, Kraken.label! runLayersLabel⟩ : MachineState) = s1 := by

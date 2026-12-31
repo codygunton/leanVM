@@ -422,6 +422,13 @@ theorem srcLayers_run [κ.Win] {k back bl t : Nat} {buf srcp : BitVec 64} {xs : 
       have := T.dim
       rw [C.r9, BitVec.toNat_ofNat]
       omega
+  -- the call's entry has `RunLayersPre`'s clauses on the GOT slot: the source is in the worker's words
+  have _hG : LayersGot S a st.data := hP.layersGot fun s hs q hq hq' => by
+    obtain ⟨p, zs⟩ := s
+    have hs' : src = some (p, zs) := hs
+    rw [hs'] at hsrc
+    obtain ⟨-, -, -, -, -, hw, -⟩ := hsrc
+    exact (shr (hmc q hq)).2 (hw q hq')
   have hval : ∀ r < 2 ^ X.y.gp.g, ∀ l < X.y.gp.numNtts,
       layersWide X.y.gp.D a r l = X.y.outV X.D.mem bl t r l := fun r hr l hl =>
     layersW_eq (d0 := X.D.mem) hok ⟨hx.lo, hx.hi, hx.task, hr⟩ (buf := lanesOf X.y.gp.numNtts xs)
