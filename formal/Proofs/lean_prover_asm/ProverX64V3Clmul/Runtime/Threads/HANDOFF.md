@@ -54,3 +54,17 @@ The branch is `prover-fv/worker/a/a-threads`. The design page is `docs/ai/prover
 7. **Then `run_lift`:** thread `i` reaches `drain`'s return with `Done` (callee-saved, `J`, `Kd` outside `[0, 80)` as at the entry) in every fair run where the other moves keep `R`.
 
 Afterwards: the Frame/ReadFrame fold (one parametric simulation of `Elf/X64/Frame.lean` and `Threads/ReadFrame.lean`).
+
+## Next, in Main's order
+
+1. **The rest of `DrainEnds` for `drain`.**
+   - **`Atomic`:** each instruction of `drain`'s code accesses each shared word once. The counter's accesses are single aligned 8-byte loads or `lock xadd`, and the job's words are read-only.
+   - **`Keep` and the safety clause, from tiling:** each task runs once, by the counter's `lock xadd`. The claims start at the `xadd`'s old value, and each new claim starts at or above the previous end (`loop` in `Drain/Run.lean` has this).
+   - Belonging to the site rather than to `drain`: all joined workers have left before the wait ends. State what `drain` alone gives.
+2. **Fold `Elf/X64/Frame.lean` and `Threads/ReadFrame.lean`** into one parametric simulation. This is required before landing, and one full rebuild is fine.
+
+**Where to start:**
+- `Drain/Run.lean` (`Hyp`, `Rely`, `Inv`, `Back`, `loop`, `drain_steps`, `drain_ends`) and `Lift.lean` (`run_lift`).
+- `drain_ends` gives thread `i` reaching the return; it proves neither `Atomic`, nor `Keep`, nor safety.
+- `Hyp.claim` is a premise that the job's proofs must discharge.
+- The kept set is the job's words, not Pool[136,640): this must be reported to the coordinator.
