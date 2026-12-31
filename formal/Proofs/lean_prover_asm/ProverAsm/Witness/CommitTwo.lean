@@ -3,7 +3,7 @@ module
 public import ProverAsm.Witness.TransformTwo
 public import ProverAsm.Commit.X64.Keep.StackBudget
 public import ProverAsm.Contract.Prove.ImageTables
-public import ProverAsm.Commit.X64.RegionsRoTables
+public import ProverAsm.Commit.X64.RegionsRo
 import ProverAsm.Heavy
 
 /-!
@@ -252,14 +252,14 @@ theorem commit_pre_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 655
     · have := slot_byte ⟨r, hr, hq⟩
       exact .inl (by unfold Area; omega)
   have hRo : RegionsRo sT (mC G C) S ((proveCommitLoc.msg (mC G C), 8 * (zs 1024).length) ::
-      proveCommitLoc.results (mC G C) ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
-      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)])
-      (tableRegions commitTables) := .of_mid (by rw [hrs]; exact hR.regions hF hs)
+      proveCommitLoc.results (mC G C)) (tableRegions commitTables ++ vtableRegions (dispatchVtables (commitVtables ++ transformVtables)) ++
+      [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize)]) :=
+    .of_regions (by rw [← List.append_assoc, ← List.append_assoc, hrs]; exact hR.regions hF hs)
   rw [hmsg] at hRo
   unfold CommitPre
   dsimp only
   rw [hrs, hframe, hlog, hrate, hlen, hmsg]
-  refine ⟨rfl, show (0x20100000#64).toNat % 16 = 0 by decide, frame_commit hF hT hS, hs.rtPre hF hD rfl,
+  refine ⟨rfl, show (0x20100000#64).toNat % 16 = 0 by decide, (frame_commit hF hT hS).of_none, hs.rtPre hF hD rfl,
     pool_readyT hF hT hD, ⟨?_, w920, ?_⟩,
     hs.tables hF hD rfl fun t ht => commit_table ht, fun v hv => vtables_at hF hD commit_slot hv,
     vtables_at (vs := [(claimOnceVtableLabel, claimOnceClosureLabel)])

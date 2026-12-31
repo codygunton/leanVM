@@ -12,13 +12,14 @@ Each check with the lemma that its `true` gives the premise, the runtime's memor
 - `notOwnedB` (`notOwned_of`): no byte of the `n` from `a` is `σ.own`.
 - `gotApartB` (`gotApart_of`): `GotApart a n`.
 - `regionsB` (`regions_of`): `Regions σ m S rs`.
+- `regionsRoAtB` (`regionsRoAt_of`): `RegionsRo σ m S rs ts`, two regions of `ts` may share bytes.
 - `rcAtB` (`rcAt_of`): `RcAt`, the round constants at their label.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.X64
-open ProverAsm.Statement.Commit.X64 (OffStack Regions InRegions)
+open ProverAsm.Statement.Commit.X64 (OffStack Regions RegionsRo InRegions)
 
 @[expose] public section
 
@@ -45,6 +46,10 @@ def gotApartB [Kraken.Labels] (a : BitVec 64) (n : Nat) : Bool := regionsApartB 
 def regionsB [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (rs : List (BitVec 64 × Nat)) : Bool :=
   rs.all (fun r ↦ offStackRangeB s S r.1 r.2 && notOwnedB R s r.1 r.2 && gotApartB r.1 r.2) &&
     decide (rs.Pairwise fun a b ↦ apartB a.1 a.2 b.1 b.2 = true)
+
+/-- `RegionsRo σ m S rs ts` at the stop, for the chosen `σ`: nothing is asked of two regions of `ts`. -/
+def regionsRoAtB [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (rs ts : List (BitVec 64 × Nat)) : Bool :=
+  regionsB R s S rs && ts.all fun t ↦ regionsB R s S [t] && rs.all fun r ↦ apartB t.1 t.2 r.1 r.2
 
 /-- `RcAt` at the stop. -/
 def rcAtB [Kraken.Labels] (s : Stop) : Bool := bytesB s ProverAsm.Statement.TranscriptTier.rcAddr ProverAsm.Statement.Keccak.rcBytes
@@ -92,6 +97,11 @@ theorem regions_of [Kraken.Labels] {R : Rec} {s : Stop} {S : Nat} {rs : List (Bi
   refine ⟨fun r hr ↦ ?_, h.2.imp fun h ↦ apart_of h⟩
   obtain ⟨⟨h1, h2⟩, h3⟩ := h.1 r hr
   exact ⟨offStackRange_of h1, notOwned_of h2, gotApart_of h3⟩
+
+theorem regionsRoAt_of [Kraken.Labels] {R : Rec} {s : Stop} {S : Nat} {rs ts : List (BitVec 64 × Nat)}
+    (h : regionsRoAtB R s S rs ts = true) : RegionsRo (s.σ R) s.data S rs ts := by
+  simp only [regionsRoAtB, Bool.and_eq_true, List.all_eq_true] at h
+  exact ⟨regions_of h.1, fun t ht ↦ (regions_of (h.2 t ht).1).1 t (List.mem_singleton_self _), fun t ht r hr ↦ apart_of ((h.2 t ht).2 r hr)⟩
 
 theorem rcAt_of [Kraken.Labels] {s : Stop} (h : rcAtB s = true) : ProverAsm.Statement.TranscriptTier.RcAt s.data.dmem :=
   bytes_of h

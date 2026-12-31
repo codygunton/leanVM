@@ -37,12 +37,6 @@ theorem regions_iff_ro : Regions σ m S (A ++ ts ++ B) ↔ RegionsRo σ m S (A +
       rcases hr with (h | h) | h <;> simp only [h, true_or, or_true]
     · exact (List.mem_append.mp hr).elim (fun hr ↦ hAB r hr b hb) fun hr ↦ h.cross hr (List.mem_append_right _ hb)
 
-/-- All apart is enough, the tables between the others. -/
-theorem RegionsRo.of_mid {X V R : List (BitVec 64 × Nat)} (h : Regions σ m S (X ++ ts ++ V ++ R)) :
-    RegionsRo σ m S (X ++ V ++ R) ts := by
-  rw [List.append_assoc] at h ⊢
-  exact (regions_iff_ro.mp h).1
-
 /-- **Two tables in one memory have the same byte at each address in both.** -/
 theorem tables_agree {T : List (Label × List UInt8)} (h : TablesAt m S T) {t t' : Label × List UInt8} (ht : t ∈ T) (ht' : t' ∈ T) :
     ∀ x, (addrOf t.1).toNat ≤ x → x < (addrOf t.1).toNat + t.2.length → (addrOf t'.1).toNat ≤ x → x < (addrOf t'.1).toNat + t'.2.length →

@@ -94,6 +94,18 @@ theorem RegionsRo.not_shared (h : RegionsRo σ m S rs ts) {r t : BitVec 64 × Na
 theorem RegionsRo.not_ro (h : RegionsRo σ m S rs ts) {r : BitVec 64 × Nat} (hr : r ∈ rs) {q : BitVec 64} (hq : InRange r.1 r.2 q) : r ∉ ts :=
   fun ht ↦ h.not_shared hr ht hq hq
 
+/-- **Off all regions is enough**: where no region has a byte that the pool's threads only read, any list may name the read-only ones. -/
+theorem SharedApart.of_none {pool wp cell : BitVec 64} {T : Nat} {sc : Scratches} (h : SharedApart σ S pool wp T cell sc rs m []) :
+    SharedApart σ S pool wp T cell sc rs m ts := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  exact ⟨h1, h2, h3, h4, fun hT q hq ↦ have ⟨a, b, c, d, e⟩ := h5 hT q hq; ⟨a, b, c, d, fun r hr hx ↦ absurd (e r hr hx) List.not_mem_nil⟩, h6⟩
+
+/-- `SharedApart.of_none` for the frame of a fragment. -/
+theorem FragmentFrame.of_none {pool wp cell : BitVec 64} {T size : Nat} {sc : Scratches} (h : FragmentFrame σ pool wp cell T sc S size rs m []) :
+    FragmentFrame σ pool wp cell T sc S size rs m ts := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  exact ⟨h1, h2, h3, h4, h5.of_none, h6⟩
+
 end
 
 end ProverAsm.Statement.Commit.X64

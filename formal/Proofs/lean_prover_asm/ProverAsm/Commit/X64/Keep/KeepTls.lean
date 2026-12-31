@@ -79,7 +79,7 @@ theorem StartByte.prot (b : StartByte S σ0 T pool wp cell sc m0 q) : Prot σ0 T
 /-- It is off the stack of the fragment's calls, with their return address. -/
 theorem StartByte.ret (b : StartByte S σ0 T pool wp cell sc m0 q)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0) : ¬ scratchRet m0 S q := fun hs => by
-  have hF : FragmentFrame σ0 pool wp cell T sc S 2888 _ m0 := h.2.2.1
+  have hF : FragmentFrame σ0 pool wp cell T sc S 2888 _ m0 _ := h.2.2.1
   have hstk : StackOk m0 S := h.2.2.2.1.1
   have hS0 := hstk.1
   have hS1 := hstk.2.1
