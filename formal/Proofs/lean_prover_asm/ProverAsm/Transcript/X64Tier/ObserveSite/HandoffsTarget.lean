@@ -21,8 +21,8 @@ the names it uses that main lacks (`bytesRequested`, `newProofCap`, `rawVecStopA
 `handoffProvenance_frozen` derives the frozen text from it with one named hypothesis for each:
 
 - `hRoom`: the held end takes `Sr + 136 ≤ S` (the stack of `send`'s reserve call) and `Sr + 80 ≤ Sa` (of
-  `add_scalar`'s); the frozen text has neither. `hRoom` says that the frozen premises imply them, which is false in
-  general, so the frozen text is not derivable as it stands. `C307HandoffProvenanceRoom` is the frozen text with the
+  `add_scalar`'s); the frozen text has neither. `hRoom` says that the frozen premises imply them: not implied by the
+  frozen arithmetic premises; truth on any host not shown. `C307HandoffProvenanceRoom` is the frozen text with the
   two bounds as premises, and `handoffProvenanceRoom` proves it from the held end with `hDecided` alone.
 - `hDecided`: at a reserve entry the held end has the arms of `reserve_stop` with the block arm (the allocator returns
   non-null) going on to the next reserve call (`HandoffN`); the frozen text needs the run to stop at the reserve entry
@@ -289,9 +289,9 @@ theorem handoffProvenanceRoom [Host]
 
 /-- **The frozen C3.07 handoff text from the held end**, given `hRoom` and `hDecided`. -/
 theorem handoffProvenance_frozen [Host]
-    -- The frozen premises give the two stack bounds of the held end. This is false in general: the frozen text omits
-    -- both bounds (`Sr + 136 ≤ S` for `send`'s reserve call, `Sr + 80 ≤ Sa` for `add_scalar`'s), so the frozen text is
-    -- not derivable as it stands; `C307HandoffProvenanceRoom` is it with the two bounds added.
+    -- The frozen premises give the two stack bounds of the held end (`Sr + 136 ≤ S` for `send`'s reserve call,
+    -- `Sr + 80 ≤ Sa` for `add_scalar`'s), which the frozen text omits: not implied by the frozen arithmetic premises;
+    -- truth on any host not shown. `C307HandoffProvenanceRoom` is the frozen text with the two bounds added.
     -- The frozen text's bound variables; those that only its conclusion uses are written with `_` and their types.
     (hRoom : ∀ k kr kf ks ka kg ko kd kn kc rt S Sg Sa Sr Sw tb cell off (_σ : RtState) (_T : Nat) (_p _wp : BitVec 64)
     (sc : Scratches) (_sponge : LeanVM.Protocol.Compile.Sponge) (_bytes : List UInt8) (_openings : List (List UInt8))
