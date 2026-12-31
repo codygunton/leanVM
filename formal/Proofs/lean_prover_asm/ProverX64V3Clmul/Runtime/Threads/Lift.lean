@@ -425,14 +425,18 @@ theorem can_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, 
 def IS (r : Run (arch lib Call Spawn)) (i k : Nat) : Prop :=
   r.who k = i ∧ Step (arch lib Call Spawn) i (r.s k) (r.s (k + 1))
 
-/-- **Thread `i`'s steps from `a` up to `b` keep the bytes of `F`** on its view. -/
+/-- **Thread `i`'s step at `j` keeps the bytes of `F`**: on its view, and it adds no entry naming one to its
+buffer. -/
+def QuietAt (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 64 → Prop) (j : Nat) : Prop :=
+  Keeps F ((r.s j).view (arch lib Call Spawn) i) ((r.s (j + 1)).view (arch lib Call Spawn) i) ∧
+    ∀ e ∈ ((r.s (j + 1)).buf i).flatten, e ∈ ((r.s j).buf i).flatten ∨ ∀ y ∈ e.bytes, ¬ F y.1
+
+/-- **Thread `i`'s steps from `a` up to `b` keep the bytes of `F`** (`QuietAt`). -/
 def Quiet (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 64 → Prop) (a b : Nat) : Prop :=
-  ∀ j, a ≤ j → j < b → IS r i j →
-    Keeps F ((r.s j).view (arch lib Call Spawn) i) ((r.s (j + 1)).view (arch lib Call Spawn) i)
+  ∀ j, a ≤ j → j < b → IS r i j → QuietAt r i F j
 
 theorem Quiet.next {r : Run (arch lib Call Spawn)} {i : Nat} {F : BitVec 64 → Prop} {a k : Nat}
-    (h : Quiet r i F a k)
-    (hk : IS r i k → Keeps F ((r.s k).view (arch lib Call Spawn) i) ((r.s (k + 1)).view (arch lib Call Spawn) i)) :
+    (h : Quiet r i F a k) (hk : IS r i k → QuietAt r i F k) :
     Quiet r i F a (k + 1) := fun j h1 h2 hj ↦ by
   rcases Nat.lt_or_ge j k with hjk | hjk
   · exact h j h1 hjk hj
@@ -530,10 +534,10 @@ theorem run_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb st st' o, 
       exact ⟨(not_step_keeps r hnot).2 t htj hr, hatj.move htr (hkeep _ (by omega) hnot hqj),
         hqj.next fun h ↦ absurd h hnot⟩
   obtain ⟨htk, hatk, hqk⟩ := (show n + (k - n) = k by omega) ▸ stay (k - n) (by omega)
-  obtain ⟨hen, hmv⟩ := can_step hsys hsp htk htb hr hatk hs
+  obtain ⟨hen, hmv⟩ := can_step_buf hsys hsp htk htb hr hatk hs
   rcases hk.2 with hIS | ⟨hne, hbe⟩
-  · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp⟩ := hmv _ hIS.2
-    exact ⟨k, hk.1, hIS, hqk.next fun _ ↦ hview ▸ hkp, htk, hatk, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
+  · obtain ⟨l, hl, hview, ⟨m₁, hm₁, hag₁, heq₁⟩, hkp, hbuf⟩ := hmv _ hIS.2
+    exact ⟨k, hk.1, hIS, hqk.next fun _ ↦ ⟨hview ▸ hkp, hbuf⟩, htk, hatk, l, m₁, hl, hview, hm₁, hag₁, heq₁⟩
   · exact absurd (hen (.inl hbe)) hne
 
 /-- **A confined run of thread `i` is a run of it in the relation**: in a fair run in which, from `n₀` on, every move
