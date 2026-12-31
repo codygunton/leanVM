@@ -3,6 +3,11 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.Load
 public import ProverX64V3Clmul.Runtime.RealRun.Code
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05P0910
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C202
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C306
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C405
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
 
 /-!
 # The rows of the real-run check
@@ -33,7 +38,13 @@ def hostRow : Row where
 def rows : List Row := [
   hostRow,
   Rows.p05,
-  Rows.p0910]
+  Rows.p0910,
+  Rows.c202,
+  Rows.c306,
+  Rows.c405,
+  Rows.c1210,
+  Rows.c1213,
+  Rows.c206Run]
 
 end
 

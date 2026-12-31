@@ -39,12 +39,12 @@ def drainSym : String := "_RNvCsbEINLP2WzYj_8parallel5drain"
 def c1210 : Row where
   id := "C12.10"
   thm := "Deployment.C12.Target.readyDispatchSelection (eoD)"
-  stops := [{ id := "head", sym := some executeOnceSym, directive := some 244 }]
+  stops := [{ id := "eo_head", sym := some executeOnceSym, directive := some 244 }]
   premises := [
     placedP "Placed ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code,
     model "Sd + drainFrame + 8 ≤ c.S, Sw + 8 ≤ c.S" "the stacks of the model: chosen",
     contract "FutexWakeSpec Sw",
-    ⟨"AtHeadK.df", ["head"], fun c ↦ c.at "head" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
+    ⟨"AtHeadK.df", ["eo_head"], fun c ↦ c.at "eo_head" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
     needs "AtHeadK.pc, rsp: c.base = RSP + 16" "Stop.reg; c.base is chosen from it",
     needs "AtHeadK.it: K.itS at the head = tbs 0 + dtpoff(IN_TASK)" "dtpoff labels of the host (Rec.image.dtpoff), Stop.reg",
     needs "AtHeadK.cnt, nLt: n = RBX" "Stop.reg",
@@ -56,9 +56,9 @@ def c1213 : Row where
   id := "C12.13"
   thm := "Deployment.C12.Target.joinedDispatchRelease (eoD)"
   stops := [
-    { id := "head", sym := some executeOnceSym, directive := some 244 },
-    { id := "drain", sym := some drainSym, directive := some 0, after := some "head", sameThread := true },
-    { id := "back", sym := some executeOnceSym, directive := some 300, after := some "drain", sameThread := true }]
+    { id := "eo_head", sym := some executeOnceSym, directive := some 244 },
+    { id := "eo_drain", sym := some drainSym, directive := some 0, after := some "eo_head", sameThread := true },
+    { id := "eo_back", sym := some executeOnceSym, directive := some 300, after := some "eo_head", sameThread := true }]
   premises := [
     needs "¬ DispatchStatics c.X.cell c.X.it" "dtpoff labels and the statics' labels of the host",
     placedP "Placed ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code,

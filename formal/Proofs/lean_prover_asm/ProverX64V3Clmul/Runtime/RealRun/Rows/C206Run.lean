@@ -45,9 +45,9 @@ def c206Run : Row where
   id := "C2.06:run"
   thm := "Deployment.C2.Target.runDispatch"
   stops := [
-    { id := "build", sym := some proveExecutionSym, directive := some 118 },
-    { id := "cut", sym := some proveExecutionSym, directive := some 1856, after := some "build", sameThread := true },
-    { id := "job", sym := some runClosureSym, directive := some 0, after := some "cut" }]
+    { id := "pe_build", sym := some proveExecutionSym, directive := some 118 },
+    { id := "pe_cut", sym := some proveExecutionSym, directive := some 1856, after := some "pe_build", sameThread := true },
+    { id := "pe_job", sym := some runClosureSym, directive := some 0, after := some "pe_cut" }]
   premises := [
     placedP "Placed Prove.CpuProveExecution.code k" ProverX64V3Clmul.Prove.CpuProveExecution.code,
     placedP "Placed KeccakGkr.RunClosure1Closure0.code kR" ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code,

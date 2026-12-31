@@ -37,7 +37,7 @@ def whirRecursiveSym : String := "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir36rec
 def c306 : Row where
   id := "C3.06"
   thm := "Deployment.C3.Target.C306GrindSearch"
-  stops := [{ id := "site", sym := some whirRecursiveSym, directive := some 3209 }]
+  stops := [{ id := "grind_site", sym := some whirRecursiveSym, directive := some 3209 }]
   premises := [
     placedP "Placed Whir.WhirRecursiveProverWithPreparedBasis.code k" ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code,
     placedP "Placed Transcript.ProverStateGrind.code kg" ProverX64V3Clmul.Transcript.ProverStateGrind.code,

@@ -40,8 +40,8 @@ def c405 : Row where
   id := "C4.05"
   thm := "Deployment.C4.Target.C405"
   stops := [
-    { id := "claim", sym := some runClosure0Sym, directive := some 0 },
-    { id := "octet", sym := some runClosure0Sym, directive := some 941, after := some "claim", sameThread := true }]
+    { id := "gp_claim", sym := some runClosure0Sym, directive := some 0 },
+    { id := "gp_octet", sym := some runClosure0Sym, directive := some 941, after := some "gp_claim", sameThread := true }]
   premises := [
     placedP "Placed Ntt.RunClosure0.code k" ProverX64V3Clmul.Ntt.RunClosure0.code,
     contract "LoopCalls k N (the fill's, run_layers' and the stage's contracts)",
@@ -52,8 +52,8 @@ def c405 : Row where
     needs "ClaimOf D.T D.job.tasks c (the claimed range)" "the range from RSI, RDX at claim; T from TOPOLOGY's words",
     needs "Still D y c m0 st.data.dmem (memory outside the claim as at m0)" "sameOutsideB of two stops",
     needs "y.need ≤ 8 * len" "gJobOf, and the scratch's words at fs_base + dtpoff(SCRATCH) (wordAtB)",
-    ⟨"AtOctet.df: st.df = false", ["octet"], fun c ↦ c.at "octet" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
-    ⟨"AtOctet.rax: t = 0", ["octet"], fun c ↦ c.at "octet" fun s ↦
+    ⟨"AtOctet.df: st.df = false", ["gp_octet"], fun c ↦ c.at "gp_octet" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
+    ⟨"AtOctet.rax: t = 0", ["gp_octet"], fun c ↦ c.at "gp_octet" fun s ↦
       (verdictOf (s.thread.r "rax" == 0) s!"rax = {(s.reg .rax).toNat}", "")⟩,
     needs "AtOctet.rsp, r15, r12: RSP = fr m0 8, R15 = y.pass, R12 = y.ntt" "gJobOf; Stop.reg",
     needs "AtOctet.loop: Loop y m0 cell line st.data.dmem" "gJobOf, the loop's words (wordAtB), sameOutsideB",
