@@ -7,7 +7,13 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_17_entropy
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_01
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_03
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_03_serialPowers
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_04_eqEval
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_06
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_06_returns
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_08
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C202
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
@@ -41,6 +47,12 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03_complete
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05_finish
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C8_03
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CPool
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CStackBudget
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CTopology
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.CVec
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
@@ -77,7 +89,14 @@ def rows : List Row := ([
   Rows.c1213,
   Rows.rowC12_12,
   Rows.rowC12_17_entropy,
+  Rows.rowC1_01,
+  Rows.rowC1_03,
+  Rows.rowC1_03_serialPowers,
+  Rows.rowC1_04_eqEval,
   Rows.rowC1_05,
+  Rows.rowC1_06,
+  Rows.rowC1_05_returns,
+  Rows.rowC1_06_returns,
   Rows.rowC1_08,
   Rows.c202,
   Rows.c206Run,
@@ -111,6 +130,13 @@ def rows : List Row := ([
   Rows.rowC5_03_complete,
   Rows.rowC5_05_finish,
   Rows.rowC8_03,
+  Rows.rowC9_05,
+  Rows.rowC1214,
+  Rows.rowC1214state,
+  Rows.rowC1208,
+  Rows.rowC1205Budget,
+  Rows.rowC1207,
+  Rows.rowC1218Vec,
   Rows.dfKeptRow,
   Rows.mallocRow,
   Rows.memcpyRow,

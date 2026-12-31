@@ -59,9 +59,9 @@ def mappedB (rs : List Region) (a : BitVec 64) (n : Nat) : Bool :=
     (List.range n).all fun i ↦ (byteAt rs (a + BitVec.ofNat 64 i).toNat).isSome
 
 /-- The bytes `bs` are at `a + i` and on. -/
-def bytesFrom (rs : List Region) (a : BitVec 64) : Nat → List UInt8 → Bool
+def bytesAll (rs : List Region) (a : BitVec 64) : Nat → List UInt8 → Bool
   | _, [] => true
-  | i, b :: bs => byteAt rs (a + BitVec.ofNat 64 i).toNat == some b && bytesFrom rs a (i + 1) bs
+  | i, b :: bs => byteAt rs (a + BitVec.ofNat 64 i).toNat == some b && bytesAll rs a (i + 1) bs
 
 end
 
@@ -121,14 +121,14 @@ theorem mapped_of {rs : List Region} (hf : fits rs = true) {a : BitVec 64} {n : 
     omega
   · exact (List.all_eq_true.mp h) i (List.mem_range.mpr hi)
 
-theorem bytesFrom_of {rs : List Region} {a : BitVec 64} : ∀ {bs : List UInt8} {k : Nat}, bytesFrom rs a k bs = true →
+theorem bytesAll_of {rs : List Region} {a : BitVec 64} : ∀ {bs : List UInt8} {k : Nat}, bytesAll rs a k bs = true →
     ∀ i (hi : i < bs.length), byteAt rs (a + BitVec.ofNat 64 (k + i)).toNat = some bs[i]
   | [], _, _, _, hi => absurd hi (Nat.not_lt_zero _)
   | b :: bs, k, h, i, hi => by
-    rw [bytesFrom, Bool.and_eq_true, beq_iff_eq] at h
+    rw [bytesAll, Bool.and_eq_true, beq_iff_eq] at h
     cases i with
     | zero => exact h.1
-    | succ i => simpa only [Nat.add_assoc, Nat.add_comm 1, List.getElem_cons_succ] using bytesFrom_of h.2 i (Nat.lt_of_succ_lt_succ hi)
+    | succ i => simpa only [Nat.add_assoc, Nat.add_comm 1, List.getElem_cons_succ] using bytesAll_of h.2 i (Nat.lt_of_succ_lt_succ hi)
 
 end
 
