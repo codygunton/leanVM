@@ -544,6 +544,22 @@ theorem wpos_upto (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host
 
 end
 
+/-- **Every worker's step is a `WStep`** once the pool's invariant has held up to it: the premise of
+`poolInv_run_workers`, and of the opening windows' moves (`Pool/Window.lean`). -/
+theorem worker_wstep (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb st st' o, Spawn tb st st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)}
+    {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
+    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat}
+    (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
+    (sp : Nat → BitVec 64) (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) T i) :
+    ∀ m, (∀ m' ≤ m, PoolAt r p T m') → 1 ≤ r.who m →
+      Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → WStep k r p (r.who m) m := fun m hpool hi hs ↦
+  (wpos_step hsys hsp hp hlib hnw (hW _ hi (hT m hs)) hl201 hl205 hmapE hmapX hi (hT m hs) hpool
+    (wpos_upto hsys hsp hp hlib hnw (hW _ hi (hT m hs)) hl201 hl205 hmapE hmapX hi (hT m hs) hpool m
+      (Nat.le_refl _))).1 ⟨rfl, hs⟩
+
 /-- **The pool's invariant along a run, the workers' places tracked**: it holds at every moment when it holds at
 the start, every step is by a thread below `T`, thread 0's steps keep it (the sites' obligation), every worker `i`
 has its premises (`WorkerHyp`, its loop RSP `sp i`), and the entry word stays below `2^63 - 1` (`JoinsBounded`,
@@ -559,10 +575,8 @@ theorem poolInv_run_loop (hsys : lib (Kraken.label! "syscall"))
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1))
     (sp : Nat → BitVec 64) (hW : ∀ i, 1 ≤ i → i < T → WorkerHyp k r p (sp i) T i) :
     ∀ m, PoolAt r p T m :=
-  poolInv_run_workers hsys hsp hp hl201 hl205 r hnw hmapE hmapX hjb h0 hT hsite fun m hpool hi hs ↦
-    (wpos_step hsys hsp hp hlib hnw (hW _ hi (hT m hs)) hl201 hl205 hmapE hmapX hi (hT m hs) hpool
-      (wpos_upto hsys hsp hp hlib hnw (hW _ hi (hT m hs)) hl201 hl205 hmapE hmapX hi (hT m hs) hpool m
-        (Nat.le_refl _))).1 ⟨rfl, hs⟩
+  poolInv_run_workers hsys hsp hp hl201 hl205 r hnw hmapE hmapX hjb h0 hT hsite
+    (worker_wstep hsys hsp hp hlib hl201 hl205 hnw hmapE hmapX hT sp hW)
 
 end
 
