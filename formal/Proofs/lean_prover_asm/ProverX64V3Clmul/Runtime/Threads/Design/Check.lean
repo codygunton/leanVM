@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Design.Run
+import ProverX64V3Clmul.Runtime.Threads.Design.X64
 
 /-!
 # Sanity checks of the run relation, on a toy machine (DESIGN DRAFT)
@@ -388,4 +389,70 @@ theorem right_keeps {S : Sys Loc Mem} (h : Reach (toy rightProg rightWait wakeAt
   have := (hG.2.2.2.2.2.2.2.1 _ ha).2
   omega
 
+/-! ## 4: a worker joins one dispatch twice -/
+
+def entry : BitVec 64 := 4
+def exited : BitVec 64 := 5
+
+/-- The opening's race. Dispatcher: `0` open the entry (store `0`), `1` bump the generation, `2` done. Worker,
+register = the generation it last saw: `10` read the generation, go on if it is new; `1000 + g` join if the entry is
+open (an entry of `1000` or more is closed), remembering `g`; `2000 + g` leave (`exited` + 1), now having seen `g`. -/
+def joinProg : Loc × Mem → Option (Loc × Mem)
+  | ((pc, r), m) =>
+    if pc = 0 then some ((1, r), upd m entry 0)
+    else if pc = 1 then some ((2, r), upd m gen (m gen + 1))
+    else if pc = 10 then some ((if m gen ≠ r then 1000 + m gen else 10, r), m)
+    else if 1000 ≤ pc ∧ pc < 2000 then
+      if 1000 ≤ m entry then some ((10, pc - 1000), m) else some ((pc + 1000, r), upd m entry (m entry + 1))
+    else if 2000 ≤ pc ∧ pc < 3000 then some ((10, pc - 2000), upd m exited (m exited + 1))
+    else none
+
+/-- The last dispatch had generation `5`, its entry is closed; the worker last saw `4` (it slept through it). -/
+def joinStart : Sys Loc Mem :=
+  ⟨fun a ↦ if a = gen then 5 else if a = entry then 1000 else 0,
+    fun j ↦ if j = 0 then some ⟨(0, 0), 0, .run⟩ else if j = 1 then some ⟨(10, 4), 1, .run⟩ else none⟩
+
+set_option maxRecDepth 8000 in
+/-- **One worker joins the same dispatch twice**: it reads the old generation `5`, joins the entry that the
+dispatcher has just opened, leaves, then sees the bump to `6` and joins again. The entry counts two joins and
+`exited` two exits: joins, not workers, and the count is still `exited`'s. -/
+theorem double_join : ∃ S, Reach (toy joinProg (fun _ ↦ none) (fun _ ↦ none)) joinStart S ∧
+    S.mem entry = 2 ∧ S.mem exited = 2 ∧ S.thr 1 = some ⟨(10, 6), 1, .run⟩ ∧ ∀ j, 2 ≤ j → S.thr j = none := by
+  refine ⟨_, .tail 1 (.tail 1 (.tail 1 (.tail 0 (.tail 1 (.tail 1 (.tail 1 (.tail 0 (.refl _)
+    (exec_toy rfl rfl rfl rfl rfl)) (exec_toy rfl rfl rfl rfl rfl)) (exec_toy rfl rfl rfl rfl rfl))
+    (exec_toy rfl rfl rfl rfl rfl)) (exec_toy rfl rfl rfl rfl rfl)) (exec_toy rfl rfl rfl rfl rfl))
+    (exec_toy rfl rfl rfl rfl rfl)) (exec_toy rfl rfl rfl rfl rfl), rfl, rfl, rfl, fun j hj ↦ ?_⟩
+  simp [Sys.set, joinStart, show j ≠ 0 by omega, show j ≠ 1 by omega]
+
 end ProverAsm.Threads.Toy
+
+/-! ## 5: the discipline refuses an unlocked read-modify-write of a shared word -/
+
+namespace ProverAsm.Threads.X64Check
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
+
+/-- An unlocked `inc` of memory is no whole access: neither locked, nor one plain load, nor one plain store. -/
+theorem inc_refused [Kraken.Labels] (as : Width) (e : AddrExpr) (regs : Reg64s) (p : Std.Rco Int64) (a : BitVec 64)
+    (w : Nat) : ¬ (Locked (.regular as .W64 (.inc (.mem e))) regs p a w ∨
+      PlainLoad (.regular as .W64 (.inc (.mem e))) regs p a w ∨ PlainStore (.regular as .W64 (.inc (.mem e))) regs p a w) := by
+  rintro (h | h | h) <;> exact h
+
+/-- `lock incq` of the same word is one. -/
+theorem lock_inc_whole [Kraken.Labels] (as : Width) (e : AddrExpr) (regs : Reg64s) (p : Std.Rco Int64) :
+    Locked (.regular as .W64 (.lock .inc e)) regs p (operandAddr as e regs p) 8 :=
+  ⟨rfl, rfl⟩
+
+/-- **So an unlocked `inc` passes the discipline only as a step on its thread's own bytes**: if every directive at
+the state's address is an unlocked `inc` of memory, `Access` holds only by its first case, which asks the step to
+read and write `Own` and `Ro` only (the counter, shared, is in neither). -/
+theorem inc_only_owned [Host] {Own Ro Oth : BitVec 64 → Prop} {st : MachineState}
+    (hi : ∀ k i sz, Host.exe.program[k]? = some { directive := .instr i, size := sz } → Host.exe.addrOf k = st.pc →
+      ∃ as e, i = .regular as .W64 (.inc (.mem e)))
+    (h : Access Own Ro Oth st) : step1In Host.exe (fun q ↦ Own q ∨ Ro q) Own st (fun _ ↦ True) := by
+  rcases h with h | ⟨a, -, -, ⟨k, i, sz, hk, -, hpc, hw⟩, -⟩
+  · exact h
+  · obtain ⟨as, e, rfl⟩ := hi k i sz hk hpc
+    exact absurd hw (inc_refused as e _ _ a.1 a.2)
+
+end ProverAsm.Threads.X64Check
