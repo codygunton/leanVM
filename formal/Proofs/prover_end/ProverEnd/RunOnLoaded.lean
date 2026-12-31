@@ -2,6 +2,8 @@ module
 
 public import ProverEnd.CallOnFile
 public import ProverX64V3Clmul.Execute.ExecOnce.ProveRun
+public import ProverX64V3Clmul.Execute.ExecOnce.ProveRunOr
+public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
 import ProverX64V3Clmul.Execute.ExecOnce.ProveStacks
 
 /-!
@@ -30,7 +32,7 @@ open ProverAsm.Model.Orch (Callees)
 open NativeRustc.ElfWitness (Sizes FlatSec)
 open ProverX64V3Clmul.Execute ProverX64V3Clmul.Execute.ExecOnce
 open ProverX64V3Clmul.DispKit (Steps)
-open ProverX64V3Clmul.Shim.StartK (RandomStateSpec startWrites startSpec_of_library)
+open ProverX64V3Clmul.Shim.StartK (RandomStateSpec RandomStateMasked startWrites startSpec_of_library startEnds_masked)
 
 -- a witness in the imports has a concrete `Host`; these theorems are for every host and for every layout
 set_option linter.concreteInstances false
@@ -53,6 +55,21 @@ theorem prove_run_of_call (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R t
   obtain ⟨_, _, _, _, _, E⟩ := F.secs
   exact prove_run F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ (startSpec_of_library F.list B F.tables hrk) hex
     (replayFactsOf hex) (replayParts_of_execute hex _)
+
+/-- **`prove_run_of_call` with the contract of the random keys for memory with the path's constant** (`RandomStateMasked`). `RandomStateSpec` asks the keys also of memory without it, where
+the pinned code panics (`RandomStateFalse.not_randomStateSpec`); `start`'s contract is asked here at Prove's one call (`startEnds_masked`). -/
+theorem prove_run_of_call_masked (W : RunPlaces b.k cd k ks ke) (F : CallOnFile b x R tb cell off M t)
+    (hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (hdk : DfKept) (hge : GetenvDbgProfSpec b.rt b.rt.budget)
+    (hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (hSw : b.rt.budget + 51888 ≤ Sw)
+    (hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+    (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
+    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
+      RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
+  obtain ⟨_, B, h1, h2, h3⟩ := proveLibrary_of_stacks hRC hdk hS hSw
+  obtain ⟨_, _, _, _, _, E⟩ := F.secs
+  exact (prove_run_or (md := .any) (W := AtStop) (Et := AtStop) (Ep := AtStop) (E' := fun _ ↦ False) trivial (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ ↦ .wide) F.list F.more W.prove
+    W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ (startEnds_masked F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex)
+    (replayParts_of_execute hex _)).mono fun _ ⟨l, hs, h⟩ ↦ ⟨l, hs, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
 
 end
 
@@ -86,6 +103,36 @@ theorem prove_run_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (
   intro b x R tb cell off Sw M t Block C₀ ex hk hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
   exact prove_run_of_call (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hrk hv hρ hex
 
+/-- **`prove_run_on_loaded` with the contract of the random keys for memory with the path's constant** (`RandomStateMasked`). -/
+theorem prove_run_on_loaded_masked {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+    -- Checks on the layout and the file.
+    (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
+    letI : Host := mkX64HostExt spec lay X hX
+    ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw : Nat} {M : BitVec 64 → Prop}
+      {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type}
+      {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
+      -- The call starts at Prove's place.
+      (_hk : b.k = kp)
+      -- The loader's rule.
+      (_hld : BytesLoaded bs b.m0.dmem)
+      -- The process and the call. `hMx`: the memory of an earlier call.
+      (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
+      (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
+      -- The library's contracts and the stacks.
+      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb cell off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
+      (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
+      -- The random keys, for memory with the path's constant.
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The input, and the statement's executor halts on it.
+      (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
+      Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
+        RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke M t x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
+  let : Host := mkX64HostExt spec lay X hX
+  obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
+  refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
+  intro b x R tb cell off Sw M t Block C₀ ex hk hld P C hMx hRC hdk hge hS hSw hrk hv hρ hex
+  exact prove_run_of_call_masked (hk ▸ hW) (callOnFile_of_loaded hX hok hld P C hMx) hRC hdk hge hS hSw hrk hv hρ hex
+
 /-- **The first call of Prove in a process that loaded a checked file.** -/
 theorem prove_run_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
@@ -115,10 +162,42 @@ theorem prove_run_on_loaded_first {spec : X64ElfSpec} {lay : X64ElfLayout} {X : 
   intro b x R tb off Sw Block C₀ ex hk hld P hF hP I hRC hdk hge hS hSw hrk hv hρ hex
   exact prove_run_of_call (hk ▸ hW) (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) hRC hdk hge hS hSw hrk hv hρ hex
 
+/-- **`prove_run_on_loaded_first` with the contract of the random keys for memory with the path's constant** (`RandomStateMasked`). -/
+theorem prove_run_on_loaded_first_masked {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
+    -- Checks on the layout and the file.
+    (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
+    letI : Host := mkX64HostExt spec lay X hX
+    ∃ kp cd k ks ke, RunPlaces kp cd k ks ke ∧ ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb : BitVec 64} {off Sw : Nat} {Block : Type}
+      {C₀ : Callees (EntryTypes RunTrace Block)} {ex : Execution x.prog}
+      -- The call starts at Prove's place.
+      (_hk : b.k = kp)
+      -- The loader's rule.
+      (_hld : BytesLoaded bs b.m0.dmem)
+      -- The process at its first call, and the call.
+      (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_hF : FirstState proveImageAll tb b.m0.dmem)
+      (_hP : ProcessStart b.σ₀ tb off b.m0.dmem) (_I : ProveInput b x R)
+      -- The library's contracts and the stacks.
+      (_hRC : RuntimeContracts b.rt b.rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (_hdk : DfKept) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
+      (_hS : max (b.rt.budget + 128448) (2 * b.rt.budget + 9936) ≤ b.S) (_hSw : b.rt.budget + 51888 ≤ Sw)
+      -- The random keys, for memory with the path's constant.
+      (_hrk : RandomStateMasked b.rt (b.S - ProverX64V3Clmul.Shim.StartK.fsz) (ProverAsm.Statement.TranscriptTier.InRegions (startWrites tb)) tb)
+      -- The input, and the statement's executor halts on it.
+      (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hex : Exec.execute x.prog x.input x.adv = .ok ex),
+      Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
+        RunOut .any AtStop AtStop AtStop LayoutCause C₀ b tb off cd (b.rt.budget + 5896) k ks ke (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none x (replayFactsOf hex) (⟨b.m0, Host.addrOf b.k⟩ :: l)) ⟨b.m0, Host.addrOf b.k⟩ := by
+  let : Host := mkX64HostExt spec lay X hX
+  obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
+  refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
+  intro b x R tb off Sw Block C₀ ex hk hld P hF hP I hRC hdk hge hS hSw hrk hv hρ hex
+  exact prove_run_of_call_masked (hk ▸ hW) (callOnFile_first hX hok (hk ▸ hW.prove) hld P hF hP I) hRC hdk hge hS hSw hrk hv hρ hex
+
 end
 
 #guard_axioms prove_run_of_call
 #guard_axioms prove_run_on_loaded
 #guard_axioms prove_run_on_loaded_first
+#guard_axioms prove_run_of_call_masked
+#guard_axioms prove_run_on_loaded_masked
+#guard_axioms prove_run_on_loaded_first_masked
 
 end ProverEnd

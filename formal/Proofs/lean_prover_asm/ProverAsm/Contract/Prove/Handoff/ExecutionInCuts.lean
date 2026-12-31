@@ -11,10 +11,12 @@ import ProverAsm.Contract.Prove.Handoff.RetainedAll
 import ProverAsm.Contract.Prove.Handoff.WindowRun
 import ProverAsm.Contract.Prove.ReadyVocab
 import ProverAsm.Contract.Prove.ReadyNames
+import ProverAsm.Contract.Prove.EntryRest
 import ProverAsm.Contract.Prove.WarmRestart
 import ProverAsm.Contract.Prove.LateBuild
 import ProverAsm.Contract.Prove.ColdFinal
 import ProverAsm.Contract.Prove.ColdReturn
+import ProverAsm.Contract.Prove.ColdEnv
 import ProverAsm.Contract.Prove.WindowBack
 import ProverAsm.Bus.X64.Fams.F
 import ProverAsm.Heavy
@@ -27,11 +29,13 @@ and the return of each of the six fills, the end of the build (2656) with what t
 
 - **`build_inPool`** (`BuildInPool`): the chain from 118, with the pool at the chain's own state at 2656. With a pool at 118, or with one thread, that state comes from that pool by one `DispatchRt`
   with the build's freed blocks (`ProgressCut`); with no pool and two threads or more, the chain has a pool that is set up;
+- **`build_inPool_made_in`** (`BuildInSetupOf`): with no pool and two threads or more, the setup's call and return are in the chain, and the pool at 2656 is the one that it made;
 - **`build_inCuts`**: the chain without that; `ExecutionIn`: `ExecutionOn`, with `BuildInCuts` at the same state at 118; **`execution_inCuts`**: `execution_onPath` with it.
 -/
 
 namespace ProverAsm.Contract.Prove.Handoff
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Protocol.Verifier LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Bus.LayoutDrop (layoutBlocks)
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
@@ -41,7 +45,6 @@ open ProverAsm.Commit.X64.Ood.Entry (LendOff)
 open ProverAsm.Statement.Commit (off)
 open ProverAsm.Contract.Prove.PlacedCode (RunCode)
 open ProverAsm.Model.End (HeapBlock)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre headRepr_run prove_head)
 open ProverX64V3Clmul.DispKit (Runs Can CanIn ChainKind LegRead namedLeg firstLeg first_or leg_first)
 open NativeRustc.ElfWitness (Sizes FlatSec)
@@ -101,6 +104,22 @@ def BuildInPoolOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S Si k : N
 abbrev BuildInPool [Host] (rt : Runtime) (S Si k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
     (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (L D : List MachineState) : Prop :=
   BuildInPoolOf AtStop rt S Si k σ M tb tlsOff x pi hold a m L D
+
+/-- **The pool at `e` is the one that the setup made**: after the states `D` the setup of `POOL` was called at `s` and returned at `q` with the pool `r` (`SetupBack`, with `SetUp`), both before `e`, and at `e` the pool `r.p`, with the workers `r.wp`, is ready. It is the only one there: each pool that is ready in the memory at `e`, so also the one of the packet in `RetainedCut`, is this one. -/
+def SetupPoolAt [Host] (rt : Runtime) (Si n : Nat) (tb : BitVec 64) (tlsOff : Nat) (L D : List MachineState) (e : MachineState) : Prop :=
+  ∃ s q r, ProverAsm.Runtime.X64.DispSite.SetupBack rt Si tb tlsOff n (ProverAsm.Layout.X64.Build.Disp.PlAt tb tlsOff) s q r ∧ D ++ [s] ++ [q] ++ [e] <+ L ∧
+    (∃ σb sc, PoolReady σb n r.p r.wp (tb + addrOf workerIdDtpoffLabel) sc e.data.dmem) ∧ ∀ σb T p wp cell sc, PoolReady σb T p wp cell sc e.data.dmem → T = n ∧ p = r.p ∧ wp = r.wp
+
+/-- **`BuildInCutsOf` for a run with no pool at 118 and `n` threads, two or more, with the setup of `POOL`**: at 2656 the pool is the one that the setup made on the way, after 118 (`SetupPoolAt`). -/
+def BuildInSetupOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (S Si k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (tb : BitVec 64) (tlsOff : Nat) (x : ProverAsm.Statement.Input)
+    (pi : BitVec 64) (hold : List (BitVec 64 × Nat)) (a : BuildArgs) (m : MachineData) (n : Nat) (L D : List MachineState) : Prop :=
+  let rt' := holeRt rt m.dmem
+  let Stp := ColdEndStopOf Ep rt' Si tb tlsOff ⟨m, Host.addrOf (k + 118)⟩
+  CutsFills (BuildStopOf Ep rt k tb tlsOff m) k (fun d ↦ ∃ σw, WindowAt rt S σ σw tb tlsOff a m d)
+    (fun d d' ↦ ProverAsm.Statement.Commit.KsAt d'.dmem (stateBase d) (keccakInputsOf a.blocks (shape a).n).toList)
+    (fun t s ↦ ColdCall Stp rt' (S - 8) Si (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a t n s ∨ WarmCall Stp rt' (S - 8) (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a t s)
+    (fun t s r ↦ ColdDone rt' (S - 8) Si (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a t n s r ∨ WarmDone rt' (S - 8) (tb + addrOf workerIdDtpoffLabel) tb tlsOff (k + 2113) a t s r)
+    Stp (fun w e L C ↦ KeptOn rt S k σ M tb tlsOff x pi hold a m w e L C ∧ SetupPoolAt rt' Si n tb tlsOff L D e) L D
 
 /-- **`prove_execution` from its entry `mx` on the path `L`**, after the states `D`, `mx`'s the last. First the state at 69, or the return of a run with unconstrained reads (`FrontErr`).
 Then the build's start at 118, with its facts, the ready state with the memory `M` that the process keeps (`ReadyFrom`, `BuildFrom`), the blocks `Bs` as at `cpu::prove`'s
@@ -167,14 +186,27 @@ theorem BuildInPoolOf.cuts {Ep : MachineState → Prop} {L D : List MachineState
   · exact .inl (h.map (fun _ h ↦ h) (fun _ h ↦ h) (fun _ _ h ↦ h) (fun _ _ h ↦ h) (fun _ _ _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ h ↦ h.1)
   · exact h
 
-/-- The run with no pool and two threads or more: the steps are those of `retained_two`. The setup of `POOL` ends in `Ep` only (`hE`). -/
-private theorem inCuts_two_ends_in {μ : ChainKind} {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
+/-- **One memory shows one ready pool**, with two threads or more, whatever the runtime state and the scratches are (`ready_unique` has one runtime state). -/
+private theorem ready_same {σ σ' : RtState} {T T' : Nat} {p p' wp wp' cell cell' : BitVec 64} {sc sc' : Scratches} {d : DataMem} (h : PoolReady σ T p wp cell sc d) (h' : PoolReady σ' T' p' wp' cell' sc' d) (h2 : 2 ≤ T) : T' = T ∧ p' = p ∧ wp' = wp := by
+  obtain rfl := topologyAt_unique h.1.1 h'.1.1
+  obtain ⟨a1, -, -, -, -, -, -, a2, -⟩ := (h.1.2.1 h2).pool
+  obtain ⟨b1, -, -, -, -, -, -, b2, -⟩ := (h'.1.2.1 h2).pool
+  obtain rfl : p' = p := BitVec.eq_of_toNat_eq (b1.2.symm.trans a1.2)
+  exact ⟨rfl, rfl, BitVec.eq_of_toNat_eq (b2.2.symm.trans a2.2)⟩
+
+/-- The setup forgotten. -/
+theorem BuildInSetupOf.cuts {Ep : MachineState → Prop} {n : Nat} {L D : List MachineState} (hu : PoolUninit m.dmem) (h2 : 2 ≤ n) (ht : TopologyAt n m.dmem) (h : BuildInSetupOf Ep rt S Si k σ M tb tlsOff x pi hold a m n L D) :
+    BuildInCutsOf namedLeg Ep rt S Si k σ M tb tlsOff x pi hold a m L D :=
+  .inr ⟨hu, n, h2, ht, h.map (fun _ h ↦ h) (fun _ h ↦ h) (fun _ _ h ↦ h) (fun _ _ h ↦ h) (fun _ _ _ h ↦ h) (fun _ h ↦ h) fun _ _ _ _ h ↦ h.1⟩
+
+/-- The run with no pool and two threads or more: the steps are those of `retained_two`. The setup of `POOL` ends in `Ep` only (`hE`). The pool at 2656 is the setup's (`SetupPoolAt`). -/
+private theorem inCuts_two_made_in {μ : ChainKind} {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtState} {tb : BitVec 64} {tlsOff : Nat}
     {x : ProverAsm.Statement.Input} {pi : BitVec 64} {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem)
     {T : Nat} {line : BitVec 64 × Nat} (h2 : 2 ≤ T) (hT : T < 2 ^ 64) (ht : TopologyAt T m.dmem)
-    (hu : PoolUninit m.dmem) (hc : ColdAt proveImage rt σ tb tlsOff line m)
+    (hc : ColdAt proveImage rt σ tb tlsOff line m)
     (ho : RegionsApart [(scratchCell tb tlsOff, scratchCellBytes), lineBlock line]
       ((rspOf m - BitVec.ofNat 64 S, S + 2888) :: (buildReads proveBuildLoc m ++ a.taken ++
       traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m) ++ hold ++
@@ -185,7 +217,7 @@ private theorem inCuts_two_ends_in {μ : ChainKind} {rt : Runtime} {S Sr Sd S2 S
     (n3 : RegionsApart (layoutBlocks a.layout m.dmem (proveBuildLoc.layout m)) a.taken)
     (n6 : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m), b ∉ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
     (n8 : WideImage S σ tb tlsOff m) {M : BitVec 64 → Prop} (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem) :
-    CanIn μ b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ BuildInCutsOf namedLeg Ep rt S Si k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
+    CanIn μ b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ BuildInSetupOf Ep rt S Si k σ M tb tlsOff x pi hold a m T L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
   have W := F.coldStart (by have := B.si; omega) hpow hl ht hc ho (fun q hq ↦ n1 q (warmList_image hq)) n2 n3 n8
   obtain ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, hcb, hcs⟩ := K.build
   obtain ⟨ka, hka⟩ := K.alloc
@@ -243,10 +275,15 @@ private theorem inCuts_two_ends_in {μ : ChainKind} {rt : Runtime} {S Sr Sd S2 S
     · exact ⟨σw, window_of_core w.toWindowCore W.buildPre rfl w.stackNew
         (.inl ⟨T, line, hT, w.topology, w.cold, fun q hq hx ↦ w.scratch q hq hx⟩) F.rows.agrees.blocksSize, w.stackLe⟩
     · exact ⟨σw, window_of_core w.toWindowCore hB hr hn (dispatch_of_state w htb hoff hT) F.rows.agrees.blocksSize, w.stackLe⟩
-  refine (E.chain_in (b := b0) (C := C0) (s0 := ⟨m, Host.addrOf (k + 118)⟩) (G := BuildStopOf Ep rt k tb tlsOff m) (K := KeptOn rt S k σ M tb tlsOff x pi hold a m) (coldCx_fills_ends hE B hfc)
-    (fun _ _ _ {_ _} hd h ↦ h.anti hd) (fun _ h hr ↦ hstop (h.resolve_right fun hn ↦ hn hr)) (fun cut C stop _ hw hpc hE ↦ ?_) (coldCx_head B F.dispatcher hka hcs) h2 hr0).mono
-      fun _ _ h ↦ .inr ⟨hu, T, h2, ht, h.map (fun _ h ↦ h) (fun _ hw ↦ (hwin hw).imp fun _ h ↦ h.1) (fun _ _ h ↦ h)
-        (fun _ _ h ↦ h.1.imp (coldCall_untie h.2) (warmCall_untie h.2)) (fun _ _ _ h ↦ h) (fun _ h ↦ h.1.resolve_right fun hn ↦ hn h.2) fun _ _ _ _ h ↦ h⟩
+  -- the fills' contracts, plain and with the setup's call named
+  have hF := coldCx_fills_named_ends (n := T) (cd := k) (σ := σ) (pool := 0#64) (wp := 0#64) (line := line) (prog := x.prog) (img := img) (steps := steps) (a := a) (m := m) hE B hfc
+  refine (E.chain_made_in (b := b0) (C := C0) (s0 := ⟨m, Host.addrOf (k + 118)⟩) (G := BuildStopOf Ep rt k tb tlsOff m) (K := KeptOn rt S k σ M tb tlsOff x pi hold a m) hF.1
+    (fun _ _ _ {_ _} hd h ↦ h.anti hd) (fun _ h hr ↦ hstop (h.resolve_right fun hn ↦ hn hr)) (fun cut C stop _ hw hpc hE ↦ ?_) hF.2 (coldCx_head B F.dispatcher hka hcs) h2 hr0).mono
+      fun _ _ h ↦ h.map (fun _ h ↦ h) (fun _ hw ↦ (hwin hw).imp fun _ h ↦ h.1) (fun _ _ h ↦ h)
+        (fun _ _ h ↦ h.1.imp (coldCall_untie h.2) (warmCall_untie h.2)) (fun _ _ _ h ↦ h) (fun _ h ↦ h.1.resolve_right fun hn ↦ hn h.2) fun _ e _ _ ⟨h1, s, q, r, hb, hL, hE⟩ ↦ ⟨h1, by
+          obtain ⟨σb, sc, hP⟩ := hE.ready
+          replace hP : PoolReady σb T r.p r.wp (tb + addrOf workerIdDtpoffLabel) sc e.data.dmem := hP
+          exact ⟨s, q, r, hb, hL, ⟨σb, sc, hP⟩, fun _ _ _ _ _ _ h ↦ ready_same hP h h2⟩⟩
   obtain ⟨σw, -, hle⟩ := hwin hw
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hQ⟩ := id hE
   obtain ⟨σb, T', pool, wp, sc, w, hEnd, t, htb, hoff, rfl, hK, hY⟩ := Cx.Ended.backReady (rt := rt) (σ := σ)
@@ -311,11 +348,12 @@ private theorem inPool_warm_in {μ : ChainKind} {Ep : MachineState → Prop} (K 
   exact (kept_on_in (retained_of_build K B F hpow W hpc E t (W.retained hR hS hB hE.2) (W.stays hR hS hB) htb W.offEq hT hw.stackLe)).mono fun _ _ h ↦
     ⟨h, .inl ⟨hpc, σ', lines', hD, ⟨hp.scratch, hp.starts, hp.tables, hp.buffers⟩, hit⟩⟩
 
-/-- **The build from 118 in one chain, with the pool at 2656**, for every state of the pool and every count of threads. The premises are those of `build_onPath`. The setup of `POOL` ends in `Ep` only (`hE`). -/
-theorem build_inPool_ends_in {μ : ChainKind} {Ep : MachineState → Prop} (hE : PoolUninit m.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
+/-- **`build_inPool_ends_in`, and with no pool at 118 and two threads or more the pool at 2656 is the one that the setup of `POOL` made** in this run: its call and its return come after 118 and before 2656 (`BuildInSetupOf`). -/
+theorem build_inPool_made_in {μ : ChainKind} {Ep : MachineState → Prop} (hE : PoolUninit m.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
-    (hS : MemSafe proveImageAll σ M) : CanIn μ b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ BuildInPoolOf Ep rt S Si k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
+    (hS : MemSafe proveImageAll σ M) : CanIn μ b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ BuildInPoolOf Ep rt S Si k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩]) ∧
+    ∀ n, 2 ≤ n → PoolUninit m.dmem → TopologyAt n m.dmem → BuildInSetupOf Ep rt S Si k σ M tb tlsOff x pi hold a m n L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) := by
   have n1 := R.window.warm_reads F
   have n2 := R.window.tables_reads F
   have n3 := R.window.layout_taken F
@@ -323,16 +361,25 @@ theorem build_inPool_ends_in {μ : ChainKind} {Ep : MachineState → Prop} (hE :
   have h8 : 8 ≤ S := by have := B.si; omega
   rcases F.dispatch with ⟨T, line, hT, ht, hc, ho⟩ | ⟨T, pool, wp, sc, htb, hoff, hT, hready, hplaces, hplaced, hs, hb⟩
   · by_cases h2 : 2 ≤ T
-    · exact (inCuts_two_ends_in (hE hc.once) K F B hpow h2 hT ht hc.once hc ho R.link (R.window.image_reads F hc.once ht h2) n2 n3 n6 R.image hR).mono fun _ _ h ↦ .inr ⟨hc.once, ⟨T, h2, ht⟩, h⟩
+    · exact (inCuts_two_made_in (hE hc.once) K F B hpow h2 hT ht hc ho R.link (R.window.image_reads F hc.once ht h2) n2 n3 n6 R.image hR).mono fun _ _ h ↦ ⟨.inr ⟨hc.once, ⟨T, h2, ht⟩, h.cuts hc.once h2 ht⟩, fun n _ _ hn ↦ by
+        obtain rfl := topologyAt_unique ht hn
+        exact h⟩
     obtain ⟨-, -, -, -, -, -, h1⟩ := id ht
     obtain rfl : T = 1 := by omega
     have W := (F.coldStart h8 hpow R.link ht hc ho n1 n2 n3 R.image).one F.link
-    exact inPool_warm_in K F B hpow W hT (scratchPre_cold ho) blocksOffPool_one n6 hR hS
+    exact (inPool_warm_in K F B hpow W hT (scratchPre_cold ho) blocksOffPool_one n6 hR hS).mono fun _ _ h ↦ ⟨h, fun n h2 _ hn ↦ absurd (topologyAt_unique ht hn) (by omega)⟩
   · obtain ⟨h4, h5⟩ := R.window.pool F htb hoff hready (hb _ (List.mem_cons_of_mem _ (by
       simp only [List.mem_append]
       exact .inl (.inr F.programOwned))))
-    exact inPool_warm_in K F B hpow (F.startAt (cold := none) h8 R.link hpow htb hoff hready hplaces
-      ⟨hplaced.1, hplaced.2.1, hplaced.2.2.1, hplaced.2.2.2⟩ hs hb n1 n2 n3 h4 h5 R.image) hT hs hb n6 hR hS
+    exact (inPool_warm_in K F B hpow (F.startAt (cold := none) h8 R.link hpow htb hoff hready hplaces
+      ⟨hplaced.1, hplaced.2.1, hplaced.2.2.1, hplaced.2.2.2⟩ hs hb n1 n2 n3 h4 h5 R.image) hT hs hb n6 hR hS).mono fun _ _ h ↦ ⟨h, fun n h2 hu hn ↦ absurd hu (ready_not_uninit hready (topologyAt_unique hn hready.1.1 ▸ h2))⟩
+
+/-- **The build from 118 in one chain, with the pool at 2656**, for every state of the pool and every count of threads. The premises are those of `build_onPath`. The setup of `POOL` ends in `Ep` only (`hE`). -/
+theorem build_inPool_ends_in {μ : ChainKind} {Ep : MachineState → Prop} (hE : PoolUninit m.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
+    (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff)
+    (hpow : ProgramPowersAt σ m.dmem) (R : BuildRest S σ tb tlsOff a m) (hR : ReadyState σ tb (tb + addrOf workerIdDtpoffLabel) tlsOff M m.dmem)
+    (hS : MemSafe proveImageAll σ M) : CanIn μ b0 C0 ⟨m, Host.addrOf (k + 118)⟩ (fun L ↦ BuildInPoolOf Ep rt S Si k σ M tb tlsOff x pi hold a m L (C0 ++ [⟨m, Host.addrOf (k + 118)⟩])) :=
+  (build_inPool_made_in hE K F B hpow R hR hS).mono fun _ _ h ↦ h.1
 
 /-- `build_inPool_ends_in` for some path (`Can`). -/
 theorem build_inPool_ends {Ep : MachineState → Prop} (hE : PoolUninit m.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb tlsOff) (K : RunCode k)
@@ -390,7 +437,7 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cel
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **`execution_inCuts_ends` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
-theorem execution_inCuts_causes_in {μ : ChainKind} {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem execution_inCuts_causes_in [CallShape] {μ : ChainKind} {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -447,7 +494,7 @@ theorem execution_inCuts_causes_in {μ : ChainKind} {Bs : HeapBlock → Prop} {E
   · exact .pure fun _ hL ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, s', hL, .inr (.inl (hs'.to hLc))⟩⟩
 
 /-- `execution_inCuts_causes_in` for some path (`Can`). -/
-theorem execution_inCuts_causes {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem execution_inCuts_causes [CallShape] {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} {Lc : LayoutEnds} (hLc : HasAlloc Lc) (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -460,7 +507,7 @@ theorem execution_inCuts_causes {Bs : HeapBlock → Prop} {Ep : MachineState →
   execution_inCuts_causes_in (μ := .path) hLc hN K L E B hv hX A h hb
 
 /-- **`prove_execution` in a call of Prove, from its entry on one path** (`ExecutionIn`). The premises and the steps are those of `execution_onPath`. The setup of `POOL` ends in `Ep` only (`hN`). -/
-theorem execution_inCuts_ends_in {μ : ChainKind} {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem execution_inCuts_ends_in [CallShape] {μ : ChainKind} {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -473,7 +520,7 @@ theorem execution_inCuts_ends_in {μ : ChainKind} {Bs : HeapBlock → Prop} {Ep 
   execution_inCuts_causes_in hasAlloc_cause hN K L E B hv hX A h hb
 
 /-- `execution_inCuts_ends_in` for some path (`Can`). -/
-theorem execution_inCuts_ends {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem execution_inCuts_ends [CallShape] {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -486,7 +533,7 @@ theorem execution_inCuts_ends {Bs : HeapBlock → Prop} {Ep : MachineState → P
   execution_inCuts_ends_in (μ := .path) hN K L E B hv hX A h hb
 
 /-- **`prove_execution` in a call of Prove, from its entry on one path** (`ExecutionIn`). The premises and the steps are those of `execution_onPath`. -/
-theorem execution_inCuts_in {μ : ChainKind} {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem execution_inCuts_in [CallShape] {μ : ChainKind} {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -499,7 +546,7 @@ theorem execution_inCuts_in {μ : ChainKind} {Bs : HeapBlock → Prop} (K : RunC
   execution_inCuts_ends_in (fun _ _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole (pool_at_build B))) K L E B hv hX A h hb
 
 /-- `execution_inCuts_in` for some path (`Can`). -/
-theorem execution_inCuts {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem execution_inCuts [CallShape] {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -528,6 +575,7 @@ end
 
 #guard_axioms build_inPool
 #guard_axioms build_inPool_in
+#guard_axioms build_inPool_made_in
 #guard_axioms build_inCuts
 #guard_axioms build_inCuts_in
 #guard_axioms execution_inCuts

@@ -26,6 +26,8 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr callRepr_name callRepr_bare)
+
 section
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Contract.Prove
@@ -219,7 +221,6 @@ open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Statement.TranscriptTier (Region InRegions VecHdr VecHdrAt)
 open ProverAsm.Model.End
-open ProverAsm.Model.End.Repr (shimRepr shimRepr_bare)
 open ProverAsm.Model.Execute (WalkState Plan ExecError)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Segments (run0 startMem)
@@ -234,11 +235,11 @@ variable [Host] {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineD
   {t : Option Hints.GPowHdr} {st : MachineState} {wb : List Region} {tp : Bool}
 
 /-- `back_seg_fault_tight_from` with `TOPOLOGY` set at a return with the error. -/
-theorem back_seg_fault_fact {L : Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
-    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)
+theorem back_seg_fault_fact [CallShape] {L : Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
+    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws callRepr) (hC : LabsRo Z σ0 m0)
     (hf : FaultRun x program m1 e) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q) (hT : tp = true → TopologyAt T w)
-    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl true
+    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl true
       { m with dmem := w })
     (hlv : EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hlb : EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
@@ -257,7 +258,7 @@ theorem back_seg_fault_fact {L : Prop} {Block : Type} {e : ExecError} {m1 : Prov
         m st'.data) ∨ Stp st' ∨ (¬ L ∧ LostAt k e m st')) st := by
   obtain ⟨d0, pb, bl1, hd0, -, ⟨hk, hvk, g, P, st0, B0, F, rest, n1, n2, n3, hA, hm, hd, hrt, hb, rfl, hB, hN, hrest⟩, ⟨hpc, hret⟩, hpre, hsh⟩ := hc
   obtain ⟨hs2, hm2, hb0⟩ := back_facts h.base hout htop h2
-  have he := (entry_of_shared h2 hsp hv hO hP shimRepr_name).1
+  have he := (entry_of_shared h2 hsp hv hO hP callRepr_name).1
   have hbuf := hb0 hk 0 hvk
   rw [hbuf] at hb hpre hsh
   -- the shared memory at the call
@@ -309,11 +310,11 @@ theorem back_seg_fault_fact {L : Prop} {Block : Type} {e : ExecError} {m1 : Prov
     exact absurd hrows (hf.seg_none hv hsp)
 
 /-- **`back_seg_fault_tight` for each `tp`**: with `TOPOLOGY` set at the entry (`tp = true`) it is set at the return. `hT`: it is set after the dispatch. -/
-theorem back_seg_fault_tight_from {L : Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
-    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)
+theorem back_seg_fault_tight_from [CallShape] {L : Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
+    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws callRepr) (hC : LabsRo Z σ0 m0)
     (hf : FaultRun x program m1 e) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q) (hT : tp = true → TopologyAt T w)
-    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl true
+    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl true
       { m with dmem := w })
     (hlv : EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hlb : EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
@@ -334,11 +335,11 @@ theorem back_seg_fault_tight_from {L : Prop} {Block : Type} {e : ExecError} {m1 
 
 
 /-- **`back_seg_fault` where the contract of `segments::run` is only for calls with few shared reads** (`TightAt`). -/
-theorem back_seg_fault_tight {L : Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
-    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)
+theorem back_seg_fault_tight [CallShape] {L : Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
+    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws callRepr) (hC : LabsRo Z σ0 m0)
     (hf : FaultRun x program m1 e) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q)
-    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl true
+    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl true
       { m with dmem := w })
     (hlv : EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hlb : EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
@@ -359,11 +360,11 @@ theorem back_seg_fault_tight {L : Prop} {Block : Type} {e : ExecError} {m1 : Pro
 
 /-- **From the call of `segments::run` to `execute_once`'s return**, for a run that fails (`back_seg` for one that halts). `h2`, `hlv`, `hlb`, `b1`, `hc`: what `seed_run` gives at the call;
 `hC`, `hfree` to `hkm`: what the code past the call takes; `hseg`: the contract of the call. -/
-theorem back_seg_fault {L : Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
-    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)
+theorem back_seg_fault [CallShape] {L : Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
+    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws callRepr) (hC : LabsRo Z σ0 m0)
     (hf : FaultRun x program m1 e) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q)
-    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl true
+    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl true
       { m with dmem := w })
     (hlv : EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hlb : EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
@@ -384,11 +385,11 @@ theorem back_seg_fault {L : Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm
     (fun R r H plan prog T s bl t m ⟨a, ⟨b1, b2, b3, b4, _⟩, c⟩ ↦ hseg R r H plan prog T s bl t m ⟨a, ⟨b1, b2, b3, b4⟩, c⟩)
 
 /-- `back_walk_fault_from` with `TOPOLOGY` set at a return with the error. -/
-theorem back_walk_fault_fact {L : Prop} {Dw : (BitVec 64 → Prop) → List Region → Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
-    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl false m)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)
+theorem back_walk_fault_fact [CallShape] {L : Prop} {Dw : (BitVec 64 → Prop) → List Region → Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
+    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H x program bl false m)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws callRepr) (hC : LabsRo Z σ0 m0)
     (hf : FaultRun x program m1 e) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q) (hT : TopologyAt T w)
-    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl false
+    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl false
       { m with dmem := w })
     (hlv : EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hlb : EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
@@ -404,7 +405,7 @@ theorem back_walk_fault_fact {L : Prop} {Dw : (BitVec 64 → Prop) → List Regi
         m st'.data) ∨ Stp st' ∨ (¬ L ∧ LostAt k e m st')) st := by
   obtain ⟨d0, pb, bl1, hd0, -, ⟨hk, hvk, g, P, st0, B0, F, rest, n1, n2, n3, hA, hm, hd, hrt, hb, rfl, hB, hN, hrest⟩, ⟨hpc, hret⟩, -, hpre, hti⟩ := hc
   obtain ⟨hs2, hm2, hb0⟩ := back_facts h.base hout htop h2
-  have he := (entry_of_shared h2 hsp hv hO hP shimRepr_name).1
+  have he := (entry_of_shared h2 hsp hv hO hP callRepr_name).1
   rw [hb0 hk 0 hvk] at hb hpre
   -- the shared memory at the call; `TOPOLOGY` is `w`'s
   obtain ⟨⟨H1, h1, hla, h3, h4⟩, hx1, hx2⟩ := b1
@@ -415,7 +416,7 @@ theorem back_walk_fault_fact {L : Prop} {Dw : (BitVec 64 → Prop) → List Regi
       fun hx ↦ (wOwn_call he hlv hrt hd hb q hx).1 (.inr (.inl (.inl (hheld q hq))))⟩
   have est : st = ⟨st.data, Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel⟩ := by rw [← hpc]
   rw [est]
-  refine ((hwalk _) r _ _ _ t st.data ⟨hpre, hti (.of_sums (shimRepr_bare h2.prog) (hsp.sums hv))⟩).bind fun st2 hst ↦ ?_
+  refine ((hwalk _) r _ _ _ t st.data ⟨hpre, hti (.of_sums (callRepr_bare h2.prog) (hsp.sums hv))⟩).bind fun st2 hst ↦ ?_
   rcases hst with ⟨hpc2, hsp2, hpost, hlan⟩ | hst
   swap
   · exact .done _ (.inr (.inl hst))
@@ -453,11 +454,11 @@ theorem back_walk_fault_fact {L : Prop} {Dw : (BitVec 64 → Prop) → List Regi
       fun _ ⟨a1, a2, a3, a4⟩ ↦ .inl ⟨a1, a2, .inl ⟨post_fault a3, a4⟩⟩
 
 /-- **`back_walk_fault` for each `tp`**: with `TOPOLOGY` set at the entry (`tp = true`) it is set at the return. -/
-theorem back_walk_fault_from {L : Prop} {Dw : (BitVec 64 → Prop) → List Region → Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
-    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl false m)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)
+theorem back_walk_fault_from [CallShape] {L : Prop} {Dw : (BitVec 64 → Prop) → List Region → Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
+    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H x program bl false m)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws callRepr) (hC : LabsRo Z σ0 m0)
     (hf : FaultRun x program m1 e) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q) (hT : TopologyAt T w)
-    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl false
+    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl false
       { m with dmem := w })
     (hlv : EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hlb : EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
@@ -476,11 +477,11 @@ theorem back_walk_fault_from {L : Prop} {Dw : (BitVec 64 → Prop) → List Regi
 
 /-- **From the call of `walk::<Mem>` to `execute_once`'s return**, for a run that fails. The premises are `back_seg_fault`'s, with `hwalk`, the contract of the walk,
 and `hT`, the threads that `PoolIn` names. -/
-theorem back_walk_fault {L : Prop} {Dw : (BitVec 64 → Prop) → List Region → Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
-    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl false m)
-    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)
+theorem back_walk_fault [CallShape] {L : Prop} {Dw : (BitVec 64 → Prop) → List Region → Prop} {Block : Type} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
+    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H x program bl false m)
+    (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws callRepr) (hC : LabsRo Z σ0 m0)
     (hf : FaultRun x program m1 e) (hout : SameOutside m.dmem w InTopo) (htop : ∀ q, InTopo q → HeldMem σ H q) (hT : TopologyAt T w)
-    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl false
+    (h2 : ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl false
       { m with dmem := w })
     (hlv : EntryLive (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hlb : EoLabs (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
@@ -497,10 +498,10 @@ theorem back_walk_fault {L : Prop} {Dw : (BitVec 64 → Prop) → List Region �
   back_walk_fault_from (tp := false) hpl h hsp hv hO hP hC hf hout htop hT h2 hlv hlb b1 hc hfree hfs hSf hkr hkm hwalk
 
 /-- **`once_known_fault_tight_from` with what an error leaves of `TOPOLOGY`**: it is set, unless the main frame is too large (`TopologyIfFrame`). -/
-theorem once_known_fault_fact {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : ExecError} (hpl : Placed code k)
-    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl seg m)
+theorem once_known_fault_fact [CallShape] {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : ExecError} (hpl : Placed code k)
+    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : RunFails x program e)
-    (hO : OnceConsts Z σ0 m0) (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hLab : LabsRo Z σ0 m0) (hP : ProgramLaws shimRepr)
+    (hO : OnceConsts Z σ0 m0) (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hLab : LabsRo Z σ0 m0) (hP : ProgramLaws callRepr)
     (hlive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame + frameSize)) (S + segRunFrame + frameSize + 8))
     (hvec : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .r9) 24)
     {Cs : MachineState → Prop} (hal : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st) (hset : ProverX64V3Clmul.DispKit.SetupsFrom tp ms.dmem Stp Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
@@ -510,7 +511,7 @@ theorem once_known_fault_fact {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e :
     (hnew : ∀ Sh, ProverX64V3Clmul.Execute.SegWalk.ExecErrorNewAllocSpec (plainRt rt Sh) (S + segRunFrame)) (hshort : ∀ Sh, ErrNewShort (plainRt rt Sh) (S + segRunFrame) Stp) (htls : TlsGetAddrSpec rt (S + segRunFrame) tb)
     (L : ∀ Sh, OnceLib (plainRt rt Sh) (S + segRunFrame)) (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
     (henv : ∀ w, SameOutside m.dmem w InTopo →
-      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
+      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ ProverAsm.Statement.TranscriptTier.InRegions proveImage.fixed q)
     (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
@@ -525,7 +526,7 @@ theorem once_known_fault_fact {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e :
   rcases hf with ⟨m1, hf⟩ | ⟨hl, rfl⟩
   swap
   · -- the main frame is too large: the error comes before the walk
-    exact (early_call_of (Block := Block) (Rel := faultRunAny ⟨0, .outOfMemory⟩) (topoIf_stable (whole_stable _)) hpl h hsp hv hO hP shimRepr_name (WalkMem.bare_noLong (shimRepr_bare h.prog)) hl (L (onceVocab tb cell off σs ms w0).Sh).bcmp hdk hfmt hshort fun _ ↦ .inr rfl).mono
+    exact (early_call_of (Block := Block) (Rel := faultRunAny ⟨0, .outOfMemory⟩) (topoIf_stable (whole_stable _)) hpl h hsp hv hO hP callRepr_name (WalkMem.SitesShort.noLong (WalkMem.SitesLaw.short (callRepr_bare h.prog))) hl (L (onceVocab tb cell off σs ms w0).Sh).bcmp hdk hfmt hshort fun _ ↦ .inr rfl).mono
       fun _ h ↦ h.imp (fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2, .inl ⟨post_fault a3, fun h ↦ absurd hl (Nat.not_le.2 h)⟩⟩) .inl
   have hnm : (program.decoded.witness.map (·.1)).Nodup := by
     obtain ⟨-, -, hwit, -⟩ := hsp.context hv
@@ -551,10 +552,10 @@ theorem once_known_fault_fact {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e :
   | false => exact (back_walk_fault_fact hpl h hsp hv hO hP hLab hf hout htop hT h2 hlv hlb b1 hc hfree hfs hSf hkr hkm hwalk).mono fun _ ↦ Or.imp_left fun ⟨a1, a2, a3⟩ ↦ ⟨a1, a2, a3.mono fun _ h _ ↦ h⟩
 
 /-- **`once_known_fault_tight` for each `tp`**: with `TOPOLOGY` set at the entry (`tp = true`) no stop of its setup is asked, and it is set at the return. `hset`: the setups' stops, as far as this run can call them. -/
-theorem once_known_fault_tight_from {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : ExecError} (hpl : Placed code k)
-    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl seg m)
+theorem once_known_fault_tight_from [CallShape] {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : ExecError} (hpl : Placed code k)
+    (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : RunFails x program e)
-    (hO : OnceConsts Z σ0 m0) (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hLab : LabsRo Z σ0 m0) (hP : ProgramLaws shimRepr)
+    (hO : OnceConsts Z σ0 m0) (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hLab : LabsRo Z σ0 m0) (hP : ProgramLaws callRepr)
     (hlive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame + frameSize)) (S + segRunFrame + frameSize + 8))
     (hvec : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .r9) 24)
     {Cs : MachineState → Prop} (hal : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st) (hset : ProverX64V3Clmul.DispKit.SetupsFrom tp ms.dmem Stp Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
@@ -564,7 +565,7 @@ theorem once_known_fault_tight_from {Ln : Prop} {Block : Type} {n St Sp Sd : Nat
     (hnew : ∀ Sh, ProverX64V3Clmul.Execute.SegWalk.ExecErrorNewAllocSpec (plainRt rt Sh) (S + segRunFrame)) (hshort : ∀ Sh, ErrNewShort (plainRt rt Sh) (S + segRunFrame) Stp) (htls : TlsGetAddrSpec rt (S + segRunFrame) tb)
     (L : ∀ Sh, OnceLib (plainRt rt Sh) (S + segRunFrame)) (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
     (henv : ∀ w, SameOutside m.dmem w InTopo →
-      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
+      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.base.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ ProverAsm.Statement.TranscriptTier.InRegions proveImage.fixed q)
     (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
@@ -580,10 +581,10 @@ theorem once_known_fault_tight_from {Ln : Prop} {Block : Type} {n St Sp Sd : Nat
 
 
 /-- **`once_known_fault_tight`, where the ends of the two setups are asked only if the pool is not set up at the call** (`hset`). `hal`: `Stp` has a failed allocation. -/
-theorem once_known_fault_tight_uninit {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : ExecError} (hpl : Placed code k)
-    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl seg m)
+theorem once_known_fault_tight_uninit [CallShape] {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : ExecError} (hpl : Placed code k)
+    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : RunFails x program e)
-    (hO : OnceConsts Z σ0 m0) (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hLab : LabsRo Z σ0 m0) (hP : ProgramLaws shimRepr)
+    (hO : OnceConsts Z σ0 m0) (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hLab : LabsRo Z σ0 m0) (hP : ProgramLaws callRepr)
     (hlive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame + frameSize)) (S + segRunFrame + frameSize + 8))
     (hvec : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .r9) 24)
     {Cs : MachineState → Prop} (hal : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st) (hset : PoolUninit ms.dmem → ProverX64V3Clmul.DispKit.SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
@@ -593,7 +594,7 @@ theorem once_known_fault_tight_uninit {Ln : Prop} {Block : Type} {n St Sp Sd : N
     (hnew : ∀ Sh, ProverX64V3Clmul.Execute.SegWalk.ExecErrorNewAllocSpec (plainRt rt Sh) (S + segRunFrame)) (hshort : ∀ Sh, ErrNewShort (plainRt rt Sh) (S + segRunFrame) Stp) (htls : TlsGetAddrSpec rt (S + segRunFrame) tb)
     (L : ∀ Sh, OnceLib (plainRt rt Sh) (S + segRunFrame)) (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
     (henv : ∀ w, SameOutside m.dmem w InTopo →
-      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
+      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ ProverAsm.Statement.TranscriptTier.InRegions proveImage.fixed q)
     (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
@@ -608,10 +609,10 @@ theorem once_known_fault_tight_uninit {Ln : Prop} {Block : Type} {n St Sp Sd : N
   once_known_fault_tight_from (tp := false) hpl h hsp hv hf hO hCl hC hLab hP hlive hvec hal (.of_stops hset) hcs hst hD hX hXO hI hfmt hnew hshort htls L hte henv hvi hfree hfs hSf hdk hkr hkm hseg hwalk
 
 /-- **`once_known_fault` where the contract of `segments::run` is only for calls with few shared reads** (`TightAt`). -/
-theorem once_known_fault_tight {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : ExecError} (hpl : Placed code k)
-    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl seg m)
+theorem once_known_fault_tight [CallShape] {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : ExecError} (hpl : Placed code k)
+    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : RunFails x program e)
-    (hO : OnceConsts Z σ0 m0) (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hLab : LabsRo Z σ0 m0) (hP : ProgramLaws shimRepr)
+    (hO : OnceConsts Z σ0 m0) (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hLab : LabsRo Z σ0 m0) (hP : ProgramLaws callRepr)
     (hlive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame + frameSize)) (S + segRunFrame + frameSize + 8))
     (hvec : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .r9) 24)
     {Cs : MachineState → Prop} (hset : ProverX64V3Clmul.DispKit.SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hst : StopsOk Cs)
@@ -621,7 +622,7 @@ theorem once_known_fault_tight {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e 
     (hnew : ∀ Sh, ProverX64V3Clmul.Execute.SegWalk.ExecErrorNewAllocSpec (plainRt rt Sh) (S + segRunFrame)) (hshort : ∀ Sh, ErrNewShort (plainRt rt Sh) (S + segRunFrame) Stp) (htls : TlsGetAddrSpec rt (S + segRunFrame) tb)
     (L : ∀ Sh, OnceLib (plainRt rt Sh) (S + segRunFrame)) (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
     (henv : ∀ w, SameOutside m.dmem w InTopo →
-      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
+      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ ProverAsm.Statement.TranscriptTier.InRegions proveImage.fixed q)
     (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)
@@ -637,10 +638,10 @@ theorem once_known_fault_tight {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e 
 
 /-- **A call of `execute_once` on the input of a run that fails**: from the entry it returns with the error, or with `None` if it has segments; or it ends in `Stp`, or without the clause `Ln`
 of the interpreters' contracts in `LostAt`. `hal`: `Stp` has each allocation failure's entry. The premises are `seed_run`'s, those of the code past the call, and the contracts of the two interpreters (`hseg`, `hwalk`). -/
-theorem once_known_fault {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : ExecError} (hpl : Placed code k)
-    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl seg m)
+theorem once_known_fault [CallShape] {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : ExecError} (hpl : Placed code k)
+    (h : ExecuteOncePre (onceVocab tb cell off σs ms w0).whole Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ H x program bl seg m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hf : RunFails x program e)
-    (hO : OnceConsts Z σ0 m0) (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hLab : LabsRo Z σ0 m0) (hP : ProgramLaws shimRepr)
+    (hO : OnceConsts Z σ0 m0) (hCl : LoopConsts Z σ0 m0) (hC : SegConsts Z σ0 m0) (hLab : LabsRo Z σ0 m0) (hP : ProgramLaws callRepr)
     (hlive : StackOffLive σ (rspOf m - BitVec.ofNat 64 (S + segRunFrame + frameSize)) (S + segRunFrame + frameSize + 8))
     (hvec : ∀ b ∈ σ.live, Apart b.1 b.2 (reg m .r9) 24)
     {Cs : MachineState → Prop} (hset : ProverX64V3Clmul.DispKit.SetupStops Stp rt tb off) (hcs : ∀ st, Cs st → Stp st) (hal : ∀ st, ProverAsm.Statement.AtAllocFailure st → Stp st) (hst : StopsOk Cs)
@@ -650,7 +651,7 @@ theorem once_known_fault {Ln : Prop} {Block : Type} {n St Sp Sd : Nat} {e : Exec
     (hnew : ∀ Sh, ProverX64V3Clmul.Execute.SegWalk.ExecErrorNewAllocSpec (plainRt rt Sh) (S + segRunFrame)) (htls : TlsGetAddrSpec rt (S + segRunFrame) tb)
     (L : ∀ Sh, OnceLib (plainRt rt Sh) (S + segRunFrame)) (hte : Apart (addrOf Hints.tableLabel) Hints.tableBytes (gotAddr "__errno_location") 8)
     (henv : ∀ w, SameOutside m.dmem w InTopo →
-      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
+      ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 callRepr rt (S + segRunFrame + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt (S + segRunFrame) σ (HeldMem σ H) program { m with dmem := w }))
     (hvi : ∀ q, InRange (reg m .r9) 24 q → ¬ ProverAsm.Statement.TranscriptTier.InRegions proveImage.fixed q)
     (hfree : FreeSpec rt (S + segRunFrame)) {Sf kr km : Nat} (hfs : FreeSpec rt Sf) (hSf : Sf + 64 ≤ S + segRunFrame) (hdk : DfKept)

@@ -15,6 +15,7 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Hints (GPow)
@@ -123,7 +124,7 @@ theorem onceRuns_of_libs {tb : BitVec 64} (h1 : ∀ st, Prep.JoinStop st → Stp
   fun R H e a1 a2 a3 a4 a5 hp hE ↦ onceRuns_of_libs_at (.wide h1) (.wide h1) (fun _ ↦ h2.poolEnds) hS hcell hc hlib R H e a1 a2 a3 a4 a5 hp ⟨rfl, rfl⟩ hE
 
 /-- **`segRun_of_libs` for each stop set `J`** of the claims, at the program's plan and first state (`hT`). -/
-theorem segRun_of_libs_at {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {H0 : BitVec 64 → Prop} {J : MachineState → Prop}
+theorem segRun_of_libs_at [CallShape] {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {H0 : BitVec 64 → Prop} {J : MachineState → Prop}
     (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
     (hroom : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ProverAsm.Statement.ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program)
     (hJ : ClaimStops J Stp)
@@ -135,7 +136,7 @@ theorem segRun_of_libs_at {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statement
   segRun_atOnce_at hp hal hroom ⟨loopBy_seed, ShortBy.start hv hsp⟩ (onceRuns_of_libs_at hJ hT h2 hS rfl hc hlib)
 
 /-- **`segRun_of_libs_at` for the calls with few shared reads** (`SegRunAtTight`). -/
-theorem segRun_of_libs_tight {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {H0 : BitVec 64 → Prop} {J : MachineState → Prop}
+theorem segRun_of_libs_tight [CallShape] {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {H0 : BitVec 64 → Prop} {J : MachineState → Prop}
     (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
     (hroom : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ProverAsm.Statement.ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program)
     (hJ : ClaimStops J Stp)
@@ -148,7 +149,7 @@ theorem segRun_of_libs_tight {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statem
 
 /-- **`segments::run`'s contract at `execute_once`'s calls**, warm and cold, from its callees' contracts (`hlib`). `hal`: the constant pools' alignment in the image;
 `hv`, `hsp`: the input and the program of the run, which bound the streams. -/
-theorem segRun_of_libs {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {H0 : BitVec 64 → Prop}
+theorem segRun_of_libs [CallShape] {tb : BitVec 64} {S0 k : Nat} {x : ProverAsm.Statement.Input} {program : ProverAsm.Model.Shim.Program} {H0 : BitVec 64 → Prop}
     (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hal : ∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0)
     (hroom : drainFrame + 232 ≤ S + WalkMem.walkFrame) (hv : ProverAsm.Statement.ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program)
     (h1 : ∀ st, Prep.JoinStop st → Stp st) (h2 : SetupStops Stp rt tb off) (hS : Sr ≤ S)

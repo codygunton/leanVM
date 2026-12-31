@@ -19,6 +19,7 @@ import ProverAsm.Heavy
 
 namespace ProverAsm.Contract.Prove.Handoff
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Protocol.Verifier LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Bus.LayoutDrop (layoutBlocks)
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
@@ -27,7 +28,6 @@ open ProverAsm.Statement.Build.X64 (GPowTablesAt gPowBlocks gPowTablesLabel)
 open ProverAsm.Statement.Commit (off)
 open ProverAsm.Contract.Prove.PlacedCode (RunCode)
 open ProverAsm.Model.End (HeapBlock)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre headRepr_run prove_head)
 open ProverX64V3Clmul.DispKit (Runs eventually_runsBy)
 open NativeRustc.ElfWitness (Sizes FlatSec)
@@ -61,12 +61,12 @@ variable [Host] {cold : Option Nat} {rt : Runtime} {S T k unit cap tlsOff : Nat}
 local notation "Hw" => warmHold σ tb T pool wp sc mx.dmem
 
 /-- **`entry_at118` with the way the arguments are read** (`CallerFacts`, `ArgBytes`): `a` is one choice of the build's arguments, for each replay the same reading of the memory at 118. -/
-theorem entry_args118
+theorem entry_args118 [CallShape]
     (W : WarmBaseAt cold σ mx tb tlsOff (S + hF.P + 8) unit R buf cap T pool wp cell sc)
     (P : PoolPlaced σ T pool wp cell sc mx.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem)
     (hG : PoolGiven rt σ tb tlsOff bl mx sc cold)
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hc : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
-    (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+    (h : ProveExecutionHeldPre Hw callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt x.prog img steps e program ks)
@@ -252,12 +252,12 @@ theorem entry_args118
 
 /-- **The build's start in the real run**: each state at 118 that the run from `prove_execution`'s entry reaches (`At118At`) has `Entry`, `BuildRest` and `TABLES` built. The
 blocks that the caller keeps are the program's and `TABLES`' buffers. Those that the build and the trace's drop free are the run's and the lanes'. -/
-theorem entry_at118
+theorem entry_at118 [CallShape]
     (W : WarmBaseAt cold σ mx tb tlsOff (S + hF.P + 8) unit R buf cap T pool wp cell sc)
     (P : PoolPlaced σ T pool wp cell sc mx.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem)
     (hG : PoolGiven rt σ tb tlsOff bl mx sc cold)
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hc : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
-    (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+    (h : ProveExecutionHeldPre Hw callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hM : LateCaller σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt x.prog img steps e program ks)
@@ -345,7 +345,7 @@ variable {C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTr
   {sp sq sv : FlatSec Instr ConstExpr} {Q : RtState → List (BitVec 64 × Nat) → BuildArgs → MachineData → MachineState → Prop}
 
 /-- **`from_entry` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
-theorem from_entry_causes {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : MachineData} {n Sf Sl : Nat} {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode k)
+theorem from_entry_causes [CallShape] {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : MachineData} {n Sf Sl : Nat} {Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds} (hLc : ProverAsm.Contract.Prove.EntryImage.HasAlloc Lc) (K : RunCode k)
     (h : SharedEntry (runRepr Block) rt tb cell tlsOff σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb tlsOff n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem) (ht : ∃ nt < 2 ^ 64, TopologyAt nt mx.dmem) (hb : TablesBuilt mx.dmem) (hc : BuildLink)
@@ -387,7 +387,7 @@ theorem from_entry_causes {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms 
 
 The premises that no theorem here gives: on the image and the pool at the call `himg`, `hZ`, `hu`, `ht`, `hb`; on the linked file `K`, `hlo`, `hc`, `hpath`; on the caller `h`,
 `hstk`, `hL`, `hM`, `hC`; on the run `hrun` (its rows are those of a run of `x.prog`), `hspan`, `hstack` and `hρ`; and the library (`hSf`, `hfree`). -/
-theorem from_entry {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : MachineData} {n Sf Sl : Nat} (K : RunCode k)
+theorem from_entry [CallShape] {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m0 ms : MachineData} {n Sf Sl : Nat} (K : RunCode k)
     (h : SharedEntry (runRepr Block) rt tb cell tlsOff σs ms Z σ0 m0 (S + hF.P + 8) σ H x program bl e ks ebl kbl ρ mx)
     (himg : CallImage proveImageAll σ0 tb tlsOff n unit R buf cap m0) (hZ : ∀ q, Z q → ¬ InRegions proveImageAll.fixed q)
     (hu : HoleUnmapped m0.dmem) (ht : ∃ nt < 2 ^ 64, TopologyAt nt mx.dmem) (hb : TablesBuilt mx.dmem) (hc : BuildLink)
@@ -426,7 +426,7 @@ accesses. It says more than `ProveModel.known`, which names some program. -/
 
 /-- **`prove_execution` in a call of Prove, from its entry to the cuts of the build** (`PacketCuts`, with the window at 1856 in them), or to `FrontErr`, or to a stop. `e` and `ks` are what `execute_with` returned. The stacks
 of the build's library follow from `ProveLibrary`. `RunsProg` and `ValidInput` are the caller's. -/
-theorem prove_execution_packets (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem prove_execution_packets_on [CallShape] (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) (hX : RunsProg C x program) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -463,6 +463,19 @@ theorem prove_execution_packets (K : RunCode cd) (L : BuildRunLink) (E : LayoutS
     hlib.2.2.2.2.2.2.2.2.1 (LayoutCall.of_run K (LayoutLib.of_contracts B.contracts.1 (Nat.le_add_right _ 176)) E (by omega) (by omega) (by omega) (by omega))
     hstk hL hM hC hrun hspan (A.made.stacked hv) rfl fun σ' hold a m1 F R hpow _ ↦ packets_run K F hB hpow R
   exact ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, κ, img, steps, hran, hrun'⟩
+
+/-- **`prove_execution_packets_on` for the C entry's program** (`shimRepr`). -/
+theorem prove_execution_packets (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+    (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
+    (hv : ProverAsm.Statement.ValidInput x) (hX : RunsProg C x program) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
+    (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
+    (hb : TablesBuilt st.data.dmem) :
+    ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
+      (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (κ : Nat) (img : MemoryImage κ) (steps : Array Step),
+      C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
+      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+        fun σ' hold a m1 ↦ PacketCuts b.rt (execStack b + 8) cd σ' tb off x (reg st.data .r8) hold a m1) st :=
+  prove_execution_packets_on K L E B hv hX A h hb
 
 end
 

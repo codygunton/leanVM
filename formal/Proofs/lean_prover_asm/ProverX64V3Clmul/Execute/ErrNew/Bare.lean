@@ -37,7 +37,7 @@ theorem execErrorNew_short (he : Placed ProverX64V3Clmul.Execute.ExecErrorNew.co
 /-- **`ExecError::new` meets it**, with 576 bytes of stack more than the C library's functions take. -/
 theorem execErrorNew_bare (he : Placed ProverX64V3Clmul.Execute.ExecErrorNew.code k) (hf : ProverAsm.Runtime.X64.Fmt.FmtPlaced)
     (hc : LibSpecs rt S0) (hS : S0 + 576 ≤ S) : ExecErrorNewBareSpec rt S :=
-  fun σ m hm ↦ (execErrorNew_short he hf hc hS σ m hm).mono fun _ h ↦ h.imp_right (·.imp fun h hb ↦ h hb.noLongName)
+  fun σ m hm ↦ (execErrorNew_short he hf hc hS σ m hm).mono fun _ h ↦ h.imp_right (·.imp fun h hb ↦ h hb.noLong)
 
 end
 
