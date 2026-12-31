@@ -102,12 +102,13 @@ theorem rows_keccak_of_witness {prog : LeanIsaProgram} {input : PublicInput}
 /-! ## The open work -/
 
 /-- **`cpu::build`'s Keccak data, lane A's part** (owner: lane A, `cpu::build`): `KeccakBuildEnds`
-but the lanes' count. -/
+but the lanes' count. `column` speaks of the `50` slots that `write_committed` writes; the tables' fill writes the other
+`14` later. -/
 structure KeccakBuildA {T : Types} (C : Callees T) (w : Orch.Witness T) (blocks : Blocks)
     (W : LeanVM.Prover.Witness) (steps : Nat) : Prop where
   steps_eq : steps = W.rows.getD opKeccak 0
   reduction : w.keccakReduction = ⟨shape steps, steps⟩
-  column : qKeccakOf w = (Blocks.place C blocks steps).1
+  column : ∀ i < 50 * 2 ^ (shape steps).nLog, (qKeccakOf w).getD i 0 = (Blocks.place C blocks steps).1.getD i 0
   qKeccak : qKeccakOf w = W.cols.getD qkeccak #[]
 
 /-! ## The lanes -/
