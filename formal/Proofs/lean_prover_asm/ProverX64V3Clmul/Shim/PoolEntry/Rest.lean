@@ -11,8 +11,8 @@ import ProverAsm.Heavy
 
 **`P05Rest`**: the statement `P05` of the pool, without its two clauses on the table fills and on the build's progress, in the same words and with the same four premises. **`p05Rest`** proves it with no premise beside these.
 
-**Not said**: the two clauses. `P05` asks them for each state with their preconditions; `Fill.lean` and `Build.lean` prove them from what these preconditions lack, and `FillInTask.lean` shows a state
-that the first one should not allow.
+**Not said**: the two clauses. `P05` asks them for each state with their preconditions; `Fill.lean` and `Build.lean` prove them from what these preconditions lack, and `FillInTask.lean` says what the
+first one gives at a call with `IN_TASK` in a window.
 -/
 
 namespace Wave0.Runtime
