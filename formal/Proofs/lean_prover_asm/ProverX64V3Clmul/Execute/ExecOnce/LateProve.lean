@@ -431,7 +431,7 @@ theorem return_from_ret_fact {st f : MachineState} {σ σ' : RtState} {m1 m' : M
     {bl : List HeapBlock} {C : Callees (EntryTypes RunTrace Block)} {V' : ExecVocab} {Q : DataMem → Prop} {Sf : Nat}
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.S)
+    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.rt b.S)
     (hne : ∀ bs, ProverAsm.Model.End.proveBytes C x.prog x.input program program.decoded.witness x.rho ≠ .ok bs)
     (Z : Restarted shimRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ' m1 m' L d) (hM : withTables M st.data.dmem = withTables M d)
     (hup : ∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live) (hnew : NewOrOld (b.restart d (σ'.without L)) σ.live)
@@ -507,7 +507,7 @@ theorem return_from_ret {st f : MachineState} {σ σ' : RtState} {m1 m' : Machin
     {bl : List HeapBlock} {C : Callees (EntryTypes RunTrace Block)} {Sf : Nat}
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.S)
+    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.rt b.S)
     (hne : ∀ bs, ProverAsm.Model.End.proveBytes C x.prog x.input program program.decoded.witness x.rho ≠ .ok bs)
     (Z : Restarted shimRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ' m1 m' L d) (hM : withTables M st.data.dmem = withTables M d)
     (hup : ∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live) (hnew : NewOrOld (b.restart d (σ'.without L)) σ.live)
@@ -527,7 +527,7 @@ theorem return_from_call_fact {st : MachineState} {G : MachineState → Prop} {�
     {bl : List HeapBlock} {C : Callees (EntryTypes RunTrace Block)} {V' : ExecVocab} {Q : DataMem → Prop} {Sf : Nat}
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.S)
+    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.rt b.S)
     (hne : ∀ bs, ProverAsm.Model.End.proveBytes C x.prog x.input program program.decoded.witness x.rho ≠ .ok bs)
     (Z : Restarted shimRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ' m1 m' L d) (hM : withTables M st.data.dmem = withTables M d)
     (hup : ∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live) (hnew : NewOrOld (b.restart d (σ'.without L)) σ.live)
@@ -549,7 +549,7 @@ theorem return_from_call {st : MachineState} {G : MachineState → Prop} {σ σ'
     {bl : List HeapBlock} {C : Callees (EntryTypes RunTrace Block)} {Sf : Nat}
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.S)
+    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.rt b.S)
     (hne : ∀ bs, ProverAsm.Model.End.proveBytes C x.prog x.input program program.decoded.witness x.rho ≠ .ok bs)
     (Z : Restarted shimRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ' m1 m' L d) (hM : withTables M st.data.dmem = withTables M d)
     (hup : ∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live) (hnew : NewOrOld (b.restart d (σ'.without L)) σ.live)
@@ -569,7 +569,7 @@ theorem late_from_ret_fact {st f : MachineState} {σ σ' : RtState} {m1 m' : Mac
     {bl : List HeapBlock} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {V' : ExecVocab} {Q : DataMem → Prop} {Sf : Nat}
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.S)
+    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.rt b.S)
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     (Z : Restarted shimRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ' m1 m' L d) (hM : withTables M st.data.dmem = withTables M d)
     (hup : ∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live) (hnew : NewOrOld (b.restart d (σ'.without L)) σ.live)
@@ -597,7 +597,7 @@ theorem late_from_ret {st f : MachineState} {σ σ' : RtState} {m1 m' : MachineD
     {bl : List HeapBlock} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {Sf : Nat}
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.S)
+    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.rt b.S)
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     (Z : Restarted shimRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ' m1 m' L d) (hM : withTables M st.data.dmem = withTables M d)
     (hup : ∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live) (hnew : NewOrOld (b.restart d (σ'.without L)) σ.live)
@@ -616,7 +616,7 @@ theorem late_from_call_fact {st : MachineState} {G : MachineState → Prop} {σ 
     {bl : List HeapBlock} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {V' : ExecVocab} {Q : DataMem → Prop} {Sf : Nat}
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.S)
+    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.rt b.S)
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     (Z : Restarted shimRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ' m1 m' L d) (hM : withTables M st.data.dmem = withTables M d)
     (hup : ∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live) (hnew : NewOrOld (b.restart d (σ'.without L)) σ.live)
@@ -636,7 +636,7 @@ theorem late_from_call {st : MachineState} {G : MachineState → Prop} {σ σ' :
     {bl : List HeapBlock} {e : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block)} {ks : ProverAsm.Model.Orch.Blocks} {Sf : Nat}
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0)
     (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
-    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.S)
+    (hfree : FreeSpec b.rt b.S) (hfree' : FreeSpec b.rt Sf) (hdrop : ∀ rt, FreeSpec rt Sf → ProverX64V3Clmul.Shim.ProgramDropSpec shimRepr rt b.S) (hmc : MemcpySpec b.rt b.S)
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     (Z : Restarted shimRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ' m1 m' L d) (hM : withTables M st.data.dmem = withTables M d)
     (hup : ∀ c ∈ σ.live, Meets (sharedMem tb (withTables M d) t) c → c ∈ (σ'.without L).live) (hnew : NewOrOld (b.restart d (σ'.without L)) σ.live)

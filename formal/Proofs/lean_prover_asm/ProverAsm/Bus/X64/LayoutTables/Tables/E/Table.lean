@@ -50,7 +50,7 @@ theorem eTM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
   g_tabNz hp hpre hS wETM (.inl (by decide +kernel)) eTM_edge eTM_within eTM_cov hA
 
 /-- **`memset` of the padding's first seven elements**, from `eTB` to `eTS`. -/
-theorem eTB_step (hp : Placed code k) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
+theorem eTB_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 eTB (TabB rt σ0 m0 8 rTE 8) g st) :
     Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eTS (TabS rt σ0 m0 8 rTE 8) g' st') st :=
   g_tabSet hp hset hSr hpre wETB rfl eTB_call eTB_cov eTB_regs (by decide) (by decide)
@@ -72,7 +72,7 @@ theorem eTL_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
     eTL_words.1 eTL_words.2.1 eTL_words.2.2.1 eTL_words.2.2.2.1 (by decide) rfl rfl rfl rfl hA
 
 /-- **SET's `Table`**, from `eMC` to `fE`. -/
-theorem phaseE2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
+theorem phaseE2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eMC (GFacts rt σ0 m0 8 rMCE []) g st) :
     Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fE (GFacts rt σ0 m0 0 rF0 []) g' st')
@@ -89,7 +89,7 @@ theorem phaseE2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpe
 /-- **Phase E**, from `eD` (phase D done) to F's entry `fE`: SET's `Table` at the frame's 920. -/
 theorem phaseE (hp : Placed code k) {Sn Sc Sl Sd Sb Sm : Nat} (hnamed : NamedTo Stp rt Sn)
     (hSn : namedStack Sn + 2064 ≤ S) (hc5 : ColsSpec 5 Sc) (hc3 : ColsSpec 3 Sc) (hSc : Sc + 2064 ≤ S)
-    (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S) (hcol : ColTo Stp rt Sl)
+    (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hcol : ColTo Stp rt Sl)
     (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedTo Stp rt Sd) (hSd : Sd + 2064 ≤ S) (hbc : BytecodeTo Stp rt Sb)
     (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hmc : MemoryColsTo Stp rt Sm) (hSm : memoryColsStack Sm 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}

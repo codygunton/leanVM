@@ -37,7 +37,7 @@ structure Hyps [Host] (PR : ProgramRepr) (C : Callees (EntryTypes Trace Block)) 
   hcpu : CpuProveSpec PR C c.rt c.S x
   hfree : FreeSpec c.rt c.S
   hdrop : ProgramDropSpec PR c.rt c.S
-  hmemcpy : MemcpySpec c.S
+  hmemcpy : MemcpySpec c.rt c.S
 
 /-- The hypotheses past `start`'s success, its run `r`. -/
 theorem Hyps.hyp [Host] {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {c : Ctx}

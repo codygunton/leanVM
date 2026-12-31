@@ -34,9 +34,9 @@ function's contract at every stack, a runtime whose memory says what it owns, an
 nothing of the host's other code. `Op` is what a call of `Once::call` that is open needs. -/
 structure LibOk [Host] (rt : Runtime) (tb : BitVec 64) (Op : OnceRun → Prop) : Prop where
   own : ∀ σ σ' d, rt.Inv σ d → rt.Inv σ' d → ∀ q, σ.own q → σ'.own q
-  memcpy : ∀ S, MemcpySpec S
-  memmove : ∀ S, MemmoveSpec S
-  memset : ∀ S, MemsetSpec S
+  memcpy : ∀ S, MemcpySpec rt S
+  memmove : ∀ S, MemmoveSpec rt S
+  memset : ∀ S, MemsetSpec rt S
   bcmp : ∀ S, BcmpSpecDf S
   calloc : ∀ S, CallocSpec rt S
   tls : ∀ S, TlsGetAddrSpec rt S tb

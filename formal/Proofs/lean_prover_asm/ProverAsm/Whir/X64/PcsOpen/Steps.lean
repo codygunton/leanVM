@@ -351,7 +351,7 @@ theorem free_call {Sg : Nat} (hfree : FreeSpec rt Sg) (hSg : Sg + 336 ≤ S) (hE
 
 /-- **`memcpy`** of `n` bytes at `s` into the whole block at RDI: `s` lies off what the runtime may change and off the
 stack. -/
-theorem memcpy_call {Sg : Nat} (hcpy : MemcpySpec Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0)
+theorem memcpy_call {Sg : Nat} (hcpy : MemcpySpec rt Sg) (hSg : Sg + 336 ≤ S) (hE : Entry rt S σ0 a m0)
     (ho : ∀ b ∈ old, b = a.oodBlock m0.dmem) (hA : AtC a m0 k A P g st) {Sy : SState}
     (hm : Match (A.envAt k g st.data) Sy st1.data) {i : Nat}
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "memcpy" i)) (hi : B.i = i) {σ : List (Nat × Sym)}

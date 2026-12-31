@@ -132,7 +132,7 @@ theorem data_pad : Data esPad := ⟨by simp [esPad, w, NativeRustc.length_wordBy
 
 /-- **P.04 (memory), `memset`, on the joint host**: the word at the base is `5` before and `0` after. -/
 theorem p04_padding_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
-    RtPre (wrt 64) (64 + 8) σ m ∧ MemsetSpec 64 ∧ WordAt m.dmem 0x20002000#64 8 5 ∧
+    RtPre (wrt 64) (64 + 8) σ m ∧ MemsetSpec (wrt 64) 64 ∧ WordAt m.dmem 0x20002000#64 8 5 ∧
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 1226) ∧ rspOf st.data = rspOf m ∧ st.data.df = false ∧
       BytesAt st.data.dmem 0x20002000#64 (List.replicate 8 0)) ⟨m, Host.addrOf (k + 1186)⟩ := by
   obtain ⟨_⟩ := WarmProve.end_exists
@@ -160,7 +160,7 @@ def mCpy [End] : MachineData where
 
 /-- **P.04 (memory), `memcpy`, on the joint host.** -/
 theorem p04_copy_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
-    RtPre (wrt 64) (64 + 8) σ m ∧ (reg m .rdx).toNat = 296 ∧ MemcpySpec 64 ∧
+    RtPre (wrt 64) (64 + 8) σ m ∧ (reg m .rdx).toNat = 296 ∧ MemcpySpec (wrt 64) 64 ∧
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2632) ∧ rspOf st.data = rspOf m ∧ st.data.df = false ∧
       BytesAt st.data.dmem (reg m .rdi) (bytesOf m.dmem (reg m .rsi) 296)) ⟨m, Host.addrOf (k + 2631)⟩ := by
   obtain ⟨_⟩ := WarmProve.end_exists

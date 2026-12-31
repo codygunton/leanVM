@@ -175,7 +175,7 @@ theorem once_of_prove [Host] {PR : ProgramRepr} {V : ExecVocab} {rt : Runtime} {
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} (hcp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp)
     (hcw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kw) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0)
     (hsh : SharedAt V S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0) (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0)
-    (hu : HoleUnmapped m0.dmem) (hl : ∀ q, scratchRet m0 S q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q) (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
+    (hu : HoleUnmapped m0.dmem) (hl : ∀ q, scratchRet m0 S q → ∀ b ∈ σ0.live, ¬ InRange b.1 b.2 q) (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! executeOnceLabel ∧ ∃ bl' seg,
       ExecuteOncePre V (fun q ↦ callMine S m0 q ∨ HeldMem σ0 H0 q) σ0 m0 PR rt So σ0 H0 x program bl' seg st.data) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   obtain ⟨C, hC, hrun⟩ := callees_one (Block := Unit)

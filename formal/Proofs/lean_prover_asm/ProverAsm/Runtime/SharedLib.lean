@@ -59,7 +59,8 @@ theorem PosixMemalignSpec.plain (h : PosixMemalignSpec rt S) (Sh : Shared) : Pos
 
 /-- **The library that a dispatch or a table takes**, for every shared memory. -/
 theorem LoneLib.plain {tb : BitVec 64} (L : LoneLib rt tb) (Sh : Shared) : LoneLib (plainRt rt Sh) tb where
-  mem := L.mem
+  mem := L.mem.of_inv fun _ _ ⟨r, _, d₁, e, h1, _, _, h2⟩ ↦
+    ⟨r, d₁, h1, fun q hq ↦ ⟨by rw [e]; exact .inl hq, h2 q (by rw [e]; exact .inl hq)⟩⟩
   plt := L.plt
   tls := L.tls.plain Sh
   cxa := L.cxa.plain Sh

@@ -143,7 +143,7 @@ theorem arg_word {j : Nat} (hj : j < 6) : wordOf dW (BitVec.ofNat 64 (8 * j)) 8 
 
 /-- **`mW` meets the frozen `RunLayersPre 0`** for `sRl`'s arguments `aRl`. -/
 theorem frozenPre_W : ProverAsm.Commit.X64.RunLayers.Frozen.RunLayersPre 0 aRl mW := by
-  obtain ⟨-, -, -, h4, h5, -, -, -, -, h10, -, h12, h13, -, -, -, -, -, -, -, -, -, -, h24⟩ := runLayers_pre
+  obtain ⟨-, -, -, h4, h5, -, -, -, -, h10, -, h12, h13, -, -, -, -, -, -, -, -, -, -, h24⟩ := runLayers_pre (rt := ProverAsm.Runtime.Witness.trivialRuntimeAt 0#64 (fun _ ↦ 0#64) fun _ ↦ 0#64)
   have hst : rspOf mW - BitVec.ofNat 64 0 = rspW := by decide
   refine ⟨rfl, by decide, ⟨Nat.zero_le _, by decide, ?_⟩, ?_, h5, ⟨nttEv, nttTb, nttAt_W, ?_, ?_⟩, rfl, rfl,
     ks_ext h10 (by decide), by unfold OffStack NoWrap Apart; decide, h12, h13, rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_, h24⟩

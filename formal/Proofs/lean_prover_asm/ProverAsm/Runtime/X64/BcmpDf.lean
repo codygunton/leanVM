@@ -2,6 +2,7 @@ module
 
 public import Elf.X64.Frame
 public import ProverAsm.Runtime.Mono
+public import ProverAsm.Runtime.X64.CallRule
 public import Bridge.ProverAsm.Statement.Runtime
 import ProverAsm.Heavy
 
@@ -31,10 +32,10 @@ def BcmpSpecDf [Host] (S : Nat) : Prop :=
 
 /-- **The contracts of the C library's memory functions**, with `B` bytes of stack. The contract of `bcmp` has the
 direction flag too, at its entry and at its return. -/
-structure MemSpecs [Host] (B : Nat) : Prop where
-  copy : MemcpySpec B
-  move : MemmoveSpec B
-  fill : MemsetSpec B
+structure MemSpecs [Host] (rt : Runtime) (B : Nat) : Prop where
+  copy : MemcpySpec rt B
+  move : MemmoveSpec rt B
+  fill : MemsetSpec rt B
   cmp : Spec (Kraken.label! "bcmp") (fun m ↦ BcmpPre B m ∧ m.df = false) fun m m' ↦ BcmpPost B m m' ∧ m'.df = false
 
 end
@@ -64,8 +65,15 @@ theorem BcmpSpecDf.of_kept (hk : DfKept) (h : BcmpSpec S) : BcmpSpecDf S := fun 
 
 /-- **The contracts of the four memory functions**, from the runtime's contracts and `bcmp`'s with the flag. -/
 theorem MemSpecs.of_contracts {rt : Runtime} {tb cell : BitVec 64} {off : Nat} (h : Contracts rt S tb cell off)
-    (hb : BcmpSpecDf S) : MemSpecs S :=
+    (hb : BcmpSpecDf S) : MemSpecs rt S :=
   ⟨h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, hb⟩
+
+/-- **The contracts of the memory functions for a runtime that has the fixed bytes of `rt`** (`Runtime.Fixes.of_inv`). -/
+theorem MemSpecs.of_inv {rt rt' : Runtime} (hi : ∀ σ d, rt'.Inv σ d → ∃ r d1, rt.Inv r d1 ∧ ∀ q, r.own q → σ.own q ∧ d.get? q = d1.get? q)
+    (h : MemSpecs rt S) : MemSpecs rt' S :=
+  ⟨Spec.weaken h.copy (fun _ ⟨a, b, c⟩ ↦ ⟨a, b, c.weaken fun _ _ ↦ .of_inv hi⟩) fun _ _ _ h ↦ h,
+    Spec.weaken h.move (fun _ ⟨a, c⟩ ↦ ⟨a, c.weaken fun _ _ ↦ .of_inv hi⟩) fun _ _ _ h ↦ h,
+    Spec.weaken h.fill (fun _ ⟨a, b, c⟩ ↦ ⟨a, b, c.weaken fun _ _ ↦ .of_inv hi⟩) fun _ _ _ h ↦ h, h.cmp⟩
 
 /-- **A call of `bcmp` in a segment of a claim, as the run of its code**: `MemCallIn` has the flag clear at the entry
 and tells the caller that it is clear at the return. Both are in `BcmpSpecDf`. -/

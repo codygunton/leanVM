@@ -258,10 +258,10 @@ open ProverAsm.Commit.X64.Complete
 /-- **From the filled unit to the call's return or its next `lock xadd`.** From `AtNode` the machine gets to a stop, to
 `complete`'s return if the group is a whole level, or to the `lock xadd` of the group's climb. The nodes' bytes are any
 set `Nd` that holds the nodes of that climb. -/
-theorem atNode_runN [Host] {Nd : BitVec 64 → Prop} {kq : Nat} {C : Complete.Call}
+theorem atNode_runN [Host] {rt : Runtime} {Nd : BitVec 64 → Prop} {kq : Nat} {C : Complete.Call}
     {tr : MachineState → (MachineState → Prop) → Prop}
     (hlift : Complete.LiftN C Nd tr) (hk : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
-    (hHM : Complete.HashManyN C Nd tr) {st : MachineState} (h : AtNode kq C st)
+    (hHM : Complete.HashManyN rt C Nd tr) {st : MachineState} (h : AtNode kq C st)
     (hNg : C.n ≠ C.N >>> C.level → ∀ q, C.groupNd C.level C.first C.n (Builder.climbHeight 4 C.n) q → Nd q)
     (hNw : C.n = C.N >>> C.level → ∀ q, C.groupNd C.level 0 C.n (Nat.log2 C.n) q → Nd q) :
     Eventually tr (fun s ↦ AtStop s ∨ (C.Done s ∧ C.n = C.N >>> C.level) ∨

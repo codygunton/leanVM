@@ -135,7 +135,7 @@ public section
 variable [Host] {k : Nat}
 
 /-- **A round with a slot.** -/
-theorem slotRound_spec (hp : Placed code k) (hlin : LinearSpec) {S : Nat} (hcpy : MemcpySpec S)
+theorem slotRound_spec {rt : Runtime} (hp : Placed code k) (hlin : LinearSpec) {S : Nat} (hcpy : MemcpySpec rt S)
     {m : MachineData} {st u base D : BitVec 64} {stride r : Nat} (h : SRoundOk S m st u base D stride r) :
     Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + bRoundEnd) ∧
       SRoundPost S m s.data st u D) ⟨m, Host.addrOf (k + 460)⟩ := by

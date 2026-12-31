@@ -165,8 +165,8 @@ def PlacedN [Host] (N k : Nat) : Prop :=
 /-- **What is to be proved of `fold_group::<N>`**, `N` one of `chunkCounts`: placed in the host at
 `k`, with `memset`'s contract on `S'` bytes and
 `frame N + S' ≤ S`, it meets its contract. -/
-def FoldGroupStatement [Host] (N k S S' : Nat) : Prop :=
-  N ∈ chunkCounts → PlacedN N k → frame N + S' ≤ S → MemsetSpec S' → FoldGroupSpec N S
+def FoldGroupStatement [Host] (rt : Runtime) (N k S S' : Nat) : Prop :=
+  N ∈ chunkCounts → PlacedN N k → frame N + S' ≤ S → MemsetSpec rt S' → FoldGroupSpec N S
 
 end
 

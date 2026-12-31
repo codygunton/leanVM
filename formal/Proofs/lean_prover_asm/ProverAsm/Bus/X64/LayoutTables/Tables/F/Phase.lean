@@ -283,7 +283,7 @@ theorem phaseF3 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
 /-- **Phase F**, from `fE` (SET's `Table` done) to G's entry `gF`: DEREF's `Flushes`, then its `Table` at the frame's
 88. -/
 theorem phaseF (hp : Placed code k) (hnamed : NamedTo Stp rt Sn) (hSn : namedStack Sn + 2064 ≤ S) (hc4 : ColsSpec 4 Sc)
-    (hc3 : ColsSpec 3 Sc) (hSc : Sc + 2064 ≤ S) (hmal : MallocSpec rt Sr) (hset : MemsetSpec Sr) (hSr : Sr + 2064 ≤ S)
+    (hc3 : ColsSpec 3 Sc) (hSc : Sc + 2064 ≤ S) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hprod : ProdTo Stp rt Sp) (hSp : Sp + 2064 ≤ S) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 2064 ≤ S)
     (hcol : ColTo Stp rt Sl) (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedTo Stp rt Sd) (hSd : Sd + 2064 ≤ S)
     (hbc : BytecodeTo Stp rt Sb) (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hmc : MemoryColsTo Stp rt Sm)

@@ -162,7 +162,7 @@ theorem md_mem (hb : Base rt S σ xs [] m0) (hS : F ≤ S) {n : Nat} {g : Nat �
 /-- **From `md`**: one entry to the output, then the next step, or, a run done, the scratch's rest
 copied (`mf`). -/
 theorem md_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
-    (hcpy : MemcpySpec (S - F)) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpySpec rt (S - F)) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 xs eager n)) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ n' < n, ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 xs eager n')) g' st' ∧
@@ -238,7 +238,7 @@ theorem md_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
 
 /-- **The merge from the end runs to `mf`**: by induction on the entries left. -/
 theorem md_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
-    (hcpy : MemcpySpec (S - F)) :
+    (hcpy : MemcpySpec rt (S - F)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 F (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 xs eager n)) g st →
       Eventually (step1 Host.exe) (fun st' =>

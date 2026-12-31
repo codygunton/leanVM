@@ -37,7 +37,7 @@ theorem keep_run_room (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProv
     {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData}
     (hc : KeepCallees rt1 (R W) F S lanes m0)
     (hW : ∀ g, FlagOk T m0 g → 2 ^ (g 38).toNat ≤ W)
-    (hSf : Sf + 8 ≤ S) (hfree : FreeSpec (R 0) Sf) (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec Sm) (hSx : Sx + 8 ≤ S)
+    (hSf : Sf + 8 ≤ S) (hfree : FreeSpec (R 0) Sf) (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec (R 0) Sm) (hSx : Sx + 8 ≤ S)
     (hfin : FinishSpecHIn Stp (R 0) rtF Sx lanes (finBytes m0) (· = false)) (hSr : Sr + 8 ≤ S)
     (hl0 : 0 < lanes) (hl : lanes ≤ 512)
     (htr : ∀ i < W, TransformTo Stp (R (i + 1)) rt (R i) Sr Ss lanes σ0 T pool wp cell sc msg m0)

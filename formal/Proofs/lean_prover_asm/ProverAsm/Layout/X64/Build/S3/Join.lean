@@ -38,7 +38,7 @@ theorem build_1856 (hp : Placed code cd) (hpT : Placed ProverX64V3Clmul.Pool.Clo
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget + 48 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S)
     (hal : RustAllocSpec rt Sr)
     (hfree : FreeSpec rt Sr) (hres : ReserveS Stp rt Sr) (hsort : SortS Stp rt Ss)
-    (hms : MemsetSpec Sr)
+    (hms : MemsetSpec rt Sr)
     (hbl : BlockLanesS Stp rt Sr) :
     Eventually (step1 Host.exe) (At1856 Stp none rt S σ0 T pool wp cell sc a cd tb m0) ⟨m0, Host.addrOf (cd + 118)⟩ :=
   (build_1038 (Stp := Stp) hp hpT h hSr hSs hmal htls hplt hd (by omega) hSd (by omega) hal hfree hres hsort).bind fun _

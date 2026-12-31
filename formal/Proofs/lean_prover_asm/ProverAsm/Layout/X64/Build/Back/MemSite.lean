@@ -281,7 +281,7 @@ theorem col_win
 /-- **The inline fill**: the closure on all blocks (2331 to 2336). -/
 theorem inline4 (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Closure5Closure2.code kc)
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S) (hSm : Sm + 480 ≤ Sr)
-    (hcpy : MemcpySpec Sm)
+    (hcpy : MemcpySpec rt Sm)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Blocks4 rt S σ0 T pool wp cell sc a cd tb
     m0 g0 dS wins b l σ ba c2331
       st) :
@@ -609,7 +609,7 @@ theorem d4_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd
     (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hSd480 : rt.budget + 480 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) (hSr : Sr + 8 ≤ S) (hSm : Sm + 480 ≤ Sr)
-    (hcpy : MemcpySpec Sm)
+    (hcpy : MemcpySpec rt Sm)
     (hκ : a.mem.len = 2 ^ κ) (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b)
     (freed1 a))
     g st) :

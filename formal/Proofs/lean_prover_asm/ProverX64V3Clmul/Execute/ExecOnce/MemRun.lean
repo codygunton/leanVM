@@ -77,7 +77,7 @@ theorem hintB_at (he : Entry c) (hro : HintRo c (· = c.m0.dmem)) {A : Cut2} {mo
 `max(mf, 2) - 1`, the public input, `nc` zero counts; or an allocation fails. `hlive` is a fact of the entry: no live
 block meets the function's frame. -/
 theorem mem_run (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sg Sm : Nat} (hSg : Sg + gpowNewFrame = c.S)
-    (hSm : Sm + Grow.growFrame = c.S) (hnew : GPowNewAllocSpec c.rt Sg) (hcpy : MemcpySpec c.S)
+    (hSm : Sm + Grow.growFrame = c.S) (hnew : GPowNewAllocSpec c.rt Sg) (hcpy : MemcpySpec c.rt c.S)
     (hgrow : Grow.GrowHoleAbortSpec c.rt Sm) (hcal : CallocSpec c.rt c.S)
     (hlive : ∀ b ∈ c.σ.live, Apart b.1 b.2 c.fr.base (frameSize + 8)) (hro : HintRo c (· = c.m0.dmem))
     (hD : ∀ a n, c.fr.Area a n → ∀ i < n, ¬ D (a + BitVec.ofNat 64 i)) (hM : HeldM c bl M) (hnd : bl.Nodup)

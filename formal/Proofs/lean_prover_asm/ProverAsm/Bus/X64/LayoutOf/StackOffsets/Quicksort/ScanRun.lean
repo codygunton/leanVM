@@ -40,7 +40,7 @@ theorem then_stop {P C : MachineState → Prop} {st : MachineState}
 
 /-- **The first partition's scan to its end `t`**, from either loop: the pivot's turn when `t` is
 the pivot, or the left part's copy. -/
-theorem scan1_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128))
+theorem scan1_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ pp t : Nat} {A cur B : List Nat} :
     ∀ d i, t - i = d →
       (∀ {g st}, At2 k m0 128 (Out σ S m0) (Hv m0) a0
@@ -86,7 +86,7 @@ theorem scan1_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 
       · exact .done _ (.inr h)
 
 /-- **The first partition's scan from the pivot's turn**, to the left part's copy. -/
-theorem pv_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128))
+theorem pv_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ pp : Nat} {A cur B : List Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) pv (Pq rt σ S m0 pv (PPV L ℓ m0 sizes xs A cur B e c sp pp)) g st
@@ -110,7 +110,7 @@ theorem pv_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128
   · exact .done _ (.inr h)
 
 /-- **The first partition's scan from a loop's head**, to the left part's copy. -/
-theorem part1_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128))
+theorem part1_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ pp i t : Nat} {A cur B : List Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) a0 (Pq rt σ S m0 a0 (PA0 L ℓ m0 sizes xs A cur B e c sp pp i t)) g st
@@ -128,7 +128,7 @@ theorem part1_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 
 
 /-- **The equal partition's scan to its end `t`**, from either loop: the pivot's turn when `t` is
 the pivot, or the left part's copy. -/
-theorem scan2_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128))
+theorem scan2_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ pp t : Nat} {A cur B : List Nat} :
     ∀ d i, t - i = d →
       (∀ {g st}, At2 k m0 128 (Out σ S m0) (Hv m0) e0
@@ -174,7 +174,7 @@ theorem scan2_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 
       · exact .done _ (.inr h)
 
 /-- **The equal partition's scan from the pivot's turn**, to the left part's copy. -/
-theorem ep_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128))
+theorem ep_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ pp : Nat} {A cur B : List Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ep (Pq rt σ S m0 ep (PEP L ℓ m0 sizes xs A cur B e c sp pp)) g st
@@ -198,7 +198,7 @@ theorem ep_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128
   · exact .done _ (.inr h)
 
 /-- **The equal partition from its start** (`eq0`), to the left part's copy. -/
-theorem part2_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128))
+theorem part2_run (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ pp : Nat} {A cur B : List Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) eq0
