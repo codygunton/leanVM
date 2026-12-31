@@ -145,7 +145,7 @@ def BuildMet (rt : Runtime) (Sw Sbuild k : Nat) (tb cell : BitVec 64) (off : Nat
     ∃ T p wp, ∃ sc : ProverAsm.Statement.Commit.X64.Scratches, sc.tbs 0 = tb ∧ sc.off = off ∧ ProverAsm.Contract.Layout.BuildPreHeld rt Sbuild σ T p wp cell tb sc ProverAsm.Contract.Layout.proveBuildLoc a m ∧
       PoolPlacement σ T p wp cell sc m.dmem ∧ TausFit a.layout
 
-/-- **All premises of `P05BuildNoPool` at the state `m` at directive 118**, but the condition on the setups' ends. -/
+/-- **All premises of `P05BuildNoPool` at the state `m` at directive 118**. -/
 def NoPoolMet (rt : Runtime) (Sbuild Si k : Nat) (tb : BitVec 64) (off : Nat) (σ : RtState) (a : BuildArgs) (m : MachineData) : Prop :=
   ProverAsm.Contract.Prove.PlacedCode.RunCode k ∧ (∃ Sr Sd S2 Sm, ProverAsm.Contract.Prove.EntryImage.ColdLibs rt Sbuild Sr Sd S2 Sm Si tb off) ∧ rt.budget ≤ Si ∧
     (∃ x pi κ, ∃ (img : LeanVM.Semantics.MemoryImage κ) (steps : Array LeanVM.Prover.Step), ∃ hold, ProverAsm.Contract.Prove.Handoff.Entry rt Sbuild σ tb off x pi img steps hold a m) ∧
@@ -170,16 +170,13 @@ theorem BuildMet.run (h : BuildMet rt Sw Sbuild k tb cell off σ a m) (hc : ∀ 
   obtain ⟨hb, hk, ⟨S, Sj, Sl, Sb, Sp, Sf, SdFill, Ss, Si, S2, Sm, c1, c2, ⟨c3, c4, c5⟩, c6, ⟨c7, c8, c9, c10, c11⟩, ⟨c12, c13, c14⟩, ⟨c15, c16, c17⟩, ⟨c18, c19, c20, c21⟩, c22, c23, c24, c25, c26⟩, T, p, wp, sc, h1, h2, h3, h4, h5⟩ := h
   exact ⟨T, p, wp, sc, hc S hb c1 k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm hk c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21 c22 c23 c24 c25 c26 σ T p wp sc a h1 h2 m ⟨h3, h4, h5⟩⟩
 
-/-- **`NoPoolMet` is all that the clause asks**, with the condition on the setups' ends: with it the clause gives the run to 2656 and to the calls of the fills. -/
-theorem NoPoolMet.run {Et Ep : MachineState → Prop} {Si : Nat} (h : NoPoolMet rt Sbuild Si k tb off σ a m) (hc : P05BuildNoPool rt tb off) (hN : ProverX64V3Clmul.DispKit.SetupsEnd Et Ep rt tb off) :
-    Eventually (step1 Host.exe) (ProverAsm.Contract.Prove.Handoff.PoolCutOf Ep rt k tb off m) ⟨m, Host.addrOf (k + 118)⟩ ∧ ∃ n, 2 ≤ n ∧ TopologyAt n m.dmem ∧ ∀ t < 6,
-      let rt' := ProverX64V3Clmul.Runtime.holeRt rt m.dmem
-      let Stp := ProverAsm.Contract.Prove.EntryImage.ColdEndStopOf Ep rt' Si tb off ⟨m, Host.addrOf (k + 118)⟩
-      Eventually (step1 Host.exe) (fun s ↦ (ProverAsm.Layout.X64.Build.S4.ColdCall Stp rt' (Sbuild - 8) Si (tb + addrOf workerIdDtpoffLabel) tb off (k + 2113) a t n s ∨
-        ProverAsm.Layout.X64.Build.S4.WarmCall Stp rt' (Sbuild - 8) (tb + addrOf workerIdDtpoffLabel) tb off (k + 2113) a t s) ∨ Stp s) ⟨m, Host.addrOf (k + 118)⟩ := by
+open ProverX64V3Clmul.DispKit (Runs SetupConditions PoolSetupEnd) in
+/-- **`NoPoolMet` is all that the clause asks**: with it the clause gives the run; and with the conditions of the two setups, for the runs from a state `s0` that comes to this start, the named ends. -/
+theorem NoPoolMet.run {Si : Nat} (h : NoPoolMet rt Sbuild Si k tb off σ a m) (hc : P05BuildNoPool rt tb off) :
+    ∃ n, 2 ≤ n ∧ TopologyAt n m.dmem ∧ NoPoolRun AtStop rt Sbuild Si k tb off a n m ∧
+      ∀ s0 kl W, SetupConditions rt tb off kl W s0 → Runs Host.exe s0 ⟨m, Host.addrOf (k + 118)⟩ → NoPoolRun (PoolSetupEnd kl W s0) rt Sbuild Si k tb off a n m := by
   obtain ⟨K, ⟨Sr, Sd, S2, Sm, B⟩, hSi, ⟨x, pi, κ, img, steps, hold, F⟩, hp, R, hu, n, h2, ht⟩ := h
-  have h := hc Et Ep hN k Sbuild Sr Sd S2 Sm Si K B hSi σ x pi κ img steps hold a m F hp R hu n h2 ht
-  exact ⟨h.1, n, h2, ht, h.2⟩
+  exact ⟨n, h2, ht, hc k Sbuild Sr Sd S2 Sm Si K B hSi σ x pi κ img steps hold a m F hp R hu n h2 ht⟩
 
 /-- **`FillMet` is all that the clause asks**: with it the clause gives the return of the fill, or a stop. -/
 theorem FillMet.run (h : FillMet rt Sw Sf cell tb off t s) (hc : ∀ S Sd, P05TableFillReturnFixed rt S Sw Sf Sd cell tb off) :

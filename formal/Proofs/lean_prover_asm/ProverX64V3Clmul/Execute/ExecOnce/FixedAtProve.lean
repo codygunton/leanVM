@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.PoolActual
 public import ProverX64V3Clmul.Shim.PoolEntry.FrozenAtProver
+import ProverX64V3Clmul.Execute.ExecOnce.EntryTrace
 import ProverAsm.Heavy
 
 /-!
@@ -14,7 +15,7 @@ import ProverAsm.Heavy
 
 The premises are those of `p05_prove`. They have the functions of the pinned prover (`ListPlaced`, `MorePlaced`) and the library with the prover's stacks (`ProveLibrary`, which has `DfKept`).
 
-The condition on the setups' ends in the clause with no pool is `SetupsEnd Et Ep`. For `AtStop` it holds (`SetupsEnd.wide`); for shorter lists the caller has to give it (`NoPoolMet.run`).
+In the clause with no pool the setup of `POOL` can stop at any stop entry. With `SetupConditions` for the runs from `r 0` it stops only at an end with a name (`NoPoolMet.run`; `ClausesAt` has the run from `r 0`).
 
 **Not said**: that `r` reaches the build's start. It can end before, as `p05_prove` says.
 -/
@@ -38,7 +39,7 @@ open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt)
 
 /-- **The two clauses of `P05Fixed` at the place `z` of `r`, the build's start at 118**, with the runtime state `σ` and the arguments `a`. -/
 def ClausesAt [Host] (r : Nat → MachineState) (rt : Runtime) (Sw S ke : Nat) (tb : BitVec 64) (off z : Nat) (σ : RtState) (a : BuildArgs) : Prop :=
-  (r z).pc = Host.addrOf (ke + 118) ∧
+  (r z).pc = Host.addrOf (ke + 118) ∧ ProverX64V3Clmul.DispKit.Runs Host.exe (r 0) (r z) ∧
     (Frozen.P05.BuildMet rt Sw S ke tb (tb + addrOf workerIdDtpoffLabel) off σ (onFoot a (r z).data) (r z).data ∨ Frozen.P05.NoPoolMet rt S (rt.budget + 8) ke tb off σ a (r z).data) ∧
     Frozen.P05.FillsMet rt Sw S (rt.budget + 8) ke tb off a (r z).data
 
@@ -77,8 +78,10 @@ theorem p05_fixed_at_prove {b : ProverX64V3Clmul.Shim.Ctx} {R : BitVec 64 → Pr
   refine ⟨fun _ ↦ Frozen.P05.p05_fixed, (p05_prove (Block := Block) hf hl hm hp hke hkp L E hlk hxo B hge h1 h2 h3 I hMx hv hrate hr h0 hL hmask hT0 hrep).2.imp_left fun h ↦ h.start_mono fun z σ pi hold a M' h ↦ ⟨h, ?_⟩⟩
   obtain ⟨_, _, m, -, H, -⟩ := h.1
   have hz := H.build.start.state
+  have hrun := ProverX64V3Clmul.DispKit.Trace.runs hr (Nat.zero_le z)
+  rw [hz] at hrun
   rw [ClausesAt, hz]
-  exact ⟨rfl, Frozen.P05.buildMet_of_start hl hke B.contracts B.df B.worker (by omega) H.build.start (runCode hl hm hke), Frozen.P05.fillsMet_of_start hl B.contracts B.df B.worker (by omega) H.build.fills⟩
+  exact ⟨rfl, hrun, Frozen.P05.buildMet_of_start hl hke B.contracts B.df B.worker (by omega) H.build.start (runCode hl hm hke), Frozen.P05.fillsMet_of_start hl B.contracts B.df B.worker (by omega) H.build.fills⟩
 
 end
 
