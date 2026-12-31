@@ -29,19 +29,6 @@ open NativeRustcX64 ProverAsm.Statement.Keccak
 
 @[expose] public section
 
-/-- **C2.01.** `keccakF_correct`: `Placed Keccak256KeccakF.code k → KeccakFSpec`. -/
-def c201 : Row where
-  id := "C2.01"
-  thm := "Deployment.C2.Target.keccakF_correct"
-  stops := [entryStop ProverX64V3Clmul.Keccak.Keccak256KeccakF.code]
-  premises := [
-    placedP "Placed Keccak.Keccak256KeccakF.code k" ProverX64V3Clmul.Keccak.Keccak256KeccakF.code,
-    dfAt "entry" "KeccakFPre",
-    stackAt "entry" "KeccakFPre" "keccakFStack" keccakFStack,
-    needs "KeccakFPre: TablesAt m keccakFStack keccakFTables" "tablesAtB (Kinds.lean)",
-    needs "KeccakFPre: BufAt m keccakFStack rdi 200" "bufAtB (Kinds.lean)",
-    needs "KeccakFPre: ApartTables rdi 200 keccakFTables" "apartTablesB (Kinds.lean)"]
-
 /-- The conjuncts of `HashManyPre S` at `entry`. -/
 def hashManyPre (pre : String) : List Premise := [
   dfAt "entry" pre,

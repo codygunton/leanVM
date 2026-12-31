@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C202
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
+public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteOnce
 
 /-!
 # Two plain rows: the pattern for the others
@@ -37,19 +39,9 @@ def c205 : Row where
     ⟨"FirstNoncePre: rsi < 25", ["fn_entry"], fun c ↦ c.at "fn_entry" fun s ↦
       (verdictOf (decide ((s.reg .rsi).toNat < 25)) s!"rsi = {(s.reg .rsi).toNat}", "")⟩]
 
-/-- **C12.17:log10**, at one call site of `log10` (its caller and directive are the row's: `site`). -/
-def c1217log10 (caller : String) (directive : Nat) : Row where
-  id := "C12.17:log10"
-  thm := "Deployment.C12.Target.log10GotReturn"
-  stops := [
-    { id := "site", sym := some caller, directive := some directive },
-    { id := "callee", sym := some "log10", directive := some 0, after := some "site", sameThread := true }]
-  premises := [
-    contract "Log10Spec S",
-    needs "Host.prog[k]? = call through log10's GOT slot (k: site's directive on the host)" "callGotB on the host (C1210Producer: labels)",
-    needs "SlotBound m \"log10\" (at site)" "slotBoundB (Kinds.lean)",
-    ⟨"StackOk m 8 (at site)", ["site"], fun c ↦ c.at "site" fun s ↦
-      (verdictOf (stackB s 8) s!"rsp = {(s.reg .rsp).toNat}", "")⟩,
+/-- **C12.17:log10**, at its one call site, in `execute_once` (`gotRowAt`). -/
+def c1217log10 : Row :=
+  gotRowAt "C12.17:log10" "Deployment.C12.Target.log10GotReturn" "log10" "Log10Spec S" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code [
     model "StackOk a S (at callee): S the scratch stack" "S is chosen; checked as stackB at callee once S is fixed"]
 
 end

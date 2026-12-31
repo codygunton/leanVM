@@ -123,6 +123,16 @@ def codeB (R : Rec) (s : Stop) : List (String × CodeRes) :=
   let tab := R.labelMap
   R.fns.map fun fn ↦ (fn.1.1, codeRes R s (fun l ↦ tab.get? l) fn)
 
+/-- **The relaxed thread-local pairs** at the stop: each function's pairs, by their byte offset in it (the end of each segment
+but the last). -/
+def tlsPairs (R : Rec) (s : Stop) : List (String × Nat) :=
+  R.fns.flatMap fun ((sym, F), va, szs) ↦
+    match bytesOf s.codeRegions (R.base + va) (szs.foldl (· + ·) 0) with
+    | none => []
+    | some bs =>
+      let (segs, _) := segments bs F szs 0 [] [] 0 [] 0
+      (segs.dropLast.map fun g ↦ (sym, g.off + g.len))
+
 /-- A list of errors, the first five. -/
 def firstFive (es : List String) : String :=
   "; ".intercalate (es.take 5) ++ (if es.length > 5 then s!" (+{es.length - 5})" else "")

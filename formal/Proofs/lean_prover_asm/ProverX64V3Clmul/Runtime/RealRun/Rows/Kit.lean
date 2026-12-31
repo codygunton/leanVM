@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.LaneA
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
 
 /-!
 # The kit of the plain rows
@@ -11,10 +12,14 @@ The two patterns of `Rows/Plain.lean`, as helpers.
   for each function the theorem places, `contract` for each callee's contract, `model` for each ghost the row chooses (a stack
   size, a runtime state), and one premise per conjunct of the precondition: `onStop` when a check of `Check.lean` decides it on the
   register values, `needs` (with the check's name) when it is not there yet.
-- **A call-through-GOT row** (`gotRow`): two stops of one thread, `site` (the call in its caller) and `callee` (its entry, the first
-  arrival after `site`).
+- **A call-through-GOT row** (`gotRowAt`): `GotMem.lean`'s `gotRow` at the first call of the callee in its caller's code, then the
+  row's own premises on `site` (the call) and `callee` (the callee's entry).
 
 `onStop stop name regs f` prints the registers `regs` when `f` fails.
+
+The rows name their stops locally (`entry`, `site`, `callee`); `Row.global` renames them to the record's ids (`FORMAT.md`):
+`sym` for an entry, `sym@d` for a directive, `callee=<site` for the callee's entry after a call. Rows that share a stop then share
+the record's one stop.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -31,6 +36,50 @@ def symOf (F : List Directive) : String :=
 
 /-- **The entry stop** of the function `F`: the first arrival at its first directive. -/
 def entryStop (F : List Directive) : StopReq := { id := "entry", sym := some (symOf F), directive := some 0 }
+
+/-- **`Placed F k`** on the record's host, and `F`'s bytes in the memory at the record's first stop (`codeAt`): the host is made of
+the pinned code, so `Placed` alone holds by construction. -/
+def placedP (name : String) (F : List Directive) : Premise :=
+  { name, check := fun c ↦
+      match (placedPremise name F).check c with
+      | (.holds, g) =>
+        match c.rcd.stops[0]? with
+        | none => (.notReached ["the record's first stop"], g)
+        | some s => (((codeAt (symOf F) "first").check { c with stop := fun _ ↦ some s }).1, g)
+      | r => r }
+
+/-- The premise `p` with its stops renamed by `f`: the check sees the stop `f id` where it asks for `id`. -/
+def Premise.rename (f : String → String) (p : Premise) : Premise :=
+  { p with stops := p.stops.map f, check := fun c ↦ p.check { c with stop := fun id ↦ c.stop (f id) } }
+
+/-- **The record's ids** for a row's local stop ids (`FORMAT.md`): `sym` (an entry), `sym@d`, `callee=<site`. -/
+def Row.global (r : Row) : Row :=
+  let own (q : StopReq) : String := match q.sym, q.directive with
+    | some s, some 0 | some s, none => s
+    | some s, some d => s!"{s}@{d}"
+    | none, _ => q.id
+  let first := r.stops.filterMap fun q ↦ if q.after.isNone then some (q.id, own q) else none
+  let ids := r.stops.map fun q ↦ (q.id, match q.after with
+    | none => own q
+    | some a => s!"{q.sym.getD q.id}=<{(first.lookup a).getD a}")
+  let f (id : String) : String := (ids.lookup id).getD id
+  { r with
+    stops := r.stops.map fun q ↦ { q with id := f q.id, after := q.after.map f }
+    premises := r.premises.map (Premise.rename f) }
+
+/-- The directive of the first call of `l` through its GOT slot in `code`. -/
+def gotSite (code : List Directive) (l : String) : Nat := (code.findIdx? (· == gotCall l)).getD code.length
+
+/-- **A call-through-GOT row** at the first call of `l` in `code`: `GotMem.lean`'s `gotRow` (the call, the slot, `StackOk m 8`, the
+pushed return), then `inner`, the row's premises on `site` and `callee`. -/
+def gotRowAt (id thm l spec : String) (code : List Directive) (inner : List Premise) : Row :=
+  let sym := symOf code; let d := gotSite code l
+  let call := s!"{sym}@{d}"; let entry := s!"{l}=<{call}"
+  let r := gotRow id thm l sym code d spec []
+  { r with premises := r.premises ++ inner.map (Premise.rename fun
+      | "site" => call
+      | "callee" => entry
+      | x => x) }
 
 /-- A register of the arriving thread, as a number and as a word. -/
 def regNat (s : Stop) (r : String) : Nat := (s.thread.r r).toNat
@@ -95,21 +144,6 @@ def regP (stop name : String) (regs : List String) (f : Stop → Bool) : Premise
 
 /-- `n` is a power of two, `0 < n`. -/
 def isPow2 (n : Nat) : Bool := decide (0 < n) && n &&& (n - 1) == 0
-
-/-- **A call-through-GOT row**: `site` (the call, at `directive` of `caller`) and `callee`'s entry, one step later. The premises:
-the callee's contract, the call and slot at `site`, `StackOk m 8`, then `inner`, the checks at `callee`. -/
-def gotRow (id thm callee spec : String) (caller : String) (directive : Nat) (inner : List Premise) : Row where
-  id := id
-  thm := thm
-  stops := [
-    { id := "site", sym := some caller, directive := some directive },
-    { id := "callee", sym := some callee, directive := some 0, after := some "site", sameThread := true }]
-  premises := [
-    contract spec,
-    needs s!"Host.prog[k]? = call through {callee}'s GOT slot (k: site's directive on the host)"
-      "callGotB on the host (C1210Producer: labels)",
-    needs s!"SlotBound m \"{callee}\" (at site)" "slotBoundB (Kinds.lean)",
-    onStop "site" "StackOk m 8 (at site)" ["rsp"] (stackB · 8)] ++ inner
 
 end
 

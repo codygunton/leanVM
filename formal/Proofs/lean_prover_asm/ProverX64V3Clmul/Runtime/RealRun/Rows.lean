@@ -12,6 +12,11 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C306
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C405
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1C8
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4C5
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.Plain
 
 /-!
 # The rows of the real-run check
@@ -53,7 +58,16 @@ def rows : List Row := [
   Rows.c405,
   Rows.c1210,
   Rows.c1213,
-  Rows.c206Run]
+  Rows.c206Run,
+  Rows.c205,
+  Rows.c1217log10] ++
+  Rows.c12Calls ++
+  -- Lane A's plain rows, at the record's stop ids (`Row.global`). C2.01 is `Rows.keccakFRow`.
+  [Rows.c108, Rows.c803,
+   Rows.c203, Rows.c203Confined, Rows.c204, Rows.c204Normal, Rows.c206, Rows.c207Absorb,
+   Rows.c301, Rows.c303, Rows.c304, Rows.c305, Rows.c308,
+   Rows.c401, Rows.c402, Rows.c502, Rows.c503, Rows.c503Complete, Rows.c505Finish,
+   Rows.c1212, Rows.c1216, Rows.c1217entropy].map Rows.Row.global
 
 end
 
