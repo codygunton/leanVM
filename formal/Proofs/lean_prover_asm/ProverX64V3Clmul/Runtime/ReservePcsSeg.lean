@@ -10,8 +10,10 @@ public import ProverAsm.Runtime.ThereOf
 public import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal2
 public meta import Bridge.ProverX64V3Clmul.Code.Std.AllocGlobal2
 public import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Std.RawVecInnerFinishGrow
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `do_reserve_and_handle` of `pcs` on `Vec<Line>`, in the pieces between its calls of the allocator
@@ -1182,13 +1184,13 @@ theorem regrow (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFini
       rw [eS] at hap
       omega
   -- `memcpy`
-  refine call_leafR hpc1 hcpy ⟨hpre, hst1, hM1.df, fun a ha => ?_, fun a ha => ?_⟩ ?_
+  refine call_leafR hpc1 hcpy ⟨hpre, hst1, (by call_rule hM1.df), fun a ha => ?_, fun a ha => ?_⟩ ?_
   · rw [hsi1, hdx1] at ha
     unfold scratchRet at ha
     rw [hsp1] at ha
     exact hO.rd a ha
   · rw [hdi1, hdx1] at ha
-    unfold scratch at ha
+    unfold scratchRet at ha
     rw [hsp1] at ha
     exact hO.wr a ha
   rintro s2 hpc2 hsp2 ⟨⟨⟨d, ⟨-, hby, hsoq, hsv⟩, hsos0⟩, hk2⟩, hdf2⟩

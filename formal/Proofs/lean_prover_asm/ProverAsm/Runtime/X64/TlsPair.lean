@@ -377,7 +377,8 @@ theorem pair_call (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr
   refine (Spec.apply (TlsGetAddrSpec.plt htls hplt σ) rfl
     ⟨rtPre_called hrt A _, by rw [rdi_called]; exact fun i hi ↦ hk2 _ (hidx.1 i hi), by rw [rdi_called]; exact hidx.2.1,
       .of (by
-        have h : rspOf (called m A (Host.addrOf (k + 2))) = rspOf m - 8#64 := get64_set64_self ..
+        have h : rspOf (called m A (Host.addrOf (k + 2))) = rspOf m - 8#64 :=
+          show ((m.regs.set64 .rdi A).set64 .rsp (rspOf m - 8#64)).get64 .rsp = _ from get64_set64_self ..
         have := (rspOf m).isLt
         show (rspOf (called m A (Host.addrOf (k + 2)))).toNat % 16 = 8
         rw [h, BitVec.toNat_sub, BitVec.toNat_ofNat]
@@ -411,7 +412,7 @@ theorem relaxed_refines {tp : BitVec 64} (htls : TlsGetAddrSpec rt S tp) (hplt :
   · obtain ⟨w, hw, rfl⟩ := hmov
     obtain rfl : w = tp.toNat := hw.2.symm.trans hself.2
     rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
-    simpa only [pair_next hk h7 h5] using cont _ (movRax_pairPost hpre.1 hpre.2.1 tp)
+    simpa only [pair_next hk h7 h5] using cont _ (movRax_pairPost hpre.1 hpre.2.1.2 tp)
 
 /-! ## No label at the call -/
 

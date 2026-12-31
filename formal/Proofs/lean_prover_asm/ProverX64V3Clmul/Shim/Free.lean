@@ -1,9 +1,11 @@
 module
 
 public import ProverX64V3Clmul.Shim.Tail
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 public meta import ProverX64V3Clmul.Shim.Cuts
 public meta import ProverX64V3Clmul.Shim.Contracts
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `leanvm_prover_prove`: a call of `free`
@@ -73,7 +75,7 @@ theorem free_call (he : EntryBase c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2
   have hgC : ∀ d, gC sg [] [] (A.envAt c.k g s.data) d = gOf sg (A.envAt c.k g s.data) :=
     fun _ ↦ rfl
   have hspec := hfree σ b.2
-  refine Eventually.mono (At2.call hA hm hpc hspec ⟨hpre, hdf1⟩ hi (σ := sg) (res := [])
+  refine Eventually.mono (At2.call hA hm hpc hspec ⟨hpre, (by call_rule hdf1)⟩ hi (σ := sg) (res := [])
     (resM := []) (p := A.rs.length) (lim := lim) (clim := []) (cp := [])
     (Rc := Rc c σ (InRange b.1 b.2) s1.data) hok ?_) fun s2 h ↦ h
   intro s2 ⟨hpost, hdf2⟩

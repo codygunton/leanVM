@@ -6,7 +6,9 @@ public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Calib.Run
 public meta import ProverX64V3Clmul.Calib.Run
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockSkipBlock
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockSkipBlock
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The drop of a `SkipBlock` (x86-64)
@@ -668,7 +670,7 @@ theorem call_step (C : Ctx rt S σ0 m0) (P : Pushed rt S σ0 m0 mp)
     have e1 := toNat_sub_of_le (r := rspOf m0) (S := 8) (by omega)
     have e2 := toNat_sub_of_le (r := rspOf m0 - 8#64) (S := 8) (by rw [e1]; omega)
     omega
-  refine free_call_off (n := v.n) hfree hpc2.1 hpre2 hdf2' hl2' hoff
+  refine free_call_off (n := v.n) hfree hpc2.1 hpre2 (by call_rule hdf2' hl2' hoff)
     fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 _ ↦ .done _ ⟨?_, ?_, ?_, hdf3, fun r hr hne ↦ ?_, ?_⟩
   · rw [hpc3, hpc2.2]
   · rw [hrsp3, hrsp2, M.rsp]
@@ -778,7 +780,7 @@ theorem tail_free (C : Ctx rt S σ0 m0) (hfree : FreeSpec rt S) {G : BitVec 64 �
     rw [scratchRet_iff hpre.1.1 hpre.1.2.1, ersp] at h
     rw [scratchRet_iff C.pre.1.1 C.pre.1.2.1]
     omega
-  refine free_call_off hfree hpc hpre hdf hl hoff'
+  refine free_call_off hfree hpc hpre (by call_rule hdf hl hoff')
     fun st6 σ'' hpc6 hrsp6 hsv6 hdf6 hf6 hl6 _ ↦ .done _ ⟨by rw [hpc6, hret], by rw [hrsp6, ersp], σ'',
       RtPostFree.of_frame (fun r hr ↦ (hsv6 r hr).trans (hsv r hr))
         ((hf.trans hf6).mono (fun q hq ↦ ?_) fun _ h ↦ h) fun _ h ↦ h, hl6, hdf6⟩

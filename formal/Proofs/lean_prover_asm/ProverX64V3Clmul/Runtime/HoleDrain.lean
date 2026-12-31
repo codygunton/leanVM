@@ -234,7 +234,8 @@ theorem safe_unhole (hi : D.rt.Inv D.σ D.mem) (hl : ∀ q, D.Local q → (D.mem
     intro x C w r k h hr hk
     obtain ⟨hw, hrv⟩ := h.run w r hr
     have g := (S.good x _ h.inv).2 w r hr
-    refine (run_kept (rt := D.rt) (S.move x _ w r k h.inv hr hk)).monoR fun st ⟨hs, hso, hkp⟩ ↦ hs.imp_right fun hs ↦ ?_
+    refine (run_kept (rt := D.rt) (run_data (run_loose (S.move x _ w r k h.inv hr hk) (Nat.le_refl _))
+      (.of_inv (D.rt.inv_frame _ _ _ h.rtInv fun q ho ↦ (hrv q).1 fun hq ↦ (h.loc q hq).2.1 ho) fun q hq ho ↦ (g.1 q hq).2.1 (.inl ho)))).monoR fun st ⟨hs, hso, hkp⟩ ↦ hs.imp_right fun hs ↦ ?_
     have hI : D.rt.Inv C.gh.rt st.data.dmem := D.rt.inv_frame _ _ _ h.rtInv fun q ho ↦
       (hso q fun hq ↦ (g.1 q (.inr hq)).2.1 (.inl ho)).trans ((hrv q).1 fun hq ↦ (h.loc q hq).2.1 ho)
     refine SegEnd.mono (fun _ _ h ↦ h) (fun _ _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) (fun _ h ↦ h) ?_

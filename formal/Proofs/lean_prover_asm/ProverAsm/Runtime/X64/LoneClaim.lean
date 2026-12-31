@@ -4,6 +4,7 @@ public import ProverAsm.Runtime.EndState
 public import ProverAsm.Runtime.LocalJob
 public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.SegQuiet
+public import ProverAsm.Runtime.SlotJob
 import ProverAsm.Heavy
 
 /-!
@@ -192,7 +193,7 @@ theorem Lone.unread (h : Lone D W c m0 K γ d) (J : LocalJob D True A R W Q n B)
 
 /-- The run from boundary `i`, by the segments left. -/
 theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A R W Q n B)
-    (L : LoneLib D.rt (D.tbs c.worker))
+    (L : LoneLib D.rt (D.tbs c.worker)) (E : LocalJob.EntryOk D)
     (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) :
     ∀ (j i : Nat) (γ : Ghost) (st : MachineState), i + j + 1 = n c → B c m0 i (γ.tok c.worker) st →
       Lone D W c m0 [] γ st.data.dmem → Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ γ' bs,
@@ -345,7 +346,7 @@ theorem Lone.up (h : Lone D W c m0 K γ d) (hT : D.T = 1) (hw : c.worker = 0) {T
 /-- **A claim of a `LocalJob` alone**, for a dispatch of one worker: from the trampoline's entry at `m0`, whose memory
 is the dispatch's, to a stop or to the claim's return. The caller has `T` workers. -/
 theorem LocalJob.lone {Stp : MachineState → Prop} (J : LocalJob D True A R W Q n B) (hT : D.T = 1)
-    (L : LoneLib D.rt (D.tbs c.worker))
+    (L : LoneLib D.rt (D.tbs c.worker)) (E : LocalJob.EntryOk D)
     (E : LocalJob.EntryOk D) (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c)
     (hpre : ClaimPre D.S D.job D.cell (fun _ => True) (fun _ => False) (fun _ _ => True) c m0)
     (hsp : rspOf m0 = D.stk c.worker) (hid : D.idsOk → WordAt m0.dmem (D.idAt c.worker) 8 c.worker)

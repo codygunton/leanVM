@@ -3,6 +3,8 @@ module
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Kit.Facts
 public import Elf.X64.Sym.Cfg.Got
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A sort of the slice with a scratch: its entry and its calls
@@ -580,9 +582,9 @@ theorem memcpy_at {Stp : MachineState → Prop} (hb : Base rt S σ xs rm m0) (hS
     rw [hrdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt h8w]
   have hdV : ∀ a, InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat a → VS m0 a := fun a ha => by
     rw [hrdi, hn] at ha; exact InVS.vs hb ht ha
-  have hpc' : MemcpyPre st1.data ∧ StackOk st1.data (S - F) ∧ st1.data.df = false := by
+  have hpc' : MemcpyPre st1.data ∧ StackOk st1.data (S - F) ∧ DataRule rt (CopyMem (S - F) st1.data) st1.data := by
     refine ⟨⟨ProverX64V3Clmul.Runtime.StackOk.mono hrt.1 (Nat.zero_le _), ?_, ?_, ?_, ?_, ?_, ?_⟩,
-      hrt.1, hdf1⟩
+      hrt.1, .of_rt (by call_rule hdf1) hrt fun p hp ↦ (VS.ok (F := F) hb (hdV p hp)).1⟩
     · rw [hrdi, hn]; exact fun i hi => hk01 _ (htm i hi)
     · rw [hrsi, hn]; exact fun i hi => hk01 _ (hsm i hi)
     · rw [hrdi, hn]; unfold NoWrap; omega
@@ -594,7 +596,7 @@ theorem memcpy_at {Stp : MachineState → Prop} (hb : Base rt S σ xs rm m0) (hS
       rw [ProverAsm.Commit.X64.toNat_sub_ofNat (by have := hb.stack.1; omega)] at hto
       omega
   refine call_at hb hS hS' hA hcA hcB hdB hbd hm hrsp1 hpc
-    (Pc := fun m ↦ MemcpyPre m ∧ StackOk m (S - F) ∧ m.df = false)
+    (Pc := fun m ↦ MemcpyPre m ∧ StackOk m (S - F) ∧ DataRule rt (CopyMem (S - F) m) m)
     (Qc := fun m m' ↦ UpToScratch (S - F) MemcpyPost m m' ∧ m'.df = false)
     (fun m h => (hcpy m h).mono fun _ h => .inl h) hpc' hi hok
     (G := InRange (reg st1.data .rdi) (reg st1.data .rdx).toNat) hdV

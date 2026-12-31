@@ -2,6 +2,8 @@ module
 
 import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.KeccakGkr.Frame
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # Blocks run by the symbolic executor, around calls of `free`
@@ -180,7 +182,7 @@ theorem block_call_free_hole (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState
       omega)
   have e2 : (rspOf st2.data).toNat = (rspOf st.data).toNat - 8 := by
     rw [hrsp2, toNat_sub_of_le (by omega)]
-  refine free_call_off (n := n) hfree hpc2.1 hpre2 (hdf2.trans hdf) (by rw [hrdi2]; exact hl)
+  refine free_call_off (n := n) hfree hpc2.1 hpre2 (by call_rule hdf2.trans hdf) (by rw [hrdi2]; exact hl)
     (fun i hi h ↦ hoff i hi (by
       rw [hrdi2, scratchRet_iff (by omega) (by omega), e2] at h
       rw [scratchRet_iff h1 h2]

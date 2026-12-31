@@ -6,7 +6,9 @@ public import ProverAsm.Runtime.X64.Topology.PathFwd.Contract
 public import ProverAsm.Runtime.X64.Topology.PathFwd.EqWalks
 public import Elf.X64.Frame
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverAsm.Runtime.X64.Topology.PathFwd.EqWalks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `<Component as PartialEq>::eq` meets its contract
@@ -200,7 +202,7 @@ theorem eq_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! eqLabel 
       unfold BcmpPre
       rw [rdi, rsi, rdx]
       exact ⟨hI1.stack F' rsp hS, oa.1, ob.1, oa.2.1, ob.2.1⟩
-    refine Eventually.bind (hb.call_keeps hpc.1 pre hI1.df) fun st2 ⟨⟨hpc2, hsp2, hv, hs2, hsv2⟩, hd2⟩ ↦ ?_
+    refine Eventually.bind (hb.call_keeps hpc.1 pre (by call_rule hI1.df)) fun st2 ⟨⟨hpc2, hsp2, hv, hs2, hsv2⟩, hd2⟩ ↦ ?_
     have hI2 : In S 32 NoG rs kp m0 st2.data := hI1.call F' rsp hS (G' := NoG)
       ⟨hsv2, hd2.trans hI1.df, fun p hp ↦ hs2 p fun h' ↦ hp (.inl h')⟩ (fun _ h' ↦ h'.elim) (by decide)
     refine Eventually.mono (back hp F' hI2 (hpc2.trans hpc.2) (hsp2.trans (by rw [rsp]))) fun st3 ⟨a, b, c, d⟩ ↦

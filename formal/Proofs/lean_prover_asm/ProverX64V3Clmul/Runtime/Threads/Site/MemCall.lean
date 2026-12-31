@@ -67,11 +67,11 @@ theorem memIn (hA : LibApart) {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : 
     MemPc st.pc ∧ (∀ q, memRd rt st q → Rd q) ∧ (∀ q, memWr rt st q → Wr q) ∧
       MemCallIn rt (memRd rt st) (memWr rt st) st P := by
   obtain ⟨n13, n14, n23, n24, n34, -, -⟩ := hA.ne
-  rcases h with ⟨S, hb, hpc, hpre, hst, hdf, hrd, hwr, hpost⟩ | ⟨S, hb, hpc, hpre, hdf, hrd, hwr, hpost⟩ |
-    ⟨S, hb, hpc, hpre, hst, hdf, hrd, hwr, hpost⟩ | ⟨S, hb, hpc, hpre, hdf, hrd, hwr, hpost⟩
+  rcases h with ⟨S, hb, hpc, hpre, hst, hdat, hrd, hwr, hpost⟩ | ⟨S, hb, hpc, hpre, hdf, hrd, hwr, hpost⟩ |
+    ⟨S, hb, hpc, hpre, hst, hdat, hrd, hwr, hpost⟩ | ⟨S, hb, hpc, hpre, hdf, hrd, hwr, hpost⟩
   · have hsc := stackOk_scr hst hb
     refine ⟨.inl hpc, ?_, ?_, .inl ⟨rt.budget, Nat.le_refl _, hpc, hpre,
-      ProverX64V3Clmul.Runtime.StackOk.mono hst hb, hdf, fun q hq ↦ hq.elim (fun h ↦ .inr (.inl ⟨.inl hpc, h⟩)) .inl,
+      ProverX64V3Clmul.Runtime.StackOk.mono hst hb, hdat.mono fun q hq ↦ hq.imp_right (hsc.2 q), fun q hq ↦ hq.elim (fun h ↦ .inr (.inl ⟨.inl hpc, h⟩)) .inl,
       fun q hq ↦ hq.elim (fun h ↦ .inr ⟨.inl hpc, h⟩) .inl,
       fun st' hr ↦ hpost st' ⟨hr.1, hr.2.1, upTo_mono hst hb hr.2.2.1, hr.2.2.2⟩⟩⟩
     · rintro q (hq | ⟨-, hq⟩ | ⟨hc, -⟩)
@@ -84,7 +84,7 @@ theorem memIn (hA : LibApart) {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : 
   · have hst := hpre.1
     have hsc := stackOk_scr hst hb
     refine ⟨.inr (.inl hpc), ?_, ?_, .inr (.inl ⟨rt.budget, Nat.le_refl _, hpc,
-      ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst hb, hpre.2⟩, hdf,
+      ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst hb, hpre.2⟩, hdf.mono fun q hq ↦ hq.imp_right (hsc.2 q),
       fun q hq ↦ hq.elim (fun h ↦ .inr (.inl ⟨.inr (.inl hpc), h⟩)) .inl,
       fun q hq ↦ hq.elim (fun h ↦ .inr ⟨.inr (.inl hpc), h⟩) .inl,
       fun st' hr ↦ hpost st' ⟨hr.1, hr.2.1, upTo_mono hst hb hr.2.2.1, hr.2.2.2⟩⟩)⟩
@@ -97,7 +97,7 @@ theorem memIn (hA : LibApart) {rt : Runtime} {Rd Wr : BitVec 64 → Prop} {st : 
       · exact hwr q (.inl hq)
   · have hsc := stackOk_scr hst hb
     refine ⟨.inr (.inr (.inl hpc)), ?_, ?_, .inr (.inr (.inl ⟨rt.budget, Nat.le_refl _, hpc, hpre,
-      ProverX64V3Clmul.Runtime.StackOk.mono hst hb, hdf, fun q hq ↦ .inl hq,
+      ProverX64V3Clmul.Runtime.StackOk.mono hst hb, hdat.mono fun q hq ↦ hq.imp_right (hsc.2 q), fun q hq ↦ .inl hq,
       fun q hq ↦ hq.elim (fun h ↦ .inr ⟨.inr (.inr hpc), h⟩) .inl,
       fun st' hr ↦ hpost st' ⟨hr.1, hr.2.1, upTo_mono hst hb hr.2.2.1, hr.2.2.2⟩⟩))⟩
     · rintro q (hq | ⟨hc, -⟩ | ⟨hc, -⟩)
@@ -224,28 +224,28 @@ theorem memRet (hA : LibApart) {rt : Runtime} {st : MachineState} {Q₀ : Machin
     ⟨S, -, hpc, hpre, -, hdf, -⟩ | ⟨S, -, hpc, hpre, hdf, -⟩
   · refine ⟨retWith st.data (reg st.data .rdi) (copied st.data), fun Q hQ ↦ ?_⟩
     rcases hQ with ⟨S', -, -, -, -, -, -, -, hp⟩ | ⟨S', -, -, -, -, -, -, hp⟩ | ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩
-    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf⟩
-    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf⟩
+    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
+    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
     · exact absurd (hpc.symm.trans h') n13
     · exact absurd (hpc.symm.trans h') n14
   · refine ⟨retWith st.data (reg st.data .rdi) (copied st.data), fun Q hQ ↦ ?_⟩
     rcases hQ with ⟨S', -, -, -, -, -, -, -, hp⟩ | ⟨S', -, -, -, -, -, -, hp⟩ | ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩
-    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf⟩
-    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf⟩
+    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
+    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (copied_post hpre.2.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
     · exact absurd (hpc.symm.trans h') n23
     · exact absurd (hpc.symm.trans h') n24
   · refine ⟨retWith st.data (reg st.data .rdi) (filled st.data), fun Q hQ ↦ ?_⟩
     rcases hQ with ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩ | ⟨S', -, -, -, -, -, -, -, hp⟩ | ⟨_, -, h', -⟩
     · exact absurd (h'.symm.trans hpc) n13
     · exact absurd (h'.symm.trans hpc) n23
-    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (filled_post hpre.2.2.1) (kept_writeBytes _ _ _ _), hdf⟩
+    · exact hp _ ⟨rfl, retWith_rsp _ _ _, upTo_self S' (filled_post hpre.2.2.1) (kept_writeBytes _ _ _ _), hdf.call.df⟩
     · exact absurd (hpc.symm.trans h') n34
   · refine ⟨retWith st.data (cmpRax st.data) st.data.dmem, fun Q hQ ↦ ?_⟩
     rcases hQ with ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩ | ⟨_, -, h', -⟩ | ⟨S', -, -, -, -, -, -, hp⟩
     · exact absurd (h'.symm.trans hpc) n14
     · exact absurd (h'.symm.trans hpc) n24
     · exact absurd (h'.symm.trans hpc) n34
-    · exact hp _ ⟨rfl, retWith_rsp _ _ _, cmp_post S' _, hdf⟩
+    · exact hp _ ⟨rfl, retWith_rsp _ _ _, cmp_post S' _, hdf.df⟩
 
 end
 

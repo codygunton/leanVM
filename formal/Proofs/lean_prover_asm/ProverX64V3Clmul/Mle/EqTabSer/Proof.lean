@@ -3,6 +3,8 @@ module
 import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.EqTabSer.Contract
 public import ProverX64V3Clmul.Mle.EqTabSer.Facts
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `eq_table_serial` on x86-64
@@ -251,7 +253,7 @@ theorem eq_table_serial_spec (hp : Placed code k) {kf : Nat}
   have hpos1 : 0 < (reg m1 .rdi).toNat := by
     rw [hrdi1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     exact Nat.mul_pos (by decide) (Nat.two_pow_pos _)
-  refine call_leaf hpc1 (hmal σ) ⟨hpre1.1, hpos1, hpre1.2⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hal⟩, hdf2⟩ ↦ ?_
+  refine call_leaf hpc1 (hmal σ) ⟨hpre1.1, hpos1, (by call_rule hpre1.2)⟩ fun st2 hpc2 hrsp2 ⟨⟨σ', hal⟩, hdf2⟩ ↦ ?_
   -- Back from `malloc` in `m2`.
   set m2 := st2.data with hm2def
   obtain ⟨⟨hsv12, k12⟩, -, -, s12, -, -⟩ := hal.1

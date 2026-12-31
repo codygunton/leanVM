@@ -83,6 +83,18 @@ theorem runStepIn_data (h : RunStepIn Host.exe rt.loose Rd Wr st P) (hd : rt.Dat
       (hw.elim (fun h ↦ .inr (h6 p (.inl h))) fun h ↦ .inl (h5 p h))⟩, h5, h6, h7⟩)))
   · exact .inr (.inr (.inr (.inr ⟨S, hb, h1, h2, h3, h4, h5, h6⟩)))
 
+/-- A segment of the machine asks no less than one of a claim. -/
+theorem run_loose {rt' : Runtime} (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) (hb : rt'.budget ≤ rt.budget) :
+    Eventually (RunStepIn Host.exe rt'.loose Rd Wr) P st :=
+  h.of_imp fun _ _ h ↦ by
+    rcases h with h | ⟨S, hS, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨S, hS, h1, h2, h3, h4, h5, h6⟩ |
+      ⟨S, hS, h1, h2, h3, h4, h5, h6, h7⟩ | ⟨S, hS, h1, h2, h3, h4, h5, h6⟩
+    · exact .inl h
+    · exact .inr (.inl ⟨S, Nat.le_trans hb hS, h1, h2, h3, .loose h4.call, h5, h6, h7⟩)
+    · exact .inr (.inr (.inl ⟨S, Nat.le_trans hb hS, h1, h2, .loose h3.call, h4, h5, h6⟩))
+    · exact .inr (.inr (.inr (.inl ⟨S, Nat.le_trans hb hS, h1, h2, h3, .loose h4.call, h5, h6, h7⟩)))
+    · exact .inr (.inr (.inr (.inr ⟨S, Nat.le_trans hb hS, h1, h2, h3, h4, h5, h6⟩)))
+
 /-- **A segment of a claim is one of the machine**, where the fixed bytes are in place at its start and off the claim's footprint. -/
 theorem run_data (h : Eventually (RunStepIn Host.exe rt.loose Rd Wr) P st) (hd : rt.DataOk (fun q ↦ Rd q ∨ Wr q) st.data.dmem) :
     Eventually (RunStepIn Host.exe rt Rd Wr) P st := by

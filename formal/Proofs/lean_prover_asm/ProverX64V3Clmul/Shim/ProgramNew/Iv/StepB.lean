@@ -140,7 +140,7 @@ theorem bk_mc (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hmc : Memc
     refine ⟨?_, hstk, .of_rt (.of_sub hpre.2.2.1 hrsp (by decide) (hm.df.trans hdf0)) (rtPre_call hpre hS hB1.1 hk0 hrsp) fun q hq => ?_⟩
     rotate_left
     · rw [hrdi, hrdx] at hq
-      obtain ⟨j, hj, rfl⟩ := addr_of_inRange hq
+      obtain ⟨j, hj, rfl⟩ := ProverAsm.Runtime.X64.Hrk.inRange_off hq
       rw [ProverAsm.Model.End.Repr.addr_add]
       exact hB1.1.2.1.1.1 _ hib (9 + j) (by show 9 + j < 9 + 128 * r.prog.length; omega)
     simp only [MemcpyPre, hrdi, hrsi, hrdx]

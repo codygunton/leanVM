@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Frame
 public import ProverAsm.Runtime.Hole
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A run of Closure1 that gives the runtime nothing (x86-64)
@@ -238,7 +240,7 @@ the callee-saved registers and the direction flag kept, its effect a `Frame` fro
 null with the live blocks unchanged, or a block of RDI's bytes handed out (`Handed`) and live. -/
 theorem malloc_call [Host] {S : Nat} (hmal : MallocSpec rt S) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "malloc") (hpre : RtPre rt S σ st.data)
-    (hpos : 0 < (reg st.data .rdi).toNat) (hdf : st.data.df = false)
+    (hpos : 0 < (reg st.data .rdi).toNat) (hdf : CallRule st.data)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       SavedOff σ.own st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (fun _ ↦ False) st.data st'.data →
@@ -248,7 +250,7 @@ theorem malloc_call [Host] {S : Nat} (hmal : MallocSpec rt S) {st : MachineState
         σ'.live = (reg st'.data .rax, (reg st.data .rdi).toNat) :: σ.live)) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  Eventually.bind (Spec.apply (hmal σ) hpc ⟨hpre, hpos, hdf⟩)
+  Eventually.bind (Spec.apply (hmal σ) hpc ⟨hpre, hpos, (by call_rule hdf)⟩)
     fun st' ⟨h1, h2, ⟨⟨σ', hpost, ha, hh⟩, h4⟩⟩ ↦ cont st' σ' h1 h2 (saved_own hpost) h4 (Frame.of_post hpost hh)
       (ha.imp id fun ⟨a, b, _, c⟩ ↦ ⟨a, b, c⟩)
 
@@ -257,7 +259,7 @@ callee's stack: `memset` returns, the callee-saved registers and the direction f
 `RSI`'s low byte, its effect a `Frame` from the entry writing the scratch stack and the bytes. -/
 theorem memset_call [Host] {S : Nat} (hms : MemsetSpec rt S) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "memset") (hpre : RtPre rt S σ st.data)
-    (hdf : st.data.df = false) (hM : Mapped st.data.dmem (reg st.data .rdi) (reg st.data .rdx).toNat)
+    (hdf : CallRule st.data) (hM : Mapped st.data.dmem (reg st.data .rdi) (reg st.data .rdx).toNat)
     (hN : NoWrap (reg st.data .rdi) (reg st.data .rdx).toNat) (hn : 0 < (reg st.data .rdx).toNat)
     (hap : ∀ i < (reg st.data .rdx).toNat,
       ¬ scratchRet st.data S (reg st.data .rdi + BitVec.ofNat 64 i))
@@ -276,7 +278,7 @@ theorem memset_call [Host] {S : Nat} (hms : MemsetSpec rt S) {st : MachineState}
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
     exact hap i hi
   refine Eventually.bind (Spec.apply hms hpc ⟨⟨StackOk.zero hpre.1, hM, hN,
-      apart_ret_of_not_scratchRet hpre.1 hN hn hap⟩, hpre.1, hdf⟩)
+      apart_ret_of_not_scratchRet hpre.1 hN hn hap⟩, hpre.1, .of_rt hdf hpre fun q hq ↦ ?_⟩)
     fun st' ⟨h1, h2, hup, hdf'⟩ ↦ ?_
   obtain ⟨⟨d, ⟨-, hb, hs, hsv⟩, hsd⟩, hk⟩ := hup
   have hso : SameOutside st.data.dmem st'.data.dmem (fun p ↦ scratch st.data S p ∨
@@ -304,7 +306,7 @@ direction flag kept, the destination the source's bytes, its effect a `Frame` fr
 the scratch stack and the destination. -/
 theorem memcpy_call [Host] {S : Nat} (hmc : MemcpySpec rt S) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "memcpy") (hpre : RtPre rt S σ st.data)
-    (hdf : st.data.df = false) (hM : Mapped st.data.dmem (reg st.data .rdi) (reg st.data .rdx).toNat)
+    (hdf : CallRule st.data) (hM : Mapped st.data.dmem (reg st.data .rdi) (reg st.data .rdx).toNat)
     (hN : NoWrap (reg st.data .rdi) (reg st.data .rdx).toNat) (hn : 0 < (reg st.data .rdx).toNat)
     (hsM : Mapped st.data.dmem (reg st.data .rsi) (reg st.data .rdx).toNat)
     (hsN : NoWrap (reg st.data .rsi) (reg st.data .rdx).toNat)
@@ -327,7 +329,7 @@ theorem memcpy_call [Host] {S : Nat} (hmc : MemcpySpec rt S) {st : MachineState}
     obtain ⟨i, hi, rfl⟩ := eq_add_of_inRange h
     exact hap i hi
   refine Eventually.bind (Spec.apply hmc hpc ⟨⟨StackOk.zero hpre.1, hM, hsM, hN, hsN, hds,
-      apart_ret_of_not_scratchRet hpre.1 hN hn hap⟩, hpre.1, hdf⟩)
+      apart_ret_of_not_scratchRet hpre.1 hN hn hap⟩, hpre.1, .of_rt hdf hpre fun q hq ↦ ?_⟩)
     fun st' ⟨h1, h2, hup, hdf'⟩ ↦ ?_
   obtain ⟨⟨d, ⟨-, hb, hs, hsv⟩, hsd⟩, hk⟩ := hup
   have hso : SameOutside st.data.dmem st'.data.dmem (fun p ↦ scratch st.data S p ∨
@@ -358,7 +360,7 @@ out word a block of RDX's bytes handed out, aligned and live, or EAX not `0` and
 unchanged. -/
 theorem posix_memalign_call [Host] {S : Nat} (hpm : PosixMemalignSpec rt S) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "posix_memalign")
-    (hpre : RtPre rt S σ st.data) (hdf : st.data.df = false)
+    (hpre : RtPre rt S σ st.data) (hdf : CallRule st.data)
     (hal : ∃ k, 3 ≤ k ∧ (reg st.data .rsi).toNat = 2 ^ k)
     (hM : Mapped st.data.dmem (reg st.data .rdi) 8) (hN : NoWrap (reg st.data .rdi) 8)
     (hout : ∀ i < 8, ¬ σ.own (reg st.data .rdi + BitVec.ofNat 64 i) ∧
@@ -376,7 +378,7 @@ theorem posix_memalign_call [Host] {S : Nat} (hpm : PosixMemalignSpec rt S) {st 
         ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  Eventually.bind (Spec.apply (hpm σ) hpc ⟨⟨hpre, hal, hM, hN, hout, hgot, hpos⟩, hdf⟩)
+  Eventually.bind (Spec.apply (hpm σ) hpc ⟨⟨hpre, hal, hM, hN, hout, hgot, hpos⟩, (by call_rule hdf)⟩)
     fun st' ⟨h1, h2, ⟨σ', ha, hh0⟩, h4⟩ ↦ by
       rcases ha with ⟨he, q, hpost, hng, hw, hh, hq, hl⟩ | ⟨he, hpost, hl⟩
       · have hf := Frame.of_post hpost hh0
@@ -400,7 +402,7 @@ entry; RAX null with the live blocks unchanged, or a block of `RDI · RSI` zero 
 live. -/
 theorem calloc_call [Host] {S : Nat} (hca : CallocSpec rt S) {st : MachineState}
     {R : MachineState → Prop} (hpc : st.pc = Kraken.label! "calloc") (hpre : RtPre rt S σ st.data)
-    (hpos : 0 < (reg st.data .rdi).toNat * (reg st.data .rsi).toNat) (hdf : st.data.df = false)
+    (hpos : 0 < (reg st.data .rdi).toNat * (reg st.data .rsi).toNat) (hdf : CallRule st.data)
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       SavedOff σ.own st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (fun _ ↦ False) st.data st'.data →
@@ -413,7 +415,7 @@ theorem calloc_call [Host] {S : Nat} (hca : CallocSpec rt S) {st : MachineState}
           σ.live)) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
-  Eventually.bind (Spec.apply (hca σ) hpc ⟨hpre, hpos, hdf⟩)
+  Eventually.bind (Spec.apply (hca σ) hpc ⟨hpre, hpos, (by call_rule hdf)⟩)
     fun st' ⟨h1, h2, ⟨σ', ⟨hpost, ha, hh⟩, hz⟩, h4⟩ ↦ cont st' σ' h1 h2 (saved_own hpost) h4
       (Frame.of_post hpost hh) (ha.imp id fun ⟨a, b, _, c⟩ ↦ ⟨a, b, (hz a).2, c⟩)
 

@@ -5,7 +5,9 @@ public import ProverAsm.Runtime.RtCuts
 public import ProverAsm.Runtime.ClaimIn
 public import ProverAsm.Commit.X64.Mem
 public import ProverAsm.Runtime.X64.SegCalls
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A claim's segment that ends at a call which keeps the live blocks
@@ -137,7 +139,7 @@ theorem QuietCall.tlsIn {st st1 : MachineState} (h : QuietCall D m0 γ st.data.d
       B c m0 (i + 1) (γ.tok c.worker) st') :
     QuietIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) :=
-  .inl ⟨S, γ.rt, ⟨hS, rfl⟩, hpc, h.pre, hm, hnw, h.df,
+  .inl ⟨S, γ.rt, ⟨hS, rfl⟩, hpc, h.pre, hm, hnw, (by call_rule h.df),
     fun q hq => hq.elim (fun hq => .inr (.inr (.inr (.inl (h.sub q hq))))) fun hq => .inl (hR q hq),
     fun q hq => .inr (.inl (h.sub q hq)),
     fun st' ⟨h1, h2, ⟨σ', hp, hl, hx, hh⟩, hdf⟩ => h.segPost hU hA hi hp hl hh (hB σ' st' hp hl h1 h2 hdf hx)⟩
@@ -151,7 +153,7 @@ theorem QuietCall.cxaIn {st st1 : MachineState} (h : QuietCall D m0 γ st.data.d
       B c m0 (i + 1) (γ.tok c.worker) st') :
     QuietIn (D.rt.at γ.rt) (D.tbs c.worker) (jRd D U R W c m0 γ) (jWr D U W c m0 γ) st1
       (SegPost D U A W Q n B c m0 i γ st fun _ => False) :=
-  .inr ⟨S, γ.rt, ⟨hS, rfl⟩, hpc, h.pre, h.df, hdso,
+  .inr ⟨S, γ.rt, ⟨hS, rfl⟩, hpc, h.pre, (by call_rule h.df), hdso,
     fun q hq => ⟨.inr (.inr (.inr (.inl (h.sub q hq)))), .inr (.inl (h.sub q hq))⟩,
     fun st' ⟨h1, h2, ⟨σ', hp, hl, hh⟩, hdf⟩ => h.segPost hU hA hi hp hl hh (hB σ' st' hp hl h1 h2 hdf)⟩
 

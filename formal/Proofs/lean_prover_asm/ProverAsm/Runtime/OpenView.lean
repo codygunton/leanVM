@@ -305,7 +305,7 @@ public theorem quietOpen_view (hf : Quiet.Frag f k) (hK : K.Ok) {rt : Runtime} {
   have hp : reg (K.view fin (Host.addrOf (k + K.C.call + 1)) o.data) .rdi = K.p := hr.1
   have hsp : rspOf (K.view fin (Host.addrOf (k + K.C.call + 1)) o.data) = K.F - 8#64 := hr.2.1
   refine quietOpen_of (K := K.seen fin (Host.addrOf (k + K.C.call + 1)) o.data) hf hK' hc hpc hs' rfl hp hsp hthr hN hbud (view_ok hK hfix)
-    (.of (by have := K.F.isLt; rw [hsp, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega) rfl) (by rw [hp]; exact hal) hslot hpriv
+    (.of (by have := K.F.isLt; rw [hsp, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega) (by rw [view_df]; exact hs.df)) (by rw [hp]; exact hal) hslot hpriv
     (by rw [hp]; exact shut) (fun q h1 h2 h3 h4 _ ↦ ?_) (fun q h ↦ ?_) (hthr ▸ view_woken hK)
   · rw [hp] at h3 h4
     refine view_same hK (fun h ↦ h1 ((hpriv q).2 h)) (fun h ↦ h2 ?_) h3 h4

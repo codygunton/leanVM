@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Runtime.X64.Spawn.Kit
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # Drop functions: tail calls, `free`, and a range of a block as a callee's
@@ -135,10 +137,10 @@ theorem free_apply [Host] {rt : Runtime} {S : Nat} {σ : RtState} {p : BitVec 64
     (hpc : st.pc = Kraken.label! "free") (hok : CallOk rt S σ [(p, n)] st.data) (hdi : reg st.data .rdi = p) :
     Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
       ∃ σ', Eff rt S σ σ' NoG [(p, n)] [] st.data st'.data) st := by
-  obtain ⟨⟨h1, h2, -⟩, ⟨R, hR⟩, h3⟩ := hok
+  obtain ⟨⟨h1, h2, h16⟩, ⟨R, hR⟩, h3⟩ := hok
   have hl : (p, n) ∈ σ.live := hR.mem_iff.mpr (List.mem_append_left _ (List.mem_singleton_self _))
   obtain ⟨h4, h5, h6, -⟩ := h1.2.2.1.2.2 _ hl
-  refine (Spec.apply (hf σ n) hpc ⟨⟨h1, .inr ?_⟩, h2⟩).mono fun st' ⟨g1, g2, g3, g4⟩ ↦ ⟨g1, g2, ?_⟩
+  refine (Spec.apply (hf σ n) hpc ⟨⟨h1, .inr ?_⟩, (by call_rule h2)⟩).mono fun st' ⟨g1, g2, g3, g4⟩ ↦ ⟨g1, g2, ?_⟩
   · rw [hdi]
     exact ⟨hl, h4, h5, fun i hi ↦ h3 _ ⟨_, List.mem_singleton_self _, Hrk.inRange_at h5 hi⟩⟩
   · have h7 := Eff.of_free g3 (by rw [hdi]; exact h6) g4
