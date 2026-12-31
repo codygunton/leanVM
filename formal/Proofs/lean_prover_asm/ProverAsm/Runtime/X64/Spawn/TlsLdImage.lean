@@ -10,6 +10,10 @@ The old text `tlsLdRuntimeImageAt` took the TLS module number, the worker's bloc
 and the scratch line as bare parameters, and `LoaderAt` gives none of them (`TlsLdCounter`). `TlsLdFacts` names exactly what
 the loaded instance (P.03) must supply for one worker; `tlsLdRuntimeImage_of_facts` derives the old conclusion from
 `LoaderAt` and them. Nothing here proves the facts.
+
+**`moduleId` need not be the loader's module number.** The structure asks only for a positive number that is the first word at
+each label of `I.tls`. Where the linker relaxed the route and removed the `tls_index`, that word is another word of the file, and
+the structure can still hold. So it is no fact on the loader's numbering of modules.
 -/
 
 namespace ProverAsm.Runtime
@@ -21,7 +25,7 @@ open NativeRustcX64 ProverAsm.Contract.Prove.EntryImage
 /-- **What the loaded instance supplies for the TLSLD route of worker `worker`**, with the image `I`, the runtime at `σ`, the
 `@DTPOFF` of `SCRATCH` `off`, the stack budget `S` of the errno call, the memory of `m`. -/
 structure TlsLdFacts [Host] (I : Image) (σ : RtState) (worker off moduleId S : Nat) (m : MachineData) : Prop where
-  /-- The prover module's number in the process: the first word of each consumed `tls_index`. -/
+  /-- The first word of each consumed `tls_index`: the prover module's number, unless the linker relaxed the route (see above). -/
   module : 0 < moduleId
   moduleWord : ∀ l ∈ I.tls, WordAt m.dmem (addrOf l) 8 moduleId
   /-- The worker's block of thread-local storage is named by the runtime. -/

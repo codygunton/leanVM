@@ -27,8 +27,7 @@ model library's (`OwnsBump`: it owns the bump word), at each stack.
 
 **What this shows, and what it does not.** The contracts can be met beside the model library. The functions are a
 witness's: they write no byte, so the random words are the bytes that the buffer had. It says nothing of the C library
-or the kernel. The model library's own `syscall` is a lone `ret`, which keeps RAX, so it does not meet the fifth
-contract.
+or the kernel. The model library's own `syscall` (`Code.lean`) is `syscallCode`.
 -/
 
 namespace ProverAsm.Runtime.LibcWitness
@@ -55,10 +54,6 @@ read:
 def er0 : List Directive := ⸨prog|
 __errno_location:
   movl $0x10000000, %eax ⸩
-
-def sy0 : List Directive := ⸨prog|
-syscall:
-  movq %rdx, %rax ⸩
 
 def op3 : List Directive := ⸨prog|
   movl $3, %eax ⸩
@@ -99,7 +94,6 @@ set_option Elab.async false
 sym_block e_gr0 := exec gr0 (init [])
 sym_block e_rd0 := exec rd0 (init [])
 sym_block e_er0 := exec er0 (init [])
-sym_block e_sy0 := exec sy0 (init [])
 sym_block e_op3 := exec op3 (init [])
 sym_block e_opr := exec gv1 sRet
 

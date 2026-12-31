@@ -193,7 +193,7 @@ def tableVtLabels : List Label :=
   [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel]
 
 /-- The labels' addresses (see the module's docstring); every other label, every function's, at `0`. -/
-instance (priority := high) labelsB : Kraken.Labels where
+@[instance_reducible, local instance high] def labelsB : Kraken.Labels where
   label? l := some <|
     if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l)
     else if l = ProverAsm.Statement.TranscriptTier.panicCountLabel then 0x1000

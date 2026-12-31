@@ -62,7 +62,8 @@ structure Mid [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List
 def Goal [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
     (Eff rt S σ0 σ' (InRange (reg m0 .rdi) 24) (old m0) (old m0) m0 st.data ∧
-      WordAt st.data.dmem (reg m0 .rdi) 8 1) ∨
+      WordAt st.data.dmem (reg m0 .rdi) 8 1 ∧
+      ∃ a : BitVec 64, WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 a.toNat ∧ (a = 0 → 2 ^ 60 ≤ (reg m0 .rcx).toNat)) ∨
     ∃ q : BitVec 64, Eff rt S σ0 σ' (InRange (reg m0 .rdi) 24) (old m0) (wordsBlk q (reg m0 .rcx).toNat) m0 st.data ∧
       WordAt st.data.dmem (reg m0 .rdi) 8 0 ∧ WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 q.toNat
 
@@ -170,7 +171,8 @@ theorem back23 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 m0) (hS : 
       (h0 (zero64 hc.1))
     have w0 := out_word0 hm (v := .reg .r15) (by decide +kernel)
     rw [show (Sym.reg .r15).eval (envG m0 st.data (Host.addrOf (k + 0)).toBitVec) = 1#64 from hM.r15] at w0
-    exact .done _ ⟨h3, h4, σ, .inl ⟨h5, w0⟩⟩
+    have w8 := out_word hm (o := 8) (by decide) (v := .lit 8) (by decide +kernel)
+    exact .done _ ⟨h3, h4, σ, .inl ⟨h5, w0, 8#64, w8, fun h ↦ absurd h (by decide)⟩⟩
   · rw [List.mem_singleton] at hlf
     subst hlf
     obtain ⟨hm, hc, hpc1⟩ := h
@@ -204,7 +206,8 @@ theorem back33 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 m0) (hS : 
       (h0 (zero64 (not_false hc.1)))
     have w0 := out_word0 hm (v := .reg .r15) (by decide +kernel)
     rw [show (Sym.reg .r15).eval (envG m0 st.data (Host.addrOf (k + 0)).toBitVec) = 1#64 from hM.r15] at w0
-    exact .done _ ⟨h3, h4, σ, .inl ⟨h5, w0⟩⟩
+    have w8 := out_word hm (o := 8) (by decide) (v := .lit 8) (by decide +kernel)
+    exact .done _ ⟨h3, h4, σ, .inl ⟨h5, w0, 8#64, w8, fun h ↦ absurd h (by decide)⟩⟩
 
 omit [Host] in
 theorem words_some {p : BitVec 64} {n : Nat} (hn : n ≠ 0) : wordsBlk p n = [(p, 8 * n)] :=
@@ -304,6 +307,26 @@ theorem at17 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hrea
     · rw [ite_eq_right hz, words_some (by omega)]
       exact .refl _
 
+omit [Host] in
+/-- **The size's check** fails only for `2 ^ 60` words or more. -/
+theorem size_big [Kraken.Labels] {env : Env} {x y s n : Sym} (hs : (n.eval env).toNat < 2 ^ 61 → (s.eval env).toNat = 8 * (n.eval env).toNat)
+    (h : (SBool.cmp .eq .W8 (.bin .or .W8 (.bin .merge .W8 x
+      (.ite (.and (.not (.cmp .ult .W64 s (.lit 9223372036854775800))) (.not (.cmp .eq .W64 s (.lit 9223372036854775800)))) (.lit 1) (.lit 0)))
+      (.bin .merge .W8 y (.ite (.not (.cmp .eq .W64 (.bin .shr .W64 n (.lit 61)) (.lit 0))) (.lit 1) (.lit 0)))) (.lit 0)).eval env = false) :
+    2 ^ 60 ≤ (n.eval env).toNat := by
+  rw [or_flags, Bool.and_eq_false_iff, Bool.not_eq_false', Bool.not_eq_false'] at h
+  refine Classical.byContradiction fun hc ↦ ?_
+  rcases h with h | h
+  · have h2 := max_lt h
+    rw [hs (by omega), show ((Sym.lit 9223372036854775800).eval env).toNat = 2 ^ 63 - 8 by
+      show (BitVec.ofNat 64 9223372036854775800).toNat = _; decide] at h2
+    omega
+  · refine of_decide_eq_false (eq64.symm.trans (not_true h)) (BitVec.eq_of_toNat_eq ?_)
+    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
+    show (n.eval env >>> 61).toNat = 0
+    rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+    exact Nat.div_eq_of_lt (by omega)
+
 /-- **The entry**: the size's check. -/
 theorem at0 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hrea : ReallocSpec rt S0) (he : Ent rt S σ0 m0)
     (hS : 32 + S0 ≤ S) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
@@ -325,7 +348,8 @@ theorem at0 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hrea 
   · -- The size overflows.
     rw [List.mem_singleton] at hlf
     subst hlf
-    obtain ⟨hm, -, hpc1⟩ := h
+    obtain ⟨hm, hc, hpc1⟩ := h
+    have w8 := out_word hm (o := 8) (by decide) (v := .lit 0) (by decide +kernel)
     have hra : (Sym.load 0 32 8).eval (envG m0 m0 (Host.addrOf (k + 0)).toBitVec) = (retOf m0).toBitVec := by
       refine (load_word (a := rspOf m0) (BitVec.sub_add_cancel _ _) (wordAt_ret fun i hi ↦ ?_)).trans
         (by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq])
@@ -334,7 +358,7 @@ theorem at0 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hrea 
       exact stackOk_mapped he.pre.1 h1
     have w0 := out_word0 hm (v := .lit 1) (by decide +kernel)
     refine .done _ ⟨?_, ?_, σ0, .inl ⟨hB1.eff hR (.refl _) (fun _ h ↦ h) (fun r hr ↦ ?_)
-      (hm.df.trans he.ok.1.2.1), w0⟩⟩
+      (hm.df.trans he.ok.1.2.1), w0, 0#64, w8, fun _ ↦ size_big mul8 hc.1⟩⟩
     · refine (show st1.pc = Int64.ofBitVec _ from hpc1).trans ?_
       rw [hra]
       exact Int64.ofBitVec_toBitVec _

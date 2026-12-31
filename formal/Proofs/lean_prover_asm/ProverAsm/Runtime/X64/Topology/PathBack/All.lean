@@ -10,7 +10,7 @@ public import ProverAsm.Heavy
 # `Components::as_path` and `PathBuf::pop`, from where their code is
 
 The two contracts that the other directories use, with the pinned callees put together: 200 bytes of stack for `as_path`, 376
-for `pop`. What is left is `from_utf8`'s contract and the addresses of the five functions' code.
+for `pop`. What is left is the addresses of the four functions' code.
 -/
 
 namespace ProverAsm.Runtime.Topo.PathBack
@@ -19,7 +19,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Runtim
 
 public section
 
-variable [Host] {rt : Runtime} {k1 k2 k3 k4 k5 : Nat}
+variable [Host] {rt : Runtime} {k1 k2 k3 k4 : Nat}
 
 /-- **`Components::as_path`.** -/
 theorem asPath_all (h1 : NativeRustcX64.Placed PathParseBack.code k1) (h2 : NativeRustcX64.Placed PathAsPath.code k2) : AsPathSpec rt 200 :=
@@ -27,11 +27,9 @@ theorem asPath_all (h1 : NativeRustcX64.Placed PathParseBack.code k1) (h2 : Nati
 
 /-- **`PathBuf::pop`.** -/
 theorem pop_all (h1 : NativeRustcX64.Placed PathParseBack.code k1) (h2 : NativeRustcX64.Placed PathAsPath.code k2) (h3 : NativeRustcX64.Placed PathNextBack.code k3)
-    (h4 : NativeRustcX64.Placed OsStrBoundary.code k4) (h5 : NativeRustcX64.Placed PathBufPop.code k5)
-    (hU : ProverX64V3Clmul.Shim.StartK.FromUtf8Spec 24) : PopSpec rt 376 :=
+    (h4 : NativeRustcX64.Placed PathBufPop.code k4) : PopSpec rt 376 :=
   have hp := Parse.parse_spec h1 (Nat.le_refl 8)
-  Pop.pop_spec (S0 := 200) h5 (Next.next_spec (S0 := 8) h3 hp (by decide)) (AsPath.asPath_mem (S0 := 8) h2 hp (by decide))
-    (Slow.slow_spec (S0 := 24) h4 (Slow.utf8Mem hU (Nat.le_refl 24)) (by decide)) (by decide)
+  Pop.pop_spec (S0 := 200) h4 (Next.next_spec (S0 := 8) h3 hp (by decide)) (AsPath.asPath_mem (S0 := 8) h2 hp (by decide)) (by decide)
 
 end
 

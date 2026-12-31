@@ -817,7 +817,7 @@ theorem from100 (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustc
     rw [List.append_nil] at h2
     exact ⟨h2, s1'.vkeep he hSg e (hnil _) (fun i hi ↦ he.vframe hS' (by decide) hi) hv1⟩
   have hsv : ∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r := by
-    rcases hq with ⟨-, e⟩ | ⟨q, -, -, -, e, -⟩
+    rcases hq with ⟨-, e, -⟩ | ⟨q, -, -, -, e, -⟩
     · exact e.post.1.1
     · exact e.post.1.1
   have h13 : reg st2.data .r13 = v := (hsv .r13 rfl).trans ((regV f.hm .r13 (.ptr 1 0)).trans (BitVec.add_zero _))
@@ -833,7 +833,7 @@ theorem from100 (hp : NativeRustcX64.Placed code k) {ki : Nat} (hi : NativeRustc
       q.2.eval (ienv 144 m0 v [(fd, 4)] st2.data ret)) regsV := fun {ret} ↦
     ⟨h13.trans (BitVec.add_zero _).symm,
       show rspOf st2.data = fr 144 m0 + 8#64 from by rw [g2, s1'.rsp0], hbp, trivial⟩
-  rcases hq with ⟨w0, e⟩ | ⟨q, w0, w8, w16, e, -⟩
+  rcases hq with ⟨w0, e, -⟩ | ⟨q, w0, w8, w16, e, -⟩
   · -- The allocation failed.
     obtain ⟨s2, hv2⟩ := after e
     refine walk (ex' := []) hp he hS' s2 (by simp [exH]) 0 [] rfl (fun _ h ↦ nomatch h) w115

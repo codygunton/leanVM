@@ -24,6 +24,8 @@ namespace ProverAsm.Runtime.LibcWitness.Two
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 open ProverAsm.Statement.Commit.X64 (PoolReady PoolReadyCore Scratches)
 
+attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+
 /-- The workers' scratches: both empty. -/
 def scE : Scratches := ⟨tbE, 0, lines⟩
 

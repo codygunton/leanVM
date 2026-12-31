@@ -38,6 +38,8 @@ open ProverAsm.Statement (Input InputAt OutputAt)
 open ProverAsm.Statement.Commit.X64 (InRegions Scratches PoolReady PoolReadyCore)
 open ProverAsm.Statement.Build.X64 (gPowTablesLabel gPowBlocks GPowTablesAt)
 
+attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+
 @[expose] public section
 
 /-! ## The clauses -/

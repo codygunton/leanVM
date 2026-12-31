@@ -34,7 +34,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
 
 /-- The tables' and the callees' addresses, and the GOT slots of `memcpy` (`0x1500`) and `memset`
 (`0x1508`). -/
-instance (priority := high) labels : Kraken.Labels where
+@[instance_reducible, local instance high] def labels : Kraken.Labels where
   label? l := some <|
     if l = rcLabel then 0x1000 else if l = ".LCPI202_0" then 0x1100
     else if l = ".LCPI202_1" then 0x1140 else if l = ".LCPI202_2" then 0x1180

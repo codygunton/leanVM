@@ -101,8 +101,7 @@ theorem site_log10 : ∃ k : Nat, Host.prog[k]? = some (gotCall "log10") :=
     (by decide +kernel)
 
 theorem site_cxa : ∃ k : Nat, Host.prog[k]? = some (gotJmp "__cxa_thread_atexit_impl") :=
-  site_of (f := Place.Runtime1.fRegister) (Place.Lists.in_Runtime1 (List.mem_of_getElem?
-    (show Place.Runtime1.fns[46]? = some Place.Runtime1.fRegister from rfl))) (by decide +kernel)
+  site_of (f := Place.Runtime1.fRegister) (Place.Lists.in_Runtime1 (by simp [Place.Runtime1.fns])) (by decide +kernel)
     (by decide +kernel)
 
 /-! ## The state and the contracts -/

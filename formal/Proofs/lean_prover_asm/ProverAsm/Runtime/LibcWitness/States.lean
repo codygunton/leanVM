@@ -15,6 +15,8 @@ namespace ProverAsm.Runtime.LibcWitness
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Mem ProverAsm.Runtime
 
+attribute [local instance] ProverAsm.Runtime.LibcWitness.host
+
 /-! ## States the runtime's precondition holds of -/
 
 /-- The stack's 24 bytes: 16 of scratch below RSP (`0x40000000`) and the return address. -/

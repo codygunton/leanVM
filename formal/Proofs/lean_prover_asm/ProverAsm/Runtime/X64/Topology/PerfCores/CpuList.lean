@@ -129,11 +129,16 @@ theorem byte_zero [Kraken.Labels] {env : Env} {r o : Nat} {x : UInt8}
 /-- **The panic of `perf_cores`** (a range of `2 ^ 64` CPUs) is a stop. -/
 theorem e2691_run [Host] {rt : Runtime} {S k : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
     {m0 : MachineData} {ex : List (Nat × BitVec 64)} {st : MachineState} (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0)
-    (hS : fsz ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hpc : st.pc = Host.addrOf (k + 2691)) :
+    (hS : fsz ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hw : BigCpuRange st.data) (hpc : st.pc = Host.addrOf (k + 2691)) :
     Eventually (step1 Host.exe) TopoStop st :=
   Cr.step0 (j := 2697) (ex' := []) hp w2691 he hS hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩ trivial [(0, 0, 8)]
     (by decide +kernel) rfl (fun _ h ↦ nomatch h) (by decide +kernel)
-    ⟨fun st' h ↦ .done _ ⟨_, by simp [topoStops], h.pc.1⟩, trivial⟩
+    ⟨fun st' h ↦ .done _ (.of_call .cpuRange hp h.pc (by
+      have h1 : reg st'.data .r13 = reg st.data .r13 := h.hm.regs .r13 (.reg .r13) rfl
+      have h2 : reg st'.data .rbp = reg st.data .rbp := h.hm.regs .rbp (.reg .rbp) rfl
+      show 2 ^ 56 ≤ _
+      rw [h1, h2]
+      exact hw)), trivial⟩
 
 section
 variable [Kraken.Labels] {env : Env} {a b : Sym}
@@ -363,7 +368,19 @@ theorem e1209_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt
         | exact h.hm.regs .rdi (.reg .rdi) rfl
         | exact h.hm.regs .rsi (.reg .rsi) rfl
         | exact h.hm.regs .r15 (.reg .r15) rfl
-  · exact (e2691_run hp he hS1 (h.cr 8 rfl) h.pc).mono fun _ h ↦ .inl (.inr (.inr h))
+  · -- The number of the range's CPUs is `2 ^ 64`.
+    have h1 := congrArg BitVec.toNat (of_decide_eq_true (eq64.symm.trans h.hc.1))
+    rw [add64, hsub, BitVec.toNat_add, BitVec.toNat_sub] at h1
+    have h2 : (reg st.data .rbp).toNat ≤ (reg st.data .r13).toNat := le64 h.hc.2.1
+    have h3 := (reg st.data .rbp).isLt
+    have h4 : ((Sym.lit 1).eval (cenv m0 [] [] st.data (Host.addrOf (k + 1315)).toBitVec)).toNat = 1 := rfl
+    have h5 : ((Sym.lit 0).eval (cenv m0 [] [] st.data (Host.addrOf (k + 1315)).toBitVec)).toNat = 0 := rfl
+    refine (e2691_run hp he hS1 (h.cr 8 rfl) ?_ h.pc).mono fun _ h ↦ .inl (.inr (.inr h))
+    have e1 : reg s1.data .r13 = reg st.data .r13 := h.hm.regs .r13 (.reg .r13) rfl
+    have e2 : reg s1.data .rbp = reg st.data .rbp := h.hm.regs .rbp (.reg .rbp) rfl
+    show 2 ^ 56 ≤ _
+    rw [e1, e2]
+    omega
   · -- The `Vec` grows.
     have hge : (reg st.data .rbp).toNat ≤ (reg st.data .r13).toNat := le64 h.hc.2.2.1
     have hdx := (congrArg BitVec.toNat (h.hm.regs .rdx _ rfl)).trans
@@ -380,7 +397,9 @@ theorem e1209_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt
     refine Eventually.bind (stop_apply (hre σ q cap.toNat) h.pc.1 ⟨hC1.callOk he hS (List.Perm.refl _),
       by rw [hdi]; exact hC1.outOk he hS (by decide) (by decide), by rw [hdi]; exact hoff,
       by rw [hdi]; exact hC1.fr.saved (72, cap) (List.mem_append_left _ (by simp)),
-      by rw [hdi, h80]; exact hC1.fr.saved (80, q) (List.mem_append_left _ (by simp))⟩) fun s2 h2 ↦ ?_
+      by rw [hdi, h80]; exact hC1.fr.saved (80, q) (List.mem_append_left _ (by simp)), by rw [esi]; exact hsi, by
+        rw [hdx, show reg s1.data .r13 = reg st.data .r13 from h.hm.regs .r13 (.reg .r13) rfl,
+          show reg s1.data .rbp = reg st.data .rbp from h.hm.regs .rbp (.reg .rbp) rfl]⟩) fun s2 h2 ↦ ?_
     rcases h2.symm with h2 | ⟨g1, g2, σ', q', cap', ef, w1, w2, w3, w4, w5⟩
     · exact .done _ (.inl (.inr (.inr h2)))
     rw [hdi] at ef w1 w2

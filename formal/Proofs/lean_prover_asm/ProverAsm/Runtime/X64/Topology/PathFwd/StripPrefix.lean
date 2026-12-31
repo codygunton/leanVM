@@ -104,7 +104,7 @@ theorem as_path (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (F : Fn S 
       path := hI.off F hsp hH.stk' (off_part h.p (by omega))
       comps := ⟨by rw [hr.2.1]; exact hp1, by rw [e9]; exact hp2, by rw [e9]; exact hp3, by rw [e9]; exact hp4⟩
       root := hrt }
-  refine Eventually.bind ((hH.asPath _ _ _ _).apply hpc pre) fun st2 ⟨hpc2, hsp2, e, i, j, h1, h2, h3, h4⟩ ↦ ?_
+  refine Eventually.bind ((hH.asPath _ _ _ _).apply hpc pre) fun st2 ⟨hpc2, hsp2, e, i, j, h1, h2, h3, h4, _⟩ ↦ ?_
   have hG : Within 528 m0 [] NoG := fun _ h ↦ h.elim
   have hI2 := call_in F hI hsp hH.stk' e hG (fun _ h ↦ nomatch h) (fun _ h ↦ nomatch h)
   have hr2 : Rg 528 m0 st2.data ((.rsp, 8) :: sv) :=

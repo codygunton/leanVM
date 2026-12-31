@@ -27,7 +27,7 @@ def rodNames : List Label := productsRodata.map (·.1)
 
 /-- The `tls_index` at `0x70000`, the products' constants from `0x80000`, `0x80` bytes apart, every
 other label at `0x60000`. -/
-instance (priority := high) labelsS : Kraken.Labels where
+@[instance_reducible, local instance high] def labelsS : Kraken.Labels where
   label? l := some <| if l = tlsIndex then 0x70000
     else if l ∈ rodNames then Int64.ofNat (0x80000 + 0x80 * rodNames.idxOf l) else 0x60000
 

@@ -30,7 +30,6 @@ open ProverAsm.Witness.LayoutBuild (usz_ws wordAt_ws length_ws vecEmpty rowsEmpt
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Model.Witness.Tables (TableKind)
 
-attribute [-instance] ProverAsm.Witness.LayoutBuild.labelsB
 
 @[expose] public section
 
