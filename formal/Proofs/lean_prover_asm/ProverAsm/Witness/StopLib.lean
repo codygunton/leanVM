@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Runtime.LibcWitness.Pinned.Kernel
 public import ProverAsm.Runtime.LibcWitness.Threads.Code
+public import ProverAsm.Runtime.X64.PoolInit.External
 public import ProverAsm.Witness.ColdLib
 public import ProverAsm.Witness.Place.All
 import ProverAsm.Witness.PlaceOwners
@@ -11,6 +12,8 @@ import ProverAsm.Heavy
 # The host of all pinned functions, with the smallest kernel (x86-64)
 
 `hostS` is `ColdLib.host2` with another library: the kernel's functions of `LibcWitness/Pinned/Kernel.lean` in place of an `open64` and a `sched_getaffinity` that stop, and a loop in place of the pinned `raw_vec::handle_error`. So a run in which an allocation fails goes on there, and changes nothing more.
+
+A worker's start routine is a stand-in that goes to std's report of a refused thread key (`startCode`), where `ColdLib` goes to `abort`: here each start is refused. It says nothing of the pinned `thread_start`.
 -/
 
 namespace ProverAsm.Witness.StopLib
@@ -18,7 +21,8 @@ namespace ProverAsm.Witness.StopLib
 open NativeRustcX64 NativeRustc.ElfWitness ProverAsm.Runtime ProverAsm.Runtime.LibcWitness ProverAsm.Runtime.LibcWitness.Threads
 open ProverAsm.Witness ProverAsm.Witness.Place ProverAsm.Witness.Place.All ProverAsm.Witness.Place.Rests ProverAsm.Witness.PlaceOwners
 open ProverAsm.Witness.PlaceHost ProverAsm.Witness.LibHost ProverAsm.Witness.CallLabels ProverAsm.Witness.SeqHost
-open ProverAsm.Witness.ColdLib (madeLabels startL idsL dropL standIns)
+open ProverAsm.Witness.ColdLib (madeLabels startL idsL dropL)
+open ProverAsm.Runtime.Spawn (stderrFmtLabel)
 open Kraken.X64.Parser
 
 @[expose] public section
@@ -52,8 +56,18 @@ def madeLabels' : List Label := madeLabels ++ zeroLabels
 /-- The labels with no code that stay. -/
 def stubsS : Program := (stubLabels.filter fun l ↦ !madeLabels'.contains l).flatMap fun l ↦ [.label l, .nops 16]
 
+/-- **Each start is refused**: a worker's start routine goes to `<Stderr as Write>::write_fmt`, one of the two ends in `StartRefused`. -/
+def startCode : List Directive :=
+  [.label startL, .instr (.regular .W64 .W64 (.jmp (.rel (.sub (.label stderrFmtLabel) .after_current_instruction))))]
+
+/-- A label with no code: a run ends there. -/
+def reportCode : List Directive := [.label stderrFmtLabel, .nops 16]
+
+/-- The stand-ins: a worker's start routine, the report of used up thread ids, the drop of a start block. -/
+def standInsS : Program := startCode ++ (stopAt idsL ++ (stopAt dropL ++ reportCode))
+
 /-- The library. -/
-def libS : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ ((getenvCode ++ kernelCode) ++ ((threadsCode ++ standIns) ++ stubsS)))
+def libS : Program := (libcOf libNames ++ Common.Memcpy.code) ++ (Common.Memset.code ++ ((getenvCode ++ kernelCode) ++ ((threadsCode ++ standInsS) ++ stubsS)))
 
 /-- The rests of the owners that `Place.All`'s library does not have. -/
 def newRests : List Nat := (((progLabels libS).filter (· != handleL)).map fun l ↦ Nat.mod (ownOf l) M).filter fun r ↦ !restLib.contains r
@@ -152,6 +166,9 @@ theorem currentS (B : Nat) : (wrt B).current = @addrOf (@instLabelsOfHost hostS)
 theorem libc_in : ∃ k, @NativeRustcX64.Placed hostS (libcOf libNames) k := libS_part (infix_left (infix_left (self_infix _)))
 theorem memcpy_in : ∃ k, @NativeRustcX64.Placed hostS Common.Memcpy.code k := libS_part (infix_left (infix_right (self_infix _)))
 theorem memset_in : ∃ k, @NativeRustcX64.Placed hostS Common.Memset.code k := libS_part (infix_right (infix_left (self_infix _)))
+theorem start_in : ∃ k, @NativeRustcX64.Placed hostS startCode k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_right (infix_left (self_infix _)))))))
+theorem threads_in {F : List Directive} {j : Nat} (h : F.IsInfixAt threadsCode j) : ∃ k, @NativeRustcX64.Placed hostS F k :=
+  libS_part (infix_right (infix_right (infix_right (infix_left (infix_left h)))))
 theorem getenv_in : ∃ k, @NativeRustcX64.Placed hostS getenvCode k := libS_part (infix_right (infix_right (infix_left (infix_left (self_infix _)))))
 
 theorem kernel_in {F : List Directive} {j : Nat} (h : F.IsInfixAt kernelCode j) : ∃ k, @NativeRustcX64.Placed hostS F k := libS_part (infix_right (infix_right (infix_left (infix_right h))))
