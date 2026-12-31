@@ -16,8 +16,8 @@ exact difference.
 - `SetupWordsOff.of_uninit`, `SetupWordsOff.one`: with no pool, and with one thread, `SetupWordsOff` holds;
 - **`ReadyStateFrozen.of_uninit`**: so with no pool the two states are the same.
 
-**Not proved**: `SetupWordsOff` for a pool that was set up before the call. `ReadyStateFrozen` does not say it: `KEYS` of the dispatcher, the state of `statx`, `OS_FUNCTIONS` and the statics
-that a thread's start writes are in none of its clauses on the workers' thread-locals.
+**A pool that was set up before the call**: `ReadyStateFrozen` alone does not say `SetupWordsOff`, as the dispatcher's `KEYS` is in none of its clauses. `SetupWords.lean` has it from `MemSafe` and
+a kept memory with no byte of `KEYS`.
 -/
 
 namespace ProverAsm.Contract.Prove.EntryImage
