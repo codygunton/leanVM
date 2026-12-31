@@ -146,7 +146,7 @@ theorem _root_.ProverAsm.Contract.Prove.Handoff.RetainedFromOf.kept {R : BitVec 
     exact KeptState.at_cut hl hI hr hb B.image K Y hf htb hoff hP hpl
   exact h.imp_right fun ⟨p, _, _, hx⟩ ↦ ⟨p, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, _, hx⟩ ↦ ⟨p, hx.mono fun _ hx ↦ hx.imp_right fun ⟨p, hx⟩ ↦
     let ⟨σb, T, pool, wp, sc, _, w, _, _, _, _, P, _, _, _, _, K, hf, Y, hx⟩ := hx
-    ⟨p, σb, T, pool, wp, sc, w, P, kept P K hf Y, hx.mono fun _ hs ↦ hs.imp_right fun ⟨p, σd, _, P', _, _, _, _, _, _, K', hf', Y'⟩ ↦ ⟨p, σd, P', kept P' K' hf' Y'⟩⟩⟩⟩
+    ⟨p, σb, T, pool, wp, sc, w, P, kept P K hf Y, hx.mono fun _ ⟨p, σd, _, P', _, _, _, _, _, _, K', hf', Y'⟩ ↦ .inr ⟨p, σd, P', kept P' K' hf' Y'⟩⟩⟩⟩
 
 end
 

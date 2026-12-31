@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 # The build in one execution of Prove, in a process that loaded a checked file (x86-64)
 
 **`prove_build_on_loaded`**: `prove_build_each` where the code, the linked file and the image come from two checks on a layout and a file and from the loader's rule, as in `prove_run_on_loaded`. One execution from Prove's entry comes to the build's start, and from there to the window at 1856
-and to the packet at 2656 and at 2658, for one state of the pool and one witness, with each stop of the build after the cuts that it passed; or it is at no state at 118 with `BuildStart`, and Prove returned or it is at a listed state (`BuildOrEnd`). `prove_build_of_call`: the same with the
+and to the packet at 2656 and at 2658, for one state of the pool and one witness, with each stop of the build after the cuts that it passed and before the next; or it is at no state at 118 with `BuildStart`, and Prove returned or it is at a listed state (`BuildOrEnd`). `prove_build_of_call`: the same with the
 call as one premise (`CallOnFile`).
 
 **The premises are those of `prove_run_on_loaded`**; `hmd` asks `eventsFit` for `md = .alloc` only. `DfKept` asks that each step of the machine keeps the direction flag: a library with one `std` does not meet it. The random keys: `RandomStateMasked`, for memory with the
