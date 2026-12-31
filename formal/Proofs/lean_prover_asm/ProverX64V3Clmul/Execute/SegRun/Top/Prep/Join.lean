@@ -235,10 +235,10 @@ structure AtLock (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : N
   links : WalkMem.LinksKept c.ma st.data.dmem warm.data.dmem
   rbx : reg warm.data .rbx = reg st.data .rbx
 
-/-- **From the launch to the lock in a process with no pool**: the pool's setup in the call. -/
-theorem launch_setup {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
+/-- **From the launch to the lock in a process with no pool, with the setup's call and return named.** -/
+theorem launch_setup_call {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) {I : Image} {tls : BitVec 64} {off Si Sd : Nat} {line : BitVec 64 × Nat}
-    (hinit : PoolInitIn Stp c.rt Si tls off) (hSi : Si ≤ c.S + WalkMem.walkFrame) (C : ColdSite I c σ tls off line st.data.dmem)
+    {W : BitVec 64 → Prop} (hinit : PoolInitOf W Stp c.rt Si tls off) (hSi : Si ≤ c.S + WalkMem.walkFrame) (C : ColdSite I c σ tls off line st.data.dmem)
     (held : ColdHeld c σ tls line tb (bl ++ own) st.data.dmem) (hsd : Sd + drainFrame + 232 ≤ c.S + WalkMem.walkFrame)
     (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
       ∀ q, InRange ctrl 16 q → Plain c σ tls line st.data.dmem q)
@@ -247,8 +247,8 @@ theorem launch_setup {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul
       c.E.writes c.m0 q ∧ ¬ TableMem tb q ∧ ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ Top.RoByte c q)
     (hEl : ∀ q, StartStatic q ∨ InRange (tls + addrOf scratchDtpoffLabel) scratchCellBytes q ∨ InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q)
     (hok : ∀ P σ' l' d', PoolHome c P σ' l' d' → c.E.Ok σ' (c.virt d') c.threads) :
-    Eventually (step1 Host.exe) (fun warm ↦ Stp warm ∨ ∃ σ1 pn p' wp,
-      AtLock c s t yp p n es' bl own σ tb ob pg r tls off Sd line st σ1 pn p' wp warm) st := by
+    NamedCall (fun s ↦ s.pc = Kraken.label! poolInitLabel) Stp (fun s e (g : RtState × BitVec 64 × BitVec 64) ↦ SegSetupAt I c.rt Si σ g.1 tls off line c.threads g.2.1 g.2.2 s e)
+      (fun o warm ↦ ∃ s' e σ1 p' wp, o = some (s', e, (σ1, p', wp)) ∧ W p' ∧ ∃ pn, AtLock c s t yp p n es' bl own σ tb ob pg r tls off Sd line st σ1 pn p' wp warm) st := by
   have b := L.launch.base
   have so := L.sofar
   have hF := Sofar.frameFit so
@@ -256,9 +256,7 @@ theorem launch_setup {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul
     have h1 : c.S + segRunFrame ≤ (rspOf c.m0).toNat := so.rtPre.1.1
     unfold segRunFrame at h1
     omega)
-  refine (cold_setup_std (Sd := Sd) hp hinit C hF hR16 hSi (by omega) hit hwit b.at'.1 b.at'.2 b.df rfl).mono fun st1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨hpc1, hrsp1, hdf1, hbx1, hfr1, σ1, p', wp, home, main, fresh, src, scr, std, random, H⟩
-  · exact .inl h1
+  refine (cold_setup_std_call (Sd := Sd) hp hinit C hF hR16 hSi (by omega) hit hwit b.at'.1 b.at'.2 b.df rfl).mono fun _ st1 ⟨s', e, σ1, p', wp, ho, hWp, hpc1, hrsp1, hdf1, hbx1, hfr1, home, main, fresh, src, scr, std, random, H⟩ ↦ ?_
   have hO := L.layout.objs_pos
   obtain ⟨pn, hpn, so1, S1, hq1⟩ := cold_next so ⟨hF, hR16, hsd, fun q hq ↦ (stk_iff c _ q).1 hq⟩ H home main fresh src held L.orig.table (fun q hq ↦ (hW q hq).1)
     (fun q hq ↦ (hW q hq).2) hO (hok _ _ _ _ home)
@@ -276,7 +274,7 @@ theorem launch_setup {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul
       ⟨(c.ma, WalkMem.memBytes), List.mem_append_left _ (by simp [objRegions]), hq⟩
   have maw : ∀ {o v : Nat}, o + 8 ≤ 768 → WordAt st1.data.dmem (c.ma + BitVec.ofNat 64 o) 8 v → WordAt st.data.dmem (c.ma + BitVec.ofNat 64 o) 8 v := fun ho hw ↦
     hw.of_agree fun i hi ↦ (obj (ProverX64V3Clmul.Hints.inRange_off (by show _ + i < 768; omega))).symm
-  refine .inr ⟨σ1, pn, p', wp, {
+  refine ⟨s', e, σ1, p', wp, ho, hWp, pn, {
     at' := ⟨hpc1, hrsp1⟩
     new := hpn
     step := H
@@ -300,6 +298,22 @@ theorem launch_setup {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul
   exact hwit.of_agree fun i hi ↦ by
     rw [show c.R + 64#64 + BitVec.ofNat 64 i = c.R + BitVec.ofNat 64 (64 + i) from win_add ..]
     exact hfr1 _ (by omega)
+
+/-- **From the launch to the lock in a process with no pool**: the pool's setup in the call. -/
+theorem launch_setup {Stp : MachineState → Prop} (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
+    (L : LIn c s t yp p n es' bl own σ tb ob pg r st) {I : Image} {tls : BitVec 64} {off Si Sd : Nat} {line : BitVec 64 × Nat}
+    (hinit : PoolInitIn Stp c.rt Si tls off) (hSi : Si ≤ c.S + WalkMem.walkFrame) (C : ColdSite I c σ tls off line st.data.dmem)
+    (held : ColdHeld c σ tls line tb (bl ++ own) st.data.dmem) (hsd : Sd + drainFrame + 232 ≤ c.S + WalkMem.walkFrame)
+    (hgr : ∀ ctrl : BitVec 64, WordAt st.data.dmem (c.ma + 696#64) 8 ctrl.toNat → WordAt st.data.dmem (c.ma + 704#64) 8 0 →
+      ∀ q, InRange ctrl 16 q → Plain c σ tls line st.data.dmem q)
+    (hit : WordAt st.data.dmem (tls + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt st.data.dmem (c.R + 64#64) 8 (tls + addrOf inTaskDtpoffLabel).toNat)
+    (hW : ∀ q, PoolWrites tls c.threads q ∨ InRange (tls + addrOf inTaskDtpoffLabel) 1 q →
+      c.E.writes c.m0 q ∧ ¬ TableMem tb q ∧ ¬ c.E.reads (c.virt st.data.dmem) q ∧ ¬ Top.RoByte c q)
+    (hEl : ∀ q, StartStatic q ∨ InRange (tls + addrOf scratchDtpoffLabel) scratchCellBytes q ∨ InRange (lineBlock line).1 (lineBlock line).2 q → c.E.writes c.m0 q)
+    (hok : ∀ P σ' l' d', PoolHome c P σ' l' d' → c.E.Ok σ' (c.virt d') c.threads) :
+    Eventually (step1 Host.exe) (fun warm ↦ Stp warm ∨ ∃ σ1 pn p' wp,
+      AtLock c s t yp p n es' bl own σ tb ob pg r tls off Sd line st σ1 pn p' wp warm) st :=
+  (launch_setup_call hp L hinit.of_true hSi C held hsd hgr hit hwit hW hEl hok).eventually (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl) fun _ _ _ _ _ ⟨_, _, σ1, p', wp, _, _, pn, h⟩ ↦ .inr ⟨σ1, pn, p', wp, h⟩
 
 /-- **`launch_joined_cold` for each stop set `J`** of the claims (`hcal`). -/
 theorem launch_joined_cold_at {Stp J : MachineState → Prop} (hJ : StopsOk J) (hp : Placed ProverX64V3Clmul.Execute.SegmentsRun.code c.k)
@@ -355,6 +369,7 @@ end
 end ProverX64V3Clmul.Execute.SegRun.Top.Prep
 
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Prep.claimRuns_join
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Prep.launch_setup_call
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Prep.launch_joined_at
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Prep.lock_joined_at
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.Prep.launch_joined
