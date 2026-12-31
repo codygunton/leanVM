@@ -51,7 +51,7 @@ conditional on `LibAddrs`, a premise on the loader's addresses (and sizes, place
 (5) the two entry calls are in `Cert.entry_calls`, beside this structure; (6) that the bytes are the shipped file: `bs = img S.C.t S.C.n`
 is a premise, and the generator's hash check of `wave0.elf` is no theorem; (7) the machine's step at the linker's 12 bytes (`MovFs0`, a reading of the instruction), `__tls_get_addr`'s contract
 and the thread pointer's word: premises of `SecCode.relaxed_refines`; (8) any process: it is a statement on a file; (9) the frozen text's `LinkedPlaces` (patch `LinkedPlaces-1r4`) is on `proverRelro`, `proverData` and `RelroItem`, which main does not have: `places` is its four fields on main's images (`LinkedPlacesOf`), with a table of `slots` bounded by its last relocated word;
-(10) names of the frozen `P02` that main lacks and that nothing here states: `x64ExtEdgesOk`, `x64GotEvidenceOk`, `LinkedTlsLayout`, `linkedScratchOff bs = some hostScratchOff`, the 664-byte `TABLE` relro item, `PinnedTlsPair` (its content is the 67 places of `SecCode.relaxed_refines`), `PT_INTERP` (`dynamic` says `runsWithoutLoader = false`), the `Host` labels equal the layout's `labelTable`.
+(10) the frozen `P02` itself is `FrozenP02.lean` (`Frozen.P02`, each name main lacks defined as in the drafts, file and line in its docstring); `Frozen.p02_of_facts` derives it from this structure, and every clause not proved is a hypothesis named `h_...`: `h_search`, `h_verify`, `h_ext`, `h_got`, `h_placed`, `h_places`, `h_tls`, `h_table664`, `h_scratch`, `h_labels`, `h_alias_code`, `h_alias_rodata`, `h_alias_relro`, `h_pair_ex`, `h_pair_bytes`. Proved there: `PinnedEntries`, `ET_DYN`, bind-now, `PT_INTERP`, `ExecutePlaceValueAligned`, `ExecuteTableAligned`, `EntryCall` for both entries, the two sites differ.
 -/
 
 namespace ProverAsm.P02CertSrc
@@ -85,6 +85,7 @@ structure LinkedFileFacts (bs : ByteArray) (fs : List FnAt) (ts : List TabAt) (X
   places : ∃ hX : (layOf fs ts).structuralOkExt (specOf fs ts) Xs = true,
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) Xs hX
     LinkedPlacesOf [proveImageAll, execOnly] ∧ ExecutePlaceValueAligned 0 ∧ ExecuteTableAligned 0
+  interp : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f → ∃ p ∈ f.phdrs, p.pType = PT_INTERP
 
 end
 

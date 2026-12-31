@@ -628,7 +628,7 @@ theorem library_names {{bs : ByteArray}} (hb : bs = ProverAsm.Runtime.X64.img S.
     def sites_part(c):
         """The two calls of the entries, by the kernel: the caller's five bytes, decoded, at the entry's address."""
         X=c.X; NS='ProverAsm.P02CertSrc.'; f=c.f
-        m=c.add(Mod(G+'Sites',[G+'Parse',G+'Closed',G+'Code',NS+'SitesFast','ProverAsm.Heavy'],'Cert','**the two calls of the entries**',' Wave.L '+NS.rstrip('.')))
+        m=c.add(Mod(G+'Sites',[G+'Parse',G+'Closed',G+'Code',NS+'SitesFast',NS+'FrozenP02','ProverAsm.Heavy'],'Cert','**the two calls of the entries**',' Wave.L '+NS.rstrip('.')))
         cal='wave0_call_entry'
         sy=[x for x in f.symtab if x[0]==cal and x[1]%16==2]; assert len(sy)==1
         lo,sz=sy[0][4],sy[0][5]
@@ -658,6 +658,31 @@ theorem entry_calls {{bs : ByteArray}} (hb : bs = ProverAsm.Runtime.X64.img S.C.
   exact ⟨entryCall_of_fast hN site_{out[0][0]} decode_{out[0][0]}, entryCall_of_fast hN site_{out[1][0]} decode_{out[1][0]}⟩
 
 #guard_axioms entry_calls
+
+open ProverAsm.P02CertSrc.Frozen in
+/-- **The nominated sites, as the frozen text\'s `calls`.** -/
+def callsFrozen : Entry → CallSite
+  | .prove => ⟨"{cal}", {p1}⟩
+  | .execute => ⟨"{cal}", {p2}⟩
+
+open ProverAsm.P02CertSrc.Frozen in
+theorem calls_distinct : callsFrozen .prove ≠ callsFrozen .execute := by
+  intro h
+  have := congrArg CallSite.pc h
+  simp only [callsFrozen] at this
+  omega
+
+open ProverAsm.P02CertSrc.Frozen in
+/-- **`entry_calls` for `callsFrozen`**, in the form that `p02_of_facts` takes. -/
+theorem calls_entry {{bs : ByteArray}} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) : ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f →
+    ∀ e : Entry, ProverAsm.P02CertSrc.EntryCall f (layOf fs ts) (specOf fs ts) e.label (callsFrozen e).caller (callsFrozen e).pc := by
+  intro f hf e
+  have := entry_calls hb f hf
+  cases e
+  · exact this.1
+  · exact this.2
+
+#guard_axioms calls_entry
 ''')
     def wholes_part(c):
         """The whole pinned tables: for each list of `rawLists`, the address and the place of the first piece of each table, tested by the kernel."""
@@ -766,7 +791,11 @@ theorem linked_file {bs : ByteArray} (hb : bs = ProverAsm.Runtime.X64.img S.C.t 
   have uniq : ∀ g, NativeRustc.Binary.Elf64.parse (ProverAsm.Runtime.X64.img S.C.t S.C.n) = .ok g → g = f :=
     fun g hg ↦ Except.ok.inj (hg.symm.trans hf)
   have hfile := Cert.file hT hph
-  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, Wave.L.functions_ok, pinned_entries, linked_places⟩
+  have hint : ∀ g, NativeRustc.Binary.Elf64.parse (ProverAsm.Runtime.X64.img S.C.t S.C.n) = .ok g → ∃ p ∈ g.phdrs, p.pType = PT_INTERP := fun g hg ↦ by
+    obtain rfl := uniq g hg
+    rw [hph]
+    decide +kernel
+  refine ⟨⟨f, hf, hmach, hstack⟩, fun g hg ↦ ?_, fun g hg ↦ ?_, Cert.layout, Cert.stops, Cert.linked, fun g hg ↦ ?_, Cert.first hN hf hph, hfile.2.2 _ hf hmach hstack, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, fun g hg ↦ ?_, Wave.L.functions_ok, pinned_entries, linked_places, hint⟩
   · obtain rfl := uniq g hg
     exact ⟨hN.dyn, hN.now, hN.loader⟩
   · obtain rfl := uniq g hg
