@@ -112,7 +112,7 @@ example (lanes : Nat) (hl0 : 0 < lanes) (hl : lanes ≤ 512) : ∃ k kd,
 
 section
 open ProverAsm.Witness.TwoState ProverAsm.Witness.Place.All ProverAsm.Witness.PlaceCells XmssAsm.Witness
-open ProverAsm.Witness.Commit (Ent w usizeAt_of)
+open ProverAsm.Witness.Commit (Ent w usizeAt_of storeAll LayOk holdsAt_storeAll)
 open ProverAsm.Model.Merkle LeanVM.Semantics LeanVM.Protocol.KeccakHash ProverAsm.Statement.Commit
 open ProverAsm.Runtime.LibcWitness.Two (End)
 
@@ -249,6 +249,257 @@ end
 example : ∃ m, ProverAsm.Contract.Commit.Merkle.CompletePre sC 4 stOne npB upB [uB] none 0 0 1 m := by
   obtain ⟨E⟩ := ProverAsm.Witness.WarmProve.end_exists
   exact ⟨mB, completePre_B⟩
+
+/-! ## Three more heap blocks: the builder's buffers -/
+
+/-- An allocation's writes: the bump word and the block's header. -/
+def allocEnts (h n : Nat) : List Ent := [(bumpW, 8, w (bumpNext h n)), (BitVec.ofNat 64 (h + 8), 8, w n)]
+
+/-- **One more allocation** of `n` bytes at the bump value `h`, its words written over `d`. -/
+theorem alloc_step {σ : RtState} {d : DataMem} {h n : Nat} (hi : HeapInv σ d h) (hla : LiveApart σ d)
+    (hg : GotSlots σ d) (h0 : 0 < n) (hn : h + n ≤ 0x1fffffe0) (hh : 0x10000010 ≤ h)
+    (e1 : (bumpNext h n).toUInt64.toNat = bumpNext h n) (e2 : n.toUInt64.toNat = n) :
+    AllocOk σ { dmem := d } (storeAll d (allocEnts h n)) (BitVec.ofNat 64 (h + 16)) n ∧
+      HeapInv (grant σ (BitVec.ofNat 64 (h + 16)) n) (storeAll d (allocEnts h n)) (bumpNext h n) := by
+  have hb : bumpW.toNat = 0x10000000 := rfl
+  have hH : (BitVec.ofNat 64 (h + 8)).toNat = h + 8 := by rw [BitVec.toNat_ofNat]; omega
+  have hlen : ∀ e ∈ allocEnts h n, e.2.2.length = e.2.1 := by
+    simp only [allocEnts, List.mem_cons, List.not_mem_nil, or_false]
+    rintro e (rfl | rfl) <;> exact NativeRustc.length_wordBytes _
+  have hlay : LayOk ((allocEnts h n).map fun e ↦ (e.1, e.2.1)) := by
+    show (∀ r ∈ [(bumpW, 8), (BitVec.ofNat 64 (h + 8), 8)], r.1.toNat + r.2 ≤ 2 ^ 64) ∧
+      List.Pairwise _ [(bumpW, 8), (BitVec.ofNat 64 (h + 8), 8)]
+    refine ⟨?_, List.pairwise_pair.mpr ?_⟩
+    · simp only [List.mem_cons, List.not_mem_nil, or_false]
+      rintro r (rfl | rfl) <;> dsimp only <;> omega
+    · dsimp only
+      omega
+  have hs := holdsAt_storeAll _ d hlen hlay
+  have w0 := ProverAsm.Witness.TranscriptTier.wordAt8 (hs _ List.mem_cons_self)
+  have w1 := ProverAsm.Witness.TranscriptTier.wordAt8 (hs _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  dsimp only [allocEnts] at w0 w1
+  rw [e1] at w0
+  rw [e2] at w1
+  refine HeapInv.alloc (m := { dmem := d }) hi hla hg h0 hn w0 w1 (fun p h1 h2 => storeAll_off fun e he => ?_)
+    (storeAll_kept _ _ fun e he => ?_)
+  · refine ⟨hlen e he, ?_⟩
+    simp only [allocEnts, List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl <;> dsimp only <;> omega
+  · rw [hlen e he]
+    simp only [allocEnts, List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl <;> exact (by decide : (8 : Nat) ≤ 2 ^ 64)
+
+/-- The three blocks: the nodes' 32 bytes, the counters' box of 16, one level's counters of 8. -/
+abbrev q1 : BitVec 64 := BitVec.ofNat 64 (0x10000510 + 16)
+abbrev q2 : BitVec 64 := BitVec.ofNat 64 (bumpNext 0x10000510 32 + 16)
+abbrev q3 : BitVec 64 := BitVec.ofNat 64 (bumpNext (bumpNext 0x10000510 32) 16 + 16)
+
+/-- The runtime after the three allocations. -/
+def σ3 : RtState := grant (grant (grant sT q1 32) q2 16) q3 8
+
+/-- The runtime's bytes after them: the heap's, but not the blocks'. -/
+theorem own3 {p : BitVec 64} (h : σ3.own p) : (0x10000000 ≤ p.toNat ∧ p.toNat < 0x20000000) ∧
+    ¬ (0x10000520 ≤ p.toNat ∧ p.toNat < 0x10000540) ∧ ¬ (0x10000550 ≤ p.toNat ∧ p.toNat < 0x10000560) ∧
+      ¬ (0x10000570 ≤ p.toNat ∧ p.toNat < 0x10000578) := by
+  obtain ⟨⟨⟨h0, n1, -⟩, n2, -⟩, n3, -⟩ := h
+  exact ⟨(own_at h0).1, fun h' => n1 (rgN' (A := 0x10000520) (n := 32) h' (by decide)),
+    fun h' => n2 (rgN' (A := 0x10000550) (n := 16) h' (by decide)),
+    fun h' => n3 (rgN' (A := 0x10000570) (n := 8) h' (by decide))⟩
+
+theorem data_nil : Data ([] : List Ent) :=
+  ⟨fun _ h => absurd h List.not_mem_nil, ⟨fun _ h => absurd h List.not_mem_nil, .nil⟩,
+    fun _ h => absurd h List.not_mem_nil⟩
+
+section
+variable [End]
+
+/-- The memory after the three allocations, the call's data none. -/
+def baseMem : DataMem :=
+  storeAll (storeAll (storeAll (dT slotOf (startOf cellsAt) []) (allocEnts 0x10000510 32))
+    (allocEnts (bumpNext 0x10000510 32) 16)) (allocEnts (bumpNext (bumpNext 0x10000510 32) 16) 8)
+
+/-- **The runtime is at `σ3`** after the three allocations. -/
+theorem base_heap : HeapInv σ3 baseMem (bumpNext (bumpNext (bumpNext 0x10000510 32) 16) 8) ∧
+    LiveApart σ3 baseMem ∧ GotSlots σ3 baseMem ∧ Kept (dT slotOf (startOf cellsAt) []) baseMem := by
+  obtain ⟨-, hA0, hG0⟩ := rtAt factsS data_nil
+  have hI0 : HeapInv sT (dT slotOf (startOf cellsAt) []) 0x10000510 :=
+    (alloc_ok factsS).2.frame fun p hp => dT_heap data_nil fun ha => by
+      have := (own_at hp).1
+      unfold Area at ha
+      omega
+  obtain ⟨A1, I1⟩ := alloc_step hI0 hA0 hG0 (n := 32) (by decide) (by decide) (by decide) (by decide) (by decide)
+  obtain ⟨A2, I2⟩ := alloc_step I1 A1.apart A1.got (n := 16) (by decide) (by decide) (by decide) (by decide)
+    (by decide)
+  obtain ⟨A3, I3⟩ := alloc_step I2 A2.apart A2.got (n := 8) (by decide) (by decide) (by decide) (by decide)
+    (by decide)
+  exact ⟨I3, A3.apart, A3.got, fun p hp => A3.kept p (A2.kept p (A1.kept p hp))⟩
+
+/-- **`RtPre` with the three blocks**, for a call whose data `L` is in `Area` or in the blocks. -/
+theorem rtPre_heap {L : List Ent} (hlen : ∀ e ∈ L, e.2.2.length = e.2.1)
+    (hplace : ∀ e ∈ L, (0x20000000 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x28000000) ∨
+      (0x10000520 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x10000540) ∨
+      (0x10000550 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x10000560) ∨
+      (0x10000570 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x10000578))
+    {m : MachineData} (hm : m.dmem = storeAll baseMem L) {S lo R : Nat} (hs : StackAt m S lo R) :
+    ProverAsm.Runtime.RtPre (wrt 64) S σ3 m := by
+  obtain ⟨I3, A3, G3, K⟩ := base_heap
+  have hK : Kept baseMem (storeAll baseMem L) := storeAll_kept _ _ fun e he => by
+    rw [hlen e he]
+    rcases hplace e he with h | h | h | h <;> omega
+  have some0 : ∀ {q : BitVec 64}, q.toNat < 0x40001000 → ((storeAll baseMem L).get? q).isSome := fun hq =>
+    hK _ (K _ (dT_some data_nil hq))
+  have low : ∀ {q : BitVec 64}, q.toNat < 0x10000000 → (storeAll baseMem L).get? q = baseMem.get? q := fun hq =>
+    storeAll_off fun e he => ⟨hlen e he, by rcases hplace e he with h | h | h | h <;> omega,
+      by rcases hplace e he with h | h | h | h <;> omega⟩
+  have h1 := hs.room
+  have h2 := hs.top
+  refine ⟨⟨by rw [hs.rsp, ProverAsm.Witness.EntryLoaded.nat_ofNat (by omega)]; omega,
+      by rw [hs.rsp, ProverAsm.Witness.EntryLoaded.nat_ofNat (by omega)]; omega, fun i hi => ?_⟩,
+    ⟨_, I3.frame fun p hp => hm ▸ storeAll_off fun e he => ⟨hlen e he, by
+      have := own3 hp
+      rcases hplace e he with h | h | h | h <;> omega⟩⟩,
+    ⟨A3.1, A3.2.1, fun b hb => ⟨fun i hi => hm ▸ hK _ ((A3.2.2 b hb).1 i hi), (A3.2.2 b hb).2⟩⟩,
+    fun p hp ho => free_own factsS (.inl (hs.area hp)) ho.1.1.1,
+    ⟨fun l hl => ⟨(G3.1 l hl).1.of_agree fun i hi => ?_, (G3.1 l hl).2⟩, G3.2.1, G3.2.2⟩,
+    fun l hl i hi hq => ?_⟩
+  · rw [hm]
+    have := (hs.area (ProverAsm.Runtime.inRange_add hi))
+    unfold Area at this
+    exact some0 (by omega)
+  · obtain ⟨e, h3, h4⟩ := factsS.slot l (List.mem_append_right _ hl)
+    rw [hm, e]
+    exact low (by rw [ProverAsm.Witness.EntryLoaded.nat_add (by omega)]; omega)
+  · obtain ⟨e, h3, h4⟩ := factsS.slot l (List.mem_append_right _ hl)
+    have h5 := hs.area hq
+    unfold Area at h5
+    rw [e, ProverAsm.Witness.EntryLoaded.nat_add (by omega)] at h5
+    omega
+
+end
+
+/-! ## A pre-state of `finish` -/
+
+/-- A builder of one leaf, nothing absorbed yet. -/
+def stF : Builder := ⟨1, 0, ⟨8, 8, 0⟩, 4, fun _ _ => none, fun _ _ => 0⟩
+
+/-- The builder's place, and the result's. -/
+abbrev pF : BitVec 64 := 0x20010000#64
+abbrev rF : BitVec 64 := 0x20030000#64
+
+/-- The builder's bytes, and its counters in the blocks. -/
+def esF : List Ent := [
+  (pF, 8, w 0), (off pF 8, 8, w 8), (off pF 16, 200, stateBytes (zeroPrefix keccakF1600 0)),
+  (off pF 224, 8, w 1), (off (off pF 224) 8, 8, w q1.toNat), (off (off pF 224) 16, 8, w 1),
+  (off pF 248, 8, w q1.toNat), (off pF 256, 8, w 1), (off pF 264, 8, w 0), (off pF 272, 8, w q2.toNat),
+  (off pF 280, 8, w 1), (off pF 304, 8, w 3), (off pF 312, 8, w 1), (off pF 320, 8, w 0),
+  (off q2 (16 * 0), 8, w q3.toNat), (off q2 (16 * 0 + 8), 8, w 1), (off q3 (8 * 0), 8, w 0)]
+
+theorem esF_len : ∀ e ∈ esF, e.2.2.length = e.2.1 := by unfold esF; decide +kernel
+
+theorem esF_lay : LayOk (esF.map fun e ↦ (e.1, e.2.1)) := by unfold esF; decide +kernel
+
+theorem esF_place : ∀ e ∈ esF, (0x20000000 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x28000000) ∨
+    (0x10000520 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x10000540) ∨
+    (0x10000550 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x10000560) ∨
+    (0x10000570 ≤ e.1.toNat ∧ e.1.toNat + e.2.1 ≤ 0x10000578) := by
+  unfold esF; decide +kernel
+
+theorem regions_F : (rF, cutTreeBytes) :: builderRegions pF q1 q2 [q3] none stF =
+    [(rF, 40), (pF, 328), (q1, 32), (q2, 16), (q3, 8)] := by decide
+
+section
+variable [End]
+
+/-- The entry of `finish` on that builder, the result at `rF`. -/
+def mF : MachineData where
+  regs := { rsp := 0x20100008, rdi := 0x20030000, rsi := 0x20010000 }
+  dmem := storeAll baseMem esF
+
+theorem mF_dmem : mF.dmem = storeAll baseMem esF := by unfold mF; rfl
+
+theorem stack_F : StackAt mF 128 0x200F0008 0x20100008 where
+  rsp := rfl
+  room := by decide
+  low := by decide
+  top := by decide
+
+theorem hold_F (i : Nat) (h : i < 17) : HoldsAt (storeAll baseMem esF) (esF[i]'h).1 (esF[i]'h).2.2 :=
+  holdsAt_storeAll esF baseMem esF_len esF_lay _ (List.getElem_mem h)
+
+theorem rtPre_F : ProverAsm.Runtime.RtPre (wrt 64) 128 σ3 mF := rtPre_heap esF_len esF_place mF_dmem stack_F
+
+/-- Every byte below `0x40001000` is data memory. -/
+theorem some_F {q : BitVec 64} (hq : q.toNat < 0x40001000) : ((storeAll baseMem esF).get? q).isSome :=
+  storeAll_kept _ _ (fun e he => by
+    rw [esF_len e he]
+    rcases esF_place e he with h | h | h | h <;> omega) _ (base_heap.2.2.2 _ (dT_some data_nil hq))
+
+theorem mapped_F {A n : Nat} (h : A + n ≤ 0x40001000) : Mapped (storeAll baseMem esF) (BitVec.ofNat 64 A) n :=
+  fun i hi => some_F (by rw [ProverAsm.Witness.EntryLoaded.nat_add (by omega)]; omega)
+
+/-- **The builder is in memory, its buffers the three blocks.** -/
+theorem builderAt_F : BuilderAt (storeAll baseMem esF) pF 4 stF q1 q2 [q3] none := by
+  have u := fun (i : Nat) (h : i < 17) {n : Nat} (hb : (esF[i]'h).2.2 = w n) (hn : n < 2 ^ 64) =>
+    usizeAt_of (n := n) (hb ▸ hold_F i h) hn
+  have hlive := rtPre_F.2.2.1.2.2 (q1, 32) (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  rw [mF_dmem] at hlive
+  refine ⟨rfl, ⟨0, rfl, by decide⟩, by decide, ⟨u 1 (by decide) rfl (by decide), ?_⟩,
+    ⟨1, u 3 (by decide) rfl (by decide), u 4 (by decide) rfl (by decide), u 5 (by decide) rfl (by decide),
+      by decide, by decide, by decide, by decide⟩,
+    u 6 (by decide) rfl (by decide), u 7 (by decide) rfl (by decide), u 8 (by decide) rfl (by decide),
+    u 12 (by decide) rfl (by decide), u 13 (by decide) rfl (by decide), by unfold NoWrap; decide, hlive.1,
+    fun j i v _ _ _ hv => by simp [stF] at hv,
+    u 9 (by decide) rfl (by decide), u 10 (by decide) rfl (by decide), by decide, ?_, ?_⟩
+  · show (if (8 : Nat) = 8 then _ else _)
+    split
+    · exact ⟨u 0 (by decide) rfl (by decide), hold_F 2 (by decide)⟩
+    · next h => exact absurd rfl h
+  · intro j hj
+    obtain rfl : j = 0 := by simpa using hj
+    have hc : unitCount stF 0 = 1 := by decide
+    refine ⟨u 14 (by decide) rfl (BitVec.isLt _), hc ▸ u 15 (by decide) rfl (by decide), fun v hv => ?_⟩
+    obtain rfl : v = 0 := by omega
+    exact u 16 (by decide) rfl (by decide)
+  · exact ProverAsm.Witness.TranscriptTier.wordAt_of_holdsAt (n := 4) (hold_F 11 (by decide)) (by decide)
+
+/-- **`finish`'s precondition holds** on the joint host: a builder of one leaf, its buffers live heap blocks. -/
+theorem finishPre_F : ProverAsm.Contract.Commit.Merkle.FinishPre (wrt 64) 128 4 σ3 stF q1 q2 [q3] none mF := by
+  have hs := stack_F
+  have hpre := rtPre_F
+  have hrs : ∀ r ∈ [(rF, 40), (pF, 328), (q1, 32), (q2, 16), (q3, 8)], NoWrap r.1 r.2 ∧
+      (r.1.toNat + r.2 ≤ 0x200F0008 ∨ 0x20100008 + 8 ≤ r.1.toNat) ∧
+      (0x20000000 ≤ r.1.toNat ∨ (0x10000520 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x10000540) ∨
+        (0x10000550 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x10000560) ∨
+        (0x10000570 ≤ r.1.toNat ∧ r.1.toNat + r.2 ≤ 0x10000578)) := by
+    unfold NoWrap; decide +kernel
+  refine ⟨hpre, rfl, by rw [mF_dmem]; exact builderAt_F,
+    by rw [mF_dmem]; exact mapped_F (A := 0x20010000) (n := 328) (by decide),
+    by rw [mF_dmem]; exact mapped_F (A := 0x20030000) (n := 40) (by decide), ?_, ?_,
+    ⟨fun _ => false, by decide, fun _ => rfl, fun _ _ => rfl⟩⟩
+  · rw [show reg mF .rdi = rF from rfl, show reg mF .rsi = pF from rfl, regions_F]
+    refine ⟨fun r hr => ⟨hs.off (hrs r hr).1 (hrs r hr).2.1, fun i hi ho => ?_, got_free factsS fun q hq => ?_⟩,
+      by unfold Apart; decide +kernel⟩
+    · have h1 := own3 (p := r.1 + BitVec.ofNat 64 i) ho
+      have h2 := (NativeRustcX64.Sym.inRange_iff (hrs r hr).1).mp (ProverAsm.Runtime.inRange_add hi)
+      rcases (hrs r hr).2.2 with h | h | h | h <;> omega
+    · have h2 := (NativeRustcX64.Sym.inRange_iff (hrs r hr).1).mp hq
+      rcases (hrs r hr).2.2 with h | h | h | h <;> omega
+  · rw [show reg mF .rsi = pF from rfl,
+      show (builderRegions pF q1 q2 [q3] none stF).tail = [(q1, 32), (q2, 16), (q3, 8)] by decide]
+    intro r hr _
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl
+    · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    · exact List.mem_cons_of_mem _ List.mem_cons_self
+    · exact List.mem_cons_self
+
+end
+
+/-- **C5.05 (finish)'s precondition can hold on the joint host**: a state meets `FinishPre`, the builder's buffers
+three live heap blocks. -/
+example : ∃ m, ProverAsm.Contract.Commit.Merkle.FinishPre (wrt 64) 128 4 σ3 stF q1 q2 [q3] none m := by
+  obtain ⟨E⟩ := ProverAsm.Witness.WarmProve.end_exists
+  exact ⟨mF, finishPre_F⟩
 
 end
 
