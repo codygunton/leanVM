@@ -414,7 +414,10 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
   have hentry1 : WordAt m.dmem (pool + BitVec.ofNat 64 poolEntry) 8 0 := by
     rw [hm]
     exact (Open.view_entry hKOk).wordAt (by decide)
-  have hMem : Open.Mem KO o.data.dmem := Open.mem_of h.rt PF.live rfl hTb h.workers h.len (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil) fun q hq ↦ by
+  have hMem : Open.Mem KO o.data.dmem := Open.mem_of (K := KO) (htop := fun q hq ↦ by
+      have hq : InRange (rspOf m0 + BitVec.ofNat 64 0) 8 q := by rw [BitVec.add_zero]; exact hq
+      rw [in_iff (by omega) (by decide)] at hq
+      exact (hstk q ((hsc q).2 (by omega))).1) h.rt PF.live rfl hTb h.workers h.len (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil) fun q hq ↦ by
     have hq : InRange (rspOf m0 - 8#64 - BitVec.ofNat 64 (Sd + drainFrame)) (Sd + drainFrame + 8) q := hq
     refine (hstk q (hsub q ?_)).1
     unfold scratchRet

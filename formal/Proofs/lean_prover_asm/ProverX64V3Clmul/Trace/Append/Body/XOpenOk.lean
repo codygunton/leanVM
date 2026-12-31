@@ -109,7 +109,8 @@ theorem AtXOpen.ctxOk {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : Machin
   have late := E.ready.2.2.1 hT2
   have offLow : ∀ q, PoolMem C.p C.wp C.T m.dmem q ∨ WorkerMem C.σ C.wp C.T C.tbs m.dmem q → ¬ low C.F S q :=
     fun q hq hl ↦ (sh q hq).1 (hP.low_scr hl)
-  refine ⟨hT ▸ hT2, ?_, ?_, fun i h0 hi ↦ ?_, hgot.2.1, ?_, fun o ho ↦ ?_, fun o ho o' ho' hne ↦ ?_, fun z z' q h1 h2 ↦ ?_⟩
+  refine ⟨hT ▸ hT2, ?_, ?_, fun i h0 hi ↦ ?_, hgot.2.1, ?_, fun o ho ↦ ?_, fun o ho o' ho' hne ↦ ?_, fun z z' q h1 h2 ↦ ?_,
+    fun i h0 hi ↦ by rw [hthr]; exact (hlive.2.2.2 i h0 (hT ▸ hi)).2.2.2⟩
   · rw [hwp, hT]; unfold NoWrap workerBytes at hanw; exact hanw
   · rw [hp]; exact hpnw
   · rw [hthr]
@@ -205,7 +206,10 @@ theorem AtXOpen.sat {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) {o : MachineS
         rw [hT'] at hi
         rw [hwp'] at ho' ⊢
         rw [hthr']
-        exact hhdl i h0 hi ho'⟩ (by rw [hF']; exact hrsp) (by rw [hp']; exact hr13) hini (by rw [hp']; exact hg0)
+        exact hhdl i h0 hi ho',
+      fun q hq ↦ by
+        rw [hF', ← BitVec.add_zero C.F] at hq
+        exact AtXOpen.frameMapped h ho (off := 0) (n := 8) (by decide) hq⟩ (by rw [hF']; exact hrsp) (by rw [hp']; exact hr13) hini (by rw [hp']; exact hg0)
     (fun o' ho' ↦ by
       rw [hC'] at ho'
       have ho' : o' = 8 := List.mem_singleton.mp ho'

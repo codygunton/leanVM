@@ -151,7 +151,7 @@ theorem LoneLib.segEnd_run (L : LoneLib rt tb) {k : Nat} (hp : NativeRustcX64.Pl
       ha.word.1.isSome_of_inRange hq
     exact ⟨⟨ha.code, ha.word.kept fun q hq ↦ h2 q (hm q hq) (hb q hq).1 (hb q hq).2⟩, σ', h3,
       fun q hq ↦ h4 q (hm q hq) (hb q hq).1 (hb q hq).2⟩
-  rcases h with h | ⟨a, -, haS, hat, ⟨hcl, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, e, hwd, -, h⟩ | ⟨-, h⟩ |
+  rcases h with h | ⟨a, -, haS, hat, ⟨hcl, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, e, hwd, -, -, h⟩ | ⟨-, h⟩ |
     ⟨-, h, -⟩
   · exact .done _ ⟨_, _, h, wr _ fun _ _ ↦ rfl⟩
   · exact .step _ _ (atomicAt_writes hat h) fun st' ⟨h1, h2⟩ ↦ .done _ ⟨_, _, h1, stay _ _ h2

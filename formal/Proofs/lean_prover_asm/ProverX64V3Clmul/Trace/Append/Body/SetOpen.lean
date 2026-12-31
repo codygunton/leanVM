@@ -367,7 +367,7 @@ theorem AtSOpen.cert (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho 
     have ho0 : WordAt st.data.dmem (onceAddr C.wp i) 4 0 := once_congr hi (fun q hq ↦ (hArr q hq).symm) ho'
     have hthr : threadOf st.data.dmem C.wp i = C.σ.thr i := by
       rcases w.since.started i hi ho0 with ⟨hm, e⟩ | ⟨-, e⟩
-      · exact e.trans ((hlive.2.2.2 i h0 hi).2.2 hm)
+      · exact e.trans ((hlive.2.2.2 i h0 hi).2.2.1 hm)
       · exact e
     have harrB : ∀ j < 8, InRange C.wp (workerBytes * C.T) (C.wp + BitVec.ofNat 64 (24 * i) + BitVec.ofNat 64 j) :=
       fun j hj ↦ by
@@ -435,7 +435,10 @@ theorem AtSOpen.sat (h : AppendCallSite rt S Sw Sd C m) {o : MachineState} (ho :
         rw [hT'] at hi
         rw [hwp'] at ho' ⊢
         rw [hthr']
-        exact hhdl i h0 hi ho'⟩ (by rw [hF']; exact hrsp) (by rw [hp']; exact hr13) hini (by rw [hp']; exact hg0)
+        exact hhdl i h0 hi ho',
+      fun q hq ↦ by
+        rw [hF', ← BitVec.add_zero C.F] at hq
+        exact AtSOpen.lowMapped h ho (slot_range_low h.toAppendCallPre.frameFit (o := 0) (by decide) hq)⟩ (by rw [hF']; exact hrsp) (by rw [hp']; exact hr13) hini (by rw [hp']; exact hg0)
     (fun o' ho' ↦ by
       rw [hC'] at ho'
       have ho' : o' = 8 := List.mem_singleton.mp ho'

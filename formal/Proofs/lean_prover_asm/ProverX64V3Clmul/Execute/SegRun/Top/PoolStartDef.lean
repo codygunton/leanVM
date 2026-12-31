@@ -96,7 +96,7 @@ theorem PoolHome.of_image (K : ImageHere I (c.S + segRunFrame) σ (P.tbs 0) P.of
     · exact .inl (.inl (.inr (.inl hq)))
     · exact .inl (.inr hq)
     · exact .inl (.inl (.inr (.inr hq)))
-    · have e := ((ready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho
+    · have e := ((ready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 ho
       exact .inr ⟨hT, .inr (.inl (.inl ⟨i, h0, hi, .inl (e ▸ hq)⟩))⟩
     · rcases Nat.eq_zero_or_pos i with rfl | h0
       · exact .inl (.inr (ec ▸ hq))

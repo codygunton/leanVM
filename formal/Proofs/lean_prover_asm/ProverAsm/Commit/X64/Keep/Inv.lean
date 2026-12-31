@@ -492,7 +492,7 @@ theorem used_mapped {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {pool wp 
   have hst : 2 ≤ T → StartMem σ0 T sc.tbs q → (m0.dmem.get? q).isSome := fun hT hs ↦ (hS hT).1 q (.inl hs)
   rcases hq with hq | ⟨i, hi, ⟨hT, h0, hw, hin⟩ | hin⟩ | ⟨hT, hs⟩
   · exact poolReads_mapped hR (.inl hq)
-  · have hl := ((hR.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 hw
+  · have hl := ((hR.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 hw
     rw [hl] at hin
     exact hst hT (.inl ⟨i, h0, hi, .inl hin⟩)
   · exact (PoolReady.tlsByte hR hi (.inr (.inl hin))).1

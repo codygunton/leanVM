@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Transcript
+public import Bridge.ProverAsm.Statement.Bus.X64
 
 /-!
 # Wave 3, C8 on a record: the bus balance, the products and the table sumcheck
@@ -259,6 +261,65 @@ def w3C805Root : Row := Row.gid {
     .notChecked "size#2" "needs the ghosts' values (read by their At-checks): pull.size = 2 ^ D",
     .notChecked "Perm" "needs the ghosts' values (read by their At-checks): push.toList.Perm pull.toList"] }
 
+/-! ## C8.05's `SharedApart`, on the ghost `a` that the record holds -/
+
+section ProductsShared
+
+open ProverAsm.Statement ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
+
+/-- The `Leaves`' buffers at `p` as the memory holds them (`LeavesAt`): each `Vec`'s pointer (its word `1`) and
+capacity (its word `0`). -/
+def leavesBufsOf (s : Stop) (p : BitVec 64) : LeavesBufs :=
+  let v := fun (o : Nat) ↦ (vecPtr s (p + BitVec.ofNat 64 o), wordVal s (p + BitVec.ofNat 64 o) 8)
+  ⟨v 0, v 24, v 48, v 72⟩
+
+/-- **`prove_products_with`'s ghost `a`** as far as its regions go: the three `Leaves`' buffers at RSI
+(`leavesBufsOf`) and the `ProverState` at RDX (`psOf`, its heap headers). The trees and their depth are no region:
+chosen empty. -/
+def productsGhost (s : Stop) : ProductsArgs where
+  D := 0
+  P := fun _ ↦ #[]
+  leaves := fun _ ↦ ⟨[], [], [], []⟩
+  bufs := fun t ↦ leavesBufsOf s (s.reg .rsi + BitVec.ofNat 64 (leavesBytes * t.val))
+  ps := match psOf s (s.reg .rdx) with
+    | some v => ⟨fsOf s (s.reg .rdx), v.proof, v.openings, v.heap⟩
+    | none => ⟨fsOf s (s.reg .rdx), [], [], ⟨⟨0, 0⟩, ⟨0, 0⟩, []⟩⟩
+
+/-- `ProductsPre`'s regions of `SharedApart`, `rs ++ tableRegions productsRodata`, for the ghost `productsGhost s`. -/
+def productsAreas : Areas := fun h s ↦ letI : Host := h
+  let a := productsGhost s
+  ([(s.reg .rdi, productsBytes), (s.reg .rsi, 3 * leavesBytes)] ++ a.ps.regions (s.reg .rdx) ++ a.taken) ++
+    [(s.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+    [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++ tableRegions productsRodata
+
+/-- `ProductsPre`'s `ro`: what no code writes. -/
+def productsRo : Areas := fun h _ ↦ letI : Host := h
+  tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
+    tableRegions productsRodata
+
+/-- **The check of `ProductsPre`'s `SharedApart`** at the stop, `S = 2048` (as `RtPre`'s check), the ghost
+`productsGhost s`: its regions and `ro` as `ProductsPre` states them. -/
+theorem productsShared_of [h : Host] {R : Rec} {s : Stop} (hf : fits s.dataRegions = true)
+    (hc : sharedApartB R s 2048 (productsAreas h s) (productsRo h s) = true) :
+    SharedApart (s.σP R) 2048 s.pool s.workers s.threadCount s.workerIdCell s.scratches
+      ((productsGhost s).regions s.data ++ [(s.scratches.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++
+        tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
+        tableRegions productsRodata) s.data
+      (tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] ++
+        tableRegions productsRodata) :=
+  sharedApart_of hf hc
+
+/-- **The old text's `SharedApart`** (`ro` empty) at products' entry: with two threads or more and one `tls_index` for
+the module (as the linker makes it), it is false, and this test row (`run.py --rows test:C8.05-oldRo check`) shows
+`FAILS` on such a record. -/
+def w3C805OldRo : Row := Row.gid {
+  id := "test:C8.05-oldRo"
+  thm := "DeploymentDraft.C8_05.PositiveDepthProducts"
+  stops := [entryStop productsCode]
+  premises := [sharedPremise "SharedApart, ro = []" "entry" 2048 productsAreas fun _ _ ↦ []] }
+
+end ProductsShared
+
 /-!
 # C8.05
 
@@ -308,7 +369,7 @@ def w3C805 : Row := Row.gid {
     .notChecked "pre.ProductsPre.Regions" "needs regionsB: Regions σ m S (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskT…",
     .notChecked "pre.ProductsPre.ScratchPre" "needs scratchPreB: ScratchPre T sc (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTas…",
     .notChecked "pre.ProductsPre.forall#3" "needs a check of this clause: ∀ r ∈ sc.regions T, OffStack m S r.1 r.2",
-    .notChecked "pre.ProductsPre.SharedApart" "needs sharedApartB: SharedApart σ S pool wp T cell sc (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexReg…",
+    sharedPremise "pre.ProductsPre.SharedApart" "entry" 2048 productsAreas productsRo,
     .notChecked "pre.ProductsPre.Mapped#2" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16",
     .notChecked "pre.ProductsPre.WordAt" "needs wordAtB (exists: with the ghost word): WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0",
     .notChecked "pre.ProductsPre.WordAt#2" "needs wordAtB (exists: with the ghost word): WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0"] }

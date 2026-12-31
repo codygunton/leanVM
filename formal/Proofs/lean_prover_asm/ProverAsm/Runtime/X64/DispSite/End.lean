@@ -295,8 +295,8 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     exact inRange_ofLt (by omega)
   refine (rel_run hC hp hq.pc hq.rsp hq.pR hq.lk hq.df (fun i hi ↦ (hfr _ (inRange_ofLt hi)).2) hF hpM hpnw
     P.gpc
-    (apart_of hC.pos (by decide) fun q h1 h2 ↦ (hpb q (hpl h2)).1 (hfrs h1))
-    (apart_of hC.pos (by decide) fun q h1 h2 ↦ (hpb q (static_byte (.inr h2))).1 (hfrs h1))
+    (apart_of (by have := hC.pos; omega) (by decide) fun q h1 h2 ↦ (hpb q (hpl h2)).1 (hfrs h1))
+    (apart_of (by have := hC.pos; omega) (by decide) fun q h1 h2 ↦ (hpb q (static_byte (.inr h2))).1 (hfrs h1))
     (apart_of (by decide) (by decide) fun q h1 h2 ↦ (hst2 q (.inr h2)).2 h1)
     (fun c hc ↦ (O.pub.guard c hc).of_agree fun i hi ↦ (hfr _ (fw (hC.lslot c hc) hi)).1)
     ⟨hP2w (by decide) (by decide) O.pub.lock, hP2w (by decide) (by decide) O.mutex,
