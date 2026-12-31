@@ -181,6 +181,14 @@ theorem setupCodeS : Topo.SetupCode where
   reserveUsize := placedS (f := Place.Std1.fAllocGlobal3) (inStd1 _ (List.mem_of_getElem? (i := 2) rfl)) (by decide +kernel)
   growUsize := placedS (f := Place.Std1.fRawVecInnerFinishGrow3) (inStd1 _ (List.mem_of_getElem? (i := 33) rfl)) (by decide +kernel)
 
+/-! ## The functions for a thread's attributes -/
+
+theorem threads_in {F : List Directive} {j : Nat} (h : F.IsInfixAt Threads.threadsCode j) : ∃ k, Placed F k := libS_part (infix_right (infix_right (infix_right (infix_left (infix_left h)))))
+
+theorem attrInit_in : ∃ k, Placed Threads.attrInitCode k := threads_in (infix_left (infix_left (self_infix _)))
+theorem attrStack_in : ∃ k, Placed Threads.attrStackCode k := threads_in (infix_left (infix_right (self_infix _)))
+theorem attrDestroy_in : ∃ k, Placed Threads.attrDestroyCode k := threads_in (infix_right (infix_left (infix_left (self_infix _))))
+
 theorem libS_noDf : libS.all noDf = true := by decide +kernel
 
 theorem codesS_noDf : (codesS.all fun f ↦ f.code.all noDf) = true := List.all_eq_true.2 fun f hf ↦ List.all_eq_true.1 codes_noDf f (codesS_sub.subset hf)

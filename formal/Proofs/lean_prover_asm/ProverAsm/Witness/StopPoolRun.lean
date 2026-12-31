@@ -102,7 +102,8 @@ theorem to_onceP (hp : NativeRustcX64.Placed codeE k) (h : Entry rt Sc σ T tb m
 /-- **From the setup's entry to its closure**, which `Once::call` calls. -/
 theorem to_closureP {ko : Nat} (hp : NativeRustcX64.Placed codeE k) (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (h : Entry rt Sc σ T tb m0) :
     Eventually (OnlyW (WP Sc m0)) (fun st ↦ st.pc = Kraken.label! poolOnceClosureLabel ∧ OnceKept Sc σ (ib m0 + BitVec.ofNat 64 32) m0 st.data ∧
-      ClosurePre rt Sc σ (ib m0 + BitVec.ofNat 64 32) (addrOf poolLabel) T st.data) ⟨m0, Host.addrOf (k + 0)⟩ := by
+      ClosurePre rt Sc σ (ib m0 + BitVec.ofNat 64 32) (addrOf poolLabel) T st.data ∧
+      (st.data.regs.get64 .r13).toNat ≤ (rspOf m0).toNat) ⟨m0, Host.addrOf (k + 0)⟩ := by
   refine (to_onceP hp h).bindR fun st1 ⟨hpc1, a⟩ ↦ ?_
   obtain ⟨hrt, -, -, hw3, ⟨hvt, hvnw, hvoff⟩, -, -, hnw, hoff, hgot, -, -, hpOwn, -, -, hal, herr, herrOff, -, -, -, -⟩ := id h
   have hR := r0 hrt
@@ -168,11 +169,16 @@ theorem to_closureP {ko : Nat} (hp : NativeRustcX64.Placed codeE k) (ho : Native
   subst hlf
   obtain ⟨hmt, -, hpc, -⟩ := hl
   have hcb := (callback hpre hw3' hmt).1
-  exact .done _ ⟨hpc.trans (Int64.ofBitVec_toBitVec _), once_kept h a hcb, closure_pre h a hcb⟩
+  exact .done _ ⟨hpc.trans (Int64.ofBitVec_toBitVec _), once_kept h a hcb, closure_pre h a hcb, by
+    rw [show st2.data.regs.get64 .r13 = _ from hmt.regs .r13 (.ptr 0 48) once_r13]
+    show (rspOf st1.data - 112#64 + 48#64).toNat ≤ _
+    have e : (rspOf st1.data - 112#64).toNat = (rspOf st1.data).toNat - 112 := ProverX64V3Clmul.KeccakGkr.toNat_sub_of_le (S := 112) (by omega)
+    rw [toNat_add_of_lt (by omega), e]
+    omega⟩
 
 /-- **From the closure's entry to `malloc`**, with two threads. -/
 theorem to_mallocP {kc : Nat} {Wr : BitVec 64 → Prop} (hp : NativeRustcX64.Placed codeL kc) (h : ClosurePre rt Sc σ c P 2 m) (hP : P ≠ 0) (hW : ∀ q, scratchRet m (Sc + 736) q → Wr q) (hc : ∀ q, InRange c 8 q → Wr q) :
-    Eventually (OnlyW Wr) (fun st ↦ st.pc = Kraken.label! "malloc" ∧ retOf st.data = Host.addrOf (kc + 35) ∧ rspOf st.data = fb m ∧ Kept m.dmem st.data.dmem) ⟨m, Host.addrOf (kc + 0)⟩ := by
+    Eventually (OnlyW Wr) (fun st ↦ st.pc = Kraken.label! "malloc" ∧ retOf st.data = Host.addrOf (kc + 35) ∧ rspOf st.data = fb m ∧ Kept m.dmem st.data.dmem ∧ st.data.regs.get64 .r13 = m.regs.get64 .r13) ⟨m, Host.addrOf (kc + 0)⟩ := by
   obtain ⟨p, q, hwp, hwq, hw0, hT, -⟩ := h.topo
   have hwf := entry_wf (k := kc) h fun _ ↦ P
   have hWr : ∀ x, (entryE kc m c fun _ ↦ P).Wr x → Wr x := fun x hw ↦ by
@@ -187,9 +193,9 @@ theorem to_mallocP {kc : Nat} {Wr : BitVec 64 → Prop} (hp : NativeRustcX64.Pla
     · exact absurd (by simp) hnr
     · exact nomatch hreg
   have go : ∀ {a b : Sym} {S0 S1 : SState} {cs : List (SBool × Bool)}, run codeL ProverX64V3Clmul.Pool.ParallelPoolClosure02.jumpTargets [664] 0 (entryS a b) =
-      some [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 0) (.var 0)) (.lit 0), true)], S0, .at 664⟩, ⟨cs, S1, .call "malloc" 35⟩] → S1.reg .rsp = some (.ptr 0 0) →
-      Match (entryE kc m c fun _ ↦ P) (entryS a b) m → Eventually (OnlyW Wr) (fun st ↦ st.pc = Kraken.label! "malloc" ∧ retOf st.data = Host.addrOf (kc + 35) ∧ rspOf st.data = fb m ∧ Kept m.dmem st.data.dmem) ⟨m, Host.addrOf (kc + 0)⟩ :=
-    fun {a b S0 S1 cs} hw hs hm ↦ by
+      some [⟨[(.cmp .eq .W64 (.bin .and .W64 (.var 0) (.var 0)) (.lit 0), true)], S0, .at 664⟩, ⟨cs, S1, .call "malloc" 35⟩] → S1.reg .rsp = some (.ptr 0 0) → S1.reg .r13 = some (.reg .r13) →
+      Match (entryE kc m c fun _ ↦ P) (entryS a b) m → Eventually (OnlyW Wr) (fun st ↦ st.pc = Kraken.label! "malloc" ∧ retOf st.data = Host.addrOf (kc + 35) ∧ rspOf st.data = fb m ∧ Kept m.dmem st.data.dmem ∧ st.data.regs.get64 .r13 = m.regs.get64 .r13) ⟨m, Host.addrOf (kc + 0)⟩ :=
+    fun {a b S0 S1 cs} hw hs h13 hm ↦ by
     refine walkE0 hp hw hwf hWr (fun lf hlf ↦ ?_) rfl hm fun lf hlf st hh ↦ ?_
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
       rcases hlf with rfl | rfl
@@ -198,22 +204,22 @@ theorem to_mallocP {kc : Nat} {Wr : BitVec 64 → Prop} (hp : NativeRustcX64.Pla
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
       rcases hlf with rfl | rfl
       · exact absurd (zero_of_test hh.2.1.1) hP
-      · exact .done _ ⟨hh.2.2.1, hh.2.2.2, (hh.1.regs _ _ hs).trans (ptr0_eval _ 0), hh.1.kept_ro hwf⟩
+      · exact .done _ ⟨hh.2.2.1, hh.2.2.2, (hh.1.regs _ _ hs).trans (ptr0_eval _ 0), hh.1.kept_ro hwf, hh.1.regs _ _ h13⟩
   have hpq : (p = 2 ∧ q = 0) ∨ (p = 1 ∧ q = 1) ∨ (p = 0 ∧ q = 2) := by omega
   rcases hpq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · exact go c20 rfl (ProverAsm.Runtime.X64.PoolInit.entry_match h rfl (v := fun _ ↦ P) rfl rfl hwp hwq hw0)
-  · exact go c11 rfl (ProverAsm.Runtime.X64.PoolInit.entry_match h rfl (v := fun _ ↦ P) rfl rfl hwp hwq hw0)
-  · exact go c02 rfl (ProverAsm.Runtime.X64.PoolInit.entry_match h rfl (v := fun _ ↦ P) rfl rfl hwp hwq hw0)
+  · exact go c20 rfl rfl (ProverAsm.Runtime.X64.PoolInit.entry_match h rfl (v := fun _ ↦ P) rfl rfl hwp hwq hw0)
+  · exact go c11 rfl rfl (ProverAsm.Runtime.X64.PoolInit.entry_match h rfl (v := fun _ ↦ P) rfl rfl hwp hwq hw0)
+  · exact go c02 rfl rfl (ProverAsm.Runtime.X64.PoolInit.entry_match h rfl (v := fun _ ↦ P) rfl rfl hwp hwq hw0)
 
 /-- **`POOL`'s setup with a full heap is at `raw_vec::handle_error`** at its first allocation, with its layout's alignment in RDI. Up to there each step writes only `WP`. -/
 theorem pool_full {B kc ko kl : Nat} (hp : NativeRustcX64.Placed codeE k) (hp' : NativeRustcX64.Placed codeL kc) (hq : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (hl : NativeRustcX64.Placed lib0 kl) (hP : addrOf poolLabel ≠ 0) (h : Entry (wrt B) Sc σ 2 tb m0) (hf : Full m0.dmem) :
-    Eventually (OnlyW (WP Sc m0)) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 8#64) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (OnlyW (WP Sc m0)) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 8#64 ∧ (st.data.regs.get64 .r13).toNat ≤ (rspOf m0).toNat) ⟨m0, Host.addrOf (k + 0)⟩ := by
   obtain ⟨_, hi⟩ := h.rtp.2.1
   have own : ∀ p, σ.own p → ¬ WP Sc m0 p := fun p ho hw ↦ hw.elim (fun hw ↦ h.rtp.2.2.2.1 p hw ho) fun hw ↦ h.pOwn p (word_in hw) ho
   have hfull : ∀ {d : DataMem}, SameOutside m0.dmem d (WP Sc m0) → Full d := fun hs ↦
     ⟨hf.bump.of_agree fun i h8 ↦ hs _ (own _ (hi.ownBump i (by omega))), hf.thr.of_agree fun i h8 ↦ hs _ (own _ (hi.ownThr h8))⟩
-  refine (sameW (to_closureP hp hq h)).bindR fun st1 ⟨⟨hpc1, hk, hc⟩, hs1⟩ ↦ ?_
+  refine (sameW (to_closureP hp hq h)).bindR fun st1 ⟨⟨hpc1, hk, hc, h13⟩, hs1⟩ ↦ ?_
   have hW : ∀ q, scratchRet st1.data (Sc + 736) q → WP Sc m0 q := fun q hq ↦ .inl (hk.stack q hq)
   have hR := r0 h.rtp
   have hcW : ∀ q, InRange (ib m0 + BitVec.ofNat 64 32) 8 q → WP Sc m0 q := fun q hq ↦
@@ -221,7 +227,7 @@ theorem pool_full {B kc ko kl : Nat} (hp : NativeRustcX64.Placed codeE k) (hp' :
   obtain ⟨d1, q1⟩ := st1
   simp only at hpc1
   rw [hpc1, show Kraken.label! poolOnceClosureLabel = Host.addrOf (kc + 0) from hp'.label (j := 0) rfl]
-  refine (sameW (to_mallocP hp' hc hP hW hcW)).bindR fun st2 ⟨⟨hpc2, hret2, hsp2, hk2⟩, hs2⟩ ↦ ?_
+  refine (sameW (to_mallocP hp' hc hP hW hcW)).bindR fun st2 ⟨⟨hpc2, hret2, hsp2, hk2, h13b⟩, hs2⟩ ↦ ?_
   have hfb := fb_noWrap hc.rtp
   have hmp := fb_mapped hc.rtp fun q _ hq ↦ hk2 q hq
   have s2 : StackOk st2.data 0 := by
@@ -231,7 +237,7 @@ theorem pool_full {B kc ko kl : Nat} (hp : NativeRustcX64.Placed codeE k) (hp' :
       omega
     · rw [hsp2, show fb d1 - BitVec.ofNat 64 0 = fb d1 from BitVec.sub_zero _]
       exact hmp i (by omega)
-  refine (malloc_full hl (hfull fun p hp ↦ (hs2 p hp).trans (hs1 p hp)) s2 hpc2 rfl).bindR fun st3 ⟨hpc3, hsp3, hd3, ha3, _, _⟩ ↦ ?_
+  refine (malloc_full hl (hfull fun p hp ↦ (hs2 p hp).trans (hs1 p hp)) s2 hpc2 rfl).bindR fun st3 ⟨hpc3, hsp3, hd3, ha3, h13c, _⟩ ↦ ?_
   have hwf := frame_wf hc.rtp (d := st3.data) (fun q _ hq ↦ hd3 ▸ hk2 q hq) (Host.addrOf (kc + 743)).toBitVec
   refine walkE0 hp' cF hwf (fun x hw ↦ ?_) (fun lf hlf ↦ ?_) (hpc3.trans hret2) ?_ fun lf hlf st' hh ↦ ?_
   · obtain ⟨r, b, n, hreg, hnr, i, hi, rfl⟩ := hw
@@ -246,7 +252,7 @@ theorem pool_full {B kc ko kl : Nat} (hp : NativeRustcX64.Placed codeE k) (hp' :
     exact (hsp3.trans (congrArg (· + 8#64) hsp2)).trans (rsp8 rfl).symm
   · simp only [List.mem_singleton] at hlf
     subst hlf
-    exact .done _ ⟨hh.2.2.1, hh.1.regs .rdi (.lit 8) rfl⟩
+    exact .done _ ⟨hh.2.2.1, hh.1.regs .rdi (.lit 8) rfl, by rw [hh.1.regs .r13 (.reg .r13) rfl]; exact (congrArg BitVec.toNat (h13c.trans h13b)).trans_le h13⟩
 
 end Run
 
