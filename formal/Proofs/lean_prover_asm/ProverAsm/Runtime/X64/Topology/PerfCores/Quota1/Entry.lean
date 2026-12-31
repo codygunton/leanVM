@@ -163,7 +163,7 @@ theorem find_res (hs : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : f
         (by rw [show v.K.toNat = n from hx]; exact w3) w4 (by rw [show v.rl.toNat = b - a from hy]; exact w5)
 
 /-- **After a mount point's function.** -/
-theorem e1452_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem e1452_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : MountRes rt S σ0 tb R m0 u i C P E D Q N st.data) (h15 : reg st.data .r15 = BitVec.ofNat 64 (8 * i))
     (hb : reg st.data .rbp = P) (hle2 : N.toNat ≤ D.toNat) (hpc : st.pc = Host.addrOf (k + 1452))
@@ -254,7 +254,7 @@ theorem table_known (he : Ent rt S σ0 tb m0) {m : MachineData} {L : List Blk} (
   exact h2
 
 /-- **One place**: its function is called, and the directory is looked for. -/
-theorem quota1_head (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem quota1_head (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (hm0 : MountConstSpec mount0Label mount0Str 18 rt S')
     (hm1 : MountConstSpec mount1Label mount1Str 26 rt S') (hfm : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hu : u.len.toNat ≤ u.cg.toNat) (hi : i < 3) (h : Head rt S k σ0 tb R m0 u i st) :
@@ -307,7 +307,7 @@ theorem quota1_head (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (
         fun h2 ↦ .done _ (.inr (.inr h2))
 
 /-- **The three places**, from the place `i`: to a directory that exists, to `1651` with none, or to a stop. -/
-theorem places_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec S')
+theorem places_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb) (hcp : MemcpySpec rt S')
     (hre : ReserveStdSpec rt S') (hm0 : MountConstSpec mount0Label mount0Str 18 rt S')
     (hm1 : MountConstSpec mount1Label mount1Str 26 rt S') (hfm : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hu : u.len.toNat ≤ u.cg.toNat) : ∀ n i, i + (n + 1) = 3 → ∀ st, Head rt S k σ0 tb R m0 u i st →
@@ -339,7 +339,7 @@ theorem places_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (h
 
 /-- **`quota_v1`**, from directive `1422`. -/
 theorem quota1_run (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S') (hfr : FreeSpec rt S') (hex : FsExistsSpec rt S' tb)
-    (hcp : MemcpySpec S') (hre : ReserveStdSpec rt S') (hm0 : MountConstSpec mount0Label mount0Str 18 rt S')
+    (hcp : MemcpySpec rt S') (hre : ReserveStdSpec rt S') (hm0 : MountConstSpec mount0Label mount0Str 18 rt S')
     (hm1 : MountConstSpec mount1Label mount1Str 26 rt S') (hfm : FindMountSpec rt S' tb) (hpo : PopSpec rt S')
     (hst : StartsWithSpec rt S') (hqr : QuotaReadSpec rt S' tb)
     (hn1 : BytesAt m0.dmem (Kraken.label! ".Lanon.d74135bdccc798679365a46b1d65ca28.480").toBitVec quotaName)

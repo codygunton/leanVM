@@ -111,10 +111,10 @@ structure ColdLibs [Host] (rt : Runtime) (S Sr Sd S2 Sm Si : Nat) (tb : BitVec 6
   realloc : ReallocSpec rt Sr
   aligned : PosixMemalignSpec rt Sr
   free : FreeSpec rt Sr
-  memset : MemsetSpec Sr
-  memcpy : MemcpySpec Sr
-  memcpyM : MemcpySpec Sm
-  mem : MemSpecs rt.budget
+  memset : MemsetSpec rt Sr
+  memcpy : MemcpySpec rt Sr
+  memcpyM : MemcpySpec rt Sm
+  mem : MemSpecs rt rt.budget
   tls : TlsGetAddrSpec rt Sr tb
   plt : PltJmp "__tls_get_addr"
   drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off
@@ -141,10 +141,10 @@ structure ColdLibsDf [Host] (rt : Runtime) (S Sr Sd S2 Sm Si : Nat) (tb : BitVec
   realloc : ReallocSpec rt Sr
   aligned : PosixMemalignSpec rt Sr
   free : FreeSpec rt Sr
-  memset : MemsetSpec Sr
-  memcpy : MemcpySpec Sr
-  memcpyM : MemcpySpec Sm
-  mem : MemSpecs rt.budget
+  memset : MemsetSpec rt Sr
+  memcpy : MemcpySpec rt Sr
+  memcpyM : MemcpySpec rt Sm
+  mem : MemSpecs rt rt.budget
   tls : TlsGetAddrSpec rt Sr tb
   plt : PltJmp "__tls_get_addr"
   drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off
@@ -180,6 +180,10 @@ theorem ColdLibs.toDf (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) : ColdLibsDf rt 
   ⟨C.malloc, C.calloc, C.realloc, C.aligned, C.free, C.memset, C.memcpy, C.memcpyM, C.mem, C.tls, C.plt, C.drain, C.lone, .of_spec C.df C.pool, C.pool, C.si8, C.si, C.pad, C.copyM, C.budget, C.claim, C.linear,
     C.fillB, C.fillS, C.fillD, C.fillL, C.fillI⟩
 
+/-- The memory functions at the runtime that owns the hole. -/
+theorem memSpecs_hole {d0 : DataMem} {B : Nat} (h : MemSpecs rt B) : MemSpecs (holeRt rt d0) B :=
+  h.of_inv fun _ d ⟨σ0, e, h1, _⟩ ↦ ⟨σ0, d, h1, fun q hq ↦ ⟨by rw [e]; exact .inl hq, rfl⟩⟩
+
 /-- **The table fills for each place of the pool**, with the hole owned. -/
 theorem ColdLibsDf.fills (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off)
     (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
@@ -194,7 +198,7 @@ theorem ColdLibsDf.fills (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off)
   exact S4.fills_run_of hp hfc Stp (Sr := Sr) (Sc := Sr) (Sd := Sd) (Sf := S - 8) (by omega) (by omega) (by omega)
       (by omega)
     b1 b2 b3 b4 b5 b6 b7 (free_hole C.free) (calloc_hole C.calloc) C.memcpy
-    (tls_get_addr_hole C.tls) C.plt C.mem (by rw [ho]; exact drainSpec_hole C.drain)
+    (tls_get_addr_hole C.tls) C.plt (memSpecs_hole C.mem) (by rw [ho]; exact drainSpec_hole C.drain)
 
 /-- **The table fills for each place of the pool**, with the hole owned: `ColdLibsDf.fills`. -/
 theorem ColdLibs.fills (C : ColdLibs rt S Sr Sd S2 Sm Si tb off)
@@ -360,7 +364,7 @@ theorem coldCx_fills_named_ends {Ep : MachineState → Prop} (hE : ∀ d, Prover
   have hK := keccak_claim (rt := holeRt rt m.dmem) (Sd := Sd) tK pC pP b5 b6 b7
   have hcall : ProverAsm.Layout.TableFill.ColdFillsSpecBy (holeRt rt m.dmem) (S - 8) Si (tb + addrOf workerIdDtpoffLabel) tb off (Disp.PlAt tb off) (ColdTiedOf Ep (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩) :=
     cold_fills_spec_call pS pD pJ pK pA tS tD tJ tA pC pI pF (Sr := Sr) (Sd := Sd) (by omega) (by omega) b1 b2 b3
-      b4 C.memcpy (tls_get_addr_hole C.tls) C.plt C.mem (drainSpec_hole C.drain) hK
+      b4 C.memcpy (tls_get_addr_hole C.tls) C.plt (memSpecs_hole C.mem) (drainSpec_hole C.drain) hK
           (by show 72464 + Si ≤ S - 8; omega) C.si8
       (poolUp_ends hE m.dmem _) fun _ _ _ _ _ _ h ↦ h.scratch
   exact ⟨{
@@ -370,7 +374,7 @@ theorem coldCx_fills_named_ends {Ep : MachineState → Prop} (hE : ∀ d, Prover
     padding := paddingSpec q1 q2 q3 q4 q5 (calloc_hole C.calloc) (Nat.le_refl _)
     cold := fun _ _ hk ↦ (hcall _ _ hk).clause
     warm := fills_spec pS pD pJ pK pA tS tD tJ tA pC pI pF (Sr := Sr) (Sd := Sd) (by omega) (by omega) b1 b2 b3
-      b4 C.memcpy (tls_get_addr_hole C.tls) C.plt C.mem (drainSpec_hole C.drain) hK }, hcall⟩
+      b4 C.memcpy (tls_get_addr_hole C.tls) C.plt (memSpecs_hole C.mem) (drainSpec_hole C.drain) hK }, hcall⟩
 
 /-- **The contracts of the table fills**, with a pool and with none, for the prover's build. The setup of `POOL` ends in `Ep` only (`hE`). -/
 theorem coldCx_fills_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb off) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hfc : S4.FillsCode) :

@@ -204,7 +204,7 @@ theorem loop_next (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (
       exact p2
 
 /-- **One chunk**: from 1186 before chunk `t`, back to 1186 before the next, or to 1552 after the last. -/
-theorem LoopAt.step (L : LoopAt rt S σ base n m0) (hp : NativeRustcX64.Placed pe k) (hspec : MemsetSpec S) (ht : 65536 * t < n)
+theorem LoopAt.step (L : LoopAt rt S σ base n m0) (hp : NativeRustcX64.Placed pe k) (hspec : MemsetSpec rt S) (ht : 65536 * t < n)
     (hpc : st.pc = Host.addrOf (k + 1186)) (I : LoopIter S base n m0 t st.data) :
     Eventually (step1 Host.exe) (fun s => LoopIter S base n m0 (t + 1) s.data ∧
       ((65536 * (t + 1) < n ∧ s.pc = Host.addrOf (k + 1186)) ∨ (n ≤ 65536 * (t + 1) ∧ s.pc = Host.addrOf (k + 1552)))) st := by
@@ -249,7 +249,7 @@ theorem LoopAt.step (L : LoopAt rt S σ base n m0) (hp : NativeRustcX64.Placed p
 /-! ## All chunks -/
 
 /-- **The run comes to 1186 before each chunk.** -/
-theorem LoopAt.reach (L : LoopAt rt S σ base n m0) (hp : NativeRustcX64.Placed pe k) (hspec : MemsetSpec S)
+theorem LoopAt.reach (L : LoopAt rt S σ base n m0) (hp : NativeRustcX64.Placed pe k) (hspec : MemsetSpec rt S)
     (hpc : st.pc = Host.addrOf (k + 1186)) (I : LoopIter S base n m0 0 st.data) :
     ∀ t, 65536 * t < n → Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1186) ∧ LoopIter S base n m0 t s.data) st
   | 0, _ => .done _ ⟨hpc, I⟩
@@ -257,7 +257,7 @@ theorem LoopAt.reach (L : LoopAt rt S σ base n m0) (hp : NativeRustcX64.Placed 
       (L.step hp hspec (by omega) p J).mono fun _ ⟨J', h⟩ => h.elim (fun h => ⟨h.2, J'⟩) fun h => absurd h.1 (by omega)
 
 /-- **From 1186 before chunk `t` to the loop's end**: the slice is zero. -/
-theorem LoopAt.finish (L : LoopAt rt S σ base n m0) (hp : NativeRustcX64.Placed pe k) (hspec : MemsetSpec S) :
+theorem LoopAt.finish (L : LoopAt rt S σ base n m0) (hp : NativeRustcX64.Placed pe k) (hspec : MemsetSpec rt S) :
     ∀ (j t : Nat) (st : MachineState), 65536 * t < n → n ≤ 65536 * (t + j) → st.pc = Host.addrOf (k + 1186) → LoopIter S base n m0 t st.data →
       Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1552) ∧ LoopZero rt S σ base n m0 s.data) st
   | 0, t, _, ht, hj, _, _ => absurd hj (by omega)
@@ -301,7 +301,7 @@ theorem loop_enter (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf 
 
 /-- **From 1178 the run comes to 1186 before each chunk `t`**, with all that `pad_zero` asks there. -/
 theorem pad_reach (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k + 1178)) (h : PadAt rt S σ base n st.data)
-    (hs : SliceOff base n st.data) (hbx : (reg st.data .rbx).toNat = (n + 65535) / 65536) (hspec : MemsetSpec S) (ht : 65536 * t < n) :
+    (hs : SliceOff base n st.data) (hbx : (reg st.data .rbx).toNat = (n + 65535) / 65536) (hspec : MemsetSpec rt S) (ht : 65536 * t < n) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1186) ∧ rspOf s.data = rspOf st.data ∧ PadAt rt S σ base n s.data ∧
       (reg s.data .rbx).toNat = (n + 65535) / 65536 ∧ reg s.data .r14 = rspOf s.data + 2192#64 ∧ (reg s.data .r15).toNat = t ∧
       reg s.data .rbp = addrOf "memset") st :=
@@ -314,7 +314,7 @@ theorem pad_reach (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (
 
 /-- **From 1178 to the loop's end (1552)**: the whole slice of `n` words is zero. -/
 theorem pad_all (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k + 1178)) (h : PadAt rt S σ base n st.data)
-    (hs : SliceOff base n st.data) (h0 : 0 < n) (hbx : (reg st.data .rbx).toNat = (n + 65535) / 65536) (hspec : MemsetSpec S) :
+    (hs : SliceOff base n st.data) (h0 : 0 < n) (hbx : (reg st.data .rbx).toNat = (n + 65535) / 65536) (hspec : MemsetSpec rt S) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1552) ∧ LoopZero rt S σ base n st.data s.data) st :=
   (loop_enter hp hpc h hs hbx).bind fun s ⟨p, hd, r, g, L, I⟩ =>
     (L.finish hp hspec n 0 s (by omega) (by omega) p I).mono fun e ⟨p', Z⟩ => ⟨p', {

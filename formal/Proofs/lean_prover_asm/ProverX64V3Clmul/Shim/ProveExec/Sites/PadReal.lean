@@ -396,7 +396,7 @@ theorem ready_end (hp : NativeRustcX64.Placed pe k) (hl : ImageLink proveImage t
       fun hs => .done _ (.inr hs)
 
 /-- **On the inline route the first chunk of `q`'s rest is zero** when `memset` returns to 1226; or the publication's start (1066); or 1552 with no word. -/
-theorem end_first (hp : NativeRustcX64.Placed pe k) (hset : MemsetSpec S)
+theorem end_first (hp : NativeRustcX64.Placed pe k) (hset : MemsetSpec rt S)
     (hend : Eventually (step1 Host.exe) (fun s => (∃ base n σ m1, rspOf m1 = rspOf m0 ∧
         Past rt (S + 8) σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ m1 ∧ PadDone k rt S tb base n σ m1 σ T s) ∨ Stp s) st) :
     Eventually (step1 Host.exe) (fun s => (∃ base n, 0 < n ∧ (n ≤ 65536 ∨ T = 1) ∧ s.pc = Host.addrOf (k + 1226) ∧ rspOf s.data = rspOf m0 ∧

@@ -46,7 +46,7 @@ variable [Host] {rt : Runtime} {S Ss S0 : Nat} {σ0 : RtState} {T : Nat} {pool w
 /-- **The sink with room for the tree's flags makes no stop**, its callees placed, from the contracts of `memset` and
 `memcpy` and the invariants with room. -/
 theorem sinkRoom_callees (hk : Absorb.AbsorbCode) (hR : Rooms R False S0) (hw : ∀ r, Weaker (R r) rt)
-    (hms : MemsetSpec S0) (hmc : MemcpySpec S0) (hSs : Absorb.absorbStack S0 ≤ Ss)
+    (hms : MemsetSpec rt S0) (hmc : MemcpySpec rt S0) (hSs : Absorb.absorbStack S0 ≤ Ss)
     (h : SinkSite rt S σ0 T pool wp cell sc msg m0 pin cx a) :
     SinkRoom rt R Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       (blockRoom (2 ^ codeLogOf m0)) := by

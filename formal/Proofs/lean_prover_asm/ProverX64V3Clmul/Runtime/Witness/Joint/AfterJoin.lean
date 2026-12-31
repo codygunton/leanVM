@@ -75,7 +75,7 @@ theorem p08_append_joint : ∃ (_ : Host) (rt : Runtime) (k kt kc ka kd ks kk ko
       NativeRustcX64.Placed TraceRowsClosure03.code ks ∧ NativeRustcX64.Placed TraceRowsClosure02.code kk ∧ NativeRustcX64.Placed DropGlue.RunVec2.oCode ko ∧
       NativeRustcX64.Placed DropGlue.RowSet.rsCode kr ∧ NativeRustcX64.Placed DropGlue.Seg.sCode kg ∧
       DfKept ∧ ClaimDrains rt Sd cell off ∧ 208 ≤ Sd ∧ rt.budget ≤ Sd ∧
-      ReserveSpecFor coreReserveSym 200 8 true rt z.Sr ∧ MemcpySpec z.Sm ∧ RustAllocSpec rt z.Sa ∧ GrowOneSpecFor eventGrowOneSym 32 8 rt z.Sap ∧ MallocSpec rt z.Sap ∧
+      ReserveSpecFor coreReserveSym 200 8 true rt z.Sr ∧ MemcpySpec rt z.Sm ∧ RustAllocSpec rt z.Sa ∧ GrowOneSpecFor eventGrowOneSym 32 8 rt z.Sap ∧ MallocSpec rt z.Sap ∧
       ReserveSpecFor coreReserveSym 24 8 true rt z.Sap ∧ TlsGetAddrSpec rt z.Sap tb ∧ PltJmp "__tls_get_addr" ∧ FreeSpec rt z.Sap ∧ FreeSpec rt Sf ∧ Sf + 80 ≤ z.Sap := by
   obtain ⟨_, Sw, k, tb, off, -, h, hx, hs, hR, hd, hw⟩ := after_join
   obtain ⟨⟨_, f1⟩, ⟨_, f2⟩, ⟨_, f3⟩, ⟨_, f4⟩, ⟨_, f5⟩, ⟨_, f6⟩, ⟨_, f7⟩, ⟨_, f8⟩, ⟨_, f9⟩, ⟨_, f10⟩, ⟨_, f11⟩, ⟨_, f12⟩⟩ := h.finish hx

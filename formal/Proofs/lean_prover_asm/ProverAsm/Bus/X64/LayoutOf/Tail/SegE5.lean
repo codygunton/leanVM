@@ -108,7 +108,7 @@ theorem keepK : ∀ j < 6, ∀ i ∈ gsE ++ [123, 127, 130], keepG [] [] (cpR j)
 theorem newK : ∀ j < 6, newG [] [] (cpR j) = true := by decide +kernel
 
 /-- **The copy.** -/
-theorem step715 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcp : MemcpySpec Sc) (hP : Keeps 42 bl P) (hj : j < 6)
+theorem step715 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcp : MemcpySpec rt Sc) (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e715 j) (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl)
       (fun g d ↦ lnT (j + 1) ≤ c ∧ RdE rows lb lm P hT q cT p c j pv g d) g st) :
     Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e722 j)
@@ -343,7 +343,7 @@ structure CalE (Stp : MachineState → Prop) (rt : Runtime) (Sc : Nat) : Prop wh
   mal : MallocSpec rt Sc
   cal : CallocSpec rt Sc
   res : ReserveAllocSpec rt Sc 8
-  cpy : MemcpySpec Sc
+  cpy : MemcpySpec rt Sc
   free : FreeSpec rt Sc
   tab : TabTo Stp rt Sc
   drop : DropTablesTo Stp rt Sc

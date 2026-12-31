@@ -218,7 +218,7 @@ theorem dn_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11)
 
 /-- **A level of the descent.** -/
 theorem dStep (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S) (hmal : MallocSpec rt Sc)
-    (hmm : MemmoveSpec Sc) : DStep rt S := by
+    (hmm : MemmoveSpec rt Sc) : DStep rt S := by
   intro r hr cj w L h g st hA
   obtain ⟨⟨ns, n, hB, hl, he, hat, hn, hna, hnh, hL⟩, h83⟩ := hA.p
   have hnat := hat n hn

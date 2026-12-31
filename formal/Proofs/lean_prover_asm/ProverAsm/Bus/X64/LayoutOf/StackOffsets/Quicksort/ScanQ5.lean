@@ -111,7 +111,7 @@ theorem q5_scan (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp 
 
 /-- **The single-word loop's store**, then the loop again (`b0`), the pivot's turn (`pv`) or, at
 `cur`'s end, the left part's copy (`cp1`). -/
-theorem q5_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128))
+theorem q5_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {ℓ pp i t : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) q5
@@ -282,7 +282,7 @@ theorem pv_scan (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp 
 /-- **The pivot's turn**: the pivot to the right part, then the scan past it in the unrolled loop
 (`a0`) or the single-word loop (`b0`) or, the pivot `cur`'s last word, the left part's copy
 (`cp1`). The pivot's bounds checks are refuted, and so is the turn again (`n ≠ n`). -/
-theorem pv_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec (S - 128))
+theorem pv_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S - 128))
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {ℓ pp : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) pv

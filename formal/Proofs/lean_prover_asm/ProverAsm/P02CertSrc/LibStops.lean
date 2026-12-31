@@ -33,7 +33,7 @@ def LibraryFacts (fs : List FnAt) (ts : List TabAt) (X : List (FlatSec Instr Con
   ∃ hX : (layOf fs ts).structuralOkExt (specOf fs ts) (X ++ lib) = true,
     (letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX
      ∀ l a, (l, some a) ∈ E → (ProverAsm.Runtime.addrOf l).toNat = a) ∧
-    stopsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true
+    stopsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true ∧ endsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true
 
 end
 
@@ -62,11 +62,12 @@ private theorem keyIn_none {t : List (Nat × Nat)} {k : Nat} (h : ∀ e ∈ t, e
 variable {imps wk : List Kraken.Label} {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
   {fs : List FnAt} {ts : List TabAt} {X : List (FlatSec Instr ConstExpr)} {S A : KTree} {i j n : Nat}
 
-/-- **The stop entries are apart in the layout with the library in its gap.** -/
-theorem stops_lib (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n)
+/-- **The labels `ls` are apart in the layout with the library in its gap**, where those without an address are among `imp`, which are imported stop entries. -/
+theorem apart_lib {ls imp : List Label} (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n)
     (hnew : imps.all (fun l ↦ newK A (labelKey l)) = true) (hout : A.all outK = true) (hst : ∀ s ∈ importedStops, s ∈ imps)
-    (hS : stopsApart (specOf fs ts) (layOf fs ts) X = true) (h : LibAddrs imps wk E lib) :
-    stopsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true := by
+    (hI : ∀ s ∈ imp, s ∈ importedStops)
+    (hS : apartOf ls imp (specOf fs ts) (layOf fs ts) X = true) (h : LibAddrs imps wk E lib) :
+    apartOf ls imp (specOf fs ts) (layOf fs ts) (X ++ lib) = true := by
   have hr := raw_gap (fs := fs) (ts := ts) (X := X) (Y := lib)
   have hr0 := raw_eq (fs := fs) (ts := ts) (X := X)
   have hr' : (layOf fs ts).rawSectionsExt (specOf fs ts) (X ++ lib) = (layOf fs ts).rawSectionsExt (specOf fs ts) X ++ lib := by
@@ -123,7 +124,7 @@ theorem stops_lib (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j 
           exact List.mem_append_right _ (keyIn_mem hb)
         · cases hm
       · cases hm
-  unfold stopsApart stopsApartIn at hS ⊢
+  unfold apartOf apartIn at hS ⊢
   refine List.all_eq_true.mpr fun s hs ↦ ?_
   have hs0 := List.all_eq_true.mp hS s hs
   have hAdr : layoutAddr (specOf fs ts) (layOf fs ts) (X ++ lib) s = addrTab (labelTab (dataSecs (specOf fs ts) (layOf fs ts) X) ++ labelTab lib)
@@ -192,7 +193,7 @@ theorem stops_lib (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j 
           · exact absurd rfl (hnoC _ (sub h1))
           · exact absurd rfl (hnoC _ h1)
         · exact h1
-      have hsI : s ∈ importedStops := by
+      have hsI : s ∈ importedStops := hI s <| by
         simpa using hs0
       obtain ⟨⟨s', w⟩, hE, rfl⟩ := List.mem_map.mp (h.once.mem_iff.mpr (hst s hsI))
       cases w with
@@ -263,8 +264,24 @@ theorem names_with_lib {f : NativeRustc.Binary.Elf64.File} {C : ProverAsm.Runtim
     rw [h1, h2, h3]
     rfl
 
+/-- **The stop entries are apart in the layout with the library in its gap.** -/
+theorem stops_lib (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n)
+    (hnew : imps.all (fun l ↦ newK A (labelKey l)) = true) (hout : A.all outK = true) (hst : ∀ s ∈ importedStops, s ∈ imps)
+    (hS : stopsApart (specOf fs ts) (layOf fs ts) X = true) (h : LibAddrs imps wk E lib) :
+    stopsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true :=
+  apart_lib hP hnew hout hst (fun _ hs ↦ hs) hS h
+
+/-- **The functions of `poolEnds` are apart in the layout with the library in its gap**: each has an address in the prover's part and the library has no label at it. -/
+theorem ends_lib (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n)
+    (hnew : imps.all (fun l ↦ newK A (labelKey l)) = true) (hout : A.all outK = true) (hst : ∀ s ∈ importedStops, s ∈ imps)
+    (hS : endsApart (specOf fs ts) (layOf fs ts) X = true) (h : LibAddrs imps wk E lib) :
+    endsApart (specOf fs ts) (layOf fs ts) (X ++ lib) = true :=
+  apart_lib hP hnew hout hst (fun _ hs ↦ absurd hs (List.not_mem_nil)) hS h
+
 end
 
+#guard_axioms apart_lib
 #guard_axioms stops_lib
+#guard_axioms ends_lib
 
 end ProverAsm.P02CertSrc

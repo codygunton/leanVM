@@ -140,7 +140,7 @@ theorem pad_step (g : Geo S m0 n) {j : Nat} (hj : j < 136) {b : UInt8} {d d' : M
 /-! ## `memcpy` -/
 
 /-- **`memcpy` of the tail** over the zero block. -/
-theorem memcpy_step {rt : Runtime} {σ : RtState} {bs : List UInt8} {Sm : Nat} (hmc : MemcpySpec Sm)
+theorem memcpy_step {rt : Runtime} {σ : RtState} {bs : List UInt8} {Sm : Nat} (hmc : MemcpySpec rt Sm)
     (hSm : Sm + 528 ≤ S) (hpre : KeccakHashPre rt S σ bs m0) (g : Geo S m0 bs.length)
     {st : MachineState} (hpc : st.pc = Kraken.Labels.label! "memcpy") {pc' : Int64}
     (hret : retOf st.data = pc')

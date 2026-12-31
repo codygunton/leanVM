@@ -39,7 +39,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {xs : Lis
 /-- **From `cp`**: the shorter run copied into the scratch (`mc`), or, the left run empty, the merge
 done. -/
 theorem cp_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
-    (hcpy : MemcpySpec (S - F)) {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpySpec rt (S - F)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 xs eager)) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mc (Pq rt σ S m0 mc (PMc m0 xs eager)) g' st' ∧ KeepM g g') ∨

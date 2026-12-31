@@ -102,7 +102,7 @@ theorem powers_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
 theorem copy_run (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 2624)) (hF : FrameOk st.data) (hO : FrameOff σ st.data)
     (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) {src : BitVec 64}
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 192#64) 8 src.toNat) (hm : Mapped st.data.dmem src 296) (hn : NoWrap src 296)
-    (ha : Apart (rspOf st.data) 2208 src 296) (hoff : ∀ q, InRange src 296 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) (hspec : MemcpySpec S) :
+    (ha : Apart (rspOf st.data) 2208 src 296) (hoff : ∀ q, InRange src 296 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) (hspec : MemcpySpec rt S) :
     Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2632) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
       BytesAt s.data.dmem (rspOf st.data + 480#64) (NativeRustcX64.bytesOf st.data.dmem src 296) ∧
       Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (fun q =>

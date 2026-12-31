@@ -29,7 +29,7 @@ def fills_run_of : Prop :=
     FillTramp.Set.O.fsz + 56 + rt.budget + 16 ≤ Sd → FillTramp.Deref.O.fsz + 56 + rt.budget + 16 ≤ Sd →
     FillTramp.Jump.O.fsz + (ProverX64V3Clmul.Field.Inv.invStack + 8) + rt.budget + 16 ≤ Sd → FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd →
     rt.budget + 8 + 51600 ≤ Sd → ProverAsm.Statement.Keccak.keccakFStack + 8 + 51600 ≤ Sd → 56 + 51600 ≤ Sd → FreeSpec rt Sr → CallocSpec rt Sc →
-    MemcpySpec Sr → TlsGetAddrSpec rt Sr tb → PltJmp "__tls_get_addr" → MemSpecs rt.budget → DrainSpecMachine rt Sd cell sc.off →
+    MemcpySpec rt Sr → TlsGetAddrSpec rt Sr tb → PltJmp "__tls_get_addr" → MemSpecs rt rt.budget → DrainSpecMachine rt Sd cell sc.off →
     FillsRun Stp rt S cd T pool wp cell tb sc
 
 theorem fills_run_of_eq : Deployment.P09.Target.fills_run_of = type_of% @ProverAsm.Layout.X64.Build.S4.fills_run_of := rfl

@@ -55,8 +55,8 @@ section
 variable [Host] {k S : Nat} {m0 : MachineData}
 
 /-- From word `c` of the tail's loop, the partial word's head. -/
-theorem words_from {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0) :
+theorem words_from {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0) :
     ∀ n c, wordsN m0 - c = n → ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 48 (Out S m0) (outH m0) (twC c) (TwP c m0) g st → NoNew m0 st.data →
       Eventually tr (fun st' =>
@@ -76,8 +76,8 @@ theorem words_from {tr : MachineState → (MachineState → Prop) → Prop} (hR 
     · exact .done _ h
 
 /-- **The tail's whole words**: from the tail's head, the partial word's head. -/
-theorem words_spec {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
-    (hp : Placed code k) (hpre : HashManyPre S m0) {g : Nat → BitVec 64}
+theorem words_spec {rt : ProverAsm.Runtime.Runtime} {tr : MachineState → (MachineState → Prop) → Prop} (hR : Run S m0 tr)
+    (hp : Placed code k) (hpre : HashManyPre rt S m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (outH m0) tailC (TailP m0) g st)
     (hn : NoNew m0 st.data) :
     Eventually tr (fun st' =>

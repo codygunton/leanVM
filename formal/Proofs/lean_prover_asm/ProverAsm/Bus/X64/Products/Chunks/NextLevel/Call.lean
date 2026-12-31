@@ -70,7 +70,7 @@ variable [Host] {k : Nat} {rt : Runtime} {σ : RtState} {T : Nat} {tbs : Nat →
 theorem pi_pre (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat}
     {st : MachineState} (hl : LoopAt k S y (vals cur y) cl m t st) {st4 : MachineState}
     (hc : PiAt k m y cp t st.data.dmem st4) :
-    ProductsIntoPre Spi (slice' cur y t) st4.data := by
+    ProductsIntoPre rt Spi (slice' cur y t) st4.data := by
   obtain ⟨hn0, hn512, hnl, hc1, hcur, -⟩ := hx.nums hl.ht.2
   have hfn := hx.fb_toNat
   have hS1 := hx.st.1
@@ -205,7 +205,7 @@ where
 
 /-- **The call of `products_into`**: back at directive `96` with the stage holding task `t`'s
 values, or a stop entry. -/
-theorem pi_call (hpi : ProductsIntoSpec Spi)
+theorem pi_call (hpi : ProductsIntoSpec rt Spi)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat}
     {st : MachineState} (hl : LoopAt k S y (vals cur y) cl m t st) {st4 : MachineState}
     (hc : PiAt k m y cp t st.data.dmem st4) :

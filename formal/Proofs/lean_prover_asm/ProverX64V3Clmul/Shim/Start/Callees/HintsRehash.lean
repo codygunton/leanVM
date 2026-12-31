@@ -232,7 +232,7 @@ theorem b10_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (
 
 /-- **After `malloc`**: its failure goes to `ae`; else `memset(ctrl, 0xFF, buckets + 16)`. -/
 theorem pm_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : Sc + 120 ≤ S) (hp : Placed code k)
-    (hms : MemsetSpec Sc) {g : Nat → BitVec 64} {st : MachineState}
+    (hms : MemsetSpec rt Sc) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S 112 m0 []) NoH pm (Ppm rt σ0 S m0) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k m0 112 (Out σ0 S 112 m0 []) NoH ae (Pae rt σ0 m0) g' st' (rtRel σ0.own)) ∨
@@ -550,7 +550,7 @@ theorem pz_step (h : Pre H rt S σ0 k0 k1 ctrl t mp m0) (hS : 112 ≤ S) (hp : P
 
 /-- **`reserve_rehash` (the hint map's copy) meets `StartK.HintsRehashSpec`**, for every hasher, given
 `malloc`'s and `memset`'s contracts with 120 bytes less of stack. -/
-theorem hintsRehash_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hms : MemsetSpec Sc)
+theorem hintsRehash_spec (hp : Placed code k) (hmal : MallocSpec rt Sc) (hms : MemsetSpec rt Sc)
     (hS : Sc + 120 ≤ S) :
     StartK.HintsRehashSpec H rt S := by
   intro k0 k1 σ0 ctrl t mp m0 h

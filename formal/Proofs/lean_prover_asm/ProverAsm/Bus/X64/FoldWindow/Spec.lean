@@ -80,7 +80,7 @@ variable [Host] {k S Sm n : Nat} {identity : List (Nat × Nat)} {values : Array 
   {m0 : MachineData}
 
 /-- **Each cut's step.** -/
-theorem cut_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hcpy : MemcpySpec Sm)
+theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hcpy : MemcpySpec rt Sm)
     (hSm : Sm + 448 ≤ S) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 440 (Out S n m0) ((fun _ => NoH) j) (node j) (fact S n identity values r base m0 j) g st) :
     Eventually (step1 Host.exe) (fun st' => Ret S n identity values r base m0 st' ∨ ∃ j' g',
@@ -180,7 +180,7 @@ theorem cut_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (
 
 /-- **`fold_scalar`'s window meets `FoldWindowSpec`**, with `memcpy`'s contract for `Sm` bytes of
 stack and `Sm + 448` bytes for the window. -/
-theorem foldWindowSpec (hp : Placed code k) (hcpy : MemcpySpec Sm) (hSm : Sm + 448 ≤ S) : FoldWindowSpec S := by
+theorem foldWindowSpec {rt : Runtime} (hp : Placed code k) (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) : FoldWindowSpec S := by
   intro identity values r base n inputs m0 hpre
   have hI := pre_inp hpre
   have hS : 448 ≤ S := by omega
