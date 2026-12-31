@@ -5,15 +5,50 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Host
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1C8
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_12
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_17_entropy
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_01
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_03
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_03_serialPowers
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_04_eqEval
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_05
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_06
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_06_returns
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_07
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_08
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C202
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_03
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_03_confined
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_04
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_04_normal
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_06
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_07_absorb
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C302
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C306
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C307Bound
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C307Stops
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3_01
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3_03
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3_04
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3_08
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C404
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C405
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4C5
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C406
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C407
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C408Body
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C408L0
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C408Pre
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4_01
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4_02
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_02
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03_complete
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05_finish
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C8_03
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_06
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_07
@@ -29,7 +64,6 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotAlloc
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.KeccakF
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.P05P0910
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.Plain
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.TableFill
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Blocked
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3C10
@@ -49,36 +83,63 @@ namespace ProverX64V3Clmul.Runtime.RealRun
 /-- **The rows.** -/
 def rows : List Row := ([
   Rows.hostRow,
-  Rows.c1212,
-  Rows.c1216,
-  Rows.c1217entropy,
+  Rows.c1201memmove,
+  Rows.c1201bcmp,
+  Rows.c1202calloc,
+  Rows.c1202posixMemalign,
+  Rows.c1203free,
+  Rows.c1203realloc,
+  Rows.c1217log10,
   Rows.c1217destructor,
   Rows.c1210,
   Rows.c1213,
-  Rows.c108,
-  Rows.c803,
+  Rows.rowC12_12,
+  Rows.rowC12_17_entropy,
+  Rows.rowC1_01,
+  Rows.rowC1_03,
+  Rows.rowC1_03_serialPowers,
+  Rows.rowC1_04_eqEval,
   Rows.rowC1_05,
-  Rows.c203,
-  Rows.c203Confined,
-  Rows.c204,
-  Rows.c204Normal,
-  Rows.c206,
-  Rows.c207Absorb,
+  Rows.rowC1_06,
+  Rows.rowC1_05_returns,
+  Rows.rowC1_06_returns,
+  Rows.rowC1_07,
+  Rows.rowC1_07Entry,
+  Rows.rowC1_07Sample,
+  Rows.rowC1_08,
   Rows.c202,
   Rows.c206Run,
-  Rows.c301,
-  Rows.c303,
-  Rows.c304,
-  Rows.c305,
-  Rows.c308,
+  Rows.rowC2_03,
+  Rows.rowC2_03_confined,
+  Rows.rowC2_04,
+  Rows.rowC2_04_normal,
+  Rows.rowC2_05,
+  Rows.rowC2_06,
+  Rows.rowC2_07_absorb,
+  Rows.rowC302,
   Rows.c306,
+  Rows.rowC307Bound,
+  Rows.rowC307Stops,
+  Rows.rowC3_01,
+  Rows.rowC3_03,
+  Rows.rowC3_04,
+  Rows.rowC3_05,
+  Rows.rowC3_08,
+  Rows.rowC404,
   Rows.c405,
-  Rows.c401,
-  Rows.c402,
-  Rows.c502,
-  Rows.c503,
-  Rows.c503Complete,
-  Rows.c505Finish,
+  Rows.rowC406,
+  Rows.rowC407,
+  Rows.rowC408Body,
+  Rows.rowC408L0,
+  Rows.rowC408Pre,
+  Rows.rowC4_01,
+  Rows.rowC4_02,
+  Rows.rowC5_02,
+  Rows.rowC5_03,
+  Rows.rowC5_03_complete,
+  Rows.rowC5_05_finish,
+  Rows.rowC8_03,
+  Rows.rowC9_05,
   Rows.rowD9_05,
   Rows.rowD9_06,
   Rows.rowD9_07,
@@ -97,8 +158,6 @@ def rows : List Row := ([
   Rows.keccakFRow,
   Rows.p05,
   Rows.p0910,
-  Rows.c205,
-  Rows.c1217log10,
   Rows.windowRow,
   Rows.w3C701StackLog,
   Rows.w3C703,
@@ -141,8 +200,7 @@ def rows : List Row := ([
   Rows.w3C808,
   Rows.w3C809,
   Rows.w3C810Column,
-  Rows.w3C810] ++
-  Rows.c12Calls).map Rows.Row.named
+  Rows.w3C810]).map Rows.Row.named
 
 end
 

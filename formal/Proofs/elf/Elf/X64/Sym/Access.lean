@@ -66,6 +66,17 @@ theorem _root_.Kraken.Effects.AllAcc.all {e : Effects} (h : e.AllAcc Rd Wr post)
   | require_exec_access p cont ih => exact ih () h
   | _ => exact h.elim
 
+/-- `All` is `AllAcc` with every access allowed. -/
+theorem _root_.Kraken.Effects.AllAcc.of_all {e : Effects} (h : e.All post) :
+    e.AllAcc (fun _ => True) (fun _ => True) post := by
+  induction e with
+  | done a => exact h
+  | @undefined _ _ cont ih => exact fun v => ih v (h v)
+  | require_read_access sp cont ih => exact ⟨fun _ _ _ => trivial, ih () h⟩
+  | require_write_access sp cont ih => exact ⟨fun _ _ _ => trivial, ih () h⟩
+  | require_exec_access p cont ih => exact ih () h
+  | _ => exact h.elim
+
 /-- `AllAcc` for larger sets. -/
 theorem _root_.Kraken.Effects.AllAcc.mono {Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q)
     (hWr : ∀ q, Wr q → Wr' q) {e : Effects} (h : e.AllAcc Rd Wr post) : e.AllAcc Rd' Wr' post := by

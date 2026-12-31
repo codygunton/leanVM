@@ -135,7 +135,11 @@ def p05 : Row where
   stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
   premises := proveCallPremises
 
-/-- **P.09/P.10** (form B), `BuildEach`. -/
+/-- **P.09/P.10** (form B), `BuildEach`.
+
+**Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
+1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
 def p0910 : Row where
   id := "P.09/P.10:BuildEach"
   thm := "ProverAsm.Wave0.Build.BuildEach (prove_build_each)"
