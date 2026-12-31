@@ -43,8 +43,8 @@ Not trusted, not used (`Run.lean`). The machine of a thread (`arch`):
 - **An allocation** (`malloc`, `calloc`, `realloc`, `posix_memalign`) takes its region from the library only when
   no other thread's buffer still holds a plain (not streaming) entry on a byte the library keeps or on the block it
   returns (`gives`, `Gives`): C11 7.22.3p2, a deallocation synchronizes with the allocation that returns the same
-  memory, with glibc trusted to meet it. Streaming entries are not held back: a pending one may land on the new
-  owner's block, and a proof excludes it by the code's `sfence`.
+  memory, with the allocator that the program is linked with trusted to meet it. Streaming entries are not held
+  back: a pending one may land on the new owner's block, and a proof excludes it by the code's `sfence`.
 - A futex wait is `syscall` with RDI `202`, RDX `FUTEX_WAIT_PRIVATE` (128) or `FUTEX_WAIT_BITSET_PRIVATE` (137) and
   no time limit (R8 `0`); a wake is RDX `FUTEX_WAKE_PRIVATE` (129) of at least one. Shared (non-private) futex
   operations are not modeled: Linux keys them apart from private ones, and the pinned code uses none.
