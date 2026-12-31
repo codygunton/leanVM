@@ -83,9 +83,9 @@ theorem mem_codeLabels : ∀ (ds : Program) (ns : List Nat) (a j : Nat) (l : Lab
       simp only [codeLabels, List.zipWith_cons_cons, List.take_succ_cons, List.sum_cons, ← Nat.add_assoc] at ih ⊢
       exact ih
 
-/-- **The stop entries `ls` that the layout has are alone at their addresses in the host.** -/
-theorem labelsAlone_of_stopsApart (hX : lay.structuralOkExt spec X = true) (hown : ∀ s ∈ lay.rawSectionsExt spec X, ownOk s = true)
-    (h : stopsApart spec lay X = true) {ls : List Label} (hls : ∀ l ∈ ls, l ∈ stopEntries ∧ (layoutAddr spec lay X l).isSome) :
+/-- **The labels `ls` of `L` that the layout has are alone at their addresses in the host**, if `apartOf L imp` holds. -/
+theorem labelsAlone_of_apart {L imp : List Label} (hX : lay.structuralOkExt spec X = true) (hown : ∀ s ∈ lay.rawSectionsExt spec X, ownOk s = true)
+    (h : apartOf L imp spec lay X = true) {ls : List Label} (hls : ∀ l ∈ ls, l ∈ L ∧ (layoutAddr spec lay X l).isSome) :
     letI : Host := mkX64HostExt spec lay X hX
     LabelsAlone ls := by
   let host : _root_.Host := mkX64HostExt spec lay X hX
@@ -127,6 +127,26 @@ theorem labelsAlone_of_stopsApart (hX : lay.structuralOkExt spec X = true) (hown
     have := List.isInfixAt_iff_getElem?.mp hP.1
     obtain ⟨hjl, hjg⟩ := List.getElem?_eq_some_iff.mp hj
     rw [this j hjl, hjg]
+
+/-- **The stop entries `ls` that the layout has are alone at their addresses in the host.** -/
+theorem labelsAlone_of_stopsApart (hX : lay.structuralOkExt spec X = true) (hown : ∀ s ∈ lay.rawSectionsExt spec X, ownOk s = true)
+    (h : stopsApart spec lay X = true) {ls : List Label} (hls : ∀ l ∈ ls, l ∈ stopEntries ∧ (layoutAddr spec lay X l).isSome) :
+    letI : Host := mkX64HostExt spec lay X hX
+    LabelsAlone ls :=
+  labelsAlone_of_apart hX hown h hls
+
+/-- **`LabelsAlone poolEnds`**: the three functions of std at which `POOL`'s setup can end are each alone at their address, with an address. -/
+theorem labelsAlone_poolEnds (hX : lay.structuralOkExt spec X = true) (hown : ∀ s ∈ lay.rawSectionsExt spec X, ownOk s = true)
+    (h : endsApart spec lay X = true) :
+    letI : Host := mkX64HostExt spec lay X hX
+    LabelsAlone poolEnds := by
+  refine labelsAlone_of_apart hX hown h fun l hl ↦ ⟨hl, ?_⟩
+  have h1 := List.all_eq_true.mp h l hl
+  cases ha : layoutAddr spec lay X l with
+  | some _ => rfl
+  | none =>
+    rw [ha] at h1
+    exact absurd h1 (by simp)
 
 
 /-- The labels that begin a section are labels of it. -/
