@@ -1,0 +1,131 @@
+import ProverAsm.Commit.X64.Ood.Entry.Producer
+import ProverAsm.Commit.X64.Ood.Placed
+import ProverAsm.Heavy
+
+/-!
+# C1.07: the statements of `ood_entry`, `ood_spec_libc` and `entry_ood`, written out
+
+Each `def` has the landed statement with its arguments in the text. It is that statement by definition (`…_eq`), so the landed theorem
+proves it (`…_holds`).
+-/
+
+namespace Deployment.C1.Target
+
+section
+
+open ProverAsm ProverAsm.Commit ProverAsm.Commit.X64 ProverAsm.Commit.X64.Ood ProverAsm.Commit.X64.Ood.Entry
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Commit.X64.Ood
+open ProverAsm.Statement.TranscriptTier (VecHdr AddRootSpec AddRootPost AddRootPre addRootStack rootObserved duplexStack DuplexSpec)
+open ProverAsm.Transcript.X64Tier.SampleVec (frameSize)
+open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+
+/-- **C1.07, the entry: 3673 to 3677.** The text was not fixed in advance: it repeats the landed statement.
+
+The row says: "Derives OodPre from the commitment return and the assumed AddRootSpec. The code and inputs are premises."
+
+The statement covers this. The run can also end at a stop entry (`AtStop`). -/
+def ood_entry : Prop :=
+  ∀ [Host] {rt : Runtime} {S Sx : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {sponge : Sponge}
+    {proof : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m1 : MachineData} {k : Nat}, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
+    AddRootSpec rt Sx → addRootStack Sx + 8 ≤ S → CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 →
+    OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0 → CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1 → m1.df = false →
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
+      AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩
+
+theorem ood_entry_eq : Deployment.C1.Target.ood_entry = type_of% @ProverAsm.Commit.X64.Ood.Entry.ood_entry := rfl
+
+theorem ood_entry_holds : Deployment.C1.Target.ood_entry := @ProverAsm.Commit.X64.Ood.Entry.ood_entry
+
+end
+
+section
+
+open ProverAsm ProverAsm.Commit ProverAsm.Commit.X64 ProverAsm.Commit.X64.Ood
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
+open ProverAsm.Statement.TranscriptTier (duplexStack)
+open ProverAsm.Transcript.X64Tier.SampleVec (frameSize)
+open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack closed_budget mleEvalPar_alloc_libc)
+
+/-- **C1.07, the sampling: 3677 to 3748.** The text was not fixed in advance: it repeats the landed statement.
+
+The row says: "From OodPre, the loaded instructions sample the point, derive the MLE arguments and append the result, or reach a stop entry."
+
+The statement covers this. -/
+def ood_spec_libc : Prop :=
+  ∀ [Host] {k kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}, Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k →
+    Placed ProverX64V3Clmul.Transcript.ProverStateSampleVec.code kv → Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kx →
+    Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kg → Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kh →
+    Placed ProverX64V3Clmul.Field.MultilinearMleEvalPar.code km → Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt →
+    Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kr → Placed ProverX64V3Clmul.Field.MultilinearMleEval.code ke →
+    Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp → Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl →
+    Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf → Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd →
+    Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj → ∀ {rt : Runtime} {S0 S Sr : Nat} {tb cell : BitVec 64} {off : Nat}, rt.budget ≤ S0 →
+    MallocSpec rt S0 → ReallocSpec rt S0 → PosixMemalignSpec rt S0 → FreeSpec rt S0 → TlsGetAddrSpec rt S0 tb → PltJmp "__tls_get_addr" →
+    DrainSpec rt (claimStack S0) cell off → closedStack S0 ≤ Sr → duplexStack + frameSize ≤ Sr → Sr + 8 ≤ S →
+    OodSpec rt S cell tb off (Host.addrOf (k + 3677)) (Host.addrOf (k + 3748)) proveOodLoc
+
+theorem ood_spec_libc_eq : Deployment.C1.Target.ood_spec_libc = type_of% @ProverAsm.Commit.X64.Ood.ood_spec_libc := rfl
+
+theorem ood_spec_libc_holds : Deployment.C1.Target.ood_spec_libc := @ProverAsm.Commit.X64.Ood.ood_spec_libc
+
+end
+
+section
+
+open ProverAsm ProverAsm.Commit ProverAsm.Commit.X64 ProverAsm.Commit.X64.Ood ProverAsm.Commit.X64.Ood.Entry
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
+open ProverAsm.Commit.X64.Ood
+open ProverAsm.Statement.TranscriptTier (VecHdr AddRootSpec AddRootPost AddRootPre addRootStack rootObserved duplexStack DuplexSpec)
+open ProverAsm.Transcript.X64Tier.SampleVec (frameSize)
+open ProverX64V3Clmul.Mle.EvalPar (claimStack closedStack)
+open LeanVM.Protocol (Digest256)
+open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
+
+/-- **C1.07: 3673 to 3748.** The text was not fixed in advance: it repeats the landed statement.
+
+The row says: "Joins the root and sampling code to the MLE call from the assumed commitment boundary. The same committed table and the sampled point
+reach the evaluator. This does not establish the boundary in a real run."
+
+The statement covers this. The run can also end at a stop entry (`AtStop`). The contract C1.07 asks more, which is not here: the state after the
+commitment in a real run, and a return that is not a stop. -/
+def entry_ood : Prop :=
+  ∀ [Host] {rt : Runtime} {S Sx : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches} {msg : List K} {sponge : Sponge}
+    {proof : List UInt8} {pv : VecHdr} {p : BitVec 64} {m0 m1 : MachineData} {k : Nat} {kv kx kg kh km kt kr ke kp kl kf kd kj : Nat},
+    Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k → Placed ProverX64V3Clmul.Transcript.ProverStateSampleVec.code kv →
+    Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kx → Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kg →
+    Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kh → Placed ProverX64V3Clmul.Field.MultilinearMleEvalPar.code km →
+    Placed ProverX64V3Clmul.Pool.Closure0Closure1.code kt → Placed ProverX64V3Clmul.Field.MleEvalParClosure0.code kr →
+    Placed ProverX64V3Clmul.Field.MultilinearMleEval.code ke → Placed ProverX64V3Clmul.Field.MultilinearPackedEq.code kp →
+    Placed ProverX64V3Clmul.Field.MultilinearFoldLadder.code kl → Placed ProverX64V3Clmul.Field.MultilinearFillEqTable.code kf →
+    Placed ProverX64V3Clmul.Field.MultilinearFillEqDoubling.code kd → Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kj → ∀ {S0 Sr : Nat}
+    {tb : BitVec 64} {off : Nat}, rt.budget ≤ S0 → MallocSpec rt S0 → ReallocSpec rt S0 → PosixMemalignSpec rt S0 → FreeSpec rt S0 →
+    TlsGetAddrSpec rt S0 tb → PltJmp "__tls_get_addr" → DrainSpec rt (claimStack S0) cell off → closedStack S0 ≤ Sr → duplexStack + frameSize ≤ Sr →
+    Sr + 8 ≤ S → sc.tbs 0 = tb → sc.off = off → AddRootSpec rt Sx → addRootStack Sx + 8 ≤ S →
+    CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0 → OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0 →
+    CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1 → m1.df = false →
+    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
+      OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
+        (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m ∧
+      OodPost rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
+        (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m s.data) ∨
+      AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩
+
+theorem entry_ood_eq : Deployment.C1.Target.entry_ood = type_of% @ProverAsm.Commit.X64.Ood.Entry.entry_ood := rfl
+
+theorem entry_ood_holds : Deployment.C1.Target.entry_ood := @ProverAsm.Commit.X64.Ood.Entry.entry_ood
+
+end
+
+#guard_axioms ood_entry_eq
+#guard_axioms ood_entry_holds
+#guard_axioms ood_spec_libc_eq
+#guard_axioms ood_spec_libc_holds
+#guard_axioms entry_ood_eq
+#guard_axioms entry_ood_holds
+
+end Deployment.C1.Target
