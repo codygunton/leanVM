@@ -11,10 +11,10 @@ public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteOnce
 for every state of its precondition. The record checks that precondition at the function's entries that the run makes, so one
 stop: the entry, the first arrival (more arrivals: `nth`). Each conjunct of the precondition is one premise. No ghost but `k`.
 
-**A call site's row** (C12.17:log10, `log10GotReturn S k m`): the state `m` is the caller's at its call through the GOT slot of
+**A call site's row** (C12.17:log10, `log10GotReturn rt S k m`): the state `m` is the caller's at its call through the GOT slot of
 `log10`; the inner state `a` is the callee's entry, one step later. Two stops of one thread: `site`, the call instruction's
 directive in its caller, and `callee`, `log10`'s entry, the first arrival after `site`. The premise `Host.prog[k]? = call …` is a
-fact of the host at `site`'s directive. `S`: the scratch stack, chosen; the contract `Log10Spec S` is not decided.
+fact of the host at `site`'s directive. `S`: the scratch stack, chosen; the contract `Log10Spec rt S` is not decided.
 
 The other plain rows follow one of the two.
 -/
@@ -41,8 +41,11 @@ def c205 : Row where
 
 /-- **C12.17:log10**, at its one call site, in `execute_once` (`gotRowAt`). -/
 def c1217log10 : Row :=
-  gotRowAt "C12.17:log10" "Deployment.C12.Target.log10GotReturn" "log10" "Log10Spec S" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code none [
-    model "StackOk a S (at callee): S the scratch stack" "S is chosen; checked as stackB at callee once S is fixed"]
+  gotRowAt "C12.17:log10" "Deployment.C12.Target.log10GotReturn" "log10" "Log10Spec rt S" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code none [
+    model "StackOk a S (at callee): S the scratch stack" "S is chosen; checked as stackB at callee once S is fixed",
+    ⟨"0 < XMM0's low 64 bits < 2^63 (at callee)", ["callee"], fun c ↦ c.at "callee" fun s ↦
+      (verdictOf (decide (0 < s.thread.zmm.getD 0 0 % 2 ^ 64 ∧ s.thread.zmm.getD 0 0 % 2 ^ 64 < 2 ^ 63)) "the argument is zero or its sign bit is set", "")⟩,
+    needs "rt.DataOk (scratchRet a S) a.dmem (at callee)" "the fixed bytes of libm, which the model names only through the runtime"]
 
 end
 
