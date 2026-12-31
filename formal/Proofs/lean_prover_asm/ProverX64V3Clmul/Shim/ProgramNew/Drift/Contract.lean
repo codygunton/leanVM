@@ -97,7 +97,7 @@ pivot (R9) none or 32 bytes of data memory; the slice, the scratch and the ances
 stack, none of the runtime's (`Regions`); the slice ending below `2^64`; the direction flag clear. -/
 def QsPre (rt : Runtime) (S : Nat) (σ : RtState) (L : Nat) (xs : List Ent) (m : MachineData) : Prop :=
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat; let a := reg m .r9
-  RtPre rt S σ m ∧ m.df = false ∧ ElemsAt EntAt 32 m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
+  RtPre rt S σ m ∧ CallRule m ∧ ElemsAt EntAt 32 m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
     xs.length ≤ 2 ^ 14 ∧ Mapped m.dmem scr (32 * k) ∧ xs.length ≤ k ∧ (reg m .r8).toNat % 2 ^ 32 ≤ L ∧
     (a = 0 ∧ Regions σ m S [(v, 32 * xs.length), (scr, 32 * k)] ∨
       a ≠ 0 ∧ Mapped m.dmem a 32 ∧ Regions σ m S [(v, 32 * xs.length), (scr, 32 * k), (a, 32)]) ∧

@@ -67,7 +67,7 @@ partial def collectCallFacts (p ty : Expr) (fuel : Nat) : StateRefT CallFacts Me
           if ← isDefEq (← mkEq (← mkAppM ``HMod.hMod #[n, mkNatLit 16]) (mkNatLit 0)) ty then
             let n ← instantiateMVars n
             modify fun s ↦ { s with mods := s.mods.push (n, p) }
-    else if α.isAppOf ``BitVec then
+    else if α.isAppOf ``BitVec && (l.find? fun e ↦ e.isConstOf ``rspOf || e.isConstOf ``Reg64.rsp).isSome then
       modify fun s ↦ { s with rsp := s.rsp.push (l, r, p) }
   | none =>
     if fuel = 0 then return
@@ -91,6 +91,9 @@ private def decideMod (mods : Array (Expr × Expr)) (n d : Expr) : MetaM Expr :=
   for (x, p) in mods do
     if ← isDefEq x n then return ← mkAppM ``Eq.trans #[p, ← decideMod' (mkNatLit 0) d]
   decideMod' n d
+
+/-- Definitional equality that says no where Lean runs out of steps. -/
+private def same (a b : Expr) : MetaM Bool := tryCatchRuntimeEx (isDefEq a b) fun _ ↦ return false
 
 private def nat? : MetaM Expr := mkFreshExprMVar (mkConst ``Nat)
 
@@ -118,7 +121,7 @@ elab "call_rule " e:term : tactic => withMainContext do
       mkAppM ``CallRule.of #[ha, hd]) then return
   let r ← mkAppM ``rspOf #[m]
   for (l, t, p) in s.rsp do
-    unless ← isDefEq l r do continue
+    unless ← same l r do continue
     for (m0, ha) in s.align do
       let r0 ← mkAppM ``rspOf #[m0]
       let ofNat (n : Expr) : Expr := mkApp2 (mkConst ``BitVec.ofNat) (mkNatLit 64) n
@@ -135,7 +138,7 @@ elab "call_rule " e:term : tactic => withMainContext do
       if ← try? (do
         unless ← isDefEq t r0 do throwError ""
         mkAppOptM ``CallRule.of_same #[m, m0, ha, p, hd]) then return
-  let eqs ← s.rsp.filterMapM fun (l, t, _) ↦ do if ← isDefEq l r then return some t else return none
+  let eqs ← s.rsp.filterMapM fun (l, t, _) ↦ do if ← same l r then return some t else return none
   throwError "call_rule: no way from the facts found\nalignment at: {s.align.map (·.1)}\nRSP at the call: {eqs}"
 
 end

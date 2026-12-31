@@ -1,6 +1,8 @@
 module
 
 public import ProverAsm.Runtime.LibcWitness.TwoOnce
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # Two claims with interleaved allocations and one `Once`
@@ -239,7 +241,7 @@ theorem pair_safe : Safe D Post GInv gfp where
             ∃ x', GInv x' C' ∧ ∀ v, v ≠ w → (∀ q, (gfp x C v).rd q → (gfp x' C' v).rd q) ∧ ∀ q, (gfp x C v).wr q → (gfp x' C' v).wr q := by
       rintro _ t _ m1 rfl h2 h3 h4 h5 rfl h6
       have h64 : (reg m1 .rdi).toNat = 64 := by rw [h3]; rfl
-      refine .inr (.inr (.inr (.inl ⟨64, C.gh.rt, ⟨Nat.le_refl _, rfl⟩, rfl, h2, by rw [h64]; decide, h4,
+      refine .inr (.inr (.inr (.inl ⟨64, C.gh.rt, ⟨Nat.le_refl _, rfl⟩, rfl, h2, by rw [h64]; decide, (by call_rule h4),
         fun q hq ↦ ⟨rd q (scr_ret (h5 q hq)), wr q (h5 q hq)⟩, fun st' ⟨e1, e2, ⟨σ', hA⟩, e4⟩ ↦ ?_⟩)))
       dsimp only at hA
       rw [h64] at hA

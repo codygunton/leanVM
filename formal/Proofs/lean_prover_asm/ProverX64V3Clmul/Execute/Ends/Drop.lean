@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Execute.Ends.Basic
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # A walk's exits: freeing from its frame (x86-64)
@@ -419,7 +421,7 @@ theorem Dropping.free_leaf (hfree : FreeSpec rt Sc) (B : Base rt Sc F R σ bl me
     rw [scratchRet_iff (by rw [hrsp1, hR8]; omega) (by rw [hrsp1, hR8]; omega), hrsp1, hR8] at hq
     rw [scratchRet_iff (by rw [B.rsp]; omega) (by rw [B.rsp]; omega), B.rsp]
     omega
-  refine free_call_off (n := b.2) hfree hpcf hpre2 (hm.df.trans D.df) (by rw [hrdi1]; exact hlive)
+  refine free_call_off (n := b.2) hfree hpcf hpre2 (by call_rule hm.df.trans D.df) (by rw [hrdi1]; exact hlive)
     (fun i hi hs ↦ B.block_off hbl (by rw [hrdi1]; exact inRange_off0 hi) (hin8 _ hs))
     fun st' σ'' hpc' hrsp' hsv hdf' hf hl' hhk ↦
       cont st' σ'' (hpc'.trans hpc.2) ⟨?_, hdf', ?_, ?_, D.xw⟩ hsv

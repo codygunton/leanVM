@@ -4,6 +4,8 @@ import ProverX64V3Clmul.Runtime.DfRun
 public import ProverX64V3Clmul.KeccakGkr.Blocks
 public import NativeRustcX64.KeccakF.Bytes
 public import ProverX64V3Clmul.Calib.Run
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # The drop of a vector of slots, for any slot (x86-64)
@@ -93,6 +95,8 @@ structure Lay.Ok (L : Lay) : Prop where
   bufAt : ∀ o ∈ L.bufAt, 8 ≤ o ∧ o + 8 ≤ L.P + 8
   cap : L.capOff + 8 ≤ L.H
   pos : 0 < L.W
+  /-- RSP is aligned at the calls of `free`. -/
+  al : (L.P + 8) % 16 = 0
 
 /-- The blocks the first `i` slots' drops free. -/
 def upTo (bl : Nat → List Blk) (i : Nat) : List Blk := (List.range i).flatMap bl
@@ -110,7 +114,7 @@ block apart from the stack. -/
 structure Pre [Kraken.Labels] (L : Lay) (rt : Runtime) (S : Nat) (σ : RtState) (cap0 buf q : BitVec 64)
     (len nOut : Nat) (bl : Nat → List Blk) (m : MachineData) : Prop where
   pre : RtPre rt (S + L.P + 8) σ m
-  df : m.df = false
+  df : CallRule m
   hm : Mapped m.dmem (reg m .rdi) L.H
   hnw : NoWrap (reg m .rdi) L.H
   hap : Apart (reg m .rdi) L.H (rspOf m - BitVec.ofNat 64 (S + L.P + 8)) (S + L.P + 16)
@@ -680,7 +684,11 @@ theorem Body.call (hL : L.Ok) (hfree : FreeSpec rt S)
     rw [B.rsp, toNat_sub_of_le (S := 8) (by rw [toNat_sub_of_le (by omega)]; omega), toNat_sub_of_le (by omega)]
     omega
   refine block_call_free (n := b.2) hfree hk hx hwf hret hm hd hrsp ?_ ?_ hkeep hrdi hdv hpc hpre
-    B.df (by rw [hlv]; exact hl)
+    B.df (by
+      have h1 := V.df.align
+      have h2 := hL.al
+      have e : (rspOf st.data).toNat = (rspOf m0).toNat - L.P := by rw [B.rsp, toNat_sub_of_le (by omega)]
+      omega) (by rw [hlv]; exact hl)
     (fun i hi h ↦ V.live_off (V.live b (hp.subset (List.mem_append_right _ List.mem_cons_self))) (inRange_lt hi)
       (V.scratchRet_mp P.rsp (by rwa [scratchRet_congr (B.rsp.trans P.rsp.symm)] at h)))
     fun st3 σ'' hpc3 hrsp3 hsv3 hdf3 hf3 hl3 ↦ cont st3
@@ -992,7 +1000,7 @@ theorem tail_spec (hL : L.Ok) (hfree : FreeSpec rt S)
       · rw [h0, upTo_zero]; exact List.not_mem_nil
       · exact (V.out h0).2.2.2
     simp only [PcOk] at hpc2
-    refine free_call_off (n := nOut) hfree hpc2 hpre (hdf2.trans (hdf1.trans B.df))
+    refine free_call_off (n := nOut) hfree hpc2 hpre (by call_rule hdf2.trans (hdf1.trans B.df))
       (by rw [erdi, hl0]; exact mem_eraseAll (V.outLive hc) hOd)
       (fun i hi h ↦ V.live_off (V.outLive hc) (a := buf + BitVec.ofNat 64 i) (inRange_lt hi) (by
         rw [erdi, scratchRet_iff (by rw [ersp]; omega) (by rw [ersp]; omega), ersp] at h
@@ -1137,7 +1145,7 @@ theorem entry_spec (hL : L.Ok) (V : Pre L rt S σ cap0 buf q len nOut bl m0)
     rw [hlT] at hpc1
     have P := pushed hm1' rfl hrsp0
     have T1 : Tail L rt S σ buf m0 st1.data [] st1 :=
-      ⟨P.rsp, by rw [hm1'.regs _ _ hhdr0]; exact BitVec.add_zero _, tregs hm1' htr0, hdf1.trans V.df, σ,
+      ⟨P.rsp, by rw [hm1'.regs _ _ hhdr0]; exact BitVec.add_zero _, tregs hm1' htr0, hdf1.trans V.df.df, σ,
         Frame.refl P.pre, rfl⟩
     exact tail st1.data st1 P (by rw [hz, upTo_zero]; exact T1) hpc1
   · simp only [hz, decide_false, Bool.false_eq_true, ↓reduceIte] at hpc1
@@ -1153,7 +1161,7 @@ theorem entry_spec (hL : L.Ok) (V : Pre L rt S σ cap0 buf q len nOut bl m0)
       { rsp := P.rsp
         hdr := by rw [hm2.regs _ _ hhdr1]; exact BitVec.add_zero _
         regs := tregs hm2 htr1
-        df := hdf2.trans (hdf1.trans V.df)
+        df := hdf2.trans (hdf1.trans V.df.df)
         frame := ⟨σ, Frame.refl P.pre, rfl⟩
         cnt := by rw [hm2.regs _ _ hcnt1, hec, Nat.sub_zero]
         cur := by rw [hm2.regs _ _ hcur1, heu, sb, Nat.mul_zero, BitVec.add_zero]

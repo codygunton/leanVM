@@ -255,7 +255,7 @@ theorem next_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! nextLa
     fun hE hm hc ↦ leaf_word hm (hE.at_ (r := 2) rfl) (o := 58) (by decide) hc (by rw [hE.mem]; exact h.comps.root)
   have hpc : (⟨m0, Kraken.label! nextLabel⟩ : MachineState).pc = Host.addrOf (k + 0) := hk
   rcases h.front with rfl | rfl
-  · refine In.walk (kp := kp) hp F (st := ⟨m0, _⟩) (.start F h.df) (Os m0) [] h1 h2 h3 wE1 0 lims (by decide +kernel)
+  · refine In.walk (kp := kp) hp F (st := ⟨m0, _⟩) (.start F h.df.df) (Os m0) [] h1 h2 h3 wE1 0 lims (by decide +kernel)
       ⟨rfl, rfl, rfl, trivial⟩ rfl
       hpc rr (fun _ _ ↦ trivial) kk (fun E hE q hq ↦ lims_ok h hE hq) fun lf hlf E st' hE hh hI _ ↦ ?_
     obtain ⟨hm, hc, hpc'⟩ := hh
@@ -264,7 +264,7 @@ theorem next_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! nextLa
     · exact head hp h hpc' (entry_leaf h hE hm hI (by decide +kernel) (by decide +kernel)) (hm.regs .r8 (.lit 2) rfl)
         (hm.regs .r10 _ rfl) (root hE hm (by decide +kernel))
     · exact absurd (hc.1.symm.trans tests) (by decide)
-  · refine In.walk (kp := kp) hp F (st := ⟨m0, _⟩) (.start F h.df) (Os m0) [] h1 h2 h3 wE2 0 lims (by decide +kernel)
+  · refine In.walk (kp := kp) hp F (st := ⟨m0, _⟩) (.start F h.df.df) (Os m0) [] h1 h2 h3 wE2 0 lims (by decide +kernel)
       ⟨rfl, rfl, rfl, trivial⟩ rfl
       hpc rr (fun _ _ ↦ trivial) kk (fun E hE q hq ↦ lims_ok h hE hq) fun lf hlf E st' hE hh hI _ ↦ ?_
     obtain ⟨hm, hc, hpc'⟩ := hh

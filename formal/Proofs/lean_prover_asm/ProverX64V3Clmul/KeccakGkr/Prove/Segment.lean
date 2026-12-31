@@ -5,7 +5,9 @@ public import ProverX64V3Clmul.KeccakGkr.Prove.Callees
 public import ProverX64V3Clmul.KeccakGkr.Prove.Run
 public import ProverX64V3Clmul.Runtime.Common
 public import NativeProver.Transcript.Bytes
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Witness::prove`'s segment: `sample_vec` (x86-64)
@@ -80,7 +82,7 @@ theorem seg_pre {m : MachineData} (hk : Kept c.m0.dmem m.dmem)
     rw [hr, BitVec.sub_sub, ← BitVec.ofNat_add, Nat.add_comm]
   have hb488 : (c.base + BitVec.ofNat 64 488).toNat = c.base.toNat + 488 :=
     toNat_add_ofNat _ _ (by omega)
-  refine ⟨ProverX64V3Clmul.Runtime.RtPre.of_push (j := 2000) he.rt hr hk hs, hdf, ?_, ?_, hdx,
+  refine ⟨ProverX64V3Clmul.Runtime.RtPre.of_push (j := 2000) he.rt hr hk hs, (by call_rule hdf), ?_, ?_, hdx,
     ?_, ?_⟩
   · rw [hsi]
     exact psAt_keep he.ps hs (fun p hp ↦

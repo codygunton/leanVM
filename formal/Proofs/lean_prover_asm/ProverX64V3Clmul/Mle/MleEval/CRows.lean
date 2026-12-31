@@ -3,6 +3,8 @@ module
 import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.MleEval.CCall
 public import ProverX64V3Clmul.Mle.MleEval.RowLoop
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `mle_eval` with three or more coordinates: the rows (x86-64)
@@ -253,7 +255,7 @@ theorem rows_c (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : evalStack Sc
     rw [← BitVec.ofNat_mul, ← BitVec.ofNat_mul, ← BitVec.ofNat_add, BitVec.toNat_ofNat,
       Nat.mod_eq_of_lt (by omega)]
     omega
-  refine call_leaf hpc2 (hmal σc) ⟨hrtc, by rw [hrdic]; omega, hm2.df.trans H.df⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
+  refine call_leaf hpc2 (hmal σc) ⟨hrtc, by rw [hrdic]; omega, (by call_rule hm2.df.trans H.df)⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
   obtain ⟨⟨σm, hal3⟩, hdf3⟩ := hpost3
   rw [hrdic] at hal3
   set m3 := st3.data with hm3def

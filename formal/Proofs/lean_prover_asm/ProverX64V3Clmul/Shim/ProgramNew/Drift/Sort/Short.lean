@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Sort.Create
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Kit.Window
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `drift::sort`: a short run
@@ -189,7 +191,7 @@ theorem sh_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
     have hPc : QsPre rt Sq σ L (R.take m) st1.data := by
       have hZv := (Kit.elems_split (Kit.elems_split hv1).1).2
       rw [off] at hZv
-      refine ⟨Kit.callee_rtPre hb hSq hrsp hk01 hkeep1 hinv1, (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf,
+      refine ⟨Kit.callee_rtPre hb hSq hrsp hk01 hkeep1 hinv1, (by call_rule (ProverAsm.Bus.X64.Coarsen.df_leaf hm).trans hdf),
         by rw [hrdi]; exact hZv, by rw [hrsi, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by rw [hZ]; omega)],
         by rw [hZ]; omega, by rw [hrdx, hrcx]; exact fun i hi => hk01 _ (hms i hi),
         by rw [hrcx, hZ]; omega, ?_, .inl ⟨hm.regs .r9 _ r7, ?_⟩, by rw [hrdi]; rw [toNat_add_ofNat _ _ (by omega)]; rw [hZ]; omega⟩

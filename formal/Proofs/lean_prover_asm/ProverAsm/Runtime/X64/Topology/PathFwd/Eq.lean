@@ -167,17 +167,17 @@ theorem eq_spec (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! eqLabel 
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hlf
   rcases hlf with rfl | rfl | rfl | rfl | rfl
   · -- other kinds
-    obtain ⟨a, b, c⟩ := early F h.df hE hm hI (by decide +kernel) hpc
+    obtain ⟨a, b, c⟩ := early F h.df.df hE hm hI (by decide +kernel) hpc
     exact .done _ ⟨a, b, c, .inl (al0 hm rfl)⟩
   · -- prefixes: no
     have h1 := of_decide_eq_true ((zero64 k1).symm.trans hc.1)
     omega
   · -- one kind, no name
-    obtain ⟨a, b, c⟩ := early F h.df hE hm hI (by decide +kernel) hpc
+    obtain ⟨a, b, c⟩ := early F h.df.df hE hm hI (by decide +kernel) hpc
     have h1 := of_decide_eq_false (name.symm.trans (nott hc.1))
     exact .done _ ⟨a, b, c, .inr ⟨tags (notf hc.2.2.1), fun h9 ↦ absurd (h9 ▸ rfl) h1⟩⟩
   · -- names of other lengths
-    obtain ⟨a, b, c⟩ := early F h.df hE hm hI (by decide +kernel) hpc
+    obtain ⟨a, b, c⟩ := early F h.df.df hE hm hI (by decide +kernel) hpc
     exact .done _ ⟨a, b, c, .inl (al0 hm rfl)⟩
   · -- names of one length: `bcmp`
     have ht := tags (notf hc.2.2.2.1)

@@ -3,8 +3,10 @@ module
 public import ProverAsm.Runtime.X64.Fmt.Grow
 import ProverAsm.Runtime.Word
 public import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveAlloc
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Bridge.ProverX64V3Clmul.Code.Runtime.ReserveAlloc
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `do_reserve_and_handle` of `alloc`, by its cuts
@@ -262,7 +264,7 @@ theorem entry_step {tr : Steps} [TakesV tr]
       rw [hdi, BitVec.add_assoc, ← BitVec.ofNat_add]
       exact hr1.rd_frame hw hS hd (by omega) (by omega)
     have hG : GrowPre rt Sf σ0 L b st1.data :=
-      { df := hr1.df
+      { df := (by call_rule hr1.df)
         rt := hW1.rt
         cap := hsi
         ptr := hdx

@@ -2,6 +2,8 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Calls
 public import ProverX64V3Clmul.KeccakGkr.Prove.WalksShape
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Witness::prove`'s point: its buffer (x86-64)
@@ -366,7 +368,7 @@ theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : Malloc
       rw [hdi]
       show (BitVec.ofNat 64 (24 * ptLen c)).toNat > 0
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-      omega, hP1.df⟩ rfl (σ := σ94) (res := [(.rax, 38)])
+      omega, (by call_rule hP1.df)⟩ rfl (σ := σ94) (res := [(.rax, 38)])
       (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := []) (Rc := RcOf c env) e94
       fun st2 hq ↦ ?_).mono fun _ h ↦ .inr ⟨_, h⟩
     obtain ⟨⟨σ2, hpost, hres⟩, hdf2⟩ := hq

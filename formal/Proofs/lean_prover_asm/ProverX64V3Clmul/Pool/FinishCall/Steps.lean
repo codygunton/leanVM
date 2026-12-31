@@ -6,6 +6,8 @@ public import ProverX64V3Clmul.Pool.FinishCall.TailWalks
 public import ProverX64V3Clmul.Pool.FinishCall.Frame
 public import Bridge.ProverAsm.Statement.RawVec
 public import Bridge.ProverAsm.Statement.Runtime.Libc
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `finish`'s Keccak steps appended in `segments::run` (x86-64)
@@ -783,7 +785,7 @@ theorem steps_reserve {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat �
   have hpre : ReservePreFor 200 8 true rt C.Sr σ hh st1.data := by
     rw [ReservePreFor]
     simp only [hrdi]
-    refine ⟨hm1.df.trans hdf, ⟨hstOk, rt.inv_frame σ _ _ hs.rt.1 fun q ho ↦ hso1 q fun hw ↦
+    refine ⟨(by call_rule hm1.df.trans hdf), ⟨hstOk, rt.inv_frame σ _ _ hs.rt.1 fun q ho ↦ hso1 q fun hw ↦
         hstkB q (hretStk q hw) (hs.own q ho), LiveApart.of_kept hs.rt.2.1 hk01,
       fun q hq ho ↦ hstkB q (hscr q hq).1 (hs.own q ho),
       GotSlots.of_sameOutside hs.rt.2.2 hso1 fun l hl i hi hq ↦ h.got l hl i hi (hretStk _ hq),

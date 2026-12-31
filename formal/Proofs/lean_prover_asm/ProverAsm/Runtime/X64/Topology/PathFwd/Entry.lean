@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.Topology.PathFwd.Comps
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The start of `_starts_with` and `_strip_prefix`
@@ -24,7 +25,7 @@ open ProverAsm.Runtime.Topo.PathBack hiding NextPre NextG
 /-- The entry's facts: two paths of the caller's and `bcmp`'s GOT slot. -/
 structure TwoPre [Kraken.Labels] (S : Nat) (m : MachineData) : Prop where
   stk : StackOk m S
-  df : m.df = false
+  df : CallRule m
   p : Off S m (reg m .rdi) (reg m .rsi).toNat
   q : Off S m (reg m .rdx) (reg m .rcx).toNat
   slot : Off S m (gotAddr "bcmp") 8

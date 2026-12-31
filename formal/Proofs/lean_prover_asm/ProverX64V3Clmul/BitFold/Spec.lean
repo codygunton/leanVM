@@ -70,7 +70,7 @@ theorem MalAt.run (he : Entry c) (hr : c.real) (ht : ∀ σ bl, c.tie σ bl) (hm
   obtain ⟨hpc, hsp, hn, hpos, hdf, hrt, hk⟩ := h
   simp only at hpc
   subst hpc
-  refine (hmal σ' m ⟨he.rtPre_call hr hrt hsp hk, by rw [hn]; exact hpos, (by call_rule hdf)⟩).mono fun st2 ⟨h1, h2, ⟨σ'', hal⟩, hdf2⟩ ↦ ?_
+  refine (hmal σ' m ⟨he.rtPre_call hr hrt hsp hk, by rw [hn]; exact hpos, he.rule hsp hdf⟩).mono fun st2 ⟨h1, h2, ⟨σ'', hal⟩, hdf2⟩ ↦ ?_
   rw [hn] at hal
   refine ⟨h1, h2, hdf2, .of hal.1, σ'', ?_⟩
   rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
@@ -89,14 +89,14 @@ theorem new_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hmal : MallocSpe
   have hI : InK (X64.Conf.fix rt) (fun q ↦ ∀ b, ¬ rt.Fixes q b) c :=
     ⟨fun q hq ↦ ⟨trivial, hfree hinv0 (hpre.1.2.2.2.1 q hq)⟩, fun q hq ↦ ⟨trivial, hfree hinv0 (by
         have := hpre.2.2.2.2.2.2.2.1.2.2 _ hq
-        unfold off at this
+        unfold ProverAsm.Statement.Commit.off at this
         rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this)⟩,
       fun _ _ ↦ trivial, fun _ _ _ _ ↦ trivial, fun _ h ↦ ⟨trivial, h⟩⟩
   -- After a call of `malloc` the fixed bytes are in place, and none of them is in the block handed out.
   have key : ∀ {σ' : RtState} {bl : List (BitVec 64 × Nat)} {n : Nat} {st st' : MachineState}, MalRet c σ' bl n st st' →
-      rt.DataOk (fun _ ↦ False) st'.data.dmem ∧ (reg st'.data .rax ≠ 0 → ∀ q, InRange (reg st'.data .rax) n q → ∀ b, ¬ rt.Fixes q b) := fun h ↦ by
+      rt.DataOk (fun _ ↦ False) st'.data.dmem ∧ (reg st'.data .rax ≠ 0 → ∀ q, InRange (reg st'.data .rax) n q → ∀ b, ¬ rt.Fixes q b) := fun {σ1 bl n st st2} h ↦ by
     obtain ⟨-, -, -, -, σ2, hc⟩ := h
-    have hi : RtAt rt σ2 _ := by rcases hc with ⟨_, h⟩ | ⟨_, h⟩ <;> exact h.at' trivial
+    have hi : RtAt rt σ2 st2.data.dmem := by rcases hc with ⟨_, h⟩ | ⟨_, h⟩ <;> exact h.at' trivial
     refine ⟨.of_inv hi.1 fun _ h ↦ h.elim, fun hne q hq ↦ ?_⟩
     rcases hc with ⟨h0, _⟩ | ⟨_, h⟩
     · exact absurd h0 hne

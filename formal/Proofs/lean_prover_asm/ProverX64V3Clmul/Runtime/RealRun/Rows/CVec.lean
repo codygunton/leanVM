@@ -77,7 +77,7 @@ theorem fgPreAl_of [Kraken.Labels] {R : Rec} {s : Stop} {rt : Runtime}
     (hba : blocksApartB s fgStack (s.reg .rdi) (fgOld s (s.reg .r9).toNat) = true)
     (hg : gotApartB (s.reg .rdi) 24 = true) :
     FgPreAl rt fgStack (s.reg .r9).toNat (s.σ R) s.data := by
-  exact ⟨(by call_rule df_of hdf), rtPre_of hrt hinv, ⟨of_decide_eq_true hlt, of_decide_eq_true hle⟩, rfl, of_decide_eq_true hle2,
+  exact ⟨(.of (by rw [Stop.rsp_data]; exact of_decide_eq_true hal) (df_of hdf)), rtPre_of hrt hinv, ⟨of_decide_eq_true hlt, of_decide_eq_true hle⟩, rfl, of_decide_eq_true hle2,
     blocksLive_of hbl, mappedAt_of hm, noWrap_of hnw, by rw [Stop.rsp_data]; exact apart_of hap, notOwned_of hno,
     blocksApart_of hba, gotApart_of hg⟩
 

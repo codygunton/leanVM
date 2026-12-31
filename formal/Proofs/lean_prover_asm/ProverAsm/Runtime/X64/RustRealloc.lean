@@ -801,7 +801,7 @@ theorem post2_step (hp : NativeRustcX64.Placed code k) (hrule : CallRule m0) (hf
   obtain ⟨hinv1', hla1', hgs1', hown1'⟩ := hrt1
   have hPc : (fun m ↦ FreePre rt Sp σ1 (reg m0 .rsi).toNat m ∧ CallRule m) st1.data := by
     refine ⟨⟨rtpre_callee hpre hS hrsp hst hinv1' hla1' (fun a ha => ?_) hgs1'.1, .inr ?_⟩,
-      (by call_rule hm.df.trans hdf.df)⟩
+      (by call_rule hm.df.trans hdf)⟩
     · rcases hown1' a ha with h | h | h
       · exact .inl h
       · exact .inr h
@@ -1002,7 +1002,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hrule : CallRule m0) (hmc
       case data =>
         refine .of_inv (hrule.sub hrsp (by decide) (hm.df.trans hdf)) (rt.inv_frame σ1 _ _ hinv1 fun q ho => hso1 q fun h => ?_) fun q hq ho => ?_
         · have he := inLim_ent hpre hold hS48 hreg (L := [(0, 0, 48)]) rfl h
-          exact not_isNone_of_isSome he.1 ((hown1 q ho).resolve_left fun h => he.2 (.inl h))
+          exact (by have h1 := (hown1 q ho).resolve_left fun h => he.2 (.inl h); have h2 := he.1; unfold Unm at h1; rw [Option.isNone_iff_eq_none.mp h1] at h2; cases h2)
         · rcases hq with hq | hq
           · rw [hrdi, hrdx] at hq
             obtain ⟨i, hi, rfl⟩ := byte_of_inRange (by unfold NoWrap at hqnw ⊢; omega) hq
@@ -1012,7 +1012,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hrule : CallRule m0) (hmc
             unfold scratchRet InRange at hq
             rw [BitVec.toNat_sub, hb, hr] at hq
             have hs := stack_ok hpre (a := q) (by omega) (by omega)
-            exact not_isNone_of_isSome hs.1 ((hown1 q ho).resolve_left hs.2)
+            exact (by have h1 := (hown1 q ho).resolve_left hs.2; have h2 := hs.1; unfold Unm at h1; rw [Option.isNone_iff_eq_none.mp h1] at h2; cases h2)
     -- what `memcpy` writes: the new block's first `c` bytes and its scratch stack
     have hRc : ∀ a, (InRange (g 23) c a ∨ scratch st1.data Sp a) → Out σ0 S m0 a ∨ Unm m0 a := by
       rintro a (ha | ha)

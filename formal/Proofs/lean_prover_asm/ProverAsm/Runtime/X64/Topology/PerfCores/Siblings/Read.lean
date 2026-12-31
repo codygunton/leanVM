@@ -5,9 +5,11 @@ public import ProverAsm.Runtime.X64.Topology.IoEnv
 public import ProverAsm.Runtime.X64.Topology.PerfCores.IoErr
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Siblings.Format
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Siblings.Insert
+public import ProverAsm.Runtime.X64.CallRule
 import all Kraken.X64.Semantics
 -- The walks' states, whose registers and writes the proofs read.
 import all ProverAsm.Runtime.X64.Topology.PerfCores.Siblings.Walks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # One CPU: the file of its siblings, and the key
@@ -519,7 +521,7 @@ theorem e2420_run (hp : NativeRustcX64.Placed code k) (hal : RustAllocSpec rt S'
     have a14 : reg st1.data .r14 = _ := (h1.hm.regs .r14 (.reg .r14) rfl).trans hk.r14
     have hcp := hs1.cr.callPre he hS
     refine Eventually.bind (Spec.apply (hal σ) h1.pc.1 ⟨hcp.1, by rw [adi, hn]; exact h0, by rw [asi]; exact ⟨0, rfl⟩,
-      hcp.2.1⟩) fun st2 ⟨g1, g2, ⟨σ', g3⟩, g4⟩ ↦ ?_
+      (by call_rule hcp.2.1)⟩) fun st2 ⟨g1, g2, ⟨σ', g3⟩, g4⟩ ↦ ?_
     have ef := Eff.of_allocated g3 g4
     rw [adi, hn] at ef
     have hs2 := hs1.call he hS ef g2 (.refl _) (fun _ h ↦ h.elim) (fun _ h ↦ h)
@@ -584,7 +586,10 @@ theorem e2420_run (hp : NativeRustcX64.Placed code k) (hal : RustAllocSpec rt S'
         unfold MemcpyPre
         simp only [bdi, bsi, bdx, hn]
         exact ⟨stackOk_down he.stk (hs3.cr.body.stack he.pre no_blk) hs3.cr.rsp0 (by omega), rd.1, rs'.1, rd.2, rs'.2, hap, hret⟩,
-        hcp3.1.1, hcp3.2.1⟩) fun st4 ⟨g5, g6, g7, g8⟩ ↦ ?_
+        hcp3.1.1, .of_rt (by call_rule hcp3.2.1) hcp3.1 fun q hq ↦ by
+          rw [bdi, bdx, hn] at hq
+          obtain ⟨o, ho, rfl⟩ := inRange_off hq
+          exact hs3.cr.body.at_.2.1.1 _ (hs3.cr.body.mem_live md) o ho⟩) fun st4 ⟨g5, g6, g7, g8⟩ ↦ ?_
       obtain ⟨g9, g10⟩ := memcpy_same g7
       rw [bdi, bdx, hn] at g10
       have hs4 := hs3.call he hS (eff_fill hs3.cr he hS md g9 g10 g8) g6 (.refl _)

@@ -6,8 +6,10 @@ public import ProverX64V3Clmul.Trace.Append.Seg
 public import ProverX64V3Clmul.Trace.Common
 public import Bridge.ProverAsm.Statement.RawVec
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Trace.Append.Seg
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Rows::append`'s tasks, in `RowSet::append` (x86-64)
@@ -1309,7 +1311,7 @@ theorem grow_pre {rt : Runtime} {S : Nat} {m0 : MachineData} {F : BitVec 64} {K 
     have := cap_pos h0
     show 0 < 32 * h.cap.toNat
     omega
-  refine ⟨hdf, ⟨⟨by rw [hrsp, hfb]; omega, by rw [hrsp, hfb]; omega, fun i hi ↦ ?_⟩, hl.rt.1, hl.rt.2.1,
+  refine ⟨(by call_rule hdf), ⟨⟨by rw [hrsp, hfb]; omega, by rw [hrsp, hfb]; omega, fun i hi ↦ ?_⟩, hl.rt.1, hl.rt.2.1,
     fun q hq ↦ (hl.lowOk q (hsl q hq)).2.1, hl.rt.2.2, fun l hl' i hi hin ↦ hy.got l hl' i hi ?_⟩,
     ⟨by rw [hrdi]; exact hcap, by rw [hrdi, show slot F 56 + 8#64 = slot F 64 by
       unfold slot; rw [show (8#64 : BitVec 64) = BitVec.ofNat 64 8 from rfl, add_ofNat_add_ofNat]]; exact hptr⟩,
