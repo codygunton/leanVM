@@ -92,6 +92,9 @@ def main (args : List String) : IO UInt32 := do
         else missing := missing.push name
   for t in tasks do
     mods := mods.push (← IO.ofExcept t.get)
+  if mods.isEmpty then
+    IO.eprintln "no compiled module"
+    return 2
   -- the machines, then each definition that speaks of one
   let machines := onMods mods fun m ↦ m.constants.filterMap fun c ↦ match c with
     | .defnInfo _ | .opaqueInfo _ | .axiomInfo _ => if isMachine c.type then some c.name else none
