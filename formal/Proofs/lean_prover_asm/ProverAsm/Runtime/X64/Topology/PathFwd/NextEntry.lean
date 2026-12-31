@@ -116,14 +116,14 @@ theorem start (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (
       (fun _ _ _ hw ↦ nomatch hw)
       ⟨fun _ _ hE hm _ hpc' hI ↦ go hE hm hI (by decide +kernel)
           ((congrArg BitVec.toNat (hE.keepR hm (q := .r9) rfl)).trans h9) hpc',
-        fun _ _ _ _ _ hpc' _ ↦ stop (by simp [topoStops]) hpc'.1,
+        fun _ _ hE _ hc _ _ ↦ absurd (of_decide_eq_true ((zero64 (vdx hE)).symm.trans hc.1)) h0,
         fun _ _ hE _ hc _ _ ↦ (no1 hE hc.2.2.1).elim,
         fun _ _ hE _ hc _ _ ↦ (no1 hE hc.2.1).elim,
         fun _ _ hE hm _ hpc' hI ↦ go hE hm hI (by decide +kernel)
           ((congrArg BitVec.toNat (hE.keepR hm (q := .r9) rfl)).trans h9) hpc',
         fun _ _ hE hm _ hpc' hI ↦ go hE hm hI (by decide +kernel)
           ((congrArg BitVec.toNat (hE.keepR hm (q := .r9) rfl)).trans h9) hpc',
-        fun _ _ _ _ _ hpc' _ ↦ stop (by simp [topoStops]) hpc'.1,
+        fun _ _ hE _ hc _ _ ↦ absurd (of_decide_eq_true ((zero64 (vdx hE)).symm.trans hc.1)) h0,
         fun E st' hE hm hc hpc' hI ↦ ?_, trivial⟩
     exact ret hL.in_ hE hm hI (by decide +kernel) hpc' (res_first (t := 7) (by decide) (by decide) (by omega)
       (.inr (of_decide_eq_true ((byte_eq (b46 hE) (by decide)).symm.trans (notf hc.2.2.1))))
@@ -172,7 +172,8 @@ theorem head (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (h
       ((congrArg BitVec.toNat (hm.regs .rdx _ rfl)).trans (vn hE))
   · -- the root
     refine nwalk hp h hL.in_ win_nil w24a 234 (by decide +kernel) ⟨rfl, rfl, rfl, trivial⟩ rfl hpc (fun _ hE ↦ hr hE)
-      (fun _ _ ↦ trivial) (hk (by decide)) ⟨fun _ _ _ _ _ hpc' _ ↦ stop (by simp [topoStops]) hpc'.1,
+      (fun _ _ ↦ trivial) (hk (by decide)) ⟨fun _ _ hE _ hc _ _ ↦ absurd (of_decide_eq_true ((zero64 (vn hE)).symm.trans hc.1))
+        (Nat.ne_of_gt (h.slash rfl rfl).1),
         fun E st' hE hm _ hpc' hI ↦ ?_, trivial⟩
     obtain ⟨n0, b0⟩ := h.slash rfl rfl
     exact ret hL.in_ hE hm hI (by decide +kernel) hpc' (res_first (t := 6) (by decide) (by decide) n0 (.inl b0)
