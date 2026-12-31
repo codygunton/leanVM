@@ -18,7 +18,6 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_06
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_07
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_08
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_09
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CPool
@@ -84,7 +83,6 @@ def rows : List Row := ([
   Rows.rowC9_06,
   Rows.rowC9_07,
   Rows.rowC9_08,
-  Rows.rowC9_09,
   Rows.rowC9_10,
   Rows.rowC1214,
   Rows.rowC1214state,
