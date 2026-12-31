@@ -732,6 +732,35 @@ theorem below_loc {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704
   rw [inRange_iff (by rw [e]; omega), e] at h
   omega
 
+/-- A callee's scratch stack and return address, entered from the local area: in the entry's stack. -/
+theorem below_locRet {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) {Sm : Nat} (hSm : Sm + 3704 ≤ S)
+    {l : BitVec 64} (hl : LocOk m0 l) {d : MachineData} (hrsp : rspOf d = l - BitVec.ofNat 64 8)
+    {a : BitVec 64} (h : scratchRet d Sm a) : scratch m0 S a := by
+  obtain ⟨hr1, hr2, hr3⟩ := loc_range hpre hS hl
+  obtain ⟨-, -, hl3⟩ := id hl
+  have hsf := stack_facts hpre
+  have l8 : (l - BitVec.ofNat 64 8).toNat = l.toNat - 8 := toNat_sub_ofNat (by omega)
+  unfold scratchRet at h
+  rw [hrsp] at h
+  have e : (l - BitVec.ofNat 64 8 - BitVec.ofNat 64 Sm).toNat = l.toNat - 8 - Sm := by
+    rw [toNat_sub_ofNat (by rw [l8]; omega), l8]
+  rw [inRange_iff (by rw [e]; omega), e] at h
+  exact (scratch_iff hpre).mpr (by omega)
+
+omit [Host] in
+/-- A byte of the entry's stack is one of its stack and return address. -/
+theorem scratchRet_of_scratch' {m : MachineData} {n : Nat} {a : BitVec 64} (h : scratch m n a) :
+    scratchRet m n a := by
+  unfold scratch InRange at h
+  unfold scratchRet InRange
+  omega
+
+omit [Host] in
+/-- Memory as at the entry outside `W`: outside what the call writes. -/
+theorem Mem.wr {d : MachineData} (h : Mem S cur m0 d) :
+    SameOutside m0.dmem d.dmem (fun p ↦ scratchRet m0 S p ∨ InRange (reg m0 .rdx) (24 * (cur.length / 4)) p) :=
+  h.mono fun _ h => h.elim (fun h => .inl (scratchRet_of_scratch' h)) .inr
+
 /-- A range of the stack below the frame: data memory, apart from the frame, the GOT slot and the
 table, outer memory. -/
 theorem stack_fresh {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 48 ≤ S) {d : MachineData}

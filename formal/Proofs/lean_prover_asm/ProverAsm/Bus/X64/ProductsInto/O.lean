@@ -133,7 +133,15 @@ theorem o_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S 
   have hM1 : Mem S cur m0 st1.data := mem_dirty hpre hS rfl hA hB hm (by decide +kernel)
   have hs1 := same_dirty hpre hS rfl hA hB hm (by decide +kernel)
   have htr := tr_at hpre hS hA hm
-  refine Eventually.mono (At2.call hA hm hpc hcpy hPc rfl (B := mc) (H' := Hout cur m0)
+  have hal : (rspOf st1.data).toNat % 16 = 8 := by
+    obtain ⟨hlc1, -, -⟩ := id hB.loc
+    have hlc3 := (loc_range hpre hS hB.loc).2.2
+    rw [hrsp, l8]; omega
+  have hrule : DataRule rt (CopyMem Sm st1.data) st1.data :=
+    DataRule.sub hpre.1 (CallRule.of hal hPc.2.2) hM1.wr fun a h =>
+      .inl (scratchRet_of_scratch' (h.elim (fun h => (scratch_iff hpre).mpr (by have := hdst h; omega))
+        (below_locRet hpre hS hSm hB.loc hrsp)))
+  refine Eventually.mono (At2.call hA hm hpc hcpy ⟨hPc.1, hPc.2.1, hrule⟩ rfl (B := mc) (H' := Hout cur m0)
     (P' := Pmc S cur m0) (σ := []) (res := []) (resM := []) (p := 5) (lim := dirtyB)
     (clim := [(3, 1984, 3520)]) (cp := []) (Rc := scratch st1.data Sm) (by decide +kernel)
     fun st2 hq => ?_) fun st2 h => ⟨_, h, rfl⟩
