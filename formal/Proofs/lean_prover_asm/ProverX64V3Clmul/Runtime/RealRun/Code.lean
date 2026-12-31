@@ -113,15 +113,15 @@ def codeVerdict (R : Rec) (s : Stop) (lookup : Label → Option Nat) (fn : (Stri
   | .pairs n => .notChecked s!"{n} thread-local pairs the linker relaxed; the rest of the function compared"
   | .bad e => .fails e
 
-/-- The host's labels as a lookup. -/
-def Rec.lookup (R : Rec) : Label → Option Nat :=
-  let tab : Std.HashMap Label Nat := R.labelTab.foldl (fun m (l, a) ↦ if m.contains l then m else m.insert l a) {}
-  fun l ↦ tab.get? l
+/-- The host's labels as a table (build it once: a lookup that closed over it could be compiled to build it at each
+call). -/
+def Rec.labelMap (R : Rec) : Std.HashMap Label Nat :=
+  R.labelTab.foldl (fun m (l, a) ↦ if m.contains l then m else m.insert l a) {}
 
 /-- **The code check** at the stop: each pinned function of the image, by name. -/
 def codeB (R : Rec) (s : Stop) : List (String × CodeRes) :=
-  let lookup := R.lookup
-  R.fns.map fun fn ↦ (fn.1.1, codeRes R s lookup fn)
+  let tab := R.labelMap
+  R.fns.map fun fn ↦ (fn.1.1, codeRes R s (fun l ↦ tab.get? l) fn)
 
 /-- A list of errors, the first five. -/
 def firstFive (es : List String) : String :=
