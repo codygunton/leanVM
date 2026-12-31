@@ -583,7 +583,7 @@ theorem first {{bs : ByteArray}} {{f : File}} (h : NameTab f S.C S.N) (hf : Nati
         """The library: the 62 imports, the prover's side of the gap, and `library` from `LibAddrs`."""
         X=c.X; NS='ProverAsm.P02CertSrc.'
         imps=sorted(x.names[0][:-len('@GOTPCREL')] for x in X.P if x.names and x.names[0].endswith('@GOTPCREL') and len(x.names)==1)
-        m=c.add(Mod(G+'Library',[G+'Closed',G+'Trees',NS+'LibPart','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the library**: the imports, and what a recording of their addresses gives',' Wave.L '+NS.rstrip('.')))
+        m=c.add(Mod(G+'Library',[G+'Closed',G+'Trees',G+'Parse',G+'Names',NS+'LibPart',NS+'LibStops','ProverAsm.Witness.ImageSplit','ProverAsm.Heavy'],'Cert','**the library**: the imports, and what a recording of their addresses gives',' Wave.L '+NS.rstrip('.')))
         m.d('imports','List Kraken.Label',ls(map(S,imps)))
         m.test('secs_out','Wave.L.S.entries.all secOut'); m.test('imports_new','imports.all (fun l ↦ newK A (labelKey l))')
         m.t.append(f'''
@@ -591,11 +591,34 @@ theorem room : {sum(c.at[b][4] for b,_ in c.bl)} + libRoom ≤ shift := by
   decide +kernel
 
 /-- **The library by its addresses.** `h` is the premise that a recording gives: the loader\'s address of each of the {len(imps)} imports (`LibAddrs`). The code of the library is free. -/
+theorem out_ok : Wave.L.A.all outK = true := by
+  decide +kernel
+
+theorem stops_imported : importedStops.all (fun s ↦ imports.contains s) = true := by
+  decide +kernel
+
+theorem imports_lib : imports.all (fun l ↦ libK Wave.L.A Wave.L.A.count S.N (labelKey l)) = true := by
+  decide +kernel
+
+/-- **The library by its addresses.** `h` is the premise that a recording gives: the loader\'s address of each of the {len(imps)} imports (`LibAddrs`). The code of the library is free. -/
 theorem library {{E : List (Kraken.Label × Option Nat)}} {{lib : List (FlatSec Instr ConstExpr)}} (h : LibAddrs imports proveImageAll.weak E lib) :
     LibraryFacts fs ts Xs E lib := by
   have hX := gap_of_addrs whole.1 whole.2 secs_out imports_new room h
-  exact ⟨hX, import_addr whole.1 imports_new h hX⟩
+  have hst : ∀ s ∈ importedStops, s ∈ imports := fun s hs ↦ by simpa using List.all_eq_true.mp stops_imported s hs
+  exact ⟨hX, import_addr whole.1 imports_new h hX, stops_lib whole.1 imports_new out_ok hst stops h⟩
 
+/-- **The names with the library**: each label of the library is an import, a name that the prover\'s part does not have, with no `@`, that the file does not define; so `namesOk` holds with `lib`, not only with `[]`. -/
+theorem library_names {{bs : ByteArray}} (hb : bs = ProverAsm.Runtime.X64.img S.C.t S.C.n) {{E : List (Kraken.Label × Option Nat)}}
+    {{lib : List (FlatSec Instr ConstExpr)}} (h : LibAddrs imports proveImageAll.weak E lib) :
+    ∀ f, NativeRustc.Binary.Elf64.parse bs = .ok f →
+      namesOk f (layoutAddr (specOf fs ts) (layOf fs ts) Xs) ((layOf fs ts).rawSectionsExt (specOf fs ts) Xs) lib = true := by
+  subst hb
+  intro g hg
+  obtain ⟨f, hf, hN, -, -⟩ := S.whole
+  obtain rfl : g = f := Except.ok.inj (hg.symm.trans hf)
+  exact names_with_lib hN whole.1 whole.2 imports_lib h.known (Cert.names hN)
+
+#guard_axioms library_names
 #guard_axioms library
 ''')
         c.nimps=len(imps)

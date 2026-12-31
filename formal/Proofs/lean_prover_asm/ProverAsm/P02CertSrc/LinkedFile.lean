@@ -41,8 +41,8 @@ For the bytes `bs`:
 The tools that propose the literals (`objdump`, `readelf`, Lean's own parser) are no part of the statement: the kernel checks each literal.
 
 **What it does not say, against the frozen `P02`** (the table of the gap page): (1) that the checker's own search returns this layout (`checkLinkedElfX64 … = .ok lay`): the layout is a given
-literal, checked; (2) `PinnedEntries` (main's `inventory_checked`, a separate theorem); (3) any alias other than by a load segment: `noalias` says that no writable load segment has a file byte of a range in a non-writable one, not that nothing else maps or writes those bytes; (4) the library: `Cert.library` is
-conditional on `LibAddrs`, a premise on the loader's addresses, and says nothing of the stop entries `abort` and `_Unwind_Resume` or of the names with the library, or of what its functions do;
+literal, checked; (2) `PinnedEntries` (main's `inventory_checked`, a separate theorem); (3) any alias other than by a load segment: `noalias` says that no writable load segment has a file byte of a range in a non-writable one, not that nothing else maps or writes those bytes; (4) the library: `Cert.library` and `Cert.library_names` are
+conditional on `LibAddrs`, a premise on the loader's addresses (and sizes, places, names, `abort` and `_Unwind_Resume` alone at theirs); they give the layout with the library, the imports at the entries' addresses, `stopsApart` and `namesOk` with it, and say nothing of what the library's functions do;
 (5) the two entry calls are in `Cert.entry_calls`, beside this structure; (6) that the bytes are the shipped file: `bs = img S.C.t S.C.n`
 is a premise, and the generator's hash check of `wave0.elf` is no theorem; (7) the machine's step at the linker's 12 bytes (`MovFs0`, a reading of the instruction), `__tls_get_addr`'s contract
 and the thread pointer's word: premises of `SecCode.relaxed_refines`; (8) any process: it is a statement on a file.

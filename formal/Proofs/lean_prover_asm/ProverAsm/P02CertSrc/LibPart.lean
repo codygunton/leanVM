@@ -66,7 +66,7 @@ structure LibAddrs (imps wk : List Kraken.Label) (E : List (Kraken.Label × Opti
 
 variable {imps wk : List Kraken.Label} {E : List (Kraken.Label × Option Nat)} {lib : List (FlatSec Instr ConstExpr)}
 
-private theorem new_entry {A : KTree} (hnew : imps.all (fun l ↦ newK A (labelKey l)) = true) (h : LibAddrs imps wk E lib) {e : Nat × Nat}
+theorem new_entry {A : KTree} (hnew : imps.all (fun l ↦ newK A (labelKey l)) = true) (h : LibAddrs imps wk E lib) {e : Nat × Nat}
     (he : e ∈ codeTab lib) : A.get e.1 = none := by
   obtain ⟨⟨l, hl, e1⟩, -⟩ := codeTab_entry h.own he
   have := List.all_eq_true.mp hnew l (h.known l hl)
@@ -112,13 +112,6 @@ theorem import_addr (hP : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 
     have : (2 : Nat) ^ 64 > libHi := by unfold libHi; omega
     omega
   exact gap_addr hX hr hP.labels (fun e he ↦ new_entry hnew h he) h.nodup_keys hc (hs _ hc)
-
-/-- **What the library's addresses give**: the layout with the library in its gap is structurally right, and in the host of that layout each import is at its entry's address. -/
-def LibraryFacts (fs : List FnAt) (ts : List TabAt) (X : List (FlatSec Instr ConstExpr)) (E : List (Kraken.Label × Option Nat))
-    (lib : List (FlatSec Instr ConstExpr)) : Prop :=
-  ∃ hX : (layOf fs ts).structuralOkExt (specOf fs ts) (X ++ lib) = true,
-    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (X ++ lib) hX
-    ∀ l a, (l, some a) ∈ E → (ProverAsm.Runtime.addrOf l).toNat = a
 
 end
 
