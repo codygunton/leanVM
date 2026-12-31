@@ -88,7 +88,7 @@ structure StackBounds (rt : Runtime) (S Sl Sw : Nat) : Prop where
 
 What the C library and the threads' code are assumed to do is not here: `LibraryPassesNoExit`, `EnvironmentUnset` and `ThreadsPassNoExit` are premises of their own. -/
 structure FirstPremises [Host] (kp ke kl S Sl Sw : Nat) (rt : Runtime) (σ : RtState) (tb : BitVec 64) (off : Nat) (H : BitVec 64 → Prop) (x : Input) (program : Program) (bl : List HeapBlock) (y : WalkState GPow) (es : List Emit) (m : MachineData) : Prop where
-  /-- The linked file. Not shown for a release file: Kraken leaves the address of a label open that the file lacks, so `stops` needs each stop entry in the file. -/
+  /-- The linked file. The program is the file **with the C library** at the loader's addresses: `abort` and `_Unwind_Resume`, which the file imports, are the library's, and the program must have them (Kraken leaves the address of a label open that the program lacks, so `stops` can not be shown without them). Shown for the pinned test file by `Cert.p08_file_lib`, given the loader's addresses of the imports (`LibAddrs`). -/
   file : FileFacts kp ke kl
   /-- Bounds on numbers. They can be met with a larger stack. -/
   room : StackBounds rt S Sl Sw
