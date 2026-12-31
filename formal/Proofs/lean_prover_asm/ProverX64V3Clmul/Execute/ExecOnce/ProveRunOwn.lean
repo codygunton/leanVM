@@ -104,8 +104,7 @@ theorem prove_run_ends_on {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode} {Lc
 
 /-- The two setups' trusted contracts, at each stack of at least the library's. -/
 theorem setupsEnd_run {r : Nat → MachineState} {So : Nat} (hr : Trace r) (B : ProveLibraryDf b.rt b.S Sw So tb cell off) : SetupsEnd (OrOff (TopoOwn r b.rt tb) r) (OrOff (PoolOwn r b.rt tb off) r) b.rt tb off :=
-  setupsEnd_own hr B.df (fun S hS ↦ by obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, h, -⟩ := contracts_up B.contracts.1 hS; exact h)
-    fun S hS ↦ by obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h⟩ := contracts_up B.contracts.1 hS; exact h
+  setupsEnd_own hr B.df
 
 /-- **One execution of Prove, where a stop inside a setup has its call in the same execution** (`TopoOwn`, `PoolOwn`). -/
 theorem prove_run_own {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}

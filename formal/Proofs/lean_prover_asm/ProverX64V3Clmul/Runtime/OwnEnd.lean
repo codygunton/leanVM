@@ -92,17 +92,33 @@ theorem noReturn_of (ht : Trace t) (h : ∀ g, CallOrStop E e (P g) (Q g)) {p : 
   obtain ⟨n, h1, h2⟩ := (h g _ hent.2).along_trace ht (i := p) (by rw [← hent.1])
   exact ⟨n, h1, h2.resolve_left (hret n h1), hret⟩
 
-/-- **The two setups end only in calls that `t` makes**, or off `t`, by their trusted contracts at each stack of at least the library's. -/
-theorem setupsEnd_own {rt : Runtime} {tb : BitVec 64} {off : Nat} (ht : Trace t) (hdk : DfKept) (hT : ∀ S, rt.budget ≤ S → TopologyInitSpec rt S tb) (hP : ∀ S, rt.budget ≤ S → PoolInitSpec rt S tb off) :
+/-- **`TOPOLOGY`'s contract with the flag gives the slow path's contract**, for a premise `Rd` that gives what it asks
+(`TopoSetupIn`) and bytes `G` that hold the statics it writes besides `TOPOLOGY`. -/
+theorem TopoInitIn.of_df {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : Topo.TopologyInitDfIn AtStop rt S tb)
+    {Rd : RtState → MachineData → Prop} {G : BitVec 64 → Prop} (hRd : ∀ σ m, Rd σ m → TopoSetupIn S σ tb m)
+    (hG : ∀ q, InStatics (topoStatics tb) q → G q) :
+    TopoInitIn AtStop rt S Rd G := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hR⟩ ↦ by
+  have hI := hRd σ m hR
+  have hw : ∀ q, (InRange (addrOf topologyLabel) 24 q ∨ InStatics (topoStatics (σ.tls 0)) q) →
+      InRange (addrOf topologyLabel) topoSize q ∨ G q := fun q hq ↦ hq.imp_right fun hq ↦ hG q (hI.tls0 ▸ hq)
+  refine (h σ m ⟨h1, hI.tls0, h2, h3, fun p hp ↦ ⟨h4 p hp, hI.off p hp⟩, h5, hI.once, hI.statics,
+    hI.kept, hI.std, hI.vtable, hI.random, hI.image, hI.errno, hI.errnoTopo, hdf, hal⟩).mono fun _ h' ↦ h'.imp ?_ And.left
+  rintro ⟨hpc, hsp, σ', T, hsv, hinv, hla, hso, hown, hgot, p1, p2, p3, hd⟩
+  exact ⟨hpc, hsp, ⟨σ', T, hsv, hinv, hla, fun q hq ↦ hso q fun hx ↦ hq (hx.imp_right fun hx ↦
+      hx.imp_right fun hx ↦ hx.imp_left (hw q)),
+    fun q hq ↦ (hown q hq).imp_right fun hx ↦ hx.imp_right (hw q), hgot, p1, p2, p3⟩, hd⟩
+
+/-- **The two setups end only in calls that `t` makes**, or off `t`, by their contracts with the flag (`hdk`) at each stack of at least the library's. -/
+theorem setupsEnd_own {rt : Runtime} {tb : BitVec 64} {off : Nat} (ht : Trace t) (hdk : LibDf rt rt.budget tb off) :
     SetupsEnd (OrOff (TopoOwn t rt tb) t) (OrOff (PoolOwn t rt tb off) t) rt tb off where
   topo {S Rd} hS hRd _ _ := by
     have h : ∀ g : { S : Nat // rt.budget ≤ S } × RtState, CallOrStop AtStop (Kraken.label! topologyInitLabel) (TopoInitPre rt g.1.1 (fun σ m ↦ TopoSetupIn g.1.1 σ tb m) g.2)
-        (fun m m' ↦ (∃ σ' T, TopoInitPost rt g.1.1 (InStatics (topoStatics tb)) g.2 m m' σ' T) ∧ m'.df = false) := fun g ↦ TopoInitIn.of_spec hdk (hT _ g.1.2) (fun _ _ h ↦ h) (fun _ h ↦ h) g.2
+        (fun m m' ↦ (∃ σ' T, TopoInitPost rt g.1.1 (InStatics (topoStatics tb)) g.2 m m' σ' T) ∧ m'.df = false) := fun g ↦ TopoInitIn.of_df (hdk.topology.up g.1.2) (fun _ _ h ↦ h) (fun _ h ↦ h) g.2
     exact fun σ m hm ↦ callOrStop_own h (fun p g h1 h2 ↦ noReturn_of ht h h1 h2) (⟨S, hS⟩, σ) m
       ⟨hm.1, hm.2.1, hm.2.2.1, hm.2.2.2.1, hm.2.2.2.2.1, hm.2.2.2.2.2.1, hm.2.2.2.2.2.2.1, hRd σ m hm⟩
   pool {S} hS _ _ := by
     have h : ∀ g : { S : Nat // rt.budget ≤ S } × RtState × Nat, CallOrStop AtStop (Kraken.label! poolInitLabel) (PoolInitPre rt g.1.1 g.2.1 g.2.2 tb off)
-        (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt g.1.1 off g.2.1 g.2.2 m m' σ' p wp) ∧ m'.df = false) := fun g ↦ PoolInitIn.of_spec hdk (hP _ g.1.2) g.2.1 g.2.2
+        (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt g.1.1 off g.2.1 g.2.2 m m' σ' p wp) ∧ m'.df = false) := fun g ↦ (hdk.pool.up g.1.2) g.2.1 g.2.2
     exact fun σ T ↦ callOrStop_own h (fun p g h1 h2 ↦ noReturn_of ht h h1 h2) (⟨S, hS⟩, σ, T)
 
 /-- **The places are after `k`**, for an own end at the state `t k`: `t` is at the entry of the call at a place `p ≥ k`, and does not return from there. -/
