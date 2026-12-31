@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.KeccakGkr.Skip.Fresh
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.KeepsBy
+public meta import ProverX64V3Clmul.KeccakGkr.ProveLayer.KeepsBy
 public import ProverX64V3Clmul.KeccakGkr.ProveLayer.SkipSite
 import ProverAsm.Heavy
 

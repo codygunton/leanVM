@@ -7,6 +7,7 @@ public meta import ProverAsm.Bus.X64.Products.CH.Cuts
 public meta import ProverAsm.Bus.X64.Products.RL.Cuts
 public meta import ProverAsm.Bus.X64.Products.R.Walks
 import Elf.X64.Sym.Cfg.DecideFast
+meta import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `gkr::prove_products_with`: `CH`'s walks and their edges

@@ -4,6 +4,9 @@ public import ProverX64V3Clmul.Execute.ExecOnce.PublishLegs
 public import ProverX64V3Clmul.Execute.ExecOnce.PlaceStep
 public import ProverX64V3Clmul.Shim.OwnLegs
 import ProverX64V3Clmul.Runtime.BodyOff
+meta import ProverX64V3Clmul.Runtime.BodyOff
+meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
+meta import Bridge.ProverX64V3Clmul.Code.Witness.LayoutLayoutOf
 import ProverAsm.Heavy
 
 /-!
