@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.PKit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.W2Kit
+public import ProverX64V3Clmul.Runtime.RealRun.Rseq
 public import ProverAsm.Runtime.X64.Hrk.Contract
 public import ProverAsm.Runtime.X64.Hrk.Bounds
 import ProverAsm.Heavy
@@ -22,6 +23,8 @@ the call (`call`, an anchor), the entry of the library's function after it, on t
 `pre` (the clause's hypothesis at `a`), `return` (the stop `b` is the return of the call at `a`), and the postcondition's parts, each its own check, with
 a lemma `check = true → part` (`ioPostWith_of`, `errnoPost_of`, `getrandomPre_of`, `syscallPre_of`, `readPre_of`, `open64Pre_of`, `countOk_of`).
 `PathMaskAt` is `pathMaskB`, with `pathMask_of`.
+
+**The kernel's writes.** The checks of a pair read the return `b` as `b.keepRseq a` (`Rseq.lean`): the bytes of the thread's `rseq` block (28 bytes at `fs_base - 352`) are as at the entry, for the kernel writes them on a migration, not the call. Every other byte is the record's (`byteAt_keepRseq`); what a check shows holds of `b.keepRseq a`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
@@ -51,7 +54,7 @@ def agreeB (s0 s : Stop) (ex : Nat → Bool) : Bool :=
     allBelow (fun i ↦ byteAt r (g.base + i) == byteAt r0 (g.base + i) || ex (g.base + i)) g.size
 
 /-- Each byte of a data region of `s0`, outside `ex`, is data memory at `s`. -/
-def keptB (s0 s : Stop) (ex : Nat → Bool) : Bool :=
+def keptOffB (s0 s : Stop) (ex : Nat → Bool) : Bool :=
   let r0 := s0.dataRegions
   let r := s.dataRegions
   fits r0 && fits r && r0.all fun g ↦
@@ -137,7 +140,7 @@ def backB (a b : Stop) : Bool := decide (b.reg .rsp = a.reg .rsp + 8#64) && word
 
 /-- The parts of `IoPostWith` that have a check, with the buffers `Gr`: the runtime's state (`RtPost` but its invariant, with `σ' := Stop.σ`), `NoGift`, the live blocks, `HoleKept` and `df`. -/
 def ioPostB (R : Rec) (a b : Stop) (S : Nat) (Gr : List (BitVec 64 × Nat)) : Bool :=
-  savedB a b && keptB a b (inOwnB R a) && rtPreB R b 0 && rtSameOutsideB R a b S Gr && noGiftB R a b && sameThreadsB a b &&
+  savedB a b && keptOffB a b (inOwnB R a) && rtPreB R b 0 && rtSameOutsideB R a b S Gr && noGiftB R a b && sameThreadsB a b &&
     sameLiveB a b && fits b.dataRegions && holeB b && dfB b
 
 /-- `CountOk n m'`. -/
@@ -145,7 +148,7 @@ def countOkB (n : Nat) (b : Stop) : Bool := decide (b.reg .rax = -1#64 ∨ (b.re
 
 /-- The postcondition of `__errno_location`: `NoEffectPost S m m'`, `RAX = e`, `ErrnoOwned σ m'.dmem e`, `df`. -/
 def errnoPostB (R : Rec) (a b : Stop) (S : Nat) (e : BitVec 64) : Bool :=
-  agreeB a b (scratchB a S) && savedB a b && keptB a b (fun _ ↦ false) && decide (b.reg .rax = e) && mappedAtB b e 4 && noWrapB e 4 &&
+  agreeB a b (scratchB a S) && savedB a b && keptOffB a b (fun _ ↦ false) && decide (b.reg .rax = e) && mappedAtB b e 4 && noWrapB e 4 &&
     (List.range 4).all (fun i ↦ inOwnB R a (e + BitVec.ofNat 64 i).toNat) && dfB b
 
 /-- `PathMaskAt` at the stop. -/
@@ -233,9 +236,9 @@ theorem agree_of {s0 s : Stop} {ex : Nat → Bool} (h : agreeB s0 s ex = true) {
     rw [byteAt_none fun g hg ↦ hex g (List.mem_append_right _ hg),
       byteAt_none fun g hg ↦ hex g (List.mem_append_left _ hg)]
 
-theorem kept_of {s0 s : Stop} {ex : Nat → Bool} (h : keptB s0 s ex = true) {p : BitVec 64} (hp : ex p.toNat = false)
+theorem keptOff_of {s0 s : Stop} {ex : Nat → Bool} (h : keptOffB s0 s ex = true) {p : BitVec 64} (hp : ex p.toNat = false)
     (hs : (s0.data.dmem.get? p).isSome = true) : (s.data.dmem.get? p).isSome = true := by
-  simp only [keptB, Bool.and_eq_true, List.all_eq_true] at h
+  simp only [keptOffB, Bool.and_eq_true, List.all_eq_true] at h
   obtain ⟨⟨f0, f⟩, hall⟩ := h
   rw [Stop.dmem_data, toMem_get? f0] at hs
   rw [Stop.dmem_data, toMem_get? f]
@@ -305,7 +308,7 @@ theorem ioPostWith_of {rt : Runtime} {R : Rec} {a b : Stop} {S : Nat} {buf : Bit
   have hng' := noGift_of hng
   have hrt' := rtPre_of hrt hinv
   have hhole := hole_of hfb hho
-  refine ⟨⟨b.σ R, ⟨⟨savedB_of hsv, fun p hp hs ↦ kept_of hkp (Bool.eq_false_iff.mpr fun hx ↦ hp (Or.inl (inOwnB_iff.mp hx))) hs⟩, hinv,
+  refine ⟨⟨b.σ R, ⟨⟨savedB_of hsv, fun p hp hs ↦ keptOff_of hkp (Bool.eq_false_iff.mpr fun hx ↦ hp (Or.inl (inOwnB_iff.mp hx))) hs⟩, hinv,
     hrt'.2.2.1, rtSameOutside_of hso, fun p hp ↦ (hng' p hp).elim Or.inl fun hn ↦ Or.inr (Or.inl hn), hrt'.2.2.2.2.1, sameThreads_of hth⟩,
     hng', ?_, fun p hp _ ↦ hhole p hp, fun _ ↦ trivial⟩, df_of hdf⟩
   exact (beq_iff_eq.mp hlv).symm
@@ -373,7 +376,7 @@ theorem errnoPost_of [Kraken.Labels] {R : Rec} {a b : Stop} {S : Nat} {e : BitVe
   simp only [errnoPostB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨hag, hsv⟩, hkp⟩, hrax⟩, hmap⟩, hnw⟩, hown⟩, hdf⟩ := h
   refine ⟨⟨fun p hp ↦ agree_of hag (Bool.eq_false_iff.mpr fun hx ↦ hp (scratchB_iff.mp hx)),
-    savedB_of hsv, fun p hs ↦ kept_of hkp rfl hs⟩, hrax, ⟨mappedAt_of hmap, noWrap_of hnw, fun i hi ↦ inOwnB_iff.mp (hown i hi)⟩, df_of hdf⟩
+    savedB_of hsv, fun p hs ↦ keptOff_of hkp rfl hs⟩, hrax, ⟨mappedAt_of hmap, noWrap_of hnw, fun i hi ↦ inOwnB_iff.mp (hown i hi)⟩, df_of hdf⟩
 
 /-- **`PathMaskAt` from the check.** -/
 theorem pathMask_of [Kraken.Labels] {s : Stop} (h : pathMaskB s = true) : PathMaskAt s.data.dmem := bytes_of h
@@ -381,7 +384,7 @@ theorem pathMask_of [Kraken.Labels] {s : Stop} (h : pathMaskB s = true) : PathMa
 end
 
 #guard_axioms agree_of
-#guard_axioms kept_of
+#guard_axioms keptOff_of
 #guard_axioms noGift_of
 #guard_axioms rtSameOutside_of
 #guard_axioms ioPostWith_of
@@ -455,7 +458,8 @@ def HrkSite.preP (x : HrkSite) : Premise :=
 /-- A premise on the entry `a` and the return `b` of a pair; where the precondition is false and need not hold, `not checked` (vacuous). -/
 def HrkSite.atPair (x : HrkSite) (name : String) (f : (_ : Host) → Rec → Stop → Stop → Bool) : Premise :=
   { name := s!"+ HrkCallsOn.{x.label}: {name}", stops := [x.entry, x.ret]
-    check := fun c ↦ c.at x.entry fun a ↦ c.at x.ret fun b ↦ c.onHost fun h ↦
+    check := fun c ↦ c.at x.entry fun a ↦ c.at x.ret fun b0 ↦ c.onHost fun h ↦
+      let b := b0.keepRseq a
       (if !x.expect && !x.preB h c.rcd a then vacuousAt a
         else verdictOf (f h c.rcd a b) s!"entry: {hrkRegs a}; return: rax {b.reg .rax} rsp {b.reg .rsp} pc {b.pc}", hrkGhosts c a) }
 
@@ -483,7 +487,7 @@ def HrkSite.premises (x : HrkSite) : List Premise :=
   else
     [pre, back,
      x.atPair "RtPost, NoGift, live blocks, HoleKept: the runtime's state (not rt.Inv σ')" fun h R a b ↦ letI : Host := h
-       savedB a b && keptB a b (inOwnB R a) && rtPreB R b 0 && noGiftB R a b && sameThreadsB a b && sameLiveB a b && fits b.dataRegions && holeB b,
+       savedB a b && keptOffB a b (inOwnB R a) && rtPreB R b 0 && noGiftB R a b && sameThreadsB a b && sameLiveB a b && fits b.dataRegions && holeB b,
      x.atPair "RtPost: memory outside the runtime's, the scratch stack, the buffer, the unmapped, is as it was" fun h R a b ↦ letI : Host := h
        rtSameOutsideB R a b libStackW2 (x.buffer a)] ++
     (if x.lib == "open64" then [] else [x.atPair "CountOk (V is True)" fun _ _ a b ↦ countOkB (x.count a) b])
