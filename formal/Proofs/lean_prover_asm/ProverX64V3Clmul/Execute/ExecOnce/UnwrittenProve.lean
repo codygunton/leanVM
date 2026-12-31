@@ -146,13 +146,8 @@ theorem prove_reads_unwritten_or {E' : MachineState → Prop}
     (h1 : b.rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (I : LegalCall b x R tb cell off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
-<<<<<<< HEAD
     -- The contract of `start` at the call that Prove makes, with its stops: a failed allocation, or `E'`.
     (hstart : StartEnds (fun st ↦ AllocAbort st ∨ E' st) shimRepr b tb x R)
-=======
-    -- The contract of `start`.
-    (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
->>>>>>> bb17f27d8a4946f7ad58e3182ee1549d7420f982
     -- The statement's executor fails on a cell that was never written.
     (hR : x.ReadsUnwritten) :
     Eventually (step1 Host.exe) (fun st ↦ UnwrittenEnd C₀ b tb off S M t x st ∨ E' st) ⟨b.m0, Host.addrOf b.k⟩ := by

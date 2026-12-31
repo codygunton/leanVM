@@ -30,12 +30,8 @@ open ProverAsm.Statement.TranscriptTier (InRegions)
 open ProverX64V3Clmul.Execute.SegRun.Top (PlanStops runFits_start)
 open ProverX64V3Clmul.Execute.SegRun.Top.Prep (allocAbort_ok)
 open ProverX64V3Clmul.Runtime (AllocAbort)
-<<<<<<< HEAD
-open ProverX64V3Clmul.Shim.StartK (StartSpecAlloc startWrites)
-open ProverX64V3Clmul.DispKit (RunsBy)
-=======
 open ProverX64V3Clmul.Shim.StartK (startWrites)
->>>>>>> bb17f27d8a4946f7ad58e3182ee1549d7420f982
+open ProverX64V3Clmul.DispKit (RunsBy)
 
 public section
 
