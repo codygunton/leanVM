@@ -10,7 +10,7 @@ public import ProverX64V3Clmul.KeccakGkr.SlotWeights.Spec
 public import ProverX64V3Clmul.BitFold.Spec
 
 /-!
-# C9.09 on a record: the weight scan, `BitFold::new` and `slot_weights`
+# C9.09d on a record: the weight scan, `BitFold::new` and `slot_weights`
 
 `ProverFv.Draft.C9.WeightScanAndBitTables` (draft `C9Kernels.lean`, text only): three statements.
 
@@ -33,10 +33,10 @@ def c909w (key : String) (l : Label) (n v : Nat) : Premise :=
     check := fun c ↦ c.at "b3" fun s ↦ c.onHost fun h ↦ letI : Host := h
       (verdictOf (wordAtB s (Kraken.label! l).toBitVec n v) s!"{l}", "") }
 
-def rowC9_09 : Row where
-  id := "C9.09"
+def rowD9_09 : Row where
+  id := "C9.09d"
   thm := "ProverFv.Draft.C9.WeightScanAndBitTables"
-  work := ["C9.09"]
+  work := ["C9.09d"]
   stops := [
     entryStop ProverX64V3Clmul.KeccakGkr.WitnessProve.code,
     afterD "cut267" ProverX64V3Clmul.KeccakGkr.WitnessProve.code 267 "entry",

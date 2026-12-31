@@ -8,7 +8,7 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.FoldGroup64
 public import ProverX64V3Clmul.KeccakGkr.FoldGroup.Contract
 
 /-!
-# C9.10 on a record: `fold_group::<N>` at its entry, for `N` = 8, 16, 32, 64
+# C9.10 draft on a record: `fold_group::<N>` at its entry, for `N` = 8, 16, 32, 64
 
 `ProverFv.Draft.C9.StepGroupLayouts` (draft `C9Kernels.lean`, text only): four statements, one for each instance; each says that if the instance is placed, `frame N + Sm ≤ S` and `memset` meets `MemsetSpec Sm`, then `fold_group::<N>` meets `FoldGroupSpec`. The row has a stop at the entry
 of each instance, the first arrival, and checks what `FoldGroupPre N S ws cs n slots start out m` says of the registers, the stack and the arguments.
@@ -55,10 +55,10 @@ def c910Premises (c e : String) (N : Nat) (code : List Directive) : List Premise
       (verdictOf (bytesB s (Kraken.label! (maskLabel N)).toBitVec [15] && wordAtB s (gotAddr "memset") 8 (Kraken.label! "memset").toBitVec.toNat && noWrapB (gotAddr "memset") 8)
         s!"mask at {(Kraken.label! (maskLabel N)).toBitVec.toNat}", "") }]
 
-def rowC9_10 : Row where
-  id := "C9.10"
+def rowD9_10 : Row where
+  id := "C9.10d"
   thm := "ProverFv.Draft.C9.StepGroupLayouts"
-  work := ["C9.10"]
+  work := ["C9.10d"]
   stops := [
     { id := "e8", sym := some (symOf ProverX64V3Clmul.KeccakGkr.FoldGroup8.code), directive := some 0 },
     { id := "e16", sym := some (symOf ProverX64V3Clmul.KeccakGkr.FoldGroup16.code), directive := some 0 },

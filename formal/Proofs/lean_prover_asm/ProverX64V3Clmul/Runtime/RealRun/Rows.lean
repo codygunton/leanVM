@@ -14,11 +14,11 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C3
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C306
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C405
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C4C5
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_05
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_06
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_07
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_08
-public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_10
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_05
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_06
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_07
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_08
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.D9_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CPool
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CStackBudget
@@ -79,11 +79,11 @@ def rows : List Row := ([
   Rows.c503,
   Rows.c503Complete,
   Rows.c505Finish,
-  Rows.rowC9_05,
-  Rows.rowC9_06,
-  Rows.rowC9_07,
-  Rows.rowC9_08,
-  Rows.rowC9_10,
+  Rows.rowD9_05,
+  Rows.rowD9_06,
+  Rows.rowD9_07,
+  Rows.rowD9_08,
+  Rows.rowD9_10,
   Rows.rowC1214,
   Rows.rowC1214state,
   Rows.rowC1208,

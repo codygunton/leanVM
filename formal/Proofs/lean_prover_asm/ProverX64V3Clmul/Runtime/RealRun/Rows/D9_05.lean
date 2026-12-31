@@ -4,7 +4,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9C11Kit
 public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.WitnessLayer
 
 /-!
-# C9.05 on a record: `Witness::layer` at its entry
+# C9.05 draft on a record: `Witness::layer` at its entry
 
 `ProverFv.Drafts.C9LayerWords.LayerReturnsStates` (draft `C9.layer-words.lean`, text only). `Witness::layer(round, g)` placed anywhere, with the witness rebuilt by `from_committed` in memory, returns a pointer to the states of block `g`. The row
 checks the state at the first arrival at `layer`'s entry, `m`: the registers `rdi` (the witness), `rsi` (`round`), `rdx` (`g`), the stack, the flag.
@@ -26,10 +26,10 @@ open NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
 
-def rowC9_05 : Row where
-  id := "C9.05"
+def rowD9_05 : Row where
+  id := "C9.05d"
   thm := "ProverFv.Drafts.C9LayerWords.LayerReturnsStates"
-  work := ["C9.05"]
+  work := ["C9.05d"]
   stops := [entryStop ProverX64V3Clmul.KeccakGkr.WitnessLayer.code]
   premises := [
     placedP "Placed" ProverX64V3Clmul.KeccakGkr.WitnessLayer.code,

@@ -6,7 +6,7 @@ public import Bridge.ProverX64V3Clmul.Code.KeccakGkr.SkipClmulSkipBlockClosure1
 public import ProverX64V3Clmul.KeccakGkr.Skip.StageSpec
 
 /-!
-# C9.08 on a record: `SkipBlock::run` at `b51`
+# C9.08 draft on a record: `SkipBlock::run` at `b51`
 
 `ProverFv.Draft.C9.SkipAccumulate` (draft `C9Kernels.lean`, text only). From `b51` (after the `memset` of the sums) at `StageIn`, the stage reaches a stop or `b127`. The row checks `StageIn` at the first arrival at `b51`.
 
@@ -29,10 +29,10 @@ open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.KeccakGkr.Skip
 
 def c908Code : List Directive := ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1.code
 
-def rowC9_08 : Row where
-  id := "C9.08"
+def rowD9_08 : Row where
+  id := "C9.08d"
   thm := "ProverFv.Draft.C9.SkipAccumulate"
-  work := ["C9.08"]
+  work := ["C9.08d"]
   stops := [atD "b51" c908Code ProverX64V3Clmul.KeccakGkr.SkipClmulSkipBlockClosure1.b51Offset]
   premises := [
     placedP "Placed" c908Code,
