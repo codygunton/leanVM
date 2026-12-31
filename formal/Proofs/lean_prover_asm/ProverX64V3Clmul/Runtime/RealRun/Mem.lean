@@ -9,7 +9,7 @@ A record of the pinned prover's process holds its memory as regions, each a run 
 
 - `Region`, `byteAt rs a`: the byte at `a` in the first region of `rs` that holds it. This is what the checks evaluate,
   compiled, on memories of gigabytes.
-- `toMem rs`: the same memory as Kraken's `DataMem`, built byte by byte; never evaluated, only the statement's object.
+- `toMem rs`: the same memory as Kraken's `DataMem`, built byte by byte; `noncomputable`, so no check evaluates it.
   `toMem_get?`: for regions that do not wrap around (`fits`), the two agree at each address.
 - `mappedB` and `mapped_of`: the check of `Mapped` and its lemma.
 -/
@@ -45,7 +45,7 @@ def insertN (g : Region) : Nat → DataMem → DataMem
   | n + 1, m => (insertN g n m).insert (BitVec.ofNat 64 (g.base + n)) (g.get n)
 
 /-- **The regions as Kraken's data memory**, the first region over the later ones. -/
-def toMem : List Region → DataMem
+noncomputable def toMem : List Region → DataMem
   | [] => ∅
   | g :: gs => insertN g g.size (toMem gs)
 
