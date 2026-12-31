@@ -9,9 +9,9 @@ import ProverAsm.Heavy
 # The build's precondition does not give `ProgressLacks` (x86-64)
 
 - **`build_pre_lacks`**: the state of `Witness/LayoutBuild.lean` has the build's precondition (`BuildPre`) and the pool's placement (`PoolPlacement`), and not the first clause of `ProgressLacks` (`TablesPlaced`): its second table has no placed column. By `hLack_false`
-  (`ProverX64V3Clmul/Shim/PoolEntry/Build.lean`) the premise of `p05_buildProgress_of` is false on each host with such a state.
+  (`ProverX64V3Clmul/Shim/PoolEntry/Build.lean`) it is false on each host with such a state that each entry of `P05BuildProgress` has `ProgressLacks`.
 
-**Open**: such a host. The labels of this state are a table of addresses with no code. So the premise is not shown false on a host with the prover's code, nor is `P05`. The ends for one given execution (`p05_call`, `pool_at_prove_run`) do not take it.
+**Open**: such a host. The labels of this state are a table of addresses with no code. So this is not shown on a host with the prover's code, nor is `P05` shown false. The ends for one given execution (`p05_call`, `pool_at_prove_run`) do not need it.
 -/
 
 namespace ProverAsm.Witness.LayoutBuild

@@ -17,8 +17,7 @@ import ProverAsm.Heavy
 /-!
 # The pool over the build, for each state with what the walk needs
 
-- **`p05_buildProgress_lacks`**: `P05BuildProgress` with `ProgressLacks` as one more fact of the entry. `p05_buildProgress_of`: `P05BuildProgress` itself, if each of its entries has
-  `ProgressLacks`;
+- **`p05_buildProgress_lacks`**: `P05BuildProgress` with `ProgressLacks` as one more fact of the entry.
 - `progressLacks_of_run`: the build's start in a call of the prover has it;
 - **`no_frozen_entry`**: with no pool and two threads or more, no state has the precondition of `P05BuildProgress`. So it says nothing of the build that sets the pool up;
 - **`p05_iff`**: `P05` holds exactly if its clauses on the table fills and on the build's progress do.
@@ -26,8 +25,8 @@ import ProverAsm.Heavy
 **Why `P05BuildProgress` is not proved as it is written.** Its precondition does not give `ProgressLacks`. Two clauses can be seen without a machine: the bounds on the stacks allow `Sw < S + 2728`
 (`Progress.sizes_not_enough`), and the clauses on the layout's values allow a table with the height `64` and no placed column (`Progress.bareLayout_shape`), where the walk of the fills
 has no bound on the height. The other four are two contracts that say what the sort and the padding leave alone, and two functions that the text does not ask to be placed. This is no proof
-that the text is false. A state shows the second (`build_pre_lacks`, `ProverAsm/Witness/BuildLacks.lean`): it has the build's precondition and the pool's placement, and a table with no placed column. **`hLack_false`**: on a host with such a state the premise of
-`p05_buildProgress_of` is false. That state's labels are a table of addresses with no code, so no host with the prover's code is shown to have one.
+that the text is false. A state shows the second (`build_pre_lacks`, `ProverAsm/Witness/BuildLacks.lean`): it has the build's precondition and the pool's placement, and a table with no placed column. **`hLack_false`**: on a host with such a state it is false
+that each entry has `ProgressLacks`, so no theorem here takes that as a premise. That state's labels are a table of addresses with no code, so no host with the prover's code is shown to have one.
 -/
 
 namespace ProverX64V3Clmul.Shim.PoolEntry
@@ -143,22 +142,12 @@ private theorem sort_huge (rt : Runtime) : IpnsortSpec rt (2 ^ 64) := fun _ _ m 
 
 private theorem padding_huge (rt : Runtime) : PaddingSpec rt (2 ^ 64) := fun _ _ _ _ m h ↦ absurd h.1.1.1 (Nat.not_le.2 (rspOf m).isLt)
 
-/-- **The premise of `p05_buildProgress_of` is false** on a host with a state that has the build's precondition and the pool's placement, but a table with no placed column. -/
+/-- **Not each entry of `P05BuildProgress` has `ProgressLacks`**, on a host with a state that has the build's precondition and the pool's placement, but a table with no placed column. -/
 theorem hLack_false {rt : Runtime} {S Sw : Nat} {tb cell : BitVec 64} {off Sb : Nat} {σ : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData} (h1 : sc.tbs 0 = tb) (h2 : sc.off = off)
     (hb : BuildPre rt Sb σ T p wp cell tb sc proveBuildLoc a m) (hP : PoolPlacement σ T p wp cell sc m.dmem) (hn : ¬ TablesPlaced a.layout) :
     ¬ ∀ Ss Sp σ T p wp (sc : Scratches) a m, IpnsortSpec rt Ss → PaddingSpec rt Sp → sc.tbs 0 = tb → sc.off = off →
       BuildPre rt Sb σ T p wp cell tb sc proveBuildLoc a m → PoolPlacement σ T p wp cell sc m.dmem → ProgressLacks rt S Sw Ss Sp a :=
   fun h ↦ hn (h _ _ σ T p wp sc a m (sort_huge rt) (padding_huge rt) h1 h2 hb hP).tablesPlaced
-
-/-- **`P05BuildProgress`, if each of its entries has `ProgressLacks`.** The premise is false on a host with a state as in `hLack_false`. -/
-theorem p05_buildProgress_of
-    (hLack : ∀ Ss Sp σ T p wp (sc : Scratches) a m, IpnsortSpec rt Ss → PaddingSpec rt Sp → sc.tbs 0 = tb → sc.off = off →
-      BuildPre rt Sbuild σ T p wp cell tb sc proveBuildLoc a m → PoolPlacement σ T p wp cell sc m.dmem → ProgressLacks rt S Sw Ss Sp a) :
-    P05BuildProgress rt S Sw Sbuild tb cell off :=
-  fun h1 h2 k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a29 a30 a31 a32 a33 hPad a35 hSort
-    σ T p wp sc a htb hoff m ⟨hpre, hP⟩ ↦
-  p05_buildProgress_lacks h1 h2 k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26 a27 a28 a29 a30 a31 a32 a33 hPad a35 hSort
-    σ T p wp sc a htb hoff m ⟨hpre, hP, hLack Ss Sp σ T p wp sc a m hSort hPad htb hoff hpre hP⟩
 
 /-- **`P05` is its two clauses on the table fills and on the build's progress**: the other ten hold for each state (`p05Rest`). -/
 theorem p05_iff : P05 rt S Sw tb cell off ↔ (S ≤ Sw → cell = tb + addrOf workerIdDtpoffLabel → ScratchDtpoff off → RuntimeContracts rt S Sw tb cell off →
@@ -184,7 +173,6 @@ end ProverX64V3Clmul.Shim.PoolEntry
 
 #guard_axioms ProverX64V3Clmul.Shim.PoolEntry.progressLacks_of_run
 #guard_axioms ProverX64V3Clmul.Shim.PoolEntry.p05_buildProgress_lacks
-#guard_axioms ProverX64V3Clmul.Shim.PoolEntry.p05_buildProgress_of
 #guard_axioms ProverX64V3Clmul.Shim.PoolEntry.p05_iff
 #guard_axioms ProverX64V3Clmul.Shim.PoolEntry.hLack_false
 #guard_axioms ProverX64V3Clmul.Shim.PoolEntry.no_frozen_entry
