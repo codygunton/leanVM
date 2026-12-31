@@ -24,6 +24,7 @@ then `q`.
 
 namespace ProverAsm.Contract.Prove.Handoff
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Protocol.Verifier LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Bus.LayoutDrop (layoutBlocks)
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
@@ -33,7 +34,6 @@ open ProverAsm.Commit.X64.Ood.Entry (LendOff)
 open ProverAsm.Statement.Commit (off)
 open ProverAsm.Contract.Prove.PlacedCode (RunCode)
 open ProverAsm.Model.End (HeapBlock)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 LayoutPre headRepr_run prove_head)
 open ProverX64V3Clmul.DispKit (Runs Can CanIn ChainKind)
 open NativeRustc.ElfWitness (Sizes FlatSec)
@@ -187,7 +187,7 @@ variable {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {tb cel
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr}
 
 /-- **`prove_execution` in a call of Prove, from its entry on one path** (`ExecutionOn`). The premises are those of `prove_execution_retained_blocks`. The setup of `POOL` ends in `Ep` only (`hN`). -/
-theorem execution_onPath_ends_in {μ : ChainKind} {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem execution_onPath_ends_in [CallShape] {μ : ChainKind} {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -243,7 +243,7 @@ theorem execution_onPath_ends_in {μ : ChainKind} {Bs : HeapBlock → Prop} {Ep 
   · exact .pure fun _ hL ↦ ⟨_, (List.sublist_append_left _ _).trans hL, .inr ⟨d, rfl, hA, s', hL, .inr (.inl hs')⟩⟩
 
 /-- `execution_onPath_ends_in` for some path (`Can`). -/
-theorem execution_onPath_ends {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem execution_onPath_ends [CallShape] {Bs : HeapBlock → Prop} {Ep : MachineState → Prop} (hN : PoolUninit b.m0.dmem → ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt b.rt d) (b.rt.budget + 8) tb off) (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -255,8 +255,8 @@ theorem execution_onPath_ends {Bs : HeapBlock → Prop} {Ep : MachineState → P
         bl ebl kbl x.rho img steps st.data L (C0 ++ [st])) :=
   execution_onPath_ends_in (μ := .path) hN K L E B hv hX A h hb
 
-/-- **`prove_execution` in a call of Prove, from its entry on one path** (`ExecutionOn`). The premises are those of `prove_execution_retained_blocks`. -/
-theorem execution_onPath_in {μ : ChainKind} {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+/-- **`prove_execution` in a call of Prove, from its entry on one path** (`ExecutionOn`). The premises are those of `prove_execution_retained_blocks_on`. -/
+theorem execution_onPath_in [CallShape] {μ : ChainKind} {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
@@ -269,7 +269,7 @@ theorem execution_onPath_in {μ : ChainKind} {Bs : HeapBlock → Prop} (K : RunC
   execution_onPath_ends_in (fun _ _ ↦ .of_spec B.df (ProverX64V3Clmul.Runtime.pool_init_hole (pool_at_build B))) K L E B hv hX A h hb
 
 /-- `execution_onPath_in` for some path (`Can`). -/
-theorem execution_onPath {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
+theorem execution_onPath [CallShape] {Bs : HeapBlock → Prop} (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs szs secs sp sq sv)
     (B : ProveLibrary b.rt b.S Sw So tb cell off) {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData}
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)

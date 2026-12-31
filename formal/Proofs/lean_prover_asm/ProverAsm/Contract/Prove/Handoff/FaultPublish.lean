@@ -130,11 +130,11 @@ end ProverAsm.Contract.Prove.EntryImage
 
 namespace ProverAsm.Contract.Prove.Handoff
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Extraction LeanVM.Prover
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Runtime
 open ProverAsm.Model.End (HeapBlock EntryTypes)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Execute (ExecError)
 
 @[expose] public section
@@ -156,26 +156,26 @@ theorem fault_bytes {Block : Type} (e : ExecError) (prog : LeanIsaProgram) (inpu
 variable [Host] {Block : Type} {b : ProverX64V3Clmul.Shim.Ctx} {tb : BitVec 64} {off Sp k k' : Nat} {Hm : DataMem → BitVec 64 → Prop} {x : ProverAsm.Statement.Input}
 
 /-- **From `cpu::prove`'s entry `m` to its return with the fault.** -/
-theorem publish_fault (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
+theorem publish_fault [CallShape] (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k')
     {σ : RtState} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} {Stp : MachineState → Prop} {e : ExecError}
     (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (h : PublishStart b.rt tb off b.S x program bl x.rho σ (Hm m.dmem) m)
-    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) (faultRun e) (faultRepr Block) b.rt Sp x
+    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (faultRun e) (faultRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
     (hmc : MemcpySpec (b.S - 1024)) (hfree : FreeSpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hS : 1024 ≤ b.S) :
     Eventually (step1 Host.exe) (fun st ↦ CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e m st ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   have hsh := A.shared
-  have hpre : ProverX64V3Clmul.Shim.CpuProvePreGot (shimRepr.only (· = program)) b.rt b.S σ x program bl x.rho m := by
+  have hpre : ProverX64V3Clmul.Shim.CpuProvePreGot (callRepr.only (· = program)) b.rt b.S σ x program bl x.rho m := by
     obtain ⟨g1, g2, g3, g4⟩ := h.pre
     exact ⟨g1, g2, ProverAsm.Model.End.programAt_only.2 ⟨g3, rfl⟩, g4⟩
-  have hin : InputsOff (shimRepr.only (· = program)) (Hm m.dmem) (fun _ ↦ False) b.S σ program bl m := by
+  have hin : InputsOff (callRepr.only (· = program)) (Hm m.dmem) (fun _ ↦ False) b.S σ program bl m := by
     obtain ⟨g1, wbl, g2, g3⟩ := h.inputs
     exact ⟨g1, wbl, g2, g3⟩
   exact cpu_prove_fault (Z := callMine b.S m) (V := publishVocab tb off σ m m.dmem) hp hpre ⟨tabled_start h.shared.1, h.shared.2⟩ hin hsh.hole (fun q hq ↦ hsh.live q (.inl hq)) (fun _ ↦ .inl) (fun _ ↦ .inr)
     (ProverX64V3Clmul.Shim.ExecuteWith.execute_with_spec hpw (faultCallees_runs e x) hone hSo) hmc hfree (by omega)
 
 /-- **From `cpu::prove`'s entry `m` to its return with `InvalidRate`**, for a rate that it does not take. -/
-theorem publish_rate {C : ProverAsm.Model.Orch.Callees (EntryTypes RunTrace Block)} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) {σ : RtState} {program : ProverAsm.Model.Shim.Program}
+theorem publish_rate [CallShape] {C : ProverAsm.Model.Orch.Callees (EntryTypes RunTrace Block)} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) {σ : RtState} {program : ProverAsm.Model.Shim.Program}
     {bl : List HeapBlock} {m : MachineData} (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hρ : ¬ (1 ≤ x.rho ∧ x.rho ≤ 4)) (hS : 1024 ≤ b.S) {Stp : MachineState → Prop} :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       CpuSharedRet (publishVocab tb off σ m m.dmem) C b.rt b.S (callMine b.S m) x program x.rho σ (Hm m.dmem) m st.data) ∨ Stp st) ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ :=

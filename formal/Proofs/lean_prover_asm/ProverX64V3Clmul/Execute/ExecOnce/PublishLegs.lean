@@ -22,10 +22,10 @@ The caller is not fixed: Prove, or a Rust caller with the program in memory (`Pr
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Model.End (HeapBlock EntryTypes)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Orch (Callees)
@@ -58,10 +58,10 @@ structure LegStepsBy [Host] (tc : MachineState → (MachineState → Prop) → P
   layout : ∀ d, CallsBy (tc₃ d) (tr₃ d) (Kraken.label! ProverAsm.Contract.Bus.Callees.layoutOfLabel) (Host.addrOf (ke + 104)) (Ly d)
 
 /-- **What the callees of the three stretches give**, by steps of `tc` and `tc₃`: the contracts of `execute_with` with the run of `y` and `es` and the stops `Stp`, of `memcpy`, and of `layout_of` with the stops `Ly d` at its call from the state `d` at 69. -/
-structure LegCallees [Host] (tc : MachineState → (MachineState → Prop) → Prop) (tc₃ : MachineData → MachineState → (MachineState → Prop) → Prop) (Block : Type) (Stp : MachineState → Prop) (Ly : MachineData → MachineState → Prop) (ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (x : Input) (tb : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop)
+structure LegCallees [CallShape] [Host] (tc : MachineState → (MachineState → Prop) → Prop) (tc₃ : MachineData → MachineState → (MachineState → Prop) → Prop) (Block : Type) (Stp : MachineState → Prop) (Ly : MachineData → MachineState → Prop) (ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (x : Input) (tb : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop)
     (σ : RtState) (program : ProverAsm.Model.Shim.Program) (m : MachineData) (y : WalkState GPow) (es : List Emit) : Prop where
   executor : ∀ C : Callees (EntryTypes RunTrace Block), (∀ p, OnceRuns C (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) x p) →
-    ExecuteWithSharedBy tc Stp (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) C (pagedReprOf Block PagesOf) b.rt (b.S - 1024) x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m
+    ExecuteWithSharedBy tc Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) C (pagedReprOf Block PagesOf) b.rt (b.S - 1024) x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m
   copy : ProverX64V3Clmul.Shim.CpuProve.MemcpyBy tc (b.S - 1024)
   layout : ∀ d r, ReturnsBy (tc₃ d) (Ly d) (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d r) (LayoutBack b.rt (execStack b) d r)
 
@@ -73,7 +73,7 @@ variable [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : Input} {tb : BitVec 64} {of
   {szs : Sizes} {secs : List (FlatSec Instr ConstExpr)} {sp sq sv : FlatSec Instr ConstExpr} {ex : LeanVM.Semantics.Execution x.prog} {Et Ep : MachineState → Prop}
 
 /-- **From `cpu::prove`'s call at `m` to 23, 69 and 118**, for any step relations of the stretches and any of the callees' contracts (`LegCallees`), which are taken for the serial run. -/
-theorem publish_legs_by (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (hS0 : 3968 ≤ b.S) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
+theorem publish_legs_by [CallShape] (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (L : BuildRunLink) (hS0 : 3968 ≤ b.S) (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
     (hex : LeanVM.Prover.Exec.execute x.prog x.input x.adv = .ok ex)
     -- The call of `cpu::prove`.

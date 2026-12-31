@@ -26,6 +26,7 @@ No premise speaks of the number of processors, of the system's threads or of the
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -50,7 +51,7 @@ open scoped List
 
 /-- **What a call of Prove with the pool set up comes to**, on the list `L` of all states of its run: a return before `cpu::prove`'s call (`EarlyBack`), a return with status 18 (`LateBack`), the state at 2658
 with all that the next stage gets, after `prove_execution`'s entry, 118, 1856 and 2656 in this order (`CommitReadyOn`), or a failed allocation. -/
-inductive WarmEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd : Nat) (M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr)
+inductive WarmEnd [CallShape] [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off cd : Nat) (M : BitVec 64 → Prop) (t : Option ProverX64V3Clmul.Hints.GPowHdr)
     (x : ProverAsm.Statement.Input) {ex : Execution x.prog} (Rp : ReplayFacts x.prog x.input ex) (L : List MachineState) : Prop
   | refused {q : MachineState} (mem : q ∈ L) (back : EarlyBack C₀ b tb off M x q)
   | late {f : MachineState} {program : ProverAsm.Model.Shim.Program} {y : WalkState GPow} {es : List Emit} (mem : f ∈ L) (back : LateBack Block b tb off M t x program y es f)
@@ -121,7 +122,7 @@ theorem prove_run_cold
     fun _ _ h σ T m hm ↦ (h σ T m hm).mono fun _ h ↦ h.imp_right (⟨hu, ·⟩)⟩) hl hm hp hcd hpl hks hke L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts
 
 /-- `RunOut` with no stop in a setup, in short. -/
-theorem RunOut.warm {Rp : ReplayFacts x.prog x.input ex} {l : List MachineState}
+theorem RunOut.warm [CallShape] {Rp : ReplayFacts x.prog x.input ex} {l : List MachineState}
     (h : RunOut .alloc AtStop (fun _ ↦ False) (fun _ ↦ False) AllocCause C₀ b tb off cd S k ks ke M t x Rp l) (hv : ProverAsm.Statement.ValidInput x) : WarmEnd C₀ b tb off cd M t x Rp l := by
   cases h with
   | refused path _ back => exact .refused (path.subset (List.mem_append_right _ (List.mem_singleton_self _))) back

@@ -16,13 +16,13 @@ linked file: `BuildLink`, and the path error's address that is not `0`.
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Statement
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Build.X64 (GPowTablesAt gPowBlocks gPowTablesLabel)
 open ProverAsm.Contract.Bus.LayoutDrop (layoutBlocks)
 open ProverAsm.Model.End (HeapBlock)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim.ProveExec (hF HeadRepr LayoutPre headPre_of headRepr_run)
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 
@@ -40,8 +40,8 @@ variable {e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes Tra
 
 /-- **A byte of data memory at the entry**, none of the runtime's, in no live block and off the call's stack, is so at
 118. -/
-theorem At118At.kept_off (h1 : At118At cold rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hX : HeadRepr XR)
-    (h : ProveExecutionHeldPre H shimRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+theorem At118At.kept_off [CallShape] (h1 : At118At cold rt H me (S + 8) σ T pool wp cell tb sc mx d σ1 m1) (hX : HeadRepr XR)
+    (h : ProveExecutionHeldPre H callRepr XR rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hm : (mx.dmem.get? q).isSome) (ho : ¬ σ.own q) (hs : ¬ scratchRet mx (S + hF.P + 8) q) :
     (m1.dmem.get? q).isSome ∧ ¬ σ1.own q ∧
       ((∀ b ∈ σ.live, ¬ InRange b.1 b.2 q) → ∀ b ∈ σ1.live, ¬ InRange b.1 b.2 q) := by
@@ -190,11 +190,11 @@ theorem image_stack (W : WarmBaseAt cold σ mx tb off n unit R buf cap T pool wp
 /-- **The state at 118 is a start of the build**, with a pool that is ready or with none, at arguments `a` of the run.
 `hstk`: the stack that the call may use is off
 the blocks that are live at the entry. -/
-theorem At118At.start_of
+theorem At118At.start_of [CallShape]
     (W : WarmBaseAt cold σ mx tb off (S + hF.P + 8) unit R buf cap T pool wp cell sc)
     (P : PoolPlaced σ T pool wp cell sc mx.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem)
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hc : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
-    (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+    (h : ProveExecutionHeldPre Hw callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
     (h1 : At118At cold rt Hw mx (S + 8) σ T pool wp cell tb sc mx d σ1 m1)
     (C : CallerFacts rt Hw (S + hF.P + 8) (S + 8) σ σ1 mx d m1 bl (ebl ++ kbl) bs)
@@ -282,11 +282,11 @@ theorem At118At.start_of
 /-- **The state at 118 is a start of the build**, at arguments of the run that hold the steps' lanes. The last three
 facts
 are for the build's end: which arguments these are, the layout, and that the trace's blocks were live at the entry. -/
-theorem At118At.start
+theorem At118At.start [CallShape]
     (W : WarmBaseAt cold σ mx tb off (S + hF.P + 8) unit R buf cap T pool wp cell sc)
     (P : PoolPlaced σ T pool wp cell sc mx.dmem) (hpl : 2 ≤ T → PoolPlaces σ T pool wp cell sc mx.dmem)
     (hT : GPowTablesAt σ mx.dmem) (hb : TablesBuilt mx.dmem) (hc : BuildLink) (hpath : addrOf hrkPathError ≠ 0)
-    (h : ProveExecutionHeldPre Hw shimRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
+    (h : ProveExecutionHeldPre Hw callRepr (runRepr Block) rt (S + hF.P + 8) σ x program bl e ks ebl kbl ρ mx)
     (hstk : ∀ b ∈ σ.live, ∀ q, InRange b.1 b.2 q → ¬ scratchRet mx (S + hF.P + 8) q)
     (hL : LayoutPre (S + hF.P + 8) σ mx) (hC : BuildCaller bl (ebl ++ kbl) mx)
     (hrun : RunKnownAt prog img steps e program ks)

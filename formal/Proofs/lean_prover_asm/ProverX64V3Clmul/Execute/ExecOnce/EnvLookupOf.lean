@@ -24,6 +24,7 @@ the stronger assumption, and the converse does not follow.
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open NativeRustcX64 ProverAsm.Runtime
 open ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement (Input)
@@ -69,7 +70,7 @@ theorem EnvLookupSite.of_getenv [Host] {rt : Runtime} {k k' S0 S off : Nat} (hp 
 
 /-- **The lookup's contract as `once_closed_in` takes it**: `hs`, `hRC`, `h1` and `h3` are premises of that theorem. `hvar`, `hget`: the placed code; `hge`: `DBG_PROF` is
 not set. -/
-theorem envLookup_once [Host] {rt : Runtime} {tb : BitVec 64} {off S0 Sl Sw Sc S : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
+theorem envLookup_once [CallShape] [Host] {rt : Runtime} {tb : BitVec 64} {off S0 Sl Sw Sc S : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData}
     (hvar : ∃ k, Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k) (hget : ∃ k, Placed ProverX64V3Clmul.Runtime.Getenv0.code k)
     (hge : GetenvDbgProfSpec (rt.withBudget Sl) Sl) (hs : PublishStart (rt.withBudget Sl) tb off S0 x program bl0 ρ σ0 H0 m0)
