@@ -13,6 +13,7 @@ public meta import ProverAsm.Bus.X64.Products.BIN.Cuts
 public meta import ProverAsm.Bus.X64.Products.RET.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
 import Elf.X64.Sym.Cfg.DecideFast
+meta import Elf.X64.Sym.Cfg.DecideFast
 
 /-!
 # `gkr::prove_products_with`: `R`'s and `LH`'s walks and their edges
