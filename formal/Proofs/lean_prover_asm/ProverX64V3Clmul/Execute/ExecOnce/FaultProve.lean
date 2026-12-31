@@ -38,6 +38,7 @@ different stops. `prove_fault_if` is the one proof of both.
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 LeanVM LeanVM.Semantics LeanVM.Prover
 open ProverAsm.Contract.Layout ProverAsm.Contract.Prove ProverAsm.Contract.Prove.EntryImage ProverAsm.Contract.Prove.Handoff
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64
@@ -237,11 +238,11 @@ private theorem fault_from_call {st : MachineState} {G : MachineState → Prop} 
     ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hl hcb hcpu).mono fun _ h ↦ h.imp_left fun ⟨e1, ⟨hrate, hbuf, _, _, hw⟩, e2⟩ ↦ ⟨e1, fault_status hρ hrate hbuf hw, e2⟩
 
 /-- **What is known at `cpu::prove`'s call** at `st`, in a call of Prove from `b`: the runtime is at `σ`, and `start` made `program`, in the blocks `bl`. The parts are those that `return_from_call` takes. -/
-@[expose] def CallKnown (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (R M : BitVec 64 → Prop) (t : Option GPowHdr) (σ : RtState)
+@[expose] def CallKnown [CallShape] (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : ProverAsm.Statement.Input) (R M : BitVec 64 → Prop) (t : Option GPowHdr) (σ : RtState)
     (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (st : MachineState) : Prop :=
   AtProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x σ program bl st.data ∧ ProverX64V3Clmul.Shim.ProgramApart bl st.data ∧
     ExecLoaded (fun p ↦ callMine b.S st.data p ∨ HeldMem σ (callMem tb M t st.data.dmem) p) σ st.data tb off ∧
-    EntryBlocks b (sharedMem tb M t) (callMem tb M t st.data.dmem) σ st.data ∧ CallRestart shimRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ program bl st
+    EntryBlocks b (sharedMem tb M t) (callMem tb M t st.data.dmem) σ st.data ∧ CallRestart callRepr b tb (tb + addrOf workerIdDtpoffLabel) off x R M t σ program bl st
 
 /-- **From Prove's entry to `cpu::prove`'s call** (`CallKnown`), or to a return before it, or to a failed allocation of `start`. The input and the rate may be any: nothing is asked of them. -/
 theorem prove_to_call {So : Nat} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hpath : addrOf ProverAsm.Runtime.hrkPathError ≠ 0) (hlk : ExecLink)

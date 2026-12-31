@@ -13,6 +13,7 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Prove
 open ProverAsm.Model.End (HeapBlock StartPost)
 open ProverAsm.Model.End.Repr (shimRepr)
@@ -33,10 +34,10 @@ theorem startPost_of_owned {outp res : BitVec 64} {σ σ' : RtState} {m : Machin
     obtain ⟨e1, p', bl, e2, e3, e4, e5, e6⟩ := h
     exact ⟨e1, p', bl, e2, e3, ⟨e4.1, e4.2.1, e4.2.2.1, fun i hi ↦ (e4.2.2.2 i hi).1⟩, e5, e6⟩
 
-theorem runOk_of_owned {b : ProverX64V3Clmul.Shim.Ctx} {r : Run} (h : RunOk (owned L) b x r) : RunOk shimRepr b x r :=
+theorem runOk_of_owned [CallShape] {b : ProverX64V3Clmul.Shim.Ctx} {r : Run} (h : RunOk (owned L) b x r) : RunOk callRepr b x r :=
   { h with witness := ⟨h.witness.1, h.witness.2.1, h.witness.2.2.1, fun i hi ↦ (h.witness.2.2.2 i hi).1⟩ }
 
-/-- **`CallRestart` for `shimRepr`**, from the one for `owned L`. -/
+/-- **`CallRestart` for `callRepr`**, from the one for `owned L`. -/
 theorem _root_.ProverAsm.Contract.Prove.CallRestart.of_owned {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off : Nat} {R M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {σ : RtState}
     {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {st : MachineState} (h : CallRestart (owned L) b tb cell off x R M t σ program bl st) :
     CallRestart shimRepr b tb cell off x R M t σ program bl st := by

@@ -44,6 +44,8 @@ What follows `prove_execution`'s entry is `end_from_entry` (`EndFrom.lean`), whi
 
 A listed stop inside a setup is by its set of ends: with `TopoOwn`, `PoolOwn` the place is the entry of the setup's call that does not return.
 
+**The program is the C entry's** (`shimShape`): nothing is said here of one with function ranges and source lines.
+
 **Not said**: in `publishedStop`, where after 23 `r` was; the first arrival at a place (`Own` says how `r` went, outside the calls); for `fault`, whether 23 is on `r`; what follows 118. The number of pages is the parameter `N`.
 -/
 

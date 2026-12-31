@@ -16,10 +16,10 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Model.End (HeapBlock EntryTypes)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Orch (Callees)
@@ -42,7 +42,7 @@ def LayoutStop [Host] (r : Nat → MachineState) (rt : Runtime) (S ke : Nat) (m 
   ∃ u, d ≤ u ∧ Own r (OnTo118 ke) (Kraken.label! layoutOfLabel) (Host.addrOf (ke + 104)) d u ∧ StopInCall r AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry rt S ke m) (LayoutBack rt S m) u z
 
 /-- **The published run of the call of `cpu::prove` at the place `c`, at the places `p`, `d` and `z` of `r`**: on the program `program` in the blocks `bl` with the runtime at `σ`; `m` is the state at the call. `own23`, `own69` and `end_` say how `r` went from one to the next. Or the call of `layout_of` ended in `Ly`. -/
-inductive PublishedAt [Host] (r : Nat → MachineState) (Block : Type) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat)
+inductive PublishedAt [CallShape] [Host] (r : Nat → MachineState) (Block : Type) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat)
     (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c p d z : Nat) : Prop
   | mk {σO σL : RtState} {HO HL : BitVec 64 → Prop} {ebl kbl : List HeapBlock} {y : WalkState GPow} {es : List Emit} {P : Nat} (order : c ≤ p ∧ p ≤ d ∧ d ≤ z)
       (powers : ProgramPowersAt σ m.dmem) (serial : ∃ m1, SerialRun x program m1 y es) (pages : N (serialExec (Block := Block) program y es) P)
@@ -58,10 +58,10 @@ def PassedWay [Host] (r : Nat → MachineState) (kp ke : Nat) (Y : Int64 → Pro
   Along r (fun q ↦ OnTo23 kp q ∨ Y q) c p ∧ Along r (fun q ↦ OnTo69 kp ke q ∨ Y q) p d ∧ Along r (fun q ↦ OnTo118 ke q ∨ Y q) d z
 
 /-- **The callees' contracts, by steps of `tc`**, for the run of `y` and `es`: `execute_with` with the stops `Stp`, `memcpy`, and `layout_of` with a failed allocation as its stop. -/
-structure CalleeRuns [Host] (tc : MachineState → (MachineState → Prop) → Prop) (Block : Type) (Stp : MachineState → Prop) (ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (x : Input) (tb : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop)
+structure CalleeRuns [CallShape] [Host] (tc : MachineState → (MachineState → Prop) → Prop) (Block : Type) (Stp : MachineState → Prop) (ke : Nat) (b : ProverX64V3Clmul.Shim.Ctx) (x : Input) (tb : BitVec 64) (off : Nat) (Hm : DataMem → BitVec 64 → Prop)
     (σ : RtState) (program : ProverAsm.Model.Shim.Program) (m : MachineData) (y : WalkState GPow) (es : List Emit) : Prop where
   executor : ∀ C : Callees (EntryTypes RunTrace Block), (∀ p, OnceRuns C (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) x p) →
-    ExecuteWithSharedBy tc Stp (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) C (pagedReprOf Block PagesOf) b.rt (b.S - 1024) x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m
+    ExecuteWithSharedBy tc Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) C (pagedReprOf Block PagesOf) b.rt (b.S - 1024) x (fun q ↦ callMine b.S m q ∨ HeldMem σ (Hm m.dmem) q) σ m
   copy : ProverX64V3Clmul.Shim.CpuProve.MemcpyBy tc (b.S - 1024)
   layout : ∀ d g, ReturnsBy tc AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) ke d g) (LayoutBack b.rt (execStack b) d g)
 
@@ -102,7 +102,7 @@ theorem legSteps_place {r : Nat → MachineState} (hr : Trace r) {c : Nat} {m : 
     layout := fun _ ↦ callEnds_place (ret_ne hke hlc) }
 
 /-- **From the call of `cpu::prove` at the place `c` of `r` to the published run at its places, or to a stop of `execute_with`** (see the module's docstring). -/
-theorem publish_places (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hlc : ∃ k, Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) (L : BuildRunLink) (hS0 : 3968 ≤ b.S)
+theorem publish_places [CallShape] (hke : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke) (hkp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hlc : ∃ k, Placed ProverX64V3Clmul.Witness.LayoutLayoutOf.code k) (L : BuildRunLink) (hS0 : 3968 ≤ b.S)
     (hv : ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- `r` is one execution, which passes the steps of `tc` from `c` on.
     {r : Nat → MachineState} (hr : Trace r) {c : Nat} {tc : MachineState → (MachineState → Prop) → Prop} {Y : Int64 → Prop} (hp : Passed r c Y tc)

@@ -29,10 +29,10 @@ So this is not the first arrival among all states of `r`. `FirstArrivals` is the
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime
 open ProverAsm.Statement (Input ValidInput)
 open ProverAsm.Model.End (HeapBlock EntryTypes)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverAsm.Model.Hints (GPow)
 open ProverAsm.Model.Execute (WalkState)
 open ProverAsm.Model.Orch (Callees)
@@ -60,7 +60,7 @@ def PagesExact {Block : Type} (e : ProverAsm.Model.Orch.Execution (EntryTypes Ru
 
 - `published`: the published run at the places `p`, `d` and `z` (`PublishedAt`); `z` is 118, the range error at 112, or a failed allocation inside `layout_of`. `clean`: no state from `c` to `z` is a failed allocation or an end of a setup;
 - `stopped`: the first state from `c` on that is a failed allocation or an end inside a setup, at the place `n`. For a setup that never returns this is the setup's entry; its stop comes later (`own` of `OwnEnd`). `before`: `r` has not come to the end `z` of a published run up to `n`. So a stop after 118 or 112 is not one. Nothing is said of 23 before it. -/
-inductive CallPublication [Host] (r : Nat → MachineState) (Block : Type) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop) (Et Ep : MachineState → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat)
+inductive CallPublication [CallShape] [Host] (r : Nat → MachineState) (Block : Type) (N : ProverAsm.Model.Orch.Execution (EntryTypes RunTrace Block) → Nat → Prop) (Et Ep : MachineState → Prop) (Ly : MachineData → Nat → Nat → Prop) (kp ke : Nat)
     (b : ProverX64V3Clmul.Shim.Ctx) (tb : BitVec 64) (off : Nat) (x : Input) (σ : RtState) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (m : MachineData) (c : Nat) : Prop
   | published {p d z : Nat} (run : PublishedAt r Block N Ly kp ke b tb off x σ program bl m c p d z) (clean : ∀ j, c ≤ j → j < z → ¬ ListedStop Et Ep b tb off (r j))
   | stopped {n : Nat} (order : c ≤ n) (stop : ListedStop Et Ep b tb off (r n)) (first : ∀ j, c ≤ j → j < n → ¬ ListedStop Et Ep b tb off (r j)) (before : ∀ p d z, PublishedAt r Block N Ly kp ke b tb off x σ program bl m c p d z → n < z)
@@ -81,16 +81,16 @@ section
 variable {x : Input} {tb : BitVec 64} {off Sw S Sc : Nat} {Block : Type} {Et Ep : MachineState → Prop}
 
 /-- **The contract of `execute_with` with the serial run, on any host**: from the placed code, the state at `cpu::prove`'s entry, the library's contracts and the ends `Et`, `Ep` of the two setups. A stop is a failed allocation or an end inside a setup of a run from `s0`, or it is a state that no run from `s0` reaches. -/
-theorem executor_any [H : Host] {rt : Runtime} {S0 T ko kx kg kh : Nat} (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hkx : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kx) (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code ko)
+theorem executor_any [CallShape] [H : Host] {rt : Runtime} {S0 T ko kx kg kh : Nat} (hf : ProverAsm.Model.Segments.eventsFit x.adv = true) (hkx : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kx) (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code ko)
     (hps : Placed SegmentsRun.code kg) (hkm : Placed ExecuteMemMem.code kh) (hvar : ∃ k, Placed ProverX64V3Clmul.Runtime.EnvVarInner.code k) (hget : ∃ k, Placed ProverX64V3Clmul.Runtime.Getenv0.code k) (c1 : OnceCode) (c2 : ProverX64V3Clmul.Execute.SegRun.Top.SegRunPlaced) (c3 : ExtraPlaced)
     {σ : RtState} {H0 : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {m : MachineData} (hs1 : PublishStart rt tb off S0 x program bl x.rho σ H0 m) (hld : ExecLoaded (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m tb off)
     (hst : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hRC : RuntimeContracts rt rt.budget Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : NativeRustcX64.DfKept) (hge : GetenvDbgProfSpec rt rt.budget)
     (h1 : rt.budget + 6128 ≤ Sc) (h2 : Sc + SegRun.workerFrame ≤ Sw) (h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame) (h4 : S + segRunFrame + frameSize + 672 ≤ T)
     (s0 : MachineState) (hN : PoolUninit m.dmem → SetupsEnd Et Ep rt tb off) {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hser : SerialRun x program m1 y es)
     {C : Callees (EntryTypes RunTrace Block)} (hC : ∀ p, OnceRuns C (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) x p) :
-    ExecuteWithShared (fun st ↦ (AllocAbort st ∨ SetupStopOf Et Ep rt tb off s0 st) ∨ ¬ Runs Host.exe s0 st) (publishVocab tb off σ m m.dmem) (shimRepr.only (· = program)) C (pagedReprOf Block PagesOf) rt T x (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m := by
+    ExecuteWithShared (fun st ↦ (AllocAbort st ∨ SetupStopOf Et Ep rt tb off s0 st) ∨ ¬ Runs Host.exe s0 st) (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) C (pagedReprOf Block PagesOf) rt T x (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m := by
   have once : ExecuteOnceSharedIn (fun st ↦ (AllocAbort st ∨ SetupStopOf Et Ep rt tb off s0 st) ∨ ¬ Runs Host.exe s0 st) (publishVocab tb off σ m m.dmem)
-      (shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m :=
+      (callRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) rt (S + segRunFrame + frameSize) x (fun q ↦ callMine S0 m q ∨ HeldMem σ H0 q) σ m :=
     fun σ' H' program' bl' seg m' hm' ↦ (once_limit_exact (Block := Block) (W := fun st ↦ AtStop st ∨ Et st ∨ Ep st) (fun _ ↦ .inl) (fun _ h ↦ .inr (.inl h)) (fun _ h ↦ .inr (.inr h)) hpl hps hkm c1 c2 c3 hs1 hld hst hv hser hRC hdk
       (envLookup_once hvar hget hge hs1 hRC h1 h3) h1 h2 h3 s0 hN σ' H' program' bl' seg m' hm').mono fun _ h ↦ h.imp_right (·.imp_left fun h ↦ by
         rcases h with h | h | h
@@ -109,7 +109,7 @@ theorem listed_on {r : Nat → MachineState} {n : Nat} (h : AllocAbort (r n) ∨
   h.imp_right (·.imp (fun ⟨S, h1, h2, σ, h⟩ ↦ ⟨S, h1, h2, σ, h.1.on, h.2⟩) fun ⟨S, h1, h2, σ, T, h⟩ ↦ ⟨S, h1, h2, σ, T, h.1.on, h.2⟩)
 
 /-- **The callees' contracts by the machine's steps**, on the execution `r`: a stop of `execute_with` is a failed allocation or an end inside a setup, or it is a state that no run from `s0` reaches. -/
-theorem callees_exe
+theorem callees_exe [CallShape]
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.
@@ -140,7 +140,7 @@ theorem callees_exe
   exact ⟨fun _ hC ↦ executor_any hf hkx hpl hps hkm hvar hget c1 c2 c3 hs1 hld A.made hv B.contracts B.df hge h1 h2 h3 (by omega) s0 hN hser hC, hlib.1, hown⟩
 
 /-- **From a call of `cpu::prove` in one given execution to the published run and on, outside the calls.** -/
-theorem call_publication
+theorem call_publication [CallShape]
     -- No instruction's hints look at more than `2 ^ 30 - 8` cells.
     (hf : ProverAsm.Model.Segments.eventsFit x.adv = true)
     -- The placed code.

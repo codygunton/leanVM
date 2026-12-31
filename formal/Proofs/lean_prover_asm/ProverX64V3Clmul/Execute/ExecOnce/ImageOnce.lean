@@ -13,12 +13,13 @@ import ProverAsm.Heavy
 
 namespace ProverX64V3Clmul.Execute.ExecOnce
 
+open ProverAsm.Model.End.Repr (CallShape)
 open ProverAsm.Runtime ProverAsm.Contract.Prove.EntryImage
 
 public section
 
 /-- **What `execute_once` takes of the image**, from the image as it is loaded. -/
-theorem ExecLoaded.image [Host] {Z : BitVec 64 → Prop} {σ0 : RtState} {m0 : MachineData} {tb : BitVec 64} {off : Nat} (h : ExecLoaded Z σ0 m0 tb off) :
+theorem ExecLoaded.image [CallShape] [Host] {Z : BitVec 64 → Prop} {σ0 : RtState} {m0 : MachineData} {tb : BitVec 64} {off : Nat} (h : ExecLoaded Z σ0 m0 tb off) :
     OnceImage Z σ0 m0 tb off where
   once := h.once
   loop := h.loop

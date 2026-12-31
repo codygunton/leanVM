@@ -19,11 +19,11 @@ run has no unwritten reads, it goes on from that state to directive 69 of `prove
 
 namespace ProverAsm.Contract.Prove.EntryImage
 
+open ProverAsm.Model.End.Repr (CallShape callRepr)
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Contract.Layout
 open ProverAsm.Statement.Commit.X64 (InRegions)
 open ProverAsm.Statement.Build.X64 (gPowBlocks GPowTablesAt)
 open ProverAsm.Model.End (HeapBlock fieldOf EntryTypes ProgramRepr)
-open ProverAsm.Model.End.Repr (shimRepr)
 open ProverX64V3Clmul.Shim (CpuProvePreGot)
 open ProverX64V3Clmul.Shim.ProveExec (hF At69 headRepr_run)
 open ProverAsm.Model.Orch (Execution Blocks Callees)
@@ -36,12 +36,12 @@ open ProverAsm.Model.Orch (Execution Blocks Callees)
 - `fixed`: the shared memory has no byte that the image fixes (`SharedCall.off`);
 - `prog`, `result`: the program's 216 bytes are in no live block and apart from the result's slot;
 - `input`: the public input's 48 bytes are in no live block. -/
-structure PublishStart [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (off S : Nat) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
+structure PublishStart [CallShape] [Kraken.Labels] (rt : Runtime) (tb : BitVec 64) (off S : Nat) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program)
     (bl : List HeapBlock) (ρ : Nat) (σ0 : RtState) (H0 : BitVec 64 → Prop) (m0 : MachineData) : Prop where
-  pre : CpuProvePreGot shimRepr rt S σ0 x program bl ρ m0
+  pre : CpuProvePreGot callRepr rt S σ0 x program bl ρ m0
   rate : 1 ≤ ρ ∧ ρ ≤ 4
   shared : SharedAt (readyVocab tb (tb + addrOf workerIdDtpoffLabel) off σ0 m0) S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0
-  inputs : InputsOff shimRepr H0 (fun _ ↦ False) S σ0 program bl m0
+  inputs : InputsOff callRepr H0 (fun _ ↦ False) S σ0 program bl m0
   image : ImageHere proveImage S σ0 tb off m0
   objs : ∀ o ∈ [((reg m0 .rdi, 296) : HeapBlock), (reg m0 .rsi, 216), (reg m0 .r8, 48)], ∀ q, InRange o.1 o.2 q → ¬ InRegions (imageRegions proveImage tb) q
   stack : StackOffLive σ0 (rspOf m0 - BitVec.ofNat 64 S) (S + 8)
@@ -130,7 +130,7 @@ variable [Host] {Block : Type} {rt : Runtime} {tb : BitVec 64} {off S Sc P : Nat
   {bl ebl kbl : List HeapBlock} {e : Execution (EntryTypes RunTrace Block)} {ks : Blocks} {ρ : Nat} {σ0 σ σ' : RtState} {H0 H H' : BitVec 64 → Prop} {m0 m mx : MachineData}
 
 /-- A byte of the image is none that the runtime or a heap block can come to hold in the call. -/
-theorem PublishStart.not_src (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) {q : BitVec 64} (hq : InRegions (imageRegions proveImage tb) q) : ¬ SrcByte σ0 m0 q := by
+theorem PublishStart.not_src [CallShape] (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) {q : BitVec 64} (hq : InRegions (imageRegions proveImage tb) q) : ¬ SrcByte σ0 m0 q := by
   obtain ⟨r, hr, hx⟩ := hq
   obtain ⟨h1, h2, -, -, h3⟩ := h.image.byte hr hx
   rintro (h | h | ⟨b, hb, h⟩)
@@ -139,7 +139,7 @@ theorem PublishStart.not_src (h : PublishStart rt tb off S x program bl ρ σ0 H
   · exact h3 b hb h
 
 /-- A byte of the caller's program or public input, or of the call's stack. -/
-theorem PublishStart.own (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) {q : BitVec 64} :
+theorem PublishStart.own [CallShape] (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) {q : BitVec 64} :
     (InRange (reg m0 .rsi) 216 q ∨ InRange (reg m0 .r8) 48 q → (m0.dmem.get? q).isSome ∧ ¬ σ0.own q ∧ ¬ scratchRet m0 S q) ∧
       (scratchRet m0 S q → ¬ SrcByte σ0 m0 q) := by
   obtain ⟨hrt, -, -, -, -, -, -, -, -, -, hobj, -⟩ := id h.pre
@@ -160,7 +160,7 @@ theorem PublishStart.own (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0
       exact Fragment.not_apart (hrt.2.2.1.2.2 b hb).2.1 (by unfold NoWrap; omega) hx hq (h.stack b hb)
 
 /-- The bytes at `rsp + o` of `cpu::prove`'s frame are on the call's stack. -/
-theorem PublishStart.slot (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) (hS : 1024 ≤ S) {o n : Nat} (ho : o + n ≤ 1024) :
+theorem PublishStart.slot [CallShape] (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) (hS : 1024 ≤ S) {o n : Nat} (ho : o + n ≤ 1024) :
     NoWrap (ProverX64V3Clmul.Shim.CpuProve.base m0 + BitVec.ofNat 64 o) n ∧
       ∀ q, InRange (ProverX64V3Clmul.Shim.CpuProve.base m0 + BitVec.ofNat 64 o) n q → scratchRet m0 S q := by
   have h0 := h.pre.1.1.1
@@ -176,8 +176,8 @@ theorem PublishStart.slot (h : PublishStart rt tb off S x program bl ρ σ0 H0 m
     exact ProverX64V3Clmul.Shim.CpuProve.scratchRet_frame h.pre.1 hS (by show o + i < 1024 + 8; omega)
 
 /-- **`prove_execution`'s entry in that call.** `hnew`: the run's blocks are none of the program's. -/
-theorem PublishStart.entry (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) (hS : Sc + 1024 ≤ S) {V : ExecVocab}
-    (hpre : ProveExecutionFreedPre (shimRepr.only (· = program)) (pageRepr Block P) rt Sc σ x program bl e ks ebl kbl ρ mx)
+theorem PublishStart.entry [CallShape] (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) (hS : Sc + 1024 ≤ S) {V : ExecVocab}
+    (hpre : ProveExecutionFreedPre (callRepr.only (· = program)) (pageRepr Block P) rt Sc σ x program bl e ks ebl kbl ρ mx)
     (hsh : SharedAt V Sc σ H [(reg mx .rdi, 296), (reg mx .rsi, 216), (reg mx .rdx, 296), (reg mx .rcx, 24), (reg mx .r8, 48)] mx)
     (hap : ∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) (hseg : RunSeg (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 σ mx) (ha : ExecutionArgs m0 mx)
     (hnew : ∀ b ∈ bl, b ∉ ebl ++ kbl) (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30) :
@@ -260,7 +260,7 @@ theorem PublishStart.entry (h : PublishStart rt tb off S x program bl ρ σ0 H0 
     rowsLe := hrl }
 
 /-- **Directive 23 from `execute_with`'s return**, for the page counts that `N` allows. -/
-theorem PublishStart.published_of {k : Nat} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) (hS : Sc + 1024 ≤ S) {V : ExecVocab} {Z : BitVec 64 → Prop} {st : MachineState}
+theorem PublishStart.published_of [CallShape] {k : Nat} {N : Execution (EntryTypes RunTrace Block) → Nat → Prop} (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) (hS : Sc + 1024 ≤ S) {V : ExecVocab} {Z : BitVec 64 → Prop} {st : MachineState}
     (hr : ProverX64V3Clmul.Shim.CpuProve.AtReturn k S m0
       (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V.whole (pagedReprOf Block N) rt Sc Z σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st)
     (he : (pageReprOf Block N P).execAt st.data.dmem (ProverX64V3Clmul.Shim.CpuProve.base m0 + BitVec.ofNat 64 384) e ebl) :
@@ -332,7 +332,7 @@ theorem PublishStart.published_of {k : Nat} {N : Execution (EntryTypes RunTrace 
     exact hl.2 (liveApart_eq R.pre.2.2.1 hl.1 h1 (inRange_offset hpos) hs ▸ h2)
 
 /-- **Directive 23 from `execute_with`'s return.** -/
-theorem PublishStart.published {k : Nat} (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) (hS : Sc + 1024 ≤ S) {V : ExecVocab} {Z : BitVec 64 → Prop} {st : MachineState}
+theorem PublishStart.published [CallShape] {k : Nat} (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) (hS : Sc + 1024 ≤ S) {V : ExecVocab} {Z : BitVec 64 → Prop} {st : MachineState}
     (hr : ProverX64V3Clmul.Shim.CpuProve.AtReturn k S m0
       (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V.whole (pagedRepr Block) rt Sc Z σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st)
     (he : (pageRepr Block P).execAt st.data.dmem (ProverX64V3Clmul.Shim.CpuProve.base m0 + BitVec.ofNat 64 384) e ebl) :
@@ -340,10 +340,10 @@ theorem PublishStart.published {k : Nat} (h : PublishStart rt tb off S x program
   h.published_of (N := fun e P ↦ e.mem.pages ≤ P) hS hr he
 
 /-- **`cpu::prove` publishes the run**: directive 23 with it, and from that state directive 69 of the same call. `hone` is `execute_once`'s contract in this call. -/
-theorem publish_run {k kx ke So : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpx : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kx)
+theorem publish_run [CallShape] {k kx ke So : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) (hpx : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kx)
     (hpe : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code ke)
     (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0) {Stp : MachineState → Prop}
-    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (shimRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) rt So x
+    (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ0 m0 m0.dmem) (callRepr.only (· = program)) (oneRun e ks) (pagedRepr Block) rt So x
       (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hpl : program.decoded.prog.length.log2 ≤ 31) (hml : e.mem.len.log2 ≤ 32) (hrl : ∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30)
     (hmc : MemcpySpec Sc) (hSo : So + 672 ≤ Sc) (hSf : hF.P + 8 ≤ Sc) (hS : Sc + 1024 ≤ S) :
@@ -353,10 +353,10 @@ theorem publish_run {k kx ke So : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPr
       ⟨m0, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   obtain ⟨C, hC, hrun⟩ := callees_one e ks
   have hV : SharedAt (publishVocab tb off σ0 m0 m0.dmem) S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0 := ⟨tabled_start h.shared.1, h.shared.2⟩
-  have hpre : CpuProvePreGot (shimRepr.only (· = program)) rt S σ0 x program bl ρ m0 := by
+  have hpre : CpuProvePreGot (callRepr.only (· = program)) rt S σ0 x program bl ρ m0 := by
     obtain ⟨g1, g2, g3, g4⟩ := h.pre
     exact ⟨g1, g2, ProverAsm.Model.End.programAt_only.2 ⟨g3, rfl⟩, g4⟩
-  have hin : InputsOff (shimRepr.only (· = program)) H0 (fun _ ↦ False) S σ0 program bl m0 := by
+  have hin : InputsOff (callRepr.only (· = program)) H0 (fun _ ↦ False) S σ0 program bl m0 := by
     obtain ⟨g1, wbl, g2, g3⟩ := h.inputs
     exact ⟨g1, wbl, g2, g3⟩
   refine (cpu_prove_shared_mid (Z := callMine S m0) (Stp := Stp) (XR := pagedRepr Block) (XR' := pageRepr Block)
