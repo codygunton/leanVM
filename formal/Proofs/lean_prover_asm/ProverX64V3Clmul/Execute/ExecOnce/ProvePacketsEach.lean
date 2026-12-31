@@ -129,8 +129,7 @@ theorem prove_packets_each {md : ProverX64V3Clmul.Execute.SegRun.Top.SegMode}
     obtain ⟨i2, a2, h'⟩ := h.retained hr hl hm hcd B
     obtain ⟨p2, hw, i3, a3, h'⟩ := h'.resolve_left stop
     obtain ⟨p3, hk, i4, a4, h'⟩ := h'.resolve_left stop
-    obtain ⟨p4, he, σb, T, pool, wp, sc, chunk, w, c1, c2, c3, c4, c5, c6, -, -, i5, a5, h'⟩ := h'.resolve_left stop
-    obtain ⟨p5, σd, d1, d2, d3, d4, d5, d6, d7⟩ := h'.resolve_left fun h ↦ hi ⟨i5, .alloc (.inr (.inl h))⟩
+    obtain ⟨p4, he, σb, T, pool, wp, sc, chunk, w, c1, c2, c3, c4, c5, c6, -, -, i5, a5, p5, σd, d1, d2, d3, d4, d5, d6, d7⟩ := h'.resolve_left stop
     exact .inl ⟨i0, i1, i2, i3, i4, i5, hle, a2, a3, a4, a5, h.1, hs, p2, p3, p4, p5, σ, hold, a, h.2.2.1, hw, hk, he, ⟨σb, σd, T, pool, wp, sc, chunk, w, c1, c2, c3, c4, c5, c6, d1, d2, d3, d4, d5, d6⟩, σd, T, pool, wp, sc, w, d7⟩
   · exact .inr (.inl h)
   · exact .inr (.inr (.inl h))

@@ -28,7 +28,7 @@ of its first page. The byte at `a` of a region is `mem[4096 * j + a % 4096]` wit
 
 ## A request for stops
 
-One JSON object a line, `{"id", "sym", "directive" or "off", "nth", "after", "same_thread", "ret"}`; all but `id` can be left out (`nth` is 1, `same_thread` and `ret` are `false`).
+One JSON object a line, `{"id", "sym", "directive" or "off" (bytes: an int, or hexadecimal text), "nth", "after", "same_thread", "ret"}`; all but `id` can be left out (`nth` is 1, `same_thread` and `ret` are `false`).
 
 ## `image.json`: the linked program, the same for each record of one binary
 
@@ -36,5 +36,5 @@ One JSON object a line, `{"id", "sym", "directive" or "off", "nth", "after", "sa
   label, an alignment with no padding left out; the linker's thread-local pair has two.
 - `tables`: `[{label, vaddr, bytes}]`, read-only data, `bytes` as hexadecimal text in the order of memory, cut where the next table starts. The bytes are the file's.
 - `objects`: `[{vaddr, len, labels: [{label, off}]}]`, statics and relocated tables.
-- `got`: `[{sym, vaddr}]`, the slots. `tls_index`: `[label]`. `labels`: `[{label, vaddr}]`, the other names (`…@PLT`, `…@GOTPCREL`, functions outside the two lists).
+- `got`: `[{sym, vaddr}]`, the slots. `tls_index`: `[label]`, the `…@TLSLD` operands of accesses that the linker relaxed: they have no place in the file, and the layout's address `0`. `labels`: `[{label, vaddr}]`, the other names (`…@PLT`, `…@GOTPCREL`, functions outside the two lists).
   `dtpoff`: `[{label, off}]`, the operand of `label@DTPOFF`, modulo 2^64; the variable is at `fs_base + off`.

@@ -45,10 +45,10 @@ public theorem perf_cores_spec [Host] {rt : Runtime} {S S' k : Nat} {tb e : BitV
   have q := hd.quota
   perf_cores_of_segments hp c.free q.close hd.errno hd.sysconf hd.affinity hd.reserve hS
     { read := Cgroup.read_seg hp q.close hd.toEnd q.malloc hd.realloc hd.capacity q.openC hS
-      fold := Cgroup.fold_seg hp ⟨c.df, c.bcmp, hd.utf8, c.free, c.alloc, c.memcpy⟩ h24 hS
+      fold := Cgroup.fold_seg hp ⟨c.bcmp, hd.utf8, c.free, c.alloc, c.memcpy⟩ h24 hS
       quota := quota_seg hp q hS
       status := Status0.status_seg hp c.read hS
-      key := Status.key_seg hp c.df c.bcmp hd.tls hd.plt hd.keys c.trim hS
+      key := Status.key_seg hp c.bcmp hd.tls hd.plt hd.keys c.trim hS
       siblings := Siblings.siblings_run hp c hS }
 
 #guard_axioms perf_cores_spec

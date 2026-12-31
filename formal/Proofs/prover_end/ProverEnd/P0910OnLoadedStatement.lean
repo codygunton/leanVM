@@ -12,7 +12,7 @@ public import ProverX64V3Clmul.Shim.StartK.RandomStateMasked
 file and from the loader's rule. **They are not the frozen `P09` and `P10`** (`drafts/wave0/Build.lean:354`, `:470`), which start at 118 of
 `prove_execution` for every state with `Entry`. One text gives both rows: P.09's part is the window at 1856 (the first place of `BuildPlaces`),
 P.10's the join at 2009, the packet at 2656 and, after the trace's drop, at 2658 (`PacketPlaces`), each or a stop of the build after the cuts
-that it passed (`StopAt`).
+that it passed (`StopAt`), with no place from the last cut up to the stop at the next cut with its claim (`CutOrStop`).
 
 **Premises left.**
 - *Linked file:* the two checks `structuralOkExt` and `proverFileOk` (that the real file passes them is not shown) and the loader's rule
@@ -80,11 +80,11 @@ def BuildOnLoaded : Prop :=
       -- `r` is one execution from the entry, which goes on as long as the machine can step.
       (_hr : Trace r) (_h0 : r 0 = ⟨b.m0, Host.addrOf b.k⟩), BuildOrEnd md C₀ b tb off cd M t x (replayFactsOf hex) r
 
-/-- **P.09, form B, in a process that loaded a checked file**: the window at 1856, or a stop of the build after 118 (`BuildOnLoaded`). -/
+/-- **P.09, form B, in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window (`BuildOnLoaded`). -/
 def P09OnLoaded : Prop := BuildOnLoaded
 
 /-- **P.10, form B, in a process that loaded a checked file**: from the window, the join at 2009 and the packet at 2656 and 2658, or a stop of
-the build after the cuts that it passed (`BuildOnLoaded`). -/
+the build after the cuts that it passed and before the next (`BuildOnLoaded`). -/
 def P10OnLoaded : Prop := BuildOnLoaded
 
 end

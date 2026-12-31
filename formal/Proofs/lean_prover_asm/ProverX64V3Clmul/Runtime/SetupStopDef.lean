@@ -68,9 +68,12 @@ theorem callOrStop_cold {l : Label} (hl : l ∈ [topologyInitLabel, poolInitLabe
     CallOrStop ColdStop (Kraken.label! l) P Q := fun m hm ↦
   (eventually_runTo (h m hm)).mono fun _ hr ↦ hr.1.imp_right fun hs ↦ .inr ⟨hs, l, hl, m, hr.2⟩
 
+/-- **`POOL`'s setup, its stops in `ColdStop`**, from its contract with the flag. -/
+theorem poolInit_cold_df {rt : Runtime} {S off : Nat} {tb : BitVec 64} (h : PoolInitIn AtStop rt S tb off) : PoolInitIn ColdStop rt S tb off := fun σ T ↦ callOrStop_cold (by simp) (h σ T)
+
 /-- **`POOL`'s setup, its stops in `ColdStop`**, from `PoolInitSpec`. -/
 theorem poolInit_cold (hdk : DfKept) {rt : Runtime} {S off : Nat} {tb : BitVec 64} (h : PoolInitSpec rt S tb off) :
-    PoolInitIn ColdStop rt S tb off := fun σ T ↦ callOrStop_cold (by simp) (PoolInitIn.of_spec hdk h σ T)
+    PoolInitIn ColdStop rt S tb off := poolInit_cold_df (.of_spec hdk h)
 
 end
 

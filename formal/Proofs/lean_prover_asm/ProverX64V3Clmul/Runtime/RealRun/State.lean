@@ -124,18 +124,6 @@ theorem byteAt_none {rs : List Region} {a : Nat} (h : ∀ g ∈ rs, g.has a = fa
     simp only [byteAt, h g (List.mem_cons_self ..), Bool.false_eq_true, ↓reduceIte]
     exact ih fun g' hg' ↦ h g' (List.mem_cons_of_mem _ hg')
 
-theorem byteAt_isSome {rs : List Region} {a : Nat} {g : Region} (hg : g ∈ rs) (ha : g.has a = true) :
-    (byteAt rs a).isSome := by
-  induction rs with
-  | nil => cases hg
-  | cons g' gs ih =>
-    rw [byteAt]
-    split
-    · rfl
-    · rcases List.mem_cons.mp hg with rfl | hg
-      · contradiction
-      · exact ih hg
-
 theorem hole_of {s : Stop} (hf : fits s.dataRegions = true) (h : holeB s = true) : HoleUnmapped s.data.dmem := by
   intro p hp
   rw [Stop.dmem_data, toMem_get? hf, byteAt_none]

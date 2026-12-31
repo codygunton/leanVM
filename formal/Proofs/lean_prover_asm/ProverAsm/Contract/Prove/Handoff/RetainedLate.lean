@@ -88,8 +88,8 @@ theorem RetainedCut.late {stop : MachineState} (h : RetainedCut rt S k σ M tb t
     (R : BuildRest S σ tb tlsOff a m) (h8 : 8 ≤ S) : LateCut rt S k σ M tb tlsOff x pi hold a m cut stop := by
   obtain ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, -, -, P, -, -, -, -, K, hf, -, h⟩ := h
   have hb : ∃ chunk, 0 < chunk ∧ ProverAsm.Model.Witness.Columns.build chunk a.fill a.run a.stackLayout = some w := ⟨chunk, h1, h2⟩
-  exact ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, P, K, P.late K F R h8 hb hf, h.mono fun _ hs ↦ hs.imp_right
-    fun ⟨hpc, σd, _, P', _, hp, _, _, _, _, K', hf', Y'⟩ ↦ ⟨hpc, σd, P', hp, K', P'.late K' F R h8 hb hf', hf', Y'⟩⟩
+  exact ⟨σb, T, pool, wp, sc, chunk, w, h1, h2, P, K, P.late K F R h8 hb hf, h.mono
+    fun _ ⟨hpc, σd, _, P', _, hp, _, _, _, _, K', hf', Y'⟩ ↦ .inr ⟨hpc, σd, P', hp, K', P'.late K' F R h8 hb hf', hf', Y'⟩⟩
 
 /-- **`LateFacts` on the build's run**: each run with the cuts `RetainedCuts` has them at 2656 and at 2658. -/
 theorem RetainedCutsOf.late {st : MachineState} (h : RetainedCuts rt S k σ M tb tlsOff x pi hold a m st) (F : Entry rt S σ tb tlsOff x pi img steps hold a m)

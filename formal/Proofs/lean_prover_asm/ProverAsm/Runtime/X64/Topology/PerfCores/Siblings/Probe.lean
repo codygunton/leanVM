@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.X64.BcmpDf
 public import ProverAsm.Runtime.X64.Topology.PerfCores.Siblings.State
 import all Kraken.X64.Semantics
 -- The walks' states, whose registers and writes the proofs read.
@@ -591,7 +592,7 @@ theorem e2501_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) 
     rfl
 
 /-- **A byte that is the key's**, from `2486`: its bucket's string is compared with the key. -/
-theorem e2486_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem e2486_run (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h0 : Pr0 t x N) (h : Cd rt S σ0 tb R m0 P K ctrl t x n v st.data)
     (hdx : reg st.data .rdx = BitVec.ofNat 64 t.mask) (hpc : st.pc = Host.addrOf (k + 2486)) :
     Eventually (step1 Host.exe) (fun st' ↦ PEnd rt S k σ0 tb R m0 P K ctrl t st' ∨
@@ -665,10 +666,10 @@ theorem e2486_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : Bcm
       (fun b hb ↦ mem_besides (List.mem_append_left _ hb)) (Nat.le_refl _)
     have r2 := buf_rd hH1.cr (p := (t.key i).ptr) (n := K.l.toNat) hstr (by rw [hlen]; exact hle)
     have hcp := hH1.cr.callPre he hS
-    refine Eventually.bind ((Spec.apply hcmp h1.pc.1 (by
+    refine Eventually.bind (hcmp.call_keeps h1.pc.1 (by
       unfold BcmpPre
       simp only [adi, asi, adx]
-      exact ⟨hcp.1.1, r1.1, r2.1, r1.2, r2.2⟩)).dfKept hdf) fun st2 ⟨⟨g1, g2, _, g4, g5⟩, g6⟩ ↦ ?_
+      exact ⟨hcp.1.1, r1.1, r2.1, r1.2, r2.2⟩) hcp.2.1) fun st2 ⟨⟨g1, g2, _, g4, g5⟩, g6⟩ ↦ ?_
     have hH2 := hH1.quiet he hS (eff_scratch hcp ⟨g4, g5⟩ (g6.trans hcp.2.1)) g2
       (os := 192 :: 240 :: 304 :: 312 :: 712 :: 720 :: 728 :: 736 :: osP) rfl (by decide +kernel)
     have hr2 : ∀ r ∈ [Reg64.rbp, .r12, .r13, .r14, .r15, .rbx], reg st2.data r = reg st.data r := fun r hr ↦
@@ -699,7 +700,7 @@ def PI (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : List Blk
       μ = (N - n) * 131072 + v ∧ Cd rt S σ0 tb R m0 P K ctrl t x n v st.data)
 
 /-- **The probe**, from `2465`: the key is there, or a bucket for it is found. -/
-theorem probe_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : BcmpSpec S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
+theorem probe_run (hp : NativeRustcX64.Placed code k) (hcmp : BcmpSpecDf S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hroom : 1 ≤ t.growth) (hH : Hs rt S σ0 tb R m0 8 σ ctrl t (K.L P) (rex P K) st.data)
     (hbx : reg st.data .rbx = K.ks) (hbp : reg st.data .rbp = K.l)
     (h14 : reg st.data .r14 = P.q + BitVec.ofNat 64 (8 * K.i)) (hpc : st.pc = Host.addrOf (k + 2465)) :
@@ -718,7 +719,7 @@ theorem probe_run (hp : NativeRustcX64.Placed code k) (hdf : DfKept) (hcmp : Bcm
       · exact .inl h'
       · exact .inr ⟨_, by omega, .inl ⟨g1, n + 1, g2, rfl, g3⟩⟩
       · exact .inr ⟨_, by omega, .inr ⟨g1, g2, n, hn, v, g3, rfl, g4⟩⟩
-    · refine Eventually.bind (e2486_run hp hdf hcmp he hS h0 h hd hs) fun s1 h1 ↦ ?_
+    · refine Eventually.bind (e2486_run hp hcmp he hS h0 h hd hs) fun s1 h1 ↦ ?_
       rcases h1 with h1 | ⟨g1, h1⟩
       · exact .done _ (.inl h1)
       refine (e2501_run hp he hS1 h0 hn h1 g1).mono fun s' h' ↦ ?_

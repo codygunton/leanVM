@@ -75,7 +75,7 @@ end
 /-! ## The functions' own instructions -/
 
 private theorem sites : (siteOk Prove.CpuProve.code 0 && siteOk Prove.CpuProve.code 23 && siteOk Prove.CpuProve.code 67 && siteOk Prove.CpuProveExecution.code 69 && siteOk Prove.CpuProveExecution.code 112 && siteOk Prove.CpuProveExecution.code 118 &&
-    noStops Prove.CpuProve.code && noStops Prove.CpuProveExecution.code && apart Prove.CpuProve.code Prove.CpuProveExecution.code && decide (67 ≤ Prove.CpuProve.code.length) && decide (112 ≤ Prove.CpuProveExecution.code.length)) = true := by heavy_decide
+    noStops Prove.CpuProve.code && noStops Prove.CpuProveExecution.code && apart Prove.CpuProve.code Prove.CpuProveExecution.code && decide (67 ≤ Prove.CpuProve.code.length) && decide (112 ≤ Prove.CpuProveExecution.code.length)) = true := by decide +kernel
 
 section
 variable [Host] {F G : List Directive} {k b i n kp ke : Nat} {a : Int64}

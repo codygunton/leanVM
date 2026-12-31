@@ -1,0 +1,519 @@
+module
+
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.W3Kit
+
+/-!
+# Wave 3, C8 on a record: the bus balance, the products and the table sumcheck
+
+The rows of `drafts/targets/C8.01.lean` to `C8.10.lean`, one definition each, with the premises of their statements by key (`run.py premises CONSTANT`). C8.06 and C8.07 (their drafts import `Balance.Decompose`, not on main) are in `W3Blocked.lean`.
+-/
+
+namespace ProverX64V3Clmul.Runtime.RealRun.Rows
+
+open NativeRustcX64 ProverAsm.Runtime ProverX64V3Clmul.Runtime.RealRun.Rows.W3
+
+@[expose] public section
+
+/-!
+# C8.01
+
+`DeploymentDraft.C8_01.BusCallInputs`. From directive 3748 of `prove_execution` to its call of `prove_balance`: `BalancePre` and `BalanceEntry` at the call are the conclusion. The premises are on the state at 3748.
+
+The variables, and how each is read from the record:
+
+- `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `S : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `T : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `pool : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `wp : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `cell : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `sc : Scratches`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `L : Layout`: a ghost: read from the record where a premise names its words, else chosen.
+- `t : PsArgs`: a ghost: read from the record where a premise names its words, else chosen.
+- `rows : Vector ℕ 6`: a ghost: read from the record where a premise names its words, else chosen.
+- `cols : List (List K)`: a ghost: read from the record where a premise names its words, else chosen.
+- `colBufs : List (BitVec 64)`: a ghost: read from the record where a premise names its words, else chosen.
+- `bc : BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
+- `stack : List K`: a ghost: read from the record where a premise names its words, else chosen.
+- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
+- `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
+- `m : MachineData`: the state at the stop (the one that the checks read).
+
+What the theorem claims besides (not premises; the states are not checked):
+
+- Eventually (step1 exe) (fun st => st.pc = label! proveBalanceLabel ∧ (fun m m' => ∃ σ' lines b, b.L = L ∧ b.ps = t ∧ b.cols = cols ∧ b.colBufs = colBufs ∧ stackArg m' 4 = bc.toNat ∧ stackArg m' 8 = (ps m).toNat ∧ BalanceP …
+-/
+
+def w3C801 : Row := Row.gid {
+  id := "C8.01"
+  thm := "DeploymentDraft.C8_01.BusCallInputs"
+  work := ["C8.01"]
+  stops := [atD "site" proveCode 3748]
+  premises := [
+    placedPremise "Placed" proveCode,
+    codeAt (symOf proveCode) "site",
+    .notChecked "buildLayout" "needs the ghosts' values (read by their At-checks): buildLayout bytecode logMemory rows.toList = some L",
+    .notChecked "KsAt.NoWrap" "needs ksAtB: NoWrap (stack m) (8 * stack.length)",
+    .notChecked "KsAt.BytesAt" "needs ksAtB: BytesAt m.dmem (stack m) (flatMap toBytes stack)",
+    .notChecked "LayoutAt.LBlocksVecAt" "needs layoutAtB: LBlocksVecAt m.dmem (frameAt m 1896) (layoutOf logBytecode logMemory rows).push",
+    .notChecked "LayoutAt.LBlocksVecAt#2" "needs layoutAtB: LBlocksVecAt m.dmem (off (frameAt m 1896) 24) (layoutOf logBytecode logMemory rows).pull",
+    .notChecked "LayoutAt.LBlocksVecAt#3" "needs layoutAtB: LBlocksVecAt m.dmem (off (frameAt m 1896) 48) (layoutOf logBytecode logMemory rows).count",
+    .notChecked "LayoutAt.exists" "needs layoutAtB: ∃ p, VecAt m.dmem (off (frameAt m 1896) 72) p (layoutOf logBytecode logMemory rows).placements.length ∧ ∀ (…",
+    .notChecked "LayoutAt.UsizeAt" "needs usizeAtB: UsizeAt m.dmem (off (frameAt m 1896) 96) (layoutOf logBytecode logMemory rows).shape.mu",
+    .notChecked "LayoutAt.UsizeAt#2" "needs usizeAtB: UsizeAt m.dmem (off (frameAt m 1896) 104) (layoutOf logBytecode logMemory rows).shape.nLanes",
+    .notChecked "LayoutAt.Words6At" "needs layoutAtB: Words6At m.dmem (off (frameAt m 1896) 112) (layoutOf logBytecode logMemory rows).taus",
+    .notChecked "LayoutAt.Words6At#2" "needs layoutAtB: Words6At m.dmem (off (frameAt m 1896) 160) (layoutOf logBytecode logMemory rows).rows",
+    .notChecked "stackLen" "needs a check of this clause: stackLen m = stack.length",
+    keyed (frameRangeAt "site" "" 2192 224) "Mapped",
+    .notChecked "PsPre.ProverStateAt" "needs proverStateAtB: ProverStateAt σ m.dmem (ps m) t.sponge t.proof t.openings t.heap",
+    .notChecked "PsPre.ground" "needs the ghosts' values (read by their At-checks): t.sponge.ground = none",
+    .notChecked "PsPre.RcAt" "needs rcAtB: RcAt m.dmem",
+    .notChecked "KsAt#2.NoWrap" "needs the ghosts' values (read by their At-checks): NoWrap bc (8 * length)",
+    .notChecked "KsAt#2.BytesAt" "needs ksAtB: BytesAt m.dmem bc (flatMap toBytes bytecode)",
+    .notChecked "length" "needs the ghosts' values (read by their At-checks): colBufs.length = cols.length",
+    .notChecked "forall" "needs ksAtB: ∀ c < cols.length, KsAt m.dmem (colBufs.getD c 0) (cols.getD c [])",
+    poolReadyPremise "PoolReady" "site"] }
+
+/-!
+# C8.02
+
+`DeploymentDraft.C8_02.LeavesAtProductsCall`. `prove_balance`'s entry (`BalancePre`, `BalanceEntry`) to its call of `prove_products_with`.
+
+The variables, and how each is read from the record:
+
+- `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `Sb : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `Sg : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `T : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `pool : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `wp : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `cell : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `sc : Scratches`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `a : BalanceArgs`: a ghost: read from the record where a premise names its words, else chosen.
+- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
+- `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
+- `m : MachineData`: the state at the stop (the one that the checks read).
+
+What the theorem claims besides (not premises; the states are not checked):
+
+- Eventually (step1 exe) (fun st => st.pc = label! proveProductsLabel ∧ (fun m m' => ∃ w β sp σ' lines g, transcriptRun ((sampleN 16).bind fun w => bind fun β => ret (w, β)) a.ps.sponge = some ((w, β), sp, []) ∧ have leaves := specL
+-/
+
+def w3C802 : Row := Row.gid {
+  id := "C8.02"
+  thm := "DeploymentDraft.C8_02.LeavesAtProductsCall"
+  work := ["C8.02"]
+  stops := [entryStop leafCode]
+  premises := [
+    placedPremise "Placed" leafCode,
+    codeAt (symOf leafCode) "entry",
+    keyed (dfAt "entry" "") "BalancePre.df",
+    keyed (rspModAt "entry" "" 16 8) "BalancePre.eq_hMod",
+    rtPrePremise "BalancePre.RtPre" "entry" 2048,
+    poolReadyPremise "BalancePre.PoolReady" "entry",
+    keyed (mappedAt "entry" "" "rdi" 120) "BalancePre.Mapped",
+    keyed (frameRangeAt "entry" "" 8 64) "BalancePre.Mapped#2",
+    .notChecked "BalancePre.InputsAt" "needs balanceInputsAtB: a.InputsAt m m.dmem",
+    .notChecked "BalancePre.forall" "needs balanceInputsAtB: ∀ (d : DataMem), (∀ (p : BitVec 64), a.inputs p → get? d p = get? m.dmem p) → a.InputsAt m d",
+    .notChecked "BalancePre.length" "needs the ghosts' values (read by their At-checks): a.L.bytecode.length = 2 ^ a.L.logBytecode * 2 ^ busBits",
+    .notChecked "BalancePre.forall#2" "needs the ghosts' values (read by their At-checks): ∀ i < 3 * 2 ^ a.L.logBytecode, a.L.bytecode.getD i 0 = 0",
+    .notChecked "BalancePre.le" "needs the ghosts' values (read by their At-checks): 5 ≤ a.cols.length",
+    .notChecked "BalancePre.PsPre" "needs proverStateAtB: PsPre σ (ofNat 64 (stackArg m 8)) a.ps m.dmem",
+    .notChecked "BalancePre.RodataPre" "needs rodataPreB: RodataPre Sb balanceRodata ((reg m rdi, 120) :: a.ps.regions (ofNat 64 (stackArg m 8))) m",
+    .notChecked "BalancePre.VtablesAt" "needs vtablesAtB: VtablesAt m.dmem (balanceVtables ++ gkrVtables ++ mleEvalVtables ++ fillEqVtables)",
+    .notChecked "BalancePre.Regions" "needs regionsB: Regions σ m Sb ((reg m rdi, 120) :: a.ps.regions (ofNat 64 (stackArg m 8)))",
+    .notChecked "BalancePre.ScratchPre" "needs scratchPreB: ScratchPre T sc ((reg m rdi, 120) :: a.ps.regions (ofNat 64 (stackArg m 8)))",
+    .notChecked "BalancePre.PanicFree" "needs panicFreeB: PanicFree Sb ((reg m rdi, 120) :: a.ps.regions (ofNat 64 (stackArg m 8)) ++ tableRegions balanceRodata ++ […",
+    .notChecked "BalancePre.RodataSafe" "needs rodataSafeB: RodataSafe σ pool wp T m.dmem (tableRegions balanceRodata ++ busShared)",
+    .notChecked "BalancePre.forall#3" "needs a check of this clause: ∀ (p : BitVec 64), a.inputs p → ¬InRegions ((reg m rdi, 120) :: a.ps.regions (ofNat 64 (stackArg m 8))) p ∧…",
+    keyed (dfAt "entry" "") "BalanceEntry.df",
+    keyed (rspModAt "entry" "" 16 8) "BalanceEntry.align",
+    rtPrePremise "BalanceEntry.rt" "entry" 2048,
+    keyed (mappedAt "entry" "" "rdi" 120) "BalanceEntry.result",
+    keyed (rspTopAt "entry" 72) "BalanceEntry.top",
+    keyed (frameRangeAt "entry" "" 8 64) "BalanceEntry.args",
+    .notChecked "BalanceEntry.ps" "needs proverStateAtB: PsPre σ (ofNat 64 (stackArg m 8)) a.ps m.dmem",
+    .notChecked "BalanceEntry.regions" "needs regionsB: Regions σ m Sb (preRs m a ++ [(rcAddr, rcSize)])"] }
+
+/-!
+# C8.04
+
+`DeploymentDraft.C8_04.LeaveGroupsOwned`. `QuaternaryLayerState::leave_groups`: its entry state (`LeaveGroupsPre` and the allocations' facts).
+
+The variables, and how each is read from the record:
+
+- `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `S : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
+- `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
+- `st : Layer`: a ghost: read from the record where a premise names its words, else chosen.
+- `vp : BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
+- `vc : ℕ`: a ghost: read from the record where a premise names its words, else chosen.
+- `gp : BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
+- `gc : ℕ`: a ghost: read from the record where a premise names its words, else chosen.
+- `sp : BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
+- `sc : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `sn : ℕ`: a ghost: read from the record where a premise names its words, else chosen.
+
+What the theorem claims besides (not premises; the states are not checked):
+
+- the contract alone
+-/
+
+def w3C804 : Row := Row.gid {
+  id := "C8.04"
+  thm := "DeploymentDraft.C8_04.LeaveGroupsOwned"
+  work := ["C8.04"]
+  stops := [entryStop leaveGroupsCode]
+  premises := [
+    placedPremise "Placed" leaveGroupsCode,
+    codeAt (symOf leaveGroupsCode) "entry",
+    rtPrePremise "pre.LeaveGroupsPre.RtPre" "entry" 2048,
+    .notChecked "pre.LeaveGroupsPre.LayerAt" "needs layerAtB: LayerAt m.dmem (reg m rdi) vp vc st",
+    .notChecked "pre.LeaveGroupsPre.Or" "needs the ghosts' values (read by their At-checks): vc = 0 ∨ (vp, 24 * vc) ∈ σ.live",
+    .notChecked "pre.LeaveGroupsPre.Regions" "needs regionsB: Regions σ m S [(reg m rdi, 104)]",
+    .notChecked "pre.le" "needs a check of this clause: st.groups.size ≤ gc",
+    .notChecked "pre.le#2" "needs the ghosts' values (read by their At-checks): sn ≤ sc",
+    .notChecked "pre.VecAt" "needs vecAtB: VecAt m.dmem (off (reg m rdi) 24) gp st.groups.size",
+    .notChecked "pre.UsizeAt.lt" "needs the ghosts' values (read by their At-checks): gc < 2 ^ 64",
+    .notChecked "pre.UsizeAt.BytesAt" "needs ksAtB: BytesAt m.dmem (off (reg m rdi) 24) (wordBytes gc.toUInt64)",
+    .notChecked "pre.VecAt#2" "needs vecAtB: VecAt m.dmem (off (reg m rdi) 48) sp sn",
+    .notChecked "pre.UsizeAt#2.lt" "needs the ghosts' values (read by their At-checks): sc < 2 ^ 64",
+    .notChecked "pre.UsizeAt#2.BytesAt" "needs ksAtB: BytesAt m.dmem (off (reg m rdi) 48) (wordBytes sc.toUInt64)",
+    .notChecked "pre.exists" "needs liveBlocksB: ∃ op oc, VecAt m.dmem (off (reg m rdi) 72) op st.ones.length ∧ UsizeAt m.dmem (off (reg m rdi) 72) oc ∧ st.…",
+    .notChecked "pre.forall" "needs the ghosts' values (read by their At-checks): ∀ b ∈ filter (fun r => r.2 != 0) [(vp, 24 * vc), (gp, 1536 * gc), (sp, 1536 * sc)], b ∈ σ.live",
+    .notChecked "pre.Regions.forall" "needs a check of this clause: ∀ r ∈ (reg m rdi, 104) :: filter (fun r => r.2 != 0) [(vp, 24 * vc), (gp, 1536 * gc), (sp, 1536 * sc)], Off…",
+    .notChecked "pre.Regions.Pairwise" "needs regionsB: Pairwise (fun r r' => Apart r.1 r.2 r'.1 r'.2) ((reg m rdi, 104) :: filter (fun r => r.2 != 0) [(vp, 24 * v…",
+    .notChecked "pre.Pairwise" "needs a check of this clause: Pairwise (fun r r' => r.1 ≤ r'.1) st.ones",
+    .notChecked "pre.forall#2" "needs a check of this clause: ∀ (i : ℕ) (hi : i < st.groups.size), covered st.ones (16 * i) (16 * i + 16) = false → st.groups[i] ≠ none",
+    keyed (dfAt "entry" "") "pre.df",
+    .notChecked "pre.EsAt.NoWrap" "needs the ghosts' values (read by their At-checks): NoWrap (addrOf oneLabel) (24 * [1].length)",
+    .notChecked "pre.EsAt.BytesAt" "needs ksAtB: BytesAt m.dmem (addrOf oneLabel) (flatMap toBytes [1])",
+    .notChecked "pre.OffStack.NoWrap" "needs the ghosts' values (read by their At-checks): NoWrap (addrOf oneLabel) 24",
+    .notChecked "pre.OffStack.Apart" "needs regionsB: Apart (addrOf oneLabel) 24 (rspOf m - ofNat 64 S) (S + 8)"] }
+
+/-!
+# C8.04:fold
+
+`DeploymentDraft.C8_04.VerticalFoldInstall`. The vertical fold's teardown, from directive 8350 of `prove_products_with` to 8474. The premises are on the state at 8350.
+
+The variables, and how each is read from the record:
+
+- `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `trees : Fin 3 → Layer`: a ghost: read from the record where a premise names its words, else chosen.
+- `r : E`: a ghost: read from the record where a premise names its words, else chosen.
+- `eq : SplitEq`: a ghost: read from the record where a premise names its words, else chosen.
+- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
+- `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
+- `vp : Fin 3 → BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
+- `gp : Fin 3 → BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
+- `sp : Fin 3 → BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
+- `vc : Fin 3 → ℕ`: a ghost: read from the record where a premise names its words, else chosen.
+- `gc : Fin 3 → ℕ`: a ghost: read from the record where a premise names its words, else chosen.
+- `sc : Fin 3 → ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `m : MachineData`: the state at the stop (the one that the checks read).
+
+What the theorem claims besides (not premises; the states are not checked):
+
+- Eventually (step1 exe) (fun st => st.pc = addrOf (k + 8474) ∧ (fun m m' => rspOf m' = rspOf m ∧ ∃ σ', RtAt rt σ' m'.dmem ∧ ∀ (t : Fin 3), LayerAt m'.dmem ((fun m t => frameAt m (1808 + 104 * ↑t)) m t) 8 0 ((foldAndMessage kernels 
+-/
+
+def w3C804Fold : Row := Row.gid {
+  id := "C8.04:fold"
+  thm := "DeploymentDraft.C8_04.VerticalFoldInstall"
+  work := ["C8.04"]
+  stops := [atD "fold" productsCode 8350]
+  premises := [
+    placedPremise "Placed" productsCode,
+    codeAt (symOf productsCode) "fold",
+    .notChecked "le" "needs the ghosts' values (read by their At-checks): verticalRows ≤ (trees 0).logicalRows",
+    .notChecked "RtAt.Inv" "a free predicate",
+    .notChecked "RtAt.LiveApart" "needs rtPreB parts: LiveApart σ m.dmem",
+    .notChecked "RtAt.GotSlots" "needs rtPreB parts: GotSlots σ m.dmem",
+    .notChecked "forall" "needs vecAtB: ∀ (t : Fin 3), LayerAt m.dmem ((fun m t => frameAt m (1808 + 104 * ↑t)) m t) (vp t) (vc t) (trees t) ∧ VecA…"] }
+
+/-!
+# C8.05:root
+
+`DeploymentDraft.C8_05.BalancedFingerprintsHaveSharedRoot`. A statement of the model alone (no state of a run in it): no stops.
+
+The variables, and how each is read from the record:
+
+- `D : ℕ`: a ghost: read from the record where a premise names its words, else chosen.
+- `push : Array E`: a ghost: read from the record where a premise names its words, else chosen.
+- `pull : Array E`: a ghost: read from the record where a premise names its words, else chosen.
+
+What the theorem claims besides (not premises; the states are not checked):
+
+- ((treeLayers D push).getD D #[]).getD 0 0 = ((treeLayers D pull).getD D #[]).getD 0 0
+-/
+
+def w3C805Root : Row := Row.gid {
+  id := "C8.05:root"
+  thm := "DeploymentDraft.C8_05.BalancedFingerprintsHaveSharedRoot"
+  work := ["C8.05"]
+  stops := []
+  premises := [
+    .notChecked "lt" "needs the ghosts' values (read by their At-checks): 0 < D",
+    .notChecked "size" "needs the ghosts' values (read by their At-checks): push.size = 2 ^ D",
+    .notChecked "size#2" "needs the ghosts' values (read by their At-checks): pull.size = 2 ^ D",
+    .notChecked "Perm" "needs the ghosts' values (read by their At-checks): push.toList.Perm pull.toList"] }
+
+/-!
+# C8.05
+
+`DeploymentDraft.C8_05.PositiveDepthProducts`. `prove_products_with` at positive depth: `ProductsPre` at its entry.
+
+The variables, and how each is read from the record:
+
+- `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `S : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `T : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `pool : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `wp : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `cell : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `sc : Scratches`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
+- `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
+- `a : ProductsArgs`: a ghost: read from the record where a premise names its words, else chosen.
+
+What the theorem claims besides (not premises; the states are not checked):
+
+- the contract alone
+-/
+
+def w3C805 : Row := Row.gid {
+  id := "C8.05"
+  thm := "DeploymentDraft.C8_05.PositiveDepthProducts"
+  work := ["C8.05"]
+  stops := [entryStop productsCode]
+  premises := [
+    placedPremise "Placed" productsCode,
+    codeAt (symOf productsCode) "entry",
+    .notChecked "lt" "needs the ghosts' values (read by their At-checks): 0 < a.D",
+    .notChecked "Perm" "needs the ghosts' values (read by their At-checks): (a.P 0).toList.Perm (a.P 1).toList",
+    keyed (dfAt "entry" "") "pre.ProductsPre.df",
+    keyed (rspModAt "entry" "" 16 8) "pre.ProductsPre.eq_hMod",
+    rtPrePremise "pre.ProductsPre.RtPre" "entry" 2048,
+    poolReadyPremise "pre.ProductsPre.PoolReady" "entry",
+    .notChecked "pre.ProductsPre.Mapped" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (reg m rdi) productsBytes",
+    .notChecked "pre.ProductsPre.forall" "needs leavesAtB: ∀ (t : Fin 3), LeavesAt m.dmem (off (reg m rsi) (leavesBytes * ↑t)) (a.bufs t) (a.leaves t) ∧ LeavesOf (a.P…",
+    .notChecked "pre.ProductsPre.forall#2" "needs the ghosts' values (read by their At-checks): ∀ b ∈ a.taken, b ∈ σ.live",
+    .notChecked "pre.ProductsPre.D" "needs the ghosts' values (read by their At-checks): a.D = log2Ceil (a.leaves 0).values.length",
+    .notChecked "pre.ProductsPre.PsPre" "needs proverStateAtB: PsPre σ (reg m rdx) a.ps m.dmem",
+    .notChecked "pre.ProductsPre.RodataPre" "needs rodataPreB: RodataPre S productsRodata (a.regions m) m",
+    .notChecked "pre.ProductsPre.VtablesAt" "needs vtablesAtB: VtablesAt m.dmem (gkrVtables ++ fillEqVtables)",
+    .notChecked "pre.ProductsPre.PanicFree" "needs panicFreeB: PanicFree S (a.regions m ++ sc.regions T) m",
+    .notChecked "pre.ProductsPre.RodataSafe" "needs rodataSafeB: RodataSafe σ pool wp T m.dmem (tableRegions productsRodata ++ busShared ++ tlsIndexRegions [addrOf inTaskTl…",
+    .notChecked "pre.ProductsPre.Regions" "needs regionsB: Regions σ m S (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTaskT…",
+    .notChecked "pre.ProductsPre.ScratchPre" "needs scratchPreB: ScratchPre T sc (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexRegions [addrOf inTas…",
+    .notChecked "pre.ProductsPre.forall#3" "needs a check of this clause: ∀ r ∈ sc.regions T, OffStack m S r.1 r.2",
+    .notChecked "pre.ProductsPre.SharedApart" "needs sharedApartB: SharedApart σ S pool wp T cell sc (a.regions m ++ [(sc.tbs 0 + addrOf inTaskDtpoffLabel, 1)] ++ tlsIndexReg…",
+    .notChecked "pre.ProductsPre.Mapped#2" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16",
+    .notChecked "pre.ProductsPre.WordAt" "needs wordAtB (exists: with the ghost word): WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64) 8 0",
+    .notChecked "pre.ProductsPre.WordAt#2" "needs wordAtB (exists: with the ghost word): WordAt m.dmem (sc.tbs 0 + addrOf inTaskDtpoffLabel) 1 0"] }
+
+/-!
+# C8.08
+
+`DeploymentDraft.C8_08.TableInputCall`. From the return of the call of `prove_balance` in `prove_execution` (directive 4854 in the pinned code; the draft says 4857: its numbers after 3783 are 3 above the pinned code) to its call of `table_sumcheck::prove`.
+
+The variables, and how each is read from the record:
+
+- `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `S : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `T : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `pool : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `wp : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `cell : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `sc : Scratches`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `a : BalanceArgs`: a ghost: read from the record where a premise names its words, else chosen.
+- `taus : Vector ℕ 6`: a ghost: read from the record where a premise names its words, else chosen.
+- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
+- `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
+- `b : BusProof`: a ghost: read from the record where a premise names its words, else chosen.
+- `p : BitVec 64`: a ghost: read from the record where a premise names its words, else chosen.
+- `t : PsArgs`: a ghost: read from the record where a premise names its words, else chosen.
+- `m : MachineData`: the state at the stop (the one that the checks read).
+
+What the theorem claims besides (not premises; the states are not checked):
+
+- Eventually (step1 exe) (fun st => st.pc = label! tableProveLabel ∧ (fun m m' => have draw := sampled t.sponge; ∃ σ' lines arg, map (fun i => (i.tau, i.cols, i.form.coeffs, i.form.prods, i.form.constant)) (map toInput arg.ts) = map
+-/
+
+def w3C808 : Row := Row.gid {
+  id := "C8.08"
+  thm := "DeploymentDraft.C8_08.TableInputCall"
+  work := ["C8.08"]
+  stops := [atD "site" proveCode (callIdx proveCode balanceSym 0 + 1)]
+  premises := [
+    placedPremise "Placed" proveCode,
+    codeAt (symOf proveCode) "site",
+    .notChecked "BusProofAt.exists" "needs vecAtB: ∃ p_1, VecAt m.dmem p p_1 b.claims.length ∧ ∀ (i : ℕ) (h : i < b.claims.length), ColumnClaimAt m.dmem (off …",
+    .notChecked "BusProofAt.exists#2" "needs esAtB: ∃ p_1, VecEAt m.dmem (off p 24) p_1 b.point",
+    .notChecked "BusProofAt.length" "needs the ghosts' values (read by their At-checks): b.forms.length = 3",
+    .notChecked "BusProofAt.forall" "needs vecAtB: ∀ s < 3, ∃ p_1, VecAt m.dmem (off p (48 + 24 * s)) p_1 (b.forms.getD s #[]).size ∧ ∀ (t : ℕ) (h : t < (b.fo…",
+    .notChecked "PsPre.ProverStateAt" "needs proverStateAtB: ProverStateAt σ m.dmem (ps m) t.sponge t.proof t.openings t.heap",
+    .notChecked "PsPre.ground" "needs the ghosts' values (read by their At-checks): t.sponge.ground = none",
+    .notChecked "PsPre.RcAt" "needs rcAtB: RcAt m.dmem",
+    poolReadyPremise "PoolReady" "site",
+    .notChecked "forall" "needs ksAtB: ∀ c < a.cols.length, KsAt m.dmem (a.colBufs.getD c 0) (a.cols.getD c [])",
+    .notChecked "forall#2" "needs wordAtB (exists: with the ghost word): ∀ (j : Fin 6), WordAt m.dmem (frameAt m (2008 + 8 * ↑j)) 8 (taus.get j)"] }
+
+/-!
+# C8.09
+
+`DeploymentDraft.C8_09.RoundsToClaims`. `table_sumcheck::prove`'s entry (`TablePre`) to its claims' phase (directive 5066).
+
+The variables, and how each is read from the record:
+
+- `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `S : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `T : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `pool : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `wp : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `cell : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `sc : Scratches`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `a : TableArgs`: a ghost: read from the record where a premise names its words, else chosen.
+- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
+- `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
+- `m : MachineData`: the state at the stop (the one that the checks read).
+
+What the theorem claims besides (not premises; the states are not checked):
+
+- Eventually (step1 exe) (fun st => st.pc = addrOf (k + 5066) ∧ (fun m m' => ∃ d sp bytes σ' lines sch, transcriptRun (roundScript a) a.ps.sponge = some (d, sp, bytes) ∧ transcriptRun (tableRounds a.zeta (map (fun x => x.tau) a.ts) 
+-/
+
+def w3C809 : Row := Row.gid {
+  id := "C8.09"
+  thm := "DeploymentDraft.C8_09.RoundsToClaims"
+  work := ["C8.09"]
+  stops := [entryStop tableCode]
+  premises := [
+    placedPremise "Placed" tableCode,
+    codeAt (symOf tableCode) "entry",
+    keyed (dfAt "entry" "") "TablePre.df",
+    keyed (rspModAt "entry" "" 16 8) "TablePre.eq_hMod",
+    rtPrePremise "TablePre.RtPre" "entry" 2048,
+    poolReadyPremise "TablePre.PoolReady" "entry",
+    keyed (mappedAt "entry" "" "rdi" 24) "TablePre.Mapped",
+    .notChecked "TablePre.length" "needs the ghosts' values (read by their At-checks): a.ts.length = 6",
+    .notChecked "TablePre.length#2" "needs the ghosts' values (read by their At-checks): a.bufs.length = 6",
+    .notChecked "TablePre.forall" "needs tableInputAtB: ∀ i < 6, TableInputAt m.dmem (off (reg m rsi) (tableInputBytes * i)) (a.bufs.getD i default) (a.ts.getD i d…",
+    .notChecked "TablePre.forall#2" "needs the ghosts' values (read by their At-checks): ∀ t ∈ a.ts, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧ ∀ p ∈ t.p…",
+    .notChecked "TablePre.toNat" "the ghost a.zeta.length is read from register rcx: it has no value to compare with",
+    .notChecked "TablePre.EsAt" "needs esAtB: EsAt m.dmem (reg m rdx) a.zeta",
+    .notChecked "TablePre.le" "needs the ghosts' values (read by their At-checks): a.n ≤ a.zeta.length",
+    .notChecked "TablePre.PsPre" "needs proverStateAtB: PsPre σ (reg m r8) a.ps m.dmem",
+    .notChecked "TablePre.RodataPre" "needs rodataPreB: RodataPre S tableRodata (a.regions m) m",
+    .notChecked "TablePre.VtablesAt" "needs vtablesAtB: VtablesAt m.dmem (tableVtables ++ fillEqVtables)",
+    .notChecked "TablePre.PanicFree" "needs panicFreeB: PanicFree S (a.regions m ++ sc.regions T) m",
+    .notChecked "TablePre.RodataSafe" "needs rodataSafeB: RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared)",
+    .notChecked "TablePre.Regions" "needs regionsB: Regions σ m S (a.regions m)",
+    .notChecked "TablePre.ScratchPre" "needs scratchPreB: ScratchPre T sc (a.regions m)"] }
+
+/-!
+# C8.10:column
+
+`DeploymentDraft.C8_10.OriginalColumnMleCall`. The evaluator's operands at directive 5287 of `table_sumcheck::prove` (the first arrival: table 0, column 0 is the model's choice).
+
+The variables, and how each is read from the record:
+
+- `a : TableArgs`: a ghost: read from the record where a premise names its words, else chosen.
+- `chi : List E`: a ghost: read from the record where a premise names its words, else chosen.
+- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
+- `t : ℕ`: a ghost: read from the record where a premise names its words, else chosen.
+- `c : ℕ`: a ghost: read from the record where a premise names its words, else chosen.
+- `m : MachineData`: the state at the stop (the one that the checks read).
+
+What the theorem claims besides (not premises; the states are not checked):
+
+- Eventually (step1 exe) (fun st => st.pc = label! mleEvalLabel ∧ (fun x e => ClaimMleArguments a chi t c e ∧ retOf e = addrOf (k + 5288)) m st.data ∨ AtStop st) { data := m, pc := addrOf (k + 5287) }
+-/
+
+def w3C810Column : Row := Row.gid {
+  id := "C8.10:column"
+  thm := "DeploymentDraft.C8_10.OriginalColumnMleCall"
+  work := ["C8.10"]
+  stops := [atD "call" tableCode 5287]
+  premises := [
+    placedPremise "Placed" tableCode,
+    codeAt (symOf tableCode) "call",
+    .notChecked "ClaimMleArguments.lt" "needs the ghosts' values (read by their At-checks): t < 6",
+    .notChecked "ClaimMleArguments.lt#2" "needs the ghosts' values (read by their At-checks): c < (a.ts.getD t default).cols.length",
+    .notChecked "ClaimMleArguments.reg" "needs a check of this clause: reg m rsi = (a.bufs.getD t default).cols.getD c 0",
+    .notChecked "ClaimMleArguments.KsAt" "needs ksAtB: KsAt m.dmem (reg m rsi) ((a.ts.getD t default).cols.getD c [])",
+    .notChecked "ClaimMleArguments.toNat" "needs a check of this clause: (reg m rdx).toNat = ((a.ts.getD t default).cols.getD c []).length",
+    .notChecked "ClaimMleArguments.EsAt" "needs esAtB: EsAt m.dmem (reg m rcx) (take (a.ts.getD t default).tau chi)",
+    .notChecked "ClaimMleArguments.toNat#2" "needs a check of this clause: (reg m r8).toNat = (take (a.ts.getD t default).tau chi).length"] }
+
+/-!
+# C8.10
+
+`DeploymentDraft.C8_10.TableReturnAtCaller`. `table_sumcheck::prove`'s entry `m` (after the call at directive 5289 of `prove_execution` in the pinned code, the draft says 5292, the state `caller`) to the caller's next directive.
+
+The variables, and how each is read from the record:
+
+- `rt : Runtime`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `S : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `T : ℕ`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `pool : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `wp : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `cell : BitVec 64`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `sc : Scratches`: the model's runtime, stack or pool: chosen (the pool's words are read where a check says).
+- `a : TableArgs`: a ghost: read from the record where a premise names its words, else chosen.
+- `caller : MachineData`: a ghost: read from the record where a premise names its words, else chosen.
+- `stack : List K`: a ghost: read from the record where a premise names its words, else chosen.
+- `k : ℕ`: where the code is placed on the record's host (`placeOf`).
+- `kt : ℕ`: a ghost: read from the record where a premise names its words, else chosen.
+- `σ : RtState`: `Stop.σ`, chosen from the stop's traced blocks.
+- `m : MachineData`: the state at the stop (the one that the checks read).
+
+What the theorem claims besides (not premises; the states are not checked):
+
+- Eventually (step1 exe) (fun st => st.pc = addrOf (k + 5293) ∧ (fun m m' => rspOf m' = rspOf caller ∧ TablePost rt S σ T pool wp sc a m m' ∧ KsAt m'.dmem (stack caller) stack ∧ (∀ (p : BitVec 64), InRange (frameAt cal …
+-/
+
+def w3C810 : Row := Row.gid {
+  id := "C8.10"
+  thm := "DeploymentDraft.C8_10.TableReturnAtCaller"
+  work := ["C8.10"]
+  stops := [atD "caller" proveCode (callIdx proveCode tableProveSym 0),
+    { id := "entry", sym := some (symOf tableCode), directive := some 0, after := some "caller", sameThread := true }]
+  premises := [
+    placedPremise "Placed" proveCode,
+    codeAt (symOf proveCode) "caller",
+    placedPremise "Placed#2" tableCode,
+    codeAt (symOf tableCode) "entry",
+    keyed (dfAt "entry" "") "TablePre.df",
+    keyed (rspModAt "entry" "" 16 8) "TablePre.eq_hMod",
+    rtPrePremise "TablePre.RtPre" "entry" 2048,
+    poolReadyPremise "TablePre.PoolReady" "entry",
+    keyed (mappedAt "entry" "" "rdi" 24) "TablePre.Mapped",
+    .notChecked "TablePre.length" "needs the ghosts' values (read by their At-checks): a.ts.length = 6",
+    .notChecked "TablePre.length#2" "needs the ghosts' values (read by their At-checks): a.bufs.length = 6",
+    .notChecked "TablePre.forall" "needs tableInputAtB: ∀ i < 6, TableInputAt m.dmem (off (reg m rsi) (tableInputBytes * i)) (a.bufs.getD i default) (a.ts.getD i d…",
+    .notChecked "TablePre.forall#2" "needs the ghosts' values (read by their At-checks): ∀ t ∈ a.ts, t.tau ≤ 61 ∧ t.coeffs.length = t.cols.length ∧ (∀ c ∈ t.cols, c.length = 2 ^ t.tau) ∧ ∀ p ∈ t.p…",
+    .notChecked "TablePre.toNat" "the ghost a.zeta.length is read from register rcx: it has no value to compare with",
+    .notChecked "TablePre.EsAt" "needs esAtB: EsAt m.dmem (reg m rdx) a.zeta",
+    .notChecked "TablePre.le" "needs the ghosts' values (read by their At-checks): a.n ≤ a.zeta.length",
+    .notChecked "TablePre.PsPre" "needs proverStateAtB: PsPre σ (reg m r8) a.ps m.dmem",
+    .notChecked "TablePre.RodataPre" "needs rodataPreB: RodataPre S tableRodata (a.regions m) m",
+    .notChecked "TablePre.VtablesAt" "needs vtablesAtB: VtablesAt m.dmem (tableVtables ++ fillEqVtables)",
+    .notChecked "TablePre.PanicFree" "needs panicFreeB: PanicFree S (a.regions m ++ sc.regions T) m",
+    .notChecked "TablePre.RodataSafe" "needs rodataSafeB: RodataSafe σ pool wp T m.dmem (tableRegions tableRodata ++ busShared)",
+    .notChecked "TablePre.Regions" "needs regionsB: Regions σ m S (a.regions m)",
+    .notChecked "TablePre.ScratchPre" "needs scratchPreB: ScratchPre T sc (a.regions m)",
+    atHost "entry" "retOf" (fun h s ↦ letI : Host := h
+      match @placeOf h proveCode with
+      | some k => wordAtB s (s.reg .rsp) 8 (Host.addrOf (k + callIdx proveCode tableProveSym 0 + 1)).toBitVec.toNat
+      | none => false) (fun _ s ↦ s!"rsp = {regNat s "rsp"}"),
+    ⟨"eq_hAdd", ["caller", "entry"], fun c ↦ c.at "caller" fun s ↦ c.at "entry" fun e ↦
+      (verdictOf (decide (e.reg .rsp + 8#64 = s.reg .rsp)) s!"entry rsp {regNat e "rsp"}, caller rsp {regNat s "rsp"}", "")⟩,
+    .notChecked "Mapped" "needs mappedAtB (exists: with the ghost address): Mapped m.dmem (frameAt caller 2192) 224",
+    .notChecked "KsAt.NoWrap" "needs the ghosts' values (read by their At-checks): NoWrap (stack caller) (8 * stack.length)",
+    .notChecked "KsAt.BytesAt" "needs ksAtB: BytesAt m.dmem (stack caller) (flatMap toBytes stack)"] }
+
+end
+
+end ProverX64V3Clmul.Runtime.RealRun.Rows
