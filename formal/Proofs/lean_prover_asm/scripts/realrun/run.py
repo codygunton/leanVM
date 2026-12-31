@@ -14,7 +14,7 @@ test                      the tool's own test: known false premises must fail, a
 
 --rows A,B: these rows alone (a row `test:...` is shown only if it is named). --own NAME: the records of RECORDS/w/NAME, of one worker, in the place of the shared ones, which only
 `--shared` writes. RECORDS is $REALRUN_RECORDS, or ~/.cache/leanvm-realrun; it has guests/ (guests/guests.sh) and elf/ (the linked test programs)."""
-import argparse, datetime, fcntl, glob, hashlib, json, os, re, subprocess, sys, tempfile, textwrap
+import argparse, concurrent.futures, datetime, fcntl, glob, hashlib, json, os, re, subprocess, sys, tempfile, textwrap
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H]; sys.dont_write_bytecode = True
 import change
 
@@ -49,6 +49,10 @@ def places(const):
     return [(p, m) for full, p, m in o if full or not any(x[0] for x in o)]
 
 SHORT = lambda t: re.sub(r'(?:[A-Za-z_]\w*\.)+(?=[A-Za-z_]\w*)', lambda m: '' if m[0][0].isupper() else m[0], t)
+def lean_path():
+    """The compiled modules of both packages, and the drafts."""
+    return ':'.join(dict.fromkeys(':'.join(subprocess.run([LAKE, 'env', 'printenv', 'LEAN_PATH'], cwd=p, capture_output=True, text=True).stdout.strip() for p in (PKG, os.path.dirname(PKG) + '/prover_end')).split(':'))) + ':' + DRAFTS
+
 def premises(consts):
     """The answer of `cli/Premises.lean` for each constant; it needs the compiled module."""
     by = {}; o = {}
@@ -56,14 +60,18 @@ def premises(consts):
         ps = places(c)
         if not ps: o[c] = dict(const=c, error='no source declares it'); continue
         by.setdefault(ps[0][0], []).append((c, [m for p, m in ps if p == ps[0][0]]))
-    for pkg, l in by.items():
-        for i in range(0, len(l), 40):
-            env = dict(os.environ); q = subprocess.run([LAKE, 'env', 'printenv', 'LEAN_PATH'], cwd=pkg, capture_output=True, text=True); env['LEAN_PATH'] = q.stdout.strip() + ':' + DRAFTS
-            p = subprocess.run(['lean', '--run', PKG + '/cli/Premises.lean', *(f'{c}={",".join(ms)}' for c, ms in l[i:i + 40])], cwd=pkg, capture_output=True, text=True,
-                env=dict(env, PATH=os.path.expanduser('~/.elan/bin') + ':' + env['PATH']))
-            if p.returncode not in (0, 1) or 'error:' in p.stderr: die(f'cli/Premises.lean: {p.stdout[-1000:]}{p.stderr[-2000:]}')
-            for x in p.stdout.splitlines():
-                if x.startswith('{'): j = json.loads(x); j['package'] = pkg; o[j['const']] = j
+    def ask(pkg, path, l):
+        p = subprocess.run(['lean', '--run', PKG + '/cli/Premises.lean', *(f'{c}={",".join(ms)}' for c, ms in l)], cwd=pkg, capture_output=True, text=True,
+            env=dict(os.environ, LEAN_PATH=path, PATH=os.path.expanduser('~/.elan/bin') + ':' + os.environ['PATH']))
+        if p.returncode not in (0, 1) or 'error:' in p.stderr: die(f'cli/Premises.lean: {p.stdout[-1000:]}{p.stderr[-2000:]}')
+        return [dict(json.loads(x), package=pkg) for x in p.stdout.splitlines() if x.startswith('{')]
+    jobs = []; path = lean_path()
+    for pkg, l in by.items():   # a process for each module, for the import takes the time
+        mods = {}
+        for c, ms in l: mods.setdefault(tuple(ms), []).append((c, ms))
+        jobs += [(pkg, path, x) for x in mods.values()]
+    with concurrent.futures.ThreadPoolExecutor(12) as ex:
+        for l in ex.map(lambda x: ask(*x), jobs): o.update((j['const'], j) for j in l)
     for c, j in o.items():
         m = re.search(r'object file \S+ of module (\S+) does not exist', j.get('error', ''))
         if m: j['error'] = f'its module is not compiled here: build it first (+{m[1]})'
@@ -99,7 +107,8 @@ def row_keys(rows):
 def complete(rows):
     rs = {r: x for r, x in row_keys(rows).items() if not hidden(r)}; js = premises([x['thm'] for x in rs.values()]); bad = 0; state = {}
     for r, x in rs.items():
-        j = js[x['thm']]; err, odd = ([f'{x["thm"]}: {j["error"]}'], []) if 'error' in j else compare(x['names'], j); bad += bool(err); state[r] = 'ok' if not err else f'{len(err)} errors'
+        j = js[x['thm']]; err, odd = ([f'{x["thm"]}: {j["error"]}'], []) if 'error' in j else compare(x['names'], j); bad += bool(err)
+        if 'is not compiled here' not in j.get('error', ''): state[r] = 'ok' if not err else f'{len(err)} errors'
         print(f'{r}: ' + (f'ok, {len(j["premises"])} keys of {x["thm"]}' if not err else f'{len(err)} errors'))
         for e in err: print(f'  ERROR {e}')
         for e in odd: print(f'  look: {e}')
@@ -199,7 +208,7 @@ end ProverX64V3Clmul.Runtime.RealRun
 
 def draft(files):
     """`lean -o` for each file, in the order given and then what they need; nothing goes into the repository."""
-    os.makedirs(DRAFTS, exist_ok=True); env = dict(os.environ, LEAN_PATH=subprocess.run([LAKE, 'env', 'printenv', 'LEAN_PATH'], cwd=PKG, capture_output=True, text=True).stdout.strip() + ':' + DRAFTS, PATH=os.path.expanduser('~/.elan/bin') + ':' + os.environ['PATH'])
+    os.makedirs(DRAFTS, exist_ok=True); env = dict(os.environ, LEAN_PATH=lean_path(), PATH=os.path.expanduser('~/.elan/bin') + ':' + os.environ['PATH'])
     src = {os.path.basename(f)[:-5].replace('.', '_').replace('-', '_'): f for f in files}
     near = {os.path.basename(f)[:-5].replace('.', '_').replace('-', '_'): f for d in {os.path.dirname(os.path.abspath(f)) for f in files} for f in glob.glob(d + '/*.lean')}; done = {}; need = set(); path = env['LEAN_PATH'].split(':')
     there = lambda i: any(os.path.exists(f'{d}/{i.replace(".", "/")}.olean') for d in path)
@@ -242,7 +251,9 @@ def record(names, rows, folder):
             q.write(want); q.flush(); print(f'== {n}: {t["what"]}', flush=True); os.makedirs(folder, mode=0o700, exist_ok=True)
             subprocess.run([sys.executable, H + '/record.py', '--elf', f'{R}/elf/{t["elf"]}', '--out', out + '.new', '--trace', n, '--heap', '--cpus', str(t['cpus']), '--request', q.name, '--',
                 *({'GUEST': g, 'OUT': d}.get(x, x) for x in t['args'])], check=True)
+            if os.path.exists(out): subprocess.run(['chmod', '-R', 'u+w', out], check=True)
             subprocess.run(['rm', '-rf', out], check=True); os.rename(out + '.new', out)
+            if folder == R: subprocess.run(['chmod', '-R', 'a-w', out], check=True)   # the shared ones
 
 def lines(where, rows): return [l.split('\t') for l in lean('--check', where, *rows, ok=(0, 1)).splitlines()]
 
