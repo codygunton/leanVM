@@ -43,11 +43,17 @@ theorem row_end_eq : Deployment.C1.Target.row_end = type_of% @ProverX64V3Clmul.M
 
 theorem row_end_holds : Deployment.C1.Target.row_end := @ProverX64V3Clmul.Mle.MleEval.row_end
 
+/-- **C1.01, the sums over `F192` in `mle_eval`.** The row of the work plan names one text for the two statements above. -/
+def delayedSum : Prop := Deployment.C1.Target.dot_step ∧ Deployment.C1.Target.row_end
+
+theorem delayedSum_holds : Deployment.C1.Target.delayedSum := ⟨Deployment.C1.Target.dot_step_holds, Deployment.C1.Target.row_end_holds⟩
+
 end
 
 #guard_axioms dot_step_eq
 #guard_axioms dot_step_holds
 #guard_axioms row_end_eq
 #guard_axioms row_end_holds
+#guard_axioms delayedSum_holds
 
 end Deployment.C1.Target
