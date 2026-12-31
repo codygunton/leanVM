@@ -55,6 +55,7 @@ theorem cpu_prove_of_started {So : Nat}
     {r : MachineState} (hr : StartReturned shimRepr b tb x r) :
     Eventually (step1 Host.exe) (fun st ↦ AtCpuProve b tb cell off (callMem tb M t) x st ∨ ReturnK C₀ b tb x st) r := by
   obtain ⟨-, -, c3⟩ := execCode_of_listPlaced hl
+  have b1 := B.build
   have hlib' := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S by omega)
   have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
   obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
