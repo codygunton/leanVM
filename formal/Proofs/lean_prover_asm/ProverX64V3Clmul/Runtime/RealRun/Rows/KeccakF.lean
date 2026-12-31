@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.RealRun.Kinds
+public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import Bridge.ProverX64V3Clmul.Code.Keccak.Keccak256KeccakF
 
 /-!
@@ -18,18 +18,17 @@ open NativeRustcX64 ProverAsm.Statement.Keccak
 
 def keccakFRow : Row :=
   let e := keccakFSym
-  let at_ := fun (name : String) (f : Stop → Verdict × String) ↦ ({ name, stops := [e], check := fun c ↦ c.at e f } : Premise)
   { id := "C2.01", thm := "Deployment.C2.Target.keccakF_correct_holds", stops := [{ id := e, sym := some e }]
     premises := [
-      { name := "Placed code k", check := fun c ↦ c.onHost fun h ↦ letI : Host := h
-          (verdictOf (placedB ProverX64V3Clmul.Keccak.Keccak256KeccakF.code) "the code is not placed", s!"k = {placeOf ProverX64V3Clmul.Keccak.Keccak256KeccakF.code}") },
-      at_ "KeccakFPre: df = false" fun s ↦ (verdictOf (dfB s) "df is set", ""),
-      at_ "KeccakFPre: StackOk" fun s ↦ (verdictOf (stackB s keccakFStack) s!"rsp {s.reg .rsp}", ""),
-      { name := "KeccakFPre: TablesAt (round constants)", stops := [e], check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
-          (verdictOf (tablesAtB s keccakFStack keccakFTables) s!"the table is at {(Kraken.label! rcLabel).toBitVec.toNat}", "") },
-      at_ "KeccakFPre: BufAt rdi 200" fun s ↦ (verdictOf (bufAtB s keccakFStack (s.reg .rdi) 200) s!"rdi {s.reg .rdi} rsp {s.reg .rsp}", ""),
-      { name := "KeccakFPre: ApartTables rdi 200", stops := [e], check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
-          (verdictOf (apartTablesB (s.reg .rdi) 200 keccakFTables) s!"rdi {s.reg .rdi}", "") }] }
+      placedPremise "Placed code k" ProverX64V3Clmul.Keccak.Keccak256KeccakF.code,
+      codeAt e e,
+      atStop e "KeccakFPre: df = false" dfB fun _ ↦ "df is set",
+      atStop e "KeccakFPre: StackOk" (stackB · keccakFStack) fun s ↦ s!"rsp {s.reg .rsp}",
+      atHost e "KeccakFPre: TablesAt (round constants)" (fun h s ↦ letI : Host := h; tablesAtB s keccakFStack keccakFTables)
+        fun h _ ↦ letI : Host := h; s!"the table is at {(Kraken.label! rcLabel).toBitVec.toNat}",
+      atStop e "KeccakFPre: BufAt rdi 200" (fun s ↦ bufAtB s keccakFStack (s.reg .rdi) 200) fun s ↦ s!"rdi {s.reg .rdi} rsp {s.reg .rsp}",
+      atHost e "KeccakFPre: ApartTables rdi 200" (fun h s ↦ letI : Host := h; apartTablesB (s.reg .rdi) 200 keccakFTables)
+        fun _ s ↦ s!"rdi {s.reg .rdi}"] }
 
 end
 

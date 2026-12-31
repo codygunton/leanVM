@@ -22,7 +22,7 @@ The record's format is `scripts/realrun/FORMAT.md` (lane B's recorder). Here, it
 
 namespace ProverX64V3Clmul.Runtime.RealRun
 
-open NativeRustcX64 NativeRustcX64.BinaryBridge ProverAsm.Statement.X64
+open NativeRustcX64 NativeRustcX64.BinaryBridge NativeRustc.ElfWitness ProverAsm.Statement.X64
 
 @[expose] public section
 
@@ -82,6 +82,8 @@ structure Rec where
   imports : List (String × Nat × Option Nat) := []
   stops : Array Stop
   missed : List String := []
+  /-- The addresses of the instructions `std` of the libraries' code. -/
+  stds : List Nat := []
   deriving Inhabited
 
 /-- The pinned functions. -/
@@ -195,9 +197,42 @@ def Rec.layout (R : Rec) : X64ElfLayout where
 def Rec.unknownFns (R : Rec) : List String :=
   (R.image.functions.filter fun (sym, _, _) ↦ (pinned.lookup sym).isNone).map (·.1)
 
-/-- **The host of the record**, with no further section, when the layout passes `structuralOkExt`. -/
+/-- A section that is one label at the address `a`, of no byte. -/
+def labelSec (l : Label) (a : Nat) : FlatSec Instr ConstExpr := ⟨a, [.label l], [1], 0⟩
+
+/-- An object of `len` bytes at `a` with its labels at their offsets; its bytes in the program are zeros (the data
+memory is the record's). -/
+def objectSec (a len : Nat) (ls : List (String × Nat)) : FlatSec Instr ConstExpr :=
+  let ls := (ls.filter (·.2 ≤ len)).mergeSort fun x y ↦ x.2 ≤ y.2
+  let gap := fun (n : Nat) ↦ (if n = 0 then [] else [.byteArray ⟨Array.replicate n 0⟩] : Program)
+  let (ds, cur) := ls.foldl (fun ((ds : Program), cur) (l, off) ↦ (ds ++ gap (off - cur) ++ [.label l], off))
+    (([] : Program), 0)
+  let prog := ds ++ gap (len - cur)
+  ⟨a, prog, prog.map fun _ ↦ 1, len⟩
+
+/-- The label of a `@DTPOFF` operand. -/
+def dtpoffName (l : String) : Label := if l.endsWith "@DTPOFF" then l else l ++ "@DTPOFF"
+
+/-- **The further sections**: the addresses of the names that the pinned code uses and the image does not place: the
+imports at `dlsym`'s address (none for a weak symbol no library has), the image's other labels, its objects, the
+`@DTPOFF` operands; and each `std` of the libraries' code (`Df.lean`). A name already placed, or given before, is left out. -/
+def Rec.extra (R : Rec) : List (FlatSec Instr ConstExpr) :=
+  let cands : List (FlatSec Instr ConstExpr) :=
+    R.imports.filterMap (fun (sym, _, a) ↦ a.map (labelSec sym)) ++
+    R.image.labels.map (fun (l, va) ↦ labelSec l (R.base + va)) ++
+    R.image.objects.map (fun (va, len, ls) ↦ objectSec (R.base + va) len ls) ++
+    R.image.dtpoff.map (fun (l, off) ↦ labelSec (dtpoffName l) (off % 2 ^ 64)) ++
+    R.stds.map fun a ↦ ⟨a, [.instr (.regular .W64 .W64 .std)], [1], 1⟩
+  let placed := (R.layout.labelTable R.spec).map (·.1)
+  (cands.foldl (fun (acc, seen) s ↦
+    let ls := s.prog.filterMap fun | .label l => some l | _ => none
+    if ls.any seen.contains then (acc, seen) else (acc ++ [s], seen ++ ls)) ([], placed)).1
+
+/-- **The host of the record**: the pinned functions, the tables, the GOT and the further sections, when the layout
+passes `structuralOkExt`. -/
 def Rec.host (R : Rec) : Option Host :=
-  if h : R.layout.structuralOkExt R.spec [] = true then some (mkX64HostExt R.spec R.layout [] h) else none
+  if h : R.layout.structuralOkExt R.spec R.extra = true then some (mkX64HostExt R.spec R.layout R.extra h)
+  else none
 
 end
 

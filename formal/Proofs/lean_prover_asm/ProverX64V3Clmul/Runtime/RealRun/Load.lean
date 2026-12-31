@@ -78,6 +78,10 @@ def u32At (b : ByteArray) (i : Nat) : Nat :=
   (b.get! (4 * i)).toNat + 256 * ((b.get! (4 * i + 1)).toNat + 256 * ((b.get! (4 * i + 2)).toNat +
     256 * (b.get! (4 * i + 3)).toNat))
 
+/-- The little-endian `u64` at the index `i`. -/
+def u64At (b : ByteArray) (i : Nat) : Nat :=
+  (List.range 8).foldr (fun k acc ↦ (b.get! (8 * i + k)).toNat + 256 * acc) 0
+
 /-- A region whose bytes are read through the page numbers `pages` in `mem`. -/
 def pagedRegion (mem pages : ByteArray) (start stop first : Nat) (perms : String) : Region where
   base := start
@@ -108,9 +112,10 @@ def readStop (dir : System.FilePath) (mem : ByteArray) (j : Json) : IO Stop := d
     | some first => return some (pagedRegion mem pages (← num r "start") (← num r "end") first (← str r "perms"))
     | none => return none
   let live ← match field? j "heap" with
-    | some h => ex do
-      let bs ← arr h "live"
-      return some (← bs.mapM fun b ↦ do return (← num b "addr", ← num b "size"))
+    | some h => do
+      let b ← IO.FS.readBinFile (dir / (← ex (str h "live")))
+      let n ← ex (num h "count")
+      pure (some ((List.range n).map fun i ↦ (u64At b (2 * i), u64At b (2 * i + 1))))
     | none => pure none
   ex do return {
     sym := (field? at_ "sym").bind fun v ↦ v.getStr?.toOption
@@ -130,7 +135,12 @@ def readImage (j : Json) : Except String Image := do
     match field? j k with
     | some (.arr xs) => xs.toList.mapM fun x ↦ do return (← str x a, ← num x b)
     | _ => pure [] : Except String (List (String × Nat)))
-  return { functions, tables, got := ← pairs "got" "sym" "vaddr", labels := ← pairs "labels" "label" "vaddr",
+  let objects ← match field? j "objects" with
+    | some (.arr xs) => xs.toList.mapM fun o ↦ do
+      let ls ← (← arr o "labels").mapM fun l ↦ do return (← str l "label", ← num l "off")
+      return (← num o "vaddr", ← num o "len", ls)
+    | _ => pure []
+  return { functions, tables, objects, got := ← pairs "got" "sym" "vaddr", labels := ← pairs "labels" "label" "vaddr",
            dtpoff := ← pairs "dtpoff" "label" "off" }
 
 /-- The stops' ids, in the record's order, with the stops. -/
@@ -151,12 +161,16 @@ def load (dir : System.FilePath) : IO Loaded := do
   let missed ← ex (match field? rj "missed" with
     | some (.arr xs) => xs.toList.mapM fun x ↦ x.getStr?
     | _ => pure [])
+  let stds ← ex ((← ex (arr rj "libs")).flatMapM fun l ↦ do
+    match field? l "df_sites" with
+    | some (.arr xs) => (xs.toList.filter fun x ↦ (str x "op").toOption == some "std").mapM fun x ↦ num x "addr"
+    | _ => pure [])
   return { ids, rcd := {
     trace := (str rj "trace").toOption.getD ""
     base := ← ex (num rj "base")
     madeUp := flag rj "made_up"
     image := ← ex (readImage ij)
-    imports, missed, stops := stops.toArray } }
+    imports, missed, stds, stops := stops.toArray } }
 
 /-- The check's context of a loaded record. -/
 def Loaded.ctx (L : Loaded) : Ctx := ⟨L.rcd, L.rcd.host, fun id ↦ ((L.ids.zip L.rcd.stops.toList).lookup id)⟩

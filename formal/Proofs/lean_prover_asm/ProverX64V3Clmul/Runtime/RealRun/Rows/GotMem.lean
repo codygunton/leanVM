@@ -1,6 +1,6 @@
 module
 
-public import ProverX64V3Clmul.Runtime.RealRun.Kinds
+public import ProverX64V3Clmul.Runtime.RealRun.RowKit
 public import ProverX64V3Clmul.Shim.C12.GotMemStatement
 public import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
 public import Bridge.ProverX64V3Clmul.Code.Isa.IsaRHintClosure0
@@ -37,6 +37,7 @@ def gotRow (id thm l sym : String) (code : List Directive) (d : Nat) (contract :
           match placeOf code with
           | none => (.fails "the function is not in the program", "")
           | some k => (verdictOf (instrAtB (k + d) (gotCall l) && pcB s (k + d)) s!"pc {s.pc}", s!"k = {k + d}") },
+      codeAt sym call,
       { name := s!"SlotBound m \"{l}\"", stops := [call]
         check := fun c ↦ c.at call fun s ↦ c.onHost fun h ↦ letI : Host := h
           (verdictOf (slotBoundB s l) s!"the slot at {(gotAddr l).toNat} holds {wordVal s (gotAddr l) 8}, the function is at {(Kraken.label! l).toBitVec.toNat}", "") },

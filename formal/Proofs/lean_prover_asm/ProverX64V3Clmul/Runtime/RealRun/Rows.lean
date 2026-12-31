@@ -3,7 +3,9 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.Load
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.GotMem
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.KeccakF
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.DfKept
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.TableFill
+public import ProverX64V3Clmul.Runtime.RealRun.Code
 
 /-!
 # The rows of the real-run check
@@ -11,7 +13,8 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.TableFill
 `rows`: one line for each file of `Rows/`. `realrun --stops` prints the stops they need; `realrun --check DIR` checks them
 on a record.
 
-`hostRow`: the record's host itself: the layout passes `structuralOkExt` and the image's functions are pinned ones.
+`hostRow`: the record's host itself: the layout passes `structuralOkExt`, the image's functions are pinned ones, and their
+bytes in the record's first stop decode to the pinned code (`codeB`).
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
@@ -26,7 +29,8 @@ def hostRow : Row where
   premises := [
     ⟨"structuralOkExt", [], fun c ↦ (verdictOf c.host.isSome "the layout fails structuralOkExt", "")⟩,
     ⟨"pinned functions", [], fun c ↦
-      (verdictOf c.rcd.unknownFns.isEmpty (", ".intercalate c.rcd.unknownFns), s!"{c.rcd.fns.length} functions")⟩]
+      (verdictOf c.rcd.unknownFns.isEmpty (", ".intercalate c.rcd.unknownFns), s!"{c.rcd.fns.length} functions")⟩,
+    codePremise]
 
 /-- **The rows.** -/
 def rows : List Row := [
@@ -34,7 +38,8 @@ def rows : List Row := [
   Rows.keccakFRow,
   Rows.memcpyRow,
   Rows.memsetRow,
-  Rows.windowRow]
+  Rows.windowRow,
+  Rows.dfKeptRow]
 
 end
 
