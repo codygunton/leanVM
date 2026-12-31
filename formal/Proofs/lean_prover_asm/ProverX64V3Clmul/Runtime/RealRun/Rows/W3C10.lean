@@ -134,7 +134,7 @@ def cutsPlaced (stop : String) : List Premise :=
 
 /-- The model's choices that every statement of C10 has. -/
 def c10Model : List Premise := [
-  model "cuts : OpeningCuts: the call cuts' indices (proveCallIndex = 6459 and the calls of the recursive code)" "the stops of this row; the indices are checked by #guard against the code",
+  model "cuts : OpeningCuts: the call cuts' indices (the pinned code has 6456, the draft says 6459; and the calls of the recursive code)" "the stops of this row; the indices are checked by #eval against the code",
   model "rt S σ threads pool wp tb cell sc: the runtime, its stacks and the pool" "the model's: chosen (σ is Stop.σ; tb the thread's fs_base; the pool's words are read for PoolReady)"]
 
 /-- **C10.01, the claims' assembly** (`AssembleActualClaims`): `pcs::open`'s entry. -/
