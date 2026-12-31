@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.Runtime.DispKit.InitInv
 /-!
 # Inline pool dispatches: from `POOL`'s test through its setup to the lock (x86-64)
 
+`PoolInitOf W`, `PoolEndsOf W`: the setup's contract with the address of the new pool in `W`; `poolSetup_step_of`: `poolSetup_step` with it.
+
 `poolSetup_step`: from `POOL`'s test before the setup (`AtPoolU`, two tasks and two threads at least) with
 the head's facts before the setup (`HeadInvU`), under the setup's contract with the direction flag
 (`PoolInitIn`), to a stop or the lock's directive: `AtPoolT` there for the context the setup made
@@ -31,6 +33,15 @@ register; the head's slots hold `IN_TASK`'s address (their values do not depend 
 def setupKrOk (K : DispSite) (rs : List (Reg64 × Sym)) (kr : List Reg64) : Bool :=
   kr.all (fun r ↦ calleeSaved r) && rs.all (fun r ↦ isReg r.2 && regIn kr r.1) &&
     K.hslots.all (fun s ↦ decide (s.2.2 = .it)) && K.dataR.all fun r ↦ regIn kr r
+
+/-- **`PoolInitIn` with the address of the new pool in `W`.** -/
+def PoolInitOf [Host] (W : BitVec 64 → Prop) (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : Prop :=
+  ∀ σ T, CallOrStop Stp (Kraken.label! poolInitLabel) (PoolInitPre rt S σ T tb off)
+    (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt S off σ T m m' σ' p wp ∧ W p) ∧ m'.df = false)
+
+/-- **`PoolEnds` with it**: at each stack of at least `rt.budget` where the setup has its trusted contract. -/
+structure PoolEndsOf [Host] (W : BitVec 64 → Prop) (E : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop where
+  run : ∀ {S : Nat}, rt.budget ≤ S → PoolInitSpec rt S tb off → PoolInitIn AtStop rt S tb off → PoolInitOf W E rt S tb off
 
 section
 variable [Kraken.Labels]
@@ -61,6 +72,10 @@ end
 
 public section
 
+/-- Each address is allowed. -/
+theorem PoolInitIn.of_true [Host] {Stp : MachineState → Prop} {rt : Runtime} {S off : Nat} {tb : BitVec 64} (h : PoolInitIn Stp rt S tb off) : PoolInitOf (fun _ ↦ True) Stp rt S tb off := fun σ T m hm ↦
+  (h σ T m hm).mono fun _ h ↦ h.imp_left fun ⟨h1, h2, ⟨σ', p, wp, h3⟩, h4⟩ ↦ ⟨h1, h2, ⟨σ', p, wp, h3, trivial⟩, h4⟩
+
 variable [Host] {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)} {k : Nat}
   {c : DispCtx} {n : Nat} {σ : RtState} {line : BitVec 64 × Nat} {d0 : MachineData}
 
@@ -83,18 +98,18 @@ theorem SetupHead.frame (hU : HeadInvU K c σ line d0)
   · exact hU.stkOwn q hs hx
   · exact not_isNone_of_isSome (hU.stkMapped q hs) hx
 
-/-- **`POOL`'s setup from its test to the lock** (`s` to `s'`, the call returning to `back`). -/
-theorem poolSetup_step {Stp : MachineState → Prop} (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
+/-- **`poolSetup_step` with the address of the new pool in `W`.** -/
+theorem poolSetup_step_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop} (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
     {s back s' : Nat} {kr : List Reg64} {lv lv' : List Leaf}
     (hw : run code jt cuts s (onceS K.fsz) = some lv)
     (hok : initOk poolInitLabel kr back lv = true)
     (hw' : run code jt cuts' back (callS K.fsz) = some lv') (hok' : jmpOk s' kr lv' = true)
     (hkr : setupKrOk K rs kr = true) (hsl : slotsOk K = true) (hhs : hslotsOk K = true)
-    {S : Nat} (hS : S + 8 ≤ c.S) (hinit : PoolInitIn Stp c.rt S (c.X.tbs 0) c.X.off)
+    {S : Nat} (hS : S + 8 ≤ c.S) (hinit : PoolInitOf W Stp c.rt S (c.X.tbs 0) c.X.off)
     (hU : HeadInvU K c σ line d0) (hE : PoolSetupHead K c σ line d0)
     {st : MachineState} (h : AtPoolU K rs k c s n d0 st) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ σ' p wp d',
-      SetupHead K c σ line d0 σ' p wp d' ∧
+      SetupHead K c σ line d0 σ' p wp d' ∧ W p ∧
       AtPoolT K s' rs k (initCtx c p wp σ'.tls) n d' st') st := by
   have hf := hU.fr
   have hoff := hE.offWrites hU
@@ -113,9 +128,9 @@ theorem poolSetup_step {Stp : MachineState → Prop} (hp : Placed code k) {jt : 
       (hU.poolOff _ (hPst i hi)).1 (hstF _ hin)
   refine Eventually.bind (init_step hp hw hok hw' hok' (Stp := Stp)
     (P := PoolInitPre c.rt S σ c.X.T (c.X.tbs 0) c.X.off)
-    (Q := fun m m' ↦ (∃ σ' p wp, PoolInitPost c.rt S c.X.off σ c.X.T m m' σ' p wp) ∧
+    (Q := fun m m' ↦ (∃ σ' p wp, PoolInitPost c.rt S c.X.off σ c.X.T m m' σ' p wp ∧ W p) ∧
       m'.df = false) (hinit σ c.X.T)
-    (fun m m' hq q hin ↦ by obtain ⟨⟨_, _, _, hq⟩, -⟩ := hq; exact hq.1.keptOff q (hU.stkOwn q (hstF q hin)))
+    (fun m m' hq q hin ↦ by obtain ⟨⟨_, _, _, hq⟩, -⟩ := hq; exact hq.1.1.keptOff q (hU.stkOwn q (hstF q hin)))
     (by omega) hf.frame_nw h.pc
     h.rsp (fun i hi ↦ h.keep.kept _ (hU.stkMapped _ (hf.frame_stack hi))) hU.pub.poolNw
     (fun i hi ↦ h.keep.kept _ (hU.poolMap i (by omega))) hap (hU.uninit_of hsm1)
@@ -124,7 +139,7 @@ theorem poolSetup_step {Stp : MachineState → Prop} (hp : Placed code k) {jt : 
       have hs : SameOutside d0.dmem m.dmem (fun q ↦ K.Stk c q ∨ q = c.X.it) := fun q hq ↦
         (hA.same q fun h16 ↦ hq (.inl (hstF q (hlow q h16)))).trans (hsm1 q hq)
       hE.pre S m hS hk hs hA.rsp (hA.df.trans h.df)) fun st1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨m, m', hA, ⟨⟨σ', p, wp, hpost⟩, hdf'⟩, hpc1, hrsp1, hmem1, hregs1, hdf1⟩
+  rcases h1 with h1 | ⟨m, m', hA, ⟨⟨σ', p, wp, hpost, hWp⟩, hdf'⟩, hpc1, hrsp1, hmem1, hregs1, hdf1⟩
   · exact .done _ (.inl h1)
   have hkm : Kept d0.dmem m.dmem := fun q hq ↦ hA.kept q (h.keep.kept q hq)
   have hsm : SameOutside d0.dmem m.dmem (fun q ↦ K.Stk c q ∨ q = c.X.it) := fun q hq ↦
@@ -154,7 +169,7 @@ theorem poolSetup_step {Stp : MachineState → Prop} (hp : Placed code k) {jt : 
     · rw [hd1 q hi]; exact hpost.1.keptOff q ho (hkm q hq)
   refine .done _ (.inr ⟨σ', p, wp, { d0 with dmem := dd }, ⟨rfl, rfl, hInv, hkd, fun q hq ↦ ?_,
     fun q hq ↦ ?_, fun q hq ↦ (hpost.2.2.1 q hq).imp_right (hnoneO q), hpost.2.2.2.1,
-    ⟨S, m, m', hS, hA.rsp, hA.df.trans h.df, hkm, hsm, hpost, hd1⟩⟩, ?_⟩)
+    ⟨S, m, m', hS, hA.rsp, hA.df.trans h.df, hkm, hsm, hpost, hd1⟩⟩, hWp, ?_⟩)
   · -- memory since the head
     by_cases hi : q = c.X.it
     · subst hi
@@ -218,8 +233,24 @@ theorem poolSetup_step {Stp : MachineState → Prop} (hp : Placed code k) {jt : 
       rw [hr'] at hdat
       exact (hregs r (regIn_iff.mp hdat)).trans (h.dat r hr')
 
+/-- **`POOL`'s setup from its test to the lock** (`s` to `s'`, the call returning to `back`). -/
+theorem poolSetup_step {Stp : MachineState → Prop} (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : List Nat}
+    {s back s' : Nat} {kr : List Reg64} {lv lv' : List Leaf}
+    (hw : run code jt cuts s (onceS K.fsz) = some lv)
+    (hok : initOk poolInitLabel kr back lv = true)
+    (hw' : run code jt cuts' back (callS K.fsz) = some lv') (hok' : jmpOk s' kr lv' = true)
+    (hkr : setupKrOk K rs kr = true) (hsl : slotsOk K = true) (hhs : hslotsOk K = true)
+    {S : Nat} (hS : S + 8 ≤ c.S) (hinit : PoolInitIn Stp c.rt S (c.X.tbs 0) c.X.off)
+    (hU : HeadInvU K c σ line d0) (hE : PoolSetupHead K c σ line d0)
+    {st : MachineState} (h : AtPoolU K rs k c s n d0 st) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ σ' p wp d',
+      SetupHead K c σ line d0 σ' p wp d' ∧
+      AtPoolT K s' rs k (initCtx c p wp σ'.tls) n d' st') st :=
+  (poolSetup_step_of hp hw hok hw' hok' hkr hsl hhs hS hinit.of_true hU hE h).mono fun _ h ↦ h.imp_right fun ⟨σ', p, wp, d', h1, _, h2⟩ ↦ ⟨σ', p, wp, d', h1, h2⟩
+
 end
 
+#guard_axioms poolSetup_step_of
 #guard_axioms poolSetup_step
 
 end ProverX64V3Clmul.DispKit
