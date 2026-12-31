@@ -1,10 +1,12 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Load
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Host
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1C8
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C202
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C206Run
@@ -25,7 +27,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.TableFill
 /-!
 # The rows of the real-run check
 
-Written by `scripts/realrun/run.py index` from the files in `Rows/`: each `def NAME : Row`.
+Written by `scripts/realrun/run.py index` from the files in `Rows/`: each `def NAME : Row` or `List Row`. A row with the local stop names of `Kit.lean` (`entry`, `site`, `callee`) gets the record's.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun
@@ -33,15 +35,17 @@ namespace ProverX64V3Clmul.Runtime.RealRun
 @[expose] public section
 
 /-- **The rows.** -/
-def rows : List Row := [
+def rows : List Row := ([
   Rows.hostRow,
   Rows.c1212,
   Rows.c1216,
   Rows.c1217entropy,
+  Rows.c1217destructor,
   Rows.c1210,
   Rows.c1213,
   Rows.c108,
   Rows.c803,
+  Rows.rowC1_05,
   Rows.c203,
   Rows.c203Confined,
   Rows.c204,
@@ -75,7 +79,8 @@ def rows : List Row := [
   Rows.p0910,
   Rows.c205,
   Rows.c1217log10,
-  Rows.windowRow]
+  Rows.windowRow] ++
+  Rows.c12Calls).map Rows.Row.named
 
 end
 

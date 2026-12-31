@@ -15,6 +15,7 @@ public import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
 public import Bridge.ProverX64V3Clmul.Code.Runtime.FinishGrowIsa
 public import Bridge.ProverX64V3Clmul.Code.Pool.TopologyPerfCores
 public import Bridge.ProverX64V3Clmul.Code.Bus.GkrProveProductsWith
+public import Bridge.ProverX64V3Clmul.Code.Runtime.Register
 
 /-!
 # C12 on a record: the library's call-through-GOT rows, and the entry rows (C12.01, .02, .03, .12, .16, .17:destructor, .17:entropy)
@@ -179,22 +180,36 @@ def c1217entropy : Row where
     model "832 + S0 ≤ S" "the stacks of the model: chosen",
     contract "HrkLibc R S0 e V (getrandom, open64, read, libc and kernel contracts)"]
 
-/-- **C12.17:destructor**, at one tail `jmp` through the GOT slot of `__cxa_thread_atexit_impl` (its caller and directive are the
-row's: `site`). `destructorTailReturn rt S k σ m`. -/
-def c1217destructor (caller : String) (directive : Nat) : Row where
-  id := "C12.17:destructor"
-  thm := "Deployment.C12.Target.destructorTailReturn"
-  stops := [
-    { id := "site", sym := some caller, directive := some directive },
-    { id := "callee", sym := some "__cxa_thread_atexit_impl", directive := some 0, after := some "site", sameThread := true }]
-  premises := [
-    contract "CxaThreadAtexitSpec rt S",
-    model "CxaThreadAtexitLinked" "a fact of the linked ELF (the weak symbol is linked), not of a state",
-    needs "Host.prog[k]? = jmp through __cxa_thread_atexit_impl's GOT slot (k: site's directive on the host)"
-      "jmpGotB on the host (C1210Producer: labels)",
-    needs "SlotBound m \"__cxa_thread_atexit_impl\" (at site)" "slotBoundB (Kinds.lean)",
-    rtPreAt "site" "(at site)",
-    dfAt "site" "destructorTailReturn"]
+/-- `jmpq *l@GOTPCREL(%rip)`: `gotCall`'s tail form. -/
+def gotJmp (l : Label) : Directive :=
+  .instr (.regular .W64 .W64 (.jmp (.mem ⟨some .rip, none, .sub (.label (gotLabel l)) .after_current_instruction⟩)))
+
+/-- **C12.17:destructor**, at the one tail `jmp` through the GOT slot of `__cxa_thread_atexit_impl`, in
+`std::sys::thread_local::destructors::linux_like::register` (`site`). `destructorTailReturn rt S k σ m`, `m` the state at
+`site`; the theorem's conclusion is at the return, so the row has no stop in the callee. -/
+def c1217destructor : Row :=
+  let l := "__cxa_thread_atexit_impl"
+  let code := ProverX64V3Clmul.Runtime.Register.code
+  let sym := symOf code
+  let d := (code.findIdx? (· == gotJmp l)).getD code.length
+  let site := s!"{sym}@{d}"
+  { id := "C12.17:destructor"
+    thm := "Deployment.C12.Target.destructorTailReturn"
+    stops := [{ id := site, sym := some sym, directive := some d }]
+    premises := [
+      contract "CxaThreadAtexitSpec rt S",
+      model "CxaThreadAtexitLinked" "a fact of the linked ELF (the weak symbol is linked), not of a state",
+      { name := s!"Host.prog[k]? = jmpq *{l}@GOTPCREL(%rip)", stops := [site]
+        check := fun c ↦ c.at site fun s ↦ c.onHost fun h ↦ letI : Host := h
+          match placeOf code with
+          | none => (.fails "the function is not in the program", "")
+          | some k => (verdictOf (instrAtB (k + d) (gotJmp l) && pcB s (k + d)) s!"pc {s.pc}", s!"k = {k + d}") },
+      codeAt sym site,
+      { name := s!"SlotBound m \"{l}\"", stops := [site]
+        check := fun c ↦ c.at site fun s ↦ c.onHost fun h ↦
+          (verdictOf (slotBoundL (labelsOnce h) s l) "the slot does not hold the function's address", "") },
+      rtPreAt site "destructorTailReturn",
+      dfAt site "destructorTailReturn"] }
 
 end
 
