@@ -132,13 +132,13 @@ private theorem buildStop_on {Ep : MachineState → Prop} {rt : Runtime} {r : Na
   h.imp_right fun ⟨h1, h2, Si, h3, σ, T, h⟩ ↦ ⟨h1, h2, Si, h3, σ, T, h.1.on, h.2⟩
 
 /-- **A stop of the build at the place `i` of `r` has a stop entry at `i` or later**, in the build's own run. -/
-private theorem stopAt_of {rt : Runtime} {r : Nat → MachineState} {i1 i : Nat} (hr : Trace r) (hdk : DfKept) (hP : ∀ S, rt.budget ≤ S → PoolInitSpec rt S tb tlsOff) (hs : r i1 = ⟨m, Host.addrOf (cd + 118)⟩) (hle : i1 ≤ i)
+private theorem stopAt_of {rt : Runtime} {r : Nat → MachineState} {i1 i : Nat} (hr : Trace r) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb tlsOff) (hs : r i1 = ⟨m, Host.addrOf (cd + 118)⟩) (hle : i1 ≤ i)
     (h : BuildStopOf (OrOff (PoolOwn r rt tb tlsOff) r) rt cd tb tlsOff m (r i)) : StopAt r rt cd tb tlsOff m i := by
   replace h := buildStop_on h
   refine ⟨h, ?_⟩
   rcases h with h | ⟨h1, h2, _, -, _, _, h3, ms, -, h4, h5⟩
   · exact ⟨i, Nat.le_refl _, .inl h⟩
-  rcases OwnEnd.from hr (fun g : { S : Nat // rt.budget ≤ S } × RtState × Nat ↦ PoolInitIn.of_spec hdk (hP _ g.1.2) g.2.1 g.2.2) h3 with ⟨p, _, n, a1, -, a3, a4, a5⟩ | ⟨hE, -⟩
+  rcases OwnEnd.from hr (fun g : { S : Nat // rt.budget ≤ S } × RtState × Nat ↦ (hdk.pool.up g.1.2) g.2.1 g.2.2) h3 with ⟨p, _, n, a1, -, a3, a4, a5⟩ | ⟨hE, -⟩
   · have hp : r p = ⟨(r p).data, Kraken.label! poolInitLabel⟩ := by rw [← a3.1]
     have hn := (hr.runs a4).runTo
     rw [hp] at hn
@@ -164,7 +164,7 @@ theorem BuildStart.retained {r : Nat → MachineState} {i0 i1 κ Sw So : Nat} {c
   have hE := (setupsEnd_run hr B).hole B.df (Nat.le_add_right _ 8) (pool_at_build B)
   have hs : r i1 = ⟨(r i1).data, Host.addrOf (cd + 118)⟩ := by rw [← h118]
   have stop : ∀ {i : Nat}, i1 ≤ i → BuildStopOf (OrOff (PoolOwn r b.rt tb tlsOff) r) b.rt cd tb tlsOff (r i1).data (r i) → StopAt r b.rt cd tb tlsOff (r i1).data i :=
-    stopAt_of hr B.df (fun S hS ↦ by obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h⟩ := contracts_up B.contracts.1 hS; exact h) hs
+    stopAt_of hr B.df hs
   obtain ⟨i2, a2, h⟩ := (packets_retained_all_ends (fun _ ↦ hE) (runCode hl hm hcd) F hB hpow hR hfrom.ready hfrom.safe).along_trace hr hs
   refine ⟨i2, a2, h.imp (stop a2) fun ⟨p2, σw, hw, h⟩ ↦ ⟨p2, ⟨σw, hw⟩, ?_⟩⟩
   obtain ⟨i3, a3, h⟩ := h.along_trace hr rfl

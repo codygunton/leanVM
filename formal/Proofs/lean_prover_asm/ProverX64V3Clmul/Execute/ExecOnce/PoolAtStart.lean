@@ -52,7 +52,7 @@ theorem poolStart_of_known [Host] {r : Nat → MachineState} {b : ProverX64V3Clm
   obtain ⟨ex, Rp, hx, F, R, hpow⟩ := h
   have b1 := B.build
   have hS : execStack b = b.S - 3968 := rfl
-  have hB := ColdLibs.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
+  have hB := ColdLibsDf.of_contracts (S := execStack b + 8) B.contracts B.df (by omega) B.worker
   have hrz : r z = ⟨(r z).data, Host.addrOf (ke + 118)⟩ := by rw [← hz]
   have hprog := progress_run K F hB hpow R
   refine ⟨ex, Rp, (r z).data, hx, ⟨buildDispatch_of_entry F, { start := { state := hrz, entry := F, rest := R, powers := hpow, progress := hprog }, fills := fillCalls_run K F hB hpow R }⟩, ?_, hR, hM⟩
