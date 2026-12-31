@@ -64,7 +64,7 @@ theorem held_facts (hpre : GrindPre rt S tb cell σ T p wp sc sponge proof openi
       exact hw hv hq
     · exact hw hit hq
     · rcases hq with ⟨i, hi, ⟨hT, h0, ho, hq⟩ | hq⟩ | ⟨hT, hq⟩
-      · rw [((hready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2 ho] at hq
+      · rw [((hready.1.2.2.2.2.2.2.1 hT).2.2.2 i h0 hi).2.2.1 ho] at hq
         exact (hstart hT).1 q (.inl (.inl ⟨i, h0, hi, .inl hq⟩))
       · exact (PoolReady.tlsByte hready hi (.inr (.inl hq))).1
       · exact (hstart hT).1 q (.inl hq)

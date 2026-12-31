@@ -909,7 +909,7 @@ theorem OAt.once_end (E : LocalJob.EntryOk D) (J : OnceJob D U A O R W Q n B) (h
     have ok := h.rep.ok
     have t1 : ((OncePh.run c).trim c γ) = γ := OncePh.trim_nil rfl
     rw [t1] at mine back
-    refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨o, rfl, by rw [hrdi]; exact hoW, by rw [hrdi]; exact hoR fun _ _ e ↦ (nomatch e), pc, rsp, regs, df, frame,
+    refine .inr (.inr (.inr (.inr (.inr (.inr (.inl ⟨o, rfl, by rw [hrdi]; exact hoW, by rw [hrdi]; exact hoR fun _ _ e ↦ (nomatch e), by rw [hrdi]; exact J.align, pc, rsp, regs, df, frame,
       by rw [hrdi]; exact ok.1.imp word1 word1, fun q hq ↦ .inr (.inr (stkW q (sub q hq))), fun q hq ↦ stkW q (sub q (BarFix.toRet hq)),
       fun st' a1 a2 a3 a4 a5 a6 a7 a8 ↦ ?_⟩))))))
     rw [hrdi] at a7 a8

@@ -482,7 +482,7 @@ theorem entry_local {D : Disp} (hT : 0 < D.T) (hstk : StackOk D.m (D.S + drainFr
     · exact hst q (scratch_scratchRet hq)
     · exact (hid q hq).1
     · exact ⟨hc.1.isSome_of_inRange hq, hoffT q (P.far q (.inl (hpool q (ctr_pool hq)))).1⟩
-    · have hs : StartMem D.σ D.T D.tbs q := .inl ⟨i, h0, hi, .inl ((P.live.2.2.2 i h0 hi).2.2 hw ▸ prk_rec hq)⟩
+    · have hs : StartMem D.σ D.T D.tbs q := .inl ⟨i, h0, hi, .inl ((P.live.2.2.2 i h0 hi).2.2.1 hw ▸ prk_rec hq)⟩
       exact ⟨(P.start P.two).1 q (.inl hs), hoffT q (P.far q (.inr (.inr (.inr (.inl (.inl hs)))))).1⟩
     · exact (hid q hq).1
     · obtain ⟨i, hi, rfl⟩ := InRange.offset hq

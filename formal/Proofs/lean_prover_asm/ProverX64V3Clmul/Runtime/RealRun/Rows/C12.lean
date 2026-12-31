@@ -181,7 +181,7 @@ def c1216 : Row where
   premises := [
     placedP "Placed Runtime.EnvVarInner.code k" ProverX64V3Clmul.Runtime.EnvVarInner.code,
     placedP "Placed Runtime.Getenv0.code k'" ProverX64V3Clmul.Runtime.Getenv0.code,
-    contract "dbgProfAbsentGetenv S0 (approved external premise: getenv(DBG_PROF) = NULL)",
+    contract "dbgProfAbsentGetenv rt S0 (approved external premise: getenv(DBG_PROF) = NULL)",
     contract "MemcpySpec S0",
     model "S0 + 512 ≤ S" "the stacks of the model: chosen",
     rtPreAt "entry" "EnvVarPre",

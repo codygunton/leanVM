@@ -347,7 +347,7 @@ theorem HeadCold.stack (hc : HeadCold I K c σ tb off line d) {S : Nat} (hS : S 
   · obtain ⟨h1, h2, h3, -⟩ := hc.stk q (hs hq)
     exact ⟨h1, h2, h3⟩
   · exact (hc.stk _ (hs hq)).2.2.2 l hl i hi (inRange_self _)
-  · have := hc.fr.top; have := hc.fr.f16; have := hc.fr.al
+  · have := hc.fr.top; have := hc.fr.f24; have := hc.fr.al
     rw [hr, NativeRustcX64.Sym.toNat_add_ofNat _ _ (by omega)]
     omega
 
