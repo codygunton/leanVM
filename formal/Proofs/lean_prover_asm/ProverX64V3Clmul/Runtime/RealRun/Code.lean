@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Check
 public import Bridge.Elf.Binary.DecodeX64
+public import Kraken.X64.LabelSet
 
 /-!
 # The record's code against the pinned code
@@ -33,47 +34,114 @@ def bytesOf (rs : List Region) (a n : Nat) : Option ByteArray :=
 def Rec.labelTab (R : Rec) : List (Label × Nat) :=
   R.layout.labelTable R.spec ++ R.extra.flatMap fun s ↦ x64ProgramLabels s.vaddr s.prog s.dirSizes
 
-/-- **One function's code in the record**, as main's checker decodes it: an error, or none. -/
-def codeErr (R : Rec) (s : Stop) (lookup : Label → Option Nat) (fn : (String × Program) × Nat × List Nat) :
-    Option String :=
+/-- The linker's relaxed form of a local-dynamic thread-local pair (`leaq x@TLSLD(%rip), %rdi` and `callq
+__tls_get_addr@PLT`, 12 bytes): `data16 data16 data16 mov %fs:0, %rax`. -/
+def relaxedPair : List UInt8 := [0x66, 0x66, 0x66, 0x64, 0x48, 0x8b, 0x04, 0x25, 0, 0, 0, 0]
+
+/-- The pair's first directive: an instruction on a `@TLSLD` operand. -/
+def isTlsLd : Directive → Bool
+  | .instr i => i.usedLabels.any (·.endsWith "@TLSLD")
+  | _ => false
+
+/-- The pair's second directive: the call of `__tls_get_addr`. -/
+def isTlsCall : Directive → Bool
+  | .instr i => i.usedLabels.any (· == "__tls_get_addr@PLT")
+  | _ => false
+
+/-- A segment of a function between relaxed pairs: its directives, its byte offset, its byte count, its sizes. -/
+structure Seg where
+  prog : Program
+  off : Nat
+  len : Nat
+  sizes : List Nat
+
+/-- The function cut at its relaxed thread-local pairs, with the number of pairs: the bytes `bs` from the function's
+start decide whether a pair is relaxed. -/
+def segments (bs : ByteArray) : Program → List Nat → Nat → Program → List Nat → Nat → List Seg → Nat → List Seg × Nat
+  | [], _, off, cur, cs, o0, acc, n => ((⟨cur.reverse, o0, off - o0, cs.reverse⟩ :: acc).reverse, n)
+  | d1 :: d2 :: ds, s1 :: s2 :: ss, off, cur, cs, o0, acc, n =>
+    if isTlsLd d1 && isTlsCall d2 && s1 + s2 == 12 &&
+        (List.range 12).all (fun i ↦ bs.get! (off + i) == relaxedPair[i]!) then
+      segments bs ds ss (off + 12) [] [] (off + 12) (⟨cur.reverse, o0, off - o0, cs.reverse⟩ :: acc) (n + 1)
+    else if NativeRustc.ElfWitness.sizedByLayout d1 then
+      segments bs (d2 :: ds) (s2 :: ss) (off + s1) (d1 :: cur) (s1 :: cs) o0 acc n
+    else segments bs (d2 :: ds) (s1 :: s2 :: ss) off (d1 :: cur) cs o0 acc n
+  | d :: ds, s :: ss, off, cur, cs, o0, acc, n =>
+    if NativeRustc.ElfWitness.sizedByLayout d then segments bs ds ss (off + s) (d :: cur) (s :: cs) o0 acc n
+    else segments bs ds (s :: ss) off (d :: cur) cs o0 acc n
+  | d :: ds, [], off, cur, cs, o0, acc, n => segments bs ds [] off (d :: cur) cs o0 acc n
+
+/-- A function's code in the record. -/
+inductive CodeRes where
+  /-- Its bytes decode to its directives. -/
+  | ok
+  /-- They do, but for `n` thread-local pairs the linker relaxed, which are its bytes but not its directives. -/
+  | pairs (n : Nat)
+  /-- They do not. -/
+  | bad (e : String)
+
+/-- **One function's code in the record**, as main's checker decodes it, segment by segment between the relaxed
+thread-local pairs. -/
+def codeRes (R : Rec) (s : Stop) (lookup : Label → Option Nat) (fn : (String × Program) × Nat × List Nat) : CodeRes :=
   let ((sym, F), va, szs) := fn
   let a := R.base + va
   let n := szs.foldl (· + ·) 0
   match bytesOf s.codeRegions a n with
-  | none => some s!"{sym}: {n} bytes at {a} not in an executable region"
+  | none => .bad s!"{sym}: {n} bytes at {a} not in an executable region"
   | some bs =>
-    match matchX64Program bs a F lookup with
-    | .error e => some s!"{sym}: {e}"
-    | .ok d => if d == szs then none else some s!"{sym}: decoded sizes differ from the image's"
+    let (segs, np) := segments bs F szs 0 [] [] 0 [] 0
+    let errs := segs.filterMap fun g ↦
+      match matchX64Program (bs.extract g.off (g.off + g.len)) (a + g.off) g.prog lookup with
+      | .error e => some e
+      | .ok d => if d == g.sizes then none else some s!"decoded sizes differ from the image's at offset {g.off}"
+    match errs with
+    | e :: _ => .bad s!"{sym}: {e}"
+    | [] => if np == 0 then .ok else .pairs np
 
-/-- **The code check** at the stop: each pinned function of the image decodes to its directives. -/
-def codeB (R : Rec) (s : Stop) : List String :=
-  let tab : Std.HashMap Label Nat :=
-    R.labelTab.foldl (fun m (l, a) ↦ if m.contains l then m else m.insert l a) {}
-  let lookup := fun (l : Label) ↦ tab.get? l
-  R.fns.filterMap (codeErr R s lookup)
+/-- **One function's code in the record**: an error, or none (also for a function with relaxed pairs). -/
+def codeErr (R : Rec) (s : Stop) (lookup : Label → Option Nat) (fn : (String × Program) × Nat × List Nat) :
+    Option String :=
+  match codeRes R s lookup fn with
+  | .bad e => some e
+  | _ => none
 
-/-- An error of main's decoder itself (a byte it does not decode, the linker's thread-local pair), not a mismatch with
-the pinned code. -/
-def undecided (e : String) : Bool :=
-  (e.splitOn "decode error").length > 1 || (e.splitOn "TLS").length > 1 || (e.splitOn "tls").length > 1
+/-- One function's code as a verdict: relaxed pairs are `not checked`, the rest of the function compared. -/
+def codeVerdict (R : Rec) (s : Stop) (lookup : Label → Option Nat) (fn : (String × Program) × Nat × List Nat) :
+    Verdict :=
+  match codeRes R s lookup fn with
+  | .ok => .holds
+  | .pairs n => .notChecked s!"{n} thread-local pairs the linker relaxed; the rest of the function compared"
+  | .bad e => .fails e
+
+/-- The host's labels as a lookup. -/
+def Rec.lookup (R : Rec) : Label → Option Nat :=
+  let tab : Std.HashMap Label Nat := R.labelTab.foldl (fun m (l, a) ↦ if m.contains l then m else m.insert l a) {}
+  fun l ↦ tab.get? l
+
+/-- **The code check** at the stop: each pinned function of the image, by name. -/
+def codeB (R : Rec) (s : Stop) : List (String × CodeRes) :=
+  let lookup := R.lookup
+  R.fns.map fun fn ↦ (fn.1.1, codeRes R s lookup fn)
 
 /-- A list of errors, the first five. -/
 def firstFive (es : List String) : String :=
   "; ".intercalate (es.take 5) ++ (if es.length > 5 then s!" (+{es.length - 5})" else "")
 
 /-- The premise of the code check, at the record's first stop: `FAILS` for a function whose bytes are not its code,
-`not checked` for one that main's decoder does not read. -/
+`not checked` for one with thread-local pairs that the linker relaxed (the rest of it compared). -/
 def codePremise : Premise :=
   ⟨"code of the pinned functions", [], fun c ↦
     match c.rcd.stops[0]? with
     | none => (.notChecked "the record has no stop", "")
     | some s =>
-      let (und, bad) := (codeB c.rcd s).partition undecided
+      let rs := codeB c.rcd s
+      let bad := rs.filterMap fun | (_, .bad e) => some e | _ => none
+      let pr := rs.filterMap fun | (f, .pairs n) => some (f, n) | _ => none
       let n := c.rcd.fns.length
       if !bad.isEmpty then (.fails (firstFive bad), s!"{n} functions")
-      else if !und.isEmpty then
-        (.notChecked s!"main's decoder does not read {und.length} of {n} functions: {firstFive und}", "")
+      else if !pr.isEmpty then
+        (.notChecked s!"{pr.length} of {n} functions hold {(pr.map (·.2)).sum} thread-local pairs the linker relaxed; \
+          the rest of them compared", "")
       else (.holds, s!"{n} functions")⟩
 
 end

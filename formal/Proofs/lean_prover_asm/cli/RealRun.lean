@@ -50,7 +50,11 @@ def main (args : List String) : IO UInt32 := do
     match L.rcd.stops[0]? with
     | none => IO.eprintln "no stop"; return 2
     | some s => do
-      for e in codeB L.rcd s do IO.println e
+      for (f, r) in codeB L.rcd s do
+        match r with
+        | .bad e => IO.println s!"bad {e}"
+        | .pairs n => IO.println s!"pairs {n} {f}"
+        | .ok => pure ()
       return 0
   | _ =>
     IO.eprintln "usage: realrun --stops [--rows a,b] | realrun --check DIR [--rows a,b]"
