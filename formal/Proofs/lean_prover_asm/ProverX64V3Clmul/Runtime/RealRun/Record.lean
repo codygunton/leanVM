@@ -82,6 +82,8 @@ structure Rec where
   imports : List (String × Nat × Option Nat) := []
   stops : Array Stop
   missed : List String := []
+  /-- The addresses of the instructions `std` of the libraries' code. -/
+  stds : List Nat := []
   deriving Inhabited
 
 /-- The pinned functions. -/
@@ -213,13 +215,14 @@ def dtpoffName (l : String) : Label := if l.endsWith "@DTPOFF" then l else l ++ 
 
 /-- **The further sections**: the addresses of the names that the pinned code uses and the image does not place: the
 imports at `dlsym`'s address (none for a weak symbol no library has), the image's other labels, its objects, the
-`@DTPOFF` operands. A name already placed, or given before, is left out. -/
+`@DTPOFF` operands; and each `std` of the libraries' code (`Df.lean`). A name already placed, or given before, is left out. -/
 def Rec.extra (R : Rec) : List (FlatSec Instr ConstExpr) :=
   let cands : List (FlatSec Instr ConstExpr) :=
     R.imports.filterMap (fun (sym, _, a) ↦ a.map (labelSec sym)) ++
     R.image.labels.map (fun (l, va) ↦ labelSec l (R.base + va)) ++
     R.image.objects.map (fun (va, len, ls) ↦ objectSec (R.base + va) len ls) ++
-    R.image.dtpoff.map fun (l, off) ↦ labelSec (dtpoffName l) (off % 2 ^ 64)
+    R.image.dtpoff.map (fun (l, off) ↦ labelSec (dtpoffName l) (off % 2 ^ 64)) ++
+    R.stds.map fun a ↦ ⟨a, [.instr (.regular .W64 .W64 .std)], [1], 1⟩
   let placed := (R.layout.labelTable R.spec).map (·.1)
   (cands.foldl (fun (acc, seen) s ↦
     let ls := s.prog.filterMap fun | .label l => some l | _ => none
