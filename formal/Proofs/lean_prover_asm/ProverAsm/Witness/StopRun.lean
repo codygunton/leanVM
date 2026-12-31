@@ -457,12 +457,13 @@ theorem malloc_full {kl : Nat} (hp : NativeRustcX64.Placed lib0 kl) (hf : Full m
   rw [hret, Int64.ofBitVec_toBitVec]
   exact retOf_congr k3.rsp fun q _ ↦ by rw [k3.mem]
 
-/-- **`TOPOLOGY`'s setup with a full heap is at `raw_vec::handle_error`** at its first allocation, with its layout's alignment in RDI. Up to there each step writes only `WF`. -/
+/-- **`TOPOLOGY`'s setup with a full heap is at `raw_vec::handle_error`** at its first allocation, with its layout's alignment in RDI. Up to there each step writes only `WF`, and the 64 bytes below RSP are in it. -/
 theorem topology_full {B kp ko kl : Nat} (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k') (hpp : NativeRustcX64.Placed codeP kp)
-    (hq : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (hl : NativeRustcX64.Placed lib0 kl) (ht0 : addrOf topologyLabel ≠ 0) (hS : 832 ≤ Sc)
+    (hq : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko) (hl : NativeRustcX64.Placed lib0 kl) (ht0 : addrOf topologyLabel ≠ 0) (hS : 896 ≤ Sc)
     (h : Entry (wrt B) Sc σ m0) (hf : Full m0.dmem) :
-    Eventually (OnlyW (WF Sc m0)) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 1#64 ∧ Low st.data) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (OnlyW (WF Sc m0)) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 1#64 ∧ Low st.data ∧ ∀ p, InRange (rspOf st.data - 64#64) 64 p → WF Sc m0 p) ⟨m0, Host.addrOf (k + 0)⟩ := by
   obtain ⟨_, hi⟩ := h.pre.2.1
+  have hS8 : 832 ≤ Sc := by omega
   have own : ∀ p, σ.own p → ¬ WF Sc m0 p := fun p ho hw ↦ hw.elim (fun hw ↦ h.pre.2.2.2.1 p hw ho) fun hw ↦ h.own p (word_part h hw) ho
   have hfull : ∀ {d : DataMem}, SameOutside m0.dmem d (WF Sc m0) → Full d := fun hs ↦
     ⟨hf.bump.of_agree fun i h8 ↦ hs _ (own _ (hi.ownBump i (by omega))), hf.thr.of_agree fun i h8 ↦ hs _ (own _ (hi.ownThr h8))⟩
@@ -472,20 +473,27 @@ theorem topology_full {B kp ko kl : Nat} (hp : NativeRustcX64.Placed codeI k) (h
   obtain ⟨d1, q1⟩ := st1
   simp only at hpc1
   rw [hpc1, show Kraken.label! ProverX64V3Clmul.Pool.TopologyPerfCores.entryLabel = Host.addrOf (kp + 0) from hpp.label (j := 0) rfl]
-  refine (sameW (to_mallocE hpp hc hS hW hlow)).bindR fun st2 ⟨⟨hpc2, hret2, hlow2, hst⟩, hs2⟩ ↦ ?_
+  refine (sameW (to_mallocE hpp hc hS8 hW hlow)).bindR fun st2 ⟨⟨hpc2, hret2, hlow2, hst⟩, hs2⟩ ↦ ?_
   have hsp2 : rspOf st2.data = HashSet.fr 832 d1 := hst.fr.rsp.trans (BitVec.add_zero _)
   have hstk := hst.body.stack hc.pre.1 no_blk
   have s2 : StackOk st2.data 0 := HashSet.stackOk_down hc0 hstk hsp2 (by omega)
   refine (malloc_full hl (hfull fun p hp ↦ (hs2 p hp).trans (hs1 p hp)) s2 hpc2 rfl).bindR fun st3 ⟨hpc3, hsp3, hd3, ha3, h13, hbp⟩ ↦ ?_
   have hlow3 := hlow2.regs h13 hbp
-  refine wstepE (F := 832) (m0 := d1) (Ws := []) (Rs := []) (j := 2733) hpp fH ?_ (fun i hi ↦ hW _ (frame_scr hc0 hS hi)) (fun _ hw ↦ nomatch hw) (hpc3.trans hret2) (by decide +kernel) rfl
+  refine wstepE (F := 832) (m0 := d1) (Ws := []) (Rs := []) (j := 2733) hpp fH ?_ (fun i hi ↦ hW _ (frame_scr hc0 hS8 hi)) (fun _ hw ↦ nomatch hw) (hpc3.trans hret2) (by decide +kernel) rfl
     ⟨rfl, trivial⟩ ⟨?_, ha3, trivial⟩ trivial (fun _ hw ↦ nomatch hw) trivial trivial [(0, 0, 8)] (by decide +kernel) fun lf hlf st4 hl4 _ _ ↦ ?_
-  · exact wenv_wf hc0 hS (fun p hp ↦ hd3 ▸ hstk p hp) (fun _ hr ↦ nomatch hr) .nil fun _ hw ↦ nomatch hw
+  · exact wenv_wf hc0 hS8 (fun p hp ↦ hd3 ▸ hstk p hp) (fun _ hr ↦ nomatch hr) .nil fun _ hw ↦ nomatch hw
   · exact hsp3.trans (congrArg (· + 8#64) hsp2)
   rw [List.mem_singleton] at hlf
   subst hlf
   obtain ⟨hm4, -, hpc4⟩ := hl4
-  exact .done _ ⟨hpc4.1, hm4.regs .rdi (.lit 1) rfl, hlow3.regs (hm4.regs .r13 (.reg .r13) rfl) (hm4.regs .rbp (.reg .rbp) rfl)⟩
+  refine .done _ ⟨hpc4.1, hm4.regs .rdi (.lit 1) rfl, hlow3.regs (hm4.regs .r13 (.reg .r13) rfl) (hm4.regs .rbp (.reg .rbp) rfl), fun p hp ↦ hW p ?_⟩
+  have hc0 : StackOk d1 Sc := hc0
+  have h1 := hc0.1
+  have h2 : (HashSet.fr 832 d1).toNat = (rspOf d1).toNat - 832 := toNat_sub_of_le (S := 832) (by omega)
+  have h3 : rspOf st4.data = HashSet.fr 832 d1 := (hm4.regs .rsp (.ptr 0 0) rfl).trans (BitVec.add_zero _)
+  refine (scratchRet_iff hc0.1 hc0.2.1).2 ?_
+  rw [h3, inRange_num (A := (rspOf d1).toNat - 896) (by rw [toNat_sub_of_le (S := 64) (by omega)]; omega) (by omega)] at hp
+  omega
 
 end Run
 
