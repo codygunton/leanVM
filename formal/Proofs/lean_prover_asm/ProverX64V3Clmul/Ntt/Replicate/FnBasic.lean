@@ -197,7 +197,7 @@ theorem vt (h : X.Pre rt) :
 theorem regions (h : X.Pre rt) : Regions X.σ X.m0 X.S X.rs := h.1.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem scratchPre (h : X.Pre rt) : ScratchPre X.T X.sc X.rs := h.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 theorem panicFree (h : X.Pre rt) : PanicFree X.S (X.rs ++ X.sc.regions X.T) X.m0 := h.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-theorem shared (h : X.Pre rt) : SharedApart X.σ X.S X.pool X.wp X.T X.cell X.sc X.rs X.m0 :=
+theorem shared (h : X.Pre rt) : SharedApart X.σ X.S X.pool X.wp X.T X.cell X.sc X.rs X.m0 [] :=
   h.1.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 theorem sh (h : X.Pre rt) : FnShared X.S X.σ X.T X.pool X.wp X.cell X.sc X.rs X.it X.m0 := h.2
 

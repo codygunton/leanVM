@@ -242,7 +242,7 @@ theorem arg_apart (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc s
   have hoff := offStack_of_mem h ((List.mem_append.mp hx).elim
     (fun h => List.mem_append_left _ (List.mem_append_left _ h)) (List.mem_append_right _))
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, hapF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 [] := hF
   have hfs : Apart (rspOf m0 - BitVec.ofNat 64 8) (18008 + 8) r.1 r.2 :=
     frame_apart hF hRt.1 hS hn hoff
       fun p h1 h2 => hapF p h1 (by
@@ -270,7 +270,7 @@ theorem arg_walk (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sp
   have hfs : (rspOf m0).toNat + 18008 ≤ a.toNat ∨ a.toNat + 24 * xs.length ≤ (rspOf m0).toNat - 8 :=
     arg_apart h hS (List.mem_append_left _ hx) (show 0 < 24 * xs.length by omega)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, ⟨hreg, -⟩, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 [] := hF
   have hnw : a.toNat + 24 * xs.length ≤ 2 ^ 64 := (hreg.1 _ (List.mem_append_left _ hx)).1.1
   have hnF : ¬ InFrag m0 18008 (a + BitVec.ofNat 64 i) := fun hin => by
     rw [hF.inFrag_iff, toNat_add_ofNat _ _ (by omega)] at hin
@@ -290,7 +290,7 @@ theorem arg_walk (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sp
 /-- **A frame byte is kept by a call into the runtime** entered at the frame's base with `Sr + 8 ≤ S`, at a
 runtime state that owns only what the start's owned or what was not data memory then, its gift apart from the
 frame. -/
-theorem frame_rtPost {rs : List (BitVec 64 × Nat)} (hF : FragmentFrame σ0 pool wp cell T sc S 18008 rs m0) (hstk :
+theorem frame_rtPost {rs : List (BitVec 64 × Nat)} (hF : FragmentFrame σ0 pool wp cell T sc S 18008 rs m0 []) (hstk :
     StackOk m0 S) (hS : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) {σ σ' : RtState} (hσ : ∀ a, σ.own a → σ0.own a ∨ Unm m0 a) {d1 d2 : MachineData}
     (hrsp : rspOf d1 = fragBase m0) (hk : KeptRel (rtRel σ0.own) m0.dmem d1.dmem) {G : BitVec 64 → Prop}
@@ -308,7 +308,7 @@ theorem frame_rtPost {rs : List (BitVec 64 × Nat)} (hF : FragmentFrame σ0 pool
 
 /-- **A frame slot's bytes are kept by a call** entered at the frame's base with `Sr + 8 ≤ S` that writes `W`,
 apart from them, and its own stack. -/
-theorem slot_call {rs : List (BitVec 64 × Nat)} (hF : FragmentFrame σ0 pool wp cell T sc S 18008 rs m0)
+theorem slot_call {rs : List (BitVec 64 × Nat)} (hF : FragmentFrame σ0 pool wp cell T sc S 18008 rs m0 [])
     (hstk : StackOk m0 S) (hSr : Sr + 8 ≤ S) {d1 d2 : MachineData} (hrsp : rspOf d1 = fragBase m0)
     {o : Nat} {xs : List UInt8} (ho : o + xs.length ≤ 18008) {W : BitVec 64 → Prop}
     (hW : ∀ i < xs.length, ¬ W (off (rspOf m0) o + BitVec.ofNat 64 i)) {dm : DataMem}
@@ -489,7 +489,7 @@ theorem rsB_off (hRt : RtPre rt S σ0 m0) (hSr : Sr + 8 ≤ S) {n : Nat} (hoff :
 
 /-- **A frame slot's bytes are kept by a walk** from a cut from `cN` on whose writes miss them: frame ranges below or
 above the slot, and ranges of the states' buffer, a block handed out along the fragment. -/
-theorem slot_walk {rs : List (BitVec 64 × Nat)} (hF : FragmentFrame σ0 pool wp cell T sc S 18008 rs m0) {n : Nat}
+theorem slot_walk {rs : List (BitVec 64 × Nat)} (hF : FragmentFrame σ0 pool wp cell T sc S 18008 rs m0 []) {n : Nat}
     (hoff : RegionsOff σ0 S m0 (ringOut b n m0)) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 8 Out H A P g st (rtRel σ0.own)) (hrs : A.rs = rsB)
@@ -654,7 +654,7 @@ theorem cT_call (hp : Placed code k)
   have hfs : (rspOf m0).toNat + 18008 ≤ b.slices.toNat ∨ b.slices.toNat + 24 * sHat.length ≤ (rspOf m0).toNat - 8 :=
     arg_apart h hS8 (List.mem_append_left _ hslA) (show 0 < 24 * sHat.length by rw [h.2.2.2.2.2.2.2.2.1]; decide)
   obtain ⟨hRt, -, -, -, -, -, -, ⟨-, -, -, ⟨⟨cap, h24, h32, -, -, hcap, -⟩, hsl⟩⟩, hlen, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 (openRingLoc.regions b point sHat m0 ++ ringRodata) m0 [] := hF
   have hstk : StackOk m0 S := hRt.1
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := hF.2.1
@@ -787,7 +787,7 @@ theorem cS_call (hp : Placed code k)
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
     rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length, hlen]
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   have hS8 : 8 ≤ S := by omega
   have hstk : StackOk m0 S := hRt.1
   obtain ⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, -⟩, hcp⟩ := hA.p
@@ -909,7 +909,7 @@ theorem cP_call (hp : Placed code k)
   obtain ⟨hRt, -, -, -, -, -, -, ⟨-, -, ⟨-, hpt⟩, -⟩, hlen, -, -, -, hF, -⟩ := h
   have hlenB : (sHat.flatMap E.toBytes).length = 1536 := by
     rw [ProverAsm.Bus.X64.LayoutTables.esBytes_length, hlen]
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   have hstk : StackOk m0 S := hRt.1
   obtain ⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs⟩, hcp⟩, hnpos, hcpy⟩ := hA.p
   obtain ⟨hok, hcov, hwr, hrspS, hrdiS, hrsiS, hrdxS, hrsp0⟩ := wP_ok
@@ -1013,7 +1013,7 @@ theorem cQ_step (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cJ (PJ rt σ0 sc m0 sHat point) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   obtain ⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs⟩, hcp⟩, hcase⟩ := hA.p
   obtain ⟨hok, hcov, hwr⟩ := wQ_ok
   refine At2.walk (cuts := cuts) (jt := jt) hp hA wQ ⟨trivial, trivial⟩ ⟨fun st' hh => ?_, trivial⟩
@@ -1039,7 +1039,7 @@ theorem cJ_call (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cK (PK rt σ0 sc m0 sHat point) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   have hS8 : 8 ≤ S := by omega
   have hstk : StackOk m0 S := hRt.1
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
@@ -1145,7 +1145,7 @@ theorem cK_call (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cB (PC rt σ0 sc m0 sHat point) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   have hS8 : 8 ≤ S := by omega
   have hstk : StackOk m0 S := hRt.1
   have hR8 : 8 ≤ (rspOf m0).toNat := hF.1
@@ -1316,7 +1316,7 @@ theorem cB_step (hp : Placed code k)
     Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cE (PC rt σ0 sc m0 sHat point) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hRt, h16, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
-  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
+  replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 [] := hF
   obtain ⟨⟨⟨⟨hdf, hbase, h0, halign, σ1, hrt, hfresh, hxs⟩, hcp⟩, hcase⟩, hst⟩ := hA.p
   obtain ⟨hok, hcov, hwr⟩ := wB_ok
   have h17 : g 17 = Fragment.fragBase m0 := base17 hA

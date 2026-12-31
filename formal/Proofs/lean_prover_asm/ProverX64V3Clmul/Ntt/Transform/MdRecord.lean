@@ -221,7 +221,7 @@ terms. -/
 theorem Call.LateM.sharedApart (h : c.LateM it σ ls m.dmem) (hp : Pre c) (hsh : c.OffShared it) (hin : c.InlShared it)
     (hs : c.PubShared it) (hS : Sr + 624 ≤ c.S) (hsp : rspOf m = c.fbase) :
     SharedApart σ Sr c.pool c.wp c.T c.cell { c.sc with lines := ls }
-      [(c.a.w, 8 * (c.a.windowRows * c.a.numNtts))] m := by
+      [(c.a.w, 8 * (c.a.windowRows * c.a.numNtts))] m [] := by
   have hPR : PoolReady c.σ c.T c.pool c.wp c.cell c.sc c.m0.dmem := hp.pre.2.2.2.1
   obtain ⟨rs, ts, -, hwr, hsrc, -, -, hR, -, h1, h2, h3, h4, h5, h6⟩ := hp.argRegions
   have nw := fun {q} hx => hR.not_ro hwr (q := q) hx
