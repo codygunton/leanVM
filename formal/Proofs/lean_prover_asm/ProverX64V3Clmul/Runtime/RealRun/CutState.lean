@@ -53,7 +53,7 @@ def pastParts (R : Rec) (s0 s : Stop) (S : Nat) (taken : List (BitVec 64 × Nat)
   [("rt: RtAt", fun _ ↦ rtPreB R s 8), ("rt: PoolReady", fun _ ↦ poolReadyB R s && s.startedB),
     ("rt: the pool is at its place", fun _ ↦ decide (s.threadCount = T ∧ s.pool = s0.pool ∧ s.workers = s0.workers ∧ s.workerIdCell = s0.workerIdCell)),
     ("rt: the threads are the same", fun _ ↦ s.threads.map (·.fsBase) == s0.threads.map (·.fsBase) &&
-      (List.range T).all fun i ↦ s.started i == s0.started i && (!s.started i || (s.threadRec i == s0.threadRec i && wordAtB s0 (onceAddr s0.workers i) 4 0))),
+      (List.range T).all fun i ↦ s.started i == s0.started i && (!s.started i || (s.threadRec i == s0.threadRec i && (decide (T < 2) || wordAtB s0 (onceAddr s0.workers i) 4 0)))),
     ("live, sub: a freed block is one that the build takes", fun _ ↦ fr.all taken.contains), ("own: the runtime's regions", fun _ ↦ (s.ownRanges R).all (runtimeOrFreshB R s0)),
     ("own: the threads' variables", fun _ ↦ s0.tlsRanges.all s.tlsRanges.contains), ("lines", fun _ ↦ (lineRanges s).all fun r ↦ r.2 == 0 || looseB R s0 fr r),
     ("new", fun _ ↦ (goneOf live live0).all (looseB R s0 fr)), ("hole", fun _ ↦ fits s.dataRegions && holeB s),

@@ -137,7 +137,7 @@ theorem lateMem_of (h : InRegions (lateRanges R s) q) : LateMem (s.σP R) s.thre
     exact .inr ⟨i, h0, hi, hin⟩
 
 /-- `PoolMem`, where each started worker's `Once` word is there. -/
-theorem poolMem_of (hf : fits s.dataRegions = true) (hw : ∀ i < s.threadCount, s.started i = true → WordAt s.data.dmem (onceAddr s.workers i) 4 0) (h : InRegions (poolRanges s) q) :
+theorem poolMem_of (hf : fits s.dataRegions = true) (hw : 2 ≤ s.threadCount → ∀ i < s.threadCount, s.started i = true → WordAt s.data.dmem (onceAddr s.workers i) 4 0) (h : InRegions (poolRanges s) q) :
     PoolMem s.pool s.workers s.threadCount s.data.dmem q := by
   unfold poolRanges at h
   split at h
@@ -150,7 +150,7 @@ theorem poolMem_of (hf : fits s.dataRegions = true) (hw : ∀ i < s.threadCount,
     · obtain ⟨_, h, _⟩ := h; cases h
     · obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hr
       rw [List.mem_filter, List.mem_range] at hi
-      refine .inr (.inr ⟨i, hi.1, hw i hi.1 hi.2, ?_⟩)
+      refine .inr (.inr ⟨i, hi.1, hw hT i hi.1 hi.2, ?_⟩)
       rw [← threadOf_eq hf] at hin
       exact hin
   · obtain ⟨_, h, _⟩ := h; cases h
@@ -186,7 +186,7 @@ abbrev CutFree (R : Rec) (s0 : Stop) (S : Nat) (fr : List (BitVec 64 × Nat)) (q
   DispatchMem S (s0.σP R) s0.pool s0.workers s0.threadCount s0.scratches s0.data q ∨ Fragment.InFrag s0.data 2888 q ∨ InRange (s0.tbs 0 + addrOf inTaskDtpoffLabel) 1 q ∨
     InRegions fr q ∨ TabB q
 
-theorem cutFree_of (hf : fits s0.dataRegions = true) (hw : ∀ i < s0.threadCount, s0.started i = true → WordAt s0.data.dmem (onceAddr s0.workers i) 4 0) (h : InRegions (cutFree R s0 S fr) q) :
+theorem cutFree_of (hf : fits s0.dataRegions = true) (hw : 2 ≤ s0.threadCount → ∀ i < s0.threadCount, s0.started i = true → WordAt s0.data.dmem (onceAddr s0.workers i) 4 0) (h : InRegions (cutFree R s0 S fr) q) :
     CutFree R s0 S fr q := by
   simp only [cutFree, poolLateRanges, inRegions_append, inRegions_cons] at h
   rcases h with ((((h | h | h | h | ⟨_, h, _⟩) | h | h) | h) | h) | h
@@ -209,7 +209,7 @@ theorem cutFree_of (hf : fits s0.dataRegions = true) (hw : ∀ i < s0.threadCoun
   · exact .inr (.inr (.inr (.inl h)))
 
 /-- **`PastLAt.same`**: the last three parts of `pastParts`. -/
-theorem cutSame_of (hf : fits s0.dataRegions = true) (hw : ∀ i < s0.threadCount, s0.started i = true → WordAt s0.data.dmem (onceAddr s0.workers i) 4 0)
+theorem cutSame_of (hf : fits s0.dataRegions = true) (hw : 2 ≤ s0.threadCount → ∀ i < s0.threadCount, s0.started i = true → WordAt s0.data.dmem (onceAddr s0.workers i) 4 0)
     (m1 : (s0.dataRegions.all fun g ↦ (s0.ownRanges R).contains (BitVec.ofNat 64 g.base, g.size) || sameOffB s0 s (cutFree R s0 S fr) (BitVec.ofNat 64 g.base) g.size) = true)
     (m2 : ((s0.liveBV.getD []).all fun b ↦ sameOffB s0 s (cutFree R s0 S fr) b.1 b.2) = true) (m3 : (s0.tlsRanges.all fun b ↦ sameOffB s0 s (cutFree R s0 S fr) b.1 b.2) = true) :
     SameOutside s0.data.dmem s.data.dmem (CutFree R s0 S fr) := fun q hP ↦ by
@@ -232,10 +232,10 @@ theorem pastLAt_of {a : BuildArgs} (hf : fits s0.dataRegions = true) (hinv : rt.
   simp only [pastParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨r1, ⟨r2, -⟩, ⟨hT, hP, hW, hC⟩, ⟨r5, r6⟩, h7, h8, h9, h10, h11, ⟨h12, h12'⟩, ⟨⟨k1, k2⟩, k3⟩, m1, m2, m3⟩ := h
   have htb := tbs_eq (eq_of_beq r5)
-  have thr : ∀ i < s0.threadCount, s.started i = s0.started i ∧ (s0.started i = true → s.threadRec i = s0.threadRec i ∧ WordAt s0.data.dmem (onceAddr s0.workers i) 4 0) := fun i hi ↦ by
+  have thr : ∀ i < s0.threadCount, s.started i = s0.started i ∧ (s0.started i = true → s.threadRec i = s0.threadRec i ∧ (2 ≤ s0.threadCount → WordAt s0.data.dmem (onceAddr s0.workers i) 4 0)) := fun i hi ↦ by
     have h := List.all_eq_true.mp r6 i (List.mem_range.mpr hi)
-    rw [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, Bool.not_eq_true', Bool.and_eq_true, beq_iff_eq] at h
-    exact ⟨h.1, fun hs ↦ (h.2.resolve_left (by rw [h.1, hs]; decide)).imp_right wordAt_of⟩
+    rw [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, Bool.not_eq_true', Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true, decide_eq_true_eq] at h
+    exact ⟨h.1, fun hs ↦ (h.2.resolve_left (by rw [h.1, hs]; decide)).imp_right fun h h2 ↦ wordAt_of (h.resolve_left (Nat.not_lt.mpr h2))⟩
   have hthr : SameThreads (s0.σP R) (s.σP R) := by
     refine ⟨htb, funext fun i ↦ ?_⟩
     show (if i < s.threadCount ∧ s.started i = true then s.threadRec i else 0) = if i < s0.threadCount ∧ s0.started i = true then s0.threadRec i else 0
@@ -296,16 +296,16 @@ theorem pastLAt_of {a : BuildArgs} (hf : fits s0.dataRegions = true) (hinv : rt.
       rw [htb]
     rw [e] at h
     exact h
-  have hstart : ∀ i < s0.threadCount, WordAt s.data.dmem (onceAddr s0.workers i) 4 0 → WordAt s0.data.dmem (onceAddr s0.workers i) 4 0 ∧ threadOf s.data.dmem s0.workers i = threadOf s0.data.dmem s0.workers i := fun i hi ho ↦ by
+  have hstart : 2 ≤ s0.threadCount → ∀ i < s0.threadCount, WordAt s.data.dmem (onceAddr s0.workers i) 4 0 → WordAt s0.data.dmem (onceAddr s0.workers i) 4 0 ∧ threadOf s.data.dmem s0.workers i = threadOf s0.data.dmem s0.workers i := fun h2 i hi ho ↦ by
     rw [← hW] at ho
     have hs := started_of h12 ho
     rw [(thr i hi).1] at hs
-    refine ⟨((thr i hi).2 hs).2, ?_⟩
+    refine ⟨((thr i hi).2 hs).2 h2, ?_⟩
     rw [threadOf_eq hf, ← hW, threadOf_eq h12, ((thr i hi).2 hs).1]
   refine {
     rt := ⟨rtAt_of r1 hinv, fun b hb hl hn ↦ ((hlive b hb).resolve_right fun h ↦ h.elim (fun h ↦ hl h) fun h ↦ hn (hfr b h)), hready, fun q ⟨h2, hq⟩ ↦ .inl ⟨h2, hq.imp_right fun hq ↦ hq.imp_right fun ⟨i, hi, ho, hq⟩ ↦
-        ⟨i, hi, (hstart i hi ho).1, by
-          have e := (hstart i hi ho).2
+        ⟨i, hi, (hstart h2 i hi ho).1, by
+          have e := (hstart h2 i hi ho).2
           show InRange (threadOf s0.data.dmem s0.workers i + BitVec.ofNat 64 threadParker) 4 q
           rw [← e]
           exact hq⟩⟩,
@@ -314,14 +314,14 @@ theorem pastLAt_of {a : BuildArgs} (hf : fits s0.dataRegions = true) (hinv : rt.
     own, lines, new
     hole := fun p hp _ ↦ hole_of h12 h12' p hp
     kept
-    since := fun _ ↦ {
+    since := fun h2 ↦ {
       kept := fun q hl hm ↦ kept q (fun h ↦ hl (loose q h)) hm
       own := fun q ho ↦ loose q (own q ho)
       lines := fun i hi q hq ↦ loose q (lines i hi q hq)
       threads := hthr
       workers := ?_
-      started := fun i hi ho ↦ .inl (hstart i hi ho) }
-    same := cutSame_of hf (fun i hi hs ↦ ((thr i hi).2 hs).2) m1 m2 m3
+      started := fun i hi ho ↦ .inl (hstart h2 i hi ho) }
+    same := cutSame_of hf (fun h2 i hi hs ↦ ((thr i hi).2 hs).2 h2) m1 m2 m3
     sub := hfr
     tab := fun _ h ↦ h }
   · rcases own q ho with (h | h | ⟨i, hi, h⟩) | ⟨b, hb, hin⟩
