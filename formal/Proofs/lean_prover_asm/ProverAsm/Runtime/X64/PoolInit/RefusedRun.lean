@@ -224,7 +224,7 @@ private theorem drop_init (H : RefusedHyps k rt Sc σ c P tb T m A e) {j : Nat} 
     Eventually (step1 Host.exe) (fun st' ↦ LeftAt k j rt Sc σ c P tb m pk t nm l st' ∧ reg st'.data .r15 = reg st.data .r15 ∧
       ∀ q, InRange (fb m) 744 q → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
   have hi' : Refused rt Sc σ c P tb m σ1 (heldBlks t s f pk nm l ++ []) R st.data := hi
-  obtain ⟨⟨hv, hvo⟩, hv1, hv2⟩ := H.vtable
+  obtain ⟨⟨hv, hvo⟩, hv1, hv2, hv3⟩ := H.vtable
   have hvn : NoWrap (addrOf threadVtableLabel) 32 := hv.2.1
   have hvk := fun q hq ↦ hi.ro_keep hv hvo (q := q) hq
   have hvm : ∀ q, InRange (addrOf threadVtableLabel) 32 q → ((st.data.dmem.get? q).isSome ∧ ¬ σ1.own q) ∧ ¬ scratchRet st.data Sc q ∧
@@ -235,7 +235,7 @@ private theorem drop_init (H : RefusedHyps k rt Sc σ c P tb T m A e) {j : Nat} 
     exact ⟨hi.mine h2 h3, fun hc ↦ h1.2 (call_stack_sub H.pre hr hc), fun hb ↦ (hi.new q hb).elim h3 (not_isNone_of_isSome h2)⟩
   have hvi : ∀ y < 32, InRange (addrOf threadVtableLabel) 32 (addrOf threadVtableLabel + BitVec.ofNat 64 y) := fun y hy ↦
     inRange_ofNat hy (Nat.lt_trans hy (by decide))
-  have hvw : VtableWords st.data.dmem := ⟨word_blk0 (n := 32) (by decide) (by decide) hvk hv1, word_blk (o := 8) (n := 32) (by decide) (by decide) hvk hv2⟩
+  have hvw : VtableWords st.data.dmem := ⟨word_blk0 (n := 32) (by decide) (by decide) hvk hv1, word_blk (o := 8) (n := 32) (by decide) (by decide) hvk hv2, hv3⟩
   refine (Spec.apply (H.drops.init σ1 p t s f pk nm i l) hpc ⟨hi'.entry H.pre H.ready hr, hdi, hg, hvw,
     ⟨fun y hy ↦ (hvm _ (hvi y hy)).1.1, hvn, fun y hy ↦ ⟨(hvm _ (hvi y hy)).1.2, (hvm _ (hvi y hy)).2.1⟩⟩, fun q hq ↦ (hvm q hq).2.2⟩).mono
     fun st2 ⟨hpc2, hr2, ⟨σ2, he⟩, h1, h2⟩ ↦ ?_

@@ -26,7 +26,7 @@ The facts are in four groups. Beside each: where it is shown at the prover's own
 - **the stacks**. `ClaimRoom'`: 160 bytes more for a claim than the frozen `ClaimRoom` (`launch_facts`, from the bound on a worker's stack).
 - `CallFacts`, **the call of `segments::run`**: the entry's facts that the call keeps (`EntryPre`), the addresses of its objects (`Layout`), and the workers' reads (`KitImage`). They stand for the frozen `SegRunPre`, which the text asks at the
   entry only. Shown at each pass of the run (`pass_facts`).
-- **the run**. `WalkIn`: the stop names a stream of the run, and the lists are within the steps (`walkIn_seed`: at the program's first state). `LoopBy`: the lists and the counts are within the steps (`pass_facts`). `PoolRest`: the pool's state at the
+- **the run**. `WalkIn`: the stop names a stream of the run, and the lists are within the steps (`events_at_own`: at each walk of each pass). `LoopBy`: the lists and the counts are within the steps (`pass_facts`). `PoolRest`: the pool's state at the
   entry (`OnceEntry.pool`; its bound on the threads too). `EventsRoom`: each segment has room for its events (`eventsRoom_of_fit`, from `eventsFit`, which is approved). `ShortTexts`: no text of 2^59 bytes (`shortTexts_of_few`, from
   `RunCallTight`).
 
@@ -38,7 +38,9 @@ So neither of the two texts gives the other.
 
 **What it says more**: the launch comes with the pool's state (`PoolAt`), which gives the premises of the third clause (`launch_facts`).
 
-**Not shown**: a state that meets all premises of one clause. The three clauses follow from the premises that the theorems on the prover's run have, but no example of a whole state is in this module.
+**At the prover's own calls** (`EventsAtProve.lean`, `SeedAtProve.lean`): `events_at_prove` shows all premises of each clause, at each pass.
+
+**Not shown**: a state on a model host that meets all premises of one clause.
 -/
 
 namespace Frozen.P06
