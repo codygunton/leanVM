@@ -15,6 +15,11 @@ Each row's credited theorem, its premises instantiated on `hostS` (`Joint/Host.l
 - C4.05 `GatheredRun.loop_run`: its premises on the host, the placement of the closure and `LoopCalls k 2384`
   (`NumPlaced.loopCalls`), hold, so its conclusion holds of every state that meets its premises on the state. Those
   (`Site`, `Still`, `AtOctet`, ...) are facts of one dispatch; `task_run` supplies them from the dispatch.
+  No state is shown here that meets them: their producer is the transform's caller (`task_run`, `lone_lanes`), which
+  is not proved yet.
+
+The preconditions of `standard` and `twiddle` hold in `Witness/Commit.lean` (`standard_pre`, `twiddle_pre`), on a host
+of its own.
 -/
 
 namespace ProverX64V3Clmul.Runtime.Witness.Joint
