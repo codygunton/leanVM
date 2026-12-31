@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.LaneA
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.HrkCalls
 public import Bridge.ProverX64V3Clmul.Code.Prove.LeanvmProverProve
 public import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import Bridge.ProverX64V3Clmul.Code.Execute.ExecuteExecuteOnce
@@ -39,7 +40,7 @@ alignment and DF.
 
 | premise | kind |
 |---|---|
-| `ProveLibrary` (RuntimeContracts, DfKept, stacks) and `RandomStateMasked` for P.05, `ProveLibraryDf` (RuntimeContracts, LibDf, stacks) and `HrkCallsOn` for P.09/P.10, `GetenvDbgProfSpec` | contract |
+| `ProveLibrary` (RuntimeContracts, DfKept, stacks) and `RandomStateMasked` for P.05, `ProveLibraryDf` (RuntimeContracts, LibDf, stacks) and `HrkCallsOn` for P.09/P.10, `GetenvDbgProfSpec` | contract (`HrkCallsOn`: also checked call by call on the run, `Rows/HrkCalls.lean`) |
 | the stacks `Sc`, `Sw`, `S`; `M` and `t` (`MemSafe`, `mapped M`, keys off `M`, `hMx`); `Trace r`, `r 0` | model choice |
 | `notOwn`, `GotSlots σ₀`, `RtPre b.rt b.S σ₀ m0` | model choice of `σ₀`; with `σ₀ := Stop.σ`, check not written (`rtPreB`) |
 | `ListPlaced`, `MorePlaced` | check not written (`placedB` over the lists) |
@@ -144,7 +145,7 @@ library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the
 def p0910 : Row where
   id := "P.09/P.10:BuildEach"
   thm := "ProverAsm.Wave0.Build.BuildEach (prove_build_on)"
-  stops := [{ id := "call", sym := some proveSym, directive := some 0 }]
+  stops := [{ id := "call", sym := some proveSym, directive := some 0 }] ++ hrkStops
   premises := proveCallPremises (contract "ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off (RuntimeContracts, LibDf, stacks)")
     (contract "HrkCallsOn r b.rt b.rt.budget e V (the five functions for random bytes, if a call returns)") ++
     placedAt "Placed Execute.ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code
@@ -154,8 +155,8 @@ def p0910 : Row where
     placedAt "Placed Execute.ExecuteMem.code ke" ProverX64V3Clmul.Execute.ExecuteMem.code
       "_RINvNtNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul3cpu7execute4walkNtB2_3MemEB6_" "call" ++ [
     needs "md.Ok x.adv (for md = .alloc: eventsFit x.adv)" "decide eventsFit on the decoded advice",
-    needs "PathMaskAt b.m0.dmem (the 16 bytes of .LCPI1124_0)" "bytesB on the constant with the host's labels",
-    model "Trace r, r 0 = ⟨b.m0, addrOf b.k⟩" "the record is of one run from call: its stops, not each step"]
+    pathMaskPremise "call" "PathMaskAt b.m0.dmem (the 16 bytes of .LCPI1124_0; pathMask_of)",
+    model "Trace r, r 0 = ⟨b.m0, addrOf b.k⟩" "the record is of one run from call: its stops, not each step"] ++ hrkPremises
 
 end
 
