@@ -112,12 +112,9 @@ theorem lib_addrs : LibAddrs imports proveImageAll.weak entries lib where
 /-- The layout with the recorded library is structurally right. -/
 theorem lib_layout : (layOf fs ts).structuralOkExt (specOf fs ts) (Xs ++ lib) = true := (library lib_addrs).choose
 
-/-- **The host: the linked file with the library at the recorded addresses.** -/
-@[reducible] noncomputable def libHost : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
-
-/-- **P.08's file part in this host**, with no premise on the library left. -/
+/-- **P.08's file part in the host of the linked file with the library at the recorded addresses**, with no premise on the library left. -/
 theorem p08_file_recorded {bs : ByteArray} (hb : bs = img S.C.t S.C.n) :
-    letI : Host := libHost
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     ∃ kp ke kl, Frozen.P08.FileFacts kp ke kl := p08_file_lib hb lib_addrs
 
 /-- **P.03's clauses in this host.** `hs` stays the premise that no proof gives. -/
@@ -127,7 +124,7 @@ theorem p03_recorded {bs : ByteArray} (hb : bs = img S.C.t S.C.n) {run : EntryRu
 
 /-- **The host and the process agree on each import**: the process has bound it to its address in the host, plus the load address. -/
 theorem import_bound {run : EntryRun} (hs : Shows recording Cert.file run) {l : Kraken.Label} (hl : l ∈ imports) :
-    letI : Host := libHost
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     run.bound l = some (run.image.base + (addrOf l).toNat) := by
   obtain ⟨a, ha, hle, -⟩ := import_here hl
   have h1 := (library lib_addrs).choose_spec.1 l (a - recording.base) (List.mem_map.mpr ⟨l, hl, by unfold entry; rw [ha]; rfl⟩)
@@ -140,14 +137,14 @@ theorem import_bound {run : EntryRun} (hs : Shows recording Cert.file run) {l : 
 
 /-- An import is at its entry's address in the host. -/
 theorem import_label {l : Kraken.Label} {a : Nat} (h : (l, some a) ∈ entries) :
-    letI : Host := libHost
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     (Kraken.label! l).toBitVec.toNat = a := (library lib_addrs).choose_spec.1 l a h
 
 /-- The number for the comparison: an import's address in the recording, or the file's own label. -/
 noncomputable def placeOf (l : Kraken.Label) : Option Nat := if imports.contains l then entry l else lk (labelKey l)
 
 theorem place_label {l : Kraken.Label} {a : Nat} (h : placeOf l = some a) :
-    letI : Host := libHost
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     (Kraken.label! l).toBitVec.toNat = a := by
   unfold placeOf at h
   split at h
@@ -161,7 +158,7 @@ noncomputable def apartB (x y : Kraken.Label) : Bool :=
   | _, _ => false
 
 theorem apart_label {x y : Kraken.Label} (h : apartB x y = true) :
-    letI : Host := libHost
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     Kraken.label! x ≠ Kraken.label! y := by
   unfold apartB at h
   split at h
@@ -179,9 +176,9 @@ theorem apart_ok : (["memcpy", "bcmp", "memset", "__tls_get_addr@PLT", "syscall"
 
 /-- **`LibApart` holds in this host**: `memcpy`, `bcmp`, `memset`, the stub of `__tls_get_addr` and `syscall` are at five addresses, and `memmove` is at none of the last four. -/
 theorem lib_apart :
-    letI : Host := libHost
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     ProverAsm.Threads.LibApart := by
-  let host : Host := libHost
+  let host : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
   change (["memcpy", "bcmp", "memset", "__tls_get_addr@PLT", "syscall"].map fun l ↦ Kraken.label! l).Nodup ∧
     Kraken.label! "memmove" ∉ ["bcmp", "memset", "__tls_get_addr@PLT", "syscall"].map fun l ↦ Kraken.label! l
   refine ⟨List.pairwise_map.mpr (apart_ok.1.imp fun h ↦ apart_label h), fun h ↦ ?_⟩
@@ -190,7 +187,7 @@ theorem lib_apart :
 
 /-- **In the recorded process `memmove` IS `memcpy`.** So a premise that they are at two addresses would be false. -/
 theorem memmove_memcpy :
-    letI : Host := libHost
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     addrOf "memmove" = addrOf "memcpy" := by
   have h : placeOf "memmove" = placeOf "memcpy" ∧ (placeOf "memcpy").isSome = true := by decide +kernel
   obtain ⟨a, ha⟩ := Option.isSome_iff_exists.mp h.2
