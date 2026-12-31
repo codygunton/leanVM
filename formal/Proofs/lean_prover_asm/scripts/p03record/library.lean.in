@@ -117,6 +117,11 @@ theorem p08_file_recorded {bs : ByteArray} (hb : bs = img S.C.t S.C.n) :
     letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
     ∃ kp ke kl, Frozen.P08.FileFacts kp ke kl := p08_file_lib hb lib_addrs
 
+/-- **The three functions of std at which `POOL`'s setup can end** (`poolEnds`, the list of `poolEndLabels`) **are each alone at their address, in the same host.** -/
+theorem p08_ends_recorded :
+    letI : Host := mkX64HostExt (specOf fs ts) (layOf fs ts) (Xs ++ lib) lib_layout
+    LabelsAlone ProverAsm.Runtime.X64.poolEnds := p08_ends_lib lib_addrs
+
 /-- **P.03's clauses in this host.** `hs` stays the premise that no proof gives. -/
 theorem p03_recorded {bs : ByteArray} (hb : bs = img S.C.t S.C.n) {run : EntryRun} (hs : Shows recording Cert.file run) :
     P03C .prove Cert.file fs ts Xs lib lib_layout run (callsFrozen .prove).pc 160 160 1732008 :=
@@ -205,6 +210,7 @@ theorem shared_abort_refused : aloneB (lib ++ [FlatSec.mk ((entry "abort").getD 
 
 #guard_axioms lib_addrs
 #guard_axioms p08_file_recorded
+#guard_axioms p08_ends_recorded
 #guard_axioms p03_recorded
 #guard_axioms import_bound
 #guard_axioms lib_apart
