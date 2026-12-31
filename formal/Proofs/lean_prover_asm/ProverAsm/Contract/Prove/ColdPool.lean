@@ -708,12 +708,12 @@ theorem topology_setup (hspec : TopologyInitSpec rt S tb) (hl : ImageLink I tb) 
   exact ⟨σ', T, h.after_topology hl hs hI hp k hstd hrnd, htop, hT, hp.2.2.2.2.2.2, hp.1.1, k⟩
 
 /-- **`POOL`'s setup** in a process with no pool, `TOPOLOGY` detected with two threads or more: it returns with the pool
-ready for each dispatch (`SetUp`), or it stops. -/
+ready for each dispatch (`SetUp`), or comes to one of its named ends. -/
 theorem pool_setup (hspec : PoolInitSpec rt S tb off) (hl : ImageLink I tb) (hI : setupImage.Sub I) (σ : RtState)
     {T : Nat} (h2 : 2 ≤ T) (hT : T < 2 ^ 64) :
-    SpecOrStop (Kraken.label! poolInitLabel)
-      (fun m ↦ ColdAt I rt σ tb off line m ∧ SetupStack I S σ tb line m ∧ TopologyAt T m.dmem)
-      (fun m m' ↦ ∃ σ' p wp, SetUp I rt S σ σ' tb off line T p wp m m') := by
+    ∀ m, (ColdAt I rt σ tb off line m ∧ SetupStack I S σ tb line m ∧ TopologyAt T m.dmem) → Eventually (step1 Host.exe) (fun st ↦
+      (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, SetUp I rt S σ σ' tb off line T p wp m st.data) ∨ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st)
+      ⟨m, Kraken.label! poolInitLabel⟩ := by
   rintro m ⟨h, hs, ht⟩
   refine (hspec σ T m (poolPre_of_cold h hl hs hI ht hT)).mono fun st hst =>
     hst.imp_left fun ⟨h1, h2', σ', p, wp, hq⟩ => ⟨h1, h2', σ', p, wp, .of_post h hl hs hI h2 ht hq⟩

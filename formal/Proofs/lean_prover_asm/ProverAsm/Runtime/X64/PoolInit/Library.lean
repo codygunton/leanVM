@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Runtime.X64.PoolInit.Named
+import ProverAsm.Runtime.X64.PoolInit.SpecOf
 import ProverAsm.Runtime.Mono
 import ProverAsm.Runtime.X64.OnceCall
 import ProverAsm.Heavy
@@ -21,7 +22,7 @@ holds at more. The supplier here: **the library's contracts are asked at `Sl`, a
 `B` need not be the library's true need: `Runtime.budget` is a bound that a call taken as one step has at least.
 
 **Open**: the premises. The library's contracts at `Sl`, the contracts of `TOPOLOGY`'s setup and of `drain`, and those of the thread
-loop (`SpawnExternal`; for a stop entry after a refusal also `hR`).
+loop (`SpawnExternal`, with a new thread's start).
 -/
 
 namespace ProverAsm.Runtime.X64.PoolInit
@@ -101,21 +102,18 @@ theorem LibraryAt.up (h : LibraryAt rt S tb) (hle : S ≤ S') : LibraryAt rt S' 
     h.memalign.up hle, h.free.up hle, h.futexWake.up hle, h.tls.up hle, h.plt, h.log10.up hle, h.cxa.up hle⟩
 
 /-- **The runtime's contracts at `B` from the library's at `Sl`**: the pool's setup is the pinned one, proved, and calls the library with
-less than `B`. `hR`: after a refusal of the library the pinned code reaches a stop entry. -/
+less than `B`. Nothing is asked of what follows a refusal: `PoolInitSpec` names it as an end. -/
 theorem runtimeContracts_of_library (hp : SetupPlaced k) (L : LibraryAt rt Sl tb) (hl : Sl + 400 ≤ Sc) (hc : 416 ≤ Sc)
     (hB : Sc + 896 ≤ B) (hf : RuntimeFits rt B) (hcell : cell = tb + addrOf workerIdDtpoffLabel) (hT : TopologyInitSpec rt B tb)
-    (hD : ∀ S', B ≤ S' → S' ≤ Sw → DrainSpec rt S' cell off) (hw : B ≤ Sw)
-    (H : SpawnExternal rt Sc Sl off A K Sw lib AtStop) (hR : IdExhaustedStops AtStop ∧ ∀ σ c P T m p wp,
-      ClosurePre rt Sc σ c P T m → SpawnReady Sc σ c P tb m →
-        RefusedTwice k rt Sc σ c P tb off T m p wp A AtStop ∧ CreateFails k rt Sc σ c P tb off T m p wp A AtStop) :
-    RuntimeContracts rt B Sw tb cell off := by
+    (hD : ∀ S', B ≤ S' → S' ≤ Sw → DrainSpec rt S' cell off) (hw : B ≤ Sw) (hP : addrOf poolLabel ≠ 0)
+    (H : SpawnExternal rt Sc Sl off A K Sw lib StartRefused) : RuntimeContracts rt B Sw tb cell off := by
   obtain ⟨_, hp0⟩ := hp.entry
   obtain ⟨_, hp1⟩ := hp.once
   have C := L.up (S' := B) (by omega)
-  have hP : PoolInitSpec rt B tb off := (poolInitSpec_of_external hp0 hp.loop H hR hl hc (OnceWalk.onceCall_spec hp1) L.malloc
-    L.realloc (L.memalign.up (by omega)) L.memcpy L.cxa (L.tls.up (by omega)) L.plt).up hB
+  have hPool : PoolInitSpec rt B tb off := (poolInitEnds_of_spawn hp0 hp1 hp.loop hP H hl hc L.malloc L.realloc (L.memalign.up (by omega)) L.memcpy L.cxa
+    (L.tls.up (by omega)) L.plt).spec.up hB
   exact ⟨⟨hf, hcell, C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free, C.futexWake, C.tls,
-    C.plt, C.log10, C.cxa, hT, hP, hD B (Nat.le_refl _) hw, OnceWalk.onceCall_spec hp1⟩, hD, fun _ ↦ OnceWalk.onceCall_spec hp1⟩
+    C.plt, C.log10, C.cxa, hT, hPool, hD B (Nat.le_refl _) hw, OnceWalk.onceCall_spec hp1⟩, hD, fun _ ↦ OnceWalk.onceCall_spec hp1⟩
 
 /-- **The setup with its named ends at the same `B`**, from the same library. No premise about the code after a refusal. -/
 theorem poolInitIn_of_library (hp : SetupPlaced k) (L : LibraryAt rt Sl tb) (hl : Sl + 400 ≤ Sc) (hc : 416 ≤ Sc)

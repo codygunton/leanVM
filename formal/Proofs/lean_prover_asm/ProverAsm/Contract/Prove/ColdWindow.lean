@@ -136,7 +136,7 @@ theorem coldCx_window
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hcs : Callees1856 kr kf kb kl kn)
     (hpad : max Sr ProverAsm.Statement.Keccak.linearStack + 1408 ≤ S) (hmal : MallocSpec rt Sr)
     (hcal : CallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hpos : PosixMemalignSpec rt Sr) (hfree : FreeSpec rt Sr)
-    (hms : MemsetSpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hdk : ProverX64V3Clmul.DispKit.PoolInitIn AtStop rt Si tb off)
+    (hms : MemsetSpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hdk : ProverX64V3Clmul.DispKit.PoolInitEnds rt Si tb off)
     (hdr : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off) (hbud : rt.budget + 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (_hinit : PoolInitSpec rt Si tb off) (h8 : 8 ≤ Si) (hSi : Si + 8 ≤ S) :
     Eventually (step1 Host.exe) { coldCx rt S Si off n cd σ tb pool wp line prog img steps a m with
@@ -156,7 +156,7 @@ theorem coldCx_window
     reads := hreads
     offFrame := hi
     cold := hc.hole_owned
-    up := Disp.poolUpAt_placed fun σ T ↦ callOrStop_tied (hdk.hole _ σ T)
+    up := Disp.poolUpAt_placed fun σ T ↦ callOrStop_tied ((hdk.hole _).from σ T)
       fun _ h ↦ .inr ⟨σ, T, h⟩
     held := hL
     threads := hn

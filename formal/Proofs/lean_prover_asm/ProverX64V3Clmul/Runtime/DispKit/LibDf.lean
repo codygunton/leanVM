@@ -37,11 +37,11 @@ flag clear, return with it clear. An assumption, for the C library's `bcmp` in a
 structure LibDf [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : Prop where
   bcmp : BcmpSpecDf S
   topology : Topo.TopologyInitDfIn AtStop rt S tb
-  pool : PoolInitIn AtStop rt S tb off
+  pool : PoolInitEnds rt S tb off
 
 /-- **The two setups return with the flag clear**, at the stacks `St` and `Sp`. -/
 abbrev SetupsDf [Host] (rt : Runtime) (St Sp : Nat) (tb : BitVec 64) (off : Nat) : Prop :=
-  Topo.TopologyInitDfIn AtStop rt St tb ∧ PoolInitIn AtStop rt Sp tb off
+  Topo.TopologyInitDfIn AtStop rt St tb ∧ PoolInitEnds rt Sp tb off
 
 end
 
@@ -102,6 +102,10 @@ theorem _root_.ProverAsm.Runtime.PoolInitPost.up {σ : RtState} {T : Nat} {m m' 
 
 /-- `POOL`'s contract with named ends, with more stack. -/
 theorem PoolInitIn.up (h : PoolInitIn E rt S tb off) (hle : S ≤ S') : PoolInitIn E rt S' tb off :=
+  fun σ T m hm ↦ (h σ T m (hm.down hle)).mono fun _ h ↦ h.imp_left fun ⟨h1, h2, h3, hdf⟩ ↦ ⟨h1, h2, PoolInitPost.up hle hm h3, hdf⟩
+
+/-- **`POOL`'s contract with the flag, with more stack.** -/
+theorem PoolInitEnds.up (h : PoolInitEnds rt S tb off) (hle : S ≤ S') : PoolInitEnds rt S' tb off :=
   fun σ T m hm ↦ (h σ T m (hm.down hle)).mono fun _ h ↦ h.imp_left fun ⟨h1, h2, h3, hdf⟩ ↦ ⟨h1, h2, PoolInitPost.up hle hm h3, hdf⟩
 
 /-- **`TOPOLOGY`'s contract with the flag, with more stack.** -/

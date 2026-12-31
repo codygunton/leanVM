@@ -33,7 +33,7 @@ open NativeRustc.ElfWitness (Sizes FlatSec)
 the call reaches before it returns, where `t`'s own call returned. -/
 def LayoutOwn [Host] (t : Nat → MachineState) (rt : Runtime) (S k : Nat) (d : MachineData) : MachineState → Prop :=
   ProverX64V3Clmul.DispKit.OwnEnd t (Kraken.label! layoutOfLabel) (fun r m ↦ LayoutEntry rt S k d r m) (fun r m m' ↦ LayoutBack rt S d r m m')
-    (ProverX64V3Clmul.DispKit.NoReturn t (fun r m m' ↦ LayoutBack rt S d r m m') AllocAbort) AllocAbort
+    (ProverX64V3Clmul.DispKit.NoReturn t (fun r m m' ↦ LayoutBack rt S d r m m') fun _ ↦ AllocAbort) fun _ ↦ AllocAbort
 
 /-- **From `prove_execution`'s entry `mx` at the place `i`, the execution `t` comes to 69 at `j`** in the state `d`, and from there, at `k`, to 118, to 112 (the stack is too large), or to an end of the call of `layout_of` that `t` makes at or after `j`. -/
 def ThroughLayout [Host] (t : Nat → MachineState) (rt : Runtime) (S cd : Nat) (mx : MachineData) (i : Nat) : Prop :=
@@ -89,7 +89,7 @@ theorem layout_at_execution [CallShape] (K : RunCode cd) (L : BuildRunLink) (E :
   obtain rfl : pc = _ := hpc
   -- through the call: the ends of `layout_of` are the ones that the execution from 69 has itself
   have ht' : ProverX64V3Clmul.DispKit.Trace (fun n ↦ t (j + n)) := fun n ↦ ht (j + n)
-  have hown : ∀ r, ProverX64V3Clmul.DispKit.CallOrStop AllocAbort (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) cd d r) (LayoutBack b.rt (execStack b) d r) :=
+  have hown : ∀ r, ProverX64V3Clmul.DispKit.CallOrEnd (fun _ ↦ AllocAbort) (Kraken.label! layoutOfLabel) (LayoutEntry b.rt (execStack b) cd d r) (LayoutBack b.rt (execStack b) d r) :=
     fun r m hm ↦ (layoutOf_placed_alloc hlo) r _ _ _ m hm.1
   obtain ⟨k, -, hs⟩ := (front_cut_to W hT hpre.1.1.1.2.2.1 K.main (headRepr_run Block) hpre hL hM h0 hA (powLens_of hrun hpre.1 hL hA)
     (ProverX64V3Clmul.DispKit.callOrStop_own hown fun _ _ h1 h2 ↦ ProverX64V3Clmul.DispKit.noReturn_of ht' hown h1 h2)).along_trace ht' (i := 0) hd

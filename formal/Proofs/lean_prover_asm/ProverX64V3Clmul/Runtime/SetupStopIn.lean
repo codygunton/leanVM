@@ -13,9 +13,10 @@ Here the stop is one of the run from a given state `s0`:
 
 - `RunsBy R a b`, `Runs a b`: a run from `a` to `b`, each state before `b` able to step, and none of them in `R`;
 - `StopsIn`: a stop inside a call that the run from `s0` makes: the call's precondition holds, and it has not returned with its postcondition;
-- `SetupStopOf Et Ep`: a stop in `Et` inside `TOPOLOGY`'s setup, or in `Ep` inside `POOL`'s. `SetupStopIn`: the case of any stop entry, which the trusted contracts allow;
+- `SetupStopOf Et Ep`: a stop in `Et` inside `TOPOLOGY`'s setup, or in `Ep` inside `POOL`'s. `SetupStopIn`: what the trusted contracts allow: any stop entry inside `TOPOLOGY`'s, and inside `POOL`'s one of
+  its named ends, for the entry at which the run from `s0` called it (`PoolEndIn`; `SetupStopOf.named`);
 - `SetupStopIn`, `ColdStopIn`: `SetupStop` and `ColdStop` so (`SetupStopOf.setupStop`, `ColdStopIn.coldStop`);
-- `SetupsEnd Et Ep`: where the trusted contracts hold, the two setups stop in `Et` and in `Ep` only. For `AtStop` it is free (`SetupsEnd.wide`); for smaller sets it is a premise.
+- `SetupsEnd Et Ep`: where the trusted contracts hold, the two setups stop in `Et` and in `Ep` only. For `AtStop` and `PoolStopFrom` it is free (`SetupsEnd.wide`); for smaller sets it is a premise.
 
 A walk is for any stop set `Stp` that takes the setups' stops (`SetupStops`), as `ColdStop` does (`setupStops_cold`). For the run from `s0` take the stops wanted, or a
 state that this run does not reach (`setupStops_tied`): then no walk carries `s0`, and at the end the second part is gone (`eventually_tied`).
@@ -61,14 +62,25 @@ def SetupStopOf (Et Ep : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) 
   ∃ S, rt.budget ≤ S ∧ PoolInitSpec rt S tb off ∧ ∃ σ T, EndsIn Ep (Kraken.label! poolInitLabel) (PoolInitPre rt S σ T tb off)
     (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt S off σ T m m' σ' p wp) ∧ m'.df = false) s0 st
 
-/-- **A stop inside a setup that the run from `s0` calls**, at any stop entry. -/
-abbrev SetupStopIn (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop := SetupStopOf AtStop AtStop rt tb off s0 st
+/-- **A named end of `POOL`'s setup that the run from `s0` calls**: for one entry `m`, a possible run from `s0` comes to the setup's entry with `m`, which has all that the contract asks; from there a
+possible run comes to `st` before the call returns; and `st` is an end of `PoolInitEnd` for the setup entered at this `m`. -/
+def PoolEndIn (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
+  ∃ S σ T m, PoolInitPre rt S σ T tb off m ∧ Runs Host.exe s0 ⟨m, Kraken.label! poolInitLabel⟩ ∧
+    RunsBy Host.exe (Returned (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt S off σ T m m' σ' p wp) ∧ m'.df = false) m) ⟨m, Kraken.label! poolInitLabel⟩ st ∧
+    PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st
+
+/-- **The set of ends for `POOL`'s setup that its trusted contract gives, for the runs from `s0`**: `PoolEndIn`, or a state that no possible run from `s0` comes to. For a state on such a run the second case is empty
+(`SetupStopOf.named`). -/
+def PoolStopFrom (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop := PoolEndIn rt tb off s0 st ∨ ¬ Runs Host.exe s0 st
+
+/-- **A stop inside a setup that the run from `s0` calls**: any stop entry inside `TOPOLOGY`'s, a named end inside `POOL`'s (`SetupStopOf.named`). -/
+abbrev SetupStopIn (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop := SetupStopOf AtStop (PoolStopFrom rt tb off s0) rt tb off s0 st
 
 /-- **The two setups stop in `Et` and in `Ep` only**, at each stack of at least `rt.budget` where they have their trusted contracts, whose stops are any (`AtStop`). -/
 structure SetupsEnd (Et Ep : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop where
   topo : ∀ {S : Nat} {Rd : RtState → MachineData → Prop}, rt.budget ≤ S → (∀ σ m, TopoInitPre rt S Rd σ m → TopoSetupIn S σ tb m) → TopologyInitSpec rt S tb →
     TopoInitIn AtStop rt S Rd (InStatics (topoStatics tb)) → TopoInitIn Et rt S Rd (InStatics (topoStatics tb))
-  pool : ∀ {S : Nat}, rt.budget ≤ S → PoolInitSpec rt S tb off → PoolInitIn AtStop rt S tb off → PoolInitIn Ep rt S tb off
+  pool : ∀ {S : Nat}, rt.budget ≤ S → PoolInitSpec rt S tb off → PoolInitEnds rt S tb off → PoolInitIn Ep rt S tb off
 
 /-- **The ends of the run from `s0` in a process with no pool** that are no return: an allocation failure that this run reaches, or a stop inside a setup that it calls. -/
 def ColdStopIn (rt : Runtime) (tb : BitVec 64) (off : Nat) (s0 st : MachineState) : Prop :=
@@ -80,7 +92,7 @@ structure SetupStops (Stp : MachineState → Prop) (rt : Runtime) (tb : BitVec 6
   alloc : ∀ st, ProverX64V3Clmul.Runtime.AllocAbort st → Stp st
   topo : ∀ {S : Nat} {Rd : RtState → MachineData → Prop}, rt.budget ≤ S → (∀ σ m, TopoInitPre rt S Rd σ m → TopoSetupIn S σ tb m) → TopologyInitSpec rt S tb →
     TopoInitIn AtStop rt S Rd (InStatics (topoStatics tb)) → TopoInitIn Stp rt S Rd (InStatics (topoStatics tb))
-  pool : ∀ {S : Nat}, rt.budget ≤ S → PoolInitSpec rt S tb off → PoolInitIn AtStop rt S tb off → PoolInitIn Stp rt S tb off
+  pool : ∀ {S : Nat}, rt.budget ≤ S → PoolInitSpec rt S tb off → PoolInitEnds rt S tb off → PoolInitIn Stp rt S tb off
 
 end
 
@@ -128,14 +140,31 @@ variable [Host] {rt : Runtime} {tb : BitVec 64} {off : Nat} {s0 st : MachineStat
 theorem SetupStopOf.ends {Et Ep : MachineState → Prop} (h : SetupStopOf Et Ep rt tb off s0 st) : Et st ∨ Ep st :=
   h.imp (fun ⟨_, _, _, _, h⟩ ↦ h.1) fun ⟨_, _, _, _, _, h⟩ ↦ h.1
 
-/-- **Any stop entry**: the trusted contracts say it. -/
-theorem SetupsEnd.wide : SetupsEnd AtStop AtStop rt tb off := ⟨fun _ _ _ h ↦ h, fun _ _ h ↦ h⟩
+/-- **`POOL`'s setup for the runs from `s0`**, its ends in `PoolStopFrom`: at the entry `m` that such a run comes to, the end is one of the setup entered at `m`. -/
+theorem PoolInitEnds.from {S : Nat} (h : PoolInitEnds rt S tb off) : PoolInitIn (PoolStopFrom rt tb off s0) rt S tb off := fun σ T m hm ↦ by
+  by_cases hr : Runs Host.exe s0 ⟨m, Kraken.label! poolInitLabel⟩
+  · exact (eventually_runsBy (R := Returned (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt S off σ T m m' σ' p wp) ∧ m'.df = false) m) (fun _ h' ↦ .inl h') (h σ T m hm)).mono fun st h1 ↦
+      h1.1.imp_right fun he ↦ .inl ⟨S, σ, T, m, hm, hr, h1.2, he⟩
+  · exact .done _ (.inr (.inr hr))
+
+/-- **What the trusted contracts say of the runs from `s0`**: `TOPOLOGY`'s setup stops at a stop entry, `POOL`'s at one of its named ends. -/
+theorem SetupsEnd.wide : SetupsEnd AtStop (PoolStopFrom rt tb off s0) rt tb off := ⟨fun _ _ _ h ↦ h, fun _ _ h ↦ h.from⟩
+/-- An end inside a setup is on a possible run from `s0`. -/
+theorem SetupStopOf.runs {Et Ep : MachineState → Prop} (h : SetupStopOf Et Ep rt tb off s0 st) : Runs Host.exe s0 st := by
+  rcases h with ⟨_, -, -, _, -, m, -, h1, h2⟩ | ⟨_, -, -, _, _, -, m, -, h1, h2⟩ <;> exact h1.trans (h2.mono fun _ h ↦ h.elim)
+
+/-- **`SetupStopIn` in plain words**: a stop entry inside `TOPOLOGY`'s setup, or a named end of `POOL`'s, for the entry at which the run from `s0` called it. -/
+theorem SetupStopOf.named (h : SetupStopIn rt tb off s0 st) :
+    (∃ S, rt.budget ≤ S ∧ TopologyInitSpec rt S tb ∧ ∃ σ, EndsIn AtStop (Kraken.label! topologyInitLabel) (TopoInitPre rt S (fun σ m ↦ TopoSetupIn S σ tb m) σ)
+      (fun m m' ↦ (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m m' σ' T) ∧ m'.df = false) s0 st) ∨ PoolEndIn rt tb off s0 st :=
+  have hr := h.runs
+  h.imp_right fun ⟨_, _, _, _, _, h, _⟩ ↦ h.resolve_right fun hn ↦ hn hr
 
 /-- The tied stop is a `SetupStop`. -/
-theorem SetupStopOf.setupStop (h : SetupStopOf AtStop AtStop rt tb off s0 st) : SetupStop st := by
-  rcases h with ⟨_, -, -, _, h, m, -, -, hr⟩ | ⟨_, -, -, _, _, h, m, -, -, hr⟩
-  · exact ⟨h, _, by simp, m, hr.runTo⟩
-  · exact ⟨h, _, by simp, m, hr.runTo⟩
+theorem SetupStopOf.setupStop (h : SetupStopIn rt tb off s0 st) : SetupStop st := by
+  rcases h.named with ⟨_, -, -, _, h, m, -, -, hr⟩ | ⟨_, _, _, m, -, -, hr, he⟩
+  · exact .inl ⟨h, m, hr.runTo⟩
+  · exact .inr ⟨m, hr.runTo, he⟩
 
 /-- The tied stop is a `ColdStop`. -/
 theorem ColdStopIn.coldStop (h : ColdStopIn rt tb off s0 st) : ColdStop st := h.imp (·.1) (·.setupStop)
@@ -143,8 +172,8 @@ theorem ColdStopIn.coldStop (h : ColdStopIn rt tb off s0 st) : ColdStop st := h.
 /-- `ColdStop` takes the setups' stops. -/
 theorem setupStops_cold {Stp : MachineState → Prop} (h : ∀ st, ColdStop st → Stp st) : SetupStops Stp rt tb off where
   alloc st ha := h st (.inl ha.1)
-  topo _ _ _ hc σ m hm := (callOrStop_cold (by simp) (hc σ) m hm).mono fun _ h' ↦ h'.imp_right (h _)
-  pool _ _ hc σ T m hm := (callOrStop_cold (by simp) (hc σ T) m hm).mono fun _ h' ↦ h'.imp_right (h _)
+  topo _ _ _ hc σ m hm := (callOrStop_cold (hc σ) m hm).mono fun _ h' ↦ h'.imp_right (h _)
+  pool _ _ hc σ T m hm := (hc.cold σ T m hm).mono fun _ h' ↦ h'.imp_right (h _)
 
 /-- **`POOL`'s setup, its stops in `Stp`**, from the trusted `PoolInitSpec`. -/
 theorem SetupStops.poolIn {Stp : MachineState → Prop} {S : Nat} (h : SetupStops Stp rt tb off) (hS : rt.budget ≤ S) (hdk : ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off)

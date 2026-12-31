@@ -19,7 +19,7 @@ flag clear at the return, from `Once::call`'s contract and the closure's. Its in
   comes after a test for two threads or more.
 - `poolInit_many`, `T ≥ 2`: also from `__tls_get_addr`'s contract and `SpawnTurn`.
 
-`poolInitSpec_of_turn` puts them together as `PoolInitSpec`.
+`SpecOf.lean` gives `PoolInitSpec`.
 
 `poolInit_or`: the setup at any thread count with the ends in any set `E` that has those of the closure's own code
 (`ClosureEnds`), from `Once::call` for that set (`OnceCallOr`) and turns that end in `E` (`SpawnTurnOr`).
@@ -1038,24 +1038,6 @@ theorem poolInit_then {k' : Nat} (hp : NativeRustcX64.Placed code k)
       fun st h' ↦ h'.elim (fun ⟨a, b, c⟩ ↦ hX st ⟨a, b, c.many h.1.noThread⟩) (.done _)) σ m h
   · exact poolInit_of_closure_then hp honce (fun σ c P m e h hX ↦ closure_many_then hp' hmal hpos htls hplt (hturn hT2) hT2 (e ▸ hE) h.1 (h.2 hT2) hX) σ m h
 
-/-- **`PoolInitSpec`**, if each turn of the thread loop meets `SpawnTurn`, and from the library's contracts: its precondition
-and its postcondition are `InitPre` and `PoolInitPost`.
-
-The stack: with the library at `Sc` bytes, `Once::call` at `Sc + 736`, the contract comes at `initStack Sc`, which is
-`Sc + 736 + onceFrame + 48`. A `RuntimeContracts` whose setup has the budget `S` itself needs the library at the smaller
-`Sc` with `initStack Sc = S`. -/
-theorem poolInitSpec_of_turn {k' : Nat} (hp : NativeRustcX64.Placed code k)
-    (hp' : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure02.code k')
-    (honce : OnceCallSpec rt (Sc + 736)) (hmal : MallocSpec rt Sc) (hpos : PosixMemalignSpec rt Sc)
-    (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hturn : SpawnTurn rt Sc off k' tb) :
-    PoolInitSpec rt (initStack Sc) tb off := by
-  intro σ T m h
-  obtain rfl : σ.tls 0 = tb := h.2.1
-  exact (poolInit_at hp hp' honce hmal hpos htls hplt hturn T σ m h).mono fun _ h' ↦
-    h'.imp_left fun ⟨a, b, c⟩ ↦ ⟨a, b, c.1⟩
-
-end Run
-
 end
 
 #guard_axioms poolInit_or_at
@@ -1063,6 +1045,5 @@ end
 #guard_axioms poolInit_then
 #guard_axioms poolInit_one
 #guard_axioms poolInit_many
-#guard_axioms poolInitSpec_of_turn
 
 end ProverAsm.Runtime.X64.PoolInit

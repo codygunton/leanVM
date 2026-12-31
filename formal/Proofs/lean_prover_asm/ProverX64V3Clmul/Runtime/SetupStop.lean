@@ -36,7 +36,7 @@ variable [Host]
 theorem topoInit_cold (hdk : DfKept) {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : TopologyInitSpec rt S tb)
     {Rd : RtState → MachineData → Prop} {G : BitVec 64 → Prop} (hRd : ∀ σ m, Rd σ m → TopoSetupIn S σ tb m)
     (hG : ∀ q, InStatics (topoStatics tb) q → G q) : TopoInitIn ColdStop rt S Rd G := fun σ ↦
-  callOrStop_cold (by simp) (TopoInitIn.of_spec hdk h hRd hG σ)
+  callOrStop_cold (TopoInitIn.of_spec hdk h hRd hG σ)
 
 end
 

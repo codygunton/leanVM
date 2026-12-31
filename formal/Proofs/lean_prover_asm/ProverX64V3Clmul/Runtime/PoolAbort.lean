@@ -90,7 +90,7 @@ theorem spawnTurn_abort (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K 
     by_cases hr : Runs Host.exe s0 st
     · exact (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h2).mono fun st' ⟨h3, h4⟩ ↦ .inl (.inr (.inl ⟨st, h1, hr, h4, h3⟩))
     · exact .done _ (.inr hr)
-  exact spawnTurn_known_at hp H (fun _ h ↦ .inl (.inl (allocAbort_of_stop h))) (fun _ h ↦ .inl (.inr (.inr (.inr (.inr h)))))
+  exact spawnTurn_known_at hp H (fun _ h ↦ .inl (.inl (allocAbort_of_stop h))) (fun _ _ _ ↦ .inl fun _ h ↦ .inl (.inr (.inr (.inr (.inr h)))))
     (fun _ h _ _ _ ↦ .done _ (.inl (.inr (.inr (.inr (.inl h)))))) (fun _ _ _ h _ hc ↦ .done _ (.inl (.inr (.inr (.inl (attrRefused_of h hc)))))) h hs
     ⟨fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ h1 h2 a _ hI hc ↦ key (.inr ⟨h1, runRefused_of hc⟩) (twice_refused HR h1 h2 a hI),
       fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ h1 h2 a _ hI hc ↦ key (.inl ⟨h1, runRefused_of hc⟩) (create_refused HR h1 h2 a hI)⟩ hS hS' hmal hre hmc hcxa hln

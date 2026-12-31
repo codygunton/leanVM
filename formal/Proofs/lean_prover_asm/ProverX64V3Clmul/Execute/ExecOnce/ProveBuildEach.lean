@@ -141,14 +141,15 @@ private theorem stopAt_of {rt : Runtime} {r : Nat → MachineState} {i1 i : Nat}
   refine ⟨h, ?_⟩
   rcases h with h | ⟨h1, h2, _, -, _, _, h3, ms, -, h4, h5⟩
   · exact ⟨i, Nat.le_refl _, .inl h⟩
-  rcases OwnEnd.from hr (fun g : { S : Nat // rt.budget ≤ S } × RtState × Nat ↦ (hdk.pool.up g.1.2) g.2.1 g.2.2) h3 with ⟨p, _, n, a1, -, a3, a4, a5⟩ | ⟨hE, -⟩
+  rcases OwnEnd.from hr (fun g : { S : Nat // rt.budget ≤ S } × RtState × Nat ↦ (hdk.pool.up g.1.2) g.2.1 g.2.2) h3 with ⟨p, _, n, a1, -, a3, a4, a5⟩ | ⟨p, _, n, hE, a3, -, -, a5⟩
   · have hp : r p = ⟨(r p).data, Kraken.label! poolInitLabel⟩ := by rw [← a3.1]
     have hn := (hr.runs a4).runTo
     rw [hp] at hn
     have hb := (hr.runs (Nat.le_trans hle a1)).runTo
     rw [hs, hp] at hb
-    exact ⟨n, Nat.le_trans a1 a4, .inr ⟨h1, h2, ⟨a5.1, _, by simp, _, hn⟩, _, hb, hn⟩⟩
-  · exact ⟨i, Nat.le_refl _, .inr ⟨h1, h2, ⟨hE, _, by simp, ms, h5.runTo⟩, ms, h4.runTo, h5.runTo⟩⟩
+    exact ⟨n, Nat.le_trans a1 a4, .inr ⟨h1, h2, .inr ⟨_, hn, hp ▸ a5.1⟩, _, hb, hn⟩⟩
+  · have hp : r p = ⟨(r p).data, Kraken.label! poolInitLabel⟩ := by rw [← a3.1]
+    exact ⟨i, Nat.le_refl _, .inr ⟨h1, h2, .inr ⟨_, hp ▸ a5.runTo, hp ▸ hE⟩, ms, h4.runTo, h5.runTo⟩⟩
 
 /-- **From the build's start on, each cut at its place, with `EndCut` at 2656.** -/
 theorem BuildStart.retained {r : Nat → MachineState} {i0 i1 κ Sw So : Nat} {cell : BitVec 64} {img : MemoryImage κ} {steps : Array Step} (h : BuildStart b H tb tlsOff cd x img steps (r i0) (r i1) σ M hold a) (hr : Trace r)

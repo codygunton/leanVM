@@ -27,10 +27,11 @@ inductive RunTo (exe : Executable) : MachineState → MachineState → Prop
   | refl (a : MachineState) : RunTo exe a a
   | step {a b c : MachineState} : StepTo exe a b → RunTo exe b c → RunTo exe a c
 
-/-- **A stop inside one of the two setups**: a stop entry that a run from the entry of `TOPOLOGY`'s or `POOL`'s setup
-reaches. -/
+/-- **A stop inside one of the two setups**: a stop entry that a run from the entry of `TOPOLOGY`'s setup reaches, or a named end of `POOL`'s setup (`PoolInitEnd`), with a run from
+its entry. -/
 def SetupStop [Host] (st : MachineState) : Prop :=
-  AtStop st ∧ ∃ l ∈ [topologyInitLabel, poolInitLabel], ∃ m : MachineData, RunTo Host.exe ⟨m, Kraken.label! l⟩ st
+  (AtStop st ∧ ∃ m : MachineData, RunTo Host.exe ⟨m, Kraken.label! topologyInitLabel⟩ st) ∨
+    ∃ m : MachineData, RunTo Host.exe ⟨m, Kraken.label! poolInitLabel⟩ st ∧ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st
 
 /-- **The ends of a run in a process with no pool** that are no return: an allocation failure, or a stop inside a
 setup. -/
@@ -62,15 +63,18 @@ theorem eventually_runTo {exe : Executable} {Q : MachineState → Prop} {s : Mac
 
 variable [Host]
 
-/-- **A setup's contract with the stop set `ColdStop`.** -/
-theorem callOrStop_cold {l : Label} (hl : l ∈ [topologyInitLabel, poolInitLabel]) {P : MachineData → Prop}
-    {Q : MachineData → MachineData → Prop} (h : CallOrStop AtStop (Kraken.label! l) P Q) :
-    CallOrStop ColdStop (Kraken.label! l) P Q := fun m hm ↦
-  (eventually_runTo (h m hm)).mono fun _ hr ↦ hr.1.imp_right fun hs ↦ .inr ⟨hs, l, hl, m, hr.2⟩
+/-- **`TOPOLOGY`'s setup, its stops in `ColdStop`.** -/
+theorem callOrStop_cold {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : CallOrStop AtStop (Kraken.label! topologyInitLabel) P Q) :
+    CallOrStop ColdStop (Kraken.label! topologyInitLabel) P Q := fun m hm ↦
+  (eventually_runTo (h m hm)).mono fun _ hr ↦ hr.1.imp_right fun hs ↦ .inr (.inl ⟨hs, m, hr.2⟩)
 
-/-- **`POOL`'s setup, its stops in `ColdStop`**, from `PoolInitSpec`. -/
+/-- **`POOL`'s setup, its ends in `ColdStop`.** -/
+theorem PoolInitEnds.cold {rt : Runtime} {S off : Nat} {tb : BitVec 64} (h : PoolInitEnds rt S tb off) : PoolInitIn ColdStop rt S tb off := fun σ T m hm ↦
+  (eventually_runTo (h σ T m hm)).mono fun _ hr ↦ hr.1.imp_right fun hs ↦ .inr (.inr ⟨m, hr.2, hs⟩)
+
+/-- **The same from `PoolInitSpec`.** -/
 theorem poolInit_cold (hdk : DfKept) {rt : Runtime} {S off : Nat} {tb : BitVec 64} (h : PoolInitSpec rt S tb off) :
-    PoolInitIn ColdStop rt S tb off := fun σ T ↦ callOrStop_cold (by simp) (PoolInitIn.of_spec hdk h σ T)
+    PoolInitIn ColdStop rt S tb off := (PoolInitEnds.of_spec hdk h).cold
 
 end
 

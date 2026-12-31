@@ -41,7 +41,7 @@ def PoolInitOf [Host] (W : BitVec 64 → Prop) (Stp : MachineState → Prop) (rt
 
 /-- **`PoolEnds` with it**: at each stack of at least `rt.budget` where the setup has its trusted contract. -/
 structure PoolEndsOf [Host] (W : BitVec 64 → Prop) (E : MachineState → Prop) (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop where
-  run : ∀ {S : Nat}, rt.budget ≤ S → PoolInitSpec rt S tb off → PoolInitIn AtStop rt S tb off → PoolInitOf W E rt S tb off
+  run : ∀ {S : Nat}, rt.budget ≤ S → PoolInitSpec rt S tb off → PoolInitEnds rt S tb off → PoolInitOf W E rt S tb off
 
 section
 variable [Kraken.Labels]

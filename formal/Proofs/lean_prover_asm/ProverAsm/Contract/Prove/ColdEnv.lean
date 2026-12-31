@@ -37,7 +37,7 @@ open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.Back ProverAsm.Layout
     ProverAsm.Layout.X64.Build.S3
 open ProverAsm.Layout.X64.Tables ProverAsm.Layout.TableFill
 open ProverAsm.Runtime.X64.DispSite (PoolUpAt)
-open ProverX64V3Clmul.DispKit (SetupStop Runs RunsBy StopsIn EndsIn PoolInitIn callOrStop_tied eventually_runsBy)
+open ProverX64V3Clmul.DispKit (PoolStopFrom SetupStop Runs RunsBy StopsIn EndsIn PoolInitIn callOrStop_tied eventually_runsBy)
 open ProverX64V3Clmul.Runtime
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 
@@ -51,9 +51,9 @@ def PoolStopInOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (Si : Nat) (
   ∃ σ T, EndsIn Ep (Kraken.label! poolInitLabel) (PoolInitPre rt Si σ T tb off)
     (fun m m' ↦ (∃ σ' p wp, PoolInitPost rt Si off σ T m m' σ' p wp) ∧ m'.df = false) s e
 
-/-- **`PoolStopInOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`PoolStopInOf` with the named ends of the trusted contract**, for the entry at which the run from `s` called the setup (`PoolStopFrom`). -/
 abbrev PoolStopIn [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
-  PoolStopInOf AtStop rt Si tb off s e
+  PoolStopInOf (PoolStopFrom rt tb off s) rt Si tb off s e
 
 /-- **The ends of the build's run from `s` with no pool that are no result**: a failed allocation, or a stop inside the
 pool's setup that this
@@ -61,9 +61,9 @@ run calls. -/
 def ColdEndStopOf [Host] (Ep : MachineState → Prop) (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
   FailStop e ∨ PoolStopInOf Ep rt Si tb off s e
 
-/-- **`ColdEndStopOf` where the setups' stops are any stop entry**, as the trusted contracts allow. -/
+/-- **`ColdEndStopOf` with the named ends of the trusted contract.** -/
 abbrev ColdEndStop [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) (s e : MachineState) : Prop :=
-  ColdEndStopOf AtStop rt Si tb off s e
+  ColdEndStopOf (PoolStopFrom rt tb off s) rt Si tb off s e
 
 /-- The same, or a state that no run from `s` reaches. The walk is for these stops; no walk carries `s`
 (`setupStops_tied`). -/
@@ -150,7 +150,7 @@ structure ColdLibsDf [Host] (rt : Runtime) (S Sr Sd S2 Sm Si : Nat) (tb : BitVec
   drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off
   lone : LoneLib rt tb
   /-- `POOL`'s setup returns with the direction flag clear. -/
-  df : ProverX64V3Clmul.DispKit.PoolInitIn AtStop rt Si tb off
+  df : ProverX64V3Clmul.DispKit.PoolInitEnds rt Si tb off
   pool : PoolInitSpec rt Si tb off
   si8 : 8 ≤ Si
   si : Si + 8 ≤ S
@@ -209,8 +209,9 @@ stop. -/
 theorem PoolStopIn.run {s e : MachineState} (h : PoolStopIn rt Si tb off s e) : SetupStop e ∧ ∃ m' : MachineData,
     ProverX64V3Clmul.DispKit.RunTo Host.exe s ⟨m', Kraken.label! poolInitLabel⟩ ∧
       ProverX64V3Clmul.DispKit.RunTo Host.exe ⟨m', Kraken.label! poolInitLabel⟩ e := by
-  obtain ⟨_, _, h1, m', -, r1, r2⟩ := h
-  exact ⟨⟨h1, poolInitLabel, by simp, m', r2.runTo⟩, m', r1.runTo, r2.runTo⟩
+  obtain ⟨_, _, h1, m1, -, r1, r2⟩ := h
+  obtain ⟨_, _, _, m', -, r1', r2', he⟩ := h1.resolve_right fun hn ↦ hn (r1.trans (r2.mono fun _ h ↦ h.elim))
+  exact ⟨.inr ⟨m', r2'.runTo, he⟩, m', r1'.runTo, r2'.runTo⟩
 
 /-- **The setup for each end in `Ep` that a run from `s` reaches**, with the hole owned. -/
 theorem poolUp_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.DispKit.PoolInitIn Ep (ProverX64V3Clmul.Runtime.holeRt rt d) Si tb off) (d0 : DataMem) (s : MachineState) :
