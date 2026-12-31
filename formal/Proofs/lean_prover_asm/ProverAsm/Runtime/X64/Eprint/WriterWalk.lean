@@ -199,7 +199,7 @@ theorem called_quiet (hS : B + Sf ≤ S) (h : St B sv rt S σ0 a m0 σ m) (hsp :
 
 /-- `OS_FUNCTIONS` after a walk that does not write it. -/
 theorem step_os (hB : B ≤ S) (hlo : lo ≤ B) {d d' : DataMem} (h : SameOutside d d' (StepW B lo ws wl m0)) (hws : ws.Sublist (writerRegions a))
-    (hoff : ∀ i ∈ wl, ws[i]? ≠ some (addrOf hrkOsFunctions, 8)) : OsStep d d' := by
+    (hoff : ∀ i ∈ wl, ∀ r, ws[i]? = some r → r ≠ (addrOf hrkOsFunctions, 8)) : OsStep d d' := by
   refine H.os_keep h fun p hp ho ↦ ?_
   have hf := H.call.1.1.1
   rcases hp with hp | ⟨i, hi, r, h1, h2⟩
@@ -209,7 +209,7 @@ theorem step_os (hB : B ≤ S) (hlo : lo ≤ B) {d d' : DataMem} (h : SameOutsid
     rcases hr with rfl | rfl | rfl
     · exact not_inRange_of_apart H.wraps.1 H.wraps.2.2 H.aparts.2.1 h2 ho
     · exact not_inRange_of_apart H.wraps.2.1 H.wraps.2.2 H.aparts.2.2 h2 ho
-    · exact hoff i hi h1
+    · exact hoff i hi _ h1 rfl
 
 end
 

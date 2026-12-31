@@ -72,7 +72,7 @@ def Through [Host] (E : Nat → Kept → MachineState → Prop) (l : Label) (P :
 /-- **The writer for `stderr` at `a`**, but its error and the borrow flag. -/
 structure WriterBase [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (a : BitVec 64) (m : MachineData) : Prop where
   call : CallPre rt S σ m
-  lock : ∃ x : BitVec 64, WordAt m.dmem a 8 x.toNat ∧ WordAt m.dmem x 8 (addrOf stderrLabel).toNat ∧
+  lock : ∃ x : BitVec 64, WordAt m.dmem a 8 x.toNat ∧ WordAt m.dmem x 8 (addrOf stderrLabel).toNat ∧ (NoWrap a 8 ∧ NoWrap x 8) ∧
     ∀ i < 8, Unwritten σ S (writerRegions a) m (a + BitVec.ofNat 64 i) ∧ Unwritten σ S (writerRegions a) m (x + BitVec.ofNat 64 i)
   regions : Writable σ S (writerRegions a) m
   words : ∀ w ∈ writerWords, WordAt m.dmem w.1 8 w.2.toNat ∧ ∀ i < 8, Unwritten σ S (writerRegions a) m (w.1 + BitVec.ofNat 64 i)

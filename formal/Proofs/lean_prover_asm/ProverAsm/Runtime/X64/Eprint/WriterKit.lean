@@ -254,8 +254,8 @@ theorem callee_frame (hS : B + Sf ≤ S) (hr : Run rt σ0 σ (WrF S a m0) m0 m) 
 theorem callee (hS : B + Sf ≤ S) (h16 : B % 16 = 0) (hr : Run rt σ0 σ (WrF S a m0) m0 m) (hsp : rspOf m = base B m0) (hd : m.df = false) :
     WriterBase rt Sf σ a m := by
   have hu := fun p ↦ H.callee_read (p := p) hS hr hsp
-  obtain ⟨x, h1, h2, h3⟩ := H.lock
-  refine ⟨H.call_pre hS h16 hr hsp hd, ⟨x, H.read_word hr h1 fun i hi ↦ (h3 i hi).1, H.read_word hr h2 fun i hi ↦ (h3 i hi).2,
+  obtain ⟨x, h1, h2, hn, h3⟩ := H.lock
+  refine ⟨H.call_pre hS h16 hr hsp hd, ⟨x, H.read_word hr h1 fun i hi ↦ (h3 i hi).1, H.read_word hr h2 fun i hi ↦ (h3 i hi).2, hn,
     fun i hi ↦ ⟨hu _ (h3 i hi).1, hu _ (h3 i hi).2⟩⟩, ⟨fun r h ↦ ?_, H.regions.apart, H.regions.got⟩,
     fun w hw ↦ ⟨H.read_word hr (H.words w hw).1 (H.words w hw).2, fun i hi ↦ hu _ ((H.words w hw).2 i hi)⟩⟩
   obtain ⟨h4, h5, h6⟩ := H.regions.bytes r h
