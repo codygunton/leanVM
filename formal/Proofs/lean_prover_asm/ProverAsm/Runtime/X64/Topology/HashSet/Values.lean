@@ -108,6 +108,22 @@ theorem le_max (h : ((SBool.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64
   rw [decide_eq_false (by omega), decide_eq_false fun he ↦ hc (Nat.le_of_eq (congrArg BitVec.toNat he))] at h
   exact absurd h (by decide)
 
+/-- The smaller of two values, as `cmovb` computes it, is at most the first. -/
+theorem min_le : ((Sym.ite (.cmp .ult .W64 a b) a b).eval env).toNat ≤ (a.eval env).toNat := by
+  cases h : (SBool.cmp .ult .W64 a b).eval env
+  · rw [Sym.eval, h]
+    exact le64 h
+  · rw [Sym.eval, h]
+    exact Nat.le_refl _
+
+/-- `b < a`, as `cmova` after `cmp` tests it. -/
+theorem max_lt (h : ((SBool.and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))).eval env) = true) :
+    (b.eval env).toNat < (a.eval env).toNat := by
+  rw [SBool.eval, Bool.and_eq_true] at h
+  have h1 := le64 (not_true h.1)
+  have h2 := of_decide_eq_false (eq64.symm.trans (not_true h.2))
+  exact Nat.lt_of_le_of_ne h1 fun h3 ↦ h2 (BitVec.eq_of_toNat_eq h3.symm)
+
 theorem ite_true (h : c.eval env = true) : (Sym.ite c a b).eval env = a.eval env := by
   rw [Sym.eval, h]
   rfl
