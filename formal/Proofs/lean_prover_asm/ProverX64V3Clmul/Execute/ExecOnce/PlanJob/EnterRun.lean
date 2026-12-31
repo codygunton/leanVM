@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Execute.ExecOnce.PlanJob.Enter
 public import ProverX64V3Clmul.Runtime.SetupsFrom
+public import ProverAsm.Contract.Prove.PoolOf
 public meta import ProverX64V3Clmul.Execute.ExecOnce.Disp
 public meta import ProverX64V3Clmul.Execute.ExecOnce.DispInit
 public meta import ProverX64V3Clmul.Runtime.DispKit.OnceDone
@@ -14,7 +15,8 @@ import ProverAsm.Heavy
 - `enter_topo`: `TOPOLOGY` not detected: through its setup;
 - `enter_det`: `TOPOLOGY` detected: the head's walk alone;
 - `enter_pool`: from `POOL`'s test (259) to the lock, through `POOL`'s setup if there is no pool;
-- **`plan_enter`**: all of them.
+- **`plan_enter`**: all of them;
+- `enter_pool_of`, **`plan_enter_from_of`**: the same with `PoolOf W`: the pool at the lock is that of 244 or the one of the setup, whose address is in `W` (`PoolEndsOf`).
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce.PlanJob
@@ -115,12 +117,12 @@ section
 variable [Host] {rt : Runtime} {k : Nat} {c : Call} {nc : Nat} {hs : List (Nat × List RHint)} {ctrl : BitVec 64} {N : Nat} {tb cell : BitVec 64} {off : Nat}
   {σs : RtState} {ms : MachineData} {r : RtState} {H : BitVec 64 → Prop} {g : Nat → BitVec 64} {st : MachineState}
 
-/-- **`TOPOLOGY` not detected**: through its setup to the inline path or to `POOL`'s test. -/
-theorem enter_topo {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
+/-- **`enter_topo`, with no pool after it.** -/
+theorem enter_topo_cold {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St : Nat}
     (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (ht : TopoCold st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ PoolUninit d1.dmem ∧
       (AtInlU eoK k (eoCtx rt c (eoX tb off T)) eoRs d1 st' ∨
         AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 ((hs.length + 1023) / 1024) d1 st')) st := by
   have hS : 8 ≤ c.S := by omega
@@ -155,7 +157,7 @@ theorem enter_topo {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb) (hp
     · exact .inr (mv.new b hb hn q hq)
     · exact .inl ((hm q).2 (.inl (.inr hq)))
     · exact .inl ((hm q).2 (.inr ((ht1 q).1 hq)))
-  refine .inr ⟨r1, vocabMem tb (fun q ↦ M q ∨ False ∨ NewBytes r r1 q) t', d1, T, ?_, h1⟩
+  refine .inr ⟨r1, vocabMem tb (fun q ↦ M q ∨ False ∨ NewBytes r r1 q) t', d1, T, ?_, ca1.once, h1⟩
   have pts : PoolToStart st.data.dmem := ⟨hcold.once, fun hx ↦ not_topoCold hx ht⟩
   have own : OwnScratch r tb off H st.data.dmem line := ⟨hsc, fun q hq ↦ (hm q).2 (.inl (.inl (hq.elim (fun hx ↦ hv.ready.thread q (.inl hx)) fun hx ↦ (hline q hx).1)))⟩
   exact
@@ -201,6 +203,16 @@ theorem enter_topo {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb) (hp
       regs := hT.regs
       df := hT.df }
 
+/-- **`TOPOLOGY` not detected**: through its setup to the inline path or to `POOL`'s test. -/
+theorem enter_topo {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
+    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St : Nat}
+    (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
+    (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (ht : TopoCold st.data.dmem) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
+      (AtInlU eoK k (eoCtx rt c (eoX tb off T)) eoRs d1 st' ∨
+        AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 ((hs.length + 1023) / 1024) d1 st')) st :=
+  (enter_topo_cold hset hp he he2 hvn hdk hSt htopo hA h ht).mono fun _ h ↦ h.imp_right fun ⟨r1, H1, d1, T, h1, _, h2⟩ ↦ ⟨r1, H1, d1, T, h1, h2⟩
+
 /-- **`TOPOLOGY` detected**: the head's walk writes only the frame and `IN_TASK`. -/
 theorem enter_det (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hS : 8 ≤ c.S) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) {T : Nat} (ht : TopologyAt T st.data.dmem) :
@@ -241,12 +253,12 @@ theorem enter_det (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl
         · exact key (o := .static (poolLabel, 16)) (by decide +kernel) nofun (Nat.lt_of_lt_of_le hx (show poolStaticBytes ≤ 16 by decide))
         · exact key (o := .static (globalPanicCountLabel, 8)) (by decide +kernel) nofun hx }
 
-/-- **From `POOL`'s test to the lock**, through `POOL`'s setup if there is no pool. -/
-theorem enter_pool {Stp : MachineState → Prop} (hset : PoolEnds Stp rt tb off) (hp : Placed code k) (he : Entry c)
+/-- **`enter_pool` with the address of the pool**: the pool at the lock is in `W`, if so is the one at the head, if there is one, and a new one. -/
+theorem enter_pool_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop} (hset : PoolEndsOf W Stp rt tb off) (hp : Placed code k) (he : Entry c)
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {Sp : Nat} (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S)
     (hpool : PoolInitSpec rt Sp tb off) {d : MachineData} (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H d.dmem) {T n : Nat} (hlt : T < 2 ^ 64)
     (ht : TopologyAt T d.dmem) (hP : AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 n d st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧ (PoolOf W d.dmem → PoolOf W d1.dmem) ∧
       ∃ p wp sc M t, AtLock k c tb cell off σs ms n T r1 H1 d1 p wp sc M t st') st := by
   have hS : 8 ≤ c.S := by omega
   obtain ⟨M, t, hv, hm⟩ := vocab_iff.1 h.sh
@@ -258,10 +270,10 @@ theorem enter_pool {Stp : MachineState → Prop} (hset : PoolEnds Stp rt tb off)
   · obtain ⟨line, hsc, hline⟩ := hcold.scratch
     have ca := coldAt_real h hv hcold hsc
     have hc : HeadCold proveImage eoK (eoCtx rt c (eoX tb off T)) r tb off line d := headCold_real he hS hvn h hm fun q hq ↦ (hline q hq).1
-    refine (poolSetup_step hp (lv := lvOf (run code jt Disp.iCuts 259 (onceS 2912))) (lv' := lvOf (run code jt [262] 3131 (callS 2912)))
+    refine (poolSetup_step_of hp (lv := lvOf (run code jt Disp.iCuts 259 (onceS 2912))) (lv' := lvOf (run code jt [262] 3131 (callS 2912)))
       (Disp.dIni.trans (by rw [Disp.dIni]; rfl)) Disp.ok_dIni (Disp.dIniB.trans (by rw [Disp.dIniB]; rfl)) Disp.ok_dIniB Disp.ok_initKr eoD.okSl eoD.okHs hSp.2
-      (hset.poolIn hSp.1 hdk hpool) (headInvU_of_cold ca hl hI hc hv.ready.inTask ht) (poolSetupHead_of_cold ca hl hI hc ht hlt) hP).mono fun s1 h1 ↦ ?_
-    rcases h1 with h1 | ⟨r1, p, wp, d1, hT, h1⟩
+      (hset.run hSp.1 hpool (.of_spec hdk hpool)) (headInvU_of_cold ca hl hI hc hv.ready.inTask ht) (poolSetupHead_of_cold ca hl hI hc ht hlt) hP).mono fun s1 h1 ↦ ?_
+    rcases h1 with h1 | ⟨r1, p, wp, d1, hT, hWp, h1⟩
     · exact .inl h1
     obtain ⟨M', ⟨t', hv1, ht1⟩, names, hg, hu, ha, -⟩ := hT.vocab (rt := rt) rfl eoD.okSl hl hI proveImage_statics hv ca hline hc
       (fun q hq hx ↦ (h.stk q ((kit_stk he hS).1 hq)).2.2.1 ((hm q).2 hx)) (fun q ⟨g, hg, hq⟩ ↦ image_table h.img hv hg hq) (table_live hv) h2 hlt ht
@@ -276,7 +288,7 @@ theorem enter_pool {Stp : MachineState → Prop} (hset : PoolEnds Stp rt tb off)
       · exact .inl ((hm q).2 (.inl (.inr hq)))
       · exact .inl ((hm q).2 (.inr ((ht1 q).1 hq)))
     have real := h.move mv hT.inv.rt (vocab_iff.2 ⟨_, t', hv1, fun _ ↦ Iff.rfl⟩) grow
-    refine .inr ⟨r1, vocabMem tb M' t', d1, ?_, p, wp, _, M', t', h1.pc, h1.n2, h2,
+    refine .inr ⟨r1, vocabMem tb M' t', d1, ?_, fun _ ↦ .of_ready names.2.2.1 h2 hWp, p, wp, _, M', t', h1.pc, h1.n2, h2,
       .of_t (X := (initCtx (eoCtx rt c (eoX tb off T)) p wp r1.tls).X) he hS rfl hio h1 (fun q hq hs ↦ (real.stk q hs).2.2.1 (.inl (.inl (names.2.2.2.2 q (.inl hq)).1))),
       hv1, fun _ ↦ Iff.rfl, names⟩
     have offO : ∀ q, (∃ o ∈ setupObjs, InRange (o.at tb).1 (o.at tb).2 q) → ¬ OnStk c q := fun q ⟨o, ho, hq⟩ hs ↦
@@ -381,7 +393,7 @@ theorem enter_pool {Stp : MachineState → Prop} (hset : PoolEnds Stp rt tb off)
       (ProverX64V3Clmul.Trace.apart_of_not_inRange (by decide) (by decide) fun i hi hin ↦ (hpb _ (ProverAsm.Runtime.inRange_add (by omega))).1 (hs _ hin))
       (hon.of_agree fun i hi ↦ (hpb _ (by rw [ProverAsm.Runtime.add_ofNat_add]; exact ProverAsm.Runtime.inRange_add (by omega))).2.2)).mono fun s1 h1 ↦ ?_
     obtain ⟨a1, a2, a3, a4, a5⟩ := h1
-    exact .inr ⟨r, H, d, .refl h hlt ht, p, wp, sc, M, t, a1, hP.n2, h2,
+    exact .inr ⟨r, H, d, .refl h hlt ht, id, p, wp, sc, M, t, a1, hP.n2, h2,
       { rsp := a2.trans (kit_rsp c)
         df := a5.trans hst.df
         kept := fun q hq ↦ by rw [a3]; exact hst.kept q hq
@@ -391,6 +403,43 @@ theorem enter_pool {Stp : MachineState → Prop} (hset : PoolEnds Stp rt tb off)
         slot := hst.slot.of_agree fun i _ ↦ a3 _
         regs := fun x hx ↦ (a4 x hx).trans (hst.regs x hx) }, hv, hm, names⟩
 
+/-- **From `POOL`'s test to the lock**, through `POOL`'s setup if there is no pool. -/
+theorem enter_pool {Stp : MachineState → Prop} (hset : PoolEnds Stp rt tb off) (hp : Placed code k) (he : Entry c)
+    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {Sp : Nat} (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S)
+    (hpool : PoolInitSpec rt Sp tb off) {d : MachineData} (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H d.dmem) {T n : Nat} (hlt : T < 2 ^ 64)
+    (ht : TopologyAt T d.dmem) (hP : AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 n d st) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧
+      ∃ p wp sc M t, AtLock k c tb cell off σs ms n T r1 H1 d1 p wp sc M t st') st :=
+  (enter_pool_of (W := fun _ ↦ True) ⟨fun hS hs hc ↦ (hset.run hS hs hc).of_true⟩ hp he hvn hdk hSp hpool h hlt ht hP).mono fun _ h ↦ h.imp_right fun ⟨r1, H1, d1, h1, _, h2⟩ ↦ ⟨r1, H1, d1, h1, h2⟩
+
+/-- **`plan_enter_from` with the address of the pool** (`enter_pool_of`). -/
+theorem plan_enter_from_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop} (hsT : TopoCold st.data.dmem → TopoEnds Stp rt tb) (hsP : PoolEndsOf W Stp rt tb off) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
+    (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St Sp : Nat}
+    (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off)
+    (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) :
+    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ (PoolOf W st.data.dmem → PoolOf W d1.dmem) ∧
+      ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
+        ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st := by
+  have hS : 8 ≤ c.S := by omega
+  have next : ∀ {r1 : RtState} {H1 : BitVec 64 → Prop} {d1 : MachineData} {T : Nat} {s1 : MachineState},
+      Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T → (PoolOf W st.data.dmem → PoolOf W d1.dmem) → (AtInlU eoK k (eoCtx rt c (eoX tb off T)) eoRs d1 s1 ∨
+        AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 ((hs.length + 1023) / 1024) d1 s1) →
+      Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ (PoolOf W st.data.dmem → PoolOf W d1.dmem) ∧
+        ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
+          ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) s1 := by
+    intro r1 H1 d1 T s1 E go hx
+    rcases hx with hx | hx
+    · exact .done _ (.inr ⟨r1, H1, d1, T, E, go, .inl ⟨hx.pc, .of_u (X := eoX tb off T) he hS rfl (it_offstk E.real) hx.rsp hx.df hx.keep hx.regs⟩⟩)
+    · exact (enter_pool_of hsP hp he hvn hdk hSp hpool E.real E.lt E.topo hx).mono fun s2 h2 ↦ h2.imp_right fun ⟨r2, H2, d2, E2, go2, hy⟩ ↦
+        ⟨r2, H2, d2, T, E.trans h.rt.2.1 E2, fun h ↦ go2 (go h), .inr hy⟩
+  obtain ⟨M, t, hv, -⟩ := vocab_iff.1 h.sh
+  rcases hv.ready.topology with ht | ⟨T, hlt, ht⟩
+  · refine (enter_topo_cold (hsT ht) hp he he2 hvn hdk hSt htopo hA h ht).bind fun s1 h1 ↦ ?_
+    rcases h1 with h1 | ⟨r1, H1, d1, T, E, hu, h1⟩
+    · exact .done _ (.inl h1)
+    · exact next E (fun _ ↦ .of_uninit hu) h1
+  · exact (enter_det hp he he2 hS hA h ht).bind fun s1 h1 ↦ next (.refl h hlt ht) id h1
+
 /-- **From 244 to the dispatch's lock or its inline path**, or to a stop of a setup. `TOPOLOGY`'s stops are asked only if it is not set at 244 (`hsT`). -/
 theorem plan_enter_from {Stp : MachineState → Prop} (hsT : TopoCold st.data.dmem → TopoEnds Stp rt tb) (hsP : PoolEnds Stp rt tb off) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) (hdk : DfKept) {St Sp : Nat}
@@ -398,26 +447,8 @@ theorem plan_enter_from {Stp : MachineState → Prop} (hsT : TopoCold st.data.dm
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
       ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
-        ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st := by
-  have hS : 8 ≤ c.S := by omega
-  have next : ∀ {r1 : RtState} {H1 : BitVec 64 → Prop} {d1 : MachineData} {T : Nat} {s1 : MachineState},
-      Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T → (AtInlU eoK k (eoCtx rt c (eoX tb off T)) eoRs d1 s1 ∨
-        AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 ((hs.length + 1023) / 1024) d1 s1) →
-      Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
-        ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
-          ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) s1 := by
-    intro r1 H1 d1 T s1 E hx
-    rcases hx with hx | hx
-    · exact .done _ (.inr ⟨r1, H1, d1, T, E, .inl ⟨hx.pc, .of_u (X := eoX tb off T) he hS rfl (it_offstk E.real) hx.rsp hx.df hx.keep hx.regs⟩⟩)
-    · exact (enter_pool hsP hp he hvn hdk hSp hpool E.real E.lt E.topo hx).mono fun s2 h2 ↦ h2.imp_right fun ⟨r2, H2, d2, E2, hy⟩ ↦
-        ⟨r2, H2, d2, T, E.trans h.rt.2.1 E2, .inr hy⟩
-  obtain ⟨M, t, hv, -⟩ := vocab_iff.1 h.sh
-  rcases hv.ready.topology with ht | ⟨T, hlt, ht⟩
-  · refine (enter_topo (hsT ht) hp he he2 hvn hdk hSt htopo hA h ht).bind fun s1 h1 ↦ ?_
-    rcases h1 with h1 | ⟨r1, H1, d1, T, E, h1⟩
-    · exact .done _ (.inl h1)
-    · exact next E h1
-  · exact (enter_det hp he he2 hS hA h ht).bind fun s1 h1 ↦ next (.refl h hlt ht) h1
+        ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st :=
+  (plan_enter_from_of (W := fun _ ↦ True) hsT ⟨fun hS hs hc ↦ (hsP.run hS hs hc).of_true⟩ hp he he2 hvn hdk hSt hSp htopo hpool hA h).mono fun _ h ↦ h.imp_right fun ⟨r1, H1, d1, T, h1, _, h2⟩ ↦ ⟨r1, H1, d1, T, h1, h2⟩
 
 /-- **From 244 to the dispatch's lock or its inline path**, or to a stop of a setup. -/
 theorem plan_enter {Stp : MachineState → Prop} (hset : SetupStops Stp rt tb off) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
@@ -433,6 +464,7 @@ end
 
 end
 
+#guard_axioms plan_enter_from_of
 #guard_axioms plan_enter_from
 #guard_axioms plan_enter
 

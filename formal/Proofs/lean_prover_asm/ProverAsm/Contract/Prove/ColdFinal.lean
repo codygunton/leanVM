@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 /-!
 # The build from 118 to 2656 with no pool at 118
 
-- `Cx.Env.first`: 118 to 1038 (`cold_1038`).
+- `Cx.Env.first`: 118 to 1038 (`cold_1038`); `Cx.Env.first_call`: with the setup's call and return named.
 - `Cx.Env.oneArm`: with one thread the start itself is a start with a pool of one thread.
 - `Cx.Env.run`: the run, 118 to 2656.
 -/
@@ -20,6 +20,7 @@ open NativeRustcX64 NativeRustcX64.Sym.Cfg ProverAsm.Runtime ProverAsm.Contract.
 open ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Build.X64
 open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.S3
     ProverAsm.Layout.X64.Build.Back
+open ProverAsm.Runtime.X64.DispSite (SetupNamed SetupRun)
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 
 set_option Elab.async false
@@ -47,6 +48,11 @@ structure Cx.Fills [Host] (c : Cx) (Sf Sp : Nat) : Prop where
   cold : ProverAsm.Layout.TableFill.ColdFillsSpecS c.rt Sf c.Si c.cell c.tb c.off (Disp.PlAt c.tb c.off)
     c.Stp
   warm : ProverAsm.Layout.TableFill.FillsSpecS c.rt Sf c.cell c.tb c.off
+
+/-- **1038**: no call of the setup is named and the state is `Cold1038`, or with the pool of the setup's call `r` (`Cx.First`). -/
+def Cx.FirstBy [Host] (c : Cx) (o : Option (MachineState × MachineState × SetupRun)) (e : MachineState) : Prop :=
+  (o = none ∧ c.Cold1038 e ∨ 2 ≤ c.n ∧ ∃ s b r, o = some (s, b, r) ∧ MovedAt c.S c.σ0 [lineBlock c.line] c.tb c.off c.prog c.img c.steps c.a c.n c.line c.m0 fun σ1 p wp sc m1 ↦ p = r.p ∧ wp = r.wp ∧
+    ∃ g, AtB c.cd σ1 c.n sc (onFoot c.a m1) c.it m1 c1038 (PE c.rt c.S σ1 c.n p wp c.cell sc (onFoot c.a m1) c.cd c.tb c.it m1) g e) ∨ c.Stp e
 
 end
 
@@ -134,6 +140,16 @@ theorem Cx.Env.first : Eventually (step1 Host.exe) c.First ⟨c.m0, Host.addrOf 
       (by omega) E.drainS (by omega)
     E.sr H.ss H.malloc H.tls H.plt H.alloc E.free H.reserve H.sort
 
+/-- **118 to 1038, with the setup's call and return named.** -/
+theorem Cx.Env.first_call : SetupNamed c.rt c.Si c.tb c.off c.n (Disp.PlAt c.tb c.off) c.Stp c.FirstBy ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
+  have hb := E.budget
+  have hs := E.claim
+  have : ∀ m, StopOk c.Stp (onFoot c.a m) := fun m ↦ E.stopOk (argFoot c.a m)
+  exact cold_1038_call E.code.main E.code.gPowers E.start E.reads E.link E.cold E.up E.threads E.si8 E.si
+      E.drain
+      (by omega) E.drainS (by omega)
+    E.sr H.ss H.malloc H.tls H.plt H.alloc E.free H.reserve H.sort
+
 /-- **With one thread.** -/
 theorem Cx.Env.oneArm : c.OneArm := fun hn ↦ by
   have hb := E.budget
@@ -170,5 +186,6 @@ theorem Cx.Env.run {Sf Sp : Nat} (I : c.Fills Sf Sp) : Eventually (step1 Host.ex
 end
 
 #guard_axioms Cx.Env.run
+#guard_axioms Cx.Env.first_call
 
 end ProverAsm.Contract.Prove.EntryImage

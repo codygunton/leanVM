@@ -11,7 +11,7 @@ import ProverAsm.Heavy
 `AtEntropyCause` is `AtEntropyFailure` with a failure that the calls' relations (`Seen`) admit; `entropy_cause` proves
 the contract with it, from an entry with the image's bytes of the path's constant. It does not say that the failure is
 that of an actual call of the run: its use is that a library whose relations admit no failure gives no stop.
-`entropy_cause_in` does: there the failed call is one that the run from a given state made (`Seen.inRun`).
+`entropy_cause_in` does: there the failed call is one that a run from a given state makes (`Seen.inRun`).
 -/
 
 namespace ProverAsm.Runtime.Hrk
@@ -96,8 +96,8 @@ theorem entropy_cause (hS : 832 + S0 ≤ S)
   (hashmap_random_keys_spec hS hp hpn hpd hpo hpi hpc hL σ m hm).mono fun _ h ↦
     h.imp id fun h ↦ ⟨stopped_atStop h, k, hp, h.imp id fun h ↦ ⟨h.1, h.2.1, (h.2.2 hpm).2⟩⟩
 
-/-- **The contract inside the run from `s0`**: the function returns; or it is at one of the two stops, and a call that this run made failed so (`Seen.inRun`); or the run from `s0` does not
-reach the end. -/
+/-- **The contract inside the runs from `s0`**: the function returns; or it is at one of the two stops, and a call that a run from `s0` makes failed so (`Seen.inRun`); or no run from `s0`
+reaches the end. -/
 theorem entropy_cause_in {s0 : MachineState} (hS : 832 + S0 ≤ S)
     (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k)
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn)

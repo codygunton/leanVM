@@ -438,6 +438,19 @@ if wants place; then
   expect_gate_reject "image-gen.py --check: one changed target" 'ImageObjectsAll\.lean is stale' \
     python3 -I "$image_gen" --check
   cp "$tmp/ImageObjectsAll.lean" "$objects"
+  # The decoder's modules: `Runtime` is a link to the package's, so the changed copy goes to a directory of its own.
+  decoder="$tmp/decoder/formal/Proofs/lean_prover_asm"
+  mkdir -p "$decoder/scripts"
+  ln -s "$root/formal/Bridge" "$tmp/decoder/formal/Bridge"
+  cp "$pkg/scripts/decoder-gen.py" "$pkg/scripts/decoder-heads.txt" "$decoder/scripts/"
+  expect_gate_reject "decoder-gen.py --check: a missing module" 'Elf\.lean is stale' python3 -I "$decoder/scripts/decoder-gen.py" --check
+  python3 -I "$decoder/scripts/decoder-gen.py" >"$tmp/gate.log" 2>&1 && python3 -I "$decoder/scripts/decoder-gen.py" --check >>"$tmp/gate.log" 2>&1 || {
+    echo "FAIL: decoder-gen.py --check rejected the modules that the script wrote" >&2
+    cat "$tmp/gate.log" >&2
+    exit 1
+  }
+  printf '\n' >>"$decoder/ProverAsm/Runtime/X64/Decoder/Gen/Leaves.lean"
+  expect_gate_reject "decoder-gen.py --check: one more byte" 'Leaves\.lean is stale' python3 -I "$decoder/scripts/decoder-gen.py" --check
   place_gen="$place_pkg/scripts/place-gen.py"
   place="$place_pkg/ProverAsm/Witness/Place"
   if ! { python3 -I "$place_gen" && python3 -I "$place_gen" --check; } >"$tmp/gate.log" 2>&1; then

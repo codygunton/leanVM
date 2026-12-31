@@ -52,6 +52,8 @@ structure JobDone [Kraken.Labels] (rt : Runtime) (c : Call) (V : ExecVocab) (Fd 
   parts : ∀ t < tasks, PartIn Nm m.dmem (slot t) (ph t) (part t)
   same : ∀ q, (d1.dmem.get? q).isSome → ¬ r1.own q → ¬ H1 q → ¬ Wr q → (OnStk c q → c.fr.base.toNat + 48 ≤ q.toNat) → m.dmem.get? q = d1.dmem.get? q
   topo : TopoIs d1.dmem m.dmem
+  /-- `POOL` is as before the job. -/
+  pool : ∀ q, InRange (addrOf poolLabel) 16 q → m.dmem.get? q = d1.dmem.get? q
 
 end
 
@@ -390,7 +392,7 @@ theorem site_done (he : Entry c) (R : RealAt rt c tb off Sh r1 H1 d1.dmem) (A : 
     obtain ⟨i, hi, rfl⟩ := frees_warm ready2 hn.2.1 hT hb
     exact .inr fun j hj ↦ src (rm (g3 i hi _ (inRange_add hj)))
   refine ⟨vocabMem tb (LinesMoved M sc.lines l1 T) t', bs, hs', ⟨fun b hb ↦ ?_, ⟨W, mv⟩, hrt2, vocab_iff.2 ⟨_, t', hv2, fun _ ↦ Iff.rfl⟩, freesV, wrs, next, nextF, fun q hq hf ↦ ?_, fun q hq ↦ ?_, fun b hb ↦ ?_,
-    NB.nodup, fun b hb ↦ ?_, hperm, fun t ht ↦ ?_, fun q h1 h2 h3 h4 h5 ↦ ?_, fun q hq ↦ ?_⟩⟩
+    NB.nodup, fun b hb ↦ ?_, hperm, fun t ht ↦ ?_, fun q h1 h2 h3 h4 h5 ↦ ?_, fun q hq ↦ ?_, fun q hq ↦ ?_⟩⟩
   · obtain ⟨i, hi, h0, rfl⟩ := hb
     have hx : InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 (lineBlock (sc.lines i)).1 :=
       ProverAsm.Runtime.inRange_self (Nat.mul_pos (by decide) h0)
@@ -450,6 +452,9 @@ theorem site_done (he : Entry c) (R : RealAt rt c tb off Sh r1 H1 d1.dmem) (A : 
   · have hx := h1off q (stillH q (.inl (.inl ⟨(topologyLabel, 24), by decide +kernel, hq⟩)))
     refine (mv.stay hx.1 hx.2 fun b hb hin ↦ ?_).2.2.1 (hW q (.inl (.inl ⟨(topologyLabel, 24), by decide +kernel, hq⟩)))
     exact statL (.inl (.inl ⟨(topologyLabel, 24), by decide +kernel, hq⟩)) (ofLine hb hin)
+  · have hx := h1off q (stillH q (.inl (.inl ⟨(poolLabel, 16), by decide +kernel, hq⟩)))
+    refine (mv.stay hx.1 hx.2 fun b hb hin ↦ ?_).2.2.1 (hW q (.inl (.inl ⟨(poolLabel, 16), by decide +kernel, hq⟩)))
+    exact statL (.inl (.inl ⟨(poolLabel, 16), by decide +kernel, hq⟩)) (ofLine hb hin)
 
 end
 

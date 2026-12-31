@@ -344,13 +344,13 @@ theorem walk_run' (he : Pre rt S σ0 m0) (hS : 80 ≤ S) (hM : Mid rt S σ0 m0 �
 end
 
 section
-variable [Host] {s0 : MachineState} {V : Seen} {rt : Runtime} {R : Retries rt} {S S0 : Nat} {σ0 σ σ' : RtState} {m0 m m1 : MachineData}
+variable [Host] {N : MachineState → Prop} {On : MachineState → Prop} {V : Seen} {rt : Runtime} {R : Retries rt} {Cm : CallRel} {U : AskRel} {I : RtState → DataMem → Nat → Prop} {S S0 : Nat} {σ0 σ σ' : RtState} {m0 m m1 : MachineData}
   {e : BitVec 64} {k ki : Nat}
 
 /-- What the function's run reaches. -/
-@[expose] def Goal (s0 : MachineState) (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) :
+@[expose] def Goal (N : MachineState → Prop) (V : Seen) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) :
     Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post V e rt S σ0 m0 st.data) ∨ ¬ Runs Host.exe s0 st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ Post V e rt S σ0 m0 st.data) ∨ N st
 
 /-- **A walk of the loop.** -/
 theorem owalk (he : Pre rt S σ0 m0) (hS : 80 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
@@ -417,7 +417,7 @@ theorem ret_ok (he : Pre rt S σ0 m0) (hM : Mid rt S σ0 m0 σ m) {S1 : SState} 
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 80 8).eval (env m0 m ret none)))
     (h : WordAt st.data.dmem (reg m0 .rdi) 4 0 ∨ WordAt st.data.dmem (reg m0 .rdi) 4 1 ∧ OpenFailed V e ∧
       ∃ v : BitVec 64, v.toNat % 4 = 2 ∧ WordAt st.data.dmem (reg m0 .rdi + BitVec.ofNat 64 8) 8 v.toNat) :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0) st := by
+    Eventually (step1 Host.exe) (Goal N V e rt S σ0 m0) st := by
   have ld : ∀ {o : Nat} {x : BitVec 64}, (o, x) ∈ saves m0 → (Sym.load 0 o 8).eval (env m0 m ret none) = x :=
     fun {o x} h ↦ load_reg (a := fo m0 + BitVec.ofNat 64 o) rfl (hM.saved (o, x) h)
   have pop := popped hm hpops (f := fun r ↦ m0.regs.get64 r) fun q hq ↦ ld (pops_saves q hq)
@@ -468,8 +468,8 @@ theorem open_err (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX6
     (hos : WordAt st.data.dmem (la hrkOsFunctions) 8 (la hrkOsTable).toNat)
     (hbad : x.setWidth 32 ≠ 4#32 → OpenFailed V e)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 89) → Mid rt S σ0 m0 σ st'.data → Quiet σ st.data st'.data →
-      x.setWidth 32 = 4#32 → Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0) st') :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0) st := by
+      x.setWidth 32 = 4#32 → Eventually (step1 Host.exe) (Goal N V e rt S σ0 m0) st') :
+    Eventually (step1 Host.exe) (Goal N V e rt S σ0 m0) st := by
   have hS' : 80 ≤ S := Nat.le_trans (Nat.le_add_right 80 S0) hS
   refine owalk he hS' hp hM.run none (fun _ h ↦ nomatch h) w102 106 [(0, 0, 8), (2, 0, 8)] rfl rfl hpc
     (body_ok hM.regs) (fun w hw ↦ ?_) fun lf hlf st1 h hk hs ↦ ?_
@@ -544,8 +544,8 @@ theorem open_back (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX
     (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hE : ErrnoLocationSpec rt S0 e) {st2 : MachineState}
     (hpc2 : st2.pc = Host.addrOf (k + 95)) (hM2 : Mid rt S σ0 m0 σ' st2.data) (hdid : V.open64 m1 st2.data)
     (H : (reg st2.data .rax).setWidth 32 = -1#32 → Interrupted st2.data.dmem e → ∀ st6 : MachineState, st6.pc = Host.addrOf (k + 89) → Mid rt S σ0 m0 σ' st6.data →
-      Quiet σ' st2.data st6.data → Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0) st6) :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 m0) st2 := by
+      Quiet σ' st2.data st6.data → Eventually (step1 Host.exe) (Goal N V e rt S σ0 m0) st6) :
+    Eventually (step1 Host.exe) (Goal N V e rt S σ0 m0) st2 := by
   have hS' : 80 ≤ S := Nat.le_trans (Nat.le_add_right 80 S0) hS
   -- Its result.
   refine owalk he hS' hp hM2.run none (fun _ h ↦ nomatch h) w95 98 [(0, 0, 8), (1, 0, 16)] rfl rfl
@@ -591,7 +591,7 @@ theorem open_back (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX
   have key : ∀ st5 : MachineState, st5.pc = Host.addrOf (k + 102) → Mid rt S σ0 m0 σ' st5.data →
       Quiet σ' st4.data st5.data → WordAt st5.data.dmem (la hrkOsFunctions) 8 (la hrkOsTable).toNat →
       reg st5.data .r13 = ((((env m0 st4.data (Host.addrOf (k + 0)).toBitVec (some e)).load 7 0 4).setWidth
-        32).signExtend 64).setWidth 64 → Eventually (step1 Host.exe) (Goal s0 (V) e rt S σ0 m0) st5 :=
+        32).signExtend 64).setWidth 64 → Eventually (step1 Host.exe) (Goal N V e rt S σ0 m0) st5 :=
     fun st5 hpc5 hM5 hq5 hos h13 ↦ by
       refine open_err he hS hp hi hpc5 hM5 h13 hos (fun hne ↦ ⟨_, _, hdid, hax, fun hin ↦ hne ?_⟩)
         fun st6 hpc6 hM6 hq6 h4 ↦ ?_
@@ -652,14 +652,16 @@ theorem open_back (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX
 
 /-- **The loop**, `n` bounding the interrupted calls. -/
 theorem open_loop (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
-    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {W : Seen} (hW : HrkLibc R S0 e W) :
-    ∀ (n : Nat) (σ : RtState) (st : MachineState), R.Left σ st.data.dmem n → st.pc = Host.addrOf (k + 89) →
-      Mid rt S σ0 m0 σ st.data → Eventually (step1 Host.exe) (Goal s0 (W.inRun s0) e rt S σ0 m0) st := by
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {W : Seen} {A : Label → Int64 → Prop} (hA : A "open64" (Host.addrOf (k + 95)))
+    (hW : HrkCallsWith rt Cm U S0 e W) {Z : BitVec 64 → Prop} {E D : Nat → Seen → MachineState → Prop} (hX : Keeps rt Cm U I W A e Z E D) (hx : Z (rspOf m0 - 80#64)) :
+    ∀ (q : Nat) (F : Seen) (_ : ∀ q F', Seen.Le F F' → ∀ r, r.pc = retOf m0 ∧ rspOf r.data = rspOf m0 + 8#64 ∧ Post F' e rt S σ0 m0 r.data → Eventually (step1 Host.exe) (E q F') r)
+      (σ : RtState) (st : MachineState), I σ st.data.dmem q → st.pc = Host.addrOf (k + 89) →
+      Mid rt S σ0 m0 σ st.data → Eventually (step1 Host.exe) (E q F) st := by
   have hS' : 80 ≤ S := Nat.le_trans (Nat.le_add_right 80 S0) hS
-  intro n
-  induction n using Nat.strongRecOn with
-  | ind n ihn =>
-  intro σ st hn hpc hM
+  intro q
+  induction q using Nat.strongRecOn with
+  | ind q ihn =>
+  intro F K σ st hn hpc hM
   -- The call of `open64`.
   refine owalk he hS' hp hM.run none (fun _ h ↦ nomatch h) w89 95 [(0, 0, 8), (2, 0, 8)] rfl rfl hpc
     (body_ok hM.regs) (frame_ok hM) fun lf hlf st1 h hk hs ↦ ?_
@@ -673,25 +675,29 @@ theorem open_loop (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX
   have hdi : reg st1.data .rdi = reg m0 .rsi := by
     exact (h.1.regs .rdi (.load 0 16 8) rfl).trans (load_reg (a := fo m0 + BitVec.ofNat 64 16) rfl (hM.saved (16, reg m0 .rsi) (by simp [saves])))
   have hrun1 := hM.run.trans (hr1.mono fun p hp ↦ hp.elim (Lo.wo he.base) .inr)
-  refine call_bind h.2.2.1 (Spec.apply (hW.open64 σ) h.2.2.1 ⟨⟨hb1.rt, hb1.df, hb1.img.1⟩,
+  refine hX.call h.2.2.1 (by rw [h.2.2.2]; exact hA) (by rw [hrsp1]; exact hx) (CallSpec.apply (hW.open64 σ) h.2.2.1 ⟨⟨hb1.rt, hb1.df, hb1.img.1⟩,
     by rw [hdi]; exact (path_ok he hS hrun1 hrsp1).1, by rw [hdi]; exact (path_ok he hS hrun1 hrsp1).2,
-    h.1.regs .rsi _ rfl, h.1.regs .rdx _ rfl⟩) (fun _ ↦ .inr)
-    fun st2 hpc2 ⟨hrsp2, ⟨⟨σ', hpost, hgift, hlive, hhole, hag⟩, hdf2⟩, hdid⟩ hmade ↦ ?_
-  have hdid := And.intro hdid hmade
+    h.1.regs .rsi _ rfl, h.1.regs .rdx _ rfl⟩)
+    fun st2 hpc2 ⟨hrsp2, ⟨⟨σ', hpost, hgift, hlive, hhole, hag⟩, hdf2⟩, hdid⟩ Y hE hD ↦ ?_
+  have hdid : (F.sup (W.one "open64" st1.data st2.data)).open64 st1.data st2.data := .inr ⟨hdid, rfl, rfl, rfl⟩
+  have hle : Seen.Le F (F.sup (W.one "open64" st1.data st2.data)) := .left
+  generalize F.sup (W.one "open64" st1.data st2.data) = F' at hdid hle ⊢
   have hr2 : Run rt σ σ' (fun p ↦ Lo S m0 p ∨ InRange (la hrkOsFunctions) 8 p) st1.data st2.data :=
     Run.of_post hpost hgift hlive hhole (fun p hp ↦ .inl (hp.elim (call_scr he hS hrsp1) False.elim))
       (hb1.os_post hpost fun _ h ↦ h.elim)
   have hM2 : Mid rt S σ0 m0 σ' st2.data :=
     hM.next he hS' (hr1.trans hr2) (fun _ hp ↦ hp) (hg1.back hpost.1.1 hrsp2 hdf2 rfl)
-  refine open_back he hS hp hi hW.errno (hpc2.trans h.2.2.2) hM2 hdid fun hax hin st6 hpc6 hM6 hq ↦ ?_
-  obtain ⟨n', hn', hl'⟩ := hag ⟨hax, hin⟩ n (hq1.left hn)
-  exact ihn n' hn' σ' st6 (hq.left hl') hpc6 hM6
+  refine Eventually.bind (p := Goal (fun st6 ↦ st6.pc = Host.addrOf (k + 89) ∧ Mid rt S σ0 m0 σ' st6.data ∧ ((reg st2.data .rax).setWidth 32 = -1#32 ∧ Interrupted st2.data.dmem e) ∧ Quiet σ' st2.data st6.data) F' e rt S σ0 m0)
+    (open_back he hS hp hi hW.errno (hpc2.trans h.2.2.2) hM2 hdid fun hax hin st6 hpc6 hM6 hq ↦ .done _ (.inr ⟨hpc6, hM6, ⟨hax, hin⟩, hq⟩)) fun st6 h6 ↦ h6.elim (fun h ↦ (K q F' hle st6 h).mono (hE F')) fun ⟨hpc6, hM6, ha, hq⟩ ↦ ?_
+  exact (hX.down (hag ha) (hX.frame hn hq1) fun n' hlt hI ↦ (ihn n' hlt F K σ' st6 (hX.frame hI hq) hpc6 hM6).mono (hX.up hle)).mono (hD (.inr (.inr ⟨rfl, ha⟩)) F')
 
 /-- **`File::open_c`** for `getrandom::DEVICE`. -/
 theorem open_ok (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
-    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : LibcIn s0 R S0 e V) {st : MachineState}
-    (hpc : st.pc = Host.addrOf (k + 0)) (he : Pre rt S σ0 st.data) :
-    Eventually (step1 Host.exe) (Goal s0 V e rt S σ0 st.data) st := by
+    (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {W : Seen} {A : Label → Int64 → Prop} (hA : A "open64" (Host.addrOf (k + 95)))
+    (hW : HrkCallsWith rt Cm U S0 e W) {Z : BitVec 64 → Prop} {E D : Nat → Seen → MachineState → Prop} (hX : Keeps rt Cm U I W A e Z E D) {F : Seen} {st : MachineState}
+    (hpc : st.pc = Host.addrOf (k + 0)) (he : Pre rt S σ0 st.data) (hx : Z (rspOf st.data - 80#64))
+    {q : Nat} (K : ∀ q F', Seen.Le F F' → ∀ r, r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Post F' e rt S σ0 st.data r.data → Eventually (step1 Host.exe) (E q F') r) :
+    Eventually (step1 Host.exe) (E q F) st := by
   have hS' : 80 ≤ S := Nat.le_trans (Nat.le_add_right 80 S0) hS
   obtain ⟨h1, h2, h3⟩ := frame_nat he.base hS'
   have hz : ∀ a : BitVec 64, a = a + 0#64 := fun a ↦ (BitVec.add_zero a).symm
@@ -734,11 +740,10 @@ theorem open_ok (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
     rw [toNat_add_of_lt (by omega)] at h5
     simp only at h5
     omega
-  obtain ⟨W, hW, rfl⟩ := hL
-  obtain ⟨n, hn⟩ := R.total σ0 st1.data.dmem hrun1.inv
-  refine open_loop he hS hp hi hW n σ0 st1 hn h.2.2 ⟨hrun1, ⟨h.1.regs .rsp _ rfl, h.1.regs .rbp _ rfl,
+  obtain ⟨n, hn, hst⟩ := hX.start hrun1.inv q
+  refine Eventually.mono (open_loop he hS hp hi hA hW hX hx n F K σ0 st1 hn h.2.2 ⟨hrun1, ⟨h.1.regs .rsp _ rfl, h.1.regs .rbp _ rfl,
     h.1.regs .rbx _ rfl, h.1.regs .r12 _ rfl, h.1.regs .r14 _ rfl, h.1.regs .r15 _ rfl, h.1.df.trans he.base.df⟩,
-    fun q hq ↦ ?_⟩
+    fun q hq ↦ ?_⟩) (hst F)
   simp only [saves, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact sv 16 (.reg .rsi) _ (by decide) (by decide +kernel) rfl

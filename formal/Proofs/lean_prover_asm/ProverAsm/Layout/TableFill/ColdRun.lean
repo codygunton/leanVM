@@ -27,8 +27,8 @@ open ProverAsm.Statement.Build.X64 ProverAsm.Contract.Layout ProverX64V3Clmul.Ru
     ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Layout.FnSite (SiteC FnC FrW inRange_split)
 open ProverAsm.Model.Witness.Tables (runRows)
-open ProverX64V3Clmul.DispKit (initOk jmpOk onceS callS)
-open ProverAsm.Runtime.X64.DispSite (PoolUpAt keptRegs cold_site ColdEnd)
+open ProverX64V3Clmul.DispKit (initOk jmpOk onceS callS NamedCall)
+open ProverAsm.Runtime.X64.DispSite (PoolUpAt keptRegs cold_site_call ColdEnd SetupNamed SetupRun)
 
 @[expose] public section
 
@@ -83,6 +83,11 @@ def ColdPost [Kraken.Labels] (c : Call) (n Si : Nat)
   ((n < 2 ∨ c.a.height ≤ runRows) ∧ FillPost c m') ∨
     ∃ σ1 σ' p wp m me, PoolMade c n Si Pl σ1 σ' p wp m me ∧ FillPost (c.warm n σ' p wp (c.offTask me)) m'
 
+/-- **`ColdPost` with the setup's call named**: no call of the setup is named in the fill, or the pool is the one of the call `t`, its return `b` and its data `r`. -/
+def ColdPostBy [Kraken.Labels] (c : Call) (n Si : Nat) (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) (o : Option (MachineState × MachineState × SetupRun)) (m' : MachineData) : Prop :=
+  (o = none ∧ (n < 2 ∨ c.a.height ≤ runRows) ∧ FillPost c m') ∨
+    ∃ t b r me, o = some (t, b, r) ∧ me.dmem = b.data.dmem ∧ PoolMade c n Si Pl r.σ r.σ' r.p r.wp t.data me ∧ FillPost (c.warm n r.σ' r.p r.wp (c.offTask me)) m'
+
 /-- The part of the setup's placement that a fill uses: what a dispatch and the pool's threads use is in no scratch. -/
 def PlaceOk [Kraken.Labels] (tb : BitVec 64) (off : Nat)
     (Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop) : Prop :=
@@ -92,6 +97,9 @@ def PlaceOk [Kraken.Labels] (tb : BitVec 64) (off : Nat)
 end
 
 public section
+
+theorem ColdPostBy.post [Kraken.Labels] {c : Call} {n Si : Nat} {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} {o : Option (MachineState × MachineState × SetupRun)} {m' : MachineData}
+    (h : ColdPostBy c n Si Pl o m') : ColdPost c n Si Pl m' := h.imp (·.2) fun ⟨_, _, _, _, _, _, h⟩ ↦ ⟨_, _, _, _, _, _, h⟩
 
 theorem insert_get {d : DataMem} {a : BitVec 64} {v : UInt8} : (d.insert a v).get? a = some v ∧
     ∀ q, q ≠ a → (d.insert a v).get? q = d.get? q := by
@@ -140,14 +148,12 @@ variable [Host] {C : FnC} {c : Call} (he : Entry c) {n : Nat} (K : ColdFill c n)
   (hPl : PlaceOk c.tb c.sc.off Pl) (hSi : C.fsz + Si ≤ c.S) (h8 : 8 ≤ Si)
 include he K hN hC hp hW hup hPl hSi h8
 
-/-- **From the test of `POOL`, not set up, to the directive after it**, with the pool that the setup made; or to a stop
-of the setup. -/
-theorem cold_test {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
+/-- **From the test of `POOL`, not set up, to the directive after it, with the setup's call and return named**, and the pool that this call made. -/
+theorem cold_test_call {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
     {st : MachineState}
     (A : AtTest C c F y σc st) (hpc : st.pc = Host.addrOf (k + C.start)) (hn : 2 ≤ n) :
-    Eventually (step1 Host.exe) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧ ∃ σ' p wp m me, PoolMade c n Si Pl
-        σc σ' p wp m me ∧
-      AtTest (C.from s') (c.warm n σ' p wp (c.offTask me)) F y σ' e)) st := by
+    SetupNamed c.rt Si c.tb c.sc.off n Pl Gs (fun o e ↦ ∃ (t b : MachineState) (σ' : RtState) (p wp : BitVec 64), o = some (t, b, ⟨σc, c.sc.lines 0, σ', p, wp⟩) ∧ e.pc = Host.addrOf (k + s') ∧
+      ∃ me : MachineData, me.dmem = b.data.dmem ∧ PoolMade c n Si Pl σc σ' p wp t.data me ∧ AtTest (C.from s') (c.warm n σ' p wp (c.offTask me)) F y σ' e) st := by
   have h56 := hC.size
   have N := A.now
   have H := frameAt he hN (by omega)
@@ -199,10 +205,11 @@ theorem cold_test {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz +
   swap
   · cases hw2
   rename_i lv' hrun2
-  refine (cold_site hp hrun1 hw1 hrun2 hw2 hup hn K.lt K.link hpc A.rsp A.df hcold htop
+  refine (cold_site_call hp hrun1 hw1 hrun2 hw2 hup hn K.lt K.link hpc A.rsp A.df hcold htop
     (fun i hi ↦ (N.stack he (frm (inRange_ofLt hi))).1) hnw (fun q hq ↦ (N.stack he (frm hq)).2.1)
     (ProverX64V3Clmul.Trace.apart_of_not_inRange (by omega) (by decide) fun i hi h ↦ hstat.2 i hi (frm h)) (by omega) h8
-    (fun m hm hd hk ↦ ?_) (fun b hb ↦ ?_) fun q hq hb ↦ ?_).mono fun e he0 ↦ ?_
+    (fun m hm hd hk ↦ ?_) (fun b hb ↦ ?_) fun q hq hb ↦ ?_).map (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ h ↦ h)
+    fun s b r hback ↦ ⟨r, hback, fun e ⟨_, _, σ', p, wp, ho, hpc2, hmem, E⟩ ↦ ?_⟩
   · -- the stack of the setup's call
     refine ⟨⟨by rw [hm, e8]; omega, by rw [hm, e8]; omega, fun i hi ↦ ?_⟩, fun q hq ↦ ?_, fun l hl i hi hq ↦ ?_, hd, ?_⟩
     · exact hk _ (N.stack he (callSub hm _ (inRange_ofLt hi))).1
@@ -217,9 +224,9 @@ theorem cold_test {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz +
     exact (N.live b).2 (gPowBlocks_live he.gTables.2 b hb)
   · rw [hgb] at hb
     exact (he.src q (.inr (.inr (.inr (.inl hb))))).1.off.2.2 0 (by omega) (.inr hq)
-  rcases he0 with hs | ⟨hpc2, m, σ', p, wp, E⟩
-  · exact .inl hs
-  refine .inr ⟨hpc2, σ', p, wp, m, e.data, ?_⟩
+  cases ho
+  refine ⟨s, b, σ', p, wp, rfl, hpc2, e.data, hmem, ?_⟩
+  generalize s.data = m at E ⊢
   obtain ⟨iq, iq'⟩ := insert_get (d := e.data.dmem) (a := c.it) (v := 0)
   obtain ⟨im, im'⟩ := insert_get (d := m.dmem) (a := c.it) (v := 0)
   have hitw : ∀ q, InRange c.it 1 q → InRegions c.ws q := fun q h ↦
@@ -311,29 +318,38 @@ theorem cold_test {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz +
       have h := A.saved.agree h56 (fun q hq ↦ (N.stack he (H.frame_stk hq)).1) fun i _ h2 ↦ sfr _ (inRange_ofLt h2)
       exact ⟨h.regs, h.ret.trans hret.symm⟩ }
 
-/-- **The whole run in a process with no pool**, from `__tls_get_addr`'s return. -/
-theorem cold_run {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
+/-- **From the test of `POOL`, not set up, to the directive after it**, with the pool that the setup made; or to a stop
+of the setup. -/
+theorem cold_test {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
+    {st : MachineState}
+    (A : AtTest C c F y σc st) (hpc : st.pc = Host.addrOf (k + C.start)) (hn : 2 ≤ n) :
+    Eventually (step1 Host.exe) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧ ∃ σ' p wp m me, PoolMade c n Si Pl
+        σc σ' p wp m me ∧
+      AtTest (C.from s') (c.warm n σ' p wp (c.offTask me)) F y σ' e)) st :=
+  (cold_test_call he K hN hC hp hW hup hPl hSi h8 hF A hpc hn).eventually (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl)
+    fun _ _ _ _ _ ⟨_, _, σ', p, wp, _, h1, me, _, h2⟩ ↦ .inr ⟨h1, σ', p, wp, _, me, h2⟩
+
+/-- **The whole run in a process with no pool, with the setup's call and return named**, from `__tls_get_addr`'s return. -/
+theorem cold_run_call {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
     {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp) (hbud : c.rt.budget ≤ Sd +
     drainFrame)
     (hmem : MemSpecs c.rt.budget) (hD : FillClaimAt c.rt Sd c.kind Stp) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
     {st : MachineState}
     (A : AtHead C k c F y σc st) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPost c n Si Pl
-        st.data) ∨
-      Stp st ∨ Gs st) st := by
-  refine (fn_head he hN hC hp hF A).bind fun s1 ⟨T1, hpc⟩ ↦ ?_
+    SetupNamed c.rt Si c.tb c.sc.off n Pl Gs (fun o st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPostBy c n Si Pl o st.data) ∨ Stp st) st := by
+  refine NamedCall.pre (fn_head he hN hC hp hF A) fun s1 ⟨T1, hpc⟩ ↦ ?_
   have hth : threadsOf c.cold c.T = n := by rw [K.cold]; rfl
   rw [hth, Nat.mod_eq_of_lt K.lt] at hpc
   rcases hpc with ⟨hpc, hn⟩ | ⟨hpc, hfew⟩
   swap
-  · refine (lone_run he hN hC hp hF hst hmem hD T1 hpc).bind fun s2 h2 ↦ ?_
+  · refine .none ((lone_run he hN hC hp hF hst hmem hD T1 hpc).bind fun s2 h2 ↦ ?_)
     rcases h2 with h2 | h2
-    · exact .done _ (.inr (.inl h2))
+    · exact .done _ (.inr h2)
     · subst hF
-      exact (fin_run he hN hC hp h2).mono fun _ h ↦ .inl ⟨h.1, h.2.1, .inl ⟨hfew, h.2.2⟩⟩
-  refine (cold_test he K hN hC hp hW hup hPl hSi h8 hF T1 hpc hn).bind fun s2 h2 ↦ ?_
-  rcases h2 with h2 | ⟨hpc2, σ', p, wp, m, me, hM, T2⟩
-  · exact .done _ (.inr (.inr h2))
+      exact (fin_run he hN hC hp h2).mono fun _ h ↦ .inl ⟨h.1, h.2.1, .inl ⟨rfl, hfew, h.2.2⟩⟩
+  refine (cold_test_call he K hN hC hp hW hup hPl hSi h8 hF T1 hpc hn).bind (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h)
+    fun oc s2 ⟨t, b, σ', p, wp, ho, hpc2, me, hme, hM, T2⟩ ↦ ?_
+  cases ho
   have he' := hM.entry
   have hN' : Fits C (c.warm n σ' p wp (c.offTask me)) Sd := ⟨hN.align, hN.room, hN.vt, hN.tramp, hN.slots⟩
   have hN2 : Fits (C.from s') (c.warm n σ' p wp (c.offTask me)) Sd := ⟨hN.align, hN.room, hN.vt, hN.tramp, hN.slots⟩
@@ -343,16 +359,32 @@ theorem cold_run {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 
     h0.env, h0.waits, h0.lslot⟩
   refine (pool_run he' hN2 hp hF hC.size hs hC.rbp rfl hst hso hbud (hD.dispatch hdr) T2 hpc2 hn).bind fun s3 h3 ↦ ?_
   rcases h3 with h3 | h3
-  · exact .done _ (.inr (.inl h3))
+  · exact .done _ (.inr h3)
   subst hF
   have h4 : AtFin C k (c.warm n σ' p wp (c.offTask me)) (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) s3 :=
     ⟨h3.pc, h3.rsp, h3.rbp, h3.df, h3.now, h3.filled, ⟨h3.saved.regs, h3.saved.ret⟩, h3.cols⟩
-  exact (fin_run he' hN' hC hp h4).mono fun _ h ↦ .inl ⟨h.1.trans hM.ret, h.2.1, .inr ⟨_, _, _, _, _, _, hM, h.2.2⟩⟩
+  exact (fin_run he' hN' hC hp h4).mono fun _ h ↦ .inl ⟨h.1.trans hM.ret, h.2.1, .inr ⟨t, b, _, me, rfl, hme, hM, h.2.2⟩⟩
+
+/-- **The whole run in a process with no pool**, from `__tls_get_addr`'s return. -/
+theorem cold_run {F : BitVec 64} (hF : F = rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) {y : FillEnv} {σc : RtState}
+    {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp) (hbud : c.rt.budget ≤ Sd +
+    drainFrame)
+    (hmem : MemSpecs c.rt.budget) (hD : FillClaimAt c.rt Sd c.kind Stp) (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off)
+    {st : MachineState}
+    (A : AtHead C k c F y σc st) :
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ ColdPost c n Si Pl
+        st.data) ∨
+      Stp st ∨ Gs st) st :=
+  (cold_run_call he K hN hC hp hW hup hPl hSi h8 hF hst hso hbud hmem hD hdr A).eventually (fun _ h ↦ h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩) .inl) (fun _ h ↦ .inr (.inr h))
+    fun _ _ _ _ _ h ↦ h.imp (fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3.post⟩) .inl
 
 end
 
+#guard_axioms cold_test_call
+#guard_axioms cold_run_call
 #guard_axioms cold_test
 #guard_axioms cold_run
+#guard_axioms ColdPostBy.post
 
 end
 
