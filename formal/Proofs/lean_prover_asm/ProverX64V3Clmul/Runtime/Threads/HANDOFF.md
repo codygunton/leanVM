@@ -125,6 +125,8 @@ P.02's certificate is to prove it from the checked layout (`LibAddrs`). Every th
   - `repl_hyp`: the whole `Hyp`.
   - `repl_drain_ends`: `drain_ends` at the site.
 - **Left to the pool line:** the premises `hkeep` (others keep `relyR`) and `hkeepC` (others keep `relyC v w` after this thread's `XaddAt`). They follow from `PoolInv` with `XaddAt.apart`.
-- **Next on this line:**
-  - `drain_safe`, a prefix form for `ThreadPool2` on `Pool/Prefix.lean`'s `prefix_step`/`prefix_run`;
-  - then `StepAt`'s writes to avoid `F` (agree the `Quiet` change with the pool line first).
+- **`drain_safe`** (`Drain/Run.lean`): the prefix form of `drain_ends`, with the rely only on `[n, M)` (`Lift.KeepOn`) and no fairness. Its conclusion is `SafeAt`: still running with `Quiet` up to `M`, or ended at some `n' ≤ M`.
+- **Writes avoid `F`:** `StepAt` now asks that no write is a byte of `F` (the write spans of an instruction, `Call.wr` of a library call).
+  - `can_step_buf`: a step adds no entry that names a byte of `F`.
+  - `Drain/Counter.lean`'s `ctr_wr`: the counter's accesses write only its word.
+  - The scratch stack of a library call lies inside the caller's `Wr` (`memIn`), which is the thread's own stack at the site (`Own`).
