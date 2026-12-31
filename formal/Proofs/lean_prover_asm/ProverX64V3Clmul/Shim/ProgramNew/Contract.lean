@@ -9,6 +9,7 @@ public import ProverAsm.Model.Shim.StackLen
 public import Bridge.ProverAsm.Statement.Build.X64
 public import Bridge.ProverAsm.Statement.Keccak.Contracts
 public import Bridge.ProverAsm.Statement.Bus.Layout
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `isa::Program::new`'s contract, and its callees'
@@ -291,7 +292,7 @@ functions); the round constants. -/
 def KeccakHashPre (rt : Runtime) (S : Nat) (σ : RtState) (bs : List UInt8) (m : MachineData) :
     Prop :=
   let out := reg m .rdi; let src := reg m .rsi
-  RtPre rt S σ m ∧ m.df = false ∧ (reg m .rdx).toNat = bs.length ∧ BytesAt m.dmem src bs ∧
+  RtPre rt S σ m ∧ CallRule m ∧ (reg m .rdx).toNat = bs.length ∧ BytesAt m.dmem src bs ∧
     CallerObjs σ m S [(out, 32), (src, bs.length)] ∧ Apart out 32 src bs.length ∧ GotApart out 32 ∧
     ConstsOk σ m S [(out, 32), (src, bs.length)]
 
@@ -325,7 +326,7 @@ the call's stack, apart from the runtime's GOT slots (`GotApart`). -/
 def DriftsortBcPre (rt : Runtime) (S : Nat) (σ : RtState) (es : List (List UInt8))
     (m : MachineData) : Prop :=
   let v := reg m .rdi
-  RtPre rt S σ m ∧ m.df = false ∧ (reg m .rsi).toNat = es.length ∧ 0 < es.length ∧
+  RtPre rt S σ m ∧ CallRule m ∧ (reg m .rsi).toNat = es.length ∧ 0 < es.length ∧
     es.length ≤ 2 ^ 14 ∧ (∀ e ∈ es, e.length = 32) ∧ BytesAt m.dmem v es.flatten ∧
     CallerObjs σ m S [(v, 32 * es.length)] ∧ GotApart v (32 * es.length) ∧ v.toNat + 32 * es.length < 2 ^ 64
 

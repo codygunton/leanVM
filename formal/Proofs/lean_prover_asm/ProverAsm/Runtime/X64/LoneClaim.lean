@@ -169,6 +169,27 @@ theorem Lone.step (h : Lone D W c m0 [] γ d) (hw : c.worker < D.T) {i : Nat} {s
       rw [← Option.not_isSome, this] at hy
       cases hy
 
+/-- What the claim may write is none of the runtime's memory. -/
+theorem Lone.unown (h : Lone D W c m0 K γ d) (J : LocalJob D True A R W Q n B) (E : LocalJob.EntryOk D)
+    (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) {q : BitVec 64}
+    (hq : jWr D True W c m0 γ q) : ¬ γ.rt.own q := fun ho => by
+  have hs := h.since.own q ho
+  rcases LocalJob.jWr_cases hq with hq | hq | ⟨-, hq⟩ | ⟨b, hb, hq⟩
+  · exact (J.bytes c q hc (.inr hq)).2.2.1 (src_iff.1 hs)
+  · exact E.loc_src (LocalJob.scratch_local hsp hc hq) hs
+  · exact E.cell_src hc.2.2 hq hs
+  · exact (SlotJob.live_plain h.ghost (h.ghost.2.1 _ hc.2.2 b hb) hq).2.1 ho
+
+/-- The claim's footprint is none of the runtime's memory. -/
+theorem Lone.unread (h : Lone D W c m0 K γ d) (J : LocalJob D True A R W Q n B) (E : LocalJob.EntryOk D)
+    (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) {q : BitVec 64}
+    (hq : jRd D True R W c m0 γ q ∨ jWr D True W c m0 γ q) : ¬ γ.rt.own q := by
+  rcases hq with (hq | hq | hq) | hq
+  · exact fun ho => (J.bytes c q hc (.inl hq)).2.2.1 (src_iff.1 (h.since.own q ho))
+  · exact fun ho => E.loc_src (.inr (.inl (.inr ⟨hq.1, c.worker, hc.2.2, hq.2⟩))) (h.since.own q ho)
+  · exact h.unown J E hc hsp hq
+  · exact h.unown J E hc hsp hq
+
 /-- The run from boundary `i`, by the segments left. -/
 theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A R W Q n B)
     (L : LoneLib D.rt (D.tbs c.worker))
@@ -188,10 +209,10 @@ theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A 
       rw [ite_eq_left hi] at h3
       rw [hi] at h1
       exact .done _ (.inr ⟨γ', bs, h1, h2, h3⟩)
-    refine (L.quiet (J.walk c m0 i γ st hc (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
+    refine (L.quiet (run_data (J.walk c m0 i γ st hc (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
       (fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) h.since.tls (fun hn => absurd trivial hn)
-      h.since.hole)).bindR
+      h.since.hole) (.of_inv h.ghost.1.1 fun _ => h.unread J E hc hsp))).bindR
         fun s hs => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩
@@ -208,10 +229,10 @@ theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A 
       rw [ite_eq_right (by omega)] at h3
       subst h3
       exact ih (i + 1) γ' s (by omega) h1 h2
-    refine (L.quiet (J.walk c m0 i γ st hc (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
+    refine (L.quiet (run_data (J.walk c m0 i γ st hc (by omega) hB h.ghost hsp (fun q h1 h2 => ?_)
       (fun q hq => h.tok hc.2.2 hq)
       (fun b hb hn q hq => src_iff.1 (h.since.born b hb hn q hq)) h.since.tls (fun hn => absurd trivial hn)
-      h.since.hole)).bindR
+      h.since.hole) (.of_inv h.ghost.1.1 fun _ => h.unread J E hc hsp))).bindR
         fun s hs => ?_
     · exact ⟨h.since.kept q (fun hx => h2 (src_iff.1 hx)) h1, fun ho => h2 (src_iff.1 (h.since.own q ho)),
         fun hg => h2 (h.gone q hg)⟩

@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Drift.Elem
 public import ProverAsm.Contract.Sort.Unstable
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `driftsort_main<(K, Vec<u16>)>`'s callees, by contract
@@ -74,7 +75,7 @@ direction flag clear. -/
 def DriftPre (rt : Runtime) (S : Nat) (σ : RtState) (eager : Bool) (xs : List Ent)
     (m : MachineData) : Prop :=
   let v := reg m .rdi; let scr := reg m .rdx; let k := (reg m .rcx).toNat
-  RtPre rt S σ m ∧ m.df = false ∧ ElemsAt EntAt 32 m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
+  RtPre rt S σ m ∧ CallRule m ∧ ElemsAt EntAt 32 m.dmem v xs ∧ (reg m .rsi).toNat = xs.length ∧
     0 < xs.length ∧ xs.length ≤ 2 ^ 14 ∧ Mapped m.dmem scr (32 * k) ∧ xs.length - xs.length / 2 ≤ k ∧
     32 ≤ k ∧ (eager → (reg m .r8).toNat % 256 ≠ 0) ∧ Regions σ m S [(v, 32 * xs.length), (scr, 32 * k)] ∧
     v.toNat + 32 * xs.length < 2 ^ 64

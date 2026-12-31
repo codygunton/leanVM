@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Runtime.Common
 public import Bridge.ProverAsm.Statement.Tables
 public import Elf.X64.Sym.Bytes
 public import Elf.X64.Sym.Lemmas
+public import ProverAsm.Runtime.X64.CallRule
 import all Kraken.X64.Semantics
 import all Kraken.X64.OmniSemantics
 
@@ -60,7 +61,7 @@ variable [Kraken.Labels]
 /-- What the pair asks: the runtime's precondition with 8 more bytes of stack for the return address, the direction flag
 clear, the operand's `tls_index` with the offset `0`, off the stack. -/
 def PairPre (rt : Runtime) (S : Nat) (σ : RtState) (ld : _root_.Label) (m : MachineData) : Prop :=
-  RtPre rt (S + 8) σ m ∧ m.df = false ∧ TlsIndexAt m.dmem (Kraken.label! ld).toBitVec ∧
+  RtPre rt (S + 8) σ m ∧ ((rspOf m).toNat % 16 = 0 ∧ m.df = false) ∧ TlsIndexAt m.dmem (Kraken.label! ld).toBitVec ∧
     ∀ i < 16, ¬ scratchRet m (S + 8) ((Kraken.label! ld).toBitVec + BitVec.ofNat 64 i)
 
 /-- The contract's return, from the state `m` at the callee's entry to `m'`: RAX the thread's block `tb`. -/
@@ -350,7 +351,7 @@ theorem pair_call (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr
     (hk : (pairCode ld).IsInfixAt Host.prog k) (hpre : PairPre rt S σ ld m) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2) ∧
       CallPost rt S σ tb (called m (Kraken.label! ld).toBitVec (Host.addrOf (k + 2))) st.data) ⟨m, Host.addrOf k⟩ := by
-  obtain ⟨hrt, hdf, hidx, hoff⟩ := hpre
+  obtain ⟨hrt, ⟨hal, hdf⟩, hidx, hoff⟩ := hpre
   unfold pairCode at hk
   refine (lea_step hk m).bind fun st1 e1 ↦ ?_
   subst e1
@@ -375,7 +376,12 @@ theorem pair_call (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr
     exact hoff (8 + j) (by omega) (slot_scratch hrt h)
   refine (Spec.apply (TlsGetAddrSpec.plt htls hplt σ) rfl
     ⟨rtPre_called hrt A _, by rw [rdi_called]; exact fun i hi ↦ hk2 _ (hidx.1 i hi), by rw [rdi_called]; exact hidx.2.1,
-      hdf⟩).mono fun st ⟨hpc, hrsp, ⟨σ', hpost, hlive, hrax, hhole⟩, hdf'⟩ ↦ ?_
+      .of (by
+        have h : rspOf (called m A (Host.addrOf (k + 2))) = rspOf m - 8#64 := get64_set64_self ..
+        have := (rspOf m).isLt
+        show (rspOf (called m A (Host.addrOf (k + 2)))).toNat % 16 = 8
+        rw [h, BitVec.toNat_sub, BitVec.toNat_ofNat]
+        omega) hdf⟩).mono fun st ⟨hpc, hrsp, ⟨σ', hpost, hlive, hrax, hhole⟩, hdf'⟩ ↦ ?_
   refine ⟨hpc.trans (retOf_called _ _ _), hrsp, hdf', σ', hpost, hlive, ?_, hhole⟩
   rw [hrax, rdi_called, hword]
   exact BitVec.add_zero _

@@ -70,9 +70,7 @@ theorem MemSpecs.of_contracts {rt : Runtime} {tb cell : BitVec 64} {off : Nat} (
 /-- **The contracts of the memory functions for a runtime that has the fixed bytes of `rt`** (`Runtime.Fixes.of_inv`). -/
 theorem MemSpecs.of_inv {rt rt' : Runtime} (hi : ∀ σ d, rt'.Inv σ d → ∃ r d1, rt.Inv r d1 ∧ ∀ q, r.own q → σ.own q ∧ d.get? q = d1.get? q)
     (h : MemSpecs rt S) : MemSpecs rt' S :=
-  ⟨Spec.weaken h.copy (fun _ ⟨a, b, c⟩ ↦ ⟨a, b, c.weaken fun _ _ ↦ .of_inv hi⟩) fun _ _ _ h ↦ h,
-    Spec.weaken h.move (fun _ ⟨a, c⟩ ↦ ⟨a, c.weaken fun _ _ ↦ .of_inv hi⟩) fun _ _ _ h ↦ h,
-    Spec.weaken h.fill (fun _ ⟨a, b, c⟩ ↦ ⟨a, b, c.weaken fun _ _ ↦ .of_inv hi⟩) fun _ _ _ h ↦ h, h.cmp⟩
+  ⟨h.copy.of_inv hi, h.move.of_inv hi, h.fill.of_inv hi, h.cmp⟩
 
 /-- **A call of `bcmp` in a segment of a claim, as the run of its code**: `MemCallIn` has the flag clear at the entry
 and tells the caller that it is clear at the return. Both are in `BcmpSpecDf`. -/

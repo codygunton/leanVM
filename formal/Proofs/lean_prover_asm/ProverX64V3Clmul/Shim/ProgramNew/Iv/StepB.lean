@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Shim.ProgramNew.Iv.Call
 public import Elf.X64.Sym.WalkCmd
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import ProverX64V3Clmul.Shim.ProgramNew.Iv.Cuts
 public meta import Bridge.ProverX64V3Clmul.Code.Isa.ProgramNew
@@ -135,8 +136,13 @@ theorem bk_mc (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hmc : Memc
   have hdest : ∀ i < 128 * r.prog.length,
       Fresh r.σ0 r.m0 (g 73 + BitVec.ofNat 64 9 + BitVec.ofNat 64 i) := fun i hi => by
     rw [ProverAsm.Model.End.Repr.addr_add]; exact hibF (9 + i) (by omega)
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sc ∧ st1.data.df = false := by
-    refine ⟨?_, hstk, hm.df.trans hdf0⟩
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sc ∧ DataRule rt (CopyMem Sc st1.data) st1.data := by
+    refine ⟨?_, hstk, .of_rt (.of_sub hpre.2.2.1 hrsp (by decide) (hm.df.trans hdf0)) (rtPre_call hpre hS hB1.1 hk0 hrsp) fun q hq => ?_⟩
+    rotate_left
+    · rw [hrdi, hrdx] at hq
+      obtain ⟨j, hj, rfl⟩ := addr_of_inRange hq
+      rw [ProverAsm.Model.End.Repr.addr_add]
+      exact hB1.1.2.1.1.1 _ hib (9 + j) (by show 9 + j < 9 + 128 * r.prog.length; omega)
     simp only [MemcpyPre, hrdi, hrsi, hrdx]
     refine ⟨StackOk.zero hstk, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · exact hmapI.shift (o := 9) (n' := 128 * r.prog.length) (by omega)

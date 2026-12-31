@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Runtime.Basic
+public import Bridge.ProverAsm.Statement.Runtime.Libc
 import ProverAsm.Heavy
 
 /-!
@@ -85,6 +86,10 @@ theorem DataRule.weaken {rt' : Runtime} (h : DataRule rt W m) (hf : ∀ p b, rt'
 /-- The rule for a callee that may write fewer bytes. -/
 theorem DataRule.mono (h : DataRule rt W0 m) (hW : ∀ p, W p → W0 p) : DataRule rt W m :=
   ⟨h.1, fun p b hp ↦ ⟨(h.2 p b hp).1, fun hw ↦ (h.2 p b hp).2 (hW p hw)⟩⟩
+
+/-- **The rule at a call of a copy or a fill**, from the runtime's precondition and a destination that the runtime does not own. -/
+theorem DataRule.of_rt [Kraken.Labels] {S : Nat} (hc : CallRule m) (h : RtPre rt S σ m) (hd : ∀ q, InRange (reg m .rdi) (reg m .rdx).toNat q → ¬ σ.own q) :
+    DataRule rt (CopyMem S m) m := .of_inv hc h.2.1 fun p hp ↦ hp.elim (hd p) (h.2.2.2.1 p)
 
 /-- A runtime `rt'` has the fixed bytes of `rt` if each of its states has one of `rt` that owns no more and agrees on what it owns. -/
 theorem Runtime.Fixes.of_inv {rt' : Runtime} (h : ∀ σ d, rt'.Inv σ d → ∃ r d1, rt.Inv r d1 ∧ ∀ q, r.own q → σ.own q ∧ d.get? q = d1.get? q)

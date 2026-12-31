@@ -189,6 +189,24 @@ theorem Log10Spec.of_inv {rt' : Runtime} (hi : ∀ σ d, rt'.Inv σ d → ∃ σ
     let ⟨σ0, h2, h3⟩ := hi σ d hσ
     ⟨h3 p (hp σ0 d h2).1, (hp σ0 d h2).2⟩⟩) fun _ _ _ h => h
 
+section
+variable {rt' : Runtime} (hi : ∀ σ d, rt'.Inv σ d → ∃ r d1, rt.Inv r d1 ∧ ∀ q, r.own q → σ.own q ∧ d.get? q = d1.get? q)
+include hi
+
+/-- `memcpy`'s contract for a runtime that has the fixed bytes of `rt`. -/
+theorem MemcpySpec.of_inv (h : MemcpySpec rt S) : MemcpySpec rt' S :=
+  Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, b, c.weaken fun _ _ => .of_inv hi⟩) fun _ _ _ h => h
+
+/-- `memmove`'s. -/
+theorem MemmoveSpec.of_inv (h : MemmoveSpec rt S) : MemmoveSpec rt' S :=
+  Spec.weaken h (fun _ ⟨a, c⟩ => ⟨a, c.weaken fun _ _ => .of_inv hi⟩) fun _ _ _ h => h
+
+/-- `memset`'s. -/
+theorem MemsetSpec.of_inv (h : MemsetSpec rt S) : MemsetSpec rt' S :=
+  Spec.weaken h (fun _ ⟨a, b, c⟩ => ⟨a, b, c.weaken fun _ _ => .of_inv hi⟩) fun _ _ _ h => h
+
+end
+
 theorem TlsGetAddrSpec.up {tb : BitVec 64} (h : TlsGetAddrSpec rt S tb) (hle : S ≤ S') :
     TlsGetAddrSpec rt S' tb := fun σ =>
   Spec.weaken (h σ) (fun _ ⟨a, r⟩ => ⟨RtPre.down hle a, r⟩)
