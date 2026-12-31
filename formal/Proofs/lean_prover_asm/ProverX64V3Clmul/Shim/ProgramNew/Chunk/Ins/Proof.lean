@@ -33,14 +33,14 @@ variable [Host] {rt : Runtime} {S : Nat}
 
 /-- **A key's placement**, given the climb's level. -/
 theorem place_step (hc : ClimbStep rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hmal : MallocSpec rt Sc) (hmm : MemmoveSpec Sc) (hcp : MemcpySpec Sc) : PlaceStep rt S :=
+    (hmal : MallocSpec rt Sc) (hmm : MemmoveSpec rt Sc) (hcp : MemcpySpec rt Sc) : PlaceStep rt S :=
   place_step_of (place_empty hS hSc hmal)
     (place_descend_of (kStep hS) (dStep hS hSc hmal hmm) (leafMove hS hSc hmm)
       (split_leaf hcp hmm hSc hS) hc (Climb.new_root hS hSc hmal))
 
 /-- **W4: the blocks loop's step**, given the climb's level. -/
 theorem chunk_step (hc : ClimbStep rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
-    (hmal : MallocSpec rt Sc) (hmm : MemmoveSpec Sc) (hcp : MemcpySpec Sc)
+    (hmal : MallocSpec rt Sc) (hmm : MemmoveSpec rt Sc) (hcp : MemcpySpec rt Sc)
     (hgrow : GrowOneSmallFail pnGrowOneSym 2 2 rt Sc) : ChunkStep rt S :=
   chunk_step_of_place (place_step hc hS hSc hmal hmm hcp) hS hSc hgrow
 

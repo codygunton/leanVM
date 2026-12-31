@@ -52,7 +52,7 @@ theorem fits {x : Bool} {c : Call} (hk : c.kind = .arith x) {Sd : Nat} (hSd : 81
 /-- **From the entry to `__tls_get_addr`'s return**, `is_xor` `false`, a pool set up or not. -/
 theorem atHeadF {c : Call} (he : Entry c) (hk : c.kind = .arith false) (hS : (O false).fsz ≤ c.S) (hp : Placed code k)
     {Sr : Nat}
-    (hSr : Sr + 8176 ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb) (hplt : PltJmp "__tls_get_addr")
+    (hSr : Sr + 8176 ≤ c.S) (hmc : MemcpySpec c.rt Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb) (hplt : PltJmp "__tls_get_addr")
     :
     Eventually (step1 Host.exe)
       (fun st => ∃ y σc, AtHead fn k c (rspOf c.m0 - BitVec.ofNat 64 fn.fsz + 8#64) y σc st) ⟨c.m0, Host.addrOf k⟩ := by
@@ -68,8 +68,8 @@ theorem atHeadF {c : Call} (he : Entry c) (hk : c.kind = .arith false) (hS : (O 
 theorem runF {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
     (he : Entry c) (hk : c.kind = .arith false) (hw : c.cold = none) (hS : (O false).fsz ≤ c.S) (hp : Placed code k)
     {Sr Sd : Nat}
-    (hSr : Sr + 8176 ≤ c.S) (hSd : 8176 + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
-    (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
+    (hSr : Sr + 8176 ≤ c.S) (hSd : 8176 + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec c.rt Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
+    (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimAt c.rt Sd (.arith false) Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
@@ -81,7 +81,7 @@ theorem runF {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace 
 /-- **From the entry to `__tls_get_addr`'s return**, `is_xor` `true`, a pool set up or not. -/
 theorem atHeadT {c : Call} (he : Entry c) (hk : c.kind = .arith true) (hS : (O true).fsz ≤ c.S) (hp : Placed code k)
     {Sr : Nat}
-    (hSr : Sr + 8176 ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb) (hplt : PltJmp "__tls_get_addr")
+    (hSr : Sr + 8176 ≤ c.S) (hmc : MemcpySpec c.rt Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb) (hplt : PltJmp "__tls_get_addr")
     :
     Eventually (step1 Host.exe)
       (fun st => ∃ y σc, AtHead fn k c (rspOf c.m0 - BitVec.ofNat 64 fn.fsz + 8#64) y σc st) ⟨c.m0, Host.addrOf k⟩ := by
@@ -97,8 +97,8 @@ theorem atHeadT {c : Call} (he : Entry c) (hk : c.kind = .arith true) (hS : (O t
 theorem runT {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
     (he : Entry c) (hk : c.kind = .arith true) (hw : c.cold = none) (hS : (O true).fsz ≤ c.S) (hp : Placed code k)
     {Sr Sd : Nat}
-    (hSr : Sr + 8176 ≤ c.S) (hSd : 8176 + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
-    (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
+    (hSr : Sr + 8176 ≤ c.S) (hSd : 8176 + Sd + drainFrame ≤ c.S) (hmc : MemcpySpec c.rt Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
+    (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimAt c.rt Sd (.arith true) Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
@@ -110,8 +110,8 @@ theorem runT {c : Call} {Stp : MachineState → Prop} (hst : FillStop c.a.trace 
 /-- **`Arith::fill`'s contract** (`FillClauseS` for `XOR` and `MUL`): `Sr` bytes of stack for the C library's functions,
 `Sd` for a claim. -/
 theorem arith_spec_at {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k) (hSr : Sr + 8176 ≤ S)
-    (hSd : 8176 + Sd + drainFrame ≤ S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) {x : Bool} {Stp : MachineState → Prop}
+    (hSd : 8176 + Sd + drainFrame ≤ S) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) {x : Bool} {Stp : MachineState → Prop}
     (hD : FillClaimAt rt Sd (.arith x) Stp)
     (hdr : DrainSpecMachine rt Sd cell off) : FillClauseAt rt S cell tb off arithVtable.fill (.arith x) Stp := by
   intro σ T pool wp sc a hoff hst hso m he
@@ -126,8 +126,8 @@ theorem arith_spec_at {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off 
 
 /-- **`Arith::fill`'s contract** (`FillClauseS` for `XOR` and `MUL`), from the contract at one stop. -/
 theorem arith_spec {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k) (hSr : Sr + 8176 ≤ S)
-    (hSd : 8176 + Sd + drainFrame ≤ S) (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
-    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt.budget) {x : Bool} (hD : FillClaimS rt Sd (.arith x))
+    (hSd : 8176 + Sd + drainFrame ≤ S) (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr")
+    (hbud : rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs rt rt.budget) {x : Bool} (hD : FillClaimS rt Sd (.arith x))
     (hdr : DrainSpecMachine rt Sd cell off) : FillClauseS rt S cell tb off arithVtable.fill (.arith x) := by
   intro σ T pool wp sc a Stp hoff hst m he
   obtain ⟨Stp', hso, hst', hle⟩ := hst.dispatch
@@ -138,7 +138,7 @@ theorem arith_spec {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : N
 theorem arith_fill {kt kc : Nat} {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k)
     (hpT : Placed ProverX64V3Clmul.Witness.Closure0Closure24.code kt) (hpC : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kc)
     (hSr : Sr + 8176 ≤ S) (hSd : 8176 + Sd + drainFrame ≤ S) (hSm : FillTramp.Arith.O.fsz + 56 + rt.budget + 16 ≤ Sd)
-    (hmc : MemcpySpec Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt.budget)
+    (hmc : MemcpySpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt rt.budget)
     (hdr : DrainSpecMachine rt Sd cell off) (x : Bool) : FillClauseS rt S cell tb off arithVtable.fill (.arith x) :=
   arith_spec hp hSr hSd hmc htls hplt (by omega) hmem (fun _ _ _ _ _ _ _ hst => FillTramp.Arith.arith_claim x hst hpT
       hpC le_rfl hSm) hdr

@@ -16,9 +16,9 @@ No contract and no end statement says that `DBG_PROF` is unset. The proof of the
 
 | Contract | Callee (label) | What it assumes |
 | --- | --- | --- |
-| `MemcpySpec S` | `memcpy` | The signature verifiers' `MemcpyPre` and `MemcpyPost`, with `S` bytes of scratch stack below RSP (`UpToScratch`). |
-| `MemsetSpec S` | `memset` | The signature verifiers' `MemsetPre` and `MemsetPost`, with the scratch stack. |
-| `MemmoveSpec S` | `memmove` | As `memcpy`, with overlapping strings allowed. |
+| `MemcpySpec rt S` | `memcpy` | The signature verifiers' `MemcpyPre` and `MemcpyPost`, with `S` bytes of scratch stack below RSP (`UpToScratch`). |
+| `MemsetSpec rt S` | `memset` | The signature verifiers' `MemsetPre` and `MemsetPost`, with the scratch stack. |
+| `MemmoveSpec rt S` | `memmove` | As `memcpy`, with overlapping strings allowed. |
 | `BcmpSpec S` | `bcmp` | EAX is `0` exactly when the two strings are equal; memory is unchanged but for the scratch stack. It does not say that the direction flag is clear at the return: the commitment's proofs take that as one more premise (`BcmpSpecDf`, `ProverAsm/Runtime/X64/BcmpDf.lean`). |
 | `MallocSpec rt S` | `malloc` | Of a nonzero size: fails with `0`, or hands out a block of the requested size from the runtime's memory or from unmapped memory, aligned to each power of two up to 16 that is at most the size, and records it as live. Never a byte in `[2^62, 2^63)` (`HoleKept`, below). |
 | `CallocSpec rt S` | `calloc` | As `malloc` of the product, which must be nonzero and fails on overflow; the block holds zeros. |
@@ -38,6 +38,7 @@ No contract and no end statement says that `DBG_PROF` is unset. The proof of the
 
 `RuntimeOk S Sw` (`Statement/Prove.lean`) takes them as `RuntimeContracts rt S Sw` (`Statement/Runtime.lean`): every contract above at the budget `S`; `DrainSpec` at every budget from `S` to `Sw`; `OnceCallSpec` at every budget. Each instance is a fact about the runtime:
 
+- **The memory functions.** `memcpy`, `memmove`, `memset` and `bcmp` of the C library are trusted to meet their contracts until the proof of glibc's code is done.
 - **`S`, the runtime's stack budget.** A contract at `S` assumes the callee uses at most `S` bytes below its RSP. The C library's functions, the loader's `__tls_get_addr`, `OnceLock`'s initializers (`TOPOLOGY`, `POOL`, which create the pool's threads) and `drain` itself (above `drainFrame`) must fit in it. The end theorem's instance fixes `S`; no real runtime meets `RuntimeOk` at `S = 0` (a fact about real runtimes, not a proved impossibility). For the ordinary callees (the C library's and the loader's functions, `log10`, the futex wake, the allocator's and Rust's allocation entries), a contract at `S` also holds at every larger budget, since its precondition asks for more stack and its postcondition allows more writes below RSP: no further assumption. This is not claimed for the pool's contracts: `DrainSpec` is bounded by `Sw` (below), and `OnceCallSpec` is taken at every budget.
 - **`Sw`, a worker's stack for a job.** A dispatch's jobs run on the workers' own stacks (below, StackViews), so `DrainSpec S'` (the jobs get `S'` bytes) holds only for `S' ≤ Sw`: the stack size the pool gives its threads (`pthread_attr_setstacksize`: 2 MiB, see MinStack; what of it a thread can use: UsableStack) less the frames of the pool's worker loop and the trampoline above a job. The end theorem's instance fixes `Sw`; the dispatcher calls `drain` with `S' + drainFrame` bytes of its own stack, so `DrainSpec` asks no more of the caller's stack than it gets.
 - **`Once::call` at every budget.** `Once::call` runs the closure on its caller's stack, below its own `onceFrame` bytes, and its precondition asks for `S' + onceFrame` bytes: each instance is the same fact about std's code with a different stack.

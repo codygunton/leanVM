@@ -249,7 +249,7 @@ theorem walk_keep' (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2} (hsA : SCut A)
 
 /-- **`SB i` to `C1 i`**: the new node's `parent` and length, its keys copied (`memcpy`). -/
 theorem step_sb (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz ≤ S)
-    (hcpy : MemcpySpec Sr) {cj w i : Nat} (hi : i ≤ 11) {S0 : SState} {lim : List (Nat × Nat × Nat)}
+    (hcpy : MemcpySpec rt Sr) {cj w i : Nat} (hi : i ≤ 11) {S0 : SState} {lim : List (Nat × Nat × Nat)}
     (hw : run code jt ecuts (SB i).i (SB i).S = some [⟨[], S0, .call "memcpy" (C1 i).i⟩])
     (hok : callOk2 (σMid i) [] [] (SB i) (C1 i) 13 S0 lim [(12, 8, 8 + 8 * (10 - smid i))] [] = true)
     (hww : writesWithin S0 lim = true) (hlim : LimOk lim = true)
@@ -335,7 +335,7 @@ theorem step_sb (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz ≤
 
 /-- **`C1 i` to `C2 i`**: the new node's values copied (`memcpy`): the right half. -/
 theorem step_c1 (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz ≤ S)
-    (hcpy : MemcpySpec Sr) {cj w i : Nat} (hi : i ≤ 11) {S0 : SState} {lim : List (Nat × Nat × Nat)}
+    (hcpy : MemcpySpec rt Sr) {cj w i : Nat} (hi : i ≤ 11) {S0 : SState} {lim : List (Nat × Nat × Nat)}
     (hw : run code jt ecuts (C1 i).i (C1 i).S = some [⟨[], S0, .call "memcpy" (C2 i).i⟩])
     (hok : callOk2 [] [] [] (C1 i) (C2 i) 13 S0 lim [(12, 96, 96 + 24 * (10 - smid i))] [] = true)
     (hww : writesWithin S0 lim = true) (hlim : LimOk lim = true)
@@ -442,7 +442,7 @@ theorem halves_a {i : Nat} (hi : i ≤ 11) {n : FNode} (h11 : n.vals.length = 11
 /-- **`C2 i` to `M1 i`**: the leaf's length, the key's half's keys from the key on moved
 (`memmove`). -/
 theorem step_c2m (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz ≤ S)
-    (hmv : MemmoveSpec Sr) {cj w i : Nat} (hi : i ≤ 11) (hlt : sidx i < sxlen i) {S0 : SState}
+    (hmv : MemmoveSpec rt Sr) {cj w i : Nat} (hi : i ≤ 11) (hlt : sidx i < sxlen i) {S0 : SState}
     {lim : List (Nat × Nat × Nat)}
     (hw : run code jt ecuts (C2 i).i (C2 i).S = some [⟨[], S0, .call "memmove" (M1 i).i⟩])
     (hok : callOk2 [] [] [] (C2 i) (M1 i) 13 S0 lim
@@ -539,7 +539,7 @@ theorem step_c2e (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w i : Nat} (hi : i ≤ 11
 
 /-- **`M1 i` to `M2 i`**: the key's half's values from the key on moved (`memmove`). -/
 theorem step_m1 (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz ≤ S)
-    (hmv : MemmoveSpec Sr) {cj w i : Nat} (hi : i ≤ 11) (hlt : sidx i < sxlen i) {S0 : SState}
+    (hmv : MemmoveSpec rt Sr) {cj w i : Nat} (hi : i ≤ 11) (hlt : sidx i < sxlen i) {S0 : SState}
     {lim : List (Nat × Nat × Nat)}
     (hw : run code jt ecuts (M1 i).i (M1 i).S = some [⟨[], S0, .call "memmove" (M2 i).i⟩])
     (hok : callOk2 [] [] [] (M1 i) (M2 i) 13 S0 lim

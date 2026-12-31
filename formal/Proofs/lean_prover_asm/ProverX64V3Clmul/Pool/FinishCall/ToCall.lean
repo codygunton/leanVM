@@ -389,7 +389,7 @@ theorem call_step (hp : Placed code k) {rows it : BitVec 64} {Sa : Nat} (h : Res
 /-- **`finish` from its passes to `RowSet::append`'s entry** (`L731`, `4567`): `IN_TASK` cleared, the steps loop, the
 parts and the call; or a stop. -/
 theorem to_call {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) {rows it : BitVec 64} {Sa : Nat} (h : RestPre rt C it Sa rows)
-    (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec C.Sm) (halloc : RustAllocSpec rt Sa)
+    (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec rt C.Sm) (halloc : RustAllocSpec rt Sa)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = C.R)
     (hrax : reg st.data .rax = it) (hdf : st.data.df = false) (hd : st.data.dmem = C.d0) :
     Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (st'.pc = Kraken.label! rowSetAppendL ∧

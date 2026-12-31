@@ -28,7 +28,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 
 /-- **A `memcpy` of `n` bytes from `p` (region 6) into the new node `b` (region 7)**, from the frame: at `B`, with
 memory changed on the stack and at the copy's bytes, the source kept, `B`'s facts `P'`. -/
-theorem copy_call {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : Sr + 368 ≤ S)
+theorem copy_call {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0) {A B : Cut2} {P P' : (Nat → BitVec 64) → MachineData → Prop}
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) A P g' st (rtRel σ0.own)) (hc : Std0 A = true)
     {Sy : SState} {st1 : MachineState} (hm : Match (A.envAt k g' st.data) Sy st1.data)
@@ -226,7 +226,7 @@ theorem head_keep (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {
   exact h.elim this.1 fun h => this.2 (Clone.inRange_sub (o := o) (n := 640) h (by omega) (by decide))
 
 /-- **The parent's keys past the middle copied** (`us3`): the keys' `memcpy` into the new node, on to `us4`. -/
-theorem us3_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : Sr + 368 ≤ S)
+theorem us3_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us3 (PSp rt S σ0 m0 f g tf tg false CHead) g' st
         (rtRel σ0.own)) :
@@ -330,7 +330,7 @@ theorem us3_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : S
     exact load_usize (by rw [hb6]; exact u16)
 
 /-- **The parent's values past the middle copied** (`us4`): the values' `memcpy` into the new node, on to `us5`. -/
-theorem us4_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec Sr) (hSr : Sr + 368 ≤ S)
+theorem us4_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us4
       (PSp rt S σ0 m0 f g tf tg false (CCopy false)) g' st (rtRel σ0.own)) :

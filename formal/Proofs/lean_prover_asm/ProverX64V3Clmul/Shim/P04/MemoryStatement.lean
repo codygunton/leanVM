@@ -72,7 +72,7 @@ def P04PaddingZero [Host] (rt : Runtime) (S : Nat) : Prop :=
     (reg st.data .r15).toNat = t → reg st.data .rbp = addrOf "memset" →
     65536 * t < n → Mapped st.data.dmem base (8 * n) → NoWrap base (8 * n) →
     (∀ q, InRange base (8 * n) q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) →
-    MemsetSpec S →
+    MemsetSpec rt S →
     let dst := base + BitVec.ofNat 64 (8 * (65536 * t))
     let size := 8 * min 65536 (n - 65536 * t)
     Eventually (step1 Host.exe) (fun callee =>
@@ -101,7 +101,7 @@ def P04BuildCopy [Host] (rt : Runtime) (S : Nat) : Prop :=
     Mapped st.data.dmem dst n → Mapped st.data.dmem src n →
     NoWrap dst n → NoWrap src n → Apart dst n src n →
     (∀ q, InRange dst n q ∨ InRange src n q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) →
-    MemcpySpec S →
+    MemcpySpec rt S →
     step1 Host.exe st (fun callee =>
       CallEdge k 2632 "memcpy" st callee ∧ StackOk callee.data S ∧ MemcpyPre callee.data ∧
       reg callee.data .rdi = dst ∧ reg callee.data .rsi = src ∧ (reg callee.data .rdx).toNat = n ∧

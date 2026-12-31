@@ -138,7 +138,7 @@ def sPi : MachineData :=
 theorem gotPi : gotAddr "memcpy" = 40#64 := by decide
 
 /-- **`products_into`'s precondition holds** on a level of four scalars, `memcpy`'s GOT slot apart from it. -/
-theorem productsInto_pre : ProductsIntoPre 0 cur4 sPi := by
+theorem productsInto_pre {rt : Runtime} : ProductsIntoPre rt 0 cur4 sPi := by
   refine ⟨rfl, ⟨Nat.zero_le _, by decide, ?_⟩, ⟨fun t ht ↦ ?_, ?_⟩, rfl,
     ⟨by unfold NoWrap; decide, holdPi 2 (by decide)⟩, rfl, mapped_of (holdPi 3 (by decide)) 24 (by decide),
     by unfold OffStack NoWrap Apart; decide, by unfold OffStack NoWrap Apart; decide, by unfold Apart; decide,

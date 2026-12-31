@@ -147,7 +147,7 @@ section
 variable [Host] {k : Nat}
 
 /-- **The copy to the first `memcpy`'s return.** -/
-public theorem rc_part1 (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec S) {m : MachineData}
+public theorem rc_part1 {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec rt S) {m : MachineData}
     {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + rc1Ret) ∧
       Rc1Done S m st.data F u D) ⟨m, Host.addrOf (k + rcAt)⟩ := by
@@ -548,7 +548,7 @@ public theorem rc_part2 (hp : Placed code k) {S : Nat} {m d : MachineData}
     exact hsame1 p hp'
 
 /-- **From the loop's exit to the second `memcpy`'s return.** -/
-public theorem rc_part3 (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec S) {m d : MachineData}
+public theorem rc_part3 {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec rt S) {m d : MachineData}
     {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r)
     (h2 : Rc2Done S m d F u D) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + rc2Ret) ∧
@@ -774,7 +774,7 @@ public theorem rc_part3 (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec S) {m 
 
 /-- **A round's stream copy**: from `468`, under `memcpy`'s contract, the machine reaches `509`
 with the slot's round `D` holding `u`'s 102400 bytes (`RcPost`). -/
-public theorem roundCopy_spec (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec S) {m : MachineData}
+public theorem roundCopy_spec {rt : Runtime} (hp : Placed code k) {S : Nat} (hcpy : MemcpySpec rt S) {m : MachineData}
     {F u base D : BitVec 64} {stride r : Nat} (h : RcOk S m F u base D stride r) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + rc2Ret) ∧
       RcPost S m st.data F u D) ⟨m, Host.addrOf (k + rcAt)⟩ :=

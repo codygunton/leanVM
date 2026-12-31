@@ -56,7 +56,7 @@ theorem fits {Sd : Nat} (hSd : O.fsz + Sd + drainFrame ≤ c.S) : Fits fn c Sd :
 theorem run (hw : c.cold = none) {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
     {Sr Sd : Nat}
     (hSr : Sr + O.fsz ≤ c.S) (hSd : O.fsz + Sd + drainFrame ≤ c.S) (htls : TlsGetAddrSpec c.rt Sr c.tb)
-    (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt.budget)
+    (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimAt c.rt Sd .set Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
     Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
@@ -70,7 +70,7 @@ end
 /-- **`SetTable::fill`'s contract** at one stop (`FillClauseAt`): `Sr` bytes of stack for `__tls_get_addr`, `Sd` for a claim. -/
 theorem set_spec_at {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k) (hSr : Sr + O.fsz ≤ S)
     (hSd : O.fsz + Sd + drainFrame ≤ S) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hbud : rt.budget ≤ Sd + drainFrame)
-    (hmem : MemSpecs rt.budget) {Stp : MachineState → Prop} (hD : FillClaimAt rt Sd .set Stp) (hdr : DrainSpecMachine rt Sd cell off) :
+    (hmem : MemSpecs rt rt.budget) {Stp : MachineState → Prop} (hD : FillClaimAt rt Sd .set Stp) (hdr : DrainSpecMachine rt Sd cell off) :
     FillClauseAt rt S cell tb off setVtable.fill .set Stp := by
   intro σ T pool wp sc a hoff hst hso m he
   have hl : Kraken.label! setVtable.fill = Host.addrOf (k + 0) := hp.label (j := 0) rfl
@@ -83,7 +83,7 @@ theorem set_spec_at {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : 
 /-- **`SetTable::fill`'s contract** (`FillClauseS`), from the contract at one stop. -/
 theorem set_spec {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k) (hSr : Sr + O.fsz ≤ S)
     (hSd : O.fsz + Sd + drainFrame ≤ S) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hbud : rt.budget ≤ Sd + drainFrame)
-    (hmem : MemSpecs rt.budget) (hD : FillClaimS rt Sd .set) (hdr : DrainSpecMachine rt Sd cell off) :
+    (hmem : MemSpecs rt rt.budget) (hD : FillClaimS rt Sd .set) (hdr : DrainSpecMachine rt Sd cell off) :
     FillClauseS rt S cell tb off setVtable.fill .set := by
   intro σ T pool wp sc a Stp hoff hst m he
   obtain ⟨Stp', hso, hst', hle⟩ := hst.dispatch
@@ -95,7 +95,7 @@ C library's functions. -/
 theorem set_fill {kt kc : Nat} {rt : Runtime} {S Sr Sd : Nat} {cell tb : BitVec 64} {off : Nat} (hp : Placed code k)
     (hpT : Placed ProverX64V3Clmul.Witness.Closure0Closure22.code kt) (hpC : Placed ProverX64V3Clmul.Verifier.FieldClmul.code kc)
     (hSr : Sr + O.fsz ≤ S) (hSd : O.fsz + Sd + drainFrame ≤ S) (hSm : FillTramp.Set.O.fsz + 56 + rt.budget + 16 ≤ Sd)
-    (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt.budget) (hdr : DrainSpecMachine rt Sd cell off) :
+    (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") (hmem : MemSpecs rt rt.budget) (hdr : DrainSpecMachine rt Sd cell off) :
     FillClauseS rt S cell tb off setVtable.fill .set :=
   set_spec hp hSr hSd htls hplt (by omega) hmem (fun _ _ _ _ _ _ _ hst => FillTramp.Set.set_claim hst hpT hpC le_rfl
       hSm) hdr

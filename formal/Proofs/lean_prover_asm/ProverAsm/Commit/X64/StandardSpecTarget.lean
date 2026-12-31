@@ -19,7 +19,7 @@ Covered: the statement is `standard`'s contract (`StandardSpec`) from its placed
 allocator's and the C library's contracts, and the stack bounds. -/
 def C401 [Host] : Prop :=
   ∀ {k : Nat} {rt : Runtime} {S : Nat}, Placed code k → ∀ {Sc : Nat}, 6648 + Sc ≤ S → invStack ≤ Sc →
-    MallocSpec rt Sc → MemcpySpec Sc → MemsetSpec Sc →
+    MallocSpec rt Sc → MemcpySpec rt Sc → MemsetSpec rt Sc →
     Spec (Kraken.label! ProverAsm.Commit.X64.Standard.invLabel) InvPre InvPost → FreeSpec rt S → StandardSpec rt S
 
 /-- **`standard`'s contract**, in the row's target. -/

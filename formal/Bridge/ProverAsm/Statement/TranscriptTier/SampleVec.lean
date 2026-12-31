@@ -35,7 +35,7 @@ transcript at RSI, the round constants, `out`'s 24 bytes apart from the stack, t
 its blocks and not the runtime's, `n` below `2^59`. -/
 def SampleVecPre (rt : Runtime) (N : Nat) (σ : RtState) (sp : Sponge) (pf : List UInt8)
     (os : List (List UInt8)) (h : PsHeap) (m : MachineData) : Prop :=
-  RtPre rt N σ m ∧ m.df = false ∧ TranscriptTier.ProverStateAt σ m.dmem (reg m .rsi) sp pf os h ∧ RcAt m.dmem ∧
+  RtPre rt N σ m ∧ CallRule m ∧ TranscriptTier.ProverStateAt σ m.dmem (reg m .rsi) sp pf os h ∧ RcAt m.dmem ∧
     (reg m .rdx).toNat < 2 ^ 59 ∧
     Disjoint (stackRegion m N :: (reg m .rdi, 24) :: (rcAddr, rcSize) :: (reg m .rsi, psSize) ::
       h.blocks) ∧

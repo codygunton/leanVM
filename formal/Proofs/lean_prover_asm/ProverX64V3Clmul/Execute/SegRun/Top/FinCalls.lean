@@ -51,7 +51,7 @@ structure FinishCalls [Host] (rt : Runtime) (S Sd : Nat) (tls cell : BitVec 64) 
   code : FinishPlaced
   budget : rt.budget ≤ Sd
   cellE : cell = tls + addrOf workerIdDtpoffLabel
-  memcpy : MemcpySpec Sd
+  memcpy : MemcpySpec rt Sd
   malloc : MallocSpec rt Sd
   realloc : ReallocSpec rt Sd
   free : FreeSpec rt Sd
@@ -75,7 +75,7 @@ theorem _root_.ProverAsm.Runtime.RustAllocSpec.up (h : RustAllocSpec rt Sr) (hle
 
 /-- **From the C library's contracts at `Sr`** and the pool's dispatch at a claim's stack `Sd`. -/
 theorem FinishCalls.of_parts (code : FinishPlaced) (hb : rt.budget ≤ Sr) (hcell : cell = tls + addrOf workerIdDtpoffLabel)
-    (hcpy : MemcpySpec Sr) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tls)
+    (hcpy : MemcpySpec rt Sr) (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hfree : FreeSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tls)
     (hplt : PltJmp "__tls_get_addr") (halloc : RustAllocSpec rt Sr) (hd : DrainSpec rt Sd cell off) (hle : Sr ≤ Sd) (h208 : 208 ≤ Sd)
     (hfit : Sd + drainFrame + 232 ≤ S) : FinishCalls rt S Sd tls cell off where
   code := code

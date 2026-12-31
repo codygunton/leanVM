@@ -91,7 +91,7 @@ capacity overflow if `T` is that large. -/
 theorem poolInit_named_or (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0)
     (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0)
-    (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hE : ∀ st, FewEnd k W st → E st) (T : Nat)
     (hcap : threadCap ≤ T → ∀ st, CapacityEnd st → E st) (σ : RtState) :
     Fmt.SpecOr (step1 Host.exe) E (Kraken.label! poolInitLabel) (PoolInitPre rt (initStack Sc) σ T tb off)
@@ -110,7 +110,7 @@ theorem poolInit_named_or (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.Par
 theorem poolInitIn_named (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0)
     (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0)
-    (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") : PoolInitIn (PoolEnd k W) rt (initStack Sc) tb off :=
   fun σ T ↦ poolInit_named_or hp0 hp1 hp hP H hS hS' hmal hre hpos hmc hcxa htls hplt (fun _ ↦ .inl) T (fun _ _ ↦ .inr) σ
 
@@ -118,7 +118,7 @@ theorem poolInitIn_named (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.Para
 theorem poolInitIn_start (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0)
     (H : SpawnExternal rt Sc S0 off A K Sw lib StartRefused) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0)
-    (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") :
     PoolInitIn (PoolEnd k StartRefused) rt (initStack Sc) tb off :=
   poolInitIn_named hp0 hp1 hp hP H hS hS' hmal hre hpos hmc hcxa htls hplt
@@ -128,7 +128,7 @@ overflow and no panic of the setup's own code. -/
 theorem poolInit_few (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelPoolClosure0.code k0)
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0)
     (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0)
-    (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec S0) (hcxa : CxaThreadAtexitSpec rt S0)
+    (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") {T : Nat} (hT : T < threadCap) (σ : RtState) :
     Fmt.SpecOr (step1 Host.exe) (FewEnd k W) (Kraken.label! poolInitLabel) (PoolInitPre rt (initStack Sc) σ T tb off)
       (fun m m' ↦ (∃ σ' p wp, Runtime.PoolInitPost rt (initStack Sc) off σ T m m' σ' p wp) ∧ m'.df = false) :=

@@ -124,7 +124,7 @@ theorem cpy_bytes {m' : MachineData} (h : UpToScratch S' MemcpyPost m m')
 
 /-- **`memcpy` into a block** of the function's: `n` bytes from `s`, to `o` in the block of `len` bytes at `a`. -/
 theorem St.cpyB (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx rt S F σ0 tb take R gs m0)
-    (hc : MemcpySpec S') (hS : F + S' ≤ S) (hpc : st.pc = Kraken.label! "memcpy" ∧ retOf st.data = Host.addrOf (k + j))
+    (hc : MemcpySpec rt S') (hS : F + S' ≤ S) (hpc : st.pc = Kraken.label! "memcpy" ∧ retOf st.data = Host.addrOf (k + j))
     (hb : (a, len) ∈ L) {o : Nat} (hpos : 0 < n) (hn : o + n ≤ len) (hdi : reg st.data .rdi = a + BitVec.ofNat 64 o)
     (hsi : reg st.data .rsi = s) (hdx : (reg st.data .rdx).toNat = n) (hsm : Mapped st.data.dmem s n) (hsw : NoWrap s n)
     (hso : ∀ i < n, ¬ InBlks L (s + BitVec.ofNat 64 i)) (hks : fsOk F (kept F ex) [] = true := by rfl) :
@@ -173,7 +173,7 @@ theorem St.cpyB (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx r
 
 /-- **`memcpy` into the frame**: `n` bytes from `s`, to `o`, in the piece of `len` bytes there. -/
 theorem St.cpyF (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx rt S F σ0 tb take R gs m0)
-    (hc : MemcpySpec S') (hS : F + S' ≤ S) (hpc : st.pc = Kraken.label! "memcpy" ∧ retOf st.data = Host.addrOf (k + j))
+    (hc : MemcpySpec rt S') (hS : F + S' ≤ S) (hpc : st.pc = Kraken.label! "memcpy" ∧ retOf st.data = Host.addrOf (k + j))
     {o : Nat} (h8 : 8 ≤ o) (hl0 : 0 < len) (hl : o + len ≤ F) (hn : n ≤ len)
     (hdi : reg st.data .rdi = fr F m0 + BitVec.ofNat 64 o) (hsi : reg st.data .rsi = s)
     (hdx : (reg st.data .rdx).toNat = n) (hsm : Mapped st.data.dmem s n) (hsw : NoWrap s n)

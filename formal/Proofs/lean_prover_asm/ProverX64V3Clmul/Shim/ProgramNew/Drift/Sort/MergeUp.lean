@@ -186,7 +186,7 @@ theorem mu_mem (hb : Base rt S σ xs [] m0) (hS : F ≤ S) {n : Nat} {g : Nat �
 /-- **From `mu`**: one entry to the output, then the next step, or, a run done, the scratch's rest
 copied (`mf`). -/
 theorem mu_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
-    (hcpy : MemcpySpec (S - F)) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpySpec rt (S - F)) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 xs eager n)) g st) :
     Eventually (step1 Host.exe) (fun st' =>
       (∃ n' < n, ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 xs eager n')) g' st' ∧
@@ -266,7 +266,7 @@ theorem mu_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
 
 /-- **The merge from the start runs to `mf`**: by induction on the entries left. -/
 theorem mu_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
-    (hcpy : MemcpySpec (S - F)) :
+    (hcpy : MemcpySpec rt (S - F)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 F (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 xs eager n)) g st →
       Eventually (step1 Host.exe) (fun st' =>
@@ -421,7 +421,7 @@ theorem MergeOut.keep {g g1 : Nat → BitVec 64} (e : KeepM g g1) {st : MachineS
 
 /-- **From `cp`**: the physical merge done, to `mh` or `ps`. -/
 theorem cp_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
-    (hcpy : MemcpySpec (S - F)) {g : Nat → BitVec 64} {st : MachineState}
+    (hcpy : MemcpySpec rt (S - F)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 xs eager)) g st) :
     Eventually (step1 Host.exe) (MergeOut rt S σ eager xs m0 k g) st := by
   have hmf : ∀ {s : MachineState} {g1 : Nat → BitVec 64}, KeepM g g1 →

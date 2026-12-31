@@ -35,13 +35,16 @@ def aloneK (B : KTree) (k a : Nat) : Bool :=
   | some s => Nat.beq s.2 k
   | none => true
 
-/-- Each number of `ks` is an ASCII name with an address, where `B` has it, or the name of an imported stop entry. -/
-def stopsK (adr : Nat → Option Nat) (B : KTree) (ks : List Nat) : Bool :=
+/-- Each number of `ks` is an ASCII name with an address, where `B` has it, or the name of one of `imp`. -/
+def stopsKIn (imp : List Label) (adr : Nat → Option Nat) (B : KTree) (ks : List Nat) : Bool :=
   ks.all fun k ↦ okS k && match adr k with
     | some a => (match B.get a with
       | some s => Nat.beq s.2 k
       | none => false)
-    | none => importedStops.contains (strK k)
+    | none => imp.contains (strK k)
+
+/-- `stopsKIn` for the stop entries: the imported ones need no address. -/
+def stopsK (adr : Nat → Option Nat) (B : KTree) (ks : List Nat) : Bool := stopsKIn importedStops adr B ks
 
 end
 
@@ -65,10 +68,11 @@ theorem KTree.all_node {p : Nat → Nat → Bool} {k i a : Nat} {l r : KTree} (h
 
 variable {S A B : KTree} {fs : List FnAt} {ts : List TabAt} {X : List (FlatSec Instr ConstExpr)} {i j n : Nat}
 
-/-- **`stopsApart` of a certified layout**, from its tree of labels `A` and a tree `B` of the stop entries by their addresses. `ks`: the numbers of the stop entries. -/
-theorem stopsApart_of_parts (h : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n) {adr : Nat → Option Nat}
-    (ha : ∀ l, layoutAddr (specOf fs ts) (layOf fs ts) X l = adr (labelKey l)) {ks : List Nat} (hs : stopEntries = ks.map strK)
-    (h1 : stopsK adr B ks = true) (h2 : A.all (aloneK B) = true) : stopsApart (specOf fs ts) (layOf fs ts) X = true := by
+/-- **`apartIn` of a certified layout**, from its tree of labels `A` and a tree `B` of the labels `ls` by their addresses. `ks`: the numbers of the labels `ls`. -/
+theorem apartIn_of_parts (h : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n) {adr : Nat → Option Nat}
+    (ha : ∀ l, layoutAddr (specOf fs ts) (layOf fs ts) X l = adr (labelKey l)) {ls imp : List Label} {ks : List Nat} (hs : ls = ks.map strK)
+    (h1 : stopsKIn imp adr B ks = true) (h2 : A.all (aloneK B) = true) :
+    apartOf ls imp (specOf fs ts) (layOf fs ts) X = true := by
   have sub : labelTab (dataSecs (specOf fs ts) (layOf fs ts) X) ⊆ codeTab ((layOf fs ts).rawSectionsExt (specOf fs ts) X) := fun x hx ↦ by
     obtain ⟨s, hs, hx⟩ := List.mem_flatMap.mp hx
     exact List.mem_flatMap.mpr ⟨s, dataSecs_sub hs, labelsFrom_sub _ _ _ hx⟩
@@ -76,7 +80,7 @@ theorem stopsApart_of_parts (h : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X))
     rw [raw_eq] at hx
     obtain ⟨m, hm, rfl⟩ := List.mem_iff_getElem.mp hx
     exact KTree.all_mem h2 _ (KTree.get_mem (passOk_get h.labels m hm))
-  unfold stopsApart stopsApartIn
+  unfold apartOf apartIn
   rw [hs, List.all_map, List.all_eq_true]
   intro k hk
   obtain ⟨o, t⟩ := Bool.and_eq_true_iff.mp (List.all_eq_true.mp h1 k hk)
@@ -106,8 +110,23 @@ theorem stopsApart_of_parts (h : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X))
         have u : x.1 = k := (Nat.eq_of_beq_eq_true q).symm.trans (Nat.eq_of_beq_eq_true t)
         exact (congrArg (Nat.beq · k) u).trans (Nat.beq_refl k)
 
+/-- **`stopsApart` of a certified layout**, from its tree of labels `A` and a tree `B` of the stop entries by their addresses. `ks`: the numbers of the stop entries. -/
+theorem stopsApart_of_parts (h : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n) {adr : Nat → Option Nat}
+    (ha : ∀ l, layoutAddr (specOf fs ts) (layOf fs ts) X l = adr (labelKey l)) {ks : List Nat} (hs : stopEntries = ks.map strK)
+    (h1 : stopsK adr B ks = true) (h2 : A.all (aloneK B) = true) : stopsApart (specOf fs ts) (layOf fs ts) X = true :=
+  apartIn_of_parts h ha hs h1 h2
+
+/-- **`endsApart` of a certified layout**: the same walk `h2` over the labels, with `B` having the three functions of `poolEnds` by their
+addresses, each with an address (`ks`: their numbers). -/
+theorem endsApart_of_parts (h : Part S A (fs.map fnSec ++ (ts.map tabSec ++ X)) 0 i 0 j n) {adr : Nat → Option Nat}
+    (ha : ∀ l, layoutAddr (specOf fs ts) (layOf fs ts) X l = adr (labelKey l)) {ks : List Nat} (hs : poolEnds = ks.map strK)
+    (h1 : stopsKIn [] adr B ks = true) (h2 : A.all (aloneK B) = true) : endsApart (specOf fs ts) (layOf fs ts) X = true :=
+  apartIn_of_parts h ha hs h1 h2
+
 end
 
+#guard_axioms apartIn_of_parts
 #guard_axioms stopsApart_of_parts
+#guard_axioms endsApart_of_parts
 
 end ProverAsm.Runtime.X64

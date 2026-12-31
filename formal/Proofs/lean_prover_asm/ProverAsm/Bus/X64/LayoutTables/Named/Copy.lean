@@ -196,7 +196,7 @@ theorem lk_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 8
 sym_walk wQ := run code jt cuts lq.i lq.S
 
 /-- **The name's `memcpy`** into its block: then `lc`, the block holding the name's bytes. -/
-theorem lq_step (hp : Placed code k) (hcpy : MemcpySpec Sr) (hSr : Sr + 80 ≤ S)
+theorem lq_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : NamedPre rt S σ0 cs ps m0) {i : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lq (PQ rt σ0 m0 cs ps i) g st (rtRel σ0.own)) :
     Eventually (step1 Host.exe) (fun st' =>

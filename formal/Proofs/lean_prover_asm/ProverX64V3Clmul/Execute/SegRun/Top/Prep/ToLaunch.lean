@@ -28,10 +28,10 @@ public section
 
 /-- **From `Ready` (1873) to `Launch` (2006)**, or an allocation failure's stop. At the launch: part (b)'s facts (`LaunchFacts`) from `Ready`'s
 (`FxOk`), what the dispatch keeps (`LaunchKeep`), RBX the outputs' bytes, the pool's state, the bounds' pointer in the frame's word `112`. -/
-theorem ready_toLaunch [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit}
+theorem ready_toLaunch [Host] {rt : Runtime} {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit}
     {bl own : List Region} {σ : RtState} {tb : Option GPowHdr} {st : MachineState} (hp : Placed code c.k) (hL : Layout c)
     (hown : OwnSpecA c.rt (c.S + WalkMem.walkFrame - ownFrame)) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame))
-    (hcpy : MemcpySpec (c.S + WalkMem.walkFrame)) (hN : GPowNewSpecA c.rt (c.S + WalkMem.walkFrame - gpowNewFrame))
+    (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame)) (hN : GPowNewSpecA c.rt (c.S + WalkMem.walkFrame - gpowNewFrame))
     (hR : Ready c s t yp p n es' bl own σ tb st) (hP : PoolAt c σ tb (bl ++ own) st.data.dmem) :
     Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       ∃ (bl' own' : List Region) (σ' : RtState) (it bp ob : BitVec 64) (hm : MemHdrs) (pg : Nat → BitVec 64),
