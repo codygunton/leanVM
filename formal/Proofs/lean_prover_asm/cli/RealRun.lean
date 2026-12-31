@@ -45,12 +45,30 @@ def main (args : List String) : IO UInt32 := do
           IO.println line
           if (line.splitOn "\t")[3]? == some "FAILS" then failed := true
       return if failed then 1 else 0
+  | "--stage" :: dir :: _ =>
+    let t0 ← IO.monoMsNow
+    let L ← load dir
+    let say := fun (w : String) ↦ do IO.println s!"{(← IO.monoMsNow) - t0} ms {w}"
+    say "loaded"
+    say s!"fns {L.rcd.fns.length}"
+    say s!"extra {L.rcd.extra.length}"
+    say s!"labelTab {L.rcd.labelTab.length}"
+    say s!"structuralOkExt {L.rcd.layout.structuralOkExt L.rcd.spec L.rcd.extra}"
+    match L.rcd.stops[0]? with
+    | none => return 2
+    | some s => do
+      say s!"codeB {(codeB L.rcd s).length}"
+      return 0
   | "--code" :: dir :: _ =>
     let L ← load dir
     match L.rcd.stops[0]? with
     | none => IO.eprintln "no stop"; return 2
     | some s => do
-      for e in codeB L.rcd s do IO.println e
+      for (f, r) in codeB L.rcd s do
+        match r with
+        | .bad e => IO.println s!"bad {e}"
+        | .pairs n => IO.println s!"pairs {n} {f}"
+        | .ok => pure ()
       return 0
   | _ =>
     IO.eprintln "usage: realrun --stops [--rows a,b] | realrun --check DIR [--rows a,b]"

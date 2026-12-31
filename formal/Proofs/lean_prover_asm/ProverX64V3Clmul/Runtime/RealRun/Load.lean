@@ -83,11 +83,12 @@ def u64At (b : ByteArray) (i : Nat) : Nat :=
   (List.range 8).foldr (fun k acc ↦ (b.get! (8 * i + k)).toNat + 256 * acc) 0
 
 /-- A region whose bytes are read through the page numbers `pages` in `mem`. -/
-def pagedRegion (mem pages : ByteArray) (start stop first : Nat) (perms : String) : Region where
+def pagedRegion (mem pages : ByteArray) (start stop first : Nat) (perms name : String) : Region where
   base := start
   size := stop - start
   get := fun i ↦ mem.get! (4096 * u32At pages (first + i / 4096) + (start + i) % 4096)
   perms := perms
+  name := name
 
 def readThread (j : Json) : Except String Thread := do
   let g ← field j "gpr"
@@ -109,7 +110,8 @@ def readStop (dir : System.FilePath) (mem : ByteArray) (j : Json) : IO Stop := d
   let pages ← IO.FS.readBinFile (dir / (← ex (str j "pages")))
   let regions ← (← ex (arr j "regions")).filterMapM fun r ↦ ex do
     match ← num? r "first" with
-    | some first => return some (pagedRegion mem pages (← num r "start") (← num r "end") first (← str r "perms"))
+    | some first => return some (pagedRegion mem pages (← num r "start") (← num r "end") first (← str r "perms")
+      ((str r "name").toOption.getD ""))
     | none => return none
   let live ← match field? j "heap" with
     | some h => do
