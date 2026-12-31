@@ -1,6 +1,11 @@
 module
 
 public import ProverX64V3Clmul.Runtime.BodyStep
+public meta import ProverX64V3Clmul.Runtime.BodyStep
+public meta import ProverX64V3Clmul.Shim.CpuProveCuts
+public meta import ProverAsm.Layout.X64.Frag.Spec
+public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProve
+public meta import Bridge.ProverX64V3Clmul.Code.Prove.CpuProveExecution
 public import ProverX64V3Clmul.Shim.CpuProve
 public import ProverX64V3Clmul.Shim.ProveExec.Entry
 public import ProverAsm.Layout.X64.Frag.Spec
