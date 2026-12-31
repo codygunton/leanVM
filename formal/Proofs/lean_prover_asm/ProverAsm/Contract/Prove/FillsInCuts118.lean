@@ -31,6 +31,7 @@ open ProverAsm.Layout.X64.Build ProverAsm.Layout.X64.Build.Back ProverAsm.Layout
 open ProverAsm.Layout.X64.Tables ProverAsm.Layout.TableFill
 open ProverAsm.Layout.X64.Build.S4 (WarmCall ColdCall WarmDone ColdDone FillsTo FillsToOf FillsTo.map FillsTo.first)
 open ProverX64V3Clmul.DispKit (Runs Can CanIn ChainKind LegRead namedLeg firstLeg leg_first)
+open ProverAsm.Runtime.X64.DispSite (SetupBack)
 open ProverX64V3Clmul.Runtime
 open LeanVM.Prover LeanVM.Semantics LeanVM.Extraction LeanVM
 open scoped List
@@ -193,6 +194,17 @@ variable {μ : ChainKind} {c : Cx} {Sr Ss Sd S2 Sm kt kj kR kL kLin kc km Sf Sp 
   (hK : ∀ w e L {C D}, D <+ C → K w e L C → K w e L D) (hG : ∀ s, c.Stp s → Runs Host.exe s0 s → G s)
   (hend : ∀ w C e, Runs Host.exe s0 e → c.Window w.data → e.pc = Host.addrOf (c.cd + 2656) → c.Ended w.data e.data → CanIn μ b C e (fun L ↦ K w e L (C ++ [e])))
 
+/-- **2656 with the pool at `p`, its workers at `wp`** (`Cx.Ended`). -/
+@[expose] def Cx.EndedOn (c : Cx) (p wp : BitVec 64) (cut stop : MachineData) : Prop :=
+  ∃ rt₀ σ1 T sc a1 m1, c.Started rt₀ σ1 T p wp sc a1 m1 ∧ BuildPostRtTabs c.rt c.S σ1 T p wp c.cell c.tb sc proveBuildLoc a1 m1 stop ∧ StackAt (stackQ cut) stop
+
+theorem Cx.EndedOn.ended {c : Cx} {p wp : BitVec 64} {cut stop : MachineData} (h : c.EndedOn p wp cut stop) : c.Ended cut stop :=
+  let ⟨rt₀, σ1, T, sc, a1, m1, h⟩ := h; ⟨rt₀, σ1, T, p, wp, sc, a1, m1, h⟩
+
+/-- **`K` at 2656, and the pool there is the one that the setup made**: its call `s` and its return `q` are named after `D0` and before 2656. -/
+@[expose] def Cx.Made (c : Cx) (D0 : List MachineState) (K : MachineState → MachineState → List MachineState → List MachineState → Prop) (w e : MachineState) (L C : List MachineState) : Prop :=
+  K w e L C ∧ ∃ s q r, SetupBack c.rt c.Si c.tb c.off c.n (Disp.PlAt c.tb c.off) s q r ∧ D0 ++ [s] ++ [q] ++ [e] <+ L ∧ c.EndedOn r.p r.wp w.data e.data
+
 /-- `CutsFills` for a run with no pool at 118. -/
 @[expose] def Cx.Chain (c : Cx) (Sf : Nat) (G : MachineState → Prop) (K : MachineState → MachineState → List MachineState → List MachineState → Prop) (s0 : MachineState) (L D : List MachineState) : Prop :=
   CutsFills G c.cd c.Window c.Lanes
@@ -206,11 +218,12 @@ theorem CutsFills.anti {Win : MachineData → Prop} {Ks : MachineData → Machin
   have hd1 := hd.append (.refl [w])
   refine ⟨w, hd1.trans k1, k2.imp_right fun ⟨k3, j, k5, k6⟩ ↦ ⟨k3, j, (hd1.append (.refl _)).trans k5, k6.imp_right fun ⟨k7, k9⟩ ↦ ⟨k7, FillsTo.anti (fun hd h ↦ EndOn.anti hK hd h) (hd1.append (.refl _)) k9⟩⟩⟩
 
-include E I hK hG hend
+include E I hK hG
 
-/-- **From 1552 with a pool.** -/
-theorem Cx.Env.chain1552_in {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a1 : BuildArgs} {m1 : MachineData}
-    {s : MachineState} (St : c.Started rt₀ σ1 T p wp sc a1 m1) (hL : a1.LanesHeld)
+/-- **From 1552 with a pool**, whose place the end keeps. -/
+theorem Cx.Env.chain1552_on_in {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a1 : BuildArgs} {m1 : MachineData}
+    {s : MachineState} (hend : ∀ w C e, Runs Host.exe s0 e → c.Window w.data → e.pc = Host.addrOf (c.cd + 2656) → c.EndedOn p wp w.data e.data → CanIn μ b C e (fun L ↦ K w e L (C ++ [e])))
+    (St : c.Started rt₀ σ1 T p wp sc a1 m1) (hL : a1.LanesHeld)
     (hA : D2.EndAt none c.rt c.S σ1 T p wp c.cell sc a1 c.cd c.tb m1 s) (hD : D <+ C) (hr : Runs Host.exe s0 s) : CanIn μ b C s (fun L ↦ c.Chain Sf G K s0 L D) := by
   obtain ⟨_, _, -, -, -, -, W, -⟩ := St.kept
   obtain ⟨κ, hκ⟩ := E.memLen
@@ -230,9 +243,138 @@ theorem Cx.Env.chain1552_in {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : 
     exact .inr ⟨rt₀, σ1, T, p, wp, sc, _, m1, σw, St, hL, W1⟩
   obtain ⟨-, h⟩ := chain_1856_in (b := b) (C := C ++ [s]) (S2 := S2) (Sm := Sm) (Sf := Sf) (Sp := Sp) (off := c.off) hK hst hG E.code.main E.code.run E.code.lanes E.code.linear E.code.counters E.code.memory St.pre hL
     (St.off.symm ▸ E.drain) E.budget E.claim E.job E.drainS E.linear (W.tbs.symm ▸ E.lone) E.sr E.sm E.free E.memcpy E.memcpyM (κ := κ) hκ E.taus I.sf I.columns I.sp I.padding St.off (I.warm.on _)
-    W.placed W.places W.tbs hA (fun C e r h1 h2 h3 ↦ hend w C e r hwin h1 ⟨rt₀, σ1, T, p, wp, sc, _, m1, St, h2, h3⟩) hr2
+    W.placed W.places W.tbs hA (fun C e r h1 h2 h3 ↦ hend w C e r hwin h1 ⟨rt₀, σ1, T, sc, _, m1, St, h2, h3⟩) hr2
   refine h.mono fun L hL1 ⟨j, h1, h2⟩ ↦ CutsFills.anti hK hD1 ⟨w, hL1, .inr ⟨⟨hA.pc, hwin⟩, j, h1, h2.imp_right fun ⟨h3, h4⟩ ↦ ⟨h3, ?_⟩⟩⟩
   exact FillsTo.map (fun _ _ h ↦ ⟨.inr (h.1.args fun _ h ↦ ⟨h.trace, h.prog, h.mem, h.height⟩), h.2⟩) (fun _ _ _ h ↦ .inr (h.args fun _ h ↦ ⟨h.trace, h.prog, h.mem, h.height⟩)) (fun _ h ↦ h) (fun _ h ↦ h) h4
+
+include hend
+
+/-- **From 1552 with a pool.** -/
+theorem Cx.Env.chain1552_in {rt₀ : Runtime} {σ1 : RtState} {T : Nat} {p wp : BitVec 64} {sc : Scratches} {a1 : BuildArgs} {m1 : MachineData}
+    {s : MachineState} (St : c.Started rt₀ σ1 T p wp sc a1 m1) (hL : a1.LanesHeld)
+    (hA : D2.EndAt none c.rt c.S σ1 T p wp c.cell sc a1 c.cd c.tb m1 s) (hD : D <+ C) (hr : Runs Host.exe s0 s) : CanIn μ b C s (fun L ↦ c.Chain Sf G K s0 L D) :=
+  E.chain1552_on_in I hK hG (fun w C e r h1 h2 h ↦ hend w C e r h1 h2 h.ended) St hL hA hD hr
+
+omit E I hG hend in
+/-- **What comes after the setup's return, in the chain**: the ends keep `K` and the pool's place, and the setup's two states are named before each of them. -/
+private theorem Cx.made_of {D0 C D' : List MachineState} {s q : MachineState} {r : ProverAsm.Runtime.X64.DispSite.SetupRun} {L : List MachineState} {w : MachineState} (hb : SetupBack c.rt c.Si c.tb c.off c.n (Disp.PlAt c.tb c.off) s q r)
+    (hC : D0 ++ [s] ++ [q] <+ C) (hD : D' <+ C) {Call : Nat → MachineState → Prop} {Done : Nat → MachineState → MachineState → Prop} {Stp : MachineState → Prop} {n t : Nat}
+    (h : FillsTo L Call Done Stp (EndOn G c.cd (fun w e L C ↦ K w e L C ∧ c.EndedOn r.p r.wp w.data e.data) w L) n t C) : FillsTo L Call Done Stp (EndOn G c.cd (c.Made D0 K) w L) n t D' :=
+  FillsTo.anti (fun hd h ↦ EndOn.anti (fun _ _ _ {_ _} hd h ↦ ⟨hK _ _ _ hd h.1, h.2⟩) hd h) hD ((h.keep hC).map (fun _ _ h ↦ h) (fun _ _ _ h ↦ h) (fun _ h ↦ h) fun _ ⟨⟨e, h1, h2⟩, hd⟩ ↦
+    ⟨e, h1, h2.imp_right fun ⟨h3, h4, h5⟩ ↦ ⟨h3, h4, s, q, r, hb, (hd.append (.refl [e])).trans h1, h5⟩⟩)
+
+omit E I hG hend in
+/-- The same from 1552 on. -/
+private theorem Cx.chain_made {D0 C D' : List MachineState} {s q : MachineState} {r : ProverAsm.Runtime.X64.DispSite.SetupRun} {L : List MachineState} (hb : SetupBack c.rt c.Si c.tb c.off c.n (Disp.PlAt c.tb c.off) s q r) (hC : D0 ++ [s] ++ [q] <+ C) (hD : D' <+ C)
+    (h : c.Chain Sf G (fun w e L C ↦ K w e L C ∧ c.EndedOn r.p r.wp w.data e.data) s0 L C) : c.Chain Sf G (c.Made D0 K) s0 L D' := by
+  obtain ⟨w, k1, k2⟩ := h
+  refine ⟨w, (hD.append (.refl [w])).trans k1, k2.imp_right fun ⟨k3, j, k5, k6⟩ ↦ ⟨k3, j, ((hD.append (.refl _)).append (.refl _)).trans k5, k6.imp_right fun ⟨k7, k9⟩ ↦ ⟨k7, ?_⟩⟩⟩
+  exact Cx.made_of hK hb (hC.trans ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _))) ((hD.append (.refl _)).append (.refl _)) k9
+
+/-- **From 118 with no pool and two threads or more**: the cuts at 1856 and 2009, the six fills, then 2656, **with the pool of the setup that ran on the way**: its call and its return are named after 118 and before 2656 (`Cx.Made`). `hfills`: the fills' contract with the setup's call named. -/
+theorem Cx.Env.chain_made_in (hfills : ProverAsm.Layout.TableFill.ColdFillsSpecBy c.rt Sf c.Si c.cell c.tb c.off (Disp.PlAt c.tb c.off) c.Stp) (H : c.Head Sr Ss) (hn2 : 2 ≤ c.n) (hr : Runs Host.exe s0 ⟨c.m0, Host.addrOf (c.cd + 118)⟩) :
+    CanIn μ b C ⟨c.m0, Host.addrOf (c.cd + 118)⟩ (fun L ↦ c.Chain Sf G (c.Made (C ++ [⟨c.m0, Host.addrOf (c.cd + 118)⟩]) K) s0 L (C ++ [⟨c.m0, Host.addrOf (c.cd + 118)⟩])) := by
+  have hcl := E.claim
+  have hbu := E.budget
+  have h8 := E.si8
+  have hsi := E.si
+  obtain ⟨κ, hκ⟩ := E.memLen
+  generalize hD0 : C ++ [⟨c.m0, Host.addrOf (c.cd + 118)⟩] = D0
+  have hM : ∀ w e L {C D}, D <+ C → c.Made D0 K w e L C → c.Made D0 K w e L D := fun _ _ _ {_ _} hd h ↦ ⟨hK _ _ _ hd h.1, h.2⟩
+  -- with a pool: the end for the pool at `r`
+  have hKr : ∀ {p wp : BitVec 64}, ∀ w e L {C D}, D <+ C → K w e L C ∧ c.EndedOn p wp w.data e.data → K w e L D ∧ c.EndedOn p wp w.data e.data := fun {_ _} _ _ _ {_ _} hd h ↦ ⟨hK _ _ _ hd h.1, h.2⟩
+  have hendr : ∀ {p wp : BitVec 64}, ∀ w C e, Runs Host.exe s0 e → c.Window w.data → e.pc = Host.addrOf (c.cd + 2656) → c.EndedOn p wp w.data e.data → CanIn μ b C e (fun L ↦ K w e L (C ++ [e]) ∧ c.EndedOn p wp w.data e.data) :=
+    fun w C e r h1 h2 h ↦ (hend w C e r h1 h2 h.ended).mono fun _ _ hk ↦ ⟨hk, h⟩
+  have stop : ∀ {C' : List MachineState} {q : MachineState}, D0 <+ C' → c.Stp q → Runs Host.exe s0 q → CanIn μ b C' q (fun L ↦ c.Chain Sf G (c.Made D0 K) s0 L D0) := fun hd h r ↦
+    .pure fun _ hL ↦ ⟨_, (hd.append (.refl _)).trans hL, .inl (hG _ h r)⟩
+  refine .oneCall (E.first_call H) (fun s hs r1 ↦ ?_) (fun _ _ hq r ↦ stop (by rw [← hD0]; exact List.sublist_append_left _ _) hq (hr.trans r)) fun _ _ r s hb hs r1 ↦ ?_
+  all_goals rw [hD0]; replace r1 := hr.trans r1
+  -- D1 set the pool up
+  swap
+  · rcases hs with (⟨h, -⟩ | ⟨-, _, _, _, ho, hs⟩) | hs
+    · cases h
+    · cases ho
+      obtain ⟨rt₀, σ1, p, wp, sc, m1, e1, e2, e3, K1, W, rfl, rfl, g, hA⟩ := hs
+      have St : c.Started rt₀ σ1 c.n r.p r.wp sc (onFoot c.a m1) m1 := ⟨e2, e3, by rw [e1]; rfl, ⟨_, .inl rfl⟩, W.buildPre, by rw [← W.tbs, e1]; rfl, rfl,
+        ⟨_, _, .inl rfl, ⟨_, rfl⟩, fun b hb ↦ .inl (List.mem_singleton.mp hb), fun _ ↦ W.line_live (by rw [e1]; rfl), W, K1⟩⟩
+      exact .next (D2.d2_run E.code.main E.code.padTail St.pre E.sr E.memset (St.off.symm ▸ E.drain) (by omega) E.drainS hA) fun s1 h1 _ r2 ↦
+        (E.chain1552_on_in I hKr hG hendr St E.held h1 (.refl _) (r1.trans r2)).mono fun _ _ h ↦ Cx.chain_made hK hb (List.sublist_append_left _ _)
+          (((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)).trans (List.sublist_append_left _ _)) h
+    · exact stop ((List.sublist_append_left _ _).trans (List.sublist_append_left _ _)) hs r1
+  rcases hs with (⟨-, hs⟩ | ⟨-, _, _, _, ho, -⟩) | hs
+  rotate_left
+  · cases ho
+  · exact stop (.refl _) hs r1
+  have hD1 : D0 <+ D0 ++ [s] := List.sublist_append_left _ _
+  refine .oneCall (E.coldArm_call hs) (fun w he r2 ↦ ?_) (fun _ _ hq r ↦ stop (hD1.trans (List.sublist_append_left _ _)) hq (r1.trans r)) fun s' bk r w hb he r2 ↦ ?_
+  all_goals replace r2 := r1.trans r2
+  -- D2 set the pool up
+  swap
+  · have hD2 : D0 ++ [s'] ++ [bk] <+ D0 ++ [s] ++ [s'] ++ [bk] := (hD1.append (.refl _)).append (.refl _)
+    have hD3 : D0 <+ D0 ++ [s] ++ [s'] ++ [bk] := (hD1.trans (List.sublist_append_left _ _)).trans (List.sublist_append_left _ _)
+    rcases he with he | ⟨h, -⟩ | ⟨_, _, _, ho, hpc, hn2, g, d, h0, hT, En⟩
+    · exact stop hD3 he r2
+    · cases h
+    cases ho
+    obtain ⟨m1, N, W, K1⟩ := Disp.newPool (k := c.cd) E.start E.link E.reads E.cold (hT.p.past.toPast E.start.buildPre) En hn2 (by omega) hsi
+    exact .next (D2.d2_warm E.code.main E.code.padTail N rfl hT h0 hpc E.drain (by omega) E.drainS) fun s1 h1 _ r3 ↦
+      (E.chain1552_on_in I hKr hG hendr ⟨N.startRegs, N.startRet, rfl, ⟨_, .inl rfl⟩, N.pre, W.tbs, rfl,
+        ⟨_, _, .inl rfl, ⟨_, rfl⟩, fun b hb ↦ .inl (List.mem_singleton.mp hb), fun _ ↦ W.line_live rfl, W, K1⟩⟩ E.held h1 (.refl _) (r2.trans r3)).mono fun _ _ h ↦
+        Cx.chain_made hK hb (hD2.trans (List.sublist_append_left _ _)) (hD3.trans (List.sublist_append_left _ _)) h
+  rcases he with he | ⟨-, he⟩ | ⟨_, _, _, ho, -⟩
+  rotate_left 2
+  · cases ho
+  · exact stop hD1 he r2
+  -- 1856 with no pool
+  have hwin : c.Window w.data := .inl (E.coldWin he)
+  have hpc : w.pc = Host.addrOf (c.cd + 1856) := by
+    obtain ⟨_, hA⟩ := he
+    exact hA.pc
+  have hDw : D0 ++ [w] <+ D0 ++ [s] ++ [w] := hD1.append (.refl _)
+  -- the chain from the join `j` on, whatever is named between the window and it
+  have wrap : ∀ {C' : List MachineState} {j : MachineState} {L : List MachineState}, D0 ++ [w] <+ C' → C' ++ [j] <+ L → (G j ∨ (j.pc = Host.addrOf (c.cd + 2009) ∧ c.Lanes w.data j.data) ∧
+      FillsTo L (fun t s ↦ (ColdCall c.Stp c.rt Sf c.Si c.cell c.tb c.off (c.cd + 2113) c.a t c.n s ∨ WarmCall c.Stp c.rt Sf c.cell c.tb c.off (c.cd + 2113) c.a t s) ∧ Runs Host.exe s0 s)
+        (fun t s r ↦ ColdDone c.rt Sf c.Si c.cell c.tb c.off (c.cd + 2113) c.a t c.n s r ∨ WarmDone c.rt Sf c.cell c.tb c.off (c.cd + 2113) c.a t s r)
+        (fun s ↦ c.Stp s ∧ Runs Host.exe s0 s) (EndOn G c.cd (c.Made D0 K) w L) 6 0 (D0 ++ [w] ++ [j])) → c.Chain Sf G (c.Made D0 K) s0 L D0 := fun hd hL h ↦
+    ⟨w, (hd.trans (List.sublist_append_left _ _)).trans hL, .inr ⟨⟨hpc, hwin⟩, _, (hd.append (.refl _)).trans hL, h⟩⟩
+  refine .oneCall (E.run1856_call he) (fun j h2 r3 ↦ ?_) (fun _ _ hq r ↦ stop ((hD1.trans (List.sublist_append_left _ _)).trans (List.sublist_append_left _ _)) hq (r2.trans r)) fun s' bk r j hb h2 r3 ↦ ?_
+  all_goals replace r3 := r2.trans r3
+  -- `run`'s dispatch (D3) set the pool up
+  swap
+  · have hD2 : D0 ++ [s'] ++ [bk] <+ D0 ++ [s] ++ [w] ++ [s'] ++ [bk] := ((hD1.trans (List.sublist_append_left _ _)).append (.refl _)).append (.refl _)
+    have hDw' : D0 ++ [w] <+ D0 ++ [s] ++ [w] ++ [s'] ++ [bk] := (hDw.trans (List.sublist_append_left _ _)).trans (List.sublist_append_left _ _)
+    rcases h2 with h2 | ⟨h3, h4, ⟨h, -⟩ | ⟨_, _, _, ho, rt₀, σ1, T, sc, a1, m1, g, s1, St, hL, hQ, J⟩⟩
+    · exact .pure fun _ hL ↦ wrap hDw' hL (.inl (hG j h2 r3))
+    · cases h
+    cases ho
+    obtain ⟨_, _, -, -, -, -, W, -⟩ := St.kept
+    obtain ⟨i, rfl | rfl⟩ := St.args
+    swap
+    · exact absurd rfl hL
+    exact (chain_2009_in (w := w) (Q := stackQ w.data) (Sf := Sf) (Sp := Sp) (off := c.off) hKr (E.stopOk i) hG E.code.main E.code.counters E.code.memory St.pre hL (St.off.symm ▸ E.drain) (by omega) E.drainS E.sr E.sm
+      E.free E.memcpy E.memcpyM (κ := κ) hκ E.taus I.sf I.columns I.sp I.padding St.off (I.warm.on _) W.placed W.tbs
+      (fun C e r' k1 k2 k3 ↦ hendr (p := r.p) (wp := r.wp) w C e r' hwin k1 ⟨rt₀, σ1, T, sc, _, m1, St, k2, k3⟩) (.inr ⟨g, s1, hQ, J⟩) r3).mono fun _ hL h ↦ wrap hDw' hL
+        (h.imp (fun h ↦ hG j h r3) fun h ↦ ⟨⟨h3, h4⟩, FillsTo.map (fun _ _ h ↦ ⟨.inr (h.1.args fun _ h ↦ ⟨h.trace, h.prog, h.mem, h.height⟩), h.2⟩)
+          (fun _ _ _ h ↦ .inr (h.args fun _ h ↦ ⟨h.trace, h.prog, h.mem, h.height⟩)) (fun _ h ↦ h) (fun _ h ↦ h) (Cx.made_of hK hb (hD2.trans (List.sublist_append_left _ _)) (hDw'.append (.refl _)) h)⟩)
+  rcases h2 with h2 | ⟨h3, h4, ⟨-, g, hQ, J⟩ | ⟨_, _, _, ho, -⟩⟩
+  · exact .pure fun _ hL ↦ wrap hDw hL (.inl (hG j h2 r3))
+  swap
+  · cases ho
+  -- a fill sets the pool up
+  have C0 : S4.ColdIn c.rt c.S c.σ0 c.tb c.off c.prog c.img c.steps c.a c.n c.pool c.wp0 c.line c.m0 := ⟨E.start, E.cold, E.link, E.reads, E.threads⟩
+  refine (C0.order_by2009_in (Q := stackQ w.data) (P := fun L C ↦ EndOn G c.cd (c.Made D0 K) w L C) (D0 := D0) (Pm := fun p wp L C ↦ EndOn G c.cd (fun w e L C ↦ K w e L C ∧ c.EndedOn p wp w.data e.data) w L C)
+    E.code.main (E.stopOk _) I.sf E.taus E.sr E.free I.columns I.sp I.padding (by rw [hκ]; exact Nat.two_pow_pos κ) I.cold I.warm (.of_call hfills) hn2 (fun _ {_ _} hd h ↦ h.anti hM hd) (fun _ _ _ {_ _} hd h ↦ h.anti hKr hd) ?_
+    (fun p wp D' st h hr ↦ ?_) E.held (.inr ⟨g, w, hQ, J⟩) ((hD1.trans (List.sublist_append_left _ _)).trans (List.sublist_append_left _ _)) r3).mono fun _ hL h ↦
+      wrap hDw hL (h.imp (fun h ↦ hG j h r3) fun h ↦ ⟨⟨h3, h4⟩, FillsTo.anti (fun hd h ↦ EndOn.anti hM hd h) (hDw.append (.refl _)) h⟩)
+  · rintro _ _ _ _ _ ⟨s', bk, r, hb, h1, rfl, rfl⟩ h2 ⟨e, k1, k2⟩
+    exact ⟨e, k1, k2.imp_right fun ⟨k3, k4, k5⟩ ↦ ⟨k3, k4, s', bk, r, hb, ((h1.trans h2).append (.refl [e])).trans k1, k5⟩⟩
+  obtain ⟨_, rt₀, σn, _, _, sc, m1, h1, h3, h4, K1, W, rfl, rfl, hA⟩ := h
+  have : StopOk c.Stp (onFoot c.a.freeLanes m1) := S4.stopOk_freed (E.stopOk c.a.inputs)
+  have ho : sc.off = c.off := by rw [h1]; rfl
+  exact end_2126_in (Stp := c.Stp) (Q := stackQ w.data) hG E.code.main E.code.counters E.code.memory W.buildPre (ho.symm ▸ E.drain) (by omega) E.drainS E.sr E.sm E.free E.memcpy E.memcpyM (κ := κ) hκ
+    (fun C e r k1 k2 k3 ↦ hendr w C e r hwin k1 ⟨rt₀, σn, c.n, sc, _, m1, ⟨h3, h4, ho, ⟨_, .inr rfl⟩, W.buildPre, by rw [← W.tbs, h1]; rfl, rfl,
+      ⟨_, _, .inr rfl, ⟨_, rfl⟩, fun b hb ↦ (List.mem_cons.mp hb).imp_right freed1_taken, fun ha ↦ absurd (congrArg BuildArgs.blocksBuf ha).symm E.held, W, K1⟩⟩, k2, k3⟩) hA hr
+
 
 /-- **From 118 with no pool and two threads or more**: the cuts at 1856 and 2009, the six fills, then 2656. -/
 theorem Cx.Env.chain_in (H : c.Head Sr Ss) (hn2 : 2 ≤ c.n) (hr : Runs Host.exe s0 ⟨c.m0, Host.addrOf (c.cd + 118)⟩) :
