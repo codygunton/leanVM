@@ -1,5 +1,6 @@
 module
 
+public import ProverAsm.Runtime.Mono
 public import ProverAsm.Runtime.DispatchRt
 public import ProverAsm.Runtime.FirstDispatch
 public import ProverAsm.Runtime.Ranges
@@ -139,7 +140,8 @@ theorem PoolSetUp.pre (h : PoolSetUp rt S σ σ' T tb p wp off m m') (hc : ColdP
     cellApart := fun i hi hq ↦ offF _ hq (.inl (.inr (.inr (inRange_add hi))))
     own := fun q hq ↦ (h.fresh q (.inl hq)).2.1
     got := fun l hl i hi hq ↦ not_taken ((hc.got.1 l hl).1.1 i hi) ((hc.got.1 l hl).2.2 i hi) (h.fresh _ (.inl hq)).1
-    parker := fun i hi ho ↦ ?_ }
+    parker := fun i hi ho ↦ ?_
+    parkAligned := fun i h0 hi ho ↦ parker_aligned (by rw [(hlive.2.2.2 i h0 hi).2.2.1 ho]; exact (hlive.2.2.2 i h0 hi).2.2.2) }
   obtain ⟨hb, hbw⟩ := hlive.2.2.1 i hi ho
   have hbp : ((threadOf m'.dmem wp i, threadBytes) : BitVec 64 × Nat) ≠ (p, poolBytes) := fun e ↦
     absurd (show threadBytes = poolBytes from congrArg Prod.snd e) (by decide)

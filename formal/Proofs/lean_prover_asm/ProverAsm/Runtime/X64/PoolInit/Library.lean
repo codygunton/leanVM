@@ -46,7 +46,7 @@ structure LibraryAt [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) : Prop wher
   futexWake : FutexWakeSpec S
   tls : TlsGetAddrSpec rt S tb
   plt : PltJmp "__tls_get_addr"
-  log10 : Log10Spec S
+  log10 : Log10Spec rt S
   cxa : CxaThreadAtexitSpec rt S
 
 /-- **The code of the setup**: its entry function, `Once::call`, the closure and what the thread loop calls. -/

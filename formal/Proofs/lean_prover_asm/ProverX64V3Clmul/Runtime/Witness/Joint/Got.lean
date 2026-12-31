@@ -201,12 +201,12 @@ example : ∃ k, ReallocSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "real
     (Deployment.C12.Target.reallocGotReturn_holds (wrt 64) 64 k 0 σ0 mJ cj.realloc hk hs stack8).1⟩
 
 /-- **C12.17 (log10) on the joint host**: `log10`'s call. -/
-example : ∃ k, Log10Spec 64 ∧ Host.prog[k]? = some (gotCall "log10") ∧ SlotBound mJ "log10" ∧ StackOk mJ 8 ∧
+example : ∃ k, Log10Spec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "log10") ∧ SlotBound mJ "log10" ∧ StackOk mJ 8 ∧
     step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_log10
   have hs := slot_bound "log10" (by decide)
-  exact ⟨k, cj.log10, hk, hs, stack8, (Deployment.C12.Target.log10GotReturn_holds 64 k mJ cj.log10 hk hs stack8).1⟩
+  exact ⟨k, cj.log10, hk, hs, stack8, (Deployment.C12.Target.log10GotReturn_holds (wrt 64) 64 k mJ cj.log10 hk hs stack8).1⟩
 
 /-- **C12.17 (destructor) on the joint host**: all premises of the tail call hold at Prove's entry, so it returns
 with `RtPost`. -/
