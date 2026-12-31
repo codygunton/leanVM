@@ -154,6 +154,13 @@ theorem aligned_bounds {m0 : MachineData} {n M : Nat} (hn : n = 48 + 32 + 3136 +
   have : (z - BitVec.ofNat 64 3136).toNat = z.toNat - 3136 := by bv_omega
   omega
 
+/-- **The aligned frame is 32-aligned.** -/
+theorem alignedBase_mod (m0 : MachineData) : (alignedBase m0).toNat % 32 = 0 := by
+  unfold alignedBase
+  obtain ⟨-, -, h3⟩ := mask_bounds (rspOf m0 - BitVec.ofNat 64 48)
+  rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+  omega
+
 /-- **The outer memory**, as a range of addresses: just below the aligned frame. -/
 theorem out_iff {S : Nat} {m0 : MachineData} (hR : hashManyStack S ≤ (rspOf m0).toNat)
     {a : BitVec 64} : Out S m0 a ↔ (alignedBase m0).toNat - (8 + max keccakFStack S) ≤ a.toNat ∧
