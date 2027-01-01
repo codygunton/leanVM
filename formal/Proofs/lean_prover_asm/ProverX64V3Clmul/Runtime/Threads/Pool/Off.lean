@@ -1399,6 +1399,16 @@ theorem ppos_back {m : Nat} (h : PPos k r i f rt cur wp tb off F n₀ m) (hB : B
     rw [ht] at ht'; cases ht'
     exact absurd (hfa.1.1 ▸ hbp) (not_back_lib H.hp H.hlib H.hsys)
 
+/-- **Not at the way back at the run's start, on the parking path** (`PPos … 0 0`) unless at 66: 195 as a place of the
+path needs a generation read before moment 0, and a segment or another place of the path is at no place of the way
+back (`ppos_back`). A worker at 66 at moment 0 is at a place of its loop, not of the parking path. -/
+theorem ppos_not_back0 (h : PPos k r i f rt cur wp tb off F 0 0)
+    (h66 : ∀ t, (r.s 0).thr i = some t → t.st.pc ≠ Host.addrOf (k + 66)) : ¬ Back k r i 0 := fun hB ↦ by
+  obtain ⟨t, ht, -, h6 | h19, -, h195⟩ := ppos_back H h hB
+  · exact h66 t ht h6.pc
+  · obtain ⟨-, l, -, hl, -⟩ := h195 h19.pc
+    exact Nat.not_lt_zero l hl
+
 /-- **Along the parking path**: from the parking at `n₀`, while no stop entry and no way back, the worker stands
 somewhere, each of its steps quiet on `F`. -/
 theorem ppos_run (h0 : PPos k r i f rt cur wp tb off F n₀ n₀) :
@@ -1765,6 +1775,39 @@ theorem startOff_end {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {p
     (h : StartEndAt r i sp0 tb p wp t x0 num n) : StartOff r F p i sp0 tb wp t x0 num n :=
   ⟨hpre, fun _ hM ↦ .inr ⟨n, Nat.le_refl _, hM, fun _ h1 h2 ↦ absurd h2 (by omega),
     fun _ h1 h2 ↦ absurd h2 (by omega), h⟩⟩
+
+/-- **`StartOff` at the run's start from the start's statement** (`StartSafe`'s conclusion from `0`, for every `M`):
+nothing comes before moment 0. -/
+theorem startOff_zero {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {p : BitVec 64} {i : Nat}
+    {sp0 tb wp t : BitVec 64} {x0 num : Nat} (h : ∀ M, Start.StartSafeAt r i 0 F sp0 tb p wp t x0 num M) :
+    StartOff r F p i sp0 tb wp t x0 num 0 :=
+  ⟨fun m hm ↦ absurd hm (Nat.not_lt_zero m), fun M _ ↦ h M⟩
+
+/-- **`StartOff` at the run's start from the start's statement `StartSafe`**, for a worker in its start at moment 0
+(`StartMid` on its view, the others holding `o 0 ≤ x0` of its handle's references): `StartSafe` at `n := 0` for every
+`M`, given the others' rely up to every `M` (`KeepOn … 0 0 M`, `CountOn … 0 M`), on every run. -/
+theorem startOff_of_safe {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop}
+    {R : DataMem → DataMem → Prop} {F : BitVec 64 → Prop} (hS : Start.StartSafe lib Call Spawn rt L S0 Lg R F)
+    (hTA : ThreadsAt lib Call Spawn L S0) (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L))
+    {r : Run (arch lib Call Spawn)} (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
+    {i : Nat} {t0 : Thr MachineState} {sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat}
+    (hH : Start.StartHyp Call Lg R tp (Start.StartKept L i box tp dp p wp np nl num) (Start.StartWr L i box tp wp num))
+    (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 3 < 2 ^ 63)
+    (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (ht0 : (r.s 0).thr i = some t0) (hrun : t0.mode = .run)
+    (hstk : Start.StartStackIn L i rt sp) (htls : Start.StartTlsIn L i t0.tb)
+    (hap : Start.StartStackApart L i rt sp box tp dp p wp np nl num)
+    (hca : Start.StartCountApart L i box tp dp p wp np nl num) (hwa : Start.StartWordsApart L i t0.tb box tp dp p wp np nl num)
+    (hmid : Start.StartMid rt sp t0.tb box tp dp p wp np num nl (o 0) (view t0.st (Vw r i 0)) (Vw r i 0))
+    (ho : o 0 ≤ x0) (hkeep : ∀ M, Lift.KeepOn r i F R 0 0 M) (hcount : ∀ M, Start.CountOn r i F tp o 0 M) :
+    StartOff r F p i sp t0.tb wp tp x0 num 0 :=
+  startOff_zero fun M ↦ hS hTA hLM hOA r hr0 hlg i 0 M t0 sp box tp dp p wp np x0 num nl o (Nat.zero_le M) hH hF
+    hx0 hal ht0 hrun hstk htls hap hca hwa hmid (hkeep M) ho (hcount M)
+
+/-- **`StartOff` at the run's start for a worker at its start's end** (at 51, at a named abort, or refused). -/
+theorem startOff_end0 {r : Run (arch lib Call Spawn)} {F : BitVec 64 → Prop} {p : BitVec 64} {i : Nat}
+    {sp0 tb wp t : BitVec 64} {x0 num : Nat} (h : StartEndAt r i sp0 tb p wp t x0 num 0) :
+    StartOff r F p i sp0 tb wp t x0 num 0 :=
+  startOff_end (fun m hm ↦ absurd hm (Nat.not_lt_zero m)) h
 
 /-- **Before its start's first end the worker is at no place of the way back.** -/
 def StartPcOff (k : Nat) (r : Run (arch lib Call Spawn)) (i : Nat) (sp0 tb p wp t : BitVec 64) (x0 num n_s : Nat) :

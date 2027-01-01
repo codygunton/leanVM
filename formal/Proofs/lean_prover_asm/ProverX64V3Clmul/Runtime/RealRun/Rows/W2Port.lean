@@ -59,10 +59,10 @@ def builderPK (e k : String) (rg : Stop → BitVec 64) (f : Stop → BView → B
 def claimOnceK (e k : String) : Premise :=
   { name := k, stops := [e], check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ (verdictOf (claimOnceVtableAtL (labelsOnce h) s) (argsText s), "") }
 
-def onceErrnoK (e k : String) (rg : Stop → BitVec 64) (o : Nat) : Premise :=
+def onceErrnoK (e k : String) (rg : Stop → BitVec 64) (o : Nat) (S : Nat := libStackW2) : Premise :=
   { name := k, stops := [e]
     check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦
-      (verdictOf (onceErrnoOkL (labelsOnce h) s libStackW2 (rg s + BitVec.ofNat 64 o)) (argsText s), s!"S = {libStackW2}") }
+      (verdictOf (onceErrnoOkL (labelsOnce h) s S (rg s + BitVec.ofNat 64 o)) (argsText s), s!"S = {S}") }
 
 def errnoNotOwnedK (e k : String) : Premise :=
   { name := k, stops := [e], check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ (verdictOf (errnoNotOwnedL (labelsOnce h) c.rcd s) (argsText s), "σ from stop.live") }
