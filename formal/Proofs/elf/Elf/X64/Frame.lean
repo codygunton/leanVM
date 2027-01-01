@@ -1,6 +1,7 @@
 module
 
 public import Bridge.Elf.X64.Basic
+public import Elf.X64.Sym.Access
 public import Elf.MemMono
 import all Kraken.X64.Semantics
 import all Kraken.X64.OmniSemantics
@@ -10,10 +11,17 @@ open Kraken.X64 (Operation)
 /-!
 # Data-memory monotonicity and framing for x86-64 `Host`
 
-Lifts `NativeRustc.MemSub` / `NativeRustc.MemFrame` through Kraken's x86-64 operational semantics
-(`Operation.interp`, `AvxOperation.interp`, `Directive.interp`, `Directives.interp`, `step1`)
-and `Eventually`. Any execution that succeeds in a sub-memory `d₁ ⊆ d₂` succeeds identically in
-`d₂`, preserving every byte outside `dom(d₁)`.
+One two-memory simulation through Kraken's x86-64 operational semantics (`Operation.interp`,
+`AvxOperation.interp`, `Directive.interp`, `Directives.interp`, `step1`): `step1Acc_sim`. A step
+whose accesses are within `Rd` and `Wr` (`Sym.step1Acc`) from a memory `d₁` is a step of the same
+kind from every `d₂` with `Rel d₁ d₂`, when `Rel` is a `MemSim`: a load of bytes the check allows
+reads from `d₂` what it reads from `d₁`, and a store keeps `Rel`.
+
+Its instance here is the write frame: with every access allowed and `Rel` the frame `MemFrame`, any
+execution that succeeds in a sub-memory `d₁ ⊆ d₂` succeeds identically in `d₂`, preserving every
+byte outside `dom(d₁)` (`step1_frame_dmem`, `Eventually.frame_dmem`). The read frame
+(`step1Acc_agree`, the threads' `Runtime/Threads/ReadFrame.lean`) is the instance with `Rel`
+agreement on `Rd` and `Wr`.
 -/
 
 namespace NativeRustcX64
@@ -123,19 +131,6 @@ private theorem sdivSet_zmms_df (w : Width) (b : w.type) (n : Int) (s : MachineD
     (sdivSet w b n s).zmms = s.zmms ∧ (sdivSet w b n s).df = s.df := by
   cases w <;> exact ⟨rfl, rfl⟩
 
-/-- A division's tail frames when its states differ only in their data memory, which frames. -/
-private theorem divTail_frame {d₀ d₂₀ : DataMem} {fault : Bool} {s : MachineData} {d₂ : DataMem}
-    {next₁ next₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hf : MemFrame d₀ d₂₀ s.dmem d₂)
-    (hnext : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (next₁ m₁).All P → (next₂ { m₁ with dmem := d₂' }).All Q)
-    (h : (divTail fault s next₁).All P) : (divTail fault { s with dmem := d₂ } next₂).All Q := by
-  unfold divTail at h ⊢
-  cases fault
-  · intro st
-    exact hnext { s with status := st } d₂ hf (h st)
-  · exact h
-
 /-- A division's tail keeps `zmms` and `df` when its state does. -/
 private theorem divTail_preserves {m s : MachineData} {fault : Bool}
     {next₁ next₂ : MachineData → Effects} {P Q : MachineState → Prop}
@@ -174,166 +169,294 @@ private theorem require_write_frame (addr : BitVec 64) (bytes : UInt64)
   · simp only [hle, ↓reduceDIte, Kraken.Effects.All] at h ⊢
     exact hok h
 
-private theorem load_frame {d₀ d₂₀ : DataMem} {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂) (addr : BitVec 64) (w : Width)
+
+private theorem choice_frame {c : Prop} [Decidable c] {α : Type} [Kraken.NondetSupportingType α]
+    {v : α} {k₁ k₂ : α → Effects} {P Q : MachineState → Prop}
+    (hk : ∀ x, (k₁ x).All P → (k₂ x).All Q)
+    (h : (if c then k₁ v else undefined k₁).All P) :
+    (if c then k₂ v else undefined k₂).All Q := by
+  by_cases hc : c
+  · simp only [hc, ↓reduceIte] at h ⊢
+    exact hk v h
+  · simp only [hc, ↓reduceIte, Kraken.Effects.All] at h ⊢
+    intro x
+    exact hk x (h x)
+
+
+/-! ## The simulation -/
+
+/-- **A two-memory simulation** for the accesses `Rd` and `Wr`: from memories related by `Rel`, a
+load of bytes of `Rd` or `Wr` that succeeds in the first reads the same from the second, and a store
+of bytes of `Wr` over mapped bytes of the first keeps `Rel`. -/
+class MemSim (Rd Wr : BitVec 64 → Prop) (Rel : DataMem → DataMem → Prop) : Prop where
+  load {d₁ d₂ : DataMem} {a : BitVec 64} {n : Nat} {v : Int} : Rel d₁ d₂ →
+    (∀ i < n, Rd (a + BitVec.ofNat 64 i) ∨ Wr (a + BitVec.ofNat 64 i)) →
+    Mem.loadInt d₁ a n = some v → Mem.loadInt d₂ a n = some v
+  store {d₁ d₂ : DataMem} {a : BitVec 64} {n : Nat} {v₀ : Int} : Rel d₁ d₂ →
+    (∀ i < n, Wr (a + BitVec.ofNat 64 i)) → Mem.loadInt d₁ a n = some v₀ →
+    ∀ v : Int, Rel (Mem.storeInt d₁ a n v) (Mem.storeInt d₂ a n v)
+
+section
+variable {Rd Wr : BitVec 64 → Prop} {Rel : DataMem → DataMem → Prop} [MemSim Rd Wr Rel]
+
+/-- The low bytes an AVX extension reads fit in a span. -/
+private theorem avxLowBytes_lt (w : AvxWidth) (a b : Width) : w.bits / a.bits * b.bytes < 2 ^ 64 := by
+  have h2 : w.bits ≤ 512 := by cases w <;> decide
+  have h3 : b.bytes ≤ 8 := by cases b <;> decide
+  exact Nat.lt_of_le_of_lt (Nat.mul_le_mul (Nat.le_trans (Nat.div_le_self _ _) h2) h3) (by decide)
+
+/-- A branch on a `Bool` is framed by framing both arms. -/
+private theorem ite_sim {c : Bool} {a₁ b₁ a₂ b₂ : Effects} {P Q : MachineState → Prop}
+    (ha : a₁.AllAcc Rd Wr P → a₂.AllAcc Rd Wr Q) (hb : b₁.AllAcc Rd Wr P → b₂.AllAcc Rd Wr Q)
+    (h : (if c = true then a₁ else b₁).AllAcc Rd Wr P) : (if c = true then a₂ else b₂).AllAcc Rd Wr Q := by
+  cases c
+  · exact hb h
+  · exact ha h
+
+omit [MemSim Rd Wr Rel] in
+/-- A division's tail frames when its states differ only in their data memory, which frames. -/
+private theorem divTail_sim {fault : Bool} {s : MachineData} {d₂ : DataMem}
+    {next₁ next₂ : MachineData → Effects} {P Q : MachineState → Prop}
+    (hf : Rel s.dmem d₂)
+    (hnext : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (next₁ m₁).AllAcc Rd Wr P → (next₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (divTail fault s next₁).AllAcc Rd Wr P) : (divTail fault { s with dmem := d₂ } next₂).AllAcc Rd Wr Q := by
+  unfold divTail at h ⊢
+  cases fault
+  · intro st
+    exact hnext { s with status := st } d₂ hf (h st)
+  · exact h
+
+/-- **A read's request puts its bytes within `Rd`.** -/
+private theorem require_read_sim (addr : BitVec 64) (n : Nat) (hn : n < 2 ^ 64)
+    {ok₁ ok₂ : Unit → Effects} {P Q : MachineState → Prop}
+    (hok : (∀ i < n, Rd (addr + BitVec.ofNat 64 i)) → (ok₁ ()).AllAcc Rd Wr P → (ok₂ ()).AllAcc Rd Wr Q)
+    (h : (Kraken.require_access require_read_access addr (UInt64.ofNat n) ok₁).AllAcc Rd Wr P) :
+    (Kraken.require_access require_read_access addr (UInt64.ofNat n) ok₂).AllAcc Rd Wr Q := by
+  have hb : (UInt64.ofNat n).toNat = n := by rw [UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt hn
+  have ha := addr.isLt
+  have hat : ∀ i, i < n → (addr + BitVec.ofNat 64 i).toNat = (addr.toNat + i) % 2 ^ 64 := fun i hi => by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans hi hn)]
+  unfold Kraken.require_access at h ⊢
+  dsimp only at h ⊢
+  by_cases hle : addr.toFin.castSucc.val + (UInt64.ofNat n).toNat ≤ UInt64.size
+  · simp only [hle, ↓reduceDIte, Kraken.Effects.AllAcc] at h ⊢
+    refine ⟨h.1, hok (fun i hi => ?_) h.2⟩
+    rw [hb] at hle
+    simp only [Fin.val_castSucc, BitVec.val_toFin, UInt64.size] at hle
+    have e := hat i hi
+    rw [Nat.mod_eq_of_lt (by omega)] at e
+    refine h.1 _ ?_ ?_ <;> simp only [Fin.val_castSucc, BitVec.val_toFin, hb, e] <;> omega
+  · simp only [hle, ↓reduceDIte, Kraken.Effects.AllAcc] at h ⊢
+    refine ⟨h.1, h.2.1, hok (fun i hi => ?_) h.2.2⟩
+    rw [hb] at hle
+    simp only [Fin.val_castSucc, BitVec.val_toFin, UInt64.size] at hle
+    have e := hat i hi
+    by_cases hw : addr.toNat + i < 2 ^ 64
+    · rw [Nat.mod_eq_of_lt hw] at e
+      refine h.1 _ ?_ ?_
+      · simp only [Fin.val_castSucc, BitVec.val_toFin, e]; omega
+      · simp only [Fin.val_last, UInt64.size, e]; omega
+    · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)] at e
+      refine h.2.1 _ (Nat.zero_le _) ?_
+      simp only [Fin.val_castSucc, BitVec.val_toFin, UInt64.size, hb, e]
+      omega
+
+/-- **A write's request puts its bytes within `Wr`.** -/
+private theorem require_write_sim (addr : BitVec 64) (n : Nat) (hn : n < 2 ^ 64)
+    {ok₁ ok₂ : Unit → Effects} {P Q : MachineState → Prop}
+    (hok : (∀ i < n, Wr (addr + BitVec.ofNat 64 i)) → (ok₁ ()).AllAcc Rd Wr P → (ok₂ ()).AllAcc Rd Wr Q)
+    (h : (Kraken.require_access require_write_access addr (UInt64.ofNat n) ok₁).AllAcc Rd Wr P) :
+    (Kraken.require_access require_write_access addr (UInt64.ofNat n) ok₂).AllAcc Rd Wr Q := by
+  have hb : (UInt64.ofNat n).toNat = n := by rw [UInt64.toNat_ofNat']; exact Nat.mod_eq_of_lt hn
+  have ha := addr.isLt
+  have hat : ∀ i, i < n → (addr + BitVec.ofNat 64 i).toNat = (addr.toNat + i) % 2 ^ 64 := fun i hi => by
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_trans hi hn)]
+  unfold Kraken.require_access at h ⊢
+  dsimp only at h ⊢
+  by_cases hle : addr.toFin.castSucc.val + (UInt64.ofNat n).toNat ≤ UInt64.size
+  · simp only [hle, ↓reduceDIte, Kraken.Effects.AllAcc] at h ⊢
+    refine ⟨h.1, hok (fun i hi => ?_) h.2⟩
+    rw [hb] at hle
+    simp only [Fin.val_castSucc, BitVec.val_toFin, UInt64.size] at hle
+    have e := hat i hi
+    rw [Nat.mod_eq_of_lt (by omega)] at e
+    refine h.1 _ ?_ ?_ <;> simp only [Fin.val_castSucc, BitVec.val_toFin, hb, e] <;> omega
+  · simp only [hle, ↓reduceDIte, Kraken.Effects.AllAcc] at h ⊢
+    refine ⟨h.1, h.2.1, hok (fun i hi => ?_) h.2.2⟩
+    rw [hb] at hle
+    simp only [Fin.val_castSucc, BitVec.val_toFin, UInt64.size] at hle
+    have e := hat i hi
+    by_cases hw : addr.toNat + i < 2 ^ 64
+    · rw [Nat.mod_eq_of_lt hw] at e
+      refine h.1 _ ?_ ?_
+      · simp only [Fin.val_castSucc, BitVec.val_toFin, e]; omega
+      · simp only [Fin.val_last, UInt64.size, e]; omega
+    · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)] at e
+      refine h.2.1 _ (Nat.zero_le _) ?_
+      simp only [Fin.val_castSucc, BitVec.val_toFin, UInt64.size, hb, e]
+      omega
+
+private theorem load_frame {m : MachineData} {d₂ : DataMem}
+    (hf : Rel m.dmem d₂) (addr : BitVec 64) (w : Width)
     {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (m.load addr w ret₁).All P) :
-    (({ m with dmem := d₂ }).load addr w ret₂).All Q := by
+    (hret : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ v m₁).AllAcc Rd Wr P → (ret₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (m.load addr w ret₁).AllAcc Rd Wr P) :
+    (({ m with dmem := d₂ }).load addr w ret₂).AllAcc Rd Wr Q := by
   unfold MachineData.load at h ⊢
-  refine require_read_frame addr _ (fun h1 => ?_) h
+  refine require_read_sim addr w.bytes (by cases w <;> decide) (fun hr h1 => ?_) h
   cases hl : Mem.loadInt m.dmem addr w.bytes with
   | none =>
     rw [hl] at h1
     exact False.elim h1
   | some v =>
     rw [hl] at h1
-    rw [loadInt_mono hf.sub hl]
+    rw [MemSim.load (Rd := Rd) (Wr := Wr) hf (fun i hi => .inl (hr i hi)) hl]
     exact hret _ m d₂ hf h1
 
-private theorem loadAvx_frame {d₀ d₂₀ : DataMem} {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂) (addr : BitVec 64) (w : AvxWidth) (checkAlign : Bool)
+private theorem loadAvx_frame {m : MachineData} {d₂ : DataMem}
+    (hf : Rel m.dmem d₂) (addr : BitVec 64) (w : AvxWidth) (checkAlign : Bool)
     {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (m.loadAvx addr w ret₁ checkAlign).All P) :
-    (({ m with dmem := d₂ }).loadAvx addr w ret₂ checkAlign).All Q := by
+    (hret : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ v m₁).AllAcc Rd Wr P → (ret₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (m.loadAvx addr w ret₁ checkAlign).AllAcc Rd Wr P) :
+    (({ m with dmem := d₂ }).loadAvx addr w ret₂ checkAlign).AllAcc Rd Wr Q := by
   unfold MachineData.loadAvx at h ⊢
   by_cases ha : (checkAlign && !isAligned w.bytes addr) = true
-  · simp only [ha, ↓reduceIte, Kraken.Effects.All] at h
+  · simp only [ha, ↓reduceIte, Kraken.Effects.AllAcc] at h
   · simp only [ha, Bool.false_eq_true, ↓reduceIte] at h ⊢
-    refine require_read_frame addr _ (fun h1 => ?_) h
+    refine require_read_sim addr w.bytes (by cases w <;> decide) (fun hr h1 => ?_) h
     cases hl : Mem.loadInt m.dmem addr w.bytes with
     | none =>
       rw [hl] at h1
       exact False.elim h1
     | some v =>
       rw [hl] at h1
-      rw [loadInt_mono hf.sub hl]
+      rw [MemSim.load (Rd := Rd) (Wr := Wr) hf (fun i hi => .inl (hr i hi)) hl]
       exact hret _ m d₂ hf h1
 
-private theorem store_frame {d₀ d₂₀ : DataMem} {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂) (addr : BitVec 64) {w : Width} (v : w.type)
+private theorem store_frame {m : MachineData} {d₂ : DataMem}
+    (hf : Rel m.dmem d₂) (addr : BitVec 64) {w : Width} (v : w.type)
     {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ m₁).All P → (ret₂ { m₁ with dmem := d₂' }).All Q)
-    (h : (m.store addr v ret₁).All P) :
-    (({ m with dmem := d₂ }).store addr v ret₂).All Q := by
+    (hret : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ m₁).AllAcc Rd Wr P → (ret₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (m.store addr v ret₁).AllAcc Rd Wr P) :
+    (({ m with dmem := d₂ }).store addr v ret₂).AllAcc Rd Wr Q := by
   unfold MachineData.store at h ⊢
-  refine require_write_frame addr _ (fun h1 => ?_) h
+  refine require_write_sim addr w.bytes (by cases w <;> decide) (fun hw h1 => ?_) h
   cases hl : Mem.loadInt m.dmem addr w.bytes with
   | none =>
     rw [hl] at h1
     exact False.elim h1
   | some v₀ =>
     rw [hl] at h1
-    rw [loadInt_mono hf.sub hl]
+    rw [MemSim.load (Rd := Rd) (Wr := Wr) hf (fun i hi => .inr (hw i hi)) hl]
     exact hret { m with dmem := Mem.storeInt m.dmem addr w.bytes v.toInt }
-      (Mem.storeInt d₂ addr w.bytes v.toInt) (storeInt_frame hf hl v.toInt) h1
+      (Mem.storeInt d₂ addr w.bytes v.toInt) (MemSim.store (Rd := Rd) (Wr := Wr) hf hw hl v.toInt) h1
 
-private theorem storeAvx_frame {d₀ d₂₀ : DataMem} {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂) (addr : BitVec 64) {w : AvxWidth} (v : w.type)
+private theorem storeAvx_frame {m : MachineData} {d₂ : DataMem}
+    (hf : Rel m.dmem d₂) (addr : BitVec 64) {w : AvxWidth} (v : w.type)
     (checkAlign : Bool) {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ m₁).All P → (ret₂ { m₁ with dmem := d₂' }).All Q)
-    (h : (m.storeAvx addr v ret₁ checkAlign).All P) :
-    (({ m with dmem := d₂ }).storeAvx addr v ret₂ checkAlign).All Q := by
+    (hret : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ m₁).AllAcc Rd Wr P → (ret₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (m.storeAvx addr v ret₁ checkAlign).AllAcc Rd Wr P) :
+    (({ m with dmem := d₂ }).storeAvx addr v ret₂ checkAlign).AllAcc Rd Wr Q := by
   unfold MachineData.storeAvx at h ⊢
   by_cases ha : (checkAlign && !isAligned w.bytes addr) = true
-  · simp only [ha, ↓reduceIte, Kraken.Effects.All] at h
+  · simp only [ha, ↓reduceIte, Kraken.Effects.AllAcc] at h
   · simp only [ha, Bool.false_eq_true, ↓reduceIte] at h ⊢
-    refine require_write_frame addr _ (fun h1 => ?_) h
+    refine require_write_sim addr w.bytes (by cases w <;> decide) (fun hw h1 => ?_) h
     cases hl : Mem.loadInt m.dmem addr w.bytes with
     | none =>
       rw [hl] at h1
       exact False.elim h1
     | some v₀ =>
       rw [hl] at h1
-      rw [loadInt_mono hf.sub hl]
+      rw [MemSim.load (Rd := Rd) (Wr := Wr) hf (fun i hi => .inr (hw i hi)) hl]
       exact hret { m with dmem := Mem.storeInt m.dmem addr w.bytes v.toInt }
-        (Mem.storeInt d₂ addr w.bytes v.toInt) (storeInt_frame hf hl v.toInt) h1
+        (Mem.storeInt d₂ addr w.bytes v.toInt) (MemSim.store (Rd := Rd) (Wr := Wr) hf hw hl v.toInt) h1
 
-private theorem regOrMem_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : Width}
+private theorem regOrMem_frame [Kraken.Labels] [AddressSize] {w : Width}
     (o : RegOrMem w) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (o.interp m p ret₁).All P) :
-    (o.interp { m with dmem := d₂ } p ret₂).All Q := by
+    (hret : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ v m₁).AllAcc Rd Wr P → (ret₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (o.interp m p ret₁).AllAcc Rd Wr P) :
+    (o.interp { m with dmem := d₂ } p ret₂).AllAcc Rd Wr Q := by
   cases o with
   | reg r => exact hret _ m d₂ hf h
   | mem a => exact load_frame hf _ w hret h
 
-private theorem avxRegOrMem_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : AvxWidth}
+private theorem avxRegOrMem_frame [Kraken.Labels] [AddressSize] {w : AvxWidth}
     (o : AvxRegOrMem w) (p : Std.Rco Int64) (checkAlign : Bool) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (o.interp m p ret₁ checkAlign).All P) :
-    (o.interp { m with dmem := d₂ } p ret₂ checkAlign).All Q := by
+    (hret : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ v m₁).AllAcc Rd Wr P → (ret₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (o.interp m p ret₁ checkAlign).AllAcc Rd Wr P) :
+    (o.interp { m with dmem := d₂ } p ret₂ checkAlign).AllAcc Rd Wr Q := by
   cases o with
   | avx r => exact hret _ m d₂ hf h
   | mem a => exact loadAvx_frame hf _ w checkAlign hret h
 
-private theorem operand_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : Width}
+private theorem operand_frame [Kraken.Labels] [AddressSize] {w : Width}
     (o : Operand w) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (o.interp m p ret₁).All P) :
-    (o.interp { m with dmem := d₂ } p ret₂).All Q := by
+    (hret : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ v m₁).AllAcc Rd Wr P → (ret₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (o.interp m p ret₁).AllAcc Rd Wr P) :
+    (o.interp { m with dmem := d₂ } p ret₂).AllAcc Rd Wr Q := by
   cases o with
   | regOrMem rm => exact regOrMem_frame rm p hf hret h
   | imm v => exact hret _ m d₂ hf h
 
-private theorem avxShiftCount_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem}
+private theorem avxShiftCount_frame [Kraken.Labels] [AddressSize]
     (c : AvxShiftCount) (p : Std.Rco Int64) (checkAlign : Bool) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : Nat → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (c.interp m p ret₁ checkAlign).All P) :
-    (c.interp { m with dmem := d₂ } p ret₂ checkAlign).All Q := by
+    (hret : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ v m₁).AllAcc Rd Wr P → (ret₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (c.interp m p ret₁ checkAlign).AllAcc Rd Wr P) :
+    (c.interp { m with dmem := d₂ } p ret₂ checkAlign).AllAcc Rd Wr Q := by
   cases c with
   | regOrMem rm =>
     exact avxRegOrMem_frame rm p checkAlign hf
       (fun v m₁ d₂' hf1 h1 => hret (v.take 64).toNat m₁ d₂' hf1 h1) h
   | imm8 _ => exact hret _ m d₂ hf h
 
-private theorem relRegOrMem_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem}
+private theorem relRegOrMem_frame [Kraken.Labels] [AddressSize]
     (o : RelRegOrMem) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : BitVec 64 → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (o.interp m p ret₁).All P) :
-    (o.interp { m with dmem := d₂ } p ret₂).All Q := by
+    (hret : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ v m₁).AllAcc Rd Wr P → (ret₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (o.interp m p ret₁).AllAcc Rd Wr P) :
+    (o.interp { m with dmem := d₂ } p ret₂).AllAcc Rd Wr Q := by
   cases o with
   | rel c => exact hret _ m d₂ hf h
   | reg r => exact hret _ m d₂ hf h
   | mem a => exact load_frame hf _ .W64 hret h
 
-private theorem rmw_frame {d₀ d₂₀ : DataMem} {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂) (addr : BitVec 64) (w : Width) (op : w.type → Option w.type)
+private theorem rmw_frame {m : MachineData} {d₂ : DataMem}
+    (hf : Rel m.dmem d₂) (addr : BitVec 64) (w : Width) (op : w.type → Option w.type)
     {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (m.rmw addr w op ret₁).All P) :
-    (({ m with dmem := d₂ }).rmw addr w op ret₂).All Q := by
+    (hret : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ v m₁).AllAcc Rd Wr P → (ret₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (m.rmw addr w op ret₁).AllAcc Rd Wr P) :
+    (({ m with dmem := d₂ }).rmw addr w op ret₂).AllAcc Rd Wr Q := by
   unfold MachineData.rmw Kraken.Effects.rmw at h ⊢
-  refine require_read_frame addr _ (fun h1 => ?_) h
-  refine require_write_frame addr _ (fun h2 => ?_) h1
+  refine require_read_sim addr w.bytes (by cases w <;> decide) (fun hr h1 => ?_) h
+  refine require_write_sim addr w.bytes (by cases w <;> decide) (fun hw h2 => ?_) h1
   cases hl : Mem.loadInt m.dmem addr w.bytes with
   | none =>
     rw [hl] at h2
     exact False.elim h2
   | some i =>
     rw [hl] at h2
-    rw [loadInt_mono hf.sub hl]
+    rw [MemSim.load (Rd := Rd) (Wr := Wr) hf (fun i hi => .inl (hr i hi)) hl]
     dsimp only at h2 ⊢
     cases hop : op (BitVec.ofInt w.bits i) with
     | none =>
@@ -342,16 +465,16 @@ private theorem rmw_frame {d₀ d₂₀ : DataMem} {m : MachineData} {d₂ : Dat
     | some v =>
       rw [hop] at h2
       exact hret _ { m with dmem := Mem.storeInt m.dmem addr w.bytes v.toInt }
-        (Mem.storeInt d₂ addr w.bytes v.toInt) (storeInt_frame hf hl v.toInt) h2
+        (Mem.storeInt d₂ addr w.bytes v.toInt) (MemSim.store (Rd := Rd) (Wr := Wr) hf hw hl v.toInt) h2
 
-private theorem set_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : Width}
+private theorem set_frame [Kraken.Labels] [AddressSize] {w : Width}
     (d : Dst w) (v : w.type) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ m₁).All P → (ret₂ { m₁ with dmem := d₂' }).All Q)
-    (h : (m.set d v p ret₁).All P) :
-    (({ m with dmem := d₂ }).set d v p ret₂).All Q := by
+    (hret : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ m₁).AllAcc Rd Wr P → (ret₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (m.set d v p ret₁).AllAcc Rd Wr P) :
+    (({ m with dmem := d₂ }).set d v p ret₂).AllAcc Rd Wr Q := by
   cases d with
   | reg r =>
     dsimp only [MachineData.set, MachineData.setReg] at h ⊢
@@ -359,24 +482,24 @@ private theorem set_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem}
     exact hf
   | mem a => exact store_frame hf _ v hret h
 
-private theorem set_status_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : Width}
+private theorem set_status_frame [Kraken.Labels] [AddressSize] {w : Width}
     (d : Dst w) (v : w.type) (st : StatusFlags) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ m₁).All P → (ret₂ { m₁ with dmem := d₂' }).All Q)
-    (h : ({ m with status := st }.set d v p ret₁).All P) :
-    (({ { m with dmem := d₂ } with status := st }).set d v p ret₂).All Q :=
+    (hret : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ m₁).AllAcc Rd Wr P → (ret₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : ({ m with status := st }.set d v p ret₁).AllAcc Rd Wr P) :
+    (({ { m with dmem := d₂ } with status := st }).set d v p ret₂).AllAcc Rd Wr Q :=
   set_frame (m := { m with status := st }) d v p hf hret h
 
-private theorem setAvx_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : AvxWidth}
+private theorem setAvx_frame [Kraken.Labels] [AddressSize] {w : AvxWidth}
     (d : AvxDst w) (v : w.type) (p : Std.Rco Int64) (checkAlign : Bool)
-    {m : MachineData} {d₂ : DataMem} (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    {m : MachineData} {d₂ : DataMem} (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ m₁).All P → (ret₂ { m₁ with dmem := d₂' }).All Q)
-    (h : (m.setAvx d v p ret₁ checkAlign).All P) :
-    (({ m with dmem := d₂ }).setAvx d v p ret₂ checkAlign).All Q := by
+    (hret : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ m₁).AllAcc Rd Wr P → (ret₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (m.setAvx d v p ret₁ checkAlign).AllAcc Rd Wr P) :
+    (({ m with dmem := d₂ }).setAvx d v p ret₂ checkAlign).AllAcc Rd Wr Q := by
   cases d with
   | avx r =>
     dsimp only [MachineData.setAvx, MachineData.setAvxReg] at h ⊢
@@ -384,14 +507,14 @@ private theorem setAvx_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataM
     exact hf
   | mem a => exact storeAvx_frame hf _ v checkAlign hret h
 
-private theorem setAvxLegacy_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : AvxWidth}
+private theorem setAvxLegacy_frame [Kraken.Labels] [AddressSize] {w : AvxWidth}
     (d : AvxDst w) (v : w.type) (p : Std.Rco Int64) (checkAlign : Bool)
-    {m : MachineData} {d₂ : DataMem} (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    {m : MachineData} {d₂ : DataMem} (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ m₁).All P → (ret₂ { m₁ with dmem := d₂' }).All Q)
-    (h : (m.setAvxLegacy d v p ret₁ checkAlign).All P) :
-    (({ m with dmem := d₂ }).setAvxLegacy d v p ret₂ checkAlign).All Q := by
+    (hret : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ m₁).AllAcc Rd Wr P → (ret₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (m.setAvxLegacy d v p ret₁ checkAlign).AllAcc Rd Wr P) :
+    (({ m with dmem := d₂ }).setAvxLegacy d v p ret₂ checkAlign).AllAcc Rd Wr Q := by
   cases d with
   | avx r =>
     dsimp only [MachineData.setAvxLegacy, MachineData.setAvxLegacyReg] at h ⊢
@@ -409,20 +532,21 @@ private theorem foldl_stepString_dmem [AddressSize] (rs : List Reg64) (m : Machi
   | cons r rs ih =>
     simpa [List.foldl, MachineData.stepString] using ih (m.stepString r 0)
 
-private theorem repeatString_frame [AddressSize] {d₀ d₂₀ : DataMem}
+omit [MemSim Rd Wr Rel] in
+private theorem repeatString_frame [AddressSize]
     (step : MachineData → (MachineData → Effects) → Effects)
     (hstep : ∀ (m₁ : MachineData) (d₂' : DataMem) {k₁ k₂ : MachineData → Effects}
       {P Q : MachineState → Prop},
-      MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (∀ m₂ d₂'', MemFrame d₀ d₂₀ m₂.dmem d₂'' →
-        (k₁ m₂).All P → (k₂ { m₂ with dmem := d₂'' }).All Q) →
-      (step m₁ k₁).All P → (step { m₁ with dmem := d₂' } k₂).All Q)
-    (count : Nat) {m : MachineData} {d₂ : DataMem} (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+      Rel m₁.dmem d₂' →
+      (∀ m₂ d₂'', Rel m₂.dmem d₂'' →
+        (k₁ m₂).AllAcc Rd Wr P → (k₂ { m₂ with dmem := d₂'' }).AllAcc Rd Wr Q) →
+      (step m₁ k₁).AllAcc Rd Wr P → (step { m₁ with dmem := d₂' } k₂).AllAcc Rd Wr Q)
+    (count : Nat) {m : MachineData} {d₂ : DataMem} (hf : Rel m.dmem d₂)
     {next₁ next₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hnext : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (next₁ m₁).All P → (next₂ { m₁ with dmem := d₂' }).All Q)
-    (h : (MachineData.repeatString step count m next₁).All P) :
-    (MachineData.repeatString step count { m with dmem := d₂ } next₂).All Q := by
+    (hnext : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (next₁ m₁).AllAcc Rd Wr P → (next₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (MachineData.repeatString step count m next₁).AllAcc Rd Wr P) :
+    (MachineData.repeatString step count { m with dmem := d₂ } next₂).AllAcc Rd Wr Q := by
   induction count generalizing m d₂ with
   | zero => exact hnext m d₂ hf h
   | succ c ih =>
@@ -430,25 +554,26 @@ private theorem repeatString_frame [AddressSize] {d₀ d₂₀ : DataMem}
     exact hstep m d₂ hf (fun m₁ d₂' hf' h' =>
       ih (m := m₁.stepString .rcx (-1)) (d₂ := d₂') hf' h') h
 
-private theorem repString_frame [address_size : AddressSize] {d₀ d₂₀ : DataMem}
+omit [MemSim Rd Wr Rel] in
+private theorem repString_frame [address_size : AddressSize]
     (step : MachineData → (MachineData → Effects) → Effects)
     (hstep : ∀ (m₁ : MachineData) (d₂' : DataMem) {k₁ k₂ : MachineData → Effects}
       {P Q : MachineState → Prop},
-      MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (∀ m₂ d₂'', MemFrame d₀ d₂₀ m₂.dmem d₂'' →
-        (k₁ m₂).All P → (k₂ { m₂ with dmem := d₂'' }).All Q) →
-      (step m₁ k₁).All P → (step { m₁ with dmem := d₂' } k₂).All Q)
-    (rs : List Reg64) {m : MachineData} {d₂ : DataMem} (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+      Rel m₁.dmem d₂' →
+      (∀ m₂ d₂'', Rel m₂.dmem d₂'' →
+        (k₁ m₂).AllAcc Rd Wr P → (k₂ { m₂ with dmem := d₂'' }).AllAcc Rd Wr Q) →
+      (step m₁ k₁).AllAcc Rd Wr P → (step { m₁ with dmem := d₂' } k₂).AllAcc Rd Wr Q)
+    (rs : List Reg64) {m : MachineData} {d₂ : DataMem} (hf : Rel m.dmem d₂)
     {next₁ next₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hnext : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (next₁ m₁).All P → (next₂ { m₁ with dmem := d₂' }).All Q)
-    (h : (MachineData.repString step rs m next₁).All P) :
-    (MachineData.repString step rs { m with dmem := d₂ } next₂).All Q := by
+    (hnext : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (next₁ m₁).AllAcc Rd Wr P → (next₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (MachineData.repString step rs m next₁).AllAcc Rd Wr P) :
+    (MachineData.repString step rs { m with dmem := d₂ } next₂).AllAcc Rd Wr Q := by
   unfold MachineData.repString at h ⊢
   dsimp only at h ⊢
   by_cases hc : ((m.regs.get (.low .rcx address_size.address_size)).toNat == 0 &&
       address_size.address_size == .W32) = true
-  · simp only [hc, ↓reduceIte, Kraken.Effects.All] at h ⊢
+  · simp only [hc, ↓reduceIte, Kraken.Effects.AllAcc] at h ⊢
     intro clear
     have hcl := h clear
     cases clear with
@@ -462,15 +587,15 @@ private theorem repString_frame [address_size : AddressSize] {d₀ d₂₀ : Dat
   · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h ⊢
     exact repeatString_frame step hstep _ hf hnext h
 
-private theorem bitTest_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : Width}
+private theorem bitTest_frame [Kraken.Labels] [AddressSize] {w : Width}
     (dst : RegOrMem w) (src : Operand w) (p : Std.Rco Int64)
     (update : Option (w.type → w.type → w.type)) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {next₁ next₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hnext : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (next₁ m₁).All P → (next₂ { m₁ with dmem := d₂' }).All Q)
-    (h : (m.bitTest dst src p update next₁).All P) :
-    (({ m with dmem := d₂ }).bitTest dst src p update next₂).All Q := by
+    (hnext : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (next₁ m₁).AllAcc Rd Wr P → (next₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (m.bitTest dst src p update next₁).AllAcc Rd Wr P) :
+    (({ m with dmem := d₂ }).bitTest dst src p update next₂).AllAcc Rd Wr Q := by
   unfold MachineData.bitTest at h ⊢
   refine operand_frame src p hf (fun b m₁ d₂' hf1 h1 => ?_) h
   dsimp only at h1 ⊢
@@ -478,23 +603,23 @@ private theorem bitTest_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : Data
   | reg r =>
     cases update with
     | none =>
-      dsimp only [Kraken.Effects.All] at h1 ⊢
+      dsimp only [Kraken.Effects.AllAcc] at h1 ⊢
       intro st
       refine hnext _ d₂' ?_ (h1 st); exact hf1
     | some f =>
-      dsimp only [Kraken.Effects.All, MachineData.setReg] at h1 ⊢
+      dsimp only [Kraken.Effects.AllAcc, MachineData.setReg] at h1 ⊢
       intro st
       refine hnext _ d₂' ?_ (h1 st); exact hf1
   | mem a =>
     refine load_frame hf1 _ w (fun v m₂ d₂'' hf2 h2 => ?_) h1
     cases update with
     | none =>
-      dsimp only [Kraken.Effects.All] at h2 ⊢
+      dsimp only [Kraken.Effects.AllAcc] at h2 ⊢
       intro st
       refine hnext _ d₂'' ?_ (h2 st); exact hf2
     | some f =>
       refine store_frame hf2 _ _ (fun m₃ d₃ hf3 h3 => ?_) h2
-      dsimp only [Kraken.Effects.All] at h3 ⊢
+      dsimp only [Kraken.Effects.AllAcc] at h3 ⊢
       intro st
       refine hnext _ d₃ ?_ (h3 st); exact hf3
 
@@ -504,29 +629,29 @@ private theorem shiftCount_dmem [Kraken.Labels] (c : ShiftCountExpr) (m : Machin
   unfold ShiftCountExpr.interpMasked ShiftCountExpr.interp
   cases c <;> rfl
 
-private theorem choice_frame {c : Prop} [Decidable c] {α : Type} [Kraken.NondetSupportingType α]
+private theorem choice_sim {c : Prop} [Decidable c] {α : Type} [Kraken.NondetSupportingType α]
     {v : α} {k₁ k₂ : α → Effects} {P Q : MachineState → Prop}
-    (hk : ∀ x, (k₁ x).All P → (k₂ x).All Q)
-    (h : (if c then k₁ v else undefined k₁).All P) :
-    (if c then k₂ v else undefined k₂).All Q := by
+    (hk : ∀ x, (k₁ x).AllAcc Rd Wr P → (k₂ x).AllAcc Rd Wr Q)
+    (h : (if c then k₁ v else undefined k₁).AllAcc Rd Wr P) :
+    (if c then k₂ v else undefined k₂).AllAcc Rd Wr Q := by
   by_cases hc : c
   · simp only [hc, ↓reduceIte] at h ⊢
     exact hk v h
-  · simp only [hc, ↓reduceIte, Kraken.Effects.All] at h ⊢
+  · simp only [hc, ↓reduceIte, Kraken.Effects.AllAcc] at h ⊢
     intro x
     exact hk x (h x)
 
-private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : Width}
+private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {w : Width}
     (op : Operation w) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {next₁ next₂ : MachineData → Effects} {jmp₁ jmp₂ : Int64 → MachineData → Effects}
     {P Q : MachineState → Prop}
-    (hnext : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (next₁ m₁).All P → (next₂ { m₁ with dmem := d₂' }).All Q)
-    (hjmp : ∀ a m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (jmp₁ a m₁).All P → (jmp₂ a { m₁ with dmem := d₂' }).All Q)
-    (h : (op.interp p m next₁ jmp₁).All P) :
-    (op.interp p { m with dmem := d₂ } next₂ jmp₂).All Q := by
+    (hnext : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (next₁ m₁).AllAcc Rd Wr P → (next₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (hjmp : ∀ a m₁ d₂', Rel m₁.dmem d₂' →
+      (jmp₁ a m₁).AllAcc Rd Wr P → (jmp₂ a { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (op.interp p m next₁ jmp₁).AllAcc Rd Wr P) :
+    (op.interp p { m with dmem := d₂ } next₂ jmp₂).AllAcc Rd Wr Q := by
   cases op with
   | mov dst src =>
     dsimp only [Operation.interp] at h ⊢
@@ -559,10 +684,10 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
           next ((s.stepString .rsi delta).stepString .rdi delta)))
     have hstep : ∀ (m₁ : MachineData) (d₂' : DataMem) {k₁ k₂ : MachineData → Effects}
         {P' Q' : MachineState → Prop},
-        MemFrame d₀ d₂₀ m₁.dmem d₂' →
-        (∀ m₂ d₂'', MemFrame d₀ d₂₀ m₂.dmem d₂'' →
-          (k₁ m₂).All P' → (k₂ { m₂ with dmem := d₂'' }).All Q') →
-        (step m₁ k₁).All P' → (step { m₁ with dmem := d₂' } k₂).All Q' := by
+        Rel m₁.dmem d₂' →
+        (∀ m₂ d₂'', Rel m₂.dmem d₂'' →
+          (k₁ m₂).AllAcc Rd Wr P' → (k₂ { m₂ with dmem := d₂'' }).AllAcc Rd Wr Q') →
+        (step m₁ k₁).AllAcc Rd Wr P' → (step { m₁ with dmem := d₂' } k₂).AllAcc Rd Wr Q' := by
       intro m₁ d₂' k₁ k₂ P' Q' hf1 hk h1
       refine load_frame hf1 _ w (fun v _ _ hf2 h2 => ?_) h1
       refine store_frame hf2 _ v (fun _ d₂''' hf3 h3 => ?_) h2
@@ -579,10 +704,10 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
         next (s.stepString .rdi delta))
     have hstep : ∀ (m₁ : MachineData) (d₂' : DataMem) {k₁ k₂ : MachineData → Effects}
         {P' Q' : MachineState → Prop},
-        MemFrame d₀ d₂₀ m₁.dmem d₂' →
-        (∀ m₂ d₂'', MemFrame d₀ d₂₀ m₂.dmem d₂'' →
-          (k₁ m₂).All P' → (k₂ { m₂ with dmem := d₂'' }).All Q') →
-        (step m₁ k₁).All P' → (step { m₁ with dmem := d₂' } k₂).All Q' := by
+        Rel m₁.dmem d₂' →
+        (∀ m₂ d₂'', Rel m₂.dmem d₂'' →
+          (k₁ m₂).AllAcc Rd Wr P' → (k₂ { m₂ with dmem := d₂'' }).AllAcc Rd Wr Q') →
+        (step m₁ k₁).AllAcc Rd Wr P' → (step { m₁ with dmem := d₂' } k₂).AllAcc Rd Wr Q' := by
       intro m₁ d₂' k₁ k₂ P' Q' hf1 hk h1
       refine store_frame hf1 _ _ (fun _ d₂'' hf2 h2 => ?_) h1
       refine hk _ d₂'' ?_ h2
@@ -718,8 +843,8 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
       exact set_frame dst _ p hf1 hnext h1
     · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h1 ⊢
       intro af
-      refine choice_frame (fun cf h2 => ?_) (h1 af)
-      refine choice_frame (fun of h3 => ?_) h2
+      refine choice_sim (fun cf h2 => ?_) (h1 af)
+      refine choice_sim (fun of h3 => ?_) h2
       exact set_status_frame dst _ _ p hf1 hnext h3
   | shr dst count =>
     dsimp only [Operation.interp] at h ⊢
@@ -731,8 +856,8 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
       exact set_frame dst _ p hf1 hnext h1
     · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h1 ⊢
       intro af
-      refine choice_frame (fun cf h2 => ?_) (h1 af)
-      refine choice_frame (fun of h3 => ?_) h2
+      refine choice_sim (fun cf h2 => ?_) (h1 af)
+      refine choice_sim (fun of h3 => ?_) h2
       exact set_status_frame dst _ _ p hf1 hnext h3
   | sar dst count =>
     dsimp only [Operation.interp] at h ⊢
@@ -744,7 +869,7 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
       exact set_frame dst _ p hf1 hnext h1
     · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h1 ⊢
       intro af
-      refine choice_frame (fun of h2 => ?_) (h1 af)
+      refine choice_sim (fun of h2 => ?_) (h1 af)
       exact set_status_frame dst _ _ p hf1 hnext h2
   | shrd dst src count =>
     dsimp only [Operation.interp] at h ⊢
@@ -756,12 +881,12 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
       exact set_frame dst _ p hf1 hnext h1
     · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h1 ⊢
       by_cases hgt : count.interpMasked m₁ p w > w.bits
-      · simp only [hgt, ↓reduceIte, Kraken.Effects.All] at h1 ⊢
+      · simp only [hgt, ↓reduceIte, Kraken.Effects.AllAcc] at h1 ⊢
         intro st v
         exact set_status_frame dst v st p hf1 hnext (h1 st v)
-      · simp only [hgt, ↓reduceIte, Kraken.Effects.All] at h1 ⊢
+      · simp only [hgt, ↓reduceIte, Kraken.Effects.AllAcc] at h1 ⊢
         intro af
-        refine choice_frame (fun of h3 => ?_) (h1 af)
+        refine choice_sim (fun of h3 => ?_) (h1 af)
         exact set_status_frame dst _ _ p hf1 hnext h3
   | shld dst src count =>
     dsimp only [Operation.interp] at h ⊢
@@ -773,12 +898,12 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
       exact set_frame dst _ p hf1 hnext h1
     · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h1 ⊢
       by_cases hgt : count.interpMasked m₁ p w > w.bits
-      · simp only [hgt, ↓reduceIte, Kraken.Effects.All] at h1 ⊢
+      · simp only [hgt, ↓reduceIte, Kraken.Effects.AllAcc] at h1 ⊢
         intro st v
         exact set_status_frame dst v st p hf1 hnext (h1 st v)
-      · simp only [hgt, ↓reduceIte, Kraken.Effects.All] at h1 ⊢
+      · simp only [hgt, ↓reduceIte, Kraken.Effects.AllAcc] at h1 ⊢
         intro af
-        refine choice_frame (fun of h3 => ?_) (h1 af)
+        refine choice_sim (fun of h3 => ?_) (h1 af)
         exact set_status_frame dst _ _ p hf1 hnext h3
   | rol dst count =>
     dsimp only [Operation.interp] at h ⊢
@@ -789,7 +914,7 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
     · simp only [hc, ↓reduceIte] at h1 ⊢
       exact set_frame dst _ p hf1 hnext h1
     · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h1 ⊢
-      refine choice_frame (fun of h2 => ?_) h1
+      refine choice_sim (fun of h2 => ?_) h1
       exact set_status_frame dst _ _ p hf1 hnext h2
   | ror dst count =>
     dsimp only [Operation.interp] at h ⊢
@@ -800,7 +925,7 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
     · simp only [hc, ↓reduceIte] at h1 ⊢
       exact set_frame dst _ p hf1 hnext h1
     · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h1 ⊢
-      refine choice_frame (fun of h2 => ?_) h1
+      refine choice_sim (fun of h2 => ?_) h1
       exact set_status_frame dst _ _ p hf1 hnext h2
   | rcr dst count =>
     dsimp only [Operation.interp] at h ⊢
@@ -811,7 +936,7 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
     · simp only [hc, ↓reduceIte] at h1 ⊢
       exact set_frame dst _ p hf1 hnext h1
     · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h1 ⊢
-      refine choice_frame (fun of h2 => ?_) h1
+      refine choice_sim (fun of h2 => ?_) h1
       exact set_status_frame dst _ _ p hf1 hnext h2
   | rcl dst count =>
     dsimp only [Operation.interp] at h ⊢
@@ -822,7 +947,7 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
     · simp only [hc, ↓reduceIte] at h1 ⊢
       exact set_frame dst _ p hf1 hnext h1
     · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h1 ⊢
-      refine choice_frame (fun of h2 => ?_) h1
+      refine choice_sim (fun of h2 => ?_) h1
       exact set_status_frame dst _ _ p hf1 hnext h2
   | bswap dst =>
     cases w with
@@ -835,12 +960,12 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
       refine hnext _ d₂ ?_ h
       exact hf
     | W8 =>
-      dsimp only [Operation.interp, Kraken.Effects.All, MachineData.setReg] at h ⊢
+      dsimp only [Operation.interp, Kraken.Effects.AllAcc, MachineData.setReg] at h ⊢
       intro v
       refine hnext _ d₂ ?_ (h v)
       exact hf
     | W16 =>
-      dsimp only [Operation.interp, Kraken.Effects.All, MachineData.setReg] at h ⊢
+      dsimp only [Operation.interp, Kraken.Effects.AllAcc, MachineData.setReg] at h ⊢
       intro v
       refine hnext _ d₂ ?_ (h v)
       exact hf
@@ -860,12 +985,12 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
     rw [interp_div] at h ⊢
     refine regOrMem_frame src p hf (fun b m₁ d₂' hf1 h1 => ?_) h
     rw [udivN_dmem, udivSet_dmem]
-    exact divTail_frame (by rw [udivSet_dmem_eq]; exact hf1) hnext h1
+    exact divTail_sim (by rw [udivSet_dmem_eq]; exact hf1) hnext h1
   | idiv src =>
     rw [interp_idiv] at h ⊢
     refine regOrMem_frame src p hf (fun b m₁ d₂' hf1 h1 => ?_) h
     rw [sdivN_dmem, sdivSet_dmem]
-    exact divTail_frame (by rw [sdivSet_dmem_eq]; exact hf1) hnext h1
+    exact divTail_sim (by rw [sdivSet_dmem_eq]; exact hf1) hnext h1
   | tzcnt dst src | lzcnt dst src =>
     dsimp only [Operation.interp] at h ⊢
     refine regOrMem_frame src p hf (fun a m₁ d₂' hf1 h1 => ?_) h
@@ -943,7 +1068,7 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
   | loop cond l =>
     dsimp only [Operation.interp, MachineData.setReg] at h ⊢
     rcases cond with _ | (_ | _) <;> dsimp only at h ⊢ <;>
-    · refine ite_All (fun h' => ?_) (fun h' => ?_) h
+    · refine ite_sim (fun h' => ?_) (fun h' => ?_) h
       · refine hjmp _ _ d₂ ?_ h'; exact hf
       · refine hnext _ d₂ ?_ h'; exact hf
   | prefetch _ _ => exact hnext _ _ hf h
@@ -970,7 +1095,7 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
     exact hf
   | nop => exact hnext _ _ hf h
   | pause | fence _ => exact hnext _ _ hf h
-  | ud2 => simp only [Operation.interp, Kraken.Effects.All] at h
+  | ud2 => simp only [Operation.interp, Kraken.Effects.AllAcc] at h
   | cbw =>
     dsimp only [Operation.interp, MachineData.setReg] at h ⊢
     refine hnext _ d₂ ?_ h; exact hf
@@ -1004,126 +1129,128 @@ private theorem operation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂�
     refine hnext _ d₂' ?_ h1; exact hf1
 
 /-- Reading the low `n` bits of an AVX operand (`AvxRegOrMem.interpLow`) frames. -/
-private theorem interpLow_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : AvxWidth}
+private theorem interpLow_frame [Kraken.Labels] [AddressSize] {w : AvxWidth}
     (n : Width) (o : AvxRegOrMem w) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : n.type → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (o.interpLow n m p ret₁).All P) :
-    (o.interpLow n { m with dmem := d₂ } p ret₂).All Q := by
+    (hret : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ v m₁).AllAcc Rd Wr P → (ret₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (o.interpLow n m p ret₁).AllAcc Rd Wr P) :
+    (o.interpLow n { m with dmem := d₂ } p ret₂).AllAcc Rd Wr Q := by
   cases o with
   | avx r => exact hret _ m d₂ hf h
   | mem a => exact load_frame hf _ n hret h
 
 /-- Reading the low 64 bits of an AVX operand (`AvxRegOrMem.interp64`) frames. -/
-private theorem interp64_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : AvxWidth}
+private theorem interp64_frame [Kraken.Labels] [AddressSize] {w : AvxWidth}
     (o : AvxRegOrMem w) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : BitVec 64 → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (o.interp64 m p ret₁).All P) :
-    (o.interp64 { m with dmem := d₂ } p ret₂).All Q := by
+    (hret : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ v m₁).AllAcc Rd Wr P → (ret₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (o.interp64 m p ret₁).AllAcc Rd Wr P) :
+    (o.interp64 { m with dmem := d₂ } p ret₂).AllAcc Rd Wr Q := by
   cases o with
   | avx r => exact hret _ m d₂ hf h
   | mem a => exact load_frame hf _ .W64 hret h
 
 /-- Reading the low `bytes` bytes of an AVX operand (`AvxRegOrMem.interpLowBytes`) frames. -/
-private theorem interpLowBytes_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem}
-    {w : AvxWidth} (o : AvxRegOrMem w) (bytes : Nat) (p : Std.Rco Int64) {m : MachineData}
-    {d₂ : DataMem} (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+private theorem interpLowBytes_frame [Kraken.Labels] [AddressSize]
+    {w : AvxWidth} (o : AvxRegOrMem w) (bytes : Nat) (p : Std.Rco Int64) (hbytes : bytes < 2 ^ 64)
+    {m : MachineData} {d₂ : DataMem} (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : BitVec (8 * bytes) → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (o.interpLowBytes bytes m p ret₁).All P) :
-    (o.interpLowBytes bytes { m with dmem := d₂ } p ret₂).All Q := by
+    (hret : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ v m₁).AllAcc Rd Wr P → (ret₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (o.interpLowBytes bytes m p ret₁).AllAcc Rd Wr P) :
+    (o.interpLowBytes bytes { m with dmem := d₂ } p ret₂).AllAcc Rd Wr Q := by
   cases o with
   | avx r => exact hret _ m d₂ hf h
   | mem a =>
     unfold AvxRegOrMem.interpLowBytes at h ⊢
-    refine require_read_frame _ _ (fun h1 => ?_) h
+    refine require_read_sim _ bytes hbytes (fun hr h1 => ?_) h
     cases hl : Mem.loadInt m.dmem ((a.interp m.regs p).zeroExtend 64) bytes with
     | none =>
       rw [hl] at h1
       exact False.elim h1
     | some v =>
       rw [hl] at h1
-      rw [loadInt_mono hf.sub hl]
+      rw [MemSim.load (Rd := Rd) (Wr := Wr) hf (fun i hi => .inl (hr i hi)) hl]
       exact hret _ m d₂ hf h1
 
+omit [MemSim Rd Wr Rel] in
 /-- A right fold of framed steps over a list frames (`MachineData.loadMasked`). -/
-private theorem foldr_frame {d₀ d₂₀ : DataMem} {α β : Type} (l : List α)
+private theorem foldr_frame {α β : Type} (l : List α)
     {f₁ f₂ : α → (β → MachineData → Effects) → β → MachineData → Effects}
     {k₁ k₂ : β → MachineData → Effects} {P Q : MachineState → Prop}
-    (hk : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (k₁ v m₁).All P → (k₂ v { m₁ with dmem := d₂' }).All Q)
+    (hk : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (k₁ v m₁).AllAcc Rd Wr P → (k₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
     (hf : ∀ i {g₁ g₂ : β → MachineData → Effects},
-      (∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-        (g₁ v m₁).All P → (g₂ v { m₁ with dmem := d₂' }).All Q) →
-      ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-        (f₁ i g₁ v m₁).All P → (f₂ i g₂ v { m₁ with dmem := d₂' }).All Q) :
-    ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (l.foldr f₁ k₁ v m₁).All P → (l.foldr f₂ k₂ v { m₁ with dmem := d₂' }).All Q := by
+      (∀ v m₁ d₂', Rel m₁.dmem d₂' →
+        (g₁ v m₁).AllAcc Rd Wr P → (g₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q) →
+      ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+        (f₁ i g₁ v m₁).AllAcc Rd Wr P → (f₂ i g₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q) :
+    ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (l.foldr f₁ k₁ v m₁).AllAcc Rd Wr P → (l.foldr f₂ k₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q := by
   induction l with
   | nil => exact hk
   | cons i is ih => exact hf i ih
 
+omit [MemSim Rd Wr Rel] in
 /-- A right fold of framed steps over a list frames (`MachineData.storeMasked`). -/
-private theorem foldr_frame' {d₀ d₂₀ : DataMem} {α : Type} (l : List α)
+private theorem foldr_frame' {α : Type} (l : List α)
     {f₁ f₂ : α → (MachineData → Effects) → MachineData → Effects}
     {k₁ k₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hk : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (k₁ m₁).All P → (k₂ { m₁ with dmem := d₂' }).All Q)
+    (hk : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (k₁ m₁).AllAcc Rd Wr P → (k₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
     (hf : ∀ i {g₁ g₂ : MachineData → Effects},
-      (∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-        (g₁ m₁).All P → (g₂ { m₁ with dmem := d₂' }).All Q) →
-      ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-        (f₁ i g₁ m₁).All P → (f₂ i g₂ { m₁ with dmem := d₂' }).All Q) :
-    ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (l.foldr f₁ k₁ m₁).All P → (l.foldr f₂ k₂ { m₁ with dmem := d₂' }).All Q := by
+      (∀ m₁ d₂', Rel m₁.dmem d₂' →
+        (g₁ m₁).AllAcc Rd Wr P → (g₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q) →
+      ∀ m₁ d₂', Rel m₁.dmem d₂' →
+        (f₁ i g₁ m₁).AllAcc Rd Wr P → (f₂ i g₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q) :
+    ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (l.foldr f₁ k₁ m₁).AllAcc Rd Wr P → (l.foldr f₂ k₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q := by
   induction l with
   | nil => exact hk
   | cons i is ih => exact hf i ih
 
-private theorem loadMasked_frame {d₀ d₂₀ : DataMem} {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂) (addr : BitVec 64) (n : Width) {w : AvxWidth}
+private theorem loadMasked_frame {m : MachineData} {d₂ : DataMem}
+    (hf : Rel m.dmem d₂) (addr : BitVec 64) (n : Width) {w : AvxWidth}
     (mask : BitVec w.bits)
     {ret₁ ret₂ : w.type → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ v m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ v m₁).All P → (ret₂ v { m₁ with dmem := d₂' }).All Q)
-    (h : (m.loadMasked addr n mask ret₁).All P) :
-    (({ m with dmem := d₂ }).loadMasked addr n mask ret₂).All Q := by
+    (hret : ∀ v m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ v m₁).AllAcc Rd Wr P → (ret₂ v { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (m.loadMasked addr n mask ret₁).AllAcc Rd Wr P) :
+    (({ m with dmem := d₂ }).loadMasked addr n mask ret₂).AllAcc Rd Wr Q := by
   unfold MachineData.loadMasked at h ⊢
   exact foldr_frame _ hret (fun _ _ _ hg _ _ _ hf1 h1 =>
-    ite_All (fun h2 => load_frame hf1 _ n (fun _ _ _ hf2 h3 => hg _ _ _ hf2 h3) h2)
+    ite_sim (fun h2 => load_frame hf1 _ n (fun _ _ _ hf2 h3 => hg _ _ _ hf2 h3) h2)
       (fun h2 => hg _ _ _ hf1 h2) h1) _ _ _ hf h
 
-private theorem storeMasked_frame {d₀ d₂₀ : DataMem} {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂) (addr : BitVec 64) (n : Width) {w : AvxWidth}
+private theorem storeMasked_frame {m : MachineData} {d₂ : DataMem}
+    (hf : Rel m.dmem d₂) (addr : BitVec 64) (n : Width) {w : AvxWidth}
     (mask v : BitVec w.bits)
     {ret₁ ret₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ m₁).All P → (ret₂ { m₁ with dmem := d₂' }).All Q)
-    (h : (m.storeMasked addr n mask v ret₁).All P) :
-    (({ m with dmem := d₂ }).storeMasked addr n mask v ret₂).All Q := by
+    (hret : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ m₁).AllAcc Rd Wr P → (ret₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (m.storeMasked addr n mask v ret₁).AllAcc Rd Wr P) :
+    (({ m with dmem := d₂ }).storeMasked addr n mask v ret₂).AllAcc Rd Wr Q := by
   unfold MachineData.storeMasked at h ⊢
   exact foldr_frame' _ hret (fun _ _ _ hg _ _ hf1 h1 =>
-    ite_All (fun h2 => store_frame hf1 _ _ (fun _ _ hf2 h3 => hg _ _ hf2 h3) h2)
+    ite_sim (fun h2 => store_frame hf1 _ _ (fun _ _ hf2 h3 => hg _ _ hf2 h3) h2)
       (fun h2 => hg _ _ hf1 h2) h1) _ _ hf h
 
 -- A failed alternative of the step tactic below, tried on a 512-bit operation, evaluates `2 ^ 512`
 -- while it unifies.
 set_option exponentiation.threshold 600 in
 set_option maxRecDepth 4000 in
-private theorem avxOperation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : AvxWidth}
+private theorem avxOperation_interp_frame [Kraken.Labels] [AddressSize] {w : AvxWidth}
     (op : AvxOperation w) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {next₁ next₂ : MachineData → Effects} {P Q : MachineState → Prop}
-    (hnext : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (next₁ m₁).All P → (next₂ { m₁ with dmem := d₂' }).All Q)
-    (h : (op.interp p m next₁).All P) :
-    (op.interp p { m with dmem := d₂ } next₂).All Q := by
+    (hnext : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (next₁ m₁).AllAcc Rd Wr P → (next₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (op.interp p m next₁).AllAcc Rd Wr P) :
+    (op.interp p { m with dmem := d₂ } next₂).AllAcc Rd Wr Q := by
   cases op
   all_goals
     dsimp only [AvxOperation.interp, MachineData.setAvxReg, MachineData.setAvxLegacyReg,
@@ -1140,29 +1267,29 @@ private theorem avxOperation_interp_frame [Kraken.Labels] [AddressSize] {d₀ d�
       | (with_reducible refine regOrMem_frame _ p hf ?_ h; intro _ _ _ hf h)
       | (with_reducible refine interpLow_frame _ _ p hf ?_ h; intro _ _ _ hf h)
       | (with_reducible refine interp64_frame _ p hf ?_ h; intro _ _ _ hf h)
-      | (with_reducible refine interpLowBytes_frame _ _ p hf ?_ h; intro _ _ _ hf h)
+      | (with_reducible refine interpLowBytes_frame _ _ p (by first | decide | omega | exact avxLowBytes_lt _ _ _) hf ?_ h; intro _ _ _ hf h)
       | (with_reducible refine load_frame hf _ _ ?_ h; intro _ _ _ hf h)
       | (with_reducible refine loadMasked_frame hf _ _ _ ?_ h; intro _ _ _ hf h)
     first
     | done
     | (refine hnext _ _ ?_ h; exact hf)
 
-private theorem directive_interp_frame [Kraken.Labels] {d₀ d₂₀ : DataMem}
+private theorem directive_interp_frame [Kraken.Labels]
     (d : Directive) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {next₁ next₂ : MachineData → Effects} {jmp₁ jmp₂ : Int64 → MachineData → Effects}
     {P Q : MachineState → Prop}
-    (hnext : ∀ m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (next₁ m₁).All P → (next₂ { m₁ with dmem := d₂' }).All Q)
-    (hjmp : ∀ a m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (jmp₁ a m₁).All P → (jmp₂ a { m₁ with dmem := d₂' }).All Q)
-    (h : (d.interp m p next₁ jmp₁).All P) :
-    (d.interp { m with dmem := d₂ } p next₂ jmp₂).All Q := by
+    (hnext : ∀ m₁ d₂', Rel m₁.dmem d₂' →
+      (next₁ m₁).AllAcc Rd Wr P → (next₂ { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (hjmp : ∀ a m₁ d₂', Rel m₁.dmem d₂' →
+      (jmp₁ a m₁).AllAcc Rd Wr P → (jmp₂ a { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (d.interp m p next₁ jmp₁).AllAcc Rd Wr P) :
+    (d.interp { m with dmem := d₂ } p next₂ jmp₂).AllAcc Rd Wr Q := by
   cases d with
   | label _ => exact hnext _ _ hf h
   | instr i =>
     unfold Directive.interp Instr.interp at h ⊢
-    simp only [Kraken.Effects.All] at h ⊢
+    simp only [Kraken.Effects.AllAcc] at h ⊢
     cases i with
     | regular addr_sz op_sz op =>
       letI : AddressSize := ⟨addr_sz⟩
@@ -1174,7 +1301,7 @@ private theorem directive_interp_frame [Kraken.Labels] {d₀ d₂₀ : DataMem}
     unfold Directive.interp at h ⊢
     by_cases he : bs.isEmpty = true
     · simp only [he, ↓reduceIte] at h ⊢; exact hnext _ _ hf h
-    · simp only [he, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All] at h
+    · simp only [he, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.AllAcc] at h
   | word n _ =>
     cases n with
     | zero => exact hnext _ _ hf h
@@ -1199,11 +1326,11 @@ private theorem directive_interp_frame [Kraken.Labels] {d₀ d₂₀ : DataMem}
           dsimp only at h ⊢
           split at h
           · rename_i hb
-            simp only [hb, ↓reduceIte, Kraken.Effects.All] at h ⊢
+            simp only [hb, ↓reduceIte, Kraken.Effects.AllAcc] at h ⊢
             exact hnext _ _ hf h
           · exact False.elim h
   | nop _ =>
-    dsimp only [Directive.interp, Kraken.Effects.All] at h ⊢
+    dsimp only [Directive.interp, Kraken.Effects.AllAcc] at h ⊢
     exact hnext _ _ hf h
   | nops n =>
     dsimp only [Directive.interp] at h ⊢
@@ -1212,23 +1339,45 @@ private theorem directive_interp_frame [Kraken.Labels] {d₀ d₂₀ : DataMem}
       simp only [hn, ↓reduceIte]
       exact hnext _ _ hf h
     · rename_i hn
-      simp only [hn, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.All] at h ⊢
+      simp only [hn, Bool.false_eq_true, ↓reduceIte, Kraken.Effects.AllAcc] at h ⊢
       exact hnext _ _ hf h
 
-private theorem directives_interp_frame [Kraken.Labels] {d₀ d₂₀ : DataMem}
+private theorem directives_interp_frame [Kraken.Labels]
     (ds : List (Kraken.Sized Directive)) (pc : Int64) {m : MachineData} {d₂ : DataMem}
-    (hf : MemFrame d₀ d₂₀ m.dmem d₂)
+    (hf : Rel m.dmem d₂)
     {ret₁ ret₂ : Int64 → MachineData → Effects} {P Q : MachineState → Prop}
-    (hret : ∀ a m₁ d₂', MemFrame d₀ d₂₀ m₁.dmem d₂' →
-      (ret₁ a m₁).All P → (ret₂ a { m₁ with dmem := d₂' }).All Q)
-    (h : (Directives.interp ds m pc ret₁).All P) :
-    (Directives.interp ds { m with dmem := d₂ } pc ret₂).All Q := by
+    (hret : ∀ a m₁ d₂', Rel m₁.dmem d₂' →
+      (ret₁ a m₁).AllAcc Rd Wr P → (ret₂ a { m₁ with dmem := d₂' }).AllAcc Rd Wr Q)
+    (h : (Directives.interp ds m pc ret₁).AllAcc Rd Wr P) :
+    (Directives.interp ds { m with dmem := d₂ } pc ret₂).AllAcc Rd Wr Q := by
   induction ds generalizing pc m d₂ with
   | nil => exact hret pc m d₂ hf h
   | cons hd tl ih =>
     unfold Directives.interp at h ⊢
     exact directive_interp_frame hd.directive ⟨pc, pc + .ofNat hd.size⟩ hf
       (fun m₁ d₂' hf' h' => ih (pc + .ofNat hd.size) hf' h') hret h
+
+/-- **The two-memory simulation of a step**: a step whose accesses are within `Rd` and `Wr` from
+`m` is one from `{ m with dmem := d₂ }`, for `Rel m.dmem d₂`, each of whose ends is an end of the
+first with its memory replaced by one again related by `Rel`. -/
+theorem step1Acc_sim [Host] {m : MachineData} {pc : Int64} {d₂ : DataMem} {P Q : MachineState → Prop}
+    (hf : Rel m.dmem d₂) (hstep : Sym.step1Acc Rd Wr Host.exe ⟨m, pc⟩ P)
+    (hPQ : ∀ m₁ d₂' pc', Rel m₁.dmem d₂' → P ⟨m₁, pc'⟩ → Q ⟨{ m₁ with dmem := d₂' }, pc'⟩) :
+    Sym.step1Acc Rd Wr Host.exe ⟨{ m with dmem := d₂ }, pc⟩ Q := by
+  unfold Sym.step1Acc Executable.step at hstep ⊢
+  exact directives_interp_frame _ pc hf
+    (ret₁ := fun pc s => .done ⟨s, pc⟩) (ret₂ := fun pc s => .done ⟨s, pc⟩)
+    (fun a m₁ d₂' hf' h' => hPQ m₁ d₂' a hf' h') hstep
+
+end
+
+/-! ## The write frame -/
+
+/-- The frame `MemFrame d₀ d₂₀` is a simulation for every access: a load that succeeds in the
+sub-memory reads the same from the superset, and a store over its mapped bytes keeps the frame. -/
+instance memFrame_sim {d₀ d₂₀ : DataMem} : MemSim (fun _ => True) (fun _ => True) (MemFrame d₀ d₂₀) where
+  load hf _ hl := loadInt_mono hf.sub hl
+  store hf _ hl v := storeInt_frame hf hl v
 
 /-- Single-step data-memory framing for x86-64 `step1`. -/
 theorem step1_frame_dmem [Host] {d₀ d₂₀ : DataMem} {m : MachineData} {pc : Int64}
@@ -1237,11 +1386,8 @@ theorem step1_frame_dmem [Host] {d₀ d₂₀ : DataMem} {m : MachineData} {pc :
     (hstep : step1 Host.exe ⟨m, pc⟩ P)
     (hPQ : ∀ m₁ d₂' pc', MemFrame d₀ d₂₀ m₁.dmem d₂' → P ⟨m₁, pc'⟩ →
       Q ⟨{ m₁ with dmem := d₂' }, pc'⟩) :
-    step1 Host.exe ⟨{ m with dmem := d₂ }, pc⟩ Q := by
-  unfold step1 Executable.step at hstep ⊢
-  exact directives_interp_frame _ pc hf
-    (ret₁ := fun pc s => .done ⟨s, pc⟩) (ret₂ := fun pc s => .done ⟨s, pc⟩)
-    (fun a m₁ d₂' hf' h' => hPQ m₁ d₂' a hf' h') hstep
+    step1 Host.exe ⟨{ m with dmem := d₂ }, pc⟩ Q :=
+  Kraken.Effects.AllAcc.all (step1Acc_sim hf (Kraken.Effects.AllAcc.of_all hstep) hPQ)
 
 /-- **Multi-step data-memory framing for x86-64 `Host`**: any execution that terminates in a
 sub-memory `m.dmem ⊆ d₂` terminates identically in `d₂`, preserving every byte outside
