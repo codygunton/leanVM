@@ -185,11 +185,12 @@ def StartKept [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : Bi
 
 /-- **The bytes thread `i`'s start writes** (its own steps, and its library calls' footprints): its stack and its
 block of thread-local storage, the box (which it frees), the handle's count at `tp`, the worker's record (handle and
-`Once` word, `OnceLock::initialize`) and std's `DTORS` key (`lazy_init`'s `lock cmpxchg`). -/
+`Once` word, `OnceLock::initialize`), std's `DTORS` key (`lazy_init`'s `lock cmpxchg`) and its `errno` word (`L`'s,
+`L.errnoOff` from its block: the TLS call, `pthread_setspecific` and `__cxa_thread_atexit_impl` may write it). -/
 def StartWr [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp wp : BitVec 64) (num : Nat) (q : BitVec 64) : Prop :=
   InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨ InRange box 24 q ∨ InRange tp 8 q ∨
     InRange (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 q ∨ InRange (onceAddr wp num) 4 q ∨
-    InRange (addrOf dtorsKeyLabel) 8 q
+    InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q
 
 /-- **The bytes thread `i`'s start reads**: those the others keep (`StartKept`) and those it writes (`StartWr`: the
 handle's count and std's `DTORS` key, which the others may change, are read in one piece). Every step of the start

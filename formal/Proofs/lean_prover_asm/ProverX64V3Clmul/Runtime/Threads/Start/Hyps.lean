@@ -11,8 +11,8 @@ below, as `drain_safe` takes `Hyp` (Main's decision, with the plan owner).
   state of `Lg`, the entries the start calls at places of the library, and `pthread_create` (`Spawn`) at none of them.
 - `DtorsLive`: once std's `DTORS` holds a nonzero key, that key stays live. An internal premise, discharged at the
   pool's setup.
-- `StartNoRead`: no other thread reads the thread's stack, or the box, while the thread starts. An internal premise,
-  discharged at the pool's setup.
+- `StartNoRead`: no other thread reads the thread's stack, the box or its `errno` word while the thread starts. An
+  internal premise, discharged at the pool's setup.
 -/
 
 namespace ProverAsm.Threads.Start
@@ -74,18 +74,20 @@ def DtorsLive [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
     WordAt ((r.s k).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 v →
     ∀ k', k ≤ k' → k' ≤ M → K (r.s k').lib (v % 2 ^ 32)
 
-/-- **No other thread reads the thread's stack or the box while it starts** (from `n` up to `M`, while thread `i`'s
-steps kept `F`): what `Atomic`'s clause (b) asks of the start's library calls, whose writes are the call's stack (in
-`L.stack i`) and, for `free`, the box's block. An internal premise of `start_safe`, discharged at the pool's setup: no
-other thread holds a pointer into this worker's stack during its start, and the box is this thread's alone after the
-spawn. glibc's thread descriptor (`struct pthread`, at the top of the thread's stack mapping), which other threads'
-library code reads (`pthread_join`, the thread list), is the library's own (`LibCalls.own`), so `OwnApart (ThreadsOwn
-L)` keeps it out of `L.stack i`, and no other thread's read of it is a read of `L.stack i`. -/
+/-- **No other thread reads the thread's stack, the box or its `errno` word while it starts** (from `n` up to `M`,
+while thread `i`'s steps kept `F`): what `Atomic`'s clause (b) asks of the start's library calls, whose writes are the
+call's stack (in `L.stack i`), for `free` the box's block, and for the TLS call, `pthread_setspecific` and
+`__cxa_thread_atexit_impl` the thread's `errno` word (`L.errnoOff` from its block). An internal premise of
+`start_safe`, discharged at the pool's setup: no other thread holds a pointer into this worker's stack during its
+start, the box is this thread's alone after the spawn, and a thread's `errno` word is its own. glibc's thread
+descriptor (`struct pthread`, at the top of the thread's stack mapping), which other threads' library code reads
+(`pthread_join`, the thread list), is the library's own (`LibCalls.own`), so `OwnApart (ThreadsOwn L)` keeps it out of
+`L.stack i`, and no other thread's read of it is a read of `L.stack i`. -/
 def StartNoRead [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
     {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
     (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 64 → Prop) (L : PoolLayout) (box : BitVec 64)
     (n M : Nat) : Prop :=
-  Lift.NoReadOn r i F (fun q ↦ StkOf L i q ∨ InRange box 24 q) n n M
+  Lift.NoReadOn r i F (fun q ↦ StkOf L i q ∨ InRange box 24 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q) n n M
 
 /-- **No state of `Lg` owns a byte the rely keeps**: `R` ignores the library's bytes (`StartHyp.lib`) and keeps `K`
 (`StartHyp.keep`), so a byte of both could be changed and kept at once. So the kept bytes of the view after a library

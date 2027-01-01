@@ -52,6 +52,35 @@ theorem acc_one {code : List Directive} {jt : List (Nat × Nat)} {k i : Nat} {S 
     hp hw hwf ⟨trivial, trivial⟩ hRd hWr hpc hm
     ⟨fun st ⟨hs, _, hq⟩ ↦ .done st ⟨hq, hs⟩, trivial⟩)).monoR fun _ h ↦ ⟨h.1.1, h.1.2, h.2⟩
 
+/-- `eventually_keep` for a run whose steps carry a place `Ok`. -/
+theorem eventually_keepOk {Rd Wr : BitVec 64 → Prop} {Ok : Int64 → Prop} {Q : MachineState → Prop}
+    {s : MachineState} (h : Eventually (fun s P ↦ step1Acc Rd Wr Host.exe s P ∧ Ok s.pc) Q s) :
+    Eventually (fun s P ↦ step1Acc Rd Wr Host.exe s P ∧ Ok s.pc)
+      (fun st ↦ Q st ∧ SameOutside s.data.dmem st.data.dmem Wr) s := by
+  induction h with
+  | done s hq => exact .done s ⟨hq, fun _ _ ↦ rfl⟩
+  | step s mid hs _ ih =>
+    exact .step s _ ⟨step1Acc_frame hs.1, hs.2⟩ fun s' ⟨hm, hso⟩ ↦
+      (ih s' hm).monoR fun _ ⟨hq, hso'⟩ ↦ ⟨hq, fun p hp ↦ (hso' p hp).trans (hso p hp)⟩
+
+/-- **`acc_one` whose step carries a place `Ok`**: the walk's cuts `cuts` (not holding `i`) make every directive it
+passes, not a cut, a place of `Ok` (`walkOk`). -/
+theorem acc_oneOk {Ok : Int64 → Prop} {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat}
+    {S S' : SState} {env : Env} {Rd Wr : BitVec 64 → Prop} (hp : Placed code k)
+    (hw : run code jt cuts i S = some [⟨[], S', .at (i + 1)⟩]) (hwf : env.WFRo)
+    (hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ j < n,
+      Rd (b + BitVec.ofNat 64 j))
+    (hWr : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → r ∉ env.roRegions → ∀ j < n,
+      Wr (b + BitVec.ofNat 64 j))
+    {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hm : Match env S u.data)
+    (hok : ∀ j, j ∉ cuts → j < code.length → Ok (Host.addrOf (k + j))) (hi : i ∉ cuts) :
+    Eventually (fun s P ↦ step1Acc Rd Wr Host.exe s P ∧ Ok s.pc) (fun st ↦ st.pc = Host.addrOf (k + (i + 1)) ∧
+      Match env S' st.data ∧ SameOutside u.data.dmem st.data.dmem Wr) u :=
+  (eventually_keepOk (walkOk (C := (· ∉ cuts))
+    (Q := fun st ↦ st.pc = Host.addrOf (k + (i + 1)) ∧ Match env S' st.data) hp hw hwf hRd hWr hpc hm
+    ⟨trivial, trivial⟩ ⟨fun st ⟨hs, _, hq⟩ ↦ .done st ⟨hq, hs⟩, trivial⟩
+    (fun _ h ↦ h) hok hi)).monoR fun _ h ↦ ⟨h.1.1, h.1.2, h.2⟩
+
 omit [Host] in
 /-- An address outside the `n` bytes at `b` is outside a one-region environment's region. -/
 theorem outside_one {b q : BitVec 64} {n : Nat} (h : ¬ InRange b n q) :
@@ -160,6 +189,19 @@ theorem w_one {code : List Directive} {jt : List (Nat × Nat)} {k i : Nat} {S S'
       Match (envF a n u.data 0) S' st.data ∧ SameOutside u.data.dmem st.data.dmem (InRange a n)) u :=
   have hn : n ≤ 2 ^ 64 := by unfold NoWrap at hnw; omega
   acc_one hp hw (envF_wf hf hnw 0).toWFRo (envF_in hn) (fun r b n h _ ↦ envF_in hn r b n h) hpc hm
+
+/-- **`w_one` whose step carries a place `Ok`** (`acc_oneOk`). -/
+theorem w_oneOk {Ok : Int64 → Prop} {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k i : Nat}
+    {S S' : SState} {n : Nat} {a : BitVec 64} (hp : Placed code k)
+    (hw : run code jt cuts i S = some [⟨[], S', .at (i + 1)⟩])
+    {u : MachineState} (hpc : u.pc = Host.addrOf (k + i)) (hf : Mapped u.data.dmem a n) (hnw : NoWrap a n)
+    (hm : Match (envF a n u.data 0) S u.data)
+    (hok : ∀ j, j ∉ cuts → j < code.length → Ok (Host.addrOf (k + j))) (hi : i ∉ cuts) :
+    Eventually (fun s P ↦ step1Acc (InRange a n) (InRange a n) Host.exe s P ∧ Ok s.pc)
+      (fun st ↦ st.pc = Host.addrOf (k + (i + 1)) ∧ Match (envF a n u.data 0) S' st.data ∧
+        SameOutside u.data.dmem st.data.dmem (InRange a n)) u :=
+  have hn : n ≤ 2 ^ 64 := by unfold NoWrap at hnw; omega
+  acc_oneOk hp hw (envF_wf hf hnw 0).toWFRo (envF_in hn) (fun r b n h _ ↦ envF_in hn r b n h) hpc hm hok hi
 
 /-- A leaf that wrote nothing in its one region changed no byte. -/
 theorem same_of_nowr {S' : SState} {n : Nat} {a : BitVec 64} {u st : MachineData} (hmem : S'.mem = [])
