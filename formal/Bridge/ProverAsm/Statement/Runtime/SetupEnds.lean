@@ -46,7 +46,7 @@ def Spawn.zeroKeyMessageLabel : Label := ".Lanon.d74135bdccc798679365a46b1d65ca2
 /-- **A new thread could not make or set its thread-local key**: its start is at the function that reports a failed `pthread_setspecific` or `pthread_key_delete`, or at the
 one that prints a message, called with one of the two messages on keys (its address in RSI). So the same function with another message is not meant.
 **Or the C library had no memory to record a destructor of the thread** and ended the process (`LibAbort`). That memory was refused is not
-part of this end: it says only that the process is at `abort`. -/
+part of this end: it says only that the process is at `abort`, and does not exclude that std aborted first. -/
 def Spawn.StartRefused [Kraken.Labels] (st : MachineState) : Prop :=
   st.pc = Kraken.label! keyFailLabel ∨
     (st.pc = Kraken.label! stderrFmtLabel ∧ (reg st.data .rsi = addrOf noKeysMessageLabel ∨ reg st.data .rsi = addrOf zeroKeyMessageLabel)) ∨

@@ -233,7 +233,7 @@ theorem walk_seg (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hn : e < segs 
           (SegPost D True False x.W x.Q segs (BrBd k ka kf D x) c m0 e γ st) ∨
         ReallocIn (D.rt.at γ.rt) (Rd1 D x c m0 γ) (Wr1 D x c m0 γ) s
           (SegPost D True False x.W x.Q segs (BrBd k ka kf D x) c m0 e γ st) ∨
-        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd1 D x c m0 γ) (Wr1 D x c m0 γ) s
+        RtCallIn (D.rt.at γ.rt) (D.tbs c.worker) (Rd1 D x c m0 γ) (Wr1 D x c m0 γ) D.stop s
           (SegPost D True False x.W x.Q segs (BrBd k ka kf D x) c m0 e γ st fun _ => False)) st := by
   obtain ⟨⟨-, hdf, hat⟩, -, hgood⟩ := hB
   have hco := C.co.1

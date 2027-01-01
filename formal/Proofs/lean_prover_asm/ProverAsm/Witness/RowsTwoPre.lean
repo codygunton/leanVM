@@ -582,7 +582,7 @@ theorem br_at_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) {
     (J : BrJob X (cR G C S) (brT v e) kb ka kf kr N0) (hSj : Sj + 1368 ≤ S) (hrt : (wrt 64).budget + 288 ≤ Sj)
     (hN0 : (wrt 64).budget + N0 + 208 ≤ Sj) :
     BrAt (loneDisp (wrt 64) Sj tbE (C scratchDtpoffLabel) (X.job (cR G C S)) cellW sT (scW C).lines (eR G C)
-      (ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf)))
+      (ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf)))
       (brT v e) kb ka kf kr N0 := by
   have hp : Pre X (cR G C S) := pre_rows hF hT hS (by omega) hX
   have hO : ∀ q, (brT v e).Out q → 0x20001000 ≤ q.toNat ∧ q.toNat < 0x20010000 := fun q h => by
@@ -596,7 +596,7 @@ theorem rb_at_two (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) {
     (J : RbJob runSite (cR G C S) rbT kb ka kf kr kl N0) (hSj : Sj + 1368 ≤ S) (hrt : (wrt 64).budget + 448 ≤ Sj)
     (hN0 : (wrt 64).budget + N0 + 368 ≤ Sj) (hSf : 504 ≤ Sj) :
     RbAt (loneDisp (wrt 64) Sj tbE (C scratchDtpoffLabel) (runSite.job (cR G C S)) cellW sT (scW C).lines (eR G C)
-      (ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf)))
+      (ClaimStop (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf)))
       rbT kb ka kf kr kl N0 := by
   have hp : Pre runSite (cR G C S) := pre_rows hF hT hS (by omega) sites_mem.2.2
   have hO : ∀ q, rbT.Out q → 0x20001000 ≤ q.toNat ∧ q.toNat < 0x20010000 := fun q h => by

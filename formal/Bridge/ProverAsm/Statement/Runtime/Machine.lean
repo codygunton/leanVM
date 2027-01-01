@@ -247,8 +247,7 @@ freed and the open call, meets `G`, and is
   claim may read unless the instruction only reads it; if it writes, no byte of the word is in a `Once` word on which a call is
   open, the claim's own call included (a write would lose the bit that a waiting caller sets, and nobody would wake it), or
 - after a call of `free` or `realloc`, which give a block back, or
-- after a call of the C library that uses the runtime's memory (`RtCallIn`), or at a state in which that call ends the process, where the dispatch's claims may
-  stop (`stop`), or
+- after a call of the C library that uses the runtime's memory (`RtCallIn`), which may also end the process where the dispatch's claims may stop (`stop`), or
 - at the entry of the closure of `Once::call`, which has set the word RUNNING (`OnceBeginIn`); a claim opens one call at a time, or
 - at the return of the open call, which has set the word COMPLETE (`OnceEndIn`), the word at a multiple of 4, as the futex wake of a waiting caller asks, or
 - at the return of a call of `Once::call` on a COMPLETE word (`OnceDoneIn`), or
@@ -273,7 +272,7 @@ def SegEnd [Kraken.Labels] (exe : Executable) (rt : Runtime) (tb : BitVec 64) (o
     (((∀ q, InRange a.1 a.2 q → ¬ oR q ∧ closed q) ∧ step1 exe st (G (fun _ ↦ False) on)) ∨
       step1In exe (fun q ↦ Rd q ∨ InRange a.1 a.2 q) Wr st (G (fun _ ↦ False) on))) ∨
   FreeIn rt Rd Wr st (fun fr ↦ G fr on) ∨ ReallocIn rt Rd Wr st (fun fr ↦ G fr on) ∨
-  RtCallIn rt tb Rd Wr st (fun st' ↦ stop st' ∨ G (fun _ ↦ False) on st') ∨
+  RtCallIn rt tb Rd Wr stop st (G (fun _ ↦ False) on) ∨
   (on = none ∧ word (reg st.data .rdi) ∧ quiet (reg st.data .rdi) ∧
     OnceBeginIn rt Rd Wr st fun o ↦ G (fun _ ↦ False) (some o)) ∨
   (∃ o, on = some o ∧ word (reg o.m .rdi) ∧ quiet (reg o.m .rdi) ∧ (reg o.m .rdi).toNat % 4 = 0 ∧ OnceEndIn Rd Wr o st (G (fun _ ↦ False) none)) ∨

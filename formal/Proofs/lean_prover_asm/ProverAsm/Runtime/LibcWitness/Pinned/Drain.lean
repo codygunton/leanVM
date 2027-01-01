@@ -33,7 +33,7 @@ theorem loneLib_pinned (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libcOf 
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
     (ho : NativeRustcX64.Placed OnceCall.code ko) : LoneLib (wrt B) (BitVec.ofNat 64 tlsBase) :=
   have L := lib_pinned (B := B) hp hno hc hs ho
-  ⟨⟨L.memcpy _, L.memmove _, L.memset _, L.bcmp _⟩, L.plt, L.tls _, L.cxa _, L.memalign _, L.malloc _, L.calloc _,
+  ⟨⟨L.memcpy _, L.memmove _, L.memset _, L.bcmp _⟩, L.plt, L.tls _, (L.cxa _).spec, L.memalign _, L.malloc _, L.calloc _,
     L.free _, L.realloc _⟩
 
 /-- **The pinned `drain` meets its contract on a host of one thread**, at every stack and for every job. -/

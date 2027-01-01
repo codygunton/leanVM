@@ -127,9 +127,9 @@ def Log10Spec [Host] (rt : Runtime) (S : Nat) : Prop :=
 def dsoHandleWordLabel : Label := "_rust_extern_with_linkage_68c81ae915296b05___dso_handle"
 
 /-- **A call of `__cxa_thread_atexit_impl` ends the process, as the C library has no memory for the destructor's record**: the machine is at `abort` (`LibAbort`), inside the call entered at `m` (RSP is below the
-call's), on a possible run on which that call asked `calloc` for one record of 32 bytes and got `0`. Read in glibc 2.44: on that answer the function calls `__libc_fatal`, which writes a message to `stderr` and
-calls `abort`. This is its only end that is no return. It is assumed that the system answers the write: if it does not, the call never returns and does not come to `abort`. Std's own abort is not meant: it
-does not run inside this call. -/
+call's), on a possible run on which that call asked `calloc` for one record of 32 bytes and got `0`. Read in glibc 2.41 (Debian 13) and 2.44: on that answer the function calls `__libc_fatal`, which writes a message to `stderr` and
+calls `abort`. It is assumed that the system answers the write: if it does not, the call never returns and does not come to `abort`. It is also assumed that the loader's lock, which the call takes, is not damaged: the
+lock's own checks can end the process too. Std's own abort is not meant: it does not run inside this call. -/
 def DtorNoMemory [Host] (m : MachineData) (st : MachineState) : Prop :=
   LibAbort st ∧ (rspOf st.data).toNat < (rspOf m).toNat ∧
     ∃ c r, Reaches ⟨m, Kraken.label! "__cxa_thread_atexit_impl"⟩ c ∧ c.pc = Kraken.label! "calloc" ∧ reg c.data .rdi = 1 ∧ reg c.data .rsi = 32 ∧
