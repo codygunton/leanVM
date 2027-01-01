@@ -38,13 +38,13 @@ def Ph.cover (p : Ph) (ch : List Reg64) : Bool := allRegs.all fun r ↦ ch.any (
 /-- Bytes `lo` to `hi` of the frame. -/
 def FrR (x : Cx) (lo hi : Nat) (a : BitVec 64) : Prop := (rspOf x.m0).toNat - x.fsz + lo ≤ a.toNat ∧ a.toNat < (rspOf x.m0).toNat - x.fsz + hi
 
-/-- **What a stretch does**, from `st` to `st'`: it ends at `pc'`, changes no register but `ch`, and writes `W` and bytes `lo` to `hi` of the frame. -/
-structure Did (x : Cx) (pc' : Int64) (ch : List Reg64) (lo hi : Nat) (W : BitVec 64 → Prop) (st st' : MachineState) : Prop where
+/-- **What a stretch does**, from `st` to `st'`: it ends at `pc'`, changes no register but `ch`, and writes `W` and the ranges `L` of the frame. -/
+structure Did (x : Cx) (pc' : Int64) (ch : List Reg64) (L : List (Nat × Nat)) (W : BitVec 64 → Prop) (st st' : MachineState) : Prop where
   pc : st'.pc = pc'
   regs : ∀ r, r ∉ ch → st'.data.regs.get64 r = st.data.regs.get64 r
   df : st'.data.df = st.data.df
   kept : Kept st.data.dmem st'.data.dmem
-  same : SameOutside st.data.dmem st'.data.dmem fun a ↦ W a ∨ FrR x lo hi a
+  same : SameOutside st.data.dmem st'.data.dmem fun a ↦ W a ∨ ∃ q ∈ L, FrR x q.1 q.2 a
 
 def ghostOf (x : Cx) (bs : List (BitVec 64 × Nat)) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG x.m0 x.fsz j else ((bs[j - 18]?).map (·.1)).getD 0
@@ -125,6 +125,7 @@ theorem Rgs.start (hr : Rgs x p bs) (h : Good x) {k i : Nat} {st : MachineState}
     {vl : List RegMm} {b : Nat → BitVec 64} {tab : Tab} (sz : RegionsOk p.sizes bs)
     (lab : ∀ q ∈ p.labels, (p.env bs st.data).base q.2 = (Kraken.Labels.label! q.1).toBitVec)
     (hregs : ∀ q ∈ p.regs, st.data.regs.get64 q.1 = q.2.eval (p.env bs st.data)) (hb : ∀ q ∈ p.bounds, (q.1.eval (p.env bs st.data)).toNat < q.2)
+    (ha : ∀ q ∈ p.aliases, q.1.eval (p.env bs st.data) = (p.env bs st.data).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hw : ∀ w ∈ p.words, ∀ i < w.n, st.data.dmem.get? ((p.env bs st.data).base w.r + BitVec.ofNat 64 (w.off + i)) =
       some (Sym.byteOf (w.v.eval (p.env bs st.data)) i)) (hv : ∀ r ∈ vl, ∀ j, 4 ≤ j → j < 8 → lane64 (st.data.zmms.get512 r) j = 0)
     (ht : ∀ e ∈ tab, p.at bs st.data e.1 = den b e.2) : PSt p bs k i st.data vl b tab st where
@@ -136,15 +137,16 @@ theorem Rgs.start (hr : Rgs x p bs) (h : Good x) {k i : Nat} {st : MachineState}
   pc := hpc
   sz := sz
   lab := lab
+  al := ha
   wf := hr.wf h hk
-  m := Ph.match_S sz lab hregs hb hw hv
+  m := Ph.match_S sz lab hregs hb ha hw hv
 
 /-- **The end of a stretch.** -/
 theorem Rgs.did (hr : Rgs x p bs) (h : Good x) {k i j : Nat} {st st' : MachineState} {vl vl' : List RegMm} {b b' : Nat → BitVec 64} {tab tab' : Tab}
-    (h0 : PSt p bs k i st.data vl b tab st) (h1 : PSt p bs k j st.data vl' b' tab' st') {ch : List Reg64} (hc : p.cover ch = true) {lo hi : Nat}
-    (hl : ∀ q ∈ p.lim, q.1 = 0 → lo ≤ q.2.1 ∧ q.2.2 ≤ hi) {W : BitVec 64 → Prop}
+    (h0 : PSt p bs k i st.data vl b tab st) (h1 : PSt p bs k j st.data vl' b' tab' st') {ch : List Reg64} (hc : p.cover ch = true) {L : List (Nat × Nat)}
+    (hl : ∀ q ∈ p.lim, q.1 = 0 → q.2 ∈ L) {W : BitVec 64 → Prop}
     (hW : ∀ q ∈ p.lim, 0 < q.1 → ∀ a n, bs[q.1]? = some (a, n) → ∀ u, a.toNat + q.2.1 ≤ u.toNat → u.toNat < a.toNat + q.2.2 → W u) :
-    Did x (Host.addrOf (k + j)) ch lo hi W st st' where
+    Did x (Host.addrOf (k + j)) ch L W st st' where
   pc := h1.pc
   regs r hn := by
     have := List.all_eq_true.mp hc r (by cases r <;> simp [allRegs])
@@ -168,8 +170,7 @@ theorem Rgs.did (hr : Rgs x p bs) (h : Good x) {k i j : Nat} {st st' : MachineSt
       cases hb
       have h4 := h.room; have h5 := h.rsp
       have e : (rspOf x.m0 - BitVec.ofNat 64 x.fsz).toNat = (rspOf x.m0).toNat - x.fsz := KeccakGkr.toNat_sub_of_le (by omega)
-      have := hl q hq h0
-      exact .inr ⟨by omega, by omega⟩
+      exact .inr ⟨q.2, hl q hq h0, by omega, by omega⟩
     · exact .inl (hW q hq h0 c n hb a h2 h3)
 
 end

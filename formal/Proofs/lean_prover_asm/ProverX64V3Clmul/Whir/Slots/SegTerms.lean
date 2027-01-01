@@ -95,7 +95,9 @@ def nfA (e : Loc → Option (List Term)) : Sym → Option (List Term)
       | _ => none
     | .or => match lookA (.bin .or .W64 a b) with
         | some g => (e g).bind fun l ↦ if l.all (fun t ↦ t.1 = 0) then some (l.map fun t ↦ (65, t.2)) else none
-        | none => none
+        | none => match a with
+          | .un .trunc .W32 x => if b = .bin .shl .W64 (.bin .shr .W64 x (.lit 32)) (.lit 32) then nfA e x else none
+          | _ => none
     | _ => none
   | _ => none
 
@@ -130,6 +132,14 @@ theorem lookA_sound [Kraken.Labels] {env : Env} {s : Sym} {g : Loc} (h : lookA s
       rfl
     · cases h
   · cases h
+
+private theorem join32 (x : BitVec 64) : (x.setWidth 32).setWidth 64 ||| (x >>> 32) <<< 32 = x := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.getLsbD_or, BitVec.getLsbD_setWidth, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ushiftRight, hi, decide_true, Bool.true_and]
+  by_cases h : i < 32
+  · simp [h]
+  · simp [h, show 32 + (i - 32) = i by omega]
 
 theorem nfA_sound [Kraken.Labels] {env : Env} {b : Nat → BitVec 64} {e : Loc → Option (List Term)}
     (he : ∀ g l, e g = some l → g.sym.eval env = den b l) : ∀ {s : Sym} {l : List Term}, nfA e s = some l → s.eval env = den b l
@@ -237,7 +247,16 @@ theorem nfA_sound [Kraken.Labels] {env : Env} {b : Nat → BitVec 64} {e : Loc �
           cases h3
           rw [lookA_sound h1, den_lookup _ h4, ← he g l1 h2]
         · cases h3
-      · cases h
+      · split at h
+        · rename_i z
+          split at h
+          · rename_i hy
+            subst hy
+            rw [← nfA_sound he h]
+            simp only [Sym.eval, BinOp.apply, UnOp.apply, low_W64, ext_W64, shiftCount_lit .W64 32 (by decide)]
+            exact join32 _
+          · cases h
+        · cases h
     · cases h
   | .ptr _ _, _, h | .label _, _, h | .reg _, _, h | .var _, _, h | .loadx _ _ _ _, _, h | .retAddr, _, h
   | .tern _ _ _ _ _, _, h | .ite _ _ _, _, h | .un _ _ _, _, h => by simp only [nfA] at h; cases h

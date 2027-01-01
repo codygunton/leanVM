@@ -29,7 +29,7 @@ def vp : Ph where
   regs := [(.rsp, .ptr 0 8), (.r11, .ptr 2 0), (.rbp, .ptr 3 0), (.r9, .ptr 4 0)]
   bounds := [alignFact 1 32, alignFact 2 32, alignFact 3 32, alignFact 4 32]
   keep := [.rax, .rbx, .rcx, .rdx, .rsi, .rdi, .r8, .r10, .r12, .r13, .r14, .r15]
-  lim := [(0, 56, 680), (2, 0, 192)]
+  lim := [(0, 56, 216), (0, 456, 680), (2, 0, 192)]
 
 /-- Lane `l` of the three vectors is element `3 l`, `3 l + 1`, `3 l + 2`. -/
 def vecT0 : Tab := vecTab 2 0 (3 * ·) ++ vecTab 3 0 (3 * · + 1) ++ vecTab 4 0 (3 * · + 2)
@@ -58,7 +58,7 @@ theorem fold_vec (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (
     (hsp : rspOf st.data = rspOf x.m0 - 2072#64) (h11 : reg st.data .r11 = p) (hbp : reg st.data .rbp = q) (h9 : reg st.data .r9 = r)
     (ap : p.toNat % 32 = 0) (aq : q.toNat % 32 = 0) (ar : r.toNat % 32 = 0) (oP : WObj x p 192) (oQ : Obj x q 192) (oR : Obj x r 192)
     (vP : VecW st.data.dmem p fp) (vQ : VecW st.data.dmem q fq) (vR : VecW st.data.dmem r fr) {R : MachineState → Prop}
-    (cont : ∀ st', Did x (Host.addrOf (k + 1030)) [] 56 680 (InRange p 192) st st' →
+    (cont : ∀ st', Did x (Host.addrOf (k + 1030)) [] [(56, 216), (456, 680)] (InRange p 192) st st' →
       VecW st'.data.dmem p (fun l ↦ (fp l).add (mul ((fp l).add (fq l)) (fr l))) → Eventually tr R st') : Eventually tr R st := by
   let bs : List (BitVec 64 × Nat) := [(rspOf x.m0 - 2080#64, 2088), ((Kraken.label! tblL).toBitVec, 32), (p, 192), (q, 192), (r, 192)]
   have hr : Rgs x vp bs := by
@@ -78,7 +78,7 @@ theorem fold_vec (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (
   have e1 : ∀ l, el (3 * l + 1) = fq l := fun l ↦ by simp [el, show (3 * l + 1) % 3 = 1 by omega, show (3 * l + 1) / 3 = l by omega]
   have e2 : ∀ l, el (3 * l + 2) = fr l := fun l ↦ by simp [el, show (3 * l + 2) % 3 = 2 by omega, show (3 * l + 2) / 3 = l by omega]
   have hS : PSt vp bs k 860 st.data [] (limbN el) vecT0 st := by
-    refine hr.start h hk hpc ⟨rfl, rfl, rfl, rfl, rfl, trivial⟩ ?_ ?_ ?_ (htb.words rfl hR) (fun _ hm ↦ by cases hm) ?_
+    refine hr.start h hk hpc ⟨rfl, rfl, rfl, rfl, rfl, trivial⟩ ?_ ?_ ?_ (fun _ hm ↦ by cases hm) (htb.words rfl hR) (fun _ hm ↦ by cases hm) ?_
     · simp only [vp, List.mem_singleton, forall_eq]; rfl
     · simp only [vp, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
       refine ⟨hsp.trans ?_, h11.trans ?_, hbp.trans ?_, h9.trans ?_⟩

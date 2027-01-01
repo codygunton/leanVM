@@ -15,7 +15,7 @@ public import Elf.X64.Sym.Cfg.Acc
 namespace ProverX64V3Clmul.Whir.Slots
 
 open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
-open ProverX64V3Clmul.KeccakGkr.RowsSums (Term den addT eq_of_addT)
+open ProverX64V3Clmul.KeccakGkr.RowsSums (Term den addT eq_of_addT expandT den_expandT)
 
 @[expose] public section
 
@@ -31,6 +31,8 @@ structure Ph where
   /-- The registers that hold an address in a region, or a number. -/
   regs : List (Reg64 × Sym)
   bounds : List (Sym × Nat) := []
+  /-- The addresses that the code computes from an index. -/
+  aliases : List (Sym × Nat × Int) := []
   /-- The registers that it does not change. -/
   keep : List Reg64 := []
   /-- The ranges that it writes. -/
@@ -41,7 +43,7 @@ def own4 (r : RegMm) : List Sym := [.vreg r 0, .vreg r 1, .vreg r 2, .vreg r 3]
 
 /-- The executor's state at a cut: `vl` the vector registers that the code still reads. -/
 def Ph.S (p : Ph) (vl : List RegMm) : SState :=
-  { initRo p.ro p.sizes p.regs p.labels p.bounds with known := p.words, vregs := vl.map fun r ↦ (r, own4 r) }
+  { initRo p.ro p.sizes p.regs p.labels p.bounds p.aliases with known := p.words, vregs := vl.map fun r ↦ (r, own4 r) }
 
 /-- The environment of the machine `d`, `bs` the regions. -/
 def Ph.env (p : Ph) (bs : List (BitVec 64 × Nat)) (d : MachineData) : Env :=
@@ -57,6 +59,13 @@ abbrev Tab := List (Loc × List Term)
 def closedV : Sym → Bool
   | .ptr _ _ | .lit _ | .label _ => true
   | .bin _ _ a b => closedV a && closedV b
+  | _ => false
+
+/-- A symbolic value that the regions, the labels and the registers `keep` give. -/
+def stabV (keep : List Reg64) : Sym → Bool
+  | .ptr _ _ | .lit _ | .label _ => true
+  | .reg r => keep.any (· == r)
+  | .bin _ _ a b => stabV keep a && stabV keep b
   | _ => false
 
 /-- The executor's value of a place. -/
@@ -75,8 +84,8 @@ def tabAt (tab : Tab) (S : SState) : List Loc → Option Tab
 
 /-- The check of a cut's registers and words against a leaf. -/
 def Ph.ok (p : Ph) (S : SState) (vl : List RegMm) : Bool :=
-  p.regs.all (fun q ↦ closedV q.2 && decide (S.reg q.1 = some q.2)) && p.bounds.all (fun q ↦ closedV q.1) &&
-    p.words.all (fun w ↦ closedV w.v && decide (firstOverlap w.r w.off w.n S.mem = none) &&
+  p.regs.all (fun q ↦ stabV p.keep q.2 && decide (S.reg q.1 = some q.2)) && p.bounds.all (fun q ↦ stabV p.keep q.1) &&
+    p.aliases.all (fun q ↦ stabV p.keep q.1) && p.words.all (fun w ↦ stabV p.keep w.v && decide (firstOverlap w.r w.off w.n S.mem = none) &&
       (match p.sizes[w.r]? with | some n => decide (w.off + w.n ≤ n) | none => false)) &&
     vl.all fun r ↦ match S.vreg r with | some ls => decide (ls.length ≤ 4) | none => false
 
@@ -94,6 +103,24 @@ def sameT (tab tab' : Tab) : Bool := tab'.all fun e ↦ match List.lookup e.1 ta
   | some l => decide (addT l e.2 = [])
   | none => false
 
+/-- The table of those of the places `cand` whose terms are known. -/
+def tabAuto (tab : Tab) (S : SState) (cand : List Loc) : Tab :=
+  cand.filterMap fun l ↦ ((symAt S l).bind (nfA fun g ↦ List.lookup g tab)).map fun t ↦ (l, t)
+
+/-- One segment, of whose end the table says what it can of the places `cand`. -/
+def Ph.segA (p : Ph) (code : List Directive) (i j : Nat) (vl vl' : List RegMm) (cand : List Loc) (tab : Tab) : Option Tab :=
+  match run code (jumpTable code) [j] i (p.S vl) with
+  | some [⟨[], S, .at j'⟩] => if (decide (j' = j) && p.keeps S && p.ok S vl') = true then some (tabAuto tab S cand) else none
+  | _ => none
+
+/-- **New names for computed words**: at the places of `xs` the table `tab` holds the terms that `D` gives the names of `xs`. -/
+def nameT (D : Nat → List Term) (xs tab : Tab) : Option Tab :=
+  if (xs.all fun e ↦ match List.lookup e.1 tab with
+    | some l => decide (addT l (expandT D e.2) = [])
+    | none => false) = true then some (tab.map fun e ↦ match List.lookup e.1 xs with
+    | some l => (e.1, l)
+    | none => e) else none
+
 variable [Host]
 
 /-- **What a machine of the stretch keeps of its start `m0`**, with its table. -/
@@ -110,6 +137,7 @@ structure PSt (p : Ph) (bs : List (BitVec 64 × Nat)) (k i : Nat) (m0 : MachineD
   pc : st.pc = Host.addrOf (k + i)
   sz : RegionsOk p.sizes bs
   lab : ∀ q ∈ p.labels, (p.env bs st.data).base q.2 = (Kraken.Labels.label! q.1).toBitVec
+  al : ∀ q ∈ p.aliases, q.1.eval (p.env bs st.data) = (p.env bs st.data).base q.2.1 + BitVec.ofInt 64 q.2.2
   wf : (p.env bs st.data).WFRo
   m : Match (p.env bs st.data) (p.S vl) st.data
 
@@ -134,6 +162,19 @@ theorem any_some {o : Option Tab} {f : Tab → Bool} (h : o.any f = true) : ∃ 
   cases o with
   | none => cases h
   | some t => exact ⟨t, rfl, h⟩
+
+theorem stabV_eval [Kraken.Labels] {env env' : Env} (h : env.regions = env'.regions) {keep : List Reg64} (hk : ∀ r ∈ keep, env.regs r = env'.regs r) :
+    ∀ {s : Sym}, stabV keep s = true → s.eval env = s.eval env'
+  | .ptr _ _, _ => by simp only [Sym.eval, Env.base, h]
+  | .lit _, _ | .label _, _ => rfl
+  | .reg r, hs => by
+    obtain ⟨q, hq, he⟩ := List.any_eq_true.1 hs
+    exact hk r (Reg64.eq_of_beq he ▸ hq)
+  | .bin _ _ a b, hs => by
+    simp only [stabV, Bool.and_eq_true] at hs
+    simp only [Sym.eval, stabV_eval h hk hs.1, stabV_eval h hk hs.2]
+  | .var _, hs | .load _ _ _, hs | .loadx _ _ _ _, hs | .retAddr, hs | .vreg _ _, hs | .un _ _ _, hs | .tern _ _ _ _ _, hs | .ite _ _ _, hs => by
+    simp [stabV] at hs
 
 /-- A mapped word of a region is the executor's load. -/
 theorem load_word {env : Env} (hwf : env.WFRo) {r o n : Nat} {b : BitVec 64} (hb : env.regions[r]? = some (b, n)) (hle : o + 8 ≤ n) :
@@ -224,9 +265,10 @@ theorem PSt.tab_eq (h : PSt p bs k i m0 vl b tab st) {S : SState} {d : MachineDa
 /-- **A machine that has a cut's registers, words and vector registers is described by it.** -/
 theorem Ph.match_S {d : MachineData} (sz : RegionsOk p.sizes bs) (lab : ∀ q ∈ p.labels, (p.env bs d).base q.2 = (Kraken.Labels.label! q.1).toBitVec)
     (hr : ∀ q ∈ p.regs, d.regs.get64 q.1 = q.2.eval (p.env bs d)) (hb : ∀ q ∈ p.bounds, (q.1.eval (p.env bs d)).toNat < q.2)
+    (ha : ∀ q ∈ p.aliases, q.1.eval (p.env bs d) = (p.env bs d).base q.2.1 + BitVec.ofInt 64 q.2.2)
     (hk : ∀ w ∈ p.words, ∀ i < w.n, d.dmem.get? ((p.env bs d).base w.r + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval (p.env bs d)) i))
     (hv : ∀ r ∈ vl, ∀ j, 4 ≤ j → j < 8 → lane64 (d.zmms.get512 r) j = 0) : Match (p.env bs d) (p.S vl) d :=
-  { match_ofMachine_ro (ro := p.ro) sz (allOf_of_forall hr) (allOf_of_forall lab) (allOf_of_forall hb) (aliases := []) trivial with
+  { match_ofMachine_ro (ro := p.ro) sz (allOf_of_forall hr) (allOf_of_forall lab) (allOf_of_forall hb) (allOf_of_forall ha) with
     known := hk
     vregs := fun r ls h ↦ by
       obtain ⟨r', hr', he⟩ := List.mem_map.mp (vlookup_mem h)
@@ -253,15 +295,22 @@ theorem PSt.leaf (h : PSt p bs k i m0 vl b tab st) {S : SState} {d : MachineData
 theorem PSt.next (h : PSt p bs k i m0 vl b tab st) {S : SState} {st' : MachineState} (hm : Match (p.env bs st.data) S st'.data) {j : Nat}
     (hpc : st'.pc = Host.addrOf (k + j)) (hk : p.keeps S = true) {vl' : List RegMm} (ho : p.ok S vl' = true)
     {live : List Loc} {tab' : Tab} (ht : tabAt tab S live = some tab') : PSt p bs k j m0 vl' b tab' st' := by
+  have hk' := hk
   simp only [Ph.ok, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at ho
-  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := ho
-  have cl : ∀ {s : Sym}, closedV s = true → s.eval (p.env bs st.data) = s.eval (p.env bs st'.data) := fun hs ↦
-    closedV_eval (env := p.env bs st.data) (env' := p.env bs st'.data) rfl hs
-  refine { h.leaf hm hk ht with pc := hpc, sz := h.sz, lab := h.lab, wf := h.wf' hm, m := ?_ }
-  refine Ph.match_S h.sz h.lab (fun q hq ↦ ?_) (fun q hq ↦ ?_) (fun w hw t ht ↦ ?_) fun r hr t h5 h6 ↦ ?_
+  simp only [Ph.keeps, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hk'
+  obtain ⟨⟨⟨⟨h1, h2⟩, h2'⟩, h3⟩, h4⟩ := ho
+  have cl : ∀ {s : Sym}, stabV p.keep s = true → s.eval (p.env bs st.data) = s.eval (p.env bs st'.data) := fun hs ↦
+    stabV_eval (env := p.env bs st.data) (env' := p.env bs st'.data) rfl (fun r hr ↦ (hm.regs r _ (hk'.2 r hr)).symm) hs
+  have al : ∀ q ∈ p.aliases, q.1.eval (p.env bs st.data) = (p.env bs st.data).base q.2.1 + BitVec.ofInt 64 q.2.2 := h.al
+  refine { h.leaf hm hk ht with pc := hpc, sz := h.sz, lab := h.lab, al := fun q hq ↦ ?_, wf := h.wf' hm, m := ?_ }
+  · rw [← cl (h2' q hq)]
+    exact al q hq
+  refine Ph.match_S h.sz h.lab (fun q hq ↦ ?_) (fun q hq ↦ ?_) (fun q hq ↦ ?_) (fun w hw t ht ↦ ?_) fun r hr t h5 h6 ↦ ?_
   · exact (hm.regs _ _ (h1 q hq).2).trans (cl (h1 q hq).1)
   · rw [← cl (h2 q hq)]
     exact h.m.bounds _ _ hq
+  · rw [← cl (h2' q hq)]
+    exact al q hq
   · obtain ⟨⟨h5, h6⟩, h7⟩ := h3 w hw
     rw [← cl h5, ← h.m.known w hw t ht]
     split at h7
@@ -308,6 +357,63 @@ theorem Kept0.same_tab {d : MachineData} (h : Kept0 p bs m0 b tab d) {tab' : Tab
       rw [h.tab _ (mem_lookup hl)]
       exact eq_of_addT (of_decide_eq_true h1)
     · cases h1⟩
+
+/-- **New names** stand for what the code computed. -/
+theorem PSt.name {st0 : MachineData} (h : PSt p bs k i st0 vl b tab st) {D : Nat → List Term} (hD : ∀ n, den b (D n) = b n) {xs tab' : Tab} (ht : nameT D xs tab = some tab') :
+    PSt p bs k i st0 vl b tab' st := by
+  unfold nameT at ht
+  split at ht
+  · rename_i hx
+    cases ht
+    refine { h with tab := fun e he ↦ ?_ }
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.1 he
+    split
+    · rename_i l hl
+      have h1 := List.all_eq_true.mp hx _ (mem_lookup hl)
+      split at h1
+      · rename_i l' hl'
+        rw [h.tab _ (mem_lookup hl'), eq_of_addT (of_decide_eq_true h1), den_expandT hD]
+      · cases h1
+    · exact h.tab q hq
+  · cases ht
+
+/-- **One segment**, with the table that it finds. -/
+theorem PSt.segA (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) (hin : p.In Rd Wr bs) (h : PSt p bs k i m0 vl b tab st)
+    {j : Nat} {vl' : List RegMm} {cand : List Loc} {tab' : Tab} (hc : p.segA code i j vl vl' cand tab = some tab') {R : MachineState → Prop}
+    (cont : ∀ st', PSt p bs k j m0 vl' b tab' st' → Eventually tr R st') : Eventually tr R st := by
+  unfold Ph.segA at hc
+  split at hc
+  · rename_i S j' hw
+    split at hc
+    · rename_i h1
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at h1
+      obtain ⟨⟨rfl, h1⟩, h2⟩ := h1
+      cases hc
+      refine h.walk hlift hp hin hw ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ cont st' { h.next hm hpc h1 h2 (live := []) (tab' := []) rfl with tab := fun e he ↦ ?_ }, trivial⟩
+      obtain ⟨l, -, hl⟩ := List.mem_filterMap.1 he
+      obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.1 hl
+      obtain ⟨s, h3, h4⟩ := Option.bind_eq_some_iff.1 ht
+      exact (h.sym_eq hm h3).trans (nfA_sound (fun g l hl ↦ h.tab _ (mem_lookup hl)) h4)
+    · cases hc
+  · cases hc
+
+/-- The vector registers of a cut are four lanes long. -/
+theorem PSt.hi {st0 : MachineData} (h : PSt p bs k i st0 vl b tab st) {r : RegMm} (hr : (p.S vl).vreg r = some (own4 r)) {j : Nat} (h4 : 4 ≤ j) (h8 : j < 8) :
+    lane64 (st.data.zmms.get512 r) j = 0 := by
+  rw [h.m.vregs r _ hr j (by simp only [AvxWidth.bits]; omega)]
+  unfold vlaneAt
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simpa [own4] using h4)]
+  rfl
+
+/-- **A segment with branches**, of which the machine takes only the one to `j`. -/
+theorem PSt.segIf (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P) (hp : Placed code k) (hin : p.In Rd Wr bs) (h : PSt p bs k i m0 vl b tab st)
+    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} (hw : run code jt cuts i (p.S vl) = some lv) {cs : List (SBool × Bool)} {S : SState} {j : Nat}
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (p.env bs st.data) k) lv)
+    (hsel : AllOf (fun lf ↦ CondsOk (p.env bs st.data) lf.conds → lf = ⟨cs, S, .at j⟩) lv) {R : MachineState → Prop}
+    (cont : ∀ st', Match (p.env bs st.data) S st'.data → st'.pc = Host.addrOf (k + j) → Eventually tr R st') : Eventually tr R st :=
+  h.walk hlift hp hin hw hret (allOf_of_forall fun lf hlf st' ⟨hm, hcs, hpc⟩ ↦ by
+    cases mem_of_allOf hsel hlf hcs
+    exact cont st' hm hpc)
 
 end
 
