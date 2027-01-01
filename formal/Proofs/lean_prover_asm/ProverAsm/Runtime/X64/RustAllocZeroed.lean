@@ -338,7 +338,8 @@ theorem inLim_scratch (hS0 : S ≤ (rspOf m0).toNat) (hS : 32 ≤ S) {env : Env}
   have hq' := List.all_eq_true.mp hL q hq
   have h32 := rsp_sub (x := rspOf m0) (n := 32) (by omega)
   rw [he] at hb
-  rcases q with ⟨_ | r, lo, hi⟩ <;> simp at hq' <;> simp [frameRs] at hb
+  rcases q with ⟨_ | r, lo, hi⟩ <;> simp at hq'
+  simp [frameRs] at hb
   obtain ⟨rfl, rfl⟩ := hb
   simp only at h1 h2
   rw [h32] at h1 h2

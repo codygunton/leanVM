@@ -20,12 +20,14 @@ open ProverAsm.Threads.Lift (StepAt)
 
 /-- **Where a call instruction leaves the thread** (from `u`, at directive `j` of a function placed at `k`, the frame
 the `n` bytes at `b` with RSP `b + o`): at the callee's address `pc'`, the return address `j + 1`, RSP 8 lower, every
-other register and the direction flag kept, no byte changed outside the frame, nor in it but the return address's 8. -/
+other register and the direction flag kept, no byte changed outside the frame, nor in it but the return address's 8,
+and the frame still mapped. -/
 def CallEnd [Host] (k j : Nat) (b : BitVec 64) (n o : Nat) (pc' : Int64) (u st : MachineState) : Prop :=
   st.pc = pc' ∧ retOf st.data = Host.addrOf (k + (j + 1)) ∧ rspOf st.data = rspOf u.data - 8#64 ∧
     (∀ r, r ≠ .rsp → reg st.data r = reg u.data r) ∧ st.data.df = u.data.df ∧
     SameOutside u.data.dmem st.data.dmem (InRange b n) ∧
-    ∀ i < n, (i < o - 8 ∨ o ≤ i) → st.data.dmem.get? (b + BitVec.ofNat 64 i) = u.data.dmem.get? (b + BitVec.ofNat 64 i)
+    (∀ i < n, (i < o - 8 ∨ o ≤ i) → st.data.dmem.get? (b + BitVec.ofNat 64 i) = u.data.dmem.get? (b + BitVec.ofNat 64 i)) ∧
+    Mapped st.data.dmem b n
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
@@ -65,6 +67,42 @@ theorem plt_then {l : Label} {S' : SState} (hlib : ∀ pc, lib pc → Host.exe.d
     (hcall : ∀ st, CallEnd k j b n o (Kraken.label! l) u st → StepAt lib Call Spawn tb F R Lg st P) :
     Eventually (StepAt lib Call Spawn tb F R Lg) P u :=
   eventually_trans _ _ _ _ (frame_stepAt hlib hy hst hwl hF (plt_call hp hw hc ho hpc hsp hf hnw))
+    fun st h ↦ .step st P (hcall st h) fun s' h' ↦ .done s' h'
+
+/-- **`got_then` reading atomically**: the call instruction reads the frame and the slot, kept bytes, within `Rd`. -/
+theorem got_thenA {l : Label} {S' : SState} {W Rd : BitVec 64 → Prop}
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hp : Placed code k) (hw : run code jt [j + 1] j (cGot l n o) = some [⟨[], S', .call l (j + 1)⟩])
+    (hc : CallLeaf S' o) (ho : 8 ≤ o) {u : MachineState} (hpc : u.pc = Host.addrOf (k + j))
+    (hsp : rspOf u.data = b + BitVec.ofNat 64 o) (hf : Mapped u.data.dmem b n) (hnw : NoWrap b n)
+    (hslot : WordAt u.data.dmem (gotAddr l) 8 (Kraken.label! l).toBitVec.toNat)
+    (hg : Mapped u.data.dmem (gotAddr l) 8) (hgn : NoWrap (gotAddr l) 8) (hap : Apart b n (gotAddr l) 8)
+    (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
+    (hK : ∀ q, InRange (gotAddr l) 8 q → StartKept L i box tp dp p wp np nl num q)
+    (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
+    (hRd : ∀ q, InRange b n q ∨ InRange (gotAddr l) 8 q → Rd q) {P : MachineState → Prop}
+    (hcall : ∀ st, CallEnd k j b n o (Kraken.label! l) u st → Lift.StepA lib Call Spawn tb F W Rd R Lg st P) :
+    Eventually (Lift.StepA lib Call Spawn tb F W Rd R Lg) P u :=
+  eventually_trans _ _ _ _ (Lift.eventually_rel (fun _ _ h ↦ ⟨h.1, h.2.mono (fun _ h ↦ h) hRd⟩)
+    (frameRo_stepA (W' := W) hlib hy hst hK hwl hF (got_call hp hw hc ho hpc hsp hf hnw hslot hg hgn hap)))
+    fun st h ↦ .step st P (hcall st h) fun s' h' ↦ .done s' h'
+
+/-- **`plt_then` reading atomically**: the call instruction reads the frame, within `Rd`. -/
+theorem plt_thenA {l : Label} {S' : SState} {W Rd : BitVec 64 → Prop}
+    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hp : Placed code k) (hw : run code jt [j + 1] j (cPlt n o) = some [⟨[], S', .call l (j + 1)⟩])
+    (hc : CallLeaf S' o) (ho : 8 ≤ o) {u : MachineState} (hpc : u.pc = Host.addrOf (k + j))
+    (hsp : rspOf u.data = b + BitVec.ofNat 64 o) (hf : Mapped u.data.dmem b n) (hnw : NoWrap b n)
+    (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
+    (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
+    (hRd : ∀ q, InRange b n q → Rd q) {P : MachineState → Prop}
+    (hcall : ∀ st, CallEnd k j b n o (Kraken.label! l) u st → Lift.StepA lib Call Spawn tb F W Rd R Lg st P) :
+    Eventually (Lift.StepA lib Call Spawn tb F W Rd R Lg) P u :=
+  eventually_trans _ _ _ _ (Lift.eventually_rel (fun _ _ h ↦ ⟨h.1, h.2.mono (fun _ h ↦ h) hRd⟩)
+    (eventually_stepA_start (W' := W) hlib hy (fun q hq ↦ .inl (hst q (hq.elim id id)))
+      (fun q hq ↦ .inl (hst q hq)) hwl hF (plt_call hp hw hc ho hpc hsp hf hnw)))
     fun st h ↦ .step st P (hcall st h) fun s' h' ↦ .done s' h'
 
 end

@@ -12,7 +12,9 @@ From the join `c907b` (`X907`) the windows are allocated (`c907_step`, `c916_ste
 empty slice in turns (`c919_step` to `cWinV_step`), up to the last (`cWinV 12`).
 
 - `wins_run`: the windows' turns, `cWinV j` to `cWinV 12`;
-- `join_wins`: from the join to the windows' last turn;
+- `WLeg`: the windows' allocation, from `c907` to `c919` or a stop; `wleg` with `StopOk`, the named leg with
+  `StopOkC` is `S2Named`'s;
+- `join_winsL` from a leg, `join_wins`: from the join to the windows' last turn;
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -30,7 +32,15 @@ set_option Elab.async false
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
+
+/-- **The windows' allocation** from `c907`: to `c919`, the windows not null, or a stop. -/
+abbrev WLeg (Stp : MachineState → Prop) (cold : Option Nat) (rt : Runtime) (S : Nat) (σs : RtState) (T : Nat)
+    (pool wp cell tb : BitVec 64) (sc : Scratches) (m0 : MachineData) (a : BuildArgs) (k : Nat) : Prop :=
+  ∀ {g : Nat → BitVec 64} {st : MachineState},
+    AtQ cold rt S σs T pool wp cell sc a k tb m0 c907 (X907 σs m0 a) g st →
+    Eventually (step1 Host.exe) (fun s =>
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c919 (X919 σs m0 a) g s) ∨ Stp s) st
 
 /-- **The windows' turns**: from turn `j` (`cWinV j`, the first `16 j` windows empty) to the last (`cWinV 12`). -/
 theorem wins_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
@@ -50,16 +60,20 @@ theorem wins_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
     exact (cWinV_step hp h hS8 (j := j) (by omega) (wWinV_ok j (by omega)) hA).bind fun _ hA1 =>
       ih (j + 1) (by omega) hA1
 
-/-- **From the join to the windows' last turn**: `__rust_alloc` of the windows (with `Sr + 8 ≤ S` bytes of stack), a
-null result a stop, then the `13` turns that empty them. -/
-theorem join_wins (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
-    (hS8 : 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr) {g : Nat → BitVec 64}
+/-- **The windows' leg with `StopOk`**: `__rust_alloc` of the windows, a null result a stop. -/
+theorem wleg [StopOk Stp a] (hp : Placed code k)
+    (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
+    (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr) : WLeg Stp cold rt S σs T pool wp cell tb sc m0 a k :=
+  fun hA => (c907_step hp h hS8 hSr hal w907G_ok hA).bind fun _ ⟨_, hA1⟩ => c916_step hp h hS8 w916G_ok hA1
+
+/-- **From the join to the windows' last turn**, with the windows' allocation `hleg`, then the `13` turns that empty
+them. -/
+theorem join_winsL (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) (hleg : WLeg Stp cold rt S σs T pool wp cell tb sc m0 a k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st2) ∨ Stp st2) st := by
-  refine (c907_step hp h hS8 hSr hal w907G_ok (atB_c907 h hS8 hA)).bind fun s1 ⟨g1, hA1⟩ => ?_
-  refine (c916_step (Stp := Stp) hp h hS8 w916G_ok hA1).bind fun s2 h2 => ?_
+  refine (hleg (atB_c907 h hS8 hA)).bind fun s2 h2 => ?_
   rcases h2 with ⟨g2, hA2⟩ | hs
   swap
   · exact .done _ (.inr hs)
@@ -69,6 +83,17 @@ theorem join_wins (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
   refine (c940_step' hp h hS8 hA3).bind fun s4 hA4 => ?_
   refine (c941_step hp h hS8 w941G_ok hA4).bind fun s5 hA5 => ?_
   exact (wins_run hp h hS8 12 0 rfl hA5).mono fun _ h => .inl h
+
+/-- **From the join to the windows' last turn**: `__rust_alloc` of the windows (with `Sr + 8 ≤ S` bytes of stack), a
+null result a stop, then the `13` turns that empty them. -/
+theorem join_wins [StopOk Stp a] (hp : Placed code k)
+    (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
+    (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr) {g : Nat → BitVec 64}
+    {st : MachineState} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV 12) (XWin σs m0 a 192) g st2) ∨ Stp st2) st :=
+  join_winsL hp h hS8 (wleg hp h hS8 hSr hal) hA
 
 end
 

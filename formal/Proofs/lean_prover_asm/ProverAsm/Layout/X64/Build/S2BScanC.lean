@@ -9,7 +9,7 @@ public import ProverAsm.Bus.X64.Kit
 At `cM1 k` `malloc` returned the pairs' first block (ghost 166): not null, on to `cM1b k` (`XM1b`), where the block
 is region `rD + 3`; there the pair `(k, p)` is written and the scan goes on at `cB (k + 1)` with one pair (`XB`).
 
-- `XM1b`, `cM1_step`: the first block not null;
+- `XM1b`, `cM1_step`: the first block not null; `cM1_stepF`: null, a failed allocation with ghost 166 `0`;
 - `XB`, `cM1b_step`: the first pair written, on to `cB (k + 1)`.
 -/
 
@@ -64,6 +64,12 @@ theorem usize_of_words {env : Env} {S : SState} {d : MachineData} (hm : Match en
   rw [BitVec.add_assoc, ← BitVec.ofNat_add]
   exact wordsIn_bytes hm hw hr hn i hi
 
+/-- A taken null test: ghost `j` is `0`. -/
+theorem zeroC_true {env : Env} {j : Nat} (h : (zeroC j).eval env = true) : env.vars j = 0 := by
+  simp only [zeroC, SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self,
+    beq_iff_eq] at h
+  exact h
+
 /-- `zeroC j` false: ghost `j` is not `0`. -/
 theorem zeroC_false {env : Env} {j : Nat} (h : (zeroC j).eval env = false) : env.vars j ≠ 0 := by
   have : (nullC j).not.eval env = true := by
@@ -77,7 +83,7 @@ end
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
 omit [Host] in
 /-- What a cut of the placements with no extra dirty range asks of its blocks, from the allocations' (`X829`). -/
@@ -114,13 +120,15 @@ theorem cB_bounds (n : Nat) : (cB n).bounds = boundsD ++ [] := rfl
 omit [Host] in
 theorem cB_aliases (n : Nat) : (cB n).aliases = aliasD ++ [] := rfl
 
-/-- **The first block not null** (`cM1 n`): to `cM1b n`, the block region `rD + 3`. -/
-theorem cM1_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+/-- **The first block null, a failed allocation (`FailStop`, ghost 166 `0`); not null** (`cM1 n`): to `cM1b n`,
+the block region `rD + 3`. -/
+theorem cM1_stepF (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cM1 n) (tgtM1 n) (fM1 n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g st2) ∨ Stp st2) st := by
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g st2) ∨ Stp st2 ∨
+        (FailStop st2 ∧ g 166 = 0)) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   have hb : ∀ σ, XM1 σs m0 a n g σ st.data → BlksB σs m0 ((cM1 n).envAt k g st.data) [] g σ st.data :=
     fun σ hx => X829.blks hx.1
@@ -131,7 +139,9 @@ theorem cM1_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold fM1 at hf
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
+  · obtain ⟨hs, hC⟩ := Bool.and_eq_true _ _ |>.mp hs
+    have h0 : g 166 = 0 := zeroC_true (cond_of hc hC)
+    exact (fail_leafB_raw hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr (.inr ⟨h, h0⟩)
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hC⟩ := hf
     unfold edgeTo atI at hE
@@ -215,6 +225,16 @@ theorem cM1_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
       exact (hnew.keep hkb' (fun _ h => h)).add hL hne (LiveApart.keep hla' hk')
     · rcases hs' with hs' | hs' <;> rw [hs] at hs' <;> cases hs'
 
+/-- **The first block not null** (`cM1 n`): to `cM1b n`, the block region `rD + 3`. -/
+theorem cM1_step [StopOk Stp a] (hp : Placed code k)
+    (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S) {n : Nat}
+    (hw : walkOkBG (cM1 n) (tgtM1 n) (fM1 n) = true) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1 n) (XM1 σs m0 a n) g st) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cM1b n) (XM1b σs m0 a n) g st2) ∨ Stp st2) st :=
+  failOld a (cM1_stepF hp h hS8 hw hA)
+
 /-- What `cM1b n` asks of its blocks: the allocations' `Vec` buffers, and the pairs' first block. -/
 theorem XM1b_blks {n : Nat} {g : Nat → BitVec 64} {σ : RtState} {d : MachineData}
     (hx : XM1b σs m0 a n g σ d) :
@@ -257,8 +277,6 @@ theorem cM1b_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
   refine walkStepB hp hA hw fun lf hl hf st1 hh => ?_
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold fM1b at hf
-  rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hpair⟩ := hf
     unfold edgeTo atI at hE

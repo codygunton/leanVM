@@ -14,7 +14,9 @@ From the join `c907b` (`X907`) `split_stack` allocates the `210` windows: `.LCPI
 - `blksPairs`, `X907.blksPL`: the allocations' blocks and the pairs' block;
 - `pairs_keep`: the pairs across a step that writes none of their block's bytes;
 - `atB_c907`: `.LCPI325_1`'s words at the join;
-- `X916`, `X919`, `c907_step`, `c916_step`.
+- `X916`, `X919`, `c907_step`, `c916_step`;
+- `c907_stepR`: the call with a contract that says more (`E`, the reason of a `0` answer) and the call's state kept;
+  `c916_stepF`: a null result a failed allocation with ghost 173 `0`, for a stop with its cause.
 -/
 
 namespace ProverAsm.Layout.X64.Build
@@ -78,7 +80,7 @@ end
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
 omit [Host] in
 /-- **The pairs across a step** whose writes `W` miss their block: the same pairs. -/
@@ -231,7 +233,7 @@ end
 section
 variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T : Nat} {cold : Option Nat}
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
-  {Stp : MachineState → Prop} [StopOk Stp a]
+  {Stp : MachineState → Prop}
 
 omit [Host] in
 theorem c907_rs : c907.rs = rsB rsC := rfl
@@ -266,14 +268,22 @@ theorem lcpi1_base {env : Env} {S' : SState} {d : MachineData} (hm : Match env S
   rw [show addrOf ".LCPI325_1" = (Sym.label ".LCPI325_1").eval env from rfl, hm.aliases _ _ _ hal]
   simp
 
-/-- **The windows' `__rust_alloc`** from `c907`: `3360` bytes aligned to `8`, to `c916`, null or a new block. -/
-theorem c907_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+/-- **The windows' `__rust_alloc`** from `c907`: `3360` bytes aligned to `8`, to `c916`, null or a new block, with a
+contract whose postcondition has `E` too; the call's state `m1` kept, unless it is in `R`. -/
+theorem c907_stepR (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr)
+    (hSr : Sr + 8 ≤ S) {E : MachineData → MachineData → Prop}
+    (hal : ∀ σ, Spec (Kraken.label! rustAllocLabel)
+      (fun m ↦ RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ CallRule m)
+      (fun m m' ↦ ((∃ σ', Allocated rt Sr σ σ' m m' (reg m' .rax) (reg m .rdi).toNat
+        (fun p ↦ p.toNat % (reg m .rsi).toNat = 0)) ∧ m'.df = false) ∧ E m m'))
+    {R : MachineState → Prop}
     (hw : walkOkBG c907 tgt907 f907 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907 (X907 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c916 (X916 σs m0 a) g st2) st := by
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c916 (fun g σ d ↦ X916 σs m0 a g σ d ∧
+        g 173 = reg d .rax ∧ ∃ m1 : MachineData, ¬ R ⟨m1, Kraken.label! rustAllocLabel⟩ ∧
+          retOf m1 = Host.addrOf (k + 916) ∧ E m1 d) g st2) ∨ R st2) st := by
   obtain ⟨⟨hB, -⟩, -⟩ := id hA.p
   have hb : ∀ σ, X907 σs m0 a g σ st.data → BlksB σs m0 (c907.envAt k g st.data) [] g σ st.data :=
     fun σ hx => X829.blks hx.1
@@ -314,7 +324,14 @@ theorem c907_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     have hrsi' : (reg st1.data .rsi).toNat = 8 := by rw [hregE hrsi]; rfl
     have hlow : ∀ {d2 : MachineData} j, j ≠ 173 → gC (σB e lf.S) [(.rax, 173)] [] env d2 j = g j := fun {d2} j hj =>
       (gC_gok _ _ _ _ d2 j (by simp [exOf, hj])).trans (congrFun hg' j)
-    refine allocB h hSr (outP_ok h hS8) (l := rustAllocLabel)
+    have hpc' : st1.pc = Kraken.label! rustAllocLabel ∧ retOf st1.data = Host.addrOf (k + 916) := hpc
+    obtain ⟨hpc1, hpc2⟩ := hpc'
+    by_cases hR : R st1
+    · exact .done _ (.inr hR)
+    have hR' : ¬ R ⟨st1.data, Kraken.label! rustAllocLabel⟩ := by
+      rw [← hpc1]
+      exact hR
+    refine (allocBR h hSr (outP_ok h hS8) (l := rustAllocLabel)
       (Pre := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ PowTwo (reg m .rsi).toNat ∧ CallRule m)
       (al := fun m p => p.toNat % (reg m .rsi).toNat = 0) hal (B := c916) (xs := rsC) (ys := rsC) (dx := [])
           (ax := alC) c907_rs c907_dirty
@@ -340,11 +357,12 @@ theorem c907_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
       hm hpc (by simpa using hrsp) (fun _ hpre hdf => ⟨hpre, by omega, ⟨3, hrsi'.trans rfl⟩, hdf⟩)
       hrdi' (by decide) (fun p (hp : p.toNat % (reg st1.data .rsi).toNat = 0) _ => by rw [hrsi'] at hp; exact hp)
       (by rw [hpB, c916_rs]; decide) hok hcov
-      fun σ σ' st2 hx hbuf hR' hkb hla hkl hs2 hla1 hk1 hrsp1 hnew => ?_
+      fun σ σ' st2 hE hx hbuf hR2 hkb hla hkl hs2 hla1 hk1 hrsp1 hnew => ?_).mono fun _ h => .inl h
     set g2 := gC (σB e lf.S) [(.rax, 173)] [] env st2.data
     have h173 : g2 173 = reg st2.data .rax := by
       show gC _ [(.rax, 173)] [] env st2.data 173 = _
       simp [gC]
+    refine ⟨?_, h173, st1.data, hR', hpc2, hE⟩
     have hx' : X907 σs m0 a g σ' st2.data := X907.keep hx hkb hkl fun ps hpb hle =>
       pairs_keep hpb hle hs2 fun q hq hin => pairs_call h hS8 hSr hA c907_rs c907_dirty hB.2.2.2.1 hx.1 hpb hla1 hk1
         hrsp1 hin hq
@@ -362,13 +380,27 @@ theorem c907_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
         · exact .inr (.inl h0)
         · exact .inr (.inr fun he' => hnl (he' ▸ hf.1))
 
-/-- **The windows null, a stop; else a new block** (`c916`): to `c919`, the windows region `rD + 3`. -/
-theorem c916_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+/-- **The windows' `__rust_alloc`** from `c907`: `3360` bytes aligned to `8`, to `c916`, null or a new block. -/
+theorem c907_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
+    (hSr : Sr + 8 ≤ S) (hal : RustAllocSpec rt Sr)
+    (hw : walkOkBG c907 tgt907 f907 = true) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c907 (X907 σs m0 a) g st) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c916 (X916 σs m0 a) g st2) st :=
+  (c907_stepR (E := fun _ _ ↦ True) (R := fun _ ↦ False) hp h hS8 hSr
+    (fun σ m hm ↦ (hal σ m hm).mono fun _ ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, h3, trivial⟩) hw hA).mono fun _ h ↦
+      h.elim (fun ⟨g, hA⟩ ↦ ⟨g, { hA with p := hA.p.imp fun _ h ↦ h.1 }⟩) False.elim
+
+/-- **The windows null, a failed allocation (`FailStop`, ghost 173 `0`); else a new block** (`c916`): to `c919`, the
+windows region `rD + 3`. -/
+theorem c916_stepF (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hw : walkOkBG c916 tgt916 f916 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c916 (X916 σs m0 a) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c919 (X919 σs m0 a) g st2) ∨ Stp st2) st := by
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c919 (X919 σs m0 a) g st2) ∨ Stp st2 ∨
+        (FailStop st2 ∧ g 173 = 0)) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -⟩ := id hA.p
   have hb : ∀ σ, X916 σs m0 a g σ st.data → BlksB σs m0 (c916.envAt k g st.data) [] g σ st.data :=
     fun σ hx => X829.blks hx.1.1
@@ -381,7 +413,9 @@ theorem c916_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
   obtain ⟨hm, hc, hpc⟩ := hh
   unfold f916 at hf
   rcases Bool.or_eq_true _ _ |>.mp hf with hs | hf
-  · exact (fail_leafB a hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr h
+  · obtain ⟨hs, hC⟩ := Bool.and_eq_true _ _ |>.mp hs
+    have h0 : g 173 = 0 := zeroC_true (cond_of hc hC)
+    exact (fail_leafB_raw hp hA (by rfl) hl hs hm hpc).mono fun _ h => .inr (.inr ⟨h, h0⟩)
   · simp only [Bool.and_eq_true] at hf
     obtain ⟨hE, hC⟩ := hf
     unfold edgeTo atI at hE
@@ -474,6 +508,16 @@ theorem c916_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
       exact (hnew.keep hkb' (fun _ h => h)).add ((X907.blksPL hx907).keep hkb' (fun _ h => h)) hne
         (LiveApart.keep hla' hk')
     · rcases hs' with hs' | hs' <;> rw [hs] at hs' <;> cases hs'
+
+/-- **The windows null, a stop; else a new block** (`c916`): to `c919`, the windows region `rD + 3`. -/
+theorem c916_step [StopOk Stp a] (hp : Placed code k)
+    (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
+    (hw : walkOkBG c916 tgt916 f916 = true) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c916 (X916 σs m0 a) g st) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c919 (X919 σs m0 a) g st2) ∨ Stp st2) st :=
+  failOld a (c916_stepF hp h hS8 hw hA)
 
 end
 
