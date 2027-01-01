@@ -34,22 +34,22 @@ def falseParts (ps : Parts) : String := ", ".intercalate ((ps.filter fun p ↦ !
 
 /-- A check by parts at `ret1`, with the other threads' stacks the runtime's. -/
 def atRet (key : String) (ps : (_ : Host) → List (BitVec 64) → Rec → Stop → Parts) : Premise :=
-  ⟨key, ["ret1", "call2"], fun c ↦ c.at "ret1" fun s0 ↦ c.at "call2" fun s1 ↦ c.onHost fun h ↦ letI : Host := h
+  { name := key, stops := ["ret1", "call2"], proved := false, check := fun c ↦ c.at "ret1" fun s0 ↦ c.at "call2" fun s1 ↦ c.onHost fun h ↦ letI : Host := h
     let rs := recordsOf s0 s1; let sp := spawnBlocks rs s0; let s := s0.without sp; let bad := falseParts (ps h rs c.rcd s); let pend := fun (s : Stop) ↦ (othersOf s).filter fun i ↦ !s.started i
-    (if bad.isEmpty then .holds else .fails bad, s!"{s.poolText c.rcd}; not started at ret1: {pend s}, at call2: {pend s1}; TABLE built: {!tableColdB s}; M: {(heldRanges rs s).length} regions; the spawns' blocks: {sp.map (·.2)}; the recorder held the workers still during the FIRST call only (a schedule, chosen)")⟩
+    (if bad.isEmpty then .holds else .fails bad, s!"{s.poolText c.rcd}; not started at ret1: {pend s}, at call2: {pend s1}; TABLE built: {!tableColdB s}; M: {(heldRanges rs s).length} regions; the spawns' blocks: {sp.map (·.2)}; the recorder held the workers still during the FIRST call only (a schedule, chosen)") }
 
 /-- A check by parts at `ret1` and `call2`. -/
 def atBoth (key : String) (ps : (_ : Host) → List (BitVec 64) → Rec → Stop → Stop → Parts) : Premise :=
-  ⟨key, ["ret1", "call2"], fun c ↦ c.at "ret1" fun s0 ↦ c.at "call2" fun s1 ↦ c.onHost fun h ↦ letI : Host := h
+  { name := key, stops := ["ret1", "call2"], proved := false, check := fun c ↦ c.at "ret1" fun s0 ↦ c.at "call2" fun s1 ↦ c.onHost fun h ↦ letI : Host := h
     let rs := recordsOf s0 s1; let sp := spawnBlocks rs s0; let s := s0.without sp; let s2 := s1.without sp; let bad := falseParts (ps h rs c.rcd s s2)
-    (if bad.isEmpty then .holds else .fails bad, s!"{lateChanged rs s s2} bytes of LateFree changed; the caller's stack {(callerRange s).1.toNat}, {(callerRange s).2}")⟩
+    (if bad.isEmpty then .holds else .fails bad, s!"{lateChanged rs s s2} bytes of LateFree changed; the caller's stack {(callerRange s).1.toNat}, {(callerRange s).2}") }
 
 /-- The checks of the second call's part (`inputParts`) at `call2`. -/
 def atCall2 (key : String) (ps : (_ : Host) → Rec → Stop → InputDec → Parts) : Premise :=
-  ⟨key, ["call2"], fun c ↦ c.at "call2" fun s ↦ c.onHost fun h ↦ letI : Host := h
+  { name := key, stops := ["call2"], check := fun c ↦ c.at "call2" fun s ↦ c.onHost fun h ↦ letI : Host := h
     match decodeInput s (s.reg .rdi) with
     | .error e => (.fails s!"rdi = {(s.reg .rdi).toNat}: {e}", "")
-    | .ok D => let bad := falseParts (ps h c.rcd s D); (if bad.isEmpty then .holds else .fails bad, s!"b'.S = {callStack s}, buf = {(outBuf s).1.toNat}, cap = {(outBuf s).2}")⟩
+    | .ok D => let bad := falseParts (ps h c.rcd s D); (if bad.isEmpty then .holds else .fails bad, s!"b'.S = {callStack s}, buf = {(outBuf s).1.toNat}, cap = {(outBuf s).2}") }
 
 def keptFields : List String := ["ready", "safe", "map", "image", "hole", "file", "loader", "execFile", "table", "tableApart", "keys", "objects"]
 def lateFields : List String := ["rt", "live", "threads", "own", "kept", "same", "hole", "woken", "ids"]
@@ -85,10 +85,10 @@ def c1219Next : Row where
       (lateParts rs R s s2).flatMap (fun f ↦ f.2.map fun p ↦ (s!"Late.{f.1}: {p.1}", p.2)) ++ (callerParts rs s).map fun p ↦ (s!"CallerKeeps: {p.1}", p.2),
     .notChecked "rt" "free: b'.rt, chosen as b.rt", { placedPremise "Placed" ProverX64V3Clmul.Prove.LeanvmProverProve.code with name := "Placed" },
     atCall2 "CallerInput" fun h R s D ↦ letI : Host := h; inputParts R s D,
-    ⟨"forall", ["ret1", "call2"], fun c ↦ c.at "ret1" fun s0 ↦ c.at "call2" fun s ↦ c.onHost fun h ↦ letI : Host := h
+    { name := "forall", stops := ["ret1", "call2"], check := fun c ↦ c.at "ret1" fun s0 ↦ c.at "call2" fun s ↦ c.onHost fun h ↦ letI : Host := h
       match decodeInput s (s.reg .rdi) with
       | .error e => (.fails e, "")
-      | .ok D => (verdictOf (regionsApartB (callObjs s D) ((let rs := recordsOf s0 s; keptByteRanges rs (s0.without (spawnBlocks rs s0))) ++ execObjs.readOnly)) "an object of the second call meets a byte that the process keeps", s!"{(callObjs s D).length} objects")⟩,
+      | .ok D => (verdictOf (regionsApartB (callObjs s D) ((let rs := recordsOf s0 s; keptByteRanges rs (s0.without (spawnBlocks rs s0))) ++ execObjs.readOnly)) "an object of the second call meets a byte that the process keeps", s!"{(callObjs s D).length} objects") },
     codeAt proveSym "call2"]
 
 end
