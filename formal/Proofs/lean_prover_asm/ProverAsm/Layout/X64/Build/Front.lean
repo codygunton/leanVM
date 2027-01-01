@@ -392,11 +392,14 @@ theorem done_front (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP 
 
 end
 
+omit [StopOk Stp a] in
 /-- **From the build's start (118) to `split_stack`'s start (339), or to `g_powers`' publication (230)**, or a stop, for
-a pool that is
-ready or not set up. The publication is reached only with two threads or more and more than `4096` words. -/
-theorem front_open (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
-    (hSr : Sr + 8 ≤ S)
+a pool that is ready or not set up, with `g_powers`' failed allocation named: a null block of `malloc` (186) is a stop
+of `Stp` with its call (`StopOkC`), for the stage `G` that lists it. The publication is reached only with two threads
+or more and more than `4096` words. -/
+theorem front_openC {G : Stage} [StopOkC G Stp a]
+    (hG : LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit ∈ G.libs) (hp : Placed code k)
+    (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") :
     Eventually (step1 Host.exe) (fun e ↦ ((∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
       (PFAt cold rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
@@ -423,14 +426,28 @@ theorem front_open (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp 
   have hst : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c0 (P0 m0) (startG (tb + addrOf inTaskDtpoffLabel) m0)
       ⟨m0, Host.addrOf (k + c0.i)⟩ :=
     (start_at h hS8 (fun q hq hx ↦ hq (let ⟨r, hr, hin⟩ := hx; ⟨r, List.mem_append_left _ hr, hin⟩)) rfl).toRel
-  refine (c0_step (Stp := Stp) hp h hSr hmal hst).bind fun s hs ↦ ?_
-  rcases hs with ⟨g, hA⟩ | ⟨g, hA⟩ | hs
-  · refine (cM_step (Stp := Stp) hp h hS8 hA).bind fun s hs ↦ ?_
-    rcases hs with ⟨g, hA⟩ | hs
-    · exact fromZ hA
-    · exact .done _ (.inr hs)
+  refine (s1_named (Stp := Stp) hG hp h hSr hmal hst).bind fun s hs ↦ ?_
+  rcases hs with ⟨g, hA⟩ | hs
   · exact fromZ hA
   · exact .done _ (.inr hs)
+
+/-- **From the build's start (118) to `split_stack`'s start (339), or to `g_powers`' publication (230)**, or a stop, for
+a pool that is
+ready or not set up. The publication is reached only with two threads or more and more than `4096` words. -/
+theorem front_open (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    (hSr : Sr + 8 ≤ S)
+    (hmal : MallocSpec rt Sr) (htls : TlsGetAddrSpec rt Sr tb) (hplt : PltJmp "__tls_get_addr") :
+    Eventually (step1 Host.exe) (fun e ↦ ((∃ g, AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c339
+      (PFAt cold rt S σ0 T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
+      2 ≤ threadsOf cold T ∧ ∃ g, 4096 < a.run.span ∧ AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP
+        (PD rt S σ0 (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
+            Stp e) ⟨m0, Host.addrOf (k + 118)⟩ :=
+  haveI : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩ Stp a :=
+    StopOkC.of_stopOk fun s hs _ he ↦ by
+      obtain rfl := List.mem_singleton.1 hs
+      exact he
+  front_openC (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩) List.mem_cons_self hp h hSr hmal htls
+    hplt
 
 /-- **From the build's start (118) to `split_stack`'s start (339)**, for a pool that is ready: every thread count and
 every length, or a stop. -/
@@ -457,6 +474,7 @@ end
 
 end
 
+#guard_axioms ProverAsm.Layout.X64.Build.front_openC
 #guard_axioms ProverAsm.Layout.X64.Build.front_open
 #guard_axioms ProverAsm.Layout.X64.Build.front_run
 

@@ -386,6 +386,61 @@ blocks and `ok` (its contract does not say).
    empty after the bump (locked), then only the call's return address (the wake loop's stores are locked).
 3. `JoinsBounded` (PoolJoins), `WorkerHyp.off` (PoolOff).
 
+## Step 2, twelfth part (worker `ThreadPool11`, branch `a-threads3`; all of `Runtime/Threads` built, not `all`)
+
+**Done:**
+- **`Ends` before the first stop** (`72d11bbaff`, `413969df51`, trusted, approved by the plan owner, on main):
+  `Design/Run.lean`'s `Ends` takes two named stop sets `Abort Panic`; its safety clause ranges over `ReachPre A
+  (Abort ∨ Panic) S0` (reachable through states with no thread at a stop entry, `NoStop`; the last state may be the
+  first stop) and ends in `step ∨ Abort ∨ Panic`; after a stop entry nothing is said of any thread. The end clause is
+  unchanged: `Out` with `Q`, or a thread at `Abort` (a panic is no end there). `Design/X64.lean`: `PanicStop` (`AtStop`
+  and not `AbortStop`; C `abort` lies in it on purpose), `DrainEnds` passes `AbortStop PanicStop`.
+- **`Pool/Joins.lean` against the new `WorkerHyp`** (`3713da7d5c`, on main; the file is now this line's): its lemmas take
+  "no worker stood at a stop entry up to the moment"; `JoinsBounded` asks the bound only there (`worker_step`,
+  `poolInv_run_workers` carry it, `poolInv_run_loop` gives it from `NoStopBefore`); `poolInv_run_gen` is
+  `poolInv_run_loop` with `joinsBounded_of` (no `hjb`; `GenSite`, `ParkBack`, `T < 2^32` stay). `JoinsBounded`'s text
+  already said `4 (T − 1)`.
+- **Footprints** (`Pool/Foot.lean`, `Pool/Site0.lean`, this part's last commit): `foot_in` (a thread whose own state
+  on its view steps within `Rd`/`Wr` by `step1In`, at no library place, is within `FootAt … Wo Rd`: `stepA_of_acc`
+  with the rely `Ag Rd Wr`); `join_in`/`exit_in` (the join at 201 and the exit at 205 read and write only their word)
+  and `foot_join`/`foot_exit`; `foot_open` (thread 0 in a state of `QuietOpen`'s `J` on its view, not at `drain`'s entry
+  nor at a library place: reads `OpenRd`, writes `OpenWr`) and `foot_wait` (in `QuietWait`'s `I`, not at `out`: reads
+  its slots and `Counts`, writes the entry word). Every site's `DispatchAt` carries both (`.opened`, `.quiet`), so this
+  is generic over the sites. `land_zero`/`ctr_window_start`: at `a + 1`, after a move that applies an `IsZ` entry of the
+  counter, `hc0` and `hm0` hold.
+
+**Left, in order** (internal premises, none in an end statement):
+1. `hC` for thread 0 (`site_dispatch`):
+   - the futex wake: DONE (`foot_wake`, `Pool/Site0.lean`; premise: no `Spawn` at `syscall`).
+   - thread 0's position through `[a, b)`: before the opening's store to the entry word (the store to `exited`
+     pending; its buffer only the counter's and `exited`'s zero entries); then `QuietOpen`'s `J` on its view (its own
+     steps keep it: the post of `step1In`, with the rely `Eq` as at the workers' loads; the others' moves keep it by
+     `QuietOpen.others` given `OthersOpen` of its view before and after, from the others' footprints off its `keep`
+     bytes, the pool's bytes staying mapped, and `Woken`, the workers' array entries, which the workers' start code
+     writes: the Start line), its buffer the opening's stores to `exited` and the entry word until the bump drains it,
+     then `priv` and the return slot; `drain` (`InD`); from `drain`'s return `QuietWait`'s `I` (its `enter` clause) up
+     to `out` (`b`), its buffer holding `drain`'s `WrD` until the close (`lock cmpxchgq`) drains it: extend `InD` to
+     that moment, or give thread 0 `WrD` in its `Wo` there (as `WPos.ret` below).
+   - `hCo`/`hCr`/`hCc` for thread 0: its writes (`OpenWr`, the entry word, the futex's, the buffered opening stores)
+     apart from each worker's `KC` and the counter, its reads (`OpenRd`, slots, `Counts`, `futexRd`, the call's stack)
+     apart from each `SW`: the pool's words 0/256/384/576/584, the workers' array, the parker words and the GOT apart
+     from the job's bytes, the claims' bytes and the threads' stacks (layout, site obligations).
+2. The workers: `WPos.ret` (between `drain`'s end and the exit the buffer still holds `drain`'s `WrD`), `wpos_foot`
+   over all places (`foot_seg`, `foot_load`, `foot_join`, `foot_exit`, the paths not walked by `OffBuf` from PoolOff's
+   `off_foot`), the `hC` assembly.
+3. PoolJoins' obligation on this side: `∀ n₀` at 69, `(∀ m' ≤ n₀, PoolAt r p T m') → ParkAt …` at `n₀` (`Pool/Off.lean`,
+   PoolOff, not on main yet), from `WPos`: `WPos` carries no registers; the cuts to 69 (`spin64`, `spin66`) give RSP and
+   R14 (`WReg`), the rest (RBX `syscall`, RBP `__errno_location`, R13 = `64(%rsp)`, the frame words 16/48/56, DF clear)
+   are the loop's entry values, from the start (`StartOff`), kept by the walks, by `drain` (`EndedT`, callee-saved)
+   and, for the frame, by `W.frame`: add them to `WPos`'s places (a `WRegs` beside `WReg`), then `ParkBack` from
+   PoolOff's `park_back_r13`.
+4. Site and setup obligations: `GenSite r p` (`once`, `entry0`, `start`); `hsite` (thread 0 keeps `PoolAt`); the
+   flush at `a` landing thread 0's `IsZ` store to the counter (then `ctr_window_start` gives `hc0`, `hm0`); `hJs` (no
+   entry unmaps a job byte); `DispLay`; the loop frames apart (`hB0`, `hBc`); thread 0's buffer at `drain`'s entry
+   (empty after the bump, then the call's return address); `T < 2^32`.
+5. The row's obligations (Main): the pool block is never freed (`block_run`'s `hnf`); library calls keep live blocks
+   (`hnh`; true by C's contract, may become a clause like own-monotone); `Spawn` keeps live blocks and `ok`.
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
