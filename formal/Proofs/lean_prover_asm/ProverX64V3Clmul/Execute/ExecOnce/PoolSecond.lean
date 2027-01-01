@@ -101,7 +101,7 @@ theorem to_second_once_pool {hV : HasPool V} {W : BitVec 64 → Prop} (hWm : Poo
     rintro st ⟨d1, d2, d3⟩
     obtain ⟨i, ebl, kbl, e1, e2, e3⟩ := hw.rest_back_known (Ex := fun bl m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn (V.pooled hV W) XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) hp hρ hpre' hC hX hLn (K := PoolOf W)
       (fun _ _ hd hp ↦ hp.step fun q hq ↦ hd q (.inl (.inl (.inr (.inl (.inl (hV hsh.1 q hq))))))) (fun _ _ _ _ ⟨_, _, _, _, hE⟩ ↦ hE.unpooled.2) (rt' := segRt (sharedRt rt V.topoed.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0)
-      (fun hI ⟨_, _, _, _, hE⟩ ↦ inv_topoed hI hE.topo) hmc hS d1 d2 (post_unpooled (hback st hC d3.base))
+      (fun hI ⟨_, _, _, _, hE⟩ ↦ inv_topoed hI hE.topo) (memcpyBy_run (tc := step1 Host.exe) hmc _ _ _ _ _ _) hS d1 d2 (post_unpooled (hback st hC d3.base))
     clear hback hI hI'
     refine ⟨i, ebl, kbl, e1, e2, e3.bind fun q ⟨σ, m, hq, ⟨hm, hk, hc, hKm⟩, hafter⟩ ↦ ?_⟩
     subst hq

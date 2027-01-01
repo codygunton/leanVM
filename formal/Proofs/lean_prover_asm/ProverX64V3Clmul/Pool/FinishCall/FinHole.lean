@@ -160,7 +160,7 @@ theorem finish_to_drops_hole [Host] {k kt kc ka kd ks kk ko kr kg kE kR kF : Nat
   have key := finish_to_drops (Stp := FailStop (¬ F.len0 + lanesLen F.nl F.L < 2 ^ 52)) (few := (· ≤ F.len0 + lanesLen F.nl F.L)) (F := F.holed F.d) (rt := holeRt rt F.d) hp hpT hpC hpA hpD hpS hpK hpO hpRs hpG
     (claimDrains_hole hd) h208 hbud
     (reserve_core_if hpR hpF hmal hre hSr (by decide) (by decide) (by decide) (by decide) fun h _ hn ↦ Nat.lt_of_le_of_lt hn h)
-    (fun j hj ↦ Nat.add_le_add_left (lanesLen_mono F.nl hj) _) hcpy (rust_alloc_hole halloc)
+    (fun j hj ↦ Nat.add_le_add_left (lanesLen_mono F.nl hj) _) (memcpy_hole hcpy) (rust_alloc_hole halloc)
     (fun σ v m hm hf ↦ ((event_abort hpE hpF hmal hre hsd).stop σ v m hm hf).mono fun _ h ↦ h.imp_right .inl)
     (hmal.up (by show F.Sd ≤ F.Sap; omega))
     (fun σ v m hm hc hl ↦ (reserve_core_few hpR hpF hmal hre hsd (by decide) (by decide) (by decide) (by decide) σ v m hm hc hl).mono fun _ h ↦ h.imp_right .inl) (tls_get_addr_hole htls) hplt

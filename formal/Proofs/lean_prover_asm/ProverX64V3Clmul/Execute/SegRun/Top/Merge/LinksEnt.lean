@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.Runtime.ReserveAlloc
 public import ProverX64V3Clmul.Execute.Links.Extend
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksFind
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksPut
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `merge`'s links in `segments::run` (x86-64): the entry extended
@@ -84,7 +86,7 @@ theorem LX.NoRoom.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h 
     (kM : ∀ s' st', X.Miss s' st' → X.MapOk f s'.mp → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hI := h.inn
-  refine run_stop (hr _ _ _ _) h.pc (hI.lh.tablePre hX.geo h.rsp hI.df h.rdi) kS fun st1 h1 h2 ⟨hP, hh⟩ ↦ ?_
+  refine run_stop (hr _ _ _ _) h.pc (hI.lh.tablePre hX.geo h.rsp ((hI.sofar hL hX).callRule hL h.rsp hI.df) h.rdi) kS fun st1 h1 h2 ⟨hP, hh⟩ ↦ ?_
   obtain ⟨σ', ctrl', g', lvh', hs, H, hgr⟩ := hI.lh.rehash hX.geo h.rsp h.rdi hP hh
   obtain ⟨hdf, _, _, _, ⟨⟨hsv, -⟩, -⟩, -⟩ := id hP
   set s' : LG := ⟨σ', ctrl', g', s.mp, lvh'⟩
@@ -239,8 +241,8 @@ theorem LX.Got.blk {i : Nat} (hW : X.W l vp cap) (h : X.Got i s I l st) :
     simp only [VecHdr.block, hcne, ↓reduceIte, List.mem_singleton]⟩)
 
 /-- **`memcpy`** (`2957` to `2965`): the item's list in the room past the entry's elements. -/
-theorem LX.Got.copy {rt : Runtime} (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
-    (hcp : MemcpySpec rt (X.c.S + walkFrame)) (h : X.Got 2957 s I l st)
+theorem LX.Got.copy (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
+    (hcp : MemcpySpec X.c.rt (X.c.S + walkFrame)) (h : X.Got 2957 s I l st)
     (k : ∀ st', X.Got 2965 s I l st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
   have hI := h.inn
   have h0 := hI.lh.mask_ne h.le h.full
@@ -312,7 +314,12 @@ theorem LX.Got.copy {rt : Runtime} (hp : Placed code X.c.k) (hL : Layout X.c) (h
       have h2' : Apart ((s.lvh I).ptr + BitVec.ofNat 64 (4 * (s.g.val I).length)) (4 * l.length) (X.c.R - 8#64) 72 := h2
       unfold Apart at h2' ⊢
       omega
-  refine run_spec hcp hpc.1 ⟨hPre, hst, hI1.df⟩ fun st2 h1 h2 ⟨⟨⟨d, ⟨_, hby, hsd, hsv, _⟩, hsc⟩, hk⟩, hdf⟩ ↦ ?_
+  refine run_spec hcp hpc.1 ⟨hPre, hst, .of_rt (hso.callRule hL hrsp hI1.df) (hI1.lh.rtPre hX.geo hrsp) fun q hq ↦ by
+      rw [hrdi, hrdx] at hq
+      obtain ⟨i, hi, rfl⟩ := InRange.offset hq
+      rw [BitVec.add_assoc, ← BitVec.ofNat_add]
+      have hi' : 4 * (s.g.val I).length + i < 4 * (s.lvh I).cap.toNat := by omega
+      exact (hso.live_safe (hso.live_of_lv (List.mem_append_right _ hb)) (inRange_off0 hi')).1.1⟩ fun st2 h1 h2 ⟨⟨⟨d, ⟨_, hby, hsd, hsv, _⟩, hsc⟩, hk⟩, hdf⟩ ↦ ?_
   rw [hrdi, hrsi, hrdx] at hby
   rw [hrdi, hrdx] at hsd
   -- a byte of a call's stack is none of the block's
@@ -444,10 +451,10 @@ theorem LX.Hit.short (h : X.Hit s I st) {f : Nat → List Nat} (hf : X.MapOk f s
   rwa [← hf.1, linksOf_some hv] at hB
 
 /-- **An item of the segment's own**, from the probe (`2882`) to `2968`: its list appended to its key's links. -/
-theorem LX.item_walk {rt : Runtime} (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
+theorem LX.item_walk (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
     (hr : LinksRehashKept X.c.rt (X.c.S + walkFrame))
     (hrs : ReserveAlloc coreReserveSym 4 4 X.c.rt (X.c.S + walkFrame))
-    (hcp : MemcpySpec rt (X.c.S + walkFrame)) {f : Nat → List Nat} (hf : X.MapOk f s.mp)
+    (hcp : MemcpySpec X.c.rt (X.c.S + walkFrame)) {f : Nat → List Nat} (hf : X.MapOk f s.mp)
     (hB : (f X.key.toNat).length + l.length < 2 ^ 59) {F n pos stride : Nat}
     (h : X.Ml s F n pos stride st) (kS : ∀ st', AllocAbort st' → R st')
     (k : ∀ s' st', X.Dn (fun c ↦ if c = X.key.toNat then f c ++ l else f c) s' st' → R st') :

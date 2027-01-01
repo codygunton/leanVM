@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Mle.FillDbl.Contract
 public import ProverX64V3Clmul.Shim.Spec
 public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverX64V3Clmul.Code.Field.MultilinearEqTableSerial
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `eq_table_serial`'s contract (x86-64)
@@ -58,7 +59,7 @@ def Area (S : Nat) (σ : RtState) (m : MachineData) (a : BitVec 64) (n : Nat) : 
 structure TabPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (r : List E)
     (m : MachineData) : Prop where
   rt : RtPre rt (S + frameSize) σ m
-  df : m.df = false
+  df : CallRule m
   hS : 152 ≤ S
   len : r.length < 59
   rdx : reg m .rdx = BitVec.ofNat 64 r.length

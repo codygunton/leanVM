@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.AllocCallee
 public import ProverAsm.Runtime.X64.AllocCut
 public import ProverAsm.Runtime.X64.Topology.HashSet.Kit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -109,9 +110,9 @@ theorem allocRd_stk {q : BitVec 64} (h : scratchRet m0 S q) : AllocRd S R W m0 b
 
 omit [Kraken.Labels] in
 /-- **The state at a call of the allocator** from the frame's base, with `S'` bytes of stack. -/
-theorem heapAt {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hb : rt.budget ≤ S') (hS : F + S' ≤ S) :
+theorem heapAt {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hb : rt.budget ≤ S') (hS : F + S' ≤ S) (hc : CallRule st.data) :
     HeapCall rt S S' m0 st :=
-  ⟨hb, stackOk_down h0 h.stk h.rsp0 hS, fun _ hq ↦ h.down h0 hS hq, h.fm.df⟩
+  ⟨hb, stackOk_down h0 h.stk h.rsp0 hS, fun _ hq ↦ h.down h0 hS hq, hc⟩
 
 /-- **The frame after a call of the allocator.** -/
 theorem Frm.back {S' : Nat} {st' : MachineState} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hS : F + S' ≤ S)
@@ -162,8 +163,8 @@ theorem allocWalk {code : List Directive} {k : Nat} {jt : List (Nat × Nat)} {cu
       Kept st.data.dmem st1.data.dmem →
       SameOutside st.data.dmem st1.data.dmem (InLim (wenv F m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) lim) →
       OffWs S m0 Ws st.data.dmem st1.data.dmem → Ran S W m0 bs st.data.dmem st1.data.dmem →
-      Eventually (RunStepIn Host.exe rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st1) :
-    Eventually (RunStepIn Host.exe rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st := by
+      Eventually (RunStepIn Host.exe rt.loose (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st1) :
+    Eventually (RunStepIn Host.exe rt.loose (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st := by
   subst hro
   have hwf : (wenv F m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec).WFRo := wenv_wf h0 hF hstk
     (fun r hr ↦ (List.mem_append.mp hr).elim (fun h ↦ (hWs r h).win) fun h ↦ (hRs r h).win) hW2 hWR
@@ -237,14 +238,14 @@ theorem Frm.retSame {m : MachineData} (h : Frm S F d ex pu m0 m) (h0 : StackOk m
 
 /-- **A call of `memset`** from the frame's base, as a step of a segment: it fills a range of the function's. -/
 theorem memsetStep {S' : Nat} {st : MachineState} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hb : rt.budget ≤ S')
-    (hS : F + S' ≤ S) (hpc : st.pc = Kraken.label! "memset")
+    (hS : F + S' ≤ S) (hc : CallRule st.data) (hpc : st.pc = Kraken.label! "memset")
     (hr : Rng S m0 st.data (AllocWr S W m0 bs) (reg st.data .rdi, (reg st.data .rdx).toNat)) {P : MachineState → Prop}
     (cont : ∀ st1, RetOf (fun m m' ↦ UpToScratch S' MemsetPost m m' ∧ m'.df = false) st.data st1 → P st1) :
-    Eventually (RunStepIn Host.exe rt (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st := by
+    Eventually (RunStepIn Host.exe rt.loose (AllocRd S R W m0 bs) (AllocWr S W m0 bs)) P st := by
   have hsk := stackOk_down h0 h.stk h.rsp0 hS
   have h00 : StackOk st.data 0 := stackOk_down h0 h.stk h.rsp0 (show F + 0 ≤ S by omega)
   have hnw : NoWrap (rspOf st.data) 8 := by unfold NoWrap; have := hsk.2.1; omega
-  refine .step _ _ (.inr (.inr (.inr (.inl ⟨S', hb, hpc, ⟨h00, hr.win.2.1, hr.win.2.2.1, ?_⟩, hsk, h.fm.df,
+  refine .step _ _ (.inr (.inr (.inr (.inl ⟨S', hb, hpc, ⟨h00, hr.win.2.1, hr.win.2.2.1, ?_⟩, hsk, .loose hc,
     fun q hq ↦ allocRd_stk (h.down h0 hS hq), fun q hq ↦ hq.elim (hr.sub q) fun hq ↦ .inr (.inl (h.down h0 hS (BarFix.toRet hq))),
     cont⟩)))) fun _ h ↦ .done _ h
   refine apart_of_off hr.win.1 (by decide) hr.win.2.2.1 hnw fun i hi hq ↦ hr.win.2.2.2 i hi (h.down h0 hS ?_)
@@ -307,7 +308,7 @@ theorem goWalk {code : List Directive} {k' : Nat} {jt : List (Nat × Nat)} {cuts
     fun lf hlf st1 h1 h2 h3 h4 h5 ↦ .done _ (.inr ⟨h5, cont lf hlf st1 h1 h2 h3 h4⟩))
 
 /-- **A call of `memset`**, then the rest from its return: the range is filled, all else off the stack is as before. -/
-theorem goMemset {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hb : rt.budget ≤ S') (hS : F + S' ≤ S)
+theorem goMemset {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hb : rt.budget ≤ S') (hS : F + S' ≤ S) (hc : CallRule st.data)
     (hab : aboveOk 8 F ex pu = true) (hpc : st.pc = Kraken.label! "memset")
     (hr : Rng S m0 st.data (AllocWr S W m0 bs) (reg st.data .rdi, (reg st.data .rdx).toNat))
     (cont : ∀ st1, st1.pc = retOf st.data → (∀ g, calleeSaved g = true → st1.data.regs.get64 g = st.data.regs.get64 g) →
@@ -315,7 +316,7 @@ theorem goMemset {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S)
         some (UInt8.ofNat (reg st.data .rsi).toNat)) → Kept st.data.dmem st1.data.dmem →
       OffWs S m0 [(reg st.data .rdi, (reg st.data .rdx).toNat)] st.data.dmem st1.data.dmem →
       AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End k bs st1) : AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End k bs st := by
-  refine .run (memsetStep h h0 hb hS hpc hr fun st1 ⟨h1, h2, ⟨⟨_, ⟨_, h3, h4, h5⟩, h6⟩, h7⟩, h8⟩ ↦ .inr ?_)
+  refine .run (memsetStep h h0 hb hS hc hpc hr fun st1 ⟨h1, h2, ⟨⟨_, ⟨_, h3, h4, h5⟩, h6⟩, h7⟩, h8⟩ ↦ .inr ?_)
   have hs : ∀ q, ¬ InRange (reg st.data .rdi) (reg st.data .rdx).toNat q → ¬ scratch st.data S' q →
       st1.data.dmem.get? q = st.data.dmem.get? q := fun q hq hq' ↦ (h6 q hq').trans (h4 q hq)
   have hd : ∀ q, scratch st.data S' q → scratchRet m0 S q := fun q hq ↦ h.down h0 hS (BarFix.toRet hq)
@@ -332,7 +333,7 @@ theorem goMemset {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S)
     rwa [List.getElem_replicate] at this
 
 /-- **A call of `malloc`**, then the rest from each return. -/
-theorem goMalloc {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hb : rt.budget ≤ S') (hS : F + S' ≤ S)
+theorem goMalloc {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hb : rt.budget ≤ S') (hS : F + S' ≤ S) (hc : CallRule st.data)
     (hab : aboveOk 8 F ex pu = true) (hpc : st.pc = Kraken.label! "malloc") (hpos : 0 < (reg st.data .rdi).toNat)
     (cont : ∀ st1 bs', st1.pc = retOf st.data → (∀ g, calleeSaved g = true → st1.data.regs.get64 g = st.data.regs.get64 g) →
       Frm S F 8 ex pu m0 st1.data →
@@ -342,19 +343,19 @@ theorem goMalloc {S' : Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S)
           MallocAligned (reg st.data .rdi).toNat (reg st1.data .rax) ∧ bs' = (reg st1.data .rax, (reg st.data .rdi).toNat) :: bs) →
       AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End k bs' st1) :
     AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End (k + 1) bs st :=
-  goCall (.malloc (heapAt h h0 hb hS) hpc hpos fun st1 bs' h1 h2 ↦
+  goCall (.malloc (heapAt h h0 hb hS hc) hpc hpos fun st1 bs' h1 h2 ↦
     cont st1 bs' h1.pc h1.regs (h.back h0 hS hab h1) (fun _ hq hs ↦ h1.same h h0 hS hq hs) h2)
 
 /-- **A call of `free`**, then the rest from its return. -/
 theorem goFree {S' : Nat} {b : BitVec 64 × Nat} (h : Frm S F 0 ex pu m0 st.data) (h0 : StackOk m0 S) (hb : rt.budget ≤ S')
-    (hS : F + S' ≤ S) (hab : aboveOk 8 F ex pu = true) (hpc : st.pc = Kraken.label! "free") (hm : b ∈ bs)
+    (hS : F + S' ≤ S) (hc : CallRule st.data) (hab : aboveOk 8 F ex pu = true) (hpc : st.pc = Kraken.label! "free") (hm : b ∈ bs)
     (ha : reg st.data .rdi = b.1)
     (cont : ∀ st1, st1.pc = retOf st.data → Frm S F 8 ex pu m0 st1.data →
       (∀ q, AllocRd S R W m0 (bs.erase b) q → (st.data.dmem.get? q).isSome → (st1.data.dmem.get? q).isSome) →
       (∀ q, AllocRd S R W m0 (bs.erase b) q → ¬ scratchRet m0 S q → st1.data.dmem.get? q = st.data.dmem.get? q) →
       AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End k (bs.erase b) st1) :
     AllocGo rt S tb R W m0 (fun _ _ ↦ True) stop End (k + 1) bs st :=
-  goCall (.free (heapAt h h0 hb hS) hpc hm ha fun st1 h1 ↦
+  goCall (.free (heapAt h h0 hb hS hc) hpc hm ha fun st1 h1 ↦
     cont st1 h1.pc (h.back h0 hS hab h1) h1.mapped (fun _ hq hs ↦ h1.same h h0 hS hq hs))
 
 /-- **A GOT slot of the runtime**, read-only, in a state that has it as at the entry. -/

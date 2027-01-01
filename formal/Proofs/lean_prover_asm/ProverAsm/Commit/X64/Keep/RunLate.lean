@@ -4,6 +4,7 @@ public import ProverAsm.Commit.X64.Keep.RunTail
 public import ProverAsm.Commit.X64.Keep.RunSegs
 public import ProverAsm.Commit.X64.Keep.PubOpen
 public import ProverAsm.Runtime.RunKept
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -64,7 +65,7 @@ def LateRun (rt : Runtime) (Ss Sc Sx S0 : Nat) (σ0 : RtState) (T : Nat) (sc : S
   ∀ (c : Claim) (i : Nat) (m : MachineData) (b : Nat) (st : MachineState) (s : DataMem × (Claim → MLoc))
     (σ₀ : RtState), 2 ≤ b → b < 67 → callAt rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b st s →
     CallSees rt Ss σ0 T sc m0 msg pin cx a w i σ₀ m st.data.dmem →
-    Eventually (RunStepIn Host.exe rt (laterRd Ss m0 msg pin cx w c i σ0 m b s)
+    Eventually (RunStepIn Host.exe rt.loose (laterRd Ss m0 msg pin cx w c i σ0 m b s)
         (laterWr Ss m0 msg pin cx w c i σ0 m b s))
       (fun st₁ ↦ AtStop st₁ ∨ (b + 1 < segCount cx σ0 T sc 4 m0 pin a w c i ∧
         AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
@@ -299,7 +300,7 @@ theorem late_run (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
 theorem RunLate.seg (h : RunLate rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w c i m b γ on st s)
     (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
     (hR : LateRun rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w) (hb : 2 ≤ b) (hb' : b < 67) (wk : Nat) :
-    Eventually (RunStepIn Host.exe rt (laterRd Ss m0 msg pin cx w c i σ0 m b (dropRun s))
+    Eventually (RunStepIn Host.exe rt.loose (laterRd Ss m0 msg pin cx w c i σ0 m b (dropRun s))
         (laterWr Ss m0 msg pin cx w c i σ0 m b (dropRun s))) (fun st₁ ↦ AtStop st₁ ∨
       (b + 1 < segCount cx σ0 T sc 4 m0 pin a w c i ∧
         AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧

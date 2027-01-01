@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.KeccakGkr.OpenFolds.Walks
 public import ProverX64V3Clmul.BitFold.Claim
 public import ProverAsm.Model.KeccakGkr.Open.Model
 public import ProverAsm.Runtime.LibcWitness.Pool
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -235,7 +236,13 @@ theorem stackOk {m : MachineData} (h : rspOf m = x.B) {n : Nat} (hn : 216 + n �
   obtain ⟨e, h1, h2, h3⟩ := hx.B_toNat
   exact ⟨by rw [h]; omega, by rw [h]; omega, fun i hi ↦ hm _ (hx.low h hn (inRange_ofNat hi (by omega))).1⟩
 
-theorem heapCall {st : MachineState} (h : rspOf st.data = x.B) (hdf : st.data.df = false)
+/-- The calling rule at a call from the frame's base. -/
+theorem rule {m : MachineData} (h : rspOf m = x.B) (hd : m.df = false) : CallRule m := by
+  obtain ⟨e, h1, h2, h3⟩ := hx.B_toNat
+  have h4 := hx.align
+  exact .of (by rw [h]; omega) hd
+
+theorem heapCall {st : MachineState} (h : rspOf st.data = x.B) (hdf : CallRule st.data)
     (hm : ∀ q, scratchRet x.m0 x.S q → (st.data.dmem.get? q).isSome) : HeapCall x.rt x.S x.S' x.m0 st := by
   obtain ⟨-, -, -, h3⟩ := hx.B_toNat
   exact ⟨hx.budget, hx.stackOk h (by omega) hm, fun q hq ↦ (hx.low h (by omega) hq).1, hdf⟩

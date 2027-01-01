@@ -51,7 +51,8 @@ open ProverEnd
 
 @[expose] public section
 
-/-- The text of `prove_build_on_loaded_on`, the one statement of `P09OnLoaded` and `P10OnLoaded`. -/
+/-- The text of `prove_build_on_loaded_on`, the one statement of `P09OnLoaded` and `P10OnLoaded`.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 def BuildOnLoaded : Prop :=
   ∀ {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file. `_hmask`: the value of the path's constant.
@@ -66,6 +67,7 @@ def BuildOnLoaded : Prop :=
       (_hk : b.k = kp)
       -- The loader's rule.
       (_hld : BytesLoaded bs b.m0.dmem)
+      (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
@@ -79,11 +81,13 @@ def BuildOnLoaded : Prop :=
       -- The five functions for random bytes: what holds if a call returns. Not that it returns, nor that it succeeds.
       {V : ProverAsm.Runtime.Hrk.Seen} {e : BitVec 64} (_hL : ProverAsm.Runtime.Hrk.HrkCallsOn r b.rt b.rt.budget e V), BuildOrStartEnd md C₀ b tb off cd M t x (replayFactsOf hex) V e r
 
-/-- **P.09, form B, in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window (`BuildOnLoaded`). -/
+/-- **P.09, form B, in a process that loaded a checked file**: the window at 1856, or a stop of the build before the window (`BuildOnLoaded`).
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 def P09OnLoaded : Prop := BuildOnLoaded
 
 /-- **P.10, form B, in a process that loaded a checked file**: from the window, the join at 2009 and the packet at 2656 and 2658, or a stop of
-the build after the cuts that it passed and before the next (`BuildOnLoaded`). -/
+the build after the cuts that it passed and before the next (`BuildOnLoaded`).
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 def P10OnLoaded : Prop := BuildOnLoaded
 
 end

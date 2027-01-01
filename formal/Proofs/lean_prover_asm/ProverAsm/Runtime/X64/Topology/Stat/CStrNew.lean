@@ -9,7 +9,9 @@ public meta import Bridge.ProverX64V3Clmul.Code.Runtime.CStringNew
 public import Elf.X64.Sym.WalkCmd
 public meta import Elf.X64.Sym.WalkCmd
 public import ProverAsm.Heavy
+public import ProverAsm.Runtime.X64.CallRule
 import all Kraken.X64.Semantics
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `CString::new` meets its contract
@@ -422,7 +424,7 @@ theorem cstr_new_spec (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt 
     rw [show reg st'.data .rdi = _ from hm.regs .rdi (.bin .add .W64 (.reg .rdx) (.lit 1)) rfl]
     exact len_succ hn
   have hok := hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)
-  refine Eventually.bind (Spec.apply (hmal σ0) hpc'.1 ⟨hok.1.1, by rw [hdi]; omega, hM1.df⟩)
+  refine Eventually.bind (Spec.apply (hmal σ0) hpc'.1 ⟨hok.1.1, by rw [hdi]; omega, (by call_rule hM1.df)⟩)
     fun st2 ⟨g1, g2, ⟨σ1, ha⟩, g4⟩ ↦ ?_
   rw [hdi] at ha
   have ef := Eff.of_allocated ha g4

@@ -439,7 +439,7 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
   have hopen : QuietOpen Host.exe rt Sd T wp σ' K.Slot (fun _ ↦ False) o m JO
       (Open.bound (KO.seen openFin (Host.addrOf (k + 272)) o.data) openFin code k openHead 60) := by
     rw [hm]
-    exact Open.quietOpen_view (K := KO) hfrag hKOk open_check open_fixed h.pc hSat rfl rfl hbud hal (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil)
+    exact Open.quietOpen_view (K := KO) hfrag hKOk open_check open_fixed h.pc hSat rfl rfl hbud hal h16 (fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil)
       (fun q ↦ ⟨False.elim, fun ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil⟩) h.shut
   have hs192 : (rspOf m0 + BitVec.ofNat 64 192).toNat = (rspOf m0).toNat + 192 := toNat_add_ofNat _ _ (by omega)
   have hsl : ∀ q, InRange (rspOf m0 + BitVec.ofNat 64 192) 8 q → scratchRet mE (S + 2880) q := fun q hq ↦ by

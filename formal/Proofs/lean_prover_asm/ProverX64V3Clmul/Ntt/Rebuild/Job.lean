@@ -8,6 +8,7 @@ public import ProverX64V3Clmul.Ntt.GatheredRun.GrowStates
 public import ProverAsm.Runtime.X64.LoneClaim
 public import ProverAsm.Runtime.X64.LoneDisp
 public import ProverAsm.Runtime.ClaimIn
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -269,13 +270,13 @@ theorem run_end (hpc : st.pc = Host.addrOf (k + 575)) (h14 : reg st.data .r14 = 
 
 /-- Steps within more bytes. -/
 theorem run_lift {P : MachineState → Prop}
-    (h : Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) P st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) P st :=
+    (h : Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) P st) :
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ)) P st :=
   Eventually.of_imp (fun _ _ h => runStepIn_mono (fun _ => rd_lift) (fun _ => wr_lift) h) h
 
 /-- **The last segment**: from the lines ready to the claim's return. -/
 theorem last_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (h : At4 k ka kf D x c m0 (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
         (fun s => D.stop s ∨ Ended D x c m0 γ st.data.dmem s) st := by
   refine (run_lift (ready_run C h)).bindR fun s1 ⟨a1, a2, line, len, ht, R⟩ => ?_
   have C1 := C.move a1 a2
@@ -384,7 +385,7 @@ theorem post_mono {B B' : Claim → MachineData → Nat → List (BitVec 64 × N
 /-- **The walk of the job's segments.** -/
 theorem walk_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem) (hn : e < segs c)
     (hB : RbBd k ka kf D x c m0 e (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd1 D x c m0 γ) (Wr1 D x c m0 γ))
       (fun s => D.stop s ∨ SegPost D True False x.W x.Q segs (RbBd k ka kf D x) c m0 e γ st (fun _ => False) s ∨
         FreeIn (D.rt.at γ.rt) (Rd1 D x c m0 γ) (Wr1 D x c m0 γ) s
           (SegPost D True False x.W x.Q segs (RbBd k ka kf D x) c m0 e γ st) ∨

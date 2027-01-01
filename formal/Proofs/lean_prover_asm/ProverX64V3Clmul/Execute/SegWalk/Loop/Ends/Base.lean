@@ -75,6 +75,7 @@ variable [Kraken.Labels] {c : Ctx} {s : LS} {me m : MachineData}
 /-- **What the exits need of the loop's state.** -/
 theorem On.base (h : On c s me) : Ends.Base c.rt c.hS frameRegBytes c.R s.σ s.blocks me where
   rsp := h.rsp
+  al := h.align
   df := h.df
   rt := h.on.rt
   frameLe := by decide

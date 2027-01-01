@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Execute.SegRun.Worker.ArgsStep
 public import ProverX64V3Clmul.Execute.SegRun.Worker.SegStep
 public import ProverAsm.Witness.X64.Tramp.Stream
+public import ProverAsm.Runtime.X64.CallRule
 import Elf.X64.Sym.Cfg.RtPost
 
 /-!
@@ -496,9 +497,13 @@ theorem copy_call (he : c.Entry) {ρ : RunCfg} (hρ : On ρ c) {A B : Cut2} {j j
         exact hA.wf.mapped 0 _ _ h0 i (by omega)
   have hkm : Kept c.m0.dmem st1.data.dmem := hmid.kept.trans hk1
   have hpre := he.ok.rtPre_call hrt1 hrsp1 hkm.toRel
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ st1.data.df = false := by
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data c.S ∧ DataRule c.rt (CopyMem c.S st1.data) st1.data := by
     refine ⟨⟨⟨Nat.zero_le _, hpre.1.2.1, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, hpre.1,
-      hm.df.trans hdf⟩
+      .of_rt (.of (by rw [hrsp1]; exact he.base_al) (hm.df.trans hdf)) hpre fun q hq ↦ by
+        rw [hdst, hlen] at hq
+        obtain ⟨i, hi, rfl⟩ := inRange_addr hq
+        rw [addr_add]
+        exact (he.ok.safe_frame hrt1.own (by simp only [frameSize] at ht; simp only [workerFrame]; omega)).1⟩
     · rw [hrsp1, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]
       exact hmapF i (by simp only [frameSize]; omega)
     · rw [hdst, hlen]; exact hmapO t n (by omega)

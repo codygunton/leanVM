@@ -73,6 +73,7 @@ place, the frame and the stack data memory that is not the runtime's and in no l
 structure FreeAt (rt : Runtime) (S : Nat) (R : BitVec 64) (σ : RtState) (d : DataMem) : Prop where
   lo : S + 8 ≤ R.toNat
   hi : R.toNat + 2448 ≤ 2 ^ 64
+  al : R.toNat % 16 = 0
   rt : RtAt rt σ d
   ok : ∀ q, callStk R S q ∨ InRange R 2448 q → (d.get? q).isSome ∧ ¬ σ.own q ∧ ¬ InLive σ q
   got : ∀ l ∈ runtimeSyms, ∀ i < 8, ¬ (callStk R S (gotAddr l + BitVec.ofNat 64 i) ∨
@@ -114,7 +115,7 @@ theorem FreeAt.rhyp (h : FreeAt rt S R σ d) : RHyp S R (fun _ ↦ False) (R + 1
   have h2 := h.hi
   have e1 : (R - BitVec.ofNat 64 (S + 8)).toNat = R.toNat - (S + 8) := KeccakGkr.toNat_sub_of_le h1
   have e3 : (R + 1000#64).toNat = R.toNat + 1000 := toNat_add_ofNat R 1000 (by omega)
-  refine ⟨⟨h1, by omega⟩, fun l hl i hi hq ↦ h.got l hl i hi (freeAt_split h1 h2 (by omega) hq),
+  refine ⟨⟨h1, h.al, by omega⟩, fun l hl i hi hq ↦ h.got l hl i hi (freeAt_split h1 h2 (by omega) hq),
     fun l hl i hi hq ↦ h.got l hl i hi (.inr ?_), by unfold NoWrap; omega, fun q hq hl ↦ ?_, fun _ h ↦ h.elim, fun _ h ↦ h.elim⟩
   · unfold InRange at *
     rw [BitVec.toNat_sub, e3] at hq
@@ -207,7 +208,7 @@ theorem LeftOff.freeAt (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (w : F.LeftOf
   have h := H.pre
   have hsap := h.stack.sap
   have hF := h.stack.frame
-  exact ⟨by have := hF.lo; omega, hF.hi, w.rt, fun q hq ↦ w.stkOk H hq, fun l hl i hi hq ↦
+  exact ⟨by have := hF.lo; omega, hF.hi, h.stack.align, w.rt, fun q hq ↦ w.stkOk H hq, fun l hl i hi hq ↦
     (h.stk_off (q := gotAddr l + BitVec.ofNat 64 i) (h.frame_stk hq)).2.2.1 l hl i hi (BarFix.self _)⟩
 
 /-- A word of the frame that `finish` set before the call, after the append. -/

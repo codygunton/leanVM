@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Mle.EvalPar.Zero
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Mle.EvalPar.Exec
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `mle_eval_par`'s slots, from `high` to `IN_TASK`'s `tls_index` (x86-64)
@@ -266,7 +268,7 @@ theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
         rw [he]; exact houtS j hj),
       by rw [hrdx1', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega⟩,
       by rw [hrsi1']; rfl, by rw [hrdx1', BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)],
-      hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ2, hpost⟩, hfull⟩, hdf2⟩ ↦ ?_
+      (by call_rule hm.df.trans h.df)⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ2, hpost⟩, hfull⟩, hdf2⟩ ↦ ?_
   replace hmid1 := hmid1.weak hw
   replace he := he'
   replace hb0 := he'.base

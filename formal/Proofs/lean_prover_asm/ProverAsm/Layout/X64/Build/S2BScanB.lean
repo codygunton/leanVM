@@ -321,7 +321,7 @@ theorem cA_stepC (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
       · exact .done _ (.inr (.inr (.inr hstp)))
       have hcall : st1.pc = Kraken.label! "malloc" ∧ retOf st1.data = Host.addrOf (k + (cM1 n).i) := hpc
       refine (allocBR h hSr (outP_ok h hS8) (l := "malloc")
-        (Pre := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
+        (Pre := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
         (al := fun m => MallocAligned (reg m .rdi).toNat) (fun σ => Spec.runs (hmal σ)) (B := cM1 n) (xs := rsP)
         (ys := rsP) (dx := [])
             (ax := [])

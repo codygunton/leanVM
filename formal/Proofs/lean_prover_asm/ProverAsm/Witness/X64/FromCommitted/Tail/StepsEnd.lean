@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.FromCommitted.Tail.StepsPad
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Witness.X64.FromCommitted.Tail.Walks
 
 /-!
@@ -65,7 +66,8 @@ theorem t362_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
   have hpad1 := hpad.keep hl fun hw p hp hc ↦
     hc.notNew ((hrt.block (padBs_mem hw) hp).imp_left .inl)
   obtain ⟨σ, hpre, hmiss, hpost⟩ := hx.mallocEff hA rfl hB hm hr hrt1
-  refine (At2.call hA hm hpc (B := t366) (hms σ) ⟨hpre, by rw [hrdi]; decide, hm.df.trans hdf⟩ rfl (σ := [])
+  refine (At2.call hA hm hpc (B := t366) (hms σ) ⟨hpre, by rw [hrdi]; decide,
+      .of_sub hx.align hr (by decide) (hm.df.trans hdf)⟩ rfl (σ := [])
     (res := [(.rax, 36)]) (resM := []) (p := 5) (lim := LF) (clim := []) (cp := [])
     (Rc := Rc x σ (fun _ ↦ False) st1.data) chk_362.2.2.2 fun st2 ⟨hal, hdf2⟩ ↦ ?_).mono fun st2 h ↦ ⟨_, h⟩
   obtain ⟨heff, hso, hres⟩ := hpost st2 hal
@@ -199,7 +201,7 @@ theorem t368_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
     have hmiss := fun {b} (hb : b ∈ (g 36, 40) :: padBs x (g 32)) {p} (hp : InRange b.1 b.2 p) ↦
       hx.blockNotRc hrtσ hlive hrt1 hr hb hp (hsvN hb hp)
     have ho := out_of_own hown
-    refine (At2.call hA hm hpc (B := t416) (hfs σ _) ⟨hpre, hm.df.trans hdf⟩ rfl (σ := [])
+    refine (At2.call hA hm hpc (B := t416) (hfs σ _) ⟨hpre, .of_sub hx.align hr (by decide) (hm.df.trans hdf)⟩ rfl (σ := [])
       (res := []) (resM := []) (p := 6) (lim := LW) (clim := []) (cp := [])
       (Rc := Rc x σ (InRange x.sv (16 * x.written)) st1.data) hok fun st2 ⟨hfp, hdf2⟩ ↦ ?_).mono
       fun st2 h ↦ ⟨_, h⟩

@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.Pool.Leaves.BlockFill
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `build_leaves`' trampoline: a block's products
@@ -218,7 +220,7 @@ omit [Host] in
 theorem ro_prod1 : ∀ r < prod1.rs.length, r ∉ prod1.ro → r = 0 := by decide
 
 /-- **After `fill`**: the products of four, then `prod1`, or a stop entry. -/
-theorem filled_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec rt x.S') {g : Nat → BitVec 64}
+theorem filled_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH filled (Pf x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
@@ -280,9 +282,10 @@ theorem filled_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hps : Produ
     rw [hlv0, shr_ofNat (by omega) (by decide)]
   have hfr1 : 15552 + 24 * liveB x.y t ci j < fsz + 8 := by omega
   have hfr4 : 3264 + 24 * (liveB x.y t ci j / 4) < fsz + 8 := by omega
-  have hpre : ProductsIntoPre rt x.S' cur st1.data := by
-    refine ⟨hdf1, (hx.rtPreF hrs hk1 hrtσ hown).1, ?_, by rw [e_rsi, hcl, toNat_ofNat_lt (by omega)], ?_,
+  have hpre : ProductsIntoPre x.rt x.S' cur st1.data := by
+    refine ⟨.of_inv (by call_rule hdf1) hrtσ.1 fun q hq ↦ hx.frameOwn hown (hq.elim (hx.calleeRet' hrs) fun hq ↦ ?own), (hx.rtPreF hrs hk1 hrtσ hown).1, ?_, by rw [e_rsi, hcl, toNat_ofNat_lt (by omega)], ?_,
       by rw [e_rcx, hcl, toNat_ofNat_lt (by omega)], ?_, ?_, ?_, ?_, ?_, ?_⟩
+    case own => rw [e_rdx] at hq; exact (hx.frameIn (by rw [hcl]; exact hfr4) hq).1
     · rw [e_rdi, e_rdx, hcl]; exact hx.prodRodata hrs hr1 hfr1 hfr4
     · rw [e_rdi]
       have := esAt_vals (SlotsAt.extract0 h1' (n := liveB x.y t ci j) (by rw [size_lvsB]; omega))
@@ -363,7 +366,7 @@ omit [Host] in
 theorem ro_prod2 : ∀ r < prod2.rs.length, r ∉ prod2.ro → r = 0 := by decide
 
 /-- **After the products of four**: the products of sixteen, then `prod2`, or a stop entry. -/
-theorem prod1_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec rt x.S') {g : Nat → BitVec 64}
+theorem prod1_step (hp : Placed code k) (hx : Ok x) (hps : ProductsIntoSpec x.rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH prod1 (Pp1 x) g st (rtRel x.σ0.own)) :
     Eventually (step1 Host.exe) (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH prod2 (Pp2 x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
@@ -414,9 +417,10 @@ theorem prod1_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hps : Produc
     rw [f44, shr_ofNat (by omega) (by decide), Nat.div_div_eq_div_mul]
   have hfr1 : 3264 + 24 * (liveB x.y t ci j / 4) < fsz + 8 := by omega
   have hfr4 : 192 + 24 * (liveB x.y t ci j / 4 / 4) < fsz + 8 := by omega
-  have hpre : ProductsIntoPre rt x.S' cur st1.data := by
-    refine ⟨hdf1, (hx.rtPreF hrs hk1 hrtσ hown).1, ?_, by rw [e_rsi, hcl, toNat_ofNat_lt (by omega)], ?_,
+  have hpre : ProductsIntoPre x.rt x.S' cur st1.data := by
+    refine ⟨.of_inv (by call_rule hdf1) hrtσ.1 fun q hq ↦ hx.frameOwn hown (hq.elim (hx.calleeRet' hrs) fun hq ↦ ?own), (hx.rtPreF hrs hk1 hrtσ hown).1, ?_, by rw [e_rsi, hcl, toNat_ofNat_lt (by omega)], ?_,
       by rw [e_rcx, hcl, toNat_ofNat_lt (by omega)], ?_, ?_, ?_, ?_, ?_, ?_⟩
+    case own => rw [e_rdx] at hq; exact (hx.frameIn (by rw [hcl]; exact hfr4) hq).1
     · rw [e_rdi, e_rdx, hcl]; exact hx.prodRodata hrs hr1 hfr1 hfr4
     · rw [e_rdi]
       exact esAt_vals (SlotsAt.extract0 h4' (n := liveB x.y t ci j / 4)

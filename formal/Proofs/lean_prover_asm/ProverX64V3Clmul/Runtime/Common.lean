@@ -10,6 +10,7 @@ public import Bridge.ProverAsm.Statement.Runtime.Alloc
 public import Bridge.ProverAsm.Statement.Runtime.Libc
 public import ProverAsm.Runtime.Bytes
 public import ProverAsm.Runtime.FirstDispatch
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # What the runtime's contracts need at a call site
@@ -286,7 +287,7 @@ theorem TlsGetAddrSpec.plt [Host] {rt : Runtime} {S : Nat} {tb : BitVec 64}
     (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr") (σ : RtState) :
     Spec (Kraken.label! "__tls_get_addr@PLT")
       (fun m ↦ RtPre rt S σ m ∧ Mapped m.dmem (reg m .rdi) 16 ∧ NoWrap (reg m .rdi) 16 ∧
-        m.df = false)
+        CallRule m)
       (fun m m' ↦ (∃ σ', RtPost rt S σ σ' (fun _ ↦ False) m m' ∧ σ'.live = σ.live ∧
         reg m' .rax = tb + BitVec.ofNat 64 (wordOf m.dmem (reg m .rdi + 8#64) 8) ∧ HoleKept m m') ∧
         m'.df = false) :=

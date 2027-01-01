@@ -535,7 +535,7 @@ theorem AtDOpen.quietOpen (hX : P.Ok) {K0 : Nat} (hcode : Placed code K0) (h : A
     rw [hC']; exact hX.check
   have hfix : P.fin.fixed (P.ctx C Sd o.data).C = true := by rw [hC']; exact hX.fixed
   have q := Open.quietOpen_view (K := P.ctx C Sd o.data) (rt := rt) (S := Sd) (σ := σ) (slot := slot)
-    (priv := fun _ ↦ False) hfrag hOk hchk hfix hpc' hSat (hthr'.trans hσ.symm) hN' hbud hal
+    (priv := fun _ ↦ False) hfrag hOk hchk hfix hpc' hSat (hthr'.trans hσ.symm) hN' hbud hal (by rw [hF']; exact h.frameFit.al)
     (fun q ⟨o', ho', hq⟩ ↦ by
       rw [hC'] at ho'
       have ho' : o' = 8 := List.mem_singleton.mp ho'

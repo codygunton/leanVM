@@ -190,7 +190,7 @@ theorem wake_ctx {k : Nat} {sh : MachineState} (hh : AtHeadK K k c σc lines n s
     rw [hf.base_add (by omega)]; omega
   have hpk : ∀ {q : BitVec 64}, Parkers c.X.wp c.X.T d1 q → PoolMem c.X.p c.X.wp c.X.T sh.data.dmem q :=
     fun hq ↦ (parkers_pool hI hT hM.arr hq).1
-  refine ⟨⟨hFt, PP.wakeOk.of_agree hM.arr,
+  refine ⟨⟨hFt, by rw [hf.base_add (by omega)]; have := hf.al; omega, PP.wakeOk.of_agree hM.arr,
     fun i hi ↦ hkd _ ((ProverX64V3Clmul.Runtime.PoolAt.array hpa).1 i hi),
     fun q hq ↦ hkd _ (hI.stkMapped _ (wakeSt_facts hf hSw hq).1),
     fun q hq hst ↦ hS0 q (wakeSt_facts hf hSw hst).1 (.inl (.inl ⟨hT, hT, .inr (.inl hq)⟩)),

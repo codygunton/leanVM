@@ -407,6 +407,7 @@ variable (C : WC k rt S Sf σ a bl m0 mp)
 include C
 
 theorem WC.wL_ok : (wL k).OkK pF 24 where
+  al := by decide
   hA := C.inc b10_in_code (List.cons_ne_nil _ _)
   hB := by
     have e : (wL k).kA + (wL k).bA.length = k + b11Offset := by
@@ -759,7 +760,7 @@ theorem witness_run (hp : Placed ProverX64V3Clmul.Field.Gf264x3F192Vec4.code k) 
   have P := V.pushed hwf hm1 wq0_find wq0_written wq0_rsp
   have C : WC k rt S Sf σ a bl m0 st1.data := ⟨V, P, hp, hfree, hSf, haddrs, hok, hpos, hreads⟩
   have T : Tail pF rt S σ bl m0 st1.data [] st1 :=
-    ⟨P.rsp, hdf1.trans V.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
+    ⟨P.rsp, hdf1.trans V.df.df, ⟨σ, Frame.refl P.pre, rfl⟩, List.nil_prefix, HoleKept.refl _⟩
   have l8 : LW m0 st1.data.dmem 8 (fieldOf m0.dmem a 1) := by
     unfold LW
     rw [loc_written hm1 rfl (by decide) wq0_find8]

@@ -6,6 +6,7 @@ public import ProverAsm.Commit.X64.RunLayers.Quad.Spec
 public import ProverAsm.Commit.X64.RunLayers.Oct.Spec
 public import ProverAsm.Commit.X64.TwiddleCorrect
 public import Elf.X64.Sym.WalkIn
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -14,9 +15,9 @@ import ProverAsm.Heavy
 `lone_in : LoneIn N0`, from 400 bytes, `quad_in : QuadIn N0`, from 800 bytes, and `oct_in : OctIn N0`, from 1600 bytes:
 the leaves `s2`, `s1` and `s0` meet `LeafIn`, given only that the leaf's code and `twiddle`'s are placed.
 `loopCalls_placed` is `loopCalls_of` with them.
-They are `lone_run`, `quad_run` and `oct_run` under the step relation `RunStepIn` of the task:
+They are `lone_run`, `quad_run` and `oct_run` under the step relation `RunStepW` of the task:
 
-- an instruction within the claim's bytes is a step of `RunStepIn` (`Conf.lift`);
+- an instruction within the claim's bytes is a step of `RunStepW` (`Conf.lift`);
 - a call of `memcpy` is one step of it (`mcR_in`);
 - a call of `twiddle` runs its code (`twR_in`, from `twiddle_run`): the table is the caller's, because the leaf keeps
   the table's header (`nttAt_bufs`).
@@ -79,14 +80,12 @@ section
 variable [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop}
 
 /-- An instruction within the bytes is a step of the task. -/
-theorem lift_in : ∀ s P, step1Acc Rd Wr Host.exe s P → RunStepIn Host.exe rt Rd Wr s P :=
+theorem lift_in : ∀ s P, step1Acc Rd Wr Host.exe s P → RunStepW Host.exe rt.loose Rd Wr s P :=
   fun _ _ h => .inl (step1Acc_iff.mp h)
 
 /-- A call of `memcpy` is one step of the task. -/
-theorem mcR_in : McR (RunStepIn Host.exe rt Rd Wr) Rd Wr rt.budget := fun m h =>
-  .step _ (fun st => RetOf (fun m m' => UpToScratch rt.budget MemcpyPost m m' ∧ m'.df = false) m st)
-    (Or.inr (Or.inl ⟨rt.budget, Nat.le_refl _, rfl, h.1.1, h.1.2.1, h.1.2.2, h.2.1, h.2.2, fun _ hs => hs⟩))
-    fun _ hs => .done _ hs
+theorem mcR_in : McR (RunStepW Host.exe rt.loose Rd Wr) Rd Wr rt.budget := fun m h =>
+  memcpy_runW m ⟨h.1.1, h.1.2.1, h.1.2.2, h.2.1, h.2.2⟩
 
 /-- **A call of `twiddle` runs within the bytes**, for the table at `self` with the buffers `ev` and `tb`. -/
 theorem twR_in {kt : Nat} (ht : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.AdditiveNttF64Twiddle.code kt) {S N n : Nat}
@@ -95,7 +94,7 @@ theorem twR_in {kt : Nat} (ht : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Addit
     (hst : ∀ q, scratchRet m0 S q → Rd q ∧ Wr q)
     (hrd : ∀ r ∈ nttRegionsL self ev tb N, ∀ q, InRange r.1 r.2 q → Rd q)
     (htab : ∀ t ∈ twiddleTables, ∀ q, InRange (Kraken.label! t.1).toBitVec t.2.length q → Rd q) :
-    TwR (RunStepIn Host.exe rt Rd Wr) S m0 blk n self N := fun Lr b d ⟨hpre, hself, hb, hsc⟩ =>
+    TwR (RunStepW Host.exe rt.loose Rd Wr) S m0 blk n self N := fun Lr b d ⟨hpre, hself, hb, hsc⟩ =>
   ProverAsm.Commit.X64.twiddle_run ht (dim := N) (layer := Lr) (block := b) (twiddlePre_of hpre)
     fun ev' tb' hN' => by
     rw [hself] at hN'
@@ -125,8 +124,8 @@ theorem leaf_conf {kt : Nat} (ht : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.Ad
     (hR : ∀ q, LeafRd S (nttRegionsL (self a) ev tb (N a) ++ cellRegions a) (blk a, 8 * be a)
       (src.map fun s => (s.1 + BitVec.ofNat 64 (8 * start), 8 * be a)) m q → Rd q)
     (hW : ∀ q, InRange (blk a) (8 * be a) q ∨ scratchRet m S q → Wr q) :
-    Conf (RunStepIn Host.exe rt Rd Wr) Rd Wr S m (blk a) (8 * be a) (offs a) (SrcB src start (8 * be a)) ∧
-      TwR (RunStepIn Host.exe rt Rd Wr) S m (blk a) (8 * be a) (self a) (N a) := by
+    Conf (RunStepW Host.exe rt.loose Rd Wr) Rd Wr S m (blk a) (8 * be a) (offs a) (SrcB src start (8 * be a)) ∧
+      TwR (RunStepW Host.exe rt.loose Rd Wr) S m (blk a) (8 * be a) (self a) (N a) := by
   obtain ⟨-, h0, -, -, -, -, ⟨_, _, -, hreg⟩, -, -, -, -, -, hbo⟩ := Layout.parts h
   have hself := hreg (self a, nttBytes) (List.mem_cons_self ..)
   have hrs : ∀ r ∈ nttRegionsL (self a) ev tb (N a) ++ cellRegions a, ∀ q, InRange r.1 r.2 q → Rd q :=

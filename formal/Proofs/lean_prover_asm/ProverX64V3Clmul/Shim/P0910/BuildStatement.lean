@@ -59,7 +59,8 @@ open ProverAsm.Runtime.Hrk (HrkCallsOn PathMaskAt Seen)
 
 /-- **One execution of Prove comes to the build's start, and from there to the window and to the packet**; or it is at no state at 118 with
 `BuildStart`, and Prove returned, or it is at a listed state, or `start` got no random bytes (`BuildOrStartEnd`). The text of `prove_build_on`,
-the one statement of `P09` and `P10`. -/
+the one statement of `P09` and `P10`.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 def BuildEach [Host] : Prop :=
   ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
     {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
@@ -76,6 +77,7 @@ def BuildEach [Host] : Prop :=
     -- The library and the stacks. `hge`: `DBG_PROF` is not set.
     (_B : ProveLibraryDf b.rt b.S Sw (S + segRunFrame + frameSize) tb cell off) (_hge : GetenvDbgProfSpec b.rt b.rt.budget)
     (_h1 : b.rt.budget + 6128 ≤ Sc) (_h2 : Sc + SegRun.workerFrame ≤ Sw) (_h3 : Sc + SegRun.workerFrame + drainFrame + 232 ≤ S + WalkMem.walkFrame)
+    (_hrule : CallRule b.m0)
     -- The state at the call, with the input. `hMx`: the memory of an earlier call.
     (_I : LegalCall b x R tb cell off M t) (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q) (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts, with the facts on its replay.
@@ -86,11 +88,13 @@ def BuildEach [Host] : Prop :=
     {V : Seen} {e : BitVec 64} (_hL : HrkCallsOn r b.rt b.rt.budget e V) (_hmask : PathMaskAt b.m0.dmem),
     BuildOrStartEnd md C₀ b tb off cd M t x Rp V e r
 
-/-- **P.09, form B**: from the build's start at 118, the window at 1856, or a stop of the build before the window (`BuildEach`). -/
+/-- **P.09, form B**: from the build's start at 118, the window at 1856, or a stop of the build before the window (`BuildEach`).
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 def P09 [Host] : Prop := BuildEach
 
 /-- **P.10, form B**: from the window, the join at 2009, the packet at 2656 and, after the trace's drop, at 2658, or a stop of the build after
-the cuts that it passed and before the next (`BuildEach`). -/
+the cuts that it passed and before the next (`BuildEach`).
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 def P10 [Host] : Prop := BuildEach
 
 end

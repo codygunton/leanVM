@@ -3,6 +3,7 @@ module
 public import ProverAsm.Runtime.BarFix
 public import ProverAsm.Runtime.Placed
 public import ProverX64V3Clmul.Runtime.Common
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # A dispatch whose claims are confined walks that leave the runtime alone
@@ -36,7 +37,7 @@ def GotSeen [Kraken.Labels] (m : MachineData) (S : Nat) : Prop :=
 def ClaimRunIn [Host] (rt : Runtime) (S T : Nat) (job : Job) (cell : BitVec 64) (Inv : DataMem → Prop)
     (J : BitVec 64 → Prop) (eff : Claim → DataMem → DataMem) (W R : Claim → BitVec 64 → Prop) (stop : MachineState → Prop) : Prop :=
   ∀ c, ClaimOf T job.tasks c → ∀ m, ClaimPre S job cell Inv J (fun _ _ ↦ True) c m → GotSeen m S →
-    Eventually (RunStepIn Host.exe rt (fun q ↦ R c q ∨ W c q ∨ scratchRet m S q) (fun q ↦ W c q ∨ scratchRet m S q))
+    Eventually (RunStepIn Host.exe rt.loose (fun q ↦ R c q ∨ W c q ∨ scratchRet m S q) (fun q ↦ W c q ∨ scratchRet m S q))
       (fun st ↦ RetOf (fun m m' ↦ SameOutside (eff c m.dmem) m'.dmem (scratch m S) ∧ Saved m m' ∧ m'.df = false) m st ∨
         stop st) ⟨m, job.entry⟩
 

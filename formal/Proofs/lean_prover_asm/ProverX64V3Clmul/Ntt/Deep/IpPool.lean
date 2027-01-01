@@ -2,6 +2,7 @@ module
 
 public import ProverX64V3Clmul.Ntt.Deep.IpCall
 public import ProverX64V3Clmul.Ntt.Deep.IpSeg1
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -58,7 +59,7 @@ theorem ip_own_ends (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf
     (hcl : ClaimOf D.T D.job.tasks c) (hi : (i < c.stop ∧ e < 5) ∨ (i = c.stop ∧ e < 1))
     (hR : poolRep D P (ipTramp D x k ka kf P) Q st.data.dmem γ s)
     (hO : IpBd k ka kf D x i c m0 e (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun st₁ =>
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun st₁ =>
       (D.stop st₁ ∧ ((e = 2 ∧ 2 ^ 55 ≤ x.need) ∨ (e = 3 ∧ Refused m0 st))) ∨
       OwnEnds (D.rt.at γ.rt) (D.tbs c.worker) x m0 e (Rd0 D x c m0 γ) (Wr0 D c m0 γ) st₁
         (fun fr st' => OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s fr none st')) st := by
@@ -107,7 +108,7 @@ theorem ip_own (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf kr N
     (hcl : ClaimOf D.T D.job.tasks c) (hi : (i < c.stop ∧ e < 5) ∨ (i = c.stop ∧ e < 1))
     (hR : poolRep D P (ipTramp D x k ka kf P) Q st.data.dmem γ s)
     (hO : IpBd k ka kf D x i c m0 e (γ.tok c.worker) st) :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun st₁ => D.stop st₁ ∨
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun st₁ => D.stop st₁ ∨
       OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s (fun _ => False) none st₁ ∨
       FreeIn (D.rt.at γ.rt) (Rd0 D x c m0 γ) (Wr0 D c m0 γ) st₁
         (fun fr st' => OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s fr none st') ∨
@@ -127,7 +128,7 @@ theorem ip_walk (J : JobPlace D P) (r : HoSinkRep D P) (o : IpAt D x k ka kf kr 
     (hcl : ClaimOf D.T D.job.tasks c) (hi : (i < c.stop ∧ e < 5) ∨ (i = c.stop ∧ e < 1))
     (hR : poolRep D P (ipTramp D x k ka kf P) Q st.data.dmem γ s) (hO : IpBd k ka kf D x i c m0 e (γ.tok c.worker) st)
     {held Sh oR oW : BitVec 64 → Prop} :
-    Eventually (RunStepIn Host.exe D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun st₁ => D.stop st₁ ∨
+    Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) (fun st₁ => D.stop st₁ ∨
       SegEnd Host.exe (D.rt.at γ.rt) (D.tbs c.worker) none (Rd0 D x c m0 γ) (Wr0 D c m0 γ) oR oW held Sh st₁
         (OwnNext D P (ipTramp D x k ka kf P) Bad c m0 i e γ st s)) st := by
   refine (ip_own J r o hcl hi hR hO).monoR fun s1 h => h.imp id fun h => LocalJob.segEnd_of

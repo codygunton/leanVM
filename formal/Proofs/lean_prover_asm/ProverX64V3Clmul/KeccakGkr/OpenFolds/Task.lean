@@ -1,10 +1,12 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.OpenFolds.Call
+public import ProverAsm.Runtime.X64.CallRule
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.KeccakGkr.OpenStepSumsClosure0
 public meta import ProverX64V3Clmul.KeccakGkr.OpenFolds.Walks
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `step_sums`' folds: one task
@@ -270,7 +272,7 @@ theorem head_go (hx : x.Ok) (hp : Placed code k) (ht : t < x.y.gs.length) {st : 
         (stored h1 (v := .load 3 8 8) (by decide) (by decide +kernel) l38)).cons (stored h1 (v := .reg .r15) (by decide) (by decide +kernel) e15)).cons
         (stored h1 (v := .load 2 0 8) (by decide) (by decide +kernel) l20)
   have hoff : ∀ q, ¬ scratchRet x.m0 x.S q → s.data.dmem.get? q = st.data.dmem.get? q := by subst hE; exact fun q hq ↦ Wins.off hx W h1 (by decide +kernel) hq
-  refine .malloc (hx.heapCall hrsp hdf hF'.stk) (h3.1.trans (by rw [eG]; exact Int64.ofBitVec_toBitVec _)) (by rw [hsz]; decide) fun st' bs' hc hr ↦ ?_
+  refine .malloc (hx.heapCall hrsp (by call_rule hdf) hF'.stk) (h3.1.trans (by rw [eG]; exact Int64.ofBitVec_toBitVec _)) (by rw [hsz]; decide) fun st' bs' hc hr ↦ ?_
   have low : ∀ q, ¬ scratchRet x.m0 x.S q → ¬ scratch s.data x.S' q := fun q hq hs ↦
     hq (hx.low hrsp (by obtain ⟨-, -, -, h3⟩ := hx.B_toNat; omega) (LibcWitness.scratch_scratchRet hs)).1
   have A : AtVec x k t (reg st'.data .rax) st' := {

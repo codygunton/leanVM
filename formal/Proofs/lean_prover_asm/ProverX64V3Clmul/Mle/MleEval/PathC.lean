@@ -2,6 +2,8 @@ module
 
 import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.MleEval.CFold
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `mle_eval` with three or more coordinates (x86-64)
@@ -160,7 +162,7 @@ theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc 
   refine call_leaf hpc2 (hfree σc (192 * wOf n)) ⟨freePre_live hrtc
       (by show (reg mc .rdi, _) ∈ _; rw [hrdic]; exact H.pLive)
       (by show ∀ i < _, ¬ scratchRet mc Sc (reg mc .rdi + _); rw [hrdic]; exact hpOff),
-    hm2.df.trans H.df⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
+    (by call_rule hm2.df.trans H.df)⟩ fun st3 hpc3 hrsp3 hpost3 ↦ ?_
   obtain ⟨⟨σf, hfp⟩, hdf3⟩ := hpost3
   rw [hrdic] at hfp
   have hhk3 := hfp.2

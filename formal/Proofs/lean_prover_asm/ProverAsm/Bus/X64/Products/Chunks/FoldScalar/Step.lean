@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Bus.X64.Products.Chunks.FoldScalar.Call
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # `fold_scalar`'s trampoline: a task's run (x86-64)
@@ -558,7 +559,7 @@ theorem stop_or_ret {entry : Int64} {P : MachineData → Prop} {Q : MachineData 
 
 /-- **After the head**: the window writes task `t`'s values at its chunk (`call_pre`, `Done.step`),
 or stops; `b5` takes the next task, or the epilogue after the last. -/
-theorem after_call (hp : Placed code k) (hfw : FoldWindowSpec S')
+theorem after_call (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st)
     {st4 : MachineState} (hc : CallAt k m y e R cl t st.data.dmem st4) :
@@ -662,7 +663,7 @@ theorem after_call (hp : Placed code k) (hfw : FoldWindowSpec S')
 
 /-- **A task**: from the task loop's head at task `t`, the next task's head or the epilogue, or a
 stop entry. -/
-theorem task_step (hp : Placed code k) (hfw : FoldWindowSpec S')
+theorem task_step (hp : Placed code k) (hfw : FoldWindowSpec rt S')
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st) :
     Eventually (step1 Host.exe)

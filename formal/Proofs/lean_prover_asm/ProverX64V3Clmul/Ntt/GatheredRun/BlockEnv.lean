@@ -4,6 +4,7 @@ public import ProverX64V3Clmul.Ntt.GatheredRun.BlockPlace
 public import ProverX64V3Clmul.Ntt.GatheredRun.CopyEntry
 public import ProverX64V3Clmul.Ntt.GatheredRun.LoopHead
 public import ProverX64V3Clmul.Ntt.GatheredRun.Seg1
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -196,7 +197,7 @@ theorem InLoop.env (h : Site D y) (hG : GrowOk D y) (hco : ClaimOf D.T D.job.tas
       fun j hj => (L.foot _ (hsj _ (ProverAsm.Runtime.inRange_ofLt hj))).1, h.passNw, fun j hj => ?_,
       fun c' hc' q hq => ⟨fun hq' => ?_, fun hq' => ?_, fun hq' => ?_⟩, L.inv.word 17 184 _ rfl,
       fun c' hc' q hq => ⟨.inr (.inr (.inl (hW c' hc' q hq))), .inl (hW c' hc' q hq)⟩, fun q hq => ?_⟩,
-    fun q hq hq' => ?_, by omega, by omega, hstk, fun j hj => ?_, fun q hq => ⟨.inr (.inr (.inr (.inl hq))),
+    fun q hq hq' => ?_, by omega, by omega, fr_al L.pre.2.2.2.2.1, hstk, fun j hj => ?_, fun q hq => ⟨.inr (.inr (.inr (.inl hq))),
       .inr (.inl hq)⟩, L.got.1, L.got.2, fun q hq => ⟨fun h' => hgo q hq (.inr (.inl h')),
         fun c' hc' h' => hgo q hq (.inl (hW c' hc' q h'))⟩, fun q hq => .inl (.inr ⟨"memcpy", by decide, hq⟩)⟩
   · -- the pass is data memory
@@ -341,7 +342,7 @@ theorem scratch_out (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0
     (O : AtOut y m0 bl x t st.data.dmem) (hr : y.rest = y.group) (hpc : st.pc = Host.addrOf (k + 1180))
     (hsp : rspOf st.data = fr m0 8) (h15 : reg st.data .r15 = y.pass) (hdf : st.data.df = false)
     (h13 : reg st.data .r13 = y.w) (hbp : reg st.data .rbp = BitVec.ofNat 64 (y.gp.step * y.gp.numNtts)) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (BlockOut k st.data.dmem (y.dst bl x t) (line.1 + BitVec.ofNat 64 (8 * y.group)) y.pass (fr m0 8) y.rows
         (CopyMem (fr m0 0) D.rt.budget)) st := by
   have hsp' : rspOf st.data = fr m0 0 + 8#64 := hsp.trans (fr_base m0 8).symm
@@ -364,7 +365,7 @@ theorem stage_out (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.c
     (hsp : rspOf st.data = fr m0 8) (h15 : reg st.data .r15 = y.pass) (hdf : st.data.df = false)
     (hw : WordAt st.data.dmem (fr m0 176) 8 y.w.toNat)
     (hI : WordAt st.data.dmem (fr m0 24) 8 (y.gp.step * y.gp.numNtts)) :
-    Eventually (RunStepIn Host.exe D.rt (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
+    Eventually (RunStepIn Host.exe D.rt.loose (jRd D True (fun _ => y.R) y.W c m0 γ) (jWr D True y.W c m0 γ))
       (BlockOut k st.data.dmem (y.dst bl x t) line.1 y.pass (fr m0 8) y.rows (CopyMem (fr m0 0) D.rt.budget)) st := by
   have hsp' : rspOf st.data = fr m0 0 + 8#64 := hsp.trans (fr_base m0 8).symm
   obtain ⟨b1, b2⟩ := L.groups.1

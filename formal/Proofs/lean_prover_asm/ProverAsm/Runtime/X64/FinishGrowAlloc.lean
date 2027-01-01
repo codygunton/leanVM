@@ -2,9 +2,11 @@ module
 
 public import ProverAsm.Runtime.X64.AllocFrame
 public import ProverAsm.Runtime.X64.FinishGrow
+public import ProverAsm.Runtime.X64.CallRule
 import all ProverAsm.Runtime.X64.FinishGrow
 import ProverAsm.Runtime.X64.Reserve
 import ProverAsm.Heavy
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `finish_grow` in a claim
@@ -40,7 +42,7 @@ def GrowGot (S : Nat) (m : MachineData) : Prop :=
 /-- **`finish_grow`'s entry but for the layout arguments**: the result's 24 bytes at RDI are `W`'s, off the stack and the GOT slots; the old block
 is `cs`, off the function's own bytes. -/
 structure FgBase (size S : Nat) (R W : BitVec 64 → Prop) (cs : List (BitVec 64 × Nat)) (m : MachineData) : Prop where
-  df : m.df = false
+  df : CallRule m
   stack : StackOk m S
   got : GrowGot S m
   outMap : Mapped m.dmem (reg m .rdi) 24
@@ -182,7 +184,7 @@ theorem FgBase.entry_at (h : FgBase size S R W cs m0) (hF : F ≤ S) (ret : Nat)
   (At2.entry2 (rest := [(5, 24)]) (labs := gotLabs ["malloc", "realloc"]) (lw := gotWords 1 ["malloc", "realloc"]) (ret := ret)
     (ro := gotRo 1 2) (hO.wf (entry_regions F ret m0) rfl rfl)
     (entryGot_words (rest := [(5, 24)]) (syms := ["malloc", "realloc"]) (ret := ret) (k := k) h.got.byte)
-    (fun _ _ _ hr _ hi ↦ hO.out ((entry_regions F ret m0) ▸ hr) hi) h.df).toRel
+    (fun _ _ _ hr _ hi ↦ hO.out ((entry_regions F ret m0) ▸ hr) hi) h.df.df).toRel
 
 /-! ## The leaves of a copy -/
 
@@ -219,7 +221,7 @@ theorem ret_at {A : Cut2} {PA : (Nat → BitVec 64) → MachineData → Prop} {g
   simp [gC, NativeRustcX64.reg]
 
 /-- **The entry's call of `realloc`**, capacity not `0`: the walk goes on from the cut `postR`, in each state that the return allows. -/
-theorem realloc_go {ret n : Nat} {regs : List (Reg64 × Sym)} {words : List Write} (h : FgIn size S R W cs m0) (hS : rt.budget + F ≤ S)
+theorem realloc_go {ret n : Nat} {regs : List (Reg64 × Sym)} {words : List Write} (h : FgIn size S R W cs m0) (hS : rt.budget + F ≤ S) (hF16 : F % 16 = 0)
     (hA : At2 k m0 F (AllocOut S R W m0 (LowStack S F m0)) NoH (fgEntry F ret) (fun _ d ↦ d.df = false) (g0 F m0) ⟨m0, Host.addrOf k⟩
       (allocRel S R W m0))
     {S' : SState} {st1 : MachineState} (hm : Match ((fgEntry F ret).envAt k (g0 F m0) m0) S' st1.data)
@@ -251,7 +253,7 @@ theorem realloc_go {ret n : Nat} {regs : List (Reg64 × Sym)} {words : List Writ
     h.off _ ⟨_, by rw [hcs]; exact List.mem_singleton_self _, inRange_base_add hi⟩ (.inr (hw.imp_right .inl))
   rw [AllocGo]
   refine .done _ (.inr ⟨.refl _, .realloc (S' := rt.budget)
-    (heapCall_frame h.stack hS hsp (fun q hq ↦ hk1 q (stack_mapped h.stack hq)) (hm.df.trans hA.p)) hpc.1
+    (heapCall_frame h.stack hS hsp (fun q hq ↦ hk1 q (stack_mapped h.stack hq)) (by call_rule hm.df.trans hA.p)) hpc.1
     (b := (reg m0 .rdx, size * (reg m0 .rsi).toNat)) (by rw [hcs]; exact List.mem_singleton_self _) hrdi1
     (by rw [hrsi1]; exact Nat.lt_of_lt_of_le h.args.al.1 h.args.fit) fun st2 bs' hq ↦ ⟨trivial, ?_⟩⟩)
   rcases hq with ⟨h0, hq, rfl⟩ | ⟨hq, hnew, hal, hby, rfl⟩
@@ -265,7 +267,7 @@ theorem realloc_go {ret n : Nat} {regs : List (Reg64 × Sym)} {words : List Writ
     exact cont g' st2 _ hA'
 
 /-- **The call of `malloc`**, capacity `0`: the walk goes on from the cut `postM`. -/
-theorem malloc_go {i r n : Nat} {regs : List (Reg64 × Sym)} {words : List Write} (h : FgIn size S R W cs m0) (hS : rt.budget + F ≤ S)
+theorem malloc_go {i r n : Nat} {regs : List (Reg64 × Sym)} {words : List Write} (h : FgIn size S R W cs m0) (hS : rt.budget + F ≤ S) (hF16 : F % 16 = 0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (AllocOut S R W m0 (LowStack S F m0)) NoH (fgMid F regs words i r []) (MalQ size m0) g st (allocRel S R W m0))
     {S' : SState} {st1 : MachineState} (hm : Match ((fgMid F regs words i r []).envAt k g st.data) S' st1.data)
@@ -291,7 +293,7 @@ theorem malloc_go {i r n : Nat} {regs : List (Reg64 × Sym)} {words : List Write
   rw [AllocGo]
   refine .done _ (.inr ⟨.refl _, .malloc (S' := rt.budget)
     (heapCall_frame h.stack hS hsp (fun q hq ↦ hk1 q (own_mapped hA.kept (.inr (.inr (.inl hq))) (stack_mapped h.stack hq)))
-      (hm.df.trans hdf)) hpc.1 (by rw [hrdi1]; exact Nat.lt_of_lt_of_le h.args.al.1 h.args.fit) fun st2 bs' hq hres ↦ ⟨trivial, ?_⟩⟩)
+      (by call_rule hm.df.trans hdf)) hpc.1 (by rw [hrdi1]; exact Nat.lt_of_lt_of_le h.args.al.1 h.args.fit) fun st2 bs' hq hres ↦ ⟨trivial, ?_⟩⟩)
   rcases hres with ⟨h0, rfl⟩ | ⟨hnew, hal, rfl⟩
   · obtain ⟨g', hA'⟩ := ret_at h hS hA (mid_regions hA) hm hsp hpc.2 hq hcall hcov fun g' hg ↦ ⟨hq.df, hb, .inl ⟨hg.trans h0, h.blocks⟩⟩
     exact cont g' st2 _ hA'
@@ -409,7 +411,7 @@ theorem mal_go (hp : NativeRustcX64.Placed (code.map (relabel ρ)) k) (h : FgIn 
   refine .run (At2.walkR allocRun hp hA (hO.cutIn (mid_regions hA) rfl _) (cuts := []) (jt := jumpTable code)
     (run_relabel (jtDirect_jumpTable code noJmpVal_code) wMal rfl) ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ (.inr ⟨?_, ?_⟩), trivial⟩)
   · exact (hO.ran (mid_regions hA) hA.wf frameRs_sizes hm (L := [(0, 0, 80)]) (by decide +kernel) (by decide)).2 cs
-  · exact malloc_go (n := 0) h hS hA hm hpc rfl rfl (by decide +kernel) (by decide +kernel) fun _ _ _ hA' ↦ postM_go hp h (by omega) hA'
+  · exact malloc_go (n := 0) h hS (by decide) hA hm hpc rfl rfl (by decide +kernel) (by decide +kernel) fun _ _ _ hA' ↦ postM_go hp h (by omega) hA'
 
 end
 
@@ -437,7 +439,7 @@ theorem fg_alloc_relabel [Host] (ρ : Label → Label) {k : Nat} (hp : NativeRus
   · intro _ ⟨_, hc, _⟩
     exact (no_posix h.args hA.fixed rfl hc.1 hc.2.2.2.1).elim
   · intro st1 ⟨hm, hc, hpc⟩
-    exact .done _ (.inr ⟨ran hm (by decide +kernel), realloc_go (n := 0) (regs := midRegs) (words := frameWords) h hS hA hm hpc hc.2.1
+    exact .done _ (.inr ⟨ran hm (by decide +kernel), realloc_go (n := 0) (regs := midRegs) (words := frameWords) h hS (by decide) hA hm hpc hc.2.1
       hc.2.2.1 rfl rfl rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) fun _ _ _ hA' ↦ postR_go hp h hS80 hA'⟩)
   · intro _ ⟨_, hc, _⟩
     exact (no_posix h.args hA.fixed rfl hc.1 hc.2.2.1).elim

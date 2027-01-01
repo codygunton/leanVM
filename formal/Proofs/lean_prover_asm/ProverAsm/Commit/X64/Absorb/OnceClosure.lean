@@ -58,8 +58,8 @@ open ProverX64V3Clmul.Commit.MerkleProgressClosure02
 /-- The closure's stack above `calloc`'s: three pushes and `calloc`'s return slot. -/
 def closureFrame : Nat := 32
 
-/-- The closure's entry state, with the runtime at `σ` and `Sc` bytes of stack for `calloc`: the direction flag
-clear; at RDI the pointer to `c`, the `Option` of the captures, which holds `nptr` (the flags' count `n > 0`)
+/-- The closure's entry state, with the runtime at `σ` and `Sc` bytes of stack for `calloc`: the calling rule
+; at RDI the pointer to `c`, the `Option` of the captures, which holds `nptr` (the flags' count `n > 0`)
 and `lock` (the `OnceLock`'s 16-byte value slot, data memory). The data word, `c`'s 16 bytes, `n` and `lock`
 are apart, off the stack, none of the runtime's and apart from its GOT slots. -/
 def ClosurePre [Kraken.Labels] (rt : Runtime) (Sc : Nat) (σ : RtState) (c nptr lock : BitVec 64) (n : Nat)

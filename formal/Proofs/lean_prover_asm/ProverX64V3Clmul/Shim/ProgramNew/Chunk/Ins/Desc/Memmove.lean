@@ -1,5 +1,6 @@
 module
 
+import ProverAsm.Runtime.X64.CallRuleTac
 public import ProverX64V3Clmul.Shim.ProgramNew.Chunk.Ins.Malloc
 
 /-!
@@ -99,8 +100,11 @@ theorem memmove_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fs
   have hrtpre := rtPre_call hpre hSc hrtσ hk1 hrsp1
   have hrspN : (rspOf st1.data).toNat = (rspOf r.m0).toNat - fsz := by
     rw [hrsp1, toNat_sub_ofNat (by omega)]
-  have hPc : MemmovePre Sc st1.data ∧ st1.data.df = false := by
-    refine ⟨?_, hdfσ⟩
+  have hPc : MemmovePre Sc st1.data ∧ DataRule rt (CopyMem Sc st1.data) st1.data := by
+    refine ⟨?_, .of_rt (by call_rule hdfσ) hrtpre fun q hq ho => by
+      rw [hrdi, hrdx] at hq
+      obtain ⟨t, ht, rfl⟩ := hdstB q hq
+      exact hrtσ.2.1.1.1 x hxl t ht ho⟩
     unfold MemmovePre
     simp only [hrdi, hrsi, hrdx]
     refine ⟨hrtpre.1, fun t ht => ?_, fun t ht => ?_, hnw1, hnw2, ?_⟩

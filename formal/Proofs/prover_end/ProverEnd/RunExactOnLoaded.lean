@@ -37,7 +37,8 @@ open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites startEnds_of_ke
 public section
 
 /-- **One call of Prove in a process that loaded a checked file, whose stop entries have different addresses.**
-`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
+`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_run_allocOnly_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true)
@@ -51,6 +52,7 @@ theorem prove_run_allocOnly_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLay
       (_hk : b.k = kp)
       -- The loader's rule.
       (_hld : BytesLoaded bs b.m0.dmem)
+      (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
@@ -70,7 +72,7 @@ theorem prove_run_allocOnly_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLay
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t Block C₀ ex hk hld P C hMx hRC hdk hge hS hSw hrk hfit hv hρ hex
+  intro b x R tb cell off Sw M t Block C₀ ex hk hld hrule P C hMx hRC hdk hge hS hSw hrk hfit hv hρ hex
   have W := hk ▸ hW
   have F := callOnFile_of_loaded hX hok hld P C hMx
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
@@ -79,7 +81,8 @@ theorem prove_run_allocOnly_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLay
     F.legal F.apart hv hρ (startEnds_of_keys_or F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _)).mono fun _ ⟨l, hs, h⟩ ↦
     ⟨l, hs, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
 
-/-- `prove_run_allocOnly_on_loaded_libDf`, on a host where every step keeps the direction flag. -/
+/-- `prove_run_allocOnly_on_loaded_libDf`, on a host where every step keeps the direction flag.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_run_allocOnly_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true)
@@ -93,6 +96,7 @@ theorem prove_run_allocOnly_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {
       (_hk : b.k = kp)
       -- The loader's rule.
       (_hld : BytesLoaded bs b.m0.dmem)
+      (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
@@ -112,8 +116,8 @@ theorem prove_run_allocOnly_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW, H⟩ := prove_run_allocOnly_on_loaded_libDf hX hok hap
   refine ⟨kp, cd, k, ks, ke, hW, ?_⟩
-  intro b x R tb cell off Sw M t Block C₀ ex hk hld P C hMx hRC hdk hge hS hSw hrk hfit hv hρ hex
-  exact H hk hld P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hfit hv hρ hex
+  intro b x R tb cell off Sw M t Block C₀ ex hk hld hrule P C hMx hRC hdk hge hS hSw hrk hfit hv hρ hex
+  exact H hk hld hrule P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hfit hv hρ hex
 
 end
 

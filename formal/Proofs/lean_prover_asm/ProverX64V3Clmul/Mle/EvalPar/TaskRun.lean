@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Mle.EvalPar.SlotsRun
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Mle.EvalPar.Exec
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `mle_eval_par`'s `IN_TASK` (x86-64)
@@ -381,7 +383,7 @@ theorem task_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
   have hidx := hmid1.disp.tlsIdx
   refine Eventually.bind (Spec.apply (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σc) hpc1'
     ⟨hmid1.rtPre hb0 hrsp1 hTc, by rw [hrdi1]; exact hidx.2.1, by rw [hrdi1]; exact hidx.2.2,
-      hm1.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩⟩ ↦ ?_
+      (by call_rule hm1.df.trans h.df)⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax⟩, hdf2⟩⟩ ↦ ?_
   have hmid2 := hmid1.call hb0 hrsp1 hTc hpost hrax.2 (fun _ h ↦ h.elim)
     (fun b hb hpos hne ↦ by rw [hlive]; exact hmid1.live b hb hpos hne)
     (fun i hi hpos ↦ by rw [hlive]; exact (hmid1.disp.tls i hi).2.1 hpos) (fun b hb ↦ .inl (hlive ▸ hb))

@@ -121,10 +121,10 @@ theorem vecBlock_zero {size : Nat} {cap ptr : BitVec 64} (h : cap = 0#64) :
 /-- **`free` of `start`'s block `b`**: the contract's precondition and its `Gives`. -/
 theorem free_gives (h : SHyp c) {σ : RtState} {todo : List HeapBlock}
     {m : MachineData} (hn : RtNow c.rc σ m.dmem) (ht : TodoOk c.rc σ todo m.dmem m.dmem)
-    (hpre : RtPre c.rt c.S σ m) (hdf : m.df = false) (hrsp : rspOf m = c.base)
+    (hpre : RtPre c.rt c.S σ m) (hdf : CallRule m) (hrsp : rspOf m = c.base)
     {b : HeapBlock} (hb : b ∈ todo)
     (hrdi : reg m .rdi = b.1) :
-    (FreePre c.rt c.S σ b.2 m ∧ m.df = false) ∧ ∀ m', (FreePost c.rt c.S σ b.2 m m' ∧ m'.df = false) →
+    (FreePre c.rt c.S σ b.2 m ∧ CallRule m) ∧ ∀ m', (FreePost c.rt c.S σ b.2 m m' ∧ m'.df = false) →
       m'.df = false ∧ HoleKept m m' ∧ ∃ σ', Gives c σ σ' [b] m m' := by
   obtain ⟨hlb, hfb, -⟩ := ht.2 b hb
   obtain ⟨hmb, hnwb, hne⟩ := hn.2.1.2.2 b hlb
@@ -215,7 +215,7 @@ theorem hintsDrop_pc (h : SHyp c) (hfits : Drop.Hints.hF.P + 8 ≤ c.S) {A : Cut
     (hmap : ∀ i, 616 ≤ i → i < 648 → ¬ InLim (A.envAt c.k g s.data) lim (c.base + BitVec.ofNat 64 i))
     (hrdi : reg s1.data .rdi = c.mapA) (σ : RtState) (hn : RtNow c.rc σ s1.data.dmem)
     (ht : TodoOk c.rc σ todo s1.data.dmem s1.data.dmem)
-    (hpre : RtPre c.rt c.S σ s1.data) (hdf : s1.data.df = false) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem)
+    (hpre : RtPre c.rt c.S σ s1.data) (hdf : CallRule s1.data) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem)
     (hrsp : rspOf s1.data = c.base)
     (hsame : ∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) :
     (Drop.Pre Drop.Hints.hF c.rt (hintsDropS c.S) σ (Drop.Hints.objs c.mapA)
@@ -366,7 +366,7 @@ theorem witDropAt_pc (h : SHyp c) {wa : BitVec 64} {o : Nat} (hwa : wa = c.base 
     (hwit : ∀ i, o ≤ i → i < o + 24 → ¬ InLim (A.envAt c.k g s.data) lim (c.base + BitVec.ofNat 64 i))
     (hrdi : reg s1.data .rdi = wa) (σ : RtState) (hn : RtNow c.rc σ s1.data.dmem)
     (ht : TodoOk c.rc σ todo s1.data.dmem s1.data.dmem)
-    (hpre : RtPre c.rt c.S σ s1.data) (hdf : s1.data.df = false) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem)
+    (hpre : RtPre c.rt c.S σ s1.data) (hdf : CallRule s1.data) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem)
     (hrsp : rspOf s1.data = c.base)
     (hsame : ∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) :
     (WitnessVecOk s1.data.dmem (reg s1.data .rdi) ∧
@@ -433,7 +433,7 @@ theorem witDrop_pc (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hwit : ∀ i, 248 ≤ i → i < 272 → ¬ InLim (A.envAt c.k g s.data) lim (c.base + BitVec.ofNat 64 i))
     (hrdi : reg s1.data .rdi = c.witA) (σ : RtState) (hn : RtNow c.rc σ s1.data.dmem)
     (ht : TodoOk c.rc σ todo s1.data.dmem s1.data.dmem)
-    (hpre : RtPre c.rt c.S σ s1.data) (hdf : s1.data.df = false) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem)
+    (hpre : RtPre c.rt c.S σ s1.data) (hdf : CallRule s1.data) (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem)
     (hrsp : rspOf s1.data = c.base)
     (hsame : ∀ a, ¬ InLim (A.envAt c.k g s.data) lim a → s1.data.dmem.get? a = s.data.dmem.get? a) :
     (WitnessVecOk s1.data.dmem (reg s1.data .rdi) ∧

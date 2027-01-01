@@ -33,7 +33,8 @@ open ProverX64V3Clmul.Shim.StartK (RandomStateMasked startWrites startEnds_of_ke
 public section
 
 /-- **A call of Prove with the pool set up, in a process that loaded a checked file**: it comes to a return with an error of the input, to the end of the build, or to a failed allocation. No end is listed as a stop inside a setup.
-`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process. -/
+`LibDf` stands for `DfKept`: only `bcmp` and the two setups return with the direction flag clear. An assumption on the process.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_warm_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
@@ -47,6 +48,7 @@ theorem prove_warm_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X :
       (_hld : BytesLoaded bs b.m0.dmem)
       -- The pool was set up before this call, and no instruction's hints look at more than `2 ^ 30 - 8` cells.
       (_hpool : ¬ PoolUninit b.m0.dmem) (_hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
+      (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
@@ -62,7 +64,7 @@ theorem prove_warm_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X :
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, k, ks, ke, hW⟩ := runPlaces (listPlaced_of_file hX hok)
   refine ⟨kp, cd, ⟨k, ks, ke, hW⟩, ?_⟩
-  intro b x R tb cell off Sw M t Block C₀ ex hk hld hpool hfit P C hMx hRC hdk hge hS hSw hrk hv hρ hex
+  intro b x R tb cell off Sw M t Block C₀ ex hk hld hpool hfit hrule P C hMx hRC hdk hge hS hSw hrk hv hρ hex
   have W := hk ▸ hW
   have F := callOnFile_of_loaded hX hok hld P C hMx
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hS hSw
@@ -70,7 +72,8 @@ theorem prove_warm_on_loaded_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {X :
   exact (prove_warm_or (E' := fun _ ↦ False) hpool hfit F.list F.more W.prove W.execution W.once W.segments W.walk F.link E F.exec F.objects B hge h1 h2 h3 F.legal F.apart hv hρ
     (startEnds_of_keys_or F.list B F.tables hrk F.legal.image) hex (replayFactsOf hex) (replayParts_of_execute hex _)).mono fun _ ⟨l, hs, h⟩ ↦ ⟨l, hs, h.resolve_right fun ⟨_, _, h⟩ ↦ h⟩
 
-/-- `prove_warm_on_loaded_libDf`, on a host where every step keeps the direction flag. -/
+/-- `prove_warm_on_loaded_libDf`, on a host where every step keeps the direction flag.
+The caller follows the x86-64 System V calling convention: RSP ≡ 8 mod 16 at the entry, DF clear (`_hrule`). -/
 theorem prove_warm_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List (FlatSec Instr ConstExpr)} {bs : ByteArray}
     -- Checks on the layout and the file.
     (hX : lay.structuralOkExt spec X = true) (hok : proverFileOk spec lay X bs = true) :
@@ -84,6 +87,7 @@ theorem prove_warm_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List 
       (_hld : BytesLoaded bs b.m0.dmem)
       -- The pool was set up before this call, and no instruction's hints look at more than `2 ^ 30 - 8` cells.
       (_hpool : ¬ PoolUninit b.m0.dmem) (_hfit : ProverAsm.Model.Segments.eventsFit x.adv = true)
+      (_hrule : CallRule b.m0)
       -- The process and the call. `hMx`: the memory of an earlier call.
       (_P : ProcessAt proveImageAll execOnly b.σ₀ tb off (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (_C : CallRest b x R tb cell off M t)
       (_hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
@@ -99,8 +103,8 @@ theorem prove_warm_on_loaded {spec : X64ElfSpec} {lay : X64ElfLayout} {X : List 
   let : Host := mkX64HostExt spec lay X hX
   obtain ⟨kp, cd, ⟨k, ks, ke, hW⟩, H⟩ := prove_warm_on_loaded_libDf hX hok
   refine ⟨kp, cd, ⟨k, ks, ke, hW⟩, ?_⟩
-  intro b x R tb cell off Sw M t Block C₀ ex hk hld hpool hfit P C hMx hRC hdk hge hS hSw hrk hv hρ hex
-  exact H hk hld hpool hfit P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
+  intro b x R tb cell off Sw M t Block C₀ ex hk hld hpool hfit hrule P C hMx hRC hdk hge hS hSw hrk hv hρ hex
+  exact H hk hld hpool hfit hrule P C hMx hRC (.of_contracts hdk hRC) hge hS hSw hrk hv hρ hex
 
 end
 

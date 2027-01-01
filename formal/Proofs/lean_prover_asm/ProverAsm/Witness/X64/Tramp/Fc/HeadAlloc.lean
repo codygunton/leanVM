@@ -2,7 +2,9 @@ module
 
 public import ProverAsm.Witness.X64.Tramp.Fc.Calls
 public import Elf.X64.Sym.Cfg.EdgeFast
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Witness.X64.Tramp.Fc.Walks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `from_committed`'s trampoline: from the entry to the first allocation's return

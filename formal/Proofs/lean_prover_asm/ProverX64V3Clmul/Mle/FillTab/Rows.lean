@@ -2,7 +2,9 @@ module
 
 public import ProverX64V3Clmul.Mle.FillTab.Tables
 public import ProverX64V3Clmul.Pool.FillEq.Head
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Mle.FillTab.Exec
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fill_eq_table`'s rows and `IN_TASK`'s address (x86-64)
@@ -305,7 +307,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
     have hidx := hmid1.disp.tlsIdx
     refine Eventually.bind (Spec.apply (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σc) hpc
       ⟨hmid1.rtPre hpre hrsp1 hT, by rw [hrdi']; exact hidx.2.1, by rw [hrdi']; exact hidx.2.2,
-        hm.df.trans h.df⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax, hhk⟩, hdf2⟩⟩ ↦ ?_
+        (by call_rule hm.df.trans h.df)⟩) fun st2 ⟨hpc2, hrsp2, ⟨⟨σ', hpost, hlive, hrax, hhk⟩, hdf2⟩⟩ ↦ ?_
     have hmid2 := hmid1.call hpre hrsp1 hpost hhk (fun _ h ↦ h.elim)
       (fun b hb hpos hne ↦ by rw [hlive]; exact hmid1.live b hb hpos hne)
       (fun i hi hpos ↦ by rw [hlive]; exact (hmid1.disp.tls i hi).2.1 hpos)

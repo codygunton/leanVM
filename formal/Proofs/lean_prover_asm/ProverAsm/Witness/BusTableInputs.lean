@@ -156,7 +156,7 @@ theorem formT_at : FormAt dmT 0x120000 0x121000 0x122000 formT := by
 
 /-- **`scaled`'s precondition holds**, on a form of two coefficients and one product. -/
 theorem scaled_pre : ScaledPre rt 0 σT formT 0 0x121000 0x122000 (sT 0x120000 0x110000) := by
-  refine ⟨rtPreT _ _, rfl, mapped_of (holdT 4 (by decide)) 72 (by decide), formT_at, scalarT, fun t ht ↦ ?_, by decide,
+  refine ⟨rtPreT _ _, ⟨by rw [rspT]; decide, rfl⟩, mapped_of (holdT 4 (by decide)) 72 (by decide), formT_at, scalarT, fun t ht ↦ ?_, by decide,
     regionsT _ _ 72 _ le_rfl (by decide)⟩
   simp only [scaledTables, List.mem_singleton] at ht
   subst ht

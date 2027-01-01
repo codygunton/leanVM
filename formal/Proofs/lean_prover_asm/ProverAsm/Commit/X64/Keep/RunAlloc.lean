@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Commit.X64.Keep.RunOnce
 public import ProverAsm.Commit.X64.Absorb.ClosureSplit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!
@@ -323,7 +324,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
       ClaimMove c.worker γ γ' st.data.dmem s'.data.dmem (scratchRet m Ss) → γ'.tok = γ.tok →
         (∀ q, γ'.gone q → γ.gone q) →
         (∀ x, FlagsHeld T γ' x → FlagsHeld T γ x ∨ x = (reg s'.data .rax, cx.G0)) → G (fun _ ↦ False) on s') :
-    Eventually (RunStepIn Host.exe rt Rd Wr)
+    Eventually (RunStepIn Host.exe rt.loose Rd Wr)
       (fun st₁ ↦ AtStop st₁ ∨ SegEnd Host.exe (rt.at γ.rt) tb on Rd Wr oR oW held Sh st₁ G) st := by
   rcases h3 with hP | ⟨o, hon, hJ, hop, hoc, hst, hstk⟩
   · exact .done _ (.inr (.inl (hG γ st (.inl hP) claimMove_refl rfl
@@ -375,7 +376,7 @@ theorem run_seg3 {ka ki kk : Nat} {on : Option OnceRun} {st : MachineState}
       · exact hRd q (.inl (kd q hq))
       · exact hRd q (.inl (kn q hq))
       · exact hRd q (.inr (.inr hq))) fun q hq ↦ hWr q (hW1 q hq)
-  have hrun : Eventually (RunStepIn Host.exe rt Rd Wr) _ _ := hrun
+  have hrun : Eventually (RunStepIn Host.exe rt.loose Rd Wr) _ _ := hrun
   refine hrun.monoR fun z hz ↦ ?_
   rcases hz with ⟨hc, hcall⟩ | hz
   swap

@@ -3,6 +3,8 @@ module
 import ProverAsm.Heavy
 public import ProverX64V3Clmul.Mle.FoldLadder.Outer
 public import ProverX64V3Clmul.Mle.EqTab.Proof
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fold_ladder`'s contract (x86-64)
@@ -388,7 +390,7 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
       have hr' : (rspOf m').toNat = R := by rw [hrsp']
       rw [ProverX64V3Clmul.KeccakGkr.scratchRet_iff (by omega) (by omega), hr', toNat_add (by omega)] at hs
       omega
-    refine free_call_off (n := 24 * cap) hfree hpc' hpreF hdf' (by rw [hrdi']; exact hpre.live)
+    refine free_call_off (n := 24 * cap) hfree hpc' hpreF (by call_rule hdf') (by rw [hrdi']; exact hpre.live)
       (by rw [hrdi']; exact hbufOff) fun st'' σf hpc'' hrsp'' hsv'' hdf'' Ff hlf hhkf ↦ ?_
     rw [hrdi'] at Ff hlf
     set m'' := st''.data with hm''def
@@ -523,7 +525,7 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
     have hnil : point = [] := List.eq_nil_of_length_eq_zero hn0
     exact exit st1.data st1 c k01' s01 hpush h16 h24 hpc1
       ((hm1.regs _ _ hsp1).trans (by show F + BitVec.ofInt 64 8 = _; rfl))
-      ((hm1.regs _ _ hsi1).trans hlenE) (hm1.df.trans hpre.df) (fun _ h ↦ h) (fun _ _ ↦ rfl) hbuf1
+      ((hm1.regs _ _ hsi1).trans hlenE) (hm1.df.trans hpre.df.df) (fun _ h ↦ h) (fun _ _ ↦ rfl) hbuf1
       (by rw [hV, hnil]; rfl)
   -- The coordinates.
   obtain ⟨hmem1, hsp1, hax1, hsi1, hdi1, hr91, hr101, hr111, hr141, hv01⟩ := entryLoop
@@ -557,7 +559,7 @@ theorem fold_ladder_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) : FoldLad
       hbuf hv) _ 0 len c st1 rfl rfl
     ⟨hpc1, ⟨(hm1.regs _ _ hsp1).trans (by show F + BitVec.ofInt 64 8 = _; rfl),
       (hm1.regs _ _ hsi1).trans hlenR, (hm1.regs _ _ hdi1).trans hrdiE,
-      (hm1.regs _ _ hr91).trans hbufE, ?_, ?_, ?_, hm1.df.trans hpre.df, fun _ h ↦ h, fun _ _ ↦ rfl⟩,
+      (hm1.regs _ _ hr91).trans hbufE, ?_, ?_, ?_, hm1.df.trans hpre.df.df, fun _ h ↦ h, fun _ _ ↦ rfl⟩,
       (hm1.regs _ _ hax1).trans (by
         rw [Nat.mul_zero, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero]; rfl),
       (hm1.regs _ _ hr141).trans hlenR, Nat.pos_of_ne_zero hn0, le_rfl, hbuf1⟩

@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Skip.InitCall
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # An empty slot's weights, from `b7` to `b35` (x86-64)
@@ -102,7 +104,7 @@ theorem alloc_step {rt : Runtime} {S S' j : Nat} (hmal : MallocSpec rt S') {c kT
     (hpc : st.pc = Kraken.label! "malloc") (hret : retOf st.data = Host.addrOf kT)
     (hrsp : rspOf st.data = F - 8#64) (hj : (F - 8#64).toNat + j = (rspOf m0).toNat)
     (hS : S' + j ≤ S) (hrdi : reg st.data .rdi = 12800#64) (hrbx : reg st.data .rbx = W)
-    (hdf : st.data.df = false) (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
+    (hdf : CallRule st.data) (hfr : ∀ p, InRange (F - 8#64) 33896 p → scratchRet m0 S p)
     (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) (hWN : NoWrap W 38400)
     (hW : ∀ p, InRange W 38400 p →
       ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p) :
@@ -210,7 +212,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
     (hWN : NoWrap W (24 * n))
     (hW : ∀ p, InRange W (24 * n) p →
       ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p)
-    (hdf : st.data.df = false) :
+    (hdf : st.data.df = false) (hal : F.toNat % 16 = 0) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       1600 ≤ n ∧ ∃ (σ' : RtState) (wb : ℕ → BitVec 64),
       st'.pc = Host.addrOf (k + b35Offset) ∧ rspOf st'.data = F ∧ reg st'.data .rax = wb 2 ∧
@@ -285,7 +287,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
     fun p hp ↦ hW p (by unfold InRange at hp ⊢; omega)
   -- `b9` to `b16`: the first vector.
   refine (alloc_step hmal (c := 0) (by decide) (copy0_goal hp) h0 hf1
-    (fun p h ↦ h.elim (hV p) .inl) hpc1 hret1 hrsp1 hj hS hrdi1 hrbx1 (hdf1.trans hdf) hfr hfrN
+    (fun p h ↦ h.elim (hV p) .inl) hpc1 hret1 hrsp1 hj hS hrdi1 hrbx1 (.of (by rw [hrsp1, BitVec.toNat_sub]; simp only [BitVec.toNat_ofNat]; omega) (hdf1.trans hdf)) hfr hfrN
     hWN' hW').bind fun st2 h2 ↦ ?_
   rcases h2 with h2 | ⟨σ1, b0, hpc2, hrsp2, hrax2, hcs2, hdf2, hf2, hl2, hfp2, hlive2, hv0, -⟩
   · exact .done _ (.inl h2)
@@ -312,7 +314,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
       exacts [hV p h, .inl h, .inr (hfresh hv0 p h)])
     hpc3 (hret3.trans (by rw [Nat.add_assoc, b17_next])) hrsp3 hj hS hrdi3
     ((hreg3 .rbx (by decide) (by decide)).trans ((hcs2 .rbx rfl).trans hrbx1))
-    (hdf3.trans hdf2) hfr hfrN hWN' hW').bind fun st4 h4 ↦ ?_
+    (.of_push hal hrsp3 (hdf3.trans hdf2)) hfr hfrN hWN' hW').bind fun st4 h4 ↦ ?_
   rcases h4 with h4 | ⟨σ2, b1, hpc4, hrsp4, hrax4, hcs4, hdf4, hf4, hl4, hfp4, hlive4, hv1, hb1⟩
   · exact .done _ (.inl h4)
   have hv0'' := hv0'.of_frame hl4
@@ -344,7 +346,7 @@ theorem init_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mall
     hpc5 (hret5.trans (by rw [Nat.add_assoc, b26_next])) hrsp5 hj hS hrdi5
     ((hreg5 .rbx (by decide) (by decide)).trans ((hcs4 .rbx rfl).trans
       ((hreg3 .rbx (by decide) (by decide)).trans ((hcs2 .rbx rfl).trans hrbx1))))
-    (hdf5.trans hdf4) hfr hfrN hWN' hW').mono fun st6 h6 ↦ ?_
+    (.of_push hal hrsp5 (hdf5.trans hdf4)) hfr hfrN hWN' hW').mono fun st6 h6 ↦ ?_
   rcases h6 with h6 | ⟨σ3, b2, hpc6, hrsp6, hrax6, hcs6, hdf6, hf6, hl6, hfp6, hlive6, hv2, hb2⟩
   · exact .inl h6
   have hv0₆ := hv0₅.of_frame hl6

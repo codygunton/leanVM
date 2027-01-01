@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Witness.X64.Linear.Spec
 public import ProverAsm.Witness.X64.Tramp.Round.Iota
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Witness.X64.Tramp.Round.Walks
 public import ProverAsm.Runtime.X64.CallRule
 
@@ -268,7 +269,7 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSp
   have hdiA : reg s.data .rdi = st := hm.regs .rdi _ hAdi
   have hsiA : reg s.data .rsi = u := hm.regs .rsi _ hAsi
   have h13A : reg s.data .r13 = reg m .rbx := hm.regs .r13 _ hA13
-  have hdfA : s.data.df = false := hm.df.trans (ProverAsm.Runtime.CallRule.df hdf)
+  have hdfA : s.data.df = false := hm.df.trans hdf
   -- What is not written stays.
   have hnotA : ∀ p, (InRange st 102400 p ∨ InRange u 102400 p ∨ FrameAndBelow m roundStack p →
       False) → ¬ InRange (rspOf m - BitVec.ofNat 64 8) 8 p := fun p hp h ↦
@@ -312,7 +313,7 @@ public theorem roundSpec (hp : Placed runCode k) (hlin : LinearSpecIn) : RoundSp
     · change InRange (stackOf s.data linearStack) roundStack p at h
       rw [hstk] at h
       exact hin.frame p (hbelowFB p h)
-  have linRun : Eventually (RunStepIn Host.exe rt Rd Wr)
+  have linRun : Eventually (RunStepIn Host.exe rt.loose Rd Wr)
       (fun st ↦ st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧ LinearPost s.data st.data) s := by
     obtain ⟨ds, ps⟩ := s
     obtain rfl : ps = _ := hpc.1

@@ -1,9 +1,11 @@
 module
 
 public import ProverAsm.Runtime.X64.Eprint.Frame
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Runtime.X64.Hrk.Steps
 import ProverAsm.Heavy
 import all ProverAsm.Runtime.X64.Eprint.Walks
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `__eprint` meets its contract
@@ -285,7 +287,7 @@ private theorem to_write (E : EprintPre rt S σ0 tb M m0) (hS : 112 + S0 ≤ S) 
     · exact (E.index.1.2.2 _ (by omega)).1
     · exact hns _ (by omega)
   refine (Spec.apply (TlsGetAddrSpec.plt htls hplt σ0) hpc ⟨(E.call_pre hS hM.run hsp hM.df).1, by rw [hdi]; exact hmap,
-    by rw [hdi]; exact E.index.1.2.1, hM.df⟩).bind fun st1 ⟨h2, h3, ⟨σ', h4, h5, h6, h7⟩, h8⟩ ↦ ?_
+    by rw [hdi]; exact E.index.1.2.1, (by call_rule hM.df)⟩).bind fun st1 ⟨h2, h3, ⟨σ', h4, h5, h6, h7⟩, h8⟩ ↦ ?_
   have hg : NoGift σ0 σ' st.data := fun p hp ↦ (h4.2.2.2.2.1 p hp).imp_right fun h ↦ h.elim id False.elim
   have hsc : ∀ p, scratch st.data S0 p → (rspOf m0).toNat - 112 - S0 ≤ p.toNat ∧ p.toNat < (rspOf m0).toNat - 112 := fun p ↦
     (E.call_scr hS hsp).1.mp

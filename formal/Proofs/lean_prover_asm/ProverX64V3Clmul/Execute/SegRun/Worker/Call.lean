@@ -235,6 +235,14 @@ theorem emptyGroup {j : Nat} (hj : j < 16) :
   rw [h, List.getElem_replicate]
   rfl
 
+/-- RSP at the calls from the frame's base. -/
+theorem base_al : c.fr.base.toNat % 16 = 8 := by
+  have h := he.align
+  obtain ⟨h1, -, -, h4⟩ := he.ok.rsp_toNat
+  have h1 : c.S + 2096 ≤ (rspOf c.m0).toNat := h1
+  have h4 : c.fr.base.toNat = (rspOf c.m0).toNat - 2096 := h4
+  omega
+
 end Call.Entry
 
 section

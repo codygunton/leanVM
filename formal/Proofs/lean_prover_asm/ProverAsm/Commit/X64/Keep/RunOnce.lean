@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Commit.X64.Keep.RunInit
+public import ProverAsm.Runtime.X64.CallRule
 import ProverAsm.Heavy
 
 /-!

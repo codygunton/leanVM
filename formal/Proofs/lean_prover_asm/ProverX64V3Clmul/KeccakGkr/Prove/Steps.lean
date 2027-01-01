@@ -1,6 +1,8 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.Copy
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `Witness::prove`'s steps, in general (x86-64)
@@ -201,7 +203,7 @@ theorem malloc_step (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
       (fun p hp ↦ lim0_stack he hb0 hp) hm.df
   obtain ⟨lines, σc, hrun1⟩ := hP1.pk.run
   have hpre : RtPre c.rt c.S σc st1.data := hrun1.rtPre he hr1
-  refine At2.call hA hm hpc (hmal σc) ⟨hpre, by omega, hP1.pk.df⟩ rfl (σ := σ') (res := [(.rax, j)])
+  refine At2.call hA hm hpc (hmal σc) ⟨hpre, by omega, (by call_rule hP1.pk.df)⟩ rfl (σ := σ') (res := [(.rax, j)])
     (resM := []) (p := 8) (lim := lim0) (clim := [cstk]) (cp := []) (Rc := RcOf c env) hok
     fun st2 hq ↦ ?_
   obtain ⟨⟨σ2, hpost, hres⟩, hdf2⟩ := hq
@@ -445,7 +447,7 @@ theorem malloc_stepX (he : Entry c) (hmal : MallocSpec c.rt c.S) {A B : Cut2}
       (fun p hp ↦ lim0_stack he hb0 hp) hm.df
   obtain ⟨lines, σc, hrun1⟩ := hP1.pk.run
   have hpre : RtPre c.rt c.S σc st1.data := hrun1.rtPre he hr1
-  refine At2.call hA hm hpc (hmal σc) ⟨hpre, by omega, hP1.pk.df⟩ rfl (σ := σ') (res := [(.rax, j)])
+  refine At2.call hA hm hpc (hmal σc) ⟨hpre, by omega, (by call_rule hP1.pk.df)⟩ rfl (σ := σ') (res := [(.rax, j)])
     (resM := []) (p := pB) (lim := lim0) (clim := [cstk]) (cp := []) (Rc := RcOf c env) hok
     fun st2 hq ↦ ?_
   obtain ⟨⟨σ2, hpost, hres⟩, hdf2⟩ := hq
@@ -540,7 +542,7 @@ writes in the frame), with `PK` at `A`: the destination's bytes in the
 frame above the callee's stack and in the ranges `clim`, or in a block of the run off the segment
 and the values; to `B`, the cut of `memcpy`'s return, with `PB`, given `PV` after the call and the
 copy. -/
-theorem memcpy_stepG {rt : Runtime} (he : Entry c) (hmc : MemcpySpec rt c.S) {A B : Cut2}
+theorem memcpy_stepG (he : Entry c) (hmc : MemcpySpec c.rt c.S) {A B : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}
@@ -604,7 +606,12 @@ theorem memcpy_stepG {rt : Runtime} (he : Entry c) (hmc : MemcpySpec rt c.S) {A 
       omega
     · exact ⟨.inr ⟨b, hb, hin⟩, hseg, fun hs ↦
         he.block_not_stack hrun1 hb hin (he.scratch_call hr1 hs)⟩
-  refine At2.call hA hm hpc hmc ⟨hpre, (hrun1.rtPre he hr1).1, hP1.pk.df⟩ rfl (σ := σ)
+  refine At2.call hA hm hpc hmc ⟨hpre, (hrun1.rtPre he hr1).1, .of_rt (by call_rule hP1.pk.df) (hrun1.rtPre he hr1) fun q hq ho ↦ by
+    rcases (hdst q hq).1 with hs | ⟨b, hb, hin⟩
+    · exact (he.born_off (hrun1.frame.2.2.2.2.1 q ho)).1 hs
+    · have := (hrun1.rtPre he hr1).2.2.1.1 b (hrun1.blocks b hb).1 _ hin
+      rw [BitVec.ofNat_toNat, BitVec.setWidth_eq, BitVec.add_comm, BitVec.sub_add_cancel] at this
+      exact this ho⟩ rfl (σ := σ)
     (res := []) (resM := []) (p := pB) (lim := lim0) (clim := clim) (cp := []) (Rc := RcOf c env)
     hok fun st2 hq ↦ ?_
   obtain ⟨hpost, hdf2⟩ := hq
@@ -641,7 +648,7 @@ theorem memcpy_stepG {rt : Runtime} (he : Entry c) (hmc : MemcpySpec rt c.S) {A 
 
 
 /-- **`memcpy_stepG` with no ghost set**: the ghosts kept, `B`'s new regions from `8` on. -/
-theorem memcpy_step {rt : Runtime} (he : Entry c) (hmc : MemcpySpec rt c.S) {A B : Cut2}
+theorem memcpy_step (he : Entry c) (hmc : MemcpySpec c.rt c.S) {A B : Cut2}
     {PA PB : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH A PA g st (rtRel (RelC c))) (hA0 : A.rs[0]? = some (17, 2016))
     {bl : List Region} {vs : List (Nat × List LeanVM.Parameters.E)}

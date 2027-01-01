@@ -1,6 +1,7 @@
 module
 
 public import ProverAsm.Witness.X64.FromCommitted.Head.Calls
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverAsm.Witness.X64.FromCommitted.Head.Walks
 
 /-!
@@ -170,7 +171,8 @@ theorem h29_step (hp : Placed code k) (hy : Ok y) (hms : MallocSpec y.x.rt y.x.S
     have hd : (reg st1.data .rdi).toNat = 2560000 * y.w := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi _ hrdi, e2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
     obtain ⟨σ, hpre, -, hpost⟩ := hy.mallocEff hA rfl hB hm hr (hrt.leaf (hm.kept_ro hA.wf) hl)
-    refine (At2.call hA hm hpc (B := h58) (hms σ) ⟨hpre, by rw [hd]; omega, hm.df.trans hdf⟩ rfl (σ := σ58)
+    refine (At2.call hA hm hpc (B := h58) (hms σ) ⟨hpre, by rw [hd]; omega,
+      .of_sub hy.x.align hr (by decide) (hm.df.trans hdf)⟩ rfl (σ := σ58)
       (res := [(.rax, 33)]) (resM := []) (p := 11) (lim := LF) (clim := []) (cp := [])
       (Rc := Rc y.x σ (fun _ ↦ False) st1.data) hok fun st2 ⟨hal, hdf2⟩ ↦ ?_).mono fun st2 h ↦ .inr ⟨_, h⟩
     obtain ⟨heff, hres⟩ := hpost st2 hal
@@ -271,7 +273,8 @@ theorem h66_step (hp : Placed code k) (hy : Ok y) (hms : MallocSpec y.x.rt y.x.S
         show (Sym.var 30).eval (h66.envAt k g st.data) = _ from h30, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
       omega
     obtain ⟨σ, hpre, -, hpost⟩ := hy.mallocEff hA rfl hB hm hr (hrt.leaf (hm.kept_ro hA.wf) hl)
-    refine (At2.call hA hm hpc (B := h76) (hms σ) ⟨hpre, by rw [hd]; omega, hm.df.trans hdf⟩ rfl (σ := [])
+    refine (At2.call hA hm hpc (B := h76) (hms σ) ⟨hpre, by rw [hd]; omega,
+      .of_sub hy.x.align hr (by decide) (hm.df.trans hdf)⟩ rfl (σ := [])
       (res := [(.rax, 34)]) (resM := []) (p := 11) (lim := LF) (clim := []) (cp := [])
       (Rc := Rc y.x σ (fun _ ↦ False) st1.data) hok fun st2 ⟨hal, hdf2⟩ ↦ ?_).mono fun st2 h ↦ .inr ⟨_, h⟩
     obtain ⟨heff, hres⟩ := hpost st2 hal

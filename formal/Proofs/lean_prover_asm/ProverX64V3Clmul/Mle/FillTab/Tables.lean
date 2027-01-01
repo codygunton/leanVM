@@ -1,7 +1,9 @@
 module
 
 public import ProverX64V3Clmul.Mle.FillTab.Mid
+public import ProverAsm.Runtime.X64.CallRule
 public meta import ProverX64V3Clmul.Mle.FillTab.Exec
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `fill_eq_table`'s two tables (x86-64)
@@ -290,7 +292,7 @@ theorem low_spec (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubl
   have hn16 := h.n16
   have hT : Sc + levelBytes ≤ S := by unfold levelBytes; omega
   have hmid0 := Mid.start hpre h.kept h.same h.saves
-  refine Eventually.bind (Spec.apply (hmal σ) h.pc ⟨hmid0.rtPre hpre h.rsp hT, by rw [h.rdi]; decide, h.df⟩)
+  refine Eventually.bind (Spec.apply (hmal σ) h.pc ⟨hmid0.rtPre hpre h.rsp hT, by rw [h.rdi]; decide, (by call_rule h.df)⟩)
     fun st1 ⟨hpc1, hrsp1, ⟨σ1, hal⟩, hdf1⟩ ↦ ?_
   have hll : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ1.live := fun i hi hpos ↦ by
     have := (hpre.disp.tls i hi).2.1 hpos
@@ -545,7 +547,7 @@ theorem high_spec (hp : Placed code k) (hmal : MallocSpec rt Sc)
       have := hword (o := 56) (v := .reg .r14) (by decide) (by rw [hmem4]; decide)
       rwa [show (Sym.reg .r14).eval env = lo from h.r14] at this
     have hdf4 : st4.data.df = false := hm.df.trans h.df
-    refine Eventually.bind (Spec.apply (hmal σc) hpc ⟨hmid4.rtPre hpre hrsp4' hT, size_pos hrdi (by omega), hdf4⟩)
+    refine Eventually.bind (Spec.apply (hmal σc) hpc ⟨hmid4.rtPre hpre hrsp4' hT, size_pos hrdi (by omega), (by call_rule hdf4)⟩)
       fun st5 ⟨hpc5, hrsp5, ⟨σ2, hal⟩, hdf5⟩ ↦ ?_
     have hll : ∀ i < X.T, 0 < (lines i).2 → lineBlock (lines i) ∈ σ2.live := fun i hi hpos ↦ by
       have := (hmid4.disp.tls i hi).2.1 hpos

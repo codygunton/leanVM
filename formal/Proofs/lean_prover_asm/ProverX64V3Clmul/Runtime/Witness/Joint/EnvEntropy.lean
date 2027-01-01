@@ -76,7 +76,8 @@ example (rt : Runtime) (S0 S : Nat) (hS : S0 + 512 ≤ S) : ∃ k k',
   obtain ⟨k', hk'⟩ := placedS (f := Place.Runtime1.fGetenv0) (ColdLib.in_Runtime1 (by simp [Place.Runtime1.fns])) (by decide +kernel)
   obtain ⟨_, hg⟩ := getenvS
   have ha := dbgProfAbsentGetenv_of hg dfKeptS rt S0
-  obtain ⟨⟨-, -, hmc, -⟩, -⟩ := stand_contracts (Nat.le_refl S0) 0
+  obtain ⟨-, ⟨_, hc⟩, -⟩ := stand_placed
+  have hmc : MemcpySpec rt S0 := memcpy_contract dfKeptS (NativeRustcX64.Mem.Memcpy.memcpy_spec hc)
   exact ⟨k, k', hk, hk', ha, hmc, Deployment.C12.Target.dbgProfLookup_holds rt S0 S k k' hk hk' ha hmc hS⟩
 
 /-- **C12.17 (entropy) on the joint host**: the six functions are placed and the witness's C library meets `HrkCallsOn` in each execution, for the

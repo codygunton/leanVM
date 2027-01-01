@@ -38,7 +38,7 @@ variable [Host] {k S : Nat} {rt : Runtime} {σ : RtState} {st : MachineState}
 
 /-- **The first allocation of the table of powers** (`malloc`, 186), of `n` bytes, RDI. -/
 theorem powers_alloc (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 186)) (hrt : RtPre rt (S + 8) σ st.data)
-    (hdf : st.data.df = false) (hn : 0 < (reg st.data .rdi).toNat) (hspec : MallocSpec rt S) :
+    (hdf : st.data.df = false) (h16 : (rspOf st.data).toNat % 16 = 0) (hn : 0 < (reg st.data .rdi).toNat) (hspec : MallocSpec rt S) :
     step1 Host.exe st (fun callee =>
       Edge k 186 "malloc" st.data callee ∧ RtPre rt S σ callee.data ∧ reg callee.data .rdi = reg st.data .rdi ∧
       Eventually (step1 Host.exe) (fun st' =>
@@ -48,13 +48,13 @@ theorem powers_alloc (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.a
   refine step1_mono (got_edge (l := "malloc") hp (by decide) (by decide +kernel) malloc_ok hrt hpc) fun c e => ?_
   have hc : reg c.data .rdi = reg st.data .rdi := e.args .rdi (by simp)
   refine ⟨e, e.rtPre hrt, hc, ?_⟩
-  refine (e.ret_of (hspec σ) ⟨e.rtPre hrt, by rw [hc]; exact hn, e.df.trans hdf⟩).mono fun s ⟨h1, h2, ⟨σ', h3⟩, h4⟩ =>
+  refine (e.ret_of (hspec σ) ⟨e.rtPre hrt, by rw [hc]; exact hn, .of_push h16 e.rsp (e.df.trans hdf)⟩).mono fun s ⟨h1, h2, ⟨σ', h3⟩, h4⟩ =>
     ⟨h1, h2, h4, σ', ?_⟩
   rwa [hc] at h3
 
 /-- **The copy after the build** (`memcpy`, 2631), of at least one byte. -/
 theorem build_copy (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 2631))
-    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (hn : 0 < (reg st.data .rdx).toNat)
+    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (h16 : (rspOf st.data).toNat % 16 = 0) (hn : 0 < (reg st.data .rdx).toNat)
     (hmd : Mapped st.data.dmem (reg st.data .rdi) (reg st.data .rdx).toNat)
     (hms : Mapped st.data.dmem (reg st.data .rsi) (reg st.data .rdx).toNat)
     (hwd : NoWrap (reg st.data .rdi) (reg st.data .rdx).toNat) (hws : NoWrap (reg st.data .rsi) (reg st.data .rdx).toNat)
@@ -88,7 +88,8 @@ theorem build_copy (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
     exact ⟨StackOk.mono (e.stack hs) (Nat.zero_le _), fun i hi => e.kept _ (hmd i hi), fun i hi => e.kept _ (hms i hi),
       hwd, hws, hap, slot_apart hs hn hwd od⟩
   refine ⟨e, e.stack hs, hpre, ed, es, by rw [en], ?_⟩
-  refine (e.ret_of hspec ⟨hpre, e.stack hs, e.df.trans hdf⟩).mono fun s ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, h4, ?_, ?_, h3⟩
+  refine (e.ret_of hspec ⟨hpre, e.stack hs, .of_rt (.of_push h16 e.rsp (e.df.trans hdf)) (e.rtPre hrt)
+    fun q hq => (hoff q (.inl (by rwa [ed, en] at hq))).2⟩).mono fun s ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, h4, ?_, ?_, h3⟩
   · obtain ⟨⟨d, h, -⟩, -⟩ := h3
     exact h.1.trans ed
   · obtain ⟨⟨d, ⟨-, h, -⟩, hsc⟩, -⟩ := h3
@@ -103,7 +104,7 @@ theorem build_copy (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.add
 
 /-- **A page's release** (`free`, 2642): the call of the pages' loop, with `free`'s address in R12. -/
 theorem page_free {n : Nat} (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc = Host.addrOf (k + 2642))
-    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (h12 : reg st.data .r12 = addrOf "free")
+    (hrt : RtPre rt (S + 8) σ st.data) (hdf : st.data.df = false) (h16 : (rspOf st.data).toNat % 16 = 0) (h12 : reg st.data .r12 = addrOf "free")
     (hl : (reg st.data .rdi, n) ∈ σ.live) (hm : Mapped st.data.dmem (reg st.data .rdi) n)
     (hw : NoWrap (reg st.data .rdi) n)
     (hoff : ∀ q, InRange (reg st.data .rdi) n q → ¬ scratchRet st.data (S + 8) q) (hspec : FreeSpec rt S) :
@@ -119,7 +120,7 @@ theorem page_free {n : Nat} (hp : NativeRustcX64.Placed peCode k) (hpc : st.pc =
     rw [ed]
     exact ⟨hl, fun i hi => e.kept _ (hm i hi), hw, fun i hi hx =>
       hoff _ (inRange_add hlt hi) (e.scratch_in hrt.1 hx)⟩
-  exact ⟨e, ed, hpre, (e.ret_of (hspec σ n) ⟨hpre, e.df.trans hdf⟩).mono fun s ⟨h1, h2, h3, h4⟩ =>
+  exact ⟨e, ed, hpre, (e.ret_of (hspec σ n) ⟨hpre, .of_push h16 e.rsp (e.df.trans hdf)⟩).mono fun s ⟨h1, h2, h3, h4⟩ =>
     ⟨h1, h2, h4, h3⟩⟩
 
 end
