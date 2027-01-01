@@ -92,7 +92,7 @@ def Zb (m0 m : MachineData) : Prop := WordAt m.dmem (frm 608 m0 + BitVec.ofNat 6
 
 /-- What the function's run reaches. -/
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ AttrPost rt S σ0 m0 st.data) ∨ TopoStop st
+  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ AttrPost rt S σ0 m0 st.data) ∨ TopoOut st
 
 end
 
@@ -238,9 +238,9 @@ theorem from89 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
     have hsi : reg st'.data .rsi = frm 608 m0 + BitVec.ofNat 64 392 :=
       (hm.regs .rsi (.ptr 0 392) rfl).trans (ptr_frm 392)
     have hbuf := (hf.frm_out hM1.body hrsp hS (o := 392) (n := 144) (by decide) (by decide)).1
-    refine Eventually.bind (Spec.apply (hst σ) hpc'.1 ⟨(hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1,
+    refine CallSpec.go (hst σ) hpc'.1 ⟨(hM1.callOk hf hS (by decide) (tk := []) (L' := []) (.refl _)).1,
       by rw [hdi]; exact frm_cstr hf hM1 hS (by decide) (by omega) hz1, by rw [hsi]; exact hbuf.1,
-      by rw [hsi]; exact hbuf.2⟩) fun st2 ⟨h1, h2, h3⟩ ↦ ?_
+      by rw [hsi]; exact hbuf.2⟩ (fun _ ↦ .inr) fun st2 ⟨h1, h2, h3⟩ ↦ ?_
     obtain ⟨σ1, ef⟩ := of_once h3
     rw [hsi] at ef
     obtain ⟨g1, g2⟩ := frm_g0 (L := []) (b := 576) (o := 392) (n := 144) hf (by decide) (by decide)
@@ -282,7 +282,7 @@ theorem from84 (hp : NativeRustcX64.Placed code k) (herr : ErrnoLocationSpec rt 
   have hdi : reg st'.data .rdi = frm 608 m0 + BitVec.ofNat 64 392 :=
     (hm.regs .rdi (.ptr 0 392) rfl).trans (ptr_frm 392)
   have hdx : reg st'.data .rdx = frm 608 m0 + BitVec.ofNat 64 8 := (hm.regs .rdx (.ptr 0 8) rfl).trans (ptr_frm 8)
-  refine Eventually.bind (TopoOrStop.call (hts σ) hpc'.1 ⟨hM1.io h.1 (fun _ hp ↦ wsF_named (outs h) hp) hf hS (by decide),
+  refine Eventually.bind (TopoOrOut.call (hts σ) hpc'.1 ⟨hM1.io h.1 (fun _ hp ↦ wsF_named (outs h) hp) hf hS (by decide),
     by rw [hdi]; exact frm_outN h.1 hf hM1 hS (by decide) (by decide),
     by rw [hdx]; exact frm_cstr hf hM1 hS (by decide) (by omega) hz1⟩) fun st2 hc ↦ ?_
   rcases hc with ⟨h1, h2, σ1, ef, hr⟩ | hc
@@ -420,7 +420,7 @@ theorem metadata_spec (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt 
       have := of_decide_eq_true (above64.symm.trans hcd.1)
       rw [lit_nat (by decide)] at this
       exact this
-    refine (TopoOrStop.call (hcs σ0) hpc' ⟨⟨ioTail h.1 (fun _ hp ↦ wsF_named (outs h) hp) hf hB g1 g3
+    refine (TopoOrOut.call (hcs σ0) hpc' ⟨⟨ioTail h.1 (fun _ hp ↦ wsF_named (outs h) hp) hf hB g1 g3
       (by omega), ?_, ?_⟩, by rw [hdx]; exact hbig⟩).mono fun st2 hc ↦ hc.imp (fun ⟨k1, k2, σ1, ef, hr⟩ ↦
         ⟨k1.trans g2, k2.trans (by rw [g1]), σ1, ?_, by rwa [hdi] at hr⟩) id
     · rw [hdi]

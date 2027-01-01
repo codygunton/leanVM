@@ -81,11 +81,11 @@ theorem fillsOn_noStop {Call : Nat → MachineState → Prop} {Done : Nat → Ma
 variable [Host] {st : MachineState} {b : ProverX64V3Clmul.Shim.Ctx} {tb cell : BitVec 64} {off cd S k ks ke : Nat}
 
 /-- A `WayStop` is one of the ends of `StopFrom`. -/
-theorem WayStopOf.stopFrom (h : WayStop b tb off st) : StopFrom b tb off st := h.elim (fun h ↦ .inl (joinStop_ok.1 st h)) ProverX64V3Clmul.DispKit.SetupStopOf.ends
+theorem WayStopOf.stopFrom (h : WayStop b tb off st) : StopFrom b tb off st := h.elim (fun h ↦ .inl (.stop (joinStop_ok.1 st h))) ProverX64V3Clmul.DispKit.SetupStopOf.ends
 
 /-- A `RunOnceStop` is one of the ends of `StopFrom`. -/
 theorem RunOnceStopOf.stopFrom {σ0 : RtState} {m0 : MachineData} (h : RunOnceStop b tb off S σ0 m0 st) : StopFrom b tb off st :=
-  h.elim (fun h ↦ .inl (atStop_of_atAllocFailure h.1)) fun h ↦ h.elim ProverX64V3Clmul.DispKit.SetupStopOf.ends fun h ↦ .inl (joinStop_ok.1 st h.1)
+  h.elim (fun h ↦ .inl (.stop (atStop_of_atAllocFailure h.1))) fun h ↦ h.elim ProverX64V3Clmul.DispKit.SetupStopOf.ends fun h ↦ .inl (.stop (joinStop_ok.1 st h.1))
 
 /-- A stop at a failed allocation is a stop entry. -/
 theorem allocationStop_atStop (h : AllocationStop st) : AtStop st := atStop_of_atAllocFailure h.1
@@ -93,7 +93,7 @@ theorem allocationStop_atStop (h : AllocationStop st) : AtStop st := atStop_of_a
 /-- A stop of the build is one of the ends of `StopFrom`. -/
 theorem buildStop_stopFrom {rt : Runtime} {m : MachineData} (h : BuildStopOf (PoolStops b tb off) rt k tb off m st) : StopFrom b tb off st := by
   rcases h with h | ⟨-, -, _, -, _, _, h⟩
-  · exact .inl (allocationStop_atStop h)
+  · exact .inl (.stop (allocationStop_atStop h))
   · exact .inr h.1
 
 /-- A stop inside `layout_of` is a stop entry. -/
@@ -104,7 +104,7 @@ theorem layoutStopIn_atStop {rt : Runtime} {d : MachineData} (h : LayoutStopIn r
 /-- A `ColdEndStopOf` is one of the ends of `StopFrom`. -/
 theorem coldEndStop_stopFrom {rt : Runtime} {Si : Nat} {s : MachineState} (h : ColdEndStopOf (PoolStops b tb off) rt Si tb off s st) : StopFrom b tb off st := by
   rcases h with h | ⟨_, _, h⟩
-  · exact .inl h.atStop
+  · exact .inl (.stop h.atStop)
   · exact .inr h.1
 
 /-- **`prove_execution` with no early end.** -/
@@ -117,14 +117,14 @@ theorem executionOn_whole {Block : Type} {Bs : HeapBlock → Prop} {cold : Optio
   · exact .inl ⟨s, hs, .inl h⟩
   rcases h with h | h | ⟨m1, σ1, a, rfl, -, hE, -, -, M, t, -, -, -, hb⟩
   · exact .inl ⟨_, hs, .inr ⟨rfl, s', hs', h⟩⟩
-  · exact absurd (.inl (layoutStopIn_atStop h)) (hn s' (last_mem hs'))
+  · exact absurd (.inl (.stop (layoutStopIn_atStop h))) (hn s' (last_mem hs'))
   obtain ⟨w, hw, h⟩ := hb.cuts
   obtain ⟨⟨w1, -⟩, j, hj, h⟩ := h.resolve_left fun h ↦ hn w (last_mem hw) (buildStop_stopFrom h)
   obtain ⟨⟨j1, -⟩, e, he, h⟩ := h.resolve_left fun h ↦ hn j (last_mem hj) (buildStop_stopFrom h)
   obtain ⟨⟨e1, e2⟩, f, hf, h⟩ := h.resolve_left fun h ↦ hn e (last_mem he) (buildStop_stopFrom h)
-  replace h := h.resolve_left fun h ↦ hn f (last_mem hf) (.inl (allocationStop_atStop h))
+  replace h := h.resolve_left fun h ↦ hn f (last_mem hf) (.inl (.stop (allocationStop_atStop h)))
   rcases hb.fills with hF | ⟨hu, n, h2, hT, hF⟩
-  · exact .inr ⟨d, m1, w, j, e, f, σ1, M, a, hf, h69, hE, w1, j1, e1, e2, h, .inl (fillsOn_noStop (fun q hq h ↦ hn q hq (.inl (FailStop.atStop h))) hF)⟩
+  · exact .inr ⟨d, m1, w, j, e, f, σ1, M, a, hf, h69, hE, w1, j1, e1, e2, h, .inl (fillsOn_noStop (fun q hq h ↦ hn q hq (.inl (.stop (FailStop.atStop h)))) hF)⟩
   · exact .inr ⟨d, m1, w, j, e, f, σ1, M, a, hf, h69, hE, w1, j1, e1, e2, h, .inr ⟨hu, n, h2, hT, fillsOn_noStop (fun q hq h ↦ hn q hq (coldEndStop_stopFrom h)) hF⟩⟩
 
 /-- **From a state in the call of `execute_once` at `m`, with no early end**: its return `r`, then `prove_execution`'s entry `q` with the published run, then `ExecutionWhole`. -/
@@ -189,7 +189,7 @@ theorem ProveInOrder.whole_on [CallShape] {Block : Type} {Sp : MachineState → 
               (FrontErr (warmHold σ1 tb T pool wp sc mx.data.dmem) C b.rt (execStack b) cd σ1 x program (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩ ebl kbl x.rho mx.data) L
               (D ++ [r] ++ [q] ++ [⟨m, Kraken.label! executeOnceLabel⟩] ++ [⟨c.m0, Host.addrOf c.k⟩] ++ [u] ++ J ++ [r'] ++ [mx])) := by
   obtain ⟨r, hr, h⟩ := h
-  obtain ⟨h1, q, hq, h⟩ := h.resolve_left fun h ↦ hn r (last_mem hr) (.inl (hSp r h))
+  obtain ⟨h1, q, hq, h⟩ := h.resolve_left fun h ↦ hn r (last_mem hr) (.inl (.stop (hSp r h)))
   refine ⟨r, q, hq, h1, h.imp_right ?_⟩
   rintro ⟨m0, σ0, program, bl0, m1, y, es, rfl, hA, -, -, -, -, -, h⟩
   obtain ⟨m, c, u, J, hc, hu, h⟩ := h.whole_on hn

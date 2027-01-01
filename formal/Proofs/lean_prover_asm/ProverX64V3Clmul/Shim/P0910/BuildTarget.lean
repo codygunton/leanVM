@@ -52,12 +52,7 @@ conclusion too. `PoolPlaces` says more (`words : WordsOff`), at 118, 2656 and 26
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say.
-
-**Limit:** `LibDf`'s field `topology` is `TOPOLOGY`'s setup contract with the stop entries as its only ends other than the return. It is
-false where a request to the system gets no answer (it never returns, or gives `EINTR` for ever), where `/proc/self/mountinfo` has no end, or
-where a cgroup v1 `cpu` hierarchy is mounted at `/` (std then takes the parent of `/` for ever), until that contract gets named ends for these
-(`TRUST-2.md`, point 4). -/
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
 def p09 [Host] : Prop :=
   ∀ {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statement.Input} {R : BitVec 64 → Prop} {tb cell : BitVec 64} {off Sw S Sc cd k ks ke : Nat}
     {M : BitVec 64 → Prop} {t : Option ProverX64V3Clmul.Hints.GPowHdr} {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)}
@@ -101,12 +96,7 @@ and the comparison given there.
 
 **Limit:** a stop excludes, at the places from the last cut up to it, the next cut with its claim, not the cut's address: a run that is at
 1856, 2009 or 2656 without the claim there and fails an allocation later meets this theorem's stop arm. Excluding the address needs the
-library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say.
-
-**Limit:** `LibDf`'s field `topology` is `TOPOLOGY`'s setup contract with the stop entries as its only ends other than the return. It is
-false where a request to the system gets no answer (it never returns, or gives `EINTR` for ever), where `/proc/self/mountinfo` has no end, or
-where a cgroup v1 `cpu` hierarchy is mounted at `/` (std then takes the parent of `/` for ever), until that contract gets named ends for these
-(`TRUST-2.md`, point 4). -/
+library's stopping contracts (`SpecOrStop`) to keep the caller's frame up to the stop, which they do not say. -/
 def p10 [Host] : Prop := Deployment.P09.Target.p09
 
 theorem p10_eq [Host] : Deployment.P10.Target.p10 = ProverAsm.Wave0.Build.P10 := rfl

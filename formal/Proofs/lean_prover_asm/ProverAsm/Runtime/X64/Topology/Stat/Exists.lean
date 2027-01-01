@@ -97,7 +97,7 @@ def Res [Kraken.Labels] (d : DataMem) (o : BitVec 64) : Prop :=
 def Goal [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (st : MachineState) : Prop :=
   (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ',
     Eff rt S σ0 σ' (fun p ↦ InRange (reg m0 .rdi) 16 p ∨ IoG p) [] [] m0 st.data ∧
-      Res st.data.dmem (reg m0 .rdi)) ∨ TopoStop st
+      Res st.data.dmem (reg m0 .rdi)) ∨ TopoOut st
 
 end
 
@@ -352,7 +352,7 @@ theorem fs_exists_spec (hp : NativeRustcX64.Placed code k) (hmd : MetadataSpec r
   have hdi : reg st'.data .rdi = frm 224 m0 + BitVec.ofNat 64 16 := (hm.regs .rdi (.ptr 0 16) rfl).trans (ptr_frm 16)
   have hsi : reg st'.data .rsi = reg m0 .rsi := hm.regs .rsi (.reg .rsi) rfl
   have hdx : reg st'.data .rdx = reg m0 .rdx := hm.regs .rdx (.reg .rdx) rfl
-  refine Eventually.bind (TopoOrStop.call (hmd σ0) hpc'.1 ⟨hM1.io h1 (fun _ hp ↦ wsF_named (outs he) hp) hf hS (by decide),
+  refine Eventually.bind (TopoOrOut.call (hmd σ0) hpc'.1 ⟨hM1.io h1 (fun _ hp ↦ wsF_named (outs he) hp) hf hS (by decide),
     by rw [hdi]; exact frm_outN h1 hf hM1 hS (by decide) (by decide), by
       rw [hsi, hdx]
       exact hB.callerBytes hf.pre hrsp hS h3 fun _ _ ↦ not_inBlks_nil⟩) fun st2 hc ↦ ?_

@@ -71,12 +71,12 @@ theorem topoStop_off [Host] {st : MachineState} (hi : ProverAsm.Runtime.X64.Stop
 
 variable [Host] {rt : Runtime} {tb e : BitVec 64} {σ : RtState} {m : MachineData}
 
-/-- **`TOPOLOGY`'s setup in a first call returns with fewer than `2 ^ 32` threads, or it is at one of six stops.** Premises: the placed code (`SetupCode`), the C library and the kernel (`SetupLibc`), `2400` bytes of stack
+/-- **`TOPOLOGY`'s setup in a first call returns with fewer than `2 ^ 32` threads, or it is at a named end (`TopologyInitEnd`), its stops those of `TopoStop`.** Premises: the placed code (`SetupCode`), the C library and the kernel (`SetupLibc`), `2400` bytes of stack
 besides the library's `Sc`, `TOPOLOGY` not at address `0`, few processors (`hfew`), and the entry. -/
-theorem coldTopology_ends {R : Retries rt} {M : MountInfo rt} {S Sc : Nat} (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 2400 + Sc ≤ S) (ht0 : addrOf topologyLabel ≠ 0)
+theorem coldTopology_ends {S Sc : Nat} (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 2400 + Sc ≤ S) (ht0 : addrOf topologyLabel ≠ 0)
     (hfew : FewTopology ⟨m, Kraken.label! topologyInitLabel⟩) (hm : ColdTopology rt S tb σ m) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopoStop st) ⟨m, Kraken.label! topologyInitLabel⟩ := by
+      (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopologyInitEnd TopoStop st) ⟨m, Kraken.label! topologyInitLabel⟩ := by
   refine eventually_tied ((topology_init_ends hC hL hS ht0 σ m ⟨hm.rt, hm.main, hm.mapped, hm.noWrap, hm.off, hm.got, .inl hm.fresh, hm.statics, hm.kept, hm.std, hm.vtable, hm.random, hm.image, hm.errno, hm.errnoOff,
     hm.df, hm.align⟩).mono fun st h ↦ ?_)
   rcases h with ⟨h1, h2, σ', T, a, b, c, d, e, f, g, u, v, w⟩ | h
@@ -88,7 +88,7 @@ theorem coldTopology_ends {R : Retries rt} {M : MountInfo rt} {S Sc : Nat} (hC :
       · unfold workerBytes
         omega
     · exact .inr (.inr hr)
-  · exact .inr (.inl h.2)
+  · exact .inr (.inl h)
 
 /-- **A named end of `TOPOLOGY`'s setup is at none of the other 37 stop entries**, `capacity_overflow` among them. -/
 theorem topoEnd_off {st : MachineState} (hi : ProverAsm.Runtime.X64.StopsInjAll) (h : TopoEnd st) : ∀ l ∈ stopEntries, l ∉ topoEnds → st.pc ≠ Kraken.label! l := by
@@ -96,16 +96,16 @@ theorem topoEnd_off {st : MachineState} (hi : ProverAsm.Runtime.X64.StopsInjAll)
   obtain ⟨s, hs, e'⟩ := h.entry
   exact hn (hi s (topoEnds_sub s hs) l hl (e.symm.trans e') ▸ hs)
 
-/-- **`TOPOLOGY`'s setup in a first call returns with fewer than `2 ^ 32` threads, or it is at a named end** (`TopoEnd`): the call that it has just made, with the return address in the placed code. Beside the premises of
+/-- **`TOPOLOGY`'s setup in a first call returns with fewer than `2 ^ 32` threads, or it is at a named end** (`TopologyInitEnd TopoEnd`). A stop is the call that it has just made, with the return address in the placed code. Beside the premises of
 `coldTopology_ends`: the memory (`hmem`) and the ranges of the kernel's list of CPUs (`hcpu`) are not too large. So each call of `raw_vec::handle_error` is for a failed allocation, and no size is too large. -/
-theorem coldTopology_ends_named {R : Retries rt} {M : MountInfo rt} {S Sc : Nat} (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 2400 + Sc ≤ S) (ht0 : addrOf topologyLabel ≠ 0)
+theorem coldTopology_ends_named {S Sc : Nat} (hC : SetupCode) (hL : SetupLibc rt Sc tb e) (hS : 2400 + Sc ≤ S) (ht0 : addrOf topologyLabel ≠ 0)
     (hfew : FewTopology ⟨m, Kraken.label! topologyInitLabel⟩) (hmem : SmallMemory ⟨m, Kraken.label! topologyInitLabel⟩) (hcpu : SmallCpuRanges ⟨m, Kraken.label! topologyInitLabel⟩)
     (hm : ColdTopology rt S tb σ m) :
     Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
-      (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopoEnd st) ⟨m, Kraken.label! topologyInitLabel⟩ :=
+      (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopologyInitEnd TopoEnd st) ⟨m, Kraken.label! topologyInitLabel⟩ :=
   eventually_tied ((coldTopology_ends hC hL hS ht0 hfew hm).mono fun st h ↦ by
     by_cases hr : Runs Host.exe ⟨m, Kraken.label! topologyInitLabel⟩ st
-    · exact h.imp_right fun h ↦ .inl (h.real (hmem st hr) (hcpu st hr))
+    · exact h.imp_right fun h ↦ .inl (h.imp (·.real (hmem st hr) (hcpu st hr)))
     · exact .inr (.inr hr))
 
 /-- **`POOL`'s setup in a first call returns with the pool ready, or it is at a named end.** Beside the premises of `poolSetup_ends`, on the runs of this call: the entry (`PoolInitPre`, `ColdPool`), and `hcur`, that the runtime's

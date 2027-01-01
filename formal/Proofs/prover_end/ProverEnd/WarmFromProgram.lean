@@ -22,7 +22,7 @@ can stop is listed too.
 **What is asked.** What `each_execution_from_program_on` asks of the caller (`ProgramCall`) and of the linked binary, and no theorem gives it for a Rust caller. Beside it: `POOL` is set up, the rate is 1 to 4, the hints fit (`eventsFit`) and the executor halts. That the caller has set the pool up is a premise here.
 The library's contracts stay whole, with those of the two setups. **Not said**: that the run calls neither setup, and all that `program_warm_trace` and `each_execution_from_program_on` do not say.
 
-**Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, asks for a return or a stop entry: it excludes a request that does not return, so coverage of a real process is not established.
+**Random bytes.** `start` does not run, so its request for random bytes is not in this call. By reading, the setup of `TOPOLOGY` (`perf_cores`) makes one itself, if it runs and the thread's `KEYS` are not drawn. Its contract (`TopologyInitSpec`), a premise, has a named end for a request that does not return (`TopologyInitEnd`).
 
 **Two premises that a real process does not meet today.** `DfKept` is false in a process that holds glibc 2.44, and `ListPlaced` is false for the release build: the theorems say nothing of them.
 -/

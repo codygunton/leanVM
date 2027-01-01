@@ -1111,8 +1111,47 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     (each `StartCalls` call and `free`), `count_keep` and the single steps, as `drain_safe_rd`; `Start.once_mem`,
     `Start.once_buf` from it (promised to `ThreadPool13`/`ThreadPool14`, who hold them as a premise, `hwk` of
     `site0_rely`).
-- The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`, records
-  `w/lane-a4`): `StartBox`, `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and
-  the seventh worker, and `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight
-  threads: the seventh to start is worker 3) and `keccak` (the first); `plain` has one thread. The thread model's
-  premises are `not checked`. Re-run it on the shared records once they are re-recorded with the fresh image.
+- **Worker `ThreadStart13`** (each changed module built alone, all `Start/*` together after each part):
+  - **The `errno` word** (5d7c4d34de, Main's decision): `StartWr` and `StartNoRead` also cover
+    `(L.tls i).1 + L.errnoOff` (4 bytes), so `StartRd` does too. The row's keys are unchanged (`StartWr` is inside
+    `StartHyp.wr` and `forall#2`).
+  - **The places of the remaining walks** (27c34c3c40; the head's single accesses in the commit after e844fe2621):
+    - `Start/WalkPc.lean`'s `NotCut` takes a predicate `C` (`walk_okPc hp hC`, `hC : ∀ j, j ∉ cuts → C j`), so a walk
+      that starts at a cut carries places too (`C := fun _ ↦ True`; `walk_thenPc` uses `C := (· ∉ cuts)`).
+    - `Start/Frame.lean`: `walkOk` (any environment, any place predicate `Ok` from `C`'s directives), `fwalkOk`,
+      `codePc_of`; `fwalk` is `fwalkOk` with `CodePc`.
+    - The loop head: `Walks.lean`'s `hOff` (the loop's directives off `HeadPath`: 51 to 239, 283 to 285; the code has
+      286, `loop_len`) is in `hCuts` and `cCuts`, and in the single accesses' cuts (`tls12`, `tls13`, `tls24`,
+      `once31`, `got48`, `got49` cut at `(j + 1) :: hOff`; `inc27`, `dec39` unchanged, `Count.lean` uses them). No walk's
+      leaves changed. `HeadPc`, `headPath_of`, `headPc_cons` in `Walks.lean`; `Segs.lean`'s `HAcc` carries `HeadPc`
+      (`hwalkOn`, `hwalk`); `HeadAccess.lean`'s accesses carry it (`Access.lean`'s `acc_oneOk`, `w_oneOk`,
+      `eventually_keepOk`).
+    - `ShSegs`' `shHead_run`, `OnceSegs`' `OAcc` (`owalk`) and `CAcc` (`cWalk_run`) carry `CodePc`.
+    - Still without places: `Count.lean`'s `lock` steps (27, 39, ts 9, 60: their `pc` is the step's start, add it
+      where `rmw_mem` is used), `thread_start`'s and the hooks' single accesses (`Access.lean`'s `w_one`/`acc_one`/
+      `reg_read` users: switch to `acc_oneOk` with the function's `CodePc`; the cut at `i + 1` does not hold `i`).
+  - **Run-level pieces** (`Start/Run.lean`, 610cff8419, e844fe2621): `eventually_stepP_ok` (a walk whose steps carry
+    `Ok₀` as `StepP` steps; a library place has no directive, so no step stands there), `frame_upto` (a frame walk in
+    the thread's stack from an `SPos` reading within `StartRd`, by `spos_upto`), `kept_span` (bytes `R` keeps and the
+    thread's steps keep stay on the view over a span), `spos_keep` (`spos_upto` whose steps keep `F₂ ⊇ F`: at the end
+    the bytes of `K ∩ F₂` are as at the start), `frame_keep` (a frame walk carries `StartKept` outside its frame).
+  - The row `C12_09Start` on the shared records (after `realrun` was rebuilt here): `run.py complete` ok, 77 keys
+    (`LibModel` found); `check`: no `FAILS`; `+ ready` (with `rbx`, `rbp`, `df`, `w16`, `w56`) holds on `keccak`
+    (worker 1) and `recursion` (workers 1 and 6); the row is `partly 1/3` (`plain` has one thread, `keccak`'s seventh
+    worker not reached).
+  - **Left, in order** (the composition `start_safe`, then `once_mem`/`once_buf`):
+    1. the single accesses of `thread_start` and the hooks with places (as above), and `StepP` forms of
+       `word_stepAt`/`ro_stepAt`/`view_stepAt` (the places from the access walks);
+    2. per function, a run-level lemma from its entry `SPos` to its return/next call, chaining `frame_keep` (frame
+       segments), the access steps (`spos_keep` with `F₂` the kept bytes they do not write), `got_lib`/`plt_tls` with
+       `call_upto` for `StartCalls`/`free`, `rmw_mem` + `count_keep` for the count; the call sites' `SiteOk` from
+       `StartStack`/`StartStackIn` and the frame's alignment;
+    3. the loop head to `StartEnd.ready` (`OnceLock::initialize` 247 → `Once::call` → its closure), carrying the TLS
+       words (`blockOf`), the record's words, `c + 2` and `DTORS ≠ 0`;
+    4. `start_safe` (C1: its contracts from `StartSafe`'s `LibModel` at `L.errnoOff`; `StartLibs`' other fields,
+       `DtorsLive`, `StartNoRead`, `hlib` as its premises), `#print axioms`; `once_mem`, `once_buf` from the moves of 3.
+- The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
+  `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
+  `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to
+  start is worker 6 on the shared records) and `keccak` (the first); `plain` has one thread. The thread model's
+  premises are `not checked`.

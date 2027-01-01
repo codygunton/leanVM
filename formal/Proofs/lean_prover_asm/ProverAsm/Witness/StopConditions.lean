@@ -141,7 +141,7 @@ theorem pool_start : ∃ (σ : RtState) (off : Nat) (m : MachineData), ProverAsm
 /-- **The code and the library of both setups are on the host**, for each place `kl` of the closure that makes the threads. -/
 theorem partsS {kl : Nat} (hl : LoopPlaced kl) (off : Nat) : SetupParts (wrt 4096) tbP off kl StartRefused :=
   let ⟨Sp, S0, k0, k1, St, lib, h⟩ := StopLib.poolLibrary_kl (B := 4096) hl (by decide) (by decide)
-  ⟨StopLib.setupCodeS, topology_ne, ⟨_, _, 832, bumpW, setupLibcS 4096 832, by decide⟩, ⟨Sp, S0, k0, k1, St, lib, refAttrs, noKeys, h off⟩⟩
+  ⟨StopLib.setupCodeS, topology_ne, ⟨832, bumpW, setupLibcS 4096 832, by decide⟩, ⟨Sp, S0, k0, k1, St, lib, refAttrs, noKeys, h off⟩⟩
 
 /-- **`SetupConditions` holds for the runs from the entry of `TOPOLOGY`'s setup at a first call, which stop at their first allocation.** No premise is left. It is no example of a setup that completes, nor of a call of Prove. -/
 theorem topology_conditions_stops_early : ∃ (kl : Nat) (σ : RtState) (m : MachineData), ColdTopology (wrt 4096) 0x4000 tbP σ m ∧

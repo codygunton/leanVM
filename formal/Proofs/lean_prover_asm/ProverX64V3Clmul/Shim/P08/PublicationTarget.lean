@@ -36,7 +36,7 @@ named hypothesis.
 - `DfKept`, that no step of the process sets the direction flag, is gone. It is false for a C library that copies backwards. Of the library only `bcmp` is asked to return with the flag clear (in `LibraryPassesNoExit`).
 - The state at the call is `ProgramCall`, which does not ask that all constants are apart. Prove's own call has it (`Frozen.P08.prove_call`).
 - The two contracts of `layout_of` are no premises, nor are those of our other functions but the ones above.
-- The stops have names: a stop inside a setup is at a `TopoEnd` or a `PoolSetupEnd`, and a stop in `layout_of` is a failed allocation. The old text allows any stop entry at both, but for `POOL`'s setup, whose ends are those of its contract (`PoolInitEnd`).
+- The stops have names: a stop inside a setup is at a `TopoEnd` or a `PoolSetupEnd`, and a stop in `layout_of` is a failed allocation. The old text allows any stop entry at both, but for `POOL`'s setup, whose ends are those of its contract (`PoolInitEnd`). In both texts `TOPOLOGY`'s setup has ends that are no stops too (`TopologyInitEnd`): a request to the system that gets no answer, or for ever one that asks for the same request again; a search of the mounts that reads for ever; or a cgroup mount whose path has no name.
 
 So neither text gives the other.
 

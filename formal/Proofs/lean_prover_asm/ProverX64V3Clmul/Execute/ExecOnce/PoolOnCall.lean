@@ -155,7 +155,7 @@ theorem p05_call
       · exact .done _ fun k hk ↦ .inr (.inr (.inl (hk ▸ h.ret)))
       · exact .done _ fun k hk ↦ .inr (.inr (.inr (.inl (hk ▸ h))))
       -- from `cpu::prove`'s call to `prove_execution`'s entry, or a stop in `execute_once`
-      refine (published_entry_of_call (Block := Block) StopOrPool.of_stop StopOrPool.of_stop StopOrPool.of_pool (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩)) hl hm hcd B hge h1 h2 h3 I hv hx
+      refine (published_entry_of_call (Block := Block) StopOrPool.of_stop StopOrPool.of_topology StopOrPool.of_pool (ProverX64V3Clmul.DispKit.SetupsEnd.wide (s0 := ⟨b.m0, Host.addrOf b.k⟩)) hl hm hcd B hge h1 h2 h3 I hv hx
         ⟨hpc, σ, program, bl, C.1, publish_start C.1.pre C.1.shared C.2.1 hρ L.path, C.2.2.1, htab⟩ hs).bind fun st h ↦ ?_
       rcases h with h | ⟨σ, _, _, m, _, _, -, -, -, h, -⟩
       swap

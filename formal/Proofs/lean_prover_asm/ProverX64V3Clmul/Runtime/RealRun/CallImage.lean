@@ -7,6 +7,7 @@ public import ProverAsm.Contract.Prove.CallImage
 public import ProverAsm.Contract.Prove.ImageListsAll
 public import ProverX64V3Clmul.Shim.Contracts
 public import ProverX64V3Clmul.Execute.FormatContract
+public import ProverAsm.Bus.X64.LayoutTables.Linked
 
 /-!
 # The first call of `leanvm_prover_prove` at a stop
@@ -58,6 +59,13 @@ def execObjs : ObjImage :=
     slots := [(w, 0, "_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCsgFX3jaOk65H_5alloc6string6StringEBF_"),
       (w, 24, "_RNvXsZ_NtCsgFX3jaOk65H_5alloc6stringNtB5_6StringNtNtCskADBYZwJmSU_4core3fmt5Write9write_str"), (l ++ "27", 40, job "Drow" "1"), (l ++ "28", 40, job "Drow" "1"),
       (l ++ "26", 40, job "Srow" "0"), (l ++ "23", 40, job "Drow" "1"), (l ++ "24", 40, job "Drow" "1"), (l ++ "25", 40, job "Krow" "3")] }
+
+/-- **What `format_inner` reads of the program** (`formatImage`, `LayoutFormat.lean`): a copy, as that module's imports are proofs that the
+program `realrun` does not need; `CallImageOf.lean` checks that the copy is `formatImage` (`formatObjs_eq`). -/
+def formatObjs : ObjImage where
+  tables := (fmtDigitsLabel, fmtDigits) :: ProverAsm.Bus.X64.LayoutTables.fmtTemplates
+  parts := [(strWriteVtLabel, 8, [24, 0, 0, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0])]
+  slots := [(strWriteVtLabel, 0, stringDropLabel), (strWriteVtLabel, 24, writeStrLabel)]
 
 /-- **The image of a call of Prove**: `proveImageAll` and the executor's objects. -/
 def callImg : ObjImage := proveImageAll.add execObjs

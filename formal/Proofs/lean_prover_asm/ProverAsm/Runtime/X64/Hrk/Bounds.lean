@@ -23,10 +23,6 @@ open NativeRustcX64 ProverAsm.Runtime
 
 @[expose] public section
 
-/-- **The result `m` of a call of `l` asks for the same call again**: `-1` with `EINTR`, and for `getrandom` also a count of `0`. -/
-def Asks (e : BitVec 64) (l : Label) (m : MachineData) : Prop :=
-  ((l = "getrandom" ∨ l = "syscall") ∧ (FailedIntr e m ∨ reg m .rax = 0)) ∨ (l = "read" ∧ FailedIntr e m) ∨ (l = "open64" ∧ (reg m .rax).setWidth 32 = -1#32 ∧ Interrupted m.dmem e)
-
 /-- A relation of the library's state and memory before a call and after it. -/
 abbrev AskRel := RtState → DataMem → RtState → DataMem → Prop
 

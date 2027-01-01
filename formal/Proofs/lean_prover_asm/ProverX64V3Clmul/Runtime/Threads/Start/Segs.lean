@@ -29,8 +29,10 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Pool
 
 @[expose] public section
 
-/-- A step of the loop head that reads and writes only its frame, the 128 bytes at `fsp`. -/
-abbrev HAcc [Host] (fsp : BitVec 64) : MachineState → (MachineState → Prop) → Prop := FAccR fsp 128
+/-- A step of the loop head that reads and writes only its frame, the 128 bytes at `fsp`, from a place of its head
+(`HeadPc`). -/
+abbrev HAcc [Host] (fsp : BitVec 64) (s : MachineState) (P : MachineState → Prop) : Prop :=
+  FAccR fsp 128 s P ∧ HeadPc s.pc
 
 /-- The frame walks' environment: the frame alone. -/
 abbrev envH (fsp : BitVec 64) (u : MachineData) (ret : BitVec 64) : Env := envF fsp 128 u ret
@@ -47,6 +49,12 @@ end
 
 public section
 
+theorem headPath_hCuts {j : Nat} (hj : j ∉ hCuts) (hl : j < Closure0Closure1Closure12.code.length) : HeadPath j :=
+  headPath_of (fun _ h ↦ List.mem_append_right _ h) hj hl
+
+theorem headPath_cCuts {j : Nat} (hj : j ∉ cCuts) (hl : j < Closure0Closure1Closure12.code.length) : HeadPath j :=
+  headPath_of (fun _ h ↦ List.mem_append_right _ h) hj hl
+
 section
 variable [Host] {k : Nat} {fsp p : BitVec 64}
 
@@ -55,14 +63,28 @@ theorem envH_match {u : MachineData} (h : rspOf u = fsp) (ret : BitVec 64) : Mat
     show rspOf u = fsp + BitVec.ofInt 64 0
     rw [h, show BitVec.ofInt 64 0 = 0#64 by decide, BitVec.add_zero], trivial⟩ trivial trivial trivial
 
-/-- **A walk on the loop head's frame alone**, from its place `i`. -/
-theorem hwalk (hp : Placed Closure0Closure1Closure12.code k) {cuts : List Nat} {i : Nat} {lv : List Leaf}
+/-- **A walk on the loop head's frame alone**, from its place `i` (not a cut), its cuts holding the directives off
+the start's path (`hOff`), so that each step is at a place of the head (`HeadPc`). -/
+theorem hwalkOn (hp : Placed Closure0Closure1Closure12.code k) {cuts : List Nat} (hc : ∀ j ∈ hOff, j ∈ cuts)
+    {i : Nat} {lv : List Leaf}
     (hw : run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets cuts i hFrame = some lv)
     (hnw : fsp.toNat + 128 ≤ 2 ^ 64) {u : MachineState} (hu : HAt k fsp p i u) {ret : BitVec 64}
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (envH fsp u.data ret) k) lv) {Q : MachineState → Prop}
-    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envH fsp u.data ret) k st → Eventually (HAcc fsp) Q st) lv) :
+    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envH fsp u.data ret) k st → Eventually (HAcc fsp) Q st) lv)
+    (hi : i ∉ cuts := by decide) :
     Eventually (HAcc fsp) Q u :=
-  fwalkAcc hp hw hnw hu.pc hu.mapped (envH_match hu.rsp ret) hret cont
+  fwalkOk (Ok := HeadPc) hp hw hnw hu.pc hu.mapped (envH_match hu.rsp ret) hret cont
+    (fun j hj hl ↦ ⟨k, j, hp, headPath_of hc hj hl, rfl⟩) hi
+
+/-- `hwalkOn` with the head's cuts `hCuts`. -/
+theorem hwalk (hp : Placed Closure0Closure1Closure12.code k) {i : Nat} {lv : List Leaf}
+    (hw : run Closure0Closure1Closure12.code Closure0Closure1Closure12.jumpTargets hCuts i hFrame = some lv)
+    (hnw : fsp.toNat + 128 ≤ 2 ^ 64) {u : MachineState} (hu : HAt k fsp p i u) {ret : BitVec 64}
+    (hret : AllOf (fun lf ↦ lf.stop.RetOk (envH fsp u.data ret) k) lv) {Q : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envH fsp u.data ret) k st → Eventually (HAcc fsp) Q st) lv)
+    (hi : i ∉ hCuts := by decide) :
+    Eventually (HAcc fsp) Q u :=
+  hwalkOn hp (fun _ h ↦ List.mem_append_right _ h) hw hnw hu hret cont hi
 
 /-- **A leaf of a frame walk is a place**: RSP and R14 as at the start, the frame mapped. -/
 theorem leaf_hat (hnw : fsp.toNat + 128 ≤ 2 ^ 64) {u : MachineState} {i : Nat} (hu : HAt k fsp p i u)
