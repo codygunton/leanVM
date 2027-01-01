@@ -39,7 +39,7 @@ structure LoopRegs (a : LayerArgs) (m0 : MachineData) (tw : TailStateW) (r14 : N
   r14 : reg m .r14 = BitVec.ofNat 64 r14
   r15 : reg m .r15 = a.pb.1
 
-/-- **Before round `i`** (`6363`). -/
+/-- **Before round `i`** (`6363`). Conditions not shown together. -/
 structure HeadCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (base : PackState)
     (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σ : RtState) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 m
@@ -53,7 +53,7 @@ structure HeadCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i 
   red : lane64 (m.zmms.get512 .mm11) 0 = BitVec.ofNat 64 gSpillLo ∧ lane64 (m.zmms.get512 .mm11) 1 = BitVec.ofNat 64 gSpillHi
   model : RdModel a d i x base tw ts padsW pads sp pf
 
-/-- **The round's coefficients are ready** (`6702`). -/
+/-- **The round's coefficients are ready** (`6702`). Conditions not shown together. -/
 structure CoefCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (base : PackState)
     (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σ : RtState) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 m
@@ -65,7 +65,7 @@ structure CoefCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i 
   coefs : ElemsAt m.dmem (lf m0 1312) 3 fun j ↦ (coefsW a i x.s tw padsW (x.value a.claim)).getD j 0
   model : RdModel a d i x base tw ts padsW pads sp pf
 
-/-- **The challenge is pushed** (`6723`): the specification's state is the one after round `i`, the table's still the one before. RBX has the number of challenges that the table did not have, RDX one more. -/
+/-- **The challenge is pushed** (`6723`): the specification's state is the one after round `i`, the table's still the one before. RBX has the number of challenges that the table did not have, RDX one more. Conditions not shown together. -/
 structure TurnCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (ch : E) (base : PackState)
     (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σ : RtState) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 m
@@ -96,7 +96,7 @@ theorem RdCore.bound_le (h : RdCore a i x base tw ts padsW pads) : tw.bound.leng
 theorem RoundCut.held (H : RoundCut rt S a d i m0 lines P h x ch base tw ts padsW pads sp pf pv σ m) (hz : a.table.2 = 7200 * nRows a ∧ a.pads.2 = 9600) :
     RdHeld a m0 P h (nextSt x ch) tw.bound tw padsW m ∧ RdCore a i x base tw ts padsW pads := by
   have hc : RdCore a i x base tw ts padsW pads := ⟨H.range.2.le, H.before.1, H.before.2, H.rep, H.inv, H.quadLt⟩
-  refine ⟨⟨H.words0, H.words1, H.words3, H.words4, H.span, H.field, H.roundOk, H.kappa, H.value, H.bound, H.table, ?_, le_trans hc.bound_le (by decide), hz⟩, hc⟩
+  refine ⟨⟨⟨H.words0, H.words1, H.words3, H.words4, H.span, H.field, H.roundOk, H.kappa, H.value, H.bound, ?_, le_trans hc.bound_le (by decide), hz⟩, H.table⟩, hc⟩
   show (x.rs ++ [ch]).length ≤ _
   rw [List.length_append, H.before.1, List.length_singleton]
   exact H.range.2

@@ -47,7 +47,7 @@ structure HeadKeep [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3
   r13 : ∀ q, tw.quad = some q → reg m .r13 = (toF q.q02).c2
   r15 : reg m .r15 = a.pb.1
 
-/-- **The coefficients by the coordinate's inverse** (`6702`, or `6546` where the coordinate is zero). -/
+/-- **The coefficients by the coordinate's inverse** (`6702`, or `6546` where the coordinate is zero). Conditions not shown together. -/
 structure MidCut [Kraken.Labels] (rt : Runtime) (S : Nat) (a : LayerArgs) (d i : Nat) (m0 : MachineData) (lines : Nat → BitVec 64 × Nat) (P : Ptrs3) (h : Bool) (x : LayerState) (base : PackState)
     (tw : TailStateW) (ts : TailState) (padsW : Array WRow) (pads : Array ProverAsm.Model.KeccakGkr.Layer.Row) (sp : Sponge) (pf : List UInt8) (pv : VecHdr) (σ : RtState) (m : MachineData) : Prop where
   pt : Base (a.call rt S m0) lines (P.blocks a.claim.point.length) sp pf pv σ 16 m

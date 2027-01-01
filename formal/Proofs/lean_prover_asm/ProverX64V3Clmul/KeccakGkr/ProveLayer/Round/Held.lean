@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 /-!
 # What a round over the table keeps (x86-64)
 
-- `RdHeld`: the facts of the cuts that no step of a round changes but by name: the words of the frame, the field's tables, the `Round`, the claim's value, the challenges `bd` that the table does not have yet, the table;
+- `RdRest`, `RdHeld`: the facts of the cuts that no step of a round changes but by name: the words of the frame, the field's tables, the `Round`, the claim's value, the challenges `bd` that the table does not have yet, the table;
 - `RdHeld.to`: they hold after a stretch that keeps the frame's ranges `heldR` and the blocks' bytes (`ObjB`);
 - `RdHeld.keep`: those bytes are among the ones that a stretch keeps.
 -/
@@ -24,8 +24,8 @@ open Row (lf LayerArgs)
 
 @[expose] public section
 
-/-- **The facts that a round keeps.** -/
-structure RdHeld [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (h : Bool) (x : LayerState) (bd : List E) (tw : TailStateW) (padsW : Array WRow) (m : MachineData) : Prop where
+/-- **The facts that a round keeps but the table's.** -/
+structure RdRest [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (x : LayerState) (bd : List E) (m : MachineData) : Prop where
   words0 : Words0 a m0 P.toPtrs1 m
   words1 : Words1 a m0 m
   words3 : Words3 a m0 P.toPtrs2 x m
@@ -36,10 +36,18 @@ structure RdHeld [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) 
   kappa : KarAt m.dmem (lf m0 1648) (lf m0 1840) (lf m0 1664) (kappaOf x.s) ∧ FW m0 m 1000 (toF (kappaOf x.s)).c2.toNat
   value : ElemAt m.dmem (lf m0 1888) (x.value a.claim)
   bound : FW m0 m 696 bd.length ∧ ElemsAt m.dmem P.bound bd.length fun i ↦ bd.getD i 0
-  table : TableOk a m0 h tw padsW m
   lenX : x.rs.length ≤ a.claim.point.length
   lenB : bd.length ≤ 2
   sizes : a.table.2 = 7200 * nRows a ∧ a.pads.2 = 9600
+
+/-- **The facts that a round keeps.** -/
+structure RdHeld [Kraken.Labels] (a : LayerArgs) (m0 : MachineData) (P : Ptrs3) (h : Bool) (x : LayerState) (bd : List E) (tw : TailStateW) (padsW : Array WRow) (m : MachineData) : Prop
+    extends RdRest a m0 P x bd m where
+  table : TableOk a m0 h tw padsW m
+
+/-- The frame's ranges that the facts but the table's speak of. -/
+abbrev restR : List (Nat × Nat) := words0R ++ words1R ++ words3R ++ words4R ++ fieldR ++ roundR ++
+  [(1784, 1792), (1648, 1680), (1840, 1856), (1000, 1008), (1888, 1912), (696, 704)]
 
 /-- The frame's ranges that the facts speak of. -/
 abbrev heldR : List (Nat × Nat) := words0R ++ words1R ++ words3R ++ words4R ++ fieldR ++ roundR ++ tableR ++
@@ -63,14 +71,14 @@ theorem FrB.mem {R R' : List (Nat × Nat)} (hs : ∀ ab ∈ R, ab ∈ R') {q : B
   exact ⟨ab, hs _ hab, h⟩
 
 /-- **The facts hold where the bytes they speak of are the same.** -/
-theorem RdHeld.to [Kraken.Labels] (H : RdHeld a m0 P h x bd tw padsW m) (hd : Same (FrB m0 heldR) m.dmem m'.dmem) (ho : Same (ObjB a P h tw) m.dmem m'.dmem) : RdHeld a m0 P h x bd tw padsW m' := by
-  have sf : ∀ {R : List (Nat × Nat)}, (∀ ab ∈ R, ab ∈ heldR) → Same (FrB m0 R) m.dmem m'.dmem := fun hR q hq ↦ hd q (hq.mem hR)
-  have sb : ∀ {L : List Region}, (∀ b ∈ L, b ∈ P.blocks a.claim.point.length) → Same (BlB L) m.dmem m'.dmem := fun hL q ⟨b, hb, hq⟩ ↦ ho q (.inl ⟨b, hL b hb, hq⟩)
-  have blk : ∀ {p : BitVec 64} {n : Nat}, (p, n) ∈ P.blocks a.claim.point.length → Same (InRange p n) m.dmem m'.dmem := fun hp q hq ↦ ho q (.inl ⟨_, hp, hq⟩)
+theorem RdRest.to [Kraken.Labels] (H : RdRest a m0 P x bd m) (hd : Same (FrB m0 restR) m.dmem m'.dmem) (ho : Same (BlB (P.blocks a.claim.point.length)) m.dmem m'.dmem) : RdRest a m0 P x bd m' := by
+  have sf : ∀ {R : List (Nat × Nat)}, (∀ ab ∈ R, ab ∈ restR) → Same (FrB m0 R) m.dmem m'.dmem := fun hR q hq ↦ hd q (hq.mem hR)
+  have sb : ∀ {L : List Region}, (∀ b ∈ L, b ∈ P.blocks a.claim.point.length) → Same (BlB L) m.dmem m'.dmem := fun hL q ⟨b, hb, hq⟩ ↦ ho q ⟨b, hL b hb, hq⟩
+  have blk : ∀ {p : BitVec 64} {n : Nat}, (p, n) ∈ P.blocks a.claim.point.length → Same (InRange p n) m.dmem m'.dmem := fun hp q hq ↦ ho q ⟨_, hp, hq⟩
   refine ⟨H.words0.congr (sf (by decide)), H.words1.congr (sf (by decide)), H.words3.congr H.lenX (sf (by decide)) (blk (by simp [Ptrs3.blocks, Ptrs2.blocks])),
     H.words4.congr (sf (by decide)), fwSame hd (by decide) H.span, H.field.congr (sf (by decide)) (sb ?_), H.roundOk.congr (sf (by decide)) (sb ?_),
     ⟨H.kappa.1.congr hd (by decide), fwSame hd (by decide) H.kappa.2⟩, H.value.congr hd (by decide), ⟨fwSame hd (by decide) H.bound.1, elemsSame (blk (p := P.bound) (n := 48) ?_) H.bound.2 fun i hi ↦ ?_⟩,
-    H.table.congr (sf (by decide)) (fun q hq ↦ ho q (.inr (.inl hq))) fun q hq ↦ ho q (.inr (.inr hq)), H.lenX, H.lenB, H.sizes⟩
+    H.lenX, H.lenB, H.sizes⟩
   · intro b hb
     simp only [fieldBl, List.mem_cons, List.not_mem_nil, or_false] at hb
     simp only [Ptrs3.blocks, Ptrs2.blocks, Ptrs1.blocks, List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
@@ -83,11 +91,15 @@ theorem RdHeld.to [Kraken.Labels] (H : RdHeld a m0 P h x bd tw padsW m) (hd : Sa
   · have := H.lenB
     exact inRange_at (by omega)
 
+theorem RdHeld.to [Kraken.Labels] (H : RdHeld a m0 P h x bd tw padsW m) (hd : Same (FrB m0 heldR) m.dmem m'.dmem) (ho : Same (ObjB a P h tw) m.dmem m'.dmem) : RdHeld a m0 P h x bd tw padsW m' :=
+  ⟨H.toRdRest.to (fun q hq ↦ hd q (hq.mem (by decide))) fun q hq ↦ ho q (.inl hq),
+    H.table.congr (fun q hq ↦ hd q (hq.mem (by decide))) (fun q hq ↦ ho q (.inr (.inl hq))) fun q hq ↦ ho q (.inr (.inr hq))⟩
+
 /-- The same facts for another state of the loop on the same table. -/
 theorem RdHeld.table_of [Kraken.Labels] {tw' : TailStateW} (H : RdHeld a m0 P h x bd tw padsW m) (hl : tw'.layout = tw.layout) (hs : tw'.src = tw.src) : RdHeld a m0 P h x bd tw' padsW m :=
-  ⟨H.words0, H.words1, H.words3, H.words4, H.span, H.field, H.roundOk, H.kappa, H.value, H.bound, by
+  ⟨H.toRdRest, by
     obtain ⟨t1, t2, t3, t4, t5, t6, t7, t8⟩ := H.table
-    exact ⟨t1, t2, by rw [hl]; exact t3, by rw [hl]; exact t4, by rw [hl]; exact t5, by rw [hl, hs]; exact t6, t7, t8⟩, H.lenX, H.lenB, H.sizes⟩
+    exact ⟨t1, t2, by rw [hl]; exact t3, by rw [hl]; exact t4, by rw [hl]; exact t5, by rw [hl, hs]; exact t6, t7, t8⟩⟩
 
 /-- The frame's ranges that the facts speak of, but the claim's value and the next point's `Vec`. -/
 abbrev bindFr : List (Nat × Nat) := words0R ++ words1R ++ [(8, 16), (312, 320), (344, 352), (1552, 1568), (1576, 1592), (1416, 1432), (992, 1000)] ++ words4R ++ fieldR ++ roundR ++ tableR ++
@@ -105,9 +117,9 @@ theorem RdHeld.bindTo [Kraken.Labels] (H : RdHeld a m0 P h x bd tw padsW m) {ch 
     RdHeld a m0 P h ⟨x.s, x.rs ++ [ch], st'⟩ bd tw padsW m' := by
   have sf : ∀ {R : List (Nat × Nat)}, (∀ ab ∈ R, ab ∈ bindFr) → Same (FrB m0 R) m.dmem m'.dmem := fun hR q hq ↦ hd q (hq.mem hR)
   have sb : ∀ {L : List Region}, (∀ b ∈ L, b ∈ bindBl P) → Same (BlB L) m.dmem m'.dmem := fun hL q ⟨b, hb', hq⟩ ↦ hb q ⟨b, hL b hb', hq⟩
-  refine ⟨H.words0.congr (sf (by decide)), H.words1.congr (sf (by decide)), ?_, H.words4.congr (sf (by decide)), fwSame hd (by decide) H.span, H.field.congr (sf (by decide)) (sb ?_),
+  refine ⟨⟨H.words0.congr (sf (by decide)), H.words1.congr (sf (by decide)), ?_, H.words4.congr (sf (by decide)), fwSame hd (by decide) H.span, H.field.congr (sf (by decide)) (sb ?_),
     H.roundOk.congr (sf (by decide)) (sb ?_), ⟨H.kappa.1.congr hd (by decide), fwSame hd (by decide) H.kappa.2⟩, h5,
-    ⟨fwSame hd (by decide) H.bound.1, elemsSame (X := InRange P.bound 48) (fun q hq ↦ hb q ⟨(P.bound, 48), by simp [bindBl], hq⟩) H.bound.2 fun i hi ↦ ?_⟩, H.table.congr (sf (by decide)) hr hp, ?_, H.lenB, H.sizes⟩
+    ⟨fwSame hd (by decide) H.bound.1, elemsSame (X := InRange P.bound 48) (fun q hq ↦ hb q ⟨(P.bound, 48), by simp [bindBl], hq⟩) H.bound.2 fun i hi ↦ ?_⟩, ?_, H.lenB, H.sizes⟩, H.table.congr (sf (by decide)) hr hp⟩
   · have W := H.words3
     exact ⟨fwSame hd (by decide) W.packW, fwSame hd (by decide) W.sumsCap, fwSame hd (by decide) W.polys, ⟨fwSame hd (by decide) W.basis.1, fwSame hd (by decide) W.basis.2⟩,
       ⟨fwSame hd (by decide) W.toField.1, fwSame hd (by decide) W.toField.2⟩, W.s.congr hd (by decide) (by decide) (by decide), h1, h2, h3, h4⟩
