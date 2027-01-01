@@ -8,7 +8,7 @@ import ProverAsm.Heavy
 # P.06: the statements of `segRun_libs`, `segRun_of_libs` and `walkFrom_of_mem`, written out
 
 Each `def` has the landed statement with its arguments in the text. It is that statement by definition (`…_eq`), so the landed theorem
-proves it (`…_holds`). `segRun_of_libs` has two landed statements, one for the calls with few shared reads and one for all.
+proves it (`…_holds`). `segRun_of_libs` is for the calls with few shared reads, as `execute_once` makes both of its calls.
 -/
 
 namespace Deployment.P06.Target
@@ -71,9 +71,10 @@ The row says: "Supply segment contracts at the two execute_once calls."
 
 The statement covers this: one contract for both calls. The callees' contracts at each call are a premise.
 
-`execute_once` calls with few shared reads (`TightAt`). For these the contract is `SegRunAtTight`, and its stops are named: where the model's run of the program's plan fits (`RunFits`; `runFits_start` proves it for
-an input within `eventsFit`), and the code and the library that the merge calls are there, the segments stop only at a failed allocation (`FitStop`). For a call with any shared reads (`SegRunAtOnce`) the stops are all of a
-dispatch (`JoinStop`): the plan that such a call reads may have names of any length. -/
+`execute_once` calls with few shared reads (`TightAt`), so the contract is `SegRunAtTight`. Its stops are named: where the model's run of the program's plan fits (`RunFits`; `runFits_start` proves it for
+an input within `eventsFit`), and the code and the library that the merge calls are there, the segments stop only at a failed allocation (`FitStop`). Where that does not hold, a stop is any one of a dispatch
+(`JoinStop`). A setup that the run calls stops at its own named ends (`SetupStops`). A call with other shared reads is not covered: the plan that it reads may have names of any length, and `execute_once`
+makes no such call. -/
 def segRun_of_libs : Prop :=
   ∀ [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Sr off Sd Sc : Nat} {σs : RtState} {ms : MachineData}
     {KE : (BitVec 64 → Prop) → DataMem → BitVec 64 × Nat → Option (Array (List LeanVM.Parameters.E)) → Prop} [CallShape] {tb : BitVec 64} {S0 k : Nat}
@@ -81,15 +82,13 @@ def segRun_of_libs : Prop :=
     Placed ProverX64V3Clmul.Execute.SegmentsRun.code k → (∀ q ∈ runRoData, (addrOf q.1).toNat % 16 = 0) → drainFrame + 232 ≤ S + WalkMem.walkFrame →
     ProverAsm.Statement.ValidInput x → ProverX64V3Clmul.Shim.StartProgram x program → SetupStops Stp rt tb off →
     Sr ≤ S → Contracts rt Sr tb (tb + addrOf workerIdDtpoffLabel) off →
-    (OnceLibsAt FewKit rt S (tb + addrOf workerIdDtpoffLabel) off Sd Sc σs ms KE →
-      (∀ st, FitStop (RunFits (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
-        (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) ∧
-        Merge.MergePlaced ∧ LibSpecs rt rt.budget) st → Stp st) → SegRunAtTight Stp rt tb off S0 S x program σs H0 ms) ∧
-    (OnceLibs rt S (tb + addrOf workerIdDtpoffLabel) off Sd Sc σs ms KE → (∀ st, Prep.JoinStop st → Stp st) → SegRunAtOnce Stp rt tb off S0 S x program σs H0 ms)
+    OnceLibsAt FewKit rt S (tb + addrOf workerIdDtpoffLabel) off Sd Sc σs ms KE →
+    (∀ st, FitStop (RunFits (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
+      (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1) ∧
+      Merge.MergePlaced ∧ LibSpecs rt rt.budget) st → Stp st) → SegRunAtTight Stp rt tb off S0 S x program σs H0 ms
 
-theorem segRun_of_libs_holds : Deployment.P06.Target.segRun_of_libs := fun hp hal hroom hv hsp h2 hS hc ↦
-  ⟨fun hlib h1 ↦ ProverX64V3Clmul.Execute.SegRun.Top.segRun_of_libs_fit hp hal hroom hv hsp h1 h2 hS hc hlib,
-    fun hlib h1 ↦ ProverX64V3Clmul.Execute.SegRun.Top.segRun_of_libs hp hal hroom hv hsp h1 h2 hS hc hlib⟩
+theorem segRun_of_libs_holds : Deployment.P06.Target.segRun_of_libs := fun hp hal hroom hv hsp h2 hS hc hlib h1 ↦
+  ProverX64V3Clmul.Execute.SegRun.Top.segRun_of_libs_fit hp hal hroom hv hsp h1 h2 hS hc hlib
 
 end
 
