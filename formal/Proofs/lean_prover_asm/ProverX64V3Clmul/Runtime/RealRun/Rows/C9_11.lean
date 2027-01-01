@@ -85,7 +85,7 @@ def rowC9_11 : Row where
     { name := "+ Env: all pinned functions are placed", check := fun c ↦ c.onHost fun h ↦ letI : Host := h
         let bad := (ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMore).filter fun f ↦ !placedB f.2
         (verdictOf bad.isEmpty (", ".intercalate (bad.map (·.1))), s!"{(ProverAsm.Statement.X64.proverFunctions ++ ProverAsm.Statement.X64.proverFunctionsMore).length} functions") },
-    .notChecked "+ Env: LoneLib, RuntimeContracts, DrainSpecMachine" "contracts over all states",
+    .notChecked "+ Env: LoneLib, RuntimeContracts, DrainSpecMachine" "a contract over all states, each of the three: no run decides it",
     .notChecked "+ Env: rt.budget ≤ S0" "free: rt.budget",
     atStop entry "+ Env: S0 + K ≤ Sd, Sd + K ≤ S" (fun s ↦ decide (2 * 42484 + 2048 ≤ buildStack s)) (fun s ↦ s!"S = {buildStack s}") "K = 42484, the least for which fromCommitted_spec_placed gives the text (linearStack + 1500); S0 := 2048",
     { name := "+ cpu.pc, step1, st.pc, retOf", stops := [call, entry], check := fun c ↦ c.at call fun s ↦ c.at entry fun a ↦ c.onHost fun h ↦ letI : Host := h
