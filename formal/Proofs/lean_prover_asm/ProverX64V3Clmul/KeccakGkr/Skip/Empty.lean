@@ -72,7 +72,7 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
     (hrunM : Mapped st.data.dmem run 24) (hrunN : NoWrap run 24)
     (hiM : Mapped st.data.dmem initS 16) (hiN : NoWrap initS 16)
     (hrun : WordAt st.data.dmem run 8 initS.toNat) (hWa : WordAt st.data.dmem initS 8 W.toNat)
-    (hn : WordAt st.data.dmem (initS + 8#64) 8 n)
+    (hn : WordAt st.data.dmem (initS + 8#64) 8 n) (hn16 : 1600 ≤ n)
     (hapR : Apart (F - 8#64) 33896 run 24) (hapI : Apart (F - 8#64) 33896 initS 16)
     (hWN : NoWrap W (24 * n))
     (hW : ∀ p, InRange W (24 * n) p →
@@ -81,7 +81,7 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
     (hsl : ∀ p, InRange slot 32 p → ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p)
     (hslG : GotApart slot 32) (hstop : WordAt st.data.dmem (F + 248#64) 8 stop)
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ 1600 ≤ n ∧ ∃ (σ' : RtState) (pl : Place),
+    Eventually (step1 Host.exe) (fun st' ↦ SkipStop k st' ∨ ∃ (σ' : RtState) (pl : Place),
       st'.pc = (if (reg st.data .r14).toNat < stop then Host.addrOf (k + b43Offset)
         else Host.addrOf (k + b135Offset)) ∧
       rspOf st'.data = F ∧ reg st'.data .rdi = reg st.data .r14 ∧
@@ -96,9 +96,9 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
       (F - 8#64).toNat ≤ p.toNat ∧ p.toNat < (F - 8#64).toNat + 33896 :=
     ProverX64V3Clmul.Runtime.inRange_iff hfrN
   -- `b7` to `b34`: the weight vectors.
-  refine (init_run hp hmal h0 hf hV hpc hrsp hj hS hfr hfrN hrcx hrunM hrunN hiM hiN hrun hWa hn
+  refine (init_run hp hmal h0 hf hV hpc hrsp hj hS hfr hfrN hrcx hrunM hrunN hiM hiN hrun hWa hn hn16
     hapR hapI hWN hW hdf (by omega)).bind fun s1 h1 ↦ ?_
-  rcases h1 with h1 | ⟨hn16, σ1, wb, hpc1, hrsp1, hrax1, hrbx1, hcs1, hdf1, hF1, hl1, hv1, hap1,
+  rcases h1 with h1 | ⟨σ1, wb, hpc1, hrsp1, hrax1, hrbx1, hcs1, hdf1, hF1, hl1, hv1, hap1,
     hh0, hh1, hk1⟩
   · exact .done _ (.inl h1)
   -- `b35` to `b39`: the box.
@@ -199,7 +199,7 @@ theorem empty_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hmal : Mal
       rcases htf2 i hi with h' | h'
       · exact (hqf i' hi').2 (he ▸ h')
       · exact not_isNone_of_isSome (hqM i' hi') (he ▸ h')
-  refine .inr ⟨hn16, σ3, ⟨q, wb, tot⟩, hpc3, hrsp3, hrdi3,
+  refine .inr ⟨σ3, ⟨q, wb, tot⟩, hpc3, hrsp3, hrdi3,
     fun r hr hrb hr15 ↦ (hcs3 r hr).trans ((hcs2 r hr hr15).trans (hcs1 r hr hrb)), hdf3, ?_, ?_,
     ⟨hv3, ⟨fun i hi ↦ by rw [hkq i (by omega)]; exact hbox.1 i hi, fun t ht ↦ ?_⟩, hq0, hq32, hqN,
       fun i hi ↦ hF3.kept_at (hqM i hi) (hqf i hi).2 id, fun i hi ↦ ⟨?_, ?_⟩, htz, ht0, htN, htM, fun i hi ↦ ⟨?_, (htf i hi).2⟩,

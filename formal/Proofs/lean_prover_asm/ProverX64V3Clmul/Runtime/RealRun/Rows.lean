@@ -11,6 +11,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_09Start
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_17_entropy
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_18Io
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12_19
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_01
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_01_delayedSum
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1_03
@@ -36,6 +37,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_06_linearRunJob
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_07
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_07_absorb
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_08
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_08_frames
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C302
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C306
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C307Bound
@@ -60,6 +62,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03_complete
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_04
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_04L
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05_finish
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_06
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_07
@@ -77,6 +80,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_01
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_02
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_11
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_writer
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CPool
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CStackBudget
@@ -131,6 +135,8 @@ def rows : List Row := ([
   Rows.rowC12_12,
   Rows.rowC12_17_entropy,
   Rows.rowC1218Io,
+  Rows.c1219Late,
+  Rows.c1219Next,
   Rows.rowC1_01,
   Rows.rowC1_01_delayedSum,
   Rows.rowC1_03,
@@ -159,6 +165,12 @@ def rows : List Row := ([
   Rows.rowC2_07,
   Rows.rowC2_07_absorb,
   Rows.rowC2_08,
+  Rows.rowC2_08_noOther,
+  Rows.rowC2_08_new,
+  Rows.rowC2_08_leaf,
+  Rows.rowC2_08_complete,
+  Rows.rowC2_08_confined,
+  Rows.rowC2_08_grind,
   Rows.rowC302,
   Rows.c306,
   Rows.rowC307Bound,
@@ -183,6 +195,7 @@ def rows : List Row := ([
   Rows.rowC5_03_complete,
   Rows.rowC5_04,
   Rows.rowC5_04L,
+  Rows.rowC5_05,
   Rows.rowC5_05_finish,
   Rows.rowC5_06,
   Rows.rowC5_07,
@@ -203,6 +216,8 @@ def rows : List Row := ([
   Rows.rowC9_05,
   Rows.rowC9_11,
   Rows.rowC9_11_spec,
+  Rows.rowC9_03,
+  Rows.rowC9_04,
   Rows.rowC1214,
   Rows.rowC1214state,
   Rows.rowC1208,

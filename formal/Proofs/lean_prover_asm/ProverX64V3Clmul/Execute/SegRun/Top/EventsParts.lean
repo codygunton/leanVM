@@ -17,7 +17,8 @@ open NativeRustcX64 ProverAsm.Runtime
 
 /-- **The three event clauses of P.06 in the forms that are proved.** This is NOT the frozen `completedEvents`, and P.06 is not closed by it: the frozen text is unchanged and separate.
 Each line is a difference from the frozen text.
-- All: `workerCode`, `PinnedCalleePlacement`, `DfKept`, the alignments of `.LCPI195_0` and `TABLE` as in the frozen text; stops are main's `AllocAbort` (clause 1, 2) and `JoinStop` (clause 3, wider than the frozen `ClaimStop`).
+- All: `workerCode`, `PinnedCalleePlacement`, the alignments of `.LCPI195_0` and `TABLE` as in the frozen text; stops are main's `AllocAbort` (clause 1, 2) and `JoinStop` (clause 3, wider than the frozen `ClaimStop`).
+- Clause 1: no premise on the direction flag; clauses 2 and 3: `LibDf` for the frozen `DfKept`, so `bcmp` and the two setups return with the flag clear.
 - Clause 1: new premise `WalkMem.WalkIn stop x` (question I); `K.Held = EventsAt` dropped (unused).
 - Clause 2: `SeedDispatchEnv c` replaced by `∃ W, c.E = topoEnv W` and `ReadsOff c` (`SeedDispatchEnv` contradicts `ReadsOff`: it writes `TOPOLOGY` and reads it).
 - Clause 2: `StartPre c` for `SegRunPre`, `RoOff c`, `PoolRest` (entry arm only): the caller's entry facts; `LoopBy s` for `CountsBy s`; no `steps = 0`.

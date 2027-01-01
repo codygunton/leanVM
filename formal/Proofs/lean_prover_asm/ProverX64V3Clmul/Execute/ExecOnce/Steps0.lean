@@ -695,12 +695,6 @@ theorem callOk2_within {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)}
   simp only [callOk2, Bool.and_eq_true] at h
   exact h.1.1.1.1.2
 
-/-- A contract keeps its precondition's direction flag on a host whose steps keep it. -/
-theorem spec_df (hdk : DfKept) {l : Int64} {Pc : MachineData → Prop}
-    {Qc : MachineData → MachineData → Prop} (h : Spec l Pc Qc) :
-    Spec l Pc (fun m m' ↦ Qc m m' ∧ m'.df = m.df) := fun m hm =>
-  (Eventually.dfKept hdk (h m hm)).mono fun _ ⟨⟨h1, h2, h3⟩, h4⟩ => ⟨h1, h2, h3, h4⟩
-
 /-- **`bcmp`'s call from `headJ`**: two names of one length, then `cmp` with `bcmp`'s result
 (ghost 29), zero exactly when the names are equal. -/
 theorem bcmp_leaf (he : Entry c) (hbcmp : BcmpSpecDf c.S) {g : Nat → BitVec 64}

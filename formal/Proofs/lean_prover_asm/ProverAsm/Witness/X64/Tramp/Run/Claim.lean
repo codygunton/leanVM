@@ -35,7 +35,7 @@ open ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0
 @[expose] public section
 
 section
-variable [Host] {k : Nat} {x : Ctx} {tb : BitVec 64} {stop : MachineState → Prop}
+variable [Host] {k : Nat} {x : Ctx} {tb : BitVec 64} {stop : MachineState → Prop} {E : List (BitVec 64 × Nat) → MachineState → Prop}
 
 /-- **A block task between its calls of the allocator**, from `block`'s first loop to the frees. -/
 theorem block_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') (hlin : LinearSpecIn) {g : Nat →
@@ -48,7 +48,7 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S') 
   have h2 := c557_step hp hx hA2
   rw [he2.blks] at h2
   refine h2.bindR fun st3 ⟨r3, h3⟩ ↦ ?_
-  rcases h3 with ⟨g3, hA3, he3, -⟩ | ⟨g3, hA3, he3⟩
+  rcases h3 with ⟨g3, hA3, he3, -⟩ | ⟨-, g3, hA3, he3⟩
   · have h4 := rounds_step hp hx hls (Round.roundSpec hp hlin) _ g3 st3 hA3 le_rfl
     rw [(he2.trans he3).blks] at h4
     exact h4.monoR fun st4 ⟨r4, g4, hA4, he4⟩ ↦
@@ -64,21 +64,37 @@ abbrev Go (x : Ctx) (tb : BitVec 64) (stop : MachineState → Prop) (n : Nat) (b
     (st : MachineState) : Prop :=
   AllocGo x.rt x.S tb x.R x.W x.m0 (fun _ _ ↦ True) stop (GoEnd x) n bs st
 
+/-- `Go` to any end `E`. -/
+abbrev GoTo (x : Ctx) (tb : BitVec 64) (stop : MachineState → Prop) (E : List (BitVec 64 × Nat) → MachineState → Prop) (n : Nat)
+    (bs : List (BitVec 64 × Nat)) (st : MachineState) : Prop :=
+  AllocGo x.rt x.S tb x.R x.W x.m0 (fun _ _ ↦ True) stop E n bs st
+
 /-- A run to a call of the allocator, and the walk from each state that its return allows. -/
 theorem Go.call {n : Nat} {bs : List (BitVec 64 × Nat)} {st : MachineState} {G : List (BitVec 64 × Nat) →
     MachineState → Prop}
     (h : Eventually (x.tr bs) (fun st' ↦ stop st' ∨ AtCall x tb bs G st st') st)
-    (hG : ∀ bs' st', G bs' st' → Go x tb stop n bs' st') : Go x tb stop (n + 1) bs st := by
-  rw [Go, AllocGo]
+    (hG : ∀ bs' st', G bs' st' → GoTo x tb stop E n bs' st') : GoTo x tb stop E (n + 1) bs st := by
+  rw [GoTo, AllocGo]
   exact h.monoR fun st1 h1 ↦ h1.imp_right fun ⟨hr, hc⟩ ↦ ⟨hr, hc.mono fun bs' st' h2 ↦ ⟨trivial, hG bs' st' h2⟩⟩
+
+/-- **A block task's two frees**, to the task's end. -/
+theorem frees_go (hp : Placed code k) (hx : Ok x) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k x.m0 48 x.Out (Hh x) c26 (P26 x) g st (rtRel x.Oth))
+    (cont : ∀ g' st', At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g' st' (rtRel x.Oth) → g' 25 = g 25 → GoTo x tb stop E n [] st') :
+    GoTo x tb stop E (n + 2) (blks g) st := by
+  refine Go.call ((c26_step hp hx hA).monoR fun _ h ↦ .inr h) fun bs4 st4 ⟨g4, hA4, e4, hb4⟩ ↦ ?_
+  rw [hb4]
+  refine Go.call ((c32_step hp hx hA4).monoR fun _ h ↦ .inr h) fun bs5 st5 ⟨g5, hA5, e5, hb5⟩ ↦ ?_
+  rw [hb5]
+  exact cont g5 st5 hA5 (e5.trans e4)
 
 /-- **A block task's calls**, from the first one's return: the second allocation, the block, the two frees. -/
 theorem blockTask_go (hstop : ∀ st, ClaimNull (runCalls k) st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
     (hlin : LinearSpecIn) {n : Nat} {bs : List (BitVec 64 × Nat)} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) c88 (P88 x bs) g st (rtRel x.Oth))
-    (cont : ∀ g' st', At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g' st' (rtRel x.Oth) → g' 25 = g 25 → Go x tb stop n
+    (cont : ∀ g' st', At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g' st' (rtRel x.Oth) → g' 25 = g 25 → GoTo x tb stop E n
         [] st') :
-    Go x tb stop (n + 3) bs st := by
+    GoTo x tb stop E (n + 3) bs st := by
   refine Go.call ((c88_step hp hx hA).monoR fun _ h ↦ h.imp_left (hstop _)) fun bs1 st1 ⟨g1, hA1, e1⟩ ↦ ?_
   refine AllocGo.run ((c94_step hp hx hA1).bindR fun st2 h2 ↦ ?_)
   rcases h2 with h2 | ⟨r2, g2, hA2, e2, rfl⟩
@@ -86,19 +102,15 @@ theorem blockTask_go (hstop : ∀ st, ClaimNull (runCalls k) st → stop st) (hp
   refine (block_step hp hx hls hlin hA2).monoR fun st3 ⟨r3, g3, hA3, he3⟩ ↦ ?_
   refine .inr ⟨r2.trans r3, ?_⟩
   rw [← he3.blks]
-  refine Go.call ((c26_step hp hx hA3).monoR fun _ h ↦ .inr h) fun bs4 st4 ⟨g4, hA4, e4, hb4⟩ ↦ ?_
-  rw [hb4]
-  refine Go.call ((c32_step hp hx hA4).monoR fun _ h ↦ .inr h) fun bs5 st5 ⟨g5, hA5, e5, hb5⟩ ↦ ?_
-  rw [hb5]
-  exact cont g5 st5 hA5 (by rw [e5, e4, he3 25 (by decide), e2, e1])
+  exact frees_go hp hx hA3 fun g5 st5 hA5 e5 ↦ cont g5 st5 hA5 (by rw [e5, he3 25 (by decide), e2, e1])
 
 /-- **A task**, from the loop's head to its end: four calls below `written`, else none. -/
 theorem task_go (hstop : ∀ st, ClaimNull (runCalls k) st → stop st) (hp : Placed code k) (hx : Ok x) (hls : LanesSpec x.rt x.S')
     (hlin : LinearSpecIn) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hh x) head (Ph x) g st (rtRel x.Oth))
-    (cont : ∀ g' st', At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g' st' (rtRel x.Oth) → g' 25 = g 25 → Go x tb stop n
+    (cont : ∀ g' st', At2 k x.m0 48 x.Out (H34 x) c34 (P34 x) g' st' (rtRel x.Oth) → g' 25 = g 25 → GoTo x tb stop E n
         [] st') :
-    Go x tb stop (n + if (g 25).toNat < x.written then 4 else 0) [] st := by
+    GoTo x tb stop E (n + if (g 25).toNat < x.written then 4 else 0) [] st := by
   split
   · rename_i hw
     refine Go.call (G := fun bs' st2 ↦ ∃ g', At2 k x.m0 48 x.Out (Hh x) c88 (P88 x bs') g' st2 (rtRel x.Oth) ∧

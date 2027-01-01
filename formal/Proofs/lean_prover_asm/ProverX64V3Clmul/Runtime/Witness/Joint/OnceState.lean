@@ -36,7 +36,7 @@ variable [Host] {k ks ke km Sw kp cd T : Nat} {σ : RtState} {x : ProverAsm.Stat
 theorem ExecPremises.onceClosed (E : ExecPremises k ks ke km Sw σ x program bl tb off T H m m1 y es) :
     ExecuteOnceSharedIn OnceStop (publishVocab tb off σ m m.dmem) (ProverAsm.Model.End.Repr.shimRepr.only (· = program)) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩)
       (pagedRepr Unit) ((wrt 1312).withBudget 1312) (8000 + segRunFrame + frameSize) x (fun q ↦ callMine T m q ∨ HeldMem σ H q) σ m :=
-  once_closed_libDf E.once E.seg E.spread E.code E.segCode E.extra E.start E.loaded E.made E.valid E.serial E.runtime E.df E.env (Nat.le_refl _) E.worker (by decide)
+  once_closed E.once E.seg E.spread E.code E.segCode E.extra E.start E.loaded E.made E.valid E.serial E.runtime E.df E.env (Nat.le_refl _) E.worker (by decide)
     join_onceStop fun _ ↦ .inl
 
 /-- **From the call of `cpu::prove` to that of `execute_once`**, with its precondition. -/

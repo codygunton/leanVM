@@ -140,7 +140,7 @@ variable [Host] {c : DispCtx} {n : Nat} {E : SkipEnv} {M : SkipModel} {vt : BitV
 /-- **Closure1's run as the dispatch's trampoline contract**, on empty slots. -/
 theorem tramp_closure1 {Si : Nat} {e : BitVec 64} (he : E.env = e) (hcell : E.cell = c.X.cell)
     (hT : M.T = c.X.T) (hn : M.tasks = n) (hn64 : n < 2 ^ 64)
-    (hrun : Closure1Run c.rt Si c.X.tbs c.X.off E M vt WitInv WitFp Keep fun _ _ ↦ True) :
+    (hrun : Closure1Run AtStop c.rt Si c.X.tbs c.X.off E M vt WitInv WitFp Keep fun _ _ ↦ True) :
     CallOrStop AtStop (Kraken.label! SkipClmulSkipBlockClosure1.entryLabel)
       (fun m ↦ reg m .rdi = e ∧ reg m .rsi = 0#64 ∧ reg m .rdx = BitVec.ofNat 64 n ∧
         0 < n ∧ StackOk m Si ∧ (rspOf m).toNat % 16 = 8 ∧ m.df = false ∧
@@ -197,7 +197,7 @@ theorem skip_dispatch {k Si Sd Sw : Nat} (hp : Placed ProverProveLayer.code k)
     (hwake : FutexWakeSpec Sw) (hwf : WitFrame WitInv WitFp) {st : MachineState}
     (hh : AtHeadK skipK k c σc lines n st) (hn64 : n < 2 ^ 64)
     (hs : SkipSite skipK c E M WitInv WitFp Keep σc lines n st.data)
-    (hrun : Closure1Run c.rt Si c.X.tbs c.X.off E M vt WitInv WitFp Keep fun _ _ ↦ True) :
+    (hrun : Closure1Run AtStop c.rt Si c.X.tbs c.X.off E M vt WitInv WitFp Keep fun _ _ ↦ True) :
     Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
       (∃ σ' lines', AtDoneK skipK k c σc lines (InRange E.slots (128 * M.T))
         (SkipVal c.rt E M Si n c.X.w0) st.data σ' lines' st') ∨

@@ -20,8 +20,8 @@ allocation, and a stop that a run from the start reaches inside the pool's setup
 no run from the start reaches
 (`ColdTied`), which `Cx.Nest.untie` takes away at the end.
 
-- `ColdLibs`: the contracts of the library, of the pool's setup and of its drain, and their stacks;
-- `coldCx_env`: `Cx.Env` of `coldCx`, from the start's facts, `ColdLibs` and the placed code;
+- `ColdLibsDf`: the contracts of the library, of the pool's setup and of its drain, and their stacks;
+- `coldCx_env`: `Cx.Env` of `coldCx`, from the start's facts, `ColdLibsDf` and the placed code;
 - `coldCx_head`: the contracts before 1038 (`Cx.Head`), from the same;
 - `coldCx_fills`: the contracts of the table fills (`Cx.Fills`), from the same;
 - `coldCx_run`: 118 to 2656, for each count of threads;
@@ -102,39 +102,7 @@ abbrev coldCx [Host] (rt : Runtime) (S Si off n cd : Nat) (σ : RtState) (tb poo
     {κ : Nat} (img : MemoryImage κ) (steps : Array Step) (a : BuildArgs) (m : MachineData) : Cx :=
   coldCxOf (PoolStopFrom tb off ⟨m, Host.addrOf (cd + 118)⟩) rt S Si off n cd σ tb pool wp line prog img steps a m
 
-/-- **The library, the pool's setup and its drain**, with the stacks: the library `Sr`, a claim `Sd` with `S2` for its
-calls, the setup `Si`,
-the memory's copies `Sm`. The last five are for the fills. -/
-structure ColdLibs [Host] (rt : Runtime) (S Sr Sd S2 Sm Si : Nat) (tb : BitVec 64) (off : Nat) : Prop where
-  malloc : MallocSpec rt Sr
-  calloc : CallocSpec rt Sr
-  realloc : ReallocSpec rt Sr
-  aligned : PosixMemalignSpec rt Sr
-  free : FreeSpec rt Sr
-  memset : MemsetSpec rt Sr
-  memcpy : MemcpySpec rt Sr
-  memcpyM : MemcpySpec rt Sm
-  mem : MemSpecs rt rt.budget
-  tls : TlsGetAddrSpec rt Sr tb
-  plt : PltJmp "__tls_get_addr"
-  drain : DrainSpecMachine rt Sd (tb + addrOf workerIdDtpoffLabel) off
-  lone : LoneLib rt tb
-  df : DfKept
-  pool : PoolInitSpec rt Si tb off
-  si8 : 8 ≤ Si
-  si : Si + 8 ≤ S
-  pad : max Sr ProverAsm.Statement.Keccak.linearStack + 1408 ≤ S
-  copyM : Sm + 488 ≤ S
-  budget : rt.budget ≤ S2
-  claim : S2 + 2728 ≤ Sd
-  linear : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328
-  fillB : rt.budget + 51608 ≤ Sd
-  fillS : 51888 ≤ Sd
-  fillD : 72464 + Sd + drainFrame + 8 ≤ S
-  fillL : Sr + 72464 + 8 ≤ S
-  fillI : Si + 72464 + 8 ≤ S
-
-/-- `ColdLibs` with the flag at the return of `POOL`'s setup, in the place of `DfKept`. -/
+/-- **The library of the build**: the contracts of the C library, of `POOL`'s setup with the direction flag clear at the return, and of its drain, with their stacks. -/
 structure ColdLibsDf [Host] (rt : Runtime) (S Sr Sd S2 Sm Si : Nat) (tb : BitVec 64) (off : Nat) : Prop where
   malloc : MallocSpec rt Sr
   calloc : CallocSpec rt Sr
@@ -175,11 +143,6 @@ variable [Host] {rt : Runtime} {S Sr Sd S2 Sm Si : Nat} {σ : RtState} {tb : Bit
       {m : MachineData}
   {cd kt kj ka kr kf kb kl kn kR kL kc km : Nat}
 
-/-- `ColdLibs` gives it, on a host where every step keeps the direction flag. -/
-theorem ColdLibs.toDf (C : ColdLibs rt S Sr Sd S2 Sm Si tb off) : ColdLibsDf rt S Sr Sd S2 Sm Si tb off :=
-  ⟨C.malloc, C.calloc, C.realloc, C.aligned, C.free, C.memset, C.memcpy, C.memcpyM, C.mem, C.tls, C.plt, C.drain, C.lone, .of_spec C.df C.pool, C.pool, C.si8, C.si, C.pad, C.copyM, C.budget, C.claim, C.linear,
-    C.fillB, C.fillS, C.fillD, C.fillL, C.fillI⟩
-
 /-- The memory functions at the runtime that owns the hole. -/
 theorem memSpecs_hole {d0 : DataMem} {B : Nat} (h : MemSpecs rt B) : MemSpecs (holeRt rt d0) B :=
   h.of_inv fun _ d ⟨σ0, e, h1, _⟩ ↦ ⟨σ0, d, h1, fun q hq ↦ ⟨by rw [e]; exact .inl hq, rfl⟩⟩
@@ -199,14 +162,6 @@ theorem ColdLibsDf.fills (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off)
       (by omega)
     b1 b2 b3 b4 b5 b6 b7 (free_hole C.free) (calloc_hole C.calloc) (memcpy_hole C.memcpy)
     (tls_get_addr_hole C.tls) C.plt (memSpecs_hole C.mem) (by rw [ho]; exact drainSpec_hole C.drain)
-
-/-- **The table fills for each place of the pool**, with the hole owned: `ColdLibsDf.fills`. -/
-theorem ColdLibs.fills (C : ColdLibs rt S Sr Sd S2 Sm Si tb off)
-    (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code cd)
-    (hfc : S4.FillsCode) (Stp : MachineState → Prop) (d0 : DataMem) (T : Nat) (p wp : BitVec 64) (sc : Scratches)
-        (ho : sc.off = off) :
-    FillsRun Stp (holeRt rt d0) S cd T p wp (tb + addrOf workerIdDtpoffLabel) tb sc :=
-  C.toDf.fills hp hfc Stp d0 T p wp sc ho
 
 /-- **A stop that a run from `s` reaches inside the setup**, as runs: from `s` to the setup's entry, and from there to the
 stop. -/

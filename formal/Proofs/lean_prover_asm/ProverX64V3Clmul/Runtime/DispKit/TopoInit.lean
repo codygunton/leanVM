@@ -15,7 +15,7 @@ runs that path to the ends of `head_stepU`, the path with `TOPOLOGY` initialized
 
 - `TopoInitIn`: the initializer's contract as this path uses it. It is a hypothesis; nothing here
   proves the pinned initializer. It has the stops `Stp`, a caller's premise `Rd` on the entry state and
-  other bytes `G` the call may write as parameters. `TopoInitIn.of_spec` gives it from `TopologyInitSpec`,
+  other bytes `G` the call may write as parameters,
   for an `Rd` with what that contract asks beyond the head's facts (`TopoSetupIn`: the fresh or complete `Once`
   word, std's statics, the image's constants) and a `G` with the statics it writes besides `TOPOLOGY` (`topoStatics`);
 - `HeadInvT`: the head's facts with neither static initialized;
@@ -218,22 +218,6 @@ structure TopoSetupIn [Kraken.Labels] (S : Nat) (σ : RtState) (tb : BitVec 64) 
   image : TopoImage S σ (σ.tls 0) m
   errno : OnceErrnoSlot S m
   errnoTopo : Apart (addrOf topologyLabel) topoSize (gotAddr "__errno_location") 8
-
-/-- **`TopologyInitSpec` gives the slow path's contract**, in a host whose every step keeps the direction flag, for a
-premise `Rd` that gives what it asks (`TopoSetupIn`) and bytes `G` that hold the statics it writes besides `TOPOLOGY`. -/
-theorem TopoInitIn.of_spec [Host] (hdk : DfKept) {rt : Runtime} {S : Nat} {tb : BitVec 64} (h : TopologyInitSpec rt S tb)
-    {Rd : RtState → MachineData → Prop} {G : BitVec 64 → Prop} (hRd : ∀ σ m, Rd σ m → TopoSetupIn S σ tb m)
-    (hG : ∀ q, InStatics (topoStatics tb) q → G q) :
-    TopoInitIn (TopologyInitEnd AtStop) rt S Rd G := fun σ m ⟨h1, h2, h3, h4, h5, hdf, hal, hR⟩ ↦ by
-  have hI := hRd σ m hR
-  have hw : ∀ q, (InRange (addrOf topologyLabel) 24 q ∨ InStatics (topoStatics (σ.tls 0)) q) →
-      InRange (addrOf topologyLabel) topoSize q ∨ G q := fun q hq ↦ hq.imp_right fun hq ↦ hG q (hI.tls0 ▸ hq)
-  refine (Eventually.dfKept hdk (h σ m ⟨h1, hI.tls0, h2, h3, fun p hp ↦ ⟨h4 p hp, hI.off p hp⟩, h5, hI.once, hI.statics,
-    hI.kept, hI.std, hI.vtable, hI.random, hI.image, hI.errno, hI.errnoTopo, hdf, hal⟩)).mono fun _ h' ↦ h'.1.imp_left ?_
-  rintro ⟨hpc, hsp, σ', T, ⟨hsv, hinv, hla, hso, hown, hgot⟩, hpost⟩
-  exact ⟨hpc, hsp, ⟨σ', T, ⟨hsv, hinv, hla, fun q hq ↦ hso q fun hx ↦ hq (hx.imp_right fun hx ↦
-      hx.imp_right fun hx ↦ hx.imp_left (hw q)),
-    fun q hq ↦ (hown q hq).imp_right fun hx ↦ hx.imp_right (hw q), hgot⟩, hpost⟩, h'.2.trans hdf⟩
 
 /-! ## The call on the slow path -/
 
@@ -821,7 +805,6 @@ theorem topo_step (H : HeadCode code K rs) (hp : Placed code k) {jt : List (Nat 
 
 end
 
-#guard_axioms TopoInitIn.of_spec
 #guard_axioms cold_call
 #guard_axioms HeadInvT.headInvU_of_topo
 #guard_axioms topo_step

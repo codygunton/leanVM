@@ -21,10 +21,8 @@ code's two parts, on the two sides of that call:
 - `resume_run`: from a return of that call with RAX `0`, in any memory with `Once::call`'s frame as it was and the word
   `0`, the code returns to its caller, as on a COMPLETE word.
 
-**What is missing between them**: a contract of `syscall` for `FUTEX_WAIT_BITSET` (operation `137`). `FutexWakeSpec` is
-for
-the wake operations only. A return with an error (RAX negative) also needs a contract of `__errno_location`. No contract
-is assumed here for either call.
+**Between them** is the call of `syscall` for `FUTEX_WAIT_BITSET` (operation `137`). `FutexWakeSpec` is for the wake operations only, and no contract is assumed here. `OnceAgain.lean`
+has the code after any return of that call, also with RAX negative, where it calls `__errno_location`.
 -/
 
 namespace ProverAsm.Runtime.OnceWalk
