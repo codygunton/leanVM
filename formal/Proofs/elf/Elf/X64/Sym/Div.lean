@@ -50,7 +50,7 @@ variable [Host] {env : Env} {S : SState} {m : MachineData}
 quotient and the remainder, variables `i` and `j` of the environment. The step accesses no memory,
 so it is within any `Rd` and `Wr`. -/
 theorem step_divAcc {Rd Wr : BitVec 64 → Prop} {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64}
-    {k : Nat} (hk : Own [divDir w r] k) (hm : Match env S m)
+    {k : Nat} (hk : [divDir w r].IsInfixAt Host.prog k) (hm : Match env S m)
     (hrdx : low w (m.regs.get64 .rdx) = 0) (hb : low w (m.regs.get64 r) ≠ 0) {i j : Nat}
     (hq : env.vars i = udivW w (m.regs.get64 .rax) (m.regs.get64 r))
     (hrm : env.vars j = umodW w (m.regs.get64 .rax) (m.regs.get64 r)) :
@@ -91,9 +91,7 @@ theorem step_div {w : Width} (hw : w = .W32 ∨ w = .W64) {r : Reg64} {k : Nat}
     (hrm : env.vars j = umodW w (m.regs.get64 .rax) (m.regs.get64 r)) :
     Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧ Match env (afterDiv i j S) st.data)
       ⟨m, Host.addrOf k⟩ :=
-  let H := ‹Host›
-  letI : Host := H.relabel fun _ => false
-  (step_divAcc (Rd := fun _ => False) (Wr := fun _ => False) hw (@own_relabel H _ _ hk) hm hrdx hb hq hrm).step1
+  (step_divAcc (Rd := fun _ => False) (Wr := fun _ => False) hw hk hm hrdx hb hq hrm).step1
 
 /-- `divb r`, `r` a byte register. -/
 abbrev divbDir (r : Reg64) : Directive := divDir .W8 r

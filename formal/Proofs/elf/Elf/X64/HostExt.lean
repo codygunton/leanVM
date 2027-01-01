@@ -82,7 +82,6 @@ def mkX64HostExt (spec : X64ElfSpec) (lay : X64ElfLayout) (X : List (FlatSec Ins
     · simp only [X64ElfLayout.structuralOkExt, Bool.and_eq_true] at hX
       exact flatSecsOk_addr_determines_offset (Const := ConstExpr) (lay.flatLayoutExt spec X)
         (.int64 0) (lay.sortedSectionsExt spec X) hne rfl hX.1.2
-  isLib := fun _ => false
 
 /-- The bytes of the first `j` directives of a section. -/
 def secOffset (s : FlatSec Instr ConstExpr) (j : Nat) : Nat :=
@@ -161,7 +160,7 @@ theorem X64ElfLayout.structuralOkExt_addrOf (hX : lay.structuralOkExt spec X = t
     rw [hsec] at h
     exact h
   have hget := List.isInfixAt_iff_getElem?.mp hinf
-  refine ⟨flatOffsetOf (lay.sortedSectionsExt spec X) m, ⟨hinf, fun j hj => ?_, fun _ _ => rfl⟩, ?_⟩
+  refine ⟨flatOffsetOf (lay.sortedSectionsExt spec X) m, ⟨hinf, fun j hj => ?_⟩, ?_⟩
   · cases hd : s.prog[j] with
     | label l =>
       obtain ⟨hkj, hg⟩ := List.getElem?_eq_some_iff.mp (hget j hj)

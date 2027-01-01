@@ -57,27 +57,25 @@ private theorem directives_strip_acc [Kraken.Labels] (K : Keep) (ds : List (Krak
 
 /-- A confined step of the stripped host is one of the host, the vector registers and the direction flag kept. -/
 theorem step1Acc_lift_stripZmmsDf [h : Host] {s : MachineState} {P Q : MachineState → Prop}
-    (hstep : @step1Acc (stripZmmsDfHost h) Rd Wr (@Host.exe (stripZmmsDfHost h)) s P)
+    (hstep : step1Acc Rd Wr (@Host.exe (stripZmmsDfHost h)) s P)
     (hPQ : ∀ st', st'.data.zmms = s.data.zmms → st'.data.df = s.data.df → P st' → Q st') :
     step1Acc Rd Wr Host.exe s Q := by
   have h2 : step1 Host.exe s fun st' => st'.data.zmms = s.data.zmms ∧ st'.data.df = s.data.df :=
-    step1_lift_stripZmmsDf (P := P) (Kraken.Effects.AllAcc.all hstep.2) fun _ hz hd _ => ⟨hz, hd⟩
+    step1_lift_stripZmmsDf (P := P) (Kraken.Effects.AllAcc.all hstep) fun _ hz hd _ => ⟨hz, hd⟩
   have h1 : step1Acc Rd Wr Host.exe s P := by
-    refine ⟨fun hl => hstep.1 (by rw [lib_stripHost zmmsDfKeep h]; exact hl), ?_⟩
-    replace hstep := hstep.2
-    unfold Sym.step1AccAny Executable.step at hstep ⊢
+    unfold step1Acc Executable.step at hstep ⊢
     have hL := stripHost_labels zmmsDfKeep h
     simp only [instLabelsOfHost] at hL
     dsimp only at hstep ⊢
     rw [hL, directivesAtAddress_strip zmmsDfKeep h] at hstep
     exact directives_strip_acc zmmsDfKeep _
       (fun sd hsd => pos_of_mem_directivesAtAddress zmmsDfKeep h hsd) s.pc hstep
-  exact ⟨h1.1, allAcc_and (fun st' hp hz => hPQ st' hz.1 hz.2 hp) h1.2 h2⟩
+  exact allAcc_and (fun st' hp hz => hPQ st' hz.1 hz.2 hp) h1 h2
 
 /-- **The lift of a confined run**: a run of `stripZmmsDfHost h` that accesses only `Rd` and `Wr` is one of `h`, and keeps
 the vector registers and the direction flag. -/
 theorem Eventually.lift_stripZmmsDfAcc [h : Host] {s : MachineState} {Q : MachineState → Prop}
-    (hev : Eventually (@step1Acc (stripZmmsDfHost h) Rd Wr (@Host.exe (stripZmmsDfHost h))) Q s) :
+    (hev : Eventually (step1Acc Rd Wr (@Host.exe (stripZmmsDfHost h))) Q s) :
     Eventually (step1Acc Rd Wr Host.exe)
       (fun st => Q st ∧ st.data.zmms = s.data.zmms ∧ st.data.df = s.data.df) s := by
   induction hev with

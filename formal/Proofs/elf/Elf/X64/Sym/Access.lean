@@ -7,8 +7,7 @@ public import Elf.X64.Sym.Basic
 
 `Kraken.Effects.AllAcc Rd Wr post`: Kraken's `Effects.All post` with the accesses that Kraken's
 semantics asks for checked, every read (`require_read_access`) of bytes of `Rd` and every write
-(`require_write_access`) of bytes of `Wr`; `Sym.step1Acc Rd Wr exe` is `step1 exe` with that check, from a place
-that is not the C library's (`Host.lib`), and `Sym.step1AccAny Rd Wr exe` from any place.
+(`require_write_access`) of bytes of `Wr`; `Sym.step1Acc Rd Wr exe` is `step1 exe` with that check.
 They are the runtime contracts' `AllIn` and `step1In` (`Elf.X64.Sym.WalkIn`), here without the
 runtime's statement.
 
@@ -146,59 +145,16 @@ theorem _root_.Kraken.Effects.AllAcc.write {A : BitVec 64} {n : Nat}
     (fun _ _ hs hk => And.intro hs hk) hok
 
 /-- One step of the laid out program `exe`, as `step1`, reading only bytes of `Rd` and writing only
-bytes of `Wr`, from any place. -/
-def step1AccAny (Rd Wr : BitVec 64 → Prop) (exe : Executable) (s : MachineState)
-    (post : MachineState → Prop) : Prop :=
-  (Executable.step exe s .done).AllAcc Rd Wr post
-
-section
-variable [Host]
-
-/-- One step of the laid out program `exe`, as `step1`, from a place that is not the C library's (`Host.lib`),
-reading only bytes of `Rd` and writing only bytes of `Wr`. -/
+bytes of `Wr`. -/
 def step1Acc (Rd Wr : BitVec 64 → Prop) (exe : Executable) (s : MachineState)
     (post : MachineState → Prop) : Prop :=
-  ¬ Host.lib s.pc ∧ step1AccAny Rd Wr exe s post
-
-/-- **The block `ds` is the program's own from directive `k`**: it sits there, and none of it is the C library's. -/
-def Own (ds : List Directive) (k : Nat) : Prop :=
-  ds.IsInfixAt Host.prog k ∧ ∀ j < ds.length, Host.isLib (k + j) = false
-
-/-- A placed function is the program's own. -/
-theorem _root_.NativeRustcX64.Placed.own {F : List Directive} {k : Nat} (h : Placed F k) : Own F k := ⟨h.1, h.2.2⟩
-
-/-- A host in which nothing is the library's: each block of the program is its own. -/
-theorem own_relabel {ds : List Directive} {k : Nat} (h : ds.IsInfixAt Host.prog k) :
-    @Own (Host.relabel ‹Host› fun _ => false) ds k := ⟨h, fun _ _ => rfl⟩
-
-theorem Own.cons {d : Directive} {ds : List Directive} {k : Nat} (h : Own (d :: ds) k) :
-    Host.prog[k]? = some d ∧ Own ds (k + 1) :=
-  ⟨h.1.cons.1, h.1.cons.2, fun j hj => by
-    have := h.2 (j + 1) (by simpa using hj)
-    rwa [show k + (j + 1) = k + 1 + j by omega] at this⟩
-
-theorem Own.append {a b : List Directive} {k : Nat} (h : Own (a ++ b) k) : Own a k ∧ Own b (k + a.length) :=
-  ⟨⟨h.1.append.1, fun j hj => h.2 j (by rw [List.length_append]; omega)⟩, h.1.append.2, fun j hj => by
-    have := h.2 (a.length + j) (by rw [List.length_append]; omega)
-    rwa [← Nat.add_assoc] at this⟩
-
-/-- A block of an own block is own. -/
-theorem Own.sub {a b : List Directive} {k i : Nat} (h : Own b k) (ha : a.IsInfixAt b i) (hne : a ≠ []) : Own a (k + i) :=
-  ⟨ha.trans h.1 hne, fun j hj => by
-    have hl := (List.getElem?_eq_some_iff.mp (List.isInfixAt_iff_getElem?.mp ha j hj)).1
-    have := h.2 (i + j) hl
-    rwa [← Nat.add_assoc] at this⟩
-
-/-- `Own.sub`, the place given. -/
-theorem Own.sub_of {a b : List Directive} {k i n : Nat} (ha : a.IsInfixAt b i) (h : Own b k) (hne : a ≠ []) (hn : k + i = n) : Own a n :=
-  hn ▸ h.sub ha hne
+  (Executable.step exe s .done).AllAcc Rd Wr post
 
 /-- One step of `exe` reading only bytes of `env`'s regions and writing only bytes of its writable
 regions. -/
 abbrev step1Env (env : Env) (exe : Executable) : MachineState → (MachineState → Prop) → Prop :=
   step1Acc env.Rd env.Wr exe
 
-omit [Host] in
 /-- A run under one step relation is a run under a weaker one. -/
 theorem _root_.Eventually.of_imp {σ : Type} {R₁ R₂ : σ → (σ → Prop) → Prop}
     (himp : ∀ s P, R₁ s P → R₂ s P) {P : σ → Prop} {s : σ} (h : Eventually R₁ P s) :
@@ -207,7 +163,6 @@ theorem _root_.Eventually.of_imp {σ : Type} {R₁ R₂ : σ → (σ → Prop) �
   | done s hp => exact .done s hp
   | step s mid hs _ ih => exact .step s mid (himp _ _ hs) ih
 
-omit [Host] in
 /-- A run to `p` is a run to any weaker `q`, under any step relation. -/
 theorem _root_.Eventually.monoR {σ : Type} {R : σ → (σ → Prop) → Prop} {p q : σ → Prop} {s : σ}
     (h : Eventually R p s) (k : ∀ s', p s' → q s') : Eventually R q s :=
@@ -216,15 +171,13 @@ theorem _root_.Eventually.monoR {σ : Type} {R : σ → (σ → Prop) → Prop} 
 /-- A run whose accesses are in `Rd` and `Wr` is a run. -/
 theorem _root_.Eventually.step1 {exe : Executable} {P : MachineState → Prop} {s : MachineState}
     (h : Eventually (step1Acc Rd Wr exe) P s) : Eventually (step1 exe) P s :=
-  Eventually.of_imp (fun _ _ h => Kraken.Effects.AllAcc.all h.2) h
+  Eventually.of_imp (fun _ _ h => Kraken.Effects.AllAcc.all h) h
 
 /-- A run whose accesses are in `Rd` and `Wr` has them in larger sets. -/
 theorem _root_.Eventually.accMono {Rd' Wr' : BitVec 64 → Prop} (hRd : ∀ q, Rd q → Rd' q)
     (hWr : ∀ q, Wr q → Wr' q) {exe : Executable} {P : MachineState → Prop} {s : MachineState}
     (h : Eventually (step1Acc Rd Wr exe) P s) : Eventually (step1Acc Rd' Wr' exe) P s :=
-  Eventually.of_imp (fun _ _ h => ⟨h.1, Kraken.Effects.AllAcc.mono hRd hWr h.2⟩) h
-
-end
+  Eventually.of_imp (fun _ _ h => Kraken.Effects.AllAcc.mono hRd hWr h) h
 
 /-- `Rd` holds every byte of every region of `env`. -/
 theorem Env.rd_sub {env : Env}

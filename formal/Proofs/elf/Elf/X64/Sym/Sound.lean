@@ -110,7 +110,7 @@ variable [Host] {env : Env}
 /-- One directive of the program, run from its address, as `Host.eventually_of_interp`: the machine
 inevitably reaches what the directive's semantics leads to, its accesses in `env`'s regions. -/
 theorem Host.eventually_of_interpE {k : Nat} {d : Directive} {p : Program}
-    (hdp : Own (d :: p) k) {post : MachineState → Prop} {s : MachineData}
+    (hdp : (d :: p).IsInfixAt Host.prog k) {post : MachineState → Prop} {s : MachineData}
     (h : (d.interp s ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
       (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).AllEnv env post) :
     Eventually (step1Env env Host.exe) post ⟨s, Host.addrOf k⟩ := by
@@ -122,8 +122,8 @@ theorem Host.eventually_of_interpE {k : Nat} {d : Directive} {p : Program}
     have haddr : Host.addrOf (k + 1) = Host.addrOf k := by simpa [hsize] using hsucc
     simpa [haddr, inert_of_size_zero hd hsize _ ⟨_, _⟩ rfl, Kraken.Effects.AllAcc] using h
   | _ + 1 =>
-    refine .step _ post ⟨Host.not_lib_addrOf (hdp.2 0 (Nat.zero_lt_succ _)) (by omega), ?_⟩ fun _ => .done _
-    unfold step1AccAny Executable.step
+    refine .step _ post ?_ fun _ => .done _
+    unfold step1Env step1Acc Executable.step
     dsimp only
     rw [show Host.exe = Host.prog.toExecutable from rfl,
       Directives.interp_directivesAtAddress_of_zeroSizePrefix (p := Host.prog)
@@ -133,7 +133,7 @@ theorem Host.eventually_of_interpE {k : Nat} {d : Directive} {p : Program}
 
 /-- One directive of a block: a label falls through, an instruction is sound, its accesses in
 `env`'s regions. -/
-theorem stepD_okE {d : Directive} {p : Program} {k : Nat} (hdp : Own (d :: p) k)
+theorem stepD_okE {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
     {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
     (h : stepD d S = some (S', x))
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf k.succ).toBitVec) :
@@ -178,9 +178,7 @@ theorem stepD_ok_ro {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsIn
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf k.succ).toBitVec) :
     Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧
       PcOk env x (Host.addrOf k.succ) st) ⟨m, Host.addrOf k⟩ :=
-  let H := ‹Host›
-  letI : Host := H.relabel fun _ => false
-  (stepD_okE (@own_relabel H _ _ hdp) hwf hm h hret).step1
+  (stepD_okE hdp hwf hm h hret).step1
 
 theorem stepD_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
     {S S' : SState} {x : Exit} {m : MachineData} (hwf : env.WF) (hm : Match env S m)
@@ -192,7 +190,7 @@ theorem stepD_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfix
 
 /-- **A call through a symbolic target** (`stepCallVal`): the machine reaches the value's address
 with the return address `Host.addrOf k.succ` at RSP, in a state `S'` describes. -/
-theorem stepCallVal_okE {d : Directive} {p : Program} {k : Nat} (hdp : Own (d :: p) k)
+theorem stepCallVal_okE {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
     {S S' : SState} {v : Sym} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
     (h : stepCallVal d S = some (S', v)) (hret : env.ret = (Host.addrOf k.succ).toBitVec) :
     Eventually (step1Env env Host.exe) (fun st => Match env S' st.data ∧
@@ -216,12 +214,10 @@ theorem stepCallVal_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).I
     (h : stepCallVal d S = some (S', v)) (hret : env.ret = (Host.addrOf k.succ).toBitVec) :
     Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧
       st.pc = Int64.ofBitVec (v.eval env) ∧ retOf st.data = Host.addrOf k.succ) ⟨m, Host.addrOf k⟩ :=
-  let H := ‹Host›
-  letI : Host := H.relabel fun _ => false
-  (stepCallVal_okE (@own_relabel H _ _ hdp) hwf hm h hret).step1
+  (stepCallVal_okE hdp hwf hm h hret).step1
 
 /-- **A jump through a symbolic target** (`stepJmpVal`): the machine reaches the value's address. -/
-theorem stepJmpVal_okE {d : Directive} {p : Program} {k : Nat} (hdp : Own (d :: p) k)
+theorem stepJmpVal_okE {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
     {S : SState} {v : Sym} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
     (h : stepJmpVal d S = some v) :
     Eventually (step1Env env Host.exe) (fun st => Match env S st.data ∧
@@ -245,13 +241,11 @@ theorem stepJmpVal_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).Is
     (h : stepJmpVal d S = some v) :
     Eventually (step1 Host.exe) (fun st => Match env S st.data ∧
       st.pc = Int64.ofBitVec (v.eval env)) ⟨m, Host.addrOf k⟩ :=
-  let H := ‹Host›
-  letI : Host := H.relabel fun _ => false
-  (stepJmpVal_okE (@own_relabel H _ _ hdp) hwf hm h).step1
+  (stepJmpVal_okE hdp hwf hm h).step1
 
 /-- **A `lock cmpxchg` that may fail** (`stepCmpxchg`): the machine reaches the next directive in the state
 where RAX is the word, with the store (`c` true), or in the other (`c` false). -/
-theorem stepCmpxchg_okE {d : Directive} {p : Program} {k : Nat} (hdp : Own (d :: p) k)
+theorem stepCmpxchg_okE {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).IsInfixAt Host.prog k)
     {S St Sf : SState} {c : SBool} {m : MachineData} (hwf : env.WFRo) (hm : Match env S m)
     (h : stepCmpxchg d S = some (St, Sf, c)) :
     Eventually (step1Env env Host.exe) (fun st =>
@@ -280,13 +274,11 @@ theorem stepCmpxchg_ok {d : Directive} {p : Program} {k : Nat} (hdp : (d :: p).I
     Eventually (step1 Host.exe) (fun st =>
       ((Match env St st.data ∧ c.eval env = true) ∨ (Match env Sf st.data ∧ c.eval env = false)) ∧
         st.pc = Host.addrOf k.succ) ⟨m, Host.addrOf k⟩ :=
-  let H := ‹Host›
-  letI : Host := H.relabel fun _ => false
-  (stepCmpxchg_okE (@own_relabel H _ _ hdp) hwf hm h).step1
+  (stepCmpxchg_okE hdp hwf hm h).step1
 
 /-- **The symbolic executor is sound** under `Env.WFRo`, its accesses in `env`'s regions: a read of
 bytes of a region, a write of bytes of a writable region. -/
-theorem exec_soundE {ds : List Directive} {k : Nat} (hk : Own ds k)
+theorem exec_soundE {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.prog k)
     {S S' : SState} {x : Exit} (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     {m : MachineData} (hm : Match env S m) :
@@ -328,9 +320,7 @@ theorem exec_sound_ro {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.pr
     {m : MachineData} (hm : Match env S m) :
     Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧
       PcOk env x (Host.addrOf (k + ds.length)) st) ⟨m, Host.addrOf k⟩ :=
-  let H := ‹Host›
-  letI : Host := H.relabel fun _ => false
-  (exec_soundE (@own_relabel H _ _ hk) hx hwf hret hm).step1
+  (exec_soundE hk hx hwf hret hm).step1
 
 /-- **The symbolic executor is sound.** Where it runs the block `ds`, placed at directive `k`
 of the program, from `S` to `S'` with exit `x`, the machine inevitably goes from any state `S`

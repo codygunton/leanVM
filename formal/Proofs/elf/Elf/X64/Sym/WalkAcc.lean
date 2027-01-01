@@ -81,7 +81,7 @@ theorem walk_casesAcc (hp : Placed code k) {i : Nat} {S : SState} {lv : List Lea
 
 /-- **The symbolic executor is sound within `Rd` and `Wr`** (`exec_sound`): each step of the block
 reads only bytes of `Rd` and writes only bytes of `Wr`. -/
-theorem exec_soundAcc {ds : List Directive} {k : Nat} (hk : Own ds k)
+theorem exec_soundAcc {ds : List Directive} {k : Nat} (hk : ds.IsInfixAt Host.prog k)
     {S S' : SState} {x : Exit} (hx : exec ds S = some (S', x)) (hwf : env.WFRo)
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     {m : MachineData} (hm : Match env S m)
@@ -95,7 +95,7 @@ theorem exec_soundAcc {ds : List Directive} {k : Nat} (hk : Own ds k)
 
 /-- `exec_then` within `Rd` and `Wr` (`exec_soundAcc`). -/
 theorem exec_thenAcc {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {m : MachineData}
-    {R : MachineState → Prop} (hk : Own ds k) (hx : exec ds S = some (S', x))
+    {R : MachineState → Prop} (hk : ds.IsInfixAt Host.prog k) (hx : exec ds S = some (S', x))
     (hwf : env.WFRo) (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     (hm : Match env S m)
     (hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,
@@ -109,7 +109,7 @@ theorem exec_thenAcc {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} 
 
 /-- `exec_at` within `Rd` and `Wr` (`exec_soundAcc`). -/
 theorem exec_atAcc {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {st : MachineState}
-    {R : MachineState → Prop} (hk : Own ds k) (hx : exec ds S = some (S', x))
+    {R : MachineState → Prop} (hk : ds.IsInfixAt Host.prog k) (hx : exec ds S = some (S', x))
     (hwf : env.WFRo) (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf k) (hm : Match env S st.data)
     (hRd : ∀ (r : Nat) (b : BitVec 64) (n : Nat), env.regions[r]? = some (b, n) → ∀ i < n,

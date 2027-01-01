@@ -39,7 +39,7 @@ theorem _root_.Eventually.bindR {σ : Type} {R : σ → (σ → Prop) → Prop} 
   eventually_trans _ _ _ _ h k
 
 /-- A run within one environment's regions is one within another's with the same regions. -/
-theorem _root_.Eventually.envCongr [Host] {env env' : Env} (hr : env.regions = env'.regions)
+theorem _root_.Eventually.envCongr {env env' : Env} (hr : env.regions = env'.regions)
     (hro : env.roRegions = env'.roRegions) {exe : Executable} {P : MachineState → Prop} {s : MachineState}
     (h : Eventually (step1Env env exe) P s) : Eventually (step1Env env' exe) P s := by
   have h1 : env.Rd = env'.Rd := by funext q; simp only [Env.Rd, hr]
