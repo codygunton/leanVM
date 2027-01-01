@@ -166,18 +166,21 @@ def NamedEnd (r : Nat → MachineState) (V : Seen) (e : BitVec 64) (j : Nat) : P
 
 /-! ## What the process keeps -/
 
+/-- **The memory that the runtime can hand out in the call**: its own at the entry, what was not mapped there, and the kept memory with its blocks, as the pool can free a block of its own. -/
+def Free (q : BitVec 64) : Prop := c.σ.own q ∨ (c.m.dmem.get? q).isNone ∨ HeldMem c.σ (fun p ↦ c.M p ∨ TableMem c.t p) q
+
 /-- **What the process has at `d`** in the call `c` or after it, the runtime at `σ`, the kept memory `M` and `TABLE` at `t`:
 
 - `run`, `state`: the runtime's state, and the state that a later call needs;
-- `own`: the runtime owns what it owned at the entry, or memory that was not mapped there;
+- `own`: the runtime owns what it owned at the entry, memory that was not mapped there, or memory that was kept, as a block that the pool gave back;
 - `blocks`: each block that was live at the entry and had none of the kept memory is live, and has no kept byte. The caller's own blocks are such, so the caller may free them. The pool may free a block of its own;
-- `fresh`: each other live block was the runtime's memory or not mapped at the entry. -/
+- `fresh`: each other live block is of such memory. -/
 structure Kept (σ : RtState) (M : BitVec 64 → Prop) (t : Option GPowHdr) (d : MachineData) : Prop where
   run : RtAt c.rt σ d.dmem
   state : KeptState σ c.tb c.off M t d
-  own : ∀ q, σ.own q → c.σ.own q ∨ (c.m.dmem.get? q).isNone
+  own : ∀ q, σ.own q → Free c q
   blocks : ∀ b ∈ c.σ.live, ¬ Meets (fun p ↦ c.M p ∨ TableMem c.t p) b → b ∈ σ.live ∧ ∀ q, InRange b.1 b.2 q → ¬ KeptByte σ c.tb M t q
-  fresh : ∀ b ∈ σ.live, b ∈ c.σ.live ∨ ∀ q, InRange b.1 b.2 q → c.σ.own q ∨ (c.m.dmem.get? q).isNone
+  fresh : ∀ b ∈ σ.live, b ∈ c.σ.live ∨ ∀ q, InRange b.1 b.2 q → Free c q
 
 /-- **The memory that the call may change**: the output's words 2 and 3, its buffer, the stack, the runtime's memory, the prover's statics, the calling thread's thread-locals, the pool, and memory that was not mapped. -/
 def Frame (q : BitVec 64) : Prop := RetFrame c.n 8 c.σ.own (ReturnW c.σ c.tb c.pool c.m.dmem) c.buf c.cap c.m q
