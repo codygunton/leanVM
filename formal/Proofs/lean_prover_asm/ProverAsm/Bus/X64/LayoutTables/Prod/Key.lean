@@ -210,7 +210,7 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144
     have hrdi : (reg st1.data .rdi).toNat = 544 := by
       rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 544) rfl]; rfl
     rcases hal.2 with ⟨h0, hl2⟩ | ⟨h0, hH, hal8, hl2⟩
-    · exact .inl ⟨h0, by rw [hl2, hl]⟩
+    · exact .inl ⟨h0, by rw [hl2.1, hl]⟩
     · rw [hrdi] at hl2 hH hal8
       exact .inr ⟨h0, by rw [hl2, hl], newBlk_of_handed_rt hk0 hrt1.2 hH, hal8 3 (by decide) (by decide)⟩
   · -- any other exponent: the loop's head

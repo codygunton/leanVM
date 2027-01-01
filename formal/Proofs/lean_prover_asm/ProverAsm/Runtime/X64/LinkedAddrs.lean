@@ -228,7 +228,7 @@ theorem section_addr {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {s : Fl
     (hs : s ∈ lay.rawSectionsExt spec X) {l : Label} {rest : Program} (hp : s.prog = .label l :: rest) :
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     (addrOf l).toNat = s.vaddr := by
-  have h := X64ElfLayout.structuralOkExt_label hX hs hp
+  have h := X64ElfLayout.structuralOkExt_label (L := Lb) (R := Rf) (tp := tp) hX hs hp
   have hlt := section_lt hX hs
   unfold addrOf
   rw [h, Int64.toBitVec_ofNat', BitVec.toNat_ofNat]
@@ -282,7 +282,7 @@ theorem span_fits {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {r : Rg} (
     letI : Host := mkX64HostExt spec lay X hX Lb Rf tp
     r.Fits := by
   obtain ⟨s, hs, ⟨_, hp⟩, hn⟩ := h
-  have e := section_addr hX hs hp
+  have e := section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hs hp
   have := section_lt hX hs
   unfold Rg.Fits Rg.lo
   rw [e]
@@ -323,7 +323,7 @@ theorem span_off {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {r r' : Rg}
     rw [hp] at hp'
     exact he (Kraken.Directive.label.inj (List.cons.inj hp').1)
   have hap := pairwise_mem (fun h ↦ h.symm) (X64ElfLayout.structuralOkExt_pairwise hX) hs hs' hne
-  have e := section_addr hX hs hp
+  have e := section_addr (Lb := Lb) (Rf := Rf) (tp := tp) hX hs hp
   have e' := section_addr hX hs' hp'
   unfold Rg.Off Rg.lo
   rw [e, e']
@@ -377,7 +377,7 @@ theorem linkOk_of_layout {Lb Rf tp} (hX : lay.structuralOkExt spec X = true) {I 
       ∃ g ∈ roRg I ++ gotRg (I.got ++ I.weak) ++ tlsRg I ++ stRg I, g.at = r := fun h ↦
     (List.mem_append.mp h).elim (fun h ↦ let ⟨g, hg, e⟩ := fixed_at h; ⟨g, List.mem_append_left _ hg, e⟩)
       fun h ↦ let ⟨g, hg, e⟩ := writable_at h; ⟨g, List.mem_append_right _ hg, e⟩
-  have fits := fun {g} hg ↦ span_fits hX (r := g) (hs g hg)
+  have fits := fun {g} hg ↦ span_fits (Lb := Lb) (Rf := Rf) (tp := tp) hX (r := g) (hs g hg)
   refine ⟨fun r h ↦ ?_, fun r h ↦ ?_, fun r h w hw q hq ↦ ?_, fun a h ↦ ?_, fun a h b hb hne ↦ ?_, fun r h l hl ↦ ?_,
     fun l hl r h ↦ ?_, fun g h ↦ ?_⟩
   · obtain ⟨g, hg, rfl⟩ := all h

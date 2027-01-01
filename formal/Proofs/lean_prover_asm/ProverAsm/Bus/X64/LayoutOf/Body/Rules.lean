@@ -125,7 +125,7 @@ theorem AtB.alloc (C : Ctx rt S σ0 lb lm rows m0) (hA : AtB k nb rt S σ0 m0 A 
     exact (hd' a ⟨b, List.mem_append_right _ (hin d2 b hb), hba⟩).trans
       (hs a ⟨b, List.mem_append_left _ hb, hba⟩ fun ⟨_, h, _⟩ ↦ nomatch h)
   rcases hres with ⟨h0, hl⟩ | ⟨h0, hh, hal, hl⟩
-  · refine ⟨σ2, [], [], bx g ++ blks nb A g, hE [] (by rw [hl]; exact .rfl) (fun _ h ↦ nomatch h),
+  · refine ⟨σ2, [], [], bx g ++ blks nb A g, hE [] (by rw [hl.1]; exact .rfl) (fun _ h ↦ nomatch h),
         (fun _ h ↦ nomatch h),
       .rfl, ?_, fun hs ↦ hPd hs fun h ↦ absurd h0 h⟩
     simp only [hgj, h0, mal, ite_true, List.nil_append]

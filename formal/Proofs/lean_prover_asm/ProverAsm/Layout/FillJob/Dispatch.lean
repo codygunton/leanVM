@@ -21,7 +21,7 @@ open ProverAsm.Model.Witness.Tables (TableKind)
 public section
 
 section
-variable [Kraken.Labels] {kind : TableKind} {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × Nat)} {d : DataMem}
+variable [Host] {kind : TableKind} {y : FillEnv} {a : FillArgs} {tb : List (BitVec 64 × Nat)} {d : DataMem}
 
 theorem FillInv.layout (h : FillInv kind y a tb d) : FillLayout kind a :=
   FillLayout.of_columnsOut h.2.2.2.2.2.2.2.2.2.2.2.2.1

@@ -386,14 +386,15 @@ theorem step_state {e : Executable} {st : MachineState} {Q : MachineState → Pr
   | _ => exact h.elim
 
 /-- A run that must reach `Q` reaches a state of it, if it starts with the thread's base. -/
-theorem reached {e : Executable} {st : MachineState} {Q : MachineState → Prop} (hb : st.data.fsBase = Host.tp) (h : Eventually (step1 e) Q st) : ∃ st', Q st' := by
-  have key : ∀ {s P}, Eventually (_root_.step1 e) P s → ∃ s', P s' := fun h ↦ by
+theorem reached {e : Executable} {st : MachineState} {Q : MachineState → Prop} (hb : st.data.fsBase = Host.tp) (hlive : ∀ s, Host.library.entry s.pc → ∃ t, Host.library.ans s t) (h : Eventually (step1 e) Q st) : ∃ st', Q st' := by
+  have key : ∀ {s P}, Eventually (Host.stepOn e) P s → ∃ s', P s' := fun h ↦ by
     induction h with
     | done s hs => exact ⟨s, hs⟩
     | step s Q' hs _ ih =>
-      obtain ⟨s', hs'⟩ := step_state hs
+      -- an answer of the library is a state of `Q'`, if there is one: see `hlive`
+      obtain ⟨s', hs'⟩ := hs.elim (fun h ↦ (hlive s h.1).imp fun t ht ↦ h.2 t ht) fun h ↦ step_state h.2
       exact ih s' hs'
-  exact (key (eventually_of_step1At h hb)).imp fun _ h ↦ h.1
+  exact (key (h.atBase hb)).imp fun _ h ↦ h.1
 
 /-- **The contract's post for two threads holds of a real end**: some memory `m'` that the setup leaves from `mS` meets it, with `COUNTER`
 at `2`. -/

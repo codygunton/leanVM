@@ -119,19 +119,19 @@ theorem RunsBy.runTo (h : RunsBy exe R a b) : RunTo exe a b := by
   | step _ _ h3 _ ih => exact .step h3 ih
 
 /-- **A run that surely ends in `Q` ends there first**: it meets no state of `R` before, if `R` is in `Q`. -/
-theorem eventually_runsBy (hR : ∀ s, R s → Q s) {tp : UInt64} (h : Eventually (step1At tp exe) Q s) :
-    Eventually (step1At tp exe) (fun st ↦ Q st ∧ RunsBy exe R s st) s := by
+theorem eventually_runsBy (hR : ∀ s, R s → Q s) (h : Eventually (step1 exe) Q s) :
+    Eventually (step1 exe) (fun st ↦ Q st ∧ RunsBy exe R s st) s := by
   induction h with
   | done s hq => exact .done _ ⟨hq, .refl s⟩
   | step s mid hs _ ih =>
     by_cases hq : Q s
     · exact .done _ ⟨hq, .refl s⟩
-    · exact .step _ (fun st ↦ (mid st ∧ StepTo exe s st) ∧ ∃ Q, Host.stepOn exe s Q) (fun ht ↦ Sym.all_mono (fun _ h ↦ ⟨h, _, hs ht⟩) (all_meet (hs ht))) fun st h ↦
+    · exact .step _ (fun st ↦ (mid st ∧ StepTo exe s st) ∧ ∃ Q, Host.stepOn exe s Q) (fun ht ↦ stepOn_mono (fun _ h ↦ ⟨⟨h.1, h.2.2⟩, h.2.1⟩) (stepOn_meet (hs ht))) fun st h ↦
         eventually_weaken _ _ _ st (fun _ h' ↦ ⟨h'.1, .step (fun hr ↦ hq (hR _ hr)) h.2 h.1.2 h'.2⟩) (ih st h.1.1)
 
 /-- **A run from `s` ends in no state that it does not reach.** -/
-theorem eventually_tied {tp : UInt64} {G : MachineState → Prop} (h : Eventually (step1At tp exe) (fun st ↦ Q st ∨ G st ∨ ¬ Runs exe s st) s) :
-    Eventually (step1At tp exe) (fun st ↦ Q st ∨ G st) s :=
+theorem eventually_tied {G : MachineState → Prop} (h : Eventually (step1 exe) (fun st ↦ Q st ∨ G st ∨ ¬ Runs exe s st) s) :
+    Eventually (step1 exe) (fun st ↦ Q st ∨ G st) s :=
   eventually_weaken _ _ _ s (fun _ h' ↦ h'.1.imp_right fun hg ↦ hg.resolve_right fun hn ↦ hn h'.2) (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h)
 
 section

@@ -130,7 +130,7 @@ theorem runs_base (hr : Runs Host.exe a c) : c.data.fsBase = a.data.fsBase := by
   | refl a => rfl
   | step _ h2 h3 _ ih =>
     obtain ⟨Q, hQ⟩ := h2
-    exact ih.trans (h3 _ (step1_fsBase hQ)).2
+    exact ih.trans (h3 _ (stepOn_fs hQ)).2
 
 private theorem along_raw (h : Eventually (Host.step) Q a) (hr : Runs Host.exe a c) :
     (∃ q, Q q ∧ Runs Host.exe a q ∧ Runs Host.exe q c) ∨ Eventually (Host.step) Q c := by
@@ -147,7 +147,7 @@ private theorem along_raw (h : Eventually (Host.step) Q a) (hr : Runs Host.exe a
 theorem _root_.NativeRustcX64.Eventually.along (h : Eventually (step1 Host.exe) Q a) (hr : Runs Host.exe a c) :
     (∃ q, Q q ∧ Runs Host.exe a q ∧ Runs Host.exe q c) ∨ Eventually (step1 Host.exe) Q c := by
   by_cases hb : a.data.fsBase = Host.tp
-  · exact (along_raw (eventually_of_step1At h hb) hr).imp (fun ⟨q, h1, h2⟩ ↦ ⟨q, h1.1, h2⟩) fun h ↦ (eventually_step1At h).mono fun _ h ↦ h.1
+  · exact (along_raw (h.atBase hb) hr).imp (fun ⟨q, h1, h2⟩ ↦ ⟨q, h1.1, h2⟩) fun h ↦ h.guard
   · exact .inr (.step _ (fun _ ↦ False) (fun h ↦ absurd ((runs_base hr).symm.trans h) hb) fun _ h ↦ h.elim)
 
 theorem OnPath.mem (h : OnPath a l st) {q : MachineState} (hq : q ∈ a :: l) : Runs Host.exe a q ∧ Runs Host.exe q st := by

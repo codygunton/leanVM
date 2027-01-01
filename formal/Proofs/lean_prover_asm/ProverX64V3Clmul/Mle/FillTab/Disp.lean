@@ -232,7 +232,7 @@ theorem allocated_fresh {rt : Runtime} {S n : Nat} {σ σ' : RtState} {m m' : Ma
   obtain ⟨-, h, -⟩ := h
   intro b hb
   rcases h with ⟨-, he⟩ | ⟨-, hh, -, he⟩
-  · exact .inl (he ▸ hb)
+  · exact .inl (he.1 ▸ hb)
   · rw [he] at hb
     rcases List.mem_cons.mp hb with rfl | hb
     · refine .inr fun q hq ↦ ?_
@@ -461,7 +461,7 @@ theorem DispAt.new_off {X : Disp} {rt : Runtime} {S : Nat} {σ σ' : RtState} {l
     {m m' : MachineData} {p : BitVec 64} {n : Nat} {A : BitVec 64 → Prop} (h : DispAt X σ lines m.dmem)
     (ha : Allocated rt S σ σ' m m' p n A Host.refuses) : ∀ b ∈ σ'.live, b ∈ σ.live ∨ ∀ q, InRange b.1 b.2 q → ¬ X.Shared lines m.dmem q := fun b hb ↦ by
   rcases ha.2.1 with ⟨-, hl⟩ | ⟨-, hh, -, hl⟩
-  · exact .inl (hl ▸ hb)
+  · exact .inl (hl.1 ▸ hb)
   · rw [hl] at hb
     rcases List.mem_cons.mp hb with rfl | hb
     · refine .inr fun q hin hs ↦ ?_

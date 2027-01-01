@@ -145,11 +145,11 @@ theorem Window.out (hp : NativeRustcX64.Placed code k) {st : MachineState} (h : 
 end
 
 /-- Every stop entry is a stop that the pool's contract allows a claim: `resume_unwind` is one of them. -/
-theorem atStop_ok [Kraken.Labels] : StopsOk AtStop :=
+theorem atStop_ok [Host] : StopsOk AtStop :=
   ⟨fun _ h ↦ h, .inr fun _ h ↦ ⟨resumeUnwindLabel, by decide, h⟩⟩
 
 /-- The passes' claims have no stop. -/
-theorem noStop_ok [Kraken.Labels] : StopsOk (fun _ ↦ False) :=
+theorem noStop_ok [Host] : StopsOk (fun _ ↦ False) :=
   ⟨fun _ h ↦ h.elim, .inl fun _ h ↦ h.elim⟩
 
 #guard_axioms Window.quiet

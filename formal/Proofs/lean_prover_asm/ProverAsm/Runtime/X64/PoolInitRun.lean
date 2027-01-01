@@ -23,7 +23,7 @@ open NativeRustcX64 ProverAsm.Statement.Commit.X64
 public section
 
 /-- **The postcondition has the clauses that make the pool ready.** -/
-theorem PoolInitPost.setUp [Kraken.Labels] {rt : Runtime} {S off T : Nat} {σ σ' : RtState} {tb p wp : BitVec 64} {m m' : MachineData}
+theorem PoolInitPost.setUp [Host] {rt : Runtime} {S off T : Nat} {σ σ' : RtState} {tb p wp : BitVec 64} {m m' : MachineData}
     (htb : σ.tls 0 = tb) (h : PoolInitPost rt S off σ T m m' σ' p wp) : PoolSetUp rt S σ σ' T tb p wp off m m' := by
   subst htb
   obtain ⟨hpost, hmain, -, hkeeps, hpool, halign, hclosed, -, hfresh, hlive, hworkers, ⟨-, hthreads⟩, -, hnew, hids⟩ := h

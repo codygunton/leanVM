@@ -244,7 +244,7 @@ theorem malloc_call [Host] {S : Nat} (hmal : MallocSpec rt S) {st : MachineState
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       SavedOff σ.own st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (fun _ ↦ False) st.data st'.data →
-      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live) ∨ (reg st'.data .rax ≠ 0 ∧
+      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live ∧ Host.refuses) ∨ (reg st'.data .rax ≠ 0 ∧
         Handed S σ σ' (fun _ ↦ False) st.data st'.data (reg st'.data .rax)
           (reg st.data .rdi).toNat ∧
         σ'.live = (reg st'.data .rax, (reg st.data .rdi).toNat) :: σ.live)) →
@@ -375,7 +375,7 @@ theorem posix_memalign_call [Host] {S : Nat} (hpm : PosixMemalignSpec rt S) {st 
           Handed S σ σ' (fun _ ↦ False) st.data st'.data q (reg st.data .rdx).toNat ∧
           q.toNat % (reg st.data .rsi).toNat = 0 ∧
           σ'.live = (q, (reg st.data .rdx).toNat) :: σ.live) ∨
-        ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live) →
+        ((reg st'.data .rax).setWidth 32 ≠ 0 ∧ σ'.live = σ.live ∧ Host.refuses) →
       Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st :=
   Eventually.bind (Spec.apply (hpm σ) hpc ⟨⟨hpre, hal, hM, hN, hout, hgot, hpos⟩, hdf⟩)
@@ -406,7 +406,7 @@ theorem calloc_call [Host] {S : Nat} (hca : CallocSpec rt S) {st : MachineState}
     (cont : ∀ st' σ', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 →
       SavedOff σ.own st.data st'.data → st'.data.df = false →
       Frame rt σ σ' (scratch st.data S) (fun _ ↦ False) st.data st'.data →
-      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live) ∨ (reg st'.data .rax ≠ 0 ∧
+      ((reg st'.data .rax = 0 ∧ σ'.live = σ.live ∧ Host.refuses) ∨ (reg st'.data .rax ≠ 0 ∧
         Handed S σ σ' (fun _ ↦ False) st.data st'.data (reg st'.data .rax)
           ((reg st.data .rdi).toNat * (reg st.data .rsi).toNat) ∧
         BytesAt st'.data.dmem (reg st'.data .rax)

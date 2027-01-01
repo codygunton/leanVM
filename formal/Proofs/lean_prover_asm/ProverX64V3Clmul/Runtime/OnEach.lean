@@ -152,7 +152,7 @@ private theorem Steps.met_raw (h : Steps a l st) (hq : Eventually (Host.step) Q 
 
 private theorem Steps.met (h : Steps a l st) (hq : Eventually (step1 Host.exe) Q a) : (∃ q ∈ a :: l, Q q) ∨ Eventually (step1 Host.exe) Q st := by
   by_cases hb : a.data.fsBase = Host.tp
-  · exact (h.met_raw (eventually_of_step1At hq hb)).imp (fun ⟨q, h1, h2⟩ ↦ ⟨q, h1, h2.1⟩) fun h ↦ (eventually_step1At h).mono fun _ h ↦ h.1
+  · exact (h.met_raw (hq.atBase hb)).imp (fun ⟨q, h1, h2⟩ ↦ ⟨q, h1, h2.1⟩) fun h ↦ h.guard
   · have hr : Runs Host.exe a st := (h.onPath.mem List.mem_cons_self).2
     exact .inr (.step _ (fun _ ↦ False) (fun h ↦ absurd ((runs_base hr).symm.trans h) hb) fun _ h ↦ h.elim)
 
@@ -173,12 +173,12 @@ theorem OnEach.bind (h : OnEach R T st) (hp : ∀ T st, R T st → OnEach R' T s
 theorem _root_.NativeRustcX64.Eventually.onEach (hb : st.data.fsBase = Host.tp) (h : Eventually (step1 Host.exe) Q st) (hT : Trail b T st) :
     OnEach (fun T' st' ↦ Trail b T' st' ∧ Q st' ∧ ∃ r, T' = T ++ r) T st := by
   refine OnEach.mono (R := fun T' st' ↦ Trail b T' st' ∧ (Q st' ∧ st'.data.fsBase = Host.tp) ∧ ∃ r, T' = T ++ r) ?_ fun _ _ h ↦ ⟨h.1, h.2.1.1, h.2.2⟩
-  replace h := eventually_of_step1At h hb
+  replace h := h.atBase hb
   clear hb
   induction h generalizing T with
   | done s hq => exact .done ⟨hT, hq, [], (List.append_nil T).symm⟩
   | step s mid hs _ ih =>
-    refine .step (fun q ↦ mid q ∧ StepTo Host.exe s q) (all_meet hs) fun q hq ↦ ?_
+    refine .step (fun q ↦ mid q ∧ StepTo Host.exe s q) (stepOn_mono (fun _ h ↦ ⟨h.1, h.2.2⟩) (stepOn_meet hs)) fun q hq ↦ ?_
     exact (ih q hq.1 (hT.append (l' := [q]) ⟨⟨⟨_, hs⟩, hq.2⟩, rfl⟩)).mono fun _ _ ⟨h1, h2, r, h3⟩ ↦ ⟨h1, h2, q :: r, by rw [h3, List.append_assoc]; rfl⟩
 
 /-- Without the history. -/
@@ -191,7 +191,7 @@ theorem OnEach.eventually (h : OnEach R T st) : Eventually (step1 Host.exe) (fun
 theorem OnEach.trace (h : OnEach R T st) (hT : Trail b T st) : OnEach (fun T' st' ↦ Trail b T' st' ∧ R T' st') T st := by
   induction h with
   | done h => exact .done ⟨hT, h⟩
-  | step mid hs _ ih => exact .step (fun q ↦ mid q ∧ StepTo Host.exe _ q) (all_meet hs) fun q hq ↦ ih q hq.1 (hT.append (l' := [q]) ⟨⟨⟨_, hs⟩, hq.2⟩, rfl⟩)
+  | step mid hs _ ih => exact .step (fun q ↦ mid q ∧ StepTo Host.exe _ q) (stepOn_mono (fun _ h ↦ ⟨h.1, h.2.2⟩) (stepOn_meet hs)) fun q hq ↦ ih q hq.1 (hT.append (l' := [q]) ⟨⟨⟨_, hs⟩, hq.2⟩, rfl⟩)
 
 /-- **For one given trace `r` from `st`**: a part of it from its start on has `R`, or it can go on, and each way comes to `R`. -/
 theorem OnEach.along {r : List MachineState} {c : MachineState} (h : OnEach R T st) (hr : Trail st r c) :

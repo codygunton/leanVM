@@ -44,7 +44,7 @@ abbrev tabsLen (c : Call) : Nat := tableBytes * c.nc
 /-- The nibble block's bytes. -/
 abbrev nibsLen (c : Call) : Nat := entryBytes * (24 * c.nc)
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- After `memset`: chunk `j` (ghost 23), tables `0` to `j - 1` in the block (ghost 21), the stack
 table zero, region 5 the chunk's weights. -/

@@ -59,7 +59,7 @@ theorem eventually_runTo [Host] {exe : Executable} {Q : MachineState → Prop} {
   induction h with
   | done s hq => exact .done _ ⟨hq, .refl s⟩
   | step s mid hs _ ih =>
-    exact .step _ (fun st ↦ mid st ∧ StepTo exe s st) (fun ht ↦ stepOn_meet (hs ht)) fun st h ↦
+    exact .step _ (fun st ↦ mid st ∧ StepTo exe s st) (fun ht ↦ stepOn_mono (fun _ h ↦ ⟨h.1, h.2.2⟩) (stepOn_meet (hs ht))) fun st h ↦
       eventually_weaken _ _ _ st (fun _ h' ↦ ⟨h'.1, .step h.2 h'.2⟩) (ih st h.1)
 
 variable [Host]

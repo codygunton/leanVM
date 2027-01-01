@@ -32,7 +32,7 @@ open ProverAsm.Contract.Commit.Room
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- What the run allows to change, from `m0` with the runtime at `σ0` and `S` bytes of stack: the runtime's
 memory, the stack, the result's 48 bytes, what was unmapped. -/
@@ -119,15 +119,15 @@ theorem scratch_sub {m0 m : MachineData} {S S' c : Nat} (hS : 8 + c + S' ≤ S) 
 /-! ## The run -/
 
 section
-variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {m0 : MachineData}
+variable [Host] {rt : Runtime} {S : Nat} {σ0 σ σ' : RtState} {m0 : MachineData}
 
-omit [Kraken.Labels] in
+omit [Host] in
 /-- What is not data memory along the run was the runtime's at the entry or no data memory then. -/
 theorem own_or_unmapped {d : DataMem} (hk : KeptOff σ0.own m0.dmem d) {p : BitVec 64} (h : (d.get? p).isNone) :
     σ0.own p ∨ (m0.dmem.get? p).isNone :=
   ProverX64V3Clmul.Runtime.isNone_of_keptOff hk h
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem allowed_of_unmapped {d : DataMem} (hk : KeptOff σ0.own m0.dmem d) {p : BitVec 64} (h : (d.get? p).isNone) :
     Allowed σ0 S m0 p :=
   (own_or_unmapped hk h).elim .inl fun h => .inr (.inr (.inr h))
@@ -207,7 +207,7 @@ theorem traj_rt {d d' : MachineData} (ht : Traj rt S σ0 m0 σ d.dmem) (he : Ent
   hole := fun p hp hn => hh p hp (ht.hole p hp hn)
   threads := ⟨hp.threads.1.trans ht.threads.1, hp.threads.2.trans ht.threads.2⟩
 
-omit [Kraken.Labels] in
+omit [Host] in
 theorem addr_of_inRange {b p : BitVec 64} {n : Nat} (h : InRange b n p) :
     ∃ i < n, p = b + BitVec.ofNat 64 i :=
   ⟨(p - b).toNat, h, by rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]; bv_omega⟩
