@@ -6,7 +6,7 @@ import ProverAsm.Heavy
 
 `ArithSetOpcodes` (XOR, MUL, SET), `DerefJumpOpcodes` and `KeccakOpcode`: each handler makes the model's step in both walks, with its row.
 
-**Open**: JUMP's row before its target (`C6.15:JumpRowBeforeTarget`) and the order inside KECCAK's handler (`C6.16:KeccakBodyOrder`).
+JUMP's row before its target is `JumpRowBeforeTarget` (`JumpRowTarget.lean`). **Open**: the order inside KECCAK's handler (`C6.16:KeccakBodyOrder`).
 
 `Runtime.Witness.Joint.walkRows_joint` shows the premises on one host together, with a claim's table in a state at the entry of `segments::run`; no state at a handler is shown.
 -/
@@ -28,7 +28,7 @@ def ArithSetOpcodes [Host] (K : WalkMem.MemWalkKit) (rt : Runtime) (S T : Nat) :
 theorem ArithSetOpcodes_holds [Host] K rt S T : ArithSetOpcodes K rt S T := ⟨bothWalks .., opHandlers ..⟩
 
 /-- C6.15 (`runOp`/`runOpS`). DEREF and JUMP in both walks, each with its row or with the model's fault. JUMP's row before its target is resolved is a row of its own
-(`JumpRowBeforeTarget`, open).
+(`JumpRowBeforeTarget`).
 **Not said: first arrival.** A run may come to the named address before, in another state, and may fail an allocation after that. -/
 def DerefJumpOpcodes [Host] (K : WalkMem.MemWalkKit) (rt : Runtime) (S T : Nat) : Prop :=
   BothWalks K rt S T ∧ OpHandlers K rt S T [3, 4]

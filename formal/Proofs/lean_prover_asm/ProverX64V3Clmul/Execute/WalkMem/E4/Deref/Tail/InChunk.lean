@@ -207,7 +207,14 @@ theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
     { s' with es := s'.es ++ [e], rh := s'.rh }, hon3, Step.trans h0 hon hb.step hst3,
     rfl, hr, hks, by rw [hes], hhk, hrdi,
     wordAt_keep hb.steps fun p hp ↦ hs3 p fun hw ↦
-      H.rowW_not_slot (o := 1232) (n := 8) (by decide) (by decide) (by decide) (hW p hw) hp⟩)
+      H.rowW_not_slot (o := 1232) (n := 8) (by decide) (by decide) (by decide) (hW p hw) hp,
+    fun n' hn' ↦ by
+      obtain rfl : n' = n := wordAt_unique (d := m.dmem) hn' hn24
+      refine ⟨by rw [hA1]; exact hcntW, ?_⟩
+      rw [← hcsE, ← hbrE]
+      show ∀ f ∈ _, WordAt _ (rowAddr T _ _ + _) _ _
+      rw [hra]
+      exact hfs⟩)
 
 omit [Host] in
 /-- `Deref`'s step: its row's three counts, on the `Drow` table (`3`). -/

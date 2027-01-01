@@ -34,6 +34,8 @@ set_option Elab.async false
 
 sym_walk wEntry := run code jt (cutsH ++ [chk.i]) entry.i entry.S
 sym_walk wChk := run code jt (cutsH ++ [panicI]) chk.i chk.S
+sym_walk wChkC := run code jt (cutsH ++ [panicI, 914]) chk.i chk.S
+sym_walk wCall := run code jt cutsH 914 wChkC.S1
 sym_walk wAfterErr := run code jt (cutsH ++ [904]) afterErr.i afterErr.S
 sym_walk wPopRet := run code jt cutsH popRet.i popRet.S
 sym_walk wAfterErrP := run code jt cutsH afterErrP.i afterErrP.S
@@ -182,6 +184,16 @@ structure PopCode extends PopAt where
   popW : WalkOf jt toPopAt.popRet (PopLeaf toPopAt)
   roOk : 296 ≤ ro ∧ ro + 112 ≤ 2808
 
+/-- **The state before the pop's call**: nothing written, the call's arguments set. -/
+def CallS (P : PopAt) (S : SState) : Prop :=
+  writesWithin S [] = true ∧ S.reg .rsp = some (.ptr 0 8) ∧ S.reg .rdi = some (.ptr 0 ((P.ro + 8 : Nat) : Int)) ∧
+    S.reg .rsi = some streamSym ∧ S.reg .rdx = some (.un (.bytes 0 4) .W64 (.var 36))
+
+/-- **`chk`'s walk cut at the call `iC`**: the bounds panic, or the call's directive in a state `S`; from there the call (`ChkPop`). -/
+def CallCut (Q : PopCode) (iC : Nat) : Prop :=
+  ∃ S : SState, WalkOf Q.jt Q.chk (fun lf ↦ (lf.stop = .at Q.pan ∧ (bndC, true) ∈ lf.conds) ∨ (lf.stop = .at iC ∧ lf.S = S)) ∧ CallS Q.toPopAt S ∧
+    ∃ cs S', run code Q.jt cs iC S = some [⟨[], S', .call popLabel Q.pr⟩] ∧ ChkPop Q.toPopAt S'
+
 /-- `exit`'s test: the last value (`24 len = 24 (j + 1)`). -/
 def xCond : SBool := .cmp .eq .W64 (.var 51) (.bin .add .W64 (.lit 24) (.var 50))
 
@@ -297,6 +309,11 @@ theorem ok_popHead : PopHead wPopRet.S2 := by unfold PopHead; decide +kernel
     .inr (.inl ⟨rfl, by decide +kernel, by decide +kernel, ok_popEmpty⟩),
     .inr (.inr ⟨rfl, by decide +kernel, by decide +kernel, ok_popHead⟩), trivial⟩
   roOk := by decide
+
+/-- **`WitnessStack`'s pop, cut at its call** (914). -/
+theorem popCode_cut : CallCut popCode 914 :=
+  ⟨wChkC.S1, .of wChkC ⟨.inl ⟨rfl, by decide +kernel⟩, .inr ⟨rfl, rfl⟩, trivial⟩, by unfold CallS; decide +kernel, _, _, wCall,
+    by unfold ChkPop; decide +kernel⟩
 
 /-! ## The leaves' checks -/
 
