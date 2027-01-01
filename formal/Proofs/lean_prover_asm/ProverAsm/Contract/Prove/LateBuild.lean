@@ -62,7 +62,7 @@ theorem build_frame (hS : 8 ≤ S) (hb : WarmAt me S σ1 T pool wp cell tb sc m1
     (hB : BuildPreAt none rt₀ S σ1 T pool wp cell tb sc proveBuildLoc a m1)
     (hE : BuildEndAt rt S σ1 σ2 T pool wp cell tb sc lines' a m1 m2)
     (hR : HeldTo me S σ2 T { sc with lines := lines' } m2) :
-    FragmentFrame σ2 pool wp cell T { sc with lines := lines' } S 2888 [] m2 := by
+    FragmentFrame σ2 pool wp cell T { sc with lines := lines' } S 2888 [] m2 [] := by
   obtain ⟨_, -, hr, -, -, -, hD, hk, -⟩ := hE
   have hst : ∀ q, InRegions a.taken q → ¬ scratchRet m1 S q := fun q hq hx ↦ (build_stack hB hx).2.2 hq
   obtain ⟨-, -, hF, hRt, hP, -, -, -, -, -, -, -, hlv, hrs, -⟩ := hB

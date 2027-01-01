@@ -315,7 +315,7 @@ theorem head_step (hp : Placed code k) (hx : Ok x) (hmc : x.rt.budget ≤ x.Sb) 
     fun i hi ↦ by rw [dstB i]; exact frameIn _ (by omega)
   obtain ⟨hstk, hret, hlow⟩ := hx.callee hr hk1
   have hPc : MemcpyPre st1.data ∧ StackOk st1.data x.Sb ∧ ProverAsm.Runtime.CallRule st1.data := by
-    refine ⟨⟨⟨Nat.zero_le _, hstk.2.1, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, hstk, 
+    refine ⟨⟨⟨Nat.zero_le _, hstk.2.1, fun i hi ↦ ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩, hstk,
       .of (by rw [hr, BitVec.toNat_sub, BitVec.toNat_ofNat]; obtain ⟨h1, -, -, h4⟩ := hx.fr_toNat; have := x.fr.isLt; omega)
         (hm.df.trans hdf)⟩
     · rw [hr, show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.sub_zero]

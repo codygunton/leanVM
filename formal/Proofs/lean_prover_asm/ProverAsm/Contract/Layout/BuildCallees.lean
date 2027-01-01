@@ -388,7 +388,7 @@ def TableFillPre [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T : Na
     GPowTablesAt σ m.dmem ∧ OffStack m S gt 56 ∧ RegionsApart [(gt, 56)] ws ∧ RegionsApart (gPowBlocks m.dmem) ws ∧
     (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
     PanicFree S (ws ++ rd ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
-    SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m
+    SharedApart σ S pool wp T cell sc (ws ++ [(gt, 56)] ++ vt) m []  -- ro = []: no `tls_index` among the regions; the tables and vtables are off what the threads only read
 
 /-! ## The fills' jobs -/
 

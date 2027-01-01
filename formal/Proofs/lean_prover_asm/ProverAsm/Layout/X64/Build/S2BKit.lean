@@ -279,7 +279,7 @@ theorem allocB (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildL
     ExtraOffB S m0 (A.envAt k g st.data) σ)
     (hm : Match (A.envAt k g st.data) lf.S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l A.ret)) (hrsp : lf.S.reg .rsp = some (.ptr 0 0))
-    (hpre : ∀ σ, RtPre rt Sr σ st1.data → st1.data.df = false → Pre σ st1.data)
+    (hpre : ∀ σ, RtPre rt Sr σ st1.data → CallRule st1.data → Pre σ st1.data)
     {n : Nat} (hrdi : (reg st1.data .rdi).toNat = n) (hn : 0 < n) (hal8 : ∀ p, al st1.data p → Al8 (p, n))
     {p : Nat} (hp : B.rs.length ≤ p)
     (hok : callOk2 σl [(.rax, res)] [] A B p lf.S (limS2 A) [] [] = true)

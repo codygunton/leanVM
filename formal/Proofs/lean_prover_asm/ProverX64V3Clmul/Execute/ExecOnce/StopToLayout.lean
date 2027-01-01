@@ -50,8 +50,13 @@ private theorem pool_sites : ∀ j ∈ [646, 657, 675, 694, 700], offOk ProverX6
 /-- The list that the certificate shows `LabelsAlone` of (`ProverAsm.Runtime.X64.endsApart`). -/
 theorem poolEnds_eq : ProverAsm.Runtime.X64.poolEnds = poolEndLabels := rfl
 
+/-- The code `F` has none of the labels `poolEndLabels`. A test that the kernel evaluates: on `∀ d ∈ F` its recursion is too deep. -/
+private def noEnds (F : List Directive) : Bool := F.all fun d ↦ poolEndLabels.all fun l ↦ !d.isLabel l
+
 private theorem no_ends : (∀ d ∈ ProverX64V3Clmul.Prove.CpuProve.code, ∀ l ∈ poolEndLabels, d.isLabel l = false) ∧ ∀ d ∈ ProverX64V3Clmul.Prove.CpuProveExecution.code, ∀ l ∈ poolEndLabels, d.isLabel l = false :=
-  ⟨by heavy_decide, by heavy_decide⟩
+  have of {F : List Directive} (h : noEnds F = true) : ∀ d ∈ F, ∀ l ∈ poolEndLabels, d.isLabel l = false := fun d hd l hl ↦ by
+    simpa using List.all_eq_true.1 (List.all_eq_true.1 h d hd) l hl
+  ⟨of (by heavy_decide), of (by heavy_decide)⟩
 
 private theorem entry_labels : (∃ l, ProverX64V3Clmul.Prove.CpuProve.code[0]? = some (.label l)) ∧ ∃ l, ProverX64V3Clmul.Prove.CpuProveExecution.code[0]? = some (.label l) := ⟨⟨_, rfl⟩, _, rfl⟩
 

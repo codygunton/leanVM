@@ -50,16 +50,30 @@ theorem allS_write {P : SPost} {addr : BitVec 64} {n : Nat} {k : Unit → Effect
 theorem allS_exec {P : SPost} {sp : Std.Rco Int64} {k : Unit → Effects} {rs ws : List (Std.Rco Kraken.AddressBound)}
     (h : AllS P (k ()) rs ws) : AllS P (.require_exec_access sp k) rs ws := h
 
-/-- **One aligned read span of 8 bytes reads in one piece.** -/
+/-- **A step reads one whole span, of the 8 bytes at `a`.** -/
+abbrev OneSpan (a : BitVec 64) : SPost :=
+  fun _ rs _ ↦ rs.length ≤ 1 ∧ ∀ sp ∈ rs, Whole sp = true ∧ ∀ q ∈ addrs sp, InRange a 8 q
+
+/-- **One aligned read span of 8 bytes reads in one piece**, the 8 bytes at its start. -/
 theorem one_whole {sp : Std.Rco Kraken.AddressBound} {a : BitVec 64} (h1 : sp.lower.val = a.toNat)
-    (h2 : sp.upper.val = a.toNat + 8) (hal : a.toNat % 8 = 0) :
-    [sp].length ≤ 1 ∧ ∀ sp' ∈ [sp], Whole sp' = true := by
+    (h2 : sp.upper.val = a.toNat + 8) (hal : a.toNat % 8 = 0) (hn : a.toNat + 8 ≤ 2 ^ 64) :
+    [sp].length ≤ 1 ∧ ∀ sp' ∈ [sp], Whole sp' = true ∧ ∀ q ∈ addrs sp', InRange a 8 q := by
   refine ⟨by simp, fun sp' hsp ↦ ?_⟩
   rw [List.mem_singleton.mp hsp]
   have h2' : sp.upper.val - sp.lower.val = 8 := by rw [h1, h2]; omega
   have h3 : sp.lower.val % 8 = 0 := by rw [h1]; exact hal
-  simp only [Whole, h2', h3]
-  decide
+  refine ⟨by simp only [Whole, h2', h3]; decide, fun q hq ↦ ?_⟩
+  simp only [addrs, h2', List.mem_map, List.mem_range] at hq
+  obtain ⟨i, hi, rfl⟩ := hq
+  rw [h1]
+  unfold InRange
+  have : (BitVec.ofNat 64 (a.toNat + i) - a).toNat = i := by
+    rw [BitVec.toNat_sub, BitVec.toNat_ofNat]
+    have : a.toNat + i < 2 ^ 64 := by have := hn; omega
+    rw [Nat.mod_eq_of_lt this]
+    have := a.isLt
+    omega
+  omega
 
 /-- **One directive of positive size is one step with its spans** (`step1Acc_of_interp`). -/
 theorem stepS_of_interp [Host] {d : Directive} {p : Program} {j : Nat} (hdp : (d :: p).IsInfixAt Host.prog j)
@@ -111,7 +125,7 @@ theorem one_load (hp : Placed ParallelDrain.code k)
     (hn : (reg m .rbx + BitVec.ofNat 64 poolCounter).toNat + 8 ≤ 2 ^ 64)
     (hal : (reg m .rbx + BitVec.ofNat 64 poolCounter).toNat % 8 = 0)
     (hmap : Mapped m.dmem (reg m .rbx + BitVec.ofNat 64 poolCounter) 8) :
-    stepS Host.exe ⟨m, Host.addrOf (k + j)⟩ (fun _ rs _ ↦ rs.length ≤ 1 ∧ ∀ sp ∈ rs, Whole sp = true) := by
+    stepS Host.exe ⟨m, Host.addrOf (k + j)⟩ (OneSpan (reg m .rbx + BitVec.ofNat 64 poolCounter)) := by
   obtain ⟨v, hv⟩ := ProverAsm.Runtime.LibcWitness.loadInt_mapped hmap
   rcases hj with hj | hj <;>
   · have hk := Cfg.placed_infix hp hj
@@ -122,7 +136,7 @@ theorem one_load (hp : Placed ParallelDrain.code k)
     rw [ctr_addr]
     refine allS_exec (allS_read hn (by decide) fun sp h1 h2 ↦ ?_)
     simp only [show Width.W64.bytes = 8 from rfl, hv, MachineData.set]
-    exact one_whole h1 h2 hal
+    exact one_whole h1 h2 hal hn
 
 /-- **A `lock xadd` of the counter reads one aligned span of 8 bytes** (48, 84). -/
 theorem one_xadd (hp : Placed ParallelDrain.code k)
@@ -130,7 +144,7 @@ theorem one_xadd (hp : Placed ParallelDrain.code k)
     (hn : (reg m .rbx + BitVec.ofNat 64 poolCounter).toNat + 8 ≤ 2 ^ 64)
     (hal : (reg m .rbx + BitVec.ofNat 64 poolCounter).toNat % 8 = 0)
     (hmap : Mapped m.dmem (reg m .rbx + BitVec.ofNat 64 poolCounter) 8) :
-    stepS Host.exe ⟨m, Host.addrOf (k + j)⟩ (fun _ rs _ ↦ rs.length ≤ 1 ∧ ∀ sp ∈ rs, Whole sp = true) := by
+    stepS Host.exe ⟨m, Host.addrOf (k + j)⟩ (OneSpan (reg m .rbx + BitVec.ofNat 64 poolCounter)) := by
   obtain ⟨v, hv⟩ := ProverAsm.Runtime.LibcWitness.loadInt_mapped hmap
   have hk := Cfg.placed_infix hp hj
   refine stepS_of_interp hk (size_pos hk ⟨_, rfl⟩) ?_
@@ -140,15 +154,15 @@ theorem one_xadd (hp : Placed ParallelDrain.code k)
   rw [ctr_addr]
   refine allS_exec (allS_read hn (by decide) fun sp h1 h2 ↦ allS_write hn (by decide) fun _ ↦ ?_)
   simp only [show Width.W64.bytes = 8 from rfl, hv]
-  exact one_whole h1 h2 hal
+  exact one_whole h1 h2 hal hn
 
-/-- **Each of the counter's five accesses reads in one piece**, from any memory in which the counter's word is
-data, aligned and not wrapping. -/
+/-- **Each of the counter's five accesses reads in one piece**, the counter's 8 bytes, from any memory in which the
+counter's word is data, aligned and not wrapping. -/
 theorem one_ctr (hp : Placed ParallelDrain.code k) (hj : j = 20 ∨ j = 48 ∨ j = 57 ∨ j = 84 ∨ j = 93)
     (hn : (reg m .rbx + BitVec.ofNat 64 poolCounter).toNat + 8 ≤ 2 ^ 64)
     (hal : (reg m .rbx + BitVec.ofNat 64 poolCounter).toNat % 8 = 0)
     (hmap : Mapped m.dmem (reg m .rbx + BitVec.ofNat 64 poolCounter) 8) :
-    stepS Host.exe ⟨m, Host.addrOf (k + j)⟩ (fun _ rs _ ↦ rs.length ≤ 1 ∧ ∀ sp ∈ rs, Whole sp = true) := by
+    stepS Host.exe ⟨m, Host.addrOf (k + j)⟩ (OneSpan (reg m .rbx + BitVec.ofNat 64 poolCounter)) := by
   rcases hj with rfl | rfl | rfl | rfl | rfl
   · exact one_load hp (.inl code20) hn hal hmap
   · exact one_xadd hp code48 hn hal hmap

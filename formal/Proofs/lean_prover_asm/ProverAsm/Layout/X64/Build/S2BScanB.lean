@@ -318,7 +318,7 @@ theorem cA_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
         rw [show reg st1.data .rdi = st1.data.regs.get64 .rdi from rfl, hm.regs _ _ hrdi]
         rfl
       refine (allocB h hSr (outP_ok h hS8) (l := "malloc")
-        (Pre := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ m.df = false)
+        (Pre := fun σ m => RtPre rt Sr σ m ∧ 0 < (reg m .rdi).toNat ∧ CallRule m)
         (al := fun m => MallocAligned (reg m .rdi).toNat) hmal (B := cM1 n) (xs := rsP) (ys := rsP) (dx := [])
             (ax := [])
         (cA_rs n) (cA_dirty n) (cA_labels n) (cA_alookup n) (cA_dirtyIn n) (cM1_rs n) (cM1_bounds n)

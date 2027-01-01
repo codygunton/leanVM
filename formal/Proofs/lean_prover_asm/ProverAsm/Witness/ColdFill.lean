@@ -619,7 +619,7 @@ theorem readyC (hF : HostFacts G C) : PoolAtStart (some 2) σC 1 0 0 (tbP + addr
   exact ⟨rfl, topology_at hF, a4, tlsC hF, rfl, a1, a2, a5, a3⟩
 
 theorem sharedC (hF : HostFacts G C) (hS : S ≤ 0x1000000) :
-    SharedApart σC S 0 0 1 (tbP + addrOf workerIdDtpoffLabel) (callC G C B S).sc [] (mC G C) := by
+    SharedApart σC S 0 0 1 (tbP + addrOf workerIdDtpoffLabel) (callC G C B S).sc [] (mC G C) [] := by
   refine ⟨fun q hq ↦ absurd hq.1 (by decide), Nat.le_trans (Nat.add_le_add_left (by decide) _)
       (static_nw hF two_statics.1),
     Nat.le_trans (Nat.add_le_add_left (by decide) _) (static_nw hF dispatch_statics.1), fun q hq ↦ ?_, fun h ↦
