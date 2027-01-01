@@ -81,6 +81,9 @@ theorem w298_ok : w298s.S0.reg .rsp = some (.ptr 0 8) ∧ w298s.S0.reg .rdi = so
 theorem w317_ok : w317s.S0.reg .rsp = some (.ptr 0 16) ∧ writesWithin w317s.S1 limMu = true := by
   heavy_decide
 
+/-- RDI at the failed allocation after 317: the alignment. -/
+theorem w317_rdi : w317s.S0.reg .rdi = some (.lit 8) := by heavy_decide
+
 /-- The first slot's push writes the block (region `9`). -/
 theorem w319_ok : writesWithin w319s.S0 (limMu ++ [(9, 0, 32)]) = true ∧
     writesWithin w319s.S1 (limMu ++ [(9, 0, 32)]) = true ∧
@@ -123,6 +126,9 @@ theorem w414_ok : writesWithin w414s.S0 (limMu ++ [(9, 0, 8)]) = true ∧
 
 theorem w398_ok : writesWithin w398s.S0 limMu = true ∧ w398s.S1.reg .rsp = some (.ptr 0 16) := by
   heavy_decide
+
+/-- RDI at the failed allocation after 398: the alignment. -/
+theorem w398_rdi : w398s.S1.reg .rdi = some (.lit 8) := by heavy_decide
 
 /-- Phase `b`'s leaves' registers: the next slot (R12 `64 + 1`, RCX into it), table `1`'s first
 slot (RDX `54 + 40`), the inner loop's next offset (RDX `66 + 48`), the count after a push (R13

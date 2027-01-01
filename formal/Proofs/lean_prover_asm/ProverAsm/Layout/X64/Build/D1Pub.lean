@@ -97,7 +97,7 @@ section
 variable [Host] {k : Nat} {pool F base t : BitVec 64}
 
 /-- **The publication**, with the pool between two dispatches. -/
-theorem pub_run (hp : Placed code k) {s : Nat} (hs : s = 230 ∨ s = 233) {st : MachineState} (hpc : st.pc = Host.addrOf
+theorem pub_run (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {s : Nat} (hs : s = 230 ∨ s = 233) {st : MachineState} (hpc : st.pc = Host.addrOf
     (k + s)) (hrsp : rspOf st.data = F)
     (hr15 : reg st.data .r15 = base) (hrbx : reg st.data .rbx = t) (hdf : st.data.df = false)
     (hfm : Mapped st.data.dmem F 2888) (hfn : NoWrap F 2888) (hpm : Mapped st.data.dmem pool 640) (hpn : NoWrap pool 640)
@@ -156,7 +156,7 @@ theorem pub_run (hp : Placed code k) {s : Nat} (hs : s = 230 ∨ s = 233) {st : 
     · simp only [SBool.eval, Sym.eval, hL540]; decide
     · simp only [SBool.eval, Sym.eval, hL536]; decide
   obtain ⟨lv, hw, hlv⟩ := pubLeaves hs
-  refine walk_cases hp hw hwf (fun lf hlf ↦ retOk_of_isAt (hlv lf hlf).1) hpc hm fun lf hlf st6 h6 ↦ ?_
+  refine hp.walkFrom (by rcases hs with rfl | rfl <;> decide +kernel) hw hwf (fun lf hlf ↦ retOk_of_isAt (hlv lf hlf).1) hpc hm fun lf hlf st6 h6 ↦ ?_
   obtain ⟨hm6, hcs6, hpc6⟩ := h6
   rcases (hlv lf hlf).2 with ⟨hst6, hsp6, h13', h15, hmem6, hwi6⟩ | ⟨c, hc, hcin⟩
   swap
@@ -236,7 +236,7 @@ theorem inFrag_of (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBu
   omega
 
 /-- **The publication**, from the cut. -/
-theorem pub_walk (hp : Placed code k) {s : Nat} (hs : s = 230 ∨ s = 233) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell
+theorem pub_walk (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {s : Nat} (hs : s = 230 ∨ s = 233) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell
     tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hT : 2 ≤ T)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP (PD rt S σ0 T k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
@@ -368,7 +368,7 @@ end
 
 /-- **The publication reaches the opening**, with two threads or more, from the test of `POOL` or from the instruction
 after it. -/
-theorem pub_open (hp : Placed code k) {s : Nat} (hs : s = 230 ∨ s = 233) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell
+theorem pub_open (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {s : Nat} (hs : s = 230 ∨ s = 233) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell
     tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hT : 2 ≤ T)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP (PD rt S σ0 T k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :

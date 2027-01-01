@@ -25,7 +25,7 @@ namespace ProverAsm.Runtime.X64.DispSite
 open NativeRustcX64 NativeRustcX64.Sym
 open ProverAsm.Runtime ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Prove.EntryImage
 open ProverAsm.Statement.Build.X64 (gPowBlocks)
-open ProverX64V3Clmul.DispKit (AtSetupCall initOk jmpOk onceS init_step_call NamedCall)
+open ProverX64V3Clmul.DispKit (AtSetupCall initOk jmpOk onceS init_step_callOf NamedCall)
 
 set_option Elab.async false
 
@@ -120,8 +120,8 @@ variable [Host] {rt : Runtime} {Si off : Nat} {tb : BitVec 64} {Gs : MachineStat
 
 /-- **A dispatch that finds no pool, with the setup's call and return named** (`SetupNamed`): from its test of `POOL` at `s` to the setup's entry, to a stop inside it or to its return, and from there to `s'`, where the dispatch goes on. `hw` and `hw'` walk the code from the test to the call and from the call's
 return `back` to `s'`. The frame has `N` bytes at `F`, none of them the runtime's. `hstk`: the call's stack is the site's to give. -/
-theorem cold_site_call {code : List Directive} {k : Nat} (hp : NativeRustcX64.Placed code k) {jt : List (Nat × Nat)}
-    {cuts cuts' : List Nat} {s back s' N : Nat} {lv lv' : List Leaf}
+theorem cold_site_callOf {code : List Directive} {k : Nat} {jt : List (Nat × Nat)}
+    {cuts cuts' : List Nat} {s back s' N : Nat} (hp : NativeRustcX64.Sym.WalkFrom code k jt cuts s) (hp' : NativeRustcX64.Sym.WalkFrom code k jt cuts' back) {lv lv' : List Leaf}
     (hw : run code jt cuts s (onceS (N + 16)) = some lv) (hok : initOk poolInitLabel keptRegs back lv = true)
     (hw' : run code jt cuts' back (ProverX64V3Clmul.DispKit.callS (N + 16)) = some lv') (hok' : jmpOk s' keptRegs lv'
         = true)
@@ -193,11 +193,11 @@ theorem cold_site_call {code : List Directive} {k : Nat} (hp : NativeRustcX64.Pl
     · exact gPowBlocks_same fun i hi ↦ hso (.static (ProverAsm.Statement.Build.X64.gPowTablesLabel, 56))
         (proveImage_statics.statics _ (by decide +kernel)) _
         (ProverAsm.Runtime.inRange_add hi)
-  refine (init_step_call (Stp := Gs)
+  refine (init_step_callOf (Stp := Gs)
     (P := fun m ↦ AtSetupCall k back (F - 16#64) keptRegs st.data m)
     (Q := fun m m' ↦ m'.df = false ∧ ∃ σ' p wp, SetUp proveImage rt Si σ σ' tb off line T p wp m m' ∧
         Pl σ' line T p wp m'.dmem)
-    hp hw hok hw' hok' (fun m hA ↦ ?_) (fun m m' hq q hin hqm ↦
+    hp hp' hw hok hw' hok' (fun m hA ↦ ?_) (fun m m' hq q hin hqm ↦
         ?_) (Nat.le_add_left _ _) hnw hpc (hrsp.trans e16.symm) hmap
     (by unfold NoWrap at hPn ⊢; omega) (fun i hi ↦
         (hc.image _ hPr).1 i (by show i < 16; omega)) hap hc.once fun _ hA ↦ hA).map
@@ -221,6 +221,26 @@ theorem cold_site_call {code : List Directive} {k : Nat} (hp : NativeRustcX64.Pl
     refine ⟨c, b, σ', p, wp, rfl, hpc2, em, ⟨hrsp2.trans e16, hdf2.trans hd', fun r hr' ↦ ?_, c1, hA.df, hA.regs, hA.kept, hA.same, c4, c3, su2, by rw [em]; exact pl⟩⟩
     have hsv : ∀ r ∈ keptRegs, calleeSaved r = true := by decide
     exact (su2.saved r (hsv r hr')).trans (hA.regs r hr')
+
+/-- `cold_site_callOf` where the function is placed. -/
+theorem cold_site_call {code : List Directive} {k : Nat} (hp : NativeRustcX64.Placed code k) {jt : List (Nat × Nat)}
+    {cuts cuts' : List Nat} {s back s' N : Nat} {lv lv' : List Leaf}
+    (hw : run code jt cuts s (onceS (N + 16)) = some lv) (hok : initOk poolInitLabel keptRegs back lv = true)
+    (hw' : run code jt cuts' back (ProverX64V3Clmul.DispKit.callS (N + 16)) = some lv') (hok' : jmpOk s' keptRegs lv'
+        = true)
+    {Pl : RtState → BitVec 64 × Nat → Nat → BitVec 64 → BitVec 64 → DataMem → Prop} (hup : PoolUpAt rt Si tb off Pl Gs)
+    {T : Nat} (h2 : 2 ≤ T) (hT : T < 2 ^ 64) (hl : ImageLink proveImage tb) {σ : RtState} {line : BitVec 64 × Nat}
+    {F : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf (k + s)) (hrsp : rspOf st.data = F)
+    (hdf : st.data.df = false) (hc : ColdAt proveImage rt σ tb off line st.data) (ht : TopologyAt T st.data.dmem)
+    (hmap : Mapped st.data.dmem (F - 16#64) (N + 16)) (hnw : NoWrap (F - 16#64) (N + 16))
+    (hown : ∀ q, InRange (F - 16#64) (N + 16) q → ¬ σ.own q)
+    (hap : Apart (F - 16#64) (N + 16) (addrOf poolLabel) 12) (hN : 0 < N) (hSi : 8 ≤ Si)
+    (hstk : ∀ m, rspOf m = F - 8#64 → m.df = false → Kept st.data.dmem m.dmem → SetupStack proveImage Si σ tb line m)
+    (hlive : ∀ b ∈ gPowBlocks st.data.dmem, b ∈ σ.live)
+    (hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → ¬ InRegions (gPowBlocks st.data.dmem) q) :
+    SetupNamed rt Si tb off T Pl Gs (fun o e ↦ ∃ (c b : MachineState) (σ' : RtState) (p wp : BitVec 64), o = some (c, b, ⟨σ, line, σ', p, wp⟩) ∧ e.pc = Host.addrOf (k + s') ∧ e.data.dmem = b.data.dmem ∧
+      ColdEnd rt Si σ tb off line T F Pl st.data c.data e.data σ' p wp) st :=
+  cold_site_callOf (hp.walkFrom s) (hp.walkFrom back) hw hok hw' hok' hup h2 hT hl hpc hrsp hdf hc ht hmap hnw hown hap hN hSi hstk hlive hline
 
 /-- **A dispatch that finds no pool**, from its test of `POOL` at `s`: to a stop inside the setup, or, with the pool
 that the setup
