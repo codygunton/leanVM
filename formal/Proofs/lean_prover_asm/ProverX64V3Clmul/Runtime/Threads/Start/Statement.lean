@@ -18,7 +18,10 @@ writing no byte of `F` and meeting `Atomic`'s clauses:
 - `ready`: the first generation load of the pool's loop (`Closure0Closure1Closure12`, directive 51, asm 233803),
   with RSP `sp - 376`, R14 the pool `p`, R13 `0`, and on the thread's view `WORKER_ID` its number, `IN_TASK` `1`,
   `CURRENT` the handle `t` plus `16`, the worker's entry of the workers' array holding `t` with its `Once` word `0`
-  (futex `Once`'s COMPLETE), the handle's strong count `c + 2` for some `c ≤ x0`, and std's `DTORS` key not `0`.
+  (futex `Once`'s COMPLETE), the handle's strong count `c + 2` for some `c ≤ x0`, and std's `DTORS` key not `0`;
+  and what the loop keeps for its way back (55, 195, `Pool/SegsR.lean`'s `WRegs`): RBX `syscall`'s address, RBP
+  `__errno_location`'s (the head's GOT loads, 48 and 49), DF clear, the frame's word at 16 `CURRENT`'s address and
+  at 56 the record's index `3 * num`.
 
 **Why the count is `c + 2`, `c ≤ x0`.** At `thread_start`'s entry the handle's strong count is `x0 + 1`: the box's
 reference (std's `their_thread`, which `Builder::spawn` cloned for the thread) and the `x0` references the other
@@ -152,6 +155,11 @@ inductive StartEnd [Host] (sp tb p wp t : BitVec 64) (x0 num : Nat) (st : Machin
       (once : WordAt st.data.dmem (onceAddr wp num) 4 0)
       (count : ∃ c ≤ x0, WordAt st.data.dmem t 8 (c + 2))
       (dtors : ¬ WordAt st.data.dmem (addrOf dtorsKeyLabel) 8 0)
+      (rbx : reg st.data .rbx = (Kraken.label! "syscall").toBitVec)
+      (rbp : reg st.data .rbp = (Kraken.label! "__errno_location").toBitVec)
+      (df : st.data.df = false)
+      (w16 : WordAt st.data.dmem (sp - 376#64 + 16#64) 8 (blockOf tb (addrOf currentDtpoffLabel)).toNat)
+      (w56 : WordAt st.data.dmem (sp - 376#64 + 56#64) 8 (3 * num))
 
 /-- **The image's words that the start reads** (`ThreadImage`'s): the GOT entries of `threadSyms` and `syscall`'s (the
 loop head's 48; not in `threadSyms`, so `StartSafe` takes its word), the worker closure's vtable (its 32 bytes: the
