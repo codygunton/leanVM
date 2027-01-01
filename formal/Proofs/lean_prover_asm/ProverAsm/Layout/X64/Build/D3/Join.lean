@@ -15,6 +15,7 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverAsm.Runtime ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Contract.Layout
 open ProverAsm.Statement.Build.X64
 open ProverX64V3Clmul.Prove.CpuProveExecution (code)
+open ProverAsm.Witness.X64.Tramp.Run (runCalls runCalls_fail)
 open ProverAsm.Layout.X64.Build.T ProverAsm.Layout.X64.Build.D2 ProverAsm.Layout.X64.Build.S3
 
 set_option Elab.async false
@@ -54,7 +55,23 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S Sr Ss Sd S2
     {sc : Scratches} {a : BuildArgs}
   {cd kt kj kR kL kLin : Nat} {m0 : MachineData}
 
-/-- **1856 to 2009**: D3's site from the cut at 1856, with its state `s` and its ghosts `g`, or a failed allocation. -/
+/-- **1856 to 2009**: D3's site from the cut at 1856, with its state `s` and its ghosts `g`, or the stop of a claim after one of its
+`calloc`s failed. -/
+theorem site_null (hp : PlacedBut 2010 code cd)
+    (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
+    (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
+    (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0) (hL : a.LanesHeld)
+    (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
+    (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
+    {g : Nat → BitVec 64} {s : MachineState} (hA : AtT cd m0 c1856
+        (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) :
+    Eventually (step1 Host.exe) (fun st ↦ ClaimNull (runCalls kR) st ∨ JoinedAt none rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
+  obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h hL (by omega) hA
+  exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).mono fun _ hy ↦
+    hy.imp_right fun ⟨σ1, l1, he⟩ ↦ ⟨L, σ, σ1, l1, hA, hR, hV, h3, he⟩
+
+/-- `site_null` with a failed allocation's stop in `Stp`. -/
 theorem site_2009 {Stp : MachineState → Prop} [hs : StopOk Stp a] (hp : PlacedBut 2010 code cd)
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
@@ -64,10 +81,8 @@ theorem site_2009 {Stp : MachineState → Prop} [hs : StopOk Stp a] (hp : Placed
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtT cd m0 c1856
         (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) :
-    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ JoinedAt none rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
-  obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h hL (by omega) hA
-  exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).mono fun _ hy ↦
-    hy.imp (hs.fail _) fun ⟨σ1, l1, he⟩ ↦ ⟨L, σ, σ1, l1, hA, hR, hV, h3, he⟩
+    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ JoinedAt none rt S σ0 T pool wp cell sc a cd tb m0 g s st) s :=
+  (site_null hp hpR hpL hpLin h hL hd hbud hS2 hSd hlin Lo hA).mono fun _ hy ↦ hy.imp_left fun h ↦ hs.fail _ (runCalls_fail h)
 
 /-- **118 to 2009**: with D3's site, or to a stop in `Stp`. -/
 theorem build_2009 {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code cd)
@@ -98,6 +113,7 @@ end
 
 end
 
+#guard_axioms ProverAsm.Layout.X64.Build.site_null
 #guard_axioms ProverAsm.Layout.X64.Build.build_2009
 
 end ProverAsm.Layout.X64.Build

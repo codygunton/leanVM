@@ -95,11 +95,23 @@ theorem once_call_run {Stp : MachineState → Prop} (honce : OnceCallSpec rt (Sc
   exact (hcl (off (stackBelow m0 48) 24) (reg m0 .rsi) (reg m0 .rdi) m1 hz (closure_pre h a hcb1)).mono fun st h' ↦
     h'.imp_left fun ⟨h1, h2, h3⟩ ↦ ⟨h1, h2, closure_ret h a hcb1 h3, h3⟩
 
+/-- **`OnceLock::initialize` with its stops**, on a word `3`, from `Once::call`'s contract and the closure's at the state
+`σ`: it stops only in `Stp`. -/
+theorem once_init_stops {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleProgressClosure0.code k)
+    {Stp : MachineState → Prop} (honce : OnceCallSpec rt (Sc + closureFrame)) (hcl : ClosureAt rt Sc σ n Stp)
+    (hz : reg m0 .rsi ≠ 0) (h : OnceInitPre rt (initStack Sc) σ n none m0) :
+    Eventually (step1 Host.exe)
+      (fun st ↦ RetOf (OnceInitPost rt (initStack Sc) σ n none) m0 st ∨ (AtStop st ∧ Stp st))
+      ⟨m0, Kraken.label! onceInitLabel⟩ :=
+  once_init_run (Stp := fun st ↦ AtStop st ∧ Stp st) hp h (fun _ _ h ↦ Kraken.Effects.AllAcc.all h)
+    fun _ _ a hpc ↦ once_call_run honce hcl hz h a hpc
+
 end
 
 end
 
 #guard_axioms callRet_live
 #guard_axioms once_call_run
+#guard_axioms once_init_stops
 
 end ProverAsm.Commit.X64.OnceInit

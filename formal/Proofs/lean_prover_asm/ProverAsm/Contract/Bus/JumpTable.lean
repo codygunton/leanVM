@@ -32,6 +32,15 @@ def pushTermsArms : List Label :=
   [".LLeafPushTerms_11", ".LLeafPushTerms_1", ".LLeafPushTerms_2", ".LLeafPushTerms_3", ".LLeafPushTerms_4",
     ".LLeafPushTerms_7", ".LLeafPushTerms_8"]
 
+/-- `accumulate_form`'s jump table, on a coordinate's discriminant (its directive 11, assembly line 151560). -/
+def accumulateFormJT : Label := ".LJTI386_0"
+
+/-- Its targets, by the discriminant: `.LBB386_8`, `_11`, `_14`, `_1`, `_4`, `_4`, `_5` of the pinned assembly, as the
+ingested code names them (`ProverAsm.Contract.Prove.proveJumps0`). -/
+def accumulateFormArms : List Label :=
+  [".LLeafAccumulateForm_8", ".LLeafAccumulateForm_11", ".LLeafAccumulateForm_14", ".LLeafAccumulateForm_1",
+    ".LLeafAccumulateForm_4", ".LLeafAccumulateForm_4", ".LLeafAccumulateForm_5"]
+
 end ProverAsm.Contract.Bus
 
 end

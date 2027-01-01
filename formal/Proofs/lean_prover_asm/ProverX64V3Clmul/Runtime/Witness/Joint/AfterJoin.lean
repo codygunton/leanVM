@@ -68,25 +68,26 @@ theorem p07_ends_joint : ∃ (_ : Host) (ks : Nat), MergeLib (wrt 1312) (8000 + 
     Serial.gpowDropH_of (h _ (by simp only [segRunCode, List.mem_append, List.mem_cons, true_or, or_true])) hR.1 (by decide)⟩
 
 /-- **P.08 (`p08AppendCountFixup`): the premises on the host hold together**, with 8000 bytes for `segments::run` (`c.S`) and 9536 for a claim (`P.Sd`). `tb` is the dispatcher's thread pointer
-(`P.tbs 0`), `z` the callees' stacks. No pre-state is shown. -/
-theorem p08_append_joint : ∃ (_ : Host) (rt : Runtime) (k kt kc ka kd ks kk ko kr kg Sd Sf : Nat) (tb cell : BitVec 64) (off : Nat) (z : StackParts),
+(`P.tbs 0`), `z` the callees' stacks. `H`: the states of the run before the dispatch are at most its steps; where it holds, the callees stop only at a failed allocation. No pre-state is shown. -/
+theorem p08_append_joint (H : Prop) : ∃ (_ : Host) (rt : Runtime) (k kt kc ka kd ks kk ko kr kg Sd Sf : Nat) (tb cell : BitVec 64) (off : Nat) (z : StackParts),
     z.Fit (8000 + WalkMem.walkFrame) Sd ∧ NativeRustcX64.Placed SegmentsRun.code k ∧ NativeRustcX64.Placed ExecuteRunClosure02.code kt ∧
       NativeRustcX64.Placed FinishClosure2Closure0.code kc ∧ NativeRustcX64.Placed RowSetAppend.code ka ∧ NativeRustcX64.Placed TraceRowsClosure0.code kd ∧
       NativeRustcX64.Placed TraceRowsClosure03.code ks ∧ NativeRustcX64.Placed TraceRowsClosure02.code kk ∧ NativeRustcX64.Placed DropGlue.RunVec2.oCode ko ∧
       NativeRustcX64.Placed DropGlue.RowSet.rsCode kr ∧ NativeRustcX64.Placed DropGlue.Seg.sCode kg ∧
       ClaimDrains rt Sd cell off ∧ 208 ≤ Sd ∧ rt.budget ≤ Sd ∧
-      ReserveSpecFor coreReserveSym 200 8 true rt z.Sr ∧ MemcpySpec rt z.Sm ∧ RustAllocSpec rt z.Sa ∧ GrowOneSpecFor eventGrowOneSym 32 8 rt z.Sap ∧ MallocSpec rt z.Sap ∧
-      ReserveSpecFor coreReserveSym 24 8 true rt z.Sap ∧ TlsGetAddrSpec rt z.Sap tb ∧ PltJmp "__tls_get_addr" ∧ FreeSpec rt z.Sap ∧ FreeSpec rt Sf ∧ Sf + 80 ≤ z.Sap := by
+      ReserveStopFew (ProverX64V3Clmul.Runtime.FailStop (¬ H)) (fun n ↦ H → n < 2 ^ 52) coreReserveSym 200 8 rt z.Sr ∧ MemcpySpec rt z.Sm ∧ RustAllocSpec rt z.Sa ∧
+      GrowOneStopFor (ProverX64V3Clmul.Runtime.FailStop (¬ H)) eventGrowOneSym 32 8 rt z.Sap ∧ MallocSpec rt z.Sap ∧
+      ReserveStopFor (ProverX64V3Clmul.Runtime.FailStop (¬ H)) coreReserveSym 24 8 rt z.Sap ∧ TlsGetAddrSpec rt z.Sap tb ∧ PltJmp "__tls_get_addr" ∧ FreeSpec rt z.Sap ∧ FreeSpec rt Sf ∧ Sf + 80 ≤ z.Sap := by
   obtain ⟨_, Sw, k, tb, off, -, h, hx, hs, hR, -, hw⟩ := after_join
   obtain ⟨⟨_, f1⟩, ⟨_, f2⟩, ⟨_, f3⟩, ⟨_, f4⟩, ⟨_, f5⟩, ⟨_, f6⟩, ⟨_, f7⟩, ⟨_, f8⟩, ⟨_, f9⟩, ⟨_, f10⟩, ⟨_, f11⟩, ⟨_, f12⟩⟩ := h.finish hx
   have F : FinishCalls (wrt 1312) (8000 + WalkMem.walkFrame) (7440 + SegRun.workerFrame) tb (tb + addrOf workerIdDtpoffLabel) off :=
     .of_contracts hR (h.finish hx) h.merge.rustAlloc (by decide) hw (by decide) (by decide)
   refine ⟨_, wrt 1312, k, _, _, _, _, _, _, _, _, _, 7440 + SegRun.workerFrame, 7440 + SegRun.workerFrame, tb, _, off, ⟨10688, 10688, 10688, 10456, 10456⟩,
     ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩, hs, f1, f2, f3, f4, f5, f6, f7, f8, f9, F.drain.claims, F.h208, F.budget,
-    ProverAsm.Runtime.X64.Reserve.reserve_core_spec f11 f12 F.malloc F.realloc (by decide) (by decide) (by decide) (by decide), F.memcpy.up (by decide), F.alloc,
-    fun σ v m hm ↦ (ProverX64V3Clmul.Runtime.event_alloc f10 f12 F.malloc F.realloc (by decide) σ v m hm).mono fun _ x ↦ x.imp_right ProverX64V3Clmul.Shim.atStop_of_atAllocFailure, F.malloc.up (by decide),
-    ProverAsm.Runtime.X64.Reserve.reserve_core_spec f11 f12 F.malloc F.realloc (by decide) (by decide) (by decide) (by decide), F.tlsGet.up (by decide), F.plt, F.free.up (by decide), F.free,
-    by decide⟩
+    ProverX64V3Clmul.Runtime.reserve_core_if f11 f12 F.malloc F.realloc (by decide) (by decide) (by decide) (by decide) (by decide) (fun h _ hn ↦ hn h), F.memcpy.up (by decide), F.alloc,
+    fun σ v m hm hf ↦ ((ProverX64V3Clmul.Runtime.event_abort f10 f12 F.malloc F.realloc (by decide)).stop σ v m hm hf).mono fun _ x ↦ x.imp_right .inl, F.malloc.up (by decide),
+    fun σ v m hm hc hl ↦ (ProverX64V3Clmul.Runtime.reserve_core_few f11 f12 F.malloc F.realloc (by decide) (by decide) (by decide) (by decide) (by decide) σ v m hm hc hl).mono
+      fun _ x ↦ x.imp_right .inl, F.tlsGet.up (by decide), F.plt, F.free.up (by decide), F.free, by decide⟩
 
 #guard_axioms p07_finish_joint
 #guard_axioms p07_ends_joint
