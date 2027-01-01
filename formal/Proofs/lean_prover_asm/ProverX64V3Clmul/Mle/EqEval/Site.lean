@@ -74,7 +74,7 @@ def mulProg : Program := ⸨prog|
 /-- **`eq_eval`'s product.** With the accumulator `a` in XMM1 and R8, the factor `b` in R9, R10,
 R11 and the table in XMM0, the 49 instructions end with the product's limbs in XMM1 and R8, the
 general registers but R8 to R11, the vector registers but XMM1 to XMM9 and the memory unchanged. -/
-theorem mul_spec [Host] (n : Fin 49 → Nat) (s : MachineData) (pc : Int64)
+theorem mul_spec [Kraken.Labels] (n : Fin 49 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : F192)
     (h0 : s.zmms.get (⸨reg| %xmm1 ⸩) = pair a.c0 a.c1)
     (h1 : s.regs.get (⸨reg| %r8 ⸩) = a.c2)

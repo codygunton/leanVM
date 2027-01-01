@@ -331,7 +331,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
   rw [hrdi] at hAl
   rcases hAl.2 with ⟨h0, hl, -⟩ | ⟨h0, hH, hal8, hl⟩
   · refine .inl ⟨by rw [gb]; exact h0, hkey, g22, g23, g24, by omega, σ1, t, hCt', by rw [ga, ht], ?_⟩
-    have := built_call hB1 hrt2 hpost.keep hown1 hpost.frame hR (ns := []) (by rw [hl.1]; exact List.Perm.refl _)
+    have := built_call hB1 hrt2 hpost.keep hown1 hpost.frame hR (ns := []) (by rw [hl]; exact List.Perm.refl _)
       (fun b hb => by cases hb)
     simpa using this
   · have hnew : NewBlk σ0 m0 σ1 st2.data (reg st2.data .rax) (8 * (keysOf n)[i].2.1.length) :=
@@ -371,7 +371,7 @@ theorem key_null (hp : Placed code k) {K : Copy} {A B : Cut2} {i ret : Nat} {S0 
   obtain ⟨hdf, key, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) hw ⟨by rw [← hret]; rfl, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
-  · exact .done _ (.inl (hQ _ (hpc.call_leaf hm hS0 (hcase.elim (fun h => h.2.2) fun h => absurd ((zero_test (.var K.b) hc.1).mp rfl) h.1))))
+  · exact .done _ (.inl (hQ _ (hpc.call_leaf hm hS0 (hcase.elim (fun h => h.2) fun h => absurd ((zero_test (.var K.b) hc.1).mp rfl) h.1))))
   · have h0 : g K.b ≠ 0 := fun h => by
       have := (zero_test (.var K.b) hc.1).mpr h
       cases this

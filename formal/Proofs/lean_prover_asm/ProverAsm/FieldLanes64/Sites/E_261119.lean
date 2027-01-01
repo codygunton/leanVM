@@ -53,7 +53,7 @@ def e261119Prog : Program := ⸨prog|
   xorq %rdx, %r8
   xorq %rsi, %r8⸩
 
-theorem e261119_spec [Host] (n : Fin 39 → Nat) (s : MachineData) (pc : Int64)
+theorem e261119_spec [Kraken.Labels] (n : Fin 39 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : F192)
     (h0 : s.zmms.get (⸨reg| %xmm3 ⸩) = pair a.c0 a.c1)
     (h1 : s.zmms.get (⸨reg| %xmm4 ⸩) = pair a.c0 a.c0)

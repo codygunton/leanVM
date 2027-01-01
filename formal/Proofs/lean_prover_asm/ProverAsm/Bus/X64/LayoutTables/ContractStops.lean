@@ -130,7 +130,7 @@ macro "null_cause " x:term ", " hc:term ", " hp:term : term => `(by
     have hz'' := ($hc).1
     first
       | simpa [SBool.eval, Sym.eval, eq64, and64] using hz''
-      | (simp only [SBool.eval, Sym.eval, eq64, and64, decide_eq_true_eq, BitVec.and_self] at hz''; exact hz'')
+      | (simp only [SBool.eval, Sym.eval, eq64, and64, decide_eq_true_eq, beq_iff_eq, BitVec.and_self] at hz''; exact hz'')
   have hq' := $hp
   null_dig)
 

@@ -162,7 +162,7 @@ def avoids (J : List Nat) : Sym → Bool
 
 /-- **A value that reads no ghost of `J`** is the same at two cuts of the same regions under ghosts
 that differ only in `J`, whatever the machine. -/
-theorem eval_avoids2 [Host] [Host] {A B : Cut2} {k : Nat} {g g' : Nat → BitVec 64}
+theorem eval_avoids2 [Host] {A B : Cut2} {k : Nat} {g g' : Nat → BitVec 64}
     {J : List Nat} (hr : B.regions g' = A.regions g) (hv : ∀ j, j ∉ J → g' j = g j)
     {d d' : MachineData} : ∀ v : Sym, avoids J v = true →
       v.eval (B.envAt k g' d') = v.eval (A.envAt k g d)

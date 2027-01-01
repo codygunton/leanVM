@@ -35,7 +35,7 @@ set_option Elab.async false
 @[expose] public section
 
 section
-variable [Kraken.Labels]
+variable [Host]
 
 /-- The sixteen challenges of the sponge. -/
 abbrev ch16 (sponge : Sponge) : List E := (sampledN sponge 16).1

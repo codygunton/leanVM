@@ -58,7 +58,7 @@ def zctx (c : OpCtx) (σ1 : RtState) (h1 : SegHdrs) (s : SegMem GPow) (tb1 : Opt
   { c.toHCtx with σ := σ1, h := h1, s := s, tb := tb1, m0 := m }
 
 /-- The path's ghosts: the fixed ones of `z.m0` with `fsz = 8`; the program, the pc. -/
-def gZ [Kraken.Labels] (z : HCtx) (j : Nat) : BitVec 64 :=
+def gZ [Host] (z : HCtx) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG z.m0 8 j
   else if j = 31 then BitVec.ofNat 64 z.prog else if j = 32 then BitVec.ofNat 64 z.pc else 0
 
@@ -73,7 +73,7 @@ def PZ (z : HCtx) (g : Nat → BitVec 64) (d : MachineData) : Prop := Gh z g ∧
 
 /-- The facts after `ExecError::new`: the ghosts (`Gh`), `CellsKit.PQ`'s (the direction flag, the
 error's capacity, the exit's body with the fault's tag `t`). -/
-def PA [Kraken.Labels] (z : HCtx) (t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
+def PA [Host] (z : HCtx) (t : Nat) : (Nat → BitVec 64) → MachineData → Prop :=
   CellsKit.PQ z (Gh z) t
 
 /-- A byte of the cuts' dirty ranges (`dirtyE fb`, region 0 at `R - 8`), as a number. -/

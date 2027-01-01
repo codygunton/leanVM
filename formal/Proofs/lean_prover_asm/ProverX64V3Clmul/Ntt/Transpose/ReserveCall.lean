@@ -405,7 +405,7 @@ theorem memalign_call (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) 
       obtain ⟨k1, k2, -⟩ := stack_ok I hx
       exact (fr i hi).elim k2 (not_none_of_some k1)
   · exact fin (fun _ => False) (fun _ h => h.elim) hp
-      (fun p hx => (hp.2.2.2.2.1 p hx).imp_right fun hx => hx.resolve_right id) (.inl hz)
+      (fun p hx => (hp.2.2.2.2.1 p hx).imp_right fun hx => hx.resolve_right id) (.inl ⟨hz, hr'⟩)
 
 /-! ## The end -/
 

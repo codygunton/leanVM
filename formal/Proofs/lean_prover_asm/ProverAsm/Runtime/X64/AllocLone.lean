@@ -350,7 +350,7 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
     refine (call_at (L.realloc.up hat.budget σ n0) hpc ⟨h.pre h0 hat, hlb, hm.1, hm.2.1, fun i hi hs ↦ ?_, hpos, hat.df⟩).monoR
       fun st' ⟨h1, h2, ⟨σ', hcs, hh⟩, h4⟩ ↦ ?_
     · exact (h0.out (R := R) (.inr (.inr (hat.sub _ hs)))).2 (h.body.zone _ ⟨_, hb, inRange_at hm.2.1 hi⟩)
-    · rcases hcs with ⟨a1, a2, a3, -⟩ | ⟨a1, a2, a3, a4, a5, a6⟩
+    · rcases hcs with ⟨a1, a2, a3, hr'⟩ | ⟨a1, a2, a3, a4, a5, a6⟩
       · have e := eff_quiet a2 a3 hh h4
         exact ⟨σ', bs, h.call hat e (fun _ hR ↦ a3 ▸ hR) (.refl _) fun _ h ↦ h.elim,
           hn st' bs (.inl ⟨a1, h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2, rfl, hr'⟩)⟩

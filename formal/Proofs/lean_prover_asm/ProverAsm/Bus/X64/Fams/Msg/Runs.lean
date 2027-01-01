@@ -59,7 +59,7 @@ structure LF [Host] (identityPairs : List (Nat × Nat)) (eq : SplitEq) (m0 : Mac
 /-- **The runs' head** at run `j` of the identity pairs': the loops' words, the position from the
 task's first pair and below its last, the iterator at run `j`, the runs from `j` past the position, the message the totals
 plus the open runs' sums from it. -/
-def QR4 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+def QR4 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LF identityPairs eq m0 g ∧ 16 * index ≤ (g 102).toNat ∧ (g 102).toNat < (g 32).toNat ∧
     ∃ T, ItR identityPairs (pairsP m0) (g 100) (flag (g 101) % 2) (g 103) j ∧
@@ -68,7 +68,7 @@ def QR4 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : 
         add4 T (openSum (g 32).toNat (fR eq V) (g 102).toNat (identityPairs.drop j)) ∧ QF T g d
 
 /-- **The final store**: the totals the message `M`, the output's word (region 17, ghost 106). -/
-def QE [Kraken.Labels] (M : Msg) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def QE [Host] (M : Msg) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   QF M g d ∧ g 106 = objA m0 7
 
 theorem f1243_kinds : kindsOk f1243 (ksL 712 ++ [.rd]) 17 = true := by decide +kernel

@@ -24,37 +24,37 @@ set_option Elab.async false
 variable {Stp : MachineState → Prop}
 
 /-- The facts at `k2`: `k1`'s, the next four words sorted into the scratch's word `n + 4`. -/
-def PK2 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
+def PK2 [Host] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PK1 m0 sizes xs e c g d ∧ Piece m0 d (xs.length + 4) (keySort sizes (W xs 4 4))
 
 /-- The facts at `k3`: the first eight words sorted into the scratch's word `0`. -/
-def PK3 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
+def PK3 [Host] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   SF m0 xs e c g d ∧ 16 ≤ xs.length ∧ Piece m0 d 0 (keySort sizes (W xs 0 8))
 
 /-- The facts at `k4`: `k3`'s, the second half's first four sorted into the scratch's word
 `n + 8`. -/
-def PK4 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
+def PK4 [Host] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PK3 m0 sizes xs e c g d ∧ Piece m0 d (xs.length + 8) (keySort sizes (W xs (xs.length / 2) 4))
 
 /-- The facts at `k5`: `k4`'s, the second half's next four sorted into the scratch's word
 `n + 12`. -/
-def PK5 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
+def PK5 [Host] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PK4 m0 sizes xs e c g d ∧
     Piece m0 d (xs.length + 12) (keySort sizes (W xs (xs.length / 2 + 4) 4))
 
 /-- The presort done: the first `p` words of each half sorted into the scratch's words `0` and
 `n / 2`. -/
-def PP [Kraken.Labels] (p : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
+def PP [Host] (p : Nat) (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   SF m0 xs e c g d ∧ p ≤ xs.length / 2 ∧ Piece m0 d 0 (keySort sizes (W xs 0 p)) ∧
     Piece m0 d (xs.length / 2) (keySort sizes (W xs (xs.length / 2) p))
 
 /-- The facts at `k6`: the presort done with `8` words. -/
-def PK6 [Kraken.Labels] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
+def PK6 [Host] (m0 : MachineData) (sizes xs : List Nat) (e c : BitVec 64)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PP 8 m0 sizes xs e c g d ∧ 16 ≤ xs.length
 

@@ -32,7 +32,7 @@ variable {Trace Block : Type}
 
 /-- **Before `cpu::prove`**: the run's blocks as `start` left them, the ghosts, the public input's
 words, the rate below `2 ^ 32` and the buffer checked. -/
-structure QCall [Kraken.Labels] (c : Ctx) (x : Input) (r : Run) (g : Nat → BitVec 64)
+structure QCall [Host] (c : Ctx) (x : Input) (r : Run) (g : Nat → BitVec 64)
     (d : MachineData) : Prop where
   rt : Rt c (r.elems 0 ++ r.wb ++ r.bl) r.dh d.dmem
   df : d.df = false

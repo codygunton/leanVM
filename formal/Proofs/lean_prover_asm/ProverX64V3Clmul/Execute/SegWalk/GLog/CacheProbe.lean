@@ -43,7 +43,7 @@ open LeanVM.Parameters (K)
 @[expose] public section
 
 /-- **`S` keeps `I`**: a leaf `S` of a walk from a machine of `I` ends at one. -/
-def Keeps [Kraken.Labels] (z : HCtx) (I : MachineData → Prop) (S : SState) : Prop :=
+def Keeps [Host] (z : HCtx) (I : MachineData → Prop) (S : SState) : Prop :=
   ∀ ⦃m m' : MachineData⦄ ⦃ex : List Region⦄ ⦃ret : BitVec 64⦄, I m →
     (genv z m ex ret).WFRo → Match (genv z m ex ret) S m' → I m'
 

@@ -35,7 +35,7 @@ structure SiteGeo [Host] (S : Nat) (σ : RtState) (m : MachineData) (r0 t : Nat)
 
 /-- **The bytes that the closure's call takes as the caller's**: the constants, `Once::call`'s frame with the caller's 56 bytes above
 it, and `TABLE`. -/
-def SiteByte [Kraken.Labels] (m : MachineData) (p : BitVec 64) : Prop :=
+def SiteByte [Host] (m : MachineData) (p : BitVec 64) : Prop :=
   ConstByte p ∨ ((rspOf m).toNat - 112 ≤ p.toNat ∧ p.toNat < (rspOf m).toNat + 56) ∨ InRange (addrOf tableLabel) tableBytes p
 
 end
@@ -54,12 +54,12 @@ theorem sub_sub_self64 (x y : BitVec 64) : x - (x - y) = y := by
   have h := BitVec.add_sub_cancel y (x - y)
   rwa [BitVec.add_comm, BitVec.sub_add_cancel] at h
 
-theorem const_move [Kraken.Labels] {σ σ1 : RtState} {m : MachineData} {n : Nat} {a : BitVec 64} {k : Nat}
+theorem const_move [Host] {σ σ1 : RtState} {m : MachineData} {n : Nat} {a : BitVec 64} {k : Nat}
     (h : ConstArea σ m n a k) (ho : ∀ p, InRange a k p → ¬ σ1.own p) : ConstArea σ1 m n a k :=
   ⟨h.1, h.2.1, fun _ hi ↦ ho _ (inRange_off0 hi)⟩
 
 /-- The constants at a state of the runtime that does not own them. -/
-theorem consts_move [Kraken.Labels] {σ σ1 : RtState} (ho : ∀ p, ConstByte p → ¬ σ1.own p) {m : MachineData} {n : Nat}
+theorem consts_move [Host] {σ σ1 : RtState} (ho : ∀ p, ConstByte p → ¬ σ1.own p) {m : MachineData} {n : Nat}
     (h : HintsConsts σ m n) : HintsConsts σ1 m n :=
   ⟨fun l hl ↦ ⟨(h.1 l hl).1, (h.1 l hl).2.1, const_move (h.1 l hl).2.2 fun p hp ↦ ho p (.inl ⟨l, hl, hp⟩)⟩,
     ⟨h.2.1.1, ⟨h.2.1.2.1.1, const_move h.2.1.2.1.2 fun p hp ↦ ho p (.inr (.inr hp))⟩, h.2.1.2.2⟩,

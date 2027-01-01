@@ -177,7 +177,7 @@ theorem entry_step (hp : Placed code k) (he : Entry c) {ρ : RunCfg} (hρ : On �
       ⟨⟨hdf2, b22, b23, b24, b25, b26⟩, Nat.pos_of_ne_zero hn0, ⟨σ', ?_⟩⟩⟩
     show (reg st2.data .rax = 0 ∧ _) ∨ (reg st2.data .rax ≠ 0 ∧ _)
     rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-    · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive hal.2.2⟩
+    · exact .inl ⟨h0, RtNow.same hrt1 hk1 hal.1 hlive.1 hal.2.2⟩
     · exact .inr ⟨h0, RtNow.alloc he hrt1 hk1 hal.1 hH hlive hal.2.2⟩
   · -- `capacity_overflow`: not reached
     have hcap : (SBool.or (.cmp .ult .W64 nMinS (.lit 1152921504606846975))

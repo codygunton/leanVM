@@ -36,7 +36,7 @@ open LeanVM.Parameters (E)
 /-- **At a tail's entry**: `Mid` at the machine `s`; the cells below `MAX_CELLS`; `a2`'s 8 bytes
 `v32` at `32(%rsp)` (`a2` their low 32 bits), `a3` at `24(%rsp)` and `48(%rsp)`; RDI the
 segment, R12 `a2`, R9 `a3`. -/
-structure TailPre [Kraken.Labels] (c : OpCtx) (a2 a3 v32 : Nat) (s : SegMem GPow)
+structure TailPre [Host] (c : OpCtx) (a2 a3 v32 : Nat) (s : SegMem GPow)
     (m : MachineData) : Prop extends Mid c s m where
   a2Lt : a2 < maxCells
   a3Lt : a3 < maxCells

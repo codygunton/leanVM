@@ -46,7 +46,7 @@ set_option linter.unreachableTactic false in
 set_option linter.unusedTactic false in
 /-- **The reductions**: XMM2 the reductions of the low and high words `l_j, h_j`, RSI that of
 `e0, e1`; RAX, RDX, RSI and XMM2 to XMM5 changed. -/
-theorem tail_spec [Host] (n : Fin 18 → Nat) (s : MachineData) (pc : Int64)
+theorem tail_spec [Kraken.Labels] (n : Fin 18 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (l0 l1 h0 h1 e0 e1 : BitVec 64)
     (h1' : s.zmms.get (⸨reg| %xmm1 ⸩) = gSpill)
     (h2 : s.zmms.get (⸨reg| %xmm2 ⸩) = pair h0 h1)

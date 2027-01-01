@@ -217,12 +217,12 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
     · exact hk0.isNoneRt h1
     · exact h1.elim⟩
   have hlive : ∀ b ∈ σ.live, b ∈ σ1.live := fun b hb => by
-    rcases hal.2.1 with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
+    rcases hal.2.1 with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hpk2 := (hpk.leaf h.toBalanceEntry hS hA h0 hm hw).rtCall h.toBalanceEntry hSr hrt1 hrsp hpost (fun _ _ h => h)
       hlive hk0 hal.2.2 fun b hb => by
-        rcases hal.2.1 with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩ <;> rw [hl] at hb
+        rcases hal.2.1 with ⟨-, hl, -⟩ | ⟨-, hH, -, hl⟩ <;> rw [hl] at hb
         · exact .inl hb
         rcases List.mem_cons.mp hb with rfl | hb
         swap

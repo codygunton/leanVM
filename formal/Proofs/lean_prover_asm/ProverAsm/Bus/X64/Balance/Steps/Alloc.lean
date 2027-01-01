@@ -41,7 +41,7 @@ theorem StateB.alloc (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {d
   have hfr := hpost.2.2.2.1
   have hk := hpost.keep
   have hkl : KeepsLive σ σ1 := fun b hb => by
-    rcases hal with ⟨-, he⟩ | ⟨-, -, he⟩ <;> rw [he]
+    rcases hal with ⟨-, he, -⟩ | ⟨-, -, he⟩ <;> rw [he]
     · exact hb
     · exact List.mem_cons_of_mem _ hb
   have hown1 : ∀ q, σ1.own q → σ.own q ∨ d1.dmem.get? q = none := fun q hq => by

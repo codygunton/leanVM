@@ -92,7 +92,7 @@ theorem ne_m1 {n : Nat} (hn : n < 2 ^ 32) : BitVec.ofNat 64 n ≠ BitVec.ofNat 6
   omega
 
 /-- A ghost tested against the word of all ones. -/
-theorem cmp_m1 [Host] {env : Env} {j : Nat} {b : Bool}
+theorem cmp_m1 {env : Env} {j : Nat} {b : Bool}
     (h : (SBool.cmp .eq .W64 (.var j) (.lit 18446744073709551615)).eval env = b) :
     env.vars j = BitVec.ofNat 64 (2 ^ 64 - 1) ↔ b = true := by
   rw [← h, ofNat_m1]
@@ -657,7 +657,7 @@ theorem res_fields {d : DataMem} {a x : BitVec 64}
     omega
 
 /-- The test of a ghost's low byte against `0xff`. -/
-theorem cmp_ff [Host] (env : Env) (j : Nat) :
+theorem cmp_ff (env : Env) (j : Nat) :
     (SBool.cmp .eq .W8 (.un (.zext .W8) .W32 (.un (.bytes 0 1) .W64 (.var j)))
       (.lit 18446744073709551615)).eval env = decide ((env.vars j).toNat % 256 = 255) := by
   simp only [SBool.eval, Sym.eval, CmpOp.apply, UnOp.apply, low, Sym.bytesOf]
@@ -676,7 +676,7 @@ theorem opAt_tag {d : DataMem} {a : BitVec 64} {op : Op} (h : DecodeOp.OpAt d a 
   cases op <;> simp only [DecodeOp.OpAt] at h <;> omega
 
 /-- `(j + 2 j) << 4`, slot `j`'s offset. -/
-theorem off48_eval [Host] (env : Env) {j : Nat} (hj : j < 2 ^ 32)
+theorem off48_eval (env : Env) {j : Nat} (hj : j < 2 ^ 32)
     (h35 : env.vars 35 = BitVec.ofNat 64 j) : off48.eval env = BitVec.ofNat 64 (48 * j) := by
   have hs : shiftCount .W64 (BitVec.ofNat 64 4) = 4 := by decide
   show BinOp.apply .shl .W64 (BinOp.apply .add .W64 (env.vars 35)

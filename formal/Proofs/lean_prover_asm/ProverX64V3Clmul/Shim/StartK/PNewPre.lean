@@ -360,11 +360,11 @@ end
 section
 variable [Host] {c : SC}
 
-theorem cmpEq_true [Host] {env : Env} {a b : Sym}
+theorem cmpEq_true {env : Env} {a b : Sym}
     (h : (SBool.cmp .eq .W64 a b).eval env = true) : a.eval env = b.eval env := by
   simpa [SBool.eval, CmpOp.apply] using h
 
-theorem cmpEq_false [Host] {env : Env} {a b : Sym}
+theorem cmpEq_false {env : Env} {a b : Sym}
     (h : (SBool.cmp .eq .W64 a b).eval env = false) : a.eval env ≠ b.eval env := by
   simpa [SBool.eval, CmpOp.apply] using h
 

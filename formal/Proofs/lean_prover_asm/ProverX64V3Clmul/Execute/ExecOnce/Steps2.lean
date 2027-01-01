@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Execute.SegRun.Worker (getLsbD_replaceLow notGrpS)
 
 @[expose] public section
 
-variable [Kraken.Labels]
+variable [Host]
 
 /-- **At `grp0`** (146): the map has entries, the first group's control bytes at ghost 42; the
 events' block and the index table. -/

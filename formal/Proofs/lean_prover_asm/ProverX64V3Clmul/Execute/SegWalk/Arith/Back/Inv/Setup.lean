@@ -116,7 +116,7 @@ structure Gh [Host] (r : IC) (g : Nat → BitVec 64) : Prop where
 def ghKeys : List Nat := [13, 14, 17, 23, 40, 41, 42, 43, 62]
 
 /-- **The piece's facts at a cut**: the ghosts, the direction flag clear, the cut's own `Q`. -/
-def PF [Kraken.Labels] (r : IC) (Q : (Nat → BitVec 64) → MachineData → Prop)
+def PF [Host] (r : IC) (Q : (Nat → BitVec 64) → MachineData → Prop)
     (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   r.Gh g ∧ d.df = false ∧ Q g d
 
@@ -146,7 +146,7 @@ abbrev Q (M : MachineData → Prop) (V : (Nat → BitVec 64) → Prop) (g : Nat 
 
 /-- **The entry's ghosts**: the fixed ones of `m` with `fsz = 8`; `k`'s lane 1, `c`'s lanes,
 `a`'s state code, the lookup. -/
-def gE [Kraken.Labels] (r : IC) (j : Nat) : BitVec 64 :=
+def gE [Host] (r : IC) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG r.m 8 j
   else if j = 23 then r.kF.c1 else if j = 40 then r.cF.c0 else if j = 41 then r.cF.c1
   else if j = 42 then r.cF.c2 else if j = 43 then BitVec.ofNat 64 r.b

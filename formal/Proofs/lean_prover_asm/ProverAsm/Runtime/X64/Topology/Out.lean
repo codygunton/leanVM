@@ -20,7 +20,7 @@ The contracts of the functions that ask the system (`OnRuns`) say, for each exec
 namespace ProverAsm.Runtime.Topo
 
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Runtime.Hrk
-open ProverX64V3Clmul.DispKit (Trace BackFrom CallThen eventually_iff_traces)
+open ProverX64V3Clmul.DispKit (Trace BackFrom CallThen eventually_of_all_traces)
 
 @[expose] public section
 

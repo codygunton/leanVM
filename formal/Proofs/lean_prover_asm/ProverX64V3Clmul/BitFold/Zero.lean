@@ -255,7 +255,7 @@ theorem alloc1_null {K : X64.Conf} {B : BitVec 64 → Prop} (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 frameSize (Out c) NoH alloc1 (Pa1 B c) g st (rtRel c.σ.own)) (hT : g 21 = 0) :
     Eventually K.tr (ClaimNull (nullCalls k)) st := by
   refine (ClaimNull.of_run (s := .c "malloc" (Host.addrOf (k + 38)) VecExit) (by simp [nullCalls]) hA.pc ((hA.m.regs .rax (.var 21) rfl).trans hT) (hA.p.rt.elim fun _ h ↦ (h.resolve_right fun h ↦ h.1 hT).2.2)
-    (At2.walkR (fun _ _ h ↦ h) hp hA (base_in he hI rfl alloc1_labels rfl hA) wAlloc1 ⟨trivial, rfl, trivial⟩
+    (At2.walkR (fun _ _ h ↦ .single h) hp hA (base_in he hI rfl alloc1_labels rfl hA) wAlloc1 ⟨trivial, rfl, trivial⟩
       ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩)).of_lift K.lift
   · exact fail_leaf (hA.p.rt.elim fun _ h ↦ (h.resolve_right fun h ↦ h.1 hT).2.2) hp hA alloc1_region0 (by decide) (foot_in he hI hA.fixed.base_eq) hm ok_alloc1.1 (by decide) hpc
   · have h1 := hc.1

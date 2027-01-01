@@ -50,7 +50,7 @@ namespace RC
 abbrev ctx (r : RC) : HCtx := pctx r.c r.σ r.h r.s r.tb r.m
 
 /-- What the piece's callees write outside its cuts' regions, or what was not data memory. -/
-def OutU [Kraken.Labels] (r : RC) (_ : Nat → BitVec 64) (p : BitVec 64) : Prop :=
+def OutU [Host] (r : RC) (_ : Nat → BitVec 64) (p : BitVec 64) : Prop :=
   FrameAddress.Out r.ctx p ∨ Unm r.m p
 
 /-- **The piece's own writes**: the callees' stack, frame bytes off the rows' area. -/

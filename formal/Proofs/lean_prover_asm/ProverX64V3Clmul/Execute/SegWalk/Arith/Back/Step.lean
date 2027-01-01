@@ -504,7 +504,7 @@ theorem MulMid.event (H : OpPre c) (M : MulMid c aa ab ac s m) (hk : Kept m.dmem
 
 omit [Host] in
 /-- **The 32 bytes at `a` lie in a block of the tables** that hold `s` at `d`, the handler's g-power table kept. -/
-@[expose] def InBlock [Host] (c : OpCtx) (s : SegMem GPow) (d : MachineData) (a : BitVec 64) : Prop :=
+@[expose] def InBlock (c : OpCtx) (s : SegMem GPow) (d : MachineData) (a : BitVec 64) : Prop :=
   ∃ σ h tb, c.rt.Inv σ d.dmem ∧ LiveApart σ d.dmem ∧ SegHeld σ d.dmem c.sa h s c.pg c.pgt c.ga c.n c.gh tb ∧ s.mem.g = c.s.mem.g ∧
     ∃ b ∈ h.blocks, ∃ o, o + 32 ≤ b.2 ∧ a = b.1 + BitVec.ofNat 64 o
 

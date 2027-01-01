@@ -60,7 +60,7 @@ def e313946Prog : Program := ⸨prog|
   xorq %rax, %rsi
   xorq %rcx, %rsi⸩
 
-theorem e313946_spec [Host] (n : Fin 46 → Nat) (s : MachineData) (pc : Int64)
+theorem e313946_spec [Kraken.Labels] (n : Fin 46 → Nat) (s : MachineData) (pc : Int64)
     (ret : Int64 → MachineData → Effects) (post : MachineState → Prop) (a b : F192)
     (h0 : s.zmms.get (⸨reg| %xmm0 ⸩) = pair a.c0 a.c1)
     (h1 : s.regs.get (⸨reg| %rcx ⸩) = a.c2)

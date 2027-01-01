@@ -32,7 +32,7 @@ def P306 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
 
 /-- **A padding lane's row `r ≥ 1`** (`c210`): the lane loop's facts, the row's word (ghost `56`), the
 words left after it (ghost `57`, in bytes), the rows before it done. -/
-def P210 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P210 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PL x g d ∧ (g 47).toNat < x.c.pad ∧ ∃ r, 1 ≤ r ∧ r < x.c.tileRows ∧
     g 56 = g 54 + BitVec.ofNat 64 (8 * (r * x.c.rowWords + (g 47).toNat)) ∧
     g 57 = BitVec.ofNat 64 (8 * (x.c.chunk - 1 - (r * x.c.rowWords + (g 47).toNat))) ∧
@@ -41,7 +41,7 @@ def P210 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : P
 /-- **A message lane's row `r`** (`c240`): the lane loop's facts, the row's word in the buffer (ghost
 `56`) and in the message (ghost `58`), the words left (ghost `57`) and the rows left (ghost `59`), in
 bytes, the rows before it done. -/
-def P240 [Kraken.Labels] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def P240 [Host] (x : Ctx) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PL x g d ∧ x.c.pad ≤ (g 47).toNat ∧ ∃ r, r < x.c.tileRows ∧
     g 56 = g 54 + BitVec.ofNat 64 (8 * (r * x.c.rowWords + (g 47).toNat)) ∧
     g 58 = x.c.msg + BitVec.ofNat 64 (8 * msgIdx x (g 30).toNat (g 47).toNat r) ∧
@@ -157,7 +157,7 @@ theorem lane_bounds (hx : Ok x) {g : Nat → BitVec 64} {d : MachineData} (hTS :
   exact (Nat.le_div_iff_mul_le hg.2.1).mp h1
 
 /-- `pad` and `rows` at a cut whose first fourteen regions are `.L…_13`'s. -/
-theorem pad_rows_loads [Host] {k : Nat} (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV)
+theorem pad_rows_loads {k : Nat} (hx : Ok x) {c : Cut2} (hc : c.rs.take 14 = rsV)
     {g : Nat → BitVec 64} {d : MachineData} (hVG : VG x g) (hmo : MemOk x d.dmem) :
     (Sym.load 11 0 8).eval (c.envAt k g d) = BitVec.ofNat 64 x.c.pad ∧
       (Sym.load 12 0 8).eval (c.envAt k g d) = BitVec.ofNat 64 x.c.rows := by

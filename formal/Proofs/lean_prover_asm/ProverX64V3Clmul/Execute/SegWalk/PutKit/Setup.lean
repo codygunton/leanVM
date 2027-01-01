@@ -56,7 +56,7 @@ def rs : List (Nat × Nat) := [(17, 2808), (20, 272)]
 
 /-- **The entry's ghosts**: the fixed ones of `d.m0` with `fsz = 8`; the segment; the word's
 lanes, the cell; the own ranges, `used`, the page table and its length. -/
-def gE [Kraken.Labels] (X : PCtx) (j : Nat) : BitVec 64 :=
+def gE [Host] (X : PCtx) (j : Nat) : BitVec 64 :=
   if j < 18 then fixedG X.d.m0 8 j
   else if j = 20 then X.d.sa
   else if j = 30 then X.v.c0.lane.toBitVec else if j = 31 then X.v.c1.lane.toBitVec
@@ -145,14 +145,14 @@ def SlotPlace (X : PCtx) (h2 : SegHdrs) (a : BitVec 64) : Prop :=
       h2.x.over.key i = X.t ∧ a = bucketAt h2.x.overCtrl i + 8#64)
 
 /-- After `ensure`. -/
-def PN [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) :
+def PN [Host] (X : PCtx) (fr : List (Nat × Nat)) :
     (Nat → BitVec 64) → MachineData → Prop :=
   PF X fr (s0 X) fun _ ↦ True
 
 /-- At the page's slot, the machine at `b` (`s0 X` in a `put`, `X.d.s` in an `observe`): an own
 cell, its page one of the `n`; the slot (ghost 21), the cell's offset in its page (ghost 36), the
 page's index (ghost 37); the not-own flag. -/
-def PPb [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (b : SegMem GPow)
+def PPb [Host] (X : PCtx) (fr : List (Nat × Nat)) (b : SegMem GPow)
     (g : Nat → BitVec 64) : MachineData → Prop :=
   PF X fr b (fun _ ↦ X.d.s.own X.t = true ∧ X.t / pageCells < X.d.n ∧
     g 21 = X.d.pgt + BitVec.ofNat 64 (8 * (X.t / pageCells)) ∧
@@ -160,7 +160,7 @@ def PPb [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (b : SegMem GPow)
     g 37 = BitVec.ofNat 64 (X.t / pageCells) ∧ Flag X g) g
 
 /-- At the page's slot after `ensure`. -/
-def PP [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
+def PP [Host] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
     MachineData → Prop :=
   PPb X fr (s0 X) g
 
@@ -172,7 +172,7 @@ def PCb [Host] (X : PCtx) (fr : List (Nat × Nat)) (b : SegMem GPow)
     Flag X g) g m
 
 /-- At the cell after `ensure`. -/
-def PC [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64)
+def PC [Host] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64)
     (m : MachineData) : Prop :=
   PCb X fr (s0 X) g m
 
@@ -208,7 +208,7 @@ def PL [Host] (X : PCtx) (fr : List (Nat × Nat)) (g : Nat → BitVec 64) :
     g 48 = BitVec.ofNat 64 (stateCode (cx X).state)) g
 
 /-- `put` done. -/
-def PX [Kraken.Labels] (X : PCtx) (fr : List (Nat × Nat)) :
+def PX [Host] (X : PCtx) (fr : List (Nat × Nat)) :
     (Nat → BitVec 64) → MachineData → Prop :=
   PF X fr (X.d.s.put X.t X.v) fun _ ↦ True
 
