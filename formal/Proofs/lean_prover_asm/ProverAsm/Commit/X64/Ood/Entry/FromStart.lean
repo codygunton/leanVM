@@ -224,7 +224,7 @@ theorem commitPre_quiet (a : Quiet rt S σ slots pv m σ' m') (hsl : SlotsOk slo
     fun t ht => ?_, fun v hv => ⟨?_, (hvt v hv).2⟩, ⟨?_, hcl.2⟩, fun i hi => ?_, ?_, hlenE.trans hlen, ?_, ?_, ?_, ?_,
     ?_,
     ?_, ?_, ?_, ?_, ?_, fun r hr => ?_, fun q hq => a.hole q hq (hhole q hq),
-    ⟨fun i hi => a.kept _ (herr.1 i hi) (e.errno _ (inRange_add _ hi)), herr.2.1, fun i hi hs => herr.2.2 i hi (by unfold scratchRet at hs ⊢; rwa [a.rsp] at hs)⟩⟩
+    ⟨fun i hi => a.kept _ (e.errno _ (inRange_add _ hi)) (herr.1 i hi), herr.2.1, fun i hi hs => herr.2.2 i hi (by unfold scratchRet at hs ⊢; rwa [a.rsp] at hs)⟩⟩
   · rw [hmsg, hresE, hfrE]
     have := a.frame hRt hS hsl.1 hP hF (bs := []) (fun _ h => by cases h) commitRo_not_frame
     rwa [List.nil_append] at this
