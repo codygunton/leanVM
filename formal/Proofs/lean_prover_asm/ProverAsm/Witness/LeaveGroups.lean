@@ -12,7 +12,7 @@ so it is not vacuous. The layer state at `sa` has no rows (a block of one scalar
 groups (a block of two at `gb`): the first unwritten and covered by the one run of identity rows `[(0, 16)]` at
 `ob`, the second written, all zero; and a `spare` block of one group at `sb`. The three blocks are the runtime's
 live blocks. 64 bytes of stack below RSP `0x70008`; the runtime is `ProverAsm.Witness.Commit`'s, whose invariant
-always holds, owning nothing; its labels put every runtime GOT slot at `0`, holding `0`. The memory is the bytes of a
+always holds, owning nothing; the GOT slots are the 13 words from `0`. The memory is the bytes of a
 list of apart regions (`storeAll`), the state one word a region.
 -/
 
@@ -25,6 +25,11 @@ open ProverAsm.Statement.Bus ProverAsm.Contract.Bus.Callees ProverAsm.Witness.Co
 open LeanVM.Parameters ProverAsm.Model.Gkr ProverAsm.Bus.X64.Products.Closure ProverAsm.FieldLanes
 
 set_option maxRecDepth 100000
+
+/-- The GOT slot of the `j`-th of `runtimeSyms` at `8 j`, `F192::ONE` at `0x80370`, the rest at `0x90000`. -/
+@[instance_reducible, local instance high] def labels : Kraken.Labels where
+  label? l := some <| if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l)
+    else if l = oneLabel then 0x80370 else 0x90000
 
 /-- RSP at the entry. -/
 abbrev rsp : BitVec 64 := 0x70008
@@ -44,7 +49,7 @@ def stateBytes : List UInt8 :=
 /-- The regions: the GOT slots, the stack and the return address, the state, the three blocks, the run, `F192::ONE`
 at its label. -/
 def ents : List Ent := [
-  (0, 104, z 104), (rsp - BitVec.ofNat 64 64, 72, z 72), (sa, 104, stateBytes),
+  (0, 104, (List.replicate 13 (w 0x90000)).flatten), (rsp - BitVec.ofNat 64 64, 72, z 72), (sa, 104, stateBytes),
   (vb, 24, z 24), (gb, 3072, z 3072), (sb, 1536, z 1536), (ob, 16, w 0 ++ w 16),
   (0x80370, 24, wordsLE [1, 0, 0])]
 
@@ -104,7 +109,11 @@ def bufs : LayerBufs := ⟨vb, 1, gb, 2, sb, 1, ob⟩
 theorem blocks_eq : bufs.blocks = [(vb, 24), (gb, 3072), (sb, 1536)] := rfl
 
 /-- The runtime owns nothing; the three blocks are live. -/
-def σ : RtState := ⟨fun _ ↦ False, [(vb, 24), (gb, 3072), (sb, 1536)]⟩
+def σ : RtState :=
+  ⟨fun _ ↦ False, [(vb, 24), (gb, 3072), (sb, 1536)], ProverAsm.Runtime.Witness.oneTls 0x37000, fun _ ↦ 0, fun _ ↦ 0⟩
+
+theorem gotAddr_eq : ∀ l ∈ runtimeSyms, gotAddr l = BitVec.ofNat 64 (0 + 8 * runtimeSyms.idxOf l) := by
+  decide +kernel
 
 /-- The entry: RDI the state. -/
 def m0 : MachineData := { regs := { rsp := UInt64.ofBitVec rsp, rdi := UInt64.ofBitVec sa }, dmem := dm }
@@ -112,17 +121,18 @@ def m0 : MachineData := { regs := { rsp := UInt64.ofBitVec rsp, rdi := UInt64.of
 theorem rtPre : RtPre rt 64 σ m0 := by
   have hst : StackOk m0 64 :=
     ⟨by decide, by decide, mapped_of (hold 1 (by decide)) 72 (by decide)⟩
-  refine ⟨hst, trivial, ⟨fun _ _ _ _ h ↦ h, by unfold LiveDisjoint Apart; decide, fun b hb ↦ ?_⟩,
+  refine ⟨hst, ProverAsm.Runtime.Witness.one_inv, ⟨fun _ _ _ _ h ↦ h, by unfold LiveDisjoint Apart; decide, fun b hb ↦ ?_⟩,
     fun _ _ h ↦ h, ?_, fun l hl i hi h ↦ ?_⟩
   · simp only [σ, List.mem_cons, List.not_mem_nil, or_false] at hb
     rcases hb with rfl | rfl | rfl
     · exact ⟨mapped_of hValues 24 (by decide), noWrap_of (by decide), by decide, by decide⟩
     · exact ⟨mapped_of hGroups 3072 (by decide), noWrap_of (by decide), by decide, by decide⟩
     · exact ⟨mapped_of hSpare 1536 (by decide), noWrap_of (by decide), by decide, by decide⟩
-  · exact gotSlots_at (g := 0) (v := 0) gotAddr_dm (by decide)
-      (gotWords_of (hold 0 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (z 104)) (by decide) (by decide))
+  · exact gotSlots_at (g := 0) (v := 0x90000) gotAddr_eq (by decide +kernel)
+      (gotWords_of (hold 0 (by decide) : HoldsAt dm (BitVec.ofNat 64 0) (List.replicate 13 (w 0x90000)).flatten) (by decide)
+        (by decide +kernel))
       (by decide) (fun _ h ↦ h) (by decide)
-  · rw [gotAddr_dm l hl] at h
+  · rw [gotAddr_eq l hl] at h
     have hj := runtimeSyms_idxOf_lt l hl
     revert h
     generalize runtimeSyms.idxOf l = j at hj ⊢
@@ -197,7 +207,7 @@ theorem leaveGroups_pre : LeaveGroupsPre rt 64 σ st bufs m0 := by
     rw [blocks_eq] at hx
     exact hx
   · rw [tableRegions_eq]
-    refine ⟨fun r hr ↦ ⟨⟨noWrap_of ?_, ?_⟩, fun _ _ h ↦ h, gotApart_at gotAddr_dm ?_ (by decide) ?_⟩, ?_⟩
+    refine ⟨fun r hr ↦ ⟨⟨noWrap_of ?_, ?_⟩, fun _ _ h ↦ h, gotApart_at gotAddr_eq ?_ (by decide) ?_⟩, ?_⟩
     · change r ∈ regs at hr
       revert r; decide
     · change r ∈ regs at hr

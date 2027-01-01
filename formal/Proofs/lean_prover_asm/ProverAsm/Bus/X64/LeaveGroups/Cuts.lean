@@ -25,7 +25,7 @@ and `memset`, 5 `F192::ONE` (24 bytes, read-only, at its label); a cut's own fro
 
 The cuts, with their directives:
 
-- `entry` (0); `pm` (22) after `malloc`, `hErr` (280) its failure (`handle_error`, a stop entry); `ms` (31) after
+- `entry` (0); `pm` (22) after `malloc`, `hErr` (280) its failure (`handle_error`, a refused allocation); `ms` (31) after
   `memset`, the block's last 24 bytes region 6;
 - `h` (55): group `g`'s head;
 - `bs` (73), `b6` (82), `b8` (88): the binary search's loads, each run region 6 at the address the code forms;
