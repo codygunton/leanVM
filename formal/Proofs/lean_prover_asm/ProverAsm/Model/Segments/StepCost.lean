@@ -96,7 +96,7 @@ theorem mapM_len {f : γ → Except Fault β} : ∀ {l : List γ} {bs : List β}
     rfl
   | a :: l, bs, h => by
     rw [List.mapM_cons] at h
-    simp only [bind, Except.bind] at h
+    simp only [Bind.bind, Except.bind] at h
     split at h
     · cases h
     · split at h
