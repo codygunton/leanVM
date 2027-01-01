@@ -1483,6 +1483,86 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     some moment, for `DtorsLive`), `key2_run`; then 29 (`pthread_setspecific`, `got_lib` + `start_cut` +
     `call_upto`), 30 `spec_run` (97 refused), 35 `cur35_run` (needs `std`), …, 90 `lazy_init`; then the shim, hooks,
     loop head, `initialize`, `Once::call`, `StartEnd.ready`; `start_safe`, `once_mem`, `once_buf`.
+- **Worker `ThreadStart17`** (all `Start/*`, `Pool/*`, the row and `realrun` built before each commit; `all` not run):
+  - **`StartCommon.dtors`, `StartCommon.gotNoWrap`** (Main's rulings: internal premises that the row checks at the
+    entry, as `DTORS` and `gotNoWrap` in `startEntryB`). The first says `DTORS` is mapped. It is not kept, so every
+    stage carries it: `common_tr` and `common_trX` take `hD`, `cnt_stepAt` gives the view the step found (its
+    `SameOutside`), and `TlsCallRun`'s mapping clause covers `DTORS`. The second says the GOT slots of `threadSyms`
+    do not wrap. It depends on addresses only, and at the setup it comes from the slots' alignment.
+  - **Stage 5, `DTORS`' load** (7485cfc638, `Stage5.lean`): `dtors_mem` (the load in the run, by `can_step` with
+    `R := Eq`: RDI is the word the view holds after it, and the view is unchanged), `dtors_upto` (the load as a run
+    piece that carries the count, like `rmw_upto`), `adv_at86`. `StartAt.at87` (stage 6): `key`, a `WordAt` of the
+    key on the view at that moment. Main's caution: use it only through `StartHyp.dtors` or `DtorsLive` (a `DTORS`
+    that was `0` may be set by another thread afterwards).
+  - **Stage 6, the key to `pthread_setspecific`** (569ea4f5ce, `Stage6.lean`, `adv_at87`): `key2_run` goes to 90
+    (`StartAt.at90`, stage 7) or to 29. At 29: the call instruction (`got_callOk`: `got_call` with the places, by
+    `walkOk`; `got_call` is now its instance), then the library's step (`lib_at` with `start_cut`,
+    `startIn_setspecific` and `start_atom`) taken by `call_upto`, back to 30 (`StartAt.at30`, stage 8). The facts at
+    30 are on the view the call returned to (`SPos.toView`). The key is live from the load on (`DtorsLive`, a premise
+    for every `M'`: the call is taken with the library states `Lg' g := Lg g ∧ K g key`, `StartHyp.mono_lg`).
+    `call_upto` takes `hgm` (the run's library states in `Lg` from `m` on) and gives its `Quiet` and a mapping clause
+    (a byte of `F₂` that `R` keeps mapped and no library state owns stays mapped: `DTORS` by
+    `StartHyp.not_own_mapped`). `lib_at`'s `hF` is now against the call's stack only (`callStk`), not the whole
+    thread stack. Otherwise `F₂` could not hold the count or `DTORS`, because `L.stack i` is not known to be apart
+    from them. `key2_run` and `spec_run` now give DF.
+  - Premises added on the way to `start_safe`: `hstko` (the thread's stack, none of the library's, from
+    `stk_not_own`), `hEo` (the `errno` word, none of the library's, from `OwnApart (ThreadsOwn L)`), and `hlive`
+    (`DtorsLive` for every `M'`).
+  - **Merge** of fork main 107db3c96c (StartHyp.wr DTORS-whole, EndStop): `eventually_stepP_ok` takes `DtorsWhole`
+    (the call instruction's frame is apart from `DTORS`: `DtorsWhole.apart`). Row: `run.py complete` is ok, 34 keys.
+  - **Left, in order**: (1) `adv_at30`: `spec_run` to 97 (`StartEnd.refused`: `Spawn.StartRefused` at
+    `key::unix::fail`, check its form) or to 35, with a stage `at35`; (2) `cur35_run` (the `CURRENT` store, which needs
+    `StartWordsApart.std`), 36 and the name and `memcpy`/`pthread_self`/`setname` calls (the same pattern as stage 6:
+    `got_callOk` + `lib_at` + `call_upto` + `SPos.toView`; `memcpy` is `MemCalls`), the count's `lock decq` at 60
+    (`rmw_upto`, `cnt_dec`), `free` at 66 (`free_cut`, `free_atom`), the call at 68; (3) the 90 path: `lazy_init`
+    (its key from `pthread_key_create`'s post or from `DTORS` after a lost `lock cmpxchg`), `lazy_run`, the call at 93,
+    `spec2_run`; (4) `StartEnd.ready` needs `DTORS ≠ 0` on the view. Carry it from stage 8 on as a view fact
+    (`StartHyp.dtors` across the others, `Quiet` across the thread's own steps), as the count is carried; not done yet;
+    (5) the shim, the hooks, the loop head, `initialize`, `Once::call`, `start_safe`, `#print axioms`, `once_mem`,
+    `once_buf`.
+- **Worker `ThreadStart18`** (all `Start/*`, `Pool/*`, the row and `realrun` built before each commit; `all` not run):
+  - **Stage 8, `pthread_setspecific`'s result** (60cf44f9d0, `Stage7.lean`, `adv_at30`). When the call failed,
+    `spec_run` goes to 97, the direct `callq key::unix::fail`. That call is a step (`plt_callOk`, walk `tsFail97`) to
+    `key::unix::fail`'s label, where the start has ended: `endBy_of` with `StartEnd.refused`. On success `spec_run`
+    goes to `StartAt.at35` (stage 9, `CURRENT`'s store, R15 `tp + 16`, RAX `CURRENT`'s address). `startStages` is 10.
+    `plt_call` is now `plt_callOk` at the program's places.
+  - **`DTORS ≠ 0` from stage 8 on** (Main's item 4): `at30` and `at35` have `dtors` on the view. `dtors_keep` (`Run.lean`)
+    carries it, like `count_keep`, across the others (`StartHyp.dtors`) and across the thread's own steps. `fr_upto`,
+    `word_upto` and `ro_upto` now also return "set before, set after". `adv_at87` proves it from the key read.
+  - `StartCommon.gotNoWrap` is a setup obligation: `PoolSlots` gives it for `workerLibcSyms` and `OnceErrnoSlot` for
+    `__errno_location`. No alignment fact gives it, so the old docstring was wrong and is fixed.
+  - **The freed box** (the plan owner's point; the form agreed with `ThreadPool22` and approved by Main, internal
+    premises discharged at the pool's setup). The start frees only the box, at 66. `dp` is freed at 72, after the
+    call at 68 returns, which the pool's loop never does. `np` is never freed. So:
+    - `StartKept` drops the box. `StartKeptB` is the old set, the bytes kept while the box is live. `StartRd` and
+      `StartCountApart` are over `StartKeptB`, and every stage lemma takes `StartHyp … StartKeptB`.
+    - `BoxLive sp st` reads only `pc` and RSP: `thread_start`'s entry, its directives ≤ 66 or 85–97, `lazy_init`'s
+      directives, or a place off `CodePc` with RSP in `[sp - 160, sp)` (the library entries before the free, at
+      `sp - 80` or `sp - 128`; those after it are at `sp - 368` or lower).
+    - New `StartSafe` premises `BoxOn` (shaped like `CountOn`: the others keep the box while thread `i` is `BoxLive`)
+      and `BoxNotLib` (no library state owns a byte of it then). The row lists both as not checked (36 keys).
+      `Pool/Off.lean`'s `startOff_of_safe` takes them.
+    - `Hyps.lean`: `boxRel box R` (R and the box kept), `StartHyp.box`, which gives `StartHyp` of `boxRel` over
+      `StartKeptB` for the library states that own no byte of the box, and `StartKeptB.cases`.
+  - **Open, the switch from `boxRel` back to `R`** (Main: instantiate the stage lemmas at `boxRel box R` over the span
+    where the box is live, then switch at the first moment it is not). Two things block it as the lemmas stand:
+    1. Every run lemma takes `hg : ∀ k, Lg (r.s k).lib` unbounded (`Atom.step_upto` uses it at the step's post moment
+       `m' + 1`). `Lg ∧ box unowned` does not hold after the free, so the stage lemmas cannot take it as they are. Fix:
+       bound it, `∀ k, n₀ ≤ k → k ≤ M → …`, in `Atom.step_upto`/`run_upto` (not this branch's file) and in `Start`'s
+       `run_upto_pc`, `spos_*`, `call_upto`, `rmw_upto`, `dtors_upto` and the stages. Then truncate each pre-free
+       stage at `M₁`, the first moment `i` is not `BoxLive`. Only the free step at 66 leaves `BoxLive`: the call of
+       `key::unix::fail` stays live, since its RSP is `sp - 80`.
+    2. The free step itself reads the box, so its `AtomAt` needs the box kept (the `boxRel` side). Its post state's
+       library may own the box, so its `StepAt` needs `R`, because `StartHyp.lib` fails for `boxRel` there. `StepA`
+       takes one `R` for both. So the free needs a step lemma with `StepAt R` and `AtomAt (boxRel box R)`, the others
+       keeping `boxRel` during the wait (`BoxOn`, as `i` is live there). That is a `Lift`/`Atom` change (Main to rule).
+  - **Left, in order:** the switch above (after Main's ruling on 1 and 2); stage 9 on: `cur35_run` (`word_upto`, with
+    `StartWordsApart.std`), `box36`, `nameRo37`, `name_run`, `lenRo40`, `copy_run`, `memcpy` at 49 (`MemCalls`),
+    `pthread_self` at 53 and `pthread_setname_np` at 56 (like stage 6), `box58`/`box59`, the `lock decq` at 60
+    (`rmw_upto`, `cnt_dec`; `rmw_upto` still has to return the `DTORS` carry), `free` at 66, the call at 68; the 90
+    path (`lazy_init`, its walk to be added as `tsLazy90`, a direct call); then the shim, the hooks, the loop head,
+    `initialize`, `Once::call`, `start_safe`, `#print axioms`, `once_mem`, `once_buf`. `StartEnd.ready` also needs the
+    `CURRENT` word on the view, carried from 35 on (a new field for the stages after 35).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

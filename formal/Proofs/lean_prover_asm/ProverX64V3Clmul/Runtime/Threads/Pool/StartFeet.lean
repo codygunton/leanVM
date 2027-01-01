@@ -4,9 +4,10 @@ import ProverX64V3Clmul.Runtime.Threads.Pool.StartRely
 /-!
 # A worker's start inside the whole pool's invariant (threads, step 2: `OffHyp.start`, POOL-INV item (a))
 
-`startOff_of_safe` asks of the other threads, for a worker `i` caught in its start at moment 0, the rely
-`KeepOn … 0 0 M` at `StartR (StartKept …) tp` and `CountOn … 0 M`, for every `M`. Here they come from the whole
-pool's invariant (`drafts/live/POOL-INV.md`): each other thread's move lies within a footprint (`FootAt`) apart from
+A worker caught in its start at moment 0 needs of the other threads the rely `KeepOn … 0 0 M` at
+`StartR (StartKept …) tp`, `CountOn … 0 M` and `BoxOn … 0 M`. Here they come from the whole pool's invariant
+(`drafts/live/POOL-INV.md`), inside its induction over time (`feet_starts`, used by `Pool/Table.lean`'s
+`pool_feet`): each other thread's move lies within a footprint (`FootAt`) apart from
 the start's kept bytes and the handle's count, the library owning none of them (`StartMove`); `DTORS` changes only
 from `0` (`DtorsOnce`, K1: std's `lazy_init` `lock cmpxchg` is its only writer, open, named) and stays mapped
 (`DtorsMapped`, K2). The others hold a constant count of the handle's references (K3: the spawn's `JoinHandle` is
@@ -18,8 +19,8 @@ dropped inside `pool()`, before the first dispatch, and `unpark` takes no clone)
 - `keep_other_any`: `keep_other` for a thread in any mode;
 - `startKeeps_move`, `startR_move`: one move of another thread within a footprint keeps the start's bytes and the
   count, so meets `StartR`;
-- `start_keepOn`, `start_countOn`: the rely up to `M` from the moves before `M`;
-- `startOff_of_moves`: `StartOff … 0` from `StartSafe`, the moves of the others at every moment.
+- `start_foot`, `countOn_of_keeps`: a start within its footprint from its `Quiet`, the count from its bytes kept;
+- `StartRl`, `feet_starts`: the joint induction with the starting workers as a phase.
 -/
 
 namespace ProverAsm.Threads.Pool
@@ -166,106 +167,11 @@ theorem startR_move (h0 : BufsOk (r.s 0)) {i m : Nat} (hthr : ((r.s m).thr i).is
     · exact hmap q hd
     · rw [hk q (.inr ht)]; exact ha
 
-/-- **The start's rely up to `M`** (`KeepOn … 0 0 M` at `StartR K tp`) from the moves before `M`, thread `i`
-existing at the run's start. -/
-theorem start_keepOn (h0 : BufsOk (r.s 0)) {i : Nat} (hthr0 : ((r.s 0).thr i).isSome) {K F : BitVec 64 → Prop}
-    {tp : BitVec 64} {M : Nat} (hM : ∀ m < M, StartMove r i K tp m) (hD : ∀ m < M, DtorsOnce r i m)
-    (hmap : ∀ m < M, DtorsMapped r i (m + 1)) : Lift.KeepOn r i F (StartR K tp) 0 0 M :=
-  fun k _ hk hn _ ↦ startR_move h0 (thr_some_run r hthr0 k) hn (hM k hk) (hD k hk) (hmap k hk)
-
-/-- **The handle's count as the others hold it, up to `M`** (`CountOn … 0 M`), at a constant `o` (K3: no other
-thread takes or drops a reference from the run's start on): each move of another keeps the count's bytes
-(`startKeeps_move`). -/
-theorem start_countOn (h0 : BufsOk (r.s 0)) {i : Nat} (hthr0 : ((r.s 0).thr i).isSome) {K F : BitVec 64 → Prop}
-    {tp : BitVec 64} {M x : Nat} (hM : ∀ m < M, StartMove r i K tp m) :
-    CountOn r i F tp (fun _ ↦ x) 0 M :=
-  fun k _ hk _ ↦ ⟨Nat.le_refl _, fun _ ↦ rfl, fun hn _ hw ↦ hw.of_agree fun j hj ↦
-    startKeeps_move h0 (thr_some_run r hthr0 k) hn (hM k hk) _
-      (.inr (LibcWitness.inRange_ofNat hj (by decide)))⟩
-
-/-- **The start safe up to every `M`, the rely asked only before its first end**: if `StartSafeAt` holds at each `M`
-before which the start has not ended, it holds at every `M`. Past the first end `n₁ ≤ M`, `StartSafeAt` at `n₁`
-(whose rely comes before the end) gives the steps' `Quiet` and `AtomOn` up to `n₁`, and the end is there. -/
-theorem startSafeAt_of_noEnd {i : Nat} {F : BitVec 64 → Prop} {sp tb p wp t : BitVec 64} {x0 num : Nat}
-    (hS : ∀ M, (∀ k < M, ∀ n', n' ≤ k → ¬ StartEndAt r i sp tb p wp t x0 num n') →
-      Start.StartSafeAt r i 0 F sp tb p wp t x0 num M) (M : Nat) :
-    Start.StartSafeAt r i 0 F sp tb p wp t x0 num M := by
-  classical
-  by_cases h : ∃ n', n' ≤ M ∧ StartEndAt r i sp tb p wp t x0 num n'
-  · obtain ⟨h1, t', ht', hr', hend⟩ := Nat.find_spec h
-    rcases hS (Nat.find h) fun k hk n' hn' he ↦ Nat.find_min h (m := n') (by omega) ⟨by omega, he⟩ with
-      ⟨⟨hq, ha, -⟩, -⟩ | ⟨n'', h0, h2, rest⟩
-    · exact .inr ⟨_, Nat.zero_le _, h1, hq, ha, t', ht', hr', hend⟩
-    · exact .inr ⟨n'', h0, by omega, rest⟩
-  · exact hS M fun k hk n' hn' he ↦ h ⟨n', by omega, he⟩
-
-/-- **`StartOff` at the run's start from the whole pool's invariant** (POOL-INV item (a)): `StartSafe` at the rely
-`StartR (StartKept …) tp` (`startR_hyp`, the library's states owning none of the kept bytes, `DTORS` and the count)
-and a constant count of the others' references `x0`, the rely and the count from the others' moves (`StartMove` at
-every moment before the start's first end, `DtorsOnce`, `DtorsMapped`): `startSafeAt_of_noEnd`. -/
-theorem startOff_of_moves {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop}
-    {F : BitVec 64 → Prop} {i : Nat} {box tp dp p wp np : BitVec 64} {num nl : Nat}
-    (hS : Start.StartSafe lib Call Spawn rt L S0 Lg (StartR (StartKept L i box tp dp p wp np nl num) tp) F)
-    (hTA : ThreadsAt lib Call Spawn L S0) (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L))
-    (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
-    (hown : ∀ g, Lg g → ∀ q, StartKept L i box tp dp p wp np nl num q ∨ DtorsB q ∨ InRange tp 8 q → ¬ Call.own g q)
-    {t0 : Thr MachineState} {sp : BitVec 64} {x0 : Nat}
-    (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 3 < 2 ^ 63)
-    (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (ht0 : (r.s 0).thr i = some t0) (hrun : t0.mode = .run)
-    (hstk : Start.StartStackIn L i rt sp) (htls : Start.StartTlsIn L i t0.tb)
-    (hap : Start.StartStackApart L i rt sp box tp dp p wp np nl num)
-    (hca : Start.StartCountApart L i box tp dp p wp np nl num) (hwa : Start.StartWordsApart L i t0.tb box tp dp p wp np nl num)
-    (hmid : Start.StartMid rt sp t0.tb box tp dp p wp np num nl x0 (view t0.st (Vw r i 0)) (Vw r i 0))
-    (h0 : BufsOk (r.s 0))
-    (hM : ∀ m, (∀ n', n' ≤ m → ¬ StartEndAt r i sp t0.tb p wp tp x0 num n') →
-      StartMove r i (StartKept L i box tp dp p wp np nl num) tp m)
-    (hD : ∀ m, DtorsOnce r i m) (hmap : ∀ m, DtorsMapped r i m) :
-    StartOff r F p i sp t0.tb wp tp x0 num 0 :=
-  have hthr0 : ((r.s 0).thr i).isSome := by simp [ht0]
-  ⟨fun m hm ↦ absurd hm (Nat.not_lt_zero m), fun M _ ↦ startSafeAt_of_noEnd (fun M hne ↦
-    hS hTA hLM hOA r hr0 hlg i 0 M t0 sp box tp dp p wp np x0 num nl (fun _ ↦ x0) (Nat.zero_le M)
-      (startR_hyp hown) hF hx0 hal ht0 hrun hstk htls hap hca hwa hmid
-      (start_keepOn h0 hthr0 (fun m hm ↦ hM m (hne m hm)) (fun m _ ↦ hD m) fun m _ ↦ hmap _) (Nat.le_refl _)
-      (start_countOn h0 hthr0 fun m hm ↦ hM m (hne m hm))) M⟩
-
 /-! ## The starts inside the joint induction (`feet_upto`)
 
 A starting worker's footprint needs its rely (`StartSafe`), and its rely needs the others' footprints: the cycle
-`feet_upto` cuts by time. A worker in its start (`St j`, no end of its start up to `m`: `NoEnd j m`) writes only
-what its `F j` leaves out: its steps are `Quiet` up to `m + 1` once the rely holds up to `m + 1` (`start_foot`). -/
-
-/-- **`StartSafe`'s conclusion gives the steps' `Quiet` up to `m + 1`** while the start has not ended up to `m`. -/
-theorem quiet_of_startSafeAt {i : Nat} {F : BitVec 64 → Prop} {sp tb p wp t : BitVec 64} {x0 num m : Nat}
-    (hs : Start.StartSafeAt r i 0 F sp tb p wp t x0 num (m + 1))
-    (hne : ∀ n', n' ≤ m → ¬ StartEndAt r i sp tb p wp t x0 num n') : Lift.Quiet r i F 0 (m + 1) := by
-  rcases hs with ⟨⟨hq, -⟩, -⟩ | ⟨n', -, hn', hq, -, t', ht', hr', hend⟩
-  · exact hq
-  · rcases Nat.lt_or_ge m n' with h | h
-    · obtain rfl : n' = m + 1 := by omega
-      exact hq
-    · exact absurd ⟨t', ht', hr', hend⟩ (hne n' h)
-
-/-- **`feet_starts`' `hSafe` from `StartSafe`**: a worker in its start at moment 0 (as `startOff_of_moves`), not
-ended up to `m`, the rely `StartR (StartKept …) tp` and a constant count up to `m + 1`: its steps are `Quiet` on `F`
-up to `m + 1`. -/
-theorem start_quiet {rt : Runtime} {L : PoolLayout} {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop}
-    {F : BitVec 64 → Prop} {i : Nat} {box tp dp p wp np : BitVec 64} {num nl : Nat}
-    (hS : Start.StartSafe lib Call Spawn rt L S0 Lg (StartR (StartKept L i box tp dp p wp np nl num) tp) F)
-    (hTA : ThreadsAt lib Call Spawn L S0) (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L))
-    (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
-    (hown : ∀ g, Lg g → ∀ q, StartKept L i box tp dp p wp np nl num q ∨ DtorsB q ∨ InRange tp 8 q → ¬ Call.own g q)
-    {t0 : Thr MachineState} {sp : BitVec 64} {x0 : Nat}
-    (hF : ∀ q, Start.StartWr L i box tp wp num q → ¬ F q) (hx0 : x0 + 3 < 2 ^ 63)
-    (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) (ht0 : (r.s 0).thr i = some t0) (hrun : t0.mode = .run)
-    (hstk : Start.StartStackIn L i rt sp) (htls : Start.StartTlsIn L i t0.tb)
-    (hap : Start.StartStackApart L i rt sp box tp dp p wp np nl num)
-    (hca : Start.StartCountApart L i box tp dp p wp np nl num) (hwa : Start.StartWordsApart L i t0.tb box tp dp p wp np nl num)
-    (hmid : Start.StartMid rt sp t0.tb box tp dp p wp np num nl x0 (view t0.st (Vw r i 0)) (Vw r i 0))
-    {m : Nat} (hne : ∀ n', n' ≤ m → ¬ StartEndAt r i sp t0.tb p wp tp x0 num n')
-    (hk : Lift.KeepOn r i F (StartR (StartKept L i box tp dp p wp np nl num) tp) 0 0 (m + 1))
-    (hc : CountOn r i F tp (fun _ ↦ x0) 0 (m + 1)) : Lift.Quiet r i F 0 (m + 1) :=
-  quiet_of_startSafeAt (hS hTA hLM hOA r hr0 hlg i 0 (m + 1) t0 sp box tp dp p wp np x0 num nl (fun _ ↦ x0)
-    (Nat.zero_le _) (startR_hyp hown) hF hx0 hal ht0 hrun hstk htls hap hca hwa hmid hk (Nat.le_refl _) hc) hne
+`feet_upto` cuts by time. A worker in its start (`St j`, not yet back to its loop up to `m`: `NoEnd j m`) writes
+only what its `F j` leaves out: its steps are `Quiet` up to `m + 1` once the rely holds up to `m` (`start_foot`). -/
 
 /-- **A starting worker within its footprint at `m`**: its steps `Quiet` on `F` up to `m + 1` and its buffer at the
 run's start naming no byte of `F`, it writes and buffers only bytes outside `F`. -/

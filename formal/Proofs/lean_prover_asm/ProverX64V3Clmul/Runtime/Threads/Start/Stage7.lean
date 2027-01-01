@@ -1,0 +1,81 @@
+import ProverX64V3Clmul.Runtime.Threads.Start.Stage6
+
+/-!
+# The start's ninth stage: `pthread_setspecific`'s result (threads, a thread's start)
+
+`adv_at30`: back from `pthread_setspecific` (30, `StartAt.at30`, stage `8`, its result in EAX), `spec_run` goes to the
+call of `key::unix::fail` (97) when the call failed, and the call instruction (`plt_callOk`, `tsFail97`) brings the
+thread to `key::unix::fail`'s entry: the start ended, refused (`StartEnd.refused`, `Spawn.StartRefused`). When the call
+succeeded, `spec_run` goes to `CURRENT`'s store (35, `StartAt.at35`, stage `9`). Or the start runs at `M`. Both pieces
+write only the frame, so every fact of the stage is carried, `DTORS` set on the view among them (`fr_upto`).
+-/
+
+namespace ProverAsm.Threads.Start
+
+open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64
+open ProverAsm.Runtime.LibcWitness (inRange_ofNat eq_add_of_inRange)
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop}
+  {R : DataMem → DataMem → Prop} {Lg : G → Prop} {F : BitVec 64 → Prop}
+
+/-- **Stage `8` advances**: from `pthread_setspecific`'s return (30), a failure to `key::unix::fail` (the start
+ended, refused), a success to `CURRENT`'s store (35, stage `9`), or the start runs at `M`. -/
+theorem adv_at30 (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hlib : LibOffProg lib)
+    {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
+    {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
+    (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
+    (hkeep : Lift.KeepOn r i F R n n M) (hcnt : CountOn r i F tp o n M)
+    (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
+    Advance r i n tb F (StartRd L i box tp dp p wp np nl num) R rt sp box tp dp p wp np x0 num nl o M 8 := by
+  intro s m hmM hp hs
+  cases hs with
+  | @at30 _ _ k hpl common pc rsp rbp rbx r14 r15 df boxW hooks record count dtors =>
+  obtain ⟨hfr, hmf, hnwf⟩ := tFrame common.stack
+  have hoffF : ∀ q, KO L i box tp dp p wp np nl num q → ¬ InRange (sp - 80#64) 88 q := fun q hq hf ↦
+    hap q hq.2 (hfr q hf)
+  have hh0 : (spawnHooksDtpoffLabel, 9) ∈ startTlsWords :=
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  -- 30: to 97 on a failure, to 35 on success
+  have hu : ThreadStart.TAt k (sp - 80#64) 30 s := ⟨pc, rsp, rbp, hmf⟩
+  rcases fr_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hstk hap hfr
+      (eventually_keepOk (ThreadStart.spec_run hpl hnwf hu)) hp hmM count with
+    hrun | ⟨m1, s1, hm1, hm1M, ⟨hend1, hout1⟩, hp1, hc1, hd1⟩
+  · exact .inl hrun
+  rcases hend1 with ⟨hT97, -, -⟩ | ⟨hT35, -, hrbx1, -, -, hr141, hr151, hrax1, hdf1⟩
+  · -- 97: the call of `key::unix::fail`, and the start ended
+    rcases fr_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hstk hap hfr (b := sp - 80#64) (len := 88)
+        (plt_callOk (Ok := CodePc) hpl tsFail97 callLeaf_fail97 (Nat.le_refl _) hT97.pc hT97.rsp hT97.mapped hnwf
+          (codeOk hpl)) hp1 hm1M hc1 with
+      hrun | ⟨m2, s2, hm2, hm2M, hQ2, hp2, -, -⟩
+    · exact .inl hrun
+    exact .inr (.inl (endBy_of hp2 (by omega) hm2M fun _ ↦ .refused (.inl hQ2.1)))
+  -- 35: `CURRENT`'s store; the frame's walk changed nothing off the frame
+  refine .inr (.inr ⟨9, s1, m1, by decide, hm1, hm1M, hp1, ?_⟩)
+  have hoff1 : ∀ q, KO L i box tp dp p wp np nl num q → s1.data.dmem.get? q = s.data.dmem.get? q := fun q hq ↦
+    hout1 q (hoffF q hq)
+  have hmap1 : Mapped s1.data.dmem (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) := fun j hj ↦ by
+    by_cases hf : InRange (sp - 80#64) 88 (sp - BitVec.ofNat 64 (startDepth rt) + BitVec.ofNat 64 j)
+    · obtain ⟨he, hlt⟩ := eq_add_of_inRange hf
+      rw [he]; exact hT35.mapped _ hlt
+    · rw [hout1 _ hf]; exact common.stack.mapped j hj
+  have hcnt1 : Mapped s1.data.dmem tp 8 := mp_tr common.handle.cnt (by decide) fun q hq ↦
+    hout1 q fun hf ↦ hap q (off_tp (in_wide hq (by decide))) (hfr q hf)
+  have hD1 : Mapped s1.data.dmem (addrOf dtorsKeyLabel) 8 := mp_tr common.dtors (by decide) fun q hq ↦
+    hout1 q fun hf ↦ hap q (off_dtors hq) (hfr q hf)
+  exact StartAt.at35 hpl (common_tr hoff1 common htls hmap1 hcnt1 hD1) hT35.pc hT35.rsp hT35.rbp (hrbx1.trans rbx)
+    (hr141.trans r14) (by rw [hr151, r15, BitVec.add_comm]) (by rw [hrax1, r14]; rfl) (hdf1.trans df)
+    (box_tr hoff1 boxW)
+    ⟨wa_tr hooks.1 (by decide) fun q hq ↦ hoff1 q (ko_tls (htls _ hh0 q (in_wide hq (by decide)))),
+      wa_tr hooks.2 (by decide) fun q hq ↦
+        hoff1 q (ko_tls (htls _ hh0 q (in_sub (o := 8) hq (by decide) (by decide))))⟩
+    (record_tr hoff1 record) hc1 (hd1 dtors)
+
+end
+
+end ProverAsm.Threads.Start

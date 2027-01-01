@@ -192,22 +192,28 @@ theorem spos_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep 
   · exact .inl ⟨DrainWalk.runs_of hsys hsp r i n hg hqk (ha.trans hak) ht' htb' hr' hat' hs, hrd.trans hrk, t', ht',
       by rw [at_pc hat']; exact hok⟩
 
-include hsys hsp hg in
+include hsys hsp in
 /-- **A library call that changes the library's state, taken alone** (as `drain_safe` takes its `lock xadd`): the
 call is a step within `R` that keeps `F₂`, larger than `F` (for the start: the kept bytes `K` that the call does not
-write). Thread `i`, standing at it at the fresh moment `m`, runs at `M` from a place of `Ok`, or took it at some
-`m' < M`: it stands at an end of the call (`mid`) at `m' + 1`, and every byte of `K` and `F₂` is on its view as it was
-at `m`: the others kept `K` up to `m'` (`R` keeps it), the call kept `F₂` outside the library's bytes (`Quiet`), and
-the library owns no byte of `K` (`hno`; `StartHyp.not_own` for `StartKept`). -/
+write), from library states of `Lg`, which the run's are from `m` on (`hgm`: a call may ask more of the library's
+state than `StartSafe`'s `Lg`, as a live key). Thread `i`, standing at it at the fresh moment `m`, runs at `M` from a
+place of `Ok`, or took it at some `m' < M`: it stands at an end of the call (`mid`) at `m' + 1`, and every byte of `K`
+and `F₂` is on its view as it was at `m`: the others kept `K` up to `m'` (`R` keeps it), the call kept `F₂` outside
+the library's bytes (`Quiet`), and the library owns no byte of `K` (`hno`; `StartHyp.not_own` for `StartKeptB`). So
+too a byte of `F₂` that `R` keeps mapped and no library state owns stays mapped on the view. -/
 theorem call_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep : Lift.KeepOn r i F R n n M)
     {F₂ K W Rd : BitVec 64 → Prop} (hF : ∀ q, F q → F₂ q)
     (hK : ∀ d d', R d d' → ∀ q, K q → d'.get? q = d.get? q) (hno : ∀ g, Lg g → ∀ q, K q → ¬ Call.own g q)
     {Ok : Int64 → Prop} {s : MachineState} {mid : MachineState → Prop}
     (hs : StepP lib Call Spawn tb F₂ W Rd R Lg Ok s mid) {m : Nat} (hp : SPos r i n tb F Rd R s m) (hmM : m ≤ M)
-    (hnr : Lift.NoReadOn r i F W n m M) :
+    (hgm : ∀ k, m ≤ k → Lg (r.s k).lib) (hnr : Lift.NoReadOn r i F W n m M) :
     RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' < M ∧ mid s' ∧ SPos r i n tb F Rd R s' (m' + 1) ∧
-      ∀ q, K q → F₂ q → ((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q =
-        ((r.s m).view (arch lib Call Spawn) i).get? q := by
+      Lift.Quiet r i F₂ m (m' + 1) ∧
+      (∀ q, K q → F₂ q → ((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q =
+        ((r.s m).view (arch lib Call Spawn) i).get? q) ∧
+      ∀ q, (∀ d d', R d d' → (d.get? q).isSome → (d'.get? q).isSome) → (∀ g, Lg g → ¬ Call.own g q) → F₂ q →
+        (((r.s m).view (arch lib Call Spawn) i).get? q).isSome →
+        (((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q).isSome := by
   obtain ⟨⟨⟨hn, hq, t, ht, htb, hr, hat⟩, hfr, ha⟩, hrd⟩ := hp
   have hk2 : Lift.KeepOn r i F₂ R m m (m + (M - m)) := by
     rw [show m + (M - m) = M by omega]
@@ -215,29 +221,36 @@ theorem call_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep 
   have hnr2 : Lift.NoReadOn r i F₂ W m m (m + (M - m)) := by
     rw [show m + (M - m) = M by omega]
     exact DrainWalk.noReadOn_restart r i n hF hnr hq
-  rcases Lift.step_upto hsys hsp r i htr m n (fun k _ ↦ hg k) hs.1 (M - m) m t (Nat.le_refl _) hfr
+  rcases Lift.step_upto hsys hsp r i htr m n hgm hs.1 (M - m) m t (Nat.le_refl _) hfr
       DrainWalk.quiet_nil ht htb hr hat hk2 hnr2 with
     ⟨hte, hate, hqM, haM, hrM, -⟩ |
       ⟨m', hm', hm'M, hIS, hno', hq1, ha1, hr1, -, hatm, l, m₁, hl, -, hm₁, hag₁, heq₁⟩
   · rw [show m + (M - m) = M by omega] at hte hate hqM haM hrM
-    exact .inl ⟨DrainWalk.runs_of hsys hsp r i n hg (DrainWalk.quiet_restart r i n hF hq hqM) (ha.trans haM) hte htb
-      hr hate (DrainWalk.stepA_anti hF hs.1), hrd.trans hrM, t, hte, by rw [at_pc hate]; exact hs.2⟩
-  refine .inr ⟨m', ⟨m₁, l.pc⟩, hm', by omega, hm₁,
-    ⟨⟨⟨by omega, DrainWalk.quiet_restart r i n hF hq hq1, _, hl, htb, hr, Lift.at_end hag₁ heq₁⟩,
-      Lift.Fresh.step (by omega) hIS, ha.trans ha1⟩, hrd.trans hr1⟩, fun q hqK hqF ↦ ?_⟩
-  -- the call kept `F₂` outside the library's bytes, which hold no byte of `K`
-  have h1 : ((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q =
-      ((r.s m').view (arch lib Call Spawn) i).get? q :=
-    (hq1 m' hm' (by omega) hIS).1 q ⟨hqF, hno _ (hg _) q hqK⟩
-  rw [h1]
-  -- the others kept `K` from `m` up to `m'`
-  rcases Nat.eq_or_lt_of_le hm' with rfl | hlt
-  · rfl
-  · have hc := Lift.keep_chain htr (Lift.KeepOn.mono (b' := m') hk2 (Nat.le_refl _) (by omega))
+    exact .inl ⟨⟨DrainWalk.quiet_restart r i n hF hq hqM, ha.trans haM, t, hte, hr, fun hb ↦
+        (Lift.can_step hsys hsp hte htb hr hate (hgm M hmM) (DrainWalk.stepA_anti hF hs.1).1).1 (.inl hb)⟩,
+      hrd.trans hrM, t, hte, by rw [at_pc hate]; exact hs.2⟩
+  -- the call kept `F₂` outside the library's bytes
+  have h1 : ∀ q, F₂ q → ¬ Call.own (r.s (m' + 1)).lib q → ((r.s (m' + 1)).view (arch lib Call Spawn) i).get? q =
+      ((r.s m').view (arch lib Call Spawn) i).get? q := fun q hqF ho ↦
+    (hq1 m' hm' (by omega) hIS).1 q ⟨hqF, ho⟩
+  -- the others kept `R` from `m` up to `m'`
+  have hc : m < m' → R ((r.s m).view (arch lib Call Spawn) i) ((r.s m').view (arch lib Call Spawn) i) := fun hlt ↦ by
+    have hc := Lift.keep_chain htr (Lift.KeepOn.mono (b' := m') hk2 (Nat.le_refl _) (by omega))
       (Lift.Quiet.mono (c := m') hq1 (by omega)) (Nat.le_refl m)
       (m' - m - 1) (by omega) fun j h1 h2 ↦ hno' j h1 (by omega)
-    rw [show m + (m' - m - 1) + 1 = m' by omega] at hc
-    exact hK _ _ hc q hqK
+    rwa [show m + (m' - m - 1) + 1 = m' by omega] at hc
+  refine .inr ⟨m', ⟨m₁, l.pc⟩, hm', by omega, hm₁,
+    ⟨⟨⟨by omega, DrainWalk.quiet_restart r i n hF hq hq1, _, hl, htb, hr, Lift.at_end hag₁ heq₁⟩,
+      Lift.Fresh.step (by omega) hIS, ha.trans ha1⟩, hrd.trans hr1⟩, hq1, fun q hqK hqF ↦ ?_,
+    fun q hmR hnoq hqF hm ↦ ?_⟩
+  · rw [h1 q hqF (hno _ (hgm _ (by omega)) q hqK)]
+    rcases Nat.eq_or_lt_of_le hm' with rfl | hlt
+    · rfl
+    · exact hK _ _ (hc hlt) q hqK
+  · rw [h1 q hqF (hnoq _ (hgm _ (by omega)))]
+    rcases Nat.eq_or_lt_of_le hm' with rfl | hlt
+    · exact hm
+    · exact hmR _ _ (hc hlt) hm
 
 include hsys hsp hg in
 /-- **A walk on a frame of the thread's stack, up to `M`** (`spos_upto` of `eventually_stepP_ok`): a walk whose steps
@@ -246,7 +259,7 @@ read and write only the `len` bytes at `b`, in the thread's stack (none of `F`),
 `Ok`, or it reached the walk's end at a fresh moment up to `M`. -/
 theorem frame_upto {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Nat}
     (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     {M : Nat} (hkeep : Lift.KeepOn r i F R n n M) {b : BitVec 64} {len : Nat}
     (hst : ∀ q, InRange b len q → StkOf L i q) (hF : ∀ q, F q → ¬ InRange b len q)
     (hD : ∀ q, InRange b len q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) {Ok₀ Ok : Int64 → Prop}
@@ -309,11 +322,11 @@ theorem spos_keep (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep 
 
 include hsys hsp hg in
 /-- **A frame walk up to `M`, the kept bytes outside the frame carried** (`frame_upto` by `spos_keep`): at the walk's
-end, every byte of `StartKept` outside the frame is on the view as at its start, and the walk's steps kept every byte
+end, every byte of `StartKeptB` outside the frame is on the view as at its start, and the walk's steps kept every byte
 outside the frame (`Quiet`: the count's word among them, for `count_keep`). -/
 theorem frame_keep {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Nat}
     (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     {M : Nat} (hkeep : Lift.KeepOn r i F R n n M) {b : BitVec 64} {len : Nat}
     (hst : ∀ q, InRange b len q → StkOf L i q) (hF : ∀ q, F q → ¬ InRange b len q)
     (hD : ∀ q, InRange b len q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) {Ok₀ Ok : Int64 → Prop}
@@ -324,7 +337,7 @@ theorem frame_keep {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Na
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) Ok M ∨
       ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
         Lift.Quiet r i (fun q ↦ F q ∨ ¬ InRange b len q) m m' ∧
-        ∀ q, StartKept L i box tp dp p wp np nl num q → ¬ InRange b len q →
+        ∀ q, StartKeptB L i box tp dp p wp np nl num q → ¬ InRange b len q →
           ((r.s m').view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q := by
   have hr := spos_keep hsys hsp r i n hg hy.trans hkeep
     (F₂ := fun q ↦ F q ∨ ¬ InRange b len q) (fun _ h ↦ .inl h)
@@ -361,6 +374,29 @@ theorem count_keep {tp : BitVec 64} {o : Nat → Nat} {M : Nat} (hc : CountOn r 
       exact DrainWalk.wordAt_tr ih' fun x hx ↦ (hq₂ (a + e) (by omega) (by omega) hIS).1 _
         ⟨hF₂ _ (LibcWitness.inRange_ofNat hx (by decide)), hown _ _ (LibcWitness.inRange_ofNat hx (by decide))⟩
     · exact hk.2.2 hIS v ih'
+
+include hg in
+/-- **std's `DTORS` key, once set, stays set on the view** from `a` to `a + e`, as long as thread `i`'s steps keep
+its 8 bytes (`F₂`): the others keep a set key (`StartHyp.dtors`, through `KeepOn`), and thread `i`'s own steps leave
+the bytes, none of them the library's (`StartHyp.not_own_mapped`). -/
+theorem dtors_keep {tp : BitVec 64} {K W : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp K W) {M : Nat}
+    (hkeep : Lift.KeepOn r i F R n n M) {F₂ : BitVec 64 → Prop}
+    (hF₂ : ∀ q, InRange (addrOf dtorsKeyLabel) 8 q → F₂ q) {a : Nat} (hna : n ≤ a)
+    (h : ¬ WordAt ((r.s a).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0) :
+    ∀ e, a + e ≤ M → Lift.Quiet r i F n (a + e) → Lift.Quiet r i F₂ a (a + e) →
+      ¬ WordAt ((r.s (a + e)).view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8 0 := by
+  intro e
+  induction e with
+  | zero => exact fun _ _ _ ↦ h
+  | succ e ih =>
+    intro hM hq hq₂
+    have ih' := ih (by omega) (hq.mono (by omega)) (hq₂.mono (by omega))
+    rw [show a + (e + 1) = a + e + 1 by omega]
+    by_cases hIS : Lift.IS r i (a + e)
+    · exact fun hw ↦ ih' (DrainWalk.wordAt_tr hw fun x hx ↦ ((hq₂ (a + e) (by omega) (by omega) hIS).1 _
+        ⟨hF₂ _ (LibcWitness.inRange_ofNat hx (by decide)),
+          hy.not_own_mapped (hg _) (.inl (LibcWitness.inRange_ofNat hx (by decide)))⟩).symm)
+    · exact hy.dtors _ _ (hkeep (a + e) (by omega) (by omega) hIS (hq.mono (by omega))) ih'
 
 include hsys hsp hg in
 /-- **The count's `lock` step in the run, up to `M`** (`RmwStep` of `code` at `j`, the count's word at `a`, `rb` less

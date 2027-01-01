@@ -89,12 +89,18 @@ theorem start_quiet_to {k : Nat} {r : Run (arch lib Call Spawn)} {i : Nat} {p sp
   exact (worker_off_start_to hp hlib hsys hsp hnw hnf hFf hframe hmapF hmapG hst0 (hto m hR) (Nat.zero_le _) hsp0
     href hcura hq56 k' (by omega) (fun m' h1 h2 ↦ hbk m' h1 (by omega)) fun m' h ↦ hst m' (by omega)).1 hIS
 
-/-- **`StartIn` from the start's statement `StartSafe`** (as `start_quiet`), at the rely `StartRl` of its kept bytes
-`StartKept`, its count and any `Kb`: the rely up to `m` gives `KeepOn … 0 0 M` and `CountOn … 0 M` (a constant count
-`x0`, K3) for every `M ≤ m + 1`. -/
+/-- **The box's bytes kept at `m`** (`StartRl`'s `Kb`): the box's 24 bytes while worker `i`'s start at `m` is where
+the box is live (`BoxLive`, on its pc and RSP only). -/
+def BoxKb (r : Run (arch lib Call Spawn)) (i : Nat) (sp box : BitVec 64) (m : Nat) (q : BitVec 64) : Prop :=
+  (∃ t, (r.s m).thr i = some t ∧ BoxLive sp t.st) ∧ InRange box 24 q
+
+/-- **`StartIn` from the start's statement `StartSafe`**, at the rely `StartRl` of its kept bytes `StartKept`, its
+count and the box while it is live (`BoxKb`): the rely up to `m` gives `KeepOn … 0 0 M`, `CountOn … 0 M` (a constant
+count `x0`, K3) and `BoxOn … 0 M` for every `M ≤ m + 1`; no library state owns a byte of the box while it is live
+(`hboxL`, from `AllocCalls` at the setup). -/
 theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : PoolLayout}
     {S0 : Sys MachineState DataMem Ent G} {Lg : G → Prop} {F : BitVec 64 → Prop} {i : Nat}
-    {box tp dp p wp np : BitVec 64} {num nl : Nat} {Kb : Nat → BitVec 64 → Prop}
+    {box tp dp p wp np : BitVec 64} {num nl : Nat}
     (hS : Start.StartSafe lib Call Spawn rt L S0 Lg (StartR (StartKept L i box tp dp p wp np nl num) tp) F)
     (hTA : ThreadsAt lib Call Spawn L S0) (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L))
     (hr0 : r.s 0 = S0) (hlg : ∀ k, Lg (r.s k).lib)
@@ -107,14 +113,16 @@ theorem startIn_of_safe {r : Run (arch lib Call Spawn)} {rt : Runtime} {L : Pool
     (hca : Start.StartCountApart L i box tp dp p wp np nl num) (hwa : Start.StartWordsApart L i t0.tb box tp dp p wp np nl num)
     (hmid : Start.StartMid rt sp t0.tb box tp dp p wp np num nl x0 (view t0.st (Vw r i 0)) (Vw r i 0))
     {k : Nat} {cura q56 : BitVec 64} (hcura : cura = Start.blockOf t0.tb (addrOf currentDtpoffLabel))
-    (hq56 : q56.toNat = 3 * num) (href : RefusedOff k r i F) :
-    StartIn k r p (sp - 376#64) cura q56 i F fun m ↦ StartRl (StartKept L i box tp dp p wp np nl num) tp (Kb m) :=
+    (hq56 : q56.toNat = 3 * num) (href : RefusedOff k r i F) (hboxL : ∀ M, Start.BoxNotLib r i sp box 0 M) :
+    StartIn k r p (sp - 376#64) cura q56 i F
+      fun m ↦ StartRl (StartKept L i box tp dp p wp np nl num) tp (BoxKb r i sp box m) :=
   ⟨sp, t0.tb, wp, tp, x0, num, rfl, hcura, hq56, href, fun m hR ↦
     ⟨fun _ h ↦ absurd h (Nat.not_lt_zero _), fun M _ hM ↦
       hS hTA hLM hOA r hr0 hlg i 0 M t0 sp box tp dp p wp np x0 num nl (fun _ ↦ x0) (Nat.zero_le _)
         (startR_hyp hown) hF hx0 hal ht0 hrun hstk htls hsa hca hwa hmid
         (fun k' _ hk hn _ ↦ (hR k' (by omega) hn).1) (Nat.le_refl _)
-        (countOn_of_keeps fun k' hk hn q hq ↦ (hR k' (by omega) hn).2 q (.inl (.inr hq)))⟩⟩
+        (countOn_of_keeps fun k' hk hn q hq ↦ (hR k' (by omega) hn).2 q (.inl (.inr hq)))
+        (fun k' _ hk _ hn hlive q hq ↦ (hR k' (by omega) hn).2 q (.inr ⟨hlive, hq⟩)) (hboxL M)⟩⟩
 
 /-- **A worker's footprint, over all its places**: its loop frame, `Bo` (its start's writes and its parking path's
 accesses, `PoolBo`), the entry word (the join), `exited` (the exit) and `Dw` (what `drain` writes at this move and

@@ -300,7 +300,7 @@ theorem arc_base {u : MachineData} {tp : BitVec 64} (h : reg u .r15 = tp) :
   bv_omega
 
 /-- **The handle's words that never change** (`thread_start` 19, 37, 40, R15 the handle `tp`): its id into RCX, its
-name into RSI, the name's length into RAX, each reading only the 24 bytes at `tp + 16` (`StartKept`'s) and changing
+name into RSI, the name's length into RAX, each reading only the 24 bytes at `tp + 16` (`StartKeptB`'s) and changing
 no byte. -/
 theorem id19_run {u : MachineState} {tp : BitVec 64} (hpc : u.pc = Host.addrOf (k + 19))
     (hrb : reg u.data .r15 = tp) (hf : Mapped u.data.dmem (tp + 16#64) 24) (hnw : NoWrap (tp + 16#64) 24) :

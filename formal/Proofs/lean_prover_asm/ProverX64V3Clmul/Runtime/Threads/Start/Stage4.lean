@@ -68,7 +68,7 @@ theorem adv_at85 (hsys : lib (Kraken.label! "syscall"))
     (hlib : LibOffProg lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num)
@@ -86,7 +86,7 @@ theorem adv_at85 (hsys : lib (Kraken.label! "syscall"))
   rw [rax] at hb85
   rcases word_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hca (fun q h ↦ (ko_tls (htls _ hi0 q h)).1)
       (fun q h ↦ .inr (.inl (htls _ hi0 q h))) (hwa.tls_dtors _ hi0) hb85 hp hmM count with
-    hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hw1, hregs1, hdf1, hso1⟩, hp1, hc1⟩
+    hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hw1, hregs1, hdf1, hso1⟩, hp1, hc1, -⟩
   · exact .inl hrun
   refine .inr (.inr ⟨5, s1, m1, by decide, hm1, hm1M, hp1, ?_⟩)
   have hX := factsOff_tls hwa hi0
@@ -117,7 +117,9 @@ theorem adv_at85 (hsys : lib (Kraken.label! "syscall"))
       hso1 q (id_apart hwa hh0 hne9 q (in_wide hq (by decide))),
     wa_tr tls.2.2.2 (by decide) fun q hq ↦
       hso1 q (id_apart hwa hh0 hne9 q (in_sub (o := 8) hq (by decide) (by decide)))⟩
-  exact StartAt.at86 hpl (common_trX hX hoff common htm hmap hcnt1) hpc1
+  have hD1 : Mapped s1.data.dmem (addrOf dtorsKeyLabel) 8 := mp_tr common.dtors (by decide) fun q hq ↦
+    hso1 q fun hx ↦ (dtors_apart hwa).1 _ hi0 q hx hq
+  exact StartAt.at86 hpl (common_trX hX hoff common htm hmap hcnt1 hD1) hpc1
     (by show reg s1.data .rsp = _; rw [hregs1]; exact rsp) (by rw [hregs1]; exact rbp)
     (by rw [hregs1]; exact rbx) (by rw [hregs1]; exact r14) (by rw [hregs1]; exact r15) (hdf1.trans df)
     (box_trX hX hoff boxW) hooks (record_trX hX hoff record) hc1
