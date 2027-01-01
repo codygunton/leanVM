@@ -107,8 +107,6 @@ def AtT (k : Nat) (E : MsgEnv) (F G : ℕ → F192) (S : Nat) (tb : BitVec 64) (
 
 /-- The end of the elements from `a` on: at most `2048` of them. -/
 def endS (a : Sym) : Sym := .ite (.cmp .ult .W64 (.var 33) (.bin .add .W64 a (.lit 2048))) (.var 33) (.bin .add .W64 a (.lit 2048))
-/-- `a` is past `b`. -/
-def over (a b : Sym) : SBool := .and (.not (.cmp .ult .W64 a b)) (.not (.cmp .eq .W64 a b))
 def shl11 : Sym := .bin .shl .W64 (.var 4) (.lit 11)
 /-- A slot is left: the slots from the worker's on, at most one. -/
 def room1 : Sym := .ite (.not (.cmp .ult .W64 (.bin .sub .W64 (.var 32) (.var 38)) (.lit 1))) (.lit 1) (.bin .sub .W64 (.var 32) (.var 38))
@@ -130,12 +128,6 @@ theorem end_ev {a : Sym} {n t : Nat} (ha : a.eval env = BitVec.ofNat 64 (2048 * 
   refine (nv_ite (nv_lt h1 h2 (by omega) (by omega)) h1 h2).trans (num_eq ?_)
   unfold taskN
   split <;> omega
-
-theorem over_ev {a b : Sym} {x y : Nat} (ha : a.eval env = BitVec.ofNat 64 x) (hb : b.eval env = BitVec.ofNat 64 y) (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (h : x ≤ y) :
-    (over a b).eval env = false := by
-  show ((SBool.not (.cmp .ult .W64 a b)).eval env && (SBool.not (.cmp .eq .W64 a b)).eval env) = false
-  rw [nv_not (nv_lt ha hb hx hy), nv_not (nv_eq ha hb hx hy), ← Bool.decide_and, decide_eq_false_iff_not]
-  omega
 
 /-- **There is a slot**: the number of slots left is one. -/
 theorem room_ev {T w : Nat} (h32 : env.vars 32 = BitVec.ofNat 64 T) (h38 : env.vars 38 = BitVec.ofNat 64 w) (hw : w < T) (hT : T < 2 ^ 64) :
