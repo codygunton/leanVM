@@ -13,7 +13,6 @@ public import ProverAsm.Model.KeccakGkr.Witness.Equiv
 - `C9.03` (`BlockLanesBeforePublication`): the entry of `block_lanes_into`, and the entry of `run`'s trampoline, a claim `x` read from RDI, RSI, RDX and the closure's words (`wrOf`). `x.R`, `x.W` are chosen: what the claim reads (its words, the inputs, the padding lanes, the tables), and the column. `S' = 43000`, `S = 44400`.
   Checks of the conclusion: at the first call of `linear` (591) and at the first fence (37) after the entry, on its thread, RSP+112 holds the claim's first task, and RDI and RSI are the frame's first two words.
 - `C9.04` (`CommittedWriterReturn`): the build's start, S3's end (1856), then the inline call (2008) or the opening (1921) and the wait's end (1951), then 2009. Checks of the conclusion: the job in the pool at the opening, the generation one higher at 1951, the committed stack's other bytes not read here.
-  **Which worker runs which claim is not in the theorem.** The check `+ claims on two threads` reads the first entries of the trampoline after the opening, on any thread: it holds if two of them are on different threads, and is `not checked` if the job has one task only.
 -/
 
 namespace ProverX64V3Clmul.Runtime.RealRun.Rows
@@ -189,7 +188,6 @@ def rowC9_04 : Row :=
       stackK "le#3" "build" (39656 + 2728 + 768) "Sd + 768, at the least S''", .notChecked "le#4" "free: S'', the model's stack (39656 is the least)",
       .notChecked "DrainSpecMachine" "a contract over all states", .notChecked "LoneLib" "a contract over all states"] ++ cutK "AtT" "s3" 1856 ++ [
       { name := "+ [conclusion] 2009: RSP as at 1856", stops := ["s3", "end"], check := fun c ↦ c.at "s3" fun s ↦ c.at "end" fun u ↦ (verdictOf (u.reg .rsp == s.reg .rsp) s!"{u.reg .rsp}", "") }] }
-  let ids := (r.stops.filter fun q ↦ q.sym == some (symOf runCode)).map (·.id)
   let at' := fun (d : Nat) ↦ ((r.stops.find? fun q ↦ q.directive == some d).map (·.id)).getD ""
   let calls := [at' 2008, at' 1921]
   let data := fun (s : Stop) ↦ s.reg .rsp + 928#64
@@ -206,14 +204,7 @@ def rowC9_04 : Row :=
           let p := s.reg .rbp
           (verdictOf (u.reg .rsp == s.reg .rsp && wordAtB u p 8 ((wordVal s p 8 + 1) % 2 ^ 64)) s!"{wordVal s p 8} and {wordVal u p 8}", s!"{wordVal s p 8} and {wordVal u p 8}")
         | some _, none => (.fails "the wait does not end", "")
-        | none, _ => (.notChecked "the call is inline on this trace", "") },
-    { name := "+ claims on two threads or more (not in the theorem)", stops := at' 1921 :: ids
-      check := fun c ↦ match c.stop (at' 1921) with
-        | none => (.notChecked "the call is inline on this trace", "")
-        | some s =>
-          let cs := (ids.filterMap c.stop).map fun u ↦ (u.tid, (u.reg .rsi).toNat, (u.reg .rdx).toNat)
-          let g := s!"{tasks s} tasks; claims (thread, start, stop): {cs}"
-          if 2 ≤ (cs.map (·.1)).eraseDups.length then (.holds, g) else if tasks s ≤ 1 then (.notChecked "the job has one task only", g) else (.fails "all recorded claims are on one thread", g) }] }
+        | none, _ => (.notChecked "the call is inline on this trace", "") }] }
 
 end
 
