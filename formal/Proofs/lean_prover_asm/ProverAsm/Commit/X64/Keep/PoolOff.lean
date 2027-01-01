@@ -203,7 +203,7 @@ theorem read_late (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m
     rcases hr with rfl | rfl | rfl
     · exact (hR.slot _ hin).2.2.2.1 (.inr hl)
     · exact frame_not_reads h (hF.inFrag_slot (o := 296) (n := 8) (by decide) hin) hc
-    · exact ((h.2.2.2.2.1.2.2.2 hl.1).2.2 _ (.inl (.inl ⟨"__errno_location", by decide, hin⟩))).2 hl.2
+    · exact ((h.2.2.2.2.1.2.2.2.1 hl.1).2.2 _ (.inl (.inl ⟨"__errno_location", by decide, hin⟩))).2 hl.2
 
 /-- **The renaming of the flags changes only the flags' pointer**, which is the job's, besides `Fresh` and the cells of
 the scratches. -/

@@ -580,7 +580,8 @@ theorem pool_liveApart {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv �
     · obtain ⟨hm', hrest⟩ := hla.2.2 b hb'
       exact ⟨fun i hi' => hk _ (hm' i hi'), hrest⟩
 
-/-- **The post of `POOL`'s setup** (`PoolInitSpec`), for the runtime `σ'` after it, the pool at `p` and the workers' array at `wp`. -/
+/-- **The post of `POOL`'s setup** (`PoolInitSpec`), for the runtime `σ'` after it, the pool at `p` and the workers' array at `wp`. The workers'
+own numbers (`WorkerIdsSet`) come last. -/
 @[expose] def PoolPost (rt : Runtime) (S off : Nat) (σ : RtState) (T : Nat) (m m' : MachineData) (σ' : RtState) (p wp : BitVec 64) :
     Prop :=
   RtPost rt S { σ with tls := σ'.tls, thr := σ'.thr } σ'
@@ -590,7 +591,7 @@ theorem pool_liveApart {σ : RtState} {d d' : DataMem} {h : Nat} (hi : HeapInv �
     (∀ q, PoolMem p wp T m'.dmem q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (σ'.thr i) threadBytes q) →
       (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
     PoolLive σ' p wp T m'.dmem ∧ WorkersFresh S σ σ' p wp T σ'.tls off m m' ∧
-    (StartApart σ' T σ'.tls ∧ ∀ i, 0 < i → i < T → σ'.tls i ≠ 0) ∧ HoleKept m m' ∧ NewFromRt σ σ' m
+    (StartApart σ' T σ'.tls ∧ ∀ i, 0 < i → i < T → σ'.tls i ≠ 0) ∧ HoleKept m m' ∧ NewFromRt σ σ' m ∧ WorkerIdsSet T wp σ'.tls m'.dmem
 
 /-- The host's `startStatics` are off the dispatcher's `WORKER_ID` word. -/
 @[expose] def StartOff : Prop :=
@@ -667,7 +668,7 @@ theorem pool_post {dtpoff : Nat} {σ : RtState} {m m' : MachineData} {h : Nat} (
     fun _ h1 h2 => absurd h2 (by omega), ⟨⟨fun q hq w hw => ?_, fun _ h1 h2 => absurd h2 (by omega)⟩, fun _ h1 h2 => absurd h2 (by omega)⟩, fun q _ hu => by
       rw [hout q (not_inRange_of_unm hmapP hu) (not_inRange_of_unm (fun i hi' => (hfree i (by omega)).2) hu)
         (not_inRange_of_unm hi.bump.1 hu)]
-      exact hu, fun b hb' hn q hq => .inl ?_⟩
+      exact hu, (fun b hb' hn q hq => .inl ?_), fun _ h1 h2 => absurd h2 (by omega)⟩
   · -- Memory changed only in the runtime's memory and `POOL`.
     refine hout q (fun hr => hq (.inr (.inr (.inl (.inl (by rw [hpool]; exact hr))))))
       (fun hr => hq (.inl (hheap q hr))) (fun hr => hq (.inl (hbown q hr)))

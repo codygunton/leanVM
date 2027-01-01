@@ -145,7 +145,7 @@ theorem Qh.keep {x : UInt64} {g g' : Nat → BitVec 64} {d d' : MachineData} (hQ
     Disjoint.noWrap he.disj _ (List.mem_cons_of_mem _ (rc_rest (c := c)))
   refine ⟨hdf.trans hdf0, BytesAt.keep hrc hs fun i hi h => ?_, fun q hq => ?_,
     hit.of_agree fun i hi => ?_, hfd, h38.trans hx, fun i h1 h2 => ?_, σ', lines',
-    hrt.keep hk hs (fun q h => ?_) fun l hl i hi h => ?_⟩
+    hrt.keep hk hs (fun q h => ?_) (fun l hl i hi h => ?_) fun q hq h => ?_⟩
   · rw [rcBytes_length] at hi
     rcases hW _ h with h | h
     · exact not_inRange_of_apart (Apart.symm (he.stk_apart _ (rc_rest (c := c)))) hrcnw he.stk_nw hi h
@@ -171,6 +171,13 @@ theorem Qh.keep {x : UInt64} {g g' : Nat → BitVec 64} {d d' : MachineData} (hQ
   · rcases hW _ h with h | h
     · exact he.gotOff l hl i hi h
     · exact he.gotPs l hl i hi (InRange.mono (m := psSize) h (by decide))
+  · -- a worker's `WORKER_ID` is neither the stack nor the state (`WorkerMem`)
+    obtain ⟨i, h0, hi, hin⟩ := hq
+    have hwk := he.workers q (.inl ⟨i, hi, .inr hin⟩)
+    rcases hW q h with h | h
+    · exact (id_off he ⟨i, h0, hi, hin⟩).1 h
+    · exact hwk.1 ⟨_, List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_right _
+        (List.mem_cons_self ..))), InRange.mono (m := psSize) h (by decide)⟩
 
 end
 
@@ -255,7 +262,7 @@ theorem batch_hit (hp : Placed code k) {n i : Nat} {x : UInt64} {g : Nat → Bit
           rw [h] at t4
           exact absurd t4 (by decide), σ', lines',
       hrt.keep (hm.kept_ro hA.wf) hs (fun _ h => absurd h not_inLim_nil)
-        fun _ _ _ _ h => absurd h not_inLim_nil⟩)
+        (fun _ _ _ _ h => absurd h not_inLim_nil) fun _ _ h => absurd h not_inLim_nil⟩)
   · rcases h with h | h
     · rw [List.append_nil] at h
       rcases inLim_cons h with h | h

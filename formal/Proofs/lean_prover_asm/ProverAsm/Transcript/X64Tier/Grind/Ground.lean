@@ -403,7 +403,11 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
     hrt.keep hk1 hs1 (fun q h => by
       obtain ⟨j, hj, rfl⟩ := InRange.exists (hlim h)
       exact ps_rt he (by unfold psSize; omega) hrt)
-      fun l hl i hi h => he.gotPs l hl i hi (InRange.mono (m := psSize) (hlim h) (by decide))
+      (fun l hl i hi h => he.gotPs l hl i hi (InRange.mono (m := psSize) (hlim h) (by decide)))
+      fun q ⟨i, _, hi, hin⟩ h =>
+        -- a worker's `WORKER_ID` is not the state (`WorkerMem`)
+        (he.workers q (.inl ⟨i, hi, .inr hin⟩)).1 ⟨_, List.mem_append_left _ (List.mem_cons_of_mem _
+          (List.mem_append_right _ (List.mem_cons_self ..))), InRange.mono (m := psSize) (hlim h) (by decide)⟩
   have mid : Mid c x σ' c.h.proof lines' st'.data := ⟨hdf', hit', hfd,
       hrt''.freed_mono (by simp), hfs', hvec, hroom, .inl rfl,
       he.ps.2.2.2.2.2.2, fun b hb => he.stk_apart b (List.mem_append_right _ (List.mem_cons_of_mem _

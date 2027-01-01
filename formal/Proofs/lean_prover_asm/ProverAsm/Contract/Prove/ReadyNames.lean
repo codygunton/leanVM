@@ -78,7 +78,7 @@ theorem PoolNames.unique (h : PoolReady σ T p wp cell sc d) (ho : sc.off = off)
 theorem ReadyState.words (h : ReadyState σ tb cell off M d) (hp : PoolReady σ T p wp cell' sc d) : WordsOff T σ.tls off := by
   intro i h0 hi
   rcases h.pool with hc | ⟨T', p', wp', sc', -, rfl, h3, h5, -⟩
-  · exact absurd (hc.threads 1 Nat.one_pos) ((hp.2.2.2 (by omega)).2.1 1 Nat.one_pos (by omega))
+  · exact absurd (hc.threads 1 Nat.one_pos) ((hp.2.2.2.1 (by omega)).2.1 1 Nat.one_pos (by omega))
   · obtain rfl := topologyAt_unique h3.1.1 hp.1.1
     exact (h5 (by omega)).words.congr (fun j hj ↦ (h3.1.2.2.2.1 j hj).2.2.2.2.1) i h0 hi
 

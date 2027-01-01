@@ -217,11 +217,16 @@ theorem write (N : Now c σ1 l1 d) {W : BitVec 64 → Prop} (hk : Kept d d') (hs
     exact (hW q hx).elim (fun h ↦ h1 (hret h)) h2
   have hm0 : ∀ q, W q → (c.m0.dmem.get? q).isSome := fun q hq ↦
     (hW q hq).elim (fun h ↦ (he.stack_byte (hret h)).1) fun h ↦ (he.wsUse q h).1.mapped
+  -- a worker's `WORKER_ID` is a byte of the pool's, off the stack and what the fill writes
+  have hid : ∀ q, IdMem c.T c.sc.tbs q → d'.get? q = d.get? q := fun q ⟨i, _, hi, hx⟩ ↦ hs q fun hw ↦ by
+    have hb := he.pool_byte (.inr (.inl ⟨i, hi, .inr hx⟩))
+    exact (hW q hw).elim (fun h ↦ hb.1 (hret h)) hb.2.2.1
   refine ⟨hrt, N.ready.of_agree ⟨rfl, rfl⟩ N.rt.2.1 hrt.2.1 (fun q _ h ↦ hk q h) (fun q hq _ ↦ hrd q hq) (fun _ h ↦ h)
-      (fun _ h ↦ h) (fun _ h ↦ .inl h),
+      (fun _ h ↦ h) (fun _ h ↦ .inl h) hid,
     N.live, N.lines, fun hT ↦ (N.since hT).trans (CallSince.write hk ((he.ready.warm hT).1.2.1
-        hT).pool.2.2.2.2.2.2.2.2.2.2.1 fun q hq ↦
-      hrd q (.inl (.inl ⟨hT, ?_⟩))), N.own, N.threads, fun q hq hn ↦ ?_, fun q hn hm ↦ hk q (N.kept q hn hm),
+        hT).pool.2.2.2.2.2.2.2.2.2.2.1 (fun q hq ↦
+      hrd q (.inl (.inl ⟨hT, ?_⟩))) fun q ⟨i, h0, hi, hx⟩ ↦ hid q ⟨i, h0, hi, by
+        rw [← (he.ready.tls i hi).2.2.2.2.1, ← N.threads.1]; exact hx⟩), N.own, N.threads, fun q hq hn ↦ ?_, fun q hn hm ↦ hk q (N.kept q hn hm),
           fun q hn ↦ ?_⟩
   · rcases hq with hq | hq
     · exact .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (show poolBytes ≤ 2 ^ 32 by decide))
@@ -269,14 +274,24 @@ theorem start (he : Entry c) {σc : RtState} {Sr : Nat} {d1 m1 : MachineData} (h
     · exact hx.2.1 (filled h)
     · exact hx.2.2 h
     · exact not_none hm h
+  -- a worker's `WORKER_ID`: a mapped byte of the pool's, off the stack, `filled` and the runtime's memory
+  have hid : ∀ q, IdMem c.T c.sc.tbs q → m1.dmem.get? q = c.m0.dmem.get? q := fun q ⟨i, _, hi, hx⟩ ↦ by
+    obtain ⟨a, b, e, -⟩ := he.pool_byte (.inr (.inl ⟨i, hi, .inr hx⟩))
+    refine hs q ?_
+    rintro (h | h | h | h)
+    · exact a (Nat.lt_of_lt_of_le h (Nat.le_add_right _ _))
+    · exact e (filled h)
+    · exact b h
+    · exact not_none ((he.ready.tls i hi).2.2.2.2.2.1 q (.inl hx)).1 h
   refine ⟨hrt, he.ready.of_agree hthr he.rtPre.2.2.1 hrt.2.1 hk hrd (fun b h ↦ by rw [hlive]; exact h) (fun b h ↦ by
-      rw [← hlive]; exact h) hown,
+      rw [← hlive]; exact h) hown hid,
     fun b ↦ by rw [hlive], fun _ _ ↦ rfl, fun hT ↦ ?_, fun q hq ↦ (hown q hq).imp_right .inl, hthr,
         fun q hq hn ↦ hhole q hq ?_, fun q hn hm ↦ hk q (fun h ↦ hn (.inl h)) hm,
     fun q hn ↦ hs q fun hx ↦ hn ?_⟩
   · refine CallSince.call (G := fun _ ↦ False) (Rel := fun _ ↦ False) (fun q hn hm ↦ hk q (fun h ↦ hn (.inl h)) hm)
         (fun q hq ↦ (hown q hq).imp_right .inl) hthr
-      (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) ((he.ready.warm hT).1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.2.1 fun q hq ↦ ?_
+      (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) ((he.ready.warm hT).1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.2.1 (fun q hq ↦ ?_)
+      fun q ⟨i, h0, hi, hx⟩ ↦ hid q ⟨i, h0, hi, by rw [← (he.ready.tls i hi).2.2.2.2.1]; exact hx⟩
     have hp : DispatchReads c.pool c.wp c.T c.cell c.m0.dmem q := .inl ⟨hT, hq.elim
       (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide)
           (show poolBytes ≤ 2 ^ 32 by decide))) fun hq ↦ .inr (.inl hq)⟩

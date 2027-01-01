@@ -320,9 +320,11 @@ theorem claims_done (hb0 : Base rt S Sc σ X lines m0) (he : Ent rt S Sc σ X li
       exact hq.elim (hpool hT).itApart hdisp.pub.itStatics) (hpool hT).own
   -- The entries of the workers' array are as at `st2`, where some may have been published since `dz`.
   have hsi2 : 2 ≤ X.T → CallSince X.T X.p X.wp [] σc linesc dz σc linesc dz2 := fun hT ↦
-    (hsi hT).trans (.write FillTab.kept_clearIt (PoolAt.array (hdisp.pool hT).pool).2 fun q hq ↦ FillTab.clearIt_ne fun he' ↦
+    (hsi hT).trans (.write FillTab.kept_clearIt (PoolAt.array (hdisp.pool hT).pool).2 (fun q hq ↦ FillTab.clearIt_ne fun he' ↦
       (hdisp.pool hT).itApart (he' ▸ hq.elim (fun h ↦ ⟨hT, .inl (BarFix.sub h (show poolWorkers + 8 ≤ poolBytes by decide)
         (show poolBytes ≤ 2 ^ 32 by decide))⟩) fun h ↦ ⟨hT, .inr (.inl h)⟩))
+      -- a worker's `WORKER_ID` is not `IN_TASK`
+      fun q hq ↦ FillTab.clearIt_ne (hdisp.id_off hq).1)
   have hk2z : Kept d2.dmem dz2 := fun q hq ↦ FillTab.kept_clearIt q (hk2 q hq)
   have hso2z : SameOutside d2.dmem dz2 (fun q ↦ B q ∨ q = X.it) := fun q hq ↦
     (FillTab.clearIt_ne fun he' ↦ hq (.inr he')).trans (hag2 q (fun he' ↦ hq (.inr he')) fun hb ↦ hq (.inl hb))

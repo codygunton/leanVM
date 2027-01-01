@@ -94,7 +94,7 @@ theorem pool_off (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuil
   intro hin
   rcases hq with hq | hq | hq | hq
   · exact (PP.statics q hin).1 hq
-  · exact ((h.2.2.2.2.1.2.2.2 hT).2.2 q hq).1 hin
+  · exact ((h.2.2.2.2.1.2.2.2.1 hT).2.2 q hq).1 hin
   · exact (back_byte h hS8 (r := (addrOf v.1, vtableCall + 8)) (List.mem_append_left _ (List.mem_append_left _
       (List.mem_map_of_mem (f := fun v : Label × Nat ↦ (addrOf v.1, v.2)) (jobVtable_mem hv)))) (vt_in hq)).2
           (.inl (.inl hin))
@@ -134,7 +134,7 @@ theorem _root_.ProverAsm.Layout.X64.Build.PastLAt.statics (h : BuildPreAt cold r
   · exact stat (.inr (.inr (.inl hq)))
   · have hx := ro_byte h hT hq
     obtain ⟨-, -, -, h4, h5⟩ := h.frame.sharedApart.2.2.2.2.1 hT q hq
-    refine ⟨P.fixedAt hx.2.2.2.2 ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1⟩ ⟨hpo, fun hl ↦ ((h.2.2.2.2.1.2.2.2 hT).2.2 q hq).2
+    refine ⟨P.fixedAt hx.2.2.2.2 ⟨hx.1, hx.2.1, hx.2.2.1, hx.2.2.2.1⟩ ⟨hpo, fun hl ↦ ((h.2.2.2.2.1.2.2.2.1 hT).2.2 q hq).2
         hl.2⟩ h4
       ((h.entryOk hv).ro hT q hq) fun hin ↦ ?_, hx.2.2.2.2, hx.2.2.1⟩
     have := congrArg Prod.snd (List.mem_singleton.1
