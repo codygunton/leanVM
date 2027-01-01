@@ -151,19 +151,6 @@ def P05BuildNoPool [Host] (rt : Runtime) (tb : BitVec 64) (off : Nat) : Prop :=
     ∀ s0 kl, SetupConditions rt tb off kl ProverAsm.Runtime.Spawn.StartRefused s0 → Runs Host.exe s0 ⟨m, Host.addrOf (k + 118)⟩ →
       NoPoolRun (PoolSetupEnd kl ProverAsm.Runtime.Spawn.StartRefused s0) rt Sbuild Si k tb off a n m
 
-/-- **The contracts of the runtime that a claim uses alone on the dispatcher's thread**: the frozen `P05ClaimLib` with `LibDf` in the place of `DfKept`. `LibDf` asks for the direction flag at the returns of `bcmp` and of the two setups only. -/
-def P05ClaimLibDf [Host] (rt : Runtime) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  ProverX64V3Clmul.DispKit.LibDf rt rt.budget tb off → Contracts rt rt.budget tb cell off →
-  LoneLib rt tb ∧ ∀ (d₀ : DataMem), LoneLib (ProverX64V3Clmul.Runtime.holeRt rt d₀) tb
-
-/-- **The dispatches of the callers**: the frozen `P05Dispatch`, where the first dispatch of a process with no pool takes the contract of `POOL`'s setup with the direction flag clear at the return, a part of `LibDf`, in the place of `DfKept`. -/
-def P05DispatchDf [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
-  BodiesPlaced RuntimeBodies →
-  (∀ c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx, c.rt = rt →
-    (type_of% (@ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_df ‹Host› (c := c) (tb := tb) (off := off) (Si := S))) ∧
-    (type_of% (@ProverX64V3Clmul.Execute.SegRun.Top.seg_cold_df ‹Host› (c := c) (tb := tb) (off := off) (Si := S)))) ∧
-  Wave0.Runtime.P05SegmentFinishProgress rt tb cell off
-
 /-- The joined returns: the frozen `P05JoinedReturn` over the two changed clauses, and the build with no pool. -/
 def P05JoinedReturnFixed [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   P05AppendReturn rt S Sw tb cell off ∧
@@ -187,7 +174,7 @@ In `P05BuildProgressFixed`:
 - `BuildBodiesMore`, the other functions that the build runs are placed: they are functions of the pinned prover. `code_at_prover`;
 - kept from the frozen text, the bounds on the stacks and the contracts of `__rust_alloc`, of `reserve`, of `block_lanes_into`, of `n_committed_columns` and of the library: `premises_at_prover`.
 
-In `P05ClaimLibDf` and `P05DispatchDf`: `LibDf`, or its part on `POOL`'s setup, in the place of `DfKept`, which is false for a C library that copies backwards;
+In `Wave0.Runtime.P05ClaimLib` and `Wave0.Runtime.P05Dispatch`: `LibDf`, or its part on `POOL`'s setup, in the place of `DfKept`, which is false for a C library that copies backwards;
 
 In `P05BuildNoPool`, a clause of its own:
 
@@ -201,7 +188,7 @@ def P05Fixed [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat
   S ≤ Sw → cell = tb + addrOf workerIdDtpoffLabel → ScratchDtpoff off →
   RuntimeContracts rt S Sw tb cell off →
   P05Setup rt S tb off ∧ P05Wait rt S Sw cell off ∧ P05HoleWait rt S Sw cell off ∧
-  P05ClaimLibDf rt tb cell off ∧ P05DispatchDf rt S tb cell off ∧
+  Wave0.Runtime.P05ClaimLib rt tb cell off ∧ Wave0.Runtime.P05Dispatch rt S tb cell off ∧
   (∀ Sbuild, P05BuildEntryFrozen rt Sbuild tb off) ∧
   (∀ Si, S ≤ Si → P05BuildColdSetupFrozen rt Si tb off) ∧
   P05FreshPlacementFrozen rt S tb off ∧ P05PreservePlacement rt cell ∧
@@ -346,20 +333,10 @@ theorem NoPoolRun.ends {Ep Ep' : MachineState → Prop} {Si k n : Nat} {a : Prov
 theorem p05_buildNoPool : P05BuildNoPool rt tb off := fun _ _ _ _ _ _ _ K B hSi _ _ _ _ _ _ _ _ _ F hp R hu _ h2 ht ↦
   ⟨noPoolRun_of .wide K B hSi F hp R hu h2 ht, fun _ _ hC hr ↦ (noPoolRun_of hC.ends K B hSi F hp R hu h2 ht).ends fun _ _ _ ⟨σ, T, h⟩ ↦ ⟨σ, T, h.met hr⟩⟩
 
-/-- **The contracts of a claim alone.** -/
-theorem p05_claimLib_df : P05ClaimLibDf rt tb cell off := fun hk h ↦
-  have L := ProverX64V3Clmul.Runtime.loneLib_of_contracts hk.bcmp h
-  ⟨L, fun _ ↦ ProverX64V3Clmul.Runtime.loneLib_hole L⟩
-
-/-- **The dispatches of the callers.** -/
-theorem p05_dispatch_df : P05DispatchDf rt S tb cell off := fun _ ↦
-  ⟨fun c _ ↦ ⟨@ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_df _ (c := c) (tb := tb) (off := off) (Si := S), @ProverX64V3Clmul.Execute.SegRun.Top.seg_cold_df _ (c := c) (tb := tb) (off := off) (Si := S)⟩,
-    ProverX64V3Clmul.Shim.PoolEntry.p05_segmentFinishProgress⟩
-
 /-- **P.05 with the changes holds**, for every runtime, stack and thread base. -/
 theorem p05_fixed : P05Fixed rt S Sw tb cell off := fun a b c d ↦ by
-  obtain ⟨h1, h2, h3, -, -, -, -, -, h9, h10⟩ := p05Rest a b c d
-  exact ⟨h1, h2, h3, p05_claimLib_df, p05_dispatch_df, fun _ ↦ p05_buildEntry_frozen, fun _ _ ↦ p05_buildColdSetup_frozen, p05_freshPlacement_frozen rt S tb off, h9, h10, fun _ _ ↦ p05_tableFillReturn_fixed, fun _ _ ↦ p05_buildProgress_fixed, p05_buildNoPool⟩
+  obtain ⟨h1, h2, h3, h4, h5, -, -, -, h9, h10⟩ := p05Rest a b c d
+  exact ⟨h1, h2, h3, h4, h5, fun _ ↦ p05_buildEntry_frozen, fun _ _ ↦ p05_buildColdSetup_frozen, p05_freshPlacement_frozen rt S tb off, h9, h10, fun _ _ ↦ p05_tableFillReturn_fixed, fun _ _ ↦ p05_buildProgress_fixed, p05_buildNoPool⟩
 
 end
 

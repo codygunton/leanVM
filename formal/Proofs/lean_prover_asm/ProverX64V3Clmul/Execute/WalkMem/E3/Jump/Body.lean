@@ -22,8 +22,8 @@ Each carries `JRun`: the loop at `s`, a `Step` from `s0`, the fixed locals kept,
 (`20`), the step count (`1232`) and the bytecode count (`1264`) as at the entry, the run as at the
 entry; and `JOp`, the op's facts.
 
-- `k_test`: a `K` test (`(r ∨ r') = 0` of the word's upper lanes) and its `NotInK` error
-  (`ExecError::new`, then the error exit), `OpPost`'s error branch.
+- `k_branch`: a `K` test (`(r ∨ r') = 0` of the word's upper lanes), to the fault's block or on;
+- `k_err`: the `NotInK` error from its block (`ExecError::new`, then the error exit), `OpPost`'s error branch.
 - `word_through`: a frame word off a read's spills, kept through the read.
 -/
 
@@ -72,6 +72,8 @@ structure JRun (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (s : LS) (m : Ma
   steps : WordAt m.dmem (c.slot 1232) 8 s0.r.steps
   count : WordAt m.dmem (c.slot 1264) 8 (s0.r.bytecodeCount s0.r.pc - 1)
   same : s.r = s0.r ∧ s.ks = s0.ks ∧ s.es = s0.es ∧ s.rh = s0.rh ∧ s.hk = s0.hk
+  /-- The table's row count is the entry's. -/
+  rowsW : ∀ n, WordAt m0.dmem (c.slot 1640) 8 n → WordAt m.dmem (c.slot 1640) 8 n
 
 /-- **The op's facts**: the three cells in range, the op the program's instruction, the counts in
 range at the entry. -/
@@ -237,30 +239,45 @@ theorem orZero_eval [Kraken.Labels] {env : Env} {a b : Sym} {x y : LeanVM.Parame
 
 /-! ## The `K` test -/
 
-/-- **A `K` test and its error**: from the loop at `s` at `m` (a `Step` from the entry, the fixed
-locals kept), the walk `wK` from `iK` either goes to `iE` (conditions `cE`, where the model fails
-with `f`), `ExecError::new` for `NotInK` (`wE`, `ErrCallLeaf`, the program from `40(%rsp)`, tag
-`2`) and the error exit (`wEr`): `OpPost`'s error branch; or to `iN` (conditions `cN`), at a leaf
-`S` that wrote nothing. -/
-theorem k_test (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt c.S)
-    (hbaby : BabyBlocksPos) (h0 : On c s0 L m0) {op : Op} {s : LS} {m : MachineData}
-    (hon : On c s L m) (hst : Step c s0 s [] m0 m) (hk : KeepsSlots c m0 m)
-    {Sin S SE : SState} {cE cN : List (SBool × Bool)} {iK iE iN jE : Nat} {lim : List (Nat × Nat × Nat)}
-    {lvr : List Leaf} (hmS : Match (c.env m [] [] 0) Sin m)
-    (wK : run code jt [iE, iN] iK Sin = some [⟨cE, S, .at iE⟩, ⟨cN, S, .at iN⟩])
-    (hS0 : S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8))
+/-- **A `NotInK` error**: from the loop at `s` at the fault's block `iE` (a `Step` from the entry, the fixed locals kept), where the model fails with `f`: `ExecError::new` (`wE`, `ErrCallLeaf`, the
+program from `40(%rsp)`, tag `2`) and the error exit (`wEr`): `OpPost`'s error branch. -/
+theorem k_err (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt c.S)
+    (hbaby : BabyBlocksPos) (h0 : On c s0 L m0) {op : Op} {s : LS}
+    {SE : SState} {iE jE : Nat} {lim : List (Nat × Nat × Nat)} {lvr : List Leaf}
     (wE : run code jt [] iE sNone = some [⟨[], SE, .call execErrorNewLabel jE⟩])
     (hE : ErrCallLeaf SE 40 2 lim)
     (wEr : run code jt [7658] jE (errRetS true) = some lvr)
     (hEr : ((run code jt [7658] jE (errRetS true)).getD []).all errRetLeaf = true)
-    {f : Fault} (hrun : CondsOk (c.env m [] [] 0) cE →
-      ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r op = .error f)
+    {f : Fault} (hrun' : ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r op = .error f) {st1 : MachineState}
+    (hpc1 : st1.pc = Host.addrOf (k + iE)) (hon1 : On c s L st1.data) (hst1 : Step c s0 s [] m0 st1.data) (hk1 : KeepsSlots c m0 st1.data)
+    (htf : 2 = SegWalk.faultTag f := by rfl) :
+    Eventually (step1 Host.exe) (OpPost c k s0 L op m0) st1 := by
+  set env1 := c.env st1.data [] [] (Host.addrOf (k + jE)).toBitVec with henv1
+  have hwf1 : env1.WFRo := hon1.env_wf (by simp) (by simp) (by simp)
+  have hm1' : Match env1 sNone st1.data :=
+    hon1.handler_match (by simp) (by simp) (by simp) (by simp) (by simp)
+  refine walk_then hpl wE hwf1 ⟨rfl, trivial⟩ hpc1 hm1' ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
+  refine (err_exit hpl hS hbaby hE (by decide) (by decide) (by decide) wEr hEr
+    (st0 := st1) hon1 hm2 hpc2 (hon1.slot (w := (40, 8, c.ph.program.toNat))
+      (by simp [slotWords]))).mono ?_
+  rintro st (⟨hpc3, kl, s', eb, hon3, hstep3, herrAt, hfresh, -⟩ | hst3)
+  · exact .inl ⟨fun p hp ↦ (kl p (.inl hp)).trans (hk1 p hp),
+      .inr (.inr ⟨hpc3, s', eb, f, hon3, Step.trans h0 hon1 hst1 hstep3, herrAt.congr htf, hfresh, hrun'⟩)⟩
+  · exact .inr (hst3.with ⟨f, hrun'⟩)
+
+/-- **A `K` test**: from the loop at `s` at `m` (a `Step` from the entry, the fixed locals kept), the walk `wK` from `iK` goes to the fault's block `iE` (conditions `cE`) or to `iN` (conditions `cN`), at a leaf
+`S` that wrote nothing. -/
+theorem k_branch {R : MachineState → Prop} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {s : LS} {m : MachineData}
+    (hon : On c s L m) (hst : Step c s0 s [] m0 m) (hk : KeepsSlots c m0 m)
+    {Sin S : SState} {cE cN : List (SBool × Bool)} {iK iE iN : Nat} (hmS : Match (c.env m [] [] 0) Sin m)
+    (wK : run code jt [iE, iN] iK Sin = some [⟨cE, S, .at iE⟩, ⟨cN, S, .at iN⟩])
+    (hS0 : S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8))
+    (bad : ∀ st1 : MachineState, st1.pc = Host.addrOf (k + iE) → CondsOk (c.env m [] [] 0) cE → st1.data.dmem = m.dmem →
+      On c s L st1.data → Step c s0 s [] m0 st1.data → KeepsSlots c m0 st1.data → Eventually (step1 Host.exe) R st1)
     (cont : ∀ st1 : MachineState, st1.pc = Host.addrOf (k + iN) → CondsOk (c.env m [] [] 0) cN →
       Match (c.env m [] [] 0) S st1.data → On c s L st1.data → st1.data.dmem = m.dmem →
-      Step c s0 s [] m0 st1.data → KeepsSlots c m0 st1.data →
-      Eventually (step1 Host.exe) (OpPost c k s0 L op m0) st1)
-    (htf : 2 = SegWalk.faultTag f := by rfl) :
-    Eventually (step1 Host.exe) (OpPost c k s0 L op m0) ⟨m, Host.addrOf (k + iK)⟩ := by
+      Step c s0 s [] m0 st1.data → KeepsSlots c m0 st1.data → Eventually (step1 Host.exe) R st1) :
+    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + iK)⟩ := by
   have hwf : (c.env m [] [] 0).WFRo := hon.env_wf (by simp) (by simp) (by simp)
   -- A leaf that wrote nothing: the loop, the step and the locals as at `m`.
   have quiet : ∀ st1 : MachineState, Match (c.env m [] [] 0) S st1.data →
@@ -274,23 +291,9 @@ theorem k_test (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt
     rw [hd]; exact hk p hp
   refine walk_then hpl wK hwf ⟨trivial, trivial, trivial⟩ rfl hmS
     ⟨fun st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, fun st1 ⟨hm1, hc1, hpc1⟩ ↦ ?_, trivial⟩
-  · -- Not in `K`: `ExecError::new`, then the error exit.
-    obtain ⟨hon1, hd1, hst1, hk1⟩ := quiet st1 hm1
-    have hrun' := hrun hc1
-    set env1 := c.env st1.data [] [] (Host.addrOf (k + jE)).toBitVec with henv1
-    have hwf1 : env1.WFRo := hon1.env_wf (by simp) (by simp) (by simp)
-    have hm1' : Match env1 sNone st1.data :=
-      hon1.handler_match (by simp) (by simp) (by simp) (by simp) (by simp)
-    refine walk_then hpl wE hwf1 ⟨rfl, trivial⟩ hpc1 hm1' ⟨fun st2 ⟨hm2, _, hpc2⟩ ↦ ?_, trivial⟩
-    refine (err_exit hpl hS hbaby hE (by decide) (by decide) (by decide) wEr hEr
-      (st0 := st1) hon1 hm2 hpc2 (hon1.slot (w := (40, 8, c.ph.program.toNat))
-        (by simp [slotWords]))).mono ?_
-    rintro st (⟨hpc3, kl, s', eb, hon3, hstep3, herrAt, hfresh, -⟩ | hst3)
-    · exact .inl ⟨fun p hp ↦ (kl p (.inl hp)).trans (hk1 p hp),
-        .inr (.inr ⟨hpc3, s', eb, f, hon3, Step.trans h0 hon1 hst1 hstep3, herrAt.congr htf, hfresh, hrun'⟩)⟩
-    · exact .inr (hst3.with ⟨f, hrun'⟩)
-  · -- In `K`: on.
-    obtain ⟨hon1, hd1, hst1, hk1⟩ := quiet st1 hm1
+  · obtain ⟨hon1, hd1, hst1, hk1⟩ := quiet st1 hm1
+    exact bad st1 hpc1 hc1 hd1 hon1 hst1 hk1
+  · obtain ⟨hon1, hd1, hst1, hk1⟩ := quiet st1 hm1
     exact cont st1 hpc1 hc1 hm1 hon1 hd1 hst1 hk1
 
 end

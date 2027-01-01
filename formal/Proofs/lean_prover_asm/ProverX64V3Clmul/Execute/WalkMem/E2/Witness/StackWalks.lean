@@ -24,7 +24,7 @@ public meta import Elf.X64.Sym.WalkCmd
 |---|---|
 | `928` | `b = fp + base` (R15), `b + len` past `MAX_CELLS`: `935` |
 | `935` | `ExecError::new` with `OutOfMemory` (back at `942`), then the error exit (`7658`) |
-| `946` (`.LBB484_157`) | the stream (RBX) against the taken streams' count (`712`): `panic_bounds_check`; else `Stream::pop(2416(%rsp), stream, len)` (back at `956`) |
+| `946` (`.LBB484_157`) | the stream (RBX) against the taken streams' count (`712`): `panic_bounds_check`; else `Stream::pop(2416(%rsp), stream, len)` (`955`, back at `956`) |
 | `956` | the pop's error: `7189`; no values: the hint loop (`242`); else `967` with the values' pointer in RBX, `24 len` in R14, R13 `0`, RBP the `Mem` |
 | `967` (`.LBB484_162`) | value `k` (at RBX + R13) to `1680(%rsp)` and `1024(%rsp)`; the cell `b + k` (R15) below `used`: the lookup `979`, else `Mem::grow` (`1038`) |
 | `979`… | the inlined put (`putW`, `Mem::spread`'s word at `1680`) |
@@ -43,7 +43,8 @@ set_option Elab.async false
 sym_walk wEnt := run code jt [946, 935] 928 hintS
 sym_walk wErr := run code jt [] 935 sNone
 sym_walk wErrRet := run code jt [7658, 946] 942 sNone
-sym_walk w946 := run code jt [8310] 946 hintS
+sym_walk w946 := run code jt [8310, 955] 946 hintS
+sym_walk w955 := run code jt [] 955 sNone
 sym_walk w8310 := run code jt [] 8310 sNone
 sym_walk w7189 := run code jt [] 7189 sNone
 sym_walk w7195 := run code jt [7658] 7195 sNone
@@ -148,8 +149,8 @@ theorem errRet_leaf : copiesAt wErrRet.S0.mem 1 0 104 152 = true ∧
   decide +kernel
 
 /-- **The pop's walk** (`946`, the result at `2416`, `len` the hint's `u32` at `8`). -/
-theorem popW : PopWalk 946 956 2416 8 :=
-  ⟨8310, _, _, _, w946, by unfold PopLeaf; decide +kernel⟩
+theorem popW : PopWalk 946 955 956 2416 8 :=
+  ⟨⟨8310, _, _, _, w946, by unfold PopLeaf; decide +kernel⟩, _, w955, by unfold PopCallLeaf; decide +kernel⟩
 
 /-- **The pop's error's walks** (`7189`, the fault at `2416`). -/
 theorem faultW : FaultWalk 7189 2416 :=

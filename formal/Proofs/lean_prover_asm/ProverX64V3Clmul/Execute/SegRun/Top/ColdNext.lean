@@ -136,7 +136,7 @@ theorem cold_wr (so : Sofar c σ lv tbl d) (main : σ'.tls 0 = tb)
 dispatch, to a stop of the setup (`ColdStop`), a stop of a claim (`AtStop`), or the site's end (`2131`) with `AtSite` of the rebased call, for each list of
 the call's blocks and each `TABLE` that are none of the pool's there. `job`: the segments' job at each pool that the setup can make, as in a warm
 process. -/
-theorem seg_cold_df {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Execute.SegmentsRun.code k)
+theorem seg_cold {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Execute.SegmentsRun.code k)
     (hpool : PoolInitEnds c.rt Si tb off) (hbud : c.rt.budget ≤ Sd) (h : ColdSite I c σ tb off line d)
     (hF : Pool.FinishCall.FrameFit (c.S + WalkMem.walkFrame) c.R) (hal : c.R.toNat % 16 = 0) (hSi : Si ≤ c.S + WalkMem.walkFrame)
     (hsd : Sd + drainFrame + 232 ≤ c.S + WalkMem.walkFrame) (so : Sofar c σ lv tbl d) (held : ColdHeld c σ tb line tbl lv d)
@@ -186,40 +186,9 @@ theorem seg_cold_df {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed Prove
   · rw [hbx1] at ho
     exact .inr (.inr ⟨hpc2, pn, _, σ1, _, st1.data.dmem, hpn, so1, S1, hfr1, ho, S1.seg_next hwit1 so1 hj ho⟩)
 
-/-- **`seg_cold_df`, on a host where each step keeps the direction flag.** -/
-theorem seg_cold {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Execute.SegmentsRun.code k) (hdk : DfKept)
-    (hpool : PoolInitSpec c.rt Si tb off) (hbud : c.rt.budget ≤ Sd) (h : ColdSite I c σ tb off line d)
-    (hF : Pool.FinishCall.FrameFit (c.S + WalkMem.walkFrame) c.R) (hal : c.R.toNat % 16 = 0) (hSi : Si ≤ c.S + WalkMem.walkFrame)
-    (hsd : Sd + drainFrame + 232 ≤ c.S + WalkMem.walkFrame) (so : Sofar c σ lv tbl d) (held : ColdHeld c σ tb line tbl lv d)
-    (hT : DlogTableAt c.σ0 c.m0.dmem c.tb0)
-    (hW : ∀ q, PoolWrites tb c.threads q ∨ InRange (tb + addrOf inTaskDtpoffLabel) 1 q →
-      c.E.writes c.m0 q ∧ ¬ TableMem tbl q ∧ ¬ c.E.reads (c.virt d) q ∧ ¬ RoByte c q)
-    (hO : ∀ r ∈ objRegions c, 0 < r.2 ∧ NoWrap r.1 r.2) (hok : ∀ P σ' l' d', PoolHome c P σ' l' d' → c.E.Ok σ' (c.virt d') c.threads)
-    (hit : WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0) (hwit : WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat)
-    (hn : WordAt d (c.R + BitVec.ofNat 64 72) 8 n) {J Rd Wr : BitVec 64 → Prop} {Wc : Claim → BitVec 64 → Prop}
-    {End : Ctx → PoolPlace → RtState → DataMem → MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
-    (job : ∀ pn P σ' l' d', Sofar (c.rebase σ' pn) σ' lv tbl d' → PoolSite (c.rebase σ' pn) P σ' l' tbl lv d' →
-      (site (c.rebase σ' pn) P σ' l' d').JobPre (Pool.SegRun.segJob n J Rd Wr Wc) ∧
-        ∀ e, Kept d' e → SameOutside d' e (InRange (P.tbs 0 + addrOf inTaskDtpoffLabel) 1) →
-          (site (c.rebase σ' pn) P σ' l' d').JobRuns c.rt (Pool.SegRun.segJob n J Rd Wr Wc) 16 e (End (c.rebase σ' pn) P σ' d'))
-    {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) :
-    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨ AtStop st' ∨
-      (st'.pc = Host.addrOf (k + 2131) ∧ ∃ pn P σ1 l1 d1, (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧ Sofar (c.rebase σ1 pn) σ1 lv tbl d1 ∧
-        PoolSite (c.rebase σ1 pn) P σ1 l1 tbl lv d1 ∧
-        (∀ o < 2448, d1.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧
-        Pool.SegRun.SegOut (site (c.rebase σ1 pn) P σ1 l1 d1) c.rt (Pool.SegRun.segJob n J Rd Wr Wc) (End (c.rebase σ1 pn) P σ1 d1) (reg st.data .rbx) st'.data ∧
-        ∃ σ' l' d2, RtReach c.threads P.p P.wp σ1 l1 d1 σ' l' st'.data.dmem ∧
-          SameOutside d2 st'.data.dmem (InRange (site (c.rebase σ1 pn) P σ1 l1 d1).it 1) ∧
-          (∃ m e, (site (c.rebase σ1 pn) P σ1 l1 d1).Near m.dmem ∧ rspOf m = c.R - 8#64 ∧ End (c.rebase σ1 pn) P σ1 d1 m e σ' l' ∧ Kept e d2 ∧
-            SameOutside e d2 (InRange P.p poolBytes)) ∧
-          ∀ {lv' tb'}, (∀ b ∈ lv', ¬ SiteNeeds (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) b) →
-            (∀ q, TableMem tb' q → Quiet (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) q) → AtSite (c.rebase σ1 pn) P σ' l' tb' lv' st'.data.dmem)) st :=
-  seg_cold_df hp (.of_spec hdk hpool) hbud h hF hal hSi hsd so held hT hW hO hok hit hwit hn job hpc hrsp hdf hmem
-
 end
 
 end ProverX64V3Clmul.Execute.SegRun.Top
 
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.cold_next
-#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.seg_cold_df
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.seg_cold

@@ -19,7 +19,7 @@ and compares the lines with what the claim needs (`GJob.need` words). It ends at
   `do_reserve_and_handle` (1608) is `Ready` too. So the later code has one start.
 - `AtReserve`: at the call of `do_reserve_and_handle`, for a capacity that is too small.
 
-**The one numeric premise** is `y.need ≤ 2 ^ 61`: the words have a size in 64 bits. `GJob.need_fits` gives it for a pass
+**The one numeric premise** is `y.need ≤ 2 ^ 58`: the words have a size in 64 bits. `GJob.need_fits` gives it for a pass
 that stages a lane-major message, of at most 18 layers. `GJob.need_window` gives it for a source in the window, whose
 need is at most the window.
 -/
@@ -109,21 +109,22 @@ public section
 /-! ## What a claim needs -/
 
 /-- The need of a pass that stages a lane-major message fits, for a pass of at most 18 layers. -/
-theorem GJob.need_fits {y : GJob} (hg : y.gp.g ≤ 18) : y.need ≤ 2 ^ 61 := by
+theorem GJob.need_fits {y : GJob} (hg : y.gp.g ≤ 18) : y.need ≤ 2 ^ 58 := by
   have h2 : 2 ^ y.gp.g ≤ 2 ^ 18 := Nat.pow_le_pow_right (by decide) hg
-  show 2 ^ y.gp.g * 64 + (if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * 64 else 0) ≤ 2 ^ 61
+  show 2 ^ y.gp.g * 64 + (if decide (1 < y.gp.held / y.gp.B) then 2 ^ y.gp.g * 64 else 0) ≤ 2 ^ 58
   split <;> omega
 
-/-- The need of a pass whose source is in the window fits, for a window with a row. -/
-theorem GJob.need_window {κ : SrcKind} {y : GJob κ} (hκ : κ ≠ .lanes) (hgp : y.gp.Ok) (hheld : 0 < y.gp.held)
-    (hn : y.winLen ≤ 2 ^ 64) : y.need ≤ 2 ^ 61 := by
-  have hw : 8 * (y.gp.held * y.gp.numNtts) ≤ 2 ^ 64 := hn
-  have h1 : y.need ≤ y.gp.held * y.gp.numNtts := by
-    cases κ with
-    | lanes => exact absurd rfl hκ
-    | inPlace => exact srcNeed_le hgp hheld true
-    | replicas => exact srcNeed_le hgp hheld false
-  omega
+/-- The need of a pass whose source is in the window fits, for a pass of at most 18 layers on at most 4096 lanes. -/
+theorem GJob.need_window {κ : SrcKind} {y : GJob κ} (hκ : κ ≠ .lanes) (hg : y.gp.g ≤ 18) (hn : y.gp.numNtts ≤ 4096) :
+    y.need ≤ 2 ^ 58 := by
+  have hw : 2 ^ y.gp.g * y.gp.numNtts ≤ 2 ^ 18 * 4096 := Nat.mul_le_mul (Nat.pow_le_pow_right (by decide) hg) hn
+  have h1 : ∀ b, srcNeed y.gp b ≤ 2 ^ 58 := fun b => by
+    unfold srcNeed
+    split <;> omega
+  cases κ with
+  | lanes => exact absurd rfl hκ
+  | inPlace => exact h1 true
+  | replicas => exact h1 false
 
 /-- **R13 after the prologue** is the need. -/
 theorem GJob.Inv.need [Kraken.Labels] {κ : SrcKind} {y : GJob κ} {d : DataMem} (h : y.Inv d) :
@@ -362,7 +363,7 @@ theorem alive_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.c
     exact absurd hc1 (by decide)
 
 /-- **From the borrow** to the lines ready, or to the call of `do_reserve_and_handle`. -/
-theorem take_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hg : y.need ≤ 2 ^ 61)
+theorem take_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hg : y.need ≤ 2 ^ 58)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 27)) (hrsp : rspOf st.data = fr m0 8)
     (hbx : reg st.data .rbx = cell) (hdf : st.data.df = false) (hB : Body D y m0 st.data) (hI : y.Inv D.mem)
     (hcell : WordAt st.data.dmem (fr m0 152) 8 cell.toNat)
@@ -454,7 +455,7 @@ theorem take_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.co
 
 /-- **From boundary 2**, at the return of `register` or at the borrow, to the lines ready or to the call of
 `do_reserve_and_handle`. The code writes the frame and the cell. -/
-theorem borrow_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hg : y.need ≤ 2 ^ 61)
+theorem borrow_run (hk : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k) (hg : y.need ≤ 2 ^ 58)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 1593) ∨ st.pc = Host.addrOf (k + 27))
     (hrsp : rspOf st.data = fr m0 8) (hbx : reg st.data .rbx = cell) (hdf : st.data.df = false)
     (hB : Body D y m0 st.data) (hI : y.Inv D.mem) (hcell : WordAt st.data.dmem (fr m0 152) 8 cell.toNat) {N : Nat}

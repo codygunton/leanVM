@@ -27,7 +27,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {S : Nat} {c : Call} {it : BitVec 64} {W : BitVec 64 → Prop} {σ : RtState}
+variable [Host] {Stp : MachineState → Prop} {S : Nat} {c : Call} {it : BitVec 64} {W : BitVec 64 → Prop} {σ : RtState}
   {ls : Nat → BitVec 64 × Nat} {e : MachineData} {d : DataMem}
 
 /-- What the runtime may change in a later call is what may be released since the entry. -/
@@ -93,8 +93,8 @@ theorem Call.LateRt.lone_byte {job : Job} (L : c.LateRt W σ ls e.dmem) (hp : Pr
     (hsp : rspOf e = c.fbase) {q : BitVec 64} (h1 : ¬ LoneStk S e q ∨ (rspOf e).toNat + 8 ≤ q.toNat)
     (h2 : ¬ PoolBytes c.σ c.T c.pool c.wp c.cell c.sc.tbs c.m0.dmem q) (h3 : GotApart q 1) (h4 : ¬ c.RtGone q)
     (h5 : ¬ InRegions (c.sc.regions c.T) q) (h6 : (c.m0.dmem.get? q).isSome) :
-    ¬ (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e).Local q ∧ (e.dmem.get? q).isSome ∧
-      ¬ RtMem σ 1 ls e.dmem q ∧ ¬ (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e).Barred q ∧
+    ¬ (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e Stp).Local q ∧ (e.dmem.get? q).isSome ∧
+      ¬ RtMem σ 1 ls e.dmem q ∧ ¬ (loneDisp c.rt S c.sc.tbs c.sc.off job c.cell σ ls e Stp).Barred q ∧
       ∀ w < 1, ¬ InRange (scratchCell (c.sc.tbs w) c.sc.off) scratchCellBytes q := by
   obtain ⟨_, _, -, -, -, -, h0⟩ := hp.topo
   have H := L.loneRoom hp hs hS hsp

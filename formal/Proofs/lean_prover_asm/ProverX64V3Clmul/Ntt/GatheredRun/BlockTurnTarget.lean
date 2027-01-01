@@ -21,7 +21,7 @@ sink."
 Covered: the statement is a claim's loops, from directive 941 to 1516, under the claim's entry facts and the layer calls'
 contracts (`LoopCalls`).
 
-1 January 2027: the words are unchanged. `loop_run` now runs at `D.rt.loose`, the runtime with no fixed byte of the library, as a claim
+`loop_run` runs at `D.rt.loose`, the runtime with no fixed byte of the library, as a claim
 knows its own bytes only; `run_data` gives the fixed bytes back, which are in place at `st` and which the claim does not write. -/
 def C405 [Host] : Prop :=
   ∀ {k N : Nat}, NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k → LoopCalls k N →
@@ -36,8 +36,8 @@ def C405 [Host] : Prop :=
 
 /-- **The loops of a claim**, in the row's target. -/
 theorem c405 [Host] : Deployment.C4.Target.C405 := by
-  intro k N hk hC D y c m0 γ line len st h hG hL htk hN hstop hco S hen O ht hg hpl hh
-  refine run_data (loop_run hk hC h hG hL htk hN hstop hco S hen O ht hg hpl hh) (.of_inv hg.1.1 fun q hq ↦ ?_)
+  intro k N hk hC D y c m0 γ line len st h hG hL htk hN _ hco S hen O ht hg hpl hh
+  refine run_data (loop_run hk hC h hG hL htk hN hco S hen O ht hg hpl hh) (.of_inv hg.1.1 fun q hq ↦ ?_)
   have hw : jWr D True y.W c m0 γ q → ¬ γ.rt.own q := fun hq ↦ (foot_facts h.ok (h.footOk hG hh) hco S.stk hg hpl hq).2.2.1
   rcases hq with (hq | hq | hq) | hq
   · -- what every claim reads

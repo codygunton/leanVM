@@ -202,7 +202,6 @@ structure TrampOk [Host] (Bad : BitVec 64 → Prop) (steps : Claim → List (Dat
   np_pos : ∀ c i, 0 < X.np c i
   ne_pos : ∀ c, 0 < X.ne c
   len_pos : ∀ c i, 0 < (P.segs c i).length
-  stop : ∀ st, AtStop st → D.stop st
   words : ∀ d, AlignedWords (P.L d)
   reads : HeapReads P.J P.H
   loc : ∀ M γ s q, poolRep D P X Q M γ s → D.Local q → (M.get? q).isSome
@@ -438,7 +437,8 @@ abbrev MoveTo (D : Disp) (P : SinkParts Loc) (X : SinkTramp Loc) (Q : DataMem ×
       st'.data.dmem.get? q = st.data.dmem.get? q
 
 section
-variable (h : SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) (P.H D.mem) Host.exe D.rt P.S P.sink P.j P.J P.H
+variable {StpS : MachineState → Prop} (h : SinkCodeStepsOnceTo StpS Bad (HeldBlock D.T (entGhost D)) (P.H D.mem)
+    Host.exe D.rt P.S P.sink P.j P.J P.H
     D.T D.job.tasks P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
 include h
 
@@ -496,7 +496,8 @@ theorem other_later (hr : ∀ c c', c.stop ≤ D.job.tasks → c'.stop ≤ D.job
 end
 
 section
-variable (h : SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) (P.H D.mem) Host.exe D.rt P.S P.sink P.j P.J P.H
+variable {StpS : MachineState → Prop} (h : SinkCodeStepsOnceTo StpS Bad (HeldBlock D.T (entGhost D)) (P.H D.mem)
+    Host.exe D.rt P.S P.sink P.j P.J P.H
     D.T D.job.tasks P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
   (t : TrampOk D P X Q Bad steps l0 Same Post)
 include h t
@@ -636,7 +637,7 @@ theorem call_next (hq : ∀ c, c.stop ≤ D.job.tasks → ∀ f ∈ steps c, ∀
       cases h1
 
 /-- **The segments of a call**, in the form of `CodeSteps.seg`. -/
-theorem call_seg (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr)
+theorem call_seg (hstp : ∀ st, StpS st → D.stop st) (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr)
     (hq : ∀ c, c.stop ≤ D.job.tasks → ∀ f ∈ steps c, ∀ s, Q s → Q (liftStep c f s))
     (hat : poolAt D P X Q c m0 e γ on st s) (hp : (poss P X c)[e]? = some (.call i b))
     (hs' : s' = runSteps (((P.segs c i).getD b []).map (liftStep c)) s) {held Sh oR oW : BitVec 64 → Prop}
@@ -741,7 +742,7 @@ theorem call_seg (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr)
   subst hs'
   refine hrun.monoR fun st₁ hst ↦ ?_
   rcases hst with hst | ⟨-, x, hx, hat, hst⟩ | hst
-  · exact .inl (t.stop _ hst)
+  · exact .inl (hstp _ hst)
   · -- an atomic instruction on a word of `L`, which is the job's and in no other claim's set
     have hin : ∀ q, InRange x.1 x.2 q → InWords (P.L st.data.dmem) q := fun q hq ↦ ⟨x, hx, hq⟩
     have hxj : ∀ q, InRange x.1 x.2 q → JobByte P.J P.H st.data.dmem q := fun q hq ↦ h.words _ q (hin q hq)
@@ -796,9 +797,11 @@ end
 one call, its writes off `P.Ro` (`SinkWrites`) and the premises on the claim's own code (`TrampOk`), the fields of
 `CodeSteps` for the whole claim. `hq` and `hr` are what `ReadySteps` says of the model's run invariant `Q`. -/
 theorem codeSteps_of_sink
-    (h : SinkCodeStepsOnce Bad (HeldBlock D.T (entGhost D)) (P.H D.mem) Host.exe D.rt P.S P.sink P.j P.J P.H
+    {StpS : MachineState → Prop} (h : SinkCodeStepsOnceTo StpS Bad (HeldBlock D.T (entGhost D)) (P.H D.mem)
+    Host.exe D.rt P.S P.sink P.j P.J P.H
       D.T D.job.tasks P.first P.k P.blk P.L P.W steps P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At)
-    (t : TrampOk D P X Q Bad steps l0 Same Post) (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr) (hpre : Pre D.mem)
+    (t : TrampOk D P X Q Bad steps l0 Same Post) (hstp : ∀ st, StpS st → D.stop st)
+    (u : SinkWrites P.S P.J P.Ro P.L P.W P.Rep P.Wr) (hpre : Pre D.mem)
     (hQ0 : Q (D.mem, l0))
     (hinv : ∀ s, Q s → P.j.Inv s.1)
     (hq : ∀ c, c.stop ≤ D.job.tasks → ∀ f ∈ steps c, ∀ s, Q s → Q (liftStep c f s))
@@ -896,7 +899,7 @@ theorem codeSteps_of_sink
         rw [steps_at hp]
         rfl
       have hR := ha.2.2.1
-      exact call_seg h t u hq ha hp hs' hh hop (fun q hq hro ↦ by
+      exact call_seg h t hstp u hq ha hp hs' hh hop (fun q hq hro ↦ by
         obtain ⟨h1, h3, h4, h5, h6, -⟩ := t.job _ _ _ q hR hq
         exact ⟨h1, h3, h4, h5, h6, t.fix _ _ _ q hR hq hro⟩) (fun _ ho ↦ ho) fun _ ho ↦ ho
   case excl =>

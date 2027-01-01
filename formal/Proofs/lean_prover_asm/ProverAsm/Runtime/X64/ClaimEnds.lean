@@ -82,9 +82,15 @@ theorem eventually_reachesAcc {Rd Wr : BitVec 64 → Prop} {Q : MachineState →
     exact .step _ (fun st ↦ mid st ∧ ∀ Q : MachineState → Prop, step1 Host.exe s Q → Q st) (allAcc_meet hs fun _ h1 h2 ↦ ⟨h1, h2⟩) fun st h ↦
       (ih st h.1).monoR fun _ h' ↦ ⟨h'.1, .step ⟨_, Kraken.Effects.AllAcc.all hs⟩ h.2 h'.2⟩
 
+/-- **The stop after the failed call `s`**, from a run of the code alone that starts at the call's return. -/
+theorem ClaimNull.of_run {Rd Wr : BitVec 64 → Prop} {s : LibSite} (hs : s ∈ calls) (hpc : st.pc = s.ret) (h0 : s.fails (reg st.data .rax))
+    (h : Eventually (step1Acc Rd Wr Host.exe) s.exit st) : Eventually (step1Acc Rd Wr Host.exe) (ClaimNull calls) st :=
+  (eventually_reachesAcc h).monoR fun _ ⟨h, hr⟩ ↦ ⟨s, hs, st, hpc, h0, hr, h⟩
+
 end
 
 end ProverAsm.Runtime
 
 #guard_axioms ProverAsm.Runtime.claimNull_ok
 #guard_axioms ProverAsm.Runtime.eventually_reachesAcc
+#guard_axioms ProverAsm.Runtime.ClaimNull.of_run

@@ -32,11 +32,11 @@ variable [Host] {D : Disp} {x : BrArgs} {k ka kf kr N0 : Nat} {c : Claim} {m0 : 
   {d : DataMem} {st s : MachineState} {i e : Nat} {line : BitVec 64 × Nat} {len : Nat} {sv : Reg64 → BitVec 64}
   {nc q : BitVec 64}
 
-/-- **From the call of `do_reserve_and_handle` to `posix_memalign`**, or to `handle_error` if the lines do not fit. -/
+/-- **From the call of `do_reserve_and_handle` to `posix_memalign`**: the lines fit (`small`). -/
 theorem reserve_run (C : Cx D x k ka kf kr N0 c m0 γ s.data.dmem)
     (A : AtReserve k x m0 i (cellOf D c) line len s) :
     Eventually (RunStepIn Host.exe D.rt.loose (Rd0 D x c m0 γ) (Wr0 D c m0 γ))
-      (fun s1 => X64.Reserve.AtHandleError s1 ∨ ∃ nc, Nums x i line len (reg s.data) nc ∧ 4 ≤ nc.toNat ∧
+      (fun s1 => ∃ nc, Nums x i line len (reg s.data) nc ∧ 4 ≤ nc.toNat ∧
         ((line.2 = 0 ∧ ReservePcsSeg.AtMemalign (resOf k x m0 (cellOf D c) line (reg s.data)) ka kf 98 nc
             (reg s.data .r12) s.data.dmem s1) ∨
           (line.2 ≠ 0 ∧ ReservePcsSeg.AtMemalign (resOf k x m0 (cellOf D c) line (reg s.data)) ka kf 66 nc 64#64
@@ -67,15 +67,23 @@ theorem reserve_run (C : Cx D x k ka kf kr N0 c m0 γ s.data.dmem)
         show ReservePcsSeg.W8 s.data.dmem (cellOf D c + 8#64 + 8#64) line.1
         rw [BitVec.add_assoc]
         exact hptr, hret⟩
-  have hrun := ReservePcsSeg.to_memalign_or (C := X64.Conf.claim D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) C.at_.reserve
+  have hrun := ReservePcsSeg.to_memalign (C := X64.Conf.claim D.rt (Rd0 D x c m0 γ) (Wr0 D c m0 γ)) C.at_.reserve
     C.at_.grow (A.pc.trans (C.at_.reserve.label reserve_at)) hS (by rw [e1, e2]; omega) (by
       show (BitVec.ofNat 64 line.2).toNat < 2 ^ 63
       rw [e3]
       omega) hR C.racc
   refine Eventually.monoR hrun fun s1 h => ?_
-  rcases h with h | ⟨nc, h1, _, h3, h4, h5⟩
-  · exact .inl h
-  refine .inr ⟨nc, ⟨hshort, hfew, hle, ?_, h4, A.rbx, A.rbp, A.r13, A.task⟩, h3, ?_⟩
+  rcases h with ⟨-, h⟩ | ⟨nc, h1, _, h3, h4, -, h5⟩
+  · -- the lines of a task fit
+    exfalso
+    have hsmall := C.at_.small
+    have h : 2 ^ 57 ≤ X64.Reserve.newCap (BitVec.ofNat 64 len).toNat (BitVec.ofNat 64 (x.need - len)).toNat
+      (BitVec.ofNat 64 line.2).toNat 64 := h
+    rw [e1, e2, e3] at h
+    unfold X64.Reserve.newCap at h
+    simp only [show ¬ (64 : Nat) = 1 by decide, ite_false] at h
+    omega
+  refine ⟨nc, ⟨hshort, hfew, hle, ?_, h4, A.rbx, A.rbp, A.r13, A.task⟩, h3, ?_⟩
   · rw [e1, e2] at h1
     omega
   · rcases h5 with ⟨h5, h6⟩ | ⟨h5, h6, h7⟩
@@ -247,8 +255,7 @@ theorem borrow_seg (C : Cx D x k ka kf kr N0 c m0 γ st.data.dmem) (hi : i < c.s
   · -- `do_reserve_and_handle`
     have C1 := C.move hkept hsame
     refine Eventually.monoR (reserve_run C1 R) fun s1 hrun => ?_
-    rcases hrun with hrun | ⟨nc, hN, h4, hs1⟩
-    · exact .inl (C.at_.stop s1 (X64.Reserve.AtHandleError.atStop hrun))
+    obtain ⟨nc, hN, h4, hs1⟩ := hrun
     refine .inr (.inr ?_)
     have go : ∀ (j : Nat) (v : BitVec 64),
         ReservePcsSeg.AtMemalign (resOf k x m0 (cellOf D c) line (reg s.data)) ka kf j nc v s.data.dmem s1 →

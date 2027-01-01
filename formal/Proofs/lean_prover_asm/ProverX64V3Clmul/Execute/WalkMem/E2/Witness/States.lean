@@ -115,19 +115,23 @@ def streamA : Sym :=
   .bin .add .W64 (.load 0 1280 8)
     (.bin .mul .W64 (.bin .add .W64 (.reg .rbx) (.bin .mul .W64 (.reg .rbx) (.lit 4))) (.lit 8))
 
-/-- **The pop's call leaf**: `Stream::pop(oo(%rsp), stream, len)`, `len` the hint's `u32` at `off`;
-the return address pushed, R15 kept. -/
+/-- **The leaf before the pop's call**: nothing written; RDI the result's slot `oo`, RSI the stream, RDX `len`, the hint's `u32` at
+`off`; R15 kept. -/
 def PopLeaf (oo off : Nat) (S : SState) : Prop :=
-  S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.ptr 0 ((oo + 8 : Nat) : Int)) ∧
-    S.reg .rsi = some streamA ∧ S.reg .rdx = some (.load 5 off 4) ∧
-    S.reg .r15 = some (.reg .r15) ∧ writesWithin S [(0, 0, 8)] = true ∧
-    frameFree true [5] [(0, 0, 8)] = true
+  S.mem = [] ∧ S.reg .rsp = some (.ptr 0 8) ∧ S.reg .rdi = some (.ptr 0 ((oo + 8 : Nat) : Int)) ∧
+    S.reg .rsi = some streamA ∧ S.reg .rdx = some (.load 5 off 4) ∧ S.reg .r15 = some (.reg .r15)
 
-/-- **The pop's walk** from `i0` (the hint in region `5`): the bounds check's panic (a cut), or `Stream::pop`'s call (`PopLeaf`), back at `iR`. -/
-def PopWalk (i0 iR oo off : Nat) : Prop :=
-  ∃ jB cuts S0 S1, run ExecuteMem.code jt cuts i0 hintS =
-    some [⟨[(boundsC, true)], S0, .at jB⟩, ⟨[(boundsC, false)], S1, .call popLabel iR⟩] ∧
-    PopLeaf oo off S1
+/-- **The call's leaf**: the return address pushed, the arguments and R15 kept. -/
+def PopCallLeaf (S : SState) : Prop :=
+  S.reg .rsp = some (.ptr 0 0) ∧ S.reg .rdi = some (.reg .rdi) ∧ S.reg .rsi = some (.reg .rsi) ∧ S.reg .rdx = some (.reg .rdx) ∧
+    S.reg .r15 = some (.reg .r15) ∧ writesWithin S [(0, 0, 8)] = true ∧ frameFree true [] [(0, 0, 8)] = true
+
+/-- **The pop's walks**: from `i0` (the hint in region `5`) the bounds check's panic (a cut), or the call `iC` (`PopLeaf`); from `iC`
+into `Stream::pop`, back at `iR`. -/
+def PopWalk (i0 iC iR oo off : Nat) : Prop :=
+  (∃ jB cuts S0 S1, run ExecuteMem.code jt cuts i0 hintS = some [⟨[(boundsC, true)], S0, .at jB⟩, ⟨[(boundsC, false)], S1, .at iC⟩] ∧
+    PopLeaf oo off S1) ∧
+  ∃ S, run ExecuteMem.code jt [] iC sNone = some [⟨[], S, .call popLabel iR⟩] ∧ PopCallLeaf S
 
 /-- **The pop's error**, from `iE`: `ExecError::new` into slot `144` on the fault at slot `oo`, the program from slot `40`, then the error
 copied to the result and the error exit. -/

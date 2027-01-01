@@ -26,7 +26,7 @@ set_option Elab.async false
 public section
 
 section
-variable [Host] {k kg kr ka kf ks kl k0 k1 k2 kt Sc S : Nat} {c : Call} {it ev tb : BitVec 64} {σ : RtState}
+variable [Host] {Stp : MachineState → Prop} {k kg kr ka kf ks kl k0 k1 k2 kt Sc S : Nat} {c : Call} {it ev tb : BitVec 64} {σ : RtState}
   {stream : Bool} {s0 m : MachineData} {st : MachineState} {d : DataMem} {g : Nat → BitVec 64}
 
 /-! ## The ghost of the thread's block -/
@@ -81,19 +81,20 @@ theorem Call.PoolAt.lanes (P : NumPlaced ks kl k0 k1 k2 kt)
     (hkg : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code kg)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hp : Pre c) (hit : c.ItOk it)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hok : StopsOk Stp)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hp : Pre c) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it)
     (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 2384 ≤ S)
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hmsg : c.a.msgPtr ≠ 0#64) {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ ev tb stream σ m,
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ ∃ ev tb stream σ m,
       c.LateP it σ c.sc.lines s.data.dmem ∧ PoolSite passSite c it c.sc.lines σ s.data ∧
         c.Gathered it k S ev tb stream σ s.data.dmem m st) s := by
   obtain ⟨σ, hlive, h⟩ := Call.PoolAt.site hp hSc hsh hs hA
   obtain ⟨ev, tb, stream, hNt, hI, hal, htl⟩ := Call.PoolAt.inv hp hit harg hSc hin ht hA
   refine (h.to_drain hk passSite_ok hp hs hs.vt hS (by omega) hA.pc).bind fun o ⟨_, E⟩ => ?_
-  have hDA := E.dispatchAt hk passSite_ok hp hs hs.vt hS h
+  have hDA := E.dispatchStop hok hk passSite_ok hp hs hs.vt hS h
   have hout : Host.addrOf (k + passSite.ret + passSite.out) = Host.addrOf (k + 678) :=
     congrArg (fun i => Host.addrOf i) (Nat.add_assoc k 660 18)
   -- the window at `drain`'s entry
@@ -104,7 +105,7 @@ theorem Call.PoolAt.lanes (P : NumPlaced ks kl k0 k1 k2 kt)
     (Nat.le_of_lt_succ (ProverAsm.Commit.X64.Keep.planFit_lt (by decide)))
   refine (dispatch_tasks (y := c.gjob ev tb stream) hd hDA hkg hkr hka hkf (P.loopCalls hkg (Nat.le_refl _))
     (hp.laneOk hA.p.1.1.plan.2.2.2.2.2.2.2.2.2 hmsg ev tb hal) rfl hp.passGp_ok hg (by omega) hroom hp.window_nw
-    (fun i hi => (hwin _ (ProverAsm.Runtime.inRange_ofLt hi)).mapped) (fun _ h => h) fun stk mem P => ?_).mono
+    (fun i hi => (hwin _ (ProverAsm.Runtime.inRange_ofLt hi)).mapped) hnull fun stk mem P => ?_).mono
     fun st h' => h'.imp_right fun ⟨h1, h2, h3, h4, h5⟩ =>
       ⟨ev, tb, stream, σ, _, Call.PoolAt.lateP hp hSc hsh hA hlive h, h, h1.trans hout, h2, h3, ⟨o, E⟩, h4, h5⟩
   exact E.gsite h hp hs hin ht htl hS (by omega) hNt hI (fun q ⟨_, ho, _⟩ => absurd ho List.not_mem_nil) rfl
@@ -288,14 +289,15 @@ theorem Call.PoolAt.tail (P : NumPlaced ks kl k0 k1 k2 kt)
     (hkg : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code kg)
     (hkr : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Register.code kr)
     (hka : NativeRustcX64.Placed ProverX64V3Clmul.Std.AllocGlobal2.code ka)
-    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hp : Pre c) (hit : c.ItOk it)
+    (hkf : NativeRustcX64.Placed ProverX64V3Clmul.Std.RawVecInnerFinishGrow.code kf) (hok : StopsOk Stp)
+    (hnull : ∀ st, ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) st → Stp st) (hp : Pre c) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it) (hc : c.CallerOff it)
     (hcp : c.CallerPool it) (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 2384 ≤ S)
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hmsg : c.a.msgPtr ≠ 0#64) {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.Tail k it c.a.start 3 st) s := by
-  refine (Call.PoolAt.lanes P hk hkg hkr hka hkf hp hit harg hSc hsh hs hin ht hS hroom hd hmsg hA).bind
+    Eventually (step1 Host.exe) (fun st => Stp st ∨ c.Tail k it c.a.start 3 st) s := by
+  refine (Call.PoolAt.lanes P hk hkg hkr hka hkf hok hnull hp hit harg hSc hsh hs hin ht hS hroom hd hmsg hA).bind
     fun st h => ?_
   rcases h with h | ⟨ev, tb, stream, σ, m, L, hS0, hG⟩
   · exact .done _ (.inl h)

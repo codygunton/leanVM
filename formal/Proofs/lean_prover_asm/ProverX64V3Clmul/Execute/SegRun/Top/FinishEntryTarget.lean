@@ -30,6 +30,7 @@ may write is among the call's writes; the merge carries it with the pool's place
 The pool's place at the end is `P'`: the stack of a claim, `WORKER_ID`, the threads' blocks and, where the call's writes stay off the pool's reads, `SCRATCH`'s offset are those of `P`.
 **Not said**: that the pool and its workers are at the addresses `P.p` and `P.wp` still: no cut of the merge says that `POOL`'s own word is kept. It is enough: the contracts of
 `drain` and of `__tls_get_addr`, which `finish` takes, are for the first four, and `AtSite c P'` has the pool's addresses there.
+**Not said: first arrival.** A run may come to the named address before, in another state, and may fail an allocation after that.
 `c` is the call from its entry, or, where the call itself set the pool up, from the end of that setup (`Ctx.rebase`). So the entry's `SegRunPre` is no premise: it is false of the
 second kind; `EntryFacts` holds of both. -/
 def RealFinishEntry [Host] (c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat)

@@ -6,9 +6,9 @@ import ProverAsm.Heavy
 /-!
 # Where a stop of the thread loop comes from: the refusal of this run's own call (C12.18)
 
-The text of `spawnBranchSource` takes a trace from the closure's entry to `.L…_130` or `.L…_135`, with the
-returns of `pthread_create` and of `pthread_attr_setstacksize` inside it: a trace that a checked trace cannot
-hold (`ProverX64V3Clmul.Runtime.StopSource.not_observedGotReturn`). The corrected statement is on one turn of the
+A checked trace from the closure's entry to `.L…_130` or `.L…_135` cannot have the returns of `pthread_create` and of
+`pthread_attr_setstacksize` inside it, as the library is outside the program
+(`ProverX64V3Clmul.Runtime.StopSource.not_observedGotReturn`). So the statement is on one turn of the
 loop, in the contracts' form: its ends are the named ends of `TurnEnd`, and an end at `.L…_130`
 (directive `675`, no thread was made) or at `.L…_135` (directive `700`, the rounded stack size was refused too) is
 one that a possible run reaches from the failing call it names, `RefusedFrom`: the call of `pthread_create` that
@@ -50,7 +50,7 @@ theorem spawn_labels (hp : NativeRustcX64.Placed ProverX64V3Clmul.Pool.ParallelP
       Kraken.label! ".LParallelPoolClosure02_135" = Host.addrOf (k + 700) :=
   ⟨hp.label (j := 675) (by decide +kernel), hp.label (j := 700) (by decide +kernel)⟩
 
-/-- **`spawnBranchSource`, corrected: one turn of the thread loop ends at a named end, and a stop at `.L…_130` or
+/-- **One turn of the thread loop ends at a named end, and a stop at `.L…_130` or
 `.L…_135` comes from the refusal of this run's own call** (`SpawnEndBy`). -/
 theorem spawnBranchSourceBy (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
     (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)

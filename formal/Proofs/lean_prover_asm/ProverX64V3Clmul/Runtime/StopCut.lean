@@ -10,7 +10,7 @@ public import ProverAsm.Heavy
 `rawVecNullFailureSource` (`StopSource.lean`) speaks of a trace through an external allocator's call and
 return, which a checked trace cannot hold (`not_observedGotReturn`). The contracts of the prover cut such a
 call at its contract: `MallocSpec` and `ReallocSpec` return null with the live blocks unchanged, or a block.
-The corrected statement is on a function's contract:
+So the statement here is on a function's contract:
 
 - `FgFailureSource`: when `finish_grow` returns the error `1`, the runtime allocated nothing (`σ'.live = σ.live`,
   the allocator's failure arm), and the layout's alignment (the error's first word, which `handle_error` takes in RDI)

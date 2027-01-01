@@ -56,10 +56,13 @@ end
   `__cxa_thread_atexit_impl` is linked;
 - `size`: the result's bytes are at most `isize::MAX`. The code multiplies the positions by `num_ntts` with no test of
   the product, so a product that wraps gives a small buffer;
+- `few`: the positions are so few that the list of their sub-blocks grows with no overflow of its layout, which would be
+  a panic;
 - `dim`: the domain has more than one row. `run_layers` asks it;
 - `fits`: the whole codeword is at most `2^61` words, so no product of a row's number and `num_ntts` wraps;
 - `subBlocks`: the words of a codeword kept before its deep layers (tag 1) are `2^e` rows, and no fewer than the
-  `2^(N - deep)` rows of a sub-block. A claim takes one sub-block of them, and it panics if the words end inside it. -/
+  `2^(N - deep)` rows of a sub-block. A claim takes one sub-block of them, and it panics if the words end inside it. The sub-block is
+  small, so that the growth of a worker's scratch for it does not overflow. -/
 structure RowsMore [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches)
     (N numNtts : Nat) (positions : List Nat) (m : MachineData) : Prop where
   dispatch : InlineDispatchPre S σ T pool wp sc rowsVtables m
@@ -80,10 +83,12 @@ structure RowsMore [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp :
   dtpoff : ScratchDtpoff sc.off
   cxa : CxaThreadAtexitLinked
   size : 8 * (positions.length * numNtts) < 2 ^ 63
+  few : positions.length < 2 ^ 51
   dim : 0 < N
   fits : numNtts * 2 ^ N ≤ 2 ^ 61
   subBlocks : UsizeAt m.dmem (reg m .rdx) 1 → ∀ deep, UsizeAt m.dmem (off (reg m .rdx) 32) deep →
-    ∃ e, N - deep ≤ e ∧ wordOf m.dmem (off (reg m .rdx) 64) 8 = numNtts * 2 ^ e
+    numNtts * 2 ^ (N - deep) ≤ 2 ^ 55 ∧
+      ∃ e, N - deep ≤ e ∧ wordOf m.dmem (off (reg m .rdx) 64) 8 = numNtts * 2 ^ e
 
 end
 

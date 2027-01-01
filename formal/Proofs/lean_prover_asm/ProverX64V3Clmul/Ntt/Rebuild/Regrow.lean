@@ -240,15 +240,13 @@ theorem grow_seg (C : Cx D x k ka kf kr kl N0 c m0 γ st.data.dmem)
   · have hbare := Bare.of_scratchF Z.scr
     have hR := C.rroom (line := line) (sv := sv)
     have hAc := C.racc (line := line) (sv := sv)
-    have stop : ∀ s : MachineState, X64.Reserve.AtHandleError s → D.stop s := fun s hs =>
-      C.at_.stop s (X64.Reserve.AtHandleError.atStop hs)
     rcases h' with ⟨-, hax⟩ | ⟨q, ht, hax, htmp, hal⟩
     · -- no block
       rcases Z.place with ⟨-, hpc, hM⟩ | ⟨-, hpc, hM, hcap⟩
-      · exact Eventually.monoR (ReservePcsSeg.fail_new C.at_.reserve C.at_.grow hpc Z.rsp hM hax hR hAc) fun s hs =>
-          .inl (stop s hs)
-      · exact Eventually.monoR (ReservePcsSeg.fail_old C.at_.reserve C.at_.grow hpc Z.rsp hM hcap hax hR hAc)
-          fun s hs => .inl (stop s hs)
+      · exact Eventually.monoR (ReservePcsSeg.null_new C.at_.reserve C.at_.grow hpc Z.rsp hM hax hR hAc) fun s hs =>
+          .inl (C.at_.stop s hs)
+      · exact Eventually.monoR (ReservePcsSeg.null_old C.at_.reserve C.at_.grow hpc Z.rsp hM hcap hax hR hAc)
+          fun s hs => .inl (C.at_.stop s hs)
     · rcases Z.place with ⟨hz, hpc, hM⟩ | ⟨hz, hpc, hM, hcap⟩
       · -- a block, no old lines
         have ht1 : γ.tok c.worker = [(q, 64 * nc.toNat)] := by rw [ht, lineTok_zero hz]

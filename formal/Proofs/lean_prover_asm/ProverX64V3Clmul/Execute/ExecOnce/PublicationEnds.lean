@@ -130,6 +130,24 @@ theorem prove_late_return {So : Nat} {f : MachineState} (hl : ListPlaced) (hp : 
     (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 hρ Z hM hup hnew hfr A (publish_start A.pre A.shared a7 hρ L.path) hld a9 hf).mono
       fun _ ⟨_, ret, hst, _, _, _, k3⟩ ↦ ⟨hst, fun hc ↦ ⟨ret.1, ret.2.1, ret.2.2.1, ret.2.2.2.1, ret.2.2.2.2.2, hc, _, _, _, k3, k3.kept.laterCalls I hxo k3.rt.2.1 k3.rt.2.2⟩⟩
 
+/-- **From any return `f` of `cpu::prove`, with a proof or with an error, Prove returns, and then a later call is legal.** `C`: callees for which the return has the model's result; for a proof, those whose
+result is a proof. At Prove's return: what the model says of the output (`LateReturn`), the state that a later call needs with the caller's blocks (`LateKept`), and a later call's conditions (`LaterCalls`). -/
+theorem prove_return_kept {So : Nat} {f : MachineState} {C : Callees (EntryTypes RunTrace Block)} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (L : BuildRunLink)
+    (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
+    (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (K : CallKnown b tb off x R M t σ program bl ⟨m, Kraken.label! cpuProveLabel⟩)
+    (hf : f.pc = retOf m ∧ rspOf f.data = rspOf m + 8#64 ∧ CpuSharedRet (publishVocab tb off σ m m.dmem) C b.rt b.S (callMine b.S m) x program x.rho σ (callMem tb M t m.dmem) m f.data) :
+    Eventually (step1 Host.exe) (fun st ↦ LateReturn C b tb M t x st ∧ ∃ σe M' t', LateKept b tb off M t σe M' t' st.data ∧ LaterCalls b tb off σe M' t' st.data) f := by
+  have b1 := B.build
+  have hlib' := contracts_up B.contracts.1 (show b.rt.budget ≤ b.S by omega)
+  have hlib0 := contracts_up B.contracts.1 (Nat.le_refl _)
+  obtain ⟨kd, hkd⟩ := isa_placed hl 31 rfl
+  obtain ⟨kh, hkh⟩ := isa_placed hl 19 rfl
+  obtain ⟨A, a7, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩ := K
+  exact (return_from_ret I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
+    (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1
+    Z hM hup hnew hfr A ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hld a9 hf).mono
+      fun _ ⟨ret, _, _, _, _, k3⟩ ↦ ⟨ret, _, _, _, k3, k3.kept.laterCalls I hxo k3.rt.2.1 k3.rt.2.2⟩
+
 /-- **The same for the fault `e` of a run that fails.** -/
 theorem prove_fault_return {So : Nat} {f : MachineState} {e : ExecError} (hl : ListPlaced) (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (L : BuildRunLink)
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb (tb + addrOf workerIdDtpoffLabel) off)
@@ -145,7 +163,7 @@ theorem prove_fault_return {So : Nat} {f : MachineState} {e : ExecError} (hl : L
   obtain ⟨A, a7, hld, a9, σ', m1', m0', L', d', Z, hM, hup, hnew, hfr⟩ := K
   exact (return_from_ret I hxo L.path hp hlib'.2.2.2.2.2.2.2.2.1 hlib0.2.2.2.2.2.2.2.2.1
     (fun rt hf ↦ ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hf (by omega)) hlib'.1 (C := faultCallees (Block := Block) e)
-    (fun _ h ↦ by rw [fault_bytes e _ _ _ _ hρ] at h; cases h) Z hM hup hnew hfr A ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hld a9 hf).mono
+    Z hM hup hnew hfr A ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ hld a9 hf).mono
       fun _ ⟨ret, ⟨hrate, hbuf, _, _, hw⟩, _, _, _, k3⟩ ↦ ⟨fault_status hρ hrate hbuf hw, fun hc ↦ ⟨ret.1, ret.2.1, ret.2.2.1, ret.2.2.2.1, ret.2.2.2.2.2, hc, _, _, _, k3, k3.kept.laterCalls I hxo k3.rt.2.1 k3.rt.2.2⟩⟩
 
 /-- **One given execution of Prove, for any valid input and any rate**: a case of `PublicationEnds`, or a place in `Refused`.
@@ -291,6 +309,7 @@ end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.prove_return_kept
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.publication_ends
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.publication_ends_run
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.publication_ends_known

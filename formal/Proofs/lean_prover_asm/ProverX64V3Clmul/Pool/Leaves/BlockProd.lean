@@ -120,9 +120,9 @@ theorem Ok.gotMemcpyF (hx : Ok x) {σ : RtState} {m1 : MachineData} (hrt : RtPre
 theorem Ok.prodRodata (hx : Ok x) {m1 : MachineData} (hrs : rspOf m1 = x.fb) (hr1 : x.y.ReadsAt m1.dmem)
     {o1 n1 o2 n2 : Nat} (h1 : o1 + n1 < fsz + 8) (h2 : o2 + n2 < fsz + 8) :
     RodataPre x.S' productsIntoRodata [(off x.fb o1, n1), (off x.fb o2, n2)] m1 := by
-  have hrod := hx.inv.2.2.2.2.2.2.1
-  refine ⟨fun t ht ↦ ⟨⟨R.rodata hr1 t ht, (hrod t ht).2.1⟩, fun i hi ↦ ?_, (hrod t ht).1, ?_⟩, ?_⟩
-  · have := R.rodata hr1 t ht i hi
+  have hrod := fun t ht ↦ hx.inv.2.2.2.2.2.2.1 t (List.mem_append_left _ ht)
+  refine ⟨fun t ht ↦ ⟨⟨R.rodata hr1 t (List.mem_append_left _ ht), (hrod t ht).2.1⟩, fun i hi ↦ ?_, (hrod t ht).1, ?_⟩, ?_⟩
+  · have := R.rodata hr1 t (List.mem_append_left _ ht) i hi
     show (m1.dmem.get? (addrOf t.1 + _)).isSome = true
     rw [this]; rfl
   · have hpos : 0 < t.2.length := by

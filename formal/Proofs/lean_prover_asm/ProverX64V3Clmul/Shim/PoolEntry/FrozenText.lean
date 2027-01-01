@@ -17,7 +17,7 @@ texts of the 11,112 constants that `P05` reaches, and not of elaborated terms.
 
 **Three changes of notation.** `BuildArgs.At a loc m d` stands for `a.At loc m d`, as the dot names the definition of today. `FillClaimIn` stands for `ProverAsm.Layout.TableFill.FillClaimIn`, for the same
 reason. `P05ColdProgress` writes out the types of `cold_setup` and `seg_cold`, which the
-frozen text takes with `type_of%`: `coldProgressWith_today` checks that these are the types of today, up to `ColdSite`.
+frozen text takes with `type_of%`; `coldProgress` proves it from these two. `P05ClaimLib` has the frozen premise `DfKept`, where the one of the package has `LibDf`.
 -/
 
 namespace Frozen.P05
@@ -408,8 +408,9 @@ open ProverX64V3Clmul.Pool.SegRun (segJob SegOut) in
 open ProverX64V3Clmul.Execute.WalkMem (walkFrame) in
 open ProverX64V3Clmul.DispKit (ColdStop) in
 open ProverX64V3Clmul.Hints (GPowHdr TableMem DlogTableAt) in
-/-- **The types of `cold_setup` and `seg_cold`, over the site `Site`**: the two conjuncts of the frozen `P05ColdProgress`, with `Site` for `ColdSite`. Their statements have the same words at `eb503720c4` and
-today. -/
+/-- **The types of `cold_setup` and `seg_cold`, over the site `Site`**: the two conjuncts of the frozen `P05ColdProgress`, with `Site` for `ColdSite`. The words are those of `eb503720c4`; `cold_setup` and `seg_cold` have `PoolInitEnds`
+in the place of `DfKept` and `PoolInitSpec`.
+It is a record: its premise `DfKept` is false of a process with glibc, so the text says nothing of one, and nothing may be built on it. -/
 def ColdProgressWith [Host] (Site : Image → ProverX64V3Clmul.Execute.SegRun.Top.Ctx → RtState → BitVec 64 → Nat → BitVec 64 × Nat → DataMem → Prop) (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) : Prop :=
   ∀ c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx, c.rt = rt →
     (∀ (I : Image) (σ : RtState) {Sd : Nat} {line : BitVec 64 × Nat} {d : DataMem} {k : Nat}, NativeRustcX64.Placed code k → DfKept → PoolInitSpec c.rt Si tb off →
@@ -451,11 +452,19 @@ def ColdProgressWith [Host] (Site : Image → ProverX64V3Clmul.Execute.SegRun.To
             ∀ {lv' tb'}, (∀ b ∈ lv', ¬ SiteNeeds (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) b) →
               (∀ q, TableMem tb' q → Quiet (site (c.rebase σ1 pn) P σ' l' st'.data.dmem) q) → AtSite (c.rebase σ1 pn) P σ' l' tb' lv' st'.data.dmem)) st
 
-/-- The first dispatch of the segments in a process with no pool, frozen: the types of `cold_setup` and `seg_cold` over the frozen `ColdSite`. -/
+/-- The first dispatch of the segments in a process with no pool, frozen: the types of `cold_setup` and `seg_cold` over the frozen `ColdSite`.
+It is a record: its premise `DfKept` is false of a process with glibc, so the text says nothing of one, and nothing may be built on it. -/
 def P05ColdProgress [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off : Nat) : Prop :=
   ColdProgressWith ColdSite rt S tb off
 
-/-- The dispatches of the callers, frozen words. -/
+/-- The contracts of the runtime that a claim uses alone on the dispatcher's thread, frozen words.
+It is a record: its premise `DfKept` is false of a process with glibc, so the text says nothing of one, and nothing may be built on it. -/
+def P05ClaimLib [Host] (rt : Runtime) (tb cell : BitVec 64) (off : Nat) : Prop :=
+  DfKept → Contracts rt rt.budget tb cell off →
+  LoneLib rt tb ∧ ∀ (d₀ : DataMem), LoneLib (ProverX64V3Clmul.Runtime.holeRt rt d₀) tb
+
+/-- The dispatches of the callers, frozen words. `P05SegmentFinishProgress` is the one of the package: its clause on `finish` has no longer the premise `DfKept`, which its proof does not use, so it asks for more than the
+frozen one. -/
 def P05Dispatch [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   BodiesPlaced RuntimeBodies →
   P05ColdProgress rt S tb off ∧ P05SegmentFinishProgress rt tb cell off
@@ -494,7 +503,8 @@ def P05JoinedReturn [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (of
   (∀ Sbuild, S + 8 ≤ Sbuild → P05BuildProgress rt S Sw Sbuild tb cell off)
 
 set_option linter.dupNamespace false in
-/-- **P.05, frozen words.** -/
+/-- **P.05, frozen words.**
+It is a record: its premise `DfKept` is false of a process with glibc, so the text says nothing of one, and nothing may be built on it. -/
 def P05 [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   S ≤ Sw → cell = tb + addrOf workerIdDtpoffLabel → ScratchDtpoff off →
   RuntimeContracts rt S Sw tb cell off →

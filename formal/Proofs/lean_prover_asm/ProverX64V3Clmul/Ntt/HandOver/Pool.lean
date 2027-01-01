@@ -126,7 +126,7 @@ structure HoAt [Host] {Loc : Type} (D : Disp) (x : HoArgs) (k : Nat) (P : SinkPa
     Prop where
   entryOk : LocalJob.EntryOk D
   bar : BarFix D
-  stop : ∀ st, AtStop st → D.stop st
+  chunk : x.chunk ≠ 0
   code : NativeRustcX64.Placed code k
   entry : D.job.entry = Host.addrOf (k + 0)
   data : D.job.data = x.env
@@ -318,7 +318,8 @@ theorem HoAt.own (o : HoAt D x k P Bad) (hp : HoPre D x c m0) :
 theorem HoSinkRep.of_code {n : Nat} {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {l0 : Claim → Loc}
     {Pre : DataMem → Prop} {Same : DataMem → DataMem → Prop}
     {Base : BitVec 64 × Nat → Prop} {H0 : List (BitVec 64 × Nat)}
-    (h : SinkCodeStepsOnce Bad Base H0 Host.exe D.rt P.S P.sink P.j P.J P.H D.T n P.first P.k P.blk P.L P.W steps
+    {StpS : MachineState → Prop}
+    (h : SinkCodeStepsOnceTo StpS Bad Base H0 Host.exe D.rt P.S P.sink P.j P.J P.H D.T n P.first P.k P.blk P.L P.W steps
       P.bsteps l0 P.Op Pre Same P.Rep P.Bl P.Rd P.Wr P.Priv P.segs P.At) (hr : HeapReads P.J P.H) : HoSinkRep D P :=
   ⟨h.ghost, hr, fun M γ s hR b hb ↦ (h.heap M D.mem γ s hR b hb).imp_right (·.2)⟩
 
@@ -363,8 +364,8 @@ theorem ho_call (o : HoAt D x k P Bad) (r : HoSinkRep D P) (hcl : ClaimOf D.T D.
     fun _ _ h ↦ .inl (step1Acc_iff.mp h)
   refine (to_sink (x := hoCtx D x c m0) (t := i) hlift hoCode o.code (o.own hp) o.num hF hfm hw hwf ht hrg.lo hsp hrg.re
     hpc).monoR fun d' h' ↦ ?_
-  rcases h' with h' | ⟨hc0, h'⟩
-  · exact .inl (o.stop _ h')
+  rcases h' with ⟨hc0, -⟩ | ⟨hc0, h'⟩
+  · exact absurd hc0 o.chunk
   obtain ⟨hpc', hback, ha⟩ := h'.regs o.num (by decide : 8 ≤ 40) hF hw hwf ht hrg.lo
   obtain ⟨m1, pc'⟩ := d'
   change pc' = x.s.entry at hpc'
@@ -596,7 +597,6 @@ theorem hoTrampOk {steps : Claim → List (DataMem × Loc → DataMem × Loc)} {
     { np_pos := fun _ _ ↦ Nat.one_pos
       ne_pos := fun _ ↦ Nat.one_pos
       len_pos := hlen
-      stop := o.stop
       words := hwords
       reads := r.reads
       loc := fun M γ s q hR hq ↦ (glob hR).loc q hq

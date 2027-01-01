@@ -87,6 +87,9 @@ def buildLeavesEntryLabel : Label :=
 /-- `F192::ONE`'s 24 bytes, which the job's closure copies into the stages' identity products. -/
 def oneLabel : Label := ".Lanon.94652743c5a109e45c8ff487e7f2c5e1.51"
 
+/-- The constants that the job's callees read: those of `products_into` and of `fill`. -/
+def leavesRodata : List (Label × List UInt8) := productsIntoRodata ++ leafFillRodata
+
 /-! ## `grow_one` -/
 
 /-- **`RawVec<LeafBlock>::grow_one`'s contract.** -/
@@ -285,7 +288,7 @@ def levelLen (l s : Nat) : Nat := y.lens s / 4 ^ l
 def Out (p : BitVec 64) : Prop := ∃ l < 3, ∃ s < 3, InRange (y.bases l s) (24 * y.levelLen l s) p
 
 /-- What the job reads, at `d`: the environment, the tasks, the groups' blocks, the columns, the level
-pointers, `F192::ONE` and `products_into`'s constants. -/
+pointers, `F192::ONE` and the constants of `products_into` and `fill`. -/
 def ReadsAt [Kraken.Labels] (d : DataMem) : Prop :=
   UsizeAt d y.data y.c.toNat ∧ UsizeAt d y.c y.tv.toNat ∧ UsizeAt d (off y.c 8) y.gv.toNat ∧
     UsizeAt d (off y.c 16) y.cv.toNat ∧ UsizeAt d (off y.c 24) y.pv.toNat ∧
@@ -300,14 +303,14 @@ def ReadsAt [Kraken.Labels] (d : DataMem) : Prop :=
       ∀ j (h' : j < y.groups[g].length), LeafBlockAt d (off (y.bps g) (88 * j)) (y.tps g j) y.groups[g][j]) ∧
     UsizeAt d (off y.cv 8) y.cp.toNat ∧ UsizeAt d (off y.cv 16) y.cols.length ∧ ColsAt d y.cp y.cs y.cols ∧
     (∀ l < 3, ∀ s < 3, UsizeAt d (off y.pv (24 * l + 8 * s)) (y.bases l s).toNat) ∧
-    BytesAt d (addrOf oneLabel) (1 : E).toBytes ∧ ∀ t ∈ productsIntoRodata, BytesAt d (addrOf t.1) t.2
+    BytesAt d (addrOf oneLabel) (1 : E).toBytes ∧ ∀ t ∈ leavesRodata, BytesAt d (addrOf t.1) t.2
 
 end LeavesJob
 
 /-- **The job's invariant**: what it reads holds in every memory that agrees with `d` on `inputs`; the input regions
 mapped and not wrapping around (none of their bytes the runtime's: they are the job's bytes, `LeavesJ`, which a
-claim's precondition puts off the runtime, `JobSpec`'s `OffRt`); `F192::ONE`'s bytes and `products_into`'s
-constants among `inputs`, not wrapping around, the constants aligned (`products_into`'s `RodataPre`); the output's
+claim's precondition puts off the runtime, `JobSpec`'s `OffRt`); `F192::ONE`'s bytes and the constants of `products_into`
+and `fill` among `inputs`, not wrapping around, the constants aligned (`products_into`'s `RodataPre`, `FillPre`); the output's
 buffers mapped, not wrapping around, 8-aligned
 (`malloc`'s), apart from each other and from `inputs`; every chunk a task copies inside its side
 (`Model.Bus.Leaves.TasksFit`, `Model.Bus.Leaves.buildLeaves_tasksFit`); every block's `rows` such that
@@ -317,7 +320,7 @@ def LeavesInv [Kraken.Labels] (y : LeavesJob) (d : DataMem) : Prop :=
     (∀ r ∈ y.ins, Mapped d r.1 r.2 ∧ NoWrap r.1 r.2) ∧
     (∀ p, y.Out p → ¬ y.inputs p) ∧ (∀ i < 24, y.inputs (addrOf oneLabel + BitVec.ofNat 64 i)) ∧
     NoWrap (addrOf oneLabel) 24 ∧
-    (∀ t ∈ productsIntoRodata, NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
+    (∀ t ∈ leavesRodata, NoWrap (addrOf t.1) t.2.length ∧ (addrOf t.1).toNat % Statement.tableAlign t.1 = 0 ∧
       ∀ i < t.2.length, y.inputs (addrOf t.1 + BitVec.ofNat 64 i)) ∧
     TasksFit y.tasks y.groups y.lens ∧ (∀ grp ∈ y.groups, ∀ blk ∈ grp, blk.rows + 15 < 2 ^ 64) ∧
     ∀ l < 3, ∀ s < 3, Mapped d (y.bases l s) (24 * y.levelLen l s) ∧ NoWrap (y.bases l s) (24 * y.levelLen l s) ∧

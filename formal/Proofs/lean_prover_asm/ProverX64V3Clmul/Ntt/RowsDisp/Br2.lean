@@ -165,7 +165,7 @@ theorem br2_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre br2Site c) (h
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2024))
     (hm : st.data.dmem = c.m0.dmem) (hsp : rspOf st.data = c.fbase + 8#64) (hdf : st.data.df = false)
     (hn : (reg st.data .r12).toNat = c.n) (hw : Br2Pre c st.data) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ Br2At c x k 2161 0 st.data s) st := by
+    Eventually (step1 Host.exe) (fun s => ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) s ∨ Br2At c x k 2161 0 st.data s) st := by
   have L0 : c.Rec x.Out c.σ c.sc.lines st.data.dmem := by
     rw [hm]
     exact Call.Rec.base hp
@@ -186,7 +186,7 @@ theorem br2_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre br2Site c) (h
         have := ho.2.2 w hw
         omega, fun _ hw => absurd hw List.not_mem_nil⟩
   have clear : ∀ s, Br2At c x k 2159 1 st.data s →
-      Eventually (step1 Host.exe) (fun s => AtStop s ∨ Br2At c x k 2161 0 st.data s) s := fun s h =>
+      Eventually (step1 Host.exe) (fun s => ClaimNull (ProverX64V3Clmul.Runtime.ReservePcsSeg.growCalls kf) s ∨ Br2At c x k 2161 0 st.data s) s := fun s h =>
     (clear_run hk (rs := [.rbx, .rbp, .r13, .r15]) wBr2Clear (by decide +kernel) hp hi hO all_stable h.pc h.rsp h.r14
       h.ended).mono fun _ ⟨b1, b2, b3, b4, b5, b6⟩ =>
         .inr ⟨b1, b2, b3.trans h.df, b4, fun r hr => (b5 r hr).trans (h.regs r hr), b6⟩
