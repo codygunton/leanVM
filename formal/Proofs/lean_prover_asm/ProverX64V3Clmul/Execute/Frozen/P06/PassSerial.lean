@@ -5,6 +5,7 @@ public import ProverX64V3Clmul.Execute.SegRun.Top.SegCuts
 public import ProverX64V3Clmul.Execute.SegRun.Top.SegPasses
 public import ProverAsm.Contract.Prove.SegSerial
 public import ProverX64V3Clmul.Execute.ExecOnce.SerialWalk
+public import ProverX64V3Clmul.Execute.WalkMem.WalkRecord
 import ProverAsm.Heavy
 
 /-!
@@ -12,6 +13,8 @@ import ProverAsm.Heavy
 
 **`passHead_halts`**: where the serial walk from the start of a run halts, it halts from the model's state at each pass of `segments::run`, also after merged dispatches. **`walk_ok_pass`**: so the model's walk gives no error from a state that a pass
 reaches, to any stop. It follows the induction of `Stale.loops_halts`.
+
+**`steps_at_walk`**: at each call of `walk::<Mem>` from such a state, the steps before the call are of the program's instructions.
 -/
 
 namespace Frozen.P06
@@ -95,6 +98,29 @@ private theorem Halts.pass (C : Exec.Ctx) {threads n : Nat} {x0 : WalkState GPow
         obtain ⟨-, -, c', y', d'⟩ := Halts.reach hsz ⟨a, b, c, y, d⟩ h4
         exact ⟨h5.1.goodN, h5.1.tableN, h5.symm.runOk c', h5.symm.halts hsz prog c' d'⟩
 
+/-- **No pass counts an instruction past the plan's**: the state after a merged dispatch has the run of one that the serial walk reaches. -/
+private theorem counts_pass (C : Exec.Ctx) {threads n : Nat} {x0 : WalkState GPow} (hpos : 0 < plan.prog.size) (h : Halts plan x0) (h0 : ∀ i, plan.prog.size ≤ i → x0.2.1.bytecodeCount i = 0)
+    (hn : PassHead plan threads x0 n s) : ∀ i, plan.prog.size ≤ i → s.2.1.bytecodeCount i = 0 := by
+  induction hn with
+  | first => exact h0
+  | next hb0 hw hb ih =>
+    obtain ⟨q, hq, ho⟩ := hb
+    have hq' := prep_serial hq
+    rw [execDriver_toInterp] at hq'
+    rcases q with o | ⟨p, n, v⟩
+    · cases ho
+      exact ProverAsm.Model.Execute.counts_reached hpos (Reaches.trans hw.reaches hq') ih
+    · obtain ⟨d, hd, ho⟩ := ho
+      cases d with
+      | none => cases ho
+      | some w =>
+        cases ho
+        have hr := Reaches.trans hw.reaches hq'
+        obtain ⟨a, b, c, -⟩ := (Halts.pass hsz prog C h hb0).reach hsz hr
+        obtain ⟨t, h4, h5⟩ := dispatch_alike hsz prog C a b c (ready_of_prep hq) hd
+        have h6 := ProverAsm.Model.Execute.counts_reached hpos h4 (ProverAsm.Model.Execute.counts_reached hpos hr ih)
+        rwa [h5.2] at h6
+
 end
 
 public section
@@ -142,9 +168,27 @@ theorem walk_ok_pass (hv : ProverAsm.Statement.ValidInput x) (hsp : ProverX64V3C
     exact nomatch (Reaches.never hr hy).det h1.never_of_error
   · exact ⟨b, m, r, ks, rfl⟩
 
+open NativeRustcX64 in
+/-- **The steps before a call of `walk::<Mem>` are of the program's instructions**: at each call in `execute_once` and `segments::run`, from a state `z` that the serial interpreter reaches
+from the head `s` of a pass. It is the premise of `RowEmission` on the steps. -/
+theorem steps_at_walk [Host] (hv : ProverAsm.Statement.ValidInput x) (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (h : SerialRun x program m1 y es)
+    (hn : PassHead (onePlan program) threads (firstState x program) n s) (hr : Reaches (execInterp (onePlan program)) s z)
+    {K : ProverX64V3Clmul.Execute.WalkMem.MemWalkKit} {rt : ProverAsm.Runtime.Runtime} {S : Nat} {σ : ProverAsm.Runtime.RtState} {es' : List ProverAsm.Model.Trace.Emit}
+    {stop : ProverAsm.Model.Execute.Stop} {bl : List ProverAsm.Statement.TranscriptTier.Region} {tb : Option ProverX64V3Clmul.Hints.GPowHdr} {m : MachineData}
+    (hm : ProverX64V3Clmul.Execute.WalkMem.WalkMemPre K rt S σ (onePlan program) x.prog z es' stop bl tb m) : ∀ e ∈ es', e.pc.toNat < (onePlan program).prog.size := by
+  have hpos : 0 < (onePlan program).prog.size := by
+    obtain ⟨h1, h2, -⟩ := ProverAsm.Contract.Prove.prog_size hv hsp
+    rw [h1, h2]
+    exact Nat.pow_pos (by decide)
+  obtain ⟨hsz, hG, hI, hR, ⟨C⟩⟩ := start_facts hv hsp h
+  rw [firstState, seedState_start h.start] at hn
+  exact ProverAsm.Model.Execute.steps_counted hm.cnts.2
+    (ProverAsm.Model.Execute.counts_reached hpos hr (counts_pass hsz x.prog C hpos ⟨hG, hI, hR, y, h.walk⟩ (fun _ _ ↦ rfl) hn))
+
 end
 
 end Frozen.P06
 
 #guard_axioms Frozen.P06.passHead_halts
 #guard_axioms Frozen.P06.walk_ok_pass
+#guard_axioms Frozen.P06.steps_at_walk
