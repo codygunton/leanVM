@@ -143,7 +143,7 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
       (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h) hok hw hp2 hm2M with
     hrun | ⟨m3, s3, hm3, hm3M, ⟨hend, hso⟩, hp3, hq3, -⟩
   · exact .inl hrun
-  rcases hend with ⟨-, hbad⟩ | ⟨hT, -, hrbx, -, -, -, hr15', hdf3⟩
+  rcases hend with ⟨-, hbad⟩ | ⟨hT, -, hrbx, -, -, -, hr15', hrdi3, hdf3⟩
   · exact absurd hbad (by rw [hsf2, hzf2]; simp)
   refine .inr (.inr ⟨2, s3, m3, by decide, by omega, hm3M, hp3, ?_⟩)
   have hoff : ∀ q, KO L i box tp dp p wp np nl num q → s3.data.dmem.get? q = s.data.dmem.get? q :=
@@ -164,7 +164,7 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
     rw [show m2' + 1 + (m3 - (m2' + 1)) = m3 by omega] at h
     exact h hp3.1.1.2.1 hq3
   exact StartAt.at14 hpl (common_tr hoff common htls hmap3 hcnt3) hT.pc hT.rsp hT.rbp
-    (hrbx.trans ((hreg2 .rdi (by decide)).trans rdi)) (hr15'.trans ((hregs2 .r15).trans h15))
+    (hrbx.trans ((hreg2 .rdi (by decide)).trans rdi)) (hr15'.trans ((hregs2 .r15).trans h15)) hrdi3
     (hdf3.trans (hdf2.trans (hdf1.trans df))) (box_tr hoff boxW) (fresh_tr hoff htls tls) (record_tr hoff record)
     hcount
 

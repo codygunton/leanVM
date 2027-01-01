@@ -205,6 +205,61 @@ def countApartB [Kraken.Labels] (s : Stop) : Bool :=
     (tb + addrOf startIdLabel, 8), (tb + addrOf spawnHooksDtpoffLabel, 9), (tb + addrOf workerIdDtpoffLabel, 8),
     (tb + addrOf inTaskDtpoffLabel, 1)].all apart
 
+/-- The start's thread-local words at the block `tb` (`startTlsWords`). -/
+def tlsWordsR [Kraken.Labels] (s : Stop) : List (BitVec 64 × Nat) :=
+  let tb := startTb s
+  [(tb + addrOf currentDtpoffLabel, 8), (tb + addrOf startIdLabel, 8), (tb + addrOf spawnHooksDtpoffLabel, 9),
+    (tb + addrOf workerIdDtpoffLabel, 8), (tb + addrOf inTaskDtpoffLabel, 1)]
+
+/-- Two regions apart, neither wrapping. -/
+def apartR (a b : BitVec 64 × Nat) : Bool := a.1.toNat + a.2 ≤ b.1.toNat || b.1.toNat + b.2 ≤ a.1.toNat
+
+/-- Every two regions of a list at different places apart. -/
+def pairsApartR : List (BitVec 64 × Nat) → Bool
+  | [] => true
+  | a :: l => l.all (apartR a) && pairsApartR l
+
+/-- **`StartWordsApart.cells`**: the cells `SPAWN_HOOKS` (16), `WORKER_ID`, `IN_TASK` at the block, pairwise apart. -/
+def wordsCellsB [Kraken.Labels] (s : Stop) : Bool :=
+  let tb := startTb s
+  pairsApartR [(tb + addrOf spawnHooksDtpoffLabel, 16), (tb + addrOf workerIdDtpoffLabel, 8),
+    (tb + addrOf inTaskDtpoffLabel, 1)]
+
+/-- **`StartWordsApart.std`**: `CURRENT` and `ID` apart from each other thread-local word. -/
+def wordsStdB [Kraken.Labels] (s : Stop) : Bool :=
+  match tlsWordsR s with
+  | c :: d :: rest => apartR c d && rest.all (apartR c) && rest.all (apartR d)
+  | _ => false
+
+/-- The blocks of `startBlocks` that the record fixes: the thread-local words, the record's words, `DTORS`, the
+handle's `ArcInner` (the `errno` word's block is `L`'s, free). -/
+def wordsBlocksR [Kraken.Labels] (s : Stop) : List (List (BitVec 64 × Nat)) :=
+  let wp := wpOf s; let num := numOf s
+  [tlsWordsR s, [(wp + BitVec.ofNat 64 (workerBytes * num + workerThread), 8), (onceAddr wp num, 4)],
+    [(addrOf dtorsKeyLabel, 8)], [(tpOf s, 40)]]
+
+/-- Blocks pairwise apart, region by region. -/
+def blocksApartR : List (List (BitVec 64 × Nat)) → Bool
+  | [] => true
+  | x :: l => l.all (fun y ↦ x.all fun r ↦ y.all (apartR r)) && blocksApartR l
+
+/-- **`StartWordsApart.blocks`** on the blocks the record fixes. -/
+def wordsBlocksB [Kraken.Labels] (s : Stop) : Bool := blocksApartR (wordsBlocksR s)
+
+/-- `StartImage`'s regions: the GOT slots of `threadSyms` and `syscall`, the worker closure's vtable, the handle
+closure's slot and the `tls_index`es. -/
+def startImageR [Kraken.Labels] : List (BitVec 64 × Nat) :=
+  threadSyms.map (fun l ↦ (gotAddr l, 8)) ++
+    [(gotAddr "syscall", 8), (addrOf startVtableLabel, 32), (addrOf handleVtableLabel + 32#64, 8)] ++
+    threadTlsIndexes.map (fun l ↦ (addrOf l, 16))
+
+/-- **`StartWordsApart.reads`**: each stored region the record fixes apart from the box, the closure's data, the
+workers' array, the name's copied bytes and the image's words (`DTORS` among them). -/
+def wordsReadsB [Kraken.Labels] (s : Stop) : Bool :=
+  let others := [(boxOf s, 24), (dpOf s, 56), (poolOf s + BitVec.ofNat 64 poolWorkers, 16),
+    (npOf s, min (nlOf s - 1) 15)] ++ startImageR
+  (wordsBlocksR s).all fun x ↦ x.all fun r ↦ others.all (apartR r)
+
 /-- The premises at the entry `e`, and the `ready` checks at `g`. -/
 def startChecks (e g : String) : List Premise :=
   [{ name := "StartMid", stops := [e],
@@ -219,6 +274,14 @@ def startChecks (e g : String) : List Premise :=
     atHost e "StartCountApart" (fun h s ↦ letI : Host := h; countApartB s)
       (fun _ s ↦ s!"tp {(tpOf s).toNat}")
       "L free: the regions the record fixes, the image's words and L's blocks not checked",
+    atHost e "StartWordsApart.cells" (fun h s ↦ letI : Host := h; wordsCellsB s)
+      (fun _ s ↦ s!"tb {(startTb s).toNat}") "the image's cells at the worker's block (from ImageLink.cellsApart)",
+    atHost e "StartWordsApart.std" (fun h s ↦ letI : Host := h; wordsStdB s)
+      (fun _ s ↦ s!"tb {(startTb s).toNat}") "CURRENT and ID against each thread-local word",
+    atHost e "StartWordsApart.blocks" (fun h s ↦ letI : Host := h; wordsBlocksB s)
+      (fun _ s ↦ s!"tp {(tpOf s).toNat}") "L free: the errno word's block not checked",
+    atHost e "StartWordsApart.reads" (fun h s ↦ letI : Host := h; wordsReadsB s)
+      (fun _ s ↦ s!"box {(boxOf s).toNat}") "L free: the errno word not checked",
     atStop e "lt" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (wordVal s (tpOf s) 8 + 2 < 2 ^ 63))
       (fun s ↦ s!"count {wordVal s (tpOf s) 8}") "x0 + 1 = the word at tp",
     atHost e "eq_hMod" (fun h _ ↦ letI : Host := h; (addrOf dtorsKeyLabel).toNat % 8 == 0)
