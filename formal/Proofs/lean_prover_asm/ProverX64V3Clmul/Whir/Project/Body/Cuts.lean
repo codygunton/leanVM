@@ -115,9 +115,8 @@ def w104 : List Write := [loc 416 (.var 68), loc 16 (.var 31), loc 184 (.var 64)
 
 def r104 : List (Reg64 × Sym) := [(.rbx, .var 67), (.r14, .var 62), (.r12, b0S), (.r15, .var 66)]
 def w208 : List Write := loc 208 (.var 69) :: w104
-def n65 : Sym := .bin .mul .W64 (.var 65) (.lit 24)
 
-def c104 : Cut2 := cut 104 [] [] [] (r104 ++ [(.rax, .var 70), (.r13, n65)]) w208 (ret := 181)
+def c104 : Cut2 := cut 104 [] [] [] (r104 ++ [(.rax, .var 70)]) w208 (ret := 181)
 
 /-- The dots' zeros, eight at a time and one at a time: the next place in RCX, what is left in RDX and RAX. -/
 def w264 : List Write := loc 264 (.var 65) :: w208
@@ -140,7 +139,7 @@ def rA : List (Reg64 × Sym) := [(.r14, .var 62), (.r12, b0S), (.r15, .var 66)]
 def c191 : Cut2 := cut 191 [] [] [] (rA ++ [(.rbp, .var 70), (.rax, .var 71), (.rbx, .lit 64), (.r13, .lit 1536)]) w191 (ret := 204)
 /-- All sums but the last are zero. -/
 def w204 : List Write := loc 152 (.var 71) :: loc 368 (.lit 64) :: w191
-def c204 : Cut2 := cut 204 [] [] [(110, 24)] (rA ++ [(.rbp, .var 70), (.rbx, .var 71), (.r13, .lit 1536)]) w204 [] [(.bin .add .W64 (.var 71) (.lit 1536), 33, 24)] (ret := 217)
+def c204 : Cut2 := cut 204 [] [] [(110, 24)] (rA ++ [(.rbp, .var 70), (.rbx, .var 71), (.r13, .lit 1536)]) w204 [] [(.var 71, 33, -1512)] (ret := 217)
 
 /-- After the pending dots' allocation. -/
 def w217 : List Write := loc 8 (.var 70) :: w204
@@ -152,10 +151,13 @@ def c236 : Cut2 := f8 236 32 rC w219 []
 def c251 : Cut2 := f1 251 32 rC w219 []
 def c256 : Cut2 := fE 256 32 289 rC w219
 
-/-- After the fold's allocation, and after the mass's. -/
+/-- After the fold's allocation, and after the mass's; `c295`, `c361`: the block is there, and its tag, or its element, is next. -/
 def c289 : Cut2 := cut 289 [] [] [] (rB ++ [(.rax, .var 73), (.rbx, .lit 1544)]) w219 (ret := 299)
+def c295 : Cut2 := cut 295 [] [] [(73, 8)] (rB ++ [(.rax, .var 73)]) (loc 320 (.var 73) :: w219) [] [(.var 73, 33, 0)] (ret := 299)
 def w299 : List Write := loc 320 (.var 73) :: w219
 def c299 : Cut2 := cut 299 [] [] [] (rB ++ [(.rax, .var 74), (.r13, .lit 24)]) w299 (ret := 3316)
+
+def c361 : Cut2 := cut 361 [] [] [(74, 24)] (rB ++ [(.rbx, .var 67), (.rcx, .var 74), (.rsi, .var 74)]) w299 [(.mm0, [.lit 0, .lit 0])] [(.var 74, 33, 0)] (ret := 3316)
 
 end
 

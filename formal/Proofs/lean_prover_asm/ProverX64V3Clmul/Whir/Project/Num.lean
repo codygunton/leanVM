@@ -16,6 +16,13 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
 open ProverX64V3Clmul.Whir.ChunkWalk (add64 sub64 mul64 or64 shl64 shr64 ev_eq ev_ult toNat_ofNat_of)
 open ProverX64V3Clmul.Whir.Kernels (nsub nshr nshl)
 
+public section
+
+/-- The ghosts of a cut's environment. -/
+theorem env_vars [Host] {A : Cut2} {k : Nat} {g : Nat → BitVec 64} {d : MachineData} : (A.envAt k g d).vars = g := rfl
+
+end
+
 section
 variable [Kraken.Labels]
 
