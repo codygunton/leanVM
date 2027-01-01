@@ -16,7 +16,7 @@ sum of the patterns' tables, each times its weight on the block, then of the rin
   blocks: so no scalar tail of `RingFold::add_chunk` runs.
 - `objs` and `blks`: all the memory that the closure reads, as words at an address and as bytes at an address.
 - `BasisTermsRun`: what is to prove. `basisTerms_ok`, `basisTerms_mapped`: what the family asks of the job's data.
-- `basisTerms_new`: for the model's terms the new elements are those of `Terms.lift`.
+- `datOf`: the data that `Terms::lift` gives the job. That the new elements are those of `Terms.lift`, and that this data has the shape: `Lift.lean`.
 -/
 
 namespace ProverX64V3Clmul.Whir.BasisTerms

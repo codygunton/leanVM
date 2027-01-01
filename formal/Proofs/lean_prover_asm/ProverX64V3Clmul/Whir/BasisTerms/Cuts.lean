@@ -6,6 +6,20 @@ public import ProverX64V3Clmul.Whir.Kernels.Num
 
 /-!
 # `Terms::lift`'s blocks: the trampoline's cuts
+
+A cut is a place in the code with what the registers, the vectors and the frame hold there; its words are in terms of ghosts.
+
+- The same for the whole job: `18` the reduction table, `19` the address of `memset`'s entry, `20` to `22` the closure's chain, `23` the buffer, `24` the width, `25` the length,
+  `26` to `32` what the closure holds, `33` the terms, `34` the weights' vector, `35` the rings' vector, `36` the patterns, `37` their number, `38` and `39` the weights, `40` the
+  rings, `41` their number, `42` the locals.
+- A block: `50` its number, `51` and `52` its offset, up and down, `53` its place, `43` its length.
+- The patterns on eight elements: `54` their place, `55` the eight, `56` the end, `57` the pattern, `58` and `44` its weight's place, `59` its entry, `62` its table's row, `63` the
+  patterns left, `100` to `147` the sums before the reduction, `200` to `223` after it.
+- A ring: `63` its entry, `64` the entries' end, `65` to `69` the entry's parts, `70` and `71` the low factor, `72` and `73` the high factor, `74` and `75` the byte tables, `76` its
+  start, `78` and `79` the part of the block in its window, `80` to `83` that part's places and length, `84` the elements done.
+- A segment, the part of one row of the high factor: `47` its place, `60`, `61` and then `48`, `49` its row and place in the row, `85` its length, `86` its end, `87` to `89` the high
+  factor's entry, `90` its blocks of `64`, `91` to `96` the block's number, places and length.
+- A block of `64` elements: `101` to `111` the products, `112` to `118` the split of the rows, `119` to `125` the look-ups, `126` to `131` the additions.
 -/
 
 namespace ProverX64V3Clmul.Whir.BasisTerms
@@ -30,6 +44,7 @@ def L : Lay where
 def pushW : List Write :=
   [⟨0, 48, 8, .var 16⟩, ⟨0, 40, 8, .var 7⟩, ⟨0, 32, 8, .var 15⟩, ⟨0, 24, 8, .var 14⟩, ⟨0, 16, 8, .var 13⟩, ⟨0, 8, 8, .var 12⟩, ⟨0, 0, 8, .var 1⟩]
 
+/-- **The entry.** -/
 def cE : Cut2 := L.entry [(.var 5, 1, 0)] []
 
 /-- The bytes that the code takes below its pushes, with the return address of a call; those of them that hold single words. -/
@@ -46,6 +61,7 @@ def at_ (r o : Nat) (v : Sym) : Write := ⟨r, o + 8, 8, v⟩
 /-- The words of every cut after the prologue, and those of a block. -/
 def loopW (r : Nat) : List Write := pushW ++ [at_ r 416 (.ptr 2 0), at_ r 424 (.var 3), at_ r 144 (.var 51), at_ r 128 (.var 52)]
 def blockW (r : Nat) : List Write := loopW r ++ [at_ r 56 (.var 50)]
+/-- The stack pointer, `8` bytes into the locals. -/
 def spR (r : Nat) : List (Reg64 × Sym) := [(.rsp, .ptr r 8)]
 
 /-- **A block's start.** -/
@@ -95,6 +111,7 @@ def cP : Cut2 :=
 def uS (e l h : Nat) : Sym := .var (100 + 6 * e + 2 * l + h)
 /-- A vector of the sums: the two halves of the limb `l` of the elements `e` and `e + 2`. -/
 def uV (e l : Nat) : List Sym := [uS e l 0, uS e l 1, uS (e + 2) l 0, uS (e + 2) l 1]
+/-- Limb `l` of the sum for element `e` of the eight, reduced. -/
 def oS (e l : Nat) : Sym := .var (200 + 3 * e + l)
 def oV (e l : Nat) : List Sym := (List.range 4).map fun j ↦ oS (e + j) l
 
@@ -175,6 +192,7 @@ def segW (r : Nat) : List Write :=
 /-- **A segment**: what is left of the ring's window, up to the end of a row of the low factor. -/
 def cS : Cut2 := L.cutL 614 [] loc (spR 13 ++ [(.r13, .var 84), (.r14, .var 83), (.r11, .var 71)]) [] (segW 13)
 
+/-- The registers of the segments' loop: the elements done, the elements of the window, the low factor's length. -/
 def segR : List (Reg64 × Sym) := [(.r13, .var 84), (.r14, .var 83), (.r11, .var 71)]
 
 /-- **Before the division** of the segment's place by the low factor's length, and after it. -/
@@ -188,6 +206,7 @@ def cSC : Cut2 :=
 
 /-- The words of a segment: its length, its end, and the last limb of its factor. -/
 def rowW (r : Nat) : List Write := segW r ++ [at_ r 64 (.var 85), at_ r 512 (.var 86), at_ r 176 (.var 89)]
+/-- What the calls of `memset` keep. -/
 def callR : List (Reg64 × Sym) := [(.r13, .var 84), (.r14, .var 88), (.r15, .var 87), (.rbx, .var 49)]
 
 /-- **Before the calls of `memset`** that clear the segment's arrays; then after each of the three. -/
@@ -207,6 +226,7 @@ def blksW (r : Nat) : List Write :=
   segW r ++ [at_ r 64 (.var 85), at_ r 512 (.var 86), at_ r 552 (.var 90), at_ r 560 (.var 91), at_ r 568 (.var 92)] ++
   at4 r 1056 (lowV (.var 87)) ++ at4 r 1376 (lowV (.var 88)) ++ at4 r 1344 (lowV (.var 89)) ++ at4 r 1312 (lowV (xo (.var 88) (.var 87))) ++ at4 r 1280 (lowV (xo (.var 89) (.var 87))) ++
   at4 r 1408 (lowV (xo (.var 89) (.var 88)))
+/-- The high factor's entry in the vectors, and the reduction table. -/
 def facV : List (RegMm × List Sym) :=
   [(.mm10, tabV4), (.mm12, lowV (.var 88)), (.mm13, lowV (.var 89)), (.mm14, lowV (xo (.var 88) (.var 87))), (.mm15, lowV (xo (.var 89) (.var 87)))]
 
@@ -215,6 +235,7 @@ def cBk : Cut2 := L.cutL 736 [] loc (spR 13 ++ [(.rdi, .var 93), (.rbx, .var 94)
 
 /-- The words of a block of `64`: its number, its elements, what is left of the segment. -/
 def blkW (r : Nat) : List Write := blksW r ++ [at_ r 88 (.var 93), at_ r 96 (.var 135), at_ r 16 (.var 96), at_ r 24 (.var 110), at_ r 168 (.var 97)]
+/-- The registers of a block of `64`. -/
 def blkR : List (Reg64 × Sym) :=
   [(.rax, .var 101), (.rbx, .var 94), (.rcx, .var 102), (.rdx, .var 103), (.rsi, .var 104), (.r8, .var 106), (.r12, .var 85), (.r14, .var 95), (.r15, .var 109)]
 
@@ -264,6 +285,7 @@ def c69 : Cut2 :=
 /-- **After the call of `memset`** on what the block does not fill of its values. -/
 def cC4 : Cut2 := L.cutL 1373 [] loc (spR 13 ++ [(.rbx, .var 97)]) [] (lookW' 13) [] [alignFact 11 32]
 
+/-- The registers of the additions. -/
 def outR : List (Reg64 × Sym) := [(.rdi, .var 93), (.r14, .var 95), (.rbx, .var 94), (.r8, .var 109), (.r9, .var 130), (.rcx, .var 131)]
 
 /-- **The values are complete.** -/
@@ -285,6 +307,7 @@ def cN : Cut2 := L.cutL 1463 [] loc (spR 13) [] (ringW 13)
 
 /-- **The epilogue.** -/
 def cX : Cut2 := L.cutL 1472 [] [(42, allN)] [(.rsp, .ptr 13 8)] [] pushW
+/-- **The same** once the locals are given back, the stack pointer a ghost. -/
 def cX' : Cut2 := L.cutL 1474 [] [] [(.rsp, .var 48)] [] pushW [(.var 48, 0, 0)]
 /-- The same place, the stack pointer named by the frame's region. -/
 def cL : Cut2 := L.cutL 1474 [] [] [(.rsp, .ptr 0 0)] [] pushW
