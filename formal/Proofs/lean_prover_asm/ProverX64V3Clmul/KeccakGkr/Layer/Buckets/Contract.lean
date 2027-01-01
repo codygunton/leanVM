@@ -96,8 +96,34 @@ def zeroSums : ℕ → F192Unreduced := fun _ ↦ ⟨0, 0, 0⟩
 
 /-! ## The read-only constants -/
 
-/-- The label `.LCPI231_<n>`, `n ≤ 25`. -/
-def lcpi (n : Nat) : Label := ".LCPI231_" ++ toString n
+/-- The label `.LCPI231_<n>`, `n ≤ 25`: written out, so that the kernel can compare it. -/
+def lcpi : Nat → Label
+  | 0 => ".LCPI231_0"
+  | 1 => ".LCPI231_1"
+  | 2 => ".LCPI231_2"
+  | 3 => ".LCPI231_3"
+  | 4 => ".LCPI231_4"
+  | 5 => ".LCPI231_5"
+  | 6 => ".LCPI231_6"
+  | 7 => ".LCPI231_7"
+  | 8 => ".LCPI231_8"
+  | 9 => ".LCPI231_9"
+  | 10 => ".LCPI231_10"
+  | 11 => ".LCPI231_11"
+  | 12 => ".LCPI231_12"
+  | 13 => ".LCPI231_13"
+  | 14 => ".LCPI231_14"
+  | 15 => ".LCPI231_15"
+  | 16 => ".LCPI231_16"
+  | 17 => ".LCPI231_17"
+  | 18 => ".LCPI231_18"
+  | 19 => ".LCPI231_19"
+  | 20 => ".LCPI231_20"
+  | 21 => ".LCPI231_21"
+  | 22 => ".LCPI231_22"
+  | 23 => ".LCPI231_23"
+  | 24 => ".LCPI231_24"
+  | _ => ".LCPI231_25"
 
 /-- The bytes of `.LCPI231_<n>`, as the pinned assembly writes them. -/
 def lcpiBytes : Nat → List UInt8
@@ -188,10 +214,10 @@ def UnredAt (d : DataMem) (a : BitVec 64) (u : F192Unreduced) : Prop :=
     ((([u.d0, u.d1, u.d2].getD (k / 2) 0) >>> (64 * (k % 2))).toNat % 2 ^ 64)
 
 /-- **A full slot holds the sums `v`**: its vectors' capacities and lengths (`1`, `1`, `1536`), and the `1536` sums in the third block. The other two blocks are no state:
-each task writes all of them before it reads them. -/
+each task writes all of them before it reads them. The payloads' block is `16`-aligned, as the code's aligned stores ask. -/
 def SlotHolds (E : PartEnv) (i : Nat) (v : ℕ → F192Unreduced) (d : DataMem) : Prop :=
   (∀ j < 9, j % 3 ≠ 1 → WordAt d (slotAddr E i + BitVec.ofNat 64 (8 * j)) 8 (if j < 6 then 1 else 1536)) ∧
-    ∀ n < 1536, UnredAt d ((slotPlace d E i).sums + BitVec.ofNat 64 (48 * n)) (v n)
+    (∀ n < 1536, UnredAt d ((slotPlace d E i).sums + BitVec.ofNat 64 (48 * n)) (v n)) ∧ (slotPlace d E i).pl.toNat % 16 = 0
 
 /-- **The workers' slots** (`WSlot`): three blocks each, and the sums. -/
 def partSlot (E : PartEnv) (M : PartModel) : WSlot (ℕ → F192Unreduced) where
@@ -351,9 +377,10 @@ theorem PartIn.ok (h : PartIn rt S S' E M d) :
     rw [slotPlace_eq hd]
   holds w v d1 d2 hv hd := by
     have hp := slotPlace_eq fun q hq ↦ hd q (.inl hq)
-    refine ⟨fun j hj hj' ↦ (hv.1 j hj hj').of_agree fun i hi ↦ hd _ (.inl (by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact line_at (by omega))), fun n hn k hk ↦ ?_⟩
+    refine ⟨fun j hj hj' ↦ (hv.1 j hj hj').of_agree fun i hi ↦ hd _ (.inl (by rw [BitVec.add_assoc, ← BitVec.ofNat_add]; exact line_at (by omega))), fun n hn k hk ↦ ?_,
+      by rw [hp]; exact hv.2.2⟩
     rw [hp]
-    refine (hv.2 n hn k hk).of_agree fun i hi ↦ hd _ (.inr ⟨((slotPlace d1 E w).sums, sumsBytes), by simp [partSlot, Place.blocks], ?_⟩)
+    refine (hv.2.1 n hn k hk).of_agree fun i hi ↦ hd _ (.inr ⟨((slotPlace d1 E w).sums, sumsBytes), by simp [partSlot, Place.blocks], ?_⟩)
     show InRange _ _ _
     unfold InRange
     rw [BitVec.add_assoc, BitVec.add_assoc, ← BitVec.ofNat_add, ← BitVec.ofNat_add, BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
