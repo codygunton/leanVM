@@ -342,6 +342,31 @@ theorem site0_apart {D : Nat → Prop} {n : Nat → Nat} {b : Nat} {Wo Ro : Nat 
     · exact hRW _ q (hRZ m q hro) h
     · exact hRO i q hi.1 (Ne.symm h0i) (hRZ m q hro) h
 
+/-- **`site0_rely`'s `hKo` and `hKw`, from the layout**: bytes `Z` (the opening's `OpenKeep`, the wait's slots) that
+no other thread writes at the site's footprints (`WrS`): apart from a worker's own footprint out of `drain` (`hWo`),
+from the entry buffer of another thread's drain (`hB`), from its stack (`Own`, `hOwn`: `drain`'s frame lies in it),
+from every claim's bytes (`hW`) and from the counter (`hc`). -/
+theorem others_apart (hl : DispLay th X job J R W cell S ctr) {In Kp : Nat → Nat → Prop} {n : Nat → Nat}
+    {B : Nat → BitVec 64 → Prop} {Wo : Nat → Nat → BitVec 64 → Prop} {Z : BitVec 64 → Prop}
+    (hWo : ∀ j m q, j ≠ 0 → Wo j m q → ¬ Z q) (hB : ∀ u q, th u ≠ 0 → B u q → ¬ Z q)
+    (hOwn : ∀ u q, th u ≠ 0 → Own (X u) S q → ¬ Z q) (hW : ∀ c q, W c q → ¬ Z q) (hc : ∀ q, InRange ctr 8 q → ¬ Z q)
+    {j m : Nat} (hj : j ≠ 0) {q : BitVec 64} (hZ : Z q) : ¬ WrS r In Kp th n X W S wk B Wo j m q := by
+  have hwa : ∀ u n' m', th u ≠ 0 → ¬ WrAt r (th u) n' (X u) (siteW (X u) W S (wk u)) m' q := by
+    rintro u n' m' hu (hf | ⟨hq, -⟩ | ⟨m₀, v, b₀, w, -, -, -, -, hsw⟩)
+    · exact hOwn u q hu (own_fr (hl.geo u) hf) hZ
+    · exact hc q (hl.ctrX u ▸ hq) hZ
+    · unfold siteW at hsw
+      rcases hsw with hs | ho
+      · exact hW _ q hs hZ
+      · exact hOwn u q hu ho hZ
+  rintro (⟨u, hu, -, hb | hw | ⟨_, _, _, hw, -⟩⟩ | ⟨-, hw | ⟨u, hu, -, hb | ⟨_, _, _, hw, -⟩⟩⟩)
+  · exact hB u q (by rw [hu]; exact hj) hb hZ
+  · exact hwa u _ _ (by rw [hu]; exact hj) (by rw [hu]; exact hw)
+  · exact hwa u _ _ (by rw [hu]; exact hj) (by rw [hu]; exact hw)
+  · exact hWo j m q hj hw hZ
+  · exact hB u q (by rw [hu]; exact hj) hb hZ
+  · exact hwa u _ _ (by rw [hu]; exact hj) (by rw [hu]; exact hw)
+
 include hsys hsp in
 /-- **`site_feet`'s `hAq` for thread 0.** Its phase `Q 0`: from `s` (after the opening's store, `OpenPos`) up to
 its entry of `drain` at `n 0` (`hnd`: not there before), and from `e₀`, where `drain` has first ended (`hnE`; thread
