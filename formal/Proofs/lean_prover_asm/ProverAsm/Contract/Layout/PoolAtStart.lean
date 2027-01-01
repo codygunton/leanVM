@@ -41,6 +41,19 @@ def PoolAtStart [Kraken.Labels] (cold : Option Nat) (σ : RtState) (T : Nat) (po
   | none => PoolReady σ T pool wp cell sc d
   | some n => T = 1 ∧ NoPool n σ cell sc d
 
+/-- **`NoPool` without `TOPOLOGY`'s counts**: its bytes are data memory, set or not. -/
+def NoPoolCore [Kraken.Labels] (σ : RtState) (cell : BitVec 64) (sc : Scratches) (d : DataMem) : Prop :=
+  Mapped d (addrOf topologyLabel) topoBytes ∧ ProverAsm.Runtime.WordAt d cell 8 0 ∧
+    TlsScratch σ 1 sc.tbs sc.off sc.lines d ∧ cell = sc.tbs 0 + addrOf workerIdDtpoffLabel ∧ NoWrap cell 8 ∧
+    Mapped d (addrOf poolLabel) poolStaticBytes ∧ NoPanic d ∧ CellsGot 1 sc.tbs sc.off
+
+/-- **`PoolAtStart` without `TOPOLOGY`'s counts**: with no pool, `TOPOLOGY` set or not (`NoPoolCore`). -/
+def PoolCore [Kraken.Labels] (cold : Option Nat) (σ : RtState) (T : Nat) (pool wp cell : BitVec 64) (sc : Scratches)
+    (d : DataMem) : Prop :=
+  match cold with
+  | none => PoolReady σ T pool wp cell sc d
+  | some _ => T = 1 ∧ NoPoolCore σ cell sc d
+
 /-- The threads that `TOPOLOGY` counts: the pool's `T`, or, with no pool, the `n` detected. -/
 def threadsOf (cold : Option Nat) (T : Nat) : Nat := cold.getD T
 
@@ -132,6 +145,38 @@ theorem PoolAtStart.tlsByte (h : PoolAtStart cold σ T pool wp cell sc d) {i : N
   rcases hq with hq | hq
   · exact ⟨BarFix.mapped h1.2.2.2.2.2.2.2.2.1 hq, (h4 q hq).1⟩
   · exact ⟨(h6 q hq).1, (h6 q hq).2.1⟩
+
+/-- `PoolAtStart` without `TOPOLOGY`'s counts. -/
+theorem PoolAtStart.core (h : PoolAtStart cold σ T pool wp cell sc d) : PoolCore cold σ T pool wp cell sc d := by
+  cases cold with
+  | none => exact h
+  | some n => exact ⟨h.1, ProverX64V3Clmul.Runtime.TopologyAt.mapped h.2.1, h.2.2⟩
+
+/-- The scratches of the workers that exist. -/
+theorem PoolCore.tls (h : PoolCore cold σ T pool wp cell sc d) : TlsScratch σ T sc.tbs sc.off sc.lines d := by
+  cases cold with
+  | none => exact h.1.2.2.2.1
+  | some n =>
+    obtain ⟨rfl, h⟩ := h
+    exact h.2.2.1
+
+/-- `TOPOLOGY`'s bytes are data memory. -/
+theorem PoolCore.topoMapped (h : PoolCore cold σ T pool wp cell sc d) : Mapped d (addrOf topologyLabel) topoBytes := by
+  cases cold with
+  | none => exact ProverX64V3Clmul.Runtime.TopologyAt.mapped h.1.1
+  | some n => exact h.2.1
+
+/-- `POOL`'s 12 bytes are data memory. -/
+theorem PoolCore.mapped (h : PoolCore cold σ T pool wp cell sc d) : Mapped d (addrOf poolLabel) poolStaticBytes := by
+  cases cold with
+  | none => exact h.1.2.2.2.2.2.2.2.1
+  | some n => exact h.2.2.2.2.2.2.1
+
+/-- No thread is panicking. -/
+theorem PoolCore.noPanic (h : PoolCore cold σ T pool wp cell sc d) : NoPanic d := by
+  cases cold with
+  | none => exact h.1.2.2.2.2.2.2.2.2
+  | some n => exact h.2.2.2.2.2.2.2.1
 
 /-- **With no pool the facts at the start hold later**, where the statics and the dispatcher's scratch are kept. -/
 theorem noPool_same {n : Nat} {σ' : RtState} {l : Nat → BitVec 64 × Nat} {d1 : DataMem} (h : PoolAtStart (some n) σ T

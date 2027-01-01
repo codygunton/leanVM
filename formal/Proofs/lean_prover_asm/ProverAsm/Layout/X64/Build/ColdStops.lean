@@ -11,7 +11,7 @@ On the cold route the build starts with no pool: `g_powers`' dispatch (D1) sets 
 `coldPowersStage k` (`StageStop`), each with its cause:
 
 - `g_powers`' buffer: `malloc` (186) answered `0`, and the run is at `raw_vec::handle_error` (7571);
-- `TOPOLOGY`'s setup: open (`SubSite.none`) until lane B's `TopologyInitEnd` lands;
+- `TOPOLOGY`'s setup (`⟨topologyInitLabel, TopologyInitEnd AtStop⟩`): an end of the setup's contract;
 - `POOL`'s setup (`⟨poolInitLabel, PoolInitEnd⟩`): a named end of the setup entered on the run;
 - the claims of `g_powers`' dispatch (`claimsSite`, `drain`, 271): open (`False`) until a claims end definition exists.
 
@@ -48,12 +48,15 @@ dispatch's closure, C7.05 to C7.07 and C12.13) and the thread model of the pool 
 are `False`. -/
 def claimsSite (Worker : MachineState → MachineState → Prop) : SubSite := ⟨ProverAsm.Runtime.drainLabel, Worker⟩
 
+/-- **`TOPOLOGY`'s setup with the ends of its contract** (`TopologyInitEnd`, its stops the stop entries). -/
+def topoSite [Host] : SubSite := ⟨topologyInitLabel, fun _ st ↦ TopologyInitEnd AtStop st⟩
+
 /-- **The cold route's stage**, for `prove_execution` placed at `k`: `g_powers`' buffer (`malloc` at 186, returning to
-187, then `handle_error`); `TOPOLOGY`'s setup, open until `TopologyInitEnd` lands; `POOL`'s setup with its named ends
-(`PoolInitEnd`); the claims of `g_powers`' dispatch, open until a claims end definition exists. -/
+187, then `handle_error`); `TOPOLOGY`'s setup with the ends of its contract (`topoSite`); `POOL`'s setup with its named
+ends (`PoolInitEnd`); the claims of `g_powers`' dispatch, open until a claims end definition exists. -/
 def coldPowersStage [Host] (k : Nat) : Stage where
   libs := [LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit]
-  subs := [SubSite.none topologyInitLabel, ⟨poolInitLabel, PoolInitEnd⟩, claimsSite fun _ _ ↦ False]
+  subs := [topoSite, ⟨poolInitLabel, PoolInitEnd⟩, claimsSite fun _ _ ↦ False]
 
 end
 
@@ -66,6 +69,8 @@ theorem coldPowersStage_malloc (k : Nat) :
 
 theorem coldPowersStage_pool (k : Nat) : (⟨poolInitLabel, PoolInitEnd⟩ : SubSite) ∈ (coldPowersStage k).subs :=
   List.mem_cons_of_mem _ List.mem_cons_self
+
+theorem coldPowersStage_topo (k : Nat) : topoSite ∈ (coldPowersStage k).subs := List.mem_cons_self
 
 /-- **A named end of `POOL`'s setup on a run from `s0` is a named stop** of each stage that lists the setup. -/
 theorem PoolEndIn.stageStop (hG : (⟨poolInitLabel, PoolInitEnd⟩ : SubSite) ∈ G.subs) (h : PoolEndIn tb off s0 st) :

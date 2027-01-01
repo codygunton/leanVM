@@ -122,6 +122,63 @@ def BuildPreAt [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ 
     keccakMinStepsLog ≤ a.layout.taus.toList.getD opKeccak 0 ∧ TablesBuilt m.dmem ∧ LayoutOff loc a m ∧
     HoleUnmapped m.dmem
 
+/-- **`BuildPreAt` without `TOPOLOGY`'s counts**: its clauses with `PoolCore cold` in the place of `PoolAtStart cold`,
+so that with no pool `TOPOLOGY` may be set or not. The build's part before `TOPOLOGY`'s test (215) reads neither its
+counts nor its `Once` word. -/
+def BuildPreCore [Kraken.Labels] (cold : Option Nat) (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat)
+    (pool wp cell tb : BitVec 64) (sc : Scratches) (loc : BuildLoc) (a : BuildArgs)
+    (m : MachineData) : Prop :=
+  let ts := buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++ tableFillTables
+      ++
+    keccakPaddingTables
+  let vt := vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel]
+  let ro := tableRegions ts ++ vt ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+    (addrOf gPowersConst, 16), (ProverAsm.Statement.TranscriptTier.panicCountAddr, 8), (addrOf gPowTablesLabel, 56)]
+  let rd := tableRegions ts ++ vt ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize),
+    (addrOf gPowersConst, 16), (addrOf gPowTablesLabel, 56)]
+  let rod := tableRegions ts ++
+    [(ProverAsm.Statement.TranscriptTier.rcAddr, ProverAsm.Statement.TranscriptTier.rcSize), (addrOf gPowersConst, 16)]
+  let tbs := traceBlocks m.dmem (off (loc.exec m) 56)
+  let rs := buildReads loc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ tbs ++ (vt ++ rod)
+  let rw := buildReads loc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++ tbs
+  let pb := vecBlock m.dmem (off (loc.layout m) 72) 24
+  m.df = false ∧ (rspOf m).toNat % 16 = 0 ∧
+    FragmentFrame σ pool wp cell T sc S loc.frameBytes
+      (loc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ buildReads loc m ++ tbs ++ (vt ++ rod) ++
+        [(addrOf gPowTablesLabel, 56)]) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) ∧
+    RtPre rt S σ m ∧ PoolCore cold σ T pool wp cell sc m.dmem ∧ loc.liveIn m ∧
+    Mapped m.dmem (addrOf inTaskTlsIndexLabel) 16 ∧ ProverAsm.Runtime.WordAt m.dmem (addrOf inTaskTlsIndexLabel + 8#64)
+        8 0 ∧
+    ProverAsm.Runtime.WordAt m.dmem (tb + addrOf inTaskDtpoffLabel) 1 0 ∧
+    a.AtStart loc m m.dmem ∧ (a.LanesHeld → ∀ d, (∀ p, a.inputs p → d.get? p = m.dmem.get? p) → a.At loc m d) ∧
+    (∀ p, a.inputs p → ¬ σ.own p ∧ ¬ scratchRet m S p ∧
+      (InRange (rspOf m) loc.frameBytes p → InRange (loc.layout m) 208 p) ∧
+      ¬ PoolLate σ pool wp T sc.tbs m.dmem p ∧ ¬ InRegions (sc.regions T) p ∧ GotApart p 1 ∧ ¬ InRegions ro p ∧
+      ¬ InRange (tb + addrOf inTaskDtpoffLabel) 1 p) ∧
+    (∀ b ∈ a.taken ++ tbs, b ∈ σ.live) ∧ RegionsRo σ m S rw (vt ++ rod) ∧
+    RegionsApart [(rspOf m, loc.frameBytes)] rs ∧
+    ScratchPre T sc (rs ++ [(addrOf gPowTablesLabel, 56)] ++ gPowBlocks m.dmem) ∧
+    TablesAt m S (ts ++ ProverAsm.Statement.Keccak.keccakFTables) ∧ ProverAsm.Statement.TranscriptTier.RcAt m.dmem ∧
+    ProverAsm.Runtime.WordAt m.dmem (addrOf gPowersConst) 16 gPowersConstWord ∧ (addrOf gPowersConst).toNat % 16 = 0 ∧
+    VtablesAt m.dmem buildJobVtables ∧ TableVtablesAt m.dmem ∧ VtablesAt m.dmem tableFillVtables ∧
+    GPowInitVtableAt m.dmem ∧
+    GPowTablesAt σ m.dmem ∧ OffStack m S (addrOf gPowTablesLabel) 56 ∧
+    RegionsApart [(addrOf gPowTablesLabel, 56)] ((rspOf m, loc.frameBytes) :: rs) ∧
+    PanicFree S (rd ++ sc.regions T) m ∧ RodataSafe σ pool wp T m.dmem ro ∧
+    a.layout.placements.length = ProverAsm.Model.Layout.Verifier.nColumnsRs ∧
+    (∀ c, 91 ≤ c → c < 116 → a.layout.placements.getD c none = none) ∧
+    (∀ b ∈ gPowBlocks m.dmem, OffStack m S b.1 b.2) ∧
+    RegionsApart (gPowBlocks m.dmem) ((rspOf m, loc.frameBytes) :: (rs ++ [(addrOf gPowTablesLabel, 56)])) ∧
+    GotApart (addrOf gPowTablesLabel) 56 ∧ ShiftsFit a.layout ∧ TableVars a.layout ∧ CarveOk a.layout ∧
+    BytecodeWindowFits a ∧ CountsBelowSpan a ∧ BytecodeCountsBelow a ∧ FillRodataPlaced ∧ RowsFitTaus a ∧
+    BlocksOffPool σ pool wp T sc.tbs m.dmem (gPowBlocks m.dmem) ∧ BlocksOffPool σ pool wp T sc.tbs m.dmem tbs ∧
+    Mapped m.dmem pb.1 pb.2 ∧ NoWrap pb.1 pb.2 ∧ (∀ p,
+        InRange pb.1 pb.2 p → a.inputs p ∧ ¬ InRange (rspOf m) loc.frameBytes p) ∧
+    keccakMinStepsLog ≤ a.layout.taus.toList.getD opKeccak 0 ∧ TablesBuilt m.dmem ∧ LayoutOff loc a m ∧
+    HoleUnmapped m.dmem
+
 /-- **The start at 118 for a pool that is ready**: the arguments hold the steps' lanes. `BuildPreAt none` alone does
 not
 say that the lanes are in memory. After the fragment has freed them, at 2022, no part of the build can read them, and
@@ -195,6 +252,15 @@ theorem regionsRo_back [Kraken.Labels] {σ : RtState} {m : MachineData} {S : Nat
     fun t ht ↦ (split t ht).elim (fun ht ↦ h.1.1 t (List.mem_append_right _ ht)) (h.2.1 t),
     fun t ht r hr ↦ (split t ht).elim (fun ht ↦ ProverAsm.Commit.X64.Apart.symm (pw.2.2 r hr t ht))
       fun ht ↦ h.2.2 t ht r (List.mem_append_left _ hr)⟩
+
+/-- **`BuildPreAt` gives `BuildPreCore`.** -/
+theorem BuildPreAt.core [Kraken.Labels] {cold : Option Nat} {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat}
+    {pool wp cell tb : BitVec 64} {sc : Scratches} {loc : BuildLoc} {a : BuildArgs} {m : MachineData}
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc loc a m) : BuildPreCore cold rt S σ T pool wp cell tb sc loc a m := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  unfold BuildPreCore
+  dsimp only
+  exact ⟨h1, h2, h3, h4, h5.core, h6⟩
 
 /-- **`BuildPre` gives the start at 118 for a pool that is ready.** -/
 theorem BuildPre.held [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {pool wp cell tb : BitVec 64}

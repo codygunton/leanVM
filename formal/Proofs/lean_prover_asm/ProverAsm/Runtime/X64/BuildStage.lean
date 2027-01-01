@@ -18,6 +18,8 @@ placement `cd` of `prove_execution` and `ka` of `__rust_alloc`:
   (`rustAllocStage`);
 - its callees with their own named ends (`buildCallees`), each `SubSite.none` (ends `False`) until its row gives them.
 
+It is the ready route's stage: the pool is ready and `TOPOLOGY` set at 118, so it never calls `TOPOLOGY`'s setup.
+
 The directive numbers are those of the pinned code; a walk of the build checks each call.
 -/
 

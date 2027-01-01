@@ -173,7 +173,7 @@ theorem At2.withWords {fsz : Nat} {rel : Option (BitVec 64 → Prop)} (hA : At2 
       known := fun w hw' i hi => (List.mem_append.mp hw').elim (fun h => hA.m.known w h i hi) fun h => hw w h i hi } }
 
 /-- **`boundsD`** at a cut whose region 0 is the frame and `rLcpi0` the constant. -/
-theorem boundsD_at (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+theorem boundsD_atCore (h : BuildPreCore cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {B : Cut2} (hrs : B.rs[0]? = some (17, 2896))
     (hl : B.rs[rLcpi0]? = some (87, 16)) (hb : B.bounds = boundsD) {g' : Nat → BitVec 64} (h17 : g' 17 = g 17)
     (h87 : g' 87 = addrOf ".LCPI325_0") (d : MachineData) :
@@ -186,7 +186,7 @@ theorem boundsD_at (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuild
     show (B.regions g')[0]? = _
     rw [Cut.regions_get, hrs, Option.map_some, h17, Fragment.base17 hA]
   · have h16 : (addrOf ".LCPI325_0").toNat % 16 = 0 := by
-      have := (lcpi0_table h).1.2
+      have := (lcpi0_tableCore h).1.2
       rwa [show ProverAsm.Statement.tableAlign ".LCPI325_0" = 16 by decide] at this
     have hbase : (B.envAt k g' d).base rLcpi0 = addrOf ".LCPI325_0" := by
       unfold Env.base
@@ -198,6 +198,14 @@ theorem boundsD_at (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuild
     simp only [BinOp.apply, low_W64, ext_W64, BitVec.toNat_and]
     rw [show (BitVec.ofNat 64 15).toNat = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
     omega
+
+/-- `boundsD_at` from `BuildPreCore` (`boundsD_atCore`). -/
+theorem boundsD_at (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0)
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {B : Cut2} (hrs : B.rs[0]? = some (17, 2896))
+    (hl : B.rs[rLcpi0]? = some (87, 16)) (hb : B.bounds = boundsD) {g' : Nat → BitVec 64} (h17 : g' 17 = g 17)
+    (h87 : g' 87 = addrOf ".LCPI325_0") (d : MachineData) :
+    ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d)).toNat < q.2 :=
+  boundsD_atCore (h := h.core) (hA := hA) (hrs := hrs) (hl := hl) (hb := hb) (h17 := h17) (h87 := h87) (d := d)
 
 /-- **`aliasD`** at a cut with the dispatch's regions, from the source's: the constant (87)
 and `IN_TASK` (23, 56) are ghosts the edge keeps. -/
@@ -253,7 +261,7 @@ theorem Along.word [Kraken.Labels] {it : BitVec 64} (hr : Along rt S σs it m0 �
   exact byte_of_word hw hx hi
 
 /-- **`IN_TASK` is off the fragment's frame**: apart from it above RSP, off the stack below. -/
-theorem it_notFrag (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
+theorem it_notFragCore (h : BuildPreCore cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
     ¬ Fragment.InFrag m0 2888 (tb + addrOf inTaskDtpoffLabel) := fun hf => by
   have hIt : (tb + addrOf inTaskDtpoffLabel, 1) ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] :=
     List.mem_append_right _ List.mem_cons_self
@@ -272,6 +280,11 @@ theorem it_notFrag (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuild
     unfold scratchRet
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hs]; omega), hs]
     omega
+
+/-- `it_notFrag` from `BuildPreCore` (`it_notFragCore`). -/
+theorem it_notFrag (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S) :
+    ¬ Fragment.InFrag m0 2888 (tb + addrOf inTaskDtpoffLabel) :=
+  it_notFragCore (h := h.core) (hS8 := hS8)
 
 /-- **`cT` with `TOPOLOGY`'s counts pinned**: `cT` mentions neither. -/
 theorem pinTopo {it : BitVec 64} {g : Nat → BitVec 64} {st : MachineState} (hA : AtB k σs T sc a it m0 cT (PT rt S σs k tb it m0) g st)

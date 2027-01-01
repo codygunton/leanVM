@@ -122,8 +122,8 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m : MachineData}
 
 /-- The enclosing frame. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.frame
-    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.frame
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     FragmentFrame σ pool wp cell T sc S 2888
       (proveBuildLoc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++
       buildReads proveBuildLoc m ++ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
@@ -131,8 +131,18 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.frame
       [(addrOf gPowTablesLabel, 56)]) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) :=
   h.2.2.1
 
+/-- `BuildPreAt.frame` from `BuildPreCore` (`BuildPreCore.frame`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.frame
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    FragmentFrame σ pool wp cell T sc S 2888
+      (proveBuildLoc.frame m ++ a.taken ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++
+      buildReads proveBuildLoc m ++ traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
+      (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) ++
+      [(addrOf gPowTablesLabel, 56)]) m (tlsIndexRegions [addrOf inTaskTlsIndexLabel]) :=
+  ProverAsm.Contract.Layout.BuildPreCore.frame (h := h.core)
+
 /-- **`BuildPre`'s scratches are apart from its regions** (`ScratchPre`). -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.scratchPre (h : BuildPreAt cold rt S σ T pool wp cell tb sc
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.scratchPre (h : BuildPreCore cold rt S σ T pool wp cell tb sc
     proveBuildLoc
     a m) :
     ScratchPre T sc (buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
@@ -140,6 +150,15 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.scratchPre (h : BuildPreAt c
       (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) :=
   fun q hq ⟨r, hr, hin⟩ => h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 q hq ⟨r,
       List.mem_append_left _ (List.mem_append_left _ hr), hin⟩
+
+/-- `BuildPreAt.scratchPre` from `BuildPreCore` (`BuildPreCore.scratchPre`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.scratchPre (h : BuildPreAt cold rt S σ T pool wp cell tb sc
+    proveBuildLoc
+    a m) :
+    ScratchPre T sc (buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
+      traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
+      (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) :=
+  ProverAsm.Contract.Layout.BuildPreCore.scratchPre (h := h.core)
 
 /-- **`TABLES` is apart from `BuildPre`'s scratches.** -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.scratchTables
@@ -187,9 +206,14 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.bytecodeWindow
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- Each cell's count is below `build`'s `span` (`CountsBelowSpan`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.counts
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) : CountsBelowSpan a :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+
+/-- `BuildPreAt.counts` from `BuildPreCore` (`BuildPreCore.counts`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.counts
     (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) : CountsBelowSpan a :=
-  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  ProverAsm.Contract.Layout.BuildPreCore.counts (h := h.core)
 
 /-- Each bytecode counter is below the run's `counts` (`BytecodeCountsBelow`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.bytecodeCounts
@@ -219,8 +243,8 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.tbPool
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- The layout's placements' buffer: data memory, not wrapping, its bytes inputs off the frame. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.placements
-    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.placements
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     Mapped m.dmem (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
         (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 ∧
       NoWrap (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
@@ -230,6 +254,18 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.placements
       a.inputs p ∧ ¬ InRange (rspOf m) proveBuildLoc.frameBytes p :=
   have h := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
   ⟨h.1, h.2.1, h.2.2.1⟩
+
+/-- `BuildPreAt.placements` from `BuildPreCore` (`BuildPreCore.placements`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.placements
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    Mapped m.dmem (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 ∧
+      NoWrap (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 ∧
+      ∀ p, InRange (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).1
+        (vecBlock m.dmem (off (proveBuildLoc.layout m) 72) 24).2 p →
+      a.inputs p ∧ ¬ InRange (rspOf m) proveBuildLoc.frameBytes p :=
+  ProverAsm.Contract.Layout.BuildPreCore.placements (h := h.core)
 
 /-- **`KECCAK`'s height is at least `2^9`**: its fill has 16 tasks or more, so it dispatches. -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.keccakTau
@@ -253,69 +289,125 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.hole
   (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2).2.2.2.2.2.2
 
 /-- The runtime. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.rtPre
-    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.rtPre
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     RtPre rt S σ m :=
   h.2.2.2.1
 
+/-- `BuildPreAt.rtPre` from `BuildPreCore` (`BuildPreCore.rtPre`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.rtPre
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    RtPre rt S σ m :=
+  ProverAsm.Contract.Layout.BuildPreCore.rtPre (h := h.core)
+
 /-- The arguments. -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.args
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    a.AtStart proveBuildLoc m m.dmem :=
+  h.2.2.2.2.2.2.2.2.2.1
+
+/-- `BuildPreAt.args` from `BuildPreCore` (`BuildPreCore.args`). -/
 theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.args
     (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     a.AtStart proveBuildLoc m m.dmem :=
-  h.2.2.2.2.2.2.2.2.2.1
+  ProverAsm.Contract.Layout.BuildPreCore.args (h := h.core)
 
 /-- The execution, the `Blocks`, `IN_TASK` and the blocks: off the stack, none of the runtime's, pairwise apart; the
 read-only data (the vtables, the `tls_index`, the tables and constants) off the stack, none of the runtime's, apart from
 them, but they may share bytes with each other (`RegionsRo`). -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.regions
-    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.regions
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     RegionsRo σ m S
       (buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
         traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
       (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
+/-- `BuildPreAt.regions` from `BuildPreCore` (`BuildPreCore.regions`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.regions
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    RegionsRo σ m S
+      (buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
+        traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
+      (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) :=
+  ProverAsm.Contract.Layout.BuildPreCore.regions (h := h.core)
+
 /-- **A region of `BuildPre`'s**, the read-only ones among them: off the stack, none of the runtime's, apart from
 the GOT slots. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.entry
-    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.entry
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
     (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
         traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
         (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) :
     OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2 :=
   h.regions.entry hr
 
+/-- `BuildPreAt.entry` from `BuildPreCore` (`BuildPreCore.entry`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.entry
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {r : BitVec 64 × Nat}
+    (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
+        traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
+        (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) :
+    OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2 :=
+  ProverAsm.Contract.Layout.BuildPreCore.entry (h := h.core) (hr := hr)
+
 /-- `buildReads`, `IN_TASK`, the blocks the fragment frees and the trace's blocks: pairwise apart. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.front_pw
-    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.front_pw
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     (buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
       traceBlocks m.dmem (off (proveBuildLoc.exec m) 56)).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1
           r'.2 :=
   h.regions.pw
 
+/-- `BuildPreAt.front_pw` from `BuildPreCore` (`BuildPreCore.front_pw`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.front_pw
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    (buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
+      traceBlocks m.dmem (off (proveBuildLoc.exec m) 56)).Pairwise fun r r' : BitVec 64 × Nat ↦ Apart r.1 r.2 r'.1
+          r'.2 :=
+  ProverAsm.Contract.Layout.BuildPreCore.front_pw (h := h.core)
+
 /-- **A region of `buildReads`, `IN_TASK`, the blocks the fragment frees or the trace's blocks and a read-only one**
 (a vtable, the `tls_index`, a table or a constant) are apart. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.front_apart
-    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {x r : BitVec 64 × Nat}
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.front_apart
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {x r : BitVec 64 × Nat}
     (hx : x ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
       traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
     (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) :
     Apart x.1 x.2 r.1 r.2 :=
   h.regions.cross' hx hr
 
+/-- `BuildPreAt.front_apart` from `BuildPreCore` (`BuildPreCore.front_apart`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.front_apart
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {x r : BitVec 64 × Nat}
+    (hx : x ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
+      traceBlocks m.dmem (off (proveBuildLoc.exec m) 56))
+    (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod) :
+    Apart x.1 x.2 r.1 r.2 :=
+  ProverAsm.Contract.Layout.BuildPreCore.front_apart (h := h.core) (hx := hx) (hr := hr)
+
 /-- The execution, the `Blocks`, the blocks and the vtables are apart from the frame. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.apartFrame
-    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.apartFrame
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     RegionsApart [(rspOf m, 2888)]
       (buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
         traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
         (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
+/-- `BuildPreAt.apartFrame` from `BuildPreCore` (`BuildPreCore.apartFrame`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.apartFrame
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    RegionsApart [(rspOf m, 2888)]
+      (buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)] ++ a.taken ++
+        traceBlocks m.dmem (off (proveBuildLoc.exec m) 56) ++
+        (vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++ buildRod)) :=
+  ProverAsm.Contract.Layout.BuildPreCore.apartFrame (h := h.core)
+
 /-- A region of `buildReads` or `IN_TASK`'s byte: off the stack, none of the runtime's, apart from the GOT slots
 and the frame. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.read
-    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m)
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.read
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)]) :
     OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2 ∧
       RegionsApart [(rspOf m, 2888)] [r] := by
@@ -328,10 +420,18 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.read
     obtain ⟨q, hq, hin⟩ := hq
     exact ⟨q, by rw [List.mem_singleton.mp hq]; exact hr', hin⟩)⟩
 
+/-- `BuildPreAt.read` from `BuildPreCore` (`BuildPreCore.read`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.read
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m)
+    {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)]) :
+    OffStack m S r.1 r.2 ∧ (∀ i < r.2, ¬ σ.own (off r.1 i)) ∧ GotApart r.1 r.2 ∧
+      RegionsApart [(rspOf m, 2888)] [r] :=
+  ProverAsm.Contract.Layout.BuildPreCore.read (h := h.core) (hr := hr)
+
 /-- The execution's, the `Blocks`', the program's header's and instructions' and `IN_TASK`'s bytes are data
 memory. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.read_mapped
-    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m)
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.read_mapped
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)])
         : Mapped m.dmem r.1 r.2 := by
   obtain ⟨hex, ⟨pb, hpv, hops⟩, hbl, -⟩ := h.args
@@ -342,6 +442,13 @@ theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.read_mapped
   · exact vecAt_mapped hpv
   · exact instrs_mapped ⟨pb, hpv, hops⟩
   · exact h.2.2.2.2.2.2.2.2.1.1
+
+/-- `BuildPreAt.read_mapped` from `BuildPreCore` (`BuildPreCore.read_mapped`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.read_mapped
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m)
+    {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)])
+        : Mapped m.dmem r.1 r.2 :=
+  ProverAsm.Contract.Layout.BuildPreCore.read_mapped (h := h.core) (hr := hr)
 
 /-! ## The read-only data at their labels (`labR`) -/
 
@@ -362,7 +469,7 @@ theorem regionsApart_of_bytes {rs : List (BitVec 64 × Nat)} {b : BitVec 64} {n 
 
 /-- **A region among `BuildPre`'s read-only ones** (the vtables, the `tls_index`, the tables and constants), its
 bytes data memory, is a `LabOk` one. -/
-theorem lab_rod (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
+theorem lab_rodCore (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {r : BitVec 64 × Nat} (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
         buildRod)
     (hmap : Mapped m.dmem r.1 r.2) : LabOk σ S (tb + addrOf inTaskDtpoffLabel) m r.1 r.2 := by
@@ -403,9 +510,16 @@ theorem lab_rod (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc 
       omega
   · exact Fragment.not_apart hnwI hnw hpq hp hIN
 
+/-- `lab_rod` from `BuildPreCore` (`lab_rodCore`). -/
+theorem lab_rod (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
+    {r : BitVec 64 × Nat} (hr : r ∈ vtableRegions buildVtables ++ tlsIndexRegions [addrOf inTaskTlsIndexLabel] ++
+        buildRod)
+    (hmap : Mapped m.dmem r.1 r.2) : LabOk σ S (tb + addrOf inTaskDtpoffLabel) m r.1 r.2 :=
+  lab_rodCore (h := h.core) (hS := hS) (hr := hr) (hmap := hmap)
+
 /-- **The statics a dispatch reads** (`TOPOLOGY`'s 20 bytes, `POOL`'s 12, `WORKER_ID`, `GLOBAL_PANIC_COUNT`): none of
 the runtime's, off the stack, apart from the frame and `IN_TASK` (`SharedApart`). -/
-theorem lab_static (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {x : BitVec 64}
+theorem lab_staticCore (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {x : BitVec 64}
     (hx : InRange (addrOf topologyLabel) topoBytes x ∨ InRange (addrOf poolLabel) poolStaticBytes x ∨
       InRange cell 8 x ∨ InRange (addrOf globalPanicCountLabel) 8 x) :
     ¬ σ.own x ∧ ¬ scratchRet m S x ∧ ¬ InRegions [(rspOf m - BitVec.ofNat 64 8, 2896),
@@ -419,16 +533,29 @@ theorem lab_static (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildL
       (List.mem_append_left _ (List.mem_append_left _
       (List.mem_append_right _ List.mem_cons_self))))))
 
+/-- `lab_static` from `BuildPreCore` (`lab_staticCore`). -/
+theorem lab_static (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {x : BitVec 64}
+    (hx : InRange (addrOf topologyLabel) topoBytes x ∨ InRange (addrOf poolLabel) poolStaticBytes x ∨
+      InRange cell 8 x ∨ InRange (addrOf globalPanicCountLabel) 8 x) :
+    ¬ σ.own x ∧ ¬ scratchRet m S x ∧ ¬ InRegions [(rspOf m - BitVec.ofNat 64 8, 2896),
+        (tb + addrOf inTaskDtpoffLabel, 1)] x :=
+  lab_staticCore (h := h.core) (hx := hx)
+
 /-- **`.LCPI325_0`**, the first of `buildTables`: its bytes `nibbleReduceBytes` at its label, apart from the stack,
 16-byte aligned. -/
-theorem lcpi0_table (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+theorem lcpi0_tableCore (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
     ProverAsm.Statement.TableAt m S (".LCPI325_0", nibbleReduceBytes) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
       List.mem_cons_self)))))))
 
+/-- `lcpi0_table` from `BuildPreCore` (`lcpi0_tableCore`). -/
+theorem lcpi0_table (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) :
+    ProverAsm.Statement.TableAt m S (".LCPI325_0", nibbleReduceBytes) :=
+  lcpi0_tableCore (h := h.core)
+
 /-- **`.LCPI325_0`'s 16 bytes** are a `LabOk` region. -/
-theorem lcpi0_ok (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S) :
+theorem lcpi0_okCore (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S) :
     LabOk σ S (tb + addrOf inTaskDtpoffLabel) m (addrOf ".LCPI325_0") 16 := by
   have hts : (".LCPI325_0", nibbleReduceBytes) ∈ buildTables ++ blockLanesTables ++ runRodata ++
       ProverAsm.Statement.Keccak.linearTables ++ tableFillTables ++ keccakPaddingTables :=
@@ -437,14 +564,19 @@ theorem lcpi0_ok (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc
   have hrod : (addrOf ".LCPI325_0", nibbleReduceBytes.length) ∈ buildRod :=
     List.mem_append_left _ (List.mem_map_of_mem (f := fun t : Label × List UInt8 =>
       ((Kraken.label! t.1).toBitVec, t.2.length)) hts)
-  exact lab_rod h hS (List.mem_append_right _ hrod) (lcpi0_table h).2.1
+  exact lab_rodCore h hS (List.mem_append_right _ hrod) (lcpi0_tableCore h).2.1
+
+/-- `lcpi0_ok` from `BuildPreCore` (`lcpi0_okCore`). -/
+theorem lcpi0_ok (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S) :
+    LabOk σ S (tb + addrOf inTaskDtpoffLabel) m (addrOf ".LCPI325_0") 16 :=
+  lcpi0_okCore (h := h.core) (hS := hS)
 
 omit [Kraken.Labels] in
 theorem inRange_mono {a q : BitVec 64} {n n' : Nat} (h : InRange a n q) (hn : n ≤ n') : InRange a n' q :=
   Nat.lt_of_lt_of_le h hn
 
 /-- **A region of `labR` at the start** is a `LabOk` one. -/
-theorem lab_ok (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
+theorem lab_okCore (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {q : Label × Nat × Nat} (hq : q ∈ labR) :
     LabOk σ S (tb + addrOf inTaskDtpoffLabel) m (addrOf q.1) q.2.2 := by
   have hpool := h.2.2.2.2.1
@@ -453,20 +585,20 @@ theorem lab_ok (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a
         InRange (addrOf poolLabel) poolStaticBytes (b + BitVec.ofNat 64 i) ∨ InRange cell 8 (b + BitVec.ofNat 64 i) ∨
         InRange (addrOf globalPanicCountLabel) 8 (b + BitVec.ofNat 64 i)) →
       NoWrap b n → Mapped m.dmem b n → LabOk σ S (tb + addrOf inTaskDtpoffLabel) m b n := fun b n hd hnw hmap =>
-    ⟨hnw, hmap, regionsApart_of_bytes fun i hi => (lab_static h (hd i hi)).2.2,
-      fun i hi => ⟨(lab_static h (hd i hi)).1, (lab_static h (hd i hi)).2.1⟩⟩
+    ⟨hnw, hmap, regionsApart_of_bytes fun i hi => (lab_staticCore h (hd i hi)).2.2,
+      fun i hi => ⟨(lab_staticCore h (hd i hi)).1, (lab_staticCore h (hd i hi)).2.1⟩⟩
   have vt : ∀ l, l ∈ [arithVtableLabel, setVtableLabel, derefVtableLabel, jumpVtableLabel, keccakVtableLabel] →
       LabOk σ S (tb + addrOf inTaskDtpoffLabel) m (addrOf l) 56 := fun l hl => by
     have hv : (addrOf l, 56) ∈ vtableRegions buildVtables :=
       List.mem_map_of_mem (f := fun v : Label × Nat => (addrOf v.1, v.2))
         (List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem (f := fun l => (l, 56)) hl)))
-    exact lab_rod h hS (List.mem_append_left _ (List.mem_append_left _ hv))
+    exact lab_rodCore h hS (List.mem_append_left _ (List.mem_append_left _ hv))
       (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _
         (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_left _ hv)))).1
   simp only [labR, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact stat _ 20 (fun i hi => .inl (inR _ hi)) h.frame.sharedApart.2.1
-      (ProverAsm.Commit.X64.Keep.TopologyAt.mapped hpool.topo)
+      (hpool.topoMapped)
   · exact stat _ 12 (fun i hi => .inr (.inl (inR _ hi))) h.frame.sharedApart.2.2.1 hpool.mapped
   · -- `GLOBAL_PANIC_COUNT`: `PanicFree`'s word not wrapping, the pool's mapped word, `SharedApart`
     obtain ⟨⟨hnw, -⟩, -⟩ := h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -487,8 +619,14 @@ theorem lab_ok (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a
         ((Kraken.label! t.1).toBitVec, t.2.length)) hts)
     have hmap := (h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 _ (List.mem_append_left _ hts)).2.1
     rw [hlen] at hmap
-    exact lab_rod h hS (List.mem_append_right _ hrod) hmap
+    exact lab_rodCore h hS (List.mem_append_right _ hrod) hmap
   all_goals exact vt _ (by simp)
+
+/-- `lab_ok` from `BuildPreCore` (`lab_okCore`). -/
+theorem lab_ok (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
+    {q : Label × Nat × Nat} (hq : q ∈ labR) :
+    LabOk σ S (tb + addrOf inTaskDtpoffLabel) m (addrOf q.1) q.2.2 :=
+  lab_okCore (h := h.core) (hS := hS) (hq := hq)
 
 end
 
@@ -543,7 +681,7 @@ variable {rt : Runtime} {S : Nat} {σ0 : RtState} {T : Nat} {cold : Option Nat} 
 
 /-- **S1's regions at the start** are none of the runtime's, data memory, and above the `S - 8` bytes of stack
 below the frame that the fragment's callees use. -/
-theorem b_off (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem b_offCore (h : BuildPreCore cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {p : BitVec 64} (hp : InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) p) :
     ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p := by
   have hF := h.frame
@@ -583,10 +721,16 @@ theorem b_off (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a
   · exact got "malloc" (by simp [runtimeSyms]) hin
   · exact rd (List.mem_append_right _ List.mem_cons_self) hin
   · exact got l ((by decide : ∀ l ∈ gotS1, l ∈ runtimeSyms) l hl) hin
-  · obtain ⟨-, hmap, -, hby⟩ := lab_ok h hS hq
+  · obtain ⟨-, hmap, -, hby⟩ := lab_okCore h hS hq
     obtain ⟨i, hi, rfl⟩ := inRange_eq hin
     refine ⟨(hby i hi).1, hmap i hi, fun hb => (hby i hi).2 (inRange_mono hb (by omega))⟩
   · exact rd (by simp [buildReads]) hin
+
+/-- `b_off` from `BuildPreCore` (`b_offCore`). -/
+theorem b_off (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    {p : BitVec 64} (hp : InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m0) p) :
+    ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) p :=
+  b_offCore (h := h.core) (hS := hS) (hp := hp)
 
 /-- The runtime's memory at the start is outer memory. -/
 theorem outB_own (h : BuildPreAt cold rt S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)

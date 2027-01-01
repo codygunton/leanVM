@@ -29,7 +29,7 @@ variable [Kraken.Labels] {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold
 
 /-- **A nonempty region of `buildReads` or `IN_TASK`'s byte is apart from the frame** with its return slot: apart
 from the frame's bytes (`BuildPre.apartFrame`) and off the stack, which holds the return slot. -/
-theorem read_apart (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
+theorem read_apartCore (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)])
     (hn : 0 < r.2) : Apart (rspOf m - BitVec.ofNat 64 8) 2896 r.1 r.2 := by
   obtain ⟨hoff, -, -, hap⟩ := h.read hr
@@ -50,9 +50,15 @@ theorem read_apart (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildL
     rw [hsub] at hap2
     omega
 
+/-- `read_apart` from `BuildPreCore` (`read_apartCore`). -/
+theorem read_apart (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
+    {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m ++ [(tb + addrOf inTaskDtpoffLabel, 1)])
+    (hn : 0 < r.2) : Apart (rspOf m - BitVec.ofNat 64 8) 2896 r.1 r.2 :=
+  read_apartCore (h := h.core) (hS := hS) (hr := hr) (hn := hn)
+
 /-- **`IN_TASK`'s byte is apart from the execution, the `Blocks` and the program's header** (`BuildPre.regions`,
 pairwise). -/
-theorem inTask_apart (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m)
+theorem inTask_apartCore (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m)
     {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m) : Apart r.1 r.2 (tb + addrOf inTaskDtpoffLabel) 1 := by
   have hpw := h.front_pw
   simp only [buildReads, List.cons_append, List.nil_append, List.pairwise_cons] at hpw
@@ -63,8 +69,13 @@ theorem inTask_apart (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuil
   · exact hpw.2.2.1 _ (.tail _ (.head _))
   · exact hpw.2.2.2.1 _ (.head _)
 
+/-- `inTask_apart` from `BuildPreCore` (`inTask_apartCore`). -/
+theorem inTask_apart (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m)
+    {r : BitVec 64 × Nat} (hr : r ∈ buildReads proveBuildLoc m) : Apart r.1 r.2 (tb + addrOf inTaskDtpoffLabel) 1 :=
+  inTask_apartCore (h := h.core) (hr := hr)
+
 /-- **A region off the runtime's GOT slots is apart from each.** -/
-theorem got_apart (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {l : Label}
+theorem got_apartCore (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {l : Label}
     (hl : l ∈ runtimeSyms) {b : BitVec 64} {n : Nat} (hn : 0 < n) (hnw : NoWrap b n) (hg : GotApart b n) :
     Apart b n (gotAddr l) 8 := by
   obtain ⟨-, hgnw, -⟩ := h.rtPre.2.2.2.2.1.1 _ hl
@@ -72,8 +83,14 @@ theorem got_apart (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLo
     obtain ⟨i, hi, rfl⟩ := Fragment.off_of_inRange hgnw h2
     exact hg _ hl i hi h1
 
+/-- `got_apart` from `BuildPreCore` (`got_apartCore`). -/
+theorem got_apart (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) {l : Label}
+    (hl : l ∈ runtimeSyms) {b : BitVec 64} {n : Nat} (hn : 0 < n) (hnw : NoWrap b n) (hg : GotApart b n) :
+    Apart b n (gotAddr l) 8 :=
+  got_apartCore (h := h.core) (hl := hl) (hn := hn) (hnw := hnw) (hg := hg)
+
 /-- **A `dyn Table` vtable's slot** (`TableVtablesAt`): its bytes, the function's address. -/
-theorem vslot (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (v : TableVtable)
+theorem vslotCore (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (v : TableVtable)
     (hv : v ∈ tableVtables) (o : Nat) (f : Label)
     (hf : (o, f) ∈ [(tableNCommitted, v.nCommitted), (tablePadding, v.padding), (tableFill, v.fill)]) {i : Nat}
     (hi : i < 8) : m.dmem.get? (addrOf v.vtable + BitVec.ofNat 64 (o + i)) =
@@ -88,8 +105,16 @@ theorem vslot (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a 
     · exact hfl.1
   rw [BitVec.ofNat_add, ← BitVec.add_assoc, hw.byte hi, byteOf_digit]
 
+/-- `vslot` from `BuildPreCore` (`vslotCore`). -/
+theorem vslot (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (v : TableVtable)
+    (hv : v ∈ tableVtables) (o : Nat) (f : Label)
+    (hf : (o, f) ∈ [(tableNCommitted, v.nCommitted), (tablePadding, v.padding), (tableFill, v.fill)]) {i : Nat}
+    (hi : i < 8) : m.dmem.get? (addrOf v.vtable + BitVec.ofNat 64 (o + i)) =
+      some (NativeRustcX64.Sym.byteOf (Kraken.Labels.label! f).toBitVec i) :=
+  vslotCore (h := h.core) (v := v) (hv := hv) (o := o) (f := f) (hf := hf) (hi := hi)
+
 /-- **`GLOBAL_COLUMN_BASES`' words** (`TablesAt`): word `k` at `8 k`. -/
-theorem cslot (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (k : Nat) (hk : k < 6)
+theorem cslotCore (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (k : Nat) (hk : k < 6)
     {i : Nat} (hi : i < 8) : m.dmem.get? (addrOf globalColumnBasesLabel + BitVec.ofNat 64 (8 * k + i)) =
       some (NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 ([6, 21, 36, 44, 59, 73].getD k 0)) i) := by
   have ht : (globalColumnBasesLabel, [6, 21, 36, 44, 59, 73].flatMap LeanVM.Protocol.KeccakHash.wordBytes) ∈
@@ -110,6 +135,12 @@ theorem cslot (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a 
   rw [show addrOf globalColumnBasesLabel = (Kraken.label! globalColumnBasesLabel).toBitVec from rfl, hb _ hj,
     hd k hk i hi hj]
 
+/-- `cslot` from `BuildPreCore` (`cslotCore`). -/
+theorem cslot (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (k : Nat) (hk : k < 6)
+    {i : Nat} (hi : i < 8) : m.dmem.get? (addrOf globalColumnBasesLabel + BitVec.ofNat 64 (8 * k + i)) =
+      some (NativeRustcX64.Sym.byteOf (BitVec.ofNat 64 ([6, 21, 36, 44, 59, 73].getD k 0)) i) :=
+  cslotCore (h := h.core) (k := k) (hk := hk) (hi := hi)
+
 end
 
 /-! ## The start -/
@@ -123,9 +154,9 @@ theorem c0_env_regions (it : BitVec 64) (m d : MachineData) (k : Nat) :
 /-- **The fragment's start is at `c0`**: from `BuildPre` (with at least 8 bytes of stack, the return slot below
 RSP), at directive 118 of code placed at `k`, as a function entered from `m` with `fsz = 8`, the ghosts `startG`,
 an outer memory `Out` apart from the cut's regions, any heap part `H` and facts `P` that hold at the start. -/
-theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+theorem start_atCore {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
     {sc : Scratches} {a : BuildArgs} {m : MachineData} {k : Nat}
-    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
+    (h : BuildPreCore cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hOut : ∀ p, Out p → ¬ InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m) p)
@@ -195,14 +226,14 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Optio
       · exact (h.read hIn).1.1
       · exact (h.read (List.mem_append_left _ hm)).1.1
       · exact (hgs l hl).2.1
-      · exact (lab_ok h hS hq).1
+      · exact (lab_okCore h hS hq).1
     · rw [c0_env_regions] at hr
       rcases hreg r b n hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm, -⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl, rfl⟩
       · exact hfm i hi
       · exact h.read_mapped hIn i hi
       · exact h.read_mapped (List.mem_append_left _ hm) i hi
       · exact (hgs l hl).1.1 i hi
-      · exact (lab_ok h hS hq).2.1 i hi
+      · exact (lab_okCore h hS hq).2.1 i hi
     · rw [c0_env_regions] at hr hr'
       have hro : r ∉ ro1 := hro
       have hpos : ∀ q ∈ labR, 0 < q.2.2 := by decide
@@ -210,20 +241,20 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Optio
       · rcases hreg r' b' n' hr' with ⟨rfl, -⟩ | ⟨-, rfl, rfl⟩ | ⟨-, hm, hn⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl,
           rfl⟩
         · exact absurd rfl hne
-        · exact read_apart h hS hIn Nat.one_pos
-        · exact read_apart h hS (List.mem_append_left _ hm) hn
+        · exact read_apartCore h hS hIn Nat.one_pos
+        · exact read_apartCore h hS (List.mem_append_left _ hm) hn
         · exact (hgs l hl).2.2
-        · have hl := lab_ok h hS hq
+        · have hl := lab_okCore h hS hq
           exact Fragment.apart_of_disjoint (by decide) (hpos q hq) hnw0 hl.1 fun p h1 h2 =>
             hl.2.2.1 p ⟨_, List.mem_cons_self, h1⟩ ⟨_, List.mem_singleton_self _, h2⟩
       · obtain ⟨hoff, -, hga, -⟩ := h.read hIn
         rcases hreg r' b' n' hr' with ⟨-, rfl, rfl⟩ | ⟨rfl, -⟩ | ⟨-, hm, -⟩ | ⟨-, l, hl, rfl, rfl⟩ | ⟨-, q, hq, rfl,
             rfl⟩
-        · exact hsym (read_apart h hS hIn Nat.one_pos)
+        · exact hsym (read_apartCore h hS hIn Nat.one_pos)
         · exact absurd rfl hne
-        · exact hsym (inTask_apart h hm)
-        · exact got_apart h (hgot l hl) (by decide) hoff.1 hga
-        · have hl := lab_ok h hS hq
+        · exact hsym (inTask_apartCore h hm)
+        · exact got_apartCore h (hgot l hl) (by decide) hoff.1 hga
+        · have hl := lab_okCore h hS hq
           exact Fragment.apart_of_disjoint (by decide) (hpos q hq) hoff.1 hl.1 fun p h1 h2 =>
             hl.2.2.1 p ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, h1⟩ ⟨_, List.mem_singleton_self _, h2⟩
       · exact absurd (by rcases h12 with rfl | rfl | rfl <;> decide) hro
@@ -274,67 +305,67 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Optio
     · simp only [labW, List.mem_cons, List.not_mem_nil, or_false] at hw
       rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
         rfl | rfl | rfl | rfl | rfl
-      · exact cslot h 0 (by decide) hi
-      · exact cslot h 1 (by decide) hi
-      · exact cslot h 2 (by decide) hi
-      · exact cslot h 3 (by decide) hi
-      · exact cslot h 4 (by decide) hi
-      · exact cslot h 5 (by decide) hi
+      · exact cslotCore h 0 (by decide) hi
+      · exact cslotCore h 1 (by decide) hi
+      · exact cslotCore h 2 (by decide) hi
+      · exact cslotCore h 3 (by decide) hi
+      · exact cslotCore h 4 (by decide) hi
+      · exact cslotCore h 5 (by decide) hi
       · have hv : arithVtable ∈ tableVtables :=
           List.mem_cons_self
-        exact vslot h arithVtable hv 24 arithVtable.nCommitted List.mem_cons_self hi
+        exact vslotCore h arithVtable hv 24 arithVtable.nCommitted List.mem_cons_self hi
       · have hv : arithVtable ∈ tableVtables :=
           List.mem_cons_self
-        exact vslot h arithVtable hv 40 arithVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+        exact vslotCore h arithVtable hv 40 arithVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
       · have hv : arithVtable ∈ tableVtables :=
           List.mem_cons_self
-        exact vslot h arithVtable hv 48 arithVtable.fill
+        exact vslotCore h arithVtable hv 48 arithVtable.fill
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
       · have hv : setVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-        exact vslot h setVtable hv 24 setVtable.nCommitted List.mem_cons_self hi
+        exact vslotCore h setVtable hv 24 setVtable.nCommitted List.mem_cons_self hi
       · have hv : setVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-        exact vslot h setVtable hv 40 setVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+        exact vslotCore h setVtable hv 40 setVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
       · have hv : setVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-        exact vslot h setVtable hv 48 setVtable.fill
+        exact vslotCore h setVtable hv 48 setVtable.fill
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
       · have hv : derefVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-        exact vslot h derefVtable hv 24 derefVtable.nCommitted List.mem_cons_self hi
+        exact vslotCore h derefVtable hv 24 derefVtable.nCommitted List.mem_cons_self hi
       · have hv : derefVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-        exact vslot h derefVtable hv 40 derefVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+        exact vslotCore h derefVtable hv 40 derefVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
       · have hv : derefVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-        exact vslot h derefVtable hv 48 derefVtable.fill
+        exact vslotCore h derefVtable hv 48 derefVtable.fill
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
       · have hv : jumpVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           List.mem_cons_self))))
-        exact vslot h jumpVtable hv 24 jumpVtable.nCommitted List.mem_cons_self hi
+        exact vslotCore h jumpVtable hv 24 jumpVtable.nCommitted List.mem_cons_self hi
       · have hv : jumpVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           List.mem_cons_self))))
-        exact vslot h jumpVtable hv 40 jumpVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+        exact vslotCore h jumpVtable hv 40 jumpVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
       · have hv : jumpVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           List.mem_cons_self))))
-        exact vslot h jumpVtable hv 48 jumpVtable.fill
+        exact vslotCore h jumpVtable hv 48 jumpVtable.fill
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
       · have hv : keccakVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           (List.mem_cons_of_mem _ List.mem_cons_self)))))
-        exact vslot h keccakVtable hv 24 keccakVtable.nCommitted List.mem_cons_self hi
+        exact vslotCore h keccakVtable hv 24 keccakVtable.nCommitted List.mem_cons_self hi
       · have hv : keccakVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           (List.mem_cons_of_mem _ List.mem_cons_self)))))
-        exact vslot h keccakVtable hv 40 keccakVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
+        exact vslotCore h keccakVtable hv 40 keccakVtable.padding (List.mem_cons_of_mem _ List.mem_cons_self) hi
       · have hv : keccakVtable ∈ tableVtables :=
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
           (List.mem_cons_of_mem _ List.mem_cons_self)))))
-        exact vslot h keccakVtable hv 48 keccakVtable.fill
+        exact vslotCore h keccakVtable hv 48 keccakVtable.fill
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) hi
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -357,6 +388,17 @@ theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Optio
     rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
   · rw [c0_regions] at hr
     exact hOut _ hO ⟨(b, n), List.mem_of_getElem? hr, ProverAsm.Commit.X64.inRange_add b hi⟩
+
+/-- `start_at` from `BuildPreCore` (`start_atCore`). -/
+theorem start_at {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {cold : Option Nat} {pool wp cell tb : BitVec 64}
+    {sc : Scratches} {a : BuildArgs} {m : MachineData} {k : Nat}
+    (h : BuildPreAt cold rt S σ T pool wp cell tb sc proveBuildLoc a m) (hS : 8 ≤ S)
+    {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+    {P : (Nat → BitVec 64) → MachineData → Prop}
+    (hOut : ∀ p, Out p → ¬ InRegions (buildRegions (tb + addrOf inTaskDtpoffLabel) m) p)
+    (hP : P (startG (tb + addrOf inTaskDtpoffLabel) m) m) :
+    At2 k m 8 Out H c0 P (startG (tb + addrOf inTaskDtpoffLabel) m) ⟨m, Host.addrOf (k + c0.i)⟩ :=
+  start_atCore (h := h.core) (hS := hS) (hOut := hOut) (hP := hP)
 
 end
 

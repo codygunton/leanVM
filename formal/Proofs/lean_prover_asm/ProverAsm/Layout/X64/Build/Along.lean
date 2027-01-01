@@ -225,20 +225,33 @@ theorem lcpi1_rod : (addrOf ".LCPI325_1", 16) ∈ buildRod :=
       (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))))))))
 
 /-- `BuildPre`'s tables. -/
-theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.tables (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
+theorem _root_.ProverAsm.Contract.Layout.BuildPreCore.tables (h : BuildPreCore cold rt₀ S σ0 T pool wp cell tb sc
     proveBuildLoc a m0) :
     ProverAsm.Statement.TablesAt m0 S
         (buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++
       tableFillTables ++ keccakPaddingTables ++ ProverAsm.Statement.Keccak.keccakFTables) :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
+/-- `BuildPreAt.tables` from `BuildPreCore` (`BuildPreCore.tables`). -/
+theorem _root_.ProverAsm.Contract.Layout.BuildPreAt.tables (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc
+    proveBuildLoc a m0) :
+    ProverAsm.Statement.TablesAt m0 S
+        (buildTables ++ blockLanesTables ++ runRodata ++ ProverAsm.Statement.Keccak.linearTables ++
+      tableFillTables ++ keccakPaddingTables ++ ProverAsm.Statement.Keccak.keccakFTables) :=
+  ProverAsm.Contract.Layout.BuildPreCore.tables (h := h.core)
+
 /-- **`.LCPI325_1`'s 16 bytes** are a `LabOk` region. -/
-theorem lcpi1_ok (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) :
+theorem lcpi1_okCore (h : BuildPreCore cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) :
     LabOk σ0 S (tb + addrOf inTaskDtpoffLabel) m0 (addrOf ".LCPI325_1") 16 :=
-  lab_rod h hS (List.mem_append_right _ lcpi1_rod)
+  lab_rodCore h hS (List.mem_append_right _ lcpi1_rod)
     (h.tables _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
         (List.mem_append_left _
       (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self))))))))).2.1
+
+/-- `lcpi1_ok` from `BuildPreCore` (`lcpi1_okCore`). -/
+theorem lcpi1_ok (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) :
+    LabOk σ0 S (tb + addrOf inTaskDtpoffLabel) m0 (addrOf ".LCPI325_1") 16 :=
+  lcpi1_okCore (h := h.core) (hS := hS)
 
 /-- The constants of the cuts are among `buildRod`'s. -/
 theorem lcpi_back {r : BitVec 64 × Nat} (hr : r ∈ [(addrOf ".LCPI325_0", 16), (addrOf ".LCPI325_1", 16)])
@@ -258,26 +271,32 @@ theorem mem_back {q : BitVec 64} (h : InRegions (vtableRegions buildVtables ++ b
 
 /-- **The cuts' regions at the start** are none of the runtime's, data memory, and above the stack that the fragment's
 callees use. -/
-theorem keep_off (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
+theorem keep_offCore (h : BuildPreCore cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
     (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) :
     ¬ σ0.own q ∧ (m0.dmem.get? q).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q := by
   obtain ⟨r, hr, hin⟩ := hq
   rcases List.mem_append.1 hr with hr | hr
-  · exact b_off h hS ⟨r, hr, hin⟩
+  · exact b_offCore h hS ⟨r, hr, hin⟩
   · have hl : LabOk σ0 S (tb + addrOf inTaskDtpoffLabel) m0 r.1 r.2 := by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
       rcases hr with rfl | rfl
-      · exact lcpi0_ok h hS
-      · exact lcpi1_ok h hS
+      · exact lcpi0_okCore h hS
+      · exact lcpi1_okCore h hS
     obtain ⟨-, hm, -, ho⟩ := hl
     obtain ⟨i, hi, rfl⟩ := inRange_eq hin
     exact ⟨(ho i hi).1, hm i hi, fun hb ↦ (ho i hi).2 (inRange_mono hb (by omega))⟩
 
+/-- `keep_off` from `BuildPreCore` (`keep_offCore`). -/
+theorem keep_off (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
+    (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) :
+    ¬ σ0.own q ∧ (m0.dmem.get? q).isSome ∧ ¬ InRange (rspOf m0 - BitVec.ofNat 64 S) (S - 8) q :=
+  keep_offCore (h := h.core) (hS := hS) (hq := hq)
+
 /-- **The cuts' regions hold no byte that the runtime may get**: they are off the workers' lines and the blocks that
 the fragment frees. -/
-theorem keep_loose (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
+theorem keep_looseCore (h : BuildPreCore cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
     (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) : ¬ LooseA σ0 T sc a m0 q := by
-  obtain ⟨ho, hs, -⟩ := keep_off h hS hq
+  obtain ⟨ho, hs, -⟩ := keep_offCore h hS hq
   have hF := h.frame
   have hrt := h.rtPre
   -- the lines are scratch regions, and live blocks when they are not empty
@@ -302,7 +321,7 @@ theorem keep_loose (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
       ¬ (∃ i < T, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q) ∧ ¬ InRegions a.taken q :=
           fun hb ↦ by
     obtain ⟨r, hr, hin⟩ := mem_back hb
-    exact ⟨fun ⟨i, hi, hl⟩ ↦ back_scratch h hr hin (line i hi hl), back_taken h hr hin⟩
+    exact ⟨fun ⟨i, hi, hl⟩ ↦ back_scratchCore h hr hin (line i hi hl), back_takenCore h hr hin⟩
   have rd : ∀ {r : BitVec 64 × Nat}, r ∈ buildReads proveBuildLoc m0 ++ [(tb + addrOf inTaskDtpoffLabel, 1)] →
       InRange r.1 r.2 q →
       ¬ (∃ i < T, InRange (lineBlock (sc.lines i)).1 (lineBlock (sc.lines i)).2 q) ∧ ¬ InRegions a.taken q := by
@@ -326,7 +345,7 @@ theorem keep_loose (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
   rcases hr with (((((rfl | rfl | rfl) | (rfl | rfl)) | ⟨l, hl, rfl⟩) | ⟨x, hx, rfl⟩) | rfl)
   · have hfr : Fragment.InFrag m0 2888 q := hin
     refine ⟨fun ⟨i, hi, hl⟩ ↦ (hF.byte hfr).2 (line i hi hl), fun ⟨b, hb, hb'⟩ ↦ ?_⟩
-    refine (region_off h (List.mem_append_left _ (tak b hb)) hb').1 ((entry_scratch h).2 ?_)
+    refine (region_offCore h (List.mem_append_left _ (tak b hb)) hb').1 ((entry_scratchCore h).2 ?_)
     rw [hF.inFrag_iff] at hfr
     omega
   · exact rd (by simp [buildReads]) hin
@@ -343,9 +362,19 @@ theorem keep_loose (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
     · exact back hb
   · exact rd (by simp [buildReads]) hin
 
+/-- `keep_loose` from `BuildPreCore` (`keep_looseCore`). -/
+theorem keep_loose (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
+    (hq : InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) q) : ¬ LooseA σ0 T sc a m0 q :=
+  keep_looseCore (h := h.core) (hS := hS) (hq := hq)
+
 /-- What the runtime may get is outer memory. -/
+theorem outA_looseCore (h : BuildPreCore cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
+    (hq : LooseA σ0 T sc a m0 q) : OutA (tb + addrOf inTaskDtpoffLabel) m0 q := fun hk ↦ keep_looseCore h hS hk hq
+
+/-- `outA_loose` from `BuildPreCore` (`outA_looseCore`). -/
 theorem outA_loose (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S) {q : BitVec 64}
-    (hq : LooseA σ0 T sc a m0 q) : OutA (tb + addrOf inTaskDtpoffLabel) m0 q := fun hk ↦ keep_loose h hS hk hq
+    (hq : LooseA σ0 T sc a m0 q) : OutA (tb + addrOf inTaskDtpoffLabel) m0 q :=
+  outA_looseCore (h := h.core) (hS := hS) (hq := hq)
 
 omit [Kraken.Labels] in
 theorem loose_own {q : BitVec 64} (h : σ0.own q ∨ Unm m0 q) : LooseA σ0 T sc a m0 q :=
@@ -389,7 +418,7 @@ variable [Host] {k : Nat} {rt rt₀ : Runtime} {S Sr : Nat} {σ0 σ σ' : RtStat
 
 /-- **The frame's aligned slots at the cut `B` after an edge** from a cut of the fragment, `B`'s region 0 the frame
 and its facts `frameAligned`, the ghost 17 kept. -/
-theorem aligned_at (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem aligned_atCore (h : BuildPreCore cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {B : Cut2} (hrs : B.rs[0]? = some (17,
         2896)) (hb : B.bounds = frameAligned)
     {g' : Nat → BitVec 64} (h17 : g' 17 = g 17) (d : MachineData) :
@@ -398,6 +427,14 @@ theorem aligned_at (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBu
   refine frameAligned_ok h.frame.1 h.frame.2.1 h.2.1 ?_
   show (B.regions g')[0]? = _
   rw [Cut.regions_get, hrs, Option.map_some, h17, Fragment.base17 hA]
+
+/-- `aligned_at` from `BuildPreCore` (`aligned_atCore`). -/
+theorem aligned_at (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {B : Cut2} (hrs : B.rs[0]? = some (17,
+        2896)) (hb : B.bounds = frameAligned)
+    {g' : Nat → BitVec 64} (h17 : g' 17 = g 17) (d : MachineData) :
+    ∀ q ∈ B.bounds, (q.1.eval (B.envAt k g' d)).toNat < q.2 :=
+  aligned_atCore (h := h.core) (hA := hA) (hrs := hrs) (hb := hb) (h17 := h17) (d := d)
 
 omit [Host] in
 /-- A call leaf's check bounds its writes. -/
@@ -408,8 +445,8 @@ theorem writes_of_callOk2 {σ : List (Nat × Sym)} {res : List (Reg64 × Nat)} {
   exact h.1.1.1.1.2
 
 /-- A frame byte may be written along the fragment. -/
-theorem Along.inFrag {it : BitVec 64} {d : MachineData} (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc
-    a m0) (hS : 8 ≤ S)
+theorem Along.inFragCore {it : BitVec 64} {d : MachineData}
+    (h : BuildPreCore cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     (hr : Along rt S σ0 it m0 σ d) {q : BitVec 64} (hq : Fragment.InFrag m0 2888 q) : ¬ σ.own q ∧ GotApart q 1 ∧
         (d.dmem.get? q).isSome := by
   have hF := h.frame
@@ -418,15 +455,30 @@ theorem Along.inFrag {it : BitVec 64} {d : MachineData} (h : BuildPreAt cold rt�
     fun l hl i hi hin ↦ hF.gotApart l hl i hi (BarFix.one hin ▸ hq), hr.kept q (hF.byte hq).1
         (hF.isSome h.rtPre.1 hS hq)⟩
 
+/-- `Along.inFrag` from `BuildPreCore` (`Along.inFragCore`). -/
+theorem Along.inFrag {it : BitVec 64} {d : MachineData} (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc
+    a m0) (hS : 8 ≤ S)
+    (hr : Along rt S σ0 it m0 σ d) {q : BitVec 64} (hq : Fragment.InFrag m0 2888 q) : ¬ σ.own q ∧ GotApart q 1 ∧
+        (d.dmem.get? q).isSome :=
+  Along.inFragCore h.core hS hr hq
+
 /-- **A walk that writes only frame bytes.** -/
-theorem Along.walk (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+theorem Along.walkCore (h : BuildPreCore cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2888 + 8))
     (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
     {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
     (hw : writesWithin S' lim = true) : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data :=
   hr.write (hm.kept_ro hA.wf) (hm.sameOutside_within hA.wf hw) fun q hq ↦ by
     have hf := Fragment.inFrag_of_inLim (Fragment.region0 hA hrs st.data) h.frame.noWrap hlim hq
-    exact ⟨(hr.inFrag h hS hf).1, (hr.inFrag h hS hf).2.1, (hr.inFrag h hS hf).2.2, .inl hf⟩
+    exact ⟨(hr.inFragCore h hS hf).1, (hr.inFragCore h hS hf).2.1, (hr.inFragCore h hS hf).2.2, .inl hf⟩
+
+/-- `Along.walk` from `BuildPreCore` (`Along.walkCore`). -/
+theorem Along.walk (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hS : 8 ≤ S)
+    {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2888 + 8))
+    (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ st.data) (hm : Match (A.envAt k g st.data) S' st1.data)
+    {lim : List (Nat × Nat × Nat)} (hlim : lim.all (fun q ↦ q.1 == 0 && decide (q.2.2 ≤ 2888 + 8)) = true)
+    (hw : writesWithin S' lim = true) : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data :=
+  Along.walkCore (h := h.core) (hS := hS) (hA := hA) (hrs := hrs) (hr := hr) (hm := hm) (hlim := hlim) (hw := hw)
 
 /-- **A callee's runtime precondition**, entered at the frame's base. -/
 theorem Along.pre {it : BitVec 64} {d : MachineData} (hr : Along rt S σ0 it m0 σ d) (hrt : RtPre rt S σ0 m0)
@@ -437,7 +489,7 @@ theorem Along.pre {it : BitVec 64} {d : MachineData} (hr : Along rt S σ0 it m0 
 /-- **A call into the runtime** given nothing, entered at the frame's base with `Sr + 8 ≤ S` bytes, every byte of the
 cut's regions one of the
 start's (`keptRegions`): its `RtPost` as a `CallEff`. -/
-theorem callEffA (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+theorem callEffACore (h : BuildPreCore cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 A P g st)
     (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
       InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i))
@@ -453,11 +505,25 @@ theorem callEffA (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuil
     (Fragment.callee_scratch h.rtPre.1 hSr hrsp hq).1
   refine CallEff.of_rt_in hpost ((KeptOff.rel hr.kept).mono_rt fun q hq ↦ loose_own (.inl hq)) (fun q hq ↦ .inl
       (loose_own (hr.own q hq)))
-    (fun q hq ↦ .inl (outA_loose h hS8 hq)) (fun q hq ↦ .inl fun hk ↦ (keep_off h hS8 hk).2.2 (hsc q hq))
+    (fun q hq ↦ .inl (outA_looseCore h hS8 hq)) (fun q hq ↦ .inl fun hk ↦ (keep_offCore h hS8 hk).2.2 (hsc q hq))
         (fun _ h ↦ h.elim)
     (fun r b n hr i hi ↦ hm.kept_ro hA.wf _ (hA.wf.mapped r b n hr i hi)) fun r b n hb i hi ↦ ?_
-  have hk := keep_off h hS8 (hreg r b n hb i hi)
+  have hk := keep_offCore h hS8 (hreg r b n hb i hi)
   exact fun hx ↦ hx.elim (fun ho ↦ (hr.own _ ho).elim hk.1 fun hu ↦ unm_none hu hk.2.1) fun hs ↦ hk.2.2 (hsc _ hs)
+
+/-- `callEffA` from `BuildPreCore` (`callEffACore`). -/
+theorem callEffA (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0) (hSr : Sr + 8 ≤ S)
+    (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 A P g st)
+    (hreg : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt k g st.data).regions[r]? = some (b, n) → ∀ i < n,
+      InRegions (keptRegions (tb + addrOf inTaskDtpoffLabel) m0) (b + BitVec.ofNat 64 i))
+    (hm : Match (A.envAt k g st.data) S' st1.data) (hrsp : rspOf st1.data = Fragment.fragBase m0)
+    (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ st1.data) {d2 : MachineData}
+    (hpost : RtPost rt Sr σ σ' (fun _ ↦ False) st1.data d2) {B : Cut2} {g' : Nat → BitVec 64} {p : Nat} {clim : List
+        (Nat × Nat × Nat)} :
+    CallEff (A.envAt k g st.data) (OutA (tb + addrOf inTaskDtpoffLabel) m0) m0 B g' p clim
+      (fun q ↦ σ.own q ∨ scratch st1.data Sr q ∨ (st1.data.dmem.get? q).isNone) st1.data d2 (rtRel
+          (LooseA σ0 T sc a m0)) :=
+  callEffACore (h := h.core) (hSr := hSr) (hA := hA) (hreg := hreg) (hm := hm) (hrsp := hrsp) (hr := hr) (hpost := hpost)
 
 omit [Host] in
 /-- A region of `labR` at its label is one of the start's. -/
