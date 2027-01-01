@@ -99,8 +99,7 @@ def rowC9_11 : Row where
     keccakCallPremise "+ SliceAt of the stack" start call entry "SliceAt",
     keccakCallPremise "+ reg st .r8 = stackAddr + 8 * off" start call entry "r8",
     keccakCallPremise "+ sh is the shape of steps" start call entry "sh",
-    keccakCallPremise "+ col is the window of the stack" start call entry "col",
-    .notChecked "+ FromCommittedPre: rt.Inv" "a free predicate"] ++
+    keccakCallPremise "+ col is the window of the stack" start call entry "col"] ++
     pre fun p ↦ s!"+ FromCommittedPre.{p}"
 
 def rowC9_11_spec : Row where
