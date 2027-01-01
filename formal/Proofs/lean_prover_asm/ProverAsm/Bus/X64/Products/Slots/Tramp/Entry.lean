@@ -87,10 +87,10 @@ theorem entry_call {C : WConf} (hp : Placed tc.code k) {S S' : Nat} {y : SlotVie
   let ret0 := (Host.addrOf (k + tc.o 0 + (tc.b 0).length)).toBitVec
   let env : Env := { Env.ofMachine m [(fb (3 * tc.m3) m, fr (3 * tc.m3) + 8), (y.data, 16)] (fun _ ↦ 0) ret0 with
     roRegions := [1] }
-  have hdJ : ∀ i < 16, JS y cell inputs W (y.data + BitVec.ofNat 64 i) := fun i hi ↦ by
+  have hdJ : ∀ i < 16, JS y c.worker cell inputs W (y.data + BitVec.ofNat 64 i) := fun i hi ↦ by
     rcases Nat.lt_or_ge i 8 with h | h
     · exact word_JS (y := y) (v := y.v.toNat) (by simp [SlotView.words]) h
-    · have := word_JS (y := y) (cell := cell) (inputs := inputs) (W := W) (a := off y.data 8)
+    · have := word_JS (y := y) (w := c.worker) (cell := cell) (inputs := inputs) (W := W) (a := off y.data 8)
         (v := y.rc.toNat) (by simp [SlotView.words]) (i := i - 8) (by omega)
       rwa [off, BitVec.add_assoc, ← BitVec.ofNat_add, show 8 + (i - 8) = i by omega] at this
   have hdm : Mapped m.dmem y.data 16 := fun i hi ↦ hx.JS_mapped (hdJ i hi)
@@ -243,7 +243,7 @@ theorem entry_run (hp : Placed tc.code k) {rt : Runtime} {S S' : Nat} {tb : BitV
         fun l hl i hi h ↦ hx.offGot _ (.inr (hfrRet _ h)) l hl i hi (by simp [InRange]),
       fun l hl i hi h ↦ hx.offGot _ (.inr (hscr1 _ h)) l hl i hi (by simp [InRange])⟩
   have hrdi1' := h1.rdi
-  have htlsJ : ∀ i < 16, JS y cell inputs W (addrOf tlsIndex + BitVec.ofNat 64 i) := fun i hi ↦
+  have htlsJ : ∀ i < 16, JS y c.worker cell inputs W (addrOf tlsIndex + BitVec.ofNat 64 i) := fun i hi ↦
     .inl (.inr (.inr (.inl (inRange_self_add hi (by decide)))))
   have htlsFr : ∀ i < 16, ¬ InRange (fb (3 * tc.m3) m) (fr (3 * tc.m3)) (addrOf tlsIndex + BitVec.ofNat 64 i) :=
     fun i hi h ↦ hx.frame_notJS (by

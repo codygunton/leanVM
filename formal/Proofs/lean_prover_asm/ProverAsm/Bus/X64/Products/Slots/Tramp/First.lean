@@ -88,7 +88,7 @@ theorem yAt_keep [Kraken.Labels] {env : Env} {S' : SState} {st st' : MachineData
 
 section
 variable [Kraken.Labels] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
+  {P : DataMem → Prop} {inputs W W₀ : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
 
 /-- A block of the head that writes only the frame below the saved registers and the slot's tag
 keeps the memory it starts from but there. -/
@@ -120,14 +120,14 @@ end
 
 section
 variable [Host] {tc : TrampCode} {k S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
+  {P : DataMem → Prop} {inputs W W₀ : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
   {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)}
   {Q : Nat → DataMem → Prop} {dT : DataMem}
 variable {C : WConf} [FrW C S y c m]
 
 /-- The frame's environment and `yS` at a state of `FirstAt`. -/
 theorem FirstAt.match (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
-    (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {st : MachineState}
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {st : MachineState}
     (h : FirstAt tc S y val out c m dT st) :
     (Env.ofMachine st.data [(fb (3 * tc.m3) m, fr (3 * tc.m3) + 8)] (fun _ ↦ 0) 0).WF ∧
       Match (Env.ofMachine st.data [(fb (3 * tc.m3) m, fr (3 * tc.m3) + 8)] (fun _ ↦ 0) 0)
@@ -141,7 +141,7 @@ theorem FirstAt.match (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
 
 /-- **Into the loop**: `b9` from `FirstAt`, another task left. -/
 theorem first_b9 (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
-    (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {st : MachineState}
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {st : MachineState}
     (h : FirstAt tc S y val out c m dT st) (hpc : st.pc = Host.addrOf (k + tc.o 9))
     (hlt : c.start + 1 < c.stop) :
     Eventually C.tr (LoopAt tc k S y val out c m dT (c.start + 1)) st := by
@@ -172,7 +172,7 @@ theorem FirstAt.epi {st : MachineState} (h : FirstAt tc S y val out c m dT st)
 
 /-- **To the epilogue**: `b6` from `FirstAt`, the claim's only task done. -/
 theorem first_b6 (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
-    (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {st : MachineState}
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {st : MachineState}
     (h : FirstAt tc S y val out c m dT st) (hpc : st.pc = Host.addrOf (k + tc.o 6))
     (heq : c.start + 1 = c.stop) :
     Eventually C.tr (EpiAt tc k S y val out c m dT) st := by

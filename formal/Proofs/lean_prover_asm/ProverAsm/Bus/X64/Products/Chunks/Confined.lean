@@ -38,7 +38,7 @@ end ChunksView
 /-- **A `for_each_chunks_mut` job's claims, confined** (`ChunksJobSpec`'s parameters), for any set of stops. -/
 def ChunksRunIn [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (i : Fin 6) (y : ChunksView) (vt : BitVec 64) (P : DataMem → Prop)
     (inputs : BitVec 64 → Prop) (vals : Nat → List E) : Prop :=
-  ∀ T stop, ClaimRunIn rt S T ⟨y.data, vt, y.tasks, Kraken.label! (trampoline i)⟩ cell (y.Good P inputs) (y.Bytes inputs) (y.eff vals) y.W
+  GotOff y.Dst → ∀ T stop, ClaimRunIn rt S T ⟨y.data, vt, y.tasks, Kraken.label! (trampoline i)⟩ cell (y.Good P inputs) (y.Bytes inputs) (y.eff vals) y.W
     (fun _ ↦ y.Rd inputs) stop
 
 /-- **`fold_scalar`'s job, confined** (`FoldScalarJobSpec`). -/
@@ -124,7 +124,7 @@ theorem ChunksRunIn.dispatch (hd : DrainSpecMachine rt S cell off)
     · exact .inl (.inr (.inl h))
     · exact .inl (.inr (.inr h))
     · exact .inr h
-  refine ClaimRunIn.dispatch hd hA (hrun T stop) ⟨fun c d _ hp ↦ ChunksView.get?_eff_out hF hnw c d hp,
+  refine ClaimRunIn.dispatch hd hA (hrun (hJ0.gotOff hA.rtAt.2.2) T stop) ⟨fun c d _ hp ↦ ChunksView.get?_eff_out hF hnw c d hp,
       fun c d d' _ _ hp ↦ ChunksView.get?_eff_in hF hnw c d d' hp, fun c i hi ↦ ⟨fun h ↦ hJ0.cell hi (.inl (.inl (ChunksView.W_dst h))), fun h ↦ ?_⟩⟩
     (fun c c' _ _ hcc q hq ↦ ⟨ChunksView.W_apart hcc hq, fun h ↦ hgood.rd_dst hg h (ChunksView.W_dst hq)⟩)
     (fun stk mem ↦ (hJ stk mem).ok (fun _ ↦ hR) fun _ _ _ h ↦ ChunksView.W_dst h)

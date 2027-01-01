@@ -28,14 +28,14 @@ public section
 
 section
 variable [Host] {tc : TrampCode} {k S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
+  {P : DataMem → Prop} {inputs W W₀ : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
   {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)}
   {Q : Nat → DataMem → Prop} {dT : DataMem}
 variable {C : WConf} [FrW C S y c m]
 
 /-- **The epilogue**: the slot put back, the saved registers popped, back at the return address. -/
 theorem epi_run (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
-    (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {st : MachineState}
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {st : MachineState}
     (h : EpiAt tc k S y val out c m dT st) :
     Eventually C.tr (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg m r) ∧
@@ -53,7 +53,7 @@ theorem epi_run (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks 
   let env := frameEnv m st.data (fr (3 * tc.m3)) [(y.slot c.worker, 8 + 32 * (3 * tc.m3))]
   have hkept : KeptOff O m.dmem st.data.dmem := fun q hno hq ↦
     h.mid.2 q (eT_kept hok.loc _ q (hT.kept q hno hq))
-  have Js : ∀ i < 8 + 32 * (3 * tc.m3), JS y cell inputs W (y.slot c.worker + BitVec.ofNat 64 i) := fun i hi ↦
+  have Js : ∀ i < 8 + 32 * (3 * tc.m3), JS y c.worker cell inputs W (y.slot c.worker + BitVec.ofNat 64 i) := fun i hi ↦
     hx.slotB_JS (hx.slotB_add hi)
   have hwf : env.WF :=
     Env.wf_of ⟨⟨hx.frame_mid hok hT h.mid, hx.frame_noWrap⟩,
@@ -78,8 +78,8 @@ theorem epi_run (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks 
       inRange_add_lt ho2 (by have := hx.frame_noWrap; omega)
     rw [h.mid.1 _ fun hl ↦ hl.elim (fun hl ↦ by rw [low_iff hx, hx.fb_add_toNat ho2] at hl; omega)
       (fun hs ↦ hx.frame_notJS hin (hx.slotB_JS hs))]
-    exact eT_same hok.loc fun j _ hj hw ↦ hx.frame_notJS hin
-      (.inr (.inr (.inr (hok.inW j (lt_of_lt_of_le hj hx.claim.2.1) _ hw))))
+    exact eT_same hok.loc fun j hj0 hj hw ↦ hx.frame_notJS hin
+      (.inr (.inr (.inr (OutIn.mem j hj0 hj _ hw))))
   have hload : ∀ (o : Nat) (r : Reg64), fr (3 * tc.m3) - 48 ≤ o → o + 8 ≤ fr (3 * tc.m3) →
       WordAt dT (fb (3 * tc.m3) m + BitVec.ofNat 64 o) 8 (reg m r).toNat → (Sym.load 0 o 8).eval env = reg m r := by
     intro o r ho1 ho2 hw

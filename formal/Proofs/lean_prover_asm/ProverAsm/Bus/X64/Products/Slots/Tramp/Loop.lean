@@ -110,14 +110,14 @@ theorem envF_wf {n : Nat} {m st : MachineData} (hmap : Mapped st.dmem (fb n m) (
 
 section
 variable [Host] {tc : TrampCode} {k S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData} {Stp : MachineState → Prop}
+  {P : DataMem → Prop} {inputs W W₀ : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData} {Stp : MachineState → Prop}
   {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)}
   {Q : Nat → DataMem → Prop} {rt : Runtime} {dT : DataMem}
 variable {C : WConf} [FrW C S y c m] [OutW C outs c]
 
 /-- The frame is mapped along the claim. -/
 theorem Ctx.frame_mid (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
-    (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {i : Nat}
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hT : MemOk (3 * tc.m3) S O m dT) {i : Nat}
     {d : DataMem} (hmid : Mid S y c.worker m (eT out c dT i) d) :
     Mapped d (fb (3 * tc.m3) m) (fr (3 * tc.m3) + 8) := fun j hj ↦
   hmid.2 _ (eT_kept hok.loc i _ (hT.kept _ (hx.frame_off hj) (hx.frame_mapped j hj)))
@@ -144,9 +144,9 @@ theorem Ctx.mid_frame (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m) 
 /-- **One turn of the loop**: from `L7` before task `i`, task `i`'s value folded in, at `L7` before
 task `i + 1` or, past the last task, at the epilogue; or at a stop entry. -/
 theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec C Stp rt S' tc.cl y tasks P inputs val outs Q)
-    (hok : OutsOk y tasks W val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
     (hrt : GotIn O m.dmem) (hT : MemOk (3 * tc.m3) S O m dT)
-    (hdd : rt.DataOk (ClaimW y S W m) dT) {i : Nat} {st : MachineState}
+    (hdd : rt.DataOk (ClaimW y c.worker S W m) dT) {i : Nat} {st : MachineState}
     (h : LoopAt tc k S y val out c m dT i st) :
     Eventually C.tr (fun st' ↦ LoopAt tc k S y val out c m dT (i + 1) st' ∨
       EpiAt tc k S y val out c m dT st' ∨ Stp st') st := by
@@ -276,9 +276,9 @@ theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec C Stp rt S' tc.cl 
 /-- **The loop**: from `L7` before task `i`, the epilogue with every task folded in, or a stop
 entry. -/
 theorem loop_run (hp : Placed tc.code k) (hcl : SlotTaskSpec C Stp rt S' tc.cl y tasks P inputs val outs Q)
-    (hok : OutsOk y tasks W val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
     (hrt : GotIn O m.dmem) (hT : MemOk (3 * tc.m3) S O m dT)
-    (hdd : rt.DataOk (ClaimW y S W m) dT) :
+    (hdd : rt.DataOk (ClaimW y c.worker S W m) dT) :
     ∀ (l i : Nat) (st : MachineState), c.stop - i = l → LoopAt tc k S y val out c m dT i st →
       Eventually C.tr (fun st' ↦ EpiAt tc k S y val out c m dT st' ∨ Stp st') st := by
   intro l

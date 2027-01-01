@@ -71,7 +71,7 @@ theorem gotAt_of [Kraken.Labels] {m st : MachineData} {S S' : Nat} {areas : List
 
 section
 variable [Kraken.Labels] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
+  {P : DataMem → Prop} {inputs W W₀ : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData}
 
 /-- The closure's GOT slots at the claim's start, off its stack and off `areas`. -/
 theorem Ctx.gotAt (hx : Ctx n S S' y cell tasks P inputs W O c m) (hg : GotIn O m.dmem) {areas : List (BitVec 64 × Nat)}
@@ -101,7 +101,7 @@ end
 
 section
 variable [Host] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData} {Stp : MachineState → Prop}
+  {P : DataMem → Prop} {inputs W W₀ : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData} {Stp : MachineState → Prop}
   {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)}
   {Q : Nat → DataMem → Prop}
 variable {C : WConf} [FrW C S y c m] [OutW C outs c]
@@ -110,9 +110,9 @@ variable {C : WConf} [FrW C S y c m] [OutW C outs c]
 the return address with RSP `fb + 8`, the callee-saved registers kept, task `i`'s value at the
 buffer, memory `Mid` of `eT (i + 1)`, the frame from `fb + 8` kept but for the buffer. -/
 theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec C Stp rt S' cl y tasks P inputs val outs Q)
-    (hok : OutsOk y tasks W val out outs Q) (hx : Ctx n S S' y cell tasks P inputs W O c m)
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hx : Ctx n S S' y cell tasks P inputs W O c m)
     (hrt : GotIn O m.dmem) {dT : DataMem} (hT : MemOk n S O m dT)
-    (hdd : rt.DataOk (ClaimW y S W m) dT)
+    (hdd : rt.DataOk (ClaimW y c.worker S W m) dT)
     {st : MachineState} (hpc : st.pc = Kraken.label! cl) (hrsp : rspOf st.data = fb n m)
     {buf : Nat} (hb1 : 8 ≤ buf) (hb2 : buf + 32 * n + 48 ≤ fr n)
     (hrdi : reg st.data .rdi = fb n m + BitVec.ofNat 64 buf) (hrsi : reg st.data .rsi = y.env)
@@ -141,9 +141,9 @@ theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec C Stp rt S' cl
     hmid.2 q (eT_kept hloc i q (hT.kept q hno hq))
   have hsame : ∀ p, ¬ Low m S p → ¬ y.SlotB c.worker p → ¬ W p → ¬ scratch m S p → ¬ O p →
       (m.dmem.get? p).isSome → st.data.dmem.get? p = m.dmem.get? p := fun p hl hs hw hsc ho hm ↦ by
-    rw [hmid.1 p fun h ↦ h.elim hl hs, eT_same hloc fun j _ hj hw' ↦ hw (hok.inW j (by omega) p hw')]
+    rw [hmid.1 p fun h ↦ h.elim hl hs, eT_same hloc fun j hj0 hj hw' ↦ hw (OutIn.mem j hj0 (by omega) p hw')]
     exact hT.same p hsc ho hm
-  have hJsame : ∀ p, JS y cell inputs W p → ¬ y.Slots p → ¬ W p → st.data.dmem.get? p = m.dmem.get? p :=
+  have hJsame : ∀ p, JS y c.worker cell inputs W p → ¬ y.Slots p → ¬ W p → st.data.dmem.get? p = m.dmem.get? p :=
     fun p hp hs hw ↦ hsame p (hx.JS_notLow hp) (fun h ↦ hs (hx.slotB_slots h)) hw
       (fun h ↦ hx.JS_off hp (by rw [scratch_iff hx.st] at h; omega)) (hx.offRt p (.inl hp)) (hx.JS_mapped hp)
   -- The callee's stack, inside the trampoline's below its saved registers.
@@ -179,25 +179,25 @@ theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec C Stp rt S' cl
     rw [hbufN] at h
     rw [low_iff hx]
     omega
-  have hbufJS : ∀ p, InRange (fb n m + BitVec.ofNat 64 buf) (24 * y.k) p → ¬ JS y cell inputs W p :=
+  have hbufJS : ∀ p, InRange (fb n m + BitVec.ofNat 64 buf) (24 * y.k) p → ¬ JS y c.worker cell inputs W p :=
     fun p h hj ↦ hx.JS_notLow hj (hbufLow p h)
   have hbufNW : NoWrap (fb n m + BitVec.ofNat 64 buf) (24 * y.k) := by
     unfold NoWrap; rw [hx.fb_add_toNat (by omega)]; omega
-  have hWJS : ∀ p, InRegions (outs i) p → JS y cell inputs W p := fun p h ↦
-    .inr (.inr (.inr (hok.inW i hiT p h)))
+  have hWJS : ∀ p, InRegions (outs i) p → JS y c.worker cell inputs W p := fun p h ↦
+    .inr (.inr (.inr (OutIn.mem i hi1 hi2 p h)))
   have hstkNW : NoWrap (rspOf st.data - BitVec.ofNat 64 S') (S' + 8) := by
     unfold NoWrap; rw [hstkN]; omega
   have hstkIn : ∀ p, InRange (rspOf st.data - BitVec.ofNat 64 S') (S' + 8) p → scratchRet st.data S' p :=
     fun p h ↦ h
   -- A region of job bytes is off the callee's stack.
   have hoffJS : ∀ {a : BitVec 64} {k : Nat}, NoWrap a k → 0 < k →
-      (∀ j < k, JS y cell inputs W (a + BitVec.ofNat 64 j)) → OffStack st.data S' a k := fun hnw hk hj ↦
+      (∀ j < k, JS y c.worker cell inputs W (a + BitVec.ofNat 64 j)) → OffStack st.data S' a k := fun hnw hk hj ↦
     ⟨hnw, apart_symm (apart_of_not_inRange hstkNW (by omega) hk fun j hj' hin ↦
       hx.J _ (hretRet _ (hstkIn _ hin)) (hj j hj'))⟩
   have hin1 : ∀ x : BitVec 64, InRange x 1 x := fun x ↦ by simp [InRange]
   have hinR : ∀ {a : BitVec 64} {k j : Nat}, NoWrap a k → j < k → InRange a k (a + BitVec.ofNat 64 j) :=
     fun {a _ _} hnw hj ↦ inRange_add_lt hj (by unfold NoWrap at hnw; omega)
-  have hrW : ∀ r ∈ outs i, ∀ j < r.2, JS y cell inputs W (r.1 + BitVec.ofNat 64 j) := fun r hr j hj ↦
+  have hrW : ∀ r ∈ outs i, ∀ j < r.2, JS y c.worker cell inputs W (r.1 + BitVec.ofNat 64 j) := fun r hr j hj ↦
     hWJS _ ⟨r, hr, inRange_add_lt hj (by have := hok.noWrap i hiT r hr; unfold NoWrap at this; omega)⟩
   -- The closure's precondition.
   let outs' := (reg st.data .rdi, 24 * y.k) :: outs i
@@ -218,7 +218,7 @@ theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec C Stp rt S' cl
       rcases List.mem_cons.mp hr with rfl | hr
       · rw [hrdi] at hpr
         exact hbufJS p hpr (.inr (.inl hp))
-      · exact (hx.ap p (.inr hp)).2 (hok.inW i hiT p ⟨r, hr, hpr⟩)
+      · exact (hx.ap p (.inr hp)).2 (OutIn.mem i hi1 hi2 p ⟨r, hr, hpr⟩)
     · have hl : ["memcpy", "memset"].Sublist runtimeSyms := by decide
       have hg := hx.gotAt hrt (areas := outs') (by
         intro r hr
@@ -229,7 +229,7 @@ theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec C Stp rt S' cl
             have := (hbufN _).mp h
             rw [scratchRet_iff hx.st]; omega)) l hl' j hj (hin1 _)
         · refine ⟨hok.noWrap i hiT r hr, hok.pos i hiT r hr, fun l hl' j hj h ↦ ?_⟩
-          exact hx.offGot _ (.inl (.inr (hok.inW i hiT _ ⟨r, hr, h⟩))) l hl' j hj (hin1 _))
+          exact hx.offGot _ (.inl (.inr (OutIn.mem i hi1 hi2 _ ⟨r, hr, h⟩))) l hl' j hj (hin1 _))
       refine gotAt_of hg (fun l hl' j hj ↦ ?_) (by rw [hstkN, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega)
         (by rw [hstkN, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega)
       have hlR : l ∈ runtimeSyms := hl.subset hl'
@@ -268,7 +268,7 @@ theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec C Stp rt S' cl
       rcases List.mem_cons.mp hr with rfl | hr
       · rw [hrdi] at hpr
         exact hbufJS p hpr (.inr (.inr (.inl hp)))
-      · exact (hx.ap p (.inl hp)).2 (hok.inW i hiT p ⟨r, hr, hpr⟩)
+      · exact (hx.ap p (.inl hp)).2 (OutIn.mem i hi1 hi2 p ⟨r, hr, hpr⟩)
   have hlowR : ∀ p, Low m S p → scratchRet m S p := fun p h ↦ by
     have := (low_iff hx).mp h
     rw [scratchRet_iff hx.st]
@@ -276,15 +276,15 @@ theorem task_call {rt : Runtime} {cl : Label} (hcl : SlotTaskSpec C Stp rt S' cl
   have hdr : TaskData rt S' outs' st.data := ⟨⟨hpre.2.2.1, hdf⟩, fun p b hp ↦ by
     obtain ⟨h1, h2⟩ := hdd p b hp
     refine ⟨?_, fun h ↦ h2 ?_⟩
-    · rw [hmid.1 p fun h ↦ h2 (h.elim (fun h ↦ .inl (hlowR p h)) fun h ↦ .inr (.inl (hx.slotB_slots h))),
-        eT_same hloc fun j _ hj hw ↦ h2 (.inr (.inr (hok.inW j (by omega) p hw)))]
+    · rw [hmid.1 p fun h ↦ h2 (h.elim (fun h ↦ .inl (hlowR p h)) fun h ↦ .inr (.inl h)),
+        eT_same hloc fun j hj0 hj hw ↦ h2 (.inr (.inr (OutIn.mem j hj0 (by omega) p hw)))]
       exact h1
     · rcases h with h | ⟨r, hr, hpr⟩
       · exact .inl (hretRet p h)
       · rcases List.mem_cons.mp hr with rfl | hr
         · rw [hrdi] at hpr
           exact .inl (hlowR p (hbufLow p hpr))
-        · exact .inr (.inr (hok.inW i hiT p ⟨r, hr, hpr⟩))⟩
+        · exact .inr (.inr (OutIn.mem i hi1 hi2 p ⟨r, hr, hpr⟩))⟩
   have hP : TaskPre S' inputs P outs' st.data ∧ reg st.data .rsi = y.env ∧ (reg st.data .rdx).toNat = i ∧
       TaskData rt S' outs' st.data :=
     ⟨hpre, hrsi, by rw [hrdx, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hi64], hdr⟩

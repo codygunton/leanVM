@@ -51,9 +51,9 @@ theorem Ctx.cell_dT (hx : Ctx n S S' y cell tasks P inputs W O c m) {dT : DataMe
 /-- The bytes of consecutive words of the view are job bytes. -/
 theorem words_JS {a : BitVec 64} {k : Nat}
     (h : ∀ j < k, ∃ v, (a + BitVec.ofNat 64 (8 * j), v) ∈ y.words) {i : Nat} (hi : i < 8 * k) :
-    JS y cell inputs W (a + BitVec.ofNat 64 i) := by
+    JS y c.worker cell inputs W (a + BitVec.ofNat 64 i) := by
   obtain ⟨v, hv⟩ := h (i / 8) (by omega)
-  have := word_JS (cell := cell) (inputs := inputs) (W := W) hv (i := i % 8) (Nat.mod_lt _ (by decide))
+  have := word_JS (w := c.worker) (cell := cell) (inputs := inputs) (W := W) hv (i := i % 8) (Nat.mod_lt _ (by decide))
   rwa [BitVec.add_assoc, ← BitVec.ofNat_add, show 8 * (i / 8) + i % 8 = i by omega] at this
 
 /-- The bytes of consecutive words of the view are no slot's. -/
@@ -90,14 +90,14 @@ theorem load_of_wordAt {E : Env} {r o : Nat} {a x : BitVec 64} (hb : E.base r = 
 /-- **`env2` is well formed** at a memory that keeps the entry's mapped memory and its job bytes. -/
 theorem Ctx.env2_wf (hx : Ctx n S S' y cell tasks P inputs W O c m)
     {st : MachineData} (hk : KeptOff O m.dmem st.dmem)
-    (hJ : ∀ p, JS y cell inputs W p → st.dmem.get? p = m.dmem.get? p) (ret : BitVec 64) :
+    (hJ : ∀ p, JS y c.worker cell inputs W p → st.dmem.get? p = m.dmem.get? p) (ret : BitVec 64) :
     (env2 n m y c.worker st ret).WFRo := by
-  have hmJ : ∀ {a : BitVec 64} {k : Nat}, (∀ i < k, JS y cell inputs W (a + BitVec.ofNat 64 i)) →
+  have hmJ : ∀ {a : BitVec 64} {k : Nat}, (∀ i < k, JS y c.worker cell inputs W (a + BitVec.ofNat 64 i)) →
       Mapped st.dmem a k := fun h i hi ↦ by rw [hJ _ (h i hi)]; exact hx.JS_mapped (h i hi)
-  have Jd : ∀ i < 16, JS y cell inputs W (y.data + BitVec.ofNat 64 i) := fun i hi ↦ words_JS data_words hi
-  have Jv : ∀ i < 24, JS y cell inputs W (y.v + BitVec.ofNat 64 i) := fun i hi ↦ words_JS v_words hi
-  have Jr : ∀ i < 8, JS y cell inputs W (y.rc + BitVec.ofNat 64 i) := fun i hi ↦ words_JS rc_words hi
-  have Js : ∀ i < 8 + 32 * n, JS y cell inputs W (y.slot c.worker + BitVec.ofNat 64 i) := fun i hi ↦
+  have Jd : ∀ i < 16, JS y c.worker cell inputs W (y.data + BitVec.ofNat 64 i) := fun i hi ↦ words_JS data_words hi
+  have Jv : ∀ i < 24, JS y c.worker cell inputs W (y.v + BitVec.ofNat 64 i) := fun i hi ↦ words_JS v_words hi
+  have Jr : ∀ i < 8, JS y c.worker cell inputs W (y.rc + BitVec.ofNat 64 i) := fun i hi ↦ words_JS rc_words hi
+  have Js : ∀ i < 8 + 32 * n, JS y c.worker cell inputs W (y.slot c.worker + BitVec.ofNat 64 i) := fun i hi ↦
     hx.slotB_JS (hx.slotB_add hi)
   have hrcNW : y.rc.toNat + 8 ≤ 2 ^ 64 := (hx.inv.1 (y.rc, y.env.toNat) (by simp [SlotView.words])).2.1
   refine Env.wf_of_ro ⟨⟨fun i hi ↦ hk _ (hx.frame_off hi) (hx.frame_mapped i hi), hx.frame_noWrap⟩,
@@ -166,11 +166,11 @@ theorem b1_run {C : WConf} (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} {
   let n := 3 * tc.m3
   let E : Env := { Env.ofMachine st.data [(fb n m, fr n + 8), (y.v, 24), (cell, 8)] (fun _ ↦ 0) 0 with
     roRegions := [1, 2] }
-  have hJT : ∀ p, JS y cell inputs W p → st.data.dmem.get? p = m.dmem.get? p := fun p hp ↦ hx.JS_dT hT hp
-  have Jv : ∀ i < 24, JS y cell inputs W (y.v + BitVec.ofNat 64 i) := fun i hi ↦ words_JS v_words hi
-  have Jc : ∀ i < 8, JS y cell inputs W (cell + BitVec.ofNat 64 i) := fun i hi ↦
+  have hJT : ∀ p, JS y c.worker cell inputs W p → st.data.dmem.get? p = m.dmem.get? p := fun p hp ↦ hx.JS_dT hT hp
+  have Jv : ∀ i < 24, JS y c.worker cell inputs W (y.v + BitVec.ofNat 64 i) := fun i hi ↦ words_JS v_words hi
+  have Jc : ∀ i < 8, JS y c.worker cell inputs W (cell + BitVec.ofNat 64 i) := fun i hi ↦
     .inl (.inr (.inr (.inr (inRange_self_add hi (by decide)))))
-  have hmJ : ∀ {a : BitVec 64} {k : Nat}, (∀ i < k, JS y cell inputs W (a + BitVec.ofNat 64 i)) →
+  have hmJ : ∀ {a : BitVec 64} {k : Nat}, (∀ i < k, JS y c.worker cell inputs W (a + BitVec.ofNat 64 i)) →
       Mapped st.data.dmem a k := fun h i hi ↦ by rw [hJT _ (h i hi)]; exact hx.JS_mapped (h i hi)
   have hwf : E.WFRo := by
     refine Env.wf_of_ro ⟨⟨fun i hi ↦ hT.kept _ (hx.frame_off hi) (hx.frame_mapped i hi), hx.frame_noWrap⟩,
@@ -250,7 +250,7 @@ theorem b23_run {C : WConf} (hp : Placed tc.code k) {S S' : Nat} {y : SlotView} 
         else Host.addrOf (k + tc.o 7))) st := by
   let n := 3 * tc.m3
   let E := env2 n m y c.worker st.data ret
-  have hJT : ∀ p, JS y cell inputs W p → st.data.dmem.get? p = m.dmem.get? p := fun p hp ↦ hx.JS_dT hT hp
+  have hJT : ∀ p, JS y c.worker cell inputs W p → st.data.dmem.get? p = m.dmem.get? p := fun p hp ↦ hx.JS_dT hT hp
   have hwf : E.WFRo := hx.env2_wf hT.kept hJT ret
   have hw : ∀ {a : BitVec 64} {v : Nat}, (a, v) ∈ y.words → WordAt E.mem0 a 8 v := fun h ↦
     hx.word_dT hT h

@@ -31,7 +31,7 @@ theorem ofNat_beq {a b : Nat} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) :
 
 section
 variable [Host] {tc : TrampCode} {k S S' : Nat} {y : SlotView} {cell : BitVec 64} {tasks : Nat}
-  {P : DataMem → Prop} {inputs W : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData} {Stp : MachineState → Prop}
+  {P : DataMem → Prop} {inputs W W₀ : BitVec 64 → Prop} {O : BitVec 64 → Prop} {c : Claim} {m : MachineData} {Stp : MachineState → Prop}
   {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)}
   {Q : Nat → DataMem → Prop} {rt : Runtime}
 variable {C : WConf} [FrW C S y c m] [OutW C outs c]
@@ -39,9 +39,9 @@ variable {C : WConf} [FrW C S y c m] [OutW C outs c]
 /-- **The first task's call**, after `b4` or `b7` (`S0` in `env2` of `stB`), its buffer at
 `fb + buf`. -/
 theorem first_call (hcl : SlotTaskSpec C Stp rt S' tc.cl y tasks P inputs val outs Q)
-    (hok : OutsOk y tasks W val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
     (hrt : GotIn O m.dmem) {stB : MachineData} (hT : MemOk (3 * tc.m3) S O m stB.dmem)
-    (hdd : rt.DataOk (ClaimW y S W m) stB.dmem)
+    (hdd : rt.DataOk (ClaimW y c.worker S W m) stB.dmem)
     (hr15 : reg stB .r15 = BitVec.ofNat 64 c.start) {ret : BitVec 64} {S0 : SState} {st : MachineState}
     (hm : Match (env2 (3 * tc.m3) m y c.worker stB ret) S0 st.data) (hpc : st.pc = Kraken.label! tc.cl)
     {buf : Nat} (hb1 : 8 ≤ buf) (hb2 : buf + 32 * (3 * tc.m3) + 48 ≤ fr (3 * tc.m3))
@@ -75,9 +75,9 @@ theorem first_call (hcl : SlotTaskSpec C Stp rt S' tc.cl y tasks P inputs val ou
 
 /-- **The first task, the slot holding a value**: `b4`, the call, `b5`. -/
 theorem head_set (hp : Placed tc.code k) (hcl : SlotTaskSpec C Stp rt S' tc.cl y tasks P inputs val outs Q)
-    (hok : OutsOk y tasks W val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
     (hrt : GotIn O m.dmem) {stB : MachineData} (hT : MemOk (3 * tc.m3) S O m stB.dmem)
-    (hdd : rt.DataOk (ClaimW y S W m) stB.dmem)
+    (hdd : rt.DataOk (ClaimW y c.worker S W m) stB.dmem)
     (hstride : y.stride = tc.stride) (hrax : reg stB .rax = BitVec.ofNat 64 c.worker)
     (hbx : reg stB .rbx = BitVec.ofNat 64 c.stop) (hr15 : reg stB .r15 = BitVec.ofNat 64 c.start)
     (htag : wordOf stB.dmem (y.slot c.worker) 8 % 2 = 1) {st : MachineState}
@@ -180,9 +180,9 @@ theorem head_set (hp : Placed tc.code k) (hcl : SlotTaskSpec C Stp rt S' tc.cl y
 
 /-- **The first task, the slot holding none**: `b7`, the call, `b8`. -/
 theorem head_clear (hp : Placed tc.code k) (hcl : SlotTaskSpec C Stp rt S' tc.cl y tasks P inputs val outs Q)
-    (hok : OutsOk y tasks W val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
+    [OutIn W outs c] (hok : OutsOk y tasks W₀ val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m)
     (hrt : GotIn O m.dmem) {stB : MachineData} (hT : MemOk (3 * tc.m3) S O m stB.dmem)
-    (hdd : rt.DataOk (ClaimW y S W m) stB.dmem)
+    (hdd : rt.DataOk (ClaimW y c.worker S W m) stB.dmem)
     (hstride : y.stride = tc.stride) (hrax : reg stB .rax = BitVec.ofNat 64 c.worker)
     (hbx : reg stB .rbx = BitVec.ofNat 64 c.stop) (hr15 : reg stB .r15 = BitVec.ofNat 64 c.start)
     (htag : ¬ wordOf stB.dmem (y.slot c.worker) 8 % 2 = 1) {st : MachineState}

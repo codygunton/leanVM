@@ -31,10 +31,18 @@ open ProverAsm.Runtime.X64 ProverAsm.Statement.Commit ProverAsm.Statement.Commit
 /-- The frame's base: `fr n` below the entry's RSP. -/
 abbrev fb (n : Nat) (m : MachineData) : BitVec 64 := stackBelow m (fr n)
 
-/-- The job's bytes, `SlotJobSpec`'s `J`. -/
-abbrev JS [Kraken.Labels] (y : SlotView) (cell : BitVec 64) (inputs W : BitVec 64 → Prop)
+/-- The job's bytes that worker `w` reads or writes: its slot, the words, the `tls_index`, `cell`, the constants, the inputs, the outputs `W`. -/
+abbrev JS [Kraken.Labels] (y : SlotView) (w : Nat) (cell : BitVec 64) (inputs W : BitVec 64 → Prop)
     (p : BitVec 64) : Prop :=
-  y.J cell p ∨ RodataBytes p ∨ inputs p ∨ W p
+  (y.SlotB w p ∨ (∃ w ∈ y.words, InRange w.1 8 p) ∨ InRange (addrOf tlsIndex) 16 p ∨ InRange cell 8 p) ∨ RodataBytes p ∨ inputs p ∨ W p
+
+/-- `SlotView.Inv`, with worker `w`'s slot alone in data memory. -/
+def InvAt [Kraken.Labels] (y : SlotView) (w : Nat) (d : DataMem) : Prop :=
+  (∀ w ∈ y.words, WordAt d w.1 8 w.2 ∧ w.1.toNat + 8 ≤ 2 ^ 64 ∧
+      ∀ i < 8, ¬ y.Slots (w.1 + BitVec.ofNat 64 i)) ∧
+    Mapped d (y.slot w) (8 + 24 * y.k) ∧ y.slots.toNat + y.stride * y.T < 2 ^ 64 ∧ 8 + 24 * y.k ≤ y.stride ∧
+    TlsIndexAt d ∧ (∀ i < 16, ¬ y.Slots (addrOf tlsIndex + BitVec.ofNat 64 i)) ∧
+    NoWrap y.data 16 ∧ NoWrap y.v 24
 
 /-- What the trampoline's proof uses of a claim's precondition, `n` `ymm`s, the closure's stack
 `S'`. -/
@@ -46,7 +54,7 @@ structure Ctx [Kraken.Labels] (n S S' : Nat) (y : SlotView) (cell : BitVec 64) (
   hn : 0 < n
   st : StackOk m S
   al : (rspOf m).toNat % 16 = 8
-  inv : y.Inv m.dmem
+  inv : InvAt y c.worker m.dmem
   ro : RodataIn m.dmem
   reads : Reads inputs P m.dmem
   ap : ∀ p, inputs p ∨ RodataBytes p → ¬ y.Slots p ∧ ¬ W p
@@ -55,8 +63,8 @@ structure Ctx [Kraken.Labels] (n S S' : Nat) (y : SlotView) (cell : BitVec 64) (
   claim : ClaimOf y.T tasks c
   cw : WordAt m.dmem cell 8 c.worker
   cellNW : cell.toNat + 8 ≤ 2 ^ 64
-  J : ∀ p, scratchRet m S p → ¬ JS y cell inputs W p
-  offRt : ∀ p, JS y cell inputs W p ∨ scratchRet m S p → ¬ O p
+  J : ∀ p, scratchRet m S p → ¬ JS y c.worker cell inputs W p
+  offRt : ∀ p, JS y c.worker cell inputs W p ∨ scratchRet m S p → ¬ O p
   offGot : ∀ p, (y.Slots p ∨ W p) ∨ scratchRet m S p → GotApart p 1
   rdi : reg m .rdi = y.data
   rsi : (reg m .rsi).toNat = c.start
@@ -102,9 +110,13 @@ class FrW [Host] (C : WConf) (S : Nat) (y : SlotView) (c : Claim) (m : MachineDa
 class OutW [Host] (C : WConf) (outs : Nat → List (BitVec 64 × Nat)) (c : Claim) : Prop where
   out : ∀ i, c.start ≤ i → i < c.stop → ∀ p, InRegions (outs i) p → C.Wr p
 
-/-- The bytes a claim may write: its stack, the slots, the tasks' outputs `W`. -/
-def ClaimW (y : SlotView) (S : Nat) (W : BitVec 64 → Prop) (m : MachineData) (p : BitVec 64) : Prop :=
-  scratchRet m S p ∨ y.Slots p ∨ W p
+/-- The outputs of the claim's tasks are among `W`. -/
+class OutIn (W : BitVec 64 → Prop) (outs : Nat → List (BitVec 64 × Nat)) (c : Claim) : Prop where
+  mem : ∀ i, c.start ≤ i → i < c.stop → ∀ p, InRegions (outs i) p → W p
+
+/-- The bytes a claim of worker `w` may write: its stack, its slot, the tasks' outputs `W`. -/
+def ClaimW (y : SlotView) (w S : Nat) (W : BitVec 64 → Prop) (m : MachineData) (p : BitVec 64) : Prop :=
+  scratchRet m S p ∨ y.SlotB w p ∨ W p
 
 /-- Memory along the claim: the expected memory `e` but in `Low` and the worker's slot, `e`'s
 mapped memory kept. -/
@@ -243,7 +255,7 @@ theorem low_iff (hx : Ctx n S S' y cell tasks P inputs W O c m) {p : BitVec 64} 
 
 /-- A job byte is off the stack. -/
 theorem Ctx.JS_off (hx : Ctx n S S' y cell tasks P inputs W O c m) {p : BitVec 64}
-    (hp : JS y cell inputs W p) : ¬ ((rspOf m).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m).toNat + 8) :=
+    (hp : JS y c.worker cell inputs W p) : ¬ ((rspOf m).toNat - S ≤ p.toNat ∧ p.toNat < (rspOf m).toNat + 8) :=
   fun h ↦ hx.J p ((scratchRet_iff hx.st).mpr h) hp
 
 /-- The frame is mapped. -/
@@ -265,7 +277,7 @@ theorem Ctx.frame_noWrap (hx : Ctx n S S' y cell tasks P inputs W O c m) :
 
 /-- A frame byte is no job byte. -/
 theorem Ctx.frame_notJS (hx : Ctx n S S' y cell tasks P inputs W O c m) {p : BitVec 64}
-    (hp : InRange (fb n m) (fr n + 8) p) : ¬ JS y cell inputs W p := fun hj ↦ by
+    (hp : InRange (fb n m) (fr n + 8) p) : ¬ JS y c.worker cell inputs W p := fun hj ↦ by
   have := hx.rsp_ge
   have := hx.fr_le
   rw [Sym.inRange_iff hx.frame_noWrap, hx.fb_toNat] at hp
@@ -273,7 +285,7 @@ theorem Ctx.frame_notJS (hx : Ctx n S S' y cell tasks P inputs W O c m) {p : Bit
 
 /-- A region of job bytes is apart from the frame. -/
 theorem Ctx.frame_apart (hx : Ctx n S S' y cell tasks P inputs W O c m) {a : BitVec 64} {k : Nat}
-    (hk : 0 < k) (h : ∀ i < k, JS y cell inputs W (a + BitVec.ofNat 64 i)) :
+    (hk : 0 < k) (h : ∀ i < k, JS y c.worker cell inputs W (a + BitVec.ofNat 64 i)) :
     Apart (fb n m) (fr n + 8) a k :=
   apart_of_not_inRange hx.frame_noWrap (by omega) hk fun i hi hin ↦ hx.frame_notJS hin (h i hi)
 
@@ -311,8 +323,8 @@ theorem Ctx.slot_lt (hx : Ctx n S S' y cell tasks P inputs W O c m) :
 theorem Ctx.slotB_slots (hx : Ctx n S S' y cell tasks P inputs W O c m) {p : BitVec 64}
     (h : y.SlotB c.worker p) : y.Slots p := SlotView.slotB_in hx.stride hx.claim.2.2 h
 
-theorem Ctx.slotB_JS (hx : Ctx n S S' y cell tasks P inputs W O c m) {p : BitVec 64}
-    (h : y.SlotB c.worker p) : JS y cell inputs W p := .inl (.inl (hx.slotB_slots h))
+theorem Ctx.slotB_JS (_hx : Ctx n S S' y cell tasks P inputs W O c m) {p : BitVec 64}
+    (h : y.SlotB c.worker p) : JS y c.worker cell inputs W p := .inl (.inl h)
 
 theorem Ctx.slotB_add (hx : Ctx n S S' y cell tasks P inputs W O c m) {i : Nat}
     (hi : i < 8 + 32 * n) : y.SlotB c.worker (y.slot c.worker + BitVec.ofNat 64 i) := by
@@ -322,7 +334,7 @@ theorem Ctx.slotB_add (hx : Ctx n S S' y cell tasks P inputs W O c m) {i : Nat}
 
 /-- The job's bytes are mapped. -/
 theorem Ctx.JS_mapped (hx : Ctx n S S' y cell tasks P inputs W O c m) {p : BitVec 64}
-    (hp : JS y cell inputs W p) : (m.dmem.get? p).isSome := by
+    (hp : JS y c.worker cell inputs W p) : (m.dmem.get? p).isSome := by
   have hof : ∀ {a : BitVec 64} {k : Nat}, Mapped m.dmem a k → InRange a k p →
       (m.dmem.get? p).isSome := fun hm h ↦ by
     have := hm _ h
@@ -369,13 +381,13 @@ theorem Ctx.env_wIn [Host] {n S S' : Nat} {y : SlotView} {cell : BitVec 64} {tas
 
 /-- A job byte is in no `Low`. -/
 theorem Ctx.JS_notLow (hx : Ctx n S S' y cell tasks P inputs W O c m) {p : BitVec 64}
-    (hp : JS y cell inputs W p) : ¬ Low m S p := fun h ↦ by
+    (hp : JS y c.worker cell inputs W p) : ¬ Low m S p := fun h ↦ by
   rw [low_iff hx] at h
   exact hx.JS_off hp ⟨h.1, by omega⟩
 
 /-- A job byte after `__tls_get_addr` is as at the claim's start. -/
 theorem Ctx.JS_dT (hx : Ctx n S S' y cell tasks P inputs W O c m) {dT : DataMem}
-    (hT : MemOk n S O m dT) {p : BitVec 64} (hp : JS y cell inputs W p) : dT.get? p = m.dmem.get? p :=
+    (hT : MemOk n S O m dT) {p : BitVec 64} (hp : JS y c.worker cell inputs W p) : dT.get? p = m.dmem.get? p :=
   hT.same p (fun h ↦ hx.JS_off hp (by rw [scratch_iff hx.st] at h; omega))
     (hx.offRt p (.inl hp)) (hx.JS_mapped hp)
 
@@ -390,9 +402,9 @@ theorem Ctx.frame_off (hx : Ctx n S S' y cell tasks P inputs W O c m) {o : Nat} 
   omega
 
 /-- A word of the view is a job byte. -/
-theorem word_JS {y : SlotView} {cell : BitVec 64} {inputs W : BitVec 64 → Prop}
+theorem word_JS {y : SlotView} {w : Nat} {cell : BitVec 64} {inputs W : BitVec 64 → Prop}
     {a : BitVec 64} {v : Nat} (h : (a, v) ∈ y.words) {i : Nat} (hi : i < 8) :
-    JS y cell inputs W (a + BitVec.ofNat 64 i) :=
+    JS y w cell inputs W (a + BitVec.ofNat 64 i) :=
   .inl (.inr (.inl ⟨_, h, inRange_self_add hi (by decide)⟩))
 
 end

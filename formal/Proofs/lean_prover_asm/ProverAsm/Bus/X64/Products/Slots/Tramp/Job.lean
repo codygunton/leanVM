@@ -65,11 +65,11 @@ structure ClaimRet (tc : TrampCode) (S : Nat) (y : SlotView) (val : Nat → List
 /-- **The claim from `__tls_get_addr`'s return to its own**: the worker's chunk (`b1_run`), the slot taken (`b23_run`), the first task (`head_set` or
 `head_clear`), the loop (`loop_run`), the epilogue (`epi_run`). -/
 theorem claim_run {C : WConf} {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {Stp : MachineState → Prop} {rt : Runtime} {S S' : Nat} {cell tb : BitVec 64}
-    (hcell : tb + addrOf dtpoff = cell) {y : SlotView} (hstride : y.stride = tc.stride) {tasks : Nat} {P : DataMem → Prop} {inputs W O : BitVec 64 → Prop}
+    (hcell : tb + addrOf dtpoff = cell) {y : SlotView} (hstride : y.stride = tc.stride) {tasks : Nat} {P : DataMem → Prop} {inputs W W₀ O : BitVec 64 → Prop}
     {val : Nat → List E} {out : Nat → DataMem → DataMem} {outs : Nat → List (BitVec 64 × Nat)} {Q : Nat → DataMem → Prop} {c : Claim} {m : MachineData}
-    [FrW C S y c m] [OutW C outs c] (hcl : SlotTaskSpec C Stp rt S' tc.cl y tasks P inputs val outs Q) (hok : OutsOk y tasks W val out outs Q)
+    [FrW C S y c m] [OutW C outs c] [OutIn W outs c] (hcl : SlotTaskSpec C Stp rt S' tc.cl y tasks P inputs val outs Q) (hok : OutsOk y tasks W₀ val out outs Q)
     (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W O c m) (hg : GotIn O m.dmem) {st1 : MachineState} (h1 : AtB1 tc k S y tb O m st1)
-    (hdd1 : rt.DataOk (ClaimW y S W m) st1.data.dmem) :
+    (hdd1 : rt.DataOk (ClaimW y c.worker S W m) st1.data.dmem) :
     Eventually C.tr (fun st ↦ ClaimRet tc S y val out c m st1.data.dmem st ∨ Stp st) st1 := by
   obtain ⟨hpc1, hsp1, hbx1, hr151, hr141, hr121, hrax1, hT1, hdf1⟩ := h1
   have hrt := hg
@@ -82,7 +82,7 @@ theorem claim_run {C : WConf} {tc : TrampCode} {k : Nat} (hp : Placed tc.code k)
     fun st2 ⟨hpc2, hmem2, hsp2, hr122, hrax2, hkeep2, hdf2⟩ ↦ ?_
   have hT : MemOk (3 * tc.m3) S O m st2.data.dmem := by rw [hmem2]; exact hT1
   set dT := st2.data.dmem with hdT
-  have hdd : rt.DataOk (ClaimW y S W m) dT := by rw [hmem2]; exact hdd1
+  have hdd : rt.DataOk (ClaimW y c.worker S W m) dT := by rw [hmem2]; exact hdd1
   have hbx2 : reg st2.data .rbx = BitVec.ofNat 64 c.stop := by rw [hkeep2 .rbx (by simp), hbx1, hrdx']
   have hr152 : reg st2.data .r15 = BitVec.ofNat 64 c.start := by rw [hkeep2 .r15 (by simp), hr151, hrsi']
   have hr142 : reg st2.data .r14 = y.data := by rw [hkeep2 .r14 (by simp), hr141]
@@ -148,10 +148,14 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
     SlotJobSpec Stp rt S dtp cell i y vt tasks P inputs val out W := by
   rintro tbs - c hc σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, hcw, ⟨hinv, hro, hreads, hap, hwsl, hmp⟩, -, hdf⟩,
     -, hrt, hts, hoff⟩
+  have hup : ∀ {p}, JS y c.worker cell inputs W p → y.J cell p ∨ RodataBytes p ∨ inputs p ∨ W p := fun h ↦
+    h.imp_left fun h ↦ h.imp_left (SlotView.slotB_in hinv.2.2.2.1 hc.2.2)
+  have : OutIn W outs c := ⟨fun i _ h p hp ↦ hok.inW i (lt_of_lt_of_le h hc.2.1) p hp⟩
   have hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ.own c m :=
-    { hS, hk, cellNW := hcellNW, hn := by have := tc.m3_pos; omega, st := hst, al := hal, inv := hinv, ro := hro,
-      reads := hreads, ap := hap, wsl := hwsl, mp := hmp, claim := hc, cw := hcw, J := hJ,
-      offRt := fun p hp ↦ (hoff p hp).1,
+    { hS, hk, cellNW := hcellNW, hn := by have := tc.m3_pos; omega, st := hst, al := hal, inv := ⟨hinv.1, fun i hi ↦ ProverX64V3Clmul.Runtime.Mapped.get_of_inRange hinv.2.1 (SlotView.slotB_in hinv.2.2.2.1 hc.2.2 (inRange_add_lt hi (by
+        have := hinv.2.2.1; have := hinv.2.2.2.1; have := Nat.le_mul_of_pos_right y.stride (Nat.zero_lt_of_lt hc.2.2); omega))), hinv.2.2⟩, ro := hro,
+      reads := hreads, ap := hap, wsl := hwsl, mp := hmp, claim := hc, cw := hcw, J := fun p hp h ↦ hJ p hp (hup h),
+      offRt := fun p hp ↦ (hoff p (hp.imp_left hup)).1,
       offGot := fun p hp ↦ (hoff p (hp.imp_left fun h ↦ h.elim (fun h ↦ .inl (.inl h)) fun h ↦ .inr (.inr (.inr h)))).2.1, rdi := hrdi, rsi := hrsi, rdx := hrdx,
       df := hdf }
   have hent : Kraken.label! (trampoline i) = Host.addrOf (k + tc.o 0) := by
@@ -162,8 +166,8 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
     hrax1, hT1, hH1, hdf1, σ', hinv', hlive', hgot', hthr, hkl, hown'⟩ ↦ ?_
   have hT := hT1
   set dT := st1.data.dmem with hdT
-  have hdd : rt.DataOk (ClaimW y S W m) dT := Runtime.DataOk.of_inv hinv' fun p hp ho ↦ by
-    have hjs : scratchRet m S p ∨ JS y cell inputs W p :=
+  have hdd : rt.DataOk (ClaimW y c.worker S W m) dT := Runtime.DataOk.of_inv hinv' fun p hp ho ↦ by
+    have hjs : scratchRet m S p ∨ JS y c.worker cell inputs W p :=
       hp.imp id fun h ↦ h.elim (fun h ↦ .inl (.inl h)) fun h ↦ .inr (.inr (.inr h))
     rcases hown' p ho with h | h
     · exact hx.offRt p hjs.symm h
@@ -189,8 +193,8 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
     have hloc := hok.loc
     have hsl := hx.slot_lt
     have hk24 : 8 + 24 * y.k = 8 + 32 * (3 * tc.m3) := hx.slotB_len
-    have hJdT : ∀ p, JS y cell inputs W p → dT.get? p = m.dmem.get? p := fun p hp ↦ hx.JS_dT hT hp
-    have hWJS : ∀ j, j < c.stop → ∀ p, InRegions (outs j) p → JS y cell inputs W p := fun j hj p h ↦
+    have hJdT : ∀ p, JS y c.worker cell inputs W p → dT.get? p = m.dmem.get? p := fun p hp ↦ hx.JS_dT hT hp
+    have hWJS : ∀ j, j < c.stop → ∀ p, InRegions (outs j) p → JS y c.worker cell inputs W p := fun j hj p h ↦
       .inr (.inr (.inr (hok.inW j (lt_of_lt_of_le hj hc.2.1) p h)))
     have hkeptT : KeptOff σ.own m.dmem st'.data.dmem := fun q hno hq ↦
       hkT q (hT.kept q hno hq)
@@ -221,7 +225,7 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
         length_accAt hok.len _ (SlotView.length_vals _ _), ite_eq_left_of_eq_true _ _ (eq_true (by omega)), hpi,
         hsl' _ hlt, ← hpi]
     · rw [SlotView.slotEff_same (by omega) _ _ _ hs, hout p hs fun h ↦ hns (hlowS p h), eT_stop]
-      by_cases hj : JS y cell inputs W p
+      by_cases hj : JS y c.worker cell inputs W p
       · exact loopEff_agree hloc c (hJdT p hj)
       · have hnw : ¬ ∃ j, c.start ≤ j ∧ j < c.stop ∧ InRegions (outs j) p := fun ⟨j, _, hj', hw⟩ ↦
           hj (hWJS j hj' p hw)
@@ -305,8 +309,8 @@ theorem slot_jobSpec {tc : TrampCode} {k : Nat} (hp : Placed tc.code k) {i : Fin
       · simp_all
       · rcases h with h | h | ⟨j', _, hj', hw⟩
         · exact (hoff _ (.inr (hlowR _ h))).2.2 j hj hq'
-        · exact (hoff _ (.inl (hx.slotB_JS h))).2.2 j hj hq'
-        · exact (hoff _ (.inl (hWJS j' hj' _ hw))).2.2 j hj hq'
+        · exact (hoff _ (.inl (hup (hx.slotB_JS h)))).2.2 j hj hq'
+        · exact (hoff _ (.inl (hup (hWJS j' hj' _ hw)))).2.2 j hj hq'
     · rcases hown' q h with h | h
       · exact (hcown q hq).1 h
       · have := hsa.2.2.2.2.2.2.2.2.1 (q - scratchCell (tbs j) dtp).toNat hq
