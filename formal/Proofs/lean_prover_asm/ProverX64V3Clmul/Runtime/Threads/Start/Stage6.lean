@@ -139,7 +139,8 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
           (fun q h ↦ .inl (h.elim (hKf q) fun h ↦ (hgK q h).1)) (fun _ h ↦ h))
         (eventually_stepP_ok (W' := fun _ ↦ False) (wl := allAddrs) (Ok := StartPlace lib) hlib
           (fun _ h ↦ CodePc.prog h) hy (fun q hq ↦ hq.elim (fun h ↦ h.elim (hKf q) fun h ↦ (hgK q h).1) (hKf q))
-          (fun q hq ↦ .inl (hstk q (hfr q hq))) (fun q _ ↦ Site.mem_allAddrs q)
+          (fun q hq ↦ .inl (hstk q (hfr q hq)))
+          (DtorsWhole.apart fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq)) (fun q _ ↦ Site.mem_allAddrs q)
           (fun q hq hin ↦ hq.elim (fun hF ↦ hFW q (.inl (hstk q (hfr q hin))) hF) (· hin))
           (fun _ h ↦ .inr (.inl h)) hwc))
       hp1 hm1M Lift.noReadOn_none with

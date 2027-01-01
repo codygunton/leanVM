@@ -284,10 +284,32 @@ structure StartWordsApart [Kraken.Labels] (L : PoolLayout) (i : Nat) (tb box tp 
     ¬ InRange box 24 q ∧ ¬ InRange dp 56 q ∧ ¬ InRange (p + BitVec.ofNat 64 poolWorkers) 16 q ∧
     ¬ InRange np (nameCopy nl) q ∧ ¬ StartImage q
 
+/-- The thread-local words the start stores are apart from std's `DTORS` key (`StartWordsApart.blocks`). -/
+theorem StartWordsApart.tls_dtors [Kraken.Labels] {L : PoolLayout} {i : Nat} {tb box tp dp p wp np : BitVec 64}
+    {nl num : Nat} (hw : StartWordsApart L i tb box tp dp p wp np nl num) :
+    ∀ w ∈ startTlsWords, ∀ q, InRange (blockOf tb (addrOf w.1)) w.2 q → ¬ InRange (addrOf dtorsKeyLabel) 8 q := by
+  have hb := hw.blocks
+  unfold startBlocks at hb
+  exact fun w hw' q hq ↦ (List.pairwise_cons.1 hb).1 _ (List.mem_cons_of_mem _ List.mem_cons_self)
+    _ (List.mem_map_of_mem hw') _ List.mem_cons_self q hq
+
+/-- **`X` holds all or none of std's `DTORS` word's 8 bytes.** A write to part of the word could make a zero key
+nonzero on one side only, so no rely that keeps a set key could hold after it. -/
+def DtorsWhole [Kraken.Labels] (X : BitVec 64 → Prop) : Prop :=
+  (∀ q, InRange (addrOf dtorsKeyLabel) 8 q → X q) ∨ ∀ q, InRange (addrOf dtorsKeyLabel) 8 q → ¬ X q
+
+/-- A write set apart from `DTORS` holds none of its bytes. -/
+theorem DtorsWhole.apart [Kraken.Labels] {X : BitVec 64 → Prop}
+    (h : ∀ q, X q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) : DtorsWhole X :=
+  .inr fun q hq hX ↦ h q hX hq
+
+/-- The empty write set holds none of `DTORS`' bytes. -/
+theorem DtorsWhole.none [Kraken.Labels] : DtorsWhole fun _ ↦ False := .inr fun _ _ h ↦ h
+
 /-- **What the start's proof asks of the rely `R`**: reflexive and transitive; it keeps the bytes `K`; it keeps
 std's `DTORS` key once it is set (another thread's `lazy_init` sets it only from `0`); it holds after writes of the
-thread to bytes `X` of `W` alone, the same on both sides (as `drain`'s `Rely.wr`, for each step's `X`: a segment's
-frame, a word); and it ignores the bytes that the library owns
+thread to bytes `X` of `W` alone, the same on both sides, `X` holding all or none of `DTORS`' bytes (`DtorsWhole`; as
+`drain`'s `Rely.wr`, for each step's `X`: a segment's frame, a word); and it ignores the bytes that the library owns
 (`Lg`'s states); and it keeps std's `DTORS` key and the handle's count at `tp`, the two words the start reads that it
 does not keep, mapped (`DTORS` is in `.bss`; the count's `ArcInner` is live while this thread holds a reference). A
 premise of `StartSafe`, discharged at the pool's setup where the workers are spawned (`HANDOFF.md`, "A thread's
@@ -298,7 +320,7 @@ structure StartHyp [Kraken.Labels] {G : Type} (Call : LibCalls G) (Lg : G → Pr
   trans : ∀ a b c, R a b → R b c → R a c
   keep : ∀ d d', R d d' → ∀ q, K q → d'.get? q = d.get? q
   dtors : ∀ d d', R d d' → ¬ WordAt d (addrOf dtorsKeyLabel) 8 0 → ¬ WordAt d' (addrOf dtorsKeyLabel) 8 0
-  wr : ∀ X : BitVec 64 → Prop, (∀ q, X q → W q) → ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ X →
+  wr : ∀ X : BitVec 64 → Prop, (∀ q, X q → W q) → DtorsWhole X → ∀ d₁ d₂ e₁ e₂, R d₁ d₂ → SameOutside d₁ e₁ X →
     SameOutside d₂ e₂ X → (∀ q, X q → e₂.get? q = e₁.get? q) → R e₁ e₂
   lib : ∀ g d₁ d₂ d₃, Lg g → R d₁ d₂ → (∀ q, ¬ Call.own g q → d₃.get? q = d₂.get? q) → R d₁ d₃
   mapped : ∀ d d', R d d' → ∀ q, InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange tp 8 q → (d.get? q).isSome →

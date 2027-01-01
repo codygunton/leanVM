@@ -35,6 +35,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
+    (hwa : StartWordsApart L i tb box tp dp p wp np nl num)
     (hkeep : Lift.KeepOn r i F R n n M) (hcnt : CountOn r i F tp o n M)
     (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :
     Advance r i n tb F (StartRd L i box tp dp p wp np nl num) R rt sp box tp dp p wp np x0 num nl o M 3 := by
@@ -53,7 +54,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
     (congrArg (· + addrOf currentDtpoffLabel) rax)
     (common.tlsMap _ hc0).1 (common.tlsMap _ hc0).2
   rcases word_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hca (fun q h ↦ (hmemT _ hc0 q h).1)
-      (fun q h ↦ .inr (.inl (htls _ hc0 q h))) hb15 hp hmM count with
+      (fun q h ↦ .inr (.inl (htls _ hc0 q h))) (hwa.tls_dtors _ hc0) hb15 hp hmM count with
     hrun | ⟨m1, s1, hm1, hm1M, ⟨hpc1, hzf1, hregs1, hdf1, hmem1⟩, hp1, hc1⟩
   · exact .inl hrun
   have hz1 : s1.data.status.zf = true := by rw [hzf1, tls.1.2]; rfl
@@ -78,7 +79,7 @@ theorem adv_at15 (hsys : lib (Kraken.label! "syscall"))
   have hb18 := ThreadStart.tls18_run hpl (hT2.pc) (a := blockOf tb (addrOf startIdDtpoffLabel))
     (congrArg (· + addrOf ThreadStart.idDtpoffLabel) hrax2') hmapI (common.tlsMap _ hi0).2
   rcases word_upto hsys hsp hlib hg hy hkeep hcnt hown hFW hca (fun q h ↦ (hmemT _ hi0 q h).1)
-      (fun q h ↦ .inr (.inl (htls _ hi0 q h))) hb18 hp2 hm2M hc2 with
+      (fun q h ↦ .inr (.inl (htls _ hi0 q h))) (hwa.tls_dtors _ hi0) hb18 hp2 hm2M hc2 with
     hrun | ⟨m3, s3, hm3, hm3M, ⟨hpc3, hrdx3, hregs3, hdf3, hmem3⟩, hp3, hc3⟩
   · exact .inl hrun
   have hrdx3' : reg s3.data .rdx = 0#64 := by

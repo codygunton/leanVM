@@ -35,9 +35,6 @@ set_option Elab.async false
 /-- The RSP at the entries of the allocator's functions. -/
 def gb (m0 : MachineData) : BitVec 64 := rspOf m0 - BitVec.ofNat 64 304
 
-/-- The lines that a tile needs. -/
-def TCapture.need (t : TCapture) : Nat := (t.chunk + 7) / 8
-
 /-- The worker's `SCRATCH` cell. -/
 abbrev cellAt (D : Disp) (c : Claim) : BitVec 64 := scratchCell (D.tbs c.worker) D.off
 

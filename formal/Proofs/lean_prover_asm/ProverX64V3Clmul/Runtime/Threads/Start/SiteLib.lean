@@ -327,6 +327,7 @@ theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G 
     (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! l → ¬ Spawn tb g s g' st' o)
     (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q) (hRel : ∀ g m q, ¬ Rel g m q)
     (hkeep : ∀ g g' m m', Post g g' m m' → ∀ q, Call.own g q → Call.own g' q) (hF : ∀ q, F q → ¬ StkOf L i q)
+    (hDs : ∀ q, StkOf L i q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hRWo : ∀ st, CallEnd k j b n 8 (Kraken.label! l) u st → ∀ g d, Lg g → R st.data.dmem d →
       ∀ q, Rl g (view st d).data q ∨ Wl g (view st d).data q → ¬ Call.own g q)
     (hWn : ∀ st, CallEnd k j b n 8 (Kraken.label! l) u st → ∀ g d, Lg g → R st.data.dmem d →
@@ -338,7 +339,8 @@ theorem got_lib {Rl Wl Rel : G → MachineData → BitVec 64 → Prop} {Pre : G 
       (∀ r, calleeSaved r = true → reg m' r = reg u.data r) ∧ m'.df = false ∧
       (∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
       ∃ g g' m, Lg g ∧ (∀ r, r ≠ .rsp → reg m r = reg u.data r) ∧ Post g g' m m') u :=
-    got_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hslot hg hgn hap hs.frame hK
+    got_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hslot hg hgn hap hs.frame
+      (fun q h ↦ hDs q (hs.frame q h)) hK
     (wl := allAddrs) (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ hF q hq (hs.frame q h)) fun st h ↦
     lib_at hy hl hsys hcall hspw hok hown hRel hkeep (fun q hq h ↦ hF q hq (hs.stk q h)) hs h (hRWo st h)
       (hWn st h) hWnF hWnO (hPre st h)
@@ -356,6 +358,7 @@ theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
     (hsys : Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall")
     (hspw : ∀ g (s : MachineState) g' st' o, s.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ Spawn tb g s g' st' o)
     (hok : ∀ g, Lg g → Call.ok g) (hown : ∀ g q, StkOf L i q → ¬ Call.own g q) (hF : ∀ q, F q → ¬ StkOf L i q)
+    (hDs : ∀ q, StkOf L i q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hEo : ∀ g q, InRange (tb + off) 4 q → ¬ Call.own g q) (hEF : ∀ q, F q → ¬ InRange (tb + off) 4 q)
     (hidx : ∀ st, CallEnd k j b n 8 (Kraken.label! "__tls_get_addr@PLT") u st → ∀ g d, Lg g → R st.data.dmem d →
       Mapped d (reg u.data .rdi) 16 ∧ NoWrap (reg u.data .rdi) 16)
@@ -365,7 +368,7 @@ theorem plt_tls {S' : SState} {off : BitVec 64} (hT : TlsCalls rt Call off)
       fun m' ↦ (∀ r, calleeSaved r = true → reg m' r = reg u.data r) ∧ m'.df = false ∧
         (∀ q, StkOf L i q → (u.data.dmem.get? q).isSome → (m'.dmem.get? q).isSome) ∧
         reg m' .rax = tb + BitVec.ofNat 64 (wordOf u.data.dmem (reg u.data .rdi + 8#64) 8)) u :=
-  plt_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hs.frame (wl := allAddrs)
+  plt_then hlib hy hp hw hc hs.o8 hpc hs.rsp hf hs.noWrap hs.frame (fun q h ↦ hDs q (hs.frame q h)) (wl := allAddrs)
     (fun q _ ↦ Site.mem_allAddrs q) (fun q hq h ↦ hF q hq (hs.frame q h)) fun st h ↦
     DrainWalk.stepAt_mono (fun st' ⟨h1, h2, h3, h4, h5, h6, h7, d, hd, hrax⟩ ↦ ⟨h1, h2, h3, h4, h5, h6, h7,
       hrax.trans (by

@@ -1,6 +1,7 @@
 module
 
 public import Bridge.ProverAsm.Statement.Runtime.Pool
+public import ProverAsm.Runtime.X64.JobSpecTo
 public import Bridge.ProverAsm.Statement.Whir.Layout
 public import ProverAsm.Whir.X64.FoldRows.Contract
 public import Bridge.Elf.X64.Spec.Got
@@ -18,7 +19,7 @@ into it (`slotSum`).
 
 The trampoline's contract is the runtime statement's `JobSpec` (`Bridge/ProverAsm/Statement/Runtime/Pool.lean`)
 over the job's own definitions (`RecDrainInv`, `recDrainEff`, …); the job keeps no heap block
-(`H = fun _ ↦ []`).
+(`H = fun _ ↦ []`). `RecDrainSpecTo Stp` is the same with the stops `Stp`; it is proved for each `Stp`, as no claim stops.
 -/
 
 namespace ProverAsm.Whir.X64.RecDrain
@@ -139,6 +140,14 @@ def RecDrainJ [Kraken.Labels] (T : Nat) (data v rc mc pv ev cell base pp ep : Bi
 /-- The job the dispatch publishes: `⌈n / 2048⌉` tasks. -/
 def recDrainJob [Kraken.Labels] (data vt : BitVec 64) (n : Nat) : Job :=
   ⟨data, vt, (n + roundChunk - 1) / roundChunk, Kraken.label! recDrainLabel⟩
+
+/-- **The trampoline's contract with the stops `Stp`**, as `RecDrainSpec`. -/
+def RecDrainSpecTo [Host] (Stp : MachineState → Prop) (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (off : Nat)
+    (cell data vt v rc mc pv ev base pp ep : BitVec 64) (p eq : List E) : Prop :=
+  JobSpecTo Stp rt S T tbs off (recDrainJob data vt p.length) cell
+    (RecDrainInv T data v rc mc pv ev cell base pp ep p eq)
+    (RecDrainJ T data v rc mc pv ev cell base pp ep p eq) (fun _ _ ↦ True) (recDrainEff base p eq) Eq
+    (fun _ ↦ [])
 
 /-- **The trampoline's contract**, on a pool of `T` threads, `WORKER_ID` at `cell` (the dispatcher's
 block of thread-local storage `tb` plus `WORKER_ID`'s `@DTPOFF`), claims not allocating

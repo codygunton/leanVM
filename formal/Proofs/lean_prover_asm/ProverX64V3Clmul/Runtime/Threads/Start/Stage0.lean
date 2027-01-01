@@ -287,6 +287,7 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
   have hw := eventually_keepOk (ThreadStart.head_run hpl hnwf hu)
   rcases frame_keep hsys hsp r i n hg hlib hy hkeep (b := sp - 80#64) (len := 88)
       (fun q hq ↦ hstk q (hfr q hq)) (fun q hF hq ↦ hFW q (.inl (hstk q (hfr q hq))) hF)
+      (fun q hq hd ↦ hap q (off_dtors hd) (hfr q hq))
       (Ok := StartPlace lib) (fun _ h ↦ CodePc.prog h) (fun _ h ↦ .inr (.inl h)) hw hp hmM with
     hrun | ⟨m', s', hm, hm', ⟨⟨hT, -, hrdi, hdf⟩, hso⟩, hp2, hq2, -⟩
   · exact .inl hrun

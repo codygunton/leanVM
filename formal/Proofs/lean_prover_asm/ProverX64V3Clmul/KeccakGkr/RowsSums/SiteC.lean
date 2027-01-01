@@ -31,7 +31,7 @@ theorem site_ok : site.Ok := by
 variable [Host] {k kT : Nat} {rt : Runtime} {S T n : Nat} {tbs : Nat → BitVec 64} {off : Nat} {cell : BitVec 64} {σ : RtState}
   {lines : Nat → BitVec 64 × Nat} {p wp F : BitVec 64} {o : MachineState} {E : RsEnv} {vt : BitVec 64} {A : OpenAddrs} {I : OpenIn}
 
-/-- **The rows' dispatch at the site**: from the opening, the machine stops, or it is past the wait with the frame, the pool's register, every row the
+/-- **The rows' dispatch at the site**: from the opening, the machine gets past the wait with the frame, the pool's register, every row the
 row closure's and the slots' sums the model's; memory and the pool are as `DrainEnd` and `Woken` say. -/
 theorem rows_at (h : AtOpen site k rt S T tbs off cell σ lines p wp F (rsJob E n vt (Host.addrOf kT)) o) (hp : Placed OpenOpen.code k)
     (hpT : Placed OpenRowsAndSumsClosure12.code kT) (hd : DrainSpecMachine rt S cell off) (hS : rt.budget + fsz ≤ S)
@@ -40,7 +40,7 @@ theorem rows_at (h : AtOpen site k rt S T tbs off cell σ lines p wp F (rsJob E 
     (hb : ∀ slot, (∀ q, ¬ slot q) → ∀ stk mem, SiteBytes E (openSrc A n I) tabL T n (dispOf rt S T tbs off (rsJob E n vt (Host.addrOf kT)) cell σ lines 0
       (view site k S T p wp F σ.thr o.data) slot (fun _ ↦ False) AtStop stk mem))
     (he : ∀ w < T, ¬ slotFull (view site k S T p wp F σ.thr o.data).dmem (slotAddr E w)) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = Host.addrOf (k + site.out) ∧ reg st.data .rsp = F ∧ reg st.data .r12 = p ∧
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + site.out) ∧ reg st.data .rsp = F ∧ reg st.data .r12 = p ∧
       st.data.df = false ∧ (∃ j, Waited p j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (rsJob E n vt (Host.addrOf kT)) 0 (rsEff E T (openSrc A n I).row n) (LateFree σ wp T tbs) rt σ tbs off lines
         (view site k S T p wp F σ.thr o.data) { view site k S T p wp F σ.thr o.data with dmem := st.data.dmem } σ' lines') ∧
@@ -52,8 +52,9 @@ theorem rows_at (h : AtOpen site k rt S T tbs off cell σ lines p wp F (rsJob E 
         ∀ q, slotV E T w q → st.data.dmem.get? q = (view site k S T p wp F σ.thr o.data).dmem.get? q) o := by
   have hloc : (openSrc A n I).Local := openSrc_local A n I
   have hK : ∀ q, ¬ (waitCtx p (view site k S T p wp F σ.thr o.data)).Slot q := fun q ⟨_, ho, _⟩ ↦ absurd ho List.not_mem_nil
-  refine (rows_dispatch hd (rows_run hpT hS hloc hrow) hloc (h.dispatchAt site_ok hp) hinv hrow hnw (fun stk mem ↦ hb _ hK stk mem) he).mono
-    fun st hst ↦ hst.imp_right fun ⟨hpc, hI, hw, hrest⟩ ↦ ?_
+  refine (rows_dispatch hd (rows_run hpT hS hloc hrow) hloc (h.dispatchAtTo stopsOk_none site_ok hp) hinv hrow hnw
+    (fun stk mem ↦ ⟨(hb _ hK stk mem).off, (hb _ hK stk mem).fixed⟩) he).mono
+    fun st hst ↦ hst.elim False.elim fun ⟨hpc, hI, hw, hrest⟩ ↦ ?_
   obtain ⟨e1, e2, e3, e4⟩ := site_end site_ok hp hI hpc
   rw [e4] at hw
   exact ⟨hpc, e1, e2, e3, hw, hrest⟩

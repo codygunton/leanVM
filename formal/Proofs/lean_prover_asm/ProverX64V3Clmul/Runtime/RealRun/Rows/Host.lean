@@ -18,9 +18,9 @@ def hostRow : Row where
   thm := "Rec.host"
   stops := []
   premises := [
-    ⟨"structuralOkExt", [], fun c ↦ (verdictOf c.host.isSome "the layout fails structuralOkExt", "")⟩,
-    ⟨"pinned functions", [], fun c ↦
-      (verdictOf c.rcd.unknownFns.isEmpty (", ".intercalate c.rcd.unknownFns), s!"{c.rcd.fns.length} functions")⟩,
+    { name := "structuralOkExt", stops := [], check := fun c ↦ (verdictOf c.host.isSome "the layout fails structuralOkExt", "") },
+    { name := "pinned functions", stops := [], check := fun c ↦
+      (verdictOf c.rcd.unknownFns.isEmpty (", ".intercalate c.rcd.unknownFns), s!"{c.rcd.fns.length} functions") },
     codePremise]
 
 end

@@ -264,26 +264,26 @@ def wordsReadsB [Kraken.Labels] (s : Stop) : Bool :=
 
 /-- The premises at the entry `e`, and the `ready` checks at `g`. -/
 def startChecks (e g : String) : List Premise :=
-  [{ name := "StartMid", stops := [e],
+  [{ name := "StartMid", stops := [e], proved := false,
       check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
         let r := startEntryB s
         (verdictOf (r.all (·.2)) s!"fails: {(r.filter (!·.2)).map (·.1)}",
           s!"StartMid.entry: box {(boxOf s).toNat} = RDI, tb {(startTb s).toNat} = FS base, sp = RSP, " ++
             s!"rt.budget = {startBudget}, c = the word at tp less 1") },
-    atHost e "StartStackApart" (fun h s ↦ letI : Host := h; stackApartB s)
+    { atHost e "StartStackApart" (fun h s ↦ letI : Host := h; stackApartB s)
       (fun _ s ↦ s!"sp {(s.reg .rsp).toNat}")
-      "L free: the regions the record fixes, the image's words and L's blocks not checked",
-    atHost e "StartCountApart" (fun h s ↦ letI : Host := h; countApartB s)
+      "L free: the regions the record fixes, the image's words and L's blocks not checked" with proved := false },
+    { atHost e "StartCountApart" (fun h s ↦ letI : Host := h; countApartB s)
       (fun _ s ↦ s!"tp {(tpOf s).toNat}")
-      "L free: the regions the record fixes, the image's words and L's blocks not checked",
-    atHost e "StartWordsApart.cells" (fun h s ↦ letI : Host := h; wordsCellsB s)
-      (fun _ s ↦ s!"tb {(startTb s).toNat}") "the image's cells at the worker's block (from ImageLink.cellsApart)",
-    atHost e "StartWordsApart.std" (fun h s ↦ letI : Host := h; wordsStdB s)
-      (fun _ s ↦ s!"tb {(startTb s).toNat}") "CURRENT and ID against each thread-local word",
-    atHost e "StartWordsApart.blocks" (fun h s ↦ letI : Host := h; wordsBlocksB s)
-      (fun _ s ↦ s!"tp {(tpOf s).toNat}") "L free: the errno word's block not checked",
-    atHost e "StartWordsApart.reads" (fun h s ↦ letI : Host := h; wordsReadsB s)
-      (fun _ s ↦ s!"box {(boxOf s).toNat}") "L free: the errno word not checked",
+      "L free: the regions the record fixes, the image's words and L's blocks not checked" with proved := false },
+    { atHost e "StartWordsApart.cells" (fun h s ↦ letI : Host := h; wordsCellsB s)
+      (fun _ s ↦ s!"tb {(startTb s).toNat}") "the image's cells at the worker's block (from ImageLink.cellsApart)" with proved := false },
+    { atHost e "StartWordsApart.std" (fun h s ↦ letI : Host := h; wordsStdB s)
+      (fun _ s ↦ s!"tb {(startTb s).toNat}") "CURRENT and ID against each thread-local word" with proved := false },
+    { atHost e "StartWordsApart.blocks" (fun h s ↦ letI : Host := h; wordsBlocksB s)
+      (fun _ s ↦ s!"tp {(tpOf s).toNat}") "L free: the errno word's block not checked" with proved := false },
+    { atHost e "StartWordsApart.reads" (fun h s ↦ letI : Host := h; wordsReadsB s)
+      (fun _ s ↦ s!"box {(boxOf s).toNat}") "L free: the errno word not checked" with proved := false },
     atStop e "lt" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (wordVal s (tpOf s) 8 + 2 < 2 ^ 63))
       (fun s ↦ s!"count {wordVal s (tpOf s) 8}") "x0 + 1 = the word at tp",
     atHost e "eq_hMod" (fun h _ ↦ letI : Host := h; (addrOf dtorsKeyLabel).toNat % 8 == 0)
