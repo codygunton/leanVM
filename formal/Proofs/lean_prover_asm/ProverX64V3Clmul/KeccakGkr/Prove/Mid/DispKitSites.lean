@@ -75,7 +75,7 @@ sym_walk k1Inl := run code jt (sCuts [881, 883]) 874 (inlS 2016)
 sym_walk k1Clr := run code jt (sCuts [881, 883]) 881 (clrS kitK1.kit [.r13])
 
 /-- A walk's leaves. -/
-def lvOf : Option (List Leaf) → List Leaf
+@[expose] def lvOf : Option (List Leaf) → List Leaf
   | some l => l
   | none => []
 

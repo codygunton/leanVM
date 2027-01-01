@@ -17,6 +17,9 @@ The lock's walk (`lockS`): region `0` the frame (`K.fsz` bytes from `c.base`, RS
 `POOL`'s `12` bytes, `2` `GLOBAL_PANIC_COUNT`, `3` the `Pool` (at `POOL`'s word). Its leaves pass
 `leavesOk (lockGood …) lockBad`: the slow paths are infeasible (`lock_step`).
 
+`lock_core` is this walk up to any directive after the job's words; `lock_step` takes it to the wake loop's setup, and `open_step` to the store
+that opens the dispatch, `Pool::entry` still closed (`PubMemO`).
+
 `PubMemK` is what memory keeps from the lock to `drain`'s call: `PubKeep` with every slot, the
 `Pool` the head's off the publication's offsets, the workers' array the head's, the job's words,
 the counters and the lock.
@@ -102,30 +105,34 @@ def lockSlotOk (K : DispSite) (rs : List (Reg64 × Sym)) (s : Nat × Nat × DVal
 def unwritten (r o w : Nat) (mem : List Write) : Bool :=
   (List.range w).all fun i ↦ (findWrite r (o + i) mem).isNone
 
-/-- **The lock's good leaf**, at the wake loop's setup `wake0`: RSP region `0`'s `16`; `pR` the
-`Pool`, `lim` its workers' bytes; writes in the frame and the `Pool` only; in the `Pool` only the
-publication's offsets, the job's words (the environment `DispSite.dataSym`), the counters `0` and
-the lock `1`; in the frame only the calls' slot and the slots the head did not write, those with
-their values (`lockSlotOk`); the head's slots unwritten; the registers `kr` kept but the lock's
-(`DispSite.lockRegs`), which hold the lock's address; with `cSet`, `cR` `CLOSED` (`2^63`, for the
-join: `DispCode.cSet`). -/
-def lockGood (K : DispSite) (rs : List (Reg64 × Sym)) (pR lim : Reg64) (kr : List Reg64)
-    (wake0 : Nat) (cR : Reg64) (cSet : Bool) (lf : Leaf) : Bool :=
+/-- **What a good leaf of the lock's walk has at any directive `at'`** after the job's words: RSP region `0`'s `16`; `pR` the `Pool`; writes in
+the frame and the `Pool` only; in the `Pool` only the publication's offsets, the job's words (the environment `DispSite.dataSym`), the counter and
+`exited` `0` and the lock `1`; in the frame only the calls' slot and the slots the head did not write, those with their values (`lockSlotOk`); the
+head's slots unwritten. -/
+def lockCore (K : DispSite) (rs : List (Reg64 × Sym)) (pR : Reg64) (at' : Nat) (lf : Leaf) : Bool :=
   let S := lf.S
-  decide (lf.stop = .at wake0) && decide (S.reg .rsp = some (.ptr 0 16)) &&
-    decide (S.reg pR = some (.load 1 0 8)) && decide (S.reg lim = some wBytes) &&
-    writesIn [0, 3] S &&
+  decide (lf.stop = .at at') && decide (S.reg .rsp = some (.ptr 0 16)) &&
+    decide (S.reg pR = some (.load 1 0 8)) && writesIn [0, 3] S &&
     keepsOff 3 640 [(0, 8), (128, 136), (256, 264), (384, 392), (512, 540)] S.mem &&
     wroteAt 3 512 8 K.dataSym S.mem && wroteAt 3 520 8 (.label K.vt) S.mem &&
-    wroteAt 3 528 8 K.nC S.mem && wroteAt 3 128 8 (.lit 0) S.mem &&
-    wroteAt 3 256 8 (.lit 0) S.mem && wroteAt 3 384 8 (.lit 0) S.mem &&
+    wroteAt 3 528 8 K.nC S.mem && wroteAt 3 128 8 (.lit 0) S.mem && wroteAt 3 384 8 (.lit 0) S.mem &&
     wroteAt 3 536 4 (.lit 1) S.mem &&
     keepsOff 0 K.fsz ((0, 16) :: K.lslots.map fun s ↦ (s.1, s.1 + s.2.1)) S.mem &&
     K.lslots.all (fun s ↦ decide (s.2.1 = 8 ∨ s.2.2 = .zero) && lockSlotOk K rs s S.mem) &&
-    K.hslots.all (fun s ↦ unwritten 0 s.1 s.2.1 S.mem) &&
-    keepsAll S (kr.filter fun x ↦ !regIn K.lockRegs x) &&
+    K.hslots.all (fun s ↦ unwritten 0 s.1 s.2.1 S.mem)
+
+/-- What the leaf at the wake loop's setup has besides: `lim` the workers' bytes; `Pool::entry` open (`0`); the registers `kr` kept but the
+lock's (`DispSite.lockRegs`), which hold the lock's address; with `cSet`, `cR` `CLOSED` (`2^63`, for the join: `DispCode.cSet`). -/
+def lockRest (K : DispSite) (lim : Reg64) (kr : List Reg64) (cR : Reg64) (cSet : Bool) (lf : Leaf) : Bool :=
+  let S := lf.S
+  decide (S.reg lim = some wBytes) && wroteAt 3 256 8 (.lit 0) S.mem && keepsAll S (kr.filter fun x ↦ !regIn K.lockRegs x) &&
     K.lockRegs.all (fun x ↦ decide (S.reg x = DVal.lock.lockSym)) &&
     (!cSet || decide (S.reg cR = some (.lit 9223372036854775808)))
+
+/-- **The lock's good leaf**, at the wake loop's setup `wake0`: `lockCore` and `lockRest`. -/
+def lockGood (K : DispSite) (rs : List (Reg64 × Sym)) (pR lim : Reg64) (kr : List Reg64)
+    (wake0 : Nat) (cR : Reg64) (cSet : Bool) (lf : Leaf) : Bool :=
+  lockCore K rs pR wake0 lf && lockRest K lim kr cR cSet lf
 
 /-- The registers the wake loop and `drain`'s call keep: `kr`, and with `cSet` the register `cR`
 that holds `CLOSED` from the lock on. -/
@@ -149,6 +156,27 @@ variable [Host]
 def lockEnv [Kraken.Labels] (K : DispSite) (c : DispCtx) (d : MachineData) : Env :=
   { Env.ofMachine d [(c.base, K.fsz), (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8),
     (c.X.p, 640)] with roRegions := [1, 2] }
+
+/-- **What memory keeps from the job's words on**, from the head's `d0`, `n` tasks: `PubMemK` but for `Pool::entry`. -/
+structure PubMemO (K : DispSite) (c : DispCtx) (n : Nat) (d0 : MachineData) (d : DataMem) : Prop where
+  keep : PubKeep K c K.slots d0 d
+  pool : ∀ i < poolBytes, ¬ PubOff i →
+    d.get? (c.X.p + BitVec.ofNat 64 i) = d0.dmem.get? (c.X.p + BitVec.ofNat 64 i)
+  arr : ∀ q, InRange c.X.wp (workerBytes * c.X.T) q → d.get? q = d0.dmem.get? q
+  data : WordAt d (c.X.p + BitVec.ofNat 64 poolJob) 8 (K.e c).toNat
+  vt : WordAt d (c.X.p + BitVec.ofNat 64 (poolJob + 8)) 8 (addrOf K.vt).toNat
+  tasks : WordAt d (c.X.p + BitVec.ofNat 64 (poolJob + 16)) 8 n
+  counter : WordAt d (c.X.p + BitVec.ofNat 64 poolCounter) 8 0
+  exited : WordAt d (c.X.p + BitVec.ofNat 64 ProverAsm.Runtime.poolExited) 8 0
+  lock : WordAt d (c.X.p + BitVec.ofNat 64 poolDispatchLock) 4 1
+
+/-- **At a directive `at'` after the job's words**: RSP region `0`'s `16`, the direction flag clear, `pR` the `Pool`; memory `PubMemO`. -/
+structure AtCore (K : DispSite) (k : Nat) (c : DispCtx) (pR : Reg64) (at' n : Nat) (d0 : MachineData) (st : MachineState) : Prop where
+  pc : st.pc = Host.addrOf (k + at')
+  rsp : rspOf st.data = c.base + 16#64
+  df : st.data.df = false
+  pool : reg st.data pR = c.X.p
+  mem : PubMemO K c n d0 st.data.dmem
 
 /-- **What memory keeps from the lock to `drain`'s call**, from the head's `d0`, `n` tasks:
 `PubKeep` with every slot; the `Pool` the head's off the publication's offsets; the workers' array
@@ -327,19 +355,16 @@ public section
 variable [Host] {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)} {k : Nat}
   {c : DispCtx} {lines : Nat → BitVec 64 × Nat} {σc : RtState} {n : Nat}
 
-/-- **The dispatch lock and the job's words**: from `POOL`'s test with two tasks and two threads,
-to the wake loop's setup. -/
-theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
+/-- **The dispatch lock and the job's words**: from `POOL`'s test with two tasks and two threads, to the walk's leaf at `at'`, which has
+`lockCore` and what the site asks besides (`ex`). -/
+theorem lock_core {H : HeadCode code K rs} (hp : Placed code k)
     {sh : MachineState} (hh : AtHeadK K k c σc lines n sh)
-    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} {pR lim : Reg64} {kr : List Reg64}
-    {wake0 : Nat} {cR : Reg64} {cSet : Bool} (hw : run code jt cuts H.pool (lockS K.fsz) = some lv)
-    (hok : leavesOk (lockGood K rs pR lim kr wake0 cR cSet) lockBad lv = true)
-    (hn : nOk K rs = true)
-    (hsl : slotsOk K = true) {st : MachineState} (h : AtPool H k c n sh.data st) :
-    Eventually (step1 Host.exe)
-      (AtLockK K k c pR lim (krW kr cR cSet) wake0 n sh.data
-        (lockV (fun r ↦ reg st.data r) cR cSet K.lockRegs
-          (c.X.p + BitVec.ofNat 64 poolDispatchLock))) st := by
+    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} {pR : Reg64} {at' : Nat} {ex : Leaf → Bool}
+    (hw : run code jt cuts H.pool (lockS K.fsz) = some lv) (hok : leavesOk (fun lf ↦ lockCore K rs pR at' lf && ex lf) lockBad lv = true)
+    (hn : nOk K rs = true) (hsl : slotsOk K = true) {st : MachineState} (h : AtPool H k c n sh.data st) :
+    (lockEnv K c st.data).load 1 0 8 = c.X.p ∧ wBytes.eval (lockEnv K c st.data) = BitVec.ofNat 64 (24 * c.X.T) ∧
+    Eventually (step1 Host.exe) (fun st' ↦ AtCore K k c pR at' n sh.data st' ∧
+      ∃ lf, ex lf = true ∧ Match (lockEnv K c st.data) lf.S st'.data) st := by
   have hI := hh.inv
   have hT := h.T2
   have PP := hI.pool hT
@@ -471,12 +496,11 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
     · show CmpOp.apply .eq .W32 (BitVec.ofNat 64 0) (env.load 3 536 4) = true
       rw [hLlock]; decide
   -- The good leaf.
-  refine walk_cases hp hw hwf (leavesOk_retOk hok) h.pc hm0 fun lf hlf st' h' ↦ ?_
+  refine ⟨hLp, e24, walk_cases hp hw hwf (leavesOk_retOk hok) h.pc hm0 fun lf hlf st' h' ↦ ?_⟩
   obtain ⟨hm', hcs, hpc'⟩ := h'
   have hg := leaf_good hok hbad hlf hcs
-  simp only [lockGood, Bool.and_eq_true, decide_eq_true_eq] at hg
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hsp⟩, hpR⟩, hlim⟩, hwi⟩, hpw⟩, w512⟩, w520⟩, w528⟩, w128⟩, w256⟩,
-    w384⟩, w536⟩, hfw⟩, hls⟩, hhs⟩, hkr⟩, hlr⟩, hcl⟩ := hg
+  simp only [lockCore, Bool.and_eq_true, decide_eq_true_eq] at hg
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hsp⟩, hpR⟩, hwi⟩, hpw⟩, w512⟩, w520⟩, w528⟩, w128⟩, w384⟩, w536⟩, hfw⟩, hls⟩, hhs⟩, hex⟩ := hg
   rw [hstop] at hpc'
   have hb0 : env.regions[0]? = some (c.base, K.fsz) := rfl
   have hb3 : env.regions[3]? = some (c.X.p, 640) := rfl
@@ -506,40 +530,14 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
     (headSym_eval hI hsl ((Bool.and_eq_true _ _).mp hn).1 h.keep h.regs (fun _ ↦ rfl)
       (Env.base_eq hb0) rfl).trans hh.cnt
   have hnLt := hh.nLt
-  refine .done _ ⟨hpc', (hm'.regs .rsp _ hsp).trans (by
+  refine .done _ ⟨⟨hpc', (hm'.regs .rsp _ hsp).trans (by
       show c.base + BitVec.ofInt 64 16 = c.base + 16#64
-      rfl), hm'.df.trans h.df, (hm'.regs pR _ hpR).trans hLp, (hm'.regs lim _ hlim).trans e24,
-    fun r hr ↦ ?_, ?_⟩
-  · -- `kr` kept but the lock's registers, which hold the lock; with `cSet`, `cR` `CLOSED`
-    unfold lockV
-    by_cases hc : (cSet && decide (r = cR)) = true
-    · rw [hc, Bool.cond_true]
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-      obtain ⟨hs, rfl⟩ := hc
-      simp only [hs, Bool.not_true, Bool.false_or, decide_eq_true_eq] at hcl
-      exact hm'.regs _ _ hcl
-    · rw [Bool.eq_false_iff.mpr hc, Bool.cond_false]
-      by_cases hl : r ∈ K.lockRegs
-      · rw [regIn_iff.mpr hl, Bool.cond_true]
-        have hrl : lf.S.reg r = some (.bin .add .W64 (.load 1 0 8) (.lit 536)) :=
-          of_decide_eq_true (List.all_eq_true.mp hlr r hl)
-        refine (hm'.regs r _ hrl).trans ?_
-        show BinOp.apply .add .W64 (env.load 1 0 8) (BitVec.ofNat 64 536) = _
-        rw [ProverX64V3Clmul.Trace.add_apply, hLp]; rfl
-      · rw [regIn_false hl, Bool.cond_false]
-        refine reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkr
-          (List.mem_filter.mpr ⟨?_, by rw [regIn_false hl]; rfl⟩)
-        unfold krW at hr
-        split at hr
-        · rcases List.mem_cons.mp hr with rfl | hr
-          · simp_all
-          · exact hr
-        · exact hr
+      rfl), hm'.df.trans h.df, (hm'.regs pR _ hpR).trans hLp, ?_⟩, lf, hex, hm'⟩
   -- Memory.
   have hitF : ¬ InRange c.base K.fsz c.X.it := fun hin ↦ hS0 _ hin (shared_it rfl)
   have hitP : ¬ InRange c.X.p 640 c.X.it := fun hin ↦ PP.itApart ⟨hT, .inl hin⟩
   refine ⟨⟨hkd', fun q hq ↦ ?_, (hout _ hitF hitP).trans h.keep.it, fun q hq hin ↦ ?_,
-    fun s hs ↦ ?_⟩, fun i hi hn ↦ ?_, fun q hq ↦ ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    fun s hs ↦ ?_⟩, fun i hi hn ↦ ?_, fun q hq ↦ ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- same
     refine (hout q (fun h0 ↦ hq (.inr (.inl h0))) fun h3 ↦ hq (.inr (.inr (.inl ⟨hT, hT, .inl h3⟩)))).trans
       (h.keep.same q hq)
@@ -640,10 +638,74 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
   · have := hw8 (o := 528) (v := K.nC) hb3 (by decide) w528
     rwa [hnS, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hnLt] at this
   · exact hw8 (o := 128) (v := .lit 0) hb3 (by decide) w128
-  · exact hw8 (o := 256) (v := .lit 0) hb3 (by decide) w256
   · exact hw8 (o := 384) (v := .lit 0) hb3 (by decide) w384
   · exact wordAt_of_bytesAt' (x := BitVec.ofNat 64 1) (n := 4)
       (hm'.bytesAt_write hb3 (o := 536) (v := .lit 1) (by decide) (wroteAt_get w536)) (by decide)
+
+/-- **The lock, to the wake loop's setup**, `Pool::entry` open. -/
+theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
+    {sh : MachineState} (hh : AtHeadK K k c σc lines n sh)
+    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} {pR lim : Reg64} {kr : List Reg64}
+    {wake0 : Nat} {cR : Reg64} {cSet : Bool} (hw : run code jt cuts H.pool (lockS K.fsz) = some lv)
+    (hok : leavesOk (lockGood K rs pR lim kr wake0 cR cSet) lockBad lv = true)
+    (hn : nOk K rs = true)
+    (hsl : slotsOk K = true) {st : MachineState} (h : AtPool H k c n sh.data st) :
+    Eventually (step1 Host.exe)
+      (AtLockK K k c pR lim (krW kr cR cSet) wake0 n sh.data
+        (lockV (fun r ↦ reg st.data r) cR cSet K.lockRegs
+          (c.X.p + BitVec.ofNat 64 poolDispatchLock))) st := by
+  obtain ⟨hLp, e24, hrun⟩ := lock_core (ex := lockRest K lim kr cR cSet) hp hh hw hok hn hsl h
+  refine hrun.mono fun st' ⟨⟨hpc, hrsp, hdf, hpool, hM⟩, lf, hex, hm'⟩ ↦ ?_
+  simp only [lockRest, Bool.and_eq_true, decide_eq_true_eq] at hex
+  obtain ⟨⟨⟨⟨hlim, w256⟩, hkr⟩, hlr⟩, hcl⟩ := hex
+  refine ⟨hpc, hrsp, hdf, hpool, (hm'.regs lim _ hlim).trans e24, fun r hr ↦ ?_, hM.keep, hM.pool, hM.arr, hM.data, hM.vt, hM.tasks, hM.counter,
+    ProverX64V3Clmul.Trace.wordAt_of_bytesAt (hm'.bytesAt_write (r := 3) (b := c.X.p) (sz := 640) rfl (o := 256) (by decide) (wroteAt_get w256)), hM.exited, hM.lock⟩
+  -- `kr` kept but the lock's registers, which hold the lock; with `cSet`, `cR` `CLOSED`
+  unfold lockV
+  by_cases hc : (cSet && decide (r = cR)) = true
+  · rw [hc, Bool.cond_true]
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+    obtain ⟨hs, rfl⟩ := hc
+    simp only [hs, Bool.not_true, Bool.false_or, decide_eq_true_eq] at hcl
+    exact hm'.regs _ _ hcl
+  · rw [Bool.eq_false_iff.mpr hc, Bool.cond_false]
+    by_cases hl : r ∈ K.lockRegs
+    · rw [regIn_iff.mpr hl, Bool.cond_true]
+      have hrl : lf.S.reg r = some (.bin .add .W64 (.load 1 0 8) (.lit 536)) :=
+        of_decide_eq_true (List.all_eq_true.mp hlr r hl)
+      refine (hm'.regs r _ hrl).trans ?_
+      show BinOp.apply .add .W64 ((lockEnv K c st.data).load 1 0 8) (BitVec.ofNat 64 536) = _
+      rw [ProverX64V3Clmul.Trace.add_apply, hLp]; rfl
+    · rw [regIn_false hl, Bool.cond_false]
+      refine reg_of_keepsAll (fun r v h ↦ hm'.regs r v h) hkr
+        (List.mem_filter.mpr ⟨?_, by rw [regIn_false hl]; rfl⟩)
+      unfold krW at hr
+      split at hr
+      · rcases List.mem_cons.mp hr with rfl | hr
+        · simp_all
+        · exact hr
+      · exact hr
+
+/-- What the leaf at the opening store has besides `lockCore`: `Pool::entry` unwritten, still closed. -/
+def openRest (lf : Leaf) : Bool := unwritten 3 256 8 lf.S.mem
+
+/-- **The lock, to the store that opens the dispatch** (`op`): the job's words written, `Pool::entry` still closed. -/
+theorem open_step {H : HeadCode code K rs} (hp : Placed code k)
+    {sh : MachineState} (hh : AtHeadK K k c σc lines n sh)
+    {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf} {pR : Reg64} {op : Nat} (hw : run code jt cuts H.pool (lockS K.fsz) = some lv)
+    (hok : leavesOk (fun lf ↦ lockCore K rs pR op lf && openRest lf) lockBad lv = true) (hn : nOk K rs = true) (hsl : slotsOk K = true)
+    {st : MachineState} (h : AtPool H k c n sh.data st) :
+    Eventually (step1 Host.exe) (fun st' ↦ AtCore K k c pR op n sh.data st' ∧
+      ∃ v, entryClosed ≤ v ∧ WordAt st'.data.dmem (c.X.p + BitVec.ofNat 64 ProverAsm.Runtime.poolEntry) 8 v) st := by
+  refine (lock_core hp hh hw hok hn hsl h).2.2.mono fun st' ⟨hc, lf, hex, hm'⟩ ↦ ⟨hc, ?_⟩
+  obtain ⟨v, hv, hw⟩ := (hh.inv.pool h.T2).closed
+  refine ⟨v, hv, hw.of_agree fun i hi ↦ ?_⟩
+  have hun := Option.isNone_iff_eq_none.mp (List.all_eq_true.mp hex i (List.mem_range.mpr hi))
+  have hb := hm'.mem 3 c.X.p 640 rfl (256 + i) (by omega)
+  unfold memByte at hb
+  rw [hun] at hb
+  rw [add_add_ofNat]
+  exact hb.trans (h.pool _ h.T2 ⟨h.T2, .inl (ProverX64V3Clmul.Runtime.inRange_add (by decide) (by unfold poolBytes; omega))⟩)
 
 end
 
