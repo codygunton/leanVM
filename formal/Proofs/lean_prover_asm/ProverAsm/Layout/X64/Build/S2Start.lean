@@ -167,14 +167,18 @@ variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T :
   {pool wp cell tb : BitVec 64} {sc : Scratches} {a : BuildArgs} {m0 : MachineData}
   {Stp : MachineState → Prop} [StopOk Stp a]
 
+omit [StopOk Stp a] in
 /-- **From `split_stack`'s start** (`c339`): `w339` stops, reaches `c574` with no slot, or calls `malloc` of `q`'s
-bytes, its contract (with `Sr + 8 ≤ S` bytes of stack) returning at `c534`. -/
-theorem c339_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+bytes, its contract (with `Sr + 8 ≤ S` bytes of stack) returning at `c534`, the call kept. Only the panics are asked
+of `Stp`. -/
+theorem c339_stepC [PanicOk Stp a] (hp : Placed code k)
+    (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S)
     (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c339 (fun _ _ _ => True) g st) :
     Eventually (step1 Host.exe) (fun st2 =>
-      (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c534 (X534 σs m0) g st2) ∨
+      (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c534
+        (WithCall Stp "malloc" (Host.addrOf (k + c534.i)) 95 (X534 σs m0)) g st2) ∨
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨ Stp st2) st := by
   have hS8 : 8 ≤ S := by omega
   have hrs : c339.rs[0]? = some (17, 2896) := rfl
@@ -236,11 +240,15 @@ theorem c339_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     have hrdi : (reg st1.data .rdi).toNat = 8 * (qLenS.eval (c339.envAt k g st.data)).toNat := by
       rw [show reg st1.data .rdi = _ from hm.regs _ _ rdi]
       exact size_eq hb
-    refine (mallocS2 h hSr hmal (A := c339) (B := c534) (o := false) (i := false) (o' := false)
+    by_cases hstp : Stp st1
+    · exact .done _ (.inr (.inr hstp))
+    have hcall : st1.pc = Kraken.label! "malloc" ∧ retOf st1.data = Host.addrOf (k + c534.i) := hpc
+    refine (mallocS2R h hSr hmal (A := c339) (B := c534) (o := false) (i := false) (o' := false)
         (i' := false) rfl rfl rfl rfl rfl rfl rfl rfl
       (Nat.le_refl _) (res := 95) (by decide) (lf := ⟨_, w339.S2, _⟩) hA (fun _ _ => ⟨nofun,
           nofun⟩) hm hpc rsp hrdi (Nat.mul_pos (by decide) hnp) hok hcov
-      fun σ σ' st2 _ _ _ _ _ hres => ?_).mono fun _ h => .inl h
+      fun σ σ' st2 hr8 hruns _ _ _ _ _ hres => ⟨?_, rfl, CallRec.of_run hstp hcall.1 hcall.2 hruns hr8⟩).mono
+        fun _ h => .inl h
     have he : ∀ j < 93, gC (σOfX [95] c534 w339.S2) [(.rax, 95)] []
         (c339.envAt k g st.data) st2.data j = g j := fun j hj =>
       (gC_gok _ _ _ _ st2.data j (by simp [exOf]; omega)).trans (gOf_low (σOfX_ge _ _ _) _ hj)
@@ -273,19 +281,40 @@ theorem c339_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     rw [show qLenS.eval (c339.envAt k g st.data) = qLenV g from rfl, hq] at hge
     omega
 
-/-- **From `q`'s `malloc`'s return** (`c534`): a null block stops (`handle_error`), else `w534` reaches `c574`. -/
-theorem c534_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+/-- **From `split_stack`'s start** (`c339`): `w339` stops, reaches `c574` with no slot, or calls `malloc` of `q`'s
+bytes, its contract (with `Sr + 8 ≤ S` bytes of stack) returning at `c534`. -/
+theorem c339_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hSr : Sr + 8 ≤ S)
+    (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64} {st : MachineState}
+    (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c339 (fun _ _ _ => True) g st) :
+    Eventually (step1 Host.exe) (fun st2 =>
+      (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c534 (X534 σs m0) g st2) ∨
+      (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨ Stp st2) st :=
+  (c339_stepC (Stp := Stp) hp h hSr hmal hA).mono fun _ h =>
+    h.imp_left fun ⟨g, hA⟩ => ⟨g, { hA with p := hA.p.imp fun _ h => h.1 }⟩
+
+omit [StopOk Stp a] in
+/-- **From `q`'s `malloc`'s return** (`c534`): a null block (ghost 95 `0`) comes to a failed allocation
+(`handle_error`, 361), else `w534` reaches `c574`. -/
+theorem c534_stepF (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c534 (X534 σs m0) g st)
     :
     Eventually (step1 Host.exe) (fun st2 => (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨
-        Stp
-        st2) st := by
+        Stp st2 ∨ (FailStop st2 ∧ g 95 = 0)) st := by
   have hrs : c534.rs[0]? = some (17, 2896) := rfl
   refine At2.walk (cuts := cutsS2) (jt := jt) hp hA w534 ⟨trivial, trivial, trivial⟩ ?_
   obtain ⟨-, -, r1⟩ := stopsA_rsp
-  refine ⟨fun st1 hl => ?_, fun s hl => (fail_leaf (lf := ⟨[], w534.S1, _⟩) a hp hA hrs hl.1 r1 w534_fail rfl
-      hl.2.2).mono fun _ h => .inr h, trivial⟩
+  refine ⟨fun st1 hl => ?_, fun s hl => ?_, trivial⟩
+  swap
+  · obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
+    have h0 : g 95 = 0 := by
+      revert hc
+      simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low_W64, ext_W64, BitVec.and_self]
+      intro h
+      simpa using h
+    exact (fail_leaf_raw (lf := ⟨[], w534.S1, _⟩) hp hA hrs hm r1 w534_fail rfl hpc).mono
+      fun _ h => .inr (.inr ⟨h, h0⟩)
   obtain ⟨hm, ⟨hc, -⟩, hpc⟩ := hl
   obtain ⟨hok, hcov⟩ := w534_ok
   have h95 : g 95 ≠ 0 := ne_zero_of hc
@@ -298,6 +327,17 @@ theorem c534_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (fun _ hq => absurd hq List.not_mem_nil) fun σ hP ⟨hq, hpos, hx⟩ hkb hk => ?_⟩)
   have hb := hx.resolve_left h95
   exact ⟨hq, .inr ⟨hpos, hb.keep hkb hb.1.1.1⟩⟩
+
+/-- **From `q`'s `malloc`'s return** (`c534`): a null block stops (`handle_error`), else `w534` reaches `c574`. -/
+theorem c534_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
+    (hS8 : 8 ≤ S)
+    {g : Nat → BitVec 64} {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c534 (X534 σs m0) g st)
+    :
+    Eventually (step1 Host.exe) (fun st2 => (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (QAt σs m0) g st2) ∨
+        Stp
+        st2) st :=
+  (c534_stepF (Stp := Stp) hp h hS8 hA).mono fun s h =>
+    h.imp_right fun h => h.elim id fun h => StopOk.fail (a := a) s h.1
 
 end
 
