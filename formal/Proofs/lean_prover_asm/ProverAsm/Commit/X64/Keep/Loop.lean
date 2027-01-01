@@ -463,13 +463,13 @@ theorem cL_call (hp : Placed code k) (h : CommitPre rt S σ0 T pool wp cell sc p
   (cL_call_room .rfl hp h hSr hJF hJR hA).mono fun _ ⟨h1, h2, b, w, buf, ev, tb, σ, lines, hc, _⟩ =>
     ⟨h1, h2, b, w, buf, ev, tb, σ, lines, hc⟩
 
-/-- **`transform`'s call to `cT`**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_preAt`,
-`Sr + 8 ≤ S` bytes of stack for it); it returns at `cT` with `PT`, or the run stops (`Stp`).
+/-- **The call of `transform` for one window**: from `cL`, `wL` calls `transform` on the window `g48` of `2^b` (`transform_preAt`,
+`Sr + 8 ≤ S` bytes of stack for it), and the state at its entry is `CallAt`. From there it returns at `cT` with `PT`, or the run stops (`Stp`).
 `transform`'s run is `TransformRunIn` for the sink's job, from the runtime `rtC` to `rt'`, its premises at `rt`; `J`'s
 bridge gives the sink's
 clauses and the window's words off its `Fresh` (`SinkReadyAt`), its footprint (`SinkFoot`) and its step
 (`SinkStep`). -/
-theorem cL_stepIn {Stp : MachineState → Prop} {rtC rt' : Runtime} (hw : Weaker rtC rt) (hw' : Weaker rtC rt')
+theorem cL_visit {Stp : MachineState → Prop} {rtC rt' : Runtime} (hw : Weaker rtC rt) (hw' : Weaker rtC rt')
     (hp : Placed code k) (h : CommitPre rtC S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (hSr : Sr + 8 ≤ S) {Ss : Nat} {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
     {J : JRel} (htr : TransformRunIn Stp rtC rt rt' S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
@@ -479,9 +479,10 @@ theorem cL_stepIn {Stp : MachineState → Prop} {rtC rt' : Runtime} (hw : Weaker
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rtC σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0)) :
-    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
-      (PT rt' σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0) ∧ (g' 48).toNat + 1 = (g 48).toNat) ∨ Stp s)
-        st := by
+    Eventually (step1 Host.exe) (fun c => c.pc = Kraken.label! transformLabel ∧ retOf c.data = Host.addrOf (k + 3568) ∧
+      (∃ b ev tb σ lines, (g 38).toNat = b ∧ CallAt rt S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J b (g 48).toNat (g 42) ev tb σ lines c.data) ∧
+      Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
+        (PT rt' σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0) ∧ (g' 48).toNat + 1 = (g 48).toNat) ∨ Stp s) c) st := by
   obtain ⟨hdf, hG, v34, hfl, v43, v47, v49, v46, hw0, hwb, -, -, -, -, -, -, -, -, hal, -⟩ := hA.p
   have hF := h.2.2.1
   obtain ⟨b, hb1, v38⟩ : ∃ b, b ≤ 1 ∧ g 38 = BitVec.ofNat 64 b :=
@@ -506,6 +507,8 @@ theorem cL_stepIn {Stp : MachineState → Prop} {rtC rt' : Runtime} (hw : Weaker
   have hrdi : reg st1.data .rdi = frameAt m0 480 := reg_frame hA hrs hm rdi rfl
   have hk1 : KeptOff (RtMem σ0 T sc.lines m0.dmem) m0.dmem st1.data.dmem :=
     hA.kept.off.trans_kept (hm.kept_ro hA.wf)
+  refine .done _ ⟨hpc.1, hpc.2, ⟨b, ev, tb, σ, lines, hb38, ⟨hb1, hw0, hwb, hrsp, hrdi, reg_frame hA hrs hm rsi rfl, hrt0.weak hw,
+    fragSame_leaf h hA hrs (by decide) hm (by decide) hwr, ⟨hN1, hft⟩, hfb1, hJ1, hAw, hpre⟩⟩, ?_⟩
   refine (At2.callS (Stp := Stp) (σ := σT) (res := []) (resM := []) (p := 4) (lim := limL) (clim := climL)
     (cp := []) (Rc := TrW Sr σ0 σ T pool wp sc lines m0 (g 42, 8 * winWords m0 b)
       (otherBlocks m0 (g 42, 8 * winWords m0 b) ev tb) st1.data)
@@ -586,6 +589,22 @@ theorem cL_stepIn {Stp : MachineState → Prop} {rtC rt' : Runtime} (hw : Weaker
     rw [show (g 48).toNat - 1 + 1 = (g 48).toNat by omega]
     rw [hrdi] at u0 u8 u16 u24 u32 hby
     exact ⟨deferred, deep, maxG, u0, u8, u16, u24, u32, hsd, hdN, hby, hdef1, hdef2, hrows⟩
+
+/-- **`transform`'s call to `cT`**: `cL_visit` without the state at the call. -/
+theorem cL_stepIn {Stp : MachineState → Prop} {rtC rt' : Runtime} (hw : Weaker rtC rt) (hw' : Weaker rtC rt')
+    (hp : Placed code k) (h : CommitPre rtC S σ0 T pool wp cell sc proveCommitLoc msg m0)
+    (hSr : Sr + 8 ≤ S) {Ss : Nat} {j : SinkJob} {Jb : BitVec 64 → Prop} {H : DataMem → List (BitVec 64 × Nat)}
+    {J : JRel} (htr : TransformRunIn Stp rtC rt rt' S Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJF : JFrame σ0 T sc m0 J)
+    (hJR : SinkReadyAt S rt Sr Ss σ0 T pool wp cell sc m0 msg j Jb H J)
+    (hJT : SinkFoot σ0 T sc m0 msg j J) (hJS : SinkStep rt' Sr σ0 T pool wp cell sc m0 msg j H J)
+    {g : Nat → BitVec 64} {st : MachineState}
+    (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cL (PL rtC σ0 T pool wp cell sc m0 J) g st
+      (relK σ0 T sc m0)) :
+    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cT
+      (PT rt' σ0 T pool wp cell sc m0 msg J) g' s (relK σ0 T sc m0) ∧ (g' 48).toNat + 1 = (g 48).toNat) ∨ Stp s)
+        st :=
+  (cL_visit hw hw' hp h hSr htr hJF hJR hJT hJS hA).bind fun _ h => h.2.2.2
 
 end
 
