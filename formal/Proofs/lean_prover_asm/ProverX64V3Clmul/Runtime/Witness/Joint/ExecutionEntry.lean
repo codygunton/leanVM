@@ -368,7 +368,7 @@ theorem lanesAtX {Block : Type} : (runRepr Block).vecAt (dX d) (BitVec.ofNat 64 
 /-! ## The precondition -/
 
 theorem progX (hP : Shaped L ws bl) (hF : HostFacts G C) : (@callRepr L).programAt (dX d) (BitVec.ofNat 64 progAt) wProgram bl := by
-  refine programAt_keep (hP.prog _ (has_program (bp := 0x101008C0) (G := G) (C := C))) (fun i hi ↦ ?_) fun b hb i hi ↦ ?_
+  refine ProgramRepr.programAt_copy (hP.prog _ (has_program (bp := 0x101008C0) (G := G) (C := C))) (fun i hi ↦ ?_) fun b hb i hi ↦ ?_
   · have e : (BitVec.ofNat 64 progAt + BitVec.ofNat 64 i).toNat = progAt + i := nat_add (by unfold progAt; omega)
     unfold progAt at e
     exact sameX H (free_ownQ (by omega)) (.inl (by omega))
