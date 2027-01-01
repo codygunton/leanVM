@@ -371,9 +371,9 @@ theorem c0_stepC [PanicOk Stp a] (hp : Placed code k)
       · exact ha.elim
     · exact gC_gok σ0 [(.rax, 22)] [] _ st2.data j (by simp [exOf]; omega)
     · refine hrb.call hstk hSr hrsp hpost (fun b hb' => ?_) ?_ hhk
-      · rcases hres with ⟨-, hl⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb']
+      · rcases hres with ⟨-, hl, -⟩ | ⟨-, -, -, hl⟩ <;> rw [hl] <;> simp [hb']
       · intro b hb hn q hq
-        rcases hres with ⟨-, hl⟩ | ⟨-, hH, -, hl⟩
+        rcases hres with ⟨-, hl, -⟩ | ⟨-, hH, -, hl⟩
         · exact absurd (hl ▸ hb) hn
         · rw [hl] at hb
           rcases List.mem_cons.mp hb with rfl | hb

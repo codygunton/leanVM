@@ -49,7 +49,7 @@ structure PC where
 
 /-- **The placed write's state at `d`**, the temporary blocks `T`: `PAt` on the piece's machine,
 its runtime's bytes and `T`'s the piece's entry's outer memory or unmapped then. -/
-def PC.St [Kraken.Labels] (q : PC) (T : List Region) (d : MachineData) : Prop :=
+def PC.St [Host] (q : PC) (T : List Region) (d : MachineData) : Prop :=
   ∃ σ1 h1 tb1 hk', PAt q.r.c q.la q.hk q.ks q.lanes σ1 h1 q.r.s tb1 hk' T d ∧
     (∀ p, σ1.own p → q.r.O p ∨ Unm q.r.m p) ∧
     ∀ b ∈ T, ∀ p, InRange b.1 b.2 p → q.r.O p ∨ Unm q.r.m p

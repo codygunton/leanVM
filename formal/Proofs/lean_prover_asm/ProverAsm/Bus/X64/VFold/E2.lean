@@ -31,7 +31,7 @@ sym_walk wF2 := run code jumpTargets cuts f2.i f2.S
 sym_walk wE2 := run code jumpTargets cuts e2.i e2.S
 
 /-- At the run's end `e2`. -/
-structure Pe2 [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pe2 [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d,
       End (tOnes inputs i) (ibuf m0 (task inputs i).1) (16 * (2 * (g 31).toNat)) g where

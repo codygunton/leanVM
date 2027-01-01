@@ -34,12 +34,12 @@ open ProverX64V3Clmul.Runtime (AllocAbort)
 @[expose] public section
 
 /-- **A run from `a` to `b`**: each state before `b` can step, and is not in `R`. -/
-inductive RunsBy (exe : Executable) (R : MachineState → Prop) : MachineState → MachineState → Prop
+inductive RunsBy [Host] (exe : Executable) (R : MachineState → Prop) : MachineState → MachineState → Prop
   | refl (a : MachineState) : RunsBy exe R a a
   | step {a b c : MachineState} : ¬ R a → (∃ Q, Host.stepOn exe a Q) → StepTo exe a b → RunsBy exe R b c → RunsBy exe R a c
 
 /-- **A run from `a` to `b`**, each state before `b` able to step. -/
-abbrev Runs (exe : Executable) : MachineState → MachineState → Prop := RunsBy exe fun _ ↦ False
+abbrev Runs [Host] (exe : Executable) : MachineState → MachineState → Prop := RunsBy exe fun _ ↦ False
 
 /-- **The call from `m` has returned**, with its postcondition `Q`. -/
 def Returned (Q : MachineData → MachineData → Prop) (m : MachineData) (st : MachineState) : Prop :=
@@ -101,7 +101,7 @@ end
 
 public section
 
-variable {exe : Executable} {R R' Q : MachineState → Prop} {a b c s : MachineState}
+variable [Host] {exe : Executable} {R R' Q : MachineState → Prop} {a b c s : MachineState}
 
 theorem RunsBy.mono (hR : ∀ s, R' s → R s) (h : RunsBy exe R a b) : RunsBy exe R' a b := by
   induction h with
@@ -135,7 +135,7 @@ theorem eventually_tied {G : MachineState → Prop} (h : Eventually (step1 exe) 
   eventually_weaken _ _ _ s (fun _ h' ↦ h'.1.imp_right fun hg ↦ hg.resolve_right fun hn ↦ hn h'.2) (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h)
 
 section
-variable [Host] {rt : Runtime} {tb : BitVec 64} {off : Nat} {s0 st : MachineState} {G : MachineState → Prop}
+variable {rt : Runtime} {tb : BitVec 64} {off : Nat} {s0 st : MachineState} {G : MachineState → Prop}
 
 /-- **The end itself is in one of the two sets.** -/
 theorem SetupStopOf.ends {Et Ep : MachineState → Prop} (h : SetupStopOf Et Ep rt tb off s0 st) : Et st ∨ Ep st :=

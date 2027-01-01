@@ -968,7 +968,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hcal : CallocSpec rt S) 
           exact RustAlloc.not_stack hpre h1' (by omega) (by omega)
         · rw [hj]
           exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans palign.2 (Nat.dvd_of_mod_eq_zero hal))
-      · exact .inr ⟨h0, hlv⟩
+      · exact .inr ⟨h0, hlv.1⟩
 
 end
 

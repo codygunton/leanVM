@@ -30,7 +30,7 @@ set_option Elab.async false
 @[expose] public section
 
 /-- At `ms`: `Ph`, the group not covered by the tree's runs, ghost 50 its output's address. -/
-structure Pms [Kraken.Labels] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
+structure Pms [Host] (S : Nat) (inputs : Fin 3 → Vertical.Input) (dst : Fin 3 → BitVec 64)
     (i : Nat) (m0 : MachineData) (g : Nat → BitVec 64) (d : MachineData) : Prop
     extends Ph S inputs dst i m0 g d where
   ht : (task inputs i).1 < 3

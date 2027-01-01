@@ -500,7 +500,7 @@ theorem streamAt_of_agree {d d' : DataMem} {a : BitVec 64} {e : BitVec 64 × Nat
 
 /-- **What a call changed that is outside a cut's regions**: the callees' outer memory or
 unmapped at the entry, and in none of the regions of `E` (`FrameAddress.RcIns`'s). -/
-@[expose] def RcOut [Host] (E : Env) (c : HCtx) (a : BitVec 64) : Prop :=
+@[expose] def RcOut (E : Env) (c : HCtx) (a : BitVec 64) : Prop :=
   (Out c a ∨ Unm c.m0 a) ∧
     ∀ (r : Nat) (b : BitVec 64) (n : Nat), E.regions[r]? = some (b, n) →
       ∀ i < n, b + BitVec.ofNat 64 i ≠ a

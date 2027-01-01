@@ -75,7 +75,7 @@ theorem MalAt.run (he : Entry c) (hr : c.real) (ht : ∀ σ bl, c.tie σ bl) (hm
   rw [hn] at hal
   refine ⟨h1, h2, hdf2, .of hal.1, σ'', ?_⟩
   rcases hal.2 with ⟨h0, hlive⟩ | ⟨h0, hH, -, hlive⟩
-  · exact .inl ⟨h0, RtNow.same hrt hk hal.1 hlive (ht _ _)⟩
+  · exact .inl ⟨h0, RtNow.same hrt hk hal.1 hlive.1 (ht _ _)⟩
   · exact .inr ⟨h0, RtNow.alloc he hrt hk hal.1 hH hlive (ht _ _)⟩
 
 /-- **`BitFold::new`'s run and its named stops**: a panic for a row that is not of one of the lengths `chunkCounts`, or one of the two `malloc`s that

@@ -40,7 +40,7 @@ set_option Elab.async false
 
 /-- **A run in the blocks' loop** from the block at `p`, its run `j'`, totals `T` and run's sums `S`
 named (`RunF` but its totals' and run's sums' words, as `Rms.RunCore`). -/
-structure RunC [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+structure RunC [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (p j' : Nat) (T S : Msg) (g : Nat → BitVec 64) : Prop where
   lf : LF identityPairs eq m0 g
   fst : 16 * index ≤ p
@@ -53,7 +53,7 @@ structure RunC [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat))
       (openSum (g 32).toNat (fR eq V) (g 42).toNat (identityPairs.drop j'))
 
 /-- **The block's end** from `p0` to `e`, with the facts `F`: `hi[block]` (region 17, ghost 105). -/
-def QX4 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+def QX4 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (p0 e j' : Nat) (T Sr : Msg) (F : List (Nat × Fact RB))
     (g : Nat → BitVec 64) (_ : MachineData) : Prop :=
   RunC pairs identityPairs eq V index m0 p0 j' T Sr g ∧ BlkW 52 eq p0 g ∧ (g 52).toNat = e ∧

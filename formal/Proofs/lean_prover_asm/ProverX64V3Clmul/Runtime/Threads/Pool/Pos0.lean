@@ -68,7 +68,7 @@ def OpenW (r : Run (arch lib Call Spawn)) (T : Nat) (wp : BitVec 64) (priv : Bit
   InRange (reg mc .rdi + BitVec.ofNat 64 poolExited) 8 q ∨ InRange (reg mc .rdi + BitVec.ofNat 64 poolEntry) 8 q ∨
     ∃ m', a ≤ m' ∧ m' ≤ m ∧ OpenWr T wp priv mc ((r.s m').view (arch lib Call Spawn) 0) q
 
-theorem OpenW.mono [Host] {T : Nat} {wp : BitVec 64} {priv : BitVec 64 → Prop} {mc : MachineData}
+theorem OpenW.mono {T : Nat} {wp : BitVec 64} {priv : BitVec 64 → Prop} {mc : MachineData}
     {a m m' : Nat} (hm : m ≤ m') {q : BitVec 64} (h : OpenW r T wp priv mc a m q) : OpenW r T wp priv mc a m' q :=
   h.imp id (Or.imp id fun ⟨k, h1, h2, h3⟩ ↦ ⟨k, h1, Nat.le_trans h2 hm, h3⟩)
 
@@ -190,8 +190,8 @@ theorem load_in {st : MachineState} {k : Nat} {i : Instr} {sz : Nat}
 
 omit [Host] in
 /-- **An atomic form that is no load is a locked access** (a `lock`-prefixed instruction or an `xchg`). -/
-theorem locked_of_form [Host] {i : Instr} {regs : Reg64s} {p : Std.Rco Int64} {a : BitVec 64} {w : Nat}
-    (hf : AtomicForm i regs p a w) (hn : ¬ IsLoad i) : Locked i regs p a w := by
+theorem locked_of_form [Host] {i : Instr} {regs : Reg64s} {fs : UInt64} {p : Std.Rco Int64} {a : BitVec 64} {w : Nat}
+    (hf : AtomicForm i regs fs p a w) (hn : ¬ IsLoad i) : Locked i regs fs p a w := by
   unfold AtomicForm at hf
   split at hf
   · exact hf

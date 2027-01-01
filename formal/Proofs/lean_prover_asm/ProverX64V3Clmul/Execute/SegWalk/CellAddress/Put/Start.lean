@@ -44,7 +44,7 @@ structure StartAt (X : PCtx) : Prop where
   v2 : X.v.c2.lane.toNat = 0
 
 /-- At the entry: the kit's facts on the entry's machine. -/
-def PS [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PS [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X fr X.d.s fun _ ↦ True
 
 end

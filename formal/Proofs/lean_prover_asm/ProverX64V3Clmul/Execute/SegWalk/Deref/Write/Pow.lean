@@ -46,7 +46,7 @@ def PPow [Host] (W : WCtx) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) :
   PIns W j g d ∧ g 59 = strideA W j ∧ g 60 = firstA W j
 
 /-- At `put`'s entry: `g_note(k)`, `g_pow(k)` done (`powOf`), the power's lane at ghost 61. -/
-def POut [Kraken.Labels] (W : WCtx) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def POut [Host] (W : WCtx) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PF (px W) frW (powOf W.s j).2 (fun _ ↦ True) g d ∧ g 61 = (powOf W.s j).1.lane.toBitVec
 
 end

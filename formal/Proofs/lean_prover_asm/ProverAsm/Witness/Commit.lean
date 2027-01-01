@@ -193,7 +193,7 @@ theorem vtablesAt_ents [Host] {d : DataMem} {base : Nat} {vs : List (Label × La
   omega
 
 /-- Vtables among those `vs` hold. -/
-theorem vtablesAt_sub {d : DataMem} [Kraken.Labels] {vs ws : List (Label × Label)} (h : VtablesAt d vs)
+theorem vtablesAt_sub {d : DataMem} [Host] {vs ws : List (Label × Label)} (h : VtablesAt d vs)
     (hs : ∀ v ∈ ws, v ∈ vs) : VtablesAt d ws :=
   fun v hv ↦ h v (hs v hv)
 
@@ -642,7 +642,7 @@ theorem gotApart_at [Host] {g : Nat} (hg : ∀ l ∈ runtimeSyms, gotAddr l = Bi
   omega
 
 /-- Worker `0`'s words are its `WORKER_ID` alone. -/
-theorem threadWord_zero [Kraken.Labels] {tbs : Nat → BitVec 64} {p : BitVec 64} (h : ThreadWord tbs 0 p) :
+theorem threadWord_zero [Host] {tbs : Nat → BitVec 64} {p : BitVec 64} (h : ThreadWord tbs 0 p) :
     InRange (tbs 0 + addrOf workerIdDtpoffLabel) 8 p := h.resolve_right fun h ↦ Nat.lt_irrefl 0 h.1
 
 /-- **The last clauses of `TlsScratch` on one worker**, a runtime that owns nothing: the `WORKER_ID` word at `cell` is mapped, off the `SCRATCH` cell at `c`, and neither is in a live block. -/
@@ -926,19 +926,19 @@ theorem tablesAt_of (m : MachineData) (hm : m.dmem = dm) (n : Nat) (ts : List (L
   rw [TableAt, TableDataAt, BufAt, hm]
   exact ⟨⟨hh, hal⟩, mapped_of hh _ (le_refl _), hs.1, hs.2⟩
 
-theorem tablesAt_append [Kraken.Labels] {m : MachineData} {n : Nat} {ts ts' : List (Label × List UInt8)} (h : TablesAt m n ts)
+theorem tablesAt_append [Host] {m : MachineData} {n : Nat} {ts ts' : List (Label × List UInt8)} (h : TablesAt m n ts)
     (h' : TablesAt m n ts') : TablesAt m n (ts ++ ts') :=
   fun t ht ↦ (List.mem_append.mp ht).elim (h t) (h' t)
 
 /-- The tables' regions are data memory where the tables hold. -/
-theorem mapped_tables [Kraken.Labels] {m : MachineData} {n : Nat} {ts : List (Label × List UInt8)}
+theorem mapped_tables [Host] {m : MachineData} {n : Nat} {ts : List (Label × List UInt8)}
     (h : TablesAt m n ts) : ∀ r ∈ tableRegions ts, Mapped m.dmem r.1 r.2 := by
   intro r hr
   obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hr
   exact (h t ht).2.1
 
 /-- The round constants' bytes are data memory where they hold. -/
-theorem mapped_rc [Kraken.Labels] {d : DataMem} (h : TranscriptTier.RcAt d) :
+theorem mapped_rc [Host] {d : DataMem} (h : TranscriptTier.RcAt d) :
     Mapped d TranscriptTier.rcAddr TranscriptTier.rcSize := fun i hi ↦ by
   rw [h i (by rw [← rcW_eq, length_rcW]; exact hi)]; rfl
 

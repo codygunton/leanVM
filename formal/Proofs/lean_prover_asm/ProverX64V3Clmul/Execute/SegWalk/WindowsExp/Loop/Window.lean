@@ -41,7 +41,7 @@ open LeanVM.Parameters (E g ofK)
 @[expose] public section
 
 /-- **At the window's part's end** (`start`): window `i`'s power's lane in ghost 28. -/
-def PS [Kraken.Labels] (c : HCtx) (V : LV) (i : Nat) (s : SegMem GPow) (g : Nat → BitVec 64)
+def PS [Host] (c : HCtx) (V : LV) (i : Nat) (s : SegMem GPow) (g : Nat → BitVec 64)
     (m : MachineData) : Prop :=
   PF (Xw c V i) frW s (fun _ ↦ True) g m ∧ g 28 = (V.f i).c0.lane.toBitVec
 

@@ -48,7 +48,7 @@ word's lanes at `48`, `96`, the word at `1536`. -/
 def fr : List (Nat × Nat) := [(24, 16), (48, 8), (96, 8), (1536, 24)]
 
 /-- At the head: the kit's facts on the entry's machine. -/
-def PH [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PH [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X fr X.d.s fun _ ↦ True
 
 /-- **At the cell past `2^28`** (`.LBB520_1196`, 7348), the machine at `s`: `MidL`, RBX the

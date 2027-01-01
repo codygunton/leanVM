@@ -46,7 +46,7 @@ def linkX (c : OpCtx) (σ' : RtState) (h' : SegHdrs) (s : SegMem GPow) (tb' : Op
   ⟨c.toHCtx.at σ' h' s tb' m, a2, 0, putEx a3 v32⟩
 
 /-- At `link`'s cuts: the kit's facts, the machine stepped to `s'`. -/
-def PLk [Kraken.Labels] (X : PCtx) (s' : SegMem GPow) : (Nat → BitVec 64) → MachineData → Prop :=
+def PLk [Host] (X : PCtx) (s' : SegMem GPow) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X [] s' fun _ ↦ True
 
 end

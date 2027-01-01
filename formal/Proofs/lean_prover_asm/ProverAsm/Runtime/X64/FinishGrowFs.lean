@@ -846,7 +846,7 @@ theorem post_done (hpre : FgPreFs rt S 1 σ0 m0) (hS : 32 ≤ S) {i : Nat} {g : 
     · exact .inr (.inr h)
   rcases hw with ⟨hw, h20, hw8⟩ | ⟨hw0, hq, hw8⟩
   · rcases hcase with ⟨-, hF, hl⟩ | ⟨h0, -⟩
-    · exact .inl ⟨hw, hl, hh', .inr ⟨hF, by rw [hw8]; decide⟩⟩
+    · exact .inl ⟨hw, hl.1, hh', .inr ⟨hF, by rw [hw8]; decide⟩⟩
     · exact absurd h20 h0
   rcases hcase with ⟨h0, -⟩ | ⟨-, hH, hby, hl⟩
   · exact absurd h0 hq

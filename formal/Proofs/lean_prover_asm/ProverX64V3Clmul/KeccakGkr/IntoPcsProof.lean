@@ -367,7 +367,7 @@ theorem wordOf_of_bytes {d : DataMem} {a v : BitVec 64}
     exact h i hi).2
 
 /-- **A word a leaf wrote**, as a number. -/
-theorem wordOf_at [Host] {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
+theorem wordOf_at {env : Env} {S' : SState} {m : MachineData} (hm : Match env S' m)
     {r : Nat} {b : BitVec 64} {n off : Nat} {v : Sym} (hb : env.regions[r]? = some (b, n))
     (hoff : off + 8 ≤ n) (hw : ∀ t < 8, findWrite r (off + t) S'.mem = some (v, t)) :
     wordOf m.dmem (b + BitVec.ofNat 64 off) 8 = (v.eval env).toNat :=
@@ -454,7 +454,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hS : Sm + 80 
         Handed S σ0 σ1 (fun _ ↦ False) m0 st2.data (reg st2.data .rax) 48 ∧
         MallocAligned 48 (reg st2.data .rax) ∧ σ1.live = (reg st2.data .rax, 48) :: σ0.live)
       rcases hal.2 with ⟨h0', hlv⟩ | ⟨h0', hH, hal', hlv⟩
-      · exact .inl ⟨h0', hlv⟩
+      · exact .inl ⟨h0', hlv.1⟩
       · rw [hrdi] at hH hal' hlv
         refine .inr ⟨h0', ⟨hH.1, hH.2.1, fun i hi ↦ ?_⟩, hal', hlv⟩
         obtain ⟨h1, h2, -⟩ := hH.2.2 i hi

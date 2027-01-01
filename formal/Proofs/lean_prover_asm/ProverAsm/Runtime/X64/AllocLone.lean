@@ -308,7 +308,7 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
       · exact h0.got l hl i hi h'
       · exact h0.rt.2.2.2.2.2 l hl i hi h'
       · exact h.body.at_.2.2.2.1 b (h.body.mem_live hb) l hl i hi h'
-    · rcases h3 with ⟨a1, q, a2, a3, a4, a5, a6, a7⟩ | ⟨a1, a2, a3, -⟩
+    · rcases h3 with ⟨a1, q, a2, a3, a4, a5, a6, a7⟩ | ⟨a1, a2, a3, hr'⟩
       · have e := eff_memalign a2 a3 a5 a7 h5 h4
         have hs := h.call (tk := []) hat e (fun _ hR ↦ a7 ▸ hR.cons _) (.refl _) fun p hp ↦ (out p hp).1
         exact ⟨σ', _, hs, hn st' _ (h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2)
@@ -354,7 +354,7 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
       · have e := eff_quiet a2 a3 hh h4
         exact ⟨σ', bs, h.call hat e (fun _ hR ↦ a3 ▸ hR) (.refl _) fun _ h ↦ h.elim,
           hn st' bs (.inl ⟨a1, h.back (tk := []) h0 e (.refl _) (fun _ h ↦ h) h1 h2, rfl, hr'⟩)⟩
-      · have e := Eff.of_realloc hh h4 (.inr ⟨a1, a2, a3, a6⟩)
+      · have e := Eff.of_realloc (why := Host.refuses) hh h4 (.inr ⟨a1, a2, a3, a6⟩)
         rw [ite_eq_right a1] at e
         have hs := h.call hat e (fun R hR ↦ by
           rw [a6]

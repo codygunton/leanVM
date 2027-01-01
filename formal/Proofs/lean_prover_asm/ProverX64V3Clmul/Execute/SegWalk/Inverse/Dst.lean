@@ -31,7 +31,7 @@ open ProverAsm.Model.Execute (maxCells)
 @[expose] public section
 
 /-- **At `vIn`**: the observe done (`GetKit.OD`), RBX the cell `p = fp + dst` (ghost 49). -/
-def PV [Kraken.Labels] (c : HCtx) (value dst : Nat) (g : Nat → BitVec 64) (m : MachineData) :
+def PV [Host] (c : HCtx) (value dst : Nat) (g : Nat → BitVec 64) (m : MachineData) :
     Prop :=
   OD (X c value dst) fr g m ∧ g 49 = BitVec.ofNat 64 (c.fp + dst)
 

@@ -40,19 +40,19 @@ def notOwnedB (R : Rec) (s : Stop) (a : BitVec 64) (n : Nat) : Bool :=
   decide (n < 2 ^ 64) && (regionsApartB [(a, n)] (s.ownRanges R) || insideB a n (s.liveBV.getD []))
 
 /-- `GotApart a n`. -/
-def gotApartB [Host] (a : BitVec 64) (n : Nat) : Bool := regionsApartB [(a, n)] runtimeGotRanges
+def gotApartB [Kraken.Labels] (a : BitVec 64) (n : Nat) : Bool := regionsApartB [(a, n)] runtimeGotRanges
 
 /-- `Regions σ m S rs` at the stop, for the chosen `σ`. -/
-def regionsB [Host] (R : Rec) (s : Stop) (S : Nat) (rs : List (BitVec 64 × Nat)) : Bool :=
+def regionsB [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (rs : List (BitVec 64 × Nat)) : Bool :=
   rs.all (fun r ↦ offStackRangeB s S r.1 r.2 && notOwnedB R s r.1 r.2 && gotApartB r.1 r.2) &&
     decide (rs.Pairwise fun a b ↦ apartB a.1 a.2 b.1 b.2 = true)
 
 /-- `RegionsRo σ m S rs ts` at the stop, for the chosen `σ`: nothing is asked of two regions of `ts`. -/
-def regionsRoAtB [Host] (R : Rec) (s : Stop) (S : Nat) (rs ts : List (BitVec 64 × Nat)) : Bool :=
+def regionsRoAtB [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (rs ts : List (BitVec 64 × Nat)) : Bool :=
   regionsB R s S rs && ts.all fun t ↦ regionsB R s S [t] && rs.all fun r ↦ apartB t.1 t.2 r.1 r.2
 
 /-- `RcAt` at the stop. -/
-def rcAtB [Host] (s : Stop) : Bool := bytesB s ProverAsm.Statement.TranscriptTier.rcAddr ProverAsm.Statement.Keccak.rcBytes
+def rcAtB [Kraken.Labels] (s : Stop) : Bool := bytesB s ProverAsm.Statement.TranscriptTier.rcAddr ProverAsm.Statement.Keccak.rcBytes
 
 end
 
@@ -86,24 +86,24 @@ theorem notOwned_of {R : Rec} {s : Stop} {a : BitVec 64} {n : Nat} (h : notOwned
   rw [Bool.or_eq_true] at h
   exact h.2.elim (fun h' ↦ regionsApart_of h' _ ⟨_, List.mem_singleton_self _, inRange_add h.1 hi⟩ ho.1) fun h' ↦ ho.2 (inside_of h' (inRange_add h.1 hi))
 
-theorem gotApart_of [Host] {a : BitVec 64} {n : Nat} (h : gotApartB a n = true) : GotApart a n := by
+theorem gotApart_of [Kraken.Labels] {a : BitVec 64} {n : Nat} (h : gotApartB a n = true) : GotApart a n := by
   intro l hl i hi hin
   exact regionsApart_of h _ ⟨_, List.mem_singleton_self _, hin⟩
     ⟨(gotAddr l, 8), List.mem_map.mpr ⟨l, hl, rfl⟩, inRange_add (by omega) hi⟩
 
-theorem regions_of [Host] {R : Rec} {s : Stop} {S : Nat} {rs : List (BitVec 64 × Nat)}
+theorem regions_of [Kraken.Labels] {R : Rec} {s : Stop} {S : Nat} {rs : List (BitVec 64 × Nat)}
     (h : regionsB R s S rs = true) : Regions (s.σ R) s.data S rs := by
   simp only [regionsB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
   refine ⟨fun r hr ↦ ?_, h.2.imp fun h ↦ apart_of h⟩
   obtain ⟨⟨h1, h2⟩, h3⟩ := h.1 r hr
   exact ⟨offStackRange_of h1, notOwned_of h2, gotApart_of h3⟩
 
-theorem regionsRoAt_of [Host] {R : Rec} {s : Stop} {S : Nat} {rs ts : List (BitVec 64 × Nat)}
+theorem regionsRoAt_of [Kraken.Labels] {R : Rec} {s : Stop} {S : Nat} {rs ts : List (BitVec 64 × Nat)}
     (h : regionsRoAtB R s S rs ts = true) : RegionsRo (s.σ R) s.data S rs ts := by
   simp only [regionsRoAtB, Bool.and_eq_true, List.all_eq_true] at h
   exact ⟨regions_of h.1, fun t ht ↦ (regions_of (h.2 t ht).1).1 t (List.mem_singleton_self _), fun t ht r hr ↦ apart_of ((h.2 t ht).2 r hr)⟩
 
-theorem rcAt_of [Host] {s : Stop} (h : rcAtB s = true) : ProverAsm.Statement.TranscriptTier.RcAt s.data.dmem :=
+theorem rcAt_of [Kraken.Labels] {s : Stop} (h : rcAtB s = true) : ProverAsm.Statement.TranscriptTier.RcAt s.data.dmem :=
   bytes_of h
 
 end

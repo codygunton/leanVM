@@ -66,8 +66,8 @@ theorem runtime_of_setups (hp : NativeRustcX64.Placed (libcOf N) k) (hno : (libc
       (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off :=
   have C := cContracts (B := B) (S := S) hp hno hc hs
   ⟨⟨hf, rfl, C.memcpy, C.memmove, C.memset, C.bcmp, C.malloc, C.calloc, C.realloc, C.memalign, C.free, C.futexWake,
-    C.tls, C.plt, C.log10, C.cxa, hT, hP, drain_code hp hno hc hs ho hd htn, OnceWalk.onceCall_spec ho⟩,
-    fun _ _ _ ↦ drain_code hp hno hc hs ho hd htn, fun _ ↦ OnceWalk.onceCall_spec ho⟩
+    C.tls, C.plt, C.log10, C.cxa, hT, hP, drain_code hp hno hc hs ho hd hR htn, OnceWalk.onceCall_spec ho⟩,
+    fun _ _ _ ↦ drain_code hp hno hc hs ho hd hR htn, fun _ ↦ OnceWalk.onceCall_spec ho⟩
 
 end
 

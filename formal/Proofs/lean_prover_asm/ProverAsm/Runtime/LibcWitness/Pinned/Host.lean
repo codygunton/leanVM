@@ -238,7 +238,7 @@ theorem runtime_pinned (hp : NativeRustcX64.Placed (libcOf { topology := lt, onc
     (hc : NativeRustcX64.Placed Common.Memcpy.code kc) (hs : NativeRustcX64.Placed Common.Memset.code ks)
     (ho : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code ko)
     (ht : NativeRustcX64.Placed (stopAt topologyInitLabel) kt) {kq : Nat}
-    (hq : NativeRustcX64.Placed (jumpTo poolInitLabel handleAllocErrorLabel) kq) {S : Nat} (hf : RuntimeFits (wrt B) S) (Sw off : Nat) :
+    (hq : NativeRustcX64.Placed (jumpTo poolInitLabel handleAllocErrorLabel) kq) (hR : Host.refuses := by trivial) {S : Nat} (hf : RuntimeFits (wrt B) S) (Sw off : Nat) :
     RuntimeContracts (wrt B) S Sw (BitVec.ofNat 64 tlsBase)
       (BitVec.ofNat 64 tlsBase + addrOf workerIdDtpoffLabel) off :=
   have C := cContracts (B := B) (S := S) hp hno hc hs

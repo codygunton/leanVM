@@ -44,30 +44,30 @@ def offStackB (s : Stop) (S : Nat) (rs : List (BitVec 64 × Nat)) : Bool :=
   regionsApartB rs [(s.reg .rsp - BitVec.ofNat 64 S, S + 8)]
 
 /-- The GOT slots of the C library's functions that a claim calls. -/
-def callGotRanges [Host] : List (BitVec 64 × Nat) :=
+def callGotRanges [Kraken.Labels] : List (BitVec 64 × Nat) :=
   ["memcpy", "memmove", "memset", "bcmp"].map fun l ↦ (gotAddr l, 8)
 
 /-- The regions are off `CallGot`. -/
-def offCallGotB [Host] (rs : List (BitVec 64 × Nat)) : Bool := regionsApartB rs callGotRanges
+def offCallGotB [Kraken.Labels] (rs : List (BitVec 64 × Nat)) : Bool := regionsApartB rs callGotRanges
 
 /-- The bytes of `ThreadRo`, as regions. -/
-def threadRoRanges [Host] : List (BitVec 64 × Nat) :=
+def threadRoRanges [Kraken.Labels] : List (BitVec 64 × Nat) :=
   threadSyms.map (fun l ↦ (gotAddr l, 8)) ++ [(addrOf startVtableLabel, 32), (addrOf handleVtableLabel, 40)] ++
     threadTlsIndexes.map fun l ↦ (addrOf l, 16)
 
 /-- `ThreadRo` is off the regions. -/
-def threadRoOffB [Host] (rs : List (BitVec 64 × Nat)) : Bool := regionsApartB threadRoRanges rs
+def threadRoOffB [Kraken.Labels] (rs : List (BitVec 64 × Nat)) : Bool := regionsApartB threadRoRanges rs
 
 /-- The statics that a dispatch uses, as regions. -/
-def staticsRanges [Host] : List (BitVec 64 × Nat) :=
+def staticsRanges [Kraken.Labels] : List (BitVec 64 × Nat) :=
   [(addrOf topologyLabel, topoBytes), (addrOf poolLabel, poolStaticBytes), (addrOf globalPanicCountLabel, 8)] ++
     startStatics.map fun l ↦ (addrOf l.1, l.2)
 
 /-- The runtime's GOT slots, as regions. -/
-def runtimeGotRanges [Host] : List (BitVec 64 × Nat) := runtimeSyms.map fun l ↦ (gotAddr l, 8)
+def runtimeGotRanges [Kraken.Labels] : List (BitVec 64 × Nat) := runtimeSyms.map fun l ↦ (gotAddr l, 8)
 
 /-- `StaticsGot`. -/
-def staticsGotB [Host] : Bool := regionsApartB staticsRanges runtimeGotRanges
+def staticsGotB [Kraken.Labels] : Bool := regionsApartB staticsRanges runtimeGotRanges
 
 /-- The stop's live blocks, as the ghost `σ.live`; none when not traced. -/
 def Stop.liveBV (s : Stop) : Option (List (BitVec 64 × Nat)) :=
@@ -143,7 +143,7 @@ theorem offCallGot_of [Host] {rs : List (BitVec 64 × Nat)} (h : offCallGotB rs 
   rintro p hp ⟨l, hl, hin⟩
   exact regionsApart_of h p hp ⟨(gotAddr l, 8), List.mem_map.mpr ⟨l, hl, rfl⟩, hin⟩
 
-theorem threadRo_inRegions [Host] {q : BitVec 64} (h : ThreadRo q) : InRegions threadRoRanges q := by
+theorem threadRo_inRegions [Kraken.Labels] {q : BitVec 64} (h : ThreadRo q) : InRegions threadRoRanges q := by
   rcases h with (⟨l, hl, hq⟩ | hq | hq) | ⟨l, hl, hq⟩
   · exact ⟨_, List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨l, hl, rfl⟩)), hq⟩
   · exact ⟨_, List.mem_append_left _ (List.mem_append_right _ (List.mem_cons_self ..)), hq⟩
@@ -151,7 +151,7 @@ theorem threadRo_inRegions [Host] {q : BitVec 64} (h : ThreadRo q) : InRegions t
       hq⟩
   · exact ⟨_, List.mem_append_right _ (List.mem_map.mpr ⟨l, hl, rfl⟩), hq⟩
 
-theorem threadRoOff_of [Host] {rs : List (BitVec 64 × Nat)} (h : threadRoOffB rs = true) :
+theorem threadRoOff_of [Kraken.Labels] {rs : List (BitVec 64 × Nat)} (h : threadRoOffB rs = true) :
     ∀ q, ThreadRo q → ¬ InRegions rs q := fun q hq ↦ regionsApart_of h q (threadRo_inRegions hq)
 
 /-- A byte of one of the 8 bytes from `g` is in the range. -/

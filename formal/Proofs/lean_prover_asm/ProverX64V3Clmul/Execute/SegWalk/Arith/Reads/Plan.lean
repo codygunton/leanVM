@@ -213,7 +213,7 @@ theorem lbK_keep {g g' : Nat → BitVec 64}
 /-! ## The goal -/
 
 /-- `ReadsSpec`'s end: `put`'s entry under `PutPre`, or a stop entry. -/
-def Goal [Host] (ρ : RunCfg) (k : Nat) (st : MachineState) : Prop :=
+def Goal (ρ : RunCfg) (k : Nat) (st : MachineState) : Prop :=
   (st.pc = Host.addrOf (k + 9167) ∧ PutPre r.c r.isXor r.ac (cnts2 r.s r.aa r.ab)
     (readsOut r.s r.aa r.ab).2.2
     (arithVal r.isXor (readsOut r.s r.aa r.ab).1 (readsOut r.s r.aa r.ab).2.1) st.data) ∨ ρ.Stp st

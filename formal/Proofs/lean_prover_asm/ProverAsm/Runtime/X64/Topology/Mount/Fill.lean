@@ -31,7 +31,7 @@ abbrev rgL (w : W) (n : Nat) : List (Reg64 × BitVec 64) :=
 abbrev W.eat (w : W) (n : Nat) : W := { w with P := w.P + n, C := w.C.drop n }
 
 /-- **The state at `143`**, the line so far `T`. -/
-structure Ln [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 :
+structure Ln [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk) (m0 :
     MachineData)
     (σ : RtState) (w : W) (T : List UInt8) (m : MachineData) : Prop where
   ok : w.Ok
@@ -40,7 +40,7 @@ structure Ln [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List 
   len : T.length ≤ w.cap
 
 /-- **The state at `310` with a line** `T`, its line feed included; empty at the end of the file. -/
-structure Done [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk)
+structure Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List Blk)
     (m0 : MachineData) (σ : RtState) (w : W) (T : List UInt8) (m : MachineData) : Prop where
   ok : w.Ok
   an : An rt S σ0 R m0 8 σ w [(520, BitVec.ofNat 64 T.length)] ((.r13, 0#64) :: rgL w T.length) 0 T m

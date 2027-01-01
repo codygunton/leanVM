@@ -211,7 +211,7 @@ theorem known_byte {Rs : List (BitVec 64 × Nat)} {E : Env} (hE : EnvOf E m (reg
   exact hw
 
 section
-variable [Host] {Rs : List (BitVec 64 × Nat)} {E : Env} {L : SState}
+variable {Rs : List (BitVec 64 × Nat)} {E : Env} {L : SState}
 
 /-- **The body's state at a leaf**, from the words of the `Components` there. -/
 theorem Loc.at_ (hE : EnvOf E m (regsOf 32 m0 (Os m0) Rs)) (hm : Match E L m1)

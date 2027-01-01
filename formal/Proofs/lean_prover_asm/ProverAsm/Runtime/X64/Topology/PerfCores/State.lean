@@ -510,7 +510,7 @@ theorem Cr.blkWin {d : Nat} (h : Cr rt S σ0 tb R m0 d σ L ex m) (he : Ent rt S
   exact zone_off_stack he.pre no_blk hs (h.body.zone _ ⟨_, hb, inRange_at h1.2 (show o + i < n by omega)⟩)
 
 /-- **A walk that writes its frame only** leaves the function's blocks as they are. -/
-theorem CrLeaf.keeps [Host] {k : Nat} {Rs : List Blk} {ret : BitVec 64} {lf : Leaf} {st : MachineState} {d : Nat}
+theorem CrLeaf.keeps {k : Nat} {Rs : List Blk} {ret : BitVec 64} {lf : Leaf} {st : MachineState} {d : Nat}
     (h : CrLeaf rt S σ0 tb R m0 σ L ex' (cenv m0 [] Rs m ret) k lf st) (he : Ent rt S σ0 tb m0)
     (hC : Cr rt S σ0 tb R m0 d σ L ex m) {a : BitVec 64} {n : Nat} (hb : (a, n) ∈ L) :
     ∀ o < n, st.data.dmem.get? (a + BitVec.ofNat 64 o) = m.dmem.get? (a + BitVec.ofNat 64 o) := fun o ho ↦

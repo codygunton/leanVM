@@ -253,7 +253,7 @@ structure LGh (D : DL) (q : BitVec 64) (j : Nat) (g : Nat → BitVec 64) : Prop 
   c0 : g 59 = BitVec.ofNat 64 0
 
 /-- At the head: the kit's facts on the entry's machine. -/
-def PH [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PH [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X Put.fr X.d.s fun _ ↦ True
 
 end
@@ -331,7 +331,7 @@ def pureSym : Sym → Bool
   | _ => false
 
 /-- The ghosts of `g_pow`'s loop's state `pw`: the frame from `R - 8`, the lookup. -/
-def gp [Kraken.Labels] (R : BitVec 64) (j : Nat) : BitVec 64 :=
+def gp [Host] (R : BitVec 64) (j : Nat) : BitVec 64 :=
   if j = 17 then R - 8#64 else if j = 23 then addrOf FrameAddress.spillLabel else 0
 
 end

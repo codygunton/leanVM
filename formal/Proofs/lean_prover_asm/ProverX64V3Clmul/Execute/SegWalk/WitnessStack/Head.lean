@@ -49,7 +49,7 @@ def loopEx (n : Nat) (ptr : BitVec 64) (j : Nat) : List (Nat × BitVec 64) :=
 abbrev valA (ptr : BitVec 64) (j : Nat) : BitVec 64 := ptr + BitVec.ofNat 64 (24 * j)
 
 /-- **The head's ghosts**: the kit's, value `j`'s address `a` as ghost 22. -/
-def gHd [Kraken.Labels] (X : PCtx) (a : BitVec 64) (i : Nat) : BitVec 64 :=
+def gHd [Host] (X : PCtx) (a : BitVec 64) (i : Nat) : BitVec 64 :=
   if i = 22 then a else gE X i
 
 /-- **The loop at its head**, at the piece's entry `X.d.m0`: `24 j` in R13, the cell `t` in RBX,
@@ -75,7 +75,7 @@ structure LoopAt [Host] (X : PCtx) (n : Nat) (ptr : BitVec 64) (j : Nat) : Prop 
   ex : X.ex = loopEx n ptr j
 
 /-- At the head: the kit's facts on the entry's machine. -/
-def PH [Kraken.Labels] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
+def PH [Host] (X : PCtx) : (Nat → BitVec 64) → MachineData → Prop :=
   PF X fr X.d.s fun _ ↦ True
 
 /-- The frame bytes an iteration may change: a callee's return slot, `32(%rsp)`, `48(%rsp)`, the

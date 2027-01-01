@@ -30,7 +30,7 @@ theorem PosixMemalignSpec.plain (h : PosixMemalignSpec rt S) (Sh : Shared) : Pos
   have hst' : ∀ q, HeldMem r H q → ¬ scratchRet m S q := fun q hq ↦ hst q (.inl hq)
   refine (h r m ⟨⟨hr, h1, h2, h3, fun i hi ↦ ⟨fun ho ↦ (h4 i hi).1 (.inl ho), (h4 i hi).2⟩, h5, h6⟩, h7⟩).mono
     fun st ⟨a, b, ⟨r', hA, hh⟩, c⟩ ↦ ⟨a, b, ⟨plainView r' H, ?_, hh⟩, c⟩
-  rcases hA with ⟨e, q, hA, hn, hw, ⟨c1, c2, c3⟩, e1, hl, -⟩ | ⟨e, hA, hl, -⟩
+  rcases hA with ⟨e, q, hA, hn, hw, ⟨c1, c2, c3⟩, e1, hl⟩ | ⟨e, hA, hl, hr⟩
   · -- a byte that the allocator had is not held
     have hoff : ∀ i < (reg m .rdx).toNat, ¬ HeldMem r H (q + BitVec.ofNat 64 i) := fun i hi hx ↦ by
       obtain ⟨o1, o2, -⟩ := heldMem_off hs hr.2.2.1 hr.2.2.2.2.1.2.1 hx
@@ -55,7 +55,7 @@ theorem PosixMemalignSpec.plain (h : PosixMemalignSpec rt S) (Sh : Shared) : Pos
         hoff i hi (heldMem_sub hnew (hx.resolve_right id)), (c3 i hi).2.2⟩⟩, e1, ?_⟩
     simp only [view, hl]
     rw [List.filter_cons_of_pos (by simpa using hnm)]
-  · exact .inr ⟨e, plain_post hs hA hst' (fun b hb _ ↦ hl ▸ hb) fun b hb ↦ .inl (hl.1 ▸ hb), by simp only [view, hl]⟩
+  · exact .inr ⟨e, plain_post hs hA hst' (fun b hb _ ↦ hl ▸ hb) fun b hb ↦ .inl (hl ▸ hb), by simp only [view, hl], hr⟩
 
 /-- **The library that a dispatch or a table takes**, for every shared memory. -/
 theorem LoneLib.plain {tb : BitVec 64} (L : LoneLib rt tb) (Sh : Shared) : LoneLib (plainRt rt Sh) tb where

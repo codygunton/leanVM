@@ -77,7 +77,7 @@ theorem malloc_call (hp : KOn ρ k q.r.c q.la) (hR : ReadsOff q.r.c.toHCtx ((q.l
   refine ⟨fresh2_none le_rfl, (fun x hx ↦ by rw [hal] at hx; cases hx), hQ' st2 ?_⟩
   obtain ⟨⟨⟨σ2, hrt, hcase, hhkA⟩, hdf2⟩, hrsp2⟩ := hq
   rw [hrdi] at hcase
-  rcases hcase with ⟨h0, hlv⟩ | ⟨hne, hd, -, hlv⟩
+  rcases hcase with ⟨h0, hlv, -⟩ | ⟨hne, hd, -, hlv⟩
   · refine .inl ⟨h0, ?_⟩
     have := St_call (q := q) (old := []) (new := []) H M hown hTb hA.kept hk1 hso1 hr1 hr15'
       hrt (hU.hin.kept hU.full SC.rt hrt) (fun _ h ↦ h.elim) hrsp2 hdf2 (fun _ h ↦ h.elim) (fun _ h ↦ h.elim) (fun _ h ↦ by cases h)

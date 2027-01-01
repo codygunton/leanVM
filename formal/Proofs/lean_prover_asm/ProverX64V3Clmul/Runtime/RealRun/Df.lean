@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.Fast
 public import Elf.X64.Frame
 import Elf.X64.DfHost
+import Elf.X64.Sym.Cfg.Step1
 import all Elf.X64.Frame
 
 /-!

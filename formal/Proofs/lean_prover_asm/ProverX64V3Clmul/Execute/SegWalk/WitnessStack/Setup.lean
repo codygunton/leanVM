@@ -229,7 +229,7 @@ theorem entry_wf (H : WitnessPre c rd r sp es) {D : List (Nat × Nat × Nat)} {i
 
 /-- **The handler's own words `hw` at the entry**: each in the hint (region 2) or the frame
 (region 0, from `R - 8`), its bytes the entry's. -/
-@[expose] def HintWordsAt [Host] (c : HCtx) (hw : List Write) (env : Env) : Prop :=
+@[expose] def HintWordsAt (c : HCtx) (hw : List Write) (env : Env) : Prop :=
   ∀ w ∈ hw, (w.r = 2 ∧ ∀ j < w.n, c.m0.dmem.get? (c.q + BitVec.ofNat 64 (w.off + j)) =
     some (Sym.byteOf (w.v.eval env) j)) ∨
     (w.r = 0 ∧ ∀ j < w.n, c.m0.dmem.get? (c.R - 8#64 + BitVec.ofNat 64 (w.off + j)) =

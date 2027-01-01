@@ -68,7 +68,7 @@ def QH4 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) 
 
 /-- **The pair's low factor read** (`k1004`): its index in `lo`, region 17 at `lo + 24 · idx`
 (ghost 108). -/
-def QK1004 [Kraken.Labels] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
+def QK1004 [Host] (pairs : Nat) (identityPairs : List (Nat × Nat)) (eq : SplitEq) (V : Array E)
     (index : Nat) (m0 : MachineData) (p0 p : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   QH4 pairs identityPairs eq V index m0 p0 p g d ∧ p % 2 ^ eq.loBits < eq.lo.size ∧
     g 108 = eqLo m0 + BitVec.ofNat 64 (24 * (p % 2 ^ eq.loBits))

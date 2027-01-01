@@ -158,7 +158,7 @@ end eval
 variable [Host] {ρ : RunCfg} {k : Nat} {r : RC} {a o3 : Nat}
 
 /-- **A word off a leaf's writes**, kept. -/
-theorem keep_w [Host] {A : Cut2} {g : Nat → BitVec 64} {dm : MachineData} {d' : DataMem}
+theorem keep_w {A : Cut2} {g : Nat → BitVec 64} {dm : MachineData} {d' : DataMem}
     (hwf : (A.envAt k g dm).WFRo) {lim : List (Nat × Nat × Nat)}
     (hsame : SameOutside dm.dmem d' (InLim (A.envAt k g dm) lim)) {q : Nat} {b : BitVec 64}
     {nA : Nat} (hq : (A.regions g)[q]? = some (b, nA)) {o n v : Nat} (hn : o + n ≤ nA)
@@ -172,7 +172,7 @@ theorem keep_w [Host] {A : Cut2} {g : Nat → BitVec 64} {dm : MachineData} {d' 
 
 /-- **At `R0`**: the cell `a` in ghost 30, `o3` in ghost 54, the own range's ends in ghosts 41
 and 42, `p`'s lanes in 25, 26, 28; the machine on its segment as the copy's `copyM`. -/
-def Q0 [Host] (r : RC) (a o3 : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
+def Q0 (r : RC) (a o3 : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   g 30 = BitVec.ofNat 64 a ∧ g 54 = BitVec.ofNat 64 o3 ∧
     g 41 = BitVec.ofNat 64 r.s.seg.own.1.1 ∧ g 42 = BitVec.ofNat 64 r.s.seg.own.1.2 ∧
     LanesAt g (r.s.read a).1 ∧ r.SegQ (copyM r.s a) RowKit.anyE d
