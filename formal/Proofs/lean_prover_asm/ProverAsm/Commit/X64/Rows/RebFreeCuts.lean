@@ -8,7 +8,8 @@ import ProverAsm.Heavy
 
 The blocks of the sub-blocks' rows are freed one by one (745 to 750), then the block of the records (755). The cuts have
 the seven regions of the walk and the GOT slot of `free` (ghost 57 at region 7). In the loop region 8 is the record of the
-block that is freed next (ghost 33); ghost 62 is the number of the records from it on.
+block that is freed next (ghost 33); ghost 62 is the number of the records from it on,
+ghost 63 the address of its word 4, which R12 holds.
 -/
 
 namespace ProverAsm.Commit.X64.Rows
@@ -54,18 +55,19 @@ def fA : Cut2 := fc 729 0 [(.rcx, .var 55), (.r14, .ptr 2 0)] recsW
 def fl (i ret : Nat) : Cut2 :=
   { fc i ret [] (recsW ++ builtW) with
     rs := rs1 ++ [(57, 8), (33, 48)]
-    regs := [(.rsp, .ptr 0 8), (.rbp, .var 59), (.r14, .ptr 2 0), (.rbx, .var 41), (.r15, .var 62), (.r12, .ptr 8 32),
+    regs := [(.rsp, .ptr 0 8), (.rbp, .var 59), (.r14, .ptr 2 0), (.rbx, .var 41), (.r15, .var 62), (.r12, .var 63),
       (.r13, .label "free")]
-    ro := [2, 3, 4, 5, 6, 7, 8] }
+    ro := [2, 3, 4, 5, 6, 7, 8]
+    aliases := [(.ptr 0 616, 6, 0), (.var 63, 8, 32)] }
 def fL : Cut2 := fl 745 750
-def fR : Cut2 := fl 750 0
+def fR : Cut2 := { fl 750 0 with aliases := [] }
 
 /-- Before the free of the records, and after it. -/
 def fe (i ret : Nat) (regs : List (Reg64 × Sym)) : Cut2 :=
   { fc i ret [] builtW with regs := [(.rsp, .ptr 0 8), (.rbp, .var 59), (.r14, .ptr 2 0)] ++ regs, words :=
       pushW ++ leftW ++ ⟨7, 0, 8, .label "free"⟩ :: (recsW ++ builtW) }
 def fE : Cut2 := fe 752 756 [(.rbx, .var 41)]
-def fZ : Cut2 := fe 756 0 []
+def fZ : Cut2 := { fe 756 0 [] with aliases := [] }
 
 end
 
