@@ -113,7 +113,7 @@ theorem free_call (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBui
   have hPc : FreePre rt Sr σ y.2 st1.data ∧ CallRule st1.data :=
     ⟨⟨P1.pre h hSr hrsp1, .inr (hrdi ▸ ⟨hy, hyn.1, hyn.2.1, fun i hi hs ↦
       (loose_off h hS8 hsub (hyl _ (inR _ hi))).2.2 (Fragment.callee_scratchRet h.rtPre.1 hSr hrsp1 hs)⟩)⟩,
-          .of (by rw [hrsp1, Fragment.fragBase_toNat h.2.2.1.1]; have : (rspOf m0).toNat % 16 = 0 := h.2.1; have := h.2.2.1.1; omega) (hm.df.trans hdf)⟩
+          call_rule_frag h hrsp1 (hm.df.trans hdf)⟩
   refine (hA.call (P' := P') hm hok hpc' rfl (hfree σ y.2) hPc fun st2 hq ↦ ?_).mono fun _ ⟨g', _, hA'⟩ ↦ ⟨g', hA'⟩
   obtain ⟨⟨σ2, hpost, hh⟩, hdf2⟩ := hq
   rcases hpost with ⟨hz, -⟩ | ⟨-, hpost, hlive⟩
