@@ -137,7 +137,7 @@ theorem model0 {Block : Type} {C : Callees (EntryTypes RunTrace Block)} (hC : �
     · obtain rfl : n = 0 := by omega
       rw [hpr]
       show op.toTables.toIns = _
-      rw [ProverAsm.Model.Segments.toTables_toIns, ho]
+      rw [ProverAsm.Model.Execute.toTables_toIns, ho]
       rfl
     · have hi : i < 1 := hi
       obtain rfl : i = 0 := by omega
@@ -228,7 +228,8 @@ theorem x_la : HoldsAt (dX d) (BitVec.ofNat 64 laP) (([0, 8, 0] : List Nat).flat
 omit [Host] [End] in
 /-- The callee's stack, by address. -/
 theorem stackMx (h : scratchRet (mX d) (stackX - 1024) q) : 0x3FFE0008 ≤ q.toNat ∧ q.toNat < 0x3FFFFC10 := by
-  have h : InRange (BitVec.ofNat 64 0x3FFE0008) 0x1FC08 q := h
+  unfold scratchRet at h
+  rw [show rspOf (mX d) = 0x3FFFFC08#64 from rfl, show 0x3FFFFC08#64 - BitVec.ofNat 64 (stackX - 1024) = BitVec.ofNat 64 0x3FFE0008 by decide, show stackX - 1024 + 8 = 0x1FC08 by decide] at h
   have := rgN h (by decide)
   omega
 
@@ -316,28 +317,28 @@ theorem runAtX {Block : Type} : RunAt (dX d) (BitVec.ofNat 64 exP) (run0 Block) 
   exact {
     pagesCap := usz_ws hex 0 _ (by decide) (by decide) (by decide) (by decide)
     pagesBuf := usz_ws hex 1 _ (by decide) (by decide) (by decide) (by decide)
-    np := usz_ws hex 2 _ (by decide) (by decide) (by decide) (by decide)
+    np := usz_ws hex 2 0 (by decide) (by decide) (by decide) (by decide)
     npLe := Nat.le_refl _
     cap63 := by decide
-    bufOk := by unfold NoWrap; decide
-    memLen := usz_ws hex 3 _ (by decide) (by decide) (by decide) (by decide)
+    bufOk := (by unfold NoWrap; decide : (8 : BitVec 64) ≠ 0 ∧ (8 : BitVec 64).toNat % 8 = 0 ∧ NoWrap 8 (8 * 0))
+    memLen := usz_ws hex 3 2 (by decide) (by decide) (by decide) (by decide)
     page := fun p hp ↦ absurd hp (Nat.not_lt_zero _)
     urCap := usz_ws hex 4 _ (by decide) (by decide) (by decide) (by decide)
     urBuf := usz_ws hex 5 _ (by decide) (by decide) (by decide) (by decide)
-    urLen := usz_ws hex 6 _ (by decide) (by decide) (by decide) (by decide)
+    urLen := usz_ws hex 6 0 (by decide) (by decide) (by decide) (by decide)
     urLe := Nat.le_refl _
     reads := fun i hi ↦ absurd hi (Nat.not_lt_zero _)
     trace := ⟨row _ _ _ 7 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), row _ _ _ 11 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
       row _ _ _ 15 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), row _ _ _ 19 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
       row _ _ _ 23 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), row _ _ _ 27 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
       ⟨BitVec.ofNat 64 bcP, ⟨1, usz_ws hex 31 _ (by decide) (by decide) (by decide) (by decide), usz_ws hex 32 _ (by decide) (by decide) (by decide) (by decide),
-        usz_ws hex 33 _ (by decide) (by decide) (by decide) (by decide), Nat.le_refl _, by decide, by decide, by decide⟩, fun i hi ↦ by
+        usz_ws hex 33 1 (by decide) (by decide) (by decide) (by decide), Nat.le_refl _, by decide, by decide, by decide⟩, fun i hi ↦ by
           have hi : i < 1 := hi
           obtain rfl : i = 0 := by omega
           exact wordAt_z x_bc 0 4 (by decide) (by decide)⟩,
-      usz_ws hex 34 _ (by decide) (by decide) (by decide) (by decide)⟩
-    cycles := usz_ws hex 35 _ (by decide) (by decide) (by decide) (by decide)
-    memUsed := usz_ws hex 36 _ (by decide) (by decide) (by decide) (by decide) }
+      usz_ws hex 34 1 (by decide) (by decide) (by decide) (by decide)⟩
+    cycles := usz_ws hex 35 0 (by decide) (by decide) (by decide) (by decide)
+    memUsed := usz_ws hex 36 0 (by decide) (by decide) (by decide) (by decide) }
 
 omit [Host] [End] H in
 theorem blocksX {Block : Type} : runBlocks (dX d) (BitVec.ofNat 64 exP) (run0 Block) ptrs0 = [(BitVec.ofNat 64 bcP, 4)] := by
@@ -363,16 +364,15 @@ theorem lanesAtX {Block : Type} : (runRepr Block).vecAt (dX d) (BitVec.ofNat 64 
   have f : ∀ k (hk : k < 3), fieldOf (dX d) (BitVec.ofNat 64 laP) k = ([0, 8, 0] : List Nat)[k] := fun k hk ↦
     wordOf_ws (x_la (d := d)) k _ hk rfl rfl ((by decide : ∀ x ∈ ([0, 8, 0] : List Nat), x < 2 ^ 64) _ (List.getElem_mem hk))
   rw [ExecRepr.vecAt, f 0 (by decide), f 1 (by decide), f 2 (by decide)]
-  exact ⟨Nat.le_refl _, by decide, ⟨rfl, by decide, by decide, fun x hx ↦ absurd hx (Nat.not_lt_zero _)⟩, rfl⟩
+  exact ⟨Nat.le_refl _, (by decide : 200 * 0 < 2 ^ 63), ⟨rfl, (by decide : BitVec.ofNat 64 8 ≠ 0), (by decide : (BitVec.ofNat 64 8).toNat % 8 = 0), fun x hx ↦ absurd hx (Nat.not_lt_zero _)⟩, rfl⟩
 
 /-! ## The precondition -/
 
 theorem progX (hP : Shaped L ws bl) (hF : HostFacts G C) : (@callRepr L).programAt (dX d) (BitVec.ofNat 64 progAt) wProgram bl := by
   refine ProgramRepr.programAt_copy (hP.prog _ (has_program (bp := 0x101008C0) (G := G) (C := C))) (fun i hi ↦ ?_) fun b hb i hi ↦ ?_
-  · have e : (BitVec.ofNat 64 progAt + BitVec.ofNat 64 i).toNat = progAt + i := nat_add (by unfold progAt; omega)
-    unfold progAt at e
+  · have e : (BitVec.ofNat 64 progAt + BitVec.ofNat 64 i).toNat = 0x28000400 + i := nat_add (A := 0x28000400) (by omega)
     exact sameX H (free_ownQ (by omega)) (.inl (by omega))
-  · have hn := (heapQ (ws := ws) hF).2.1
+  · obtain ⟨-, hn, -⟩ := heapQ (ws := ws) hF
     have hl := live_blocks (hP.sub b hb)
     have := (hn.2.2 b hl).2.2.2.1
     have hq := block_at (hP.sub b hb) (ProverAsm.Runtime.inRange_add (a := b.1) hi)
@@ -412,6 +412,7 @@ theorem preX {Block : Type} (hP : Shaped L ws bl) (hF : HostFacts G C) :
   · rw [List.append_nil] at hb
     obtain rfl := List.mem_singleton.1 hb
     have h1 := bc_at (ProverAsm.Runtime.inRange_add (a := BitVec.ofNat 64 bcP) hi)
+    dsimp only at hx ⊢
     have h2 := objMx (d := d) (o := o) (by
       have h : o ∈ [((BitVec.ofNat 64 exP, 296) : BitVec 64 × Nat), (BitVec.ofNat 64 laP, 24), (BitVec.ofNat 64 0x28000500, 296)] := ho
       show o ∈ [((BitVec.ofNat 64 0x28000500, 296) : BitVec 64 × Nat), (BitVec.ofNat 64 0x28000400, 216), (BitVec.ofNat 64 exP, 296), (BitVec.ofNat 64 laP, 24), (BitVec.ofNat 64 0x28000640, 48)]
@@ -455,10 +456,11 @@ abbrev zoneX (ws : List Nat) (G C : Label → Nat) (p : BitVec 64) : Prop := cal
 omit [Host] [End] H in
 /-- The callee's stack and the frame are the call's own stack. -/
 theorem stack_zone [Kraken.Labels] [End] (h : 0x3FFE0008 ≤ q.toNat ∧ q.toNat < 0x40000010) : scratchRet (mQ ws G C) stackX q := by
-  show InRange (BitVec.ofNat 64 0x3FFE0008) 0x20008 q
+  unfold scratchRet
+  rw [show rspOf (mQ ws G C) = 0x40000008#64 from rfl, show 0x40000008#64 - BitVec.ofNat 64 stackX = BitVec.ofNat 64 0x3FFE0008 by decide, show stackX + 8 = 0x20008 by decide]
   exact rgN' (by omega) (by decide)
 
-theorem segX (hF : HostFacts G C) : RunSeg (zoneX ws G C) σQ (mQ ws G C) σ (mX d) where
+theorem segX : RunSeg (zoneX ws G C) σQ (mQ ws G C) σ (mX d) where
   own q h := .inl (H.own q h)
   live b hb q hq := by
     rcases (liveX H).1 hb with rfl | hb
@@ -488,6 +490,7 @@ theorem segX (hF : HostFacts G C) : RunSeg (zoneX ws G C) σQ (mQ ws G C) σ (mX
     rw [sameX H (free_ownQ (by omega)) (.inr (by omega))]
     exact h
 
+omit H in
 theorem obj_zone {o : BitVec 64 × Nat} (ho : o ∈ [(reg (mX d) .rdi, 296), (reg (mX d) .rsi, 216), (reg (mX d) .rdx, 296), (reg (mX d) .rcx, 24), (reg (mX d) .r8, 48)]) (h : InRange o.1 o.2 q) :
     zoneX ws G C q := by
   have h1 := objMx ho h
@@ -508,7 +511,7 @@ theorem entryX {Block : Type} (hP : Shaped L ws bl) (hF : HostFacts G C) (hT : T
       o ∈ [(reg (mX d) .rdi, 296), (reg (mX d) .rsi, 216), (reg (mX d) .rdx, 296), (reg (mX d) .rcx, 24), (reg (mX d) .r8, 48)] := fun {o} h ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at h ⊢
     tauto
-  refine ⟨preX H hP hF, ⟨sharedStateX H hF hT hX, fun p hp ↦ ?_⟩, fun b hb ↦ ?_, ⟨segX H hF, fun q hq ↦ ?_⟩, fun q ⟨o, ho, hq⟩ ↦ .inl (.inr (.inr (.inr (obj_zone H (objs (.inr ho)) hq)))), fun q hq ↦ .inr (.inr (.inr (.inr (held_atX H hF hT hX hq))))⟩
+  refine ⟨preX H hP hF, ⟨sharedStateX H hF hT hX, fun p hp ↦ ?_⟩, fun b hb ↦ ?_, ⟨segX H, fun q hq ↦ ?_⟩, fun q ⟨o, ho, hq⟩ ↦ .inl (.inr (.inr (.inr (obj_zone (objs (.inr ho)) hq)))), fun q hq ↦ .inr (.inr (.inr (.inr (held_atX H hF hT hX hq))))⟩
   · have h := held_atQ hF hT hX (held_atX H hF hT hX hp)
     exact ⟨fun hs ↦ by have := stackMx hs; omega, fun o ho hx ↦ by have := objMx ho hx; omega⟩
   · rw [List.append_nil] at hb
@@ -522,7 +525,7 @@ theorem entryX {Block : Type} (hP : Shaped L ws bl) (hF : HostFacts G C) (hT : T
   · rcases hq with hq | ⟨o, ho, hq⟩
     · have := stackMx hq
       exact .inr (.inr (.inr (.inl (.inl (stack_zone (by omega))))))
-    · exact .inr (.inr (.inr (obj_zone H (objs (.inl ho)) hq)))
+    · exact .inr (.inr (.inr (obj_zone (objs (.inl ho)) hq)))
 
 /-! ## The pool and the image -/
 
@@ -565,12 +568,12 @@ theorem readyX (hF : HostFacts G C) (hT : ThreadFacts C) : PoolReady σ 2 pE wE 
 theorem topoX (hF : HostFacts G C) (hT : ThreadFacts C) : TopologyAt 2 (dX d) := (readyX H hF hT).1.1
 
 theorem builtX (hF : HostFacts G C) (hT : ThreadFacts C) (hX : InWindows) (hl : ProverAsm.Contract.Prove.PlacedCode.ListPlaced) (hP : Shaped L ws bl) : TablesBuilt (dX d) := by
-  refine (wordOf_congr fun i hi ↦ ?_).trans (programCallQ hP hF hT hX hl B).tables
+  refine (wordOf_congr fun i hi ↦ ?_).trans (programCallQ hP hF hT hX hl 0).tables
   rw [show (48#64 : BitVec 64) = BitVec.ofNat 64 48 from rfl, ProverAsm.Runtime.add_ofNat_add]
   have := static_low hF two_statics.2.1 (q := addrOf gPowTablesLabel + BitVec.ofNat 64 (48 + i)) (ProverAsm.Runtime.inRange_add (by show 48 + i < 56; omega))
   exact sameX H (free_ownQ (by omega)) (.inl (by omega))
 
-omit H in
+omit [End] H in
 /-- A byte of the image, by address. -/
 theorem imgX (hF : HostFacts G C) {r : BitVec 64 × Nat} (hr : r ∈ imageList tbP) (hq : InRange r.1 r.2 q) :
     q.toNat < 648 ∨ (0x1000000 ≤ q.toNat ∧ q.toNat < 0x5000000) ∨ (0x30000000 ≤ q.toNat ∧ q.toNat < 0x300000A0) := WarmState.img_at hF hr hq
@@ -666,8 +669,10 @@ theorem entry_of_more {Block : Type} {C₀ : Callees (EntryTypes RunTrace Block)
       pub := rfl
       exec := (by decide : (0x3FFFFC60#64 : BitVec 64) = 0x40000008#64 - BitVec.ofNat 64 1024 + BitVec.ofNat 64 88)
       lanes := (by decide : (0x3FFFFD88#64 : BitVec 64) = 0x40000008#64 - BitVec.ofNat 64 1024 + BitVec.ofNat 64 384) }
-    tables := builtX (B := B) H hF hT hX hl hP
-    sizes := runSizes_of hk (progX H hP hF) (fun b hb ↦ ((heapQ (ws := ws) (G := G) (C := C) hF).2.1.2.2 b (live_blocks (hP.sub b hb))).2.1) execAtX
+    tables := builtX H hF hT hX hl hP
+    sizes := runSizes_of hk (progX H hP hF) (fun b hb ↦ by
+      obtain ⟨-, h, -⟩ := heapQ (ws := ws) (G := G) (C := C) hF
+      exact (h.2.2 b (live_blocks (hP.sub b hb))).2.1) execAtX
     pool := poolX H hP hF hT hX }
   · show SharedEntry _ _ _ _ _ _ _ (fun p ↦ callMine stackX (mQ ws G C) p ∨ HeldMem σQ (Hm (dQ ws 0x101008C0 G C)) p) _ _ _ _ _ _ _ _ _ _ _ _ _ _
     rw [hH]
@@ -730,7 +735,8 @@ theorem entry_premises (Block : Type) {L : CallShape} {ws : List Nat} {bl : List
   obtain ⟨C₀, Rel, σ, ebl, mx, h1, h2⟩ := entry_two (B := 1312) Block hP hostFacts2 ColdFill.threads2 (fun l hl ↦ windows2 l hl) list2
   exact ⟨C₀, Rel, _, tbP, _, _, 1312 + 68736, 0, cd, σQ, σ, _, mx, ebl, [], pE, wE, _, runCode P.list P.more P.execution, P.list, P.more,
     { P.link with claim := claim_wrap hostFacts2, gPow := LaterCall.vtable_wrap hostFacts2 }, P.secs,
-    { contracts := hR, df := .of_contracts dfKept2 hR, build := by decide, layout := by decide, once := by decide, worker := by decide }, Nat.le_refl _, h1, h2⟩
+    { contracts := hR, df := .of_contracts dfKept2 hR, build := (by decide : 1312 + 128448 ≤ stackX), layout := (by decide : 2 * 1312 + 9936 ≤ stackX), once := (by decide : 0 + 1696 ≤ stackX),
+      worker := (by decide : 1312 + 51888 ≤ 1312 + 68736) }, Nat.le_refl _, h1, h2⟩
 
 end
 

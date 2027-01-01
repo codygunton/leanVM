@@ -87,7 +87,7 @@ theorem rows_of_empty {a : BuildArgs} (hm : a.mem = ⟨#[], 2⟩) (ht : a.trace 
     have hr : a.trace.keccak.size = 0 := by rw [ht]; rfl
     have cell : ∀ i, a.mem.cell i = ProverAsm.Model.Witness.Columns.Cell.unwritten := fun i ↦ by rw [hm]; rfl
     exact {
-      memLen := by show a.mem.len = _; rw [hm]; rfl
+      memLen := by show a.mem.len = _; rw [hm]
       memWord := fun i ↦ by show (a.mem.cell i).word = _; rw [cell]; rfl
       memCount := fun i hi ↦ by
         show (a.mem.cell i).count < _ ∧ g ^ (a.mem.cell i).count = _
