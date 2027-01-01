@@ -33,6 +33,7 @@ namespace ProverX64V3Clmul.KeccakGkr.ProveLayer.Row
 open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64 ProverAsm.Statement.Bus ProverAsm.Statement.Bus.X64
 open ProverAsm.Statement.TranscriptTier (ProverStateAt PsHeap psSize)
 open ProverAsm.Contract.Prove.Cut ProverAsm.Model.KeccakGkr.Stage
+open ProverAsm.Contract.Prove.EntryImage (LinkOk proveImageAll)
 open ProverX64V3Clmul.KeccakGkr.Prove (ProveLayerPre ProveLayerPost LayerImage proveLayerSym scratchBlocks claimBlocks drive drive_bind)
 open ProverX64V3Clmul.KeccakGkr
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover LeanVM.Prover.KeccakGkr
@@ -158,6 +159,7 @@ def layerStack (S0 : Nat) : Nat := layerFrame + 8 + 34816 + S0
 structure LayerEntry [Kraken.Labels] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) (a : LayerArgs) (d : Nat) (m : MachineData) : Prop where
   pre : ProveLayerPre rt S a.σ a.X a.lines a.Rd a.witness a.claim a.pb a.wb a.table a.pads a.sponge a.proof a.openings a.heap m
   image : LayerImage a.σ a.X a.lines S a.pb a.wb a.table a.pads a.heap m
+  link : LinkOk proveImageAll
   step : reg m .r8 = BitVec.ofNat 64 d ∧ d < keccakDepth
   column : ∃ inputs : Array LeanVM.Semantics.KeccakState, inputs.size = a.steps ∧ ProverAsm.Model.KeccakGkr.Witness.WrittenBy (packLog a.steps) inputs a.col
   point : a.claim.point.length = packLog a.steps + 1

@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.KeccakGkr.Prove.TailCallees
+public import ProverAsm.Contract.Prove.ImageListsAll
 public import Bridge.ProverAsm.Statement.Tables
 public import Elf.X64.Sym.Cfg.RtKeep
 
@@ -20,6 +21,7 @@ open NativeRustcX64 hiding rcAddr
 open NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Runtime
 open ProverAsm.Statement.TranscriptTier (PsHeap psSize InRegions Region ProverStateAt)
 open ProverX64V3Clmul.KeccakGkr.Prove
+open ProverAsm.Contract.Prove.EntryImage (LinkOk proveImageAll)
 open LeanVM.Parameters LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (KeccakClaim)
 
@@ -78,6 +80,7 @@ end LCall
 structure LEntry [Kraken.Labels] (c : LCall) : Prop where
   pre : ProveLayerPre c.rt c.N c.σ c.X c.lines c.Rd c.w c.cl c.pb c.wb c.tb c.pdb c.sp c.pf c.os c.h c.m0
   image : LayerImage c.σ c.X c.lines c.N c.pb c.wb c.tb c.pdb c.h c.m0
+  link : LinkOk proveImageAll
   room : 74552 + 32768 ≤ c.N
 
 /-- **The outer memory**: the runtime's, the `N - 48` bytes of stack below the frame's region, the
