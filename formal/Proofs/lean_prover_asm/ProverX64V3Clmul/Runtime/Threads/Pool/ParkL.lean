@@ -52,12 +52,12 @@ def ParkLayAt (L : PoolLayout) (rt : Runtime) (i num : Nat) (sp0 : BitVec 64) : 
 
 /-- **`ParkPool` at `L`** (POOL-INV (c) with (b)): `ParkRun` at the loop's data that `L` fixes, at any remembered
 generation `w64`, and `ParkLayAt`. -/
-theorem parkPool_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num n₀ T : Nat} {sp0 w64 : BitVec 64}
+theorem parkPool_at {k : Nat} {L : PoolLayout} {rt : Runtime} {i num n₀ T N : Nat} {sp0 w64 : BitVec 64}
     (P : ParkRun Call k r i ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
-      BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff n₀ T)
+      BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff n₀ T N)
     (Y : ParkLayAt L rt i num sp0) :
     ParkPool Call k r i ⟨sp0 - 376#64, L.p, Start.blockOf (L.tls i).1 (addrOf currentDtpoffLabel),
-      BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff n₀ T := by
+      BitVec.ofNat 64 (3 * num), w64⟩ rt (L.record i) L.wp (L.tls i).1 L.errnoOff n₀ T N := by
   unfold ParkLayAt at Y
   exact P.pool (s := L.stack i) ⟨Y.nwP, Y.nwS, Y.stack, Y.pool, Y.aFlag, Y.aCura, Y.aCount, Y.aPark, Y.aErrno,
     Y.palign, Y.cur2, Y.al, Y.cnt, Y.cur⟩
@@ -168,10 +168,11 @@ off `L.stack i` (`hapS`); the count kept by the others, no footprint and no libr
 `hcown`, K3 and K4), and its base at the parking (`hcnt0`, K7); the array word's value from its value at the run's
 start, no footprint and no library state holding it (`hapA`, `hlibA`); the rest from `ParkInv`. The footprints and
 their apartness are asked only
-before the first stop entry of a worker (`NoStopBefore r L.T`), as `pool_feet` gives them (`PoolWf`, with `hapS_of`,
-`hapA_of`, `hapC_of` and `hapCur_of`). `CURRENT` from its value at the parking (`hc0`), kept by the others
+before the first stop entry of a worker (`NoStopBefore r L.T`) and below the horizon `N` (the joint induction knows
+them only below the move it is at), as `pool_feet` gives them (`PoolWf`, with `hapS_of`, `hapA_of`, `hapC_of` and
+`hapCur_of`). `CURRENT` from its value at the parking (`hc0`), kept by the others
 (`hapCur`), in the worker's thread-local block (`hcT`), so no library state owns it. -/
-theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ : Nat} {f : PF} {cur : BitVec 64}
+theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ N : Nat} {f : PF} {cur : BitVec 64}
     (hp : Placed Closure0Closure1Closure12.code k) (hlib : LibOffProg lib) (hsys : lib (Kraken.label! "syscall"))
     (herr : lib (Kraken.label! "__errno_location"))
     (hne : Kraken.label! "__errno_location" ≠ Kraken.label! "syscall")
@@ -182,7 +183,7 @@ theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ : Nat} {f :
     (hLM : LibModel rt Call lib L.errnoOff) (hOA : OwnApart Call (ThreadsOwn L)) (hok : ∀ m, Call.ok (r.s m).lib)
     (hiT : i < L.T) (hY : ParkLay f rt cur L.wp (L.tls i).1 L.errnoOff (L.stack i))
     (h0 : BufsOk (r.s 0)) (hthr0 : ((r.s 0).thr i).isSome)
-    {Wf : Nat → Nat → BitVec 64 → Prop} (hf : ∀ j m, FootAt r j m (Wf j m) (fun _ ↦ True))
+    {Wf : Nat → Nat → BitVec 64 → Prop} (hf : ∀ j m, m < N → FootAt r j m (Wf j m) (fun _ ↦ True))
     (hapS : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i → ∀ q, InRange (L.stack i).1 (L.stack i).2 q → ¬ Wf j m q)
     (hapA : ∀ j m, NoStopBefore r L.T (m + 1) → ∀ q, InRange (f.p + BitVec.ofNat 64 576) 8 q → ¬ Wf j m q)
     (hlibA : ∀ m q, InRange (f.p + BitVec.ofNat 64 576) 8 q → ¬ Call.own (r.s (m + 1)).lib q)
@@ -194,7 +195,7 @@ theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ : Nat} {f :
     (hapCur : ∀ j m, NoStopBefore r L.T (m + 1) → j ≠ i → ∀ q, InRange f.cura 8 q → ¬ Wf j m q)
     (hcT : ∀ q, InRange f.cura 8 q → InRange (L.tls i).1 (L.tls i).2 q)
     (I : ParkInv Call r i f rt cur L.wp (L.tls i).1 L.errnoOff L.T) :
-    ParkRun Call k r i f rt cur L.wp (L.tls i).1 L.errnoOff n₀ L.T := by
+    ParkRun Call k r i f rt cur L.wp (L.tls i).1 L.errnoOff n₀ L.T N := by
   obtain ⟨_, _, hC⟩ := hLM
   have hnf : (wframe f.sp).toNat + 80 ≤ 2 ^ 64 := by
     have := hY.stack.2; have := hY.nwS; unfold NoWrap at *; omega
@@ -209,32 +210,32 @@ theorem parkRun_of {k : Nat} {L : PoolLayout} {rt : Runtime} {i n₀ : Nat} {f :
     FC := hC.futex
     EC := hC.errno
     mapF := I.mapF
-    frame := fun m hN hn q hq ↦ by
+    frame := fun m hN hmN hn q hq ↦ by
       have hq' : InRange (wframe f.sp) 80 q := hq.elim id id
       refine (keep_other_any (thr_some_run r hthr0 m) hn
-        (fun hw hs q' hq' ↦ ((hf _ m).wr ⟨rfl, hs⟩).1 q' ⟨hapS _ m hN hw q' (hfr q' hq'), hown _ q' (hfr q' hq')⟩)
+        (fun hw hs q' hq' ↦ ((hf _ m hmN).wr ⟨rfl, hs⟩).1 q' ⟨hapS _ m hN hw q' (hfr q' hq'), hown _ q' (hfr q' hq')⟩)
         (fun _ q' hq' ↦ hown _ q' (hfr q' hq'))
-        (fun hw e he y hy hq' ↦ hapS _ m hN hw _ (hfr _ hq') ((hf _ m).buf e he y hy))
+        (fun hw e he y hy hq' ↦ hapS _ m hN hw _ (hfr _ hq') ((hf _ m hmN).buf e he y hy))
         (fun _ hfl ↦ self_keeps h0 hfl) q hq').symm
     lg := fun m ↦ ⟨hok m, fun q hq ↦ hq.elim (fun h ↦ hown _ q (hstk q h))
       fun h ↦ hOA _ q ⟨i, hiT, .inr (.inr h)⟩⟩
     len := I.len
     gen := I.gen
-    arr := fun m hN ↦ harr0.of_agree fun j hj ↦ keeps_run (fun m' hm' ↦ keeps_move_feet h0
-      (thr_some_run r hthr0 m') (hf _ m') (hapA _ m' fun x hx ↦ hN x (by omega)) (hlibA m')) m (Nat.le_refl _) _
-      (LibcWitness.inRange_ofNat hj (by decide))
+    arr := fun m hN hmN ↦ harr0.of_agree fun j hj ↦ keeps_run (fun m' hm' ↦ keeps_move_feet h0
+      (thr_some_run r hthr0 m') (hf _ m' (by omega)) (hapA _ m' fun x hx ↦ hN x (by omega)) (hlibA m')) m
+      (Nat.le_refl _) _ (LibcWitness.inRange_ofNat hj (by decide))
     cura0 := hc0
-    kcur := fun m _ hN hn q hq ↦ keep_other_any (thr_some_run r hthr0 m) hn
-      (fun hw hs q' hq' ↦ ((hf _ m).wr ⟨rfl, hs⟩).1 q' ⟨hapCur _ m hN hw q' hq', hcurown _ q' hq'⟩)
+    kcur := fun m _ hN hmN hn q hq ↦ keep_other_any (thr_some_run r hthr0 m) hn
+      (fun hw hs q' hq' ↦ ((hf _ m hmN).wr ⟨rfl, hs⟩).1 q' ⟨hapCur _ m hN hw q' hq', hcurown _ q' hq'⟩)
       (fun _ q' hq' ↦ hcurown _ q' hq')
-      (fun hw e he y hy hq' ↦ hapCur _ m hN hw _ hq' ((hf _ m).buf e he y hy))
+      (fun hw e he y hy hq' ↦ hapCur _ m hN hw _ hq' ((hf _ m hmN).buf e he y hy))
       (fun _ hfl ↦ self_keeps h0 hfl) q hq
     curown := fun m q hq ↦ hcurown _ q hq
     cnt0 := hcnt0
-    kc := fun m _ hN hn q hq ↦ keep_other_any (thr_some_run r hthr0 m) hn
-      (fun hw hs q' hq' ↦ ((hf _ m).wr ⟨rfl, hs⟩).1 q' ⟨hapC _ m hN hw q' hq', hcown _ q' hq'⟩)
+    kc := fun m _ hN hmN hn q hq ↦ keep_other_any (thr_some_run r hthr0 m) hn
+      (fun hw hs q' hq' ↦ ((hf _ m hmN).wr ⟨rfl, hs⟩).1 q' ⟨hapC _ m hN hw q' hq', hcown _ q' hq'⟩)
       (fun _ q' hq' ↦ hcown _ q' hq')
-      (fun hw e he y hy hq' ↦ hapC _ m hN hw _ hq' ((hf _ m).buf e he y hy))
+      (fun hw e he y hy hq' ↦ hapC _ m hN hw _ hq' ((hf _ m hmN).buf e he y hy))
       (fun _ hfl ↦ self_keeps h0 hfl) q hq
     cown := hcown
     mFlag := I.mFlag
