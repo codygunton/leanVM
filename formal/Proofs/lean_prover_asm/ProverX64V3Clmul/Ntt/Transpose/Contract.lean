@@ -165,7 +165,7 @@ def TCaptureAt (d : DataMem) (a : BitVec 64) (c : TCapture) : Prop :=
     c.pad < 2 ^ 64 ∧ c.rows < 2 ^ 64 ∧ ∀ r ∈ c.reads a, NoWrap r.1 r.2
 
 /-- The `tls_index` of `SCRATCH@TLSLD`. -/
-def tlsIndex [Kraken.Labels] : BitVec 64 := (Kraken.label! (scratchSym ++ "@TLSLD")).toBitVec
+def tlsIndex [Kraken.Labels] : BitVec 64 := addrOf scratchTlsIndexLabel
 
 /-- **The thread-local access**: the `tls_index` of `SCRATCH@TLSLD` mapped, not wrapping around, its
 offset `0` (a local-dynamic access: the block's base, then `SCRATCH@DTPOFF`); `off` is

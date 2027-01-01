@@ -27,7 +27,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Witness.Commit XmssAsm.Witness
 @[reducible] def labs : Kraken.Labels where
   label? l := some <| if l ∈ gotLabels then Int64.ofNat (8 * gotLabels.idxOf l)
     else if l ∈ runtimeSyms then 0x9000
-    else if l = scratchSym ++ "@TLSLD" then 0x6000
+    else if l = ProverAsm.Runtime.scratchTlsIndexLabel then 0x6000
     else if l = scratchSym ++ "@DTPOFF" then 0x100 else 0
 
 attribute [local instance high] labs
