@@ -687,7 +687,7 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
       · exact hr
 
 /-- What the leaf at the opening store has besides `lockCore`: `Pool::entry` unwritten, still closed. -/
-def openRest (lf : Leaf) : Bool := unwritten 3 256 8 lf.S.mem
+@[expose] def openRest (lf : Leaf) : Bool := unwritten 3 256 8 lf.S.mem
 
 /-- **The lock, to the store that opens the dispatch** (`op`): the job's words written, `Pool::entry` still closed. -/
 theorem open_step {H : HeadCode code K rs} (hp : Placed code k)
