@@ -158,7 +158,7 @@ returns. -/
 theorem join_spec (hp : Placed code k) {sponge : Sponge} {x : E} {m0 : MachineData}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k m0 observeStack join X (Pj sponge x) g st) :
-    Eventually (step1 Host.exe) (Done sponge x m0) st := by
+    Eventually (Host.step) (Done sponge x m0) st := by
   have hc4 := hA.p.2.1
   have hsh := shl_two hc4
   refine At.walk hp hA wJoin (by simp [AllOf, Stop.RetOk])
@@ -201,7 +201,7 @@ theorem join_spec (hp : Placed code k) {sponge : Sponge} {x : E} {m0 : MachineDa
 theorem afterDuplex_spec (hp : Placed code k) {sponge : Sponge} {x : E} {m0 : MachineData}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k m0 observeStack afterDuplex X (Pd sponge x) g st) (h4 : sponge.pending.length = 4) :
-    Eventually (step1 Host.exe) (Done sponge x m0) st := by
+    Eventually (Host.step) (Done sponge x m0) st := by
   obtain ⟨hfs, hx, hdf⟩ := hA.p
   refine At.walk hp hA wDuplex (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hsame := (hA.leaf hm (lim := []) (by decide +kernel)).2

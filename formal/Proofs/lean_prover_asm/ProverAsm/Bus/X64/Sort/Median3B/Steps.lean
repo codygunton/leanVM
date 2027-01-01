@@ -158,7 +158,7 @@ theorem md_at (hpre : Median3BPre rt S σ v ps key m0) (hS : 64 ≤ S) {A : Cut2
 /-- **From the entry**: below 8 to `md`; from 8 the first call, to `k1`. -/
 theorem e_step (hp : Placed code k) (hrec : Median3BSpecLt rt S' N) (hS' : S' + 64 ≤ S)
     (hpre : Median3BPre rt S σ v ps key m0) (hN : (reg m0 .rcx).toNat < 8 * N) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g, At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ v ps.length) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 64 (Out σ S m0) NoH k1 (PK1 rt σ v ps.length m0) g st (rtRel σ.own)) ∨ AtStop st)
       ⟨m0, Host.addrOf k⟩ := by
@@ -300,7 +300,7 @@ theorem kcall_pre (hpre : Median3BPre rt S σ v ps key m0) (hS' : S' + 64 ≤ S)
 theorem k1_step (hp : Placed code k) (hrec : Median3BSpecLt rt S' N) (hS' : S' + 64 ≤ S)
     (hpre : Median3BPre rt S σ v ps key m0) (hN : (reg m0 .rcx).toNat < 8 * N) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH k1 (PK1 rt σ v ps.length m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 64 (Out σ S m0) NoH k2 (PK2 rt σ v ps.length m0) g' st' (rtRel σ.own)) ∨ AtStop st') st := by
   have hS : 64 ≤ S := by omega
   obtain ⟨⟨hdf, hinv, hn8, h26, h27, h28⟩, e25⟩ := hA.p
@@ -326,7 +326,7 @@ theorem k1_step (hp : Placed code k) (hrec : Median3BSpecLt rt S' N) (hS' : S' +
 theorem k2_step (hp : Placed code k) (hrec : Median3BSpecLt rt S' N) (hS' : S' + 64 ≤ S)
     (hpre : Median3BPre rt S σ v ps key m0) (hN : (reg m0 .rcx).toNat < 8 * N) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH k2 (PK2 rt σ v ps.length m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 64 (Out σ S m0) NoH k3 (PK3 rt σ v ps.length) g' st' (rtRel σ.own)) ∨ AtStop st') st := by
   have hS : 64 ≤ S := by omega
   obtain ⟨⟨hdf, hinv, hn8, h26, h27, h28⟩, e25, e29⟩ := hA.p
@@ -351,7 +351,7 @@ theorem k2_step (hp : Placed code k) (hrec : Median3BSpecLt rt S' N) (hS' : S' +
 /-- **Back to the median's block**: the three results are `a`, `b`, `c`. -/
 theorem k3_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3BPre rt S σ v ps key m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH k3 (PK3 rt σ v ps.length) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ v ps.length) g' st' (rtRel σ.own)) st := by
   obtain ⟨hdf, hinv, e25, e29, e30⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wK3 ⟨trivial, trivial⟩ ?_

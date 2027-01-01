@@ -395,7 +395,7 @@ def RvNext (R : Frame) (Lt Le : T → T → Prop) (k S : Nat) (rt : Runtime) (σ
 theorem rv_step (C : RevCode R) (hp : Placed C.code k) (hpre : SortPre rt S σ PairAt 16 21 xs m0) (hS : R.F ≤ S)
     (hle : ∀ {a b}, Lt a b → Le a b) (htr : ∀ a b c, Le a b → Le b c → Le a c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF R.F k S xs m0 (rv R) (PRv Lt rt σ xs m0) g st) :
-    Eventually (step1 Host.exe) (RvNext R Lt Le k S rt σ xs m0 g) st := by
+    Eventually (Host.step) (RvNext R Lt Le k S rt σ xs m0 g) st := by
   obtain ⟨hdf, hinv0, hdesc, j, hj, hv, h24, h23, h28, h26, h27, h29, h30⟩ := hA.p
   have hlb := slice_end hpre
   have h59 := len59 hpre
@@ -476,7 +476,7 @@ theorem rv_step (C : RevCode R) (hp : Placed C.code k) (hpre : SortPre rt S σ P
 theorem tl_step (C : RevCode R) (hp : Placed C.code k) (hpre : SortPre rt S σ PairAt 16 21 xs m0) (hS : R.F ≤ S)
     (hle : ∀ {a b}, Lt a b → Le a b) (htr : ∀ a b c, Le a b → Le b c → Le a c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF R.F k S xs m0 (tl R) (PTl Lt rt σ xs m0) g st) :
-    Eventually (step1 Host.exe) (DoneL rt S σ Le xs m0) st := by
+    Eventually (Host.step) (DoneL rt S σ Le xs m0) st := by
   obtain ⟨hdf, hinv0, hdesc, h4, hv, -, -, -, h26, h27⟩ := hA.p
   have hlb := slice_end hpre
   have hn := hpre.2.2.2.1

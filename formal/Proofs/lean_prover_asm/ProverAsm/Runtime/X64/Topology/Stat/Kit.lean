@@ -740,7 +740,7 @@ theorem stepE (h : Fn rt S F σ0 take ws rs m0) (hp : NativeRustcX64.Placed code
     (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (env F ws wins (rs ++ exL e) m0 vars ret st.data) k st' →
       Body rt σ0 take (Wr S ws m0) R m0 σ L st'.data →
       SameOutside st.data.dmem st'.data.dmem (InLim (env F ws wins rs m0 vars ret st.data) lim) →
-      Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
+      Kept st.data.dmem st'.data.dmem → Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st :=
   walk_run hp hrun (env_wfE h hB hw he) (fun _ hlf ↦ mem_of_allOf hret hlf) hpc hm lim
     (fun lf hlf ↦ List.all_eq_true.mp hlim lf hlf)
     fun _ hlf st' hh hk hs ↦
@@ -770,7 +770,7 @@ theorem walkI {tb : BitVec 64} {out : Option Blk} (h : IoOk rt S σ0 tb [] m0)
       Body rt σ0 [] (Wr S (wsF out) m0) R m0 σ L st'.data →
       SameOutside st.data.dmem st'.data.dmem
         (InLim (EL F out win m0 a b (Host.addrOf (k + j)).toBitVec st.data) lim) →
-      Kept st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
+      Kept st.data.dmem st'.data.dmem → Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st :=
   stepE hf hp hB hw he hrun (allOf_of_forall (retsTo_ok hj rfl)) hpc (img_match h hf hB rfl hr hb hk) lim hl hlim cont
 
 /-- **`memcpy`'s call** of `n` bytes, which may be none where the destination is above the return address. -/
@@ -779,7 +779,7 @@ theorem memcpy_call {S0 n : Nat} (hcpy : MemcpySpec rt S0) {st : MachineState} (
     (hd : CallerBytes σ S0 st.data (reg st.data .rdi) n) (hs : CallerBytes σ S0 st.data (reg st.data .rsi) n)
     (hap : ∀ i < n, ¬ InRange (reg st.data .rdi) n (reg st.data .rsi + BitVec.ofNat 64 i))
     (h0 : 0 < n ∨ (rspOf st.data).toNat + 8 ≤ (reg st.data .rdi).toNat) (hga : GotApart (reg st.data .rdi) n) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
       Eff rt S0 σ σ (InRange (reg st.data .rdi) n) [] [] st.data st'.data) st := by
   subst hn
   have hst := hok.1.1.1
@@ -806,7 +806,7 @@ theorem free_tail {S0 n : Nat} {q : BitVec 64} (hfree : FreeSpec rt S0) (hf : Fn
     (hS : S0 ≤ S) (h1 : rspOf st.data = rspOf m0) (h2 : retOf st.data = retOf m0) (hd : st.data.df = false)
     (h3 : ∀ r, calleeSaved r = true → st.data.regs.get64 r = m0.regs.get64 r) (hpc : st.pc = Kraken.label! "free")
     (hdi : reg st.data .rdi = q) {G' : BitVec 64 → Prop} (hW : ∀ p, InBlks ws p → G' p) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       (∃ σ', Eff rt S σ0 σ' G' take [] m0 st'.data) ∧ ∀ (a : BitVec 64) (n v : Nat),
         (∀ i < n, InBlks ws (a + BitVec.ofNat 64 i)) → WordAt st.data.dmem a n v → WordAt st'.data.dmem a n v) st := by
   have hL : (q, n) ∈ [(q, n)] := List.mem_singleton_self _
@@ -835,7 +835,7 @@ theorem free_tail {S0 n : Nat} {q : BitVec 64} (hfree : FreeSpec rt S0) (hf : Fn
 /-- **`__errno_location`'s call.** -/
 theorem errno_call {S0 : Nat} {a : BitVec 64} (herr : ErrnoLocationSpec rt S0 a) {st : MachineState}
     (hpc : st.pc = Kraken.label! "__errno_location") (hpre : CallPre rt S0 σ st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
       Eff rt S0 σ σ NoG [] [] st.data st'.data ∧ reg st'.data .rax = a ∧ ErrnoOwned σ st'.data.dmem a) st :=
   (Spec.apply (herr σ) hpc hpre).mono fun _ ⟨h1, h2, h3, h4, h5, h6⟩ ↦
     ⟨h1, h2, Eff.of_noEffect hpre.1 h3 h6, h4, h5⟩

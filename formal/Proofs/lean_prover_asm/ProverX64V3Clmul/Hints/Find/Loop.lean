@@ -236,8 +236,8 @@ theorem run_block {ds : List Directive} {o : Nat} {S S' : SState} {ex : Exit} {e
     (hret : ∀ l, ex = .call l → env.ret = (Host.addrOf (k + o + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf (k + o)) (hm : Match env S st.data)
     (cont : ∀ st', Match env S' st'.data → PcOk env ex (Host.addrOf (k + o + ds.length)) st' →
-      st'.data.df = st.data.df → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      st'.data.df = st.data.df → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   hm.df_then (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env ex (Host.addrOf (k + o + ds.length)) st') hk hx hwf hret hpc hm
     fun _ h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st' ⟨h1, h2⟩ hd ↦ cont st' h1 h2 hd

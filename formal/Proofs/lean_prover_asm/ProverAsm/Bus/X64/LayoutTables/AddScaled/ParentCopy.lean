@@ -55,7 +55,7 @@ theorem copy_call {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr : Sr + 368 ≤ S)
       P' (gC σc [] [] (A.envAt k g' st.data) st2.data) st2.data)
     {pA pB : Pos} (hμ : ∀ g'' : Nat → BitVec 64, g'' 22 = g' 22 → g'' 103 = g' 103 → μ pB g'' < μ pA g')
     (h22 : sv σc 22 = .var 22) (h103 : sv σc 103 = .var 103) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'',
+    Eventually (Host.step) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) B P' g'' st' (rtRel σ0.own) ∧ μ pB g'' < μ pA g') st1 := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
@@ -230,7 +230,7 @@ theorem us3_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us3 (PSp rt S σ0 m0 f g tf tg false CHead) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us4
+    Eventually (Host.step) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us4
       (PSp rt S σ0 m0 f g tf tg false (CCopy false)) g'' st' (rtRel σ0.own) ∧ μ (.us 4) g'' < μ (.us 3) g') st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS
@@ -334,7 +334,7 @@ theorem us4_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us4
       (PSp rt S σ0 m0 f g tf tg false (CCopy false)) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us5
+    Eventually (Host.step) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us5
       (PSp rt S σ0 m0 f g tf tg false (CCopy true)) g'' st' (rtRel σ0.own) ∧ μ (.us 5) g'' < μ (.us 4) g') st := by
   have hS : 368 ≤ S := by omega
   have hC := ctx hpre hS

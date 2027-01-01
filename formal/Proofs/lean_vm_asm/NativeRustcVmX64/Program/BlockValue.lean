@@ -32,7 +32,7 @@ theorem valLoop (hp : Placed code k) (h : ProgramBlockValuePre m0)
     (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.entryLabel) KmulPre KmulPost) :
     ∀ (n cnt i a : Nat) (B : EW) {st : MachineState}, cnt - i = n →
       At m0 144 NB k b3Offset (rs0 m0) wr t5 (vv m0 (s5 cnt i a B)) (I5 m0 cnt i a B) st →
-      Eventually (step1 Host.exe) (Goal m0) st
+      Eventually (Host.step) (Goal m0) st
   | n, cnt, i, a, B, _, hn, hA => by
     obtain ⟨-, -, hic, hc64, -⟩ := hA.2.2
     refine (valStep hp h hA).bind fun st1 h1 ↦ ?_

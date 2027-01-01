@@ -85,14 +85,14 @@ theorem allocB_loops [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec
     {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (k16 : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cVecB16 (VecB16P c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st')
+        g' st' c.rel → Eventually (Host.step) R st')
     (k4 : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cVecB4 (VecB4P c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st')
+        g' st' c.rel → Eventually (Host.step) R st')
     (k1 : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cOneB (OneBP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        g' st' c.rel → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨g50, h52, hdf, hNF, σ', ab, bb, hbb, hH, hAE, hlo, hoff⟩ := hA.p
   have hrax : reg st.data .rax = g 73 := hA.m.regs .rax (.var 73) rfl
   have hR0 : cAllocB.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
@@ -263,14 +263,14 @@ theorem vecB16_step [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 
     (k16 : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cVecB16 (VecB16P c s t yp p n j es' bl own tb lines)
         g' st' c.rel → (g' 74).toNat = (g 74).toNat + 16 → g' 76 = g 76 →
-        Eventually (step1 Host.exe) R st')
+        Eventually (Host.step) R st')
     (k4 : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cVecB4 (VecB4P c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st')
+        g' st' c.rel → Eventually (Host.step) R st')
     (k1 : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cOneB (OneBP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        g' st' c.rel → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hLB, g46, g47, h17, h77, h76, hi16, hie, hdf⟩ := hA.p
   obtain ⟨i, hi⟩ : ∃ i, (g 74).toNat = i := ⟨_, rfl⟩
   rw [hi] at hLB g46 g47 hi16 hie
@@ -463,11 +463,11 @@ theorem vecB4_step [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 6
     (k4 : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cVecB4 (VecB4P c s t yp p n j es' bl own tb lines)
         g' st' c.rel → (g' 74).toNat = (g 74).toNat + 4 → g' 76 = g 76 →
-        Eventually (step1 Host.exe) R st')
+        Eventually (Host.step) R st')
     (k1 : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cOneB (OneBP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        g' st' c.rel → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hLB, g46, g47, h5, h76, hi4, hie, hdf⟩ := hA.p
   obtain ⟨i, hi⟩ : ∃ i, (g 74).toNat = i := ⟨_, rfl⟩
   rw [hi] at hLB g46 g47 hi4 hie
@@ -612,11 +612,11 @@ theorem oneB_step [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64
     (k1 : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cOneB (OneBP c s t yp p n j es' bl own tb lines)
         g' st' c.rel → (g' 74).toNat = (g 74).toNat + 1 → g' 52 = g 52 →
-        Eventually (step1 Host.exe) R st')
+        Eventually (Host.step) R st')
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        g' st' c.rel → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hLB, g46, g47, hlt, hdf⟩ := hA.p
   obtain ⟨i, hi⟩ : ∃ i, (g 74).toNat = i := ⟨_, rfl⟩
   rw [hi] at hLB g46 g47 hlt
@@ -730,10 +730,10 @@ theorem oneB_loop [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64
     {R : MachineState → Prop}
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st') :
+        g' st' c.rel → Eventually (Host.step) R st') :
     ∀ (r : Nat) (g : Nat → BitVec 64) (st : MachineState), BaseG c it g →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cOneB (OneBP c s t yp p n j es' bl own tb lines)
-        g st c.rel → (g 52).toNat - (g 74).toNat = r → Eventually (step1 Host.exe) R st := by
+        g st c.rel → (g 52).toNat - (g 74).toNat = r → Eventually (Host.step) R st := by
   intro r
   induction r with
   | zero =>
@@ -751,10 +751,10 @@ theorem vecB4_loop [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 6
     {R : MachineState → Prop}
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st') :
+        g' st' c.rel → Eventually (Host.step) R st') :
     ∀ (r : Nat) (g : Nat → BitVec 64) (st : MachineState), BaseG c it g →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cVecB4 (VecB4P c s t yp p n j es' bl own tb lines)
-        g st c.rel → (g 74).toNat + 4 * r = (g 76).toNat → Eventually (step1 Host.exe) R st := by
+        g st c.rel → (g 74).toNat + 4 * r = (g 76).toNat → Eventually (Host.step) R st := by
   intro r
   induction r with
   | zero =>
@@ -780,11 +780,11 @@ theorem vecB16_loop [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec 
     {R : MachineState → Prop}
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st') :
+        g' st' c.rel → Eventually (Host.step) R st') :
     ∀ (r : Nat) (g : Nat → BitVec 64) (st : MachineState), BaseG c it g →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cVecB16
         (VecB16P c s t yp p n j es' bl own tb lines) g st c.rel →
-      (g 74).toNat + 16 * r = (g 76).toNat → Eventually (step1 Host.exe) R st := by
+      (g 74).toNat + 16 * r = (g 76).toNat → Eventually (Host.step) R st := by
   intro r
   induction r with
   | zero =>
@@ -814,8 +814,8 @@ theorem allocB_toCmp [ObPin] (hp : Placed code c.k) (hL : Layout c) {it : BitVec
     {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+        g' st' c.rel → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   allocB_loops hp hL hg hA hR
     (fun g' st' hg' hB ↦ vecB16_loop hp hL kC _ g' st' hg' hB (vecB16_rest hB.p))
     (fun g' st' hg' hB ↦ vecB4_loop hp hL kC _ g' st' hg' hB (vecB4_rest hB.p))

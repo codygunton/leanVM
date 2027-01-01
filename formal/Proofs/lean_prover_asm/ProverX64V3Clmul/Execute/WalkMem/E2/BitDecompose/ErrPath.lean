@@ -32,7 +32,7 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     (H : HintPre c s L i n hp sp (.bitDecompose value bits nbits) sid m) {st0 : MachineState}
     (hA : AtCell k m (s.r.fp + value) nbits st0) (hpc : st0.pc = Host.addrOf (k + 491))
     (hge : maxCells ≤ s.r.fp + value) :
-    Eventually (step1 Host.exe) (HintPost c k s L (.bitDecompose value bits nbits) sid m) st0 := by
+    Eventually (Host.step) (HintPost c k s L (.bitDecompose value bits nbits) sid m) st0 := by
   obtain ⟨hd0, hrsp0, hdf0, -, -, -, -, -, -⟩ := hA
   have hon0 : On c s L st0.data := H.on.congr hd0 hrsp0 hdf0
   have hrun : runHint s.mem s.r (.bitDecompose value bits nbits) sid = .error .outOfMemory := by

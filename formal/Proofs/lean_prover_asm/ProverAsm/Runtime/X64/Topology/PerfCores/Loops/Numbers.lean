@@ -61,7 +61,7 @@ variable [Host] {k : Nat} {st : MachineState}
 error. -/
 theorem first_run (hp : NativeRustcX64.Placed code k) {n : Nat} (hrd : Rd st.data.dmem (reg st.data .rcx) n)
     (hn : (reg st.data .r10).toNat = n) (hpc : st.pc = Host.addrOf (k + 1067)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Kp firstCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
+    Eventually (Host.step) (fun st' ↦ Kp firstCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
       (st'.pc = Host.addrOf (k + 1139) ∧ reg st'.data .rbx = reg st.data .rax))) st := by
   have hn64 := (reg st.data .r10).isLt
   rcases Nat.eq_zero_or_pos n with rfl | hpos
@@ -108,7 +108,7 @@ theorem first_run (hp : NativeRustcX64.Placed code k) {n : Nat} (hrd : Rd st.dat
       0#64 →
       reg s1.data .rbx = reg st.data .rax → (∃ b ≤ 1, Rd s1.data.dmem (reg s1.data .rcx) (n - b) ∧
         0#64 + BitVec.ofNat 64 (n - b) + reg s1.data .r10 = 0#64) →
-      Eventually (step1 Host.exe) (fun st' ↦ Kp firstCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
+      Eventually (Host.step) (fun st' ↦ Kp firstCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
         (st'.pc = Host.addrOf (k + 1139) ∧ reg st'.data .rbx = reg st.data .rax))) s1 := by
     rintro s1 hk hs h0 hx ⟨b, hb, h1, h2⟩
     refine (loLong_run hp (A := reg s1.data .rcx) (C0 := 0#64) (n := n - b) (i0 := 0) (by omega) h1 (Nat.zero_le _)
@@ -120,7 +120,7 @@ theorem first_run (hp : NativeRustcX64.Placed code k) {n : Nat} (hrd : Rd st.dat
       0#64 →
       reg s1.data .rbx = reg st.data .rax → (∃ b ≤ 1, 0 < n - b ∧ Rd s1.data.dmem (reg s1.data .rcx) (n - b) ∧
         0#64 + BitVec.ofNat 64 (n - b) + reg s1.data .r10 = 0#64) →
-      Eventually (step1 Host.exe) (fun st' ↦ Kp firstCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
+      Eventually (Host.step) (fun st' ↦ Kp firstCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
         (st'.pc = Host.addrOf (k + 1139) ∧ reg st'.data .rbx = reg st.data .rax))) s1 := by
     rintro s1 hk hs h0 hx ⟨b, hb, hb0, h1, h2⟩
     refine Eventually.bind (loShort_run hp (A := reg s1.data .rcx) (C0 := 0#64) (n := n - b) (i0 := 0) (by omega) h1
@@ -133,7 +133,7 @@ theorem first_run (hp : NativeRustcX64.Placed code k) {n : Nat} (hrd : Rd st.dat
             hx)⟩⟩, trivial⟩
     · exact .done _ ⟨hk3, .inl h3⟩
   have err : ∀ s1 : MachineState, Kp firstCl st.data s1.data → s1.pc = Host.addrOf (k + 1333) →
-      Eventually (step1 Host.exe) (fun st' ↦ Kp firstCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
+      Eventually (Host.step) (fun st' ↦ Kp firstCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
         (st'.pc = Host.addrOf (k + 1139) ∧ reg st'.data .rbx = reg st.data .rax))) s1 := fun s1 hk hs ↦ .done _ ⟨hk,
             .inl hs⟩
   refine ⟨fun s1 _ _ hs hk ↦ err s1 hk hs, fun s1 _ _ hs hk ↦ err s1 hk hs, fun s1 hr hc hs hk ↦ ?_,
@@ -157,7 +157,7 @@ theorem first_run (hp : NativeRustcX64.Placed code k) {n : Nat} (hrd : Rd st.dat
 error. -/
 theorem last_run (hp : NativeRustcX64.Placed code k) {n : Nat} (hrd : Rd st.data.dmem (reg st.data .r9) n)
     (hn : (reg st.data .r8).toNat = n) (hpc : st.pc = Host.addrOf (k + 1139)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Kp lastCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
+    Eventually (Host.step) (fun st' ↦ Kp lastCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
       st'.pc = Host.addrOf (k + 1209))) st := by
   have hn64 := (reg st.data .r8).isLt
   rcases Nat.eq_zero_or_pos n with rfl | hpos
@@ -204,7 +204,7 @@ theorem last_run (hp : NativeRustcX64.Placed code k) {n : Nat} (hrd : Rd st.data
       0#64 →
       True → (∃ b ≤ 1, Rd s1.data.dmem (reg s1.data .r9) (n - b) ∧
         0#64 + BitVec.ofNat 64 (n - b) + reg s1.data .r8 = 0#64) →
-      Eventually (step1 Host.exe) (fun st' ↦ Kp lastCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
+      Eventually (Host.step) (fun st' ↦ Kp lastCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
         st'.pc = Host.addrOf (k + 1209))) s1 := by
     rintro s1 hk hs h0 hx ⟨b, hb, h1, h2⟩
     refine (hiLong_run hp (A := reg s1.data .r9) (C0 := 0#64) (n := n - b) (i0 := 0) (by omega) h1 (Nat.zero_le _)
@@ -216,7 +216,7 @@ theorem last_run (hp : NativeRustcX64.Placed code k) {n : Nat} (hrd : Rd st.data
       0#64 →
       True → (∃ b ≤ 1, 0 < n - b ∧ Rd s1.data.dmem (reg s1.data .r9) (n - b) ∧
         0#64 + BitVec.ofNat 64 (n - b) + reg s1.data .r8 = 0#64) →
-      Eventually (step1 Host.exe) (fun st' ↦ Kp lastCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
+      Eventually (Host.step) (fun st' ↦ Kp lastCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
         st'.pc = Host.addrOf (k + 1209))) s1 := by
     rintro s1 hk hs h0 hx ⟨b, hb, hb0, h1, h2⟩
     refine Eventually.bind (hiShort_run hp (A := reg s1.data .r9) (C0 := 0#64) (n := n - b) (i0 := 0) (by omega) h1
@@ -228,7 +228,7 @@ theorem last_run (hp : NativeRustcX64.Placed code k) {n : Nat} (hrd : Rd st.data
         ⟨fun s3 hr _ hs3 hk4 ↦ .done _ ⟨hk3.trans hk4, .inr hs3⟩, trivial⟩
     · exact .done _ ⟨hk3, .inl h3⟩
   have err : ∀ s1 : MachineState, Kp lastCl st.data s1.data → s1.pc = Host.addrOf (k + 1333) →
-      Eventually (step1 Host.exe) (fun st' ↦ Kp lastCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
+      Eventually (Host.step) (fun st' ↦ Kp lastCl st.data st'.data ∧ (st'.pc = Host.addrOf (k + 1333) ∨
         st'.pc = Host.addrOf (k + 1209))) s1 := fun s1 hk hs ↦ .done _ ⟨hk, .inl hs⟩
   refine ⟨fun s1 _ _ hs hk ↦ err s1 hk hs, fun s1 _ _ hs hk ↦ err s1 hk hs, fun s1 hr hc hs hk ↦ ?_,
     fun s1 hr hc hs hk ↦ ?_, fun s1 hr hc hs hk ↦ ?_, fun s1 _ _ hs hk ↦ err s1 hk hs, fun s1 hr hc hs hk ↦ ?_,

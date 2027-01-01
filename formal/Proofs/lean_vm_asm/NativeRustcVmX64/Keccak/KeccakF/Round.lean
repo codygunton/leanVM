@@ -35,7 +35,7 @@ variable [Host]
 theorem round_step {k : Nat} (hp : Placed Vm.KeccakF.code k) {m0 : MachineData}
     (hstk : StackOk m0 NativeRustcVmX64.keccakFStack) {i : Nat} (hi : i < 24) {m : MachineData}
     (hA : At m0 i m) :
-    Eventually (step1 Host.exe) (fun st => At m0 (i + 1) st.data ∧
+    Eventually (Host.step) (fun st => At m0 (i + 1) st.data ∧
       st.pc = if i + 1 = 24 then Host.addrOf (k + NativeRustcVmX64.Vm.KeccakF.b3Offset) else Host.addrOf (k + NativeRustcVmX64.Vm.KeccakF.b2Offset))
       ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.KeccakF.b2Offset)⟩ := by
   have hk : Vm.KeccakF.b2.IsInfixAt Host.prog (k + NativeRustcVmX64.Vm.KeccakF.b2Offset) :=

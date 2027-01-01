@@ -66,7 +66,7 @@ abbrev Goal (m0 : MachineData) (st : MachineState) :=
   st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ RingTargetPost m0 st.data
 
 private theorem targetReturn (hp : Placed code k) (h : RingTargetPre m0) (hs : AtCall m0 32 m) :
-    Eventually (step1 Host.exe) (Goal m0) ⟨m, Host.addrOf (k + b35Offset)⟩ := by
+    Eventually (Host.step) (Goal m0) ⟨m, Host.addrOf (k + b35Offset)⟩ := by
   have hwf : (EOut m0 m).WF := wf h hs.frame.frame.kept
     (fun p hp ↦ by
       rw [List.mem_singleton] at hp
@@ -115,7 +115,7 @@ private theorem runTurns (hp : Placed code k) (h : RingTargetPre m0)
     (hpoly : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = turnPc k 0) (hs : Turns m0 st.data) :
-    Eventually (step1 Host.exe) (Goal m0) st := by
+    Eventually (Host.step) (Goal m0) st := by
   refine Sym.loop (fun n st ↦ ∃ j, j ≤ 32 ∧ n = 32 - j ∧ st.pc = turnPc k j ∧ AtCall m0 j st.data)
     (fun n st ⟨j, hj, hn, hpc, ha⟩ ↦ ?_) ⟨0, by decide, rfl, hpc, hs.fr, hs.imgs, fun _ ↦ startMatch hs.fr hs.f hs.out⟩
   obtain ⟨d, z⟩ := st

@@ -171,7 +171,7 @@ theorem F1Own.congr {y t : WalkState GPow} {g g' : Nat → BitVec 64} {fb : List
 
 /-- **From iteration 1's cursors** (287) to the walk to iteration 2, or to the loop's head. -/
 theorem one_go (G : Lib c) (h : One287 c s es' st) :
-    Eventually (step1 Host.exe) (fun st' ↦ One360 c s es' st' ∨ (AtHead c s st' ∧ NoReady c s) ∨ AllocAbort st') st := by
+    Eventually (Host.step) (fun st' ↦ One360 c s es' st' ∨ (AtHead c s st' ∧ NoReady c s) ∨ AllocAbort st') st := by
   obtain ⟨y, t, mk, e, sm, g, bl, tb, σ0, d0, hO, hg, hC, h65, h⟩ := h
   have hX : (px C1Fx c (itOf c) g tb bl [] σ0 d0).Ok := PCore.ok hC G hg (by decide)
   have hI := hO.it1

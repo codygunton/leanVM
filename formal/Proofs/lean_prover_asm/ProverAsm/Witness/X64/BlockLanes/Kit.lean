@@ -194,7 +194,7 @@ theorem stop_leaf {m0 : MachineData} {rel : Option (BitVec 64 → Prop)}
     {st' : MachineState} (hA : At2 k m0 48 Out H c P g st rel) (hrs : c.rs = rs) {S : SState}
     (hm : Match (c.envAt k g st.data) S st'.data) (hregs : S.reg .rsp = some (.ptr 6 8) ∧ S.reg .rdi = some (.lit 8))
     {i : Nat} (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe) FailStop st' := by
+    Eventually (Host.step) FailStop st' := by
   have hb : (c.envAt k g st.data).regions[6]? = some (g 21, 1256) := by
     show (c.regions g)[6]? = _
     rw [Cut.regions_get, hrs]; rfl

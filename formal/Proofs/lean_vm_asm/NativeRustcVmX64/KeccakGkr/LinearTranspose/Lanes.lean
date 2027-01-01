@@ -92,7 +92,7 @@ variable [Host] {k : Nat}
 
 /-- **The prologue** (`b0`): lane `0`'s head. -/
 theorem entry (hp : Placed code k) (h : PreOk m0 ws) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset) ∧ Head m0 ws 0 s'.data)
+    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset) ∧ Head m0 ws 0 s'.data)
       ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b0Offset)⟩ := by
   have hwf0 := frame_wf (m0 := m0) (d := m0) (F := 64) (rest := []) (vars := fun _ ↦ 0)
     (ret := 0) ⟨frame_mapped h.st (by rw [stack_eq]), frame_nw h⟩ (by simp)
@@ -116,7 +116,7 @@ theorem entry (hp : Placed code k) (h : PreOk m0 ws) :
 theorem lane_head (hp : Placed code k) (h : PreOk m0 ws)
     (hpi : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost) {l : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset)) (hI : Head m0 ws l st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b3Offset) ∧
+    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b3Offset) ∧
       CopyHead m0 ws l 0 s'.data) st := by
   have hl := hI.l_lt
   have hnw := frame_nw h

@@ -90,7 +90,7 @@ theorem entry_stepC {kr kf Sr Sa : Nat} (hp : Placed code k) (he : Entry c S bs)
     (hpr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf)
     (hmal : MallocSpec c.rt Sa) (hre : ReallocSpec c.rt Sa) (hSa : Sa + 80 ≤ Sr) (hSr : Sr + 48 ≤ S) :
-    Eventually (step1 Host.exe) (SendRes k kr kf c S Sr bs) ⟨c.m0, Host.addrOf k⟩ := by
+    Eventually (Host.step) (SendRes k kr kf c S Sr bs) ⟨c.m0, Host.addrOf k⟩ := by
   have hA := (entry_at (k := k) he).toRel (rel := rtRel fun p => c.σ.own p ∨ InRegions c.old p)
   set E := entry.envAt k (g0 c.m0) c.m0 with hE
   have hregE : E.regions =
@@ -271,7 +271,7 @@ theorem entry_stepC {kr kf Sr Sa : Nat} (hp : Placed code k) (he : Entry c S bs)
         · exact .inr (none_of_kept hk h)
 
     have hK : ∀ r, ResReturn c.rt Sr c.σ c.h.proof st1.data r →
-        Eventually (step1 Host.exe) (Ret c S bs) r := by
+        Eventually (Host.step) (Ret c S bs) r := by
       intro r ⟨hpc2, hsp2, hq⟩
       obtain ⟨g', hA2⟩ := hcont r (hpc2.trans hpc.2) hsp2 hq
       exact post_step hp he hA2
@@ -286,7 +286,7 @@ theorem send_stop {kr kf Sr Sa : Nat} (hp : Placed code k) {rt : Runtime}
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf)
     (hmal : MallocSpec rt Sa) (hre : ReallocSpec rt Sa) (hSa : Sa + 80 ≤ Sr) (hSr : Sr + 48 ≤ S) :
     ∀ σ sponge proof openings h bs m, SendPre rt S σ sponge proof openings h bs m →
-      Eventually (step1 Host.exe)
+      Eventually (Host.step)
         (SendRes k kr kf ⟨rt, S, σ, sponge, proof, openings, h, m⟩ S Sr bs) ⟨m, Host.addrOf k⟩ := by
   intro σ sponge proof openings h bs m ⟨hpre, hlen, hbs⟩
   exact entry_stepC (c := ⟨rt, S, σ, sponge, proof, openings, h, m⟩) hp ⟨hpre, hlen, hbs, by omega⟩

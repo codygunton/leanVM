@@ -53,8 +53,8 @@ theorem iotaScale (q : Bool) (hp : Placed code k)
       WordAt d'.dmem (localAddr m0 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)) →
       EWAt d'.dmem (localAddr m0 576) (segTerm q m0 c) →
       (∀ r ∈ outerRegs, reg d' r = reg d r) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + scaleNext q)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + scaleOff q)⟩ := by
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + scaleNext q)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + scaleOff q)⟩ := by
   let E := envB m0 d [] (fun _ ↦ 0) (Host.addrOf (k + scaleOff q + (scaleB q).length)).toBitVec
   let g := geo_of hpre
   have hW := wFront_outs g
@@ -136,8 +136,8 @@ theorem secondIota (hp : Placed code k)
       WordAt d'.dmem (localAddr m0 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)) →
       EWAt d'.dmem (localAddr m0 576) (segTerm true m0 c) →
       ewArg (reg d' .rbx) (reg d' .r12) (reg d' .r15) = segTerm false m0 c →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b30Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b23Offset)⟩ := by
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + b30Offset)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + b23Offset)⟩ := by
   let E := envB m0 d [(rcAddr, 192)] (fun _ ↦ 0) 0
   let g := geo_of hpre
   have hS := pre_step hpre
@@ -206,8 +206,8 @@ theorem firstCheckPrefix (hp : Placed code k)
       WordAt d'.dmem (localAddr m0 120) (UInt64.ofBitVec (BitVec.ofNat 64 c.point.size)) →
       EWAt d'.dmem (localAddr m0 576) (segTerm true m0 c) →
       ewArg (reg d' .rbx) (reg d' .r12) (reg d' .r15) = segTerm false m0 c →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b30Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b3Offset)⟩ :=
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + b30Offset)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + b3Offset)⟩ :=
   proj hp hmul hpre h hsize fun _ hpEnd ↦ segmentStart hp hek hpre hpEnd fun _ hseg ↦
     firstIota hp hpre hseg fun _ hLive hLen hIota ↦ iotaScale false hp hmul hpre hLive hLen hIota
       fun _ hLive hCount hFirst _ ↦ secondIota hp hmul hpre hLive hCount hFirst cont

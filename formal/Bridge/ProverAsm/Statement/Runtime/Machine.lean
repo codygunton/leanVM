@@ -531,7 +531,7 @@ def DrainSpecMachine [Host] (rt : Runtime) (S : Nat) (cell : BitVec 64) (off : N
         WorkerIdsOk S T tbs off cell σ lines m, slot, priv, stop⟩
       D.SlotsOk ∧ ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot), Safe D (fun γ M ↦ ∀ j < entryClosed, ∀ d, EndMem S T stk m j M d →
         ∀ σ' d', Late rt T wp tbs γ.rt d σ' d' → Post { γ with rt := σ' } d') Inv fp) →
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨
+    Eventually (Host.step) (fun st ↦ stop st ∨
       st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem) o
 
 /-- **The pool's dispatch contract**, for every job: `DrainSpecMachine`. -/

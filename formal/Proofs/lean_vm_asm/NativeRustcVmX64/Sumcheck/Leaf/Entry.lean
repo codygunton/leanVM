@@ -78,7 +78,7 @@ variable [Host] {c0 : Nat}
 /-- The prologue zeros all 25 lanes, then reads the width and row dimensions. -/
 theorem dimensions (hp : Placed code c0) (g : Geo a rows m0 P)
     (hms : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       st.pc = Host.addrOf (c0 + if nbk rows = 0 then b2Offset else b4Offset) ∧
       Dimensions rows m0 st.data) ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
   let ret := (Host.addrOf (c0 + b0Offset + b0.length)).toBitVec

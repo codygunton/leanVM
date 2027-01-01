@@ -181,7 +181,7 @@ theorem leaf_same {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} 
 /-- **From the dispatch's end** (`c1529`): to the first accumulator (`c1551`). -/
 theorem c1529_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1529 (P1529 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨m1, m0, rdx⟩ := w1529_ok
   have hP := hA.p
@@ -268,7 +268,7 @@ theorem slot_load {g : Nat → BitVec 64} {d : MachineData} (o : Nat) :
 /-- **Worker `w`'s accumulator** (`c1551`): to the next (`c1551`, `w + 1`) or the end (`c1590`). -/
 theorem c1551_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g' st' (rtRel (RelC c)) ∧
         (g' 141).toNat = (g 141).toNat + 128) ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g' st' (rtRel (RelC c))) st := by
@@ -514,11 +514,11 @@ theorem c1551_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 /-- **The accumulators XORed**: from the dispatch's end (`c1529`) to the seam `c1590`. -/
 theorem xor_steps (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1529 (P1529 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g' st' (rtRel (RelC c))) st := by
   have loop : ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState},
       At2 k c.m0 2008 (Out c) NoH c1551 (P1551 c) g st (rtRel (RelC c)) → 2 ^ 64 - (g 141).toNat ≤ n →
-      Eventually (step1 Host.exe) (fun st' ↦
+      Eventually (Host.step) (fun st' ↦
         ∃ g', At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g' st' (rtRel (RelC c))) st := by
     intro n
     induction n with

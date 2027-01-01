@@ -342,7 +342,7 @@ theorem drop_step (hp : Placed code k) (hd : RunVec2DropSpecH rt F.Sap) (hF : F.
     (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b) (hS : AppendCallSite rt S Sw Sd (F.callG m2 l2 σ' pp) m)
     (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (o : F.OutsHeap obl) (e : F.FinEntry) (hx : F.FixPre sb) (hc : F.CntPre rs)
     (hj : j < F.L) {st : MachineState} (a : F.DropAt k rt l2 m2 σ' pp b m l obl j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtR k 4687 F.R st' ∧ reg st'.data .rbx = outA F.base j ∧
+    Eventually (Host.step) (fun st' ↦ AtR k 4687 F.R st' ∧ reg st'.data .rbx = outA F.base j ∧
       WordAt st'.data.dmem (F.R + BitVec.ofNat 64 16) 8 (F.L - j) ∧
       ∃ σ, F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b (j + 1)) F.cntW σ l st'.data.dmem) st := by
   obtain ⟨σ, w⟩ := a.left
@@ -421,14 +421,14 @@ theorem drops_loop (hp : Placed code k) (hd : RunVec2DropSpecH rt F.Sap) (hF : F
     (hC : F.CntOut rt σ1 l1 m1 σ2 l2 m2 b) (hS : AppendCallSite rt S Sw Sd (F.callG m2 l2 σ' pp) m)
     (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (o : F.OutsHeap obl) (e : F.FinEntry) (hx : F.FixPre sb) (hc : F.CntPre rs) :
     ∀ (n j : Nat), j + (n + 1) = F.L → ∀ st, F.DropAt k rt l2 m2 σ' pp b m l obl j st →
-      Eventually (step1 Host.exe) (fun st' ↦ AtR k 4690 F.R st' ∧
+      Eventually (Host.step) (fun st' ↦ AtR k 4690 F.R st' ∧
         ∃ σ, F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σ l st'.data.dmem) st := by
   have hL55 := H.pre.stack.L55
   -- After a drop: the next output, the count one less, and the test.
   have next : ∀ {n j : Nat}, j + (n + 1) = F.L → ∀ {st}, AtR k 4687 F.R st → reg st.data .rbx = outA F.base j →
       WordAt st.data.dmem (F.R + BitVec.ofNat 64 16) 8 (F.L - j) →
       (∃ σ, F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b (j + 1)) F.cntW σ l st.data.dmem) →
-      Eventually (step1 Host.exe) (fun st' ↦ (n ≠ 0 ∧ F.DropAt k rt l2 m2 σ' pp b m l obl (j + 1) st') ∨
+      Eventually (Host.step) (fun st' ↦ (n ≠ 0 ∧ F.DropAt k rt l2 m2 σ' pp b m l obl (j + 1) st') ∨
         (n = 0 ∧ AtR k 4690 F.R st' ∧
           ∃ σ, F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b (j + 1)) F.cntW σ l st'.data.dmem)) st := by
     intro n j hn st at' rbx cnt ⟨σ, w⟩
@@ -505,7 +505,7 @@ theorem outs_drop (hp : Placed code k) (hd : RunVec2DropSpecH rt F.Sap) (hF : F.
     (H : F.Here rt σ2 l2 m2 d1 dS σ' hh pp m) (o : F.OutsHeap obl) (e : F.FinEntry) (hx : F.FixPre sb) (hc : F.CntPre rs)
     {st : MachineState} (a : AtR k 4679 F.R st)
     (w : F.LeftOff rt l2 m2 σ' pp m (F.freed pp b) (fun _ ↦ False) σ l st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtR k 4690 F.R st' ∧
+    Eventually (Host.step) (fun st' ↦ AtR k 4690 F.R st' ∧
       ∃ σ, F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σ l st'.data.dmem) st := by
   have h := H.pre
   have hnw := h.steps.outNw

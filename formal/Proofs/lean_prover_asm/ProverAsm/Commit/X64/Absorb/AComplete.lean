@@ -438,7 +438,7 @@ def IntoComplete [Host] (Sc lanes : Nat) (K : MachineState → Prop) (s : Machin
 /-- **`complete`'s contract runs the call**: from its entry to its continuation `K`, or a stop. -/
 theorem IntoComplete.run [Host] {Sc lanes : Nat} {K : MachineState → Prop} {s : MachineState}
     (hspec : CompleteSpec Sc lanes) (h : IntoComplete Sc lanes K s) :
-    Eventually (step1 Host.exe) (fun s' => K s' ∨ AtStop s') s := by
+    Eventually (Host.step) (fun s' => K s' ∨ AtStop s') s := by
   obtain ⟨m, pc⟩ := s
   obtain ⟨hpc, st, np, up, ups, fp, level, first, n, hP, hK⟩ := h
   simp only at hpc

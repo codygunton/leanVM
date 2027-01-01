@@ -42,7 +42,7 @@ sizes. -/
 theorem vw_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms m0)
     (hS : frameSize ≤ S) (hfree : FreeSpec rt Sf) (hSf : Sf + frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) (HU m0) vwRet (VwP rt S σ0 arms m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
+    Eventually (Host.step) (Done rt S σ0 names arms m0) st := by
   obtain ⟨hdf, ⟨hK, hn, hle, harm⟩, h45, h46, σ1, hrt, hng, hout⟩ := hA.p
   have hreg : (vwRet.envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   have hr1 : (vwRet.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 40) := by rw [hreg]; rfl

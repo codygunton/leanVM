@@ -74,8 +74,8 @@ theorem ladder_b43 (h : Parts a s layout target coefficients point slices cs z v
     (hA : AtB43 a s layout target cs value m0 st.data)
     (cont : ∀ ls st', st'.pc = Host.addrOf (k + b45Offset) →
       AtB45 a s layout target cs value ls m0 st'.data →
-      Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st') :
-    Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
+      Eventually (Host.step) (Goal a s layout target coefficients point cs z value m0) st') :
+    Eventually (Host.step) (Goal a s layout target coefficients point cs z value m0) st := by
   have hok := hA.ok
   have hl := (h.ins _ mem_lay).1
   have hbytes : NativeRustcVm.Layout.layoutBytes = 5168 := rfl

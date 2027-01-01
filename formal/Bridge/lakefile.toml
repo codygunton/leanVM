@@ -22,7 +22,7 @@ path = "../Spec"
 [[require]]
 name = "Kraken"
 git = "https://github.com/codygunton/kraken"
-rev = "41c3a69e09d83b608229ec3c0697fa287ef9664c"
+rev = "be6c27e74d0d130b2e5693d445d7b8dca535e038"
 
 # What the end theorems on rustc's machine code state: the statements
 # (`SphincsAsm/Statement/`, `XmssAsm/Statement/`, `VmAsm/Statement/`, `ProverAsm/Statement/`), the ELF host and layout

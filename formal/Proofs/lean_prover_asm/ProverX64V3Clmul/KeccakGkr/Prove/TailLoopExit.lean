@@ -114,7 +114,7 @@ theorem x_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc : Dr
     (hww : writesWithin S limRet = true)
     (hok : callOk2 [] [] [] A B 8 S lim0 [cstk] [] = true)
     (hcov : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) A B) = true) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopX c pl obR) g st2 (rtRel (RelC c))) st1 := by
   obtain ⟨hdf, h30, h31, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hmv, hwh⟩ := hA.p
   rw [hob, List.cons_append] at hrun hpos hdisj

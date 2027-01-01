@@ -194,7 +194,7 @@ theorem slot_spec (V : MapPre rt S σ buf p cap0 len nOut xs m0) (P : Pushed L r
     (hp : Placed code k) (hfree : FreeSpec rt S) {i : Nat} {st : MachineState}
     (B : Body L rt S σ buf p len (fun i ↦ (xs i).blocks) m0 mp i (upTo (fun i ↦ (xs i).blocks) i) st)
     (hpc : st.pc = Host.addrOf (k + b4Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b3Offset) ∧
       Body L rt S σ buf p len (fun i ↦ (xs i).blocks) m0 mp i
         (upTo (fun i ↦ (xs i).blocks) (i + 1)) st') st := by
   have hL := l_ok
@@ -277,7 +277,7 @@ theorem tail (V : MapPre rt S σ buf p cap0 len nOut xs m0) (P : Pushed L rt S �
     (hp : Placed code k) (hfree : FreeSpec rt S) {st : MachineState}
     (T : Tail L rt S σ buf m0 mp (upTo (fun i ↦ (xs i).blocks) len) st)
     (hpc : st.pc = Host.addrOf (k + b12Offset)) :
-    Eventually (step1 Host.exe) (Done L rt S σ cap0 buf len nOut (fun i ↦ (xs i).blocks) m0) st :=
+    Eventually (Host.step) (Done L rt S σ cap0 buf len nOut (fun i ↦ (xs i).blocks) m0) st :=
   tail_spec V.toPre P l_ok hfree (b12_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q12_exit ▸ q12.run)
     q12_mem q12_regs (by rw [hp.label label_11_at, label_11_eq])
     (by rw [Nat.add_assoc, b12_next]; exact b13_in_code.trans hp.1 (List.cons_ne_nil _ _))

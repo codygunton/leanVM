@@ -50,7 +50,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {xs A cur B : List Ent
 /-- The odd entry. -/
 theorem ro1_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
     (h : AtQ rt σ S m0 k ro1 (PRo false m0 xs rm L A cur B) st) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k rd1 (PRd false m0 xs rm L A cur B)) st := by
+    Eventually (Host.step) (AtQ rt σ S m0 k rd1 (PRd false m0 xs rm L A cur B)) st := by
   obtain ⟨g, hA⟩ := h
   exact At2.walk hp hA (cuts := cutsP) (jt := jumpTable code) wRo1 ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ ⟨_, leafN hb hS c_ro1.frame (c_ro1.got hA) c_rd1 hA hm hpc okRo1 rfl
@@ -59,7 +59,7 @@ theorem ro1_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0
 /-- Two entries. -/
 theorem rc1_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
     (h14 : xs.length ≤ 2 ^ 14) {i : Nat} (h : AtQ rt σ S m0 k rc1 (PRc false m0 xs rm L A cur B i) st) :
-    Eventually (step1 Host.exe) (fun s => AtQ rt σ S m0 k rc1 (PRc false m0 xs rm L A cur B (i + 2)) s ∨
+    Eventually (Host.step) (fun s => AtQ rt σ S m0 k rc1 (PRc false m0 xs rm L A cur B (i + 2)) s ∨
       AtQ rt σ S m0 k rd1 (PRd false m0 xs rm L A cur B) s) st := by
   obtain ⟨g, hA⟩ := h
   have e18 := c_rc1.got hA
@@ -91,7 +91,7 @@ theorem rc1_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0
 /-- **The first partition's right part copied back.** -/
 theorem copy1 (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
     (h14 : xs.length ≤ 2 ^ 14) (h : AtQ rt σ S m0 k cl1 (PCl false m0 xs rm L A cur B) st) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k rd1 (PRd false m0 xs rm L A cur B)) st := by
+    Eventually (Host.step) (AtQ rt σ S m0 k rd1 (PRd false m0 xs rm L A cur B)) st := by
   obtain ⟨g, hA⟩ := h
   have e18 := c_cl1.got hA
   obtain ⟨-, -, -, -, -, pp, X, Y, h, hbk⟩ := hA.p
@@ -107,7 +107,7 @@ theorem copy1 (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (
   have v47 : BinOp.apply .add .W64 (g 20) (g 38) = Vo m0 (32 * (A.length + X.length)) := by
     rw [h.loop.adr, h.cntB]; exact addR (by omega)
   have ho : ∀ s, AtQ rt σ S m0 k ro1 (PRo false m0 xs rm L A cur B) s →
-      Eventually (step1 Host.exe) (AtQ rt σ S m0 k rd1 (PRd false m0 xs rm L A cur B)) s := fun s h =>
+      Eventually (Host.step) (AtQ rt σ S m0 k rd1 (PRd false m0 xs rm L A cur B)) s := fun s h =>
     ro1_step hp hS hb hK h
   refine At2.walk hp hA (cuts := cutsP) (jt := jumpTable code) wCl1 ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, fun s ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -155,7 +155,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {xs A cur B : List Ent
 /-- The odd entry. -/
 theorem ro2_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
     (h : AtQ rt σ S m0 k ro2 (PRo true m0 xs rm L A cur B) st) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k rd2 (PRd true m0 xs rm L A cur B)) st := by
+    Eventually (Host.step) (AtQ rt σ S m0 k rd2 (PRd true m0 xs rm L A cur B)) st := by
   obtain ⟨g, hA⟩ := h
   exact At2.walk hp hA (cuts := cutsP) (jt := jumpTable code) wRo2 ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ ⟨_, leafN hb hS c_ro2.frame (c_ro2.got hA) c_rd2 hA hm hpc okRo2 rfl
@@ -164,7 +164,7 @@ theorem ro2_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0
 /-- Two entries. -/
 theorem rc2_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
     (h14 : xs.length ≤ 2 ^ 14) {i : Nat} (h : AtQ rt σ S m0 k rc2 (PRc true m0 xs rm L A cur B i) st) :
-    Eventually (step1 Host.exe) (fun s => AtQ rt σ S m0 k rc2 (PRc true m0 xs rm L A cur B (i + 2)) s ∨
+    Eventually (Host.step) (fun s => AtQ rt σ S m0 k rc2 (PRc true m0 xs rm L A cur B (i + 2)) s ∨
       AtQ rt σ S m0 k rd2 (PRd true m0 xs rm L A cur B) s) st := by
   obtain ⟨g, hA⟩ := h
   have e18 := c_rc2.got hA
@@ -194,7 +194,7 @@ theorem rc2_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0
 /-- **The equal partition's right part copied back.** -/
 theorem copy2 (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
     (h14 : xs.length ≤ 2 ^ 14) (h : AtQ rt σ S m0 k cl2 (PCl true m0 xs rm L A cur B) st) :
-    Eventually (step1 Host.exe) (fun s => AtQ rt σ S m0 k rd2 (PRd true m0 xs rm L A cur B) s ∨
+    Eventually (Host.step) (fun s => AtQ rt σ S m0 k rd2 (PRd true m0 xs rm L A cur B) s ∨
       AtQ rt σ S m0 k x (fun _ d => ∃ ys, ys.Perm xs ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) ys) s) st := by
   obtain ⟨g, hA⟩ := h
   have e18 := c_cl2.got hA
@@ -209,7 +209,7 @@ theorem copy2 (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (
   have v47 : BinOp.apply .add .W64 (g 38) (g 20) = Vo m0 (32 * (A.length + X.length)) := by
     rw [h.loop.adr, h.cntB]; exact addL (by omega)
   have ho : ∀ s, AtQ rt σ S m0 k ro2 (PRo true m0 xs rm L A cur B) s →
-      Eventually (step1 Host.exe) (fun s => AtQ rt σ S m0 k rd2 (PRd true m0 xs rm L A cur B) s ∨
+      Eventually (Host.step) (fun s => AtQ rt σ S m0 k rd2 (PRd true m0 xs rm L A cur B) s ∨
       AtQ rt σ S m0 k x (fun _ d => ∃ ys, ys.Perm xs ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) ys) s) s := fun s h =>
     (ro2_step hp hS hb hK h).mono fun _ h => .inl h
   refine At2.walk hp hA (cuts := cutsP) (jt := jumpTable code) wCl2 ⟨trivial, trivial, trivial, trivial⟩

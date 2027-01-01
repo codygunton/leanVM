@@ -118,7 +118,7 @@ theorem ret_then {ds : List Directive} {k : Nat} {S' : SState} (hk : ds.IsInfixA
     (hsp : st.data.regs.get64 .rsp = rspOf m)
     (hslot : ∀ i < 8, st.data.dmem.get? (rspOf m + BitVec.ofNat 64 i) =
       m.dmem.get? (rspOf m + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m ∧
+    Eventually (Host.step) (fun st' => st'.pc = retOf m ∧
       rspOf st'.data = rspOf m + 8#64 ∧ st'.data.dmem = st.data.dmem ∧
       reg st'.data .rax = reg st.data .rax ∧ Saved st.data st'.data) st := by
   obtain ⟨-, hnw, hmap⟩ := hstk

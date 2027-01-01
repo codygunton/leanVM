@@ -124,7 +124,7 @@ variable [Host] {k : Nat}
 theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data.Block}
     {m0 : MachineData} (hpre : BusLayoutPre L bl m0) {j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b26Offset)) (hI : PInv L bl m0 j st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b33Offset) ∧ PEnd L bl m0 st'.data)
+    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b33Offset) ∧ PEnd L bl m0 st'.data)
       ∨ (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b26Offset) ∧ PInv L bl m0 (j + 1) st'.data)) st := by
   have hst := hpre.1
   have hN : 1968 ≤ busLayoutStack := by decide
@@ -187,7 +187,7 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
       reg st5.data .rdx = BitVec.ofNat 64 (min (j + 1) (nf m0)) →
       SizesAt st5.data.dmem L bl m0 (nf m0 + bl.length) → OffsAt st5.data.dmem L bl m0 →
       Part st5.data.dmem L bl m0 (j + 1) →
-      Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b33Offset) ∧
+      Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b33Offset) ∧
         PEnd L bl m0 st'.data) ∨ (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b26Offset) ∧
           PInv L bl m0 (j + 1) st'.data)) st5 := by
     intro st5 hpc5 bd5 h5bx h5_14 h5_15 h5ax h5cx h5dx hsz5 hof5 hpt5
@@ -466,7 +466,7 @@ theorem place_step (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.D
 theorem place_run (hp : Placed code k) {L : LayoutW} {bl : List NativeRustcVm.Data.Block}
     {m0 : MachineData} (hpre : BusLayoutPre L bl m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b26Offset)) (hI : PInv L bl m0 0 st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b33Offset) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b33Offset) ∧
       PEnd L bl m0 st'.data) st :=
   Sym.loop (fun n st ↦ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b26Offset) ∧ ∃ j, nf m0 + bl.length - j = n ∧
     PInv L bl m0 j st.data) (fun n st ⟨hpc, j, hn, hI⟩ ↦ Eventually.mono

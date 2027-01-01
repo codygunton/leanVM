@@ -63,7 +63,7 @@ theorem held_freeX (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr +
     (hX : ∀ s (d2 : MachineData), GAt r st1.data.dmem (rspOf m0 - BitVec.ofNat 64 F) s →
       (∀ q ∈ r.recs, Same st1.data.dmem d2.dmem (off (rspOf m0 - BitVec.ofNat 64 F) q.1)
         (off (rspOf m0 - BitVec.ofNat 64 F) q.1) q.2) → Agree st1.data.dmem d2.dmem (s.blocks r) → X d2) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
         (fun g' d => Held rt σ0 m0 F Q r (padF g') g' d ∧ X d) g' st2 (rtRel σ0.own)) st1 := by
   obtain ⟨hdf, -, hpk, σ, s, hrt, hperm, hnb, hat⟩ := hF
@@ -230,7 +230,7 @@ theorem held_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + 
     {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC σs [] [] (A.envAt k g st.data) d2))
     {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     (hpadF : ∀ d2, padF (gC σs [] [] (A.envAt k g st.data) d2) = pad.erase (b, n)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => ∃ g', At2 k m0 F (Out F [] σ0 S m0) (Hp σ0 m0) B
         (fun g' d => Held rt σ0 m0 F Q r (padF g') g' d) g' st2 (rtRel σ0.own)) st1 :=
   Eventually.mono (held_freeX hfree hC hSr hBl hBal hA hstd hm hpc hF hbl hrb hbp hrdi hfo hcv hrsp hrec2 hbd hQ hpadF

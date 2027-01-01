@@ -60,7 +60,7 @@ theorem qa_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
     {Sq : Nat} (hSq : Sq + 816 ≤ S) (hqs : eager = false → QuicksortS Stp rt Sq 126)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) qa (Pq rt σ S m0 qa (PQa m0 sizes xs eager c)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) ql (Pq rt σ S m0 ql (PQl m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
         KeepM g g') ∨
       Stp st) st := by
@@ -112,7 +112,7 @@ theorem qb_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
     {Sq : Nat} (hSq : Sq + 816 ≤ S) (hqs : eager = false → QuicksortS Stp rt Sq 126)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) qb (Pq rt σ S m0 qb (PQb m0 sizes xs eager c)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) qr (Pq rt σ S m0 qr (PQr m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
         KeepM g g') ∨
       Stp st) st := by
@@ -170,7 +170,7 @@ the physical merge (`cp`), or, the right run empty, the merge done. -/
 theorem ql_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) ql (Pq rt σ S m0 ql (PQl m0 sizes xs eager c)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
         KeepM g g') ∨
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) qb (Pq rt σ S m0 qb (PQb m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
@@ -246,7 +246,7 @@ done. -/
 theorem qr_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) qr (Pq rt σ S m0 qr (PQr m0 sizes xs eager c)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
         KeepM g g') ∨
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 sizes xs eager c)) g' st (rtRel σ.own) ∧

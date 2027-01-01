@@ -63,8 +63,8 @@ theorem copy_b45 (h : Parts a s layout target coefficients point slices cs z val
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b45Offset))
     (hA : AtB45 a s layout target cs value ls m0 st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b49Offset) →
-      AtB49 a s layout target cs value ls m0 st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      AtB49 a s layout target cs value ls m0 st'.data → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hok := hA.ok
   obtain ⟨-, hlen', hcnt, hlv⟩ := hA.lat
   have hlen : ls.length ≤ 6 := hlen'

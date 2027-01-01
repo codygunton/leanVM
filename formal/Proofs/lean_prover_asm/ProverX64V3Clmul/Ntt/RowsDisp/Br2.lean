@@ -105,7 +105,7 @@ theorem br2_flag (hk : NativeRustcX64.Placed code k) {B : BitVec 64} {st : Machi
     {T : Nat} (hwf : (fgEnv B it 0 st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 2024))
     (hsp : rspOf st.data = B + 8#64) (h14 : reg st.data .r14 = it)
     (h0 : st.data.dmem.get? it = some 0) (ht : TopologyAt T st.data.dmem) (hT : T < 2 ^ 60) :
-    Eventually (step1 Host.exe) (fun s => FlagAt B it [.rbx, .rbp, .r12, .r13, .r15] st.data s.data ∧
+    Eventually (Host.step) (fun s => FlagAt B it [.rbx, .rbp, .r12, .r13, .r15] st.data s.data ∧
       reg s.data .r14 = it ∧
       ((s.pc = Host.addrOf (k + 2037) ∧ 2 ≤ (reg st.data .r12).toNat ∧ 2 ≤ T) ∨
         (s.pc = Host.addrOf (k + 2151) ∧ ((reg st.data .r12).toNat < 2 ∨ T = 1)))) st := by
@@ -142,7 +142,7 @@ theorem br2_join (hk : NativeRustcX64.Placed code k) (hp : Pre br2Site c) (hT : 
     {Q : Claim → List (BitVec 64 × Nat) → DataMem → Prop} {s0 : MachineData} {st : MachineState}
     (h : Joined br2Site c k O Q s0 st) {v : BitVec 64} (hv : WordAt c.m0.dmem (c.fr 616) 8 v.toNat)
     {w y : BitVec 64} (h13 : WordAt s0.dmem (c.fr 16) 8 w.toNat) (h14 : WordAt s0.dmem (c.fr 64) 8 y.toNat) :
-    Eventually (step1 Host.exe) (fun s => Released c.pool st.data.dmem s.data.dmem ∧
+    Eventually (Host.step) (fun s => Released c.pool st.data.dmem s.data.dmem ∧
       s.pc = Host.addrOf (k + 2159) ∧ rspOf s.data = c.fbase + 8#64 ∧
       s.data.df = false ∧ reg s.data .rbx = reg s0 .rbx ∧ reg s.data .rbp = v ∧ reg s.data .r13 = w ∧
       reg s.data .r14 = y ∧ reg s.data .r15 = BitVec.ofNat 64 (wordOf s0.dmem (c.fr 56) 8)) st := by
@@ -165,7 +165,7 @@ theorem br2_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre br2Site c) (h
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2024))
     (hm : st.data.dmem = c.m0.dmem) (hsp : rspOf st.data = c.fbase + 8#64) (hdf : st.data.df = false)
     (hn : (reg st.data .r12).toNat = c.n) (hw : Br2Pre c st.data) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ Br2At c x k 2161 0 st.data s) st := by
+    Eventually (Host.step) (fun s => AtStop s ∨ Br2At c x k 2161 0 st.data s) st := by
   have L0 : c.Rec x.Out c.σ c.sc.lines st.data.dmem := by
     rw [hm]
     exact Call.Rec.base hp
@@ -186,7 +186,7 @@ theorem br2_dispatch (hk : NativeRustcX64.Placed code k) (hp : Pre br2Site c) (h
         have := ho.2.2 w hw
         omega, fun _ hw => absurd hw List.not_mem_nil⟩
   have clear : ∀ s, Br2At c x k 2159 1 st.data s →
-      Eventually (step1 Host.exe) (fun s => AtStop s ∨ Br2At c x k 2161 0 st.data s) s := fun s h =>
+      Eventually (Host.step) (fun s => AtStop s ∨ Br2At c x k 2161 0 st.data s) s := fun s h =>
     (clear_run hk (rs := [.rbx, .rbp, .r13, .r15]) wBr2Clear (by decide +kernel) hp hi hO all_stable h.pc h.rsp h.r14
       h.ended).mono fun _ ⟨b1, b2, b3, b4, b5, b6⟩ =>
         .inr ⟨b1, b2, b3.trans h.df, b4, fun r hr => (b5 r hr).trans (h.regs r hr), b6⟩

@@ -193,7 +193,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {
 theorem e2391_run (hp : NativeRustcX64.Placed code k) (hfm : CpuFormatSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hi : i < P.n) (hn : P.n ≤ P.cap.toNat) (h : Cp rt S σ0 tb R m0 P i [] [] st.data)
     (hpc : st.pc = Host.addrOf (k + 2391)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2402) ∧ ∃ c p l : BitVec 64, c.toNat ≠ 0 ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 2402) ∧ ∃ c p l : BitVec 64, c.toNat ≠ 0 ∧
       l.toNat ≤ c.toNat ∧ Cp rt S σ0 tb R m0 P i [(p, c.toNat)] [(24, c), (32, p), (40, l)] st'.data) ∨
         TopoStop st') st := by
   have hS1 : fsz ≤ S := by omega
@@ -275,7 +275,7 @@ theorem e2402_run (hp : NativeRustcX64.Placed code k) (hrs : ReadStrSpec rt S' t
     {c p l : BitVec 64} (hl : l.toNat ≤ c.toNat)
     (h : Cp rt S σ0 tb R m0 P i [(p, c.toNat)] [(24, c), (32, p), (40, l)] st.data)
     (hpc : st.pc = Host.addrOf (k + 2402)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2407) ∧ reg st'.data .r15 = p ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 2407) ∧ reg st'.data .r15 = p ∧
       Rr rt S σ0 tb R m0 P i [(p, c.toNat)] [(24, c), (32, p), (40, l)] st'.data) ∨ TopoStop st') st := by
   have hS1 : fsz ≤ S := by omega
   have hfz : fsz = 832 := rfl
@@ -343,7 +343,7 @@ theorem e2407_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     {c p l : BitVec 64} (hc : c.toNat ≠ 0) (h15 : reg st.data .r15 = p)
     (h : Rr rt S σ0 tb R m0 P i [(p, c.toNat)] [(24, c), (32, p), (40, l)] st.data)
     (hpc : st.pc = Host.addrOf (k + 2407)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2411) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2411) ∧
       Rr rt S σ0 tb R m0 P i [] [] st'.data) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "free" ∈ runtimeSyms := by simp [runtimeSyms]
@@ -353,7 +353,7 @@ theorem e2407_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
       Lx.Perm ([(p, c.toNat)] ++ Lx') → ex'.map (·.1) = os →
       missOk (offs os) [(0, 0, 8)] = true →
       (offs os).all (fun o ↦ decide (8 ≤ o) && decide (o ≤ fsz)) = true →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2411) ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2411) ∧
         (∃ σ, Hs rt S σ0 tb R m0 8 σ ctrl t Lx' ex' st'.data) ∧
         (∀ r ∈ [Reg64.r14, .r12, .rbp, .r13, .rbx], reg st'.data r = reg st.data r) ∧
         ∀ b ∈ Lx', ∀ q, InRange b.1 b.2 q → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
@@ -405,7 +405,7 @@ theorem e2407_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
 /-- **The file's text is trimmed**, from `2411`; an error is dropped. -/
 theorem e2411_run (hp : NativeRustcX64.Placed code k) (htr : TrimSpec trimParallelLabel rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (h : Rr rt S σ0 tb R m0 P i [] [] st.data) (hpc : st.pc = Host.addrOf (k + 2411)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (st'.pc = Host.addrOf (k + 2387) ∧ Cp rt S σ0 tb R m0 P i [] [] st'.data) ∨
       (st'.pc = Host.addrOf (k + 2420) ∧ ∃ c' p' : BitVec 64, Cp rt S σ0 tb R m0 P i (bufBlk p' c'.toNat)
         [(16, c'), (248, p')] st'.data ∧ ∃ j, reg st'.data .rax = p' + BitVec.ofNat 64 j ∧
@@ -469,7 +469,7 @@ theorem e2411_run (hp : NativeRustcX64.Placed code k) (htr : TrimSpec trimParall
 /-- **The allocation's failure**, from `2596`. -/
 theorem e2596_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {σ : RtState} {ctrl : BitVec 64}
     {t : SetTab} {Lx : List Blk} (h : Hs rt S σ0 tb R m0 8 σ ctrl t Lx [] st.data) (h12 : reg st.data .r12 = 1#64)
-    (hpc : st.pc = Host.addrOf (k + 2596)) : Eventually (step1 Host.exe) TopoStop st :=
+    (hpc : st.pc = Host.addrOf (k + 2596)) : Eventually (Host.step) TopoStop st :=
   h.step (j := 2601) (ex' := []) hp w2596 he hS [] hpc (by decide +kernel) rfl ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h)
     trivial (fun _ h ↦ nomatch h) trivial trivial [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ h) (os := []) rfl
     (by decide +kernel) ⟨fun st1 h1 ↦ .done _ (.of_call .siblings hp h1.pc (one_ne ((h1.hm.regs .rdi (.reg .r12) rfl).trans h12))), trivial⟩
@@ -480,7 +480,7 @@ theorem e2420_run (hp : NativeRustcX64.Placed code k) (hal : RustAllocSpec rt S'
     (h : Cp rt S σ0 tb R m0 P i (bufBlk p' c'.toNat) [(16, c'), (248, p')] st.data) {j : Nat}
     (hax : reg st.data .rax = p' + BitVec.ofNat 64 j) (hj : j + (reg st.data .rdx).toNat ≤ c'.toNat)
     (hpc : st.pc = Host.addrOf (k + 2420)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2454) ∧ ∃ ks l,
+    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 2454) ∧ ∃ ks l,
       Kk rt S σ0 tb R m0 P ⟨i, c', p', ks, l⟩ st'.data) ∨ TopoStop st') st := by
   have hS1 : fsz ≤ S := by omega
   have hfz : fsz = 832 := rfl

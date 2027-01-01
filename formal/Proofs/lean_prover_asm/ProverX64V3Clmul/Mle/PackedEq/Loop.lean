@@ -220,9 +220,9 @@ variable [Host] {k : Nat} {buf p out F rbp0 : BitVec 64} {W : Nat} {r : List E} 
 directive 80 with all `W` packed. -/
 theorem loop_run (hp : Placed code k) (ok : LoopOk buf p W r m6) {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Host.addrOf (k + 80) → LoopAt buf p out F rbp0 W r m6 W st.data →
-      Eventually (step1 Host.exe) R st) :
+      Eventually (Host.step) R st) :
     ∀ n c (st : MachineState), W - c = n → c < W → st.pc = Host.addrOf (k + 48) →
-      LoopAt buf p out F rbp0 W r m6 c st.data → Eventually (step1 Host.exe) R st := by
+      LoopAt buf p out F rbp0 W r m6 c st.data → Eventually (Host.step) R st := by
   intro n
   induction n with
   | zero => intro c st h hc; omega

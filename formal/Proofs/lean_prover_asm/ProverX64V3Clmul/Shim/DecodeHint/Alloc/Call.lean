@@ -146,7 +146,7 @@ theorem vw_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
     (hok : callOk2 σVw [] resVw (arm 50) vwRet 8 Sy limVw [(0, 8, 32)] [] = true)
     (hcv : ((arm 50).dirty ++ limVw ++ [(0, 8, 32)]).all
       (covered σVw (exOf [] resVw) (arm 50) vwRet) = true) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k m0 frameSize (OutD σ0 S m0) (HU m0) vwRet
+    Eventually (Host.step) (fun st2 ↦ At2 k m0 frameSize (OutD σ0 S m0) (HU m0) vwRet
       (VwP rt S σ0 arms m0) (gC σVw [] resVw ((arm 50).envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 := by
   obtain ⟨hdf, hrt⟩ := hA.p
   obtain ⟨hS0, hS1, -⟩ := hpre.1.2.1.1

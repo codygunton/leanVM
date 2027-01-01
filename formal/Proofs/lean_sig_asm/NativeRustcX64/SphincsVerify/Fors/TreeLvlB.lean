@@ -66,8 +66,8 @@ variable [Host] {r : Run}
 /-- **The hasher's fill**: from `N1 r c z` at `b41`, `N2 r c z` at `b63`. -/
 theorem node_fill (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {c z : Nat} {m : MachineData} (h : N1 r c z m) {R : MachineState → Prop}
-    (cont : ∀ m', N2 r c z m' → Eventually (step1 Host.exe) R ⟨m', r.pc b63Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b41Offset⟩ := by
+    (cont : ∀ m', N2 r c z m' → Eventually (Host.step) R ⟨m', r.pc b63Offset⟩) :
+    Eventually (Host.step) R ⟨m, r.pc b41Offset⟩ := by
   obtain ⟨hF, hK, hz, hL, hz344⟩ := h
   have hc16 := hK.1.1.hc
   have hseed := length_seed r

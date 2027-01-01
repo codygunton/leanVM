@@ -115,7 +115,7 @@ theorem free_stepB (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hfr
     (hB : ∀ (st2 : MachineState) σ σ' L, Q σ L g st.data → StateB rt σ0 m0 a σ' (L.erase x) st2.data →
       (∀ q, InBlk (L.erase x) q → st2.data.dmem.get? q = st.data.dmem.get? q) →
       Q' σ' (L.erase x) (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
+    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
       (BaseB rt S σ0 m0 a c.B Q') g' st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   obtain ⟨hlim, hlow, hex, hrsp⟩ := leafOk_call_low hok

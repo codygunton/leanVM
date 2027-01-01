@@ -215,7 +215,7 @@ theorem ps_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
     {L : Nat} (hqs : eager = false → QsSpec rt S L) (hL : 28 ≤ L)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) hd (Pq rt σ S m0 hd (PHd m0 xs eager)) g' st' ∧
         (g 23).toNat < (g' 23).toNat ∧ (g' 23).toNat ≤ xs.length) ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g' st' ∧

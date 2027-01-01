@@ -115,7 +115,7 @@ theorem c616_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c605 (P605 c) g' st' (rtRel (RelC c)) ∧ (g' 71).toNat < (g 71).toNat) st := by
   obtain ⟨r0, r3, wm1, w1, wm4, w4, rsp2, rdi2, wm2, -, rsp5, rdi5, wm5, -⟩ := w616_ok
   obtain ⟨b1, s1, b2, s2, b4, s4, b5, s5, n2, n5⟩ := w616_regs
@@ -146,7 +146,7 @@ theorem c616_step (hp : Placed WitnessProve.code k) (he : Entry c)
         (regOf S .rbp).eval (c616.envAt k g st.data) = BitVec.ofNat 64 (grpSize n) ∧
         (regOf S r).eval (c616.envAt k g st.data) = BitVec.ofNat 64 (n - grpSize n)) →
       g 102 = g 100 →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (Host.step) (fun st' ↦ AtStop st' ∨
         ∃ g', At2 k c.m0 2008 (Out c) NoH c605 (P605 c) g' st' (rtRel (RelC c)) ∧ (g' 71).toNat < (g 71).toNat)
         st1 := by
     intro S r st1 hm hpc hWm hrsp hrdi hnw hok hcv hsz hfull
@@ -188,7 +188,7 @@ theorem c684_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c673 (P673 c) g' st' (rtRel (RelC c)) ∧ (g' 71).toNat < (g 71).toNat) st := by
   obtain ⟨r0, r3, wm1, w1, wm4, w4, rsp2, rdi2, wm2, -, rsp5, rdi5, wm5, -⟩ := w684_ok
   obtain ⟨b1, s1, b2, s2, b4, s4, b5, s5, n2, n5⟩ := w684_regs
@@ -217,7 +217,7 @@ theorem c684_step (hp : Placed WitnessProve.code k) (he : Entry c)
         (regOf S .rbp).eval (c684.envAt k g st.data) = BitVec.ofNat 64 (grpSize n) ∧
         (regOf S r).eval (c684.envAt k g st.data) = BitVec.ofNat 64 (n - grpSize n)) →
       g 102 = g 100 →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (Host.step) (fun st' ↦ AtStop st' ∨
         ∃ g', At2 k c.m0 2008 (Out c) NoH c673 (P673 c) g' st' (rtRel (RelC c)) ∧ (g' 71).toNat < (g 71).toNat)
         st1 := by
     intro S r st1 hm hpc hWm hrsp hrdi hnw hok hcv hsz hfull
@@ -262,7 +262,7 @@ theorem G1_le (hp : Placed WitnessProve.code k) (he : Entry c)
     (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S) (n : Nat) :
     ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 71).toNat ≤ n →
       At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g st (rtRel (RelC c)) →
-      Eventually (step1 Host.exe) (ExitG c k) st := by
+      Eventually (Host.step) (ExitG c k) st := by
   induction n with
   | zero =>
     intro g st hn hA
@@ -287,7 +287,7 @@ theorem G1 (hp : Placed WitnessProve.code k) (he : Entry c)
     (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (ExitG c k) st :=
+    Eventually (Host.step) (ExitG c k) st :=
   G1_le hp he hgo _ le_rfl hA
 
 /-- **Table `0`'s groups' loop** (`c616`), the slots left at most `n`. -/
@@ -295,7 +295,7 @@ theorem G0_le (hp : Placed WitnessProve.code k) (he : Entry c)
     (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S) (n : Nat) :
     ∀ {g : Nat → BitVec 64} {st : MachineState}, (g 71).toNat ≤ n →
       At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g st (rtRel (RelC c)) →
-      Eventually (step1 Host.exe) (ExitG c k) st := by
+      Eventually (Host.step) (ExitG c k) st := by
   induction n with
   | zero =>
     intro g st hn hA
@@ -322,7 +322,7 @@ theorem G0 (hp : Placed WitnessProve.code k) (he : Entry c)
     (hgo : GrowOneSpecFor ProverAsm.Runtime.X64.GrowOneKg.growOneSym 24 8 c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (ExitG c k) st :=
+    Eventually (Host.step) (ExitG c k) st :=
   G0_le hp he hgo _ le_rfl hA
 
 end

@@ -255,7 +255,7 @@ theorem task_step (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
     (hs464 : WordAt st.data.dmem (F + 464#64) 8 A.slot.toNat)
     (hmask : BytesAt st.data.dmem (F + 3680#64) maskBytes)
     (htot : ∀ i < 65, TotAt st.data.dmem A.buf i (tot i)) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       st'.pc = (if BitVec.ofNat 64 (t + 1) = stop then Host.addrOf (k + b135Offset)
         else Host.addrOf (k + b44Offset)) ∧
       rspOf st'.data = F ∧ reg st'.data .rdi = BitVec.ofNat 64 (t + 1) ∧
@@ -673,7 +673,7 @@ theorem claim_loop (hp : Placed code k) {rt : Runtime} {S S' j : Nat}
       WordAt st.data.dmem (F + 248#64) 8 (BitVec.ofNat 64 stopN).toNat →
       WordAt st.data.dmem (F + 464#64) 8 A.slot.toNat →
       BytesAt st.data.dmem (F + 3680#64) maskBytes →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (Host.step) (fun st' ↦ AtStop st' ∨
         st'.pc = Host.addrOf (k + b135Offset) ∧ rspOf st'.data = F ∧ reg st'.data .rbp = rbp0 ∧
         st'.data.df = false ∧
         Frame rt σ σ (fun p ↦ scratchRet m0 S p ∨ InRange A.box 30016 p ∨ InRange A.buf 3640 p)
@@ -771,7 +771,7 @@ theorem claim_start (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     (h10 : BytesAt st.data.dmem (addrOf (lcpi 10)) [0, 255]) (hN10 : NoWrap (addrOf (lcpi 10)) 2)
     (hap5 : Apart (F - 8#64) 33896 (addrOf (lcpi 5)) 2)
     (hap10 : Apart (F - 8#64) 33896 (addrOf (lcpi 10)) 2) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b44Offset) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b44Offset) ∧
       rspOf st'.data = F ∧ reg st'.data .r14 = F + 3816#64 ∧
       (∀ r, r ≠ .r14 → r ≠ .rsp → reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
       Kept st.data.dmem st'.data.dmem ∧

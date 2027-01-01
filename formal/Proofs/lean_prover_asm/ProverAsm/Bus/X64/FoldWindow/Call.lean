@@ -154,7 +154,7 @@ theorem mstep {rt : Runtime} (hI : Inp S identity values r base n m0) (hS : 448 
     (hQ : ∀ d2 : MachineData, Copied st1.data.dmem d2.dmem dst src len →
       (∀ a, ¬Ch S m0 dst len a → d2.dmem.get? a = st.data.dmem.get? a) →
       Q' (gOf σ (A.envAt k g st.data)) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       At2 k m0 440 (Out S n m0) NoH B (fun g d => Bs S n m0 g d ∧ Q' g d) (gOf σ (A.envAt k g st.data)) st2)
       st1 := by
   let env := A.envAt k g st.data

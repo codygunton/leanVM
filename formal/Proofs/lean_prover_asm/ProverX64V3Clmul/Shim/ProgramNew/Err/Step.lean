@@ -60,7 +60,7 @@ buffer. -/
 theorem from_errD (hF : FreeSpec rt Sc) (hS : Sc + fsz ≤ S) {r : Run} (hr : r.Ok rt S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 r.k r.m0 fsz (OutE r.σ0 S r.m0 r.cbl) (Hp r.σ0 r.m0) errD (PErrD rt r) g st (rtRel (RlsE r.σ0 r.cbl))) :
-    Eventually (step1 Host.exe) (r.Done rt S) st := by
+    Eventually (Host.step) (r.Done rt S) st := by
   obtain ⟨hp, hpre⟩ := hr
   obtain ⟨herr, hdf, σ, hE⟩ := hA.p
   have hS0 : fsz ≤ S := by omega
@@ -155,7 +155,7 @@ theorem err_step (hD : CompiledDropSpec rt Sc) (hF : FreeSpec rt Sc) (hS : Sc + 
 theorem from_errF (hD : CompiledDropSpec rt Sc) (hS : Sc + fsz ≤ S) {r : Run} (hr : r.Ok rt S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 r.k r.m0 fsz (Out r.σ0 S r.m0) (Hp r.σ0 r.m0) errF (PErrF rt r) g st (rtRel r.σ0.own)) :
-    Eventually (step1 Host.exe) (r.Done rt S) st := by
+    Eventually (Host.step) (r.Done rt S) st := by
   obtain ⟨hp, hpre⟩ := hr
   obtain ⟨herr, hdf, σ, hE⟩ := hA.p
   have hS0 : fsz ≤ S := by omega

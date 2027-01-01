@@ -62,10 +62,10 @@ theorem walk_step (hp : Placed code cd) (hA : AtT cd m0 A P g st) {n : Nat} {tgt
     (hw : walkT A cutsS4 limF true tgt (chkG n A tgt rf ed cl) A.i A.S = true) {R : MachineState → Prop}
     (hrf : ∀ cs, rf cs = true → CondsOk (A.envAt cd g st.data) cs → False)
     (he : ∀ lf tg s, tgt tg.e.B.i = some tg → EdgeAt n A g st.data cd lf tg s → ed tg.e.B.i lf = true →
-    Eventually (step1 Host.exe) R s)
+    Eventually (Host.step) R s)
     (hc : ∀ lf tg l s, tgt tg.e.B.i = some tg → CallAt n A g st.data cd lf tg l s → cl tg.e.B.i lf = true →
-    Eventually (step1 Host.exe) R s) :
-    Eventually (step1 Host.exe) R st := by
+    Eventually (Host.step) R s) :
+    Eventually (Host.step) R st := by
   refine AtT.walk hp hA hw hA.pc hA.m fun lf hk hlf s hl ↦ ?_
   unfold chkG at hk
   simp only [Bool.and_eq_true] at hk

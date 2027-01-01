@@ -52,7 +52,7 @@ private theorem finish (hp : Placed code k) {m : MachineData} {st : MachineState
     (hpre : DotPre m) (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hb : Body m 96 dotStack slots (out m) 24 st.data)
     (ho : WordAt st.data.dmem (fb m + 16#64) (UInt64.ofBitVec (out m)))
-    (hacc : sumRegs st.data = acc m (cnt m)) : Eventually (step1 Host.exe) (Post m) st := by
+    (hacc : sumRegs st.data = acc m (cnt m)) : Eventually (Host.step) (Post m) st := by
   have hS := hpre.1
   have hO := hpre.2.2.2.1
   have hF : 96 ≤ dotStack := by decide
@@ -93,7 +93,7 @@ private theorem step (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} {i : Nat} {st : MachineState} (hpre : DotPre m)
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (hI : Inv m i st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ Post m s ∨
+    Eventually (Host.step) (fun s ↦ Post m s ∨
       (s.pc = Host.addrOf (k + b1Offset) ∧ Inv m (i + 1) s.data)) st := by
   obtain ⟨hS, hL, hR, hO, hLA, hRA, hpos⟩ := hpre
   have hF : 96 + ewMulStack ≤ dotStack := Nat.le_refl _

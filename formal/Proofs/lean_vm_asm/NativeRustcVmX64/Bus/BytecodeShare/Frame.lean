@@ -370,7 +370,7 @@ theorem exit18 (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {d : MachineD
     (hout : OptShareAt d.dmem (oAt m0) ((res s0 m0).map (·.1)))
     (hpt : ∀ x s', res s0 m0 = some (x, s') →
       NativeRustcVm.EWsAt d.dmem (pAt m0) x.2.1.toList ∧ TStateAt d.dmem (tAt m0) a s') :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.BytecodeShare.b18Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.BytecodeShare.b18Offset)⟩ := by
   have c := ctx_of h
   have hwf := wf_envB h hf.frame.kept 0
   refine exec_then (infix_of b18_in_code (by simp [b18]) hp) exit_b18 hwf nofun
@@ -394,7 +394,7 @@ theorem exit18 (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {d : MachineD
 /-- **The tag `0`** (`NativeRustcVmX64.Vm.BytecodeShare.label_15`, `b17`): the model failed. -/
 theorem none17 (hp : Placed code k) (h : BytecodeSharePre a s0 m0) {O : BitVec 64 → Prop}
     {d : MachineData} (hf : BF m0 O 8 d) (hO : ∀ q, O q → OA m0 q) (hr : res s0 m0 = none) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.BytecodeShare.b17Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.BytecodeShare.b17Offset)⟩ := by
   have c := ctx_of h
   have ho := oOk h
   let env := frameEnv m0 d 656 [(oAt m0, 64)] (fun _ ↦ 0) 0

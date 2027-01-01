@@ -202,7 +202,7 @@ def ReplayRows [Kraken.Labels] (x : Input) (layout : MachineData) (a : ProverAsm
 /-- **The run comes to `post`, and no state before that is at an address of `exits`, at a stop entry or at an entry of a failed allocation.** -/
 def Before [Host] (exits : List Int64) (post : MachineState → Prop) (src : MachineState) : Prop :=
   Eventually (fun st next ↦ st.pc ∉ exits ∧ ¬ AtStop st ∧
-    ¬ ProverAsm.Statement.AtAllocFailure st ∧ step1 Host.exe st next) post src
+    ¬ ProverAsm.Statement.AtAllocFailure st ∧ Host.step st next) post src
 
 /-- The run `e` at `ea` and the lanes `ks` at `va`, in live blocks that are apart. -/
 def ExecutionPacket [Kraken.Labels] (rt : Runtime) (σ : RtState) (ea va : BitVec 64)

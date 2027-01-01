@@ -69,7 +69,7 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {e : Nat} {m0 : Mach
 `lo true` or `l3 true`. -/
 theorem entry_step (hp : Placed code k) (hgi : GInitCall rt Sc) (hpre : GPowPre rt S σ0 e m0)
     (hS : Sc + fsz ≤ S) :
-    Eventually (step1 Host.exe) (fun st => PnStop st ∨ (∃ g, AtG k σ0 S m0 ini (PIni rt σ0 m0 e) g st) ∨
+    Eventually (Host.step) (fun st => PnStop st ∨ (∃ g, AtG k σ0 S m0 ini (PIni rt σ0 m0 e) g st) ∨
       (∃ g, AtG k σ0 S m0 (lo true) (PLo rt σ0 m0 e true) g st) ∨
       (∃ g, AtG k σ0 S m0 (l3 true) (PL3 rt σ0 m0 e true) g st)) ⟨m0, Host.addrOf k⟩ := by
   have hrt := pre_rt hpre
@@ -221,7 +221,7 @@ theorem entry_step (hp : Placed code k) (hgi : GInitCall rt Sc) (hpre : GPowPre 
 /-- **From `ini`**: `TABLES` built by the initializer, `lo false` or `l3 false`. -/
 theorem ini_step (hp : Placed code k) (hpre : GPowPre rt S σ0 e m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtG k σ0 S m0 ini (PIni rt σ0 m0 e) g st) :
-    Eventually (step1 Host.exe) (fun st => (∃ g, AtG k σ0 S m0 (lo false) (PLo rt σ0 m0 e false) g st) ∨
+    Eventually (Host.step) (fun st => (∃ g, AtG k σ0 S m0 (lo false) (PLo rt σ0 m0 e false) g st) ∨
       (∃ g, AtG k σ0 S m0 (l3 false) (PL3 rt σ0 m0 e false) g st)) st := by
   obtain ⟨hrtin, hB, hnB, he32, h20⟩ := hA.p
   set E := ini.envAt k g st.data with hE
@@ -263,7 +263,7 @@ theorem ini_step (hp : Placed code k) (hpre : GPowPre rt S σ0 e m0) (hS : fsz �
 theorem lo_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : GPowPre rt S σ0 e m0)
     (hS : Sc + fsz ≤ S) {b : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtG k σ0 S m0 (lo b) (PLo rt σ0 m0 e b) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, AtG k σ0 S m0 cl (PCl rt σ0 m0 e) g st) st := by
+    Eventually (Host.step) (fun st => ∃ g, AtG k σ0 S m0 cl (PCl rt σ0 m0 e) g st) st := by
   have hrt := pre_rt hpre
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hS' : fsz ≤ S := by omega
@@ -401,7 +401,7 @@ theorem exit_writes {A : Cut} {Sy : SState} {a : Sym} (h : exitOk fsz A Sy a [] 
 /-- **From `cl`**: the reduction of `clmul`'s words, `g^e`'s, returned. -/
 theorem cl_step (hp : Placed code k) (hpre : GPowPre rt S σ0 e m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtG k σ0 S m0 cl (PCl rt σ0 m0 e) g st) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st => st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       GPowPost rt S σ0 e m0 st.data) st := by
   obtain ⟨hRt, he32, h25, h26⟩ := hA.p
   refine At2.walk hp hA wC ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -419,7 +419,7 @@ theorem cl_step (hp : Placed code k) (hpre : GPowPre rt S σ0 e m0) (hS : fsz �
 /-- **From `l3 b`**: the first table's word `e`, `g^e`'s, returned. -/
 theorem l3_step (hp : Placed code k) (hpre : GPowPre rt S σ0 e m0) (hS : fsz ≤ S) {b : Bool}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtG k σ0 S m0 (l3 b) (PL3 rt σ0 m0 e b) g st) :
-    Eventually (step1 Host.exe) (fun st => st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st => st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       GPowPost rt S σ0 e m0 st.data) st := by
   obtain ⟨hRt, hbm, he16, h21⟩ := hA.p
   set E := (l3 b).envAt k g st.data with hE
@@ -460,12 +460,12 @@ theorem gPow_to {k : Nat} (hp : Placed code k) (hgi : GInitCall rt Sc) (hc : Clm
   have hl : Kraken.label! gPowLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   have hlo : ∀ {b g st}, AtG k σ0 S m0 (lo b) (PLo rt σ0 m0 e b) g st →
-      Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         GPowPost rt S σ0 e m0 st.data) ∨ PnStop st) st := fun hL =>
     Eventually.bind (lo_step hp hc hpre hS hL) fun _ ⟨_, hC⟩ =>
       (cl_step hp hpre hS' hC).mono fun _ h => .inl h
   have hl3 : ∀ {b g st}, AtG k σ0 S m0 (l3 b) (PL3 rt σ0 m0 e b) g st →
-      Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         GPowPost rt S σ0 e m0 st.data) ∨ PnStop st) st := fun hL =>
     (l3_step hp hpre hS' hL).mono fun _ h => .inl h
   refine Eventually.bind (entry_step hp hgi hpre hS) fun st h => ?_

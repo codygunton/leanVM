@@ -98,7 +98,7 @@ theorem unplaced_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k
     (hpc : st.pc = Host.addrOf (k + 5750)) (hnone : fl.place = none)
     (hlt : s0.r.fp + out < maxCells)
     (hrcx : reg st.data .rcx = BitVec.ofNat 64 (s0.r.fp + out)) :
-    Eventually (step1 Host.exe) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st := by
+    Eventually (Host.step) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st := by
   set offs := keccakOffsets mo tail b8 cap out xs with hoffs
   set ys := LeanVM.Semantics.keccakF1600 lanes with hys
   set e := emitOf c.prog s0.mem s0.r (.keccak mo tail b8 cap out xs fl) with he

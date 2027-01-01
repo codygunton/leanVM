@@ -43,7 +43,7 @@ theorem cpu_prove_shared_mid_back {tr tr' : MachineState → (MachineState → P
       (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) → RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m → HeldIn (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r H → ExecutionArgs m0 m →
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m →
       (∀ u : MachineState, u.pc = retOf m → rspOf u.data = rspOf m + 8#64 → ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl ρ r H m u.data →
-        Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V C rt S Z x program ρ σ0 H0 m0 st.data) u) →
+        Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V C rt S Z x program ρ σ0 H0 m0 st.data) u) →
       Eventually tr' (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec rt Sc) (hS : Sc + 1024 ≤ S) :
     Eventually tr (fun st ↦ Stp st ∨ ∃ i ebl kbl, CpuProve.AtReturn k S m0

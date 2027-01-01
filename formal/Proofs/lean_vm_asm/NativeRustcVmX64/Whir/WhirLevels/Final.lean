@@ -21,7 +21,7 @@ theorem final_step (hp : Placed code k0)
     (c : Ctx a s0 levels ba b claim m0 rate) {k : Nat} {s : TState} {w : WhirStateW}
     {rs : Array EW} {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b8Offset))
     (hmu : MidMu a s0 levels b claim m0 rate k s w rs st.data) (hk : k + 1 = levels.length) :
-    Eventually (step1 Host.exe) (Goal a s0 levels b claim m0) st := by
+    Eventually (Host.step) (Goal a s0 levels b claim m0) st := by
   have hm := hmu.mid
   have hl := hm.loop
   have hb := c.logN_le

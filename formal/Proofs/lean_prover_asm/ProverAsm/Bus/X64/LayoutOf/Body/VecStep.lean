@@ -62,7 +62,7 @@ theorem get_setx_ne (z : RegZmms) {d r : RegMm} (h : r ≠ d) (v : BitVec 128) :
 theorem avx_step {w : AvxWidth} {op : AvxOperation w} {k : Nat}
     (hdp : [Kraken.Directive.instr (.avx .W64 w op)].IsInfixAt Host.prog k) {s s' : MachineData}
     (h : ∀ p next, op.interp p s next = next s') :
-    Eventually (step1 Host.exe) (fun st ↦ st = ⟨s', Host.addrOf (k + 1)⟩) ⟨s, Host.addrOf k⟩ := by
+    Eventually (Host.step) (fun st ↦ st = ⟨s', Host.addrOf (k + 1)⟩) ⟨s, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hdp
   show (op.interp _ s _).All _
   rw [h]
@@ -73,7 +73,7 @@ theorem vstep {op : AvxOperation .W256} {k : Nat}
     (hdp : [Kraken.Directive.instr (.avx .W64 .W256 op)].IsInfixAt Host.prog k)
     {s : MachineData} {z : RegZmms} {d : RegMm} {v : BitVec 256}
     (h : ∀ p next, op.interp p { s with zmms := z } next = next { s with zmms := z.set (w := .W256) (.ymm d) v }) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ z' : RegZmms, st = ⟨{ s with zmms := z' }, Host.addrOf (k + 1)⟩ ∧
+    Eventually (Host.step) (fun st ↦ ∃ z' : RegZmms, st = ⟨{ s with zmms := z' }, Host.addrOf (k + 1)⟩ ∧
       z'.get (w := .W256) (.ymm d) = v ∧ ∀ r, r ≠ d → z'.get (w := .W256) (.ymm r) = z.get (w := .W256) (.ymm r))
       ⟨{ s with zmms := z }, Host.addrOf k⟩ :=
   (avx_step hdp h).mono fun _ e ↦ ⟨_, e, get_set_self z d v, fun _ hr ↦ get_set_ne z hr v⟩
@@ -83,7 +83,7 @@ theorem vstepx {op : AvxOperation .W128} {k : Nat}
     (hdp : [Kraken.Directive.instr (.avx .W64 .W128 op)].IsInfixAt Host.prog k)
     {s : MachineData} {z : RegZmms} {d : RegMm} {v : BitVec 128}
     (h : ∀ p next, op.interp p { s with zmms := z } next = next { s with zmms := z.set (w := .W128) (.xmm d) v }) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ z' : RegZmms, st = ⟨{ s with zmms := z' }, Host.addrOf (k + 1)⟩ ∧
+    Eventually (Host.step) (fun st ↦ ∃ z' : RegZmms, st = ⟨{ s with zmms := z' }, Host.addrOf (k + 1)⟩ ∧
       z'.get (w := .W256) (.ymm d) = v.setWidth 256 ∧
       ∀ r, r ≠ d → z'.get (w := .W256) (.ymm r) = z.get (w := .W256) (.ymm r))
       ⟨{ s with zmms := z }, Host.addrOf k⟩ :=
@@ -103,7 +103,7 @@ theorem vstep_mem {op : AvxOperation .W256} {k : Nat}
     (hc : ∀ x : BitVec 256, VecOk env ls x → x = c) {z : RegZmms} {d : RegMm} {f : BitVec 256 → BitVec 256}
     (h : ∀ p next, op.interp p { s with zmms := z } next = src.interp { s with zmms := z } p fun b s' ↦
       next { s' with zmms := s'.zmms.set (w := .W256) (.ymm d) (f b) }) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ z' : RegZmms, st = ⟨{ s with zmms := z' }, Host.addrOf (k + 1)⟩ ∧
+    Eventually (Host.step) (fun st ↦ ∃ z' : RegZmms, st = ⟨{ s with zmms := z' }, Host.addrOf (k + 1)⟩ ∧
       z'.get (w := .W256) (.ymm d) = f c ∧ ∀ r, r ≠ d → z'.get (w := .W256) (.ymm r) = z.get (w := .W256) (.ymm r))
       ⟨{ s with zmms := z }, Host.addrOf k⟩ := by
   refine Eventually.step1 (Host.eventually_of_interpE (env := env) hdp ?_)

@@ -126,7 +126,7 @@ theorem calls_of_381 [WalkMem.SitesLaw] (hpl : Placed code k) (hS : EntrySeg c c
     (hx : PlanParts R c cp.prog.size cp.hints M (fun _ ↦ False) bl g E
       (EoDone c0 cp.prog.size cp.hints ctrl N g E) ph)
     (hP : PlanDone k c cp.prog.size cp.hints M (fun _ ↦ False) bl g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ AtCalls k c cp wit wb pr v0 v1 seg st') st := by
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ AtCalls k c cp wit wb pr v0 v1 seg st') st := by
   have hF := (hx.mem _ hP.at'.p.mem).1
   have h30 : g 30 = BitVec.ofNat 64 c.mf := hmf0 ▸ hF.g30
   have h36 : g 36 = BitVec.ofNat 64 (max c.mf 2) := hmf0 ▸ hF.g36

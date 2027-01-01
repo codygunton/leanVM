@@ -209,7 +209,7 @@ slice, or a panic's stop entry. -/
 theorem head_call (hp : Placed code k)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} {st : MachineState}
     (hl : LoopAt k S y (vals cur y) cl m t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ PiAt k m y cp t st.data.dmem st') st := by
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ PiAt k m y cp t st.data.dmem st') st := by
   obtain ⟨hn0, hn512, hnl, hc1, hcur, htk⟩ := hx.nums hl.ht.2
   have hfn := hx.fb_toNat
   have := hx.st.1; have := hx.st.2.1; have := hx.S12376
@@ -291,7 +291,7 @@ theorem head_call (hp : Placed code k)
   have hbase0 : env.regions[0]? = some (fb m, 12376) := rfl
   have leaf : ∀ {bad : SBool × Bool} (lf : Leaf), bad.1.eval env ≠ bad.2 → ACase bad lf →
       ∀ st', lf.Holds env k st' →
-        Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ PiAt k m y cp t st.data.dmem st') st' := by
+        Eventually (Host.step) (fun st' ↦ AtStop st' ∨ PiAt k m y cp t st.data.dmem st') st' := by
     intro bad lf hbad hcase st' ⟨hm', hcs, hpc'⟩
     have hk' : Kept st.data.dmem st'.data.dmem := hm'.kept_ro hwf
     rcases hcase with ⟨hs | hs, hsp⟩ | hb | ⟨hS, hs⟩

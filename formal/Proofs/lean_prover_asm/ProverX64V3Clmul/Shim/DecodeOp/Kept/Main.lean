@@ -29,7 +29,7 @@ variable [Host] {k : Nat} {m0 : MachineData}
 /-- **The dispatch** to the tag's arm. -/
 theorem disp_final (hp : Placed code k) (h : Pre k m0) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k m0 frameSize NoOut NoH disp (DispP m0) g s) (hnn : WalkKept m0 s.data) :
-    Eventually (step1 Host.exe) (Final m0) s := by
+    Eventually (Host.step) (Final m0) s := by
   obtain ⟨h20, hlt⟩ := hA.p
   refine At2.walk hp hA wDisp ⟨trivial, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hnn1 : WalkKept m0 s1.data := hnn.of_match hA.wf rfl rfl hm
@@ -53,7 +53,7 @@ theorem disp_final (hp : Placed code k) (h : Pre k m0) {g : Nat → BitVec 64} {
 /-- **`decode_op(out, rec)`**: from the entry, the return with `decodeOp` of the record's words at
 `out` (`StatusOpAt`), memory changed only there and in the frame. -/
 theorem decode_op_spec (hp : Placed code k) (h : Pre k m0) :
-    Eventually (step1 Host.exe) (Final m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (Host.step) (Final m0) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at h
   have hnn : WalkKept m0 m0 := WalkKept.refl m0
   have hc0 : ∀ {b : Bool}, (SBool.and (.not (.cmp .ult .W64 (.load 2 0 8) (.lit 5)))

@@ -393,7 +393,7 @@ theorem Pre.T_lt (h : Pre c) : c.T < 2 ^ 60 := by
 /-- **From `c106` to `c140`**, with `par_log`. The stop 1538 is refuted (`Pre.T_lt`), so no stop is on the way. -/
 theorem Pre.s106 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c106 c.P106 g st) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c140 c.P140 g' s) st := by
+    Eventually (Host.step) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c140 c.P140 g' s) st := by
   obtain ⟨_, _, -, -, -, -, -, hN63, -⟩ := hp.args
   let E := c106.envAt k g st.data
   have h21 : ((c106.envAt k g st.data).vars 21).toNat = c.a.N := hA.p.1.2.2.2.1
@@ -401,7 +401,7 @@ theorem Pre.s106 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfor
   have go : ∀ {S : SState} {s : MachineState} {v : Sym}, Match E S s.data → s.pc = Host.addrOf (k + c140.i) →
       edgeOk2 (σ140 S) c106 c140 7 S limF = true → σ140 S = [(23, v)] →
       (v.eval E).toNat = planParLog c.T c.a.N →
-      Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c140 c.P140 g' s) s := by
+      Eventually (Host.step) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c140 c.P140 g' s) s := by
     intro S s v hm hpc hok hσ hv
     have hlk : ∀ j ∈ [20, 21, 22, 29], (σ140 S).lookup j = none := by
       rw [hσ]
@@ -453,7 +453,7 @@ theorem Pre.s106 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfor
 /-- **From `c140` to `c157`**, with `2^17 / num_ntts` and `deep_start`. No stop is on the way. -/
 theorem Pre.s140 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c140 c.P140 g st) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c157 c.P157 g' s) st := by
+    Eventually (Host.step) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c157 c.P157 g' s) st := by
   obtain ⟨_, _, -, -, -, hrcx, hsN, hN63, -⟩ := hp.args
   have hn0 := hp.num_pos
   obtain ⟨f50, f51⟩ := free_140
@@ -486,7 +486,7 @@ theorem Pre.s140 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfor
   have go : ∀ {S : SState} {s : MachineState} {a : Sym}, Match E S s.data → s.pc = Host.addrOf (k + c157.i) →
       edgeOk2 (σ157 S) c140 c157 7 S limF = true → σ157 S = [(24, a), (25, g25S), (26, g26S)] →
       a.eval E = BitVec.ofNat 64 (2 ^ 17 / c.a.numNtts) →
-      Eventually (step1 Host.exe) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c157 c.P157 g' s) s := by
+      Eventually (Host.step) (fun s => ∃ g', At2 k c.m0 fsz c.Out (fun _ _ => False) c157 c.P157 g' s) s := by
     intro S s a hm hpc hok hσ hv
     have hlk : ∀ j ∈ [20, 21, 22, 23, 29], (σ157 S).lookup j = none := by
       rw [hσ]

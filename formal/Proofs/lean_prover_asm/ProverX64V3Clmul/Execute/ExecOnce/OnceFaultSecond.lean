@@ -55,9 +55,9 @@ theorem second_fault_few [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {Stp C
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
     (h' : ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 ProverAsm.Model.End.Repr.callRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl false m) :
-    Eventually (step1 Host.exe) (fun w ↦ Stp w ∨ (w.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf w.data = Host.addrOf (k + 1250) ∧
+    Eventually (Host.step) (fun w ↦ Stp w ∨ (w.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf w.data = Host.addrOf (k + 1250) ∧
       SecondCallAt (rt.withBudget Sl) S x program σ H m w ∧
-      Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+      Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         OnceFactPost ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) TopologySet (faultRun e) (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H program false m st'.data) ∨ Stp st') w))
       ⟨m, Kraken.label! executeOnceLabel⟩ := by
   have h := h'.base

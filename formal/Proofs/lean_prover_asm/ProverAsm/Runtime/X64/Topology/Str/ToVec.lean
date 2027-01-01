@@ -263,7 +263,7 @@ theorem back22 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 m0) (hS 
     (hM : Mid rt S σ0 m0 σ [(p, (reg m0 .rdx).toNat)] st.data) (hpc : st.pc = Host.addrOf (k + 22))
     (h0 : WordAt st.data.dmem (reg m0 .rdi) 8 (reg m0 .rdx).toNat)
     (h8 : WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 p.toNat) (hcp : Copied m0 p st.data) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hS' : 48 ≤ S := by omega
   have hwf := env_wf (ret := 0) he hS' hM.body.kept
   refine walk_run hp w22 hwf (fun lf hlf ↦ ?_) hpc
@@ -329,7 +329,7 @@ theorem back22 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 m0) (hS 
 theorem back14 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt S0) (he : Entry rt S σ0 m0) (hS : 48 + S0 ≤ S)
     (hn : (reg m0 .rdx).toNat ≠ 0) {st : MachineState}
     (hM : Mid rt S σ0 m0 σ (if reg st.data .rax = 0 then [] else [(reg st.data .rax, (reg m0 .rdx).toNat)]) st.data)
-    (hpc : st.pc = Host.addrOf (k + 14)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 14)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hS' : 48 ≤ S := by omega
   have hr0 := he.pre.1.1
   have hf := fr_toNat he hS'
@@ -468,7 +468,7 @@ theorem back14 (hp : NativeRustcX64.Placed code k) (hcpy : MemcpySpec rt S0) (he
 
 /-- **The entry**: an empty slice at once, or the call of `malloc`. -/
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hcpy : MemcpySpec rt S0) (he : Entry rt S σ0 m0)
-    (hS : 48 + S0 ≤ S) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    (hS : 48 + S0 ≤ S) : Eventually (Host.step) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 48 ≤ S := by omega
   have hr0 := he.pre.1.1
   have hf := fr_toNat he hS'

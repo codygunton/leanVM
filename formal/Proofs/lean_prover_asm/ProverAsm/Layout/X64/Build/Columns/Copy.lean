@@ -334,7 +334,7 @@ theorem base_word {c : Cut2} (hr : c.rs = [(18, 2888), (19, 24 * n), (20, 3360)]
 
 /-- **The output words' copy.** -/
 theorem copyO_run (hp : Placed code k) {V2 : BitVec 64} (h : CopyMem V B 36 d) (hw : CopyWords V V2 B x d) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 4748) ∧ Copied V B 1856 36 x d st.data)
+    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 4748) ∧ Copied V B 1856 36 x d st.data)
       ⟨d, Host.addrOf (k + 4661)⟩ := by
   have hr : cO.rs = [(18, 2888), (19, 24 * 36), (20, 3360)] := rfl
   have hr2 : cO2.rs = [(18, 2888), (19, 24 * 36), (20, 3360)] := rfl
@@ -372,7 +372,7 @@ theorem copyI_run (hp : Placed code k) (h : CopyMem V B 27 d) (h12 : reg d .r12 
     (h15 : reg d .r15 = frameAt d 1264) (hbx : reg d .rbx = BitVec.ofNat 64 2305843009213693951)
     (h210 : WordAt d.dmem (frameAt d 144) 8 210) (hvp : WordAt d.dmem (frameAt d 1880) 8 V.toNat)
     (hvl : WordAt d.dmem (frameAt d 1888) 8 27) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 4831) ∧ Copied V B 2432 27 x d st.data)
+    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 4831) ∧ Copied V B 2432 27 x d st.data)
       ⟨d, Host.addrOf (k + 4748)⟩ := by
   have hr : cI.rs = [(18, 2888), (19, 24 * 27), (20, 3360)] := rfl
   have hr2 : cI2.rs = [(18, 2888), (19, 24 * 27), (20, 3360)] := rfl

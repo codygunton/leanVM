@@ -29,7 +29,7 @@ theorem psi_run (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w : Nat} :
     ∀ n j, j + n = 8 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hG (PG rt σ0 sc m0 sHat point sponge w j) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF
+      Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF
         (PF rt σ0 sc m0 sHat point sponge w 0) g' st' (rtRel σ0.own)) st
   | 0, j, hn, _, _, hA => absurd hA.p.2.1 (by omega)
   | n + 1, j, hn, _, _, hA =>
@@ -44,7 +44,7 @@ theorem sq_run (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w p : Nat} :
     ∀ n i, i + n = 8 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hS (PQ rt σ0 sc m0 sHat point sponge w p i) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) eF
+      Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) eF
         (PE rt σ0 sc m0 sHat point sponge w p) g' st' (rtRel σ0.own)) st
   | 0, i, hn, _, _, hA => absurd hA.p.2.2.2.1 (by omega)
   | n + 1, i, hn, _, _, hA =>
@@ -57,7 +57,7 @@ theorem phi_run (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w : Nat} :
     ∀ n p, p + n = 8 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF (PF rt σ0 sc m0 sHat point sponge w p) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cW
+      Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cW
         (PW rt σ0 sc m0 sHat point sponge w) g' st' (rtRel σ0.own)) st
   | 0, p, hn, _, _, hA => absurd hA.p.2.1 (by omega)
   | n + 1, p, hn, _, _, hA =>
@@ -73,7 +73,7 @@ theorem weights_run (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) :
     ∀ n w, w + n = 192 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hO (WB rt σ0 sc m0 sHat point sponge w) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cZ
+      Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cZ
         (PZ rt σ0 sc m0 sHat point sponge) g' st' (rtRel σ0.own)) st
   | 0, w, hn, _, _, hA => absurd hA.p.2.2.2.2.2.2.2.2.1 (by omega)
   | n + 1, w, hn, _, _, hA =>

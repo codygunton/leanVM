@@ -144,7 +144,7 @@ theorem slot_word (hpre : Pre rt S P c σ0 m0) {cu : Cut2} {g : Nat → BitVec 6
 theorem post_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH post (PC rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (Host.step) (fun st' => AtStop st' ∨
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩ := hA.p
   have hc : Std0 post = true := by decide +kernel

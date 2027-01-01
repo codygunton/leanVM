@@ -92,7 +92,7 @@ theorem done_of {k : Nat} {m0 : MachineData} {g : Nat → BitVec 64} {st st' : M
 measure. -/
 theorem head_step {k : Nat} {m0 : MachineData} (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At k m0 0 head X Ph g st) :
-    Eventually (step1 Host.exe) (fun st' => Done m0 st' ∨ ∃ g', At k m0 0 head X Ph g' st' ∧
+    Eventually (Host.step) (fun st' => Done m0 st' ∨ ∃ g', At k m0 0 head X Ph g' st' ∧
       4 - (g' 18).toNat < 4 - (g 18).toNat) st := by
   refine At.walk hp hA (cuts := [5]) (jt := jumpTable code) wHead (by simp [AllOf, Stop.RetOk]) ?_
   refine ⟨?_, ?_, ?_, trivial⟩
@@ -128,7 +128,7 @@ theorem head_step {k : Nat} {m0 : MachineData} (hp : Placed code k) {g : Nat →
 /-- **`bcmp` at `n = 4`**: from the entry, with RDX 4, the machine reaches the exit. -/
 theorem bcmp_spec {k : Nat} {m0 : MachineData} (hp : Placed code k)
     (hwf : (entry.envAt k (fixedG m0 0) m0).WFRo) (hn : m0.regs.get64 .rdx = 4) :
-    Eventually (step1 Host.exe) (Done m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (Host.step) (Done m0) ⟨m0, Host.addrOf k⟩ := by
   have hA : At k m0 0 entry X Pe (fixedG m0 0) ⟨m0, Host.addrOf k⟩ :=
     At.entry hwf ((fixedG_reg m0 0 .rdx).trans hn)
   have hv3 : (entry.envAt k (fixedG m0 0) m0).vars 3 = 4 := hA.p

@@ -52,7 +52,7 @@ theorem hintOk_windowsExp {K : MemWalkKit} {rt : Runtime} {S : Nat}
     rcases h1 with hstop | hG1
     · exact .done _ (.inr hstop)
     refine (word_step hpl hE hbaby H hG1).bind fun st2 h2 ↦ ?_
-    have hbits : Eventually (step1 Host.exe) (BitsOut c k s L m dest
+    have hbits : Eventually (Host.step) (BitsOut c k s L m dest
         (min (pos + count) (2 ^ 32 - 1)) (s.mem.word (s.r.fp + value)) (hintAt hp i) count) st2 := by
       rcases h2 with h2 | ⟨ptr, rfl, hH2⟩
       · exact .done _ h2

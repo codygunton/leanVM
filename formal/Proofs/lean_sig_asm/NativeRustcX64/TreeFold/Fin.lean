@@ -36,7 +36,7 @@ theorem b5_spec (hp : Placed code k)
     (hfinal : Spec (Kraken.Labels.label! NativeRustcX64.Common.Finalize.entryLabel) FinalizePre FinalizePost)
     {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat} {cur a : List UInt8}
     (hmid : Mid m0 z cur a m) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => st.pc = Host.addrOf (k + b6Offset) ∧ Inv m0 z (z + 1) cur st.data ∧
         BytesAt st.data.dmem (fr m0 + 128#64) (Keccak.hashBytes a))
       ⟨m, Host.addrOf (k + b5Offset)⟩ := by
@@ -111,7 +111,7 @@ counter is tested. -/
 theorem b6_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0) {z : Nat}
     {cur D : List UInt8} (hz : z < nOf m0) (hinv : Inv m0 z (z + 1) cur m) (hD : D.length = 32)
     (hfin : BytesAt m.dmem (fr m0 + 128#64) D) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => ((z + 1 < nOf m0 ∧ st.pc = Host.addrOf (k + label_1Offset)) ∨
         (z + 1 = nOf m0 ∧ st.pc = Host.addrOf (k + b7Offset))) ∧
         Inv m0 (z + 1) (z + 1) (D.take 20) st.data)

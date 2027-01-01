@@ -48,7 +48,7 @@ theorem ll_call (hp : Placed code k) {Sl : Nat} (hll : LayoutLimbTo Stp rt Sl) (
       (coveredP [] (exOf [] []) (cT t) (cL t) 21) = true)
     {fs : List (Nat × FormRs)} (hfs : ∀ q ∈ fs, q.1 = 64) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 (cT t) (HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL fs) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 (cL t) (fun g d =>
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 (cL t) (fun g d =>
       HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL (fs ++ [(128, limbRs e o inOdd fill)]) [128]) [] g d ∧ True)
         g' st') st := by
   have hC := ctx h hS
@@ -132,7 +132,7 @@ theorem ll_step (hp : Placed code k) {Sl : Nat} (hll : LayoutLimbTo Stp rt Sl) (
     (hS : 640 ≤ S) (t : Bool) {fs : List (Nat × FormRs)} (hfs : ∀ q ∈ fs, q.1 = 64) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtL k S σ0 m0 (cT t) (HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL fs) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 (cL t) (fun g d =>
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 (cL t) (fun g d =>
       HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL (fs ++ [(128, limbRs e o inOdd fill)]) [128]) [] g d ∧ True)
         g' st') st := by
   cases t
@@ -153,7 +153,7 @@ theorem lt_step (hp : Placed code k) {Sa : Nat} (hadd : FormAddTo Stp rt Sa) (hS
     (hS : 640 ≤ S) {F L : FormRs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 (cL true) (fun g d =>
       HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL [(64, F), (128, L)] [128]) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 cA (fun g d =>
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 cA (fun g d =>
       HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL [(128, L), (152, ({} : FormRs).add F)] [128]) [] g d ∧ True)
         g' st') st := by
   have hC := ctx h hS

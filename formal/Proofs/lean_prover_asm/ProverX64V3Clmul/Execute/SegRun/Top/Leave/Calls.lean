@@ -161,8 +161,8 @@ theorem t_free (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hso : Sofar c 
     (cont : ∀ st2 σ2, st2.pc = retOf st1.data → TRun c σ X me (ds ++ [b]) σ2 st2.data →
       (∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r) →
       (∀ p, Safe c σ' st1.data.dmem p → ¬ InRange b.1 b.2 p →
-        st2.data.dmem.get? p = st1.data.dmem.get? p) → Eventually (step1 Host.exe) Q st2) :
-    Eventually (step1 Host.exe) Q st1 := by
+        st2.data.dmem.get? p = st1.data.dmem.get? p) → Eventually (Host.step) Q st2) :
+    Eventually (Host.step) Q st1 := by
   have hl : b ∈ σ'.live := (D.mem_live b).mpr ⟨hso.live_of_lv hb, hn⟩
   refine free_call_off (n := b.2) hfree hpc (A.sofar.rtPre_callee A.rsp) A.df (by rw [hrdi]; exact hl)
     (fun i hi h ↦ (A.sofar.live_safe hl (inRange_off0 hi)).2 (by
@@ -193,8 +193,8 @@ theorem t_copy {rt : Runtime} (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame)) (
     (hgl : ∀ b ∈ hg.blocks t, b ∈ σ'.live) {Q : MachineState → Prop}
     (cont : ∀ st2, st2.pc = retOf st1.data → TRun c σ X me ds σ' st2.data →
       (∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r) →
-      GPowAt st2.data.dmem dst hg t → Eventually (step1 Host.exe) Q st2) :
-    Eventually (step1 Host.exe) Q st1 := by
+      GPowAt st2.data.dmem dst hg t → Eventually (Host.step) Q st2) :
+    Eventually (Host.step) Q st1 := by
   have hrdx' : (reg st1.data .rdx).toNat = 648 := by rw [hrdx]; rfl
   have hrt := A.sofar.rtPre_callee A.rsp
   have hw : ∀ p, InRange dst 648 p → ¬ σ'.own p ∧ OffGot p ∧ (st1.data.dmem.get? p).isSome :=
@@ -274,8 +274,8 @@ theorem t_drop (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFram
     (cont : ∀ st2 σ2, st2.pc = retOf st1.data → TRun c σ X me (ds ++ hg.blocks t) σ2 st2.data →
       (∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r) →
       RtPostRel c.rt (c.S + WalkMem.walkFrame) σ' σ2 (InRegions (hg.blocks t)) (InRegions (hg.blocks t))
-        st1.data st2.data → Eventually (step1 Host.exe) Q st2) :
-    Eventually (step1 Host.exe) Q st1 := by
+        st1.data st2.data → Eventually (Host.step) Q st2) :
+    Eventually (Host.step) Q st1 := by
   have hlv : ∀ x ∈ hg.blocks t, x ∈ σ'.live := fun x hx ↦
     (D.mem_live x).mpr ⟨hso.live_of_lv (hbl x hx).1, (hbl x hx).2⟩
   have hla := A.sofar.apart

@@ -131,7 +131,7 @@ theorem word_lt {d : DataMem} {a : BitVec 64} {v : Nat} (h : WordAt d a 8 v) : v
 
 /-- A call of a function that may stop. -/
 theorem stop_apply [Host] {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
-    (h : TopoOrStop e P Q) {s : MachineState} (hpc : s.pc = e) (hP : P s.data) : Eventually (step1 Host.exe)
+    (h : TopoOrStop e P Q) {s : MachineState} (hpc : s.pc = e) (hP : P s.data) : Eventually (Host.step)
       (fun st ↦ (st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ TopoStop st) s := by
   obtain ⟨m, pc⟩ := s
   subst hpc
@@ -161,7 +161,7 @@ theorem walk (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 cap p R m0
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st' : MachineState, lf.Holds (envR k j m0 st.data) k st' →
       Kept st.data.dmem st'.data.dmem → SameOutside st.data.dmem st'.data.dmem (InLim (envR k j m0 st.data) lim) →
-      Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
+      Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st :=
   wstep hp hw (wenv_wf he.pre.1 hS (stack_kept hk0 he.pre he.ok.2.2) (fun r hr ↦ hdr_win he hk0 r (by rwa [List.append_nil] at hr))
     (List.pairwise_singleton _ _) fun _ _ _ h ↦ absurd h List.not_mem_nil) hpc hj rfl ⟨rfl, rfl, trivial⟩ hr trivial
     (fun _ h ↦ nomatch h) trivial trivial lim hlim fun lf hlf ↦ mem_of_allOf cont hlf
@@ -227,7 +227,7 @@ theorem big_of (he : Entry rt S σ0 cap p R m0) (h : 2 ^ 63 ≤ (reg m0 .rsi).to
 /-- **From `36`**: the sum overflowed. -/
 theorem from36 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 cap p R m0) (hS : 64 ≤ S) {st : MachineState}
     (hM : Mid rt S σ0 cap p R m0 σ L st.data) (hb : BigRange st.data.dmem) (hpc : st.pc = Host.addrOf (k + 36)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 cap p m0) st :=
+    Eventually (Host.step) (Goal rt S σ0 cap p m0) st :=
   walk hp he hS hM.body.kept 39 w36 hpc rfl ⟨hM.frame.rsp, trivial⟩ [(0, 0, 8)] (by decide +kernel)
     ⟨fun _ h hk _ ↦ .done _ (.inr (.of_call .reserveSum hp h.2.2 (hb.kept hk))), trivial⟩
 
@@ -241,7 +241,7 @@ theorem from26 (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 cap p R 
       (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ n.toNat ∧ cap ≤ n.toNat ∧ 0 < n.toNat ∧
       BytesAt st.data.dmem q (NativeRustcX64.bytesOf m0.dmem p cap) ∧ WordAt st.data.dmem (res m0) 8 0)
     (hpc : st.pc = Host.addrOf (k + 26)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 cap p m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 cap p m0) st := by
   refine walk hp he hS hM.body.kept 43 w26 hpc rfl
     ⟨hM.frame.rsp, hM.rbp, hbx.trans (BitVec.add_zero _).symm, trivial⟩ [(0, 0, 8), (1, 0, 16)] (by decide +kernel)
     ⟨fun st1 h hk hs ↦ ?_, fun st1 h hk hs ↦ ?_, trivial⟩
@@ -305,7 +305,7 @@ theorem from8 (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowStdSpec rt S0
     (hsi : (reg st.data .rsi).toNat = (reg m0 .rsi).toNat + (reg m0 .rdx).toNat)
     (hcap : WordAt st.data.dmem (reg m0 .rdi) 8 cap) (hptr : WordAt st.data.dmem (reg m0 .rdi + 8#64) 8 p.toNat)
     (hold : ∀ q, InBlks (bufBlk p cap) q → st.data.dmem.get? q = m0.dmem.get? q)
-    (hpc : st.pc = Host.addrOf (k + 8)) : Eventually (step1 Host.exe) (Goal rt S σ0 cap p m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 8)) : Eventually (Host.step) (Goal rt S σ0 cap p m0) st := by
   have hS' : 64 ≤ S := by omega
   have hr0 := he.pre.1.1
   have hr1 := he.pre.1.2.1
@@ -433,7 +433,7 @@ theorem sum_big {x y : BitVec 64} (h : CmpOp.apply .addC .W64 x y = true) : 2 ^ 
 
 /-- **The entry.** -/
 theorem from0 (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowStdSpec rt S0) (he : Entry rt S σ0 cap p R m0) (hS : 64 + S0 ≤ S) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 cap p m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (Host.step) (Goal rt S σ0 cap p m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 64 ≤ S := by omega
   have hB0 : Body rt σ0 (bufBlk p cap) (Wr S m0) R m0 σ0 (bufBlk p cap) m0 := Body.start he.pre he.live
   have mid : ∀ (S1 : SState) (st : MachineState), Match (envR k 0 m0 m0) S1 st.data → Kept m0.dmem st.data.dmem →

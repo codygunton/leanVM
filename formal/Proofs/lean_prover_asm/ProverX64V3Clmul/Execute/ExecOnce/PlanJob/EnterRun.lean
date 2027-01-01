@@ -122,7 +122,7 @@ theorem enter_topo_cold {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St : Nat} (hdk : ProverAsm.Runtime.Topo.TopologyInitDfIn ProverAsm.Runtime.AtStop rt St tb)
     (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (ht : TopoCold st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ PoolUninit d1.dmem ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ PoolUninit d1.dmem ∧
       (AtInlU eoK k (eoCtx rt c (eoX tb off T)) eoRs d1 st' ∨
         AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 ((hs.length + 1023) / 1024) d1 st')) st := by
   have hS : 8 ≤ c.S := by omega
@@ -208,7 +208,7 @@ theorem enter_topo {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb) (hp
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St : Nat} (hdk : ProverAsm.Runtime.Topo.TopologyInitDfIn ProverAsm.Runtime.AtStop rt St tb)
     (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (ht : TopoCold st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
       (AtInlU eoK k (eoCtx rt c (eoX tb off T)) eoRs d1 st' ∨
         AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 ((hs.length + 1023) / 1024) d1 st')) st :=
   (enter_topo_cold hset hp he he2 hvn hdk hSt htopo hA h ht).mono fun _ h ↦ h.imp_right fun ⟨r1, H1, d1, T, h1, _, h2⟩ ↦ ⟨r1, H1, d1, T, h1, h2⟩
@@ -216,7 +216,7 @@ theorem enter_topo {Stp : MachineState → Prop} (hset : TopoEnds Stp rt tb) (hp
 /-- **`TOPOLOGY` detected**: the head's walk writes only the frame and `IN_TASK`. -/
 theorem enter_det (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hS : 8 ≤ c.S) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) {T : Nat} (ht : TopologyAt T st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtInlU eoK k (eoCtx rt c (eoX tb off T)) eoRs st.data st' ∨
+    Eventually (Host.step) (fun st' ↦ AtInlU eoK k (eoCtx rt c (eoX tb off T)) eoRs st.data st' ∨
         AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 ((hs.length + 1023) / 1024) st.data st') st := by
   obtain ⟨M, t, hv, -⟩ := vocab_iff.1 h.sh
   obtain ⟨h1, h2, h3, h4, h5, h6, -, h8⟩ := eo_headRegs (rt := rt) (X := eoX tb off T) he2 rfl hA rfl rfl fun _ _ ↦ rfl
@@ -258,7 +258,7 @@ theorem enter_pool_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop} (hs
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {Sp : Nat} (hdk : ProverX64V3Clmul.DispKit.PoolInitEnds rt Sp tb off) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S)
     (hpool : PoolInitSpec rt Sp tb off) {d : MachineData} (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H d.dmem) {T n : Nat} (hlt : T < 2 ^ 64)
     (ht : TopologyAt T d.dmem) (hP : AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 n d st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧ (PoolOf W d.dmem → PoolOf W d1.dmem) ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧ (PoolOf W d.dmem → PoolOf W d1.dmem) ∧
       ∃ p wp sc M t, AtLock k c tb cell off σs ms n T r1 H1 d1 p wp sc M t st') st := by
   have hS : 8 ≤ c.S := by omega
   obtain ⟨M, t, hv, hm⟩ := vocab_iff.1 h.sh
@@ -408,7 +408,7 @@ theorem enter_pool {Stp : MachineState → Prop} (hset : PoolEnds Stp rt tb off)
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {Sp : Nat} (hdk : ProverX64V3Clmul.DispKit.PoolInitEnds rt Sp tb off) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S)
     (hpool : PoolInitSpec rt Sp tb off) {d : MachineData} (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H d.dmem) {T n : Nat} (hlt : T < 2 ^ 64)
     (ht : TopologyAt T d.dmem) (hP : AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 n d st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧
       ∃ p wp sc M t, AtLock k c tb cell off σs ms n T r1 H1 d1 p wp sc M t st') st :=
   (enter_pool_of (W := fun _ ↦ True) ⟨fun hS hs hc ↦ (hset.run hS hs hc).of_true⟩ hp he hvn hdk hSp hpool h hlt ht hP).mono fun _ h ↦ h.imp_right fun ⟨r1, H1, d1, h1, _, h2⟩ ↦ ⟨r1, H1, d1, h1, h2⟩
 
@@ -417,14 +417,14 @@ theorem plan_enter_from_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St Sp : Nat} (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off)
     (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ (PoolOf W st.data.dmem → PoolOf W d1.dmem) ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ (PoolOf W st.data.dmem → PoolOf W d1.dmem) ∧
       ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
         ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st := by
   have hS : 8 ≤ c.S := by omega
   have next : ∀ {r1 : RtState} {H1 : BitVec 64 → Prop} {d1 : MachineData} {T : Nat} {s1 : MachineState},
       Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T → (PoolOf W st.data.dmem → PoolOf W d1.dmem) → (AtInlU eoK k (eoCtx rt c (eoX tb off T)) eoRs d1 s1 ∨
         AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 ((hs.length + 1023) / 1024) d1 s1) →
-      Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ (PoolOf W st.data.dmem → PoolOf W d1.dmem) ∧
+      Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ (PoolOf W st.data.dmem → PoolOf W d1.dmem) ∧
         ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
           ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) s1 := by
     intro r1 H1 d1 T s1 E go hx
@@ -445,7 +445,7 @@ theorem plan_enter_from {Stp : MachineState → Prop} (hsT : TopoCold st.data.dm
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St Sp : Nat} (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off)
     (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
       ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
         ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st :=
   (plan_enter_from_of (W := fun _ ↦ True) hsT ⟨fun hS hs hc ↦ (hsP.run hS hs hc).of_true⟩ hp he he2 hvn hdk hSt hSp htopo hpool hA h).mono fun _ h ↦ h.imp_right fun ⟨r1, H1, d1, T, h1, _, h2⟩ ↦ ⟨r1, H1, d1, T, h1, h2⟩
@@ -455,7 +455,7 @@ theorem plan_enter {Stp : MachineState → Prop} (hset : SetupStops Stp rt tb of
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St Sp : Nat} (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off)
     (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb) (hpool : PoolInitSpec rt Sp tb off)
     (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
       ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
         ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st :=
   plan_enter_from (fun _ ↦ hset.topoEnds) hset.poolEnds hp he he2 hvn hdk hSt hSp htopo hpool hA h

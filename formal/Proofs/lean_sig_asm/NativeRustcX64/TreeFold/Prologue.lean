@@ -70,7 +70,7 @@ theorem hb0 (hp : Placed code k) : b0.IsInfixAt Host.prog (k + b0Offset) :=
 
 /-- **The prologue** reaches the loop head with `Inv m0 0 (leafOf m0)`. -/
 theorem prologue_spec (hp : Placed code k) {m0 : MachineData} (hpre : TreeFoldPre m0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => st.pc = Host.addrOf (k + b1Offset) ∧ Inv m0 0 0 (leafOf m0) st.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have g := geo_of hpre

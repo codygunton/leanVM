@@ -48,7 +48,7 @@ theorem hit_step (hP : c.Pre) (hp : Placed code k) {s : St} {th : VecHdr} {todo 
     (H : Popped c s th todo p st.data) (hf : s.hm.t.find p = some I)
     (hr8 : reg st.data .r8 = BitVec.ofNat 64 I)
     (hr9 : reg st.data .r9 = s.hm.ctrl - BitVec.ofNat 64 (32 * I)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ ElemAt c k (s.x.setLinks p []) todo (s.x.links p) st' ∨ AllocAbort st') st := by
   obtain ⟨hI, hfull⟩ := H.hit hf
   have hm0 : s.hm.t.mask ≠ 0 := H.inv.mask_ne_of_full hI hfull

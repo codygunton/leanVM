@@ -294,7 +294,7 @@ theorem d3_warm (hp : Placed code k) (hpR : Placed ProverX64V3Clmul.KeccakGkr.Ru
     (H : HeadEnd k (rspOf m0) (tb + addrOf inTaskDtpoffLabel) perf eff s.data d) (hpc : e.pc = Host.addrOf (k + 1895))
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) :
-    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨ ∃ s1,
+    Eventually (Host.step) (fun st ↦ FailStop st ∨ ∃ s1,
         JoinedAt none rt S σ1 T pool wp cell sc a k tb m1 g s1 st) e := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨x, hx⟩ := exists_back (rspOf m0) (tb + addrOf inTaskDtpoffLabel) s.data.dmem e.data.dmem
@@ -323,7 +323,7 @@ theorem warm_2009 {Stp : MachineState → Prop} [StopOk Stp a] {Sr S1 : Nat} (hp
     (hd1 : DrainSpecMachine rt S1 cell sc.off) (hb1 : rt.budget + 48 ≤ S1) (hS1 : S1 + drainFrame + 8 ≤ S)
     (hd : DrainSpecMachine rt Sd cell sc.off) (hbud : rt.budget ≤ S2) (hS2 : S2 + 2728 ≤ Sd) (hSd : Sd + 768 ≤ S)
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0)) :
-    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ g s, JoinedAt none rt S σ1 T pool wp cell sc a k tb m1 g s st)
+    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ g s, JoinedAt none rt S σ1 T pool wp cell sc a k tb m1 g s st)
         e := by
   refine Eventually.bind (D2.d2_warm hp hpT N hT hA h0 hpc hd1 hb1 hS1) fun s1 ⟨_, h1⟩ ↦ ?_
   refine Eventually.bind (s3_run (Stp := Stp) hp N.pre hSr hbl h1) fun s2 h2 ↦ ?_

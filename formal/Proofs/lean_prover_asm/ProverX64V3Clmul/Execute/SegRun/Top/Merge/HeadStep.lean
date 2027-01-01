@@ -179,12 +179,12 @@ theorem head_step (hp : Placed code c.k) (hL : Layout c) {it : BitVec 64} {g : N
       P1 (gOf [(50, .load 14 0 8)] (cHead.envAt c.k g st.data)) st'.data)
     (k1 : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps P1
       (gOf [(50, .load 14 0 8)] (cHead.envAt c.k g st.data)) st' c.rel →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (k2 : ∀ st1 : MachineState, 0 < nn → Match (cHead.envAt c.k g st.data) wHead.S2 st1.data →
       SameOutside st.data.dmem st1.data.dmem (InLim (cHead.envAt c.k g st.data) limH) →
       Stop.Ok (cHead.envAt c.k g st.data) c.k st1 (.call rustAllocLabel 2259) →
-      Eventually (step1 Host.exe) R st1) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st1) :
+    Eventually (Host.step) R st := by
   set E := cHead.envAt c.k g st.data
   have hb0 : E.base 0 = c.R - 8#64 := (sc_at hA rfl).2
   have l248 : E.load 0 248 8 = BitVec.ofNat 64 j := frame_load hb0 h240

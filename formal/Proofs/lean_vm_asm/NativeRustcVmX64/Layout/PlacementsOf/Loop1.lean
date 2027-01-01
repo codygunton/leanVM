@@ -116,7 +116,7 @@ variable [Host] {k : Nat} {m0 : MachineData}
 /-- **The entry**: the prologue, `block_cols` and `block_sizes` zeroed, the loop's head. -/
 theorem entry (hp : Placed code k) (hms : Spec (Kraken.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hF : Facts m0) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧ I1 m0 0 0 s.data)
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b5Offset) ∧ I1 m0 0 0 s.data)
       ⟨m0, Kraken.Labels.label! NativeRustcVmX64.Vm.PlacementsOf.entryLabel⟩ := by
   rw [show Kraken.Labels.label! NativeRustcVmX64.Vm.PlacementsOf.entryLabel = Host.addrOf (k + NativeRustcVmX64.Vm.PlacementsOf.b0Offset) from hp.label NativeRustcVmX64.Vm.PlacementsOf.entry_at]
   have hslot := hF.got.1 "memset" (by simp)

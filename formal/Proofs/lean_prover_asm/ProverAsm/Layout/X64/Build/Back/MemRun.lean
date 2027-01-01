@@ -315,7 +315,7 @@ theorem cell_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
     (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (hsm : a.mem.len < 1024)
     (H : Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba i st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Cell4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba i
+    Eventually (Host.step) (fun st' ↦ Cell4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba i
         st') st := by
   obtain ⟨g, hA, G, h64, h65, hi⟩ := H
   obtain ⟨g1, hA1, f1, f2⟩ := sets (A := c2348) (I := I4 rt S σ0 T pool wp cell sc a tb m0 g0 dS wins b l σ ba i)
@@ -437,7 +437,7 @@ theorem cell_write (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Cell4 rt S σ0 T pool wp cell sc a cd tb
     m0
     g0 dS wins b l σ ba i st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Wrote4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
+    Eventually (Host.step) (fun st' ↦ Wrote4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
         i st') st := by
   obtain ⟨g, hA, G, h64, h65, hi, h66, h67, h72⟩ := H
   refine AtT.walk hp hA m4_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
@@ -546,7 +546,7 @@ theorem cell_next (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Wrote4 rt S σ0 T pool wp cell sc a cd tb
     m0
     g0 dS wins b l σ ba i st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba (i + 1) st' ∨
+    Eventually (Host.step) (fun st' ↦ Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba (i + 1) st' ∨
       End4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st') st := by
   obtain ⟨g, hA, G, h64, h65, hi⟩ := H
   obtain ⟨h24, hlt⟩ := len_ghost h (hA.p.base C)
@@ -595,7 +595,7 @@ theorem cells_run (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
     ∀ (k i : Nat) {st : MachineState},
       a.mem.len ≤ i + k →
       Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba i st →
-      Eventually (step1 Host.exe) (fun st' ↦ End4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
+      Eventually (Host.step) (fun st' ↦ End4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
           st') st := by
   intro k
   induction k with

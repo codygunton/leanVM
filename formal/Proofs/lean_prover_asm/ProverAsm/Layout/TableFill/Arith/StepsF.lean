@@ -28,7 +28,7 @@ omit [Host] he hS hp in
 theorem offsOkF : OffsOk (O false) c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl⟩
 
 /-- **The prologue**: from the entry to the head, memory since the entry `MemAt`. -/
-theorem toHeadF (hrd : Off c (reg c.m0 .rdi)) : Eventually (step1 Host.exe) (fun st => ∃ g,
+theorem toHeadF (hrd : Off c (reg c.m0 .rdi)) : Eventually (Host.step) (fun st => ∃ g,
     At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False) (head false)
     (fun _ d => MemAt c d) g st) ⟨c.m0, Host.addrOf k⟩ := by
   have hO := offsOkF hk
@@ -41,7 +41,7 @@ theorem toHeadF (hrd : Off c (reg c.m0 .rdi)) : Eventually (step1 Host.exe) (fun
 /-- **From the head to the windows' checks' end**. -/
 theorem toJF {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False) (head false) P g st) (hmem : MemAt c st.data) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False)
         (cJ false)
       (fun g d => WinsP (W false).G c 15 none g ∧ MemAt c d ∧ Deref.GX c g) g' st') st := by
   have hn : (W false).n = c.n := (n_eq hk).symm
@@ -59,7 +59,7 @@ theorem toTF {Sr : Nat} (hSr : Sr + (O false).fsz ≤ c.S) (hmc : MemcpySpec c.r
     (hplt : PltJmp "__tls_get_addr") {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False) (cJ false)
       (fun g d => WinsP (W false).G c 15 none g ∧ MemAt c d ∧ Deref.GX c g) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k c.m0 (O false).fsz (Out (O false) c) (fun _ _ => False)
         (cT false)
       (Deref.TP c Sr) g' st' (rtRel c.σ.own)) st := by
   have hO := offsOkF hk

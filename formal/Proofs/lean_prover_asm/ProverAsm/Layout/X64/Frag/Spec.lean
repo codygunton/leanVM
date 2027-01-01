@@ -32,7 +32,7 @@ theorem layoutOfFrag_leg [Host] {k : Nat} (hp : Placed code k) {tc tr : MachineS
       Eventually tc (fun st => (st.pc = retOf m' ∧ rspOf st.data = rspOf m' + 8#64 ∧
         LayoutOfPost rt Sl σ (proveLayoutOfLoc.progLen m).log2 (proveLayoutOfLoc.memLen m).log2
           (proveLayoutOfLoc.rows m) m' st.data) ∨ Stp st) ⟨m', Kraken.label! layoutOfLabel⟩)
-    (hstop : ¬ PowLens m → ∀ st, Eventually (step1 Host.exe) AtStop st → Eventually tr Stp st) :
+    (hstop : ¬ PowLens m → ∀ st, Eventually (Host.step) AtStop st → Eventually tr Stp st) :
     Eventually tr (fun st =>
       (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragOk rt S σ proveLayoutOfLoc m st.data) ∨
       (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt S σ proveLayoutOfLoc m st.data) ∨ Stp st)
@@ -50,11 +50,11 @@ theorem layoutOfFrag_in [Host] {k : Nat} (hp : Placed code k) {Stp : MachineStat
     (hSl : Sl + 8 ≤ S) {σ : RtState} {m : MachineData} (h : LayoutOfFragPre rt S σ proveLayoutOfLoc m)
     (hlo : ∀ m', LayoutOfPre rt Sl σ (proveLayoutOfLoc.progLen m).log2 (proveLayoutOfLoc.memLen m).log2
         (proveLayoutOfLoc.rows m) m' ∧ LayoutCalled k m m' →
-      Eventually (step1 Host.exe) (fun st => (st.pc = retOf m' ∧ rspOf st.data = rspOf m' + 8#64 ∧
+      Eventually (Host.step) (fun st => (st.pc = retOf m' ∧ rspOf st.data = rspOf m' + 8#64 ∧
         LayoutOfPost rt Sl σ (proveLayoutOfLoc.progLen m).log2 (proveLayoutOfLoc.memLen m).log2
           (proveLayoutOfLoc.rows m) m' st.data) ∨ Stp st) ⟨m', Kraken.label! layoutOfLabel⟩)
     (hstop : ¬ PowLens m → ∀ st, AtStop st → Stp st) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragOk rt S σ proveLayoutOfLoc m st.data) ∨
       (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt S σ proveLayoutOfLoc m st.data) ∨ Stp st)
       ⟨m, Host.addrOf (k + 69)⟩ :=

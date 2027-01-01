@@ -17,7 +17,7 @@ private theorem atQuery (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     {st : MachineState} {j r i : Nat} {s : TState} {qs : List UInt64}
     (hh : Inner m a j r s qs i st.data) (hlt : i < nOf m r) (htot : qs.length + r = count m)
     (hpc : st.pc = Kraken.Labels.label! label_7) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b10Offset) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b10Offset) ∧
       Inner m a j r s qs i st'.data) st := by
   have hwf := (context h).wf0 (vars := fun _ ↦ 0) (ret := 0#64) hh.ch.body.fr.kept
   have pl := Transcript.infix_of b9_in_code (by decide) hp
@@ -78,7 +78,7 @@ theorem innerLoop (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     {st : MachineState} {j r i : Nat} {s : TState} {qs : List UInt64}
     (hh : Inner m a j r s qs i st.data) (hlt : i < nOf m r) (htot : qs.length + r = count m)
     (hpc : st.pc = Kraken.Labels.label! label_7) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b12Offset) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b12Offset) ∧
       Inner m a j r s qs (nOf m r) st'.data) st := by
   let n := nOf m r
   let xs := chunk (depth m) (sq s).1 n

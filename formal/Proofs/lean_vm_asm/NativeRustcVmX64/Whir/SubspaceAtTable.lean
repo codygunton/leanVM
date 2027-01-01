@@ -63,7 +63,7 @@ abbrev Post (m0 : MachineData) (s : MachineState) : Prop :=
 theorem finish (hp : Placed code k) (hmemcpy : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 : MachineData} (hpre : SubspaceAtTablePre m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b7Offset)) (hD : Done m0 st.data) :
-    Eventually (step1 Host.exe) (Post m0) st := by
+    Eventually (Host.step) (Post m0) st := by
   obtain ⟨hS, hn31, htin, houtin, hap, hgot⟩ := hpre
   have hF : 336 ≤ subspaceAtTableStack := by decide
   have hn : nOf m0 ≤ 31 := hn31
@@ -317,7 +317,7 @@ theorem subspaceAtTable_spec (hp : Placed code k)
           ((r4 .r15 (by simp)).trans (e3 .r15 (by simp)))
       · rw [atAfter_zero]
         exact NativeRustcVm.wordsAt_nil _ _
-    have hloop := Sym.loop (tr := step1 Host.exe)
+    have hloop := Sym.loop (tr := Host.step)
       (Q := fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b7Offset) ∧ Done m0 s.data)
       (fun n s ↦ ∃ i, n = nOf m0 - i ∧ i < nOf m0 ∧ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceAtTable.b3Offset) ∧
         Inv m0 i s.data)

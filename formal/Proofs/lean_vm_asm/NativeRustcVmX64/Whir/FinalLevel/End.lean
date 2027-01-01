@@ -62,7 +62,7 @@ private theorem compareLimb (hp : Placed code k) (c : Ctx a s level ba b w alpha
     (cont : ∀ st', Fr m 8 st'.data → st'.data.dmem = st.data.dmem →
       reg st'.data .r15 = v.eval (argEnv m st.data 2256 24 []) →
       st'.pc = (if x == y then Host.addrOf (k + j + ds.length) else Host.addrOf (k + b42Offset)) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have hwf := c.wf0 hf.frame.kept (ret := 0)
   refine exec_at (infix_of hds hne hp) hrun hwf nofun hpc (match_body hf) fun st' hm hpc' ↦ ?_
   have he := hm.dmem_eq hwf hmem
@@ -80,7 +80,7 @@ theorem compareProduct (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     (h2 : NativeRustcVm.WordAt st.data.dmem (loc m 112) claim.c2)
     (hverdict : (runF level b w alphas m s).isSome = (product == claim))
     (hnext : NextAt st.data.dmem (tA m) a (runF level b w alphas m s)) :
-    Eventually (step1 Host.exe) (Goal a s level b w alphas m) st := by
+    Eventually (Host.step) (Goal a s level b w alphas m) st := by
   have hp0 := hprod.limb0
   have hp1 : NativeRustcVm.WordAt st.data.dmem (loc m 144) product.c1 := by
     simpa only [loc, off_add] using hprod.limb1
@@ -167,7 +167,7 @@ theorem finish (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     (hpc : st.pc = Host.addrOf (k + b36Offset))
     (h : TerminalInputs a m st.data w folded tail claim (finalWeight (laneFolds m) b w tail) t)
     (hrun : runF level b w alphas m s = (C6 (laneFolds m) b w folded (tail, claim)).run t) :
-    Eventually (step1 Host.exe) (Goal a s level b w alphas m) st := by
+    Eventually (Host.step) (Goal a s level b w alphas m) st := by
   let E := argEnv m st.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b36Offset + b36.length)).toBitVec
   have hwf : E.WF := c.wf0 h.fr.frame.kept
   refine exec_at (infix_of b36_in_code (by simp [b36]) hp) runMle hwf (fun _ _ ↦ rfl)

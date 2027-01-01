@@ -435,7 +435,7 @@ def Done (c : Ctx) (st : MachineState) : Prop :=
 
 /-- A step from cut `j`: the return, or a cut of smaller measure. -/
 def Goal (k : Nat) (c : Ctx) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) : Prop :=
-  Eventually (step1 Host.exe) (fun st' ↦ Done c st' ∨ ∃ j' g',
+  Eventually (Host.step) (fun st' ↦ Done c st' ∨ ∃ j' g',
     At2 k c.m0 frameSize (Out c) (Hp c) (node j') (fact c j') g' st' ∧
       μ c j' g' st'.data < μ c j g st.data) st
 

@@ -224,8 +224,8 @@ theorem poolUp_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clmul.D
 
 /-- A run with the tied stops, from a state that a run from `s` reaches. -/
 theorem untie {P G : MachineState → Prop} {s e : MachineState} (hr : Runs Host.exe s e)
-    (h : Eventually (step1 Host.exe) (fun st ↦ (G st ∨ ¬ Runs Host.exe s st) ∨ P st) e) :
-    Eventually (step1 Host.exe) (fun st ↦ (G st ∨ P st) ∧ Runs Host.exe s st) e :=
+    (h : Eventually (Host.step) (fun st ↦ (G st ∨ ¬ Runs Host.exe s st) ∨ P st) e) :
+    Eventually (Host.step) (fun st ↦ (G st ∨ P st) ∧ Runs Host.exe s st) e :=
   (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h).mono fun _ ⟨h, h'⟩ ↦
     have hs := hr.trans h'
     ⟨h.imp_left fun h ↦ h.resolve_right fun hn ↦ hn hs, hs⟩
@@ -239,7 +239,7 @@ theorem Cx.Started.stops {c : Cx} (G : MachineState → Prop) {rt₀ : Runtime} 
 /-- **The nested cuts with the stops that a run from the start reaches**, from those with the tied stops. -/
 theorem Cx.nest_untie {c : Cx} {G : MachineState → Prop} {s : MachineState}
     (hS : c.Stp = fun e ↦ G e ∨ ¬ Runs Host.exe s e)
-    (h : Eventually (step1 Host.exe) c.Nest s) : Eventually (step1 Host.exe) { c with Stp := G }.Nest s := by
+    (h : Eventually (Host.step) c.Nest s) : Eventually (Host.step) { c with Stp := G }.Nest s := by
   unfold Cx.Nest Cx.Tail Cx.Last at h
   rw [hS] at h
   exact (untie (.refl s) h).mono fun cut ⟨hx, hr⟩ ↦ hx.imp_right fun ⟨h1, h2, h3⟩ ↦ ⟨h1,
@@ -396,7 +396,7 @@ theorem coldCx_run_ends {Ep : MachineState → Prop} (hE : ∀ d, ProverX64V3Clm
     (hi : ImageOffFrame S tb m) (hc : ColdAt proveImage rt σ tb off line m) (hn : n < 2 ^ 64)
     (hd : σ.tls 0 = tb) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn) :
-    Eventually (step1 Host.exe) { coldCxOf Ep rt S Si off n cd σ tb pool wp line prog img steps a m with
+    Eventually (Host.step) { coldCxOf Ep rt S Si off n cd σ tb pool wp line prog img steps a m with
       Stp := ColdEndStopOf Ep (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ }.Nest ⟨m, Host.addrOf (cd + 118)⟩ :=
   Cx.nest_untie rfl ((coldCx_env_ends hE F hL hspan hl hreads hi hc hn C hcode hfc hcs).run (coldCx_head C hd hpA hcs)
     (coldCx_fills_ends hE C hfc))
@@ -411,7 +411,7 @@ theorem coldCx_run (F : WarmStartAt (some n) rt S σ tb off prog img steps a 1 p
     (hi : ImageOffFrame S tb m) (hc : ColdAt proveImage rt σ tb off line m) (hn : n < 2 ^ 64)
     (hd : σ.tls 0 = tb) (C : ColdLibsDf rt S Sr Sd S2 Sm Si tb off) (hcode : BuildCode cd kt kj kR kL kn kc km)
     (hpA : Placed ProverX64V3Clmul.Isa.RustcRustAlloc.code ka) (hfc : S4.FillsCode) (hcs : Callees1856 kr kf kb kl kn) :
-    Eventually (step1 Host.exe) { coldCx rt S Si off n cd σ tb pool wp line prog img steps a m with
+    Eventually (Host.step) { coldCx rt S Si off n cd σ tb pool wp line prog img steps a m with
       Stp := ColdEndStop (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ }.Nest ⟨m, Host.addrOf (cd + 118)⟩ :=
   coldCx_run_ends (fun _ ↦ (C.df.hole _).from) F hL hspan hl hreads hi hc hn hd C hcode hpA hfc hcs
 

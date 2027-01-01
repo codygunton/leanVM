@@ -182,8 +182,8 @@ private theorem awalk (hp : NativeRustcX64.Placed code k) {i : Nat} {st : Machin
       BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval (envS 112 m0 [] ((addrOf adapterVtable + 24#64, 8) :: rs) st.data vs (Host.addrOf (k + j)).toBitVec)) i)) kn)
     {R : MachineState → Prop}
     (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (envS 112 m0 [] ((addrOf adapterVtable + 24#64, 8) :: rs) st.data vs (Host.addrOf (k + j)).toBitVec) k st' →
-      Run rt σ σ (StepW 112 fl [] [] m0) st.data st'.data → KeepW a st.data.dmem st'.data.dmem → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Run rt σ σ (StepW 112 fl [] [] m0) st.data st'.data → KeepW a st.data.dmem st'.data.dmem → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hv : (addrOf adapterVtable + 24#64, addrOf adapterWriteStr) ∈ writerWords := by simp [writerWords]
   have hT : addrOf adapterVtable + 24#64 + BitVec.ofInt 64 (-24) = addrOf adapterVtable := by
     rw [BitVec.add_assoc, show (24#64 + BitVec.ofInt 64 (-24) : BitVec 64) = 0#64 by decide, BitVec.add_zero]
@@ -230,15 +230,15 @@ private theorem done {i : Nat} {F : Kept} {st st1 : MachineState} {rs : List (Bi
   · exact (hm.regs .r15 _ h1.2.2.2.2.1).trans (h.st.load (q := (96, reg m0 .r15)) (by simp [svs]))
 
 variable {E : Kept → MachineState → Prop} {F : Kept} (hp : NativeRustcX64.Placed code k)
-  (hret : ∀ r, BackFrom m0 r → WriterPost rt S σ0 e a F m0 r.data → Eventually (step1 Host.exe) (E F) r)
+  (hret : ∀ r, BackFrom m0 r → WriterPost rt S σ0 e a F m0 r.data → Eventually (Host.step) (E F) r)
 include hz hp hret
 
 /-- **The next piece, or the end.** -/
 private theorem next25 {i : Nat} {st : MachineState} {q : BitVec 64} {ps : List FmtPiece} {xs : List Arg} (hpc : st.pc = Host.addrOf (k + 25))
     (h : At rt S σ0 a m0 A i σ st.data) (hc : Clean a st.data.dmem) (hq : reg st.data .r12 = q) (hR : Rest σ0 S a m0 A q i ps xs)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 30) → At rt S σ0 a m0 A i σ st'.data → Clean a st'.data.dmem → reg st'.data .r13 = q →
-      reg st'.data .rax = BitVec.ofNat 64 (fst ps).toNat → ps ≠ [] → Eventually (step1 Host.exe) (E F) st') :
-    Eventually (step1 Host.exe) (E F) st := by
+      reg st'.data .rax = BitVec.ofNat 64 (fst ps).toNat → ps ≠ [] → Eventually (Host.step) (E F) st') :
+    Eventually (Host.step) (E F) st := by
   have hb := UInt8.toNat_lt (fst ps)
   have ht : TextAt σ0 S a m0 q 1 := by
     obtain ⟨l, hl⟩ := fst_eq ps
@@ -311,14 +311,14 @@ include H hz hS hp
 
 /-- **After `write_str`**: its error, or the next piece. -/
 private theorem from39 {i n1 : Nat} {F1 : Kept} {σ' : RtState} {r : MachineState} (hle : F0.Le F1)
-    (hret : ∀ n F r, F0.Le F → BackFrom m0 r → WriterPost rt S σ0 e a F m0 r.data → Eventually (step1 Host.exe) (E n F) r)
+    (hret : ∀ n F r, F0.Le F → BackFrom m0 r → WriterPost rt S σ0 e a F m0 r.data → Eventually (Host.step) (E n F) r)
     (hpc : r.pc = Host.addrOf (k + 39)) (hA2 : At rt S σ0 a m0 A i σ' r.data)
     (q7 : WordAt r.data.dmem (addrOf stderrLabel + 16#64) 8 0)
     (q8 : (reg r.data .rax).setWidth 8 = 0#8 ∧ WordAt r.data.dmem (a + 8#64) 8 0 ∨
       (reg r.data .rax).setWidth 8 ≠ 0#8 ∧ (∃ w : BitVec 64, w ≠ 0#64 ∧ WordAt r.data.dmem (a + 8#64) 8 w.toNat) ∧ FailedWrite e F1)
     (after : ∀ st', st'.pc = Host.addrOf (k + 25) → At rt S σ0 a m0 A i σ' st'.data → Clean a st'.data.dmem →
-      reg st'.data .r12 = reg r.data .r15 + reg r.data .r12 → Eventually (step1 Host.exe) (E n1 F1) st') :
-    Eventually (step1 Host.exe) (E n1 F1) r := by
+      reg st'.data .r12 = reg r.data .r15 + reg r.data .r12 → Eventually (Host.step) (E n1 F1) st') :
+    Eventually (Host.step) (E n1 F1) r := by
   have hS' : 112 ≤ S := by omega
   refine awalk H hz hS' hp hA2 (rs := []) (fl := [(0, 8)]) (regs := []) (kn := []) w39 hpc nofun rfl (by decide)
     (fun _ ↦ BitVec.ofNat 64 i) rfl 0 rfl (by decide +kernel) trivial trivial trivial fun lf hlf st3 h3 hr3 hk3 ↦ ?_
@@ -340,14 +340,14 @@ private theorem from39 {i n1 : Nat} {F1 : Kept} {σ' : RtState} {r : MachineStat
 
 /-- **After an argument's function**: its error, or the next piece, one more argument written. -/
 private theorem from120 {i n1 : Nat} {F1 : Kept} {σ' : RtState} {r : MachineState} (hle : F0.Le F1)
-    (hret : ∀ n F r, F0.Le F → BackFrom m0 r → WriterPost rt S σ0 e a F m0 r.data → Eventually (step1 Host.exe) (E n F) r)
+    (hret : ∀ n F r, F0.Le F → BackFrom m0 r → WriterPost rt S σ0 e a F m0 r.data → Eventually (Host.step) (E n F) r)
     (hpc : r.pc = Host.addrOf (k + 120)) (hA2 : At rt S σ0 a m0 A i σ' r.data) (h15 : reg r.data .r15 = BitVec.ofNat 64 i)
     (q7 : WordAt r.data.dmem (addrOf stderrLabel + 16#64) 8 0)
     (q8 : (reg r.data .rax).setWidth 8 = 0#8 ∧ WordAt r.data.dmem (a + 8#64) 8 0 ∨
       (reg r.data .rax).setWidth 8 ≠ 0#8 ∧ (∃ w : BitVec 64, w ≠ 0#64 ∧ WordAt r.data.dmem (a + 8#64) 8 w.toNat) ∧ FailedWrite e F1)
     (after : ∀ st', st'.pc = Host.addrOf (k + 25) → At rt S σ0 a m0 A (i + 1) σ' st'.data → Clean a st'.data.dmem →
-      reg st'.data .r12 = reg r.data .r12 → Eventually (step1 Host.exe) (E n1 F1) st') :
-    Eventually (step1 Host.exe) (E n1 F1) r := by
+      reg st'.data .r12 = reg r.data .r12 → Eventually (Host.step) (E n1 F1) st') :
+    Eventually (Host.step) (E n1 F1) r := by
   have hS' : 112 ≤ S := by omega
   refine awalk H hz hS' hp hA2 (rs := []) (fl := [(56, 64)]) (regs := []) (kn := []) w120 hpc nofun rfl (by decide)
     (fun _ ↦ BitVec.ofNat 64 i) rfl 0 rfl (by decide +kernel) trivial trivial trivial fun lf hlf st3 h3 hr3 hk3 ↦ ?_
@@ -393,8 +393,8 @@ private theorem stepLit (hws : ∀ σ, Through E adapterWriteStr (fun m ↦ Writ
       WordAt r.data.dmem (addrOf stderrLabel + 16#64) 8 0 →
       ((reg r.data .rax).setWidth 8 = 0#8 ∧ WordAt r.data.dmem (a + 8#64) 8 0 ∨
         (reg r.data .rax).setWidth 8 ≠ 0#8 ∧ (∃ w : BitVec 64, w ≠ 0#64 ∧ WordAt r.data.dmem (a + 8#64) 8 w.toNat) ∧ FailedWrite e F1) →
-      reg r.data .r15 = BitVec.ofNat 64 bs.length → reg r.data .r12 = q + 1#64 → Eventually (step1 Host.exe) (E n1 F1) r) :
-    Eventually (step1 Host.exe) (E n F) st := by
+      reg r.data .r15 = BitVec.ofNat 64 bs.length → reg r.data .r12 = q + 1#64 → Eventually (Host.step) (E n1 F1) r) :
+    Eventually (Host.step) (E n F) st := by
   have hS' : 112 ≤ S := by omega
   have hR0 := H.call.1.1.1
   refine awalk H hz hS' hp h (rs := []) (fl := [(0, 8), (40, 48)]) (regs := []) (kn := []) w30 hpc nofun rfl (by decide)
@@ -452,8 +452,8 @@ private theorem step113 {i n : Nat} {q : BitVec 64} {F : Kept} {st : MachineStat
     (hax : reg st.data .rax = 192#64)
     (cont : ∀ st1, st1.pc = Host.addrOf (k + 113) → At rt S σ0 a m0 A i σ st1.data → Clean a st1.data.dmem → reg st1.data .r12 = q + 1#64 →
       reg st1.data .r15 = BitVec.ofNat 64 i → reg st1.data .rax = BitVec.ofNat 64 (16 * i) →
-      WordAt st1.data.dmem (base 112 m0 + BitVec.ofNat 64 40) 8 (1610612768#64).toNat → Eventually (step1 Host.exe) (E n F) st1) :
-    Eventually (step1 Host.exe) (E n F) st := by
+      WordAt st1.data.dmem (base 112 m0 + BitVec.ofNat 64 40) 8 (1610612768#64).toNat → Eventually (Host.step) (E n F) st1) :
+    Eventually (Host.step) (E n F) st := by
   have hS' : 112 ≤ S := by omega
   refine awalk H hz hS' hp h (rs := []) (fl := [(0, 8), (40, 48)]) (regs := []) (kn := []) w30 hpc nofun rfl (by decide)
     (fun _ ↦ BitVec.ofNat 64 i) rfl 39 rfl (by decide +kernel) trivial trivial trivial fun lf hlf st1 h1 hr hk ↦ ?_
@@ -511,8 +511,8 @@ private theorem toArg {x : Arg} {i n : Nat} {ps : List FmtPiece} {xs : List Arg}
       WordAt st2.data.dmem (base 112 m0 + BitVec.ofNat 64 32) 8 (addrOf adapterVtable).toNat →
       WordAt st2.data.dmem (base 112 m0 + BitVec.ofNat 64 40) 8 0x60000020 →
       reg st2.data .rbp = base 112 m0 + 104#64 ∧ reg st2.data .r14 = a ∧ reg st2.data .rbx = A ∧ reg st2.data .r15 = BitVec.ofNat 64 i ∧
-        reg st2.data .r12 = q + 1#64 → Eventually (step1 Host.exe) (E n F) st2) :
-    Eventually (step1 Host.exe) (E n F) st1 := by
+        reg st2.data .r12 = q + 1#64 → Eventually (Host.step) (E n F) st2) :
+    Eventually (Host.step) (E n F) st1 := by
   have hS' : 112 ≤ S := by omega
   have hd1 := hA1.st.df
   have hsO : St 112 [(40, 1610612768#64)] rt S σ0 a m0 σ st1.data := ⟨hA1.st.run, hd1, fun q hq ↦ by
@@ -570,8 +570,8 @@ private theorem stepArg {x : Arg} (hx : ArgSpec E rt Sa e a top x)
       WordAt r.data.dmem (addrOf stderrLabel + 16#64) 8 0 →
       ((reg r.data .rax).setWidth 8 = 0#8 ∧ WordAt r.data.dmem (a + 8#64) 8 0 ∨
         (reg r.data .rax).setWidth 8 ≠ 0#8 ∧ (∃ w : BitVec 64, w ≠ 0#64 ∧ WordAt r.data.dmem (a + 8#64) 8 w.toNat) ∧ FailedWrite e F1) →
-      reg r.data .r15 = BitVec.ofNat 64 i → reg r.data .r12 = q + 1#64 → Eventually (step1 Host.exe) (E n1 F1) r) :
-    Eventually (step1 Host.exe) (E n F) st1 := by
+      reg r.data .r15 = BitVec.ofNat 64 i → reg r.data .r12 = q + 1#64 → Eventually (Host.step) (E n1 F1) r) :
+    Eventually (Host.step) (E n F) st1 := by
   have hS' : 112 ≤ S := by omega
   have hR0 := H.call.1.1.1
   refine toArg H hz hS hp hpc hA1 hc1 h12 h15 hax1 ho hR fun st2 hpc2 hrt hst2 hc2 hsp hdi hsi o1 o2 o3 ⟨g1, g2, g3, g4, g5⟩ ↦ ?_
@@ -608,10 +608,10 @@ private theorem loop {E : Nat → Kept → MachineState → Prop} {top : Nat} (H
     (hp : NativeRustcX64.Placed code k) (htop : (rspOf m0).toNat ≤ top)
     (hws : ∀ σ, Through E adapterWriteStr (fun m ↦ WriterAt rt Sa σ a m ∧ (rspOf m).toNat ≤ top ∧ reg m .rdi = a ∧
       TextAt σ Sa a m (reg m .rsi) (reg m .rdx).toNat) (WriterPost rt Sa σ e a)) {F0 : Kept}
-    (hret : ∀ n F r, F0.Le F → BackFrom m0 r → WriterPost rt S σ0 e a F m0 r.data → Eventually (step1 Host.exe) (E n F) r) :
+    (hret : ∀ n F r, F0.Le F → BackFrom m0 r → WriterPost rt S σ0 e a F m0 r.data → Eventually (Host.step) (E n F) r) :
     ∀ ps i xs q σ n F st, (∀ x ∈ xs, ArgSpec E rt Sa e a top x) → F0.Le F → st.pc = Host.addrOf (k + 30) → At rt S σ0 a m0 A i σ st.data →
       Clean a st.data.dmem → reg st.data .r13 = q → reg st.data .rax = BitVec.ofNat 64 (fst ps).toNat → ps ≠ [] → Rest σ0 S a m0 A q i ps xs →
-        Eventually (step1 Host.exe) (E n F) st := by
+        Eventually (Host.step) (E n F) st := by
   have hS' : 112 ≤ S := by omega
   intro ps
   induction ps with
@@ -621,7 +621,7 @@ private theorem loop {E : Nat → Kept → MachineState → Prop} {top : Nat} (H
   -- the end after a call, with its error or on to the next piece
   have after : ∀ {i' : Nat} {xs' : List Arg} {q' : BitVec 64} {n' : Nat} {F' : Kept} {σ' : RtState} {st' : MachineState}, (∀ x ∈ xs', ArgSpec E rt Sa e a top x) →
       F0.Le F' → Rest σ0 S a m0 A q' i' ps xs' → st'.pc = Host.addrOf (k + 25) → At rt S σ0 a m0 A i' σ' st'.data → Clean a st'.data.dmem →
-        reg st'.data .r12 = q' → Eventually (step1 Host.exe) (E n' F') st' := fun hx' hl' hR' hp' hA' hc' hq' ↦
+        reg st'.data .r12 = q' → Eventually (Host.step) (E n' F') st' := fun hx' hl' hR' hp' hA' hc' hq' ↦
     next25 H hz hS' hp (fun r ↦ hret _ _ r hl') hp' hA' hc' hq' hR' fun st2 g1 g2 g3 g4 g5 g6 ↦ ih _ _ _ _ _ _ st2 hx' hl' g1 g2 g3 g4 g5 g6 hR'
   cases p with
   | lit bs =>
@@ -638,12 +638,12 @@ private theorem loop {E : Nat → Kept → MachineState → Prop} {top : Nat} (H
 
 /-- **The entry**: no piece, or the first one. -/
 private theorem enter {E : Kept → MachineState → Prop} {F : Kept} (H : WriterBase rt S σ0 a m0) (hz : WriterImage) (hS : 112 ≤ S)
-    (hp : NativeRustcX64.Placed code k) (hret : ∀ r, BackFrom m0 r → WriterPost rt S σ0 e a F m0 r.data → Eventually (step1 Host.exe) (E F) r)
+    (hp : NativeRustcX64.Placed code k) (hret : ∀ r, BackFrom m0 r → WriterPost rt S σ0 e a F m0 r.data → Eventually (Host.step) (E F) r)
     (hc : Clean a m0.dmem) (hdi : reg m0 .rdi = a) (hsi : reg m0 .rsi = addrOf adapterVtable) (heven : (reg m0 .rcx).toNat % 2 = 0) {q : BitVec 64}
     {ps : List FmtPiece} {xs : List Arg} (hq : reg m0 .rdx = q) (hR : Rest σ0 S a m0 A q 0 ps xs)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 30) → At rt S σ0 a m0 (reg m0 .rcx) 0 σ0 st'.data → Clean a st'.data.dmem → reg st'.data .r13 = q →
-      reg st'.data .rax = BitVec.ofNat 64 (fst ps).toNat → ps ≠ [] → Eventually (step1 Host.exe) (E F) st') :
-    Eventually (step1 Host.exe) (E F) ⟨m0, Host.addrOf (k + 0)⟩ := by
+      reg st'.data .rax = BitVec.ofNat 64 (fst ps).toNat → ps ≠ [] → Eventually (Host.step) (E F) st') :
+    Eventually (Host.step) (E F) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hb := UInt8.toNat_lt (fst ps)
   have ht : TextAt σ0 S a m0 q 1 := by
     obtain ⟨l, hl⟩ := fst_eq ps

@@ -157,7 +157,7 @@ theorem cols_call {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 2064 ≤ S) (
     (hres : ∀ d2, ∀ i < n, gC [] [] (colsResAt o n (31 + n0)) (A.envAt k g st.data) d2 (31 + n0 + i) =
       word d2.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 (o + 8 * i)))
     (hpl : A.rs.length = p := by rfl) (hAr : A.rs.take 10 = rsGb r.buf := by rfl) (hBr : B.rs = A.rs := by rfl) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 (n0 + n) r []) g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
@@ -407,7 +407,7 @@ theorem colsLabel_3 : colsLabel 3 =
 theorem gN_step (hp : Placed code k) (hcols : ColsSpec 9 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gN (GFacts rt σ0 m0 0 { named := true } []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 gC9 (GFacts rt σ0 m0 9 { named := true } []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGN ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 0) (ns := ["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "b"]) (nl := names9)
@@ -420,7 +420,7 @@ theorem gN_step (hp : Placed code k) (hcols : ColsSpec 9 Sr) (hSr : Sr + 2064 �
 theorem gC9_step (hp : Placed code k) (hcols : ColsSpec 5 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gC9 (GFacts rt σ0 m0 9 { named := true } []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 gC5 (GFacts rt σ0 m0 14 { named := true } []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGC9 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 9) (ns := ["cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w"]) (nl := names5)

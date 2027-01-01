@@ -43,7 +43,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 /-- **`malloc(544)`**, from `gV2` to `gM33`: the constant's leaf null or a new block. -/
 theorem gV2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 gV2 (GFacts rt σ0 m0 14 rV2 []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 gM33 (GMal rt σ0 m0 14 rV2 [] 49 544) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGV2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -61,7 +61,7 @@ theorem gV2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The block**, from `gM33` to `gB33`: a null block stops at `handle_alloc_error`; a block is region 10. -/
 theorem gM33_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM33 (GMal rt σ0 m0 14 rV2 [] 49 544) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB33 (GFacts rt σ0 m0 14 rV2 [(g' 49, 544)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM33 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -80,7 +80,7 @@ theorem gM33_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 drops region 10, its base the ghost 49. -/
 theorem gB33_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gB33 (GFacts rt σ0 m0 14 rV2 [(g 49, 544)]) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 gD15 (GFacts rt σ0 m0 14 rZ []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB33 ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
@@ -111,7 +111,7 @@ theorem gB33_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 /-- **`malloc(48)`**, from `gD15` to `gM34`: `zeros`' buffer null or a new block. -/
 theorem gD15_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 gD15 (GFacts rt σ0 m0 14 rZ []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 gM34 (GMal rt σ0 m0 14 rZ [] 52 48) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGD15 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -129,7 +129,7 @@ theorem gD15_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 /-- **The block**, from `gM34` to `gB34`: a null block stops at `handle_error`; a block is region 10. -/
 theorem gM34_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM34 (GMal rt σ0 m0 14 rZ [] 52 48) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB34 (GFacts rt σ0 m0 14 rZ [(g' 52, 48)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM34 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -183,7 +183,7 @@ blocks the call's new ones. -/
 theorem gB34_step (hp : Placed code k) (hcl : Clone.CloneSubtreeTo Stp rt Sr)
     (hSr : Clone.cloneStack Sr 0 + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gB34 (GFacts rt σ0 m0 14 rZ [(g 52, 48)]) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gK
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gK
       (GFacts rt σ0 m0 14 rK [(g' 52, 48)]) g' st') st := by
   have hS : 2064 ≤ S := by unfold Clone.cloneStack at hSr; omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB34 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

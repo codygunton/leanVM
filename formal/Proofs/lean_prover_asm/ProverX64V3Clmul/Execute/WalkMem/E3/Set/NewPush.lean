@@ -76,7 +76,7 @@ theorem set_hdrFinish (hpl : Placed ExecuteMem.code k) (hP : PostSt c s L m0 s' 
       Apart o'.ptr (24 * o'.cap.toNat) (reg m2 .rax) (rowBytes.getD 2 0 * chunkRows))
     (hbx : reg m5 .rbx = BitVec.ofNat 64 (tableHdr s'.rh 2).chunks.length)
     (h15 : reg m5 .r15 = reg m2 .rax) (h14 : reg m5 .r14 = reg m .r14) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       PushPost c k s L m0 (emitOf c.prog s.mem s.r (.set o kv)) s'.mem st ∨ AllocAbort st)
       ⟨m5, Host.addrOf (k + 3968)⟩ := by
   set e := emitOf c.prog s.mem s.r (.set o kv) with he
@@ -246,7 +246,7 @@ theorem set_newChunk (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.
     {o : Nat} {kv : E} (hins : OpIns (.set o kv) (ProverAsm.Model.Trace.insAt c.prog s.r.pc))
     (hcs : [(reg m .r14).toNat % 2 ^ 32] = rowCounts (emitOf c.prog s.mem s.r (.set o kv)) (esCnt s.es))
     (hbc : (s.r.bytecodeCount s.r.pc - 1) % 2 ^ 32 = esBc s.es s.r.pc) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       PushPost c k s L m0 (emitOf c.prog s.mem s.r (.set o kv)) s'.mem st ∨ AllocAbort st)
       ⟨m, Host.addrOf (k + 3955)⟩ := by
   set e := emitOf c.prog s.mem s.r (.set o kv) with he

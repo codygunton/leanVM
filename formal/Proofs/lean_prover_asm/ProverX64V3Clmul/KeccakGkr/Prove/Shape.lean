@@ -214,7 +214,7 @@ theorem stop_leaf (hp : Placed code k) {H : (Nat → BitVec 64) → BitVec 64 �
     (hA : At2 k c.m0 2008 (Out c) H A P g st (rtRel (RelC c))) (h0 : A.rs[0]? = some (17, 2016)) {S : SState}
     (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 16))
     {i : Nat} (hi : i ∈ stopSites) (hpc : st'.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe) AtStop st' := by
+    Eventually (Host.step) AtStop st' := by
   have hb0 := region0 hA h0
   have hnw := hA.wf.noWrap 0 _ _ hb0
   have hr : rspOf st'.data - 8#64 = c.base + 8#64 := by
@@ -277,7 +277,7 @@ theorem entry_loads (he : Entry c) :
 
 /-- **The entry's step**: a stop entry, or the first division. -/
 theorem entry_step (hp : Placed code k) (he : Entry c) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨
+    Eventually (Host.step) (fun st ↦ AtStop st ∨
       ∃ g, At2 k c.m0 2008 (Out c) NoH c32 (P32 c) g st (rtRel (RelC c))) ⟨c.m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) he
   obtain ⟨hdep, hnl⟩ := entry_loads (k := k) he
@@ -339,7 +339,7 @@ theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → P
     (hj : g j = BitVec.ofNat 64 (24 / c.w.shape.depth))
     (hrax : st.data.regs.get64 .rax = 24#64)
     (hP : ∀ d, d.dmem = st.data.dmem → d.df = st.data.df → PB g d) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH B PB g st' (rtRel (RelC c))) st := by
+    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH B PB g st' (rtRel (RelC c))) st := by
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   have hm := hA.m
   have hpc := hA.pc
@@ -396,7 +396,7 @@ theorem div_step {A B : Cut2} {PA PB : (Nat → BitVec 64) → MachineData → P
 /-- **The first division**, to `c33`. -/
 theorem c32_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c32 (P32 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c33 (P33 c) g st' (rtRel (RelC c))) st := by
+    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c33 (P33 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hP, h32, h57⟩ := hA.p
   exact div_step (j := 32) hp he code_32 rfl rfl (Nat.le_refl _) rfl rfl rfl e33 e33_cov hA
     hP.g30 h32 (by rw [hA.m.regs .rax (.var 57) rfl]; exact h57)
@@ -405,7 +405,7 @@ theorem c32_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st
 /-- **The second division**, to `c55`. -/
 theorem c54_step (hp : Placed code k) (he : Entry c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c54 (P54 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c55 (P55 c) g st' (rtRel (RelC c))) st := by
+    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c55 (P55 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hP, h12, h34, h58⟩ := hA.p
   exact div_step (j := 34) hp he code_54 rfl rfl (Nat.le_refl _) rfl rfl rfl e55 e55_cov hA
     hP.g30 h34 (by rw [hA.m.regs .rax (.var 58) rfl]; exact h58)

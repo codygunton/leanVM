@@ -50,7 +50,7 @@ theorem g1_step (hp : Placed code k) (hpair : PairTo Stp rt Sr) (hSr : Sr + 304 
     (hfew : Few Stp lP lL)
     (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S (σC σ0 so) m0 g1 (HR rt σ0 so m0 (r6 m0 ops)) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ t0 t1 sh g',
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ t0 t1 sh g',
       AtTail k 304 S σ0 m0 (rwB m0 bP bL lP lL ops so) g2 (TB rt σ0 m0 bP bL lP lL ops so
         ([t0, t1].flatMap formBlocks ++ sh.blocks) (XP m0 ops t0 t1 sh)) g' st') st := by
   have hS : 304 ≤ S := by omega
@@ -139,7 +139,7 @@ theorem g2_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 3
     (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) {t0 t1 : Option Node} {sh : FormsShape} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtTail k 304 S σ0 m0 (rwB m0 bP bL lP lL ops so) g2 (TB rt σ0 m0 bP bL lP lL ops so
       ([t0, t1].flatMap formBlocks ++ sh.blocks) (XP m0 ops t0 t1 sh)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtTail k 304 S σ0 m0 (rwB m0 bP bL lP lL ops so) g3
+    Eventually (Host.step) (fun st' => ∃ g', AtTail k 304 S σ0 m0 (rwB m0 bP bL lP lL ops so) g3
       (TB rt σ0 m0 bP bL lP lL ops so sh.blocks (XS m0 ops sh)) g' st') st := by
   have hO := rwB_ok h
   have hAc : FrameCut 304 g2 := cutT rfl rfl rfl rfl rfl
@@ -167,7 +167,7 @@ theorem g3_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 3
     (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) {sh : FormsShape} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtTail k 304 S σ0 m0 (rwB m0 bP bL lP lL ops so) g3
       (TB rt σ0 m0 bP bL lP lL ops so sh.blocks (XS m0 ops sh)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtTail k 304 S σ0 m0 (rwB m0 bP bL lP lL ops so) g4
+    Eventually (Host.step) (fun st' => ∃ g', AtTail k 304 S σ0 m0 (rwB m0 bP bL lP lL ops so) g4
       (TB rt σ0 m0 bP bL lP lL ops so [(sh.buf.ptr, 24 * sh.buf.cap)]
         fun d => VecHdrAt d.dmem (frB 304 m0 + BitVec.ofNat 64 136) sh.buf (sufB m0 ops).length) g' st') st := by
   have hO := rwB_ok h
@@ -199,7 +199,7 @@ theorem g4_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 304 �
     {st : MachineState} (hA : AtTail k 304 S σ0 m0 (rwB m0 bP bL lP lL ops so) g4
       (TB rt σ0 m0 bP bL lP lL ops so [(sh.buf.ptr, 24 * sh.buf.cap)]
         fun d => VecHdrAt d.dmem (frB 304 m0 + BitVec.ofNat 64 136) sh.buf (sufB m0 ops).length) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtTail k 304 S σ0 m0 (rwB m0 bP bL lP lL ops so) g5
+    Eventually (Host.step) (fun st' => ∃ g', AtTail k 304 S σ0 m0 (rwB m0 bP bL lP lL ops so) g5
       (TB rt σ0 m0 bP bL lP lL ops so [] fun _ => True) g' st') st := by
   have hO := rwB_ok h
   have hAc : FrameCut 304 g4 := cutT rfl rfl rfl rfl rfl
@@ -225,7 +225,7 @@ theorem g4_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 304 �
 theorem g5_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtTail k 304 S σ0 m0 (rwB m0 bP bL lP lL ops so) g5
       (TB rt σ0 m0 bP bL lP lL ops so [] fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       BytecodePost rt S σ0 bP bL lP lL ops so m0 st'.data) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wG5 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩

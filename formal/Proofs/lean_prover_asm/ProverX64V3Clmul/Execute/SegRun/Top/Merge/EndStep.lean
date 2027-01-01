@@ -190,7 +190,7 @@ theorem cend_walk (hp : Placed code c.k) (hL : Layout c) (C : EndCtx c o a h r.s
     (w224 : WordAt st.data.dmem (c.R + 224#64) 8 S.cursors.length)
     (w760 : WordAt st.data.dmem (c.ma + 760#64) 4 mc) (w548 : WordAt st.data.dmem (o + 548#64) 4 sc)
     {R : MachineState → Prop} (kF : ∀ st' : MachineState, AtEndFree c h r S (max mc sc) st.data.dmem st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have h60 := C.lt60
   have hcap := C.le
   have hs64 : r.streams.size < 2 ^ 64 := wordAt8_lt hv.2.2.1

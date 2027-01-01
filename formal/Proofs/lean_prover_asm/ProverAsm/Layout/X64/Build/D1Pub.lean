@@ -106,7 +106,7 @@ theorem pub_run (hp : Placed code k) {s : Nat} (hs : s = 230 ∨ s = 233) {st : 
     (h12 : Apart pool 640 (addrOf poolLabel) 12) (h13 : Apart pool 640 (addrOf globalPanicCountLabel) 8)
     (hw : WordAt st.data.dmem (addrOf poolLabel) 8 pool.toNat) (ho : WordAt st.data.dmem (addrOf poolLabel + BitVec.ofNat 64 8) 4 0)
     (hg : WordAt st.data.dmem (addrOf globalPanicCountLabel) 8 0) (hl : WordAt st.data.dmem (pool + BitVec.ofNat 64 536) 5 0) :
-    Eventually (step1 Host.exe) (PubEnd k pool F base t st.data.dmem) st := by
+    Eventually (Host.step) (PubEnd k pool F base t st.data.dmem) st := by
   let env : Env := { Env.ofMachine st.data [(F, 2888), (pool, 640), (addrOf poolLabel, 12), (addrOf globalPanicCountLabel, 8)] with
     roRegions := [2, 3] }
   have hwf : env.WFRo := by
@@ -241,7 +241,7 @@ theorem pub_walk (hp : Placed code k) {s : Nat} (hs : s = 230 ∨ s = 233) (h : 
     (hS8 : 8 ≤ S) (hT : 2 ≤ T)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP (PD rt S σ0 T k tb (tb + addrOf inTaskDtpoffLabel) m0) g st)
     {σ' : RtState} (hr : Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ' st.data) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (PubEnd k pool (rspOf m0) (g 22) (tasksS.eval (cP.envAt k g st.data)) st.data.dmem)
+    Eventually (Host.step) (PubEnd k pool (rspOf m0) (g 22) (tasksS.eval (cP.envAt k g st.data)) st.data.dmem)
         ⟨st.data, Host.addrOf (k + s)⟩ := by
   have hF := h.frame
   have hfn : (rspOf m0).toNat + 2888 ≤ 2 ^ 64 := hF.2.1
@@ -368,7 +368,7 @@ theorem pub_open (hp : Placed code k) {s : Nat} (hs : s = 230 ∨ s = 233) (h : 
     tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) (hT : 2 ≤ T)
     (hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP (PD rt S σ0 T k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (fun o ↦ ∃ σ', Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ' st.data ∧
+    Eventually (Host.step) (fun o ↦ ∃ σ', Along rt S σ0 (tb + addrOf inTaskDtpoffLabel) m0 σ' st.data ∧
       AtOpen k rt σ0 T pool wp cell sc a m0 σ' (g 22) (nOf g) o ∧
       ∃ t, PubEnd k pool (rspOf m0) (g 22) t st.data.dmem o) ⟨st.data, Host.addrOf (k + s)⟩ := by
   obtain ⟨⟨⟨hB, σ', hr, hbuf⟩, -⟩, -, -⟩ := id hA.p

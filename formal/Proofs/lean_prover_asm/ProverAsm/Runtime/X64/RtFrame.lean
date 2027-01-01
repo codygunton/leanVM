@@ -381,7 +381,7 @@ theorem rt_call (hO : RtRs S F σ0 m rs ro) (hpre : RtPre rt S σ0 m) {A B : Cut
     (hq : ∀ st2 : MachineState, Qc st1.data st2.data → ∃ (σ' : RtState) (G : BitVec 64 → Prop), RtBack rt Sr σ σ' G st1.data st2.data ∧
       (∀ q, G q → InLim (A.envAt k g st.data) clim q) ∧
       (RtNow rt σ0 σ' m st2.data → P' (gC [] res [] (A.envAt k g st.data) st2.data) st2.data)) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', At2 k m F (RtOut σ0 S F m) NoH B P' g' st2 (rtRel σ0.own)) st1 := by
+    Eventually (Host.step) (fun st2 ↦ ∃ g', At2 k m F (RtOut σ0 S F m) NoH B P' g' st2 (rtRel σ0.own)) st1 := by
   have hk1 : KeptRel (rtRel σ0.own) m.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have hst := hpre.1
   -- a region's byte is neither the runtime's nor the callee's stack

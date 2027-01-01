@@ -35,13 +35,13 @@ variable [Host] {k : Nat} {c : Ctx} {s1 : LS} {L : Nat} {m1 : MachineData}
 /-- **The loop runs to its end**, given its body: from the head at value `j`, the head at `j + 1`
 or the end. -/
 theorem loop_run {iH : Nat} {ptr : BitVec 64} {b : Nat} {vs : List E}
-    (body : ∀ j st, AtHead c k iH s1 L m1 ptr b vs j st → Eventually (step1 Host.exe)
+    (body : ∀ j st, AtHead c k iH s1 L m1 ptr b vs j st → Eventually (Host.step)
       (fun st' ↦ AtHead c k iH s1 L m1 ptr b vs (j + 1) st' ∨
         EndAt c k s1 L m1 (putRun s1.mem b vs) st') st) :
     ∀ j st, AtHead c k iH s1 L m1 ptr b vs j st →
-      Eventually (step1 Host.exe) (EndAt c k s1 L m1 (putRun s1.mem b vs)) st := by
+      Eventually (Host.step) (EndAt c k s1 L m1 (putRun s1.mem b vs)) st := by
   suffices h : ∀ d j st, vs.length - j = d → AtHead c k iH s1 L m1 ptr b vs j st →
-      Eventually (step1 Host.exe) (EndAt c k s1 L m1 (putRun s1.mem b vs)) st from
+      Eventually (Host.step) (EndAt c k s1 L m1 (putRun s1.mem b vs)) st from
     fun j st ↦ h _ j st rfl
   intro d
   induction d using Nat.strong_induction_on with
@@ -58,7 +58,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
     {iH iX : Nat} {P : PutCode} (W : LoopWalks iH iX P) (hon1 : On c s1 L m1) {ptr : BitVec 64}
     {b : Nat} {vs : List E} (hV : Vals c m1.dmem ptr vs) (hb : b + vs.length ≤ maxCells)
     (j : Nat) (st : MachineState) (hA : AtHead c k iH s1 L m1 ptr b vs j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtHead c k iH s1 L m1 ptr b vs (j + 1) st' ∨
+    Eventually (Host.step) (fun st' ↦ AtHead c k iH s1 L m1 ptr b vs (j + 1) st' ∨
       EndAt c k s1 L m1 (putRun s1.mem b vs) st') st := by
   obtain ⟨hpc, hj, s2, hon, hstep, kl, hput, hr, hsame, hrbx, hr13, hr14, hr15, hrbp⟩ := hA
   obtain ⟨hq, hqS, hPr, hPrr, hPmr, hPpre, he0, he8, he16, hrs, hiN, hiN2⟩ := W.code
@@ -124,7 +124,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
   have key : ∀ st1 : MachineState, Match env SH st1.data →
       ((st1.pc = Host.addrOf (k + P.iL) ∧ b + j < s2.mem.used) ∨
         (st1.pc = Host.addrOf (k + P.iG) ∧ s2.mem.used ≤ b + j)) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtHead c k iH s1 L m1 ptr b vs (j + 1) st' ∨
+      Eventually (Host.step) (fun st' ↦ AtHead c k iH s1 L m1 ptr b vs (j + 1) st' ∨
         EndAt c k s1 L m1 (putRun s1.mem b vs) st') st1 := by
     rintro ⟨d1, pc1⟩ hm1 hi
     obtain ⟨hon', kl', hst'⟩ := hon.leaf hwf hm1 hrsp1 hww hff
@@ -152,7 +152,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
         ⟨hr, hsame.1, hsame.2.1, hsame.2.2.1, hsame.2.2.2⟩, fun _ _ ↦ rfl, fun _ _ _ ↦ rfl⟩
     have hput1 : ∀ {i : Nat}, (i = P.iL ∧ b + j < s2.mem.used) ∨
         (i = P.iG ∧ s2.mem.used ≤ b + j) →
-        Eventually (step1 Host.exe) (PutPost c k true s1 L m1 P d1 s2 (b + j) vs[j])
+        Eventually (Host.step) (PutPost c k true s1 L m1 P d1 s2 (b + j) vs[j])
           ⟨d1, Host.addrOf (k + i)⟩ := fun hi' ↦
       hputc k hpl c hG hC hSp P true W.put.toPutLookWalks s1 s2 L m1 d1 hPS (b + j) vs[j] ha
         (by rw [hPr]; exact hr15d) (by rw [hPrr]; exact hr15d) (fun _ ↦ by rw [hPmr]; exact hrbpd)
@@ -161,7 +161,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
         (by rw [he8]; have h := hv.2.1; rw [e8] at h; exact E3.slot_load h)
         (by rw [he16]; have h := hv.2.2; rw [e16] at h; exact E3.slot_load h) _
         (hi'.imp_right fun h ↦ ⟨h.1, h.2, W.put⟩)
-    have hrun : Eventually (step1 Host.exe) (PutPost c k true s1 L m1 P d1 s2 (b + j) vs[j])
+    have hrun : Eventually (Host.step) (PutPost c k true s1 L m1 P d1 s2 (b + j) vs[j])
         ⟨d1, pc1⟩ := by
       rcases hi with ⟨h, hlt⟩ | ⟨h, hge⟩
       · simp only at h; rw [h]; exact hput1 (.inl ⟨rfl, hlt⟩)

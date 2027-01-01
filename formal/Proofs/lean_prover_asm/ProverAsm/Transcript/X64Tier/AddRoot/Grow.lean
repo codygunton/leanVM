@@ -121,7 +121,7 @@ theorem room_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK W 
     {st' : MachineState} (hm : Match (obs2.envAt k g st.data) S st'.data)
     (hpc : st'.pc = Host.addrOf (k + slot.i)) (hcond : full.eval (obs2.envAt k g st.data) = false)
     (hok : edgeOk σRoom obs2 slot 3 S [] = true) :
-    Eventually (step1 Host.exe) (RetP c) st' := by
+    Eventually (Host.step) (RetP c) st' := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
   have hwf := hA.wf
@@ -290,7 +290,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK
     (hrdi : S.reg .rdi = some (.ptr 1 240)) (hrsi : S.reg .rsi = some (.load 1 256 8))
     (hrdx : S.reg .rdx = some (.lit 32)) (hrsp : S.reg .rsp = some (.ptr 0 296))
     (hful : full32.eval (obs2.envAt k g st.data) = true) :
-    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st1 := by
+    Eventually (Host.step) (Done (W (RetP c)) c) st1 := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
   have hwf := hA.wf
@@ -709,7 +709,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK
 /-- **From `obs2`**: the proof's room tested, then `slot` or the growth of the proof's block. -/
 theorem obs2_spec (hp : Placed code k) {c : Call} (he : Entry c) (hR : GrowsK W k c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize obs2 (X c) (Pr c) g st) :
-    Eventually (step1 Host.exe) (Done (W (RetP c)) c) st :=
+    Eventually (Host.step) (Done (W (RetP c)) c) st :=
   At.walk hp hA wObs2 (by simp [AllOf, Stop.RetOk]; rfl)
     ⟨fun st1 ⟨hm1, hc1, hpc1⟩ => reserve_leaf hp he hR hA hm1 hpc1 (by decide +kernel)
       (by decide +kernel) rfl rfl rfl rfl hc1.1,

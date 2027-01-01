@@ -453,7 +453,7 @@ theorem call_at {Stp : MachineState → Prop} (hb : Base rt S σ xs rm m0) (hS :
     (hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 F)
     {l : Label} {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
+    (hspec : ∀ m, Pc m → Eventually (Host.step) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data) (hi : B.i = i)
     {σ' : List (Nat × Sym)} {p : Nat} {clim : List (Nat × Nat × Nat)}
@@ -473,7 +473,7 @@ theorem call_at {Stp : MachineState → Prop} (hb : Base rt S σ xs rm m0) (hS :
       SameOutside st1.data.dmem d2.dmem
         (fun a => σ.own a ∨ scratch st1.data S' a ∨ G a ∨ (st1.data.dmem.get? a).isNone) →
       Q' (gOf σ' (A.envAt k g st.data)) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g', At2 k m0 F (Out F σ S m0) (Hv m0) B (Pq F rt σ S m0 B Q') g' st2) ∨ Stp st2) st1 := by
   obtain ⟨-, -, hhole, hregA, -, -⟩ := hA.p
   obtain ⟨hww, hfx⟩ := ww_of_callOk2 hok
@@ -552,7 +552,7 @@ theorem memcpy_at {Stp : MachineState → Prop} (hb : Base rt S σ xs rm m0) (hS
       (∀ a, VS m0 a → ¬InRange t (32 * ys.length) a → d2.dmem.get? a = st1.data.dmem.get? a) →
       (∀ a, FrameByte F m0 a → d2.dmem.get? a = st1.data.dmem.get? a) →
       Keeps σ S m0 d2.dmem → Q' (gOf σ' (A.envAt k g st.data)) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g', At2 k m0 F (Out F σ S m0) (Hv m0) B (Pq F rt σ S m0 B Q') g' st2) ∨ Stp st2) st1 := by
   obtain ⟨hdf, hinv, -, hregA, -, -⟩ := hA.p
   have hww := (ww_of_callOk2 hok).1

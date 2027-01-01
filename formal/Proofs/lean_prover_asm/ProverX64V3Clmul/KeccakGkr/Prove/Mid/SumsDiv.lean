@@ -143,7 +143,7 @@ theorem lastS_eval (he : Entry c) {env : Env}
 /-- **The registers back** (`c919` to `c970`): the last entry a region (ghost `126`). -/
 theorem c919_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c919 (PZ k919 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c970 (P970 c) g' st' (rtRel (RelC c)))
+    Eventually (Host.step) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c970 (P970 c) g' st' (rtRel (RelC c)))
       st := by
   obtain ⟨wl, wm⟩ := w919_ok
   refine At2.walk hp hA w919 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ⟨gOf σ970 (c919.envAt k g st.data), ?_⟩, trivial⟩

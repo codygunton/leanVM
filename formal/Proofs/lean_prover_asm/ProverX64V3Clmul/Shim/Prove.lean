@@ -188,9 +188,9 @@ theorem prove_back_from_at {rt0 : Runtime} {E : MachineState → Prop} {u : Mach
     (hA : At2 c.k c.m0 frameSize c.Out NoH callProve P g s (rtRel c.σ₀.own)) (hgw : GW r 0 0 g) (hrate : x.rho < 2 ^ 32) (hbuf : ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0)) (houtp : g 22 = c.outp)
     (hm : Match (callProve.envAt c.k g s.data) wCallProve.S0 s1.data) (hpc : Stop.Ok (callProve.envAt c.k g s.data) c.k s1 (.call cpuProveLabel afterProve.i))
     {σ : RtState} (hn1 : RtNow { c with rt := rt0 } σ s1.data.dmem) (ht1 : TodoOk c σ (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem)
-    (KP : ∀ g s dp rb, At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) E s)
+    (KP : ∀ g s dp rb, At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own) → Eventually (Host.step) E s)
     (hret : u.pc = retOf s1.data ∧ rspOf u.data = rspOf s1.data + 8#64 ∧ CpuProvePostM C c.rt c.S σ x r.program x.rho s1.data u.data) :
-    Eventually (step1 Host.exe) E u := by
+    Eventually (Host.step) E u := by
   have he := H.he
   have he0 : EntryBase { c with rt := rt0 } x R := { input := he.input, output := he.output, stack := he.stack, align := he.align, df := he.df, jt := he.jt, noWrap := he.noWrap, apart := he.apart, notOwn := he.notOwn, gotApart := he.gotApart, hintsJt := he.hintsJt, hintsJtApart := he.hintsJtApart, hintsJtOwn := he.hintsJtOwn, hintsJtGot := he.hintsJtGot, areas := he.areas, got := he.got, gotStack := he.gotStack }
   have hA0 : callProve.rs[0]? = some (17, frameSize + 8) := rfl
@@ -279,9 +279,9 @@ theorem prove_back_from {E : MachineState → Prop} {u : MachineState} (H : Hyp 
     (hA : At2 c.k c.m0 frameSize c.Out NoH callProve P g s (rtRel c.σ₀.own)) (hgw : GW r 0 0 g) (hrate : x.rho < 2 ^ 32) (hbuf : ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0)) (houtp : g 22 = c.outp)
     (hm : Match (callProve.envAt c.k g s.data) wCallProve.S0 s1.data) (hpc : Stop.Ok (callProve.envAt c.k g s.data) c.k s1 (.call cpuProveLabel afterProve.i))
     {σ : RtState} (hn1 : RtNow c σ s1.data.dmem) (ht1 : TodoOk c σ (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem)
-    (KP : ∀ g s dp rb, At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) E s)
+    (KP : ∀ g s dp rb, At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own) → Eventually (Host.step) E s)
     (hret : u.pc = retOf s1.data ∧ rspOf u.data = rspOf s1.data + 8#64 ∧ CpuProvePostM C c.rt c.S σ x r.program x.rho s1.data u.data) :
-    Eventually (step1 Host.exe) E u :=
+    Eventually (Host.step) E u :=
   prove_back_from_at (rt0 := c.rt) H hA hgw hrate hbuf houtp hm hpc hn1 ht1 KP hret
 
 /-- **The call of `cpu::prove` at `s1`, and Prove's code after it.** `hA` to `hpc`: the cut before the call and the leaf to it; `hn1`, `ht1`: the runtime at the call, and the blocks that Prove gives back
@@ -290,9 +290,9 @@ theorem prove_back {E Stp : MachineState → Prop} (H : Hyp PR c x R r) {P : (Na
     (hA : At2 c.k c.m0 frameSize c.Out NoH callProve P g s (rtRel c.σ₀.own)) (hgw : GW r 0 0 g) (hrate : x.rho < 2 ^ 32) (hbuf : ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0)) (houtp : g 22 = c.outp)
     (hm : Match (callProve.envAt c.k g s.data) wCallProve.S0 s1.data) (hpc : Stop.Ok (callProve.envAt c.k g s.data) c.k s1 (.call cpuProveLabel afterProve.i))
     {σ : RtState} (hn1 : RtNow c σ s1.data.dmem) (ht1 : TodoOk c σ (r.elems 0 ++ r.wb ++ r.bl) r.dh s1.data.dmem)
-    (KP : ∀ g s dp rb, At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own) → Eventually (step1 Host.exe) E s)
-    (hret : Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s1.data ∧ rspOf st.data = rspOf s1.data + 8#64 ∧ CpuProvePostM C c.rt c.S σ x r.program x.rho s1.data st.data) ∨ Stp st) s1) :
-    Eventually (step1 Host.exe) (fun st ↦ E st ∨ Stp st) s1 :=
+    (KP : ∀ g s dp rb, At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own) → Eventually (Host.step) E s)
+    (hret : Eventually (Host.step) (fun st ↦ (st.pc = retOf s1.data ∧ rspOf st.data = rspOf s1.data + 8#64 ∧ CpuProvePostM C c.rt c.S σ x r.program x.rho s1.data st.data) ∨ Stp st) s1) :
+    Eventually (Host.step) (fun st ↦ E st ∨ Stp st) s1 :=
   hret.bind fun _ h ↦ h.elim (fun h ↦ (prove_back_from H hA hgw hrate hbuf houtp hm hpc hn1 ht1 KP h).mono fun _ ↦ .inl) fun h ↦ .done _ (.inr h)
 
 /-- **The call of `cpu::prove`**: from `callProve`, its contract (`CpuProveSpec`), to `afterProve`
@@ -300,7 +300,7 @@ with `PF` in the memory the call leaves (or an allocation failure), then the ent
 theorem prove_final (H : Hyp PR c x R r) (hcpu : CpuProveSpec PR C c.rt c.S x)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH callProve (QCall c x r) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (Host.step) (Final C c x) s := by
   have he := H.he
   have hr := H.hr
   have hp := hA.p

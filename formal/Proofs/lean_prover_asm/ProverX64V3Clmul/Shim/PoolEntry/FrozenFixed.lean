@@ -130,8 +130,8 @@ def NoPoolRun [Host] (Ep : MachineState → Prop) (rt : Runtime) (Sbuild Si k : 
   let cell := tb + addrOf workerIdDtpoffLabel
   let rt' := ProverX64V3Clmul.Runtime.holeRt rt m.dmem
   let Stp := ColdEndStopOf Ep rt' Si tb off start
-  Eventually (step1 Host.exe) (PoolCutOf Ep rt k tb off m) start ∧
-  ∀ t < 6, Eventually (step1 Host.exe) (fun s ↦ (ColdCall Stp rt' (Sbuild - 8) Si cell tb off (k + 2113) a t n s ∨
+  Eventually (Host.step) (PoolCutOf Ep rt k tb off m) start ∧
+  ∀ t < 6, Eventually (Host.step) (fun s ↦ (ColdCall Stp rt' (Sbuild - 8) Si cell tb off (k + 2113) a t n s ∨
     WarmCall Stp rt' (Sbuild - 8) cell tb off (k + 2113) a t s) ∨ Stp s) start
 
 open ProverAsm.Contract.Prove.EntryImage (ColdLibsDf BuildRest) in

@@ -95,7 +95,7 @@ variable [Host] {k : Nat} {c : Call} {Sc S' : Nat} {it : BitVec 64}
 RSI `0`, RDX the task count, the callee-saved registers; memory changed in the return address only. -/
 theorem Call.InlT.enter (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
     {s : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c424 (c.InlT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun e => e.pc = Kraken.label! tlmLabel ∧ retOf e.data = Host.addrOf (k + 425) ∧
+    Eventually (Host.step) (fun e => e.pc = Kraken.label! tlmLabel ∧ retOf e.data = Host.addrOf (k + 425) ∧
       rspOf e.data = c.fbase ∧ reg e.data .rdi = c.fr 176 ∧ reg e.data .rsi = 0 ∧
       (reg e.data .rdx).toNat = c.tpTasks ∧ (∀ r ∈ Open.callee, reg e.data r = reg s.data r) ∧ e.data.df = false ∧
       Kept s.data.dmem e.data.dmem ∧ SameOutside s.data.dmem e.data.dmem (InRange c.fbase 8)) s := by
@@ -234,7 +234,7 @@ theorem Call.InlT.transposed {kt : Nat} (hk : NativeRustcX64.Placed AdditiveNttF
     (hsh : c.OffShared it) (hs : c.PubShared it) (hin : c.InlShared it) (ht : c.ScratchTls it)
     (hS : tlmStack S' + 624 ≤ c.S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c424 (c.InlT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ σ, c.InlinedT k S' σ s.data st) s := by
+    Eventually (Host.step) (fun st => AtStop st ∨ ∃ σ, c.InlinedT k S' σ s.data st) s := by
   have hJ := Call.InlT.job hp hA
   refine (Call.InlT.enter hk hA).bind fun e ⟨hpc, hret, hsp, hdi, hsi, hdx, hsv, hdf, hk1, hs1⟩ => ?_
   obtain ⟨σ, hth, hlive, hown, hpre⟩ := Call.InlT.pre hp hit hSc hsh hs hin ht hS hA hsp hdi hdx hdf hk1 hs1

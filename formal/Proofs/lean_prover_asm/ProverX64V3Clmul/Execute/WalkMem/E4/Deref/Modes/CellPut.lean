@@ -242,7 +242,7 @@ theorem ModeRun.errCallE {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s
         MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' (InRange (c.slot 144) errBytes) eb
           (ret' x' eb) m1 m')
     (hbaby : BabyBlocksPos) {R : MachineState → Prop}
-    (hstop : ∀ m1, u32Arg m1 .rdx = a → reg m1 .rsi = c.ma → Held c s m1.dmem → ∀ st, Stp m1 st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ m1, u32Arg m1 .rdx = a → reg m1 .rsi = c.ma → Held c s m1.dmem → ∀ st, Stp m1 st → Eventually (Host.step) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
       ∀ (x' : Mem GPow) (eb : List Region) (σ' : RtState) (hm' : MemHdrs) (tb' : Option GPowHdr),
       On c { s with σ := σ', mem := x', hm := hm', tb := tb' } L st2.data →
@@ -251,8 +251,8 @@ theorem ModeRun.errCallE {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s
       (∀ r, calleeSaved r = true → reg st2.data r = reg st.data r) →
       (eb = [] → ModeRun c s0 L m0 o1 a2 a3 { s with σ := σ', mem := x', hm := hm', tb := tb' }
         st2.data) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st := by
   have hon := h.run.on
   have hnw := hon.frame_noWrap
   obtain ⟨hwf, hm⟩ := hon.none_match (Host.addrOf (k + i)).toBitVec
@@ -386,8 +386,8 @@ theorem retOk {k : Nat} (hpl : Placed ExecuteMem.code k) {st : MachineState}
     (h13 : reg st.data .r13 = BitVec.ofNat 64 a2) (h15 : reg st.data .r15 = BitVec.ofNat 64 a3)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 5262) →
-      AtTail c s0 L m0 o1 a2 a3 s st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      AtTail c s0 L m0 o1 a2 a3 s st'.data → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hwf, hm⟩ := H.run.on.none_match 0
   have hall := List.all_eq_true.mp hk
   refine walk_cases hpl hw hwf (fun lf hlf ↦ retOk_at (Bool.and_eq_true_iff.mp (hall lf hlf)).1)
@@ -413,8 +413,8 @@ theorem retErr {k : Nat} (hpl : Placed ExecuteMem.code k) {st : MachineState}
       KeepsLocals c false st.data st'.data →
       (∀ {s0 : LS} {eb0 : List Region} {m0 : MachineData}, Step c s0 s eb0 m0 st.data →
         Step c s0 s eb0 m0 st'.data) → ErrFor c st'.data.dmem eb tag →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hwf, hm⟩ := hon.none_match 0
   have hall := List.all_eq_true.mp hk
   refine walk_cases hpl hw hwf (fun lf hlf ↦ retOk_at (Bool.and_eq_true_iff.mp (hall lf hlf)).1)
@@ -509,9 +509,9 @@ theorem put_run {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {
       reg st'.data .r13 = BitVec.ofNat 64 a2 → reg st'.data .r15 = BitVec.ofNat 64 a3 →
       (∀ st'' : MachineState, st''.pc = Host.addrOf (k + 5262) →
         AtTail c s0 L m0 o1 a2 a3 { s with mem := stored s.mem a v } st''.data →
-        Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st'') →
-      Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st') :
-    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st := by
+        Eventually (Host.step) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st'') →
+      Eventually (Host.step) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st') :
+    Eventually (Host.step) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st := by
   have hon := H.run.on
   have E := hon.cellEnv hlt 0
   have P : PutVals (c.env st.data (E3.cellEx s.hm a) [5] 0) pk.lanes (s.mem.cells a) v :=
@@ -631,7 +631,7 @@ theorem cell_put {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) 
     {v : E} (hv1 : WordE st.data.dmem (c.slot 1024) v) (hv2 : WordE st.data.dmem (c.slot 1680) v)
     (hconf : MemConflictSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S) (hbaby : BabyBlocksPos)
     {x : Mem GPow} (hmode : derefMode x s0.r a2 a3 .cell = s.mem.put a v) :
-    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 .cell a2 a3 x) st := by
+    Eventually (Host.step) (ModesPost c k s0 L m0 o1 .cell a2 a3 x) st := by
   obtain ⟨w0, w8, w16⟩ := wordE_lanes hv1
   exact put_run hpl h0 H hw hcls hwSp hSsp hwS hkS hwCf hScf hwC hkC hpc hlt ha
     (H.run.on.putMatch hlt hra h11 h12) hri hri h13 h15 hv1 hv2 ⟨by decide, by decide⟩

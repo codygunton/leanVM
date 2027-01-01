@@ -42,7 +42,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ0 : RtState} {names : List String} {
 theorem freed_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms m0)
     (hS : frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) (HU m0) freed (FreedP rt σ0 names arms m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
+    Eventually (Host.step) (Done rt S σ0 names arms m0) st := by
   obtain ⟨hdf, hcons, hout, σ2, hrt, hng, hlv⟩ := hA.p
   have hreg : (freed.envAt k g st.data).regions = regs8 m0 ++ [] := cut_regions (ex := []) rfl hA rfl
   refine At2.walk hp hA wFreed ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -56,7 +56,7 @@ on it and the return. -/
 theorem e108_final (hp : Placed code k) (hpre : DecodeHintPre rt S σ0 names arms m0)
     (hS : frameSize ≤ S) (hfree : FreeSpec rt Sf) (hSf : Sf + frameSize ≤ S)
     (hA : At2 k m0 frameSize (OutD σ0 S m0) (HU m0) err108 (E108P rt S σ0 names arms m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 names arms m0) st := by
+    Eventually (Host.step) (Done rt S σ0 names arms m0) st := by
   obtain ⟨hdf, hcons, σ1, hrt, hng, hcase⟩ := hA.p
   obtain ⟨hS0, hS1, -⟩ := hpre.1.2.1.1
   have hfs : frameSize = 112 := rfl

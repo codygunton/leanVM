@@ -193,7 +193,7 @@ theorem get_wordG (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
     (hok : (Mapped m.dmem (hintAt hp i) 40 ∧ NoWrap (hintAt hp i) 40) ∧
       ∀ r ∈ c.fixedRegs, Apart (hintAt hp i) 40 r.1 r.2) {cell : Nat} {st0 : MachineState} (hA : AtCellAt k i0 iE m cell st0)
     (hpc : st0.pc = Host.addrOf (k + i0)) (hlt : cell < maxCells) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨ (GotWord c k iCut m (s.mem.word cell) st ∧
+    Eventually (Host.step) (fun st ↦ AllocAbort st ∨ (GotWord c k iCut m (s.mem.word cell) st ∧
       ∀ r ∈ kr, reg st.data r = reg st0.data r)) st0 := by
   obtain ⟨hd0, hrsp0, hdf0, -, hrbp0, hr140, hrax0, -⟩ := hA
   obtain ⟨⟨S0, hw0, hmem0, hrax0', hrbp0', hr140', hrsp0', hex0, hkr0⟩,
@@ -386,7 +386,7 @@ theorem get_wordK (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
     (H : HintPre c s L i n hp sp h sid m) {cell : Nat} {st0 : MachineState}
     (hA : AtCellAt k i0 iE m cell st0) (hpc : st0.pc = Host.addrOf (k + i0))
     (hlt : cell < maxCells) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨ (GotWord c k iCut m (s.mem.word cell) st ∧
+    Eventually (Host.step) (fun st ↦ AllocAbort st ∨ (GotWord c k iCut m (s.mem.word cell) st ∧
       ∀ r ∈ kr, reg st.data r = reg st0.data r)) st0 :=
   get_wordG hpl hw H.on (fun _ ↦ H.r14) H.rbp H.hint_ok hA hpc hlt
 
@@ -398,7 +398,7 @@ theorem get_word' (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
       ∀ r ∈ c.fixedRegs, Apart (hintAt hp i) 40 r.1 r.2) {cell : Nat}
     {st0 : MachineState} (hA : AtCellAt k i0 iE m cell st0) (hpc : st0.pc = Host.addrOf (k + i0))
     (hlt : cell < maxCells) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨ GotWord c k iCut m (s.mem.word cell) st)
+    Eventually (Host.step) (fun st ↦ AllocAbort st ∨ GotWord c k iCut m (s.mem.word cell) st)
       st0 :=
   (get_wordG hpl hw hon (fun _ ↦ hr14m) hrbpm hok hA hpc hlt).mono fun _ h ↦ h.imp_right And.left
 
@@ -408,7 +408,7 @@ theorem get_word (hpl : Placed ExecuteMem.code k) {i0 iHit iMiss iCut iE : Nat}
     (H : HintPre c s L i n hp sp h sid m) {cell : Nat}
     {st0 : MachineState} (hA : AtCellAt k i0 iE m cell st0) (hpc : st0.pc = Host.addrOf (k + i0))
     (hlt : cell < maxCells) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨ GotWord c k iCut m (s.mem.word cell) st)
+    Eventually (Host.step) (fun st ↦ AllocAbort st ∨ GotWord c k iCut m (s.mem.word cell) st)
       st0 :=
   get_word' hpl hw H.on H.r14 H.rbp H.hint_ok hA hpc hlt
 

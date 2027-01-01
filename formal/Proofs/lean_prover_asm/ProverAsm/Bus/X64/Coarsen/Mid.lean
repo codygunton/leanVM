@@ -105,7 +105,7 @@ theorem fresh_blk (hB : Base rt S σ0 m0) (hS : 96 ≤ S) {c : Cut2}
 theorem pm_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 ones) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ones m0 st' ∨
+    Eventually (Host.step) (fun st' => Done rt S σ0 ones m0 st' ∨
       ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) blk (PBlk rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧
         jOf m0 g' = jOf m0 g) st := by
   obtain ⟨hdf, hpos, σ1, hrt, hcase⟩ := hA.p
@@ -132,7 +132,7 @@ theorem pm_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 
 theorem blk_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) blk (PBlk rt σ0 m0 ones) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h2 (PH2 rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧
         jOf m0 g' = jOf m0 g) st := by
   obtain ⟨hdf, ⟨j, hj, hpos, hout⟩, σ1, hrt, h0, hl, hnb, h16⟩ := hA.p

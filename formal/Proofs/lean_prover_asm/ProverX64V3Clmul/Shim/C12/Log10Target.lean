@@ -21,10 +21,10 @@ def log10GotReturn [Host] (rt : Runtime) (S k : Nat) (m : MachineData) : Prop :=
     Host.prog[k]? = some (.instr (.regular .W64 .W64
       (.call (.mem ⟨some .rip, none, .sub (.label (gotLabel "log10")) .after_current_instruction⟩)))) →
     SlotBound m "log10" → StackOk m 8 →
-    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
+    Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m - 8#64) ∧
-    (∀ a, step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
-      StackOk a S ∧ 0 < a.zmms.zmm0.toNat % 2 ^ 64 ∧ a.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet a S) a.dmem → Eventually (step1 Host.exe)
+    (∀ a, Host.step ⟨m, Host.addrOf k⟩ (fun st ↦ st.data = a) →
+      StackOk a S ∧ 0 < a.zmms.zmm0.toNat % 2 ^ 64 ∧ a.zmms.zmm0.toNat % 2 ^ 64 < 2 ^ 63 ∧ rt.DataOk (scratchRet a S) a.dmem → Eventually (Host.step)
         (fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (NoEffectPost S a st.data))
         ⟨m, Host.addrOf k⟩)
 

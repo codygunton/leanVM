@@ -33,14 +33,14 @@ variable [Host] {c : Ctx} {s t w yp : WalkState GPow} {p : Prediction Arg} {n i 
 
 /-- **`continue 'loops` to the loop's head.** -/
 theorem again_head (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c.S + walkFrame))
-    (h : AgainAt c i w es' bl buf σ tb st) (hP : PoolAt c σ tb (bl ++ buf) st.data.dmem) : Eventually (step1 Host.exe) (Face44 c w) st :=
+    (h : AgainAt c i w es' bl buf σ tb st) (hP : PoolAt c σ tb (bl ++ buf) st.data.dmem) : Eventually (Host.step) (Face44 c w) st :=
   (again hp hpre hL hfree h hP).mono fun _ ⟨σ', h⟩ ↦ ⟨es', bl, σ', tb, h⟩
 
 /-- **From the outputs' last drop** (4690): the loop's head at the dispatch's result. -/
 theorem drops_head (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c.S + walkFrame))
     (hcpy : MemcpySpec c.rt (c.S + walkFrame)) (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame)) (hdc : DispatchCounts c)
     (h : DropsDone c s t yp p n es' bl own σ tb st) (hP : PoolAt c σ tb (bl ++ own) st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ w, Dispatch (segMachine c.plan) p (Pass.bs n c.threads) yp (some w) ∧ Face44 c w st') st := by
   exact (h.run hp hL hpre hfree hcpy hdrop hdc hP).bind fun st1 ⟨w, hd, i, es2, bl2, buf, σ2, tb2, hA, hS⟩ ↦
     (again_head hp hpre hL hfree hA hS).mono fun _ h ↦ ⟨w, hd, h⟩

@@ -88,14 +88,14 @@ open ProverAsm.Runtime (AtStop stopEntries)
 /-- The padding's extent's failed allocation. -/
 theorem stop_617 (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 617))
     (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop st :=
+    Eventually (Host.step) AtStop st :=
   stop_call hp vS617 (fun lf h ↦ by
     rw [List.mem_singleton.mp h]; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
 
 /-- The `Vec<Extent>`'s failed allocation. -/
 theorem stop_487 (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 487))
     (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop st :=
+    Eventually (Host.step) AtStop st :=
   stop_call hp vS487 (fun lf h ↦ by
     rw [List.mem_singleton.mp h]; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
 

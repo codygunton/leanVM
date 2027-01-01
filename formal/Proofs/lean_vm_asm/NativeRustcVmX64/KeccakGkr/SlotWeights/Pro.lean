@@ -35,7 +35,7 @@ variable [Host] {k : Nat} {m0 : MachineData} {segment weights slots : Array EW}
 
 theorem prologue (hp : Placed code k) (h : PreOk m0 segment weights slots)
     (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b2Offset) ∧
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + b2Offset) ∧
       ProDone m0 segment weights slots s.data) ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hF : frameBytes = 352 := rfl
   let ret0 := (Host.addrOf (k + b0Offset + b0.length)).toBitVec

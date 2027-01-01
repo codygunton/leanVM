@@ -311,7 +311,7 @@ theorem ensure_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImag
       LinesOffLv c.threads lines (ab ++ own) →
       (∀ b ∈ ab, ∀ q, InRange b.1 b.2 q → ¬ InRegions c.KS.ro q ∧ ¬ c.KS.reads q) →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cLinks0 (fun _ _ ↦ True) g' st' c.rel →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have hD := hA.p
   have F := hD.facts
   obtain ⟨σ, ab, hE, hlo, hoff⟩ := DeltaAt.ends hL (C := cEnsure) rfl hs hh hA

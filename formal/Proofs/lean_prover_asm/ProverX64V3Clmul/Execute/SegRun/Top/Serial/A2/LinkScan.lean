@@ -141,7 +141,7 @@ theorem ow_ghosts [Kraken.Labels] {E : Env} (hs : T.Shape) (hc : E.vars 314 = ct
 /-- **To the scan** (1711 to 1722). -/
 theorem ow0_walk (hX : X.Ok) (L : LinkL X ctrl T) (hA : X.At ow0 nb (OwQ b n s p) g st)
     (kH : ∀ g' st', X.At lk nb (LQ b n s p fun g ↦ LSc T (OwnC p n) ctrl g 0 0 0 0) g' st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   obtain ⟨hgs, -, ⟨σ, hS⟩, hO⟩ := hA.p
   obtain ⟨w1, w2⟩ := L.words hX hS
   have hb3 : (ow0.envAt X.c.k g st.data).base 3 = X.c.ma :=
@@ -212,10 +212,10 @@ theorem mem_loads (hX : X.Ok) (M : MemL X mm hd) (hS : Since X.c X.tb (X.bl ++ X
 theorem lk_step (hX : X.Ok) (M : MemL X mm hd) (L : LinkL X ctrl T) {m lc ld : Nat} (K : LkE X b s m lc ld nb)
     (hA : X.At lk nb (LQ b n s p fun g ↦ LSc T (OwnC p n) ctrl g G j0 v v) g st)
     (kF : NoOwn p n T → ∀ g' st', X.At fs nb (FsQ b n s p mm hd 1) g' st' ∨ X.At fs' nb (FsQ b n s p mm hd 1) g' st' →
-      Eventually (step1 Host.exe) R st')
-    (kB : ∀ i g' st', X.At lb nb (LQ b n s p (LbQ p n ctrl T G j0 v i)) g' st' → Eventually (step1 Host.exe) R st')
-    (kG : ∀ g' st', X.At lg nb (LQ b n s p (LgQ p n ctrl T G j0 v)) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st')
+    (kB : ∀ i g' st', X.At lb nb (LQ b n s p (LbQ p n ctrl T G j0 v i)) g' st' → Eventually (Host.step) R st')
+    (kG : ∀ g' st', X.At lg nb (LQ b n s p (LgQ p n ctrl T G j0 v)) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hgs, -, ⟨σ, hS⟩, hO, S⟩ := hA.p
   have h2 := K.two
   have hlt := K.lt
@@ -329,9 +329,9 @@ theorem lk_step (hX : X.Ok) (M : MemL X mm hd) (L : LinkL X ctrl T) {m lc ld : N
 
 /-- **The next group** (1727 to itself or 1739). -/
 theorem lg_step (hX : X.Ok) (L : LinkL X ctrl T) (hA : X.At lg nb (LQ b n s p (LgQ p n ctrl T G j0 v)) g st)
-    (kB : ∀ i g' st', X.At lb nb (LQ b n s p (LbQ p n ctrl T (G + 1) 0 v i)) g' st' → Eventually (step1 Host.exe) R st')
-    (kG : ∀ g' st', X.At lg nb (LQ b n s p (LgQ p n ctrl T (G + 1) 0 v)) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kB : ∀ i g' st', X.At lb nb (LQ b n s p (LbQ p n ctrl T (G + 1) 0 v i)) g' st' → Eventually (Host.step) R st')
+    (kG : ∀ g' st', X.At lg nb (LQ b n s p (LgQ p n ctrl T (G + 1) 0 v)) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨-, -, ⟨σ, hS⟩, hO, S, hv, hz⟩ := hA.p
   obtain ⟨hnx, -⟩ := (S.it hv).next L.shape hz
   have hb13 : (lg.envAt X.c.k g st.data).base 13 = g 296 :=
@@ -367,9 +367,9 @@ theorem lg_step (hX : X.Ok) (L : LinkL X ctrl T) (hA : X.At lg nb (LQ b n s p (L
 /-- **A bucket's key** (1739) against the two own ranges. -/
 theorem lb_step (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (L : LinkL X ctrl T) (E32 : End32 p n)
     (hA : X.At lb [(b, 8 * (s + 1))] (LQ b n s p (LbQ p n ctrl T G j0 v i)) g st)
-    (kP : ¬ NoOwn p n T → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st')
+    (kP : ¬ NoOwn p n T → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st')
     (kS : ∀ j1 g' st', X.At lk [(b, 8 * (s + 1))] (LQ b n s p fun g ↦ LSc T (OwnC p n) ctrl g G j1 (v + 1) (v + 1)) g' st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   obtain ⟨-, -, ⟨σ, hS⟩, hO, S, B⟩ := hA.p
   obtain ⟨-, hi, hf, -⟩ := B.facts S
   obtain ⟨hk, -⟩ := L.keyAt hX hS (L.mask_ne B.lt) hi hf
@@ -396,12 +396,12 @@ theorem lb_step (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (L : L
     show (!SBool.eval _ _) = _
     rw [c4]
   have go : ∀ {U : SState} {st' : MachineState}, ¬ OwnC p n (T.key i) → Match (lb.envAt X.c.k g st.data) U st'.data →
-      st'.pc = Host.addrOf (X.c.k + 1722) → edgeOk2 σLb0 lb lk 13 U [] = true → Eventually (step1 Host.exe) R st' :=
+      st'.pc = Host.addrOf (X.c.k + 1722) → edgeOk2 σLb0 lb lk 13 U [] = true → Eventually (Host.step) R st' :=
     fun hno hm hpc hok ↦ kS _ _ _ (Px.nextRo (B := lk) (ws0 := [(298, 4)]) (ws := []) (ro := []) (bd := []) hX hA rfl rfl rfl
       (by decide) (by decide) rfl hm hpc (by decide) hok ok_Lb.2.1 (fun q hq ↦ absurd hq List.not_mem_nil)
       (fun q hq ↦ absurd hq List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil) ⟨hO, S.pass B hno rfl rfl rfl rfl⟩)
   have fail : ∀ {U : SState} {st' : MachineState}, OwnC p n (T.key i) → Match (lb.envAt X.c.k g st.data) U st'.data →
-      st'.pc = Host.addrOf (X.c.k + 1541) → edgeOk2 σLb2 lb d184 13 U [] = true → Eventually (step1 Host.exe) R st' :=
+      st'.pc = Host.addrOf (X.c.k + 1541) → edgeOk2 σLb2 lb d184 13 U [] = true → Eventually (Host.step) R st' :=
     fun hyes hm hpc hok ↦ d184_walk hX hfree (B := (b, 8 * (s + 1))) (Px.next0 (B := d184) (ws0 := [(298, 4)]) (bd :=
         []) hX hA
       rfl rfl rfl rfl rfl (fun q hq ↦ absurd hq List.not_mem_nil) hm hpc (by decide) hok ok_Lb.2.2.2.2.2.1
@@ -441,9 +441,9 @@ theorem lb_step (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (L : L
 
 /-- Past the groups without a full bucket. -/
 theorem lgroups_walk (hX : X.Ok) (L : LinkL X ctrl T)
-    (kB : ∀ G i j0 g' st', X.At lb nb (LQ b n s p (LbQ p n ctrl T G j0 v i)) g' st' → Eventually (step1 Host.exe) R st') :
+    (kB : ∀ G i j0 g' st', X.At lb nb (LQ b n s p (LbQ p n ctrl T G j0 v i)) g' st' → Eventually (Host.step) R st') :
     ∀ (N G j0 : Nat) (g : Nat → BitVec 64) (st : MachineState), T.mask < 16 * G + N →
-      X.At lg nb (LQ b n s p (LgQ p n ctrl T G j0 v)) g st → Eventually (step1 Host.exe) R st := by
+      X.At lg nb (LQ b n s p (LgQ p n ctrl T G j0 v)) g st → Eventually (Host.step) R st := by
   intro N
   induction N with
   | zero =>
@@ -459,13 +459,13 @@ theorem lgroups_walk (hX : X.Ok) (L : LinkL X ctrl T)
 theorem links_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (M : MemL X mm hd) (L : LinkL X ctrl T)
     (E32 : End32 p n) {m lc ld : Nat} (K : LkE X b s m lc ld [(b, 8 * (s + 1))])
     (hA : X.At ow0 [(b, 8 * (s + 1))] (OwQ b n s p) g st)
-    (kP : ¬ NoOwn p n T → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st')
+    (kP : ¬ NoOwn p n T → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st')
     (kF : NoOwn p n T → ∀ g' st', X.At fs [(b, 8 * (s + 1))] (FsQ b n s p mm hd 1) g' st' ∨
-      X.At fs' [(b, 8 * (s + 1))] (FsQ b n s p mm hd 1) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      X.At fs' [(b, 8 * (s + 1))] (FsQ b n s p mm hd 1) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have key : ∀ (N v G j0 : Nat) (g : Nat → BitVec 64) (st : MachineState), T.fullList.length ≤ v + N →
       X.At lk [(b, 8 * (s + 1))] (LQ b n s p fun g ↦ LSc T (OwnC p n) ctrl g G j0 v v) g st →
-      Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st := by
     intro N
     induction N with
     | zero =>
@@ -478,7 +478,7 @@ theorem links_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (M 
     | succ N ih =>
       intro v G j0 g st hN hA
       have kB : ∀ G i j0 g' st', X.At lb [(b, 8 * (s + 1))] (LQ b n s p (LbQ p n ctrl T G j0 v i)) g' st' →
-          Eventually (step1 Host.exe) R st' := fun G i j0 g' st' h ↦
+          Eventually (Host.step) R st' := fun G i j0 g' st' h ↦
         lb_step hX hfree L E32 h kP fun j1 g2 st2 h2 ↦ ih (v + 1) G j1 g2 st2 (by omega) h2
       exact lk_step hX M L K hA kF (fun i g' st' h ↦ kB G i j0 g' st' h) fun g' st' h ↦
         lgroups_walk hX L kB (T.mask + 1) G j0 g' st' (by omega) h

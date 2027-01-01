@@ -221,7 +221,7 @@ theorem out11_step (hp : Placed code k) {Sl Sp Sq Sr Sm Sd : Nat} (hll : LayoutL
     (hdrop : DropFormsSpec rt Sd) (hSd : Sd + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (kH 11) (FS rt σ0 m0 (rBK 11) [] kBl (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 (kH 12) (FS rt σ0 m0 (rBK 12) [] kBl (fun _ => True) 12) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨a0, b0, dg, lg, bn, al, ok, cv, rsp, rdi, e1, e2, r9, tg, un⟩ := KH11_ok

@@ -341,9 +341,9 @@ theorem to_d73 (h : SHyp c) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
 
 /-- **`c63`'s walk**: no hint record to `e65`; else to `d0`. -/
 theorem stepC63 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (step1 Host.exe) Q s)
-    (kD : ∀ g s, AtS c d0 (PD0 c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c c63 (PC63 c) g s → Eventually (step1 Host.exe) Q s := by
+    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (Host.step) Q s)
+    (kD : ∀ g s, AtS c d0 (PD0 c) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c c63 (PC63 c) g s → Eventually (Host.step) Q s := by
   intro g s hA
   have hrs : c63.rs.take 6 = baseRs := rfl
   have hJ := hA.p
@@ -416,10 +416,10 @@ theorem pcOf_getD {i : Nat} (hi : i < c.A.hints.length) :
 /-- **`d0`'s walk**: record `0`'s `pc` past the instructions to `errOps`; else one record to `e65`,
 more to `d73`. -/
 theorem stepD0 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (step1 Host.exe) Q s)
-    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (step1 Host.exe) Q s)
-    (kL : ∀ g s, AtS c d73 (PD73 c 1) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c d0 (PD0 c) g s → Eventually (step1 Host.exe) Q s := by
+    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (Host.step) Q s)
+    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (Host.step) Q s)
+    (kL : ∀ g s, AtS c d73 (PD73 c 1) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c d0 (PD0 c) g s → Eventually (Host.step) Q s := by
   intro g s hA
   have hrs : d0.rs.take 6 = baseRs := rfl
   obtain ⟨hJ, hne, h147⟩ := hA.p
@@ -536,10 +536,10 @@ theorem ev_last (h : SHyp c) {env : Env} {i : Nat} (hi : i < c.A.hints.length)
 /-- **`d73`'s walk** at record `i`: its `pc` past the instructions or below the last, to `errOps`;
 else, counted, on to record `i + 1` or past the last to `e65`. -/
 theorem stepD73 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} {i : Nat}
-    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (step1 Host.exe) Q s)
-    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (step1 Host.exe) Q s)
-    (kL : ∀ g s, AtS c d73 (PD73 c (i + 1)) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c d73 (PD73 c i) g s → Eventually (step1 Host.exe) Q s := by
+    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (Host.step) Q s)
+    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (Host.step) Q s)
+    (kL : ∀ g s, AtS c d73 (PD73 c (i + 1)) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c d73 (PD73 c i) g s → Eventually (Host.step) Q s := by
   intro g s hA
   have hrs : d73.rs.take 6 = baseRs := rfl
   obtain ⟨hJ, hi1, hi, lists, hle, hchk, h140, h141, h142, h143, h147⟩ := hA.p
@@ -692,10 +692,10 @@ theorem stepD73 (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop} 
 
 /-- **The `pc`s' loop from record `i`**, `k` records left: to `errOps` or `e65`. -/
 theorem loopD (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (step1 Host.exe) Q s)
-    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (step1 Host.exe) Q s) :
+    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (Host.step) Q s)
+    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (Host.step) Q s) :
     ∀ k i, c.A.hints.length - i = k → ∀ g s, AtS c d73 (PD73 c i) g s →
-      Eventually (step1 Host.exe) Q s := by
+      Eventually (Host.step) Q s := by
   intro k
   induction k with
   | zero => exact fun i hk g s hA ↦ absurd hA.p.2.2.1 (by omega)
@@ -704,9 +704,9 @@ theorem loopD (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
 
 /-- **Phase D**: from `c63`, the `pc`s checked, to `e65`; a `pc` refused, to `errOps`. -/
 theorem phaseD (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (step1 Host.exe) Q s)
-    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c c63 (PC63 c) g s → Eventually (step1 Host.exe) Q s :=
+    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (Host.step) Q s)
+    (kE : ∀ g s, AtS c e65 (PE65 c) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c c63 (PC63 c) g s → Eventually (Host.step) Q s :=
   stepC63 h hp kE (stepD0 h hp kO kE (loopD h hp kO kE _ 1 rfl))
 
 end
@@ -915,7 +915,7 @@ theorem call_stepSM (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
     {todo : List HeapBlock} {σ : RtState} (hn : RtNow c.rc σ s1.data.dmem) (hth : SameThreads c.σ₀ σ)
     (hk : KeptRel (rtRel c.σ₀.own) c.m0.dmem s1.data.dmem) (hrsp : rspOf s1.data = c.base)
     {Qc : MachineData → MachineData → Prop} {E : MachineState → Prop}
-    (hcall : Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s1.data ∧ rspOf st.data = rspOf s1.data + 8#64 ∧
+    (hcall : Eventually (Host.step) (fun st ↦ (st.pc = retOf s1.data ∧ rspOf st.data = rspOf s1.data + 8#64 ∧
       Qc s1.data st.data) ∨ E st) ⟨s1.data, Kraken.label! l⟩) (hi : B.i = i)
     {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : List (Nat × Nat × Nat)}
     {clim : List (Nat × Nat × Nat)} {G : BitVec 64 → Prop} (hG : ∀ a, G a → c.rc.Fresh a ∨ c.SM a)
@@ -930,7 +930,7 @@ theorem call_stepSM (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
       (RtNow c.rc σ' s2.data.dmem → SameThreads c.σ₀ σ' → (TodoOk c.rc σ todo s1.data.dmem s1.data.dmem →
           TodoOk c.rc σ' todo s1.data.dmem s2.data.dmem) → KeptRel (rtRel c.σ₀.own) c.m0.dmem s2.data.dmem →
         P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2.data)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s2 ↦ AtS c B P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2 ∨ E s2) s1 := by
   have hr := call_retSM h hrs hlab hA hheld hm hpc hn hth hk hrsp hi hG hok hB6 hBal hBbd hcv hQ
   have hs : s1 = ⟨s1.data, Kraken.label! l⟩ := by
@@ -1006,8 +1006,8 @@ abbrev PKR (c : SC) (g : Nat → BitVec 64) (d : MachineData) : Prop := PE65 c g
 /-- **`e65`'s walk**: `RandomState::new`'s keys, used with its continuation from `kR`. -/
 theorem stepE65_cont (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
     (hks : RandomStateCont Q c.rt c.S c.SM c.tb c.m0.dmem)
-    (kK : ∀ g s, AtS c kR (PKR c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c e65 (PE65 c) g s → Eventually (step1 Host.exe) Q s := by
+    (kK : ∀ g s, AtS c kR (PKR c) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c e65 (PE65 c) g s → Eventually (Host.step) Q s := by
   intro g s hA
   have hrs : e65.rs.take 6 = baseRs := rfl
   obtain ⟨hJ, lists, hle, hchk, h140⟩ := hA.p
@@ -1089,8 +1089,8 @@ theorem stepE65_cont (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → P
 /-- **`e65`'s walk**: `RandomState::new`'s keys, its return at `kR`, or its stop in `E`. -/
 theorem stepE65Or (h : SHyp c) (hp : Placed code c.k) {E : MachineState → Prop}
     (hks : RandomStateFrom E c.rt c.S c.SM c.tb c.m0.dmem) {Q : MachineState → Prop} (kE : ∀ s, E s → Q s)
-    (kK : ∀ g s, AtS c kR (PKR c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c e65 (PE65 c) g s → Eventually (step1 Host.exe) Q s :=
+    (kK : ∀ g s, AtS c kR (PKR c) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c e65 (PE65 c) g s → Eventually (Host.step) Q s :=
   stepE65_cont h hp (hks.cont kE) kK
 
 /-! ## Phase C's loop -/
@@ -1100,10 +1100,10 @@ theorem loopC (h : SHyp c) (hp : Placed code c.k)
     (hdo : ∃ kd, Placed ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code kd ∧
       Kraken.label! "_RNvCs4d0hOShpCcT_17leanvm_prover_pin9decode_op" = Host.addrOf kd)
     (hS : 88 ≤ c.S) {Q : MachineState → Prop}
-    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (step1 Host.exe) Q s)
-    (kC : ∀ g s, AtS c c63 (PC63 c) g s → Eventually (step1 Host.exe) Q s) :
+    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (Host.step) Q s)
+    (kC : ∀ g s, AtS c c63 (PC63 c) g s → Eventually (Host.step) Q s) :
     ∀ k j, c.A.instructions.length - j = k → ∀ ps g s, AtS c l59 (PL59 c j ps) g s →
-      Eventually (step1 Host.exe) Q s := by
+      Eventually (Host.step) Q s := by
   intro k
   induction k with
   | zero => exact fun j hk ps g s hA ↦ absurd hA.p.1 (by omega)
@@ -1118,10 +1118,10 @@ theorem phaseC (h : SHyp c) (hp : Placed code c.k)
     (hdo : ∃ kd, Placed ProverX64V3Clmul.Prove.LeanvmProverPinDecodeOp.code kd ∧
       Kraken.label! "_RNvCs4d0hOShpCcT_17leanvm_prover_pin9decode_op" = Host.addrOf kd)
     (hS : 88 ≤ c.S) {Q : MachineState → Prop}
-    (kN : ∀ g s, AtS c errNames (PErrNames c) g s → Eventually (step1 Host.exe) Q s)
-    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (step1 Host.exe) Q s)
-    (kC : ∀ g s, AtS c c63 (PC63 c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c c56 (PC56 c) g s → Eventually (step1 Host.exe) Q s :=
+    (kN : ∀ g s, AtS c errNames (PErrNames c) g s → Eventually (Host.step) Q s)
+    (kO : ∀ g s, AtS c errOps (PErrOps c) g s → Eventually (Host.step) Q s)
+    (kC : ∀ g s, AtS c c63 (PC63 c) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c c56 (PC56 c) g s → Eventually (Host.step) Q s :=
   stepC56 h hp hvw (stepVR h hp kN kC (loopC h hp hdo hS kO kC _ 0 rfl []))
 
 
@@ -1284,9 +1284,9 @@ theorem kR_group (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState} (hA : A
 
 /-- **`kR`'s walk**: no list to `group` (the empty map), else to `r67`. -/
 theorem stepKR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kG : ∀ g s, AtS c group (PGroup c) g s → Eventually (step1 Host.exe) Q s)
-    (kM : ∀ g s, AtS c r67 (PR67 c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c kR (PKR c) g s → Eventually (step1 Host.exe) Q s := by
+    (kG : ∀ g s, AtS c group (PGroup c) g s → Eventually (Host.step) Q s)
+    (kM : ∀ g s, AtS c r67 (PR67 c) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c kR (PKR c) g s → Eventually (Host.step) Q s := by
   intro g s hA
   have hJ := hA.p.1
   obtain ⟨-, -, -, hb⟩ := prog_len hJ
@@ -1685,8 +1685,8 @@ theorem r67_ghosts {g : Nat → BitVec 64} {d : MachineData} {s2 : MachineData} 
 return at `rR`. -/
 theorem stepR67 (h : SHyp c) (hp : Placed code c.k) (hrh : HintsRehashSpec c.H c.rt c.S)
     {Q : MachineState → Prop}
-    (kRR : ∀ g s, AtS c rR (PRR c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c r67 (PR67 c) g s → Eventually (step1 Host.exe) Q s := by
+    (kRR : ∀ g s, AtS c rR (PRR c) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c r67 (PR67 c) g s → Eventually (Host.step) Q s := by
   intro g s hA
   have hrs : r67.rs.take 6 = baseRs := rfl
   obtain ⟨⟨hJ, lists, hle, hchk, h140⟩, hne⟩ := hA.p
@@ -1824,9 +1824,9 @@ theorem stepR67 (h : SHyp c) (hp : Placed code c.k) (hrh : HintsRehashSpec c.H c
 /-- **`rR`'s walk**: `reserve_rehash` refused, to `errMap` with `ALLOC_FAILED`; granted, to
 `group`. -/
 theorem stepRR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kM : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s)
-    (kG : ∀ g s, AtS c group (PGroup c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c rR (PRR c) g s → Eventually (step1 Host.exe) Q s := by
+    (kM : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (Host.step) Q s)
+    (kG : ∀ g s, AtS c group (PGroup c) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c rR (PRR c) g s → Eventually (Host.step) Q s := by
   intro g s hA
   have hrs : rR.rs.take 6 = baseRs := rfl
   obtain ⟨hJ, lists, hchk, hres⟩ := hA.p
@@ -1939,9 +1939,9 @@ theorem stepRR (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
 /-- **`r67`'s walk to its ends**: `reserve_rehash` refused, to `errMap`; granted, to `group`. -/
 theorem r67Walk (h : SHyp c) (hp : Placed code c.k) (hrh : HintsRehashSpec c.H c.rt c.S)
     {Q : MachineState → Prop}
-    (kM : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s)
-    (kG : ∀ g s, AtS c group (PGroup c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c r67 (PR67 c) g s → Eventually (step1 Host.exe) Q s :=
+    (kM : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (Host.step) Q s)
+    (kG : ∀ g s, AtS c group (PGroup c) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c r67 (PR67 c) g s → Eventually (Host.step) Q s :=
   stepR67 h hp hrh (stepRR h hp kM kG)
 
 end

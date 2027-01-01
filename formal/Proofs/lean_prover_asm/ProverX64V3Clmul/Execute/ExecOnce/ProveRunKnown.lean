@@ -69,7 +69,7 @@ theorem prove_run_pool_causes {E' : MachineState → Prop}
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
+    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       RunOut md (fun st ↦ AtStop st ∨ OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩ st) AtStop (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
       ∀ q, RunStop md AtStop (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
         RunStop md AtStop E' Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
@@ -99,7 +99,7 @@ theorem prove_run_pool {E' : MachineState → Prop}
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
+    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       RunOut md (fun st ↦ AtStop st ∨ OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩ st) AtStop (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
       ∀ q, RunStop md AtStop (OrUnmet E' ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
         RunStop md AtStop E' LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
@@ -128,7 +128,7 @@ theorem prove_run_known_causes
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
+    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       RunOut md (fun st ↦ AtStop st ∨ OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) AtStop (OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) Lc C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
       ∀ q, RunStop md AtStop (OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
         RunStop md AtStop (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) Lc (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=
@@ -158,7 +158,7 @@ theorem prove_run_known
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
+    Eventually (Host.step) (fun st ↦ ∃ l, Steps ⟨b.m0, Host.addrOf b.k⟩ l st ∧
       RunOut md (fun st ↦ AtStop st ∨ OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩ st) AtStop (OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) LayoutCause C₀ b tb off cd S k ks ke M t x Rp (⟨b.m0, Host.addrOf b.k⟩ :: l) ∧
       ∀ q, RunStop md AtStop (OrUnmet (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q →
         RunStop md AtStop (KnownEnd kl W ⟨b.m0, Host.addrOf b.k⟩) LayoutCause (Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩) b tb off cd q) ⟨b.m0, Host.addrOf b.k⟩ :=

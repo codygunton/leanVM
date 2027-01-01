@@ -125,7 +125,7 @@ theorem d3_cold {Gs : MachineState → Prop} (hp : Placed code cd) {kR kL kLin S
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328) (hd : DrainSpecMachine rt Sd cell off)
         (Lo : LoneLib rt tb)
     (hA : AtT cd m0 c1856 (S3.PD (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0) g s) :
-    Eventually (step1 Host.exe) (fun e ↦ FailStop e ∨ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e ∨
+    Eventually (Host.step) (fun e ↦ FailStop e ∨ Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e ∨
       Gs e ∨ Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e) s :=
   (d3_cold_call hp hpR hpL hpLin hup hl hi hc h hL hlt h8 hSi hbud hS hSd hlin hd Lo hA).eventually (fun _ h ↦ h.imp_right (·.elim (fun h ↦ .inl h.2) fun ⟨_, _, _, h, _⟩ ↦ nomatch h)) (fun _ h ↦ .inr (.inr (.inl h)))
     fun _ _ _ _ _ h ↦ h.imp_right (·.elim (fun h ↦ nomatch h.1) fun ⟨_, _, _, _, h⟩ ↦ .inr (.inr h.cold3))
@@ -149,7 +149,7 @@ theorem cold_2009 {Gs : MachineState → Prop} {Stp : MachineState → Prop} [hs
     (hA : AtB cd σ0 1 (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PEAt
         (some n) rt S σ0 1 pool wp cell
       (coldScratch tb off line) a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g s) :
-    Eventually (step1 Host.exe) (fun e ↦ Stp e ∨ (∃ g s, Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e) ∨
+    Eventually (Host.step) (fun e ↦ Stp e ∨ (∃ g s, Lone3 rt S σ0 n pool wp cell tb off line a cd m0 g s e) ∨
       Gs e ∨ D2.Cold2 rt Si S σ0 n pool wp cell tb off line a cd m0 e ∨
       ∃ g s, Cold3 rt Si S σ0 n pool wp cell tb off line a cd S'' Sd m0 g s e) s := by
   refine (D2.d2_cold hp hup hl hi hc h hlt h8 hSi hSr hms hA).bind fun e1 h1 ↦ ?_

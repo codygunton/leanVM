@@ -167,7 +167,7 @@ theorem entry_wf (hpre : StartK.FromUtf8Pre S bs m0) :
 
 /-- **The entry**: no byte, the valid end; else `.LBB86_4` at `0`, a window of `min n 4`. -/
 theorem entry_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0) :
-    Eventually (step1 Host.exe) (fun st ↦ Q k bs m0 st ∨
+    Eventually (Host.step) (fun st ↦ Q k bs m0 st ∨
       ∃ j g, At2 k m0 24 NoOut NoH (node j) (fact bs m0 j) g st) ⟨m0, Host.addrOf k⟩ := by
   have hlt := hpre.2.2.2.2.2.2.2.2.1
   have hlt64 : bs.length < 2 ^ 64 := Nat.lt_trans hlt (by decide)
@@ -213,7 +213,7 @@ theorem entry_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0) :
       exact rcx_eval h3 hlt64
     have go : ∀ K, 1 ≤ K → K ≤ 4 → (K = 4 ∨ K = bs.length) → K ≤ bs.length →
         edgeOk2 (σOf wEntry.S1) entry (byte K) 2 wEntry.S1 lim = true →
-        Eventually (step1 Host.exe) (fun st ↦ Q k bs m0 st ∨
+        Eventually (Host.step) (fun st ↦ Q k bs m0 st ∨
           ∃ j g, At2 k m0 24 NoOut NoH (node j) (fact bs m0 j) g st) st' := by
       intro K hK1 hK4 hKe hKn he
       obtain ⟨g', hA', h19'⟩ := to_loop hpre hA (dirty0 rfl) rfl hm hpc he (c := 0)
@@ -239,7 +239,7 @@ theorem entry_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0) :
 /-- **A node's step.** -/
 theorem node_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0) (j : Nd) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 24 NoOut NoH (node j) (fact bs m0 j) g st) :
-    Eventually (step1 Host.exe) (Next k bs m0 (μ bs j g)) st := by
+    Eventually (Host.step) (Next k bs m0 (μ bs j g)) st := by
   cases j with
   | head => exact head_step hp hpre hA
   | blk => exact blk_step hp hpre hA
@@ -258,7 +258,7 @@ theorem node_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0) (j : 
 theorem loop_spec (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0) {j : Nd}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 24 NoOut NoH (node j) (fact bs m0 j) g st) :
-    Eventually (step1 Host.exe) (Q k bs m0) st :=
+    Eventually (Host.step) (Q k bs m0) st :=
   loop (fun n st ↦ ∃ j g, n = μ bs j g ∧ At2 k m0 24 NoOut NoH (node j) (fact bs m0 j) g st)
     (fun _ _ ⟨j, _, hn, h⟩ ↦ Eventually.mono (node_step hp hpre j h) fun _ h' ↦
       h'.imp id fun ⟨j', g', h2, hlt⟩ ↦ ⟨_, hn ▸ hlt, j', g', rfl, h2⟩) ⟨j, g, rfl, hA⟩
@@ -268,7 +268,7 @@ theorem loop_spec (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0) {j : 
 /-- **An end** writes the result and returns: `StartK.FromUtf8Post`, the word at `out` `0` or `1`. -/
 theorem end_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0) {st : MachineState}
     (hQ : Q k bs m0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       StartK.FromUtf8Post S bs m0 st'.data ∧ (fieldOf st'.data.dmem (out m0) 0 = 0 ∨
         fieldOf st'.data.dmem (out m0) 0 = 1)) st := by
   have hpre' := hpre

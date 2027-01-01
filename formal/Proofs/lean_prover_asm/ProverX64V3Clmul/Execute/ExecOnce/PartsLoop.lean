@@ -278,7 +278,7 @@ theorem part_names (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : St
     (hbcmp : BcmpSpecDf c.S) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (hfree : FreeSpec c.rt c.S) (hmal : MallocSpec c.rt c.S)
     (hx : PartsH c g0 x) (ht : t < x.T) (hA : At492 k c D g0 x t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At800 k c D g0 x t st' ∨ AllocAbort st') st := by
+    Eventually (Host.step) (fun st' ↦ At800 k c D g0 x t st' ∨ AllocAbort st') st := by
   obtain ⟨H, ss, ps, tm, hsv, g, hS, hst, hG, hH, h71, hA⟩ := hA
   -- the part's blocks first
   have hbl : RemBlk x.ph x.T t ++ x.E = (x.ph t).names.block 24 ++
@@ -388,7 +388,7 @@ theorem part_names (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : St
 /-- **A part's ids** pushed, its ids' and global ids' buffers freed. -/
 theorem part_ids (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : FreeSpec c.rt c.S) (hx : PartsH c g0 x)
     (ht : t < x.T) (hA : At800 k c D g0 x t st) :
-    Eventually (step1 Host.exe) (AtDone k c D c849 g0 x (t + 1) fun g ↦ g 55 = x.sp + BitVec.ofNat 64 (56 * t)) st := by
+    Eventually (Host.step) (AtDone k c D c849 g0 x (t + 1) fun g ↦ g 55 = x.sp + BitVec.ofNat 64 (56 * t)) st := by
   obtain ⟨H, ss, ps, tm, hsv, gl, g2, g, hS, hst, hgl, hglt, hn32, hG, hH, h55, ile, ilt, hA⟩ := hA
   have hP : PIds c g0 g2 _ _ (x.ph t) (x.part t) g st.data := hA.p
   have hroom := hst.room
@@ -514,7 +514,7 @@ theorem part_ids (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : Fr
 /-- **The last part, or the next one.** -/
 theorem part_next (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hx : PartsH c g0 x) (ht : t < x.T)
     (hA : AtDone k c D c849 g0 x (t + 1) (fun g ↦ g 55 = x.sp + BitVec.ofNat 64 (56 * t)) st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (t + 1 = x.T ∧ AtDone k c D c925 g0 x x.T (fun _ ↦ True) st') ∨
+    Eventually (Host.step) (fun st' ↦ (t + 1 = x.T ∧ AtDone k c D c925 g0 x x.T (fun _ ↦ True) st') ∨
       (t + 1 < x.T ∧ At492 k c D g0 x (t + 1) st')) st := by
   obtain ⟨H, ss, ps, tm, hsv, g, hS, hst, hG, hH, h55, hA⟩ := hA
   have hP : PAft c g0 _ _ g st.data := hA.p
@@ -546,7 +546,7 @@ theorem parts_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : St
     (hbcmp : BcmpSpecDf c.S) (hgs : GrowOneSpecForAlloc blockGrowOneSym 40 8 c.rt c.S)
     (hgp : GrowOneSpecForAlloc usizeGrowOneSym 8 8 c.rt c.S) (hfree : FreeSpec c.rt c.S) (hmal : MallocSpec c.rt c.S)
     (hx : PartsH c g0 x) : ∀ (r t : Nat) (st : MachineState), t < x.T → x.T ≤ t + r → At492 k c D g0 x t st →
-      Eventually (step1 Host.exe) (fun st' ↦ AtDone k c D c925 g0 x x.T (fun _ ↦ True) st' ∨
+      Eventually (Host.step) (fun st' ↦ AtDone k c D c925 g0 x x.T (fun _ ↦ True) st' ∨
         AllocAbort st') st := by
   intro r
   induction r with

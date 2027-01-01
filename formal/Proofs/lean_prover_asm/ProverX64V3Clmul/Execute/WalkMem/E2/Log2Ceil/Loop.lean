@@ -159,7 +159,7 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
 theorem setup_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {x0 : Mem GPow}
     {h : BitVec 64} {b nb : Nat} (hnb : nb ≠ 0) (hbb : b + nb ≤ maxCells) {st : MachineState}
     (hA : AtSetup c k s L m x0 h b nb st) :
-    ∃ s1, s1.mem = x0 ∧ Eventually (step1 Host.exe) (AtHead c k s L m h b nb s1 0) st := by
+    ∃ s1, s1.mem = x0 ∧ Eventually (Host.step) (AtHead c k s L m h b nb s1 0) st := by
   obtain ⟨hpc, ⟨s1, hx0, hI, hrbp⟩, hrax, hrbx⟩ := hA
   refine ⟨s1, hx0, ?_⟩
   have hon := hI.1
@@ -208,7 +208,7 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {h : BitV
     {a : BitVec 64} (ha : reg st.data .r11 = a)
     (hok : (Mapped st.data.dmem a 24 ∧ NoWrap a 24) ∧ ∀ r ∈ c.fixedRegs, Apart a 24 r.1 r.2)
     (hv : WordE st.data.dmem a (s1.mem.word (b + j))) :
-    Eventually (step1 Host.exe) (Next c k s L m h b nb s1 j) st := by
+    Eventually (Host.step) (Next c k s L m h b nb s1 j) st := by
   have hon := hI.1
   set env := c.env st.data [(a, 24)] [5] 0 with henv
   have hb5 : env.regions[5]? = some (a, 24) := rfl
@@ -319,7 +319,7 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {h : BitV
 theorem head_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {h : BitVec 64}
     {b nb j : Nat} {s1 : LS} (hnb : nb ≤ 128) (hbb : b + nb ≤ maxCells) {st : MachineState}
     (hA : AtHead c k s L m h b nb s1 j st) :
-    Eventually (step1 Host.exe) (Next c k s L m h b nb s1 j) st := by
+    Eventually (Host.step) (Next c k s L m h b nb s1 j) st := by
   obtain ⟨hpc, hj, hI, hrbp, hcx, hdx, hax, hdi, hr8, hsi, hr9, hr10⟩ := hA
   have hon := hI.1
   have Hh := hon.held
@@ -344,7 +344,7 @@ theorem head_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {h : BitV
       ∀ {a : BitVec 64}, reg st2.data .r11 = a →
       ((Mapped st2.data.dmem a 24 ∧ NoWrap a 24) ∧ ∀ r ∈ c.fixedRegs, Apart a 24 r.1 r.2) →
       WordE st2.data.dmem a (s1.mem.word (b + j)) →
-      Eventually (step1 Host.exe) (Next c k s L m h b nb s1 j) st2 := by
+      Eventually (Host.step) (Next c k s L m h b nb s1 j) st2 := by
     intro st2 hpc2 hI2 hk2 a ha hok hv
     have kr : ∀ x, x ∈ loopRegs → reg st2.data x = reg st.data x := hk2
     exact cell_step hpl hon0 hnb hj hpc2 hI2 ((kr .rbp (by simp [loopRegs])).trans hrbp)
@@ -436,9 +436,9 @@ theorem head_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {h : BitV
 theorem loop_run (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {h : BitVec 64}
     {b nb : Nat} {s1 : LS} (hnb : nb ≤ 128) (hbb : b + nb ≤ maxCells) :
     ∀ j st, AtHead c k s L m h b nb s1 j st →
-      Eventually (step1 Host.exe) (fun st' ↦ AtTail c k s L m s1.mem h b nb st' ∨ AllocAbort st') st := by
+      Eventually (Host.step) (fun st' ↦ AtTail c k s L m s1.mem h b nb st' ∨ AllocAbort st') st := by
   suffices H : ∀ d j st, nb - j = d → AtHead c k s L m h b nb s1 j st →
-      Eventually (step1 Host.exe) (fun st' ↦ AtTail c k s L m s1.mem h b nb st' ∨ AllocAbort st') st from
+      Eventually (Host.step) (fun st' ↦ AtTail c k s L m s1.mem h b nb st' ∨ AllocAbort st') st from
     fun j st ↦ H _ j st rfl
   intro d
   induction d using Nat.strong_induction_on with

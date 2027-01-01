@@ -108,7 +108,7 @@ theorem LockCode.run (W : LockCode) (hp : NativeRustcX64.Placed code k) {S : Nat
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hpc : st.pc = Host.addrOf (k + W.start)) (hrsp : reg st.data .rsp = R)
     (hdf : st.data.df = false) (hcount : (W.nS = .reg .rbx ∧ reg st.data .rbx = BitVec.ofNat 64 n) ∨
       ∃ o, W.nS = .load 0 (o + 8) 8 ∧ WordAt st.data.dmem (R + BitVec.ofNat 64 o) 8 n) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + W.opn) ∧ LockOut R p W.lo W.ed W.vt n st.data.dmem st'.data ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + W.opn) ∧ LockOut R p W.lo W.ed W.vt n st.data.dmem st'.data ∧
       reg st'.data .rbx = reg st.data .rbx) st := by
   have hpa := hpp.pool
   set d := st.data.dmem with hd
@@ -170,7 +170,7 @@ theorem LockCode.run (W : LockCode) (hp : NativeRustcX64.Placed code k) {S : Nat
     · rw [e]
       exact renv_word (st := st.data) (rs := [(addrOf poolLabel, poolStaticBytes), (addrOf globalPanicCountLabel, 8), (p, poolBytes)]) (ro := [1, 2])
         (vars := fun _ ↦ 0) (ret := 0) h
-  have key : ∀ (d' : MachineData) (pc : Int64), Match env W.s3 d' → pc = Host.addrOf (k + W.opn) → Eventually (step1 Host.exe) (fun st' ↦
+  have key : ∀ (d' : MachineData) (pc : Int64), Match env W.s3 d' → pc = Host.addrOf (k + W.opn) → Eventually (Host.step) (fun st' ↦
       st'.pc = Host.addrOf (k + W.opn) ∧ LockOut R p W.lo W.ed W.vt n st.data.dmem st'.data ∧ reg st'.data .rbx = reg st.data .rbx) ⟨d', pc⟩ := fun d' pc hm' hpc' ↦ by
     have hb0 : env.regions[0]? = some (R - 8#64, 2456) := rfl
     have hb3 : env.regions[3]? = some (p, poolBytes) := rfl
@@ -230,7 +230,7 @@ theorem UnlockCode.run (W : UnlockCode) (hp : NativeRustcX64.Placed code k) {S :
     (hla : WordAt st.data.dmem (R + BitVec.ofNat 64 W.lo) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat)
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hpc : st.pc = Host.addrOf (k + W.start)) (hrsp : reg st.data .rsp = R)
     (hrbp : reg st.data .rbp = p) (hr13 : reg st.data .r13 = 0#64) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + W.out) ∧ reg st'.data .rsp = R ∧ st'.data.df = st.data.df ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + W.out) ∧ reg st'.data .rsp = R ∧ st'.data.df = st.data.df ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange p poolBytes) ∧
       (∀ i < poolBytes, ¬ ((536 ≤ i ∧ i < 540) ∨ (544 ≤ i ∧ i < 548) ∨ (552 ≤ i ∧ i < 560)) →
         st'.data.dmem.get? (p + BitVec.ofNat 64 i) = st.data.dmem.get? (p + BitVec.ofNat 64 i)) ∧
@@ -286,7 +286,7 @@ theorem UnlockCode.run (W : UnlockCode) (hp : NativeRustcX64.Placed code k) {S :
   obtain ⟨hs, hmem, hwi, hbx⟩ := W.rel
   have hb1 : env.regions[1]? = some (p, poolBytes) := rfl
   have heq := W.eq
-  have hout : ∀ {d' : MachineData} {pc : Int64}, Match env W.s5 d' → pc = Host.addrOf (k + W.out) → Eventually (step1 Host.exe)
+  have hout : ∀ {d' : MachineData} {pc : Int64}, Match env W.s5 d' → pc = Host.addrOf (k + W.out) → Eventually (Host.step)
       (fun st' ↦ st'.pc = Host.addrOf (k + W.out) ∧ reg st'.data .rsp = R ∧ st'.data.df = st.data.df ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange p poolBytes) ∧
       (∀ i < poolBytes, ¬ ((536 ≤ i ∧ i < 540) ∨ (544 ≤ i ∧ i < 548) ∨ (552 ≤ i ∧ i < 560)) →

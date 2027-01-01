@@ -169,9 +169,9 @@ theorem pushW5_tail (h : SHyp c) {g : Nat → BitVec 64} {s : MachineState}
 
 /-- **After the stream's push**: `streams` or `tail`. -/
 theorem pushW5_step (h : SHyp c) (hp : Placed code c.k) {Q : MachineState → Prop}
-    (kStreams : ∀ g s, AtS c streams (PStreams c) g s → Eventually (step1 Host.exe) Q s)
-    (kTail : ∀ g s, AtS c tail (PTail c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c pushW5 (PPushW5 c) g s → Eventually (step1 Host.exe) Q s := by
+    (kStreams : ∀ g s, AtS c streams (PStreams c) g s → Eventually (Host.step) Q s)
+    (kTail : ∀ g s, AtS c tail (PTail c) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c pushW5 (PPushW5 c) g s → Eventually (Host.step) Q s := by
   intro g s hA
   exact At2.walk hp hA wPushW5 ⟨trivial, trivial, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ kStreams _ s1 (pushW5_streams h hA hm hc.1 hpc),

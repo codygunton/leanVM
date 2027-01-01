@@ -40,7 +40,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {
 /-- **The hash and the room**, from `2454`. -/
 theorem e2454_run (hp : NativeRustcX64.Placed code k) (hh : HashOneSpec S') (hre : SetRehashSpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (h : Kk rt S σ0 tb R m0 P K st.data) (hpc : st.pc = Host.addrOf (k + 2454)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2465) ∧ (∃ σ ctrl t, 1 ≤ t.growth ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 2465) ∧ (∃ σ ctrl t, 1 ≤ t.growth ∧
       Hs rt S σ0 tb R m0 8 σ ctrl t (K.L P) (rex P K) st'.data) ∧ reg st'.data .rbx = K.ks ∧ reg st'.data .rbp = K.l ∧
         reg st'.data .r14 = P.q + BitVec.ofNat 64 (8 * K.i)) ∨ TopoStop st') st := by
   have hS1 : fsz ≤ S := by omega
@@ -153,7 +153,7 @@ theorem e2454_run (hp : NativeRustcX64.Placed code k) (hh : HashOneSpec S') (hre
 /-- **The file's string is freed**, from `2572`. -/
 theorem e2572_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : Dn rt S σ0 tb R m0 P K st.data) (hpc : st.pc = Host.addrOf (k + 2572)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2387) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2387) ∧
       Cp rt S σ0 tb R m0 P K.i [] [] st'.data) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "free" ∈ runtimeSyms := by simp [runtimeSyms]
@@ -209,7 +209,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {
 theorem cpu_run (hp : NativeRustcX64.Placed code k) (hc : Calls rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hi : i < P.n) (hn : P.n ≤ P.cap.toNat) (h : Cp rt S σ0 tb R m0 P i [] [] st.data)
     (hpc : st.pc = Host.addrOf (k + 2391)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2387) ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 2387) ∧
       Cp rt S σ0 tb R m0 P i [] [] st'.data) ∨ TopoStop st') st := by
   refine Eventually.bind (e2391_run hp hc.format he hS hi hn h hpc) fun s1 h1 ↦ ?_
   rcases h1 with ⟨g1, c, p, l, c0, hl, h1⟩ | h1
@@ -247,7 +247,7 @@ theorem to_end (hs : ∃ σ ctrl t, Hs rt S σ0 tb R m0 8 σ ctrl t P.L [(56, P.
 theorem cpus_run (hp : NativeRustcX64.Placed code k) (hc : Calls rt S' tb) (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hcnt : CountOk P.cnt) (hi : i < P.n) (hn : P.n ≤ P.cap.toNat) (h : Cp rt S σ0 tb R m0 P i [] [] st.data)
     (hpc : st.pc = Host.addrOf (k + 2391)) :
-    Eventually (step1 Host.exe) (SiblingsEnd rt S k σ0 tb R m0) st := by
+    Eventually (Host.step) (SiblingsEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   refine NativeRustcX64.Sym.loop (fun μ s ↦ ∃ i, i < P.n ∧ μ = P.n - i ∧ s.pc = Host.addrOf (k + 2391) ∧
     Cp rt S σ0 tb R m0 P i [] [] s.data) ?_ ⟨i, hi, rfl, hpc, h⟩

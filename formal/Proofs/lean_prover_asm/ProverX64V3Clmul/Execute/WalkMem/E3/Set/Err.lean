@@ -38,7 +38,7 @@ theorem err_call (hpl : Placed ExecuteMem.code k) (he : ExecErrorNewAllocSpec c.
     (hbaby : BabyBlocksPos) {st0 : MachineState} (h : On c s L st0.data)
     (hpc : st0.pc = Host.addrOf (k + 3653))
     (hprog : WordAt st0.data.dmem (c.slot 72) 8 c.ph.program.toNat) {R : MachineState → Prop}
-    (hstop : ∀ st, AtAllocFailure st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, AtAllocFailure st → Eventually (Host.step) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 3661) →
       ∀ (σ' : RtState) (tb' : Option GPowHdr) (eb : List Region),
       On c { s with σ := σ', tb := tb' } L st.data →
@@ -46,8 +46,8 @@ theorem err_call (hpl : Placed ExecuteMem.code k) (he : ExecErrorNewAllocSpec c.
       (∃ f pc, NewErrAt st.data.dmem (c.slot 144) f pc eb ∧
         ∀ i < 4, f i = some (UInt8.ofNat (6 / 256 ^ i))) → (∀ b ∈ eb, b ∉ s.blocks) →
       (∀ p, slotBytes c p → st.data.dmem.get? p = st0.data.dmem.get? p) →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st0 := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R st0 := by
   obtain ⟨hw1, hok1, hf6, hrsp1, hrdi1, hrcx1, hrsi1, -⟩ := err_leaf
   have hwf : (c.env st0.data [] [] (Host.addrOf (k + 3661)).toBitVec).WFRo :=
     h.env_wf (by simp) (by simp) (by simp)

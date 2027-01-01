@@ -87,9 +87,9 @@ theorem alloc_run (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S) 
     (w464 : WordAt st.data.dmem (c.slot 464) 8 (2 ^ 64 - 1))
     (hpb : WordAt md.dmem (c.slot 1296) 8 pb) {R : MachineState → Prop} {F : Prop}
     (hgo : ∀ (st' : MachineState) (s' : LS) (pw : BitVec 64), st'.pc = Host.addrOf (k + 6362) →
-      PriorAt c s0 L m0 md sP base n pb 0 cb pw s' st'.data → Eventually (step1 Host.exe) R st')
-    (hstop : ∀ st', FailStop F st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      PriorAt c s0 L m0 md sP base n pb 0 cb pw s' st'.data → Eventually (Host.step) R st')
+    (hstop : ∀ st', FailStop F st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hon := hC.on
   have hnw := hon.frame_noWrap
   have hn4 : n < 4 := by have := hC.le; omega

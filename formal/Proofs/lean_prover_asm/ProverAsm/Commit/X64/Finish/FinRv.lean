@@ -51,7 +51,7 @@ theorem handed_not (h : FinishPre rt S lanes σ0 st np up ups fp m0) {a : BitVec
 theorem frv_step {Full : Prop} (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S)
     (hdrop : DropSpec rt S) {g : Nat → BitVec 64} {s : MachineState}
     (hA : AtR k m0 64 σ0 S (Xf st np) fRv (PFrv rt Full σ0 st np fp m0) g s) :
-    Eventually (step1 Host.exe) (FDone rt Full S σ0 st np up ups fp m0) s := by
+    Eventually (Host.step) (FDone rt Full S σ0 st np up ups fp m0) s := by
   have hrt := fpre_rt h
   have hX : ∀ a, Xf st np a → ¬scratchRet m0 S a := fun a => xf_off h
   obtain ⟨hdf, h24, h26, h27, h28, hfin, ⟨f, nf, hfp⟩, σ1, hσ, hth, hcase⟩ := hA.p

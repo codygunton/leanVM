@@ -98,11 +98,11 @@ structure Keeps [Host] (rt : Runtime) (Cm : CallRel) (U : AskRel) (I : RtState �
   up : ∀ {n : Nat} {F F' : Seen}, Seen.Le F F' → ∀ st, E n F st → E n F' st
   start : ∀ {σ : RtState} {d : DataMem}, rt.Inv σ d → ∀ n, ∃ n', I σ d n' ∧ ∀ F st, E n' F st → E n F st
   frame : ∀ {σ : RtState} {m m' : MachineData} {n : Nat}, I σ m.dmem n → (∀ p, σ.own p → m'.dmem.get? p = m.dmem.get? p) → I σ m'.dmem n
-  down : ∀ {σ σ' : RtState} {d d' : DataMem} {n : Nat} {F : Seen} {st : MachineState}, U σ d σ' d' → I σ d n → (∀ n' < n, I σ' d' n' → Eventually (step1 Host.exe) (E n' F) st) → Eventually (step1 Host.exe) (D n F) st
+  down : ∀ {σ σ' : RtState} {d d' : DataMem} {n : Nat} {F : Seen} {st : MachineState}, U σ d σ' d' → I σ d n → (∀ n' < n, I σ' d' n' → Eventually (Host.step) (E n' F) st) → Eventually (Host.step) (D n F) st
   call : ∀ {n : Nat} {l : Label} {F : Seen} {st : MachineState} {P : MachineState → Prop}, st.pc = Kraken.label! l → A l (retOf st.data) → Z (rspOf st.data) →
     Cm st (fun r ↦ r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ P r) →
     (∀ r, r.pc = retOf st.data → rspOf r.data = rspOf st.data + 8#64 ∧ P r → ∀ Y : Seen → MachineState → Prop, (∀ F st, E n F st → Y F st) → (Asks e l r.data → ∀ F st, D n F st → Y F st) →
-      Eventually (step1 Host.exe) (Y (F.sup (V.one l st.data r.data))) r) → Eventually (step1 Host.exe) (E n F) st
+      Eventually (Host.step) (Y (F.sup (V.one l st.data r.data))) r) → Eventually (Host.step) (E n F) st
 
 /-- `V` is the calls that the runs from `s0` make of a library with `HrkLibc`. -/
 def LibcIn [Host] (s0 : MachineState) {rt : Runtime} (R : Retries rt) (S : Nat) (e : BitVec 64) (V : Seen) : Prop :=
@@ -166,9 +166,9 @@ theorem madeOn {l : Label} (h1 : st.pc = Kraken.label! l) (h2 : st'.pc = retOf s
   exact h
 
 /-- **A call of the library inside a walk**: the walk goes on from the return of a call in `On`. A state that is not in `On` is an end (`hno`). -/
-theorem call_bind {l : Label} {Q Q' : MachineState → Prop} (hl : st.pc = Kraken.label! l) (h : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st.data ∧ Q st') st)
+theorem call_bind {l : Label} {Q Q' : MachineState → Prop} (hl : st.pc = Kraken.label! l) (h : Eventually (Host.step) (fun st' ↦ st'.pc = retOf st.data ∧ Q st') st)
     (hno : ∀ st', ¬ On st' → Q' st')
-    (cont : ∀ st', st'.pc = retOf st.data → Q st' → MadeOn On l st.data st'.data → Eventually (step1 Host.exe) Q' st') : Eventually (step1 Host.exe) Q' st :=
+    (cont : ∀ st', st'.pc = retOf st.data → Q st' → MadeOn On l st.data st'.data → Eventually (Host.step) Q' st') : Eventually (Host.step) Q' st :=
   Eventually.bind (eventually_on (On := On) h) fun _ h ↦ h.elim (fun ⟨⟨h1, h2⟩, h3⟩ ↦ cont _ h1 h2 (madeOn hl h1 h3)) fun h ↦ .done _ (hno _ h)
 
 variable {A : Label → Int64 → Prop}

@@ -82,7 +82,7 @@ theorem packed_inv : BlockInv (fun _ ↦ (0 : E)) 0 0x1000#64 4 1 0 mPacked mPac
 so the turn is run: the loop exits at 160 with the four products and fused sums stored. -/
 example : ∃ k, Placed MultilinearFillEqDoubling.code k ∧ NoWrap 0x1000#64 (48 * 4) ∧
     BlockInv (fun _ ↦ (0 : E)) 0 0x1000#64 4 1 0 mPacked mPacked ∧
-    Eventually (step1 Host.exe) (fun s =>
+    Eventually (Host.step) (fun s =>
       (if 0 + 1 < 1 then s.pc = Host.addrOf (k + 64) else s.pc = Host.addrOf (k + 160)) ∧
       BlockInv (fun _ ↦ (0 : E)) 0 0x1000#64 4 1 (0 + 1) mPacked s.data ∧
       ∀ j : Fin 4, let i := 4 * 0 + j.val

@@ -42,7 +42,7 @@ theorem g_pure {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → Mac
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) → gC [] res [] (A.envAt k g st.data) d2 j = g j)
     {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Qc st1.data d2 → Q (gC [] res [] (A.envAt k g st.data) d2))
     (hAr : A.rs.take 10 = rsGb r.buf := by rfl) (hBr : B.rs = A.rs := by rfl) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => ∃ g', AtT k S σ0 m0 B (fun g d => GFacts rt σ0 m0 n r [] g d ∧ Q g) g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨⟨hdf, ⟨hrb, hcol⟩, σ, s, hrt, hperm, hnb, hat⟩, -⟩ := hA.p

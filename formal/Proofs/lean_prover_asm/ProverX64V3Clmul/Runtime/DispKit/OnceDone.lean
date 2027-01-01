@@ -38,7 +38,7 @@ theorem once_step (hp : Placed code k) {jt : List (Nat × Nat)} {cuts : List Nat
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + s)) (hrsp : rspOf st.data = base + 16#64) (hmap : Mapped st.data.dmem base fsz)
     (hPnw : NoWrap (addrOf poolLabel) 12) (hPmap : Mapped st.data.dmem (addrOf poolLabel) 12) (hap : Apart base fsz (addrOf poolLabel) 12)
     (hun : WordAt st.data.dmem (addrOf poolLabel + BitVec.ofNat 64 8) 4 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + s') ∧ rspOf st'.data = base + 16#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + s') ∧ rspOf st'.data = base + 16#64 ∧
       (∀ q, st'.data.dmem.get? q = st.data.dmem.get? q) ∧ (∀ r ∈ kr, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df) st := by
   set env : Env := { Env.ofMachine st.data [(base, fsz), (addrOf poolLabel, 12)] (fun _ ↦ 0)
     (Host.addrOf (k + back)).toBitVec with roRegions := [1] } with henv

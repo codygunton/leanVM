@@ -275,7 +275,7 @@ theorem headR (k : Nat) : AtHeadK eoK k ctxR TwoState.sT linesR 1 (stR k) where
 is at the head with the kit's facts, so the test selects its cut: here the inline path, one task. -/
 theorem readyHead_selects : ∃ k, Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k ∧ FutexWakeSpec 64 ∧
     AtHeadK eoK k ctxR TwoState.sT linesR 1 (stR k) ∧
-    Eventually (step1 Host.exe) (fun u ↦
+    Eventually (Host.step) (fun u ↦
       (2 ≤ 1 ∧ 2 ≤ ctxR.X.T ∧ AtDrain eoK k ctxR 1 64 (stR k).data u) ∨
       ((1 < 2 ∨ ctxR.X.T < 2) ∧ AtInl eoK k ctxR eoD.rs (stR k).data u)) (stR k) := by
   obtain ⟨k, hk⟩ := placed_execOnce

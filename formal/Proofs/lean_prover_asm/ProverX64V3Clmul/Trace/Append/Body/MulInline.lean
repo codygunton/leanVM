@@ -76,7 +76,7 @@ theorem tab_inline_entry {segI segL : List Directive} {f : Label → Label}
     {K : BitVec 64 → Prop} {X : RCtx} {T : Nat} (hF : FrameFit S X.F) (hitLow : ¬ low X.F S X.tls) {L : AppendLayout}
     {st : MachineState} (hs : TabInline lI kR rt S m0 K X T st) (he : L.e = slot X.F 136)
     (hn : reg st.data .r15 = BitVec.ofNat 64 L.n) (hn64 : L.n < 2 ^ 64) :
-    Eventually (step1 Host.exe) (fun st' ↦ (0 < L.n ∧ XOuter kI L X.F st.data 0 st') ∨
+    Eventually (Host.step) (fun st' ↦ (0 < L.n ∧ XOuter kI L X.F st.data 0 st') ∨
       (L.n = 0 ∧ XDoneL (f ".LRowSetAppend_203") L X.F st.data st')) st := by
   obtain ⟨hpc, -, s, hj, -, hrsp, hdf, -, -, -, hk, hsame, -⟩ := hs
   obtain ⟨-, σ, hc, cp, dp, dJ, hsA, -, hkJ, -, hw, -⟩ := hj
@@ -135,7 +135,7 @@ theorem tab_inline_loop {segI segL : List Directive} {f fL : Label → Label}
     {K : BitVec 64 → Prop} {X : RCtx} {T : Nat} (hF : FrameFit S X.F) (hitLow : ¬ low X.F S X.tls) {L : AppendLayout}
     {st : MachineState} (hs : TabInline lI kR rt S m0 K X T st) (hctx : XCtx L X.F st.data) (he : L.e = slot X.F 136)
     (hn : reg st.data .r15 = BitVec.ofNat 64 L.n) (hn64 : L.n < 2 ^ 64) (hoff : OffRows .drow L X.tls) :
-    Eventually (step1 Host.exe) (fun st' ↦ XDoneL lE L X.F st.data st' ∧
+    Eventually (Host.step) (fun st' ↦ XDoneL lE L X.F st.data st' ∧
       WordAt st'.data.dmem X.tls 1 1) st := by
   have hit1 : WordAt st.data.dmem X.tls 1 1 := by
     obtain ⟨-, -, _, -, -, -, -, -, -, -, -, -, h1⟩ := hs
@@ -168,7 +168,7 @@ theorem mul_inline_loop {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : 
     {K : BitVec 64 → Prop} {X : RCtx} {T : Nat} (hF : FrameFit S X.F) (hitLow : ¬ low X.F S X.tls) {L : AppendLayout}
     {st : MachineState} (hs : MInline K0 rt S m0 K X T st) (hctx : XCtx L X.F st.data) (he : L.e = slot X.F 136)
     (hn : reg st.data .r15 = BitVec.ofNat 64 L.n) (hn64 : L.n < 2 ^ 64) (hoff : OffRows .drow L X.tls) :
-    Eventually (step1 Host.exe) (fun st' ↦ XDoneL ".LRowSetAppend_203" L X.F st.data st' ∧
+    Eventually (Host.step) (fun st' ↦ XDoneL ".LRowSetAppend_203" L X.F st.data st' ∧
       WordAt st'.data.dmem X.tls 1 1) st :=
   tab_inline_loop mulIn_walk mulLoopCode rfl mulRelabel_end (mulInSeg_placed hcode) rfl (mulLoopSeg_placed hcode) rfl hF hitLow hs
     hctx he hn hn64 hoff
@@ -235,7 +235,7 @@ table's inline dispatch and frees (`AtXDropped`), for a call with `AppendCallSit
 theorem mul_xdropped_inline {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
     {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ hv dp cp md, XDoneL ".LRowSetAppend_203" (tLayout .mul C hv dp cp) C.F md st' ∧
+    Eventually (Host.step) (fun st' ↦ (∃ hv dp cp md, XDoneL ".LRowSetAppend_203" (tLayout .mul C hv dp cp) C.F md st' ∧
       WordAt st'.data.dmem C.it 1 1) ∨ (∃ σT d0, MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st') ∨
       Stp st') st := by
   have hP := h.toAppendCallPre

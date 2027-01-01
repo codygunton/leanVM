@@ -41,7 +41,7 @@ theorem lone_last (L : LoneLib rt (tbs 0)) (hk : NativeRustcX64.Placed ProverX64
     (ht : TlsScratch σ T tbs off lines e.dmem)
     (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (tbs w) off) scratchCellBytes q →
       ¬ InRange y.w y.winLen q ∧ ¬ scratchRet e S q) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ LoneEnd (loneDisp rt S tbs off job cell σ lines e) T y.W
+    Eventually (Host.step) (fun st => AtStop st ∨ LoneEnd (loneDisp rt S tbs off job cell σ lines e) T y.W
       (y.Q e.dmem) ⟨0, job.tasks, 0⟩ e st) ⟨e, job.entry⟩ :=
   LocalJob.lone (c := ⟨0, job.tasks, 0⟩) (m0 := e) (localJob_of_last hk hkr hka hkf hT h hG fun _ hs => hs) rfl L
     h.ok (fun _ hs => hs) ⟨hpos, Nat.le_refl _, Nat.zero_lt_one⟩ hpre rfl (fun hx => hx.elim) rfl h0 ht
@@ -62,7 +62,7 @@ theorem lone_lanes {y : GJob} (P : NumPlaced ks kl k0 k1 k2 kt) (L : LoneLib rt 
     (ht : TlsScratch σ T tbs off lines e.dmem)
     (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (tbs w) off) scratchCellBytes q →
       ¬ InRange y.w y.winLen q ∧ ¬ scratchRet e S q) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ LoneEnd (loneDisp rt S tbs off job cell σ lines e) T y.W
+    Eventually (Host.step) (fun st => AtStop st ∨ LoneEnd (loneDisp rt S tbs off job cell σ lines e) T y.W
       (y.Q e.dmem) ⟨0, job.tasks, 0⟩ e st) ⟨e, job.entry⟩ :=
   lone_last L hk hkr hka hkf (fun _ _ _ _ _ _ hco St A ht hg hpl hh =>
     task_run hk (P.loopCalls hk (Nat.le_refl _)) h hG hL htk hroom (fun _ hs => hs) hco St A ht hg hpl hh) h hG hpos
@@ -79,7 +79,7 @@ theorem lone_win [κ.Win] (P : NumPlaced ks kl k0 k1 k2 kt) (L : LoneLib rt (tbs
     (ht : TlsScratch σ T tbs off lines e.dmem)
     (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (tbs w) off) scratchCellBytes q →
       ¬ InRange y.w y.winLen q ∧ ¬ scratchRet e S q) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ LoneEnd (loneDisp rt S tbs off job cell σ lines e) T y.W
+    Eventually (Host.step) (fun st => AtStop st ∨ LoneEnd (loneDisp rt S tbs off job cell σ lines e) T y.W
       (y.Q e.dmem) ⟨0, job.tasks, 0⟩ e st) ⟨e, job.entry⟩ :=
   lone_last L hk hkr hka hkf (src_last_run hk (task_runs hk (P.wide hN)) h) h.site h.grow hpos hpre h0 ht hoff
 

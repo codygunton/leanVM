@@ -157,7 +157,7 @@ theorem At2.callStep {Stp : MachineState → Prop} (hA : At2 k m0 fsz Out H A P 
     {c : CallB} (hok : leafOk A (.callTo c) lf = true) {st1 : MachineState} (hl : lf.Holds (A.envAt k g st.data) k st1)
     {e : Int64} (he : callEntry (A.envAt k g st.data) lf.stop = some e)
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
+    (hspec : ∀ m, Pc m → Eventually (Host.step) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st) ⟨m, e⟩)
     (hPc : Pc st1.data) {Rc : BitVec 64 → Prop}
     (hH : ∀ g' a, H g a → H' g' a ∨ Out a ∨ Unm m0 a)
@@ -175,7 +175,7 @@ theorem At2.callStep {Stp : MachineState → Prop} (hA : At2 k m0 fsz Out H A P 
       (∀ q ∈ c.B.bounds,
         (q.1.eval (c.B.envAt k (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       P' (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       At2 k m0 fsz Out H' c.B P' (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2 rel ∨ Stp st2) st1 := by
   unfold leafOk at hok
   simp only [Bool.and_eq_true] at hok

@@ -138,7 +138,7 @@ theorem walk (hp : NativeRustcX64.Placed code k) (he : Entry rt S σ0 R m0) (hS 
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st' : MachineState, lf.Holds (envG k j m0 st.data) k st' →
       Kept st.data.dmem st'.data.dmem → SameOutside st.data.dmem st'.data.dmem (InLim (envG k j m0 st.data) lim) →
-      Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st := by
   refine wstep hp hw (env_wf he hS hB.kept) hpc hj rfl ⟨rfl, rfl, rfl, rfl, trivial⟩ hr ⟨rfl, rfl, trivial⟩
     (fun w hw ↦ ?_) trivial trivial lim hlim fun lf hlf ↦ mem_of_allOf cont hlf
   have hs : ∀ l ∈ runtimeSyms, ∀ i < 8, st.data.dmem.get? (gotAddr l + BitVec.ofNat 64 (0 + i)) =
@@ -200,7 +200,7 @@ theorem ret_fail (he : Entry rt S σ0 R m0) (hS : 80 ≤ S) {st st' : MachineSta
     (h3 : poppedOk pu lf.S = true)
     (h4 : ((List.range 8).all fun i ↦ findWrite 1 (0 + i) lf.S.mem == some (.reg .r13, i)) = true)
     (h5 : ((List.range 8).all fun i ↦ findWrite 1 (8 + i) lf.S.mem == some (.load 0 16 8, i)) = true) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st' := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st' := by
   obtain ⟨hm, -, hpc⟩ := h
   rw [h1] at hpc
   obtain ⟨g1, g2, g3, g4⟩ := hM.frame.back hm h2 h3 rfl saved_all hpc
@@ -222,7 +222,7 @@ theorem ret_ok (he : Entry rt S σ0 R m0) (hS : 80 ≤ S) {st st' : MachineState
     (h4 : ((List.range 8).all fun i ↦ findWrite 1 (0 + i) lf.S.mem == some (.lit 0, i)) = true)
     (h5 : ((List.range 8).all fun i ↦ findWrite 1 (8 + i) lf.S.mem == some (.reg .rax, i)) = true)
     (h6 : ((List.range 8).all fun i ↦ findWrite 1 (16 + i) lf.S.mem == some (.reg .r14, i)) = true) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st' := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st' := by
   obtain ⟨hm, -, hpc⟩ := h
   rw [h1] at hpc
   obtain ⟨g1, g2, g3, g4⟩ := hM.frame.back hm h2 h3 rfl saved_all hpc
@@ -311,7 +311,7 @@ theorem mid_regs (hM : Mid rt S σ0 R m0 σ L ex m) {j : Nat} :
 /-- **The call of `realloc`** and what follows it. -/
 theorem callR (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt S0) (he : Entry rt S σ0 R m0) (hS : 80 + S0 ≤ S)
     (hc : (reg m0 .rsi).toNat ≠ 0) {st : MachineState} (hM : Pre rt S σ0 R m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + 28)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 28)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hS' : 80 ≤ S := by omega
   have ht : Take m0 = [(reg m0 .rdx, (reg m0 .rsi).toNat)] := ite_eq_right hc
   refine walk hp he hS' hM.body 79 w28 hpc rfl (pre_regs hM) [(0, 0, 32)] (by decide +kernel)
@@ -364,7 +364,7 @@ theorem callR (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt S0) (he 
 /-- **The call of `malloc`** and what follows it: the buffer had no block. -/
 theorem callM (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S0) (he : Entry rt S σ0 R m0) (hS : 80 + S0 ≤ S)
     (hc : (reg m0 .rsi).toNat = 0) {st : MachineState} (hM : Pre rt S σ0 R m0 st.data)
-    (hpc : st.pc = Host.addrOf (k + 56)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 56)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hS' : 80 ≤ S := by omega
   have ht : Take m0 = [] := ite_eq_left hc
   refine walk hp he hS' hM.body 88 w56 hpc rfl (pre_regs hM) [(0, 0, 32), (1, 0, 24)] (by decide +kernel)
@@ -424,7 +424,7 @@ theorem size_big [Kraken.Labels] {env : Env} {x y n : Sym} (h : (SBool.cmp .eq .
 
 /-- **The entry.** -/
 theorem from0 (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S0) (hre : ReallocSpec rt S0) (he : Entry rt S σ0 R m0)
-    (hS : 80 + S0 ≤ S) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    (hS : 80 + S0 ≤ S) : Eventually (Host.step) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 80 ≤ S := by omega
   have hB0 : Body rt σ0 (Take m0) (Wr S m0) R m0 σ0 (Take m0) m0 := Body.start he.pre he.live
   -- The state at the two cuts.

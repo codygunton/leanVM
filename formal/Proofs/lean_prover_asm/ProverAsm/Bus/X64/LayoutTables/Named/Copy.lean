@@ -83,7 +83,7 @@ def σM : List (Nat × Sym) := [(26, .load 4 0 8)]
 theorem lp_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : NamedPre rt S σ0 cs ps m0) {i : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lp (PP rt σ0 m0 cs ps i) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lk (PK rt σ0 m0 cs ps i) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
   have hC := ctx hpre hS
@@ -174,7 +174,7 @@ sym_walk wK := run code jt cuts lk.i lk.S
 theorem lk_step (hp : Placed code k) (hpre : NamedPre rt S σ0 cs ps m0) (hS : 80 ≤ S) {i : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lk (PK rt σ0 m0 cs ps i) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 cs m0 st' ∨
+    Eventually (Host.step) (fun st' => Done Stp rt S σ0 cs m0 st' ∨
       ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lq (PQ rt σ0 m0 cs ps i) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hlen, hq, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wK ⟨rfl, trivial, trivial⟩ ?_
@@ -199,7 +199,7 @@ sym_walk wQ := run code jt cuts lq.i lq.S
 theorem lq_step (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : NamedPre rt S σ0 cs ps m0) {i : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lq (PQ rt σ0 m0 cs ps i) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) lc (PC rt σ0 m0 cs ps i) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
   have hC := ctx hpre hS

@@ -184,7 +184,7 @@ theorem RowAt.same {i j : Nat} {d d' : MachineData} (h : RowAt rt S σ0 dim m0 �
 /-- **The bounds checks and the loads** (`b33` to `b35`), to the product. -/
 theorem ld_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i j : Nat} {st : MachineState}
     (h : RowIn k rt S σ0 dim m0 σ B P i j st) :
-    Eventually (step1 Host.exe) (AtMul k rt S σ0 dim m0 σ B P i j) st := by
+    Eventually (Host.step) (AtMul k rt S σ0 dim m0 σ B P i j) st := by
   obtain ⟨hb1, hb2, hb3, hb4⟩ := h.bounds c
   have hl := c.dim_le
   have hlt := h.lt
@@ -266,7 +266,7 @@ theorem ld_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i j : Nat} {st : 
 /-- **The product written** (`b32`): entry `j` of row `i + 1`; then the next entry, or the row's end. -/
 theorem mul_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i j : Nat} {st : MachineState}
     (h : AtMul k rt S σ0 dim m0 σ B P i j st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s => RowIn k rt S σ0 dim m0 σ B P i (j + 1) s ∨ RowEnd k rt S σ0 dim m0 σ B P i s) st := by
   obtain ⟨hb1, hb2, hb3, hb4⟩ := h.bounds c
   have hl := c.dim_le
@@ -419,7 +419,7 @@ theorem mul_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i j : Nat} {st :
 /-- **A row's end** (`b29`): the next row's head, or after the last row `b40` and the scaling. -/
 theorem end_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i : Nat} {st : MachineState}
     (h : RowEnd k rt S σ0 dim m0 σ B P i st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s => RowHead k rt S σ0 dim m0 σ B P (i + 1) s ∨ AtB41 k rt S σ0 dim m0 σ B P s) st := by
   have hl := c.dim_le
   have hlt := h.lt
@@ -510,7 +510,7 @@ theorem end_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i : Nat} {st : M
 
 /-- **A row's head** (`b30`): the row's words saved, to its first entry. -/
 theorem head_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i : Nat} {st : MachineState}
-    (h : RowHead k rt S σ0 dim m0 σ B P i st) : Eventually (step1 Host.exe) (RowIn k rt S σ0 dim m0 σ B P i 0) st := by
+    (h : RowHead k rt S σ0 dim m0 σ B P i st) : Eventually (Host.step) (RowIn k rt S σ0 dim m0 σ B P i 0) st := by
   have hl := c.dim_le
   have hlt := h.lt
   have hn := nOf_ge dim (by omega) hl.1
@@ -574,7 +574,7 @@ theorem head_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i : Nat} {st : 
 head. -/
 theorem b26_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState}
     (h : AtB26 k rt S σ0 dim m0 σ B P st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s => AtB41 k rt S σ0 dim m0 σ B P s ∨ RowHead k rt S σ0 dim m0 σ B P 0 s) st := by
   have hl := c.dim_le
   have hn := nOf_ge dim (by omega) hl.1
@@ -668,7 +668,7 @@ theorem b26_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineStat
 
 /-- **The rows' loop** from an entry to the scaling. -/
 theorem rows_loop (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i j : Nat} {st : MachineState}
-    (h : RowIn k rt S σ0 dim m0 σ B P i j st) : Eventually (step1 Host.exe) (AtB41 k rt S σ0 dim m0 σ B P) st := by
+    (h : RowIn k rt S σ0 dim m0 σ B P i j st) : Eventually (Host.step) (AtB41 k rt S σ0 dim m0 σ B P) st := by
   refine Sym.loop (fun n s => ∃ i j, n = nOf dim - (aOf dim (i + 1) + j) ∧ RowIn k rt S σ0 dim m0 σ B P i j s)
     (fun n s ⟨i, j, hn, hI⟩ => ?_) ⟨i, j, rfl, h⟩
   obtain ⟨hb1, hb2, hb3, hb4⟩ := hI.bounds c
@@ -684,7 +684,7 @@ theorem rows_loop (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i j : Nat} {s
 
 /-- **The rows**: from `memcpy`'s return to the scaling (`b41`), the vector holding the rows. -/
 theorem rows_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState}
-    (h : AtB26 k rt S σ0 dim m0 σ B P st) : Eventually (step1 Host.exe) (AtB41 k rt S σ0 dim m0 σ B P) st :=
+    (h : AtB26 k rt S σ0 dim m0 σ B P st) : Eventually (Host.step) (AtB41 k rt S σ0 dim m0 σ B P) st :=
   (b26_ok hp c h).bind fun _ hs => hs.elim (fun hs => .done _ hs) fun hs =>
     (head_ok hp c hs).bind fun _ hs => rows_loop hp c hs
 

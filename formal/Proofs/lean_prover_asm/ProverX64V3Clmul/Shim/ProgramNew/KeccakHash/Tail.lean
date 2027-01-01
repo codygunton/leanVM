@@ -74,8 +74,8 @@ theorem xorb_step (hp : Placed code k) {i c : Nat} {a : Sym} {b : UInt8} {S1 : S
     (cont : ∀ d' : MachineData, (∀ r, reg d' r = reg d r) →
       (∀ p, p ≠ x → d'.dmem.get? p = d.dmem.get? p) →
       d'.dmem.get? x = some ((d.dmem.get? x).getD 0 ^^^ b) → Kept d.dmem d'.dmem → d'.df = d.df →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + (i + 1))⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + i)⟩ := by
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + (i + 1))⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + i)⟩ := by
   have hwf : (Env.ofMachine d [(x, 1)]).WFRo :=
     (Env.wf_of (env := Env.ofMachine d [(x, 1)]) ⟨⟨fun j hj ↦ by
         obtain rfl : j = 0 := by omega
@@ -150,7 +150,7 @@ theorem memcpy_step {rt : Runtime} {σ : RtState} {bs : List UInt8} {Sm : Nat} (
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 (bs.length % 136)) {R : MachineState → Prop}
     (cont : ∀ d, Md S m0 8 A (bs.length % 136)
         (fun j ↦ if j < bs.length % 136 then bs.getD (136 * (bs.length / 136) + j) 0 else 0) d →
-      Eventually (step1 Host.exe) R ⟨d, pc'⟩) : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨d, pc'⟩) : Eventually (Host.step) R st := by
   have hS := g.hS; have hs := g.s; have hs8 := g.s8
   have hF := frAt_toNat g
   have hrsp0 : rspOf st.data = frAt m0 := h.fr.rsp.trans (BitVec.add_zero _)
@@ -281,8 +281,8 @@ theorem fin_step (hp : Placed code k) (hkf : VerifierKeccakFSpec) {rt : Runtime}
     {bs D : List UInt8} (hpre : KeccakHashPre rt S σ bs m0) (g : Geo S m0 bs.length) {d : MachineData}
     (h : Md S m0 8 A t (fun j ↦ D.getD j 0) d) {R : MachineState → Prop}
     (cont : ∀ d', Fr S m0 8 d' → St m0 d' (keccakF1600 (xorRate A (blockOf D 0))) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + 102)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + 82)⟩ := by
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + 102)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + 82)⟩ := by
   have hwf : (Env.ofMachine d [(frAt m0, 536)] (fun _ ↦ 0) (Host.addrOf (k + 102)).toBitVec).WFRo :=
     h.fr.wf hpre g
   have hm : Match (Env.ofMachine d [(frAt m0, 536)] (fun _ ↦ 0) (Host.addrOf (k + 102)).toBitVec)

@@ -38,7 +38,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {x : EW} {e : Option EW}
 theorem finish (hp : Placed code k) (h : RoundPolyPre a s x e m0) {st : MachineState}
     (hf : RF m0 8 st.data) (hpc : st.pc = Kraken.Labels.label! label_6) (hal : OkAl st.data (result m0 s x e).isSome)
     (hmsg : ∀ xs s', result m0 s x e = some (xs, s') → EWsAt st.data.dmem (msgAt m0) xs.toList)
-    (ht : NextAt st.data.dmem (tAt m0) a (result m0 s x e)) : Eventually (step1 Host.exe) (Goal m0 a s x e) st := by
+    (ht : NextAt st.data.dmem (tAt m0) a (result m0 s x e)) : Eventually (Host.step) (Goal m0 a s x e) st := by
   have hwf := wf_frame h hf (ret := 0)
   obtain ⟨hepi, hmem, hr⟩ := after_eq run_b13 ▸ ok_b13
   refine Fr.exit hf h.1 F_le (b13_in_code.trans hp.1 (by simp [b13])) run_b13 hwf
@@ -55,7 +55,7 @@ theorem finish (hp : Placed code k) (h : RoundPolyPre a s x e m0) {st : MachineS
 
 theorem fail (hp : Placed code k) (h : RoundPolyPre a s x e m0) {st : MachineState}
     (hf : RF m0 8 st.data) (hpc : st.pc = Kraken.Labels.label! label_5) (hr : result m0 s x e = none) :
-    Eventually (step1 Host.exe) (Goal m0 a s x e) st := by
+    Eventually (Host.step) (Goal m0 a s x e) st := by
   obtain ⟨hmid, hmem, hregs⟩ := after_eq run_b12 ▸ ok_b12
   refine local_block h hf (b12_in_code.trans hp.1 (by simp [b12])) run_b12 hmid
     (by intro w hw; rw [hmem] at hw; cases hw) (hpc.trans (hp.label label_5_at)) fun d hd hm _ hc ↦ ?_
@@ -81,7 +81,7 @@ theorem readTail (h : RoundPolyPre a s x e m0) (hrs : ReadTailSpec) {si : TState
         NativeRustcVm.InRange (stackBelow st.data readScalarsStack) readScalarsStack q ∨
         NativeRustcVm.InRange (off (msgAt m0) o) (24 * n) q ∨ NativeRustcVm.InRange (tAt m0) tstateBytes q) →
       (∀ r, calleeSaved r = true → reg d r = reg st.data r) →
-      Eventually (step1 Host.exe) Q ⟨d, next⟩) : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q ⟨d, next⟩) : Eventually (Host.step) Q st := by
   have hle : F + readScalarsStack ≤ N := by decide
   have c := ctx_of h
   have hat := at_call h hf
@@ -115,7 +115,7 @@ theorem checkTail (hp : Placed code k) (h : RoundPolyPre a s x e m0) {st : Machi
     (cont : ∀ st', RF m0 8 st'.data → st'.data.dmem = st.data.dmem →
       (∀ r, r ≠ .rsp → reg st'.data r = reg st.data r) →
       st'.pc = (if !b then Kraken.Labels.label! label_5 else Host.addrOf (k + o + ds.length)) →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   obtain ⟨S, hr, hmid, hw, hk⟩ := (ok_check ds hh).run
   refine local_block h hf (hin.trans hp.1 hne) hr hmid
     (by intro w hw'; rw [hw] at hw'; cases hw') hpc fun d hd hm _ hc ↦ ?_

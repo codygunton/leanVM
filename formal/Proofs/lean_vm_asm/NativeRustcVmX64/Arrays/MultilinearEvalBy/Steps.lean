@@ -90,10 +90,10 @@ theorem flag_step (hp : Placed code p) {m : MachineData} {i k : Nat} {s : Machin
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack)
     (hpc : s.pc = Host.addrOf (p + b8Offset)) (hI : Inner m i k s.data) {Q : MachineState → Prop}
     (push : ∀ t : MachineState, t.pc = Host.addrOf (p + b14Offset) → Inner m i k t.data →
-      pendOf t.data.dmem m k = none → Eventually (step1 Host.exe) Q t)
+      pendOf t.data.dmem m k = none → Eventually (Host.step) Q t)
     (pair : ∀ t : MachineState, t.pc = Host.addrOf (p + b9Offset) → Inner m i k t.data →
-      pendOf t.data.dmem m k = some (ewOf t.data.dmem (pending m k)) → Eventually (step1 Host.exe) Q t) :
-    Eventually (step1 Host.exe) Q s := by
+      pendOf t.data.dmem m k = some (ewOf t.data.dmem (pending m k)) → Eventually (Host.step) Q t) :
+    Eventually (Host.step) Q s := by
   let env := Env.ofMachine s.data [(flag m k, 1)]
   have hk : k < 64 := Nat.lt_trans hI.hk hI.lt
   have hwf : env.WF := wf1 (by exact frame_piece hS hI.fr.body.kept (by omega) (by decide))
@@ -123,7 +123,7 @@ theorem push_step (hp : Placed code p) {m : MachineData} {i k : Nat} {s : Machin
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack) (hn : (ents m).length = nn m)
     (hpc : s.pc = Host.addrOf (p + b14Offset)) (hI : Inner m i k s.data)
     (hnone : pendOf s.data.dmem m k = none) :
-    Eventually (step1 Host.exe) (fun t ↦
+    Eventually (Host.step) (fun t ↦
       (t.pc = Host.addrOf (p + b3Offset) ∧ Outer m (i + 1) t.data) ∨
       (t.pc = Host.addrOf (p + b18Offset) ∧ MleBody m t.data ∧ reg t.data .rbx = out m ∧
         stream (pts m) (ents m) (fun _ ↦ none) = 0)) s := by
@@ -234,7 +234,7 @@ theorem zero_step (hp : Placed code p) {m : MachineData} {s : MachineState}
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack) (hb : MleBody m s.data)
     (hrbx : reg s.data .rbx = out m) (hpc : s.pc = Host.addrOf (p + b18Offset))
     (hz : stream (pts m) (ents m) (fun _ ↦ none) = 0) :
-    Eventually (step1 Host.exe) (fun t ↦ t.pc = Host.addrOf (p + b19Offset) ∧ AtEnd m t.data) s := by
+    Eventually (Host.step) (fun t ↦ t.pc = Host.addrOf (p + b19Offset) ∧ AtEnd m t.data) s := by
   let env := outEnv m s.data
   have hwf : env.WF := wf1 (out_read ho hb.kept)
   have hm : Match env outS s.data := match_ofMachine ⟨rfl, trivial⟩
@@ -252,7 +252,7 @@ theorem zero_step (hp : Placed code p) {m : MachineData} {s : MachineState}
 theorem finish (hp : Placed code p) {m : MachineData} {s : MachineState}
     (hS : StackOk m mleStack) (ho : EWResultOk m mleStack)
     (hpc : s.pc = Host.addrOf (p + b19Offset)) (h : AtEnd m s.data) :
-    Eventually (step1 Host.exe) (fun t ↦ t.pc = retOf m ∧ rspOf t.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun t ↦ t.pc = retOf m ∧ rspOf t.data = rspOf m + 8#64 ∧
       EWAt t.data.dmem (out m) (stream (pts m) (ents m) (fun _ ↦ none)) ∧
       Changes m t.data mleStack (out m) 24 ∧ Saved m t.data) s := by
   refine exec_at (place hp b19_in_code) run_return

@@ -265,7 +265,7 @@ theorem pk_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S 
     {ℓ : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) pk (Pq rt σ S m0 pk (PPK L ℓ m0 sizes xs A cur B e c))
       g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ pp g, At2 k m0 128 (Out σ S m0) (Hv m0) an
         (Pq rt σ S m0 an (PAN L ℓ m0 sizes xs A cur B e c pp)) g st (rtRel σ.own)) ∨
       (∃ pp t g, At2 k m0 128 (Out σ S m0) (Hv m0) a0

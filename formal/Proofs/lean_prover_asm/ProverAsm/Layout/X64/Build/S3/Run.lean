@@ -50,7 +50,7 @@ theorem tgtE_cases {i : Nat} {t : Tgt} (h : tgtE i = some t) :
 theorem padr_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1829 (PL cold rt S σ0 T pool wp cell sc a cd tb m0) g st) :
-    Eventually (step1 Host.exe) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st := by
+    Eventually (Host.step) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st := by
   obtain ⟨L, hR, h215, hpast, hV⟩ := hA.p
   refine AtT.walk hp hA padr_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkQ at hc
@@ -125,7 +125,7 @@ theorem end_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool w
     (hSr : Sr + 8 ≤ S)
     (hbl : BlockLanesS Stp rt Sr)
     (hA : AtT cd m0 c1790 (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) :
-    Eventually (step1 Host.exe) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st := by
+    Eventually (Host.step) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st := by
   have hS8 : 8 ≤ S := by omega
   refine AtT.walk hp hA pad_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   unfold chkP at hc
@@ -196,7 +196,7 @@ theorem s3_run (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp 
     (hSr : Sr + 8 ≤ S)
     (hbl : BlockLanesS Stp rt Sr)
     (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st :=
+    Eventually (Host.step) (At1856 Stp cold rt S σ0 T pool wp cell sc a cd tb m0) st :=
   Eventually.bind (wins_run (Stp := Stp) hp h (by omega) hA) fun _ hx ↦ hx.elim (fun ⟨_, hA⟩ ↦ end_step hp h hSr hbl hA)
       fun hx ↦
       .done _ (.inr hx)

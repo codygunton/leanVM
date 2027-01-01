@@ -45,7 +45,7 @@ variable [Host] {k : Nat} {ground : Option E} {lanes : KeccakState} {n : Nat} {m
 /-- **From a cut**: the machine returns, or reaches the next cut, a round further. -/
 theorem node_step (hp : Placed code k) (hpre : DuplexRawPre ground lanes n m0) {j : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k m0 296 (node j) Xd (Fact lanes j) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done ground lanes m0 st' ∨ ∃ j' g',
+    Eventually (Host.step) (fun st' => Done ground lanes m0 st' ∨ ∃ j' g',
       At k m0 296 (node j') Xd (Fact lanes j') g' st' ∧ 24 - j' < 24 - j) st := by
   have hj := hA.p.1
   obtain ⟨q, rfl | rfl⟩ : ∃ q, j = 2 * q ∨ j = 2 * q + 1 := ⟨j / 2, by omega⟩

@@ -71,7 +71,7 @@ theorem mle_rows_once (hd : MleDrain rt S cell off) {y : MleLayout} {σ : RtStat
     (hjob : ∀ stk mem, JobOk (dispOf rt S y.T tbs off (mleJob y vt) cell σ lines 0 m slot priv stop stk mem) (MleJob y)
       (fun _ ↦ MleR y) (slotW (mleV y)))
     (hnw : ∀ w < y.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ ∃ cs : List Claim,
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ ∃ cs : List Claim,
       (∀ j < y.rows, ∃ k ∈ cs, k.start ≤ j ∧ j < k.stop ∧ ∀ k' ∈ cs, k'.start ≤ j → j < k'.stop → k' = k) ∧
       (∀ k ∈ cs, k.worker < y.T) ∧
       SameOutside (runClaims (mleEff (mleEv y) y) cs m.dmem) st.data.dmem

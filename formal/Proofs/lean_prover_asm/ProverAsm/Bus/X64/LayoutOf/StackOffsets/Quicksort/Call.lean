@@ -84,7 +84,7 @@ theorem call_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
     (hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 128)
     {l : Label} {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
+    (hspec : ∀ m, Pc m → Eventually (Host.step) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data) (hi : B.i = i)
     {σ' : List (Nat × Sym)} {p : Nat} {clim : List (Nat × Nat × Nat)}
@@ -103,7 +103,7 @@ theorem call_at (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤
       SameOutside st1.data.dmem d2.dmem
         (fun a => σ.own a ∨ scratch st1.data S' a ∨ G a ∨ (st1.data.dmem.get? a).isNone) →
       Q' (gOf σ' (A.envAt k g st.data)) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ Stp st2) st1 :=
   ScratchSort.call_at (pre_base hpre) hS hS' hA hcA hcB hdB hbd hm hrsp hpc hspec hPc hi hok hG hcl hclv
     hQc hreg hba hal hQ'

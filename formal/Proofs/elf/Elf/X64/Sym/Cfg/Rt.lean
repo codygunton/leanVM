@@ -92,7 +92,7 @@ theorem stop_call {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed 
     (hl : ∀ lf ∈ lv, ∃ l ∈ stopEntries, lf.stop = .call l d') {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat)
     (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop st :=
+    Eventually (Host.step) AtStop st :=
   (stop_callAcc (Rd := fun _ => True) (Wr := fun _ => True) hp hw hl hpc h8 hmap
     (fun _ _ => trivial) (fun _ _ => trivial)).step1
 
@@ -105,9 +105,9 @@ theorem At2.stop_leaf {m0 : MachineData} {fsz : Nat} {Out : BitVec 64 → Prop}
     (hA : At2 k m0 fsz Out H A P g st rel) {b : BitVec 64} {n : Nat} (h0 : (A.envAt k g st.data).regions[0]? = some (b, n)) (hn : 8 < n)
     {S : SState} (hm : Match (A.envAt k g st.data) S st'.data) (hrsp : S.reg .rsp = some (.ptr 0 8))
     {d : Nat} (hs : ∀ st : MachineState, st.pc = Host.addrOf (k + d) → 8 ≤ (rspOf st.data).toNat →
-      Mapped st.data.dmem (rspOf st.data - 8#64) 8 → Eventually (step1 Host.exe) AtStop st)
+      Mapped st.data.dmem (rspOf st.data - 8#64) 8 → Eventually (Host.step) AtStop st)
     (hpc : st'.pc = Host.addrOf (k + d)) :
-    Eventually (step1 Host.exe) AtStop st' := by
+    Eventually (Host.step) AtStop st' := by
   have hnw := hA.wf.noWrap 0 b n h0
   have hr : rspOf st'.data = b + 8#64 := by
     rw [show rspOf st'.data = _ from hm.regs .rsp _ hrsp]

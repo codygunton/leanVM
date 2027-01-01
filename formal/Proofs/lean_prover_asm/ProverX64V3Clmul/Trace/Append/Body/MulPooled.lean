@@ -73,7 +73,7 @@ theorem mul_pool_open (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C 
     {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat}
     (hE : MLoopEndAt rt S C m σT d0 m0 σL hv l) (hfree : LockFree C m0.dmem) (hcl : EntryClosed C m0.dmem)
     {st : MachineState} (hs : MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (K0 + b183Offset + 8) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (K0 + b183Offset + 8) ∧
       2 ≤ (C.Q .mul).idx (C.Q .mul).P 0 ∧ ∃ mL : MachineData, mL.dmem = st.data.dmem ∧ reg mL .rsp = C.F ∧
       mL.df = false ∧ reg mL .r15 = BitVec.ofNat 64 ((C.Q .mul).idx (C.Q .mul).P 0) ∧
       OpenG C 24 .mul ((C.Q .mul).idx (C.Q .mul).P 0) mL st'.data) st :=
@@ -185,7 +185,7 @@ theorem AtMOpen.openJob {K0 : Nat} (h : AppendCallSite rt S Sw Sd C m) (hcode : 
 theorem xdropped_mulOpen {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
     {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun s ↦ Stp s ∨ ∃ (σL σT : RtState) (d0 : DataMem) (hv : VecHdr),
+    Eventually (Host.step) (fun s ↦ Stp s ∨ ∃ (σL σT : RtState) (d0 : DataMem) (hv : VecHdr),
       MLoopEndAt rt S C m σT d0 st.data σL hv C.lines ∧ (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T s ∨
         AtMOpen K0 rt S C m s ∧ ResultFree C s.data.dmem ∧ WordAt s.data.dmem (C.p + BitVec.ofNat 64 540) 1 0)) st := by
   refine (append_mulStart_at hcode h hs).bind fun s1 ⟨σL, h1, hown⟩ ↦ ?_
@@ -209,7 +209,7 @@ theorem xor_mulOpen {Stp : MachineState → Prop} [AllocEnds Stp] {K0 KT : Nat} 
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
-    Eventually (step1 Host.exe) (fun s ↦ Stp s ∨ ∃ (stD : MachineState) (l2 : Nat → BitVec 64 × Nat) (σL σT : RtState)
+    Eventually (Host.step) (fun s ↦ Stp s ∨ ∃ (stD : MachineState) (l2 : Nat → BitVec 64 × Nat) (σL σT : RtState)
       (d0 : DataMem) (hv : VecHdr), MLoopEndAt rt S C m σT d0 stD.data σL hv l2 ∧ LockFree C stD.data.dmem ∧
       EntryClosed C stD.data.dmem ∧ ResultFree C stD.data.dmem ∧ (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T s ∨
         AtMOpen K0 rt S C m s ∧ ResultFree C s.data.dmem ∧ WordAt s.data.dmem (C.p + BitVec.ofNat 64 540) 1 0)) o := by
@@ -235,7 +235,7 @@ theorem AtMOpen.setReady {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h 
     (hfree : FreeSpec rt S) (hcode : Placed code K0) (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KT)
     (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtMOpen K0 rt S C m o)
     (hrf : ResultFree C o.data.dmem) (hpz : WordAt o.data.dmem (C.p + BitVec.ofNat 64 540) 1 0) :
-    Eventually (step1 Host.exe) (fun stD ↦ ∃ (σF : RtState) (l2 : Nat → BitVec 64 × Nat),
+    Eventually (Host.step) (fun stD ↦ ∃ (σF : RtState) (l2 : Nat → BitVec 64 × Nat),
       stD.pc = Host.addrOf (K0 + b260Offset) ∧ reg stD.data .rsp = C.F ∧ stD.data.df = false ∧
       reg stD.data .rbx = C.sf ∧ reg stD.data .r14 = (C.Q .mul).pp ∧ RtAt rt σF stD.data.dmem ∧
       PoolWayNew rt C m σF l2 stD.data.dmem ∧ LinesOff C l2 .set ∧ LockFree C stD.data.dmem ∧

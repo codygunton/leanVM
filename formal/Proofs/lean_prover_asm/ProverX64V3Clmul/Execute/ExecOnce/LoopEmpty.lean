@@ -58,7 +58,7 @@ variable {X : Region} {o : Nat} {e p ctrl : BitVec 64} {s : String} {v : Nat} {t
 theorem lookup_empty (hp : Placed code k) (he : Entry c) (H : NmH c bl M X o e p s) (hT : TabE c M ctrl t tm)
     (h62 : g1 62 = ctrl) (h63 : g1 63 = BitVec.ofNat 64 t.mask)
     (hv : ∀ d, M d → WordAt d (e + BitVec.ofNat 64 16) 8 v) (hA : AtD k c D h670 (P670 c g0 g1 bl M e p s) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ tm s = none ∧ ∃ g', NamG g1 e p s v g' ∧
+    Eventually (Host.step) (fun st' ↦ tm s = none ∧ ∃ g', NamG g1 e p s v g' ∧
       AtD k c D c612 (PAft c g0 bl M) g' st') st := by
   have hP : P670 c g0 g1 bl M e p s g st.data := hA.p
   obtain ⟨k0, k1⟩ := ok_E

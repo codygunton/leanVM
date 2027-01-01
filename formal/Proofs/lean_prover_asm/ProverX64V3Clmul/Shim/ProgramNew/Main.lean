@@ -26,15 +26,15 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 
 /-- A stop ends the run. -/
 theorem done_of_stop {st : MachineState} (h : PnStop st) :
-    Eventually (step1 Host.exe) (r.Done rt S) st :=
+    Eventually (Host.step) (r.Done rt S) st :=
   Eventually.done _ (Or.inr h)
 
 /-- **From `fin`, a `chunk` or `coll`**: by induction on the blocks left. -/
 theorem from_chunk (h4 : ChunkStep rt S) (h5 : CollStep rt S) (h6 : FinStep rt S)
     (hr : r.Ok rt S) {cj : Nat} {st : MachineState} (h : r.In S chunk (PChunk rt r cj) st) :
-    Eventually (step1 Host.exe) (r.Done rt S) st := by
+    Eventually (Host.step) (r.Done rt S) st := by
   suffices H : ∀ b cj st, nBlk r.prog.length - cj ≤ b → r.In S chunk (PChunk rt r cj) st →
-      Eventually (step1 Host.exe) (r.Done rt S) st from H _ cj st le_rfl h
+      Eventually (Host.step) (r.Done rt S) st from H _ cj st le_rfl h
   intro b
   induction b with
   | zero =>
@@ -57,9 +57,9 @@ theorem from_chunk (h4 : ChunkStep rt S) (h5 : CollStep rt S) (h6 : FinStep rt S
 theorem from_arm (h1 : EncStep rt S) (h2 : ValidStep rt S) (h3 : IvStep rt S)
     (h4 : ChunkStep rt S) (h5 : CollStep rt S) (h6 : FinStep rt S) (h7 : ErrStep rt S)
     (h8 : Err87Step rt S) (hr : r.Ok rt S) {pc j : Nat} {st : MachineState}
-    (h : r.In S (arm j) (PArm rt r pc j) st) : Eventually (step1 Host.exe) (r.Done rt S) st := by
+    (h : r.In S (arm j) (PArm rt r pc j) st) : Eventually (Host.step) (r.Done rt S) st := by
   suffices H : ∀ b pc j st, r.prog.length - pc ≤ b → r.In S (arm j) (PArm rt r pc j) st →
-      Eventually (step1 Host.exe) (r.Done rt S) st from H _ pc j st le_rfl h
+      Eventually (Host.step) (r.Done rt S) st from H _ pc j st le_rfl h
   intro b
   induction b with
   | zero =>
@@ -93,7 +93,7 @@ theorem program_new_to {k : Nat} (hp : Placed code k) (h0 : EntryStep rt S)
   have hr : r.Ok rt S := ⟨hp, hpre⟩
   have hl : Kraken.label! programNewLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  change Eventually (step1 Host.exe) (r.Done rt S) ⟨r.m0, Host.addrOf r.k⟩
+  change Eventually (Host.step) (r.Done rt S) ⟨r.m0, Host.addrOf r.k⟩
   refine Eventually.bind (h0 r hr) fun st hs => ?_
   rcases hs with hs | ⟨j, ha⟩ | ⟨g, hE⟩
   · exact done_of_stop hs

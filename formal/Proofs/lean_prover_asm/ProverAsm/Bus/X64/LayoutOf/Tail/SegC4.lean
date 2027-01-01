@@ -73,7 +73,7 @@ theorem one_test {env : Env} {b : Bool} (h : (SBool.cmp .eq .W64 (.var 96) (.lit
 theorem drop_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hD : DropTableTo Stp rt Sc) (hP : Keeps 40 bl P) {j : Nat}
     (hj : j < 6) (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] c403 (fun _ ↦ hr ++ (([(q, 288)] ++ hp) ++ (B ++ bl)))
       (DrP P hp B hr q j) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ hr' g', AtO (lz rt S σ0 m0) k (nbT []) [1] c403
+    Eventually (Host.step) (fun st1 ↦ (∃ hr' g', AtO (lz rt S σ0 m0) k (nbT []) [1] c403
       (fun _ ↦ hr' ++ (([(q, 288)] ++ hp) ++ (B ++ bl))) (DrP P hp B hr' q (j + 1)) g' st1) ∨ Stp st1) st := by
   obtain ⟨p1, p2, p3, p4⟩ := hA.facts
   have hj' : j < tablesRs.length := hj
@@ -161,7 +161,7 @@ theorem drops (e : TailEnv Stp rt S Sc σ0 m0 k) (hD : DropTableTo Stp rt Sc) (h
     ∀ (i j : Nat) (hr : List Blk) (g : Nat → BitVec 64) (st : MachineState), j + i = 6 →
       AtO (lz rt S σ0 m0) k (nbT []) [1] c403 (fun _ ↦ hr ++ (([(q, 288)] ++ hp) ++ (B ++ bl)))
           (DrP P hp B hr q j) g st →
-      Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] c411
+      Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] c411
         (fun _ ↦ ([(q, 288)] ++ hp) ++ (B ++ bl)) (PrsP P hp B q) g' st1) ∨ Stp st1) st
   | 0, j, hr, g, st, hj, hA => by
     obtain rfl : j = 6 := by omega
@@ -183,7 +183,7 @@ theorem step398 (e : TailEnv Stp rt S Sc σ0 m0 k) (hD : DropTableTo Stp rt Sc) 
     (hP : Keeps 40 bl P) {hT : List Blk}
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] c398 (fun _ ↦ [(q, 288)] ++ hp ++ (hT ++ B ++ bl)) (LpP P hT hp B 6) g st)
     (hq : g 93 = q) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] c416
+    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] c416
       (fun _ ↦ [(q, 288)] ++ hp ++ bl) (PrsP P hp B q) g' st1) ∨ Stp st1) st := by
   refine Eventually.bind (p := fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] c403
     (fun _ ↦ hT ++ (([(q, 288)] ++ hp) ++ (B ++ bl))) (DrP P hp B hT q 0) g' st1) ?_ fun st1 ⟨g1, hB⟩ ↦ ?_

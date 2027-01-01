@@ -266,7 +266,7 @@ end. -/
 theorem Ctx.from10 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c10 (F10 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
+    Eventually (Host.step) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
       At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 7 g' st'.data < μ O h 6 g st.data) st := by
   obtain ⟨hbase, hrd, σ', hpv, hH⟩ := hA.p
@@ -444,7 +444,7 @@ theorem Ctx.end_free_leaf (hF : FreeSpec rt S) {k : Nat} {A : Cut2}
     (hH : HeapAt rt σ0 h m0 (freedTo h O.length) st.data.dmem (reg m0 .rdi) (proof ++ pushed O 0)
       σ' hp)
     (hcap : h.openings.cap ≠ 0) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (Done rt S σ0 proof O h m0) st' := by
+    Eventually (Host.step) (Done rt S σ0 proof O h m0) st' := by
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
   obtain ⟨hrsp', hsv', hso'⟩ := At2.tail hA hm htl
   have hso2 := hc.post_frame hrs h17 h4 h5 hl hso'
@@ -497,7 +497,7 @@ theorem Ctx.free_leaf (hF : FreeSpec rt S) {k : Nat} {g : Nat → BitVec 64} {st
     {st1 : MachineState} (hm : Match (c12.envAt k g st.data) w12.S3 st1.data)
     (hpc : Stop.Ok (c12.envAt k g st.data) k st1 (.call "free" 82))
     (hnz : ¬(c12.envAt k g st.data).load 4 0 8 = 0) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g',
+    Eventually (Host.step) (fun st2 => ∃ g',
       At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g' st2 (rtRel (RtR σ0 h)) ∧
         μ O h 8 g' st2.data < μ O h 7 g st.data) st1 := by
   obtain ⟨hbase, hra, i, hi, h23, h27, h29, σ', hpv, hH⟩ := hA.p
@@ -649,7 +649,7 @@ the next opening or the end. -/
 theorem Ctx.from12 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
+    Eventually (Host.step) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
       (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 7 g' st'.data < μ O h 7 g st.data) ∨
       (At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
@@ -753,7 +753,7 @@ theorem Ctx.from12 (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat 
 theorem Ctx.from12r (hF : FreeSpec rt S) {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12r (F12r rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
+    Eventually (Host.step) (fun st' => Done rt S σ0 proof O h m0 st' ∨ ∃ g',
       At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c12 (F12 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 7 g' st'.data < μ O h 8 g st.data) st := by
   obtain ⟨hbase, hra, i, hi, h23, h28, σ', hpv, hH⟩ := hA.p

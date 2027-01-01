@@ -152,8 +152,8 @@ theorem Cx.rh_free {t j : Nat} (T : Tail hF rt S σ (cb m0 a) m0 mp
     (hb1 : b.1 = BitVec.ofNat 64 (wordOf m0.dmem (elem m0 a t j + BitVec.ofNat 64 o) 8))
     (hrb : rbk m0 a t j = [b]) (hpc : st.pc = Host.addrOf (k + b13Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a t ++ ups (rbk m0 a t) (j + 1)) st' →
-      El m0 a t g B j st' → st'.pc = Host.addrOf (k + b15Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      El m0 a t g B j st' → st'.pc = Host.addrOf (k + b15Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hd : st.data.dmem = (rhE (k := k) (m0 := m0) m (elem m0 a t j)).mem0 := hdm
   have hp : pre m0 a t ++ ups (rbk m0 a t) j ++ b :: [] <+: cb m0 a := by
     rw [pfx_rh hrb]
@@ -193,8 +193,8 @@ theorem Cx.elem_b16 {j : Nat} (T : Tail hF rt S σ (cb m0 a) m0 mp
       (pre m0 a t ++ ups (rbk m0 a t) j) st) (L : El m0 a t g B j st)
     (hpc : st.pc = Host.addrOf (k + b16Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a t ++ ups (rbk m0 a t) (j + 1)) st' →
-      El m0 a t g B j st' → st'.pc = Host.addrOf (k + b15Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      El m0 a t g B j st' → st'.pc = Host.addrOf (k + b15Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hjv := L.hj.le
   obtain ⟨hwf, hm⟩ := C.rh_env T L.ht L.hj hjv L.r14 L.scan.rbx
   have hw16 := (C.vec L.ht).2 j L.hj
@@ -302,10 +302,10 @@ theorem Cx.elem_b16 {j : Nat} (T : Tail hF rt S σ (cb m0 a) m0 mp
 theorem Cx.elem_b15 {j : Nat} {d : List Blk} (T : Tail hF rt S σ (cb m0 a) m0 mp d st)
     (L : El m0 a t g B j st) (hpc : st.pc = Host.addrOf (k + b15Offset)) {R : MachineState → Prop}
     (last : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp d st' → Bk m0 a t g B st' →
-      j + 1 = vlen m0 a t → st'.pc = Host.addrOf (k + b20Offset) → Eventually (step1 Host.exe) R st')
+      j + 1 = vlen m0 a t → st'.pc = Host.addrOf (k + b20Offset) → Eventually (Host.step) R st')
     (next : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp d st' → El m0 a t g B (j + 1) st' →
-      st'.pc = Host.addrOf (k + b16Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + b16Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   refine C.run T b15_in_code (List.cons_ne_nil _ _) (q15_exit ▸ q15.run) (fun _ h ↦ by cases h)
     (wf0 (ret := 0) (C.frmOk T)) (m_n T.rsp 0) (by rw [q15_mem]; simp) ⟨q15_regs.1, rfl⟩ hpc
     fun st' T' hm' hfw hpc' ↦ ?_
@@ -343,8 +343,8 @@ theorem Cx.elems {j : Nat} (T : Tail hF rt S σ (cb m0 a) m0 mp
     (hpc : st.pc = Host.addrOf (k + b16Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp
         (pre m0 a t ++ ups (rbk m0 a t) (vlen m0 a t)) st' → Bk m0 a t g B st' →
-      st'.pc = Host.addrOf (k + b20Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + b20Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨N, hN⟩ : ∃ N, vlen m0 a t - j = N := ⟨_, rfl⟩
   induction N using Nat.strong_induction_on generalizing j st with
   | _ N ih =>

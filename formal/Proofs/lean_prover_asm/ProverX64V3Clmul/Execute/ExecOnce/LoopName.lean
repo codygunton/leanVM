@@ -49,7 +49,7 @@ theorem push_ins (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hlen : ps.
     (h32 : ss.length + 1 < 2 ^ 32) (hmap : ∀ s w, tm s = some w ↔ ∃ hi : w < ss.length, ss[w].1 = s) (hs : tm s = none)
     (H : NmH c bl0 M0 X o e p s) (hXi : Xi ∈ bl0) (h72 : g1 72 = Xi.1) (h74 : g1 74 = BitVec.ofNat 64 j)
     (hj : 4 * j + 4 ≤ Xi.2) (hA : At715 k c D g0 g1 bl0 M0 e p s v ss ps tm we st) :
-    Eventually (step1 Host.exe) (At586 k c D g0 g1 bl0 M0 e s v ss ps tm we Xi j) st := by
+    Eventually (Host.step) (At586 k c D g0 g1 bl0 M0 e s v ss ps tm we Xi j) st := by
   obtain ⟨h, g, en, hen, hE, hO, hlt, hA⟩ := hA
   have hn : (ss ++ [en]).length = ss.length + 1 := by rw [List.length_append, List.length_singleton]
   have hnp : (ps ++ [0]).length = ss.length + 1 := by rw [List.length_append, List.length_singleton, hlen]
@@ -76,7 +76,7 @@ theorem new_name (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : StrR
     (hS : StrA c bl0 M0 h ss ps tm) (h32 : ss.length + 1 < 2 ^ 32) (hs : tm s = none) (H : NmH c bl0 M0 X o e p s)
     (hXi : Xi ∈ bl0) (h72 : g1 72 = Xi.1) (h74 : g1 74 = BitVec.ofNat 64 j) (hj : 4 * j + 4 ≤ Xi.2)
     (hA : AtNew k c D c612 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ At586 k c D g0 g1 bl0 M0 e s v ss ps tm we Xi j st' ∨ AllocAbort st')
+    Eventually (Host.step) (fun st' ↦ At586 k c D g0 g1 bl0 M0 e s v ss ps tm we Xi j st' ∨ AllocAbort st')
       st := by
   refine (c612_step hp he hl hrh hS hR hA).bind fun st1 h1 ↦ h1.elim (fun ⟨h', hG, hA⟩ ↦ ?_) fun h1 ↦ .done _ (.inr h1)
   obtain ⟨-, -, hS', hroom⟩ := hG

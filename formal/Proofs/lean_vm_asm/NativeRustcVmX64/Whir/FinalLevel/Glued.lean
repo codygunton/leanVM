@@ -46,7 +46,7 @@ private theorem glued_end (hp : Placed code k) (c : Ctx a s level ba b w rounds 
     (hpc : st.pc = Host.addrOf (k + b35Offset)) (I : GluedInv a m base st.data w folded tail claim weight t w.glued.size)
     {R : MachineState → Prop}
     (cont : ∀ v, v.pc = Host.addrOf (k + b36Offset) → GluedDone a m base v.data w folded tail claim weight t →
-      Eventually (step1 Host.exe) R v) : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R v) : Eventually (Host.step) R st := by
   let E := argEnv m st.data 2256 24 [] (fun _ ↦ 0) 0
   have wf : E.WF := c.wf0 I.live.fr.frame.kept
   refine exec_at (infix_of b35_in_code (by simp [b35]) hp) run_b35 wf nofun hpc (match_body I.live.fr)
@@ -74,10 +74,10 @@ private theorem glued_loop (hp : Placed code k) (c : Ctx a s level ba b w rounds
     (T : TailDone a m base w folded tail claim t) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b36Offset) →
       GluedDone a m base st'.data w folded tail claim (finalWeight (laneFolds m) b w tail) t →
-      Eventually (step1 Host.exe) R st') :
+      Eventually (Host.step) R st') :
     ∀ n i, i + n = w.glued.size → i < w.glued.size → ∀ st,
       st.pc = Host.addrOf (k + b31Offset) → GluedInv a m base st.data w folded tail claim (gluedWeight m b w tail i) t i →
-      Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st := by
   intro n
   induction n with
   | zero => intro i hn hi; omega
@@ -100,7 +100,7 @@ private theorem glued (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
     {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b36Offset) →
       GluedDone a m base st'.data w folded tail claim (finalWeight (laneFolds m) b w tail) t →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   let initial := b.eval (rotated m (termPoint w tail))
   let E := argEnv m st.data 2256 24 [(pA m, whirBytes)] (fun _ ↦ 0) 0
   have wf : E.WF := c.wf1 I.live.fr.frame.kept (Mapped.keeps c.pout.1.1 I.live.fr.frame.kept)
@@ -200,7 +200,7 @@ public theorem rotateAndGlue (hp : Placed code k) (c : Ctx a s level ba b w roun
     {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b36Offset) →
       TerminalInputs a m st'.data w folded tail claim (finalWeight (laneFolds m) b w tail) t →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have cap : folded.size ≤ 32 := by rw [T.foldSize]; exact c.folded
   refine point hp c hset hext hpc T fun u pc I ↦ ?_
   refine rotate hp c hbw pc I cap fun v pv J ↦ ?_

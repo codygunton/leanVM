@@ -129,7 +129,7 @@ theorem scan_pcs (hp : Placed code k) (hf : ScanFix R cell C) (hK : C.K ≠ 0) {
       reg st.data .r8 = BitVec.ofNat 64 (16384 * t) → reg st.data .r9 = BitVec.ofNat 64 i →
       reg st.data .r10 = BitVec.ofNat 64 C.K → reg st.data .rcx = R + 528#64 →
       reg st.data .rsp = R →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 4076) ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 4076) ∧
         st'.data.dmem = (List.range' (4096 * t) len).foldl
           (fun d j ↦ taskAt (slotScan C.tot C.seg C.K) C.P j d) d0 ∧
         (∀ r ∈ [Reg64.rsi, .rdi, .rsp], reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df) st
@@ -246,7 +246,7 @@ theorem scan_task (hp : Placed code k) (hf : ScanFix R cell C) {st : MachineStat
     (hpc : st.pc = Host.addrOf (k + 4080)) (h : ScanHyp R it C st.data.dmem) {t : Nat}
     (ht : t < (C.P + 4096 - 1) / 4096) (hrdi : reg st.data .rdi = BitVec.ofNat 64 t)
     (hrsi : reg st.data .rsi = R + 448#64) (hrsp : reg st.data .rsp = R) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 4076) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 4076) ∧
       st'.data.dmem = countsTask C.tot C.seg C.K C.P t st.data.dmem ∧
       (∀ r ∈ [Reg64.rsi, .rdi, .rsp], reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df) st := by
   obtain ⟨m, pc⟩ := st
@@ -309,7 +309,7 @@ theorem scan_task (hp : Placed code k) (hf : ScanFix R cell C) {st : MachineStat
   have tail : ∀ {i : Nat} {S S0 S1 S2 S3 S4 : SState} {s : MachineState},
       TaskWalk (run code cjt scanCuts i S) S0 S1 S2 S3 S4 → s.pc = Host.addrOf (k + i) →
       Match env S s.data →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 4076) ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 4076) ∧
         st'.data.dmem = countsTask C.tot C.seg C.K C.P t m.dmem ∧
         (∀ r ∈ [Reg64.rsi, .rdi, .rsp], reg st'.data r = reg m r) ∧ st'.data.df = m.df) s := by
     intro i S S0 S1 S2 S3 S4 s hw hpcs hms
@@ -491,7 +491,7 @@ theorem scan_tasks (hp : Placed code k) (hf : ScanFix R cell C) {d0 : DataMem} (
       st.pc = Host.addrOf (k + 4080) →
       st.data.dmem = (List.range t).foldl (fun d t ↦ countsTask C.tot C.seg C.K C.P t d) d0 →
       reg st.data .rdi = BitVec.ofNat 64 t → reg st.data .rsi = R + 448#64 → reg st.data .rsp = R →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 4567) ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 4567) ∧
         st'.data.dmem = tasksRun (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096) d0 ∧
         reg st'.data .rsp = R ∧ reg st'.data .rax = it ∧ st'.data.df = st.data.df) st
   | 0, _, _, _, h, _, _, _, _, _ => absurd h (Nat.lt_irrefl 0)
@@ -550,7 +550,7 @@ count pass run in order; at `L731`, RAX `IN_TASK`'s address. -/
 theorem scan_spec (hp : Placed code k) (hf : ScanFix R cell C) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 4070)) (h : ScanHyp R it C st.data.dmem)
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 C.P) (hrsp : reg st.data .rsp = R) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 4567) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 4567) ∧
       st'.data.dmem = tasksRun (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096)
         st.data.dmem ∧
       reg st'.data .rsp = R ∧ reg st'.data .rax = it ∧ st'.data.df = st.data.df) st := by

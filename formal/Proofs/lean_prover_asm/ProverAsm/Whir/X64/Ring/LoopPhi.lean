@@ -118,7 +118,7 @@ theorem hF_step (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF (PF rt σ0 sc m0 sHat point sponge w p) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hS
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hS
       (PQ rt σ0 sc m0 sHat point sponge w p 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hWB, hp8, h115, hv, hs⟩ := hA.p
   have hWB0 := hWB
@@ -154,7 +154,7 @@ theorem hS_step (hp : Placed code k)
     {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hS (PQ rt σ0 sc m0 sHat point sponge w p i) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => (i + 1 < 8 ∧ ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hS
+    Eventually (Host.step) (fun st' => (i + 1 < 8 ∧ ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hS
       (PQ rt σ0 sc m0 sHat point sponge w p (i + 1)) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) eF (PE rt σ0 sc m0 sHat point sponge w p) g' st'
           (rtRel σ0.own))
@@ -202,7 +202,7 @@ theorem eF_step (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) eF (PE rt σ0 sc m0 sHat point sponge w p) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pF
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pF
       (PFp rt σ0 sc m0 sHat point sponge w p) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hWB, hp8, h115, hv, hs, hf, hsum⟩ := hA.p
   obtain ⟨hok, hcov, hwr⟩ := wFE_ok
@@ -323,7 +323,7 @@ theorem pF_step (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w p : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pF (PFp rt σ0 sc m0 sHat point sponge w p) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => (p + 1 < 8 ∧ ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF
+    Eventually (Host.step) (fun st' => (p + 1 < 8 ∧ ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF
       (PF rt σ0 sc m0 sHat point sponge w (p + 1)) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cW (PW rt σ0 sc m0 sHat point sponge w) g' st'
           (rtRel σ0.own))

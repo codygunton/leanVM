@@ -83,7 +83,7 @@ variable [Host] {k S : Nat} {m0 : MachineData} {cs ns : List String} {pc pn : Li
 include hp hpre hfs hn
 
 theorem o0 : ∀ i g st, At2 k m0 88 NoOut NoH O0 (PO S cs ns pn m0 0 i) g st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (OOut k 88 S m0 cs ns pc pn O0 I0 O1 (PO S cs ns pn m0 1 0) 0 i) st := by
   intro i g st hA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wO0 ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
@@ -98,7 +98,7 @@ theorem o0 : ∀ i g st, At2 k m0 88 NoOut NoH O0 (PO S cs ns pn m0 0 i) g st �
       (o_in hpre hfs hn hA hm hpc (by decide +kernel) (by decide +kernel) hc.1)
 
 theorem i0 : ∀ i kk g st, At2 k m0 88 NoOut NoH I0 (PI S cs ns pc pn m0 0 i kk) g st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (IOut k 88 S m0 cs ns pc pn O0 I0 O1 (PO S cs ns pn m0 1 0) 0 i kk) st := by
   intro i kk g st hA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wI0
@@ -122,7 +122,7 @@ theorem i0 : ∀ i kk g st, At2 k m0 88 NoOut NoH I0 (PI S cs ns pc pn m0 0 i kk
           decide) (by decide))
 
 theorem o1 : ∀ i g st, At2 k m0 88 NoOut NoH O1 (PO S cs ns pn m0 1 i) g st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (OOut k 88 S m0 cs ns pc pn O1 I1 O2 (PO S cs ns pn m0 2 0) 1 i) st := by
   intro i g st hA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wO1 ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
@@ -137,7 +137,7 @@ theorem o1 : ∀ i g st, At2 k m0 88 NoOut NoH O1 (PO S cs ns pn m0 1 i) g st �
       (o_in hpre hfs hn hA hm hpc (by decide +kernel) (by decide +kernel) hc.1)
 
 theorem i1 : ∀ i kk g st, At2 k m0 88 NoOut NoH I1 (PI S cs ns pc pn m0 1 i kk) g st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (IOut k 88 S m0 cs ns pc pn O1 I1 O2 (PO S cs ns pn m0 2 0) 1 i kk) st := by
   intro i kk g st hA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wI1
@@ -158,7 +158,7 @@ theorem i1 : ∀ i kk g st, At2 k m0 88 NoOut NoH I1 (PI S cs ns pc pn m0 1 i kk
   · exact (i_last hpre hfs hA hc.1 hc.2.1 hc.2.2.1 hc.2.2.2.1).elim
 
 theorem o2 : ∀ i g st, At2 k m0 88 NoOut NoH O2 (PO S cs ns pn m0 2 i) g st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (OOut k 88 S m0 cs ns pc pn O2 I2 O3 (PO S cs ns pn m0 3 0) 2 i) st := by
   intro i g st hA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wO2 ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
@@ -173,7 +173,7 @@ theorem o2 : ∀ i g st, At2 k m0 88 NoOut NoH O2 (PO S cs ns pn m0 2 i) g st �
       (o_in hpre hfs hn hA hm hpc (by decide +kernel) (by decide +kernel) hc.1)
 
 theorem i2 : ∀ i kk g st, At2 k m0 88 NoOut NoH I2 (PI S cs ns pc pn m0 2 i kk) g st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (IOut k 88 S m0 cs ns pc pn O2 I2 O3 (PO S cs ns pn m0 3 0) 2 i kk) st := by
   intro i kk g st hA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wI2
@@ -194,7 +194,7 @@ theorem i2 : ∀ i kk g st, At2 k m0 88 NoOut NoH I2 (PI S cs ns pc pn m0 2 i kk
   · exact (i_last hpre hfs hA hc.1 hc.2.1 hc.2.2.1 hc.2.2.2.1).elim
 
 theorem o3 : ∀ i g st, At2 k m0 88 NoOut NoH O3 (PO S cs ns pn m0 3 i) g st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (OOut k 88 S m0 cs ns pc pn O3 I3 O4 (PO S cs ns pn m0 4 0) 3 i) st := by
   intro i g st hA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wO3 ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
@@ -209,7 +209,7 @@ theorem o3 : ∀ i g st, At2 k m0 88 NoOut NoH O3 (PO S cs ns pn m0 3 i) g st �
       (o_in hpre hfs hn hA hm hpc (by decide +kernel) (by decide +kernel) hc.1)
 
 theorem i3 : ∀ i kk g st, At2 k m0 88 NoOut NoH I3 (PI S cs ns pc pn m0 3 i kk) g st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (IOut k 88 S m0 cs ns pc pn O3 I3 O4 (PO S cs ns pn m0 4 0) 3 i kk) st := by
   intro i kk g st hA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wI3
@@ -230,7 +230,7 @@ theorem i3 : ∀ i kk g st, At2 k m0 88 NoOut NoH I3 (PI S cs ns pc pn m0 3 i kk
   · exact (i_last hpre hfs hA hc.1 hc.2.1 hc.2.2.1 hc.2.2.2.1).elim
 
 theorem o4 : ∀ i g st, At2 k m0 88 NoOut NoH O4 (PO S cs ns pn m0 4 i) g st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (OOut k 88 S m0 cs ns pc pn O4 I4 D (PD S cs ns m0) 4 i) st := by
   intro i g st hA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wO4 ⟨trivial, trivial, trivial, trivial, trivial⟩ ?_
@@ -245,7 +245,7 @@ theorem o4 : ∀ i g st, At2 k m0 88 NoOut NoH O4 (PO S cs ns pn m0 4 i) g st �
       (o_in hpre hfs hn hA hm hpc (by decide +kernel) (by decide +kernel) hc.1)
 
 theorem i4 : ∀ i kk g st, At2 k m0 88 NoOut NoH I4 (PI S cs ns pc pn m0 4 i kk) g st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (IOut k 88 S m0 cs ns pc pn O4 I4 D (PD S cs ns m0) 4 i kk) st := by
   intro i kk g st hA
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wI4
@@ -265,7 +265,7 @@ theorem i4 : ∀ i kk g st, At2 k m0 88 NoOut NoH I4 (PI S cs ns pc pn m0 4 i kk
       (i_miss hpre hfs hn hA hm hpc (by decide +kernel) (by decide +kernel) hc.1 hc.2.1 hc.2.2.1 hc.2.2.2.1)
   · exact (i_last hpre hfs hA hc.1 hc.2.1 hc.2.2.1 hc.2.2.2.1).elim
 
-theorem entry_step : Eventually (step1 Host.exe)
+theorem entry_step : Eventually (Host.step)
     (fun st => ∃ g, At2 k m0 88 NoOut NoH O0 (PO S cs ns pn m0 0 0) g st) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) (n := 5) hpre hfs hn
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wE ⟨trivial, trivial⟩ ?_
@@ -274,7 +274,7 @@ theorem entry_step : Eventually (step1 Host.exe)
 
 theorem d_step {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 88 NoOut NoH D (PD S cs ns m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧ ColsPost S cs ns m0 st'.data) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wD ⟨trivial, trivial⟩ ?_
   exact ⟨fun st1 ⟨hm, _, hpc⟩ => .done _ (d_exit hpre hfs hn hA hm hpc (by decide +kernel) (by decide +kernel)),

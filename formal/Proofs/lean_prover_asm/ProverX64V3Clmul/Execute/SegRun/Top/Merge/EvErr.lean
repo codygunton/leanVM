@@ -274,8 +274,8 @@ theorem EvM.frameMapped [ObPin] (h : EvM F A eb l m mo g st) :
 theorem putSpreadErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evB 3152 3166) eb (v :: l) m mo g st) (he : ErrRes F.c st.data.dmem eb)
     (hno : EvAll F fun sk ↦ replay sk m v = none) {R : MachineState → Prop}
-    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨f, pc, he, hf⟩ := he
   have h0 := h.reg0 (rest := []) rfl
   obtain ⟨cap, _, hcap, hlt, -⟩ := id he
@@ -309,8 +309,8 @@ exit. -/
 theorem putConflictErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evJ 3394) eb (v :: l) m mo g st) (he : ErrRes F.c st.data.dmem eb)
     (hno : EvAll F fun sk ↦ replay sk m v = none) {R : MachineState → Prop}
-    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨f, pc, he, hf⟩ := he
   have h0 := h.reg0 (rest := []) rfl
   obtain ⟨cap, _, hcap, hlt, -⟩ := id he
@@ -394,13 +394,13 @@ theorem EvM.errParts [ObPin] (h : EvM F A eb l m mo g st) {rest : List (Nat × N
 theorem linkErr [ObPin] (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitImage F.c)
     (h : EvM F (evJ 3383) eb (v :: l) m mo g st) (he : LinkErr F.c eb st.data)
     (hno : EvAll F fun sk ↦ replay sk m v = none) {R : MachineState → Prop}
-    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨cap, ptr, hax, hlt, heb, hptr, htag⟩ := he
   have hcap : cap < 2 ^ 64 := by omega
   -- the tag's test and the exit
   have fin : ∀ {st' : MachineState}, EvM F (evB 4370 4339) [] (v :: l) m mo g st' →
-      WordAt st'.data.dmem (F.c.R + BitVec.ofNat 64 284) 4 0 → Eventually (step1 Host.exe) R st' := fun {st'} h' ht ↦ by
+      WordAt st'.data.dmem (F.c.R + BitVec.ofNat 64 284) 4 0 → Eventually (Host.step) R st' := fun {st'} h' ht ↦ by
     have eT : (Sym.load 0 292 4).eval ((evB 4370 4339).envAt F.c.k g st'.data) = BitVec.ofNat 64 0 :=
       frame_loadK (Env.base_eq (h'.reg0 (rest := []) rfl)) (o := 284) ht
     have no5 : ∀ {b : Bool}, (SBool.not (.cmp .eq .W32 (.load 0 292 4) (.lit 5))).eval

@@ -134,8 +134,8 @@ theorem wr_walk (hp : NativeRustcX64.Placed code k) {i n : Nat} {aliases : List 
     {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', (∀ r v, lf.S.reg r = some v → reg st'.data r = v.eval (wrE st.data a n)) →
       CondsOk (wrE st.data a n) lf.conds → lf.stop.Ok (wrE st.data a n) k st' →
-      Wr cl (InRange a n) st.data st'.data → Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st := by
+      Wr cl (InRange a n) st.data st'.data → Eventually (Host.step) R st') lv) :
+    Eventually (Host.step) R st := by
   have hwf := wrE_wf hrd
   have ho := List.all_eq_true.mp hok
   refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) hpc (wrE_match ha) fun lf hlf st' h ↦ ?_

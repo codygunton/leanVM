@@ -93,7 +93,7 @@ theorem live2 {b1 b2 : BitVec 64 × Nat} {d : DataMem} (h : RtNow x [b1, b2] d) 
 theorem c618_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c618 x.tag) (P618 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c624 x.tag) (P624 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨hbuf, h23, h24, h27, hrt⟩, hseg, hsd⟩ := hA.p
   have hB := hbuf.1.1
@@ -139,7 +139,7 @@ theorem c618_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
 theorem c624_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c624 x.tag) (P624 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c626 x.tag) (P626 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨hbuf, h23, h27, hrt, hseg, hsd⟩ := hA.p
   have hB := hbuf.1.1
@@ -211,7 +211,7 @@ theorem Ok.resOff (hx : Ok x) {p : BitVec 64} (h : InRange x.res 24 p) :
 at the result and returns, with `BlockLanesPost`. -/
 theorem c626_exit (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c626 x.tag) (P626 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf x.m0 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf x.m0 ∧
       rspOf st'.data = rspOf x.m0 + 8#64 ∧
       BlockLanesPost x.rt x.S x.σ0 x.depth x.sl x.m0 st'.data) st := by
   obtain ⟨hbuf, h27, hrt, hseg, hsd⟩ := hA.p

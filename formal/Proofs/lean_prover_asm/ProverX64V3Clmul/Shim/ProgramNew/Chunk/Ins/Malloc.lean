@@ -55,7 +55,7 @@ theorem malloc_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz
       BlkG rt r cj (ex ++ newBlk (gC σc [(.rax, j)] [] (A.envAt r.k g st.data) d2 j) n) g d2 →
       AgreeBlks ex st.data.dmem d2.dmem →
       P' (gC σc [(.rax, j)] [] (A.envAt r.k g st.data) d2) d2) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 ↦ r.At S B P' (gC σc [(.rax, j)] [] (A.envAt r.k g st.data) st2.data) st2) st1 := by
   obtain ⟨hpl, hpre⟩ := hr
   have hc0 : A.rs[0]? = some (17, fsz + 8) := by

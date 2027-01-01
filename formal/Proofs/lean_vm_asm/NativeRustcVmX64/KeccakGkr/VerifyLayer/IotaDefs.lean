@@ -67,8 +67,8 @@ theorem segmentStart (hp : Placed code k)
     (hek : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (hpre : VerifyLayerPre a s c m0) {d : MachineData} (h : PEnd m0 a c p s1 d)
     {R : MachineState → Prop}
-    (cont : ∀ d', IotaStart m0 a c p s1 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b16Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b14Offset)⟩ := by
+    (cont : ∀ d', IotaStart m0 a c p s1 d' → Eventually (Host.step) R ⟨d', Host.addrOf (k + b16Offset)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + b14Offset)⟩ := by
   let E := envB m0 d [(cA m0, 1144)] (fun _ ↦ 0) (Host.addrOf (k + b14Offset + b14.length)).toBitVec
   have hwf : E.WF := wfSub hpre h.core.body (Nat.le_refl _) (Nat.le_refl _)
   have hcp : E.load 0 128 8 = cA m0 := fload8 h.core.claim

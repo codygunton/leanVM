@@ -43,8 +43,8 @@ theorem base_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     (hgo : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 5750) →
       RoundsDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m st'.data →
       s0.r.fp + out < maxCells → reg st'.data .rcx = BitVec.ofNat 64 (s0.r.fp + out) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   set offs := keccakOffsets mo tail b8 cap out xs with hoffs
   have hP := hD.done
   have hon := hD.on

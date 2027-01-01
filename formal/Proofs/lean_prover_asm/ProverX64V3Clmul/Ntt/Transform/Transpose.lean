@@ -176,7 +176,7 @@ theorem Pre.setup (hp : Pre c) (hn4 : c.a.numNtts ≤ 4096) {g : Nat → BitVec 
 theorem Call.s196_234 (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g st) {a : Nat}
     (h : c.SetupAt (c196r.envAt k g st.data) a) :
-    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 234) ∧
+    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 234) ∧
       Match (c196r.envAt k g st.data) (afterDiv 56 57 w196.S6) s.data) st := by
   have hslice := h.slice_le
   have hn0 := h.n0
@@ -276,7 +276,7 @@ theorem Pre.s234_290 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tran
     {st s : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g st) {a : Nat}
     (h : c.SetupAt (c196r.envAt k g st.data) a) (hpc : s.pc = Host.addrOf (k + 234))
     (hm : Match (c196r.envAt k g st.data) (afterDiv 56 57 w196.S6) s.data) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', c.AtTlsT k g' s) s := by
+    Eventually (Host.step) (fun s => ∃ g', c.AtTlsT k g' s) s := by
   have hD0 := h.tile0
   have hD32 : 2 ^ a * c.a.numNtts < 2 ^ 32 := Nat.lt_of_le_of_lt h.chunk (by decide)
   have hD64 : 2 ^ a * c.a.numNtts < 2 ^ 64 := Nat.lt_of_le_of_lt h.chunk (by decide)
@@ -360,7 +360,7 @@ most `4096` words. Every stop on the way is refuted (the module's table). The ca
 at RDI mapped and not wrapping around, which this theorem does not give. -/
 theorem Pre.s196 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hn4 : c.a.numNtts ≤ 4096)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c196r c.P196r g st) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', c.AtTlsT k g' s) st := by
+    Eventually (Host.step) (fun s => ∃ g', c.AtTlsT k g' s) st := by
   obtain ⟨g1, a, hA1, h⟩ := hp.setup hn4 hA
   exact (Call.s196_234 hk hA1 h).bind fun _ hs => hp.s234_290 hk hA1 h hs.1 hs.2
 

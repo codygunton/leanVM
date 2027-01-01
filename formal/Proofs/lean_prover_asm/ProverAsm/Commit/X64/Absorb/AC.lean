@@ -336,7 +336,7 @@ theorem cU_into (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g s0
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
+    Eventually (Host.step) (fun s => AtStop s ∨ IntoComplete Sc lanes (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cC
         (PC rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) s)

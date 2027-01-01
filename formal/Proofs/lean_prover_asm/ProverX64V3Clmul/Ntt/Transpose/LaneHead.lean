@@ -225,7 +225,7 @@ theorem c192_leaves (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
 the message rows (`c240`). -/
 theorem c192_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) c192 (PL x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
+    Eventually (Host.step) (fun st' ↦ LaneOut k x ((g 47).toNat + 1) st' ∨
       (∃ g', At2 k x.m0 176 x.Out (Hh x) c210 (P210 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47) ∨
       (∃ g', At2 k x.m0 176 x.Out (Hh x) c240 (P240 x) g' st' (rtRel x.Rel) ∧ g' 47 = g 47)) st :=
   (c192_leaves hx hA).steps hp hA

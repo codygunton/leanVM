@@ -118,7 +118,7 @@ theorem claim_test (hp : Placed code k) {F : BitVec 64} {stop : Nat} {st : Machi
     (hpc : st.pc = Host.addrOf (k + b5Offset)) (hrsp : rspOf st.data = F)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64)
     (hstop : WordAt st.data.dmem (F + 248#64) 8 stop) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.data.dmem = st.data.dmem ∧
+    Eventually (Host.step) (fun st' ↦ st'.data.dmem = st.data.dmem ∧
       (∀ r, reg st'.data r = reg st.data r) ∧ st'.data.df = st.data.df ∧
       st'.pc = (if (reg st.data .rdi).toNat < stop then Host.addrOf (k + b43Offset)
         else Host.addrOf (k + b135Offset))) st := by
@@ -187,7 +187,7 @@ theorem slot_run (hp : Placed code k) {E : SkipEnv} {T w stop : Nat} {F : BitVec
     (hin : SlotIn E T w stop F st.data.dmem) (hrsp : rspOf st.data = F)
     (hrbx : reg st.data .rbx = E.view) (hr15 : reg st.data .r15 = E.env)
     (hrax : reg st.data .rax + (Kraken.label! dtpoffL).toBitVec = E.cell) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.data.dmem = st.data.dmem ∧ rspOf st'.data = F ∧
+    Eventually (Host.step) (fun st' ↦ st'.data.dmem = st.data.dmem ∧ rspOf st'.data = F ∧
       reg st'.data .rbx = E.view ∧ reg st'.data .r15 = E.env ∧
       reg st'.data .r14 = reg st.data .r14 ∧ reg st'.data .rdi = reg st.data .r14 ∧
       reg st'.data .r12 = slotAddr E w ∧ reg st'.data .r13 = E.fold ∧ reg st'.data .rcx = E.run ∧

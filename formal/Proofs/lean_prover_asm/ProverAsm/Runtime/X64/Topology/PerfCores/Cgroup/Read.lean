@@ -117,7 +117,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64
 /-- **The end of the read**, from directive `141`. -/
 theorem e141_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat) (bufW cap p len) st.data) (hle : len.toNat ≤ cap.toNat)
-    (hpc : st.pc = Host.addrOf (k + 141)) : Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 141)) : Eventually (Host.step) (ReadEnd rt S k σ0 tb R m0) st := by
   have ld : ∀ {o x}, (o, x) ∈ bufW cap p len → (Sym.load 0 o 8).eval
       (cenv m0 [] [] st.data (Host.addrOf (k + 0)).toBitVec) = x := fun h ↦ hC.fr.load (List.mem_append_left _ h)
   refine Cr.step0 (j := 0) (ex' := [(112, cap), (120, p)]) hp w141 he hS hC hpc (by decide +kernel)
@@ -133,7 +133,7 @@ theorem e141_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (
 theorem e137_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat) (bufW cap p len) st.data) (hle : len.toNat ≤ cap.toNat)
     (hr : reg st.data .rax = 0#64 ∨ (reg st.data .rax = 1#64 ∧ IoErrOk (reg st.data .rdx)))
-    (hpc : st.pc = Host.addrOf (k + 137)) : Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 137)) : Eventually (Host.step) (ReadEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "close" ∈ topoLibcSyms := by simp [topoLibcSyms]
   refine Cr.step (j := 141) (ex' := bufW cap p len) hp w137 he hS1 hC [] [(gotAddr "close", 8)] hpc (by decide +kernel)
@@ -159,7 +159,7 @@ theorem e137_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (he
 /-- **The file is read**, from directive `131`, into the empty buffer. -/
 theorem e131_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat) (bufW cap p 0#64) st.data)
-    (hpc : st.pc = Host.addrOf (k + 131)) : Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 131)) : Eventually (Host.step) (ReadEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hfz : fsz = 832 := rfl
   refine Cr.step0 (j := 137) (ex' := bufW cap p 0#64) hp w131 he hS1 hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩
@@ -206,7 +206,7 @@ theorem e125_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (ht
     (hS : fsz + S' ≤ S) {q : BitVec 64} (h13 : 0 < (reg st.data .r13).toNat) (hax : reg st.data .rax = q)
     (hC : Cr rt S σ0 tb R m0 8 σ [if q = 0 then (p, 128) else (q, (reg st.data .r13).toNat)] (bufW 128#64 p 0#64)
       st.data)
-    (hpc : st.pc = Host.addrOf (k + 125)) : Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 125)) : Eventually (Host.step) (ReadEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   refine Cr.step0 (j := 0) (ex' := bufW 128#64 p 0#64) hp w125 he hS1 hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩
     trivial [(0, 72, 80)] (by decide +kernel) rfl (fun _ h ↦ h) (miss_of [112, 120, 128] rfl (by decide +kernel))
@@ -237,7 +237,7 @@ theorem e104_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (ht
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p 128) (bufW 128#64 p 0#64) st.data) (hbx : reg st.data .rbx = p)
     (h15 : reg st.data .r15 = HashSet.fr fsz m0 + BitVec.ofNat 64 328) (hpc : st.pc = Host.addrOf (k + 104)) :
-    Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
+    Eventually (Host.step) (ReadEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "realloc" ∈ runtimeSyms := by simp [runtimeSyms]
   refine Cr.step (j := 125) (ex' := bufW 128#64 p 0#64) hp w104 he hS1 hC [] [(gotAddr "realloc", 8)] hpc
@@ -285,11 +285,11 @@ theorem e82_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p 128) (bufW 128#64 p 0#64) st.data) (hbx : reg st.data .rbx = p)
     (h15 : reg st.data .r15 = HashSet.fr fsz m0 + BitVec.ofNat 64 328)
     (hr : FileRes st.data.dmem (HashSet.fr fsz m0 + BitVec.ofNat 64 72)) (hpc : st.pc = Host.addrOf (k + 82)) :
-    Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
+    Eventually (Host.step) (ReadEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have out : ∀ {st1 : MachineState}, st1.pc = Host.addrOf (k + 524) →
       Cr rt S σ0 tb R m0 8 σ (bufBlk p 128) (bufW 128#64 p 0#64) st1.data →
-      Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st1 := fun h1 h2 ↦
+      Eventually (Host.step) (ReadEnd rt S k σ0 tb R m0) st1 := fun h1 h2 ↦
     .done _ (.inr (.inr (.inl ⟨128#64, p, h1, σ,
       h2.withFr (h2.fr.sub fun _ h ↦ List.mem_append_left [(128, 0#64)] h)⟩)))
   refine Cr.step0 (j := 104) (ex' := bufW 128#64 p 0#64) hp w82 he hS1 hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩
@@ -321,11 +321,11 @@ theorem e82_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte
 /-- **A path with a zero byte**, from directive `86`: its error is a constant message. -/
 theorem e86_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p 128) (bufW 128#64 p 0#64) st.data) (hpc : st.pc = Host.addrOf (k + 86)) :
-    Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
+    Eventually (Host.step) (ReadEnd rt S k σ0 tb R m0) st := by
   have hn : ((Kraken.label! nulL).toBitVec, 24) ∈ topoImageReads := topoReads_lab (by decide +kernel)
   have out : ∀ {st1 : MachineState}, st1.pc = Host.addrOf (k + 524) →
       Cr rt S σ0 tb R m0 8 σ (bufBlk p 128) [(112, 128#64), (120, p)] st1.data →
-      Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st1 := fun h1 h2 ↦
+      Eventually (Host.step) (ReadEnd rt S k σ0 tb R m0) st1 := fun h1 h2 ↦
     .done _ (.inr (.inr (.inl ⟨128#64, p, h1, σ, h2⟩)))
   refine Cr.step (j := 0) (ex' := [(112, 128#64), (120, p)]) hp w86 he hS hC [] [((Kraken.label! nulL).toBitVec, 24)]
       hpc
@@ -348,7 +348,7 @@ theorem e10_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte
     (hj : retsTo 82 lv = true)
     (hlim : (lv.all fun lf ↦ writesWithin lf.S [(0, 0, 8), (0, 24, 40), (0, 112, 136), (0, 328, 346)]) = true)
     (hC : Cr rt S σ0 tb R m0 8 σ (if reg st.data .rax = 0 then [] else [(reg st.data .rax, 128)]) [] st.data)
-    (hpc : st.pc = Host.addrOf (k + 10)) : Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 10)) : Eventually (Host.step) (ReadEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hfz : fsz = 832 := rfl
   have hn : ((Kraken.label! pathL).toBitVec, 17) ∈ topoImageReads := topoReads_lab (by decide +kernel)
@@ -443,7 +443,7 @@ theorem e10_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte
 theorem e0_run (hp : NativeRustcX64.Placed code k) (hcl : CloseSpec rt S') (hte : Read.ToEndSpec rt S') (hmal : MallocSpec rt S')
     (hre : ReallocSpec rt S') (hbc : BufferCapacitySpec rt S' tb) (hop : OpenCSpec rt S' tb) (he : Ent rt S σ0 tb m0)
     (hR : σ0.live.Perm R) (hS : fsz + S' ≤ S) (h : Start k m0 st) :
-    Eventually (step1 Host.exe) (ReadEnd rt S k σ0 tb R m0) st := by
+    Eventually (Host.step) (ReadEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
   obtain ⟨hpc, hd⟩ := h

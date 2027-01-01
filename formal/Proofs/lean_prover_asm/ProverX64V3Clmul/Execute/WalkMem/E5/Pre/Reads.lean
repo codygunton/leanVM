@@ -289,14 +289,14 @@ theorem read_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (herr : ∀ st', OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0 st' → R st')
     (hnext : ∀ (st' : MachineState) (s' : LS), st'.pc = Host.addrOf (k + readNext j) →
       ReadLoop c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out (j + 1) s' st'.data →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   set offs := keccakOffsets mo tail b8 cap out xs with hoffs
   set a := cellOf offs s0.r.fp j with ha
   have hon := hL.on
   have hnw := hon.frame_noWrap
   have hF : frameBytes = 2696 := rfl
-  have hstop : ∀ st', FailStop (OpFails c s0 (.keccak mo tail b8 cap out xs fl) ∧ c.Wide) st' → Eventually (step1 Host.exe) R st' := fun st' h ↦
+  have hstop : ∀ st', FailStop (OpFails c s0 (.keccak mo tail b8 cap out xs fl) ∧ c.Wide) st' → Eventually (Host.step) R st' := fun st' h ↦
     .done _ (herr st' (.inr h))
   have ha32 : a < 2 ^ 32 := by have := hL.inr j hj; unfold maxCells at this; omega
   have hms : ProverAsm.Model.Execute.maxSteps = 134217728 := by decide
@@ -552,10 +552,10 @@ theorem reads_from (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (herr : ∀ st', OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0 st' → R st')
     (hdone : ∀ (st : MachineState) (s : LS), st.pc = Host.addrOf (k + 4151) →
       ReadLoop c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out 17 s st.data →
-      Eventually (step1 Host.exe) R st) :
+      Eventually (Host.step) R st) :
     ∀ n j, j + n + 1 = 17 → ∀ (s : LS) (st : MachineState), st.pc = Host.addrOf (k + 3736) →
       ReadLoop c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out j s st.data →
-      Eventually (step1 Host.exe) R st
+      Eventually (Host.step) R st
   | 0, j, hj, s, st, hpc, hL => by
     refine read_step hpl hg hgo hS hbaby h0 hrf (by omega) hL hpc herr fun st' s' hpc' hL' ↦ ?_
     have hj16 : j = 16 := by omega
@@ -601,8 +601,8 @@ theorem reads_ok (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (hdone : ∀ (st : MachineState) (s' : LS) (pb : Nat), st.pc = Host.addrOf (k + 4151) →
       PlaceByte fl pb →
       ReadLoop c s L m (keccakOffsets mo tail b8 cap out xs) fl pb out 17 s' st.data →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3497)⟩ :=
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + 3497)⟩ :=
   cells_ok hpl hS hbaby h herr fun st pb hpc hpb hD ↦
     reads_from hpl hg hgo hS hbaby h.on h.readsFit herr (fun st' s' hpc' hL ↦ hdone st' s' pb hpc' hpb hL)
       16 0 rfl s st hpc (reads_start hD ⟨h.cnt.1, h.cnt.2.1, h.cnt.2.2.2⟩)

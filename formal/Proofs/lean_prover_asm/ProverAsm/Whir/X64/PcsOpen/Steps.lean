@@ -170,7 +170,7 @@ theorem stop_leaf (hp : NativeRustcX64.Placed ProverX64V3Clmul.Whir.PcsOpen.code
     {jt : List (Nat × Nat)} {cuts : List Nat}
     (hw : run ProverX64V3Clmul.Whir.PcsOpen.code jt cuts (stopC i j r).i (stopC i j r).S = some [⟨cs, Sz, .call l j⟩])
     (hl : l = handleAllocErrorLabel ∨ (l = rawVecHandleErrorLabel ∧ Sz.reg .rdi = some (.lit 8))) :
-    Eventually (step1 Host.exe) AllocStop st1 := by
+    Eventually (Host.step) AllocStop st1 := by
   have hB : At2 k m0 336 (Out a m0) NoH (stopC i j r) (fun _ _ => True) (gOf [] (A.envAt k g st.data)) st1
       (rtRel (Out a m0)) := by
     refine hA.next_out (B := stopC i j r) (H' := NoH) (σ := []) (p := 1) (lim := []) hm hpc hok
@@ -212,7 +212,7 @@ def callCk (A B : Cut2) (σ : List (Nat × Sym)) (res : List (Reg64 × Nat)) (re
 /-- A contract with the stops `Stp`: the run returns with `Qc`, or it is at a stop. -/
 def RunsTo (Stp : MachineState → Prop) (e : Int64) (Pc : MachineData → Prop) (Qc : MachineData → MachineData → Prop) :
     Prop :=
-  ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
+  ∀ m, Pc m → Eventually (Host.step) (fun st ↦
     (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st) ⟨m, e⟩
 
 /-- **A call's leaf**: from the effect of the call and the next cut's facts. -/
@@ -232,7 +232,7 @@ theorem call_step (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S) (hA : AtC a m0 k A
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) d2) d2) =
         (B.envAt k (gC σ res resM (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       P' (gC σ res resM (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       AtC a m0 k B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   simp only [callCk, Bool.and_eq_true] at hck
   obtain ⟨⟨⟨⟨⟨⟨hcA, hcB⟩, hl⟩, hcl⟩, hσ⟩, hx⟩, -⟩ := hck
@@ -274,7 +274,7 @@ theorem malloc_call {Sg : Nat} (hmal : MallocSpec rt Sg) (hSg : Sg + 336 ≤ S) 
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ [(.rax, x)] [] (A.envAt k g st.data) d2) d2) =
         (B.envAt k (gC σ [(.rax, x)] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       P' (gC σ [(.rax, x)] [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       AtC a m0 k B P' (gC σ [(.rax, x)] [] (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   obtain ⟨⟨τ, h⟩, hdf, hpw⟩ := hH
   have hd := call_rsp hA hm hck
@@ -308,7 +308,7 @@ theorem free_call {Sg : Nat} (hfree : FreeSpec rt Sg) (hSg : Sg + 336 ≤ S) (hE
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) =
         (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       P' (gC σ [] [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       AtC a m0 k B P' (gC σ [] [] (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   obtain ⟨⟨τ, h⟩, hdf, hpw⟩ := hH
   have hd := call_rsp hA hm hck
@@ -367,7 +367,7 @@ theorem memcpy_call {Sg : Nat} (hcpy : MemcpySpec rt Sg) (hSg : Sg + 336 ≤ S) 
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2) =
         (B.envAt k (gC σ [] [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       P' (gC σ [] [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       AtC a m0 k B P' (gC σ [] [] (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   obtain ⟨⟨τ, h⟩, hdf, hpw⟩ := hH
   have hd := call_rsp hA hm hck
@@ -464,7 +464,7 @@ theorem grow_call {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : 
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ res resM (A.envAt k g st.data) d2) d2) =
         (B.envAt k (gC σ res resM (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       P' (gC σ res resM (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       AtC a m0 k B P' (gC σ res resM (A.envAt k g st.data) st2.data) st2 ∨ Stp st2) st1 := by
   obtain ⟨⟨τ, h⟩, hdf, hpw⟩ := hH
   have hd := call_rsp hA hm hck

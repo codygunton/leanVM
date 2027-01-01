@@ -59,7 +59,7 @@ theorem sinkAt2_segR {ka kq : Nat}
     Eventually tr
       (fun st₁ ↦ AtStop st₁ ∨
         (2 + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
+          Host.step st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (2 + 1) st₁ s') st := by
   intro segs s'
   exact Eventually.of_imp (fun _ _ h ↦ hl _ _ (segStepIn_run h))
@@ -88,7 +88,7 @@ theorem sinkAtX_segR {ka kq b : Nat} (hb3 : 3 ≤ b)
     Eventually tr
       (fun st₁ ↦ AtStop st₁ ∨
         (b + 1 < segs.length ∧ AtomicAt Host.exe (sinkL m0 (ctrWords m0 pin) st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨
+          Host.step st₁ (SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) · s')) ∨
         SinkAtX rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m (b + 1) st₁ s') st := by
   intro segs s'
   exact Eventually.of_imp (fun _ _ h ↦ hl _ _ (segStepIn_run h))

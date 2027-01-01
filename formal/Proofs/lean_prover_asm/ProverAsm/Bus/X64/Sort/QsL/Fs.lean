@@ -33,7 +33,7 @@ theorem fs_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (
     (hp : Placed C.code k) {L' : Nat} (hL' : L - 1 ≤ L')
     (hq : 0 < L → QuicksortS Stp C.selfL rt S' E.At s.sz E.Le L') {zero : Bool}
     (hA : AtP s k S σ xs m0 (fs s zero) (PFs s E rt S L σ xs m0 false zero) g st) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', AtP s k S σ xs m0 (rq s) (PRq s E rt S L σ xs m0) g' st' ∧
+    Eventually (Host.step) (fun st' => (∃ g', AtP s k S σ xs m0 (rq s) (PRq s E rt S L σ xs m0) g' st' ∧
       (g' 43).toNat < (g 21).toNat) ∨ Stp st') st := by
   have hS : 96 ≤ S := by omega
   have hA' : AtP s k S σ xs m0 (bcut s false zero) (PFs s E rt S L σ xs m0 false zero) g st := hA

@@ -212,7 +212,7 @@ theorem launch_dispatch_at {J : MachineState → Prop} (hJ : StopsOk J) (hp : Pl
     (L : LIn c s t yp p n es' bl own σ tb ob pg r st) (hH : LHdrs c yp p n ob pg bl own st.data.dmem hc hd ha hpv hs hcv ent pcs)
     (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
     (hr : LaunchRuns J c P σ l (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) tb st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ SegEnd c P σ l tb (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem (reg st.data .rbx) st') st := by
+    Eventually (Host.step) (fun st' ↦ J st' ∨ SegEnd c P σ l tb (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem (reg st.data .rbx) st') st := by
   have b := L.launch.base
   refine (seg_dispatch_in hp (by show c.rt.budget ≤ P.Sd; omega) A.ctx A.clear A.inTask L.launch.segs (launch_jobPre (S := S) L hH A.toPoolSite hro) hJ
     (fun _ _ _ hs' ↦ hr hs') b.at'.1 b.at'.2 b.df rfl).mono fun st1 h1 ↦ ?_
@@ -227,7 +227,7 @@ theorem launch_dispatch {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.Segment
     (A : AtSite c P σ l tb (bl ++ own) st.data.dmem) (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S)
     (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off) (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
     (hal : (addrOf tableLabel).toNat % 8 = 0) (hcal : JobCallees c.rt (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ SegEnd c P σ l tb (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem (reg st.data .rbx) st') st :=
+    Eventually (Host.step) (fun st' ↦ JoinStop st' ∨ SegEnd c P σ l tb (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem (reg st.data .rbx) st') st :=
   launch_dispatch_at joinStop_ok hp L hH A hSd hbud hro fun hs' ↦ launch_runs hps L hH hR A.toPoolSite hSd hbud hdr hro hal hcal hs'
 
 /-- **The segments' dispatch** after the pool's setup in the call, for each stop set `J` of its claims (`hr`), from 2028 to 2131 or a stop. -/
@@ -238,7 +238,7 @@ theorem launch_dispatch_cold_at {J : MachineState → Prop} (hJ : StopsOk J) (hp
     (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q)
     (hr : LaunchRuns J c P σ l (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) tb st.data.dmem)
     {st1 : MachineState} (hpc : st1.pc = Host.addrOf (c.k + 2028)) (hdata : st1.data = st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ SegEnd c P σ l tb (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem (reg st.data .rbx) st') st1 := by
+    Eventually (Host.step) (fun st' ↦ J st' ∨ SegEnd c P σ l tb (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem (reg st.data .rbx) st') st1 := by
   have b := L.launch.base
   have h := seg_pass (stop := J) (st := st1) segCodeCold ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ hp (by show c.rt.budget ≤ P.Sd; omega) A.ctx
     (SegRun.Launch.threads_two_of_launch L.launch.pass.choose_spec.1) hit L.launch.segs (launch_jobPre (S := S) L hH A hro)
@@ -253,7 +253,7 @@ theorem launch_dispatch_cold {ks : Nat} (hp : Placed ProverX64V3Clmul.Execute.Se
     (hSd : P.Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt P.Sd P.cell P.off)
     (hro : ∀ q, Top.RoByte c q → QuietRo (site c P σ l st.data.dmem) q) (hal : (addrOf tableLabel).toNat % 8 = 0) (hcal : JobCallees c.rt (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem)
     {st1 : MachineState} (hpc : st1.pc = Host.addrOf (c.k + 2028)) (hdata : st1.data = st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨ SegEnd c P σ l tb (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem (reg st.data .rbx) st') st1 :=
+    Eventually (Host.step) (fun st' ↦ JoinStop st' ∨ SegEnd c P σ l tb (launchJob c S yp p n ob pg r bl own hc hd ha hpv hs hcv ent pcs) st.data.dmem (reg st.data .rbx) st') st1 :=
   launch_dispatch_cold_at joinStop_ok hp L hH A hit hSd hbud hro (fun hs' ↦ launch_runs hps L hH hR A hSd hbud hdr hro hal hcal hs') hpc hdata
 
 end

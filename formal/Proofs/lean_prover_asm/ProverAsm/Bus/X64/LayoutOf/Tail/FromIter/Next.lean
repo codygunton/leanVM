@@ -73,7 +73,7 @@ variable [Host] {z : Pm} {k : Nat} {T : List Blk} {D : DataMem} {bl : List Blk} 
 /-- **The descent by eight levels** from a child's word, with the entry known. -/
 theorem by8' (r : Rd z k T D bl Q) (hR : Dep J2 R) {q : Nat} (hA : AtF z k (u3 0) (fun _ ↦ bl) (fun g d ↦
       (((R g ∧ Ex D T t g) ∧ (g 48).toNat = 8 * (q + 1)) ∧ Sl D T (g 50) (8 * q + 7) rem) ∧ Q d) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k c338 (fun _ ↦ bl)
+    Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k c338 (fun _ ↦ bl)
       (fun g d ↦ (R g ∧ Nx D T (t :: rem) g) ∧ Q d) g' st2) st := by
   refine (rounds_sl (js := 52 :: 53 :: J2) (R := fun g ↦ R g ∧ Ex D T t g) (X := fun g ↦ g 51 = 0) (E := c338)
     (σE := [(50, ldS), (51, .lit 0)]) r k3_0 (fun j h1 h2 ↦ k3 j h2 h1) k3_7
@@ -89,7 +89,7 @@ theorem s381 (r : Rd z k T D bl Q) (hR : Dep J2 R) : ∀ (n m : Nat) {g : Nat �
     AtF z k c381 (fun _ ↦ bl) (fun g d ↦ ((R g ∧ Ex D T t g) ∧ ((g 49).toNat = h ∧ (g 70).toNat + 1 = h) ∧
       (g 46).toNat = m ∧
       (g 47).toNat = h % 8 ∧ Sl D T (g 54) (h - m - 1) rem) ∧ Q d) g st →
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k c338 (fun _ ↦ bl)
+    Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k c338 (fun _ ↦ bl)
       (fun g d ↦ (R g ∧ Nx D T (t :: rem) g) ∧ Q d) g' st2) st := by
   have ck := k381
   simp only [Bool.and_eq_true] at ck
@@ -163,7 +163,7 @@ theorem s369 (r : Rd z k T D bl Q) (hR : Dep J2 R) (hr : rem ≠ []) {n j : Nat}
     (hA : AtF z k c369 (fun _ ↦ bl) (fun g d ↦ (R g ∧ ((g 49).toNat = h + 1 ∧ (g 70).toNat = h) ∧
       ((g 71).toNat % 8 = (h + 1) % 8 ∧ (g 69).toNat % 8 = (h + 2) % 8) ∧ g 53 = BitVec.ofNat 64 j ∧
       ClN D T n (g 52) (h + 1) j rem) ∧ Q d) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦
+    Eventually (Host.step) (fun st2 ↦
       (∃ g', AtF z k c359 (fun _ ↦ bl) (fun g d ↦ (R g ∧ (g 49).toNat = h + 1 ∧ (g 69).toNat % 8 = (h + 2) % 8 ∧
         Up D T n (g 50) (h + 1) rem) ∧ Q d) g' st2) ∨
       ∃ g', AtF z k c338 (fun _ ↦ bl) (fun g d ↦ (R g ∧ Nx D T rem g) ∧ Q d) g' st2) st := by
@@ -248,7 +248,7 @@ theorem s359 (r : Rd z k T D bl Q) (hR : Dep J2 R) (hr : rem ≠ []) : ∀ (n h 
     {st : MachineState},
     AtF z k c359 (fun _ ↦ bl) (fun g d ↦ (R g ∧ (g 49).toNat = h ∧ (g 69).toNat % 8 = (h + 1) % 8 ∧
       Up D T n (g 50) h rem) ∧ Q d) g st →
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k c338 (fun _ ↦ bl) (fun g d ↦ (R g ∧ Nx D T rem g) ∧ Q d) g'
+    Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k c338 (fun _ ↦ bl) (fun g d ↦ (R g ∧ Nx D T rem g) ∧ Q d) g'
       st2) st := by
   have ck := k359
   simp only [Bool.and_eq_true] at ck
@@ -302,7 +302,7 @@ theorem s359 (r : Rd z k T D bl Q) (hR : Dep J2 R) (hr : rem ≠ []) : ∀ (n h 
 theorem s349 (r : Rd z k T D bl Q) (hR : Dep J2 R) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF z k c349 (fun _ ↦ bl) (fun g d ↦ (R g ∧ (g 40).toNat = rem.length ∧ Flg g ∧
       Cl D T (g 50) 0 (g 51).toNat rem) ∧ Q d) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦
+    Eventually (Host.step) (fun st2 ↦
       (rem = [] ∧ (g 42).toNat ≠ 1 ∧ ∃ g', AtF z k c117 (fun _ ↦ bl) (fun g d ↦ (R g ∧ Smw g) ∧ Q d) g' st2) ∨
       (rem = [] ∧ (g 42).toNat = 1 ∧ ∃ g', AtF z k c502 (fun _ ↦ bl) (fun g d ↦ R g ∧ Q d) g' st2) ∨
       (rem ≠ [] ∧ ∃ g', AtF z k c338 (fun _ ↦ bl) (fun g d ↦ (R g ∧ Nx D T rem g) ∧ Q d) g' st2)) st := by

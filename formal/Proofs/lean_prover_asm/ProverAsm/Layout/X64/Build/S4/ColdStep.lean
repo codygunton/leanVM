@@ -305,7 +305,7 @@ theorem ColdIn.fill_step (ht : t < 6)
     (hA : AtT cd m0 (cPd t) (PS4 (some n) Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel)
       (coldScratch tb off line0) (onFoot a m0) cd tb m0 t (freed1 a)
       (RowS σ0 1 (coldScratch tb off line0) m0 t (freed1 a))) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ ((n < 2 ∨ t ≠ 5) ∧ ∃ g', AtT cd m0 (cFl t) (PS4 (some n) Q rt S σ0 1 pool wp0
+    Eventually (Host.step) (fun s ↦ ((n < 2 ∨ t ≠ 5) ∧ ∃ g', AtT cd m0 (cFl t) (PS4 (some n) Q rt S σ0 1 pool wp0
         (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0) (onFoot a m0) cd tb m0 (t + 1) (freed1 a)
         (DoneS σ0 1 (coldScratch tb off line0) m0 t (freed1 a))) g' s) ∨
       (∃ line, MovedAt S σ0 (lineBlock line0 :: freed1 a) tb off prog img steps a.freeLanes n line m0 fun σn p wp sc
@@ -354,7 +354,7 @@ theorem moved_tables (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf workerIdDtpo
     (W : WarmStart rt₀ S σn tb off prog img steps a.freeLanes n p wp (setUpScratches σn off line) m1)
     (hx : NextS none Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) (setUpScratches σn off line)
       (onFoot a.freeLanes m1) cd tb m1 t [] s) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m1 c2126 (PS4 none Q rt S σn n p wp
+    Eventually (Host.step) (fun s ↦ (∃ g', AtT cd m1 c2126 (PS4 none Q rt S σn n p wp
       (tb + addrOf workerIdDtpoffLabel) (setUpScratches σn off line) (onFoot a.freeLanes m1) cd tb m1 6 [] noS) g' s) ∨
       Stp s) s := by
   rcases hx with ⟨h5, g', hA⟩ | ⟨h5, hx⟩
@@ -374,7 +374,7 @@ include hp C hst hSf hτ hSr hfree hnc hSp hpad hmem hcf hPl
 theorem ColdIn.table_step (ht : t < 6)
     (hA : AtT cd m0 (cH t) (PS4 (some n) Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel)
       (coldScratch tb off line0) (onFoot a m0) cd tb m0 t (freed1 a) (HeadS m0)) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ ((n < 2 ∨ t ≠ 5) ∧ NextS (some n) Q rt S σ0 1 pool wp0
+    Eventually (Host.step) (fun s ↦ ((n < 2 ∨ t ≠ 5) ∧ NextS (some n) Q rt S σ0 1 pool wp0
         (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0) (onFoot a m0) cd tb m0 t (freed1 a) s) ∨
       (∃ line, MovedAt S σ0 (lineBlock line0 :: freed1 a) tb off prog img steps a.freeLanes n line m0 fun σn p wp sc
           m1 ↦
@@ -396,7 +396,7 @@ theorem ColdIn.loop_tables (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf worker
     ∀ k t g st, t + k = 5 →
     AtT cd m0 (cH t) (PS4 (some n) Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0)
       (onFoot a m0) cd tb m0 t (freed1 a) (HeadS m0)) g st →
-    Eventually (step1 Host.exe) (fun s ↦ (n < 2 ∧ ∃ g', AtT cd m0 c2126 (PS4 (some n) Q rt S σ0 1 pool wp0
+    Eventually (Host.step) (fun s ↦ (n < 2 ∧ ∃ g', AtT cd m0 c2126 (PS4 (some n) Q rt S σ0 1 pool wp0
         (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0) (onFoot a m0) cd tb m0 6 (freed1 a) noS) g' s) ∨
       (∃ line, MovedAt S σ0 (lineBlock line0 :: freed1 a) tb off prog img steps a.freeLanes n line m0 fun σn p wp sc
           m1 ↦ ∃ g', AtT cd m1 c2126
@@ -429,7 +429,7 @@ theorem ColdIn.fills (hfs : TableFill.FillsSpecS rt Sf (tb + addrOf workerIdDtpo
     (hL : a.LanesHeld)
     (hx : At2009 (some n) Stp Q rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line0)
       (onFoot a m0) cd tb m0 st) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ line, MovedAt S σ0 (lineBlock line0 :: freed1 a) tb off prog img steps
+    Eventually (Host.step) (fun s ↦ (∃ line, MovedAt S σ0 (lineBlock line0 :: freed1 a) tb off prog img steps
         a.freeLanes n line m0
       fun σn p wp sc m1 ↦ ∃ g', AtT cd m1 c2126 (BackF Q rt S σn n p wp (tb + addrOf workerIdDtpoffLabel) sc
         (onFoot a.freeLanes m1) cd tb m1 (fun _ b ↦ b) []) g' s) ∨ Stp s ∨ Gs s) st := by

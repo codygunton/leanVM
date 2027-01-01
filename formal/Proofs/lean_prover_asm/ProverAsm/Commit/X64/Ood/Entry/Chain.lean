@@ -129,7 +129,7 @@ theorem commit_chain (hP : CodePlaced commitCode)
     (hmsg : proveCommitLoc.msg m ≠ 0) :
     let sponge := announced (ProverAsm.Statement.Transcript.seeded iv pi) (sizesOf m)
     let proof := announcedBytes (sizesOf m)
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ3 m3 pv,
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ3 m3 pv,
       (Still S σ m (traceBlocks m.dmem (frameAt m 536)) σ3 m3 ∧
         ∀ q, InRegions (pv.block 1) q → Lent σ m (traceBlocks m.dmem (frameAt m 536)) q) ∧ rspOf m3 = rspOf m ∧
       proveCommitLoc.msg m3 = proveCommitLoc.msg m ∧ CommitPre rt S σ3 T pool wp cell sc proveCommitLoc msg m3 ∧

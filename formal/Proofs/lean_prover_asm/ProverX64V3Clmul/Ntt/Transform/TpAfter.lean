@@ -122,7 +122,7 @@ the plan has a gathered pass; else directive 820. The code clears `IN_TASK`, set
 and nothing else. No stop is on the way. -/
 theorem Call.s425 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k)
     {R : BitVec 64 → Prop} {st : MachineState} (hA : c.LandsR k R c425 (c.TiledAt it) st) :
-    Eventually (step1 Host.exe) (fun s =>
+    Eventually (Host.step) (fun s =>
       ((c.a.start < planDeepStart c.T c.a.N c.a.numNtts c.a.start ∧ c.LandsR k R c438t (c.TiledAt it) s) ∨
         (planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start ∧ c.LandsR k R c820t (c.TiledAt it) s)) ∧
       Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (c.WD it)) st := by

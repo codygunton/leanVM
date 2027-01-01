@@ -41,8 +41,8 @@ private theorem queryTag (hp : Placed code k) (c : PrefixInput a s level w m)
       Opened a m w ood v qs lam t' rows st'.data →
       prefixRun m s level w alphas = (qs.mapM rows.leaf).map (fun words ↦
         (glueLevel w lam ood v qs (batchedOf (reg m .rsi).toNat alphas words lam), t')) →
-      Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st') :
-    Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st2 := by
+      Eventually (Host.step) (PrefixGoal a s level w alphas m) st') :
+    Eventually (Host.step) (PrefixGoal a s level w alphas m) st2 := by
   have ctx := c.tailCtx
   have hle : 256 + queryOpeningsStack ≤ nextLevelStack := by decide
   have hsame : SameOutside st.data.dmem st2.data.dmem (fun p ↦
@@ -142,8 +142,8 @@ theorem openings (hp : Placed code k) (c : PrefixInput a s level w m)
       Opened a m w ood v qs lam t' rows st'.data →
       prefixRun m s level w alphas = (qs.mapM rows.leaf).map (fun words ↦
         (glueLevel w lam ood v qs (batchedOf (reg m .rsi).toNat alphas words lam), t')) →
-      Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st') :
-    Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
+      Eventually (Host.step) (PrefixGoal a s level w alphas m) st') :
+    Eventually (Host.step) (PrefixGoal a s level w alphas m) st := by
   have hb := afterSqueezeBody h
   have ctx := c.tailCtx
   have hend := c.pendingEnd

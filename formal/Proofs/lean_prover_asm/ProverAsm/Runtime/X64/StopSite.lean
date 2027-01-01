@@ -51,7 +51,7 @@ theorem stop_call_to {Stp : MachineState → Prop} {lv : List Leaf} (hp : Native
     (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat ∧ Mapped st.data.dmem (rspOf st.data - 8#64) 8)
     (hl : ∀ lf ∈ lv, ∃ l, lf.stop = .call l d' ∧ ∀ st' : MachineState, st'.pc = Kraken.label! l →
       Match (siteEnv st.data (Host.addrOf (k + d')).toBitVec) lf.S st'.data → Stp st') :
-    Eventually (step1 Host.exe) Stp st := by
+    Eventually (Host.step) Stp st := by
   obtain ⟨h8, hmap⟩ := h8
   have hlo : (rspOf st.data - 8#64).toNat = (rspOf st.data).toNat - 8 := by
     rw [BitVec.toNat_sub]; simp only [BitVec.toNat_ofNat]; omega
@@ -86,7 +86,7 @@ theorem stop_call_to {Stp : MachineState → Prop} {lv : List Leaf} (hp : Native
 theorem stop_call_fail {lf : Leaf} (hp : NativeRustcX64.Placed code k) (hw : run code jt [] d stopS = some [lf])
     (hs : lf.stop = .call rawVecHandleErrorLabel d') {v : Sym} (hv : lf.S.reg .rdi = some v)
     (hpc : st.pc = Host.addrOf (k + d)) (h8 : 8 ≤ (rspOf st.data).toNat ∧ Mapped st.data.dmem (rspOf st.data - 8#64) 8)
-    (hne : v.eval (siteEnv st.data (Host.addrOf (k + d')).toBitVec) ≠ 0) : Eventually (step1 Host.exe) FailStop st :=
+    (hne : v.eval (siteEnv st.data (Host.addrOf (k + d')).toBitVec) ≠ 0) : Eventually (Host.step) FailStop st :=
   stop_call_to (d' := d') hp hw hpc h8 fun lf' hlf ↦ by
     obtain rfl := List.mem_singleton.mp hlf
     exact ⟨_, hs, fun st' h hm ↦ ⟨h, by rw [show reg st'.data .rdi = _ from hm.regs .rdi v hv]; exact hne⟩⟩
@@ -94,7 +94,7 @@ theorem stop_call_fail {lf : Leaf} (hp : NativeRustcX64.Placed code k) (hw : run
 /-- **A site that calls `alloc::handle_alloc_error`** ends at a failed allocation. -/
 theorem stop_call_alloc {lf : Leaf} (hp : NativeRustcX64.Placed code k) (hw : run code jt [] d stopS = some [lf])
     (hs : lf.stop = .call handleAllocErrorLabel d') (hpc : st.pc = Host.addrOf (k + d))
-    (h8 : 8 ≤ (rspOf st.data).toNat ∧ Mapped st.data.dmem (rspOf st.data - 8#64) 8) : Eventually (step1 Host.exe) AllocStop st :=
+    (h8 : 8 ≤ (rspOf st.data).toNat ∧ Mapped st.data.dmem (rspOf st.data - 8#64) 8) : Eventually (Host.step) AllocStop st :=
   stop_call_to (d' := d') hp hw hpc h8 fun lf' hlf ↦ by
     obtain rfl := List.mem_singleton.mp hlf
     exact ⟨_, hs, fun _ h _ ↦ .inl h⟩

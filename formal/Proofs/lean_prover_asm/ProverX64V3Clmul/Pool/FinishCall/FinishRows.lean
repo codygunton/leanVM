@@ -177,7 +177,7 @@ theorem outs_end [Host] {k : Nat} (hp : Placed code k) (hfree : FreeSpec rt F.Sa
     (hS : AppendCallSite rt S Sw Sd (F.callG m2 l2 σ' pp) m) (o : F.OutsHeap obl) (e : F.FinEntry) (hx : F.FixPre sb)
     (hc : F.CntPre rs0) {st : MachineState}
     (r : AppendRetOff rt F.Sap (F.callG m2 l2 σ' pp) m σ l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtR k 4690 F.R st' ∧ ∃ σE,
+    Eventually (Host.step) (fun st' ↦ AtR k 4690 F.R st' ∧ ∃ σE,
       F.LeftOff rt l2 m2 σ' pp m (F.dropped obl pp b F.L) F.cntW σE l st'.data.dmem ∧
       (∀ (rs : RowSet) (ps : List (RowSet × Array UInt32)), rs.WF → RowSetIn F.d F.rows rs.toTables →
         PartsRows (F.callG m2 l2 σ' pp) m2 ps → RowSetIn st'.data.dmem F.rows (rs.append ps).toTables) ∧

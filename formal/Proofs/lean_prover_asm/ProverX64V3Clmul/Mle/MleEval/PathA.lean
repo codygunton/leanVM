@@ -69,7 +69,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {T : Nat} {poo
 theorem pathA (hp : Placed code k) (hS : 160 ≤ S)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState} (H : AtHead k m0 56 st) (hn0 : (reg m0 .r8).toNat = 0) :
-    Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m0) st := by
+    Eventually (Host.step) (Goal rt S σ T pool wp cell sc table point m0) st := by
   have hpre' := hpre
   obtain ⟨hdf0, -, hrt, -, htab, hlen, -, hpl, -, hmo, -, -, -, hrg, -, -, -, -, -, -, -⟩ := hpre'
   have hst : StackOk m0 S := hrt.1

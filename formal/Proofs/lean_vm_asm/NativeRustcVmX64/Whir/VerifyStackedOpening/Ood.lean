@@ -28,7 +28,7 @@ theorem ood_b39 (h : Parts a s layout target coefficients point slices cs z valu
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b39Offset))
     (hc : Acc a s layout target cs value m0 cs.size st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b43Offset) → AtB43 a s layout target cs value m0 st'.data →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   let j := 1 + placedOf layout cs cs.size
   obtain ⟨hj, hclaim⟩ := claim_eq s layout target cs value
   have hj' : j < cntOf layout cs := (length_scalesOf ..) ▸ hj

@@ -34,9 +34,9 @@ theorem all_mono {p q : MachineState → Prop} (h : ∀ s, p s → q s) {e : Eff
   | _ => exact id
 
 /-- A step's postcondition weakens. -/
-theorem step1_mono {s : MachineState} {p q : MachineState → Prop} (hs : step1 Host.exe s p)
-    (h : ∀ s, p s → q s) : step1 Host.exe s q :=
-  all_mono h hs
+theorem step1_mono {s : MachineState} {p q : MachineState → Prop} (hs : Host.step s p)
+    (h : ∀ s, p s → q s) : Host.step s q :=
+  fun ht ↦ all_mono h (hs ht)
 
 /-- An instruction has a positive size. -/
 theorem instr_size_pos {k : Nat} {i : Instr} (hd : Host.prog[k]? = some (.instr i)) : 0 < Host.layout.size k := by
@@ -49,10 +49,11 @@ theorem step1_of_interp {k : Nat} {i : Instr} {p : Program}
     (hdp : (.instr i :: p).IsInfixAt Host.prog k) {post : MachineState → Prop} {s : MachineData}
     (h : (Directive.interp (.instr i) s ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
       (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All post) :
-    step1 Host.exe ⟨s, Host.addrOf k⟩ post := by
+    Host.step ⟨s, Host.addrOf k⟩ post := by
   have hd := hdp.cons.1
   have hsucc := Host.addrOf_succ hd
   obtain ⟨n, hsize⟩ : ∃ n, Host.layout.size k = n + 1 := ⟨_, (Nat.succ_pred_eq_of_pos (instr_size_pos hd)).symm⟩
+  intro _
   unfold step1 Executable.step
   dsimp only
   rw [show Host.exe = Host.prog.toExecutable from rfl,
@@ -67,7 +68,7 @@ theorem stepOp_step1 {env : Env} {w : Width} {op : Operation w} {p : Program} {k
     (hdp : (.instr (.regular .W64 w op) :: p).IsInfixAt Host.prog k) {S S' : SState} {x : Exit}
     {m : MachineData} (hwf : env.WFRo) (hm : Match env S m) (h : stepOp op S = some (S', x))
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + 1)).toBitVec) :
-    step1 Host.exe ⟨m, Host.addrOf k⟩ (fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf (k + 1)) st) :=
+    Host.step ⟨m, Host.addrOf k⟩ (fun st => Match env S' st.data ∧ PcOk env x (Host.addrOf (k + 1)) st) :=
   step1_of_interp hdp (stepOp_ok op S S' x m ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ hwf hm h hret).all
 
 end
@@ -91,7 +92,7 @@ theorem At2.step1_op {code : List Directive} {k : Nat} (hp : Placed code k) {m0 
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel) {w : Width} {op : Operation w}
     (hi : code[A.i]? = some (.instr (.regular .W64 w op))) {S' : SState} (hs : stepOp op A.S = some (S', .fall)) :
-    step1 Host.exe st (fun st' => Match (A.envAt k g st.data) S' st'.data ∧ st'.pc = Host.addrOf (k + A.i + 1)) := by
+    Host.step st (fun st' => Match (A.envAt k g st.data) S' st'.data ∧ st'.pc = Host.addrOf (k + A.i + 1)) := by
   have hdp : [Kraken.Directive.instr (.regular .W64 w op)].IsInfixAt Host.prog (k + A.i) :=
     List.isInfixAt_iff_getElem?.mpr fun j hj => by
       obtain rfl : j = 0 := by simpa using hj
@@ -116,7 +117,7 @@ theorem At2.step1_at {code : List Directive} {k : Nat} (hp : Placed code k) {m0 
     {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop} {A : Cut2}
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 fsz Out H A P g st rel) {S' : SState} (hs : stepAt code A.i A.S = some S') :
-    step1 Host.exe st (fun st' => Match (A.envAt k g st.data) S' st'.data ∧ st'.pc = Host.addrOf (k + A.i + 1)) := by
+    Host.step st (fun st' => Match (A.envAt k g st.data) S' st'.data ∧ st'.pc = Host.addrOf (k + A.i + 1)) := by
   unfold stepAt at hs
   split at hs
   · rename_i op hi

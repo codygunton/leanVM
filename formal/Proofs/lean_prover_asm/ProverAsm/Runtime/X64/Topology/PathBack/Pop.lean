@@ -135,7 +135,7 @@ theorem ret_len {st st1 : MachineState} (h : In S 176 NoG rs kp m0 st.data) {E :
     (h1 : In S 176 (G m0) rs kp m0 st1.data) (hx : exitChk L 176 rs kp = true)
     (hpc : st1.pc = Int64.ofBitVec ((Sym.load 0 176 8).eval E)) {v : Sym} (hv : (v.eval E).toNat = x)
     (hw : ∀ i < 8, findWrite 1 (0 + i) L.mem = some (v, i)) (hl : Len n (bts m0.dmem p) x) :
-    Eventually (step1 Host.exe) (Goal S p n m0) st1 := by
+    Eventually (Host.step) (Goal S p n m0) st1 := by
   obtain ⟨h2, h3, h4⟩ := (h.mono fun _ hq ↦ hq.elim).done hE hm h1 hx hpc
   have h5 := word_written hm (r := 1) (o := 0) (n := 8) (b := reg m0 .rdi + BitVec.ofNat 64 16) (sz := 8) (hE.at_ rfl)
     (by decide) hw (Nat.lt_of_lt_of_eq (BitVec.isLt _) (by decide))
@@ -157,8 +157,8 @@ theorem walk_len (hp : NativeRustcX64.Placed code k) (hP : Pre S p n m0) (hS : 1
     (hal : ∀ E, EnvOf E st.data (regsOf 176 m0 [(reg m0 .rdi + BitVec.ofNat 64 16, 8)] Rs) →
       AllOf (fun p ↦ p.1.eval E = E.base p.2.1 + BitVec.ofInt 64 p.2.2) als) {Q : MachineState → Prop}
     (cont : ∀ lf ∈ lv, ∀ E st', EnvOf E st.data (regsOf 176 m0 [(reg m0 .rdi + BitVec.ofNat 64 16, 8)] Rs) →
-      lf.Holds E k st' → In S 176 (G m0) rs kp m0 st'.data → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+      lf.Holds E k st' → In S 176 (G m0) rs kp m0 st'.data → Eventually (Host.step) Q st') :
+    Eventually (Host.step) Q st := by
   refine (h.mono fun _ hq ↦ hq.elim).walk hp (fnG hP hS) [(reg m0 .rdi + BitVec.ofNat 64 16, 8)] Rs (fun r hr ↦ ?_)
     (List.pairwise_singleton _ _)
     (fun w hw r hr ↦ ?_) hw j [(1, 0, 8)] hchk hsz hro hpc hr hal (fun _ _ _ hw ↦ nomatch hw) (fun E hE q hq ↦ ?_)
@@ -188,7 +188,7 @@ theorem high_byte [Kraken.Labels] {E : Env} {a : Sym} {v : Nat} (hv : (a.eval E)
 theorem at42 (hp : NativeRustcX64.Placed code k) (hP : Pre S p n m0) (hS : 176 + S0 ≤ S) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 42)) (h : Bs S m0 st.data) (h14 : reg st.data .r14 = p)
     (hdx : (reg st.data .rdx).toNat = x) (h0 : 0 < x) (hx : x < n) (hg : Edge (bts m0.dmem p) x)
-    (hl : Len n (bts m0.dmem p) x) : Eventually (step1 Host.exe) (Goal S p n m0) st := by
+    (hl : Len n (bts m0.dmem p) x) : Eventually (Host.step) (Goal S p n m0) st := by
   have hS' : 176 ≤ S := Nat.le_trans (Nat.le_add_right 176 S0) hS
   obtain ⟨y, rfl⟩ : ∃ y, x = y + 1 := ⟨x - 1, by omega⟩
   refine walk_len hp hP hS' h.i [(p + BitVec.ofNat 64 y, 2)] (fun r hr ↦ ?_) w42 51 (by decide)
@@ -231,7 +231,7 @@ theorem at42 (hp : NativeRustcX64.Placed code k) (hP : Pre S p n m0) (hS : 176 +
 theorem at34 (hp : NativeRustcX64.Placed code k) (hP : Pre S p n m0) (hS : 176 + S0 ≤ S) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 34)) (h : Bs S m0 st.data) (h14 : reg st.data .r14 = p)
     (h15 : (reg st.data .r15).toNat = n) (hdx : (reg st.data .rdx).toNat = x) (hx : x < n)
-    (hg : x < n → Edge (bts m0.dmem p) x) (hl : Len n (bts m0.dmem p) x) : Eventually (step1 Host.exe) (Goal S p n m0) st := by
+    (hg : x < n → Edge (bts m0.dmem p) x) (hl : Len n (bts m0.dmem p) x) : Eventually (Host.step) (Goal S p n m0) st := by
   have hS' : 176 ≤ S := Nat.le_trans (Nat.le_add_right 176 S0) hS
   refine walk_len hp hP hS' h.i [] (fun _ hr ↦ nomatch hr) w34 51 (by decide) ⟨rfl, rfl, trivial⟩ rfl hpc
     (fun E hE ↦ ?_) (fun _ _ ↦ trivial) fun lf hlf E st1 hE ⟨hm, hc, hpc1⟩ h1 ↦ ?_
@@ -269,7 +269,7 @@ theorem at28 (hp : NativeRustcX64.Placed code k) (hA : AsPathMem S0) (hP : Pre S
     (hq : NextPost n (bts m0.dmem p) n' t)
     (hc : CompsAt st.data.dmem (fr 176 m0 + BitVec.ofNat 64 72) p n' 1 R)
     (ht : WordAt st.data.dmem (fr 176 m0 + BitVec.ofNat 64 16) 1 t) :
-    Eventually (step1 Host.exe) (Goal S p n m0) st := by
+    Eventually (Host.step) (Goal S p n m0) st := by
   have hS' : 176 ≤ S := Nat.le_trans (Nat.le_add_right 176 S0) hS
   have F := fn hP.stk hS'
   have ht' : t < 256 := by rw [← ht.2]; exact wordOf_lt_pow _ _ 1
@@ -350,7 +350,7 @@ theorem at28 (hp : NativeRustcX64.Placed code k) (hA : AsPathMem S0) (hP : Pre S
 /-- **The call of `next_back`.** -/
 theorem next_call (hp : NativeRustcX64.Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0)
     (hP : Pre S p n m0) (hS : 176 + S0 ≤ S) {st : MachineState} {E : Env} (h : Cn S p n R m0 st.data)
-    (hpc : Stop.Ok E k st (.call nextBackLabel 28)) : Eventually (step1 Host.exe) (Goal S p n m0) st := by
+    (hpc : Stop.Ok E k st (.call nextBackLabel 28)) : Eventually (Host.step) (Goal S p n m0) st := by
   have hS' : 176 ≤ S := Nat.le_trans (Nat.le_add_right 176 S0) hS
   have F := fn hP.stk hS'
   have h1 := hP.stk.1
@@ -453,7 +453,7 @@ theorem Cn.of {st st1 : MachineState} {E : Env} {Os Rs : List (BitVec 64 × Nat)
 theorem at13 (hp : NativeRustcX64.Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0)
     (hP : Pre S p n m0) (hS : 176 + S0 ≤ S) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 13))
     (h : Bs S m0 st.data) (h14 : reg st.data .r14 = p) (h15 : (reg st.data .r15).toNat = n) (h0 : 0 < n) :
-    Eventually (step1 Host.exe) (Goal S p n m0) st := by
+    Eventually (Host.step) (Goal S p n m0) st := by
   have hS' : 176 ≤ S := Nat.le_trans (Nat.le_add_right 176 S0) hS
   have F := fn hP.stk hS'
   have hp0 : p + BitVec.ofNat 64 0 = p := BitVec.add_zero _
@@ -493,7 +493,7 @@ theorem at13 (hp : NativeRustcX64.Placed code k) (hN : NextBackSpec S0) (hA : As
 /-- **The run from the entry.** -/
 theorem run_ok (hp : NativeRustcX64.Placed code k) (hN : NextBackSpec S0) (hA : AsPathMem S0)
     (hP : Pre S p n m0) (hS : 176 + S0 ≤ S) :
-    Eventually (step1 Host.exe) (Goal S p n m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (Host.step) (Goal S p n m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 176 ≤ S := Nat.le_trans (Nat.le_add_right 176 S0) hS
   have F := fn0 hP.stk hS'
   have h16 := hP.vec.part (o := 0) (k := 16) (by decide) (by decide)

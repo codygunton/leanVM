@@ -51,7 +51,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 frame's 824; the edge drops region 10. -/
 theorem gK_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gK (GFacts rt σ0 m0 14 rK [(g 52, 48)]) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gV3 (GFacts rt σ0 m0 14 rV3 []) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 gV3 (GFacts rt σ0 m0 14 rV3 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGK ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
   have hA0 : Std0 gK = true := by decide
@@ -131,7 +131,7 @@ theorem gK_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
 /-- **`malloc(24)`**, from `gV3` to `gM35`: the vector's buffer null or a new block. -/
 theorem gV3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 gV3 (GFacts rt σ0 m0 14 rV3 []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 gM35 (GMal rt σ0 m0 14 rV3 [] 28 24) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGV3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -149,7 +149,7 @@ theorem gV3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The block**, from `gM35` to `gB35`: a null block stops at `handle_alloc_error`; a block is region 10. -/
 theorem gM35_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM35 (GMal rt σ0 m0 14 rV3 [] 28 24) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB35 (GFacts rt σ0 m0 14 rV3 [(g' 28, 24)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM35 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -168,7 +168,7 @@ theorem gM35_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 theorem gB35_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gB35 (GFacts rt σ0 m0 14 rV3 [(g 28, 24)]) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 gM36 (GMal rt σ0 m0 14 rV3 [(g' 28, 24)] 49 544) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB35 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -186,7 +186,7 @@ theorem gB35_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 /-- **The block**, from `gM36` to `gB36`: a null block stops at `handle_alloc_error`; a block is region 11. -/
 theorem gM36_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM36 (GMal rt σ0 m0 14 rV3 [(g 28, 24)] 49 544) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB36
         (GFacts rt σ0 m0 14 rV3 [(g' 28, 24), (g' 49, 544)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM36 ⟨rfl, trivial, trivial⟩
@@ -209,7 +209,7 @@ buffer, the header at the frame's 200, the two forms' header moved from the fram
 regions 10 and 11. -/
 theorem gB36_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gB36 (GFacts rt σ0 m0 14 rV3 [(g 28, 24), (g 49, 544)]) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gV4 (GFacts rt σ0 m0 14 rV4 []) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 gV4 (GFacts rt σ0 m0 14 rV4 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB36 ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
   have hA0 : Std0 gB36 = true := by decide

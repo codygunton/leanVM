@@ -345,7 +345,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h)))
     {st1 : MachineState} (hm : Match (c6.envAt k g st.data) w6.S1 st1.data)
     (hpc : Stop.Ok (c6.envAt k g st.data) k st1 (.call reserveSym 56)) :
-    Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st1 := by
+    Eventually (Host.step) (To8 rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st1 := by
   obtain ⟨hbase, hrd, c, j, hcN, hj, h21, h22, h23, σ', hpv, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
   obtain ⟨f1, f2, f3⟩ := hc.frame_toNat
@@ -570,7 +570,7 @@ theorem Ctx.reserve_leaf (hR : ReserveSpec rt S) {k : Nat} {g : Nat → BitVec 6
 theorem Ctx.from6 (hR : ReserveSpec rt S) {k : Nat} (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c6 (F6 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st := by
+    Eventually (Host.step) (To8 rt S σ0 proof O h m0 k (μ O h 3 g st.data)) st := by
   obtain ⟨hbase, hrd, c, j, hcN, hj, h21, h22, h23, σ', hpv, hH⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
   obtain ⟨b, -, hb1, -, hnw, hle, hnz⟩ := hc.slot_byte hcN hj
@@ -643,7 +643,7 @@ theorem Ctx.from6 (hR : ReserveSpec rt S) {k : Nat} (hp : Placed code k)
 /-- **From `cr`**: after the growth, to `c8`, the byte's address in the new block. -/
 theorem Ctx.fromR {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) cr (Fr rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (step1 Host.exe) (To8 rt S σ0 proof O h m0 k (μ O h 4 g st.data)) st := by
+    Eventually (Host.step) (To8 rt S σ0 proof O h m0 k (μ O h 4 g st.data)) st := by
   obtain ⟨hbase, hrd, c, j, hcN, hj, h21, h22, h23, h25, σ', hpv, hH, hroom, h24, -⟩ := hA.p
   obtain ⟨h17, h4, h5⟩ := ghosts_of hA
   obtain ⟨b, -, hb1, -, hnw, hle, hnz⟩ := hc.slot_byte hcN hj
@@ -693,7 +693,7 @@ theorem Ctx.fromR {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : M
 /-- **From `c8`**: the byte written and the proof's length increased, back at the loop's head. -/
 theorem Ctx.from8 {k : Nat} (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c8 (F8 rt σ0 proof O h m0) g st (rtRel (RtR σ0 h))) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 fsz (Out S σ0 h m0) (Hp S σ0 h m0) c1 (F1 rt σ0 proof O h m0) g' st' (rtRel (RtR σ0 h)) ∧
         μ O h 0 g' st'.data < μ O h 5 g st.data) st := by
   obtain ⟨hbase, hrd, c, j, hcN, hj, h21, h22, h23, h25, σ', hpv, hH, hroom, h24, h26⟩ := hA.p

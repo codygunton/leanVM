@@ -94,7 +94,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {K0 : Nat} {m : Machi
 (`NextAt .jump .kec`), by either path: `tab_start_of`. No contract is called. -/
 theorem kec_next_start (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {σF : RtState}
     {l : Nat → BitVec 64 × Nat} (hs : NextAt .jump .kec (K0 + b651Offset) rt S C m σF l st) :
-    Eventually (step1 Host.exe) (TabStartAt .kec (K0 + b651Offset) rt S C m st.data σF l) st :=
+    Eventually (Host.step) (TabStartAt .kec (K0 + b651Offset) rt S C m st.data σF l) st :=
   tab_start_of h (by decide) (kecTSeg_placed hcode) kec_entCode rfl hs
 
 /-- **From the `KECCAK` table's entry to its tasks' end** (x86-64): `kec_next_start`, then `tab_tasks_at` under `grow_one`'s
@@ -102,7 +102,7 @@ contract: the tasks' end `.LBB507_546` (`TabEndAt`, from the machine `st.data` a
 theorem kec_next_tasks {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} {σF : RtState} {l : Nat → BitVec 64 × Nat}
     (hs : NextAt .jump .kec (K0 + b651Offset) rt S C m σF l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TabEndAt .kec (K0 + b651Offset) rt S C m st.data σF l st' ∨ Stp st') st :=
+    Eventually (Host.step) (fun st' ↦ TabEndAt .kec (K0 + b651Offset) rt S C m st.data σF l st' ∨ Stp st') st :=
   (kec_next_start hcode h hs).bind fun _ h1 ↦ tab_tasks_at (Stp := Stp) (kecTSeg_placed hcode) kec_loopCode hgrow h1
 
 end

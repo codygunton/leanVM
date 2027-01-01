@@ -87,7 +87,7 @@ theorem ok_run {Block : Type} (hp : Placed code k) (he : Entry c) (hl : EoLabs c
     (hfree : FreeSpec Lr.rt c.S) (hO : EndObjs c d1.dmem hm y hs ent hc pcs r rh es) (hW : RunWds c g0 d1.dmem)
     (h1 : RtX c X Lr σ1 (endBlk hm y hs g0 n1 n2 n3 rh hc keep) d1)
     (hA : AtX k c X c1320 (PG c X Lr (KRun c R) g0 d1 (endBlk hm y hs g0 n1 n2 n3 rh hc keep)) g st) :
-    Eventually (step1 Host.exe) (OkRet Block c X R Lr keep hm y r pcs rh hc es d1) st := by
+    Eventually (Host.step) (OkRet Block c X R Lr keep hm y r pcs rh hc es d1) st := by
   have hF := hO.full
   have hR := hO.run
   have mok : ∀ b ∈ okBlocks hm y.pages rh hc ++ keep, b ∈ endBlk hm y hs g0 n1 n2 n3 rh hc keep := fun b hb ↦ by

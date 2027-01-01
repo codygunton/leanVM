@@ -104,7 +104,7 @@ theorem pay_run (hp : Placed code k) {Si : Nat} (hSi : Si + 8 ≤ c.S) (hca : Ca
     (h176 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 176) 8 (128 * T))
     (h208 : WordAt st.data.dmem (c.base + BitVec.ofNat 64 208) 8 p.toNat)
     (h12 : reg st.data .r12 = BitVec.ofNat 64 T) (h13 : reg st.data .r13 = p) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2778) ∧ ∃ Q σ',
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2778) ∧ ∃ Q σ',
       LSt c 16 X pyDr st.data σ' st'.data ∧ Held c X σ' (Q, 3640) ∧
       QAt st'.data.dmem Q (mTotal pl tv 0 T fun _ _ ↦ 0#64) ∧ SameThreads σ σ' ∧
       (∀ x ∈ σ.live, x ∉ mBlocks pl 0 T ++ [(p, 128 * T)] → x ∈ σ'.live) ∧ (∀ x ∈ σ'.live, x = (Q, 3640) ∨ x ∈ σ.live) ∧

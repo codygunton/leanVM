@@ -137,7 +137,7 @@ theorem AtO.grown (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.env
         i < n * (g' jc).toNat → d.get? (g' jp + BitVec.ofNat 64 i) =
           some ((st1.data.dmem.get? (q + BitVec.ofNat 64 i)).getD 0)) →
       (∀ x, InRegions rest x → ¬ InRegions (blks nb A g) x → d.get? x = st1.data.dmem.get? x) → P' g' d) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k nb wr B bl' P' g' st2) ∨ Stp st2) st1 := by
+    Eventually (Host.step) (fun st2 ↦ (∃ g', AtO z k nb wr B bl' P' g' st2) ∨ Stp st2) st1 := by
   refine AtO.call C hA hm hpc hspec hok hck hSc hrest hPre (bl' := bl') (P' := P') fun σ d2 H hsp hpost ↦ ?_
   obtain ⟨σ2, h', hrel, ⟨hc2, hq2⟩, hcap, hsz, hal, -, hby, hlive, hmv, hno, -, hhole, hdf⟩ := hpost
   rw [hdr_block hc] at hrel hlive hmv

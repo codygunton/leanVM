@@ -97,7 +97,7 @@ theorem form_step (r : Rd z k T D Y Qy) (hR : Dep J0 R) (hmal : MallocSpec z.rt 
     (hfree : FreeSpec z.rt Sr) (hp3 : Placed ProverX64V3Clmul.Bus.LeafCoordVec3.code k3) (hSr : Sr + 336 ≤ z.S)
     {a : BitVec 64} {fm : FormRs} (hf : FormIn D T a fm) (hok : ∀ t ∈ fm.terms, TermOk t) (hn : fm.terms.length ≤ 4096)
     (ha : off (g 34) (24 * (g 38).toNat) = a) (hA : AtF z k c129 (fun _ ↦ Y) (fun g d ↦ R g ∧ Qy d) g st) :
-    Eventually (step1 Host.exe) (Don z k Y Qy R (coordRs fm)) st := by
+    Eventually (Host.step) (Don z k Y Qy R (coordRs fm)) st := by
   have ck := k129
   simp only [Bool.and_eq_true] at ck
   obtain ⟨⟨c1, c2⟩, c3⟩ := ck
@@ -164,7 +164,7 @@ theorem row_loop (r : Rd z k T D X Qx) (hR : Dep [30, 31, 32, 33] R) (hmal : Mal
     {g : Nat → BitVec 64} {st : MachineState}, f + n + 1 = fs.length →
     AtF z k c129 (fun _ ↦ (cb, 32 * fs.length) :: (hc ++ X)) (fun g d ↦ (R g ∧ Ri fp fs.length g ∧ g 36 = cb ∧
       (g 38).toNat = f) ∧ (ArrAt CoordE 32 d cb ((fs.take f).map coordRs) hc ∧ Qx d)) g st →
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ hc' g', AtF z k c513 (fun _ ↦ (cb, 32 * fs.length) :: (hc' ++ X))
+    Eventually (Host.step) (fun st2 ↦ (∃ hc' g', AtF z k c513 (fun _ ↦ (cb, 32 * fs.length) :: (hc' ++ X))
       (fun g d ↦ (R g ∧ Ri fp fs.length g ∧ g 36 = cb) ∧ (ArrAt CoordE 32 d cb (fs.map coordRs) hc' ∧ Qx d)) g' st2) ∨
         AllocStop st2) st := by
   have ck := k117
@@ -250,7 +250,7 @@ theorem row_step (r : Rd z k T D X Qx) (hR : Dep [30, 31, 32, 33] R) (hmal : Mal
     (hre : ReallocSpec z.rt Sr) (hfree : FreeSpec z.rt Sr) (hp3 : Placed ProverX64V3Clmul.Bus.LeafCoordVec3.code k3)
     (hSr : Sr + 336 ≤ z.S) {fs : List FormRs} (hrow : RowOk fs) {a : BitVec 64} (hri : RowIn D T a fs)
     (ha : off (g 30) (24 * (g 33).toNat) = a) (hA : AtF z k c68 (fun _ ↦ X) (fun g d ↦ R g ∧ Qx d) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ cb hc g', (cb ≠ 0 ∧ Al8 cb) ∧ AtF z k c513
+    Eventually (Host.step) (fun st2 ↦ (∃ cb hc g', (cb ≠ 0 ∧ Al8 cb) ∧ AtF z k c513
       (fun _ ↦ (cb, 32 * fs.length) :: (hc ++ X)) (fun g d ↦ (R g ∧ (g 35).toNat = fs.length ∧ g 36 = cb) ∧
         (ArrAt CoordE 32 d cb (fs.map coordRs) hc ∧ Qx d)) g' st2) ∨ AllocStop st2) st := by
   have ck := k68

@@ -70,7 +70,7 @@ theorem XHead.poolEnd (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C 
       st.data.dmem.get? q = (doneTo .drow (xLayout C hv dp cp) 0 (xLayout C hv dp cp).n 0 md.dmem).get? q) ∧
     (∀ {o : Nat}, 8 ≤ o → o + 8 ≤ 24 ∨ 32 ≤ o → o + 8 ≤ 168 → ∀ i < 8,
       st.data.dmem.get? (slot C.F o + BitVec.ofNat 64 i) = mL.dmem.get? (slot C.F o + BitVec.ofNat 64 i)) ∧
-    Eventually (step1 Host.exe) (XJEnd (K0 + b119Offset) C.F C.sf hc.ptr C.it
+    Eventually (Host.step) (XJEnd (K0 + b119Offset) C.F C.sf hc.ptr C.it
       (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0) (C.start .xor)
       (chunksOf (C.start .xor + (C.Q .xor).rowsBefore (C.Q .xor).P 0)) st.data.dmem (C.Q .xor).pp) st := by
   have hP := h.toAppendCallPre

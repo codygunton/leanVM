@@ -101,16 +101,16 @@ theorem putB_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitIm
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w) (hcur : EvCur F l.length st.data)
     {R : MachineState → Prop}
     (kJ : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3383) l (stored mo x w) g' st' →
-      reg st'.data .rax = okRax → EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+      reg st'.data .rax = okRax → EvCur F l.length st'.data → Eventually (Host.step) R st')
     (kS : ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       EvM F (evB 3366 3373) [] (v :: l) m (stored mo x w) g' st' → (mo.cells x).state = .linked →
       reg st'.data .r12 = BitVec.ofNat 64 x → WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 800) w →
-      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+      EvCur F l.length st'.data → Eventually (Host.step) R st')
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evB 3284 3291) [] (v :: l) m mo g' st' →
       EvConf mo x w → (EvAll F fun sk ↦ replay sk m v = none) → reg st'.data .r12 = BitVec.ofNat 64 x →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 528) w → EvCur F l.length st'.data →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨rcx, rdx, -, rbx, r12, r13, r14, hmem, hwr⟩ := wPg3269_f0
   refine h.page hp hL hlt hg hcx wPg3269 hwr hmem rdx rcx rfl wPg3269_0_3271.1 wPg3269_0_3271.2
     fun g2 st2 h2 _ hc hd hm2 ↦ ?_
@@ -178,16 +178,16 @@ theorem putA_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : KitIm
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 800) w) (hcur : EvCur F l.length st.data)
     {R : MachineState → Prop}
     (kJ : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3383) l (stored mo x w) g' st' →
-      reg st'.data .rax = okRax → EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+      reg st'.data .rax = okRax → EvCur F l.length st'.data → Eventually (Host.step) R st')
     (kS : ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       EvM F (evB 3460 3467) [] (v :: l) m (stored mo x w) g' st' → (mo.cells x).state = .linked →
       reg st'.data .rbx = BitVec.ofNat 64 x → WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 800) w →
-      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+      EvCur F l.length st'.data → Eventually (Host.step) R st')
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evB 3412 3419) [] (v :: l) m mo g' st' →
       EvConf mo x w → (EvAll F fun sk ↦ replay sk m v = none) → reg st'.data .rbx = BitVec.ofNat 64 x →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 528) w → EvCur F l.length st'.data →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨rcx, rdx, -, rbx, r12, r13, r14, hmem, hwr⟩ := wPg3334_f0
   refine h.page hp hL hlt hg hcx wPg3334 hwr hmem rdx rcx rfl wPg3334_0_3336.1 wPg3334_0_3336.2
     fun g2 st2 h2 _ hc hd hm2 ↦ ?_

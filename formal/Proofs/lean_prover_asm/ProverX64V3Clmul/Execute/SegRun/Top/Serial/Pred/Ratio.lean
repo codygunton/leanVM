@@ -176,14 +176,14 @@ variable [Host] {c : Ctx} {X : PredX} {o : Nat} {a : List Arg} {σ : RtState} {g
   {st : MachineState} {k1 k2 : Cell} (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hM : PredM c X)
   (hfree : FreeSpec c.rt (c.S + walkFrame)) {R : MachineState → Prop} (kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → R st')
   (kg : ∀ r σ' g' st', AtP c X ag o a σ' g' st' → ArgG k2 r g' →
-    predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some (some (o, k2, r)) → Eventually (step1 Host.exe) R st')
+    predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = some (some (o, k2, r)) → Eventually (Host.step) R st')
   (e1 : X.f1.getD o Cell.unwritten = k1) (e2 : X.u.1.cells ((X.at2 c).fp + o) = k2)
 include hp hpre hL hM hfree kn kg e1 e2
 
 /-- **The second product** (923), whose upper limbs decide. -/
 theorem rk_step (h : AtP c X rk o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word ≠ k2.word) (hnz : k1.word ≠ 0)
     (hq : (mul (cOfEnv (rk.envAt c.k g st.data)) (tG g)).toE = k2.word * k1.word⁻¹) :
-    Eventually (step1 Host.exe) R st := by
+    Eventually (Host.step) R st := by
   set E := rk.envAt c.k g st.data with hE
   have hl : laneF (k2.word * k1.word⁻¹) = mul (cOfEnv E) (tOfEnv E) := by rw [← hq]; rfl
   have l0 : (k2.word * k1.word⁻¹).c0.lane.toBitVec = (mul (cOfEnv E) (tOfEnv E)).c0 := congrArg F192.c0 hl
@@ -197,7 +197,7 @@ theorem rk_step (h : AtP c X rk o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word �
     (off_arg e1 e2 hr.arg).trans (ratio_inv hne hnz)
   have no : ∀ {S : SState} {st' : MachineState}, edOk rk pn S = true → Match E S st'.data →
       st'.pc = Host.addrOf (c.k + 1007) → ¬ ((k2.word * k1.word⁻¹).c1 = 0 ∧ (k2.word * k1.word⁻¹).c2 = 0) →
-      Eventually (step1 Host.exe) R st' := fun {S st'} hd hm hpc hn ↦
+      Eventually (Host.step) R st' := fun {S st'} hd hm hpc hn ↦
     (h.nones hpre hL (ra := []) rfl hm hM hp hfree hd hpc (by
       rw [hoff]
       unfold asBase
@@ -230,7 +230,7 @@ theorem rk_step (h : AtP c X rk o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word �
 /-- **After `F64::inv`** (895). -/
 theorem rj_step (h : AtP c X rj o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word ≠ k2.word) (hnz : k1.word ≠ 0)
     (hm0 : mG g = mul (laneF k1.word).frobenius (laneF k1.word).frobenius.frobenius)
-    (hi : g 173 = inv64 (mul (laneF k1.word) (mG g)).c0) : Eventually (step1 Host.exe) R st := by
+    (hi : g 173 = inv64 (mul (laneF k1.word) (mG g)).c0) : Eventually (Host.step) R st := by
   refine At2.walk hp h.held.at2 wRj ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   set E := rj.envAt c.k g st.data with hE
   obtain ⟨-, hg⟩ := rt_gh rj_ok.1 (E := E)
@@ -244,7 +244,7 @@ theorem rj_step (h : AtP c X rj o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word �
 theorem rm_step (hinv : Spec (Kraken.Labels.label! invSym) Field.Inv.InvPre Field.Inv.InvPost)
     (h : AtP c X rm o a σ g st) (hr : Rat k1 k2 g) (hne : k1.word ≠ k2.word) (hnz : k1.word ≠ 0)
     (hm0 : mG g = mul (laneF k1.word).frobenius (laneF k1.word).frobenius.frobenius) :
-    Eventually (step1 Host.exe) R st := by
+    Eventually (Host.step) R st := by
   refine At2.walk hp h.held.at2 wRm ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   obtain ⟨hrsp1, hc1, hdf1, -, -⟩ := h.held.atCall hpre hL (ra := []) rfl hm rm_ok.2.2.1 (by
     have := rm_ok.1
@@ -285,7 +285,7 @@ theorem rm_step (hinv : Spec (Kraken.Labels.label! invSym) Field.Inv.InvPre Fiel
 
 /-- **The ratio's block** (798). -/
 theorem rq_step (hinv : Spec (Kraken.Labels.label! invSym) Field.Inv.InvPre Field.Inv.InvPost)
-    (h : AtP c X rq o a σ g st) (hr : Rat k1 k2 g) : Eventually (step1 Host.exe) R st := by
+    (h : AtP c X rq o a σ g st) (hr : Rat k1 k2 g) : Eventually (Host.step) R st := by
   set E := rq.envAt c.k g st.data with hE
   have c0 : (SBool.cmp .eq .W64 (.var 159) (.var 184)).eval E = decide (k1.word.c0 = k2.word.c0) := by
     rw [Bool.eq_iff_iff, decide_eq_true_iff, ← lane_eq, ← hr.w0, ← hr.x0]
@@ -304,11 +304,11 @@ theorem rq_step (hinv : Spec (Kraken.Labels.label! invSym) Field.Inv.InvPre Fiel
     rw [BitVec.or_eq_zero_iff, BitVec.or_eq_zero_iff]
     tauto
   have no : ∀ {S : SState} {st' : MachineState}, edOk rq pn S = true → Match E S st'.data →
-      st'.pc = Host.addrOf (c.k + 1007) → k1.word ≠ k2.word → k1.word = 0 → Eventually (step1 Host.exe) R st' :=
+      st'.pc = Host.addrOf (c.k + 1007) → k1.word ≠ k2.word → k1.word = 0 → Eventually (Host.step) R st' :=
     fun {S st'} hd hm hpc hne hz ↦
       (h.nones hpre hL (ra := []) rfl hm hM hp hfree hd hpc ((off_arg e1 e2 hr.arg).trans (ratio_zero hne hz))).mono kn
   have go : ∀ {S : SState} {st' : MachineState}, mOk S = true → Match E S st'.data →
-      st'.pc = Host.addrOf (c.k + 867) → k1.word ≠ k2.word → k1.word ≠ 0 → Eventually (step1 Host.exe) R st' :=
+      st'.pc = Host.addrOf (c.k + 867) → k1.word ≠ k2.word → k1.word ≠ 0 → Eventually (Host.step) R st' :=
     fun {S st'} hd hm hpc hne hz ↦ by
       obtain ⟨hd, hs⟩ := Bool.and_eq_true_iff.mp hd
       obtain ⟨s0, s1, s2⟩ := of_decide_eq_true hs

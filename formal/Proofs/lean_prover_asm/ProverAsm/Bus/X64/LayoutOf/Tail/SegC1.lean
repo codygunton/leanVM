@@ -53,7 +53,7 @@ variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Sc k : Nat} {σ0
 /-- **The call of `tables()`.** -/
 theorem step305 (e : TailEnv Stp rt S Sc σ0 m0 k) (hT : TabTo Stp rt Sc) (hP : Keeps 40 bl P)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] c305 (fun _ ↦ bl) P g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ hT B g', AtO (lz rt S σ0 m0) k (nbT []) [1] k331
+    Eventually (Host.step) (fun st1 ↦ (∃ hT B g', AtO (lz rt S σ0 m0) k (nbT []) [1] k331
       (fun _ ↦ hT ++ B ++ bl) (fun g d ↦ P g d ∧ TabP hT g d ∧ B = bufT g) g' st1) ∨ Stp st1) st := by
   have hr : rsOk 912 (nbT []) c305 = true := by decide +kernel
   have hb0 := hA.b0 hr
@@ -130,7 +130,7 @@ theorem step305 (e : TailEnv Stp rt S Sc σ0 m0 k) (hT : TabTo Stp rt Sc) (hP : 
 theorem step331 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP : Keeps 40 bl P) {hT B : List Blk}
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] k331 (fun _ ↦ hT ++ B ++ bl)
       (fun g d ↦ P g d ∧ TabP hT g d ∧ B = bufT g) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] c353
+    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] c353
       (fun _ ↦ [(g' 93, 288)] ++ [] ++ (hT ++ B ++ bl)) (LpP P hT [] B 0) g' st1) ∨ Stp st1) st := by
   refine Eventually.bind (p := fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] c340
     (fun g ↦ mal (g 93) 288 ++ (hT ++ B ++ bl)) (fun g d ↦ (P g d ∧ TabP hT g d ∧ B = bufT g) ∧

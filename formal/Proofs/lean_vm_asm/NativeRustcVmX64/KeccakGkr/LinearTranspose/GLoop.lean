@@ -34,7 +34,7 @@ variable [Host] {k : Nat}
 /-- `b4`: the next lane, or `g` complete. -/
 theorem lane_end (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b4Offset)) (hI : LaneEnd m0 ws l st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ (l + 1 < 25 ∧ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset) ∧
+    Eventually (Host.step) (fun s' ↦ (l + 1 < 25 ∧ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset) ∧
       Head m0 ws (l + 1) s'.data) ∨ (s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b5Offset) ∧ GDone m0 ws s'.data)) st := by
   have hl := hI.l_lt
   refine exec_at (infix_of b4_in_code (by simp [b4]) hp) exit_b4 (Env.wf_nil _) nofun hpc
@@ -68,7 +68,7 @@ theorem lane_end (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineS
 /-- **A lane's copy loop**. -/
 theorem copy_loop (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b3Offset)) (hI : CopyHead m0 ws l 0 st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b4Offset) ∧ LaneEnd m0 ws l s'.data)
+    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b4Offset) ∧ LaneEnd m0 ws l s'.data)
       st :=
   loop (fun n st ↦ ∃ t, n = 32 - t ∧ t < 32 ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b3Offset) ∧
       CopyHead m0 ws l t st.data)
@@ -82,7 +82,7 @@ theorem copy_loop (hp : Placed code k) (h : PreOk m0 ws) {l : Nat} {st : Machine
 theorem lanes_loop (hp : Placed code k) (h : PreOk m0 ws)
     (hpi : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KeccakPi.entryLabel) KeccakPiPre KeccakPiPost) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset)) (hI : Head m0 ws 0 st.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b5Offset) ∧ GDone m0 ws s'.data) st :=
+    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b5Offset) ∧ GDone m0 ws s'.data) st :=
   loop (fun n st ↦ ∃ l, n = 25 - l ∧ l < 25 ∧ st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.LinearTranspose.b1Offset) ∧ Head m0 ws l st.data)
     (fun _ st ⟨l, hn, hl, hpc, hI⟩ ↦ (lane_head hp h hpi hpc hI).bind fun s1 ⟨hpc1, hI1⟩ ↦
       (copy_loop hp h hpc1 hI1).bind fun s2 ⟨hpc2, hI2⟩ ↦

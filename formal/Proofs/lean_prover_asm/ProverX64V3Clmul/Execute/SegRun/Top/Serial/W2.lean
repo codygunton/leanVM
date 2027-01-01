@@ -67,7 +67,7 @@ theorem w2_next [LanesPin] (hp : Placed code c.k) (hpre0 : Leave.EntryPre c) (hL
     (hit : it = c.σ0.tls 0 + addrOf inTaskDtpoffLabel)
     (hR : SecondRet c it y
       (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1) σ bl tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (AtRetPin c st' ∧ PassEnds c s) ∨
+    Eventually (Host.step) (fun st' ↦ (AtRetPin c st' ∧ PassEnds c s) ∨
       Iter1 c it s es' st') st := by
   obtain ⟨mk, e, sm, g, d, hmk, hsm, -, hpr, hsz, hMk, hA⟩ := hR
   obtain ⟨hg, m1, σ', nb, tb', -, hW, hPm⟩ := hA.p

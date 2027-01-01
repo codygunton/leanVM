@@ -57,13 +57,13 @@ theorem Ctx.start (c : Ctx rt S F σ0 tb take R gs m0) {cuts : List Nat} {sizes 
       Match (wenv F m0 (hdr gs ++ []) Rs m0 (Host.addrOf (k + 0)).toBitVec) lf.S st'.data →
       CondsOk (wenv F m0 (hdr gs ++ []) Rs m0 (Host.addrOf (k + 0)).toBitVec) lf.conds →
       lf.stop.Ok (wenv F m0 (hdr gs ++ []) Rs m0 (Host.addrOf (k + 0)).toBitVec) k st' →
-      (∀ p, Zone σ0 take m0 p → st'.data.dmem.get? p = m0.dmem.get? p) → Eventually (step1 Host.exe) Q st') lv)
+      (∀ p, Zone σ0 take m0 p → st'.data.dmem.get? p = m0.dmem.get? p) → Eventually (Host.step) Q st') lv)
     (hj : retsTo 0 lv = true := by decide +kernel)
     (hro : ro = List.range' ((hdr gs ++ []).length + 1) Rs.length := by rfl)
     (hsz : RegionsOk sizes ((fr F m0, F + 8) :: (hdr gs ++ [] ++ Rs)) := by sizes)
     (hlim : (lv.all fun lf ↦ writesWithin lf.S lim) = true := by decide +kernel)
     (hlo : limOk F ((hdr gs ++ ([] : List Blk)).map (·.2)) lim = true := by rfl) (hmg : missG ws lim = true := by rfl) :
-    Eventually (step1 Host.exe) Q ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (Host.step) Q ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hk0 : KeptOff (Zone σ0 take m0) m0.dmem m0.dmem := kept_start
   have hWw : ∀ w ∈ hdr gs ++ [], Win S m0 m0 w := fun w hw ↦ by
     rw [List.append_nil] at hw

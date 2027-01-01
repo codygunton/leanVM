@@ -93,7 +93,7 @@ def VerifyCorrect : Prop :=
     (_hSigBuf : ReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList
       initState (xmssStackSize + retAddrSize))
     (_hGotSlots : GotAt initState xmssStackSize [] ["memcpy", "memset"]),
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
@@ -138,7 +138,7 @@ def VerifyConfined : Prop :=
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -187,7 +187,7 @@ def WrapperBoolConfined : Prop :=
       (gotAddr "xmss_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -211,7 +211,7 @@ def WrapperCheckedInvalid : Prop :=
     let allowedRegions := [(rspOf initState, retAddrSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -252,7 +252,7 @@ def WrapperCheckedValidConfined : Prop :=
       (gotAddr "xmss_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -285,7 +285,7 @@ def WrapperBoolCorrect : Prop :=
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList initState)
     (_hGotSlots : GotAt initState wrapperStackSize [] ["xmss_verify", "memcpy", "memset"]),
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
@@ -306,7 +306,7 @@ def WrapperCheckedInvalidCorrect : Prop :=
     (_hRetAddr : BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)))
     (_hErr : checkedErrorCode (reg initState .rdi) (reg initState .rsi)
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = some errCode),
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
@@ -340,7 +340,7 @@ def WrapperCheckedValidCorrect : Prop :=
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem (reg initState .rdx) msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem (reg initState .r8) sigBytes.toList initState)
     (_hGotSlots : GotAt initState wrapperStackSize [] ["xmss_verify", "memcpy", "memset"]),
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧

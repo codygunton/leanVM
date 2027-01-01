@@ -90,7 +90,7 @@ theorem free_call (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBui
           ¬ InRange y.1 y.2 q →
         st2.data.dmem.get? q = st.data.dmem.get? q) →
       P' (gC (σB { B := B, call := some "free" } lf.S) [] [] (A.envAt cd g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 B P' g' st2) st1 := by
+    Eventually (Host.step) (fun st2 ↦ ∃ g', AtT cd m0 B P' g' st2) st1 := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hm, -, hpc⟩ := hl
   have hpc' : Stop.Ok (A.envAt cd g st.data) cd st1 (.call "free" B.i) := by

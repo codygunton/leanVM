@@ -83,7 +83,7 @@ theorem AtP.again (hd : edOk A pl S = true) (hn : nextSg (sg A pl S) = true)
 theorem AtP.nones (hM : PredM c X) (hp : Placed code c.k) (hfree : FreeSpec c.rt (c.S + walkFrame)) (hd : edOk A pn S = true)
     (hpc : st'.pc = Host.addrOf (c.k + 1007))
     (hno : predictOffset X.u.1 (X.at1 c) (X.at2 c) X.f1 o = none) :
-    Eventually (step1 Host.exe) (Quit c X.y X.u X.es' X.bl X.tb) st' := by
+    Eventually (Host.step) (Quit c X.y X.u X.es' X.bl X.tb) st' := by
   have hg : ∀ j ∈ loopGh, gOf (sg A pn S) (A.envAt c.k g st.data) j = g j := edOk_3 hd
   obtain ⟨h1, -⟩ := h.held.next hpre hL (B := pn) hra hm (rest := []) rfl (bd := []) rfl
     (fun _ hi ↦ absurd hi (Nat.not_lt_zero _)) (.inl (Nat.zero_le _)) hpc sg_low limA_fr limA_64 (edOk_1 hd)

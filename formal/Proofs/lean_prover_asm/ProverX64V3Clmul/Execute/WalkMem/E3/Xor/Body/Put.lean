@@ -186,7 +186,7 @@ structure PutDone (c : Ctx) (s0 : LS) (L : Nat) (m0 : MachineData) (isXor : Bool
 def XPutOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L (isXor : Bool) a b cc m0 x1 s m,
     c.K = K → c.rt = rt → c.S = S → On c s0 L m0 → AtPut c s0 L m0 isXor a b cc x1 s m →
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ((st'.pc = Host.addrOf (k + 5587) ∨ st'.pc = Host.addrOf (k + 6669)) ∧
         reg st'.data .rsi = c.ma ∧ ∃ s', PutDone c s0 L m0 isXor a b cc x1 s' st'.data) ∨
       XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc) ∧ c.Wide) st') ⟨m, Host.addrOf (k + 5549)⟩
@@ -294,7 +294,7 @@ theorem putOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S)
       simpa using this.symm) (by simp) (by simp)
   have bump : ∀ st1 : MachineState, ∀ S ∈ [pN.S0, pN2.S0], Match (c.env st.data [] [] 0) S st1.data →
       st1.pc = Host.addrOf (k + 5590) →
-      Eventually (step1 Host.exe) (fun st' ↦
+      Eventually (Host.step) (fun st' ↦
         (st'.pc = Host.addrOf (k + 5590) ∧ ∃ s', AtBump c s0 L m0 isXor a b cc x1 s' st'.data) ∨
         XErr c k s0 L m0 isXor a b cc st' ∨ FailStop (OpFails c s0 (arithOp isXor a b cc) ∧ c.Wide) st') st1 :=
     fun st1 S hS hm1 hpc1 ↦ .done _ (.inl ⟨hpc1, s', hD.leaf h0 hwf hS hm1⟩)

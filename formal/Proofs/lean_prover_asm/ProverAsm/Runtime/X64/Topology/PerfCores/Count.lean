@@ -63,7 +63,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 σ : RtState} {tb : BitVec 64
 theorem e626_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ [] [] st.data)
     (ht : (reg st.data .rax).toNat % 4 ≠ 1) (hpc : st.pc = Host.addrOf (k + 626)) :
-    Eventually (step1 Host.exe) (Counted rt S k σ0 tb R m0) st := by
+    Eventually (Host.step) (Counted rt S k σ0 tb R m0) st := by
   have h1 : ∀ st' : MachineState, reg st'.data .r14 = 1#64 → 1 ≤ (reg st'.data .r14).toNat ∧
       (reg st'.data .r14).toNat < 2 ^ 64 := fun st' h ↦ by rw [h]; decide
   exact Cr.step0 (j := 0) (ex' := []) hp w626 he hS hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩ trivial []
@@ -75,7 +75,7 @@ theorem e626_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (
 /-- The error arm: `errno` and `OS_FUNCTIONS`. -/
 theorem e616_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : ErrnoLocationSpec rt S' e) (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ [] [] st.data) (hpc : st.pc = Host.addrOf (k + 616)) :
-    Eventually (step1 Host.exe) (Counted rt S k σ0 tb R m0) st := by
+    Eventually (Host.step) (Counted rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨hs1, hs2⟩ := he.errno_slot hC.body
   refine Cr.step (j := 618) (ex' := []) hp w616 he hS1 hC [] [(gotAddr "__errno_location", 8)] hpc (by decide +kernel)
@@ -130,7 +130,7 @@ theorem e612_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (
     (hC : Cr rt S σ0 tb R m0 8 σ [] [] st.data)
     (h13 : 1 ≤ (reg st.data .r13).toNat) (h14 : 1 ≤ (reg st.data .r14).toNat)
     (hlt : (reg st.data .r14).toNat < 2 ^ 64) (hpc : st.pc = Host.addrOf (k + 612)) :
-    Eventually (step1 Host.exe) (Counted rt S k σ0 tb R m0) st := by
+    Eventually (Host.step) (Counted rt S k σ0 tb R m0) st := by
   refine Cr.step0 (j := 0) (ex' := []) hp w612 he hS hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩ trivial []
     (by decide +kernel) rfl (fun _ h ↦ h) (by decide +kernel)
     ⟨fun st' h ↦ .done _ ⟨⟨h.pc, σ, h.cr 8 rfl⟩, ?_⟩, trivial⟩
@@ -143,7 +143,7 @@ theorem e612_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (
 theorem e546_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : ErrnoLocationSpec rt S' e) (hsy : SysconfSpec rt S')
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ [] [] st.data)
     (h13 : 1 ≤ (reg st.data .r13).toNat) (hpc : st.pc = Host.addrOf (k + 546)) :
-    Eventually (step1 Host.exe) (Counted rt S k σ0 tb R m0) st := by
+    Eventually (Host.step) (Counted rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "sysconf" ∈ topoLibcSyms := by simp [topoLibcSyms]
   refine Cr.step (j := 550) (ex' := []) hp w546 he hS1 hC [] [(gotAddr "sysconf", 8)] hpc (by decide +kernel) rfl
@@ -185,7 +185,7 @@ theorem e546_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : Errn
 theorem e531_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : ErrnoLocationSpec rt S' e) (hsy : SysconfSpec rt S')
     (haf : SchedGetaffinitySpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hC : Cr rt S σ0 tb R m0 8 σ [] [] st.data) (hpc : st.pc = Host.addrOf (k + 531)) :
-    Eventually (step1 Host.exe) (Counted rt S k σ0 tb R m0) st := by
+    Eventually (Host.step) (Counted rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hfz : fsz = 832 := rfl
   have hl : "sched_getaffinity" ∈ topoLibcSyms := by simp [topoLibcSyms]
@@ -261,7 +261,7 @@ theorem e531_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : Errn
 theorem count_run (hp : NativeRustcX64.Placed code k) {e : BitVec 64} (hes : ErrnoLocationSpec rt S' e) (hsy : SysconfSpec rt S')
     (haf : SchedGetaffinitySpec rt S') (hfr : FreeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     {cap p : BitVec 64} (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat) [(112, cap), (120, p)] st.data)
-    (hpc : st.pc = Host.addrOf (k + 526)) : Eventually (step1 Host.exe) (Counted rt S k σ0 tb R m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 526)) : Eventually (Host.step) (Counted rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "free" ∈ runtimeSyms := by simp [runtimeSyms]
   have hcap : (Sym.load 0 112 8).eval (cenv m0 [] [(gotAddr "free", 8)] st.data (Host.addrOf (k + 531)).toBitVec) =

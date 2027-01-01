@@ -58,7 +58,7 @@ variable [Host] {a : NativeRustcVm.Region} {s0 : TState} {levels : List Whir.Lev
 
 /-- **The entry**: the prologue, then `Head 0` at the loop's head. -/
 theorem entry (hp : Placed code k0) (c : Ctx a s0 levels ba b claim m0 rate) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b1Offset) ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b1Offset) ∧
       Head a s0 levels b claim m0 0 s0 ⟨claim, #[], #[]⟩ st.data) ⟨m0, Host.addrOf (k0 + NativeRustcVmX64.Vm.WhirLevels.b0Offset)⟩ := by
   have hl := c.len_le
   have hlen := c.len

@@ -172,7 +172,7 @@ theorem opt_free' (S : TSite c σ me lv tb F K) {st : MachineState} (D : TRun c 
       TRun c σ X me (ds ++ bs) σ2 st2.data →
       reg st2.data r = y.eval (envAt c st.data i) →
       (∀ p, K p → st2.data.dmem.get? p = st.data.dmem.get? p) →
-      Eventually (step1 Host.exe) Q st2) : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st2) : Eventually (Host.step) Q st := by
   have hp0 : ds <+: F := (List.prefix_append _ _).trans hp
   obtain ⟨hwf, hm⟩ := S.start hp0 D (Host.addrOf (c.k + i)).toBitVec
   refine walk_meets S.placed hw hwf rfl hc hpc hm fun sp hs lf st1 his hl ↦ ?_
@@ -219,7 +219,7 @@ theorem opt_free (S : TSite c σ me lv tb F K) {st : MachineState} (D : TRun c �
     (cont : ∀ st2 σ2, st2.pc = Host.addrOf (c.k + i) → TRun c σ X me (ds ++ bs) σ2 st2.data →
       reg st2.data r = y.eval (envAt c st.data i) →
       (∀ p, K p → st2.data.dmem.get? p = st.data.dmem.get? p) →
-      Eventually (step1 Host.exe) Q st2) : Eventually (step1 Host.exe) Q st :=
+      Eventually (Host.step) Q st2) : Eventually (Host.step) Q st :=
   opt_free' S D hpc hw hr hsp hc hp (hcase.imp (fun h ↦ ⟨h.1, h.2.1⟩) id) fun st2 σ2 h1 h2 ↦
     cont st2 σ2 (by
       rcases hcase with ⟨-, e, e1⟩ | ⟨-, b, e, -⟩
@@ -267,7 +267,7 @@ theorem vec_free (S : TSite c σ me lv tb F K) {st : MachineState} (D : TRun c �
     (cont : ∀ st2 σ2, st2.pc = Host.addrOf (c.k + i) →
       TRun c σ X me (ds ++ v.block size) σ2 st2.data → reg st2.data .rbx = reg st.data .rbx →
       (∀ p, K p → st2.data.dmem.get? p = st.data.dmem.get? p) →
-      Eventually (step1 Host.exe) Q st2) : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st2) : Eventually (Host.step) Q st := by
   obtain ⟨h1, h2⟩ := S.vec ((List.prefix_append _ _).trans hp) D ho hv
   refine opt_free S D hpc hw (cnd := cZ (.load 0 (o + 8) 8)) (z := true) (i1 := i)
     (x := .load 0 (o + 8 + 8) 8) (y := .reg .rbx) (r := .rbx) rfl (fun sp hs ↦ ?_)

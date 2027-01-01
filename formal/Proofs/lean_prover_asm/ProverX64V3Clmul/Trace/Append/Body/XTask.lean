@@ -70,7 +70,7 @@ code, placed at `K0`, writes task `t`'s rows and reaches task `t + 1`'s head, or
 No contract is called: it takes no premise but the call's. -/
 theorem append_xtask (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {t : Nat} {st : MachineState}
     (hs : AtXTask K0 rt S C m t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtXTask K0 rt S C m (t + 1) st' ∨ AtXEnd rt S C m st') st := by
+    Eventually (Host.step) (fun st' ↦ AtXTask K0 rt S C m (t + 1) st' ∨ AtXEnd rt S C m st') st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, hfew, ht, r, hx⟩ := hs
   have hn64 : (C.Q .xor).idx (C.Q .xor).P 0 < 2 ^ 64 := by
     have := r.frame.le
@@ -85,7 +85,7 @@ theorem append_xtask (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m)
 
 /-- **The `XOR` table's inline loop** (x86-64): from task `t`'s head, every task's rows written, to `.LBB507_95`. -/
 theorem append_xloop (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {t : Nat} {st : MachineState}
-    (hs : AtXTask K0 rt S C m t st) : Eventually (step1 Host.exe) (AtXEnd rt S C m) st := by
+    (hs : AtXTask K0 rt S C m t st) : Eventually (Host.step) (AtXEnd rt S C m) st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, m0, hfew, ht, r, hx⟩ := hs
   have hn64 : (C.Q .xor).idx (C.Q .xor).P 0 < 2 ^ 64 := by
     have := r.frame.le

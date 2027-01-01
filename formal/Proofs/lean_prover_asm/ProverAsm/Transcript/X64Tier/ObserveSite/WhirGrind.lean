@@ -98,7 +98,7 @@ theorem grind_step {kr kf kg : Nat} {AR : MachineState → Prop}
     (hpc : st.pc = Host.addrOf (k + 3208)) {σ' : RtState} {pv : VecHdr}
     (hq : SitePost whirSite rt S σ sponge proof openings h x ps m st.data σ' pv)
     (h2 : ∀ i < 8, st.data.dmem.get? (frameAt m (1944 + i)) = some (Sym.byteOf (limbX x 1) i)) :
-    Eventually (step1 Host.exe) (HandoffN kr kf AR
+    Eventually (Host.step) (HandoffN kr kf AR
       (GrindFin k rt S S' tb cell σ T p wp sc sponge proof openings h x ps m) 1) st := by
   obtain ⟨n1, n2, n3⟩ := h1.nums
   obtain ⟨⟨w1, w2, w4, w5⟩, ⟨a1, a3, a4⟩, a5, a6⟩ := h1.geo
@@ -326,7 +326,7 @@ theorem site_stop {ks kg kr kf : Nat} {AR : MachineState → Prop}
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (hSo : observeStack + 16 ≤ S) (hSS : S ≤ grindStack S' + 8)
     (h1 : SitePre rt S σ sponge proof openings h x ps m)
     (hg : GrindReady rt S' tb cell σ T p wp sc sponge proof openings h ps whirSite.frame m) :
-    Eventually (step1 Host.exe) (HandoffN kr kf AR
+    Eventually (Host.step) (HandoffN kr kf AR
       (GrindFin k rt S S' tb cell σ T p wp sc sponge proof openings h x ps m) 2)
       ⟨m, Host.addrOf (k + 3193)⟩ :=
   (site_spec hp hO hSe hSo h1).bind fun st h2 => by
@@ -349,7 +349,7 @@ theorem site_stop_at {ks ka kg kr kf : Nat} (hp : Placed code k) (hO : ObserveSp
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (hSo : observeStack + 16 ≤ S) (hSS : S ≤ grindStack S' + 8)
     (h1 : SitePre rt S σ sponge proof openings h x ps m)
     (hg : GrindReady rt S' tb cell σ T p wp sc sponge proof openings h ps whirSite.frame m) :
-    Eventually (step1 Host.exe) (HandoffN kr kf (AtWhirReserve kr ks ka kg true)
+    Eventually (Host.step) (HandoffN kr kf (AtWhirReserve kr ks ka kg true)
       (GrindFin k rt S S' tb cell σ T p wp sc sponge proof openings h x ps m) 2)
       ⟨m, Host.addrOf (k + 3193)⟩ :=
   site_stop (fun _ a b c => ⟨a, c, .inr b⟩) (fun _ a b c => ⟨a, c, .inl b⟩) hp hO hSe hG htb hoff hSo hSS h1 hg
@@ -364,7 +364,7 @@ theorem grind_step_atStop (hp : Placed code k) (hG : GrindSpec rt S' tb cell off
     (hpc : st.pc = Host.addrOf (k + 3208)) {σ' : RtState} {pv : VecHdr}
     (hq : SitePost whirSite rt S σ sponge proof openings h x ps m st.data σ' pv)
     (h2 : ∀ i < 8, st.data.dmem.get? (frameAt m (1944 + i)) = some (Sym.byteOf (limbX x 1) i)) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3210) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3210) ∧
       GrindBack rt S S' tb cell σ T p wp sc sponge proof openings h x ps m st.data) ∨ AtStop st) st := by
   obtain ⟨n1, n2, n3⟩ := h1.nums
   obtain ⟨⟨w1, w2, w4, w5⟩, ⟨a1, a3, a4⟩, a5, a6⟩ := h1.geo
@@ -567,7 +567,7 @@ theorem site_grind_spec (hp : Placed code k) (hO : ObserveSpec) (hSe : SendSpec 
     (hG : GrindSpec rt S' tb cell off) (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (hSo : observeStack + 16 ≤ S)
     (hSS : S ≤ grindStack S' + 8) (h1 : SitePre rt S σ sponge proof openings h x ps m)
     (hg : GrindReady rt S' tb cell σ T p wp sc sponge proof openings h ps whirSite.frame m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3210) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3210) ∧
       GrindBack rt S S' tb cell σ T p wp sc sponge proof openings h x ps m st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 3193)⟩ :=
   (site_spec_atStop hp hO hSe hSo h1).bind fun st h2 => by

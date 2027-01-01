@@ -29,7 +29,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List (Na
 /-- **The insert**: `tmp` in the hole; the return at the slice's end, else the next step. -/
 theorem t_step (hp : Placed code k) (hpre : Pre rt S σ xs m0)
     (hA : At2 k m0 0 (Out S m0) (Hs m0 xs.length) t (PT rt σ xs m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => DoneU rt S σ xs m0 st' ∨
+    Eventually (Host.step) (fun st' => DoneU rt S σ xs m0 st' ∨
       ∃ g', At2 k m0 0 (Out S m0) (Hs m0 xs.length) h (PH rt σ xs m0) g' st' ∧
         (g 20).toNat < (g' 20).toNat) st := by
   obtain ⟨⟨hdf, hinv, h18⟩, i, L, q, y, hO, hqi, hT, h26, hv, hlo, hhi⟩ := hA.p

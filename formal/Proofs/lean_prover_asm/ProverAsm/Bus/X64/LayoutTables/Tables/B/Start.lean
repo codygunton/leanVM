@@ -39,7 +39,7 @@ theorem keccakTab (hpre : TablesPreI rt S σ0 m0) : StrTab σ0 S m0 keccakHeadLa
 /-- **The first `cols`**, from `bA` to `bC1`: `pc`, `fp`, `F`, `fill`. -/
 theorem bA_step (hp : Placed code k) (hcols : ColsSpec 4 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 bA (GFacts rt σ0 m0 0 rB0 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 bC1 (GFacts rt σ0 m0 4 rB0 []) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 bC1 (GFacts rt σ0 m0 4 rB0 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsB) (jt := jt) wBA ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 0) (ns := ["pc", "fp", "F", "fill"]) (nl := namesB1)
     hcols hSr hpre (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl rfl hA hm
@@ -51,7 +51,7 @@ theorem bA_step (hp : Placed code k) (hcols : ColsSpec 4 Sr) (hSr : Sr + 2064 �
 /-- **The second `cols`**, from `bC1` to `bC2`: `o_m0` to `o_m3`. -/
 theorem bC1_step (hp : Placed code k) (hcols : ColsSpec 4 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 bC1 (GFacts rt σ0 m0 4 rB0 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 bC2 (GFacts rt σ0 m0 8 rB0 []) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 bC2 (GFacts rt σ0 m0 8 rB0 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsB) (jt := jt) wBC1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 4) (ns := ["o_m0", "o_m1", "o_m2", "o_m3"]) (nl := namesB2)
     hcols hSr hpre (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl rfl hA hm
@@ -63,7 +63,7 @@ theorem bC1_step (hp : Placed code k) (hcols : ColsSpec 4 Sr) (hSr : Sr + 2064 �
 /-- **The third `cols`**, from `bC2` to `bC3`: `o_tail`, `o_b8`, `o_cap`, `o_out`. -/
 theorem bC2_step (hp : Placed code k) (hcols : ColsSpec 4 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 bC2 (GFacts rt σ0 m0 8 rB0 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 bC3 (GFacts rt σ0 m0 12 rB0 []) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 bC3 (GFacts rt σ0 m0 12 rB0 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsB) (jt := jt) wBC2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 8) (ns := ["o_tail", "o_b8", "o_cap", "o_out"]) (nl := namesB3)
     hcols hSr hpre (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl rfl hA hm

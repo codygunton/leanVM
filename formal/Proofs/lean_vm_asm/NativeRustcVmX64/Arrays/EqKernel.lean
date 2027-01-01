@@ -42,7 +42,7 @@ variable [Host] {k : Nat}
 private theorem short_return (hp : Placed code k) {m0 : MachineData} {s : MachineState}
     (hpre : EqKernelPre m0) (hpc : s.pc = Host.addrOf (k + b12Offset))
     (hr : rspOf s.data = rspOf m0)
-    (hpost : EqKernelPost m0 s.data) : Eventually (step1 Host.exe) (Post m0) s := by
+    (hpost : EqKernelPost m0 s.data) : Eventually (Host.step) (Post m0) s := by
   obtain ⟨hvalue, hsame, hsv⟩ := hpost
   have hS := hpre.1
   have hf := stackOk_mono hS (Nat.zero_le _)

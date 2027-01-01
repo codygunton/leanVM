@@ -21,7 +21,7 @@ theorem next_step (hp : Placed code k0)
     (c : Ctx a s0 levels ba b claim m0 rate) {k : Nat} {s : TState} {w : WhirStateW}
     {rs : Array EW} {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + b5Offset))
     (hmu : MidMu a s0 levels b claim m0 rate k s w rs st.data) (hk : k + 1 < levels.length) :
-    Eventually (step1 Host.exe) (fun st' ↦ Goal a s0 levels b claim m0 st' ∨
+    Eventually (Host.step) (fun st' ↦ Goal a s0 levels b claim m0 st' ∨
       (st'.pc = Host.addrOf (k0 + b1Offset) ∧
         ∃ s' w', Head a s0 levels b claim m0 (k + 1) s' w' st'.data)) st := by
   have hm := hmu.mid

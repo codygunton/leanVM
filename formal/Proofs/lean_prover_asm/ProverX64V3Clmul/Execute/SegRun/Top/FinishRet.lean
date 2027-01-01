@@ -47,7 +47,7 @@ theorem AtFin.finish_to_ret [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Pred
     (htls : TlsGetAddrSpec rt F.Sap (F.tbs 0))
     (hplt : PltJmp "__tls_get_addr") (hfree : FreeSpec rt F.Sap)
     (h : F.FinPre rt) (hx : F.FixPre sb) (hc : F.CntPre rs) (hd0 : F.d = st.data.dmem) (hR : F.R = c.R) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtAllocFailure st' ∨
+    Eventually (Host.step) (fun st' ↦ AtAllocFailure st' ∨
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat)
         (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64) (m : MachineData), F.FixOut rt σ1 l1 m1 ∧ (F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧

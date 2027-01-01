@@ -136,7 +136,7 @@ theorem len_step {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code 
     tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ wins b l σ ba, C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ wins b l σ ba, C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g
         st.data wins b l σ ba ∧
       (Page4 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b l σ ba st' ∨ Small4 rt S σ0 T pool wp cell sc a cd tb
           m0 g st.data wins b l σ ba
@@ -262,7 +262,7 @@ theorem len_step {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed code 
 theorem page_small (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
-    (H : Page4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st) : Eventually (step1 Host.exe)
+    (H : Page4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st) : Eventually (Host.step)
       (fun st' ↦ Small4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st') st := by
   obtain ⟨hsm, hsz, g, hA, G⟩ := H
   refine AtT.walk hp hA m1_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
@@ -302,7 +302,7 @@ theorem page_small (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
 theorem loop_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (C : C4 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
-    (H : Small4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st) : Eventually (step1 Host.exe)
+    (H : Small4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba st) : Eventually (Host.step)
       (fun st' ↦ Head4 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba 0 st') st := by
   obtain ⟨hsm, g, hA, G, h64⟩ := H
   obtain ⟨h24, hlt⟩ := len_ghost h (hA.p.base C)
@@ -336,7 +336,7 @@ theorem loop_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
 theorem blocks_end (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c2336 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g d wins b l σ ba) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb
+    Eventually (Host.step) (fun st' ↦ ∃ g, AtT cd m0 c2382 (fun g d ↦ ∃ l σ, C5 Q rt S σ0 T pool wp cell sc a cd tb
         m0 κ g d wins b l σ ba) g st')
       st := by
   obtain ⟨l, σ, C⟩ := hA.p

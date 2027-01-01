@@ -33,10 +33,10 @@ variable [Host] {X : Px a2Fx} {nb : List Region} {g : Nat → BitVec 64} {st : M
 
 /-- **The whole scan** from its head. -/
 theorem scan_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (M : MemL X mm hd)
-    (kP : ¬ AllEq mm T → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st')
-    (kE : AllEq mm T → ∀ g' st', X.At fr nb (TQ mm hd ctrl T nb fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
+    (kP : ¬ AllEq mm T → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st')
+    (kE : AllEq mm T → ∀ g' st', X.At fr nb (TQ mm hd ctrl T nb fun _ ↦ True) g' st' → Eventually (Host.step) R st') :
     ∀ (N v G j0 : Nat) (g : Nat → BitVec 64) (st : MachineState), T.fullList.length ≤ v + N →
-      X.At hl nb (TQ mm hd ctrl T nb (HeadQ mm ctrl T G j0 v)) g st → Eventually (step1 Host.exe) R st := by
+      X.At hl nb (TQ mm hd ctrl T nb (HeadQ mm ctrl T G j0 v)) g st → Eventually (Host.step) R st := by
   intro N
   induction N with
   | zero =>
@@ -49,9 +49,9 @@ theorem scan_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (M :
   | succ N ih =>
     intro v G j0 g st hN hA
     have kS : ∀ G j1 g' st', X.At hl nb (TQ mm hd ctrl T nb (HeadQ mm ctrl T G j1 (v + 1))) g' st' →
-        Eventually (step1 Host.exe) R st' := fun G j1 g' st' h ↦ ih (v + 1) G j1 g' st' (by omega) h
+        Eventually (Host.step) R st' := fun G j1 g' st' h ↦ ih (v + 1) G j1 g' st' (by omega) h
     have kB : ∀ G i j0 g' st', X.At hk nb (TQ mm hd ctrl T nb (BucketQ mm ctrl T G j0 v i)) g' st' →
-        Eventually (step1 Host.exe) R st' := fun G i j0 g' st' h ↦
+        Eventually (Host.step) R st' := fun G i j0 g' st' h ↦
       hk_step hX hfree M h kP (kS G) fun g2 st2 h2 ↦ hp_step hX hfree M h2 kP (kS G)
     exact hl_step hX hA kE (fun i g' st' h ↦ kB G i j0 g' st' h) fun g' st' h ↦
       groups_walk hX kB (T.mask + 1) G j0 g' st' (by omega) h
@@ -72,8 +72,8 @@ theorem free_Fr : stFree none fr.S = true := by
 /-- **The table dropped** (1436 to 1451). -/
 theorem fr_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame))
     (hA : X.At fr nb (TQ mm hd ctrl T nb fun _ ↦ True) g st)
-    (kE : ∀ g' st', X.At fe [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kE : ∀ g' st', X.At fe [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨-, -, ⟨σ, hS⟩, hD, ⟨h253, h254, -⟩, -⟩ := hA.p
   by_cases h0 : T.mask = 0
   · -- hashbrown's static table
@@ -150,9 +150,9 @@ theorem args_walk (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame))
     (hk : X.g0 220 = BitVec.ofNat 64 k) (hk2 : 2 ≤ k) (hk64 : k < 2 ^ 64) (hnd : (p.args.map (·.1)).Nodup)
     (hfit : ∀ a ∈ p.args, (p.start k).fp + a.1 < 2 ^ 32) (hA : X.At f2 [] (fun _ _ ↦ True) g st)
     (hcu : min p.at2.cursors.length p.dcur.length < 2 ^ 60) (hR : ∀ st', ProverX64V3Clmul.Runtime.AllocAbort st' → R st')
-    (kP : argsHold x p k = false → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st')
-    (kE : argsHold x p k = true → ∀ g' st', X.At fe [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+    (kP : argsHold x p k = false → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st')
+    (kE : argsHold x p k = true → ∀ g' st', X.At fe [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   f2_call hX hargs P hk hk2 hk64 hnd hfit hA hcu hR fun _ _ _ h1 ↦ ta0_walk hX h1 fun _ _ h2 ↦
     ta_walk hX M h2 fun _ T hrep g3 st3 h3 ↦ scan_walk hX hfree M
       (fun hn ↦ kP (Bool.eq_false_iff.mpr fun h ↦ hn ((allEq_iff hcl hnd hrep).mpr h)))

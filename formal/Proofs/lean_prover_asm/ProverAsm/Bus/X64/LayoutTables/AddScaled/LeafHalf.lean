@@ -440,7 +440,7 @@ theorem ls5_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls5 (PLs4 rt σ0 m0 f g tf tg true) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls8 (PLs8 rt S σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ (.ls 8) g'' < μ (.ls 5) g') ∨
@@ -919,7 +919,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem ls6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls6 (PLs6 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'',
+    Eventually (Host.step) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls7 (Split rt S σ0 m0 f g tf tg true true) g'' st'
           (rtRel σ0.own) ∧
         μ (.ls 7) g'' < μ (.ls 6) g') st := by
@@ -1071,7 +1071,7 @@ theorem ls6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
 theorem ls7_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls7 (Split rt S σ0 m0 f g tf tg true true) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'',
+    Eventually (Host.step) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ls8 (PLs8 rt S σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ (.ls 8) g'' < μ (.ls 7) g') st := by
   have hc : Std0 ls7 = true := by decide +kernel

@@ -212,7 +212,7 @@ theorem tail (V : BoxVecPre rt S σ cap0 p lenBV nOut xs m0) (P : Pushed L rt S 
     (hp : Placed code k) (hfree : FreeSpec rt S) {st : MachineState}
     (T : Tail L rt S σ p m0 mp (upTo (fun i ↦ (xs i).blocks) lenBV.toNat) st)
     (hpc : st.pc = Host.addrOf (k + b14Offset)) :
-    Eventually (step1 Host.exe) (Done L rt S σ cap0 p lenBV.toNat nOut (fun i ↦ (xs i).blocks) m0) st :=
+    Eventually (Host.step) (Done L rt S σ cap0 p lenBV.toNat nOut (fun i ↦ (xs i).blocks) m0) st :=
   tail_spec V.toPre P l_ok hfree (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) (q14_exit ▸ q14.run)
     q14_mem q14_regs (by rw [hp.label label_13_at, label_13_eq])
     (by rw [Nat.add_assoc, b14_next]; exact b15_in_code.trans hp.1 (List.cons_ne_nil _ _))

@@ -310,7 +310,7 @@ theorem cA_step (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cA (PA rt σ0 sc m0 sHat point sponge) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cL
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cL
       (PL rt σ0 sc m0 sHat point sponge) g' st' (rtRel σ0.own)) st := by
   have hR8 : 8 ≤ (rspOf m0).toNat := h.2.2.2.2.2.2.2.2.2.2.2.2.1.1
   have hRnw : (rspOf m0).toNat + 18008 ≤ 2 ^ 64 := h.2.2.2.2.2.2.2.2.2.2.2.2.1.2.1
@@ -358,7 +358,7 @@ theorem cL_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cL (PL rt σ0 sc m0 sHat point sponge) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hO
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hO
       (WB rt σ0 sc m0 sHat point sponge 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hPA, hFA, h110, h111, ha110, ha111, h160⟩ := hA.p
   have h17 : g 17 = fragBase m0 := base17 hA

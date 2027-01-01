@@ -99,7 +99,7 @@ theorem sl_leaf (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {C : Cut2} {P : (Nat
 theorem ep_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
     (hv : ElemsAt EntAt 32 m0.dmem (reg m0 .rdi) xs) (hn : (reg m0 .rsi).toNat = xs.length) (h33 : 33 ≤ xs.length)
     (hL : (reg m0 .r8).toNat % 2 ^ 32 ≤ L) (hanc : reg m0 .r9 = 0 ∨ reg m0 .r9 ≠ 0 ∧ (reg m0 .r9, 32) ∈ rm) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k lp (PLp m0 xs rm L [] xs [])) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (Host.step) (AtQ rt σ S m0 k lp (PLp m0 xs rm L [] xs [])) ⟨m0, Host.addrOf k⟩ := by
   have hA := Kit.entry_at (k := k) (F := F) hb hS
   have hst := hb.v_end
   refine At2.walk hp hA (cuts := cutsP) (jt := jumpTable code) wEP ⟨trivial, trivial, trivial⟩
@@ -131,7 +131,7 @@ theorem lp_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
       (fun m => Median3Pre rt Sm σ EntAt 32 ys v m ∧ (reg m .rcx).toNat < 8 ^ 4)
       (fun m m' => Median3Post rt Sm σ 32 ys.length v m m' ∧ HoleKept m m' ∧ Kept m.dmem m'.dmem)) (hSm : 0 < L → Sm + F ≤ S)
     (hA : At2 k m0 F (Kit.Out F σ S m0) (Hv m0) lp (Kit.Pq F rt σ S m0 lp (PLp m0 xs rm L A cur B)) g st) :
-    Eventually (step1 Host.exe) (fun s => AtQ rt σ S m0 k dr (PLp m0 xs rm L A cur B) s ∨
+    Eventually (Host.step) (fun s => AtQ rt σ S m0 k dr (PLp m0 xs rm L A cur B) s ∨
       AtQ rt σ S m0 k md (PMd m0 xs rm L A cur B) s ∨ AtQ rt σ S m0 k m3 (PM3 m0 xs rm L A cur B) s) st := by
   obtain ⟨-, -, -, -, -, hlc, hsl⟩ := hA.p
   have hl := hlc.size
@@ -226,7 +226,7 @@ theorem lp_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
 theorem dr_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (h14 : xs.length ≤ 2 ^ 14)
     (hK : xs.length ≤ Kn m0) {Sd : Nat} (hdr : DriftSpec rt Sd true) (hSd : Sd + F ≤ S)
     (hA : At2 k m0 F (Kit.Out F σ S m0) (Hv m0) dr (Kit.Pq F rt σ S m0 dr (PLp m0 xs rm L A cur B)) g st) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k x (fun _ d => ∃ ys, ys.Perm xs ∧
+    Eventually (Host.step) (AtQ rt σ S m0 k x (fun _ d => ∃ ys, ys.Perm xs ∧
       ElemsAt EntAt 32 d.dmem (reg m0 .rdi) ys)) st := by
   obtain ⟨-, -, -, -, -, hlc, hsl⟩ := hA.p
   have hl := hlc.size
@@ -235,7 +235,7 @@ theorem dr_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
   have hK' : xs.length ≤ (reg m0 .rcx).toNat := hK
   -- the return's cut from the call's
   have fin : ∀ {s}, AtQ rt σ S m0 k dc (fun _ d => ∃ ys, ys.Perm xs ∧ ElemsAt EntAt 32 d.dmem (reg m0 .rdi) ys) s →
-      Eventually (step1 Host.exe) (AtQ rt σ S m0 k x (fun _ d => ∃ ys, ys.Perm xs ∧
+      Eventually (Host.step) (AtQ rt σ S m0 k x (fun _ d => ∃ ys, ys.Perm xs ∧
         ElemsAt EntAt 32 d.dmem (reg m0 .rdi) ys)) s := fun ⟨g', hB⟩ => by
     obtain ⟨-, -, -, -, -, ys, hperm, hv⟩ := hB.p
     refine At2.walk hp hB (cuts := cutsP) (jt := jumpTable code) wDc ⟨trivial, trivial⟩
@@ -292,7 +292,7 @@ theorem pickV_eval [Kraken.Labels] (E : Env) (js : List Nat) :
 /-- **The median of three entries**: the pivot. -/
 theorem md_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
     (hA : At2 k m0 F (Kit.Out F σ S m0) (Hv m0) md (Kit.Pq F rt σ S m0 md (PMd m0 xs rm L A cur B)) g st) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k pk (PPk m0 xs rm L A cur B)) st := by
+    Eventually (Host.step) (AtQ rt σ S m0 k pk (PPk m0 xs rm L A cur B)) st := by
   obtain ⟨-, -, -, -, -, hlc, hsl, h0, e25, e26⟩ := hA.p
   have hl := hlc.size
   have hbig := hlc.big
@@ -314,7 +314,7 @@ theorem md_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
 /-- **After `median3_rec`**: the pivot. -/
 theorem m3_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
     (hA : At2 k m0 F (Kit.Out F σ S m0) (Hv m0) m3 (Kit.Pq F rt σ S m0 m3 (PM3 m0 xs rm L A cur B)) g st) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k pk (PPk m0 xs rm L A cur B)) st := by
+    Eventually (Host.step) (AtQ rt σ S m0 k pk (PPk m0 xs rm L A cur B)) st := by
   obtain ⟨-, -, -, -, -, hlc, hsl, h0, pp, hpp, hrax⟩ := hA.p
   have hl := hlc.size
   have e27 : gOf σM3 (m3.envAt k g st.data) 27 = Vo m0 (32 * (A.length + pp)) := hrax
@@ -353,7 +353,7 @@ theorem an_regs (hb : Base rt S σ xs rm m0) {g' : Nat → BitVec 64} (e17 : g' 
 comparison with it. -/
 theorem pk_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (h14 : xs.length ≤ 2 ^ 14)
     (hA : At2 k m0 F (Kit.Out F σ S m0) (Hv m0) pk (Kit.Pq F rt σ S m0 pk (PPk m0 xs rm L A cur B)) g st) :
-    Eventually (step1 Host.exe) (fun s => 0 < L ∧ (AtQ rt σ S m0 k p0 (PP0 m0 xs rm (L - 1) A cur B) s ∨
+    Eventually (Host.step) (fun s => 0 < L ∧ (AtQ rt σ S m0 k p0 (PP0 m0 xs rm (L - 1) A cur B) s ∨
       AtQ rt σ S m0 k an (PAn m0 xs rm (L - 1) A cur B) s)) st := by
   obtain ⟨-, -, -, -, -, hlc, hsl, h0, pp, hpp, e27⟩ := hA.p
   have hl := hlc.size
@@ -395,7 +395,7 @@ theorem pk_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
 /-- **The ancestor pivot**: not below the pivot, the equal partition, else the first one. -/
 theorem an_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
     (hA : At2 k m0 F (Kit.Out F σ S m0) (Hv m0) an (Kit.Pq F rt σ S m0 an (PAn m0 xs rm L A cur B)) g st) :
-    Eventually (step1 Host.exe) (fun s => AtQ rt σ S m0 k p0 (PP0 m0 xs rm L A cur B) s ∨
+    Eventually (Host.step) (fun s => AtQ rt σ S m0 k p0 (PP0 m0 xs rm L A cur B) s ∨
       AtQ rt σ S m0 k e0 (PP0 m0 xs rm L A cur B) s) st := by
   obtain ⟨-, -, -, -, -, ⟨hlc, hsl, pp, hpv⟩, -⟩ := hA.p
   have hl := hlc.size

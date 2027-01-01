@@ -104,7 +104,7 @@ theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
     (hl : l ∈ stopEntries) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hmap : Mapped st.data.dmem (reg st.data .rsp - 8#64) 8)
     (hnw : NoWrap (reg st.data .rsp - 8#64) 8) {R : MachineState → Prop}
-    (hR : ∀ st, AtStop st → R st) : Eventually (step1 Host.exe) R st := by
+    (hR : ∀ st, AtStop st → R st) : Eventually (Host.step) R st := by
   let env : Env := Env.ofMachine st.data [(reg st.data .rsp - 8#64, 8)] (fun _ ↦ 0)
     (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Env.wf_of_ro ⟨⟨hmap, hnw⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by

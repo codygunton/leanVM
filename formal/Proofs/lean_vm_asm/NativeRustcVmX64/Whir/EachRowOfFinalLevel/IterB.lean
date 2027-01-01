@@ -48,8 +48,8 @@ theorem fold_authenticated (h : EachRowFinalPre a q rows mu m0) (hp : Placed cod
     (h14 : reg m .r14 = qBytes j)
     (cont : ∀ m', FR m0 8 m' → Low m0 m'.dmem → EWAt m'.dmem (loc m0 88) (foldFor m0 ws) →
       reg m' .r13 = loc m0 1936 → reg m' .rbx = reg m .rbx → reg m' .r14 = qBytes j →
-      Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b7Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b5Offset)⟩ := by
+      Eventually (Host.step) (Done rows mu m0) ⟨m', Host.addrOf (k + b7Offset)⟩) :
+    Eventually (Host.step) (Done rows mu m0) ⟨m, Host.addrOf (k + b5Offset)⟩ := by
   have hl := lay h
   let rt := (Host.addrOf (k + b5Offset + b5.length)).toBitVec
   let env := EnvF m0 m [] rt

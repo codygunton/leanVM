@@ -80,23 +80,23 @@ theorem readA_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
     (hcur : EvCur F l.length st.data) {R : MachineState → Prop}
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evB 3058 3064) (.link a b :: l) m g' st' →
       (EvAll F fun sk ↦ replay sk m (.link a b) = some (m.link a b)) → reg st'.data .rbx = BitVec.ofNat 64 a →
-      reg st'.data .r12 = BitVec.ofNat 64 b → EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+      reg st'.data .r12 = BitVec.ofNat 64 b → EvCur F l.length st'.data → Eventually (Host.step) R st')
     (kB : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evPg 3311 .rcx) (.link a b :: l) m g' st' →
       (m.cells a).state ≠ .written → b < m.used → PgAt b g' →
       reg st'.data .rdx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 b) → EvLk m a b st'.data →
-      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+      EvCur F l.length st'.data → Eventually (Host.step) R st')
     (kG : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evB 3432 3437) (.link a b :: l) m g' st' →
       m.used ≤ b → EvPutOf F (.link a b) m m b (m.cells a).word → reg st'.data .r12 = BitVec.ofNat 64 b →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 528) (m.cells a).word →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 800) (m.cells a).word → EvCur F l.length st'.data →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kS : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evPg 3269 .rax) (.link a b :: l) m g' st' →
       b < m.used → EvPutOf F (.link a b) m m b (m.cells a).word → PgAt b g' →
       reg st'.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 b) → reg st'.data .r12 = BitVec.ofNat 64 b →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 528) (m.cells a).word →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 800) (m.cells a).word → EvCur F l.length st'.data →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨rcx, rdx, -, rbx, r12, r13, r14, hmem, hwr⟩ := wPg3246_f0
   obtain ⟨kax, ksi⟩ := wPg3246_k
   refine h.page hp hL ha hg hdx wPg3246 hwr hmem rcx rdx rfl wPg3246_0_3248.1 wPg3246_0_3248.2
@@ -183,19 +183,19 @@ theorem readB_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
     (hcur : EvCur F l.length st.data) {R : MachineState → Prop}
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evB 3058 3064) (.link a b :: l) m g' st' →
       (EvAll F fun sk ↦ replay sk m (.link a b) = some (m.link a b)) → reg st'.data .rbx = BitVec.ofNat 64 a →
-      reg st'.data .r12 = BitVec.ofNat 64 b → EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+      reg st'.data .r12 = BitVec.ofNat 64 b → EvCur F l.length st'.data → Eventually (Host.step) R st')
     (kG : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evB 3444 3449) (.link a b :: l) m g' st' →
       m.used ≤ a → EvPutOf F (.link a b) m m a (m.cells b).word → reg st'.data .rbx = BitVec.ofNat 64 a →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 528) (m.cells b).word →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 800) (m.cells b).word → EvCur F l.length st'.data →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kS : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evPg 3334 .rax) (.link a b :: l) m g' st' →
       a < m.used → EvPutOf F (.link a b) m m a (m.cells b).word → PgAt a g' →
       reg st'.data .rcx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 a) → reg st'.data .rbx = BitVec.ofNat 64 a →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 528) (m.cells b).word →
       WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 800) (m.cells b).word → EvCur F l.length st'.data →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨rcx, rdx, -, rbx, r12, r13, r14, hmem, hwr⟩ := wPg3311_f0
   obtain ⟨kax, ksi⟩ := wPg3311_k
   refine h.page hp hL hbu hg hdx wPg3311 hwr hmem rcx rdx rfl wPg3311_0_3313.1 wPg3311_0_3313.2

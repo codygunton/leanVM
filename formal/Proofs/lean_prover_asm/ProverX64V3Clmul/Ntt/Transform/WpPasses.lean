@@ -83,7 +83,7 @@ def Call.Past (c : Call) (k : Nat) (it : BitVec 64) (st : MachineState) : Prop :
 of the pass. -/
 def Call.InlRuns (c : Call) (k : Nat) (it : BitVec 64) : Prop :=
   ∀ s inP σ ls st, c.LayerOk s → c.LandsM k c.RtGone (c.Before it s inP σ ls) c728 (c.WInl it s inP) st →
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Tail k it s (winSrc inP).tag st') st
+    Eventually (Host.step) (fun st' => AtStop st' ∨ c.Tail k it s (winSrc inP).tag st') st
 
 end
 
@@ -121,7 +121,7 @@ theorem Call.PassEnv.done (H : c.PassEnv it k S) : c.Stable it (c.Done it s) :=
 /-- **A pass on the pool**, from directive 619 to its end. -/
 theorem Call.PassEnv.pool_pass (H : c.PassEnv it k S) (hl : c.LayerOk s)
     (h : c.LandsM k c.RtGone (c.Before it s inP σ ls) c619 (c.WPool it s inP) st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Tail k it s (winSrc inP).tag st') st := by
+    Eventually (Host.step) (fun st' => AtStop st' ∨ c.Tail k it s (winSrc inP).tag st') st := by
   obtain ⟨⟨g, hA⟩, hL, hR⟩ := h
   obtain ⟨kg, hkg⟩ := H.run
   obtain ⟨kr, hkr⟩ := H.register
@@ -140,7 +140,7 @@ theorem Call.PassEnv.pool_pass (H : c.PassEnv it k S) (hl : c.LayerOk s)
 /-- **A pass**, from its head to its end. -/
 theorem Call.PassEnv.one_pass (H : c.PassEnv it k S) (hI : c.InlRuns k it) (hl : c.LayerOk s)
     (h : c.Head k it s inP st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Tail k it s (winSrc inP).tag st') st := by
+    Eventually (Host.step) (fun st' => AtStop st' ∨ c.Tail k it s (winSrc inP).tag st') st := by
   obtain ⟨σ, ls, h⟩ := h
   refine (Call.wDispatch H.pre H.code hl H.before h).bind fun st1 h1 => ?_
   rcases h1 with h1 | h1
@@ -158,7 +158,7 @@ theorem Call.LayerOk.pos (hl : c.LayerOk s) : 0 < c.gAt s := by
 /-- **From the end of a pass past all the passes.** -/
 theorem Call.PassEnv.passes (H : c.PassEnv it k S) (hI : c.InlRuns k it) : ∀ (n s t : Nat) (st : MachineState),
     planDeepStart c.T c.a.N c.a.numNtts c.a.start - s ≤ n → c.LayerOk s → c.Tail k it s t st →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Past k it st') st
+      Eventually (Host.step) (fun st' => AtStop st' ∨ c.Past k it st') st
   | 0, s, _, _, hn, hl, _ => by
     have := hl.2
     omega
@@ -177,7 +177,7 @@ theorem Call.PassEnv.passes (H : c.PassEnv it k S) (hI : c.InlRuns k it) : ∀ (
 
 /-- **All the gathered passes after a transpose**, from the first pass's head. -/
 theorem Call.PassEnv.all (H : c.PassEnv it k S) (hI : c.InlRuns k it) (hl : c.LayerOk s) (h : c.Head k it s inP st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Past k it st') st :=
+    Eventually (Host.step) (fun st' => AtStop st' ∨ c.Past k it st') st :=
   (H.one_pass hI hl h).bind fun st1 h1 => h1.elim (fun h1 => .done _ (.inl h1)) fun h1 =>
     H.passes hI _ s _ st1 (Nat.le_refl _) hl h1
 
@@ -186,7 +186,7 @@ memory before the pass. -/
 theorem Call.PassEnv.head (H : c.PassEnv it k S) {g : Nat → BitVec 64}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c439t (fun g d => c.TiledAt it g d ∧ g 47 = g 30) g st
       (rtRel c.RtGone)) (hL : c.Late it σ ls st.data.dmem) :
-    Eventually (step1 Host.exe) (c.Head k it c.a.start true) st :=
+    Eventually (Host.step) (c.Head k it c.a.start true) st :=
   (Call.s439t H.pre H.code (H.before (s := c.a.start) (inP := true)) hA
     ⟨hL.lateP, rfl, hL.core.out.block H.pre⟩).mono fun _ h => ⟨σ, ls, h⟩
 

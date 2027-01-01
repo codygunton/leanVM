@@ -31,7 +31,7 @@ theorem phaseF1 (hp : Placed code k) (hnamed : NamedTo Stp rt Sn) (hSn : namedSt
     (hprod : ProdTo Stp rt Sp) (hSp : Sp + 2064 ≤ S) (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fE (GFacts rt σ0 m0 0 rF0 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fT2 (GFacts rt σ0 m0 7 rT2 []) g' st')
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fT2 (GFacts rt σ0 m0 7 rT2 []) g' st')
       st := by
   refine Eventually.bind (fE_step hp hnamed hSn hpre hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h
@@ -95,7 +95,7 @@ theorem phaseF2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
     (hSa : formAddStack Sa + 2064 ≤ S) (hcol : ColTo Stp rt Sl) (hSl : Sl + 2064 ≤ S) (hsd : StateDerivedTo Stp rt Sd)
     (hSd : Sd + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fT2 (GFacts rt σ0 m0 7 rT2 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS (GFacts rt σ0 m0 7 rFS []) g' st')
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS (GFacts rt σ0 m0 7 rFS []) g' st')
       st := by
   refine Eventually.bind (s1E_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (s1M1_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
@@ -188,7 +188,7 @@ theorem phaseF3 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
     (hmem : MemoryTo Stp rt Sy) (hSy : memoryStack Sy 0 + 2064 ≤ S) (hdrop : DropFormsSpec rt Sf) (hSf : Sf + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fS (GFacts rt σ0 m0 7 rFS []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fDr (GFacts rt σ0 m0 7 rDr []) g' st')
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fDr (GFacts rt σ0 m0 7 rDr []) g' st')
       st := by
   refine Eventually.bind (fS_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (fM11_step (Stp := Stp) hp hpre hS hA) fun st h => ?_
@@ -291,7 +291,7 @@ theorem phaseF (hp : Placed code k) (hnamed : NamedTo Stp rt Sn) (hSn : namedSta
     (hdrop : DropFormsSpec rt Sf) (hSf : Sf + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fE (GFacts rt σ0 m0 0 rF0 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gF (GFacts rt σ0 m0 0 {} []) g' st')
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gF (GFacts rt σ0 m0 0 {} []) g' st')
       st := by
   refine Eventually.bind (phaseF1 hp hnamed hSn hc4 hc3 hSc hmal hSr hprod hSp hadd hSa hpre hS hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h

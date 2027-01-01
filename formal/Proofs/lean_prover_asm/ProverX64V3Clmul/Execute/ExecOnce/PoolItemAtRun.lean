@@ -82,7 +82,7 @@ def PoolItemFromOf [Host] (Lc : ProverAsm.Contract.Prove.EntryImage.LayoutEnds) 
     (∀ p w i, C.executeWith p w i = (.ok (withPages (serialExec program y es) P), ⟨y.2.2.toList⟩)) →
     Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ →
     AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho ⟨mx, Host.addrOf cd⟩ → TablesBuilt mx.dmem →
-    ∃ σ1 ebl kbl cold T pool wp sc, Eventually (step1 Host.exe) (FromEntryOf Lc cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P)
+    ∃ σ1 ebl kbl cold T pool wp sc, Eventually (Host.step) (FromEntryOf Lc cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P)
       ⟨y.2.2.toList⟩ bl ebl kbl x.rho ex.memory Rp.steps mx
         fun σ' hold a m1 ↦ PoolBuildStart b.rt (execStack b + 8) (b.rt.budget + 8) cd σ' tb off x (reg mx .r8) ex.memory Rp.steps hold a m1) ⟨mx, Host.addrOf cd⟩
 
@@ -96,7 +96,7 @@ def PoolItemFrom [Host] (Block : Type) (b : ProverX64V3Clmul.Shim.Ctx) (tb cell 
     (∀ p w i, C.executeWith p w i = (.ok (withPages (serialExec program y es) P), ⟨y.2.2.toList⟩)) →
     Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ →
     AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho ⟨mx, Host.addrOf cd⟩ → TablesBuilt mx.dmem →
-    ∃ σ1 ebl kbl cold T pool wp sc, Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P)
+    ∃ σ1 ebl kbl cold T pool wp sc, Eventually (Host.step) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P)
       ⟨y.2.2.toList⟩ bl ebl kbl x.rho ex.memory Rp.steps mx
         fun σ' hold a m1 ↦ PoolBuildStart b.rt (execStack b + 8) (b.rt.budget + 8) cd σ' tb off x (reg mx .r8) ex.memory Rp.steps hold a m1) ⟨mx, Host.addrOf cd⟩
 
@@ -198,7 +198,7 @@ theorem item_at_run
     (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4) (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     (∀ S', b.rt.budget ≤ S' → S' ≤ Sw → PoolParts b.rt S' Sw tb cell off) ∧
-      Eventually (step1 Host.exe) (PoolItemEnd C₀ b tb cell off cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ :=
+      Eventually (Host.step) (PoolItemEnd C₀ b tb cell off cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ :=
   ⟨fun _ h1 h2 ↦ poolParts_of_library hl B h1 h2, (prove_published hl hm hp hcd L E hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex Rp hparts).mono fun _ h ↦
     ⟨h, poolItem_from (runCode hl hm hcd) L E B hv hex hparts⟩⟩
 
@@ -213,7 +213,7 @@ theorem item_at_run_first
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x (InMem R b.m0.dmem))
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     (∀ S', b.rt.budget ≤ S' → S' ≤ Sw → PoolParts b.rt S' Sw tb (tb + addrOf workerIdDtpoffLabel) off) ∧
-      Eventually (step1 Host.exe) (PoolItemEnd C₀ b tb (tb + addrOf workerIdDtpoffLabel) off cd S (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none) x Rp)
+      Eventually (Host.step) (PoolItemEnd C₀ b tb (tb + addrOf workerIdDtpoffLabel) off cd S (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none) x Rp)
         ⟨b.m0, Host.addrOf b.k⟩ :=
   ⟨fun _ h1 h2 ↦ poolParts_of_library hl B h1 h2, (prove_published_first hl hm hp hcd L hg E hlk B hge h1 h2 h3 hI hP I hv hρ hstart hex Rp hparts).mono fun _ h ↦
     ⟨h, poolItem_from (runCode hl hm hcd) L E B hv hex hparts⟩⟩

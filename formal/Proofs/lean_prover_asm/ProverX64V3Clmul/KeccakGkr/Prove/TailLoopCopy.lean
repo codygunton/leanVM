@@ -74,7 +74,7 @@ theorem loop_copy {rt : Runtime} (he : Entry c) (hmc : MemcpySpec rt c.S) {A : C
     (hww : writesWithin S limRet = true)
     (hok : callOk2 (σstep S) [] resMC A c1990 8 S lim0 climMC [] = true)
     (hcov : (A.dirty ++ lim0 ++ climMC).all (covered (σstep S) (exOf [] resMC) A c1990) = true) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 ↦ ∃ g', (g' 76).toNat = (g 76).toNat + 1 ∧
         At2 k c.m0 2008 (OutT c) NoH c1990 (LoopA c pl) g' st2 (rtRel (RelC c))) st1 := by
   obtain ⟨hdf, h30, h31, hlt, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,

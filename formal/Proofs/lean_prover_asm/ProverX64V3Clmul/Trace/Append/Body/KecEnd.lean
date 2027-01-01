@@ -64,7 +64,7 @@ address in it, `retq` to the entry's return address, RSP 8 above the entry's, th
 theorem append_ret (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (K0 + b779Offset + 13)) (hrsp : reg st.data .rsp = C.F) (hdf : st.data.df = false)
     (hsv : PSaved C.F m st.data.dmem) (hmap : Mapped st.data.dmem (C.F - 8#64) 232) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       (∀ r, calleeSaved r = true → st'.data.regs.get64 r = m.regs.get64 r) ∧ st'.data.df = false ∧
       st'.data.dmem = st.data.dmem) st := by
   have hF : FrameFit S C.F := h.frameFit
@@ -141,7 +141,7 @@ theorem kec_end (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hf
     (hfr : ∀ o, fr o → o + 8 ≤ 168) (hfr' : ∀ o ∈ [8, 16, 56, 64, 80, 104, 112], fr o)
     (hwf : 2 ≤ C.T → PoolWayFreeNew rt C m σ2 lF st.data.dmem) (hpc : st.pc = Kraken.label! ".LRowSetAppend_634")
     (hrsp : reg st.data .rsp = C.F) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σF, AppendRetOff rt S C m σF lF st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ σF, AppendRetOff rt S C m σF lF st') st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have w := fun o ho ↦ hfr' o ho
@@ -203,7 +203,7 @@ theorem kec_finish {Stp : MachineState → Prop} [AllocEnds Stp] {KT : Nat} (hd 
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (hcode : Placed code K0)
     (hpT : Placed ProverX64V3Clmul.Execute.TraceRowsClosure02.code KT) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame)
     {st : MachineState} {σF : RtState} (hs : NextAt .jump .kec (K0 + b651Offset) rt S C m σF l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRetOff rt S C m σ' l' st')
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRetOff rt S C m σ' l' st')
       st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit

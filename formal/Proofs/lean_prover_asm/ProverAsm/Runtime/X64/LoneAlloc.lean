@@ -60,7 +60,7 @@ theorem ClaimRunAlloc.lone [Host] {rt : Runtime} {S : Nat} {tbs : Nat → BitVec
     (hpre : ClaimPre S job cell (fun _ ↦ True) (fun _ ↦ False) (fun _ _ ↦ True) ⟨0, job.tasks, 0⟩ e) {T : Nat} (h0 : 0 < T)
     (ht : TlsScratch σ T tbs off lines e.dmem)
     (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (tbs w) off) scratchCellBytes q → ¬ W ⟨0, job.tasks, 0⟩ q ∧ ¬ scratchRet e S q) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ LoneEnd (loneDisp rt S tbs off job cell σ lines e stop) T W
+    Eventually (Host.step) (fun st ↦ stop st ∨ LoneEnd (loneDisp rt S tbs off job cell σ lines e stop) T W
       (fun c bs M ↦ bs = [] ∧ ∀ q, W c q → M.get? q = (eff c e.dmem).get? q) ⟨0, job.tasks, 0⟩ e st) ⟨e, job.entry⟩ :=
   LocalJob.lone (c := ⟨0, job.tasks, 0⟩) (m0 := e)
     (ClaimRunAlloc.localJob (D := loneDisp rt S tbs off job cell σ lines e stop) (U := True) h.entryOk hB hrun hc hap

@@ -106,8 +106,8 @@ theorem EvS.page2 [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F 
     {R : MachineState → Prop}
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F cCl2 l m g' st' →
       CellAt st'.data.dmem (g' 46) (m.cells a) → CellAt st'.data.dmem (g' 47) (m.cells b) →
-      Match ((evPg 3220 .r8).envAt F.c.k g st.data) wPg3220.S0 st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Match ((evPg 3220 .r8).envAt F.c.k g st.data) wPg3220.S0 st'.data → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hrs : (evPg 3220 .r8).rs = Serial.baseRs ++ outR :: [(46, 8)] := rfl
   obtain ⟨-, pa, hpa, -⟩ := (h.cell hL hrs evT_memW).2.2.2.2 b hb
   obtain ⟨ad, hpl, hap⟩ := h.places hL hrs evT_memW
@@ -221,9 +221,9 @@ theorem heldL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
     (hg : PgAt a g) (hdx : reg st.data .rdx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 a))
     (h8 : reg st.data .r8 = g 65) (hk : EvLk m a b st.data) (hcur : EvCur F l.length st.data) {R : MachineState → Prop}
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l m g' st' → EvCur F l.length st'.data →
-      Eventually (step1 Host.exe) R st')
-    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st')
+    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨rcx, rdx, -, -, r12, r13, r14, hmem, hwr⟩ := wPg3209_f0
   obtain ⟨kax, ksi, k8⟩ := wPg3209_k
   refine h.page hp hL ha hg hdx wPg3209 hwr hmem rcx rdx rfl wPg3209_0_3211.1 wPg3209_0_3211.2

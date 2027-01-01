@@ -49,8 +49,8 @@ theorem head_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hbl : ∀ L bl, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BusLayout.entryLabel) (BusLayoutPre L bl) (BusLayoutPost L bl))
     (hmc : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hg : ∀ d, AtChallenges a s0 L m0 d →
-      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b9Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b0Offset)⟩ := by
+      Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b9Offset)⟩) :
+    Eventually (Host.step) (Goal a s0 L m0) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b0Offset)⟩ := by
   have hS := pre_stack h
   have hlo := pre_layOk h
   have hlay := pre_lay h

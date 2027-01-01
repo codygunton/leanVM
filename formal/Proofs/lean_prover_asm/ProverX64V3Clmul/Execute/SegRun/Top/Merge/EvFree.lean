@@ -35,7 +35,7 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Prep (leaf_rsp)
 /-- **A callee that frees the blocks `eb`**, run from the machine `m`: back at the return address, the runtime with
 `eb` given back, memory changed only in it, in the callee's stack and in `eb`. -/
 def FreeRun [Host] (c : Ctx) (σ : RtState) (eb : List Region) (l : Label) (m : MachineData) : Prop :=
-  Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+  Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
     st'.data.df = false ∧ ∃ σ', RtPostFree c.rt (c.S + walkFrame) σ σ' (InRegions eb) m st'.data ∧
       LiveSwap σ σ' eb [] ∧ HoleKept m st'.data) ⟨m, Kraken.Labels.label! l⟩
 
@@ -213,7 +213,7 @@ theorem EvM.freeCall [ObPin] (hL : Layout F.c) (hK : KitImage F.c) {i r : Nat} (
     (kB : ∀ st' : MachineState, EvM F B [] l m mo g st' →
       (∀ q, calleeSaved q = true → reg st'.data q = reg st1.data q) →
       (∀ u < 2448, st'.data.dmem.get? (F.c.R + BitVec.ofNat 64 u) = st1.data.dmem.get? (F.c.R + BitVec.ofNat 64 u)) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st1 := by
   have hrs : (evB i r).rs = Serial.baseRs ++ outR :: [] := rfl
   have hRg := regions_of h.base hrs
   have hA := h.at2

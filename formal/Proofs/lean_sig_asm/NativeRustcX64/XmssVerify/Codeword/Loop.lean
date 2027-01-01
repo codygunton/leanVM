@@ -55,7 +55,7 @@ variable [Host]
 loop's head, or on to `b8` after the last. -/
 theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) {j : Nat}
     (hj : j < 40) (m : MachineData) (hA : AtDigits r j m) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       st.pc = (if j + 1 = 40 then r.pc b8Offset else r.pc b7Offset) ∧
         AtDigits r (j + 1) st.data) ⟨m, r.pc b7Offset⟩ := by
   obtain ⟨hF, ⟨hpk, hsig⟩, hD, h12, h276, hX, hsi, hdx, h15⟩ := hA
@@ -112,7 +112,7 @@ theorem loop_step (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre
 /-- **The loop**: from turn `j` the machine reaches `b8` with the 80 digits at `2736`. -/
 theorem loop_run (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) (hpre : r.Pre) :
     ∀ n j, j + n = 40 → 0 < n → ∀ m, AtDigits r j m →
-      Eventually (step1 Host.exe)
+      Eventually (Host.step)
         (fun st ↦ st.pc = r.pc b8Offset ∧ AtDigits r 40 st.data) ⟨m, r.pc b7Offset⟩ := by
   intro n
   induction n with

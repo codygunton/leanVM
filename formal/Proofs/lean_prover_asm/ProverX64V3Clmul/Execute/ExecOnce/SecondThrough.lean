@@ -55,11 +55,11 @@ theorem second_named [CallShape] {tp : Bool} {Stp Cs : MachineState → Prop} {B
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
     (h' : ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl false m) :
-    Eventually (step1 Host.exe) (fun w ↦ Stp w ∨ (Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ w ∧ w.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf w.data = Host.addrOf (k + 1250) ∧ (TablesBuilt m0.dmem → SecondCallAt (rt.withBudget Sl) S x program σ H m w) ∧
+    Eventually (Host.step) (fun w ↦ Stp w ∨ (Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ w ∧ w.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf w.data = Host.addrOf (k + 1250) ∧ (TablesBuilt m0.dmem → SecondCallAt (rt.withBudget Sl) S x program σ H m w) ∧
       ∃ (K : WalkMem.MemWalkKit) (r : RtState) (bl' : List Region) (t : Option Hints.GPowHdr), K.Held = rowsHeld.Held ∧
         WalkCall K (rt.withBudget Sl) (S + 2448) r (onePlan program) x.prog (firstState x program) [] .never bl' t w ∧
         ∀ e, e.pc = retOf w.data → rspOf e.data = rspOf w.data + 8#64 → WalkMemPost K (rt.withBudget Sl) (S + 2448) r (onePlan program) x.prog (firstState x program) [] .never bl' w.data e.data →
-          Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+          Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
             ExecuteOncePost ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
               program false m st'.data) e)) ⟨m, Kraken.label! executeOnceLabel⟩ := by
   have h := h'.base
@@ -126,11 +126,11 @@ theorem second_through_from [CallShape] {tp : Bool} {Stp Cs : MachineState → P
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
     (h' : ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl false m) :
-    Eventually (step1 Host.exe) (fun w ↦ Stp w ∨ (Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ w ∧ w.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf w.data = Host.addrOf (k + 1250) ∧
+    Eventually (Host.step) (fun w ↦ Stp w ∨ (Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ w ∧ w.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf w.data = Host.addrOf (k + 1250) ∧
       ∃ (K : WalkMem.MemWalkKit) (r : RtState) (bl' : List Region) (t : Option Hints.GPowHdr), K.Held = rowsHeld.Held ∧
         WalkCall K (rt.withBudget Sl) (S + 2448) r (onePlan program) x.prog (firstState x program) [] .never bl' t w ∧
         ∀ e, e.pc = retOf w.data → rspOf e.data = rspOf w.data + 8#64 → WalkMemPost K (rt.withBudget Sl) (S + 2448) r (onePlan program) x.prog (firstState x program) [] .never bl' w.data e.data →
-          Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+          Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
             ExecuteOncePost ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
               program false m st'.data) e)) ⟨m, Kraken.label! executeOnceLabel⟩ :=
   (second_named (tp := tp) (Block := Block) hpl hcode hc2 hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hcs hca hst hset h').mono fun _ hq ↦ hq.imp_right fun ⟨a1, a2, a3, _, h⟩ ↦ ⟨a1, a2, a3, h⟩
@@ -149,11 +149,11 @@ theorem second_through [CallShape] {Stp Cs : MachineState → Prop} {Block : Typ
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
     (h : ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 callRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl false m) :
-    Eventually (step1 Host.exe) (fun w ↦ Stp w ∨ (Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ w ∧ w.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf w.data = Host.addrOf (k + 1250) ∧
+    Eventually (Host.step) (fun w ↦ Stp w ∨ (Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ w ∧ w.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf w.data = Host.addrOf (k + 1250) ∧
       ∃ (K : WalkMem.MemWalkKit) (r : RtState) (bl' : List Region) (t : Option Hints.GPowHdr), K.Held = rowsHeld.Held ∧
         WalkCall K (rt.withBudget Sl) (S + 2448) r (onePlan program) x.prog (firstState x program) [] .never bl' t w ∧
         ∀ e, e.pc = retOf w.data → rspOf e.data = rspOf w.data + 8#64 → WalkMemPost K (rt.withBudget Sl) (S + 2448) r (onePlan program) x.prog (firstState x program) [] .never bl' w.data e.data →
-          Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+          Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
             ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
               program false m st'.data) e)) ⟨m, Kraken.label! executeOnceLabel⟩ :=
   second_through_from (tp := false) hpl hcode hc2 hs loaded hsp hv hser hRC hdk henv h1 h2 h3 hcs hca hst (.of_stops hset) h

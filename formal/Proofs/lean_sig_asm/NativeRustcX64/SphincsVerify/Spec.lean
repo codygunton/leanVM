@@ -85,7 +85,7 @@ flag and the run's precondition, from directive `j` of the function in a state `
 inevitably reaches `Q r`. -/
 def RegionSpec (P : Run → MachineData → Prop) (j : Nat) (Q : Run → MachineState → Prop) : Prop :=
   ∀ r : Run, Placed Sphincs.SphincsVerify.code r.k → Callees → DfKept → r.Pre → ∀ m, P r m →
-    Eventually (step1 Host.exe) (Q r) ⟨m, Host.addrOf (r.k + j)⟩
+    Eventually (Host.step) (Q r) ⟨m, Host.addrOf (r.k + j)⟩
 
 /-- **Region 1, the parse**: from the entry to `b29`. -/
 def ParseSpec : Prop :=
@@ -106,7 +106,7 @@ def ForsSpec : Prop :=
 layers on, given the contracts of `wots_leaf` and `tree_fold`. -/
 def LayersSpec : Prop :=
   ∀ r : Run, Placed Sphincs.SphincsVerify.code r.k → Callees → LayerCallees → DfKept → r.Pre →
-    ∀ m, r.AtLayers m → Eventually (step1 Host.exe) (r.Done (r.resultFrom 0 r.forsPk))
+    ∀ m, r.AtLayers m → Eventually (Host.step) (r.Done (r.resultFrom 0 r.forsPk))
       ⟨m, Host.addrOf (r.k + Sphincs.SphincsVerify.b76Offset)⟩
 
 end

@@ -79,7 +79,7 @@ theorem free_call (hfree : FreeSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
     (hrsp : rspOf st1.data = fr0 m0) (hrdi : reg st1.data .rdi = b.ptr)
     (hun : (recsD.all fun q => untouched Sy 0 q.1 q.2) = true)
     {X : (Nat → BitVec 64) → Prop} (hX : ∀ d2, X (gC σs [] [] (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => ∃ g', AtT k S σ0 m0 B (fun g d => FStage rt σ0 m0 ts g d ∧ X g) g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨⟨hdf, ⟨h22a, h22b⟩, σ, s, hrt, hperm, hnb, ht⟩, ⟨len, hhdr⟩, -, htm⟩ := hD

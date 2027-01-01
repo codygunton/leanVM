@@ -208,7 +208,7 @@ theorem deep_end {Sr : Nat} {xs : List K} {w out f : BitVec 64} {pt pl : BitVec 
       σ0.own (b.1 + BitVec.ofNat 64 i) ∨ Unm m0 (b.1 + BitVec.ofNat 64 i))
     (hne : pl ≠ pt ∧ (out, 8 * (n * ps.length)) ≠ pt ∧ (out, 8 * (n * ps.length)) ≠ pl) (h8 : out.toNat % 8 = 0)
     (hrows : KsAt st.data.dmem out (rowsOut N start n lane ps)) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st'.data) st := by
   have hS : 608 ≤ S := by omega
   have hC := hW.ctx hS

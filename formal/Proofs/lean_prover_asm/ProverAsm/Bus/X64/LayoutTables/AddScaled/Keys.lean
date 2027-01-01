@@ -614,7 +614,7 @@ theorem sk_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     (cv7 : ((sk 544 i).dirty ++ []).all (covered (σsw i) [] (sk 544 i) (sw 544 i)) = true)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sk 544 i) (PSk rt σ0 m0 f g tf tg i) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (ScanNext (k := k) rt S σ0 f g tf tg m0 i (.sk i) g') st := by
+    Eventually (Host.step) (ScanNext (k := k) rt S σ0 f g tf tg m0 i (.sk i) g') st := by
   have hc : Std0 (sk 544 i) = true := rfl
   have hAc : ScanCut (sk 544 i) := ⟨hc, rfl⟩
   obtain ⟨t, h, kk, kb, m, c, T, H, ctx, nd, hs, hsc⟩ := hA.p
@@ -797,7 +797,7 @@ theorem sw_gen (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
     (cv8 : ((sw 544 i).dirty ++ []).all (covered [] [] (sw 544 i) (sk 544 (i + 1))) = true)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (sw 544 i) (PSw rt σ0 m0 f g tf tg i) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (ScanNext (k := k) rt S σ0 f g tf tg m0 i (.sw i) g') st := by
+    Eventually (Host.step) (ScanNext (k := k) rt S σ0 f g tf tg m0 i (.sw i) g') st := by
   have hc : Std0 (sw 544 i) = true := rfl
   have hAc : ScanCut (sw 544 i) := ⟨hc, rfl⟩
   obtain ⟨t, h, kk, kb, m, c, T, H, ctx, nd, hs, hsc, hi, h43, h46, h45, hj, htake⟩ := hA.p

@@ -75,7 +75,7 @@ theorem EvAt.outWord [ObPin] (h : EvAt c i s t yp p n j es' bl own ab σ tb l m 
 theorem events_loop [ObPin] {F : EvFix} (C : EvCallees F.c) (D : EvDrops F.c) (hp : Placed code F.c.k) (hL : Layout F.c)
     (hK : KitImage F.c) (l : List Event) : ∀ {m : Mem GPow} {g : Nat → BitVec 64} {st : MachineState},
     EvS F (evJ 3064) l m g st → EvCur F l.length st.data →
-    Eventually (step1 Host.exe) (EventsEnd F.c F.it F.s F.t F.yp F.p F.n F.j F.es' F.own F.ab) st := by
+    Eventually (Host.step) (EventsEnd F.c F.it F.s F.t F.yp F.p F.n F.j F.es' F.own F.ab) st := by
   induction l with
   | nil =>
     intro m g st h hcur
@@ -99,7 +99,7 @@ theorem events_stage [ObPin] (C : EvCallees c) (D : EvDrops c) (hp : Placed code
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cEvents0 (fun _ _ ↦ True) g st c.rel)
     (hall : ∀ (o : BitVec 64) (N : Nat), WordAt st.data.dmem (c.R + 176#64) 8 o.toNat →
       WordAt st.data.dmem (o + BitVec.ofNat 64 304) 8 N → l.length = N) :
-    Eventually (step1 Host.exe) (EventsEnd c it s t yp p n j es' own ab) st := by
+    Eventually (Host.step) (EventsEnd c it s t yp p n j es' own ab) st := by
   let F : EvFix := ⟨c, it, s, t, yp, p, n, j, es', own, ab⟩
   have h176 := h.outWord hg hA (rest := []) rfl rfl
   refine evStart_step hp hL hK h hg hA h176 (fun N ↦ hall _ N h176)

@@ -119,7 +119,7 @@ theorem AtXLock.way {K0 : Nat} {st : MachineState} (r : AtXLock K0 rt S C m st) 
 `AppendCallPre.pool` with two threads or more), and reaches the lock (`AtXLock`). `POOL`'s setup (`.LBB507_85`) is not reached.
 No contract is called: it takes no premise but the call's. -/
 theorem append_xpool {K0 : Nat} (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {st : MachineState}
-    (hs : AtXPool K0 rt S C m st) : Eventually (step1 Host.exe) (AtXLock K0 rt S C m) st := by
+    (hs : AtXPool K0 rt S C m st) : Eventually (Host.step) (AtXLock K0 rt S C m) st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, hpc, hn, hT, r⟩ := hs
   have hp : Placed xpoolSeg (K0 + b50Offset) := xpoolSeg_placed hcode
   obtain ⟨-, hon⟩ := r.pool h hT

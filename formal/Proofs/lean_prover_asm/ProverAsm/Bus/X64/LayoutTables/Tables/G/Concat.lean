@@ -80,7 +80,7 @@ frame's 56, its blocks the call's new ones. -/
 theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsTo Stp rt Sa) (hSr : concatFormsStack Sa 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gV4 (GFacts rt σ0 m0 14 rV4 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gC1
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gC1
       (GFacts rt σ0 m0 14 rC1 []) g' st') st := by
   have hS : 2064 ≤ S := by unfold concatFormsStack at hSr; omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGV4 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -158,7 +158,7 @@ theorem gV4_step (hp : Placed code k) (hcc : ConcatFormsTo Stp rt Sa) (hSr : con
 /-- **`malloc(24)`**, from `gC1` to `gM37`: the vector's buffer null or a new block. -/
 theorem gC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 gC1 (GFacts rt σ0 m0 14 rC1 []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 gM37 (GMal rt σ0 m0 14 rC1 [] 27 24) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGC1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -176,7 +176,7 @@ theorem gC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The block**, from `gM37` to `gB37`: a null block stops at `handle_alloc_error`; a block is region 10. -/
 theorem gM37_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM37 (GMal rt σ0 m0 14 rC1 [] 27 24) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB37 (GFacts rt σ0 m0 14 rC1 [(g' 27, 24)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM37 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -195,7 +195,7 @@ theorem gM37_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 theorem gB37_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gB37 (GFacts rt σ0 m0 14 rC1 [(g 27, 24)]) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 gM38 (GMal rt σ0 m0 14 rC1 [(g' 27, 24)] 49 544) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB37 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -213,7 +213,7 @@ theorem gB37_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 /-- **The block**, from `gM38` to `gB38`: a null block stops at `handle_alloc_error`; a block is region 11. -/
 theorem gM38_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM38 (GMal rt σ0 m0 14 rC1 [(g 27, 24)] 49 544) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB38
         (GFacts rt σ0 m0 14 rC1 [(g' 27, 24), (g' 49, 544)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM38 ⟨rfl, trivial, trivial⟩
@@ -236,7 +236,7 @@ buffer, the vector's header at the frame's 408, `zeros`' header moved from 824 t
 11, the buffer's base the ghost 27. -/
 theorem gB38_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gB38 (GFacts rt σ0 m0 14 rC1 [(g 27, 24), (g 49, 544)]) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gV5 (GFacts rt σ0 m0 14 rV5 []) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 gV5 (GFacts rt σ0 m0 14 rV5 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB38 ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
   have hA0 : Std0 gB38 = true := by decide
@@ -329,7 +329,7 @@ frame's 24, its blocks the call's new ones. -/
 theorem gV5_step (hp : Placed code k) (hcc : ConcatFormsTo Stp rt Sa) (hSr : concatFormsStack Sa 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gV5 (GFacts rt σ0 m0 14 rV5 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gC2
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gC2
       (GFacts rt σ0 m0 14 rC2 []) g' st') st := by
   have hS : 2064 ≤ S := by unfold concatFormsStack at hSr; omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGV5 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

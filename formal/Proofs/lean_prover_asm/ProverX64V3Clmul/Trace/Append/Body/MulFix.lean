@@ -75,7 +75,7 @@ theorem tab_inline_clear {tb : Tbl} (hkd : tb.kind = .drow) {K : BitVec 64 → P
     (hE : TLoopEndAt tb K rt S C m σT dT m0 σL hv l) {σ : RtState} {hc : VecHdr}
     {cp : Nat → BitVec 64} {dp : BitVec 64} {dJ : DataMem} {md : MachineData} (r : JRaw tb K rt S C m σT dT σ hc cp dp dJ md)
     {st : MachineState} (hs : XDoneL lE (tLayout tb C hv dp cp) C.F md st) :
-    Eventually (step1 Host.exe) (AtJCleared tb K kE rt S C m m0 l) st := by
+    Eventually (Host.step) (AtJCleared tb K kE rt S C m m0 l) st := by
   have hF : FrameFit S C.F := h.frameFit
   obtain ⟨J, offOf, -, hdrNL, c, hpp⟩ := r.jobSt hkd h hE
   have hcon := (tabCtx hkd h J).hc
@@ -142,7 +142,7 @@ theorem tab_inline_end {tb : Tbl} (hkd : tb.kind = .drow) {K : BitVec 64 → Pro
     (hp' : Placed seg' kE') (hlE : seg[0]? = some (.label lE)) (hP : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem}
     {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : TLoopEndAt tb K rt S C m σT dT m0 σL hv l)
     {T : Nat} {st : MachineState} (hs : TabInline lI kR rt S m K (tblCtx C tb σT dT) T st) :
-    Eventually (step1 Host.exe) (AtJCleared tb K kE rt S C m m0 l) st := by
+    Eventually (Host.step) (AtJCleared tb K kE rt S C m m0 l) st := by
   have hF : FrameFit S C.F := hP.frameFit
   have hii : InRange C.it 1 C.it := by
     show (C.it - C.it).toNat < 1
@@ -162,7 +162,7 @@ every task's rows, clears `IN_TASK`, sets the chunks' lengths and the table's le
 theorem MInline.clear (hcode : Placed code K0) (hP : AppendCallPre rt S Sw Sd C m) {σT : RtState} {dT : DataMem}
     {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : MLoopEndAt rt S C m σT dT m0 σL hv l)
     {T : Nat} {st : MachineState} (hs : MInline K0 rt S m (mulKr C m) (mulCtx C σT dT) T st) :
-    Eventually (step1 Host.exe) (AtMCleared K0 rt S C m m0 l) st :=
+    Eventually (Host.step) (AtMCleared K0 rt S C m m0 l) st :=
   tab_inline_end rfl mulIn_walk mulLoopCode mulFixCode rfl mulRelabel_end (mulInSeg_placed hcode) rfl (mulLoopSeg_placed hcode) rfl
     (mulEndSeg_placed hcode) (mul295Seg_placed hcode) rfl hP hE hs
 
@@ -175,7 +175,7 @@ entry's lines); or `POOL`'s test (`MPool`, the pooled path's opening, an end cut
 theorem mul_xdropped_clear {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
     {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtMCleared K0 rt S C m st.data C.lines st' ∨
+    Eventually (Host.step) (fun st' ↦ AtMCleared K0 rt S C m st.data C.lines st' ∨
       (∃ σT d0, MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st') ∨ Stp st') st := by
   refine (append_mulStart_at hcode h hs).bind fun st0 ⟨σL, h0, hown⟩ ↦ ?_
   refine (mul_start_pub (Stp := Stp) hcode hgrow hmal hres h h0 hown hs.inTask).bind fun st1 h1 ↦ ?_

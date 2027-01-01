@@ -200,21 +200,21 @@ theorem to_second_once_back {tp : Bool} {ι : Type} {R : OnceRel Trace Block} (h
       (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) → RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m → HeldIn (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r H → ExecutionArgs m0 m →
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m →
       (∀ u : MachineState, u.pc = retOf m → rspOf u.data = rspOf m + 8#64 → ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl ρ r H m u.data →
-        Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V.topoed C rt S Z x program ρ σ0 H0 m0 st.data) u) →
-      Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
+        Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V.topoed C rt S Z x program ρ σ0 H0 m0 st.data) u) →
+      Eventually (Host.step) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (step1 Host.exe) (fun c ↦ ∃ w, AtWith kp m0 w ∧ AtFirstOnce kw w.data c ∧
+    Eventually (Host.step) (fun c ↦ ∃ w, AtWith kp m0 w ∧ AtFirstOnce kw w.data c ∧
       ExecuteOncePre (V.topoIf tp) (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR rt So σ0 H0 x program bl true c.data ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 → ∀ σ1 H1, OnceLeft (V.topoIf tp) R XR rt So σ0 H0 program true c.data r.data σ1 H1 →
-        Eventually (step1 Host.exe) (fun c2 ↦ (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ (∃ i ebl kbl, CpuProve.AtReturn kp S m0
+        Eventually (Host.step) (fun c2 ↦ (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ (∃ i ebl kbl, CpuProve.AtReturn kp S m0
           (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl c2 ∧
-          (XR' i).execAt c2.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) c2)) ∨
+          (XR' i).execAt c2.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (Stp' i ebl kbl) c2)) ∨
           fieldOf r.data.dmem (reg c.data .rdi) 0 = 2 ^ 64 - 1 ∧ c2.pc = Kraken.label! executeOnceLabel ∧
             ExecuteOncePre (V.topoIf tp) (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR rt So σ1 H1 x program bl false c2.data ∧
             ∀ r2 : MachineState, r2.pc = retOf c2.data → rspOf r2.data = rspOf c2.data + 8#64 → ExecuteOncePost (V.topoIf tp) R XR rt So σ1 H1 program false c2.data r2.data →
-              Eventually (step1 Host.exe) (fun st ↦ ∃ i ebl kbl, CpuProve.AtReturn kp S m0
+              Eventually (Host.step) (fun st ↦ ∃ i ebl kbl, CpuProve.AtReturn kp S m0
           (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
-          (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) st) r2) r)
+          (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (Stp' i ebl kbl) st) r2) r)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   obtain rfl : (reg m0 .r9).toNat = ρ := hpre.2.2.2.2.2.2.2.2.2.1
   obtain ⟨hg, hobj', hpre'⟩ := seg_pre hpre hsh hin hu hl hZ hO
@@ -231,7 +231,7 @@ theorem to_second_once_back {tp : Bool} {ι : Type} {R : OnceRel Trace Block} (h
   obtain rfl : pc = Host.addrOf kw := hw.pc.trans (hpw.label (j := 0) rfl)
   have fin : ∀ st, ExecuteWith.Done (V.topoIf tp) C XR rt Sc σ0 H0 x program w st → (fun st ↦ ∃ i ebl kbl, CpuProve.AtReturn kp S m0
           (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
-          (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) st) st := by
+          (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (Stp' i ebl kbl) st) st := by
     rintro st ⟨d1, d2, d3⟩
     obtain ⟨i, ebl, kbl, e1, e2, e3⟩ := hw.rest_back (Ex := fun bl m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) hp hρ hpre' hC hX hLn (rt' := segRt (sharedRt rt V.topoed.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0)
       (fun hI ⟨_, _, _, _, hE⟩ ↦ inv_topoed hI hE.topo) hmc hS d1 d2 (hback st hC d3.base)
@@ -240,7 +240,7 @@ theorem to_second_once_back {tp : Bool} {ι : Type} {R : OnceRel Trace Block} (h
     subst hq
     obtain ⟨r, H, hr1, hr2, hr3, hr4, hr5, hr6, hr7⟩ := execution_unseg_back hu hg hm hk
     have after : ∀ u : MachineState, u.pc = retOf m → rspOf u.data = rspOf m + 8#64 → ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl (reg m0 .r9).toNat r H m u.data →
-        Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V.topoed C rt S Z x program (reg m0 .r9).toNat σ0 H0 m0 st.data) u := by
+        Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V.topoed C rt S Z x program (reg m0 .r9).toNat σ0 H0 m0 st.data) u := by
       refine fun u u1 u2 u3 ↦ (hafter u u1 u2 (hr7 C _ u3)).mono fun f ⟨a, b, s1, hr, d1, d2, bl', d3, d4⟩ ↦ ?_
       obtain ⟨r1, rfl, hr, hs⟩ := rtPostW_unseg_at hv hu hZ hr
       have d4 := owned_unseg hu d4 hs
@@ -295,20 +295,20 @@ theorem to_second_once {ι : Type} {R : OnceRel Trace Block} (hp : Placed Prover
       SharedAt V.topoed Sc r H [(reg m .rdi, 296), (reg m .rsi, 216), (reg m .rdx, 296), (reg m .rcx, 24), (reg m .r8, 48)] m →
       (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) → RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m → HeldIn (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r H → ExecutionArgs m0 m →
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m →
-      Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
+      Eventually (Host.step) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (step1 Host.exe) (fun c ↦ ∃ w, AtWith kp m0 w ∧ AtFirstOnce kw w.data c ∧
+    Eventually (Host.step) (fun c ↦ ∃ w, AtWith kp m0 w ∧ AtFirstOnce kw w.data c ∧
       ExecuteOncePre V (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR rt So σ0 H0 x program bl true c.data ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 → ∀ σ1 H1, OnceLeft V R XR rt So σ0 H0 program true c.data r.data σ1 H1 →
-        Eventually (step1 Host.exe) (fun c2 ↦ (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ (∃ i ebl kbl, CpuProve.AtReturn kp S m0
+        Eventually (Host.step) (fun c2 ↦ (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ (∃ i ebl kbl, CpuProve.AtReturn kp S m0
           (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl c2 ∧
-          (XR' i).execAt c2.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) c2)) ∨
+          (XR' i).execAt c2.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (Stp' i ebl kbl) c2)) ∨
           fieldOf r.data.dmem (reg c.data .rdi) 0 = 2 ^ 64 - 1 ∧ c2.pc = Kraken.label! executeOnceLabel ∧
             ExecuteOncePre V (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR rt So σ1 H1 x program bl false c2.data ∧
             ∀ r2 : MachineState, r2.pc = retOf c2.data → rspOf r2.data = rspOf c2.data + 8#64 → ExecuteOncePost V R XR rt So σ1 H1 program false c2.data r2.data →
-              Eventually (step1 Host.exe) (fun st ↦ ∃ i ebl kbl, CpuProve.AtReturn kp S m0
+              Eventually (Host.step) (fun st ↦ ∃ i ebl kbl, CpuProve.AtReturn kp S m0
           (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn V XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
-          (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) st) r2) r)
+          (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (Stp' i ebl kbl) st) r2) r)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
   to_second_once_back (tp := false) hp hpw hρ hpre hsh nofun hin hu hl hZ hO hC hrun hX hLn (fun i r H ebl kbl m h1 h2 h3 h4 h5 h6 h7 _ ↦ hpe i r H ebl kbl m h1 h2 h3 h4 h5 h6 h7) hmc hSo hS
 
@@ -326,18 +326,18 @@ theorem publish_through_second [CallShape] {N : Execution (EntryTypes RunTrace B
     (hpw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code k') (h : PublishStart rt tb off S x program bl ρ σ0 H0 m0)
     (hsh : SharedCall callRepr tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 S σ0 program bl m0) (hb : TablesBuilt m0.dmem)
     (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (step1 Host.exe) (fun c ↦ ∃ w, AtWith k m0 w ∧ AtFirstOnce k' w.data c ∧
+    Eventually (Host.step) (fun c ↦ ∃ w, AtWith k m0 w ∧ AtFirstOnce k' w.data c ∧
       ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (callRepr.only (· = program)) rt So σ0 H0 x program bl true c.data ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 →
         ∀ σ1 H1, OnceLeft (publishVocab tb off σ0 m0 m0.dmem) (oneRun e ks) (pagedReprOf Block N) rt So σ0 H0 program true c.data r.data σ1 H1 →
-        Eventually (step1 Host.exe) (fun c2 ↦
+        Eventually (Host.step) (fun c2 ↦
           (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), N e P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
             AtExecutionWith (OwnBlocks σ0 H0) C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ c2 ∧ TablesBuilt c2.data.dmem)) ∨
           fieldOf r.data.dmem (reg c.data .rdi) 0 = 2 ^ 64 - 1 ∧ c2.pc = Kraken.label! executeOnceLabel ∧
             ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (callRepr.only (· = program)) rt So σ1 H1 x program bl false c2.data ∧
             ∀ r2 : MachineState, r2.pc = retOf c2.data → rspOf r2.data = rspOf c2.data + 8#64 →
               ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun e ks) (pagedReprOf Block N) rt So σ1 H1 program false c2.data r2.data →
-              Eventually (step1 Host.exe) (fun st ↦ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), N e P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
+              Eventually (Host.step) (fun st ↦ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), N e P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
             AtExecutionWith (OwnBlocks σ0 H0) C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem)) r2) r)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   obtain ⟨C0, hC0, hrun⟩ := callees_one e ks
@@ -352,10 +352,10 @@ theorem publish_through_second [CallShape] {N : Execution (EntryTypes RunTrace B
     exact ⟨g1, wbl, g2, g3⟩
   have fin : ∀ {st : MachineState}, (∃ P ebl kbl, CpuProve.AtReturn k S m0
       (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn (publishVocab tb off σ0 m0 m0.dmem) (pagedReprOf Block N) rt Sc (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
-      (pageReprOf Block N P).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (fun st ↦ (∀ b ∈ bl, b ∉ ebl ++ kbl) →
+      (pageReprOf Block N P).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (fun st ↦ (∀ b ∈ bl, b ∉ ebl ++ kbl) →
         ∃ C : Callees (EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
           AtExecutionWith (OwnBlocks σ0 H0) C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem) st) →
-      Eventually (step1 Host.exe) (fun st ↦ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), N e P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
+      Eventually (Host.step) (fun st ↦ (∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), N e P ∧ (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) ∧
             AtExecutionWith (OwnBlocks σ0 H0) C (runRepr Block) rt tb (tb + addrOf workerIdDtpoffLabel) off σs ms H0 σ0 m0 S Sc x program bl ρ st ∧ TablesBuilt st.data.dmem)) st := fun ⟨P, ebl, kbl, g1, g2, g3⟩ ↦ by
     obtain ⟨-, hP, hnew⟩ := h.published_of (N := N) hS g1 g2
     exact g3.mono fun _ hx ↦ let ⟨C, hx⟩ := hx hnew; ⟨C, P, hP, hx⟩

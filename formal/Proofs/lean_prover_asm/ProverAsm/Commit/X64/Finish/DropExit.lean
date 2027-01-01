@@ -101,7 +101,7 @@ theorem dtail_done (hpre : DropPre rt S σ0 up ups cnt fp n m0) {Sr : Nat} (hfre
       scratch m0 S a ∨ OutF σ0 S 48 m0 (Xd ups cnt fp n) a ∨ Unm m0 a))
     (hrt : RtIn rt σ0 m0 (Xd ups cnt fp n) σ st.data) (hl : LiveIn σ0 σ (freedL ups cnt fp n ups.length))
     (hrdi : reg st.data .rdi = up) (hlen : 0 < ups.length) :
-    Eventually (step1 Host.exe) (DDone rt S σ0 up ups cnt fp n m0) st := by
+    Eventually (Host.step) (DDone rt S σ0 up ups cnt fp n m0) st := by
   have hrt0 := dpre_rt hpre
   obtain ⟨hS0, hS1⟩ := stack_facts hrt0
   have hX := fun a h => xd_off (a := a) hpre h

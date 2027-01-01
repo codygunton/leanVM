@@ -56,7 +56,7 @@ theorem vec_run {k : Nat} (hp : Placed code k) {s : MachineData} {env : Env} {S 
       some [.lit 0x0f0f0f0f0f0f0f0f, .lit 0x0f0f0f0f0f0f0f0f, .lit 0x0f0f0f0f0f0f0f0f, .lit 0x0f0f0f0f0f0f0f0f])
     {x : BitVec 256} (h0 : s.zmms.get (w := .W256) (.ymm .mm0) = x)
     (h1 : s.zmms.get (w := .W256) (.ymm .mm1) = nibT) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ z : RegZmms, st = ⟨{ s with zmms := z }, Host.addrOf (k + 48)⟩ ∧
+    Eventually (Host.step) (fun st ↦ ∃ z : RegZmms, st = ⟨{ s with zmms := z }, Host.addrOf (k + 48)⟩ ∧
       z.get (w := .W256) (.ymm .mm0) = lzLo x ∧ z.get (w := .W256) (.ymm .mm1) = lzHi x) ⟨s, Host.addrOf (k + 26)⟩ := by
   obtain ⟨z0, hz⟩ : ∃ z, s.zmms = z := ⟨_, rfl⟩
   rw [hz] at h0 h1

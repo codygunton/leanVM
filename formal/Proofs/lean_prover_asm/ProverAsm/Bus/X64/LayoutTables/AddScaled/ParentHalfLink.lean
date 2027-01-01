@@ -338,7 +338,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem ui4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) ui4
       (PSp rt S σ0 m0 f g tf tg false (CHalf m0 S true true true true true EU4)) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uk0
         (PSp rt S σ0 m0 f g tf tg true (CHLink (g'' 150).toNat EQd)) g'' st' (rtRel σ0.own) ∧ μ .uk0 g'' < μ
             (.ui 4) g') ∨

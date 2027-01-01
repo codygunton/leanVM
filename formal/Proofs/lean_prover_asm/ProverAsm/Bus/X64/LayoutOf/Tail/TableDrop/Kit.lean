@@ -160,7 +160,7 @@ theorem AtO.tailFree (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.out "free")) (hfree : FreeSpec z.rt Sr)
     (hck : tailCk z.F nb wr A Sy lim = true) (hSr : Sr ≤ z.S) {b : Blk} {rest : List Blk}
     (hbl : (bl g).Perm (b :: rest)) (hrdi : reg st1.data .rdi = b.1) :
-    Eventually (step1 Host.exe) (fun st2 ↦ st2.pc = retOf z.m0 ∧ rspOf st2.data = rspOf z.m0 + 8#64 ∧ ∃ σ2,
+    Eventually (Host.step) (fun st2 ↦ st2.pc = retOf z.m0 ∧ rspOf st2.data = rspOf z.m0 + 8#64 ∧ ∃ σ2,
       Eff z.rt z.S z.σ0 σ2 (InRegions z.wl) z.gv rest z.m0 st2.data) st1 := by
   simp only [tailCk, Bool.and_eq_true, decide_eq_true_eq] at hck
   obtain ⟨⟨⟨⟨⟨⟨hsp, hcs⟩, hw⟩, hr⟩, hl⟩, hnb⟩, hwd⟩ := hck

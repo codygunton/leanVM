@@ -117,7 +117,7 @@ theorem block_spec (hp : Placed code k)
     (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hmemset : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
     {m0 : MachineData} (hpre : HashPre m0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => st.pc = Host.addrOf (k + b2Offset) ∧ ∃ m1, Pro m0 m1 ∧ Fr m0 m1 st.data ∧
         Stage m0 st.data false)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
@@ -338,7 +338,7 @@ theorem final_spec (hp : Placed code k)
     (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m1 m : MachineData} (hpre : HashPre m0) (hpro : Pro m0 m1) (hfr : Fr m0 m1 m)
     (hst : Stage m0 m false) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => st.pc = Host.addrOf (k + b3Offset) ∧ Fr m0 m1 st.data ∧
         stateIn m0 st.data = keccakF (xorBlock (List.replicate 200 0) (finalBlock (input m0))))
       ⟨m, Host.addrOf (k + b2Offset)⟩ := by

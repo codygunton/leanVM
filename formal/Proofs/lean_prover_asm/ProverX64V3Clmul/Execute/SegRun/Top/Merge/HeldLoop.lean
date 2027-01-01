@@ -93,7 +93,7 @@ variable {x : HX} {k : Nat} {g : Nat → BitVec 64} {st : MachineState} {R : Mac
 /-- **The comparison**: the next cell (`kL`) or the scan's end at a difference (`kE`). -/
 theorem cmp_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (hA : x.At cCmpCells (x.CmpQ k) g st) (kE : x.Co cEndScan x.EndQ R)
-    (kL : x.Co cHeldLoop (fun g _ ↦ x.Lp (k + 1) g) R) : Eventually (step1 Host.exe) R st := by
+    (kL : x.Co cHeldLoop (fun g _ ↦ x.Lp (k + 1) g) R) : Eventually (Host.step) R st := by
   obtain ⟨-, -, -, -, -, -, -, -, hI, h1, h2⟩ := id hA.2.p
   have hfin := HE.fin_lt
   have hk1 : k + 1 < 2 ^ 32 := Nat.lt_of_le_of_lt hI.2 hfin
@@ -101,7 +101,7 @@ theorem cmp_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
       Match (cCmpCells.envAt x.c.k g st.data) S st'.data → S.mem = [] →
       st'.pc = Host.addrOf (x.c.k + cEndScan.i) →
       edgeOk2 [] cCmpCells cEndScan 14 S Serial.writable = true → x.ov k ≠ x.ar k →
-      Eventually (step1 Host.exe) R st' := fun {S st'} hm hmem hpc hok hne ↦ by
+      Eventually (Host.step) R st' := fun {S st'} hm hmem hpc hok hne ↦ by
     have hhi : k < x.hi := by
       have h3 := hI.2
       have h4 := hI.1.2.2.1
@@ -167,7 +167,7 @@ theorem loop_step [ObPin] (hp : Placed code x.c.k) (hL : Layout x.c) (HE : x.E)
     (kO : ∀ n, x.Co cOvProbe0
       (x.Ov0Q k (x.OT.mask + 1) n (foldHash k &&& x.OT.mask) 0) R)
     (kA : ∀ n, x.Co cArgProbe0 (x.Ar0Q k (x.T.mask + 1) n (foldHash k &&& x.T.mask) 0) R)
-    (kC : x.Co cCmpCells (x.CmpQ k) R) : Eventually (step1 Host.exe) R st := by
+    (kC : x.Co cCmpCells (x.CmpQ k) R) : Eventually (Host.step) R st := by
   obtain ⟨-, hd, e45, -, -, -, -, -, hI⟩ := id hA.2.p
   have hfin := HE.fin_lt
   have hk32 : k < 2 ^ 32 := Nat.lt_of_le_of_lt hI.2.2.2.1 hfin
@@ -299,8 +299,8 @@ theorem held_scan [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
       (MapP c s t yp p n j es' bl own tb lines) g st c.rel) {R : MachineState → Prop}
     (kE : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cEndScan (EndP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        g' st' c.rel → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨oc, OT, T, G, HE, e68, e69, hoc, hom⟩ := MapP.env hL hA.p hne it
   let x : HX := ⟨c, s, t, yp, p, n, j, es', bl, own, tb, lines, it, st.data.dmem, g 45, oc, OT, g
       67,

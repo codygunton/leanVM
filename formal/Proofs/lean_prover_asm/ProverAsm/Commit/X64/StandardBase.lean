@@ -340,8 +340,8 @@ theorem exec_at_ro [Host] {env : Env} {ds : List Directive} {k : Nat} {S S' : SS
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf k) (hm : Match env S st.data)
     (cont : ∀ st', Match env S' st'.data → PcOk env x (Host.addrOf (k + ds.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨m, pc⟩ := st
   cases hpc
   exact exec_then_ro hk hx hwf hret hm cont

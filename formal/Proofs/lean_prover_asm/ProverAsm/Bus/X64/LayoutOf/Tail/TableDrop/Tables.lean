@@ -210,7 +210,7 @@ theorem tab_step (hp : Placed code k) (hpf : Placed ProverX64V3Clmul.Verifier.La
     (hH : TabHd z.m0.dmem (off a (104 * t)) r v) (hok : TabOk r v)
     (hne : ∀ x ∈ r.flushes.push ++ r.flushes.pull, x.length ≠ 0) (lT : Loc rest [] T)
     (hA : AtO z k 3 [] (hd t) (fun _ ↦ v.blocks ++ rest) (fun _ d ↦ True ∧ (TabBd r v d ∧ T d)) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k 3 [] (hd (t + 1)) (fun _ ↦ rest) (fun _ d ↦ True ∧ T d) g'
+    Eventually (Host.step) (fun st2 ↦ (∃ g', AtO z k 3 [] (hd (t + 1)) (fun _ ↦ rest) (fun _ d ↦ True ∧ T d) g'
       st2) ∨ Stp st2) st := by
   obtain ⟨rt, S, F, σ0, m0, wl, gv, r0⟩ := z
   obtain rfl : F = 96 := hF
@@ -252,7 +252,7 @@ theorem tab_step (hp : Placed code k) (hpf : Placed ProverX64V3Clmul.Verifier.La
   -- the call of the drop of the `Flushes`
   have fin : ∀ {g st}, AtO z k 3 [] (c15 t) (fun _ ↦ (v.b1 ++ v.b2) ++ rest)
       (fun g d ↦ Wd v r.columns.length g ∧ (RowBd r v d ∧ T d)) g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k 3 [] (hd (t + 1)) (fun _ ↦ rest) (fun _ d ↦ True ∧ T d) g'
+      Eventually (Host.step) (fun st2 ↦ (∃ g', AtO z k 3 [] (hd (t + 1)) (fun _ ↦ rest) (fun _ d ↦ True ∧ T d) g'
         st2) ∨ Stp st2) st := fun {g st} hB ↦ by
     have ck := ckF t ht
     unfold callFl at ck
@@ -295,7 +295,7 @@ theorem tab_step (hp : Placed code k) (hpf : Placed ProverX64V3Clmul.Verifier.La
   -- the buffers of the names and of the padding
   have bufs : ∀ {g st}, AtO z k 3 [] (c48 t) (fun _ ↦ bufB v.pn 24 v.cn ++ (bufB v.pp 24 v.cp ++ ((v.b1 ++ v.b2) ++
       rest))) (fun g d ↦ Wd v r.columns.length g ∧ (RowBd r v d ∧ T d)) g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k 3 [] (hd (t + 1)) (fun _ ↦ rest) (fun _ d ↦ True ∧ T d) g'
+      Eventually (Host.step) (fun st2 ↦ (∃ g', AtO z k 3 [] (hd (t + 1)) (fun _ ↦ rest) (fun _ d ↦ True ∧ T d) g'
         st2) ∨ Stp st2) st := fun {g st} hB ↦ by
     have hg := (AtO.fact hB).1
     refine Eventually.bind (opt_free hp hz hfree hSr1 (ckN t ht) hB (fun _ ↦ rfl) (fun _ ↦ rfl) hg.1 hg.2.1 l1)
@@ -355,7 +355,7 @@ theorem tabs_loop (hp : Placed code k) (hpf : Placed ProverX64V3Clmul.Verifier.L
       (∀ i (h : i < L.length), TabHd z.m0.dmem (off a (104 * (t + i))) L[i].1 L[i].2) → (∀ x ∈ L, TabOk x.1 x.2) →
       (∀ x ∈ L, x.1 ∈ tablesRs) →
       AtO z k 3 [] (hd t) (fun _ ↦ L.flatMap (·.2.blocks)) (fun _ d ↦ True ∧ Bds L d) g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ Fin z st2 ∨ Stp st2) st := by
+      Eventually (Host.step) (fun st2 ↦ Fin z st2 ∨ Stp st2) st := by
   obtain ⟨rt, S, F, σ0, m0, wl, gv, r0⟩ := z
   obtain rfl : F = 96 := hF
   induction L with

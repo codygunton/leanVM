@@ -218,7 +218,7 @@ theorem g_limbL (hp : Placed code k) (hlimb : KeccakLimbTo Stp rt Sr) (hSr : kec
     (hQ : ∀ d2, Q g → Q (gC [] [] [(0, o + 8, jh)] ((cutB iA regsA wA [] retA).envAt k g st.data) d2))
     (hle : ∀ n ∈ e, keccakInRs + n < 2 ^ 64 := by decide +kernel)
     (hle' : ∀ n ∈ e', keccakInRs + n < 2 ^ 64 := by decide +kernel) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 (fs ++ [(o, keccakLimbRs cell 79 81 15 e e' high)]) []
         (fun g => Q g ∧ (g jh).toNat ≤ 1) 12) g' st') st := by
   have hS : 2064 ≤ S := by unfold keccakLimbStack layoutLimbStack at hSr; omega

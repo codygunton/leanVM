@@ -46,13 +46,13 @@ def Joined [Host] (c : Ctx) (s : WalkState GPow) (st : MachineState) : Prop :=
 /-- **The workers' part of each dispatch**, up to the stops `Stop`, for the calls of `G`: from the dispatch (1873) to the workers' join (2131), for the call that
 runs then. -/
 def Joins [Host] (G : Ctx → Prop) (I : WalkState GPow → Prop) (Stop : MachineState → Prop) : Prop :=
-  ∀ {c s st}, G c → I s → Face1873 c s st → Eventually (step1 Host.exe) (fun st' ↦ Stop st' ∨ ∃ c', G c' ∧ Joined c' s st') st
+  ∀ {c s st}, G c → I s → Face1873 c s st → Eventually (Host.step) (fun st' ↦ Stop st' ∨ ∃ c', G c' ∧ Joined c' s st') st
 
 /-- **The stops of the call `c` outside its dispatches are in `Stop`**: those of the serial part of a pass, and those from the workers' join (2131) on, of the merge and of `finish`. -/
 structure RunStops [Host] (Stop : MachineState → Prop) (c : Ctx) : Prop where
   serial : ∀ {s : WalkState GPow} {st : MachineState}, Cont c s → PassStop c s st → Stop st
   next : ∀ {s : WalkState GPow} {st : MachineState}, LoopBy s → Joined c s st →
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ t yp p n, Dispatched c s t yp p n st') ∨ (AtRet c st' ∧ LastPass c s) ∨ Stop st') st
+    Eventually (Host.step) (fun st' ↦ (∃ t yp p n, Dispatched c s t yp p n st') ∨ (AtRet c st' ∧ LastPass c s) ∨ Stop st') st
 
 end
 
@@ -90,7 +90,7 @@ theorem turns_of_joins (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (J : Jo
 theorem segRun_joins_at {S0 : Nat} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (J : Joins G I Stop) (hI : ∀ s, I s → LoopBy s ∧ ShortBy s)
     (hkeep : ∀ {c}, G c → PassKeeps c I) (hR : ∀ {c}, G c → RunStops Stop c)
     (hcG : G c) (hpre : StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
+    Eventually (Host.step) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   segRun_all (fun h ↦ (hG h).join) (turns_of_joins_at hG J hI hR) hkeep hcG hpre (fun h ↦ (hG h).merge.memcpy) (fun h ↦ (hG h).drop) hc hS
     (hG hcG).finish.tls.symm hpool h0
 
@@ -98,7 +98,7 @@ theorem segRun_joins_at {S0 : Nat} (hG : ∀ {c}, G c → CallLib c tls cell off
 theorem segRun_joins {S0 : Nat} (hG : ∀ {c}, G c → CallLib c tls cell off Sd) (J : Joins G I Stop) (hI : ∀ s, I s → LoopBy s ∧ ShortBy s)
     (hkeep : ∀ {c}, G c → PassKeeps c I) (hst : ∀ st, AtAllocFailure st → Stop st)
     (hcG : G c) (hpre : StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
+    Eventually (Host.step) (fun st' ↦ (∃ c', G c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   segRun_joins_at hG J hI hkeep (fun h ↦ .wide (hG h) hst) hcG hpre hc hS hpool h0
 
 end

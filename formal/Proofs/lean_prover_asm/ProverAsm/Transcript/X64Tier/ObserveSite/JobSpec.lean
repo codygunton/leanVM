@@ -141,7 +141,7 @@ theorem value_walk (h1 : JobPre rt S σ sponge proof openings h x ps m) {env : E
 /-- **`observe` at its call.** -/
 theorem observe_step (hp : Placed code k) (hO : ObserveSpec) (hSo : observeStack + 16 ≤ S)
     (h1 : JobPre rt S σ sponge proof openings h x ps m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 5277) ∧ Mid S sponge x ps m st.data)
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 5277) ∧ Mid S sponge x ps m st.data)
       ⟨m, Host.addrOf (k + 5274)⟩ := by
   have hOS : observeStack = 344 := rfl
   obtain ⟨n1, n2, n3⟩ := h1.nums
@@ -190,7 +190,7 @@ theorem observe_step (hp : Placed code k) (hO : ObserveSpec) (hSo : observeStack
 theorem send_step (hp : Placed code k) (hSe : SendSpec rt (S - 8)) (hS : 16 ≤ S)
     (h1 : JobPre rt S σ sponge proof openings h x ps m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 5277)) (hd : Mid S sponge x ps m st.data) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 5284) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 5284) ∧
       (∃ σ' pv, SitePost jobSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∧
       BytesAt st.data.dmem (frameAt m 1248) x.toBytes) ∨ AtStop st) st := by
   obtain ⟨n1, n2, n3⟩ := h1.nums
@@ -247,7 +247,7 @@ theorem send_step (hp : Placed code k) (hSe : SendSpec rt (S - 8)) (hS : 16 ≤ 
 the allocator, given `observe`'s and `send`'s contracts. -/
 theorem site_spec (hp : Placed code k) (hO : ObserveSpec) (hSe : SendSpec rt (S - 8)) (hSo : observeStack + 16 ≤ S)
     (h1 : JobPre rt S σ sponge proof openings h x ps m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 5284) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 5284) ∧
       (∃ σ' pv, SitePost jobSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∧
       BytesAt st.data.dmem (frameAt m 1248) x.toBytes) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 5274)⟩ :=
@@ -262,7 +262,7 @@ theorem site_spec_placed (hp : Placed code k) {ko kd ks kr kf Sr : Nat}
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
     (hre : ReallocSpec rt Sr) (hSo : observeStack + 16 ≤ S) (hSr : Sr + 136 ≤ S)
     (h1 : JobPre rt S σ sponge proof openings h x ps m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 5284) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 5284) ∧
       (∃ σ' pv, SitePost jobSite rt S σ sponge proof openings h x ps m st.data σ' pv) ∧
       BytesAt st.data.dmem (frameAt m 1248) x.toBytes) ∨ AtStop st)
       ⟨m, Host.addrOf (k + 5274)⟩ :=

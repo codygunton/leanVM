@@ -73,11 +73,11 @@ theorem scan_b7 (T : Tail hF rt S σ (cb m0 a) m0 mp d st) (I : Scan m0 a t g B 
     {R : MachineState → Prop}
     (hit : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp d st' → Scan m0 a t g B st' →
       LW m0 st'.data.dmem 40 n → B ≠ 0 → st'.pc = Host.addrOf (k + b10Offset) →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (miss : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp d st' → Scan m0 a t g B st' →
       LW m0 st'.data.dmem 40 n → B = 0 → st'.pc = Host.addrOf (k + b8Offset) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hwf := wf0 (ret := 0) (C.frmOk T)
   refine C.run T b7_in_code (List.cons_ne_nil _ _) (q7_exit ▸ q7.run) (fun _ h ↦ by cases h) hwf
     (m_n T.rsp 0) (by rw [q7_mem]; decide) ⟨q7_regs _ (by simp), rfl⟩ hpc fun st' B' hm' hfw hpc' ↦ ?_
@@ -136,8 +136,8 @@ theorem Cx.grp_byte (T : Tail hF rt S σ (cb m0 a) m0 mp d st)
 theorem scan_b8 (T : Tail hF rt S σ (cb m0 a) m0 mp d st) (I : Scan m0 a t g B st) {n : Nat}
     (h40 : LW m0 st.data.dmem 40 n) (hpc : st.pc = Host.addrOf (k + b8Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp d st' → Scan m0 a t g B st' →
-      LW m0 st'.data.dmem 40 n → st'.pc = Host.addrOf (k + b9Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      LW m0 st'.data.dmem 40 n → st'.pc = Host.addrOf (k + b9Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   refine C.run T b8_in_code (List.cons_ne_nil _ _) (q8_exit ▸ q8.run) (fun _ h ↦ by cases h)
     (wf0 (ret := 0) (C.frmOk T)) (m_n T.rsp 0) (by rw [q8_mem]; simp) ⟨q8_regs _ (by simp), rfl⟩ hpc
     fun st' T' hm' hfw hpc' ↦ ?_
@@ -158,8 +158,8 @@ theorem scan_b9 (T : Tail hF rt S σ (cb m0 a) m0 mp d st) (I : Scan m0 a t g 0 
     (hpc : st.pc = Host.addrOf (k + b9Offset)) {R : MachineState → Prop}
     (cont : ∀ st' B', Tail hF rt S σ (cb m0 a) m0 mp d st' → Scan m0 a t (g + 1) B' st' →
       LW m0 st'.data.dmem 40 n →
-      st'.pc = Host.addrOf (k + (if B' = 0 then b9Offset else b10Offset)) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + (if B' = 0 then b9Offset else b10Offset)) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hft := I.grp.tlt
   have hmiss := I.grp.miss rfl
   have hfm := (fi_getElem_mem hft).1
@@ -211,8 +211,8 @@ theorem scan_loop (T : Tail hF rt S σ (cb m0 a) m0 mp d st) (I : Scan m0 a t g 
     (hpc : st.pc = Host.addrOf (k + b9Offset)) {R : MachineState → Prop}
     (cont : ∀ st' g' B', Tail hF rt S σ (cb m0 a) m0 mp d st' → Scan m0 a t g' B' st' →
       LW m0 st'.data.dmem 40 n → B' ≠ 0 → st'.pc = Host.addrOf (k + b10Offset) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨N, hN⟩ : ∃ N, msk m0 a - 16 * g = N := ⟨_, rfl⟩
   induction N using Nat.strong_induction_on generalizing g st with
   | _ N ih =>
@@ -230,8 +230,8 @@ theorem scan_to10 (T : Tail hF rt S σ (cb m0 a) m0 mp d st) (I : Scan m0 a t g 
     (hpc : st.pc = Host.addrOf (k + b7Offset)) {R : MachineState → Prop}
     (cont : ∀ st' g' B', Tail hF rt S σ (cb m0 a) m0 mp d st' → Scan m0 a t g' B' st' →
       LW m0 st'.data.dmem 40 n → B' ≠ 0 → st'.pc = Host.addrOf (k + b10Offset) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   scan_b7 C T I hrcx hpc (fun st' T' I' h40 hB hpc' ↦ cont st' g B T' I' h40 hB hpc')
     fun st' T' I' h40 hB hpc' ↦ by
       subst hB
@@ -246,11 +246,11 @@ theorem scan_b6 (T : Tail hF rt S σ (cb m0 a) m0 mp d st) (I : Scan m0 a t g B 
     {R : MachineState → Prop}
     (last : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp d st' → LW m0 st'.data.dmem 8 a.toNat →
       LW m0 st'.data.dmem 24 (msk m0 a) → t + 1 = itm m0 a → st'.pc = Host.addrOf (k + b23Offset) →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (next : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp d st' →
       Scan m0 a (t + 1) g (B &&& (B - 1)) st' → (st'.data.regs.get64 .rcx).toNat = itm m0 a - (t + 1) →
-      st'.pc = Host.addrOf (k + b7Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + b7Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hlt : t < itm m0 a := by have := I.grp.tlt; rwa [C.fi_len] at this
   have hitm : itm m0 a < 2 ^ 64 := fieldOf_lt _ _ _
   refine C.run T b6_in_code (List.cons_ne_nil _ _) (q6_exit ▸ q6.run) (fun _ h ↦ by cases h)

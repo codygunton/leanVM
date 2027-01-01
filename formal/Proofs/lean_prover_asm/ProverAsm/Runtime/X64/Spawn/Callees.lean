@@ -60,22 +60,22 @@ theorem spawnFns [Host] {rt : Runtime} {S S0 : Nat} (hP : SpawnPlaced) (hF : Fmt
   obtain ⟨_, hr⟩ := hP.register
   obtain ⟨_, hd⟩ := hP.drop
   obtain ⟨S1, rfl⟩ : ∃ S1, S = S1 + 56 := ⟨S - 56, by omega⟩
-  have grow : GrowBytesSpec rt (48 + S0) := GrowBytes.grow_bytes_spec (tr := step1 Host.exe) hw hmal hre (Nat.le_refl _)
+  have grow : GrowBytesSpec rt (48 + S0) := GrowBytes.grow_bytes_spec (tr := Host.step) hw hmal hre (Nat.le_refl _)
   have cstr : CStrFromVecSpec rt (64 + (48 + S0)) :=
-    CStrFromVec.cstr_from_vec_spec (tr := step1 Host.exe) hc (hre.up (by omega)) grow (Nat.le_refl _)
+    CStrFromVec.cstr_from_vec_spec (tr := Host.step) hc (hre.up (by omega)) grow (Nat.le_refl _)
   exact {
     name := name_format_spec hF hmal hre hmc hS hS'
     new := ThreadNew.thread_new_spec hn cstr (hmal.up (by omega)) (by omega)
     register := register_dtor_spec hr (hcxa.up (by omega))
-    drop := HooksDrop.hooks_drop_spec (tr := step1 Host.exe) hd (by omega) }
+    drop := HooksDrop.hooks_drop_spec (tr := Host.step) hd (by omega) }
 
 /-- **The contracts with any set `E` of stops that holds a failed allocation**: `AtStop`, or a list of named stops. The other two
 functions, `register` and `SpawnHooks::drop`, do not stop. -/
 theorem SpawnFns.stops [Host] {rt : Runtime} {S : Nat} {E : MachineState → Prop} (h : SpawnFns rt S)
     (hE : ∀ st, AllocStop st → E st) :
-    (∀ σ i a, Fmt.SpecOr (step1 Host.exe) E (Kraken.label! fmtInnerLabel) (NameFormatPre rt S σ i a)
+    (∀ σ i a, Fmt.SpecOr (Host.step) E (Kraken.label! fmtInnerLabel) (NameFormatPre rt S σ i a)
         (NameFormatPost rt S σ)) ∧
-      ∀ σ p cap n, Fmt.SpecOr (step1 Host.exe) E (Kraken.label! threadNewLabel) (ThreadNewPre rt S σ p cap n)
+      ∀ σ p cap n, Fmt.SpecOr (Host.step) E (Kraken.label! threadNewLabel) (ThreadNewPre rt S σ p cap n)
         (ThreadNewPost rt S σ p cap n) :=
   ⟨fun σ i a ↦ (h.name σ i a).weaken hE, fun σ p cap n ↦ (h.new σ p cap n).weaken hE⟩
 

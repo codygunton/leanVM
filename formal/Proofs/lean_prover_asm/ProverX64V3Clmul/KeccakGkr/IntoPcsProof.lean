@@ -379,7 +379,7 @@ theorem wordOf_at [Kraken.Labels] {env : Env} {S' : SState} {m : MachineData} (h
 /-- **The call of `malloc`**. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hS : Sm + 80 ≤ S)
     (hpre : IntoPcsPre rt S σ0 m0) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
+    Eventually (Host.step) (fun st' ↦ ∃ g',
       At2 k m0 80 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g' st' (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hS80 : 80 ≤ S := by omega
   have hA : At2 k m0 80 (Out σ0 S m0) NoH entry (fun _ d ↦ d.df = false) (g0 m0) ⟨m0, Host.addrOf k⟩
@@ -485,7 +485,7 @@ theorem gOf_nil {c : Cut2} {g : Nat → BitVec 64} {d : MachineData} :
 theorem post_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S m0) NoH post (PostP rt σ0 S m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k m0 80 (Out σ0 S m0) NoH got (GotP rt σ0 S m0) g' st' (rtRel σ0.own)) ∨ AtAllocFailure st')
       st := by
   have hreg : (post.envAt k g st.data).regions = frameRs m0 := by
@@ -552,7 +552,7 @@ def blockOk (S' : SState) : Bool :=
 theorem got_step (hp : Placed code k) (hpre : IntoPcsPre rt S σ0 m0) (hS : 80 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S m0) NoH got (GotP rt σ0 S m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 m0) st := by
+    Eventually (Host.step) (Done rt S σ0 m0) st := by
   have hgot : (got.envAt k g st.data).regions = frameRs m0 ++ [(g 20, 48)] := mid_regions hA
   have hb0 : (got.envAt k g st.data).regions[0]? = some (base m0, 88) := by rw [hgot]; rfl
   have hb1 : (got.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 32) := by rw [hgot]; rfl

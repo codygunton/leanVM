@@ -107,7 +107,7 @@ theorem dlog_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
     (H : HintPre c s L i n hp sp (.bitDecomposeExp value bits nbits) sid m)
     (hlt : s.r.fp + value < maxCells) {st : MachineState}
     (hG : GotWord c k 1645 m (s.mem.word (s.r.fp + value)) st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       HintPost c k s L (.bitDecomposeExp value bits nbits) sid m st' ∨
         ∃ x, inK (s.mem.word (s.r.fp + value)) = .ok x ∧
           AtDlog c k s L m (hintAt hp i) x nbits st') st := by

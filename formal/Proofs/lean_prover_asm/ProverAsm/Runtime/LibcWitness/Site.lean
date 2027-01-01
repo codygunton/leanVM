@@ -298,15 +298,15 @@ theorem site_wait {m : MachineData} (hrbx : reg m .rbx = p) (hr12 : reg m .r12 =
   · -- When all workers have left, the loop ends.
     obtain ⟨s, pc⟩ := st
     have go : ∀ {s : MachineData} {pc pc' : Int64} {Q : MachineState → Prop}, step1In Host.exe (fun _ ↦ True) (fun _ ↦ True) ⟨s, pc⟩ (fun st' ↦ SiteI p m st' ∧ st'.pc = pc' ∧ Q st') →
-        (∀ s', SiteI p m ⟨s', pc'⟩ → Q ⟨s', pc'⟩ → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s', pc'⟩) →
-        Eventually (step1 Host.exe) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s, pc⟩ := fun h k ↦
+        (∀ s', SiteI p m ⟨s', pc'⟩ → Q ⟨s', pc'⟩ → Eventually (Host.step) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s', pc'⟩) →
+        Eventually (Host.step) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s, pc⟩ := fun h k ↦
       .step _ _ (allIn_all h) fun ⟨s', pc'⟩ ⟨h1, h2, h3⟩ ↦ by dsimp only at h2; subst h2; exact k s' h1 h3
     have r14 : ∀ s, SiteI p m ⟨s, sa 14⟩ → Shut p s → Waited p (reg s .rax).toNat s.dmem → s.status.zf = true →
-        Eventually (step1 Host.exe) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s, sa 14⟩ := fun s hI hS hw hz ↦
+        Eventually (Host.step) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s, sa 14⟩ := fun s hI hS hw hz ↦
       .step _ _ (allIn_all (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (s14 hI hS fun _ ↦ hw)) fun st' ⟨_, e, h⟩ ↦
         .done _ ⟨h.elim (·.2) fun h ↦ absurd hz h.1, _, by rw [e]; exact hw⟩
     have r13 : ∀ s, SiteI p m ⟨s, sa 13⟩ → Shut p s → WordAt s.dmem (p + BitVec.ofNat 64 poolExited) 8 (reg s .rax).toNat → reg s .rcx = reg s .rax →
-        Eventually (step1 Host.exe) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s, sa 13⟩ := fun s hI hS hw hc ↦ by
+        Eventually (Host.step) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s, sa 13⟩ := fun s hI hS hw hc ↦ by
       refine .step _ _ (allIn_all (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (step_mono (fun _ h ↦ h) (fun _ h ↦ h)
         (Q := fun st' ↦ SiteI p m st' ∧ st'.pc = sa 14 ∧ st'.data.dmem = s.dmem ∧ Shut p st'.data ∧ st'.data.status.zf = true ∧ reg st'.data .rax = reg s .rax)
         (fun _ h ↦ h) ?_)) fun ⟨s', pc'⟩ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ?_
@@ -316,7 +316,7 @@ theorem site_wait {m : MachineData} (hrbx : reg m .rbx = p) (hr12 : reg m .r12 =
         subst h2
         exact r14 s' h1 h4 ⟨h4.2, by rw [h3, h6]; exact hw⟩ h5
     have r12 : ∀ s, SiteI p m ⟨s, sa 12⟩ → Shut p s → WordAt s.dmem (p + BitVec.ofNat 64 poolExited) 8 (reg s .rax).toNat →
-        Eventually (step1 Host.exe) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s, sa 12⟩ := fun s hI hS hw ↦ by
+        Eventually (Host.step) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s, sa 12⟩ := fun s hI hS hw ↦ by
       refine .step _ _ (allIn_all (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (step_mono (fun _ h ↦ h) (fun _ h ↦ h)
         (Q := fun st' ↦ SiteI p m st' ∧ st'.pc = sa 13 ∧ st'.data.dmem = s.dmem ∧ Shut p st'.data ∧ reg st'.data .rcx = reg st'.data .rax ∧ reg st'.data .rax = reg s .rax)
         (fun _ h ↦ h) ?_)) fun ⟨s', pc'⟩ ⟨h1, h2, h3, h4, h5, h6⟩ ↦ ?_
@@ -335,7 +335,7 @@ theorem site_wait {m : MachineData} (hrbx : reg m .rbx = p) (hr12 : reg m .r12 =
       · have := WordAt.eq h2 hS.2
         rwa [show (reg s .rax).toNat = j by omega]
     have r10 : ∀ s, SiteI p m ⟨s, sa 10⟩ → reg s .rax = 0x8000000000000000#64 → (∃ k < entryClosed, WordAt s.dmem (p + BitVec.ofNat 64 poolEntry) 8 k) →
-        AllLeft p s.dmem → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s, sa 10⟩ := fun s hI hx ⟨k, hk, hw⟩ ⟨j, hj, h1, h2⟩ ↦ by
+        AllLeft p s.dmem → Eventually (Host.step) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s, sa 10⟩ := fun s hI hx ⟨k, hk, hw⟩ ⟨j, hj, h1, h2⟩ ↦ by
       refine go (s10 hI hx hk hw fun _ _ ↦ ⟨trivial, trivial⟩) fun s' hI' ⟨h3, h4⟩ ↦ ?_
       have hjk : j = k := by
         rcases h2 with h2 | h2
@@ -355,7 +355,7 @@ theorem site_wait {m : MachineData} (hrbx : reg m .rbx = p) (hr12 : reg m .r12 =
         have h' : InRange (p + 384#64) 8 (p + BitVec.ofNat 64 poolExited + BitVec.ofNat 64 i) := inRange_ofNat hi (by decide)
         unfold InRange at h h'; bv_omega
     have last : ∀ s, SiteI p m ⟨s, sa 14⟩ → Shut p s → AllLeft p s.dmem →
-        Eventually (step1 Host.exe) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s, sa 14⟩ := fun s hI hS ha ↦ by
+        Eventually (Host.step) (fun st' ↦ st'.pc = sa 15 ∧ ∃ j, Waited p j st'.data.dmem) ⟨s, sa 14⟩ := fun s hI hS ha ↦ by
       have hw := hx hS ha
       refine .step _ _ (allIn_all (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (s14 hI hS fun _ ↦ ⟨hS.2, hw⟩)) fun ⟨s', pc'⟩ ⟨h1, h2, h3⟩ ↦ ?_
       dsimp only at h2 h3

@@ -26,7 +26,7 @@ open ProverX64V3Clmul.Pool.ParallelPoolClosure02
 whose text is not in the package. -/
 def IdExhaustedStops [Host] (E : MachineState → Prop) : Prop :=
   ∀ st : MachineState, st.pc = Kraken.label! idExhaustedLabel → 16 ≤ (rspOf st.data).toNat →
-    (rspOf st.data).toNat + 8 ≤ 2 ^ 64 → Mapped st.data.dmem (rspOf st.data - 16#64) 24 → Eventually (step1 Host.exe) E st
+    (rspOf st.data).toNat + 8 ≤ 2 ^ 64 → Mapped st.data.dmem (rspOf st.data - 16#64) 24 → Eventually (Host.step) E st
 
 /-- **The thread ids are used up**: the closure at `k` is at its call of the function, and std's counter of the thread ids holds the last value of its 8 bytes, `2 ^ 64 - 1`, which the code has just compared. -/
 def IdsUsedUp [Host] (k : Nat) (st : MachineState) : Prop :=
@@ -35,7 +35,7 @@ def IdsUsedUp [Host] (k : Nat) (st : MachineState) : Prop :=
 /-- **`IdExhaustedStops` with the counter's value.** -/
 def IdExhaustedAt [Host] (k : Nat) (E : MachineState → Prop) : Prop :=
   ∀ st : MachineState, IdsUsedUp k st → 16 ≤ (rspOf st.data).toNat →
-    (rspOf st.data).toNat + 8 ≤ 2 ^ 64 → Mapped st.data.dmem (rspOf st.data - 16#64) 24 → Eventually (step1 Host.exe) E st
+    (rspOf st.data).toNat + 8 ≤ 2 ^ 64 → Mapped st.data.dmem (rspOf st.data - 16#64) 24 → Eventually (Host.step) E st
 
 /-- **At `Thread::new`'s call**: the name at `656` of the frame, the stack size `v` at `168`, the next thread's number in
 R13. -/
@@ -68,7 +68,7 @@ theorem keep_min (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c 
     (hL : ∀ x ∈ L, x.1 ∈ nameOs) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 227))
     (hr : rspOf st.data = fb m + 8#64) (h8 : reg st.data .r8 = BitVec.ofNat 64 spawnDefaultStack)
     (a : NameAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R L D st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 231) ∧ rspOf st'.data = fb m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 231) ∧ rspOf st'.data = fb m + 8#64 ∧
       reg st'.data .r14 = fb m + BitVec.ofNat 64 248 ∧ reg st'.data .r8 = reg st.data .r8 ∧
       NameAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R L D st'.data ∧
       WordAt st'.data.dmem (addrOf spawnMinLabel) 8 (spawnDefaultStack + 1)) st := by
@@ -107,7 +107,7 @@ theorem draw_id (hp : NativeRustcX64.Placed code k) {E : MachineState → Prop} 
     (hv : reg st.data .r8 = BitVec.ofNat 64 v) (hv64 : v < 2 ^ 64)
     (hmin : WordAt st.data.dmem (addrOf spawnMinLabel) 8 (spawnDefaultStack + 1))
     (a : NameAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R L D st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨
+    Eventually (Host.step) (fun st' ↦ E st' ∨
       AtNew k rt Sc σ c P tb off T m p wp i σ1 tbs Bs R L D v st') st := by
   have hmem : (addrOf threadIdCounterLabel, 8) ∈ spawnStatics tb := std_counter
   have hmap : Mapped st.data.dmem (addrOf threadIdCounterLabel) 8 := a.turn.std_map hs hmem

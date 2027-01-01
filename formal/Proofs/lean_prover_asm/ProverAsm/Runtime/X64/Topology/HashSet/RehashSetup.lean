@@ -179,8 +179,8 @@ theorem walkF (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
     (hlim : (lv.all fun lf ↦ writesWithin lf.S lim) = true) {P : MachineState → Prop}
     (cont : ∀ lf ∈ lv, ∀ st1, lf.Holds (wenv 128 m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) k st1 →
       (∀ d : Nat, lf.S.reg .rsp = some (.ptr 0 (d : Int)) → Base rt S σ0 R ctrl t m0 σ L ex d st1.data) →
-      (∀ p, ¬ scratchRet m0 S p → st1.data.dmem.get? p = st.data.dmem.get? p) → Eventually (step1 Host.exe) P st1) :
-    Eventually (step1 Host.exe) P st := by
+      (∀ p, ¬ scratchRet m0 S p → st1.data.dmem.get? p = st.data.dmem.get? p) → Eventually (Host.step) P st1) :
+    Eventually (Host.step) P st := by
   subst hws hrs
   have hsz : ∀ rs : List Blk, RegionsOk (rs.map (·.2)) rs := fun rs ↦ by
     induction rs with
@@ -238,12 +238,12 @@ theorem walkF (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
 /-- **The first group of the old table.** -/
 theorem at124 (hp : NativeRustcX64.Placed code k) (hh1 : HashOneSpec S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S)
     (fin : ∀ st σ u l, Done rt S σ0 R ctrl t m0 σ nb b u l st.data → st.pc = Host.addrOf (k + 386) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st)
+      Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st)
     (h : Mid rt S σ0 R ctrl t m0 σ nb b [(24, reg m0 .rdi), (64, BitVec.ofNat 64 (capOf (b - 1))),
       (40, BitVec.ofNat 64 (b - 1)), (16, BitVec.ofNat 64 t.mask), (32, BitVec.ofNat 64 t.items)] 8 (fresh (b - 1)) []
       st.data) (hroom : Room t nb b) (hn : New m0 st.data nb b) (hax : reg st.data .rax = BitVec.ofNat 64 t.items)
     (hi : t.items ≠ 0) (hpc : st.pc = Host.addrOf (k + 124)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
   have hS' : 128 ≤ S := by omega
   have hm0 : t.mask ≠ 0 := fun h0 ↦ hi (by rw [he.items_eq, h0]; rfl)
   have hold := h.base.oldMem he hm0
@@ -312,10 +312,10 @@ theorem at124 (hp : NativeRustcX64.Placed code k) (hh1 : HashOneSpec S0) (he : E
 /-- **The new table is empty.** Has the old one a string. -/
 theorem at119 (hp : NativeRustcX64.Placed code k) (hh1 : HashOneSpec S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S)
     (fin : ∀ st σ u l, Done rt S σ0 R ctrl t m0 σ nb b u l st.data → st.pc = Host.addrOf (k + 386) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st)
+      Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st)
     (h : Mid rt S σ0 R ctrl t m0 σ nb b ((40, BitVec.ofNat 64 (b - 1)) :: exA t) 8 (fresh (b - 1)) [] st.data)
     (hroom : Room t nb b) (hn : New m0 st.data nb b) (hpc : st.pc = Host.addrOf (k + 119)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
   have hS' : 128 ≤ S := by omega
   have hmask := he.mask_lt
   have hitems := he.items_eq
@@ -394,11 +394,11 @@ theorem at102 (hp : NativeRustcX64.Placed code k) (hset : MemsetSpec rt S0) (hh1
     (hS : 128 + S0 ≤ S) (hb : BOk (t.items + 1) (reg st.data .r13)) (hbn : (reg st.data .r13).toNat = b)
     (hble : b ≤ 2 ^ 59)
     (fin : ∀ st σ u l, Done rt S σ0 R ctrl t m0 σ (nb := nb) (b := b) u l st.data → st.pc = Host.addrOf (k + 386) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st) (hnb : reg st.data .rax = nb)
+      Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st) (hnb : reg st.data .rax = nb)
     (h : Base rt S σ0 R ctrl t m0 σ ((if nb = 0 then [] else [tabBlk nb b]) ++ setBlk ctrl t) (exA t) 8 st.data)
     (hal : nb ≠ 0 → nb.toNat % 16 = 0) (hbx : (reg st.data .rbx).toNat = b + 16)
     (hbp : reg st.data .rbp = BitVec.ofNat 64 (24 * b)) (h15 : reg st.data .r15 = reg m0 .rdi)
-    (hpc : st.pc = Host.addrOf (k + 102)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 102)) : Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
   have hS' : 128 ≤ S := by omega
   have hsym : "memset" ∈ runtimeSyms := by simp [runtimeSyms]
   obtain ⟨hpow, -, hcapb⟩ := hb
@@ -529,14 +529,14 @@ theorem at77 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset
     (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S) (hb : BOk (t.items + 1) (reg st.data .r13))
     (hb4 : (reg st.data .r13).toNat < 4 * (t.items + 1) ∨ (reg st.data .r13).toNat ≤ 16)
     (fin : ∀ st σ nb b u l, Done rt S σ0 R ctrl t m0 σ nb b u l st.data → st.pc = Host.addrOf (k + 386) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st)
+      Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st)
     (h : Base rt S σ0 R ctrl t m0 σ (setBlk ctrl t) (exA t) 8 st.data) (h15 : reg st.data .r15 = reg m0 .rdi)
-    (hpc : st.pc = Host.addrOf (k + 77)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 77)) : Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
   have hS' : 128 ≤ S := by omega
   have hsym : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
   have h94 : ∀ {st1 : MachineState}, Base rt S σ0 R ctrl t m0 σ (setBlk ctrl t) (exA t) 8 st1.data →
       2 ^ 59 ≤ (reg st.data .r13).toNat →
-      st1.pc = Host.addrOf (k + 94) → Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st1 := fun hB1 h59 hpc1 ↦
+      st1.pc = Host.addrOf (k + 94) → Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st1 := fun hB1 h59 hpc1 ↦
     at94 hp he hS' hB1 rfl (he.table_big (by omega)) hpc1
   refine walkF hp he hS' h [(0, 0, 8)] rfl (Ws := []) (Rs := [(gotAddr "malloc", 8)]) (fun r hr ↦ ?_)
     .nil (fun _ h ↦ nomatch h) rfl rfl (j := 102) w77 hpc (by decide +kernel) trivial ⟨rfl, trivial⟩ (fun w hw ↦ ?_)
@@ -588,9 +588,9 @@ theorem at77 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset
 theorem at33 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec rt S0) (hh1 : HashOneSpec S0)
     (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S) (h12 : (reg st.data .r12).toNat = t.items + 1)
     (fin : ∀ st σ nb b u l, Done rt S σ0 R ctrl t m0 σ nb b u l st.data → st.pc = Host.addrOf (k + 386) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st)
+      Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st)
     (h : Base rt S σ0 R ctrl t m0 σ (setBlk ctrl t) (exA t) 8 st.data) (h15 : reg st.data .r15 = reg m0 .rdi)
-    (hpc : st.pc = Host.addrOf (k + 33)) : Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 33)) : Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
   have hS' : 128 ≤ S := by omega
   have hmask := he.mask_lt
   have hitems := he.items_eq
@@ -627,7 +627,7 @@ theorem at33 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset
 /-- **The entry.** -/
 theorem at0 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hset : MemsetSpec rt S0) (hfree : FreeSpec rt S0)
     (hh1 : HashOneSpec S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 128 ≤ S := by omega
   obtain ⟨R, hR⟩ := he.ok.2.1
   have hmask := he.mask_lt

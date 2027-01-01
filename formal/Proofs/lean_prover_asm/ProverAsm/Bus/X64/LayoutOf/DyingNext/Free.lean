@@ -142,7 +142,7 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 64 ≤ S) (hpre : DyingNe
     (hP' : ∀ d2 : MachineData, Mem rt σ0 m0 fr.blocks (F ++ [x]) d2 →
       (∀ j < 72, d2.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 j) =
         st.data.dmem.get? (reg m0 .rsi + BitVec.ofNat 64 j)) → P' g d2) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn B P' g st2 (Rl σ0 fr)) st1 := by
+    Eventually (Host.step) (fun st2 => At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn B P' g st2 (Rl σ0 fr)) st1 := by
   have hS : 64 ≤ S := by omega
   obtain ⟨r0, r1, r2, r3⟩ := std_regions hA hc
   rw [got18 hA hc] at r3

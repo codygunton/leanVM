@@ -43,7 +43,7 @@ theorem cRv_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
     (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cRv n) (tgtRv n) (fRv n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cRv n) (XRv σs m0 a n) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cPush n) (XP σs m0 a n) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   obtain ⟨-, -, hn0, hn, h168, -, -, ⟨p, hpn, h169, h170⟩⟩ := hx0
@@ -101,7 +101,7 @@ theorem cPush_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
     (hS8 : 8 ≤ S) {n : Nat}
     (hw : walkOkBG (cPush n) (tgtP n) (fP n) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cPush n) (XP σs m0 a n) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB n) (XB σs m0 a n) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -⟩, -, σ0, hr0, -, hx0⟩ := id hA.p
   obtain ⟨-, -, hn0, hn, h168, hlt, hpb0, ⟨p, hpn, h169, h170⟩, h172⟩ := hx0

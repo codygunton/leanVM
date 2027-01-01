@@ -127,7 +127,7 @@ theorem ext_call (hspec : SpecExtendTo Stp rt Sr) (hS : concatFormsStack Sr H �
     (hF : FormsAt st1.data.dmem a fs2 sv) (hH : HeightsAt st1.data.dmem sv.buf.ptr fs2.length H)
     (hrsi : reg st1.data .rsi = sv.buf.ptr) (hrdx : reg st1.data .rdx = off (reg st1.data .rsi) (24 * fs2.length))
     {N : Nat} (hN1 : Wide Stp ∨ N ≤ sh1.buf.cap) (hN : fs.length + fs2.length ≤ N) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) B
+    Eventually (Host.step) (fun st2 => (∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) B
       (PE rt σ0 m0 H (Wide Stp) N (fs ++ fs2)) g' st2 (rtRel σ0.own)) ∨ Stp st2) st1 := by
   have hSr : specExtendStack Sr H + 64 ≤ S := hS
   have hS64 : 64 ≤ S := by omega

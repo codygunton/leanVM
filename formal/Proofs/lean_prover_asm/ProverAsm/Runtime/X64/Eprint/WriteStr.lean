@@ -128,13 +128,13 @@ private theorem no_os (H : WriterBase rt S σ0 a m0) {i : Nat} (hi : i < 2) (r :
 /-- **After `write_all`**: the flag given back, and the error in the writer. -/
 private theorem from14 {E : Kept → MachineState → Prop} {F : Kept} (H : WriterBase rt S σ0 a m0) (hS : 48 ≤ S)
     (hp : NativeRustcX64.Placed code k)
-    (hret : ∀ r, BackFrom m0 r → WriterPost rt S σ0 e a F m0 r.data → Eventually (step1 Host.exe) (E F) r) {σ : RtState} {st : MachineState}
+    (hret : ∀ r, BackFrom m0 r → WriterPost rt S σ0 e a F m0 r.data → Eventually (Host.step) (E F) r) {σ : RtState} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 14)) (h : St 48 (svs m0) rt S σ0 a m0 σ st.data) (hsp : reg st.data .rsp = base 48 m0 + 8#64)
     (hbx : reg st.data .rbx = a) (h15 : reg st.data .r15 = addrOf stderrLabel) (h12 : reg st.data .r12 = reg m0 .r12)
     (h13 : reg st.data .r13 = reg m0 .r13) (he : WordAt st.data.dmem (a + 8#64) 8 0)
     (hb : WordAt st.data.dmem (addrOf stderrLabel + 16#64) 8 (BitVec.ofNat 64 18446744073709551615).toNat)
     (hx : reg st.data .rax = 0#64 ∨ (∃ x : BitVec 64, reg st.data .rax = x <<< 32 ||| 2#64 ∧ FailedOs e (x.setWidth 32).toNat F) ∨
-      reg st.data .rax = addrOf writeZeroLabel ∧ WroteNone F) : Eventually (step1 Host.exe) (E F) st := by
+      reg st.data .rax = addrOf writeZeroLabel ∧ WroteNone F) : Eventually (Host.step) (E F) st := by
   obtain ⟨x, l1, l2, hn, l3⟩ := H.lock
   have hrs := reads h hn l3
   have hsub : (writerRegions a).Sublist (writerRegions a) := List.Sublist.refl _
@@ -169,7 +169,7 @@ private theorem from14 {E : Kept → MachineState → Prop} {F : Kept} (H : Writ
   -- the return without an error
   have ok : ∀ lf : Leaf, lf.S = w14.S0 → lf.stop = .ret (.load 0 48 8) →
       lf.Holds (envS 48 m0 (writerRegions a) (rsR a x) st.data (fun _ ↦ 0) (Host.addrOf (k + 0)).toBitVec) k st1 →
-        Eventually (step1 Host.exe) (E F) st1 := fun lf h2 h3 h1 ↦ by
+        Eventually (Host.step) (E F) st1 := fun lf h2 h3 h1 ↦ by
     have hm := h1.1
     rw [h2] at hm
     have he' : WordAt st1.data.dmem (a + 8#64) 8 0 := he.of_off
@@ -184,7 +184,7 @@ private theorem from14 {E : Kept → MachineState → Prop} {F : Kept} (H : Writ
   -- the return with an error
   have bad : ∀ lf : Leaf, lf.S = w14.S1 → lf.stop = .ret (.load 0 48 8) →
       lf.Holds (envS 48 m0 (writerRegions a) (rsR a x) st.data (fun _ ↦ 0) (Host.addrOf (k + 0)).toBitVec) k st1 → reg st.data .rax ≠ 0#64 →
-        FailedWrite e F → Eventually (step1 Host.exe) (E F) st1 := fun lf h2 h3 h1 hne hf ↦ by
+        FailedWrite e F → Eventually (Host.step) (E F) st1 := fun lf h2 h3 h1 hne hf ↦ by
     have hm := h1.1
     rw [h2] at hm
     refine hret st1 (h.back h1 (by rw [h2]; rfl) h3 (by simp [svs])) (WriterBase.post hst.run (pop hm ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩) hst.df

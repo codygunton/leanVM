@@ -77,7 +77,7 @@ theorem walk_to {jt : List (Nat × Nat)} {f : SState → Bool} (hp : Placed code
     (h : ∀ (Sy : SState) (st1 : MachineState), Match (A.envAt k g st.data) Sy st1.data →
       f Sy = true → ∀ σ, HeldO z L (blks nb A g) Q σ st1.data →
         HeldO z L' (blks nb B (gOf σs (A.envAt k g st.data))) Q' σ st1.data) :
-    Eventually (step1 Host.exe) (AtO z k nb [1] B (fun _ ↦ L') (fun _ ↦ Q') (gOf σs (A.envAt k g st.data))) st := by
+    Eventually (Host.step) (AtO z k nb [1] B (fun _ ↦ L') (fun _ ↦ Q') (gOf σs (A.envAt k g st.data))) st := by
   unfold toCk at hck
   split at hck
   swap
@@ -104,7 +104,7 @@ theorem one_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : 
     (h : ∀ (Sy : SState) (st1 : MachineState), Match (A.envAt k g st.data) Sy st1.data →
       (∀ w ∈ kp, wordOk [] [] A.toCut A.toCut Sy w = true) → ∀ σ, HeldO z L (blks nb A g) Q σ st1.data →
         HeldO z L' (blks nb B (gOf σs (A.envAt k g st.data))) Q' σ st1.data) :
-    Eventually (step1 Host.exe) (AtO z k nb [1] B (fun _ ↦ L') (fun _ ↦ Q') (gOf σs (A.envAt k g st.data))) st :=
+    Eventually (Host.step) (AtO z k nb [1] B (fun _ ↦ L') (fun _ ↦ Q') (gOf σs (A.envAt k g st.data))) st :=
   walk_to hp O hz hck hA fun Sy st1 hm hf ↦
     h Sy st1 hm fun w hw ↦ wordOk_of_wordOkF rfl (List.all_eq_true.mp hf w hw)
 
@@ -118,8 +118,8 @@ theorem call_to {jt : List (Nat × Nat)} {l : Label} {args : List (Reg64 × Sym)
       Stop.Ok (A.envAt k g st.data) k st1 (.call l B.i) →
       callOk2 [] res resM A B B.rs.length Sy A.dirty clim [] = true →
       callCk 912 nb [1] A B [] res resM Sy A.dirty clim = true →
-      (∀ q ∈ args, reg st1.data q.1 = q.2.eval (A.envAt k g st.data)) → Eventually (step1 Host.exe) X st1) :
-    Eventually (step1 Host.exe) X st := by
+      (∀ q ∈ args, reg st1.data q.1 = q.2.eval (A.envAt k g st.data)) → Eventually (Host.step) X st1) :
+    Eventually (Host.step) X st := by
   unfold calCk at hck
   rw [Bool.and_eq_true, decide_eq_true_eq] at hck
   obtain ⟨hr, hck⟩ := hck
@@ -156,7 +156,7 @@ theorem mal_step {jt : List (Nat × Nat)} (hp : Placed code k) (O : z.Ok) (hz : 
     (hstop : ∀ st, AllocStop st → Stp st) (hmal : MallocSpec z.rt Sc) (h1 : malCk jt nb A B j sz = true)
     (h2 : nulCk jt nb B C j = true) (hs : 8 ≤ sz) (hs' : sz < 2 ^ 64) (hC : ∀ g, blks nb C g = [])
     (hA : AtO z k nb [1] A (fun _ ↦ L) (fun _ ↦ Q) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', (∀ i, i ≠ j → g' i = g i) ∧ g' j ≠ 0 ∧ Al8 (g' j) ∧
+    Eventually (Host.step) (fun st1 ↦ (∃ g', (∀ i, i ≠ j → g' i = g i) ∧ g' j ≠ 0 ∧ Al8 (g' j) ∧
       AtO z k nb [1] C (fun _ ↦ (g' j, sz) :: L) (fun _ ↦ Q) g' st1) ∨ Stp st1) st := by
   refine Eventually.bind (p := fun st1 ↦ ∃ g1, AtO z k nb [1] B (fun g1 ↦ mal (g1 j) sz ++ L)
     (fun g1 d ↦ (∀ i, i ≠ j → g1 i = g i) ∧ (g1 j ≠ 0 → Al8 (g1 j)) ∧ Q d) g1 st1) ?_ fun st1 ⟨g1, hB⟩ ↦ ?_
@@ -268,7 +268,7 @@ theorem full (h : (roomC i false).1.eval (A.envAt k g st.data) = false) (hi : i 
 /-- **The search for column `i + 1`**, and the growth of the buffer if it is full. -/
 theorem find_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt Sc 8) (hQ : Stays R Q) (hi : i < 107)
     (hA : Ft (lz rt S σ0 m0) k R Q g0 (sC i) (i + 1) (i + 1) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', Ft (lz rt S σ0 m0) k R Q g0 (pC i) (i + 1) (i + 2) g' st1) ∨ Stp st1)
+    Eventually (Host.step) (fun st1 ↦ (∃ g', Ft (lz rt S σ0 m0) k R Q g0 (pC i) (i + 1) (i + 2) g' st1) ∨ Stp st1)
       st := by
   have hck := findCk_of hi
   unfold findCk at hck
@@ -425,7 +425,7 @@ theorem buf_eval {env : Env} {b p : BitVec 64} {n : Nat} (hb : env.base 22 = b) 
 /-- **The push of column `i + 1`.** -/
 theorem push_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hQ : Stays R Q) (hi : i < 107)
     (hA : Ft (lz rt S σ0 m0) k R Q g0 (pC i) (i + 1) (i + 2) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ ∃ g', Ft (lz rt S σ0 m0) k R Q g0 (nx i) (i + 2) (i + 2) g' st1) st := by
+    Eventually (Host.step) (fun st1 ↦ ∃ g', Ft (lz rt S σ0 m0) k R Q g0 (nx i) (i + 2) (i + 2) g' st1) st := by
   have hck := List.all_eq_true.mp ckP i (List.mem_range.mpr hi)
   unfold pushCk at hck
   simp only [Bool.and_eq_true] at hck
@@ -538,7 +538,7 @@ theorem push_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hQ : Stays R Q) (hi : i < 
 theorem filter (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt Sc 8) (hQ : Stays R Q) :
     ∀ (n i : Nat) (g : Nat → BitVec 64) (st : MachineState), i + n = 106 →
       Ft (lz rt S σ0 m0) k R Q g0 (sC i) (i + 1) (i + 1) g st →
-      Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', Ft (lz rt S σ0 m0) k R Q g0 eC 108 108 g' st1) ∨ Stp st1) st
+      Eventually (Host.step) (fun st1 ↦ (∃ g', Ft (lz rt S σ0 m0) k R Q g0 eC 108 108 g' st1) ∨ Stp st1) st
   | 0, i, g, st, hn, h => by
     obtain rfl : i = 106 := hn
     refine Eventually.bind (find_step e hres hQ (by decide) h) fun st1 h ↦ h.elim (fun ⟨g1, h1⟩ ↦ ?_) fun h ↦

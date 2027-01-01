@@ -208,7 +208,7 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {r : Run}
 /-- **From `ent3`**: the jump through `.LJTI188_0` to the first instruction's arm. -/
 theorem from_ent3 (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S ent3 (P3 rt r) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ j, r.In S (arm j) (PArm rt r 0 j) st') st := by
+    Eventually (Host.step) (fun st' => ∃ j, r.In S (arm j) (PArm rt r 0 j) st') st := by
   have hpre := hr.2
   have hN := pre_len hpre
   obtain ⟨⟨hn0, h30, h40, h55⟩, hB, h35, h36, hn0', htag⟩ := hA.p
@@ -334,7 +334,7 @@ theorem fresh3 (hr : r.Ok rt S) (hS : fsz ≤ S) (hn0 : 0 < r.prog.length) {g : 
 to the first instruction's arm; the branch to `err` is dead (`n > 0`). -/
 theorem from_ent2 (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S ent2 (P2 rt r) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => PnStop st' ∨ ∃ j, r.In S (arm j) (PArm rt r 0 j) st') st := by
   have hpre := hr.2
   have hN := pre_len hpre

@@ -47,7 +47,7 @@ def Opened (k : Nat) (rt : Runtime) (o : OnceRun) : Prop :=
 post, with the call open and the word `1`. -/
 theorem begin_run (hp : NativeRustcX64.Placed OnceCall.code k) {Rd Wr : BitVec 64 → Prop} {st : MachineState}
     {post : OnceRun → MachineState → Prop} (h : OnceBeginIn rt Rd Wr st post) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ o, Opened k rt o ∧ o.m = st.data ∧ o.m1 = st'.data ∧
+    Eventually (Host.step) (fun st' ↦ ∃ o, Opened k rt o ∧ o.m = st.data ∧ o.m1 = st'.data ∧
       WordAt o.m1.dmem (reg o.m .rdi) 4 1 ∧ post o st') st := by
   obtain ⟨S, σ, f, hpc, ⟨-, hpre⟩, h3, -, -, hpost⟩ := h
   obtain ⟨m, pc⟩ := st
@@ -65,7 +65,7 @@ theorem begin_run (hp : NativeRustcX64.Placed OnceCall.code k) {Rd Wr : BitVec 6
 /-- **The return on a COMPLETE word**: from a state with `OnceDoneIn`, the pinned code returns in a state of the move's
 post. -/
 theorem done_run (hp : NativeRustcX64.Placed OnceCall.code k) {Rd Wr : BitVec 64 → Prop} {st : MachineState}
-    {post : MachineState → Prop} (h : OnceDoneIn rt Rd Wr st post) : Eventually (step1 Host.exe) post st := by
+    {post : MachineState → Prop} (h : OnceDoneIn rt Rd Wr st post) : Eventually (Host.step) post st := by
   obtain ⟨S, σ, f, hpc, ⟨-, hpre⟩, h0, -, -, hpost⟩ := h
   obtain ⟨m, pc⟩ := st
   dsimp only at hpc hpre h0 hpost
@@ -155,7 +155,7 @@ theorem wake_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre rt
     (h5 : WordAt u.data.dmem (reg m .rdi) 4 5) {w : Nat} (hw : WordAt u.data.dmem (onceStateAt m) 4 w)
     (hsys : WordAt u.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat) {Sw : Nat}
     (hwake : FutexWakeSpec Sw) (hS : Sw ≤ S) (hal : (reg m .rdi).toNat % 4 = 0) :
-    Eventually (step1 Host.exe) (Returned m w (scratch m (S + onceFrame)) u) u := by
+    Eventually (Host.step) (Returned m w (scratch m (S + onceFrame)) u) u := by
   have hcb := callback hpre h3 hmt
   have hrsp : rspOf t = rspOf m - 112#64 := hcb.2.2.2
   obtain ⟨h112, hR, htop⟩ := frame_toNat hpre.1
@@ -274,7 +274,7 @@ pinned code gets to a state of the move's post. It asks that the call's stack is
 theorem end_lone (hp : NativeRustcX64.Placed OnceCall.code k) {o : OnceRun} (ho : Opened k rt o)
     {Rd Wr : BitVec 64 → Prop} {st : MachineState} {post : MachineState → Prop} (h : OnceEndIn Rd Wr o st post)
     (hstk : ∀ q, scratchRet o.m (o.S + onceFrame) q → (st.data.dmem.get? q).isSome)
-    (h1 : WordAt st.data.dmem (reg o.m .rdi) 4 1) : Eventually (step1 Host.exe) post st := by
+    (h1 : WordAt st.data.dmem (reg o.m .rdi) 4 1) : Eventually (Host.step) post st := by
   obtain ⟨σ, f, hpre, h3, hmt, hra⟩ := ho
   obtain ⟨hpc, hrsp2, hsv, hdf, hfr, -, -, -, hpost⟩ := h
   have hcb := callback hpre h3 hmt
@@ -301,7 +301,7 @@ theorem end_run (hp : NativeRustcX64.Placed OnceCall.code k) {o : OnceRun} (ho :
     {Rd Wr : BitVec 64 → Prop} {st : MachineState} {post : MachineState → Prop} (h : OnceEndIn Rd Wr o st post)
     (hstk : ∀ q, scratchRet o.m (o.S + onceFrame) q → (st.data.dmem.get? q).isSome)
     (hsys : WordAt st.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat) {Sw : Nat}
-    (hwake : FutexWakeSpec Sw) (hS : Sw ≤ o.S) (hal : (reg o.m .rdi).toNat % 4 = 0) : Eventually (step1 Host.exe) post st := by
+    (hwake : FutexWakeSpec Sw) (hS : Sw ≤ o.S) (hal : (reg o.m .rdi).toNat % 4 = 0) : Eventually (Host.step) post st := by
   obtain ⟨σ, f, hpre, h3, hmt, hra⟩ := id ho
   obtain ⟨hpc, hrsp2, hsv, hdf, hfr, hrun, -, -, hpost⟩ := id h
   have hcb := callback hpre h3 hmt

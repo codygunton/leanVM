@@ -78,8 +78,8 @@ private theorem sqCase (h : RingTargetPre m0)
     (hw : EWAt st.data.dmem (loc m0 a) (inputValue m0 j)) (he : EW.sqIter n (inputValue m0 j) = result m0 j)
     (hout : outputOffset j = o) (hother : secondOutput j = some a)
     (cont : ∀ fin, fin.pc = next → rspOf fin.data = rspOf st.data + 8#64 →
-      CalleeResult m0 j ewSqIterStack st.data fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R st := by
+      CalleeResult m0 j ewSqIterStack st.data fin.data → Eventually (Host.step) R fin) :
+    Eventually (Host.step) R st := by
   have hpre : EWSqIterPre st.data := by
     unfold EWSqIterPre
     rw [hdi, hdx]
@@ -103,8 +103,8 @@ private theorem polyCase (h : RingTargetPre m0)
     (hdx : reg st.data .rdx = 64#64) (hcx : reg st.data .rcx = loc m0 32)
     (hw : EWAt st.data.dmem (loc m0 32) (inputValue m0 j)) (himgs : ImagesAt m0 st.data)
     (cont : ∀ fin, fin.pc = next → rspOf fin.data = rspOf st.data + 8#64 →
-      CalleeResult m0 j polyEvalStack st.data fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R st := by
+      CalleeResult m0 j polyEvalStack st.data fin.data → Eventually (Host.step) R fin) :
+    Eventually (Host.step) R st := by
   have hpre : PolyEvalPre st.data := by
     unfold PolyEvalPre SliceOk EWResultOk EWResultApart
     rw [hdi, hsi, hdx, hcx]
@@ -132,8 +132,8 @@ private theorem mulCase (h : RingTargetPre m0)
     (hdi : reg st.data .rdi = loc m0 56) (hsi : reg st.data .rsi = off (fA m0) (24 * p j))
     (hdx : reg st.data .rdx = loc m0 88) (hx : EWAt st.data.dmem (loc m0 88) (inputValue m0 j))
     (cont : ∀ fin, fin.pc = next → rspOf fin.data = rspOf st.data + 8#64 →
-      CalleeResult m0 j ewMulStack st.data fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R st := by
+      CalleeResult m0 j ewMulStack st.data fin.data → Eventually (Host.step) R fin) :
+    Eventually (Host.step) R st := by
   have hj' := finCoeff j
   have hpre : EWMulPre st.data := by
     unfold EWMulPre
@@ -158,7 +158,7 @@ theorem turn_call (hp : Placed code k) (h : RingTargetPre m0)
     (hpoly : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (j : Fin 32) (hh : AtCall m0 j m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + endO j) ∧ AtCall m0 (j.val + 1) st.data)
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + endO j) ∧ AtCall m0 (j.val + 1) st.data)
       ⟨m, Host.addrOf (k + callO j)⟩ := by
   let ra := (Host.addrOf (k + callO j + (callB j).length)).toBitVec
   have hWF := wfBare (ret := ra) (vals := vars m0) h hh.frame.frame.kept
@@ -178,7 +178,7 @@ theorem turn_call (hp : Placed code k) (h : RingTargetPre m0)
   have finish (C : Nat) (hC : F + C ≤ N) (fin : MachineState)
       (hRet : fin.pc = Host.addrOf (k + callO j + (callB j).length))
       (hSP : rspOf fin.data = rspOf st.data + 8#64) (hR : CalleeResult m0 j C st.data fin.data) :
-      Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + endO j) ∧ AtCall m0 (j.val + 1) st.data) fin := by
+      Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + endO j) ∧ AtCall m0 (j.val + 1) st.data) fin := by
     have hf' := hf.call (resultArea h hC hf) L_le hR.saved hSP hR.same slots_bounds
     refine .done _ ⟨hRet.trans (by rw [Nat.add_assoc, call_next j]), hf', ?_, fun ret ↦ ?_⟩
     · refine keepImages hR.same (fun i hlo hhi ↦ ?_) keep

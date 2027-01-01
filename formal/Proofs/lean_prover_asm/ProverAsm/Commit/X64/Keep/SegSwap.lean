@@ -217,7 +217,7 @@ theorem cXs_clear (hp : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuil
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cXs
       (PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own))
     (hd : done (g 27).toNat = false) :
-    Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
+    Eventually (Host.step) (fun s ↦ ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 := by
   have hrt := apre_rt h
   obtain ⟨hlow, h27, hPS⟩ := hA.p
@@ -275,7 +275,7 @@ def AfterSwap (rt : Runtime) (S : Nat) (σ0 : RtState) (st : Builder) (np up : B
     (Absorb.PXs rt S σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st fp done first xs) g s' (rtRel σ0.own)) ∧
   low .W8 (s'.data.regs.get64 .rcx) = low .W8 (BitVec.ofNat 64 0) ∧
   s'.data.dmem.get? A = some 1 ∧ SameOutside s.data.dmem s'.data.dmem (InRange A 1) ∧
-  Eventually (step1 Host.exe) (fun s2 ↦ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
+  Eventually (Host.step) (fun s2 ↦ ∃ m1, Sink.Tail m m1 ∧ ∃ g,
     AtF ka m1 Absorb.fsz σ0 S (Xa m1 st np up ups fp) Absorb.cS
       (Absorb.PS rt S σ0 m1 (Xa m1 st np up ups fp) (Xn m1 st np up ups) st fp done first xs) g s2 (rtRel σ0.own)) s'
 

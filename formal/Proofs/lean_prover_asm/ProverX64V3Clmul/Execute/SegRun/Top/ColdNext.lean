@@ -152,7 +152,7 @@ theorem seg_cold_df {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed Prove
         ∀ e, Kept d' e → SameOutside d' e (InRange (P.tbs 0 + addrOf inTaskDtpoffLabel) 1) →
           (site (c.rebase σ' pn) P σ' l' d').JobRuns c.rt (Pool.SegRun.segJob n J Rd Wr Wc) 16 e (End (c.rebase σ' pn) P σ' d'))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) :
-    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ ColdStop st' ∨ AtStop st' ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ ∃ pn P σ1 l1 d1, (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧ Sofar (c.rebase σ1 pn) σ1 lv tbl d1 ∧
         PoolSite (c.rebase σ1 pn) P σ1 l1 tbl lv d1 ∧
         (∀ o < 2448, d1.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧
@@ -203,7 +203,7 @@ theorem seg_cold {I : Image} {k n Si : Nat} (hp : NativeRustcX64.Placed ProverX6
         ∀ e, Kept d' e → SameOutside d' e (InRange (P.tbs 0 + addrOf inTaskDtpoffLabel) 1) →
           (site (c.rebase σ' pn) P σ' l' d').JobRuns c.rt (Pool.SegRun.segJob n J Rd Wr Wc) 16 e (End (c.rebase σ' pn) P σ' d'))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = c.R) (hdf : st.data.df = false) (hmem : st.data.dmem = d) :
-    Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ ColdStop st' ∨ AtStop st' ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ ∃ pn P σ1 l1 d1, (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧ Sofar (c.rebase σ1 pn) σ1 lv tbl d1 ∧
         PoolSite (c.rebase σ1 pn) P σ1 l1 tbl lv d1 ∧
         (∀ o < 2448, d1.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧

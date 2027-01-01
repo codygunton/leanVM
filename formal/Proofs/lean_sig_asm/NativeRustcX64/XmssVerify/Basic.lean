@@ -262,7 +262,7 @@ variable [Host]
 directive `j` of the function in a state `P r` the machine inevitably reaches `Q r`. -/
 def RegionSpec (P : Run → MachineData → Prop) (j : Nat) (Q : Run → MachineState → Prop) : Prop :=
   ∀ r : Run, Placed Xmss.XmssVerify.code r.k → Callees → r.Pre → ∀ m, P r m →
-    Eventually (step1 Host.exe) (Q r) ⟨m, Host.addrOf (r.k + j)⟩
+    Eventually (Host.step) (Q r) ⟨m, Host.addrOf (r.k + j)⟩
 
 /-- The pc of the function's directive `j`. -/
 def Run.pc (r : Run) (j : Nat) : Int64 := Host.addrOf (r.k + j)

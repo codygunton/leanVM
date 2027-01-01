@@ -139,7 +139,7 @@ theorem E3.OpRun.memCall (h0 : On c s0 L m0) (h : E3.OpRun c s0 L m0 s m) {k : N
     (hWc : ∀ p, Wc p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p ∧
       ¬ iterBytes c p ∧ ¬ InRange (c.slot 1264) 8 p)
     (hbaby : BabyBlocksPos) {R : MachineState → Prop}
-    (hstop : ∀ st, Stp st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, Stp st → Eventually (Host.step) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option GPowHdr),
       On c { s with σ := σ', mem := x', hm := hm', tb := tb' } L st2.data →
@@ -148,8 +148,8 @@ theorem E3.OpRun.memCall (h0 : On c s0 L m0) (h : E3.OpRun c s0 L m0 s m) {k : N
       WordAt st2.data.dmem (c.slot 1264) 8 (s0.r.bytecodeCount s0.r.pc - 1) → rt hm' st2.data →
       (∀ p, InRange c.R walkFrame p → ¬ Wc p → st2.data.dmem.get? p = st1.data.dmem.get? p) →
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 := by
   obtain ⟨hk, hs, hW, hkl⟩ := h.on.leafW hwf hm1 hw hok
   have hnw := h.on.frame_noWrap
   have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl

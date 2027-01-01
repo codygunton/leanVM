@@ -142,8 +142,8 @@ theorem seg_b37 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x : List
     (h1384 : r.WordAt m 864 62) (h120 : r.WordAt m 88 (pos + 1).toUInt64)
     (hY8 : BytesAt m.dmem (r.off 1328) Y)
     (cont : ∀ m', r.StepIn x i E (Y.take 20) (pos + 1) m' →
-      Eventually (step1 Host.exe) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pcAt b37Offset⟩ := by
+      Eventually (Host.step) R ⟨m', if pos + 1 = 15 then r.pcAt b6Offset else r.pcAt b9Offset⟩) :
+    Eventually (Host.step) R ⟨m, r.pcAt b37Offset⟩ := by
   have hwf := r.frame_wfS hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm := r.match_s36 hpre hF hS.1 hR h1384 (ret := 0)
   refine blk_c r hp b37_in_code (List.cons_ne_nil _ _) run_b37 hwf (fun _ h ↦ nomatch h) hm

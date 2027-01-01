@@ -90,7 +90,7 @@ theorem prove_published_on_file_libDf {spec : X64ElfSpec} {lay : X64ElfLayout} {
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
       -- The statement's executor halts.
       (hex : Exec.execute x.prog x.input x.adv = .ok ex),
-      Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
+      Eventually (Host.step) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
   intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hfile hheld hcells hRC hdk hge hrk hS hSw I hMx hv hρ hex
   obtain ⟨hl, hm, F, sp, sq, sv, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11⟩ := ProverAsm.Runtime.X64.proverLayout_facts hX hlay
@@ -119,7 +119,7 @@ theorem prove_published_on_file {spec : X64ElfSpec} {lay : X64ElfLayout} {X : Li
       (_hv : ProverAsm.Statement.ValidInput x) (_hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
       -- The statement's executor halts.
       (hex : Exec.execute x.prog x.input x.adv = .ok ex),
-      Eventually (step1 Host.exe) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
+      Eventually (Host.step) (PublishedEnd C₀ b tb cell off cd (b.rt.budget + 5896) (callMem tb M t) x (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   let : Host := mkX64HostExt spec lay X hX
   intro b x R tb cell off Sw cd M t Block C₀ ex hp hcd hfile hheld hcells hRC hdk hge hrk hS hSw I hMx hv hρ hex
   exact prove_published_on_file_libDf hX hlay hp hcd hfile hheld hcells hRC (.of_contracts hdk hRC) hge hrk hS hSw I hMx hv hρ hex

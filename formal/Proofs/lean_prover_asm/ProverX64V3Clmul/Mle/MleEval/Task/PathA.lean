@@ -28,7 +28,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
 theorem pathA_task (hp : Placed code k) (hS : 160 ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0)
     {st : MachineState} (H : AtHead k m0 56 st) (hn0 : (reg m0 .r8).toNat = 0) :
-    Eventually (step1 Host.exe) (TGoal rt S σ table point m0) st := by
+    Eventually (Host.step) (TGoal rt S σ table point m0) st := by
   have hpre' := hpre
   obtain ⟨hdf0, -, hrt, htab, hlen, -, -, hpl, -, hmo, -, -⟩ := hpre'
   have hst : StackOk m0 S := hrt.1

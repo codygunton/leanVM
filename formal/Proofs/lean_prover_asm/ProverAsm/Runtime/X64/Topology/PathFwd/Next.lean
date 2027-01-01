@@ -126,8 +126,8 @@ theorem scanA (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (
       (∀ st' i e, Loc S p n m0 st'.data 2 s → Pc rA p n m0 st'.data s i e → (reg st'.data .rcx).toNat % 2 ^ 8 = 255 →
         (reg st'.data .r10).toNat % 2 ^ 8 = 1 →
         (i ≠ 0 ∧ st'.pc = Host.addrOf (k + 63) ∨ i = 0 ∧ st'.pc = Host.addrOf (k + 82)) →
-        Eventually (step1 Host.exe) (Goal S p n m0) st') →
-      Eventually (step1 Host.exe) (Goal S p n m0) st := by
+        Eventually (Host.step) (Goal S p n m0) st') →
+      Eventually (Host.step) (Goal S p n m0) st := by
   induction c with
   | zero => intro i st h1 h2; omega
   | succ c ih =>
@@ -225,7 +225,7 @@ theorem clsA (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (h
     (cont : ∀ st' t f, Loc S p n m0 st'.data 2 s → Pc rA p n m0 st'.data s i e →
       Cls m0.dmem (p + BitVec.ofNat 64 s) (i + e) t f → (reg st'.data .rcx).toNat % 2 ^ 8 = t →
       (reg st'.data .r10).toNat % 2 ^ 8 = f → st'.pc = Host.addrOf (k + 82) →
-      Eventually (step1 Host.exe) (Goal S p n m0) st') : Eventually (step1 Host.exe) (Goal S p n m0) st := by
+      Eventually (Host.step) (Goal S p n m0) st') : Eventually (Host.step) (Goal S p n m0) st := by
   have hle := hP.le
   have hs := hL.le
   have v8 : ∀ {E : Env} {R}, EnvOf E st.data R → ((Sym.reg .r8).eval E).toNat = i := fun hE ↦
@@ -260,7 +260,7 @@ theorem clsA (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (h
     have nm : ∀ {E : Env} {st' : MachineState},
         EnvOf E st.data (regsOf 32 m0 (Os m0) [(p + BitVec.ofNat 64 (s + 0), 2)]) → Match E w63b.S0 st'.data →
         In S 32 (NextG m0) rs kp m0 st'.data → st'.pc = Host.addrOf (k + 82) →
-        Eventually (step1 Host.exe) (Goal S p n m0) st' := fun {_ st'} hE hm hI hpc' ↦
+        Eventually (Host.step) (Goal S p n m0) st' := fun {_ st'} hE hm hI hpc' ↦
       cont st' 9 0 (hL.keep hE hm hI (by decide +kernel))
         (hP.keep (hE.keepR hm (q := .r9) rfl) ((congrArg BitVec.toNat (hm.regs .r8 _ rfl)).trans
           (lit_toNat (by decide))) (hE.keepR hm (q := .rax) rfl) (hE.keepR hm (q := .rdx) rfl))
@@ -304,7 +304,7 @@ theorem endA (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (h
     (hf : (reg st.data .r10).toNat % 2 ^ 8 = f)
     (cont : ∀ st' s', s < s' → Loc S p n m0 st'.data 2 s' → reg st'.data .rax = p + BitVec.ofNat 64 s' →
       (reg st'.data .rdx).toNat = n - s' → st'.pc = Host.addrOf (k + 38) →
-      Eventually (step1 Host.exe) (Goal S p n m0) st') : Eventually (step1 Host.exe) (Goal S p n m0) st := by
+      Eventually (Host.step) (Goal S p n m0) st') : Eventually (Host.step) (Goal S p n m0) st := by
   have hle := hP.le
   have hs := hL.le
   have hpos := hP.pos
@@ -376,7 +376,7 @@ theorem endA (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (h
 theorem loopA (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (c : Nat) :
     ∀ s st, n - s ≤ c → st.pc = Host.addrOf (k + 38) → Loc S p n m0 st.data 2 s →
       reg st.data .rax = p + BitVec.ofNat 64 s → (reg st.data .rdx).toNat = n - s →
-      Eventually (step1 Host.exe) (Goal S p n m0) st := by
+      Eventually (Host.step) (Goal S p n m0) st := by
   induction c using Nat.strongRecOn with
   | ind c ih =>
   intro s st hc hpc hL hax hdx
@@ -398,7 +398,7 @@ theorem loopA (hp : NativeRustcX64.Placed code k) (h : NextPre S p n f0 h0 m0) (
     have next : ∀ st' i e t f, Loc S p n m0 st'.data 2 s → Pc rA p n m0 st'.data s i e →
         Cls m0.dmem (p + BitVec.ofNat 64 s) (i + e) t f → (reg st'.data .rcx).toNat % 2 ^ 8 = t →
         (reg st'.data .r10).toNat % 2 ^ 8 = f → st'.pc = Host.addrOf (k + 82) →
-        Eventually (step1 Host.exe) (Goal S p n m0) st' := fun st' i e t f hL' hP hC h1 h2 h3 ↦
+        Eventually (Host.step) (Goal S p n m0) st' := fun st' i e t f hL' hP hC h1 h2 h3 ↦
       endA hp h h3 hL' hP hC h1 h2 fun st2 s' hlt hL2 h4 h5 h6 ↦
         ih (n - s') (by have := hL2.le; omega) s' st2 (Nat.le_refl _) h6 hL2 h4 h5
     refine scanA hp h (n - s) 0 st' (by omega) (by omega) hpc' (hL.keep hE hm hI (by decide +kernel))

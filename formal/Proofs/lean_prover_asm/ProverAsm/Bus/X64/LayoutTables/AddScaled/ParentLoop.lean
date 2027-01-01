@@ -242,7 +242,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 (`uq0`). -/
 theorem uf5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf5 (PUf5 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uq0 (PUq0 rt S σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ .uq0 g'' < μ (.uf 5) g') ∨

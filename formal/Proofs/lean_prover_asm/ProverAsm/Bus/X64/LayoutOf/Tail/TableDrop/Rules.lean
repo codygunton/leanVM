@@ -170,7 +170,7 @@ theorem go_edge (hz : z.Ok) (hA : AtO z k nb wr A (fun _ ↦ bl) (fun g d ↦ G 
 theorem one_step (hp : Placed code k) (hz : z.Ok) (hck : oneCk code cuts z.F nb wr A B σ = true)
     (hA : AtO z k nb wr A (fun _ ↦ bl) (fun g d ↦ G g ∧ Q d) g st) (hAb : ∀ g, blks nb A g = [])
     (hB : ∀ g, blks nb B g = []) (hQ : Loc bl [] Q) (hG : G' (gOf σ (A.envAt k g st.data))) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtO z k nb wr B (fun _ ↦ bl) (fun g d ↦ G' g ∧ Q d) g' st2) st := by
+    Eventually (Host.step) (fun st2 ↦ ∃ g', AtO z k nb wr B (fun _ ↦ bl) (fun g d ↦ G' g ∧ Q d) g' st2) st := by
   unfold oneCk at hck
   split at hck
   · rename_i S0 i hw
@@ -186,7 +186,7 @@ theorem go_free (hz : z.Ok) (hA : AtO z k nb wr A (fun _ ↦ (q, n) :: rest) (fu
     (hfree : FreeSpec z.rt Sr) (hSr : Sr + z.F ≤ z.S) (hck : freeOk z.F nb wr A B Sy rdi = true)
     (hr : rdi.eval (A.envAt k g st.data) = q) (hop : ∀ a, InRegions (blks nb A g) a → InRegions rest a)
     (hQ : Loc rest (blks nb A g) Q) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtO z k nb wr B (fun _ ↦ rest) (fun g d ↦ G g ∧ Q d) g' st2) st1 := by
+    Eventually (Host.step) (fun st2 ↦ ∃ g', AtO z k nb wr B (fun _ ↦ rest) (fun g d ↦ G g ∧ Q d) g' st2) st1 := by
   simp only [freeOk, Bool.and_eq_true, decide_eq_true_eq] at hck
   obtain ⟨⟨k1, k2⟩, k3⟩ := hck
   have hG := (AtO.fact hA).1
@@ -246,7 +246,7 @@ theorem go_call {Stp : MachineState → Prop} {l : Label} {ob : MachineData → 
     (hPre : ∀ σ, HeldO z (gv ++ rest) (blks nb A g) (fun d ↦ G g ∧ (Q1 d ∧ Q d)) σ st1.data → Pre σ st1.data)
     (hop : ∀ a, InRegions (blks nb A g) a → InRegions rest a)
     (hQ : Loc rest (blks nb A g) Q) (hG : G' (gOf σ (A.envAt k g st.data))) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k nb wr B (fun _ ↦ rest) (fun g d ↦ G' g ∧ Q d) g' st2) ∨
+    Eventually (Host.step) (fun st2 ↦ (∃ g', AtO z k nb wr B (fun _ ↦ rest) (fun g d ↦ G' g ∧ Q d) g' st2) ∨
       Stp st2) st1 := by
   rw [goOk, Bool.and_eq_true] at hck
   refine (AtO.callT (τ := Unit) (bl' := fun _ _ ↦ rest) (P' := fun _ g d ↦ G' g ∧ Q d) (rest := rest) hz hA hm hpc hspec
@@ -277,7 +277,7 @@ theorem opt_free (hp : Placed code k) (hz : z.Ok) (hfree : FreeSpec z.rt Sr) (hS
     (hA : AtO z k nb wr A (fun _ ↦ bufB q s c ++ rest) (fun g d ↦ G g ∧ Q d) g st) (hAb : ∀ g, blks nb A g = [])
     (hB : ∀ g, blks nb B0 g = []) (hv : (v.eval (A.envAt k g st.data)).toNat = c)
     (hr : rdi.eval (A.envAt k g st.data) = q) (hQ : Loc rest [] Q) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k nb wr B0 (fun _ ↦ rest) (fun g d ↦ G g ∧ Q d) g' st2) ∨
+    Eventually (Host.step) (fun st2 ↦ (∃ g', AtO z k nb wr B0 (fun _ ↦ rest) (fun g d ↦ G g ∧ Q d) g' st2) ∨
       ∃ g', AtO z k nb wr B (fun _ ↦ rest) (fun g d ↦ G g ∧ Q d) g' st2) st := by
   unfold optCk at hck
   split at hck
@@ -303,7 +303,7 @@ theorem end_free (hp : Placed code k) (hz : z.Ok) (hfree : FreeSpec z.rt Sr) (hS
     (hck : endCk code cuts z.F nb wr A v rdi = true)
     (hA : AtO z k nb wr A (fun _ ↦ bufB q s c) (fun g d ↦ G g ∧ Q d) g st)
     (hv : (v.eval (A.envAt k g st.data)).toNat = c) (hr : rdi.eval (A.envAt k g st.data) = q) :
-    Eventually (step1 Host.exe) (Fin z) st := by
+    Eventually (Host.step) (Fin z) st := by
   unfold endCk at hck
   split at hck
   · rename_i c0 S0 a c1 S1 l hw
@@ -409,7 +409,7 @@ theorem round_end (hp : Placed code k) (hz : z.Ok) (hfree : FreeSpec z.rt Sr) (h
     (hsub : ∀ a, InRange e 24 a → InRegions rest a) (hQ : Loc rest [(e, 24)] Q)
     (hG : ∀ (A : Cut2) (g : Nat → BitVec 64) (d : MachineData), blks nb A g = [(g 40, 24)] → G g →
       (A.envAt k g d).base nb = g 40 → G' (gOf σ (A.envAt k g d))) :
-    Eventually (step1 Host.exe) (fun st2 ↦
+    Eventually (Host.step) (fun st2 ↦
       (m = 0 ∧ ∃ g', AtO z k nb wr E (fun _ ↦ rest) (fun g d ↦ G g ∧ Q d) g' st2) ∨
       (m ≠ 0 ∧ ∃ g', AtO z k nb wr C (fun _ ↦ rest) (fun g d ↦ G' g ∧ Q d) g' st2)) st := by
   have hbase : ∀ {A : Cut2} {g : Nat → BitVec 64} {d : MachineData}, blks nb A g = [(g 40, 24)] →
@@ -424,7 +424,7 @@ theorem round_end (hp : Placed code k) (hz : z.Ok) (hfree : FreeSpec z.rt Sr) (h
   obtain ⟨ck1, ck2⟩ := hck
   -- after the element's own buffer
   have key : ∀ {st : MachineState}, (∃ g, AtO z k nb wr Fr (fun _ ↦ rest) (fun g d ↦ G g ∧ Q d) g st) →
-      Eventually (step1 Host.exe) (fun st2 ↦
+      Eventually (Host.step) (fun st2 ↦
         (m = 0 ∧ ∃ g', AtO z k nb wr E (fun _ ↦ rest) (fun g d ↦ G g ∧ Q d) g' st2) ∨
         (m ≠ 0 ∧ ∃ g', AtO z k nb wr C (fun _ ↦ rest) (fun g d ↦ G' g ∧ Q d) g' st2)) st := fun {st} ⟨g, hA⟩ ↦ by
     have hGg := (AtO.fact hA).1

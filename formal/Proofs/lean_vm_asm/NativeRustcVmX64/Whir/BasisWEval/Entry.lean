@@ -50,8 +50,8 @@ theorem entry (hp : Placed code k) (h : In m0 ba b v)
     (hpl : ∀ L, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.LayoutWPlacement.entryLabel) (LayoutWPlacementPre L)
       (LayoutWPlacementPost L)) {R : MachineState → Prop}
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + b4Offset) → A4 m0 ba b v st.data →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   let p := reg m0 .rsi
   let ret0 := (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have hwf : (envB m0 m0 [(p, 56)] ret0).WF := h.wf1 (fun _ hx ↦ hx) h.basis

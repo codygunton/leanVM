@@ -202,7 +202,7 @@ theorem CallAt.imp {l : Label} {P : MachineData → Prop} {Q : MachineData → M
 
 /-- **The machine's steps**, with no bound on their accesses. -/
 def Conf.all : Conf where
-  tr := step1 Host.exe
+  tr := Host.step
   Rd _ := True
   Wr _ := True
   X := rtBytes

@@ -31,8 +31,8 @@ theorem At2.walkOk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List
       | some lv => lv.all chk
       | none => false) = true)
     (hret : ∀ lf, chk lf = true → lf.stop.RetOk (A.envAt k g st.data) k) {R : MachineState → Prop}
-    (cont : ∀ lf, chk lf = true → ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (cont : ∀ lf, chk lf = true → ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   split at hw
   · rename_i lv hr
     have hall := List.all_eq_true.mp hw

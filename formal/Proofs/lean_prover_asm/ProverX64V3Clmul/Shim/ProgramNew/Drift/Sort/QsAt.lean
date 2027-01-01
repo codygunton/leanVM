@@ -48,7 +48,7 @@ theorem qs_at (hb : Base rt S σ xs [] m0) (hS : F ≤ S) (h14 : xs.length ≤ 2
       ElemsAt EntAt 32 d2.dmem (reg m0 .rdi) (P ++ M' ++ R) →
       (∀ a, Kit.FrameByte F m0 a → d2.dmem.get? a = st1.data.dmem.get? a) →
       Q' (gOf σ' (A.envAt k g st.data)) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2) st1 := by
   obtain ⟨hdf, hinv, -, -, -, -⟩ := hA.p
   have hww := (Kit.ww_of_callOk2 hok).1

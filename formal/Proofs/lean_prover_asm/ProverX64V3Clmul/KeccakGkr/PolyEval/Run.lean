@@ -515,8 +515,8 @@ theorem run_fS (P : PolyEvalPre rt S σ s m0)
     {R : MachineState → Prop}
     (cont : ∀ st', Match (fEnv m0 d ret) S' st'.data →
       PcOk (fEnv m0 d ret) x (Host.addrOf (kb + b.length)) st' → st'.data.df = d.df →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf kb⟩ :=
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R ⟨d, Host.addrOf kb⟩ :=
   (match_fS hrsp hg).df_then (exec_then (R := fun st' ↦ Match (fEnv m0 d ret) S' st'.data ∧
       PcOk (fEnv m0 d ret) x (Host.addrOf (kb + b.length)) st') hb hx (fEnv_wf P hk)
     (fun l h ↦ hret l h) (match_fS hrsp hg) fun _ h1 h2 ↦ .done _ ⟨h1, h2⟩)
@@ -531,8 +531,8 @@ theorem In.run (P : PolyEvalPre rt S σ s m0) {pbuf : BitVec 64} {σc : RtState}
     {R : MachineState → Prop}
     (cont : ∀ st', Match (fEnv m0 st.data ret) S' st'.data →
       PcOk (fEnv m0 st.data ret) x (Host.addrOf (kb + b.length)) st' → st'.data.df = false →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨d, pc⟩ := st
   simp only at hpc I cont
   subst hpc

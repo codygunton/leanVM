@@ -35,9 +35,9 @@ variable [Host] {r : Run}
 /-- **A level's end**: from `N3 r c z` at `b68`, the next level at `b40`, or the tail at `b69`. -/
 theorem node_end (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     {c z : Nat} {m : MachineData} (h : N3 r c z m) {R : MachineState → Prop}
-    (cont : ∀ m', AtNode r c (z + 1) m' → Eventually (step1 Host.exe) R ⟨m', r.pc b40Offset⟩)
-    (cont' : z + 1 = 10 → ∀ m', AtTail r c m' → Eventually (step1 Host.exe) R ⟨m', r.pc b69Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b68Offset⟩ := by
+    (cont : ∀ m', AtNode r c (z + 1) m' → Eventually (Host.step) R ⟨m', r.pc b40Offset⟩)
+    (cont' : z + 1 = 10 → ∀ m', AtTail r c m' → Eventually (Host.step) R ⟨m', r.pc b69Offset⟩) :
+    Eventually (Host.step) R ⟨m, r.pc b68Offset⟩ := by
   obtain ⟨hF, hK, hz, h15, h12, hrbx0, hrbp0, hout⟩ := h
   have hc16 := hK.1.1.hc
   have hlw := NativeRustc.length_wordBytes

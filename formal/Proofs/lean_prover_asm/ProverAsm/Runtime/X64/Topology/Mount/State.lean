@@ -369,7 +369,7 @@ theorem Fm.stepB {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {regs : Lis
     (hin : ∀ w ∈ Ws, ∀ p, InRange w.1 w.2 p → WrF S m0 p) {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st',
       FmLeaf rt S σ0 R m0 σ L ex' st.data Ws (fenv m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) k lf st' →
-        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st := by
+        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st := by
   have hWw : ∀ w ∈ Ws, Win S m0 st.data w := fun w hw ↦ hwin w (List.mem_append_left _ hw)
   have hwf := wenv_wf (ret := (Host.addrOf (k + j)).toBitVec) he.stk hS (hC.body.stack he.pre no_blk) hwin hpw hap
   refine wstep (j := j) hp hw hwf hpc hj hro hsz
@@ -416,7 +416,7 @@ theorem Fm.step {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {regs : List
     (hin : ∀ w ∈ Ws, ∀ p, InRange w.1 w.2 p → WrF S m0 p) {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st',
       FmLeaf rt S σ0 R m0 σ L ex' st.data Ws (fenv m0 Ws Rs st.data (Host.addrOf (k + j)).toBitVec) k lf st' →
-        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
+        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st :=
   Fm.stepB hp hw he hS hC Ws Rs hpc hj hro hsz hwin hpw hap hr hl hk ha trivial lim hlim hlo hsub hms hin cont
 
 /-- **A walk that writes its frame only**, and reads the ranges `Rs`. -/
@@ -442,7 +442,7 @@ theorem Fm.stepR {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {regs : Lis
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st',
       FmLeaf rt S σ0 R m0 σ L ex' st.data [] (fenv m0 [] Rs st.data (Host.addrOf (k + j)).toBitVec) k lf st' →
-        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
+        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st :=
   Fm.step hp hw he hS hC [] Rs hpc hj hro hsz hwin .nil (fun _ h ↦ nomatch h) hr hl hk ha lim hlim hlo hsub hms
     (fun _ h ↦ nomatch h) cont
 
@@ -456,7 +456,7 @@ theorem Fm.step0 {cuts : List Nat} {i j : Nat} {lv : List Leaf} (hp : NativeRust
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st',
       FmLeaf rt S σ0 R m0 σ L ex' st.data [] (fenv m0 [] [] st.data (Host.addrOf (k + j)).toBitVec) k lf st' →
-        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
+        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st :=
   Fm.stepR hp hw he hS hC [] hpc hj rfl ⟨rfl, trivial⟩ (fun _ h ↦ nomatch h) trivial trivial (fun _ h ↦ nomatch h)
     trivial lim hlim hlo hsub hms cont
 
@@ -472,7 +472,7 @@ theorem Fm.stepS {cuts : List Nat} {i j : Nat} {l : Label} {lv : List Leaf} (hp 
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', FmLeaf rt S σ0 R m0 σ L ex' st.data []
       (fenv m0 [] [(gotAddr l, 8)] st.data (Host.addrOf (k + j)).toBitVec) k lf st' →
-        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
+        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st :=
   Fm.stepR hp hw he hS hC [(gotAddr l, 8)] hpc hj rfl ⟨rfl, rfl, trivial⟩
     (fun r hr ↦ by rw [List.mem_singleton] at hr; subst hr; exact hs.1) trivial ⟨rfl, trivial⟩
     (fun w hw ↦ by rw [List.mem_singleton] at hw; subst hw; exact slot_kn hs.2) trivial lim hlim hlo hsub hms cont
@@ -730,7 +730,7 @@ theorem Fm.retF (h : Fm rt S σ0 R m0 0 σ L ex st.data) (he : Ent rt S σ0 tb m
 /-- A contract whose run may stop, from a state at its entry. -/
 theorem stop_apply {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (h : TopoOrStop entry P Q) (hpc : st.pc = entry) (hP : P st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
       Q st.data st'.data) ∨ TopoStop st') st := by
   obtain ⟨m, pc⟩ := st
   simp only at hpc

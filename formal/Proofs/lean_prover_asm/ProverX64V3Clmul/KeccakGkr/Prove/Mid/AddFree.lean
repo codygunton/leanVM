@@ -117,7 +117,7 @@ theorem free_stepMu (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hPB : ∀ d : MachineData, d.df = false → MidRun c bl d →
       (∀ b' ∈ bl, AgreeOn st.data.dmem d.dmem b'.1 b'.2) →
       AgreeOn st.data.dmem d.dmem (BitVec.ofNat 64 (fr c 1560)) 384 → PB g d) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2 (rtRel (RelC c))) st1 := by
+    Eventually (Host.step) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2 (rtRel (RelC c))) st1 := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   let env := A.envAt k g st.data
   have hb0 := region0 hA hA0
@@ -221,7 +221,7 @@ theorem σTab_93 {env : Env} : gOf σTab env 93 = addrOf redLabel := by
 /-- **After the accumulators' `free`** (`c1597`): the table brought in, at `c1598`. -/
 theorem c1597_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1597 (fun g d ↦ PAcc c (sp1 c) g d) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1598 (P1598 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨cW, cWm⟩ := w1597_ok
   refine At2.walk hp hA w1597 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ⟨_,
@@ -238,7 +238,7 @@ buffer freed (`c1597`), then the table (`c1597_step`). -/
 theorem c1590_step (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1590 (P1590 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1598 (P1598 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨r8, rdi, cW0, cW1⟩ := w1590_ok
   obtain ⟨cWf, cWm⟩ := w1590_mu

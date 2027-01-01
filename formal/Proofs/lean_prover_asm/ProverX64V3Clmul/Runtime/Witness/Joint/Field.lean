@@ -54,7 +54,7 @@ end
 /-- **C1.01 on the joint host**: `clmul` returns the product of `3` and `5`. -/
 theorem c101_joint : ∃ (k : Nat) (m : MachineData), Placed ProverX64V3Clmul.Verifier.FieldClmul.code k ∧
     ProverAsm.Bus.X64.LayoutTables.ClmulPre 48 m ∧ reg m .rdi = 3#64 ∧ reg m .rsi = 5#64 ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ProverAsm.Bus.X64.LayoutTables.ClmulPost 48 m st.data)
       ⟨m, Kraken.label! ProverAsm.Bus.X64.LayoutTables.clmulLabel⟩ := by
   obtain ⟨_⟩ := WarmProve.end_exists
@@ -79,7 +79,7 @@ theorem inv_pre [End] : ProverX64V3Clmul.Field.Inv.InvPre (mCall [] 3 0 0) :=
 /-- **C1.03 on the joint host**: `F64::inv` returns the inverse of `3`. -/
 theorem c103_joint : ∃ (k kf : Nat) (m : MachineData), Placed ProverX64V3Clmul.Field.F64Inv.code k ∧
     Placed ProverX64V3Clmul.Field.Gf264Frobenius.code kf ∧ ProverX64V3Clmul.Field.Inv.InvPre m ∧ reg m .rdi = 3#64 ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ProverX64V3Clmul.Field.Inv.InvPost m st.data)
       ⟨m, Kraken.label! ProverX64V3Clmul.Field.F64Inv.entryLabel⟩ := by
   obtain ⟨_⟩ := WarmProve.end_exists
@@ -170,7 +170,7 @@ theorem once_pre (f : Int64) : OncePre (wrt 64) 64 sT f (mOnce f) := by
 omit [End] in
 /-- **The closure's run**: one `retq`. -/
 theorem ret_run {k : Nat} (hk : Host.prog[k]? = some retD) {σ : RtState} {m1 : MachineData} (h : RtPre (wrt 64) 64 σ m1) :
-    Eventually (step1 Host.exe) (fun st ↦ st = ⟨afterRet m1, retOf m1⟩) ⟨m1, Host.addrOf k⟩ := by
+    Eventually (Host.step) (fun st ↦ st = ⟨afterRet m1, retOf m1⟩) ⟨m1, Host.addrOf k⟩ := by
   have hs := h.1
   have hslot : Mapped m1.dmem (rspOf m1) 8 := fun i hi => by
     have := hs.2.2 (64 + i) (by omega)
@@ -184,15 +184,15 @@ end
 /-- **C12.14 on the joint host** (`onceCallState_spec`): the call of `Once::call` with a closure that returns at once. -/
 theorem c1214_state_joint : ∃ (k : Nat) (f : Int64) (σ : RtState) (m : MachineData),
     Placed ProverX64V3Clmul.Isa.OnceCall.code k ∧
-    (∀ m1, OnceStateCallback (wrt 64) 64 σ m m1 → Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m1 ∧
+    (∀ m1, OnceStateCallback (wrt 64) 64 σ m m1 → Eventually (Host.step) (fun st ↦ st.pc = retOf m1 ∧
       rspOf st.data = rspOf m1 + 8#64 ∧ (∃ w, OnceStateReturn σ w m m1 st.data) ∧ st.data = afterRet m1) ⟨m1, f⟩) ∧
     OncePre (wrt 64) 64 σ f m ∧ WordAt m.dmem (reg m .rdi) 4 3 ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       OnceStatePost (wrt 64) 64 σ (fun _ m1 m2 ↦ m2 = afterRet m1) m st.data) ⟨m, Kraken.label! onceCallLabel⟩ := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨k, hk⟩ := placedS_Isa_OnceCall
   obtain ⟨i, hi⟩ := site_ret
-  have hcl : ∀ m1, OnceStateCallback (wrt 64) 64 sT (mOnce (Host.addrOf i)) m1 → Eventually (step1 Host.exe) (fun st ↦
+  have hcl : ∀ m1, OnceStateCallback (wrt 64) 64 sT (mOnce (Host.addrOf i)) m1 → Eventually (Host.step) (fun st ↦
       st.pc = retOf m1 ∧ rspOf st.data = rspOf m1 + 8#64 ∧ (∃ w, OnceStateReturn sT w (mOnce (Host.addrOf i)) m1 st.data) ∧
       st.data = afterRet m1) ⟨m1, Host.addrOf i⟩ := fun m1 h1 => (ret_run hi h1.1.2.2.2.2.2.2).mono fun st e => by
     subst e
@@ -206,15 +206,15 @@ theorem c1214_state_joint : ∃ (k : Nat) (f : Int64) (σ : RtState) (m : Machin
 /-- **C12.14 on the joint host** (`onceCall_spec`): the same call. The closure leaves the word, and the call ends with the
 word `0`. -/
 theorem c1214_joint : ∃ (k : Nat) (f : Int64) (σ : RtState) (m : MachineData), Placed ProverX64V3Clmul.Isa.OnceCall.code k ∧
-    (∀ m1, OnceCallback (wrt 64) 64 σ m m1 → Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m1 ∧
+    (∀ m1, OnceCallback (wrt 64) 64 σ m m1 → Eventually (Host.step) (fun st ↦ st.pc = retOf m1 ∧
       rspOf st.data = rspOf m1 + 8#64 ∧ OnceReturn σ m m1 st.data ∧ st.data = afterRet m1) ⟨m1, f⟩) ∧
     OncePre (wrt 64) 64 σ f m ∧ WordAt m.dmem (reg m .rdi) 4 3 ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ WordAt st.data.dmem (reg m .rdi) 4 0)
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ WordAt st.data.dmem (reg m .rdi) 4 0)
       ⟨m, Kraken.label! onceCallLabel⟩ := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨k, hk⟩ := placedS_Isa_OnceCall
   obtain ⟨i, hi⟩ := site_ret
-  have hcl : ∀ m1, OnceCallback (wrt 64) 64 sT (mOnce (Host.addrOf i)) m1 → Eventually (step1 Host.exe) (fun st ↦
+  have hcl : ∀ m1, OnceCallback (wrt 64) 64 sT (mOnce (Host.addrOf i)) m1 → Eventually (Host.step) (fun st ↦
       st.pc = retOf m1 ∧ rspOf st.data = rspOf m1 + 8#64 ∧ OnceReturn sT (mOnce (Host.addrOf i)) m1 st.data ∧
       st.data = afterRet m1) ⟨m1, Host.addrOf i⟩ := fun m1 h1 => (ret_run hi h1.2.2.2.2.2.2).mono fun st e => by
     subst e

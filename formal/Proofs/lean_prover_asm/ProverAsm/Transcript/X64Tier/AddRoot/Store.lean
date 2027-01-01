@@ -181,7 +181,7 @@ theorem duplex_call {c : Call} (he : Entry c) (hD : DuplexSpec) {A B : Cut} (hrs
     {σ : List (Nat × Sym)} (hok : callOk σ [] A B 3 S [(0, 0, frameSize)] climD = true)
     (hal : B.aliases = []) (hbd : ∀ q ∈ B.bounds, q ∈ aligned)
     (hl : ∀ d, Lanes c.bs (gCall σ [] (A.envAt k g st.data) d)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => At k c.m0 frameSize B (X c) (Pd c s0) (gCall σ [] (A.envAt k g st.data) st2.data)
         st2) st1 := by
   obtain ⟨hr0, hr1, -⟩ := regions01 hrs hA

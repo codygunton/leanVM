@@ -31,7 +31,7 @@ theorem entry_mal (hmal : MallocSpec rt Sc) (hSc : Sc + fsz ≤ S) (C : Ctx rt S
     (I : Inp f w cp pp m0) (hA : AtS k rt S fsz 72 σ0 m0 entry (fun _ ↦ []) (fun _ _ ↦ True) g st) {st' : MachineState}
     (hm : Match (entry.envAt k g st.data) wEntry.S1 st'.data)
     (hpc : Stop.Ok (entry.envAt k g st.data) k st' (.call "malloc" pm1.i)) (h0 : f.coeffs.size ≠ 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtS k rt S fsz 72 σ0 m0 pm1
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtS k rt S fsz 72 σ0 m0 pm1
       (fun g ↦ mal (g 25) (24 * f.coeffs.size)) (P1 f cp) g' st') st' := by
   have hb := bases hA rfl rfl
   obtain ⟨σ, H, -⟩ := id hA.p
@@ -49,7 +49,7 @@ theorem entry_mal (hmal : MallocSpec rt Sc) (hSc : Sc + fsz ≤ S) (C : Ctx rt S
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + fsz ≤ S)
     (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     (hA : AtS k rt S fsz 72 σ0 m0 entry (fun _ ↦ []) (fun _ _ ↦ True) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', AtS k rt S fsz 72 σ0 m0 pm1 (fun g ↦ mal (g 25) (24 * f.coeffs.size)) (P1 f cp) g' st') ∨
       (∃ g', AtS k rt S fsz 72 σ0 m0 nk (bl1 f) (PK f w false) g' st') ∨
       ∃ g', AtS k rt S fsz 72 σ0 m0 z2 (bl1 f) (PK f w true) g' st') st := by
@@ -123,7 +123,7 @@ theorem tgt1 (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0
 /-- **After the first `malloc`**: a failed allocation, or the loop. -/
 theorem pm1_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     (hA : AtS k rt S fsz 72 σ0 m0 pm1 (fun g ↦ mal (g 25) (24 * f.coeffs.size)) (P1 f cp) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocStop st' ∨
       ∃ g', AtS k rt S fsz 72 σ0 m0 hd1 (bl1 f) (PH1 f w cp) g' st') st := by
   have hb := bases hA rfl rfl
   obtain ⟨σ, H, -, h20, h21, h0, hal⟩ := id hA.p
@@ -151,7 +151,7 @@ theorem pm1_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) 
 /-- **Coefficient `i`'s product.** -/
 theorem hd1_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     (hA : AtS k rt S fsz 72 σ0 m0 hd1 (bl1 f) (PH1 f w cp) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', AtS k rt S fsz 72 σ0 m0 rq1 (bl1 f) (PQ1 f w cp) g' st' ∧ g' 28 = g 28) st := by
   have hb := bases hA rfl rfl
   obtain ⟨σ, H, -, i, hL⟩ := id hA.p
@@ -166,7 +166,7 @@ theorem hd1_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) 
 /-- **Coefficient `i`'s product stored**: the next one, or the buffer is done. -/
 theorem rq1_step (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     (hA : AtS k rt S fsz 72 σ0 m0 rq1 (bl1 f) (PQ1 f w cp) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', AtS k rt S fsz 72 σ0 m0 hd1 (bl1 f) (PH1 f w cp) g' st' ∧ (g' 28).toNat < (g 28).toNat) ∨
       (∃ g', AtS k rt S fsz 72 σ0 m0 nk (bl1 f) (PK f w false) g' st') ∨
       ∃ g', AtS k rt S fsz 72 σ0 m0 z2 (bl1 f) (PK f w true) g' st') st := by

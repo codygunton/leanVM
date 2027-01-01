@@ -163,7 +163,7 @@ theorem back (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 m0) (hS : 48
     (hi : i = 17 ∨ i = 29) (hlt : (reg m0 .rcx).toNat < 2 ^ 63) (hpc : st.pc = Host.addrOf (k + i))
     (h0 : reg st.data .rax = 0 → L.Perm (old m0))
     (h1 : reg st.data .rax ≠ 0 → L.Perm [(reg st.data .rax, (reg m0 .rcx).toNat)]) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st := by
   rcases hi with rfl | rfl
   · refine wstep (Ws := [(reg m0 .rdi, 24)]) (Rs := rds) (j := 0) hp w17 (env_wf he hS hM.body) hpc
       (by decide +kernel) rfl ⟨rfl, rfl, rfl, rfl, trivial⟩ ⟨hM.fr.rsp, hM.rbx.trans (BitVec.add_zero _).symm, trivial⟩
@@ -237,7 +237,7 @@ theorem mid_walk (he : Ent rt S σ0 m0) (hS : 48 ≤ S) {m1 : MachineData} (hM :
 theorem at24 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (he : Ent rt S σ0 m0) (hS : 48 + S0 ≤ S)
     (hR : σ0.live.Perm (old m0 ++ R)) (h0 : old m0 = []) (hlt : (reg m0 .rcx).toNat < 2 ^ 63)
     (hM : Mid rt S σ0 R m0 σ [] st.data)
-    (hpc : st.pc = Host.addrOf (k + 24)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 24)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hS' : 48 ≤ S := by omega
   have hn := he.pos
   refine wstep (Ws := [(reg m0 .rdi, 24)]) (Rs := rds) (j := 29) hp w24 (env_wf he hS' hM.body) hpc
@@ -273,7 +273,7 @@ theorem at14 (hp : NativeRustcX64.Placed code k) (hrea : ReallocSpec rt S0) (he 
     (hS : 48 + S0 ≤ S) (hR : σ0.live.Perm (old m0 ++ R)) (hz : (reg m0 .rsi).toNat ≠ 0)
     (hlt : (reg m0 .rcx).toNat < 2 ^ 63) (hM : Mid rt S σ0 R m0 σ (old m0) st.data)
     (hdx : reg st.data .rdx = reg m0 .rdx)
-    (hpc : st.pc = Host.addrOf (k + 14)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 14)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hS' : 48 ≤ S := by omega
   have hn := he.pos
   refine wstep (Ws := [(reg m0 .rdi, 24)]) (Rs := rds) (j := 17) hp w14 (env_wf he hS' hM.body) hpc
@@ -306,7 +306,7 @@ theorem at14 (hp : NativeRustcX64.Placed code k) (hrea : ReallocSpec rt S0) (he 
 
 /-- **The entry**: the size's check, then one of the two calls. -/
 theorem at0 (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt S0) (hrea : ReallocSpec rt S0) (he : Ent rt S σ0 m0)
-    (hS : 48 + S0 ≤ S) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    (hS : 48 + S0 ≤ S) : Eventually (Host.step) (Goal rt S σ0 m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS' : 48 ≤ S := by omega
   obtain ⟨R, hR⟩ := he.ok.2.1
   have hB0 : Body rt σ0 (old m0) (Wr S m0) R m0 σ0 (old m0) m0 := Body.start he.pre hR

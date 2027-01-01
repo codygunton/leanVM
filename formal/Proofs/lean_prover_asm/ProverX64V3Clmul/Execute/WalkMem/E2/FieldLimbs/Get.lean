@@ -176,7 +176,7 @@ theorem get_step (hpl : Placed ExecuteMem.code k) {value base len : Nat}
     (H : HintPre c s L i n hp sp (.fieldLimbs value base len) sid m) {st0 : MachineState}
     (hA : AtCell k m (s.r.fp + value) st0) (hpc : st0.pc = Host.addrOf (k + 914))
     (hlt : s.r.fp + value < maxCells) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨
+    Eventually (Host.step) (fun st ↦ AllocAbort st ∨
       GotWord c k s L m s.r.fp base len (s.mem.word (s.r.fp + value)) st) st0 := by
   obtain ⟨hd0, hrsp0, hdf0, -, hrbp0, hr140, hrax0, -⟩ := hA
   have hon0 : On c s L st0.data := H.on.congr hd0 hrsp0 hdf0
@@ -391,7 +391,7 @@ theorem err2_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     (hlt : s.r.fp + value < maxCells) {v : E} {st0 : MachineState}
     (hG : GotWord c k s L m s.r.fp base len v st0) (hpc : st0.pc = Host.addrOf (k + 1768))
     (hgt : maxCells < s.r.fp + base + len) :
-    Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st0 := by
+    Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st0 := by
   obtain ⟨hon0, kl0, hstep0, -⟩ := hG
   have hrun : runHint s.mem s.r (.fieldLimbs value base len) sid = .error .outOfMemory := by
     rw [runHint_fieldLimbs]

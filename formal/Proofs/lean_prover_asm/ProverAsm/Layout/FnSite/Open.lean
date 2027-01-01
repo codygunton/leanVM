@@ -222,7 +222,7 @@ theorem at_open (hC : C.Ok) (hp : Placed C.code k) (h : Caller C rt S Sd σ0 T p
     (W : Way rt σ0 T pool wp cell (addrOf C.vt) sc rs m0 l σ s.data.dmem) (hpc : s.pc = Host.addrOf (k + C.start))
     (hrsp : rspOf s.data = F) (hdf : s.data.df = false) (henv : ∀ r ∈ C.envR.toList,
         reg s.data r = F + BitVec.ofNat 64 C.env) :
-    Eventually (step1 Host.exe) (AtOpen C k rt σ0 T pool wp cell sc rs m0 F l σ s.data) s := by
+    Eventually (Host.step) (AtOpen C k rt σ0 T pool wp cell sc rs m0 F l σ s.data) s := by
   have E := h.ok
   have PP := E.ready.1.2.1 hT
   have hpnw : NoWrap pool 640 := PP.pool.2.2.2.1

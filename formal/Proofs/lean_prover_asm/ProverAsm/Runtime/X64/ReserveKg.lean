@@ -119,7 +119,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ0 : RtState} {h : VecHd
 /-- **The entry's walk**: `len + additional` overflows (`ovf`), or the call of `finish_grow`. -/
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24)
     (hS : Sf + 48 ≤ S) (hpre : ReservePreFor 24 8 false rt S σ0 h m0) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH ovf (fun _ _ => True) g' st') ∨
       (∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ 8 rt σ0 S 24 h m0) g' st' (rtRel (Reserve.RlsR σ0 24 h))))
       ⟨m0, Host.addrOf k⟩ := by
@@ -352,7 +352,7 @@ new capacity and block, and the function returns. -/
 theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor 24 8 false rt S σ0 h m0)
     (hS48 : 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ 8 rt σ0 S 24 h m0) g st (rtRel (Reserve.RlsR σ0 24 h))) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
+    Eventually (Host.step) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor 24 8 rt S σ0 h m0 st'.data) ∨
       AtStop st') st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
@@ -468,7 +468,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor 24 8
 theorem ovf_step (hp : NativeRustcX64.Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     {Q : MachineState → Prop}
     (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH ovf (fun _ _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Q st' ∨ AtStop st') st := by
+    Eventually (Host.step) (fun st' => Q st' ∨ AtStop st') st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wOvf ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st' ⟨hm, hc, hpc⟩

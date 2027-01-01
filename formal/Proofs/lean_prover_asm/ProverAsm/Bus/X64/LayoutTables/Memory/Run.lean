@@ -83,7 +83,7 @@ theorem lcpi_ok (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) {c c' : Cu
 /-- **`malloc(544)`**, from the entry to `m1`: the constant's leaf null or a new block. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 208 ≤ S)
     (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 208 S σ0 m0 m1
+    Eventually (Host.step) (fun st' => ∃ g', AtF k 208 S σ0 m0 m1
       (HMal rt σ0 m0 208 (fun _ => True) (rM []) [] 50 544) g' st') ⟨m0, Host.addrOf k⟩ := by
   have hS : 208 ≤ S := by omega
   have hC := ctxM h hS
@@ -101,7 +101,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 20
 theorem m1_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hS : 208 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 m1 (HMal rt σ0 m0 208 (fun _ => True) (rM []) [] 50 544) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 b1
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 b1
       (fun g d => Held rt σ0 m0 208 (fun _ => True) (rM []) [(g 50, 544)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM1 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -119,7 +119,7 @@ address's words the ghosts 22 to 24. -/
 theorem b1_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hS : 208 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 b1 (fun g d => Held rt σ0 m0 208 (fun _ => True) (rM []) [(g 50, 544)] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 208 S σ0 m0 x1
+    Eventually (Host.step) (fun st' => ∃ g', AtF k 208 S σ0 m0 x1
       (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rM [(32, constant eGen)]) []) g' st') st := by
   have hC := ctxM h hS
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wB1 ⟨trivial, trivial⟩
@@ -143,7 +143,7 @@ omit [TakesAlloc Stp] in
 theorem x1_step (hp : Placed code k) (hcol : ColTo Stp rt Sr) (hSr : Sr + 208 ≤ S)
     (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 x1 (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rM [(32, constant eGen)]) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 c1
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 c1
       (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rM ([(32, constant eGen)] ++ [(128, col (reg m0 .rdx).toNat 1)]))
         []) g' st') st := by
   have hS : 208 ≤ S := by omega
@@ -166,7 +166,7 @@ theorem c1_step (hp : Placed code k) (hcnt : CountedClosureTo Stp rt Sr) (hSc : 
     (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 c1 (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi))
       (rM ([(32, constant eGen)] ++ [(128, col (reg m0 .rdx).toNat 1)])) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 c2
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 c2
       (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rM [(32, constant eGen)] ([] ++ [(104, rowM m0 fA vs 1)])) [])
         g' st') st := by
   have hS : 208 ≤ S := by omega
@@ -192,7 +192,7 @@ abbrev rC2 (m0 : MachineData) (fA : FormRs) (vs : Vector FormRs 3) : GRecs :=
 theorem c2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 208 ≤ S)
     (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 c2 (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 208 S σ0 m0 m2
+    Eventually (Host.step) (fun st' => ∃ g', AtF k 208 S σ0 m0 m2
       (HMal rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [] 51 8) g' st') st := by
   have hS : 208 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wC2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -206,7 +206,7 @@ theorem c2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 208 �
 theorem m2_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) (hS : 208 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 m2 (HMal rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [] 51 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 b2
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 b2
       (fun g d => Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [(g 51, 8)] g d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM2 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -224,7 +224,7 @@ theorem b2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 208 �
     (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 b2
       (fun g d => Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [(g 51, 8)] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 208 S σ0 m0 m3
+    Eventually (Host.step) (fun st' => ∃ g', AtF k 208 S σ0 m0 m3
       (fun g d => HMal rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [(g 51, 8)] 52 544 g d) g' st') st := by
   have hS : 208 ≤ S := by omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wB2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -240,7 +240,7 @@ theorem m3_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 m3
       (fun g d => HMal rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [(g 51, 8)] 52 544 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 b3
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 b3
       (fun g d => Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [(g 51, 8), (g 52, 544)] g d) g' st')
       st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM3 ⟨rfl, trivial, trivial⟩
@@ -261,7 +261,7 @@ theorem b3_step (hp : Placed code k) (h : MemoryPre rt S H σ0 bP bL lP lL fA tA
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 b3
       (fun g d => Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rC2 m0 fA vs) [(g 51, 8), (g 52, 544)] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 208 S σ0 m0 x3
+    Eventually (Host.step) (fun st' => ∃ g', AtF k 208 S σ0 m0 x3
       (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rM ([(32, constant eGen)] ++ [(80, col (reg m0 .rdx).toNat 0)])
         ([] ++ [(104, rowM m0 fA vs 1)])) []) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wB3 ⟨trivial, trivial⟩
@@ -285,7 +285,7 @@ theorem x3_step (hp : Placed code k) (hcnt : CountedClosureTo Stp rt Sr) (hSc : 
     (h : MemoryPre rt S H σ0 bP bL lP lL fA tA vs tv m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 208 S σ0 m0 x3 (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi))
       (rM ([(32, constant eGen)] ++ [(80, col (reg m0 .rdx).toNat 0)]) ([] ++ [(104, rowM m0 fA vs 1)])) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 c3
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 208 S σ0 m0 c3
       (Held rt σ0 m0 208 (AddrG m0 (reg m0 .rsi)) (rM [(32, constant eGen)]
         ([] ++ [(104, rowM m0 fA vs 1)] ++ [(152, rowM m0 fA vs 0)])) []) g' st') st := by
   have hS : 208 ≤ S := by omega

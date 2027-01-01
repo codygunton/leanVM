@@ -527,7 +527,7 @@ theorem inv_specR (hlift : ∀ s P, step1Acc Rd Wr Host.exe s P → tr s P)
 /-- **`F64::inv` meets its contract**, `frobenius` placed too. -/
 theorem inv_spec (hp : Placed code k) (hpF : Placed Gf264Frobenius.code kf) :
     Spec (Kraken.Labels.label! entryLabel) InvPre InvPost := fun m hm =>
-  inv_specR (Rd := fun _ => True) (Wr := fun _ => True) (tr := step1 Host.exe)
+  inv_specR (Rd := fun _ => True) (Wr := fun _ => True) (tr := Host.step)
     (fun _ _ h => Kraken.Effects.AllAcc.all h) hp hpF m
     ⟨hm, fun _ _ => ⟨trivial, trivial⟩, fun _ _ => trivial, fun _ _ => trivial⟩
 

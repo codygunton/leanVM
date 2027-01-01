@@ -86,8 +86,8 @@ theorem tail_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S) {s
       s'.mem = s.mem ∧ s'.r = s.r ∧ s'.ks = s.ks ∧ s'.es = s.es ∧ s'.rh = s.rh ∧ s'.hk = s.hk →
       KeepsPut c st.data st'.data →
       (∀ t < 3, ∀ v, WordAt st.data.dmem (c.slot (2276 + 4 * t)) 4 v →
-        WordAt st'.data.dmem (c.slot (2276 + 4 * t)) 4 v) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        WordAt st'.data.dmem (c.slot (2276 + 4 * t)) 4 v) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hR := h.run
   have hon := hR.on
   have hfS : "free" ∈ runtimeSyms := by simp [runtimeSyms]
@@ -212,7 +212,7 @@ theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
     (hD : RoundsDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m st.data)
     (hpc : st.pc = Host.addrOf (k + 5750)) (hlt : s0.r.fp + out < maxCells)
     (hrcx : reg st.data .rcx = BitVec.ofNat 64 (s0.r.fp + out)) :
-    Eventually (step1 Host.exe) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st := by
+    Eventually (Host.step) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st := by
   set offs := keccakOffsets mo tail b8 cap out xs with hoffs
   set ys := LeanVM.Semantics.keccakF1600 lanes with hys
   set base := s0.r.fp + out with hbase

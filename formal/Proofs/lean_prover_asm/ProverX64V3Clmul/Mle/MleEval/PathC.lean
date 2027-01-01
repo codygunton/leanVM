@@ -40,7 +40,7 @@ theorem tail_c (hp : Placed code k) (hfree : FreeSpec rt Sc) (hS : evalStack Sc 
     {st : MachineState}
     (H : AtC261 k rt S σ (mleDisp T pool wp cell sc σ.thr) sc.lines table point m0 σc Lc p st)
     (hn3 : 3 ≤ (reg m0 .r8).toNat) :
-    Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m0) st := by
+    Eventually (Host.step) (Goal rt S σ T pool wp cell sc table point m0) st := by
   have hP := hpre.parts
   have hd0 := hP.dispAt
   have hpre0 := hpre
@@ -299,7 +299,7 @@ theorem pathC (hp : Placed code k) (hPE : PackedEqSpecAlloc rt Sc (mleDisp T poo
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState} (H : AtHead k m0 25 st)
     (hn3 : 3 ≤ (reg m0 .r8).toNat) :
-    Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m0) st :=
+    Eventually (Host.step) (Goal rt S σ T pool wp cell sc table point m0) st :=
   packed_call hp hPE hS hSc hpre H hn3 (fun _ h ↦ .inr (h.weaken And.left)) fun _ _ _ _ H1 ↦
     rows_c hp hmal hS hpre H1 hn3 (fun _ h ↦ .inr h.to_if) fun _ _ _ H2 ↦
       fold_c hp hfold hS hpre H2 hn3 fun _ _ H3 ↦

@@ -200,7 +200,7 @@ def PubSpec {code : List Directive} {K : DispSite} (D : DispCode code K) (k : Na
   ∀ (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) (g : Nat → BitVec 64)
     (st0 : MachineState) (W : BitVec 64 → Prop) (lines : Nat → BitVec 64 × Nat) (bl : List Region)
     (σc : RtState) (st : MachineState), AtHead K k c A P g st0 W lines bl σc n st →
-    Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd st.data st' ∨
+    Eventually (Host.step) (fun st' ↦ AtDrain K k c n Sd st.data st' ∨
       AtInl K k c D.rs st.data st') st
 
 /-- **A dispatch**: from the head, under `drain`'s contract on the published job (`Sd` bytes of
@@ -233,7 +233,7 @@ def DispSpec {code : List Directive} {K : DispSite} (D : DispCode code K) (_I : 
     (∀ st', AtTramp K k c n st.data st' → PreI σc lines st'.data) →
     (n = 0 → Val σc lines σc lines st.data st.data) →
     AtHead K k c A P g st0 W lines bl σc n st →
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ σ' lines', AtDone K k c A P g st0 W lines bl σc Bf Val st.data σ' lines' st') st
 
 /-- **A dispatch's pool path** (`fold_reduce`'s, whose inline path is the site's own): as
@@ -256,7 +256,7 @@ def DispSpecPool {code : List Directive} {K : DispSite} (D : DispCode code K) (k
         Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val m m') →
     (∀ st', AtDrain K k c n Sd st.data st' → PreD σc lines st'.data) →
     AtHead K k c A P g st0 W lines bl σc n st →
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       (∃ σ' lines', AtDone K k c A P g st0 W lines bl σc Bf Val st.data σ' lines' st') ∨
       AtInl K k c D.rs st.data st') st
 

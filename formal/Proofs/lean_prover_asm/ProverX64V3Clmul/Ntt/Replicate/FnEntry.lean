@@ -321,8 +321,8 @@ theorem tls_leaf (h : X.Pre rt) {St : Nat} (htls : TlsGetAddrSpec rt St (X.sc.tb
     (hqe : q.eval (entryEnv k X) = BitVec.ofNat 64 X.R) {st : MachineState}
     (hm : Match (entryEnv k X) S st.data) (hpc : st.pc = Kraken.label! "__tls_get_addr@PLT")
     (hret : retOf st.data = Host.addrOf (k + 52)) {Q : MachineState → Prop}
-    (cont : ∀ σ1 st, AtTask k rt X σ1 st → Eventually (step1 Host.exe) Q st) :
-    Eventually (step1 Host.exe) Q st := by
+    (cont : ∀ σ1 st, AtTask k rt X σ1 st → Eventually (Host.step) Q st) :
+    Eventually (Host.step) Q st := by
   have hS176 : 176 ≤ X.S := by omega
   have hS1 := h.stackOk.1
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS176
@@ -501,8 +501,8 @@ theorem tls_leaf (h : X.Pre rt) {St : Nat} (htls : TlsGetAddrSpec rt St (X.sc.tb
 `__tls_get_addr`. -/
 theorem entry (hp : Placed code k) (h : X.Pre rt) {St : Nat} (htls : TlsGetAddrSpec rt St (X.sc.tbs 0))
     (hplt : PltJmp "__tls_get_addr") (hSt : St + 176 ≤ X.S) {Q : MachineState → Prop}
-    (cont : ∀ σ1 st, AtTask k rt X σ1 st → Eventually (step1 Host.exe) Q st) :
-    Eventually (step1 Host.exe) Q ⟨X.m0, Kraken.label! fnLabel⟩ := by
+    (cont : ∀ σ1 st, AtTask k rt X σ1 st → Eventually (Host.step) Q st) :
+    Eventually (Host.step) Q ⟨X.m0, Kraken.label! fnLabel⟩ := by
   rw [show Kraken.label! fnLabel = Host.addrOf (k + 0) from hp.label entry_at]
   have hS176 : 176 ≤ X.S := by omega
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS176

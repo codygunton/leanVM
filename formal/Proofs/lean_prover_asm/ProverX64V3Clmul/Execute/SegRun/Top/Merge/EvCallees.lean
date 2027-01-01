@@ -50,7 +50,7 @@ def SpreadRes [Host] (c : Ctx) (mo : Mem GPow) (k : Nat) (w : E) (mo' : Mem GPow
 result `ret`; or a stop, at a capacity overflow only where the merge fails and the program has names (`X`). -/
 def CalleeRun [Host] (X : Prop) (c : Ctx) (σ : RtState) (hm : MemHdrs) (x : Mem GPow) (tb : Option GPowHdr) (rest : List Region)
     (W : BitVec 64 → Prop) (ret : Mem GPow → List Region → MachineData → Prop) (l : Label) (m : MachineData) : Prop :=
-  Eventually (step1 Host.exe) (fun st' ↦
+  Eventually (Host.step) (fun st' ↦
     (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧ ∃ (mo' : Mem GPow) (eb : List Region),
       CallBack c σ hm x (gless mo') tb rest eb W m st'.data ∧ ret mo' eb st'.data) ∨ FailStop X st')
     ⟨m, Kraken.Labels.label! l⟩

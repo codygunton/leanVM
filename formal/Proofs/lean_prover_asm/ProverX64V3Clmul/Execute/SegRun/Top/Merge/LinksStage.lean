@@ -151,7 +151,7 @@ theorem TakenAt.loop [ObPin] (h : TakenAt c i s t yp p n j es' bl own ab σ tb d
 theorem links_stage [ObPin] {rt : Runtime} (C : Callees c) (hr : LinksRehashKept c.rt (c.S + walkFrame))
     (hrs : ReserveAlloc coreReserveSym 4 4 c.rt (c.S + walkFrame)) (hcp : MemcpySpec rt (c.S + walkFrame))
     (h : MidAt c s t yp p n j es' bl own ab σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ LinksOut c s t yp p n j es' own ab st') st := by
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ LinksOut c s t yp p n j es' own ab st') st := by
   have hL := C.layout
   have hK := C.kit
   obtain ⟨it, g, hg, hA⟩ := h.mid.toTake hL hK
@@ -204,7 +204,7 @@ theorem links_stage [ObPin] {rt : Runtime} (C : Callees c) (hr : LinksRehashKept
       P.j = j →
       P.es' = es' → P.own ⊆ own → P.ab = ab → P.Ok0 st.data.dmem → ∀ {v : Nat} {bl : List Region} {σ : RtState}
         {tb : Option GPowHdr}, (lview P.T).fullList.length ≤ v → P.St 3022 bl σ tb [] (P.mem v) st' →
-      Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ LinksOut c s t yp p n j es' own ab st') st' := by
+      Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ LinksOut c s t yp p n j es' own ab st') st' := by
     intro st' P e1 e2 e3 e4 e5 e6 e7 e8 hsub e9 hP v bl σ tb hv hS
     subst e1 e2 e3 e4 e5 e6 e7 e8 e9
     exact .done _ (.inr (hS.events hL hP hv hsub))

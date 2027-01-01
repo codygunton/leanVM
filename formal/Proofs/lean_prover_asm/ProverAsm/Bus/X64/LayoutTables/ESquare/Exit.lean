@@ -41,7 +41,7 @@ theorem eval_back {g : Nat → BitVec 64} (hv : GOk σLd [] (entry.envAt k (g0 m
 /-- **From the last load to the return**: `x * x` at `out`. -/
 theorem ld_step (hp : Placed code k) (hpre : ESquarePre S x m0) (hS : 48 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 NoOut NoH ld (PLd S k m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ESquarePost S x m0 st.data) st := by
   obtain ⟨hdf, hsame, hv⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) w ⟨trivial, trivial⟩ ?_

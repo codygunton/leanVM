@@ -67,7 +67,7 @@ theorem win5_len (hf : StopFacts a) {n : Nat} {b : Bufs} {wins : Array Win}
 theorem first_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 0) st := by
+    Eventually (Host.step) (AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 0) st := by
   obtain ⟨⟨hB0, b, wins, hsp, σ, ba, P0, hb⟩, h91⟩ := hA.p
   have hB : BaseK (threadsOf cold T) cd a tb (tb + addrOf inTaskDtpoffLabel) m0 g st.data := ⟨hB0, h91⟩
   have hP := P0.toL h
@@ -228,7 +228,7 @@ theorem slot_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool 
     (hS8 : 8 ≤ S)
     (hk : k < 49)
     (hA : AtT cd m0 (c1781 k) (PW cold rt S σ0 T pool wp cell sc a cd tb m0 (XL a k) k) g st) :
-    Eventually (step1 Host.exe) (AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 (k + 1)) st := by
+    Eventually (Host.step) (AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 (k + 1)) st := by
   obtain ⟨hB, b, wins, hsp, hsz, hle, -, h204, ⟨hkn, h202, h203⟩, σ, ba, hP, hb⟩ := hA.p
   obtain ⟨h96, h61⟩ := hB.steps
   have hs0 : 0 < stepsOf a := Nat.two_pow_pos _
@@ -367,7 +367,7 @@ abbrev noX : RtState → BufAddrs → Bufs → MachineData → Prop := fun _ _ _
 
 theorem loop_run (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) :
-    ∀ n k st, 49 - k < n → AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 k st → Eventually (step1 Host.exe)
+    ∀ n k st, 49 - k < n → AfterW Stp cold rt S σ0 T pool wp cell sc a cd tb m0 k st → Eventually (Host.step)
         (fun st ↦
       (∃ g, AtT cd m0 c1790 (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨ Stp st) st := by
   intro n
@@ -386,7 +386,7 @@ theorem loop_run (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool w
 theorem wins_run (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c1552 (PSk cold rt S σ0 T pool wp cell sc a cd tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtT cd m0 c1790
+    Eventually (Host.step) (fun st ↦ (∃ g, AtT cd m0 c1790
         (PV cold rt S σ0 T pool wp cell sc a cd tb m0 noX) g st) ∨
         Stp st) st :=
   Eventually.bind (first_step (Stp := Stp) hp h hS8 hA) fun st1 h1 ↦ loop_run hp h hS8 _ 0 st1 (Nat.lt_succ_self _) h1

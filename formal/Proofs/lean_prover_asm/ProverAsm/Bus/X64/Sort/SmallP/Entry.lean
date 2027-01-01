@@ -470,7 +470,7 @@ theorem s_env (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) {B : Cut2} {d : Mach
 
 /-- **From the entry**: the return below `2` elements; else `s2` or `s8`. -/
 theorem entry_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) :
-    Eventually (step1 Host.exe) (fun st => DoneP rt S σ xs m0 st ∨ (∃ g, AtP k S xs m0 s2 (PS2 rt σ xs m0) g st) ∨
+    Eventually (Host.step) (fun st => DoneP rt S σ xs m0 st ∨ (∃ g, AtP k S xs m0 s2 (PS2 rt σ xs m0) g st) ∨
       ∃ g, AtP k S xs m0 s8 (PS8 rt σ xs m0) g st) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at' (k := k) hpre hSt
   have hlb := len_bound hpre

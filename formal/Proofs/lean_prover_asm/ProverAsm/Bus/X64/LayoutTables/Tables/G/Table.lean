@@ -314,7 +314,7 @@ theorem g_tabMalCall (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : T
     (hQ : ∀ d2, TabG len (gC σs [(.rax, 48)] [] ((cutG iA regsA wA [] retA buf labs).envAt k g st.data) d2))
     (hrb : r.buf = buf := by rfl) (hAl : LabsOk (cutG iA regsA wA [] retA buf labs) = true := by rfl)
     (hbn : BornG (cutG iA regsA wA [] retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
+    Eventually (Host.step) (fun st2 => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
       (TabM rt σ0 m0 c r len) g' st2) st1 :=
   g_mallocR (padF := fun _ => []) (Q := TabG len) hmal hSr hpre std0_cutG std0_cutG cutG_take10
     (by rw [cutG_rs, cutG_rs]) hAl rfl rfl hbn hA hm hpc hF1
@@ -352,7 +352,7 @@ theorem g_tabMal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
     (hg : ∀ d2 j', (j' = 17 ∨ j' = 22 ∨ j' = 46 ∨ (31 ≤ j' ∧ j' < 31 + c)) →
       gC (σTab (r.co + 16)) [(.rax, 48)] [] ((cutG iA regsA wA [] retA).envAt k g st.data) d2 j' = g j')
     (hbuf : r.buf = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB)
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB)
       (TabM rt σ0 m0 c { r with co := co, cpo := none, fo := fo } r.cn.length) g' st') st := by
   have hS : 2064 ≤ S := by omega
   have hA0 : Std0 (cutG iA regsA wA [] retA) = true := rfl
@@ -423,7 +423,7 @@ theorem g_tabNz (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
     {c len : Nat} {r : GRecs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA buf labs) (TabM rt σ0 m0 c r len) g st)
     (hrb : r.buf = buf := by rfl) (hAl : LabsOk (cutG iA regsA wA [] retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
       (TabB rt σ0 m0 c r len) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_leaf hm hl)),
@@ -461,7 +461,7 @@ theorem g_tabSetCall (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : T
     (hpc : Stop.Ok ((cutG iA regsA wA [] retA buf labs).envAt k g st.data) k st1 (.call "memset" iB))
     (hrdx : (reg st1.data .rdx).toNat = 24 * len - 24) (hrb : r.buf = buf := by rfl)
     (hAl : LabsOk (cutG iA regsA wA [] retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
         (TabS rt σ0 m0 c r len) g' st') st1 := by
   have hS : 2064 ≤ S := by omega
   have hA0 : Std0 (cutG iA regsA wA [] retA buf labs) = true := std0_cutG
@@ -584,7 +584,7 @@ theorem g_tabSet (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA buf labs) (TabB rt σ0 m0 c r len) g st)
     (hrb : r.buf = buf := by rfl) (hAl : LabsOk (cutG iA regsA wA [] retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB buf labs)
         (TabS rt σ0 m0 c r len) g' st') st := by
   obtain ⟨-, h53, h54⟩ := hA.p
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨trivial, by subst hret; rfl, trivial⟩
@@ -628,7 +628,7 @@ theorem g_tabLastR (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 20
     (hla : ∀ env : Env, env.vars = g → la.eval env = g 48 + BitVec.ofNat 64 o)
     (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA buf labs) (TabS rt σ0 m0 c r len) g st) (hrb : r.buf = buf := by rfl)
     (hAl : LabsOk (cutG iA regsA wA [] retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [(jb, sz)] retB buf labs)
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [(jb, sz)] retB buf labs)
         (TabL rt σ0 m0 c r len jb o) g' st') st := by
   have hA0 : Std0 (cutG iA regsA wA [] retA buf labs) = true := std0_cutG
   have h17 := (base0 hA hA0).1
@@ -755,7 +755,7 @@ theorem g_tabLast (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
     {c len : Nat} {r : GRecs} (hlen : 2 ≤ len) (hc : c ≤ 24) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (cutG iA regsA wA [] retA) (TabS rt σ0 m0 c r len) g st)
     (hbuf : r.buf = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [(55, 24)] retB)
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [(55, 24)] retB)
       (TabL rt σ0 m0 c r len 55 (24 * len - 24)) g' st') st :=
   g_tabLastR hp hpre hS hw hok hwi hcv (by omega) (by decide) (.inr ⟨by decide, by decide, by decide,
     by decide, .inr (by omega)⟩) (by decide) (by decide)
@@ -787,7 +787,7 @@ theorem g_table (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 
     (hvs' : r'.vs = []) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (cutG iA regsA wA [(55, 24)] retA) (TabL rt σ0 m0 c r len 55 (24 * len - 24)) g st)
     (hbuf : r.buf = true := by rfl) (hbuf' : r'.buf = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB)
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (cutG iB regsB wB [] retB)
       (GFacts rt σ0 m0 0 r' []) g' st') st := by
   have hA0 : Std0 (cutG iA regsA wA [(55, 24)] retA) = true := rfl
   set E0 := (cutG iA regsA wA [(55, 24)] retA).envAt k g st.data with hE0

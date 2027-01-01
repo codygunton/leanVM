@@ -623,7 +623,7 @@ variable [Host] {k k' : Nat} {F sf ptr it pp : BitVec 64} {E start Cn : Nat} {d0
 it is the last. -/
 theorem xf_98G (hp : Placed seg k) (hX : XFixAs fc seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0)
     {st : MachineState} (hs : XJ98C fc k F rs ptr it E start Cn d0 pp st) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ100C fc k F rs ptr it E start Cn d0 pp (start / 16384 + 1) st' ∨
+    Eventually (Host.step) (fun st' ↦ XJ100C fc k F rs ptr it E start Cn d0 pp (start / 16384 + 1) st' ∨
       XJ101C fc k F rs ptr it E start Cn d0 pp st') st := by
   obtain ⟨hpc, hc, hrsp, hdf, hrcx, hrdx, hr8, hrdi, hrax, hr10, hrbx, l⟩ := hs.1
   have hr14 := hs.2
@@ -715,7 +715,7 @@ theorem xf_98G (hp : Placed seg k) (hX : XFixAs fc seg seg' f H) (h : XClG F rs 
 /-- **A next chunk's length** (`.LBB507_100`): to chunk `c + 1`, or to the table's length after the last. -/
 theorem xf_100G (hp : Placed seg k) (hX : XFixAs fc seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0) {c : Nat}
     {st : MachineState} (hs : XJ100C fc k F rs ptr it E start Cn d0 pp c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ100C fc k F rs ptr it E start Cn d0 pp (c + 1) st' ∨
+    Eventually (Host.step) (fun st' ↦ XJ100C fc k F rs ptr it E start Cn d0 pp (c + 1) st' ∨
       XJ101C fc k F rs ptr it E start Cn d0 pp st') st := by
   obtain ⟨hpc, hc0, hc, hrsp, hdf, hrcx, hrdx, hrsi, hrax, hrdi, hr10, hrbx, l⟩ := hs.1
   have hr14 := hs.2
@@ -789,7 +789,7 @@ theorem xf_100G (hp : Placed seg k) (hX : XFixAs fc seg seg' f H) (h : XClG F rs
 /-- **The table's length** (`.LBB507_101`): `E` at `hb + 24`; to the dispatch's end done. -/
 theorem xf_101G (hp : Placed seg k) (hX : XFixAs fc seg seg' f H) (h : XClG F rs hb ptr it H E start Cn d0)
     {st : MachineState} (hs : XJ101C fc k F rs ptr it E start Cn d0 pp st) :
-    Eventually (step1 Host.exe) (XJEndR fc k F rs hb ptr it E start Cn d0 pp) st := by
+    Eventually (Host.step) (XJEndR fc k F rs hb ptr it E start Cn d0 pp) st := by
   obtain ⟨hpc, hrsp, hdf, hr10, hrbx, l⟩ := hs.1
   have hr14 := hs.2
   have hE := h.eLt
@@ -855,7 +855,7 @@ theorem xf_187G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixAs fc seg s
     (hrsp : reg (fc.ρ.view st.data) .rsp = F) (hdf : st.data.df = false) (hrax : reg (fc.ρ.view st.data) .rax = BitVec.ofNat 64 (start / 16384))
     (hrdx : reg (fc.ρ.view st.data) .rdx = BitVec.ofNat 64 Cn) (hrcx : reg (fc.ρ.view st.data) .rcx = ptr)
     (hrdi : reg (fc.ρ.view st.data) .rdi = BitVec.ofNat 64 start) (hrbx : reg (fc.ρ.view st.data) .rbx = rs) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ98C fc k F rs ptr it E start Cn d0 pp st' ∨
+    Eventually (Host.step) (fun st' ↦ XJ98C fc k F rs ptr it E start Cn d0 pp st' ∨
       XJ101C fc k F rs ptr it E start Cn d0 pp st') st := by
   have hE := h.eLt
   have hst := h.start
@@ -938,7 +938,7 @@ theorem xf_95G (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixAs fc seg se
     (h : XClG F rs hb ptr it H E start Cn st.data.dmem) (hpp : PpAt fc F pp st.data.dmem st.data)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg (fc.ρ.view st.data) .rsp = F)
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ XJ98C fc k F rs ptr it E start Cn st.data.dmem pp st' ∨
+    Eventually (Host.step) (fun st' ↦ XJ98C fc k F rs ptr it E start Cn st.data.dmem pp st' ∨
       XJ101C fc k F rs ptr it E start Cn st.data.dmem pp st') st := by
   have hE := h.eLt
   have hst := h.start
@@ -1056,9 +1056,9 @@ length from chunk `start / 2^14` on, stores the table's length and reaches the t
 theorem xf_runR (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixAs fc seg seg' f H) {st : MachineState}
     (h : XClG F rs hb ptr it H E start Cn st.data.dmem) (hpp : PpAt fc F pp st.data.dmem st.data)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg (fc.ρ.view st.data) .rsp = F) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (XJEndR fc k F rs hb ptr it E start Cn st.data.dmem pp) st := by
+    Eventually (Host.step) (XJEndR fc k F rs hb ptr it E start Cn st.data.dmem pp) st := by
   have loop : ∀ r c, Cn - c = r → ∀ st', XJ100C fc k F rs ptr it E start Cn st.data.dmem pp c st' →
-      Eventually (step1 Host.exe) (XJ101C fc k F rs ptr it E start Cn st.data.dmem pp) st' := by
+      Eventually (Host.step) (XJ101C fc k F rs ptr it E start Cn st.data.dmem pp) st' := by
     intro r
     induction r with
     | zero => intro c e st' hs; have := hs.1.2.2.1; omega
@@ -1081,7 +1081,7 @@ theorem xf_runG (hp : Placed seg k) (hp' : Placed seg' k') (hX : XFixCode fc seg
     (h : XClG F rs hb ptr it H E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false)
     (hρ : fc.ρ = .id := by rfl) (hl : fc.pl = true := by rfl) :
-    Eventually (step1 Host.exe) (XJEndGC fc k F rs hb ptr it E start Cn st.data.dmem pp) st := by
+    Eventually (Host.step) (XJEndGC fc k F rs hb ptr it E start Cn st.data.dmem pp) st := by
   refine (xf_runR hp hp' (hX.as hρ hl) h (by unfold PpAt; rw [hl]; exact hpp) hpc (by rw [hρ]; exact hrsp) hdf).mono fun st' h' ↦ ?_
   unfold XJEndR at h'
   rw [hρ] at h'
@@ -1096,7 +1096,7 @@ length from chunk `start / 2^14` on, stores the table's length and reaches the t
 theorem xf_run (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') {st : MachineState}
     (h : XCl F sf ptr it E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (XJEnd k F sf ptr it E start Cn st.data.dmem pp) st :=
+    Eventually (Host.step) (XJEnd k F sf ptr it E start Cn st.data.dmem pp) st :=
   xf_runG hp hp' xFixCode h.toG hpp hpc hrsp hdf
 
 /-- **The `MUL` table's dispatch's end** (x86-64): from `.LBB507_203` with what it reads (`XClG`, its header `32` above the
@@ -1105,7 +1105,7 @@ theorem xf_run (hp : Placed xEndSeg k) (hp' : Placed x187Seg k') {st : MachineSt
 theorem mf_run (hp : Placed mulEndSeg k) (hp' : Placed mul295Seg k') {st : MachineState}
     (h : XClG F rs hb ptr it 32 E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (XJEndG k F rs hb ptr it E start Cn st.data.dmem pp) st :=
+    Eventually (Host.step) (XJEndG k F rs hb ptr it E start Cn st.data.dmem pp) st :=
   xf_runG hp hp' mulFixCode h hpp hpc hrsp hdf
 
 /-- **The `SET` table's dispatch's end** (x86-64): from `.LRowSetAppend_311` with what it reads (`XClG`, its header `64` above
@@ -1114,7 +1114,7 @@ the `RowSet`), the code clears `IN_TASK`, sets the `SET` table's chunks' lengths
 theorem sf_run (hp : Placed setEndSeg k) (hp' : Placed set403Seg k') {st : MachineState}
     (h : XClG F rs hb ptr it 64 E start Cn st.data.dmem) (hpp : WordAt st.data.dmem (slot F 88) 8 pp.toNat)
     (hpc : st.pc = Host.addrOf (k + 0)) (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (XJEndGC setFC k F rs hb ptr it E start Cn st.data.dmem pp) st :=
+    Eventually (Host.step) (XJEndGC setFC k F rs hb ptr it E start Cn st.data.dmem pp) st :=
   xf_runG hp hp' setFixCode h hpp hpc hrsp hdf
 end
 

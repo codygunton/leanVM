@@ -23,7 +23,7 @@ private theorem slice_loop (hp : Placed code k) (h : PreOk m0 segment weights sl
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {lane : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b12Offset))
     (hI : SliceHead m0 segment weights slots lane 0 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b14Offset) ∧
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + b14Offset) ∧
       LaneEnd m0 segment weights slots lane s.data) st :=
   loop (fun n st ↦ ∃ z, n = 64 - z ∧ z < 64 ∧ st.pc = Host.addrOf (k + b12Offset) ∧
       SliceHead m0 segment weights slots lane z st.data)
@@ -38,7 +38,7 @@ private theorem lane_loop (hp : Placed code k) (h : PreOk m0 segment weights slo
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
     (hI : LaneHead m0 segment weights slots 0 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b15Offset) ∧
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + b15Offset) ∧
       Done m0 segment weights slots s.data) st :=
   loop (fun n st ↦ ∃ lane, n = 25 - lane ∧ st.pc = Host.addrOf (k + b3Offset) ∧
       LaneHead m0 segment weights slots lane st.data)

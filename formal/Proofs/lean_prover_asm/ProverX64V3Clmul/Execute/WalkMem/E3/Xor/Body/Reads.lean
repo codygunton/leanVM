@@ -35,10 +35,10 @@ and the push; at `5484`, `AtValue`. -/
 theorem readB_seg (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (hgo : ReadsGrowOneSpec c.rt c.S) (hbaby : BabyBlocksPos) (h0 : On c s0 L m0)
     {x1 : Mem GPow} {s : LS} {m : MachineData} (h : AtReadB c s0 L m0 isXor a b cc x1 s m)
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5484) → ∀ s',
-      AtValue c s0 L m0 isXor a b cc x1 s' st.data → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5443)⟩ := by
+      AtValue c s0 L m0 isXor a b cc x1 s' st.data → Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + 5443)⟩ := by
   have hon := h.run.on
   have H := hon.held
   have hnwF := hon.frame_noWrap
@@ -161,11 +161,11 @@ theorem readsOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S
     (hgo : ReadsGrowOneSpec rt S) (hbaby : BabyBlocksPos) : ReadsOk K rt S := by
   intro k hpl c s0 L isXor a b cc m0 s st hK hrt hS h0 hat hA
   subst hrt hS
-  have hstop : ∀ st', FailStop False st' → Eventually (step1 Host.exe) (fun st' ↦
+  have hstop : ∀ st', FailStop False st' → Eventually (Host.step) (fun st' ↦
       (st'.pc = Host.addrOf (k + 5484) ∧ ∃ s', AtValue c s0 L m0 isXor a b cc s.mem s' st'.data) ∨
       AllocAbort st') st' := fun st' h ↦ .done _ (.inr (h.abort id))
   have toB : ∀ st1 : MachineState, st1.pc = Host.addrOf (k + 5443) → ∀ s1,
-      AtReadB c s0 L m0 isXor a b cc s.mem s1 st1.data → Eventually (step1 Host.exe) (fun st' ↦
+      AtReadB c s0 L m0 isXor a b cc s.mem s1 st1.data → Eventually (Host.step) (fun st' ↦
         (st'.pc = Host.addrOf (k + 5484) ∧
           ∃ s', AtValue c s0 L m0 isXor a b cc s.mem s' st'.data) ∨ AllocAbort st') st1 := by
     intro st1 hpc1 s1 hB

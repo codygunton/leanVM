@@ -339,7 +339,7 @@ omit [TakesAlloc Stp] in
 stop entry. -/
 theorem entry_step (hp : Placed code k) (has : AddScaledTo Stp rt Sr) (hS : formAddStack Sr ≤ S)
     (hpre : FormAddPre rt S σ0 f g tf tg m0) :
-    Eventually (step1 Host.exe) (fun st => (∃ gh, At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) post
+    Eventually (Host.step) (fun st => (∃ gh, At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) post
       (PPost rt S σ0 f g tf tg m0) gh st (rtRel (σX σ0 (gone tf tg)).own)) ∨ Stp st) ⟨m0, Host.addrOf k⟩ := by
   have hS128 : 128 ≤ S := by unfold formAddStack at hS; omega
   have hSr : addScaledStack Sr + 128 ≤ S := by unfold formAddStack at hS; unfold addScaledStack; omega

@@ -208,7 +208,7 @@ theorem w2_toNat (h : 2 * w < 2 ^ 64) {x : BitVec 64} (hx : x.toNat = w) : (x + 
 
 /-- **From the entry to a `div`**, or a stop. -/
 theorem entry_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => AtStop st ∨
         (∃ g, At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) d64 (PD rt σ0 m0 rows.length w false) g st (rtRel σ0.own)) ∨
         (∃ g, At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) d32 (PD rt σ0 m0 rows.length w true) g st (rtRel σ0.own)))

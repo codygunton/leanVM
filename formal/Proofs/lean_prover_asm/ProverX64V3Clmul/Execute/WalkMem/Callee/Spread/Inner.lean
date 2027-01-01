@@ -63,7 +63,7 @@ def ElemAt (c : SCtx) (k : Nat) (x : Mem GPow) (todo rest : List Nat) (st : Mach
 its links moved out, or a stop. -/
 def Pop (c : SCtx) (k : Nat) : Prop :=
   ∀ (x : Mem GPow) p todo (st : MachineState), AtTop c k x (p :: todo) st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ ElemAt c k (x.setLinks p []) todo (x.links p) st' ∨ AllocAbort st') st
 
 /-- **A store that succeeds**: from the cell `p`, the store of `v` there ending in `(linked, x')`,
@@ -71,20 +71,20 @@ the machine reaches the next cell, `p` pushed when it was linked, or a stop. -/
 def StoreOk (c : SCtx) (k : Nat) : Prop :=
   ∀ (x : Mem GPow) todo p ps (b : Bool) (x' : Mem GPow) (st : MachineState),
     x.store p c.v = .ok (b, x') → todo.length < 2 ^ 60 → ElemAt c k x todo (p :: ps) st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ ElemAt c k x' (if b then p :: todo else todo) ps st' ∨ AllocAbort st') st
 
 /-- **A store that fails**: from the cell `p`, the store failing with `e`, the end of the error. -/
 def StoreErr (c : SCtx) (k : Nat) (Post : Except Fault (Mem GPow) → MachineState → Prop) : Prop :=
   ∀ (x : Mem GPow) todo p ps (e : Fault) (st : MachineState),
     x.store p c.v = .error e → ElemAt c k x todo (p :: ps) st →
-    Eventually (step1 Host.exe) (Post (.error e)) st
+    Eventually (Host.step) (Post (.error e)) st
 
 /-- **The free**: with no cell left, the machine frees the moved `Vec` and reaches the head, or a
 stop. -/
 def Free (c : SCtx) (k : Nat) : Prop :=
   ∀ (x : Mem GPow) todo (st : MachineState), ElemAt c k x todo [] st →
-    Eventually (step1 Host.exe) (fun st' ↦ AtHead c k x todo st' ∨ AllocAbort st') st
+    Eventually (Host.step) (fun st' ↦ AtHead c k x todo st' ∨ AllocAbort st') st
 
 end
 
@@ -98,7 +98,7 @@ theorem stores_ok (hst : StoreOk c k) :
     ∀ (rest todo todo' : List Nat) (x x' : Mem GPow) (st : MachineState),
       Mem.spreadTo c.v rest (todo, x) = .ok (todo', x') → ∀ u, (∀ q ∈ rest, q < u) →
       todo.length + ProverAsm.Model.Execute.linkedCount x.cells u < 2 ^ 60 → ElemAt c k x todo rest st →
-      Eventually (step1 Host.exe) (fun st' ↦ ElemAt c k x' todo' [] st' ∨ AllocAbort st') st
+      Eventually (Host.step) (fun st' ↦ ElemAt c k x' todo' [] st' ∨ AllocAbort st') st
   | [], todo, todo', x, x', st, hs, _, _, _, h => by
     simp only [Mem.spreadTo, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hs
     obtain ⟨rfl, rfl⟩ := hs
@@ -119,7 +119,7 @@ theorem stores_err (hst : StoreOk c k) (herr : StoreErr c k Post)
     ∀ (rest todo : List Nat) (x : Mem GPow) (e : Fault) (st : MachineState),
       Mem.spreadTo c.v rest (todo, x) = .error e → ∀ u, (∀ q ∈ rest, q < u) →
       todo.length + ProverAsm.Model.Execute.linkedCount x.cells u < 2 ^ 60 → ElemAt c k x todo rest st →
-      Eventually (step1 Host.exe) (Post (.error e)) st
+      Eventually (Host.step) (Post (.error e)) st
   | [], _, _, _, _, hs, _, _, _, _ => by simp [Mem.spreadTo, pure, Except.pure] at hs
   | p :: ps, todo, x, e, st, hs, u, hl, hb, h => by
     rw [Mem.spreadTo_cons] at hs

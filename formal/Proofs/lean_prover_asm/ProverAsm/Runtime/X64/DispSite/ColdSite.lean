@@ -45,7 +45,7 @@ def PoolUpAt [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat)
     SetupStack proveImage Si σ tb line m → TopologyAt T m.dmem →
     (∀ b ∈ gPowBlocks m.dmem, b ∈ σ.live) →
     (∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → ¬ InRegions (gPowBlocks m.dmem) q) →
-    Eventually (step1 Host.exe) (fun e =>
+    Eventually (Host.step) (fun e =>
       (e.pc = retOf m ∧ rspOf e.data = rspOf m + 8#64 ∧ e.data.df = false ∧ ∃ σ' p wp,
         SetUp proveImage rt Si σ σ' tb off line T p wp m e.data ∧ Pl σ' line T p wp e.data.dmem) ∨
       Gs e)
@@ -242,7 +242,7 @@ theorem cold_site {code : List Directive} {k : Nat} (hp : NativeRustcX64.Placed 
     (hstk : ∀ m, rspOf m = F - 8#64 → m.df = false → Kept st.data.dmem m.dmem → SetupStack proveImage Si σ tb line m)
     (hlive : ∀ b ∈ gPowBlocks st.data.dmem, b ∈ σ.live)
     (hline : ∀ q, InRange (lineBlock line).1 (lineBlock line).2 q → ¬ InRegions (gPowBlocks st.data.dmem) q) :
-    Eventually (step1 Host.exe) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧
+    Eventually (Host.step) (fun e ↦ Gs e ∨ (e.pc = Host.addrOf (k + s') ∧
       ∃ m σ' p wp, ColdEnd rt Si σ tb off line T F Pl st.data m e.data σ' p wp)) st :=
   (cold_site_call hp hw hok hw' hok' hup h2 hT hl hpc hrsp hdf hc ht hmap hnw hown hap hN hSi hstk hlive hline).eventually (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl)
     fun _ _ _ _ _ ⟨_, _, σ', p, wp, _, h1, _, h2⟩ ↦ .inr ⟨h1, _, σ', p, wp, h2⟩

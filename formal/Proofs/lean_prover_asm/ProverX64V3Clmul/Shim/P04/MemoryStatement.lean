@@ -41,10 +41,10 @@ def P04PowersAlloc [Host] (rt : Runtime) (S : Nat) : Prop :=
     WordAt st.data.dmem (rspOf st.data + 160#64) 8 n →
     0 < n → n < 2 ^ 61 → (reg st.data .rdi).toNat = 8 * n →
     MallocSpec rt S →
-    step1 Host.exe st (fun callee =>
+    Host.step st (fun callee =>
       CallEdge k 187 "malloc" st callee ∧ RtPre rt S σ callee.data ∧
       (reg callee.data .rdi).toNat = 8 * n ∧
-      Eventually (step1 Host.exe) (fun st' =>
+      Eventually (Host.step) (fun st' =>
         st'.pc = Host.addrOf (k + 187) ∧ rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧
         ∃ σ', Allocated rt S σ σ' callee.data st'.data (reg st'.data .rax)
           (8 * n) (MallocAligned (8 * n))) callee)
@@ -75,11 +75,11 @@ def P04PaddingZero [Host] (rt : Runtime) (S : Nat) : Prop :=
     MemsetSpec rt S →
     let dst := base + BitVec.ofNat 64 (8 * (65536 * t))
     let size := 8 * min 65536 (n - 65536 * t)
-    Eventually (step1 Host.exe) (fun callee =>
+    Eventually (Host.step) (fun callee =>
       CallEdge k 1226 "memset" st callee ∧ StackOk callee.data S ∧ MemsetPre callee.data ∧
       reg callee.data .rdi = dst ∧ (reg callee.data .rsi).setWidth 8 = (0 : BitVec 8) ∧
       (reg callee.data .rdx).toNat = size ∧
-      Eventually (step1 Host.exe) (fun st' =>
+      Eventually (Host.step) (fun st' =>
         st'.pc = Host.addrOf (k + 1226) ∧ rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧
         BytesAt st'.data.dmem dst (List.replicate size 0) ∧ UpToScratch S MemsetPost callee.data st'.data)
         callee) st
@@ -102,10 +102,10 @@ def P04BuildCopy [Host] (rt : Runtime) (S : Nat) : Prop :=
     NoWrap dst n → NoWrap src n → Apart dst n src n →
     (∀ q, InRange dst n q ∨ InRange src n q → ¬ scratchRet st.data (S + 8) q ∧ ¬ σ.own q) →
     MemcpySpec rt S →
-    step1 Host.exe st (fun callee =>
+    Host.step st (fun callee =>
       CallEdge k 2632 "memcpy" st callee ∧ StackOk callee.data S ∧ MemcpyPre callee.data ∧
       reg callee.data .rdi = dst ∧ reg callee.data .rsi = src ∧ (reg callee.data .rdx).toNat = n ∧
-      Eventually (step1 Host.exe) (fun st' =>
+      Eventually (Host.step) (fun st' =>
         st'.pc = Host.addrOf (k + 2632) ∧ rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧
         reg st'.data .rax = dst ∧ BytesAt st'.data.dmem dst (bytesOf st.data.dmem src n) ∧
         UpToScratch S MemcpyPost callee.data st'.data) callee)
@@ -126,9 +126,9 @@ def P04PagesFree [Host] (rt : Runtime) (S : Nat) : Prop :=
     p ≠ 0 → (p, n) ∈ σ.live → Mapped st.data.dmem p n → NoWrap p n →
     (∀ q, InRange p n q → ¬ scratchRet st.data (S + 8) q) →
     FreeSpec rt S →
-    step1 Host.exe st (fun callee =>
+    Host.step st (fun callee =>
       CallEdge k 2643 "free" st callee ∧ reg callee.data .rdi = p ∧ FreePre rt S σ n callee.data ∧
-      Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 2643) ∧
+      Eventually (Host.step) (fun st' => st'.pc = Host.addrOf (k + 2643) ∧
         rspOf st'.data = rspOf st.data ∧ st'.data.df = false ∧ FreePost rt S σ n callee.data st'.data) callee)
 
 /-- P.04 scoped memory supplier on the same P.03 host. These are concrete call

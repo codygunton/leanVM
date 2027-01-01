@@ -85,7 +85,7 @@ theorem own_call {l : Label} (hC : Ctx F S [] σ0 m0) (hSr : Sr + F ≤ S) {A B 
     (hX' : ∀ d2 : MachineData, X1 st1.data → Agree st1.data.dmem d2.dmem Bl' →
       Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2)
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtF k F S σ0 m0 B (Own rt σ0 m0 P Bl' X') g' st2) st1 := by
+    Eventually (Host.step) (fun st2 => ∃ g', AtF k F S σ0 m0 B (Own rt σ0 m0 P Bl' X') g' st2) st1 := by
   have hb0 := hstd.frame' (k := k) (d := st.data)
   have hs1 : SameOutside st.data.dmem st1.data.dmem (InFr F m0) :=
     (hm.sameOutside_within hA.wf (callOk2_within hok)).mono fun a ha => inLim_fr hC hb0 ha
@@ -181,7 +181,7 @@ theorem own_drop (hdrop : DropFormsSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : S
     (hX' : ∀ d2 : MachineData, Xr st1.data → Agree st1.data.dmem d2.dmem Bl' →
       Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2)
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtF k F S σ0 m0 B (Own rt σ0 m0 P Bl' X') g' st2) st1 :=
+    Eventually (Host.step) (fun st2 => ∃ g', AtF k F S σ0 m0 B (Own rt σ0 m0 P Bl' X') g' st2) st1 :=
   own_call hC hSr hAl hAb hBp hBal hBb hA hstd hm hpc hok hcv hrsp hBl
     (X1 := fun d => FormSliceAt d.dmem p fs ns ∧ Xr d) hX1
     (fun σ hl hpw hrt _ hk0 hrsp1 hdf hX m hm' => by
@@ -206,7 +206,7 @@ theorem own_free (hfree : FreeSpec rt Sr) (hC : Ctx F S [] σ0 m0) (hSr : Sr + F
     (hX' : ∀ d2 : MachineData, Xr st1.data → Agree st1.data.dmem d2.dmem Bl' →
       Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2)
     (hg : ∀ d2, gC [] [] [] (A.envAt k g st.data) d2 = g := by exact fun _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtF k F S σ0 m0 B (Own rt σ0 m0 P Bl' X') g' st2) st1 := by
+    Eventually (Host.step) (fun st2 => ∃ g', AtF k F S σ0 m0 B (Own rt σ0 m0 P Bl' X') g' st2) st1 := by
   refine own_call hC hSr hAl hAb hBp hBal hBb hA hstd hm hpc hok hcv hrsp hBl hX1
     (fun σ hl hpw hrt hR hk0 hrsp1 hdf _ m hm' => ?_) hX' hg
   subst hm'

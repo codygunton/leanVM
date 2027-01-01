@@ -206,7 +206,7 @@ private theorem verify_confined_framed [Host]
     (hMsgBuf : ReadOnlyBuf m1.dmem (reg m1 .rsi) msgBytes.toList m1 (xmssStackSize + retAddrSize))
     (hSigBuf : ReadOnlyBuf m1.dmem (reg m1 .rdx) sigBytes.toList m1 (xmssStackSize + retAddrSize))
     (hGotSlots : GotSlotsOk m1 xmssStackSize ["memcpy", "memset"]) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦
         st.pc = retAddr1 ∧
         rspOf st.data = rspOf m1 + 8#64 ∧
@@ -260,7 +260,7 @@ private theorem x64_wrapper_epilogue [Host]
     (h02kept : Kept m0.dmem m2.dmem)
     {outVal : BitVec 64}
     (hOut : ∀ env, env.regs .rax = m2.regs.get64 .rax → raxSym.eval env = outVal) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦
         st.pc = retAddr ∧
         rspOf st.data = rspOf m0 + 8#64 ∧
@@ -336,7 +336,7 @@ private theorem verify_bool_confined_raw [Host]
       (roundConstsAddr, roundConstsSize),
       (gotAddr "xmss_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -559,7 +559,7 @@ theorem verify_bool_confined [h : Host]
       (gotAddr "xmss_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -624,8 +624,8 @@ private theorem stepRegBlock [Host] {kChk off : Nat} {b : List Directive}
       ArgsKept m0 st'.data →
       Match (Env.ofMachine st.data []) S' st'.data →
       PcOk (Env.ofMachine st.data []) (.cond c tgt) (Host.addrOf (kChk + off + b.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   refine exec_at (infix_of hinf hne hChk) hrun (Env.wf_nil _) (fun _ h => by cases h) hpc (match_nil _)
     fun st' hm' hpc' => ?_
   have hd' : st'.data.dmem = m0.dmem := (hm'.dmem_eq (Env.wf_nil _) hmem).trans hstd
@@ -658,7 +658,7 @@ private theorem stepErrRet [Host] {kChk off : Nat} {b : List Directive}
     (hstd : st.data.dmem = m0.dmem)
     (hs0 : CalleeSavedAndMemKept m0 st.data)
     (hrsp0 : rspOf st.data = rspOf m0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf m0 + 8#64 ∧
@@ -708,7 +708,7 @@ private theorem verify_checked_invalid_raw [Host]
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = some errCode) :
     let allowedRegions := [(rspOf initState, retAddrSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -737,7 +737,7 @@ private theorem verify_checked_invalid_raw [Host]
       (fun env he => by show Option.map _ (some (Sym.reg .rax)) = some _; simp [Sym.eval, he, hrax]) hsp8 hRet0 hpc hd hs hrsp
   have ret2 {st : MachineState} (hpc : st.pc = Host.addrOf (kChk + XmssChecked.b11Offset))
       (hd : st.data.dmem = m0.dmem) (hs : CalleeSavedAndMemKept m0 st.data) (hrsp : rspOf st.data = rspOf m0) :
-      Eventually (step1 Host.exe)
+      Eventually (Host.step)
         (fun finalState ↦
           finalState.pc = retAddr ∧ rspOf finalState.data = rspOf m0 + 8#64 ∧
           reg finalState.data .rax = BitVec.ofNat 64 2 ∧
@@ -894,7 +894,7 @@ theorem verify_checked_invalid [h : Host]
     let allowedRegions := [(rspOf initState, retAddrSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -941,7 +941,7 @@ private theorem verify_checked_valid_confined_raw [Host]
       (roundConstsAddr, roundConstsSize),
       (gotAddr "xmss_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -1188,7 +1188,7 @@ theorem verify_checked_valid_confined [h : Host]
       (gotAddr "xmss_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧

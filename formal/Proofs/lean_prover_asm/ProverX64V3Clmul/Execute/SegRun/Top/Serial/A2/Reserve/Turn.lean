@@ -177,7 +177,7 @@ theorem pl_step (hR : RsvAt X hm x) (hX : X.Ok) (hT : X.Taken (FreshB X.σ0 hm.p
     (hcalloc : CallocSpec X.c.rt (X.c.S + walkFrame))
     (hA : At2 X.c.k X.c.m0 frameSize (Out X.c) NoH pl (TurnP X hm x t n) g st X.c.rel)
     (kC : ∀ g' st', At2 X.c.k X.c.m0 frameSize (Out X.c) NoH rc (CallocP X hm x t n) g' st' X.c.rel →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   obtain ⟨⟨hgs, h280, h309, h310⟩, hdf, hh, σ, hv, ps, hn, C⟩ := hA.p
   have hg := hgs.base hX
   refine At2.walkRet hX.placed hA ok_Pl_1907.2.2.2.2.2.2 wPl 1907 ⟨fun _ ↦ rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc⟩ ↦ ?_,
@@ -304,7 +304,7 @@ theorem rc_step (hR : RsvAt X hm x) (hX : X.Ok) (hfit : x.pages + n < 2 ^ 50) (h
     (hA : At2 X.c.k X.c.m0 frameSize (Out X.c) NoH rc (CallocP X hm x t n) g st X.c.rel)
     (kP : ∀ g' st', At2 X.c.k X.c.m0 frameSize (Out X.c) NoH rp (fun g m ↦ PushP X hm x t n g m ∧ ∀ σ hv ps,
       RsvC X hm x n σ hv (ps ++ [g 311]) m → g 313 = hv.ptr + BitVec.ofNat 64 (8 * (x.pages + n))) g' st' X.c.rel →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   obtain ⟨hG, hdf, hc⟩ := hA.p
   obtain ⟨hgs, h280, h309, h310⟩ := id hG
   have hz : ∀ (r : Nat) (g : Nat → BitVec 64), (SBool.cmp .eq .W64 (.bin .and .W64 (.var 311) (.var 311)) (.lit 0)).eval
@@ -414,9 +414,9 @@ theorem rp_step (hR : RsvAt X hm x) (hX : X.Ok) (hT : X.Taken (FreshB X.σ0 hm.p
       RsvC X hm x n σ hv (ps ++ [g 311]) m → g 313 = hv.ptr + BitVec.ofNat 64 (8 * (x.pages + n))) g st X.c.rel)
     (kL : x.pages + (n + 1) < t → ∀ g' st', At2 X.c.k X.c.m0 frameSize (Out X.c) NoH pl (TurnP X hm x t (n + 1)) g'
         st' X.c.rel →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kE : ∀ g' st', At2 X.c.k X.c.m0 frameSize (Out X.c) NoH rz (EndP X hm x t) g' st' X.c.rel →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   obtain ⟨⟨⟨hgs, h280, h309, h310⟩, hdf, hh, σ, hv, ps, hn, hroom, C⟩, h313⟩ := hA.p
   replace h313 := h313 σ hv ps C
   have hg := hgs.base hX
@@ -509,9 +509,9 @@ theorem pages_walk (hR : RsvAt X hm x) (hX : X.Ok) (hT : X.Taken (FreshB X.σ0 h
     (hstop : ∀ st', AllocAbort st' → R st') (hcalloc : CallocSpec X.c.rt (X.c.S + walkFrame))
     (hgrow : GrowOneAbortFor cellGrowOneSym 8 8 X.c.rt (X.c.S + walkFrame)) (ht : t < 2 ^ 50)
     (kE : ∀ g' st', At2 X.c.k X.c.m0 frameSize (Out X.c) NoH rz (EndP X hm x t) g' st' X.c.rel →
-      Eventually (step1 Host.exe) R st') :
+      Eventually (Host.step) R st') :
     ∀ (K n : Nat) (g : Nat → BitVec 64) (st : MachineState), t ≤ x.pages + n + K → x.pages + n < t →
-      At2 X.c.k X.c.m0 frameSize (Out X.c) NoH pl (TurnP X hm x t n) g st X.c.rel → Eventually (step1 Host.exe) R st := by
+      At2 X.c.k X.c.m0 frameSize (Out X.c) NoH pl (TurnP X hm x t n) g st X.c.rel → Eventually (Host.step) R st := by
   intro K
   induction K with
   | zero =>

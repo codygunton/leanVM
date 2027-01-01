@@ -150,7 +150,7 @@ theorem rt_entry (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) : RtAt rt σ0 m0 
 /-- **From the entry**: no pairs, the empty `Vec` returned; else after `malloc(24 n)`. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 48 ≤ S)
     (hpre : FoldHalvesPre rt S σ0 v r ptr rp m0) :
-    Eventually (step1 Host.exe) (fun st => Done rt S σ0 v r m0 st ∨
+    Eventually (Host.step) (fun st => Done rt S σ0 v r m0 st ∨
       ∃ g, At2 k m0 48 (Ou σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 v ptr) g st (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hS : 48 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre

@@ -94,7 +94,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {xs : Lis
 theorem hd_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) hd (Pq rt σ S m0 hd (PHd m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) sh (Pq rt σ S m0 sh (PSh m0 xs eager)) g' st' ∧ g' 23 = g 23) ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 xs eager)) g' st' ∧ g' 23 = g 23) ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) f (Pq rt σ S m0 f (PF m0 xs eager)) g' st' ∧ g' 23 = g 23)) st := by

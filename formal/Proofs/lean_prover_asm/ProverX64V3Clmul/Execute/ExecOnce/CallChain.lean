@@ -166,7 +166,7 @@ theorem calls_of_call_in [CallShape] {μ : ChainKind} {ws : Bool} {md : ProverX6
     · exact .inr he
     · exact .inl (he.resolve_right fun hn ↦ hn (k0.trans k1))
   -- from `prove_execution`'s entry
-  have enter : ∀ {C : List MachineState} {a : MachineState}, Eventually (step1 Host.exe) (fun st ↦ ∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), PagesOf (serialExec (Block := Block) program y es) P ∧
+  have enter : ∀ {C : List MachineState} {a : MachineState}, Eventually (Host.step) (fun st ↦ ∃ (C : Callees (EntryTypes RunTrace Block)) (P : Nat), PagesOf (serialExec (Block := Block) program y es) P ∧
         (∀ p w i, C.executeWith p w i = (.ok (withPages (serialExec program y es) P), ⟨y.2.2.toList⟩)) ∧ AtExecutionWith (OwnBlocks σ0 (Hm m0.dmem)) C (runRepr Block) b.rt tb
           (tb + addrOf workerIdDtpoffLabel) off b.σ₀ b.m0 (Hm m0.dmem) σ0 m0 b.S (b.S - 1024) x program bl0 x.rho st ∧ TablesBuilt st.data.dmem) a →
       CanIn μ ⟨b.m0, Host.addrOf b.k⟩ C a (fun L ↦ EntryOnOf namedLeg Ep Lc Block N b tb off cd Hm x Rp program y es bl0 σ0 m0 L (C ++ [a])) := fun h ↦ by
@@ -182,7 +182,7 @@ theorem calls_of_call_in [CallShape] {μ : ChainKind} {ws : Bool} {md : ProverX6
   have hset : PoolUninit m0.dmem → SetupStops G (b.rt.withBudget b.rt.budget) tb off := fun hu ↦ setupStops_ends (hN0 hu) (fun _ h _ ↦ .inl (md.ofAbort (fun _ h ↦ .inl h.1) h)) fun _ h ↦ .inr h
   have key := envLookup_once hvar hget hge hs B.contracts h1 h3
   -- from a state after which each run comes to the return
-  have back : ∀ {C : List MachineState} {a : MachineState}, Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+  have back : ∀ {C : List MachineState} {a : MachineState}, Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) program true
           m st'.data) ∨ G st') a →
       CanIn μ ⟨b.m0, Host.addrOf b.k⟩ C a (fun L ↦ ReturnedOnOf namedLeg md Et Ep Lc Block N b tb off cd S k ke Hm x Rp program y es bl0 σ0 m0 m L (C ++ [a])) := fun h ↦ by

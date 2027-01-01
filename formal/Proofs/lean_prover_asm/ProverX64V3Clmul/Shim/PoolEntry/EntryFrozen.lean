@@ -100,7 +100,7 @@ def P05BuildColdSetupFrozen [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (o
   ∀ σ line T m,
     2 ≤ T → T < 2 ^ 64 → ColdAt proveImage rt σ tb off line m →
     SetupStack proveImage Si σ tb line m → TopologyAt T m.dmem →
-    Eventually (step1 Host.exe) (fun last =>
+    Eventually (Host.step) (fun last =>
       (last.pc = retOf m ∧ rspOf last.data = rspOf m + 8#64 ∧
         ∃ σ' p wp, SetUpFrozen proveImage rt Si σ σ' tb off line T p wp m last.data) ∨
       (ProverX64V3Clmul.DispKit.SetupStop last ∧

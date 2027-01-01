@@ -205,7 +205,7 @@ end
 
 /-- **A run to the first failed allocation**, from its proof on this host and on the one where `Ends` is masked. `hW`: the 64 bytes below RSP there are in `W`; what the run calls after it writes only these. -/
 theorem stopRun_of [H : Host] {W : BitVec 64 → Prop} {m0 : MachineData} {e : Int64} {k0 k1 k2 k3 k4 : Nat} {P P' : MachineState → Prop} (hE : EndsPlaced) (hc : ChainPlaced k0 k1 k2 k3 k4) (ha : AbortApart)
-    (h : Eventually (OnlyW W) P ⟨m0, e⟩) (h' : Eventually (step1 (@Host.exe (H.mask (AtBad Ends)))) P' ⟨m0, e⟩)
+    (h : Eventually (OnlyW W) P ⟨m0, e⟩) (h' : Eventually (@Host.step (H.mask (AtBad Ends))) P' ⟨m0, e⟩)
     (hP : ∀ st, P st → ProverX64V3Clmul.Runtime.AllocAbort st) (hW : ∀ st, P st → ∀ p, InRange (rspOf st.data - 64#64) 64 p → W p)
     (hP' : ∀ st, P' st → ProverX64V3Clmul.Runtime.AllocAbort st ∧ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ (reg st.data .r13).toNat - (reg st.data .rbp).toNat < 2 ^ 56) : FirstStop W ⟨m0, e⟩ := by
   refine ⟨fun st hr ↦ ?_, fun st hr ↦ ?_⟩
@@ -406,7 +406,7 @@ private theorem word8 {d : DataMem} {a : BitVec 64} {n : Nat} (h : ∀ i < 16, d
 
 /-- **The start of `TOPOLOGY`'s setup in a process whose heap is full**: the entry of a first call, the conditions on the system for each state of its run, and where the run ends. -/
 theorem topology_start (B : Nat) : ∃ (σ : RtState) (m : MachineData), ColdTopology (wrt B) 0x4000 tbP σ m ∧ SetupSystem ⟨m, Kraken.label! topologyInitLabel⟩ ∧ FewTopology ⟨m, Kraken.label! topologyInitLabel⟩ ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 1#64) ⟨m, Kraken.label! topologyInitLabel⟩ := by
+    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 1#64) ⟨m, Kraken.label! topologyInitLabel⟩ := by
   have hF : HostFacts Place.All.slotOf (PlaceCells.startOf Place.All.cellsAt) := StopLib.hostFactsS
   obtain ⟨h0, hl, hs⟩ := EntryProve.cold_premises hF (S := 0x4000) (Nat.le_refl _)
   have h : ColdAt proveImageAll (wrt B) σ0 tbP _ _ _ := { h0 with run := h0.run }
@@ -469,7 +469,7 @@ theorem topology_start (B : Nat) : ∃ (σ : RtState) (m : MachineData), ColdTop
 
 /-- **All premises of `coldTopology_ends_named` hold together, in a run that stops at its first allocation**, and that run is at `raw_vec::handle_error` then. No premise is left. It is no example of a setup that completes. -/
 theorem topology_premises_stops_early : ∃ (σ : RtState) (m : MachineData), TopologyPremises (againE (wrt 64)) (emptyMount (wrt 64)) 0x4000 0x2000 tbP bumpW σ m ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 1#64) ⟨m, Kraken.label! topologyInitLabel⟩ :=
+    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 1#64) ⟨m, Kraken.label! topologyInitLabel⟩ :=
   let ⟨σ, m, hc, hs, hf, hr⟩ := topology_start 64
   ⟨σ, m, ⟨StopLib.setupCodeS, setupLibcS 64 0x2000, by decide, topology_ne, hf, (hs.topology m (.refl _)).memory, (hs.topology m (.refl _)).cpus, hc⟩, hr⟩
 

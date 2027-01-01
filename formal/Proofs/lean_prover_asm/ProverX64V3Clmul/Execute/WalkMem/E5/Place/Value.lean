@@ -266,9 +266,9 @@ theorem pv_run (hpl : Placed ExecuteMem.code k) (hpv : PlaceValueSpec c.rt c.S) 
       st'.pc = Host.addrOf (k + 6411) →
       PutAt c s0 L m0 md sP base n (placeValue (E5.priorWords sP.mem base n) ys x)
         (placeFillsOf (E5.priorWords sP.mem base n) (2 * x.val)) 0 cb pw pv cap s' st'.data →
-      Eventually (step1 Host.exe) R st')
-    (hstop : ∀ st', FailStop F st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st')
+    (hstop : ∀ st', FailStop F st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hr := P.run
   have hon := hr.on
   have hnw := hon.frame_noWrap

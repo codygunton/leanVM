@@ -153,7 +153,7 @@ theorem rec_pre (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (h14 : xs.length ≤
 theorem rd1_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (h14 : xs.length ≤ 2 ^ 14)
     (hK : xs.length ≤ Kn m0) {Sr : Nat} (hqs : QsSpec rt Sr L) (hSr : Sr + F ≤ S)
     (h : AtQ rt σ S m0 k rd1 (PRd false m0 xs rm L A cur B) st) :
-    Eventually (step1 Host.exe) (fun s =>
+    Eventually (Host.step) (fun s =>
       (∃ cur', cur'.length = cur.length ∧ AtQ rt σ S m0 k e0 (PP0 m0 xs rm L A cur' B) s) ∨
         ∃ X, X.length < cur.length ∧ AtQ rt σ S m0 k rq (fun g d => ∃ B', PRq m0 xs rm L A X B' g d) s) st := by
   obtain ⟨g, hA⟩ := h
@@ -225,7 +225,7 @@ theorem rd1_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0
 /-- **After the recursive call**: the left part next. -/
 theorem rq_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) {X : List Ent}
     (h : AtQ rt σ S m0 k rq (fun g d => ∃ B', PRq m0 xs rm L A X B' g d) st) :
-    Eventually (step1 Host.exe) (fun s => (∃ B', AtQ rt σ S m0 k lp (PLp m0 xs rm L A X B') s) ∨
+    Eventually (Host.step) (fun s => (∃ B', AtQ rt σ S m0 k lp (PLp m0 xs rm L A X B') s) ∨
       AtQ rt σ S m0 k ss (PSs m0 xs) s) st := by
   obtain ⟨g, hA⟩ := h
   have e18 := c_rq.got hA
@@ -248,7 +248,7 @@ theorem rq_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
 /-- **After the equal partition**: the right part next, shorter by the pivot at least. -/
 theorem rd2_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
     (h : AtQ rt σ S m0 k rd2 (PRd true m0 xs rm L A cur B) st) :
-    Eventually (step1 Host.exe) (fun s => (∃ A' cur', cur'.length < cur.length ∧
+    Eventually (Host.step) (fun s => (∃ A' cur', cur'.length < cur.length ∧
       AtQ rt σ S m0 k lp (PLp m0 xs rm L A' cur' B) s) ∨ AtQ rt σ S m0 k ss (PSs m0 xs) s) st := by
   obtain ⟨g, hA⟩ := h
   have e18 := c_rd2.got hA

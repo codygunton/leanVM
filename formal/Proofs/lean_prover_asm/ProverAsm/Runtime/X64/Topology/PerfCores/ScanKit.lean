@@ -146,7 +146,7 @@ theorem ro_walk (hp : NativeRustcX64.Placed code k) {i : Nat} {sizes : List Nat}
     {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', (∀ r v, lf.S.reg r = some v → reg st'.data r = v.eval (roE st.data rg)) →
       CondsOk (roE st.data rg) lf.conds → lf.stop.Ok (roE st.data rg) k st' → Kp cl st.data st'.data →
-      Eventually (step1 Host.exe) R st') lv) : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') lv) : Eventually (Host.step) R st := by
   have hwf := roE_wf hrd
   have ho := List.all_eq_true.mp hok
   refine walk_cases hp hw hwf (fun lf hlf ↦ ?_) hpc (roE_match hz hlen hl hb ha) fun lf hlf st' h ↦ ?_

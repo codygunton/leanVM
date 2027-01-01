@@ -286,7 +286,7 @@ theorem pinTopo {it : BitVec 64} {g : Nat → BitVec 64} {st : MachineState} (hA
 theorem cT_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cell tb sc proveBuildLoc a m0) (hS8 : 8 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cT (PT rt S σs k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       ∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cD (PD rt S σs (threadsOf cold T) k tb
           (tb + addrOf inTaskDtpoffLabel) m0) g st2) st := by
   obtain ⟨perf, eff, ht0, ht8, ht16, hT, -⟩ := h.2.2.2.2.1.topo
@@ -481,7 +481,7 @@ theorem cD_step (hp : Placed code k) (h : BuildPreAt cold rt S σs T pool wp cel
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cD (PD rt S σs (threadsOf cold T) k tb
     (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c377
         (fun g d => PD rt S σs (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0 g d ∧ g 93 = 0) g st2) ∨
       2 ≤ threadsOf cold T ∧ ∃ g, 4096 < (g 26).toNat ∧ AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 cP

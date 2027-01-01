@@ -41,7 +41,7 @@ done. -/
 theorem cp_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     (hcpy : MemcpySpec rt (S - F)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mc (Pq rt σ S m0 mc (PMc m0 xs eager)) g' st' ∧ KeepM g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g' st' ∧ ToMh g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ps (Pq rt σ S m0 ps (PPs m0 xs eager)) g' st' ∧
@@ -100,7 +100,7 @@ theorem cp_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
   have go : ∀ {P ys Q : List Ent}, W ++ X ++ Y = P ++ ys ++ Q → ys.length = min X.length Y.length →
       (if Y.length < X.length then Y else X) = ys →
       reg s.data .rsi = reg m0 .rdi + BitVec.ofNat 64 (32 * P.length) →
-      Eventually (step1 Host.exe) (fun st2 =>
+      Eventually (Host.step) (fun st2 =>
         ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mc (Pq rt σ S m0 mc (PMc m0 xs eager)) g' st2 ∧ KeepM g g') s := by
     intro P ys Q hPQ hys hsel' hrsi'
     have hl := congrArg List.length hPQ

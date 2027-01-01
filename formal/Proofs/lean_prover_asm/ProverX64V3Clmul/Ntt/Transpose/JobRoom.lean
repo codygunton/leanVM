@@ -116,7 +116,7 @@ theorem tlm_lone (hp : NativeRustcX64.Placed code k)
     (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q →
       ¬ t.ClaimW c q ∧ ¬ scratchRet m0 D.S q) {a : Nat}
     (hroom : (Rm (segs c * alignedRoom (scratchMost t) + a)).Inv D.σ D.mem) :
-    Eventually (step1 Host.exe) (fun st => LoneEnd D T t.ClaimW (t.ClaimQ d0) c m0 st ∧
+    Eventually (Host.step) (fun st => LoneEnd D T t.ClaimW (t.ClaimQ d0) c m0 st ∧
       ∃ σ', (Rm a).Inv σ' st.data.dmem) ⟨m0, D.job.entry⟩ :=
   (tlm_local hp hkr hka hkf h hd).lone_room hT L E (tlm_room_walk hp hkr hka hkf h hd hneed hc)
     (fun _ _ _ h => h.1) (fun _ _ h => ⟨h, fun j e => by omega⟩) hc hpre hsp hid hm h0 ht hoff hroom

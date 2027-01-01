@@ -76,7 +76,7 @@ theorem poolShape {A : BitVec 64} (h : A.toNat % 2 = 0) [Kraken.Labels] : Shape 
 /-- **The closure calls `__eprint` in `EprintPre`** for the message. -/
 theorem pool_eprintPre (hp : NativeRustcX64.Placed code k) (hpc : st.pc = Host.addrOf (k + 721)) (h : Site rt S σ tb 272 st.data)
     (hM : PoolMsg σ S tb st.data cst) :
-    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = Host.addrOf (k + 733) ∧
+    Eventually (Host.step) (fun st1 ↦ st1.pc = Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel ∧ retOf st1.data = Host.addrOf (k + 733) ∧
       rspOf st1.data = rspOf st.data - 8#64 ∧ EprintPre rt S σ tb (poolMessage st.data cst) st1.data) st := by
   have h1 := h.rtp.1.1
   have h2 := h.rtp.1.2.1
@@ -176,7 +176,7 @@ theorem pool_eprintPre (hp : NativeRustcX64.Placed code k) (hpc : st.pc = Host.a
 
 /-- The jump to `std::process::abort` after the message. -/
 private theorem to_abort (hp : NativeRustcX64.Placed code k) {m1 : MachineData} (hret : retOf m1 = Host.addrOf (k + 733)) {M : Message} (E : EprintPre rt S σ tb M m1) {r : MachineState} (hb : BackFrom m1 r)
-    (hq : EprintPost rt S σ tb m1 r.data) : Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! processAbortLabel) r := by
+    (hq : EprintPost rt S σ tb m1 r.data) : Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! processAbortLabel) r := by
   obtain ⟨⟨σ', q1, -⟩, -⟩ := hq
   have hs : ∀ i < 8, scratchRet m1 S (rspOf m1 + BitVec.ofNat 64 i) := fun i hi ↦ by
     have h1 := E.call.1.1.1
@@ -211,7 +211,7 @@ theorem pool_message {R : Retries rt} (hS : 112 + S0 ≤ S) (hS0 : 112 + Sa ≤ 
     (htls : TlsGetAddrSpec rt S0 tb) (hplt : PltJmp "__tls_get_addr") (W : WriteCalls rt Comes R.Lowers S1 e)
     (hx : ArgOk rt Comes R.Lowers R.Left Sa e (errorArg (rspOf st.data + 48#64) (reg st.data .r14) cst)) (hpc : st.pc = Host.addrOf (k + 721))
     (h : Site rt S σ tb 272 st.data) (hM : PoolMsg σ S tb st.data cst) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! processAbortLabel ∨
+    Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! processAbortLabel ∨
       ∃ m1, AtStderrCause e ⟨m1, Kraken.label! ProverX64V3Clmul.Runtime.StdioEprint.entryLabel⟩ st') st := by
   refine (pool_eprintPre hp hpc h hM).bind fun ⟨m1, pc⟩ ⟨h1, h2, _, E⟩ ↦ ?_
   obtain rfl : pc = _ := h1

@@ -140,7 +140,7 @@ theorem cnt_chain (hp : Placed code k) {rt : Runtime} {S Sa : Nat}
     {tbs : Nat → BitVec 64} {off : Nat} {lines : Nat → BitVec 64 × Nat} {d : DataMem}
     (h : CntSite rt S Sa R it cell base rs tot seg L P T σ tbs off lines d)
     {st0 st : MachineState} (hc : CHead k rt Sa R it base L σ d st0 st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (CChain k R it (reg st.data .rax) tot seg L P T st.data.dmem) st := by
   have hsm := hc.same
   have hnb := hc.notBuf

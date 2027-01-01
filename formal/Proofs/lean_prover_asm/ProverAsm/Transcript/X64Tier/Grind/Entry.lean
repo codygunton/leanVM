@@ -436,8 +436,8 @@ omit he in
 /-- **After the copy's `duplex`, to `join0`**: the count reloaded, zero. -/
 theorem dup0_join (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH afterDup0 (Pd0 c) g st) {R : MachineState → Prop}
-    (kJ : ∀ g st, At2 k c.m0 672 (Out c) NoH join0 (Pj0 c) g st → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st := by
+    (kJ : ∀ g st, At2 k c.m0 672 (Out c) NoH join0 (Pj0 c) g st → Eventually (Host.step) R st) :
+    Eventually (Host.step) R st := by
   obtain ⟨⟨hfs, hdf, hstk⟩, h4, hcp⟩ := hA.p
   have hcnt : (afterDup0.envAt k g st.data).load 0 416 8 = BitVec.ofNat 64 0 :=
     load_count_at (o := 184) (s := duplexed c.sponge) hcp
@@ -473,7 +473,7 @@ theorem dup0_call (hD : DuplexSpec)
     (h4 : c.sponge.pending.length = 4) {st1 : MachineState}
     (hm : Match (entry.envAt k (entryG c.m0 672 labs0) c.m0) wEntry.S2 st1.data)
     (hpc : Stop.Ok (entry.envAt k (entryG c.m0 672 labs0) c.m0) k st1 (.call duplexSym 36)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => ∃ g, At2 k c.m0 672 (Out c) NoH afterDup0 (Pd0 c) g st2) st1 := by
   have hg17 : entryG c.m0 672 labs0 17 = rspOf c.m0 - BitVec.ofNat 64 672 := by
     rw [entryG_low (by decide)]; rfl
@@ -659,8 +659,8 @@ theorem dup0_call (hD : DuplexSpec)
 copy's `duplex` (`dup0_call`), then `dup0_join`; the copy a state whose zero nonce's absorption is
 the state's. -/
 theorem entry_join (hp : Placed code k) (hD : DuplexSpec) {R : MachineState → Prop}
-    (kJ : ∀ g st, At2 k c.m0 672 (Out c) NoH join0 (Pj0 c) g st → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨c.m0, Host.addrOf k⟩ := by
+    (kJ : ∀ g st, At2 k c.m0 672 (Out c) NoH join0 (Pj0 c) g st → Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨c.m0, Host.addrOf k⟩ := by
   have hg5 : entryG c.m0 672 labs0 5 = c.ps := by
     rw [entryG_low (by decide)]; exact fixedG_reg c.m0 672 .rdi
   have hA : At2 k c.m0 672 (Out c) NoH entry (P0 c) (entryG c.m0 672 labs0) ⟨c.m0, Host.addrOf k⟩ :=

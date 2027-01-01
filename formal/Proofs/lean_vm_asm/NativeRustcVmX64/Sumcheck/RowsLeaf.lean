@@ -122,7 +122,7 @@ theorem found6 (hp : Placed code c) {k : Nat} (fd : Fd a q rows m0 P k) (hw : Rw
     {st : MachineState} (hpc : st.pc = Host.addrOf (c + b6Offset)) (hc : Cm m0 st.data)
     (hrdi : reg st.data .rdi = reg m0 .rdi) (hrdx : reg st.data .rdx = reg m0 .rdx)
     (hr8 : reg st.data .r8 = BitVec.ofNat 64 k) :
-    Eventually (step1 Host.exe) (Goal rows m0) st := by
+    Eventually (Host.step) (Goal rows m0) st := by
   have g := fd.g
   have hW : rows.zeros + rows.row ≤ 64 := fd.hW
   have hk := fd.hk
@@ -337,7 +337,7 @@ theorem scanS_some : ∀ r ∈ allRegs, (scanS.reg r).isSome := by decide
 /-- **The search**, from `b2` at `j`. -/
 theorem scan2 (hp : Placed code c) (cx : Ctx a q rows m0 P) :
     ∀ (j : Nat) {st : MachineState}, st.pc = Host.addrOf (c + b2Offset) →
-      Sc q rows m0 j st.data → Eventually (step1 Host.exe) (Goal rows m0) st := by
+      Sc q rows m0 j st.data → Eventually (Host.step) (Goal rows m0) st := by
   intro j st hpc hS
   refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (c + b2Offset) ∧
     ∃ j, rows.positions.size - j = n ∧ Sc q rows m0 j st.data) (fun n st ⟨hpc, j, hjn, hS⟩ ↦ ?_)

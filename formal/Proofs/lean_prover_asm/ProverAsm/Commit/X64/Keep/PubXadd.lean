@@ -308,7 +308,7 @@ theorem sinkAt2_segN {Nd : BitVec 64 → Prop} {ka kq : Nat}
     Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
       (fun st₁ ↦ AtStop st₁ ∨
         (2 + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
-          step1 Host.exe st₁ (SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m · s')) ∨
+          Host.step st₁ (SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m · s')) ∨
         SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st₁ s') st := by
   intro segs s'
   have hlen : 2 + 1 < segs.length := Nat.lt_of_lt_of_eq (show 2 + 1 < 67 by decide)

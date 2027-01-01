@@ -140,7 +140,7 @@ abbrev PriorGo (c : Ctx) (k : Nat) (s0 : LS) (L : Nat) (m0 md : MachineData) (sP
   ∀ (st' : MachineState) (s' : LS),
     (st'.pc = Host.addrOf (k + 6362) ∧ i + 1 < n ∨
       st'.pc = Host.addrOf (k + 6391) ∧ i + 1 = n ∧ reg st'.data .rdx = BitVec.ofNat 64 n) →
-    PriorAt c s0 L m0 md sP base n pb (i + 1) cb pw s' st'.data → Eventually (step1 Host.exe) R st'
+    PriorAt c s0 L m0 md sP base n pb (i + 1) cb pw s' st'.data → Eventually (Host.step) R st'
 
 /-- **The next state of the prior words' loop**, from a leaf at `st2` that wrote the 16 bytes of
 the word `w` (`sP`'s word of cell `i`) at `pw + 16 i`, past `st1` (`st`'s memory). -/
@@ -167,7 +167,7 @@ theorem prior_next {s0 : LS} {m0 md : MachineData} {sP : LS} {base n pb i : Nat}
     (hr132 : reg st2.data .r13 = BitVec.ofNat 64 n) (hr82 : reg st2.data .r8 = BitVec.ofNat 64 pb)
     (hrbp2 : reg st2.data .rbp = cb) (hrbx2 : reg st2.data .rbx = c.ma) {R : MachineState → Prop}
     (hgo : PriorGo c k s0 L m0 md sP base n pb i cb pw R) :
-    Eventually (step1 Host.exe) R st2 := by
+    Eventually (Host.step) R st2 := by
   have hnc := P.run.nowrap _ List.mem_cons_self
   have hnp : NoWrap pw (16 * n) := P.run.nowrap _ (List.mem_cons_of_mem _ List.mem_cons_self)
   have hne : (cb, 16) ≠ (pw, 16 * n) := fun h ↦ by
@@ -253,7 +253,7 @@ theorem prior_z (hpl : Placed ExecuteMem.code k) {s0 : LS} {m0 md : MachineData}
     (M : PriorMid c s0 L m0 md sP base n pb i cb pw s st st1)
     (hge : s.mem.used ≤ base + i) (hpc1 : st1.pc = Host.addrOf (k + 6379))
     {R : MachineState → Prop} (hgo : PriorGo c k s0 L m0 md sP base n pb i cb pw R) :
-    Eventually (step1 Host.exe) R st1 := by
+    Eventually (Host.step) R st1 := by
   have P := M.P
   have hi := M.hi
   have hr1 := M.hr1
@@ -334,7 +334,7 @@ theorem prior_l (hpl : Placed ExecuteMem.code k) {s0 : LS} {m0 md : MachineData}
     (M : PriorMid c s0 L m0 md sP base n pb i cb pw s st st1)
     (hlt : base + i < s.mem.used) (hpc1 : st1.pc = Host.addrOf (k + 6366))
     {R : MachineState → Prop} (hgo : PriorGo c k s0 L m0 md sP base n pb i cb pw R) :
-    Eventually (step1 Host.exe) R st1 := by
+    Eventually (Host.step) R st1 := by
   have P := M.P
   have hi := M.hi
   have hr1 := M.hr1
@@ -503,7 +503,7 @@ theorem prior_step (hpl : Placed ExecuteMem.code k) {s0 : LS} {m0 : MachineData}
     (P : PriorAt c s0 L m0 md sP base n pb i cb pw s st.data) (hi : i < n)
     {R : MachineState → Prop}
     (hgo : PriorGo c k s0 L m0 md sP base n pb i cb pw R) :
-    Eventually (step1 Host.exe) R st := by
+    Eventually (Host.step) R st := by
   have hr := P.run
   have hon := hr.on
   have H := hon.held
@@ -591,9 +591,9 @@ theorem prior_run (hpl : Placed ExecuteMem.code k) {s0 : LS} {m0 : MachineData}
     {R : MachineState → Prop}
     (hgo : ∀ (st' : MachineState) (s' : LS), st'.pc = Host.addrOf (k + 6391) →
       reg st'.data .rdx = BitVec.ofNat 64 n →
-      PriorAt c s0 L m0 md sP base n pb n cb pw s' st'.data → Eventually (step1 Host.exe) R st') :
+      PriorAt c s0 L m0 md sP base n pb n cb pw s' st'.data → Eventually (Host.step) R st') :
     ∀ d i, n - i = d + 1 → ∀ {s : LS} {st : MachineState}, st.pc = Host.addrOf (k + 6362) →
-      PriorAt c s0 L m0 md sP base n pb i cb pw s st.data → Eventually (step1 Host.exe) R st := by
+      PriorAt c s0 L m0 md sP base n pb i cb pw s st.data → Eventually (Host.step) R st := by
   intro d
   induction d with
   | zero =>

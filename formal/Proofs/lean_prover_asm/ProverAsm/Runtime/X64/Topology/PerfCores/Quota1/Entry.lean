@@ -93,7 +93,7 @@ theorem const_res {f s : Label} {n : Nat} (hs : MountConstSpec f s n rt S') (he 
     (hpc : st.pc = Kraken.label! f ∧ retOf st.data = Host.addrOf (k + 1452))
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 328) (hsi : reg st.data .rsi = u.ag)
     (hdx : reg st.data .rdx = u.len) :
-    Eventually (step1 Host.exe) (fun st' ↦ Ret k 1452 st st' ∧ MountRes rt S σ0 tb R m0 u i C P E D Q N st'.data)
+    Eventually (Host.step) (fun st' ↦ Ret k 1452 st st' ∧ MountRes rt S σ0 tb R m0 u i C P E D Q N st'.data)
         st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   refine (Spec.apply (hs σ) hpc.1 ⟨hC.callOk he hS (tk := []) (.refl _),
@@ -127,7 +127,7 @@ theorem find_res (hs : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0) (hS : f
     (hpc : st.pc = Kraken.label! findMountLabel ∧ retOf st.data = Host.addrOf (k + 1452))
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 328) (hsi : reg st.data .rsi = u.ag)
     (hdx : reg st.data .rdx = u.len) :
-    Eventually (step1 Host.exe) (fun st' ↦ (Ret k 1452 st st' ∧ MountRes rt S σ0 tb R m0 u i C P E D Q N st'.data) ∨
+    Eventually (Host.step) (fun st' ↦ (Ret k 1452 st st' ∧ MountRes rt S σ0 tb R m0 u i C P E D Q N st'.data) ∨
       TopoStop st') st := by
   obtain ⟨⟨σ, hC⟩, hle, hle2, hwk⟩ := h
   have hcg := (hC.bufC (p := u.ag) (cap := u.cg.toNat) (o := 0) (n := u.len.toNat) he hS (fun _ h ↦
@@ -167,7 +167,7 @@ theorem e1452_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he
     (hre : ReserveStdSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : MountRes rt S σ0 tb R m0 u i C P E D Q N st.data) (h15 : reg st.data .r15 = BitVec.ofNat 64 (8 * i))
     (hb : reg st.data .rbp = P) (hle2 : N.toNat ≤ D.toNat) (hpc : st.pc = Host.addrOf (k + 1452))
-        : Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u i) st := by
+        : Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u i) st := by
   rcases h with ⟨hw, h⟩ | ⟨v, rfl, hm, hcr, hrest, σ, hC⟩
   · have e1 : ∀ ret, (Sym.load 0 328 8).eval (cenv m0 [] [] st.data ret) = BitVec.ofNat 64 (2 ^ 64 - 2) := fun _ ↦
       load_word rfl hw
@@ -258,14 +258,14 @@ theorem quota1_head (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (
     (hre : ReserveStdSpec rt S') (hm0 : MountConstSpec mount0Label mount0Str 18 rt S')
     (hm1 : MountConstSpec mount1Label mount1Str 26 rt S') (hfm : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hu : u.len.toNat ≤ u.cg.toNat) (hi : i < 3) (h : Head rt S k σ0 tb R m0 u i st) :
-    Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u i) st := by
+    Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u i) st := by
   obtain ⟨hpc, h15, hdx, C, P, E, D, Q, N, h, hb⟩ := h
   obtain ⟨σ, hC⟩ := h.cr
   have ht := own_img (l := topoMountTable) (n := 24) (by simp [topoImageOwn])
   have hwin := he.img_win hC.body.kept ht (Nat.succ_pos 23)
   have next : ∀ {st1 st2 : MachineState}, reg st1.data .r15 = reg st.data .r15 → reg st1.data .rbp = reg st.data .rbp →
       Ret k 1452 st1 st2 → MountRes rt S σ0 tb R m0 u i C P E D Q N st2.data →
-      Eventually (step1 Host.exe) (TryEnd rt S k σ0 tb R m0 u i) st2 := fun a1 a2 g1 g2 ↦
+      Eventually (Host.step) (TryEnd rt S k σ0 tb R m0 u i) st2 := fun a1 a2 g1 g2 ↦
     e1452_run hp hfr hex hcp hre he hS g2 ((g1.2 .r15 rfl).trans (a1.trans h15)) ((g1.2 .rbp rfl).trans (a2.trans hb))
       h.le2 g1.1
   have known := table_known he hC.body hi
@@ -311,7 +311,7 @@ theorem places_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (h
     (hre : ReserveStdSpec rt S') (hm0 : MountConstSpec mount0Label mount0Str 18 rt S')
     (hm1 : MountConstSpec mount1Label mount1Str 26 rt S') (hfm : FindMountSpec rt S' tb) (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hu : u.len.toNat ≤ u.cg.toNat) : ∀ n i, i + (n + 1) = 3 → ∀ st, Head rt S k σ0 tb R m0 u i st →
-      Eventually (step1 Host.exe) (fun st' ↦ MountFound rt S k σ0 tb R m0 u st' ∨ (st'.pc = Host.addrOf (k + 1651) ∧
+      Eventually (Host.step) (fun st' ↦ MountFound rt S k σ0 tb R m0 u st' ∨ (st'.pc = Host.addrOf (k + 1651) ∧
         ∃ C P E D Q N, PV rt S σ0 tb R m0 u.B u.ws 8 C P E D Q N st'.data ∧ reg st'.data .rbp = P) ∨ TopoStop st') st
   | n, i, hi, st, h => by
     refine Eventually.bind (quota1_head hp hfr hex hcp hre hm0 hm1 hfm he hS hu (by omega) h) fun st1 h1 ↦ ?_
@@ -346,7 +346,7 @@ theorem quota1_run (hp : NativeRustcX64.Placed code k) (hma : MallocSpec rt S') 
     (hn2 : BytesAt m0.dmem (Kraken.label! ".Lanon.d74135bdccc798679365a46b1d65ca28.481").toBitVec periodName)
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hu : u.len.toNat ≤ u.cg.toNat)
     (hC : Cr rt S σ0 tb R m0 8 σ u.B u.ws st.data) (hpc : st.pc = Host.addrOf (k + 1422)) :
-    Eventually (step1 Host.exe) (QuotaEnd rt S k σ0 tb R m0) st := by
+    Eventually (Host.step) (QuotaEnd rt S k σ0 tb R m0) st := by
   have hS1 : fsz ≤ S := by omega
   refine Cr.slot (j := 1425) (ex' := u.ws) hp w1422 he hS1 hC (.inl (by simp [runtimeSyms])) hpc (by decide +kernel)
     [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ h) (missOk_in u.wk (by decide +kernel)) ⟨fun st1 h1 ↦ ?_, trivial⟩

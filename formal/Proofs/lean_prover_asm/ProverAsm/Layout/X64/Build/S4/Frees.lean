@@ -92,7 +92,7 @@ theorem edge_sg (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuild
 theorem start_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 c2009 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] (PadV σ0 T sc m0)) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 cF1 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS)
+    Eventually (Host.step) (fun s ↦ ∃ g', AtT cd m0 cF1 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS)
         g' s)
         st := by
   have hS8 : 8 ≤ S := by omega
@@ -146,7 +146,7 @@ theorem f1_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp
     (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 cF1 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0 [] noS) g st) :
-    Eventually (step1 Host.exe) (fun s ↦ ∃ g', AtT cd m0 cF2 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0
+    Eventually (Host.step) (fun s ↦ ∃ g', AtT cd m0 cF2 (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 0
         (freed1 a)
         noS) g' s) st := by
   have hS8 : 8 ≤ S := by omega

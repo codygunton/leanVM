@@ -39,14 +39,14 @@ meant here, and at `cpu::prove`'s return: the run set it, so nothing is asked of
     (program.decoded.prog.length.log2 ≤ 31 → e.mem.len.log2 ≤ 32 → (∀ n ∈ ProverX64V3Clmul.Shim.ProveExec.rowCounts e.trace, n ≤ 2 ^ 30) →
       ExecEntry rt (publishVocab tb off σ0 m0 m0.dmem).topoed tb off Sc x program bl e ks ebl kbl ρ σ1 H1 st.data) ∧
     ∀ u : MachineState, u.pc = retOf st.data → rspOf u.data = rspOf st.data + 8#64 → ExecutionSharedRet (publishVocab tb off σ0 m0 m0.dmem).topoed (Handoff.lateCallees e0 ks) rt Sc x program e0 ks ebl kbl ρ σ1 H1 st.data u.data →
-      Eventually (step1 Host.exe) (fun f ↦ f.pc = retOf m0 ∧ rspOf f.data = rspOf m0 + 8#64 ∧
+      Eventually (Host.step) (fun f ↦ f.pc = retOf m0 ∧ rspOf f.data = rspOf m0 + 8#64 ∧
         CpuSharedRet ((publishVocab tb off σ0 m0 m0.dmem).topoIf tpr) (Handoff.lateCallees e0 ks) rt S (callMine S m0) x program ρ σ0 H0 m0 f.data) u
 
 /-- **Directive 23 at `p`, with the run `e` and the lanes `ks`** in a page count `P` that `N` allows, and from there `prove_execution`'s entry with the same run in `P` pages. `tpr`: as in `EntryAt`. -/
 @[expose] def MidOfAt [ProverAsm.Model.End.Repr.CallShape] [Host] {Block : Type} (tpr : Bool) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (k : Nat) (rt : Runtime) (tb : BitVec 64) (off S Sc : Nat) (σs σ0 : RtState) (ms m0 : MachineData)
     (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat) (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks) (p : MachineState) : Prop :=
   ∃ P ebl kbl σ H, N e P ∧ AtPublished k rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H p ∧
-    Eventually (step1 Host.exe) (fun st ↦ EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e (withPages e P) ks ebl kbl st tpr ∧ TablesBuilt st.data.dmem) p
+    Eventually (Host.step) (fun st ↦ EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e (withPages e P) ks ebl kbl st tpr ∧ TablesBuilt st.data.dmem) p
 
 /-- **`MidOfAt` with `TOPOLOGY` set at `cpu::prove`'s return.** -/
 abbrev MidOf [ProverAsm.Model.End.Repr.CallShape] [Host] {Block : Type} (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) := MidOfAt true N
@@ -79,17 +79,17 @@ theorem publish_through_mid [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {N 
     -- A representation of the witness that the calls of `execute_once` get; its program is `shimRepr`'s.
     {PR : ProgramRepr} (hPR : ∀ {d p q bl}, PR.programAt d p q bl → callRepr.programAt d p q bl) (hpre0 : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hin0 : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0)
     (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (step1 Host.exe) (fun c ↦ ∃ w, AtWith k m0 w ∧ AtFirstOnce k' w.data c ∧
+    Eventually (Host.step) (fun c ↦ ∃ w, AtWith k m0 w ∧ AtFirstOnce k' w.data c ∧
       ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (PR.only (· = program)) rt So σ0 H0 x program bl true c.data ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 →
         ∀ σ1 H1, OnceLeft ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (oneRun e ks) (pagedReprOf Block N) rt So σ0 H0 program true c.data r.data σ1 H1 →
-        Eventually (step1 Host.exe) (fun c2 ↦
+        Eventually (Host.step) (fun c2 ↦
           (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ MidOf N k rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e ks c2) ∨
           fieldOf r.data.dmem (reg c.data .rdi) 0 = 2 ^ 64 - 1 ∧ c2.pc = Kraken.label! executeOnceLabel ∧
             ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (PR.only (· = program)) rt So σ1 H1 x program bl false c2.data ∧
             ∀ r2 : MachineState, r2.pc = retOf c2.data → rspOf r2.data = rspOf c2.data + 8#64 →
               ExecuteOncePost ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (oneRun e ks) (pagedReprOf Block N) rt So σ1 H1 program false c2.data r2.data →
-              Eventually (step1 Host.exe) (MidOf N k rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e ks) r2) r)
+              Eventually (Host.step) (MidOf N k rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e ks) r2) r)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   have hthr : ThreadsStep σs σ0 ms m0 := by
     obtain ⟨_, _, hv, -⟩ := vocab_iff.1 hsh.shared.1
@@ -102,7 +102,7 @@ theorem publish_through_mid [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {N 
     exact ⟨g1, wbl, g2, g3⟩
   have fin : ∀ {st : MachineState}, (∃ P ebl kbl, CpuProve.AtReturn k S m0
       (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn (publishVocab tb off σ0 m0 m0.dmem) (pagedReprOf Block N) rt Sc (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
-      (pageReprOf Block N P).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (fun st ↦ (∀ b ∈ bl, b ∉ ebl ++ kbl) →
+      (pageReprOf Block N P).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (fun st ↦ (∀ b ∈ bl, b ∉ ebl ++ kbl) →
         EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e (withPages e P) ks ebl kbl st ∧ TablesBuilt st.data.dmem) st) →
       MidOf N k rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e ks st := fun ⟨P, ebl, kbl, g1, g2, g3⟩ ↦ by
     obtain ⟨⟨σ1, H1, g4⟩, hP, hnew⟩ := h.published_of (N := N) hS g1 g2

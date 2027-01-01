@@ -68,7 +68,7 @@ abbrev Goal (rt : Runtime) (S : Nat) (σ : RtState) (vs : List UInt8) (m0 : Mach
 /-- **From `fin`**: the length stored, the return. -/
 theorem fin_exit (F : Facts rt S σ vs m0) (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutE σ S m0 vs) NoH fin (PE rt σ vs m0) g st) :
-    Eventually (step1 Host.exe) (Goal rt S σ vs m0) st := by
+    Eventually (Host.step) (Goal rt S σ vs m0) st := by
   obtain ⟨⟨hdf, hrt, hh, hby⟩, h24⟩ := hA.p
   have hN := F.N_eq
   have hn : nOf vs = vs.length / 24 := rfl
@@ -147,7 +147,7 @@ theorem fin_exit (F : Facts rt S σ vs m0) (hp : Placed code k) {g : Nat → Bit
 /-- **From `one`**: `two`'s loop or `fin`, then the return. -/
 theorem from_one (F : Facts rt S σ vs m0) (hp : Placed code k) {i : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutE σ S m0 vs) NoH one (PO rt σ vs m0 i) g st) :
-    Eventually (step1 Host.exe) (Goal rt S σ vs m0) st := by
+    Eventually (Host.step) (Goal rt S σ vs m0) st := by
   refine Eventually.bind (one_step F hp hA) fun st1 h1 ↦ ?_
   rcases h1 with ⟨i0, g1, hA1⟩ | ⟨g1, hA1⟩
   · exact Eventually.bind (two_loop F hp _ 0 g1 st1 rfl hA1) fun st2 ⟨g2, hA2⟩ ↦ fin_exit F hp hA2

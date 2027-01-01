@@ -325,7 +325,7 @@ theorem tab_frees (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S) {s
     (hf : FixMem (C.sf + BitVec.ofNat 64 tb.H) hc.ptr C.it (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0) (C.start tb)
       (chunksOf (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0)) d st.data.dmem)
     (hpc : st.pc = Host.addrOf (kD + 2)) (hrsp : reg st.data .rsp = C.F) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σF, TabFreed tb kD rt S C m σ md hv hc cp dp fr d σ2 lF st σF st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ σF, TabFreed tb kD rt S C m σ md hv hc cp dp fr d σ2 lF st σF st') st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   have hcon := (tabCtxK rfl (by cases tb <;> decide) (by cases tb <;> decide) hP r.job).hc
@@ -474,7 +474,7 @@ theorem tab_drop_at (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S) 
     (hx : XJEndGC fc kE C.F C.sf (C.sf + BitVec.ofNat 64 tb.H) hc.ptr C.it
       (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0) (C.start tb)
       (chunksOf (C.start tb + (C.Q tb).rowsBefore (C.Q tb).P 0)) d203 (C.Q tb).pp st) :
-    Eventually (step1 Host.exe) (AtTDroppedAt fc kE (kD + 13) tb K rt S C m m0 ln) st := by
+    Eventually (Host.step) (AtTDroppedAt fc kE (kD + 13) tb K rt S C m m0 ln) st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit
   obtain ⟨-, -, -, -, -, g, -, -, hwtlsT, hwsfT, -, hwppT, -, -, -, hlastT, hPT⟩ := id hE

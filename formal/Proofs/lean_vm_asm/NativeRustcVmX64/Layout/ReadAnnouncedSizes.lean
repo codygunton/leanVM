@@ -29,7 +29,7 @@ theorem readAnnouncedSizes_spec (hp : Placed code k)
     Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ReadAnnouncedSizes.entryLabel) (ReadAnnouncedSizesPre bc a s)
       (ReadAnnouncedSizesPost bc a s) := by
   intro m0 h
-  show Eventually (step1 Host.exe) (Goal bc a s m0) _
+  show Eventually (Host.step) (Goal bc a s m0) _
   obtain ⟨-, -, -, hts0, -⟩ := pre_parts h
   have c := ctx h
   rw [lbl_entry hp]

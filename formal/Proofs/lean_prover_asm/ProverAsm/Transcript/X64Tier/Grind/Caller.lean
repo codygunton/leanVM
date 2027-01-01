@@ -66,7 +66,7 @@ theorem hit_stop {kr kf Sr : Nat} (hp : Placed code k) (hD : DuplexSpec)
     (hmal : MallocSpec c.rt Sr) (hre : ReallocSpec c.rt Sr) (hS : Sr + 80 ≤ c.S) {x : UInt64}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) (HIt c) hit (Ph c x) g st (rtRel c.R0)) :
-    Eventually (step1 Host.exe) (fun s => Ret c s ∨ ReserveStopAtG c k kr kf s) st :=
+    Eventually (Host.step) (fun s => Ret c s ∨ ReserveStopAtG c k kr kf s) st :=
   hit_doneW he hp hD (HCallG.of_reserve_cases hr hpf hmal hre hS) hA
 
 /-- **`grind` from its entry, per path**: it returns as `GrindSpec` says (a nonce found, or none and
@@ -78,7 +78,7 @@ theorem grind_stop {kr kf Sr : Nat} (hp : Placed code k) (hD : DuplexSpec) (hFN 
     (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf)
     (hmal : MallocSpec c.rt Sr) (hre : ReallocSpec c.rt Sr) (hS : Sr + 80 ≤ c.S) :
-    Eventually (step1 Host.exe) (fun s => Ret c s ∨ ReserveStopAtG c k kr kf s ∨ AtStop s)
+    Eventually (Host.step) (fun s => Ret c s ∨ ReserveStopAtG c k kr kf s ∨ AtStop s)
       ⟨c.m0, Host.addrOf k⟩ :=
   entry_win he hp hD hT hplt
     (loop_spec he hp hFN (fun _ _ _ hA kN => disp_step he hDS htb (fun _ h => .inr (.inr h)) hA kN)

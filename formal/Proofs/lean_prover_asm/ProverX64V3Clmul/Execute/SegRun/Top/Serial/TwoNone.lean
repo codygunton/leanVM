@@ -58,13 +58,13 @@ include G hq
 
 /-- **No steps' `Vec`** (1021). -/
 theorem Bas.quit (h : Bas c p [] pn3 σ g st) :
-    Eventually (step1 Host.exe) (Quit c p) st := by
+    Eventually (Host.step) (Quit c p) st := by
   obtain ⟨hc, hE⟩ := h.mid.tw.back hq
   exact (none_1021 G.placed G.pre G.layout G.free h.mid.f1.flagG hc hE (h.held.perm h.mid.ownPerm)).mono fun _ h ↦ ⟨hq, h⟩
 
 /-- **A cursor went down in the steps' loop** (626). -/
 theorem Sta.quit626 (h : Sta c p dx j cp pp σ g st) (h138 : g 138 = cp) (h139 : g 139 = pp) :
-    Eventually (step1 Host.exe) (Quit c p) st := by
+    Eventually (Host.step) (Quit c p) st := by
   obtain ⟨hS, hrsp, hrdi, hok, hcv⟩ := dx_free
   refine At2.walkRet G.placed h.bas.held.at2 hS wSx 1021 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
     ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -80,7 +80,7 @@ theorem Sta.quit626 (h : Sta c p dx j cp pp σ g st) (h138 : g 138 = cp) (h139 :
 
 /-- **A test after the steps** (1015). -/
 theorem Sta.quit1015 (h : Sta c p pn2 j cp pp σ g st) (h141 : g 141 = cp) (h140 : g 140 = pp) :
-    Eventually (step1 Host.exe) (Quit c p) st := by
+    Eventually (Host.step) (Quit c p) st := by
   obtain ⟨hc, hE⟩ := h.bas.mid.tw.back hq
   refine (none_1015 G.placed G.pre G.layout G.free h.bas.mid.f1.flagG hc hE (h.bas.held.perm ?_)).mono fun _ h ↦ ⟨hq, h⟩
   have e : (hdD g).block 8 = [(pp, 8 * cp.toNat)] := by

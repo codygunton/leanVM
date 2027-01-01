@@ -45,7 +45,7 @@ theorem call_spec
     (hrdi : reg st.data .rdi = fsAt m0 + BitVec.ofNat 64 32)
     (hd : ∀ p, ¬ChgL m0 p → st.data.dmem.get? p = m.dmem.get? p)
     (hA : BytesAt st.data.dmem (fsAt m0 + BitVec.ofNat 64 32) (Keccak.stateBytes A)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => st'.pc = next ∧ Permuted m0 (keccakF1600 A) st'.data) st := by
   have g := geo_of hpre
   have hfrN := frm_toNat g
@@ -130,7 +130,7 @@ theorem call_spec
 at the permutation of four waiting scalars or at `.LAbsorbNonce_3`. -/
 theorem enter_spec (hp : Placed code k) {m0 : MachineData} (hpre : AbsorbNoncePre m0)
     {L : KeccakState} {n : UInt64} (hE : Held m0.dmem (fsAt m0) L n) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => st.pc = Host.addrOf (k + if n = 4 then b2Offset else b4Offset) ∧
         Entered m0 L n st.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
@@ -210,7 +210,7 @@ theorem full_spec (hp : Placed code k)
     (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : AbsorbNoncePre m0) {L : KeccakState} {n : UInt64}
     (hent : Entered m0 L n m) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => st.pc = Host.addrOf (k + b5Offset) ∧ Mid m0 (duplexLanes L) 0 st.data)
       ⟨m, Host.addrOf (k + b2Offset)⟩ := by
   have g := geo_of hpre
@@ -259,7 +259,7 @@ theorem full_spec (hp : Placed code k)
 at. -/
 theorem room_spec (hp : Placed code k) {m0 m : MachineData} (hpre : AbsorbNoncePre m0)
     {L : KeccakState} {n : UInt64} (hent : Entered m0 L n m) (hn : n ≠ 4) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => st.pc = Host.addrOf (k + b5Offset) ∧ Mid m0 L n.toNat st.data)
       ⟨m, Host.addrOf (k + b4Offset)⟩ := by
   have g := geo_of hpre
@@ -299,7 +299,7 @@ theorem store_spec (hp : Placed code k)
     (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : AbsorbNoncePre m0) {L : KeccakState} {c : Nat}
     (hmid : Mid m0 L c m) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => st.pc = Host.addrOf (k + b6Offset) ∧
         Permuted m0 (keccakF1600 (writeScalar L c (ofK (K.ofLane (nonceOf m0)))
           dsPowNonce.toUInt64)) st.data)
@@ -361,7 +361,7 @@ theorem absorb_nonce_spec [Host] {k : Nat} (hp : Placed AbsorbNonce.code k)
   generalize sponge0.pending.length.toUInt64 = n at hE
   rw [lbl_entry hp]
   -- The prologue, and the lane the nonce is stored at.
-  have hmid : Eventually (step1 Host.exe)
+  have hmid : Eventually (Host.step)
       (fun st => st.pc = Host.addrOf (k + b5Offset) ∧ ∃ L' c, Mid m0 L' c st.data ∧
         writeScalar L' c (ofK (K.ofLane (nonceOf m0))) dsPowNonce.toUInt64 =
           nonceInput L n (nonceOf m0))

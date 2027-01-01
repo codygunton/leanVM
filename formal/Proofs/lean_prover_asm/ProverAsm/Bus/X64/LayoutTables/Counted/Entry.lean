@@ -208,7 +208,7 @@ omit [TakesAlloc Stp] in
 counter's words in the ghosts 21 to 26 (`fix`); `n + 3` past `isize::MAX / 24` ends at `handle_error`. -/
 theorem entry_step (hp : Placed code k) (hSr : 144 ≤ S)
     (h : CountedClosurePre rt S H σ0 p s pre suf tp ts fc tc m0) (hsuf : Wide Stp ∨ suf.length < 2 ^ 32) :
-    Eventually (step1 Host.exe) (fun st => Stp st ∨ suf.length + 3 ≤ 384307168202282325 ∧
+    Eventually (Host.step) (fun st => Stp st ∨ suf.length + 3 ≤ 384307168202282325 ∧
       ∃ g, At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) chk
         (Allocd rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length)) g st (rtRel (TRel σ0 tc)))
       ⟨m0, Host.addrOf k⟩ := by
@@ -280,7 +280,7 @@ theorem chk_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) chk
       (Allocd rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length)) g st (rtRel (TRel σ0 tc))) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) post
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 144 (Out 144 (formBlocks tc) σ0 S m0) (Hp σ0 m0) post
       (AllocdPost rt σ0 m0 (formBlocks tc) [] (fix m0 p s suf.length) 27 (24 * (suf.length + 3))) g' st'
           (rtRel (TRel σ0 tc))) st := by
   have hstd := std_cut h hC hA (by decide +kernel)

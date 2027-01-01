@@ -57,7 +57,7 @@ theorem prove_to_segjoin_narrow_or {E' : MachineState → Prop}
     (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- The bound on the hints, which no premise of the statement gives.
     (hf : eventsFit x.adv = true) :
-    Eventually (step1 Host.exe) (fun st ↦ SegJoinEndIn AllocAbort C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (Host.step) (fun st ↦ SegJoinEndIn AllocAbort C₀ b tb off S k ks ke (callMem tb M t) x st ∨ E' st ∧ RunsBy Host.exe (AtOwnOnce b tb off (S + segRunFrame + frameSize) (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_to_segjoin_at_or hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex allocAbort_ok fun hsp hser _ ↦
     .narrow (execCode_of_listPlaced hl).2.1.merge (.of_contracts B.contracts) (runFits_start hv hsp hser hf) fun _ _ ↦ trivial
 
@@ -80,7 +80,7 @@ theorem prove_to_segjoin_narrow
     (hex : Exec.execute x.prog x.input x.adv = .ok ex)
     -- The bound on the hints, which no premise of the statement gives.
     (hf : eventsFit x.adv = true) :
-    Eventually (step1 Host.exe) (SegJoinEndIn AllocAbort C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (Host.step) (SegJoinEndIn AllocAbort C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_to_segjoin_narrow_or (E' := fun _ ↦ False) (C₀ := C₀) hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ (fun m h hm ↦ (hstart m h hm).mono fun _ ↦ Or.imp_right .inl) hex hf).mono
     fun _ h ↦ h.resolve_right (·.1)
 

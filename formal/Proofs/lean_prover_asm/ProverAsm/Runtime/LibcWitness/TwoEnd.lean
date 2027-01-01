@@ -54,11 +54,11 @@ theorem all_may {P : MachineState → Prop} {e : Effects} (h : e.All P) : ∃ s,
 /-- **A run of the host**: each step an outcome that the instruction can have. -/
 inductive Runs : MachineState → MachineState → Prop
   | refl (s : MachineState) : Runs s s
-  | step {s s' s'' : MachineState} (h : ∀ P, step1 Host.exe s P → P s') (h' : Runs s' s'') : Runs s s''
+  | step {s s' s'' : MachineState} (h : ∀ P, Host.step s P → P s') (h' : Runs s' s'') : Runs s s''
 
 omit [End] [Plc] in
 /-- What a run must reach, some run reaches. -/
-theorem runs_of {P : MachineState → Prop} {s : MachineState} (h : Eventually (step1 Host.exe) P s) : ∃ s', Runs s s' ∧ P s' := by
+theorem runs_of {P : MachineState → Prop} {s : MachineState} (h : Eventually (Host.step) P s) : ∃ s', Runs s s' ∧ P s' := by
   induction h with
   | done s h => exact ⟨s, .refl s, h⟩
   | step s mid h _ ih =>
@@ -370,7 +370,7 @@ theorem pair_safe : Safe D Post GInv gfp where
 /-- `malloc(64)` on the host, from a claim's call: with room it gives a block. -/
 theorem host_malloc {x C} (h : GInv x C) {m1 : MachineData} (h2 : RtPre (wrt 64) 64 C.gh.rt m1) (h3 : reg m1 .rdi = 64#64) (h4 : m1.df = false)
     (h6 : SameOutside C.mem m1.dmem D.Local) {b : Nat} (hb : HeapInv C.gh.rt C.mem b) (hroom : b + 64 ≤ 0x1fffffe0) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m1 ∧ rspOf st'.data = rspOf m1 + 8#64 ∧ st'.data.df = false ∧ reg st'.data .rax ≠ 0 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m1 ∧ rspOf st'.data = rspOf m1 + 8#64 ∧ st'.data.df = false ∧ reg st'.data .rax ≠ 0 ∧
       ∃ σ', Allocated (wrt 64) 64 C.gh.rt σ' m1 st'.data (reg st'.data .rax) 64 (MallocAligned 64) ∧ HeapInv σ' st'.data.dmem (bumpNext b 64))
       ⟨m1, Kraken.label! "malloc"⟩ := by
   have hb1 : HeapInv C.gh.rt m1.dmem b := hb.frame fun q hq ↦ h6 q fun hl ↦ (h.prot q (prot_local hl)).2 hq
@@ -383,7 +383,7 @@ theorem host_malloc {x C} (h : GInv x C) {m1 : MachineData} (h2 : RtPre (wrt 64)
 
 omit [End] [Plc] in
 theorem to1 {P : MachineState → Prop} {s : MachineState} (h : Eventually (step1In Host.exe (fun _ ↦ True) (fun _ ↦ True)) P s) :
-    Eventually (step1 Host.exe) P s := lift (fun _ _ h ↦ allIn_all h) h
+    Eventually (Host.step) P s := lift (fun _ _ h ↦ allIn_all h) h
 
 /-- A segment that does not touch the `Once` leaves its word. -/
 theorem seg_word {x C} {w k : Nat} {r : Running} {st' : MachineState} {γ' : Ghost} {p' : Nat → BitVec 64} {wd : Nat}
@@ -396,7 +396,7 @@ theorem seg_word {x C} {w k : Nat} {r : Running} {st' : MachineState} {γ' : Gho
 /-- **The claim's own allocation on the host.** -/
 theorem host_own {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = some r) (hl : r.left = 5) {b : Nat}
     (hb : HeapInv C.gh.rt C.mem b) (hroom : b + 64 ≤ 0x1fffffe0) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ γ' v, v ≠ 0 ∧ Seg C x w r 4 r.once st' γ' (upd x.2 r.c.start v) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ γ' v, v ≠ 0 ∧ Seg C x w r 4 r.once st' γ' (upd x.2 r.c.start v) ∧
       HeapInv γ'.rt st'.data.dmem (bumpNext b 64)) r.st := by
   obtain ⟨ho, m1, h1, h2, h3, h4, -, h6, h7⟩ := seg_own h hr hl
   refine (to1 (h1 _ _ (fun st ↦ st = ⟨m1, Kraken.label! "malloc"⟩) (fun _ _ ↦ trivial) rfl)).bind ?_
@@ -409,7 +409,7 @@ theorem host_own {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = so
 /-- **The closure's allocation on the host.** -/
 theorem host_value {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = some r) (hl : r.left = 3) (ho : r.once ≠ none) {b : Nat}
     (hb : HeapInv C.gh.rt C.mem b) (hroom : b + 64 ≤ 0x1fffffe0) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ γ' v, v ≠ 0 ∧ Seg C x w r 2 r.once st' γ' (upd x.2 3 v) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ γ' v, v ≠ 0 ∧ Seg C x w r 2 r.once st' γ' (upd x.2 3 v) ∧
       HeapInv γ'.rt st'.data.dmem (bumpNext b 64)) r.st := by
   obtain ⟨o, ho⟩ := Option.ne_none_iff_exists'.1 ho
   obtain ⟨m1, h1, h2, h3, h4, -, h6, h7⟩ := seg_value h hr hl ho
@@ -423,7 +423,7 @@ theorem host_value {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = 
 /-- **`Once::call` on the host, the word INCOMPLETE**: to the closure's entry, the word RUNNING. -/
 theorem host_open {k : Nat} (hp : NativeRustcX64.Placed libc k) {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = some r) (hl : r.left = 4)
     (hw : WordAt C.mem onceW 4 3) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ o, Opened k o.m o.m1 ∧ Seg C x w r 3 (some o) st' C.gh x.2 ∧
+    Eventually (Host.step) (fun st' ↦ ∃ o, Opened k o.m o.m1 ∧ Seg C x w r 3 (some o) st' C.gh x.2 ∧
       (∀ q, C.gh.rt.own q → st'.data.dmem.get? q = C.mem.get? q) ∧ WordAt st'.data.dmem onceW 4 1) r.st := by
   obtain ⟨ho, m3, hA, h1⟩ := seg_ask h hr hl
   have hw3 := hw.of_agree (asks_word h hr hA)
@@ -438,7 +438,7 @@ theorem host_open {k : Nat} (hp : NativeRustcX64.Placed libc k) {x C} (h : GInv 
 /-- **`Once::call` on the host, the word COMPLETE.** -/
 theorem host_done {k : Nat} (hp : NativeRustcX64.Placed libc k) {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = some r) (hl : r.left = 4)
     (hw : WordAt C.mem onceW 4 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ Seg C x w r 3 r.once st' C.gh x.2 ∧ ∀ q, C.gh.rt.own q → st'.data.dmem.get? q = C.mem.get? q) r.st := by
+    Eventually (Host.step) (fun st' ↦ Seg C x w r 3 r.once st' C.gh x.2 ∧ ∀ q, C.gh.rt.own q → st'.data.dmem.get? q = C.mem.get? q) r.st := by
   obtain ⟨ho, m3, hA, h1⟩ := seg_ask h hr hl
   have hw0 := hw.of_agree (asks_word h hr hA)
   refine (to1 (h1 _ _ (fun st ↦ st = ⟨m3, Kraken.label! onceCallLabel⟩) (fun _ _ ↦ ⟨trivial, trivial⟩) (fun _ _ ↦ trivial) rfl)).bind ?_
@@ -451,7 +451,7 @@ theorem host_done {k : Nat} (hp : NativeRustcX64.Placed libc k) {x C} (h : GInv 
 /-- **The closure's end and the publication on the host.** -/
 theorem host_publish {k : Nat} (hp : NativeRustcX64.Placed libc k) {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = some r) (hl : r.left = 2)
     {o : OnceRun} (ho : r.once = some o) (hO : Opened k o.m o.m1) :
-    Eventually (step1 Host.exe) (fun st' ↦ Seg C x w r 1 none st' C.gh x.2 ∧ (∀ q, C.gh.rt.own q → st'.data.dmem.get? q = C.mem.get? q) ∧
+    Eventually (Host.step) (fun st' ↦ Seg C x w r 1 none st' C.gh x.2 ∧ (∀ q, C.gh.rt.own q → st'.data.dmem.get? q = C.mem.get? q) ∧
       WordAt st'.data.dmem onceW 4 0) r.st := by
   obtain ⟨m2, hP, hb, h1⟩ := seg_init h hr hl ho
   have hrdi := (open_of h hr ho).rdi
@@ -468,7 +468,7 @@ theorem host_publish {k : Nat} (hp : NativeRustcX64.Placed libc k) {x C} (h : GI
 
 /-- **The claim's return on the host.** -/
 theorem host_ret {x C} (h : GInv x C) {w : Nat} {r : Running} (hr : C.thr w = some r) (hl : r.left = 1) :
-    Eventually (step1 Host.exe) (fun st' ↦ Seg C x w r 0 r.once st' C.gh x.2 ∧ ∀ q, C.gh.rt.own q → st'.data.dmem.get? q = C.mem.get? q) r.st := by
+    Eventually (Host.step) (fun st' ↦ Seg C x w r 0 r.once st' C.gh x.2 ∧ ∀ q, C.gh.rt.own q → st'.data.dmem.get? q = C.mem.get? q) r.st := by
   obtain ⟨ho, m3, h1, S⟩ := seg_ret h hr hl
   rw [ho]
   exact to1 (h1 _ _ _ (fun _ _ ↦ trivial) S)

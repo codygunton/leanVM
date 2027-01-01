@@ -79,7 +79,7 @@ theorem commit_ood_two (hF : HostFacts G C) (hT : ThreadFacts C) (hP : CodePlace
     (htr : ∀ r, TransformTo (fun _ => False) (wrtR 64 (t + r)) (wrt 64) (wrtR 64 r) (transformStack 64) (sinkStack 64)
       4 sT 2 pE wE cellW (scW C) (zs 1024) (mC G C)) :
     ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
-      Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 3748) ∧
+      Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + 3748) ∧
         OodStop (wrtR 64 a) (commitStack 64) sT 2 pE wE cellW (scW C) (zs 1024) spongeZ [] (mC G C) s.data)
         ⟨mC G C, Host.addrOf (k + 3267)⟩ := by
   have hC := CommitCode.of_placed hP

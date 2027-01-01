@@ -80,7 +80,7 @@ structure At213 (c : Ctx) (a : Start) (L : Nat) (s : LS) (m : MachineData) : Pro
 pointers, the first hint's body (`TopSt` 0); or `slice_index_fail`. -/
 theorem head_G (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 213)) (A : At213 c a L s st.data) :
-    Eventually (step1 Host.exe) (PassGoal k c a L s) st := by
+    Eventually (Host.step) (PassGoal k c a L s) st := by
   have H := A.core
   have hon := H.on
   obtain ⟨l, hl⟩ := A.some
@@ -192,7 +192,7 @@ theorem head_G (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
 (`DispSt`); the list (`head_G`); or `panic_bounds_check`. -/
 theorem head_F (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 198)) (A : At198 c a L s st.data) :
-    Eventually (step1 Host.exe) (PassGoal k c a L s) st := by
+    Eventually (Host.step) (PassGoal k c a L s) st := by
   have H := A.core
   have hon := H.on
   have hlt := A.pass.pcLt
@@ -324,7 +324,7 @@ else the pc, the program, the step count and the `Mem`'s pc written (`head_F`). 
 theorem head_E (hS : ExecErrorNewAllocSpec c.rt c.S) (hbaby : BabyBlocksPos)
     (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 182)) (A : At182 c a L s st.data) :
-    Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+    Eventually (Host.step) (HeadGoal k c a L s.r.steps) st := by
   have H := A.core
   have hon := H.on
   have hpcL := H.pcLt
@@ -402,12 +402,12 @@ a pass's first state. -/
 theorem head_step (hS : ExecErrorNewAllocSpec c.rt c.S) (hbaby : BabyBlocksPos)
     (hpl : Placed ExecuteMem.code k) (hnone : c.pc = none) {n : Nat} {st : MachineState}
     (h : HeadSt k c a L n st) :
-    Eventually (step1 Host.exe) (HeadGoal k c a L n) st := by
+    Eventually (Host.step) (HeadGoal k c a L n) st := by
   obtain ⟨hpc, s, hI, rfl⟩ := h
   have H : HeadCore c a L s st.data := ⟨⟨hI.on, hI.acc, hI.rel, hI.lim, hI.pcLt, hI.fpLt, hI.wf,
     hI.ins, hI.cnt, hI.rows, hI.streams, hI.sizes, hI.regs.2.2.2.2.1, hI.regs.2.2.2.2.2⟩, hnone⟩
   have kE : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 182) → At182 c a L s st'.data →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st' :=
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st' :=
     fun st' hp A ↦ head_E hS hbaby hpl hp A
   refine head_A hpl hpc hI hnone (fun st' hp H' hrdi hrcx hrax w20 hlt hhd ↦ ?_)
     (fun st' hm' hp hret hgt ↦ ?_)
@@ -436,7 +436,7 @@ contract. -/
 theorem head_piece {K : MemWalkKit} {rt : Runtime} {S : Nat} (hS : ExecErrorNewAllocSpec rt S)
     (hbaby : BabyBlocksPos) (hpl : Placed ExecuteMem.code k) :
     ∀ (c : Ctx) a L n st, c.K = K → c.rt = rt → c.S = S → HeadSt k c a L n st →
-      Eventually (step1 Host.exe) (fun st ↦ ExitSt k (c.withPc none) a L st ∨
+      Eventually (Host.step) (fun st ↦ ExitSt k (c.withPc none) a L st ∨
         ErrSt k (c.withPc none) a L st ∨ WStop c.Wide c a st ∨
         ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k (c.withPc (some s0.r.pc)) a L s0 0 st ∨
           DispSt k (c.withPc (some s0.r.pc)) a L s0 st)) st :=

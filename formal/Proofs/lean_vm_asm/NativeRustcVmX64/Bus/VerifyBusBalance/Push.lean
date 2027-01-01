@@ -27,7 +27,7 @@ private theorem push_acc (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0
     (hc : WordAt d.dmem (loc m0 104) (gpow (2 ^ L.logBytecode - 1)).c0)
     (hfP : EWsAt d.dmem (loc m0 2168)
       (fingerprints w mem (pt.extract 0 L.logMemory) (pt.extract 0 L.logBytecode) share (gpow 0) 1 1).toList) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b43Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b43Offset)⟩ := by
   have hS := pre_stack h
   let E := frameEnv m0 d 7168 [] (fun _ ↦ 0) (Host.addrOf (k + b43Offset + b43.length)).toBitVec
   have hwf : E.WF := wf0 h fr.frame.kept
@@ -98,7 +98,7 @@ theorem push_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hfs : FingerprintsSpec) (hacc : AccumulateSpec) (hext : ExtendPointSpec)
     {d : MachineData} {w pt tv mem bp : Array EW} {beta mf bf share bv : EW} {s : TState}
     (hi : AtPush a s0 L m0 w beta pt tv mem mf bf share bp bv s d) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b42Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b42Offset)⟩ := by
   have hS := pre_stack h
   have hb := pre_bus h
   let E := frameEnv m0 d 7168 [(reg m0 .rdx, busBytes)] (fun _ ↦ 0) (Host.addrOf (k + b42Offset + b42.length)).toBitVec

@@ -80,8 +80,8 @@ theorem mergeHead_toSteps [ObPin] (hp : Placed code c.k) (hL : Layout c)
     {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kS : ∀ (it : BitVec 64) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cSteps (StepsP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        g' st' c.rel → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨g, hA⟩ := mergeHead_at2 hL hM
   obtain ⟨⟨it, hg⟩, h176, -⟩ := hA.p
   obtain ⟨L, h240, h424, hjL, h224⟩ := mergeHead_words hM

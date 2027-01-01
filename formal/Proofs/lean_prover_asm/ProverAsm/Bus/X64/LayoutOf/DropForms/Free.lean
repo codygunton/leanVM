@@ -166,7 +166,7 @@ theorem free_step (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S) (hpre : DropFor
     (hfresh : ∀ d2 : MachineData, MemL rt σ0 m0 ns L' d2 → KeptRel (dRel σ0 ns) m0.dmem d2.dmem →
       Fresh2 m0 d2 (Out 80 (treeBlocks ns) σ0 S m0) B g p)
     (hP' : ∀ d2 : MachineData, MemL rt σ0 m0 ns L' d2 → P' g d2) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) B P' g st2 (dRel σ0 ns)) st1 := by
   have hS : 80 ≤ S := by omega
   have hC := ctx hpre hS

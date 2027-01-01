@@ -163,10 +163,10 @@ theorem Loop.stepD {i : Nat} {st : MachineState}
     (hfr : st.data.regs.get64 L.fr = (Kraken.label! "free").toBitVec)
     (K : Keep F m0 L.ks kv L0 st) (hi : i < n) (hpc : st.pc = Host.addrOf L.kD) {R : MachineState → Prop}
     (next : ∀ st', Loop.AtK L F rt S σ all m0 mp kv L0 k bk w0 n d0 (i + 1) st' → st'.pc = Host.addrOf L.kA →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (done : ∀ st', Tail F rt S σ all m0 mp (d0 ++ ups bk n) st' →
-      Keep F m0 L.ks kv L0 st' → st'.pc = Host.addrOf L.kE → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Keep F m0 L.ks kv L0 st' → st'.pc = Host.addrOf L.kE → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨SD, hxD, hmD, hcurD, hcntD, hkD⟩ := hL.xD
   have hk0 := T.kept P
   have hwf : (FE F m0 st.data [] 0).WF := wf0 ⟨V.frm_mapped hk0, V.frm_noWrap⟩
@@ -202,10 +202,10 @@ end after the last. -/
 theorem Loop.step {i : Nat} {st : MachineState} (I : Loop.AtK L F rt S σ all m0 mp kv L0 k bk w0 n d0 i st)
     (hpc : st.pc = Host.addrOf L.kA) {R : MachineState → Prop}
     (next : ∀ st', Loop.AtK L F rt S σ all m0 mp kv L0 k bk w0 n d0 (i + 1) st' → st'.pc = Host.addrOf L.kA →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (done : ∀ st', Tail F rt S σ all m0 mp (d0 ++ ups bk n) st' →
-      Keep F m0 L.ks kv L0 st' → st'.pc = Host.addrOf L.kE → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Keep F m0 L.ks kv L0 st' → st'.pc = Host.addrOf L.kE → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hi := I.lt
   have T := I.tail
   obtain ⟨B, hBa, hBd, hBw⟩ := hW i hi
@@ -300,8 +300,8 @@ include V P hSf hfree hL hpfx hW hbk hn in
 theorem Loop.runK : ∀ N i st, n - i = N → Loop.AtK L F rt S σ all m0 mp kv L0 k bk w0 n d0 i st →
     st.pc = Host.addrOf L.kA → ∀ {R : MachineState → Prop},
     (∀ st', Tail F rt S σ all m0 mp (d0 ++ ups bk n) st' →
-      Keep F m0 L.ks kv L0 st' → st'.pc = Host.addrOf L.kE → Eventually (step1 Host.exe) R st') →
-    Eventually (step1 Host.exe) R st := by
+      Keep F m0 L.ks kv L0 st' → st'.pc = Host.addrOf L.kE → Eventually (Host.step) R st') →
+    Eventually (Host.step) R st := by
   intro N
   induction N using Nat.strong_induction_on with
   | _ N ih =>
@@ -333,8 +333,8 @@ include V P hSf hfree hL hpfx hW hn in
 theorem Loop.run : ∀ N i st, n - i = N → Loop.At L F rt S σ all m0 mp kv L0 sz w0 n d0 i st →
     st.pc = Host.addrOf L.kA → ∀ {R : MachineState → Prop},
     (∀ st', Tail F rt S σ all m0 mp (d0 ++ ups (Loop.bl m0.dmem sz w0) n) st' →
-      Keep F m0 L.ks kv L0 st' → st'.pc = Host.addrOf L.kE → Eventually (step1 Host.exe) R st') →
-    Eventually (step1 Host.exe) R st :=
+      Keep F m0 L.ks kv L0 st' → st'.pc = Host.addrOf L.kE → Eventually (Host.step) R st') →
+    Eventually (Host.step) R st :=
   Loop.runK V P hSf hfree hL hpfx hW (fun i _ ↦ Loop.bl_cases m0.dmem sz w0 i) hn
 
 end

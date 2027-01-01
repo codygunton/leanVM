@@ -41,8 +41,8 @@ theorem set_post (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.S)
     (hok : ∀ (st : MachineState) (s2 : LS), st.pc = Host.addrOf (k + 3709) →
       BumpSt c s L m0 a kv s2 st.data →
       (if b then s'.mem.spread a kv else .ok s'.mem) = .ok s2.mem →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3703)⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + 3703)⟩ := by
   have hwf : (c.env m [] [] 0).WFRo := h.on.env_wf (by simp) (by simp) (by simp)
   have hm : Match (c.env m [] [] 0) sNone m :=
     h.on.handler_match (by simp) (by simp) (by simp) (by simp) (by simp)

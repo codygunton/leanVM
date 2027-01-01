@@ -93,7 +93,7 @@ theorem c586_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : NmH c
     (hH : HitH bl g1 tm Xp Xi np j) (hw : w < np) (hW : HitW c bl M M' Xp Xi w j v pw)
     (hnx : e + BitVec.ofNat 64 24 ≠ g1 120 → o + 48 ≤ X.2) (hG : PutG g1 e v w j Xp Xi g)
     (hA : AtD k c D c586 (PAft c g0 bl M) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (e + BitVec.ofNat 64 24 = g1 120 ∧ ∃ g', NxtG g1 j g' ∧ AtD k c D c789 (PAft c g0 bl M') g' st') ∨
       (e + BitVec.ofNat 64 24 ≠ g1 120 ∧ ∃ g', NxtG g1 j g' ∧ g' 73 = e + BitVec.ofNat 64 24 ∧
         AtD k c D nm82 (PAft c g0 bl M') g' st')) st := by

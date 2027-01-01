@@ -26,7 +26,7 @@ open NativeRustcX64
 /-- `SpecOrStop` with any set `Stp` of states where the run may end in place of `AtStop`. -/
 def SpecOr [Host] (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe)
+  ∀ m, P m → Eventually (Host.step)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st)
     ⟨m, entry⟩
 

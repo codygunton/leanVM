@@ -102,10 +102,10 @@ theorem bucket_b10 (T : Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a t) st)
     (I : Scan m0 a t g B st) (hB : B ≠ 0) (h40 : LW m0 st.data.dmem 40 (itm m0 a - t))
     (hpc : st.pc = Host.addrOf (k + b10Offset)) {R : MachineState → Prop}
     (empty : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a t) st' → Bk m0 a t g B st' →
-      vlen m0 a t = 0 → st'.pc = Host.addrOf (k + b20Offset) → Eventually (step1 Host.exe) R st')
+      vlen m0 a t = 0 → st'.pc = Host.addrOf (k + b20Offset) → Eventually (Host.step) R st')
     (first : ∀ st', Tail hF rt S σ (cb m0 a) m0 mp (pre m0 a t) st' → El m0 a t g B 0 st' →
-      st'.pc = Host.addrOf (k + b16Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + b16Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have ht : t < itm m0 a := by have := I.grp.tlt; rwa [C.fi_len] at this
   have hd : pre m0 a t <+: pre m0 a (itm m0 a) := pre_le (by omega)
   obtain ⟨hs1, hs2, hs3⟩ := b10_split

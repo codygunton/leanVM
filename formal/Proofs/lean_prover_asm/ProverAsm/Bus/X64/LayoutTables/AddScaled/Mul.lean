@@ -100,7 +100,7 @@ theorem xs0_nowrap (hpre : AddScaledPre rt S σ0 f g tf tg m0) {r : BitVec 64 ×
 theorem v_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : addScaledStack Sr ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'',
+    Eventually (Host.step) (fun st' => ∃ g'',
       At2 k m0 368 Out0 (Hp σ0 m0) v2 (PV2 rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .v2 g'' < μ .v g') st := by
   unfold addScaledStack at hSr

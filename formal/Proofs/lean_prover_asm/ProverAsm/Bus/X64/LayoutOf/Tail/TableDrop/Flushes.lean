@@ -90,7 +90,7 @@ theorem flushesTo {Stp : MachineState → Prop} (hp : Placed code k)
   -- the pulls
   have fin : ∀ {g st}, AtO (Pm.mk rt S 64 σ m [] (f1 ++ bufB p1 24 c1 ++ (f2 ++ bufB p2 24 c2)) r0) k 3 [] (en 1)
       (fun _ ↦ bufB p2 24 c2) (fun g _ ↦ Wd c1 p1 push.length c2 p2 pull.length g ∧ True) g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf m ∧ rspOf st2.data = rspOf m + 8#64 ∧ ∃ σ2 came,
+      Eventually (Host.step) (fun st2 ↦ (st2.pc = retOf m ∧ rspOf st2.data = rspOf m + 8#64 ∧ ∃ σ2 came,
         Eff rt S σ σ2 (InRegions []) (f1 ++ bufB p1 24 c1 ++ (f2 ++ bufB p2 24 c2)) came m st2.data ∧ came = []) ∨
           Stp st2) st := fun {g st} hB ↦ by
     have hg := (AtO.fact hB).1
@@ -99,7 +99,7 @@ theorem flushesTo {Stp : MachineState → Prop} (hp : Placed code k)
   have pulls : ∀ {g st}, AtO (Pm.mk rt S 64 σ m [] (f1 ++ bufB p1 24 c1 ++ (f2 ++ bufB p2 24 c2)) r0) k 3 [] (en 0)
       (fun _ ↦ bufB p1 24 c1 ++ (f2 ++ bufB p2 24 c2)) (fun g d ↦ Wd c1 p1 push.length c2 p2 pull.length g ∧
         ArrAt RowE 24 d p2 pull f2) g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf m ∧ rspOf st2.data = rspOf m + 8#64 ∧ ∃ σ2 came,
+      Eventually (Host.step) (fun st2 ↦ (st2.pc = retOf m ∧ rspOf st2.data = rspOf m + 8#64 ∧ ∃ σ2 came,
         Eff rt S σ σ2 (InRegions []) (f1 ++ bufB p1 24 c1 ++ (f2 ++ bufB p2 24 c2)) came m st2.data ∧ came = []) ∨
           Stp st2) st := fun {g st} hB ↦ by
     have hg := (AtO.fact hB).1

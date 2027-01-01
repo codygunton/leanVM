@@ -63,7 +63,7 @@ theorem nibs_run (hp : Placed code k) (he : Entry c) (hI : InK K B c)
 
 /-- **`malloc` runs by its contract**, the runtime's state being the real one. -/
 theorem MalAt.run (he : Entry c) (hr : c.real) (ht : ∀ σ bl, c.tie σ bl) (hmal : MallocSpec c.rt c.S) {σ' : RtState} {bl : List (BitVec 64 × Nat)} {n : Nat} {st : MachineState}
-    (h : MalAt c σ' bl n st) : Eventually (step1 Host.exe) (MalRet c σ' bl n st) st := by
+    (h : MalAt c σ' bl n st) : Eventually (Host.step) (MalRet c σ' bl n st) st := by
   obtain ⟨m, pc⟩ := st
   obtain ⟨hpc, hsp, hn, hpos, hdf, hrt, hk⟩ := h
   simp only at hpc

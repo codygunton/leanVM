@@ -70,7 +70,7 @@ theorem push_inChunkG {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6)
     (hepc : e.pc.toNat = s0.r.pc) (hefp : e.fp.toNat = s0.r.fp) {u0 u1 u2 ub : Nat}
     (hC : D.CountsAt c m u0 u1 u2 ub) (hcsE : [u0, u1, u2] = rowCounts e (esCnt s0.es))
     (hbrE : ub = esBc s0.es e.pc.toNat) :
-    Eventually (step1 Host.exe) (fun st ↦ PushOut c k D s0 L m0 m e s'.mem st ∨ AllocAbort st)
+    Eventually (Host.step) (fun st ↦ PushOut c k D s0 L m0 m e s'.mem st ∨ AllocAbort st)
       ⟨m, Host.addrOf (k + D.i0)⟩ := by
   have hon := hb.on
   have H := hon.held
@@ -247,7 +247,7 @@ theorem push_inChunk (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {s s' 
     {u0 u1 u2 ub : Nat} (hC : derefPush.CountsAt c m u0 u1 u2 ub)
     (hcsE : [u0, u1, u2] = rowCounts (emitOf c.prog s0.mem s0.r (.deref o1 o2 o3 mode)) (esCnt s0.es))
     (hbrE : ub = esBc s0.es s0.r.pc) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       TailPost c k s0 L m0 (emitOf c.prog s0.mem s0.r (.deref o1 o2 o3 mode)) a2 a3 s st ∨
         AllocAbort st) ⟨m, Host.addrOf (k + 5330)⟩ := by
   have hfpW : WordAt m.dmem (c.slot 92) 4 s0.r.fp := hb.same.1 ▸ hb.run.on.held.fp

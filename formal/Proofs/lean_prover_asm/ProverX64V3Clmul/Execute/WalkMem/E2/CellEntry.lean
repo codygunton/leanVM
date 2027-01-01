@@ -54,7 +54,7 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {
 theorem cell_entry (hpl : Placed ExecuteMem.code k) {i0 iOk iErr : Nat}
     (hw : CellWalk i0 iOk iErr) (H : HintPre c s L i n hp sp h sid m) {value : Nat}
     (hval : WordAt m.dmem (hintAt hp i + 4#64) 4 value) :
-    Eventually (step1 Host.exe) (AtCellAt k iOk iErr m (s.r.fp + value))
+    Eventually (Host.step) (AtCellAt k iOk iErr m (s.r.fp + value))
       ⟨m, Host.addrOf (k + i0)⟩ := by
   obtain ⟨S, hw, hmem, hrax, hrbx, hrbp, hr14, hrsp⟩ := hw
   set env := c.env m (hintEx hp i) [5] 0 with henv

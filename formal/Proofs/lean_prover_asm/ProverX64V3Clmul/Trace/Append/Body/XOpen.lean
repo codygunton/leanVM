@@ -173,7 +173,7 @@ theorem openG_post {C : CallG} {L : LockLay} {tb : Tbl} {n : Nat} {mL ms : Machi
 `AppendCallSite`, the pinned code, placed at `K0`, writes the job's words, the counter and `exited` and reaches the opening store
 (`AtXOpen`), `Pool::entry` still closed. No contract is called. -/
 theorem append_xopen {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
-    (hs : AtXGuarded K0 rt S C m st) : Eventually (step1 Host.exe) (AtXOpen K0 rt S C m) st := by
+    (hs : AtXGuarded K0 rt S C m st) : Eventually (Host.step) (AtXOpen K0 rt S C m) st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, hpc, hn, hT, r, x⟩ := hs
   have hP := h.toAppendCallPre
   have hp : Placed xwinSeg (K0 + b54Offset) := xwinSeg_placed hcode

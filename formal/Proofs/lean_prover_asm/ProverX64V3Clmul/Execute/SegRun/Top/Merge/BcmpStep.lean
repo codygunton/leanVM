@@ -276,7 +276,7 @@ theorem bcmp_free [ObPin] (hL : Layout c) (hfree : FreeSpec c.rt (c.S + WalkMem.
       g st c.rel) (hst : StepsOk c p n j yp) (hok : StartOk c p n j yp) (h52 : g 52 ≠ 0#64)
     (hm : Match (cBcmp.envAt c.k g st.data) wBcmp.S2 st1.data)
     (hpc : Stop.Ok (cBcmp.envAt c.k g st.data) c.k st1 (.call "free" 2462)) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cSeedsIn
+    Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cSeedsIn
       (SeedsP c s t yp p n j es' bl own tb lines) g st2 c.rel) st1 := by
   obtain ⟨hrspS, hrdiS⟩ := wBcmp_callRegs
   have hR0 : cBcmp.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
@@ -411,10 +411,10 @@ theorem bcmp_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cBcmp (BcmpP c s t yp p n j es' bl own tb lines)
       g st c.rel) {R : MachineState → Prop}
     (kF : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailB
-      (FailBP c s t yp p n j es' bl own tb lines) g st' c.rel → Eventually (step1 Host.exe) R st')
+      (FailBP c s t yp p n j es' bl own tb lines) g st' c.rel → Eventually (Host.step) R st')
     (kS : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cSeedsIn
-      (SeedsP c s t yp p n j es' bl own tb lines) g st' c.rel → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (SeedsP c s t yp p n j es' bl own tb lines) g st' c.rel → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hR0 : cBcmp.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
     hg.regions 2456 ((.r12, bS) :: startRegs.filter fun q ↦ q.1 != .rbx && q.1 != .r15) hw [outR]
       [outAl] [] [] [] 2462 [] [] []
@@ -478,22 +478,22 @@ theorem mergeHead_toSeeds [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live)
     {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kA : ∀ (σ1 : RtState) (ab : List Region) (st' : MachineState),
-      FailA c s t yp p n j es' bl own ab σ1 tb st' → Eventually (step1 Host.exe) R st')
+      FailA c s t yp p n j es' bl own ab σ1 tb st' → Eventually (Host.step) R st')
     (kB : ∀ (σ1 : RtState) (ab bb : List Region) (st' : MachineState),
-      FailB c s t yp p n j es' bl own ab bb σ1 tb st' → Eventually (step1 Host.exe) R st')
+      FailB c s t yp p n j es' bl own ab bb σ1 tb st' → Eventually (Host.step) R st')
     (kS : ∀ (it : BitVec 64) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cSeedsIn (SeedsP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        g' st' c.rel → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   refine mergeHead_toSteps hp hL hRA hM hlo hlines hR fun it g st1 hg hA ↦ ?_
   have kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailB (FailBP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st' := fun g' st' h ↦ by
+        g' st' c.rel → Eventually (Host.step) R st' := fun g' st' h ↦ by
     obtain ⟨σ1, ab, bb, h⟩ := failBP_failB hL h
     exact kB σ1 ab bb st' h
   have kC : StepsOk c p n j yp → ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp (CmpBP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st' := fun hst g' st' hg' h ↦
+        g' st' c.rel → Eventually (Host.step) R st' := fun hst g' st' hg' h ↦
     cmp_walk hp hL hbc hg' h (kF g') fun st2 h2 ↦
       bcmp_walk hp hL hfree hg' hst h2 (kF g') fun st3 h3 ↦ kS it g' st3 hg' h3
   refine steps_walk hp hL hRA hg hA (fun st' h ↦ ?_) (fun hst st' h ↦ ?_) fun hst st2 h ↦ ?_

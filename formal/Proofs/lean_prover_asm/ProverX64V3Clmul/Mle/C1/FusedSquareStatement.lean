@@ -24,7 +24,7 @@ def C102FusedSquare [Host] : Prop :=
   ∀ k i (m : MachineData) (a : F192),
     Placed ProverX64V3Clmul.KeccakGkr.ProverProveLayer.code k → fusedSquareAt i →
     reg m .rcx = a.c0 → reg m .r8 = a.c1 → reg m .rax = a.c2 →
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + i + 64) ∧
+    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + i + 64) ∧
       st.data.dmem = m.dmem ∧
       (F192.mk (reg st.data .r8) (reg st.data .rsi) (reg st.data .rdi)).toE =
         a.toE * a.toE + a.toE) ⟨m, Host.addrOf (k + i)⟩

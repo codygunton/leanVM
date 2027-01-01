@@ -60,7 +60,7 @@ theorem scanB_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hSr : Sr + 8 ≤ S) (hres : ReserveS Stp rt Sr) (hW : ScanWalks) :
     ∀ d m, 210 - m = d → 1 ≤ m → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB m) (XB σs m0 a m) g st →
-      Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := by
+      Eventually (Host.step) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := by
   intro d
   induction d using Nat.strong_induction_on with
   | _ d ih =>
@@ -70,13 +70,13 @@ theorem scanB_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     refine (cB_step (Stp := Stp) hp h hS8 hSr hres (hW.wB m hm1 hm) (hW.wBR m hm1 hm) hA).bind fun st2 hs => ?_
     have next : ∀ {g : Nat → BitVec 64} {st : MachineState},
         AtQ cold rt S σs T pool wp cell sc a k tb m0 (cB (m + 1)) (XB σs m0 a (m + 1)) g st →
-        Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := fun {g st} hB =>
+        Eventually (Host.step) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := fun {g st} hB =>
             by
       obtain ⟨σ', hx'⟩ := atB_X hB
       exact ih (210 - (m + 1)) (by have := hx'.2.2.1; omega) (m + 1) rfl (by omega) hB
     have push : ∀ {g : Nat → BitVec 64} {st : MachineState},
         AtQ cold rt S σs T pool wp cell sc a k tb m0 (cPush (m + 1)) (XP σs m0 a (m + 1)) g st →
-        Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := fun {g st} hP =>
+        Eventually (Host.step) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := fun {g st} hP =>
             by
       obtain ⟨σ', hx'⟩ := atB_X hP
       have hm' := hx'.2.2.2.1
@@ -99,7 +99,7 @@ theorem scanA_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveS Stp rt Sr) (hW : ScanWalks) :
     ∀ d n, 210 - n = d → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtQ cold rt S σs T pool wp cell sc a k tb m0 (cA n) (XA σs m0 a n) g st →
-      Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := by
+      Eventually (Host.step) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st := by
   intro d
   induction d using Nat.strong_induction_on with
   | _ d ih =>
@@ -128,7 +128,7 @@ theorem scan_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) (hres : ReserveS Stp rt Sr) (hW : ScanWalks)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c829P (X829 σs m0 a) g st) :
-    Eventually (step1 Host.exe) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st :=
+    Eventually (Host.step) (ScanEnd (k := k) Stp cold rt S σs T pool wp cell tb sc m0 a) st :=
   (c829P_step (Stp := Stp) hp h hS8 hW.w829 hA).bind fun _ hs =>
     hs.elim (fun ⟨_, hA0⟩ => scanA_run hp h hS8 hSr hmal hres hW _ 0 rfl hA0) fun h => .done _ (.inr (.inr h))
 

@@ -414,7 +414,7 @@ theorem St.go (h : St rt S F σ0 take R gs m0 8 σ L ex ws st.data) (c : Ctx rt 
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', Lf rt S F σ0 take R gs m0 σ L ex' ws'
       (wenv F m0 (hdr gs ++ Xs) Rs st.data (Host.addrOf (k + j)).toBitVec) k lim st.data lf st' →
-        Eventually (step1 Host.exe) Q st') lv)
+        Eventually (Host.step) Q st') lv)
     (hj : retsTo j lv = true := by decide +kernel)
     (hro : ro = List.range' ((hdr gs ++ Xs).length + 1) Rs.length := by rfl)
     (hsz : RegionsOk sizes ((fr F m0, F + 8) :: (hdr gs ++ Xs ++ Rs)) := by sizes)
@@ -422,7 +422,7 @@ theorem St.go (h : St rt S F σ0 take R gs m0 8 σ L ex ws st.data) (c : Ctx rt 
     (hlo : limOk F ((hdr gs ++ Xs).map (·.2)) lim = true := by rfl)
     (hms : missOk F 0 (kept F ex') lim = true := by rfl) (hmg : missG ws' lim = true := by rfl)
     (hsub : ∀ q ∈ ex', q ∈ ex := by simp) (hsw : ∀ q ∈ ws', q ∈ ws := by simp) :
-    Eventually (step1 Host.exe) Q st := by
+    Eventually (Host.step) Q st := by
   have hWw : ∀ w ∈ hdr gs ++ Xs, Win S m0 st.data w := fun w hw ↦ by
     rcases List.mem_append.mp hw with hw | hw
     · obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hw
@@ -461,14 +461,14 @@ theorem St.go0 (h : St rt S F σ0 take R gs m0 8 σ L ex ws st.data) (c : Ctx rt
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', Lf rt S F σ0 take R gs m0 σ L ex' ws'
       (wenv F m0 (hdr gs ++ []) [] st.data (Host.addrOf (k + j)).toBitVec) k lim st.data lf st' →
-        Eventually (step1 Host.exe) Q st') lv)
+        Eventually (Host.step) Q st') lv)
     (hj : retsTo j lv = true := by decide +kernel)
     (hsz : RegionsOk ((F + 8) :: List.replicate n 24) ((fr F m0, F + 8) :: (hdr gs ++ [] ++ [])) := by sizes)
     (hlim : (lv.all fun lf ↦ writesWithin lf.S lim) = true := by decide +kernel)
     (hlo : limOk F ((hdr gs ++ ([] : List Blk)).map (·.2)) lim = true := by rfl)
     (hms : missOk F 0 (kept F ex') lim = true := by rfl) (hmg : missG ws' lim = true := by rfl)
     (hsub : ∀ q ∈ ex', q ∈ ex := by simp) (hsw : ∀ q ∈ ws', q ∈ ws := by simp) :
-    Eventually (step1 Host.exe) Q st :=
+    Eventually (Host.step) Q st :=
   h.go c hp hw [] [] hpc j ex' ws' lim hr (fun _ h ↦ nomatch h) .nil (fun _ h ↦ nomatch h) trivial
     (fun _ h ↦ nomatch h) trivial trivial cont hj rfl hsz hlim hlo hms hmg hsub hsw
 
@@ -483,7 +483,7 @@ theorem St.goS (h : St rt S F σ0 take R gs m0 8 σ L ex ws st.data) (c : Ctx rt
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', Lf rt S F σ0 take R gs m0 σ L ex' ws'
       (wenv F m0 (hdr gs ++ []) [(gotAddr l, 8)] st.data (Host.addrOf (k + j)).toBitVec) k lim st.data lf st' →
-        Eventually (step1 Host.exe) Q st') lv)
+        Eventually (Host.step) Q st') lv)
     (hj : retsTo j lv = true := by decide +kernel)
     (hsz : RegionsOk ((F + 8) :: (List.replicate n 24 ++ [8]))
       ((fr F m0, F + 8) :: (hdr gs ++ [] ++ [(gotAddr l, 8)])) := by sizes)
@@ -491,7 +491,7 @@ theorem St.goS (h : St rt S F σ0 take R gs m0 8 σ L ex ws st.data) (c : Ctx rt
     (hlo : limOk F ((hdr gs ++ ([] : List Blk)).map (·.2)) lim = true := by rfl)
     (hms : missOk F 0 (kept F ex') lim = true := by rfl) (hmg : missG ws' lim = true := by rfl)
     (hsub : ∀ q ∈ ex', q ∈ ex := by simp) (hsw : ∀ q ∈ ws', q ∈ ws := by simp) :
-    Eventually (step1 Host.exe) Q st := by
+    Eventually (Host.step) Q st := by
   subst hn
   obtain ⟨h1, h2⟩ := c.slot h.body hl
   have hbase : (wenv F m0 (hdr gs ++ []) [(gotAddr l, 8)] st.data (Host.addrOf (k + j)).toBitVec).base
@@ -802,7 +802,7 @@ variable [Host] {rt : Runtime} {S S' F k j : Nat} {σ0 σ : RtState} {tb : BitVe
 /-- A contract whose run may stop, from a state at its entry. -/
 theorem stop_apply {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (h : TopoOrStop entry P Q) (hpc : st.pc = entry) (hP : P st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
       Q st.data st'.data) ∨ TopoStop st') st := by
   obtain ⟨m, pc⟩ := st
   simp only at hpc
@@ -814,7 +814,7 @@ theorem St.free (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx r
     (hf : FreeSpec rt S') (hS : F + S' ≤ S)
     (hpc : st.pc = Kraken.label! "free" ∧ retOf st.data = Host.addrOf (k + j)) {p : BitVec 64} {n : Nat}
     (hdi : reg st.data .rdi = p) (hL : L.Perm ([(p, n)] ++ L')) (hks : fsOk F (kept F ex) [] = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ Back rt S F k σ0 take R gs m0 ex ws j L' st' ∧
+    Eventually (Host.step) (fun st' ↦ Back rt S F k σ0 take R gs m0 ex ws j L' st' ∧
       ∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) st := by
   have hm : (p, n) ∈ L := hL.mem_iff.mpr (List.mem_append_left _ (List.mem_singleton_self _))
   have hl := h.body.at_.2.1.2.2 _ (h.body.mem_live hm)

@@ -138,7 +138,7 @@ theorem returns_of_post [h : Host] {entry : Int64} {P : MachineData → Prop}
     (hpost : ∀ m', Post m m' → Q m' ∧
       SameOutside m.dmem m'.dmem
         (fun p ↦ written p ∨ InRange (stackBottom m stackSize) stackSize p) ∧ Saved m m') :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun fin ↦ Returns m retAddr stackSize written Q fin.pc fin.data) ⟨m, entry⟩ :=
   NativeRustcX64.Eventually.mono (hspec.keepZmmsDf m hpre) fun _ ⟨hpc, hrsp, hq, hzmms, hdf⟩ ↦
     have ⟨hQ, hsame, hsaved⟩ := hpost _ hq
@@ -197,10 +197,10 @@ theorem returns_of_frame [Host] {m : MachineData} {retAddr : Int64} {stackSize :
     {written : BitVec 64 → Prop} {Q : MachineData → Prop} {regions : List (BitVec 64 × Nat)}
     {entry : Int64}
     (hQ : ∀ (m' : MachineData) (d : DataMem), MemSub d m'.dmem → Q { m' with dmem := d } → Q m')
-    (hev : Eventually (step1 Host.exe)
+    (hev : Eventually (Host.step)
       (fun fin ↦ Returns (confine m regions) retAddr stackSize written Q fin.pc fin.data)
       ⟨confine m regions, entry⟩) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun fin ↦ Returns m retAddr stackSize written Q fin.pc fin.data) ⟨m, entry⟩ := by
   refine NativeRustcX64.Eventually.mono (Eventually.frame_restrict hev) ?_
   intro st ⟨d₁', hframe, hpc, hrsp, hq, hsame, ⟨hregs, _⟩, hzmms, hdf⟩

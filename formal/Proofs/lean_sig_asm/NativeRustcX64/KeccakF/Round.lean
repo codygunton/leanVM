@@ -97,7 +97,7 @@ theorem second_next : Common.KeccakF.b1Offset + firstHalf.length + secondHalf.le
 /-- The first unrolled round ends at the intermediate lane layout. -/
 theorem first_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) {i : Nat} (hi : i + 1 < 24) {m : MachineData} (hA : At m0 i m) :
-    Eventually (step1 Host.exe) (fun st => MidAt m0 (i + 1) st.data ∧
+    Eventually (Host.step) (fun st => MidAt m0 (i + 1) st.data ∧
       st.pc = Host.addrOf (k + (Common.KeccakF.b1Offset + firstHalf.length)))
       ⟨m, Host.addrOf (k + Common.KeccakF.b1Offset)⟩ := by
   let env := roundEnv m0 m i
@@ -156,7 +156,7 @@ theorem first_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineDa
 theorem second_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) {i : Nat} (hi : i + 1 < 24) {m : MachineData}
     (hA : MidAt m0 (i + 1) m) :
-    Eventually (step1 Host.exe) (fun st => At m0 (i + 2) st.data ∧
+    Eventually (Host.step) (fun st => At m0 (i + 2) st.data ∧
       st.pc = if i + 2 = 24 then Host.addrOf (k + Common.KeccakF.b2Offset)
         else Host.addrOf (k + Common.KeccakF.b1Offset))
       ⟨m, Host.addrOf (k + (Common.KeccakF.b1Offset + firstHalf.length))⟩ := by
@@ -237,7 +237,7 @@ theorem second_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineD
 /-- **One pair of rounds of the loop.** -/
 theorem round_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) {i : Nat} (hi : i + 1 < 24) {m : MachineData} (hA : At m0 i m) :
-    Eventually (step1 Host.exe) (fun st => At m0 (i + 2) st.data ∧
+    Eventually (Host.step) (fun st => At m0 (i + 2) st.data ∧
       st.pc = if i + 2 = 24 then Host.addrOf (k + Common.KeccakF.b2Offset)
         else Host.addrOf (k + Common.KeccakF.b1Offset))
       ⟨m, Host.addrOf (k + Common.KeccakF.b1Offset)⟩ := by

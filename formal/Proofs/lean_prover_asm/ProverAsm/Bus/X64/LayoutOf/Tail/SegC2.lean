@@ -195,7 +195,7 @@ theorem from_call (e : TailEnv Stp rt S Sc σ0 m0 k) (hF : FromTo Stp rt Sc) {A 
     (hfs : ∃ t ∈ tablesRs, fss = t.flushes.push ∨ fss = t.flushes.pull) (hE : FormssAt st.data.dmem ah fss s)
     (hw : HdrAt st1.data.dmem ah s.buf.cap s.buf.ptr fss.length) (hp : BL.Perm (L ++ R)) (hL : ∀ b ∈ s.blocks, b ∈ L)
     (hR : ∀ x, InRegions op x → InRegions R x) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ came g', AtO (lz rt S σ0 m0) k (nbT []) [1] B (fun _ ↦ came ++ BL)
+    Eventually (Host.step) (fun st2 ↦ (∃ came g', AtO (lz rt S σ0 m0) k (nbT []) [1] B (fun _ ↦ came ++ BL)
       (fun G d ↦ (∀ i < j, G i = g i) ∧ AgrO BL op st.data.dmem d ∧ VgP j (coordsRs fss) came G d) g' st2) ∨ Stp st2)
       st1 := by
   have hb0 := hA.b0 hr

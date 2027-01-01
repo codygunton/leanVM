@@ -59,7 +59,7 @@ theorem step_divl {r : Reg64} {k : Nat} (hk : [divDir .W32 r].IsInfixAt Host.pro
     (hb : low .W32 (m.regs.get64 r) ≠ 0) {i j : Nat}
     (hq : env.vars i = udivW .W32 (m.regs.get64 .rax) (m.regs.get64 r))
     (hrm : env.vars j = umodW .W32 (m.regs.get64 .rax) (m.regs.get64 r)) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 1) ∧
+    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 1) ∧
       Match env (((S.setReg .rax (some (.var i))).setReg .rdx (some (.var j))).setFlags unknownFlags)
         st.data ∧ st.data.dmem = m.dmem ∧ st.data.df = m.df) ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hk
@@ -241,7 +241,7 @@ theorem frameWord_walk (he : Entry c) {H : (Nat → BitVec 64) → BitVec 64 →
 /-- **From `c244`**: the output's `block_weights` read, at the fourth division (`c252`). -/
 theorem c244_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c244 (P244 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c252 (P252 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hG, hw, h43, hV, hEq, hEn, hmu, hfv⟩ := hA.p
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
@@ -290,7 +290,7 @@ theorem c244_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 /-- **The fourth division**, `24 / depth` (`divl %r9d`), to `c253`. -/
 theorem c252_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c252 (P252 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c253 (P252 c) g st' (rtRel (RelC c))) st := by
+    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c253 (P252 c) g st' (rtRel (RelC c))) st := by
   obtain ⟨hd0, hd24, hdvd⟩ := depth_facts he
   have hP := hA.p
   have hm := hA.m
@@ -373,7 +373,7 @@ theorem c253_step (hp : Placed WitnessProve.code k) (he : Entry c)
       lines D (shM c) (firstM c) pp wp 1 ((shM c).segments - 1))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c253 (P252 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c267 (P267 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨⟨hG, hw, ⟨h43n, h43a⟩, hV, hEq, ⟨h52n, h52a⟩, hmu, hfv⟩, hbw, hbl, h56, h63⟩ := hA.p
   obtain ⟨r0, rdi, rsi, rdx, rcx, r8, r9, cW, cW1576⟩ := w253_ok
@@ -822,7 +822,7 @@ theorem c207_to_267 (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : Memc
       lines D (shM c) (firstM c) pp wp 1 ((shM c).segments - 1))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c207 (P207 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g', At267 k c g' st') st :=
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ ∃ g', At267 k c g' st') st :=
   (c207_step hp he hmc hA).bind fun _ ⟨_, h218⟩ ↦
     (c218_step hp he hfree h218).bind fun _ h220 ↦
     (c220_step hp he hmc h220).bind fun _ h227 ↦

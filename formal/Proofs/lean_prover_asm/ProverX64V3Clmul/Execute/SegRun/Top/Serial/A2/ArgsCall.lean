@@ -74,8 +74,8 @@ theorem f2_call (hX : X.Ok) (hargs : Args.ArgsSpec X.c.rt (X.c.S + walkFrame - a
     (hk : X.g0 220 = BitVec.ofNat 64 k) (hk2 : 2 ≤ k) (hk64 : k < 2 ^ 64) (hnd : (p.args.map (·.1)).Nodup)
     (hfit : ∀ a ∈ p.args, (p.start k).fp + a.1 < 2 ^ 32) (hA : X.At f2 [] (fun _ _ ↦ True) g st)
     (hcu : min p.at2.cursors.length p.dcur.length < 2 ^ 60) (hR : ∀ st', AllocAbort st' → R st')
-    (kT : ∀ nb g' st', X.At ta0 nb (ArgT p k nb) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kT : ∀ nb g' st', X.At ta0 nb (ArgT p k nb) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hA' := At2.withRet hA free_F2 1368
   have hS' : X.c.S + walkFrame - argsFrame + argsFrame = X.c.S + walkFrame :=
     Nat.sub_add_cancel (Nat.le_trans (by decide : argsFrame ≤ walkFrame) (Nat.le_add_left _ _))
@@ -147,8 +147,8 @@ theorem f2_call (hX : X.Ok) (hargs : Args.ArgsSpec X.c.rt (X.c.S + walkFrame - a
 
 /-- **The table's first group's window** (1368 to 1372), `k + 1` stored. -/
 theorem ta0_walk (hX : X.Ok) (hA : X.At ta0 nb (ArgT p k nb) g st)
-    (kT : ∀ g' st', X.At ta nb (ArgT p k nb) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kT : ∀ g' st', X.At ta nb (ArgT p k nb) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨-, -, ⟨σ, hS⟩, ctrl, T, hD, hrep, h253, h254, h255⟩ := hA.p
   refine At2.walk hX.placed hA wTa0 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hw := edgeOk2_writes ok_Ta0.1

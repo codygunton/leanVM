@@ -234,7 +234,7 @@ variable [Host] {k : Nat} {P : PadLoop} {R : BitVec 64} {E : Nat}
 exit. -/
 theorem pad_iter (hp : Placed code k) (hP : P.Ok) (hw : P.Walk) {o : Nat} {d : MachineData}
     (h : PadHead P R E o d) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       (∀ i < 24, st.data.dmem.get? (padSlot P R o + BitVec.ofNat 64 i) = some (oneByte i)) ∧
       SameOutside d.dmem st.data.dmem (InRange (padSlot P R o) 24) ∧
       Kept d.dmem st.data.dmem ∧ PadKeep d st.data ∧
@@ -268,7 +268,7 @@ theorem pad_iter (hp : Placed code k) (hP : P.Ok) (hw : P.Walk) {o : Nat} {d : M
 `o` to `E` holding `F192::ONE`'s bytes, memory written only there, the registers but RAX kept. -/
 theorem padLoop_spec (hp : Placed code k) (hP : P.Ok) (hw : P.Walk) :
     ∀ (n : Nat) {o : Nat} {d : MachineData}, E - o = 24 * (n + 1) → PadHead P R E o d →
-      Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + P.out) ∧
+      Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + P.out) ∧
         (∀ i < E - o, st.data.dmem.get? (padSlot P R o + BitVec.ofNat 64 i) = some (oneByte (i % 24))) ∧
         SameOutside d.dmem st.data.dmem (InRange (padSlot P R o) (E - o)) ∧
         Kept d.dmem st.data.dmem ∧ PadKeep d st.data) ⟨d, Host.addrOf (k + P.head)⟩ := by

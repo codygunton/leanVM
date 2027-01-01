@@ -81,7 +81,7 @@ variable [Host] {k : Nat} {c : Call} {S s t : Nat} {it : BitVec 64} {R : BitVec 
 theorem win_join (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {st : MachineState} {B p : BitVec 64}
     (hwf : (poEnv B p st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 678)) (hsp : rspOf st.data = B + 8#64)
     (hpR : reg st.data .r14 = p) (h : WaitEnd p st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 452) ∧ rspOf st'.data = B + 8#64 ∧
+    Eventually (Host.step) (fun st' => st'.pc = Host.addrOf (k + 452) ∧ rspOf st'.data = B + 8#64 ∧
       st'.data.df = st.data.df ∧ reg st'.data .r12 = reg st.data .r12 ∧ Released p st.data.dmem st'.data.dmem) st :=
   (join_run (rv := [(.r12, .reg .r12)]) (stop := 452) hk wJoinW (by decide +kernel) hwf hpc hsp hpR rfl h).mono
     fun _ ⟨h1, h2, h3, h4, h5⟩ => ⟨h1, h2, h3, h4 _ List.mem_cons_self, h5⟩
@@ -193,7 +193,7 @@ theorem Call.WGathered.at452 {s0 st : MachineState} (h : c.WGathered it k S s in
     (hin : c.InlShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) (hS : S + drainFrame + 624 ≤ c.S)
     (hR : ∀ q, R q → c.RtGone q) {g : Nat → BitVec 64}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.WPool it s inP) g s0 (rtRel R)) :
-    Eventually (step1 Host.exe) (fun st' => At2 k c.m0 fsz c.Out (fun _ _ => False) c452
+    Eventually (Host.step) (fun st' => At2 k c.m0 fsz c.Out (fun _ _ => False) c452
         (fun g d => c.WAt it s (winSrc inP).tag g d ∧ (g 83).toNat = c.gAt s) g st' (rtRel c.RtGone) ∧
       (∃ σ' ls', c.LateP it σ' ls' st'.data.dmem) ∧ Released c.pool st.data.dmem st'.data.dmem) st := by
   obtain ⟨_, E⟩ := id h.entry

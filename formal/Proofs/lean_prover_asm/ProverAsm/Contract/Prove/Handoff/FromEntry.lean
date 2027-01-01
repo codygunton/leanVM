@@ -358,9 +358,9 @@ theorem from_entry_causes [CallShape] {Z H : BitVec 64 → Prop} {σ0 σs : RtSt
     (hstack : program.stacked.map ProverAsm.Model.Shim.kOf = (bytecodeWords x.prog).toArray) (hρ : ρ = x.rho)
     (hQ : ∀ σ1 hold a m1, Entry rt (S + 8) σ1 tb tlsOff x (reg mx .r8) img steps hold a m1 → BuildRest (S + 8) σ1 tb tlsOff a m1 →
       ProgramPowersAt σ1 m1.dmem → (∀ b ∈ a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56), b ∈ ebl ++ kbl) →
-      Eventually (step1 Host.exe) (Q σ1 hold a m1) ⟨m1, Host.addrOf (k + 118)⟩) :
+      Eventually (Host.step) (Q σ1 hold a m1) ⟨m1, Host.addrOf (k + 118)⟩) :
     ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb tlsOff (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
-      Eventually (step1 Host.exe) (FromEntryOf Lc cold C rt S k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx Q)
+      Eventually (Host.step) (FromEntryOf Lc cold C rt S k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx Q)
         ⟨mx, Host.addrOf k⟩ := by
   obtain ⟨cold, T, pool, wp, sc, W, hT, hpre, hpl, hG, hP⟩ := pool_shared h himg hZ hu hpath ht
   have hK := h.coldCaller himg hZ fun r hr q hq ↦ ((image_stack W rfl r hr).2 q hq).2.1
@@ -400,9 +400,9 @@ theorem from_entry [CallShape] {Z H : BitVec 64 → Prop} {σ0 σs : RtState} {m
     (hstack : program.stacked.map ProverAsm.Model.Shim.kOf = (bytecodeWords x.prog).toArray) (hρ : ρ = x.rho)
     (hQ : ∀ σ1 hold a m1, Entry rt (S + 8) σ1 tb tlsOff x (reg mx .r8) img steps hold a m1 → BuildRest (S + 8) σ1 tb tlsOff a m1 →
       ProgramPowersAt σ1 m1.dmem → (∀ b ∈ a.taken ++ traceBlocks m1.dmem (off (proveBuildLoc.exec m1) 56), b ∈ ebl ++ kbl) →
-      Eventually (step1 Host.exe) (Q σ1 hold a m1) ⟨m1, Host.addrOf (k + 118)⟩) :
+      Eventually (Host.step) (Q σ1 hold a m1) ⟨m1, Host.addrOf (k + 118)⟩) :
     ∃ cold T pool wp sc, WarmBaseAt cold σ mx tb tlsOff (S + hF.P + 8) 0 (fun _ ↦ False) 0 0 T pool wp cell sc ∧
-      Eventually (step1 Host.exe) (FromEntry cold C rt S k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx Q)
+      Eventually (Host.step) (FromEntry cold C rt S k σ T pool wp cell tb sc tlsOff x program e ks bl ebl kbl ρ img steps mx Q)
         ⟨mx, Host.addrOf k⟩ :=
   let ⟨cold, T, pool, wp, sc, W, h⟩ := from_entry_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K h himg hZ hu ht hb hc hpath hSf hfree hlo hstk hL hM hC hrun hspan hstack hρ hQ
   ⟨cold, T, pool, wp, sc, W, h.mono fun _ ↦ FromEntryOf.main⟩
@@ -434,7 +434,7 @@ theorem prove_execution_packets_on [CallShape] (K : RunCode cd) (L : BuildRunLin
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (κ : Nat) (img : MemoryImage κ) (steps : Array Step),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
-      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+      Eventually (Host.step) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         fun σ' hold a m1 ↦ PacketCuts b.rt (execStack b + 8) cd σ' tb off x (reg st.data .r8) hold a m1) st := by
   obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc⟩ := h
   obtain ⟨mx, pc⟩ := st
@@ -473,7 +473,7 @@ theorem prove_execution_packets (K : RunCode cd) (L : BuildRunLink) (E : LayoutS
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (κ : Nat) (img : MemoryImage κ) (steps : Array Step),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
-      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+      Eventually (Host.step) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         fun σ' hold a m1 ↦ PacketCuts b.rt (execStack b + 8) cd σ' tb off x (reg st.data .r8) hold a m1) st :=
   prove_execution_packets_on K L E B hv hX A h hb
 

@@ -219,7 +219,7 @@ theorem cS_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     {g : Nat → BitVec 64} {s0 : MachineState}
     (hA0 : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cS
       (PS rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g',
+    Eventually (Host.step) (fun s => ∃ g',
       AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
         (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own) ∨

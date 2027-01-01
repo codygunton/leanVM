@@ -45,7 +45,7 @@ def AtRun (k : Nat) (m : MachineData) (b len i0 iE : Nat) (st : MachineState) : 
 /-- **The entry**: from `HintPre` at `928`, `AtRun` of `fp + base`. -/
 theorem entry_step (hpl : Placed ExecuteMem.code k) {name : String} {base len : Nat}
     (H : HintPre c s L i n hp sp (.witnessStack name base len) sid m) :
-    Eventually (step1 Host.exe) (AtRun k m (s.r.fp + base) len 946 935)
+    Eventually (Host.step) (AtRun k m (s.r.fp + base) len 946 935)
       ⟨m, Host.addrOf (k + 928)⟩ := by
   set env := c.env m (hintEx hp i) [5] 0 with henv
   have hwf : env.WFRo := H.entry_wf _
@@ -106,7 +106,7 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     (H : HintPre c s L i n hp sp (.witnessStack name base len) sid m) {st0 : MachineState}
     (hA : AtRun k m (s.r.fp + base) len 946 935 st0) (hpc : st0.pc = Host.addrOf (k + 935))
     (hgt : maxCells < s.r.fp + base + len) :
-    Eventually (step1 Host.exe) (HintPost c k s L (.witnessStack name base len) sid m) st0 := by
+    Eventually (Host.step) (HintPost c k s L (.witnessStack name base len) sid m) st0 := by
   obtain ⟨hd0, hrsp0, hdf0, -, -, -, -, -⟩ := hA
   have hon0 : On c s L st0.data := H.on.congr hd0 hrsp0 hdf0
   have hrun : runHint s.mem s.r (.witnessStack name base len) sid = .error .outOfMemory := by

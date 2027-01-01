@@ -127,7 +127,7 @@ theorem finish (hp : Placed code k)
     (hmc : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Memcpy.entryLabel) MemcpyPre MemcpyPost) {L : LayoutW}
     {bl : List NativeRustcVm.Data.Block} {m0 : MachineData} (hpre : BusLayoutPre L bl m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BusLayout.b33Offset)) (hE : PEnd L bl m0 st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ BusLayoutPost L bl m0 st'.data) st := by
   have hst := hpre.1
   have hN : 1968 ≤ busLayoutStack := by decide

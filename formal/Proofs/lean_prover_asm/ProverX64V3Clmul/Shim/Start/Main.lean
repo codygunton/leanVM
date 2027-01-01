@@ -28,13 +28,13 @@ variable [Host]
 
 /-- `Final` eventually from every machine at cut `A` with the facts `P`. -/
 abbrev Ends (c : SC) (A : Cut2) (P : (Nat → BitVec 64) → MachineData → Prop) : Prop :=
-  ∀ g s, AtS c A P g s → Eventually (step1 Host.exe) (Final c) s
+  ∀ g s, AtS c A P g s → Eventually (Host.step) (Final c) s
 
 /-- **Phases A to E**: from the entry, given the boundary cuts' ends, the end. -/
 def EntryWalk (c : SC) : Prop :=
   Ends c group (PGroup c) → Ends c errMap (PErrMap c) → Ends c errOps (PErrOps c) →
     Ends c errNames (PErrNames c) →
-    Eventually (step1 Host.exe) (Final c) ⟨c.m0, Kraken.label! startLabel⟩
+    Eventually (Host.step) (Final c) ⟨c.m0, Kraken.label! startLabel⟩
 
 /-- **Phase H**: from `tail`, given `errNames`' end, the end. -/
 def TailWalk (c : SC) : Prop := Ends c errNames (PErrNames c) → Ends c tail (PTail c)

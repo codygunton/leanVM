@@ -120,8 +120,8 @@ theorem layer (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
       (SumcheckLayerPre a s x pt) (SumcheckLayerPost a s x pt))
     (h : BeforeLayer m a c p ch ss d) (hrun : runL s c m = rest3 c p ch ss)
     (cont : ∀ pt v s' d', C3 m a c ch pt v s' d' → runL s c m = rest4 c ch pt v s' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b44Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b42Offset)⟩ := by
+      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b44Offset)⟩) :
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b42Offset)⟩ := by
   have g := geo_of hpre
   have hW := front_outs hpre
   have hS := pre_stack hpre

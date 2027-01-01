@@ -35,7 +35,7 @@ stop entry. -/
 theorem loop (hp : Placed code k) (hpi : ProductsIntoSpec rt Spi) (hmc : MemcpySpec rt Sm)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) :
     ∀ j t (st : MachineState), t + j = cl.stop → LoopAt k S y (vals cur y) cl m t st →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ EpiAt k S y (vals cur y) cl m st') st
+      Eventually (Host.step) (fun st' ↦ AtStop st' ∨ EpiAt k S y (vals cur y) cl m st') st
   | 0, _, _, hj, h => absurd h.ht.2 (by omega)
   | j + 1, t, st, hj, h => (task_step hp hpi hmc hx h).bind fun st' h' ↦ by
     rcases h' with hs | ⟨-, hl⟩ | ⟨-, he⟩
@@ -48,7 +48,7 @@ claim's tasks done but on the trampoline's stack, the callee-saved registers and
 kept, the direction flag clear; or a stop entry. -/
 theorem claim_run (hp : Placed code k) (hpi : ProductsIntoSpec rt Spi) (hmc : MemcpySpec rt Sm)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       y.Done (vals cur y) m.dmem cl (scratch m S) cl.stop st.data.dmem ∧ Saved m st.data ∧
       st.data.df = false) ∨ AtStop st) ⟨m, Host.addrOf (k + 0)⟩ :=
   (prologue hp hx).bind fun st1 h1 ↦
@@ -78,7 +78,7 @@ theorem nextLevelJob_spec {kpi kk : Nat} (hp : Placed code k)
       dst8 := hd8, len4 := hl4, cur63 := hcur, ro := hro, reads := hreads, ap := hap,
       inro := hinro, rtat := hrt, offrt := hoff }
   have hentry : Kraken.label! (trampoline 5) = Host.addrOf (k + b0Offset) := hp.label entry_at
-  show Eventually (step1 Host.exe) _ ⟨m, Kraken.label! (trampoline 5)⟩
+  show Eventually (Host.step) _ ⟨m, Kraken.label! (trampoline 5)⟩
   rw [hentry]
   refine (claim_run hp hpi hmc hx).mono fun st hst' ↦ ?_
   rcases hst' with ⟨hpc, hrsp, hD, hsv, hdf'⟩ | hstop

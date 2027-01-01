@@ -210,7 +210,7 @@ theorem exit_post (hpre : SumcheckPlainPre a s x m0) {m : MachineData} (hf : FrP
 /-- **`b7`, `b9`**: every round done, the claim into the output, the exit. -/
 theorem exit_done (hp : Placed code k) (hpre : SumcheckPlainPre a s x m0) {m : MachineData}
     (hd : Done a s x m0 m) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         SumcheckPlainPost a s x m0 st.data)
       ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b7Offset)⟩ := by
@@ -242,7 +242,7 @@ theorem exit_fail (hp : Placed code k) (hpre : SumcheckPlainPre a s x m0) {m : M
     (hf : FrP m0 8 m)
     (hout : NativeRustcVm.WordAt m.dmem (off (fP m0) 8) (UInt64.ofBitVec (outP m0)))
     (hnone : (sumcheckFn x (cntP m0) (fun _ ↦ none) (nP m0)).run s = none) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         SumcheckPlainPost a s x m0 st.data)
       ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b8Offset)⟩ := by
@@ -262,7 +262,7 @@ theorem exit_fail (hp : Placed code k) (hpre : SumcheckPlainPre a s x m0) {m : M
 
 /-- The prologue enters the loop unless the round count is zero. -/
 theorem entry_spec (hp : Placed code k) (hpre : SumcheckPlainPre a s x m0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ (st.pc = Host.addrOf (k + b7Offset) ∧ Done a s x m0 st.data) ∨
         (st.pc = Host.addrOf (k + b2Offset) ∧ Inv a s x m0 0 st.data))
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by

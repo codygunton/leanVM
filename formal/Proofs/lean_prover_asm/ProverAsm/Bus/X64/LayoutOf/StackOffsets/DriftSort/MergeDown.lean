@@ -187,7 +187,7 @@ theorem phys_stack : StackKept wMc.S0 = true ∧ StackKept wMc.S1 = true ∧ Sta
 theorem md_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 sizes xs eager c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) md1 (Pq rt σ S m0 md1 (PMd1 m0 sizes xs eager c sp)) g' st
           (rtRel σ.own) ∧ KeepM g g' ∧
         mdLeft g' = mdLeft g) st := by
@@ -284,7 +284,7 @@ word `a + b - 1`); the next step (`md`), or, a run done, the scratch's rest copi
 theorem md1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     (hcpy : MemcpySpec rt (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) md1 (Pq rt σ S m0 md1 (PMd1 m0 sizes xs eager c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 sizes xs eager c sp)) g' st
           (rtRel σ.own) ∧ KeepM g g' ∧
         mdLeft g' < mdLeft g) ∨
@@ -416,7 +416,7 @@ theorem md1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt 
       StackKept Sy = true → (∀ t < 8, findWrite 6 t Sy.mem = some (mdOut, t)) → writesWithin Sy lim6 = true →
       Sy.reg .rsp = some (.ptr 0 0) → Sy.reg .rdi = some mdRbp → Sy.reg .rsi = some (.var 3) →
       Sy.reg .rdx = some (.bin .sub .W64 mdR13 (.var 3)) → (a' = 0 ∨ b' = 0) →
-      Eventually (step1 Host.exe) (fun st =>
+      Eventually (Host.step) (fun st =>
         (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
           KeepM g g') ∨ Stp st) s := by
     intro s Sy hm hpc hok hsk hw hww hsp hdi hsi hdx h0
@@ -484,7 +484,7 @@ theorem md_run (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S 
     (hcpy : MemcpySpec rt (S - 816)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, mdLeft g = n →
       At2 k m0 816 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 sizes xs eager c sp)) g st (rtRel σ.own) →
-      Eventually (step1 Host.exe) (fun st =>
+      Eventually (Host.step) (fun st =>
         (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st
             (rtRel σ.own) ∧ KeepM g g') ∨
         Stp st) st := by

@@ -86,7 +86,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData} {K0
 theorem kec_job_head {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S)
     {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx} {st : MachineState} (hy : RHyp S X.F K X.hb) (hx : RFacts kecTab X)
     (hi : RInit rt S m0 K X X.d0) (h : RStart (K0 + b663Offset) X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ CountAt (K0 + b697Offset + 13) 128 .r15 rt S m0 K X st' ∨ Stp st') st := by
+    Eventually (Host.step) (fun st' ↦ CountAt (K0 + b697Offset + 13) 128 .r15 rt S m0 K X st' ∨ Stp st') st := by
   refine (kec_to_job (Stp := Stp) hcode hmal hres hy hx hi h).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨hpc, σ, hc, cp, dp, a, hd, hrsp, hdf, hrax, hr13, -⟩ | h1
   swap
@@ -109,7 +109,7 @@ theorem kec_end_pub {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Place
       TFrame .kec (C.Q .kec) C.F C.it C.sf hv ((C.Q .kec).idx (C.Q .kec).P 0)
         (C.start .kec + (C.Q .kec).rowsBefore (C.Q .kec).P 0) st.data ∧
       DoneAt st.data.dmem hv.ptr (C.Q .kec) (C.start .kec) (C.Q .kec).P 0 ∧
-      Eventually (step1 Host.exe) (fun st' ↦ (∃ σ hc cp dp dJ,
+      Eventually (Host.step) (fun st' ↦ (∃ σ hc cp dp dJ,
         KRaw rt S C m σT st.data.dmem σ hc cp dp dJ st'.data ∧ reg st'.data .rsp = C.F ∧ st'.data.df = false ∧
         ¬ σ.own C.it ∧ (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem) ∧
         ((st'.pc = Host.addrOf (K0 + b701Offset) ∧ 2 ≤ (C.Q .kec).idx (C.Q .kec).P 0 ∧ 2 ≤ C.T) ∨
@@ -169,7 +169,7 @@ theorem kec_inline (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {
     (r : KRaw rt S C m σT dT σ hc cp dp dJ st.data) (J : JobSt S C m .kec hv dp cp σ st.data)
     (offOf : ∀ q, ¬ InLive σ q → OffRows .krow (tLayout .kec C hv dp cp) q) (itNL : ¬ InLive σ C.it)
     (hpc : st.pc = Kraken.label! ".LRowSetAppend_603") (hrsp : reg st.data .rsp = C.F) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ KDoneL (tLayout .kec C hv dp cp) C.F st.data st' ∧ WordAt st'.data.dmem C.it 1 1) st := by
+    Eventually (Host.step) (fun st' ↦ KDoneL (tLayout .kec C hv dp cp) C.F st.data st' ∧ WordAt st'.data.dmem C.it 1 1) st := by
   have hp := kecInSeg_placed hcode
   have hctx := r.ctx h J offOf
   refine (kec_loop hp hctx rfl (hpc.trans (hp.label rfl)) hrsp hdf).mono fun st' h' ↦ ⟨h', r.it1.of_agree fun i hi ↦ ?_⟩

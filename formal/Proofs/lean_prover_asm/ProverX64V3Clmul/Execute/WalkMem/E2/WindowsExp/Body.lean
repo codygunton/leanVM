@@ -98,7 +98,7 @@ theorem window_step (hpl : Placed ExecuteMem.code k) {value : Nat}
     (H : HintPre c s L i n hp sp (.windowsExp value dest W.pos W.start W.width W.count) sid m)
     (hWh : W.h = hintAt hp i) (hw64 : W.width ≤ 64) (hend : W.start + W.width * W.count ≤ 192)
     {t : Nat} {st : MachineState} (hA : AtLoop c k s L m W t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ AtWin c k s L m W t st') st := by
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ AtWin c k s L m W t st') st := by
   obtain ⟨hpc, ht, hC⟩ := hA
   have hF : windowsExpFields m.dmem (hintAt hp i) value dest W.pos W.start W.width W.count :=
     H.hint.1
@@ -170,7 +170,7 @@ theorem next_step (hpl : Placed ExecuteMem.code k) {i0 : Nat} {S0 S1 : SState}
     (h14 : reg st2.data .r14 = BitVec.ofNat 64 t)
     (hdx : ∀ st3 : MachineState, Match (c.env st2.data [] [] 0) S0 st3.data →
       reg st3.data .rdx = BitVec.ofNat 64 W.bb) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m W (t + 1) st' ∨
+    Eventually (Host.step) (fun st' ↦ AtLoop c k s L m W (t + 1) st' ∨
       EndAt c k s L m (putEach W.x0 (W.bb + W.pos) W.count W.f) st') st2 := by
   obtain ⟨hm0, hrsp0, hr140, hk0⟩ := h0
   set env := c.env st2.data [] [] 0 with henv
@@ -211,7 +211,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
     (hWh : W.h = hintAt hp i) (hw64 : W.width ≤ 64) (hend : W.start + W.width * W.count ≤ 192)
     (hbb : W.bb + W.pos + W.count ≤ maxCells) (t : Nat) (st : MachineState)
     (hA : AtLoop c k s L m W t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m W (t + 1) st' ∨
+    Eventually (Host.step) (fun st' ↦ AtLoop c k s L m W (t + 1) st' ∨
       EndAt c k s L m (putEach W.x0 (W.bb + W.pos) W.count W.f) st') st := by
   have ht := hA.2.1
   have hcLt : W.count < 2 ^ 32 := by unfold maxCells at hbb; omega
@@ -247,7 +247,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
   have key : ∀ st2 : MachineState, Match env w2007.S0 st2.data →
       ((st2.pc = Host.addrOf (k + putW.iL) ∧ a < s'.mem.used) ∨
         (st2.pc = Host.addrOf (k + putW.iG) ∧ s'.mem.used ≤ a)) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m W (t + 1) st' ∨
+      Eventually (Host.step) (fun st' ↦ AtLoop c k s L m W (t + 1) st' ∨
         EndAt c k s L m (putEach W.x0 (W.bb + W.pos) W.count W.f) st') st2 := by
     rintro ⟨d1, pc1⟩ hm1 hi
     obtain ⟨hon1, kl1, hst1⟩ := hon.leaf hwf hm1 hrsp2 hww hff
@@ -294,12 +294,12 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k)
     have k424 := keep1 (o := 424) (by decide) (by decide) (by decide) w424
     have hput1 : ∀ {i : Nat}, (i = putW.iL ∧ a < s'.mem.used) ∨
         (i = putW.iG ∧ s'.mem.used ≤ a) →
-        Eventually (step1 Host.exe) (PutPost c k true s L m putW d1 s' a (W.f t))
+        Eventually (Host.step) (PutPost c k true s L m putW d1 s' a (W.f t))
           ⟨d1, Host.addrOf (k + i)⟩ := fun hi' ↦
       hputc k hpl c hG hC hSp putW true putW_walks.toPutLookWalks s s' L m d1 hPS a (W.f t) haM
         hr15 hr15 (fun _ ↦ hr13) hv hv hrbp (by rw [e1]; rfl) (by rw [e2]; rfl) _
         (hi'.imp_right fun h ↦ ⟨h.1, h.2, putW_walks⟩)
-    have hrun : Eventually (step1 Host.exe) (PutPost c k true s L m putW d1 s' a (W.f t))
+    have hrun : Eventually (Host.step) (PutPost c k true s L m putW d1 s' a (W.f t))
         ⟨d1, pc1⟩ := by
       rcases hi with ⟨h, hlt⟩ | ⟨h, hge⟩
       · simp only at h; rw [h]; exact hput1 (.inl ⟨rfl, hlt⟩)

@@ -41,11 +41,11 @@ theorem tile_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : Memcpy
     (hreg : Runtime.Register.RegisterSpec x.rt x.S)
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 176 x.Out (Hh x) head (Ph x) g st (rtRel x.Rel)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ((st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ ((st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
         TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') ∨
       ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st' (rtRel x.Rel)) st := by
   have from98 : ∀ {g' : Nat → BitVec 64} {st' : MachineState},
-      At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' (rtRel x.Rel) → Eventually (step1 Host.exe)
+      At2 k x.m0 176 x.Out (Hh x) c98 (PT x) g' st' (rtRel x.Rel) → Eventually (Host.step)
         (fun st' ↦ ((st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
           TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') ∨
         ∃ g', At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := x.t + 1 }) g' st' (rtRel x.Rel)) st' := fun h ↦
@@ -67,7 +67,7 @@ theorem tile_loop {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : Memcpy
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) :
     ∀ n t {g : Nat → BitVec 64} {st : MachineState}, (reg x.m0 .rdx).toNat - t < n →
       At2 k x.m0 176 x.Out (Hh x) head (Ph { x with t := t }) g st (rtRel x.Rel) →
-      Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧
+      Eventually (Host.step) (fun st' ↦ (st'.pc = retOf x.m0 ∧
         rspOf st'.data = rspOf x.m0 + 8#64 ∧
         TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st') st
   | 0, _, _, _, hn, _ => absurd hn (Nat.not_lt_zero _)
@@ -81,7 +81,7 @@ theorem tile_loop {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : Memcpy
 theorem tlm_main (hp : Placed code k) (hx : Ok x) (hi : Idx x)
     (hcxa : (Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0) (ht : x.t = (reg x.m0 .rsi).toNat)
     (hc : TlmCallees x.rt x.S (x.tbs 0)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf x.m0 ∧ rspOf st'.data = rspOf x.m0 + 8#64 ∧
       TlmPost x.rt x.S x.σ0 x.T x.tbs x.off x.lines x.c x.m0 st'.data) ∨ AtStop st')
       ⟨x.m0, Host.addrOf k⟩ := by
   obtain ⟨hcpy, hset, htls, hplt, hreg, hres⟩ := hc

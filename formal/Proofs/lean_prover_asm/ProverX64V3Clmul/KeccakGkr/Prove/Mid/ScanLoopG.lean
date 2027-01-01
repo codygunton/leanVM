@@ -192,7 +192,7 @@ theorem cnt_eq {t : Nat} {g : Nat → BitVec 64} {d : MachineData} (hd : TblDone
 groups built (`c702`, table `1` without a weighted slot). -/
 theorem c605_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c605 (P605 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' (rtRel (RelC c))) ∨
+    Eventually (Host.step) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' (rtRel (RelC c))) ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st' (rtRel (RelC c))) ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c616 (P616 c) g' st' (rtRel (RelC c)) ∧ g' 71 = g 71) st := by
   obtain ⟨w0, w1, w2, p0, p1, p2⟩ := w605_ok
@@ -280,7 +280,7 @@ theorem c605_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 /-- **From table `1`'s push** (`c673`): the next group (`c684`) or the groups built (`c702`). -/
 theorem c673_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c673 (P673 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' (rtRel (RelC c))) ∨
+    Eventually (Host.step) (fun st' ↦ (∃ g', At2 k c.m0 2008 (Out c) NoH c702 (P702 c) g' st' (rtRel (RelC c))) ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c684 (P684 c) g' st' (rtRel (RelC c)) ∧ g' 71 = g 71) st := by
   obtain ⟨w0, p0⟩ := w673_ok
   obtain ⟨r0a, r0b⟩ := w673_regs

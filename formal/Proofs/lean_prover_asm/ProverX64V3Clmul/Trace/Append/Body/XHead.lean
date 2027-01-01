@@ -220,7 +220,7 @@ theorem AtXInline.way {st : MachineState} (r : AtXInline rt S C m st) (h : Appen
 (`AtXInline`). No contract is called: it takes no premise but the call's. -/
 theorem append_xhead (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {st : MachineState}
     (hs : AtTls K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtXPool K0 rt S C m st' ∨ AtXInline rt S C m st') st := by
+    Eventually (Host.step) (fun st' ↦ AtXPool K0 rt S C m st' ∨ AtXInline rt S C m st') st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', r⟩ := hs
   have hp : Placed xorPubSeg (K0 + b46Offset) := xorPubSeg_placed hcode
   have hF : FrameFit S C.F := h.frameFit

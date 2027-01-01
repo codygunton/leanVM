@@ -59,7 +59,7 @@ does not wrap around, the machine is at a failed allocation's stop. -/
 public theorem stop_at (hp : Placed code k) {i : Nat} (hi : i ∈ stopSites) {m : MachineData}
     (hr : m.regs.get64 .rdi ≠ 0)
     (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) :
-    Eventually (step1 Host.exe) FailStop ⟨m, Host.addrOf (k + i)⟩ := by
+    Eventually (Host.step) FailStop ⟨m, Host.addrOf (k + i)⟩ := by
   obtain ⟨S', j, hl, hw⟩ := stop_walk i hi
   let env := stT.env m [(rspOf m - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Tpl.wf_of (fun e he ↦ by

@@ -72,7 +72,7 @@ theorem entry_call (hp : Placed code k) {Sv : Nat} (hvc : ValueColumnSpec Sv) (h
       (coveredP [(41, .lit high.toNat)] (exOf [(.rax, 46), (.rdx, 47)] []) (entry c high) cV 21) = true)
     (hft : f < 2 ^ 64 ∧ t < 2 ^ 64 ∧ a < 2 ^ 64) (hargs : ValueColumnArgs f t a)
     (hv : valueColumnRs f t a = keccakLimbTermsRs c high) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, AtL k S σ0 m0 cV
+    Eventually (Host.step) (fun st => ∃ g, AtL k S σ0 m0 cV
       (HQ rt σ0 m0 cp val inOdd fill (fun g => OptIs (g 46) (g 47) (keccakLimbTermsRs c high)) (rL []) []) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hC := ctx h hS
@@ -113,7 +113,7 @@ theorem entry_call (hp : Placed code k) {Sv : Nat} (hvc : ValueColumnSpec Sv) (h
 /-- **From the entry of cell 8 with `high`** (no lane, no term) to `layout_limb`'s cut. -/
 theorem entry_edge8 (hp : Placed code k) (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0)
     (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp) (hS : 640 ≤ S) (hcell : cell = 8) (hhigh : high = true) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, AtL k S σ0 m0 (cT false)
+    Eventually (Host.step) (fun st => ∃ g, AtL k S σ0 m0 (cT false)
       (HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL []) []) g st) ⟨m0, Host.addrOf k⟩ := by
   subst hhigh
   have hC := ctx h hS
@@ -141,7 +141,7 @@ theorem v_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 624 �
     (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp)
     (hS : 640 ≤ S) {T : Option Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 cV (HQ rt σ0 m0 cp val inOdd fill (fun g => OptIs (g 46) (g 47) T) (rL []) []) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (T = none ∧ ∃ g', AtL k S σ0 m0 (cT false) (HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL []) []) g' st') ∨
       (∃ col, T = some col ∧ col < 2 ^ 64 ∧ ∃ g', AtL k S σ0 m0 cM1 (fun g d =>
         HMal rt σ0 m0 640 (fun g => GK m0 cp val inOdd fill g ∧ g 47 = BitVec.ofNat 64 col) (rL []) [] 50 16 g d ∧
@@ -196,7 +196,7 @@ theorem m1_step (hp : Placed code k) (h : KeccakLimbPre rt S σ0 cell val inOdd 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 cM1 (fun g d =>
       HMal rt σ0 m0 640 (fun g => GK m0 cp val inOdd fill g ∧ Q g) (rL []) [] 50 16 g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 cN1
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 cN1
       (fun g d => HQ rt σ0 m0 cp val inOdd fill Q (rL []) [(g 50, 16)] g d) g' st') st := by
   have hC := ctx h hS
   have hstd := stdK h hcp hC hA (by decide) (gk_hmal hA.p.1).1
@@ -216,7 +216,7 @@ theorem n1_step (hp : Placed code k) (hmal : MallocSpec rt Sm) (hSm : Sm + 624 �
     (hS : 640 ≤ S) {col : Nat} (hcol : col < 2 ^ 64) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 cN1 (fun g d => HQ rt σ0 m0 cp val inOdd fill (fun g => g 47 = BitVec.ofNat 64 col) (rL [])
       [(g 50, 16)] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtL k S σ0 m0 cM2 (fun g d =>
+    Eventually (Host.step) (fun st' => ∃ g', AtL k S σ0 m0 cM2 (fun g d =>
       HMal rt σ0 m0 640 (fun g => GK m0 cp val inOdd fill g ∧ g 55 = BitVec.ofNat 64 (min val col) ∧
         g 56 = BitVec.ofNat 64 (max val col)) (rL []) [(g 50, 16)] 51 544 g d ∧ True) g' st') st := by
   have hC := ctx h hS
@@ -258,7 +258,7 @@ theorem m2_step (hp : Placed code k) (h : KeccakLimbPre rt S σ0 cell val inOdd 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 cM2 (fun g d =>
       HMal rt σ0 m0 640 (fun g => GK m0 cp val inOdd fill g ∧ Q g) (rL []) [(g 50, 16)] 51 544 g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 cN2
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtL k S σ0 m0 cN2
       (fun g d => HQ rt σ0 m0 cp val inOdd fill Q (rL []) [(g 50, 16), (g 51, 544)] g d) g' st') st := by
   have hC := ctx h hS
   have hstd := stdK h hcp hC hA (by decide) (gk_hmal hA.p.1).1
@@ -279,7 +279,7 @@ theorem n2_step (hp : Placed code k) (h : KeccakLimbPre rt S σ0 cell val inOdd 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtL k S σ0 m0 cN2 (fun g d => HQ rt σ0 m0 cp val inOdd fill (fun g => g 55 = BitVec.ofNat 64 (min val col) ∧
       g 56 = BitVec.ofNat 64 (max val col)) (rL []) [(g 50, 16), (g 51, 544)] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtL k S σ0 m0 (cT true)
+    Eventually (Host.step) (fun st' => ∃ g', AtL k S σ0 m0 (cT true)
       (HQ rt σ0 m0 cp val inOdd fill (fun _ => True) (rL [(64, prod val col 0)]) []) g' st') st := by
   have hC := ctx h hS
   obtain ⟨hgk, h55, h56⟩ := hA.p.2.1

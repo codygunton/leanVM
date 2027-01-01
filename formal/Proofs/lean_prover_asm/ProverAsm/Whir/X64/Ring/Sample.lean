@@ -353,7 +353,7 @@ theorem dC_call (hp : Placed code k)
     (hok : dOk j S' = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (dC j)
       (PD rt σ0 sc m0 sHat point sponge j) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) (rC j) (PR rt σ0 sc m0 sHat point sponge j) g' st' (rtRel σ0.own)) st := by
   have hS8 : 8 ≤ S := by simp only [duplexStack] at hDS; omega
   have hpsA := ps_apart h hS8
@@ -570,7 +570,7 @@ theorem rC_step (hp : Placed code k)
     (hok : rOk j S0 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (rC j)
       (PR rt σ0 sc m0 sHat point sponge j) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) (dC (j + 1)) (PD rt σ0 sc m0 sHat point sponge (j + 1)) g' st' (rtRel σ0.own)) st := by
   have hpsA := ps_apart h hS8
   obtain ⟨hRt, h16, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := id h
@@ -678,7 +678,7 @@ theorem cE_step (hp : Placed code k)
     {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cE
       (PC rt σ0 sc m0 sHat point) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (dC 0)
         (PD rt σ0 sc m0 sHat point sponge 0) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (dC 1)
@@ -859,7 +859,7 @@ theorem draws_from (hp : Placed code k)
     ∀ n ≤ 15, ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (dC (15 - n))
         (PD rt σ0 sc m0 sHat point sponge (15 - n)) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+      Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
         (fun _ _ => False) (rC 15) (PR rt σ0 sc m0 sHat point sponge 15) g' st' (rtRel σ0.own)) st
   | 0, _, _, _, hA => by
     obtain ⟨cs, S', hw, hok⟩ := wD_all 15 (by decide)
@@ -882,7 +882,7 @@ theorem draws (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cE
       (PC rt σ0 sc m0 sHat point) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) (rC 15) (PR rt σ0 sc m0 sHat point sponge 15) g' st' (rtRel σ0.own)) st := by
   have hS8 : 8 ≤ S := by simp only [duplexStack] at hDS; omega
   refine Eventually.bind (cE_step (sponge := sponge) hp h hS8 hoff hA) fun st1 h1 => ?_
@@ -911,7 +911,7 @@ theorem rC15_call (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) (rC 15)
       (PR rt σ0 sc m0 sHat point sponge 15) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cA (PA rt σ0 sc m0 sHat point sponge) g' st' (rtRel σ0.own)) st := by
   have hS8 : 8 ≤ S := by omega
   have hpsA := ps_apart h hS8

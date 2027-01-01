@@ -92,9 +92,9 @@ theorem to_ds (G : Lib c) (h : Sta c p A j cp pp σ g st) (hG : LpG j cp pp g) (
 theorem ds_step (G : Lib c) (h : Sta c p ds j cp pp σ g st) (hG : LpG j cp pp g) (hj : j < cp.toNat) (hN : j < p.N)
     (hle : curs c p.t j ≤ curs c p.u j) (h144 : g 144 = BitVec.ofNat 64 (stp c p.t p.u j)) (h145 : g 145 = pp + BitVec.ofNat 64 (8 * j))
     (kN : ∀ g' st', j + 1 < p.N → Sta c p dl (j + 1) cp pp σ g' st' → LpG (j + 1) cp pp g' →
-      g' 142 = g' 109 + BitVec.ofNat 64 (8 * (j + 1)) → g' 143 = g' 65 + BitVec.ofNat 64 (8 * (j + 1)) → Eventually (step1 Host.exe) R st')
-    (kE : ∀ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      g' 142 = g' 109 + BitVec.ofNat 64 (8 * (j + 1)) → g' 143 = g' 65 + BitVec.ofNat 64 (8 * (j + 1)) → Eventually (Host.step) R st')
+    (kE : ∀ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hM := h.bas.mid
   have hg := h.bas.held.baseG
   have hn64 := hM.nLt
@@ -166,9 +166,9 @@ theorem dl_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h : St
     (h142 : g 142 = g 109 + BitVec.ofNat 64 (8 * j)) (h143 : g 143 = g 65 + BitVec.ofNat 64 (8 * j)) (kF : ∀ st', AllocAbort st' → R st')
     (kX : ∀ st', Quit c p st' → R st')
     (kN : ∀ cp pp σ g' st', j + 1 < p.N → Sta c p dl (j + 1) cp pp σ g' st' → LpG (j + 1) cp pp g' →
-      g' 142 = g' 109 + BitVec.ofNat 64 (8 * (j + 1)) → g' 143 = g' 65 + BitVec.ofNat 64 (8 * (j + 1)) → Eventually (step1 Host.exe) R st')
-    (kE : ∀ cp pp σ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      g' 142 = g' 109 + BitVec.ofNat 64 (8 * (j + 1)) → g' 143 = g' 65 + BitVec.ofNat 64 (8 * (j + 1)) → Eventually (Host.step) R st')
+    (kE : ∀ cp pp σ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hM := h.bas.mid
   have hg := h.bas.held.baseG
   have l2 := fill_lt hM.cur hN
@@ -224,10 +224,10 @@ theorem dl_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h : St
 /-- **The loop of the steps** (611 to 642). -/
 theorem steps_loop (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (kF : ∀ st', AllocAbort st' → R st')
     (kX : ∀ st', Quit c p st' → R st')
-    (kE : ∀ cp pp σ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (step1 Host.exe) R st') :
+    (kE : ∀ cp pp σ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (Host.step) R st') :
     ∀ (m j : Nat) (cp pp : BitVec 64) (σ : RtState) (g : Nat → BitVec 64) (st : MachineState), j + (m + 1) = p.N → Sta c p dl j cp pp σ g st →
       LpG j cp pp g → g 142 = g 109 + BitVec.ofNat 64 (8 * j) → g 143 = g 65 + BitVec.ofNat 64 (8 * j) →
-      Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st := by
   intro m
   induction m with
   | zero => exact fun j cp pp σ g st hj h hG h1 h2 ↦ dl_step G hres h hG (by omega) h1 h2 kF kX (fun _ _ _ _ _ h ↦ absurd h (by omega)) kE

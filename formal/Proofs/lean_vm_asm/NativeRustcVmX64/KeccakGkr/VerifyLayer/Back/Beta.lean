@@ -75,8 +75,8 @@ theorem beta (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     (h : C5 m a c ch pt lp t ss d) (hrun : runL s c m = rest6 ch pt lp t ss)
     (cont : ∀ b s' d', C6 m a c ch b pt lp t s' d' →
       runL s c m = some (newClaim ch pt lp t b, s') →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b65Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b64Offset)⟩ := by
+      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b65Offset)⟩) :
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b64Offset)⟩ := by
   have g := geo_of hpre
   have hS := pre_stack hpre
   have hW := front_outs hpre

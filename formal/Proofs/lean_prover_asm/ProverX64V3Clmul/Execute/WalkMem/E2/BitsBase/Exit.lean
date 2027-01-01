@@ -40,7 +40,7 @@ theorem fault_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec 
     (htv : ∀ r, tv.eval (c.env st0.data [] [] r) = BitVec.ofNat 64 ft) (hft : ft < 2 ^ 32)
     (hft5 : ft ≠ 5)
     (hprog : WordAt st0.data.dmem (c.slot 40) 8 c.ph.program.toNat) :
-    Eventually (step1 Host.exe) (FaultPost c k s L ft st0.data) st0 :=
+    Eventually (Host.step) (FaultPost c k s L ft st0.data) st0 :=
   fault_exitG hpl hS hbaby (oo := 144) (of := 464) (by decide) (by decide) (by decide) (by decide)
     hw1 ⟨h1.1, h1.2.1, h1.2.2.1, h1.2.2.2.1, h1.2.2.2.2.1, h1.2.2.2.2.2.1, h1.2.2.2.2.2.2.1⟩ hon0 hpc
     (prog_load (op := 40) hprog) htv hft hft5 (bd := []) (fun _ _ h ↦ absurd h List.not_mem_nil) wRet
@@ -52,7 +52,7 @@ theorem oom_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     (hbaby : BabyBlocksPos) {st0 : MachineState} (hon0 : On c s L st0.data)
     (hpc : st0.pc = Host.addrOf (k + 7096))
     (hprog : WordAt st0.data.dmem (c.slot 40) 8 c.ph.program.toNat) :
-    Eventually (step1 Host.exe) (FaultPost c k s L 6 st0.data) st0 :=
+    Eventually (Host.step) (FaultPost c k s L 6 st0.data) st0 :=
   fault_exit hpl hS hbaby wOom oom_leaf hon0 hpc (fun _ ↦ rfl) (by decide) (by decide) hprog
 
 /-- **`heap_base`'s error** (7551): its fault's tag `ft` in EAX, then the error exit. -/
@@ -61,7 +61,7 @@ theorem heapErr_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpe
     (hpc : st0.pc = Host.addrOf (k + 7551)) {ft : Nat}
     (hrax : (reg st0.data .rax).toNat % 2 ^ 32 = ft) (hft5 : ft ≠ 5)
     (hprog : WordAt st0.data.dmem (c.slot 40) 8 c.ph.program.toNat) :
-    Eventually (step1 Host.exe) (FaultPost c k s L ft st0.data) st0 := by
+    Eventually (Host.step) (FaultPost c k s L ft st0.data) st0 := by
   refine fault_exit hpl hS hbaby wHeapErr heapErr_leaf hon0 hpc (fun r ↦ ?_)
     (by rw [← hrax]; exact Nat.mod_lt _ (by decide)) hft5 hprog
   show UnOp.apply .trunc .W32 (st0.data.regs.get64 .rax) = _

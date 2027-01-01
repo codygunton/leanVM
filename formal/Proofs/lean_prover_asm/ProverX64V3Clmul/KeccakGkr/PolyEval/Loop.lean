@@ -307,8 +307,8 @@ theorem memset_step (hp : Placed code k) (hset : MemsetSpec rt S)
     (hpc : st.pc = Host.addrOf (k + b12Offset)) (A : AtC rt S σ s m0 pbuf σc buf c st.data)
     {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Host.addrOf (k + b13Offset) → AtM rt S σ s m0 pbuf σc buf c st.data →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R st := by
   have hT := P.T'
   have hsb := stkBase_toNat P
   have hn8 : nOf m0 < 2 ^ 50 := P.n
@@ -433,8 +433,8 @@ theorem chunk_step (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {c : Nat}
     (hpc : st.pc = Host.addrOf (k + b13Offset)) (M : AtM rt S σ s m0 pbuf σc buf c st.data)
     {R : MachineState → Prop}
     (cont : ∀ st w, st.pc = Host.addrOf (k + b17Offset) → AtT rt S σ s m0 pbuf σc buf c w st.data →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R st := by
   have hT := P.T'
   have htop := P.top
   have I := M.I
@@ -523,8 +523,8 @@ theorem memmove_step (hp : Placed code k) (hmove : MemmoveSpec rt S)
     (hpc : st.pc = Host.addrOf (k + b17Offset)) (T : AtT rt S σ s m0 pbuf σc buf c w st.data)
     {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Host.addrOf (k + b18Offset) → AtV rt S σ s m0 pbuf σc buf c st.data →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R st := by
   have hT := P.T'
   have hsb := stkBase_toNat P
   have hn8 : nOf m0 < 2 ^ 50 := P.n
@@ -663,10 +663,10 @@ theorem next_step (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {c : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b18Offset))
     (V : AtV rt S σ s m0 pbuf σc buf c st.data) {R : MachineState → Prop}
     (hnext : ∀ st, st.pc = Host.addrOf (k + b12Offset) →
-      AtC rt S σ s m0 pbuf σc buf (c + 1) st.data → Eventually (step1 Host.exe) R st)
+      AtC rt S σ s m0 pbuf σc buf (c + 1) st.data → Eventually (Host.step) R st)
     (hend : ∀ st, st.pc = Host.addrOf (k + b19Offset) →
-      Ed rt S σ s m0 pbuf σc buf (reg m0 .rdx) st.data → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st := by
+      Ed rt S σ s m0 pbuf σc buf (reg m0 .rdx) st.data → Eventually (Host.step) R st) :
+    Eventually (Host.step) R st := by
   have hn8 : nOf m0 < 2 ^ 50 := P.n
   have hlt := V.lt
   have I := V.I
@@ -716,9 +716,9 @@ theorem next_step (hp : Placed code k) (P : PolyEvalPre rt S σ s m0) {c : Nat}
 theorem loop (hp : Placed code k) (hset : MemsetSpec rt S) (hmove : MemmoveSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop}
     (hend : ∀ st, st.pc = Host.addrOf (k + b19Offset) →
-      Ed rt S σ s m0 pbuf σc buf (reg m0 .rdx) st.data → Eventually (step1 Host.exe) R st) :
+      Ed rt S σ s m0 pbuf σc buf (reg m0 .rdx) st.data → Eventually (Host.step) R st) :
     ∀ j c (st : MachineState), nOf m0 - c = j → st.pc = Host.addrOf (k + b12Offset) →
-      AtC rt S σ s m0 pbuf σc buf c st.data → Eventually (step1 Host.exe) R st := by
+      AtC rt S σ s m0 pbuf σc buf c st.data → Eventually (Host.step) R st := by
   intro j
   induction j with
   | zero => intro c st hj _ A; have := A.lt; omega

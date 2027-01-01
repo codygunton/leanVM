@@ -254,7 +254,7 @@ theorem a_call {l : Label} {Pc : RtState → AShape → MachineData → Prop}
         (Agree st1.data.dmem d2.dmem (padF g ++ Y) → AAt rk d2.dmem (fr0 m0) sk →
           ∃ s', AAt r' d2.dmem (fr0 m0) s' ∧ (s'.blocks r').Perm (bs ++ (Y ++ sk.blocks rk))))
     {Q : (Nat → BitVec 64) → Prop} (hQg : ∀ d2, Q (gC σs res [] (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => Stp st2 ∨
         ∃ g', AtT k S σ0 m0 B (fun g' d => AFacts rt σ0 m0 r' (padF g') g' d ∧ Q g') g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
@@ -431,7 +431,7 @@ theorem a_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
     (hj : ∀ d2, gC σs [(.rax, j)] [] (A.envAt k g st.data) d2 j = reg d2 .rax)
     (hpad : ∀ d2, padF (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2) = padF g)
     {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => ∃ g', AtT k S σ0 m0 B (fun g' d => AMal rt σ0 m0 r (padF g') j sz g' d ∧ Q g') g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre

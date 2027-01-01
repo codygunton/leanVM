@@ -247,7 +247,7 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
       ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r op = .error e)
     {j : Nat} (hj : j < n) {s : LS} {m : MachineData}
     (h : LoopAt c s0 L m0 sP ys odd rc n base fv j s m) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       ((st.pc = Host.addrOf (k + 5940) ∧ j + 1 < n ∨ st.pc = Host.addrOf (k + 6073) ∧ j + 1 = n) ∧
         ∃ s', LoopAt c s0 L m0 sP ys odd rc n base fv (j + 1) s' st.data) ∨
       OpPost c k s0 L op m0 st) ⟨m, Host.addrOf (k + 5940)⟩ := by
@@ -358,7 +358,7 @@ theorem loop_body (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     he8 (by rw [hv2]; rfl) i hi
   have hu : env.load 2 736 8 = BitVec.ofNat 64 s.mem.used := E3.mem_load (o := 736) H.mem.mem.used
   have hu64 : s.mem.used < 2 ^ 64 := by have := E1.wordAt_lt H.mem.mem.used; simpa using this
-  have hP : Eventually (step1 Host.exe)
+  have hP : Eventually (Host.step)
       (E2.PutPostAt c k false s L st1.data putK putK.eo putK.tE st1.data s (base + j) v) st1 := by
     rcases hst with ⟨hstop, hc⟩ | ⟨hstop, hc⟩
     · rw [hstop] at hpc1
@@ -577,7 +577,7 @@ theorem loop_run (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
       ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r op = .error e) :
     ∀ d j, j + d + 1 = n → ∀ {s : LS} {m : MachineData},
       LoopAt c s0 L m0 sP ys odd rc n base fv j s m →
-      Eventually (step1 Host.exe) (fun st ↦
+      Eventually (Host.step) (fun st ↦
         (st.pc = Host.addrOf (k + 6073) ∧ ∃ s', LoopAt c s0 L m0 sP ys odd rc n base fv n s' st.data) ∨
         OpPost c k s0 L op m0 st) ⟨m, Host.addrOf (k + 5940)⟩ := by
   intro d

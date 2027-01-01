@@ -35,7 +35,7 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     (H : HintPre c s L i n hp sp (.fieldLimbs value base len) sid m) {st0 : MachineState}
     (hA : AtCell k m (s.r.fp + value) st0) (hpc : st0.pc = Host.addrOf (k + 902))
     (hge : maxCells ≤ s.r.fp + value) :
-    Eventually (step1 Host.exe) (HintPost c k s L (.fieldLimbs value base len) sid m) st0 := by
+    Eventually (Host.step) (HintPost c k s L (.fieldLimbs value base len) sid m) st0 := by
   obtain ⟨hd0, hrsp0, hdf0, -, -, -, -, -⟩ := hA
   have hon0 : On c s L st0.data := H.on.congr hd0 hrsp0 hdf0
   have hrun : runHint s.mem s.r (.fieldLimbs value base len) sid = .error .outOfMemory := by

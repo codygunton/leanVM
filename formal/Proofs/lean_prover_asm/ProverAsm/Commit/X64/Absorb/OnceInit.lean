@@ -149,8 +149,8 @@ theorem wordNe_eval [Kraken.Labels] {env : Env} {v : Nat}
 
 /-- A run from `st`, given from its data at the address `st` is at. -/
 theorem eventually_at [Host] {P : MachineState → Prop} {st : MachineState} {pc : Int64}
-    (hpc : st.pc = pc) (h : Eventually (step1 Host.exe) P ⟨st.data, pc⟩) :
-    Eventually (step1 Host.exe) P st := by
+    (hpc : st.pc = pc) (h : Eventually (Host.step) P ⟨st.data, pc⟩) :
+    Eventually (Host.step) P st := by
   obtain ⟨d, q⟩ := st
   subst hpc
   exact h

@@ -242,7 +242,7 @@ theorem key_malloc (hmal : MallocSpec rt Sr) (hSr : Sr + 192 ≤ S) (hpre : Clon
     (hw2 : writesWithin S2 lim2 = true) (hl2 : LimFR lim2 = true) (wk2 : WriteOk 5 [1] A lim2 = true)
     (rsp2 : S2.reg .rsp = some (.ptr 0 0))
     (rdi2 : S2.reg .rdi = some (.bin .mul .W64 (.load 4 (24 + 24 * i) 8) (.lit 8))) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B
+    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B
       (Pk K rt σ0 m0 n i) g' st2 (rtRel σ0.own)) st' := by
   have hS : 192 ≤ S := by omega
   have hC0 := ctx hpre hS
@@ -365,7 +365,7 @@ theorem key_null (hp : Placed code k) {K : Copy} {A B : Cut2} {i ret : Nat} {S0 
     (hQ : ∀ st, Stp st → Q st)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A (Pk K rt σ0 m0 n i) g st (rtRel σ0.own))
     (hS0 : StopLeaf Stp "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" S0 := by exact .inl (by decide +kernel)) :
-    Eventually (step1 Host.exe) (fun st' => Q st' ∨
+    Eventually (Host.step) (fun st' => Q st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B (Pq K rt σ0 m0 n i) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, key, hcase⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) hw ⟨by rw [← hret]; rfl, trivial, trivial⟩ ?_
@@ -398,7 +398,7 @@ theorem key_copy (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 192 
     (rsp0 : S0.reg .rsp = some (.ptr 0 0)) (rdi0 : S0.reg .rdi = some (.var K.b))
     (rsi0 : S0.reg .rsi = some (.var 22)) (rdx0 : S0.reg .rdx = some (.var 24))
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) A (Pq K rt σ0 m0 n i) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B (Pc K rt σ0 m0 n i) g' st' (rtRel σ0.own)) st := by
   have hS : 192 ≤ S := by omega
   have hC := ctx hpre hS

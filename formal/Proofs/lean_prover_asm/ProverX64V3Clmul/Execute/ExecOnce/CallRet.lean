@@ -64,7 +64,7 @@ theorem call_of_started_owned {So : Nat} (hl : ListPlaced) (hp : Placed ProverX6
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
     {r : MachineState} (hr : StartReturned shimRepr b tb x r) :
-    Eventually (step1 Host.exe) (fun st ↦ (EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st ∧ TablesBuilt st.data.dmem ∧ ∃ Lw, CallerOwn b.rt b.S σ (callMem tb M t st.data.dmem) x program bl x.rho st.data Lw) r := by
+    Eventually (Host.step) (fun st ↦ (EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st ∧ TablesBuilt st.data.dmem ∧ ∃ Lw, CallerOwn b.rt b.S σ (callMem tb M t st.data.dmem) x program bl x.rho st.data Lw) r := by
   obtain ⟨-, -, c3⟩ := execCode_of_listPlaced hl
   have b1 := B.build
   have b2 := B.once
@@ -88,7 +88,7 @@ theorem call_of_started_built {So : Nat} (hl : ListPlaced) (hp : Placed ProverX6
     (hxo : ExecOnlyAt b.σ₀ tb (ProverX64V3Clmul.Shim.frameSize + b.S) 1 R b.buf b.cap b.m0) (B : ProveLibraryDf b.rt b.S Sw So tb cell off)
     (I : LegalCall b x R tb (tb + addrOf workerIdDtpoffLabel) off M t) (hMx : ∀ q, M q → ¬ InRegions execOnly.readOnly q)
     {r : MachineState} (hr : StartReturned shimRepr b tb x r) :
-    Eventually (step1 Host.exe) (fun st ↦ (EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st ∧ TablesBuilt st.data.dmem) r :=
+    Eventually (Host.step) (fun st ↦ (EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st ∧ TablesBuilt st.data.dmem) r :=
   (call_of_started_owned hl hp hlk hxo B I hMx hr).mono fun _ h ↦ h.imp_right fun ⟨a1, σ, program, bl, a2, a3, _⟩ ↦ ⟨a1, σ, program, bl, a2, a3⟩
 
 end

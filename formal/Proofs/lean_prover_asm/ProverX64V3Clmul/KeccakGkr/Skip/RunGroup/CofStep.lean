@@ -163,7 +163,7 @@ variable [Host] {V : Nat → BitVec 64} {half k : Nat}
 /-- **The cofactor loop between the walks**: from `b91` at `T91 half` to `b92` at `T92 half`. -/
 theorem cof_step (hp : Placed code k) (hh : half < 2) (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + b91Offset)) (hA : AtCut lay (T91 half) V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b92Offset) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b92Offset) ∧
       AtCut lay (T92 half) V st'.data ∧ Keeps lay V st.data st'.data) st := by
   have hin := cof_in hh hA
   have hrax : reg st.data .rax = raxAt 0 := (hA.reg (t91_rax half hh)).trans rfl

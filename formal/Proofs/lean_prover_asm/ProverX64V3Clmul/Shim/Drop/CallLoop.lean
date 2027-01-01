@@ -104,10 +104,10 @@ include V P hL hSc hokC hn hDs hDp hcallee hobjs hpw hX in
 theorem CLoop.step {i : Nat} {st : MachineState} (I : L.At F rt S σ all m0 mp kv w0 n D i st)
     (hpc : st.pc = Host.addrOf L.kC) {R : MachineState → Prop}
     (next : ∀ st', L.At F rt S σ all m0 mp kv w0 n D (i + 1) st' → st'.pc = Host.addrOf L.kC →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (done : ∀ st', Tail F rt S σ all m0 mp (D n) st' → (∀ r ∈ L.ks, st'.data.regs.get64 r = kv r) →
-      st'.pc = Host.addrOf (L.kC + L.bC.length + L.bD.length) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (L.kC + L.bC.length + L.bD.length) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hi := I.lt
   have T := I.tail
   obtain ⟨SC, hxC, hmC, hrspC, hkC, hrdiC⟩ := hL.xC
@@ -162,8 +162,8 @@ include V P hL hSc hokC hn hDs hDp hcallee hobjs hpw hX in
 theorem CLoop.run : ∀ N i st, n - i = N → L.At F rt S σ all m0 mp kv w0 n D i st →
     st.pc = Host.addrOf L.kC → ∀ {R : MachineState → Prop},
     (∀ st', Tail F rt S σ all m0 mp (D n) st' → (∀ r ∈ L.ks, st'.data.regs.get64 r = kv r) →
-      st'.pc = Host.addrOf (L.kC + L.bC.length + L.bD.length) → Eventually (step1 Host.exe) R st') →
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (L.kC + L.bC.length + L.bD.length) → Eventually (Host.step) R st') →
+    Eventually (Host.step) R st := by
   intro N
   induction N using Nat.strong_induction_on with
   | _ N ih =>

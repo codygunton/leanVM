@@ -47,7 +47,7 @@ def FillsRun [Host] (Stp : MachineState → Prop) (rt : Runtime) (S cd : Nat) (T
     BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
       At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0
       st →
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨
       ∃ g, AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st') st
 
 /-- **The code that the build's fragment runs**: `prove_execution`'s at `cd`, and the jobs' closures. -/
@@ -101,7 +101,7 @@ theorem build_run (hc : BuildCode cd kt kj kR kL kLin kc km) (hs : BuildStacks r
     (hcpyM : MemcpySpec rt Sm) {σ0 : RtState} {a : BuildArgs} {m0 : MachineData} (h : BuildPreAt .none rt S σ0 T pool wp
     cell tb sc
     proveBuildLoc a m0) (hτ : TausFit a.layout) (hL : a.LanesHeld) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       st'.pc = Host.addrOf (cd + 2656) ∧ BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 st'.data)
           ⟨m0, Host.addrOf (cd + 118)⟩ := by
   obtain ⟨lib, sort, copy, budget, claim, drain, job, linear⟩ := hs

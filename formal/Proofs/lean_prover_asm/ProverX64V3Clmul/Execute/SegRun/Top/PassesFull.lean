@@ -115,7 +115,7 @@ def HeadsFullOf [Host] (F : LegRead) (Stop : MachineState → Prop) (off : Nat) 
 from a run to a state with `Q`, or to a stop in `Stop`. -/
 def SegWayFullIn [Host] (μ : ChainKind) (b : MachineState) (Stop Stop' : MachineState → Prop) (off : Nat) (c : Ctx) (Q : MachineState → Prop) (st : MachineState) : Prop :=
   ∀ (End : List MachineState → List MachineState → Prop) (C : List MachineState),
-    (∀ C q, Eventually (step1 Host.exe) (fun r ↦ Q r ∨ Stop r) q → CanIn μ b C q (fun L ↦ End L (C ++ [q]))) → CanIn μ b C st (fun L ↦ HeadsFullOf namedLeg Stop' off (End L) L c (C ++ [st]))
+    (∀ C q, Eventually (Host.step) (fun r ↦ Q r ∨ Stop r) q → CanIn μ b C q (fun L ↦ End L (C ++ [q]))) → CanIn μ b C st (fun L ↦ HeadsFullOf namedLeg Stop' off (End L) L c (C ++ [st]))
 
 end
 
@@ -302,7 +302,7 @@ variable [Host] {G : Ctx → Prop} {b : MachineState} {Stop Stop' : MachineState
   {tls cell : BitVec 64} {st : MachineState}
 
 /-- The same way to a later state. -/
-theorem SegWayFullIn.bind {μ : ChainKind} {Q Q' : MachineState → Prop} (h : SegWayFullIn μ b Stop Stop' off c Q st) (hq : ∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stop r) r) :
+theorem SegWayFullIn.bind {μ : ChainKind} {Q Q' : MachineState → Prop} (h : SegWayFullIn μ b Stop Stop' off c Q st) (hq : ∀ r, Q r → Eventually (Host.step) (fun r ↦ Q' r ∨ Stop r) r) :
     SegWayFullIn μ b Stop Stop' off c Q' st := fun End C hend ↦
   h End C fun C q h ↦ hend C q (h.bind fun r h ↦ h.elim (hq r) fun h ↦ .done _ (.inr h))
 
@@ -355,7 +355,7 @@ theorem passes_full_pool_in {μ : ChainKind} {Wp : BitVec 64 → Prop} [LanesPin
     · exact .pure fun _ _ ↦ ⟨0, .inl (hT q ((hP hc).alloc hq) r0)⟩
   -- the join and what comes after it, in the call `c'` that goes on
   have join : ∀ {c' : Ctx} {t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {es : List Emit} {ob : BitVec 64} (C : List MachineState) (a : MachineState), G c' → PoolOf Wp c'.m0.dmem → Runs Host.exe b a →
-      (∃ v, Pass c' s t p n v ∧ yp = (execDriver c'.plan).prepare v (reach p n)) → Eventually (step1 Host.exe) (fun j ↦ J j ∨ EventsJoined c' s t yp p n es ob j) a →
+      (∃ v, Pass c' s t p n v ∧ yp = (execDriver c'.plan).prepare v (reach p n)) → Eventually (Host.step) (fun j ↦ J j ∨ EventsJoined c' s t yp p n es ob j) a →
       CanIn μ b C a (fun L ↦ ∃ k, JoinFull namedLeg Stop' (End L) L (PassesFull namedLeg Stop' off (End L) L k) c' s t yp p n es ob (C ++ [a])) := fun {c' _ _ _ _ _ _} C a hG' hW' r1 hp ha ↦ by
     refine .next ha fun j hj _ r3 ↦ ?_
     replace r3 := r1.trans r3

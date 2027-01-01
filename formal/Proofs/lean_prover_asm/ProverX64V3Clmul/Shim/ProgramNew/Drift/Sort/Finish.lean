@@ -124,7 +124,7 @@ theorem tail_post (hb : Base rt S σ xs [] m0) (hS : F ≤ S) {L : Nat} (hqs : Q
     (hrdx : reg s.data .rdx = reg m0 .rdx) (hrcx : reg s.data .rcx = reg m0 .rcx)
     (hr8 : (reg s.data .r8).toNat % 2 ^ 32 ≤ L) (hr9 : reg s.data .r9 = 0)
     (h14 : xs.length ≤ 2 ^ 14) (hk : xs.length ≤ (reg m0 .rcx).toNat) :
-    Eventually (step1 Host.exe) (DoneD rt S σ xs m0) s := by
+    Eventually (Host.step) (DoneD rt S σ xs m0) s := by
   obtain ⟨hdf, hinv, hhole, -, -, -⟩ := hA.p
   obtain ⟨hS0, hS1⟩ := hb.stack
   have hww : writesWithin Sy (writable A) = true := by

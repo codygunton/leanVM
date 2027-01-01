@@ -36,7 +36,7 @@ variable [Host] {tc : TrampCode} {k S S' : Nat} {y : SlotView} {cell : BitVec 64
 theorem epi_run (hp : Placed tc.code k) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
     (hok : OutsOk y tasks W val out outs Q) (hT : MemOk (3 * tc.m3) S σ m dT) {st : MachineState}
     (h : EpiAt tc k S y val out c m dT st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg m r) ∧
       (∀ i < 8 + 32 * (3 * tc.m3), st'.data.dmem.get? (y.slot c.worker + BitVec.ofNat 64 i) =
         some ((outBytes (acc y val c dT c.stop)).getD i 0)) ∧

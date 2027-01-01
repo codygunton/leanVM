@@ -185,7 +185,7 @@ omit [TakesAlloc Stp] in
 `capacity_overflow`. -/
 theorem entry_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0)
     (hsmall : Wide Stp ∨ fa.length + fb.length < 2 ^ 32) :
-    Eventually (step1 Host.exe) (fun st => Stp st ∨ fa.length + fb.length < 384307168202282326 ∧
+    Eventually (Host.step) (fun st => Stp st ∨ fa.length + fb.length < 384307168202282326 ∧
       ∃ g, At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) tot
         (Allocd rt σ0 m0 [] [] (fixT (fa.length + fb.length))) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
@@ -258,7 +258,7 @@ theorem tot_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 64 �
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) tot (Allocd rt σ0 m0 [] [] (fixT (fa.length + fb.length))) g st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g' st' (rtRel σ0.own) ∨
       0 < fa.length + fb.length ∧ At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post
         (AllocdPost rt σ0 m0 [] [] (fixT (fa.length + fb.length)) 22 (24 * (fa.length + fb.length))) g' st'
@@ -315,7 +315,7 @@ theorem post_step (hp : Placed code k) (hpre : ConcatFormsPre rt S H σ0 fa fb s
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) post
       (AllocdPost rt σ0 m0 [] [] (fixT (fa.length + fb.length)) 22 (24 * (fa.length + fb.length))) g st
           (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g' st'
           (rtRel σ0.own)) st := by
   have h21 : g 21 = BitVec.ofNat 64 (fa.length + fb.length) :=

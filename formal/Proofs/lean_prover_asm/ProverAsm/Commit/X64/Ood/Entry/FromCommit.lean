@@ -68,7 +68,7 @@ theorem commit_ood {kF kD ka kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (hSD : Sd + 8 ≤ S) (hstd : ∀ dim, StandardSpecAt rt rt True Sd dim)
     (hSm : Sm + 8 ≤ S) (hmc : MemcpySpec rt Sm) (hSt : St + 8 ≤ S) (htr : TransformSpecOnce InHole rt St Ss cell tb off)
     (hopen : Keep.KeepOpen rt S Ss 4 σ0 T pool wp cell sc msg m0) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
       OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hb : closedStack S0 = max S0 24 + 2024 := (closed_budget S0).2.2.2.2.2.2.2
   refine (Keep.keep_start hp hSn hnew hSD hstd (by omega) hmal (by omega) hfree hSm hmc (by omega)

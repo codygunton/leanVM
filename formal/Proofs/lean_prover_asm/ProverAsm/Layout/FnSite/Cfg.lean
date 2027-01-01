@@ -303,7 +303,7 @@ theorem pub_run (hC : C.Ok) (hp : Placed C.code k) {st : MachineState} (hpc : st
         (addrOf poolLabel + BitVec.ofNat 64 8) 4 0)
     (hg : WordAt st.data.dmem (addrOf globalPanicCountLabel) 8 0) (hl : WordAt st.data.dmem
         (pool + BitVec.ofNat 64 536) 5 0) :
-    Eventually (step1 Host.exe) (PubEnd C k pool F st.data) st := by
+    Eventually (Host.step) (PubEnd C k pool F st.data) st := by
   let env : Env := { Env.ofMachine st.data [(F, C.fsz), (pool, 640), (addrOf poolLabel, 12),
       (addrOf globalPanicCountLabel, 8)] with
     roRegions := [2, 3] }
@@ -468,7 +468,7 @@ theorem rel_run (hC : C.Ok) (hp : Placed C.code k) {st : MachineState} (hpc : st
     (h12 : Apart pool 640 (addrOf globalPanicCountLabel) 8)
     (hlk : ∀ o ∈ C.lslot.toList, WordAt st.data.dmem (F + BitVec.ofNat 64 o) 8 (pool + BitVec.ofNat 64 536).toNat)
         (hv : XVals pool st.data.dmem) :
-    Eventually (step1 Host.exe) (RelEnd C k pool F st.data) st := by
+    Eventually (Host.step) (RelEnd C k pool F st.data) st := by
   let env : Env := { Env.ofMachine st.data [(F, C.fsz), (pool, 640), (addrOf globalPanicCountLabel,
       8)] with roRegions := [2] }
   have hwf : env.WFRo := by

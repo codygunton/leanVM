@@ -160,7 +160,7 @@ theorem cSort_ipn (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBui
       (cSort.dirty ++ [])).all (covered (σB { B := c7873, call := some ProverAsm.Contract.Sort.ipnsortLabel } lf.S)
           (exOf [] []) cSort c7873)
         = true) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c7873 (X7873 σs m0 a) g st2) ∨ Stp st2) st1 := by
   set env := cSort.envAt k g st.data with henv
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
@@ -406,7 +406,7 @@ theorem c7873_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
     (hS8 : 8 ≤ S)
     (hw : walkOkBG c7873 tgt7873 f7873 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c7873 (X7873 σs m0 a) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c907b (X907 σs m0 a) g st2) st := by
   obtain ⟨⟨hB, -⟩, -⟩ := id hA.p
   have hb : ∀ σ, X7873 σs m0 a g σ st.data → BlksB σs m0 (c7873.envAt k g st.data) [] g σ st.data :=

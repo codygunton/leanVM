@@ -106,8 +106,8 @@ theorem C0.run (T : Tail hF rt S σ (cb m0 a) m0 mp d st) {rest : List Blk} {ret
         wordOf st'.data.dmem (fb m0 + BitVec.ofNat 64 off) 8 =
           wordOf st.data.dmem (fb m0 + BitVec.ofNat 64 off) 8) →
       PcOk (E m0 st.data rest ret) x (Host.addrOf (k + j + bt.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   T.write C.V C.P (hk.trans C.hp.1 hne) hx hnc hwf hm rfl rfl hw hrsp hpc
     fun st' B' hm' _ hpc' ↦ cont st' B' hm'
       (fun _ hle hw' ↦ loc_kept hwf hm' rfl C.V.frm_noWrap hle hw') hpc'

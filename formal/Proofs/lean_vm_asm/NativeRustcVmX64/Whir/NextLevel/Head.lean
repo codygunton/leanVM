@@ -132,7 +132,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {level : Whir.Level} {w 
 theorem prefixReject13 (hp : Placed code k) (c : PrefixInput a s level w m) {st : MachineState}
     (hpc : st.pc = Kraken.Labels.label! label_13) (hb : PrefixBody m w st.data)
     (hz : reg st.data .r14 = 0#64) (hm : prefixRun m s level w alphas = none) :
-    Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
+    Eventually (Host.step) (PrefixGoal a s level w alphas m) st := by
   have hwf := c.wf (ret := 0) hb.fr.kept
   refine exec_at (infix_of b20_in_code (by decide) hp) run_b20 hwf nofun
     (hpc.trans (hp.label label_13_at)) (nlMatch hb) fun d hd hret ↦ .done _ ?_
@@ -159,7 +159,7 @@ theorem prefixReject13 (hp : Placed code k) (c : PrefixInput a s level w m) {st 
 theorem prefixReject (hp : Placed code k) (c : PrefixInput a s level w m) {st : MachineState}
     (hpc : st.pc = Kraken.Labels.label! label_12) (hb : PrefixBody m w st.data)
     (hm : prefixRun m s level w alphas = none) :
-    Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
+    Eventually (Host.step) (PrefixGoal a s level w alphas m) st := by
   have hwf := c.wf (ret := 0) hb.fr.kept
   refine exec_at (infix_of b19_in_code (by decide) hp) run_b19 hwf nofun
     (hpc.trans (hp.label label_12_at)) (nlMatch hb) fun d hd hnext ↦ ?_
@@ -210,8 +210,8 @@ theorem nlQuiet (c : PrefixInput a s level w m) (hp : Placed code k)
     (hpc : st.pc = Host.addrOf (k + j)) (hf : PrefixBody m w st.data) {R : MachineState → Prop}
     (cont : ∀ st', Match (envNL m st.data) S st'.data →
       PcOk (envNL m st.data) x (Host.addrOf (k + j + b.length)) st' →
-      PrefixBody m w st'.data → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      PrefixBody m w st'.data → st'.data.dmem = st.data.dmem → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hwf := c.wf (ret := 0) hf.fr.kept
   refine exec_at (infix_of hb hne hp) hx hwf (fun l h ↦ False.elim (nf l h)) hpc (nlMatch hf)
     fun d hm hpc' ↦ ?_
@@ -281,8 +281,8 @@ theorem prefixCommit (hp : Placed code k) (c : PrefixInput a s level w m)
     (reject : ∀ st, PrefixGoal a s level w alphas m st → R st)
     (cont : ∀ st s₁, st.pc = Host.addrOf (k + b2Offset) → PrefixBody m w st.data →
       PrefixRegs m st.data → reg st.data .r14 = 0#64 → TStateAt st.data.dmem (reg m .rdi) a s₁ →
-      OpenOk a s₁ → (nlCommit m).run s = some ((), s₁) → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Kraken.Labels.label! entryLabel⟩ := by
+      OpenOk a s₁ → (nlCommit m).run s = some ((), s₁) → Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Kraken.Labels.label! entryLabel⟩ := by
   let ret := Host.addrOf (k + b0Offset + b0.length)
   let env := envNL m m [] ret.toBitVec
   have hwf : env.WF := c.wf (fun _ h ↦ h)
@@ -503,8 +503,8 @@ private theorem samplePoint (hp : Placed code k) (c : PrefixInput a s level w m)
       PrefixRegs m d.data → reg d.data .r14 = pendingAddr m w →
       NativeRustcVm.BufEWAt d.data.dmem (pointRegion m w) stackCap ood.toList →
       TStateAt d.data.dmem (reg m .rdi) a s₂ → OpenOk a s₂ →
-      (sampleChallenges (nlMu m)).run s₁ = some (ood, s₂) → Eventually (step1 Host.exe) R d) :
-    Eventually (step1 Host.exe) R f := by
+      (sampleChallenges (nlMu m)).run s₁ = some (ood, s₂) → Eventually (Host.step) R d) :
+    Eventually (Host.step) R f := by
   let re := (Host.addrOf (k + b4Offset + b4.length)).toBitVec
   let env := envNL m f.data [(pendingAddr m w, 2576)] re
   have hw : env.WF := c.wfWork hb3.fr.kept c.pending_bound (by decide)
@@ -632,8 +632,8 @@ theorem prefixPoint (hp : Placed code k) (c : PrefixInput a s level w m)
       PrefixRegs m d.data → reg d.data .r14 = pendingAddr m w →
       NativeRustcVm.BufEWAt d.data.dmem (pointRegion m w) stackCap ood.toList →
       TStateAt d.data.dmem (reg m .rdi) a s₂ → OpenOk a s₂ →
-      (sampleChallenges (nlMu m)).run s₁ = some (ood, s₂) → Eventually (step1 Host.exe) R d) :
-    Eventually (step1 Host.exe) R st := by
+      (sampleChallenges (nlMu m)).run s₁ = some (ood, s₂) → Eventually (Host.step) R d) :
+    Eventually (Host.step) R st := by
   have hwf : (envNL m st.data [(stackArg m 2, 760)]).WF := by
     simpa only [off_zero] using c.wfWork (o := 0) (n := 760) (ret := 0) hb.fr.kept (by decide) (by decide)
   have harg := c.arg (i := 2) (by decide) hb.same

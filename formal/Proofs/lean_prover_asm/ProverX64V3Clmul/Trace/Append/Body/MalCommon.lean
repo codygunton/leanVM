@@ -126,7 +126,7 @@ variable [Host]
 /-- **A table's failed allocation ends at a stop**: from `T.lFail`, RSP the frame. -/
 @[expose] def FailStops (Stp : MachineState → Prop) (T : Tab) : Prop :=
   ∀ {F : BitVec 64} {st : MachineState}, st.pc = Kraken.label! T.lFail → reg st.data .rsp = F →
-    Mapped st.data.dmem (F - 8#64) 176 → NoWrap (F - 8#64) 176 → Eventually (step1 Host.exe) Stp st
+    Mapped st.data.dmem (F - 8#64) 176 → NoWrap (F - 8#64) 176 → Eventually (Host.step) Stp st
 
 /-- **A step of a table's allocation loop**, the registers read through `ρ`: `malloc(T.cb)`, chunk `j`'s `Vec` written, to the next chunk or, after the last, the
 length stored and on to `iL`, R12 kept; or, the allocation failing, a stop. -/
@@ -138,7 +138,7 @@ theorem mal_stepR {Stp : MachineState → Prop} [AllocEnds Stp] {ρ : RegRen} (h
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {j : Nat} {st : MachineState}
     (h : MLoopAt ρ i0 k rt S m0 K X j st) {w : BitVec 64} (hw : reg (ρ.view st.data) .r12 = w) :
-    Eventually (step1 Host.exe) (fun st' ↦ ((if j + 1 = chunksOf X.E then MEndAt ρ iL k rt S m0 K X st'
+    Eventually (Host.step) (fun st' ↦ ((if j + 1 = chunksOf X.E then MEndAt ρ iL k rt S m0 K X st'
       else MLoopAt ρ i0 k rt S m0 K X (j + 1) st') ∧ reg (ρ.view st'.data) .r12 = w) ∨ Stp st') st := by
   obtain ⟨hpc, hj0, hjC, σ, hc, cp, hs, hrsp, hdf, hrbx, hr13, hr15, hr14, hrbp⟩ := h
   obtain ⟨hLstop, hLrsp, hLmem, hLwi, hLregs, hLrdi, hLr14⟩ := hL
@@ -493,7 +493,7 @@ theorem mal_loopR {Stp : MachineState → Prop} [AllocEnds Stp] {ρ : RegRen} (h
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, MLoopAt ρ i0 k rt S m0 K X j st → ∀ {w : BitVec 64}, reg (ρ.view st.data) .r12 = w →
-      Eventually (step1 Host.exe) (fun st' ↦ (MEndAt ρ iL k rt S m0 K X st' ∧ reg (ρ.view st'.data) .r12 = w) ∨ Stp st') st := by
+      Eventually (Host.step) (fun st' ↦ (MEndAt ρ iL k rt S m0 K X st' ∧ reg (ρ.view st'.data) .r12 = w) ∨ Stp st') st := by
   intro n
   induction n with
   | zero => intro j hj st h; exact absurd h.2.2.1 (by omega)
@@ -519,7 +519,7 @@ theorem mal_step_gen {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {i0
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {j : Nat} {st : MachineState}
     (h : MLoopAt .id i0 k rt S m0 K X j st) {w : BitVec 64} (hw : reg st.data .r12 = w) :
-    Eventually (step1 Host.exe) (fun st' ↦ ((if j + 1 = chunksOf X.E then MEndAt .id iL k rt S m0 K X st'
+    Eventually (Host.step) (fun st' ↦ ((if j + 1 = chunksOf X.E then MEndAt .id iL k rt S m0 K X st'
       else MLoopAt .id i0 k rt S m0 K X (j + 1) st') ∧ reg st'.data .r12 = w) ∨ Stp st') st :=
   mal_stepR (Stp := Stp) RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) hfw rfl ⟨_, rfl, by decide⟩ hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
     hmal hy hx h hw
@@ -535,7 +535,7 @@ theorem mal_loop_gen {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {i0
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, MLoopAt .id i0 k rt S m0 K X j st → ∀ {w : BitVec 64}, reg st.data .r12 = w →
-      Eventually (step1 Host.exe) (fun st' ↦ (MEndAt .id iL k rt S m0 K X st' ∧ reg st'.data .r12 = w) ∨ Stp st') st :=
+      Eventually (Host.step) (fun st' ↦ (MEndAt .id iL k rt S m0 K X st' ∧ reg st'.data .r12 = w) ∨ Stp st') st :=
   mal_loopR (Stp := Stp) RegRen.id_abi hp (WalkAs.of_run hmw) hL (WalkAs.of_run hpw) hLs (fun h1 h2 h3 h4 ↦ fail_stop (Stp := Stp) hfw rfl ⟨_, rfl, by decide⟩ hfl hp1 h1 h2 h3 h4) hcb64 hcbPos
     hmal hy hx
 

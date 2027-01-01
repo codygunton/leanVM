@@ -44,7 +44,7 @@ def runDispatch : Prop :=
     BuildPreAt none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0 → rt.budget ≤ S'' → S'' + 2728 ≤ Sd → Sd + 768 ≤ S →
     ProverAsm.Statement.Keccak.linearStack ≤ S'' + 1328 → DrainSpecMachine rt Sd cell sc.off → LoneLib rt (sc.tbs 0) → HoleUnmapped m0.dmem →
     At3 none k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog padLen s →
-    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨ ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr
+    Eventually (Host.step) (fun st ↦ FailStop st ∨ ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr
       Ex σ inp col nInputs nLog s.data σ1 l1 st) s
 
 theorem runJobClaims_eq : runJobClaims = type_of% @ProverAsm.Layout.X64.Build.D3.run_jobAt := rfl

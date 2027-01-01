@@ -193,7 +193,7 @@ theorem entry_walk {code : List Directive} {jt : List (Nat × Nat)} (hp : Native
       some lv) (hchk : lv.all (leafOk 0 [(0, 0, f)] []) = true) (hl : lv.all (entChk f rs r1 a b) = true)
     {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + 25) → In S f NoG rs [] m0 st'.data → At25 f r1 m0 st'.data →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R ⟨m0, l⟩ := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R ⟨m0, l⟩ := by
   have z : ∀ x : BitVec 64, x + BitVec.ofNat 64 0 = x := fun x ↦ BitVec.add_zero x
   have op : ∀ {p : BitVec 64} {n : Nat}, Off S m0 p n → 0 < n → Off S m0 p 1 ∧ (m0.dmem.get? p).isSome := fun ho hn ↦ by
     have h1 := ho.part (o := 0) (k := 1) (by omega) (by decide)

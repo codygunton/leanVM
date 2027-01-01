@@ -325,7 +325,7 @@ theorem c0_call (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) c0 (P0 m0) (startG m0) st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cM
       (PM rt σ0 sc m0) g' st2 (rtRel σ0.own)) st := by
   obtain ⟨d, pc⟩ := st
@@ -395,7 +395,7 @@ theorem cM_step (hp : Placed code k)
     (h : RingPre rt S σ0 T pool wp cell tlsIndex sc openRingLoc sponge b offset point sHat m0) (hS : 8 ≤ S)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cM (PM rt σ0 sc m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cN
       (PB rt σ0 sc m0 fun _ => []) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
@@ -597,7 +597,7 @@ theorem cN_call (hp : Placed code k)
     (hidx : (Kraken.Labels.label! inTaskLd).toBitVec = tlsIndex) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cN
       (PB rt σ0 sc m0 fun _ => []) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cT
       (PB rt σ0 sc m0 fun _ => []) g' st2 (rtRel σ0.own)) st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -, -, htm, htnw, hto⟩ := h
@@ -645,7 +645,7 @@ theorem cT_call (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cT
       (PB rt σ0 sc m0 fun _ => []) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cS (PS rt σ0 sc m0 sHat fun _ => []) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
   have hcl := claimOf_eq h
   have hS8 : 8 ≤ S := by omega
@@ -778,7 +778,7 @@ theorem cS_call (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cS
       (PS rt σ0 sc m0 sHat fun _ => []) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cP
         (PP rt σ0 sc m0 sHat point.length) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cJ
@@ -901,7 +901,7 @@ theorem cP_call (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cP
       (PP rt σ0 sc m0 sHat point.length) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cQ (PJ rt σ0 sc m0 sHat point) g' st' (rtRel σ0.own)) ∨ AtStop st') st := by
   have hS8 : 8 ≤ S := by omega
   have harg := arg_walk (k := k) h hS8 (a := b.point) (xs := point) (by simp [RingLoc.args])
@@ -1010,7 +1010,7 @@ theorem cQ_step (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cQ
       (PJ rt σ0 sc m0 sHat point) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cJ (PJ rt σ0 sc m0 sHat point) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, -, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
@@ -1036,7 +1036,7 @@ theorem cJ_call (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cJ
       (PJ rt σ0 sc m0 sHat point) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cK (PK rt σ0 sc m0 sHat point) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
@@ -1142,7 +1142,7 @@ theorem cK_call (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cK
       (PK rt σ0 sc m0 sHat point) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cB (PC rt σ0 sc m0 sHat point) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hRt, -, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF
@@ -1313,7 +1313,7 @@ theorem cB_step (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (fun _ _ => False) cB
       (PC rt σ0 sc m0 sHat point) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0)
       (fun _ _ => False) cE (PC rt σ0 sc m0 sHat point) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hRt, h16, -, -, -, -, -, -, hlen, -, -, -, hF, -⟩ := h
   replace hF : FragmentFrame σ0 pool wp cell T sc S 18008 _ m0 := hF

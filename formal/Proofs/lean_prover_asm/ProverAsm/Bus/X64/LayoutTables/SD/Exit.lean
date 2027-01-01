@@ -212,7 +212,7 @@ theorem retp_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP lL
     (hC : Ctx 128 S (old bP bL) σ0 m0) (hSr : Sr + 128 ≤ S)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) retp (Paired rt Sr σ0 m0 bP bL lP lL) g st
       (rtRel (RelP σ0 bP bL))) :
-    Eventually (step1 Host.exe) (Done Stp rt S σ0 bP bL lP lL fP fF tP tF m0) st := by
+    Eventually (Host.step) (Done Stp rt S σ0 bP bL lP lL fP fF tP tF m0) st := by
   have hc : Std retp = true := by decide +kernel
   have hstd := std_cut h hC hA hc
   obtain ⟨-, h5, -⟩ := base0 hA hc

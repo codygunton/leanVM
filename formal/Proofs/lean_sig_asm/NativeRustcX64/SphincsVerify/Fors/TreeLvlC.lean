@@ -41,8 +41,8 @@ variable [Host] {r : Run}
 /-- **The level's hash**: from `N2 r c z` at `b63`, `N3 r c z` at `b68`. -/
 theorem node_hash (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees) (hpre : r.Pre)
     {c z : Nat} {m : MachineData} (h : N2 r c z m) {R : MachineState → Prop}
-    (cont : ∀ m', N3 r c z m' → Eventually (step1 Host.exe) R ⟨m', r.pc b68Offset⟩) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc b63Offset⟩ := by
+    (cont : ∀ m', N3 r c z m' → Eventually (Host.step) R ⟨m', r.pc b68Offset⟩) :
+    Eventually (Host.step) R ⟨m, r.pc b63Offset⟩ := by
   obtain ⟨hF, hK, hz, h12, h13, hbx, hst, hbuf⟩ := h
   have hc16 := hK.1.1.hc
   have hseed := length_seed r

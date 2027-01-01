@@ -77,7 +77,7 @@ theorem frame_not_it (h : F.PassCtx rt) {o : Nat} (ho : o < 2448) : ¬ InRange F
 theorem seg_head (hp : NativeRustcX64.Placed code k) (h : HeadPlace F) (hit : WordAt F.d F.it 1 0)
     (hwit : WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006))
     (hrsp : reg st.data .rsp = F.R) (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ ((st'.pc = Host.addrOf (k + 2024) ∧ 2 ≤ F.T) ∨ (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2)) ∧
+    Eventually (Host.step) (fun st' ↦ ((st'.pc = Host.addrOf (k + 2024) ∧ 2 ≤ F.T) ∨ (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2)) ∧
       reg st'.data .rsp = F.R ∧ st'.data.df = st.data.df ∧ reg st'.data .rbx = reg st.data .rbx ∧ Kept F.d st'.data.dmem ∧
       SameOutside F.d st'.data.dmem (InRange F.it 1)) st := by
   have hF := h.frame
@@ -146,7 +146,7 @@ theorem seg_head (hp : NativeRustcX64.Placed code k) (h : HeadPlace F) (hit : Wo
 theorem seg_clear (hp : NativeRustcX64.Placed code k) (h : F.PassCtx rt) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2128))
     (hrsp : reg st.data .rsp = F.R) (hfm : Mapped st.data.dmem (F.R - 8#64) 2456) (him : (st.data.dmem.get? F.it).isSome)
     (hwit : WordAt st.data.dmem (F.R + BitVec.ofNat 64 64) 8 F.it.toNat) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 2131) ∧ reg st'.data .rsp = F.R ∧ st'.data.df = st.data.df ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 2131) ∧ reg st'.data .rsp = F.R ∧ st'.data.df = st.data.df ∧
       reg st'.data .rbx = reg st.data .rbx ∧ WordAt st'.data.dmem F.it 1 0 ∧ Kept st.data.dmem st'.data.dmem ∧
       SameOutside st.data.dmem st'.data.dmem (InRange F.it 1)) st := by
   let env : Env := renv F.R st.data [(F.it, 1)] []
@@ -191,7 +191,7 @@ theorem seg_pass (C : PassCode) (hC : SegPass C) (hp : NativeRustcX64.Placed cod
     (hrun : ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRunsIn rt (segJob n J Rd Wr W) 16 e End stop)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + C.lock.start)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false)
     (hk1 : Kept F.d st.data.dmem) (hs1 : SameOutside F.d st.data.dmem (InRange F.it 1)) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
-    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨
+    Eventually (Host.step) (fun st' ↦ stop st' ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st := by
   obtain ⟨c1, c2, c3, c4, c5, c6⟩ := hC
   have N1 : F.Near st.data.dmem := ⟨hk1, fun q hq ↦ hs1 q fun hin ↦ hq (.inr (.inl hin))⟩
@@ -238,7 +238,7 @@ theorem seg_dispatch_in (hp : NativeRustcX64.Placed code k) (hbud : rt.budget �
     {stop : MachineState → Prop} (hst : StopsOk stop)
     (hrun : 2 ≤ F.T → ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRunsIn rt (segJob n J Rd Wr W) 16 e End stop)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨
+    Eventually (Host.step) (fun st' ↦ stop st' ∨
       (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2 ∧ reg st'.data .rsp = F.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         Kept F.d st'.data.dmem ∧ SameOutside F.d st'.data.dmem (InRange F.it 1)) ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ 2 ≤ F.T ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st := by
@@ -256,7 +256,7 @@ theorem seg_dispatch_wide (hp : NativeRustcX64.Placed code k) (hbud : rt.budget 
     {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
     (hrun : 2 ≤ F.T → ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRuns rt (segJob n J Rd Wr W) 16 e End)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2 ∧ reg st'.data .rsp = F.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         Kept F.d st'.data.dmem ∧ SameOutside F.d st'.data.dmem (InRange F.it 1)) ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ 2 ≤ F.T ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st :=
@@ -269,7 +269,7 @@ theorem seg_dispatch (hp : NativeRustcX64.Placed code k) (hbud : rt.budget ≤ F
     {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop}
     (hrun : 2 ≤ F.T → ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRuns rt (segJob n J Rd Wr W) 16 e End)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 2006)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2 ∧ reg st'.data .rsp = F.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         Kept F.d st'.data.dmem ∧ SameOutside F.d st'.data.dmem (InRange F.it 1)) ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ 2 ≤ F.T ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st :=

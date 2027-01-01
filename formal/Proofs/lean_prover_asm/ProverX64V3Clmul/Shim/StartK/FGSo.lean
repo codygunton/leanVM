@@ -103,7 +103,7 @@ theorem name5_so (h : SHyp c) (hso : StringOfSpec c.rt c.S) {g : Nat → BitVec 
     (hm : Match (name5.envAt c.k g s.data) wName5.S0 s1.data)
     (hpc : Stop.Ok (name5.envAt c.k g s.data) c.k s1
       (.call ProverX64V3Clmul.Prove.LeanvmProverPinStringOf.entryLabel 456)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s2 ↦ AtS c so (PSo c) (gC σName50_so [] soM (name5.envAt c.k g s.data) s2.data) s2) s1 := by
   obtain ⟨o, names, prog, byPc, w, k, ke, kv, hlead, ⟨hk, h84, h85⟩, hL, h86, hidx, hG⟩ := hA.p
   have henv : (name5.envAt c.k g s.data).vars = g := rfl

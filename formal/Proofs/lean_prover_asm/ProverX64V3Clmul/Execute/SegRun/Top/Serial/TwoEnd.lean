@@ -45,7 +45,7 @@ theorem held_done [LanesPin] (G : Lib c) {A : Cut2} {g : Nat → BitVec 64} {reg
     (hAe : A = sc 4839 regs words (ret := ret)) {u : WalkState GPow} {rows : List ProverAsm.Model.Trace.CountRow} {bl : List Region}
     {tb : Option GPowHdr} {σ : RtState} (h : PHeld c (itOf c) u (c.es0 ++ rows.map (·.emit)) bl [] tb σ A g st)
     (hrun : c.Run' c.x0 (.ok (some u))) (hrows : ProverAsm.Model.Segments.LoopsRows c.plan c.prog c.threads c.x0 u rows) :
-    Eventually (step1 Host.exe) (AtRetPin c) st := by
+    Eventually (Host.step) (AtRetPin c) st := by
   have hso := h.core.sofar
   have hP := h.core.site
   rw [List.append_nil] at hso hP
@@ -57,7 +57,7 @@ theorem end_4833 [LanesPin] (G : Lib c) {N : Nat} (hN : 0 < N) {g : Nat → BitV
     {rows : List ProverAsm.Model.Trace.CountRow} {bl : List Region} {tb : Option GPowHdr} {σ : RtState}
     (hrun : c.Run' c.x0 (.ok (some u))) (hrows : ProverAsm.Model.Segments.LoopsRows c.plan c.prog c.threads c.x0 u rows)
     (h : PHeld c (itOf c) u (c.es0 ++ rows.map (·.emit)) bl [(g 65, 8 * N)] tb σ ce3 g st) :
-    Eventually (step1 Host.exe) (AtRetPin c) st := by
+    Eventually (Host.step) (AtRetPin c) st := by
   obtain ⟨-, -, ⟨hrsp, hrdi, hok, hcv⟩, hS⟩ := t3_leaves
   have h' := h.ret 4839 hS
   refine At2.walkRet G.placed h.at2 hS wT4 4839 ⟨fun _ ↦ trivial, fun _ ↦ rfl, trivial⟩
@@ -76,7 +76,7 @@ theorem two_brk [LanesPin] (G : Lib c) {y t u : WalkState GPow} {mk : Nat} {e : 
     (hA : At2 c.k c.m0 frameSize (Out c) NoH w3 (AfterWalk c (itOf c) t (c.es0 ++ it1Es c s y mk es') (.at y.2.1.pc mk 2) σ bl
       (fb ++ [(g 65, 8 * t.2.1.streams.size)]) tb limTw d) g st c.rel)
     (hw : ProverAsm.Model.Execute.walk c.plan (.at y.2.1.pc mk 2) t.2.2 t.1 t.2.1 = .ok (false, u)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtRetPin c st' ∧ PassEnds c s) st := by
+    Eventually (Host.step) (fun st' ↦ AtRetPin c st' ∧ PassEnds c s) st := by
   have hI := hO.it1
   have hS : stFree none w3.S = true := t3_err.2.2.2.2.2
   have h0 : (w3.envAt c.k g st.data).base 0 = c.R - 8#64 := (sc_at hA (C := w3) rfl).2
@@ -123,7 +123,7 @@ theorem two_brk [LanesPin] (G : Lib c) {y t u : WalkState GPow} {mk : Nat} {e : 
 
 /-- **From the return of the walk to iteration 2** (373) to its cursors in a block (549), or to the epilogue. -/
 theorem two_back [LanesPin] (G : Lib c) (h : Two373 c s es' st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Two549 c s es' st' ∨ (AtRetPin c st' ∧ PassEnds c s) ∨ AllocAbort st') st := by
+    Eventually (Host.step) (fun st' ↦ Two549 c s es' st' ∨ (AtRetPin c st' ∧ PassEnds c s) ∨ AllocAbort st') st := by
   obtain ⟨y, t, mk, e, sm, g, bl, tb, σ, fb, d, hO, -, hcl, hF, hd, hA⟩ := h
   cases hw : ProverAsm.Model.Execute.walk c.plan (.at y.2.1.pc mk 2) t.2.2 t.1 t.2.1 with
   | error err => exact (two_err G hO hF.flagG hF.small hd hA hw).mono fun _ h ↦ .inr (.inl h)

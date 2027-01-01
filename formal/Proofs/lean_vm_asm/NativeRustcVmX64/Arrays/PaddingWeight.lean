@@ -82,7 +82,7 @@ private abbrev Post (m : MachineData) (s : MachineState) :=
 private theorem finish (hp : Placed code k) (hmul : MulSpec) {m : MachineData}
     (hpre : PaddingWeightPre m) {s : MachineState} (pc : s.pc = Host.addrOf (k + b5Offset))
     (hf : Fr m s.data) (hx : Fixed m s.data) (hacc : EWAt s.data.dmem (sc m 48) (pad m (len m))) :
-    Eventually (step1 Host.exe) (Post m) s := by
+    Eventually (Host.step) (Post m) s := by
   obtain ⟨hS, h64, -, ho, -⟩ := hpre
   let e := frameEnv m s.data 192 (fun _ ↦ 0) (Host.addrOf (k + b5Offset + b5.length)).toBitVec
   have hwf : e.WF := hf.wf hS frame_le
@@ -115,7 +115,7 @@ private theorem finish (hp : Placed code k) (hmul : MulSpec) {m : MachineData}
 private theorem step (hp : Placed code k) (hmul : MulSpec) {m : MachineData}
     (hpre : PaddingWeightPre m) {i : Nat} {s : MachineState}
     (pc : s.pc = Host.addrOf (k + b2Offset)) (h : Inv m i s.data) :
-    Eventually (step1 Host.exe) (fun t ↦ Post m t ∨ (t.pc = Host.addrOf (k + b2Offset) ∧ Inv m (i + 1) t.data)) s := by
+    Eventually (Host.step) (fun t ↦ Post m t ∨ (t.pc = Host.addrOf (k + b2Offset) ∧ Inv m (i + 1) t.data)) s := by
   obtain ⟨hS, h64, hsrc, ho, hap⟩ := id hpre
   have hi := h.lt
   have hlen : len m < 64 := h64

@@ -47,7 +47,7 @@ theorem advanceChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     (hh : Inner m a j r s qs (nOf m r) st.data) (hj : j < count m) (hr : r ≠ 0)
     (htot : qs.length + r = count m) (hmodel : ModelAt m s0 j r s qs)
     (hpc : st.pc = Host.addrOf (k + b12Offset)) :
-    Eventually (step1 Host.exe) (fun d ↦
+    Eventually (Host.step) (fun d ↦
       d.pc = (if j + 1 = count m then Kraken.Labels.label! label_14 else Kraken.Labels.label! label_4) ∧
       Outer m a s0 (j + 1) (r - nOf m r) (sq s).2
         (qs ++ (chunk (depth m) (sq s).1 (nOf m r)).toList) d.data) st := by
@@ -124,7 +124,7 @@ theorem advanceEmpty (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     (hh : EmptyChunk m a j r s qs st.data) (hj : j < count m) (hr : r ≠ 0) (hz : per m = 0)
     (htot : qs.length + r = count m) (hmodel : ModelAt m s0 j r s qs)
     (hpc : st.pc = Kraken.Labels.label! label_10) :
-    Eventually (step1 Host.exe) (fun d ↦
+    Eventually (Host.step) (fun d ↦
       d.pc = (if j + 1 = count m then Kraken.Labels.label! label_14 else Kraken.Labels.label! label_4) ∧
       Outer m a s0 (j + 1) r (sq s).2 qs d.data) st := by
   have hc := hh.challenge

@@ -59,7 +59,7 @@ variable [Host] {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineD
 /-- **`back_seg_way_from` with the pool named**: the pool at the return of `execute_once`, if there is one, is in `W`, if so is the one at its call (`hm0`) and at the return of `segments::run` (in `hseg`). At the call of `segments::run` it is (`b1`, from `seed_run_pool`). For a call with no pool `hm0` is empty. With `TOPOLOGY` set at the entry (`tp = true`) it is set at the return. `hT`: it is set after the dispatch. The contract of the call (`hseg`) also gets the runtime and the shared
 reads there: those of `execute_once`'s call, with the plan's buffers `pb`, which are live and none of the objects' blocks. -/
 theorem back_seg_way_pool {W : BitVec 64 → Prop} {ι : Type} {Way : ι → (MachineState → Prop) → MachineState → Prop}
-    (hbind : ∀ {c : ι} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
+    (hbind : ∀ {c : ι} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (Host.step) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
     {Block : Type} {y : WalkState GPow} {es : List Emit} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
     (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 shimRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws shimRepr) (hC : LabsRo Z σ0 m0)

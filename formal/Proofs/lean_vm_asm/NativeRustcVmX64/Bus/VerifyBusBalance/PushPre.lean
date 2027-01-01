@@ -290,8 +290,8 @@ theorem side_test (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {b : 
     (hok : TestOk (after b (fS 8))) {m : MachineData} (fr : St m0 8 m)
     (hc : c.eval (frameEnv m0 m 7168 [] (fun _ ↦ 0) 0) = false)
     (cont : ∀ m', St m0 88 m' → m'.dmem = m.dmem → (∀ r ∈ nsp, reg m' r = reg m r) →
-      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m', Host.addrOf (k + next)⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨m, Host.addrOf (k + j)⟩ := by
+      Eventually (Host.step) (Goal a s0 L m0) ⟨m', Host.addrOf (k + next)⟩) :
+    Eventually (Host.step) (Goal a s0 L m0) ⟨m, Host.addrOf (k + j)⟩ := by
   have hwf := wf0 h fr.frame.kept (vars := fun _ ↦ 0) (ret := 0)
   refine exec_then (infix_of hin hne hp) hx hwf nofun (match_fS fr) fun st hm hpc ↦ ?_
   obtain ⟨hmid, hmem, hregs⟩ := hok

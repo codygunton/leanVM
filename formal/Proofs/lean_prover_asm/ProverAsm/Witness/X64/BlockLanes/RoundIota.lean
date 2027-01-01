@@ -84,7 +84,7 @@ theorem BIotaOk.next {m d : MachineData} {st : BitVec 64} {r a a' : Nat} {C : Bu
 
 theorem bIota_entry (hp : Placed code k) {m : MachineData} {r : Nat} (hr : r ≤ 24)
     (h14 : reg m .r14 = BitVec.ofNat 64 r) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + bIotaAt) ∧
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + bIotaAt) ∧
       reg s.data .rax = 0#64 ∧ reg s.data .rcx = 64#64 ∧
       (∀ p, s.data.dmem.get? p = m.dmem.get? p) ∧ (∀ r, r ∉ iotaRegs → reg s.data r = reg m r) ∧
       s.data.df = m.df) ⟨m, Host.addrOf (k + bIotaEntry)⟩ := by
@@ -173,7 +173,7 @@ theorem bRl_match {m : MachineData} {st : BitVec 64} {r a : Nat} {C : Buf} (h : 
 
 theorem bIota_step (hp : Placed code k) {m : MachineData} {st : BitVec 64} {r a : Nat} {C : Buf}
     (h : BIotaOk m st r a C) :
-    Eventually (step1 Host.exe) (fun s ↦ IotaFrame st m s.data ∧
+    Eventually (Host.step) (fun s ↦ IotaFrame st m s.data ∧
       ((s.pc = Host.addrOf (k + bIotaAt) ∧ a < 64 ∧ BIotaOk s.data st r (a + 1) C) ∨
         (s.pc = Host.addrOf (k + bRoundEnd) ∧ a = 64 ∧ BIotaOk s.data st r 64 C)))
       ⟨m, Host.addrOf (k + bIotaAt)⟩ := by
@@ -334,7 +334,7 @@ theorem bIota_step (hp : Placed code k) {m : MachineData} {st : BitVec 64} {r a 
 words. -/
 theorem bIota_loop (hp : Placed code k) {st : BitVec 64} {r : Nat} {C : Buf} : ∀ (n : Nat)
     {m : MachineData} {a : Nat}, a + n = 64 → BIotaOk m st r a C →
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + bRoundEnd) ∧
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + bRoundEnd) ∧
       BIotaOk s.data st r 64 C ∧ IotaFrame st m s.data) ⟨m, Host.addrOf (k + bIotaAt)⟩ := by
   intro n
   induction n with

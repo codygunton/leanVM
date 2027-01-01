@@ -40,7 +40,7 @@ include hp hpre hL hfree hgrow hinv hM
 
 /-- **`predict`'s loop** from the offset `o`: by the offsets left. -/
 theorem loop_step : ∀ (n o : Nat) (a : List Arg) (σ : RtState) (g : Nat → BitVec 64) (st : MachineState),
-    X.f1.length - o = n → AtP c X pl o a σ g st → Eventually (step1 Host.exe) (PredEnd c X) st := by
+    X.f1.length - o = n → AtP c X pl o a σ g st → Eventually (Host.step) (PredEnd c X) st := by
   intro n
   induction n with
   | zero =>
@@ -50,10 +50,10 @@ theorem loop_step : ∀ (n o : Nat) (a : List Arg) (σ : RtState) (g : Nat → B
   | succ n ih =>
     intro o a σ g st hn h
     have kn : ∀ st', Quit c X.y X.u X.es' X.bl X.tb st' → PredEnd c X st' := fun _ h ↦ .inr (.inl h)
-    have ke : ∀ a' σ' g' st', AtE c X pe a' σ' g' st' → Eventually (step1 Host.exe) (PredEnd c X) st' :=
+    have ke : ∀ a' σ' g' st', AtE c X pe a' σ' g' st' → Eventually (Host.step) (PredEnd c X) st' :=
       fun a' σ' g' st' h' ↦ end_step hp hpre hL hM hfree h' (fun p own σ' st' h ↦ .inl ⟨p, own, σ', h⟩) kn
     have kl : ∀ a' σ' g' st', o + 1 < X.f1.length → AtP c X pl (o + 1) a' σ' g' st' →
-        Eventually (step1 Host.exe) (PredEnd c X) st' := fun a' σ' g' st' ho h' ↦
+        Eventually (Host.step) (PredEnd c X) st' := fun a' σ' g' st' ho h' ↦
       ih (o + 1) a' σ' g' st' (by omega) h'
     refine pl_step hp hpre hL hM h rfl (fun g' st' h1 h2 h3 ↦ ?_) fun g' st' h1 h2 h3 ↦ ?_
     · exact pv_step hp hpre hL hM hfree kn ke kl h1 h2 rfl h3
@@ -65,7 +65,7 @@ omit hM in
 /-- **`predict` and the qualification**: from the head of `predict`'s loop (704) at its start. Premises: `free`'s and `grow_one`'s
 contracts at the function's stack, `F64::inv`'s. -/
 theorem predict_step {σ : RtState} {g : Nat → BitVec 64} {st : MachineState} (h : PredAt704 c X 0 [] σ g st) :
-    Eventually (step1 Host.exe) (PredEnd c X) st :=
+    Eventually (Host.step) (PredEnd c X) st :=
   loop_step hp hpre hL hfree hgrow hinv h.model _ 0 [] σ g st rfl
     ⟨⟨h.at2, h.baseG, h.df, h.sofar, h.apart, h.site, going_of_pre h.pre⟩,
       ⟨h.ghosts, h.data, h.oLt, h.g156, h.g157, h.args, h.aLen, h.aCap, h.aEl, h.g153, h.g154, h.g155⟩⟩

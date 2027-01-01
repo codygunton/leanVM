@@ -112,7 +112,7 @@ theorem gx_stable : XStable O c W.G (fun g d => MemAt c d ∧ GX c g) := by
   rw [keep 62 (by decide) (by decide), h62]
 
 /-- **The prologue**: from the entry to the head, memory since the entry `MemAt`. -/
-theorem toHead : Eventually (step1 Host.exe) (fun st => ∃ g, At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) head
+theorem toHead : Eventually (Host.step) (fun st => ∃ g, At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) head
     (fun _ d => MemAt c d) g st) ⟨c.m0, Host.addrOf k⟩ := by
   have hO := offsOk hk
   have hA := entry_at (k := k) he hS hO.n hO.pos (os := slots) (by decide) (H := fun _ _ => False)
@@ -124,7 +124,7 @@ theorem toHead : Eventually (step1 Host.exe) (fun st => ∃ g, At2 k c.m0 O.fsz 
 /-- **From the head to the windows' checks' end**. -/
 theorem toJ {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) head P g st) (hmem : MemAt c st.data) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cJ
+    Eventually (Host.step) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cJ
       (fun g d => WinsP W.G c 15 none g ∧ MemAt c d ∧ GX c g) g' st') st := by
   have hn : W.n = c.n := (n_eq hk).symm
   have hG : W.G.Ok c.n := by rw [n_eq hk]; decide
@@ -141,7 +141,7 @@ theorem toT {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec c.rt Sr) (ht
     (hplt : PltJmp "__tls_get_addr") {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cJ (fun g d => WinsP W.G c 15 none g ∧ MemAt c d ∧ GX c g)
       g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT
+    Eventually (Host.step) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT
       (TP c Sr) g' st' (rtRel c.σ.own)) st := by
   have hO := offsOk hk
   have hsh : HeadShape O cJ := ⟨rfl, rfl, rfl, fun q hq => by simp [cJ] at hq; exact .inl hq⟩

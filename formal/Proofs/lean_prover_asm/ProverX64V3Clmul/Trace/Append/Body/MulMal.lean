@@ -140,7 +140,7 @@ chunks, `malloc` from its GOT slot; R12 reloaded from `F + 8` (`X.tls`). -/
 theorem tab_r72 {T : Tab} {Y : RszLay} (hR : RszAs T Y) {k : Nat} (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {st : MachineState}
     (h : MR72 Y k rt S m0 K X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MLoopAt Y.c Y.iLp k rt S m0 K X X.c0 st' ∧
+    Eventually (Host.step) (fun st' ↦ MLoopAt Y.c Y.iLp k rt S m0 K X X.c0 st' ∧
       (Y.tls = true → reg (Y.c.view st'.data) .r12 = X.tls)) st := by
   obtain ⟨hpc, hlt, σ, hc, hs, hrsp, hdf, hrbx, hr12, hr15⟩ := h
   have hF := hy.frame
@@ -242,7 +242,7 @@ theorem tab_mal_loop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {Y 
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {j : Nat} {st : MachineState}
     (h : MLoopAt Y.c Y.iLp k rt S m0 K X j st) {w : BitVec 64} (hw : reg (Y.c.view st.data) .r12 = w) :
-    Eventually (step1 Host.exe) (fun st' ↦ (MEndAt Y.c Y.cc.dst k rt S m0 K X st' ∧ reg (Y.c.view st'.data) .r12 = w) ∨
+    Eventually (Host.step) (fun st' ↦ (MEndAt Y.c Y.cc.dst k rt S m0 K X st' ∧ reg (Y.c.view st'.data) .r12 = w) ∨
       Stp st') st :=
   have ⟨_, w1, l1⟩ := hR.mal
   have ⟨_, w2, l2⟩ := hR.malPost

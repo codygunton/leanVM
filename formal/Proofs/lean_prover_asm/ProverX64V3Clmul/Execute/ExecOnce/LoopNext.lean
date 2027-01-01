@@ -90,7 +90,7 @@ theorem opt_free (he : Entry c) (hl : EoLabs c) (hfree : FreeSpec c.rt c.S) {A B
       ∃ g', (∀ j, g' j = gOf σ (A.envAt k g st.data) j) ∧ AtD k c D B (PAft c g0 bl M') g' st') ∧
     ∀ st1 X, Match (A.envAt k g st.data) S1 st1.data → F = [X] → g q = X.1 →
       Stop.Ok (A.envAt k g st.data) k st1 (.call "free" B.i) →
-      Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, g' j = gOf σ (A.envAt k g st.data) j) ∧
+      Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, g' j = gOf σ (A.envAt k g st.data) j) ∧
         AtD k c D B (PAft c g0 bl M') g' st') st1 := by
   have hrs : A.rs = baseRs ++ [(52, 32), (156, 16)] := hrsA
   have hrs' : B.rs = baseRs ++ [(52, 32), (156, 16)] := hrsB
@@ -116,7 +116,7 @@ theorem c835_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : F
     (h87 : g 87 = v.cap) (h88 : g 88 = v.ptr) (hnd : ∀ b ∈ v.block 4, b ∉ bl) (hM : HeldM c (v.block 4 ++ bl) M)
     (hM' : HeldM c bl M') (hMM : ∀ d, M d → M' d) (hA : AtD k c D c835 P g st)
     (hP : PAft c g0 (v.block 4 ++ bl) M g st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧ AtD k c D c841 (PAft c g0 bl M') g' st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧ AtD k c D c841 (PAft c g0 bl M') g' st') st := by
   obtain ⟨w0, w1, -⟩ := w835
   have h := opt_free he hl hfree (A := c835) (B := c841) rfl rfl rfl rfl rfl rfl rfl rfl
     (fun q hq ↦ absurd hq List.not_mem_nil) rfl ok_c835 ⟨w0, w1⟩ call_c835_1 hnd hM hM' hMM hA hP
@@ -136,7 +136,7 @@ theorem c841_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : F
     (h85 : g 85 = BitVec.ofNat 64 n) (hn : n < 2 ^ 64) (hnd : ∀ b ∈ hsBlk n (g 72), b ∉ bl)
     (hM : HeldM c (hsBlk n (g 72) ++ bl) M) (hM' : HeldM c bl M') (hMM : ∀ d, M d → M' d)
     (hA : AtD k c D c841 P g st) (hP : PAft c g0 (hsBlk n (g 72) ++ bl) M g st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, j ≠ 66 → g' j = g j) ∧ g' 66 = g 112 ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, j ≠ 66 → g' j = g j) ∧ g' 66 = g 112 ∧
       AtD k c D c849 (PAft c g0 bl M') g' st') st := by
   obtain ⟨-, -, w0, w1, -⟩ := w835
   have h := opt_free he hl hfree (A := c841) (B := c849) rfl rfl rfl rfl rfl rfl rfl rfl
@@ -163,7 +163,7 @@ theorem c841_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : F
 theorem c849_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {t T : Nat} (ht : t < T)
     (h55 : g 55 = g0 48 + BitVec.ofNat 64 (56 * t)) (h49 : g0 49 = BitVec.ofNat 64 T) (hX : (g0 48, 56 * T) ∈ bl)
     (hM : HeldM c bl M) (hA : AtD k c D c849 P g st) (hP : PAft c g0 bl M g st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (t + 1 = T ∧ ∃ g', (∀ j, j ≠ 80 → g' j = g j) ∧ g' 80 = g 68 ∧ AtD k c D c925 (PAft c g0 bl M) g' st') ∨
       (t + 1 < T ∧ ∃ g', (∀ j, j ≠ 117 → g' j = g j) ∧ g' 117 = g0 48 + BitVec.ofNat 64 (56 * (t + 1)) ∧
         AtD k c D c852 (PAft c g0 bl M) g' st')) st := by
@@ -243,7 +243,7 @@ theorem c849_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {t T : Nat
 theorem c852_step (hp : Placed code k) (he : Entry c) {a : BitVec 64} (h117 : g 117 = a) (hM : HeldM c bl M)
     {cap : Nat} (hcap : ∀ d, M d → WordAt d a 8 cap) (hlt : cap < 2 ^ 63) (hA : AtD k c D c852 P g st)
     (hP : PAft c g0 bl M g st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, j ≠ 55 → j ≠ 68 → j ≠ 71 → g' j = g j) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, j ≠ 55 → j ≠ 68 → j ≠ 71 → g' j = g j) ∧
       g' 68 = 56#64 + a ∧ g' 71 = BitVec.ofNat 64 cap ∧ AtD k c D lp79 (PHead c g0 bl M a) g' st') st := by
   have hrs : c852.rs = baseRs ++ [(52, 32), (156, 16), (117, 56)] := rfl
   have hw := hcap _ hP.mem

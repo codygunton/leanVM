@@ -122,8 +122,8 @@ theorem init_plain (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     (hms : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost)
     (h : C3 m a c ch pt v ss d)
     (cont : ∀ d', PlainIn m a c ch pt v ss d' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b45Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b44Offset)⟩ := by
+      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b45Offset)⟩) :
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b44Offset)⟩ := by
   have g := geo_of hpre
   have hW := front_outs hpre
   obtain ⟨hwf, hm0⟩ := back_got_env hpre hW h.body (l := "memset") (by simp)
@@ -166,8 +166,8 @@ theorem run_plain (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
       (SumcheckPlainPre a s x) (SumcheckPlainPost a s x))
     (h : PlainIn m a c ch pt v ss d) (hrun : runL s c m = rest4 c ch pt v ss)
     (cont : ∀ lp v' s' d', PlainOut m a c ch pt lp v' s' d' → runL s c m = rest5 c ch pt lp v' s' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b47Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b45Offset)⟩ := by
+      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b47Offset)⟩) :
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b45Offset)⟩ := by
   have g := geo_of hpre
   have hW := front_outs hpre
   have hS := pre_stack hpre
@@ -253,8 +253,8 @@ theorem read_three (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     (h : PlainOut m a c ch pt lp v ss d) (hrun : runL s c m = rest5 c ch pt lp v ss)
     (cont : ∀ t s' d', C4 m a c ch pt lp t v s' d' →
       runL s c m = (if checkB c (sumE (keccakInstanceWeights ch)) lp t v then rest6 ch pt lp t s' else none) →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b49Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b47Offset)⟩ := by
+      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b49Offset)⟩) :
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b47Offset)⟩ := by
   have g := geo_of hpre
   have hW := front_outs hpre
   have hS := pre_stack hpre

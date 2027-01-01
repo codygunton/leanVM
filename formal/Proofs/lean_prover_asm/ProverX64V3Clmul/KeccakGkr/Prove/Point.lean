@@ -320,7 +320,7 @@ variable [Host] {k : Nat} {c : Call}
 theorem c64_step (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c94 (P94 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   obtain ⟨r0, r3, c1, c2, cW⟩ := w64_ok
@@ -497,7 +497,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **From `c94`**: the buffer is null, a stop; else the point's buffer (`c104`). -/
 theorem c94_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c94 (P94 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c104 (P104 c) g' st' (rtRel (RelC c))) st := by
   have hP := hA.p
   refine At2.walk hp hA w94 ⟨trivial, trivial, trivial⟩

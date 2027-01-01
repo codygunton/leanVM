@@ -171,7 +171,7 @@ variable [Host] {k : Nat} {c : Call}
 /-- **After `duplex`** (`c1608`): the count reloaded, `0`, at `c1610`. -/
 theorem c1608_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1608 (P1608 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1610 (P1610 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨cW, cWm⟩ := w1608_ok
   have hP := hA.p
@@ -203,7 +203,7 @@ theorem c1608_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 theorem c1598_step (hp : Placed WitnessProve.code k) (he : Entry c) (hD : DuplexSpec)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c1598 (P1598 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1610 (P1610 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨r16, cWm1, cWm2⟩ := w1598_mu
   obtain ⟨r8, rdi8, rsi8, cW1, cW2⟩ := w1598_ok

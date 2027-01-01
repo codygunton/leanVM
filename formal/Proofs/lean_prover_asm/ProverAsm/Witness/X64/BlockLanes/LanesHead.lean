@@ -235,7 +235,7 @@ variable [Host] {c : Call} {k : Nat}
 /-- **The prologue**: from the closure's entry, the machine reaches the lane loop's head for lane
 `0`. -/
 theorem prologue_spec (hp : Placed code k) (h : c.Ok) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + laneAt) ∧ c.LaneInv 0 st.data)
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + laneAt) ∧ c.LaneInv 0 st.data)
       ⟨c.m0, Host.addrOf (k + 0)⟩ :=
   walk_then (env := pEnv c) (st := ⟨c.m0, _⟩) hp wP (h.pRegions_wf (Kept.refl _)) ⟨trivial, trivial⟩ rfl
     h.pEnv_match ⟨fun _ hl ↦ .done _ ⟨hl.2.2, h.prologue_leaf hl.1⟩, trivial⟩
@@ -243,7 +243,7 @@ theorem prologue_spec (hp : Placed code k) (h : c.Ok) :
 /-- **The lane loop's head**: from it for lane `l`, the machine reaches the word loop's head for
 lane `l`'s word `0`. -/
 theorem laneHead_spec (hp : Placed code k) (h : c.Ok) {l : Nat} {d : MachineData} (hi : c.LaneInv l d) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + wordAt) ∧ c.WordInv l 0 st.data)
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + wordAt) ∧ c.WordInv l 0 st.data)
       ⟨d, Host.addrOf (k + laneAt)⟩ := by
   have hb := hi.base
   have hwf : (lEnv c l d).WFRo := h.frame_wf hb

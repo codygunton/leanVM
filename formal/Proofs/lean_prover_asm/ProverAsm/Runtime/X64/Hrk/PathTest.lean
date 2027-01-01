@@ -105,7 +105,7 @@ theorem zmms_get (m : MachineData) (r : RegMm) : m.zmms.get (.xmm r) = (m.zmms.g
 /-- **The two vector instructions the executor has no rule for** write their register only: here `vpmovzxbw`, the low
 bytes widened. -/
 theorem step_zx (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 26)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 27) ∧ st'.data.regs = st.data.regs ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 27) ∧ st'.data.regs = st.data.regs ∧
       st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df ∧
       (∀ r, .mm3 ≠ r → st'.data.zmms.get512 r = st.data.zmms.get512 r) ∧
       (Two st.data .mm3 ones 0 → Two st'.data .mm3 ffs ffs)) st := by
@@ -125,7 +125,7 @@ theorem step_zx (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.
 
 /-- `vpacksswb`: the 16-bit parts packed to bytes. -/
 theorem step_pack (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 34)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 35) ∧ st'.data.regs = st.data.regs ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 35) ∧ st'.data.regs = st.data.regs ∧
       st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df ∧
       (Two st.data .mm0 tops tops → Two st'.data .mm0 signs signs)) st := by
   obtain ⟨m, pc⟩ := st

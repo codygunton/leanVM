@@ -67,7 +67,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {xs : Lis
 theorem q1r_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) q1r (Pq rt σ S m0 q1r (PQ1r m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 xs eager)) g' st' ∧ g' 23 = g 23) st := by
   have hb := pre_base hpre
   obtain ⟨-, -, -, -, -, hmg, W, Z, R, rs, ds, hl, h34, hZ0, hZ32, h23, h26⟩ := hA.p
@@ -100,7 +100,7 @@ theorem q1r_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ ea
 theorem sh_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {Sq L : Nat} (hqs : QsSpecLe rt Sq L 32) (hSq : Sq + F ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) sh (Pq rt σ S m0 sh (PSh m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 xs eager)) g' st' ∧ g' 23 = g 23) ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) q1r (Pq rt σ S m0 q1r (PQ1r m0 xs eager)) g' st' ∧
         g' 23 = g 23)) st := by

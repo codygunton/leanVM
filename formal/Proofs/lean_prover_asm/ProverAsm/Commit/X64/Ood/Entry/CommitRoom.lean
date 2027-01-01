@@ -64,7 +64,7 @@ theorem commit_ood_room (hP : CodePlaced commitCode)
     (hmsg : proveCommitLoc.msg m0 ≠ 0) (hok : ParFits msg.length (proveCommitLoc.logN m0))
     (hbig : ¬ SmallTable msg.length (proveCommitLoc.logN m0)) (hn26 : proveCommitLoc.logN m0 < 26) (hT0 : 0 < T)
     (hT : FewThreads T) (hcap : capB proof.length pv.cap.toNat < 2 ^ 63) (hfin : 0 < finBytes m0) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
       OodStop (R a) S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ KeepStop Full m0 s ∨ (Full ∧ AllocStop s))
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hC := CommitCode.of_placed hP

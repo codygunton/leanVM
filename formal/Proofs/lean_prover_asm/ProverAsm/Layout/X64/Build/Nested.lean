@@ -129,8 +129,8 @@ theorem run_2009 {Stp : MachineState → Prop} [StopOk Stp a] {Q : BitVec 64 × 
     (hSr : Sr + 8 ≤ S) (hSm : Sm + 488 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hcpyM : MemcpySpec rt Sm)
     (hκ : a.mem.len = 2 ^ κ) (hτ : TausFit a.layout) (hfills : FillsRun Stp rt S cd T pool wp cell tb sc)
     (h9 : At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st) :
-    Eventually (step1 Host.exe) (fun mid ↦ Stp mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧ Exec2624 rt S a Q mid.data ∧
-      Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
+    Eventually (Host.step) (fun mid ↦ Stp mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧ Exec2624 rt S a Q mid.data ∧
+      Eventually (Host.step) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
         BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 stop.data ∧ StackAt Q stop.data) mid)) st := by
   refine (hfills rt₀ Q σ0 a m0 st ⟨κ, hκ⟩ hτ inferInstance hL h h9).bind fun s2 h3 ↦ ?_
   rcases h3 with h3 | ⟨g2, h3⟩
@@ -153,11 +153,11 @@ theorem nested_run {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
     (hτ : TausFit a.layout) (hfills : FillsRun Stp rt S cd T pool wp cell tb sc)
     (hA : AtT cd m0 c1856 (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s)
     (W : StateWindow rt S σ0 σw T pool wp cell tb sc a m0 s.data) :
-    Eventually (step1 Host.exe) (fun joined ↦ Stp joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
+    Eventually (Host.step) (fun joined ↦ Stp joined ∨ (joined.pc = Host.addrOf (cd + 2009) ∧
       KsAt joined.data.dmem (windowBase s.data) (keccakInputsOf a.blocks (2 ^ rowsLog a)).toList ∧
-      Eventually (step1 Host.exe) (fun mid ↦ Stp mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧
+      Eventually (Host.step) (fun mid ↦ Stp mid ∨ (mid.pc = Host.addrOf (cd + 2624) ∧
         Exec2624 rt S a (stackQ s.data) mid.data ∧
-        Eventually (step1 Host.exe) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
+        Eventually (Host.step) (fun stop ↦ stop.pc = Host.addrOf (cd + 2656) ∧
           BuildPostRtTabs rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 stop.data ∧
           StackAt (stackQ s.data) stop.data) mid)) joined)) s :=
   (site_2009 (Stp := Stp) hp hpR hpL hpLin h hL hd hbud hS2 hSd hlin Lo hA).mono fun st hx ↦ by

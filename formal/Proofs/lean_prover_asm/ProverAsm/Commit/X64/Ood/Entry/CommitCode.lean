@@ -52,7 +52,7 @@ theorem commit_ood_budget (hP : CodePlaced commitCode)
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hI : Keep.ImageSource S σ0 T cell sc m0)
     (hmsg : proveCommitLoc.msg m0 ≠ 0) (hbc : BcmpSpecDf S0) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
       OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hC := CommitCode.of_placed hP
   have htr := transform_code hC hR hbudget hbc hSw
@@ -93,7 +93,7 @@ theorem commit_ood_stop (hP : CodePlaced commitCode)
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hI : Keep.ImageSource S σ0 T cell sc m0)
     (hmsg : proveCommitLoc.msg m0 ≠ 0) (hbc : BcmpSpecDf S0) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
       OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m0, Host.addrOf (k + 3267)⟩ :=
   (commit_ood_budget (rt := rt.withBudget S0) hP hp hR.withBudget rfl hSw hS htb hoff h e hI hmsg hbc).mono
     fun _ hs => hs.imp_left fun ⟨hpc, hq⟩ => ⟨hpc, hq.ofBudget⟩
@@ -105,7 +105,7 @@ theorem commit_ood_code (hP : CodePlaced commitCode)
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0) (hI : Keep.ImageSource S σ0 T cell sc m0)
     (hmsg : proveCommitLoc.msg m0 ≠ 0) (hbc : BcmpSpecDf S0) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
       OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
         (rootObserved sponge (commitRoot m0 msg))
         (proof ++ LeanVM.Protocol.KeccakHash.digestBytes (commitRoot m0 msg)) buf cap msg m ∧

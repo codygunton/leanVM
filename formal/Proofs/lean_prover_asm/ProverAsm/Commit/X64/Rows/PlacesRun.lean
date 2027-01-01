@@ -303,7 +303,7 @@ sym_walk wP1 := run code jtP cutsP p1.i p1.S
 theorem run1 (hp : Placed code k) (hW : Before rt S σ0 N start deep n lane ps xs w m0) (hS : 608 ≤ S) :
     ∀ r i, i + r + 1 = ps.length → ∀ g st,
       At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) p1 (At1 rt σ0 m0 N deep n ps i) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (Filled1 k rt S σ0 m0 N deep n ps) st
+      Eventually (Host.step) (Filled1 k rt S σ0 m0 N deep n ps) st
   | r, i, hr, g, st, hA => by
     have hW1 := hW.toArmPre
     have hc : TurnOk 1 p1 = true := by decide +kernel
@@ -363,7 +363,7 @@ sym_walk wP4 := run code jtP cutsP p4.i p4.S
 theorem run4 (hp : Placed code k) (hW : Before rt S σ0 N start deep n lane ps xs w m0) (hS : 608 ≤ S) :
     ∀ r i, i + 4 * r + 4 = ps.length / 4 * 4 → ∀ g st,
       At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) p4 (At4 rt σ0 m0 N deep n ps i) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (Filled1 k rt S σ0 m0 N deep n ps) st
+      Eventually (Host.step) (Filled1 k rt S σ0 m0 N deep n ps) st
   | r, i, hr, g, st, hA => by
     have hW1 := hW.toArmPre
     have hc : TurnOk 4 p4 = true := by decide +kernel
@@ -455,7 +455,7 @@ sym_walk wP16 := run code jtP cutsP p16.i p16.S
 theorem run16 (hp : Placed code k) (hW : Before rt S σ0 N start deep n lane ps xs w m0) (hS : 608 ≤ S) :
     ∀ r i, i + 16 * r + 16 = ps.length / 16 * 16 → ∀ g st,
       At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) p16 (At16 rt σ0 m0 N deep n ps i) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (Filled1 k rt S σ0 m0 N deep n ps) st
+      Eventually (Host.step) (Filled1 k rt S σ0 m0 N deep n ps) st
   | r, i, hr, g, st, hA => by
     have hW1 := hW.toArmPre
     have hc : TurnOk 16 p16 = true := by decide +kernel

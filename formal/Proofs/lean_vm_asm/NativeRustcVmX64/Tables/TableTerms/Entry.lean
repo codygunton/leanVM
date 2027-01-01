@@ -30,7 +30,7 @@ theorem addr_eq {i j : Nat} (h : i = j) : Host.addrOf i = Host.addrOf j := by rw
 
 /-- A machine state at an address. -/
 theorem at_pc {st : MachineState} {pc : Int64} (h : st.pc = pc) {R : MachineState → Prop}
-    (H : Eventually (step1 Host.exe) R ⟨st.data, pc⟩) : Eventually (step1 Host.exe) R st := by
+    (H : Eventually (Host.step) R ⟨st.data, pc⟩) : Eventually (Host.step) R st := by
   obtain ⟨d, q⟩ := st
   simp only at h
   subst h
@@ -64,8 +64,8 @@ private theorem entryW48 : WordW 0 48 (.reg .r9) S0 := by decide +kernel
 theorem entry (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     {R : MachineState → Prop}
     (cont : ∀ d, Head a s heights forms m0 0 (0, #[]) s d →
-      Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b1Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
+      Eventually (Host.step) R ⟨d, Host.addrOf (k + b1Offset)⟩) :
+    Eventually (Host.step) R ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hS := Pre.stack h
   have hwf : (E m0 m0 [(argA m0, 24)] 0).WF := wf_args h (fun _ h ↦ h)
   have hal : ∀ o : Nat, (Sym.ptr 0 ((280 + o : Nat) : Int)).eval (E m0 m0 [(argA m0, 24)] 0) =

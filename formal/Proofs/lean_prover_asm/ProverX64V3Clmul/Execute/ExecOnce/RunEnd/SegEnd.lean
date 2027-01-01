@@ -117,7 +117,7 @@ theorem run_post_ok {Rel : OnceRel RunTrace Block} (hV : VStable V)
     (hK : HeldRows K) (hz : ObjsAt K st2.data.dmem (memA c) (runA c) c.vec z es bl1) (ht : WordAt st2.data.dmem (c.fr.base + BitVec.ofNat 64 216) 8 (2 ^ 64 - 1))
     (hR : ∀ pcs, WordAt st2.data.dmem (runA c + 40#64) 8 pcs →
       Rel program seg (.ok (some (runExec z.1 z.2.1.steps pcs z.2.1.bytecodeCount (cntMax z.1 z.2.1 pcs) es))) (lanesOf z.2.2)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost V Rel (runRepr Block) rt (So + frameSize) σ H program seg m st'.data) st2 := by
   have hcS : c.S = So := by rw [hc]; rfl
   have hback' : OnceBack (histVocab V hV σ H m (· ∈ onceBuf m) h.histPre) rt c.S r r' H1 H1' (F ++ onceBuf m) bl1 st1.data st2.data := hcS ▸ hback
@@ -158,7 +158,7 @@ theorem run_post_none {Rel : OnceRel RunTrace Block} (hV : VStable V)
     (hsp : rspOf st2.data = rspOf st1.data + 8#64) (htopo : ∃ T, TopologyAt T st2.data.dmem)
     (hK : HeldRows K) (hz : ObjsAt K st2.data.dmem (memA c) (runA c) c.vec z es bl1) (hr : ResFalse c st2.data.dmem)
     (hR : Rel program seg (.ok none) (lanesOf z.2.2)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ExecuteOncePost V Rel (runRepr Block) rt (So + frameSize) σ H program seg m st'.data) st2 := by
   have hcS : c.S = So := by rw [hc]; rfl
   have hback' : OnceBack (histVocab V hV σ H m (· ∈ onceBuf m) h.histPre) rt c.S r r' H1 H1' (F ++ onceBuf m) bl1 st1.data st2.data := hcS ▸ hback

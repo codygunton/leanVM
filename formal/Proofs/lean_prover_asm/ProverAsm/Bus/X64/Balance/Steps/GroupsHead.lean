@@ -246,7 +246,7 @@ theorem e_3965 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {A : Cut2}
 theorem step_c1660 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1660 (BaseB rt S σ0 m0 a c1660 Q1660) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
+    Eventually (Host.step) (fun st => AtStop st ∨ ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c3965 (BaseB rt S σ0 m0 a c3965 Q3965) g st (rtRel σ0.own) ∨
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1817 (BaseB rt S σ0 m0 a c1817 Q1817) g st (rtRel σ0.own)) st := by
   have hw := w1660_ok
@@ -275,7 +275,7 @@ theorem e3965_3966 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hma
       { B := c3966, p := 7, res := [(.rax, 31)], σ := some [], ws := some [⟨0, 0, 8, .retAddr⟩],
         args := [(.rdi, .var 31)] }) lf = true)
     {st1 : MachineState} (hl : lf.Holds (c3965.envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 3966) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c3966
+    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c3966
       (BaseB rt S σ0 m0 a c3966 Q3966) g' st2 (rtRel σ0.own)) st1 := by
   have h31 : g 31 = BitVec.ofNat 64 88 := by
     obtain ⟨_, _, _, _, _, _, h88⟩ := hA.p
@@ -305,7 +305,7 @@ theorem step_c3965 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c3965 (BaseB rt S σ0 m0 a c3965 Q3965) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c3966
+    Eventually (Host.step) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c3966
       (BaseB rt S σ0 m0 a c3966 Q3966) g st (rtRel σ0.own)) st := by
   have hw := w3965_ok
   rw [w3965] at hw
@@ -320,7 +320,7 @@ theorem step_c3965 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
 theorem step_c3966 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c3966 (BaseB rt S σ0 m0 a c3966 Q3966) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (Host.step) AtStop st := by
   have hw := w3966_ok
   rw [w3966] at hw
   simp only [Option.all_some, walkB, List.zip_cons_cons, List.zip_nil_right, List.all_cons, List.all_nil,

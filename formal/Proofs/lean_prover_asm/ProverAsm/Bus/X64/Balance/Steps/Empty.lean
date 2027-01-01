@@ -158,7 +158,7 @@ theorem e1584_2280 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 theorem step_c1584 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584 (BaseB rt S σ0 m0 a c1584 Q1584) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => ∃ g,
+    Eventually (Host.step) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2280 (BaseB rt S σ0 m0 a c2280 Q2280) g st (rtRel σ0.own) ∨
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1587 (BaseB rt S σ0 m0 a c1587 Q1587) g st (rtRel σ0.own)) st := by
   have hw := w1584_ok

@@ -57,7 +57,7 @@ theorem j1_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (h
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j1 (PJ1 rt σ0 bP bL lP lL m0) g st
         (rtRel (σX σ0 bP bL).own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t1 (PT1 rt σ0 bP bL lP lL m0) g' st'
           (rtRel (σX σ0 bP bL).own)) st := by
   obtain ⟨hdf, h22, hlt, h26, hle, hheap⟩ := hA.p
@@ -94,7 +94,7 @@ theorem j2_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (h
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j2 (PJ2 rt σ0 bP bL lP lL m0) g st
         (rtRel (σX σ0 bP bL).own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t2 (PT2 rt σ0 bP bL lP lL m0) g' st'
           (rtRel (σX σ0 bP bL).own)) st := by
   obtain ⟨hdf, h22, hlt, h26, hle, hheap⟩ := hA.p

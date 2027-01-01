@@ -60,7 +60,7 @@ theorem prove_to_segjoin_limit
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (SegJoinEndIn (LimitStop x.adv) C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (Host.step) (SegJoinEndIn (LimitStop x.adv) C₀ b tb off S k ks ke (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_to_segjoin_at hl hm hp hcd hpl hks hke L hlk hxo B hge h1 h2 h3 I hMx hv hρ hstart hex limitStop_ok fun hsp hser _ ↦ .limit (execCode_of_listPlaced hl).2.1.merge (.of_contracts B.contracts) hv hsp hser fun _ _ ↦ trivial
 
 end

@@ -300,7 +300,7 @@ theorem stack_of_frame (he : EntryBase c x R) {o n : Nat} (hon : o + n ≤ frame
 /-- **From the entry to `started`**: the call of `start` (`StartSpec`), or an allocation
 failure. -/
 theorem entry_final (G : Hyps PR C c x R) :
-    Eventually (step1 Host.exe) (Final C c x) ⟨c.m0, Host.addrOf c.k⟩ := by
+    Eventually (Host.step) (Final C c x) ⟨c.m0, Host.addrOf c.k⟩ := by
   have he := G.he.toEntryBase
   have hA := (entry_at he).toRel (rel := rtRel c.σ₀.own)
   refine At2.walk G.hp hA wEntry ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -452,7 +452,7 @@ theorem entry_final (G : Hyps PR C c x R) :
 /-- **`leanvm_prover_prove`'s machine proof**: from its entry state, with its callees'
 contracts, the entry returns with `EntryPost` (`Final`) or reaches an allocation failure. -/
 theorem entry_spec (G : Hyps PR C c x R) :
-    Eventually (step1 Host.exe) (Final C c x) ⟨c.m0, Host.addrOf c.k⟩ :=
+    Eventually (Host.step) (Final C c x) ⟨c.m0, Host.addrOf c.k⟩ :=
   entry_final G
 
 end

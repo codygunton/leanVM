@@ -23,13 +23,13 @@ def FailStop [Kraken.Labels] (F : Prop) (st : MachineState) : Prop := AllocAbort
 
 /-- **A contract whose run may stop at a failed allocation, or where `F` holds at an allocation failure's entry.** -/
 def SpecOrFail [Host] (entry : Int64) (P : MachineData → Prop) (F : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe)
+  ∀ m, P m → Eventually (Host.step)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ FailStop (F m) st) ⟨m, entry⟩
 
 /-- **A contract at one state `m`**, its precondition `P`, its postcondition `Q`, its stops in `Stp`: what a call leaf takes of any callee's contract
 (`SpecOrAbort.at`, `SpecOrAlloc.at`, `SpecOrFail.at`). -/
 def SpecAt [Host] (entry : Int64) (m : MachineData) (P : Prop) (Stp : MachineState → Prop) (Q : MachineData → Prop) : Prop :=
-  P → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q st.data) ∨ Stp st) ⟨m, entry⟩
+  P → Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q st.data) ∨ Stp st) ⟨m, entry⟩
 
 end
 
@@ -78,8 +78,8 @@ end
 /-- **A call leaf at `st1`**, whose callee meets a contract there (`SpecAt`): on from the return, or from a stop. -/
 theorem SpecAt.leaf [Host] {env : Sym.Env} {k : Nat} {l : Label} {i : Nat} {st1 : MachineState} {P : Prop} {Stp : MachineState → Prop}
     {Q : MachineData → Prop} {R : MachineState → Prop} (h : SpecAt (Kraken.label! l) st1.data P Stp Q) (hpc : Sym.Stop.Ok env k st1 (.call l i)) (hP : P)
-    (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) → rspOf st2.data = rspOf st1.data + 8#64 → Q st2.data → Eventually (step1 Host.exe) R st2)
-    (hstop : ∀ st, Stp st → Eventually (step1 Host.exe) R st) : Eventually (step1 Host.exe) R st1 :=
+    (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) → rspOf st2.data = rspOf st1.data + 8#64 → Q st2.data → Eventually (Host.step) R st2)
+    (hstop : ∀ st, Stp st → Eventually (Host.step) R st) : Eventually (Host.step) R st1 :=
   Sym.call_leafS (P := fun m ↦ m = st1.data) (Q := fun _ ↦ Q) hpc (fun _ hm ↦ hm ▸ h hP) rfl cont hstop
 
 theorem SpecOrFail.abort [Host] {entry : Int64} {P F : MachineData → Prop} {Q : MachineData → MachineData → Prop} (h : SpecOrFail entry P F Q) :

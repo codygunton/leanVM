@@ -179,7 +179,7 @@ theorem ctl_win {σ' : RtState} {d : MachineData} (hrt : c.fr.RtNow σ' (h.block
 /-- **715's step**: to the new pops' word (region 12) and the first group (region 13). -/
 theorem c715_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidOk c bl0 M0 h ss.length ps.length tm)
     (hlt : ps.length < h.p.cap.toNat) (hA : AtMid k c D c715 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', g' 141 = h.p.ptr + BitVec.ofNat 64 (8 * ps.length) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', g' 141 = h.p.ptr + BitVec.ofNat 64 (8 * ps.length) ∧
       g' 142 = h.ctrl + BitVec.ofNat 64 (h.t.probeAt (strFoldHash s) 0) ∧
       AtMid k c D c718 g0 g1 bl0 M0 e p s v h ss ps g' st') st := by
   obtain ⟨hXp, hle⟩ := pop_slot (h := h) hlt
@@ -229,7 +229,7 @@ theorem c718_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidO
     (h141 : g 141 = h.p.ptr + BitVec.ofNat 64 (8 * ps.length))
     (h142 : g 142 = h.ctrl + BitVec.ofNat 64 (h.t.probeAt (strFoldHash s) 0))
     (hA : AtMid k c D c718 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', ProbI h s 0 g' ∧ AtMid k c D c767 g0 g1 bl0 M0 e p s v h ss (ps ++ [0]) g' st') ∨
       ∃ g', SlotI h s g' ∧ AtMid k c D c730 g0 g1 bl0 M0 e p s v h ss (ps ++ [0]) g' st') st := by
   have hP := hA.at'.p
@@ -322,7 +322,7 @@ theorem c718_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidO
 /-- **767's step**: group `n + 1`; to its special byte (730), or on. -/
 theorem c767_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidOk c bl0 M0 h ss.length ps.length tm)
     (hG : ProbI h s n g) (hA : AtMid k c D c767 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', SlotI h s g' ∧ AtMid k c D c730 g0 g1 bl0 M0 e p s v h ss ps g' st') ∨
       ∃ g', ProbI h s (n + 1) g' ∧ AtMid k c D c767 g0 g1 bl0 M0 e p s v h ss ps g' st') st := by
   have hP := hA.at'.p
@@ -394,7 +394,7 @@ theorem c767_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidO
 theorem probe (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidOk c bl0 M0 h ss.length ps.length tm) :
     ∀ (r n : Nat) (g : Nat → BitVec 64) (st : MachineState), h.t.mask ≤ n + r → ProbI h s n g →
       AtMid k c D c767 g0 g1 bl0 M0 e p s v h ss ps g st →
-      Eventually (step1 Host.exe) (fun st' ↦
+      Eventually (Host.step) (fun st' ↦
         ∃ g', SlotI h s g' ∧ AtMid k c D c730 g0 g1 bl0 M0 e p s v h ss ps g' st') st := by
   intro r
   induction r with
@@ -406,7 +406,7 @@ theorem probe (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidOk c 
 /-- **730's step**: the special byte's bucket. -/
 theorem c730_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidOk c bl0 M0 h ss.length ps.length tm)
     (hG : SlotI h s g) (hA : AtMid k c D c730 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ i g', BktI h s i g' ∧ AtMid k c D c735 g0 g1 bl0 M0 e p s v h ss ps g' st') st := by
   obtain ⟨P, h144, hs⟩ := hG
   have hi : (P + cz (g 143).toNat) &&& h.t.mask ≤ h.t.mask := Nat.and_le_right

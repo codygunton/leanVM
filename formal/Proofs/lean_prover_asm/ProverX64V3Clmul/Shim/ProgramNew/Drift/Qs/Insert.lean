@@ -432,7 +432,7 @@ theorem ins_go (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hc : c.Ok) (H : Hf m
 theorem h1_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hc : c.Ok)
     (H : Hf m0 xs A cur B c o m o' q g0) {i : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) c.H1 (Pq rt σ S m0 c.H1 (PH m0 A cur B o m o' q g0 i 1)) g st) :
-    Eventually (step1 Host.exe) (InsPost rt S σ m0 A cur B k c o m o' q g0 i) st := by
+    Eventually (Host.step) (InsPost rt S σ m0 A cur B k c o m o' q g0 i) st := by
   obtain ⟨-, -, -, -, -, ⟨hg, hsl, hq⟩, -, hi, him, hidx, e44, e46, -, ps, hr, hh, hhi⟩ := hA.p
   have hlen := H.sm.len
   have hrm := H.sm.room
@@ -483,7 +483,7 @@ theorem h1_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
 theorem h2_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hc : c.Ok)
     (H : Hf m0 xs A cur B c o m o' q g0) {i : Nat} : ∀ j, 2 ≤ j → ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 F (Out σ S m0) (Hv m0) c.H2 (Pq rt σ S m0 c.H2 (PH m0 A cur B o m o' q g0 i j)) g st →
-      Eventually (step1 Host.exe) (InsPost rt S σ m0 A cur B k c o m o' q g0 i) st := by
+      Eventually (Host.step) (InsPost rt S σ m0 A cur B k c o m o' q g0 i) st := by
   intro j
   induction j with
   | zero => intro h; omega
@@ -588,7 +588,7 @@ theorem h2_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) 
 theorem I_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hc : c.Ok)
     (H : Hf m0 xs A cur B c o m o' q g0) {i : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) c.I (Pq rt σ S m0 c.I (PI m0 A cur B o m o' q g0 i)) g st) :
-    Eventually (step1 Host.exe) (InsPost rt S σ m0 A cur B k c o m o' q g0 i) st := by
+    Eventually (Host.step) (InsPost rt S σ m0 A cur B k c o m o' q g0 i) st := by
   obtain ⟨-, -, -, -, -, ⟨hg, hsl, hq⟩, hi, him, hidx, ps, hr, hps⟩ := hA.p
   have hlen := H.sm.len
   have hrm := H.sm.room
@@ -670,7 +670,7 @@ theorem I_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) 
 theorem ins_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hc : c.Ok)
     (H : Hf m0 xs A cur B c o m o' q g0) : ∀ n i, m - i = n → ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 F (Out σ S m0) (Hv m0) c.I (Pq rt σ S m0 c.I (PI m0 A cur B o m o' q g0 i)) g st →
-      Eventually (step1 Host.exe) (fun st' => ∃ g',
+      Eventually (Host.step) (fun st' => ∃ g',
         At2 k m0 F (Out σ S m0) (Hv m0) c.X (Pq rt σ S m0 c.X (PX m0 A cur B o m o' q g0)) g' st') st := by
   intro n
   induction n with

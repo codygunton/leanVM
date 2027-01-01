@@ -33,7 +33,7 @@ theorem Call.HandAt.returns (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) {s : MachineState}
     (h : c.HandAt Ss it ls σ s.data) (hpc : s.pc = Host.addrOf (k + 1246)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
+    Eventually (Host.step) (fun st => AtStop st ∨ st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧
       TransformPost c.rt c.S c.σ c.T c.pool c.wp c.cell c.sc c.a c.j c.H c.m0 st.data ∧ HoleKept c.m0 st.data) s := by
   refine (h.sinkAt.handed hk handSite_ok hp hP hs hv hS hbud hd hst hC
     (h.tramp hkh hp hP hBad hs hv hin hso hS hSs hC hfr) hpc).bind fun st h' => ?_

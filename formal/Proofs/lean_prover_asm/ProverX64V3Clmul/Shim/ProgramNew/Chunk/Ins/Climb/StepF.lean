@@ -163,7 +163,7 @@ theorem gC_low [Kraken.Labels] {σ : List (Nat × Sym)} {res : List (Reg64 × Na
 theorem clk_fm (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     (hmal : MallocSpec rt Sc) {cj w h H pi : Nat} (hok : okF pi = true) {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S (Clk pi 11) (PK rt r cj w h H pi 11) g st) :
-    Eventually (step1 Host.exe) (r.In S (FM pi) fun g' d ↦
+    Eventually (Host.step) (r.In S (FM pi) fun g' d ↦
       QF rt r cj w (g 91) (g 92) (g 95) (g' 96) idF noF none (EH h H) g' d) st := by
   simp only [okF, Bool.and_eq_true] at hok
   obtain ⟨l0, l1, hw, hP⟩ := m2_spec hok.1.1.1.1.1.1.1.1.1
@@ -223,7 +223,7 @@ theorem fm_fb (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi : Nat} (hok : okF pi = 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (FM pi) (fun g' d ↦ QF rt r cj w c91 c92 c95 (g' 96) idF noF none E g' d)
       g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ PnStop st' ∨ r.In S (FB pi) (fun g' d ↦ g' 96 ≠ 0 ∧
+    Eventually (Host.step) (fun st' ↦ PnStop st' ∨ r.In S (FB pi) (fun g' d ↦ g' 96 ≠ 0 ∧
       QF rt r cj w c91 c92 c95 (g' 96) idF noF none E g' d) st') st := by
   simp only [okF, Bool.and_eq_true] at hok
   obtain ⟨l0, l1, hw, hP⟩ := m2_spec hok.1.1.1.1.1.1.1.1.2

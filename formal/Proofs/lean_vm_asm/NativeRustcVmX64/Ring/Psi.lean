@@ -156,8 +156,8 @@ private theorem runMulCall (h : RingPsiPre m)
       EWAt fin.data.dmem (x m) (partialPsi m j).2 →
       SameOutside st.data.dmem fin.data.dmem
         (fun q ↦ InRange (tmp m) 24 q ∨ StackWrites st.data ewMulStack q) →
-      Saved st.data fin.data → Eventually (step1 Host.exe) R fin) :
-    Eventually (step1 Host.exe) R st := by
+      Saved st.data fin.data → Eventually (Host.step) R fin) :
+    Eventually (Host.step) R st := by
   have sp := hc.frame.sp.trans (off_zero _)
   have hpre : EWMulPre st.data := by
     unfold EWMulPre
@@ -208,7 +208,7 @@ private theorem runSq (h : RingPsiPre m) (hp : Placed code k)
     (cont : ∀ fin, fin.pc = Host.addrOf (k + afterSq j) → Ctx m 8 fin.data →
       Live m j (partialPsi m (j.val + 1)).1 true fin.data →
       EWAt fin.data.dmem (x m) (partialPsi m (j.val + 1)).2 →
-      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R fin) : Eventually (Host.step) R st := by
   let c := squareBlocks j
   let ret := (Host.addrOf (k + sqOff j + (sqB j).length)).toBitVec
   have hwf : (frameEnv m st.data 96 [(x m, 24)] (fun _ ↦ 0) ret).WF :=
@@ -307,7 +307,7 @@ private theorem runMul (h : RingPsiPre m) (hp : Placed code k)
       Live m (j.val + 1) (partialPsi m (j.val + 1)).1 true fin.data →
       EWAt fin.data.dmem (x m) (partialPsi m (j.val + 1)).2 →
       EWAt fin.data.dmem (tmp m) (term m (j.val + 1)) →
-      Eventually (step1 Host.exe) R fin) : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R fin) : Eventually (Host.step) R st := by
   let c := multiplyBlocks j
   let ret := (Host.addrOf (k + mulOff j + (mulB j).length)).toBitVec
   have hwf := bareWF (ret := ret) h hc.frame.kept
@@ -355,7 +355,7 @@ private theorem runMul (h : RingPsiPre m) (hp : Placed code k)
 private theorem finish (h : RingPsiPre m) (hp : Placed code k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b16Offset)) (hc : Ctx m 8 st.data)
     (hl : Live m 7 (partialPsi m 8).1 true st.data) (hx : EWAt st.data.dmem (x m) (partialPsi m 8).2) :
-    Eventually (step1 Host.exe) (fun fin ↦ fin.pc = retOf m ∧ rspOf fin.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun fin ↦ fin.pc = retOf m ∧ rspOf fin.data = rspOf m + 8#64 ∧
       RingPsiPost m fin.data) st := by
   have hwf : (frameEnv m st.data 96 [(out m, 24)] (fun _ ↦ 0) 0).WF :=
     wf h hc.frame.kept (fun p hp ↦ by rw [List.mem_singleton] at hp; subst p; exact h.2.2.2.1.1)

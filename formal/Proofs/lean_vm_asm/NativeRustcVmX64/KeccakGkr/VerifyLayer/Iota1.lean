@@ -74,8 +74,8 @@ private theorem scanTerm (q : Bool) (hp : Placed code k) (hpre : VerifyLayerPre 
     (cont : ∀ d', Body m0 (wFront m0) 8 d' → d'.dmem = d.dmem →
       (∀ r ∈ maskRegs ++ [.rdx], reg d' r = reg d r) →
       ewArg (reg d' .r9) (reg d' .r10) (reg d' .r11) = bitSel c.weights (rcW r) i →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + addOff q)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + scanHead q)⟩ := by
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + addOff q)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + scanHead q)⟩ := by
   let E := envB m0 d [] (fun _ ↦ 0) 0
   let g := geo_of hpre
   have hwf : E.WF := wf0 (pre_stack hpre) hb
@@ -185,8 +185,8 @@ theorem iotaScan (q : Bool) (hp : Placed code k) (hpre : VerifyLayerPre a s c m0
     (cont : ∀ d', Body m0 (wFront m0) 8 d' → d'.dmem = d.dmem →
       (∀ r ∈ outerRegs, reg d' r = reg d r) →
       ewArg (reg d' .rcx) (reg d' .rsi) (reg d' .rdi) = bitsOf c.weights (rcW r) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + scanDone q)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + scanHead q)⟩ := by
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + scanDone q)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + scanHead q)⟩ := by
   refine scanTerm q hp hpre hb hr hi hR hI hP fun d' hb' hm' hk ht ↦ ?_
   let E := envB m0 d' [] (fun _ ↦ 0) 0
   have hwf : E.WF := wf0 (pre_stack hpre) hb'

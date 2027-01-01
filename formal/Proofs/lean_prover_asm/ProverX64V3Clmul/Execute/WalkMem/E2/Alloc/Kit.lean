@@ -83,7 +83,7 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) {s : LS} {i n : Nat} {hp sp :
       S.reg .rbp = some (.ptr 2 0) ∧ S.reg .r14 = some (.ptr 5 0) ∧
       S.reg .rsp = some (.ptr 0 8) ∧ S.reg .r15 = some (.reg .r15))
     (hsel : sel < 2 ^ 32) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtCellAt k iOk iErr m (s.r.fp + sel) st' ∧
+    Eventually (Host.step) (fun st' ↦ AtCellAt k iOk iErr m (s.r.fp + sel) st' ∧
       reg st'.data .r15 = reg st.data .r15) st := by
   obtain ⟨hpc, hd, hrsp, hdf, hrbx, hrbp, hr14, -, h13⟩ := hD
   have hpc' : st.pc = Host.addrOf (k + i0) := by rw [hpc, hi0]
@@ -137,7 +137,7 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) {s : LS} {i n : Nat} {hp sp :
   have fin : ∀ st' : MachineState, Match env S st'.data →
       (st'.pc = Host.addrOf (k + iOk) ∧ s.r.fp + sel < maxCells ∨
         st'.pc = Host.addrOf (k + iErr) ∧ maxCells ≤ s.r.fp + sel) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtCellAt k iOk iErr m (s.r.fp + sel) st' ∧
+      Eventually (Host.step) (fun st' ↦ AtCellAt k iOk iErr m (s.r.fp + sel) st' ∧
         reg st'.data .r15 = reg st.data .r15) st' := fun st' hm' hp ↦ by
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := leaf st' hm'
     exact .done _ ⟨⟨h1, h2, h3, h4, h5, h6, h7, hp⟩, h8⟩
@@ -210,14 +210,14 @@ theorem probeP (hpl : Placed ExecuteMem.code k) {iT iL iM iF iW iP : Nat} {cT cL
     (miss : ∀ st' : MachineState, st'.pc = Host.addrOf (k + iM) →
       PutSt c hl s0 L m0 [] m1 s st'.data → st'.data.dmem = st.data.dmem →
       (∀ r ∈ ks, reg st'.data r = reg st.data r) →
-      s.mem.g.index.find (kOf y) = none → Eventually (step1 Host.exe) R st')
+      s.mem.g.index.find (kOf y) = none → Eventually (Host.step) R st')
     (found : ∀ (st' : MachineState) (e : Nat),
       (st'.pc = Host.addrOf (k + iF) ∧ e < 268435456 ∨
         st'.pc = Host.addrOf (k + iW) ∧ 268435456 ≤ e) →
       PutSt c hl s0 L m0 [] m1 s st'.data → st'.data.dmem = st.data.dmem →
       (∀ r ∈ ks, reg st'.data r = reg st.data r) → reg st'.data exR = BitVec.ofNat 64 e →
-      s.mem.g.index.find (kOf y) = some e → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      s.mem.g.index.find (kOf y) = some e → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨⟨l1mem, l1rsp, l1keep⟩, l1ex⟩ := hL1
   obtain ⟨⟨l2mem, l2rsp, l2keep⟩, l2ex⟩ := hL2
   refine idx_probe hpl (I := fun m ↦ PutSt c hl s0 L m0 [] m1 s m) (fun P ↦ P.on)
@@ -258,13 +258,13 @@ theorem PutSt.logMiss (hpl : Placed ExecuteMem.code k) (hlm : MemLogMissSpec c.r
     (hrsi : S.reg .rsi = some vy) {b : Nat} (hrdx : S.reg .rdx = some (.lit b))
     (hb : b ≤ ProverAsm.Model.Hints.maxIndex) {y : BitVec 64}
     (hvy : vy.eval (c.env st.data [] [] (Host.addrOf (k + i)).toBitVec) = y)
-    {R : MachineState → Prop} (hstop : ∀ st, AllocAbort st → Eventually (step1 Host.exe) R st)
+    {R : MachineState → Prop} (hstop : ∀ st, AllocAbort st → Eventually (Host.step) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) → ∀ s' : LS,
       PutSt c hl s0 L m0 rs m1 s' st2.data →
       s'.mem = { s.mem with g := (s.mem.g.logMiss (kOf y) b).2 } →
       OptU32 st2.data (s.mem.g.logMiss (kOf y) b).1 →
-      (∀ r ∈ kr, reg st2.data r = reg st.data r) → Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st := by
+      (∀ r ∈ kr, reg st2.data r = reg st.data r) → Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st := by
   have hbI : ProverAsm.Model.Hints.maxIndex = 2 ^ 30 := rfl
   obtain ⟨hw, hS⟩ := hw
   obtain ⟨hwf, hm⟩ := h.on.none_match (Host.addrOf (k + i)).toBitVec
@@ -328,7 +328,7 @@ theorem PutSt.faultG (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpe
       lv.all (exitLeafOk oo lim2) = true)
     (hpc : st.pc = Host.addrOf (k + i0)) {f : Fault}
     (hrun : runHint s0.mem s0.r h sid = .error f) (htf : ft = SegWalk.faultTag f := by rfl) :
-    Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st := by
+    Eventually (Host.step) (HintPost c k s0 L h sid m0) st := by
   obtain ⟨lv, hw2, hlv⟩ := hw2
   exact (fault_exitG hpl hE babyBlocksPos hoo hooF hof hap hw1
     ⟨h1.1, h1.2.1, h1.2.2.1, h1.2.2.2.1, h1.2.2.2.2.1, h1.2.2.2.2.2.1, h1.2.2.2.2.2.2.1⟩ P.on hpc
@@ -353,7 +353,7 @@ theorem PutSt.fault (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec
     (h3 : FaultRet S3 []) (hft : ft < 2 ^ 32) (hft5 : ft ≠ 5)
     (hpc : st.pc = Host.addrOf (k + i0)) {f : Fault}
     (hrun : runHint s0.mem s0.r h sid = .error f) (htf : ft = SegWalk.faultTag f := by rfl) :
-    Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st :=
+    Eventually (Host.step) (HintPost c k s0 L h sid m0) st :=
   (BitsBase.fault_exit_at hpl hE babyBlocksPos hw1 (by unfold FaultCall at h1; exact h1) P.on hpc
     (fun _ ↦ rfl) hft hft5 P.on.prog hbd hw3
     (by unfold FaultRet at h3; exact h3)).mono fun _ hf ↦ P.faultPost hrun hf htf

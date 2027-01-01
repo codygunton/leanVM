@@ -220,7 +220,7 @@ theorem Ret.post (h : Ret rt S σ0 n ps w m0 st) (hpre : RowsPre rt S σ0 T pool
 theorem rows_whole (hp : Placed code k) (hmal : MallocSpec rt Sr) (hcpy : MemcpySpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hpre : RowsPre rt S σ0 T pool wp cell sc N start n lane msg ps m0)
     (hmore : RowsMore S σ0 T pool wp sc N n ps m0) (h0 : UsizeAt m0.dmem (reg m0 .rdx) 0) :
-    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       RowsPost rt S σ0 T pool wp cell sc N start n lane ps m0 st.data) ∨ AtStop st) ⟨m0, Host.addrOf k⟩ := by
   obtain ⟨w, hW⟩ := Whole.of_pre hpre hmore h0
   exact Eventually.mono (whole_run hp hmal hcpy hSr hW) fun st h => h.imp_left fun h =>

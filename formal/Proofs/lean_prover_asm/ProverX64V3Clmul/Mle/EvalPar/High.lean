@@ -127,8 +127,8 @@ theorem high_spec (hp : Placed code k) {Full : Prop} {Stp : MachineState → Pro
     {p : BitVec 64} {st : MachineState} (h : AtHigh k rt S σ X lines m0 σc linesc pt p st)
     {R : MachineState → Prop} (hR : ∀ st, Stp st → R st)
     (cont : ∀ st σc linesc hi, AtSlots k rt' S σ X lines m0 σc linesc pt p hi st →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R st := by
   have hb0 := he.base
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS

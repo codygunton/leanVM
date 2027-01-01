@@ -270,7 +270,7 @@ theorem vwE_ext (h : SHyp c) (hext : ExtendLimbsSpec c.rt c.S)
       (vwE.envAt c.k g s.data) = false)
     (hpc : Stop.Ok (vwE.envAt c.k g s.data) c.k s1
       (.call ProverX64V3Clmul.Prove.DecodeClosure7Map.entryLabel 509)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s2 ↦ AtS c ext (PExt c) (gC σVwE1_ext [] extM (vwE.envAt c.k g s.data) s2.data) s2)
       s1 := by
   obtain ⟨o, names, prog, byPc, w, k, ke, kv, j, len, lens, es, hLE, hlens, h98, hkvl, h41, h40,

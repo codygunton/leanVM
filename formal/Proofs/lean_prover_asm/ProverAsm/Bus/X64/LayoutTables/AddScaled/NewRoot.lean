@@ -46,7 +46,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {f g : FormRs
 theorem er2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) er2 (PEr rt σ0 m0 f g tf tg true) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'',
+    Eventually (Host.step) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) v (PV rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .v g'' < μ .er2 g') st := by
   have hc : Std0 er2 = true := by decide +kernel

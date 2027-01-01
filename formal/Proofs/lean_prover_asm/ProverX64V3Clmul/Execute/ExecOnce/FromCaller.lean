@@ -52,7 +52,7 @@ theorem prove_from_caller
     (I : ProgramCall callerShape rt T σ x program bl tb off H m) (hM : StartProgram x program) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (@ProgramEnd callerShape _ Block (progCtx k rt T σ m) tb (tb + addrOf workerIdDtpoffLabel) off cd S (fun _ ↦ H) x _ Rp) ⟨m, Host.addrOf k⟩ :=
+    Eventually (Host.step) (@ProgramEnd callerShape _ Block (progCtx k rt T σ m) tb (tb + addrOf workerIdDtpoffLabel) off cd S (fun _ ↦ H) x _ Rp) ⟨m, Host.addrOf k⟩ :=
   let _ := callerShape
   prove_from_program_on hl hm hk hcd L E B hge h1 h2 h3 I hM hv hρ hex Rp hparts
 

@@ -135,7 +135,7 @@ theorem stage2_spec (hp : Placed code k)
     (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     (hmemset : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost) {m0 : MachineData}
     (hpre : FinalizePre m0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => st.pc = Host.addrOf (k + NativeRustcX64.Common.Finalize.b5Offset) ∧ ∃ m1, Pro m0 m1 ∧ Stage2 m0 m1 st.data)
       ⟨m0, Host.addrOf (k + NativeRustcX64.Common.Finalize.b0Offset)⟩ := by
   have g := geo_of hpre

@@ -49,7 +49,7 @@ omit [TakesAlloc Stp] in
 theorem fA3_step (hp : Placed code k) (hcol : ColTo Stp rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 s2A3 (GFacts rt σ0 m0 7 { rFNa with fs := pS2 ++ [(280, sumS 10 3)] } []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fC1
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fC1
       (GFacts rt σ0 m0 7 { rFL with fs := fsC1 } []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   have hA := hA.reP (P' := GFacts rt σ0 m0 7
@@ -98,7 +98,7 @@ theorem fA3_step (hp : Placed code k) (hcol : ColTo Stp rt Sr) (hSr : Sr + 2064 
 theorem fC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fC1 (GFacts rt σ0 m0 7 { rFL with fs := fsC1 } []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fM9 (FM rt σ0 m0 rFL fsC1 [] 48 8 fun _ => True) g' st')
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 fM9 (FM rt σ0 m0 rFL fsC1 [] 48 8 fun _ => True) g' st')
       st :=
   f_mal (r0 := rFL) (fs := fsC1) hp hmal hSr hpre wTC1 rfl (by decide) (by decide) rfl rfl rfl (by decide) id
     (by decide) (all_of_eq fC1_writes rfl) (all_of_eq (movedOk2_of fC1_moved) rfl) (by decide) fC1_call (by decide)
@@ -108,7 +108,7 @@ theorem fC1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The key's buffer**, from `fM9` to `fB9`. -/
 theorem fM9_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM9 (FM rt σ0 m0 rFL fsC1 [] 48 8 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB9
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB9
       (FS rt σ0 m0 rFL fsC1 [(48, 8)] fun _ => True) g' st') st :=
   f_blk hp hpre hS wTM9 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
     (by decide) (by decide) (by decide) fM9_edge fM9_within hA
@@ -117,7 +117,7 @@ theorem fM9_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
 theorem fB9_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fB9 (FS rt σ0 m0 rFL fsC1 [(48, 8)] fun _ => True) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 fM10 (FM rt σ0 m0 rFL fsC1 [(48, 8)] 49 544 fun _ => True) g' st') st :=
   f_mal (r0 := rFL) (fs := fsC1) hp hmal hSr hpre wTB9 rfl (by decide) (by decide) rfl rfl rfl (by decide) id
     (by decide) (all_of_eq fB9_writes rfl) (all_of_eq (movedOk2_of fB9_moved) rfl) (by decide) fB9_call (by decide)
@@ -126,7 +126,7 @@ theorem fB9_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The leaf**, from `fM10` to `fB10`. -/
 theorem fM10_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM10 (FM rt σ0 m0 rFL fsC1 [(48, 8)] 49 544 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB10
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB10
       (FS rt σ0 m0 rFL fsC1 [(48, 8), (49, 544)] fun _ => True) g' st') st :=
   f_blk hp hpre hS wTM10 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
     (by decide) (by decide) (by decide) fM10_edge fM10_within hA
@@ -134,7 +134,7 @@ theorem fM10_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 /-- **`col(fp, 0)` a record**, from `fB10` to `fSD`, at the frame's 200. -/
 theorem fB10_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fB10 (FS rt σ0 m0 rFL fsC1 [(48, 8), (49, 544)] fun _ => True) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 fSD (FS rt σ0 m0 rFL (fsC1 ++ [(200, col 1 0)]) [] fun _ => True) g' st') st :=
   f_rec (n := 1) (bl0 := []) (r0 := rFL) (fs := fsC1) (ns := [1]) hp hpre hS wTB10 (by decide) (by decide)
     (le_refl _) rfl rfl rfl (by decide) fB10_edge fB10_within (by decide) (all_of_eq fB10_writes rfl)
@@ -147,7 +147,7 @@ forms moved into it. -/
 theorem fSD_step (hp : Placed code k) (hsd : StateDerivedTo Stp rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fSD (FS rt σ0 m0 rFL (fsC1 ++ [(200, col 1 0)]) [] fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS (GFacts rt σ0 m0 7 rFS []) g' st')
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS (GFacts rt σ0 m0 7 rFS []) g' st')
       st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsT) (jt := jt) wTSD ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩

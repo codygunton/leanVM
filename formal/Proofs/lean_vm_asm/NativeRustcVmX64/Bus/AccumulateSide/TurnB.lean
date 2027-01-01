@@ -60,8 +60,8 @@ theorem table_pass (h : Pre L rows bl Fm SL m0) {ds : List Directive} {i : Nat}
     {R : MachineState → Prop}
     (cont : ∀ m', St m0 (outs m0) (TV h j) D 8 m' →
       (∀ q, m'.dmem.get? q = m.dmem.get? q) →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (i+ds.length)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf i⟩ := by
+      Eventually (Host.step) R ⟨m', Host.addrOf (i+ds.length)⟩) :
+    Eventually (Host.step) R ⟨m, Host.addrOf i⟩ := by
   let e := envRo m0 m [] 0
   have hwf : e.WFRo := wfRo h hs.fr.kept (by simp)
   refine St.run h (rest := []) (sz := [296]) (ret := 0) (vs := fun _ ↦ 0) (o' := 8) rfl
@@ -86,8 +86,8 @@ theorem turnB (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       NativeRustcVm.EWAt m'.dmem (localAt m0 208) (tsel SL (ptA m0) j) →
       FB m0 m'.dmem (fmA L rows bl m0 j) →
       FormsAt m'.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 j).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b17Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k+b14Offset)⟩ := by
+      Eventually (Host.step) R ⟨m', Host.addrOf (k + b17Offset)⟩) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k+b14Offset)⟩ := by
   let a := blkT m0 j
   let rest := [(rspOf m0 + 8#64, 80), (a, 16)]
   let ret := (Host.addrOf (k+b14Offset+b14.length)).toBitVec

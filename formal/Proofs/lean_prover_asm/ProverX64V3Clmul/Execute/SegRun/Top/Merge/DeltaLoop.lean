@@ -69,12 +69,12 @@ theorem dsub_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c i
     (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T v)
-          fun _ _ ↦ ¬ DeltaOk c p n j yp) g' st' c.rel → Eventually (step1 Host.exe) R st')
+          fun _ _ ↦ ¬ DeltaOk c p n j yp) g' st' c.rel → Eventually (Host.step) R st')
     (kN : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaNext
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T (v + 1))
-          (DNextQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+          (DNextQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hD := hA.p
   have F := hD.facts
   obtain ⟨hSc, B, hin, h89⟩ := id hD.cut
@@ -181,13 +181,13 @@ theorem dnext_step [ObPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c 
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cEnsure
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held
           (passed T (oview T).fullList.length) (DEndQ T mm held)) g' st' c.rel →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kT : ∀ (j1 : Nat) (g' : Nat → BitVec 64) (st' : MachineState),
       v + 1 < (oview T).fullList.length → BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaTest
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T (v + 1))
-          (DTestQ T mm held ctrl G j1 (v + 1))) g' st' c.rel → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+          (DTestQ T mm held ctrl G j1 (v + 1))) g' st' c.rel → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hD := hA.p
   have F := hD.facts
   obtain ⟨hSc, B, hok⟩ := id hD.cut
@@ -234,17 +234,17 @@ theorem dscan_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOf
     (kF : ∀ (K : List Nat) (g' : Nat → BitVec 64) (st' : MachineState),
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
-          fun _ _ ↦ ¬ DeltaOk c p n j yp) g' st' c.rel → Eventually (step1 Host.exe) R st')
+          fun _ _ ↦ ¬ DeltaOk c p n j yp) g' st' c.rel → Eventually (Host.step) R st')
     (kE : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cEnsure
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held
           (passed T (oview T).fullList.length) (DEndQ T mm held)) g' st' c.rel →
-      Eventually (step1 Host.exe) R st') :
+      Eventually (Host.step) R st') :
     ∀ (N v G j0 : Nat) (g : Nat → BitVec 64) (st : MachineState),
       (oview T).fullList.length ≤ v + N → BaseG c it g →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaTest
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T v)
-          (DTestQ T mm held ctrl G j0 v)) g st c.rel → Eventually (step1 Host.exe) R st := by
+          (DTestQ T mm held ctrl G j0 v)) g st c.rel → Eventually (Host.step) R st := by
   intro N
   induction N with
   | zero =>
@@ -256,18 +256,18 @@ theorem dscan_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOf
     have kN : ∀ (G i j0 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
         At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaNext
           (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T (v + 1))
-            (DNextQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st' :=
+            (DNextQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (Host.step) R st' :=
       fun G i j0 g' st' hg' h ↦ dnext_step hp hL hg' h kE fun j1 g2 st2 _ hg2 h2 ↦
         ih (v + 1) G j1 g2 st2 (by omega) hg2 h2
     have kS : ∀ (G i j0 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
         At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaSub
           (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T v)
-            (DSubQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st' :=
+            (DSubQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (Host.step) R st' :=
       fun G i j0 g' st' hg' h ↦ dsub_step hp hL hg' h (kF _) (kN G i j0)
     have kB : ∀ (G i j0 : Nat) (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
         At2 c.k c.m0 Serial.frameSize (Out c) NoH cDeltaBucket
           (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held (passed T v)
-            (DBucketQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (step1 Host.exe) R st' :=
+            (DBucketQ T mm held ctrl G j0 v i)) g' st' c.rel → Eventually (Host.step) R st' :=
       fun G i j0 g' st' hg' h ↦ dbucket_step hp hL hg' h (kN G i j0) (kS G i j0)
         fun g2 st2 hg2 h2 ↦ dpage_step hp hL hg2 h2 fun g3 st3 hg3 h3 ↦
           dcell_step hp hL hg3 h3 (kS G i j0)
@@ -285,14 +285,14 @@ theorem delta_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hKR : KitRoOf
       (mm : Mem GPow) (hd : MemHdrs) (held : Nat × Nat) (K : List Nat) (g' : Nat → BitVec 64)
       (st' : MachineState), At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held K
-          fun _ _ ↦ ¬ DeltaOk c p n j yp) g' st' c.rel → Eventually (step1 Host.exe) R st')
+          fun _ _ ↦ ¬ DeltaOk c p n j yp) g' st' c.rel → Eventually (Host.step) R st')
     (kE : ∀ (m1 : MachineData) (ctrl : BitVec 64) (T : ProverAsm.Model.Segments.RawTable Over)
       (mm : Mem GPow) (hd : MemHdrs) (held : Nat × Nat) (g' : Nat → BitVec 64)
       (st' : MachineState), BaseG c it g' → At2 c.k c.m0 Serial.frameSize (Out c) NoH cEnsure
         (DeltaAt c s t yp p n j es' bl own tb lines m1 ctrl T mm hd held
           (passed T (oview T).fullList.length) (DEndQ T mm held)) g' st' c.rel →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   delta0_step hp hL hg hA kE fun m1 ctrl T mm hd held g' st' hg' h ↦
     dscan_walk hp hL hKR (kF m1 ctrl T mm hd held)
       (kE m1 ctrl T mm hd held) (oview T).fullList.length 0 0 0 g' st' (by omega) hg' h

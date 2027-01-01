@@ -152,7 +152,7 @@ theorem e2168_2169 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 theorem step_c2168 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2168 (BaseB rt S σ0 m0 a c2168 Q2168) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => ∃ g,
+    Eventually (Host.step) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2169 (BaseB rt S σ0 m0 a c2169 Q2169) g st (rtRel σ0.own)) st := by
   have hw := w2168_ok
   rw [w2168] at hw

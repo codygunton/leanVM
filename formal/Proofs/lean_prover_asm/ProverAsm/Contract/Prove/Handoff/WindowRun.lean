@@ -76,7 +76,7 @@ theorem window_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtStat
     {hold : List (BitVec 64 × Nat)} {a : BuildArgs} {m : MachineData} (K : RunCode k)
     (F : Entry rt S σ tb tlsOff x pi img steps hold a m) (B : ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff)
     (hpow : ProgramPowersAt σ m.dmem) (R : WindowRest S σ tb tlsOff a m) :
-    Eventually (step1 Host.exe) (WindowCut rt S k σ tb tlsOff a m) ⟨m, Host.addrOf (k + 118)⟩ := by
+    Eventually (Host.step) (WindowCut rt S k σ tb tlsOff a m) ⟨m, Host.addrOf (k + 118)⟩ := by
   have n1 := R.warm_reads F
   have n2 := R.tables_reads F
   have n3 := R.layout_taken F
@@ -87,7 +87,7 @@ theorem window_run [Host] {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {σ : RtStat
   obtain ⟨kt, kj, kR, kL, kn, kc, km, kr, kf, kb, kl, hcb, hcs⟩ := K.build
   obtain ⟨ka, hka⟩ := K.alloc
   have warm : ∀ {T : Nat} {pool wp : BitVec 64} {sc : Scratches}, sc.tbs 0 = tb → sc.off = tlsOff → T < 2 ^ 64 →
-      WarmStart rt S σ tb tlsOff x.prog img steps a T pool wp sc m → Eventually (step1 Host.exe) (fun st ↦
+      WarmStart rt S σ tb tlsOff x.prog img steps a T pool wp sc m → Eventually (Host.step) (fun st ↦
       (st.pc = Host.addrOf (k + 1856) ∧ ∃ σw, WindowAt rt S σ σw tb tlsOff a m st.data) ∨ BuildStop rt k tb tlsOff m st)
       ⟨m, Host.addrOf (k + 118)⟩ := fun htb hoff hT W ↦
     (W.window F.args.lanesHeld F.spanBound hcb.main hcb.gPowers hcb.padTail hka hcs B.pad B.malloc B.calloc B.realloc B.aligned

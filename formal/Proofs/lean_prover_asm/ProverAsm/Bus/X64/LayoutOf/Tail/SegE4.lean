@@ -83,7 +83,7 @@ theorem grow710 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt S
       (RdE rows lb lm P hT q cT p c j pv) g st)
     (hm : Match ((e710 j).envAt k g st.data) (leafS (tI j) 0) st'.data)
     (hpc : Stop.Ok ((e710 j).envAt k g st.data) k st' (.call reserveSym (e737 j).i)) (hlt : c - lnT j < wdT j) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e737 j)
+    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e737 j)
       (fun g' ↦ (g' 125, 8 * (g' 124).toNat) :: reB hT q cT pv j bl) (fun g' d ↦ lnT (j + 1) ≤ (g' 124).toNat ∧
         RdE rows lb lm P hT q cT (g' 125) (g' 124).toNat j pv g' d) g' st1) ∨ Stp st1) st' := by
   obtain ⟨r1, r2⟩ := rs710 j hj
@@ -190,7 +190,7 @@ theorem grow710 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt S
 theorem step710 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ReserveAllocSpec rt Sc 8) (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (e710 j) (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p c bl)
       (RdE rows lb lm P hT q cT p c j pv) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ p' c' g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e715 j)
+    Eventually (Host.step) (fun st1 ↦ (∃ p' c' g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e715 j)
       (fun _ ↦ [(pv, 8 * wdT j)] ++ hdB hT q cT p' c' bl) (fun g d ↦ lnT (j + 1) ≤ c' ∧
         RdE rows lb lm P hT q cT p' c' j pv g d) g' st1) ∨ Stp st1) st := by
   have hF := hA.facts

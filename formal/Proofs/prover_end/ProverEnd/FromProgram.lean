@@ -50,7 +50,7 @@ theorem prove_from_program_of_execute_libDf
     (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (ProgramEnd Block (progCtx k rt T σ m) tb (tb + addrOf workerIdDtpoffLabel) off cd (rt.budget + 5896) (fun _ ↦ H) x (replayFactsOf hex)) ⟨m, Host.addrOf k⟩ := by
+    Eventually (Host.step) (ProgramEnd Block (progCtx k rt T σ m) tb (tb + addrOf workerIdDtpoffLabel) off cd (rt.budget + 5896) (fun _ ↦ H) x (replayFactsOf hex)) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨_, B, h1, h2, h3⟩ := proveLibraryDf_of_stacks hRC hdk hT hSw
   exact prove_from_program hl hm hk hcd L E B hge h1 h2 h3 I ((startProgram_iff hv).2 ⟨hsp, hP⟩) hv hρ hex (replayFactsOf hex) (replayParts_of_execute hex _)
 
@@ -67,7 +67,7 @@ theorem prove_from_program_of_execute
     (I : ProgramCall ProverAsm.Model.End.Repr.shimShape rt T σ x program bl tb off H m) (hP : ProgramOf x program) (hsp : Spelled x) (hv : ProverAsm.Statement.ValidInput x) (hρ : 1 ≤ x.rho ∧ x.rho ≤ 4)
     -- The statement's executor halts.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
-    Eventually (step1 Host.exe) (ProgramEnd Block (progCtx k rt T σ m) tb (tb + addrOf workerIdDtpoffLabel) off cd (rt.budget + 5896) (fun _ ↦ H) x (replayFactsOf hex)) ⟨m, Host.addrOf k⟩ :=
+    Eventually (Host.step) (ProgramEnd Block (progCtx k rt T σ m) tb (tb + addrOf workerIdDtpoffLabel) off cd (rt.budget + 5896) (fun _ ↦ H) x (replayFactsOf hex)) ⟨m, Host.addrOf k⟩ :=
   prove_from_program_of_execute_libDf hl hm hk hcd L E hRC (.of_contracts hdk hRC) hge hT hSw I hP hsp hv hρ hex
 
 end

@@ -89,7 +89,7 @@ theorem pass_inline {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRu
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (F.L + Fix.chunkW F.L F.T - 1)) (hr15 : reg st.data .r15 = BitVec.ofNat 64 (Fix.chunkW F.L F.T))
     (N : F.Near st.data.dmem) (henv : FinishFixupsEnvAt (F.fixF sb) st.data.dmem) (hW : FWords F.R F.d st.data.dmem)
     (hpool : 2 ≤ F.T → ∀ q, InRange F.p poolBytes q → st.data.dmem.get? q = F.d.get? q) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (st'.pc = Host.addrOf (k + 3847) ∧ F.PassEnd rt st'.data)) st := by
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ (st'.pc = Host.addrOf (k + 3847) ∧ F.PassEnd rt st'.data)) st := by
   have hF := h.stack.frame
   have hlo := hF.lo
   have hhi := hF.hi
@@ -181,7 +181,7 @@ Premises:
 theorem first_pass {Stp : MachineState → Prop} [AllocEnds Stp] (hp : NativeRustcX64.Placed code k) (hpT : NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt)
     (hd : ClaimDrains rt F.Sd F.cell F.off) (h208 : 208 ≤ F.Sd) (hbud : rt.budget ≤ F.Sd) (h : F.FinPre rt) (hx : F.FixPre sb)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3625)) (hrsp : reg st.data .rsp = F.R) (hdf : st.data.df = false) (hmem : st.data.dmem = F.d) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (st'.pc = Host.addrOf (k + 3847) ∧ F.PassEnd rt st'.data)) st := by
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ (st'.pc = Host.addrOf (k + 3847) ∧ F.PassEnd rt st'.data)) st := by
   have hF := h.stack.frame
   have hhi := hF.hi
   have ht : ∀ i < topoBytes, F.Still (addrOf topologyLabel + BitVec.ofNat 64 i) := fun i hi ↦ h.ctx.stat (.inl (.inl (inRange_add (by decide) hi)))

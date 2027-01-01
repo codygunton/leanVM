@@ -224,7 +224,7 @@ theorem setup_step (hp : Placed code k) (hh : AtHeadK K k c σc lines n sh)
     {head : Nat} (hw : run code jt cuts wake0 (wake0S pR) = some lv)
     (hok : setupOk R pR lim kr sysR head lv = true) {v : Reg64 → BitVec 64} {st : MachineState}
     (h : AtLockK K k c pR lim kr wake0 n sh.data v st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + head) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + head) ∧
       reg st'.data .rsp = c.base + 16#64 ∧ st'.data.df = false ∧ reg st'.data pR = c.X.p ∧
       reg st'.data R.ctr = BitVec.ofNat 64 (24 * 0) ∧
       reg st'.data R.lim = BitVec.ofNat 64 (24 * (c.X.T - 1)) ∧ reg st'.data R.wp = c.X.wp ∧
@@ -316,7 +316,7 @@ theorem wake_stepG (hp : Placed code k)
     (hok : setupOk R pR lim kr false Wc.head lv = true) (hkr : krOk R pR kr = true) {Sw : Nat}
     (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw) {v : Reg64 → BitVec 64} {st : MachineState}
     (h : AtLockK K k c pR lim kr wake0 n sh.data v st) :
-    Eventually (step1 Host.exe) (AtWokenK K k c pR kr Wc.done n sh.data v) st := by
+    Eventually (Host.step) (AtWokenK K k c pR kr Wc.done n sh.data v) st := by
   obtain ⟨hc, hg, -, -⟩ := wake_ctx hh hT hSw h.mem
   refine Eventually.bind (setup_step hp hh hT hw hok h) fun st1 h1 ↦ ?_
   obtain ⟨hpc, hrsp, hdf, hpR, hctr, hlim, hwp, -, hkr1, hd1⟩ := h1
@@ -345,7 +345,7 @@ theorem wake_stepR (hp : Placed code k)
     (hok : setupOk R pR lim kr true Wc.head lv = true) (hkr : krOk R pR kr = true) {Sw : Nat}
     (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw) {v : Reg64 → BitVec 64} {st : MachineState}
     (h : AtLockK K k c pR lim kr wake0 n sh.data v st) :
-    Eventually (step1 Host.exe) (AtWokenK K k c pR kr Wc.done n sh.data v) st := by
+    Eventually (Host.step) (AtWokenK K k c pR kr Wc.done n sh.data v) st := by
   obtain ⟨hc, -, -, -⟩ := wake_ctx hh hT hSw h.mem
   refine Eventually.bind (setup_step hp hh hT hw hok h) fun st1 h1 ↦ ?_
   obtain ⟨hpc, hrsp, hdf, hpR, hctr, hlim, hwp, hsys, hkr1, hd1⟩ := h1

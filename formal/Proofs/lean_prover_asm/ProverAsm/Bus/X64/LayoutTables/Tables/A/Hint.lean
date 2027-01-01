@@ -63,7 +63,7 @@ theorem a_hint (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S) (
     {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ d2, Q (gC σs [] [] (A.envAt k g st.data) d2))
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46) → gC σs [] [] (A.envAt k g st.data) d2 j = g j :=
       by exact fun _ _ _ => rfl) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
         (fun g' d => AFacts rt σ0 m0 { r with ws := r.ws ++ hintWs } pad g' d ∧ Q g') g' st2) st1 := by
   have hS : 2064 ≤ S := by unfold columnsHintStack at hSh; omega

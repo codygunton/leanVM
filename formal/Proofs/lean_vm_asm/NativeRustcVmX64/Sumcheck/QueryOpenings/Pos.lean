@@ -87,7 +87,7 @@ theorem pos_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       (InsDPost ps))
     {root : RootW} {j : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b5Offset))
     (hI : PI a s Q m0 root j st.data) (hj : j < nQ m0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ PI a s Q m0 root (j + 1) st'.data ∧
         (st'.pc = Host.addrOf (k + b5Offset) ∧ j + 1 < nQ m0 ∨
           st'.pc = Host.addrOf (k + b7Offset) ∧ j + 1 = nQ m0)) st := by
@@ -256,7 +256,7 @@ theorem pos_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     {root : RootW} {st : MachineState} (hE : E a s Q m0 root st.data)
     (hpc : st.pc = Host.addrOf (k + b4Offset) ∧ nQ m0 ≠ 0 ∨
       st.pc = Host.addrOf (k + b10Offset) ∧ nQ m0 = 0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ st'.pc = Host.addrOf (k + b11Offset) ∧ At11 a s Q m0 root st'.data) st := by
   have L := lay hpre
   have hn : nQ m0 ≤ 226 := by
@@ -287,7 +287,7 @@ theorem pos_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     have hloop : ∀ {nn : Nat} {st' : MachineState},
         (st'.pc = Host.addrOf (k + b5Offset) ∧ ∃ j, nQ m0 - j = nn ∧ j < nQ m0 ∧
           PI a s Q m0 root j st'.data) →
-        Eventually (step1 Host.exe) (fun st'' ↦ st''.pc = Host.addrOf (k + b7Offset) ∧
+        Eventually (Host.step) (fun st'' ↦ st''.pc = Host.addrOf (k + b7Offset) ∧
           PI a s Q m0 root (nQ m0) st''.data) st' :=
       Sym.loop (fun nn (st' : MachineState) ↦ st'.pc = Host.addrOf (k + b5Offset) ∧
           ∃ j, nQ m0 - j = nn ∧ j < nQ m0 ∧ PI a s Q m0 root j st'.data)

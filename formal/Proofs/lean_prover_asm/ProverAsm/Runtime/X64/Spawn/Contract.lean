@@ -62,7 +62,7 @@ def HooksDropSpecR [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ, SpecR tr (Kraken.label! hooksDropLabel) (HooksDropPre rt S σ) (HooksDropPost rt S σ)
 
 /-- `HooksDropSpecR` at one machine step. -/
-def HooksDropSpec [Host] (rt : Runtime) (S : Nat) : Prop := HooksDropSpecR (step1 Host.exe) rt S
+def HooksDropSpec [Host] (rt : Runtime) (S : Nat) : Prop := HooksDropSpecR (Host.step) rt S
 
 /-! ## `register` -/
 
@@ -85,7 +85,7 @@ def envLock [Kraken.Labels] : BitVec 64 := addrOf envLockLabel
 `ENV_LOCK` free: the word at `out` is the tag "no value", `2 ^ 64 - 1`, and the lock is free again. It takes no block and does
 not stop. -/
 def Getenv0UnsetSpec [Host] (rt : Runtime) (S : Nat) (ks : List UInt8) : Prop :=
-  ∀ σ, SpecR (step1 Host.exe) (Kraken.label! getenv0Label)
+  ∀ σ, SpecR (Host.step) (Kraken.label! getenv0Label)
     (fun m ↦ CallOk rt S σ [] m ∧ OutOk σ S m (reg m .rdi) 24 ∧ OutOk σ S m envLock 12 ∧ Apart (reg m .rdi) 24 envLock 12 ∧
       WordAt m.dmem envLock 4 0 ∧ SlotOk σ S m "getenv" [(reg m .rdi, 24), (envLock, 12)] ∧
       BytesAt m.dmem (reg m .rsi) ks ∧ CallerBytes σ S m (reg m .rsi) ks.length ∧
@@ -109,7 +109,7 @@ def CStrFromVecSpecR [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
       ∀ i < n, m'.dmem.get? (reg m' .rax + BitVec.ofNat 64 i) = m.dmem.get? (p + BitVec.ofNat 64 i))
 
 /-- `CStrFromVecSpecR` at one machine step. -/
-def CStrFromVecSpec [Host] (rt : Runtime) (S : Nat) : Prop := CStrFromVecSpecR (step1 Host.exe) rt S
+def CStrFromVecSpec [Host] (rt : Runtime) (S : Nat) : Prop := CStrFromVecSpecR (Host.step) rt S
 
 /-! ## `RawVecInner::finish_grow` of `alloc` -/
 
@@ -134,7 +134,7 @@ def GrowBytesSpecR [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
           m'.dmem.get? (q + BitVec.ofNat 64 i) = m.dmem.get? (reg m .rdx + BitVec.ofNat 64 i)))
 
 /-- `GrowBytesSpecR` at one machine step. -/
-def GrowBytesSpec [Host] (rt : Runtime) (S : Nat) : Prop := GrowBytesSpecR (step1 Host.exe) rt S
+def GrowBytesSpec [Host] (rt : Runtime) (S : Nat) : Prop := GrowBytesSpecR (Host.step) rt S
 
 /-! ## `Thread::new` -/
 
@@ -170,7 +170,7 @@ def ThreadNewSpecR [Host] (tr : Steps) (rt : Runtime) (S : Nat) : Prop :=
     (ThreadNewPost rt S σ p cap n)
 
 /-- `ThreadNewSpecR` at one machine step. -/
-def ThreadNewSpec [Host] (rt : Runtime) (S : Nat) : Prop := ThreadNewSpecR (step1 Host.exe) rt S
+def ThreadNewSpec [Host] (rt : Runtime) (S : Nat) : Prop := ThreadNewSpecR (Host.step) rt S
 
 end
 

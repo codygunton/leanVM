@@ -103,7 +103,7 @@ theorem setupChunk (hp : Placed code k) (h : SampleQueriesPre a s0 m)
     (ht : reg st.data .r13 = transcript m) (hl : reg st.data .r14 = u qs.length)
     (hrem : r ≠ 0) (htot : qs.length + r = count m)
     (hpc : st.pc = Host.addrOf (k + b7Offset)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       if per m = 0 then st'.pc = Kraken.Labels.label! label_10 ∧ EmptyChunk m a j r s qs st'.data
       else st'.pc = Kraken.Labels.label! label_7 ∧ Inner m a j r s qs 0 st'.data) st := by
   have hcap : count m ≤ 226 := count_le h

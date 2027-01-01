@@ -1,5 +1,6 @@
 module
 
+public import Kraken.X64.FsBase
 public import Kraken.X64.OmniSemantics
 public import Bridge.Elf.Infix
 
@@ -44,11 +45,18 @@ public class Host where
   /-- Two directives at the same address have the same offset in the executable. -/
   addr_determines_offset : ∀ j k, (layout.apply prog).addrOf j = (layout.apply prog).addrOf k →
     (layout.apply prog).sizeBefore j = (layout.apply prog).sizeBefore k
+  /-- The base of FS, the thread pointer, in the thread that runs the program. -/
+  tp : UInt64 := 0
 
 public instance [Host] : Kraken.Layout Host.prog := Host.layout
 
 /-- The laid out program. -/
 @[expose] public def Host.exe [Host] : Executable := Host.prog.toExecutable
+
+/-- A step of the laid out program in the thread whose FS base is `Host.tp`: it claims nothing of a state with another base. No step changes the base
+(`step1_fsBase`), so a run that starts with it is one of `step1` (`eventually_of_stepAt`). -/
+@[expose] public def Host.step [Host] (s : MachineState) (post : @Post MachineState) : Prop :=
+  stepAt Host.tp Host.exe s post
 
 /-- The address of the program's `k`th directive. -/
 @[expose] public def Host.addrOf [Host] (k : Nat) : Int64 := Host.exe.addrOf k
@@ -107,7 +115,7 @@ public theorem Host.eventually_of_interp {k : Nat} {d : Directive} {p : Program}
     (hdp : (d :: p).IsInfixAt Host.prog k) {post : @Post MachineState} {s : MachineData}
     (h : (d.interp s ⟨Host.addrOf k, Host.addrOf (k + 1)⟩
       (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All post) :
-    Eventually (step1 Host.exe) post ⟨s, Host.addrOf k⟩ := by
+    Eventually Host.step post ⟨s, Host.addrOf k⟩ := by
   have hd := hdp.cons.1
   have hsucc := Host.addrOf_succ hd
   match hsize : Host.layout.size k with
@@ -116,7 +124,7 @@ public theorem Host.eventually_of_interp {k : Nat} {d : Directive} {p : Program}
     have haddr : Host.addrOf (k + 1) = Host.addrOf k := by simpa [hsize] using hsucc
     simpa [haddr, inert_of_size_zero hd hsize _ ⟨_, _⟩ rfl, Kraken.Effects.All] using h
   | _ + 1 =>
-    refine .step _ post ?_ fun _ => .done _
+    refine .step _ post (fun _ ↦ ?_) fun _ => .done _
     unfold step1 Executable.step
     dsimp only
     rw [show Host.exe = Host.prog.toExecutable from rfl,

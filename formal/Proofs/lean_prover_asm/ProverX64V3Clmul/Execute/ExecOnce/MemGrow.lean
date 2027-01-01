@@ -311,7 +311,7 @@ theorem c1070_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sm : Nat
     (hgrow : Grow.GrowHoleAbortSpec c.rt Sm) (hlive : ∀ b ∈ c.σ.live, Apart b.1 b.2 c.fr.base (frameSize + 8))
     (hM : HeldM c bl M) (hnd : bl.Nodup) {n0 : Nat} (h36 : g 36 = BitVec.ofNat 64 n0) (h0 : 0 < n0) (hn0 : n0 < 2 ^ 63)
     (hA : AtD k c D c1070 (PGm c g0 bl M u h) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g' pt pg, (∀ j, j ≠ 170 → g' j = g j) ∧
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ ∃ g' pt pg, (∀ j, j ≠ 170 → g' j = g j) ∧
       g' 170 = pt.ptr ∧
       AtD k c D c1074 (PMem c g0 bl M u h pt pg ((n0 - 1) / 65536 + 1) n0 (fun _ ↦ Cell.unwritten)) g' st') st := by
   have hP : PGm c g0 bl M u h g st.data := hA.p

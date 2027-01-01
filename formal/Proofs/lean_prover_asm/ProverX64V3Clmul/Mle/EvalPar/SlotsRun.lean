@@ -96,8 +96,8 @@ theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
     {R : MachineState → Prop} (hT : ¬ FewThreads X.T → ∀ st, AtStop st → R st)
     (hA : ∀ st, Full → AllocStop st → R st)
     (cont : ∀ st σc linesc sl, AtTls k rt' S σ X lines m0 σc linesc pt table.length p hi sl st →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R st := by
   have hb0 := he.base
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
@@ -130,7 +130,7 @@ theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
   -- A failed allocation: `handle_error`, the alignment `128` in RDI.
   have hfail : ∀ {st' : MachineState}, st'.pc = Host.addrOf (k + 124) → reg st'.data .rsp - 8#64 = fb m0 →
       Mapped st'.data.dmem (fb m0) 312 → reg st'.data .rdi = BitVec.ofNat 64 128 → Full →
-      Eventually (step1 Host.exe) R st' := fun {st'} hpc hr hmap h13 hf ↦ by
+      Eventually (Host.step) R st' := fun {st'} hpc hr hmap h13 hf ↦ by
     exact alloc_of_walk hp wStop124 rfl 128 (.inr ⟨.rdi, stopRdi3, h13⟩) (by decide) hpc (hbase hr hmap).1
       (hbase hr hmap).2 fun st h ↦ hA _ hf h
   -- The walk to `posix_memalign`: the frame, `TOPOLOGY`, `posix_memalign`'s GOT slot.
@@ -537,7 +537,7 @@ theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
     (reg_of_keepsAll (fun r v h ↦ hm3.regs r v h) hkeep3 (by simp)).trans hr15
   have hvcx : reg st3.data .rcx = BitVec.ofNat 64 X.T := (hm3.regs _ _ hrcx3).trans hTv
   have fin : ∀ st', ZOut 193 k m0 q X.T st3.data.dmem (BitVec.ofNat 64 (2 ^ 63)) (reg m0 .rdx) X.T st' →
-      Eventually (step1 Host.exe) R st' := fun st' hz ↦ by
+      Eventually (Host.step) R st' := fun st' hz ↦ by
     have hz' := hz.mem
     have hmidF := hmid3.writes hz'.kept hz'.same (fun x hx ↦ (hslB.byte hla3 hx).2.1) fun x hx ↦ by
       obtain ⟨j, hj, rfl⟩ := eq_add_of_inRange hx
@@ -580,7 +580,7 @@ theorem slots_spec (hp : Placed code k) {Full : Prop} (hw : Weaker rt rt')
         exact (List.mem_cons.mp hb).symm.imp_right List.mem_singleton.mpr) }
   -- From 182: the last `T % 4` tags.
   have h182 : ∀ st', ZOut 182 k m0 q X.T st3.data.dmem (BitVec.ofNat 64 (2 ^ 63)) (reg m0 .rdx)
-      (4 * (X.T / 4)) st' → Eventually (step1 Host.exe) R st' := fun st' hz ↦ by
+      (4 * (X.T / 4)) st' → Eventually (Host.step) R st' := fun st' hz ↦ by
     obtain ⟨hax, hcx, hdx, hsp, hmem, hkeep⟩ := zero1hFacts
     refine fr_then hp wZero1h hz.pc hz.rsp (fun i hi ↦ hz.mem.kept _ (hgeo.fmap i hi)) hFnw (fun _ ↦ 0) 0
       (by simp [AllOf, Stop.RetOk]) ⟨fun st5 h5' hk5 hu5 ↦ ?_, trivial⟩

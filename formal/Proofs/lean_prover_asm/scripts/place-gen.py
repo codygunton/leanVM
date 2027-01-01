@@ -862,7 +862,7 @@ the Merkle sink (`TransformCall`), and `0x1000000` bytes of room in its heap (`w
 room in this host's heap (`host_rooms`). The theorem has no premise. No call of `drain` is on the way. -/
 theorem prove_commit_call : ∃ (_ : LibcWitness.Two.End) (k : Nat),
     NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! transformLabel ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! transformLabel ∧
       retOf st.data = Host.addrOf (k + 3568) ∧
         TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE
           WarmProve.cellW (WarmProve.scW (startOf cellsAt)) (Commit.zs 1024) (TwoState.mC slotOf (startOf cellsAt))
@@ -1169,7 +1169,7 @@ contracts hold here (`stand_contracts`). The run goes from the state of `prove_s
 `drain`. -/
 theorem prove_stand_call : ∃ (_ : LibcWitness.Two.End) (k : Nat),
     NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! transformLabel ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! transformLabel ∧
       retOf st.data = Host.addrOf (k + 3568) ∧
         TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE
           WarmProve.cellW (WarmProve.scW (startOf cellsAt)) (Commit.zs 1024) (TwoState.mC slotOf (startOf cellsAt))
@@ -1191,11 +1191,11 @@ thread. The second worker takes no claim.
 A stop inside `transform` is not excluded: the contract of `drain` lets an allocation in a claim fail. -/
 theorem prove_stand_transform : ∃ (_ : LibcWitness.Two.End) (k : Nat),
     NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Kraken.label! transformLabel ∧
+    Eventually (Host.step) (fun s ↦ s.pc = Kraken.label! transformLabel ∧
       TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE
         WarmProve.cellW (WarmProve.scW (startOf cellsAt)) (Commit.zs 1024) (TwoState.mC slotOf (startOf cellsAt))
         s.data ∧
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3568) ∧
+      Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3568) ∧
         TransformReturn (wrt 64) (transformStack 64) 4 TwoState.sT 2 LibcWitness.Two.pE LibcWitness.Two.wE
           WarmProve.cellW (WarmProve.scW (startOf cellsAt)) (Commit.zs 1024) (TwoState.mC slotOf (startOf cellsAt))
           s.data st.data) ∨ AtStop st) s)

@@ -81,8 +81,8 @@ variable [Host] {X : LX} {s : LG} {I : Nat} {st st' : MachineState} {R : Machine
 theorem LX.NoRoom.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h : X.NoRoom s st)
     (hr : LinksRehashKept X.c.rt (X.c.S + walkFrame)) {f : Nat → List Nat} (hf : X.MapOk f s.mp)
     (kS : ∀ st', AllocAbort st' → R st')
-    (kM : ∀ s' st', X.Miss s' st' → X.MapOk f s'.mp → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kM : ∀ s' st', X.Miss s' st' → X.MapOk f s'.mp → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hI := h.inn
   refine run_stop (hr _ _ _ _) h.pc (hI.lh.tablePre hX.geo h.rsp hI.df h.rdi) kS fun st1 h1 h2 ⟨hP, hh⟩ ↦ ?_
   obtain ⟨σ', ctrl', g', lvh', hs, H, hgr⟩ := hI.lh.rehash hX.geo h.rsp h.rdi hP hh
@@ -128,7 +128,7 @@ theorem LX.Hit.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : 
     (hrs : ReserveAlloc coreReserveSym 4 4 X.c.rt (X.c.S + walkFrame)) (h : X.Hit s I st)
     (hB : (s.g.val I).length + l.length < 2 ^ 59)
     (kS : ∀ st', AllocAbort st' → R st') (k : ∀ lvh' σ' st', X.Got 2957 ⟨σ', s.ctrl, s.g, s.mp, lvh'⟩ I l st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have hI := h.inn
   have h0 := hI.lh.mask_ne h.le h.full
   obtain ⟨w8, -, w24⟩ := bucket_words hI.lh h.le h.full
@@ -160,7 +160,7 @@ theorem LX.Hit.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : 
     simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq]
     omega
   have to2957 : ∀ {st' : MachineState}, Match E wEntry.S1 st'.data → st'.pc = Host.addrOf (X.c.k + 2957) →
-      (s.lvh I).cap.toNat - (s.g.val I).length ≥ l.length → Eventually (step1 Host.exe) R st' :=
+      (s.lvh I).cap.toNat - (s.g.val I).length ≥ l.length → Eventually (Host.step) R st' :=
     fun {st'} hm hpc hroom ↦ by
     obtain ⟨hat, hI', -, hr⟩ := LX.leafQ hI K (lkG_e (by decide)) (lkG_e (by decide)) (lkG_e (by decide)) hm
       wEntry_leaf.2 hpc
@@ -241,7 +241,7 @@ theorem LX.Got.blk {i : Nat} (hW : X.W l vp cap) (h : X.Got i s I l st) :
 /-- **`memcpy`** (`2957` to `2965`): the item's list in the room past the entry's elements. -/
 theorem LX.Got.copy {rt : Runtime} (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
     (hcp : MemcpySpec rt (X.c.S + walkFrame)) (h : X.Got 2957 s I l st)
-    (k : ∀ st', X.Got 2965 s I l st' → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+    (k : ∀ st', X.Got 2965 s I l st' → Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have hI := h.inn
   have h0 := hI.lh.mask_ne h.le h.full
   obtain ⟨-, w16, -⟩ := bucket_words hI.lh h.le h.full
@@ -348,7 +348,7 @@ theorem LX.Got.copy {rt : Runtime} (hp : Placed code X.c.k) (hL : Layout X.c) (h
 theorem LX.Got.len (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (hW : X.W l vp cap)
     (h : X.Got 2965 s I l st) {f : Nat → List Nat} (hf : X.MapOk f s.mp)
     (k : ∀ s' st', X.Dn (fun c ↦ if c = X.key.toNat then f c ++ l else f c) s' st' → R st') :
-    Eventually (step1 Host.exe) R st := by
+    Eventually (Host.step) R st := by
   have hI := h.inn
   have h0 := hI.lh.mask_ne h.le h.full
   obtain ⟨hA, K⟩ := LX.bkt_cut hL hX hI h.at' h.le h.full h.r13 (C := cCopied) rfl (by lkregs)
@@ -451,10 +451,10 @@ theorem LX.item_walk {rt : Runtime} (hp : Placed code X.c.k) (hL : Layout X.c) (
     (hB : (f X.key.toNat).length + l.length < 2 ^ 59) {F n pos stride : Nat}
     (h : X.Ml s F n pos stride st) (kS : ∀ st', AllocAbort st' → R st')
     (k : ∀ s' st', X.Dn (fun c ↦ if c = X.key.toNat then f c ++ l else f c) s' st' → R st') :
-    Eventually (step1 Host.exe) R st := by
-  have hit : ∀ {s' I' st'}, X.MapOk f s'.mp → X.Hit s' I' st' → Eventually (step1 Host.exe) R st' := fun hf' h' ↦
+    Eventually (Host.step) R st := by
+  have hit : ∀ {s' I' st'}, X.MapOk f s'.mp → X.Hit s' I' st' → Eventually (Host.step) R st' := fun hf' h' ↦
     h'.step hp hL hX hW hrs (h'.short hf' hB) kS fun _ _ _ h1 ↦ h1.copy hp hL hX hW hcp fun _ h2 ↦ h2.len hp hL hX hW hf' k
-  have miss : ∀ {s' st'}, X.MapOk f s'.mp → X.Miss s' st' → Eventually (step1 Host.exe) R st' := fun {s' st'} hf' h' ↦
+  have miss : ∀ {s' st'}, X.MapOk f s'.mp → X.Miss s' st' → Eventually (Host.step) R st' := fun {s' st'} hf' h' ↦
     (LX.slot_walk (R := fun st1 ↦ ∃ I, X.InsW s' I st1) hp hL hX h' fun I _ h1 ↦ ⟨I, h1⟩).bind fun st1 ⟨I, h1⟩ ↦
       (h1.step (R := fun st2 ↦ ∃ s2, X.Hit s2 I st2 ∧ X.MapOk f s2.mp) hp hL hX hW hf' fun s2 _ h2 h3 ↦
         ⟨s2, h2, h3⟩).bind fun st2 ⟨_, h2, h3⟩ ↦ hit h3 h2

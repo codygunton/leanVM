@@ -14,7 +14,7 @@ library function (`libLabels`), of which nothing is said here.
 The proofs of the pinned functions already show that no region of their walks holds a byte that the runtime owns. So
 they are stated for any step relation `tr` that takes such steps (`Takes rt tr`):
 
-- `step1 Host.exe`, one machine step: the functions' contracts;
+- `Host.step`, one machine step: the functions' contracts;
 - `Off N`, for a runtime that owns `N`: the contracts, by runs that stay off `N`.
 
 `SpecOrStopR`, `SpecOrAllocR`: `SpecOrStop` and `SpecOrAlloc` (`ProverX64V3Clmul/Shim/Spec.lean`) under `tr`;
@@ -41,7 +41,7 @@ def libLabels : List Label :=
 from its entry. -/
 def Off [Host] (N : BitVec 64 → Prop) : Steps := fun s P ↦
   step1Acc (fun q ↦ ¬ N q) (fun q ↦ ¬ N q) Host.exe s P ∨
-    ∃ l ∈ libLabels, s.pc = Kraken.label! l ∧ Eventually (step1 Host.exe) P s
+    ∃ l ∈ libLabels, s.pc = Kraken.label! l ∧ Eventually (Host.step) P s
 
 /-- **`tr` takes the steps that stay off what the runtime owns, and the library's calls.** -/
 class Takes [Host] (rt : Runtime) (tr : Steps) : Prop where
@@ -73,7 +73,7 @@ section
 variable [Host] {rt : Runtime} {tr : Steps} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} {l : Label}
 
 /-- One machine step takes them. -/
-instance takes_step1 : Takes rt (step1 Host.exe) where
+instance takes_step1 : Takes rt (Host.step) where
   lift := fun _ _ _ _ _ h ↦ Kraken.Effects.AllAcc.all h
   lib := fun _ _ _ _ h ↦ h
 

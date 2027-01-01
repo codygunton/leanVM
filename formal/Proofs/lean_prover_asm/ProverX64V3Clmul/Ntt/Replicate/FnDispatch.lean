@@ -131,7 +131,7 @@ theorem pool_dispatch (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Ntt.Re
     (h : X.Pre rt) (hT : 2 ≤ X.T) (hN : 2 ≤ ntask X.cap) {Smc : Nat}
     (hd : TaskDrains rt (replStack Smc) X.cell X.sc.off) (hbud : rt.budget ≤ Smc)
     (hSd : replStack Smc + drainFrame + 176 ≤ X.S) {σ1 : RtState} {st0 : MachineState} (h0 : AtOpen k rt X σ1 st0) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ σ' lc, AtWait k rt X σ' lc st) st0 := by
+    Eventually (Host.step) (fun st ↦ ∃ σ' lc, AtWait k rt X σ' lc st) st0 := by
   have hS : 176 ≤ X.S := by omega
   obtain ⟨hfb, h1, h2, hFmap, hFnw⟩ := h.geo hS
   unfold NoWrap at hFnw

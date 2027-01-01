@@ -157,7 +157,7 @@ theorem cnt_inline (hp : Placed code k) {rt : Runtime} {S Sa : Nat}
     {st0 st st' : MachineState} (hc : CHead k rt Sa R it base L σ d st0 st)
     (hpc : st'.pc = Host.addrOf (k + 4070))
     (ho : ChainOut R it (reg st.data .rax) tot seg L P st.data.dmem st'.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + 4567) ∧
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + 4567) ∧
       s.data.dmem = tasksRun (countsTask tot seg L P) ((P + 4096 - 1) / 4096) st'.data.dmem ∧
       reg s.data .rsp = R ∧ reg s.data .rax = it ∧ s.data.df = st'.data.df) st' := by
   obtain ⟨hf, hs⟩ := cnt_scanOk h hc ho

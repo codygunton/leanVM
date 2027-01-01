@@ -121,8 +121,8 @@ theorem Hp.free {Ls Ls' : List (BitVec 64 × Nat)} {st : MachineState} (h : Hp c
       Hp c 16 X Ls' dr m0 σ' st'.data → σ'.live = σ.live.erase b → SameThreads σ σ' →
       (∀ x ∈ σ.live, x ≠ b → (∀ q, InRange x.1 x.2 q → ¬ skipK.Stk c q) →
         x ∈ σ'.live ∧ ∀ q, InRange x.1 x.2 q → st'.data.dmem.get? q = st.data.dmem.get? q) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hbl := h.live b hb
   have hbS : ∀ q, InRange b.1 b.2 q → ¬ skipK.Stk c q := fun q hq ↦ h.ls.off q (.inr ⟨b, hb, hq⟩)
   refine free_call_off hfree hpc (h.ls.rtPre hSi) h.ls.df (n := b.2) (by rw [hdi]; exact hbl)
@@ -161,8 +161,8 @@ theorem LSt.calloc {st : MachineState} (h : LSt c 8 X dr m0 σ st.data)
         ∀ q, InRange (reg st'.data .rax) n q → ¬ X q ∧ ¬ skipK.Stk c q ∧ ∀ x ∈ σ.live, ¬ InRange x.1 x.2 q)) →
       (∀ x ∈ σ.live, (∀ q, InRange x.1 x.2 q → ¬ skipK.Stk c q) →
         ∀ q, InRange x.1 x.2 q → st'.data.dmem.get? q = st.data.dmem.get? q) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   refine calloc_call hca hpc (h.rtPre hSi) (by rw [hdi]; exact hn) h.df fun st' σ' h1 h2 h3 h4 hF hres ↦ ?_
   have L := h.call hSi (D := fun _ ↦ False) hF h2 h4 (fun q hq ↦ .inl hq) (fun _ h ↦ h.elim) fun _ h ↦ h.elim
   refine cont st' σ' h1 (fun r hr ↦ h3.1 r hr) L hF.2.2.2.2.2.2.1 ?_ fun x hx hxS q hq ↦ ?_
@@ -245,8 +245,8 @@ theorem Hp.walkFree {Ls Ls' : List (BitVec 64 × Nat)} {st1 : MachineState} {m :
       Adv c X Ls Ls' dr' σ m σ' st'.data →
       (∀ {o v : Nat}, 16 ≤ o → o + 8 ≤ 74480 → WordAt st1.data.dmem (c.base + BitVec.ofNat 64 o) 8 v →
         WordAt st'.data.dmem (c.base + BitVec.ofNat 64 o) 8 v) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st1 := by
   refine H1.1.rebase.free hSi hfree hpc hdi hb hsub fun st' σ' h1 h2 H2 hl ht hc ↦ ?_
   refine cont st' σ' (h1.trans hret) h2 ⟨H1.1.trans H2 (fun x hx ↦ (hsub x hx).1) (fun _ h ↦ h)
     (fun ab hab ↦ List.mem_singleton.mp hab ▸ H1.1.ls.low), fun x hx ↦ (hsub x hx).1, ht, fun x hx hn ↦ ?_,

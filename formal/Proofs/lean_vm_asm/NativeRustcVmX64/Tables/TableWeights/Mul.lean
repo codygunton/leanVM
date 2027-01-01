@@ -79,7 +79,7 @@ private theorem mul_step (hp : Placed code k)
       (∀ dst src, Rebind (after (mulBlock j) (mulStart j)) dst src →
         dst.eval (localEnv m s'.data) = src.eval (Env.ofMachine s.data
           ((fb m, F + 8) :: rs) (fun _ ↦ 0) (Host.addrOf (k + advanceOffset j)).toBitVec)) →
-      Eventually (step1 Host.exe) R s') : Eventually (step1 Host.exe) R s := by
+      Eventually (Host.step) R s') : Eventually (Host.step) R s := by
   let env := Env.ofMachine s.data ((fb m, F + 8) :: rs) (fun _ ↦ 0)
     (Host.addrOf (k + advanceOffset j)).toBitVec
   have hnext : k + mulOffset j + (mulBlock j).length = k + advanceOffset j := by
@@ -285,7 +285,7 @@ theorem next_mul (hp : Placed code k)
     (hS : StackOk m tableWeightsStack) {c j : Nat} (hj : 0 < j) (hj' : j < 6)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + mulOffset j))
     (hI : Round m c j s.data) (hP : Parts m c j s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + advanceOffset j) ∧
+    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + advanceOffset j) ∧
       Round m c (j + 1) s'.data ∧ (j < 5 → Parts m c (j + 1) s'.data)) s := by
   refine mul_step hp hmul hS hj' hpc hI (rs := []) (hI.body.wf hS hF) (mid_match hj hI) ?_
     fun s' hc hI' he ↦ .done _ ⟨hc, hI', fun h ↦ transport_parts hj h hP he⟩
@@ -301,7 +301,7 @@ theorem first_mul (hp : Placed code k)
     (h2 : reg s.data .r9 = (ch m c).c2.toBitVec)
     (hT : ∀ x : BitVec 64, x = (ch m c).c0.toBitVec →
       ewArg (reg s.data .rbp ^^^ x) (reg s.data .r14) (reg s.data .rsi) = fac m c) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b4Offset) ∧
+    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + b4Offset) ∧
       Round m c 1 s'.data ∧ Parts m c 1 s'.data) s := by
   let e := elemEnv m s.data F (reg m .r8) c (Host.addrOf (k + advanceOffset 0)).toBitVec
   have hlt : c < (reg m .r9).toNat := hI.lt

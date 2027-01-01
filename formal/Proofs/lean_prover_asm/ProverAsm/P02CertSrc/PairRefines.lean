@@ -176,8 +176,8 @@ theorem SecCode.relaxed_refines (hX : lay.structuralOkExt spec X = true) {s : Fl
       (∀ bs, f.vaddrToSlice s.vaddr s.byteLen = some bs → (bs.extract (secOffset s j) (secOffset s j + 12)).data.toList = relaxedBytes) ∧
       (TlsGetAddrSpec rt S tp → PltJmp "__tls_get_addr" → ∀ {m : MachineData}, PairPre rt S σ l m → WordAt m.dmem tp 8 tp.toNat →
         ∀ {s' : MachineState}, MovFs0 tp ⟨m, Host.addrOf k⟩ s' → ∀ {Q : MachineState → Prop},
-        (∀ m', PairPost rt S σ tp m m' → Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + 2)⟩) →
-        Eventually (step1 Host.exe) Q ⟨m, Host.addrOf k⟩ ∧ Eventually (step1 Host.exe) Q s') := by
+        (∀ m', PairPost rt S σ tp m m' → Eventually (Host.step) Q ⟨m', Host.addrOf (k + 2)⟩) →
+        Eventually (Host.step) Q ⟨m, Host.addrOf k⟩ ∧ Eventually (Host.step) Q s') := by
   let host : Host := mkX64HostExt spec lay X hX
   obtain ⟨k, hinf, h7, h5, hadr, hby⟩ := h.pair_site hX hs hl hj
   exact ⟨k, hadr, hby, @fun htls hplt _ hpre hself _ hmov _ cont ↦ TlsPair.relaxed_refines htls hplt hinf h7 h5 hpre hself hmov cont⟩

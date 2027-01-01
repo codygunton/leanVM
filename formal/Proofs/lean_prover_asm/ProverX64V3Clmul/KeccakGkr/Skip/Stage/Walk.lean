@@ -192,7 +192,7 @@ theorem carry_ok {k : Nat} (hp : Placed code k) {jt : List (Nat × Nat)} {cuts :
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hA : AtCut slay N V st.data) {W : List Write} (hW : ∀ w ∈ W, carryB wr w = true ∧ ∀ i < w.n,
       st.data.dmem.get? ((slay.env st.data V).base w.r + BitVec.ofNat 64 (w.off + i)) = some (byteOf (w.v.eval (slay.env st.data V)) i))
     {R : List (Reg64 × Sym)} (hR : ∀ p ∈ R, p.1 ∈ keep ∧ closedB p.2 = true ∧ st.data.regs.get64 p.1 = p.2.eval (slay.env st.data V)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ (∃ lf, run code jt cuts i (slay.S N) = some [lf] ∧ P lf.S = true ∧ Match (slay.env st.data V) lf.S st'.data) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ (∃ lf, run code jt cuts i (slay.S N) = some [lf] ∧ P lf.S = true ∧ Match (slay.env st.data V) lf.S st'.data) ∧
       AtCut slay ⟨N'.regs ++ R, N'.words ++ W, []⟩ V st'.data ∧ Keeps slay V st.data st'.data) st := by
   unfold walkB at h
   split at h

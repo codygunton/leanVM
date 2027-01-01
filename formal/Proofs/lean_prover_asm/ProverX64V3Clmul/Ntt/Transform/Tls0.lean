@@ -84,7 +84,7 @@ docstring): the `tls_index` at RDI mapped and not wrapping around, and, for its 
 `IN_TASK` mapped and `0`. -/
 theorem Pre.s430 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c430 c.P430 g st) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', c.AtTls k g' s) st := by
+    Eventually (Host.step) (fun s => ∃ g', c.AtTls k g' s) st := by
   obtain ⟨_, _, -, -, -, hrcx, -⟩ := hp.args
   have e2 : ((c430.envAt k g st.data).vars 2).toNat = c.a.start :=
     (congrArg BitVec.toNat (hA.fixed.regs .rcx)).trans hrcx

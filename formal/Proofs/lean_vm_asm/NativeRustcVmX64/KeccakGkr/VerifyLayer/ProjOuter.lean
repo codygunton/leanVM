@@ -30,10 +30,10 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {c : KeccakClaimW} {m0 :
 theorem maskAdd (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : MachineData}
     (h : MaskTerm m0 a c p s1 j i d) {R : MachineState → Prop}
     (done : ∀ d', Masked m0 a c p s1 j d' →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b6Offset)⟩)
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + b6Offset)⟩)
     (next : ∀ d', MaskHead m0 a c p s1 j (i + 1) d' →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b12Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b11Offset)⟩ := by
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + b12Offset)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + b11Offset)⟩ := by
   let E := envB m0 d [] (fun _ ↦ 0) 0
   have hwf : E.WF := wf0 (pre_stack hpre) h.head.outer.core.body
   have hm : Match E bodyS d :=
@@ -90,8 +90,8 @@ theorem maskAdd (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Machi
 theorem maskScan (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {i : Nat} {d : MachineData}
     (h : MaskHead m0 a c p s1 j i d) {R : MachineState → Prop}
     (done : ∀ d', Masked m0 a c p s1 j d' →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b6Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b12Offset)⟩ :=
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + b6Offset)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + b12Offset)⟩ :=
   maskSelect hp hpre h fun _ ht ↦ maskAdd hp hpre ht done fun _ hn ↦ maskScan hp hpre hn done
 termination_by c.mu.size - i
 decreasing_by have := hn.lt; omega
@@ -100,8 +100,8 @@ decreasing_by have := hn.lt; omega
 theorem masked (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : MachineData}
     (h : PHead m0 a c p s1 j d) {R : MachineState → Prop}
     (done : ∀ d', Masked m0 a c p s1 j d' →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b6Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b8Offset)⟩ := by
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + b6Offset)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + b8Offset)⟩ := by
   let E := envB m0 d [] (fun _ ↦ 0) 0
   have hwf : E.WF := wf0 (pre_stack hpre) h.core.body
   have hm : Match E bodyS d := match_ofMachine ⟨rfl, trivial⟩ ⟨h.core.body.rsp, trivial⟩ trivial trivial trivial

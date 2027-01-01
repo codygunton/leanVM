@@ -227,8 +227,8 @@ theorem walk_one {k : Nat} {m0 : MachineData} {fsz' : Nat} {Out : BitVec 64 → 
     {cuts : List Nat} (hp : Placed code k) (hA : At2 k m0 fsz' Out H A P g st rel) {lv : List Leaf}
     {lf : Leaf} (hw : run code jt cuts A.i A.S = some lv) (hlv : LeavesOf lv lf)
     (hret : lf.stop.RetOk (A.envAt k g st.data) k) {R : MachineState → Prop}
-    (cont : ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (cont : ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   rcases hlv with rfl | ⟨l0, i, c, b, rfl, hd, hcb⟩
   · exact At2.walk hp hA hw ⟨hret, trivial⟩ ⟨cont, trivial⟩
   · simp only [deadLeaf, Bool.and_eq_true, decide_eq_true_eq] at hd
@@ -316,7 +316,7 @@ theorem qi_call (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤
     (hc : callSt A B l [] p rX ws rX od rX os len lf = true)
     (hv : ∀ q ∈ ws, ∀ j, q.2.1 = .var j → j < 96) (hws : ∀ q ∈ ws, q.1 + q.2.2 ≤ 464)
     (hod : od + len ≤ 464) (hos : os + len ≤ 464) (hlen : 0 < len) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (r.In S B (QI rt r cj w ex k D xb L i (cpF (stF f ws) (stF f ws) od os len) E)) st := by
   obtain ⟨ns, nR, nT, v, d0, X, hcx, hX, hXa, hXL, hiL, hL, hXh, hRX, hag, hmap, hE⟩ := hA.p
   simp only [callSt, Bool.and_eq_true] at hc
@@ -476,7 +476,7 @@ theorem qi_leaf (hr : r.Ok rt S) (hS : fsz ≤ S) {A B : Cut2} (hrs : A.rs.take 
           (B.regions (gOf (σch rX e0 cnt) (A.envAt r.k g st.data)))[q2]? = some (b2, m2) →
           blk q1 ≠ blk q2))
     (hBch : ∀ j < cnt, B.rs[p + j]? = some (101 + j, 368)) (hAd : A.dirty = dirty0) :
-    Eventually (step1 Host.exe) (r.In S B (QI rt r cj w ex k D xb L i (stF f ws) E)) st := by
+    Eventually (Host.step) (r.In S B (QI rt r cj w ex k D xb L i (stF f ws) E)) st := by
   obtain ⟨ns, nR, nT, v, d0, X, hcx, hX, hXa, hXL, hiL, hL, hXh, hRX, hag, hmap, hE⟩ := hA.p
   simp only [atSt, Bool.and_eq_true] at hc
   have hal := atLeaf_sound hc.1

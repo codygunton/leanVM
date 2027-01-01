@@ -16,7 +16,7 @@ import ProverAsm.Heavy
 
 The values are named at the first state of each stretch, before the runs from it. So this is the order of `P08ExecutionPublication`, by one theorem on states and not for each execution apart.
 
-**The step relations are the reader's.** With `tr s P := s.pc ∉ exits ∧ ¬ AtStop s ∧ ¬ AtAllocFailure s ∧ step1 Host.exe s P` a stretch has the form of the text's `Before`. Then `tc` must have the same limits: the callees come to no exit and no stop before their ends (`LegCallees`), which is a premise here.
+**The step relations are the reader's.** With `tr s P := s.pc ∉ exits ∧ ¬ AtStop s ∧ ¬ AtAllocFailure s ∧ Host.step s P` a stretch has the form of the text's `Before`. Then `tc` must have the same limits: the callees come to no exit and no stop before their ends (`LegCallees`), which is a premise here.
 The page count is the serial run's, or one more (`PagesOf`); `nested_pages` has each choice that the executor's contract has.
 -/
 

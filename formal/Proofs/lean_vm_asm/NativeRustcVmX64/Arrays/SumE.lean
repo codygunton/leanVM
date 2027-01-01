@@ -64,7 +64,7 @@ private theorem finish {m : MachineData} {s : MachineState} {b : List Directive}
     (hw0 : ∀ j < 8, findWrite 1 (0 + j) S.mem = some (.reg .r8, j))
     (hw1 : ∀ j < 8, findWrite 1 (0 + 8 + j) S.mem = some (.reg .rcx, j))
     (hw2 : ∀ j < 8, findWrite 1 (0 + 16 + j) S.mem = some (.reg .rax, j)) :
-    Eventually (step1 Host.exe) (Post m) s := by
+    Eventually (Host.step) (Post m) s := by
   have hS := hpre.1
   have hO := hpre.2.2.2.1
   let e := Env.ofMachine s.data [(stackBelow m 0, 8), (out m, 24)]
@@ -121,14 +121,14 @@ private theorem readVal {m s : MachineData} {n i o j : Nat} (hb : Base m s) (hj 
 
 private theorem finishPair (hp : Placed code k) {m : MachineData} {s : MachineState}
     (hpre : SumEPre m) (hb : Base m s.data) (ha : sumRegs s.data = acc m (len m))
-    (hpc : s.pc = Host.addrOf (k + b4Offset)) : Eventually (step1 Host.exe) (Post m) s :=
+    (hpc : s.pc = Host.addrOf (k + b4Offset)) : Eventually (Host.step) (Post m) s :=
   finish hpre hb ha (b4_in_code.trans hp.1 (by simp [b4])) run_b4 hpc
     (by decide +kernel) rfl (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
 private theorem tail (hp : Placed code k) {m : MachineData} {s : MachineState} {i : Nat}
     (hpre : SumEPre m) (hb : Base m s.data) (ha : sumRegs s.data = acc m i)
     (hi : i + 1 = len m) (h9 : reg s.data .r9 = BitVec.ofNat 64 i)
-    (hpc : s.pc = Host.addrOf (k + b8Offset)) : Eventually (step1 Host.exe) (Post m) s := by
+    (hpc : s.pc = Host.addrOf (k + b8Offset)) : Eventually (Host.step) (Post m) s := by
   let e := Env.ofMachine s.data [(atIndex m i, 24)]
   have hwf := atRead hpre hb (n := 24) (i := i) (by decide) (by omega)
   have hm : Match e tailS s.data := by
@@ -168,7 +168,7 @@ private structure Inv (m : MachineData) (i : Nat) (s : MachineData) : Prop where
 
 private theorem pair (hp : Placed code k) {m : MachineData} {s : MachineState} {i : Nat}
     (hpre : SumEPre m) (hpc : s.pc = Host.addrOf (k + b6Offset)) (hI : Inv m i s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ Post m s' ∨ (s'.pc = Host.addrOf (k + b6Offset) ∧ Inv m (i + 1) s'.data)) s := by
+    Eventually (Host.step) (fun s' ↦ Post m s' ∨ (s'.pc = Host.addrOf (k + b6Offset) ∧ Inv m (i + 1) s'.data)) s := by
   have hlen : len m ≤ 16 := hpre.2.1
   have hlt := hI.lt
   let e := Env.ofMachine s.data [(atIndex m (2 * i), 48)]

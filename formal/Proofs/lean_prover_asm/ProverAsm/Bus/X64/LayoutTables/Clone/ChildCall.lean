@@ -78,7 +78,7 @@ theorem child_call (hIH : CloneAt Stp rt Sr (h - 1)) (hSr : cloneStack Sr h ≤ 
       (gC σc [] (resC o rj) (A.envAt k g st.data) st2.data (rj + 2)).toNat = count (edgesOf n)[j] →
       st2.data.df = false →
       P' (gC σc [] (resC o rj) (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
         (∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) B P' g' st2 (rtRel σ0.own)) ∨
       Stp st2) st1 := by
   have hS : 192 ≤ S := by unfold cloneStack at hSr; omega

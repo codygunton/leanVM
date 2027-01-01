@@ -56,9 +56,9 @@ structure PassLib [Host] (c : Ctx) : Prop where
 sets the pool up goes on as another call (`Ctx.rebase`). `serial`: from the head to the dispatch, or to the end of a pass without one. `launch`: from the
 dispatch through the workers, the merge and the drops, or to the return (a failed dispatch). The code returns only in a pass that ends the model's run (`LastPass`). -/
 structure TurnsTo [Host] (Q : Ctx → MachineState → Prop) (G : Ctx → Prop) (I : WalkState GPow → Prop) (Stop : MachineState → Prop) : Prop where
-  serial : ∀ {c s st}, G c → I s → Face44 c s st → Eventually (step1 Host.exe)
+  serial : ∀ {c s st}, G c → I s → Face44 c s st → Eventually (Host.step)
     (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ (Q c st' ∧ LastPass c s) ∨ Stop st') st
-  launch : ∀ {c s st}, G c → I s → Face1873 c s st → Eventually (step1 Host.exe)
+  launch : ∀ {c s st}, G c → I s → Face1873 c s st → Eventually (Host.step)
     (fun st' ↦ (∃ c' t yp p n, G c' ∧ Dispatched c' s t yp p n st') ∨ (∃ c', G c' ∧ Q c' st' ∧ LastPass c' s) ∨ Stop st') st
 
 /-- **The two halves of a pass**, with `AtRet` at the epilogue (`TurnsTo`). -/
@@ -72,7 +72,7 @@ variable [Host] {Q : Ctx → MachineState → Prop} {G : Ctx → Prop} {c : Ctx}
 
 /-- **One pass**: back at the head with more steps, or the epilogue where the model's pass does not go on, or a stop. The call may be another one of `G` then. -/
 theorem pass (hG : ∀ {c}, G c → PassLib c) (R : TurnsTo Q G I Stop) (hI : ∀ {c}, G c → PassKeeps c I) (hc : G c)
-    (hs : I s) (h : Face44 c s st) : Eventually (step1 Host.exe) (fun st' ↦
+    (hs : I s) (h : Face44 c s st) : Eventually (Host.step) (fun st' ↦
       (∃ c' w, G c' ∧ (s.2.1.steps < w.2.1.steps ∧ s.2.1.steps < maxSteps) ∧ I w ∧ Face44 c' w st') ∨ (∃ c', G c' ∧ Q c' st' ∧ LastPass c' s) ∨ Stop st') st := by
   refine (R.serial hc hs h).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨y, w, es', bl, σ, tb, hw, hq, h1⟩ | h1 | h1
@@ -92,7 +92,7 @@ theorem pass (hG : ∀ {c}, G c → PassLib c) (R : TurnsTo Q G I Stop) (hI : �
 /-- **All the passes**, from the loop's head to the epilogue of a call of `G`, or to a stop. -/
 theorem passes (hG : ∀ {c}, G c → PassLib c) (R : TurnsTo Q G I Stop) (hI : ∀ {c}, G c → PassKeeps c I)
     (c : Ctx) (s : WalkState GPow) (st : MachineState) (hc : G c) (hs : I s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ Q c' st') ∨ Stop st') st := by
+    Eventually (Host.step) (fun st' ↦ (∃ c', G c' ∧ Q c' st') ∨ Stop st') st := by
   refine (pass hG R hI hc hs h).bind fun st1 h1 ↦ ?_
   rcases h1 with ⟨c', w, hc', hlt, hw, h1⟩ | ⟨c', hc', h1, -⟩ | h1
   · exact passes hG R hI c' w st1 hc' hw h1
@@ -105,7 +105,7 @@ decreasing_by omega
 theorem segRun_passes {S0 off : Nat} {tbk cell : BitVec 64} (hG : ∀ {c}, G c → PassLib c) (R : TurnsTo Q G I Stop) (hI : ∀ {c}, G c → PassKeeps c I)
     (hcG : G c) (hpre : StartPre c) (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S)
     (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ Q c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
+    Eventually (Host.step) (fun st' ↦ (∃ c', G c' ∧ Q c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   (segRun_head (hG hcG).placed hpre (hG hcG).layout hc hS htb hpool).bind fun st1 ⟨σ, h, _⟩ ↦
     passes hG R hI c c.x0 st1 hcG h0 ⟨[], c.bl0, σ, c.tb0, h⟩
 

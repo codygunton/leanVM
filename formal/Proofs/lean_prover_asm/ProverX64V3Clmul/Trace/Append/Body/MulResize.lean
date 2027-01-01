@@ -67,7 +67,7 @@ variable [Host]
 theorem tab_rsz_head {T : Tab} {Y : RszLay} (hR : RszAs T Y) {k : Nat} (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X)
     (hi : RInit rt S m0 K X X.d0) {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MR72 Y k rt S m0 K X st' ∨ MRsv Y T X st' ∨
+    Eventually (Host.step) (fun st' ↦ MR72 Y k rt S m0 K X st' ∨ MRsv Y T X st' ∨
       MRszEnd Y k rt S m0 K X st') st := by
   obtain ⟨hpc, hrsp, hdf, hd0⟩ := h
   have hF := hy.frame
@@ -254,7 +254,7 @@ theorem tab_rsv {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {Y : Rsz
     (hp2 : Placed T.rsv k2) {rt : Runtime} {S : Nat} (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : MRsv Y T X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MR72 Y k rt S m0 K X st' ∨ Stp st') st := by
+    Eventually (Host.step) (fun st' ↦ MR72 Y k rt S m0 K X st' ∨ Stp st') st := by
   obtain ⟨hpc, hlt, hrsp, hdf, hd0, hrbx, hr12, hr15, hrdi⟩ := h
   have hroom := hlt
   replace hlt : X.c0 < chunksOf X.E := Nat.lt_of_le_of_lt hi.c0cap hlt
@@ -400,7 +400,7 @@ theorem tab_rsv {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {Y : Rsz
 theorem tab_r72_done {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {Y : RszLay} (hR : RszAs T Y) (hfail : FailStops Stp T) {k : Nat} (hp : Placed T.seg k) {rt : Runtime}
     {S : Nat} (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {st : MachineState} (h : MR72 Y k rt S m0 K X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd Y k rt S m0 K X st' ∨ Stp st') st :=
+    Eventually (Host.step) (fun st' ↦ MRszEnd Y k rt S m0 K X st' ∨ Stp st') st :=
   Eventually.bind (tab_r72 hR hp hy hx h) fun _ h1 ↦
     (tab_mal_loop (Stp := Stp) hR hfail hp hmal hy hx h1.1 rfl).mono fun _ h2 ↦ h2.imp_left fun
       ⟨⟨hpc, σ, hc, cp, hs, g1, g2, g3, g4⟩, hr⟩ ↦
@@ -413,7 +413,7 @@ theorem tab_resizeR {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} {Y :
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd Y k rt S m0 K X st' ∨ Stp st') st := by
+    Eventually (Host.step) (fun st' ↦ MRszEnd Y k rt S m0 K X st' ∨ Stp st') st := by
   refine Eventually.bind (tab_rsz_head hR hp hy hx hi h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1 | h1
   · exact tab_r72_done (Stp := Stp) hR hfail hp hmal hy hx h1
@@ -429,7 +429,7 @@ theorem tab_resize {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} (hR :
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd mulLayR k rt S m0 K X st' ∨ Stp st') st :=
+    Eventually (Host.step) (fun st' ↦ MRszEnd mulLayR k rt S m0 K X st' ∨ Stp st') st :=
   tab_resizeR (Stp := Stp) (hR.as hM) (hR.failStops (Stp := Stp) hp1) hp hp2 hmal hres hy hx hi h
 
 /-- **The `MUL` table's chunks resized** (`tab_resize` at the `MUL` table's code). -/
@@ -438,7 +438,7 @@ theorem mul_resize {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 k2 : Nat}
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts mulTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MRszEnd mulLayR k rt S m0 K X st' ∨ Stp st') st :=
+    Eventually (Host.step) (fun st' ↦ MRszEnd mulLayR k rt S m0 K X st' ∨ Stp st') st :=
   tab_resize (Stp := Stp) mulTab_rszOk mulMalOk hp hp1 hp2 hmal hres hy hx hi h
 
 end

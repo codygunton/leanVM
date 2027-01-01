@@ -346,7 +346,7 @@ with more. -/
 theorem c0_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c0 (fun g d => Bs S n m0 g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH j5 (fun g d => Bs S n m0 g d ∧ Q5 identity base m0 g d) g' st' ∨
       At2 k m0 440 (Out S n m0) NoH s4 (fun g d => Bs S n m0 g d ∧ Q4 identity base m0 g d) g' st' ∨
       At2 k m0 440 (Out S n m0) NoH s3 (fun g d => Bs S n m0 g d ∧ Q3 identity base m0 g d) g' st') st := by
@@ -440,7 +440,7 @@ theorem c0_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
 theorem s3_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH s3 (fun g d => Bs S n m0 g d ∧ Q3 identity base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       (At2 k m0 440 (Out S n m0) NoH s3 (fun g d => Bs S n m0 g d ∧ Q3 identity base m0 g d) g' st' ∧
         (g' 30).toNat < (g 30).toNat) ∨
       At2 k m0 440 (Out S n m0) NoH s4 (fun g d => Bs S n m0 g d ∧ Q4 identity base m0 g d) g' st') st := by
@@ -517,7 +517,7 @@ theorem s3_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (h
 theorem s4_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH s4 (fun g d => Bs S n m0 g d ∧ Q4 identity base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH j5 (fun g d => Bs S n m0 g d ∧ Q5 identity base m0 g d) g' st') st := by
   obtain ⟨hB, ⟨h112, h113⟩, hinv, h31⟩ := hA.p
   have hs := sorted_endsL hI.sorted

@@ -28,8 +28,8 @@ private theorem all_false {e : Effects} (h : e.All fun _ ↦ False) : False := b
 
 /-- **There is an execution from each state.** -/
 theorem exists_trace [Host] (s : MachineState) : ∃ t, Trace t ∧ t 0 = s := by
-  have next : ∀ a : MachineState, ∃ b, ((∃ Q, step1 Host.exe a Q) ∧ StepTo Host.exe a b) ∨ ((¬ ∃ Q, step1 Host.exe a Q) ∧ b = a) := fun a ↦ by
-    by_cases h : ∃ Q, step1 Host.exe a Q
+  have next : ∀ a : MachineState, ∃ b, ((∃ Q, Host.step a Q) ∧ StepTo Host.exe a b) ∨ ((¬ ∃ Q, Host.step a Q) ∧ b = a) := fun a ↦ by
+    by_cases h : ∃ Q, Host.step a Q
     · obtain ⟨Q, hQ⟩ := id h
       exact Classical.byContradiction fun hn ↦ all_false (all_mono (fun b hb ↦ hn ⟨b, .inl ⟨h, hb.2⟩⟩) (all_meet hQ))
     · exact ⟨a, .inr ⟨h, rfl⟩⟩

@@ -54,7 +54,7 @@ theorem scanH_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP r
     {dsc : Bool} {A B : Cut2} (hA0 : A = a0 ∧ B = a1 ∨ A = d0 ∧ B = d1) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A (PScan m0 sizes xs eager c sp dsc)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B (PScanC m0 sizes xs eager c sp dsc)) g' st
           (rtRel σ.own) ∧
         scanLeft g' = scanLeft g ∧ g' 23 = g 23) st := by
@@ -177,7 +177,7 @@ theorem scanC_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP r
     {dsc : Bool} {A B : Cut2} (hA0 : A = a0 ∧ B = a1 ∧ dsc = false ∨ A = d0 ∧ B = d1 ∧ dsc = true)
     {g : Nat → BitVec 64} {st : MachineState}
     (hB : At2 k m0 816 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B (PScanC m0 sizes xs eager c sp dsc)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A (PScan m0 sizes xs eager c sp dsc)) g' st
           (rtRel σ.own) ∧
         scanLeft g' < scanLeft g ∧ g' 23 = g 23) ∨
@@ -328,7 +328,7 @@ theorem scan_run (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt 
     {dsc : Bool} {A B : Cut2} (hA0 : A = a0 ∧ B = a1 ∧ dsc = false ∨ A = d0 ∧ B = d1 ∧ dsc = true) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, scanLeft g = n →
       At2 k m0 816 (Out σ S m0) (Hv m0) A (Pq rt σ S m0 A (PScan m0 sizes xs eager c sp dsc)) g st (rtRel σ.own) →
-      Eventually (step1 Host.exe) (fun st =>
+      Eventually (Host.step) (fun st =>
         ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
           g' 23 = g 23) st := by
   intro n

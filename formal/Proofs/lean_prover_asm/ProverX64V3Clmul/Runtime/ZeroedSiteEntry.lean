@@ -290,7 +290,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ₀ σ : RtState} {st : Ma
 
 /-- **The prologue**: 9 instructions set RSP `7816` lower, and write only the frame. -/
 theorem whir_prologue (hp : Placed code k) (hst : StackOk st.data (7824 + S)) (hpc : st.pc = Kraken.label! entryLabel) :
-    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Host.addrOf (k + 10) ∧ rspOf st1.data = rspOf st.data - BitVec.ofNat 64 7816 ∧ st1.data.df = st.data.df ∧
+    Eventually (Host.step) (fun st1 ↦ st1.pc = Host.addrOf (k + 10) ∧ rspOf st1.data = rspOf st.data - BitVec.ofNat 64 7816 ∧ st1.data.df = st.data.df ∧
       Kept st.data.dmem st1.data.dmem ∧ SameOutside st.data.dmem st1.data.dmem (whirStack S st.data)) st := by
   obtain ⟨h1, h2, h3⟩ := hst
   have hlo : (rspOf st.data - BitVec.ofNat 64 7816).toNat = (rspOf st.data).toNat - 7816 := BitVec.toNat_sub_of_le (BitVec.le_def.mpr (by simp only [BitVec.toNat_ofNat]; omega))
@@ -362,7 +362,7 @@ theorem whir_frame_from_entry (hp : Placed code k) {t : Nat → MachineState} (h
 /-- **From directive `4636` to the call of `standard`**, with the call's registers and memory, or to one of the exits `.L…_1521` and `.L…_741`. -/
 theorem whir_to_standard_call (hp : Placed code k) (hf : Frame st.data 2880) (hal : (rspOf st.data + BitVec.ofNat 64 2864) &&& BitVec.ofNat 64 15 = 0)
     (hpc : st.pc = Host.addrOf (k + 4636)) :
-    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1521" ∨
+    Eventually (Host.step) (fun st1 ↦ st1.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1521" ∨
       st1.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_741" ∨ StandardCall k st.data st1) st :=
   walk_then hp wToCall (siteEnv_wf (k := k) (i := 4655) hf) ⟨trivial, trivial, trivial, rfl, trivial⟩ hpc (siteSA_match hal)
     ⟨fun _ ⟨_, _, h⟩ ↦ .done _ (.inl h), fun _ ⟨_, _, h⟩ ↦ .done _ (.inr (.inl h)), fun _ ⟨_, _, h⟩ ↦ .done _ (.inr (.inl h)),
@@ -399,7 +399,7 @@ theorem whir_to_standard_call (hp : Placed code k) (hf : Frame st.data 2880) (ha
 
 /-- **From directive `2496` to the call of `standard` at `2499`**, with the call's registers and memory. -/
 theorem whir_to_retained_call (hp : Placed code k) (hf : Frame st.data 2880) (hpc : st.pc = Host.addrOf (k + 2496)) :
-    Eventually (step1 Host.exe) (fun st1 ↦ RetainedCall k st.data st1) st :=
+    Eventually (Host.step) (fun st1 ↦ RetainedCall k st.data st1) st :=
   walk_then hp wToRetained (siteEnv_wf (k := k) (i := 2500) hf) ⟨rfl, trivial⟩ hpc siteS_match
     ⟨fun st1 ⟨hm, _, h⟩ ↦ .done _ {
         pc := h.1
@@ -434,7 +434,7 @@ theorem whir_site_shift_from_entry (hspec : StandardSpec rt S) (hp : Placed code
     (he : WhirEntry rt S σ₀ (t i).data) :
     ∃ p, i ≤ p ∧ (t p).pc = Host.addrOf (k + 10) ∧ ∀ {n : Nat} {σ : RtState}, WhirRun rt S k (t i).data t p σ₀ n σ → (t n).pc = Host.addrOf (k + 4636) →
       2 ≤ (reg (t n).data .r10).toNat →
-      Eventually (step1 Host.exe) (fun st' ↦
+      Eventually (Host.step) (fun st' ↦
         st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1521" ∨
         st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_741" ∨ AtStop st' ∨
         st'.pc = Kraken.label! ".LWhirRecursiveProverWithPreparedBasis_1312" ∨
@@ -509,7 +509,7 @@ theorem whir_retained_standard_cut (hspec : StandardSpec rt S) (hp : Placed code
     ∃ p, i ≤ p ∧ (t p).pc = Host.addrOf (k + 10) ∧ ∀ {n : Nat} {σ : RtState}, WhirRun rt S k (t i).data t p σ₀ n σ →
       (t n).pc = Host.addrOf (k + 2496) →
       1 ≤ (reg (t n).data .rax + reg (t n).data .r14).toNat → (reg (t n).data .rax + reg (t n).data .r14).toNat ≤ 63 →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ m1 : MachineData,
+      Eventually (Host.step) (fun st' ↦ AtStop st' ∨ ∃ m1 : MachineData,
         st'.pc = Host.addrOf (k + 2500) ∧ rspOf st'.data = rspOf (t n).data ∧
         reg m1 .rdi = rspOf (t n).data + BitVec.ofNat 64 1504 ∧
         StandardPost rt S σ (reg (t n).data .rax + reg (t n).data .r14).toNat m1 st'.data) (t n) := by

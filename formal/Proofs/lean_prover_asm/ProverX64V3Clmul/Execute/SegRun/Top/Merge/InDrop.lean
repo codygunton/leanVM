@@ -480,7 +480,7 @@ theorem Dropped.dropW (hX : DropSite c L ob obl xb lv σ tb d) (hW : Below W)
     (hdf : st1.data.df = false) (hrdi : reg st1.data .rdi = slot ob i)
     (hk : Kept m.dmem st1.data.dmem)
     (hso : SameOutside m.dmem st1.data.dmem (InRange (c.R - 8#64) 8)) :
-    Eventually (step1 Host.exe) (fun st2 ↦ AllocAbort st2 ∨ (st2.pc = Host.addrOf (c.k + r) ∧
+    Eventually (Host.step) (fun st2 ↦ AllocAbort st2 ∨ (st2.pc = Host.addrOf (c.k + r) ∧
       (∀ q, calleeSaved q = true → st2.data.regs.get64 q = st1.data.regs.get64 q) ∧
       Dropped c W L ob obl xb σ d (fun t ↦ S t ∨ t = i) st2.data ∧
       ∀ o v, o + 8 ≤ 2448 → WordAt m.dmem (c.R + BitVec.ofNat 64 o) 8 v →
@@ -617,7 +617,7 @@ theorem Dropped.drop (hX : DropSite c L ob obl xb lv σ tb d) (hW : Below W)
     (hdf : st1.data.df = false) (hrdi : reg st1.data .rdi = slot ob i)
     (hk : Kept m.dmem st1.data.dmem)
     (hso : SameOutside m.dmem st1.data.dmem (InRange (c.R - 8#64) 8)) :
-    Eventually (step1 Host.exe) (fun st2 ↦ AllocAbort st2 ∨ (st2.pc = Host.addrOf (c.k + r) ∧
+    Eventually (Host.step) (fun st2 ↦ AllocAbort st2 ∨ (st2.pc = Host.addrOf (c.k + r) ∧
       (∀ q, calleeSaved q = true → st2.data.regs.get64 q = st1.data.regs.get64 q) ∧
       Dropped c W L ob obl xb σ d (fun t ↦ S t ∨ t = i) st2.data)) st1 :=
   (h.dropW hX hW hdrop hi hS hsome hpc hret hrsp1 hdf hrdi hk hso).mono fun _ h ↦
@@ -740,7 +740,7 @@ theorem dropRest (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
       reg st.data .r14 = slot ob i → reg st.data .rbx = BitVec.ofNat 64 (n + 1) →
       reg st.data .r15 = slot ob j0 →
       Dropped c inW L ob obl xb σ d (fun t ↦ j0 < t ∧ t < i) st.data →
-      Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ (st'.pc = Host.addrOf (c.k + 2176) ∧
+      Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ (st'.pc = Host.addrOf (c.k + 2176) ∧
         reg st'.data .r15 = slot ob j0 ∧ Dropped c inW L ob obl xb σ d (fun t ↦ j0 < t) st'.data)) st := by
   have hL64 := hX.lt64
   have hW : Below inW := by decide
@@ -810,7 +810,7 @@ theorem dropRest (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
     -- the call
     have hcall : lf.stop = .call ExecuteRunVec2.entryLabel 2175 → sp.mem = retMem →
         (.rsp, .ptr 0 0) ∈ sp.regs → (.rdi, .ptr 1 0) ∈ sp.regs → cNoneO.eval env = false →
-        Eventually (step1 Host.exe) (fun st2 ↦ AllocAbort st2 ∨ (st2.pc = Host.addrOf (c.k + 2175) ∧
+        Eventually (Host.step) (fun st2 ↦ AllocAbort st2 ∨ (st2.pc = Host.addrOf (c.k + 2175) ∧
           (∀ q, calleeSaved q = true → st2.data.regs.get64 q = st1.data.regs.get64 q) ∧
           Dropped c inW L ob obl xb σ d (fun t ↦ (j0 < t ∧ t < i) ∨ t = i) st2.data)) st1 := by
       intro hst hmem hrsp hrdi he
@@ -923,7 +923,7 @@ theorem dropFirst (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d
     ∀ (n i : Nat) (st : MachineState), i + (n + 1) = j0 → st.pc = Host.addrOf (c.k + h) →
       reg st.data .rbx = slot ob i → reg st.data .r14 = BitVec.ofNat 64 (n + 1) →
       Dropped c W L ob obl xb σ d (fun t ↦ j0 < t ∨ t < i) st.data →
-      Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ (st'.pc = Host.addrOf (c.k + 4355) ∧
+      Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ (st'.pc = Host.addrOf (c.k + 4355) ∧
         Dropped c W L ob obl xb σ d (fun t ↦ j0 < t ∨ t < j0) st'.data)) st := by
   have hL64 := hX.lt64
   intro n
@@ -1002,7 +1002,7 @@ theorem dropPast (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
     (hdrop : OutDropSpec c.KS c.rt (c.S + WalkMem.walkFrame)) {j0 : Nat} (hj0 : j0 < L)
     (houts : ∀ i < L, OptAt c ob obl d i) {st : MachineState} (hpc : st.pc = Host.addrOf (c.k + 2156)) (h15 : reg st.data .r15 = slot ob j0)
     (hD : Dropped c inW L ob obl xb σ d (fun _ ↦ False) st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ (st'.pc = Host.addrOf (c.k + 2176) ∧
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ (st'.pc = Host.addrOf (c.k + 2176) ∧
       reg st'.data .r15 = slot ob j0 ∧ Dropped c inW L ob obl xb σ d (fun t ↦ j0 < t) st'.data)) st := by
   have hF := hD.frame_mapped hX
   set env := frEnv c st.data 0
@@ -1056,7 +1056,7 @@ theorem dropMid (hp : Placed code c.k) (hX : DropSite c L ob obl xb lv σ tb d)
     (hnum : WordAt d (c.R + 72#64) 8 L) (hsome : ∀ j < j0, SomeAt c ob obl d j) {st : MachineState}
     (hpc : st.pc = Host.addrOf (c.k + 2176)) (h15 : reg st.data .r15 = slot ob j0)
     (hD : Dropped c inW L ob obl xb σ d (fun t ↦ j0 < t) st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ (st'.pc = Host.addrOf (c.k + 4355) ∧
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ (st'.pc = Host.addrOf (c.k + 4355) ∧
       Dropped c inW L ob obl xb σ d (fun t ↦ j0 < t ∨ t < j0) st'.data)) st := by
   have hL64 := hX.lt64
   have hF := hD.frame_mapped hX
@@ -1162,7 +1162,7 @@ theorem scan_none (hp : Placed code c.k) (hX : DropSite c L ob obl [] lv σ tb d
     (hnone : WordAt d (slot ob j0) 8 (2 ^ 64 - 1))
     (hsome : ∀ j < j0, ∃ v, WordAt d (slot ob j) 8 v ∧ v < 2 ^ 63) :
     ∀ (m i : Nat) (st : MachineState), i + m = j0 → ScanAt c L i ob d st →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (c.k + 2156) ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (c.k + 2156) ∧
         reg st'.data .r15 = slot ob j0 ∧ Dropped c inW L ob obl [] σ d (fun _ ↦ False) st'.data) st := by
   intro m
   induction m with
@@ -1453,7 +1453,7 @@ theorem ran_merge [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : ObPin.holds ob)
     (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
     (hln : ObPin.links → ExecOnce.LinksStatic st.data.dmem c.ma) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
       ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st :=

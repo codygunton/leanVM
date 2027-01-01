@@ -135,8 +135,8 @@ theorem after_powers (P : PolyEvalPre rt S σ s m0) {d1 : MachineData}
     (hpost : PowersPost rt S σ s d1 st2.data) (hpc2 : st2.pc = Host.addrOf (k + b1Offset))
     (hrsp2 : rspOf st2.data = rspOf d1 + 8#64) {R : MachineState → Prop}
     (cont : ∀ st σc pbuf, st.pc = Host.addrOf (k + b1Offset) → In rt S σ s m0 pbuf σc st.data →
-      LiveP σ m0 pbuf σc → reg st.data .rbx = reg m0 .rdi → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st2 := by
+      LiveP σ m0 pbuf σc → reg st.data .rbx = reg m0 .rdi → Eventually (Host.step) R st) :
+    Eventually (Host.step) R st2 := by
   have hT := P.T'
   have htop := P.top
   have hsb := stkBase_toNat P
@@ -207,8 +207,8 @@ theorem after_powers (P : PolyEvalPre rt S σ s m0) {d1 : MachineData}
 theorem prologue (hp : Placed code k) (hpow : PowersSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {R : MachineState → Prop} (hstop : ∀ st, AtAllocFailure st → R st)
     (cont : ∀ st σc pbuf, st.pc = Host.addrOf (k + b1Offset) → In rt S σ s m0 pbuf σc st.data →
-      LiveP σ m0 pbuf σc → reg st.data .rbx = reg m0 .rdi → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
+      LiveP σ m0 pbuf σc → reg st.data .rbx = reg m0 .rdi → Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m0, Kraken.Labels.label! entryLabel⟩ := by
   rw [hp.label entry_at, entry_eq]
   have hk0 : b0.IsInfixAt Host.prog (k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hT := P.T'

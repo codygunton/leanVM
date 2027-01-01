@@ -40,7 +40,7 @@ theorem tail_sort (hloc : Local At sz) (hmap : ElemMapped At sz) (hsz0 : 0 < sz)
     (hdone : Model.Sort.Done Le pre cur) (hrdi : reg st'.data .rdi = off (reg m0 .rdi) (sz * pre.length))
     (hrsi : reg st'.data .rsi = BitVec.ofNat 64 cur.length) (hn0 : n0 ≤ cur.length) (hn1 : cur.length ≤ n1)
     (hdf : st'.data.df = false) :
-    Eventually (step1 Host.exe) (DonePS Stp At sz Le rt S σ xs m0) st' := by
+    Eventually (Host.step) (DonePS Stp At sz Le rt S σ xs m0) st' := by
   obtain ⟨hrsp, hret, hsv, -⟩ := ProverAsm.Commit.X64.Finish.At2.tail_rt hA hm hok
   have hk : KeptRel (rtRel σ.own) m0.dmem st'.data.dmem := hsv.kept
   have hlen : (pre ++ cur).length = xs.length := hperm.length_eq

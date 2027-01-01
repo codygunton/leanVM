@@ -165,7 +165,7 @@ theorem callKeccak (hp : Placed code k)
     (hk2 : keccakInw + keccakInputWords ≤ (ev.getD opKeccak (#[], #[])).2.size)
     {cs : Array ColumnClaimW} (hcs : ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) cs)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood) :
-    Eventually (step1 Host.exe) (Done a m0
+    Eventually (Host.step) (Done a m0
       ((walkKeccak (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus L rate ood cs ev).run s)) st := by
   have hN : keccakPhaseStack ≤ 17568 := by decide
   refine callBlock hp g h b14_in_code (by simp [b14]) exit_b14 ok_b14.1 (by decide) (by decide) hpc

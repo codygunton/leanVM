@@ -94,15 +94,15 @@ kept. -/
 theorem cover_step (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     {s : LS} {m : MachineData} (h : On c s L m) {a : Nat}
     (ha : a < 2 ^ 32) (h128 : WordAt m.dmem (c.slot 128) 8 a) {R : MachineState → Prop} {F : Prop}
-    (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + 5549) →
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
       On c { s with σ := σ', mem := s.mem.ensure a, hm := hm', tb := tb' } L st.data →
       Step c s { s with σ := σ', mem := s.mem.ensure a, hm := hm', tb := tb' } [] m st.data →
       a < (s.mem.ensure a).used → (∀ x ∈ [Reg64.rbx, .r14, .r15], reg st.data x = reg m x) →
       (∀ p, InRange c.R walkFrame p → st.data.dmem.get? p = m.dmem.get? p) →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 5545)⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + 5545)⟩ := by
   have H := h.held
   have hwf : (c.env m [] [] 0).WFRo := h.env_wf (by simp) (by simp) (by simp)
   have hm0 : Match (c.env m [] [] 0) sNone m :=
@@ -210,13 +210,13 @@ theorem valueOk {K : MemWalkKit} {rt : Runtime} {S : Nat} (hg : MemGrowSpec rt S
     rw [show (valT isXor 1).eval env = (opF (valT isXor) env).c1 from rfl, hval]; rfl
   have hl2 : (valT isXor 2).eval env = BitVec.ofNat 64 v.c2.lane.toNat := by
     rw [show (valT isXor 2).eval env = (opF (valT isXor) env).c2 from rfl, hval, ofNat_lane]; rfl
-  have hstop : ∀ st', FailStop False st' → Eventually (step1 Host.exe) (fun st' ↦
+  have hstop : ∀ st', FailStop False st' → Eventually (Host.step) (fun st' ↦
       (st'.pc = Host.addrOf (k + 5549) ∧ ∃ s', AtPut c s0 L m0 isXor a b cc x1 s' st'.data) ∨
       AllocAbort st') st' := fun st' h ↦ .done _ (.inr (h.abort id))
   -- A leaf of the value, its lanes `valT isXor`.
   have after : ∀ (S : SState) (st1 : MachineState), ValLeaf (valT isXor) S →
       Match env S st1.data → st1.pc = Host.addrOf (k + 5545) →
-      Eventually (step1 Host.exe) (fun st' ↦
+      Eventually (Host.step) (fun st' ↦
         (st'.pc = Host.addrOf (k + 5549) ∧ ∃ s', AtPut c s0 L m0 isXor a b cc x1 s' st'.data) ∨
         AllocAbort st') st1 := by
     intro S st1 hL hm1 hpc1

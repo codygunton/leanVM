@@ -195,7 +195,7 @@ theorem next_call (hN : NextSpec S') (F : Fn S f lo NoG rs m0) (hI : In S f NoG 
           Item f m0 st'.data a p n u j l ∧
           (PathOrd m0.dmem (p + BitVec.ofNat 64 s) (n - s) → PathOrd m0.dmem (p + BitVec.ofNat 64 s') (n - s') ∨
             (u = 9 ∧ PathOrd m0.dmem (p + BitVec.ofNat 64 j) l))) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have h1 := F.stk.1
   have h2 := F.stk.2.1
   have h3 := F.lo_le
@@ -320,7 +320,7 @@ theorem eq_call (hE : EqSpec S') (F : Fn S f lo NoG rs m0) (hI : In S f NoG rs k
       (∀ o n v, o + n ≤ f → Fw f m0 st.data o n v → Fw f m0 st'.data o n v) →
       ((reg st'.data .rax).toNat % 2 ^ 8 = 0 ∨
         (u' = 9 → PathOrd m0.dmem (q + BitVec.ofNat 64 j') l' → PathOrd m0.dmem p n)) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have pre : EqPre S' u u' (p + BitVec.ofNat 64 j) (q + BitVec.ofNat 64 j') l l' st.data :=
     { stk := hI.stack F hsp hS
       df := hI.df
@@ -514,8 +514,8 @@ theorem fwalk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat}
     (hkn : AllOf (fun w ↦ w.r = 0 ∧ w.n = 1 ∧ ∃ v < 2 ^ 8, w.v = .lit v ∧ Fw f m0 st.data w.off 1 v) kn)
     {R : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ E st', EnvOf E st.data (regsOf f m0 [] []) → Match E lf.S st'.data → CondsOk E lf.conds →
-      lf.stop.Ok E k st' → In S f NoG rs kp m0 st'.data → Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st := by
+      lf.stop.Ok E k st' → In S f NoG rs kp m0 st'.data → Eventually (Host.step) R st') lv) :
+    Eventually (Host.step) R st := by
   refine In.walk hp F hI [] [] (fun _ h ↦ nomatch h) .nil (fun _ h ↦ nomatch h) hw j [] hchk ⟨rfl, trivial⟩ rfl hpc
     (fun E hE ↦ hl.sym hE) (fun _ _ ↦ trivial) (fun E hE w hw i hi ↦ ?_) (fun _ _ _ hq ↦ absurd hq inLim_nil)
     fun lf hlf E st' hE hh hI' _ ↦ mem_of_allOf cont hlf E st' hE hh.1 hh.2.1 hh.2.2 hI'

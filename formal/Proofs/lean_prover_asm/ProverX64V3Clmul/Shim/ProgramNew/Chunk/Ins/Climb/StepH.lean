@@ -83,7 +83,7 @@ theorem fx_xl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (FX pi) (QI rt r cj w ex 1 D (xbOf pi) (sxlen pi) (sidx pi) idF
       (EF c91 c92 c95 c96 c97 c98 c99 c100 h H)) g st) :
-    Eventually (step1 Host.exe) (r.In S (XL pi) (QI rt r cj w ex 1 D (xbOf pi) (sxlen pi) (sidx pi)
+    Eventually (Host.step) (r.In S (XL pi) (QI rt r cj w ex 1 D (xbOf pi) (sxlen pi) (sidx pi)
       (insF (sidx pi) (sxlen pi)) (EF c91 c92 c95 c96 c97 c98 c99 c100 h H))) st := by
   simp only [okF, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
     decide_eq_false_iff_not] at hok

@@ -74,8 +74,8 @@ theorem row_pre : ProverX64V3Clmul.Mle.MleEval.RowPre xRow mRow where
 loop ends with the row's value stored. -/
 theorem sums_joint : ∃ (k : Nat), Placed ProverX64V3Clmul.Field.MultilinearMleEval.code k ∧ ProverX64V3Clmul.Mle.MleEval.RowPre xRow mRow ∧
     ProverX64V3Clmul.Mle.MleEval.DotAt k xRow mRow 0 0 ⟨mRow, Host.addrOf (k + 92)⟩ ∧
-    Eventually (step1 Host.exe) (ProverX64V3Clmul.Mle.MleEval.AtFold k xRow mRow 0) ⟨mRow, Host.addrOf (k + 92)⟩ ∧
-    Eventually (step1 Host.exe) (ProverX64V3Clmul.Mle.MleEval.AtL24 k xRow mRow) ⟨mRow, Host.addrOf (k + 92)⟩ := by
+    Eventually (Host.step) (ProverX64V3Clmul.Mle.MleEval.AtFold k xRow mRow 0) ⟨mRow, Host.addrOf (k + 92)⟩ ∧
+    Eventually (Host.step) (ProverX64V3Clmul.Mle.MleEval.AtL24 k xRow mRow) ⟨mRow, Host.addrOf (k + 92)⟩ := by
   obtain ⟨k, hk⟩ := placedS_Field_MultilinearMleEval
   have x0 : mRow.zmms.get (AvxReg.xmm .mm0) = ProverAsm.FieldE.gSpill := by decide +kernel
   have regs : reg mRow .rcx = 0#64 ∧ reg mRow .r12 = xRow.tp + 0#64 ∧ reg mRow .r15 = 8#64 ∧ reg mRow .r9 = xRow.wp + 160#64 ∧
@@ -208,7 +208,7 @@ end
 /-- **C1.03's powers on the joint host.** -/
 theorem powers_joint : ∃ (k : Nat) (m : MachineData), Placed ProverX64V3Clmul.Field.FieldPowers.code k ∧ MallocSpec (wrt 64) 64 ∧
     ProverX64V3Clmul.Field.Powers.PowersPre (wrt 64) 64 sT (ProverAsm.Bus.X64.TableInputs.eOf 0) m ∧ reg m .rdx = 3#64 ∧
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ProverX64V3Clmul.Field.Powers.PowersPost (wrt 64) 64 sT (ProverAsm.Bus.X64.TableInputs.eOf 0) m st.data) ∨ ProverAsm.Statement.AtAllocFailure st)
       ⟨m, Kraken.Labels.label! ProverX64V3Clmul.Field.FieldPowers.entryLabel⟩ := by
   obtain ⟨_⟩ := WarmProve.end_exists
@@ -219,7 +219,7 @@ theorem powers_joint : ∃ (k : Nat) (m : MachineData), Placed ProverX64V3Clmul.
 /-- **C1.04's point on the joint host.** -/
 theorem eqEval_joint : ∃ (k : Nat) (m : MachineData), Placed ProverX64V3Clmul.Field.MultilinearEqEval.code k ∧
     ProverX64V3Clmul.Mle.EqEval.EqEvalPre pt3 pt3 m ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ProverX64V3Clmul.Mle.EqEval.EqEvalPost pt3 pt3 m st.data) ⟨m, Kraken.label! ProverX64V3Clmul.Field.MultilinearEqEval.entryLabel⟩ := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨k, hk⟩ := placed_eqEval

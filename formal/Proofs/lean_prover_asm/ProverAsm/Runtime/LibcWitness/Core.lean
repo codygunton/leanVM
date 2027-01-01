@@ -247,8 +247,8 @@ variable [Host] {k B S : Nat} {N : Names}
 theorem fail_path (hp : Placed (libcOf N) k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 30))
     {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + off 26) → KeepR st.data st'.data →
-      reg st'.data .rax = 0 → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      reg st'.data .rax = 0 → st'.data.dmem = st.data.dmem → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   run0 hp rfl (by simp [fa0]) e_fa0 (fun _ h => nomatch h) hpc fun st' hm hpc' => by
     simp only [PcOk] at hpc'
     exact cont st' (hpc'.trans (lbl hp (i := 26) rfl))
@@ -259,7 +259,7 @@ theorem fail_path (hp : Placed (libcOf N) k) {st : MachineState} (hpc : st.pc = 
 theorem core_room (hp : Placed (libcOf N) k) {σ : RtState} {m : MachineData} (hpre : RtPre (wrt B) S σ m)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 23)) (hd : st.data.dmem = m.dmem)
     (hn0 : 0 < (reg st.data .rdi).toNat) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + off 26) ∧
+    Eventually (Host.step) (fun st' => st'.pc = Host.addrOf (k + off 26) ∧
       KeepR st.data st'.data ∧ ((reg st'.data .rax = 0 ∧ st'.data.dmem = m.dmem ∧ ∃ h, HeapInv σ m.dmem h ∧ 0x1fffffe0 < h + (reg st.data .rdi).toNat) ∨
         (AllocOk σ m st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat ∧ ∃ h, HeapInv σ m.dmem h ∧
           HeapInv (grant σ (reg st'.data .rax) (reg st.data .rdi).toNat) st'.data.dmem (bumpNext h (reg st.data .rdi).toNat)))) st := by
@@ -528,7 +528,7 @@ theorem core_room (hp : Placed (libcOf N) k) {σ : RtState} {m : MachineData} (h
 theorem core (hp : Placed (libcOf N) k) {σ : RtState} {m : MachineData} (hpre : RtPre (wrt B) S σ m)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 23)) (hd : st.data.dmem = m.dmem)
     (hn0 : 0 < (reg st.data .rdi).toNat) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + off 26) ∧
+    Eventually (Host.step) (fun st' => st'.pc = Host.addrOf (k + off 26) ∧
       KeepR st.data st'.data ∧ ((reg st'.data .rax = 0 ∧ st'.data.dmem = m.dmem) ∨
         AllocOk σ m st'.data.dmem (reg st'.data .rax) (reg st.data .rdi).toNat)) st :=
   (core_room hp hpre hpc hd hn0).mono fun _ ⟨h1, h2, h3⟩ => ⟨h1, h2, h3.imp (fun h => ⟨h.1, h.2.1⟩) And.left⟩

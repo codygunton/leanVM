@@ -30,7 +30,7 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {r : Run}
 /-- **From `pa`**: the `Vec`'s buffer allocated, or none. -/
 theorem pa_step (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt S) {cj : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S pa (PPa rt r cj) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S al (PAl rt r cj) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', r.At S al (PAl rt r cj) g' st') st := by
   obtain ⟨t, h, D, ⟨hb, h2⟩, hsh, hag, h77, hc0, hcn, h82, h69, h70, h71, htag⟩ := hA.p
   have hrt := hb.2.2.2.2.2.2.2.2.2.2.2
   have hn64 : 32 * t.count < 2 ^ 64 := by omega
@@ -70,7 +70,7 @@ theorem pa_step (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt
 /-- **From `al`**: a null buffer, `handle_error` with the alignment `8`; else the loop's head. -/
 theorem al_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S al (PAl rt r cj) g st) :
-    Eventually (step1 Host.exe) (fun st' => PnStop st' ∨ ∃ g', r.At S hd0 (PHd0 rt r cj) g' st') st := by
+    Eventually (Host.step) (fun st' => PnStop st' ∨ ∃ g', r.At S hd0 (PHd0 rt r cj) g' st') st := by
   have h77z : ∀ t : PNode, 0 < t.count → t.count ≤ 2 ^ 14 → g 77 = BitVec.ofNat 64 t.count →
       (SBool.cmp .eq .W64 (.bin .and .W64 (.var 77) (.var 77)) (.lit 0)).eval
         (al.envAt r.k g st.data) = false := by

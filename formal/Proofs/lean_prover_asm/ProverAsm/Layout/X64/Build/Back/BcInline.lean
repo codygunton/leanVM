@@ -161,7 +161,7 @@ theorem head_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
     (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba)
     (H : Head5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w t g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Mid5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
+    Eventually (Host.step) (fun st' ↦ Mid5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
         t st') st := by
   obtain ⟨hA, G, hN, ht, h80, h81, h82⟩ := H
   have hn := C.small
@@ -234,7 +234,7 @@ theorem slot0_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
     (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) (H : Mid5 rt S σ0 T pool wp cell sc a cd tb m0
     g0 dS wins b l σ ba w t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Slot5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
+    Eventually (Host.step) (fun st' ↦ Slot5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
         t 0 st') st := by
   obtain ⟨g, hA, H5, h85⟩ := H
   obtain ⟨p, hp0⟩ := bc_ptr h
@@ -299,7 +299,7 @@ theorem slot_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
     m0
     g0 dS wins b l σ ba w t j st)
       :
-    Eventually (step1 Host.exe) (fun st' ↦ Wrote5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
+    Eventually (Host.step) (fun st' ↦ Wrote5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
         w t j st') st := by
   obtain ⟨g, hA, H5, hj, h85, h86, h89, h90⟩ := H
   have hi := cLen_le (nTsk_lt H5.win.pos H5.lt) hj
@@ -396,7 +396,7 @@ theorem next5_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
     m0
     g0 dS wins b l σ ba w t j st)
       :
-    Eventually (step1 Host.exe) (fun st' ↦ Slot5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
+    Eventually (Host.step) (fun st' ↦ Slot5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w
         t (j + 1) st' ∨
       (w * t + j + 1 = w * (t + 1) ∧ ∃ g', Head5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w (t + 1) g'
           st') ∨
@@ -499,7 +499,7 @@ theorem slots_run (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) : ∀ (k t j : Nat) {st : MachineState},
     lenOf wins 4 ≤ w * t + j + k →
       Slot5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w t j st →
-      Eventually (step1 Host.exe) (fun st' ↦ End5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
+      Eventually (Host.step) (fun st' ↦ End5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
           st') st := by
   intro k
   induction k with
@@ -522,7 +522,7 @@ theorem loop5_run (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
     (hS8 : 8 ≤ S)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g0 dS wins b l σ ba) {g : Nat → BitVec 64}
     (H : Head5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w 0 g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ End5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
+    Eventually (Host.step) (fun st' ↦ End5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba
         st') st := by
   refine (head_step hp h hS8 C H).bind fun s3 h3 ↦ ?_
   exact (slot0_step hp h hS8 C h3).bind fun s4 h4 ↦ slots_run hp h hS8 C _ 0 0 (Nat.le_add_left _ _) h4
@@ -532,7 +532,7 @@ theorem s5_run (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp
     (hS8 : 8 ≤ S)
     {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} (hA : AtT cd m0 c2382 P g st)
     (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ w, Pub5 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b
+    Eventually (Host.step) (fun st' ↦ (∃ w, Pub5 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b
         l σ ba w st') ∨
       End5 rt S σ0 T pool wp cell sc a cd tb m0 g st.data wins b l σ ba st') st := by
   refine (choose_step hp h hS8 hA C).bind fun s1 ⟨w, g1, h1, G1⟩ ↦ ?_

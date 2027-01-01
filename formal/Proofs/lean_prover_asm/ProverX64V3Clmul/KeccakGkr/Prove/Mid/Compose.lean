@@ -38,7 +38,7 @@ def SegStmt [Host] (H : Call → Prop) (O₁ O₂ : Call → BitVec 64 → Prop)
     (P₁ P₂ : Call → (Nat → BitVec 64) → MachineData → Prop) : Prop :=
   ∀ {k : Nat} {c : Call} {g : Nat → BitVec 64} {st : MachineState},
     Placed WitnessProve.code k → Entry c → H c → At2 k c.m0 2008 (O₁ c) NoH c₁ (P₁ c) g st (rtRel (RelC c)) →
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (O₂ c) NoH c₂ (P₂ c) g' st' (rtRel (RelC c))) st
 
 /-- **The slot scans and the groups** (`267 → 702`). -/
@@ -81,7 +81,7 @@ theorem mid_267_1658 {k : Nat} {c : Call}
     (h1590 : Value1590Stmt H) (h1658 : Add1658Stmt H)
     (hp : Placed WitnessProve.code k) (he : Entry c) (hH : H c)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At267 k c g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ g', At1658 k c pl g' st') st :=
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ ∃ g', At1658 k c pl g' st') st :=
   SegStmt.trans (SegStmt.trans (SegStmt.trans (SegStmt.trans h702 h883) h1239) h1590)
     (h1658 pl) hp he hH hA
 

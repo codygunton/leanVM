@@ -103,8 +103,8 @@ variable [Host] {X : Px a2Fx} {c : Ctx} {p : Prediction Arg} {n k s : Nat} {hc h
 theorem aw_walk (G : Lib X.c) (H : AwI X X.c p n hc hd ha fb k w es g st) (hr : RunG X w hs) (h0 : 0 < w.2.1.streams.size)
     (hstop : ∀ st', AllocAbort st' → R st')
     (kB : ∀ b g' st', X.At bj [(b, 8 * w.2.1.streams.size)] (CpQ b ((interpCursors w).getD · 0) w.2.1.streams.size
-      (BjP b (pair32 w.2.1.fp w.2.1.nextFree))) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (BjP b (pair32 w.2.1.fp w.2.1.nextFree))) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hX := H.ok
   have h60 := hr.lt60 hX h0
   have hA := H.atAw
@@ -159,10 +159,10 @@ theorem iter_walk (G : Lib X.c) (L : A2Lib X.c) (H : AwI X X.c p n hc hd ha fb k
     (hnd : (p.args.map (·.1)).Nodup) (hfit : ∀ a ∈ p.args, (p.start k).fp + a.1 < 2 ^ 32)
     (hstop : ∀ st', AllocAbort st' → R st')
     (kD : ¬ ((execDriver X.c.plan).startOf w = p.start k ∧ argsHold w p k = true) → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kE : (execDriver X.c.plan).startOf w = p.start k → argsHold w p k = true → ∀ g' st', X.At fe [] (fun _ _ ↦ True) g' st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hX := H.ok
   have P := H.pred
   obtain ⟨hs0, hr⟩ := H.run
@@ -180,7 +180,7 @@ theorem iter_walk (G : Lib X.c) (L : A2Lib X.c) (H : AwI X X.c p n hc hd ha fb k
 theorem next_check (G : Lib X.c) (H : AwI X X.c p n hc hd ha fb k w es g st) (hk : k < 5) {g1 : Nat → BitVec 64}
     {st1 : MachineState} (hA : X.At fe [] (fun _ _ ↦ True) g1 st1)
     (kN : ∀ g' st', At2 X.c.k X.c.m0 frameSize (Out X.c) NoH chk (ChkI X.c p n hc hd ha fb (k + 1) w es) g' st' X.c.rel →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st1 := by
   have hX := H.ok
   have hgs := hA.p.1
   have h220 : g1 220 = BitVec.ofNat 64 k := (hgs 220 rfl).trans H.g220

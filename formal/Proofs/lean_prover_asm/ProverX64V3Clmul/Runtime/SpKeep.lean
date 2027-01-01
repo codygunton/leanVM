@@ -465,7 +465,7 @@ private theorem infix_one (hd : Host.prog[k]? = some (.instr i)) : [Kraken.Direc
     exact hd
 
 /-- A machine step from the address of an instruction runs this instruction. -/
-private theorem interp_of_step1 (hd : Host.prog[k]? = some (.instr i)) {m : MachineData} (h : step1 Host.exe ⟨m, Host.addrOf k⟩ P) :
+private theorem interp_of_step1 (hd : Host.prog[k]? = some (.instr i)) {m : MachineData} (h : Host.step ⟨m, Host.addrOf k⟩ P) :
     (Directive.interp (.instr i) m ⟨Host.addrOf k, Host.addrOf (k + 1)⟩ (fun s' => .done ⟨s', Host.addrOf (k + 1)⟩) (fun a s' => .done ⟨s', a⟩)).All P := by
   have hsucc := Host.addrOf_succ hd
   obtain ⟨n, hsize⟩ : ∃ n, Host.layout.size k = n + 1 := ⟨_, (Nat.succ_pred_eq_of_pos (instr_size_pos hd)).symm⟩
@@ -478,8 +478,8 @@ private theorem interp_of_step1 (hd : Host.prog[k]? = some (.instr i)) {m : Mach
   exact h
 
 /-- **A machine step from the address of an instruction that does not write RSP** keeps RSP and the direction flag. -/
-theorem step1_flat (hd : Host.prog[k]? = some (.instr i)) (hi : flatInstr i = true) (hpc : s.pc = Host.addrOf k) (h : step1 Host.exe s P) :
-    step1 Host.exe s fun s' ↦ P s' ∧ Sp (rspOf s.data) s.data.df s'.data := by
+theorem step1_flat (hd : Host.prog[k]? = some (.instr i)) (hi : flatInstr i = true) (hpc : s.pc = Host.addrOf k) (h : Host.step s P) :
+    Host.step s fun s' ↦ P s' ∧ Sp (rspOf s.data) s.data.df s'.data := by
   obtain ⟨m, pc⟩ := s
   obtain rfl : pc = _ := hpc
   refine step1_of_interp (infix_one hd) ?_
@@ -501,8 +501,8 @@ theorem step1_flat (hd : Host.prog[k]? = some (.instr i)) (hi : flatInstr i = tr
     exact fun _ h1 h2 ↦ ⟨h2, h1⟩
 
 /-- **A machine step from the address of a call** sets RSP 8 lower, keeps the direction flag and writes only the 8 bytes below RSP. -/
-theorem step1_call (hd : Host.prog[k]? = some (.instr i)) (hi : isCall i = true) (hpc : s.pc = Host.addrOf k) (h : step1 Host.exe s P) :
-    step1 Host.exe s fun s' ↦ P s' ∧ Sp (rspOf s.data - 8#64) s.data.df s'.data ∧ SameOutside s.data.dmem s'.data.dmem (InRange (rspOf s.data - 8#64) 8) := by
+theorem step1_call (hd : Host.prog[k]? = some (.instr i)) (hi : isCall i = true) (hpc : s.pc = Host.addrOf k) (h : Host.step s P) :
+    Host.step s fun s' ↦ P s' ∧ Sp (rspOf s.data - 8#64) s.data.df s'.data ∧ SameOutside s.data.dmem s'.data.dmem (InRange (rspOf s.data - 8#64) 8) := by
   obtain ⟨m, pc⟩ := s
   obtain rfl : pc = _ := hpc
   refine step1_of_interp (infix_one hd) ?_
@@ -518,7 +518,7 @@ theorem step1_call (hd : Host.prog[k]? = some (.instr i)) (hi : isCall i = true)
   · cases hi
 
 /-- **Each machine step keeps the data memory mapped.** -/
-theorem step1_mapped (h : step1 Host.exe s P) : step1 Host.exe s fun s' ↦ Kept s.data.dmem s'.data.dmem := by
+theorem step1_mapped (h : Host.step s P) : Host.step s fun s' ↦ Kept s.data.dmem s'.data.dmem := by
   obtain ⟨m, pc⟩ := s
   refine step1_frame_dmem (NativeRustc.MemFrame.init (NativeRustc.MemSub.refl m.dmem)) h fun m₁ d pc' hf _ p hp ↦ ?_
   cases h1 : m₁.dmem.get? p with

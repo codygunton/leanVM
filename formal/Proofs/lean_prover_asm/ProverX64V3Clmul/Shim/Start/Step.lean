@@ -83,7 +83,7 @@ theorem call_step (h : SHyp c) {A B : Cut2} (hrs : A.rs.take 6 = baseRs)
       (RtNow c.rc σ' s2.data.dmem → SameThreads c.σ₀ σ' → (TodoOk c.rc σ todo s1.data.dmem s1.data.dmem →
           TodoOk c.rc σ' todo s1.data.dmem s2.data.dmem) → KeptRel (rtRel c.σ₀.own) c.m0.dmem s2.data.dmem →
         P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2.data)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s2 ↦ AtS c B P' (gC σs res resM (A.envAt c.k g s.data) s2.data) s2) s1 := by
   refine At2.call hA hm hpc hspec hPc hi (Rc := Rc c σ G s1.data) hok fun s2 hq ↦ ?_
   obtain ⟨σ', W, hpost, hW, hown, hlive, hP'⟩ := hQ s2 hq

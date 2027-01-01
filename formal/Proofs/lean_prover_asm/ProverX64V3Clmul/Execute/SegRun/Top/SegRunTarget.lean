@@ -39,7 +39,7 @@ def segRun_libs : Prop :=
   ∀ [Host] {Stop : MachineState → Prop} {c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx} {off S : Nat} {tls cell : BitVec 64} {S0 Sd : Nat}, CallLib c tls cell off Sd →
     LaunchLib c off S → (∀ st, Prep.JoinStop st → Stop st) → SetupStops Stop c.rt tls off → Leave.StartPre c → Contracts c.rt S0 tls cell off →
     S0 ≤ c.S → PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem → LoopBy c.x0 → ShortBy c.x0 →
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩
+    Eventually (Host.step) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩
 
 theorem segRun_libs_eq : Deployment.P06.Target.segRun_libs = type_of% @ProverX64V3Clmul.Execute.SegRun.Top.Serial.segRun_libs := rfl
 

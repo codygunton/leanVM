@@ -234,7 +234,7 @@ theorem On.read_stepG (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c
       (∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m1.dmem.get? p) →
       ta.eval (c.env m' ex [] ret) = BitVec.ofNat 64 a)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i1)) (hst : st.data = m)
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ (st' : MachineState) (s' : LS) (m1 : MachineData) (S : SState),
       st'.pc = Host.addrOf (k + iK) → s'.mem = (s.mem.read a).2.2 → s'.r = s.r → s'.ks = s.ks →
       s'.es = s.es → s'.rh = s.rh → s'.hk = s.hk →
@@ -245,8 +245,8 @@ theorem On.read_stepG (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c
       (∀ p, InRange c.R walkFrame p → st'.data.dmem.get? p = m1.dmem.get? p) →
       (∀ p, InRange (c.R - 8#64) frameBytes p →
         ¬ limW (c.env m (E3.cellEx s.hm a) [5] 0) lim p → m1.dmem.get? p = m.dmem.get? p) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have H := h.held
   have hnwF := h.frame_noWrap
   have hpg : a < pageCells * s.mem.pages := Nat.lt_of_lt_of_le ha H.mem.mem.usedLe
@@ -308,7 +308,7 @@ theorem On.read_stepG (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c
       s.mem.unwrittenReads.size < s2.hm.rd.cap.toNat →
       (∀ r ∈ keep, reg st2.data r = reg m1 r) → (∀ x ∈ rpm, reg st2.data x = c.ma) →
       (∀ p, InRange c.R walkFrame p → st2.data.dmem.get? p = m1.dmem.get? p) →
-      Eventually (step1 Host.exe) R st2 := by
+      Eventually (Host.step) R st2 := by
     intro S m1 s2 st2 hlS hm1 hSp hSv hfr1 hnw hs2 hr hks hes hrh hhk hon2 hstep2 hkeep2 hpc2 hrl hlt
       hkr hrpm2 hfa
     have hsz : s2.mem.unwrittenReads.size = s.mem.unwrittenReads.size := by rw [hs2]; rfl
@@ -475,7 +475,7 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       (∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m1.dmem.get? p) →
       ta.eval (c.env m' ex [] ret) = BitVec.ofNat 64 a)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i1)) (hst : st.data = m)
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ (st' : MachineState) (s' : LS) (m1 : MachineData) (S : SState),
       st'.pc = Host.addrOf (k + iK) → s'.mem = (s.mem.read a).2.2 → s'.r = s.r → s'.ks = s.ks →
       s'.es = s.es → s'.rh = s.rh → s'.hk = s.hk →
@@ -485,8 +485,8 @@ theorem On.read_step (hpl : Placed ExecuteMem.code k) (hgo : ReadsGrowOneSpec c.
       (∀ p, InRange c.R walkFrame p → st'.data.dmem.get? p = m1.dmem.get? p) →
       (∀ p, InRange (c.R - 8#64) frameBytes p →
         ¬ limW (c.env m (E3.cellEx s.hm a) [5] 0) lim p → m1.dmem.get? p = m.dmem.get? p) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   h.read_stepG (rpm := []) (rv := []) hpl hgo hbaby ha ha32 hcnt hsz hm hwR hlv hpage htc
     (fun _ _ _ {_} {_} {_} _ h1 h2 h3 h4 ↦ htm h1 h2 h3 h4) hwO (by rwa [List.append_nil]) hwP hP
     hta hpc hst hstop

@@ -37,9 +37,9 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial
     WordAt st.data.dmem (itOf c) 1 0 ∧
     ∃ (I : Image) (line : BitVec 64 × Nat), ColdSite I c σ (c.σ0.tls 0) off line st.data.dmem ∧ ColdOff I c (c.σ0.tls 0) line tb (bl ++ own) ∧
       (∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q) ∧
-      Eventually (step1 Host.exe) (fun warm ↦ Setup warm ∨ ∃ (σ1 : RtState) (pn : List Region), c.At 2028 warm ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧
+      Eventually (Host.step) (fun warm ↦ Setup warm ∨ ∃ (σ1 : RtState) (pn : List Region), c.At 2028 warm ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧
         SetupStep c (SetupW (c.σ0.tls 0) c.threads) σ st.data.dmem σ1 warm.data.dmem ∧
-        Eventually (step1 Host.exe) (fun st' ↦ Claim st' ∨ EventsJoined (c.rebase σ1 pn) s t yp p n es ob st') warm) st
+        Eventually (Host.step) (fun st' ↦ Claim st' ∨ EventsJoined (c.rebase σ1 pn) s t yp p n es ob st') warm) st
 
 public section
 
@@ -52,9 +52,9 @@ theorem cold_from {J : MachineState → Prop} {es : List Emit} {bl own : List Re
     (L : Prep.LIn c s t yp p n es bl own σ tb ob pg r st) (hP : PoolAt c σ tb (bl ++ own) st.data.dmem)
     (C : ColdSite I c σ (c.σ0.tls 0) off line st.data.dmem) (hoff : ColdOff I c (c.σ0.tls 0) line tb (bl ++ own)) (hwr : ∀ q, ColdWr (c.σ0.tls 0) c.threads off line q → c.E.writes c.m0 q)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (SegRun.outBytes * ProverAsm.Model.Segments.segmentCount n c.threads)) :
-    Eventually (step1 Host.exe) (fun warm ↦ Setup warm ∨ ∃ (σ1 : RtState) (pn : List Region), c.At 2028 warm ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧
+    Eventually (Host.step) (fun warm ↦ Setup warm ∨ ∃ (σ1 : RtState) (pn : List Region), c.At 2028 warm ∧ (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧
       SetupStep c (SetupW (c.σ0.tls 0) c.threads) σ st.data.dmem σ1 warm.data.dmem ∧
-      Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ EventsJoined (c.rebase σ1 pn) s t yp p n es ob st') warm) st := by
+      Eventually (Host.step) (fun st' ↦ J st' ∨ EventsJoined (c.rebase σ1 pn) s t yp p n es ob st') warm) st := by
   have hls := hP.links L0.finish.reads
   obtain ⟨W, hE⟩ := F.env
   have so := L.sofar

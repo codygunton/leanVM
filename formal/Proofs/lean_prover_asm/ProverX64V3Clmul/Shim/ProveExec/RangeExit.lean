@@ -155,8 +155,8 @@ theorem drop_step {k k3 k4 Sf : Nat} (hp : Placed pe k) (hp3 : Placed lCode k3) 
     (cont : ∀ st3 σ2, Frame rt σ1 σ2 (scratch st.data (S + 8)) (InBlocks bs) st.data st3.data →
       σ2.live = eraseAll bs σ1.live → HoleKept st.data st3.data → st3.data.df = false → rspOf st3.data = rspOf st.data →
       (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) → st3.pc = Host.addrOf (k + 113) →
-      Eventually (step1 Host.exe) R st3) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st3) :
+    Eventually (Host.step) R st := by
   have hlen := pe_len
   obtain ⟨n1, n2, n3⟩ := h.nums hA
   have hr' : (rspOf st.data).toNat = (rspOf d).toNat := by rw [hr]
@@ -301,7 +301,7 @@ theorem range_exit {k k2 k3 k4 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.
     (hA : At69 m d) (hP : LayoutOfFragPre rt (S + 8) σ proveLayoutOfLoc d) (hu : a.urLen = 0) {st : MachineState}
     (hE : LayoutOfFragErr rt (S + 8) σ proveLayoutOfLoc d st.data)
     (hpc : st.pc = Host.addrOf (k + 112)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ∃ σ', ErrPost rt (S + hF.P + 8) σ σ' (a.all B m.dmem (reg m .rdx)) m st'.data ∧
         fieldOf st'.data.dmem (reg m .rdi) 0 = witnessOutOfRangeTag ∧
         fieldOf st'.data.dmem (reg m .rdi) 1 = (proveLayoutOfLoc.layoutRs d).shape.mu) st := by
@@ -457,7 +457,7 @@ theorem range_return {k k2 k3 k4 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code
     (hmodel : (C.layoutOf (C.logBytecode program) (C.logMemLen e.mem) (C.rowCounts e.trace)).shape.mu =
       (proveLayoutOfLoc.layoutRs d).shape.mu) {st : MachineState}
     (hE : LayoutOfFragErr rt (S + 8) σ proveLayoutOfLoc d st.data) (hpc : st.pc = Host.addrOf (k + 112)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       HoleKept m st'.data ∧ ProveExecutionFreedPost C rt (S + hF.P + 8) σ x program e ks ebl kbl ρ m st'.data) st := by
   obtain ⟨a, B, hH, hlen, hin⟩ := headPre_of hX h
   have h0 : a.urLen = 0 := hlen.trans (by rw [hu]; rfl)
@@ -486,7 +486,7 @@ theorem prove_to_layout {k k2 k3 k4 Sf Sl : Nat} (hp : Placed pe k) (hp2 : Place
     (hmodel : ∀ d, At69 m d →
       (C.layoutOf (C.logBytecode program) (C.logMemLen e.mem) (C.rowCounts e.trace)).shape.mu =
         (proveLayoutOfLoc.layoutRs d).shape.mu) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ ∃ d, At69 m d ∧ LayoutOfFragOk rt (S + 8) σ proveLayoutOfLoc d st.data) ∨
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ HoleKept m st.data ∧
         ProveExecutionFreedPost C rt (S + hF.P + 8) σ x program e ks ebl kbl ρ m st.data) ∨ AtStop st)

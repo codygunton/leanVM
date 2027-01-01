@@ -248,7 +248,7 @@ variable [Host] {rt : Runtime} {S k : Nat} {tb : BitVec 64} {σ0 σ : RtState} {
 /-- **A call of the walk, on the C library's contracts.** -/
 theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (h : LoneAt rt S σ0 W cs K m0 σ bs st.data)
     (hc : AllocCall rt S tb R W m0 bs st G) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' bs', LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ G bs' st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ σ' bs', LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ G bs' st') st := by
   -- The two results of `malloc` and `calloc`.
   have given : ∀ {S' n : Nat} {σ' : RtState} {A : BitVec 64 → Prop} {st' : MachineState}, HeapCall rt S S' m0 st →
       Allocated rt S' σ σ' st.data st'.data (reg st'.data .rax) n A → st'.data.df = false → st'.pc = retOf st.data →
@@ -371,7 +371,7 @@ theorem AllocCall.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) (
 /-- **The walk of an allocating function as a run of the program**: to a stop, or to its end. -/
 theorem AllocGo.lone (L : LoneLib rt tb) (h0 : LonePre rt S σ0 R W cs K m0) : ∀ (k : Nat) (bs : List Blk) (σ : RtState)
     (st : MachineState), LoneAt rt S σ0 W cs K m0 σ bs st.data → AllocGo rt S tb R W m0 Mid stop End k bs st →
-      Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ ∃ σ' bs', LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ End bs' st') st
+      Eventually (Host.step) (fun st' ↦ stop st' ∨ ∃ σ' bs', LoneAt rt S σ0 W cs K m0 σ' bs' st'.data ∧ End bs' st') st
   | 0, bs, σ, st, h, hg => by
     rw [AllocGo] at hg
     exact (L.quiet hg).monoR fun st1 h1 ↦ h1.imp_right fun ⟨hr, he⟩ ↦ ⟨σ, bs, h.ran h0 hr, he⟩

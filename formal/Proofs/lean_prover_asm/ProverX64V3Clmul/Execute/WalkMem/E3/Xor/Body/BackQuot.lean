@@ -119,7 +119,7 @@ theorem quot_zero (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     (hwne : s0.mem.isWritten (s0.r.fp + a) ≠ s0.mem.isWritten (s0.r.fp + b))
     (hz : s0.mem.word (knownOf s0.mem (s0.r.fp + a) (s0.r.fp + b)) = 0)
     (hpc : st.pc = Host.addrOf (k + 7974)) :
-    Eventually (step1 Host.exe) (fun st' ↦ XErr c k s0 L m0 false a b cc st' ∨ FailStop (OpFails c s0 (arithOp false a b cc) ∧ c.Wide) st') st := by
+    Eventually (Host.step) (fun st' ↦ XErr c k s0 L m0 false a b cc st' ∨ FailStop (OpFails c s0 (arithOp false a b cc) ∧ c.Wide) st') st := by
   have hon := hrun.on
   have hwf : (c.env st.data [] [] (Host.addrOf (k + 7982)).toBitVec).WFRo :=
     hon.env_wf (by simp) (by simp) (by simp)
@@ -148,15 +148,15 @@ theorem grow_put (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     {s : LS} {st1 : MachineState} (hon1 : On c s L st1.data)
     (hpc1 : st1.pc = Host.addrOf (k + 6886)) {t : Nat} (ht : t < 2 ^ 32)
     (h48 : WordAt st1.data.dmem (c.slot 48) 8 t) (hge : s.mem.used ≤ t) {R : MachineState → Prop} {F : Prop}
-    (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ st4 : MachineState, st4.pc = Host.addrOf (k + 6292) →
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
       On c { s with σ := σ', mem := s.mem.grow t, hm := hm', tb := tb' } L st4.data →
       Step c s { s with σ := σ', mem := s.mem.grow t, hm := hm', tb := tb' } [] st1.data st4.data →
       (∀ x ∈ Reg64.rbx :: keepQ, reg st4.data x = reg st1.data x) →
       (∀ p, InRange c.R walkFrame p → st4.data.dmem.get? p = st1.data.dmem.get? p) →
-      Eventually (step1 Host.exe) R st4) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st4) :
+    Eventually (Host.step) R st1 := by
   have hwfG : (c.env st1.data [] [] (Host.addrOf (k + 6890)).toBitVec).WFRo :=
     hon1.env_wf (by simp) (by simp) (by simp)
   have hmG : Match (c.env st1.data [] [] (Host.addrOf (k + 6890)).toBitVec) sNone st1.data :=
@@ -279,7 +279,7 @@ theorem quot_prod (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (hInv : Spec (Kraken.Labels.label! invLabel) Field.Inv.InvPre Field.Inv.InvPost)
     (hIS : Field.Inv.invStack ≤ c.S) (h0 : On c s0 L m0) {m : MachineData}
     (P : AtProd c s0 L m0 a b cc m) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (st'.pc = Host.addrOf (k + 6292) ∧ ∃ s, AtQPut c s0 L m0 a b cc s st'.data) ∨ AllocAbort st')
       ⟨m, Host.addrOf (k + 6124)⟩ := by
   have hon := P.run.on
@@ -570,7 +570,7 @@ theorem quot_solve (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec 
     (hInv : Spec (Kraken.Labels.label! invLabel) Field.Inv.InvPre Field.Inv.InvPost)
     (hIS : Field.Inv.invStack ≤ c.S) (h0 : On c s0 L m0) {m : MachineData}
     (hA : AtSolve c s0 L m0 a b cc m) :
-    Eventually (step1 Host.exe) (fun st' ↦ XErr c k s0 L m0 false a b cc st' ∨
+    Eventually (Host.step) (fun st' ↦ XErr c k s0 L m0 false a b cc st' ∨
       (st'.pc = Host.addrOf (k + 6292) ∧ ∃ s, AtQPut c s0 L m0 a b cc s st'.data) ∨ FailStop (OpFails c s0 (arithOp false a b cc) ∧ c.Wide) st')
       ⟨m, Host.addrOf (k + 5384)⟩ := by
   have hon := hA.run.on

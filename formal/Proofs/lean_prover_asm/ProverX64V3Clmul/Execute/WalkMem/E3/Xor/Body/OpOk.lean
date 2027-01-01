@@ -46,7 +46,7 @@ theorem bodyOk_of_segs {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : BackOk K 
     rintro st' ⟨hkeep, hpc', s', eb, f, hon, hstep, herrAt, hnew, hrun⟩
     exact .inl ⟨hkeep, .inr (.inr ⟨hpc', s', eb, f, hon, hstep, herrAt, hnew, hrun⟩)⟩
   have ofStop : ∀ st' : MachineState, FailStop (OpFails c s0 (arithOp isXor a b cc) ∧ c.Wide) st' →
-      Eventually (step1 Host.exe) (OpPost c k s0 L (arithOp isXor a b cc) m0) st' :=
+      Eventually (Host.step) (OpPost c k s0 L (arithOp isXor a b cc) m0) st' :=
     fun st' h ↦ .done _ (.inr h)
   refine (hB k hp c s0 L isXor a b cc m0 st hK hrt hS hpre hpc hE ha hb hc h14 h13 h8).bind ?_
   rintro st1 (⟨s1, hat, hA⟩ | herr | hstop)

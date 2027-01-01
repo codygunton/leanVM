@@ -106,7 +106,7 @@ end
 /-- **A segment**: at every entry of `perf_cores`, from `P` to `Q`. `R` is what the runtime holds at the entry. -/
 def Seg [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64)
     (P Q : RtState → List Blk → MachineData → MachineState → Prop) : Prop :=
-  ∀ σ0 R m0, Ent rt S σ0 tb m0 → σ0.live.Perm R → ∀ st, P σ0 R m0 st → Eventually (step1 Host.exe) (Q σ0 R m0) st
+  ∀ σ0 R m0, Ent rt S σ0 tb m0 → σ0.live.Perm R → ∀ st, P σ0 R m0 st → Eventually (Host.step) (Q σ0 R m0) st
 
 /-- **The segments that `Proof` joins.** -/
 structure Segments [Host] (rt : Runtime) (S k : Nat) (tb : BitVec 64) : Prop where

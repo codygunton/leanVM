@@ -94,7 +94,7 @@ variable [Host] {k : Nat} {st : MachineState}
 
 /-- **1038 to 1050**: `pad_frame`, with the rest of the state. -/
 theorem tail_frame (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k + 1038)) (hF : FrameOk st.data) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 1050) ∧ rspOf s.data = rspOf st.data ∧ reg s.data .r14 = reg st.data .r14 ∧
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 1050) ∧ rspOf s.data = rspOf st.data ∧ reg s.data .r14 = reg st.data .r14 ∧
         s.data.df = st.data.df ∧ Kept st.data.dmem s.data.dmem ∧ SameOutside st.data.dmem s.data.dmem (InRange (rspOf st.data) 2208) ∧
         ∀ i < 8, s.data.dmem.get? (rspOf st.data + BitVec.ofNat 64 (128 + i)) = st.data.dmem.get? (rspOf st.data + BitVec.ofNat 64 (128 + i))) ∧
       ProverAsm.Runtime.WordAt s.data.dmem (rspOf st.data + 1344#64) 8 (reg st.data .rbx).toNat ∧
@@ -139,7 +139,7 @@ theorem tail_frame (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf 
 /-- **1038 to 1050**, from the pool-free facts: `PadReady`, and what the block wrote. -/
 theorem TailCut.ready {rt : Runtime} {S T n : Nat} {tb base : BitVec 64} {σ : RtState} (h : TailCut k rt S T tb base n σ st)
     (hp : NativeRustcX64.Placed pe k) :
-    Eventually (step1 Host.exe) (fun s => PadReady k rt S T tb base n σ s ∧ rspOf s.data = rspOf st.data ∧ Kept st.data.dmem s.data.dmem ∧
+    Eventually (Host.step) (fun s => PadReady k rt S T tb base n σ s ∧ rspOf s.data = rspOf st.data ∧ Kept st.data.dmem s.data.dmem ∧
       SameOutside st.data.dmem s.data.dmem (InRange (rspOf st.data) 2208)) st := by
   refine (tail_frame hp h.pc h.frame).mono fun s ⟨⟨pc, rs, r14', df, kp, so, sl⟩, w1, w2, w3, w4, w5, w6⟩ => ?_
   rw [h.rbx] at w1
@@ -356,7 +356,7 @@ theorem tail_cut (h : BuildPre rt (S + 8) σs T pool wp cell tb sc proveBuildLoc
 theorem tail_ready (hp : NativeRustcX64.Placed pe k) (h : BuildPre rt (S + 8) σs T pool wp cell tb sc proveBuildLoc a m0) (hO : ObjsOff σs tb m0)
     (hA : AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
       (PE rt (S + 8) σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (fun s => rspOf s.data = rspOf m0 ∧ ∃ σ, PadReady k rt S T tb (g 182) (g 183).toNat σ s ∧
+    Eventually (Host.step) (fun s => rspOf s.data = rspOf m0 ∧ ∃ σ, PadReady k rt S T tb (g 182) (g 183).toNat σ s ∧
       Past rt (S + 8) σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ s.data) st := by
   obtain ⟨rs, -⟩ := cut_regs hA
   obtain ⟨σ, hC, P⟩ := tail_cut h hO hA
@@ -369,7 +369,7 @@ theorem tail_ready (hp : NativeRustcX64.Placed pe k) (h : BuildPre rt (S + 8) σ
 /-- **The pad tail's end** from `PadReady`, by `pad_warm`. -/
 theorem PadReady.done {I : ProverAsm.Contract.Prove.EntryImage.Image} {base : BitVec 64} {n : Nat} (h : PadReady k rt S T tb base n σ st)
     (hp : NativeRustcX64.Placed pe k) (hl : ImageLink I tb) (hI : setupImage.Sub I) :
-    Eventually (step1 Host.exe) (PadDone k rt S tb base n σ st.data σ T) st :=
+    Eventually (Host.step) (PadDone k rt S tb base n σ st.data σ T) st :=
   pad_warm hp h.pc h.pad h.len hl hI h.off h.free h.slot h.inTask h.topo h.threads
 
 /-! ## From a run to 1038 -/
@@ -378,18 +378,18 @@ variable {Stp : MachineState → Prop}
 
 /-- **A build's run to 1038 goes on to 1050**: `PadAt`, `PadOff`, the word at `128(%rsp)` and `TOPOLOGY` detected. -/
 theorem cut_ready (hp : NativeRustcX64.Placed pe k) (h : BuildPre rt (S + 8) σs T pool wp cell tb sc proveBuildLoc a m0) (hO : ObjsOff σs tb m0)
-    (hcut : Eventually (step1 Host.exe) (fun e => (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
+    (hcut : Eventually (Host.step) (fun e => (∃ g, AtB k σs T sc a (tb + addrOf inTaskDtpoffLabel) m0 c1038
       (PE rt (S + 8) σs T pool wp cell sc a k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨ Stp e) st) :
-    Eventually (step1 Host.exe) (fun s => (rspOf s.data = rspOf m0 ∧ ∃ base n σ, PadReady k rt S T tb base n σ s ∧
+    Eventually (Host.step) (fun s => (rspOf s.data = rspOf m0 ∧ ∃ base n σ, PadReady k rt S T tb base n σ s ∧
       Past rt (S + 8) σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ s.data) ∨ Stp s) st :=
   hcut.bind fun _ hs =>
     hs.elim (fun ⟨g, hA⟩ => (tail_ready hp h hO hA).mono fun _ ⟨r, σ, hR, hP⟩ => .inl ⟨r, g 182, (g 183).toNat, σ, hR, hP⟩) fun hs => .done _ (.inr hs)
 
 /-- **A run to 1050 goes on to the pad tail's end** (the inline loop at 1178, the publication at 1066, or 1552 with no word). -/
 theorem ready_end (hp : NativeRustcX64.Placed pe k) (hl : ImageLink proveImage tb)
-    (hcut : Eventually (step1 Host.exe) (fun s => (rspOf s.data = rspOf m0 ∧ ∃ base n σ, PadReady k rt S T tb base n σ s ∧
+    (hcut : Eventually (Host.step) (fun s => (rspOf s.data = rspOf m0 ∧ ∃ base n σ, PadReady k rt S T tb base n σ s ∧
       Past rt (S + 8) σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ s.data) ∨ Stp s) st) :
-    Eventually (step1 Host.exe) (fun s => (∃ base n σ m1, rspOf m1 = rspOf m0 ∧
+    Eventually (Host.step) (fun s => (∃ base n σ m1, rspOf m1 = rspOf m0 ∧
         Past rt (S + 8) σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ m1 ∧ PadDone k rt S tb base n σ m1 σ T s) ∨ Stp s) st :=
   hcut.bind fun s hs =>
     hs.elim (fun ⟨r, base, n, σ, hR, hP⟩ => (hR.done hp hl setup_sub_prove).mono fun _ hD => .inl ⟨base, n, σ, s.data, r, hP, hD⟩)
@@ -397,9 +397,9 @@ theorem ready_end (hp : NativeRustcX64.Placed pe k) (hl : ImageLink proveImage t
 
 /-- **On the inline route the first chunk of `q`'s rest is zero** when `memset` returns to 1226; or the publication's start (1066); or 1552 with no word. -/
 theorem end_first (hp : NativeRustcX64.Placed pe k) (hset : MemsetSpec rt S)
-    (hend : Eventually (step1 Host.exe) (fun s => (∃ base n σ m1, rspOf m1 = rspOf m0 ∧
+    (hend : Eventually (Host.step) (fun s => (∃ base n σ m1, rspOf m1 = rspOf m0 ∧
         Past rt (S + 8) σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ m1 ∧ PadDone k rt S tb base n σ m1 σ T s) ∨ Stp s) st) :
-    Eventually (step1 Host.exe) (fun s => (∃ base n, 0 < n ∧ (n ≤ 65536 ∨ T = 1) ∧ s.pc = Host.addrOf (k + 1226) ∧ rspOf s.data = rspOf m0 ∧
+    Eventually (Host.step) (fun s => (∃ base n, 0 < n ∧ (n ≤ 65536 ∨ T = 1) ∧ s.pc = Host.addrOf (k + 1226) ∧ rspOf s.data = rspOf m0 ∧
           s.data.df = false ∧ BytesAt s.data.dmem base (List.replicate (8 * min 65536 n) 0)) ∨
         (∃ base n σ m1, s.pc = Host.addrOf (k + 1066) ∧ 65536 < n ∧ 2 ≤ T ∧ rspOf m1 = rspOf m0 ∧
           Past rt (S + 8) σs T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 σ m1 ∧ PadDone k rt S tb base n σ m1 σ T s) ∨

@@ -196,7 +196,7 @@ theorem finish (hp : Placed code k) {f other : FormW} {m0 : MachineData} (hF : F
     (hres : if (f.addScaled other (ww m0)).size ≤ formCap then
         boolRet st.data = 1 ∧ FormBufAt st.data.dmem (bb m0) (f.addScaled other (ww m0))
       else boolRet st.data = 0) :
-    Eventually (step1 Host.exe) (Post f other m0) st := by
+    Eventually (Host.step) (Post f other m0) st := by
   have hS := hF.stack
   have h80 : 80 ≤ SS := by decide
   refine exec_at (infix_of b6_in_code (by simp [b6]) hp) run_b6
@@ -220,7 +220,7 @@ theorem step_tail (hp : Placed code k) {f other : FormW} {m0 : MachineData}
     (hres : if (acc f other (ww m0) (i + 1)).size ≤ formCap then
         boolRet st4.data = 1 ∧ FormBufAt st4.data.dmem (bb m0) (acc f other (ww m0) (i + 1))
       else boolRet st4.data = 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ Post f other m0 st' ∨
+    Eventually (Host.step) (fun st' ↦ Post f other m0 st' ∨
       (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddScaled.b2Offset) ∧ Inv f other m0 (i + 1) st'.data)) st4 := by
   have hlt := hI.lt
   -- `b4`: `add_term`'s AL
@@ -300,7 +300,7 @@ theorem step (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustc
       (FormBufAddTermPost f t))
     {f other : FormW} {m0 : MachineData} (hF : Facts f other m0) {i : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddScaled.b2Offset)) (hI : Inv f other m0 i st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ Post f other m0 st' ∨
+    Eventually (Host.step) (fun st' ↦ Post f other m0 st' ∨
       (st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.FormBufAddScaled.b2Offset) ∧ Inv f other m0 (i + 1) st'.data)) st := by
   have hS := hF.stack
   have h80 : 80 ≤ SS := by decide

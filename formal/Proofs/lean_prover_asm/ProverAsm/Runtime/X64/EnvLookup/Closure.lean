@@ -132,7 +132,7 @@ theorem PreAt.entry_at (h : PreAt ks rt S σ m) (hS : 48 ≤ S) :
 /-- **From `getenv`'s return to the closure's.** -/
 theorem post_ret (hp : NativeRustcX64.Placed code k) (h : PreAt ks rt S σ m) (hS : 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m 48 (RtOut σ S 48 m) NoH post (PostP rt σ m) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ∃ σ', RtBack rt S σ σ' (InRange (reg m .rdi) 8) m st'.data ∧
         ∀ i < 8, st'.data.dmem.get? (reg m .rdi + BitVec.ofNat 64 i) = some (byteOf 18446744073709551615#64 i)) st := by
   have hreg : (post.envAt k g st.data).regions = frameL 48 m (blks m) := post_regions hA

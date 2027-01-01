@@ -230,27 +230,27 @@ end
 - `err`: the error exit, the taken parts freed, returned. -/
 structure Pieces [Host] (W : Prop) (K : MemWalkKit) (rt : Runtime) (S : Nat) (k : Nat) : Prop where
   entry : ∀ σ plan prog x es stop bl tb m, WalkIn stop x → WalkMemPre K rt S σ plan prog x es stop bl tb m →
-    Eventually (step1 Host.exe) (fun st ↦ ProverX64V3Clmul.Runtime.AllocAbort st ∨ ∃ (c : Ctx) (L : Nat),
+    Eventually (Host.step) (fun st ↦ ProverX64V3Clmul.Runtime.AllocAbort st ∨ ∃ (c : Ctx) (L : Nat),
       c.K = K ∧ c.rt = rt ∧ c.S = S ∧ c.m0 = m ∧ c.plan = plan ∧ c.prog = prog ∧ c.stop = stop ∧
       HeadSt k c ⟨σ, x, es, bl, tb⟩ L x.2.1.steps st) ⟨m, Host.addrOf k⟩
   head : ∀ (c : Ctx) a L n st, c.K = K → c.rt = rt → c.S = S → HeadSt k c a L n st →
-    Eventually (step1 Host.exe) (fun st ↦ ExitSt k (c.withPc none) a L st ∨
+    Eventually (Host.step) (fun st ↦ ExitSt k (c.withPc none) a L st ∨
       ErrSt k (c.withPc none) a L st ∨ WStop W c a st ∨
       ∃ s0 : LS, s0.r.steps = n ∧ (TopSt k (c.withPc (some s0.r.pc)) a L s0 0 st ∨
         DispSt k (c.withPc (some s0.r.pc)) a L s0 st)) st
   top : ∀ (c : Ctx) a L s0 i st, c.K = K → c.rt = rt → c.S = S → TopSt k c a L s0 i st →
-    Eventually (step1 Host.exe) (fun st ↦ HintSt k c a L s0 i st ∨ WStop W c a st) st
+    Eventually (Host.step) (fun st ↦ HintSt k c a L s0 i st ∨ WStop W c a st) st
   next : ∀ (c : Ctx) a L s0 i st, c.K = K → c.rt = rt → c.S = S → NextSt k c a L s0 i st →
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ TopSt k c a L s0 (i + 1) st ∨ DispSt k c a L s0 st ∨ WStop W c a st) st
   disp : ∀ (c : Ctx) a L s0 st, c.K = K → c.rt = rt → c.S = S → DispSt k c a L s0 st →
-    Eventually (step1 Host.exe) (fun st ↦ OpSt k c a L s0 st ∨ WStop W c a st) st
+    Eventually (Host.step) (fun st ↦ OpSt k c a L s0 st ∨ WStop W c a st) st
   back : ∀ (c : Ctx) a L s0 st, c.K = K → c.rt = rt → c.S = S → BackSt k c a L s0 st →
-    Eventually (step1 Host.exe) (fun st ↦ HeadSt k c a L (s0.r.steps + 1) st ∨ WStop W c a st) st
+    Eventually (Host.step) (fun st ↦ HeadSt k c a L (s0.r.steps + 1) st ∨ WStop W c a st) st
   exit : ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ExitSt k c a L st →
-    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st
+    Eventually (Host.step) (fun st ↦ Ret c a st ∨ WStop W c a st) st
   err : ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ErrSt k c a L st →
-    Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st
+    Eventually (Host.step) (fun st ↦ Ret c a st ∨ WStop W c a st) st
 
 end
 

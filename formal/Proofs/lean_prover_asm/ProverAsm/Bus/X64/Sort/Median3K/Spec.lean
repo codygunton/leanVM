@@ -99,7 +99,7 @@ variable (C : Code s) (hloc : Local At s.sz) (hmap : ElemMapped At s.sz)
 theorem x_step (hp : Placed C.code k) (hS : 64 ≤ S) (hpre : Median3Pre rt S σ At s.sz xs v m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (Done Stp rt S σ s.sz xs.length v m0) st := by
+    Eventually (Host.step) (Done Stp rt S σ s.sz xs.length v m0) st := by
   obtain ⟨hdf, hinv, e19, e20, e21⟩ := id hA.p
   obtain ⟨lv, hw, hall⟩ := C.wMd
   have hok : ∀ lf ∈ lv, retOk s lf = true := List.all_eq_true.mp hall
@@ -135,7 +135,7 @@ theorem median3_lt (hp : Placed C.code k) (hl : Kraken.label! C.l = Host.addrOf 
   have hS : 64 ≤ S := by omega
   rw [hl, Nat.add_zero]
   have tail : ∀ st, (∃ g, At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) g st (rtRel σ.own)) →
-      Eventually (step1 Host.exe) (Done Stp rt S σ s.sz xs.length v m0) st := fun st ⟨_, hA⟩ =>
+      Eventually (Host.step) (Done Stp rt S σ s.sz xs.length v m0) st := fun st ⟨_, hA⟩ =>
     x_step C hp hS hpre hA
   refine Eventually.bind (e_step C hloc hmap hp hrec hS' hpre hN) fun st h => ?_
   rcases h with h | ⟨_, hA⟩ | h

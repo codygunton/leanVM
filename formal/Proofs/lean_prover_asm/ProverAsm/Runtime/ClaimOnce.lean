@@ -616,7 +616,7 @@ theorem ClaimRunOnce.dispatch (hd : DrainSpecMachine rt S cell off)
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) J R W)
     (hfix : ∀ stk mem q, O.A q → ¬ (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem).Fixed q) (hhu : HoleUnmapped m.dmem)
     (hew : NoWrap (gotAddr "__errno_location") 8) (hnw : ids → ∀ w < T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       ∃ γ, CellReal (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop (fun _ ↦ 0) m.dmem) False O W Q γ st.data.dmem) o := by
   have e := there_wp hA.there
   subst e

@@ -290,7 +290,7 @@ theorem WinSite.step (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {code
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) (W.cw j ne) (fun g d => WinsP W.G c j (some ne) g ∧ X g d)
       g st) :
-    Eventually (step1 Host.exe) (fun st' => (∃ ne' g', j + 1 < W.n ∧ At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False)
+    Eventually (Host.step) (fun st' => (∃ ne' g', j + 1 < W.n ∧ At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False)
         (W.cw (j + 1) ne')
         (fun g d => WinsP W.G c (j + 1) (some ne') g ∧ X g d) g' st') ∨
       (j + 1 = W.n ∧ ∃ g', At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) W.cJ
@@ -422,7 +422,7 @@ theorem WinSite.chain (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n) {cod
     ∀ d j ne g st, W.n = j + d → 1 ≤ j → j < W.n →
       At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) (W.cw j ne) (fun g d => WinsP W.G c j (some ne) g ∧ X g d)
         g st →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False)
+      Eventually (Host.step) (fun st' => ∃ g', At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False)
         W.cJ (fun g d => WinsP W.G c W.n none g ∧ X g d) g' st') st
   | d, j, ne, g, st, hd, hj1, hjn, hA => by
     refine Eventually.bind (W.step he hS hW hn hG hp hws hX hj1 hjn hA) fun st' h => ?_
@@ -440,7 +440,7 @@ theorem WinSite.headStep (hW : W.Ok = true) (hn : W.n = c.n) (hG : W.G.Ok c.n)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k c.m0 W.O.fsz (Out W.O c) (fun _ _ => False) W.head P g st)
     (hX : ∀ (g' : Nat → BitVec 64) (d : MachineData), (∀ q ∈ W.xH, g' q.1 = q.2.eval (W.head.envAt k g st.data)) →
       FrameStep W.O c st.data d → X g' d) :
-    Eventually (step1 Host.exe) (fun st' => ∃ ne' g', At2 k c.m0 W.O.fsz (Out W.O c)
+    Eventually (Host.step) (fun st' => ∃ ne' g', At2 k c.m0 W.O.fsz (Out W.O c)
       (fun _ _ => False) (W.cw 1 ne') (fun g d => WinsP W.G c 1 (some ne') g ∧ X g d) g' st') st := by
   have hW' := hW
   simp only [WinSite.Ok, Bool.and_eq_true, List.all_eq_true, List.mem_range', List.mem_range,

@@ -67,7 +67,7 @@ tasks (each unless its capacity is `0`; the `XOR` table's code, `mulDropCode`) a
 `tab_drop_at` for the `MUL` table, at the loop's start `m0` and for the lines `l`. -/
 theorem append_mdrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (hfree : FreeSpec rt S)
     {m0 : MachineData} {l : Nat → BitVec 64 × Nat} {st : MachineState} (hs : AtMCleared K0 rt S C m m0 l st) :
-    Eventually (step1 Host.exe) (AtMDropped K0 rt S C m m0 l) st := by
+    Eventually (Host.step) (AtMDropped K0 rt S C m m0 l) st := by
   obtain ⟨σT, dT, σL, hv, σ, hc, cp, dp, dJ, md, d203, hE, r, hk, hm, hx⟩ := hs
   have e44 : K0 + b250Offset + xFC.iEnd = K0 + b256Offset + 2 := by
     have : b250Offset + xFC.iEnd = b256Offset + 2 := by decide
@@ -89,7 +89,7 @@ theorem MInline.drop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     {dT : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat}
     (hE : MLoopEndAt rt S C m σT dT m0 σL hv l) {T : Nat} {st : MachineState}
     (hs : MInline K0 rt S m (mulKr C m) (mulCtx C σT dT) T st) :
-    Eventually (step1 Host.exe) (AtMDropped K0 rt S C m m0 l) st :=
+    Eventually (Host.step) (AtMDropped K0 rt S C m m0 l) st :=
   (MInline.clear hcode h.toAppendCallPre hE hs).bind fun _ h1 ↦ append_mdrop hcode h hfree h1
 
 /-- **From the `XOR` table's inline path through the `MUL` table's inline path, dispatch's end and frees** (x86-64): from
@@ -100,7 +100,7 @@ lines); or `POOL`'s test (`MPool`, an end cut); or a stop. -/
 theorem mul_xdropped_drop {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (hfree : FreeSpec rt S)
     (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtMDropped K0 rt S C m st.data C.lines st' ∨
+    Eventually (Host.step) (fun st' ↦ AtMDropped K0 rt S C m st.data C.lines st' ∨
       (∃ σT d0, MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st') ∨ Stp st') st := by
   refine (mul_xdropped_clear (Stp := Stp) hcode hgrow hmal hres h hs).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1 | h1

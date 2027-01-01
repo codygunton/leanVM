@@ -261,7 +261,7 @@ theorem prove_execution_ends_causes_on [CallShape] {Lc : ProverAsm.Contract.Prov
     program bl m)
     {st : MachineState} (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0
       (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st) (hb : TablesBuilt st.data.dmem) :
-    Eventually (step1 Host.exe) (ProveOodEndOf Lc C b tb cell off cd Hm x) st := by
+    Eventually (Host.step) (ProveOodEndOf Lc C b tb cell off cd Hm x) st := by
   obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc⟩ := h
   obtain ⟨mx, pc⟩ := st
   obtain rfl : pc = Host.addrOf cd := hpc.trans (K.main.label (j := 0) rfl)
@@ -307,7 +307,7 @@ theorem prove_execution_ends_causes {Lc : ProverAsm.Contract.Prove.EntryImage.La
     program bl m)
     {st : MachineState} (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0
       (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st) (hb : TablesBuilt st.data.dmem) :
-    Eventually (step1 Host.exe) (ProveOodEndOf Lc C b tb cell off cd Hm x) st :=
+    Eventually (Host.step) (ProveOodEndOf Lc C b tb cell off cd Hm x) st :=
   prove_execution_ends_causes_on hLc K L E B X A h hb
 
 /-- **From `prove_execution`'s entry in the call to the end of `ood_sample`.** -/
@@ -317,7 +317,7 @@ theorem prove_execution_ends_on [CallShape] (K : RunCode cd) (L : ProveLink) (E 
     program bl m)
     {st : MachineState} (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0
       (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st) (hb : TablesBuilt st.data.dmem) :
-    Eventually (step1 Host.exe) (ProveOodEnd C b tb cell off cd Hm x) st :=
+    Eventually (Host.step) (ProveOodEnd C b tb cell off cd Hm x) st :=
   (prove_execution_ends_causes_on ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K L E B X A h hb).mono fun _ ↦ ProveOodEndOf.main
 
 /-- **`prove_execution_ends_on` for the C entry's program** (`shimRepr`). -/
@@ -327,7 +327,7 @@ theorem prove_execution_ends (K : RunCode cd) (L : ProveLink) (E : LayoutSecs sz
     program bl m)
     {st : MachineState} (h : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0
       (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st) (hb : TablesBuilt st.data.dmem) :
-    Eventually (step1 Host.exe) (ProveOodEnd C b tb cell off cd Hm x) st :=
+    Eventually (Host.step) (ProveOodEnd C b tb cell off cd Hm x) st :=
   prove_execution_ends_on K L E B X A h hb
 
 /-- **`prove_to_ood` for any causes `Lc` of a stop in `layout_of`** that have a failed allocation. -/
@@ -347,7 +347,7 @@ theorem prove_to_ood_causes
       ExecuteOnceShared (readyVocab tb cell off b.σ₀ b.m0) shimRepr Rel (runRepr Block) b.rt So x
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (callMem tb M t m.dmem) p) σ m)
     (X : ProveModel C Rel x) :
-    Eventually (step1 Host.exe) (ProveOodEndOf Lc C b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (Host.step) (ProveOodEndOf Lc C b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ := by
   have K := runCode hl hm hcd
   have h1 := B.build
   have h2 := B.once
@@ -384,7 +384,7 @@ theorem prove_to_ood
       ExecuteOnceShared (readyVocab tb cell off b.σ₀ b.m0) shimRepr Rel (runRepr Block) b.rt So x
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (callMem tb M t m.dmem) p) σ m)
     (X : ProveModel C Rel x) :
-    Eventually (step1 Host.exe) (ProveOodEnd C b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
+    Eventually (Host.step) (ProveOodEnd C b tb cell off cd (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_to_ood_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause hl hm hp hcd L E B I hstart hone X).mono fun _ ↦ ProveOodEndOf.main
 
 /-- **The first call in a process is legal.** -/
@@ -430,7 +430,7 @@ theorem prove_to_ood_first_causes
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none
             m.dmem) p) σ m)
     (X : ProveModel C Rel x) :
-    Eventually (step1 Host.exe) (ProveOodEndOf Lc C b tb (tb + addrOf workerIdDtpoffLabel) off cd
+    Eventually (Host.step) (ProveOodEndOf Lc C b tb (tb + addrOf workerIdDtpoffLabel) off cd
         (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   prove_to_ood_causes hLc hl hm hp hcd L E B (legalCall_first hp L.gPow hI hP I) hstart hone X
 
@@ -458,7 +458,7 @@ theorem prove_to_ood_first
         (fun p ↦ callMine b.S m p ∨ HeldMem σ (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none
             m.dmem) p) σ m)
     (X : ProveModel C Rel x) :
-    Eventually (step1 Host.exe) (ProveOodEnd C b tb (tb + addrOf workerIdDtpoffLabel) off cd
+    Eventually (Host.step) (ProveOodEnd C b tb (tb + addrOf workerIdDtpoffLabel) off cd
         (callMem tb (OwnThread tb (tb + addrOf workerIdDtpoffLabel) off) none) x) ⟨b.m0, Host.addrOf b.k⟩ :=
   (prove_to_ood_first_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause hl hm hp hcd L E B hI hP I hstart hone X).mono fun _ ↦ ProveOodEndOf.main
 

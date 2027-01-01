@@ -34,7 +34,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k) (hG : Mem
     (hon0 : On c s L m) {x0 : Mem GPow} {nv bb nbits : Nat} (hnv : nv < 2 ^ 128)
     (hn : nbits < 128) (hbb : bb + nbits ≤ maxCells) (j : Nat) (st : MachineState)
     (hA : AtLoop c k s L m x0 nv bb nbits j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m x0 nv bb nbits (j + 1) st' ∨
+    Eventually (Host.step) (fun st' ↦ AtLoop c k s L m x0 nv bb nbits (j + 1) st' ∨
       EndAt c k s L m (putEach x0 bb nbits (expBitOf nv)) st') st := by
   obtain ⟨hpc, hj, s', hon, hstep, kl, hput, hr, hsame, h112, h96, h1400, h720, hr14⟩ := hA
   have hnw := hon.frame_noWrap
@@ -57,7 +57,7 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k) (hG : Mem
   have key : ∀ st1 : MachineState, Match env w2219.S0 st1.data →
       ((st1.pc = Host.addrOf (k + putBDE.iL) ∧ bb + j < s'.mem.used) ∨
         (st1.pc = Host.addrOf (k + putBDE.iG) ∧ s'.mem.used ≤ bb + j)) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m x0 nv bb nbits (j + 1) st' ∨
+      Eventually (Host.step) (fun st' ↦ AtLoop c k s L m x0 nv bb nbits (j + 1) st' ∨
         EndAt c k s L m (putEach x0 bb nbits (expBitOf nv)) st') st1 := by
     rintro ⟨d1, pc1⟩ hm1 hi
     obtain ⟨hon1, kl1, hst1⟩ := hon.leaf hwf hm1 hrsp1 hww hff
@@ -98,14 +98,14 @@ theorem body_step (hputc : PutCellOk) (hpl : Placed ExecuteMem.code k) (hG : Mem
     have k720 := keep1 (o := 720) (by decide) (by decide) (by decide) h720
     have hput1 : ∀ {i : Nat}, (i = putBDE.iL ∧ bb + j < s'.mem.used) ∨
         (i = putBDE.iG ∧ s'.mem.used ≤ bb + j) →
-        Eventually (step1 Host.exe)
+        Eventually (Host.step)
           (PutPost c k true s L m putBDE d1 s' (bb + j) (expBitOf nv j))
           ⟨d1, Host.addrOf (k + i)⟩ := fun hi' ↦
       hputc k hpl c hG hC hSp putBDE true putBDE_walks.toPutLookWalks s s' L m d1 hPS (bb + j)
         (expBitOf nv j) ha hr15 hrbx (fun _ ↦ hrbp) hv hv hr13
         (by rw [(expBitOf_lanes nv j).2.1]; rfl) (by rw [(expBitOf_lanes nv j).2.2]; rfl) _
         (hi'.imp_right fun h ↦ ⟨h.1, h.2, putBDE_walks⟩)
-    have hrun : Eventually (step1 Host.exe)
+    have hrun : Eventually (Host.step)
         (PutPost c k true s L m putBDE d1 s' (bb + j) (expBitOf nv j)) ⟨d1, pc1⟩ := by
       rcases hi with ⟨h, hlt⟩ | ⟨h, hge⟩
       · simp only at h; rw [h]; exact hput1 (.inl ⟨rfl, hlt⟩)

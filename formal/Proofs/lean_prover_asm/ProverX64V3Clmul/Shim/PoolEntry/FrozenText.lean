@@ -346,7 +346,7 @@ def P05BuildColdSetup [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : N
   ∀ σ line T m,
     2 ≤ T → T < 2 ^ 64 → ColdAt proveImage rt σ tb off line m →
     SetupStack proveImage Si σ tb line m → TopologyAt T m.dmem →
-    Eventually (step1 Host.exe) (fun last =>
+    Eventually (Host.step) (fun last =>
       (last.pc = retOf m ∧ rspOf last.data = rspOf m + 8#64 ∧
         ∃ σ' p wp, SetUp proveImage rt Si σ σ' tb off line T p wp m last.data) ∨
       (ProverX64V3Clmul.DispKit.SetupStop last ∧
@@ -416,7 +416,7 @@ def ColdProgressWith [Host] (Site : Image → ProverX64V3Clmul.Execute.SegRun.To
       Site I c σ tb off line d → FrameFit (c.S + walkFrame) c.R → c.R.toNat % 16 = 0 → Si ≤ c.S + walkFrame → 8 ≤ c.S + walkFrame →
       WordAt d (tb + addrOf inTaskDtpoffLabel) 1 0 → WordAt d (c.R + BitVec.ofNat 64 64) 8 (tb + addrOf inTaskDtpoffLabel).toNat →
       ∀ {st : MachineState}, st.pc = Host.addrOf (k + 2006) → reg st.data .rsp = c.R → st.data.df = false → st.data.dmem = d →
-      Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨
+      Eventually (Host.step) (fun st' ↦ ColdStop st' ∨
         (st'.pc = Host.addrOf (k + 2028) ∧ reg st'.data .rsp = c.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
           (∀ o < 2448, st'.data.dmem.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧
           ∃ σ' p wp, PoolHome c (coldPlace σ' tb p wp off Sd) σ' (coldLines line) st'.data.dmem ∧ σ'.tls 0 = tb ∧
@@ -439,7 +439,7 @@ def ColdProgressWith [Host] (Site : Image → ProverX64V3Clmul.Execute.SegRun.To
           ∀ e, Kept d' e → SameOutside d' e (InRange (P.tbs 0 + addrOf inTaskDtpoffLabel) 1) →
             (site (c.rebase σ' pn) P σ' l' d').JobRuns c.rt (segJob n J Rd Wr Wc) 16 e (End (c.rebase σ' pn) P σ' d')) →
       ∀ {st : MachineState}, st.pc = Host.addrOf (k + 2006) → reg st.data .rsp = c.R → st.data.df = false → st.data.dmem = d →
-      Eventually (step1 Host.exe) (fun st' ↦ ColdStop st' ∨ AtStop st' ∨
+      Eventually (Host.step) (fun st' ↦ ColdStop st' ∨ AtStop st' ∨
         (st'.pc = Host.addrOf (k + 2131) ∧ ∃ pn P σ1 l1 d1, (∀ b ∈ pn, b ∈ σ1.live ∧ b ∉ σ.live) ∧ Sofar (c.rebase σ1 pn) σ1 lv tbl d1 ∧
           PoolSite (c.rebase σ1 pn) P σ1 l1 tbl lv d1 ∧
           (∀ o < 2448, d1.get? (c.R + BitVec.ofNat 64 o) = d.get? (c.R + BitVec.ofNat 64 o)) ∧

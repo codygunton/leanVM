@@ -122,8 +122,8 @@ theorem Cx.bucket_end (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp
       (pre m0 h t ++ ups (rbk m0 h t) (vlen m0 h t)) st) (K : Bk m0 h t g B st)
     (hpc : st.pc = Host.addrOf (k + b17Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp (pre m0 h (t + 1)) st' →
-      Bk m0 h t g B st' → st'.pc = Host.addrOf (k + b4Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Bk m0 h t g B st' → st'.pc = Host.addrOf (k + b4Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have ht := K.ht
   have hd : pre m0 h t ++ ups (rbk m0 h t) (vlen m0 h t) <+: pre m0 h (itm m0 h) := pfx_el ht le_rfl
   refine C.run T b17_in_code (List.cons_ne_nil _ _) (q17_exit ▸ q17.run) (fun _ h ↦ by cases h)
@@ -175,8 +175,8 @@ theorem Cx.buckets (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp (pre m0 h 
     (hpc : st.pc = Host.addrOf (k + b5Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp (pre m0 h (itm m0 h)) st' →
       LW m0 st'.data.dmem 8 h.toNat → LW m0 st'.data.dmem 24 (msk m0 h) →
-      st'.pc = Host.addrOf (k + b20Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + b20Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨N, hN⟩ : ∃ N, itm m0 h - t = N := ⟨_, rfl⟩
   induction N using Nat.strong_induction_on generalizing t g B st with
   | _ N ih =>
@@ -184,7 +184,7 @@ theorem Cx.buckets (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp (pre m0 h 
   refine scan_to8 C T I (ups_prefix _ ht.le) hrcx hpc fun st1 g1 B1 T1 I1 h40 hB1 hpc1 ↦ ?_
   have after : ∀ st2, Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp
       (pre m0 h t ++ ups (rbk m0 h t) (vlen m0 h t)) st2 → Bk m0 h t g1 B1 st2 →
-      st2.pc = Host.addrOf (k + b17Offset) → Eventually (step1 Host.exe) R st2 :=
+      st2.pc = Host.addrOf (k + b17Offset) → Eventually (Host.step) R st2 :=
     fun st2 T2 K2 hpc2 ↦ C.bucket_end T2 K2 hpc2 fun st3 T3 K3 hpc3 ↦
       scan_b4 C T3 K3.scan K3.hB K3.l40 hpc3 (fun st4 T4 h8 h24 hl hpc4 ↦ by
         rw [hl] at T4; exact cont st4 T4 h8 h24 hpc4)
@@ -202,7 +202,7 @@ of `free`. -/
 theorem Cx.tail_end (T : Tail hF rt S σ (hintsBlocks m0.dmem h) m0 mp (pre m0 h (itm m0 h)) st)
     (h8 : LW m0 st.data.dmem 8 h.toNat) (h24 : LW m0 st.data.dmem 24 (msk m0 h))
     (hpc : st.pc = Host.addrOf (k + b20Offset)) :
-    Eventually (step1 Host.exe) (Done hF rt S σ (hintsBlocks m0.dmem h) m0) st := by
+    Eventually (Host.step) (Done hF rt S σ (hintsBlocks m0.dmem h) m0) st := by
   have hwf := wf2 (ret := 0) (a := (h, 32)) (b := got) (C.frmOk T) (C.mapA T) (C.gotArea T) C.map_got
   have hm := m_t T.rsp 0 h8 fun _ hi ↦ C.got_byte T hi
   obtain ⟨h1, h2⟩ := C.table_nat

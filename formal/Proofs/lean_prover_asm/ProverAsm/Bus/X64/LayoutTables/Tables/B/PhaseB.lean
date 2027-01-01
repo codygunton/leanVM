@@ -61,7 +61,7 @@ theorem outLoop (hp : Placed code k) {Sl Sp Sr Sm Sn Sd kq ks kfa kdn ke kcm : N
     (hmia : MemoryIfAnyTo Stp rt Sn) (hSn : memoryIfAnyStack Sn 1 + 2064 ≤ S) (hdrop : DropFormsSpec rt Sd)
     (hSd : Sd + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (kH 0) (FS rt σ0 m0 (rBK 0) [] [(120, 32)] (fun _ => True) 12) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g' st') st := by
   have hpl : KeccakPlacedTo Stp rt (Sr + 496) :=
     Placed.keccakPlaced_to_rt hpq hps hpfa hpdn hpe hpcm hmal hfree hcpy hmm hR
@@ -138,7 +138,7 @@ theorem phaseB (hp : Placed code k) {Sc Sl Sr Sd Sb Sk Sp Sm Sn Sg Sv So kq ks k
     (hdrop : DropFormsSpec rt Sg) (hSg : Sg + 2064 ≤ S) (hvc : ValueColumnSpec Sv) (hSv : Sv + 2064 ≤ S)
     (hll : LayoutLimbTo Stp rt So) (hSo : layoutLimbStack So + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 bA (GFacts rt σ0 m0 0 rB0 []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g' st') st := by
   have hSr : Sr + 2064 ≤ S := by unfold keccakPlacedStack at hSq; omega
   have hS : 2064 ≤ S := by omega

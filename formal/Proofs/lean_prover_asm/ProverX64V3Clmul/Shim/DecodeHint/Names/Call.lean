@@ -184,7 +184,7 @@ theorem str_call (hpre : DecodeHintPre rt S σ0 names arms m0) (hS : frameSize �
       [(0, 0, 8)] [(0, 8, 32)] [] = true)
     (hcv : ((nm i).dirty ++ [(0, 0, 8)] ++ [(0, 8, 32)]).all
       (covered [] (exOf [] [(0, 8, 42), (0, 16, 43), (0, 24, 44)]) (nm i) (strRet (i + 4))) = true) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k m0 frameSize (OutD σ0 S m0) NoH (strRet (i + 4))
+    Eventually (Host.step) (fun st2 ↦ At2 k m0 frameSize (OutD σ0 S m0) NoH (strRet (i + 4))
       (StrP rt S σ0 m0 names) (gC [] [] [(0, 8, 42), (0, 16, 43), (0, 24, 44)]
         ((nm i).envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 := by
   obtain ⟨hdf, hrt, hjn, h39, h40⟩ := hA.p

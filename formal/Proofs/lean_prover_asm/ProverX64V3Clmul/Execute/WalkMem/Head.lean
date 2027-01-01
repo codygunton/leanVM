@@ -265,12 +265,12 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       reg st'.data .rax = BitVec.ofNat 64 c.ph.nLists →
       WordAt st'.data.dmem (c.slot 20) 4 s.r.pc → s.r.pc < c.plan.prog.size →
       walkHead c.plan s.r = .ok false →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st')
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st')
     (kErr : ∀ st' : MachineState, Match (hdEnv c st.data k 8018) wA.S1 st'.data →
       st'.pc = Kraken.Labels.label! SegWalk.execErrorNewLabel →
       retOf st'.data = Host.addrOf (k + 8018) → c.plan.prog.size - 1 < s.r.pc →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st') :
-    Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st') :
+    Eventually (Host.step) (HeadGoal k c a L s.r.steps) st := by
   obtain ⟨hon, ⟨hrdi, hrdx, hrcx, hrax, hrbp, hr14⟩, acc, rel, lim, pcLt, fpLt, wf, ins, cnt, rows,
     strs, sizes⟩ := hI
   have H : HeadCore c a L s st.data := ⟨⟨hon, acc, rel, lim, pcLt, fpLt, wf, ins, cnt, rows, strs, sizes,
@@ -303,7 +303,7 @@ theorem head_A (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
       S.reg .rsp = some (.ptr 0 8) → S.reg .rbp = some (.ptr 2 0) → S.reg .r14 = some (.ptr 3 0) →
       writesWithin S [(0, 28, 32)] = true → s.r.pc < c.plan.prog.size →
       walkHead c.plan s.r = .ok false →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st' := by
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st' := by
     intro S st' hm' hpc' hmem hdi hcx hax hsp hbp h14 hw hlt hhd
     refine k138 st' hpc' (H.leaf hwf hm' hsp hbp h14 hw (by decide)) ?_
       (by rw [show reg st'.data .rcx = _ from hm'.regs _ _ hcx]; exact hrcx)
@@ -557,15 +557,15 @@ theorem head_B (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (w20 : WordAt st.data.dmem (c.slot 20) 4 s.r.pc) (hlt : s.r.pc < c.plan.prog.size)
     (hhd : walkHead c.plan s.r = .ok false)
     (k182 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 182) → At182 c a L s st'.data →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st')
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st')
     (k170 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 170) → AtList c a L s st'.data →
       (∃ p q n, c.stop = .at p q n) →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st')
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st')
     (k157 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 157) → AtList c a L s st'.data →
       c.stop = .first → reg st'.data .rdi = BitVec.ofNat 64 s.r.pc →
       reg st'.data .rax = c.ph.lists → reg st'.data .r12 = BitVec.ofNat 64 (32 * (c.ph.atv s.r.pc - 1)) →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st') :
-    Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st') :
+    Eventually (Host.step) (HeadGoal k c a L s.r.steps) st := by
   have hon := H.on
   have hPA := c.K.shared_plan _ _ _ _ _ hon.held.shared
   obtain ⟨hatW, hatM⟩ := hPA.atEntry s.r.pc hlt

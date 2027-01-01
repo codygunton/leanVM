@@ -73,7 +73,7 @@ theorem e1596_1598 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 theorem step_c1596 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1596 (BaseB rt S σ0 m0 a c1596 Q1596) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g,
+    Eventually (Host.step) (fun st => AtStop st ∨ ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1598 (BaseB rt S σ0 m0 a c1598 Q1598) g st (rtRel σ0.own)) st := by
   have hw := w1596_ok
   rw [w1596] at hw

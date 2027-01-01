@@ -185,8 +185,8 @@ def LeafSpecOr [Host] (Stp : MachineState → Prop) (Pm : Prop) (rt : Runtime) (
 def LeafCont [Host] (Q : MachineState → Prop) (Pm : Prop) (rt : Runtime) (S : Nat) : Prop :=
   ∀ σ m, ((RtPre rt S σ m ∧ m.df = false ∧ RandomInit S σ m ∧ ∀ r ∈ hrkWrites, Mapped m.dmem r.1 r.2) ∧ (Pm → ProverAsm.Runtime.Hrk.PathMaskAt m.dmem)) →
     (∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → ((∃ σ', RtPost rt S σ σ' (InRegions hrkWrites) m r.data ∧ NoGift σ σ' m ∧ σ'.live = σ.live ∧
-      HoleKept m r.data ∧ RandomStatics r.data.dmem) ∧ r.data.df = false ∧ ProverAsm.Runtime.Hrk.OsStep m.dmem r.data.dmem) → Eventually (step1 Host.exe) Q r) →
-      Eventually (step1 Host.exe) Q ⟨m, Kraken.label! ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.entryLabel⟩
+      HoleKept m r.data ∧ RandomStatics r.data.dmem) ∧ r.data.df = false ∧ ProverAsm.Runtime.Hrk.OsStep m.dmem r.data.dmem) → Eventually (Host.step) Q r) →
+      Eventually (Host.step) Q ⟨m, Kraken.label! ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.entryLabel⟩
 
 /-- `RandomStateSpec`'s postcondition. -/
 def Post [Host] (rt : Runtime) (S : Nat) (SM : BitVec 64 → Prop) (tb : BitVec 64) (σ : RtState)
@@ -520,7 +520,7 @@ theorem base17 {k : Nat} {c : Cut2} {P : (Nat → BitVec 64) → MachineData →
 thread's block. -/
 theorem entry_step {k St : Nat} (hp : Placed code k) (htls : TlsGetAddrSpec rt St tb)
     (hplt : PltJmp "__tls_get_addr") (hSt : St + 16 ≤ S) (F : Pre rt S SM tb σ0 m0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ ∃ g, At2 k m0 16 (KOut σ0 S tb m0) NoH c1 (P1 rt σ0 tb m0) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hS : 16 ≤ S := by omega
@@ -709,7 +709,7 @@ theorem kSym_eval {k : Nat} {c : Cut2} {g : Nat → BitVec 64} {d : MachineData}
 theorem c1_step {k : Nat} (hp : Placed code k) (F : Pre rt S SM tb σ0 m0) (hS : 16 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (KOut σ0 S tb m0) NoH c1 (P1 rt σ0 tb m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ ∃ g', At2 k m0 16 (KOut σ0 S tb m0) NoH c2 (P2 rt σ0 tb m0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hmap, hnw, -, hkb⟩ := keys_ok F
   have h17 := base17 hA
@@ -816,7 +816,7 @@ on to the call (`cX`). -/
 theorem c2_step {k : Nat} (hp : Placed code k) (F : Pre rt S SM tb σ0 m0) (hS : 16 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (KOut σ0 S tb m0) NoH c2 (P2 rt σ0 tb m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done rt S SM tb σ0 m0 st' ∨
+    Eventually (Host.step) (fun st' ↦ Done rt S SM tb σ0 m0 st' ∨
       ∃ g', At2 k m0 16 (KOut σ0 S tb m0) NoH cX (PX rt σ0 tb m0) g' st' (rtRel σ0.own)) st := by
   have he := he2 (k := k) (d := st.data) (c := c2) rfl (base17 hA) hA.p.2.1
   refine At2.walk hp hA (cuts := [15]) (jt := jumpTable code) wC2 ⟨trivial, trivial, trivial⟩
@@ -885,7 +885,7 @@ theorem cX_cont {k Sh : Nat} (hp : Placed code k) {Q : MachineState → Prop} {P
     (hSh : Sh + 16 ≤ S) (F : Pre rt S SM tb σ0 m0)
     (hpm : Pm → ProverAsm.Runtime.Hrk.PathMaskAt m0.dmem) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (KOut σ0 S tb m0) NoH cX (PX rt σ0 tb m0) g st (rtRel σ0.own))
-    (kK : ∀ g' st', At2 k m0 16 (KOut σ0 S tb m0) NoH c3 (P3 rt σ0 tb m0) g' st' (rtRel σ0.own) → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+    (kK : ∀ g' st', At2 k m0 16 (KOut σ0 S tb m0) NoH c3 (P3 rt σ0 tb m0) g' st' (rtRel σ0.own) → Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   have hS : 16 ≤ S := by omega
   have h17 := base17 hA
   have he := he1 (k := k) (d := st.data) (c := cX) (tb := tb) rfl h17
@@ -988,7 +988,7 @@ theorem cX_step {k Sh : Nat} (hp : Placed code k) {Stp : MachineState → Prop} 
     (hSh : Sh + 16 ≤ S) (F : Pre rt S SM tb σ0 m0)
     (hpm : Pm → ProverAsm.Runtime.Hrk.PathMaskAt m0.dmem) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (KOut σ0 S tb m0) NoH cX (PX rt σ0 tb m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ (∃ g', At2 k m0 16 (KOut σ0 S tb m0) NoH c3 (P3 rt σ0 tb m0) g' st' (rtRel σ0.own)) ∨
         Stp st') st :=
   cX_cont hp (fun σ m h k ↦ (hhrk σ m h).bind fun r h ↦ h.elim (fun h ↦ k r h.1 h.2.1 h.2.2) fun h ↦ .done _ (.inr h)) hSh F hpm hA fun g' _ h ↦ .done _ (.inl ⟨g', h⟩)
@@ -997,7 +997,7 @@ theorem cX_step {k Sh : Nat} (hp : Placed code k) {Stp : MachineState → Prop} 
 theorem c3_step {k : Nat} (hp : Placed code k) (F : Pre rt S SM tb σ0 m0) (hS : 16 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 16 (KOut σ0 S tb m0) NoH c3 (P3 rt σ0 tb m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S SM tb σ0 m0) st := by
+    Eventually (Host.step) (Done rt S SM tb σ0 m0) st := by
   have he := he2 (k := k) (d := st.data) (c := c3) rfl (base17 hA) hA.p.2.1
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wC3 ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -1039,8 +1039,8 @@ public theorem randomState_cont {k : Nat} {rt : Runtime} {S St Sh : Nat} {SM : B
     {tb : BitVec 64} {Q : MachineState → Prop} {Pm : Prop} (hp : Placed code k) (htls : TlsGetAddrSpec rt St tb)
     (hplt : PltJmp "__tls_get_addr") (hhrk : LeafCont Q Pm rt Sh) (hSt : St + 16 ≤ S)
     (hSh : Sh + 16 ≤ S) {σ0 : RtState} {m0 : MachineData} (hpre : m0.df = false ∧ RtPre rt S σ0 m0 ∧ KeysPre SM tb σ0 m0 S) (hpm : Pm → ProverAsm.Runtime.Hrk.PathMaskAt m0.dmem)
-    (kR : ∀ r : MachineState, r.pc = retOf m0 → rspOf r.data = rspOf m0 + 8#64 → Post rt S SM tb σ0 m0 r.data ∧ KeysSet tb m0.dmem r.data.dmem → Eventually (step1 Host.exe) Q r) :
-    Eventually (step1 Host.exe) Q ⟨m0, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ := by
+    (kR : ∀ r : MachineState, r.pc = retOf m0 → rspOf r.data = rspOf m0 + 8#64 → Post rt S SM tb σ0 m0 r.data ∧ KeysSet tb m0.dmem r.data.dmem → Eventually (Host.step) Q r) :
+    Eventually (Host.step) Q ⟨m0, Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel⟩ := by
   have F : Pre rt S SM tb σ0 m0 := ⟨hpre.1, hpre.2.1, hpre.2.2⟩
   have hS : 16 ≤ S := by omega
   rw [show Kraken.label! ProverX64V3Clmul.Isa.RandomRandomState.entryLabel = Host.addrOf k

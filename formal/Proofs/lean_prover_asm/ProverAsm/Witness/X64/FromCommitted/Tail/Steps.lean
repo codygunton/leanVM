@@ -82,7 +82,7 @@ theorem aligned8 {n : Nat} {p : BitVec 64} (h : MallocAligned n p) (hn : 8 ≤ n
 /-- **From the tasks' end**: `IN_TASK` cleared, then the padding or none. -/
 theorem t331_step (hp : Placed code k) (hx : Ok x) (hms : MallocSpec x.rt x.S')
     (hA : At2 k x.m0 224 x.Out Hn t331 (P331 x) g st (rtRel x.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k x.m0 224 x.Out Hn t362 (P362 x) g' st' (rtRel x.own)) ∨
         ∃ g', At2 k x.m0 224 x.Out Hn t344 (P344 x) g' st' (rtRel x.own)) st := by
   obtain ⟨hB, hrt, hdf⟩ := hA.p
@@ -165,14 +165,14 @@ theorem t359_edge (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDat
 
 /-- **After the lanes' `free`.** -/
 theorem t359_step (hp : Placed code k) (hx : Ok x) (hA : At2 k x.m0 224 x.Out Hn t359 (P359 x) g st (rtRel x.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 224 x.Out Hn t362 (P362 x) g' st' (rtRel x.own)) st :=
+    Eventually (Host.step) (fun st' ↦ ∃ g', At2 k x.m0 224 x.Out Hn t362 (P362 x) g' st' (rtRel x.own)) st :=
   At2.walk hp hA (cuts := cuts) (jt := jt) v359 ⟨trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ .done _ (t359_edge hx hA rfl rfl hm hpc chk_359.1 chk_359.2 hA.p), trivial⟩
 
 /-- **The lanes' `free`**: their capacity is not `0`. -/
 theorem t354_step (hp : Placed code k) (hx : Ok x) (hfs : FreeSpec x.rt x.S')
     (hA : At2 k x.m0 224 x.Out Hn t354 (P354 x) g st (rtRel x.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k x.m0 224 x.Out Hn t359 (P359 x) g' st' (rtRel x.own)) st := by
+    Eventually (Host.step) (fun st' ↦ ∃ g', At2 k x.m0 224 x.Out Hn t359 (P359 x) g' st' (rtRel x.own)) st := by
   obtain ⟨⟨⟨hB, h30, hdf⟩, hlt, h33, hal, hpad⟩, h34, h35, hrt⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) v354 ⟨trivial, rfl, trivial⟩
     ⟨fun st1 ⟨_, hc, _⟩ ↦ ?_, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩

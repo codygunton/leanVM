@@ -40,12 +40,12 @@ abbrev codeP : List Directive := ProverX64V3Clmul.Pool.TopologyPerfCores.code
 abbrev codeO : List Directive := ProverX64V3Clmul.Runtime.FileOpenC.code
 
 /-- **The function at `l` stops** from every state. -/
-def StopsAt [Host] (l : Label) : Prop := ∀ m, Eventually (step1 Host.exe) AtStop ⟨m, Kraken.label! l⟩
+def StopsAt [Host] (l : Label) : Prop := ∀ m, Eventually (Host.step) AtStop ⟨m, Kraken.label! l⟩
 
 /-- **`open64` stops** for a path whose byte `12` is not `0`. The path `/dev/urandom` ends there, so a host can still
 open that file, as the random keys need. -/
 def OpenStops [Host] : Prop := ∀ m b, m.dmem.get? (reg m .rdi + 12#64) = some b → b ≠ 0 →
-  Eventually (step1 Host.exe) AtStop ⟨m, Kraken.label! "open64"⟩
+  Eventually (Host.step) AtStop ⟨m, Kraken.label! "open64"⟩
 
 /-- The path `/proc/self/cgroup`. -/
 def pathL : Label := ".Lanon.d74135bdccc798679365a46b1d65ca28.478"
@@ -229,7 +229,7 @@ theorem openC_stops (hp : NativeRustcX64.Placed codeO k) (ho : OpenStops) (h0 : 
     (h2 : WordAt m.dmem (reg m .rdx + BitVec.ofNat 64 8) 8 (BitVec.ofNat 64 1).toNat)
     (hs : ReadOk 80 m (reg m .rsi) 18) {b : UInt8} (h12 : m.dmem.get? (reg m .rsi + 12#64) = some b) (hb0 : b ≠ 0)
     (hg : ReadOk 80 m (gotAddr "open64") 8)
-    (hb : SlotBound m "open64") : Eventually (step1 Host.exe) AtStop ⟨m, Host.addrOf (k + 0)⟩ := by
+    (hb : SlotBound m "open64") : Eventually (Host.step) AtStop ⟨m, Host.addrOf (k + 0)⟩ := by
   have hk : StackAt 80 m m := fun _ hp ↦ stackOk_mapped h0 hp
   refine wstep (F := 80) (m0 := m) (Ws := []) (Rs := [(reg m .rdx, 16), (gotAddr "open64", 8)]) (j := 95) hp wO
     ?_ rfl ?_ rfl ?_ ?_ ?_ (fun w hw ↦ ?_) trivial trivial [(0, 0, 88)] ?_ fun lf hlf st hl _ hsm ↦ ?_
@@ -306,7 +306,7 @@ theorem St.walk (h : St rt S σ0 m0 d ex σ L m) (hc : CorePre rt S σ0 m0) (hS 
     (hlo : limOk b [] lim = true) (hab : aboveOk b 832 ex [] = true)
     (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (wenv 832 m0 [] Rs m (Host.addrOf (k + j)).toBitVec) k st' →
       (∀ d' : Nat, lf.S.reg .rsp = some (.ptr 0 (d' : Int)) → St rt S σ0 m0 d' ex σ L st'.data) →
-        Eventually (step1 Host.exe) AtStop st') : Eventually (step1 Host.exe) AtStop st := by
+        Eventually (Host.step) AtStop st') : Eventually (Host.step) AtStop st := by
   subst hd
   have h0 := hc.pre.1.1
   have hb8 : b ≤ 832 := by
@@ -329,7 +329,7 @@ theorem St.slot (h : St rt S σ0 m0 d ex σ L m) {l : Label} (h0 : StackOk m0 S)
 
 /-- A run from a state at a function that stops. -/
 theorem stop_at {l : Label} {st : MachineState} (h : StopsAt l) (hpc : st.pc = Kraken.label! l) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (Host.step) AtStop st := by
   obtain ⟨dm, pc⟩ := st
   simp only at hpc
   subst hpc
@@ -337,7 +337,7 @@ theorem stop_at {l : Label} {st : MachineState} (h : StopsAt l) (hpc : st.pc = K
 
 /-- **From the entry to the call of `malloc`** for 128 bytes. -/
 theorem to_malloc (hp : NativeRustcX64.Placed codeP k) (hc : CorePre rt S σ0 m0) (hS1 : 832 ≤ S) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! "malloc" ∧ retOf st.data = Host.addrOf (k + 10) ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! "malloc" ∧ retOf st.data = Host.addrOf (k + 10) ∧
       reg st.data .rdi = 128#64 ∧ St rt S σ0 m0 0 [] σ0 [] st.data) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have h0 := hc.pre.1.1
   have mm : "malloc" ∈ runtimeSyms := by simp [runtimeSyms]
@@ -368,7 +368,7 @@ theorem to_malloc (hp : NativeRustcX64.Placed codeP k) (hc : CorePre rt S σ0 m0
 /-- **After `free`**, directive `531`: the affinity's mask, and a stop. -/
 theorem aff_stops (hp : NativeRustcX64.Placed codeP k) (ha : StopsAt "sched_getaffinity") (hc : CorePre rt S σ0 m0)
     (hS1 : 832 ≤ S) {st : MachineState} (h : St rt S σ0 m0 8 [] σ L st.data) (hpc : st.pc = Host.addrOf (k + 531)) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (Host.step) AtStop st := by
   have sl := h.slot hc.pre.1.1 hc.aff hc.affB
   refine h.walk hc hS1 hp w531 (Rs := [(gotAddr "sched_getaffinity", 8)]) (j := 544) rfl hpc
     (by decide +kernel) rfl ⟨rfl, rfl, trivial⟩ (fun r hr ↦ by rw [List.mem_singleton] at hr; exact hr ▸ sl.1)
@@ -383,7 +383,7 @@ theorem zero_stops (hp : NativeRustcX64.Placed codeP k) (hf : FreeSpec rt Sc) (h
     (hc : CorePre rt S σ0 m0) (hS : 832 + 80 + Sc ≤ S) {st : MachineState} {p : BitVec 64} (hne : p ≠ 0)
     (h : St rt S σ0 m0 8 [(120, p)] σ [(p, 128)] st.data)
     (wc : WordAt st.data.dmem (fr 832 m0 + BitVec.ofNat 64 112) 8 (BitVec.ofNat 64 128).toNat)
-    (hpc : st.pc = Host.addrOf (k + 86)) : Eventually (step1 Host.exe) AtStop st := by
+    (hpc : st.pc = Host.addrOf (k + 86)) : Eventually (Host.step) AtStop st := by
   have hS1 : 832 ≤ S := by omega
   have mf : "free" ∈ runtimeSyms := by simp [runtimeSyms]
   refine h.walk hc hS1 hp w86 (Rs := [(gotAddr "free", 8)]) (j := 531) rfl hpc (by decide +kernel) rfl
@@ -431,7 +431,7 @@ theorem file_stops (hp' : NativeRustcX64.Placed codeO k') (ho : OpenStops) (hc :
     (hpc : st.pc = Kraken.label! openCL)
     (w24 : wrote S1 24 8 (.lit 1881195675648) = true) (w32 : wrote S1 32 8 (.lit 1) = true)
     (hdx : S1.reg .rdx = some (.ptr 0 24)) (w336 : wrote S1 336 8 v = true) (hsi : S1.reg .rsi = some (.ptr 0 328))
-    (hb : byteOf (v.eval env) 4 ≠ 0) : Eventually (step1 Host.exe) AtStop st := by
+    (hb : byteOf (v.eval env) 4 ≠ 0) : Eventually (Host.step) AtStop st := by
   have h0 := hc.pre.1.1
   have edx : reg st.data .rdx = fr 832 m0 + BitVec.ofNat 64 24 :=
     (hm3.regs .rdx _ hdx).trans (eval_ptr he 24)
@@ -467,7 +467,7 @@ theorem file_stops (hp' : NativeRustcX64.Placed codeO k') (ho : OpenStops) (hc :
 theorem perfCores_stops (hp : NativeRustcX64.Placed codeP k) (hp' : NativeRustcX64.Placed codeO k')
     (hm : MallocSpec rt Sc) (hf : FreeSpec rt Sc) (ho : OpenStops) (ha : StopsAt "sched_getaffinity")
     (hc : CorePre rt S σ0 m0) (hS : 832 + 80 + Sc ≤ S) :
-    Eventually (step1 Host.exe) AtStop ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (Host.step) AtStop ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS1 : 832 ≤ S := by omega
   have h0 := hc.pre.1.1
   refine Eventually.bind (to_malloc hp hc hS1) fun st1 ⟨hpc1, hret1, hdi, hB1, hF1⟩ ↦ ?_

@@ -180,7 +180,7 @@ theorem err_exit [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG c
     {y : ProverAsm.Model.Execute.Mem GPow} {hk : VecHdr} {n : Nat}
     (hM : MemFullAt st.data.dmem c.ma hm y) (hV : VecHdrAt st.data.dmem c.la hk n)
     (hLn : LanesPin.on → LanesForm st.data.dmem c.la) (hbl : bl = hm.blocks y ++ hk.block lanesBytes) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtRetPin c st') st := by
+    Eventually (Host.step) (fun st' ↦ AtRetPin c st') st := by
   have hR : exE.regions g = baseRegions c :=
     (hg.regions 4795 exERegs [] [] [] [] [] [] 0 [] [] []).trans (List.append_nil _)
   have hA : At2 c.k c.m0 frameSize (Out c) NoH exE (fun _ _ ↦ True) g st c.rel :=
@@ -231,7 +231,7 @@ theorem done_exit [LanesPin] (hp : Placed code c.k) (hL : Layout c) (hg : BaseG 
     (hpre : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads y
       (c.es0 ++ rows.map (·.emit)) bl tb (c.virt st.data.dmem))
     (hrun : c.Run' c.x0 (.ok (some y))) (hrows : LoopsRows c.plan c.prog c.threads c.x0 y rows) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtRetPin c st') st := by
+    Eventually (Host.step) (fun st' ↦ AtRetPin c st') st := by
   have hR : exD.regions g = baseRegions c :=
     (hg.regions 4839 [] [] [] [] [] [] [] 0 [] [] []).trans (List.append_nil _)
   have hA : At2 c.k c.m0 frameSize (Out c) NoH exD (fun _ _ ↦ True) g st c.rel :=

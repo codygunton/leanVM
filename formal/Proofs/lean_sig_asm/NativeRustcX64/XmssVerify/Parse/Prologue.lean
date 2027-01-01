@@ -81,7 +81,7 @@ variable (r : Run) [Host]
 /-- **`b0`**: the prologue, the key at `160`, `be32(e)` at `12`, the root's address at `16`, the
 copy loop's registers: `LS r 0` at `b1`. -/
 theorem prologue_spec (hp : Placed code r.k) (hpre : r.Pre) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b1Offset ∧ LS r 0 st.data)
+    Eventually (Host.step) (fun st ↦ st.pc = r.pc b1Offset ∧ LS r 0 st.data)
       ⟨r.m0, r.pc b0Offset⟩ := by
   have hk : b0.IsInfixAt Host.prog (r.k + b0Offset) := b0_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hS0 : SameOutside r.m0.dmem r.m0.dmem r.StackArea := fun _ _ ↦ rfl

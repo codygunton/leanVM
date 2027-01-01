@@ -40,7 +40,7 @@ theorem end_lt {start width count : Nat} (hs : start < 2 ^ 32) (hw : width < 2 ^
 theorem entry_step (hpl : Placed ExecuteMem.code k) {value pos start width count : Nat}
     {dest : LeanVM.Prover.Exec.BitsDest}
     (H : HintPre c s L i n hp sp (.windowsExp value dest pos start width count) sid m) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨
+    Eventually (Host.step) (fun st ↦ AllocAbort st ∨
       (AtCellAt k 470 458 m (s.r.fp + value) st ∧ start + width * count ≤ 192))
       ⟨m, Host.addrOf (k + 446)⟩ := by
   set env := c.env m (hintEx hp i) [5] (BitDecompose.entRet k) with henv
@@ -135,7 +135,7 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     (H : HintPre c s L i n hp sp (.windowsExp value dest pos start width count) sid m)
     {st0 : MachineState} (hA : AtCellAt k 470 458 m (s.r.fp + value) st0)
     (hpc : st0.pc = Host.addrOf (k + 458)) (hge : maxCells ≤ s.r.fp + value) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (HintPost c k s L (.windowsExp value dest pos start width count) sid m) st0 := by
   obtain ⟨hd0, hrsp0, hdf0, -, -, -, -, -⟩ := hA
   have hon0 : On c s L st0.data := H.on.congr hd0 hrsp0 hdf0

@@ -112,11 +112,11 @@ theorem low_run (hp : Placed code k) {tab : Nat → K} {ptv : Nat}
       SameOutside m1.dmem st.data.dmem (InRange buf (24 * n)) →
       (∀ x < n, EAt st.data.dmem (buf + BitVec.ofNat 64 (24 * x))
         (ProverAsm.Mle.interpK (tab (2 * x)) (tab (2 * x + 1)) p)) →
-      Eventually (step1 Host.exe) R st) :
+      Eventually (Host.step) R st) :
     ∀ e i (st : MachineState), n - i = e →
       AtL37 k buf n (ProverAsm.Mle.F192.ofE p)
         (fun x ↦ ProverAsm.Mle.interpK (tab (2 * x)) (tab (2 * x + 1)) p) m1 i st →
-      Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st := by
   intro e
   induction e with
   | zero => intro i st h L; have := L.hi; omega
@@ -196,7 +196,7 @@ theorem low_run (hp : Placed code k) {tab : Nat → K} {ptv : Nat}
     rwa [k_eq] at this
   have hlK : kProg.length = 25 := by decide
   refine eventually_trans _ _ _ _ (eventually_of_directives hkK
-    (Q := Eventually (step1 Host.exe) R) ?_) fun _ h ↦ h
+    (Q := Eventually (Host.step) R) ?_) fun _ h ↦ h
   rw [hlK, sizesFrom_eq_ofFn]
   refine k_spec _ d1 _ _ _ a (lo.lane.toBitVec ^^^ hiK.lane.toBitVec) ?_ ?_ ?_ ?_
     fun regs z sf hregs2 hz2 hval ↦ ?_

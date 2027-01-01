@@ -87,7 +87,7 @@ theorem Call.PoolAt.lanes (P : NumPlaced ks kl k0 k1 k2 kt)
     (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 2384 ≤ S)
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hmsg : c.a.msgPtr ≠ 0#64) {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ ev tb stream σ m,
+    Eventually (Host.step) (fun st => AtStop st ∨ ∃ ev tb stream σ m,
       c.LateP it σ c.sc.lines s.data.dmem ∧ PoolSite passSite c it c.sc.lines σ s.data ∧
         c.Gathered it k S ev tb stream σ s.data.dmem m st) s := by
   obtain ⟨σ, hlive, h⟩ := Call.PoolAt.site hp hSc hsh hs hA
@@ -238,7 +238,7 @@ theorem Call.Gathered.tail {s : MachineState} (h : c.Gathered it k S ev tb strea
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hs : c.PubShared it)
     (hin : c.InlShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) (hS : S + drainFrame + 624 ≤ c.S)
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (c.Tail k it c.a.start 3) st := by
+    Eventually (Host.step) (c.Tail k it c.a.start 3) st := by
   obtain ⟨_, E⟩ := id h.entry
   obtain ⟨σ', lines', P⟩ := id h.post
   have hX := passSite_ok
@@ -293,7 +293,7 @@ theorem Call.PoolAt.tail (P : NumPlaced ks kl k0 k1 k2 kt)
     (hcp : c.CallerPool it) (hS : S + drainFrame + 624 ≤ c.S) (hroom : c.rt.budget + 2384 ≤ S)
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hmsg : c.a.msgPtr ≠ 0#64) {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ c.Tail k it c.a.start 3 st) s := by
+    Eventually (Host.step) (fun st => AtStop st ∨ c.Tail k it c.a.start 3 st) s := by
   refine (Call.PoolAt.lanes P hk hkg hkr hka hkf hp hit harg hSc hsh hs hin ht hS hroom hd hmsg hA).bind
     fun st h => ?_
   rcases h with h | ⟨ev, tb, stream, σ, m, L, hS0, hG⟩

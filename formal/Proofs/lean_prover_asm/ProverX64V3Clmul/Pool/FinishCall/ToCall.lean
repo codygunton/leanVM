@@ -225,7 +225,7 @@ else at the steps loop's head (`L735`) for output `0`. -/
 theorem rest_start (hp : Placed code k) {it : BitVec 64} {Sa : Nat} {rows : BitVec 64} (h : RestPre rt C it Sa rows)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = C.R)
     (hrax : reg st.data .rax = it) (hdf : st.data.df = false) (hd : st.data.dmem = C.d0) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ d1, Kept C.d0 d1 ∧ SameOutside C.d0 d1 (InRange it 1) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ d1, Kept C.d0 d1 ∧ SameOutside C.d0 d1 (InRange it 1) ∧
       WordAt d1 it 1 0 ∧ st'.data.dmem = d1 ∧ st'.data.df = false ∧
       ((C.L = 0 ∧ st'.pc = Host.addrOf (k + 4663) ∧ reg st'.data .rsp = C.R ∧
           reg st'.data .rbx = BitVec.ofNat 64 8) ∨
@@ -350,7 +350,7 @@ theorem call_step (hp : Placed code k) {rows it : BitVec 64} {Sa : Nat} (h : Res
     (hs : SMem rt (C.at d1) (C.at d1).lenE (C.at d1).BE σ hh st.data.dmem)
     (hpm : C.L ≠ 0 → PMem rt (C.at d1) σ hh pp C.L st.data.dmem) (hp8 : C.L = 0 → pp = BitVec.ofNat 64 8)
     (hrsp : reg st.data .rsp = C.R) (hdf : st.data.df = false) (hrbx : reg st.data .rbx = pp) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! rowSetAppendL ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! rowSetAppendL ∧
       retOf st'.data = Host.addrOf (k + 4669) ∧ CallMem rt C rows pp d1 σ hh st.data.dmem st'.data) st := by
   have hF := h.fix.frame
   have hlo := hF.lo
@@ -392,7 +392,7 @@ theorem to_call {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Pro
     (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec rt C.Sm) (halloc : RustAllocSpec rt Sa)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4567)) (hrsp : reg st.data .rsp = C.R)
     (hrax : reg st.data .rax = it) (hdf : st.data.df = false) (hd : st.data.dmem = C.d0) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (st'.pc = Kraken.label! rowSetAppendL ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ (st'.pc = Kraken.label! rowSetAppendL ∧
       retOf st'.data = Host.addrOf (k + 4669) ∧ ∃ (d1 : DataMem) (σ : RtState) (hh : VecHdr) (pp : BitVec 64)
         (d : DataMem), Kept C.d0 d1 ∧ SameOutside C.d0 d1 (InRange it 1) ∧ WordAt d1 it 1 0 ∧ C.StepsAl hh ∧
         CallMem rt C rows pp d1 σ hh d st'.data)) st := by

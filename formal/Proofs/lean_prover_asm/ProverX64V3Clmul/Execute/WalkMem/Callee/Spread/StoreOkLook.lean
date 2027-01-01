@@ -91,11 +91,11 @@ theorem look_step (hP : c.Pre) (hp : Placed code k) (x1 : Mem GPow) (todo : List
     (ps0 : List Nat) (st : MachineState) (h : AtBound c k x1 todo p ps0 st) (hlt : p < x1.used)
     {R : MachineState → Prop}
     (hconf : ∀ st', ConfAt c k x1 todo p ps0 st' → (x1.cells p).state = .written →
-      (x1.cells p).word ≠ c.v → Eventually (step1 Host.exe) R st')
+      (x1.cells p).word ≠ c.v → Eventually (Host.step) R st')
     (hstore : ∀ st', ¬ ((x1.cells p).state = .written ∧ (x1.cells p).word ≠ c.v) →
       AtLinked c k (x1.setCell p { x1.cells p with word := c.v, state := .written }) todo p ps0
-        (decide ((x1.cells p).state = .linked)) st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        (decide ((x1.cells p).state = .linked)) st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hpc, s, th, mh, ps, i, rfl, hrest, E, h14⟩ := h
   have H := E.inv.held
   have hM := H.full.mem
@@ -225,7 +225,7 @@ theorem look_step (hP : c.Pre) (hp : Placed code k) (x1 : Mem GPow) (todo : List
   -- **The conflict leaves.**
   have conf : ∀ (S : SState) (st4 : MachineState), confOk S = true → Match env3 S st4.data →
       Stop.Ok env3 k st4 (.call memConflictLabel 196) → (s.x.cells p).state = .written →
-      (s.x.cells p).word ≠ c.v → Eventually (step1 Host.exe) R st4 := by
+      (s.x.cells p).word ≠ c.v → Eventually (Host.step) R st4 := by
     intro S st4 hS hm4 hpc4 hw hne
     simp only [confOk, Bool.and_eq_true, beq_iff_eq] at hS
     obtain ⟨⟨⟨⟨⟨hcall, hrdi4⟩, hrsi4⟩, hrdx4⟩, hrcx4⟩, hk4⟩ := hS
@@ -250,7 +250,7 @@ theorem look_step (hP : c.Pre) (hp : Placed code k) (x1 : Mem GPow) (todo : List
   obtain ⟨hb4, hrax4, hk4, hmem4⟩ := wCell_S0
   have store : ∀ st4 : MachineState, Match env3 wCell.S0 st4.data →
       st4.pc = Host.addrOf (k + 180) → ¬ ((s.x.cells p).state = .written ∧ (s.x.cells p).word ≠ c.v) →
-      Eventually (step1 Host.exe) R st4 := by
+      Eventually (Host.step) R st4 := by
     intro st4 hm4 hpc4 hnc
     have hv := E2.inv.v_word hP
     have hy := Match.storeCellFrom (rv := 2) (o0 := 0) (o8 := 8) (o16 := 16) hm4 hb3r

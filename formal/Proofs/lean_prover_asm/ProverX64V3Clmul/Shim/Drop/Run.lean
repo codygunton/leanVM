@@ -705,8 +705,8 @@ theorem Tail.test (B : Tail F rt S σ all m0 mp d st) {env : Env}
     (hrsp : S'.reg .rsp = S0.reg .rsp ∧ (S0.reg .rsp).isSome = true) (hpc : st.pc = Host.addrOf kt)
     (cont : ∀ st', Tail F rt S σ all m0 mp d st' → Match env S' st'.data → st'.data.dmem = st.data.dmem →
       st'.pc = (if c.eval env then Kraken.label! l else Host.addrOf (kt + bt.length)) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   B.testR (seqCfg_acc rt) (fun _ _ _ _ _ _ ↦ ⟨trivial, fun _ ↦ trivial⟩) hk hx hwf hm hd hmem hrsp hpc cont
 
 omit V in
@@ -717,8 +717,8 @@ theorem Tail.jump (B : Tail F rt S σ all m0 mp d st) {env : Env}
     (hm : Match env S0 st.data) (hd : st.data.dmem = env.mem0) (hmem : S'.mem = [])
     (hrsp : S'.reg .rsp = S0.reg .rsp ∧ (S0.reg .rsp).isSome = true) (hpc : st.pc = Host.addrOf kt)
     (cont : ∀ st', Tail F rt S σ all m0 mp d st' → Match env S' st'.data → st'.data.dmem = st.data.dmem →
-      st'.pc = Kraken.label! l → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      st'.pc = Kraken.label! l → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   B.jumpR (seqCfg_acc rt) (fun _ _ _ _ _ _ ↦ ⟨trivial, fun _ ↦ trivial⟩) hk hx hwf hm hd hmem hrsp hpc cont
 
 include P in
@@ -776,8 +776,8 @@ theorem Tail.write (B : Tail F rt S σ all m0 mp d st) {env : Env}
     (hrsp : S'.reg .rsp = S0.reg .rsp ∧ (S0.reg .rsp).isSome = true) (hpc : st.pc = Host.addrOf kt)
     (cont : ∀ st', Tail F rt S σ all m0 mp d st' → Match env S' st'.data →
       (∀ a, ¬ Loc F m0 a → st'.data.dmem.get? a = st.data.dmem.get? a) →
-      PcOk env x (Host.addrOf (kt + bt.length)) st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      PcOk env x (Host.addrOf (kt + bt.length)) st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   B.writeR V P (seqCfg_acc rt) (fun _ _ _ _ _ _ ↦ ⟨trivial, fun _ ↦ trivial⟩) hk hx hnc hwf hm hd h0 hw hrsp hpc cont
 
 omit V [Host] in
@@ -1042,8 +1042,8 @@ theorem Tail.call {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
       st3.pc = Host.addrOf (kc + bc.length) →
       (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
-      Eventually (step1 Host.exe) R st3) :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st3) :
+    Eventually (Host.step) R st :=
   B.callR V P (grant_seq (freeFn_seq hfree)) hSf (fun _ _ _ _ _ _ ↦ ⟨trivial, fun _ ↦ trivial⟩) hk hx hwf hret hm hd h0 hmem hrsp hkeep hrdi hdv hpc hp cont
 
 include P in
@@ -1249,8 +1249,8 @@ theorem Tail.callDropIn {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 ≤ S) (hokC :
       st3.pc = Host.addrOf (kc + bc.length) →
       (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
-      Eventually (step1 Host.exe) R st3) :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st3) :
+    Eventually (Host.step) R st :=
   B.callDropInR V P (seqCfg_acc rt) hSc hokC (X := fun _ ↦ X) hcallee hobjs hpw (fun _ _ _ _ _ _ ↦ ⟨trivial, fun _ ↦ trivial⟩) hk hx hwf hret hm hd h0 hmem hrsp hkeep hpc hp
     (fun _ m h h' _ _ ↦ hX m h h') cont
 
@@ -1277,8 +1277,8 @@ theorem Tail.callDrop {Fc : Fr} {Sc : Nat} (hSc : Sc + Fc.P + 8 ≤ S) (hokC : F
       st3.pc = Host.addrOf (kc + bc.length) →
       (∀ r, calleeSaved r = true → st3.data.regs.get64 r = st.data.regs.get64 r) →
       (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
-      Eventually (step1 Host.exe) R st3) :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st3) :
+    Eventually (Host.step) R st :=
   B.callDropIn V P hSc hokC hcallee (fun o ho ↦ ⟨(hobjs o ho).1, (hobjs o ho).2.1,
     fun i hi ↦ .inl ((hobjs o ho).2.2 i hi)⟩) hpw hk hx hwf hret hm hd h0 hmem hrsp hkeep hpc hp hX cont
 
@@ -1434,7 +1434,7 @@ theorem ret_done (B : Tail F rt S σ all m0 mp all st) {rest : List Blk}
     (hmem : SR.mem = []) (hrsp : SR.reg .rsp = some (.ptr 0 ((F.P + 8 + 8 : Nat) : Int)))
     (hsv : ∀ x ∈ F.saved, SR.reg x.1 = some (.load 0 x.2 8)) (hcov : Cover F m0 st SR)
     (hpc : st.pc = Host.addrOf kR) :
-    Eventually (step1 Host.exe) (Done F rt S σ all m0) st :=
+    Eventually (Host.step) (Done F rt S σ all m0) st :=
   ret_doneR V P (seqCfg_acc rt) B (ro := []) (fun _ _ _ _ _ _ ↦ ⟨trivial, fun _ ↦ trivial⟩) hk hx hwf hm hmem hrsp hsv hcov hpc
 
 include P in
@@ -1515,7 +1515,7 @@ theorem free_done_mem {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
     (hsv : ∀ x ∈ F.saved, SC.reg x.1 = some (.load 0 x.2 8)) (hcov : Cover F m0 stx SC)
     (hrdi : SC.reg .rdi = some e)
     (he : e.eval (frameEnv m0 stx.data (F.P + 8) rest) = b.1) (hpc : st.pc = Host.addrOf kC) :
-    Eventually (step1 Host.exe) (Done F rt S σ all m0) st :=
+    Eventually (Host.step) (Done F rt S σ all m0) st :=
   free_done_memR V P (grant_seq (freeFn_seq hfree)) hSf hall B hdx (ro := []) (fun _ _ _ _ _ _ ↦ ⟨trivial, fun _ ↦ trivial⟩) hk hx hwf hm hmem hrsp hsv hcov hrdi he hpc
 
 include P in
@@ -1529,7 +1529,7 @@ theorem free_done {Sf : Nat} (hSf : Sf ≤ S) (hfree : FreeSpec rt Sf)
     (hsv : ∀ x ∈ F.saved, SC.reg x.1 = some (.load 0 x.2 8)) (hcov : Cover F m0 st SC)
     (hrdi : SC.reg .rdi = some e)
     (he : e.eval (frameEnv m0 st.data (F.P + 8) rest) = b.1) (hpc : st.pc = Host.addrOf kC) :
-    Eventually (step1 Host.exe) (Done F rt S σ all m0) st :=
+    Eventually (Host.step) (Done F rt S σ all m0) st :=
   free_done_mem V P hSf hfree hall B (stx := st) rfl hk hx hwf hm hmem hrsp hsv hcov hrdi he hpc
 
 end

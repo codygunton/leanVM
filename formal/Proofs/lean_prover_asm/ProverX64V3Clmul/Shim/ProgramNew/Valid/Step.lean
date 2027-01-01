@@ -55,7 +55,7 @@ def NextOut (rt : Runtime) (S : Nat) (r : Run) (pc : Nat) (st : MachineState) : 
 /-- **`.LBB188_118`**: slot `15`, then the next instruction or the IV. -/
 theorem arm118 (hr : r.Ok rt S) (hS : fsz ≤ S) {pc : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S (chk label_118Offset) (PChk rt r rest118 pc) g st) :
-    Eventually (step1 Host.exe) (NextOut rt S r pc) st := by
+    Eventually (Host.step) (NextOut rt S r pc) st := by
   obtain ⟨hP, hv⟩ := hA.p
   have hL := hP.g
   obtain ⟨hv0, hp2, h30, hpc, h80, h81, hcol, hel, hall⟩ := hP
@@ -131,22 +131,22 @@ theorem arm118 (hr : r.Ok rt S) (hS : fsz ≤ S) {pc : Nat} {g : Nat → BitVec 
 
 /-- From a check's step to its next cut, then on. -/
 theorem chk_then {j pc : Nat} {rest : (Nat → Nat) → Bool} {st : MachineState}
-    (h : Eventually (step1 Host.exe) (ChkOut rt S r j rest pc) st)
+    (h : Eventually (Host.step) (ChkOut rt S r j rest pc) st)
     (k : ∀ g st, r.At S (chk j) (PChk rt r rest pc) g st →
-      Eventually (step1 Host.exe) (NextOut rt S r pc) st) :
-    Eventually (step1 Host.exe) (NextOut rt S r pc) st :=
+      Eventually (Host.step) (NextOut rt S r pc) st) :
+    Eventually (Host.step) (NextOut rt S r pc) st :=
   h.bind fun _ h1 => h1.elim (fun he => .done _ (.inl (.inr (.inr he)))) fun ⟨g, hA⟩ => k g _ hA
 
 /-- **An instruction's checks from its arm**, the opcode's index `t`. -/
 theorem from_arm (hr : r.Ok rt S) (hS : fsz ≤ S) {pc t : Nat} (ht : t < 6) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : r.At S (chk (armIdx.getD t 0)) (PChk rt r (restT t) pc) g st) :
-    Eventually (step1 Host.exe) (NextOut rt S r pc) st := by
+    Eventually (Host.step) (NextOut rt S r pc) st := by
   have from106 : ∀ g st, r.At S (chk label_106Offset) (PChk rt r rest106 pc) g st →
-      Eventually (step1 Host.exe) (NextOut rt S r pc) st :=
+      Eventually (Host.step) (NextOut rt S r pc) st :=
     fun _ _ h => chk_then (arm106 hr hS h) fun _ _ h => arm118 hr hS h
   have from102 : ∀ g st, r.At S (chk label_102Offset) (PChk rt r rest102 pc) g st →
-      Eventually (step1 Host.exe) (NextOut rt S r pc) st :=
+      Eventually (Host.step) (NextOut rt S r pc) st :=
     fun _ _ h => chk_then (arm102 hr hS h) fun _ _ h => chk_then (arm104 hr hS h) from106
   interval_cases t
   · rw [show armIdx.getD 0 0 = label_102Offset from rfl, show restT 0 = rest102 from rfl] at hA
@@ -165,7 +165,7 @@ theorem from_arm (hr : r.Ok rt S) (hS : fsz ≤ S) {pc t : Nat} (ht : t < 6) {g 
 /-- **The check's loop**, by induction on the instructions left. -/
 theorem loop_reach (hr : r.Ok rt S) (hS : fsz ≤ S) :
     ∀ b pc g st, r.prog.length - pc ≤ b → r.At S head (PLoop rt r pc) g st →
-      Eventually (step1 Host.exe) (VOut rt S r) st := by
+      Eventually (Host.step) (VOut rt S r) st := by
   intro b
   induction b with
   | zero =>

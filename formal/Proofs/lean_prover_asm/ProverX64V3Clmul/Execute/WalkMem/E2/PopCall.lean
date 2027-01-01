@@ -241,7 +241,7 @@ theorem pop_call (hpop : Spec (Kraken.Labels.label! popLabel) Pop.PopPre Pop.Pop
     (hst : s.r.streams[sid]? = some st) {es : Array (List E)} (hes : st.entries = some es)
     {e : List E} (he : es[st.next]? = some e)
     (hlen : e.length = (reg st1.data .rdx).toNat % 2 ^ 32) {R : MachineState → Prop}
-    (hstop : ∀ st, AllocAbort st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, AllocAbort st → Eventually (Host.step) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) → ∀ s' : LS,
       On c s' L st2.data → Step c s s' [] m st2.data → s'.mem = s.mem →
       s'.r = (s.withStream sid { st with next := st.next + 1 }).r →
@@ -255,8 +255,8 @@ theorem pop_call (hpop : Spec (Kraken.Labels.label! popLabel) Pop.PopPre Pop.Pop
         NoWrap hd.ptr (24 * e.length) ∧ ∀ v (hv : v < e.length),
           WordE st2.data.dmem (hd.ptr + BitVec.ofNat 64 (24 * v)) e[v] ∧
           ∀ q < 24, c.K.reads (hd.ptr + BitVec.ofNat 64 (24 * v) + BitVec.ofNat 64 q)) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 := by
   have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have hnwF := h.frame_noWrap
   obtain ⟨hS, hRtop⟩ := h.stackN

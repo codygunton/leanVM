@@ -152,7 +152,7 @@ variable [Host] {k : Nat}
 theorem div_run (hp : NativeRustcX64.Placed ParallelDrain.code k) {w : Width} (hw : w = .W32 ∨ w = .W64) {j : Nat}
     (hj : ParallelDrain.code[j]? = some (divDir w .r12)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + j))
     (hdx : reg st.data .rdx = 0) (hb : low w (reg st.data .r12) ≠ 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + (j + 1)) ∧ st'.data.dmem = st.data.dmem ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + (j + 1)) ∧ st'.data.dmem = st.data.dmem ∧
       st'.data.df = st.data.df ∧ reg st'.data .rax = udivW w (reg st.data .rax) (reg st.data .r12) ∧
       ∀ g, g ≠ .rax → g ≠ .rdx → reg st'.data g = reg st.data g) st := by
   obtain ⟨m, pc⟩ := st
@@ -347,7 +347,7 @@ theorem div_fin (hp : NativeRustcX64.Placed ParallelDrain.code k) (hT : 0 < 4 * 
     (hpc : st.pc = Host.addrOf (k + j)) (hvn : v < job.tasks) (a : At x job T v st.data) (hdx : reg st.data .rdx = 0)
     (hcx : (reg st.data .rcx).toNat = job.tasks - v) (hax : (low w (reg st.data .rax)).toNat = job.tasks - v)
     (h12 : (low w (reg st.data .r12)).toNat = 4 * T) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + (j + 1)) ∧ st'.data.dmem = st.data.dmem ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + (j + 1)) ∧ st'.data.dmem = st.data.dmem ∧
       At x job T v st'.data ∧ Quot job T v st'.data ∧ reg st'.data .r13 = reg st.data .r13 ∧
       reg st'.data .rbp = reg st.data .rbp) st := by
   refine (div_run hp hw hj hpc hdx fun e ↦ ?_).mono fun st' ⟨p1, p2, p3, p4, p5⟩ ↦
@@ -370,7 +370,7 @@ theorem head_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (
     (htn : NoWrap (addrOf topologyLabel) topoBytes)
     (ha : Apart (rspOf x - 80#64) 88 (addrOf topologyLabel) topoBytes)
     (hb : Apart (reg x .rdi) poolBytes (addrOf topologyLabel) topoBytes) :
-    Eventually (step1 Host.exe) (fun st ↦ SameOutside x.dmem st.data.dmem (InRange (rspOf x - 80#64) 80) ∧
+    Eventually (Host.step) (fun st ↦ SameOutside x.dmem st.data.dmem (InRange (rspOf x - 80#64) 80) ∧
       Kept x.dmem st.data.dmem ∧ ((st.pc = Host.addrOf (k + 96) ∧ job.tasks ≤ v ∧ Out x st.data) ∨
         (st.pc = Host.addrOf (k + 35) ∨ st.pc = Host.addrOf (k + 40)) ∧ At x job T v st.data ∧
           reg st.data .r13 = job.vtable ∧ Quot job T v st.data)) ⟨x, Kraken.label! drainLabel⟩ := by
@@ -489,7 +489,7 @@ theorem head_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (
       S.reg .r13 = some (.load 1 520 8) → S.reg .r14 = some (.load 1 512 8) → S.reg .r15 = some (.load 1 528 8) →
       S.reg .rdx = some (.lit 0) → S.reg .rcx = some (.bin .sub .W64 (.load 1 528 8) (.load 1 128 8)) →
       (low w (reg st.data .rax)).toNat = job.tasks - v → (4 * T < 2 ^ 32 ∨ w = .W64) →
-      Eventually (step1 Host.exe) (fun st ↦ SameOutside x.dmem st.data.dmem (InRange (rspOf x - 80#64) 80) ∧
+      Eventually (Host.step) (fun st ↦ SameOutside x.dmem st.data.dmem (InRange (rspOf x - 80#64) 80) ∧
         Kept x.dmem st.data.dmem ∧ ((st.pc = Host.addrOf (k + 96) ∧ job.tasks ≤ v ∧ Out x st.data) ∨
           (st.pc = Host.addrOf (k + 35) ∨ st.pc = Host.addrOf (k + 40)) ∧ At x job T v st.data ∧
             reg st.data .r13 = job.vtable ∧ Quot job T v st.data)) st := by
@@ -562,7 +562,7 @@ quotient. -/
 theorem back_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (hT : 0 < 4 * T) {u : MachineState}
     (hf : Frm x u.data.dmem) (h : At x job T v u.data)
     (hpc : u.pc = Host.addrOf (k + 57) ∨ u.pc = Host.addrOf (k + 93) ∧ reg u.data .rbp = 1) :
-    Eventually (step1 Host.exe) (fun st ↦ st.data.dmem = u.data.dmem ∧
+    Eventually (Host.step) (fun st ↦ st.data.dmem = u.data.dmem ∧
       ((st.pc = Host.addrOf (k + 96) ∧ job.tasks ≤ v ∧ Out x st.data) ∨
         (st.pc = Host.addrOf (k + 71) ∨ st.pc = Host.addrOf (k + 77)) ∧ At x job T v st.data ∧
           reg st.data .r13 = reg u.data .r13 ∧ reg st.data .rbp = 1 ∧ Quot job T v st.data)) u := by
@@ -606,7 +606,7 @@ theorem back_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) (
       S.reg .r15 = some (.reg .r15) → S.reg .r13 = some (.reg .r13) → S.reg .rdx = some (.lit 0) →
       reg st.data .rbp = 1 → S.reg .rcx = some (.bin .sub .W64 (.reg .r15) (.load 1 128 8)) →
       (low w (reg st.data .rax)).toNat = job.tasks - v → (low w (reg u.data .r12)).toNat = 4 * T →
-      Eventually (step1 Host.exe) (fun st ↦ st.data.dmem = u.data.dmem ∧
+      Eventually (Host.step) (fun st ↦ st.data.dmem = u.data.dmem ∧
         ((st.pc = Host.addrOf (k + 96) ∧ job.tasks ≤ v ∧ Out x st.data) ∨
           (st.pc = Host.addrOf (k + 71) ∨ st.pc = Host.addrOf (k + 77)) ∧ At x job T v st.data ∧
             reg st.data .r13 = reg u.data .r13 ∧ reg st.data .rbp = 1 ∧ Quot job T v st.data)) st := by
@@ -747,12 +747,12 @@ theorem next_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) {
     (hf : Frm x u.data.dmem) (h : At x job T v u.data) (hq : Quot job T v u.data)
     (hpc : u.pc = Host.addrOf (k + 71) ∨ u.pc = Host.addrOf (k + 77)) (h13 : reg u.data .r13 = job.entry.toBitVec)
     (hbp : reg u.data .rbp = 1) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ w, Calls k x job T v w 93 st ∧ reg st.data .rbp = 1 ∧
+    Eventually (Host.step) (fun st ↦ ∃ w, Calls k x job T v w 93 st ∧ reg st.data .rbp = 1 ∧
       Wrote x u.data.dmem st.data.dmem) u := by
   let env := envL x u.data (Host.addrOf (k + 93)).toBitVec
   have hwf : env.WF := envL_wf g hf _
   have key : ∀ u' : MachineState, u'.pc = Host.addrOf (k + 77) → Match env sLoop u'.data →
-      Eventually (step1 Host.exe) (fun st ↦ ∃ w, Calls k x job T v w 93 st ∧ reg st.data .rbp = 1 ∧
+      Eventually (Host.step) (fun st ↦ ∃ w, Calls k x job T v w 93 st ∧ reg st.data .rbp = 1 ∧
         Wrote x u.data.dmem st.data.dmem) u' := by
     intro u' hpc' hm
     have hl : env.load 1 128 8 = BitVec.ofNat 64 v := ctr_load rfl h.ctr
@@ -811,7 +811,7 @@ theorem first_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) 
     (hsl : VtableSlotAt u.data.dmem job.vtable vtableCall job.entry)
     (ha : Apart (rspOf x - 80#64) 88 (job.vtable + BitVec.ofNat 64 vtableCall) 8)
     (hb : Apart (reg x .rdi) poolBytes (job.vtable + BitVec.ofNat 64 vtableCall) 8) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ w, Calls k x job T v w 57 st ∧ Wrote x u.data.dmem st.data.dmem) u := by
+    Eventually (Host.step) (fun st ↦ ∃ w, Calls k x job T v w 57 st ∧ Wrote x u.data.dmem st.data.dmem) u := by
   let env := envF x job u.data (Host.addrOf (k + 57)).toBitVec
   have hvw : NoWrap (job.vtable + BitVec.ofNat 64 vtableCall) 8 := by
     have := hsl.2
@@ -843,7 +843,7 @@ theorem first_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) 
     rw [BitVec.add_zero]
     exact hsl.1
   have key : ∀ u' : MachineState, u'.pc = Host.addrOf (k + 40) → Match env sFirst u'.data →
-      Eventually (step1 Host.exe) (fun st ↦ ∃ w, Calls k x job T v w 57 st ∧ Wrote x u.data.dmem st.data.dmem) u' := by
+      Eventually (Host.step) (fun st ↦ ∃ w, Calls k x job T v w 57 st ∧ Wrote x u.data.dmem st.data.dmem) u' := by
     intro u' hpc' hm
     have hl : env.load 1 128 8 = BitVec.ofNat 64 v := ctr_load rfl h.ctr
     have hv := lt64 h.ctr
@@ -890,7 +890,7 @@ theorem first_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x) 
 theorem leave_run (hp : NativeRustcX64.Placed ParallelDrain.code k) (g : Geo x)
     (hx : Mapped x.dmem (rspOf x) 8) {u : MachineState} (hf : Frm x u.data.dmem) (h : Out x u.data)
     (hpc : u.pc = Host.addrOf (k + 96)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf x ∧ rspOf st.data = rspOf x + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf x ∧ rspOf st.data = rspOf x + 8#64 ∧
       (∀ r, calleeSaved r = true → st.data.regs.get64 r = x.regs.get64 r) ∧ st.data.df = false ∧
       st.data.dmem = u.data.dmem) u := by
   let env := Env.ofMachine u.data [(rspOf x - 80#64, 88)]

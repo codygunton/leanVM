@@ -93,7 +93,7 @@ theorem names_step (hp : Placed code k) (hz : z.Ok) (hfree : FreeSpec z.rt Sr) (
     (hA : AtO z k 3 wr C (fun _ ↦ h ++ (bufB p 24 cap ++ rest))
       (fun g d ↦ (W g ∧ g 49 = off p (24 * i + 8) ∧ (g 41).toNat = xs.length + 1) ∧
         (ArrAt StrE 24 d (off p (24 * i)) (x :: xs) h ∧ T d)) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ h2 g',
+    Eventually (Host.step) (fun st2 ↦ ∃ h2 g',
       (xs.length = 0 ∧ AtO z k 3 wr E (fun _ ↦ h2 ++ (bufB p 24 cap ++ rest))
         (fun g d ↦ W g ∧ (ArrAt StrE 24 d (off p (24 * (i + 1))) xs h2 ∧ T d)) g' st2) ∨
       (xs.length ≠ 0 ∧ AtO z k 3 wr C (fun _ ↦ h2 ++ (bufB p 24 cap ++ rest))
@@ -146,7 +146,7 @@ theorem names_loop (hp : Placed code k) (hz : z.Ok) (hfree : FreeSpec z.rt Sr) (
       AtO z k 3 wr C (fun _ ↦ h ++ (bufB p 24 cap ++ rest))
         (fun g d ↦ (W g ∧ g 49 = off p (24 * i + 8) ∧ (g 41).toNat = xs.length + 1) ∧
           (ArrAt StrE 24 d (off p (24 * i)) (x :: xs) h ∧ T d)) g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtO z k 3 wr E (fun _ ↦ bufB p 24 cap ++ rest)
+      Eventually (Host.step) (fun st2 ↦ ∃ g', AtO z k 3 wr E (fun _ ↦ bufB p 24 cap ++ rest)
         (fun g d ↦ W g ∧ T d) g' st2) st := by
   induction xs with
   | nil =>
@@ -186,7 +186,7 @@ theorem rows_step {Stp : MachineState → Prop} {k2 : Nat}
     (hA : AtO z k 3 wr C (fun _ ↦ h ++ (bufB p 24 cap ++ rest))
       (fun g d ↦ (W g ∧ g 40 = off p (24 * i) ∧ (g 41).toNat = xs.length + 1) ∧
         (ArrAt RowE 24 d (off p (24 * i)) (x :: xs) h ∧ T d)) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ h2 g',
+    Eventually (Host.step) (fun st2 ↦ (∃ h2 g',
       (xs.length = 0 ∧ AtO z k 3 wr E (fun _ ↦ h2 ++ (bufB p 24 cap ++ rest))
         (fun g d ↦ W g ∧ (ArrAt RowE 24 d (off p (24 * (i + 1))) xs h2 ∧ T d)) g' st2) ∨
       (xs.length ≠ 0 ∧ AtO z k 3 wr C (fun _ ↦ h2 ++ (bufB p 24 cap ++ rest))
@@ -284,7 +284,7 @@ theorem rows_loop {Stp : MachineState → Prop} {k2 : Nat}
       AtO z k 3 wr C (fun _ ↦ h ++ (bufB p 24 cap ++ rest))
         (fun g d ↦ (W g ∧ g 40 = off p (24 * i) ∧ (g 41).toNat = xs.length + 1) ∧
           (ArrAt RowE 24 d (off p (24 * i)) (x :: xs) h ∧ T d)) g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k 3 wr E (fun _ ↦ bufB p 24 cap ++ rest)
+      Eventually (Host.step) (fun st2 ↦ (∃ g', AtO z k 3 wr E (fun _ ↦ bufB p 24 cap ++ rest)
         (fun g d ↦ W g ∧ T d) g' st2) ∨ Stp st2) st := by
   induction xs with
   | nil =>

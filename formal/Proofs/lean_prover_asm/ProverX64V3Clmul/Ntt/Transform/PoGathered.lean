@@ -74,7 +74,7 @@ theorem Call.PoolAt.gathered (hk : NativeRustcX64.Placed AdditiveNttF64Transform
     (hd : DrainSpecMachine c.rt S c.cell c.sc.off) (hT : LoopCalls kg N)
     (hmsg : c.a.msgPtr ≠ 0#64) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c619 (c.PoolAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ ev tb stream σ m,
+    Eventually (Host.step) (fun st => AtStop st ∨ ∃ ev tb stream σ m,
       NttAt c.m0.dmem (reg c.m0 .rsi) ev tb c.a.N ∧ c.runInv ev tb stream s.data.dmem ∧
         c.Gathered it k S ev tb stream σ s.data.dmem m st) s := by
   obtain ⟨σ, -, h⟩ := Call.PoolAt.site hp hSc hsh hs hA

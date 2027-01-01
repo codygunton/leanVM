@@ -632,7 +632,7 @@ theorem entry_step {al : Nat} (hp : NativeRustcX64.Placed code k)
     (hbr : ∀ σ m, FgCore rt Sf size σ h m → reg m .r8 = BitVec.ofNat 64 a8 →
       (∀ b, r9 = some b → reg m .r9 = BitVec.ofNat 64 b) → Pre σ m)
     (hS : Sf + 48 ≤ S) (hsz : 2 ≤ size) (hpre : GrowOnePreFor size rt S σ0 h m0) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g' st' (rtRel (Reserve.RlsR σ0 size h)))
       ⟨m0, Host.addrOf k⟩ := by
   refine At2.walk hp (entry_atG (k := k) hpre (by omega)) (cuts := []) (jt := jt) hE ⟨rfl, trivial⟩ ⟨fun st1 h1 => ?_, trivial⟩
@@ -761,7 +761,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k)
     (hstp : ∀ st : MachineState, st.pc = Kraken.label! "_RNvNtCsgFX3jaOk65H_5alloc7raw_vec12handle_error" → Stp st)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH (post n) (PostG rt σ0 S size h m0) g st (rtRel (Reserve.RlsR σ0 size h))) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
+    Eventually (Host.step) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor size align rt S σ0 h m0 st'.data) ∨
       Stp st') st := by
   refine At2.walk hp hA (cuts := []) (jt := jt) hP ⟨rfl, trivial, trivial⟩ ⟨fun st' ⟨_, _, hpc⟩ => ?_, fun st' h' => ?_, trivial⟩

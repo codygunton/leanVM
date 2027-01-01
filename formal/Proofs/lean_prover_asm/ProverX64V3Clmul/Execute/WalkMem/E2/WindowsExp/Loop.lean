@@ -104,13 +104,13 @@ theorem Core.quiet (hon0 : On c s L m) {W : Win} {t : Nat} {d d' : MachineData}
 /-- **The loop runs to its end**, given its body: from the head at window `t`, the head at
 `t + 1` or the end. -/
 theorem loop_run {W : Win}
-    (body : ∀ t st, AtLoop c k s L m W t st → Eventually (step1 Host.exe)
+    (body : ∀ t st, AtLoop c k s L m W t st → Eventually (Host.step)
       (fun st' ↦ AtLoop c k s L m W (t + 1) st' ∨
         EndAt c k s L m (putEach W.x0 (W.bb + W.pos) W.count W.f) st') st) :
     ∀ t st, AtLoop c k s L m W t st →
-      Eventually (step1 Host.exe) (EndAt c k s L m (putEach W.x0 (W.bb + W.pos) W.count W.f)) st := by
+      Eventually (Host.step) (EndAt c k s L m (putEach W.x0 (W.bb + W.pos) W.count W.f)) st := by
   suffices h : ∀ d t st, W.count - t = d → AtLoop c k s L m W t st →
-      Eventually (step1 Host.exe) (EndAt c k s L m (putEach W.x0 (W.bb + W.pos) W.count W.f)) st from
+      Eventually (Host.step) (EndAt c k s L m (putEach W.x0 (W.bb + W.pos) W.count W.f)) st from
     fun t st ↦ h _ t st rfl
   intro d
   induction d using Nat.strong_induction_on with
@@ -126,7 +126,7 @@ window `0`. -/
 theorem start_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {W : Win}
     (hbb : W.bb + W.pos + W.count ≤ maxCells) {st : MachineState}
     (hA : AtStart c k s L m W.x0 W.v W.h W.bb W.count st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m W 0 st' ∨
+    Eventually (Host.step) (fun st' ↦ AtLoop c k s L m W 0 st' ∨
       EndAt c k s L m (putEach W.x0 (W.bb + W.pos) W.count W.f) st') st := by
   obtain ⟨hpc, s1, hon, hstep, kl, hx0, hr, hsame, h112, h120, hrbx, h96, hrdx, hrcx⟩ := hA
   have hbb32 : W.bb < 2 ^ 32 := by unfold maxCells at hbb; omega

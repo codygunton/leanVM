@@ -104,7 +104,7 @@ theorem nf_kl (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S
     {ex : List HeapBlock} {D : BitVec 64 → Prop} {c91 c92 c95 : BitVec 64} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : r.At S (Clk pi n) (QI rt r cj w ex 0 D 89 n pi idF (ENF c91 c92 c95)) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (r.In S (KL pi n) (QI rt r cj w ex 0 D 89 n pi (insF pi n) (ENF c91 c92 c95))) st := by
   simp only [okNF, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
     decide_eq_false_iff_not] at hok

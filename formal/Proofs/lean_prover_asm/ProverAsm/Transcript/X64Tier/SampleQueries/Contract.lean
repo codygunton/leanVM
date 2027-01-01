@@ -63,7 +63,7 @@ end
 /-- **`sample_queries_ordered`'s contract**, with `N` bytes of stack: it returns as `CallPost`, or stops at a failed
 allocation. -/
 def CallSpec [Host] (rt : Runtime) (N : Nat) : Prop :=
-  ∀ σ sp pf os h D m, CallPre rt N σ sp pf os h D m → Eventually (step1 Host.exe)
+  ∀ σ sp pf os h D m, CallPre rt N σ sp pf os h D m → Eventually (Host.step)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ CallPost rt N σ sp pf os h D m st.data) ∨
       AllocStop st) ⟨m, Kraken.label! sampleQueriesSym⟩
 

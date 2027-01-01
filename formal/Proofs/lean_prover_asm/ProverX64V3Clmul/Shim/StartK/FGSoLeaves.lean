@@ -214,7 +214,7 @@ theorem so_vwS (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.f192
     (hc2 : (SBool.cmp .eq .W64 (.var 89) (.lit 18446744073709551615)).eval
       (so.envAt c.k g s.data) = false)
     (hpc : Stop.Ok (so.envAt c.k g s.data) c.k s1 (.call Callees.VecWith.f192VecSym 469)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s2 ↦ AtS c vwS (PVwS c) (gC σSo2_vwS [] vwM (so.envAt c.k g s.data) s2.data) s2) s1 := by
   obtain ⟨o, names, prog, byPc, w, k, ke, kv, hlead, ⟨hk, h84, h85⟩, ⟨l1, l2, l3, l4, l5, l6⟩, hidx,
     h87, hbr⟩ := hA.p

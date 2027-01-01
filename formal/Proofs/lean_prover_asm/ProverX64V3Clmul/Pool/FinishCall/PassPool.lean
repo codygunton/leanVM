@@ -148,7 +148,7 @@ def JobRunsIn [Host] (F : SiteG) (rt : Runtime) (j : PassJob) (lo : Nat) (e : Da
     rspOf m = F.R - 8#64 → reg m .rdi = F.p →
     DispatchAt rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines F.wp o m slot priv out J₀ I stop →
     (∀ stk mem, JobOk (dispOf rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines 0 m slot priv stop stk mem) j.J (fun _ ↦ j.Rd) j.W) →
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ i, Waited (reg m .rdi) i st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ i, Waited (reg m .rdi) i st.data.dmem) ∧
       (∃ σ' lines', F.JobStep rt j m st.data.dmem σ' lines' ∧ End m st.data.dmem σ' lines') ∧ Woken F.T F.wp F.σ.thr m.dmem st.data.dmem) o
 
 /-- **The job's dispatch theorem** at a memory with the job published: from the pool's one contract and the trampoline's confined walk, to an end as `End`
@@ -159,7 +159,7 @@ def JobRuns [Host] (F : SiteG) (rt : Runtime) (j : PassJob) (lo : Nat) (e : Data
     rspOf m = F.R - 8#64 → reg m .rdi = F.p →
     DispatchAt rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines F.wp o m slot priv out J₀ I AtStop →
     (∀ stk mem, JobOk (dispOf rt F.Sd F.T F.tbs F.off (F.jobOf j) F.cell F.σ F.lines 0 m slot priv AtStop stk mem) j.J (fun _ ↦ j.Rd) j.W) →
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ i, Waited (reg m .rdi) i st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ AtStop st ∨ st.pc = out ∧ I st ∧ (∃ i, Waited (reg m .rdi) i st.data.dmem) ∧
       (∃ σ' lines', F.JobStep rt j m st.data.dmem σ' lines' ∧ End m st.data.dmem σ' lines') ∧ Woken F.T F.wp F.σ.thr m.dmem st.data.dmem) o
 
 end SiteG
@@ -424,7 +424,7 @@ theorem pool_run (W : Window) (hp : NativeRustcX64.Placed code k)
     (hr13 : reg st.data .r13 = 0#64) (P0 : F.Pub j lo e st.data.dmem)
     {stop : MachineState → Prop} (hrun : F.JobRunsIn rt j lo e End stop)
     (hshut : ∃ v, entryClosed ≤ v ∧ WordAt st.data.dmem (F.p + BitVec.ofNat 64 poolEntry) 8 v) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
-    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + (W.ret + 17)) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rbp = F.p ∧
+    Eventually (Host.step) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + (W.ret + 17)) ∧ reg st'.data .rsp = F.R ∧ reg st'.data .rbp = F.p ∧
       reg st'.data .r13 = 0#64 ∧ (W.kb = true → reg st'.data .rbx = reg st.data .rbx) ∧ st'.data.df = false ∧ ∃ m : MachineData, F.Pub j lo e m.dmem ∧ rspOf m = F.R - 8#64 ∧ reg m .rdi = F.p ∧
         (∃ j, Waited F.p j st'.data.dmem) ∧ Woken F.T F.wp F.σ.thr m.dmem st'.data.dmem ∧
         ∃ σ' lines', F.JobStep rt j m st'.data.dmem σ' lines' ∧ End m st'.data.dmem σ' lines')) st := by
@@ -577,7 +577,7 @@ theorem pool_release (U : UnlockCode) (hU : U.lo = lo) (hp : NativeRustcX64.Plac
     (hr13 : reg st.data .r13 = 0#64) (hdf : st.data.df = false) (P : F.Pub j lo e m.dmem) (hrspm : rspOf m = F.R - 8#64)
     (hwait : ∃ j, Waited F.p j st.data.dmem) (hwoken : Woken F.T F.wp F.σ.thr m.dmem st.data.dmem)
     (hE : F.JobStep rt j m st.data.dmem σ' l') (hend : End m st.data.dmem σ' l') :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + U.out) ∧ F.PoolOut rt j lo e U.kb (reg st.data .rbx) End st'.data) st := by
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + U.out) ∧ F.PoolOut rt j lo e U.kb (reg st.data .rbx) End st'.data) st := by
   have hpp := h.poolPre hT
   have hnw := h.pool_nw hT
   have hanw := (PoolAt.array hpp.pool).2
@@ -714,7 +714,7 @@ theorem pool_pass (C : PassCode) (hvt : C.lock.vt = j.vt) (hed : C.lock.ed = j.e
       ∃ o, C.lock.nS = .load 0 (o + 8) 8 ∧ WordAt st.data.dmem (F.R + BitVec.ofNat 64 o) 8 j.n) (N : F.Near st.data.dmem)
     (hpool : ∀ i < poolBytes, st.data.dmem.get? (F.p + BitVec.ofNat 64 i) = F.d.get? (F.p + BitVec.ofNat 64 i))
     {stop : MachineState → Prop} (hrun : F.JobRunsIn rt j C.lock.lo st.data.dmem End stop) (hst : StopsOk stop := by exact ProverX64V3Clmul.Pool.FinishCall.atStop_ok) :
-    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + C.unlock.out) ∧
+    Eventually (Host.step) (fun st' ↦ stop st' ∨ (st'.pc = Host.addrOf (k + C.unlock.out) ∧
       F.PoolOut rt j C.lock.lo st.data.dmem C.win.kb (reg st.data .rbx) End st'.data)) st := by
   have hlow := C.lock.low
   have hpp : PoolPre F.p F.wp F.T F.it F.cell F.σ st.data.dmem := by

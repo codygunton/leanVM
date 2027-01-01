@@ -159,7 +159,7 @@ theorem mir_bkt {σ' : RtState} {d : MachineData} (hrt : c.fr.RtNow σ' (h.block
 /-- **744's step**: the slot's control byte. -/
 theorem c744_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidOk c bl0 M0 h ss.length ps.length tm)
     (hG : InsG h s n i g) (hA : AtMid k c D c744 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', InsG2 h s n i g' ∧ NewG g1 e p s v g' ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', InsG2 h s n i g' ∧ NewG g1 e p s v g' ∧
       MidG h ss.length ps.length g' ∧
       AtD k c D c745 (PAft c g0 (h.blocks ++ bl0) (InsM c bl0 M0 h ss ps i (HashTable.h2 (strFoldHash s)))) g' st')
       st := by
@@ -232,7 +232,7 @@ theorem c745_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidO
     (hj : 4 * j + 4 ≤ Xi.2) (hG : InsG2 h s n i g) (hN : NewG g1 e p s v g) (hD : MidG h ss.length ps.length g)
     (hA : AtD k c D c745
       (PAft c g0 (h.blocks ++ bl0) (InsM c bl0 M0 h ss ps i (HashTable.h2 (strFoldHash s)))) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', StrG (h.ins i s p n) ss.length (mixG g1 g') ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', StrG (h.ins i s p n) ss.length (mixG g1 g') ∧
       PutG (mixG g1 g') e v n j (h.p.ptr, 8 * h.p.cap.toNat) Xi g' ∧
       AtD k c D c586 (PAft c g0 ((h.ins i s p n).blocks ++ bl0) (StrM c M0 (h.ins i s p n) ss ps)) g' st') st := by
   have hP := hA.p

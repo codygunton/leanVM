@@ -57,9 +57,9 @@ variable [Host] {env : Env}
 /-- **The direction flag along a run of our own code**: where one environment describes the run's start and its end, the
 continuation may use the flag as at the start. -/
 theorem Match.df_then {S S' : SState} {X R : MachineState → Prop} {s : MachineState} (hm : Match env S s.data)
-    (h : Eventually (step1 Host.exe) (fun st ↦ Match env S' st.data ∧ X st) s)
-    (cont : ∀ st, Match env S' st.data ∧ X st → st.data.df = s.data.df → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R s :=
+    (h : Eventually (Host.step) (fun st ↦ Match env S' st.data ∧ X st) s)
+    (cont : ∀ st, Match env S' st.data ∧ X st → st.data.df = s.data.df → Eventually (Host.step) R st) :
+    Eventually (Host.step) R s :=
   Eventually.bind h fun st hq ↦ cont st hq (hm.df_eq hq.1)
 
 /-- **A walk's leaves**, with the direction flag kept. -/
@@ -67,7 +67,7 @@ theorem walk_keeps_df {k : Nat} {code : List Directive} {jt : List (Nat × Nat)}
     {i : Nat} {S : SState} {lv : List Leaf} (hw : run code jt cuts i S = some lv) (hwf : env.WFRo)
     (hret : ∀ lf ∈ lv, lf.stop.RetOk env k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hm : Match env S st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧ st'.data.df = st.data.df) st :=
+    Eventually (Host.step) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧ st'.data.df = st.data.df) st :=
   walk_cases hp hw hwf hret hpc hm fun lf hlf _ h ↦ .done _ ⟨lf, hlf, h, hm.df_eq h.1⟩
 
 end

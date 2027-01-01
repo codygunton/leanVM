@@ -114,13 +114,13 @@ theorem Core.quiet (hon0 : On c s L m) {D : Dig} {t : Nat} {d d' : MachineData}
 
 /-- **The loop runs to its end**, given its body. -/
 theorem loop_run {D : Dig}
-    (body : ∀ t st, AtLoop c k s L m D t st → Eventually (step1 Host.exe)
+    (body : ∀ t st, AtLoop c k s L m D t st → Eventually (Host.step)
       (fun st' ↦ AtLoop c k s L m D (t + 1) st' ∨ EndAt c k s L m (putEach D.x0 D.bb D.nd D.f) st')
       st) :
     ∀ t st, AtLoop c k s L m D t st →
-      Eventually (step1 Host.exe) (EndAt c k s L m (putEach D.x0 D.bb D.nd D.f)) st := by
+      Eventually (Host.step) (EndAt c k s L m (putEach D.x0 D.bb D.nd D.f)) st := by
   suffices h : ∀ d t st, D.nd - t = d → AtLoop c k s L m D t st →
-      Eventually (step1 Host.exe) (EndAt c k s L m (putEach D.x0 D.bb D.nd D.f)) st from
+      Eventually (Host.step) (EndAt c k s L m (putEach D.x0 D.bb D.nd D.f)) st from
     fun t st ↦ h _ t st rfl
   intro d
   induction d using Nat.strong_induction_on with
@@ -139,7 +139,7 @@ theorem loop0_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {D : Dig
       (c.env d [(D.h, 40)] [5] 0).WFRo)
     (hsv : D.sv < 2 ^ 32) (hnd : D.nd < 2 ^ 32) {st : MachineState}
     (hA : AtLoop0 c k s L m D.h D.x0 D.nv D.sv D.bb D.nd st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m D 0 st' ∨
+    Eventually (Host.step) (fun st' ↦ AtLoop c k s L m D 0 st' ∨
       EndAt c k s L m (putEach D.x0 D.bb D.nd D.f) st') st := by
   obtain ⟨hpc, s1, hx0, hI, hr14, hrbx, hr13, hr15, h112, h720⟩ := hA
   obtain ⟨hon, hstep, kl, hr, hsame, w96⟩ := id hI
@@ -223,7 +223,7 @@ theorem next_step (hpl : Placed ExecuteMem.code k) {i0 : Nat} {S0 S1 : SState}
     (h13 : reg st2.data .r13 = BitVec.ofNat 64 D.bb) (h15 : reg st2.data .r15 = BitVec.ofNat 64 t)
     (h14 : ∀ st3 : MachineState, Match (c.env st2.data [] [] 0) S0 st3.data →
       reg st3.data .r14 = D.h) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m D (t + 1) st' ∨
+    Eventually (Host.step) (fun st' ↦ AtLoop c k s L m D (t + 1) st' ∨
       EndAt c k s L m (putEach D.x0 D.bb D.nd D.f) st') st2 := by
   obtain ⟨hm0, hrsp0, hr150, hk0⟩ := h0
   obtain ⟨hon2, hst2, kl2, hr2, hsame2, w96⟩ := hI

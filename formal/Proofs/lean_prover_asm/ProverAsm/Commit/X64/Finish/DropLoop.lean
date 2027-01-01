@@ -284,7 +284,7 @@ def σdA : List (Nat × Sym) :=
 theorem da_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k m0 48 σ0 S (Xd ups cnt fp n) dA (PdA rt σ0 m0 ups cnt fp n) g st) :
-    Eventually (step1 Host.exe) (fun st' => DDone rt S σ0 up ups cnt fp n m0 st' ∨
+    Eventually (Host.step) (fun st' => DDone rt S σ0 up ups cnt fp n m0 st' ∨
       ∃ g', AtR k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n) g' st') st := by
   have hrt := dpre_rt hpre
   have hX := fun a h => xd_off (a := a) hpre h
@@ -403,7 +403,7 @@ theorem tail_done (hpre : DropPre rt S σ0 up ups cnt fp n m0) (hS : 48 ≤ S) {
     {σ : RtState} (hσ : RtIn rt σ0 m0 (Xd ups cnt fp n) σ st'.data)
     (hl : LiveIn σ0 σ (freedL ups cnt fp n ups.length)) (hdf : st'.data.df = false)
     (hlen : 0 < ups.length) :
-    Eventually (step1 Host.exe) (DDone rt S σ0 up ups cnt fp n m0) st' := by
+    Eventually (Host.step) (DDone rt S σ0 up ups cnt fp n m0) st' := by
   obtain ⟨e1, e2, e3, e4⟩ := At2.tail_rt hA hm hok
   refine dtail_done hpre hfree hSr hpc e1 e2 e3 hdf (dso hpre hS hA hrs ?_ e4) hσ hl
     ((hm.regs .rdi _ hrdi).trans h20) hlen
@@ -432,7 +432,7 @@ call. -/
 theorem dh_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0) {Sr : Nat}
     (hfree : FreeSpec rt Sr) (hSr : Sr + 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n) g st) :
-    Eventually (step1 Host.exe) (fun st' => DDone rt S σ0 up ups cnt fp n m0 st' ∨
+    Eventually (Host.step) (fun st' => DDone rt S σ0 up ups cnt fp n m0 st' ∨
       (∃ g', AtR k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n) g' st' ∧
         dj g' = dj g + 1) ∨
       (∃ g', AtR k m0 48 σ0 S (Xd ups cnt fp n) dC (PdC rt σ0 m0 up ups cnt fp n) g' st' ∧
@@ -528,7 +528,7 @@ theorem dh_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0
 theorem dc_step (hp : Placed code k) (hpre : DropPre rt S σ0 up ups cnt fp n m0) {Sr : Nat}
     (hfree : FreeSpec rt Sr) (hSr : Sr + 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k m0 48 σ0 S (Xd ups cnt fp n) dC (PdC rt σ0 m0 up ups cnt fp n) g st) :
-    Eventually (step1 Host.exe) (fun st' => DDone rt S σ0 up ups cnt fp n m0 st' ∨
+    Eventually (Host.step) (fun st' => DDone rt S σ0 up ups cnt fp n m0 st' ∨
       ∃ g', AtR k m0 48 σ0 S (Xd ups cnt fp n) dH (PdH rt σ0 m0 up ups cnt fp n) g' st' ∧
         dj g' = dj g + 1) st := by
   have hS : 48 ≤ S := by omega

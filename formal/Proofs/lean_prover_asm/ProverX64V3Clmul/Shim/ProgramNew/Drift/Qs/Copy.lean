@@ -355,8 +355,8 @@ theorem rc_odd {pp : Nat} {X Y : List Ent} (h : Cpy side m0 xs rm L A cur B pp x
 /-- The turns end: two entries a turn. -/
 theorem copy_run {Rc : Nat → MachineState → Prop} {J : MachineState → Prop} {n : Nat}
     (hlt : ∀ x st, Rc x st → x < n)
-    (hs : ∀ x st, Rc x st → Eventually (step1 Host.exe) (fun s => Rc (x + 2) s ∨ J s) st) :
-    ∀ m x st, n - x ≤ m → Rc x st → Eventually (step1 Host.exe) J st
+    (hs : ∀ x st, Rc x st → Eventually (Host.step) (fun s => Rc (x + 2) s ∨ J s) st) :
+    ∀ m x st, n - x ≤ m → Rc x st → Eventually (Host.step) J st
   | 0, x, st, hn, h => absurd (hlt x st h) (by omega)
   | m + 1, x, st, hn, h => Eventually.bind (hs x st h) fun _ h1 =>
       h1.elim (copy_run hlt hs m (x + 2) _ (by omega)) fun h2 => .done _ h2

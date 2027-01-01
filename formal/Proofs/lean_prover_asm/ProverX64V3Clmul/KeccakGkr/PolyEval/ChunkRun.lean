@@ -259,8 +259,8 @@ theorem not_scr_cell0 {sp : BitVec 64} (hw : sp.toNat + frameSize ≤ 2 ^ 64) {j
 theorem step13 (hp : Placed code k) (P : ChunkPre w nC m) {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Host.addrOf (k + b14Offset) → Tab w m st.data 64 →
       reg st.data .rax = 0 → (∀ j < 3, Bcast (st.data.zmms.get512 (mmOf j)) (limb (w 6) j)) →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b13Offset)⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + b13Offset)⟩ := by
   have hk : b13.IsInfixAt Host.prog (k + b13Offset) := b13_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := P.wf13
   refine exec_then hk q13.run hwf (fun l h ↦ by rw [q13_exit] at h; cases h) P.match13
@@ -389,8 +389,8 @@ theorem iter {bl : List Directive} {kl : Nat} {Sq : SState} {lab : Label} {kb i 
     (cont : ∀ st', Lp w m kb (i + 1) st'.data → reg st'.data .r14 = reg st.data .r14 →
       st'.pc = (if 4 * (i + 1) = 2 ^ kb then Host.addrOf (kl + bl.length)
         else Kraken.Labels.label! lab) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hwf := iter_wf P hkb hi L.toTab
   have hm := iter_match L
   have hnw := P.noWrap
@@ -505,9 +505,9 @@ theorem loop_run {bl : List Directive} {kl : Nat} {Sq : SState} {lab : Label} {k
     (hlab : Kraken.Labels.label! lab = Host.addrOf kl) (h4 : 4 ∣ 2 ^ kb)
     (P : ChunkPre w nC m) {R : MachineState → Prop} {r14 : BitVec 64}
     (cont : ∀ st', Tab w m st'.data (2 ^ (kb + 1)) → reg st'.data .r14 = r14 →
-      st'.pc = Host.addrOf (kl + bl.length) → Eventually (step1 Host.exe) R st') :
+      st'.pc = Host.addrOf (kl + bl.length) → Eventually (Host.step) R st') :
     ∀ n i (st : MachineState), i + n = 2 ^ kb / 4 → 0 < n → Lp w m kb i st.data →
-      reg st.data .r14 = r14 → st.pc = Host.addrOf kl → Eventually (step1 Host.exe) R st := by
+      reg st.data .r14 = r14 → st.pc = Host.addrOf kl → Eventually (Host.step) R st := by
   intro n
   induction n with
   | zero => intro _ _ _ hn; omega
@@ -574,8 +574,8 @@ theorem ChunkPre.wf (P : ChunkPre w nC m) {d : MachineData} (hk : Kept m.dmem d.
 theorem step15 (hp : Placed code k) (P : ChunkPre w nC m) {st : MachineState}
     (T : Tab w m st.data 128) (hpc : st.pc = Host.addrOf (k + b15Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Lp w m 7 0 st'.data → reg st'.data .r14 = nC →
-      st'.pc = Host.addrOf (k + b16Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + b16Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hk : b15.IsInfixAt Host.prog (k + b15Offset) := b15_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hwf := P.wf T.kept
   have hnw := P.noWrap
@@ -623,8 +623,8 @@ theorem step15 (hp : Placed code k) (P : ChunkPre w nC m) {st : MachineState}
 table's 256 entries `byte_sums`' on the chunk's weights (`Tab`, `toE_entry`), R14 the chunk count. -/
 theorem chunk_spec (hp : Placed code k) (P : ChunkPre w nC m) {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Host.addrOf (k + b17Offset) → Tab w m st.data 256 →
-      reg st.data .r14 = nC → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b13Offset)⟩ := by
+      reg st.data .r14 = nC → Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + b13Offset)⟩ := by
   have hk14 : b14.IsInfixAt Host.prog (k + b14Offset) := b14_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hk16 : b16.IsInfixAt Host.prog (k + b16Offset) := b16_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hl10 : Kraken.Labels.label! label_10 = Host.addrOf (k + b14Offset) := by
@@ -633,7 +633,7 @@ theorem chunk_spec (hp : Placed code k) (P : ChunkPre w nC m) {R : MachineState 
     rw [hp.label label_12_at, b16_label]
   -- Loop 7, after `b15`.
   have run16 : ∀ st, Lp w m 7 0 st.data → reg st.data .r14 = nC →
-      st.pc = Host.addrOf (k + b16Offset) → Eventually (step1 Host.exe) R st :=
+      st.pc = Host.addrOf (k + b16Offset) → Eventually (Host.step) R st :=
     fun st L hr hpc ↦ loop_run (kb := 7) (Sq := q16.out) (by omega) hk16
       (by rw [show 24 * 2 ^ 7 + 96 = 3168 from rfl, q16.run, q16_exit]; rfl) q16_regs (by simpa using q16_writes) (by simpa using q16_cells) hl12
       (by decide) P (fun st' T hr' hpc' ↦ cont st'

@@ -86,7 +86,7 @@ closure's at the state `σ`. It stops only if `Full` holds. -/
 theorem once_call_run {Full : Prop} (honce : OnceCallSpec rt (Sc + closureFrame)) (hcl : ClosureAt rt Sc σ n Full)
     (hz : reg m0 .rsi ≠ 0) (h : OnceInitPre rt (initStack Sc) σ n none m0) {st2 : MachineState}
     (a : AtCall m0 st2.data) (hpc : st2.pc = Kraken.label! onceCallLabel) :
-    Eventually (step1 Host.exe) (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ (AtStop st ∧ Full)) st2 := by
+    Eventually (Host.step) (fun st ↦ RetOf (CallRet rt Sc n σ m0) st2.data st ∨ (AtStop st ∧ Full)) st2 := by
   refine eventually_at hpc (honce (fun _ ↦ Full) σ (Kraken.label! claimOnceClosureLabel) (fun m ↦ m = st2.data)
     (fun _ m1 m2 ↦ ClosurePost rt Sc σ (off (stackBelow m0 48) 24) (reg m0 .rdi) n m1 m2) ?_ st2.data
     (by obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := once_pre h a

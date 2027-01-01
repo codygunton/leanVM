@@ -98,7 +98,7 @@ theorem counters_dispatch [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (countersJob y.data vt w n) cell σ lines 0 m slot priv stop stk mem)
     (CountersJ y n gpow bc)
       (fun _ ↦ InRegions (countersReads y gpow bc)) (wordsW [y.base] w n)) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (countersJob y.data vt w n) 0 (wordsEff [y.base] w n (cval gpow bc))
           (LateFree σ wp T tbs) rt σ tbs off
         lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by

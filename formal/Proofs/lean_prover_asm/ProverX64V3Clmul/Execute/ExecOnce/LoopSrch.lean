@@ -27,7 +27,7 @@ theorem c625_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : B
     (hS : StrA c bl0 M0 h ss ps tm) (H : NmH c bl0 M0 X o e p s) (hW : WitOk c M0 we) (hi : i < c.n)
     (hb : ∀ j < i, c.names[j]? ≠ some s) (h135 : g 135 = c.entryAt i) (h136 : g 136 = BitVec.ofNat 64 (48 * (c.n - i)))
     (hA : AtNew k c D c625 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (s ∉ c.names ∧ ∃ g, AtNew k c D c687 g0 g1 bl0 M0 e p s v h ss ps g st') ∨
       (i + 1 < c.n ∧ (∀ j < i + 1, c.names[j]? ≠ some s) ∧ ∃ g, g 135 = c.entryAt (i + 1) ∧
         g 136 = BitVec.ofNat 64 (48 * (c.n - (i + 1))) ∧ AtNew k c D c625 g0 g1 bl0 M0 e p s v h ss ps g st') ∨
@@ -113,7 +113,7 @@ theorem c632_miss (hp : Placed code k) (he : Entry c) (hS : StrA c bl0 M0 h ss p
     (hb : ∀ j < i, c.names[j]? ≠ some s) (hne : c.names[i]? ≠ some s) (h135 : g 135 = c.entryAt i)
     (h136 : g 136 = BitVec.ofNat 64 (48 * (c.n - i))) (h137 : (g 137).setWidth 32 ≠ 0)
     (hA : AtNew k c D c632 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (s ∉ c.names ∧ ∃ g, AtNew k c D c687 g0 g1 bl0 M0 e p s v h ss ps g st') ∨
       (i + 1 < c.n ∧ (∀ j < i + 1, c.names[j]? ≠ some s) ∧ ∃ g, g 135 = c.entryAt (i + 1) ∧
         g 136 = BitVec.ofNat 64 (48 * (c.n - (i + 1))) ∧ AtNew k c D c625 g0 g1 bl0 M0 e p s v h ss ps g st')) st := by
@@ -136,7 +136,7 @@ theorem srch_from (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : B
     ∀ (r i : Nat) (g : Nat → BitVec 64) (st : MachineState), c.n ≤ i + r → i < c.n →
       (∀ j < i, c.names[j]? ≠ some s) → g 135 = c.entryAt i → g 136 = BitVec.ofNat 64 (48 * (c.n - i)) →
       AtNew k c D c625 g0 g1 bl0 M0 e p s v h ss ps g st →
-      Eventually (step1 Host.exe) (AtEnd k c D g0 g1 bl0 M0 e p s v h ss ps) st := by
+      Eventually (Host.step) (AtEnd k c D g0 g1 bl0 M0 e p s v h ss ps) st := by
   intro r
   induction r with
   | zero => exact fun i g st hr hi _ _ _ _ ↦ absurd hi (by omega)
@@ -146,7 +146,7 @@ theorem srch_from (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : B
     have next : ∀ st1, ((s ∉ c.names ∧ ∃ g, AtNew k c D c687 g0 g1 bl0 M0 e p s v h ss ps g st1) ∨
         (i + 1 < c.n ∧ (∀ j < i + 1, c.names[j]? ≠ some s) ∧ ∃ g, g 135 = c.entryAt (i + 1) ∧
           g 136 = BitVec.ofNat 64 (48 * (c.n - (i + 1))) ∧ AtNew k c D c625 g0 g1 bl0 M0 e p s v h ss ps g st1)) →
-        Eventually (step1 Host.exe) (AtEnd k c D g0 g1 bl0 M0 e p s v h ss ps) st1 := fun st1 h1 ↦
+        Eventually (Host.step) (AtEnd k c D g0 g1 bl0 M0 e p s v h ss ps) st1 := fun st1 h1 ↦
       h1.elim (fun h1 ↦ .done _ (.inl h1)) fun ⟨hlt, hb', g', a1, a2, hA'⟩ ↦
         ih (i + 1) g' st1 (by omega) hlt hb' a1 a2 hA'
     refine (c625_step hp he hl hbcmp hS H hW hi hb h135 h136 hA).bind fun st1 h1 ↦ ?_
@@ -161,7 +161,7 @@ theorem srch_from (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : B
 theorem srch (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : BcmpSpecDf c.S)
     (hS : StrA c bl0 M0 h ss ps tm) (H : NmH c bl0 M0 X o e p s) (hW : WitOk c M0 we)
     (hA : AtSrch k c D g0 g1 bl0 M0 e p s v h ss ps st) :
-    Eventually (step1 Host.exe) (AtEnd k c D g0 g1 bl0 M0 e p s v h ss ps) st := by
+    Eventually (Host.step) (AtEnd k c D g0 g1 bl0 M0 e p s v h ss ps) st := by
   rcases hA with h1 | ⟨i, hi, hb, g, h135, h136, hA⟩
   · exact .done _ (.inl h1)
   · exact srch_from hp he hl hbcmp hS H hW c.n i g st (by omega) hi hb h135 h136 hA

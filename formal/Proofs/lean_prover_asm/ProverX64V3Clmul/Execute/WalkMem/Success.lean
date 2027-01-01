@@ -29,7 +29,7 @@ theorem walkMem_success {fns : List (Kraken.Label × List Directive)} {rt : Runt
     {σ : RtState} {plan : ProverAsm.Model.Execute.Plan} {prog : LeanVM.Semantics.LeanIsaProgram} {x : WalkState ProverAsm.Model.Hints.GPow} {es stop bl tb r}
     (hw : ProverAsm.Model.Execute.walk plan stop x.2.2 x.1 x.2.1 = .ok r) (hin : WalkIn stop x) {entry : MachineData}
     (hpre : WalkMemPre K rt S σ plan prog x es stop bl tb entry) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨ st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ AllocAbort st ∨ st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧
       WalkMemPost K rt S σ plan prog x es stop bl entry st.data) ⟨entry, Host.addrOf k⟩ := by
   have h := walkMem_of_contracts (K := K) (WalkMemPlaced.of_codes hsub hp) (placeValue_of_codes hsub hp) hal hc hS σ plan prog x es stop bl tb hin entry hpre
   rw [hk.label ExecuteMem.entry_at, show ExecuteMem.entryOffset = 0 from rfl, Nat.add_zero] at h

@@ -41,7 +41,7 @@ theorem fr_add {m0 : MachineData} (g : Geo m0) {i : Nat} (hi : i < 8) :
 theorem b7_spec (hp : Placed code k) {m0 m : MachineData} (hpre : TreeFoldPre m0)
     (hinv : Inv m0 (nOf m0) (nOf m0)
       (foldTo (seedOf m0) (keyOf m0) (leafOf m0) (pathOf m0) (nOf m0)) m) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ TreeFoldPost m0 st.data)
       ⟨m, Host.addrOf (k + b7Offset)⟩ := by
   have g := geo_of hpre

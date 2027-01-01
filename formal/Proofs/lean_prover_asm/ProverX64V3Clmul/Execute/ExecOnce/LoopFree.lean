@@ -105,7 +105,7 @@ theorem free_ret (he : Entry c) (hl : EoLabs c) (hfree : FreeSpec c.rt c.S) {A B
     {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtD k c D A P g st) (hP : PAft c g0 (X :: bl) M g st.data)
     {st1 : MachineState} (hm : Match (A.envAt k g st.data) S st1.data)
     (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call "free" B.i)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, g' j = gOf σ (A.envAt k g st.data) j) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, g' j = gOf σ (A.envAt k g st.data) j) ∧
       AtD k c D B (PAft c g0 bl M') g' st') st1 := by
   have hrs : A.rs = baseRs ++ [(52, 32), (156, 16)] := hrsA
   have hrs' : B.rs = baseRs ++ [(52, 32), (156, 16)] := hrsB
@@ -178,7 +178,7 @@ theorem c861_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : F
     {g1 : Nat → BitVec 64} {h : PartHdr} {part : List (String × Nat) × List Nat × Bool} (h71 : g1 71 = h.names.cap)
     (hnd : ∀ b ∈ h.names.block 24, b ∉ bl) (hM : HeldM c (h.names.block 24 ++ bl) M) (hM' : HeldM c bl M')
     (hMM : ∀ d, M d → M' d) (hA : AtD k c D c861 (PIds0 c g0 g1 (h.names.block 24 ++ bl) M h part) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtD k c D c800 (PIds c g0 g1 bl M' h part) g' st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtD k c D c800 (PIds c g0 g1 bl M' h part) g' st') st := by
   have hP : PIds0 c g0 g1 (h.names.block 24 ++ bl) M h part g st.data := hA.p
   have hrs : c861.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   obtain ⟨hk1, hk0⟩ := ok_c861

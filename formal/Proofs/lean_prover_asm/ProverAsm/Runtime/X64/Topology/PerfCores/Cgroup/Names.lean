@@ -68,7 +68,7 @@ theorem fieldW_ok {ys : List (Nat × BitVec 64)} {ks : List Nat} (hk : ys.map (�
 /-- **The last name's comparison**, from `bcmp`'s return, `376`. -/
 theorem e376_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (hF : Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len st.data) (hpc : st.pc = Host.addrOf (k + 376)) :
-    Eventually (step1 Host.exe) (Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len) st := by
+    Eventually (Host.step) (Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len) st := by
   obtain ⟨⟨σ, hC⟩, hle, hr⟩ := hF
   exact Cr.step0 (j := 0) (ex' := fieldW a kk c ++ base cap p q len) hp w376 he hS hC hpc (by decide +kernel)
     ⟨hC.fr.rsp, trivial⟩ trivial [] (by decide +kernel) rfl (fun _ h ↦ h)
@@ -81,7 +81,7 @@ theorem last_run (hp : NativeRustcX64.Placed code k) (hbc : BcmpSpecDf S') (he :
     (hF : Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len st.data) {o1 n x : Nat} (hle : o1 + n ≤ cap.toNat)
     (h13 : (reg st.data .r13).toNat = n) (hx : x ≤ n)
     (hf : CgComma.Fin k (p + BitVec.ofNat 64 o1) (BitVec.ofNat 64 x) st) :
-    Eventually (step1 Host.exe) (Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len) st := by
+    Eventually (Host.step) (Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len) st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨⟨σ, hC⟩, hle', hr⟩ := hF
   have hlt := (reg st.data .r13).isLt
@@ -93,7 +93,7 @@ theorem last_run (hp : NativeRustcX64.Placed code k) (hbc : BcmpSpecDf S') (he :
         Host.addrOf (k + 376) → keepsAll [.rbx, .rbp, .r15] lf.S = true →
       reg st1.data .rdi = p + BitVec.ofNat 64 (o1 + x) → reg st1.data .rsi = (Kraken.label! cpuL).toBitVec →
       (reg st1.data .rdx).toNat = 3 → n - x = 3 →
-      Eventually (step1 Host.exe) (Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len) st1 :=
+      Eventually (Host.step) (Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len) st1 :=
     fun {ret lf st1} h h1 h2 h3 h4 h5 h6 h7 ↦ by
       have hC1 := h.cr 0 h1
       refine Eventually.bind (hC1.bcmpAny he hbc hS h2 (by rw [h4, h6]; exact hC1.bufRd buf_mem (by omega)) (by
@@ -141,7 +141,7 @@ theorem e254_run (hp : NativeRustcX64.Placed code k) (hbc : BcmpSpecDf S') (he :
     (hF : Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len st.data) {o1 n : Nat} (hle : o1 + n ≤ cap.toNat)
     (h9 : reg st.data .r9 = p + BitVec.ofNat 64 o1) (h13 : (reg st.data .r13).toNat = n)
     (h14 : (reg st.data .r14).toNat ≤ n) (hpc : st.pc = Host.addrOf (k + 254)) :
-    Eventually (step1 Host.exe) (Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len) st := by
+    Eventually (Host.step) (Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len) st := by
   have hS1 : fsz ≤ S := by omega
   refine loop (fun μ s ↦ Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len s.data ∧
       reg s.data .r9 = p + BitVec.ofNat 64 o1 ∧ (reg s.data .r13).toNat = n ∧ (reg s.data .r14).toNat ≤ n ∧
@@ -175,7 +175,7 @@ theorem e254_run (hp : NativeRustcX64.Placed code k) (hbc : BcmpSpecDf S') (he :
   obtain ⟨⟨σ2, hC2⟩, -, hr2⟩ := hF2
   have next : ∀ {s3 : MachineState}, Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len s3.data →
       reg s3.data .r9 = p + BitVec.ofNat 64 o1 → (reg s3.data .r13).toNat = n → (reg s3.data .r14).toNat = y + 1 →
-      s3.pc = Host.addrOf (k + 254) → Eventually (step1 Host.exe) (fun s' ↦
+      s3.pc = Host.addrOf (k + 254) → Eventually (Host.step) (fun s' ↦
         Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len s' ∨ ∃ n' < n - (reg s.data .r14).toNat,
           Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len s'.data ∧ reg s'.data .r9 = p + BitVec.ofNat 64 o1 ∧
           (reg s'.data .r13).toNat = n ∧ (reg s'.data .r14).toNat ≤ n ∧ n' = n - (reg s'.data .r14).toNat ∧
@@ -234,7 +234,7 @@ theorem names_run (hp : NativeRustcX64.Placed code k) (hbc : BcmpSpecDf S') (hu 
     {o1 n : Nat} (hsi : reg st.data .rsi = p + BitVec.ofNat 64 o1) (hdx : (reg st.data .rdx).toNat = n)
     (hle : o1 + n ≤ cap.toNat) (hcx : reg st.data .rcx = a) (h13 : reg st.data .r13 = kk)
     (hpc : st.pc = Host.addrOf (k + 241)) :
-    Eventually (step1 Host.exe) (Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len) st := by
+    Eventually (Host.step) (Named' rt S k σ0 tb R m0 N (fieldW a kk c) cap p c q len) st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨⟨σ, hC⟩, hle', hr⟩ := hF
   have hms : ∀ {lim}, missOk ([] ++ [248, 64, 48, 112, 120, 104, 16] ++ pu.map (·.2) ++ [fsz]) lim = true →

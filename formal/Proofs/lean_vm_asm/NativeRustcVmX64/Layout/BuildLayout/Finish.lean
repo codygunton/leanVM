@@ -110,7 +110,7 @@ variable [Host] {k : Nat}
 theorem finish (hp : Placed code k)
     (hpl : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PlacementsOf.entryLabel) PlacementsOfPre PlacementsOfPost) (hF : Facts bc m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b16Offset)) (hs : SK m0 st.data) :
-    Eventually (step1 Host.exe) (Post bc m0) st := by
+    Eventually (Host.step) (Post bc m0) st := by
   obtain ⟨hA, hA1, hA2, hL, hLA⟩ := hF.num
   have hc := hs.chk
   have hrs := rowsOf_size m0

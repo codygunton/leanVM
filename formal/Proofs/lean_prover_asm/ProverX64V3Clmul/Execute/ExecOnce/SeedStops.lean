@@ -55,8 +55,8 @@ theorem other_entry [Kraken.Labels] {e : Label} (hne : ∀ l ∈ ProverAsm.State
 /-- **The stops of a walk from `s0` with the pool's setup and dispatches**: a failed allocation; `resume_unwind`; a capacity overflow; or a stop inside a setup at no
 allocation failure's entry. `h`: the walk, for each stop set with those of the setups and of the dispatches. -/
 theorem seed_stops [Host] {rt : Runtime} {tb : BitVec 64} {off : Nat} {s0 : MachineState} {Q : MachineState → Prop}
-    (h : ∀ Stp : MachineState → Prop, SetupStops Stp rt tb off → (∀ st, JoinStop st → Stp st) → Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ Q st) s0) :
-    Eventually (step1 Host.exe) (fun st ↦ Q st ∨ AllocAbort st ∨ st.pc = Kraken.label! resumeUnwindLabel ∨
+    (h : ∀ Stp : MachineState → Prop, SetupStops Stp rt tb off → (∀ st, JoinStop st → Stp st) → Eventually (Host.step) (fun st ↦ Stp st ∨ Q st) s0) :
+    Eventually (Host.step) (fun st ↦ Q st ∨ AllocAbort st ∨ st.pc = Kraken.label! resumeUnwindLabel ∨
       (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 0) ∨ (SetupStopIn rt tb off s0 st ∧ ¬ AtAllocFailure st)) s0 := by
   have cold (st : MachineState) (h : ColdStopIn rt tb off s0 st) : AllocAbort st ∨ st.pc = Kraken.label! resumeUnwindLabel ∨
       (st.pc = Kraken.label! rawVecHandleErrorLabel ∧ reg st.data .rdi = 0) ∨ (SetupStopIn rt tb off s0 st ∧ ¬ AtAllocFailure st) :=
@@ -67,8 +67,8 @@ theorem seed_stops [Host] {rt : Runtime} {tb : BitVec 64} {off : Nat} {s0 : Mach
 /-- **The stops of a walk from `s0` whose dispatches stop only at a failed allocation**: a failed allocation, or a stop inside a setup. No capacity overflow of the walk's own
 allocations is among them. `h`: the walk, for each stop set with these. -/
 theorem abort_stops [Host] {rt : Runtime} {tb : BitVec 64} {off : Nat} {s0 : MachineState} {Q : MachineState → Prop}
-    (h : ∀ Stp : MachineState → Prop, SetupStops Stp rt tb off → (∀ st, AllocAbort st → Stp st) → Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ Q st) s0) :
-    Eventually (step1 Host.exe) (fun st ↦ Q st ∨ AllocAbort st ∨ SetupStopIn rt tb off s0 st) s0 :=
+    (h : ∀ Stp : MachineState → Prop, SetupStops Stp rt tb off → (∀ st, AllocAbort st → Stp st) → Eventually (Host.step) (fun st ↦ Stp st ∨ Q st) s0) :
+    Eventually (Host.step) (fun st ↦ Q st ∨ AllocAbort st ∨ SetupStopIn rt tb off s0 st) s0 :=
   have j := setupStops_abort (rt := rt) (tb := tb) (off := off) (s0 := s0) (G := fun st ↦ AllocAbort st ∨ SetupStopIn rt tb off s0 st) (fun _ h _ ↦ .inl h) fun _ h ↦ .inr h
   eventually_tied ((h _ j j.alloc).mono fun _ h ↦ h.symm)
 

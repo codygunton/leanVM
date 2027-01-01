@@ -54,7 +54,7 @@ theorem half4 {k0 j fl : Nat} {g : Nat → BitVec 64} {d : MachineData}
 theorem h8_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH h8 (fun g d => Bs S n m0 g d ∧ Q8 n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       (At2 k m0 440 (Out S n m0) NoH n22 (fun g d => Bs S n m0 g d ∧ QN n identity values r base m0 g d) g' st' ∨
       At2 k m0 440 (Out S n m0) NoH r18 (fun g d => Bs S n m0 g d ∧ QR n identity values r base m0 g d) g' st') ∧
       K3 g g') st := by

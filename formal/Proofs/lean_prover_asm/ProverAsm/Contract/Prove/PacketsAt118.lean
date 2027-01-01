@@ -39,9 +39,9 @@ structure PacketStart [Host] (Z : BitVec 64 → Prop) (σ0 : RtState) (m0 : Mach
   entry : Entry rt S σ tb tlsOff x pi img steps hold a m
   rest : BuildRest S σ tb tlsOff a m
   powers : ProgramPowersAt σ m.dmem
-  packets : Eventually (step1 Host.exe) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩
+  packets : Eventually (Host.step) (PacketCuts rt S k σ tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩
   retained : ∃ M, ReadyFrom Z σ0 m0 σ tb tlsOff M m ∧
-    Eventually (step1 Host.exe) (RetainedCuts rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩
+    Eventually (Host.step) (RetainedCuts rt S k σ M tb tlsOff x pi hold a m) ⟨m, Host.addrOf (k + 118)⟩
 
 end
 
@@ -60,7 +60,7 @@ theorem packets_at_execution_causes_on [CallShape] {Lc : ProverAsm.Contract.Prov
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
-      Eventually (step1 Host.exe) (FromEntryOf Lc cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+      Eventually (Host.step) (FromEntryOf Lc cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (PacketStart (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) img steps · · ·)) st := by
   obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc⟩ := h
   obtain ⟨mx, pc⟩ := st
@@ -113,7 +113,7 @@ theorem packets_at_execution_causes {Lc : ProverAsm.Contract.Prove.EntryImage.La
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
-      Eventually (step1 Host.exe) (FromEntryOf Lc cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+      Eventually (Host.step) (FromEntryOf Lc cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (PacketStart (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) img steps · · ·)) st :=
   packets_at_execution_causes_on hLc K L E B hv hX A h hb
 
@@ -127,7 +127,7 @@ theorem packets_at_execution_on [CallShape] (K : RunCode cd) (L : BuildRunLink) 
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
-      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+      Eventually (Host.step) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (PacketStart (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) img steps · · ·)) st :=
   let ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, h⟩ := packets_at_execution_causes_on ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K L E B hv hX A h hb
   ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, h.mono fun _ ↦ FromEntryOf.main⟩
@@ -141,7 +141,7 @@ theorem packets_at_execution (K : RunCode cd) (L : BuildRunLink) (E : LayoutSecs
     ∃ (σ1 : RtState) (e : ProverAsm.Model.Orch.Execution (ProverAsm.Model.End.EntryTypes RunTrace Block)) (ks : ProverAsm.Model.Orch.Blocks) (ebl kbl : List HeapBlock)
       (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
       C.executeWith program program.decoded.witness (x.input.word0, x.input.word1) = (.ok e, ks) ∧
-      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
+      Eventually (Host.step) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program e ks bl ebl kbl x.rho img steps st.data
         (PacketStart (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg st.data .r8) img steps · · ·)) st :=
   packets_at_execution_on K L E B hv hX A h hb
 

@@ -133,15 +133,15 @@ theorem head_C (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 s.r.pc) (hrax : reg st.data .rax = c.ph.lists)
     (hr12 : reg st.data .r12 = BitVec.ofNat 64 (32 * (c.ph.atv s.r.pc - 1)))
     (k182 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 182) → At182 c a L s st'.data →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st')
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st')
     (k166 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 166) → HeadCore c a L s st'.data →
       WordAt st'.data.dmem (c.slot 20) 4 s.r.pc → WordAt st'.data.dmem (c.slot 432) 8 s.r.pc →
       ∀ (l : HintList) (mk : Nat), c.plan.lists s.r.pc = some l → l.mark = some mk →
       mk < s.r.streams.size → reg st'.data .rdi = BitVec.ofNat 64 s.r.pc →
       reg st'.data .rax = BitVec.ofNat 64 (5 * mk) → reg st'.data .rcx = s.hs.ptr →
       reg st'.data .rdx = BitVec.ofNat 64 s.r.steps →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st') :
-    Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st') :
+    Eventually (Host.step) (HeadGoal k c a L s.r.steps) st := by
   have H := A.core
   have hon := H.on
   obtain ⟨l, hl⟩ := A.some
@@ -252,8 +252,8 @@ theorem head_C2 (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (hrax : reg st.data .rax = BitVec.ofNat 64 (5 * mk)) (hrcx : reg st.data .rcx = s.hs.ptr)
     (hrdx : reg st.data .rdx = BitVec.ofNat 64 s.r.steps)
     (k182 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 182) → At182 c a L s st'.data →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st') :
-    Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st') :
+    Eventually (Host.step) (HeadGoal k c a L s.r.steps) st := by
   have hon := H.on
   have hpcL := H.pcLt
   obtain ⟨hmS, hnwS, hapS⟩ := hon.stream_region hms
@@ -363,12 +363,12 @@ theorem head_D (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 170)) (A : AtList c a L s st.data) {p q n : Nat}
     (hst : c.stop = .at p q n)
     (k182 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 182) → At182 c a L s st'.data →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st')
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st')
     (k179 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 179) → AtList c a L s st'.data →
       s.r.pc = p → q < s.r.streams.size → reg st'.data .rax = BitVec.ofNat 64 n →
       reg st'.data .rdx = (streamReg s q).1 → reg st'.data .rcx = BitVec.ofNat 64 s.r.steps →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st') :
-    Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st') :
+    Eventually (Host.step) (HeadGoal k c a L s.r.steps) st := by
   have H := A.core
   have hon := H.on
   obtain ⟨l, hl⟩ := A.some
@@ -432,8 +432,8 @@ theorem head_D2 (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineState}
     (hrax : reg st.data .rax = BitVec.ofNat 64 n) (hrdx : reg st.data .rdx = (streamReg s q).1)
     (hrcx : reg st.data .rcx = BitVec.ofNat 64 s.r.steps)
     (k182 : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 182) → At182 c a L s st'.data →
-      Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st') :
-    Eventually (step1 Host.exe) (HeadGoal k c a L s.r.steps) st := by
+      Eventually (Host.step) (HeadGoal k c a L s.r.steps) st') :
+    Eventually (Host.step) (HeadGoal k c a L s.r.steps) st := by
   subst hpe
   have H := A.core
   have hon := H.on

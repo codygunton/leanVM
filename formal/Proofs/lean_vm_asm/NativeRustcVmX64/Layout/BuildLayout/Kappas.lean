@@ -108,7 +108,7 @@ theorem kappas (hp : Placed code k)
     (hck : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ColumnKappas.entryLabel) ColumnKappasPre ColumnKappasPost) (hF : Facts bc m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b15Offset)) (hs : Ht m0 st.data 12 5)
     (h15 : reg st.data .r15 = (rowW m0 5).toBitVec) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b16Offset) ∧ SK m0 s.data) st := by
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b16Offset) ∧ SK m0 s.data) st := by
   obtain ⟨hA, hA1, hA2, hL, hLA⟩ := hF.num
   have hb := hs.1.b
   have hwf := wfL (ret := (Host.addrOf (k + NativeRustcVmX64.Vm.BuildLayout.b15Offset + b15.length)).toBitVec) hF hb

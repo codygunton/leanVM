@@ -152,7 +152,7 @@ def Seg [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtS
     (A : Cut2) (bA : (Nat → BitVec 64) → List Blk) (PA : (Nat → BitVec 64) → DataMem → Prop) (B : Cut2)
     (bB : (Nat → BitVec 64) → List Blk) (PB : (Nat → BitVec 64) → DataMem → Prop) : Prop :=
   ∀ g st, AtO (lz rt S σ0 m0) k (nbT []) [1] A bA PA g st →
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] B bB PB g' st1) ∨ Stp st1) st
+    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] B bB PB g' st1) ∨ Stp st1) st
 
 section
 variable [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (k : Nat)

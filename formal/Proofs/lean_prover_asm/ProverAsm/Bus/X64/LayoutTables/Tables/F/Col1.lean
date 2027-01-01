@@ -35,7 +35,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 /-- **`malloc(8)`**, from `fC3` to `fM1`: `col(v3_0, 0)`'s key's buffer null or a new block. -/
 theorem fC3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 fC3 (GFacts rt σ0 m0 7 rFN []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fM1 (GMal rt σ0 m0 7 rFN [] 48 8) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 fM1 (GMal rt σ0 m0 7 rFN [] 48 8) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFC3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := fC3_regs
@@ -52,7 +52,7 @@ theorem fC3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The key's buffer**, from `fM1` to `fB1`: a null block stops at `handle_alloc_error`; a block is region 10. -/
 theorem fM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM1 (GMal rt σ0 m0 7 rFN [] 48 8) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB1 (GFacts rt σ0 m0 7 rFN [(g' 48, 8)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFM1 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -72,7 +72,7 @@ block. -/
 theorem fB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fB1 (GFacts rt σ0 m0 7 rFN [(g 48, 8)]) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 fM2 (GMal rt σ0 m0 7 rFN [(g' 48, 8)] 49 544) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFB1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -90,7 +90,7 @@ theorem fB1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The leaf**, from `fM2` to `fB2`: a null block stops at `handle_alloc_error`; a block is region 11. -/
 theorem fM2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM2 (GMal rt σ0 m0 7 rFN [(g 48, 8)] 49 544) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB2
         (GFacts rt σ0 m0 7 rFN [(g' 48, 8), (g' 49, 544)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFM2 ⟨rfl, trivial, trivial⟩
@@ -110,7 +110,7 @@ theorem fM2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
 drops regions 10 and 11. -/
 theorem fB2_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fB2 (GFacts rt σ0 m0 7 rFN [(g 48, 8), (g 49, 544)]) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fD1 (GFacts rt σ0 m0 7 rFD1 []) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 fD1 (GFacts rt σ0 m0 7 rFD1 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFB2 ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
   have hA0 : Std0 fB2 = true := by decide

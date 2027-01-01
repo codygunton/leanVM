@@ -145,7 +145,7 @@ theorem loop_step (hp : Placed tc.code k) (hcl : SlotTaskSpec S' tc.cl y tasks P
     (hok : OutsOk y tasks W val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
     (hrt : ProverAsm.Runtime.RtAt rt σ m.dmem) (hT : MemOk (3 * tc.m3) S σ m dT) {i : Nat} {st : MachineState}
     (h : LoopAt tc k S y val out c m dT i st) :
-    Eventually (step1 Host.exe) (fun st' ↦ LoopAt tc k S y val out c m dT (i + 1) st' ∨
+    Eventually (Host.step) (fun st' ↦ LoopAt tc k S y val out c m dT (i + 1) st' ∨
       EpiAt tc k S y val out c m dT st' ∨ AtStop st') st := by
   have hn := hx.hn
   have hk3 := hx.hk
@@ -276,7 +276,7 @@ theorem loop_run (hp : Placed tc.code k) (hcl : SlotTaskSpec S' tc.cl y tasks P 
     (hok : OutsOk y tasks W val out outs Q) (hx : Ctx (3 * tc.m3) S S' y cell tasks P inputs W σ c m)
     (hrt : ProverAsm.Runtime.RtAt rt σ m.dmem) (hT : MemOk (3 * tc.m3) S σ m dT) :
     ∀ (l i : Nat) (st : MachineState), c.stop - i = l → LoopAt tc k S y val out c m dT i st →
-      Eventually (step1 Host.exe) (fun st' ↦ EpiAt tc k S y val out c m dT st' ∨ AtStop st') st := by
+      Eventually (Host.step) (fun st' ↦ EpiAt tc k S y val out c m dT st' ∨ AtStop st') st := by
   intro l
   induction l with
   | zero => intro i st hl h; exact absurd h.hi (by omega)

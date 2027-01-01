@@ -25,7 +25,7 @@ theorem read_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     (hrd : ∀ a s, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel)
       (ReadScalarsPre a s) (ReadScalarsPost a s))
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b4Offset)) (hI : AfterSc a s inst claim m0 st.data) :
-    Eventually (step1 Host.exe) (fun u ↦
+    Eventually (Host.step) (fun u ↦
       (prefixRun s inst claim m0 = none ∧ Returned m0 false u) ∨
       ∃ x, prefixRun s inst claim m0 = some x ∧ u.pc = Host.addrOf (k + b7Offset) ∧ RowsInput a inst x m0 u.data) st := by
   have hwf := frame_only_wf h.stack hI.body.fr.kept (vs := fun _ ↦ 0) (ret := 0)

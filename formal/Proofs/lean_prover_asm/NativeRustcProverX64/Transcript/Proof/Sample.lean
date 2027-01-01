@@ -36,7 +36,7 @@ words after the tag to the output and return. -/
 theorem ground_spec (hp : Placed code k) {m0 : MachineData} (hpre : SamplePre m0)
     {st : MachineState} (hm : Match (envAt k m0) (after b0 entryS) st.data)
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (ht : (envAt k m0).load 1 0 8 = 1#64) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧
+    Eventually (Host.step) (fun st' => st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ SamplePost m0 st'.data) st := by
   have g := geo_of hpre
   have hf := frAt_toNat g
@@ -110,7 +110,7 @@ theorem fresh_spec (hp : Placed code k)
     {m0 : MachineData} (hpre : SamplePre m0) {st : MachineState}
     (hm : Match (envAt k m0) (after b0 entryS) st.data)
     (hpc : st.pc = Host.addrOf (k + b2Offset)) (ht : (envAt k m0).load 1 0 8 ≠ 1#64) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧
+    Eventually (Host.step) (fun st' => st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ SamplePost m0 st'.data) st := by
   have g := geo_of hpre
   have hf := frAt_toNat g

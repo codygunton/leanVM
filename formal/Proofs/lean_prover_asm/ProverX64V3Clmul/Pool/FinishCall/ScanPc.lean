@@ -75,8 +75,8 @@ theorem loopR (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0) (hK1 : 1
           (4 ≤ K ∧ st'.pc = Host.addrOf (k + 4160) ∧
             reg st'.data .r11 = sp + BitVec.ofNat 64 (8 * (s + n)) ∧
             reg st'.data .r10 = sp + BitVec.ofNat 64 (8 * K))) →
-        Eventually (step1 Host.exe) R st') →
-      Eventually (step1 Host.exe) R st
+        Eventually (Host.step) R st') →
+      Eventually (Host.step) R st
   | 0, _, h, _, _, _, _, _, _, _, _, _, _, _, _, _, _ => absurd h (Nat.lt_irrefl 0)
   | n + 1, s, _, hn4, hsn, st, hpc, hsg, hr11, hrbp, hr12, hr8, hr9, hr10, hr14, hr15, cont => by
     have hs : s < K := by omega
@@ -211,8 +211,8 @@ theorem loopU (hp : Placed code k) (hP : PcAt tot seg K P j cell sp d0)
       (∀ st', SegsAt tot seg j d0 st'.data.dmem K →
         reg st'.data .rbp = BitVec.ofNat 64 (pre tot seg j d0 K % 2 ^ 32) →
         (∀ r ∈ segKeepU, reg st'.data r = reg st.data r) → st'.data.df = st.data.df →
-        st'.pc = Host.addrOf (k + 4184) → Eventually (step1 Host.exe) R st') →
-      Eventually (step1 Host.exe) R st
+        st'.pc = Host.addrOf (k + 4184) → Eventually (Host.step) R st') →
+      Eventually (Host.step) R st
   | 0, _, h, _, _, _, _, _, _, _, _, _, _ => absurd h (Nat.lt_irrefl 0)
   | n + 1, s, _, hsn, st, hpc, hsg, hr11, hrbp, hr10, hr8, hr9, cont => by
     have hsp := hP.spNW
@@ -375,7 +375,7 @@ theorem remK_eval {env : Env} {K : Nat} (hK1 : 1 ≤ K) (hK64 : 8 * K < 2 ^ 64)
 theorem scan_tot (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 4184))
     {A : BitVec 64} {x : Nat} (hrax : reg st.data .rax = A) (hmA : Mapped st.data.dmem A 4)
     (hnA : A.toNat + 4 ≤ 2 ^ 64) (hrbp : reg st.data .rbp = BitVec.ofNat 64 x) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       st'.pc = (if A + 4#64 = reg st.data .rdx then Host.addrOf (k + 4076) else Host.addrOf (k + 4126)) ∧
       reg st'.data .rax = A + 4#64 ∧
       (∀ r ∈ [Reg64.rcx, .rdx, .rsi, .rdi, .rsp, .r8, .r9], reg st'.data r = reg st.data r) ∧
@@ -446,7 +446,7 @@ theorem scan_pc (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.add
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hfnw : NoWrap (R - 8#64) 2456)
     (hwsp : WordAt st.data.dmem (R + 536#64) 8 sp.toNat)
     (hap : Apart (R - 8#64) 2456 (countAddr tot seg j 0) 4) :
-    Eventually (step1 Host.exe) (ScanPcOut (k := k) tot seg K j st) st := by
+    Eventually (Host.step) (ScanPcOut (k := k) tot seg K j st) st := by
   obtain ⟨d0, hd0⟩ : ∃ d0, st.data.dmem = d0 := ⟨_, rfl⟩
   rw [hd0] at hP hfm hwsp
   have hsp := hP.spNW
@@ -498,7 +498,7 @@ theorem scan_pc (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.add
       reg st5.data .rbp = BitVec.ofNat 64 (pre tot seg j d0 K % 2 ^ 32) →
       (∀ r ∈ (Reg64.rax :: [Reg64.rcx, .rdx, .rsi, .rdi, .rsp, .r8, .r9]),
         reg st5.data r = reg st.data r) → st5.data.df = st.data.df →
-      Eventually (step1 Host.exe) (ScanPcOut (k := k) tot seg K j st) st5 := by
+      Eventually (Host.step) (ScanPcOut (k := k) tot seg K j st) st5 := by
     intro st5 hpc5 hs5 hrbp5 hk5 hdf5
     refine (scan_tot hp hpc5 ((hk5 .rax (by simp)).trans hrax)
       (hs5.mapped hP (le_refl K) (by omega) (Or.inl rfl)) hnA0 hrbp5).mono

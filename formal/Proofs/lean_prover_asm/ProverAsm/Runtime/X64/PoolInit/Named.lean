@@ -94,7 +94,7 @@ theorem poolInit_named_or (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.Par
     (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") (hE : ∀ st, FewEnd k W st → E st) (T : Nat)
     (hcap : threadCap ≤ T → ∀ st, CapacityEnd st → E st) (σ : RtState) :
-    Fmt.SpecOr (step1 Host.exe) E (Kraken.label! poolInitLabel) (PoolInitPre rt (initStack Sc) σ T tb off)
+    Fmt.SpecOr (Host.step) E (Kraken.label! poolInitLabel) (PoolInitPre rt (initStack Sc) σ T tb off)
       (fun m m' ↦ (∃ σ' p wp, Runtime.PoolInitPost rt (initStack Sc) off σ T m m' σ' p wp) ∧ m'.df = false) := by
   intro m h
   obtain rfl : σ.tls 0 = tb := h.2.1
@@ -130,7 +130,7 @@ theorem poolInit_few (hp0 : NativeRustcX64.Placed ProverX64V3Clmul.Pool.Parallel
     (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0)
     (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") {T : Nat} (hT : T < threadCap) (σ : RtState) :
-    Fmt.SpecOr (step1 Host.exe) (FewEnd k W) (Kraken.label! poolInitLabel) (PoolInitPre rt (initStack Sc) σ T tb off)
+    Fmt.SpecOr (Host.step) (FewEnd k W) (Kraken.label! poolInitLabel) (PoolInitPre rt (initStack Sc) σ T tb off)
       (fun m m' ↦ (∃ σ' p wp, Runtime.PoolInitPost rt (initStack Sc) off σ T m m' σ' p wp) ∧ m'.df = false) :=
   poolInit_named_or hp0 hp1 hp hP H hS hS' hmal hre hpos hmc hcxa htls hplt (fun _ ↦ id) T (fun h ↦ absurd h (Nat.not_le.mpr hT)) σ
 

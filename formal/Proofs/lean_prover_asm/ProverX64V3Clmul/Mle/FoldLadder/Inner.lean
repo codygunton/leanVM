@@ -185,9 +185,9 @@ theorem inner_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
     (hbnw : NoWrap buf (24 * len)) {half : Nat} {R : MachineState → Prop}
     (cont : ∀ st, st.pc = Host.addrOf (k + 26) → Base F buf pend len m1 st.data →
       reg st.data .rax = ax → reg st.data .r14 = BitVec.ofNat 64 half →
-      BufAt st.data.dmem buf len (ProverAsm.Mle.ladderPass p half cur) → Eventually (step1 Host.exe) R st) :
+      BufAt st.data.dmem buf len (ProverAsm.Mle.ladderPass p half cur) → Eventually (Host.step) R st) :
     ∀ n i (st : MachineState), half - i = n → AtL5 k F buf pend ax len m1 p cur half i st →
-      Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st := by
   intro n
   induction n with
   | zero => intro i st h L; have := L.hi; omega
@@ -271,7 +271,7 @@ theorem inner_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
     rwa [site_eq, b8_offset] at this
   have hlE : ProverAsm.FieldLanes64.Sites.E_314883.e314883Prog.length = 39 := by decide
   refine eventually_trans _ _ _ _ (eventually_of_directives hkE
-    (Q := Eventually (step1 Host.exe) R) ?_) fun _ h ↦ h
+    (Q := Eventually (Host.step) R) ?_) fun _ h ↦ h
   rw [hlE, sizesFrom_eq_ofFn]
   -- The site multiplies `a = p` (XMM1 to XMM3) by `b = lo + hi` (XMM6, XMM5, RBP) and adds `c = lo`.
   refine ProverAsm.FieldLanes64.Sites.E_314883.e314883_spec _ d1 _ _ _ (ProverAsm.Mle.F192.ofE p)

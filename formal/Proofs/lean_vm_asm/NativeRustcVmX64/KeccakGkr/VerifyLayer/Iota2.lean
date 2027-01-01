@@ -119,8 +119,8 @@ theorem firstIota (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : Mac
     (h : IotaStart m0 a c p s1 d) {R : MachineState → Prop}
     (cont : ∀ d', ALive m0 a c p s1 8 d' → reg d' .r12 = BitVec.ofNat 64 c.point.size →
       ewArg (reg d' .rcx) (reg d' .rsi) (reg d' .rdi) = bitsOf c.weights (rcW (11 - stepN m0)) →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b22Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b16Offset)⟩ := by
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + b22Offset)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + b16Offset)⟩ := by
   let E := envB m0 d [(rcAddr, 192)] (fun _ ↦ 0) 0
   let g := geo_of hpre
   have hS := pre_step hpre

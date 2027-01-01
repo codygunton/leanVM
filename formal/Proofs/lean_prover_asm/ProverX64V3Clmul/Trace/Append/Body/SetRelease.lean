@@ -101,7 +101,7 @@ variable [Host] {k : Nat} {p F : BitVec 64}
 /-- **The release with the bytes it tests known** (`XVals`): the dispatch lock `1`, the result mutex and its poison byte `0`, no
 payload, `GLOBAL_PANIC_COUNT` `0`. Every side exit's test fails, so the release ends at `.LBB507_311` with its writes. -/
 theorem srel_sel (hp : Placed code k) {st : MachineState} (h : SOut k p F st) (hv : XVals p st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       st'.pc = Kraken.label! ".LRowSetAppend_311" ∧ XRelW p F st.data.dmem st'.data) st :=
   rel_run (srelSeg_placed hp) wSRel (by decide +kernel)
     ⟨h.frameM, h.frameNw, h.gpcM, h.gpcNw, h.poolM, h.poolNw, h.apF, h.apG⟩ h.df hv h.pc

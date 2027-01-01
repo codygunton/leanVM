@@ -112,7 +112,7 @@ theorem g_formAdd (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + n)) →
       gC σs [] [] (A.envAt k g st.data) d2 j = g j := by exact fun _ _ _ => rfl)
     (hpad : ∀ d2, padF (gC σs [] [] (A.envAt k g st.data) d2) = padF g := by exact fun _ => rfl) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 n { rk with fs := rk.fs ++ [(od, f.add f2)] } (padF g')) g' st2) st1 := by
   have hb0 := frame_region (d := st.data) hA hA0
   have hreg : ∀ (r : Reg64) (o : Nat), Sy.reg r = some (.ptr 0 o) →

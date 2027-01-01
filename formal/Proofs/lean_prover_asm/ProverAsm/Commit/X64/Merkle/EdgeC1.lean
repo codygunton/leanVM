@@ -102,7 +102,7 @@ theorem out_scratch (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
 theorem stepC1 (hp : Placed code k) (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cC1 (fact rt F σ0 m0 nl rw dw lw 7) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt F S lanes nl rw dw lw σ0 m0) st := by
+    Eventually (Host.step) (Done rt F S lanes nl rw dw lw σ0 m0) st := by
   obtain ⟨σr, hbase, hbox, h40, h42, hsl, hun, hcal0, hmf⟩ := hA.p
   have h0 : (cC1.envAt k g st.data).regions[0]? = some (g 17, 616) := region0_of rfl
   have h1r : (cC1.envAt k g st.data).regions[1]? = some (g 5, 328) := by

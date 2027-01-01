@@ -30,7 +30,7 @@ theorem push_step {R : Regs} {t j : Nat} {pc next : Int64}
     (cont : ∀ st', st'.pc = next → Cursor ev m0 R t j st'.data →
       (if (reg st'.data .rax).toNat % 256 = 0 then ¬Fits ev cs else
         ClaimsWAt st'.data.dmem (reg m0 .rsi) (cs ++ (pre ev t (j + 1)).toArray)) →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   obtain ⟨hS, -, -, hCR, hCO, -⟩ := pre_parts hpre
   have hplen := plen_le hpre ht
   have hcnt := cnt_le hpre ht

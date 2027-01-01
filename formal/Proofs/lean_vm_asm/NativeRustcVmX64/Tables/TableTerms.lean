@@ -44,7 +44,7 @@ theorem tableTerms_spec (hp : Placed code k)
   have hf : forms.size = 6 := forms_size h
   refine entry hp h fun d H ↦ ?_
   have loop : ∀ n i acc si d, 6 - i = n → i < 6 → Head a s heights forms m0 i acc si d →
-      Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b1Offset)⟩ := by
+      Eventually (Host.step) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableTerms.b1Offset)⟩ := by
     intro n
     induction n with
     | zero => intro i _ _ _ hn hi; omega

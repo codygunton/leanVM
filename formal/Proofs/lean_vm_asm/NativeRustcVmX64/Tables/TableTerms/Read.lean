@@ -113,8 +113,8 @@ private theorem prepare_read (hp : Placed code k) (h : TableTermsPre a s heights
     (H : Head a s heights forms m0 i acc si d) {Q : MachineState → Prop}
     (cont : ∀ st2, st2.pc = Kraken.Labels.label! NativeRustcVmX64.Vm.TStateReadScalars.entryLabel →
       retOf st2.data = Host.addrOf (k + b2Offset + b2.length) → Reading a m0 i acc si st2.data →
-      Eventually (step1 Host.exe) Q st2) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b1Offset)⟩ := by
+      Eventually (Host.step) Q st2) :
+    Eventually (Host.step) Q ⟨d, Host.addrOf (k + b1Offset)⟩ := by
   have hwl := width_le hi
   let tab := T + BitVec.ofNat 64 (32 * i)
   have hwf1 : (E m0 d [(tab, 32)] 0).WF := wf_tab h hi H.bd.fr.kept
@@ -228,8 +228,8 @@ theorem read_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     {i : Nat} (hi : i < 6) {acc : Acc} {si : TState} {d : MachineData}
     (H : Head a s heights forms m0 i acc si d)
     (cont : ∀ xs s' d', Rd a s heights forms m0 i acc si xs s' d' →
-      Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + b4Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b1Offset)⟩ := by
+      Eventually (Host.step) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + b4Offset)⟩) :
+    Eventually (Host.step) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b1Offset)⟩ := by
   refine prepare_read hp h hi H fun st2 hpc2 hret J ↦ ?_
   have hS := Pre.stack h
   have c0 := ctx h

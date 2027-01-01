@@ -345,7 +345,7 @@ theorem inline_spec [Host] {rt : Runtime} {S T : Nat} {tbs : Nat → BitVec 64} 
     ∀ m, ClaimPre S job cell Inv J Ready ⟨0, job.tasks, w0⟩ m ∧
         HeapPre S σ T tbs off lines H m ∧ RtAt rt σ m.dmem ∧ TlsScratch σ T tbs off lines m.dmem ∧
         (∀ p, J p ∨ scratchRet m S p → OffRt σ T tbs off lines p) →
-      Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         RanInOrder T job.tasks eff Same m.dmem
           (fun q ↦ scratch m S q ∨ RtMem σ T lines m.dmem q) st.data.dmem ∧
         (∃ σ' lines', RtStep rt T tbs off σ lines σ' lines' m st.data ∧ NewLiveIn σ σ' T lines lines' []) ∧

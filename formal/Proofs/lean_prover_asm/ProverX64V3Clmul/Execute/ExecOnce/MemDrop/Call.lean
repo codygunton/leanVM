@@ -41,8 +41,8 @@ theorem block_call_free_reg (hfree : FreeSpec rt S) {env : Env} {S0 S' : SState}
       (∀ q, calleeSaved q = true → ∀ v, S'.reg q = some v → st3.data.regs.get64 q = v.eval env) →
       st3.data.df = false →
       Frame rt σ σ' (scratch st.data (S + 8)) (InRange buf n) st.data st3.data →
-      σ'.live = σ.live.erase (buf, n) → HoleKept st.data st3.data → Eventually (step1 Host.exe) R st3) :
-    Eventually (step1 Host.exe) R st := by
+      σ'.live = σ.live.erase (buf, n) → HoleKept st.data st3.data → Eventually (Host.step) R st3) :
+    Eventually (Host.step) R st := by
   refine hm.df_then (exec_at (R := fun st' ↦ Match env S' st'.data ∧
       PcOk env (.call "free") (Host.addrOf (kc + bc.length)) st') hk hx hwf (fun _ _ ↦ hret) hpc
     hm fun st' h1 h2 ↦ .done _ ⟨h1, h2⟩) fun st2 ⟨hm2, hpc2⟩ hdf2 ↦ ?_
@@ -112,8 +112,8 @@ theorem Tail.callReg (V : Pre F rt S σ objs all m0) (P : Pushed F rt S σ m0 mp
       st3.pc = Host.addrOf (kc + bc.length) →
       (∀ q, calleeSaved q = true → ∀ v, S'.reg q = some v → st3.data.regs.get64 q = v.eval env) →
       (∀ a, Loc F m0 a → st3.data.dmem.get? a = st.data.dmem.get? a) →
-      Eventually (step1 Host.exe) R st3) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st3) :
+    Eventually (Host.step) R st := by
   have hb : b ∈ all := hp.subset (List.mem_append_right _ List.mem_cons_self)
   have hl : b ∈ eraseAll d σ.live := mem_eraseAll (V.live b hb) (not_mem_of_prefix hp V.nodup)
   have hp' : d ++ [b] <+: all := (List.prefix_append (d ++ [b]) r).trans (by simpa using hp)

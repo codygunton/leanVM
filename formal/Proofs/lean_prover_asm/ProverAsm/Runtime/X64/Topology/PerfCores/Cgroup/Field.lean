@@ -108,7 +108,7 @@ variable [Host] {rt : Runtime} {S S' k N : Nat} {σ0 σ : RtState} {tb : BitVec 
 theorem e447_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) {q2 k2 : BitVec 64}
     (hC : Cr rt S σ0 tb R m0 8 σ (bufBlk p cap.toNat ++ bufBlk q2 k2.toNat) [(112, cap), (120, p)] st.data)
     (hr : Rest cap p N st.data) (h12 : reg st.data .r12 = q2) (h13 : reg st.data .r13 = k2) (hk : k2 ≠ noCg)
-    (hpc : st.pc = Host.addrOf (k + 447)) : Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
+    (hpc : st.pc = Host.addrOf (k + 447)) : Eventually (Host.step) (Next rt S k σ0 tb R m0 N) st := by
   have hL : bufBlk p cap.toNat ++ bufBlk q2 k2.toNat = bufBlk p cap.toNat ++ cgB k2 q2 := by
     rw [cgB, ite_eq_right hk]
   refine Cr.step0 (j := 0) (ex' := [(112, cap), (120, p)]) hp w447 he hS hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩
@@ -141,7 +141,7 @@ theorem e442_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he 
       st.data)
     (hr : Rest cap p N st.data) (h12 : reg st.data .r12 = q2) (h13 : reg st.data .r13 = k2) (hk : k2 ≠ noCg)
     (hf : Flag c (reg st.data .rdx)) (hpc : st.pc = Host.addrOf (k + 442)) :
-    Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
+    Eventually (Host.step) (Next rt S k σ0 tb R m0 N) st := by
   have hS1 : fsz ≤ S := by omega
   have hq : (Sym.load 0 104 8).eval (cenv m0 [] [(gotAddr "free", 8)] st.data (Host.addrOf (k + 447)).toBitVec) = q :=
     hC.fr.load (List.mem_append_left _ (List.mem_append_right _ (by simp)))
@@ -177,7 +177,7 @@ theorem e432_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he 
       ([(64, f)] ++ base cap p q len) st.data)
     (hr : Rest cap p N st.data) (h12 : reg st.data .r12 = q2) (h13 : reg st.data .r13 = k2) (hk : k2 ≠ noCg)
     (hf : Flag c f) (hpc : st.pc = Host.addrOf (k + 432)) :
-    Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
+    Eventually (Host.step) (Next rt S k σ0 tb R m0 N) st := by
   have hS1 : fsz ≤ S := by omega
   refine Cr.step0 (j := 0) (ex' := base cap p q len) hp w432 he hS1 hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩
     trivial [] (by decide +kernel) rfl (fun _ h ↦ List.mem_append_right _ h) (base_miss (by decide +kernel))
@@ -201,11 +201,11 @@ theorem e414_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hal
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hF : Fs rt S σ0 tb R m0 N xs cap p c q len st.data)
     (hf : Flag c (reg st.data .rdx)) {o kk : Nat} (hcx : reg st.data .rcx = p + BitVec.ofNat 64 o)
     (h13 : (reg st.data .r13).toNat = kk) (hle : o + kk ≤ cap.toNat) (hpc : st.pc = Host.addrOf (k + 414)) :
-    Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
+    Eventually (Host.step) (Next rt S k σ0 tb R m0 N) st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨⟨σ, hC⟩, -, hr⟩ := hF
   have hlt := (reg st.data .r13).isLt
-  have stop : ∀ {st1 : MachineState}, TopoStop st1 → Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st1 :=
+  have stop : ∀ {st1 : MachineState}, TopoStop st1 → Eventually (Host.step) (Next rt S k σ0 tb R m0 N) st1 :=
     fun h ↦ .done _ (.inl (.inr (.inr h)))
   refine Cr.step0 (j := 424) (ex' := base cap p q len) hp w414 he hS1 hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩
     trivial [(0, 0, 8), (0, 64, 68)] (by decide +kernel) rfl (fun _ h ↦ List.mem_append_right _ h)
@@ -286,7 +286,7 @@ theorem e409_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hal
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hF : Fs rt S σ0 tb R m0 N xs cap p noCg q len st.data)
     {o kk : Nat} (hcx : reg st.data .rcx = p + BitVec.ofNat 64 o) (h13 : (reg st.data .r13).toNat = kk)
     (hle : o + kk ≤ cap.toNat) (hpc : st.pc = Host.addrOf (k + 409)) :
-    Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
+    Eventually (Host.step) (Next rt S k σ0 tb R m0 N) st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨⟨σ, hC⟩, hle', hr⟩ := hF
   refine Cr.step0 (j := 0) (ex' := base cap p q len) hp w409 he hS1 hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩
@@ -303,7 +303,7 @@ theorem e392_run (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hal
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) {a kk : BitVec 64}
     (hF : Fs rt S σ0 tb R m0 N (fieldW a kk c) cap p c q len st.data) {o : Nat} (ha : a = p + BitVec.ofNat 64 o)
     (hle : o + kk.toNat ≤ cap.toNat) (hpc : st.pc = Host.addrOf (k + 392)) :
-    Eventually (step1 Host.exe) (Next rt S k σ0 tb R m0 N) st := by
+    Eventually (Host.step) (Next rt S k σ0 tb R m0 N) st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨⟨σ, hC⟩, hle', hr⟩ := hF
   have ld : ∀ {o x}, (o, x) ∈ fieldW a kk c ++ base cap p q len → (Sym.load 0 o 8).eval

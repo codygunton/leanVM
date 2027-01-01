@@ -79,8 +79,8 @@ private theorem prologue (hp : Placed code k) (c : Ctx a s level ba b w alphas m
       reg st.data .r14 = reg m .rcx → reg st.data .rbp = reg m .r8 →
       reg st.data .rbx = reg m .r9 → TStateAt st.data.dmem (tA m) a s →
       WhirAt st.data.dmem (pA m) w →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b0Offset)⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + b0Offset)⟩ := by
   let E := argEnv m m 2256 24 [(gotAddr "memset", 8)] (fun _ ↦ 0)
     (Host.addrOf (k + b0Offset + b0.length)).toBitVec
   have hg := c.got.1 "memset" (by simp)
@@ -197,8 +197,8 @@ private theorem guards (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     (cont : ∀ st', st'.pc = Host.addrOf (k + b3Offset) → Fr m 8 st'.data →
       st'.data.dmem = st.data.dmem →
       (∀ r ∈ savedInput, reg st'.data r = reg st.data r) →
-      (reg st'.data .r15).toNat = 2 ^ mu m → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (reg st'.data .r15).toNat = 2 ^ mu m → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   refine Eventually.bind (cond_spec hp c b1_in_code (by simp [b1]) guard1
     (by decide +kernel) hf hpc) fun st1 ⟨hr, hd, hc⟩ ↦ ?_
   have hg1 : (above 63).eval (argEnv m st.data 2256 24 []) = false :=
@@ -251,8 +251,8 @@ theorem entry (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
       folded.size = 2 ^ mu m → NativeRustcVm.EWsAt st.data.dmem (loc m 936) folded.toList →
       runF level b w alphas m s =
         (C1 (reg m .rsi).toNat level (mu m) (laneFolds m) b w alphas folded).run t →
-      Eventually (step1 Host.exe) (Goal a s level b w alphas m) st) :
-    Eventually (step1 Host.exe) (Goal a s level b w alphas m) ⟨m, Host.addrOf (k + b0Offset)⟩ := by
+      Eventually (Host.step) (Goal a s level b w alphas m) st) :
+    Eventually (Host.step) (Goal a s level b w alphas m) ⟨m, Host.addrOf (k + b0Offset)⟩ := by
   refine prologue hp c hset fun st hpc hf hi ht hrate hcnt hstart hmu hts hw ↦ ?_
   refine guards hp c hpc hf hmu fun st0 hpc0 hf0 hd0 hrg hlen ↦ ?_
   let E := argEnv m st0.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b3Offset + b3.length)).toBitVec

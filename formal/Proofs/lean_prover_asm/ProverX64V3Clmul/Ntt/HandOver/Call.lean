@@ -153,7 +153,7 @@ theorem ret_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G G' : B
     (hsaved : SavedOff (RtMem σ 0 noLines mc.dmem) mc st2.data) (hdf2 : st2.data.df = false) (hhole : HoleKept mc st2.data)
     (hpc2 : st2.pc = retOf mc)
     (hrsp2 : rspOf st2.data = rspOf mc + 8#64) (hret : retOf mc = Host.addrOf (k + x.L.ret)) :
-    Eventually (step1 Host.exe) (Out x k t) st2 := by
+    Eventually (Host.step) (Out x k t) st2 := by
   have hFn := h.frNw; have h8 := h.fsz8
   have hJ : ∀ p, x.J p → ¬ RtMem x.σ0 x.T x.lines x.m0.dmem p := fun p hp' ↦ h.j_rtMem hp'
   have acc2 := acc_call h.seq acc hpost hpre hrel hsaved.2
@@ -212,7 +212,7 @@ theorem ret_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G G' : B
 loop's exit or a stop entry. -/
 theorem call_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G : BitVec 64 → Prop}
     {σ : RtState} {t : Nat} {d : MachineData} (hd : Head x G σ t d) (hR : x.ReadyE t) (hc0 : x.chunk ≠ 0)
-    {st : MachineState} (hst : AtCall x k d st) : Eventually (step1 Host.exe) (Out x k t) st := by
+    {st : MachineState} (hst : AtCall x k d st) : Eventually (Host.step) (Out x k t) st := by
   have hstop := h.stop_le
   have hcount : t < x.held / 2 ^ x.lr := by have := hd.hi; omega
   have hlr := h.lr

@@ -49,7 +49,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 `NB`'s region `13`. -/
 theorem nm_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S NM (PNM rt r cj w) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ PnStop st' ∨ r.In S NB (PNB rt r cj w) st') st := by
+    Eventually (Host.step) (fun st' ↦ PnStop st' ∨ r.In S NB (PNB rt r cj w) st') st := by
   refine At2.walk hr.1 hA (cuts := ccuts) (jt := jt) wNM ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, _, hpc⟩ => ?_, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   · -- `malloc` failed: `handle_alloc_error(8, 464)`

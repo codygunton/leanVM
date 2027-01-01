@@ -59,8 +59,8 @@ theorem turnC (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
       NativeRustcVm.EWAt m'.dmem (localAt m0 208) (tsel SL (ptA m0) j) →
       FB m0 m'.dmem (fmA L rows bl m0 j) →
       FormsAt m'.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 (j+1)).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k+b19Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k+b17Offset)⟩ := by
+      Eventually (Host.step) R ⟨m', Host.addrOf (k+b19Offset)⟩) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k+b17Offset)⟩ := by
   let o := (bkA L rows bl j).owner
   let s := (reg m0 .rcx).toNat
   let G := (stA L rows bl Fm SL m0 j).1

@@ -53,7 +53,7 @@ the copy. -/
 theorem first (hp : Placed code k) (hkinv : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kinv.entryLabel) KinvPre KinvPost)
     {m0 : MachineData} (hpre : SubspaceTablePre m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b9Offset)) (hI : Init m0 (muOf m0) st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b12Offset) ∧ OInv m0 0 s.data) ∨
+    Eventually (Host.step) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b12Offset) ∧ OInv m0 0 s.data) ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SubspaceTable.b18Offset) ∧ Done m0 s.data)) st := by
   have hpre' := hpre
   obtain ⟨hS, hout, _⟩ := hpre'

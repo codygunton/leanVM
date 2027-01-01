@@ -237,7 +237,7 @@ theorem c15_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hlif
 /-- **After the division** (`c15_stepR`). -/
 theorem c15_step (hk : Placed code k) (hp : PreC c) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 fsz c.Out c.Hx c15 c.P15 g st) :
-    Eventually (step1 Host.exe) (fun s =>
+    Eventually (Host.step) (fun s =>
       ∃ g', At2 k c.m0 fsz c.Out c.Hx cX c.PX g' s ∧ Keep g g') st :=
   c15_stepR lift_step1 hk hp hA
 

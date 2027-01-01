@@ -200,8 +200,8 @@ theorem walkB {cs : List Nat} (hp : Placed code k) (hpre : TablesPreI rt S σ0 m
     (hA : AtT k S σ0 m0 c P g st) (hc : Std0 c = true) (hd : DirtyG c = true) (hl : LabsB c = true)
     {ws : List Write} (hws : ∀ w ∈ ws, w ∈ labWB) {lv : List Leaf} (hw : run code jt cs c.i (withRo c ws).S = some lv)
     (hret : AllOf (fun lf => lf.stop.RetOk (c.envAt k g st.data) k) lv) {R : MachineState → Prop}
-    (cont : AllOf (fun lf => ∀ st', lf.Holds (c.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st :=
+    (cont : AllOf (fun lf => ∀ st', lf.Holds (c.envAt k g st.data) k st' → Eventually (Host.step) R st') lv) :
+    Eventually (Host.step) R st :=
   walk_then hp hw hA.wf hret hA.pc
     { hA.m with
       bounds := fun x n h => (List.mem_append.mp h).elim (hA.m.bounds x n) (alignB_ok hpre hA hl (x, n))

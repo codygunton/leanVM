@@ -73,7 +73,7 @@ omit [TakesAlloc Stp] in
 theorem fB8_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fB8 (fun g d => GFacts rt σ0 m0 7 rFP [(g 48, 16), (g 49, 544)] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS1
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS1
       (GFacts rt σ0 m0 7 rS1 []) g' st') st := by
   have hS : 2064 ≤ S := by unfold formAddStack at hSr; omega
   rw [show rS1 = { rFNs with fs := [(128, prod 5 8 0), (152, prod 6 8 0), (528, prod 5 0 2), (552, prod 6 1 0)] ++
@@ -190,7 +190,7 @@ theorem f_add (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S) 
     (h2072 : ∀ q ∈ ({ r0 with fs := [] } : GRecs).recs, q.1 + q.2 ≤ 2072 := by decide)
     (hz : ∀ q ∈ fs, ρ q.1 ∈ r0.hz → q.1 ∈ r0.hz := by decide)
     (hzd : od ∈ r0.hz → os ∈ r0.hz ∧ (f.add f2).terms.length ≤ 11 := by intro h; exact absurd h (by decide)) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 7 { r0 with fs := fsk ++ [(od, f.add f2)] } []) g' st2) st1 := by
   have hS : 2064 ≤ S := by unfold formAddStack at hSr; omega
   obtain ⟨hr1, hr2, hr3, hr4⟩ := hregs
@@ -207,7 +207,7 @@ omit [TakesAlloc Stp] in
 theorem fS1_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fS1 (GFacts rt σ0 m0 7 rS1 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS2
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS2
       (GFacts rt σ0 m0 7 rS2 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFS1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rw [show rS2 = { rFNs with fs := [(152, prod 6 8 0), (528, prod 5 0 2), (552, prod 6 1 0)] ++
@@ -223,7 +223,7 @@ omit [TakesAlloc Stp] in
 theorem fS2_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fS2 (GFacts rt σ0 m0 7 rS2 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS3
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fS3
       (GFacts rt σ0 m0 7 rS3 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFS2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rw [show rS3 = { rFNs with fs := [(528, prod 5 0 2), (552, prod 6 1 0)] ++
@@ -239,7 +239,7 @@ omit [TakesAlloc Stp] in
 theorem fS3_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fS3 (GFacts rt σ0 m0 7 rS3 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fT1
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fT1
       (GFacts rt σ0 m0 7 rT1 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFS3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rw [show rT1 = { rFNs with fs := [(128, prod 6 1 0)] ++ [(280, (sumF 3).add (prod 5 0 2))] } from rfl]
@@ -254,7 +254,7 @@ omit [TakesAlloc Stp] in
 theorem fT1_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fT1 (GFacts rt σ0 m0 7 rT1 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fT2
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fT2
       (GFacts rt σ0 m0 7 rT2 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFT1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   rw [show rT2 = { rFNs with fs := [] ++ [(280, (sumF 4).add (prod 6 1 0))] } from rfl]

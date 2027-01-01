@@ -38,8 +38,8 @@ open ProverX64V3Clmul.Execute.SegRun.Top.Serial
 /-- **From a launch to the join, up to a stop of a claim (`Claim`) or of the pool's setup (`Setup`)**, for the array `ob` and the model's segments `gs`. -/
 @[expose] public def JoinsFrom [Host] (Claim Setup : MachineState → Prop) (c : Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (σ : RtState) (ob : BitVec 64) (gs : List SegOut) (st : MachineState) : Prop :=
   let joined := fun (c' : Ctx) (st' : MachineState) ↦ Claim st' ∨ ∃ bl' own' σ' tb', JoinedEvents c' s t yp p n es bl' own' σ' tb' ob gs st'
-  Eventually (step1 Host.exe) (joined c) st ∨
-    Eventually (step1 Host.exe) (fun warm ↦ Setup warm ∨ ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (joined (c.rebase σ1 pn)) warm) st
+  Eventually (Host.step) (joined c) st ∨
+    Eventually (Host.step) (fun warm ↦ Setup warm ∨ ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (Host.step) (joined (c.rebase σ1 pn)) warm) st
 
 public section
 
@@ -64,7 +64,7 @@ theorem warm_from {J : MachineState → Prop} {pg : Nat → BitVec 64} {r : Prep
     (A : PoolSite c P σ l tb (bl ++ own) st.data.dmem) (h0 : P.tbs 0 = c.σ0.tls 0) (hh : PoolHeld c P σ l st.data.dmem) (hbx : reg st.data .rbx = BitVec.ofNat 64 (SegRun.outBytes * segmentCount n c.threads)) :
     (∃ P l, PoolSite c P σ l tb (bl ++ own) st.data.dmem ∧ PoolHeld c P σ l st.data.dmem ∧ P.tbs 0 = c.σ0.tls 0 ∧ P.cell = c.σ0.tls 0 + addrOf workerIdDtpoffLabel ∧
       P.off = off ∧ P.Sd = S + workerFrame) ∧ (2 ≤ c.threads → ¬ PoolUninit st.data.dmem) ∧
-    Eventually (step1 Host.exe) (fun st' ↦ J st' ∨ EventsJoined c s t yp p n es ob st') st := by
+    Eventually (Host.step) (fun st' ↦ J st' ∨ EventsJoined c s t yp p n es ob st') st := by
   have hls := hP.links L0.finish.reads
   have so := L.sofar
   obtain ⟨W, hE⟩ := F.env
@@ -104,7 +104,7 @@ theorem LaunchSeed.joined (h : LaunchSeed c s t yp p n es bl own σ tb ob st) (h
 /-- **From the loop's head (44) to the launch (2006)**, for the pass that the model has, or a failed allocation. -/
 theorem head_launched (L0 : CallLib c tls cell off Sd) (F : LaunchLib c off S) (hs : LoopBy s) (hw : Walk (execInterp c.plan) .first s (.ok (true, t)))
     (hp : prep (execDriver (T := GPow) c.plan) c.threads t (.ready p n v)) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st' ∧
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st' ∧
       PoolAt c σ tb (bl ++ own) st'.data.dmem) st := by
   have hL := L0.join.lib.layout
   refine (pass_ready L0.join L0.walk hs.sizes hw hp h).bind fun st1 h1 ↦ ?_
@@ -120,7 +120,7 @@ theorem head_joined (hJ : StopsOk J) (hcl : Prep.ClaimRuns J c S) (hcl' : ∀ (�
     (h0 : SegRunPre c.K c.E c.rt c.S c.σ0 c.plan c.prog c.threads c.x0 c.es0 c.bl0 c.tb0 c.m0) (hw : Walk (execInterp c.plan) .first s (.ok (true, t)))
     (hp : prep (execDriver (T := GPow) c.plan) c.threads t (.ready p n v)) (hrun : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 ((execDriver c.plan).prepare v (reach p n)) (some (s', gs)))
     (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st' ∧
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st' ∧
       JoinsFrom J Setup c s t ((execDriver c.plan).prepare v (reach p n)) p n es σ ob gs st') st :=
   (head_launched L0 F hs hw hp h).mono fun _ h ↦ h.imp_right fun ⟨es, bl, own, σ, tb, ob, h1, h2⟩ ↦ ⟨es, bl, own, σ, tb, ob, h1, h1.joined h2 hJ hcl hcl' L0 F hs hset h0 hrun⟩
 

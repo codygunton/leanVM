@@ -101,7 +101,7 @@ theorem tail3 (hp : Placed code k)
     (htg : EWAt st.data.dmem (off (stackBelow m0 176) 104)
       (dot (powers s.sponge.squeeze.1 3) bus.totals))
     (hts : TStateAt st.data.dmem (reg m0 .rdi) a { s with sponge := s.sponge.squeeze.2 }) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       TablePhasePost a s L bus m0 st'.data) st := by
   have p := pre_parts h
   have c := ctx h N_ge

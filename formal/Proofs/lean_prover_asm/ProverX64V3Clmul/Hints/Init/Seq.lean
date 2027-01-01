@@ -74,7 +74,7 @@ private theorem seq_load (hC : (seqCfg rt).Ok) {n : Nat} (hk : wordLoad.IsInfixA
 /-- **`Once::call` with `TABLE`'s closure**, the word `3`. -/
 private theorem seq_call (honce : OnceCallSpec rt (S + closureFrame)) (hcl : ClosureIn (seqCfg rt) S) {σ : RtState}
     {m : MachineData} (H : OnceSite (seqCfg rt) seqView S σ m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       ∃ σ' h, OnceOut (seqCfg rt) seqView S σ σ' h m st.data) ∨ AllocAbort st) ⟨m, Kraken.label! onceCallLabel⟩ := by
   have hrt : RtPre rt (onceStack S) σ m := H.rt
   have hcs := H.consts

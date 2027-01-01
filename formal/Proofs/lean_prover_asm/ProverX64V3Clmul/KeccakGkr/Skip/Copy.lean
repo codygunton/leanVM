@@ -121,7 +121,7 @@ theorem vec_iter {blk : List Directive} {kb : Nat} {ptr idx : Reg64} {S' : SStat
     (hdM : Mapped st.data.dmem (dst + BitVec.ofNat 64 (128 * j)) 128)
     (hdN : NoWrap (dst + BitVec.ofNat 64 (128 * j)) 128)
     (hap : Apart (src + BitVec.ofNat 64 (384 * j)) 384 (dst + BitVec.ofNat 64 (128 * j)) 128) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       st'.pc = (if j + 1 < 99 then Host.addrOf kb else Host.addrOf (kb + blk.length)) ∧
       reg st'.data ptr = src + BitVec.ofNat 64 (384 * (j + 1)) ∧
       reg st'.data idx = BitVec.ofNat 64 (12 + 16 * (j + 1)) ∧
@@ -241,7 +241,7 @@ theorem vec_loop {blk : List Directive} {kb : Nat} {ptr idx : Reg64} {S' : SStat
       SameOutside d0 st.data.dmem (InRange dst (128 * j)) →
       (∀ e < 16 * j, WordAt st.data.dmem (dst + BitVec.ofNat 64 (8 * e)) 8
         (wordOf d0 (src + BitVec.ofNat 64 (24 * e)) 8)) →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (kb + blk.length) ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (kb + blk.length) ∧
         reg st'.data ptr = src + BitVec.ofNat 64 38016 ∧ reg st'.data idx = BitVec.ofNat 64 1596 ∧
         (∀ r, r ≠ ptr → r ≠ idx → reg st'.data r = reg st.data r) ∧
         Kept st.data.dmem st'.data.dmem ∧ SameOutside d0 st'.data.dmem (InRange dst 12672) ∧
@@ -328,7 +328,7 @@ theorem sca_iter {blk : List Directive} {kb : Nat} {o : Nat} {S' : SState} {lbl 
     (hdN : NoWrap (dst + BitVec.ofNat 64 (8 * (1584 + 4 * j))) 32)
     (hap : Apart (src + BitVec.ofNat 64 (24 * (1584 + 4 * j))) 80
       (dst + BitVec.ofNat 64 (8 * (1584 + 4 * j))) 32) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       st'.pc = (if j + 1 < 4 then Host.addrOf kb else Host.addrOf (kb + blk.length)) ∧
       reg st'.data .rdx = src + BitVec.ofNat 64 (24 * (1584 + 4 * (j + 1)) + o) ∧
       reg st'.data .rcx = BitVec.ofNat 64 (1587 + 4 * (j + 1)) ∧
@@ -447,7 +447,7 @@ theorem sca_loop {blk : List Directive} {kb : Nat} {o : Nat} {S' : SState} {lbl 
       SameOutside d0 st.data.dmem (InRange dst (8 * (1584 + 4 * j))) →
       (∀ e < 1584 + 4 * j, WordAt st.data.dmem (dst + BitVec.ofNat 64 (8 * e)) 8
         (wordOf d0 (src + BitVec.ofNat 64 (24 * e)) 8)) →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (kb + blk.length) ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (kb + blk.length) ∧
         (∀ r, r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → reg st'.data r = reg st.data r) ∧
         Kept st.data.dmem st'.data.dmem ∧ SameOutside d0 st'.data.dmem (InRange dst 12800) ∧
         (∀ e < 1600, WordAt st'.data.dmem (dst + BitVec.ofNat 64 (8 * e)) 8
@@ -541,7 +541,7 @@ theorem all_ne2 {a b r : Reg64} (h1 : r ≠ a) (h2 : r ≠ b) : [a, b].all (· !
 theorem handle_error_call (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b168Offset)) (hrsp : rspOf st.data = F)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (Host.step) AtStop st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 33896)] (fun _ ↦ 0)
     (Host.addrOf (k + b168Offset + b168.length)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hfrM, show NoWrap (F - 8#64) 33896 by unfold NoWrap; omega⟩,
@@ -564,10 +564,10 @@ theorem alloc_fail (hp : Placed code k) {F : BitVec 64} {st : MachineState} {c :
     (hpc : st.pc = Host.addrOf (k + [b165Offset, b166Offset, b167Offset].getD c 0))
     (hrsp : rspOf st.data = F)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (Host.step) AtStop st := by
   have hgo : ∀ st1 : MachineState, st1.pc = Host.addrOf (k + b168Offset) →
       st1.data.dmem = st.data.dmem → reg st1.data .rsp = reg st.data .rsp →
-      Eventually (step1 Host.exe) AtStop st1 := fun st1 hpc1 hd1 hr1 ↦
+      Eventually (Host.step) AtStop st1 := fun st1 hpc1 hd1 hr1 ↦
     handle_error_call hp hpc1 (hr1.trans hrsp) (by rw [hd1]; exact hfrM) hfrN
   match c, hc with
   | 0, _ =>
@@ -603,7 +603,7 @@ theorem copy0_run (hp : Placed code k) {F W buf : BitVec 64} {st : MachineState}
     (hrax : reg st.data .rax = buf) (hrbx : reg st.data .rbx = W)
     (hWM : Mapped st.data.dmem W 38400) (hWN : NoWrap W 38400)
     (hbuf : buf ≠ 0 → Mapped st.data.dmem buf 12800 ∧ NoWrap buf 12800 ∧ Apart W 38400 buf 12800) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (buf ≠ 0 ∧
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ (buf ≠ 0 ∧
       st'.pc = Host.addrOf (k + b17Offset) ∧
       (∀ r, r ≠ .rcx → r ≠ .rdx → r ≠ .rsi → reg st'.data r = reg st.data r) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange buf 12800) ∧

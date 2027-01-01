@@ -90,7 +90,7 @@ or at `.LBB677_15` (none). -/
 theorem oh_step (hp : Placed code k) (hpre : Pre rt S P c σ0 m0) (hS : 112 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ0 S m0) noH oh (POh rt σ0 m0 P c) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (Host.step) (fun st' => AtStop st' ∨
       (∃ g', At2 k m0 112 (Out σ0 S m0) noH h8 (P8 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30) ∨
       ∃ g', At2 k m0 112 (Out σ0 S m0) noH h15 (P15 rt σ0 m0 P c) g' st' (rtRel σ0.own) ∧ g' 30 = g 30) st := by
   obtain ⟨⟨hdf, ⟨σ1, hrt, hlive⟩, hb⟩, t, hLp, hcur⟩ := hA.p

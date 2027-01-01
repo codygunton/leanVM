@@ -57,7 +57,7 @@ def SegStopLanes [Host] (W : MachineState → Prop) (V : ExecVocab) (rt : Runtim
     (bl : List Region) (t : Option Hints.GPowHdr),
     StopsIn (Kraken.label! segRunLabel) (fun m ↦ SegRunPre (fixedKit R rowsHeld) (topoEnv fun _ ↦ False) rt S r plan prog T s [] bl t m ∧ V.Sh.At r m.dmem H ∧
         (∀ q, HeldMem r H q → ¬ scratchRet m (S + segRunFrame) q ∧ ¬ WalkW m bl q) ∧
-        Eventually (step1 Host.exe) (fun st ↦ Returned (SegRunPostLanes (fixedKit R rowsHeld) V rt S r H plan prog T s [] bl) m st ∨ W st ∨ ¬ Runs Host.exe s0 st)
+        Eventually (Host.step) (fun st ↦ Returned (SegRunPostLanes (fixedKit R rowsHeld) V rt S r H plan prog T s [] bl) m st ∨ W st ∨ ¬ Runs Host.exe s0 st)
           ⟨m, Kraken.label! segRunLabel⟩)
       (SegRunPostLanes (fixedKit R rowsHeld) V rt S r H plan prog T s [] bl) s0 st
 

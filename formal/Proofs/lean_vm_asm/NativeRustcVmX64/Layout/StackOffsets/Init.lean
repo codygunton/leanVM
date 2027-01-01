@@ -217,7 +217,7 @@ variable [Host] {k : Nat}
 `sizes`, else the body at `b3`, R13 the order array. -/
 theorem entry (hp : Placed code k) (hms : Spec (Kraken.label! NativeRustcVmX64.Vm.Memset.entryLabel) MemsetPre MemsetPost)
     (hpre : StackOffsetsPre m0) :
-    Eventually (step1 Host.exe) (fun s ↦ Post m0 s ∨ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b3Offset) ∧
+    Eventually (Host.step) (fun s ↦ Post m0 s ∨ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.StackOffsets.b3Offset) ∧
       n m0 ≤ cap m0 ∧ B m0 8 s.data ∧ Regs m0 s.data ∧ reg s.data .r13 = ob m0))
       ⟨m0, Kraken.label! NativeRustcVmX64.Vm.StackOffsets.entryLabel⟩ := by
   have hst : StackOk m0 944 := hpre.1

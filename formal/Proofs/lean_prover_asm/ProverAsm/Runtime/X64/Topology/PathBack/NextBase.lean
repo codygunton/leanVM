@@ -288,8 +288,8 @@ theorem Bs.walk (hp : NativeRustcX64.Placed code k) (hP : NextPre S p n R m0) (h
     (hr : ∀ E, EnvOf E st.data (regsOf 128 m0 (outs m0) Rs) →
       AllOf (fun p ↦ st.data.regs.get64 p.1 = p.2.eval E) regs') {Q : MachineState → Prop}
     (cont : ∀ lf ∈ lv, ∀ E st', EnvOf E st.data (regsOf 128 m0 (outs m0) Rs) → lf.Holds E k st' →
-      In S 128 (NextG m0) rs kp m0 st'.data → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+      In S 128 (NextG m0) rs kp m0 st'.data → Eventually (Host.step) Q st') :
+    Eventually (Host.step) Q st := by
   refine h.i.walk hp (fn hP hS) (outs m0) Rs (fun r hr ↦ ?_)
     (.cons (fun r hr ↦ ?_) (List.pairwise_singleton _ _)) (fun w hw r hr ↦ ?_) hw j [(1, 0, 56),
       (2, 0, 59)] hchk hsz hro
@@ -319,7 +319,7 @@ theorem Bs.walk (hp : NativeRustcX64.Placed code k) (hP : NextPre S p n R m0) (h
 theorem at263 (hp : NativeRustcX64.Placed code k) (hP : NextPre S p n R m0) (hS : 128 ≤ S) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 263)) (h : Bs S m0 st.data) {n' t : Nat} (hc : Cp m0 p n' R st.data)
     (hq : NextPost n (bts m0.dmem p) n' t) (ho : WordAt st.data.dmem (reg m0 .rdi) 1 t) :
-    Eventually (step1 Host.exe) (Goal S p n R m0) st := by
+    Eventually (Host.step) (Goal S p n R m0) st := by
   refine h.walk hp hP hS [] (fun _ hr ↦ nomatch hr) [] w263 0 (by decide) ⟨rfl, rfl, rfl, trivial⟩ rfl hpc
     (fun _ _ ↦ trivial) fun lf hlf E st1 hE ⟨hm, _, hpc1⟩ h1 ↦ ?_
   rw [List.mem_singleton] at hlf
@@ -334,7 +334,7 @@ theorem at263 (hp : NativeRustcX64.Placed code k) (hP : NextPre S p n R m0) (hS 
 theorem at261 (hp : NativeRustcX64.Placed code k) (hP : NextPre S p n R m0) (hS : 128 ≤ S) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 261)) (h : Bs S m0 st.data) {n' t : Nat} (hc : Cp m0 p n' R st.data)
     (hq : NextPost n (bts m0.dmem p) n' t) (hcx : (reg st.data .rcx).toNat % 256 = t) :
-    Eventually (step1 Host.exe) (Goal S p n R m0) st := by
+    Eventually (Host.step) (Goal S p n R m0) st := by
   refine h.walk hp hP hS [] (fun _ hr ↦ nomatch hr) [] w261 0 (by decide) ⟨rfl, rfl, rfl, trivial⟩ rfl hpc
     (fun _ _ ↦ trivial) fun lf hlf E st1 hE ⟨hm, _, hpc1⟩ h1 ↦ ?_
   rw [List.mem_singleton] at hlf
@@ -360,8 +360,8 @@ theorem parse_call (hC : ParseSpec S0) (hP : NextPre S p n R m0) (hS : 128 + S0 
       WordAt st'.data.dmem (fr 128 m0 + BitVec.ofNat 64 16) 8 z →
       WordAt st'.data.dmem (fr 128 m0 + BitVec.ofNat 64 24) 1 t →
       (∀ v, WordAt st.data.dmem (fr 128 m0 + BitVec.ofNat 64 8) 8 v →
-        WordAt st'.data.dmem (fr 128 m0 + BitVec.ofNat 64 8) 8 v) → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+        WordAt st'.data.dmem (fr 128 m0 + BitVec.ofNat 64 8) 8 v) → Eventually (Host.step) Q st') :
+    Eventually (Host.step) Q st := by
   have hS' : 128 ≤ S := Nat.le_trans (Nat.le_add_right 128 S0) hS
   have F' := fn hP hS'
   have hs := hP.stk

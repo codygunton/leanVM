@@ -112,7 +112,7 @@ theorem tail_done (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hpre : Pre 
     (hw : writesWithin Sy [] = true)
     (hregs : Sy.reg .rdi = some (.var 5) ∧ Sy.reg .rsi = some (.var 4) ∧ Sy.reg .rdx = some (.lit 0) ∧
       Sy.reg .rcx = some limS) :
-    Eventually (step1 Host.exe) (DonePS Stp C rt S σ xs m0) st' := by
+    Eventually (Host.step) (DonePS Stp C rt S σ xs m0) st' := by
   obtain ⟨hrsp, hret, hsv, hso⟩ := ProverAsm.Commit.X64.Finish.At2.tail hA hm hok
   obtain ⟨hdf, hinv, hv⟩ := base_leaf hpre hS hA hrs0 hb hm hw rfl
   have hk : Kept m0.dmem st'.data.dmem := hsv.2
@@ -157,7 +157,7 @@ theorem frame_next {A B : Cut2} {g g' : Nat → BitVec 64} {d d' : MachineData}
 
 /-- **From the entry**: `c0`, the first two elements a region. -/
 theorem entry_step (hp : Placed Cd.code k) (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, AtP C k S xs m0 (c0 C.H sz) (PC0 C rt σ xs m0) g st)
+    Eventually (Host.step) (fun st => ∃ g, AtP C k S xs m0 (c0 C.H sz) (PC0 C rt σ xs m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre hS
   have hn := hpre.2.2.2.1
@@ -238,7 +238,7 @@ theorem to_fin {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
 /-- **From `c0`**: the scan at `2`, its direction the first two elements'. -/
 theorem c0_step (hp : Placed Cd.code k) (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP C k S xs m0 (c0 C.H sz) (PC0 C rt σ xs m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ down g', AtP C k S xs m0 (scanCut C.H down) (PScan C rt σ xs m0 down) g' st') st := by
   have hb : Base C rt σ xs m0 st.data := hA.p
   have hv := hb.2.2
@@ -339,7 +339,7 @@ theorem scan_fin (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {down : Bool} {
 theorem scan_step (hq : QuicksortS Stp Cd.ql rt S C.At sz C.Le 127) (hp : Placed Cd.code k)
     (hpre : Pre C rt S σ xs m0) (hS : C.H.F ≤ S) {down : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP C k S xs m0 (scanCut C.H down) (PScan C rt σ xs m0 down) g st) :
-    Eventually (step1 Host.exe) (ScanNext Stp C k S rt σ xs m0 down g) st := by
+    Eventually (Host.step) (ScanNext Stp C k S rt σ xs m0 down g) st := by
   obtain ⟨i, hi2, hi, h20, h22, hG, hr1, -, hrun⟩ := scan_facts hA
   have hb := hA.p.1
   have hlb := len_lt hpre

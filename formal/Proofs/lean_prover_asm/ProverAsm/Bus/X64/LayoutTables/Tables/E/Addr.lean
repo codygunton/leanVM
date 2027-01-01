@@ -27,7 +27,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 
 theorem eBC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 eBC (GFacts rt σ0 m0 8 rBCE []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eM13
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 eM13
       (FM rt σ0 m0 rBCE [] [] 48 16 (fun _ => True) 8) g' st') st :=
   f_mal (r0 := rBCE) (fs := []) hp hmal hSr hpre wEBC rfl (by decide) (by decide) rfl rfl rfl (by decide) id
     (by decide) (all_of_eq eBC_writes rfl) (by decide) (by decide) eBC_call (by decide) eBC_regs.1 eBC_regs.2
@@ -36,7 +36,7 @@ theorem eBC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 
 theorem eM13_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 eM13 (FM rt σ0 m0 rBCE [] [] 48 16 (fun _ => True) 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eB13
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eB13
       (FS rt σ0 m0 rBCE [] [(48, 16)] (fun _ => True) 8) g' st') st :=
   f_blk hp hpre hS wEM13 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
     (by decide) (by decide) (by decide) eM13_edge eM13_within hA
@@ -45,7 +45,7 @@ theorem eM13_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 theorem eB13_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eB13 (FS rt σ0 m0 rBCE [] [(48, 16)] (fun _ => True) 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eM14
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 eM14
       (FM rt σ0 m0 rBCE [] [(48, 16)] 49 544 (Key2 1 2) 8) g' st') st := by
   have h32 : g 32 = 1 := hA.p.1.1.2.1.2 1 (by omega)
   have h33 : g 33 = 2 := hA.p.1.1.2.1.2 2 (by omega)
@@ -64,7 +64,7 @@ theorem eB13_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 
 theorem eM14_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 eM14 (FM rt σ0 m0 rBCE [] [(48, 16)] 49 544 (Key2 1 2) 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eB14
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eB14
       (FS rt σ0 m0 rBCE [] [(48, 16), (49, 544)] (Key2 1 2) 8) g' st') st :=
   f_blk hp hpre hS wEM14 (.inl (by decide +kernel)) (by decide) (by decide) (by decide) rfl (by decide) rfl rfl
     (by decide) (by decide) (by decide) eM14_edge eM14_within hA
@@ -72,7 +72,7 @@ theorem eM14_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 /-- **`prod(fp, o, 0)` a record**, from `eB14` to `eD5`, at the frame's 408. -/
 theorem eB14_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 eB14 (FS rt σ0 m0 rBCE [] [(48, 16), (49, 544)] (Key2 1 2) 8) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 eD5
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 eD5
       (FS rt σ0 m0 rBCE [(408, prod 1 2 0)] [] (fun _ => True) 8) g' st') st :=
   f_rec (n := 2) (bl0 := []) (r0 := rBCE) (fs := []) (ns := [1, 2]) hp hpre hS wEB14 (by decide) (by decide)
     (le_refl _) rfl rfl rfl (by decide) eB14_edge eB14_within (by decide) (all_of_eq eB14_writes rfl)

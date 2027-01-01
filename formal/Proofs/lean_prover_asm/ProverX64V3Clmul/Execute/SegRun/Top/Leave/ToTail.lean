@@ -133,7 +133,7 @@ variable [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Na
   {tb : Option GPowHdr} {st : MachineState}
 /-- **From 4690 to the tail** (4693): BPL is set, for `testb %bl, %bl` at 4717; memory is the same. -/
 theorem DropsDone.to_tail (hp : Placed code c.k) (h : DropsDone c s t yp p n es' bl own σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.data.dmem = st.data.dmem ∧ ∃ buf, TailAt c s t yp p n es' bl own buf σ tb st') st := by
+    Eventually (Host.step) (fun st' ↦ st'.data.dmem = st.data.dmem ∧ ∃ buf, TailAt c s t yp p n es' bl own buf σ tb st') st := by
   obtain ⟨hpass, hpassE, w, es'', hP, hdisp, hrows⟩ := h
   have hwf := base_wf hP.base 0
   refine walk_meets hp set_meets hwf (r := 0) rfl rfl hP.base.at'.1 (frEnv_match hP.base.at'.2)

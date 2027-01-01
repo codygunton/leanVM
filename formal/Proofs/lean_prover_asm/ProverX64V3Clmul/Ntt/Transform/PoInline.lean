@@ -267,7 +267,7 @@ RSI `0`, RDX the task count; memory changed in the return address only. -/
 theorem Call.InlAt.enter (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {g : Nat → BitVec 64}
     {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c728 (c.InlAt Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun e => e.pc = c.passJob.entry ∧ retOf e.data = Host.addrOf (k + 729) ∧
+    Eventually (Host.step) (fun e => e.pc = c.passJob.entry ∧ retOf e.data = Host.addrOf (k + 729) ∧
       rspOf e.data = c.fbase ∧ reg e.data .rdi = c.fr 216 ∧ reg e.data .rsi = 0 ∧
       (reg e.data .rdx).toNat = c.passStep / 8 ∧ e.data.df = false ∧ Kept s.data.dmem e.data.dmem ∧
       SameOutside s.data.dmem e.data.dmem (InRange c.fbase 8)) s := by

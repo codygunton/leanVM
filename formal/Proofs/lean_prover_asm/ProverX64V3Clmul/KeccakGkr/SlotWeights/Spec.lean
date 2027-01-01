@@ -54,7 +54,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
 theorem zeros_spec (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
         (PO rt S σ X lines D m0 sh c wp first count) g' st' (rtRel (SwRel σ X lines))) ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
@@ -82,7 +82,7 @@ theorem edgeX (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
       (PX rt S σ X lines D m0 sh c first count) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (Done rt S σ X lines D sh c first count m0) st := by
+    Eventually (Host.step) (Done rt S σ X lines D sh c first count m0) st := by
   obtain ⟨hL, hO⟩ := hA.p
   have hvars : (xC.envAt k g st.data).vars = g := rfl
   have hT := hpre.rt.1.1
@@ -339,13 +339,13 @@ theorem sw_spec (hp : Placed OpenSlotWeights.code k) (heq : Mle.EqTab.EqTableSpe
     Nat.add_zero]
   -- From the end.
   have hX : ∀ g st, At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
-      (PX rt S σ X lines D m0 sh c first count) g st (rtRel (SwRel σ X lines)) → Eventually (step1 Host.exe) (fun st ↦
+      (PX rt S σ X lines D m0 sh c first count) g st (rtRel (SwRel σ X lines)) → Eventually (Host.step) (fun st ↦
         (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
           SwPost rt S σ X lines D sh c first count m0 st.data) ∨ AtStop st) st := fun _ _ h ↦
     (edgeX hpre hp hfree h).mono fun _ h ↦ .inl h
   -- From `malloc`'s return.
   have hM : ∀ g st, At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines)) →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         SwPost rt S σ X lines D sh c first count m0 st.data) ∨ AtStop st) st := fun _ _ h ↦ by
     refine Eventually.bind (edgeM hpre hp h) fun _ h ↦ h.elim (fun h ↦ .done _ (.inr h))
       fun ⟨_, h⟩ ↦ ?_

@@ -286,8 +286,8 @@ theorem Body.blk (g : Geo m0) {W : BitVec 64 → Prop} {o o' : Nat} {d : Machine
     (cont : ∀ st, Match (envB m0 d ex vars ret) S' st.data →
       PcOk (envB m0 d ex vars ret) x (Host.addrOf (k + ds.length)) st → Body m0 W o' st.data →
       SameOutside d.dmem st.data.dmem (Written (envB m0 d ex vars ret) S') →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf k⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨d, Host.addrOf k⟩ := by
   refine exec_then hk hrun hwf hret hm fun st hm' hpc ↦ cont st hm' hpc ⟨?_, fun q hq ↦ ?_⟩
     fun q hq ↦ hm'.get?_mem0 hwf hq
   · exact Frame.of_block hb.fr hwf hm' hmid slots_le

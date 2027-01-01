@@ -133,7 +133,7 @@ theorem e1969_1970 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hfr
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1969 (BaseB rt S σ0 m0 a c1969 Q1969) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c1969 l1969_1970 lf = true) {st1 : MachineState}
     (hl : lf.Holds (c1969.envAt k g st.data) k st1) (hstop : lf.stop = .call "free" 1970) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1970
+    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1970
       (BaseB rt S σ0 m0 a c1970 Q1970) g' st2 (rtRel σ0.own)) st1 := by
   have hσ := leafOk_call_sigma rfl hok
   refine free_stepB (x := (g 31, 8 * (g 1012).toNat)) h hSr hfree hA (List.append_nil _).symm rfl hok hl hstop rfl rfl

@@ -126,8 +126,8 @@ theorem next_run (S : TSite c σ me lv tb F K) {st : MachineState} (D : TRun c �
     (hK : ∀ p, K p ↔ KeptB c (hg.blocks t) p) {Q : MachineState → Prop}
     (cont : ∀ st2 σ2, st2.pc = Host.addrOf (c.k + 4753) →
       TRun c σ (X4 c) me (ds ++ [(bp, nb)] ++ hc.block 8 ++ hd.block 8 ++ ha.block 48) σ2 st2.data →
-      GPowAt st2.data.dmem (c.ma + 48#64) hg t → Eventually (step1 Host.exe) Q st2) :
-    Eventually (step1 Host.exe) Q st := by
+      GPowAt st2.data.dmem (c.ma + 48#64) hg t → Eventually (Host.step) Q st2) :
+    Eventually (Host.step) Q st := by
   have hL := S.layout
   have hso := S.sofar
   have p5 : ds ++ [(bp, nb)] ++ hc.block 8 ++ hd.block 8 ++ ha.block 48 <+: F := ⟨buf, hF.symm⟩

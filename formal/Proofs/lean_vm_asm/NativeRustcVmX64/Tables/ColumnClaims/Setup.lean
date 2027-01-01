@@ -123,7 +123,7 @@ theorem count_step {R : Regs} {t : Nat} {pc next : Int64} {lEnd : Label}
     (hpc : st.pc = pc) (hf : FrameAt m0 st.data) {Q : MachineState → Prop}
     (cont : ∀ st', CountAt ev m0 R t st'.data → st'.data.dmem = st.data.dmem →
       st'.pc = (if cnt ev t = 0 then Kraken.Labels.label! lEnd else next) →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   have hwf := evalEnv_wf hpre hf.body
   have hc : (EvalEnv m0 st.data).load 1 (4024 * t + 728) 8 = BitVec.ofNat 64 (cnt ev t) := by
     rw [evalEnv_load]; exact cnt_word hpre (same_ev hpre hf.body) ht
@@ -144,7 +144,7 @@ theorem point_step {R : Regs} {t : Nat} {pc next : Int64} {lLoop : Label}
     (hpc : st.pc = pc) (hc : CountAt ev m0 R t st.data)
     (hcl : ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ (pre ev t 0).toArray)) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = Kraken.Labels.label! lLoop → LoopAt ev cs m0 R t 0 st'.data →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   let env := EvalEnv m0 st.data
   have he : evPtr.eval env = reg m0 .rdi := (evalEnv_fw _).trans hc.frame.evals
   have hwf := evalEnv_wf hpre hc.frame.body

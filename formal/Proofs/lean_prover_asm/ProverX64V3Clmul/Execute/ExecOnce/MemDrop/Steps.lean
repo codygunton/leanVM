@@ -71,9 +71,9 @@ theorem Cx.b9 {G j0 v b : Nat} {R : MachineState → Prop}
     (rbx : st.data.regs.get64 .rbx = C.a)
     (loc : wordOf st.data.dmem (stackBelow m0 (mF.P + 8) + BitVec.ofNat 64 8) 8 = hm.t.mask)
     (pc : st.pc = Host.addrOf (k + b9Offset))
-    (next : ∀ st', Sc C lvh G (b + 1) (v + 1) b10Offset st' → Eventually (step1 Host.exe) R st')
-    (done : ∀ st', Dn C st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (next : ∀ st', Sc C lvh G (b + 1) (v + 1) b10Offset st' → Eventually (Host.step) R st')
+    (done : ∀ st', Dn C st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hlen := C.len_lt L
   have hv := it.more
   obtain ⟨hr14, hr15, hkp⟩ := q9_regs
@@ -113,9 +113,9 @@ theorem Cx.b9 {G j0 v b : Nat} {R : MachineState → Prop}
 then `b9`. -/
 theorem Cx.bucket (h0 : hm.t.mask ≠ 0) {G j0 v : Nat} {R : MachineState → Prop}
     (B : Sc C lvh G j0 v b12Offset st) (hnz : (st.data.regs.get64 .r14).toNat % 2 ^ 16 ≠ 0)
-    (next : ∀ j st', Sc C lvh G j (v + 1) b10Offset st' → Eventually (step1 Host.exe) R st')
-    (done : ∀ st', Dn C st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (next : ∀ j st', Sc C lvh G j (v + 1) b10Offset st' → Eventually (Host.step) R st')
+    (done : ∀ st', Dn C st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hjb, hb16, hbit, hfirst, hblsr⟩ := iter_ctz B.r14 hnz
   generalize hbdef : ((st.data.regs.get64 .r14).setWidth 32).ctz.toNat = b at hjb hb16 hbit hfirst hblsr
   obtain ⟨hnth, hil, hif⟩ := B.it.cur hjb hb16 hbit hfirst
@@ -153,7 +153,7 @@ theorem Cx.bucket (h0 : hm.t.mask ≠ 0) {G j0 v : Nat} {R : MachineState → Pr
   have to9 : ∀ st9, Tail mF rt S σ (memFree hm y) m0 mp (preL hm y ++ lvDone hm lvh (v + 1)) st9 →
       (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp], st9.data.regs.get64 r = st.data.regs.get64 r) →
       wordOf st9.data.dmem (stackBelow m0 (mF.P + 8) + BitVec.ofNat 64 8) 8 = hm.t.mask →
-      st9.pc = Host.addrOf (k + b9Offset) → Eventually (step1 Host.exe) R st9 :=
+      st9.pc = Host.addrOf (k + b9Offset) → Eventually (Host.step) R st9 :=
     fun st9 T9 k9 l9 p9 ↦ C.b9 L T9 B.it hjb hb16 hfirst hnth
       ((k9 .r12 (by simp)).trans B.r12) ((k9 .r13 (by simp)).trans B.r13)
       (by rw [k9 .r14 (by simp)]; exact hblsr) ((k9 .r15 (by simp)).trans B.r15)
@@ -227,9 +227,9 @@ theorem Cx.bucket (h0 : hm.t.mask ≠ 0) {G j0 v : Nat} {R : MachineState → Pr
 (`b12`), by induction on the groups left. -/
 theorem Cx.groups (h0 : hm.t.mask ≠ 0) {R : MachineState → Prop} {v : Nat}
     (bk : ∀ G' st', Sc C lvh G' 0 v b12Offset st' → (st'.data.regs.get64 .r14).toNat % 2 ^ 16 ≠ 0 →
-      Eventually (step1 Host.exe) R st') :
+      Eventually (Host.step) R st') :
     ∀ fuel G j0 st, hm.t.mask + 1 - 16 * G ≤ fuel → Sc C lvh G j0 v b11Offset st →
-      fullBits (lview hm.t) G >>> j0 <<< j0 = 0 → Eventually (step1 Host.exe) R st := by
+      fullBits (lview hm.t) G >>> j0 <<< j0 = 0 → Eventually (Host.step) R st := by
   intro fuel
   induction fuel with
   | zero =>
@@ -303,8 +303,8 @@ the groups without one. -/
 theorem Cx.head (h0 : hm.t.mask ≠ 0) {G j0 v : Nat} {R : MachineState → Prop}
     (B : Sc C lvh G j0 v b10Offset st)
     (bk : ∀ G' j' st', Sc C lvh G' j' v b12Offset st' → (st'.data.regs.get64 .r14).toNat % 2 ^ 16 ≠ 0 →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   refine B.T.test (b10_in_code.trans C.hp.1 (List.cons_ne_nil _ _)) (q10_exit ▸ q10.run)
     (Env.wf_nil _) (match_nil st.data 0) rfl q10_mem ⟨(q10_regs .rsp (by simp)).trans (nS_reg .rsp).symm, rfl⟩
     B.pc fun st1 T1 hm1 hd1 hpc1 ↦ ?_
@@ -328,9 +328,9 @@ theorem Cx.head (h0 : hm.t.mask ≠ 0) {G j0 v : Nat} {R : MachineState → Prop
 
 /-- **The scan**, from the head to `b15`, by induction on the full buckets left. -/
 theorem Cx.scan (h0 : hm.t.mask ≠ 0) {R : MachineState → Prop}
-    (done : ∀ st', Dn C st' → Eventually (step1 Host.exe) R st') :
+    (done : ∀ st', Dn C st' → Eventually (Host.step) R st') :
     ∀ fuel v G j0 st, (lview hm.t).fullList.length - v = fuel → Sc C lvh G j0 v b10Offset st →
-      Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st := by
   intro fuel
   induction fuel with
   | zero => intro v G j0 st hf B; have := B.it.more; omega

@@ -130,7 +130,7 @@ theorem byte_zero [Kraken.Labels] {env : Env} {r o : Nat} {x : UInt8}
 theorem e2691_run [Host] {rt : Runtime} {S k : Nat} {σ0 σ : RtState} {tb : BitVec 64} {R L : List Blk}
     {m0 : MachineData} {ex : List (Nat × BitVec 64)} {st : MachineState} (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0)
     (hS : fsz ≤ S) (hC : Cr rt S σ0 tb R m0 8 σ L ex st.data) (hw : BigCpuRange st.data) (hpc : st.pc = Host.addrOf (k + 2691)) :
-    Eventually (step1 Host.exe) TopoStop st :=
+    Eventually (Host.step) TopoStop st :=
   Cr.step0 (j := 2697) (ex' := []) hp w2691 he hS hC hpc (by decide +kernel) ⟨hC.fr.rsp, trivial⟩ trivial [(0, 0, 8)]
     (by decide +kernel) rfl (fun _ h ↦ nomatch h) (by decide +kernel)
     ⟨fun st' h ↦ .done _ (.of_call .cpuRange hp h.pc (by
@@ -216,7 +216,7 @@ theorem Nxt.eq {m m1 : MachineData} (h : Nxt f pos p n m) (hr : reg m1 .r12 = re
 theorem e1304_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S) (hw : IsListW ws)
     (hL : Lst rt S σ0 tb R m0 ws Lx A n cap q [(16, f), (48, pos)] st.data) (hN : Nxt f pos p n st.data)
     (hb : reg st.data .rbx = A) (hpc : st.pc = Host.addrOf (k + 1304)) :
-    Eventually (step1 Host.exe) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
+    Eventually (Host.step) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
   obtain ⟨σ, hC⟩ := hL.cr
   have hfb : (cenv m0 [] [] st.data (Host.addrOf (k + 0)).toBitVec).mem0.get?
       ((cenv m0 [] [] st.data (Host.addrOf (k + 0)).toBitVec).base 0 + BitVec.ofNat 64 16) = some (byteOf f 0) := by
@@ -256,7 +256,7 @@ theorem push_part (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) 
     (hroom : (reg st.data .rsi).toNat + d < cap.toNat)
     (hpc : (st.pc = Host.addrOf (k + 1222) ∧ 0 < d ∧ (reg st.data .rax).toNat = d) ∨
       (st.pc = Host.addrOf (k + 1301) ∧ d = 0)) :
-    Eventually (step1 Host.exe) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
+    Eventually (Host.step) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
   obtain ⟨σ, hC⟩ := hL.cr
   have hm : (q, 8 * cap.toNat) ∈ wordsBlk q cap.toNat ++ Lx := by
     rw [show wordsBlk q cap.toNat = [(q, 8 * cap.toNat)] from ite_eq_right (by omega)]
@@ -268,7 +268,7 @@ theorem push_part (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) 
     exact hC.frameRd he hS (by decide)
   have key : ∀ s1 : MachineState, Wr pushCl (InRange q (8 * cap.toNat)) st.data s1.data →
       s1.pc = Host.addrOf (k + 1304) → (reg s1.data .rsi).toNat ≤ cap.toNat →
-      Eventually (step1 Host.exe) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) s1 := fun s1 hk hs h1 ↦
+      Eventually (Host.step) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) s1 := fun s1 hk hs h1 ↦
     e1304_run hp he hS hw ⟨⟨σ, hC.wr he hS hk hm rfl (by
       rw [hw.keptV (xs := [(16, f), (48, pos)]) (ks := [16, 48]) rfl]; decide +kernel)⟩,
       by rw [hk.regs .r15 rfl]; exact hL.r15, by rw [hk.regs .rdi rfl]; exact hL.rdi, h1, hL.txt.kept hk.kept, hL.inB⟩
@@ -286,7 +286,7 @@ theorem e1315_run (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) 
     (hb : reg st.data .rbx = A) (hge : (reg st.data .rbp).toNat ≤ (reg st.data .r13).toNat)
     (hroom : len.toNat + ((reg st.data .r13).toNat - (reg st.data .rbp).toNat) < cap.toNat)
     (hpc : st.pc = Host.addrOf (k + 1315)) :
-    Eventually (step1 Host.exe) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
+    Eventually (Host.step) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
   have hq : (Sym.load 0 80 8).eval (cenv m0 [] [] st.data (Host.addrOf (k + 0)).toBitVec) = q :=
     hC.fr.load (List.mem_append_left _ (by simp))
   have hl : (Sym.load 0 88 8).eval (cenv m0 [] [] st.data (Host.addrOf (k + 0)).toBitVec) = len :=
@@ -317,7 +317,7 @@ theorem e1209_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt
     (hw : IsListW ws)
     (hL : Lst rt S σ0 tb R m0 ws Lx A n cap q [(88, reg st.data .rsi), (16, f), (48, pos)] st.data)
     (hN : Nxt f pos p n st.data) (hb : reg st.data .rbx = A) (hpc : st.pc = Host.addrOf (k + 1209)) :
-    Eventually (step1 Host.exe) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
+    Eventually (Host.step) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
   have hS1 : fsz ≤ S := by omega
   have hfz : fsz = 832 := rfl
   obtain ⟨σ, hC⟩ := hL.cr
@@ -478,11 +478,11 @@ theorem e980_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt 
     (hL : Lst rt S σ0 tb R m0 ws Lx A n cap q [(88, reg st.data .rsi), (16, f), (48, pos)] st.data)
     (hN : Nxt f pos p n st.data) (ha : reg st.data .rax = A) {e : Nat} (hrd : Rd st.data.dmem (reg st.data .rcx) e)
     (h8 : (reg st.data .r8).toNat = e) (h13 : (reg st.data .r13).toNat = 0) (hpc : st.pc = Host.addrOf (k + 980)) :
-    Eventually (step1 Host.exe) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
+    Eventually (Host.step) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
   obtain ⟨σ, hC⟩ := hL.cr
   have herr : ∀ s1 : MachineState, s1.pc = Host.addrOf (k + 1333) →
       Lst rt S σ0 tb R m0 ws Lx A n cap q [(88, reg st.data .rsi), (16, f), (48, pos)] s1.data →
-      Eventually (step1 Host.exe) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) s1 := fun s1 hs h ↦
+      Eventually (Host.step) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) s1 := fun s1 hs h ↦
     let ⟨σ, hC⟩ := h.cr
     .done _ (.inl (.inr (.inl ⟨hs, σ, cap, q, hC.withFr (hC.fr.sub fun _ h ↦ List.mem_append_right _ h), h.rdi⟩)))
   -- From the first number on.
@@ -491,7 +491,7 @@ theorem e980_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt 
       reg s1.data .rsi = reg st.data .rsi → reg s1.data .r12 = reg st.data .r12 → reg s1.data .rax = A →
       Rd s1.data.dmem (reg s1.data .rcx) (reg s1.data .r10).toNat →
       Rd s1.data.dmem (reg s1.data .r9) (reg s1.data .r8).toNat →
-      Eventually (step1 Host.exe) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) s1 := by
+      Eventually (Host.step) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) s1 := by
     intro s1 hs h1 h2 h3 h4 h5 h6
     refine Eventually.bind (first_run hp h5 rfl hs) fun s2 ⟨hk2, g⟩ ↦ ?_
     have hL2 := h1.kp hk2 rfl rfl rfl rfl
@@ -538,7 +538,7 @@ theorem e980_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt 
 /-- **One part**, from directive `871`. -/
 theorem part_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hw : IsListW ws) (h : AtPart rt S k σ0 tb R m0 ws Lx A n p st) :
-    Eventually (step1 Host.exe) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
+    Eventually (Host.step) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) st := by
   have hS1 : fsz ≤ S := by omega
   obtain ⟨hpc, hpn, hcx, h12, hax, cap, q, hL⟩ := h
   have h15 := (reg st.data .r15).isLt
@@ -575,7 +575,7 @@ theorem part_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt 
       reg s3.data .rsi = reg s2.data .rsi → reg s3.data .rdi = reg s2.data .rdi → reg s3.data .r15 = reg s2.data .r15 →
       reg s3.data .rax = reg s2.data .rax → reg s3.data .rcx = A + BitVec.ofNat 64 p → p + e ≤ n →
       (reg s3.data .r8).toNat = e → reg s3.data .r13 = 0#64 →
-      Eventually (step1 Host.exe) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) s3 := by
+      Eventually (Host.step) (PartEnd rt S k σ0 tb R m0 ws Lx A n p) s3 := by
     intro s3 pos e hs hkd hC3 hw48 hfl r1 r2 r3 r4 r5 r6 r7 r8
     obtain ⟨f, hf⟩ := hC3.anyWord he hS1 (o := 16) (by decide)
     have txt := hL2.txt.kept hkd
@@ -625,7 +625,7 @@ theorem part_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt 
 -/
 theorem list_run (hp : NativeRustcX64.Placed code k) (hre : ReserveUsizeSpec rt S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hw : IsListW ws) (h : AtPart rt S k σ0 tb R m0 ws Lx A n p st) :
-    Eventually (step1 Host.exe) (ListEnd rt S k σ0 tb R m0 ws Lx) st := by
+    Eventually (Host.step) (ListEnd rt S k σ0 tb R m0 ws Lx) st := by
   refine loop (fun μ s ↦ ∃ p, μ = n - p ∧ p ≤ n ∧ AtPart rt S k σ0 tb R m0 ws Lx A n p s) ?_ ⟨p, rfl, h.2.1, h⟩
   rintro μ s ⟨p, rfl, hpn, h⟩
   exact (part_run hp hre he hS hw h).mono fun s1 h1 ↦ h1.imp id fun ⟨p', hp', h'⟩ ↦

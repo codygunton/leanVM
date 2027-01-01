@@ -273,7 +273,7 @@ theorem pair_step (hp : Placed code k)
     {m0 : MachineData} (hpre : EqKernelScaledPre m0) {i j : Nat} (hi : 8 ≤ i) (hi' : i < np m0)
     (hj : j < 2 ^ i) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b10Offset))
     (hI : Inner m0 i j st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + if j + 1 = 2 ^ i then b12Offset else b10Offset)
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + if j + 1 = 2 ^ i then b12Offset else b10Offset)
       ∧ Inner m0 i (j + 1) s.data) st := by
   let l := hI.level
   have hn := nums hpre
@@ -483,7 +483,7 @@ theorem start_level (hp : Placed code k)
     (hfill : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledFill.entryLabel) ScaledFillPre ScaledFillPost)
     {m0 : MachineData} (hpre : EqKernelScaledPre m0) {i : Nat} (hi : 8 ≤ i) (hi' : i < np m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b6Offset)) (hI : Outer m0 i st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b10Offset) ∧ Inner m0 i 0 s.data) st := by
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + b10Offset) ∧ Inner m0 i 0 s.data) st := by
   have hn := nums hpre
   let l := hI.level
   let E := frameEnv m0 st.data 112 (fun _ ↦ 0) (Host.addrOf (k + b7Offset)).toBitVec
@@ -616,7 +616,7 @@ private theorem run_pairs (hp : Placed code k)
     (n j : Nat) (hjn : j + n = 2 ^ i) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + if j = 2 ^ i then b12Offset else b10Offset))
     (hI : Inner m0 i j st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b12Offset) ∧ Inner m0 i (2 ^ i) s.data) st := by
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + b12Offset) ∧ Inner m0 i (2 ^ i) s.data) st := by
   induction n generalizing j st with
   | zero =>
     have hj : j = 2 ^ i := by omega
@@ -643,7 +643,7 @@ private theorem weights_succ {m0 st : MachineData} {i : Nat}
 private theorem end_level (hp : Placed code k) {m0 : MachineData} (hpre : EqKernelScaledPre m0)
     {i : Nat} (hi : 8 ≤ i) (hi' : i < np m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b12Offset)) (hI : Inner m0 i (2 ^ i) st.data) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually (Host.step) (fun s ↦
       s.pc = Host.addrOf (k + if i + 1 = np m0 then b15Offset else b6Offset) ∧ Outer m0 (i + 1) s.data) st := by
   have hn := nums hpre
   let l := hI.level
@@ -702,7 +702,7 @@ theorem levels (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ScaledMul.entryLabel) ScaledMulPre ScaledMulPost)
     {m0 : MachineData} (hpre : EqKernelScaledPre m0) (n i : Nat) (hi : 8 ≤ i) (hN : i + n = np m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + if i = np m0 then b15Offset else b6Offset))
-    (hI : Outer m0 i st.data) : Eventually (step1 Host.exe)
+    (hI : Outer m0 i st.data) : Eventually (Host.step)
       (fun s ↦ s.pc = Host.addrOf (k + b15Offset) ∧ Outer m0 (np m0) s.data) st := by
   induction n generalizing i st with
   | zero =>

@@ -123,7 +123,7 @@ def FinishFrame [Host] (fns : List (Kraken.Label × List Directive)) (libcStack 
     RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
     mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w →
     (∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + WalkMem.walkFrame) P.Sd) →
-    Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨
+    Eventually (Host.step) (fun fin ↦ AllocAbort fin ∨
       ∃ bl' own' σ' tb' P l obl fx sb,
         let F := finG c P σ' l fin.data.dmem obl fx z
         c.At 3625 fin ∧ AtFin c s t yp p n es bl' own' σ' tb' fin ∧
@@ -174,7 +174,7 @@ theorem finish_at_join {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} 
       ∀ (s' w : WalkState GPow) (gs : List SegOut) (z : StackParts), RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
         mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w →
         (∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + WalkMem.walkFrame) P.Sd) →
-        Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨ AtFinish c s t yp p n es ob gs z fin) st :=
+        Eventually (Host.step) (fun fin ↦ AllocAbort fin ∨ AtFinish c s t yp p n es ob gs z fin) st :=
   let ⟨es, bl, own, σ, tb, ob, h1, h2, _, h4, h5⟩ := h
   ⟨hs.sizes.links, es, bl, own, σ, tb, ob, h1, h2, h4, h5⟩
 
@@ -182,12 +182,12 @@ theorem finish_at_join {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} 
 `h`: `segRun_cuts`, `prove_to_segcuts` (the first dispatch) and `cuts_of_ready` (each one) have it. -/
 theorem finish_at_dispatch {Stop : MachineState → Prop} {off : Nat} {c : Ctx} {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {st : MachineState} (hs : Serial.LoopBy s)
     (h : DispatchCuts Stop off c s t yp p n st) :
-    LinksBy s ∧ Eventually (step1 Host.exe) (fun st' ↦ Stop st' ∨ ∃ c', GoesOn c off c' ∧ ∃ (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (ob : BitVec 64),
+    LinksBy s ∧ Eventually (Host.step) (fun st' ↦ Stop st' ∨ ∃ c', GoesOn c off c' ∧ ∃ (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (ob : BitVec 64),
       Merge.AtRan c' s t yp p n es bl own σ tb st' ∧ SiteIn c' σ tb (bl ++ own) st'.data.dmem ∧ WordAt st'.data.dmem (c'.R + 536#64) 8 ob.toNat ∧
       ∀ (s' w : WalkState GPow) (gs : List SegOut) (z : StackParts), RunSegs (segMachine c'.plan) p (Pass.bs n c'.threads) 0 yp (some (s', gs)) →
         mergeAll (segMachine c'.plan) p (Pass.bs n c'.threads) ((Pass.bs n c'.threads).length - 1) 0 s' gs = some w →
         (∀ P l, AtSite c' P σ l tb (bl ++ own) st'.data.dmem → z.Fit (c'.S + WalkMem.walkFrame) P.Sd) →
-        Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨ AtFinish c' s t yp p n es ob gs z fin) st') st :=
+        Eventually (Host.step) (fun fin ↦ AllocAbort fin ∨ AtFinish c' s t yp p n es ob gs z fin) st') st :=
   ⟨hs.sizes.links, h.2.mono fun _ h ↦ h.imp_right fun ⟨c', h1, h2⟩ ↦ ⟨c', h1, (finish_at_join hs h2).2⟩⟩
 
 end

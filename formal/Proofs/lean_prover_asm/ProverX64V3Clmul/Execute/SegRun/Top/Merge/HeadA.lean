@@ -653,7 +653,7 @@ theorem mergeHead_toA [ObPin] (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + W
     (hpc : Stop.Ok (cHead.envAt c.k g st.data) c.k st1 (.call rustAllocLabel 2259))
     {lines : Nat → BitVec 64 × Nat} (hlo : LinesOffLv c.threads lines (bl ++ own))
     (hlines : ∀ i < c.threads, 0 < (lines i).2 → lineBlock (lines i) ∈ σ.live) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA
+    Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA
       (HeadAP c s t yp p n j es' bl own tb lines)
       (gC [(50, .load 14 0 8)] [(.rax, 70)] [] (cHead.envAt c.k g st.data) st2.data) st2 c.rel) st1 := by
   set E := cHead.envAt c.k g st.data

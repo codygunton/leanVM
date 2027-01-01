@@ -91,7 +91,7 @@ def PowOk (c : Ctx) : Prop :=
     reg st.data .r13 = BitVec.ofNat 64 (s0.r.pc + 2) → reg st.data .r14 = BitVec.ofNat 64 a2 →
     reg st.data .r15 = BitVec.ofNat 64 a3 → reg st.data .rsi = BitVec.ofNat 64 s.mem.g.strides.size → powK s0.r mode < maxIndex →
     s.mem.g.covers (powK s0.r mode) = true →
-    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 s.mem) st
+    Eventually (Host.step) (ModesPost c k s0 L m0 o1 mode a2 a3 s.mem) st
 
 /-- The modes' end for `x` is the modes' end for `x'` of the same `derefMode`. -/
 theorem ModesPost.congr {c : Ctx} {k : Nat} {s0 : LS} {L : Nat} {m0 : MachineData} {o1 : Nat}
@@ -122,7 +122,7 @@ theorem extend_step {c : Ctx} {k : Nat} (hpl : Placed ExecuteMem.code k) {s0 s :
     (hkI : powK s0.r mode < maxIndex)
     (hnc : s.mem.g.strides.size ≤ powK s0.r mode / ProverAsm.Model.Hints.stride)
     (hext : MemExtendSpec c.rt c.S) (hbaby : BabyBlocksPos) (hpow : PowOk c) :
-    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 s.mem) st := by
+    Eventually (Host.step) (ModesPost c k s0 L m0 o1 mode a2 a3 s.mem) st := by
   have hk64 : powK s0.r mode < 2 ^ 64 := by
     have : maxIndex = 2 ^ 30 := rfl
     omega
@@ -154,7 +154,7 @@ theorem extend_step {c : Ctx} {k : Nat} (hpl : Placed ExecuteMem.code k) {s0 s :
       ModeRun c s0 L m0 o1 a2 a3 { s with σ := σ', mem := s.mem.gGrow (powK s0.r mode), hm := hm', tb := tb' } st3.data →
       reg st3.data .r11 = c.ma → reg st3.data .rsi = BitVec.ofNat 64 (s.mem.gGrow (powK s0.r mode)).g.strides.size →
       (∀ r, r ≠ .r11 → r ≠ .rsi → r ≠ .rsp → reg st3.data r = reg st2.data r) →
-      Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 s.mem) st3 := by
+      Eventually (Host.step) (ModesPost c k s0 L m0 o1 mode a2 a3 s.mem) st3 := by
     intro st3 hpc3 H3 h11 h6 hr3
     refine (hpow hc hpl h0 H3 hpc3 h11 ?_ ?_ ?_ ?_ h6 hkI hcov).mono fun _ hp ↦
       ModesPost.congr (derefMode_gGrow _ _ _ _ hc) hp

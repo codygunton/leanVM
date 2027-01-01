@@ -275,7 +275,7 @@ theorem fill_ok (hp : Placed code k0) {r zs x s p : ℕ} (hx5 : x < 5) (hs4 : s 
     (hW : ∀ w ∈ W, lowB w.v = true ∧ carryB (wrS x s) w = true) (hV : ∀ q < 32, V (packVar x q s) = (embedR (words block p) q).setWidth 64)
     {st1 : MachineState} (hpc1 : st1.pc = Host.addrOf (k0 + 402)) (hA1 : AtCut slay ⟨(bodyT r zs x s p).regs ++ [], bodyW r zs x ++ W, []⟩ V st1.data)
     (hvec : ∀ q ∈ embedT.vregs, VecOk (slay.env st1.data (bodyV V (words block p))) q.2 (st1.data.zmms.get512 q.1)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k0 + 575) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k0 + 575) ∧
       AtCut slay ⟨(bodyT r zs x (s + 1) p).regs, bodyW r zs x ++ (embWords x s ++ W), []⟩ V st'.data ∧ Keeps slay V st1.data st'.data) st1 := by
   obtain ⟨hemb, hval⟩ := hemb
   let w := words block p
@@ -393,7 +393,7 @@ theorem body_ok (hp : Placed code k0) {r zs k : ℕ} (hr : r < 5) (hzs : zs < 16
     (hV : ∀ q < 32, V (packVar ((k + 1) / 4) q ((k + 1) % 4)) = (embedR (words block (embPos r zs (k + 1))) q).setWidth 64)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k0 + 575)) (hB : BlockAt V block st.data)
     (hA : AtCut slay ⟨(bodyT r zs (k / 4) (k % 4 + 1) (embPos r zs k)).regs, bodyW r zs (k / 4) ++ W, []⟩ V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k0 + 575) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k0 + 575) ∧
       AtCut slay ⟨(bodyT r zs ((k + 1) / 4) ((k + 1) % 4 + 1) (embPos r zs (k + 1))).regs, bodyW r zs ((k + 1) / 4) ++ (embWords ((k + 1) / 4) ((k + 1) % 4) ++ W), []⟩ V st'.data ∧
       Keeps slay V st.data st'.data) st := by
   have hR0 := AtCut.regs_all hA fun q hq ↦ (bodyT_regs _ _ _ _ _ q hq).1

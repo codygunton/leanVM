@@ -84,21 +84,21 @@ variable [Host] (k : Nat) (rt : Runtime) (Sc : Nat) (σ : RtState) (c P tb : Bit
 /-- **The library refused at directive `j`**, where the code asserts that a call's result is `0`: the run reaches `E`. -/
 def RefusalSite (j : Nat) : Prop :=
   ∀ st : MachineState, st.pc = Host.addrOf (k + j) → (8 ≤ (rspOf st.data).toNat ∧ Mapped st.data.dmem (rspOf st.data - 8#64) 8) →
-    Eventually (step1 Host.exe) E st
+    Eventually (Host.step) E st
 
 /-- **The library refused the rounded stack size too** (open; a refusal's named end): from directive `700` the code destroys the attributes, drops the
 closure, prints the error and aborts. -/
 def RefusedTwice : Prop :=
   ∀ i tbs t s f pk nm e l v x σ1 R st, st.pc = Host.addrOf (k + 700) → rspOf st.data = fb m + 8#64 →
     AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data → StdVals 2 tb st.data.dmem →
-    A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → Eventually (step1 Host.exe) E st
+    A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → Eventually (Host.step) E st
 
 /-- **`RefusedTwice` where the call that refused is known**: a possible run to the state makes the second call of `pthread_attr_setstacksize`, which returns to `482`, and it returns an error. -/
 def RefusedTwiceBy : Prop :=
   ∀ i tbs t s f pk nm e l v x σ1 R st, st.pc = Host.addrOf (k + 700) → rspOf st.data = fb m + 8#64 →
     AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data → StdVals 2 tb st.data.dmem →
     A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → CallRefused E "pthread_attr_setstacksize" (Host.addrOf (k + 482)) st →
-    Eventually (step1 Host.exe) E st
+    Eventually (Host.step) E st
 
 /-- An error number in EAX. -/
 def RaxErr (m : MachineData) : Prop := (reg m .rax).setWidth 32 ≠ 0#32
@@ -286,7 +286,7 @@ theorem attr_walk (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c
     (hR : ∀ r ∈ Rs, ReadOnly Sc σ c P tb m r) (hm : Match env S st.data) (hret : ∀ lf ∈ lv, lf.stop.RetOk env k)
     {sz : List Nat} (hsz : Us.map (·.2) = sz) (hok : statesOk sz attrOs (lv.map (·.S)) = true)
     (hk : ∀ S ∈ lv.map (·.S), ∀ r ∈ attrRegs, S.reg r = some (.reg r)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧
+    Eventually (Host.step) (fun st' ↦ ∃ lf ∈ lv, lf.Holds env k st' ∧
       (reg st'.data .r13 = x' → AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x' σ1 R st'.data) ∧
       (∀ j < attrBytes, st'.data.dmem.get? (fb m + BitVec.ofNat 64 248 + BitVec.ofNat 64 j) =
         st.data.dmem.get? (fb m + BitVec.ofNat 64 248 + BitVec.ofNat 64 j)) ∧
@@ -342,8 +342,8 @@ theorem ask_size (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
     (hr : rspOf st.data = fb m + 8#64) (hv : StdVals 2 tb st.data.dmem) (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248))
     (hv63 : v < 2 ^ 63) (hg : (reg st.data .rcx).toNat < 2 ^ 63)
     (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v (BitVec.ofNat 64 (i + 1)) σ1 R st.data)
-    (hX : ∀ st', (∃ n σ2 R', AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l v n σ2 R' st') → Eventually (step1 Host.exe) E st') :
-    Eventually (step1 Host.exe) E st := by
+    (hX : ∀ st', (∃ n σ2 R', AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l v n σ2 R' st') → Eventually (Host.step) E st') :
+    Eventually (Host.step) E st := by
   have ro1 : ∀ {l' : Label}, SlotRead Sc σ c P tb m l' → ∀ r ∈ [(gotAddr l', 8)], ReadOnly Sc σ c P tb m r :=
     fun hsl r hr ↦ by rw [List.mem_singleton] at hr; subst hr; exact hsl.1
   have r1 : ∀ r, r ∉ [1] → r < 0 + 1 + 1 → r < 0 + 1 := fun r h1 h2 ↦ ro_one (n := 1) h1 h2
@@ -352,7 +352,7 @@ theorem ask_size (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
       rspOf st4.data = fb m + 8#64 → reg st4.data .r15 = fb m + BitVec.ofNat 64 248 → StdVals 2 tb st4.data.dmem →
       v ≤ n → A.Size st4.data.dmem (fb m + BitVec.ofNat 64 248) n →
       AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v (BitVec.ofNat 64 (i + 1)) σ4 R4 st4.data →
-      Eventually (step1 Host.exe) E st4 :=
+      Eventually (Host.step) E st4 :=
     fun {st4 n σ4 R4} hpc4 hr4 h15 hv4 hn hsz4 a4 ↦ by
       have hsl := H.slots "pthread_create" (by simp)
       refine Eventually.bind (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs hpc4 a4 tA10 (Us := [])
@@ -377,7 +377,7 @@ theorem ask_size (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
       reg st4.data .rdi = fb m + BitVec.ofNat 64 248 → reg st4.data .rsi = n → StdVals 2 tb st4.data.dmem →
       A.Init st4.data.dmem (fb m + BitVec.ofNat 64 248) →
       AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v (BitVec.ofNat 64 (i + 1)) σ4 R4 st4.data →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ rspOf st'.data = fb m + 8#64 ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ rspOf st'.data = fb m + 8#64 ∧
         (∀ r, calleeSaved r = true → reg st'.data r = reg st4.data r) ∧ StdVals 2 tb st'.data.dmem ∧
         (((reg st'.data .rax).setWidth 32 = 0#32 ∧ A.Size st'.data.dmem (fb m + BitVec.ofNat 64 248) n.toNat) ∨
           ((reg st'.data .rax).setWidth 32 ≠ 0#32 ∧ A.Init st'.data.dmem (fb m + BitVec.ofNat 64 248))) ∧
@@ -521,8 +521,8 @@ theorem call_min (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
     (hr : rspOf st.data = fb m + 8#64) (hv : StdVals 2 tb st.data.dmem) (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248))
     (hv63 : v < 2 ^ 63) (hax : reg st.data .rax = addrOf minStackFnLabel) (h0 : reg st.data .rax ≠ 0)
     (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v (BitVec.ofNat 64 (i + 1)) σ1 R st.data)
-    (hX : ∀ st', (∃ n σ2 R', AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l v n σ2 R' st') → Eventually (step1 Host.exe) E st') :
-    Eventually (step1 Host.exe) E st := by
+    (hX : ∀ st', (∃ n σ2 R', AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l v n σ2 R' st') → Eventually (Host.step) E st') :
+    Eventually (Host.step) E st := by
   refine Eventually.bind (attr_walk (x' := BitVec.ofNat 64 (i + 1)) H.placed h hs hpc a tA4
     (env := Env.ofMachine st.data [(fb m, 744)] (fun _ ↦ reg st.data .rax) (Host.addrOf (k + 456)).toBitVec) (Us := [])
     (Rs := []) rfl rfl (fun _ ↦ rfl) (fun r _ h ↦ h) nofun .nil nofun
@@ -563,10 +563,10 @@ theorem call_min (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosureP
 /-- **From `pthread_attr_init`'s call**, with the end that `pthread_create`'s call has (`hX`). -/
 theorem to_create (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (h : ClosurePre rt Sc σ c P T m)
     (hs : SpawnReady Sc σ c P tb m) {st : MachineState} (a : Prepared k rt Sc σ c P tb off T m p wp i tbs st)
-    (hX : ∀ st', (∃ t s f pk nm e l n σ2 R', AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l spawnDefaultStack n σ2 R' st') → Eventually (step1 Host.exe) E st') :
-    Eventually (step1 Host.exe) E st := by
+    (hX : ∀ st', (∃ t s f pk nm e l n σ2 R', AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l spawnDefaultStack n σ2 R' st') → Eventually (Host.step) E st') :
+    Eventually (Host.step) E st := by
   obtain ⟨σ1, R, t, nm, l, e, d0, s, f, pk, hth, hv0, b⟩ := a
-  have hX' : ∀ st', (∃ n σ2 R', AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l spawnDefaultStack n σ2 R' st') → Eventually (step1 Host.exe) E st' :=
+  have hX' : ∀ st', (∃ n σ2 R', AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l spawnDefaultStack n σ2 R' st') → Eventually (Host.step) E st' :=
     fun st' ⟨n, σ2, R', h'⟩ ↦ hX st' ⟨t, s, f, pk, nm, e, l, n, σ2, R', h'⟩
   have hv := hv0.keep fun q hq ↦ b.made.std q hq.std
   have rst : ∀ {o w y : Nat}, 8 ≤ o → o + w ≤ 48 → WordAt d0 (t + BitVec.ofNat 64 o) w y →

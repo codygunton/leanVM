@@ -83,7 +83,7 @@ variable [Host] {rt : Runtime} {tb : BitVec 64} {Rd Wr : BitVec 64 → Prop} {st
 /-- A call at its entry, from its contract. -/
 theorem call_at {l : Label} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (h : Spec (Kraken.label! l) P Q) (hpc : st.pc = Kraken.label! l) (hP : P st.data) :
-    Eventually (step1 Host.exe) (RetOf Q st.data) st := by
+    Eventually (Host.step) (RetOf Q st.data) st := by
   obtain ⟨m, pc⟩ := st
   change pc = _ at hpc
   subst hpc
@@ -91,7 +91,7 @@ theorem call_at {l : Label} {P : MachineData → Prop} {Q : MachineData → Mach
 
 /-- **A segment is a run of the program.** -/
 theorem LoneLib.quiet (L : LoneLib rt tb) {P : MachineState → Prop}
-    (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) : Eventually (step1 Host.exe) P st := by
+    (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) : Eventually (Host.step) P st := by
   induction h with
   | done s h => exact .done _ h
   | step s mid h _ ih =>
@@ -103,7 +103,7 @@ theorem LoneLib.quiet (L : LoneLib rt tb) {P : MachineState → Prop}
 theorem LoneLib.segEnd (L : LoneLib rt tb) {σ₀ : RtState} {G : (BitVec 64 → Prop) → MachineState → Prop}
     (h : FreeIn (rt.at σ₀) Rd Wr st G ∨ ReallocIn (rt.at σ₀) Rd Wr st G ∨
       RtCallIn (rt.at σ₀) tb Rd Wr st (G fun _ => False)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ fr, G fr st') st := by
+    Eventually (Host.step) (fun st' => ∃ fr, G fr st') st := by
   rcases h with ⟨S, σ, n, hb, hpc, hpre, hdf, -, hpost⟩ |
     ⟨S, σ, n0, hb, hpc, hpre, hl, hmp, hnw, hns, hpos, hdf, -, hpost⟩ |
     ⟨S, σ, hb, hpc, hpre, hmap, hnw, hdf, -, -, hpost⟩ | ⟨S, σ, hb, hpc, hpre, hdf, hdso, -, hpost⟩ |
@@ -174,13 +174,13 @@ theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A 
     (L : LoneLib D.rt (D.tbs c.worker))
     (hstop : ∀ st, D.stop st → Stp st) (hc : ClaimOf D.T D.job.tasks c) (hsp : rspOf m0 = D.stk c.worker) :
     ∀ (j i : Nat) (γ : Ghost) (st : MachineState), i + j + 1 = n c → B c m0 i (γ.tok c.worker) st →
-      Lone D W c m0 [] γ st.data.dmem → Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ γ' bs,
+      Lone D W c m0 [] γ st.data.dmem → Eventually (Host.step) (fun st' => Stp st' ∨ ∃ γ' bs,
         B c m0 (n c) (γ'.tok c.worker) st' ∧ Lone D W c m0 bs γ' st'.data.dmem ∧ Q c bs st'.data.dmem) st := by
   intro j
   induction j with
   | zero =>
     intro i γ st hi hB h
-    have next : ∀ fr s, SegPost D True A W Q n B c m0 i γ st fr s → Eventually (step1 Host.exe)
+    have next : ∀ fr s, SegPost D True A W Q n B c m0 i γ st fr s → Eventually (Host.step)
         (fun st' => Stp st' ∨ ∃ γ' bs, B c m0 (n c) (γ'.tok c.worker) st' ∧
           Lone D W c m0 bs γ' st'.data.dmem ∧ Q c bs st'.data.dmem) s := fun fr s hs => by
       obtain ⟨γ', bs, h1, h2, h3⟩ := h.step hc.2.2 rfl hs
@@ -201,7 +201,7 @@ theorem LocalJob.lone_from {Stp : MachineState → Prop} (J : LocalJob D True A 
       · exact (L.segEnd hs).bindR fun s' ⟨fr, hs'⟩ => next fr s' hs'
   | succ j ih =>
     intro i γ st hi hB h
-    have next : ∀ fr s, SegPost D True A W Q n B c m0 i γ st fr s → Eventually (step1 Host.exe)
+    have next : ∀ fr s, SegPost D True A W Q n B c m0 i γ st fr s → Eventually (Host.step)
         (fun st' => Stp st' ∨ ∃ γ' bs, B c m0 (n c) (γ'.tok c.worker) st' ∧
           Lone D W c m0 bs γ' st'.data.dmem ∧ Q c bs st'.data.dmem) s := fun fr s hs => by
       obtain ⟨γ', bs, h1, h2, h3⟩ := h.step hc.2.2 rfl hs
@@ -331,7 +331,7 @@ theorem LocalJob.lone {Stp : MachineState → Prop} (J : LocalJob D True A R W Q
     (hm : m0.dmem = D.mem) {T : Nat} (h0 : 0 < T) (ht : TlsScratch D.σ T D.tbs D.off D.lines D.mem)
     (hoff : ∀ w < T, w ≠ 0 → ∀ q, InRange (scratchCell (D.tbs w) D.off) scratchCellBytes q →
       ¬ W c q ∧ ¬ scratchRet m0 D.S q) :
-    Eventually (step1 Host.exe) (fun st => Stp st ∨ LoneEnd D T W Q c m0 st) ⟨m0, D.job.entry⟩ := by
+    Eventually (Host.step) (fun st => Stp st ∨ LoneEnd D T W Q c m0 st) ⟨m0, D.job.entry⟩ := by
   have hw : c.worker = 0 := by
     have := hc.2.2
     omega

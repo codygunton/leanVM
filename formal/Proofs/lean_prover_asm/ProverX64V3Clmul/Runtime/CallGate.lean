@@ -24,10 +24,10 @@ variable [Host]
 
 /-- **The gate of a call of `l` that returns to `e`**, which may fail with `C`, and then the run comes to a stop in `S`. -/
 def CallGate (E : MachineState → Prop) (l : Label) (e : Int64) (C : MachineData → Prop) (S : MachineState → Prop) : Prop :=
-  ∀ ⦃c : MachineState⦄ ⦃P : MachineState → Prop⦄, c.pc = Kraken.label! l → retOf c.data = e → Eventually (step1 Host.exe) P c →
-    (∀ r, P r → Eventually (step1 Host.exe) E r ∨
-      (r.pc = e ∧ rspOf r.data = rspOf c.data + 8#64 ∧ Eventually (step1 Host.exe) (fun st ↦ (C r.data ∧ S st) ∨ Eventually (step1 Host.exe) E st) r)) →
-    Eventually (step1 Host.exe) E c
+  ∀ ⦃c : MachineState⦄ ⦃P : MachineState → Prop⦄, c.pc = Kraken.label! l → retOf c.data = e → Eventually (Host.step) P c →
+    (∀ r, P r → Eventually (Host.step) E r ∨
+      (r.pc = e ∧ rspOf r.data = rspOf c.data + 8#64 ∧ Eventually (Host.step) (fun st ↦ (C r.data ∧ S st) ∨ Eventually (Host.step) E st) r)) →
+    Eventually (Host.step) E c
 
 /-- **In the execution `t`, before the place `k`: a call of `l` that returns to `e`, at `i`, and its return with `C`, at `j`**, with `p ≤ i < j < k`. -/
 def CallAt (t : Nat → MachineState) (p k : Nat) (l : Label) (e : Int64) (C : MachineData → Prop) : Prop :=
@@ -40,7 +40,7 @@ public section
 variable [Host] {E S : MachineState → Prop} {l : Label} {e : Int64} {C : MachineData → Prop} {t : Nat → MachineState} {p : Nat} {G : Nat → Prop}
 
 theorem gate_of_callback (h : ∀ st, S st → ∀ c r, ¬ E c → c.pc = Kraken.label! l → retOf c.data = e → r.pc = e → rspOf r.data = rspOf c.data + 8#64 → C r.data → Runs Host.exe c r → Runs Host.exe r st →
-    Eventually (step1 Host.exe) E st) : CallGate E l e C S := fun c P hc he hP hr ↦ by
+    Eventually (Host.step) E st) : CallGate E l e C S := fun c P hc he hP hr ↦ by
   by_cases hE : E c
   · exact .done _ hE
   refine (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) hP).bind fun r ⟨h1, h2⟩ ↦ ?_
@@ -52,7 +52,7 @@ theorem gate_of_callback (h : ∀ st, S st → ∀ c r, ¬ E c → c.pc = Kraken
 /-- **The gate in one given execution**: `hS`: a stop is not at the call's return address. `hG`: a stop with the call and its return before it is a `G` place. -/
 theorem gate_of_trace (ht : Trace t) (hS : ∀ st, S st → st.pc ≠ e) (hG : ∀ k, p ≤ k → S (t k) → CallAt t p k l e C → G k) : CallGate (Later t p G) l e C S := fun c P hc he hP hr ↦ by
   refine .done _ fun i hi hic ↦ ?_
-  have more : ∀ {r : MachineState} {j : Nat}, i ≤ j → t j = r → Eventually (step1 Host.exe) (Later t p G) r → ∃ k, i ≤ k ∧ G k := fun hj hjr h ↦ by
+  have more : ∀ {r : MachineState} {j : Nat}, i ≤ j → t j = r → Eventually (Host.step) (Later t p G) r → ∃ k, i ≤ k ∧ G k := fun hj hjr h ↦ by
     obtain ⟨k, h1, h2⟩ := later_of_eventually ht h _ (Nat.le_trans hi hj) hjr
     exact ⟨k, Nat.le_trans hj h1, h2⟩
   obtain ⟨j, hj, h1⟩ := hP.along_trace ht hic

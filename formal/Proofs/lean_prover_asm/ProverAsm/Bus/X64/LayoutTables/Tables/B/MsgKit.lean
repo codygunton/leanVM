@@ -52,7 +52,7 @@ theorem f_constL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
     (hlen : wroteLen Sy rl = true)
     {Q : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (cutB iA regsA wA [(j, 544)] retA) (FS rt σ0 m0 r0 fs [(j, 544)] Q c) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 (fs.map (fun q => (ρ q.1, q.2)) ++ [(oc, constant 0)]) [] Q c) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
@@ -96,7 +96,7 @@ theorem f_prodL (hp : Placed code k) (hprod : ProdTo Stp rt Sr) (hSr : Sr + 2064
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + c)) →
       gC [] [] [] ((cutB iA regsA wA [] retA).envAt k g st.data) d2 j = g j)
     (hQ : ∀ d2, Q g → Q (gC [] [] [] ((cutB iA regsA wA [] retA).envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 { r0 with hz := r0.hz ++ [o] } (fs ++ [(o, prod a b e)]) [] Q c) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨by subst hret; rfl, trivial⟩
@@ -179,7 +179,7 @@ theorem f_memL (hp : Placed code k) (hmem : MemoryTo Stp rt Sr) (hSr : memorySta
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + c)) →
       gC [] [] [] ((cutB iA regsA wA [] retA).envAt k g st.data) d2 j = g j)
     (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 c { r0 with fl := some (f.memory fA cnt vs), fs := memVals ov vs } []) g' st') st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨by subst hret; rfl, trivial⟩
@@ -251,7 +251,7 @@ theorem f_dropL (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2
     (hA : AtT k S σ0 m0 (cutB iA regsA wA [] retA) (GFacts rt σ0 m0 c { r0 with fs := fs } []) g st)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + c)) →
       gC [] [] [] ((cutB iA regsA wA [] retA).envAt k g st.data) d2 j = g j) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 c r0 []) g' st')
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B (GFacts rt σ0 m0 c r0 []) g' st')
       st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨by subst hret; rfl, trivial⟩

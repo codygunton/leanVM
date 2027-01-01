@@ -609,8 +609,8 @@ theorem fr_then {code : List Directive} {jt : List (Nat × Nat)} {cs : List Nat}
         (∀ q, ¬ NativeRustcX64.Sym.Written
           (NativeRustcX64.Sym.Env.ofMachine st.data [(fb m0, 248)] vars ret) lf.S q →
           st'.data.dmem.get? q = st.data.dmem.get? q) →
-        Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st := by
+        Eventually (Host.step) R st') lv) :
+    Eventually (Host.step) R st := by
   have hwf := (NativeRustcX64.Sym.Env.wf_of
     (env := NativeRustcX64.Sym.Env.ofMachine st.data [(fb m0, 248)] vars ret)
       ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)).toWFRo
@@ -642,8 +642,8 @@ theorem got_then (l : Label) {code : List Directive} {jt : List (Nat × Nat)} {c
         (∀ q, ¬ NativeRustcX64.Sym.Written
           { NativeRustcX64.Sym.Env.ofMachine st.data [(fb m0, 248), (gotAddr l, 8)] vars ret with
             roRegions := [1] } lf.S q → st'.data.dmem.get? q = st.data.dmem.get? q) →
-        Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st := by
+        Eventually (Host.step) R st') lv) :
+    Eventually (Host.step) R st := by
   let env : NativeRustcX64.Sym.Env :=
     { NativeRustcX64.Sym.Env.ofMachine st.data [(fb m0, 248), (gotAddr l, 8)] vars ret with
       roRegions := [1] }

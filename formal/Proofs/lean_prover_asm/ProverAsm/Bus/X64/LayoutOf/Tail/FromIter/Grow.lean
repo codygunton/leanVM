@@ -34,7 +34,7 @@ theorem AtO.regrow (C : z.Ok) (hA : AtO z k nb wr A (fun _ ↦ (q, n0) :: rest) 
     (hrdi : reg st1.data .rdi = q) (hrsi : (reg st1.data .rsi).toNat = n) (h8 : 8 ≤ n)
     (hG : ∀ d2, G' (gC σs [(.rax, j)] [] (A.envAt k g st.data) d2)) (hQ : Loc rest [] Q)
     (hmv : ∀ d d' p, Qe q d → Same d d' q p (min n0 n) → Qe p d') :
-    Eventually (step1 Host.exe) (fun st2 ↦
+    Eventually (Host.step) (fun st2 ↦
       (∃ g', AtO z k nb wr B (fun _ ↦ (q, n0) :: rest) (fun g _ ↦ g j = 0) g' st2) ∨
       ∃ p g', AtO z k nb wr B (fun _ ↦ (p, n) :: rest) (fun g d ↦ (G' g ∧ g j = p ∧ p ≠ 0 ∧ Al8 p) ∧ (Qe p d ∧ Q d)) g'
         st2) st1 := by

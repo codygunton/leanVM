@@ -48,7 +48,7 @@ omit [TakesAlloc Stp] in
 theorem fE_step (hp : Placed code k) (hnamed : NamedTo Stp rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fE (GFacts rt σ0 m0 0 rF0 []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fN (GFacts rt σ0 m0 0 { rF0 with named := true } []) g' st')
       st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFE ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -60,7 +60,7 @@ theorem fE_step (hp : Placed code k) (hnamed : NamedTo Stp rt Sr) (hSr : namedSt
 theorem fN_step (hp : Placed code k) (hcols : ColsSpec 4 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fN (GFacts rt σ0 m0 0 { rF0 with named := true } []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 fC4 (GFacts rt σ0 m0 4 { rF0 with named := true } []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFN ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 0) (ns := ["cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"]) (nl := names4)
@@ -73,7 +73,7 @@ theorem fN_step (hp : Placed code k) (hcols : ColsSpec 4 Sr) (hSr : Sr + 2064 �
 theorem fC4_step (hp : Placed code k) (hcols : ColsSpec 3 Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fC4 (GFacts rt σ0 m0 4 { rF0 with named := true } []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 fC3 (GFacts rt σ0 m0 7 { rF0 with named := true } []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFC4 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_call (n0 := 4) (ns := ["v3_0", "v3_1", "v3_2"]) (nl := names3)

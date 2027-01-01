@@ -221,8 +221,8 @@ theorem call0 (c : TCtx m0 F N t a outs) {st1 : MachineState} (hf1 : Frame m0 F 
       Q st1.data st2.data →
       SameOutside st1.data.dmem st2.data.dmem (fun q ↦
         InRange (stackBelow m0 N) N q ∧ ¬ InRange (stackBelow m0 F) (F + 8) q ∨ Lf q ∨ outs q) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 := by
   have hsp1 : rspOf st1.data = stackBelow m0 F := by rw [hf1.sp, off_zero]
   have hfnw := c.fnw
   refine call_then (env := frameEnv m0 st1.data F [] (fun _ ↦ 0) 0) (l := l) hpc hspec hP
@@ -276,8 +276,8 @@ theorem WFr.call (c : TCtx m0 F N t a outs) {d : MachineData} (hw : WFr m0 F N s
       Q st1.data st2.data →
       SameOutside st1.data.dmem st2.data.dmem (fun q ↦
         InRange (stackBelow m0 N) N q ∧ ¬ InRange (stackBelow m0 F) (F + 8) q ∨ Lf q ∨ outs q) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 :=
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 :=
   call0 c (Frame.of_block hw.fr hwf hm hmid hsl) (fun q hq ↦ by
     rw [hm.get?_mem0 hwf fun hW ↦ hq ((hwr q hW).elim (fun h ↦ .inr (c.frame_stack h)) .inl)]
     exact hw.same q hq) hsl hle hspec hQ hLf hLs hpc hP cont
@@ -351,8 +351,8 @@ theorem AtCall.readScalar (c : TCtx m0 F N t a outs)
       SameOutside st1.data.dmem st2.data.dmem (fun q ↦ (InRange (stackBelow m0 N) N q ∧
         ¬ InRange (stackBelow m0 F) (F + 8) q) ∨ InRange (off (stackBelow m0 F) ob) 32 q ∨
         InRange t tstateBytes q) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 := by
   have hsp := h1.sp
   have hfnw' : (stackBelow m0 F).toNat + (F + 8) ≤ 2 ^ 64 := c.fnw
   have hcal := fun {q : BitVec 64} (hq : InRange (stackBelow st1.data readScalarStack)
@@ -402,8 +402,8 @@ theorem AtCall.grind (c : TCtx m0 F N t a outs)
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       SameOutside st1.data.dmem st2.data.dmem (fun q ↦ (InRange (stackBelow m0 N) N q ∧
         ¬ InRange (stackBelow m0 F) (F + 8) q) ∨ InRange t tstateBytes q) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 := by
   have hsp := h1.sp
   have hcal := fun {q : BitVec 64} (hq : InRange (stackBelow st1.data grindStack)
     grindStack q) ↦ Transcript.inRange_callee hsp c.h8 c.hN hle hq
@@ -440,8 +440,8 @@ theorem AtCall.squeeze (c : TCtx m0 F N t a outs)
       SameOutside st1.data.dmem st2.data.dmem (fun q ↦ (InRange (stackBelow m0 N) N q ∧
         ¬ InRange (stackBelow m0 F) (F + 8) q) ∨ InRange (off (stackBelow m0 F) ob) 24 q ∨
         InRange t tstateBytes q) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 := by
   have hsp := h1.sp
   have hcal := fun {q : BitVec 64} (hq : InRange (stackBelow st1.data squeezeStack)
     squeezeStack q) ↦ Transcript.inRange_callee hsp c.h8 c.hN hle hq
@@ -517,8 +517,8 @@ theorem AtCall.ewOut (c : TCtx m0 F N t a outs)
       (∀ r, calleeSaved r = true → reg st2.data r = reg st1.data r) →
       SameOutside st1.data.dmem st2.data.dmem (fun q ↦ InRange (off (stackBelow m0 F) ob) 24 q ∨
         (InRange (stackBelow m0 N) N q ∧ ¬ InRange (stackBelow m0 F) (F + 8) q)) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 := by
   have hsp := h1.sp
   have hcal := fun {q : BitVec 64} (hq : InRange (stackBelow st1.data N') N' q) ↦
     Transcript.inRange_callee hsp c.h8 c.hN hle hq

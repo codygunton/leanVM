@@ -35,7 +35,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl : List Region}
 /-- **893's step** with no part: to 925. -/
 theorem c893_step (hp : Placed code k) (he : Entry c) (h49 : g 49 = BitVec.ofNat 64 0) (h80 : g 80 = g 48)
     (hM : HeldM c bl M) (hA : AtD k c D c893 P g st) (hP : PAft c g0 bl M g st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧ AtD k c D c925 (PAft c g0 bl M) g' st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧ AtD k c D c925 (PAft c g0 bl M) g' st') st := by
   have hrs : c893.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   obtain ⟨hk0, -⟩ := ok_c893
   have hcnd : (SBool.cmp .eq .W64 (.bin .add .W64 (.var 48) (.bin .mul .W64 (.var 49) (.lit 56))) (.var 80)).eval
@@ -60,7 +60,7 @@ theorem c925_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : F
     (h49 : g 49 = BitVec.ofNat 64 T) (hT : T < 2 ^ 64) (hnd : ∀ b ∈ slotsBlk T (g 48), b ∉ bl)
     (hM : HeldM c (slotsBlk T (g 48) ++ bl) M) (hM' : HeldM c bl M') (hMM : ∀ d, M d → M' d)
     (hA : AtD k c D c925 P g st) (hP : PAft c g0 (slotsBlk T (g 48) ++ bl) M g st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧ AtD k c D c931 (PAft c g0 bl M') g' st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧ AtD k c D c931 (PAft c g0 bl M') g' st') st := by
   have hrs : c925.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   obtain ⟨hk0, hk1⟩ := ok_c925
   have hz : g 49 = 0 ↔ T = 0 := by

@@ -35,7 +35,7 @@ theorem AtDOpen.release (hX : P.Ok) {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell
       (∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
         (P.view K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q) ∧ PoolWayNew rt C m σ l (P.view K0 C Sd o.data).dmem ∧
       rspOf (P.view K0 C Sd o.data) = C.F - 8#64 ∧ reg (P.view K0 C Sd o.data) .rdi = C.p ∧
-      Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Kraken.label! D.lEnd ∧
+      Eventually (Host.step) (fun s' ↦ s'.pc = Kraken.label! D.lEnd ∧
         ∃ s, DOut P K0 C.p C.F s ∧ XRelW C.p C.F s.data.dmem s'.data ∧
           ProverAsm.Runtime.Woken C.T C.wp σ.thr (P.view K0 C Sd o.data).dmem s.data.dmem ∧
           (∃ j, Waited C.p j s.data.dmem) ∧

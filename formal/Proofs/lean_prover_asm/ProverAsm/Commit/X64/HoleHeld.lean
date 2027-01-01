@@ -98,7 +98,7 @@ def FinishSpecH (rt : Runtime) (S lanes : Nat) (E : Bool → Prop) : Prop :=
 nodes from the cut up are `n` bytes: `E` of the direction flag at its return, and the hole left alone. -/
 def FinishSpecHIn (Stp : MachineState → Prop) (rt rt' : Runtime) (S lanes n : Nat) (E : Bool → Prop) : Prop :=
   ∀ σ st np up ups fp, 32 * lenOf st = n → ∀ m, FinishPre rt S lanes σ st np up ups fp m ∧ FlagsSet m.dmem fp →
-    Eventually (step1 Host.exe) (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
       FinishPostCap rt' S σ st np up ups fp m s.data ∧ E s.data.df ∧ HoleKept m s.data) ∨ Stp s)
       ⟨m, Kraken.label! finishLabel⟩
 
@@ -108,11 +108,11 @@ theorem FinishSpecH.toIn (h : FinishSpecH rt S lanes E) (n : Nat) : FinishSpecHI
 /-- A run of `finish` with the hole's bytes held leaves the hole alone. -/
 theorem finish_hold {rt' : Runtime} {Q : MachineState → Prop} {σ : RtState} {st : ProverAsm.Model.Merkle.Builder}
     {np up : BitVec 64} {ups : List (BitVec 64)} {fp : Option (BitVec 64 × Nat)} {m : MachineData}
-    (h : ∀ H, FinishPre (rt.hold H) S lanes (σ.hold H) st np up ups fp m → Eventually (step1 Host.exe)
+    (h : ∀ H, FinishPre (rt.hold H) S lanes (σ.hold H) st np up ups fp m → Eventually (Host.step)
       (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
         FinishPostCap (rt'.hold H) S (σ.hold H) st np up ups fp m s.data ∧ E s.data.df) ∨ Q s)
       ⟨m, Kraken.label! finishLabel⟩) (hp : FinishPre rt S lanes σ st np up ups fp m) :
-    Eventually (step1 Host.exe) (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧
       FinishPostCap rt' S σ st np up ups fp m s.data ∧ E s.data.df ∧ HoleKept m s.data) ∨ Q s)
       ⟨m, Kraken.label! finishLabel⟩ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hp
@@ -197,7 +197,7 @@ def AddRootSpecH (rt : Runtime) (S : Nat) : Prop :=
 alone and the proof's capacity at the return as `Cap` says: the run stops only as `Stp` says. -/
 def AddRootSpecHIn (Stp : MachineState → Prop) (Cap : Nat → Prop) (rt rt' : Runtime) (S : Nat) (proof : List UInt8)
     (h : PsHeap) : Prop :=
-  ∀ σ sponge openings root m, AddRootPre rt S σ sponge proof openings h root m → Eventually (step1 Host.exe)
+  ∀ σ sponge openings root m, AddRootPre rt S σ sponge proof openings h root m → Eventually (Host.step)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       (AddRootPost rt' S σ sponge proof openings h root m st.data ∧ HoleKept m st.data) ∧
       ∃ n, WordAt st.data.dmem (reg m .rdi + BitVec.ofNat 64 proofOff) 8 n ∧ Cap n) ∨ Stp st)
@@ -212,7 +212,7 @@ theorem AddRootSpecH.toIn (hA : AddRootSpecH rt S) (proof : List UInt8) (h : PsH
 theorem addRootSpecHIn_of {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat → Prop} {proof : List UInt8}
     {h : PsHeap}
     (hA : ∀ (H : HoldSet) σ sponge openings root m, AddRootPre (rt.hold H) S σ sponge proof openings h root m →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+      Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         AddRootPost (rt'.hold H) S σ sponge proof openings h root m st.data ∧
         ∃ n, WordAt st.data.dmem (reg m .rdi + BitVec.ofNat 64 proofOff) 8 n ∧ Cap n) ∨ Stp st)
         ⟨m, Kraken.label! addRootSym⟩) : AddRootSpecHIn Stp Cap rt rt' S proof h := by

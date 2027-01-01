@@ -137,7 +137,7 @@ theorem alloc_step (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
       (∀ q, InBlk L q → st2.data.dmem.get? q = st1.data.dmem.get? q) →
       (reg st2.data .rax ≠ 0 → al (reg st2.data .rax)) → st2.data.df = false →
       P' (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B P'
+    Eventually (Host.step) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) B P'
       (gC σv [(.rax, j)] [] (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   simp only [callChk, Bool.and_eq_true, beq_iff_eq] at hok

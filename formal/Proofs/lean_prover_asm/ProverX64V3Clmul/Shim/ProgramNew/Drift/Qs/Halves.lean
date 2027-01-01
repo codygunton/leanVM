@@ -104,7 +104,7 @@ theorem rest_eval {E : Env} (h21 : E.vars 21 = BitVec.ofNat 64 cur.length)
 /-- **From `ih` to `bm`**: the second half's insertion, if any entry is left. -/
 theorem ih_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) ih (Pq rt σ S m0 ih (PIh m0 xs A cur B)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 F (Out σ S m0) (Hv m0) bm (Pq rt σ S m0 bm (PBm m0 xs A cur B)) g' st') st := by
   obtain ⟨-, -, -, -, -, hsm, hsl, ⟨l, hl, hpl⟩, p, q, hp1, hpm, hq, hpq, e40, e41⟩ := hA.p
   have e18 := got18 hA rfl rfl
@@ -175,7 +175,7 @@ theorem two_ih (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) 
     (e18 : g 18 = gotAddr "memcpy") (hm : Match (C.envAt k g st.data) Sy s.data)
     (hpc : s.pc = Host.addrOf (k + ih.i)) (hsm : Sm m0 xs A cur B g) (hsl : Slc m0 A cur B s.data.dmem) {p : Nat}
     (hok : edgeOkF 18 (σIh p) C ih 2 Sy (writable C) = true) (hp1 : 1 ≤ p) (hph : p = cur.length / 2)
-    (h2 : Two m0 cur p s.data.dmem) : Eventually (step1 Host.exe) (fun st' => ∃ g',
+    (h2 : Two m0 cur p s.data.dmem) : Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 F (Out σ S m0) (Hv m0) bm (Pq rt σ S m0 bm (PBm m0 xs A cur B)) g' st') s := by
   obtain ⟨⟨l, hl, hpl⟩, q, hq, hpq⟩ := h2
   refine ih_run hp hb hS (leaf0 hb hS hA hcA frameCut_ih rfl rfl rfl rfl rfl (List.mem_singleton_self _) hm hpc hok
@@ -190,7 +190,7 @@ theorem two_ia (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) 
     (hpc : s.pc = Host.addrOf (k + ia.i)) (hsm : Sm m0 xs A cur B g) (hsl : Slc m0 A cur B s.data.dmem)
     {p a b : Nat} (hok : edgeOkF 18 (σFst p a b) C ia 2 Sy (writable C) = true) (hp1 : 1 ≤ p) (ha : a = 32 * p)
     (hb' : b = 32 * (p - 1)) (hph : p < cur.length / 2) (h2 : Two m0 cur p s.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 F (Out σ S m0) (Hv m0) bm (Pq rt σ S m0 bm (PBm m0 xs A cur B)) g' st') s := by
   obtain ⟨⟨l, hl, hpl⟩, q, hq, hpq⟩ := h2
   have e3 : g 3 = reg m0 .rdx := hA.fixed.regs .rdx
@@ -224,7 +224,7 @@ theorem two_ia (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) 
 /-- **From `s1` to `bm`**: each half's first entry copied, then the insertions. -/
 theorem s1_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) s1 (Pq rt σ S m0 s1 (PS1 m0 xs A cur B)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 F (Out σ S m0) (Hv m0) bm (Pq rt σ S m0 bm (PBm m0 xs A cur B)) g' st') st := by
   obtain ⟨-, -, -, -, -, hsm, hsl, e23, e24⟩ := hA.p
   have e18 := got18 hA rfl rfl

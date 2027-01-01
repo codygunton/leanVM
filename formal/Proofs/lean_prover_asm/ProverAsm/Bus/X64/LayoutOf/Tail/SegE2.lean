@@ -255,7 +255,7 @@ theorem step653 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcal : CallocSpec rt Sc) (hP
     (h0 : g (70 + j) = 0)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (b622 j 653 659) (fun _ ↦ hdB hT q cT p c bl)
       (OpT rows lb lm P hT q cT p c j bl) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 659)
+    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 659)
         (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl) (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧
           (g' (70 + j)).toNat = 0 ∧ (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g' st1) ∨
       Stp st1) st := by
@@ -314,7 +314,7 @@ theorem step653 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcal : CallocSpec rt Sc) (hP
 theorem step631 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (b622 j 631 636) (fun _ ↦ hdB hT q cT p c bl)
       (OpT rows lb lm P hT q cT p c j bl) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 636)
+    Eventually (Host.step) (fun st1 ↦ ∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 636)
       (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl) (OpT rows lb lm P hT q cT p c j bl) g' st1) st := by
   obtain ⟨-, hw0, -, hw1⟩ := ln_succ j hj
   obtain ⟨x0, x1⟩ := yE j hj
@@ -333,7 +333,7 @@ theorem step622 (e : TailEnv Stp rt S Sc σ0 m0 k) (hmal : MallocSpec rt Sc) (hc
     (hP : Keeps 42 bl P) (hj : j < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] (p622 j) (fun _ ↦ hdB hT q cT p c bl)
       (OpT rows lb lm P hT q cT p c j bl) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 659)
+    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 659)
         (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl) (fun g' d ↦ OpT rows lb lm P hT q cT p c j bl g' d ∧
           (g' (70 + j)).toNat = 0 ∧ (g' 127 ≠ 0 → ∀ i < wdT j, UsizeAt d (off (g' 127) (8 * i)) 0)) g' st1) ∨
       (∃ g', AtO (lz rt S σ0 m0) k (nbT []) [1] (e636 j 636) (fun _ ↦ mal (g' 127) (8 * wdT j) ++ hdB hT q cT p c bl)

@@ -55,7 +55,7 @@ theorem kw6 (hp : Placed code k) (hf : KF Sk m0) (hdf0 : m0.df = false) {a b c d
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 392 (fun _ => False) kH q3
       (KP m0 (QF st3 (fun p => a p * b p) (fun p => c p * d p))) g st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       ProverAsm.Bus.X64.ProductsInto.KPost Sk a b c d m0 st'.data) st := by
   obtain ⟨hg, ⟨hfr, hdf⟩, hq⟩ := hA.p
   refine At2.walk hp hA wQ3 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl => .done _ ?_, trivial⟩

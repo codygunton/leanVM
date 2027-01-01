@@ -157,7 +157,7 @@ theorem next_walk (hp : Placed code c.k) {x e : BitVec 64} {st : MachineState} (
     (hdf : st.data.df = false) (hm : Mapped st.data.dmem (c.R - 8#64) 2456)
     (hnw : NoWrap (c.R - 8#64) 2456) (h936 : WordAt st.data.dmem (c.R + 936#64) 8 x.toNat)
     (h104 : WordAt st.data.dmem (c.R + 104#64) 8 e.toNat) :
-    Eventually (step1 Host.exe) (fun st' ↦ c.At (if x = e then 3625 else 2241) st' ∧
+    Eventually (Host.step) (fun st' ↦ c.At (if x = e then 3625 else 2241) st' ∧
       st'.data.df = false ∧ Kept st.data.dmem st'.data.dmem ∧
       SameOutside st.data.dmem st'.data.dmem (InWords c nextW) ∧
       WordAt st'.data.dmem (c.R + 176#64) 8 x.toNat) st := by
@@ -372,7 +372,7 @@ theorem MergeAt.pinned [ObPin] {i k : Nat} (h : MergeAt c i s t yp p n k es' bl 
 theorem outDone_next [ObPin] (hp : Placed code c.k) (hL : Layout c) {j : Nat}
     (hO : OutDone c s t yp p n j es' bl own σ tb st)
     (hCnt : CountsSpec c) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (j + 1 < segmentCount n c.threads ∧
         MergeAt c 2241 s t yp p n (j + 1) es' bl own σ tb st' ∧
         MergeHead c s t yp p n (j + 1) es' bl own σ tb st') ∨

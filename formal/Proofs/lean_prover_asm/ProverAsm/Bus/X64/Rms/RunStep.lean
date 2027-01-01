@@ -279,7 +279,7 @@ peeked run (`q116`). -/
 theorem r103_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 r103 (QR R fullPairs index identity eq values m0 j) g st) :
-    Eventually (step1 Host.exe) (Head (k := k) (S := S) R fullPairs index identity eq values m0 (g 102).toNat j) st := by
+    Eventually (Host.step) (Head (k := k) (S := S) R fullPairs index identity eq values m0 (g 102).toNat j) st := by
   obtain ⟨hB, hpos, T, hit, hpast, hmsg, hT⟩ := hA.p.2
   have hpk := peek_run hI hB.fin hit
   have hk : ∀ {st' : MachineState} {Sy : SState}, Match (r103.envAt k g st.data) Sy st'.data →
@@ -416,7 +416,7 @@ store at the window's end); else the open run up to its start (the blocks' loop)
 theorem q116_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 q116 (Q116 R fullPairs index identity eq values m0 j) g st) :
-    Eventually (step1 Host.exe) (Peeked (k := k) (S := S) R fullPairs index identity eq values m0 (g 102).toNat j) st := by
+    Eventually (Host.step) (Peeked (k := k) (S := S) R fullPairs index identity eq values m0 (g 102).toNat j) st := by
   obtain ⟨hB, hpos, T, hj, g104, c0, c1, g48, hpast, hmsg, hT⟩ := hA.p.2
   obtain ⟨eS, eE⟩ := ld_run hI hS hA (r := 5) rfl hj g104
   have hs := hI.sorted

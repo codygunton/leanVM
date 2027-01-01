@@ -184,8 +184,8 @@ theorem table_call_local (h : Pre L rows bl Fm SL m0) {env : Env} {st : MachineS
       NativeRustcVm.SameOutside st.data.dmem m'.dmem (fun q ↦
         NativeRustcVm.InRange (stackBelow st.data Nc) Nc q ∨
         NativeRustcVm.InRange (localAt m0 o) 24 q ∨ False) →
-      Eventually (step1 Host.exe) R ⟨m', next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨m', next⟩) :
+    Eventually (Host.step) R st := by
   have post : ∀ m', Q st.data m' →
       NativeRustcVm.SameOutside st.data.dmem m'.dmem (fun q ↦
         NativeRustcVm.InRange (stackBelow st.data Nc) Nc q ∨

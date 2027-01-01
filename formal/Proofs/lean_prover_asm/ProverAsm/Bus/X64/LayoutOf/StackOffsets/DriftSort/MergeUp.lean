@@ -200,7 +200,7 @@ theorem to_mu (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp
 theorem mu_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 sizes xs eager c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mu1 (Pq rt σ S m0 mu1 (PMu1 m0 sizes xs eager c sp)) g' st
           (rtRel σ.own) ∧ KeepM g g' ∧
         muLeft g' = muLeft g) st := by
@@ -297,7 +297,7 @@ theorem mu_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
 theorem mu1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     (hcpy : MemcpySpec rt (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) mu1 (Pq rt σ S m0 mu1 (PMu1 m0 sizes xs eager c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 sizes xs eager c sp)) g' st
           (rtRel σ.own) ∧ KeepM g g' ∧
         muLeft g' < muLeft g) ∨
@@ -426,7 +426,7 @@ theorem mu1_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt 
       StackKept Sy = true → (∀ t < 8, findWrite 6 t Sy.mem = some (muOut, t)) → writesWithin Sy lim6 = true →
       Sy.reg .rsp = some (.ptr 0 0) → Sy.reg .rdi = some (add64 (.lit 8) (.var 58)) → Sy.reg .rsi = some muR59 →
       Sy.reg .rdx = some (.bin .sub .W64 (.var 60) muR59) → (a' = X.length ∨ b' = Y.length) →
-      Eventually (step1 Host.exe) (fun st =>
+      Eventually (Host.step) (fun st =>
         (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
           KeepM g g') ∨ Stp st) s := by
     intro s Sy hm hpc hok hsk hw hww hsp hdi hsi hdx h0
@@ -491,7 +491,7 @@ theorem mu_run (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S 
     (hcpy : MemcpySpec rt (S - 816)) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, muLeft g = n →
       At2 k m0 816 (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 sizes xs eager c sp)) g st (rtRel σ.own) →
-      Eventually (step1 Host.exe) (fun st =>
+      Eventually (Host.step) (fun st =>
         (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' st
             (rtRel σ.own) ∧ KeepM g g') ∨
         Stp st) st := by
@@ -523,7 +523,7 @@ longer, else from the end. -/
 theorem mc_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) mc (Pq rt σ S m0 mc (PMc m0 sizes xs eager c)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mu (Pq rt σ S m0 mu (PMu m0 sizes xs eager c sp)) g' st
           (rtRel σ.own) ∧ KeepM g g') ∨
       ∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) md (Pq rt σ S m0 md (PMd m0 sizes xs eager c sp)) g' st
@@ -644,10 +644,10 @@ theorem MergeOut.keep {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {si
 theorem cp_run (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0)
     (hcpy : MemcpySpec rt (S - 816)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (MergeOut Stp rt S σ eager sizes xs c m0 k g) st := by
+    Eventually (Host.step) (MergeOut Stp rt S σ eager sizes xs c m0 k g) st := by
   have hmf : ∀ {s : MachineState} {g1 : Nat → BitVec 64}, KeepM g g1 → ((∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) mf
       (Pq rt σ S m0 mf (PMf m0 sizes xs eager c)) g' s (rtRel σ.own) ∧ KeepM g1 g') ∨ Stp s) →
-      Eventually (step1 Host.exe) (MergeOut Stp rt S σ eager sizes xs c m0 k g) s := fun e1 h => by
+      Eventually (Host.step) (MergeOut Stp rt S σ eager sizes xs c m0 k g) s := fun e1 h => by
     rcases h with ⟨g', h, e2⟩ | h
     · exact (mf_step hp hS hpre h).mono fun _ h => MergeOut.keep (e1.trans e2) (h.elim .inl fun h => .inr (.inl h))
     · exact .done _ (.inr (.inr h))
@@ -666,14 +666,14 @@ theorem m51_run (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
     {Sq : Nat} (hSq : Sq + 816 ≤ S) (hqs : eager = false → QuicksortS Stp rt Sq 126) (hcpy : MemcpySpec rt (S - 816))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) m51 (Pq rt σ S m0 m51 (PM51 m0 sizes xs eager c)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (MergeOut Stp rt S σ eager sizes xs c m0 k g) st := by
+    Eventually (Host.step) (MergeOut Stp rt S σ eager sizes xs c m0 k g) st := by
   have hcp : ∀ {s : MachineState} {g' : Nat → BitVec 64}, KeepM g g' →
       At2 k m0 816 (Out σ S m0) (Hv m0) cp (Pq rt σ S m0 cp (PCp m0 sizes xs eager c)) g' s (rtRel σ.own) →
-      Eventually (step1 Host.exe) (MergeOut Stp rt S σ eager sizes xs c m0 k g) s := fun e h =>
+      Eventually (Host.step) (MergeOut Stp rt S σ eager sizes xs c m0 k g) s := fun e h =>
     (cp_run hp hS hpre hcpy h).mono fun _ => MergeOut.keep e
   have hqb : ∀ {s : MachineState} {g' : Nat → BitVec 64}, KeepM g g' →
       At2 k m0 816 (Out σ S m0) (Hv m0) qb (Pq rt σ S m0 qb (PQb m0 sizes xs eager c)) g' s (rtRel σ.own) →
-      Eventually (step1 Host.exe) (MergeOut Stp rt S σ eager sizes xs c m0 k g) s := fun e1 h => by
+      Eventually (Host.step) (MergeOut Stp rt S σ eager sizes xs c m0 k g) s := fun e1 h => by
     refine Eventually.bind (qb_step hp hS hpre hSq hqs h) fun s h => ?_
     rcases h with ⟨g2, h, e2⟩ | h
     · refine Eventually.bind (qr_step hp hS hpre h) fun s h => ?_

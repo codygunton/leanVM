@@ -91,7 +91,7 @@ theorem WalkFailsPin.pass [LanesPin] {N : Prop} (W : WalkFailsPin N c) {stop : P
   fun σ es bl tb m hm ↦ (W x _ hin σ es bl tb m hm).mono fun _ h' ↦ h'.imp_right fun h' ↦ h'.imp (And.imp_left fun ⟨e, he⟩ ↦ ⟨e, h e (walk_error he)⟩)
 
 /-- The walks up to a later state in the place of `Fin`. -/
-theorem A2.LaterWalks.fin {w : MachineState} {Out Fin Fin' : MachineState → Prop} {pc mk r k : Nat} (h : A2.LaterWalks c pc mk Out Fin r k x w) (hf : ∀ q, Fin q → Eventually (step1 Host.exe) (fun q ↦ Out q ∨ Fin' q) q) :
+theorem A2.LaterWalks.fin {w : MachineState} {Out Fin Fin' : MachineState → Prop} {pc mk r k : Nat} (h : A2.LaterWalks c pc mk Out Fin r k x w) (hf : ∀ q, Fin q → Eventually (Host.step) (fun q ↦ Out q ∨ Fin' q) q) :
     A2.LaterWalks c pc mk Out Fin' r k x w := by
   induction r generalizing k x w with
   | zero => exact Eventually.bind h fun q hq ↦ hq.elim (fun h ↦ .done _ (.inl h)) (hf q)
@@ -99,7 +99,7 @@ theorem A2.LaterWalks.fin {w : MachineState} {Out Fin Fin' : MachineState → Pr
 
 /-- **A pass from the loop's head with its calls of `walk::<Mem>`**, with `AtRetPin`. `hsh`: the streams are short (`ShortBy.short`). -/
 theorem pass_walks_pin [LanesPin] {N : Prop} (J : JoinLib c) (W : WalkFailsPin N c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun v ↦ AtWalk c 56 s .first v ∧ Eventually (step1 Host.exe) (fun q ↦ PassOverPin N c s q ∨ ∃ y mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧
+    Eventually (Host.step) (fun v ↦ AtWalk c 56 s .first v ∧ Eventually (Host.step) (fun q ↦ PassOverPin N c s q ∨ ∃ y mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧
       interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) q ∧ A2.LaterWalks c y.2.1.pc mk (PassOverPin N c s) (Face1873 c s) 4 1 y q) v) st := by
   have G := J.lib
   obtain ⟨es', bl, σ, tb, h⟩ := h
@@ -171,7 +171,7 @@ theorem pass_walks_pin [LanesPin] {N : Prop} (J : JoinLib c) (W : WalkFailsPin N
 
 /-- **A pass from the loop's head with its calls of `walk::<Mem>`.** `hsh`: the streams are short (`ShortBy.short`). -/
 theorem pass_walks (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun v ↦ AtWalk c 56 s .first v ∧ Eventually (step1 Host.exe) (fun q ↦ PassOver c s q ∨ ∃ y mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧
+    Eventually (Host.step) (fun v ↦ AtWalk c 56 s .first v ∧ Eventually (Host.step) (fun q ↦ PassOver c s q ∨ ∃ y mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧
       interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) q ∧ A2.LaterWalks c y.2.1.pc mk (PassOver c s) (Face1873 c s) 4 1 y q) v) st := by
   let _ : LanesPin := ⟨False⟩
   have h' := pass_walks_pin J (W.pin id) hz hsh h
@@ -179,13 +179,13 @@ theorem pass_walks (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Sho
 
 /-- **Any pass from the loop's head** (44) to the dispatch (1873), or to its end. `hsh`: the streams are short (`ShortBy.short`). -/
 theorem pass_any (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ A2.Leaves c s st' ∨ PassStop c s st') st :=
+    Eventually (Host.step) (fun st' ↦ Face1873 c s st' ∨ A2.Leaves c s st' ∨ PassStop c s st') st :=
   (pass_walks J W hz hsh h).bind fun _ h ↦ h.2.bind fun _ h ↦ Or.elim h (fun h ↦ .done _ (.inr (h.imp_right fun h ↦ h.elim id .inl))) fun ⟨_, _, _, _, _, h⟩ ↦
     h.all.mono fun _ h ↦ h.symm.imp_right fun h ↦ h.imp_right fun h ↦ h.elim id .inl
 
 /-- **Any pass from the loop's head** (44) to the dispatch (1873), or to its end, with `AtRetPin`. `hsh`: the streams are short (`ShortBy.short`). -/
 theorem pass_any_pin [LanesPin] {N : Prop} (J : JoinLib c) (W : WalkFailsPin N c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ A2.LeavesPin c s st' ∨ PassStopIf N c s st') st :=
+    Eventually (Host.step) (fun st' ↦ Face1873 c s st' ∨ A2.LeavesPin c s st' ∨ PassStopIf N c s st') st :=
   (pass_walks_pin J W hz hsh h).bind fun _ h ↦ h.2.bind fun _ h ↦ Or.elim h (fun h ↦ .done _ (.inr (h.imp_right fun h ↦ h.elim id .inl))) fun ⟨_, _, _, _, _, h⟩ ↦
     h.all.mono fun _ h ↦ h.symm.imp_right fun h ↦ h.imp_right fun h ↦ h.elim id .inl
 
@@ -193,7 +193,7 @@ theorem pass_any_pin [LanesPin] {N : Prop} (J : JoinLib c) (W : WalkFailsPin N c
 other ends of a pass (`A2.Leaves`) and an error do not occur, and the machine's prediction is the model's. -/
 theorem pass_ready {t v : WalkState GPow} {p : Prediction Arg} {n : Nat} (J : JoinLib c) (W : WalkFails c) (hz : SizesBy s)
     (hw : Walk (execInterp c.plan) .first s (.ok (true, t))) (hp : prep (execDriver (T := GPow) c.plan) c.threads t (.ready p n v)) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ es' bl own σ tb,
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ ∃ es' bl own σ tb,
       Ready c s t ((execDriver c.plan).prepare v (reach p n)) p n es' bl own σ tb st' ∧ PoolAt c σ tb (bl ++ own) st'.data.dmem) st := by
   refine (pass_any J W hz (short_of_ready hw hp) h).mono fun st1 h1 ↦ ?_
   rcases h1 with ⟨t', yp, p', n', es', bl, own, σ, tb, hR, hP⟩ | ⟨-, hn⟩ | h1 | ⟨⟨e, he⟩, -⟩
@@ -213,7 +213,7 @@ theorem pass_ready {t v : WalkState GPow} {p : Prediction Arg} {n : Nat} (J : Jo
 theorem turns_serial {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : MachineState → Prop} (hJ : ∀ {c}, G c → JoinLib c) (hW : ∀ {c}, G c → WalkFails c)
     (hI : ∀ {s}, I s → SizesBy s ∧ ShortBy s) (hstop : ∀ {c s st}, G c → Cont c s → PassStop c s st → Stop st) {c : Ctx} {s : WalkState GPow} {st : MachineState}
     (hc : G c) (hs : I s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ (AtRet c st' ∧ LastPass c s) ∨ Stop st') st :=
+    Eventually (Host.step) (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ (AtRet c st' ∧ LastPass c s) ∨ Stop st') st :=
   (pass_any (hJ hc) (hW hc) (hI hs).left (hI hs).right.short h).mono fun _ h' ↦ by
     rcases h' with h' | ⟨h' | h', -⟩ | h'
     · exact .inl h'
@@ -226,7 +226,7 @@ theorem turns_serial {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : Ma
 theorem turns_serial_pin [LanesPin] {N : Prop} {G : Ctx → Prop} {I : WalkState GPow → Prop} {Stop : MachineState → Prop} (hJ : ∀ {c}, G c → JoinLib c) (hW : ∀ {c}, G c → WalkFailsPin N c)
     (hI : ∀ {s}, I s → SizesBy s ∧ ShortBy s) (hstop : ∀ {c s st}, G c → Cont c s → PassStopIf N c s st → Stop st) {c : Ctx} {s : WalkState GPow} {st : MachineState}
     (hc : G c) (hs : I s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ (AtRetPin c st' ∧ LastPass c s) ∨ Stop st') st :=
+    Eventually (Host.step) (fun st' ↦ Face1873 c s st' ∨ AtHead c s st' ∨ (AtRetPin c st' ∧ LastPass c s) ∨ Stop st') st :=
   (pass_any_pin (hJ hc) (hW hc) (hI hs).left (hI hs).right.short h).mono fun _ h' ↦ by
     rcases h' with h' | ⟨h' | h', -⟩ | h'
     · exact .inl h'

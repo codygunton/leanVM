@@ -61,7 +61,7 @@ variable [Host] {k : Nat}
 /-- **No room**: `b0` branches to `b4`, which returns AL = `0`. -/
 theorem full (hp : Placed code k) (cs : Array ColumnClaimW) {m0 : MachineData}
     (hpre : PushClaimPre cs m0) (hn : ¬cs.size < claimCap) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       PushClaimPost cs m0 st.data) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.PushClaim.b0Offset)⟩ := by
   obtain ⟨hst, hC, ⟨hcm, hcn⟩, hcs, -, -⟩ := hpre
   rw [stack_eq] at hst hcs
@@ -114,7 +114,7 @@ theorem full (hp : Placed code k) (cs : Array ColumnClaimW) {m0 : MachineData}
 theorem room (hp : Placed code k) (cs : Array ColumnClaimW)
     (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW36Extend.entryLabel) (BufEWExtendPre 36) (BufEWExtendPost 36))
     {m0 : MachineData} (hpre : PushClaimPre cs m0) (hn : cs.size < claimCap) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       PushClaimPost cs m0 st.data) ⟨m0, Host.addrOf (k + NativeRustcVmX64.Vm.PushClaim.b0Offset)⟩ := by
   obtain ⟨hst, hC, ⟨hcm, hcn⟩, hcs, ⟨⟨hpm, hpn⟩, hps⟩, hcp, ⟨hvm, hvn, hvs⟩, hcv⟩ := hpre
   rw [stack_eq] at hst hcs hps

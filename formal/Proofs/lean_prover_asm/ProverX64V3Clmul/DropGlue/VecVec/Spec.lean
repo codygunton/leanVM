@@ -349,7 +349,7 @@ include hsh hp hfree hSf V P hB in
 /-- **The chunks' loop of row `j`**, from chunk `i` on: every chunk's buffer given back. -/
 theorem loop_spec {j : Nat} (hj : j < sh.K) : ∀ n i st, ncJ m0 j - i = n →
     LoopInv sh rt S σ bl m0 mp j i st → st.pc = Host.addrOf (k + (rs j + 13)) →
-    Eventually (step1 Host.exe) (LoopDone sh rt S σ bl m0 mp k j) st := by
+    Eventually (Host.step) (LoopDone sh rt S σ bl m0 mp k j) st := by
   obtain ⟨hlen, l9, l13, l19, -, -, htest, hcall, hjmp, hinc, -⟩ := hsh.rows j hj
   have hnc : ncJ m0 j < 2 ^ 64 := wordOf_lt8 _ _
   intro n
@@ -372,7 +372,7 @@ theorem loop_spec {j : Nat} (hj : j < sh.K) : ∀ n i st, ncJ m0 j - i = n →
       st5.data.regs.get64 .r12 = hdr m0.dmem (ra (reg m0 .rdi) j) i + BitVec.ofInt 64 8 →
       st5.data.regs.get64 .r13 = (Kraken.label! "free").toBitVec → st5.data.regs.get64 sh.rB = cpJ m0 j →
       st5.data.regs.get64 .r15 = BitVec.ofNat 64 (ncJ m0 j - i) → st5.pc = Host.addrOf (k + (rs j + 9)) →
-      Eventually (step1 Host.exe) (LoopDone sh rt S σ bl m0 mp k j) st5 := by
+      Eventually (Host.step) (LoopDone sh rt S σ bl m0 mp k j) st5 := by
     intro st5 I5 h12 h13 h14 h15 hpc5
     obtain ⟨S', x, hx, rfl, hmem, hsame, h15', h12'⟩ := hinc
     have hm := match_n (m0 := m0) I5.tail.rsp
@@ -492,7 +492,7 @@ theorem chunks_spec {j : Nat} (hj : j < sh.K) (st : MachineState)
     (I : Inv sh rt S σ bl m0 mp (nRow m0 j) st) (h14 : st.data.regs.get64 sh.rB = cpJ m0 j)
     (h15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (ncJ m0 j))
     (hpc : st.pc = if ncJ m0 j = 0 then Host.addrOf (k + (rs j + 19)) else Host.addrOf (k + (rs j + 5))) :
-    Eventually (step1 Host.exe) (LoopDone sh rt S σ bl m0 mp k j) st := by
+    Eventually (Host.step) (LoopDone sh rt S σ bl m0 mp k j) st := by
   obtain ⟨hlen, -, l13, -, -, hsetup, -⟩ := hsh.rows j hj
   by_cases hz : ncJ m0 j = 0
   · simp only [hz, ↓reduceIte] at hpc
@@ -526,7 +526,7 @@ include hsh hp hfree hSf V P hB in
 /-- **Row `j`'s head** (`0 < j`): its chunks. -/
 theorem head_spec {j : Nat} (hj0 : 0 < j) (hj : j < sh.K) (st : MachineState)
     (I : Inv sh rt S σ bl m0 mp (nRow m0 j) st) (hpc : st.pc = Host.addrOf (k + rs j)) :
-    Eventually (step1 Host.exe) (LoopDone sh rt S σ bl m0 mp k j) st := by
+    Eventually (Host.step) (LoopDone sh rt S σ bl m0 mp k j) st := by
   obtain ⟨hlen, -, -, l19, hhead, -⟩ := hsh.rows j hj
   obtain ⟨S', x, hx, rfl, hmem, hsame, h14', h15'⟩ := hhead hj0
   have hfit := hsh.row_fits hj
@@ -553,7 +553,7 @@ include hsh hp hfree hSf V P hB in
 next row. -/
 theorem outer_spec {j : Nat} (hj : j + 1 < sh.K) (st : MachineState)
     (hst : LoopDone sh rt S σ bl m0 mp k j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + rs (j + 1)) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + rs (j + 1)) ∧
       Inv sh rt S σ bl m0 mp (nRow m0 (j + 1)) st') st := by
   obtain ⟨hlen, -, -, -, -, -, -, -, -, -, hotest⟩ := hsh.rows j (by omega)
   obtain ⟨l24, hocall⟩ := hsh.outers j hj
@@ -606,7 +606,7 @@ include hsh hp hfree hSf V P hB in
 /-- **The end** (the last row's, `j + 1 = K`): its chunks' `Vec`'s buffer given back by a tail call
 of `free`, or the return. -/
 theorem end_spec {j : Nat} (hj : j + 1 = sh.K) (st : MachineState) (hst : LoopDone sh rt S σ bl m0 mp k j st) :
-    Eventually (step1 Host.exe) (Done tF rt S σ bl m0) st := by
+    Eventually (Host.step) (Done tF rt S σ bl m0) st := by
   obtain ⟨hlen, -, -, -, -, -, -, -, -, -, hetest⟩ := hsh.rows j (by omega)
   obtain ⟨hlen', -, lrt, -, hcall, hret⟩ := hsh.ends
   have hjK : sh.K - 1 = j := by omega
@@ -676,7 +676,7 @@ include hsh hp hfree hSf V P hB in
 /-- **The rows from the end of row `j`'s chunks on**: each row's end, the next row's head and
 chunks, the last row's end. -/
 theorem rest_spec : ∀ n j st, sh.K - (j + 1) = n → j < sh.K →
-    LoopDone sh rt S σ bl m0 mp k j st → Eventually (step1 Host.exe) (Done tF rt S σ bl m0) st := by
+    LoopDone sh rt S σ bl m0 mp k j st → Eventually (Host.step) (Done tF rt S σ bl m0) st := by
   intro n
   induction n with
   | zero =>
@@ -731,7 +731,7 @@ theorem dropH_spec (hsh : sh.Ok) (hp : Placed sh.code k) (hfree : FreeSpec rt Sf
   obtain ⟨hlen, l0, -, hent, -, -⟩ := hsh.ends
   obtain ⟨-, -, -, l19, -⟩ := hsh.rows 0 hpos
   rw [hp.label l0]
-  refine Eventually.bind (?_ : Eventually (step1 Host.exe) (Done tF rt (S - 48) σ bl m0)
+  refine Eventually.bind (?_ : Eventually (Host.step) (Done tF rt (S - 48) σ bl m0)
     ⟨m0, Host.addrOf (k + 0)⟩) fun st hd ↦ by
       obtain ⟨hpc, hrsp, hpost⟩ := hd.spec
       exact .done _ ⟨hpc, hrsp, by rw [← eSS]; exact hpost, hd.hole⟩

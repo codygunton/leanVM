@@ -110,7 +110,7 @@ theorem Ok.memcpyCall {rt : Runtime} (hx : Ok x) (hms : MemcpySpec rt x.S') {A B
         (B.envAt k (gOf σ (A.envAt k g st.data)) st2.data).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       (∀ q ∈ B.bounds, (q.1.eval (B.envAt k (gOf σ (A.envAt k g st.data)) st2.data)).toNat < q.2) ∧
       P' (gOf σ (A.envAt k g st.data)) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 ↦
+    Eventually (Host.step) (fun st2 ↦
       At2 k x.m0 fsz x.Out NoH B P' (gOf σ (A.envAt k g st.data)) st2 (rtRel x.σ0.own) ∨ AtStop st2) st1 := by
   have h17 := g17_of hA
   have hrs : rspOf st1.data = x.fb := by
@@ -180,7 +180,7 @@ theorem Ok.copyHead {rt : Runtime} (hx : Ok x) (hms : MemcpySpec rt x.S') {A B :
     (hG : CopyG x l gd gh gr gb (tk g) ci j (gOf σ (A.envAt k g st.data)))
     (hkeep : KeepCtx g (gOf σ (A.envAt k g st.data)))
     (hpg : ∀ q ∈ [40, 41, 44, 46], gOf σ (A.envAt k g st.data) q = g q) :
-    Eventually (step1 Host.exe) (fun st2 ↦
+    Eventually (Host.step) (fun st2 ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH B (Pmh x l gd gh gr gb) g' st2 (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st2)
         st1 := by
   obtain ⟨hC, hrt, hdf, -, -, -, -, -, hs⟩ := id h0
@@ -255,7 +255,7 @@ theorem m24var_eval {env : Env} {S : Sym} {a : Nat} (h : S.eval env = BitVec.ofN
 /-- **The side checked**: after the paddings, the side below `3`, or a panic. -/
 theorem ones16_side (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH ones16 (Po16 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH side (Pside x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st') st := by
   obtain ⟨ci, j, hbp, ⟨f40, f41, f44, f46⟩⟩ := hA.p
   have hC := hbp.1
@@ -334,7 +334,7 @@ theorem dst1_eval {c : Cut2} (hrs : c.rs = rsB) {g : Nat → BitVec 64} {d : Mac
 /-- **The leaves' head**: `memcpy` of its bytes into the side's leaves, then `m1`, or a panic. -/
 theorem side_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hms : MemcpySpec rt x.S') {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH side (Pside x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k x.m0 fsz x.Out NoH m1 (Pmh x 0 53 56 54 57) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AtStop st')
         st := by
   obtain ⟨ci, j, h0, f50, f51⟩ := hA.p
@@ -420,7 +420,7 @@ theorem Ok.copyLoop (hp : Placed code k) (hx : Ok x) {L : NtLoop} (hL : L.Ok) (h
     (hB0 : g gB = BitVec.ofNat 64 (cB x.y (tk g) ci j l)) (hpos : 0 < cB x.y (tk g) ci j l)
     (hhead : NtHead L (cDst x.y (tk g) ci j l + BitVec.ofNat 64 (cH x.y (tk g) ci j l))
       (off x.fb (cSo l) + BitVec.ofNat 64 (cH x.y (tk g) ci j l)) (cB x.y (tk g) ci j l) 0 st.data) :
-    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH B (Pmx x l gd gh gr gb gB) g · (rtRel x.σ0.own)) st := by
+    Eventually (Host.step) (At2 k x.m0 fsz x.Out NoH B (Pmx x l gd gh gr gb gB) g · (rtRel x.σ0.own)) st := by
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   have hcHN : cH x.y (tk g) ci j l ≤ cN x.y (tk g) l := Nat.min_le_left _ _
   have hcB : cB x.y (tk g) ci j l = (cN x.y (tk g) l - cH x.y (tk g) ci j l) -
@@ -576,7 +576,7 @@ theorem Ok.midLoop (hp : Placed code k) (hx : Ok x) {L : NtLoop} (hL : L.Ok) (hw
       e.eval (N.envAt k (gOf σ (A.envAt k g st.data)) st1.data) =
         ntVars (cDst x.y (tk g) ci j l + BitVec.ofNat 64 (cH x.y (tk g) ci j l))
           (off x.fb (cSo l) + BitVec.ofNat 64 (cH x.y (tk g) ci j l)) (cB x.y (tk g) ci j l) 0 jj) :
-    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH X (Pmx x l gd gh gr gb gB)
+    Eventually (Host.step) (At2 k x.m0 fsz x.Out NoH X (Pmx x l gd gh gr gb gB)
       (gOf σ (A.envAt k g st.data)) · (rtRel x.σ0.own)) st1 := by
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0
   obtain ⟨g53, g56, g54, g57, g55⟩ := hG
@@ -637,7 +637,7 @@ theorem m1_loop (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st st1
     (hc : SBool.eval (m1.envAt k g st.data)
       (SBool.cmp .eq .W64 (.bin .and .W64 (.var 54) (.lit mask64)) (.lit 0)) = false)
     (hpc : st1.pc = Host.addrOf (k + nt1.i)) :
-    Eventually (step1 Host.exe) (At2 k x.m0 fsz x.Out NoH x1 (Pmx x 0 53 56 54 57 58)
+    Eventually (Host.step) (At2 k x.m0 fsz x.Out NoH x1 (Pmx x 0 53 56 54 57 58)
       (gOf (σOf wM1.S1 [(.rax, 58), (.rbp, 59), (.rcx, 60)]) (m1.envAt k g st.data)) · (rtRel x.σ0.own)) st1 := by
   obtain ⟨hC, -, -, -, -, -, -, ⟨f40, -, -, -⟩, hs⟩ := id h0
   obtain ⟨g53, g56, g54, g57, g55⟩ := hG
@@ -698,7 +698,7 @@ theorem m1_loop (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st st1
 /-- **After the leaves' head**: the leaves' loop when the rest holds a 64-byte block, then `x1`. -/
 theorem m1_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH m1 (Pmh x 0 53 56 54 57) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k x.m0 fsz x.Out NoH x1 (Pmx x 0 53 56 54 57 58) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') st := by
   obtain ⟨ci, j, h0, ⟨g53, g56, g54, g57, g55⟩⟩ := hA.p
   obtain ⟨hC, -, -, -, -, -, -, -, hs⟩ := id h0

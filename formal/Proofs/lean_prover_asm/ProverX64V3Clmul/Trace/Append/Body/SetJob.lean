@@ -103,7 +103,7 @@ theorem SJobAt.keepK {r : BitVec 64} {σ : RtState} {st : MachineState} (h : SJo
 /-- **`SET`'s job's head**: from the job (`MJob`, directive 203) to `IN_TASK`'s test (215), R12 and R15 kept. -/
 theorem set_job_words (hp : Placed setTab.seg k) (hy : RHyp S X.F K X.hb) {st : MachineState}
     (h : MJob k rt S m0 K X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ, SJobAt k rt S m0 K X (reg st.data .r15) σ st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ σ, SJobAt k rt S m0 K X (reg st.data .r15) σ st') st := by
   obtain ⟨hpc, σ, hc, cp, dp, hs, hd, hrsp, hdf, hrax, hr13, hr12⟩ := h
   exact (job_head hp setJobHW (rc := .r13) (o := 24) (by decide) (by omega) hy hpc hs hd hrsp hdf hrax hr13).mono
     fun st' ⟨hpc', dJ, a, d, hk, hsm, hw, hn, h1, h2, hr, _⟩ ↦ ⟨σ, hpc', hc, cp, dp, dJ, a, d, hk, hsm, hw, hn, h1, h2,
@@ -135,7 +135,7 @@ theorem set_to_job {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts setTab X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart (K0 + b271Offset) X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ MJob (K0 + b271Offset) rt S m0 K X st' ∨ Stp st') st :=
+    Eventually (Host.step) (fun st' ↦ MJob (K0 + b271Offset) rt S m0 K X st' ∨ Stp st') st :=
   tab_to_job (Stp := Stp) setTab_rszOk setMalOk setTab_copyOk (setTab_at hcode) hmal hres hy hx hi h
 
 /-- **From the `SET` table's tasks' end to its `IN_TASK` test** (x86-64): from `SetEndAt`, for a call with `AppendCallSite`, the
@@ -150,7 +150,7 @@ theorem set_end_words {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Pla
       TFrame .set (C.Q .set) C.F C.it C.sf hv ((C.Q .set).idx (C.Q .set).P 0)
         (C.start .set + (C.Q .set).rowsBefore (C.Q .set).P 0) st.data ∧
       DoneAt st.data.dmem hv.ptr (C.Q .set) (C.start .set) (C.Q .set).P 0 ∧
-      Eventually (step1 Host.exe) (fun st' ↦ (∃ r15 σ, SJobAt (K0 + b271Offset) rt S m (setKr C m)
+      Eventually (Host.step) (fun st' ↦ (∃ r15 σ, SJobAt (K0 + b271Offset) rt S m (setKr C m)
           (tblCtx C .set σT st.data.dmem) r15 σ st' ∧ (2 ≤ C.T → PoolWayNew rt C m σ l st'.data.dmem) ∧
           WordAt st'.data.dmem C.it 1 0 ∧ ¬ σ.own C.it) ∨ Stp st') st := by
   have hP := h.toAppendCallPre

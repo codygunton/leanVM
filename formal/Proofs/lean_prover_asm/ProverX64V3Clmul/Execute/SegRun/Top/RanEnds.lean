@@ -41,7 +41,7 @@ theorem ran_ends [I : ObPin] (L : MergeLib c.rt (c.S + walkFrame)) (hp : NativeR
     (hpin : ∀ ob, WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat → ObPin.holds ob)
     (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
     (hls : ExecOnce.LinksStatic st.data.dmem c.ma) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ bl' own' σ' tb', own' ⊆ own ∧ AtFin c s t yp p n es' bl' own' σ' tb' st' ∧
         SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
           (∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) ∧

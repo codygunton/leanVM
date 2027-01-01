@@ -470,7 +470,7 @@ theorem leaf_hash_run {rt : Runtime} (hp : Placed code k) (hpre : Pre c) (hr : R
     by simpa [stageTileBytes] using hT, hpre.rowsLt, hpre.outLt⟩
 
 /-- The callees' contracts make `step1` a relation the run goes under. -/
-theorem Run.ofCallees {rt : Runtime} (hc : LeafHashCallees rt c.S) : Run rt c (step1 Host.exe) :=
+theorem Run.ofCallees {rt : Runtime} (hc : LeafHashCallees rt c.S) : Run rt c (Host.step) :=
   let ⟨hHM, hMS, hMC⟩ := hc
   ⟨fun _ _ h => Kraken.Effects.AllAcc.all h, fun m h => hHM m h.1,
     fun m ⟨h1, h2, h3, _⟩ => hMC m ⟨h1, h2, h3⟩, fun m ⟨h1, h2, h3, _⟩ => hMS m ⟨h1, h2, h3⟩⟩

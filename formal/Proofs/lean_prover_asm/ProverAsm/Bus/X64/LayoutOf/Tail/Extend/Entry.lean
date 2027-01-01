@@ -181,7 +181,7 @@ theorem run_step (hp : Placed code k) (X : Ctx S σ m gv t ka ro y) (C : (pm rt 
     (hgv : gv = h1 ++ bufB x.q 40 x.c ++ (h2 ++ bufB x.p 24 x.cap))
     (hok : ∀ cs ∈ css, OffsOk (globalColumnBases.getD t 0) cs ∧ coordsHeight cs ≤ 2)
     (hA : AtO (pm rt S σ m gv r0) k 8 [1, 2] e0 (fun _ ↦ gv) (StartP y x bs css h1 h2 30 31) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (st1.pc = retOf m ∧ rspOf st1.data = rspOf m + 8#64 ∧ ∃ σ2 came,
+    Eventually (Host.step) (fun st1 ↦ (st1.pc = retOf m ∧ rspOf st1.data = rspOf m + 8#64 ∧ ∃ σ2 came,
       Eff rt S σ σ2 (InRegions [(reg m .rdi, 24), (reg m .rsi, 64)]) gv came m st1.data ∧
         VecC BlkAt 40 blkCap st1.data.dmem (reg m .rdi) (bs ++ tabBlocks t ka ro css) came) ∨ Stp st1) st := by
   obtain ⟨-, σ0, H0⟩ := hA.p

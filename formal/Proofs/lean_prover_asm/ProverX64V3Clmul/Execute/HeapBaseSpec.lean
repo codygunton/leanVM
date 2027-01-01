@@ -125,7 +125,7 @@ theorem HeapCore.ret_run (H : HeapCore rt S σ0 h t tb m0) {st : MachineState} (
 theorem after_k (hp : Placed code k) (H : HeapCore rt S σ0 h t tb m0) (hlm : LogMissSpec rt S)
     {d : DataMem} (P : Pushed m0 d) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 38))
     (B : Base m0 x d st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       HeapRun rt S σ0 h t (t.log (kOf x)).2 tb m0 st'.data ∧
       ResOut st'.data.dmem (reg m0 .rdi) x (reg m0 .rcx) (reg m0 .r8) (t.log (kOf x)).1) ∨
       AllocAbort st') st := by
@@ -181,7 +181,7 @@ theorem heap_full_spec (hp : Placed code k) (hlm : LogMissSpec rt S) : HeapFullS
   have Hc := H.toHeapCore
   have hcont : ∀ x : BitVec 64, inK (mm.word (cellOf m)) = .ok (kOf x) → ∀ {d st},
       Pushed m d → st.pc = Host.addrOf (k + 38) → Base m x d st →
-      Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+      Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         HeapFullPost rt S σ mm h tb m st'.data) ∨ AllocAbort st') st :=
     fun x hk _ _ P hpc B ↦ (after_k hp Hc hlm P hpc B).mono fun _ hs ↦
       hs.imp_left fun ⟨h1, h2, hrun, hres⟩ ↦ ⟨h1, h2, post_of_k hk hrun hres⟩

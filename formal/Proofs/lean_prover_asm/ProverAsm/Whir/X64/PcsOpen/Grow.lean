@@ -213,7 +213,7 @@ theorem grow_step {Stp : MachineState → Prop} {Sg : Nat} {l : Label} (hgrow : 
     (hH : HeapAt rt S σ0 m0 [] [(gOf σ (A.envAt k g st.data) jv, 8 * c), (gOf σ (A.envAt k g st.data) ky, ny)] []
         st1.data)
     {ws : List Nat} (hus : Us st1.data.dmem (gOf σ (A.envAt k g st.data) jv) ws) (hwl : ws.length ≤ c) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g', AtC a m0 k Bn
+    Eventually (Host.step) (fun st2 => (∃ g', AtC a m0 k Bn
       (Grown rt S σ0 m0 (gOf σ (A.envAt k g st.data)) c ky ny jc jp ws) g' st2) ∨ Stp st2) st1 := by
   obtain ⟨hDr, hCr, hNr, hDb, hCb, hNb, hDa, hCa, hNa, hCi, hNi, hf1, hf2, hDi, hjcp, hk1, hk2, ho1, ho2, hc, hc32, hcC,
     hcN⟩ := hck

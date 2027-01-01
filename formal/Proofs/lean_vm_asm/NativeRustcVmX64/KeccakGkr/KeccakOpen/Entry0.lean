@@ -71,7 +71,7 @@ variable [Host] {k : Nat} {a : Region} {s : TState} {inst iw : Array EW} {first 
 theorem begin_open (hp : Placed code k) (h : PreOk a s inst first claim iw m0)
     (hsq : ∀ sp, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.SpongeWSqueeze.entryLabel)
       (SqueezePre sp) (SqueezePost sp)) :
-    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + b1Offset) ∧ Challenge a s inst m0 u.data)
+    Eventually (Host.step) (fun u ↦ u.pc = Host.addrOf (k + b1Offset) ∧ Challenge a s inst m0 u.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   have hwf := frame_only_wf h.stack (d := m0) (fun _ hx ↦ hx)
     (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + b0Offset + b0.length)).toBitVec)

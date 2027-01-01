@@ -127,8 +127,8 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     (hpc : st.pc = Host.addrOf (k + errH g))
     (D : Dropping c s NoX me (preFree s g) σ' st.data) {R : MachineState → Prop}
     (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + errN g) →
-      Dropping c s NoX me (preFree s (g + 1)) σ'' st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Dropping c s NoX me (preFree s (g + 1)) σ'' st'.data → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hF, hFs, -⟩ := errFree_facts hon.held
   have GW := groupWalks g hg
   have hP6 : preFree s 6 <+: errFree s := (List.prefix_append _ _).trans (List.prefix_append _ _)
@@ -161,7 +161,7 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
   -- **The outer free**, from `O g`.
   have hout : ∀ (st : MachineState) σ'', st.pc = Host.addrOf (k + errO g) →
       Dropping c s NoX me (preFree s g ++ h.chunks.flatMap (·.block sz)) σ'' st.data →
-      reg st.data .rbx = h.outer.ptr → Eventually (step1 Host.exe) R st := by
+      reg st.data .rbx = h.outer.ptr → Eventually (Host.step) R st := by
     intro st σ'' hpc D hrbx
     have hd : ∀ x ∈ preFree s g ++ h.chunks.flatMap (·.block sz), x ∈ s.blocks :=
       hmemF _ (hpre _ (by rw [hgf]; exact List.prefix_append _ _))
@@ -205,8 +205,8 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
         Dropping c s NoX me (preFree s g ++ (h.chunks.take (i + 1)).flatMap (·.block sz)) σ'''
           st'.data →
         reg st'.data .rbx = reg st.data .rbx → reg st'.data .r14 = reg st.data .r14 →
-        reg st'.data .r15 = reg st.data .r15 → Eventually (step1 Host.exe) R st') →
-      Eventually (step1 Host.exe) R st := by
+        reg st'.data .r15 = reg st.data .r15 → Eventually (Host.step) R st') →
+      Eventually (Host.step) R st := by
     intro i st σ'' hi hpc D hr15 k'
     obtain ⟨hcapc, wc, wp, -, -⟩ := hch i hi
     set hdr := h.outer.ptr + BitVec.ofNat 64 (24 * i) with hhdr
@@ -315,8 +315,8 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
         reg st'.data .rbx = h.outer.ptr →
         reg st'.data .r14 = BitVec.ofNat 64 (h.chunks.length - (i + 1)) →
         reg st'.data .r15 = h.outer.ptr + BitVec.ofNat 64 (24 * (i + 1)) + 8#64 →
-        Eventually (step1 Host.exe) R st') →
-      Eventually (step1 Host.exe) R st := by
+        Eventually (Host.step) R st') →
+      Eventually (Host.step) R st := by
     intro i st σ'' hi hpc D hrbx hr14 hr15 k'
     have hd : ∀ x ∈ preFree s g ++ (h.chunks.take (i + 1)).flatMap (·.block sz), x ∈ s.blocks := by
       refine hmemF _ (hpre _ ?_)
@@ -366,7 +366,7 @@ theorem group_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
       Dropping c s NoX me (preFree s g ++ (h.chunks.take i).flatMap (·.block sz)) σ'' st.data →
       reg st.data .rbx = h.outer.ptr → reg st.data .r14 = BitVec.ofNat 64 (h.chunks.length - i) →
       reg st.data .r15 = h.outer.ptr + BitVec.ofNat 64 (24 * i) + 8#64 →
-      Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st := by
     intro f
     induction f with
     | zero =>
@@ -442,8 +442,8 @@ theorem tail_free (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     (hpc : st.pc = Host.addrOf (k + i)) (D : Dropping c s NoX me d σ' st.data)
     {R : MachineState → Prop}
     (cont : ∀ st' σ'', st'.pc = Host.addrOf (k + nxt) →
-      Dropping c s NoX me (d ++ v.block size) σ'' st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Dropping c s NoX me (d ++ v.block size) σ'' st'.data → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hF, hFs, -⟩ := errFree_facts hon.held
   have hd : ∀ x ∈ d, x ∈ s.blocks := fun x hx ↦ hFs x (hpre.subset (List.mem_append_left _ hx))
   have hwf := D.wf hon.base hd (ex := []) (ret := (Host.addrOf (k + nxt)).toBitVec) (by simp) (by simp)
@@ -480,8 +480,8 @@ theorem groups_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S)
     ∀ f g (st : MachineState) σ', g + f = 6 → st.pc = Host.addrOf (k + grpPc g) →
       Dropping c s NoX me (preFree s g) σ' st.data →
       (∀ st' σ'', st'.pc = Host.addrOf (k + 7803) →
-        Dropping c s NoX me (preFree s 6) σ'' st'.data → Eventually (step1 Host.exe) R st') →
-      Eventually (step1 Host.exe) R st := by
+        Dropping c s NoX me (preFree s 6) σ'' st'.data → Eventually (Host.step) R st') →
+      Eventually (Host.step) R st := by
   intro f
   induction f with
   | zero =>
@@ -509,7 +509,7 @@ branch, the steps' `Vec` as the loop left it (`LanesOnErr`), given `free`'s cont
 theorem err_piece_lanes {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
     (hfree : FreeSpec rt S) :
     ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ErrSt k c a L st →
-      Eventually (step1 Host.exe) (fun st ↦ (Ret c a st ∧ LanesOnErr st.data.dmem c.res c.la) ∨ WStop W c a st) st := by
+      Eventually (Host.step) (fun st ↦ (Ret c a st ∧ LanesOnErr st.data.dmem c.res c.la) ∨ WStop W c a st) st := by
   intro c a L st _ hrt hS h
   subst hrt hS
   obtain ⟨hpc, s, eb, hon, acc, herr, ⟨e, hwe, herrIs⟩, heb⟩ := h
@@ -625,7 +625,7 @@ branch, given `free`'s contract. -/
 theorem err_piece {W : Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hpl : Placed ExecuteMem.code k)
     (hfree : FreeSpec rt S) :
     ∀ (c : Ctx) a L st, c.K = K → c.rt = rt → c.S = S → ErrSt k c a L st →
-      Eventually (step1 Host.exe) (fun st ↦ Ret c a st ∨ WStop W c a st) st :=
+      Eventually (Host.step) (fun st ↦ Ret c a st ∨ WStop W c a st) st :=
   fun c a L st h1 h2 h3 h ↦ (err_piece_lanes hpl hfree c a L st h1 h2 h3 h).mono fun _ h ↦ h.imp_left And.left
 
 end

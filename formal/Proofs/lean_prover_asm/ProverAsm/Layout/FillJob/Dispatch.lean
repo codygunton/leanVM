@@ -56,7 +56,7 @@ theorem fill_dispatch [Host] {Stp : MachineState → Prop} {rt : Runtime} {S T o
     (hcell : ∀ i < 8, ¬ FillBytes kind y a tb (cell + BitVec.ofNat 64 i) ∧ ¬ CallGot (cell + BitVec.ofNat 64 i))
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (fillJob kind y.data vt a.height) cell σ lines 0 m slot priv Stp stk
       mem) (FillBytes kind y a tb) (fun _ ↦ FillRd kind y a tb) (fillW kind a)) :
-    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ Stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (fillJob kind y.data vt a.height) 0 (fillEff kind a) (LateFree σ wp T tbs) rt σ tbs off
         lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by
   have h0 := fill_confined (cell := cell) hinv.layout fun i hi h ↦ (hcell i hi).1 (hinv.win_bytes h)

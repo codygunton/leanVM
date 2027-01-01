@@ -335,7 +335,7 @@ theorem cI0_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cL
       (PL rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g s0
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
+    Eventually (Host.step) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
       (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc 0) g' s
         (rtRel σ0.own))
       s0 :=
@@ -491,7 +491,7 @@ theorem cK_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
       (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g s0
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
+    Eventually (Host.step) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cK
       (PK rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc t) g' s
         (rtRel σ0.own))
       s0 :=
@@ -574,7 +574,7 @@ theorem cI_next (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hm : Match (cK.envAt k g s0.data) wK.S0 s.data)
     (hc : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 (.var 43) (.lit 1)) (.lit 0))).eval (cK.envAt k g s0.data) = true)
     (hpc : s.pc = Host.addrOf (k + cI.i)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
+    Eventually (Host.step) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cI
       (PI rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc (t + 1)) g' s
         (rtRel σ0.own))
       s :=

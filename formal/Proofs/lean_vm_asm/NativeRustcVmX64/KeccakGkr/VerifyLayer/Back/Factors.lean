@@ -168,8 +168,8 @@ private theorem lane_kernel (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     (h4 : C4 m a c ch pt lp t v ss d) (hbx4 : reg d .rbx = sliceAddr m)
     (hs4 : EWsAt d.dmem (sliceAddr m) (sliceEq lp).toList)
     (cont : ∀ d', Factors m a c ch pt lp t v ss d' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b52Offset)⟩ := by
+      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b52Offset)⟩ := by
   have g := geo_of hpre
   have hW := front_outs hpre
   have hS := pre_stack hpre
@@ -240,8 +240,8 @@ theorem slice_kernel (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (h1 : C4 m a c ch pt lp t v ss d) (hbx1 : reg d .rbx = sliceAddr m)
     (cont : ∀ d', Factors m a c ch pt lp t v ss d' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b50Offset)⟩ := by
+      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b50Offset)⟩ := by
   have g := geo_of hpre
   have hW := front_outs hpre
   have hS := pre_stack hpre

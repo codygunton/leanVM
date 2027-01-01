@@ -66,7 +66,7 @@ private theorem claimWords (hpre : VerifyLayerPre a s c m) (hf : Body m (wFront 
 
 private theorem rejectAt40 (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     (hf : Body m (wFront m) 8 d) (hb : reg d .rbx = 0#64) (hr : runL s c m = none) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b80Offset)⟩ :=
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b80Offset)⟩ :=
   exit40 hp hpre (wFront_outs (geo_of hpre)) hf (by rw [hb, hr]; rfl) (by rw [hr]; intro _ _ he; cases he)
 
 private theorem compareA (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
@@ -76,8 +76,8 @@ private theorem compareA (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     (hproj : ewArg (reg d .rbp) (reg d .r14) w.toBitVec = projectedOf c.mu p)
     (hrun : runL s c m = rest1 (reg m .rsi).toNat (stepN m) c p t)
     (cont : ∀ d', AfterA m a c p t d' → runL s c m = rest2 c p t →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b35Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b32Offset)⟩ := by
+      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b35Offset)⟩) :
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b32Offset)⟩ := by
   let v := iotaOf (reg m .rsi).toNat (stepN m) c * sumE c.mu
   let eq0 := (reg d .rbp ^^^ v.c0.toBitVec) == c.value.c0.toBitVec
   let eq1 := (reg d .r14 ^^^ v.c1.toBitVec) == c.value.c1.toBitVec
@@ -183,8 +183,8 @@ theorem checkAEnd (hp : Placed code k)
     (hFirst : ewArg (reg d .rbx) (reg d .r12) (reg d .r15) = segTerm false m c)
     (hRun : runL s c m = rest1 (reg m .rsi).toNat (stepN m) c p t)
     (cont : ∀ d', AfterA m a c p t d' → runL s c m = rest2 c p t →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b35Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b30Offset)⟩ := by
+      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b35Offset)⟩) :
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b30Offset)⟩ := by
   have hf : CheckFrame m a c p t 8 d :=
     ⟨hLive.body,hLive.tape,hLive.prod,hLive.psize,hLive.args,hLive.pointPtr,hCount⟩
   obtain ⟨w, hw, hproj⟩ := hLive.accHi

@@ -114,7 +114,7 @@ theorem slot_alias {g' : Nat → BitVec 64} {d : MachineData}
 theorem h_step {Stp : MachineState → Prop} (hp : Placed code k) (hres : GrowTo Stp n rt Sr) (hSr : Sr + 96 ≤ S)
     (hpre : FromIterPre rt S σ0 x s ps n m0)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h (PH rt σ0 x s ps n m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 x s ps n m0) g' st' (rtRel σ0.own) ∧
         (g' 33).toNat = (g 33).toNat) ∨
       (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) rv (PRv rt σ0 x s ps n m0) g' st' (rtRel σ0.own) ∧
@@ -386,7 +386,7 @@ theorem h_step {Stp : MachineState → Prop} (hp : Placed code k) (hres : GrowTo
 /-- **At `rv`**: the slot in the grown `Vec`, at `t`. -/
 theorem rv_step (hp : Placed code k) (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) rv (PRv rt σ0 x s ps n m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 x s ps n m0) g' st' (rtRel σ0.own) ∧
         (g' 33).toNat = (g 33).toNat) st := by
   have hB := hpre.base

@@ -32,7 +32,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List (Na
 /-- **From `fin`**: a non-descending run returns; a strictly descending one starts the reverse. -/
 theorem fin_step (hp : Placed code k) (hpre : Pre elem rt S σ xs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP elem k S xs m0 (fin elem.H) (PFin elem rt σ xs m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => DoneP elem rt S σ xs m0 st' ∨
+    Eventually (Host.step) (fun st' => DoneP elem rt S σ xs m0 st' ∨
       ∃ g', AtP elem k S xs m0 rv (PRv Lt rt σ xs m0) g' st') st := by
   have hb := hA.p.1
   have e5 : g 5 = reg m0 .rdi := hA.fixed.regs .rdi

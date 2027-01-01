@@ -50,7 +50,7 @@ sym_walk wFa := run code (jumpTable code) cuts fa.i fa.S
 theorem fa_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : FormAddPre rt S σ0 f g tf tg m0) {n : Node}
     {hh j : Nat} (hA : At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) fa (PFa rt S σ0 f g tf tg m0 n hh j) gh st
         (rtRel (σX σ0 (gone tf tg)).own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ gh', At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) lp
+    Eventually (Host.step) (fun st' => ∃ gh', At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) lp
       (PLp rt S σ0 f g tf tg m0 (.edge n hh (j + 1)) (j + 1)) gh' st' (rtRel (σX σ0 (gone tf tg)).own)) st := by
   obtain ⟨hdf, σ, L, hM, htg, hn, hj, hF1, hit, hL⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wFa ⟨trivial, trivial⟩ ?_
@@ -68,7 +68,7 @@ theorem key_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hS : formAddStac
     (hpre : FormAddPre rt S σ0 f g tf tg m0) {n : Node} {hh j : Nat}
     (hA : At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) key (PKey rt S σ0 f g tf tg m0 n hh j) gh st
         (rtRel (σX σ0 (gone tf tg)).own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ gh', At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) lp
+    Eventually (Host.step) (fun st' => ∃ gh', At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) lp
       (PLp rt S σ0 f g tf tg m0 (.edge n hh (j + 1)) (j + 1)) gh' st' (rtRel (σX σ0 (gone tf tg)).own)) st := by
   have hS128 : 128 ≤ S := by unfold formAddStack at hS; omega
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wKey ⟨trivial, rfl, trivial⟩ ?_
@@ -87,8 +87,8 @@ theorem lp_round (hp : Placed code k) (hdn : DyingNextSpec rt (Sr + 64)) (hfree 
     (hk : ∀ n hh gh' st', flen (.edge n hh (j + 1)) < flen fr →
       At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) lp
         (PLp rt S σ0 f g tf tg m0 (.edge n hh (j + 1)) (j + 1)) gh' st' (rtRel (σX σ0 (gone tf tg)).own) →
-      Eventually (step1 Host.exe) (Done Stp rt S σ0 f g tf tg m0) st') :
-    Eventually (step1 Host.exe) (Done Stp rt S σ0 f g tf tg m0) st := by
+      Eventually (Host.step) (Done Stp rt S σ0 f g tf tg m0) st') :
+    Eventually (Host.step) (Done Stp rt S σ0 f g tf tg m0) st := by
   have hS128 : 128 ≤ S := by unfold formAddStack at hS; omega
   refine Eventually.bind (lp_step hp hdn hS hpre hA) fun st ⟨gh, hA⟩ => ?_
   refine Eventually.bind (nx_step (Stp := Stp) hp hS128 hpre hA) fun st h => ?_
@@ -103,7 +103,7 @@ theorem lp_loop (hp : Placed code k) (hdn : DyingNextSpec rt (Sr + 64)) (hfree :
     ∀ (fr : Front) (j : Nat) (gh : Nat → BitVec 64) (st : MachineState), flen fr ≤ N →
       At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) lp (PLp rt S σ0 f g tf tg m0 fr j) gh st
           (rtRel (σX σ0 (gone tf tg)).own) →
-      Eventually (step1 Host.exe) (Done Stp rt S σ0 f g tf tg m0) st := by
+      Eventually (Host.step) (Done Stp rt S σ0 f g tf tg m0) st := by
   induction N with
   | zero => exact fun fr j gh st hN hA => lp_round hp hdn hfree hS hpre hA fun _ _ _ _ hlt _ => by omega
   | succ N ih =>

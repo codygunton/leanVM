@@ -220,7 +220,7 @@ theorem AtX.anchor {B : Cut2} {K K' : BitVec 64 → Prop} (hA : AtX k c X B (PG 
 theorem ok_write (hp : Placed code k) (he : Entry c) (hX : XOff c X R)
     (h185 : g0 185 = BitVec.ofNat 64 18446744073709551615)
     (hA : AtX k c X c2854 (PG c X Lr (KRun c R) g0 d1 bl) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtX k c X c2916 (PX c X R Lr g0 st'.data bl) g' st' ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtX k c X c2916 (PX c X R Lr g0 st'.data bl) g' st' ∧
       (∀ q ∈ resW, HasW st'.data.dmem (c.res + BitVec.ofNat 64 q.1) (g' q.2)) ∧ (∀ j < 233, g' j = g0 j) ∧
       g' 276 = cntMaxS.eval (c2854.envAt k g st.data) ∧ g' 277 = npoUS.eval (c2854.envAt k g st.data) ∧
       ∀ a, KRun c R a ∨ InRegions bl a → st'.data.dmem.get? a = d1.dmem.get? a) st := by

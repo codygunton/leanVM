@@ -36,7 +36,7 @@ private theorem value_test (hp : Placed code k) (h : BytecodeSharePre a s0 m0)
     (hr : res s0 m0 = (readScalar.run s).bind fun z ↦
       if cl == dot (eqKernel sp) (wts m0) * z.1 then
         some ((sh, slice m0 (bAt m0) (reg m0 .r8) ++ sp, z.1), z.2) else none) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + b5Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 m0) ⟨d, Host.addrOf (k + b5Offset)⟩ := by
   refine tag_test hp h hf b5_in_code (by simp [b5]) (next := b6Offset) b5_next exit_b5
     (ok_test _ (by simp)) (tag_true hopt).2 ?_ ?_
   · intro hn d' hf'
@@ -63,7 +63,7 @@ private theorem read_value (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (
     (hr : res s0 m0 = (readScalar.run s).bind fun z ↦
       if cl == dot (eqKernel sp) (wts m0) * z.1 then
         some ((sh, slice m0 (bAt m0) (reg m0 .r8) ++ sp, z.1), z.2) else none) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + b4Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 m0) ⟨d, Host.addrOf (k + b4Offset)⟩ := by
   let ret := (Host.addrOf (k + b4Offset + b4.length)).toBitVec
   have wf := wf_envB h hf.frame.kept ret
   have ex : exec b4 bodyS = some (after b4 bodyS, .call NativeRustcVmX64.Vm.TStateReadScalar.entryLabel) :=
@@ -103,7 +103,7 @@ private theorem after_sc (hp : Placed code k) (h : BytecodeSharePre a s0 m0) (hr
     (hr : res s0 m0 = r.bind fun y ↦ (readScalar.run y.2).bind fun z ↦
       if y.1.2 == dot (eqKernel y.1.1) (wts m0) * z.1 then
         some ((sh, slice m0 (bAt m0) (reg m0 .r8) ++ y.1.1, z.1), z.2) else none) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 m0) ⟨d, Host.addrOf (k + b3Offset)⟩ := by
   refine tag_test hp h hf b3_in_code (by simp [b3]) (next := b4Offset) b3_next exit_b3
     (ok_test _ (by simp)) (tag_true hout.1).2 ?_ ?_
   · intro hn d' hf'
@@ -128,7 +128,7 @@ private theorem run_sc (hp : Placed code k) (h : BytecodeSharePre a s0 m0)
     (hr : res s0 m0 = ((sumcheckPlain sh 3 4).run s).bind fun y ↦ (readScalar.run y.2).bind fun z ↦
       if y.1.2 == dot (eqKernel y.1.1) (wts m0) * z.1 then
         some ((sh, slice m0 (bAt m0) (reg m0 .r8) ++ y.1.1, z.1), z.2) else none) :
-    Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 m0) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
   let ret := (Host.addrOf (k + b2Offset + b2.length)).toBitVec
   have wf := wf_envB h hf.frame.kept ret
   have ex : exec b2 bodyS = some (after b2 bodyS, .call NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.entryLabel) :=
@@ -220,8 +220,8 @@ public theorem bytecodeShare_spec (hp : Placed code k) (hrs : ReadSpec a) (hsc :
   obtain ⟨d',p'⟩ := st'
   simp only at pc'
   subst p'
-  suffices hh : Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d', Host.addrOf (k + b1Offset)⟩ by
-    change Eventually (step1 Host.exe) (Goal a s0 m0) ⟨d', Host.addrOf (k + b0Offset + b0.length)⟩
+  suffices hh : Eventually (Host.step) (Goal a s0 m0) ⟨d', Host.addrOf (k + b1Offset)⟩ by
+    change Eventually (Host.step) (Goal a s0 m0) ⟨d', Host.addrOf (k + b0Offset + b0.length)⟩
     simpa only [Nat.add_assoc,b0_next] using hh
   refine tag_test hp h hf' b1_in_code (by simp [b1]) (next := b2Offset) b1_next exit_b1
     (ok_test _ (by simp)) (tag_true hopt).1 ?_ ?_

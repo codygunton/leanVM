@@ -50,7 +50,7 @@ variable [Host] {k : Nat}
 private theorem finish (hp : Placed code k) {m : MachineData} {s : MachineState}
     (hS : StackOk m powersStack) (hO : SliceOk m (reg m .rsi) (reg m .rdx) powersStack)
     (hpc : s.pc = Host.addrOf (k + b4Offset)) (hb : Body m 112 powersStack slots (out m) (24 * len m) s.data)
-    (ha : EWsAt s.data.dmem (out m) (P (base m) (len m)).1.toList) : Eventually (step1 Host.exe) (Post m) s := by
+    (ha : EWsAt s.data.dmem (out m) (P (base m) (len m)).1.toList) : Eventually (Host.step) (Post m) s := by
   have hF : 112 ≤ powersStack := by decide
   refine exec_at (b4_in_code.trans hp.1 (by simp [b4])) run_b4
     (hb.wf (vars := fun _ ↦ 0) (ret := 0) hS hF) (by intro l h; cases h) hpc hb.mid_match
@@ -64,7 +64,7 @@ private theorem turn (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {m : MachineData} {i : Nat} {s : MachineState} (hpre : PowersPre m)
     (hpc : s.pc = Host.addrOf (k + b2Offset)) (hI : Inv m i s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ Post m s' ∨
+    Eventually (Host.step) (fun s' ↦ Post m s' ∨
       (s'.pc = Host.addrOf (k + b2Offset) ∧ Inv m (i + 1) s'.data)) s := by
   obtain ⟨hS, hO, hB, hBA⟩ := hpre
   have hF : 112 + ewMulStack ≤ powersStack := Nat.le_refl _

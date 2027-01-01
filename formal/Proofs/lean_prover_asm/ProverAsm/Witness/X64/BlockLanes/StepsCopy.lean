@@ -250,7 +250,7 @@ theorem inFrameLim (hx : Ok x) {c : Cut2} (hrs : c.rs = rs) (hd : (6, 0, 1256) �
 theorem c382_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : MemcpySpec rt x.S') {b : BitVec 64}
     (hb : x.sl = some b) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c382 true) (P62 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ At2 k x.m0 48 x.Out (Hs x) (c420 true) (P420 x) g st' (rtRel x.σ0.own)) st := by
   have hz := hx.z0Ok hb hA
   obtain ⟨⟨⟨⟨hB, h25, hdf⟩, h22, h8⟩, h23, h24, h27, hrt⟩, hstu⟩ := hA.p
@@ -308,7 +308,7 @@ theorem c382_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hcpy : Memcpy
 theorem c372_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hls : BlLanesSpec x.S')
     (hcpy : x.tag = true → MemcpySpec rt x.S') {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c372 x.tag) (P62 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c429 x.tag) (P429 x) g' st' (rtRel x.σ0.own)) st := by
   cases ht : x.tag with
   | false =>

@@ -115,7 +115,7 @@ theorem d2_cold {Gs : MachineState → Prop} (hp : Placed code k) (hup : PoolUpA
     (hA : AtB k σ0 1 (coldScratch tb off line) a (tb + addrOf inTaskDtpoffLabel) m0 c1038 (PEAt
         (some n) rt S σ0 1 pool wp cell
       (coldScratch tb off line) a k tb (tb + addrOf inTaskDtpoffLabel) m0) g st) :
-    Eventually (step1 Host.exe) (fun e ↦ EndAt (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a k tb m0 e ∨
+    Eventually (Host.step) (fun e ↦ EndAt (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a k tb m0 e ∨
       Gs e ∨ Cold2 rt Si S σ0 n pool wp cell tb off line a k m0 e) st :=
   (d2_cold_call hp hup hl hi hc h hlt h8 hSi hSr hms hA).eventually (fun _ h ↦ h.elim (fun h ↦ .inl h.2) fun ⟨_, _, _, h, _⟩ ↦ nomatch h) (fun _ h ↦ .inr (.inl h))
     fun _ _ _ _ _ h ↦ h.elim (fun h ↦ nomatch h.1) fun ⟨_, _, _, _, h⟩ ↦ .inr (.inr h.cold2)

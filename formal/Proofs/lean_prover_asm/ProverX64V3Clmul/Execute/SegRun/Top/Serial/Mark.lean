@@ -471,7 +471,7 @@ theorem mark_at (hL : Layout c) (hM : Marked c it s y es' bl σ tb st) {mk atv :
 theorem mark_cut_back [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
     (hwalk : ∀ mk, interpMark c.plan y.2.1.pc = some mk → WalkFromPin c y (.at y.2.1.pc mk 1) Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hM : Marked c it s y es' bl σ tb st) :
-    Eventually (step1 Host.exe) (fun w ↦ ∃ mk, interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ WalkBack c y (.at y.2.1.pc mk 1) w st' ∧
+    Eventually (Host.step) (fun w ↦ ∃ mk, interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) w ∧ Eventually (Host.step) (fun st' ↦ Stp st' ∨ WalkBack c y (.at y.2.1.pc mk 1) w st' ∧
       SecondRet c it y (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1) σ bl tb st') w) st := by
   obtain ⟨mk, atv, aA, aL, sp, aS, sn, e, t, hK⟩ := mark_mem hL hM
   have hg := baseG_baseGhosts c it (mkOwn c st.data.dmem aA aL sp aS sn)
@@ -587,7 +587,7 @@ theorem mark_cut_back [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL 
 theorem mark_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
     (hwalk : ∀ mk, interpMark c.plan y.2.1.pc = some mk → WalkFromPin c y (.at y.2.1.pc mk 1) Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hM : Marked c it s y es' bl σ tb st) :
-    Eventually (step1 Host.exe) (fun w ↦ ∃ mk, interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) w ∧ Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+    Eventually (Host.step) (fun w ↦ ∃ mk, interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) w ∧ Eventually (Host.step) (fun st' ↦ Stp st' ∨
       SecondRet c it y (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1) σ bl tb st') w) st :=
   (mark_cut_back hp hpre hL hwalk htb0 hM).mono fun _ ⟨mk, e, a, h⟩ ↦ ⟨mk, e, a, h.mono fun _ h ↦ h.imp_right And.right⟩
 
@@ -595,7 +595,7 @@ theorem mark_cut [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Lay
 theorem mark_next [LanesPin] (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) {Stp : MachineState → Prop}
     (hwalk : ∀ mk, interpMark c.plan y.2.1.pc = some mk → WalkFromPin c y (.at y.2.1.pc mk 1) Stp)
     (htb0 : DlogTableAt c.σ0 c.m0.dmem c.tb0) (hM : Marked c it s y es' bl σ tb st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ SecondRet c it y
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ SecondRet c it y
       (c.es0 ++ es' ++ walkEmits c.plan c.prog .first s.2.2 s.1 s.2.1) σ bl tb st') st :=
   (mark_cut hp hpre hL hwalk htb0 hM).bind fun _ ⟨_, _, _, h⟩ ↦ h
 

@@ -41,7 +41,7 @@ variable [Host] {k : Nat} {lt lo lp : Option String}
 theorem SpecOrStop.apply {entry : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (h : SpecOrStop entry P Q) {s : MachineState}
     (hpc : s.pc = entry) (hP : P s.data) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf s.data ∧
       rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ AtStop st) s := by
   obtain ⟨m, pc⟩ := s
   subst hpc
@@ -53,7 +53,7 @@ theorem call_rax {j : Nat} (hk : drt.IsInfixAt Host.prog j) (s : MachineData) (h
     (h : ∀ m0 : MachineData, rspOf m0 = rspOf s - 8#64 → (∀ r, r ≠ .rsp → reg m0 r = reg s r) → m0.df = s.df →
       Fr (InRange (rspOf s - 8#64) 8) s.dmem m0.dmem → retOf m0 = Host.addrOf (j + 1) →
       post ⟨m0, Int64.ofBitVec (s.regs.get64 .rax)⟩) :
-    Eventually (step1 Host.exe) post ⟨s, Host.addrOf j⟩ := by
+    Eventually (Host.step) post ⟨s, Host.addrOf j⟩ := by
   apply Host.eventually_of_interp (p := []) hk
   simp only [Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp, Kraken.Effects.All]
   rw [get_low, low_W64]
@@ -94,7 +94,7 @@ theorem call_rax {j : Nat} (hk : drt.IsInfixAt Host.prog j) (s : MachineData) (h
 theorem drain_head_kept (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
     (hdf : DfKept) {S T : Nat} {job : Job} {cell : BitVec 64} {c w0 : Nat} {m : MachineData}
     (hpre : DrainPre S T job cell c w0 m) :
-    Eventually (step1 Host.exe) (fun st => st.data.df = false ∧ st.data.dmem = m.dmem ∧ Saved m st.data ∧
+    Eventually (Host.step) (fun st => st.data.df = false ∧ st.data.dmem = m.dmem ∧ Saved m st.data ∧
       ((st.pc = Host.addrOf (k + off 55) ∧ reg st.data .rsp = rspOf m ∧ job.tasks ≤ c) ∨
       (st.pc = Host.addrOf (k + off 65) ∧ reg st.data .rsp = rspOf m - 8#64 ∧ c < job.tasks ∧
         reg st.data .rax = job.entry.toBitVec ∧ reg st.data .rdi = job.data ∧
@@ -106,7 +106,7 @@ theorem drain_head_kept (hp : NativeRustcX64.Placed (libcOf { topology := lt, on
   have hcl : c < 2 ^ 64 := by rw [← hc.2]; exact wordOf_lt _ _
   have htl : job.tasks < 2 ^ 64 := by rw [← hjt.2]; exact wordOf_lt _ _
   rw [show Kraken.label! drainLabel = Host.addrOf (k + off 51) from lbl hp rfl]
-  suffices hpre' : Eventually (step1 Host.exe) (fun st => st.data.dmem = m.dmem ∧ Saved m st.data ∧
+  suffices hpre' : Eventually (Host.step) (fun st => st.data.dmem = m.dmem ∧ Saved m st.data ∧
       ((st.pc = Host.addrOf (k + off 55) ∧ reg st.data .rsp = rspOf m ∧ job.tasks ≤ c) ∨
       (st.pc = Host.addrOf (k + off 65) ∧ reg st.data .rsp = rspOf m - 8#64 ∧ c < job.tasks ∧
         reg st.data .rax = job.entry.toBitVec ∧ reg st.data .rdi = job.data ∧
@@ -258,7 +258,7 @@ theorem drain_head_kept (hp : NativeRustcX64.Placed (libcOf { topology := lt, on
 theorem drain_ret0_kept (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
     (hdf : DfKept) {m : MachineData} {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 55)) (hstk : StackOk m 0)
     (hsp : reg st.data .rsp = rspOf m) (hd : st.data.dmem = m.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       st'.data.dmem = m.dmem ∧ Saved st.data st'.data) ∧ st'.data.df = st.data.df) st :=
   ((ret0 hp (i := 55) rfl (by simp [dr4]) e_dr4 rfl rfl rfl (by decide) hpc hstk hsp hd).dfKept hdf).mono
     fun _ ⟨⟨h1, h2, h3, _, h5⟩, h6⟩ => ⟨⟨h1, h2, h3, h5⟩, h6⟩
@@ -268,7 +268,7 @@ theorem drain_ret1_kept (hp : NativeRustcX64.Placed (libcOf { topology := lt, on
     (hdf : DfKept) {m : MachineData} {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 66)) (hstk : StackOk m 0)
     (hsp : rspOf st.data = rspOf m - 8#64)
     (hslot : ∀ q, InRange (rspOf m) 8 q → st.data.dmem.get? q = m.dmem.get? q) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       st'.data.dmem = st.data.dmem ∧ Saved st.data st'.data) ∧ st'.data.df = st.data.df) st := by
   refine Eventually.dfKept hdf ?_
   refine run0 hp (i := 66) rfl (by simp [dra]) e_dra (fun _ h => nomatch h) hpc fun st2 hm2 hpc2 => ?_
@@ -293,7 +293,7 @@ the entry. -/
 theorem drain_head [h : Host] (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
     (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true) {S T : Nat} {job : Job}
     {cell : BitVec 64} {c w0 : Nat} {m : MachineData} (hpre : DrainPre S T job cell c w0 m) :
-    Eventually (step1 Host.exe) (fun st => st.data.df = false ∧ st.data.dmem = m.dmem ∧ Saved m st.data ∧
+    Eventually (Host.step) (fun st => st.data.df = false ∧ st.data.dmem = m.dmem ∧ Saved m st.data ∧
       ((st.pc = Host.addrOf (k + off 55) ∧ reg st.data .rsp = rspOf m ∧ job.tasks ≤ c) ∨
       (st.pc = Host.addrOf (k + off 65) ∧ reg st.data .rsp = rspOf m - 8#64 ∧ c < job.tasks ∧
         reg st.data .rax = job.entry.toBitVec ∧ reg st.data .rdi = job.data ∧
@@ -313,7 +313,7 @@ theorem drain_ret0 [h : Host] (hp : NativeRustcX64.Placed (libcOf { topology := 
     (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true)
     {m : MachineData} {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 55)) (hstk : StackOk m 0)
     (hsp : reg st.data .rsp = rspOf m) (hd : st.data.dmem = m.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       st'.data.dmem = m.dmem ∧ Saved st.data st'.data) ∧ st'.data.df = st.data.df) st :=
   (Eventually.lift_stripZmmsDf (@drain_ret0_kept (stripZmmsDfHost h) k _ _ _ (hp.toStripZmmsDf hno)
     (dfKept_stripZmmsDf h) m st (hpc.trans (addrOf_stripZmmsDfHost h _).symm) hstk hsp hd)).mono fun _ h => h.1
@@ -326,7 +326,7 @@ theorem drain_ret1 [h : Host] (hp : NativeRustcX64.Placed (libcOf { topology := 
     {m : MachineData} {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 66)) (hstk : StackOk m 0)
     (hsp : rspOf st.data = rspOf m - 8#64)
     (hslot : ∀ q, InRange (rspOf m) 8 q → st.data.dmem.get? q = m.dmem.get? q) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       st'.data.dmem = st.data.dmem ∧ Saved st.data st'.data) ∧ st'.data.df = st.data.df) st :=
   (Eventually.lift_stripZmmsDf (@drain_ret1_kept (stripZmmsDfHost h) k _ _ _ (hp.toStripZmmsDf hno)
     (dfKept_stripZmmsDf h) m st (hpc.trans (addrOf_stripZmmsDfHost h _).symm) hstk hsp hslot)).mono fun _ h => h.1
@@ -374,7 +374,7 @@ from the counter to the last one by worker `0`. -/
 theorem drain_to_claim (hp : NativeRustcX64.Placed (libcOf { topology := lt, once := lo, pool := lp }) k)
     (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true) {S T : Nat} {job : Job}
     {cell : BitVec 64} {c w0 : Nat} {m : MachineData} (hpre : DrainPre S T job cell c w0 m) (hlt : c < job.tasks) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ m0, st = ⟨m0, job.entry⟩ ∧ Called k job c m m0)
+    Eventually (Host.step) (fun st ↦ ∃ m0, st = ⟨m0, job.entry⟩ ∧ Called k job c m m0)
       ⟨m, Kraken.label! drainLabel⟩ := by
   have hstk := hpre.1
   have hstk1 := hstk.1
@@ -405,7 +405,7 @@ theorem drain_from_claim (hp : NativeRustcX64.Placed (libcOf { topology := lt, o
     (e2 : rspOf st.data = rspOf m0 + 8#64)
     (e3 : ∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) (e4 : st.data.df = false)
     (e6 : ∀ q, InRange (rspOf m) 8 q → st.data.dmem.get? q = m.dmem.get? q) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       st'.data.dmem = st.data.dmem ∧ (∀ g, calleeSaved g = true → st'.data.regs.get64 g = m.regs.get64 g) ∧
       st'.data.df = false) st :=
   (drain_ret1 hp hno (by rw [e1, hc.ret]; exact nxt (i := 65) (b := drt) rfl) hstk
@@ -418,11 +418,11 @@ theorem drain_call (hp : NativeRustcX64.Placed (libcOf { topology := lt, once :=
     (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true) {S T : Nat} {job : Job}
     {cell : BitVec 64} {c w0 : Nat} {m : MachineData} (hpre : DrainPre S T job cell c w0 m) (hlt : c < job.tasks)
     {E : DataMem → Prop} {Stp : MachineState → Prop}
-    (h : ∀ m0, Called k job c m m0 → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧
+    (h : ∀ m0, Called k job c m m0 → Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧
       st.data.df = false ∧ E st.data.dmem ∧
       ∀ q, InRange (rspOf m) 8 q → st.data.dmem.get? q = m.dmem.get? q) ∨ Stp st) ⟨m0, job.entry⟩) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ E st.data.dmem ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ E st.data.dmem ∧
       (∀ g, calleeSaved g = true → st.data.regs.get64 g = m.regs.get64 g) ∧ st.data.df = false) ∨ Stp st)
       ⟨m, Kraken.label! drainLabel⟩ := by
   refine (drain_to_claim hp hno hpre hlt).bind ?_
@@ -612,7 +612,7 @@ theorem drain_spec (hp : NativeRustcX64.Placed (libcOf { topology := lt, once :=
           ∀ q, Counts (reg m .rdi) q → ¬ γ.rt.own q) →
       (∀ q, slot q ∨ Counts (reg m .rdi) q → st.data.dmem.get? q = m.dmem.get? q) →
       (∀ q, scratch m (S + drainFrame) q → (st.data.dmem.get? q).isSome) →
-      Eventually (step1 Host.exe) (fun st ↦ stop st ∨
+      Eventually (Host.step) (fun st ↦ stop st ∨
         st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧ ∃ γ, Post γ st.data.dmem) st := by
     rintro st h1 h2 h3 h4 ⟨γ, hP, hR, hO⟩ hk hmp
     have h0c : 0 < entryClosed := by unfold entryClosed; decide

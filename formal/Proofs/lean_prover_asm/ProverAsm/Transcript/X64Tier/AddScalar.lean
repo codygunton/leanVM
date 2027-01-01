@@ -72,7 +72,7 @@ variable [Host] {k : Nat}
 block has room (`room_leaf`) or is grown (`reserve_leaf`). -/
 theorem join_spec (hp : Placed code k) {c : Call} {W : MachineState → Prop} (he : Entry c) (hH : HCall W c k)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At k c.m0 frameSize join (X c) (Pj c) g st) :
-    Eventually (step1 Host.exe) (DoneW W c) st := by
+    Eventually (Host.step) (DoneW W c) st := by
   have hc4 := hA.p.2.1
   have hsh := shl_two hc4
   refine At.walk hp hA wJoin (by simp [AllOf, Stop.RetOk])
@@ -129,7 +129,7 @@ theorem afterDuplex_spec (hp : Placed code k) {c : Call} {W : MachineState → P
     (hH : HCall W c k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At k c.m0 frameSize afterDuplex (X c) (Pd c) g st) (h4 : c.sponge.pending.length = 4) :
-    Eventually (step1 Host.exe) (DoneW W c) st := by
+    Eventually (Host.step) (DoneW W c) st := by
   obtain ⟨hfs, hlimbs, hfine, hdf⟩ := hA.p
   refine At.walk hp hA wDuplex (by simp [AllOf, Stop.RetOk]) ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hsame := (hA.leaf hm (lim := []) (by decide +kernel)).2
@@ -166,7 +166,7 @@ abbrev σLimbs : List (Nat × Sym) := [(19, .load 2 0 8), (20, .load 2 8 8), (21
 `duplex` (`afterDuplex`), else `join`; the scalar's limbs read into R14, R15 and R12. -/
 theorem entry_spec (hp : Placed code k) {c : Call} {W : MachineState → Prop} (he : Entry c)
     (hD : DuplexSpec) (hH : HCall W c k) :
-    Eventually (step1 Host.exe) (DoneW W c) ⟨c.m0, Host.addrOf k⟩ := by
+    Eventually (Host.step) (DoneW W c) ⟨c.m0, Host.addrOf k⟩ := by
   let g := fixedG c.m0 frameSize
   have hfix : Fixed c.m0 frameSize g := ⟨fixedG_reg _ _, rfl, BitVec.sub_add_cancel _ _⟩
   have h5 : g 5 = c.ps := fixedG_reg _ _ .rdi

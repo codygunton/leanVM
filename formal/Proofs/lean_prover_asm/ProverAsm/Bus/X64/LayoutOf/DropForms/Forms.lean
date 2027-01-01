@@ -82,7 +82,7 @@ theorem next_toNat (hpre : DropFormsPre rt S σ0 fs ns m0) {env : Env} {i : Nat}
 
 /-- **At the entry**: the return for an empty slice, else the form `0`. -/
 theorem entry_step (hp : Placed code k) (hpre : DropFormsPre rt S σ0 fs ns m0) (hS : 80 ≤ S) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ns m0 st' ∨ ∃ j g',
+    Eventually (Host.step) (fun st' => Done rt S σ0 ns m0 st' ∨ ∃ j g',
       At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 m0 fs ns j) g' st' (dRel σ0 ns))
       ⟨m0, Host.addrOf k⟩ := by
   have hA := (entry_at (k := k) hpre hS).toRel (rel := dRel σ0 ns)

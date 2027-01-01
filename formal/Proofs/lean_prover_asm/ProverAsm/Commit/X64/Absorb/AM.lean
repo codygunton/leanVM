@@ -525,7 +525,7 @@ theorem cM_tops (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hm : Match (cK.envAt k g s0.data) wK.S1 s1.data)
     (hc : (SBool.not (.cmp .eq .W64 (.bin .sub .W64 (.var 43) (.lit 1)) (.lit 0))).eval (cK.envAt k g s0.data) = false)
     (hpc : Stop.Ok (cK.envAt k g s0.data) k s1 (.call "memcpy" 208)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
+    Eventually (Host.step) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cM
       (PM rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs kc) g' s
         (rtRel σ0.own)) s1 :=
   cM_topsR h hS hSm (Rd := fun _ => True) (Wr := fun _ => True) (fun m hm => hmc m ⟨hm.1, hm.2.1, hm.2.2.1⟩)

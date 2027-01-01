@@ -179,7 +179,7 @@ theorem c0_kinds : kindsOk c0 ks0 7 = true := by decide +kernel
 
 /-- **From the entry to the environment's first load.** -/
 theorem entry_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => ∃ g, At2 k m0 440 (Out S n m0) NoH c0 (fun g d => Bs S n m0 g d ∧ True) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hI hS

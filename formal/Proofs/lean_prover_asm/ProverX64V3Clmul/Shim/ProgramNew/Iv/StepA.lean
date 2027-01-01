@@ -52,7 +52,7 @@ theorem ivG_of_pIv {g : Nat → BitVec 64} {d : MachineData} (h : PIv rt r g d) 
 theorem iv_a1 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : RustAllocSpec rt Sc)
     (hS : Sc + fsz ≤ S) (hr : r.Ok rt S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S iv (PIv rt r) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S a1 (PA1 rt r) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', r.At S a1 (PA1 rt r) g' st') st := by
   have hpre := hr.2
   have hfsz : fsz = 544 := rfl
   have hG := ivG_of_pIv hA.p
@@ -110,7 +110,7 @@ theorem iv_a1 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : Rust
 /-- **At `a1`**: a null block ends at `raw_vec::handle_error`; a block is `bk`'s born region. -/
 theorem a1_bk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fsz ≤ S)
     (hr : r.Ok rt S) {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S a1 (PA1 rt r) g st) :
-    Eventually (step1 Host.exe) (fun st' => PnStop st' ∨ ∃ g', r.At S bk (PBk rt r) g' st') st := by
+    Eventually (Host.step) (fun st' => PnStop st' ∨ ∃ g', r.At S bk (PBk rt r) g' st') st := by
   have hpre := hr.2
   have hfsz : fsz = 544 := rfl
   obtain ⟨hG, h74, hcase⟩ := hA.p

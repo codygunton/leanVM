@@ -214,7 +214,7 @@ theorem close_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)}
     (hpc : st.pc = Host.addrOf (k + back)) (hpR : reg st.data pR = p)
     (hcR : cSet = true → reg st.data cR = BitVec.ofNat 64 9223372036854775808)
     (hJ2 : JoinAt p st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + un) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + un) ∧
       (∀ r ∈ Reg64.rsp :: pR :: kr, reg st'.data r = reg st.data r) ∧
       st'.data.df = st.data.df ∧ Kept st.data.dmem st'.data.dmem ∧
       (∀ q, ¬ InRange p poolBytes q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
@@ -380,7 +380,7 @@ theorem unlock_gen (P : MachineState → Prop) (hp : Placed code k) {p : BitVec 
     (hnp : NoPanic st.data.dmem)
     (hP : ∀ (S : SState) (stop : Stop) (st' : MachineState), endOk K (knDrain K kr) K.slots [2] S stop = true →
       Match (unEnv K c p st.data) S st'.data → stop.Ok (unEnv K c p st.data) k st' → P st') :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
       rspOf st'.data = c.base + 16#64 ∧ st'.data.df = st.data.df ∧ P st' ∧
       Kept st.data.dmem st'.data.dmem ∧ st'.data.dmem.get? c.X.it = some 0 ∧
       (∀ q, q ≠ c.X.it → ¬ InRange p poolBytes q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
@@ -510,7 +510,7 @@ theorem unlock_step (hp : Placed code k) {p : BitVec 64} {jt : List (Nat × Nat)
     (hfr : ∀ o, frameFree K o 8 = true → ∀ i < 8,
       st.data.dmem.get? (c.base + BitVec.ofNat 64 (o + i)) =
         d0.dmem.get? (c.base + BitVec.ofNat 64 (o + i))) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
       rspOf st'.data = c.base + 16#64 ∧ st'.data.df = st.data.df ∧
       (∀ r ∈ K.outRegs, reg st'.data r.1 = r.2.eval c d0) ∧
       Kept st.data.dmem st'.data.dmem ∧ st'.data.dmem.get? c.X.it = some 0 ∧
@@ -548,7 +548,7 @@ theorem join_step (hp : Placed code k)
     (hso : SameOutside md.data.dmem st.data.dmem (fun q ↦ scratch md.data (Sd + drainFrame) q ∨
       InRange (c.X.p + BitVec.ofNat 64 poolCounter) 8 q ∨ Bf q ∨
         RtMem σc c.X.T lines md.data.dmem q)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + K.done) ∧
       rspOf st'.data = c.base + 16#64 ∧ st'.data.df = false ∧
       (∀ r ∈ K.outRegs, reg st'.data r.1 = r.2.eval c sh.data) ∧
       Kept st.data.dmem st'.data.dmem ∧

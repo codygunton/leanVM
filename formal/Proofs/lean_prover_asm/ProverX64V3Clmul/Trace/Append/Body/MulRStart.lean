@@ -156,7 +156,7 @@ theorem mul_rstart (hcode : Placed code K0) (h : AppendCallPre rt S Sw Sd C m) {
 end, R12 `C.it`) or a stop. -/
 theorem mul_end_job {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S)
     (h : AppendCallPre rt S Sw Sd C m) {st : MachineState} (hs : MulEnd K0 rt S C m st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ Stp st') st := by
   obtain ⟨m0, σL, -, hT, hhdr, g, -⟩ := hs
   obtain ⟨σT, -, hst, hy, hx, hi, -⟩ := mul_rstart hcode h hT hhdr g
@@ -167,7 +167,7 @@ theorem mul_end_job {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Place
 theorem mul_start_job {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) (hmal : MallocSpec rt S)
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
     (hs : MulStart K0 rt S C m st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ (∃ σT d0, MJob (K0 + b141Offset) rt S m (mulKr C m) (mulCtx C σT d0) st') ∨ Stp st') st :=
   Eventually.bind (append_mulTasks (Stp := Stp) hcode hgrow h hs) fun _ h' ↦
     h'.elim (mul_end_job (Stp := Stp) hcode hmal hres h.toAppendCallPre) fun hst ↦ .done _ (.inr hst)

@@ -28,7 +28,7 @@ open ProverX64V3Clmul.Shim.ExecuteWith (AtFirstOnce OnceLeft)
 def MidPoolOfAt [Host] {Block : Type} (tpr : Bool) (W : BitVec 64 → Prop) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) (k : Nat) (rt : Runtime) (tb : BitVec 64) (off S Sc : Nat) (σs σ0 : RtState) (ms m0 : MachineData)
     (H0 : BitVec 64 → Prop) (x : ProverAsm.Statement.Input) (program : ProverAsm.Model.Shim.Program) (bl : List HeapBlock) (ρ : Nat) (e : Execution (EntryTypes RunTrace Block)) (ks : Blocks) (p : MachineState) : Prop :=
   PoolOf W p.data.dmem ∧ ∃ P ebl kbl σ H, N e P ∧ AtPublished k rt (publishVocab tb off σ0 m0 m0.dmem) bl (withPages e P) ks ebl kbl m0 σ H p ∧
-    Eventually (step1 Host.exe) (fun st ↦ EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e (withPages e P) ks ebl kbl st tpr ∧ TablesBuilt st.data.dmem ∧ PoolOf W st.data.dmem) p
+    Eventually (Host.step) (fun st ↦ EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e (withPages e P) ks ebl kbl st tpr ∧ TablesBuilt st.data.dmem ∧ PoolOf W st.data.dmem) p
 
 /-- **`MidPoolOfAt` with `TOPOLOGY` set at `cpu::prove`'s return.** -/
 abbrev MidPoolOf [Host] {Block : Type} (W : BitVec 64 → Prop) (N : Execution (EntryTypes RunTrace Block) → Nat → Prop) := MidPoolOfAt true W N
@@ -57,17 +57,17 @@ theorem publish_through_mid_pool {tp : Bool} {N : Execution (EntryTypes RunTrace
     -- A representation of the witness that the calls of `execute_once` get; its program is `shimRepr`'s.
     {PR : ProgramRepr} (hPR : ∀ {d p q bl}, PR.programAt d p q bl → shimRepr.programAt d p q bl) (hpre0 : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hin0 : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0)
     (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) {W : BitVec 64 → Prop} (hW : PoolOf W m0.dmem) :
-    Eventually (step1 Host.exe) (fun c ↦ ∃ w, AtWith k m0 w ∧ AtFirstOnce k' w.data c ∧
+    Eventually (Host.step) (fun c ↦ ∃ w, AtWith k m0 w ∧ AtFirstOnce k' w.data c ∧
       ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (PR.only (· = program)) rt So σ0 H0 x program bl true c.data ∧ PoolOf W c.data.dmem ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 →
         ∀ σ1 H1, OnceLeft ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (oneRun e ks) (pagedReprOf Block N) rt So σ0 H0 program true c.data r.data σ1 H1 → PoolOf W r.data.dmem →
-        Eventually (step1 Host.exe) (fun c2 ↦
+        Eventually (Host.step) (fun c2 ↦
           (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ MidPoolOf W N k rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e ks c2) ∨
           fieldOf r.data.dmem (reg c.data .rdi) 0 = 2 ^ 64 - 1 ∧ c2.pc = Kraken.label! executeOnceLabel ∧
             ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 (PR.only (· = program)) rt So σ1 H1 x program bl false c2.data ∧ PoolOf W c2.data.dmem ∧
             ∀ r2 : MachineState, r2.pc = retOf c2.data → rspOf r2.data = rspOf c2.data + 8#64 →
               ExecuteOncePost ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (oneRun e ks) (pagedReprOf Block N) rt So σ1 H1 program false c2.data r2.data → PoolOf W r2.data.dmem →
-              Eventually (step1 Host.exe) (MidPoolOf W N k rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e ks) r2) r)
+              Eventually (Host.step) (MidPoolOf W N k rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e ks) r2) r)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   have hthr : ThreadsStep σs σ0 ms m0 := by
     obtain ⟨_, _, hv, -⟩ := vocab_iff.1 hsh.shared.1
@@ -80,7 +80,7 @@ theorem publish_through_mid_pool {tp : Bool} {N : Execution (EntryTypes RunTrace
     exact ⟨g1, wbl, g2, g3⟩
   have fin : ∀ {st : MachineState}, (∃ P ebl kbl, CpuProve.AtReturn k S m0
       (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn ((publishVocab tb off σ0 m0 m0.dmem).pooled publishVocab_pool W) (pagedReprOf Block N) rt Sc (fun p ↦ callMine S m0 p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
-      (pageReprOf Block N P).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (fun st ↦ (∀ b ∈ bl, b ∉ ebl ++ kbl) →
+      (pageReprOf Block N P).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (fun st ↦ (∀ b ∈ bl, b ∉ ebl ++ kbl) →
         EntryAt rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e (withPages e P) ks ebl kbl st ∧ TablesBuilt st.data.dmem ∧ PoolOf W st.data.dmem) st) →
       MidPoolOf W N k rt tb off S Sc σs σ0 ms m0 H0 x program bl ρ e ks st := fun ⟨P, ebl, kbl, g1, g2, g3⟩ ↦ by
     obtain ⟨m, hc, σ, H, σ', H', R⟩ := g1.call

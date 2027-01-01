@@ -57,7 +57,7 @@ theorem pathB (hp : Placed code k)
     (hmal : MallocSpec rt Sc) (hfold : FoldLadderSpec rt Sc) (hS : Sc + 240 ≤ S)
     (hpre : MleEvalPre rt S σ T pool wp cell sc table point m0)
     {st : MachineState} (H : AtHead k m0 165 st) (hn1 : 1 ≤ (reg m0 .r8).toNat) (hn2 : (reg m0 .r8).toNat ≤ 2) :
-    Eventually (step1 Host.exe) (Goal rt S σ T pool wp cell sc table point m0) st := by
+    Eventually (Host.step) (Goal rt S σ T pool wp cell sc table point m0) st := by
   have hpre' := hpre
   obtain ⟨hdf0, hal16, hrt, -, htab, hlen, hpb, hpl, -, hmo, htabs, -, -, hrg, -, -, -, -, -, -, -⟩ := hpre'
   have hP := hpre.parts

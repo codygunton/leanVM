@@ -41,7 +41,7 @@ theorem segRun_all [Host] {Q : Ctx → MachineState → Prop} {G : Ctx → Prop}
     (R : TurnsTo Q G I Stop) (hkeep : ∀ {c}, G c → PassKeeps c I) (hcG : G c) (hpre : StartPre c)
     (hcpy : ∀ {c}, G c → MemcpySpec c.rt (c.S + walkFrame)) (hdrop : ∀ {c}, G c → DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame))
     (hc : Contracts c.rt S0 tbk cell off) (hS : S0 ≤ c.S) (htb : tbk = c.σ0.tls 0) (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (h0 : I c.x0) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', G c' ∧ Q c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
+    Eventually (Host.step) (fun st' ↦ (∃ c', G c' ∧ Q c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   segRun_passes (fun h ↦ .of_join (hG h) (hcpy h) (hdrop h)) R hkeep hcG hpre hc hS htb hpool h0
 
 end

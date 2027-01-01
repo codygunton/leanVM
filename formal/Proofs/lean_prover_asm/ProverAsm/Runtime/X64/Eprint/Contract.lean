@@ -204,7 +204,7 @@ def WritePost [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (e : BitVe
 /-- **The premise for `core::fmt::write`** with the writer for `stderr` and the message `M`: it returns, and an error has a failed
 `write` on the run through it. It says that the formatting of `M` neither stops nor gives an error of its own. -/
 def FmtWriteSpec [Host] (rt : Runtime) (S : Nat) (e : BitVec 64) (M : Message) : Prop :=
-  ∀ σ m, WritePre rt S σ M m → Eventually (step1 Host.exe)
+  ∀ σ m, WritePre rt S σ M m → Eventually (Host.step)
     (fun st ↦ BackFrom m st ∧ WritePost rt S σ e (WriteOn ⟨m, Kraken.label! fmtWriteLabel⟩ st) m st.data) ⟨m, Kraken.label! fmtWriteLabel⟩
 
 /-- **The same in the execution `t`**, where the call may have no return: a `write` can block. -/

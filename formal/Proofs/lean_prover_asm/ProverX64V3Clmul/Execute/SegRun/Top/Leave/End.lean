@@ -30,7 +30,7 @@ theorem DropsDone.run [Host] {c : Ctx} {s t yp : WalkState GPow} {p : Prediction
     (hfree : FreeSpec c.rt (c.S + WalkMem.walkFrame)) (hcpy : MemcpySpec c.rt (c.S + WalkMem.walkFrame))
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFrame)) (hdc : DispatchCounts c)
     (h : DropsDone c s t yp p n es' bl own σ tb st) (hP : PoolAt c σ tb (bl ++ own) st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ w, Dispatch (segMachine c.plan) p (Pass.bs n c.threads) yp (some w) ∧
         ∃ i es' bl' buf σ' tb', AgainAt c i w es' bl' buf σ' tb' st' ∧ PoolAt c σ' tb' (bl' ++ buf) st'.data.dmem) st := by
   obtain ⟨_, _, -, hm, -⟩ := h.model

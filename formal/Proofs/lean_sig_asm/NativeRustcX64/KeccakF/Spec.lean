@@ -33,7 +33,7 @@ theorem keccakF_spec {k : Nat} (hp : Placed Common.KeccakF.code k) :
   intro m0 hpre
   rw [hp.label NativeRustcX64.Common.KeccakF.entry_at, NativeRustcX64.Common.KeccakF.entryOffset, Nat.add_zero]
   refine Eventually.bind (prologue_step hp hpre) fun st₁ ⟨hA₁, hpc₁⟩ => ?_
-  have hloop := Sym.loop (tr := step1 Host.exe)
+  have hloop := Sym.loop (tr := Host.step)
     (Q := fun st => At m0 24 st.data ∧ st.pc = Host.addrOf (k + NativeRustcX64.Common.KeccakF.b2Offset))
     (fun n st => ∃ i, n = 12 - i ∧ i < 12 ∧ st.pc = Host.addrOf (k + NativeRustcX64.Common.KeccakF.b1Offset) ∧ At m0 (2 * i) st.data)
     (fun n st ⟨i, hn, hi, hpc, hA⟩ => by

@@ -150,7 +150,7 @@ parked and started, to its wake. -/
 theorem wake_headG {k : Nat} (hp : Placed code k) (W : WakeCodeG code R) {Sw : Nat}
     {F p wp : BitVec 64} {v : Reg64 → BitVec 64} {T t : Nat} {d1 : DataMem}
     (hc : WCtx Sw F p wp T d1) {st : MachineState} (h : WHeadG k W F wp v T Sw t d1 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ WHeadG k W F wp v T Sw (t + 1) d1 st' ∨
+    Eventually (Host.step) (fun st' ↦ WHeadG k W F wp v T Sw (t + 1) d1 st' ∨
       WParkG k W F wp v T Sw t d1 st' ∨ WDoneG k W F wp v T Sw d1 st') st := by
   obtain ⟨hpc, ht, hrsp, hdf, hctr, hlim, hwp, hkeep, hwk⟩ := h
   have hst : ∀ q, wakeSt F Sw q → ¬ InRange wp (workerBytes * T) q := fun q hq hin ↦ hc.arrSt q hin hq
@@ -231,7 +231,7 @@ theorem wake_parkG {k : Nat} (hp : Placed code k) (W : WakeCodeG code R) {Sw : N
     {F p wp : BitVec 64} {v : Reg64 → BitVec 64} {T t : Nat} {d1 : DataMem}
     (hc : WCtx Sw F p wp T d1) (hg : GotCtx Sw F wp T d1)
     (hwake : FutexWakeSpec Sw) {st : MachineState} (h : WParkG k W F wp v T Sw t d1 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ WHeadG k W F wp v T Sw (t + 1) d1 st' ∨
+    Eventually (Host.step) (fun st' ↦ WHeadG k W F wp v T Sw (t + 1) d1 st' ∨
       WDoneG k W F wp v T Sw d1 st') st := by
   obtain ⟨⟨-, ht, hrsp, hdf, hctr, hlim, hwp, hkeep, hwk⟩, hpc, honce⟩ := h
   have hlow := hc.low
@@ -399,7 +399,7 @@ theorem wake_loopG {k : Nat} (hp : Placed code k) (W : WakeCodeG code R) {Sw : N
     {F p wp : BitVec 64} {v : Reg64 → BitVec 64} {T : Nat} {d1 : DataMem}
     (hc : WCtx Sw F p wp T d1) (hg : GotCtx Sw F wp T d1) (hwake : FutexWakeSpec Sw) :
     ∀ m t, T - t = m → ∀ st, WHeadG k W F wp v T Sw t d1 st →
-      Eventually (step1 Host.exe) (WDoneG k W F wp v T Sw d1) st := by
+      Eventually (Host.step) (WDoneG k W F wp v T Sw d1) st := by
   intro m
   induction m using Nat.strong_induction_on with
   | _ m ih =>

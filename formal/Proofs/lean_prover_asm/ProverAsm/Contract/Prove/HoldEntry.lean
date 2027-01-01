@@ -432,7 +432,7 @@ theorem prove_call (he : EntryBase c x R) (hr : RunOk PR c x r)
     (hAw : At2 (c.watch H Q).k (c.watch H Q).m0 frameSize (c.watch H Q).Out NoH callProve P g s
     (rtRel (c.watch H Q).σ₀.own))
     (hrw : Rt (c.watch H Q) (r.elems 0 ++ r.wb ++ r.bl) r.dh s.data.dmem) :
-    Eventually (step1 Host.exe) (AtCpuProve H Q PR c x) s := by
+    Eventually (Host.step) (AtCpuProve H Q PR c x) s := by
   have hp := hA.p
   refine At2.walk hpl hA wCallProve ⟨rfl, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have hA0 : callProve.rs[0]? = some (17, frameSize + 8) := rfl
@@ -571,7 +571,7 @@ theorem prove_call (he : EntryBase c x R) (hr : RunOk PR c x r)
 theorem prove_watched (hc : c = b.watch H Q) (he0 : EntryBase b x R) (K : HoldEntry b H R)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k) (hr : RunOk PR b x r) {g : Nat → BitVec 64}
     {s : MachineState} (hA : At2 c.k c.m0 frameSize c.Out NoH callProve (QCall c x r) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (AtCpuProve H Q PR b x) s := by
+    Eventually (Host.step) (AtCpuProve H Q PR b x) s := by
   have hq := hA.p
   have hAb := at_base (P' := QCall b x r) hc hA rfl (rt_held K hc hq.rt)
     ⟨rt_base K hc hq.rt, hq.df, hq.gw, hq.rate, hq.g23, by subst hc; exact hq.buf,
@@ -594,9 +594,9 @@ theorem bad_base (K : HoldEntry b H R) (hc : c = b.watch H Q) {g : Nat → BitVe
 theorem startOk_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : EntryBase b x R) (K : HoldEntry b H R)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
     (hbad : ∀ {r g s}, RunOk PR b x r → At2 c.k c.m0 frameSize c.Out NoH (lEntry L2 true) (PEntry C c x r true) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) E s) {g : Nat → BitVec 64} {s : MachineState}
+      Eventually (Host.step) E s) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH startOk (QStartOk PR c x) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H Q PR b x st ∨ E st) s := by
+    Eventually (Host.step) (fun st ↦ AtCpuProve H Q PR b x st ∨ E st) s := by
   obtain ⟨r, hr, hrt, hdf, hg66, hg67, hd, hso⟩ := hA.p
   have he : EntryBase c x R := by rw [hc]; exact K.hyp he0
   have hpl : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k := by rw [hc]; exact hp
@@ -621,7 +621,7 @@ theorem startOk_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : E
       (startOk.dirty ++ [(0, 0, frameSize)]).all (covered sigBad [] startOk (lEntry L2 true)) =
         true →
       r.W C c x = ⟨ProverAsm.Model.Shim.statusBadInput, 0, 0, none⟩ →
-      Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H Q PR b x st ∨ E st) s1 := by
+      Eventually (Host.step) (fun st ↦ AtCpuProve H Q PR b x st ∨ E st) s1 := by
     intro S s1 hm hpc hok hcv hW
     obtain ⟨hgw, -, -, -⟩ := start_ghosts he hr hso (σ := sigBad)
       (fun _ _ h ↦ lookup_append_of h) rfl rfl hA hg66 hg67 hd
@@ -633,7 +633,7 @@ theorem startOk_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : E
       edgeOk2 sigStart startOk callProve 6 S [(0, 0, frameSize)] = true →
       (startOk.dirty ++ [(0, 0, frameSize)]).all (covered sigStart [] startOk callProve) = true →
       x.rho < 2 ^ 32 → ¬ (c.cap ≠ 0 ∧ c.buf.toNat = 0) →
-      Eventually (step1 Host.exe) (fun st ↦ AtCpuProve H Q PR b x st ∨ E st) s1 := by
+      Eventually (Host.step) (fun st ↦ AtCpuProve H Q PR b x st ∨ E st) s1 := by
     intro S s1 hm hpc hok hcv hrho hbuf
     obtain ⟨hgw, h22, h23, hpub⟩ := start_ghosts he hr hso (σ := sigStart) (fun _ _ h ↦ h) rfl rfl
       hA hg66 hg67 hd
@@ -689,9 +689,9 @@ theorem startOk_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : E
 theorem started_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : EntryBase b x R) (K : HoldEntry b H R)
     (hp : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code b.k)
     (hbad : ∀ {r g s}, RunOk PR b x r → At2 c.k c.m0 frameSize c.Out NoH (lEntry L2 true) (PEntry C c x r true) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) E s) (hfail : ∀ {s σ}, EntryReturn C b x s → RtNow c σ s.data.dmem → E s) {g : Nat → BitVec 64} {s : MachineState}
+      Eventually (Host.step) E s) (hfail : ∀ {s σ}, EntryReturn C b x s → RtNow c σ s.data.dmem → E s) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨
+    Eventually (Host.step) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨
       E st) s := by
   have he : EntryBase c x R := by rw [hc]; exact K.hyp he0
   have hpl : Placed ProverX64V3Clmul.Prove.LeanvmProverProve.code c.k := by rw [hc]; exact hp
@@ -779,7 +779,7 @@ theorem started_ends {E : MachineState → Prop} (hc : c = b.watch H Q) (he0 : E
 /-- **`started_final` with `H` held** at the call of `cpu::prove`, which is not reached if `start` failed. The other end is the return: nothing allocates after `start`. -/
 theorem started_held (hc : c = b.watch H Q) (G : HeldStarted PR b H x R) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH started (QStarted PR c x) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨
+    Eventually (Host.step) (fun st ↦ (AtCpuProve H Q PR b x st ∧ fieldOf s.data.dmem c.res 0 ≠ 2 ^ 64 - 1) ∨
       EntryReturn C b x st) s :=
   started_ends hc G.he G.off G.hp (fun hr hB ↦ (entry2_ended G.he hr G.hp G.hfree G.hdrop (bad_base G.off hc hB)).mono fun _ h ↦ h.1) (fun h _ ↦ h) hA
 

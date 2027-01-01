@@ -89,7 +89,7 @@ theorem tailEnv_of (hp : Placed code k) (hS : Sc + 912 ≤ S) (hst : ∀ st, All
 /-- **The whole code of `layout_of`.** -/
 theorem layoutOf_run (hp : Placed code k) (hS : Sc + 912 ≤ S) (hst : ∀ st, AllocStop st → Stp st)
     (C : CalL Stp rt Sc) (h : LayoutOfFormatPre rt S σ0 lb lm rows m0) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (st1.pc = retOf m0 ∧ rspOf st1.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st1 ↦ (st1.pc = retOf m0 ∧ rspOf st1.data = rspOf m0 + 8#64 ∧
       LayoutOfPost rt S σ0 lb lm rows m0 st1.data) ∨ Stp st1) ⟨m0, Host.addrOf k⟩ := by
   have hX : Ctx rt S σ0 lb lm rows m0 := ⟨h.1, by show 912 ≤ S; omega⟩
   have e : TailEnv Stp rt S Sc σ0 m0 k := tailEnv_of hp hS hst h

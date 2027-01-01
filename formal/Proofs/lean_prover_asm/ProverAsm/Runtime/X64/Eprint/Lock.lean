@@ -172,7 +172,7 @@ private theorem lwalk (hp : NativeRustcX64.Placed code k) (hr : Run rt σ0 σ (L
     (hkn : AllOf (fun w ↦ ∀ i < w.n, m.dmem.get? ((envL mu m0 m ex (Host.addrOf (k + j)).toBitVec).base w.r + BitVec.ofNat 64 (w.off + i)) =
       some (byteOf (w.v.eval (envL mu m0 m ex (Host.addrOf (k + j)).toBitVec)) i)) kn) {R : MachineState → Prop}
     (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (envL mu m0 m ex (Host.addrOf (k + j)).toBitVec) k st' → (envL mu m0 m ex (Host.addrOf (k + j)).toBitVec).WFRo →
-      Run rt σ0 σ (LW S mu m0) m0 st'.data → Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Run rt σ0 σ (LW S mu m0) m0 st'.data → Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   subst hst hn
   have hown : ∀ {p}, LW S mu m0 p → ¬ σ.own p ∧ (st.data.dmem.get? p).isSome := fun {p} h ↦
     ⟨hr.not_own (wr H h).1 (wr H h).2.1, hr.kept p (wr H h).1 (wr H h).2.1⟩
@@ -354,7 +354,7 @@ private theorem body_ok (h : Bd rt S σ0 mu m0 σ m) (hsp : rspOf m = fr m0 + 8#
 
 /-- **A free lock is taken.** -/
 theorem lock_takes (H : LockPre rt S σ0 mu m0) (hS : 80 ≤ S) (hp : NativeRustcX64.Placed code k) (h0 : WordAt m0.dmem mu 4 0) :
-    Eventually (step1 Host.exe) (fun st ↦ BackFrom m0 st ∧ RtPost rt S σ0 σ0 (InRange mu 4) m0 st.data ∧ WordAt st.data.dmem mu 4 1) ⟨m0, Kraken.label! entryLabel⟩ := by
+    Eventually (Host.step) (fun st ↦ BackFrom m0 st ∧ RtPost rt S σ0 σ0 (InRange mu 4) m0 st.data ∧ WordAt st.data.dmem mu 4 1) ⟨m0, Kraken.label! entryLabel⟩ := by
   rw [show Kraken.label! entryLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have hz : ∀ {a : BitVec 64}, a + BitVec.ofInt 64 0 = a := BitVec.add_zero _
   have k1 : ∀ i < 4, m0.dmem.get? (mu + BitVec.ofNat 64 (0 + i)) = some (byteOf 0#64 i) := WordAt.bytes (x := 0#64) (by
@@ -389,7 +389,7 @@ theorem lock_takes (H : LockPre rt S σ0 mu m0) (hS : 80 ≤ S) (hp : NativeRust
 /-- **With a held lock the function comes to a futex wait.** -/
 theorem lock_waits (H : LockPre rt S σ0 mu m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
     (h0 : WordAt m0.dmem mu 4 1 ∨ WordAt m0.dmem mu 4 2) :
-    Eventually (step1 Host.exe) (AtWait rt S S0 σ0 mu m0) ⟨m0, Kraken.label! entryLabel⟩ := by
+    Eventually (Host.step) (AtWait rt S S0 σ0 mu m0) ⟨m0, Kraken.label! entryLabel⟩ := by
   rw [show Kraken.label! entryLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have hz : ∀ {a : BitVec 64}, a + BitVec.ofInt 64 0 = a := BitVec.add_zero _
   have hsp : rspOf m0 = rspOf m0 - 80#64 + 80#64 := by rw [BitVec.sub_add_cancel]
@@ -413,7 +413,7 @@ theorem lock_waits (H : LockPre rt S σ0 mu m0) (hS : 80 + S0 ≤ S) (hp : Nativ
 wait, and `hrt`, `hsp`, `hB` are `AtWait`. -/
 theorem lock_waits_again (H : LockPre rt S σ0 mu m0) (hS : 80 + S0 ≤ S) (hE : ErrnoLocationSpec rt S0 e) {c r : MachineState}
     (hp : NativeRustcX64.Placed code k) (hrt : retOf c.data = Host.addrOf (k + 66)) (hsp : rspOf c.data = fr m0) (hB : Bd rt S σ0 mu m0 σ c.data)
-    (hb : BackFrom c.data r) (hq : WaitPost rt S0 σ c.data r.data) : Eventually (step1 Host.exe) (AtWait rt S S0 σ0 mu m0) r := by
+    (hb : BackFrom c.data r) (hq : WaitPost rt S0 σ c.data r.data) : Eventually (Host.step) (AtWait rt S S0 σ0 mu m0) r := by
   obtain ⟨⟨σ', q1, q2, q3, q4⟩, q5⟩ := hq
   have hS' : 80 ≤ S := by omega
   have hB1 := back H hS hB hsp q1 q2 q3 q4 q5

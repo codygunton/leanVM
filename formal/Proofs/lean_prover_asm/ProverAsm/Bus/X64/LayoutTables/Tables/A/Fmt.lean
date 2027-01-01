@@ -216,7 +216,7 @@ theorem a_fmt (hfmt : FormatTo Stp rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Tables
     (hrec : ∀ q ∈ (rA n ps).recs, q.1 + q.2 ≤ o ∨ o + 24 ≤ q.1) (hrec2 : ∀ q ∈ (rA n ps).recs, q.1 + q.2 ≤ 2072)
     {sh : FmtShape} {v : Nat} (hPc : ∀ σ, RtOk rt σ0 m0 σ st1.data → FormatPreI rt Sr σ sh v st1.data)
     (hsz : Wide Stp ∨ (sh.result v).utf8ByteSize ≤ 2 ^ 60) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (fun g' d => AFacts rt σ0 m0 (rA n (ps ++ [(o, sh.result v)])) [] g' d ∧ True) g' st2) st1 := by
   have hb0 : (A.envAt k g st.data).regions[0]? = some (fr0 m0, 2072) := frame_region hA hA0
   have hrdi1 : reg st1.data .rdi = fr0 m0 + BitVec.ofNat 64 o := by
@@ -478,7 +478,7 @@ theorem fmt_call_lit (hp : Placed code k) (hfmt : FormatTo Stp rt Sr) (hSr : Sr 
     (hsz : Wide Stp ∨ (p ++ displayUsize v).utf8ByteSize ≤ 2 ^ 60)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A (fun g d => AFacts rt σ0 m0 (rA n cbP) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (fun g d => AFacts rt σ0 m0 (rA n (cbP ++ [(1416, p ++ displayUsize v)])) [] g d ∧ True) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hA0, hB0, hd, hlO, hbn, hr10, hBr, hBal, hBb, hborn, h53, h54, hw1, hw2, S0, hw, hret, hok2, hcv, hrsp, hrdi,
@@ -502,7 +502,7 @@ theorem fmt_call_pair (hp : Placed code k) (hfmt : FormatTo Stp rt Sr) (hSr : Sr
     (hsz : Wide Stp ∨ ("in" ++ "_" ++ displayUsize v).utf8ByteSize ≤ 2 ^ 60)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A (fun g d => AFacts rt σ0 m0 (rA n cbP) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (fun g d => AFacts rt σ0 m0 (rA n (cbP ++ [(88, "in" ++ "_" ++ displayUsize v)])) [] g d ∧ True) g' st') st := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hA0, hB0, hd, hlO, hbn, hr10, hBr, hBal, hBb, hborn, h53, h54, hw1, hw2, S0, hw, hret, hok2, hcv, hrsp, hrdi,
@@ -525,7 +525,7 @@ theorem fmt_push_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS :
     (hc : chkPush A B n o = true) (hn : n < 137) (ho : 8 ≤ o) (ho' : o + 24 ≤ 2064) {x : String}
     (hx : keccakColumnsRs.getD n "" = x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 A (fun g d => AFacts rt σ0 m0 (rA n (cbP ++ [(o, x)])) [] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 B
       (fun g d => AFacts rt σ0 m0 (rA (n + 1) cbP) [] g d ∧ True) g' st') st := by
   obtain ⟨hA0, hB0, hlO, hr10, hBr10, hBal, hBb, hborn, h53, h54, hw1, hw2, S0, hw, hok, hcv, hcp, hun⟩ :=
     chkPush_spec hc

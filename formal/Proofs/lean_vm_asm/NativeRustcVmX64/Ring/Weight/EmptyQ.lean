@@ -74,7 +74,7 @@ abbrev EmptyDone (m : MachineData) (k : Nat) (s : MachineState) :=
 private theorem oneTurn (hp : Placed code k) (h : RingWeightPre m)
     (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) (hnr : 0 < nR m) (hnq : nQ m = 0)
     {n : Nat} {s : MachineState} (hn : n < 64) (hpc : s.pc = Host.addrOf (k + b22Offset))
-    (I : EmptyInv m n s.data) : Eventually (step1 Host.exe) (fun s' ↦
+    (I : EmptyInv m n s.data) : Eventually (Host.step) (fun s' ↦
       EmptyDone m k s' ∨ (s'.pc = Host.addrOf (k + b22Offset) ∧ n + 1 < 64 ∧ EmptyInv m (n + 1) s'.data)) s := by
   have hCoeff : ArrOk m (cPtr m) 64 N := h.2.2.2.2.1
   let rs := [(off (cPtr m) (24 * n), 24)]
@@ -177,7 +177,7 @@ private theorem oneTurn (hp : Placed code k) (h : RingWeightPre m)
 private theorem loopEmpty (hp : Placed code k) (h : RingWeightPre m)
     (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost) (hnr : 0 < nR m) (hnq : nQ m = 0)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + b22Offset)) (I : EmptyInv m 0 s.data) :
-    Eventually (step1 Host.exe) (EmptyDone m k) s := by
+    Eventually (Host.step) (EmptyDone m k) s := by
   refine Sym.loop (fun t st ↦ st.pc = Host.addrOf (k + b22Offset) ∧
       ∃ n, n < 64 ∧ t = 64 - n ∧ EmptyInv m n st.data) ?_ ⟨hpc, 0, by decide, rfl, I⟩
   intro t st ⟨hpc, n, hn, hT, hi⟩
@@ -193,7 +193,7 @@ theorem emptyQPath (hp : Placed code k) (h : RingWeightPre m)
     (hnr : 0 < nR m) (hnq : nQ m = 0) (hr12 : reg st.data .r12 = cPtr m)
     (hbytes : localWord m st.data 72 (BitVec.ofNat 64 (24 * nR m)))
     (hcptr : localWord m st.data 80 (cPtr m)) (hout : localWord m st.data 128 (out m))
-    (hpow : PowAt m st.data (P m 0)) : Eventually (step1 Host.exe) (Goal m) st := by
+    (hpow : PowAt m st.data (P m 0)) : Eventually (Host.step) (Goal m) st := by
   have hr : exec b21 stk = some (after b21 stk, .fall) := run_b21.trans (by rw [after_eq run_b21])
   have hwf := wfBare (ret := 0) h hc
   obtain ⟨hmid, hmem, hbx, hbp, h12, h0, h1, h2⟩ := initCert

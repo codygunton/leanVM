@@ -133,7 +133,7 @@ section
 variable [H : Host] {On : Int64 → Prop} {env : Env} {code : List Directive} {k n i : Nat} {jt : List (Nat × Nat)} {cuts : List Nat} {S : SState} {lv lv' : List Leaf}
 
 /-- A run at the host with all code but the first `n` directives at `k` masked is a run of steps from these directives. -/
-theorem unmask_body {P : MachineState → Prop} {s : MachineState} (h : Eventually (step1 (@Host.exe (H.mask (OffBody k n)))) P s) : Eventually (stepOn (InBody k n)) P s := by
+theorem unmask_body {P : MachineState → Prop} {s : MachineState} (h : Eventually (@Host.step (H.mask (OffBody k n))) P s) : Eventually (stepOn (InBody k n)) P s := by
   refine (eventually_unmask h).of_imp fun s P ⟨hx, hs⟩ ↦ ⟨?_, hs⟩
   refine Classical.byContradiction fun hn ↦ hx fun a _ ha hz ⟨j, hj, e⟩ ↦ hn ⟨j, hj, e ▸ hz, ?_⟩
   rw [← ha, e]

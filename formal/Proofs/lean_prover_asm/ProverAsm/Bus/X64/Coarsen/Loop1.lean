@@ -53,7 +53,7 @@ def σE : List (Nat × Sym) :=
 
 /-- **From the entry to the first loop's head.** -/
 theorem entry_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => ∃ g, At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h1 (PH1 rt σ0 m0 ones) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hA := (entry_at (k := k) hpre hS).toRel (rel := rtRel σ0.own)
@@ -152,7 +152,7 @@ theorem h1_vars {g : Nat → BitVec 64} {d : MachineData} (j : Nat) : (h1.envAt 
 theorem h1_step (hp : Placed code k) (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h1 (PH1 rt σ0 m0 ones) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ones m0 st' ∨
+    Eventually (Host.step) (fun st' => Done rt S σ0 ones m0 st' ∨
       At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 ones) g st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hrt, j, hj, hpos, h21, hout⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wH1 ⟨trivial, trivial, trivial⟩ ?_
@@ -423,7 +423,7 @@ theorem l1_regions (hpre : CoarsenPre rt S σ0 ones m0) (hS : 96 ≤ S) {g : Nat
 theorem l1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 96 ≤ S)
     (hpre : CoarsenPre rt S σ0 ones m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 ones) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h1 (PH1 rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧
         jOf m0 g' = jOf m0 g + 1) ∨
       (∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 m0 ones) g' st' (rtRel σ0.own) ∧

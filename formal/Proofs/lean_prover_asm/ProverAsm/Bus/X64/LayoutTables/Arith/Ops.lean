@@ -150,7 +150,7 @@ theorem a_bytecode (hbc : BytecodeTo Stp rt Sr) (hSr : bytecodeStack Sr 0 + 688 
     (hP : ∀ d2, P (gC [] [] [] (A.envAt k g st.data) d2))
     (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel))
     (hsmall : Wide Stp ∨ ops.length + 1 < 2 ^ 32 := by exact .inr (by decide +kernel)) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
       (Held rt σ0 m0 688 P { r0 with fl := some (f.bytecode pc cnt op ops) } []) g' st2) st1 := by
   have hS : 688 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   have hC := ctx h hS
@@ -258,7 +258,7 @@ theorem a_memCols (hmc : MemoryColsTo Stp rt Sr) (hSr : memoryColsStack Sr 0 + 6
     (hQ : ∀ d2, Q (gC [] [] [] (A.envAt k g st.data) d2))
     (hlen : 0 < cs.length ∧ cs.length ≤ 3 := by decide +kernel)
     (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel)) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
       (Held rt σ0 m0 688 Q { r0 with fl := some (f.memoryCols fA cnt cs), fs := fs0 } []) g' st2) st1 := by
   have hS : 688 ≤ S := le_trans (Nat.le_add_left _ _) hSr
   have hC := ctx h hS

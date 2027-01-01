@@ -192,13 +192,13 @@ include hp e
 
 /-- **The epilogue.** -/
 theorem at211 (h : Q rt S σ0 take R m0 8 σ P C E L D N ex st.data) (hF : Fin p n m0.dmem st.data.dmem P E.toNat)
-    (hpc : st.pc = Host.addrOf (k + 211)) : Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st :=
+    (hpc : st.pc = Host.addrOf (k + 211)) : Eventually (Host.step) (Goal rt S σ0 take m0 p n) st :=
   h.st.go0 (n := 2) e.c hp w211 hpc 0 [] (hw P C E L D N) [] h.hr
     ⟨fun _ hf ↦ .done _ (h.ret e hF hf rfl (by decide +kernel)), trivial⟩
 
 /-- The return with no number. -/
 theorem at208 (h : Q rt S σ0 take R m0 8 σ P C E L D N ex st.data) (hF : Fin p n m0.dmem st.data.dmem P E.toNat)
-    (hpc : st.pc = Host.addrOf (k + 208)) : Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st :=
+    (hpc : st.pc = Host.addrOf (k + 208)) : Eventually (Host.step) (Goal rt S σ0 take m0 p n) st :=
   h.st.go0 (n := 2) e.c hp w208 hpc 0 [] (hw P C E L D N) [] h.hr
     ⟨fun _ hf ↦ .done _ (h.ret e hF hf rfl (by decide +kernel)), trivial⟩
 
@@ -206,7 +206,7 @@ omit hp in
 /-- `close`. -/
 theorem close_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E L D N ex st.data) {j : Nat}
     (hpc : st.pc = Kraken.label! "close" ∧ retOf st.data = Host.addrOf (k + j)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
       ∃ σ', Q rt S σ0 take R m0 8 σ' P C E L D N [] st'.data ∧
         ∀ q, InBlks (bl P C L D) q → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
   have hS := D'.close.2
@@ -217,7 +217,7 @@ theorem close_call (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 0 σ P C E L 
 /-- **The line trimmed**, and its number. -/
 theorem at224 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D N ex st.data)
     (hF : Fin p n m0.dmem st.data.dmem P E.toNat) (hstr : StrAt st.data.dmem L N.toNat)
-    (hpc : st.pc = Host.addrOf (k + 224)) : Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
+    (hpc : st.pc = Host.addrOf (k + 224)) : Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
   refine h.st.go0 (n := 2) e.c hp w224 hpc 227 [] (hw P C E L D N) [(0, 0, 8)] h.hr ⟨fun st1 hf ↦ ?_, trivial⟩
   have hS := D'.trim.2
   have h1 := h.leaf hf (d := 0) rfl rfl rfl rfl
@@ -250,7 +250,7 @@ theorem at224 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D N e
 /-- **The file read**: close it. -/
 theorem at221 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D N ex st.data)
     (hF : Fin p n m0.dmem st.data.dmem P E.toNat) (hstr : StrAt st.data.dmem L N.toNat)
-    (hpc : st.pc = Host.addrOf (k + 221)) : Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
+    (hpc : st.pc = Host.addrOf (k + 221)) : Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
   refine h.st.goS (n := 2) (l := "close") e.c hp w221 (by unfold Slot; decide +kernel) rfl hpc 224 [] (hw P C E L D N)
     [(0, 0, 8)] h.hr ⟨fun st1 hf ↦ ?_, trivial⟩
   have hk := h.keep e hf rfl
@@ -263,12 +263,12 @@ theorem at221 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D N e
 theorem at194 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D N ex st.data)
     (hF : Fin p n m0.dmem st.data.dmem P E.toNat) (hstr : StrAt st.data.dmem L N.toNat)
     (herr : reg st.data .rax ≠ 0#64 → IoErrOk (reg st.data .rdx))
-    (hpc : st.pc = Host.addrOf (k + 194)) : Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
+    (hpc : st.pc = Host.addrOf (k + 194)) : Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
   have shut : ∀ {lf : Leaf} {st1 : MachineState}, Lf rt S 496 σ0 take R (hd m0) m0 σ (bl P C L D) [] (hw P C E L D N)
       (wenv 496 m0 (hdr (hd m0) ++ []) [(gotAddr "close", 8)] st.data (Host.addrOf (k + 208)).toBitVec) k [(0, 0, 8)]
         st.data lf st1 → Q rt S σ0 take R m0 0 σ P C E L D N [] st1.data →
       (st1.pc = Kraken.label! "close" ∧ retOf st1.data = Host.addrOf (k + 208)) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st1 := fun {lf st1} hf h1 hpc1 ↦ by
+      Eventually (Host.step) (Goal rt S σ0 take m0 p n) st1 := fun {lf st1} hf h1 hpc1 ↦ by
     have hk := h.keep e hf rfl
     refine Eventually.bind (close_call e D' h1 hpc1) fun st2 ⟨h2, σ', h3, h4⟩ ↦ ?_
     exact at208 hp e h3 (hF.keep fun i hi ↦ (h4 _ (h.path' hi)).trans
@@ -287,7 +287,7 @@ theorem at194 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D N e
 /-- **The file open or not**: if it is, read it. -/
 theorem at187 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64 ex st.data)
     (hF : Fin p n m0.dmem st.data.dmem P E.toNat)
-    (hpc : st.pc = Host.addrOf (k + 187)) : Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
+    (hpc : st.pc = Host.addrOf (k + 187)) : Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
   refine h.st.go0 (n := 2) e.c hp w187 hpc 194 [] (hw P C E L D 0#64) [(0, 0, 8), (0, 432, 436)] h.hr
     ⟨fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, trivial⟩
   · have hk := h.keep e hf rfl
@@ -337,7 +337,7 @@ theorem at187 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#6
 theorem at174 (D' : Deps rt S tb s) (h : Q rt S σ0 take R m0 8 σ P C E L D 0#64 ex st.data)
     (hF : Fin p n m0.dmem st.data.dmem P E.toNat)
     (herr : reg st.data .r13 = 0#64 ∨ IoErrOk (reg st.data .r12))
-    (hpc : st.pc = Host.addrOf (k + 174)) : Eventually (step1 Host.exe) (Goal rt S σ0 take m0 p n) st := by
+    (hpc : st.pc = Host.addrOf (k + 174)) : Eventually (Host.step) (Goal rt S σ0 take m0 p n) st := by
   refine h.st.go0 (n := 2) e.c hp w174 hpc 0 [] (hw P C E L D 0#64) [] h.hr
     ⟨fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, trivial⟩
   · have hk := h.keep e hf rfl

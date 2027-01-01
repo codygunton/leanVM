@@ -67,7 +67,7 @@ theorem kec_dispatch (hd : ClaimDrains rt Sd C.cell C.off) (h : AppendCallSite r
     (r : KRaw rt S C m σT dT σ hc cp dp dJ st.data) (J : JobSt S C m .kec hv dp cp σ st.data)
     (hw : PoolWayNew rt C m σ l st.data.dmem) (hpc : st.pc = Host.addrOf (K0 + b701Offset)) (hrsp : reg st.data .rsp = C.F)
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_634" ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_634" ∧
       ∃ md dout σ2 l2, KDispatched rt Sd C m hv l σ cp dp st.data.dmem md dout σ2 l2 st'.data) st := by
   have hP := h.toAppendCallPre
   have hF : FrameFit S C.F := hP.frameFit

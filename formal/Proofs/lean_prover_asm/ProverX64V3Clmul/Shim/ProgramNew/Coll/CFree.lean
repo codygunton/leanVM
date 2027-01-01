@@ -52,7 +52,7 @@ theorem free_call (hfree : FreeSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok rt 
     (hfr : ∀ d2 : MachineData, Fresh2 r.m0 d2 (Out r.σ0 S r.m0) B g p)
     (hP : ∀ d2 : MachineData, RtIn Tb rt r.σ0 r.m0 (nb.erase x) d2 →
       AgreeBlks (nb.erase x) st.data.dmem d2.dmem → P' g d2) :
-    Eventually (step1 Host.exe) (fun st2 => r.At S B P' g st2) st1 := by
+    Eventually (Host.step) (fun st2 => r.At S B P' g st2) st1 := by
   have hpre := hr.2
   have hS : fsz ≤ S := by omega
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf
@@ -171,7 +171,7 @@ theorem alloc_call (hra : RustAllocSpec rt Sc) (hSc : Sc + fsz ≤ S) (hr : r.Ok
     (hP : ∀ (d2 : MachineData) (g' : Nat → BitVec 64), (∀ q, q ≠ 73 → g' q = g q) →
       (g' 73 = 0 ∨ (RtIn Tb rt r.σ0 r.m0 (nb ++ [(g' 73, n)]) d2 ∧ AgreeBlks nb st.data.dmem d2.dmem ∧
         Mapped d2.dmem (g' 73) n ∧ NoWrap (g' 73) n)) → P' g' d2) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', r.At S B P' g' st2) st1 := by
+    Eventually (Host.step) (fun st2 => ∃ g', r.At S B P' g' st2) st1 := by
   have hpre := hr.2
   have hS : fsz ≤ S := by omega
   have hk1 : Kept st.data.dmem st1.data.dmem := hm.kept_ro hA.wf

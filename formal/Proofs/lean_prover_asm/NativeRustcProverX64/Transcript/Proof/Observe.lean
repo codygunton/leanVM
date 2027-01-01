@@ -59,7 +59,7 @@ and the function returns. -/
 theorem room_spec (hp : Placed code k) {m0 m : MachineData} (hpre : ObservePre m0) {c : Nat}
     (hc : c < 4) (hcnt : (state m0 m0).drop 232 = wordBytes c.toUInt64)
     (hm : Match (entryEnv k m0) (roomS c) m) :
-    Eventually (step1 Host.exe) (Done m0 c) ⟨m, Host.addrOf (k + b5Offset)⟩ := by
+    Eventually (Host.step) (Done m0 c) ⟨m, Host.addrOf (k + b5Offset)⟩ := by
   have g := geo_of hpre
   have hwf := wf_entry (k := k) hpre
   have hfrN := frm_toNat g
@@ -106,7 +106,7 @@ stored at lane 0, and the function returns. -/
 theorem full_spec (hp : Placed code k)
     (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 m : MachineData} (hpre : ObservePre m0) (hm : Match (entryEnv k m0) countS m) :
-    Eventually (step1 Host.exe) (Done m0 4) ⟨m, Host.addrOf (k + b2Offset)⟩ := by
+    Eventually (Host.step) (Done m0 4) ⟨m, Host.addrOf (k + b2Offset)⟩ := by
   have g := geo_of hpre
   have gr := geoRc_of hpre
   have hwf := wf_entry (k := k) hpre

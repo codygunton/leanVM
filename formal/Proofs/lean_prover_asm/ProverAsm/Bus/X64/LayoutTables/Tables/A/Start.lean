@@ -65,7 +65,7 @@ theorem born6 {c : Cut2} (hc : c.born = [6]) {buf : Bool} (hr : c.rs.take 10 = r
 /-- **`malloc(6)`**, from `aE` to `aM0`. -/
 theorem aE_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 aE (AFacts rt σ0 m0 { vec := false } []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 aM0 (fun g d => AMal rt σ0 m0 { vec := false } [] 103 6 g d ∧ True) g' st')
       st := by
   have hS : 2064 ≤ S := by omega
@@ -89,7 +89,7 @@ theorem aE_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 
 theorem aM0_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 aM0 (fun g d => AMal rt σ0 m0 { vec := false } [] 103 6 g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 aB0 (fun g d => AFacts rt σ0 m0 { vec := false } [(g 103, 6)] g d ∧ True) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wAM0 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),

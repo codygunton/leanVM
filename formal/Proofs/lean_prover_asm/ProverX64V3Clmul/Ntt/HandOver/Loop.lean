@@ -24,7 +24,7 @@ variable [Host] {x : Ctx} {code : List Directive} {k : Nat}
 theorem task_step (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) {G : BitVec 64 → Prop}
     {σ : RtState} {t : Nat} {st : MachineState} (hd : Head x G σ t st.data)
     (hpc : st.pc = Host.addrOf (k + x.L.head)) (hR : x.ReadyE t) :
-    Eventually (step1 Host.exe) (Out x k t) st := by
+    Eventually (Host.step) (Out x k t) st := by
   refine (to_sink (Rd := fun _ ↦ True) (Wr := fun _ ↦ True) (fun _ _ h ↦ Kraken.Effects.AllAcc.all h) C hp
     ⟨fun _ _ _ _ ↦ trivial, fun _ _ ↦ trivial⟩ h.num h.frNw
     (fun i hi ↦ hd.acc.kept _ (h.frSafe i hi).not_rtMem (h.frSafe i hi).2.2.1) (h.words hd.keep)
@@ -39,7 +39,7 @@ entry. -/
 theorem loop (h : x.Ok) (C : HoCode code x.L) (hp : Placed code k) :
     ∀ n t (G : BitVec 64 → Prop) (σ : RtState) (st : MachineState), x.c.stop - t ≤ n → Head x G σ t st.data →
       st.pc = Host.addrOf (k + x.L.head) → x.ReadyE t →
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (Host.step) (fun st' ↦ AtStop st' ∨
         (st'.pc = Host.addrOf (k + x.L.exit) ∧ Exit x st'.data)) st
   | 0, _, _, _, _, hn, hd, _, _ => absurd hd.hi (by omega)
   | n + 1, t, _, _, st, hn, hd, hpc, hR =>

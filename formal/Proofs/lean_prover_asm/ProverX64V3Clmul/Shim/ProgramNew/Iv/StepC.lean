@@ -78,7 +78,7 @@ variable [Host] {rt : Runtime} {S Sc : Nat} {r : Run}
 theorem kh_fr (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hfree : FreeSpec rt Sc)
     (hS : Sc + fsz ≤ S) (hr : r.Ok rt S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S kh (PKh rt r) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S fr (PFr rt r) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', r.At S fr (PFr rt r) g' st') st := by
   have hpre := hr.2
   have hfsz : fsz = 544 := rfl
   obtain ⟨hG, h73, ⟨hdf0, σ1, hB⟩, hiv⟩ := hA.p
@@ -135,7 +135,7 @@ theorem kh_fr (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hfree : Fr
 theorem fr_a2 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : RustAllocSpec rt Sc)
     (hS : Sc + fsz ≤ S) (hr : r.Ok rt S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S fr (PFr rt r) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', r.At S a2 (PA2 rt r) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', r.At S a2 (PA2 rt r) g' st') st := by
   have hpre := hr.2
   have hfsz : fsz = 544 := rfl
   obtain ⟨hG, ⟨hdf0, σ1, hB⟩, hiv⟩ := hA.p
@@ -191,7 +191,7 @@ theorem fr_a2 (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hra : Rust
 `PChunk 0`. -/
 theorem a2_chunk (hp : Placed ProverX64V3Clmul.Isa.ProgramNew.code r.k) (hS : fsz ≤ S)
     (hr : r.Ok rt S) {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S a2 (PA2 rt r) g st) :
-    Eventually (step1 Host.exe) (fun st' => PnStop st' ∨ r.In S chunk (PChunk rt r 0) st') st := by
+    Eventually (Host.step) (fun st' => PnStop st' ∨ r.In S chunk (PChunk rt r 0) st') st := by
   have hpre := hr.2
   have hfsz : fsz = 544 := rfl
   obtain ⟨hG, hiv, h64, hcase⟩ := hA.p

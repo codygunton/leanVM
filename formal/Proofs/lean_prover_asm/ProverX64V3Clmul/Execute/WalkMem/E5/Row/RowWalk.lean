@@ -80,8 +80,8 @@ theorem krowWalk (hpl : Placed ExecuteMem.code k) (h : On c s L m) (hF : FrameAt
       WordAt st.data.dmem (Q + BitVec.ofNat 64 (176 * r) + BitVec.ofNat 64 164) 4 fp →
       WordAt st.data.dmem (Q + BitVec.ofNat 64 (176 * r) + BitVec.ofNat 64 168) 4 ub →
       reg st.data .rdi = BitVec.ofNat 64 pc → reg st.data .r13 = reg y .r13 →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨y, Host.addrOf (k + 6596)⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨y, Host.addrOf (k + 6596)⟩ := by
   obtain ⟨S0, w0, hmem1, hrsp1, hbx1, hbp1, h14a, hK1⟩ := k0_ok
   obtain ⟨S1, S1', l, w1, hmem2, hrsp2, h15b, hbxb, h14b, hbpb, hK2⟩ := k1_ok
   obtain ⟨S2, w2, hrow⟩ := row_ok

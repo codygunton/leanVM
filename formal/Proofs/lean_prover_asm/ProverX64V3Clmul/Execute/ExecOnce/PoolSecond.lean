@@ -65,21 +65,21 @@ theorem to_second_once_pool {hV : HasPool V} {W : BitVec 64 → Prop} (hWm : Poo
       (∀ b ∈ bl ++ ebl ++ kbl, ¬ Meets H b) → RunSeg (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r m → HeldIn (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 r H → ExecutionArgs m0 m →
       BlocksAt (OwnBlocks σ0 H0) m0 Sc r H (ebl ++ kbl) m → PoolOf W m.dmem →
       (∀ u : MachineState, u.pc = retOf m → rspOf u.data = rspOf m + 8#64 → ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl ρ r H m u.data →
-        Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V.topoed C rt S Z x program ρ σ0 H0 m0 st.data) u) →
-      Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
+        Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V.topoed C rt S Z x program ρ σ0 H0 m0 st.data) u) →
+      Eventually (Host.step) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec rt Sc) (hSo : So + 672 ≤ Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (step1 Host.exe) (fun c ↦ ∃ w, AtWith kp m0 w ∧ AtFirstOnce kw w.data c ∧
+    Eventually (Host.step) (fun c ↦ ∃ w, AtWith kp m0 w ∧ AtFirstOnce kw w.data c ∧
       ExecuteOncePre ((V.pooled hV W).topoIf tp) (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR rt So σ0 H0 x program bl true c.data ∧
       ∀ r : MachineState, r.pc = retOf c.data → rspOf r.data = rspOf c.data + 8#64 → ∀ σ1 H1, OnceLeft ((V.pooled hV W).topoIf tp) R XR rt So σ0 H0 program true c.data r.data σ1 H1 →
-        Eventually (step1 Host.exe) (fun c2 ↦ (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ (∃ i ebl kbl, CpuProve.AtReturn kp S m0
+        Eventually (Host.step) (fun c2 ↦ (fieldOf r.data.dmem (reg c.data .rdi) 0 ≠ 2 ^ 64 - 1 ∧ (∃ i ebl kbl, CpuProve.AtReturn kp S m0
           (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn (V.pooled hV W) XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl c2 ∧
-          (XR' i).execAt c2.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) c2)) ∨
+          (XR' i).execAt c2.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (Stp' i ebl kbl) c2)) ∨
           fieldOf r.data.dmem (reg c.data .rdi) 0 = 2 ^ 64 - 1 ∧ c2.pc = Kraken.label! executeOnceLabel ∧
             ExecuteOncePre ((V.pooled hV W).topoIf tp) (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 PR rt So σ1 H1 x program bl false c2.data ∧
             ∀ r2 : MachineState, r2.pc = retOf c2.data → rspOf r2.data = rspOf c2.data + 8#64 → ExecuteOncePost ((V.pooled hV W).topoIf tp) R XR rt So σ1 H1 program false c2.data r2.data →
-              Eventually (step1 Host.exe) (fun st ↦ ∃ i ebl kbl, CpuProve.AtReturn kp S m0
+              Eventually (Host.step) (fun st ↦ ∃ i ebl kbl, CpuProve.AtReturn kp S m0
           (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn (V.pooled hV W) XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
-          (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) st) r2) r)
+          (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (Stp' i ebl kbl) st) r2) r)
       ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   obtain rfl : (reg m0 .r9).toNat = ρ := hpre.2.2.2.2.2.2.2.2.2.1
   obtain ⟨hg, hobj', hpre'⟩ := seg_pre hpre hsh hin hu hl hZ hO
@@ -97,7 +97,7 @@ theorem to_second_once_pool {hV : HasPool V} {W : BitVec 64 → Prop} (hWm : Poo
   obtain rfl : pc = Host.addrOf kw := hw.pc.trans (hpw.label (j := 0) rfl)
   have fin : ∀ st, ExecuteWith.Done ((V.pooled hV W).topoIf tp) C XR rt Sc σ0 H0 x program w st → (fun st ↦ ∃ i ebl kbl, CpuProve.AtReturn kp S m0
           (fun m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn (V.pooled hV W) XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) ebl kbl st ∧
-          (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (step1 Host.exe) (Stp' i ebl kbl) st) st := by
+          (XR' i).execAt st.data.dmem (CpuProve.base m0 + BitVec.ofNat 64 384) e ebl ∧ Eventually (Host.step) (Stp' i ebl kbl) st) st := by
     rintro st ⟨d1, d2, d3⟩
     obtain ⟨i, ebl, kbl, e1, e2, e3⟩ := hw.rest_back_known (Ex := fun bl m m' ebl kbl ↦ ∃ σ H σ' H', SharedReturn (V.pooled hV W) XR rt Sc (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0 e ks bl σ H σ' H' m m' ebl kbl) hp hρ hpre' hC hX hLn (K := PoolOf W)
       (fun _ _ hd hp ↦ hp.step fun q hq ↦ hd q (.inl (.inl (.inr (.inl (.inl (hV hsh.1 q hq))))))) (fun _ _ _ _ ⟨_, _, _, _, hE⟩ ↦ hE.unpooled.2) (rt' := segRt (sharedRt rt V.topoed.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) Z (view σ0 H0 (outKept σ0 m0 H0)) m0)
@@ -107,7 +107,7 @@ theorem to_second_once_pool {hV : HasPool V} {W : BitVec 64 → Prop} (hWm : Poo
     subst hq
     obtain ⟨r, H, hr1, hr2, hr3, hr4, hr5, hr6, hr7⟩ := execution_unseg_back hu hg hm hk
     have after : ∀ u : MachineState, u.pc = retOf m → rspOf u.data = rspOf m + 8#64 → ExecutionSharedRet V.topoed C rt Sc x program e ks ebl kbl (reg m0 .r9).toNat r H m u.data →
-        Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V.topoed C rt S Z x program (reg m0 .r9).toNat σ0 H0 m0 st.data) u := by
+        Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V.topoed C rt S Z x program (reg m0 .r9).toNat σ0 H0 m0 st.data) u := by
       refine fun u u1 u2 u3 ↦ (hafter u u1 u2 (hr7 C _ u3)).mono fun f ⟨a, b, s1, hr, d1, d2, bl', d3, d4⟩ ↦ ?_
       obtain ⟨r1, rfl, hr, hs⟩ := rtPostW_unseg_at hv hu hZ hr
       have d4 := owned_unseg hu d4 hs

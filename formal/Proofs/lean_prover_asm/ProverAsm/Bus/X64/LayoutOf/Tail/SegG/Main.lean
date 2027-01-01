@@ -213,7 +213,7 @@ theorem cto_step {jt : List (Nat × Nat)} {l : Label} {args : List (Reg64 × Sym
     (hap : ∀ m, (obs m).length ≤ 1) (hPre : ∀ σ m, (∀ q ∈ args, reg m q.1 = q.2.eval (A.envAt k g st.data)) →
       Q m.dmem → Pre σ m) (hQ : Stays R Q') (hsub : ∀ d, Q d → Q' d)
     (hA : AtO z k nb [1] A (fun _ ↦ gv ++ R) (fun _ ↦ Q) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ AtO z k nb [1] B (fun _ ↦ R) (fun _ ↦ Q') g st1 ∨ Stp st1) st := by
+    Eventually (Host.step) (fun st1 ↦ AtO z k nb [1] B (fun _ ↦ R) (fun _ ↦ Q') g st1 ∨ Stp st1) st := by
   refine call_to hp hck hA hd fun Sy st1 hm hpc ok ck hrg ↦ ?_
   refine (AtO.callH (P' := fun came g' d ↦ came = [] ∧ g' = g ∧ Q' d) O hA hm hpc hspec ok (by rw [hz]; exact ck)
     (by rw [hz]; exact hS) .rfl (fun a h ↦ by rw [hb] at h; exact (inRegions_nil h).elim) (fun σ H hsp b hb' ↦ ?_) ?_
@@ -252,7 +252,7 @@ def Qo (P : (Nat → BitVec 64) → DataMem → Prop) (kap : List Nat) (g : Nat 
 /-- **The call of `stack_offsets`.** -/
 theorem offs_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hstk : StackTo Stp rt Sc) (hk : KapOk kap) (hP : Keeps 42 bl P)
     (hA : AtO (lz rt S σ0 m0) k 8 [1] c1047 (fun _ ↦ B1047 bl g) (fun _ ↦ P1047 P kap g) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', (g' 94).toNat = (stackOffsetsRs (szOf kap)).2 ∧ 108 ≤ (g' 98).toNat ∧
+    Eventually (Host.step) (fun st1 ↦ (∃ g', (g' 94).toNat = (stackOffsetsRs (szOf kap)).2 ∧ 108 ≤ (g' 98).toNat ∧
       AtO (lz rt S σ0 m0) k 8 [1] o1 (fun _ ↦ Lo bl g') (fun _ ↦ Qo P kap g') g' st1) ∨ Stp st1) st := by
   have hlen := szOf_length (kap := kap)
   have hle := szOf_le hk

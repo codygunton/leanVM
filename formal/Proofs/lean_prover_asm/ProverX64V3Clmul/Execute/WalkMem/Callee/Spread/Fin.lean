@@ -100,7 +100,7 @@ theorem fin_tail (hP : c.Pre) (hfree : FreeSpec c.rt c.S) {st : MachineState}
     {ret : MemHdrs → MachineData → Prop}
     (hret : ∀ m', (∀ q, InRange c.out errBytes q → m'.dmem.get? q = st.data.dmem.get? q) →
       ret s.hm m') :
-    Eventually (step1 Host.exe) (Fin c s.x (tmp.erase (reg st.data .rdi, n)) ret) st := by
+    Eventually (Host.step) (Fin c s.x (tmp.erase (reg st.data .rdi, n)) ret) st := by
   have hT := hP.1.rt.1.1
   have e : c.T = c.S + 352 := rfl
   have hsub := hP.within (m := st.data) (by rw [hrsp]; omega) (by rw [hrsp])

@@ -246,7 +246,7 @@ theorem commit_call_two (hF : HostFacts G C) (hT : ThreadFacts C) (hP : CodePlac
     (hfit : RuntimeFits (wrt 64) 64) (hL : CContracts (wrt 64) 64 tbP)
     (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64) :
     ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
-      Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! transformLabel ∧
+      Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! transformLabel ∧
         retOf st.data = Host.addrOf (k + 3568) ∧
           TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 sT 2 pE wE cellW (scW C) (zs 1024) (mC G C)
             st.data ∧ ∃ σ, (wrtR 64 0x1000000).Inv σ st.data.dmem) ⟨mC G C, Host.addrOf (k + 3267)⟩ := by
@@ -266,9 +266,9 @@ theorem commit_transform_two (hF : HostFacts G C) (hT : ThreadFacts C) (hP : Cod
     (hR : RuntimeContracts (wrt 64) 64 (jobStack 64) tbP cellW (C scratchDtpoffLabel)) (hbc : BcmpSpecDf 64)
     (hroom : Rooms (wrtR 64) False 64 ∧ ∀ r, FreeSpec (wrtR 64 r) 64) :
     ∃ k, NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
-      Eventually (step1 Host.exe) (fun s ↦ s.pc = Kraken.label! transformLabel ∧
+      Eventually (Host.step) (fun s ↦ s.pc = Kraken.label! transformLabel ∧
         TransformCall (wrt 64) (transformStack 64) (sinkStack 64) 4 sT 2 pE wE cellW (scW C) (zs 1024) (mC G C) s.data ∧
-        Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3568) ∧
+        Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3568) ∧
           TransformReturn (wrt 64) (transformStack 64) 4 sT 2 pE wE cellW (scW C) (zs 1024) (mC G C) s.data st.data) ∨
             AtStop st) s) ⟨mC G C, Host.addrOf (k + 3267)⟩ := by
   obtain ⟨k, hp⟩ := (CommitCode.of_placed hP).prove

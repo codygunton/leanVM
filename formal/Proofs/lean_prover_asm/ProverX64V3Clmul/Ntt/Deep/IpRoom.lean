@@ -32,7 +32,7 @@ leaves room for `a`. -/
 def SinkRoom [Host] (rt : Runtime) (Rm : Nat → Runtime) (S : Nat) (sink : Sink) (j : SinkJob) (J : BitVec 64 → Prop)
     (H : DataMem → List (BitVec 64 × Nat)) (A : Nat) : Prop :=
   ∀ a σ k first xs m, SinkCalled rt S sink j J H σ k first xs m → (Rm (A + a)).Inv σ m.dmem →
-    Eventually (step1 Host.exe) (RetOf (fun m m' => ∃ σ', SinkBack rt S j J H σ σ' first xs m m' ∧
+    Eventually (Host.step) (RetOf (fun m m' => ∃ σ', SinkBack rt S j J H σ σ' first xs m m' ∧
       (Rm a).Inv σ' m'.dmem) m) ⟨m, sink.entry⟩
 
 /-- **The room at position `e` of block `i`**: for five own segments of at most `Ao` bytes and one call of the sink of
@@ -101,7 +101,7 @@ theorem ip_room (h : IpRun D x k ka kf kr N0 P Bad c m0) (L : RoomLib D.rt Rm (D
     (hready : ∀ t < c.stop, BlockReady P.j P.first P.k P.blk t D.mem)
     (hB : ∀ q, JobByte P.J P.H D.mem q → D.mem.get? q = B.get? q)
     (hroom : (Rm (c.stop * (5 * alignedRoom (askMost x) + As) + alignedRoom (askMost x) + a)).Inv D.σ D.mem) :
-    Eventually (step1 Host.exe) (fun st => ∃ γ, IpFin D c m0 (γ.tok c.worker) st ∧
+    Eventually (Host.step) (fun st => ∃ γ, IpFin D c m0 (γ.tok c.worker) st ∧
       Alone D x k ka kf P B c m0 c.stop γ st.data.dmem ∧ (Rm a).Inv γ.rt st.data.dmem) ⟨m0, D.job.entry⟩ := by
   have h0 : Left Rm m0 c.stop (alignedRoom (askMost x)) As a 0 0 (entGhost D) ⟨m0, D.job.entry⟩ := by
     refine ⟨⟨c.stop * (5 * alignedRoom (askMost x) + As) + alignedRoom (askMost x) + a, ?_, ?_⟩,

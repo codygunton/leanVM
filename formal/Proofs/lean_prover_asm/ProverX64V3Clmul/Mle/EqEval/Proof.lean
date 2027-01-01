@@ -242,7 +242,7 @@ theorem final_of_ret {r x : List E} {m0 d : MachineData} (hst : StackOk m0 0)
 theorem iter (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEvalPre r x m0)
     {i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 12))
     (hL : LoopAt r x m0 st.data i) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 12) ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 12) ∧
       LoopAt r x m0 st'.data (i + 1)) ∨ Final r x m0 st') st := by
   obtain ⟨hrs, -, hrnw, hxs, -, hxnw, -, -, -, -, -, hout, hnw, hst, happ⟩ := hpre
   have hi := hL.lt
@@ -328,7 +328,7 @@ theorem iter (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEv
   subst hpc1
   have hk20 : mulProg.IsInfixAt Host.prog (k + 20) := mulProg_eq ▸ hp.1.slice' 20 49 (by rw [code_len]; decide)
   refine eventually_trans _ _ _ _ (eventually_of_directives hk20
-    (Q := Eventually (step1 Host.exe) fun st' ↦ (st'.pc = Host.addrOf (k + 12) ∧
+    (Q := Eventually (Host.step) fun st' ↦ (st'.pc = Host.addrOf (k + 12) ∧
       LoopAt r x m0 st'.data (i + 1)) ∨ Final r x m0 st') ?_) fun _ h ↦ h
   rw [mulProg_length, sizesFrom_eq_ofFn]
   refine EqEval.mul_spec _ d1 _ _ _ a b (hz1.trans ha1) ?_ (regs_get_low _ _)
@@ -425,7 +425,7 @@ theorem iter (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEv
 theorem loop (hp : Placed code k) {r x : List E} {m0 : MachineData} (hpre : EqEvalPre r x m0) :
     ∀ (e i : Nat) (st : MachineState), e = min r.length x.length - i →
       st.pc = Host.addrOf (k + 12) → LoopAt r x m0 st.data i →
-      Eventually (step1 Host.exe) (Final r x m0) st := by
+      Eventually (Host.step) (Final r x m0) st := by
   intro e
   induction e with
   | zero => intro i st he _ hL; have := hL.lt; omega

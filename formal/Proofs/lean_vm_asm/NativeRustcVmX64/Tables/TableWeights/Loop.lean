@@ -40,7 +40,7 @@ private theorem after_load {E : Env} {A B : SState} {s t : MachineData} {c : Nat
 /-- Read the challenge and, on the in-bounds branch only, its equality-point coordinate. -/
 theorem head_step (hp : Placed code k) (hpre : TableWeightsPre m) {c : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b10Offset)) (hI : It m c s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b3Offset) ∧ Ready m c s'.data) s := by
+    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + b3Offset) ∧ Ready m c s'.data) s := by
   obtain ⟨hS, _, _, _, hE, hPt, _⟩ := hpre
   let e := elemEnv m s.data F (reg m .r8) c
   obtain ⟨hwf, hm, hv⟩ := hI.body.elem hS hF (SliceIn.of_ok hPt) hI.lt
@@ -100,7 +100,7 @@ theorem head_step (hp : Placed code k) (hpre : TableWeightsPre m) {c : Nat} {s :
 /-- Commit the sixth product, and compare the incremented input pointer to the one-past end. -/
 theorem finish_turn (hp : Placed code k) (hpre : TableWeightsPre m) {c : Nat} {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b9Offset)) (hI : Round m c 6 s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦
+    Eventually (Host.step) (fun s' ↦
       (s'.pc = Host.addrOf (k + b10Offset) ∧ It m (c + 1) s'.data) ∨
       (s'.pc = Host.addrOf (k + b12Offset) ∧ Fin m s'.data)) s := by
   obtain ⟨hS, _, _, _, _, hPt, _⟩ := hpre

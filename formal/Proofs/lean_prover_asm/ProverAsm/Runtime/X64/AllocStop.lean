@@ -30,7 +30,7 @@ def AllocStopIf [Kraken.Labels] (c : Prop) (st : MachineState) : Prop := AtStop 
 /-- **A contract whose run returns or reaches `AllocStopIf c`**: `SpecOrStop` with `AllocStopIf`. -/
 def SpecOrAllocIf [Host] (c : Prop) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) :
     Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe)
+  ∀ m, P m → Eventually (Host.step)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AllocStopIf c st) ⟨m, entry⟩
 
 /-- **`T < 2 ^ 56`**, so `128 * T < 2 ^ 63`: a `c` for sizes that are at most `128` bytes for each of `T` threads. -/

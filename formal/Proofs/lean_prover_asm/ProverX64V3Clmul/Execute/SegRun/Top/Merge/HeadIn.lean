@@ -217,7 +217,7 @@ def HeadInWalk [Host] (c : Ctx) : Prop :=
   ∀ (L nc nd : Nat) (ob cp dp : BitVec 64) (fp nf sr dn : Nat) (st : MachineState),
     InPre c L nc nd ob cp dp fp nf sr dn st →
       (∀ j < L, ∃ v, WordAt st.data.dmem (slot ob j) 8 v ∧ v < 2 ^ 63) →
-      Eventually (step1 Host.exe) (InPost c L nc nd ob cp dp fp nf sr dn st.data.dmem) st
+      Eventually (Host.step) (InPost c L nc nd ob cp dp fp nf sr dn st.data.dmem) st
 
 /-- **What the outputs' drops leave** at directive `i` (`drop_glue::<Out>`): their blocks are no longer
 the function's; the callees' environment and the objects, which hold `w` and the steps `es`, as they
@@ -258,7 +258,7 @@ def HeadInDrop [Host] (c : Ctx) : Prop :=
     RanKeep c yp p n ob pg obl (c.es0 ++ es') bl own σ tb st.data.dmem →
     ObjsHeld c σ tb st.data.dmem w (c.es0 ++ es') bl →
     (∃ j < segmentCount n c.threads, WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) →
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       ∃ own' σ', own' ⊆ own ∧ SiteIn c σ' tb (bl ++ own') st'.data.dmem ∧
         WalkMem.LinksKept c.ma st.data.dmem st'.data.dmem ∧ FailPost c yp n bl own' σ' tb st') st
 
@@ -763,7 +763,7 @@ theorem headIn [ObPin] (hL : Layout c) (hW : HeadInWalk c)
     (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
     (hln : ObPin.links → ExecOnce.LinksStatic st.data.dmem c.ma)
     (hall : ∀ j < segmentCount n c.threads, ¬ WordAt st.data.dmem (slot ob j) 8 (2 ^ 64 - 1)) :
-    Eventually (step1 Host.exe) (fun st' ↦ MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
+    Eventually (Host.step) (fun st' ↦ MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
       MergeHead c s t yp p n 0 es' bl own σ tb st') st := by
   have hso := hR.base.sofar
   have hG := hK.keep
@@ -881,7 +881,7 @@ theorem ran_next [ObPin] (hL : Layout c) (hW : HeadInWalk c) (hD : HeadInDrop c)
     (hC : RanCounts c ob (segmentCount n c.threads) st.data.dmem) (hpin : ObPin.holds ob)
     (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
     (hln : ObPin.links → ExecOnce.LinksStatic st.data.dmem c.ma) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       (MergeAt c 2241 s t yp p n 0 es' bl own σ tb st' ∧
         MergeHead c s t yp p n 0 es' bl own σ tb st') ∨
       ∃ own' σ', own' ⊆ own ∧ Fail c s t yp p n es' bl own' σ' tb st') st := by

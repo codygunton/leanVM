@@ -157,8 +157,8 @@ theorem ta_mem [Kraken.Labels] {E : Env} : gOf σTa0 E 260 = (Sym.load 3 736 8).
 theorem ta_walk (hX : X.Ok) (M : MemL X mm hd) {p : Prediction Arg} {k : Nat} (hA : X.At ta nb (ArgT p k nb) g st)
     (kH : ∀ (ctrl : BitVec 64) (T : RawTable Nat Cell), T.Rep ProverAsm.Model.Segments.foldHash
         (seedMap (ProverAsm.Model.Segments.predArgs p k)) → ∀ g' st',
-      X.At hl nb (TQ mm hd ctrl T nb (HeadQ mm ctrl T 0 0 0)) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      X.At hl nb (TQ mm hd ctrl T nb (HeadQ mm ctrl T 0 0 0)) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hgs, -, ⟨σ, hS⟩, ctrl, T, hD, hrep, h253, h254, h255⟩ := hA.p
   obtain ⟨w1, w2, w3⟩ := M.words hX hS
   have hb3 : (ta.envAt X.c.k g st.data).base 3 = X.c.ma :=
@@ -185,11 +185,11 @@ theorem ta_walk (hX : X.Ok) (M : MemL X mm hd) {p : Prediction Arg} {k : Nat} (h
 /-- **The head** (1383): no item left and every bucket memory's cell (`kE`), a bucket (`kB`), or none in this group
 (`kG`). -/
 theorem hl_step (hX : X.Ok) (hA : X.At hl nb (TQ mm hd ctrl T nb (HeadQ mm ctrl T G j0 v)) g st)
-    (kE : AllEq mm T → ∀ g' st', X.At fr nb (TQ mm hd ctrl T nb fun _ ↦ True) g' st' → Eventually (step1 Host.exe) R st')
+    (kE : AllEq mm T → ∀ g' st', X.At fr nb (TQ mm hd ctrl T nb fun _ ↦ True) g' st' → Eventually (Host.step) R st')
     (kB : ∀ i g' st', X.At hk nb (TQ mm hd ctrl T nb (BucketQ mm ctrl T G j0 v i)) g' st' →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kG : ∀ g' st', X.At hg nb (TQ mm hd ctrl T nb (GroupQ mm ctrl T G j0 v)) g' st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   obtain ⟨-, -, ⟨σ, hS⟩, hD, -, hSc'⟩ := hA.p
   have hSc : Scan T mm ctrl (ren g) G j0 v v := hSc'
   have hle : v ≤ T.fullList.length := hSc.le
@@ -239,9 +239,9 @@ theorem hl_step (hX : X.Ok) (hA : X.At hl nb (TQ mm hd ctrl T nb (HeadQ mm ctrl 
 /-- **The next group** (1388 to itself or 1399). -/
 theorem hg_step (hX : X.Ok) (hA : X.At hg nb (TQ mm hd ctrl T nb (GroupQ mm ctrl T G j0 v)) g st)
     (kB : ∀ i g' st', X.At hk nb (TQ mm hd ctrl T nb (BucketQ mm ctrl T (G + 1) 0 v i)) g' st' →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kG : ∀ g' st', X.At hg nb (TQ mm hd ctrl T nb (GroupQ mm ctrl T (G + 1) 0 v)) g' st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   obtain ⟨-, -, ⟨σ, hS⟩, hD, -, hSc, hv, hz⟩ := hA.p
   obtain ⟨hnx, -⟩ := (hSc.it hv).next hD.shape hz
   have hb13 : (hg.envAt X.c.k g st.data).base 13 = g 258 :=
@@ -286,8 +286,8 @@ theorem hg_step (hX : X.Ok) (hA : X.At hg nb (TQ mm hd ctrl T nb (GroupQ mm ctrl
 /-- **Past the groups without a full bucket**, by induction on the groups left. -/
 theorem groups_walk (hX : X.Ok)
     (kB : ∀ G i j0 g' st', X.At hk nb (TQ mm hd ctrl T nb (BucketQ mm ctrl T G j0 v i)) g' st' →
-      Eventually (step1 Host.exe) R st') : ∀ (N G j0 : Nat) (g : Nat → BitVec 64) (st : MachineState), T.mask < 16 * G + N →
-      X.At hg nb (TQ mm hd ctrl T nb (GroupQ mm ctrl T G j0 v)) g st → Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : ∀ (N G j0 : Nat) (g : Nat → BitVec 64) (st : MachineState), T.mask < 16 * G + N →
+      X.At hg nb (TQ mm hd ctrl T nb (GroupQ mm ctrl T G j0 v)) g st → Eventually (Host.step) R st := by
   intro N
   induction N with
   | zero =>

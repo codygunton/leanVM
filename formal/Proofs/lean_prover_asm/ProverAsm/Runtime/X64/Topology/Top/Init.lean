@@ -371,14 +371,14 @@ variable [Host] {k k' : Nat} {rt : Runtime} {Sc : Nat} {σ : RtState} {tb : BitV
 
 /-- A run from `st`, given from its data at the address `st` is at. -/
 theorem run_at {R : MachineState → Prop} {st : MachineState} {pc : Int64} (hpc : st.pc = pc)
-    (h : Eventually (step1 Host.exe) R ⟨st.data, pc⟩) : Eventually (step1 Host.exe) R st := by
+    (h : Eventually (Host.step) R ⟨st.data, pc⟩) : Eventually (Host.step) R st := by
   obtain ⟨d, q⟩ := st
   subst hpc
   exact h
 
 /-- **From the entry to `Once::call`.** -/
 theorem to_once (hp : NativeRustcX64.Placed codeI k) (h : Entry rt Sc σ tb m0) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! onceCallLabel ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! onceCallLabel ∧
       retOf st.data = Host.addrOf (k + 17) ∧ AtOnce m0 st.data) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hr := h.r0
   have hb := h.ib_toNat
@@ -410,7 +410,7 @@ theorem to_once (hp : NativeRustcX64.Placed codeI k) (h : Entry rt Sc σ tb m0) 
 /-- **The closure**, from where `Once::call` calls it. -/
 theorem closure (hp : NativeRustcX64.Placed codeC k') (hcore : PerfCoresIn Stp rt Sc tb) (h : Entry rt Sc σ tb m0) (a : AtOnce m0 m)
     (hcb : OnceCallback rt (Sc + 16) σ m m1) (ht0 : addrOf topologyLabel ≠ 0) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m1 ∧ rspOf st.data = rspOf m1 + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m1 ∧ rspOf st.data = rspOf m1 + 8#64 ∧
       OnceReturn σ m m1 st.data ∧ ClosPost rt Sc σ tb m0 st.data) ∨ AtStop st ∧ Stp st) ⟨m1, Host.addrOf (k' + 0)⟩ := by
   obtain ⟨⟨j, hj, hrj⟩, hal, hdi, hdf, hk1, hs1, hrt1⟩ := hcb
   have hr := h.r0
@@ -721,7 +721,7 @@ theorem back (hp : NativeRustcX64.Placed codeI k) (h : Entry rt Sc σ tb m0) (a 
     (hw0 : WordAt st.data.dmem (reg m .rdi) 4 0)
     (hs2 : SameOutside m2.dmem st.data.dmem
       (fun p ↦ InRange (reg m .rdi) 4 p ∨ scratch m (Sc + 16 + onceFrame) p)) :
-    Eventually (step1 Host.exe) (Goal rt Sc σ tb m0 Stp) st := by
+    Eventually (Host.step) (Goal rt Sc σ tb m0 Stp) st := by
   obtain ⟨σ', T, hB, w1, w2, hT1, hT2, hrand⟩ := hc
   have hr := h.r0
   rw [a.rdi] at hw0 hs2
@@ -791,7 +791,7 @@ theorem back (hp : NativeRustcX64.Placed codeI k) (h : Entry rt Sc σ tb m0) (a 
 /-- **The setup with `TOPOLOGY` fresh.** -/
 theorem init_fresh (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k') (honce : OnceCallSpec rt (Sc + 16))
     (hcore : PerfCoresIn Stp rt Sc tb) (ht0 : addrOf topologyLabel ≠ 0) (h : Entry rt Sc σ tb m0) :
-    Eventually (step1 Host.exe) (Goal rt Sc σ tb m0 Stp) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (Host.step) (Goal rt Sc σ tb m0 Stp) ⟨m0, Host.addrOf (k + 0)⟩ := by
   refine Eventually.bind (to_once hp h) fun st1 ⟨hpc1, hret1, a⟩ ↦ ?_
   have hr := h.r0
   have hm : (rspOf st1.data).toNat = (rspOf m0).toNat - 48 := by rw [a.rsp, h.ib_toNat]
@@ -850,7 +850,7 @@ theorem init_done {S T : Nat} (hp : NativeRustcX64.Placed codeI k) (h0 : RtPre r
     (hmp : Mapped m0.dmem (addrOf topologyLabel) 24) (hnw : NoWrap (addrOf topologyLabel) 24)
     (hoff : ∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m0 (Sc + 176) p) (hdf : m0.df = false)
     (ht : TopologyAt T m0.dmem) (hT : T < 2 ^ 64) (hS : S = Sc) :
-    Eventually (step1 Host.exe) (Goal rt S σ tb m0 Stp) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (Host.step) (Goal rt S σ tb m0 Stp) ⟨m0, Host.addrOf (k + 0)⟩ := by
   subst hS
   have h1 := h0.1.1
   have h2 := h0.1.2.1
@@ -897,7 +897,7 @@ theorem topologyInit_df (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX
     (hcore : PerfCoresIn Stp rt Sc tb) (ht0 : addrOf topologyLabel ≠ 0) : TopologyInitDfIn Stp rt (Sc + 176) tb := by
   rintro σ m0 ⟨pre, rfl, map, nw, off, got, rdy, srdy, kept, us, ⟨vt, vnw, voff⟩, rnd, im, err, errOff, df, al⟩
   rw [show Kraken.label! topologyInitLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
-  have fin : Eventually (step1 Host.exe) (Goal rt Sc σ (σ.tls 0) m0 Stp) ⟨m0, Host.addrOf (k + 0)⟩ := by
+  have fin : Eventually (Host.step) (Goal rt Sc σ (σ.tls 0) m0 Stp) ⟨m0, Host.addrOf (k + 0)⟩ := by
     rcases rdy with word | ⟨T, hT, ht⟩
     · refine init_fresh hp hp' honce hcore ht0 ⟨pre, map, nw, fun p hp ↦ ⟨(off p hp).1, fun ⟨r, hr, h⟩ ↦ ?_, fun r hr h ↦ ?_⟩,
         kept, got, err, errOff, df, al, word, fun p hp ↦ (off p hp).2.1, vt, vnw,

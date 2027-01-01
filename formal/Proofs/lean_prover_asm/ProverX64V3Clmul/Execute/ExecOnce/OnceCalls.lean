@@ -177,7 +177,7 @@ theorem calls_of_shared [WalkMem.SitesLaw] {V : ExecVocab} {c0 : Call} {R : BitV
       (fun _ ↦ False) b1 g E (EoDone c0 program.decoded.prog.length program.decoded.hints ctrl N g E) ph)
     (hp : PlanDone k (onceCall V rt S σ H program m) program.decoded.prog.length program.decoded.hints M (fun _ ↦ False)
       b1 g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       AtCalls k (onceCall V rt S σ H program m) (program.decoded.compiled program.decoded.hints)
         program.decoded.witness wb x.prog x.input.word0 x.input.word1 seg st') st := by
   obtain ⟨hwf, hEn⟩ := hsp.plan hv program.decoded.witness
@@ -217,7 +217,7 @@ theorem dispatch_of_entry_of {V : ExecVocab} {W : BitVec 64 → Prop} (hW : Pool
       HeldLinkOf (PoolOf W) V.Sh (readyVocab tb cell off σs ms) rt (ImgRw tb) r d Hq) :
     ∃ ctrl N, HintMapAt (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) m.dmem (reg m .rsi)
         program.decoded.hints ctrl N ∧
-      Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (g : Nat → BitVec 64) (b1 E : List Region) (ph : Nat → PartHdr)
+      Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (g : Nat → BitVec 64) (b1 E : List Region) (ph : Nat → PartHdr)
         (M : DataMem → Prop) (T : Nat),
         PlanParts (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) (onceCall V rt S σ H program m)
             program.decoded.prog.length program.decoded.hints M (fun _ ↦ False) b1 g E
@@ -274,7 +274,7 @@ theorem dispatch_of_entry_at {V : ExecVocab} (hpl : Placed code k)
       HeldLink V.Sh (readyVocab tb cell off σs ms) rt (ImgRw tb) r d Hq) :
     ∃ ctrl N, HintMapAt (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) m.dmem (reg m .rsi)
         program.decoded.hints ctrl N ∧
-      Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (g : Nat → BitVec 64) (b1 E : List Region) (ph : Nat → PartHdr)
+      Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (g : Nat → BitVec 64) (b1 E : List Region) (ph : Nat → PartHdr)
         (M : DataMem → Prop) (T : Nat),
         PlanParts (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) (onceCall V rt S σ H program m)
             program.decoded.prog.length program.decoded.hints M (fun _ ↦ False) b1 g E
@@ -299,7 +299,7 @@ theorem dispatch_of_entry {V : ExecVocab} (hpl : Placed code k)
       HeldLink V.Sh (readyVocab tb cell off σs ms) rt (ImgRw tb) r d Hq) :
     ∃ ctrl N, HintMapAt (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) m.dmem (reg m .rsi)
         program.decoded.hints ctrl N ∧
-      Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (g : Nat → BitVec 64) (b1 E : List Region) (ph : Nat → PartHdr)
+      Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (g : Nat → BitVec 64) (b1 E : List Region) (ph : Nat → PartHdr)
         (M : DataMem → Prop) (T : Nat),
         PlanParts (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) (onceCall V rt S σ H program m)
             program.decoded.prog.length program.decoded.hints M (fun _ ↦ False) b1 g E
@@ -330,7 +330,7 @@ theorem calls_of_entry_at [WalkMem.SitesLaw] (Q : MachineData → VecHdr → Lis
     (henv : ∀ w, SameOutside m.dmem w InTopo →
       ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 PR rt (S + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program { m with dmem := w })) :
-    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (hk : VecHdr) (wb : List Region),
+    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (hk : VecHdr) (wb : List Region),
       ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 PR rt (S + frameSize) σ (HeldMem σ H) x
           program bl seg { m with dmem := w } ∧
         TopologyAt T w ∧ T < 2 ^ 64 ∧ SameOutside m.dmem w InTopo ∧
@@ -404,7 +404,7 @@ theorem calls_of_entry [WalkMem.SitesLaw] (Q : MachineData → VecHdr → List R
     (henv : ∀ w, SameOutside m.dmem w InTopo →
       ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 PR rt (S + frameSize) σ (HeldMem σ H) x program bl seg { m with dmem := w } →
       EnvLookupP (onceCall (callVocab tb cell off σs ms w0 σ H m h.histPre w) rt S σ (HeldMem σ H) program { m with dmem := w })) :
-    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (hk : VecHdr) (wb : List Region),
+    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (w : DataMem) (T : Nat) (hk : VecHdr) (wb : List Region),
       ExecuteOncePre (callVocab tb cell off σs ms w0 σ H m h.histPre w) Z σ0 m0 PR rt (S + frameSize) σ (HeldMem σ H) x
           program bl seg { m with dmem := w } ∧
         TopologyAt T w ∧ T < 2 ^ 64 ∧ SameOutside m.dmem w InTopo ∧

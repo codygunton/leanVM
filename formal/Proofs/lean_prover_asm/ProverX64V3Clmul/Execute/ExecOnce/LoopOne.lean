@@ -50,7 +50,7 @@ theorem name_look (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hbcmp : B
     (hG : StrG h ss.length g) (h73 : g 73 = e) (hXi : Xi ∈ bl0) (h72 : g 72 = Xi.1)
     (h74 : g 74 = BitVec.ofNat 64 j) (hj : 4 * j + 4 ≤ Xi.2) {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : AtD k c D nm82 P g st) (hP : PAft c g0 (h.blocks ++ bl0) (StrM c M0 h ss ps) g st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (tm s = none ∧ ∃ g', NamG g e p s v g' ∧
         AtD k c D c612 (PAft c g0 (h.blocks ++ bl0) (StrM c M0 h ss ps)) g' st') ∨
       ∃ w, tm s = some w ∧ ∃ g', PutG g e v w j (h.p.ptr, 8 * h.p.cap.toNat) Xi g' ∧

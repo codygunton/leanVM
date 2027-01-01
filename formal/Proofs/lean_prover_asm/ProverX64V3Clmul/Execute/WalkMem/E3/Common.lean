@@ -642,7 +642,7 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.memCall_leaf {k : Nat} (h : O
       MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' Wc eb (ret' x' eb) st1.data m')
     (hWc : ∀ p, Wc p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p)
     (hbaby : BabyBlocksPos) {R : MachineState → Prop}
-    (hstop : ∀ st, Stp st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, Stp st → Eventually (Host.step) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
       ∀ (x' : ProverAsm.Model.Execute.Mem GPow) (eb : List Region)
         (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
@@ -651,8 +651,8 @@ theorem _root_.ProverX64V3Clmul.Execute.WalkMem.On.memCall_leaf {k : Nat} (h : O
       ret' x' eb hm' st2.data → KeepsLocals c hl m st1.data → SavedRegs st1.data st2.data →
       (∀ p, InRange c.R walkFrame p → ¬ Wc p → st2.data.dmem.get? p = st1.data.dmem.get? p) →
       SameOutside m.dmem st1.data.dmem (LeafW c m ex ro ret lim) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 := by
   have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have hrsp : rspOf st1.data = c.R - 8#64 := by
     show st1.data.regs.get64 .rsp = _

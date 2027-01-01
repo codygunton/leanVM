@@ -35,7 +35,7 @@ variable {rt : Runtime} {S : Nat} {K : MemWalkKit} {σ : RtState} {plan : Prover
 /-- **A walk without a stop** returns, or ends at an allocation failure. -/
 theorem WalkMemSpecIn.never (W : WalkMemSpecIn K rt S) (hx : ProverAsm.Model.Segments.SizesBy x) {entry : MachineData}
     (hpre : WalkMemPre K rt S σ plan prog x es .never bl tb entry) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧
       WalkMemPost K rt S σ plan prog x es .never bl entry st.data) ∨ ProverAsm.Statement.AtAllocFailure st)
       ⟨entry, Kraken.label! ExecuteMem.entryLabel⟩ :=
   (W σ plan prog x es .never bl tb ⟨nofun, hx⟩ entry hpre).mono fun _ h ↦ h.imp_right (·.atAlloc)

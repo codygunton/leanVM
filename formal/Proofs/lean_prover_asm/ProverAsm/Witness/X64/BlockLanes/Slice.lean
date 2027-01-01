@@ -561,7 +561,7 @@ variable [Host] {k : Nat} {st : BitVec 64} {m0 : MachineData}
 /-- **The loop**, from an iteration at lane `L` and word `w` to the slice's end. -/
 theorem slice_loop (hp : Placed code k) (h : SlPre st m0) :
     ∀ n L w (s : MachineState), 200 - (8 * L + w) ≤ n → s.pc = Host.addrOf (k + 80) →
-      SlOk m0 st L w s.data → Eventually (step1 Host.exe) (SlEnd k st m0) s
+      SlOk m0 st L w s.data → Eventually (Host.step) (SlEnd k st m0) s
   | n, L, w, s, hn, hpc, hs => by
     have hlt := hs.lt
     have hF := SlPre.frameOk h hs.rsp hs.same hs.kept

@@ -125,7 +125,7 @@ theorem prod_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
     (hK : K < maxCells) (hcov : s1.mem.g.covers K = true)
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 K) (hr12 : reg st.data .r12 = BitVec.ofNat 64 (K / 64))
     (hrbp : reg st.data .rbp = c.ma) (hr14 : reg st.data .r14 = hintAt hp i) :
-    Eventually (step1 Host.exe) (EndAt c k s L m (resOf s1.mem s.r.fp p K)) st := by
+    Eventually (Host.step) (EndAt c k s L m (resOf s1.mem s.r.fp p K)) st := by
   have hK32 : K < 2 ^ 32 := by unfold maxCells at hK; omega
   have hon := h.on
   have Hh := hon.held
@@ -178,7 +178,7 @@ theorem prod_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
   have key : ∀ st1 : MachineState, Match env wProd.S0 st1.data → a < maxCells →
       ((st1.pc = Host.addrOf (k + putC.iL) ∧ a < s1.mem.used) ∨
         (st1.pc = Host.addrOf (k + putC.iG) ∧ s1.mem.used ≤ a)) →
-      Eventually (step1 Host.exe) (EndAt c k s L m (resOf s1.mem s.r.fp p K)) st1 := by
+      Eventually (Host.step) (EndAt c k s L m (resOf s1.mem s.r.fp p K)) st1 := by
     rintro ⟨d1, pc1⟩ hm1 haM hi
     have ha32 : a < 2 ^ 32 := by unfold maxCells at haM; omega
     obtain ⟨hon1, kl1, hst1⟩ := hon.leaf hwf hm1 hrsp1 hww hff
@@ -199,12 +199,12 @@ theorem prod_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
         fun _ _ _ ↦ rfl⟩
     have hput1 : ∀ {j : Nat}, (j = putC.iL ∧ a < s1.mem.used) ∨
         (j = putC.iG ∧ s1.mem.used ≤ a) →
-        Eventually (step1 Host.exe) (E2.PutPost c k true s L m putC d1 s1 a v)
+        Eventually (Host.step) (E2.PutPost c k true s L m putC d1 s1 a v)
           ⟨d1, Host.addrOf (k + j)⟩ := fun hi' ↦
       E2.put_cell k hpl c hG hC hSp putC true putC_walks.toPutLookWalks s s1 L m d1 hPS a v haM
         hrbx' hrbx' (fun h ↦ absurd h (by decide)) hv hv hr14' (by rw [e1]; rfl) (by rw [e2]; rfl) _
         (hi'.imp_right fun h ↦ ⟨h.1, h.2, putC_walks⟩)
-    have hrun : Eventually (step1 Host.exe) (E2.PutPost c k true s L m putC d1 s1 a v)
+    have hrun : Eventually (Host.step) (E2.PutPost c k true s L m putC d1 s1 a v)
         ⟨d1, pc1⟩ := by
       rcases hi with ⟨h, hlt⟩ | ⟨h, hge⟩
       · simp only at h; rw [h]; exact hput1 (.inl ⟨rfl, hlt⟩)
@@ -272,7 +272,7 @@ theorem ext_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
     (hpc : st.pc = Host.addrOf (k + 3107)) {K : Nat} (hK : K < maxCells)
     (hnc : s1.mem.g.strides.size ≤ K / 64) (hrbx : reg st.data .rbx = BitVec.ofNat 64 K)
     (hr12 : reg st.data .r12 = BitVec.ofNat 64 (K / 64)) (hr14 : reg st.data .r14 = hintAt hp i) :
-    Eventually (step1 Host.exe) (EndAt c k s L m (resOf (s1.mem.gGrow K) s.r.fp p K)) st := by
+    Eventually (Host.step) (EndAt c k s L m (resOf (s1.mem.gGrow K) s.r.fp p K)) st := by
   obtain ⟨hcw, hrdi, hrsi⟩ := ext_leaf
   refine h.extend hpl (kr := [.r12, .rbx, .r14]) (by decide)
     (fun _ hx ↦ absurd hx List.not_mem_nil) hcw hpc hX hrdi hrsi (K := K)
@@ -297,7 +297,7 @@ theorem ext_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
 theorem ca_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.rt c.S)
     (hX : MemExtendSpec c.rt c.S) (hG : MemGrowSpec c.rt c.S) (hC : MemConflictSpec c.rt c.S)
     (hSp : MemSpreadSpec c.rt c.S) (H : HintPre c s L i n hp sp (.cellAddress p o) sid m) :
-    Eventually (step1 Host.exe) (EndAt c k s L m
+    Eventually (Host.step) (EndAt c k s L m
       (if s.r.fp + o < maxCells then resOf (s.mem.gGrow (s.r.fp + o)) s.r.fp p (s.r.fp + o)
         else .error .outOfMemory))
       ⟨m, Host.addrOf (k + 779)⟩ := by

@@ -52,8 +52,8 @@ theorem spec_mask_iff {M : Nat → Prop} [DecidablePred M] {e : Int64} {P : Mach
   forall_congr' fun _ ↦ forall_congr' fun _ ↦ eventually_mask
 
 /-- **A run of the host with the addresses of `Bad` masked** makes no step from one of them. -/
-theorem eventually_shut {Bad : Int64 → Prop} {P : MachineState → Prop} {s : MachineState} (h : Eventually (step1 (@Host.exe (H.mask (AtBad Bad)))) P s) :
-    Eventually (fun st next ↦ ¬ Bad st.pc ∧ step1 Host.exe st next) P s :=
+theorem eventually_shut {Bad : Int64 → Prop} {P : MachineState → Prop} {s : MachineState} (h : Eventually (@Host.step (H.mask (AtBad Bad))) P s) :
+    Eventually (fun st next ↦ ¬ Bad st.pc ∧ Host.step st next) P s :=
   eventually_guarded (Bad := fun st ↦ Bad st.pc) (fun st hb k _ e _ ↦ by
     unfold AtBad
     rwa [e]) h

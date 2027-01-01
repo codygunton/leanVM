@@ -175,7 +175,7 @@ variable [Host]
 /-- **A turn of the loop**: leaf `c` stored, then the next turn or `b32`. -/
 theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     {H : List UInt8} (hH : H.length = 32) {c : Nat} {m : MachineData} (hI : LoopInv r H c m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b32Offset ∧ AfterLoop r H st.data) ∨
+    Eventually (Host.step) (fun st ↦ (st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b32Offset ∧ AfterLoop r H st.data) ∨
       (st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b31Offset ∧ LoopInv r H (c + 1) st.data)) ⟨m, r.pc NativeRustcX64.Sphincs.SphincsVerify.b31Offset⟩ := by
   obtain ⟨hc, hK, h13, hbp, hHb, hL⟩ := hI
   have hF := hK.1
@@ -258,7 +258,7 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre :
 /-- **The loop**: from turn `c`, the machine reaches `b32` with the 17 leaves. -/
 theorem loop_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
     {H : List UInt8} (hH : H.length = 32) {c : Nat} {m : MachineData} (hI : LoopInv r H c m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b32Offset ∧ AfterLoop r H st.data)
+    Eventually (Host.step) (fun st ↦ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b32Offset ∧ AfterLoop r H st.data)
       ⟨m, r.pc NativeRustcX64.Sphincs.SphincsVerify.b31Offset⟩ := by
   refine Sym.loop (fun n st ↦ ∃ c, n = 17 - c ∧ st.pc = r.pc NativeRustcX64.Sphincs.SphincsVerify.b31Offset ∧ LoopInv r H c st.data)
     (fun n st ⟨c, hn, hpc, hI⟩ ↦ ?_) ⟨c, rfl, rfl, hI⟩

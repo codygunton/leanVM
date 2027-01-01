@@ -438,7 +438,7 @@ def HintOkIf [Host] (W : Prop) (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Na
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s L i n hp sp h sid m, c.K = K → c.rt = rt →
     c.S = S → hintTag h = t →
     HintPre c s L i n hp sp h sid m →
-    Eventually (step1 Host.exe) (HintPostIf W c k s L h sid m) ⟨m, Host.addrOf (k + jtTarget 0 t)⟩
+    Eventually (Host.step) (HintPostIf W c k s L h sid m) ⟨m, Host.addrOf (k + jtTarget 0 t)⟩
 
 /-- **`HintOkIf` where only an error's text may stop at a capacity overflow** (`Wide`). -/
 abbrev HintOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop := HintOkIf (Wide K rt S) K rt S t
@@ -518,7 +518,7 @@ abbrev OpPost [Host] (c : Ctx) (k : Nat) (s : LS) (L : Nat) (op : Op) (m : Machi
 def OpOkIf [Host] (W : Prop) (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s L op m, c.K = K → c.rt = rt → c.S = S →
     opTag op = t → OpPre c s L op m →
-    Eventually (step1 Host.exe) (OpPostIf W c k s L op m) ⟨m, Host.addrOf (k + jtTarget 2 t)⟩
+    Eventually (Host.step) (OpPostIf W c k s L op m) ⟨m, Host.addrOf (k + jtTarget 2 t)⟩
 
 /-- **`OpOkIf` where only an error's text may stop at a capacity overflow** (`Wide`). -/
 abbrev OpOk [Host] (K : MemWalkKit) (rt : Runtime) (S : Nat) (t : Nat) : Prop := OpOkIf (Wide K rt S) K rt S t

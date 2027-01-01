@@ -361,7 +361,7 @@ theorem ready_launch {rt : Runtime} (hp : Placed code c.k) (hL : Layout c)
     {p : Prediction Arg} {n : Nat} {es' : List ProverAsm.Model.Trace.Emit} {own : List Region}
     {σ : RtState} {tb : Option GPowHdr} (hR : Ready c s t yp p n es' bl own σ tb st)
     (hP : PoolAt c σ tb (bl ++ own) st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       ∃ (bl' own' : List Region) (σ' : RtState) (it bp ob : BitVec 64) (hm : MemHdrs)
         (pg : Nat → BitVec 64),
         FxOk c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp (c.es0 ++ es') bl ∧
@@ -380,14 +380,14 @@ theorem ready_launch {rt : Runtime} (hp : Placed code c.k) (hL : Layout c)
     obtain ⟨_, _, _, _, _, _, h, -⟩ := hO'
     exact h
   have stop : ∀ {Q : MachineState → Prop} {s' : MachineState}, AllocAbort s' →
-      Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ Q st') s' := fun h ↦ .done _ (.inl h)
+      Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ Q st') s' := fun h ↦ .done _ (.inl h)
   refine Eventually.bind (ready_next hp hL hown hR hs h112 hF) fun s1 h1 ↦ ?_
   rcases h1 with h1 | ⟨g1, h1⟩
   · exact stop h1
   -- from `cVec` on
   have tail : ∀ {s' : MachineState}, (∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cVec
       (PVec c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads)) g' s' c.rel) →
-      Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+      Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
         ∃ (bl' own' : List Region) (σ' : RtState) (it bp ob : BitVec 64) (hm : MemHdrs)
           (pg : Nat → BitVec 64),
           FxOk c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads) yp (c.es0 ++ es')

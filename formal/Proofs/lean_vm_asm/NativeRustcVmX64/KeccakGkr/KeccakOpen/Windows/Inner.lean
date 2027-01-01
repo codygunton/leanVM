@@ -202,7 +202,7 @@ private theorem next_kmul (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s 
     (b last : Bool) {st : MachineState} (hc : st.pc = Host.addrOf (k + mulOff b last)) (hb : Body m st.data)
     {mask rhs : UInt64} (ha : reg st.data (maskReg b) = mask.toBitVec)
     (hw : frameWord m st.data (mulSrc last - 8) rhs.toBitVec) :
-    Eventually (step1 Host.exe) (fun u ↦
+    Eventually (Host.step) (fun u ↦
       u.pc = Host.addrOf (k + (if last then storeOff b else mulOff b true)) ∧ Body m u.data ∧
       reg u.data .rax = (kmul mask rhs).toBitVec ∧ reg u.data (mulDst b last) = reg st.data .rax ∧
       (∀ r, calleeSaved r = true → r ≠ mulDst b last → reg u.data r = reg st.data r) ∧
@@ -243,7 +243,7 @@ private theorem bit_step (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s i
     (hrow : row.size = 64) (hf : start + len ≤ 64) (ht : outBit + len ≤ 64) {j : Nat} (hj : j < len)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + startOff b))
     (hi : AtBit b m st.data row start outBit len scale j) :
-    Eventually (step1 Host.exe) (fun u ↦
+    Eventually (Host.step) (fun u ↦
       u.pc = Host.addrOf (k + if j + 1 = len then doneOff b else startOff b) ∧
       AtBit b m u.data row start outBit len scale (j + 1) ∧
       SameOutside st.data.dmem u.data.dmem (Changed m touched) ∧ Kept st.data.dmem u.data.dmem) st := by
@@ -412,7 +412,7 @@ theorem inner_run (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s inst fir
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + startOff b))
     (hsetup : BitSetup b m st.data start len scale) (hbit : reg st.data (bitReg b) = BitVec.ofNat 64 outBit)
     (hrowAt : ElemsAt st.data.dmem (committedA m) (row.getD · 0) 64) :
-    Eventually (step1 Host.exe) (fun u ↦ u.pc = Host.addrOf (k + doneOff b) ∧ Body m u.data ∧
+    Eventually (Host.step) (fun u ↦ u.pc = Host.addrOf (k + doneOff b) ∧ Body m u.data ∧
       ElemsAt u.data.dmem (committedA m) ((windowPrefix row start outBit len scale).getD · 0) 64 ∧
       SameOutside st.data.dmem u.data.dmem (Changed m touched) ∧ Kept st.data.dmem u.data.dmem) st := by
   let goal (st u : MachineState) := u.pc = Host.addrOf (k + doneOff b) ∧ Body m u.data ∧
@@ -420,7 +420,7 @@ theorem inner_run (hp : Placed code k) (hmul : KmulSpec) (h : PreOk a s inst fir
     SameOutside st.data.dmem u.data.dmem (Changed m touched) ∧ Kept st.data.dmem u.data.dmem
   let rec run (j : Nat) (hj : j < len) (st : MachineState)
       (hpc : st.pc = Host.addrOf (k + startOff b)) (hi : AtBit b m st.data row start outBit len scale j) :
-      Eventually (step1 Host.exe) (goal st) st := by
+      Eventually (Host.step) (goal st) st := by
     refine (bit_step hp hmul h b hrow hfrom hto hj hpc hi).bind fun u ⟨hpc', hi', hso, hk⟩ ↦ ?_
     by_cases hdone : j + 1 = len
     · exact .done _ ⟨by simpa only [hdone, ite_true] using hpc', hi'.setup.body, hdone ▸ hi'.rowAt, hso, hk⟩

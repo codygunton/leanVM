@@ -314,7 +314,7 @@ theorem byte_step {K : Nat} (hK0 : 0 < K) (hK4 : K ≤ 4) {lv : List Leaf}
       Outc n i (v 0) (v 1) (v 2) (v 3) lf)
     (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0)
     (hA : At2 k m0 24 NoOut NoH (byte K) (ByteP K bs m0) g st) :
-    Eventually (step1 Host.exe) (Next k bs m0 (μ bs (.byte K) g)) st := by
+    Eventually (Host.step) (Next k bs m0 (μ bs (.byte K) g)) st := by
   obtain ⟨⟨⟨hdf, hfr, hile, hinv, h20⟩, hiw, h22⟩, -, -, hkk⟩ := hA.p
   have hlt := hpre.2.2.2.2.2.2.2.2.1
   have hK0' : K ≠ 0 := Nat.pos_iff_ne_zero.mp hK0

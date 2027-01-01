@@ -368,9 +368,9 @@ variable [Host] {k : Nat} {m0 : MachineData} {P : (Nat → BitVec 64) → Machin
 /-- **The arm to `kFlags`**: the placed byte `0` or a power of two, else an error. -/
 theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     (KF : ∀ g s, At2 k m0 frameSize NoOut NoH kFlags (KP136 m0) g s →
-      Eventually (step1 Host.exe) (Final m0) s)
+      Eventually (Host.step) (Final m0) s)
     (hA : At2 k m0 frameSize NoOut NoH (arm 102) P g s) :
-    Eventually (step1 Host.exe) (Final m0) s := by
+    Eventually (Host.step) (Final m0) s := by
   have hl : ((arm 102).envAt k g s.data).load 2 88 8 = BitVec.ofNat 64 (w m0 11) :=
     rec_load' h rfl rfl hA (o := 88) (by decide) (by decide)
   have hw11 := w_lt m0 11
@@ -452,9 +452,9 @@ theorem keccak_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
 /-- **`kFlags` to `kMid`**: the flag bits and the rebuilt word. -/
 theorem flags_final (hp : Placed code k)
     (KM : ∀ g s, At2 k m0 frameSize NoOut NoH kMid (KPM m0) g s →
-      Eventually (step1 Host.exe) (Final m0) s)
+      Eventually (Host.step) (Final m0) s)
     (hA : At2 k m0 frameSize NoOut NoH kFlags (KP136 m0) g s) :
-    Eventually (step1 Host.exe) (Final m0) s := by
+    Eventually (Host.step) (Final m0) s := by
   obtain ⟨h21, hr⟩ := hA.p
   have hv : ∀ j, (kFlags.envAt k g s.data).vars j = g j := fun _ ↦ rfl
   refine At2.walk hp hA wFlags ⟨trivial, trivial⟩ ⟨fun s1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -534,9 +534,9 @@ theorem mid_ne {env : Env} (n : Nat) (hn : n < 8192)
 word, below `2 ^ 13`, and compares it with RAX, the flag word. -/
 theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     (KW : ∀ g s, At2 k m0 frameSize NoOut NoH kWords (KP218 m0) g s →
-      Eventually (step1 Host.exe) (Final m0) s)
+      Eventually (Host.step) (Final m0) s)
     (hA : At2 k m0 frameSize NoOut NoH kMid (KPM m0) g s) :
-    Eventually (step1 Host.exe) (Final m0) s := by
+    Eventually (Host.step) (Final m0) s := by
   obtain ⟨⟨h21, hr⟩, h24, h25, h26, h27, h28⟩ := hA.p
   have hw11 := w_lt m0 11
   refine At2.walk hp hA wMid ⟨trivial, trivial, trivial⟩
@@ -576,7 +576,7 @@ theorem mid_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
 /-- **`kWords` to the end**: the ten offsets below `2 ^ 32`, then the op. -/
 theorem words_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     (hA : At2 k m0 frameSize NoOut NoH kWords (KP218 m0) g s) :
-    Eventually (step1 Host.exe) (Final m0) s := by
+    Eventually (Host.step) (Final m0) s := by
   obtain ⟨⟨h21, hr⟩, hok, h24, h25, h26, h27⟩ := hA.p
   have hw11 := w_lt m0 11
   rw [h21] at hok
@@ -697,7 +697,7 @@ theorem words_final (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
 /-- **The `KECCAK` arm.** -/
 theorem keccak_all (hp : Placed code k) (h : Pre k m0) (h0 : w m0 0 = 5)
     (hA : At2 k m0 frameSize NoOut NoH (arm 102) P g s) :
-    Eventually (step1 Host.exe) (Final m0) s :=
+    Eventually (Host.step) (Final m0) s :=
   keccak_final hp h h0 (fun _ _ hB ↦ flags_final hp
     (fun _ _ hC ↦ mid_final hp h h0 (fun _ _ hD ↦ words_final hp h h0 hD) hC) hB) hA
 

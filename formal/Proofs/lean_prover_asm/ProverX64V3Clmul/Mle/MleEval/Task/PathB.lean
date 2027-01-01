@@ -34,7 +34,7 @@ theorem pathB_task (hp : Placed code k)
     (hmal : MallocSpec rt Sc) (hfold : FoldLadderSpec rt Sc) (hS : Sc + 240 ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0)
     {st : MachineState} (H : AtHead k m0 165 st) (hn1 : 1 ≤ (reg m0 .r8).toNat) (hn2 : (reg m0 .r8).toNat ≤ 2) :
-    Eventually (step1 Host.exe) (TGoal rt S σ table point m0) st := by
+    Eventually (Host.step) (TGoal rt S σ table point m0) st := by
   have hpre' := hpre
   obtain ⟨hdf0, hal16, hrt, htab, hlen, -, hpb, hpl, -, -, htabs, -⟩ := hpre'
   obtain ⟨⟨hS0, hR8, hsmap⟩, hinv, hlv, hsown, hgot, hgoff⟩ := hrt

@@ -98,7 +98,7 @@ theorem cO_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up ups
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cO
       (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s =>
+    Eventually (Host.step) (fun s =>
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
         (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
   cO_stepR liftL_step1 hp h hS hA
@@ -270,7 +270,7 @@ theorem c13_step (hp : Placed code k) (h : AbsorbPreW rt S lanes σ0 st np up up
     (hS : fsz ≤ S) {g : Nat → BitVec 64} {s0 : MachineState}
     (hA : AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) c13
       (PO rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0 (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => (AtStop s ∧ ¬ Whole st first xs fp) ∨
+    Eventually (Host.step) (fun s => (AtStop s ∧ ¬ Whole st first xs fp) ∨
       ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cX
         (PX rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g' s (rtRel σ0.own)) s0 :=
   c13_stepR liftL_step1 hp h hS hA

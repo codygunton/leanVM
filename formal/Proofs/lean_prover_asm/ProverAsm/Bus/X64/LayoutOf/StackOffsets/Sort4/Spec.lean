@@ -69,7 +69,7 @@ def Done [Kraken.Labels] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) 
 theorem x_step (hp : Placed code k) (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 56 NoOut NoH f (PF rt σ sizes xs) g st) :
-    Eventually (step1 Host.exe) (Done Stp rt S σ sizes xs m0) st := by
+    Eventually (Host.step) (Done Stp rt S σ sizes xs m0) st := by
   obtain ⟨⟨⟨⟨hdf, hinv, hbase⟩, -, -⟩, h32, h33, h34, -, -, -, -⟩, h39, h40, h41, h42, h43, h44,
     h45⟩ := hA.p
   have hfrA := at_fr hA frameCut_f

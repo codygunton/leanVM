@@ -36,10 +36,10 @@ theorem cscan_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage
     (htb0 : Hints.DlogTableAt c.σ0 c.m0.dmem c.tb0) (hgrow : MemGrowHoleSpec c.rt (c.S + walkFrame))
     {R : MachineState → Prop} (hR : ∀ st', AllocAbort st' → R st')
     (kE : ∀ (q' : CountObj) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x (evJ 3551) q' g' st' →
-      ItemsPut x q'.m x.items.length → Eventually (step1 Host.exe) R st') :
+      ItemsPut x q'.m x.items.length → Eventually (Host.step) R st') :
     ∀ (N v G j0 : Nat) (q : CountObj) (g : Nat → BitVec 64) (st : MachineState), x.items.length ≤ v + N →
       CountSt c x (evJ 3496) q g st → CountScan x st.data G j0 v → ItemsPut x q.m v →
-      Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st := by
   intro N
   induction N with
   | zero =>
@@ -49,7 +49,7 @@ theorem cscan_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImage
   | succ N ih =>
     intro v G j0 q g st hN h hS hI
     have kB : ∀ (G j0 y : Nat) (g' : Nat → BitVec 64) (st' : MachineState), CountSt c x cCountBucket q g' st' →
-        CountBkt x st'.data G j0 v y → g' 46 = bucketAt x.ctrl y → Eventually (step1 Host.exe) R st' :=
+        CountBkt x st'.data G j0 v y → g' 46 = bucketAt x.ctrl y → Eventually (Host.step) R st' :=
       fun G j0 y g' st' h1 h2 h3 ↦ cbucket_step hp hL hK htb0 hgrow h1 h2 h3 hI hR (kE q)
         (fun j1 g2 st2 k1 k2 k3 ↦ ih (v + 1) G j1 q g2 st2 (by omega) k1 k2 k3) fun q' g2 st2 k1 k2 ↦
           cpage_step hp hL hK k1 k2 fun _ g3 st3 l1 l2 ↦ ccell_step hp hL hK l1 l2 hI kE
@@ -69,8 +69,8 @@ theorem counts_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitImag
     (hR : ∀ st', AllocAbort st' → R st')
     (kE : ∀ (x : CountCtx) (q : CountObj) (g' : Nat → BitVec 64) (st' : MachineState),
       x.s = s → x.t = t → x.yp = yp → x.p = p → x.n = n → x.j = j → x.es' = es' → x.own = own → x.ab = ab →
-      CountSt c x (evJ 3551) q g' st' → ItemsPut x q.m x.items.length → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      CountSt c x (evJ 3551) q g' st' → ItemsPut x q.m x.items.length → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hrs : cCounts0.rs = Serial.baseRs ++ [outR, (46, 16)] := rfl
   have hRg := regions_of hg hrs
   set E := cCounts0.envAt c.k g st.data with hE

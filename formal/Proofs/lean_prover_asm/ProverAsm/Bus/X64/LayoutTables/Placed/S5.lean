@@ -43,7 +43,7 @@ theorem tn2_step (hp : Placed code k) (hads : AddScaledTo Stp rt Sr) (hSr : addS
     (hs : s = false → i = 0) (hl : i < es.length) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 (cTN2 s) (fun g d => Held rt (σT σ0 tb) m0 384 (GK2 place c es i s)
       (rP (recI place fb (kOf m0) c es i s)) [(g 50, 16), (g 51, 544)] g d ∧ XR m0 True 280 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cTS
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cTS
       (fun g d => Held rt (σT σ0 tb) m0 384 (GH place c es i) (rP (recI place fb (kOf m0) c es (i + 1) true))
         [(g 50, 16), (g 51, 544)] g d ∧ XR m0 True 280 d) g' st') st := by
   have hS : 384 ≤ S := by unfold addScaledStack at hSr; omega
@@ -113,7 +113,7 @@ theorem ts_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 384 �
     {st : MachineState}
     (hA : AtP k S σ0 tb m0 cTS (fun g d => Held rt (σT σ0 tb) m0 384 (GH place c es i)
       (rP (recI place fb (kOf m0) c es (i + 1) true)) [(g 50, 16), (g 51, 544)] g d ∧ XR m0 True 280 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtP k S σ0 tb m0 cTF1
+    Eventually (Host.step) (fun st' => ∃ g', AtP k S σ0 tb m0 cTF1
       (fun g d => Held rt (σT σ0 tb) m0 384 (GH place c es i) (rP (recI place fb (kOf m0) c es (i + 1) true))
         [(g 51, 544)] g d ∧ XR m0 True 280 d) g' st') st := by
   have h51 : g 51 ≠ 0 := (hA.p.1.2.2.1 (g 51, 544) (by simp)).1
@@ -148,7 +148,7 @@ theorem tf1_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 384 �
     {st : MachineState}
     (hA : AtP k S σ0 tb m0 cTF1 (fun g d => Held rt (σT σ0 tb) m0 384 (GH place c es i)
       (rP (recI place fb (kOf m0) c es (i + 1) true)) [(g 51, 544)] g d ∧ XR m0 True 280 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtP k S σ0 tb m0 cTF2
+    Eventually (Host.step) (fun st' => ∃ g', AtP k S σ0 tb m0 cTF2
       (fun g d => Held rt (σT σ0 tb) m0 384 (GH place c es i) (rP (recI place fb (kOf m0) c es (i + 1) true)) []
         g d ∧ XR m0 True 280 d) g' st') st := by
   have hA' : AtP k S σ0 tb m0 cTF1 (fun g' d => Held rt (σT σ0 tb) m0 384 (GH place c es i)
@@ -167,7 +167,7 @@ theorem tf2_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb 
     {es : List (Nat × Nat)} {i : Nat} (hi : i < 4) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 cTF2 (fun g d => Held rt (σT σ0 tb) m0 384 (GH place c es i)
       (rP (recI place fb (kOf m0) c es (i + 1) true)) [] g d ∧ XR m0 True 280 d) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (i + 1 = 4 ∧ ∃ g', AtP k S σ0 tb m0 cAdd (fun g d => Held rt (σT σ0 tb) m0 384 (GE place c es)
         (rP (recI place fb (kOf m0) c es (i + 1) true)) [] g d ∧ XR m0 True 280 d) g' st') ∨
       (i + 1 < 4 ∧ ∃ g', AtP k S σ0 tb m0 cT1 (HT1 rt σ0 place fb tb m0 c es (i + 1)) g' st')) st := by
@@ -213,7 +213,7 @@ theorem add_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sr) (hSr : formAd
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 cAdd (fun g d => Held rt (σT σ0 tb) m0 384 (GE place c es)
       (rP (recI place fb (kOf m0) c es 4 true)) [] g d ∧ XR m0 True 280 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cF
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtP k S σ0 tb m0 cF
       (fun g d => Held rt (σT σ0 tb) m0 384 (GL c) (rP [(40, accF place fb (kOf m0) (c + 1))]) [] g d ∧
         XR m0 True 40 d) g' st') st := by
   have hS : 384 ≤ S := by unfold formAddStack at hSr; omega
@@ -239,7 +239,7 @@ theorem f_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m0
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 cF (fun g d => Held rt (σT σ0 tb) m0 384 (GL c)
       (rP [(40, accF place fb (kOf m0) (c + 1))]) [] g d ∧ XR m0 True 40 d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtP k S σ0 tb m0 cL (HL rt σ0 place fb tb m0 (c + 1)) g' st')
+    Eventually (Host.step) (fun st' => ∃ g', AtP k S σ0 tb m0 cL (HL rt σ0 place fb tb m0 (c + 1)) g' st')
       st := by
   have h22 : g 22 = BitVec.ofNat 64 c := hA.p.1.2.1
   have h17 : g 17 = frB 384 m0 := base17 hA

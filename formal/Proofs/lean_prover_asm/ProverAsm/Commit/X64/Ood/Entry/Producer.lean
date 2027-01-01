@@ -80,7 +80,7 @@ theorem ood_entryIn {rt' : Runtime} {Stp : MachineState → Prop} {Cap : Nat →
     (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
       AtOodHeld rt' S σ0 T pool wp cell sc msg sponge proof pv m0 s.data ∧
       ∃ n, WordAt s.data.dmem (frameAt m0 960 + BitVec.ofNat 64 240) 8 n ∧ Cap n) ∨ Stp s)
       ⟨m1, Host.addrOf (k + 3673)⟩ := by
@@ -149,8 +149,8 @@ theorem ood_entry_gen {R : MachineState → Prop} (hp : Placed ProverX64V3Clmul.
       (∀ s : MachineState, (s.pc = retOf m2 ∧ rspOf s.data = rspOf m2 + 8#64 ∧
         AddRootPost rt Sx σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 s.data) →
         OodAt k rt S T pool wp cell sc msg sponge proof m0 s) →
-      Eventually (step1 Host.exe) R ⟨m2, Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym⟩) :
-    Eventually (step1 Host.exe) R ⟨m1, Host.addrOf (k + 3673)⟩ := by
+      Eventually (Host.step) R ⟨m2, Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.addRootSym⟩) :
+    Eventually (Host.step) R ⟨m1, Host.addrOf (k + 3673)⟩ := by
   have hS : 8 ≤ S := by omega
   have hRt := h.2.2.2.1
   obtain ⟨σ1, lines, c, ⟨hbp, h13, h14⟩, ⟨w120, w160⟩, hroot⟩ := left_of_post hq
@@ -196,7 +196,7 @@ theorem ood_entry (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) 
     (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) (hdf : m1.df = false) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
       AtOod rt S T pool wp cell sc msg sponge proof m0 s.data) ∨ AtStop s) ⟨m1, Host.addrOf (k + 3673)⟩ :=
   ood_entry_gen hp hSx h e hq hdf fun σ1 m2 pre hQ =>
     (hAR σ1 sponge proof [] ⟨pv, ⟨0, p⟩, []⟩ (commitRoot m0 msg) m2 pre).mono fun s hs => hs.imp_left (hQ s)
@@ -218,7 +218,7 @@ theorem ood_entry_stop {ka kr kf Sr : Nat}
     (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) (hdf : m1.df = false) :
-    Eventually (step1 Host.exe) (ProverAsm.Runtime.X64.ReserveStop.HandoffN kr kf (AtRootReserve kr ka)
+    Eventually (Host.step) (ProverAsm.Runtime.X64.ReserveStop.HandoffN kr kf (AtRootReserve kr ka)
       (OodAt k rt S T pool wp cell sc msg sponge proof m0) 1) ⟨m1, Host.addrOf (k + 3673)⟩ :=
   ood_entry_gen hp hSx h e hq hdf fun σ1 m2 pre hQ => by
     have hst := ProverAsm.Transcript.X64Tier.AddRoot.add_root_stop_spec_x hpa hpr hpf rt Sx hD hmal hre hSr σ1
@@ -240,7 +240,7 @@ theorem ood_entry_held (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.cod
     (hSx : addRootStack Sx + 8 ≤ S) (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3677) ∧
       AtOodHeld rt S σ0 T pool wp cell sc msg sponge proof pv m0 s.data) ∨ AllocStopIf (proof.length < 2 ^ 61) s)
       ⟨m1, Host.addrOf (k + 3673)⟩ :=
   (ood_entryIn hp ProverAsm.Contract.Commit.Room.Weaker.rfl (hAR.toIn _ _) hSx h e hq hdf).mono fun _ hs =>
@@ -293,7 +293,7 @@ theorem entry_ood {kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : CommitPost rt S σ0 T pool wp cell sc proveCommitLoc msg m0 m1) (hdf : m1.df = false) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧ ∃ σ' lines buf cap m,
       OodPre rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
         (rootObserved sponge (commitRoot m0 msg)) (proof ++ digestBytes (commitRoot m0 msg)) buf cap msg m ∧
       OodPost rt S σ' T pool wp cell { sc with lines := lines } proveOodLoc
@@ -338,7 +338,7 @@ theorem entry_ood_held {kv kx kg kh km kt kr ke kp kl kf kd kj : Nat}
     (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m0)
     (e : OodEntry S σ0 T pool wp cell sc msg sponge proof pv p m0)
     (hq : Keep.CommitEnd rt S σ0 T pool wp cell sc msg m0 m1) (hdf : m1.df = false) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3748) ∧
       OodStop rt S σ0 T pool wp cell sc msg sponge proof m0 s.data) ∨ AllocStopIf (ShortRun T proof m0) s)
       ⟨m1, Host.addrOf (k + 3673)⟩ := by
   refine (ood_entry_held hp hAR hSx h e hq hdf).bind fun s hs => ?_

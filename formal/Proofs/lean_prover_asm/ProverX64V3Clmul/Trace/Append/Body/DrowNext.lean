@@ -40,7 +40,7 @@ theorem DrowTab.Ok.pub_at {Stp : MachineState → Prop} [AllocEnds Stp] (O : D.O
     (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
     {tb : Tbl} (hnx : D.t.idx = tb.idx + 1) {st : MachineState} {σF : RtState} {l : Nat → BitVec 64 × Nat}
     (hs : NextAt tb D.t (K0 + D.oT) rt S C m σF l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv, TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 st.data σF hv l ∧
+    Eventually (Host.step) (fun st' ↦ (∃ σT d0 hv, TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 st.data σF hv l ∧
       (TabInline D.lIn (K0 + D.oR) rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st' ∨
         TabPool (K0 + D.oP) (K0 + D.oR) rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st')) ∨ Stp st') st := by
   have hp := O.pT hcode
@@ -65,7 +65,7 @@ theorem DrowTab.Ok.inline_next (O : D.Ok) (hcode : Placed code K0) (h : AppendCa
     {l : Nat → BitVec 64 × Nat} (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT dT m0 σL hv l) {T : Nat} {st : MachineState}
     (hs : TabInline D.lIn (K0 + D.oR) rt S m (tabKr D.t C m) (tblCtx C D.t σT dT) T st)
     (hfr : 2 ≤ C.T → LockFree C m0.dmem ∧ EntryClosed C m0.dmem ∧ ResultFree C m0.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σF, NextAt D.t nx (K0 + D.oN) rt S C m σF l st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ σF, NextAt D.t nx (K0 + D.oN) rt S C m σF l st') st := by
   have hP := h.toAppendCallPre
   refine (tab_inline_end O.kind O.inl O.xl O.fix O.endM O.endL (O.pI hcode) O.inIL (O.pL hcode) O.headL (O.pE hcode)
     (O.pE' hcode) O.endE hP hE hs).bind fun st1 h1 ↦ ?_

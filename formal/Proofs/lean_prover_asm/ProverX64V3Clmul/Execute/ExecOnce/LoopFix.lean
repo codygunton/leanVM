@@ -203,7 +203,7 @@ theorem to_ins (he : Entry c) (hl : EoLabs c) (hO : MidOk c bl0 M0 h ss.length p
 /-- **735's step**: the bucket's byte; a full bucket, to the first group (782), another, to the insert (744). -/
 theorem c735_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidOk c bl0 M0 h ss.length ps.length tm)
     (hn : ss.length = n + 1) (hG : BktI h s i g) (hA : AtMid k c D c735 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (h.t.Full i ∧ ∃ g', AtMid k c D c782 g0 g1 bl0 M0 e p s v h ss ps g' st') ∨
       ∃ i' g', InsG h s n i' g' ∧ AtMid k c D c744 g0 g1 bl0 M0 e p s v h ss ps g' st') st := by
   have hP := hA.at'.p
@@ -241,7 +241,7 @@ theorem c735_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidO
 theorem c782_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidOk c bl0 M0 h ss.length ps.length tm)
     (hf : h.t.Full i) (hs : h.t.findInsertSlot (strFoldHash s) = some (h.t.fixup i))
     (hA : AtMid k c D c782 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ i' g', FixI h s i' g' ∧ AtMid k c D c786 g0 g1 bl0 M0 e p s v h ss ps g' st') st := by
   have hP := hA.at'.p
   have b12 : (c782.envAt k g st.data).base 12 = h.ctrl :=
@@ -284,7 +284,7 @@ theorem c782_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidO
 /-- **786's step**: the slot's byte, to the insert (744). -/
 theorem c786_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidOk c bl0 M0 h ss.length ps.length tm)
     (hn : ss.length = n + 1) (hG : FixI h s i g) (hA : AtMid k c D c786 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', InsG h s n i g' ∧ AtMid k c D c744 g0 g1 bl0 M0 e p s v h ss ps g' st') st := by
   have b12 : (c786.envAt k g st.data).base 12 = h.ctrl + BitVec.ofNat 64 i :=
     (Env.base_eq (show (c786.envAt k g st.data).regions[12]? = some (g 146, 1) from rfl)).trans hG.win
@@ -295,7 +295,7 @@ theorem c786_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidO
 /-- **The insert slot**, from 735 to 744. -/
 theorem fix_slot (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hO : MidOk c bl0 M0 h ss.length ps.length tm)
     (hn : ss.length = n + 1) (hG : BktI h s i g) (hA : AtMid k c D c735 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ i' g', InsG h s n i' g' ∧ AtMid k c D c744 g0 g1 bl0 M0 e p s v h ss ps g' st') st :=
   (c735_step hp he hl hO hn hG hA).bind fun _ h1 ↦ h1.elim
     (fun ⟨hf, _, hA'⟩ ↦ (c782_step hp he hl hO hf hG.ins hA').bind fun _ ⟨i', _, hG', hA'⟩ ↦

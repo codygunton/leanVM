@@ -293,7 +293,7 @@ theorem to_bi (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {C : Cut2} {Q : (Nat �
 /-- **From `bm` to `bi`**: the merge's first step. -/
 theorem bm_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 F (Out σ S m0) (Hv m0) bm (Pq rt σ S m0 bm (PBm m0 xs A cur B)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ l r g',
+    Eventually (Host.step) (fun st' => ∃ l r g',
       At2 k m0 F (Out σ S m0) (Hv m0) bi (Pq rt σ S m0 bi (PBi m0 xs A cur B l r 0)) g' st') st := by
   obtain ⟨-, -, -, -, -, hsm, hsl, ⟨l, hl, hpl⟩, ⟨r, hr, hpr⟩, e51⟩ := hA.p
   have e18 := got18 hA rfl rfl
@@ -340,7 +340,7 @@ theorem bm_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
 theorem bi_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {i : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) bi (Pq rt σ S m0 bi (PBi m0 xs A cur B l r i)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 F (Out σ S m0) (Hv m0) bk (Pq rt σ S m0 bk (PBk m0 xs A cur B l r i)) g' st') st := by
   obtain ⟨-, -, -, -, -, hM, hi, hP, e21, a, b, a', b', hF, hB, ⟨e60, e61, e62, e63, e64⟩, e65, e66⟩ := hA.p
   have e17 := Kit.base17 hA
@@ -436,7 +436,7 @@ theorem bi_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
 theorem bk_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {i : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) bk (Pq rt σ S m0 bk (PBk m0 xs A cur B l r i)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (i + 1 < cur.length / 2 ∧ ∃ g',
         At2 k m0 F (Out σ S m0) (Hv m0) bi (Pq rt σ S m0 bi (PBi m0 xs A cur B l r (i + 1))) g' st') ∨
       ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) bo (Pq rt σ S m0 bo (PBo m0 xs A cur B l r)) g' st') st := by
@@ -575,7 +575,7 @@ theorem bk_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
 theorem bi_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) :
     ∀ n i, cur.length / 2 - i = n → ∀ {g : Nat → BitVec 64} {st : MachineState},
       At2 k m0 F (Out σ S m0) (Hv m0) bi (Pq rt σ S m0 bi (PBi m0 xs A cur B l r i)) g st →
-      Eventually (step1 Host.exe) (fun st' => ∃ g',
+      Eventually (Host.step) (fun st' => ∃ g',
         At2 k m0 F (Out σ S m0) (Hv m0) bo (Pq rt σ S m0 bo (PBo m0 xs A cur B l r)) g' st') st := by
   intro n
   induction n with
@@ -596,7 +596,7 @@ theorem bi_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) 
 theorem bo_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) bo (Pq rt σ S m0 bo (PBo m0 xs A cur B l r)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (XQ xs m0)) g' st') ∨
       ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) bp (Pq rt σ S m0 bp (PBp m0 xs A cur B l r)) g' st') st := by
   obtain ⟨-, -, -, -, -, hM, hP, e21, a, b, a', b', hF, hB, ⟨e60, e61, e62, e63, e64⟩⟩ := hA.p
@@ -747,7 +747,7 @@ theorem bo_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
 theorem bp_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) bp (Pq rt σ S m0 bp (PBp m0 xs A cur B l r)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (XQ xs m0)) g' st') st := by
   obtain ⟨-, -, -, -, -, hM, hP, -, hx, e64, hmeet⟩ := hA.p
   have e18 := got18 hA rfl rfl
@@ -797,7 +797,7 @@ theorem bp_step (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S)
 /-- **The merge**: from `bm` to the return's cut. -/
 theorem bm_run (hp : Placed code k) (hb : Base rt S σ xs rm m0) (hS : F ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 F (Out σ S m0) (Hv m0) bm (Pq rt σ S m0 bm (PBm m0 xs A cur B)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (XQ xs m0)) g' st') st := by
   refine Eventually.bind (bm_step hp hb hS hA) fun _ ⟨_, _, _, h⟩ => ?_
   refine Eventually.bind (bi_run hp hb hS _ 0 rfl h) fun _ ⟨_, h⟩ => ?_

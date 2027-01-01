@@ -64,7 +64,7 @@ theorem post_sorted {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop
 /-- **The outer compare**: not below, the next step or the return; below, the inner loop. -/
 theorem c_step (hp : Placed code k) (hpre : Pre rt S σ ps key m0)
     (hA : At2 k m0 0 (Out S m0) (Hs m0 ps.length) c (PC rt σ ps key m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => DoneB rt S σ ps key m0 st' ∨
+    Eventually (Host.step) (fun st' => DoneB rt S σ ps key m0 st' ∨
       (∃ g', At2 k m0 0 (Out S m0) (Hs m0 ps.length) h (PH rt σ ps key m0) g' st' ∧
         (g 19).toNat < (g' 19).toNat) ∨
       ∃ g', At2 k m0 0 (Out S m0) (Hs m0 ps.length) InsBlocks.i (PI rt σ ps key m0) g' st' ∧

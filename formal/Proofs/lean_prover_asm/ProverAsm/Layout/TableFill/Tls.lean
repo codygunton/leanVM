@@ -163,7 +163,7 @@ theorem tls_call (hO : OffsOk O c) {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls :
       σ'.live = c.σ.live → st2.data.df = false → HoleKept st1.data st2.data → MemAt c st1.data →
       gC σ [(.rax, res)] [] (A.envAt k g st.data) st2.data res = c.tb →
       P' (gC σ [(.rax, res)] [] (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P'
+    Eventually (Host.step) (fun st2 => At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) B P'
       (gC σ [(.rax, res)] [] (A.envAt k g st.data) st2.data) st2 (rtRel c.σ.own)) st1 := by
   let env := A.envAt k g st.data
   have hfb := fb_toNat he hS (O := O)

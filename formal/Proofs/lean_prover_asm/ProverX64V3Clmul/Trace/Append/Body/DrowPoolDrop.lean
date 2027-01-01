@@ -66,7 +66,7 @@ theorem drow_poolDrop (hX : P.Ok) (hcode : Placed code K0) (h : AppendCallSite r
       (tLayout D.t C hv dp cp).len (tLayout D.t C hv dp cp).n) (LateFree σ C.wp C.T C.tbs) rt σ C.tbs C.off l md
       { md with dmem := dout } σ2 l2)
     {s : MachineState} (hR : XRelW C.p C.F dout s.data) (hpc : s.pc = Kraken.label! D.lEnd) :
-    Eventually (step1 Host.exe) (fun stD ↦ ∃ (stE : MachineState) (σ1 : RtState) (d1 : DataMem) (σF : RtState),
+    Eventually (Host.step) (fun stD ↦ ∃ (stE : MachineState) (σ1 : RtState) (d1 : DataMem) (σF : RtState),
       XJEndG (K0 + D.oE) C.F C.sf (C.sf + BitVec.ofNat 64 D.t.H) hc.ptr C.it
         (C.start D.t + (C.Q D.t).rowsBefore (C.Q D.t).P 0) (C.start D.t)
         (chunksOf (C.start D.t + (C.Q D.t).rowsBefore (C.Q D.t).P 0)) s.data.dmem (C.Q D.t).pp stE ∧
@@ -359,7 +359,7 @@ theorem AtDOpen.dropped (hX : P.Ok) {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell
       (∀ q, ¬ InRange C.p ProverAsm.Runtime.poolBytes q → ¬ InRange (C.F - 8#64) 8 q → ¬ InRange (slot C.F 24) 8 q →
         (P.view K0 C Sd o.data).dmem.get? q = st.data.dmem.get? q) ∧ PoolWayNew rt C m σ l (P.view K0 C Sd o.data).dmem ∧
       rspOf (P.view K0 C Sd o.data) = C.F - 8#64 ∧ reg (P.view K0 C Sd o.data) .rdi = C.p ∧
-      Eventually (step1 Host.exe) (fun stD ↦ ∃ (s s' : MachineState) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat),
+      Eventually (Host.step) (fun stD ↦ ∃ (s s' : MachineState) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat),
         s'.pc = Kraken.label! D.lEnd ∧ DOut P K0 C.p C.F s ∧ XRelW C.p C.F s.data.dmem s'.data ∧
         ProverAsm.Runtime.Woken C.T C.wp σ.thr (P.view K0 C Sd o.data).dmem s.data.dmem ∧
         (∃ j, Waited C.p j s.data.dmem) ∧

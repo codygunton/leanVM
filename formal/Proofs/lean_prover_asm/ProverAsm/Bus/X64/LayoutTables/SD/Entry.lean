@@ -235,7 +235,7 @@ sym_walk wEntry := run code (jumpTable code) cuts entry.i entry.S
 /-- **From the entry to `post1`**: `malloc(72)`, the push row's buffer. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128 ≤ S)
     (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => ∃ g, At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post1
         (AllocdPost rt σ0 m0 (old bP bL) [] [] 21 72) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by

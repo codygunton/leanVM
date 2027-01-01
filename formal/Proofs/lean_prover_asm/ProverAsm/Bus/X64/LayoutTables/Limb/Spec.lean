@@ -30,7 +30,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 theorem entry_step (hp : Placed code k) {Sv : Nat} (hvc : ValueColumnSpec Sv) (hSv : Sv + 624 ≤ S)
     (h : KeccakLimbPre rt S σ0 cell val inOdd fill e o high m0) (hcp : CapsOk S σ0 cell val inOdd fill high m0 cp)
     (hS : 640 ≤ S) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g, AtL k S σ0 m0 cV (HQ rt σ0 m0 cp val inOdd fill
         (fun g => OptIs (g 46) (g 47) (keccakLimbTermsRs cell high)) (rL []) []) g st) ∨
       (keccakLimbTermsRs cell high = none ∧

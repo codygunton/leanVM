@@ -112,7 +112,7 @@ theorem move_call (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBu
       true)
     (ho : ∀ p ∈ σB tgtM.e lf.S, 271 ≤ p.1) (hrs : c2632.rs.length ≤ pB (σB tgtM.e lf.S) (exOf [] resEx) c2624 c2632)
     (hl : lf.Holds (c2624.envAt cd g st.data) cd st1) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 c2632 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (remL a))
+    Eventually (Host.step) (fun st2 ↦ ∃ g', AtT cd m0 c2632 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (remL a))
         g'
         st2) st1 := by
   have hS8 : 8 ≤ S := by omega

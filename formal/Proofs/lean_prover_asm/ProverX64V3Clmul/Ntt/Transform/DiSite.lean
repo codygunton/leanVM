@@ -193,7 +193,7 @@ theorem Call.LateM.deepAlone (L : c.LateM it σ ls e.dmem) (hp : Pre c) (hC : c.
     (hdi : reg e .rdi = c.fr 128) (hsi : reg e .rsi = 0)
     (hdx : (reg e .rdx).toNat = c.a.windowRows / 2 ^ c.a.blockLog c.T) (hdf : e.df = false)
     (hj : ∀ q, JobByte c.J c.H c.m0.dmem q → e.dmem.get? q = c.m0.dmem.get? q) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ γ, IpFin (c.deepDisp S σ ls e) c.deepClaim e (γ.tok 0) st ∧
+    Eventually (Host.step) (fun st => AtStop st ∨ ∃ γ, IpFin (c.deepDisp S σ ls e) c.deepClaim e (γ.tok 0) st ∧
       Alone (c.deepDisp S σ ls e) (c.ipArgs ev tb) k ka kf (c.sinkPart Ss) c.m0.dmem c.deepClaim e
         (c.a.windowRows / 2 ^ c.a.blockLog c.T) γ st.data.dmem) ⟨e, vtEntry deepInPlaceVtableLabel⟩ := by
   have hPR := L.ready hp hsh hi

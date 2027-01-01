@@ -143,7 +143,7 @@ statement's, but for the vector registers and the direction flag. -/
 theorem returns_core (hlv : LeanvmVerifySpec) [Host] (hA : AllPlaced) {bytes : List UInt8}
     {bytecode : List UInt64} {pub : Vector UInt64 4} {a : NativeVm.Entry.Areas}
     {s : MachineData} {r : Int64} (hpre : Pre bytes bytecode pub a s r) :
-    Eventually (step1 Host.exe) (fun f ↦ f.pc = r ∧ rspOf f.data = rspOf s + 8#64 ∧
+    Eventually (Host.step) (fun f ↦ f.pc = r ∧ rspOf f.data = rspOf s + 8#64 ∧
       reg f.data .rax = verdict a bytes bytecode pub ∧
       SameOutside s.dmem f.data.dmem (fun p ↦
         InRange a.work.toBitVec (8 * workWords) p ∨

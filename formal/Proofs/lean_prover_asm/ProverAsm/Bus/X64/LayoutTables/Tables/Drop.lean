@@ -136,7 +136,7 @@ theorem drop_call (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : 
     (hrsi : (reg st1.data .rsi).toNat = t.fs.length)
     (hun : (recsD.all fun q => untouched Sy 0 q.1 q.2) = true)
     {X : (Nat → BitVec 64) → Prop} (hX : ∀ d2, X (gC σs [] [] (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => ∃ g', AtT k S σ0 m0 B (fun g d => DStage rt σ0 m0 t.o t.s.buf ts g d ∧ X g) g' st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hS0, hS1⟩ := stack_facts hpre

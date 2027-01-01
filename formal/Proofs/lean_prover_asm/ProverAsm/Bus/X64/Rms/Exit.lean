@@ -36,22 +36,22 @@ variable [Host] {k : Nat} {m0 : MachineData} {F : Nat} {Out : BitVec 64 → Prop
 
 /-- **The panics**: each calls `panic_bounds_check`, a stop entry. -/
 theorem p937_step (hp : Placed code k) (hA : At2 k m0 F Out H p937 P g st) :
-    Eventually (step1 Host.exe) ProverAsm.Runtime.AtStop st :=
+    Eventually (Host.step) ProverAsm.Runtime.AtStop st :=
   At2.walk hp hA (cuts := []) (jt := jt) w937 ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ => .done _ ⟨_, by simp [ProverAsm.Runtime.stopEntries], hpc.1⟩, trivial⟩
 
 theorem p942_step (hp : Placed code k) (hA : At2 k m0 F Out H p942 P g st) :
-    Eventually (step1 Host.exe) ProverAsm.Runtime.AtStop st :=
+    Eventually (Host.step) ProverAsm.Runtime.AtStop st :=
   At2.walk hp hA (cuts := []) (jt := jt) w942 ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ => .done _ ⟨_, by simp [ProverAsm.Runtime.stopEntries], hpc.1⟩, trivial⟩
 
 theorem p948_step (hp : Placed code k) (hA : At2 k m0 F Out H p948 P g st) :
-    Eventually (step1 Host.exe) ProverAsm.Runtime.AtStop st :=
+    Eventually (Host.step) ProverAsm.Runtime.AtStop st :=
   At2.walk hp hA (cuts := []) (jt := jt) w948 ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ => .done _ ⟨_, by simp [ProverAsm.Runtime.stopEntries], hpc.1⟩, trivial⟩
 
 theorem p953_step (hp : Placed code k) (hA : At2 k m0 F Out H p953 P g st) :
-    Eventually (step1 Host.exe) ProverAsm.Runtime.AtStop st :=
+    Eventually (Host.step) ProverAsm.Runtime.AtStop st :=
   At2.walk hp hA (cuts := []) (jt := jt) w953 ⟨rfl, trivial⟩
     ⟨fun _ ⟨_, _, hpc⟩ => .done _ ⟨_, by simp [ProverAsm.Runtime.stopEntries], hpc.1⟩, trivial⟩
 

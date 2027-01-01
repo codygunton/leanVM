@@ -118,14 +118,14 @@ theorem outOk_res (he : Entry c) {σ' : RtState} (hown : ∀ p, σ'.own p → c.
 /-- **What `errNew`'s step takes of `ExecError::new`**: its contract with the stops `Stp`, for the program of the call, whose sites have the entry's bytes. -/
 @[expose] def ErrNewAt (c : Call) (Stp : MachineState → Prop) : Prop :=
   ∀ σ m, ErrNewPre c.rt c.S σ m → reg m .rsi = c.prog → (∀ q, sitesFoot c.m0.dmem c.prog q → m.dmem.get? q = c.m0.dmem.get? q) →
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         ErrNewPost c.rt c.S σ (fun i ↦ m.dmem.get? (reg m .rcx + BitVec.ofNat 64 i)) m st.data) ∨ Stp st) ⟨m, Kraken.label! SegWalk.execErrorNewLabel⟩
 
 /-- **`errNew`'s step**: `ExecError::new`'s return at `errRet`, the error (`OutOfMemory`, or
 `Witness` with its message) one word into the result, or a stop of the contract. -/
 theorem errNew_step_of {Stp : MachineState → Prop} (hp : Placed code k) (he : Entry c) (hnew : ErrNewAt c Stp)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c errNew (PE c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c errRet (PR c) g' st') ∨ Stp st')
+    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c errRet (PR c) g' st') ∨ Stp st')
       st := by
   have hP : PE c g st.data := hA.p
   obtain ⟨σ', eb, hrt, hcase⟩ := hP.rt
@@ -351,7 +351,7 @@ theorem errNew_step_of {Stp : MachineState → Prop} (hp : Placed code k) (he : 
 /-- **`errNew`'s step** from the contract of `ExecError::new` that may stop at each allocation failure's entry. -/
 theorem errNew_step (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewAllocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c errNew (PE c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c errRet (PR c) g' st') ∨ ProverAsm.Statement.AtAllocFailure st')
+    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c errRet (PR c) g' st') ∨ ProverAsm.Statement.AtAllocFailure st')
       st :=
   errNew_step_of hp he (fun σ m hm _ _ ↦ hnew σ m hm) hA
 

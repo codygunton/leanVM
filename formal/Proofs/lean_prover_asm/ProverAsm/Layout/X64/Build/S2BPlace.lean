@@ -171,7 +171,7 @@ theorem cWinV12_cL2 (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveB
     (hE : edgeTo (cWinV 12) (tgtWinV 12) lf 1004
       [(176, .var 166), (177, sortEndS), (179, .var 95), (180, .var 94), (178, .lit 0)] (rD + 4) = true)
     (hC : hasC lf.conds [(zeroC 168, false)] = true) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 cL2 (XL2 σs m0 a 0) g st2) st1 := by
   obtain ⟨hs, hσ, hpB, hok, hcov⟩ := edge_parts (e := { B := cL2 }) rfl hl hE (by decide)
   rw [hs] at hpc
@@ -280,7 +280,7 @@ theorem cWinV12_end (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveB
     (hwin : winsIn lf.S 192 210 = true) (hnw : noW lf.S (rD + 3) 0 3072 = true)
     (hE : edgeTo (cWinV 12) (tgtWinV 12) lf 1038 [(182, .var 95), (183, .var 94)] (rD + 4) = true)
     (hC : hasC lf.conds [(plCap0, true), (zeroC 168, true)] = true) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g st2) st1 := by
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ0, hr0, hbuf, hx0⟩ := id hA.p
   set env := (cWinV 12).envAt k g st.data

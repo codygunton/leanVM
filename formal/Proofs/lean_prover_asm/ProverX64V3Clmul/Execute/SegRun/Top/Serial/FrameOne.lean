@@ -347,9 +347,9 @@ theorem f1_to (hA : X.At A (f1B X L N) Q g st) {ws0 : List (Nat × Nat)} (hA0 : 
 /-- **A cell** (339): the next one, or 360 after the last. -/
 theorem f1_step (hA0 : X.At f1h (f1B X L N) (fun g d ↦ F1G t L j g ∧ F1D X.c t N j g d) g st) (hj : j < L)
     (kN : j + 1 < L → ∀ g' st', X.At f1h (f1B X L N) (fun g d ↦ F1G t L (j + 1) g ∧ F1D X.c t N (j + 1) g d) g' st' →
-      Eventually (step1 Host.exe) R st')
-    (kZ : ∀ g' st', X.At zc (f1B X L N) (F1Z X.c t N L) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st')
+    (kZ : ∀ g' st', X.At zc (f1B X L N) (F1Z X.c t N L) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hA : X.At f1hR _ _ g st := At2.withRet hA0 f1h_ret 4951
   obtain ⟨hgs, -, ⟨σ, hS⟩, hG, hD⟩ := hA.p
   have hg := hgs.base hX
@@ -554,9 +554,9 @@ theorem f1_step (hA0 : X.At f1h (f1B X L N) (fun g d ↦ F1G t L j g ∧ F1D X.c
       exact kN (by omega) g' st3 h'
 
 /-- **`frame1`'s cells** from cell `j` on (339 to 360). -/
-theorem frame1_walk (kZ : ∀ g' st', X.At zc (f1B X L N) (F1Z X.c t N L) g' st' → Eventually (step1 Host.exe) R st') :
+theorem frame1_walk (kZ : ∀ g' st', X.At zc (f1B X L N) (F1Z X.c t N L) g' st' → Eventually (Host.step) R st') :
     ∀ (m j : Nat) (g : Nat → BitVec 64) (st : MachineState), j + (m + 1) = L →
-      X.At f1h (f1B X L N) (fun g d ↦ F1G t L j g ∧ F1D X.c t N j g d) g st → Eventually (step1 Host.exe) R st := by
+      X.At f1h (f1B X L N) (fun g d ↦ F1G t L j g ∧ F1D X.c t N j g d) g st → Eventually (Host.step) R st := by
   intro m
   induction m with
   | zero => exact fun j g st hj hA ↦ f1_step hX C hA (by omega) (fun h ↦ absurd h (by omega)) kZ

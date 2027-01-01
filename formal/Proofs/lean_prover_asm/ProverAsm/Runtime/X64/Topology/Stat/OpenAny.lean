@@ -399,7 +399,7 @@ theorem owalk (he : Pre rt S σ0 m0) (hS : 80 ≤ S) (hp : NativeRustcX64.Placed
     (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (env m0 st.data (Host.addrOf (k + j)).toBitVec ex) k st' →
       Kept st.data.dmem st'.data.dmem →
       SameOutside st.data.dmem st'.data.dmem (InLim (env m0 st.data (Host.addrOf (k + j)).toBitVec ex) lim) →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st :=
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st :=
   walk_run hp hw (env_wf he hS hr hex) (rets_ok hret rfl) hpc (cut_match he hr hregs hk) lim
     (fun lf hlf ↦ List.all_eq_true.mp hlim lf hlf) cont
 
@@ -451,7 +451,7 @@ theorem ret_ok (he : Pre rt S σ0 m0) (hM : Mid rt S σ0 m0 σ m) {S1 : SState} 
         WordAt st.data.dmem (reg m0 .rdi + BitVec.ofNat 64 4) 4 fd.toNat ∧ K σ st.data.dmem fd) ∨
       WordAt st.data.dmem (reg m0 .rdi) 4 1 ∧
       ∃ v : BitVec 64, v.toNat % 4 = 2 ∧ WordAt st.data.dmem (reg m0 .rdi + BitVec.ofNat 64 8) 8 v.toNat) :
-    Eventually (step1 Host.exe) (GoalK K rt S σ0 m0) st := by
+    Eventually (Host.step) (GoalK K rt S σ0 m0) st := by
   have ld : ∀ {o : Nat} {x : BitVec 64}, (o, x) ∈ saves m0 → (Sym.load 0 o 8).eval (env m0 m ret none) = x :=
     fun {o x} h ↦ load_reg (a := fo m0 + BitVec.ofNat 64 o) rfl (hM.saved (o, x) h)
   have pop := popped hm hpops (f := fun r ↦ m0.regs.get64 r) fun q hq ↦ ld (pops_saves q hq)
@@ -502,8 +502,8 @@ theorem open_err (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX6
     (hx : reg st.data .r13 = ((x.setWidth 32).signExtend 64).setWidth 64)
     (hos : WordAt st.data.dmem (la hrkOsFunctions) 8 (la hrkOsTable).toNat)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 89) → Mid rt S σ0 m0 σ st'.data → Quiet σ st.data st'.data →
-      x.setWidth 32 = 4#32 → Eventually (step1 Host.exe) (GoalK K rt S σ0 m0) st') :
-    Eventually (step1 Host.exe) (GoalK K rt S σ0 m0) st := by
+      x.setWidth 32 = 4#32 → Eventually (Host.step) (GoalK K rt S σ0 m0) st') :
+    Eventually (Host.step) (GoalK K rt S σ0 m0) st := by
   have hS' : 80 ≤ S := Nat.le_trans (Nat.le_add_right 80 S0) hS
   refine owalk he hS' hp hM.run none (fun _ h ↦ nomatch h) w102 106 [(0, 0, 8), (2, 0, 8)] rfl rfl hpc
     (body_ok hM.regs) (fun w hw ↦ ?_) fun lf hlf st1 h hk hs ↦ ?_
@@ -576,7 +576,7 @@ theorem open_loop (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX
     (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : Calls R S0 e P K)
     (hP : ∀ σ m, Run rt σ0 σ (Wo S m0) m0 m → P m.dmem (reg m0 .rsi)) :
     ∀ (n : Nat) (σ : RtState) (st : MachineState), R.Left σ st.data.dmem n → st.pc = Host.addrOf (k + 89) →
-      Mid rt S σ0 m0 σ st.data → Eventually (step1 Host.exe) (GoalK K rt S σ0 m0) st := by
+      Mid rt S σ0 m0 σ st.data → Eventually (Host.step) (GoalK K rt S σ0 m0) st := by
   have hS' : 80 ≤ S := Nat.le_trans (Nat.le_add_right 80 S0) hS
   intro n
   induction n using Nat.strongRecOn with
@@ -678,7 +678,7 @@ theorem open_loop (he : Pre rt S σ0 m0) (hS : 80 + S0 ≤ S) (hp : NativeRustcX
   have key : ∀ st5 : MachineState, st5.pc = Host.addrOf (k + 102) → Mid rt S σ0 m0 σ' st5.data →
       Quiet σ' st4.data st5.data → WordAt st5.data.dmem (la hrkOsFunctions) 8 (la hrkOsTable).toNat →
       reg st5.data .r13 = ((((env m0 st4.data (Host.addrOf (k + 0)).toBitVec (some e)).load 7 0 4).setWidth
-        32).signExtend 64).setWidth 64 → Eventually (step1 Host.exe) (GoalK K rt S σ0 m0) st5 :=
+        32).signExtend 64).setWidth 64 → Eventually (Host.step) (GoalK K rt S σ0 m0) st5 :=
     fun st5 hpc5 hM5 hq5 hos h13 ↦ by
       refine open_err he hS hp hi hpc5 hM5 h13 hos fun st6 hpc6 hM6 hq6 h4 ↦ ?_
       have hl : wordOf st4.data.dmem e 4 < 2 ^ 32 := Nat.lt_of_lt_of_eq (wordOf_lt_pow _ _ 4) (by decide)
@@ -739,7 +739,7 @@ theorem open_gen (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
     (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : Calls R S0 e P K) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 0)) (he : Pre rt S σ0 st.data)
     (hP : ∀ σ m, Run rt σ0 σ (Wo S st.data) st.data m → P m.dmem (reg st.data .rsi)) :
-    Eventually (step1 Host.exe) (GoalK K rt S σ0 st.data) st := by
+    Eventually (Host.step) (GoalK K rt S σ0 st.data) st := by
   have hS' : 80 ≤ S := Nat.le_trans (Nat.le_add_right 80 S0) hS
   obtain ⟨h1, h2, h3⟩ := frame_nat he.base hS'
   have hz : ∀ a : BitVec 64, a = a + 0#64 := fun a ↦ (BitVec.add_zero a).symm
@@ -802,7 +802,7 @@ theorem open_gen (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
 theorem open_ok (hS : 80 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
     (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hL : IoLibc R S0 e) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 0)) (he : Pre rt S σ0 st.data) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 st.data) st :=
+    Eventually (Host.step) (Goal rt S σ0 st.data) st :=
   Eventually.mono (open_gen (P := fun _ _ ↦ True) (K := fun _ _ _ ↦ True) hS hp hi
     ⟨hL.errno, fun σ m ⟨h1, h2, _⟩ ↦ Eventually.mono (hL.open64 σ m ⟨h1, h2⟩)
       fun _ ⟨a, b, ⟨σ', p1, p2, p3, p4, p5⟩, p6⟩ ↦ ⟨a, b, ⟨σ', p1, p2, p3, p4, p5, fun _ ↦ trivial⟩, p6⟩,

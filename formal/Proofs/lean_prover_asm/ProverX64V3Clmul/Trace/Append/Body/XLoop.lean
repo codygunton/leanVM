@@ -281,7 +281,7 @@ variable [Host] {k : Nat} {L : AppendLayout} {F : BitVec 64} {m0 : MachineData} 
 check's panic is not reached. -/
 theorem xl_head_of (hp : Placed seg k) (hL : XLoopCode seg f) (h : XCtx L F m0) {t : Nat} (ht : t < L.n) {st : MachineState}
     (hs : XOuter k L F m0 t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ if L.len t = 0 then XNext k L F m0 t st' else XInner k L F m0 t 0 st') st := by
+    Eventually (Host.step) (fun st' ↦ if L.len t = 0 then XNext k L F m0 t st' else XInner k L F m0 t 0 st') st := by
   obtain ⟨hpc, hx, hk, hm⟩ := hs
   have hd := envAt_of_memAt h.hc h.inv h.hJ hm
   have hf := h.inv.fits
@@ -400,7 +400,7 @@ theorem xl_head_of (hp : Placed seg k) (hL : XLoopCode seg f) (h : XCtx L F m0) 
 task's head. -/
 theorem xl_next_of (hp : Placed seg k) (hL : XLoopCode seg f) (hn64 : L.n < 2 ^ 64) {t : Nat} (ht : t < L.n)
     {st : MachineState} (hs : XNext k L F m0 t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ if t + 1 = L.n then XDoneL (f ".LRowSetAppend_95") L F m0 st'
+    Eventually (Host.step) (fun st' ↦ if t + 1 = L.n then XDoneL (f ".LRowSetAppend_95") L F m0 st'
       else XOuter k L F m0 (t + 1) st') st := by
   obtain ⟨hpc, hx, hk, hm⟩ := hs
   have hwf := (Env.wf_nil st.data).toWFRo
@@ -448,7 +448,7 @@ the task's end after its last. The row's pc below its part's offsets' count (`Ap
 table's chunks (`AppendFits.chunk`): neither bounds check's panic is reached. -/
 theorem xl_row_of (hp : Placed seg k) (hL : XLoopCode seg f) (h : XCtx L F m0) {t j : Nat} (ht : t < L.n)
     (hj : j < L.len t) {st : MachineState} (hs : XInner k L F m0 t j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ if j + 1 = L.len t then XNext k L F m0 t st'
+    Eventually (Host.step) (fun st' ↦ if j + 1 = L.len t then XNext k L F m0 t st'
       else XInner k L F m0 t (j + 1) st') st := by
   obtain ⟨hpc, hx, hr9, hr10, hrsi, hr11, hrbx, hr8, hk, hm⟩ := hs
   have hc := h.hc
@@ -625,10 +625,10 @@ theorem xl_row_of (hp : Placed seg k) (hL : XLoopCode seg f) (h : XCtx L F m0) {
 /-- **One task**: from task `t`'s head, its rows written, to the next task's head, or to `.LBB507_95` after the last task. -/
 theorem xl_task_of (hp : Placed seg k) (hL : XLoopCode seg f) (h : XCtx L F m0) (hn64 : L.n < 2 ^ 64) {t : Nat}
     (ht : t < L.n) {st : MachineState} (hs : XOuter k L F m0 t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ if t + 1 = L.n then XDoneL (f ".LRowSetAppend_95") L F m0 st'
+    Eventually (Host.step) (fun st' ↦ if t + 1 = L.n then XDoneL (f ".LRowSetAppend_95") L F m0 st'
       else XOuter k L F m0 (t + 1) st') st := by
   have rows : ∀ r j, j + r = L.len t → 0 < r → ∀ st, XInner k L F m0 t j st →
-      Eventually (step1 Host.exe) (XNext k L F m0 t) st := by
+      Eventually (Host.step) (XNext k L F m0 t) st := by
     intro r
     induction r with
     | zero => intro _ _ h; omega
@@ -651,7 +651,7 @@ theorem xl_task_of (hp : Placed seg k) (hL : XLoopCode seg f) (h : XCtx L F m0) 
 /-- **The inline loop**: from task `t`'s head, every task's rows written, to the end at `f ".LRowSetAppend_95"`. -/
 theorem xl_loop_of (hp : Placed seg k) (hL : XLoopCode seg f) (h : XCtx L F m0) (hn64 : L.n < 2 ^ 64) {t : Nat}
     (ht : t < L.n) {st : MachineState} (hs : XOuter k L F m0 t st) :
-    Eventually (step1 Host.exe) (XDoneL (f ".LRowSetAppend_95") L F m0) st :=
+    Eventually (Host.step) (XDoneL (f ".LRowSetAppend_95") L F m0) st :=
   claim_loop (len := L.len) (Outer := XOuter k L F m0) (Inner := XInner k L F m0) (Next := XNext k L F m0)
     (fun _ _ ht _ hs ↦ xl_head_of hp hL h ht hs) (fun _ _ _ ht hj _ hs ↦ xl_row_of hp hL h ht hj hs)
     (fun _ _ ht _ hs ↦ xl_next_of hp hL hn64 ht hs) t (Nat.zero_le t) ht st hs
@@ -661,31 +661,31 @@ theorem xl_loop_of (hp : Placed seg k) (hL : XLoopCode seg f) (h : XCtx L F m0) 
 /-- **A task's head** (`xl_head_of` at `xLoopSeg`). -/
 theorem xl_head (hp : Placed xLoopSeg k) (h : XCtx L F m0) {t : Nat} (ht : t < L.n) {st : MachineState}
     (hs : XOuter k L F m0 t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ if L.len t = 0 then XNext k L F m0 t st' else XInner k L F m0 t 0 st') st :=
+    Eventually (Host.step) (fun st' ↦ if L.len t = 0 then XNext k L F m0 t st' else XInner k L F m0 t 0 st') st :=
   xl_head_of hp xLoopCode h ht hs
 
 /-- **The tasks' loop's end** (`xl_next_of` at `xLoopSeg`). -/
 theorem xl_next (hp : Placed xLoopSeg k) (hn64 : L.n < 2 ^ 64) {t : Nat} (ht : t < L.n) {st : MachineState}
     (hs : XNext k L F m0 t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ if t + 1 = L.n then XDone L F m0 st' else XOuter k L F m0 (t + 1) st') st :=
+    Eventually (Host.step) (fun st' ↦ if t + 1 = L.n then XDone L F m0 st' else XOuter k L F m0 (t + 1) st') st :=
   xl_next_of hp xLoopCode hn64 ht hs
 
 /-- **A row** (`xl_row_of` at `xLoopSeg`). -/
 theorem xl_row (hp : Placed xLoopSeg k) (h : XCtx L F m0) {t j : Nat} (ht : t < L.n) (hj : j < L.len t)
     {st : MachineState} (hs : XInner k L F m0 t j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ if j + 1 = L.len t then XNext k L F m0 t st'
+    Eventually (Host.step) (fun st' ↦ if j + 1 = L.len t then XNext k L F m0 t st'
       else XInner k L F m0 t (j + 1) st') st :=
   xl_row_of hp xLoopCode h ht hj hs
 
 /-- **One task** (`xl_task_of` at `xLoopSeg`). -/
 theorem xl_task (hp : Placed xLoopSeg k) (h : XCtx L F m0) (hn64 : L.n < 2 ^ 64) {t : Nat} (ht : t < L.n)
     {st : MachineState} (hs : XOuter k L F m0 t st) :
-    Eventually (step1 Host.exe) (fun st' ↦ if t + 1 = L.n then XDone L F m0 st' else XOuter k L F m0 (t + 1) st') st :=
+    Eventually (Host.step) (fun st' ↦ if t + 1 = L.n then XDone L F m0 st' else XOuter k L F m0 (t + 1) st') st :=
   xl_task_of hp xLoopCode h hn64 ht hs
 
 /-- **The inline loop**: from task `t`'s head, every task's rows written, to `.LBB507_95` (`xl_loop_of` at `xLoopSeg`). -/
 theorem xl_loop (hp : Placed xLoopSeg k) (h : XCtx L F m0) (hn64 : L.n < 2 ^ 64) {t : Nat} (ht : t < L.n)
-    {st : MachineState} (hs : XOuter k L F m0 t st) : Eventually (step1 Host.exe) (XDone L F m0) st :=
+    {st : MachineState} (hs : XOuter k L F m0 t st) : Eventually (Host.step) (XDone L F m0) st :=
   xl_loop_of hp xLoopCode h hn64 ht hs
 
 end

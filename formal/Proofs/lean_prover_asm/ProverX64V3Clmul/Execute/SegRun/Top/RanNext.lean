@@ -72,7 +72,7 @@ theorem ran_next_ok {tls cell ob : BitVec 64} {off Sd : Nat} (G : Lib c) (M : Me
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame)) (F : FinishLib c tls cell off Sd)
     (h : AtRan c s t yp p n es bl own σ tb st)
     (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat) (hby : LoopBy s) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ t yp p n, Dispatched c s t yp p n st') ∨ ((AtRet c st' ∧ LastPass c s) ∧ c.Run' c.x0 (.ok none)) ∨ ProverX64V3Clmul.Runtime.FailStop (¬ Merge.BareMerge c) st') st := by
+    Eventually (Host.step) (fun st' ↦ (∃ t yp p n, Dispatched c s t yp p n st') ∨ ((AtRet c st' ∧ LastPass c s) ∧ c.Run' c.x0 (.ok none)) ∨ ProverX64V3Clmul.Runtime.FailStop (¬ Merge.BareMerge c) st') st := by
   have hT : ∀ {σ tb lv d}, SiteIn c σ tb lv d → 0 < c.threads := fun ⟨_, _, hS, _⟩ ↦ by
     obtain ⟨_, _, -, -, -, -, h1⟩ := hS.ready.1.1
     exact h1
@@ -104,7 +104,7 @@ theorem ran_next {tls cell ob : BitVec 64} {off Sd : Nat} (G : Lib c) (M : Merge
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame)) (F : FinishLib c tls cell off Sd)
     (h : AtRan c s t yp p n es bl own σ tb st)
     (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem) (hls : ExecOnce.LinksStatic st.data.dmem c.ma) (hob : WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat) (hby : LoopBy s) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ t yp p n, Dispatched c s t yp p n st') ∨ (AtRet c st' ∧ LastPass c s) ∨ ProverX64V3Clmul.Runtime.FailStop (¬ Merge.BareMerge c) st') st :=
+    Eventually (Host.step) (fun st' ↦ (∃ t yp p n, Dispatched c s t yp p n st') ∨ (AtRet c st' ∧ LastPass c s) ∨ ProverX64V3Clmul.Runtime.FailStop (¬ Merge.BareMerge c) st') st :=
   (ran_next_ok G M hdrop F h hsi hls hob hby).mono fun _ h ↦ h.imp_right (·.imp_left And.left)
 
 end

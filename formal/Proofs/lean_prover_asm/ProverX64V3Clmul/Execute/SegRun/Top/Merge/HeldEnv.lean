@@ -165,7 +165,7 @@ def At [ObPin] [Host] (x : HX) (B : Cut2) (Q : (Nat → BitVec 64) → MachineDa
 /-- From `B` with `Q` the machine reaches `R`. -/
 def Co [ObPin] [Host] (x : HX) (B : Cut2) (Q : (Nat → BitVec 64) → MachineData → Prop)
     (R : MachineState → Prop) : Prop :=
-  ∀ (g : Nat → BitVec 64) (st : MachineState), x.At B Q g st → Eventually (step1 Host.exe) R st
+  ∀ (g : Nat → BitVec 64) (st : MachineState), x.At B Q g st → Eventually (Host.step) R st
 
 /-- **The scan at cell `k`** (ghost `90`, the end ghost `91`), the cells before equal. -/
 def Lp [Kraken.Labels] (x : HX) (k : Nat) (g : Nat → BitVec 64) : Prop :=

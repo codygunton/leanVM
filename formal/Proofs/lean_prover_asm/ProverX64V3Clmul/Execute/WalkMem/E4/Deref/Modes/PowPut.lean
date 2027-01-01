@@ -83,7 +83,7 @@ theorem pow_put {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {
     (hv12 : v.c1.lane.toNat = 0 ∧ v.c2.lane.toNat = 0)
     (hconf : MemConflictSpec c.rt c.S) (hspread : MemSpreadSpec c.rt c.S) (hbaby : BabyBlocksPos)
     {x : Mem GPow} {mode : DerefMode} (hmode : derefMode x s0.r a2 a3 mode = s.mem.put a2 v) :
-    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st := by
+    Eventually (Host.step) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st := by
   have ha : a2 < 2 ^ 32 := by have := H.lt2; unfold maxCells at this; omega
   refine put_run hpl h0 H hw hcls hwSp hSsp hwS hkS hwCf hScf hwC hkC hpc hlt ha
     (H.run.on.putA2Match hlt ha h13) h14 h13 h13 h15 hv hv ⟨by decide, by decide⟩
@@ -130,7 +130,7 @@ theorem pow_tail {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     (hspread : MemSpreadSpec c.rt c.S) (hbaby : BabyBlocksPos) {v : E}
     (hv0 : v.c0 = s.mem.g.pow K) (hv12 : v.c1.lane.toNat = 0 ∧ v.c2.lane.toNat = 0)
     {x : Mem GPow} {mode : DerefMode} (hmode : derefMode x s0.r a2 a3 mode = s.mem.put a2 v) :
-    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st := by
+    Eventually (Host.step) (ModesPost c k s0 L m0 o1 mode a2 a3 x) st := by
   have ha : a2 < 2 ^ 32 := by have := H.lt2; unfold maxCells at this; omega
   have hon := H.run.on
   have hnw := hon.frame_noWrap
@@ -264,7 +264,7 @@ theorem pow_ok (hnote : MemNoteSpec c.rt c.S) (hgrow : MemGrowSpec c.rt c.S)
       ∀ st2 : MachineState, st2.pc = Host.addrOf (k + iB) → ∀ s' : LS,
       ModeRun c s0 L m0 o1 a2 a3 s' st2.data → s'.mem = s.mem.gNote (powK s0.r mode) →
       NoteRegs c (powK s0.r mode) s.mem.g.strides.size st1.data st2.data →
-      Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 mode a2 a3 s.mem) st2 := by
+      Eventually (Host.step) (ModesPost c k s0 L m0 o1 mode a2 a3 s.mem) st2 := by
     intro iB iG iP jSp iSp jCf iCf cB cG cP cS cC SB0 SB1 SB2 SG SR Ssp Scf lvP lvS lvC hwB
       hB1 hB1r hB2 hwG hSG hwR hR hwP hkP hwSp hSsp hwS hkS hwCf hScf hwC hkC st1 hk1 st2 hpc2
       s' H2 hx hN

@@ -32,7 +32,7 @@ theorem grind_stop_ns {kr kf Sr : Nat} (hp : Placed code k) (hD : DuplexSpec) (h
     (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
     (hpf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf)
     (hmal : MallocSpec c.rt Sr) (hre : ReallocSpec c.rt Sr) (hS : Sr + 80 ≤ c.S) :
-    Eventually (step1 Host.exe) (fun s => Ret c s ∨ ReserveStopAtG c k kr kf s)
+    Eventually (Host.step) (fun s => Ret c s ∨ ReserveStopAtG c k kr kf s)
       ⟨c.m0, Host.addrOf k⟩ :=
   entry_win he hp hD hT hplt
     (loop_spec he hp hFN (fun _ _ _ hA kN => disp_step_ns he hDS htb hA kN)

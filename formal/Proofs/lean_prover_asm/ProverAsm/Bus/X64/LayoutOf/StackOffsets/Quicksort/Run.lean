@@ -37,7 +37,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {sizes xs : List Nat}
 theorem c2_lp (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     (hN : 32 < xs.length) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) c2 (Pq rt σ S m0 c2 (P2 m0 xs e c)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp
         (PLP L ((reg m0 .r8).toNat % 2 ^ 32) m0 sizes xs [] xs [] e c)) g st (rtRel σ.own)) st := by
   obtain ⟨-, -, -, -, hclo, hv⟩ := hA.p

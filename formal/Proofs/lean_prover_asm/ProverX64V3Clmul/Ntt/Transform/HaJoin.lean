@@ -96,7 +96,7 @@ theorem hand_join (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {s
     (hbx : reg st.data .rbx = p)
     (hlk : WordAt st.data.dmem (B + BitVec.ofNat 64 104) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat)
     (h : WaitEnd p st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 1414) ∧ rspOf st'.data = B + 8#64 ∧
+    Eventually (Host.step) (fun st' => st'.pc = Host.addrOf (k + 1414) ∧ rspOf st'.data = B + 8#64 ∧
       st'.data.df = st.data.df ∧ reg st'.data .rbp = reg st.data .rbp ∧ Released p st.data.dmem st'.data.dmem) st := by
   have load : (poEnv B p st.data).load 0 104 8 = p + BitVec.ofNat 64 poolDispatchLock := by
     rw [ProverX64V3Clmul.Trace.eval_load (env := poEnv B p st.data) (r := 0) (off := 104) hlk,
@@ -110,7 +110,7 @@ theorem hand_clear (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {
     {v : Nat} (hwf : (clearEnv B it st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 1414))
     (hsp : rspOf st.data = B + 8#64) (hit : WordAt st.data.dmem (B + BitVec.ofNat 64 8) 8 it.toNat)
     (hdx : WordAt st.data.dmem (B + BitVec.ofNat 64 64) 8 v) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 1418) ∧ rspOf st'.data = B + 8#64 ∧
+    Eventually (Host.step) (fun st' => st'.pc = Host.addrOf (k + 1418) ∧ rspOf st'.data = B + 8#64 ∧
       st'.data.df = st.data.df ∧ reg st'.data .rbp = reg st.data .rbp ∧ reg st'.data .rdx = BitVec.ofNat 64 v ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange it 1) ∧
       st'.data.dmem.get? it = some 0) st := by
@@ -148,7 +148,7 @@ theorem hand_out (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {st
     {f : Bool} (hwf : (endEnv B res st.data).WFRo) (hpc : st.pc = Host.addrOf (k + 1418))
     (hsp : rspOf st.data = B + 8#64) (hres : WordAt st.data.dmem (B + BitVec.ofNat 64 528) 8 res.toNat)
     (hbp : (reg st.data .rbp).toNat % 256 = if f then 1 else 0) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Int64.ofBitVec ((endEnv B res st.data).load 0 624 8) ∧
+    Eventually (Host.step) (fun st' => st'.pc = Int64.ofBitVec ((endEnv B res st.data).load 0 624 8) ∧
       rspOf st'.data = B + BitVec.ofNat 64 632 ∧ st'.data.df = st.data.df ∧
       (∀ y ∈ endRegs, reg st'.data y.1 = (endEnv B res st.data).load 0 y.2 8) ∧
       Kept st.data.dmem st'.data.dmem ∧ SameOutside st.data.dmem st'.data.dmem (InRange res 41) ∧

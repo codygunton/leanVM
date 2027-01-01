@@ -48,7 +48,7 @@ variable [Host] {rt : Runtime} {tb : BitVec 64} {off S Sl Sw Sc ks T : Nat} {x :
 
 /-- **`seg_call_named` with the pool named.** -/
 theorem seg_call_named_pool {Wp : BitVec 64 → Prop} {Stp : MachineState → Prop} {Way : SegRun.Top.Ctx → (MachineState → Prop) → MachineState → Prop}
-    (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
+    (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (Host.step) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
     (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) {W2 : BitVec 64 → Prop} {σ3 : RtState} {m3 : MachineData} (loaded : ExecLoaded W2 σ3 m3 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hser : SerialRun x program m1 y es)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off)
@@ -102,7 +102,7 @@ theorem seg_call_named_pool {Wp : BitVec 64 → Prop} {Stp : MachineState → Pr
 
 /-- **`once_named` with the pool named.** -/
 theorem once_named_pool {W : BitVec 64 → Prop} {tp : Bool} {Stp Cs : MachineState → Prop} {Way : SegRun.Top.Ctx → (MachineState → Prop) → MachineState → Prop}
-    (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
+    (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (Host.step) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
     {Block : Type} {tb : BitVec 64} {off S S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {y : WalkState GPow} {es : List ProverAsm.Model.Trace.Emit}
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (hc2 : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) (hps : Placed SegmentsRun.code ks)
@@ -122,7 +122,7 @@ theorem once_named_pool {W : BitVec 64 → Prop} {tp : Bool} {Stp Cs : MachineSt
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
     (h' : ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 shimRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl true m) (hm0 : PoolOf W m.dmem) :
-    Eventually (step1 Host.exe) (fun q ↦ Stp q ∨ ∃ c, (RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ (TablesBuilt m0.dmem → SeedCallIn (rt.withBudget Sl) tb off S k ks x program σ H m c)) ∧ PoolOf W c.m0.dmem ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
+    Eventually (Host.step) (fun q ↦ Stp q ∨ ∃ c, (RunCall (rt.withBudget Sl) tb off S ks x program m c ∧ (TablesBuilt m0.dmem → SeedCallIn (rt.withBudget Sl) tb off S k ks x program σ H m c)) ∧ PoolOf W c.m0.dmem ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
       Way c (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         ExecuteOncePost ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (oneRun (serialExec program y es) ⟨y.2.2.toList⟩) (pagedReprExact Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
           program true m st'.data ∧ PoolOf W st'.data.dmem) q) ⟨m, Kraken.label! executeOnceLabel⟩ := by

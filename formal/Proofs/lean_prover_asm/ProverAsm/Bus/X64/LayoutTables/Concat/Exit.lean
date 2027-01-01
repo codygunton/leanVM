@@ -118,7 +118,7 @@ a)`. -/
 theorem vec_step (hp : Placed code k) (hspec : SpecExtendTo Stp rt Sr) (hS : concatFormsStack Sr H ≤ S)
     (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hb : fa.length + fb.length < 384307168202282326)
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 24)
+    Eventually (Host.step) (fun st' => (∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 24)
       (PE rt σ0 m0 H (Wide Stp) (fa.length + fb.length) fa) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
   have hS64 : 64 ≤ S := by unfold concatFormsStack specExtendStack at hS; omega
   have hC := ctx hpre hS64
@@ -179,7 +179,7 @@ theorem ext24_step (hp : Placed code k) (hspec : SpecExtendTo Stp rt Sr) (hS : c
     (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0) (hb : fa.length + fb.length < 384307168202282326)
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 24)
       (PE rt σ0 m0 H (Wide Stp) (fa.length + fb.length) fa) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 48)
+    Eventually (Host.step) (fun st' => (∃ g', At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 48)
       (PE rt σ0 m0 H (Wide Stp) (fa.length + fb.length) (fa ++ fb)) g' st' (rtRel σ0.own)) ∨ Stp st') st := by
   have hS64 : 64 ≤ S := by unfold concatFormsStack specExtendStack at hS; omega
   have hC := ctx hpre hS64
@@ -224,7 +224,7 @@ omit [TakesAlloc Stp] in
 theorem exit_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : ConcatFormsPre rt S H σ0 fa fb sa sb m0)
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) (ext 48)
       (PE rt σ0 m0 H (Wide Stp) (fa.length + fb.length) (fa ++ fb)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done Stp rt S H σ0 fa fb m0) st := by
+    Eventually (Host.step) (Done Stp rt S H σ0 fa fb m0) st := by
   have hC := ctx hpre hS
   have hc : Std (ext 48) = true := by decide +kernel
   have hstd := std_cut hpre hS hA hc
@@ -308,7 +308,7 @@ theorem concat_to (hp : Placed code k) (hmal : MallocSpec rt Sr) (hspec : SpecEx
   rw [hl, Nat.add_zero]
   have hvec : ∀ st g, fa.length + fb.length < 384307168202282326 →
       At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) vec (PV rt σ0 m0 (fa.length + fb.length)) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (Done Stp rt S H σ0 fa fb m0) st := fun st g hb hA => by
+      Eventually (Host.step) (Done Stp rt S H σ0 fa fb m0) st := fun st g hb hA => by
     refine Eventually.bind (vec_step hp hspec hS hpre hb hA) fun st h => ?_
     obtain ⟨g, hA⟩ | h := h
     · refine Eventually.bind (ext24_step hp hspec hS hpre hb hA) fun st h => ?_

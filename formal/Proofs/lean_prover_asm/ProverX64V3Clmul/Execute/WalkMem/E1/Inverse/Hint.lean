@@ -141,17 +141,17 @@ theorem put_at (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (h2 : reg st.data .r15 = BitVec.ofNat 64 w.c2.lane.toNat)
     (hi : (st.pc = Host.addrOf (k + putI.iL) ∧ a < s1.mem.used) ∨
       (st.pc = Host.addrOf (k + putI.iG) ∧ s1.mem.used ≤ a)) :
-    Eventually (step1 Host.exe) (EndAt c k s L m (s1.mem.put a w)) st := by
+    Eventually (Host.step) (EndAt c k s L m (s1.mem.put a w)) st := by
   obtain ⟨d1, pc1⟩ := st
   have hPS : PutSt c true s L m putI.rs d1 s1 d1 :=
     ⟨h.on0, h.on, h.step, h.keeps, h.same, fun _ _ ↦ rfl, fun _ _ _ ↦ rfl⟩
   have hput1 : ∀ {j : Nat}, (j = putI.iL ∧ a < s1.mem.used) ∨ (j = putI.iG ∧ s1.mem.used ≤ a) →
-      Eventually (step1 Host.exe) (E2.PutPost c k true s L m putI d1 s1 a w)
+      Eventually (Host.step) (E2.PutPost c k true s L m putI d1 s1 a w)
         ⟨d1, Host.addrOf (k + j)⟩ := fun hi' ↦
     E2.put_cell k hpl c hG hC hSp putI true putI_walks.toPutLookWalks s s1 L m d1 hPS a w ha
       hrbx hr13 (fun h ↦ absurd h (by decide)) hv hv h0 h1 h2 _
       (hi'.imp_right fun h ↦ ⟨h.1, h.2, putI_walks⟩)
-  have hrun : Eventually (step1 Host.exe) (E2.PutPost c k true s L m putI d1 s1 a w) ⟨d1, pc1⟩ := by
+  have hrun : Eventually (Host.step) (E2.PutPost c k true s L m putI d1 s1 a w) ⟨d1, pc1⟩ := by
     rcases hi with ⟨h, hlt⟩ | ⟨h, hge⟩
     · simp only at h; rw [h]; exact hput1 (.inl ⟨rfl, hlt⟩)
     · simp only at h; rw [h]; exact hput1 (.inr ⟨rfl, hge⟩)
@@ -199,7 +199,7 @@ theorem zero_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (hC : MemConflictSpec c.rt c.S) (hSp : MemSpreadSpec c.rt c.S) {s1 : LS} {st : MachineState}
     (h : PutSt c true s L m [] st.data s1 st.data) (hpc : st.pc = Host.addrOf (k + 2307)) {a : Nat}
     (ha : a < maxCells) (hr13 : reg st.data .r13 = BitVec.ofNat 64 a) :
-    Eventually (step1 Host.exe) (EndAt c k s L m (s1.mem.put a 0)) st := by
+    Eventually (Host.step) (EndAt c k s L m (s1.mem.put a 0)) st := by
   have ha32 : a < 2 ^ 32 := by unfold maxCells at ha; omega
   have Hh := h.on.held
   have hul : s1.mem.used < 2 ^ 64 := by have := lt_of_wordAt Hh.mem.mem.used; simpa using this
@@ -217,7 +217,7 @@ theorem zero_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
   have key : ∀ st1 : MachineState, Match env wZ.S0 st1.data →
       ((st1.pc = Host.addrOf (k + putI.iL) ∧ a < s1.mem.used) ∨
         (st1.pc = Host.addrOf (k + putI.iG) ∧ s1.mem.used ≤ a)) →
-      Eventually (step1 Host.exe) (EndAt c k s L m (s1.mem.put a 0)) st1 := by
+      Eventually (Host.step) (EndAt c k s L m (s1.mem.put a 0)) st1 := by
     intro st1 hm1 hi
     have P1 := PutSt.leaf h hwf hm1 hrsp hww hff
     have hz : ∀ q : K, q = 0 → BitVec.ofNat 64 q.lane.toNat = 0#64 := by rintro q rfl; rfl
@@ -249,7 +249,7 @@ theorem call_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (hr14 : reg st.data .r14 = kF.c2)
     (hV6 : VLanes st.data .mm6
       [BitVec.ofNat 64 Field.Powers.gSpillLo, BitVec.ofNat 64 Field.Powers.gSpillHi]) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (EndAt c k s L m (s1.mem.put a (ProverAsm.FieldE.inv inv64 kF).toE)) st := by
   have ha32 : a < 2 ^ 32 := by unfold maxCells at ha; omega
   have hon := h.on
@@ -353,7 +353,7 @@ theorem call_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
   have key : ∀ st3 : MachineState, Match envC wC.S0 st3.data →
       ((st3.pc = Host.addrOf (k + putI.iL) ∧ a < s1.mem.used) ∨
         (st3.pc = Host.addrOf (k + putI.iG) ∧ s1.mem.used ≤ a)) →
-      Eventually (step1 Host.exe) (EndAt c k s L m (s1.mem.put a w)) st3 := by
+      Eventually (Host.step) (EndAt c k s L m (s1.mem.put a w)) st3 := by
     intro st3 hm3 hi
     have P3 := PutSt.leaf P2 hwfC hm3 hrspC hwC hfC
     refine put_at hpl hG hC hSp P3 ha ((hm3.regs .rbx _ hrbxC).trans (trunc_eval hr13' ha32))
@@ -376,7 +376,7 @@ theorem word_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
     (hInv : Spec (Kraken.Labels.label! invLabel) Field.Inv.InvPre Field.Inv.InvPost)
     (hIS : Field.Inv.invStack ≤ c.S) (H : HintPre c s L i n hp sp (.inverse vv dd) sid m)
     {v : E} {st : MachineState} (hG1 : GotWord c k 1306 m v st) :
-    Eventually (step1 Host.exe) (EndAt c k s L m (resOf s.mem s.r.fp dd v)) st := by
+    Eventually (Host.step) (EndAt c k s L m (resOf s.mem s.r.fp dd v)) st := by
   obtain ⟨hpc, hd, hrsp, hdf, hrbp, hr14, hwv, hrax⟩ := hG1
   have hon : On c s L st.data := H.on.congr hd hrsp hdf
   have P0 : PutSt c true s L m [] st.data s st.data :=

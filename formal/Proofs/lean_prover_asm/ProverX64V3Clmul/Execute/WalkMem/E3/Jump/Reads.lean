@@ -41,8 +41,8 @@ theorem read_c (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (hR : ReadSt c s0 L m0 oc od of m)
     (cont : ∀ (st : MachineState) (s : LS), st.pc = Host.addrOf (k + 3854) →
       AtD c s0 L m0 oc od of s st.data →
-      Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st) :
-    Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0)
+      Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0) st) :
+    Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0)
       ⟨m, Host.addrOf (k + 3806)⟩ := by
   have hon := hR.on
   have hnw := hon.frame_noWrap
@@ -154,8 +154,8 @@ theorem read_d (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (hA : AtD c s0 L m0 oc od of s m)
     (cont : ∀ (st : MachineState) (s' : LS), st.pc = Host.addrOf (k + 3901) →
       AtF c s0 L m0 oc od of s' st.data →
-      Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st) :
-    Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0)
+      Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0) st) :
+    Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0)
       ⟨m, Host.addrOf (k + 3854)⟩ := by
   have hon := hA.run.on
   have hnw := hon.frame_noWrap
@@ -262,8 +262,8 @@ theorem read_f (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
     (hA : AtF c s0 L m0 oc od of s m)
     (cont : ∀ (st : MachineState) (s' : LS), st.pc = Host.addrOf (k + 3949) →
       AtRow c s0 L m0 oc od of s' st.data →
-      Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st) :
-    Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0)
+      Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0) st) :
+    Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0)
       ⟨m, Host.addrOf (k + 3901)⟩ := by
   have hon := hA.run.on
   have hnw := hon.frame_noWrap

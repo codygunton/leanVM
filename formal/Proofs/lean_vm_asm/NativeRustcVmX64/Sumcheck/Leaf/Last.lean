@@ -67,7 +67,7 @@ variable [Host] {c0 : Nat}
 theorem loopB (hp : Placed code c0) (g : Geo a rows m0 P) :
     ∀ (c : Nat) {st : MachineState}, st.pc = Host.addrOf (c0 + b35Offset) → c < 17 →
       LB rows m0 P c st.data →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (c0 + b29Offset) ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (c0 + b29Offset) ∧
         LB rows m0 P 17 st'.data) st := by
   intro c st hpc hc h
   refine Sym.loop (fun n st ↦ st.pc = Host.addrOf (c0 + b35Offset) ∧

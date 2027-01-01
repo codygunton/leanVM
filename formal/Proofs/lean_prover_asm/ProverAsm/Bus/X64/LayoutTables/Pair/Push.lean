@@ -146,7 +146,7 @@ theorem t1_step (hp : Placed code k)
     (hpre : PairPre rt S σ0 bP bL lP lL m0) (hsz : Wide Stp ∨ lL < 2 ^ 32) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t1 (PT1 rt σ0 bP bL lP lL m0) g st
         (rtRel (σX σ0 bP bL).own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g',
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g',
       At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) j2 (PJ2 rt σ0 bP bL lP lL m0) g' st'
           (rtRel (σX σ0 bP bL).own)) st := by
   have hS : 48 ≤ S := by omega

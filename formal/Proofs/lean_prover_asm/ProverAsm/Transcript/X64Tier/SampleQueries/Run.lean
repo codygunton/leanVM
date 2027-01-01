@@ -53,7 +53,7 @@ def left (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) 
 theorem loop_spec (h : CallPre rt N σ sp pf os ph D m0) (hSm : Sm + frameSize ≤ N) (hD : DuplexSpec)
     (hND : duplexStack + frameSize ≤ N) (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (OutQ N σ m0) Hh hO (PO rt Sm N σ sp pf D m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (Done rt N σ sp pf os ph D m0) st := by
+    Eventually (Host.step) (Done rt N σ sp pf os ph D m0) st := by
   have hN : frameSize ≤ N := by omega
   refine Cfg.spec2 node (fun _ ↦ Hh) (fact rt Sm N σ sp pf D m0) (left m0) (fun j g st h' ↦ ?_) (j := 2) hA
   match j, h' with
@@ -69,7 +69,7 @@ theorem loop_spec (h : CallPre rt N σ sp pf os ph D m0) (hSm : Sm + frameSize �
 /-- **`sample_queries_ordered`'s run.** -/
 theorem sampleQueries_run (hp : Placed code k) (hmal : MallocSpec rt Sm) (hD : DuplexSpec) (hSm : Sm + frameSize ≤ N)
     (hND : duplexStack + frameSize ≤ N) (h : CallPre rt N σ sp pf os ph D m0) :
-    Eventually (step1 Host.exe) (fun st ↦ Done rt N σ sp pf os ph D m0 st ∨ AllocStop st)
+    Eventually (Host.step) (fun st ↦ Done rt N σ sp pf os ph D m0 st ∨ AllocStop st)
       ⟨m0, Kraken.label! sampleQueriesSym⟩ := by
   have hl : Kraken.label! sampleQueriesSym = Host.addrOf k := hp.label (j := 0) rfl
   rw [hl]

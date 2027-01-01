@@ -198,7 +198,7 @@ theorem seg_call (he : Entry c)
     (hdx : (reg st1.data .rdx).toNat = segN c)
     (hok : callOk2 [] [] segRes A c64 8 S lim0 segClim [] = true)
     (hcv : (A.dirty ++ lim0 ++ segClim).all (covered [] (exOf [] segRes) A c64) = true) :
-    Eventually (step1 Host.exe) (fun st2 ↦
+    Eventually (Host.step) (fun st2 ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g' st2 (rtRel (RelC c))) ∨ AtStop st2) st1 := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   have hb0 := region0 hA hA0
@@ -395,7 +395,7 @@ include hp he hsv
 `sample_vec`'s return. -/
 theorem c33_step {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c33 (P33 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c54 (P54 c) g' st' (rtRel (RelC c))) ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨hP, -⟩ := hA.p
@@ -440,7 +440,7 @@ theorem c33_step {g : Nat → BitVec 64} {st : MachineState}
 /-- **From `c55`**: `sample_vec`'s return, or a stop. -/
 theorem c55_step {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c55 (P55 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g' st' (rtRel (RelC c))) ∨ AtStop st') st := by
   obtain ⟨hP, h12, h34⟩ := hA.p
   obtain ⟨c1, c2, c3, c4, cW⟩ := w55_call
@@ -452,7 +452,7 @@ theorem c55_step {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **From the entry to the segment**: a stop, or `sample_vec`'s return at `c64`. -/
 theorem to_seg :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨
+    Eventually (Host.step) (fun st ↦ AtStop st ∨
       ∃ g, At2 k c.m0 2008 (Out c) NoH c64 (P64 c) g st (rtRel (RelC c))) ⟨c.m0, Host.addrOf k⟩ := by
   refine (entry_step hp he).bind fun st h ↦ ?_
   rcases h with h | ⟨g, hA⟩

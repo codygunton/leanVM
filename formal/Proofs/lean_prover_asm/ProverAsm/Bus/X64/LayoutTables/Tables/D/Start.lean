@@ -46,7 +46,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 /-- **`malloc(624)`**, from `arC` to `arM`: the result's buffer null or a new block. -/
 theorem arC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 arC (GFacts rt σ0 m0 0 rAr0 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 arM (GMal rt σ0 m0 0 rAr0 [] 48 624) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 arM (GMal rt σ0 m0 0 rAr0 [] 48 624) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsD) (jt := jt) wArC ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := arC_regs
@@ -62,7 +62,7 @@ theorem arC_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The block stored at the frame's 392**, from `arM` to `arM1`: a leaf that writes the frame only. -/
 theorem arM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 arM (GMal rt σ0 m0 0 rAr0 [] 48 624) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 arM1 (GMal rt σ0 m0 0 rAr0 [] 48 624) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 arM1 (GMal rt σ0 m0 0 rAr0 [] 48 624) g' st') st := by
   have hA0 : Std0 arM = true := by decide
   have h17 := (base0 hA hA0).1
   refine At2.walk hp hA (cuts := cutsD) (jt := jt) wArM ⟨trivial, trivial⟩
@@ -86,7 +86,7 @@ theorem arM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
 /-- **The null test**, from `arM1` to `arB`: a null block stops at `handle_alloc_error`; a block is region 10. -/
 theorem arM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 arM1 (GMal rt σ0 m0 0 rAr0 [] 48 624) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arB (GFacts rt σ0 m0 0 rAr0 [(g' 48, 624)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsD) (jt := jt) wArM1 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -104,7 +104,7 @@ theorem arM1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 206
 /-- **The result's buffer**, from `arB` to `arR`: the block region 6, ghost 22. -/
 theorem arB_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 arB (GFacts rt σ0 m0 0 rAr0 [(g 48, 624)]) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 arR (GFacts rt σ0 m0 0 rArR []) g' st') st :=
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 arR (GFacts rt σ0 m0 0 rArR []) g' st') st :=
   g_rbuf hp hpre hS wArB arB_edge arB_within arB_cov rfl hA
 
 omit [TakesAlloc Stp] in
@@ -112,7 +112,7 @@ omit [TakesAlloc Stp] in
 theorem arR_step (hp : Placed code k) (hnamed : NamedTo Stp rt Sr) (hSr : namedStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 arR (GFacts rt σ0 m0 0 rArR []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arN (GFacts rt σ0 m0 0 rArN []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsD) (jt := jt) wArR ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact named_call hnamed hSr hpre (by decide) (by decide) (by decide) rfl rfl rfl rfl rfl rfl (arithTab hpre)
@@ -137,7 +137,7 @@ theorem d_flushes (hfa : FlushesArithTo Stp rt Sr) (hSr : flushesArithStack Sr +
     (hA : AtT k S σ0 m0 (cutG iA [] [] [] retA) (GFacts rt σ0 m0 0 r []) g st) {st1 : MachineState}
     (hm : Match ((cutG iA [] [] [] retA).envAt k g st.data) Sy st1.data)
     (hpc : Stop.Ok ((cutG iA [] [] [] retA).envAt k g st.data) k st1 (.call flushesArithLabel iB)) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 (cutG iB [] [] [] retB)
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 (cutG iB [] [] [] retB)
       (GFacts rt σ0 m0 0 { r with fl := some (flushesArithRs op mul) } []) g' st2) st1 := by
   have hS : 2064 ≤ S := by unfold flushesArithStack at hSr; omega
   obtain ⟨hr1, hr2, hr3, hr4⟩ := hregs
@@ -159,7 +159,7 @@ omit [TakesAlloc Stp] in
 theorem arN_step (hp : Placed code k) (hfa : FlushesArithTo Stp rt Sr) (hSr : flushesArithStack Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 arN (GFacts rt σ0 m0 0 rArN []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arF (GFacts rt σ0 m0 0 rArF []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsD) (jt := jt) wArN ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact d_flushes (op := 0) (mul := false) hfa hSr hpre rfl rfl rfl (by decide) arN_call (by decide) (by decide)

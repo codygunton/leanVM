@@ -82,13 +82,13 @@ theorem Px.callT (hX : X.Ok) (hA : At2 X.c.k X.c.m0 frameSize (Out X.c) NoH A P 
     {res : List (Reg64 × Nat)} {lim clim : List (Nat × Nat × Nat)} (hok : callOk2 [] res [] A B 13 S lim clim [] = true)
     (hcv : (A.dirty ++ lim ++ clim).all (covered [] (exOf res []) A B) = true) {Stp : MachineState → Prop}
     {Qc : MachineData → Prop}
-    (hrun : Eventually (step1 Host.exe) (fun s ↦ (s.pc = retOf st1.data ∧ rspOf s.data = rspOf st1.data + 8#64 ∧ Qc s.data) ∨
+    (hrun : Eventually (Host.step) (fun s ↦ (s.pc = retOf st1.data ∧ rspOf s.data = rspOf st1.data + 8#64 ∧ Qc s.data) ∨
       Stp s) ⟨st1.data, Kraken.label! l⟩)
     (hpost : ∀ m2, Qc m2 → ∃ (σ' : RtState) (G Gr : BitVec 64 → Prop),
       RtPostRel X.c.rt (X.c.S + walkFrame) σ σ' G Gr st1.data m2 ∧
       (∀ a, G a → InLim (A.envAt X.c.k g st.data) clim a ∨ T a) ∧ (∀ a, Gr a → T a) ∧
       BaseG X.c X.it (gC [] res [] (A.envAt X.c.k g st.data) m2) ∧ P' (gC [] res [] (A.envAt X.c.k g st.data) m2) m2) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 X.c.k X.c.m0 frameSize (Out X.c) NoH B P'
+    Eventually (Host.step) (fun st2 ↦ At2 X.c.k X.c.m0 frameSize (Out X.c) NoH B P'
       (gC [] res [] (A.envAt X.c.k g st.data) st2.data) st2 X.c.rel ∨ Stp st2) st1 := by
   have hL := hX.layout
   have hA0' : A.rs = baseRs ++ [] := by rw [hA0, List.append_nil]

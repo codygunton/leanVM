@@ -64,7 +64,7 @@ theorem alloc_stop (hp : NativeRustcX64.Placed code k) (h : RtPre rt (Sc + 736) 
     (hw : run code jumpTargets [js] j failS = some [⟨[], Sf, .at js⟩]) (hrsp : Sf.reg .rsp = some (.ptr 0 8))
     (hs : run code jumpTargets [] js stopS = some [lf]) (hl : lf.stop = .call handleAllocErrorLabel j')
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + j)) (hr : rspOf st.data = fb m + 8#64)
-    (hax : reg st.data .rax = 0) (hk : KeptOff σ.own m.dmem st.data.dmem) : Eventually (step1 Host.exe) AllocStop st := by
+    (hax : reg st.data .rax = 0) (hk : KeptOff σ.own m.dmem st.data.dmem) : Eventually (Host.step) AllocStop st := by
   have hwf := frame_wf h hk 0
   refine walk_cases hp hw hwf (by
     intro lf hlf
@@ -83,7 +83,7 @@ theorem to_closure (hp : NativeRustcX64.Placed code k) (hA : ∀ st, AllocStop s
     (h14 : reg st.data .r14 = fb m + BitVec.ofNat 64 248) (h15 : reg st.data .r15 = t) (hbp : reg st.data .rbp = e)
     (hax : reg st.data .rax = pk) (hw : FrameWords m st.data (packWords t v i))
     (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs ((pk, 48) :: (t, 48) :: N) R st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 422) ∧
+    Eventually (Host.step) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 422) ∧
       rspOf st'.data = fb m + 8#64 ∧ reg st'.data .r14 = e ∧ reg st'.data .r15 = t ∧ reg st'.data .rbx = pk ∧
       reg st'.data .rbp = BitVec.ofNat 64 (i + 1) ∧ FrameWords m st'.data (closWords t p pk v i) ∧
       PacketAt st'.data.dmem pk ∧

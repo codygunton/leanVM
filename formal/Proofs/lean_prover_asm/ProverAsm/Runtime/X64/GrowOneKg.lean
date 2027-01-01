@@ -68,7 +68,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sf : Nat} {σ0 : RtState} {h : VecHd
 
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hfg : FinishGrowKg.FgSpecKg rt Sf 24) (hS : Sf + 48 ≤ S)
     (hpre : GrowOnePreFor 24 rt S σ0 h m0) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ rt σ0 S 24 h m0) g' st' (rtRel (Reserve.RlsR σ0 24 h)))
       ⟨m0, Host.addrOf k⟩ := by
   have hS48 : 48 ≤ S := by omega
@@ -289,7 +289,7 @@ new capacity and block, and the function returns. -/
 theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : GrowOnePreFor 24 rt S σ0 h m0)
     (hS48 : 48 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutR σ0 S 24 h m0) NoH post (PostQ rt σ0 S 24 h m0) g st (rtRel (Reserve.RlsR σ0 24 h))) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
+    Eventually (Host.step) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ GrowOnePostFor 24 8 rt S σ0 h m0 st'.data) ∨
       AtStop st') st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp⟩ := pre_partsG hpre

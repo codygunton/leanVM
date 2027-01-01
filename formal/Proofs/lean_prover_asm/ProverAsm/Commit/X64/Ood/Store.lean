@@ -364,11 +364,11 @@ theorem cJ_step (hp : Placed code k)
     (hRes : ∀ (S' : SState) (st1 : MachineState), ResLeaf (cJ.envAt k g st.data) (g 23).toNat S' →
       Match (cJ.envAt k g st.data) S' st1.data →
       st1.pc = Kraken.Labels.label! ProverAsm.Statement.TranscriptTier.reserveSym →
-      retOf st1.data = Host.addrOf (k + 7231) → Eventually (step1 Host.exe) R st1)
+      retOf st1.data = Host.addrOf (k + 7231) → Eventually (Host.step) R st1)
     (hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl1 σ0 T sc buf cap0) → Eventually
-        (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hrs : cJ.rs[0]? = some (17, 2896) := rfl
   obtain ⟨_, -, -, hc4, -, -, -⟩ := hA.p
   have hsh := ProverAsm.Transcript.X64Tier.shl_two hc4

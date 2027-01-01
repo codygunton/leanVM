@@ -178,7 +178,7 @@ theorem atWait_of_leaf (hpre : EntryOk rt S σ f m) {S₁ : SState} (he : WaitEn
 /-- **A caller that finds the word RUNNING gets to the futex wait**, the word then `5`. -/
 theorem wait_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : EntryOk rt S σ f m)
     (hr : OnceRunning m.dmem (reg m .rdi)) :
-    Eventually (step1 Host.exe) (AtWait k m) ⟨m, Kraken.label! onceCallLabel⟩ := by
+    Eventually (Host.step) (AtWait k m) ⟨m, Kraken.label! onceCallLabel⟩ := by
   rw [entry_pc hp]
   rcases hr with h1 | h5
   · obtain ⟨hwf, hm⟩ := hpre.entry_match h1 rfl (Host.addrOf (k + 63)).toBitVec
@@ -197,7 +197,7 @@ theorem resume_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : EntryOk 
     (hfr : ∀ j, 8 ≤ j → j < 120 → u.data.dmem.get? (rspOf m - 112#64 + BitVec.ofNat 64 j) =
       s.data.dmem.get? (rspOf m - 112#64 + BitVec.ofNat 64 j))
     (hfm : Mapped u.data.dmem (rspOf m - 112#64) 120) (h0 : WordAt u.data.dmem (reg m .rdi) 4 0) :
-    Eventually (step1 Host.exe) (Returned m 0 (fun _ ↦ False) u) u := by
+    Eventually (Host.step) (Returned m 0 (fun _ ↦ False) u) u := by
   obtain ⟨h112, hR, htop⟩ := frame_toNat hpre.1
   have hwf : (envB m u.data).WF := Env.wf_of ⟨⟨hfm, (stack_region hpre.1).2⟩, ⟨h0.1, hpre.2.2.2.1⟩, trivial⟩
     (List.pairwise_pair.mpr hpre.frame_word)

@@ -680,7 +680,7 @@ theorem stage_last {k i j : Nat} {regs : List (Reg64 × Sym)} {vregs : List (Reg
     {S' : SState} {lo hi : Nat} (hp : Placed T.code k)
     (hw : run T.code (jumpTable T.code) [j] i (stageS T regs vregs) = some [⟨[], S', .at j⟩])
     (hn : EndOk T S' lo hi = true) (hf : FormsOk regs vregs = true) {m : MachineData} (h : StageOk T m regs vregs) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
       Match (T.env m) S' st.data ∧ rspOf st.data = rspOf m ∧
       (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
       SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ :=
@@ -692,7 +692,7 @@ theorem stage_step {k i j : Nat} {regs regs' : List (Reg64 × Sym)}
     (hw : run T.code (jumpTable T.code) [j] i (stageS T regs vregs) = some [⟨[], S', .at j⟩])
     (hn : NextOk T S' regs' vregs' lo hi = true) (hf : FormsOk regs vregs = true)
     (hf' : FormsOk regs' vregs' = true) {m : MachineData} (h : StageOk T m regs vregs) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
       Match (T.env m) S' st.data ∧ StageOk T st.data regs' vregs' ∧ rspOf st.data = rspOf m ∧
       (∀ r, S'.reg r = some (.reg r) → st.data.regs.get64 r = m.regs.get64 r) ∧
       SameOutside m.dmem st.data.dmem (FrameRange (rspOf m) lo hi)) ⟨m, Host.addrOf (k + i)⟩ :=

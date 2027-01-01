@@ -75,7 +75,7 @@ theorem hash_stage (hp : Placed SegmentLink.code k)
     (WL : Walks SegmentLink.code (jumpTable SegmentLink.code) segCuts h.L) (P : c.Pre)
     (hreh : LinksRehashKept c.rt c.S) (hgo : GrowOneSpecFor u32GrowOneLabel 4 4 c.rt c.S)
     (st : MachineState) (hA : AtHash c h k x y s1 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ2 h2 tb2, SB c σ2 h2 (setLinksS s1 (fun k ↦
+    Eventually (Host.step) (fun st' ↦ (∃ σ2 h2 tb2, SB c σ2 h2 (setLinksS s1 (fun k ↦
         if k = x.toNat then s1.seg.links x.toNat ++ [y.toNat] else s1.seg.links k)) tb2
           st'.data.dmem ∧ Body (c.lctx h.L) x y 0 st'.data ∧
         (h.L.last = false → reg st'.data .r14 = c.sa) ∧ st'.pc = Host.addrOf (k + h.L.fin)) ∨
@@ -155,7 +155,7 @@ theorem half_stage (hp : Placed SegmentLink.code k)
     (h14 : reg st.data .r14 = c.sa) (hcR : reg st.data h.cR = BitVec.ofNat 64 x.toNat)
     (haR : (reg st.data h.aR).toNat % 2 ^ 32 = x.toNat)
     (hrdi : h.ent = true → reg st.data .rdi = c.sa) (hpc : st.pc = Host.addrOf (k + h.cov)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ2 h2 tb2, SB c σ2 h2 (s1.linkTo x.toNat y.toNat) tb2
+    Eventually (Host.step) (fun st' ↦ (∃ σ2 h2 tb2, SB c σ2 h2 (s1.linkTo x.toNat y.toNat) tb2
           st'.data.dmem ∧ Body (c.lctx h.L) x y 0 st'.data ∧
         (h.L.last = false → reg st'.data .r14 = c.sa) ∧ st'.pc = Host.addrOf (k + h.L.fin)) ∨
       AtStop st') st := by
@@ -182,7 +182,7 @@ theorem SB.ensure [Kraken.Labels] {d : DataMem} (P : c.Pre) (B : SB c σ1 h1 s1 
 /-- **The entry**: `used` raised for `a`, the saved registers pushed, the arguments moved. -/
 theorem entry_stage (hp : Placed SegmentLink.code k) (P : c.Pre)
     (hx : x.toNat = u32Arg c.m0 .rsi) (hy : y.toNat = u32Arg c.m0 .rdx) :
-    Eventually (step1 Host.exe) (fun st' ↦ SB c c.σ c.h (c.s.ensure x.toNat) c.tb st'.data.dmem ∧
+    Eventually (Host.step) (fun st' ↦ SB c c.σ c.h (c.s.ensure x.toNat) c.tb st'.data.dmem ∧
       Body (c.lctx segA) x y 0 st'.data ∧ reg st'.data .r14 = c.sa ∧
       reg st'.data .r15 = BitVec.ofNat 64 x.toNat ∧ (reg st'.data .rsi).toNat % 2 ^ 32 = x.toNat ∧
       reg st'.data .rdi = c.sa ∧ st'.pc = Host.addrOf (k + 17)) ⟨c.m0, Host.addrOf (k + 0)⟩ := by
@@ -315,7 +315,7 @@ theorem entry_stage (hp : Placed SegmentLink.code k) (P : c.Pre)
 theorem used_stage (hp : Placed SegmentLink.code k) (P : c.Pre) (st : MachineState)
     (B : SB c σ1 h1 s1 tb1 st.data.dmem) (Rg : Body (c.lctx segA) x y 0 st.data)
     (h14 : reg st.data .r14 = c.sa) (hpc : st.pc = Host.addrOf (k + 132)) :
-    Eventually (step1 Host.exe) (fun st' ↦ SB c σ1 h1 (s1.ensure y.toNat) tb1 st'.data.dmem ∧
+    Eventually (Host.step) (fun st' ↦ SB c σ1 h1 (s1.ensure y.toNat) tb1 st'.data.dmem ∧
       Body (c.lctx segB) y x 0 st'.data ∧ reg st'.data .r14 = c.sa ∧
       reg st'.data .rdx = BitVec.ofNat 64 y.toNat ∧ st'.pc = Host.addrOf (k + 138)) st := by
   have H := B.on.held
@@ -356,7 +356,7 @@ body's machine. -/
 theorem exit_stage (hp : Placed SegmentLink.code k) (P : c.Pre) (st : MachineState)
     (B : SB c σ1 h1 s1 tb1 st.data.dmem) (hrsp : rspOf st.data = c.F + 8#64)
     (hdf : st.data.df = false) (hpc : st.pc = Host.addrOf (k + 252)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf c.m0 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf c.m0 ∧
       rspOf st'.data = rspOf c.m0 + 8#64 ∧ SegCallPost c.rt (c.S + 64) c.σ c.sa c.h c.s c.pg c.pgt
         c.ga c.n c.gh c.tb s1 (fun _ ↦ False) (fun _ _ ↦ True) c.m0 st'.data) st := by
   have hT := P.S_le

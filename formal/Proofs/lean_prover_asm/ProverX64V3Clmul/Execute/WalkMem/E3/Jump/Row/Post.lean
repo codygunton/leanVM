@@ -111,7 +111,7 @@ theorem row_push (hpl : Placed ExecuteMem.code k) (hmal : MallocSpec c.rt c.S)
     (hgo : GrowOneAbortFor drowVecGrowOneSym 24 8 c.rt c.S) {oc od of : Nat}
     (hpre : OpPre c s0 L (.jump oc od of) m0) {s : LS} {m : MachineData}
     (hA : AtRow c s0 L m0 oc od of s m) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       PushOut c k jumpPush s0 L m0 m (emitOf c.prog s0.mem s0.r (.jump oc od of)) s.mem st ∨ AllocAbort st)
       ⟨m, Host.addrOf (k + 3949)⟩ := by
   have h0 := hpre.on
@@ -277,8 +277,8 @@ theorem branch (hpl : Placed ExecuteMem.code k) {oc od of : Nat}
     (hP : PushOut c k jumpPush s0 L m0 m (emitOf c.prog s0.mem s0.r (.jump oc od of)) s.mem st)
     (taken : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 4053) →
       AtJump c s0 L m0 oc od of st'.data →
-      Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st') :
-    Eventually (step1 Host.exe) (OpPost c k s0 L (.jump oc od of) m0) st := by
+      Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0) st') :
+    Eventually (Host.step) (OpPost c k s0 L (.jump oc od of) m0) st := by
   obtain ⟨hpc, hk, hfk, hrbp, s', hon, hst, hmem, hr, hks, hes, hhk, hrdi, h1232⟩ := hP
   have hnw := hon.frame_noWrap
   have hc96 : WordAt st.data.dmem (c.slot 96) 8 (s0.mem.read (s0.r.fp + oc)).1.c0.lane.toNat :=

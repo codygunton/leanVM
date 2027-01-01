@@ -240,7 +240,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 
 /-- **From `b11`**: to `b18` when `dim & 48` is `dim`, else to the scalar loop or the 4-wide one. -/
 theorem b11_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState}
-    (h : AtB11 k rt S σ0 dim m0 σ B st) : Eventually (step1 Host.exe) (AtB18 k rt S σ0 dim m0 σ B) st := by
+    (h : AtB11 k rt S σ0 dim m0 σ B st) : Eventually (Host.step) (AtB18 k rt S σ0 dim m0 σ B) st := by
   have hl := c.dim_le
   obtain ⟨-, -, -, -, hc11, hc12⟩ := conds dim (by omega)
   obtain ⟨h48c, h48, -, -, h12⟩ := (and48 dim (by omega)).1 h.ge
@@ -297,7 +297,7 @@ theorem b11_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineStat
 
 /-- **From `b8`**: the unrolled stores, then `b11`. -/
 theorem b8_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState}
-    (h : AtB8 k rt S σ0 dim m0 σ B st) : Eventually (step1 Host.exe) (AtB18 k rt S σ0 dim m0 σ B) st := by
+    (h : AtB8 k rt S σ0 dim m0 σ B st) : Eventually (Host.step) (AtB18 k rt S σ0 dim m0 σ B) st := by
   have hl := c.dim_le
   obtain ⟨-, -, hc8, hc9, -, -⟩ := conds dim (by omega)
   obtain ⟨h48, -, h32, h48', -⟩ := (and48 dim (by omega)).1 h.ge
@@ -399,7 +399,7 @@ theorem fill_of_chain {F : Prop} (c : Env0 rt S σ0 dim m0) {st : MachineState} 
 /-- **The basis, from `malloc`'s return**: the block written with `1 << j`, or `handle_error` when it is null. -/
 theorem fill_ok {F : Prop} (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState}
     (h : AM1 k rt F S σ0 dim m0 st σ) :
-    Eventually (step1 Host.exe) (fun s => AtB18 k rt S σ0 dim m0 σ (reg st.data .rax) s ∨
+    Eventually (Host.step) (fun s => AtB18 k rt S σ0 dim m0 σ (reg st.data .rax) s ∨
       (AtStop s ∧ F ∧ AllocStop s)) st := by
   have hl := c.dim_le
   obtain ⟨hc4, hc16, -, -, -, -⟩ := conds dim (by omega)

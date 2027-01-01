@@ -209,8 +209,8 @@ theorem walk (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {st : MachineState}
     (ha : AllOf (fun p ↦ p.1.eval (E I st.data w u) = (E I st.data w u).base p.2.1 + BitVec.ofInt 64 p.2.2) al)
     (hq : lv.all quiet = true)
     (cont : AllOf (fun lf ↦ ∀ st', Match (E I st.data w u) lf.S st'.data → CondsOk (E I st.data w u) lf.conds →
-      lf.stop.Ok (E I st.data w u) k st' → st'.data.dmem = st.data.dmem → Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st :=
+      lf.stop.Ok (E I st.data w u) k st' → st'.data.dmem = st.data.dmem → Eventually (Host.step) R st') lv) :
+    Eventually (Host.step) R st :=
   ro_walk hp hw (rg_ok hO h hu) (look_match h ha) hpc hq cont
 
 /-- The test of the byte read. -/
@@ -244,7 +244,7 @@ theorem Off.pred {j : Nat} {b : UInt8} (h : Off I (j + 1)) (hb : I.d.get? (I.q j
 /-- **From `112`**: `s` bytes are left. -/
 theorem from112 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) : ∀ (s : Nat) {st : MachineState}, Go I st.data →
     st.pc = Host.addrOf (k + 112) → reg st.data .r10 = BitVec.ofNat 64 I.a → reg st.data .r11 = BitVec.ofNat 64 I.n →
-    reg st.data .rsi = BitVec.ofNat 64 s → s ≤ I.L → Off I s → Eventually (step1 Host.exe) (Out I k) st := by
+    reg st.data .rsi = BitVec.ofNat 64 s → s ≤ I.L → Off I s → Eventually (Host.step) (Out I k) st := by
   intro s
   induction s with
   | zero =>
@@ -288,7 +288,7 @@ theorem from112 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) : ∀ (s : Nat) 
 /-- **From `106`.** -/
 theorem from106 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {s : Nat} {st : MachineState} (h : Go I st.data)
     (hpc : st.pc = Host.addrOf (k + 106)) (hsi : reg st.data .rsi = BitVec.ofNat 64 s) (hs : s ≤ I.L)
-    (hoff : Off I s) : Eventually (step1 Host.exe) (Out I k) st := by
+    (hoff : Off I s) : Eventually (Host.step) (Out I k) st := by
   have hlt := hO.lt
   have hle := hO.le
   have m48 := hO.s48
@@ -309,7 +309,7 @@ theorem from92 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {t : Nat} : ∀ (
     st.pc = Host.addrOf (k + 92) → reg st.data .r8 = BitVec.ofNat 64 (t + 16 * c) →
     reg st.data .r9 = BitVec.ofNat 64 t → lane64 (st.data.zmms.get512 .mm0) 0 = splat I.x.toNat →
     lane64 (st.data.zmms.get512 .mm0) 1 = splat I.x.toNat → t + 16 * c ≤ I.L → Off I (t + 16 * c) →
-    Eventually (step1 Host.exe) (Out I k) st := by
+    Eventually (Host.step) (Out I k) st := by
   intro c
   have hlt := hO.lt
   have hle := hO.le
@@ -370,7 +370,7 @@ theorem from92 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {t : Nat} : ∀ (
 theorem from85 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {t c : Nat} {st : MachineState} (h : Go I st.data)
     (hpc : st.pc = Host.addrOf (k + 85)) (h8 : reg st.data .r8 = BitVec.ofNat 64 (t + 16 * c))
     (h9 : reg st.data .r9 = BitVec.ofNat 64 t) (ht : t + 16 * c ≤ I.L) (hoff : Off I (t + 16 * c)) :
-    Eventually (step1 Host.exe) (Out I k) st := by
+    Eventually (Host.step) (Out I k) st := by
   refine walk hp hO h.toAt 0 0 (.inl rfl) w85 hpc trivial (by decide +kernel) ⟨fun st' hm _ hs hd ↦ ?_, trivial⟩
   have e : (Sym.bin .mul .W64 (.reg .rcx) (.lit 72340172838076673)).eval (E I st.data 0 0) = splat I.x.toNat := by
     have e' : (Sym.bin .mul .W64 (.reg .rcx) (.lit 72340172838076673)).eval (E I st.data 0 0) =
@@ -389,7 +389,7 @@ theorem from74 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {t c : Nat} : ∀
     st.pc = Host.addrOf (k + 74) → reg st.data .r10 = BitVec.ofNat 64 I.a → reg st.data .r11 = BitVec.ofNat 64 I.n →
     reg st.data .r8 = BitVec.ofNat 64 (t + 16 * c) → reg st.data .r9 = BitVec.ofNat 64 t →
     reg st.data .rsi = BitVec.ofNat 64 s → t + 16 * c + s ≤ I.L → reg st.data .r12 + 1#64 = I.q (t + 16 * c + s) →
-    Off I (t + 16 * c + s) → Eventually (step1 Host.exe) (Out I k) st := by
+    Off I (t + 16 * c + s) → Eventually (Host.step) (Out I k) st := by
   intro s
   have hlt := hO.lt
   have hle := hO.le
@@ -447,7 +447,7 @@ theorem from69 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {t c : Nat} {st :
     (hpc : st.pc = Host.addrOf (k + 69)) (h10 : reg st.data .r10 = BitVec.ofNat 64 I.a)
     (h11 : reg st.data .r11 = BitVec.ofNat 64 I.n) (h12 : reg st.data .r12 = BitVec.ofNat 64 (I.a + I.L))
     (h8 : reg st.data .r8 = BitVec.ofNat 64 (t + 16 * c)) (h9 : reg st.data .r9 = BitVec.ofNat 64 t)
-    (ht : t + 16 * c ≤ I.L) : Eventually (step1 Host.exe) (Out I k) st := by
+    (ht : t + 16 * c ≤ I.L) : Eventually (Host.step) (Out I k) st := by
   have m0 := hO.s0
   rw [← h.mem] at m0
   refine walk hp hO h.toAt 0 0 (.inl rfl) w69 hpc trivial (by decide +kernel) ⟨fun st' hm _ hs hd ↦ ?_, trivial⟩
@@ -473,7 +473,7 @@ theorem from69 (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {t c : Nat} {st :
 theorem scan (hp : NativeRustcX64.Placed code k) (hO : I.Ok) {st : MachineState} (h : At I st.data)
     (hpc : st.pc = Host.addrOf (k + 51)) (h10 : reg st.data .r10 = BitVec.ofNat 64 I.a)
     (h11 : reg st.data .r11 = BitVec.ofNat 64 I.n) (h12 : reg st.data .r12 = BitVec.ofNat 64 (I.a + I.L)) :
-    Eventually (step1 Host.exe) (Out I k) st := by
+    Eventually (Host.step) (Out I k) st := by
   have hlt := hO.lt
   have hle := hO.le
   have m40 := hO.s40

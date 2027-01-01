@@ -320,7 +320,7 @@ def SpreadSpecIn [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) :
   ∀ σ h (s : SegMem GPow) pg pgt ga n gh tb (v : E) (m : MachineData),
     SegCallPre rt S σ (reg m .rdi) h s pg pgt ga n gh tb m ∧
       SpreadArgs σ m S (reg m .rdi) ga pgt n pg h s gh tb v →
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       SegCallPost rt S σ (reg m .rdi) h s pg pgt ga n gh tb (s.spread (u32Arg m .rsi) v)
         (fun _ ↦ False) (fun _ _ ↦ True) m st.data) ∨ Stp st) ⟨m, Kraken.label! spreadLabel⟩
 

@@ -102,11 +102,11 @@ for `a1 ≥ MAX_CELLS`, or `AtRead` at 3410; or a stop. -/
 theorem prefix_entry (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt c.S)
     (hg : MemGrowSpec c.rt c.S) (hbaby : BabyBlocksPos)
     (h : OpPre c s0 L (.deref o1 o2 o3 mode) m0) {R : MachineState → Prop}
-    (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (step1 Host.exe) R st)
-    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st → Eventually (Host.step) R st)
+    (herr : ∀ st, E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st → Eventually (Host.step) R st)
     (hread : ∀ st : MachineState, st.pc = Host.addrOf (k + 3410) → ∀ s,
-      AtRead c s0 L m0 o1 o3 mode s st.data → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + 3387)⟩ := by
+      AtRead c s0 L m0 o1 o3 mode s st.data → Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m0, Host.addrOf (k + 3387)⟩ := by
   -- The op's fields and the dispatch's registers.
   have hf : derefFields m0.dmem (c.ph.ops + BitVec.ofNat 64 (48 * s0.r.pc)) o1 o2 o3 mode :=
     h.fields

@@ -115,7 +115,7 @@ theorem An.utf8 (h : An M S σ0 R m0 0 σ w ex rg 0 T st.data) (c : Cx Rt M S S0
     (hg : (rg.all fun q ↦ calleeSaved q.1) = true)
     (cont : ∀ st' f, st'.pc = Host.addrOf (k + j) → An M S σ0 R m0 8 σ w ((8, f) :: ex) rg 0 T st'.data →
       (f = 0#64 → ∃ cs : List Char, T = cs.flatMap String.utf8EncodeChar) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      Eventually (Host.step) (Goal rt S σ0 m0) st') : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hcap := h.cap_lt
   have hP := h.fm.blk_lt An.memP
   have hok := h.ok c.he c.hS
@@ -181,7 +181,7 @@ theorem An.utf8 (h : An M S σ0 R m0 0 σ w ex rg 0 T st.data) (c : Cx Rt M S S0
 /-- **From `717`**: the error at RAX is dropped, the result is none. -/
 theorem at717 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ w.cap)
     (h : An M S σ0 R m0 8 σ w ex rg 0 T st.data) (hax : IoErrOk (reg st.data .rax))
-    (hpc : st.pc = Host.addrOf (k + 717)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st :=
+    (hpc : st.pc = Host.addrOf (k + 717)) : Eventually (Host.step) (Goal rt S σ0 m0) st :=
   have hT0 : 0 + T.length ≤ w.cap := by omega
   Fm.step0 (ex' := core m0 w) (j := 0) c.hp w717 c.he c.hS' h.fm hpc rfl [] (by decide +kernel) rfl
     (fun _ h ↦ List.mem_append_right _ h) rfl
@@ -195,7 +195,7 @@ theorem at326 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ 
     (h : An M S σ0 R m0 8 σ w [(576, BitVec.ofNat 64 w.P)] [(.rbx, BitVec.ofNat 64 (w.P + w.C.length))] 0 T st.data)
     (hax : reg st.data .rax = w.p + BitVec.ofNat 64 i) (hdx : reg st.data .rdx = BitVec.ofNat 64 n)
     (hpc : st.pc = Host.addrOf (k + 326)) (back : ∀ i T', i + T'.length ≤ w.cap → BackTo M S k σ0 R m0 σ w i T') :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hT0 : 0 + T.length ≤ w.cap := by omega
   refine Fm.step0 (j := 0) c.hp w326 c.he c.hS' h.fm hpc rfl [(0, 8, 40), (0, 48, 74)] (by decide +kernel) rfl
     (fun _ h ↦ h) rfl ⟨fun st1 l ↦ ?_, trivial⟩
@@ -243,7 +243,7 @@ theorem at316 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ 
       x = BitVec.ofNat 64 (w.P + w.C.length) ∧
       ∃ l, (T = l ∨ T = l ++ [10]) ∧ (l ≠ [] → LineOk l ∧ Good l))
     (back : ∀ i T', T ≠ [] → a.setWidth 8 = 0#8 → i + T'.length ≤ w.cap → BackTo M S k σ0 R m0 σ w i T') :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hT0 : 0 + T.length ≤ w.cap := by omega
   have hcap := h.cap_lt
   have e13 : reg st.data .r13 = a := h.rv (r := .r13) (by simp)
@@ -314,7 +314,7 @@ theorem at310 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ 
     (cont : ∀ st' f, st'.pc = Host.addrOf (k + 316) →
       An M S σ0 R m0 8 σ w [(8, f), (576, reg st.data .rcx)] (rgU T.length a b x) 0 T st'.data →
       (f = 0#64 → ∃ cs : List Char, T = cs.flatMap String.utf8EncodeChar) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      Eventually (Host.step) (Goal rt S σ0 m0) st') : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hT0 : 0 + T.length ≤ w.cap := by omega
   refine Fm.step0 (ex' := core m0 w) (j := 316) c.hp w310 c.he c.hS' h.fm hpc rfl [(0, 0, 8), (0, 576, 584)]
     (by decide +kernel) rfl (fun _ h ↦ h) rfl ⟨fun st1 l ↦ ?_, trivial⟩
@@ -341,7 +341,7 @@ theorem fail_end (c : Cx Rt M S S0 k σ0 tb e R m0) : FailTo M S k σ0 R m0 := f
 theorem line_end (c : Cx Rt M S S0 k σ0 tb e R m0) (h : Done M S σ0 R m0 σ w T st.data)
     (hpc : st.pc = Host.addrOf (k + 310))
     (back : ∀ i T', T ≠ [] → i + T'.length ≤ w.cap → BackTo M S k σ0 R m0 σ w i T') :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st := by
   refine at310 c h.ok h.len (a := 0#64) (b := BitVec.ofNat 64 T.length)
     (x := BitVec.ofNat 64 (w.P + w.C.length)) (h.an.sub (fun _ h ↦ nomatch h) (by simp)) hpc fun st1 f p1 h1 hf ↦ ?_
   refine at316 c h.ok h.len (fun h0 ↦ absurd rfl h0) hf h1 p1 (fun _ ↦ ⟨h.rcx, rfl, rfl, ?_⟩) fun i T' h0 _ h2 ↦ back i

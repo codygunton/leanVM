@@ -122,7 +122,7 @@ abbrev claimCfg [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (R W : BitVec 6
 
 /-- **The program's own run.** -/
 def seqCfg [Host] (rt : Runtime) : RunCfg where
-  tr := step1 Host.exe
+  tr := Host.step
   rt := rt
   Rd := fun _ _ ↦ True
   Wr := fun _ _ ↦ True

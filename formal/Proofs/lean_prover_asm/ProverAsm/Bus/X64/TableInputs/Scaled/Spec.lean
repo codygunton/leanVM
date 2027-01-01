@@ -65,18 +65,18 @@ abbrev Fin (rt : Runtime) (S : Nat) (σ0 : RtState) (f : BusForm) (w : E) (m0 : 
 /-- **From the constant on.** -/
 theorem fin_run (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtS k rt S fsz 72 σ0 m0 fin (bl2 f) (PF f w) g st) :
-    Eventually (step1 Host.exe) (Fin rt S σ0 f w m0) st :=
+    Eventually (Host.step) (Fin rt S σ0 f w m0) st :=
   Eventually.bind (fin_step hp C I hA) fun _ ⟨_, h⟩ ↦ (rqf_step hp C I h).mono fun _ h ↦ .inl h
 
 theorem z2_run (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtS k rt S fsz 72 σ0 m0 z2 (bl1 f) (PK f w true) g st) :
-    Eventually (step1 Host.exe) (Fin rt S σ0 f w m0) st :=
+    Eventually (Host.step) (Fin rt S σ0 f w m0) st :=
   Eventually.bind (z2_step hp C I hA) fun _ ⟨_, h⟩ ↦ fin_run hp C I h
 
 /-- **The second loop**, by its countdown. -/
 theorem loop2_run (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0) :
     ∀ (N : Nat) {g : Nat → BitVec 64} {st : MachineState}, (g 28).toNat ≤ N →
-      AtS k rt S fsz 72 σ0 m0 hd2 (bl2 f) (PH2 f w pp) g st → Eventually (step1 Host.exe) (Fin rt S σ0 f w m0) st := by
+      AtS k rt S fsz 72 σ0 m0 hd2 (bl2 f) (PH2 f w pp) g st → Eventually (Host.step) (Fin rt S σ0 f w m0) st := by
   intro N
   induction N with
   | zero =>
@@ -96,7 +96,7 @@ theorem loop2_run (hp : Placed code k) (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f)
 theorem nk_run (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + fsz ≤ S)
     (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtS k rt S fsz 72 σ0 m0 nk (bl1 f) (PK f w false) g st) :
-    Eventually (step1 Host.exe) (Fin rt S σ0 f w m0) st := by
+    Eventually (Host.step) (Fin rt S σ0 f w m0) st := by
   refine Eventually.bind (nk_step hp hmal hSc C I hA) fun _ ⟨_, h⟩ ↦ ?_
   refine Eventually.bind (pm2_step hp C I h) fun _ h ↦ ?_
   rcases h with h | ⟨g2, h⟩
@@ -107,7 +107,7 @@ theorem nk_run (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + fsz �
 theorem loop1_run (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + fsz ≤ S)
     (C : Ctx rt S fsz 72 σ0 (ros m0 cp pp f) m0) (I : Inp f w cp pp m0) :
     ∀ (N : Nat) {g : Nat → BitVec 64} {st : MachineState}, (g 28).toNat ≤ N →
-      AtS k rt S fsz 72 σ0 m0 hd1 (bl1 f) (PH1 f w cp) g st → Eventually (step1 Host.exe) (Fin rt S σ0 f w m0) st := by
+      AtS k rt S fsz 72 σ0 m0 hd1 (bl1 f) (PH1 f w cp) g st → Eventually (Host.step) (Fin rt S σ0 f w m0) st := by
   intro N
   induction N with
   | zero =>

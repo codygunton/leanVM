@@ -108,7 +108,7 @@ theorem poolSetup_step_of {W : BitVec 64 → Prop} {Stp : MachineState → Prop}
     {S : Nat} (hS : S + 8 ≤ c.S) (hinit : PoolInitOf W Stp c.rt S (c.X.tbs 0) c.X.off)
     (hU : HeadInvU K c σ line d0) (hE : PoolSetupHead K c σ line d0)
     {st : MachineState} (h : AtPoolU K rs k c s n d0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ σ' p wp d',
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ σ' p wp d',
       SetupHead K c σ line d0 σ' p wp d' ∧ W p ∧
       AtPoolT K s' rs k (initCtx c p wp σ'.tls) n d' st') st := by
   have hf := hU.fr
@@ -243,7 +243,7 @@ theorem poolSetup_step {Stp : MachineState → Prop} (hp : Placed code k) {jt : 
     {S : Nat} (hS : S + 8 ≤ c.S) (hinit : PoolInitIn Stp c.rt S (c.X.tbs 0) c.X.off)
     (hU : HeadInvU K c σ line d0) (hE : PoolSetupHead K c σ line d0)
     {st : MachineState} (h : AtPoolU K rs k c s n d0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ σ' p wp d',
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ σ' p wp d',
       SetupHead K c σ line d0 σ' p wp d' ∧
       AtPoolT K s' rs k (initCtx c p wp σ'.tls) n d' st') st :=
   (poolSetup_step_of hp hw hok hw' hok' hkr hsl hhs hS hinit.of_true hU hE h).mono fun _ h ↦ h.imp_right fun ⟨σ', p, wp, d', h1, _, h2⟩ ↦ ⟨σ', p, wp, d', h1, h2⟩

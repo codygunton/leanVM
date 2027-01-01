@@ -98,7 +98,7 @@ theorem own_pred {sd : List Region} (hM : Mid c p g st.data.dmem) (hf : p.fb = [
 /-- **The start of `predict`'s loop** (647 to 704). -/
 theorem p0_step (G : Lib c) (h : Sta c p p0 p.N cp pp σ g st) (h141 : g 141 = cp) (h140 : g 140 = pp)
     (h145 : g 145 = pp + BitVec.ofNat 64 (8 * p.mark)) (hn47 : ProverAsm.Model.Segments.streamLen p.y p.mark ≤ 2 ^ 47) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ' g', PredAt704 c (p.X c) 0 [] σ' g' st') ∨ Quit c p st') st := by
+    Eventually (Host.step) (fun st' ↦ (∃ σ' g', PredAt704 c (p.X c) 0 [] σ' g' st') ∨ Quit c p st') st := by
   have hM := h.bas.mid
   have hT := hM.tw
   have hI := hT.one.it1
@@ -129,7 +129,7 @@ theorem p0_step (G : Lib c) (h : Sta c p p0 p.N cp pp σ g st) (h141 : g 141 = c
     eq32' (E := p0.envAt c.k g st.data) vs (y := .lit 0) (b := 0) rfl (by omega) (by decide) hc
   -- a test that fails
   have no : ∀ {st1 : MachineState} {S : SState}, edgeOk2 [] p0 pn2 13 S Pred.limA = true → Match (p0.envAt c.k g st.data) S st1.data →
-      st1.pc = Host.addrOf (c.k + 1015) → ¬ TwoT c p.y p.t p.u p.mark → Eventually (step1 Host.exe) (fun st' ↦
+      st1.pc = Host.addrOf (c.k + 1015) → ¬ TwoT c p.y p.t p.u p.mark → Eventually (Host.step) (fun st' ↦
         (∃ σ' g', PredAt704 c (p.X c) 0 [] σ' g' st') ∨ Quit c p st') st1 := fun hok hm hpc hn ↦
     ((h.next G (ra := [(145, 8)]) rfl hm (B := pn2) (rest := []) rfl rfl (fun _ hi ↦ absurd hi (Nat.not_lt_zero _))
       (.inl (Nat.zero_le _)) hpc (σs := []) (fun _ hq ↦ absurd hq List.not_mem_nil) (fun _ _ ↦ rfl) hok quit_edges.2
@@ -263,7 +263,7 @@ theorem p0_step (G : Lib c) (h : Sta c p p0 p.N cp pp σ g st) (h141 : g 141 = c
 /-- **After the cursors' steps** (642) to `predict`'s loop. -/
 theorem dj_step (G : Lib c) (h : Sta c p dj p.N cp pp σ g st) (h141 : g 141 = cp) (h140 : g 140 = pp)
     (hn47 : ProverAsm.Model.Segments.streamLen p.y p.mark ≤ 2 ^ 47) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ' g', PredAt704 c (p.X c) 0 [] σ' g' st') ∨ Quit c p st') st := by
+    Eventually (Host.step) (fun st' ↦ (∃ σ' g', PredAt704 c (p.X c) 0 [] σ' g' st') ∨ Quit c p st') st := by
   obtain ⟨hS, ⟨hok, hcv⟩, -⟩ := end_edges
   have hM := h.bas.mid
   have hmk := hM.mkLt

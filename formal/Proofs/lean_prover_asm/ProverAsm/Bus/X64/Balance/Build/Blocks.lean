@@ -761,8 +761,8 @@ theorem step_c1138 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : 
     (hgrow : ∀ {lf : Leaf}, leafOk (c1138 s) (.callTo (call1138 s)) lf = true → missesR [8] lf = true →
       condIn fullV false lf = true → hasG (c1138 s) (c1157 s) [1081, 1082] w1138vs1 lf = true →
       frameOnly lf = true →
-      ∀ st1, lf.Holds ((c1138 s).envAt k g st.data) k st1 → Eventually (step1 Host.exe) R st1) :
-    Eventually (step1 Host.exe) (fun st' => R st' ∨
+      ∀ st1, lf.Holds ((c1138 s).envAt k g st.data) k st1 → Eventually (Host.step) R st1) :
+    Eventually (Host.step) (fun st' => R st' ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1159 s)
         (BaseE rt S σ0 m0 a [] (c1159 s) (WQB a s (Q1159 a s))) g' st' (rtRel σ0.own)) st := by
   obtain ⟨l1, l2, hrun, hw, hc⟩ := walk1138 s hs
@@ -783,7 +783,7 @@ theorem step_c1157 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : 
     (hs : s < 3) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1157 s)
       (BaseE rt S σ0 m0 a [] (c1157 s) (WQB a s (Q1157 a s))) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1159 s)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1159 s)
         (BaseE rt S σ0 m0 a [] (c1159 s) (WQB a s (Q1159 a s))) g' st' (rtRel σ0.own)) st := by
   obtain ⟨l1, hrun, hw, hc⟩ := walk1157 s hs
   simp only [walkB, leavesOk, w1157chk, List.length_cons, List.length_nil, beq_self_eq_true, Bool.true_and,
@@ -805,7 +805,7 @@ theorem step_c1159 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : 
     (hnext : ∀ {lf : Leaf} {σo : Option (List (Nat × Sym))} {wo : Option (List Write)},
       leafOk (c1159 s) (.edge (nxt s) 7 σo wo) lf = true → hasG (c1159 s) (nxt s) [] (vsN s) lf = true →
       onlyR 7 lf = true → ∀ st', lf.Holds ((c1159 s).envAt k g st.data) k st' → R st') :
-    Eventually (step1 Host.exe) (fun st' => R st' ∨
+    Eventually (Host.step) (fun st' => R st' ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1065 s)
         (BaseE rt S σ0 m0 a [8] (c1065 s) (WQB a s (Q1065 a s))) g' st' (rtRel σ0.own)) st := by
   obtain ⟨l1, l2, hrun, hw, hc⟩ := walk1159 s hs
@@ -855,7 +855,7 @@ theorem ncoords {env : Env} (hin : a.InputsAt m0 env.mem0) {s b : Nat} (hs : s <
 theorem stop_ok (hp : Placed code k) {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A P g st (rtRel σ0.own))
     (h0 : A.rs[0]? = some (17, fsz + 72)) {lf : Leaf} (hok : leafOk A .stop lf = true) {st' : MachineState}
-    (hl : lf.Holds (A.envAt k g st.data) k st') : Eventually (step1 Host.exe) AtStop st' := by
+    (hl : lf.Holds (A.envAt k g st.data) k st') : Eventually (Host.step) AtStop st' := by
   unfold leafOk at hok
   simp only [Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨h1, h2⟩ := hok
@@ -966,7 +966,7 @@ theorem e1065_1094 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hma
       false lf = true)
     (hg : hasG (c1065 s) (c1094 s) [31] w1065vs1 lf = true)
     {st1 : MachineState} (hl : lf.Holds ((c1065 s).envAt k g st.data) k st1) (hstop : lf.stop = .call "malloc" 1094) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1094 s)
+    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1094 s)
       (BaseE rt S σ0 m0 a [7] (c1094 s) (WQB a s (Q1094 a s))) g' st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   obtain ⟨hA, hβ⟩ := At2.unwqb hA'
@@ -1182,7 +1182,7 @@ theorem step_c1065 (hp : Placed code k) (hmal : MallocSpec rt Sr) (h : BalanceIn
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1065 s)
       (BaseE rt S σ0 m0 a [8] (c1065 s) (WQB a s (Q1065 a s))) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (Host.step) (fun st' => AtStop st' ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1138 s)
         (BaseE rt S σ0 m0 a [8] (c1138 s) (WQB a s (Q1138 a s))) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (c1094 s)

@@ -72,7 +72,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {xs : Lis
 theorem rv_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) rv (Pq rt σ S m0 rv (PRv m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) rv (Pq rt σ S m0 rv (PRv m0 xs eager)) g' st' ∧
         (g' 42).toNat < (g 42).toNat ∧ g' 23 = g 23) ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 xs eager)) g' st' ∧
@@ -208,7 +208,7 @@ theorem rv_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
 theorem rv_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, (g 42).toNat = n →
       At2 k m0 F (Out σ S m0) (Hv m0) rv (Pq rt σ S m0 rv (PRv m0 xs eager)) g st →
-      Eventually (step1 Host.exe) (fun st' =>
+      Eventually (Host.step) (fun st' =>
         ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 xs eager)) g' st' ∧ g' 23 = g 23) st := by
   intro n
   induction n using Nat.strong_induction_on with
@@ -223,7 +223,7 @@ theorem rv_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eage
 theorem rn_go (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 xs eager)) g' st' ∧ g' 23 = g 23) st := by
   refine Eventually.bind (rn_step hp hS hpre hA) fun s h => ?_
   rcases h with h | ⟨g', hA', e23⟩
@@ -235,14 +235,14 @@ short run. -/
 theorem run_go (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) f (Pq rt σ S m0 f (PF m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 xs eager)) g' st' ∧ g' 23 = g 23) ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) sh (Pq rt σ S m0 sh (PSh m0 xs eager)) g' st' ∧
         g' 23 = g 23)) st := by
   have scan : ∀ {s : MachineState}, ((∃ g', At2 k m0 F (Out σ S m0) (Hv m0) sh (Pq rt σ S m0 sh (PSh m0 xs eager)) g' s ∧
         g' 23 = g 23) ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 xs eager)) g' s ∧ g' 23 = g 23)) →
-      Eventually (step1 Host.exe) (fun st' =>
+      Eventually (Host.step) (fun st' =>
         (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 xs eager)) g' st' ∧ g' 23 = g 23) ∨
         (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) sh (Pq rt σ S m0 sh (PSh m0 xs eager)) g' st' ∧
           g' 23 = g 23)) s := fun h => by

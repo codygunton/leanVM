@@ -58,7 +58,7 @@ stop. -/
 theorem conf_step {B : DataMem → BitVec 64 → Prop} (hB : Framed B) (hP : c.Pre) (hconf : MemConflictSpecOf B c.rt c.S) {x : Mem GPow} {todo : List Nat}
     {p : Nat} {ps0 : List Nat} {st : MachineState} (h : ConfAt c k x todo p ps0 st)
     (hlt : p < x.used) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtConf c k st' ∨ ProverX64V3Clmul.Runtime.FailStop (¬ ProgramIs B c.m0.dmem c.ma) st') st := by
+    Eventually (Host.step) (fun st' ↦ AtConf c k st' ∨ ProverX64V3Clmul.Runtime.FailStop (¬ ProgramIs B c.m0.dmem c.ma) st') st := by
   obtain ⟨hpc, hret, s, th, mh, ps, i, m0, rfl, hrest, E, h14, I, hrsp, hr12, hr15, hA, hT, hrdi,
     hrsi, hrdx, hrcx, hkr⟩ := h
   have hF0 := hP.F_toNat

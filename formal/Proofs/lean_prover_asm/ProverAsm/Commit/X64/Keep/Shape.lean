@@ -59,7 +59,7 @@ theorem cS_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
     (hS : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cS (PS rt σ0 T pool wp cell sc lanes m0) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cQ
+    Eventually (Host.step) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cQ
       (PQ rt σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ KeepStop F m0 s) st := by
   have hG := hA.p.2.1
   obtain ⟨-, -, h24, -, -, hnl1, hnl64⟩ := start_vals h
@@ -97,7 +97,7 @@ theorem cS_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
       edgeOk2 [(34, s34)] cS cQ 5 Sy [(0, 304, 312)] = true →
       (cS.dirty ++ [(0, 304, 312)]).all (covered [(34, s34)] [] cS cQ) = true →
       writesWithin Sy [(0, 304, 312)] = true → gOf [(34, s34)] (cS.envAt k g1 st.data) 34 = BitVec.ofNat 64 B →
-      Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cQ
+      Eventually (Host.step) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cQ
         (PQ rt σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ KeepStop F m0 s) s := by
     intro s34 Sy s hm hpc hok hcov hw h34
     refine .done _ (.inl ⟨_, At2.next hA1 hm hpc hok (fresh2_none (by decide)) (fun q hq => by simp [cQ] at hq)

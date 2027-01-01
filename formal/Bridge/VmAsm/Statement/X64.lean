@@ -109,7 +109,7 @@ def VerifyCorrect : Prop :=
     (_hGotSlots : GotAt initState leanvmStackSizeX64
       (callerRegions (ctxOf initState) a bytes.length (NativeVm.Model.prepare bytecode).length ++
         tableRegions) ["memcpy", "memset"]),
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
@@ -158,7 +158,7 @@ def VerifyConfined : Prop :=
           (tableRegions ++ [(gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)])
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧

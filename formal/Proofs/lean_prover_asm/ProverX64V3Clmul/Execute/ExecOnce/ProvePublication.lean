@@ -53,9 +53,9 @@ inductive PublicationEnd [Host] {Block : Type} (C₀ : Callees (EntryTypes RunTr
       (called : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩) (runs : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st)
       (at23 : AtPublished (Block := Block) kp b.rt (publishVocab tb off σ m m.dmem) bl (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩ ebl kbl m σ1 H1 st)
       (tables : PowersKept σ1 m.dmem st.data.dmem)
-      (layout : (serialExec (Block := Block) program y es).unconstrainedReads = [] → Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (cd + 69) ∧ ∃ mx σ2, ExecutionArgs m mx ∧
+      (layout : (serialExec (Block := Block) program y es).unconstrainedReads = [] → Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (cd + 69) ∧ ∃ mx σ2, ExecutionArgs m mx ∧
         RunAt69 (Block := Block) b.rt (execStack b) (withPages (serialExec program y es) P) program ⟨y.2.2.toList⟩ ebl kbl σ2 mx st'.data ∧ PowersKept σ2 m.dmem st'.data.dmem) st)
-      (build : Eventually (step1 Host.exe) (fun st' ↦ ∃ (C : Callees (EntryTypes RunTrace Block)) (mx : MachineData) (σ2 : RtState) (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
+      (build : Eventually (Host.step) (fun st' ↦ ∃ (C : Callees (EntryTypes RunTrace Block)) (mx : MachineData) (σ2 : RtState) (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
         ExecutionArgs m mx ∧ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧
         FromEntry cold C b.rt (execStack b) cd σ2 T pool wp cell tb sc off x program (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩ bl ebl kbl x.rho ex.memory Rp.steps mx
           (fun σ' hold a m' st ↦ RetainedFrom (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd σ' tb off x (reg mx .r8) hold a m' st ∧
@@ -88,7 +88,7 @@ theorem prove_publication
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
-    Eventually (step1 Host.exe) (PublicationEnd C₀ b tb cell off kp cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ := by
+    Eventually (Host.step) (PublicationEnd C₀ b tb cell off kp cd S (callMem tb M t) x Rp) ⟨b.m0, Host.addrOf b.k⟩ := by
   have K := runCode hl hm hcd
   obtain ⟨_, hcw⟩ := K.executeWith
   obtain ⟨c1, c2, c3⟩ := execCode_of_listPlaced hl
@@ -103,7 +103,7 @@ theorem prove_publication
   have hdrop := ProverX64V3Clmul.Shim.Drop.Prog.programDrop_spec (S := b.S) shimRepr hkd hkh hlib0.2.2.2.2.2.2.2.2.1 (by omega)
   obtain rfl := I.cellEq
   -- to `cpu::prove`'s entry
-  have start : Eventually (step1 Host.exe) (fun st ↦ (AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x st ∨ ReturnK C₀ b tb x st ∨ AllocAbort st) ∧
+  have start : Eventually (Host.step) (fun st ↦ (AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x st ∨ ReturnK C₀ b tb x st ∨ AllocAbort st) ∧
       RunsBy Host.exe (AtCpuProve b tb (tb + addrOf workerIdDtpoffLabel) off (callMem tb M t) x) ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=
     eventually_runsBy (fun _ ↦ .inl) ((prove_to_cpu_prove_kept (S := AllocAbort) (C := C₀) I.hyp (ObjectsAt.extra hxo) I.image I.hole I.ready I.safe I.mapped rfl I.inputHole I.apart hp
       hstart L.path

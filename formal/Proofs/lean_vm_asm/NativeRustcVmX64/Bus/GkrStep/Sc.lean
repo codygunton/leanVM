@@ -132,8 +132,8 @@ private theorem init_children (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     (ht : TStateAt d.dmem (reg m0 .rdi) a s) (hg : GkrStateWAt d.dmem (reg m0 .rdx) g0)
     (hrun : run0 s0 g0 m0 = gkrChildren (reg m0 .rsi).toNat c cl xs s)
     (cont : ∀ d', AtCh a s0 g0 m0 c cl xs s d' →
-      Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d', Host.addrOf (k + b5Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b4Offset)⟩ := by
+      Eventually (Host.step) (Goal a s0 g0 m0) ⟨d', Host.addrOf (k + b5Offset)⟩) :
+    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b4Offset)⟩ := by
   let ret := (Host.addrOf (k + b4Offset + b4.length)).toBitVec
   let env := frameEnv m0 d 2096 [(gotAddr "memset", 8)] (fun _ ↦ 0) ret
   have wf : env.WF := wf_set h fr
@@ -203,9 +203,9 @@ theorem sc_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
       (SumcheckGkrPre a s x pt n) (SumcheckGkrPost a s x pt n))
     (hset : Spec (Kraken.Labels.label! "memset") MemsetPre MemsetPost)
     (cont : ∀ d c cl xs s2, AtCh a s0 g0 m0 c cl xs s2 d →
-      Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b5Offset)⟩)
+      Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b5Offset)⟩)
     {d : MachineData} (hd : AtPE a s0 g0 m0 d) :
-    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b2Offset)⟩ := by
   let p := reg m0 .rdx
   let t := reg m0 .rdi
   let n := g0.point.size

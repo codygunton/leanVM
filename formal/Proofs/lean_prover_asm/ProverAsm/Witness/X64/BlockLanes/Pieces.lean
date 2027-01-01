@@ -123,7 +123,7 @@ end
 `P m`, the machine reaches directive `j` in a state `m'` with `Q m m'`. -/
 def CodeRange [Host] (k i j : Nat) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) :
     Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe)
+  ∀ m, P m → Eventually (Host.step)
     (fun st ↦ st.pc = Host.addrOf (k + j) ∧ Q m st.data) ⟨m, Host.addrOf (k + i)⟩
 
 /-- **The slice** of `block_lanes_into`, the code placed at `k`. -/

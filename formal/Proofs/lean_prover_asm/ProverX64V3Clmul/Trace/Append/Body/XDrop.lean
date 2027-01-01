@@ -310,8 +310,8 @@ theorem xd_free (hfree : FreeSpec rt S) (hy : RHyp S F (fun _ ↦ False) hb) {σ
     (cont : ∀ st2 σ', st2.pc = retOf st1.data → reg st2.data .rsp = F →
       (∀ r, calleeSaved r = true → st2.data.regs.get64 r = st1.data.regs.get64 r) → st2.data.df = false →
       XFree rt S F σ d σ' st2.data.dmem (p, n) → RsRt rt S m0 F (fun _ ↦ False) hb σ' st2.data.dmem →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 := by
   have hF := hy.frame
   have hlo := hF.lo
   have hfb := hF.fb
@@ -387,7 +387,7 @@ theorem xd_44G {seg : List Directive} (hX : XDropCode seg) {k : Nat} (hp : Place
     (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) {c : Nat} {p : BitVec 64} {n : Nat} (hc : c < 2 ^ 64)
     (hcw : WordAt st.data.dmem (slot F 104) 8 c) (hpw : WordAt st.data.dmem (slot F 112) 8 p.toNat)
     (hl : c ≠ 0 → (p, n) ∈ σ.live) :
-    Eventually (step1 Host.exe) (XdOut k 7 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx) (reg st.data .r14)) st := by
+    Eventually (Host.step) (XdOut k 7 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx) (reg st.data .r14)) st := by
   have hwf := xd_wf hy hr (Host.addrOf (k + 7)).toBitVec
   have hm0 := xd_match hr hrsp (Host.addrOf (k + 7)).toBitVec
   have hcv := xd_cond (ret := (Host.addrOf (k + 7)).toBitVec) (o := 104) hc hcw
@@ -415,7 +415,7 @@ theorem xd_103G {seg : List Directive} (hX : XDropCode seg) {k : Nat} (hp : Plac
     (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) {c : Nat} {p : BitVec 64} {n : Nat} (hc : c < 2 ^ 64)
     (hcw : WordAt st.data.dmem (slot F 56) 8 c) (hpw : WordAt st.data.dmem (slot F 64) 8 p.toNat)
     (hl : c ≠ 0 → (p, n) ∈ σ.live) :
-    Eventually (step1 Host.exe) (XdOut k 13 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx) (reg st.data .r14)) st := by
+    Eventually (Host.step) (XdOut k 13 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx) (reg st.data .r14)) st := by
   have hwf := xd_wf hy hr (Host.addrOf (k + 13)).toBitVec
   have hm0 := xd_match hr hrsp (Host.addrOf (k + 13)).toBitVec
   have hcv := xd_cond (ret := (Host.addrOf (k + 13)).toBitVec) (o := 56) hc hcw
@@ -442,7 +442,7 @@ theorem xd_44 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : R
     (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) {c : Nat} {p : BitVec 64} {n : Nat} (hc : c < 2 ^ 64)
     (hcw : WordAt st.data.dmem (slot F 104) 8 c) (hpw : WordAt st.data.dmem (slot F 112) 8 p.toNat)
     (hl : c ≠ 0 → (p, n) ∈ σ.live) :
-    Eventually (step1 Host.exe) (XdOut k 7 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx) (reg st.data .r14)) st :=
+    Eventually (Host.step) (XdOut k 7 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx) (reg st.data .r14)) st :=
   xd_44G ⟨rfl, rfl⟩ hp hfree hy hr hpc hrsp hdf hc hcw hpw hl
 
 /-- **The tasks' free** (`xd_103G` at the `XOR` table's code). -/
@@ -451,7 +451,7 @@ theorem xd_103 {k : Nat} (hp : Placed xDropSeg k) (hfree : FreeSpec rt S) (hy : 
     (hrsp : reg st.data .rsp = F) (hdf : st.data.df = false) {c : Nat} {p : BitVec 64} {n : Nat} (hc : c < 2 ^ 64)
     (hcw : WordAt st.data.dmem (slot F 56) 8 c) (hpw : WordAt st.data.dmem (slot F 64) 8 p.toNat)
     (hl : c ≠ 0 → (p, n) ∈ σ.live) :
-    Eventually (step1 Host.exe) (XdOut k 13 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx) (reg st.data .r14)) st :=
+    Eventually (Host.step) (XdOut k 13 rt S m0 F hb σ st.data.dmem c (p, n) (reg st.data .rbx) (reg st.data .r14)) st :=
   xd_103G ⟨rfl, rfl⟩ hp hfree hy hr hpc hrsp hdf hc hcw hpw hl
 
 end

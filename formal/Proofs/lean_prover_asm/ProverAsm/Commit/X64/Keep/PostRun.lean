@@ -41,7 +41,7 @@ theorem post_run {E : Bool → Prop} {Stp : MachineState → Prop} (hw : Weaker 
         (relK σ0 T sc m0)) ∨
       ∃ g, At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC (PC rt σ0 T pool wp cell sc m0 msg J) g st
         (relK σ0 T sc m0)) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
       CommitEnd rt' S σ0 T pool wp cell sc msg m0 s.data ∧ E s.data.df) ∨ Stp s) st := by
   have hS : 8 ≤ S := by omega
   have h' := commitPre_weak hw h

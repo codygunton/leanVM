@@ -97,7 +97,7 @@ theorem step503 (e : TailEnv Stp rt S Sc σ0 m0 k) (hcc : CountColumnsSpec) (ht 
     (hg : g 110 = off (addrOf (vtT t)) 32)
     (hA : AtO (lz rt S σ0 m0) k 9 [1] (c503 t) (fun _ ↦ tblB q hP hQ hC hR ++ bl)
       (TblP rows lb lm q (t + 1) t g0 hP hQ hC hR) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k 9 [1] (s504 t)
+    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k 9 [1] (s504 t)
       (fun _ ↦ tblB q hP hQ hC hR ++ bl) (fun g d ↦ TblP rows lb lm q (t + 1) t g0 hP hQ hC hR g d ∧ SlG t g) g' st1) ∨
         Stp st1) st := by
   obtain ⟨-, σh, Hh⟩ := hA.p
@@ -258,7 +258,7 @@ theorem grow504 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ResCapTo Stp rt Sc 40
     (hm : Match ((s504 t).envAt k g st.data) (leafS (rE t) 0) st'.data)
     (hpc : Stop.Ok ((s504 t).envAt k g st.data) k st' (.call coreReserveSym (s567 t).i))
     (hlt : (g 49).toNat - (g 51).toNat < nT t) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k 9 [1] (s567 t)
+    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (lz rt S σ0 m0) k 9 [1] (s567 t)
       (fun g' ↦ (g' 50, 40 * (g' 49).toNat) :: (hP ++ hQ ++ h1 ++ hR ++ [(q, 288)] ++ bl)) (fun g' d ↦
         (∀ j, j ≠ 49 → j ≠ 50 → g' j = g j) ∧ (accD rows lb lm t).2.2.length + nT t ≤ (g' 49).toNat ∧
         (g' 49).toNat ≤ blkCap ∧ Al8 (g' 50) ∧ ArrAt BlkAt 40 d (g' 50) (accD rows lb lm t).2.2 h1 ∧
@@ -381,7 +381,7 @@ theorem grow504 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ResCapTo Stp rt Sc 40
 theorem step504 (e : TailEnv Stp rt S Sc σ0 m0 k) (hres : ResCapTo Stp rt Sc 40) (ht : t < 6)
     (hA : AtO (lz rt S σ0 m0) k 9 [1] (s504 t) (fun _ ↦ tblB q hP hQ hC hR ++ bl)
       (fun g d ↦ TblP rows lb lm q (t + 1) t g0 hP hQ hC hR g d ∧ SlG t g) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ hC' g', AtO (lz rt S σ0 m0) k 9 [1] (s515 t)
+    Eventually (Host.step) (fun st1 ↦ (∃ hC' g', AtO (lz rt S σ0 m0) k 9 [1] (s515 t)
       (fun _ ↦ tblB q hP hQ hC' hR ++ bl) (TblR rows lb lm q t g0 hP hQ hC' hR) g' st1) ∨ Stp st1) st := by
   obtain ⟨hF, hsl⟩ := hA.facts
   obtain ⟨hc1, ⟨⟨hh1, hh2, hh3, hh4⟩, h1, rfl, harr⟩, hc3⟩ := hF.count

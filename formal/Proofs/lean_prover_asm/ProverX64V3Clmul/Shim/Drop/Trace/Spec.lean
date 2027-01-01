@@ -572,7 +572,7 @@ include hC hp hfree hSf V P hok in
 /-- **The chunks' loop of row `j`**, from chunk `i` on: every chunk's buffer given back. -/
 theorem loop_spec {j : Nat} (hj : j < 6) : ∀ n i st, ncOf m0.dmem (ra (reg m0 .rdi) j) - i = n →
     LoopInv B rt S σ m0 mp j i st → st.pc = Host.addrOf (k + (rs j + 13)) →
-    Eventually (step1 Host.exe) (LoopDone B rt S σ m0 mp k j) st := by
+    Eventually (Host.step) (LoopDone B rt S σ m0 mp k j) st := by
   obtain ⟨hlen, l9, l13, l19, -, -, -, htest, hcall, hjmp, hinc, -, -⟩ := hC.1 j hj
   have hlen' := hC.2.1
   have hnc := (hok.1 j hj).2
@@ -589,7 +589,7 @@ theorem loop_spec {j : Nat} (hj : j < 6) : ∀ n i st, ncOf m0.dmem (ra (reg m0 
   have inc : ∀ st5, Inv B rt S σ m0 mp ((runRows B m0.dmem (reg m0 .rdi) j) ++ (upTo (chunk B m0.dmem (ra (reg m0 .rdi) j))) (i + 1)) st5 → st5.data.regs.get64 .r12 = (off (cpOf m0.dmem (ra (reg m0 .rdi) j)) (24 * i)) + BitVec.ofInt 64 8 →
       st5.data.regs.get64 .r13 = (Kraken.label! "free").toBitVec → st5.data.regs.get64 .r14 = (cpOf m0.dmem (ra (reg m0 .rdi) j)) →
       st5.data.regs.get64 .r15 = BitVec.ofNat 64 ((ncOf m0.dmem (ra (reg m0 .rdi) j)) - i) → st5.pc = Host.addrOf (k + (rs j + 9)) →
-      Eventually (step1 Host.exe) (LoopDone B rt S σ m0 mp k j) st5 := by
+      Eventually (Host.step) (LoopDone B rt S σ m0 mp k j) st5 := by
     intro st5 I5 h12 h13 h14 h15 hpc5
     obtain ⟨S', x, hx, rfl, hmem, hsame, h15', h12'⟩ := hinc
     have hm := match_n (m0 := m0) I5.tail.rsp
@@ -691,7 +691,7 @@ theorem loop_spec {j : Nat} (hj : j < 6) : ∀ n i st, ncOf m0.dmem (ra (reg m0 
 include hC hp hfree hSf V P in
 /-- **The end of row `j`** (`+19`): its chunks' `Vec`'s buffer given back, on to the next row. -/
 theorem outer_spec {j : Nat} (hj : j < 6) (st : MachineState) (hst : LoopDone B rt S σ m0 mp k j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + (rs j + 24)) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + (rs j + 24)) ∧
       Inv B rt S σ m0 mp (runRows B m0.dmem (reg m0 .rdi) (j + 1)) st') st := by
   obtain ⟨hlen, -, -, -, l24, -, -, -, -, -, -, hotest, hocall⟩ := hC.1 j hj
   obtain ⟨hpc, I, h14⟩ := hst
@@ -737,7 +737,7 @@ theorem row_spec {j : Nat} (hj : j < 6) (st : MachineState)
     (h15 : st.data.regs.get64 .r15 = BitVec.ofNat 64 (ncOf m0.dmem (ra (reg m0 .rdi) j)))
     (hpc : st.pc = if ncOf m0.dmem (ra (reg m0 .rdi) j) = 0 then Host.addrOf (k + (rs j + 19))
       else Host.addrOf (k + (rs j + 5))) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + (rs j + 24)) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + (rs j + 24)) ∧
       Inv B rt S σ m0 mp (runRows B m0.dmem (reg m0 .rdi) (j + 1)) st') st := by
   obtain ⟨hlen, -, l13, -, -, -, hsetup, -, -, -, -, -, -⟩ := hC.1 j hj
   by_cases hz : ncOf m0.dmem (ra (reg m0 .rdi) j) = 0
@@ -772,7 +772,7 @@ include hC hp hfree hSf V P hok in
 /-- **Rows `j` to `5`**, from row `j`'s head (`0 < j`). -/
 theorem rows_spec : ∀ n j st, 6 - j = n → 0 < j → j ≤ 6 →
     Inv B rt S σ m0 mp (runRows B m0.dmem (reg m0 .rdi) j) st → st.pc = Host.addrOf (k + rs j) →
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + rs 6) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + rs 6) ∧
       Inv B rt S σ m0 mp (runRows B m0.dmem (reg m0 .rdi) 6) st') st := by
   intro n
   induction n with
@@ -812,7 +812,7 @@ include hC hp hfree hSf V P in
 return. -/
 theorem end_spec (st : MachineState) (I : Inv B rt S σ m0 mp (runRows B m0.dmem (reg m0 .rdi) 6) st)
     (hpc : st.pc = Host.addrOf (k + rs 6)) :
-    Eventually (step1 Host.exe) (Done tF rt S σ (runAll B m0.dmem (reg m0 .rdi)) m0) st := by
+    Eventually (Host.step) (Done tF rt S σ (runAll B m0.dmem (reg m0 .rdi)) m0) st := by
   obtain ⟨hlen, -, l160, -, htest, hcall, hret⟩ := hC.2
   obtain ⟨S', x, hx, rfl, hmem, hsame⟩ := htest
   have hm := I.match_t V P 0
@@ -866,7 +866,7 @@ variable {C : TCode}
 trace's blocks (`runAll B`) and returns, using `free`'s contract with `Sf ≤ S` bytes of stack. -/
 theorem walk_spec (hC : Facts C) (hp : Placed C.code k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
     (V : Pre tF rt S σ (tObj m0) (runAll B m0.dmem (reg m0 .rdi)) m0) (hok : RowsOk B m0.dmem (reg m0 .rdi)) :
-    Eventually (step1 Host.exe) (Done tF rt S σ (runAll B m0.dmem (reg m0 .rdi)) m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
+    Eventually (Host.step) (Done tF rt S σ (runAll B m0.dmem (reg m0 .rdi)) m0) ⟨m0, Host.addrOf (k + 0)⟩ := by
   obtain ⟨hlen, l0, -, hent, -, -, -⟩ := hC.2
   obtain ⟨-, -, -, l19, -, -, -, -, -, -, -, -, -⟩ := hC.1 0 (by decide)
   -- The prologue (`0` to `11`): the pushes, the trace in RBX, row `0`'s head.

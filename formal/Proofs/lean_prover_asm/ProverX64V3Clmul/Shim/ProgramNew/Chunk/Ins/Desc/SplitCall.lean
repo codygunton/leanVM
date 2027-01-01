@@ -251,7 +251,7 @@ theorem copy_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sr : Nat} (hSr : Sr + fsz �
         (NativeRustcX64.bytesOf st1.data.dmem (nbase rS g + BitVec.ofNat 64 oS) N) →
       Q' n (gC σ [] [] (A.envAt r.k g st.data) d2) d2.dmem)
     (hA : r.At S A (SP rt r cj w Q) g st) :
-    Eventually (step1 Host.exe) (r.In S B (SP rt r cj w Q')) st := by
+    Eventually (Host.step) (r.In S B (SP rt r cj w Q')) st := by
   obtain ⟨ns, n, hctx, hq⟩ := hA.p
   have hpre := hr.2
   obtain ⟨hS0, hS1⟩ := stack_facts hpre

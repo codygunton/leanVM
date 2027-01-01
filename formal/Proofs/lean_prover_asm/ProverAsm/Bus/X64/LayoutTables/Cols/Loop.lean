@@ -29,10 +29,10 @@ variable [Host] {k S fsz n : Nat} {m0 : MachineData} {cs ns : List String} {pc p
 /-- **The inner loop** of name `j` at column `i`: the outer head at column `i + 1` or the next cut. -/
 theorem inner_loop {O I Nx : Cut2} {PNx : (Nat → BitVec 64) → MachineData → Prop} {j i : Nat}
     (hI : ∀ kk g st, At2 k m0 fsz NoOut NoH I (PI S cs ns pc pn m0 j i kk) g st →
-      Eventually (step1 Host.exe) (IOut k fsz S m0 cs ns pc pn O I Nx PNx j i kk) st) :
+      Eventually (Host.step) (IOut k fsz S m0 cs ns pc pn O I Nx PNx j i kk) st) :
     ∀ x kk g st, min (colAt cs i).utf8ByteSize (nameAt ns j).utf8ByteSize - kk = x →
       At2 k m0 fsz NoOut NoH I (PI S cs ns pc pn m0 j i kk) g st →
-      Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 fsz NoOut NoH O (PO S cs ns pn m0 j (i + 1)) g' st') ∨
+      Eventually (Host.step) (fun st' => (∃ g', At2 k m0 fsz NoOut NoH O (PO S cs ns pn m0 j (i + 1)) g' st') ∨
         ∃ g', At2 k m0 fsz NoOut NoH Nx PNx g' st') st := by
   intro x
   induction x using Nat.strong_induction_on with
@@ -48,13 +48,13 @@ theorem inner_loop {O I Nx : Cut2} {PNx : (Nat → BitVec 64) → MachineData �
 /-- **The loops of name `j`**: from its outer head at column `i`, the next cut. -/
 theorem loop {O I Nx : Cut2} {PNx : (Nat → BitVec 64) → MachineData → Prop} {j : Nat}
     (hO : ∀ i g st, At2 k m0 fsz NoOut NoH O (PO S cs ns pn m0 j i) g st →
-      Eventually (step1 Host.exe) (OOut k fsz S m0 cs ns pc pn O I Nx PNx j i) st)
+      Eventually (Host.step) (OOut k fsz S m0 cs ns pc pn O I Nx PNx j i) st)
     (hI : ∀ i kk g st, At2 k m0 fsz NoOut NoH I (PI S cs ns pc pn m0 j i kk) g st →
-      Eventually (step1 Host.exe) (IOut k fsz S m0 cs ns pc pn O I Nx PNx j i kk) st) :
+      Eventually (Host.step) (IOut k fsz S m0 cs ns pc pn O I Nx PNx j i kk) st) :
     ∀ i g st, At2 k m0 fsz NoOut NoH O (PO S cs ns pn m0 j i) g st →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 fsz NoOut NoH Nx PNx g' st') st := by
+      Eventually (Host.step) (fun st' => ∃ g', At2 k m0 fsz NoOut NoH Nx PNx g' st') st := by
   suffices h : ∀ x i g st, cs.length - i = x → At2 k m0 fsz NoOut NoH O (PO S cs ns pn m0 j i) g st →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 fsz NoOut NoH Nx PNx g' st') st from
+      Eventually (Host.step) (fun st' => ∃ g', At2 k m0 fsz NoOut NoH Nx PNx g' st') st from
     fun i g st hA => h _ i g st rfl hA
   intro x
   induction x using Nat.strong_induction_on with
@@ -63,7 +63,7 @@ theorem loop {O I Nx : Cut2} {PNx : (Nat → BitVec 64) → MachineData → Prop
     have hi := hA.p.2.2.1
     have next : ∀ st', (∃ g', At2 k m0 fsz NoOut NoH O (PO S cs ns pn m0 j (i + 1)) g' st') ∨
         (∃ g', At2 k m0 fsz NoOut NoH Nx PNx g' st') →
-        Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 fsz NoOut NoH Nx PNx g' st') st' :=
+        Eventually (Host.step) (fun st' => ∃ g', At2 k m0 fsz NoOut NoH Nx PNx g' st') st' :=
       fun st' h => h.elim (fun ⟨g', hA'⟩ => ih _ (by have := hA'.p.2.2.1; omega)
           (i + 1) g' st' rfl hA') fun h => .done _ h
     refine Eventually.bind (hO i g st hA) fun st1 h1 => ?_

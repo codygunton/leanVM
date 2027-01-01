@@ -46,7 +46,7 @@ theorem c789_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : F
     (hM' : HeldM c (hsBlk part.1.length (g 72) ++ bl) M') (hMM : ∀ d, M d → M' d)
     {P : (Nat → BitVec 64) → MachineData → Prop} (hA : AtD k c D c789 P g st)
     (hP : PAft c g0 (h.names.block 24 ++ (hsBlk part.1.length (g 72) ++ bl)) M g st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧
       AtD k c D c800 (PIds c g0 g1 bl M' h part) g' st') st := by
   have hg71 : g 71 = h.names.cap := (hG.keep 71 (by decide) (by decide)).trans h71
   have hf := opt_free he hl hfree (A := c789) (B := c800) rfl rfl rfl rfl rfl rfl rfl rfl

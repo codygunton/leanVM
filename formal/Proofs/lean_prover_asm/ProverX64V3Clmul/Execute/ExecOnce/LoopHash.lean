@@ -383,7 +383,7 @@ variable {X : Region} {o : Nat} {e p : BitVec 64} {s : String}
 theorem nm82_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : NmH c bl M X o e p s)
     {P : (Nat → BitVec 64) → MachineData → Prop} (h73 : g 73 = e) (hA : AtD k c D nm82 P g st)
     (hP : PAft c g0 bl M g st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtD k c D h670 (P670 c g0 g bl M e p s) g' st') ∨
+    Eventually (Host.step) (fun st' ↦ (∃ g', AtD k c D h670 (P670 c g0 g bl M e p s) g' st') ∨
       (∃ g', AtD k c D h647 (P647 c g0 g bl M e p s 0) g' st') ∨
       ∃ g', AtD k c D h662 (P662 c g0 g bl M e p s) g' st') st := by
   obtain ⟨k0, k1, k2⟩ := ok_N
@@ -482,7 +482,7 @@ theorem nm82_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : NmH c
 /-- **662's step**: the last byte, to the finish (670). -/
 theorem h662_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : NmH c bl M X o e p s)
     (hA : AtD k c D h662 (P662 c g0 g1 bl M e p s) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtD k c D h670 (P670 c g0 g1 bl M e p s) g' st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtD k c D h670 (P670 c g0 g1 bl M e p s) g' st') st := by
   have hP : P662 c g0 g1 bl M e p s g st.data := hA.p
   have hpos := hP.pos
   have hul := utf8_len s
@@ -516,7 +516,7 @@ theorem h662_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : NmH c
 /-- **647's step**: two bytes hashed; more, again; else the odd byte (662) or the finish (670). -/
 theorem h647_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : NmH c bl M X o e p s) {j : Nat}
     (hA : AtD k c D h647 (P647 c g0 g1 bl M e p s j) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtD k c D h670 (P670 c g0 g1 bl M e p s) g' st') ∨
+    Eventually (Host.step) (fun st' ↦ (∃ g', AtD k c D h670 (P670 c g0 g1 bl M e p s) g' st') ∨
       (∃ g', AtD k c D h647 (P647 c g0 g1 bl M e p s (j + 2)) g' st') ∨
       ∃ g', AtD k c D h662 (P662 c g0 g1 bl M e p s) g' st') st := by
   have hP : P647 c g0 g1 bl M e p s j g st.data := hA.p
@@ -635,7 +635,7 @@ theorem h647_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : NmH c
 theorem hash_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : NmH c bl M X o e p s) :
     ∀ (r j : Nat) (g : Nat → BitVec 64) (st : MachineState), s.utf8ByteSize ≤ j + 2 + r →
       AtD k c D h647 (P647 c g0 g1 bl M e p s j) g st →
-      Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtD k c D h670 (P670 c g0 g1 bl M e p s) g' st') st := by
+      Eventually (Host.step) (fun st' ↦ ∃ g', AtD k c D h670 (P670 c g0 g1 bl M e p s) g' st') st := by
   intro r
   induction r with
   | zero =>
@@ -652,7 +652,7 @@ theorem hash_loop (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : NmH c
 theorem name_hash (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (H : NmH c bl M X o e p s)
     {P : (Nat → BitVec 64) → MachineData → Prop} (h73 : g 73 = e) (hA : AtD k c D nm82 P g st)
     (hP : PAft c g0 bl M g st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtD k c D h670 (P670 c g0 g bl M e p s) g' st') st :=
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtD k c D h670 (P670 c g0 g bl M e p s) g' st') st :=
   (nm82_step hp he hl H h73 hA hP).bind fun st1 h ↦ h.elim (fun h ↦ .done _ h) fun h ↦ h.elim
     (fun ⟨g', h1⟩ ↦ hash_loop hp he hl H s.utf8ByteSize 0 g' st1 (by omega) h1)
     fun ⟨_, h1⟩ ↦ h662_step hp he hl H h1

@@ -296,7 +296,7 @@ theorem Ok.roundIn (hx : Ok x) {t : Bool} {g : Nat → BitVec 64} {st : MachineS
 /-- **A round without a slot**, by its contract (`BlRoundSpec`). -/
 theorem c460_stepN (hx : Ok x) (hspec : BlRoundSpec k) (ht : x.tag = false) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hs x) (c460 false) (P460 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c590 false) (P590 x) g' st' (rtRel x.σ0.own) ∧
         (∀ j < 39, g' j = g j) ∧ rnd g' = rnd g) st := by
   obtain ⟨hF, hBle, hBm, h16, h13, hstM, hstW, huM, huW, hap, hFB, hlt, hdf⟩ := hx.roundIn hA
@@ -452,7 +452,7 @@ theorem Ok.sroundOk (hx : Ok x) {b : BitVec 64} (hb : x.sl = some b) {g : Nat �
 theorem c460_stepS {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.Keccak.LinearSpec)
     (hcpy : MemcpySpec rt x.S') {b : BitVec 64} (hb : x.sl = some b) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c460 true) (P460 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c590 true) (P590 x) g' st' (rtRel x.σ0.own) ∧
         (∀ j < 39, g' j = g j) ∧ rnd g' = rnd g) st := by
   have hs := hx.sroundOk hb hA
@@ -533,7 +533,7 @@ theorem c460_stepS {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hlin : Prove
 theorem c460_step {rt : Runtime} (hp : Placed code k) (hx : Ok x) (hlin : ProverAsm.Statement.Keccak.LinearSpec)
     (hcpy : x.tag = true → MemcpySpec rt x.S') {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c460 x.tag) (P460 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c590 x.tag) (P590 x) g' st' (rtRel x.σ0.own) ∧
         (∀ j < 39, g' j = g j) ∧ rnd g' = rnd g) st := by
   cases ht : x.tag with

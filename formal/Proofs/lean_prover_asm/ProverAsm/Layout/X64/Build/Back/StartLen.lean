@@ -26,7 +26,7 @@ theorem start_stop [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {T 
     {sc : Scratches} {a : BuildArgs}
     {m0 : MachineData} (hp : Placed code k) (h : BuildPreAt .none rt S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
-    (hne : ¬ ∃ κ, a.mem.len = 2 ^ κ) : Eventually (step1 Host.exe) AtStop ⟨m0, Host.addrOf (k + 118)⟩ := by
+    (hne : ¬ ∃ κ, a.mem.len = 2 ^ κ) : Eventually (Host.step) AtStop ⟨m0, Host.addrOf (k + 118)⟩ := by
   have hA : AtB k σ0 T sc a (tb + addrOf inTaskDtpoffLabel) m0 c0 (P0 m0) (startG (tb + addrOf inTaskDtpoffLabel) m0)
       ⟨m0, Host.addrOf (k + c0.i)⟩ :=
     (start_at h hS8 (fun q hq hx ↦ hq (let ⟨r, hr, hin⟩ := hx; ⟨r, List.mem_append_left _ hr, hin⟩)) rfl).toRel

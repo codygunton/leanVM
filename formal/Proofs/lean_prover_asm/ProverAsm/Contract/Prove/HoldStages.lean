@@ -175,7 +175,7 @@ theorem layoutOfFrag_held_leg {tc tr : MachineState → (MachineState → Prop) 
       Eventually tc (fun st ↦ (st.pc = retOf m' ∧ rspOf st.data = rspOf m' + 8#64 ∧
         LayoutOfPost (rt.hold H) Sl (σ.hold H) (proveLayoutOfLoc.progLen m).log2 (proveLayoutOfLoc.memLen m).log2
           (proveLayoutOfLoc.rows m) m' st.data) ∨ Stp st) ⟨m', Kraken.label! layoutOfLabel⟩)
-    (hstop : ¬ PowLens m → ∀ st, Eventually (step1 Host.exe) AtStop st → Eventually tr Stp st)
+    (hstop : ¬ PowLens m → ∀ st, Eventually (Host.step) AtStop st → Eventually tr Stp st)
     (h : LayoutOfFragPre rt S σ proveLayoutOfLoc m) (hF : HeldAt H S σ m)
     (hfr : ∀ i < 2888 + 8, ¬ H.F (off (rspOf m - BitVec.ofNat 64 8) i))
     (hrg : ∀ r ∈ [(frameAt m 2432, 208), (frameAt m 480, 48), (reg m .r14, 16)] ++ proveLayoutOfLoc.reads m,
@@ -203,7 +203,7 @@ theorem layoutOfFrag_held (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.
     {Stp : MachineState → Prop} {σ : RtState} {m : MachineData}
     (hlo : ∀ m', LayoutOfPre (rt.hold H) Sl (σ.hold H) (proveLayoutOfLoc.progLen m).log2
         (proveLayoutOfLoc.memLen m).log2 (proveLayoutOfLoc.rows m) m' ∧ LayoutCalled k m m' →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m' ∧ rspOf st.data = rspOf m' + 8#64 ∧
+      Eventually (Host.step) (fun st ↦ (st.pc = retOf m' ∧ rspOf st.data = rspOf m' + 8#64 ∧
         LayoutOfPost (rt.hold H) Sl (σ.hold H) (proveLayoutOfLoc.progLen m).log2 (proveLayoutOfLoc.memLen m).log2
           (proveLayoutOfLoc.rows m) m' st.data) ∨ Stp st) ⟨m', Kraken.label! layoutOfLabel⟩)
     (hstop : ¬ PowLens m → ∀ st, AtStop st → Stp st)
@@ -211,7 +211,7 @@ theorem layoutOfFrag_held (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.
     (hfr : ∀ i < 2888 + 8, ¬ H.F (off (rspOf m - BitVec.ofNat 64 8) i))
     (hrg : ∀ r ∈ [(frameAt m 2432, 208), (frameAt m 480, 48), (reg m .r14, 16)] ++ proveLayoutOfLoc.reads m,
       ∀ i < r.2, ¬ H.F (off r.1 i)) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       (st.pc = Host.addrOf (k + 118) ∧ LayoutOfFragHeldOk H rt S σ m st.data) ∨
       (st.pc = Host.addrOf (k + 112) ∧ LayoutOfFragHeldErr H rt S σ m st.data) ∨ Stp st)
       ⟨m, Host.addrOf (k + 69)⟩ :=

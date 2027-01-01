@@ -333,7 +333,7 @@ theorem copy_r4 (hp : Placed code k) (h : CopyCtx R it b base L d0) {st0 : Machi
       Copied b base L d0 st.data.dmem c → reg st.data .rax = b → reg st.data .rdx = BitVec.ofNat 64 c →
       reg st.data .rcx = outW base c + BitVec.ofNat 64 1752 → reg st.data .rsp = R →
       (∀ r ∈ copyKeep, reg st.data r = reg st0.data r) → st.data.df = st0.data.df →
-      Eventually (step1 Host.exe) (CopyEnd (k := k) R b base L d0 st0) st
+      Eventually (Host.step) (CopyEnd (k := k) R b base L d0 st0) st
   | 0, _, _, _, hn, _, _, _, _, _, _, _, _ => absurd hn (Nat.lt_irrefl 0)
   | n + 1, c, st, hcn, _, hpc, hc, hrax, hrdx, hrcx, hrsp, hk, hdf => by
     have hL64 := h.fix.L64
@@ -396,7 +396,7 @@ theorem copy_r1 (hp : Placed code k) (h : CopyCtx R it b base L d0) {st0 : Machi
       reg st.data .rsi = outW base c0 → reg st.data .r8 = BitVec.ofNat 64 (73 * j) →
       reg st.data .rdi = BitVec.ofNat 64 (73 * rem) → reg st.data .rsp = R →
       (∀ r ∈ copyKeep, reg st.data r = reg st0.data r) → st.data.df = st0.data.df →
-      Eventually (step1 Host.exe) (CopyEnd (k := k) R b base L d0 st0) st
+      Eventually (Host.step) (CopyEnd (k := k) R b base L d0 st0) st
   | 0, _, _, _, hn, _, _, _, _, _, _, _, _, _, _, _ => absurd hn (Nat.lt_irrefl 0)
   | n + 1, j, st, hjn, _, hpc, hc, hrax, hrdx, hrcx, hrsi, hr8, hrdi, hrsp, hk, hdf => by
     have hL64 := h.fix.L64
@@ -488,7 +488,7 @@ theorem copy_r (hp : Placed code k) (h : CopyCtx R it b base L d0) {st0 st : Mac
     (hc : Copied b base L d0 st.data.dmem c0) (hrax : reg st.data .rax = b)
     (hrcx : reg st.data .rcx = BitVec.ofNat 64 c0) (hrsp : reg st.data .rsp = R)
     (hk : ∀ r ∈ copyKeep, reg st.data r = reg st0.data r) (hdf : st.data.df = st0.data.df) :
-    Eventually (step1 Host.exe) (CopyEnd (k := k) R b base L d0 st0) st := by
+    Eventually (Host.step) (CopyEnd (k := k) R b base L d0 st0) st := by
   have hL64 := h.fix.L64
   let env : Env := renv R st.data [(it, 1)] [0, 1]
   have hwf : env.WFRo := by
@@ -579,7 +579,7 @@ theorem copy_v4 (hp : Placed code k) (h : CopyCtx R it b base L d0) {st0 : Machi
       reg st.data .rcx = BitVec.ofNat 64 (4 * (L / 4)) →
       reg st.data .rsi = outW base c + BitVec.ofNat 64 1752 → reg st.data .rsp = R →
       (∀ r ∈ copyKeep, reg st.data r = reg st0.data r) → st.data.df = st0.data.df →
-      Eventually (step1 Host.exe) (CopyEnd (k := k) R b base L d0 st0) st
+      Eventually (Host.step) (CopyEnd (k := k) R b base L d0 st0) st
   | 0, _, _, _, hn, _, _, _, _, _, _, _, _, _ => absurd hn (Nat.lt_irrefl 0)
   | n + 1, c, st, hcn, _, hpc, hc, hrax, hrdx, hrcx, hrsi, hrsp, hk, hdf => by
     have hL64 := h.fix.L64
@@ -668,7 +668,7 @@ theorem copy_v16 (hp : Placed code k) (h : CopyCtx R it b base L d0) {st0 : Mach
       reg st.data .rdx = BitVec.ofNat 64 (1168 * (L / 16)) → reg st.data .rdi = BitVec.ofNat 64 (73 * c) →
       reg st.data .rsi = b + BitVec.ofNat 64 (8 * c + 96) → reg st.data .rsp = R →
       (∀ r ∈ copyKeep, reg st.data r = reg st0.data r) → st.data.df = st0.data.df →
-      Eventually (step1 Host.exe) (CopyEnd (k := k) R b base L d0 st0) st
+      Eventually (Host.step) (CopyEnd (k := k) R b base L d0 st0) st
   | 0, _, _, _, hn, _, _, _, _, _, _, _, _, _, _ => absurd hn (Nat.lt_irrefl 0)
   | n + 1, c, st, hcn, _, hpc, hc, hrax, hrcx, hrdx, hrdi, hrsi, hrsp, hk, hdf => by
     have hL64 := h.fix.L64
@@ -805,7 +805,7 @@ theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed cod
     (hfm : Mapped st.data.dmem (R - 8#64) 2456) (hfnw : NoWrap (R - 8#64) 2456)
     (hwL : WordAt st.data.dmem (R + 16#64) 8 L) (hwB : WordAt st.data.dmem (R + 24#64) 8 base.toNat)
     (hL55 : L < 2 ^ 55) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨
       (reg st.data .rax ≠ 0 ∧
         CopyEnd (k := k) R (reg st.data .rax) base L st.data.dmem st st')) st := by
   set b := reg st.data .rax with hb
@@ -843,8 +843,8 @@ theorem copy_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed cod
       (CopyCtx R it b base L st'.data.dmem → Copied b base L st'.data.dmem st'.data.dmem 0 →
         reg st'.data .rax = b → (∀ r ∈ copyKeep, reg st'.data r = reg st.data r) →
         st'.data.df = st.data.df →
-        Eventually (step1 Host.exe) (CopyEnd (k := k) R b base L st'.data.dmem st) st') →
-      Eventually (step1 Host.exe) (fun st'' ↦ Stp st'' ∨
+        Eventually (Host.step) (CopyEnd (k := k) R b base L st'.data.dmem st) st') →
+      Eventually (Host.step) (fun st'' ↦ Stp st'' ∨
         (b ≠ 0 ∧ CopyEnd (k := k) R b base L st.data.dmem st st'')) st' := by
     intro S st' hm' hmem hk hb0 cont
     have hd : st'.data.dmem = st.data.dmem := hm'.dmem_eq_ro hwf hmem

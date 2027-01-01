@@ -294,7 +294,7 @@ theorem cL_exit_in {tr : MachineState → (MachineState → Prop) → Prop} (hW 
 theorem cL_exit (hp : Placed code k) (h : LayoutOfFragPre rt S σ0 proveLayoutOfLoc m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutL S σ0 m0) (fun _ _ => False) cL (PL rt S σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (st'.pc = Host.addrOf (k + 118) ∧ LayoutOfFragOk rt S σ0 proveLayoutOfLoc m0 st'.data) ∨
       (st'.pc = Host.addrOf (k + 112) ∧ LayoutOfFragErr rt S σ0 proveLayoutOfLoc m0 st'.data)) st :=
   cL_exit_in (walks_exe hp) h hS8 hA

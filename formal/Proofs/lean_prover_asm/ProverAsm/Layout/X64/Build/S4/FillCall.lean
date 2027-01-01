@@ -388,7 +388,7 @@ theorem fill_walk (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool 
     (RowS σ0 T sc m0 t (freed1 a)))
       g st) {G : MachineState → Prop}
     (hc : ∀ wins bP l ba σ lf s, AtFill cold Q rt S σ0 T pool wp cell sc a cd tb m0 t wins bP l ba σ g lf st s →
-      Eventually (step1 Host.exe) G s) : Eventually (step1 Host.exe) G st := by
+      Eventually (Host.step) G s) : Eventually (Host.step) G st := by
   obtain ⟨wins, bP, l, ba, σ, H, R⟩ := id hA.p
   obtain ⟨v, hv, hf⟩ := tableKinds_at ht
   refine call_step hp hA (walks ht).2.2.1 (r := 2113) (fun i lf ↦ ?_) (fun i lf hk ↦ ?_)
@@ -516,7 +516,7 @@ theorem fill_step (hp : Placed code cd) (h : BuildPreAt none rt₀ S σ0 T pool 
     (hA : AtT cd m0 (cPd t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0 t (freed1 a)
     (RowS σ0 T sc m0 t (freed1 a)))
       g st) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cFl t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0
+    Eventually (Host.step) (fun s ↦ (∃ g', AtT cd m0 (cFl t) (PS4 none Q rt S σ0 T pool wp cell sc a cd tb m0
         (t + 1)
         (freed1 a) (DoneS σ0 T sc m0 t (freed1 a))) g' s) ∨ Stp s) st := by
   obtain ⟨v, hv, hf⟩ := tableKinds_at ht

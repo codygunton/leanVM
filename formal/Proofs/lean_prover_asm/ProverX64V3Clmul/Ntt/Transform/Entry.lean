@@ -245,7 +245,7 @@ theorem Pre.e66 (h : Pre c) {S : SState} {s : MachineState} {q : Nat}
 
 /-- **From the entry to `c66`**: the machine reaches directive 66 with the facts `Call.P66`. No stop is on the way. -/
 theorem Pre.entry_step (hp : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (h : Pre c) :
-    Eventually (step1 Host.exe) (fun s => ∃ g, At2 k c.m0 fsz c.Out (fun _ _ => False) c66 c.P66 g s)
+    Eventually (Host.step) (fun s => ∃ g, At2 k c.m0 fsz c.Out (fun _ _ => False) c66 c.P66 g s)
       ⟨c.m0, Host.addrOf k⟩ := by
   obtain ⟨_, _, -, -, -, -, -, hN63, hr8, -, -, h16, h24, hmsg, hnl0, -⟩ := h.args
   have hrows : c.a.msg.length / c.a.nLanes = 2 ^ (c.a.N - c.a.start) := by

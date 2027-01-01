@@ -40,7 +40,7 @@ omit [TakesAlloc Stp] in
 theorem c3_step (hp : Placed code k) (hcol : ColTo Stp rt Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 c3 (Held rt σ0 m0 688 (GA 15) rA []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c4 (Held rt σ0 m0 688 (GA 15) rC4 []) g' st') st := by
   have hC := ctx h (by omega)
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wC3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

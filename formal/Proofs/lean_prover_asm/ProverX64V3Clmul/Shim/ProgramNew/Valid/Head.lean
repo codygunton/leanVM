@@ -131,7 +131,7 @@ theorem LoopG.bound81 {pc : Nat} {g : Nat → BitVec 64} (h : LoopG r pc g) :
 /-- **The head**: `err`, or the jump with the opcode's index. -/
 theorem head_step (hr : r.Ok rt S) (hS : fsz ≤ S) {pc : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S head (PLoop rt r pc) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ r.In S err (PErr rt r) st' ∨
+    Eventually (Host.step) (fun st' ↦ r.In S err (PErr rt r) st' ∨
       ∃ t g', r.At S jt (PJt rt r pc t) g' st') st := by
   have hP := hA.p
   have hL := hP.g
@@ -145,7 +145,7 @@ theorem head_step (hr : r.Ok rt S) (hS : fsz ≤ S) {pc : Nat} {g : Nat → BitV
       Match (head.envAt r.k g st.data) Sy st'.data → st'.pc = Host.addrOf (r.k + err.i) →
       edgeOk2 [] head err 11 Sy [(0, 0, fsz)] = true →
       asmValid (word r.prog · pc) = false →
-      Eventually (step1 Host.exe) (fun st' ↦ r.In S err (PErr rt r) st' ∨
+      Eventually (Host.step) (fun st' ↦ r.In S err (PErr rt r) st' ∨
         ∃ t g', r.At S jt (PJt rt r pc t) g' st') st' :=
     fun hm hpc hok hv => .done _ (.inl (to_err hr hS hA hcc hP.1 hm hpc hok (by decide +kernel)
       (programNewE_err_pc henc hpc' hv)))

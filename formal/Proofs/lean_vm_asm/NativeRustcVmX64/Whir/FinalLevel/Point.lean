@@ -120,8 +120,8 @@ private theorem spill_claim (hp : Placed code k) (c : Ctx a s level ba b w round
       TerminalLive a m st.data st'.data folded (w.alphas ++ tail).size t →
       WordAt st'.data.dmem (loc m 32) claim.c0 → reg st'.data .r13 = claim.c1.toBitVec →
       reg st'.data .r12 = claim.c2.toBitVec → reg st'.data .r15 = off (pA m) (32 + 24 * w.alphas.size) →
-      reg st'.data .r14 = stackArg m 0 → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      reg st'.data .r14 = stackArg m 0 → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hfold : folded.size ≤ 32 := by rw [T.foldSize]; exact c.folded
   have hP : (w.alphas ++ tail).size = w.alphas.size + mu m := by simp [T.tailSize]
   have Live : TerminalLive a m st.data st.data folded (w.alphas ++ tail).size t :=
@@ -212,8 +212,8 @@ public theorem point (hp : Placed code k) (c : Ctx a s level ba b w rounds m)
     (hpc : st.pc = Host.addrOf (k + b21Offset)) (T : TailDone a m st.data w folded tail claim t)
     {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b27Offset) →
-      PointAt a m st.data st'.data folded tail w claim t → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      PointAt a m st.data st'.data folded tail w claim t → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   let P := w.alphas ++ tail
   let n := laneFolds m
   have hP : P.size = w.alphas.size + mu m := by simp [P, T.tailSize]

@@ -374,7 +374,7 @@ theorem from_l9 (hp : Placed code k)
     (h4 : exec b4 S3' = some (S4, x4)) (hco : CallOut S4 x4)
     {st3 : MachineState} (hpc : st3.pc = Host.addrOf (k + b3Offset))
     (hm : Match (headEnv k m y a b c p st.data) S3 st3.data) :
-    Eventually (step1 Host.exe) (fun st4 ↦ CallAt k m y e R cl t st.data.dmem st4) st3 := by
+    Eventually (Host.step) (fun st4 ↦ CallAt k m y e R cl t st.data.dmem st4) st3 := by
   unfold CallOut at hco
   obtain ⟨hx4, hrdi, hrsi, hrdx, hrcx, hrsp, hr15, hr14, hkeep, hmem⟩ := hco
   subst hx4
@@ -434,7 +434,7 @@ theorem from_l9 (hp : Placed code k)
 theorem head_call (hp : Placed code k)
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st) :
-    Eventually (step1 Host.exe) (fun st4 ↦ CallAt k m y e R cl t st.data.dmem st4) st := by
+    Eventually (Host.step) (fun st4 ↦ CallAt k m y e R cl t st.data.dmem st4) st := by
   have hk := head_ok (a := a) (b := b) (c := c) (p := p) hx h
   have htk : t < y.tasks := Nat.lt_of_lt_of_le h.ht.2 hx.le
   have hpos : 0 < y.width := hx.inv.2.2.2.1
@@ -549,7 +549,7 @@ theorem head_call (hp : Placed code k)
 /-- A call of a contract that may stop. -/
 theorem stop_or_ret {entry : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop}
     (h : SpecOrStop entry P Q) {s : MachineState} (hpc : s.pc = entry) (hP : P s.data) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf s.data ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf s.data ∧
       rspOf st.data = rspOf s.data + 8#64 ∧ Q s.data st.data) ∨ AtStop st) s := by
   obtain ⟨m, pc⟩ := s
   simp only at hpc
@@ -562,7 +562,7 @@ theorem after_call (hp : Placed code k) (hfw : FoldWindowSpec S')
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st)
     {st4 : MachineState} (hc : CallAt k m y e R cl t st.data.dmem st4) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ AtStop st' ∨ Next k S y (vals values r identity R fullRows) cl m t st') st4 := by
   have htk : t < y.tasks := Nat.lt_of_lt_of_le h.ht.2 hx.le
   have hS0 := hx.st.1
@@ -665,7 +665,7 @@ stop entry. -/
 theorem task_step (hp : Placed code k) (hfw : FoldWindowSpec S')
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m)
     {t : Nat} {st : MachineState} (h : LoopAt k S y (vals values r identity R fullRows) cl m t st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ AtStop st' ∨ Next k S y (vals values r identity R fullRows) cl m t st') st :=
   (head_call hp hx h).bind fun _ hc ↦ after_call hp hfw hx h hc
 

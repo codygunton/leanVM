@@ -1299,7 +1299,7 @@ def RowsSpec [Host] (rt : Runtime) (S : Nat) (cell tb : BitVec 64) (off : Nat) :
 `stop` in a state `m'` with `Q m m'`, or a stop entry. -/
 def FragmentOrStop [Host] (start stop : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = stop ∧ Q m st.data) ∨ AtStop st) ⟨m, start⟩
+  ∀ m, P m → Eventually (Host.step) (fun st ↦ (st.pc = stop ∧ Q m st.data) ∨ AtStop st) ⟨m, start⟩
 
 /-- The registers live at a fragment's `stop`, each with its value as a function of the state at `start`. -/
 abbrev LiveRegs := List (Reg64 × (MachineData → BitVec 64))

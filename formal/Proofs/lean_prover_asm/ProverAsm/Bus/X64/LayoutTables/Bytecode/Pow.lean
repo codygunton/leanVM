@@ -77,7 +77,7 @@ theorem blk1 [Kraken.Labels] {c : Cut2} (h1 : c.rs = rs0 ++ [(50, 24)]) (h2 : c.
 /-- **`malloc(24)`**, from the entry to `m1`: the buffer null or a new block. -/
 theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 304 ≤ S)
     (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 304 S σ0 m0 m1
+    Eventually (Host.step) (fun st' => ∃ g', AtF k 304 S σ0 m0 m1
       (HMal rt σ0 m0 304 (fun _ => True) (rB [] [] []) [] 50 24) g' st') ⟨m0, Host.addrOf k⟩ := by
   have hS : 304 ≤ S := by omega
   have hC := ctxB h hS
@@ -95,7 +95,7 @@ theorem entry_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 30
 theorem m1_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S σ0 m0 m1 (HMal rt σ0 m0 304 (fun _ => True) (rB [] [] []) [] 50 24) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S σ0 m0 b1
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 304 S σ0 m0 b1
       (HB rt σ0 m0 fun _ => True) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wM1 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -131,7 +131,7 @@ theorem edge_b (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤ 
 /-- **From `b1`**: with `opcode = 0` to `e0`, else to the loop's head. -/
 theorem b1_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtF k 304 S σ0 m0 b1 (HB rt σ0 m0 fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', AtF k 304 S σ0 m0 e0 (HB rt σ0 m0 (PE m0)) g' st') ∨
+    Eventually (Host.step) (fun st' => (∃ g', AtF k 304 S σ0 m0 e0 (HB rt σ0 m0 (PE m0)) g' st') ∨
       ∃ g', AtF k 304 S σ0 m0 lh (HB rt σ0 m0 (PH m0)) g' st') st := by
   have h2 : (Sym.var 2).eval (b1.envAt k g st.data) = reg m0 .rcx := hA.fixed.regs .rcx
   have ha : ofWords (BitVec.ofNat 64 1) (BitVec.ofNat 64 0) (BitVec.ofNat 64 0) = eNew 1 0 0 := by decide
@@ -194,7 +194,7 @@ theorem e_call {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → Mac
         Q (gC [] [] [(0, 40, j), (0, 48, j + 1), (0, 56, j + 2)] (A.envAt k g st.data) d2))
     (hg : ∀ d2, ∀ i ∈ [17, 30, 50],
       gC [] [] [(0, 40, j), (0, 48, j + 1), (0, 56, j + 2)] (A.envAt k g st.data) d2 i = g i) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtF k 304 S σ0 m0 B (HB rt σ0 m0 Q) g' st2 ∧ g' 30 = g 30) st1 := by
+    Eventually (Host.step) (fun st2 => ∃ g', AtF k 304 S σ0 m0 B (HB rt σ0 m0 Q) g' st2 ∧ g' 30 = g 30) st1 := by
   have hS : 304 ≤ S := by omega
   have hC := ctxB h hS
   have hstd := regsB h hS hA hAs
@@ -237,7 +237,7 @@ theorem e_call {l : Label} {Pc : MachineData → Prop} {Qc : MachineData → Mac
 theorem lh_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 304 ≤ S)
     (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S σ0 m0 lh (HB rt σ0 m0 (PH m0)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', (AtF k 304 S σ0 m0 sq (HB rt σ0 m0 (PQ m0)) g' st' ∨
+    Eventually (Host.step) (fun st' => ∃ g', (AtF k 304 S σ0 m0 sq (HB rt σ0 m0 (PQ m0)) g' st' ∨
       AtF k 304 S σ0 m0 mr (HB rt σ0 m0 (PM m0)) g' st') ∧ g' 30 = g 30) st := by
   have hS : 304 ≤ S := by omega
   have hC := ctxB h hS
@@ -298,7 +298,7 @@ theorem lh_step (hp : Placed code k) (hmul : EMulSpec Sr) (hSr : Sr + 304 ≤ S)
 /-- **The product copied to the accumulator**, from `mr` to `sq`. -/
 theorem mr_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtF k 304 S σ0 m0 mr (HB rt σ0 m0 (PM m0)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 304 S σ0 m0 sq (HB rt σ0 m0 (PQ m0)) g' st' ∧ g' 30 = g 30)
+    Eventually (Host.step) (fun st' => ∃ g', AtF k 304 S σ0 m0 sq (HB rt σ0 m0 (PQ m0)) g' st' ∧ g' 30 = g 30)
       st :=
   At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wMr ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ⟨_, edge_b (B := sq) h hS (by decide) rfl rfl (by decide) rfl rfl hA hm hpc
@@ -308,7 +308,7 @@ theorem mr_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
 theorem sq_step (hp : Placed code k) (hsq : ESquareSpec Sr) (hSr : Sr + 304 ≤ S)
     (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 304 S σ0 m0 sq (HB rt σ0 m0 (PQ m0)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 304 S σ0 m0 sr (HB rt σ0 m0 (PR m0)) g' st' ∧ g' 30 = g 30)
+    Eventually (Host.step) (fun st' => ∃ g', AtF k 304 S σ0 m0 sr (HB rt σ0 m0 (PR m0)) g' st' ∧ g' 30 = g 30)
       st := by
   have hS : 304 ≤ S := by omega
   have hC := ctxB h hS
@@ -346,7 +346,7 @@ theorem sq_step (hp : Placed code k) (hsq : ESquareSpec Sr) (hSr : Sr + 304 ≤ 
 head with half the counter. -/
 theorem sr_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (hS : 304 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtF k 304 S σ0 m0 sr (HB rt σ0 m0 (PR m0)) g st) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', AtF k 304 S σ0 m0 e0 (HB rt σ0 m0 (PE m0)) g' st') ∨
+    Eventually (Host.step) (fun st' => (∃ g', AtF k 304 S σ0 m0 e0 (HB rt σ0 m0 (PE m0)) g' st') ∨
       ∃ g', AtF k 304 S σ0 m0 lh (HB rt σ0 m0 (PH m0)) g' st' ∧ (g' 30).toNat = (g 30).toNat / 2) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wSr ⟨trivial, trivial, trivial⟩
     ⟨fun st' ⟨hm, hc, hpc⟩ => .done _ (.inl ⟨_, edge_b (B := e0) h hS (by decide) rfl rfl (by decide) rfl rfl hA hm hpc
@@ -369,14 +369,14 @@ theorem sr_step (hp : Placed code k) (h : BytecodePre rt S H σ0 bP bL lP lL ops
 theorem loop (hp : Placed code k) (hmul : EMulSpec Sr) (hsq : ESquareSpec Sr) (hSr : Sr + 304 ≤ S)
     (h : BytecodePre rt S H σ0 bP bL lP lL ops so m0) (c : Nat) :
     ∀ g st, AtF k 304 S σ0 m0 lh (HB rt σ0 m0 (PH m0)) g st → (g 30).toNat = c →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 304 S σ0 m0 e0 (HB rt σ0 m0 (PE m0)) g' st') st := by
+      Eventually (Host.step) (fun st' => ∃ g', AtF k 304 S σ0 m0 e0 (HB rt σ0 m0 (PE m0)) g' st') st := by
   induction c using Nat.strong_induction_on with
   | _ c ih =>
   intro g st hA hc
   have hS : 304 ≤ S := by omega
   -- the square, then the head again or the end
   have turn : ∀ g st, (g 30).toNat = c → AtF k 304 S σ0 m0 sq (HB rt σ0 m0 (PQ m0)) g st →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', AtF k 304 S σ0 m0 e0 (HB rt σ0 m0 (PE m0)) g' st') st :=
+      Eventually (Host.step) (fun st' => ∃ g', AtF k 304 S σ0 m0 e0 (HB rt σ0 m0 (PE m0)) g' st') st :=
     fun g2 st2 hc2 hA2 =>
       Eventually.bind (sq_step hp hsq hSr h hA2) fun st3 ⟨g3, hA3, hc3⟩ =>
         Eventually.bind (sr_step hp h hS hA3) fun st4 h4 => by

@@ -431,7 +431,7 @@ theorem add_one (hp : Placed code k) (hA : AddScalarSpec rt Sa) (hSa : addScalar
     (hr : Ran s rt S σ0 openings h ps m0 R sponge proof σ pv m) {i o j : Nat} {x : E}
     (hc : addCheck code s R i o j R' = true) (ho : o + 24 ≤ s.frame)
     (hx : BytesAt m0.dmem (frameAt m0 o) x.toBytes) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + j) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + j) ∧
       ∃ σ' pv', Ran s rt S σ0 openings h ps m0 R' (observed sponge x) (proof ++ x.toBytes) σ' pv' st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + i)⟩ := by
   have h1 := hr.site
@@ -552,7 +552,7 @@ theorem adds_run (hp : Placed code k) (hA : AddScalarSpec rt Sa) (hSa : addScala
     (∀ c ∈ cs, c.1 + 24 ≤ s.frame) →
     (cs.map (·.1)).length = xs.length →
     (∀ q ∈ (cs.map (·.1)).zip xs, BytesAt m0.dmem (frameAt m0 q.1) q.2.toBytes) →
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + lastAt i cs) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + lastAt i cs) ∧
       ∃ σ' pv', Ran s rt S σ0 openings h ps m0 (lastRegs R cs) (xs.foldl observed sponge) (proof ++ scalarsBytes xs) σ'
         pv' st.data) ∨ AtStop st) ⟨m, Host.addrOf (k + i)⟩
   | [], [], R, i, σ, sponge, proof, pv, m, hr, _, _, _, _ => by
@@ -581,7 +581,7 @@ theorem adds_run (hp : Placed code k) (hA : AddScalarSpec rt Sa) (hSa : addScala
 theorem draw_one {jt : List (Nat × Nat)} (hp : Placed code k) (hD : DuplexSpec) (hS : duplexStack + 8 ≤ S)
     (ok : s.site.Ok) (h1 : SiteAt s.site rt S σ sponge proof openings h ps m) (hh : Held s R ps m0 m)
     {i j : Nat} (hc : drawCheck code jt s R i j = true) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + j) ∧
       SiteAt s.site rt S σ (sampled sponge).2 proof openings h ps st.data ∧
       BytesAt st.data.dmem (frameAt m s.out) (sampled sponge).1.toBytes ∧
       SameOutside m.dmem st.data.dmem (Wr s.site S ps m) ∧ rspOf st.data = rspOf m ∧
@@ -697,7 +697,7 @@ theorem scalars_spec {jt : List (Nat × Nat)} {cs : List (Nat × Nat × List (Re
     (hle : ∀ c ∈ cs, c.1 + 24 ≤ s.frame) (hcs : addsCheck code s s.start i cs = true)
     (hcj : drawCheck code jt s (lastRegs s.start cs) (lastAt i cs) j = true)
     (hm0 : ScalarsPre s rt S σ sponge proof openings h (cs.map (·.1)) xs ps m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + j) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + j) ∧
       ∃ σ' pv, ScalarsPost s rt S σ sponge proof openings h xs ps m σ' pv st.data) ∨ AtStop st)
       ⟨m, Host.addrOf (k + i)⟩ := by
   have h1 := hm0.toSiteAt

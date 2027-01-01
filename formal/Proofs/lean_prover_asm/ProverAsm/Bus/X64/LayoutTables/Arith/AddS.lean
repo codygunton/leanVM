@@ -153,7 +153,7 @@ theorem a_addS (hads : AddScaledTo Stp rt Sr) (hSr : addScaledStack Sr + 688 ≤
     (hpad : (padF g).Perm (formBlocks tg)) (hpadF : ∀ d2, padF (gC [] [] resM (A.envAt k g st.data) d2) = padF g)
     (hrec : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 40 ∨ 64 ≤ q.1) (hrec2 : RecsIn 688 rk)
     (hP : ∀ d2, P (gC [] [] resM (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
       (fun g d => Held rt σ0 m0 688 P { rk with fs := rk.fs ++ [(40, f.add f2)] } (padF g) g d) g' st2) st1 := by
   have hS : 688 ≤ S := by unfold addScaledStack at hSr; omega
   have hC := ctx h hS
@@ -251,7 +251,7 @@ theorem a_prod (hads : AddScaledTo Stp rt Sr) (hSr : addScaledStack Sr + 688 ≤
     (hrec : ∀ q ∈ rk.recs, q.1 + q.2 ≤ 40 ∨ 64 ≤ q.1) (hrec2 : RecsIn 688 rk)
     (hgk : ∀ d2, gC [] [] resM (A.envAt k g st.data) d2 50 = g 50 ∧ gC [] [] resM (A.envAt k g st.data) d2 51 = g 51)
     (hP : ∀ d2, P g → P (gC [] [] resM (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
       (fun g2 d => Held rt σ0 m0 688 P { rk with fs := rk.fs ++
         [(40, f.add (.term (ks.map fun s => (s.eval (A.envAt k g st.data)).toNat) (eNew 1 0 0)))] }
         [(g2 50, 16), (g2 51, 544)] g2 d) g' st2) st1 := by
@@ -292,7 +292,7 @@ theorem a_free (hfree : FreeSpec rt Sr) (hSr : Sr + 688 ≤ S) (h : FlushesArith
     (hun : (r.recs.all fun q => untouched Sy 0 q.1 q.2) = true) (hrec : RecsIn 688 r)
     (hQ : ∀ d2, P g → Q (gC σs [] [] (A.envAt k g st.data) d2)) {padF : (Nat → BitVec 64) → List (BitVec 64 × Nat)}
     (hpadF : ∀ d2, padF (gC σs [] [] (A.envAt k g st.data) d2) = pad.erase (b, n)) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtA k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => ∃ g', AtA k S σ0 m0 B
       (fun g' d => Held rt σ0 m0 688 Q r (padF g') g' d) g' st2) st1 := by
   have hS : 688 ≤ S := by omega
   have hC := ctx h hS

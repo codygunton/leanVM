@@ -139,7 +139,7 @@ theorem AtO.callC (C : z.Ok) (hA : AtO z k nb wr A bl P g st) (hm : Match (A.env
           ∀ d' : DataMem, (∀ a, InRegions (bl' came (gC σs res resM (A.envAt k g st.data) d2)) a →
             ¬ InRegions (blks nb A g) a → d'.get? a = d2.dmem.get? a) →
               P' came (gC σs res resM (A.envAt k g st.data) d2) d')) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ came g', AtO z k nb wr B (bl' came) (P' came) g' st2) ∨ Stp st2) st1 := by
+    Eventually (Host.step) (fun st2 ↦ (∃ came g', AtO z k nb wr B (bl' came) (P' came) g' st2) ∨ Stp st2) st1 := by
   refine AtO.callT C hA hm hpc hspec hok hck hSc hrest (fun σ H _ hsp ↦ ⟨H.callOk C hsp hSc hbl (hob hsp) hap,
     hPre σ H hsp⟩) fun σ d2 H hsp ⟨σ2, came, E, hq⟩ ↦ ?_
   obtain ⟨h1, h2⟩ := hPost σ came d2 H hq

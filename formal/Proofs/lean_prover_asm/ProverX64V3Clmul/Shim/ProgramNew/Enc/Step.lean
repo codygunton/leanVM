@@ -37,7 +37,7 @@ def EncOut (rt : Runtime) (S : Nat) (r : Run) (pc : Nat) (st : MachineState) : P
 /-- **From the stores**: the next instruction's arm or `valid0`. -/
 theorem from_st (hr : r.Ok rt S) (hS : fsz ≤ S) {pc : Nat} {g : Nat → BitVec 64}
     {s : MachineState} (hA : r.At S st (Pst rt r pc) g s) :
-    Eventually (step1 Host.exe) (EncOut rt S r pc) s :=
+    Eventually (Host.step) (EncOut rt S r pc) s :=
   (st_step hr hS hA).bind fun _ h => h.elim
     (fun ⟨_, hN⟩ => (nx_step hr hS hN).mono fun _ h => .inr (.inl h))
     fun h => .done _ (.inr (.inr (.inl h)))
@@ -46,7 +46,7 @@ theorem from_st (hr : r.Ok rt S) (hS : fsz ≤ S) {pc : Nat} {g : Nat → BitVec
 theorem from_aft (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowTo rt Sc) {pc j : Nat} :
     ∀ n t, nCalls j - t ≤ n → 1 ≤ t → t ≤ nCalls j → ∀ g s,
       r.At S (aft j t) (F rt r pc j (knownAt j t) true) g s →
-      Eventually (step1 Host.exe) (EncOut rt S r pc) s := by
+      Eventually (Host.step) (EncOut rt S r pc) s := by
   have hS' : fsz ≤ S := by omega
   intro n
   induction n with
@@ -66,7 +66,7 @@ theorem from_aft (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowTo rt Sc) {pc
 theorem from_tab (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowTo rt Sc) {pc j : Nat}
     {b : Bool} {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (tab j b) (Ptab rt r pc j) g st) :
-    Eventually (step1 Host.exe) (EncOut rt S r pc) st := by
+    Eventually (Host.step) (EncOut rt S r pc) st := by
   have hc1 : 1 ≤ nCalls j := by
     have hj : j < 6 := hA.p.1.1.2.1 ▸ opTag_lt _
     interval_cases j <;> decide

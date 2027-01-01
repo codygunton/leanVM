@@ -170,7 +170,7 @@ theorem out_alias {g : Nat → BitVec 64} {t : Nat} (h40 : g 40 = BitVec.ofNat 6
 theorem ib_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) ib (PIb rt σ0 m0 rows w r) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧
         g' 26 = g 26 ∧ g' 41 = g 41 + 1#64) st := by
   obtain ⟨c, t, hBs, h41, h56, hlo, h52, h53, h55⟩ := hA.p
@@ -200,7 +200,7 @@ theorem ib_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
 /-- **The first lookup**: `c0, c1` reduced but for `z`. -/
 theorem l1_step (hp : Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) l1 (PL1 rt σ0 m0 rows w r) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ g', At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) l2 (PL2 rt σ0 m0 rows w r) g' st' (rtRel σ0.own) ∧ g' 26 = g 26 ∧ g' 41 = g 41) st := by
   obtain ⟨c, t, hBs, h41, h56, hlo, h0, h1, h2⟩ := hA.p
   have hBs' := hBs

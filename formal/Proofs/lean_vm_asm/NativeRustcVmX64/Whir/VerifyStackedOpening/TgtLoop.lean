@@ -56,7 +56,7 @@ private theorem placed_b36 (h : Parts a s layout target coefficients point slice
     (ht : Tgt a s layout target cs value m0 i st.data) (hpl : (cs[i]'ht.hi |>.onStack layout).isSome)
     {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b33Offset) → Done a s layout target cs value m0 i st'.data →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   let j := 1 + placedOf layout cs i
   obtain ⟨hpos, hj, hsum⟩ := accOf_succ (s := s) (target := target) (value := value) ht.hi hpl
   have hj' : j < cntOf layout cs := (length_scalesOf ..) ▸ hj
@@ -189,7 +189,7 @@ private theorem tgt_step (h : Parts a s layout target coefficients point slices 
     {i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b34Offset))
     (ht : Tgt a s layout target cs value m0 i st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b33Offset) → Done a s layout target cs value m0 i st'.data →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have hi := ht.hi
   let E := clEnv m0 st.data i (Host.addrOf (k + b34Offset + b34.length)).toBitVec
   have hwf : E.WF := ht.acc.ok.cl_wf h hi
@@ -269,9 +269,9 @@ theorem tgt_run (h : Parts a s layout target coefficients point slices cs z valu
     (hp : Placed code k) (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     {R : MachineState → Prop}
     (fin : ∀ st', st'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b39Offset) →
-      Acc a s layout target cs value m0 cs.size st'.data → Eventually (step1 Host.exe) R st') :
+      Acc a s layout target cs value m0 cs.size st'.data → Eventually (Host.step) R st') :
     ∀ d i (st : MachineState), cs.size - i = d → st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b34Offset) →
-      Tgt a s layout target cs value m0 i st.data → Eventually (step1 Host.exe) R st := by
+      Tgt a s layout target cs value m0 i st.data → Eventually (Host.step) R st := by
   intro d
   induction d with
   | zero => intro i st hd _ ht; have := ht.hi; omega

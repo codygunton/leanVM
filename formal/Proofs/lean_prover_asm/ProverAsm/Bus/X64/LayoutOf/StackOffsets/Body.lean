@@ -44,7 +44,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {sizes : List
 /-- **The fold's body**: one step of the model's fold; the head again, or the fold's end. -/
 theorem gq_step (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) gq (PG rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧
         (g 33).toNat < (g' 33).toNat) ∨
       ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) e (PE rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by

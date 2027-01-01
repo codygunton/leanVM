@@ -156,7 +156,7 @@ theorem get_step (hpl : Placed ExecuteMem.code k) {value : Nat} {bits : Exec.Bit
     {nbits : Nat} (H : HintPre c s L i n hp sp (.bitDecompose value bits nbits) sid m)
     {st0 : MachineState} (hA : AtCell k m (s.r.fp + value) nbits st0)
     (hpc : st0.pc = Host.addrOf (k + 503)) (hlt : s.r.fp + value < maxCells) :
-    Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨
+    Eventually (Host.step) (fun st ↦ AllocAbort st ∨
       GotBits c k s L m (hintAt hp i) bits nbits (s.mem.word (s.r.fp + value)) st) st0 := by
   obtain ⟨hd0, hrsp0, hdf0, -, hrbp0, hr140, hrax0, -, -⟩ := hA
   have hon0 : On c s L st0.data := H.on.congr hd0 hrsp0 hdf0

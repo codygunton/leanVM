@@ -109,7 +109,7 @@ theorem t2_step (hp : Placed code k) (hpre : PairPre rt S σ0 bP bL lP lL m0) (h
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 bP bL S m0) (Hp σ0 bP bL m0) t2 (PT2 rt σ0 bP bL lP lL m0) g st
         (rtRel (σX σ0 bP bL).own)) :
-    Eventually (step1 Host.exe) (Done Stp rt S σ0 bP bL lP lL m0) st := by
+    Eventually (Host.step) (Done Stp rt S σ0 bP bL lP lL m0) st := by
   obtain ⟨hS0, hS1⟩ := stack_facts hpre
   obtain ⟨⟨hdf, h22, hlt, h26, hlt2, hheap⟩, h27⟩ := hA.p
   obtain ⟨σA, -, -, -, hLA⟩ := id hheap

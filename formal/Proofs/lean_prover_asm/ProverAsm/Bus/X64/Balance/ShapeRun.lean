@@ -262,7 +262,7 @@ theorem step429 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c429
       (PSh rt σ0 m0 a n (Wide a [138] (sideBs a 0).length (sideBs a 1).length)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g',
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c432 (P432 rt σ0 m0 a (ShQ a) n) g' st' (rtRel σ0.own)) st := by
   have hw := w429_ok
   rw [w429] at hw

@@ -40,7 +40,7 @@ theorem packets_published_of_execute_libDf (K : RunCode cd) (L : BuildRunLink) (
     (entry : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho ⟨mx, Host.addrOf cd⟩)
     (tables : TablesBuilt mx.dmem) (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     ∃ (σ1 : RtState) (ebl kbl : List HeapBlock) (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
-      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩
+      Eventually (Host.step) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩
         bl ebl kbl x.rho ex.memory (replayFactsOf hex).steps mx
         (PacketStart (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg mx .r8) ex.memory (replayFactsOf hex).steps · · ·)) ⟨mx, Host.addrOf cd⟩ := by
   obtain ⟨σ1, e, ks, ebl, kbl, cold, T, pool, wp, sc, hran, hrun⟩ := packets_at_execution K L E B hv
@@ -58,7 +58,7 @@ theorem packets_published_of_execute (K : RunCode cd) (L : BuildRunLink) (E : La
     (entry : AtExecution C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho ⟨mx, Host.addrOf cd⟩)
     (tables : TablesBuilt mx.dmem) (hex : Exec.execute x.prog x.input x.adv = .ok ex) :
     ∃ (σ1 : RtState) (ebl kbl : List HeapBlock) (cold : Option Nat) (T : Nat) (pool wp : BitVec 64) (sc : Scratches),
-      Eventually (step1 Host.exe) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩
+      Eventually (Host.step) (FromEntry cold C b.rt (execStack b) cd σ1 T pool wp cell tb sc off x program (withPages (serialExec program y es) P) ⟨y.2.2.toList⟩
         bl ebl kbl x.rho ex.memory (replayFactsOf hex).steps mx
         (PacketStart (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m b.rt (execStack b + 8) cd · tb off x (reg mx .r8) ex.memory (replayFactsOf hex).steps · · ·)) ⟨mx, Host.addrOf cd⟩ :=
   packets_published_of_execute_libDf K L E B.toDf hv at_ serial pages gives entry tables hex

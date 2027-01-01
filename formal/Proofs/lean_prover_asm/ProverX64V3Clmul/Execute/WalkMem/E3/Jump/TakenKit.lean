@@ -260,12 +260,12 @@ theorem JSt.memCall {m : MachineData} (P : JSt c s0 L m0 fw s m) {ret : BitVec 6
     (hQ : ∀ m', Q m' →
       MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' (fun _ ↦ False) [] ret' st1.data m')
     (hbaby : BabyBlocksPos) {R : MachineState → Prop} {F : Prop}
-    (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
       JSt c s0 L m0 fw { s with σ := σ', mem := x', hm := hm', tb := tb' } st2.data →
-      ret' hm' st2.data → SavedRegs st1.data st2.data → Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      ret' hm' st2.data → SavedRegs st1.data st2.data → Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 := by
   have hnw := P.on.frame_noWrap
   refine P.on.memCall_leaf (k := k) hwf hm1 hrsp1 hw (hl := false) (by decide) hpc hspec hP
     (ret' := fun x'' eb hm' m' ↦ x'' = x' ∧ eb = [] ∧ ret' hm' m')
@@ -296,7 +296,7 @@ theorem jerr (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt c
     (hEr : ((run code jt [7658] i1 (errRetS true)).getD []).all errRetLeaf = true)
     (hpc : st.pc = Host.addrOf (k + i)) {f : Fault}
     (hrun : runOp c.plan s0.ks s0.mem s0.r op = .error f) (htf : 3 = SegWalk.faultTag f := by rfl) :
-    Eventually (step1 Host.exe) (OpPost c k s0 L op m0) st := by
+    Eventually (Host.step) (OpPost c k s0 L op m0) st := by
   set env1 := c.env st.data [] [] (Host.addrOf (k + i1)).toBitVec with henv1
   have hwf1 : env1.WFRo := hon.env_wf (by simp) (by simp) (by simp)
   have hm1 : Match env1 sNone st.data :=

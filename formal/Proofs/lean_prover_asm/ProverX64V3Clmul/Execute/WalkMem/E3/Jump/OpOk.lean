@@ -33,7 +33,7 @@ def ReadsOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s L oc od of m (st : MachineState),
     c.K = K → c.rt = rt → c.S = S → OpPre c s L (.jump oc od of) m →
     st.pc = Host.addrOf (k + 3806) → ReadSt c s L m oc od of st.data →
-    Eventually (step1 Host.exe) (OpPost c k s L (.jump oc od of) m) st
+    Eventually (Host.step) (OpPost c k s L (.jump oc od of) m) st
 
 /-- **`Jump`'s handler meets `OpOk 4`**, from the reads' obligation. -/
 theorem opOk_jump_of_reads {K : MemWalkKit} {rt : Runtime} {S : Nat} (hB : ReadsOk K rt S)

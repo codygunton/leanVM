@@ -108,7 +108,7 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
       ¬ InRange slot 32 p ∧ ¬ InRange lay 32 p ∧ ¬ InRange nbp 8 p ∧
       ¬ InRange (rnds + BitVec.ofNat 64 (8 * (t / written))) 8 p)
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (TaskCallOut k F wit box buf written nb t round st.data) st := by
+    Eventually (Host.step) (TaskCallOut k F wit box buf written nb t round st.data) st := by
   have hz : ∀ n : Nat, BitVec.ofInt 64 (n : Int) = BitVec.ofNat 64 n := fun n ↦ BitVec.ofInt_natCast 64 n
   have hw64 : written < 2 ^ 64 := hwr.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
   have hl64 : len < 2 ^ 64 := hl16.2 ▸ ProverX64V3Clmul.Pool.GPowers.wordOf_lt _ _ 8
@@ -223,7 +223,7 @@ theorem task_call (hp : Placed code k) {F fc slot wp nbp lay rnds wit box buf : 
     exact ProverX64V3Clmul.Pool.FillEq.shr_or_eq_zero ht64 hw64
   suffices key : ∀ s : MachineState, s.pc = Host.addrOf (k + b48Offset) →
       Match env t46b.out s.data →
-      Eventually (step1 Host.exe) (TaskCallOut k F wit box buf written nb t round st.data) s by
+      Eventually (Host.step) (TaskCallOut k F wit box buf written nb t round st.data) s by
     by_cases h32 : t < 2 ^ 32 ∧ written < 2 ^ 32
     · -- The 32-bit `div` (`b47`).
       have hp2' := pc_cond_true hp2 (by rw [hc45]; exact decide_eq_true h32)
@@ -415,7 +415,7 @@ theorem task_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     (hbG : GotApart box 16640) (hbW : ∀ i < 16640, ¬ WitFp (box + BitVec.ofNat 64 i))
     (hwO : ∀ p, WitFp p → ¬ σ.own p ∧ (st.data.dmem.get? p).isSome)
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ blk : BitVec 64,
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ ∃ blk : BitVec 64,
       st'.pc = Host.addrOf (k + b51Offset) ∧ rspOf st'.data = F ∧ reg st'.data .r15 = box ∧
       (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14], reg st'.data r = reg st.data r) ∧
       st'.data.df = false ∧

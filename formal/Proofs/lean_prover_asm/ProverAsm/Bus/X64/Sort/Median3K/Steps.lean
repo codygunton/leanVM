@@ -158,7 +158,7 @@ include hloc hmap in
 theorem e_step {Stp : MachineState → Prop} (hp : Placed C.code k)
     (hrec : SpecLtS Stp C.l rt S' At s.sz N)
     (hS' : S' + 64 ≤ S) (hpre : Median3Pre rt S σ At s.sz xs v m0) (hN : (reg m0 .rcx).toNat < 8 * N) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g, At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 64 (Out σ S m0) NoH (k1 s) (PK1 rt σ s.sz v xs.length m0) g st (rtRel σ.own)) ∨ Stp st)
       ⟨m0, Host.addrOf k⟩ := by
@@ -301,7 +301,7 @@ theorem k1_step {Stp : MachineState → Prop} (hp : Placed C.code k)
     (hrec : SpecLtS Stp C.l rt S' At s.sz N) (hS' : S' + 64 ≤ S)
     (hpre : Median3Pre rt S σ At s.sz xs v m0) (hN : (reg m0 .rcx).toNat < 8 * N) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH (k1 s) (PK1 rt σ s.sz v xs.length m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 64 (Out σ S m0) NoH (k2 s) (PK2 rt σ s.sz v xs.length m0) g' st' (rtRel σ.own)) ∨ Stp st') st := by
   have hS : 64 ≤ S := by omega
   obtain ⟨⟨hdf, hinv, hn8, h26, h27, h28⟩, e25⟩ := hA.p
@@ -330,7 +330,7 @@ theorem k2_step {Stp : MachineState → Prop} (hp : Placed C.code k)
     (hrec : SpecLtS Stp C.l rt S' At s.sz N) (hS' : S' + 64 ≤ S)
     (hpre : Median3Pre rt S σ At s.sz xs v m0) (hN : (reg m0 .rcx).toNat < 8 * N) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 64 (Out σ S m0) NoH (k2 s) (PK2 rt σ s.sz v xs.length m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 64 (Out σ S m0) NoH (k3 s) (PK3 rt σ s.sz v xs.length) g' st' (rtRel σ.own)) ∨ Stp st') st := by
   have hS : 64 ≤ S := by omega
   obtain ⟨⟨hdf, hinv, hn8, h26, h27, h28⟩, e25, e29⟩ := hA.p
@@ -358,7 +358,7 @@ include hmap in
 theorem k3_step (hp : Placed C.code k) (hS : 64 ≤ S) (hpre : Median3Pre rt S σ At s.sz xs v m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ S m0) NoH (k3 s) (PK3 rt σ s.sz v xs.length) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 64 (Out σ S m0) NoH (md s) (PMd rt σ s.sz v xs.length) g' st' (rtRel σ.own)) st := by
   obtain ⟨hdf, hinv, e25, e29, e30⟩ := hA.p
   obtain ⟨S0, hw, okMd, ww, cov⟩ := C.wK3

@@ -43,7 +43,7 @@ example {y : MleLayout} {σ : RtState} {tbs : Nat → BitVec 64} {lines : Nat �
     (hjob : ∀ stk mem, JobOk (dispOf (wrt 64) 216 y.T tbs (startOf cellsAt scratchDtpoffLabel) (mleJob y vt)
       WarmProve.cellW σ lines 0 m slot priv stop stk mem) (MleJob y) (fun _ ↦ MleR y) (slotW (mleV y)))
     (hnw : ∀ w < y.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ ∃ cs : List Claim,
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ ∃ cs : List Claim,
       (∀ j < y.rows, ∃ k ∈ cs, k.start ≤ j ∧ j < k.stop ∧ ∀ k' ∈ cs, k'.start ≤ j → j < k'.stop → k' = k) ∧
       (∀ k ∈ cs, k.worker < y.T) ∧
       SameOutside (runClaims (mleEff (mleEv y) y) cs m.dmem) st.data.dmem
@@ -64,7 +64,7 @@ example {k S Sc : Nat} {σ : RtState} {X : Mle.FillTab.Disp} {lines : Nat → Bi
       InRange (addrOf mleTlsIndex) 16 q → ¬ PoolBytes σ X.T X.p X.wp X.cell X.tbs m0.dmem q)
     {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {p hi sl : BitVec 64} {dz : DataMem} {st : MachineState}
     (hT : 2 ≤ X.T) (h : AtGo 220 k (wrt 64) S σ X lines m0 σc linesc pt table.length p hi sl dz st) :
-    Eventually (step1 Host.exe) (fun st3 ↦ st3.pc = Host.addrOf (k + 280) ∧ ∃ (m : MachineData) (cs : List Claim),
+    Eventually (Host.step) (fun st3 ↦ st3.pc = Host.addrOf (k + 280) ∧ ∃ (m : MachineData) (cs : List Claim),
       rspOf m = Mle.EvalPar.fb m0 ∧
       (∀ j < (mleY m0 pt table.length p hi sl X.T).rows,
         ∃ c ∈ cs, c.start ≤ j ∧ j < c.stop ∧ ∀ c' ∈ cs, c'.start ≤ j → j < c'.stop → c' = c) ∧

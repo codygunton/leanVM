@@ -60,7 +60,7 @@ theorem cut_step (hp : Placed code k) (hc : ClmulSpec Sc) (hmal : MallocSpec rt 
     (hF : ∀ st, FailStop st → Stp st) (hres : GrowTo Stp n rt Sc) (hSc : Sc + 96 ≤ S)
     (hpre : FromIterPre rt S σ0 x s ps n m0) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) (node j) (fact rt σ0 x s ps n m0 j) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 x s n m0 st' ∨ ∃ j' g',
+    Eventually (Host.step) (fun st' => Done Stp rt S σ0 x s n m0 st' ∨ ∃ j' g',
       At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) (node j') (fact rt σ0 x s ps n m0 j') g' st' (rtRel σ0.own) ∧
         μ n j' g' st'.data < μ n j g st.data) st := by
   have hS : 96 ≤ S := by omega

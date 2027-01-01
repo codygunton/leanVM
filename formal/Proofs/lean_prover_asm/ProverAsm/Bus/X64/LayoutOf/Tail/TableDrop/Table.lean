@@ -94,7 +94,7 @@ theorem vecs_loop (hp : Placed code k) (hpv : Placed ProverX64V3Clmul.Verifier.L
       AtO z k 3 [] L (fun _ ↦ h ++ (bufB p 24 cap ++ rest))
         (fun g d ↦ (W g ∧ g 40 = off p (24 * i) ∧ (g 41).toNat = xs.length + 1) ∧
           (ArrAt RowE 24 d (off p (24 * i)) xs h ∧ T d)) g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k 3 [] E (fun _ ↦ bufB p 24 cap ++ rest)
+      Eventually (Host.step) (fun st2 ↦ (∃ g', AtO z k 3 [] E (fun _ ↦ bufB p 24 cap ++ rest)
         (fun g d ↦ W g ∧ T d) g' st2) ∨ Stp st2) st := by
   rw [vecCk, Bool.and_eq_true] at hck
   obtain ⟨ck0, ck1⟩ := hck
@@ -191,7 +191,7 @@ theorem part_step (hp : Placed code k) (hpv : Placed ProverX64V3Clmul.Verifier.L
     (hw : ∀ g, W g → g (26 + 3 * j) = p ∧ (g (27 + 3 * j)).toNat = xs.length)
     (hA : AtO z k 3 [] (pre j) (fun _ ↦ f ++ (bufB p 24 cap ++ rest))
       (fun g d ↦ W g ∧ (ArrAt RowE 24 d p xs f ∧ T d)) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k 3 [] (en j) (fun _ ↦ bufB p 24 cap ++ rest)
+    Eventually (Host.step) (fun st2 ↦ (∃ g', AtO z k 3 [] (en j) (fun _ ↦ bufB p 24 cap ++ rest)
       (fun g d ↦ W g ∧ T d) g' st2) ∨ Stp st2) st := by
   have hWg := (AtO.fact hA).1
   obtain ⟨w1, w2⟩ := hw g hWg
@@ -261,7 +261,7 @@ theorem tableTo {rt : Runtime} {S : Nat} (hp : Placed code k)
   have fin : ∀ {g st}, AtO z k 3 [] c27 (fun _ ↦ bufB pn 24 cn ++ (bufB pp 24 cp ++ (f1 ++ (bufB p1 24 c1 ++ (f2 ++
       (bufB p2 24 c2 ++ [])))))) (fun g d ↦ W g ∧ (ArrAt RowE 24 d p1 push f1 ∧ (ArrAt RowE 24 d p2 pull f2 ∧ True)))
       g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ Fin z st2 ∨ Stp st2) st := fun {g st} hB ↦ by
+      Eventually (Host.step) (fun st2 ↦ Fin z st2 ∨ Stp st2) st := fun {g st} hB ↦ by
     have hg := (AtO.fact hB).1
     refine Eventually.bind (opt_free hp C hfree hSr1 ckN hB (fun _ ↦ rfl) (fun _ ↦ rfl) hg.1 hg.2.1 lp')
       fun _ h ↦ ?_

@@ -333,9 +333,9 @@ theorem ground_spec (hp : Placed code k) {x : UInt64} {g : Nat → BitVec 64} {s
     (kR : ∀ st', Leaf.Holds (ground.envAt k g st.data) k
       ⟨[(.or (.cmp .ult .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23))
           (.cmp .eq .W64 (.bin .sub .W64 (.load 1 240 8) (.load 1 256 8)) (.lit 23)), true)],
-        wGround.S0, .call reserveSym 499⟩ st' → Eventually (step1 Host.exe) R st')
-    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st := by
+        wGround.S0, .call reserveSym 499⟩ st' → Eventually (Host.step) R st')
+    (kP : ∀ g st, At2 k c.m0 672 (Out c) (HIt c) push (Pp c x) g st (rtRel c.R) → Eventually (Host.step) R st) :
+    Eventually (Host.step) R st := by
   refine At2.walk hp hA wGround (by simp [AllOf, Stop.RetOk]; rfl) ⟨kR, fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨⟨hdf, hrc, hold, hit, hfd, hx, htail, σ', lines', hrt⟩, hfs, hch⟩ := hA.p
   have hg5 : g 5 = c.ps := hA.fixed.regs .rdi

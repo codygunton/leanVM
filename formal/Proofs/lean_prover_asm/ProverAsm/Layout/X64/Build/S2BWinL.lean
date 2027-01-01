@@ -218,7 +218,7 @@ theorem c919_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hS8 : 8 ≤ S)
     (hw : walkOkBG c919 tgt919 f919 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c919 (XWin σs m0 a 0) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       AtQ cold rt S σs T pool wp cell sc a k tb m0 c940 (XWin σs m0 a 0) g st2) st := by
   refine walkStepB hp hA hw fun lf hl hf st1 hh => ?_
   obtain ⟨hm, -, hpc⟩ := hh
@@ -231,7 +231,7 @@ theorem c919_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
 theorem c940_step' (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c940 (XWin σs m0 a 0) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       AtQ cold rt S σs T pool wp cell sc a k tb m0 c941 (XWin σs m0 a 0) g st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, hD, σ, hr, hbuf, hx⟩ := id hA.p
   refine c940_step hp h hA h87 fun st' hm => ?_
@@ -246,7 +246,7 @@ theorem c941_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hS8 : 8 ≤ S)
     (hw : walkOkBG c941 tgt941 f941 = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 c941 (XWin σs m0 a 0) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV 0) (XWin σs m0 a 0) g st2) st := by
   refine walkStepB hp hA hw fun lf hl hf st1 hh => ?_
   obtain ⟨hm, -, hpc⟩ := hh
@@ -261,7 +261,7 @@ theorem cWinV_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
     (hS8 : 8 ≤ S) {j : Nat} (hj : j < 12)
     (hw : walkOkBG (cWinV j) (tgtWinV j) (fWinV j) = true) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV j) (XWin σs m0 a (16 * j)) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       AtQ cold rt S σs T pool wp cell sc a k tb m0 (cWinV (j + 1)) (XWin σs m0 a (16 * (j + 1))) g st2) st := by
   refine walkStepB hp hA hw fun lf hl hf st1 hh => ?_
   obtain ⟨hm, -, hpc⟩ := hh

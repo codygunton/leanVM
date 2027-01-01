@@ -80,7 +80,7 @@ theorem pm_ok (h : BlockPre rt S σ lb cnt m) (hS : 64 ≤ S) : (pm rt S σ m).O
 
 /-- To the call of `malloc`. -/
 theorem stepE (hp : Placed code k) (h : BlockPre rt S σ lb cnt m) (hmal : MallocSpec rt Sr) (hS : Sr + 64 ≤ S) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ g, AtO (pm rt S σ m) k 4 [1] c10 (fun g ↦ mal (g 19) 96)
+    Eventually (Host.step) (fun st ↦ ∃ g, AtO (pm rt S σ m) k 4 [1] c10 (fun g ↦ mal (g 19) 96)
       (fun g _ ↦ g 19 ≠ 0 → Al8 (g 19)) g st) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨C, hob⟩ := pm_ok h (by omega)
   have hA := AtO.start (k := k) (syms := ["malloc"]) (ret := 10) (ro := [2]) (P := fun _ _ ↦ True) C hob
@@ -96,7 +96,7 @@ theorem stepE (hp : Placed code k) (h : BlockPre rt S σ lb cnt m) (hmal : Mallo
 /-- The three coordinates written, to the call of `do_reserve_and_handle`. -/
 theorem step10 (hp : Placed code k) (h : BlockPre rt S σ lb cnt m) (hst : ∀ st, AllocStop st → Stp st) (hS : 64 ≤ S)
     (hA : AtO (pm rt S σ m) k 4 [1] c10 (fun g ↦ mal (g 19) 96) (fun g _ ↦ g 19 ≠ 0 → Al8 (g 19)) g st) :
-    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtO (pm rt S σ m) k 4 [1] c26 (fun g ↦ [(g 19, 96)])
+    Eventually (Host.step) (fun st ↦ (∃ g, AtO (pm rt S σ m) k 4 [1] c26 (fun g ↦ [(g 19, 96)])
       (fun g d ↦ Al8 (g 19) ∧ Hd cnt (g 19) d) g st) ∨ Stp st) st := by
   obtain ⟨C, hob⟩ := pm_ok h hS
   refine Eventually.bind (p := fun st ↦ Stp st ∨ ∃ g, AtO (pm rt S σ m) k 4 [1] c12 (fun g ↦ [(g 19, 96)])
@@ -178,7 +178,7 @@ theorem step10 (hp : Placed code k) (h : BlockPre rt S σ lb cnt m) (hst : ∀ s
 /-- The call of `do_reserve_and_handle`. -/
 theorem step26 (hp : Placed code k) (h : BlockPre rt S σ lb cnt m) (hres : ResTo Stp rt Sr 32) (hS : Sr + 64 ≤ S)
     (hA : AtO (pm rt S σ m) k 4 [1] c26 (fun g ↦ [(g 19, 96)]) (fun g d ↦ Al8 (g 19) ∧ Hd cnt (g 19) d) g st) :
-    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtO (pm rt S σ m) k 4 [1] c27 (fun g ↦ [(g 21, 32 * (g 20).toNat)])
+    Eventually (Host.step) (fun st ↦ (∃ g, AtO (pm rt S σ m) k 4 [1] c27 (fun g ↦ [(g 21, 32 * (g 20).toNat)])
       (fun g d ↦ 16 ≤ (g 20).toNat ∧ 32 * (g 20).toNat < 2 ^ 63 ∧ Al8 (g 21) ∧ Hd cnt (g 21) d) g st) ∨ Stp st) st := by
   obtain ⟨C, hob⟩ := pm_ok h (by omega)
   obtain ⟨s1, s2, s3, s4⟩ := C.stack
@@ -284,7 +284,7 @@ theorem step26 (hp : Placed code k) (h : BlockPre rt S σ lb cnt m) (hres : ResT
 theorem step27 (hp : Placed code k) (h : BlockPre rt S σ lb cnt m) (hS : 64 ≤ S)
     (hA : AtO (pm rt S σ m) k 4 [1] c27 (fun g ↦ [(g 21, 32 * (g 20).toNat)])
       (fun g d ↦ 16 ≤ (g 20).toNat ∧ 32 * (g 20).toNat < 2 ^ 63 ∧ Al8 (g 21) ∧ Hd cnt (g 21) d) g st) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       BlockPost rt S σ lb cnt m st.data) st := by
   obtain ⟨C, hob⟩ := pm_ok h hS
   obtain ⟨σ1, H1⟩ := hA.p.2

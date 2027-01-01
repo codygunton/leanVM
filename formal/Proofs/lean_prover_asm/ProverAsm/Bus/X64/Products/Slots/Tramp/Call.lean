@@ -106,7 +106,7 @@ theorem task_call {cl : Label} (hcl : SlotTaskSpec S' cl y tasks P inputs val ou
     (hrdi : reg st.data .rdi = fb n m + BitVec.ofNat 64 buf) (hrsi : reg st.data .rsi = y.env)
     {i : Nat} (hi1 : c.start ≤ i) (hi2 : i < c.stop) (hrdx : reg st.data .rdx = BitVec.ofNat 64 i)
     (hmid : Mid S y c.worker m (eT out c dT i) st.data.dmem) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf st.data ∧
       rspOf st'.data = fb n m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       EsAt st'.data.dmem (fb n m + BitVec.ofNat 64 buf) (val i) ∧

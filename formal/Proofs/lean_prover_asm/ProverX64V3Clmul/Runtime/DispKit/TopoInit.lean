@@ -254,7 +254,7 @@ theorem cold_call (hp : Placed code k) {jt : List (Nat × Nat)} {cuts cuts' : Li
     (hpc : st.pc = Host.addrOf (k + s)) (hrsp : rspOf st.data = base + 16#64)
     (hmap : Mapped st.data.dmem base fsz)
     (hpre : ∀ m, AtSetupCall k back base kr st.data m → P m) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ m m', AtSetupCall k back base kr st.data m ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ m m', AtSetupCall k back base kr st.data m ∧
       Q m m' ∧ st'.pc = Host.addrOf (k + s') ∧ rspOf st'.data = base + 16#64 ∧
       (∀ q, st'.data.dmem.get? q = m'.dmem.get? q) ∧ (∀ r ∈ kr, reg st'.data r = reg m' r) ∧
       st'.data.df = m'.df) st := by
@@ -609,7 +609,7 @@ theorem topo_step (H : HeadCode code K rs) (hp : Placed code k) {jt : List (Nat 
     (hRd : ∀ m : MachineData, Kept st.data.dmem m.dmem →
       SameOutside st.data.dmem m.dmem (fun q ↦ K.Stk c q ∨ q = c.X.it) → rspOf m = c.base + 8#64 →
       Rd σ m) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ σ' T d1, TopoHead K c σ line G st.data σ' T d1 ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ σ' T d1, TopoHead K c σ line G st.data σ' T d1 ∧
       (AtInlU K k (topoCtx c T) rs d1 st' ∨ AtPoolU K rs k (topoCtx c T) H.pool n d1 st')) st := by
   have hf := hT.fr
   have := hf.top; have := hf.f24; have := hf.lo; have := hf.S8

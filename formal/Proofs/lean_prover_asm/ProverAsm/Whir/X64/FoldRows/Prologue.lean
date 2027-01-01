@@ -162,7 +162,7 @@ theorem w2_eval (hpre : FoldRowsPre rt S σ0 rows w r m0) {g : Nat → BitVec 64
 theorem d64_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) d64 (PD rt σ0 m0 rows.length w false) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) q64 (PQ rt σ0 m0 rows.length w false) g' st' (rtRel σ0.own)) st := by
   obtain ⟨-, -, -, -, -, -, hlen, -, hw0, -⟩ := pre_parts hpre
   have h2 : g 2 = reg m0 .rcx := hA.fixed.regs .rcx
@@ -182,7 +182,7 @@ theorem d64_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
 theorem d32_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) d32 (PD rt σ0 m0 rows.length w true) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) q32 (PQ rt σ0 m0 rows.length w true) g' st' (rtRel σ0.own)) st := by
   obtain ⟨-, -, -, -, -, -, hlen, -, hw0, -⟩ := pre_parts hpre
   obtain ⟨hn32, hw32⟩ := hA.p.2.2 rfl
@@ -218,7 +218,7 @@ theorem d32_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0)
 theorem q64_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) q64 (PQ rt σ0 m0 rows.length w false) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) cp (PCp rt σ0 m0 rows.length w) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hrt, h20, h21, -⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wQ64 ⟨trivial, trivial⟩ ?_
@@ -233,7 +233,7 @@ theorem q64_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) 
 theorem q32_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) q32 (PQ rt σ0 m0 rows.length w true) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) cp (PCp rt σ0 m0 rows.length w) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hrt, h20, h21, hn32⟩ := hA.p
   have hn := hn32 rfl
@@ -297,7 +297,7 @@ theorem c24S_eval {env : Env} {cap : Nat} (h24 : (env.vars 24).toNat = cap) (hc 
 theorem cp_step (hp : Placed code k) (hpre : FoldRowsPre rt S σ0 rows w r m0) (hS : 176 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) cp (PCp rt σ0 m0 rows.length w) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g',
       At2 k m0 176 (Out σ0 S m0) (Hp σ0 m0) c5 (PC5 rt σ0 m0 rows.length w) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hrt, h23, h21⟩ := hA.p
   obtain ⟨-, -, -, -, -, -, -, hw, -⟩ := pre_parts hpre

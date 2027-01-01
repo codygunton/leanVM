@@ -134,7 +134,7 @@ theorem rtAt_post {σ σ' : RtState} {d1 d2 : MachineData} {G Gr : BitVec 64 →
 theorem ma_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 4176 ≤ S)
     (hpre : Pre rt S σ0 xs m0)
     (hA : At2 k m0 4176 (Out σ0 S m0) Hp ma (PMa rt σ0 m0 xs) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 4176 (Out σ0 S m0) Hp pm (PPm rt σ0 m0 xs) g' st' (rtRel σ0.own)) st := by
   have hS : 4176 ≤ S := by omega
   obtain ⟨hdf, h20, h128, h21, h22, hv, hrt, hh⟩ := hA.p
@@ -185,7 +185,7 @@ theorem ma_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 4176 
 /-- **After `malloc`**: a null result reaches `handle_error` with the alignment `8`, else to `ds`, the block the scratch. -/
 theorem pm_step (hp : Placed code k) (hS : 4176 ≤ S) (hpre : Pre rt S σ0 xs m0)
     (hA : At2 k m0 4176 (Out σ0 S m0) Hp pm (PPm rt σ0 m0 xs) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => (∃ g', At2 k m0 4176 (Out σ0 S m0) Hp ds (PDs rt σ0 m0 xs) g' st' (rtRel σ0.own)) ∨
         FailStop st') st := by
   obtain ⟨hdf, h20, h128, h21, hv, hh, σ, hrt, hcase⟩ := hA.p

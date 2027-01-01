@@ -75,7 +75,7 @@ omit [TakesAlloc Stp] in
 theorem aB0_step (hp : Placed code k) (hhint : ColumnsHintSpec) (hSh : columnsHintStack + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 aB0 (fun g d => AFacts rt σ0 m0 { vec := false } [(g 103, 6)] g d ∧ True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', AtT k S σ0 m0 aH1 (fun g d => AFacts rt σ0 m0 { rCb with ws := hintWs } [] g d ∧ True) g' st') st := by
   have hS : 2064 ≤ S := by unfold columnsHintStack at hSh; omega
   obtain ⟨hA0, hB0, hd, hlA, hlO, hbn, hr10, hBr, hBal, hBb, hborn⟩ := aB0_std

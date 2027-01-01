@@ -91,7 +91,7 @@ theorem desc_step (hp : Placed code k) (hpre : DyingNextPre rt S σ0 fr m0) (hS 
     (hP' : ∀ (g' : Nat → BitVec 64) (d' : MachineData), (∀ a, d'.dmem.get? a = st.data.dmem.get? a) →
       Mem rt σ0 m0 fr.blocks F d' → (∀ j, j ≠ 19 → g' j = g j) →
       NodeD m0.dmem fr.blocks F tgt r (g' 19) → P' g' d') :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn B P' g' st' (Rl σ0 fr) ∧
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 64 (Out σ0 S m0 fr.blocks) Hn B P' g' st' (Rl σ0 fr) ∧
       ∀ j, j ≠ 19 → g' j = g j) st := by
   have hg : ∀ j, j ≠ 19 → gOf [(19, .load 4 544 8)] (A.envAt k g st.data) j = g j := fun j hj =>
     gOf_none (by simp [List.lookup_cons, beq_eq_false_iff_ne.mpr hj])

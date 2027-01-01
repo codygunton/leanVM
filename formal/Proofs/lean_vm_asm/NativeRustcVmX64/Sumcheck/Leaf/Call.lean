@@ -83,8 +83,8 @@ theorem callKf (g : Geo a rows m0 P)
       LanesAt st'.data.dmem (fb m0) (Keccak.lane (keccakF1600 (Vector.ofFn fun i : Fin 25 ↦ f i))) →
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
       (∀ j, 8 ≤ j → j < 88 → st'.data.dmem.get? (off (fb m0) j) =
-        st.data.dmem.get? (off (fb m0) j)) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        st.data.dmem.get? (off (fb m0) j)) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hsp : rspOf st.data = fb m0 := by rw [hc.fr.sp, off_zero]
   have h1 := g.fb_toNat
   have h2 := g.sb_toNat

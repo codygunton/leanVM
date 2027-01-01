@@ -135,7 +135,7 @@ theorem call_atR (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
     (hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 128)
     {l : Label} {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
+    (hspec : ∀ m, Pc m → Eventually (Host.step) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st)
       ⟨m, Kraken.Labels.label! l⟩) (hPc : Pc st1.data) (hi : B.i = i)
     {σ' : List (Nat × Sym)} {res : List (Reg64 × Nat)} {p : Nat} {clim : List (Nat × Nat × Nat)}
@@ -153,7 +153,7 @@ theorem call_atR (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 �
       (∀ q ∈ B.aliases, q.1.eval (B.envAt k (gC σ' res [] (A.envAt k g st.data) d2) d2) =
         (B.envAt k (gC σ' res [] (A.envAt k g st.data) d2) d2).base q.2.1 + BitVec.ofInt 64 q.2.2) ∧
       Q' (gC σ' res [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ Stp st2) st1 := by
   obtain ⟨-, -, hregA, -, -⟩ := hA.p
   have hok' := hok
@@ -427,7 +427,7 @@ theorem lp_m3 (hS : 200 ≤ S) (h3 : Median3S Stp rt (S - 128))
     (hpc : st'.pc = Kraken.Labels.label! median3Label ∧ retOf st'.data = Host.addrOf (k + 82))
     (h64 : 64 ≤ cur.length)
     (hℓ0 : 1 ≤ ℓ) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) m3r
         (Pq rt σ S m0 m3r (PM3 L ℓ m0 sizes xs A cur B e c)) g st (rtRel σ.own)) ∨ Stp st) st' := by
   have hS128 : 128 ≤ S := by omega
@@ -622,7 +622,7 @@ theorem lp_step (hp : Placed code k) (hS : 200 ≤ S) (h3 : 0 < L → Median3S S
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ : Nat} {A cur B : List Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) lp (Pq rt σ S m0 lp (PLP L ℓ m0 sizes xs A cur B e c)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) dc (Pq rt σ S m0 dc (LF L ℓ m0 sizes xs A cur B e c)) g st
           (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) m3r
@@ -706,7 +706,7 @@ theorem dc_step (hp : Placed code k) (hS : 200 ≤ S) {Sd : Nat} (hSd : Sd + 128
     (hdr : DriftSortS Stp rt Sd true) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {ℓ : Nat}
     {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) dc (Pq rt σ S m0 dc (LF L ℓ m0 sizes xs A cur B e c)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) d0 (Pq rt σ S m0 d0 (PD0 m0 sizes xs)) g st (rtRel σ.own)) ∨
       Stp st) st := by
   have hS128 : 128 ≤ S := by omega

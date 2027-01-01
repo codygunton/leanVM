@@ -166,7 +166,7 @@ length check holds. -/
 theorem us5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us5
       (PSp rt S σ0 m0 f g tf tg false (CCopy true)) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0)
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0)
       (Hp σ0 m0) us6 (PSp rt S σ0 m0 f g tf tg false CMid) g'' st' (rtRel σ0.own) ∧ μ (.us 6) g'' < μ (.us 5) g') st :=
           by
   have hC := ctx hpre hS

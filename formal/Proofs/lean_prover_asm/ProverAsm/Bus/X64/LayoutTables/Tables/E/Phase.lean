@@ -32,7 +32,7 @@ theorem phaseE1 (hp : Placed code k) (hnamed : NamedTo Stp rt Sn) (hSn : namedSt
     (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hmc : MemoryColsTo Stp rt Sm) (hSm : memoryColsStack Sm 0 + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 eD (GFacts rt σ0 m0 0 rE0 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eMC (GFacts rt σ0 m0 8 rMCE []) g' st')
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 eMC (GFacts rt σ0 m0 8 rMCE []) g' st')
       st := by
   refine Eventually.bind (eD_step hp hnamed hSn hpre hA) fun st h => ?_
   obtain h | ⟨g, hA⟩ := h

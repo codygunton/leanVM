@@ -77,7 +77,7 @@ theorem set_open (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) (h
     (hpc : st.pc = Host.addrOf (K0 + b313Offset + 0)) (hwf : (setWinEnv C st.data).WFRo)
     (hn : WordAt st.data.dmem (slot C.F 24) 8 n)
     (hshut : ∃ v, entryClosed ≤ v ∧ WordAt st.data.dmem (C.p + BitVec.ofNat 64 poolEntry) 8 v) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (K0 + b313Offset + 9) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (K0 + b313Offset + 9) ∧
       OpenG C 160 .set n mL st'.data) st := by
   have hF : FrameFit S C.F := h.frameFit
   have hm0 : Match (setWinEnv C st.data) setWinS st.data := by
@@ -113,7 +113,7 @@ the lock, the guard and the window's head to the opening store (`OpenG C 160 .se
 theorem set_pooledOpen (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {K : BitVec 64 → Prop}
     {σT : RtState} {dT : DataMem} {st : MachineState} (hs : SPool K0 rt S m K (tblCtx C .set σT dT) C.T σ st)
     (wf : PoolWayFreeNew rt C m σ l st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ (mL : MachineData) (n : Nat), mL.dmem = st.data.dmem ∧ (WordAt st.data.dmem (slot C.F 24) 8 n ∧ 2 ≤ n) ∧
         reg mL .rsp = C.F ∧ mL.df = false ∧
         st'.pc = Host.addrOf (K0 + b313Offset + 9) ∧ OpenG C 160 .set n mL st'.data) st := by
@@ -189,7 +189,7 @@ theorem SPool.count (h : AppendCallSite rt S Sw Sd C m) {σT : RtState} {dT : Da
 theorem set_atOpen (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {σT : RtState} {d0 : DataMem}
     {m0 : MachineData} {σL : RtState} {hv : VecHdr} (hE : SLoopEndAt rt S C m σT d0 m0 σL hv l) {st : MachineState}
     (hs : SPool K0 rt S m (setKr C m) (tblCtx C .set σT d0) C.T σ st) (wf : PoolWayFreeNew rt C m σ l st.data.dmem) :
-    Eventually (step1 Host.exe) (AtSOpen K0 rt S C m) st :=
+    Eventually (Host.step) (AtSOpen K0 rt S C m) st :=
   (set_pooledOpen hcode h hs wf).mono fun _ ⟨mL, n, hd, ⟨hn, hn2⟩, hsp, hdf, hpc, og⟩ ↦ by
     obtain rfl := SPool.count h hE.2.2.2.1 hs hn
     exact ⟨σT, d0, m0, σL, hv, l, σ, st, mL, hE, hs, wf, hd, hsp, hdf, hpc, hn2, og⟩

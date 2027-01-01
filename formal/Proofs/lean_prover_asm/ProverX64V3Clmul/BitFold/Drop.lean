@@ -430,7 +430,7 @@ theorem test_step (C : Ctx rt S σ0 m0) (P : Pushed rt S σ0 m0 mp)
     (ho : o + 8 ≤ 48) (hw : KeccakF.WordAt m0.dmem (hdrOf m0 + BitVec.ofNat 64 o) v.cap)
     (hpc : st.pc = Host.addrOf kt) (M : Mid rt S σ0 m0 mp G live st)
     (hG : ∀ a, G a → Off m0 S a) :
-    Eventually (step1 Host.exe) (fun st' ↦ ((v.cap = 0 ∧ st'.pc = Kraken.label! l) ∨
+    Eventually (Host.step) (fun st' ↦ ((v.cap = 0 ∧ st'.pc = Kraken.label! l) ∨
       (v.cap ≠ 0 ∧ st'.pc = Host.addrOf (kt + bt.length))) ∧ Mid rt S σ0 m0 mp G live st') st := by
   have hm := M.match C P hG 0
   have hwf := Mid.wf C (M.kept P) hG 0
@@ -471,7 +471,7 @@ theorem call_step (C : Ctx rt S σ0 m0) (P : Pushed rt S σ0 m0 mp)
     (hc : v.cap ≠ 0) (hl : (v.buf, v.n) ∈ live) (hbo : ∀ a, v.Blk a → Off m0 S a)
     (hpc : st.pc = Host.addrOf kc) (M : Mid rt S σ0 m0 mp G live st)
     (hG : ∀ a, G a → Off m0 S a) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (kc + bc.length) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (kc + bc.length) ∧
       Mid rt S σ0 m0 mp (fun a ↦ G a ∨ v.Blk a) (v.freed live) st') st := by
   let ret := (Host.addrOf (kc + bc.length)).toBitVec
   have hm := M.match C P hG ret
@@ -617,7 +617,7 @@ theorem tail_free (C : Ctx rt S σ0 m0) (hfree : FreeSpec rt S) {G : BitVec 64 �
     (hG : ∀ a, G a → ¬ scratchRet m0 (S + 16) a) (hret : retOf st5.data = retOf m0) {n : Nat}
     (hl : (reg st5.data .rdi, n) ∈ σ'.live)
     (hoff : ∀ i < n, ¬ scratchRet m0 (S + 16) (reg st5.data .rdi + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ∃ σ'', RtPostFree rt (S + 16) σ0 σ'' (fun a ↦ G a ∨ InRange (reg st5.data .rdi) n a) m0 st.data ∧
         σ''.live = σ'.live.erase (reg st5.data .rdi, n) ∧ st.data.df = false) st5 := by
   have hT := C.T
@@ -643,7 +643,7 @@ theorem phase2 (hp : Placed code k) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0
     (M : Mid rt S σ0 m0 mp (Gall v1 v2) (v1.freed σ0.live) st)
     (hG : ∀ a, Gall v1 v2 a → Off m0 S a)
     (hl2 : v2.cap ≠ 0 → (v2.buf, v2.n) ∈ v1.freed σ0.live) :
-    Eventually (step1 Host.exe) (Done rt S σ0 v1 v2 m0) st := by
+    Eventually (Host.step) (Done rt S σ0 v1 v2 m0) st := by
   have hT := C.T
   have htop := C.top
   have hk2 : b2.IsInfixAt Host.prog (k + b2Offset) := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
@@ -723,7 +723,7 @@ theorem phase1 (hp : Placed code k) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0
     (hpc : st.pc = Host.addrOf (k + b1Offset)) (M : Mid rt S σ0 m0 mp (Gall v1 v2) σ0.live st)
     (hG : ∀ a, Gall v1 v2 a → Off m0 S a)
     (hl2 : v2.cap ≠ 0 → (v2.buf, v2.n) ∈ v1.freed σ0.live) :
-    Eventually (step1 Host.exe) (Done rt S σ0 v1 v2 m0) st := by
+    Eventually (Host.step) (Done rt S σ0 v1 v2 m0) st := by
   have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine Eventually.bind (call_step C P hfree hk1 (p1_exit ▸ p1.run) p1_mem p1_regs.1
     p1_regs.2 p1_keeps (by decide) hv1.2.1 hc (hv1.2.2 hc).1 (fun _ h ↦ vec_off C hv1 h) hpc M hG) fun st1 ⟨hpc1, M1⟩ ↦ ?_

@@ -328,7 +328,7 @@ theorem At2.callSlot (hA : At2 k m0 fsz Out H A P g st rel) {st1 : MachineState}
         InLim (B.envAt k (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) B.dirty a ∨
           H' (gC σ res [] (A.envAt k g st.data) st2.data) a ∨ Out a ∨ Unm m0 a) ∧
       P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2 rel) st1 := by
+    Eventually (Host.step) (fun st2 => At2 k m0 fsz Out H' B P' (gC σ res [] (A.envAt k g st.data) st2.data) st2 rel) st1 := by
   refine call_leaf hpc hspec hPc fun st2 hpc2 hsp2 hq => .done _ ?_
   refine At2.call_result (cp := []) (Rc := Rc) (Qc := fun _ m => SlotAny st1.data (Qc st1.data) m) hA hm hi hok hpc2 hsp2 hq
     fun st3 hq => ?_

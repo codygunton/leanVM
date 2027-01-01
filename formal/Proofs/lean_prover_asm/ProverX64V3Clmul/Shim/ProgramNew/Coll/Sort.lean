@@ -113,7 +113,7 @@ theorem end_ptr {E : Env} {B : BitVec 64} {i L : Nat}
 (`si`). -/
 theorem ss_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj i : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S ss (PSs rt r cj i) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ r.In S psh (PPsh rt r cj) st' ∨
+    Eventually (Host.step) (fun st' ↦ r.In S psh (PPsh rt r cj) st' ∨
       r.In S ss (PSs rt r cj (i + 1)) st' ∨ r.In S si (PSi rt r cj i (i + 1)) st') st := by
   obtain ⟨es, ys, hs, hp, ⟨h2, h20, hi, h92, h93⟩, h91⟩ := hA.p
   have hs0 := hs
@@ -208,7 +208,7 @@ theorem ss_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj i : Nat} {g : Nat → BitV
 buffer's start (`sw`), or `si2`. -/
 theorem si_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj i h : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S si (PSi rt r cj i h) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ r.In S sw (PSw rt r cj i (h - 1)) st' ∨
+    Eventually (Host.step) (fun st' ↦ r.In S sw (PSw rt r cj i (h - 1)) st' ∨
       r.In S si2 (PSi2 rt r cj i h) st') st := by
   obtain ⟨es, ys, s, hs, hp, hsok, hlg, h1h, hhi, h95, h94, h97⟩ := hA.p
   have hlg0 := hlg
@@ -322,7 +322,7 @@ theorem si_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj i h : Nat} {g : Nat → Bi
 `h - 1`); else the hole at `h - 1` (`sw`). -/
 theorem si2_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj i h : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S si2 (PSi2 rt r cj i h) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ r.In S si (PSi rt r cj i (h - 1)) st' ∨
+    Eventually (Host.step) (fun st' ↦ r.In S si (PSi rt r cj i (h - 1)) st' ∨
       r.In S sw (PSw rt r cj i (h - 1)) st') st := by
   obtain ⟨es, ys, s, hs, hp, hsok, hlg, h2h, hhi, h95, h103, h97⟩ := hA.p
   have hlg0 := hlg
@@ -402,7 +402,7 @@ theorem si2_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj i h : Nat} {g : Nat → B
 (`psh`). -/
 theorem sw_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj i j : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S sw (PSw rt r cj i j) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ r.In S psh (PPsh rt r cj) st' ∨
+    Eventually (Host.step) (fun st' ↦ r.In S psh (PPsh rt r cj) st' ∨
       r.In S ss (PSs rt r cj (i + 1)) st') st := by
   obtain ⟨es, ys, s, hs, hp, hsok, hlg, hj, h101, h102, h97⟩ := hA.p
   have hlg0 := hlg
@@ -477,7 +477,7 @@ theorem sw_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj i j : Nat} {g : Nat → Bi
 /-- **The insertion of entry `i + 1`**, from the hole at `h`: to the next entry or the end. -/
 theorem si_run (hr : r.Ok rt S) (hS : fsz ≤ S) {cj i : Nat} :
     ∀ h (g : Nat → BitVec 64) (st : MachineState), r.At S si (PSi rt r cj i h) g st →
-      Eventually (step1 Host.exe) (fun st' ↦ r.In S psh (PPsh rt r cj) st' ∨
+      Eventually (Host.step) (fun st' ↦ r.In S psh (PPsh rt r cj) st' ∨
         r.In S ss (PSs rt r cj (i + 1)) st') st := by
   intro h
   induction h with
@@ -499,7 +499,7 @@ theorem si_run (hr : r.Ok rt S) (hS : fsz ≤ S) {cj i : Nat} :
 theorem ss_run (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} :
     ∀ b i (g : Nat → BitVec 64) (st : MachineState), 20 - i ≤ b →
       r.At S ss (PSs rt r cj i) g st →
-      Eventually (step1 Host.exe) (fun st' ↦ r.In S psh (PPsh rt r cj) st') st := by
+      Eventually (Host.step) (fun st' ↦ r.In S psh (PPsh rt r cj) st') st := by
   intro b
   induction b with
   | zero =>
@@ -539,7 +539,7 @@ theorem scratch_out (hr : r.Ok rt S) {Sd : Nat} (hSd : Sd + fsz ≤ S) {d : Mach
 /-- **From `da`** to `psh`. -/
 theorem da_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S da (PDa rt r cj) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ r.In S psh (PPsh rt r cj) st') st := by
+    Eventually (Host.step) (fun st' ↦ r.In S psh (PPsh rt r cj) st') st := by
   obtain ⟨es, ys, hs, hp⟩ := hA.p
   refine At2.walk hr.1 hA (cuts := cuts) (jt := jt) wDa ⟨trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -554,7 +554,7 @@ theorem da_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj : Nat} {g : Nat → BitVec
 from 21, which may stop on an allocation failure. -/
 theorem srt_step {Sd : Nat} (hdrift : DriftsortBcFail rt Sd) (hSd : Sd + fsz ≤ S) (hr : r.Ok rt S)
     {cj : Nat} {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S srt (PSrt rt r cj) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ r.In S psh (PPsh rt r cj) st' ∨
+    Eventually (Host.step) (fun st' ↦ r.In S psh (PPsh rt r cj) st' ∨
       r.In S ss (PSs rt r cj 0) st' ∨ r.In S da (PDa rt r cj) st' ∨ PnStop st') st := by
   have hS : fsz ≤ S := by omega
   obtain ⟨es, hv⟩ := hA.p

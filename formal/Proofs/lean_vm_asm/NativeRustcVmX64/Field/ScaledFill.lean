@@ -104,7 +104,7 @@ variable [Host] {k : Nat}
 
 set_option maxRecDepth 2000 in
 private theorem entry (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ Head m0 0 st.data)
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ Head m0 0 st.data)
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
   let E := Env.ofMachine m0 [(fb m0, 288), (reg m0 .rsi, 24)]
   have he : E.WF := wf_two hpre.1 (fun _ h ↦ h) hpre.2.2.2.1 (apart_symm hpre.2.2.2.2)
@@ -154,7 +154,7 @@ private theorem entry (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFill
 
 private theorem start_group (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0)
     {t : Nat} (ht : t < 3) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b3Offset))
-    (hi : Head m0 t st.data) : Eventually (step1 Host.exe)
+    (hi : Head m0 t st.data) : Eventually (Host.step)
       (fun st' ↦ st'.pc = Host.addrOf (k + b5Offset) ∧ TInv m0 t 0 st'.data) st := by
   let E := frameEnv m0 st.data 280
   have he : E.WF := hi.body.wf hpre.1 le_rfl
@@ -216,7 +216,7 @@ private theorem start_group (hp : Placed code k) {m0 : MachineData} (hpre : Scal
 
 private theorem next_group (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0)
     {t : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b8Offset)) (hi : TInv m0 t 11 st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       st'.pc = Host.addrOf (k + if t + 1 = 3 then b9Offset else b3Offset) ∧ Head m0 (t + 1) st'.data) st := by
   let E := frameEnv m0 st.data 280
   have he : E.WF := hi.body.wf hpre.1 le_rfl
@@ -269,7 +269,7 @@ private theorem next_group (hp : Placed code k) {m0 : MachineData} (hpre : Scale
 private theorem run_tables (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0)
     {t : Nat} (n j : Nat) (hlen : j + n = 11) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + if j = 11 then b8Offset else b5Offset)) (hi : TInv m0 t j st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b8Offset) ∧ TInv m0 t 11 s.data) st := by
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + b8Offset) ∧ TInv m0 t 11 s.data) st := by
   induction n generalizing j st with
   | zero =>
     have hj : j = 11 := by omega
@@ -284,7 +284,7 @@ private theorem run_tables (hp : Placed code k) {m0 : MachineData} (hpre : Scale
 
 private theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b9Offset)) (hi : Head m0 3 st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ScaledFillPost m0 st'.data) st := by
   have hb := b9_in_code.trans hp.1 (List.cons_ne_nil _ _)
   obtain ⟨hres, hmem, hx⟩ := epi_cert
@@ -303,7 +303,7 @@ private theorem finish (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFil
 private theorem run_groups (hp : Placed code k) {m0 : MachineData} (hpre : ScaledFillPre m0)
     (n t : Nat) (hlen : t + n = 3) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + if t = 3 then b9Offset else b3Offset)) (hi : Head m0 t st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ScaledFillPost m0 st'.data) st := by
   induction n generalizing t st with
   | zero =>

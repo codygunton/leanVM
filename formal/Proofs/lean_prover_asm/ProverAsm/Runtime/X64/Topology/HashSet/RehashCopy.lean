@@ -85,7 +85,7 @@ theorem at170 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
     (h : Cur rt S σ0 R ctrl t m0 σ nb b G i u l st.data) (hpr : Pr t b st.data) {s : Nat} (hs : s ≤ b - 1)
     (hsf : ¬ u.Full s) (hdx : reg st.data .rdx = BitVec.ofNat 64 s) (hdi : reg st.data .rdi = ctrl)
     (hpc : st.pc = Host.addrOf (k + 170)) (cont : Next rt S k σ0 R ctrl t m0 nb b i) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
   have hble := h.room.le
   obtain ⟨x, hx, hx0⟩ := h.room.pow.four
   have hum : u.mask = b - 1 := h.mid.fill.mask_eq
@@ -348,10 +348,10 @@ theorem at170 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
 /-- **The loop**, from its head: every full bucket left is moved, then the end. -/
 theorem loop (hp : NativeRustcX64.Placed code k) (hh1 : HashOneSpec S0) (he : Ent rt S σ0 ctrl t m0) (hS : 128 + S0 ≤ S)
     (fin : ∀ st σ u l, Done rt S σ0 R ctrl t m0 σ nb b u l st.data → st.pc = Host.addrOf (k + 386) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st) : ∀ (f : Nat) {σ : RtState} {G n c : Nat} {u : SetTab}
+      Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st) : ∀ (f : Nat) {σ : RtState} {G n c : Nat} {u : SetTab}
     {l : List Str} {st : MachineState}, Lp rt S σ0 R ctrl t m0 σ nb b G n u l st.data → (rest t n).length ≤ f →
     16 * G + c = n → c ≤ 16 → Fulls (fun j ↦ t.ctrl (16 * G + j)) c (reg st.data .r14) →
-    st.pc = Host.addrOf (k + 133) → Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st
+    st.pc = Host.addrOf (k + 133) → Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st
   | 0, _, _, _, _, _, _, _, h, hf, _, _, _, _ => absurd (List.length_eq_zero_iff.mp (Nat.le_zero.mp hf)) h.left
   | f + 1, _, _, _, _, _, _, _, h, hf, hc, hc16, hx, hpc =>
     have hS' : 128 ≤ S := by omega

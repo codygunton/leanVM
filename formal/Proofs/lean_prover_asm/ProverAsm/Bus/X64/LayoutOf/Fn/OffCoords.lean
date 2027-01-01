@@ -79,7 +79,7 @@ theorem call_step (hp : Placed LayoutOffsetCoords.code k) (C : (pm rt S σ m hb 
     (hI : ImageRead layoutImage σ S ((reg m .rdi, 24) :: (reg m .rdx, 24) :: hb) m)
     (hA : AtO (pm rt S σ m hb r0) k 5 [1] (arm 64 [(.rsi, .var 4)]) (fun _ ↦ hb)
       (ArmP base hb xs (.sum cs') ys h1 hc h2) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (pm rt S σ m hb r0) k 5 [1] c71 (fun _ ↦ hb)
+    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (pm rt S σ m hb r0) k 5 [1] c71 (fun _ ↦ hb)
       (fun g d ↦ OpenP base hb xs ys h1 hc h2 g d ∧ g 47 = off (g 40) 32 ∧
         WOk (offsetCoord base (.sum cs')) (g 48) (g 50) (g 51) (g 52) hc d) g' st1) ∨ Stp st1) st := by
   have hr : rsOk 176 5 (arm 64 [(.rsi, .var 4)]) = true := by decide +kernel

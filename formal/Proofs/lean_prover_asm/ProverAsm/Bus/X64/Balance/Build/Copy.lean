@@ -94,7 +94,7 @@ theorem memcpy_stepE (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0)
         BytesAt st2.data.dmem (reg st1.data .rdi) (bytesOf st1.data.dmem (reg st1.data .rsi) (reg st1.data
             .rdx).toNat) →
         Q' σ L (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
+    Eventually (Host.step) (fun st2 => At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c.B
       (BaseE rt S σ0 m0 a [] c.B Q') (c.ghosts A lf.S (A.envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   obtain ⟨hlim, hlow, hex, hrsp⟩ := leafOk_call_low hok
@@ -279,7 +279,7 @@ theorem e871 (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : 
     {lf : Leaf} (hok : leafOk c871 (.callTo call871) lf = true)
     (hchk : (nzIn lf.conds (.var 31) && hasG c871 c880 [] w871vs lf && frameOnly lf) = true)
     {st1 : MachineState} (hl : lf.Holds (c871.envAt k g st.data) k st1) (hstop : lf.stop = .call "memcpy" 880) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c880
+    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c880
       (BaseE rt S σ0 m0 a [] c880 (WQ a (Q880 a))) g' st2 (rtRel σ0.own)) st1 := by
   simp only [Bool.and_eq_true] at hchk
   obtain ⟨⟨hnz, hg⟩, hfo⟩ := hchk
@@ -357,7 +357,7 @@ theorem e880 (hcpy : MemcpySpec rt Sr) (h : BalanceInputs rt S σ0 a m0) (hSr : 
     {lf : Leaf} (hok : leafOk c880 (.callTo call880) lf = true) (hchk : hasG c880 c888 [] keepV lf = true)
     (hfo : frameOnly lf = true)
     {st1 : MachineState} (hl : lf.Holds (c880.envAt k g st.data) k st1) (hstop : lf.stop = .call "memcpy" 888) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c888
+    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c888
       (BaseE rt S σ0 m0 a [] c888 (WQ a (QPA a))) g' st2 (rtRel σ0.own)) st1 := by
   obtain ⟨hlim, hlow, hex, -⟩ := leafOk_call_low hok
   have hrdi : reg st1.data .rdi = BinOp.apply .add .W64 (g 35) (g 31) :=
@@ -551,7 +551,7 @@ theorem step_c871 (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (h : BalanceInp
     (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c871 (BaseE rt S σ0 m0 a [] c871 (WQ a (Q871 a))) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+    Eventually (Host.step) (fun st => AtStop st ∨ ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
       c880 (BaseE rt S σ0 m0 a [] c880 (WQ a (Q880 a))) g st (rtRel σ0.own)) st := by
   have hw := w871_ok
   have hc := w871_chk
@@ -571,7 +571,7 @@ theorem step_c880 (hp : Placed code k) (hcpy : MemcpySpec rt Sr) (h : BalanceInp
     (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c880 (BaseE rt S σ0 m0 a [] c880 (WQ a (Q880 a))) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+    Eventually (Host.step) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
       c888 (BaseE rt S σ0 m0 a [] c888 (WQ a (QPA a))) g st (rtRel σ0.own)) st := by
   have hS : fsz ≤ S := by omega
   have hw := w880_ok
@@ -597,7 +597,7 @@ theorem step_c888 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : f
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c888 (BaseE rt S σ0 m0 a [] c888 (WQ a (QPA a))) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
+    Eventually (Host.step) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0)
       c889 (BaseE rt S σ0 m0 a [7, 8] c889 (WQ a (QPA a))) g st (rtRel σ0.own)) st := by
   have hw := w888_ok
   have hc := w888_chk

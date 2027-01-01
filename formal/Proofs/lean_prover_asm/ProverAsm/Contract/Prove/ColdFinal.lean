@@ -131,7 +131,7 @@ variable (E : c.Env Sr Sd S2 Sm kt kj kR kL kLin kc km) (H : c.Head Sr Ss)
 include E H
 
 /-- **118 to 1038.** -/
-theorem Cx.Env.first : Eventually (step1 Host.exe) c.First ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
+theorem Cx.Env.first : Eventually (Host.step) c.First ⟨c.m0, Host.addrOf (c.cd + 118)⟩ := by
   have hb := E.budget
   have hs := E.claim
   have : ∀ m, StopOk c.Stp (onFoot c.a m) := fun m ↦ E.stopOk (argFoot c.a m)
@@ -179,7 +179,7 @@ theorem Cx.Env.coldWin {s : MachineState} (hs : c.Cold1856 s) : c.coldWin s.data
   exact cold_window E.link E.offFrame E.cold E.start.buildPre E.held E.start.eight hA
 
 /-- **118 to 2656 with no pool at 118.** -/
-theorem Cx.Env.run {Sf Sp : Nat} (I : c.Fills Sf Sp) : Eventually (step1 Host.exe) c.Nest
+theorem Cx.Env.run {Sf Sp : Nat} (I : c.Fills Sf Sp) : Eventually (Host.step) c.Nest
     ⟨c.m0, Host.addrOf (c.cd + 118)⟩ :=
   E.join (E.first H) (E.oneArm H) (fun _ hs ↦ E.coldWin hs) (E.coldEnd9 I.sf I.sp I.columns I.padding I.cold I.warm)
 

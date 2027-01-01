@@ -117,8 +117,8 @@ theorem walkA {cs : List Nat} (hp : Placed code k) (hpre : TablesPreI rt S σ0 m
         some (byteOf (w.v.eval (c.envAt k g st.data)) i)) {lv : List Leaf}
     (hw : run code jt cs c.i (withRoA c ws).S = some lv)
     (hret : AllOf (fun lf => lf.stop.RetOk (c.envAt k g st.data) k) lv) {R : MachineState → Prop}
-    (cont : AllOf (fun lf => ∀ st', lf.Holds (c.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st := by
+    (cont : AllOf (fun lf => ∀ st', lf.Holds (c.envAt k g st.data) k st' → Eventually (Host.step) R st') lv) :
+    Eventually (Host.step) R st := by
   have hlB : LabsB c = true := by
     simp only [LabsA, Bool.and_eq_true] at hl
     exact hl.1

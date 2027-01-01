@@ -639,7 +639,7 @@ theorem cU_leaf (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
       (cS.envAt k g s0.data) = true)
     (hpc : Stop.Ok (cS.envAt k g s0.data) k s1
       (.call "_RNvMs2_NtCs1Q7I9Pn6ABD_14pcs_x86v3clmul6merkleNtB5_10LeafHasher4hash" 136)) :
-    Eventually (step1 Host.exe) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
+    Eventually (Host.step) (fun s => ∃ g', AtF k m0 fsz σ0 S (Xa m0 st np up ups fp) cU
       (PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
         (rtRel σ0.own)) s1 :=
   cU_leafR h hS hSl (Pc := LeafHashPre rt Sl) hspec (fun _ _ hP => hP) hA hm ((cS_cut h hS hA).mp hc) hpc

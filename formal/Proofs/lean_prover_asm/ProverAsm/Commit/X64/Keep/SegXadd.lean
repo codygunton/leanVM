@@ -55,7 +55,7 @@ theorem xat_of_xadd (hpq : Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.
     {B : Builder} (hpin : c.pin = (· = B)) (hp : PreC c) {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 kq c.m0 fsz c.Out c.Hx cX c.PX g s) {fuel L F n : Nat} (h20 : (g 20).toNat = n)
     (h21 : (g 21).toNat = L) (h22 : (g 22).toNat = F) :
-    step1 Host.exe s (XAt kq c (runAbsorb keccakF1600 2 (.node (fuel + 1) L F n) B).1
+    Host.step s (XAt kq c (runAbsorb keccakF1600 2 (.node (fuel + 1) L F n) B).1
       (runAbsorb keccakF1600 2 (.node (fuel + 1) L F n) B).2) := by
   obtain ⟨⟨⟨-, -, fuel', stc, hG, h23, h24, -, hM, -⟩, h31, -, h33, h40, h41, -⟩, -, h38, -, -⟩ := hA.p
   have hB : stc = B := (congrFun hpin stc).mp hG.2.2.2.2.2.2.2.2

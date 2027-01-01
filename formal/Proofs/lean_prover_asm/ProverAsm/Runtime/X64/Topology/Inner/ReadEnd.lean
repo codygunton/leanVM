@@ -127,7 +127,7 @@ include hp c
 
 /-- **The epilogue.** -/
 theorem at449 (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ L ex ws st.data) (hF : Fn st.data.dmem L ws)
-    (hpc : st.pc = Host.addrOf (k + 449)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 449)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   refine h.go0 (n := 1) c hp w449 hpc 0 [] ws [] (hr0 h) (hmg := missG_fr rfl) ⟨fun st1 hf ↦ .done _ ?_, trivial⟩
   obtain ⟨h1, h2, h3, h4⟩ := h.ret c hf rfl (by decide +kernel) rfl (.refl _)
   have h5 := h3.mono fun _ h ↦ gs_out h
@@ -143,7 +143,7 @@ theorem at449 (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ L ex ws st.data) (hF : F
 /-- **The file closed.** -/
 theorem at446 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ L ex ws st.data)
     (hF : Fn st.data.dmem L ws) (hpc : st.pc = Host.addrOf (k + 446)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st := by
   refine h.goS (n := 1) (l := "close") c hp w446 (by unfold Slot; decide +kernel) rfl hpc 449 [] ws [(0, 0, 8)] (hr0 h)
     (hmg := missG_fr rfl) ⟨fun st1 hf ↦ ?_, trivial⟩
   have hS := D.close.2
@@ -160,7 +160,7 @@ theorem at446 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ L
 theorem free_err (D : Deps Rt S tb e s) {v : BitVec 64} (hv : IoErrOk v) (hC : C.toNat ≠ 0)
     (h : St rt S 560 σ0 [] R (hd m0) m0 0 σ (bufBlk P C.toNat) [] [(0, 0, neg1), (0, 8, v)] st.data)
     (hdi : reg st.data .rdi = P) (hpc : st.pc = Kraken.label! "free" ∧ retOf st.data = Host.addrOf (k + 440)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hL : (bufBlk P C.toNat).Perm ([(P, C.toNat)] ++ []) := by
     rw [bufBlk, ite_eq_right hC, List.append_nil]
   refine Eventually.bind (h.free c D.free.1 D.free.2 hpc hdi hL rfl) fun st1 ⟨⟨h1, σ', h2⟩, _⟩ ↦ ?_
@@ -173,7 +173,7 @@ theorem at418 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (
     (hle : N.toNat ≤ C.toNat) (h13 : reg st.data .r13 = reg m0 .rdi) (hbx : reg st.data .rbx = N)
     (herr : (reg st.data .r12).setWidth 8 ≠ 0#8 → IoErrOk (reg st.data .r14)) {w : Nat}
     (hw : WordAt st.data.dmem (fr 560 m0 + BitVec.ofNat 64 8) 8 w) (hs : w = 0 → StrAt st.data.dmem P N.toNat)
-    (hpc : st.pc = Host.addrOf (k + 418)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 418)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hP : ∀ {Rs : List Blk} {ret : BitVec 64}, (Sym.load 0 496 8).eval (wenv 560 m0 (hdr (hd m0) ++ []) Rs st.data
       ret) = P := h.fl (o := 496) (by simp)
   have hCv : ∀ {Rs : List Blk} {ret : BitVec 64}, (Sym.load 0 488 8).eval (wenv 560 m0 (hdr (hd m0) ++ []) Rs st.data
@@ -251,7 +251,7 @@ theorem at418 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (
 theorem at412 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk P C.toNat) (exW P C N) [] st.data)
     (hle : N.toNat ≤ C.toNat) (h13 : reg st.data .r13 = reg m0 .rdi)
     (herr : (reg st.data .r12).setWidth 8 ≠ 0#8 → IoErrOk (reg st.data .r14))
-    (hpc : st.pc = Host.addrOf (k + 412)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 412)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   refine h.go0 (n := 1) c hp w412 hpc 418 (exW P C N) [] [(0, 0, 8)] (hr0 h) ⟨fun st1 hf ↦ ?_, trivial⟩
   have h1 := hf.state 0 rfl rfl
   have hN : ∀ {ret : BitVec 64}, (Sym.load 0 504 8).eval (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data ret) = N :=
@@ -271,7 +271,7 @@ theorem at412 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (
 /-- **No memory for more bytes.** -/
 theorem at410 (D : Deps Rt S tb e s) (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk P C.toNat) (exW P C N) [] st.data)
     (hle : N.toNat ≤ C.toNat) (h13 : reg st.data .r13 = reg m0 .rdi) (hpc : st.pc = Host.addrOf (k + 410)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st :=
+    Eventually (Host.step) (Goal rt S σ0 m0) st :=
   h.go0 (n := 1) c hp w410 hpc 0 (exW P C N) [] [] (hr0 h) ⟨fun st1 hf ↦ at412 hp c D (hf.state 8 rfl rfl) hle
     ((hf.hm.regs .r13 _ rfl).trans h13) (fun _ ↦ by
       rw [show reg st1.data .r14 = BitVec.ofNat 64 163208757251 from hf.hm.regs .r14 _ rfl]

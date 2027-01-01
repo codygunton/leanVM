@@ -122,8 +122,8 @@ theorem eval_call (h : TableTermsPre a s heights forms m0)
     (cont : ∀ d', Bd m0 272 N slots (outs m0) 8 d' → FW m0 d' L → It a m0 i o xs s' d' →
       frameEW m0 d' 16 (f.evaluate xs) →
       (∀ r, calleeSaved r = true → reg d' r = reg st.data r) →
-      Eventually (step1 Host.exe) R ⟨d', next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨d', next⟩) :
+    Eventually (Host.step) R st := by
   have hc : 272 + evaluateStack ≤ N := by rw [N_eq]; decide
   have hf := hF.len_le
   have hsub : formBufBytes * (3 * i + j) + 8 + termBytes * f.size ≤ formsBytes := by

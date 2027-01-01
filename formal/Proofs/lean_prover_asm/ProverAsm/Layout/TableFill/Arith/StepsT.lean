@@ -28,7 +28,7 @@ omit [Host] he hS hp in
 theorem offsOkT : OffsOk (O true) c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; rfl, by rw [hk]; rfl⟩
 
 /-- **The prologue**: from the entry to the head, memory since the entry `MemAt`. -/
-theorem toHeadT (hrd : Off c (reg c.m0 .rdi)) : Eventually (step1 Host.exe) (fun st => ∃ g,
+theorem toHeadT (hrd : Off c (reg c.m0 .rdi)) : Eventually (Host.step) (fun st => ∃ g,
     At2 k c.m0 (O true).fsz (Out (O true) c) (fun _ _ => False) (head true)
     (fun _ d => MemAt c d) g st) ⟨c.m0, Host.addrOf k⟩ := by
   have hO := offsOkT hk
@@ -41,7 +41,7 @@ theorem toHeadT (hrd : Off c (reg c.m0 .rdi)) : Eventually (step1 Host.exe) (fun
 /-- **From the head to the windows' checks' end**. -/
 theorem toJT {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 (O true).fsz (Out (O true) c) (fun _ _ => False) (head true) P g st) (hmem : MemAt c st.data) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 (O true).fsz (Out (O true) c) (fun _ _ => False) (cJ true)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k c.m0 (O true).fsz (Out (O true) c) (fun _ _ => False) (cJ true)
       (fun g d => WinsP (W true).G c 15 none g ∧ MemAt c d ∧ Deref.GX c g) g' st') st := by
   have hn : (W true).n = c.n := (n_eq hk).symm
   have hG : (W true).G.Ok c.n := by rw [n_eq hk]; decide
@@ -58,7 +58,7 @@ theorem toTT {Sr : Nat} (hSr : Sr + (O true).fsz ≤ c.S) (hmc : MemcpySpec c.rt
     (hplt : PltJmp "__tls_get_addr") {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 (O true).fsz (Out (O true) c) (fun _ _ => False) (cJ true)
       (fun g d => WinsP (W true).G c 15 none g ∧ MemAt c d ∧ Deref.GX c g) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 (O true).fsz (Out (O true) c) (fun _ _ => False) (cT true)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k c.m0 (O true).fsz (Out (O true) c) (fun _ _ => False) (cT true)
       (Deref.TP c Sr) g' st' (rtRel c.σ.own)) st := by
   have hO := offsOkT hk
   have hsh : HeadShape (O true) (cJ true) := ⟨rfl, rfl, rfl, fun q hq => by simp [cJ] at hq; exact .inl hq⟩

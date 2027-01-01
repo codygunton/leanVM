@@ -166,7 +166,7 @@ theorem panic_walk : ∃ l S' j, l ∈ stopEntries ∧
 data memory that does not wrap around, the machine reaches the stop entry. -/
 theorem stop10592 [Host] {k : Nat} (hp : Placed code k) {m : MachineData}
     (hmap : Mapped m.dmem (rspOf m - 8#64) 8) (hnw : NoWrap (rspOf m - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop ⟨m, Host.addrOf (k + 10592)⟩ := by
+    Eventually (Host.step) AtStop ⟨m, Host.addrOf (k + 10592)⟩ := by
   obtain ⟨l, S', j, hl, hw⟩ := panic_walk
   let env := stT.env m [(rspOf m - 8#64, 8)] (fun _ ↦ 0) (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Tpl.wf_of (fun e he ↦ by

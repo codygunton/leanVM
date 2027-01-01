@@ -281,7 +281,7 @@ theorem b2_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0)
     {P : (Nat → BitVec 64) → MachineData → Prop}
     (hP : ∀ g d, P g d → PB M.lt rt σ xs 4 g d ∧ ElemsAt PairAt 16 d.dmem (reg m0 .rdx) (run0 M.lt xs))
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 40 NoOut (Wr m0) (b2 s) P g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 40 NoOut (Wr m0) (cm s 1) (PM M.lt rt σ xs m0 1) g' st') st := by
   have hl := lay_of hpre hS
   obtain ⟨n1, n2, n3, n4, n5, n6, n7⟩ := hl.nums
@@ -390,7 +390,7 @@ theorem m_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) 
       AlIn (cm s (j + 1)) ((cm s (j + 1)).toCut.env (gOf σ' ((cm s j).toCut.env g d ret)) d' ret'))
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 40 NoOut (Wr m0) (cm s j) (PM M.lt rt σ xs m0 j) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 40 NoOut (Wr m0) (cm s (j + 1)) (PM M.lt rt σ xs m0 (j + 1)) g' st') st := by
   have hl := lay_of hpre hS
   obtain ⟨n1, n2, n3, n4, n5, n6, n7⟩ := hl.nums
@@ -473,7 +473,7 @@ meet (`sort8_sorted`), so the panic leaves are refuted. -/
 theorem x_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) (hS : 40 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 40 NoOut (Wr m0) (cm s 3) (PM M.lt rt σ xs m0 3) g st) :
-    Eventually (step1 Host.exe) (Done rt S σ xs M.Le m0) st := by
+    Eventually (Host.step) (Done rt S σ xs M.Le m0) st := by
   have hl := lay_of hpre hS
   obtain ⟨n1, n2, n3, n4, n5, n6, n7⟩ := hl.nums
   obtain ⟨hS0, hS1⟩ := stack_facts hpre

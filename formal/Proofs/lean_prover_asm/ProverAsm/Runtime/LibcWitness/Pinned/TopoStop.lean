@@ -188,7 +188,7 @@ theorem setup_walk {S v j : Nat} {lv : List Leaf} (hp : NativeRustcX64.Placed co
     (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (HashSet.wenv 48 m0 [(addrOf topologyLabel, 24)] [] m0
       (Host.addrOf (k + j)).toBitVec) k st' → Kept m0.dmem st'.data.dmem → SameOutside m0.dmem st'.data.dmem
         (InLim (HashSet.wenv 48 m0 [(addrOf topologyLabel, 24)] [] m0 (Host.addrOf (k + j)).toBitVec) lim) →
-          Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + 0)⟩ := by
+          Eventually (Host.step) R st') : Eventually (Host.step) R ⟨m0, Host.addrOf (k + 0)⟩ := by
   refine wstep (F := 48) (m0 := m0) (Ws := [(addrOf topologyLabel, 24)]) (Rs := []) (j := j) hp hw
     ?_ rfl hj rfl ?_ ?_ ?_ (fun w hm ↦ ?_) trivial trivial lim hlim cont
   · refine wenv_wf h0 hS (fun _ hp ↦ stackOk_mapped h0 hp) (fun r hr ↦ ?_) (List.pairwise_singleton _ _)
@@ -204,14 +204,14 @@ theorem setup_walk {S v j : Nat} {lv : List Leaf} (hp : NativeRustcX64.Placed co
 
 /-- A run from `st`, given from its data at the address `st` is at. -/
 theorem run_at {R : MachineState → Prop} {st : MachineState} {pc : Int64} (hpc : st.pc = pc)
-    (h : Eventually (step1 Host.exe) R ⟨st.data, pc⟩) : Eventually (step1 Host.exe) R st := by
+    (h : Eventually (Host.step) R ⟨st.data, pc⟩) : Eventually (Host.step) R st := by
   obtain ⟨d, q⟩ := st
   subst hpc
   exact h
 
 /-- **From the entry to `Once::call`.** -/
 theorem to_once (hp : NativeRustcX64.Placed codeI k) (h : Entry rt Sc σ m0) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Kraken.label! onceCallLabel ∧ AtOnce m0 st.data)
+    Eventually (Host.step) (fun st ↦ st.pc = Kraken.label! onceCallLabel ∧ AtOnce m0 st.data)
       ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hr := h.r0
   have hb : (HashSet.fr 48 m0).toNat = (rspOf m0).toNat - 48 := h.ib_toNat
@@ -238,9 +238,9 @@ theorem to_once (hp : NativeRustcX64.Placed codeI k) (h : Entry rt Sc σ m0) :
 /-- **The closure stops**, from where `Once::call` calls it, if `perf_cores` stops. -/
 theorem closure_stops (hp : NativeRustcX64.Placed codeC k')
     (hcore : ∀ m, CorePre rt Sc σ m →
-      Eventually (step1 Host.exe) AtStop ⟨m, Kraken.label! ProverX64V3Clmul.Pool.TopologyPerfCores.entryLabel⟩)
+      Eventually (Host.step) AtStop ⟨m, Kraken.label! ProverX64V3Clmul.Pool.TopologyPerfCores.entryLabel⟩)
     (h : Entry rt Sc σ m0) (a : AtOnce m0 m) (hcb : OnceCallback rt (Sc + 16) σ m m1) :
-    Eventually (step1 Host.exe) AtStop ⟨m1, Host.addrOf (k' + 0)⟩ := by
+    Eventually (Host.step) AtStop ⟨m1, Host.addrOf (k' + 0)⟩ := by
   obtain ⟨⟨j, hj, hrj⟩, hal, hdi, hdf, hk1, hs1, -⟩ := hcb
   have hr := h.r0
   have hj' : j ≤ 112 := hj
@@ -375,8 +375,8 @@ theorem closure_stops (hp : NativeRustcX64.Placed codeC k')
 theorem init_fresh (hp : NativeRustcX64.Placed codeI k) (hp' : NativeRustcX64.Placed codeC k')
     (honce : OnceCallSpec rt (Sc + 16))
     (hcore : ∀ m, CorePre rt Sc σ m →
-      Eventually (step1 Host.exe) AtStop ⟨m, Kraken.label! ProverX64V3Clmul.Pool.TopologyPerfCores.entryLabel⟩)
-    (h : Entry rt Sc σ m0) : Eventually (step1 Host.exe) AtStop ⟨m0, Host.addrOf (k + 0)⟩ := by
+      Eventually (Host.step) AtStop ⟨m, Kraken.label! ProverX64V3Clmul.Pool.TopologyPerfCores.entryLabel⟩)
+    (h : Entry rt Sc σ m0) : Eventually (Host.step) AtStop ⟨m0, Host.addrOf (k + 0)⟩ := by
   refine Eventually.bind (to_once hp h) fun st1 ⟨hpc1, a⟩ ↦ ?_
   have hr := h.r0
   have hm : (rspOf st1.data).toNat = (rspOf m0).toNat - 48 := by rw [a.rsp, h.ib_toNat]
@@ -430,7 +430,7 @@ theorem init_done {S T : Nat} (hp : NativeRustcX64.Placed codeI k) (h0 : RtPre r
     (hmp : Mapped m0.dmem (addrOf topologyLabel) 24) (hnw : NoWrap (addrOf topologyLabel) 24)
     (hoff : ∀ p, InRange (addrOf topologyLabel) 24 p → ¬ scratchRet m0 S p) (hdf : m0.df = false)
     (ht : TopologyAt T m0.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       st.data.dmem = m0.dmem ∧ Eff rt S σ σ NoG [] [] m0 st.data) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have h1 := h0.1.1
   have h2 := h0.1.2.1

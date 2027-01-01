@@ -540,7 +540,7 @@ theorem ClaimRunTls.dispatchOwn (hd : DrainSpecMachine rt S cell off)
     (hrun : ClaimRunTls rt S T tbs job cell Inv J eff (ownW V P) R N stop) (F : FoldsOwn T job.tasks Inv J eff V P R)
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) J R (ownW V P))
     (hnw : ∀ w < T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) (h0 : Inv m.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T job 0 eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧
         Woken T wp σ.thr m.dmem st.data.dmem) o := by
   have e := there_wp hA.there
@@ -568,7 +568,7 @@ theorem ClaimRunTls.dispatch (hd : DrainSpecMachine rt S cell off)
     (hrun : ClaimRunTls rt S T tbs job cell Inv J eff (slotW V) R N stop) (F : Folds T job.tasks cell Inv J eff V R)
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) J R (slotW V))
     (hnw : ∀ w < T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) (h0 : Inv m.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T job 0 eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧
         Woken T wp σ.thr m.dmem st.data.dmem) o :=
   ClaimRunTls.dispatchOwn (P := fun _ _ ↦ False) hd hA (by rw [ownW_none]; exact hrun) F.toOwn (by rw [ownW_none]; exact hJ) hnw h0

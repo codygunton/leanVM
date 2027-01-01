@@ -301,7 +301,7 @@ variable [Host]
 theorem fail_stop {Stp : MachineState → Prop} [AllocEnds Stp] {T : Tab} (hT : T.RszOk) {k : Nat} (hp : Placed T.fail k) {F : BitVec 64}
     {st : MachineState} (hpc : st.pc = Kraken.label! T.lFail) (hrsp : reg st.data .rsp = F)
     (hmap : Mapped st.data.dmem (F - 8#64) 176) (hnw : NoWrap (F - 8#64) 176) :
-    Eventually (step1 Host.exe) Stp st := by
+    Eventually (Host.step) Stp st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 176)] (fun _ ↦ 0) (Host.addrOf (k + 4)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)
   have hm0 : Match env frS st.data := by
@@ -640,7 +640,7 @@ theorem mal_step {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hT 
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {j : Nat} {st : MachineState}
     (h : MLoop k rt S m0 K X j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (if j + 1 = chunksOf X.E then ADone k rt S m0 K X st'
+    Eventually (Host.step) (fun st' ↦ (if j + 1 = chunksOf X.E then ADone k rt S m0 K X st'
       else MLoop k rt S m0 K X (j + 1) st') ∨ Stp st') st := by
   obtain ⟨hpc, hj0, hjC, σ, hc, cp, hs, hrsp, hdf, hrbx, hr13, hr15, hr14, hrbp, hr12⟩ := h
   have hF := hy.frame
@@ -945,7 +945,7 @@ theorem mal_loop {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hT 
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) :
     ∀ n j, chunksOf X.E - j = n → ∀ st, MLoop k rt S m0 K X j st →
-      Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ Stp st') st := by
+      Eventually (Host.step) (fun st' ↦ ADone k rt S m0 K X st' ∨ Stp st') st := by
   intro n
   induction n with
   | zero => intro j hj st h; exact absurd h.2.2.1 (by omega)
@@ -985,7 +985,7 @@ its GOT slot, the TLS word. -/
 theorem r72_spec {k : Nat} (hT : T.RszOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {st : MachineState}
     (h : R72 k rt S m0 K X st) :
-    Eventually (step1 Host.exe) (MLoop k rt S m0 K X X.c0) st := by
+    Eventually (Host.step) (MLoop k rt S m0 K X X.c0) st := by
   obtain ⟨hpc, hlt, σ, hc, hs, hrsp, hdf, hrbx, hr12, hr15⟩ := h
   have hF := hy.frame
   have hgm := hs.rs.rt.2.2.1 "malloc" (by simp [runtimeSyms])
@@ -1188,7 +1188,7 @@ copy or, with none, to the job. Fewer is ruled out (`RFacts.c0le`). -/
 theorem rsz_head {k : Nat} (hT : T.RszOk) (hp : Placed T.seg k) {rt : Runtime} {S : Nat} {m0 : MachineData}
     {K : BitVec 64 → Prop} {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X)
     (hi : RInit rt S m0 K X X.d0) {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ R72 k rt S m0 K X st' ∨ RRsv T X st' ∨
+    Eventually (Host.step) (fun st' ↦ R72 k rt S m0 K X st' ∨ RRsv T X st' ∨
       ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st') st := by
   obtain ⟨hpc, hrsp, hdf, hd0⟩ := h
   have hF := hy.frame
@@ -1595,7 +1595,7 @@ theorem rsv_spec {Stp : MachineState → Prop} [AllocEnds Stp] {k k2 : Nat} (hT 
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RRsv T X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ R72 k rt S m0 K X st' ∨ Stp st') st := by
+    Eventually (Host.step) (fun st' ↦ R72 k rt S m0 K X st' ∨ Stp st') st := by
   obtain ⟨hpc, hlt, hrsp, hdf, hd0, hrbx, hr12, hr15, hrdi⟩ := h
   have hroom := hlt
   replace hlt : X.c0 < chunksOf X.E := Nat.lt_of_le_of_lt hi.c0cap hlt
@@ -1738,7 +1738,7 @@ variable [Host]
 theorem r72_done {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : Placed T.fail k1) {rt : Runtime} {S : Nat}
     (hmal : MallocSpec rt S) {m0 : MachineData} {K : BitVec 64 → Prop} {X : RCtx}
     (hy : RHyp S X.F K X.hb) (hx : RFacts T X) {st : MachineState} (h : R72 k rt S m0 K X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ Stp st') st :=
+    Eventually (Host.step) (fun st' ↦ ADone k rt S m0 K X st' ∨ Stp st') st :=
   Eventually.bind (r72_spec hT hp hy hx h) fun st1 h1 ↦ mal_loop (Stp := Stp) hT hp hp1 hmal hy hx _ X.c0 rfl st1 h1
 
 /-- **The table's chunks resized** (the `SET` dispatch's, from `.LBB507_222`): `end`'s chunks, the
@@ -1749,9 +1749,9 @@ theorem resize_spec_in {Stp : MachineState → Prop} [AllocEnds Stp] {k k1 k2 : 
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st' ∨
+    Eventually (Host.step) (fun st' ↦ ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st' ∨
       Stp st') st := by
-  have lift : ∀ st', (ADone k rt S m0 K X st' ∨ Stp st') → Eventually (step1 Host.exe)
+  have lift : ∀ st', (ADone k rt S m0 K X st' ∨ Stp st') → Eventually (Host.step)
       (fun st' ↦ ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st' ∨ Stp st') st' :=
     fun st' h' ↦ .done _ (h'.elim .inl fun h ↦ .inr (.inr h))
   refine Eventually.bind (rsz_head hT hp hy hx hi h) fun st1 h1 ↦ ?_
@@ -1771,7 +1771,7 @@ theorem resize_spec {k k1 k2 : Nat} (hT : T.RszOk) (hp : Placed T.seg k) (hp1 : 
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) {m0 : MachineData} {K : BitVec 64 → Prop}
     {X : RCtx} (hy : RHyp S X.F K X.hb) (hx : RFacts T X) (hi : RInit rt S m0 K X X.d0)
     {st : MachineState} (h : RStart k X st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st' ∨
+    Eventually (Host.step) (fun st' ↦ ADone k rt S m0 K X st' ∨ RZero k rt S m0 K X st' ∨
       AtStop st') st :=
   resize_spec_in (Stp := AtStop) hT hp hp1 hp2 hmal hres.stop hy hx hi h
 end

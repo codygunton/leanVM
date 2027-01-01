@@ -739,7 +739,7 @@ theorem post_of_alloc (hpre : FgPreKg rt S size σ0 m0) {G Rel : BitVec 64 → P
 the call of `realloc`. The `posix_memalign` path and the dangling block need a size below `8`. -/
 theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 48 ≤ S)
     (hpre : FgPreKg rt S size σ0 m0) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S size σ0 m0 st' ∨
+    Eventually (Host.step) (fun st' => Done rt S size σ0 m0 st' ∨
       (∃ g', At2 k m0 48 (Out σ0 S size m0) NoH mal (MalP rt σ0 size m0) g' st') ∨
       (∃ g', At2 k m0 48 (Out σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g' st' (rtRel (FinishGrow.Rls σ0 size m0))))
       ⟨m0, Host.addrOf k⟩ := by
@@ -871,7 +871,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr)
 theorem mal_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 48 ≤ S)
     (hpre : FgPreKg rt S size σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S size m0) NoH mal (MalP rt σ0 size m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 48 (Out σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g' st' (rtRel (FinishGrow.Rls σ0 size m0)))
       st := by
   have hS48 : 48 ≤ S := by omega
@@ -973,7 +973,7 @@ theorem post_done (hpre : FgPreKg rt S size σ0 m0) (hS : 48 ≤ S) {i : Nat} {g
 theorem postR_step (hp : NativeRustcX64.Placed code k) (hS : 48 ≤ S) (hpre : FgPreKg rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S size m0) NoH postR (PostP rt σ0 S size m0) g st (rtRel (FinishGrow.Rls σ0 size m0))) :
-    Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
+    Eventually (Host.step) (Done rt S size σ0 m0) st := by
   have hreg : (postR.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   have hb1 : (postR.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostR ⟨trivial, trivial, trivial⟩ ?_
@@ -1002,7 +1002,7 @@ theorem postR_step (hp : NativeRustcX64.Placed code k) (hS : 48 ≤ S) (hpre : F
 theorem postM_step (hp : NativeRustcX64.Placed code k) (hS : 48 ≤ S) (hpre : FgPreKg rt S size σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out σ0 S size m0) NoH postM (PostP rt σ0 S size m0) g st (rtRel (FinishGrow.Rls σ0 size m0))) :
-    Eventually (step1 Host.exe) (Done rt S size σ0 m0) st := by
+    Eventually (Host.step) (Done rt S size σ0 m0) st := by
   have hreg : (postM.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   have hb1 : (postM.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostM ⟨trivial, trivial, trivial⟩ ?_

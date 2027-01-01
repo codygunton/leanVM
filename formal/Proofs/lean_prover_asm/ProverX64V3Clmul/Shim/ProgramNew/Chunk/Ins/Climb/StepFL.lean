@@ -99,7 +99,7 @@ theorem f3_fl (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi : Nat} (hok : okF pi = 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (F3 pi) (QF rt r cj w c91 c92 c95 c96 (fP3 (smid pi)) (fN3 (smid pi))
       (some (smid pi)) E) g st) :
-    Eventually (step1 Host.exe) (r.In S (FL pi) (QF rt r cj w c91 c92 c95 c96 (fP3 (smid pi))
+    Eventually (Host.step) (r.In S (FL pi) (QF rt r cj w c91 c92 c95 c96 (fP3 (smid pi))
       (fN3 (smid pi)) (some (smid pi)) E)) st := by
   simp only [okF, Bool.and_eq_true] at hok
   obtain ⟨l, hw, hP⟩ := m1_spec hok.1.1.1.1.2

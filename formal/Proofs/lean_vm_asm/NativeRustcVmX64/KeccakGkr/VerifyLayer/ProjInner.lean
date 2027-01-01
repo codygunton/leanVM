@@ -77,8 +77,8 @@ theorem MaskHead.keep {d d' : MachineData} (h : MaskHead m0 a c p s1 j i d)
 theorem maskSelect (hp : Placed code k) (hpre : VerifyLayerPre a s c m0) {d : MachineData}
     (h : MaskHead m0 a c p s1 j i d) {R : MachineState → Prop}
     (cont : ∀ d', MaskTerm m0 a c p s1 j i d' →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b11Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b12Offset)⟩ := by
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + b11Offset)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + b12Offset)⟩ := by
   let E := envB m0 d [(projectAddr, 128)] (fun _ ↦ 0) 0
   have hlen : c.mu.size ≤ 16 := by
     simpa [NativeRustcVm.KeccakGkr.muCap] using (pre_claim hpre).2.1.1

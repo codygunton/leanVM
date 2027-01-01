@@ -76,7 +76,7 @@ theorem setupsDone_of_start {d : DataMem} (h : (readyVocab tb cell off σs ms).S
 /-- **From `POOL`'s test to the lock, with the pool set up**: the setup is not called, and the memory at the lock is the head's. -/
 theorem lock_of_setups_same (hp : Placed code k) (he : Entry c) (hS : 8 ≤ c.S) {d : MachineData} (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H d.dmem) {T n : Nat}
     (hlt : T < 2 ^ 64) (ht : TopologyAt T d.dmem) (hu : ¬ PoolUninit d.dmem) (hP : AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 n d st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧ d1 = d ∧
+    Eventually (Host.step) (fun st' ↦ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧ d1 = d ∧
       ∃ p wp sc M t, AtLock k c tb cell off σs ms n T r1 H1 d1 p wp sc M t st') st := by
   obtain ⟨M, t, hv, hm⟩ := vocab_iff.1 h.sh
   have hio := it_offstk h
@@ -118,14 +118,14 @@ theorem lock_of_setups_same (hp : Placed code k) (he : Entry c) (hS : 8 ≤ c.S)
 /-- **From `POOL`'s test to the lock, with the pool set up**: the setup is not called. -/
 theorem lock_of_setups (hp : Placed code k) (he : Entry c) (hS : 8 ≤ c.S) {d : MachineData} (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H d.dmem) {T n : Nat}
     (hlt : T < 2 ^ 64) (ht : TopologyAt T d.dmem) (hu : ¬ PoolUninit d.dmem) (hP : AtPoolU eoK eoRs k (eoCtx rt c (eoX tb off T)) 259 n d st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧
+    Eventually (Host.step) (fun st' ↦ ∃ r1 H1 d1, Entered rt c tb off (readyVocab tb cell off σs ms) r H d r1 H1 d1 T ∧
       ∃ p wp sc M t, AtLock k c tb cell off σs ms n T r1 H1 d1 p wp sc M t st') st :=
   (lock_of_setups_same hp he hS h hlt ht hu hP).mono fun _ ⟨r1, H1, d1, h1, _, h2⟩ ↦ ⟨r1, H1, d1, h1, h2⟩
 
 /-- **From 244 to the dispatch's lock or its inline path, with the setups done**: no setup is called, the walk has no stop, and the memory there is that of 244. -/
 theorem plan_enter_ready_same (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hS : 8 ≤ c.S) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (hu : SetupsDone st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ d1 = st.data ∧
+    Eventually (Host.step) (fun st' ↦ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ d1 = st.data ∧
       ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
         ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st := by
   obtain ⟨T, ht, hpu⟩ := hu
@@ -143,7 +143,7 @@ theorem plan_enter_ready_same (hp : Placed code k) (he : Entry c) (he2 : Entry2 
 /-- **From 244 to the dispatch's lock or its inline path, with the setups done**: no setup is called, and the walk has no stop. -/
 theorem plan_enter_ready (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N) (hS : 8 ≤ c.S) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st)
     (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) (hu : SetupsDone st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
+    Eventually (Host.step) (fun st' ↦ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
       ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
         ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st :=
   (plan_enter_ready_same hp he he2 hS hA h hu).mono fun _ ⟨r1, H1, d1, T, h1, _, h2⟩ ↦ ⟨r1, H1, d1, T, h1, h2⟩
@@ -152,7 +152,7 @@ theorem plan_enter_ready (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc 
 theorem plan_enter_start_of {W : BitVec 64 → Prop} (hW : PoolUninit ms.dmem → PoolEndsOf W Stp rt tb off) (hset : StartStopsAt Al Stp rt tb off ms w) (hw : TopoCold st.data.dmem → TopoCold w) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St Sp : Nat} (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb)
     (hpool : PoolInitSpec rt Sp tb off) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ (PoolOf W st.data.dmem → PoolOf W d1.dmem) ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧ (PoolOf W st.data.dmem → PoolOf W d1.dmem) ∧
       ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
         ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st := by
   by_cases hu : PoolUninit ms.dmem
@@ -163,7 +163,7 @@ theorem plan_enter_start_of {W : BitVec 64 → Prop} (hW : PoolUninit ms.dmem �
 theorem plan_enter_start_at (hset : StartStopsAt Al Stp rt tb off ms w) (hw : TopoCold st.data.dmem → TopoCold w) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St Sp : Nat} (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb)
     (hpool : PoolInitSpec rt Sp tb off) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
       ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
         ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st :=
   (plan_enter_start_of (W := fun _ ↦ True) (fun hu ↦ ⟨fun hS hs hc ↦ ((hset.pool hu).run hS hs hc).of_true⟩) hset hw hp he he2 hvn hdk hSt hSp htopo hpool hA h).mono fun _ h ↦ h.imp_right fun ⟨r1, H1, d1, T, h1, _, h2⟩ ↦ ⟨r1, H1, d1, T, h1, h2⟩
@@ -172,7 +172,7 @@ theorem plan_enter_start_at (hset : StartStopsAt Al Stp rt tb off ms w) (hw : To
 theorem plan_enter_start (hset : StartStops Al Stp rt tb off ms) (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
     (hvn : NoWrap (addrOf eoK.vt) (vtableCall + 8)) {St Sp : Nat} (hdk : ProverX64V3Clmul.DispKit.SetupsDf rt St Sp tb off) (hSt : rt.budget ≤ St ∧ St + 8 ≤ c.S) (hSp : rt.budget ≤ Sp ∧ Sp + 8 ≤ c.S) (htopo : TopologyInitSpec rt St tb)
     (hpool : PoolInitSpec rt Sp tb off) (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) (h : RealAt rt c tb off (readyVocab tb cell off σs ms).Sh r H st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ r1 H1 d1 T, Entered rt c tb off (readyVocab tb cell off σs ms) r H st.data r1 H1 d1 T ∧
       ((st'.pc = Host.addrOf (k + 371) ∧ HeadS c tb d1 st'.data) ∨
         ∃ p wp sc M t, AtLock k c tb cell off σs ms ((hs.length + 1023) / 1024) T r1 H1 d1 p wp sc M t st')) st :=
   plan_enter_start_at (hset.atMem _) id hp he he2 hvn hdk hSt hSp htopo hpool hA h

@@ -48,7 +48,7 @@ theorem step0 (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
     (hR : Rooms R F Srt) {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) entry (fact (R (left nl 0 g)) F σ0 m0 nl rw dw lw 0)
       g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 0 g st.data) st := by
+    Eventually (Host.step) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 0 g st.data) st := by
   obtain ⟨hnl, -⟩ := NewPre.args hpre
   have hN : (entry.envAt k g st.data).vars 4 = reg m0 .rsi := hA.fixed.regs .rsi
   have hgot := gotG_of hA rfl rfl

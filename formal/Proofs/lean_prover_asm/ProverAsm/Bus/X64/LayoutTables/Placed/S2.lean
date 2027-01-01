@@ -127,7 +127,7 @@ theorem a1_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m
     (hc : c < 8) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP k S σ0 tb m0 cA1 (fun g d => Held rt (σT σ0 tb) m0 384 (GB place c)
       (rP [(40, sum1 place fb (kOf m0) c)]) [] g d ∧ XR m0 True 40 d) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ es, es.filterMap entSel = keccakPlaceLimbRs c (kOf m0) ∧ ∃ g', AtP k S σ0 tb m0 cT0
         (HT0 rt σ0 place fb tb m0 c es) g' st') ∨
       (2 * c < 8 * kOf m0 + 8 ∧ 8 * kOf m0 < 2 * c + 20 ∧ ∃ g', AtP k S σ0 tb m0 cW
@@ -190,7 +190,7 @@ theorem w_step (hp : Placed code k) (h : KeccakPlacedPre rt S σ0 place fb tb m0
     {st : MachineState}
     (hA : AtP k S σ0 tb m0 cW (fun g d => Held rt (σT σ0 tb) m0 384 (GW place (kOf m0) c)
       (rP [(280, sum1 place fb (kOf m0) c)]) [] g d ∧ XR m0 True 280 d) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       ∃ es, es.filterMap entSel = keccakPlaceLimbRs c (kOf m0) ∧ ∃ g', AtP k S σ0 tb m0 cT0
         (HT0 rt σ0 place fb tb m0 c es) g' st') st := by
   have hk := k_lt h

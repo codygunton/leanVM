@@ -336,7 +336,7 @@ theorem lock_step {H : HeadCode code K rs} (hp : Placed code k)
     (hok : leavesOk (lockGood K rs pR lim kr wake0 cR cSet) lockBad lv = true)
     (hn : nOk K rs = true)
     (hsl : slotsOk K = true) {st : MachineState} (h : AtPool H k c n sh.data st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (AtLockK K k c pR lim (krW kr cR cSet) wake0 n sh.data
         (lockV (fun r ↦ reg st.data r) cR cSet K.lockRegs
           (c.X.p + BitVec.ofNat 64 poolDispatchLock))) st := by

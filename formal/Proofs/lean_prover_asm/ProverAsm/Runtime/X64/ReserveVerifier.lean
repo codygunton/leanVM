@@ -187,7 +187,7 @@ theorem entry_step (hp : NativeRustcX64.Placed code k)
     (hfg : FinishGrow.FgSpec FinishGrow.verifierFgSym rt Sf size) (hS : Sf + 48 ≤ S)
     (hsize : 8 ≤ size) (hpre : ReservePreFor size 8 false rt S σ0 h m0)
     (hrcx : (reg m0 .rcx).toNat = size) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ∧
         ∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH ovf (fun _ _ => True) g' st') ∨
       (∃ g', At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostV rt σ0 S size h m0) g' st' (rtRel (RlsR σ0 size h))))
@@ -434,7 +434,7 @@ new capacity and block, and the function returns. -/
 theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor size 8 false rt S σ0 h m0)
     (hS48 : 48 ≤ S) (hsize : 8 ≤ size) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH post (PostV rt σ0 S size h m0) g st (rtRel (RlsR σ0 size h))) :
-    Eventually (step1 Host.exe) (fun st' => (st'.pc = retOf m0 ∧
+    Eventually (Host.step) (fun st' => (st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ ReservePostFor size 8 rt S σ0 h m0 st'.data) ∨
       Stop size h m0 st') st := by
   obtain ⟨hS1, hS0, hnwa, hapa, holdp, -⟩ := pre_parts hpre
@@ -564,7 +564,7 @@ theorem post_step (hp : NativeRustcX64.Placed code k) (hpre : ReservePreFor size
 theorem ovf_step (hp : NativeRustcX64.Placed code k) {g : Nat → BitVec 64} {st : MachineState}
     {Q : MachineState → Prop} (hov : 2 ^ 64 ≤ (reg m0 .rsi).toNat + (reg m0 .rdx).toNat)
     (hA : At2 k m0 48 (OutR σ0 S size h m0) NoH ovf (fun _ _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => Q st' ∨ Stop size h m0 st') st := by
+    Eventually (Host.step) (fun st' => Q st' ∨ Stop size h m0 st') st := by
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wOvf ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   intro st' ⟨_, _, hpc⟩
@@ -577,7 +577,7 @@ with 48 bytes less of stack. -/
 theorem reserve_stop [Host] {k : Nat} (hp : NativeRustcX64.Placed code k) {rt : Runtime} {S Sf size : Nat}
     (hfg : FinishGrow.FgSpec FinishGrow.verifierFgSym rt Sf size) (hS : Sf + 48 ≤ S) (hsize : 8 ≤ size) {σ0 : RtState}
     {h : VecHdr} {m0 : MachineData} (hpre : ReservePre rt S size σ0 h m0) :
-    Eventually (step1 Host.exe) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st => (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       ReservePostFor size 8 rt S σ0 h m0 st.data) ∨ Stop size h m0 st) ⟨m0, Kraken.label! reserveSym⟩ := by
   rw [show Kraken.label! reserveSym = Host.addrOf k from hp.label (j := 0) rfl]
   refine Eventually.bind (entry_step hp hfg hS hsize hpre.1 hpre.2) fun st hst => ?_

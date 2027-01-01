@@ -49,8 +49,8 @@ theorem pow4 (hp : Placed code k) (C : Ctx c) {σ : RtState} {h : GPowHdr}
       reg st'.data .rdi = BitVec.ofNat 64 (FindProof.homeOf (idxOf h t) y) →
       reg st'.data .rcx = BitVec.ofNat 64 ((idxOf h t).n - 1) →
       reg st'.data .r8 = BitVec.ofNat 64 (idxOf h t).n → reg st'.data .r9 = FindProof.mixB y →
-      reg st'.data .rdx = reg st.data .rdx → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      reg st'.data .rdx = reg st.data .rdx → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have cr := hst.cr
   have hg := cr.gp
   have hinv := cr.inv

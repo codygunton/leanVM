@@ -146,7 +146,7 @@ theorem v_step (hp : Placed code k) (hmem : MemoryTo Stp rt Sr) (hSc : memorySta
     (hfew : Few Stp lP lL)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 224 S σ0 m0 v (Held rt σ0 m0 224 (PC cs m0) (rK (recsV cs)) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ tv g', AtTail k 224 S σ0 m0
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ tv g', AtTail k 224 S σ0 m0
         (rwK m0 bP bL lP lL fA tA cs) w
       (TW rt σ0 m0 bP bL lP lL fA tA cs tv) g' st') st := by
   have hS : 224 ≤ S := by omega
@@ -220,7 +220,7 @@ theorem w_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 22
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {tv : List (Option Node)} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtTail k 224 S σ0 m0 (rwK m0 bP bL lP lL fA tA cs) w
       (TW rt σ0 m0 bP bL lP lL fA tA cs tv) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtTail k 224 S σ0 m0 (rwK m0 bP bL lP lL fA tA cs) x
+    Eventually (Host.step) (fun st' => ∃ g', AtTail k 224 S σ0 m0 (rwK m0 bP bL lP lL fA tA cs) x
       (TailP rt σ0 m0 (rwK m0 bP bL lP lL fA tA cs) [] fun _ => True) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wW ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3⟩ := w_regs
@@ -233,7 +233,7 @@ theorem w_step (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 22
 theorem x_step (hp : Placed code k) (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) (hS : 224 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtTail k 224 S σ0 m0 (rwK m0 bP bL lP lL fA tA cs) x
       (TailP rt σ0 m0 (rwK m0 bP bL lP lL fA tA cs) [] fun _ => True) g st) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' => st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       MemoryColsPost rt S σ0 bP bL lP lL fA tA cs m0 st'.data) st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wX ⟨trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩

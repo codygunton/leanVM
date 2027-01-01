@@ -209,7 +209,7 @@ theorem Call.tlsT_call (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tr
     (hti : ∀ d : MachineData,
       SameOutside m.dmem d.dmem (fun p => InRange (rspOf m - BitVec.ofNat 64 624) 624 p) →
         TlsIndexAt d.dmem (addrOf inTaskTlsIndexLabel)) :
-    Eventually (step1 Host.exe) (fun s2 => c.AfterTlsT k Sc tb s s2) s := by
+    Eventually (Host.step) (fun s2 => c.AfterTlsT k Sc tb s s2) s := by
   subst hrt hσ hS hm0
   obtain ⟨g1, hA0⟩ := Call.at290r hA.1
   have h196 := hA0.p.plan

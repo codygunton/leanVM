@@ -212,7 +212,7 @@ theorem g10_21 {d : MachineData} : gOf σ10 ((entry x.tag).envAt k (g0 x) d) 21 
 
 /-- **The prologue**: from the entry, the machine reaches `c10`, the frame aligned. -/
 theorem to_c10 (hp : Placed code k) (hx : Ok x) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c10 x.tag) (P10 x) g' st' (rtRel x.σ0.own)) ⟨x.m0, Host.addrOf k⟩ :=
           by
   have hA := entry_at (k := k) hx

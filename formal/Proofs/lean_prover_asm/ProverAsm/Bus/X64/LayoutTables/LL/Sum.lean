@@ -103,7 +103,7 @@ theorem l_sum (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S) (
     (hok : callOk2 [] [] sumRes A B 7 Sy [(0, 0, 544)] addW [] = true) (hlo : LimOk A [(0, 0, 544)] = true)
     (hcv : (A.dirty ++ [(0, 0, 544)] ++ addW).all (coveredP [] (exOf [] sumRes) A B 7) = true)
     (hregs : addRegs Sy = true) (hrec : ∀ q ∈ rest, q.1 + 24 ≤ 160) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtLL k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtLL k S σ0 m0 B
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL (rest ++ [(216, f.add F)]) hzS) [] g d) g' st2) st1 := by
   simp only [addRegs, Bool.and_eq_true, beq_iff_eq] at hregs
   obtain ⟨⟨⟨hrsp, hrdi⟩, hrsi⟩, hrdx⟩ := hregs
@@ -150,7 +150,7 @@ theorem l_first (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S)
     (hcv : (A.dirty ++ [(0, 0, 544)] ++ addW).all (coveredP [] (exOf [] sumRes) A B 7) = true)
     (hregs : addRegs Sy = true) (hem : emptyOk Sy = true) (hmv : Tables.movedOk Sy oe 184 = true)
     (hun : (rest.map Prod.fst).all (fun o => untouched Sy 0 o 24) = true) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtLL k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtLL k S σ0 m0 B
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL (rest ++ [(216, ({} : FormRs).add F)]) hzS) [] g d) g' st2) st1 := by
   have hS : 544 ≤ S := by unfold formAddStack at hSa; omega
   have h22 := hA.p.2.1.1
@@ -206,7 +206,7 @@ theorem l_next (hadd : FormAddTo Stp rt Sa) (hSa : formAddStack Sa + 544 ≤ S) 
     (hcv : (A.dirty ++ [(0, 0, 544)] ++ addW).all (coveredP [] (exOf [] sumRes) A B 7) = true)
     (hregs : addRegs Sy = true) (hmv : Tables.movedOk Sy oe 184 = true) (hms : movedRe A Sy 216 160 = true)
     (hun : (rest.map Prod.fst).all (fun o => untouched Sy 0 o 24) = true) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtLL k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtLL k S σ0 m0 B
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL (rest ++ [(216, f.add F)]) hzS) [] g d) g' st2) st1 := by
   have hS : 544 ≤ S := by unfold formAddStack at hSa; omega
   have h22 := hA.p.2.1.1
@@ -301,7 +301,7 @@ theorem l_glue {Si : Nat} (hid : IntoIterDropEmptySpec Si) (hSi : Si + 544 ≤ S
     (hrsp : Sy.reg .rsp = some (.ptr 0 0)) (hrdi : Sy.reg .rdi = some (.ptr 0 40))
     (hit : wrote Sy 0 40 (.lit 3) = true ∧ untouched Sy 0 48 8 = true) (hw48 : ⟨0, 48, 8, .lit 3⟩ ∈ A.words)
     (hun : (fs.map Prod.fst).all (keptK A Sy) = true) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtLL k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => ∃ g', AtLL k S σ0 m0 B
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL fs hzS) [] g d) g' st2) st1 := by
   have hS : 544 ≤ S := by omega
   have h22 := hA.p.2.1.1

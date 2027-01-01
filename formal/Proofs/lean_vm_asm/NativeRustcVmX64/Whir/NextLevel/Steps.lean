@@ -27,7 +27,7 @@ theorem tailReturn (hp : Placed code k) (c : PrefixInput a s level w m) {st : Ma
     (hAl : (reg st.data .r14).toNat % 256 = (okWord (prefixRun m s level w alphas).isSome).toNat)
     (hT : NextAt st.data.dmem (trPtr m) a (prefixRun m s level w alphas))
     (hW : ∀ w' s', prefixRun m s level w alphas = some (w', s') → WhirAt st.data.dmem (workPtr m) w') :
-    Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
+    Eventually (Host.step) (PrefixGoal a s level w alphas m) st := by
   have hwf := c.wf (ret := 0) hb.fr.kept
   refine exec_at (infix_of b20_in_code (by decide) hp) run_b20 hwf nofun
     (pc.trans (hp.label label_13_at)) (tailMatch hb) fun d hd hret ↦ .done _ ?_
@@ -49,7 +49,7 @@ theorem tailReturn (hp : Placed code k) (c : PrefixInput a s level w m) {st : Ma
 theorem tailReject (hp : Placed code k) (c : PrefixInput a s level w m) {st : MachineState}
     (pc : st.pc = Kraken.Labels.label! label_12) (hb : TailBody m st.data)
     (hm : prefixRun m s level w alphas = none) :
-    Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
+    Eventually (Host.step) (PrefixGoal a s level w alphas m) st := by
   have hwf := c.wf (ret := 0) hb.fr.kept
   refine exec_at (infix_of b19_in_code (by decide) hp) run_b19 hwf nofun
     (pc.trans (hp.label label_12_at)) (tailMatch hb) fun d hd hnext ↦ ?_

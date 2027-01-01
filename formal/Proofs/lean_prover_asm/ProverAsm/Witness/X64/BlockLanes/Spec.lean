@@ -39,7 +39,7 @@ theorem blockLanes_run [Host] {k kL : Nat}
     (hms : MallocSpec rt S') (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hlin : LinearSpec)
     (hS : S' + 1400 ≤ S) (hl : linearStack ≤ S') (hc : 744 ≤ S') {slot : Option (BitVec 64)}
     (hcpy : slot.isSome = true → MemcpySpec rt S') (σ : RtState) (depth : Nat) :
-    ∀ m, BlockLanesPre rt S σ depth slot m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧
+    ∀ m, BlockLanesPre rt S σ depth slot m → Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧
       rspOf st.data = rspOf m + 8#64 ∧ BlockLanesPost rt S σ depth slot m st.data) ∨ FailStop st)
       ⟨m, Kraken.label! ProverAsm.Contract.Layout.blockLanesIntoLabel⟩ := by
   intro m hpre
@@ -85,7 +85,7 @@ theorem blockLanesInto_alloc [Host] {k kL : Nat}
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure0Closure1.code kL) {rt : Runtime} {S S' : Nat}
     (hms : MallocSpec rt S') (hcs : CallocSpec rt S') (hfs : FreeSpec rt S') (hlin : LinearSpec)
     (hS : S' + 1400 ≤ S) (hl : linearStack ≤ S') (hc : 744 ≤ S') (σ : RtState) (depth : Nat) :
-    ∀ m, BlockLanesIntoPre rt S σ depth m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧
+    ∀ m, BlockLanesIntoPre rt S σ depth m → Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧
       rspOf st.data = rspOf m + 8#64 ∧ BlockLanesIntoPost rt S σ depth m st.data) ∨ FailStop st)
       ⟨m, Kraken.label! ProverAsm.Contract.Layout.blockLanesIntoLabel⟩ := fun m hpre ↦
   (blockLanes_run hp hpL hms hcs hfs hlin hS hl hc (slot := none) (fun h ↦ by cases h) σ depth m

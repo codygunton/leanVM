@@ -92,7 +92,7 @@ theorem launch_joined_start_at_call {Stp J : MachineState → Prop} {W : BitVec 
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) :
     NamedCall (fun s ↦ s.pc = Kraken.label! poolInitLabel) Stp (fun s e (g : RtState × BitVec 64 × BitVec 64) ↦ SegSetupAt I c.rt Si σ g.1 (c.σ0.tls 0) off line c.threads g.2.1 g.2.2 s e)
       (fun o warm ↦ ∃ s' e σ1 p' wp, o = some (s', e, (σ1, p', wp)) ∧ Wp p' ∧ ∃ P, P.p = p' ∧ P.wp = wp ∧ c.At 2028 warm ∧ ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
-        Eventually (step1 Host.exe) (fun st' ↦ J st' ∨
+        Eventually (Host.step) (fun st' ↦ J st' ∨
           JoinedAt (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es' bl own ob st.data.dmem st') warm) st := by
   have hw : ∀ {q}, c.E.writes c.m0 q → W q := fun h ↦ by rwa [hE] at h
   refine (launch_setup_call hp L hinit hSi C held hsd hgr hit hwit hW hEl hok).mono fun _ st1 ⟨s', e, σ1, p', wp, ho, hWp, pn, h⟩ ↦ ?_
@@ -127,8 +127,8 @@ theorem launch_joined_start_at {Stp J : MachineState → Prop} {W : BitVec 64 �
     (hoff : ScratchDtpoff off) (hok : ∀ P σ' l' d', PoolHome c P σ' l' d' → c.E.Ok σ' (c.virt d') c.threads)
     (hSd : Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt Sd (c.σ0.tls 0 + addrOf workerIdDtpoffLabel) off)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) :
-    Eventually (step1 Host.exe) (fun warm ↦ Stp warm ∨ ∃ P σ1, c.At 2028 warm ∧ ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
-      Eventually (step1 Host.exe) (fun st' ↦ J st' ∨
+    Eventually (Host.step) (fun warm ↦ Stp warm ∨ ∃ P σ1, c.At 2028 warm ∧ ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
+      Eventually (Host.step) (fun st' ↦ J st' ∨
         JoinedAt (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es' bl own ob st.data.dmem st') warm) st :=
   (launch_joined_start_at_call hJ hr hcnt hR hpre hE hp L hinit.of_true hSi C held hsd hgr hit hwit hW hEl hoff hok hSd hbud hdr hbx).eventually (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ ↦ .inl) fun _ _ _ _ _ ⟨_, _, σ1, _, _, _, _, P, _, _, h⟩ ↦ .inr ⟨P, σ1, h⟩
 
@@ -149,8 +149,8 @@ theorem launch_joined_start {Stp : MachineState → Prop} {ks : Nat} {W : BitVec
     (hSd : Sd = S + workerFrame) (hbud : c.rt.budget ≤ S) (hdr : DrainSpecMachine c.rt Sd (c.σ0.tls 0 + addrOf workerIdDtpoffLabel) off)
     (hbx : reg st.data .rbx = BitVec.ofNat 64 (outBytes * segmentCount n c.threads)) (hal : (addrOf tableLabel).toNat % 8 = 0)
     (hcal : ∀ {P σ1 d1}, ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem d1 → ClaimCallees (coldCtx c P σ1 (coldLines line) (bl ++ own) tb d1) S) :
-    Eventually (step1 Host.exe) (fun warm ↦ Stp warm ∨ ∃ P σ1, c.At 2028 warm ∧ ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
-      Eventually (step1 Host.exe) (fun st' ↦ JoinStop st' ∨
+    Eventually (Host.step) (fun warm ↦ Stp warm ∨ ∃ P σ1, c.At 2028 warm ∧ ColdStart I c P σ σ1 off line (bl ++ own) tb st.data.dmem warm.data.dmem ∧
+      Eventually (Host.step) (fun st' ↦ JoinStop st' ∨
         JoinedAt (coldCtx c P σ1 (coldLines line) (bl ++ own) tb warm.data.dmem) s t yp p n es' bl own ob st.data.dmem st') warm) st :=
   launch_joined_start_at joinStop_ok (fun {P σ1 d1} K ↦ claimRuns_join (c := coldCtx c P σ1 (coldLines line) (bl ++ own) tb d1) hps hbud hal (hcal K)) hcnt hR hpre hE hp L hinit hSi C held hsd hgr hit hwit hW hEl hoff hok hSd hbud hdr hbx
 

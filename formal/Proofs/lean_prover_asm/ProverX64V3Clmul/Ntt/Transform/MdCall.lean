@@ -160,7 +160,7 @@ theorem Call.s820t (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transf
     (hS : Sr + 624 ≤ c.S) (hF : FnSpec c.rt Sr c.cell (c.sc.tbs 0) c.sc.off)
     (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel)
     (hds : planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start) {s : MachineState} (h : c.At820t k it s) :
-    Eventually (step1 Host.exe) (c.AtM k it c841 (fun _ => True)) s := by
+    Eventually (Host.step) (c.AtM k it c841 (fun _ => True)) s := by
   obtain ⟨g, σ, ls, hA0, hL⟩ := h
   have hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c820c (c.TiledAt it) g s (rtRel c.RtGone) :=
     ⟨hA0.pc, hA0.fixed, ⟨hA0.wf.noWrap, hA0.wf.mapped, hA0.wf.disjointOf⟩, Match.ret hA0.m c820c_free, hA0.kept,

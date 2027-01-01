@@ -52,11 +52,11 @@ theorem link_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
     (h2 : u32Arg st.data .rsi = a2) (h3 : u32Arg st.data .rdx = a3)
     (h13 : reg st.data .r13 = BitVec.ofNat 64 a2) (h15 : reg st.data .r15 = BitVec.ofNat 64 a3)
     (hlink : MemLinkSpec c.rt c.S) (hlen : ∀ k, (s.mem.links k).length < 2 ^ 59) (hbaby : BabyBlocksPos) {R : MachineState → Prop} {F : Prop}
-    (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (hok : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 5262) → ∀ s' : LS,
       AtTail c s0 L m0 o1 a2 a3 s' st'.data → s'.mem = s.mem.link a2 a3 →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hu : ∀ {m1 : MachineData} {r : Reg64}, (∀ r, r ≠ .rsp → reg m1 r = reg st.data r) →
       r ≠ .rsp → u32Arg m1 r = u32Arg st.data r := fun hr hne ↦ by
     unfold u32Arg; rw [hr _ hne]

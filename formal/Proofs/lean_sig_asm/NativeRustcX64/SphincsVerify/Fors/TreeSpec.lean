@@ -67,7 +67,7 @@ variable [Host]
 `b70`. -/
 def TreeSpec : Prop :=
   ∀ r : Run, Placed Sphincs.SphincsVerify.code r.k → Callees → r.Pre → ∀ (c : Nat) (m : MachineData),
-    r.AtTree c m → Eventually (step1 Host.exe)
+    r.AtTree c m → Eventually (Host.step)
       (fun st ↦ (c + 1 < 17 ∧ st.pc = r.pc Sphincs.SphincsVerify.b34Offset ∧ r.AtTree (c + 1) st.data) ∨
         (c + 1 = 17 ∧ st.pc = r.pc Sphincs.SphincsVerify.b70Offset ∧ r.AtRoots st.data))
       ⟨m, r.pc Sphincs.SphincsVerify.b34Offset⟩

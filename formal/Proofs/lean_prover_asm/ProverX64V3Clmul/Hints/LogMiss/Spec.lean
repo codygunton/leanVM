@@ -66,7 +66,7 @@ theorem log_miss_spec (hp : Placed code k) {rt : Runtime} {S : Nat} (hS : 48 ≤
   -- The return, from `b15` with the table `t'` and the result `r` in EAX:EDX.
   have hret : ∀ σ' h' t' tb' st, AtT k c σ' h' t' tb' b15Offset st →
       t' = (c.t0.logMiss c.x c.bound).2 → OptU32 st.data (c.t0.logMiss c.x c.bound).1 →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+      Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
         (let r := t.logMiss ⟨UInt64.ofBitVec (reg m0 .rsi)⟩ (reg m0 .rdx).toNat
         ∃ σ' h' tb', GPowPost rt (S + extendFrame + logMissFrame) σ σ' (reg m0 .rdi) h h' t r.2
           (TableMem tb') tb tb' m0 st.data ∧ DlogTableAt σ' st.data.dmem tb' ∧ TableStep tb tb' ∧

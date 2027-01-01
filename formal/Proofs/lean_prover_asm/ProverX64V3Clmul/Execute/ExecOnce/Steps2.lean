@@ -188,7 +188,7 @@ theorem grp_first (he2 : Entry2 c nc hs ctrl N) (hne : hs ≠ []) : 16 * 0 + 16 
 /-- **`hloop`'s step**: `h = 0`, no entry, to `p231`; else the first group at `grp0`. -/
 theorem hloop_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c hloop (PHm c nc hs.length) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c grp0 (PGrp0 c nc hs ctrl) g' st') ∨
+    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c grp0 (PGrp0 c nc hs ctrl) g' st') ∨
       ∃ g', AtC k c p231 (P231 c nc hs ctrl N) g' st') st := by
   have hH : PHm c nc hs.length g st.data := hA.p
   obtain ⟨hk0, hk1⟩ := ok_hloop
@@ -282,7 +282,7 @@ theorem hloop_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctr
 taken. -/
 theorem grp0_step (hp : Placed code k) (he : Entry c) (he2 : Entry2 c nc hs ctrl N)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c grp0 (PGrp0 c nc hs ctrl) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c item (PItem c nc hs ctrl N 0 0 0) g' st')
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtC k c item (PItem c nc hs ctrl N 0 0 0) g' st')
       st := by
   have hG : PGrp0 c nc hs ctrl g st.data := hA.p
   obtain ⟨σ', bl, hrt, hI⟩ := hG.rt

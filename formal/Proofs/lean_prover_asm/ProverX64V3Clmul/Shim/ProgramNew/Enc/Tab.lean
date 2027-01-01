@@ -266,7 +266,7 @@ first offset's power, or a stop entry; the bounds check's panic is dead. -/
 theorem tab_step (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowTo rt Sc) {pc j : Nat}
     {b : Bool} {g : Nat → BitVec 64} {s : MachineState}
     (hA : r.At S (tab j b) (Ptab rt r pc j) g s) :
-    Eventually (step1 Host.exe) (fun s' ↦
+    Eventually (Host.step) (fun s' ↦
       (∃ g', r.At S (aft j 1) (F rt r pc j (knownAt j 1) true) g' s') ∨ PnStop s') s := by
   have hpre := hr.2
   have hS' : fsz ≤ S := by omega
@@ -342,7 +342,7 @@ or a stop entry. -/
 theorem aft_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) (hgp : GPowTo rt Sc) {pc j t : Nat}
     (ht1 : 1 ≤ t) (ht : t < nCalls j) {g : Nat → BitVec 64} {s : MachineState}
     (hA : r.At S (aft j t) (F rt r pc j (knownAt j t) true) g s) :
-    Eventually (step1 Host.exe) (fun s' ↦
+    Eventually (Host.step) (fun s' ↦
       (∃ g', r.At S (aft j (t + 1)) (F rt r pc j (knownAt j (t + 1)) true) g' s') ∨ PnStop s') s := by
   have hpre := hr.2
   have hS' : fsz ≤ S := by omega
@@ -563,7 +563,7 @@ theorem fresh_st (hr : r.Ok rt S) (hS : fsz ≤ S) {A : Cut2}
 the stored words' addresses. -/
 theorem to_st (hr : r.Ok rt S) (hS : fsz ≤ S) {pc j : Nat} {g : Nat → BitVec 64} {s : MachineState}
     (hA : r.At S (aft j (nCalls j)) (F rt r pc j (knownAll j) true) g s) :
-    Eventually (step1 Host.exe) (fun s' ↦ ∃ g', r.At S st (Pst rt r pc) g' s') s := by
+    Eventually (Host.step) (fun s' ↦ ∃ g', r.At S st (Pst rt r pc) g' s') s := by
   have hpre := hr.2
   obtain ⟨hcore, hop, htup, hbt⟩ := hA.p
   have hpc := hcore.1

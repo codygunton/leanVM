@@ -161,7 +161,7 @@ variable [Host] {k : Nat} {X : PubSite} {c : Call} {it : BitVec 64} {ls : Nat �
 theorem PoolSite.opened {st : MachineState} (h : PoolSite X c it ls σ st.data)
     (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hX : X.Ok) (hp : Pre c) (hs : c.PubShared it)
     (hpc : st.pc = Host.addrOf (k + X.start)) :
-    Eventually (step1 Host.exe) (fun o => o.pc = Host.addrOf (k + X.opens) ∧ Opened X c it st.data.dmem o.data)
+    Eventually (Host.step) (fun o => o.pc = Host.addrOf (k + X.opens) ∧ Opened X c it st.data.dmem o.data)
       st := by
   obtain ⟨hpanicNw, rs, _, -, -, hSA⟩ := hp.sharedApart
   have PP := h.pool

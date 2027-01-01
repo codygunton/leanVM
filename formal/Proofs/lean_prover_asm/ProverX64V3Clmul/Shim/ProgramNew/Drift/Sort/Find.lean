@@ -34,7 +34,7 @@ variable [Host] {rt : Runtime} {S : Nat} {σ : RtState} {eager : Bool} {xs : Lis
 theorem f_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) f (Pq rt σ S m0 f (PF m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 xs eager)) g' st' ∧ g' 23 = g 23) ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) a0 (Pq rt σ S m0 a0 (PScan m0 xs eager)) g' st' ∧
         g' 23 = g 23) ∨
@@ -140,7 +140,7 @@ theorem scan_leaf (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0) {A : Cut2
 theorem a0_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) a0 (Pq rt σ S m0 a0 (PScan m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) a0 (Pq rt σ S m0 a0 (PScan m0 xs eager)) g' st' ∧
         (g 24).toNat - (g' 35).toNat < (g 24).toNat - (g 35).toNat ∧ g' 24 = g 24 ∧ g' 23 = g 23) ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) sh (Pq rt σ S m0 sh (PSh m0 xs eager)) g' st' ∧ g' 23 = g 23) ∨
@@ -186,7 +186,7 @@ theorem a0_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
 theorem d0_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) d0 (Pq rt σ S m0 d0 (PScan m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) d0 (Pq rt σ S m0 d0 (PScan m0 xs eager)) g' st' ∧
         (g 24).toNat - (g' 35).toNat < (g 24).toNat - (g 35).toNat ∧ g' 24 = g 24 ∧ g' 23 = g 23) ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) sh (Pq rt σ S m0 sh (PSh m0 xs eager)) g' st' ∧ g' 23 = g 23) ∨
@@ -232,7 +232,7 @@ theorem d0_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eag
 theorem a0_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, (g 24).toNat - (g 35).toNat = n →
       At2 k m0 F (Out σ S m0) (Hv m0) a0 (Pq rt σ S m0 a0 (PScan m0 xs eager)) g st →
-      Eventually (step1 Host.exe) (fun st' =>
+      Eventually (Host.step) (fun st' =>
         (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) sh (Pq rt σ S m0 sh (PSh m0 xs eager)) g' st' ∧ g' 23 = g 23) ∨
         (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 xs eager)) g' st' ∧
           g' 23 = g 23)) st := by
@@ -251,7 +251,7 @@ theorem a0_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eage
 theorem d0_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0) :
     ∀ n {g : Nat → BitVec 64} {st : MachineState}, (g 24).toNat - (g 35).toNat = n →
       At2 k m0 F (Out σ S m0) (Hv m0) d0 (Pq rt σ S m0 d0 (PScan m0 xs eager)) g st →
-      Eventually (step1 Host.exe) (fun st' =>
+      Eventually (Host.step) (fun st' =>
         (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) sh (Pq rt σ S m0 sh (PSh m0 xs eager)) g' st' ∧ g' 23 = g 23) ∨
         (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 xs eager)) g' st' ∧
           g' 23 = g 23)) st := by
@@ -270,7 +270,7 @@ theorem d0_run (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eage
 theorem rn_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ eager xs m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 xs eager)) g' st' ∧ g' 23 = g 23) ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) rv (Pq rt σ S m0 rv (PRv m0 xs eager)) g' st' ∧
         g' 23 = g 23)) st := by

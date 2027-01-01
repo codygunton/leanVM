@@ -238,7 +238,7 @@ theorem own_or_unm {a : BitVec 64} (h : σ0.own a ∨ (m0.dmem.get? a).isNone �
 /-- **The entry's walk**: `len = 0` returns the empty `String`; else the call of `finish_grow`. -/
 theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤ S)
     (F : Facts rt S σ0 bs m0) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 bs m0 st' ∨
+    Eventually (Host.step) (fun st' => Done rt S σ0 bs m0 st' ∨
       ∃ g', At2 k m0 80 (Out σ0 S 80 m0) NoH post (PostP rt σ0 S bs m0) g' st' (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by
   have hS80 : 80 ≤ S := by omega
@@ -398,7 +398,7 @@ theorem entry_step (hp : Placed code k) (hfg : FgB7Spec rt Sf) (hS : Sf + 80 ≤
 theorem post_step (hp : Placed code k) (hmc : MemcpySpec rt Sm) (hS : Sm + 80 ≤ S)
     (F : Facts rt S σ0 bs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S 80 m0) NoH post (PostP rt σ0 S bs m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done rt S σ0 bs m0 st' ∨
+    Eventually (Host.step) (fun st' => Done rt S σ0 bs m0 st' ∨
       ∃ g', At2 k m0 80 (Out σ0 S 80 m0) NoH post2 (Post2P rt σ0 S bs m0) g' st' (rtRel σ0.own)) st := by
   have hS80 : 80 ≤ S := by omega
   have hreg : (post.envAt k g st.data).regions = frameRs m0 := mid_regions syms_labs hA
@@ -541,7 +541,7 @@ theorem post_step (hp : Placed code k) (hmc : MemcpySpec rt Sm) (hS : Sm + 80 �
 theorem post2_step (hp : Placed code k) (F : Facts rt S σ0 bs m0) (hS80 : 80 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out σ0 S 80 m0) NoH post2 (Post2P rt σ0 S bs m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 bs m0) st := by
+    Eventually (Host.step) (Done rt S σ0 bs m0) st := by
   have hreg : (post2.envAt k g st.data).regions = frameRs m0 := mid_regions syms_labs hA
   have hb1 : (post2.envAt k g st.data).regions[1]? = some (reg m0 .rdi, 24) := by rw [hreg]; rfl
   obtain ⟨hdf, hhk, hn0, σ1, hrt, hq, hlt, hH, hlv, hbyt⟩ := hA.p

@@ -45,7 +45,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {g0 g : Nat → Bi
 /-- **The parts' drop** (925 to 931). -/
 theorem done_931 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hfree : FreeSpec c.rt c.S) (hx : PartsH c g0 x)
     (hE : x.E0 = slotsBlk x.T (g0 48) ++ E) (hG0 : HeldM c E x.G0) (hT : x.T < 2 ^ 64)
-    (hA : AtDone k c D c925 g0 x x.T (fun _ ↦ True) st) : Eventually (step1 Host.exe) (At931 k c D g0 x E) st := by
+    (hA : AtDone k c D c925 g0 x x.T (fun _ ↦ True) st) : Eventually (Host.step) (At931 k c D g0 x E) st := by
   obtain ⟨H, ss, ps, tm, hsv, g, hS, hst, hG, hH, -, hA⟩ := hA
   have hP : PAft c g0 _ _ g st.data := hA.p
   have h48 : g 48 = g0 48 := hP.ghosts 48 (by decide)
@@ -80,7 +80,7 @@ theorem plan_run (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) (hro : Loo
     (hfree : FreeSpec c.rt c.S) (hmal : MallocSpec c.rt c.S) (hcnt : (hs.flatMap (·.2)).length < 2 ^ 32)
     (hT : hs.length < 2 ^ 63) (wit : List (String × List (List LeanVM.Parameters.E)))
     (hx : PlanParts R c nc hs M D bl g E F ph) (h : PlanDone k c nc hs M D bl g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ pn hp, At931 k c D g (planPCx c nc hs wit g E F ph pn hp) E st') ∨ AllocAbort st') st := by
   have hT64 : eoTasks hs < 2 ^ 64 := by
     show (hs.length + 1023) / 1024 < 2 ^ 64

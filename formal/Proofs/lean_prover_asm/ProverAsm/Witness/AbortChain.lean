@@ -74,8 +74,8 @@ private theorem get_rsp (g : Reg64s) (v : BitVec 64) : (g.set64 .rsp v).get64 .r
 
 /-- **A push that is a step** writes the 8 bytes below RSP. -/
 theorem push_step {r : Reg64} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.push (.regOrMem (.reg (.low r .W64)))))))
-    (h : step1 Host.exe ⟨m, Host.addrOf k⟩ Q) :
-    step1 Host.exe ⟨m, Host.addrOf k⟩ fun s ↦ s.pc = Host.addrOf (k + 1) ∧ rspOf s.data = rspOf m - 8#64 ∧ reg s.data .rdi = reg m .rdi ∧ SameOutside m.dmem s.data.dmem (InRange (rspOf m - 8#64) 8) := by
+    (h : Host.step ⟨m, Host.addrOf k⟩ Q) :
+    Host.step ⟨m, Host.addrOf k⟩ fun s ↦ s.pc = Host.addrOf (k + 1) ∧ rspOf s.data = rspOf m - 8#64 ∧ reg s.data .rdi = reg m .rdi ∧ SameOutside m.dmem s.data.dmem (InRange (rspOf m - 8#64) 8) := by
   have hz := Sym.instr_size_pos hd
   have h := (step_at hd hz).1 h
   refine (step_at hd hz).2 ?_
@@ -91,8 +91,8 @@ theorem push_step {r : Reg64} (hd : Host.prog[k]? = some (.instr (.regular .W64 
 
 /-- **A call that is a step** goes to its label and writes the 8 bytes below RSP. -/
 theorem call_step {l : Label} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.call (.rel (.sub (.label l) .after_current_instruction))))))
-    (h : step1 Host.exe ⟨m, Host.addrOf k⟩ Q) :
-    step1 Host.exe ⟨m, Host.addrOf k⟩ fun s ↦ s.pc = Kraken.label! l ∧ rspOf s.data = rspOf m - 8#64 ∧ reg s.data .rdi = reg m .rdi ∧ SameOutside m.dmem s.data.dmem (InRange (rspOf m - 8#64) 8) := by
+    (h : Host.step ⟨m, Host.addrOf k⟩ Q) :
+    Host.step ⟨m, Host.addrOf k⟩ fun s ↦ s.pc = Kraken.label! l ∧ rspOf s.data = rspOf m - 8#64 ∧ reg s.data .rdi = reg m .rdi ∧ SameOutside m.dmem s.data.dmem (InRange (rspOf m - 8#64) 8) := by
   have hz := Sym.instr_size_pos hd
   have h := (step_at hd hz).1 h
   refine (step_at hd hz).2 ?_
@@ -108,7 +108,7 @@ theorem call_step {l : Label} (hd : Host.prog[k]? = some (.instr (.regular .W64 
 
 /-- **A move between registers**, not to RSP. -/
 theorem mov_step {d s : Reg64} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.mov (.reg (.low d .W64)) (.regOrMem (.reg (.low s .W64))))))) (hr : d ≠ .rsp) :
-    step1 Host.exe ⟨m, Host.addrOf k⟩ fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (d ≠ .rdi → reg st.data .rdi = reg m .rdi) ∧ st.data.dmem = m.dmem := by
+    Host.step ⟨m, Host.addrOf k⟩ fun st ↦ st.pc = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf m ∧ (d ≠ .rdi → reg st.data .rdi = reg m .rdi) ∧ st.data.dmem = m.dmem := by
   have hz := Sym.instr_size_pos hd
   refine (step_at hd hz).2 ?_
   simp only [Directives.interp, Directive.interp, Instr.interp, Kraken.X64.Operation.interp, Operand.interp, RegOrMem.interp, MachineData.set, MachineData.setReg, Kraken.Effects.All]
@@ -116,7 +116,7 @@ theorem mov_step {d s : Reg64} (hd : Host.prog[k]? = some (.instr (.regular .W64
 
 /-- **A test of a register with itself.** -/
 theorem test_step {r : Reg64} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.test (.reg (.low r .W64)) (.regOrMem (.reg (.low r .W64))))))) (h0 : reg m r ≠ 0) :
-    step1 Host.exe ⟨m, Host.addrOf k⟩ fun s ↦ s.pc = Host.addrOf (k + 1) ∧ s.data.dmem = m.dmem ∧ s.data.regs = m.regs ∧ s.data.status.zf = false := by
+    Host.step ⟨m, Host.addrOf k⟩ fun s ↦ s.pc = Host.addrOf (k + 1) ∧ s.data.dmem = m.dmem ∧ s.data.regs = m.regs ∧ s.data.status.zf = false := by
   have hz := Sym.instr_size_pos hd
   refine (step_at hd hz).2 ?_
   simp only [Directives.interp, Directive.interp, Instr.interp, Kraken.X64.Operation.interp, Operand.interp, RegOrMem.interp, Kraken.Effects.All]
@@ -128,7 +128,7 @@ theorem test_step {r : Reg64} (hd : Host.prog[k]? = some (.instr (.regular .W64 
 
 /-- **A jump that is taken.** -/
 theorem jnz_step {l : Label} (hd : Host.prog[k]? = some (.instr (.regular .W64 .W64 (.jcc .nz l)))) (h0 : m.status.zf = false) :
-    step1 Host.exe ⟨m, Host.addrOf k⟩ (· = ⟨m, Kraken.label! l⟩) := by
+    Host.step ⟨m, Host.addrOf k⟩ (· = ⟨m, Kraken.label! l⟩) := by
   have hz := Sym.instr_size_pos hd
   refine (step_at hd hz).2 ?_
   simp only [Directives.interp, Directive.interp, Instr.interp, Kraken.X64.Operation.interp, CondCode.interp, h0, Bool.not_false, ↓reduceIte, Kraken.Effects.All]
@@ -145,7 +145,7 @@ theorem label_next {G : List Directive} {e : Nat} {l : Label} (hG : Placed G k) 
   exact (hG.label h).trans (h1.trans (by simp)).symm
 
 /-- **The loop does not leave its state.** -/
-theorem back_step (hp : Placed backCode k) (m : MachineData) : step1 Host.exe ⟨m, Host.addrOf (k + 2)⟩ (· = ⟨m, Host.addrOf (k + 2)⟩) := by
+theorem back_step (hp : Placed backCode k) (m : MachineData) : Host.step ⟨m, Host.addrOf (k + 2)⟩ (· = ⟨m, Host.addrOf (k + 2)⟩) := by
   have hd := at_index hp (e := 2) rfl
   have h2 : Kraken.label! ".Lcw_halt" = Host.addrOf (k + 2) := label_next hp (e := 1) rfl
   rw [← h2]
@@ -185,7 +185,7 @@ end
 variable {k0 k1 k2 k3 k4 : Nat} {r : BitVec 64} {d : DataMem} {a b : MachineState}
 
 /-- **One step of the chain.** -/
-theorem In.step (hp : ChainPlaced k0 k1 k2 k3 k4) (h : In k0 k1 k2 k3 k4 r d a) (hq : ∃ Q, step1 Host.exe a Q) (hs : StepTo Host.exe a b) : In k0 k1 k2 k3 k4 r d b := by
+theorem In.step (hp : ChainPlaced k0 k1 k2 k3 k4) (h : In k0 k1 k2 k3 k4 r d a) (hq : ∃ Q, Host.step a Q) (hs : StepTo Host.exe a b) : In k0 k1 k2 k3 k4 r d b := by
   obtain ⟨Q, hq⟩ := hq
   obtain ⟨mb, pb⟩ := b
   cases h with

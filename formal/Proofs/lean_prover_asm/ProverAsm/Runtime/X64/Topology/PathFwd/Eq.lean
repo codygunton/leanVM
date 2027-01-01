@@ -89,7 +89,7 @@ theorem early (F : Fn S 32 32 NoG [] m0) (hd : m0.df = false) {E : Env} {L : SSt
 /-- **After `bcmp`.** -/
 theorem back (hp : NativeRustcX64.Placed code k) (F : Fn S 32 8 NoG rs m0) (hI : In S 32 NoG rs kp m0 st.data)
     (hpc : st.pc = Host.addrOf (k + 29)) (hsp : reg st.data .rsp = fr 32 m0 + BitVec.ofNat 64 8) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       MemEff S NoG m0 st'.data ∧ ((reg st'.data .rax).toNat % 2 ^ 8 = 0 ∨ (reg st.data .rax).setWidth 32 = 0)) st := by
   refine In.walk hp F hI [] [] (fun _ h ↦ nomatch h) .nil (fun _ h ↦ nomatch h) wBack 0 [] (by decide +kernel)
     ⟨rfl, trivial⟩ rfl hpc (fun E hE ↦ ⟨hsp.trans (hE.ptr (r := 0) rfl rfl).symm, trivial⟩) (fun _ _ ↦ trivial)

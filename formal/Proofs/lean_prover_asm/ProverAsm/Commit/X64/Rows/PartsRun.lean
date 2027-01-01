@@ -122,7 +122,7 @@ sym_walk wHd := run code jtQ cutsQ hd.i hd.S
 theorem hd_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n ps xs w m0) (hls : N - deep < 64)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) hd (AtHd rt σ0 m0 N deep n ps cap i parts) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => (∃ r g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) tl
+    Eventually (Host.step) (fun st' => (∃ r g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) tl
         (AtTl rt σ0 m0 N deep n ps cap i parts r) g st' (rtRel σ0.own)) ∨
       ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) inr (AtIn rt σ0 m0 N deep n ps cap i parts 1) g st'
         (rtRel σ0.own)) st := by
@@ -170,7 +170,7 @@ sym_walk wIn := run code jtQ cutsQ inr.i inr.S
 theorem inr_run (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n ps xs w m0) (hls : N - deep < 64) :
     ∀ f j, i + j + f + 1 = ps.length → ∀ g st, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) inr
       (AtIn rt σ0 m0 N deep n ps cap i parts j) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (fun st' => ∃ r g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) tl
+      Eventually (Host.step) (fun st' => ∃ r g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) tl
         (AtTl rt σ0 m0 N deep n ps cap i parts r) g st' (rtRel σ0.own)) st
   | f, j, hf, g, st, hA => by
     have hC := hW.ctx hS
@@ -328,7 +328,7 @@ sym_walk wPsh := run code jtQ cutsQ psh.i psh.S
 theorem psh_step (hp : Placed code k) (hS : 608 ≤ S) (hW : ArmPre rt S σ0 N n ps xs w m0)
     (hA : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) psh (AtPsh rt σ0 m0 N deep n ps cap i parts r) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => (∃ parts g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) dn
+    Eventually (Host.step) (fun st' => (∃ parts g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) dn
         (AtDn rt σ0 m0 N deep n ps cap parts) g st' (rtRel σ0.own)) ∨
       ∃ parts g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) hd (AtHd rt σ0 m0 N deep n ps cap (i + r) parts) g st'
         (rtRel σ0.own)) st := by

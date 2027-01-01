@@ -157,8 +157,8 @@ theorem ext_call (hp : Placed code k) (c : Ctx a s level ba b w rounds m0)
       NativeRustcVm.Layout.Same st.data.dmem st'.data.dmem (pA m0) whirBytes →
       (∀ {s' : TState}, TStateAt st.data.dmem (tA m0) a s' →
         TStateAt st'.data.dmem (tA m0) a s') →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hat := c.at_call (o := 0) (by omega) hf
   have hle : 2256 + bufEWExtendStack ≤ finalLevelStack := by decide
   have hbin := c.inLoc (o := 0) (by omega) hf hle (j := j) (n := 728) (by omega) (by omega)

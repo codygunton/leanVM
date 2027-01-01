@@ -49,7 +49,7 @@ theorem load_word {env : Env} {d : DataMem} (hd : env.mem0 = d)
 
 /-- **From the entry to `b`.** -/
 theorem b_step (hp : Placed code k) (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => ∃ g, At2 k m0 56 NoOut NoH b (PB rt σ xs) g st) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre hS
   obtain ⟨-, hlen, hv, -, -, -, hxs, -, -⟩ := id hpre

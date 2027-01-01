@@ -56,7 +56,7 @@ theorem set_end (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (he :
     (hR : σ0.live.Perm ([] ++ R)) {sp sc cnt cap q : BitVec 64} (hpc : st.pc = Host.addrOf (k + 2605))
     (h : SetHeld rt S σ0 tb R m0 (wordsBlk q cap.toNat ++ bufBlk sp sc.toNat) [(56, sp), (64, cnt), (104, sc)] st.data)
     (hc : CountOk cnt) (hbx : reg st.data .rbx = q) (h13 : reg st.data .r13 = cap) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 tb m0) st := by
   obtain ⟨σ, ctrl, t, hC, hin, hok⟩ := h
   have hlt : ∀ {a : BitVec 64} {v : Nat}, WordAt st.data.dmem a 8 v → (BitVec.ofNat 64 v).toNat = v := fun {a v} hw ↦ by
     have hv : v < 2 ^ 64 := by
@@ -107,7 +107,7 @@ theorem list_end (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hre
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hR : σ0.live.Perm ([] ++ R))
     {sp sc cnt c0 k0 k1 A : BitVec 64} {n : Nat} (hc : CountOk cnt)
     (h : AtPart rt S k σ0 tb R m0 (listW sp cnt sc c0 0#64 0#64 0#64 k0 k1) (bufBlk sp sc.toNat) A n 0 st) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 tb m0) st := by
   refine Eventually.bind (list_run hp hre he hS ⟨_, _, _, _, _, _, _, _, _, rfl⟩ h) fun st1 h1 ↦ ?_
   rcases h1 with ⟨hpc, σ, cap, q, hC, hle⟩ | ⟨hpc, σ, cap, q, hC, hdi⟩ | h1
   · refine Eventually.bind (hs.siblings σ0 R m0 he hR st1 (siblings_start hpc hc hC hle)) fun st2 h2 ↦ ?_
@@ -128,7 +128,7 @@ theorem list_end (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hre
 /-- **From the count**, at `637`. -/
 theorem count_end' (hp : NativeRustcX64.Placed code k) (hfr : FreeSpec rt S') (hre : ReserveUsizeSpec rt S') (hs : Segments rt S k tb)
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S) (hR : σ0.live.Perm ([] ++ R)) (h : Counted rt S k σ0 tb R m0 st) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 tb m0) st := by
   refine Eventually.bind (hs.status σ0 R m0 he hR st h) fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨⟨hpc, σ, hC⟩, hc⟩ | h1
   · refine Eventually.bind (hs.key σ0 R m0 he hR st1 h1) fun st2 h2 ↦ ?_
@@ -152,13 +152,13 @@ theorem perf_cores_of_segments [Host] {rt : Runtime} {S S' k : Nat} {tb e : BitV
   have hR : σ0.live.Perm ([] ++ σ0.live) := .refl _
   have hS1 : fsz ≤ S := by omega
   have quota : ∀ {st : MachineState}, BufOnly rt S k σ0 tb σ0.live m0 526 st →
-      Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := fun ⟨_, _, hpc, _, hC⟩ ↦
+      Eventually (Host.step) (Goal rt S σ0 tb m0) st := fun ⟨_, _, hpc, _, hC⟩ ↦
     Eventually.bind (count_run hp hes hsy haf hfr he hS hC hpc) fun _ h ↦ count_end' hp hfr hre hs he hS hR h
   have none : ∀ {st : MachineState}, BufOnly rt S k σ0 tb σ0.live m0 524 st →
-      Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) st := fun h ↦
+      Eventually (Host.step) (Goal rt S σ0 tb m0) st := fun h ↦
     Eventually.bind (e524_run hp he hS1 h) fun _ h ↦ quota h
   rw [show Kraken.label! perfCoresLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
-  show Eventually (step1 Host.exe) (Goal rt S σ0 tb m0) _
+  show Eventually (Host.step) (Goal rt S σ0 tb m0) _
   refine Eventually.bind (hs.read σ0 σ0.live m0 he hR _ ⟨rfl, rfl⟩) fun st1 h1 ↦ ?_
   rcases h1 with h1 | ⟨h1, hd⟩ | h1 | h1
   · refine Eventually.bind (hs.fold σ0 σ0.live m0 he hR st1 h1) fun st2 h2 ↦ ?_

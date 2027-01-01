@@ -122,8 +122,8 @@ theorem walk_meets [Host] {code : List Directive} {jt : List (Nat × Nat)} {k : 
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data)
     {R : MachineState → Prop}
     (cont : ∀ sp ∈ sps, ∀ (lf : Leaf) st', LeafIs lf sp → lf.Holds env k st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨lv, hrun, hmt⟩ := hw
   exact walk_cases hpl hrun hwf (retOk_of_meets hret hmt hc) hpc hm fun lf hlf st' h ↦
     let ⟨sp, hsp, his⟩ := meets_mem hmt lf hlf

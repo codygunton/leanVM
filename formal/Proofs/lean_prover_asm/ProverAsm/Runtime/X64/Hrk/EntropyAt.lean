@@ -103,7 +103,7 @@ omit [Host] in
 theorem one_sat {C : Label → MachineData → MachineData → Prop} {l : Label} {c r : MachineData} (h : C l c r) : Seen.Le (V.one l c r) (V.sat C) := by
   constructor <;> rintro _ _ ⟨h1, rfl, rfl, rfl⟩ <;> exact ⟨h1, h⟩
 
-theorem laterF_of_eventually (ht : Trace t) {B : Nat → Prop} (hB : ∀ i j, i ≤ j → B i → B j) (h : Eventually (step1 Host.exe) (LaterF V t p A X G B F) s) : LaterF V t p A X G B F s := fun i hp hi hb hF ↦ by
+theorem laterF_of_eventually (ht : Trace t) {B : Nat → Prop} (hB : ∀ i j, i ≤ j → B i → B j) (h : Eventually (Host.step) (LaterF V t p A X G B F) s) : LaterF V t p A X G B F s := fun i hp hi hb hF ↦ by
   obtain ⟨j, h1, h2⟩ := h.along_trace ht hi
   obtain ⟨k, h3, h4⟩ := h2 j (Nat.le_trans hp h1) rfl (hB i j h1 hb) (hF.trans (sat_mono fun _ _ _ ⟨hx, ha, a, b, h1', h2', h3', h4'⟩ ↦ ⟨hx, ha, a, b, h1', h2', by omega, h4'⟩))
   exact ⟨k, Nat.le_trans h1 h3, h4⟩
@@ -142,7 +142,7 @@ theorem keeps_at (ht : Trace t) {Cm : CallRel} {U : AskRel} {I : RtState → Dat
     exact ⟨k, Nat.le_trans hij h4, h5⟩
 
 /-- **With contracts by which each call returns, no request is without a return.** -/
-theorem BlockedAt.not_of_comes (ht : Trace t) {Z : BitVec 64 → Prop} {i : Nat} (h : ∀ (l : Label) (c : MachineData), A l (retOf c) → Z (rspOf c) → t i = ⟨c, Kraken.label! l⟩ → Eventually (step1 Host.exe) (BackFrom c) ⟨c, Kraken.label! l⟩) : ¬ BlockedAt t A Z i := fun ⟨l, c, h1, h2, h3, h4⟩ ↦ by
+theorem BlockedAt.not_of_comes (ht : Trace t) {Z : BitVec 64 → Prop} {i : Nat} (h : ∀ (l : Label) (c : MachineData), A l (retOf c) → Z (rspOf c) → t i = ⟨c, Kraken.label! l⟩ → Eventually (Host.step) (BackFrom c) ⟨c, Kraken.label! l⟩) : ¬ BlockedAt t A Z i := fun ⟨l, c, h1, h2, h3, h4⟩ ↦ by
   obtain ⟨j, h5, h6⟩ := (h l c h1 h2 h3).along_trace ht h3
   refine h4 j (Nat.lt_of_le_of_ne h5 fun h ↦ ?_) h6
   have h7 := h6.2
@@ -183,7 +183,7 @@ private theorem leaf_later {Cm : CallRel} {U : AskRel} {I : RtState → DataMem 
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
     (hL : HrkCallsWith rt Cm U S0 e V) (ht : Trace t) (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem)
-    (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (step1 Host.exe) (Later t p G) r)
+    (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (Host.step) (Later t p G) r)
     (hG : ∀ i k, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) {i : Nat} (hi : p ≤ i) (hs : t i = ⟨m, Kraken.label! hashmapRandomKeysLabel⟩) {B C : Nat → Nat → Prop} {q : Nat} (hq : B q i)
     (hK : ∀ G' : Nat → Prop, (∀ k, i ≤ k → G k → G' k) → Keeps rt Cm U I V (LeafSite k ko) e (OwnRsp m) (fun n ↦ LaterF V t i (LeafSite k ko) (stopRsp m) G' (B n)) (fun n ↦ LaterF V t i (LeafSite k ko) (stopRsp m) G' (C n)))
     (hB : ∀ i j, i ≤ j → B q i → B q j) : ∃ k, i ≤ k ∧ G k := by
@@ -210,7 +210,7 @@ private theorem leaf_ends {Cm : CallRel} (hS : 832 + S0 ≤ S)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
     (hL : HrkCallsWith rt Cm (fun _ _ _ _ ↦ True) S0 e V) (ht : Trace t) (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem)
-    (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (step1 Host.exe) (Later t p G) r)
+    (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (Host.step) (Later t p G) r)
     (hG : ∀ i k, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k)
     (hE : ∀ i, p ≤ i → EntropyEndless t i e m → G i)
     (com : ∀ {i st P l} j, p ≤ i → t i = ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ → i ≤ j → t j = st → st.pc = Kraken.label! l → LeafSite k ko l (retOf st.data) → OwnRsp m (rspOf st.data) → Cm st P → (∃ j', j ≤ j' ∧ P (t j')) ∨ G j) :
@@ -231,7 +231,7 @@ theorem hashmap_random_keys_ends (hS : 832 + S0 ≤ S)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
     (hL : HrkCalls rt S0 e V) (ht : Trace t) (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem)
-    (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (step1 Host.exe) (Later t p G) r)
+    (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (Host.step) (Later t p G) r)
     (hG : ∀ i k, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k)
     (hE : ∀ i, p ≤ i → EntropyEndless t i e m → G i) : Later t p G ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ :=
   leaf_ends hS hp hpn hpd hpo hpi hpc hL ht hm hpm K hG hE fun _ _ _ _ h _ _ _ hc ↦ .inl (hc.along_trace ht h)
@@ -243,7 +243,7 @@ theorem hashmap_random_keys_on (hS : 832 + S0 ≤ S)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
     (hL : HrkCallsOn t rt S0 e V) (ht : Trace t) (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem)
-    (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (step1 Host.exe) (Later t p G) r)
+    (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (Host.step) (Later t p G) r)
     (hG : ∀ i k, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k)
     (hE : ∀ i, p ≤ i → EntropyEndless t i e m → G i)
     (hB : ∀ i k, p ≤ i → EntropyBlocked t i m k → G k) : Later t p G ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ :=
@@ -257,7 +257,7 @@ theorem hashmap_random_keys_later (hS : 832 + S0 ≤ S)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
     (hL : HrkLibc R S0 e V) (ht : Trace t) (hm : LeafPre rt S σ m) (hpm : PathMaskAt m.dmem)
-    (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (step1 Host.exe) (Later t p G) r)
+    (K : ∀ r : MachineState, r.pc = retOf m → rspOf r.data = rspOf m + 8#64 → LeafPost rt S σ m r.data → Eventually (Host.step) (Later t p G) r)
     (hG : ∀ i k, p ≤ i → i ≤ k → EntropyAt t i V e m k → G k) : Later t p G ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ := fun _ hi hs ↦
   leaf_later (I := R.Left) hS hp hpn hpd hpo hpi hpc hL.lowers ht hm hpm K hG hi hs (B := fun _ _ ↦ True) (C := fun _ _ ↦ True) (q := 0) trivial
     (fun _ _ ↦ keeps_at ht (fun _ ↦ Main.own_ne) (fun _ _ h _ _ _ hc ↦ .inl (hc.along_trace ht h)) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ _ _ ↦ trivial) (fun _ _ _ ↦ trivial) (fun _ _ _ _ _ _ _ ↦ trivial) (fun h _ ↦ (R.total _ _ h).imp fun _ h ↦ ⟨h, fun _ _ ↦ trivial⟩) (fun h h' ↦ R.frame _ _ _ _ h h')

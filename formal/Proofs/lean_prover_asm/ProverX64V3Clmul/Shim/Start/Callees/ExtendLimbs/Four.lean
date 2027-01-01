@@ -45,7 +45,7 @@ theorem four_regs {R j : Nat} {g : Nat → BitVec 64} {st : MachineState}
 `one` at element `R`, or `fin`. -/
 theorem four_step (F : Facts rt S σ vs m0) (hp : Placed code k) {R j : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (OutE σ S m0 vs) NoH four (PF rt σ vs m0 R j) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k m0 48 (OutE σ S m0 vs) NoH four
+    Eventually (Host.step) (fun st' ↦ (∃ g', At2 k m0 48 (OutE σ S m0 vs) NoH four
         (PF rt σ vs m0 R (j + 1)) g' st') ∨
       (∃ g', At2 k m0 48 (OutE σ S m0 vs) NoH one (PO rt σ vs m0 R) g' st') ∨
       ∃ g', At2 k m0 48 (OutE σ S m0 vs) NoH fin (PE rt σ vs m0) g' st') st := by
@@ -132,7 +132,7 @@ theorem four_step (F : Facts rt S σ vs m0) (hp : Placed code k) {R j : Nat} {g 
 theorem four_loop (F : Facts rt S σ vs m0) (hp : Placed code k) {R : Nat} :
     ∀ d j g st, R - 4 * j = d →
       At2 k m0 48 (OutE σ S m0 vs) NoH four (PF rt σ vs m0 R j) g st →
-      Eventually (step1 Host.exe) (fun st' ↦
+      Eventually (Host.step) (fun st' ↦
         (∃ g', At2 k m0 48 (OutE σ S m0 vs) NoH one (PO rt σ vs m0 R) g' st') ∨
         ∃ g', At2 k m0 48 (OutE σ S m0 vs) NoH fin (PE rt σ vs m0) g' st') st := by
   intro d

@@ -447,7 +447,7 @@ theorem jn_cl (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hK : xs.length ≤ Kn
     (hcall : Sy.reg .rsp = some (.ptr 0 0) ∧ Sy.reg .rdi = some (.var 20) ∧ Sy.reg .rsi = some (.var 3) ∧
       Sy.reg .rdx = some (shl5 (.var 32)))
     (hc : CmpOp.apply .eq .W64 (g 29) (g 21) = true) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k D (PCl side m0 xs rm L A cur B)) s := by
+    Eventually (Host.step) (AtQ rt σ S m0 k D (PCl side m0 xs rm L A cur B)) s := by
   obtain ⟨-, -, -, -, -, pp, X, Y, h, hsm⟩ := hA.p
   obtain ⟨c0, c1, c2, c3⟩ := hcall
   have hl := h.loop.size
@@ -494,9 +494,9 @@ theorem jn_cl (hb : Base rt S σ xs rm m0) (hS : F ≤ S) (hK : xs.length ≤ Kn
 
 /-- The scan ends: an entry a turn. -/
 theorem scan_run {Pi Ss : Nat → MachineState → Prop} {J : MachineState → Prop} {t : Nat}
-    (hlt : ∀ i st, Pi i st → i < t) (hpi : ∀ i st, Pi i st → Eventually (step1 Host.exe) (Ss i) st)
-    (hs : ∀ i st, Ss i st → Eventually (step1 Host.exe) (fun s => Pi (i + 1) s ∨ J s) st) :
-    ∀ n i st, t - i ≤ n → Pi i st → Eventually (step1 Host.exe) J st
+    (hlt : ∀ i st, Pi i st → i < t) (hpi : ∀ i st, Pi i st → Eventually (Host.step) (Ss i) st)
+    (hs : ∀ i st, Ss i st → Eventually (Host.step) (fun s => Pi (i + 1) s ∨ J s) st) :
+    ∀ n i st, t - i ≤ n → Pi i st → Eventually (Host.step) J st
   | 0, i, st, hn, h => absurd (hlt i st h) (by omega)
   | n + 1, i, st, hn, h => Eventually.bind (hpi i st h) fun _ h1 => Eventually.bind (hs i _ h1) fun _ h2 =>
       h2.elim (scan_run hlt hpi hs n (i + 1) _ (by omega)) fun h3 => .done _ h3

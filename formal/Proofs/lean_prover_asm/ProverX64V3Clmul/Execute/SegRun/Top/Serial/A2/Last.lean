@@ -59,10 +59,10 @@ theorem last_walk (G : Lib X.c) (L : A2Lib X.c) (hLow : LowOk X.c) (H : AwI X X.
     (hq : q = segmentCount n X.c.threads) (hst : 0 < p.stride) (hcu : min p.at2.cursors.length p.dcur.length < 2 ^ 60)
     (hpos : 0 < w.1.used) (hstop : ∀ st', AllocAbort st' → R st')
     (hA : X.At fe [] (fun _ _ ↦ True) g st)
-    (kD : ¬ unseenIsEmpty w p (bounds n q) = true → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st')
+    (kD : ¬ unseenIsEmpty w p (bounds n q) = true → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st')
     (kR : unseenIsEmpty w p (bounds n q) = true → ∀ b gS dS g' st', RdyI X p n q hc hd ha b w es gS dS g' st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hX := H.ok
   have P := H.pred
   have hcl := H.core.going.go.counts.2
@@ -80,7 +80,7 @@ theorem last_walk (G : Lib X.c) (L : A2Lib X.c) (hLow : LowOk X.c) (H : AwI X X.
     (fun hn ↦ kD fun hun ↦ hn (noOwn_of hM (by omega) (by omega) hun)) fun hno g3 st3 h3 ↦ ?_
   -- the middle frames, in either copy of the scan
   have key : ∀ {A C D : Cut2}, Twin A C D → X.At A [(b, 8 * (q + 1))] (FsQ b n q p w.1 hm 1) g3 st3 →
-      Eventually (step1 Host.exe) R st3 := fun hT h3 ↦ by
+      Eventually (Host.step) R st3 := fun hT h3 ↦ by
     refine frames_walk hT hX G.free M hcl (P.frN F) B h3 (fun hbd g4 st4 h4 ↦ ?_) fun hn ↦ kD fun hun ↦ hn (bdDone_of hun)
     obtain ⟨hgs, -, ⟨σ, hS⟩, ⟨hF, h280, h282, -, -⟩, h302⟩ := h4.p
     have hg4 := hgs.base hX

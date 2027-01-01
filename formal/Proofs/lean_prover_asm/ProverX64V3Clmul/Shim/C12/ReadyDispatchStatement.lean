@@ -28,7 +28,7 @@ def readyDispatchSelection [Host] {code : List Directive} {K : DispSite}
   NativeRustcX64.Placed code k → Sd + drainFrame + 8 ≤ c.S → Sw + 8 ≤ c.S →
   FutexWakeSpec Sw → ∀ (lines : Nat → BitVec 64 × Nat) (σ : RtState) st,
     AtHeadK K k c σ lines n st →
-    Eventually (step1 Host.exe) (fun u ↦
+    Eventually (Host.step) (fun u ↦
       (2 ≤ n ∧ 2 ≤ c.X.T ∧ AtDrain K k c n Sd st.data u) ∨
       ((n < 2 ∨ c.X.T < 2) ∧ AtInl K k c D.rs st.data u)) st
 

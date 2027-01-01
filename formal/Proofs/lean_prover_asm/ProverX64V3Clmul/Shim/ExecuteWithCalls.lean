@@ -32,7 +32,7 @@ variable [Host] {V : ExecVocab} {Z : BitVec 64 → Prop} {σz : RtState} {mz : M
 theorem AtFirstOnce.rest {Stp : MachineState → Prop} (h : AtFirstOnce k m0 st1) (hp : Placed code k) (hone : ExecuteOnceSharedIn Stp V PR R XR rt Sc x Z σz mz)
     (hrun : OnceRuns C R x program) (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) (h1 : st2.pc = retOf st1.data)
     (h2 : rspOf st2.data = rspOf st1.data + 8#64) (h3 : ExecuteOncePost V R XR rt Sc σ0 H0 program true st1.data st2.data) :
-    Eventually (step1 Host.exe) (fun st ↦ Done V C XR rt S σ0 H0 x program m0 st ∨ Stp st) st2 := by
+    Eventually (Host.step) (fun st ↦ Done V C XR rt S σ0 H0 x program m0 st ∨ Stp st) st2 := by
   obtain ⟨g, hA⟩ := h.back hS H h1 h2 h3
   refine (after1_step (C := C) hp hone hrun hS H hA).bind fun st h ↦ ?_
   rcases h with h | h | ⟨g, h⟩

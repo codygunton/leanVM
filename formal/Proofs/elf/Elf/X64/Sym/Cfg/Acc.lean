@@ -50,7 +50,7 @@ theorem _root_.Eventually.envCongr {env env' : Env} (hr : env.regions = env'.reg
 
 /-- **`Spec` under any step relation `tr`**: from `entry`, from each state `P` holds of, the run under
 `tr` returns, RSP 8 above, in a state `Q` relates to the entry's. `Spec entry P Q` is
-`SpecR (step1 Host.exe) entry P Q`. -/
+`SpecR (Host.step) entry P Q`. -/
 def SpecR (tr : MachineState → (MachineState → Prop) → Prop) (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
   ∀ m, P m → Eventually tr (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data)

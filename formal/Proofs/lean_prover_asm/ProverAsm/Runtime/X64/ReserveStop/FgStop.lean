@@ -72,15 +72,15 @@ return with the alignment `1`; RAX not null: to the return with the tag `0`. -/
 def AllocReturned [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData)
     (st1 r : MachineState) : Prop :=
   r.pc = retOf st1.data ∧ rspOf r.data = rspOf st1.data + 8#64 ∧
-    ((reg r.data .rax = 0#64 ∧ Eventually (step1 Host.exe) (DoneErr rt S σ0 m0 1#64) r) ∨
-     (reg r.data .rax ≠ 0#64 ∧ Eventually (step1 Host.exe) (DoneOk rt S σ0 m0) r))
+    ((reg r.data .rax = 0#64 ∧ Eventually (Host.step) (DoneErr rt S σ0 m0 1#64) r) ∨
+     (reg r.data .rax ≠ 0#64 ∧ Eventually (Host.step) (DoneOk rt S σ0 m0) r))
 
 /-- **`finish_grow`'s stops, told apart.** -/
 def FgStopRes [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData)
     (st : MachineState) : Prop :=
   (2 ^ 63 ≤ (reg m0 .rcx).toNat ∧ DoneErr rt S σ0 m0 0#64 st) ∨
   ((reg m0 .rcx).toNat < 2 ^ 63 ∧ AllocEntered k m0 st ∧
-    Eventually (step1 Host.exe) (AllocReturned rt S σ0 m0 st) st)
+    Eventually (Host.step) (AllocReturned rt S σ0 m0 st) st)
 
 end
 
@@ -152,7 +152,7 @@ theorem post_leaf_errW {i : Nat} {g : Nat → BitVec 64} {st st' : MachineState}
 theorem postR_stepW (hp : NativeRustcX64.Placed code k) (hS : 32 ≤ S)
     (hpre : FgPreFs rt S 1 σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S 1 m0) NoH postR (PostP rt True σ0 S 1 m0) g st (rtRel (Rls σ0 1 m0))) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (g 20 = 0 ∧ DoneErr rt S σ0 m0 1#64 st') ∨ (g 20 ≠ 0 ∧ DoneOk rt S σ0 m0 st')) st := by
   have hb1 := mid_region1 (k := k) (i := 18) (ret := 0) (rax := [(.rax, .var 20)]) (d := st.data) hA.fixed
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostRW ⟨trivial, trivial, trivial⟩ ?_
@@ -170,7 +170,7 @@ theorem postR_stepW (hp : NativeRustcX64.Placed code k) (hS : 32 ≤ S)
 theorem postM_stepW (hp : NativeRustcX64.Placed code k) (hS : 32 ≤ S)
     (hpre : FgPreFs rt S 1 σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S 1 m0) NoH postM (PostP rt True σ0 S 1 m0) g st (rtRel (Rls σ0 1 m0))) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (g 20 = 0 ∧ DoneErr rt S σ0 m0 1#64 st') ∨ (g 20 ≠ 0 ∧ DoneOk rt S σ0 m0 st')) st := by
   have hb1 := mid_region1 (k := k) (i := 28) (ret := 0) (rax := [(.rax, .var 20)]) (d := st.data) hA.fixed
   refine At2.walk hp hA (cuts := []) (jt := jumpTable code) wPostMW ⟨trivial, trivial, trivial⟩ ?_
@@ -194,9 +194,9 @@ theorem returned_of_post {st1 st2 : MachineState} {i : Nat} {g : Nat → BitVec 
     (hrsp1 : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 32)
     (hA : At2 k m0 32 (Out σ0 S 1 m0) NoH (mid i 0 [(.rax, .var 20)]) (PostP rt True σ0 S 1 m0) g st2
       (rtRel (Rls σ0 1 m0)))
-    (hD : Eventually (step1 Host.exe) (fun st' =>
+    (hD : Eventually (Host.step) (fun st' =>
       (g 20 = 0 ∧ DoneErr rt S σ0 m0 1#64 st') ∨ (g 20 ≠ 0 ∧ DoneOk rt S σ0 m0 st')) st2) :
-    Eventually (step1 Host.exe) (AllocReturned rt S σ0 m0 st1) st2 := by
+    Eventually (Host.step) (AllocReturned rt S σ0 m0 st1) st2 := by
   have hrax : reg st2.data .rax = g 20 := hA.m.regs .rax (.var 20) rfl
   refine .done _ ⟨hA.pc.trans (by rw [hpc1]; rfl), by rw [rsp_post hA, hrsp1], ?_⟩
   by_cases h0 : g 20 = 0
@@ -207,8 +207,8 @@ theorem returned_of_post {st1 st2 : MachineState} {i : Nat} {g : Nat → BitVec 
 theorem mal_stepW (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hS : Sr + 32 ≤ S)
     (hpre : FgPreFs rt S 1 σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 32 (Out σ0 S 1 m0) NoH mal (MalP rt σ0 1 m0) g st) :
-    Eventually (step1 Host.exe) (fun st1 => (reg m0 .rcx).toNat < 2 ^ 63 ∧ AllocEntered k m0 st1 ∧
-      Eventually (step1 Host.exe) (AllocReturned rt S σ0 m0 st1) st1) st := by
+    Eventually (Host.step) (fun st1 => (reg m0 .rcx).toNat < 2 ^ 63 ∧ AllocEntered k m0 st1 ∧
+      Eventually (Host.step) (AllocReturned rt S σ0 m0 st1) st1) st := by
   have hS32 : 32 ≤ S := by omega
   have hreg : (mal.envAt k g st.data).regions = frameRs m0 := mid_regions hA
   obtain ⟨hdf, hc0, hb, hinv0, hgs0, hh0⟩ := hA.p
@@ -233,7 +233,7 @@ theorem mal_stepW (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) 
     rw [hm.regs .rdi (.var 2) rfl, nb_eq hA.fixed]; rfl
   have hrdi' : reg st1.data .rdi = reg m0 .rcx :=
     (hm.regs .rdi (.var 2) rfl).trans (hA.fixed.regs .rcx)
-  have hE : Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 32 (Out σ0 S 1 m0) NoH postM
+  have hE : Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 32 (Out σ0 S 1 m0) NoH postM
       (PostP rt True σ0 S 1 m0) g' st2 (rtRel (Rls σ0 1 m0))) st1 := by
     refine Eventually.mono (At2.call hA.toRel hm hpc (hmalT σ0)
       ⟨hPc, hrdi, hm.df.trans hdf⟩ rfl (σ := [])
@@ -279,11 +279,11 @@ with the alignment `0`; capacity `0` goes to `mal`; else the call of `realloc`, 
 as told. -/
 theorem entry_stepW (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr) (hS : Sr + 32 ≤ S)
     (hpre : FgPreFs rt S 1 σ0 m0) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (2 ^ 63 ≤ (reg m0 .rcx).toNat ∧ DoneErr rt S σ0 m0 0#64 st') ∨
       (∃ g', At2 k m0 32 (Out σ0 S 1 m0) NoH mal (MalP rt σ0 1 m0) g' st') ∨
       ((reg m0 .rcx).toNat < 2 ^ 63 ∧ AllocEntered k m0 st' ∧
-        Eventually (step1 Host.exe) (AllocReturned rt S σ0 m0 st') st'))
+        Eventually (Host.step) (AllocReturned rt S σ0 m0 st') st'))
       ⟨m0, Host.addrOf k⟩ := by
   have hS32 : 32 ≤ S := by omega
   have hA := entry_at (k := k) hpre hS32
@@ -342,7 +342,7 @@ theorem entry_stepW (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr
     have hG : ∀ a, InRange (reg st1.data .rdi) (1 * (reg m0 .rsi).toNat) a →
         InRegions (old 1 m0) a := fun a h =>
       ⟨_, by rw [hold]; exact List.mem_singleton_self _, by rw [← hrdi]; exact h⟩
-    have hE : Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 32 (Out σ0 S 1 m0) NoH postR
+    have hE : Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 32 (Out σ0 S 1 m0) NoH postR
         (PostP rt True σ0 S 1 m0) g' st2 (rtRel (Rls σ0 1 m0))) st1 := by
       refine Eventually.mono (At2.call hA.toRel hm hpc (hreT σ0 (1 * (reg m0 .rsi).toNat))
         ⟨hPc, by rw [hrdi]; exact hl.1, by rw [hrdi]; exact fun i hi => hk1 _ (hl.2.1 i hi),
@@ -407,7 +407,7 @@ theorem entry_stepW (hp : NativeRustcX64.Placed code k) (hre : ReallocSpec rt Sr
 /-- **`finish_grow` meets its contract with its stops told apart**, given the allocator's. -/
 theorem fg_stop (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr)
     (hre : ReallocSpec rt Sr) (hS : Sr + 32 ≤ S) (hpre : FgPreFs rt S 1 σ0 m0) :
-    Eventually (step1 Host.exe) (FgStopRes k rt S σ0 m0) ⟨m0, Host.addrOf k⟩ :=
+    Eventually (Host.step) (FgStopRes k rt S σ0 m0) ⟨m0, Host.addrOf k⟩ :=
   Eventually.bind (entry_stepW hp hre hS hpre) fun st h => by
     rcases h with h | ⟨g, h⟩ | h
     · exact .done _ (.inl h)

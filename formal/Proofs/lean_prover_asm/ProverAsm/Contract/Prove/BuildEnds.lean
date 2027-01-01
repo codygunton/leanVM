@@ -54,7 +54,7 @@ theorem WarmStartAt.stage
     (hh : Keeps σ 1 pool wp (coldScratch tb off line) a hold m)
     (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m),
       b ∉ traceBlocks m.dmem (Statement.Commit.off (proveBuildLoc.exec m) 56)) :
-    Eventually (step1 Host.exe) (fun st ↦ ColdEndStop (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ st ∨
+    Eventually (Host.step) (fun st ↦ ColdEndStop (holeRt rt m.dmem) Si tb off ⟨m, Host.addrOf (cd + 118)⟩ st ∨
       (st.pc = Host.addrOf (cd + 2656) ∧ ∃ Q σ' p wp' sc W,
         EndAt rt S σ σ' n p wp' tb off sc a W Q iv pi w hold (traceBlocks st.data.dmem (frameAt st.data 536)) m
           st.data ∧
@@ -90,7 +90,7 @@ theorem WarmStart.stage {T : Nat} {sc : Scratches}
     (hrate : 1 ≤ (reg m .r13).toNat ∧ (reg m .r13).toNat ≤ 4) (hh : Keeps σ T pool wp sc a hold m)
     (hlt : ∀ b ∈ layoutBlocks a.layout m.dmem (proveBuildLoc.layout m),
       b ∉ traceBlocks m.dmem (Statement.Commit.off (proveBuildLoc.exec m) 56)) :
-    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨
+    Eventually (Host.step) (fun st ↦ FailStop st ∨
       (st.pc = Host.addrOf (cd + 2656) ∧ ∃ Q σ' lines W,
         EndAt rt S σ σ' T pool wp tb off { sc with lines := lines } a W Q iv pi w hold
           (traceBlocks st.data.dmem (frameAt st.data 536)) m st.data ∧

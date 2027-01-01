@@ -74,9 +74,9 @@ def Next [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (R : List Blk) (ctrl 
     (m0 : MachineData) (nb : BitVec 64) (b i : Nat) : Prop :=
   (∀ st σ G u l c, Lp rt S σ0 R ctrl t m0 σ nb b G (i + 1) u l st.data → 16 * G + c = i + 1 → c ≤ 16 →
     Fulls (fun j ↦ t.ctrl (16 * G + j)) c (reg st.data .r14) → st.pc = Host.addrOf (k + 133) →
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st) ∧
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st) ∧
   ∀ st σ u l, Done rt S σ0 R ctrl t m0 σ nb b u l st.data → st.pc = Host.addrOf (k + 386) →
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st
 
 end
 
@@ -224,8 +224,8 @@ theorem at144 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
     (hpc : st.pc = Host.addrOf (k + 144))
     (cont : ∀ st1 i, Cur rt S σ0 R ctrl t m0 σ nb b G i u l st1.data → reg st1.data .rdi = ctrl →
       (rest t (i + 1)).length < (rest t n).length → st1.pc = Host.addrOf (k + 147) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st1) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+      Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st1) :
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
   refine walkB hp he hS h.mid.base rfl (Rs := []) (fun _ h ↦ nomatch h) rfl (j := 0) (d := 8) w144 hpc
     (by decide +kernel) trivial trivial (fun _ h ↦ nomatch h) trivial trivial (by decide +kernel) (by decide +kernel)
     fun lf hlf st1 hh hB1 hoff ↦ ?_
@@ -259,8 +259,8 @@ theorem at137 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
     st.pc = Host.addrOf (k + 137) →
     (∀ st1 G', Lp rt S σ0 R ctrl t m0 σ nb b G' (16 * G') u l st1.data → rest t (16 * G') = rest t (16 * (G + 1)) →
       Fulls (fun j ↦ t.ctrl (16 * G' + j)) 0 (reg st1.data .r14) → (reg st1.data .r14).toNat % 2 ^ 16 ≠ 0 →
-      st1.pc = Host.addrOf (k + 144) → Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st1) →
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st
+      st1.pc = Host.addrOf (k + 144) → Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st1) →
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st
   | 0, G, st, h, hf, _, _ => absurd h.hG (by omega)
   | f + 1, G, st, h, hf, hpc, cont => by
     -- The next group has a bucket: a full one is left.
@@ -346,8 +346,8 @@ theorem at133 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
     (hpc : st.pc = Host.addrOf (k + 133))
     (cont : ∀ st1 G i, Cur rt S σ0 R ctrl t m0 σ nb b G i u l st1.data → reg st1.data .rdi = ctrl →
       (rest t (i + 1)).length < (rest t n).length → st1.pc = Host.addrOf (k + 147) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st1) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+      Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st1) :
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
   refine walkB hp he hS h.mid.base rfl (Rs := []) (fun _ h ↦ nomatch h) rfl (j := 0) (d := 8) w133 hpc
     (by decide +kernel) trivial trivial (fun _ h ↦ nomatch h) trivial trivial (by decide +kernel) (by decide +kernel)
     fun lf hlf st1 hh hB1 hoff ↦ ?_
@@ -424,8 +424,8 @@ theorem at163 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
     (h0 : (reg st.data .rdx).toNat ≠ 0) (hpc : st.pc = Host.addrOf (k + 163))
     (cont : ∀ st1 s, Cur rt S σ0 R ctrl t m0 σ nb b G i u l st1.data → Pr t b st1.data → s ≤ b - 1 → ¬ u.Full s →
       reg st1.data .rdx = BitVec.ofNat 64 s → reg st1.data .rdi = ctrl → st1.pc = Host.addrOf (k + 170) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st1) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+      Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st1) :
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
   obtain ⟨x, hx, hx0⟩ := h.room.pow.four
   have hble := h.room.le
   have hum : u.mask = b - 1 := h.mid.fill.mask_eq
@@ -512,8 +512,8 @@ theorem at200 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
     (∀ st1 q, Cur rt S σ0 R ctrl t m0 σ nb b G i u l st1.data → Pr t b st1.data → q ≤ b - 1 →
       reg st1.data .rcx = BitVec.ofNat 64 q → Specials (fun j ↦ u.ctrl (q + j)) (reg st1.data .rdx) →
       (reg st1.data .rdx).toNat ≠ 0 → st1.pc = Host.addrOf (k + 163) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st1) →
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st
+      Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st1) →
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st
   | 0, n, st, _, _, _, _, h1, h2, _, _ => absurd h1 (by omega)
   | f + 1, n, st, h, hpr, hcx, hsi, h1, h2, hpc, cont => by
     have hble := h.room.le
@@ -575,8 +575,8 @@ theorem at155 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 ctrl t m0) 
     (h : Cur rt S σ0 R ctrl t m0 σ nb b G i u l st.data) (hpc : st.pc = Host.addrOf (k + 155))
     (cont : ∀ st1 s, Cur rt S σ0 R ctrl t m0 σ nb b G i u l st1.data → Pr t b st1.data → s ≤ b - 1 → ¬ u.Full s →
       reg st1.data .rdx = BitVec.ofNat 64 s → reg st1.data .rdi = ctrl → st1.pc = Host.addrOf (k + 170) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st1) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+      Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st1) :
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
   have hble := h.room.le
   have hum : u.mask = b - 1 := h.mid.fill.mask_eq
   obtain ⟨N, hN, hNs⟩ := exists_special h.mid.fill.shape (h.not_full he) (reg st.data .rax).toNat
@@ -635,8 +635,8 @@ theorem at147 (hp : NativeRustcX64.Placed code k) (hh1 : HashOneSpec S0) (he : E
     (h : Cur rt S σ0 R ctrl t m0 σ nb b G i u l st.data) (hdi : reg st.data .rdi = ctrl)
     (hpc : st.pc = Host.addrOf (k + 147))
     (cont : ∀ st1, Cur rt S σ0 R ctrl t m0 σ nb b G i u l st1.data → st1.pc = Host.addrOf (k + 155) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st1) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 ctrl t m0) st := by
+      Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st1) :
+    Eventually (Host.step) (Goal rt S σ0 ctrl t m0) st := by
   have hS' : 128 ≤ S := by omega
   have h0 := mask_ne he h.hi h.hf
   have hi := h.hi

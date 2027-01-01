@@ -37,7 +37,7 @@ theorem set_start_next {Stp : MachineState → Prop} [AllocEnds Stp] (hd : Claim
     (hbud : rt.budget ≤ Sd + drainFrame) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st : MachineState}
     (hs : SetStartAt K0 rt S C m m0 σL l st)
     (hfr : 2 ≤ C.T → LockFree C m0.dmem ∧ EntryClosed C m0.dmem ∧ ResultFree C m0.dmem) :
-    Eventually (step1 Host.exe) (fun s ↦ Stp s ∨ ∃ (σF : RtState) (l' : Nat → BitVec 64 × Nat),
+    Eventually (Host.step) (fun s ↦ Stp s ∨ ∃ (σF : RtState) (l' : Nat → BitVec 64 × Nat),
       NextAt .set .deref (K0 + b391Offset) rt S C m σF l' s) st := by
   refine (set_start_pub (Stp := Stp) hcode hgrow hmal hres h hs hfr).bind fun s1 h1 ↦ ?_
   rcases h1 with ⟨σT, d0, hv, σ, hE, h1 | h1, hw⟩ | h1
@@ -56,7 +56,7 @@ theorem xor_next {Stp : MachineState → Prop} [AllocEnds Stp] (hd : ClaimDrains
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
-    Eventually (step1 Host.exe) (fun s ↦ Stp s ∨ ∃ (σF : RtState) (l' : Nat → BitVec 64 × Nat),
+    Eventually (Host.step) (fun s ↦ Stp s ∨ ∃ (σF : RtState) (l' : Nat → BitVec 64 × Nat),
       NextAt .set .deref (K0 + b391Offset) rt S C m σF l' s) o :=
   (xor_setStart (Stp := Stp) hd h hfree hgrow hmal hres hcode hpD h56 hbud ho r x).bind fun _ h1 ↦
     h1.elim (fun h1 ↦ .done _ (.inl h1)) fun ⟨_, _, _, h2, h3⟩ ↦
@@ -70,7 +70,7 @@ theorem xdropped_next {Stp : MachineState → Prop} [AllocEnds Stp] (hd : ClaimD
     (hpD : Placed ProverX64V3Clmul.Execute.TraceRowsClosure0.code KD)
     (hpS : Placed ProverX64V3Clmul.Execute.TraceRowsClosure03.code KS) (h56 : 56 ≤ Sd)
     (hbud : rt.budget ≤ Sd + drainFrame) {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun s ↦ Stp s ∨ ∃ (σF : RtState) (l' : Nat → BitVec 64 × Nat),
+    Eventually (Host.step) (fun s ↦ Stp s ∨ ∃ (σF : RtState) (l' : Nat → BitVec 64 × Nat),
       NextAt .set .deref (K0 + b391Offset) rt S C m σF l' s) st :=
   (xdropped_setStart (Stp := Stp) hd h hfree hgrow hmal hres hcode hpD h56 hbud hs).bind fun _ h1 ↦
     h1.elim (fun h1 ↦ .done _ (.inl h1)) fun ⟨_, _, _, h2, h3⟩ ↦

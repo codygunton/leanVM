@@ -135,7 +135,7 @@ open Classical in
 theorem step_t1 (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
     (hp : Placed C.code k) {eq same : Bool} {μ : Nat}
     (hA : AtK s k S σ xs m0 (turnCut s eq 0 same) (PT C rt S L σ xs m0 eq 0 same μ) g st) :
-    Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq μ (g 21)) st := by
+    Eventually (Host.step) (TurnNext C rt S L σ xs m0 k eq μ (g 21)) st := by
   obtain ⟨σc, pre, p, ys, M, gi, kk, hT, hsame, hμ⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wT1 eq same
   have g44 := turn_g44 C (by omega) hA hT
@@ -193,7 +193,7 @@ loop, on the element or, at the end, on the copy. -/
 theorem step_t2 (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
     (hp : Placed C.code k) {eq same : Bool} {μ : Nat}
     (hA : AtK s k S σ xs m0 (turnCut s eq 1 same) (PT C rt S L σ xs m0 eq 1 same μ) g st) :
-    Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq μ (g 21)) st := by
+    Eventually (Host.step) (TurnNext C rt S L σ xs m0 k eq μ (g 21)) st := by
   obtain ⟨σc, pre, p, ys, M, gi, kk, hT, hsame, hμ⟩ := hA.p
   obtain ⟨lv, hw, hall⟩ := C.wT2 eq same
   set E := (turnCut s eq 1 same).envAt k g st.data with hE
@@ -303,7 +303,7 @@ partition's end. -/
 theorem step_tt (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
     (hp : Placed C.code k) {eq same : Bool} {κ μ : Nat} (h2 : 2 ≤ κ) (h3 : κ ≤ 3)
     (hA : AtK s k S σ xs m0 (turnCut s eq κ same) (PT C rt S L σ xs m0 eq κ same μ) g st) :
-    Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq μ (g 21)) st := by
+    Eventually (Host.step) (TurnNext C rt S L σ xs m0 k eq μ (g 21)) st := by
   obtain ⟨σc, pre, p, ys, M, gi, kk, hT, hsame, hμ⟩ := hA.p
   have hA' := hA
   rw [turnCut_tt s eq same h2] at hA'
@@ -450,14 +450,14 @@ theorem part_loop (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0
     (hp : Placed C.code k) {eq : Bool} :
       ∀ (μ κ : Nat) (same : Bool) (g : Nat → BitVec 64) (st : MachineState), κ ≤ 3 →
       AtK s k S σ xs m0 (turnCut s eq κ same) (PT C rt S L σ xs m0 eq κ same μ) g st →
-      Eventually (step1 Host.exe)
+      Eventually (Host.step)
         (fun st => ∃ zero g', AtK s k S σ xs m0 (fnC s eq zero) (PFn C rt S L σ xs m0 eq zero) g' st ∧
           g' 21 = g 21) st := by
   intro μ
   induction μ using Nat.strong_induction_on with
   | _ μ ih =>
     intro κ same g st hκ hA
-    have hstep : Eventually (step1 Host.exe) (TurnNext C rt S L σ xs m0 k eq μ (g 21)) st := by
+    have hstep : Eventually (Host.step) (TurnNext C rt S L σ xs m0 k eq μ (g 21)) st := by
       obtain rfl | rfl | h2 : κ = 0 ∨ κ = 1 ∨ 2 ≤ κ := by omega
       · exact step_t1 C hs hpre hS hp hA
       · exact step_t2 C hs hpre hS hp hA

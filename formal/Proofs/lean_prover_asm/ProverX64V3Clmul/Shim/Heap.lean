@@ -126,7 +126,7 @@ theorem PF.toL2' (H : Hyp PR c x R r) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlim : limOk A lim = true) (hcv : (A.dirty ++ lim).all (covered σ [] A (lEntry L2 true)) = true)
     (hgw : GW r (r.W C c x).length (r.W C c x).faultPc (gOf σ (A.envAt c.k g s.data)))
     (hst : (gOf σ (A.envAt c.k g s.data) 29).toNat % 2 ^ 32 = (r.W C c x).status) :
-    Eventually (step1 Host.exe) (Ended C c x r) s1 := by
+    Eventually (Host.step) (Ended C c x r) s1 := by
   have hrt := hp.rt
   rw [List.nil_append] at hrt
   exact ProverX64V3Clmul.Shim.entry2_ended H.he H.hr H.hp H.hfree H.hdrop
@@ -146,7 +146,7 @@ theorem PF.toL2 (H : Hyp PR c x R r) {A : Cut2} (hrs : A.rs.take 6 = baseRs)
     (hlim : limOk A lim = true) (hcv : (A.dirty ++ lim).all (covered σ [] A (lEntry L2 true)) = true)
     (hσ : ∀ j, j ≠ 29 → gOf σ (A.envAt c.k g s.data) j = g j)
     (hst : (gOf σ (A.envAt c.k g s.data) 29).toNat % 2 ^ 32 = (r.W C c x).status) :
-    Eventually (step1 Host.exe) (Ended C c x r) s1 := by
+    Eventually (Host.step) (Ended C c x r) s1 := by
   subst hL hF
   exact PF.toL2' H hrs hA hp hb hm hpc hok hlim hcv
     (hp.gw.mono (fun j hj ↦ hσ j (by omega)) ((hσ 66 (by omega)).trans hp.gw.len)
@@ -189,7 +189,7 @@ theorem W_err_zero {dp : DataMem} {rb pend : List HeapBlock} {L F : Nat} {g : Na
 theorem afterReads_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterReads (QAfterReads C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) s := by
+    Eventually (Host.step) (Ended C c x r) s := by
   obtain ⟨hp, ⟨cells, hres⟩, hst⟩ := hA.p
   obtain ⟨hL, hF, hb⟩ := W_err_zero hp (by simp [hres]) (by simp [hres])
   exact At2.walk H.hp hA wAfterReads ⟨trivial, trivial⟩
@@ -201,7 +201,7 @@ theorem afterReads_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBloc
 theorem reads_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH reads (QReads C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) s := by
+    Eventually (Host.step) (Ended C c x r) s := by
   obtain ⟨hp, ⟨cells, hres⟩, hst⟩ := hA.p
   obtain ⟨hL, hF, hb⟩ := W_err_zero hp (by simp [hres]) (by simp [hres])
   have hrb := hp.res
@@ -245,7 +245,7 @@ theorem reads_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 theorem errHeap_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH errHeap (QErrHeap C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) s := by
+    Eventually (Host.step) (Ended C c x r) s := by
   obtain ⟨hp, hnok, hnex, h48, hst⟩ := hA.p
   obtain ⟨hL, hF, hb⟩ := W_err_zero hp hnex hnok
   have hidx := errIdx_lt (r.cpu C x)

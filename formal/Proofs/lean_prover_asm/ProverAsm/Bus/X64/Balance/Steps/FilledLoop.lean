@@ -116,7 +116,7 @@ theorem e1985_1993 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 theorem step_c1985 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1985 (BaseB rt S σ0 m0 a c1985 Q1985) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => ∃ g,
+    Eventually (Host.step) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1958 (BaseB rt S σ0 m0 a c1958 Q1958) g st (rtRel σ0.own) ∨
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1993 (BaseB rt S σ0 m0 a c1993 Q1993) g st (rtRel σ0.own)) st := by
   have hw := w1985_ok

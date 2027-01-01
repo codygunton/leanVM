@@ -281,7 +281,7 @@ theorem kv_of_leaf (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) 
 /-- **The first leaf**: its first entry, or the climb. -/
 theorem lt_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) lt (PLt rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'',
+    Eventually (Host.step) (fun st' => ∃ g'',
       (At2 k m0 368 Out0 (Hp σ0 m0) kv (PKv rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .kv g'' < μ .lt g') ∨
       (At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
@@ -315,7 +315,7 @@ theorem lt_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0)
 not null. -/
 theorem o1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) o1 (PO1 rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'',
+    Eventually (Host.step) (fun st' => ∃ g'',
       (At2 k m0 368 Out0 (Hp σ0 m0) kv (PKv rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .kv g'' < μ .o1 g') ∨
       (At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
@@ -369,7 +369,7 @@ parent is the entry's node, and the descent to the next leaf edge starts at the 
 8 or a step at a time. Past the root (`unwrap_failed`) is unreachable. -/
 theorem ac_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : addScaledStack Sr ≤ S)
     (hA : At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'',
+    Eventually (Host.step) (fun st' => ∃ g'',
       (At2 k m0 368 Out0 (Hp σ0 m0) ac (PAc rt σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ .ac g'' < μ .ac g') ∨
       (At2 k m0 368 Out0 (Hp σ0 m0) (ex 0) (PEx rt σ0 m0 f g tf tg 0) g'' st' (rtRel σ0.own) ∧

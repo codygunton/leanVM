@@ -545,7 +545,7 @@ private theorem {p}_premises :
       unfold Apart; omega
 
 theorem {p}_correct :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf {p}_state + 8#64 ∧
@@ -568,7 +568,7 @@ theorem {p}_confined :
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := {{ {p}_state with dmem := restrictMemory {p}_state.dmem allowedRegions }}
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
@@ -1037,7 +1037,7 @@ theorem real_gotMemsetAddr : gotAddr "memset" = ({got_memset:#x} : BitVec 64) :=
     (hMsgBuf : ReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState ({stk} + retAddrSize))
     (hSigBuf : ReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList initState ({stk} + retAddrSize))
     (hGotSlots : GotSlotsOk initState {stk} ["memcpy", "memset"]) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
@@ -1070,7 +1070,7 @@ theorem real_elf_verify_confined
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := {{ initState with dmem := restrictMemory initState.dmem allowedRegions }}
     (∀ addr, ¬ InRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧

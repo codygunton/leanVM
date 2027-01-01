@@ -213,7 +213,7 @@ theorem PF.free (he : EntryBase c x R) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hal : ∀ q ∈ B.aliases, q = outA) (hbd : B.bounds = [])
     (hP : ∀ s2 : MachineState, PF C c x r dp rb pend L' F' (gOf sg (A.envAt c.k g s.data)) s2.data →
       P' (gOf sg (A.envAt c.k g s.data)) s2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s2 ↦ At2 c.k c.m0 frameSize c.Out NoH B P' (gOf sg (A.envAt c.k g s.data)) s2 (rtRel c.σ₀.own)) s1 := by
   have hrsi : gOf sg (A.envAt c.k g s.data) Reg64.rsi.idx = c.outp :=
     (hσ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans

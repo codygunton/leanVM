@@ -126,8 +126,8 @@ theorem swaps (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0) {L 
     (hL : L.length ≤ 30) {j : Nat} (hj : j < L.length / 2) {d : MachineData}
     (H : Kp a s1 heights m0 c d) (hc : Ch m0 L j d) (hr : LR m0 L.length j d)
     (cont : ∀ d', Kp a s1 heights m0 c d' → Ch m0 L (L.length / 2) d' →
-      Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨d', Host.addrOf (k + b7Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + b6Offset)⟩ := by
+      Eventually (Host.step) (Goal a s heights bus m0) ⟨d', Host.addrOf (k + b7Offset)⟩) :
+    Eventually (Host.step) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + b6Offset)⟩ := by
   let n := L.length
   let j' := n - 1 - j
   have hj' : j' < n := by omega

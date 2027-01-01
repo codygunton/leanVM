@@ -409,15 +409,15 @@ theorem steps_walk [ObPin] (hp : Placed code c.k) (hL : Layout c)
     {R : MachineState → Prop}
     (kF : ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cFailA
       (FailAP c s t yp p n j es' bl own tb lines) (gOf [] (cSteps.envAt c.k g st.data)) st' c.rel →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kC : StepsOk c p n j yp → ∀ st' : MachineState, At2 c.k c.m0 Serial.frameSize (Out c) NoH cCmp
       (CmpP c s t yp p n j es' bl own tb lines) (gOf [(73, .lit 8)] (cSteps.envAt c.k g st.data))
-      st' c.rel → Eventually (step1 Host.exe) R st')
+      st' c.rel → Eventually (Host.step) R st')
     (kB : StepsOk c p n j yp → ∀ st2 : MachineState,
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocB (HeadBP c s t yp p n j es' bl own tb lines)
       (gC [] [(.rax, 73)] [] (cSteps.envAt c.k g st.data) st2.data) st2 c.rel →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st := by
   set E := cSteps.envAt c.k g st.data
   obtain ⟨g50, hdf, σ, ab, hH, hAE, hlo, hoff⟩ := hA.p
   have hso := hH.sofar

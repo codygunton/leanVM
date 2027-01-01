@@ -31,7 +31,7 @@ theorem eo_cold (hp : Placed code k) (he2 : Entry2 c nc hs ctrl N) {I : Image} {
     {Stp : MachineState → Prop} (hset : SetupStops Stp rt tb off) {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c tlsC (PTls c nc hs ctrl N tb) g st) {σc : RtState}
     (h : ColdAt I rt σc tb off line st.data) (hc : HeadCold I eoK (eoCtx rt c X) σc tb off line st.data)
     (hit : WordAt st.data.dmem X.it 1 0) (ht : WordAt st.data.dmem (addrOf topologyLabel + 16#64) 4 3) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ σ1 T d1,
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ σ1 T d1,
       TopoHead eoK (eoCtx rt c X) σc line (InStatics (topoStatics tb)) st.data σ1 T d1 ∧ ColdAt I rt σ1 tb off line d1 ∧
       (AtInlU eoK k (eoCtx rt c (withT X T)) eoRs d1 st' ∨ ∃ σ2 p wp d2,
         SetupHead eoK (eoCtx rt c (withT X T)) σ1 line d1 σ2 p wp d2 ∧

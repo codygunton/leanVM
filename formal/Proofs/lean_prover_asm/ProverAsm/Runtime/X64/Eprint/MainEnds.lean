@@ -38,7 +38,7 @@ variable [Host] {rt : Runtime} {S S0 S1 Sa k kf ks ka ki : Nat} {σ : RtState} {
 theorem eprint_message {R : Retries rt} (hS : 112 + S0 ≤ S) (hS0 : 112 + Sa ≤ S0) (hSa : 112 + S1 ≤ Sa) (hp : NativeRustcX64.Placed code k)
     (hC : WriterCode kf ks ka ki) (htls : TlsGetAddrSpec rt S0 tb) (hplt : PltJmp "__tls_get_addr") (W : WriteCalls rt Comes R.Lowers S1 e)
     (hM : Shape A ps xs) (hxs : ∀ x ∈ xs, ArgOk rt Comes R.Lowers R.Left Sa e x) (E : EprintPre rt S σ tb (message T A ps xs) m) :
-    Eventually (step1 Host.exe) (fun st ↦ (BackFrom m st ∧ EprintPost rt S σ tb m st.data) ∨
+    Eventually (Host.step) (fun st ↦ (BackFrom m st ∧ EprintPost rt S σ tb m st.data) ∨
       AtStderrCause e ⟨m, Kraken.label! entryLabel⟩ st) ⟨m, Kraken.label! entryLabel⟩ :=
   eprint_cause hS hp htls hplt (fmtWriteSpec W hC hS0 hSa hM hxs) σ m E
 

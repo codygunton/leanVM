@@ -117,7 +117,7 @@ theorem u_malloc {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hσ : ∀ j, j ∉ [111, 131, 132, 133] → sv σc j = .var j)
     (hSI : ∀ g'' : Nat → BitVec 64, (∀ j, j ≠ 130 → g'' j = (sv σc j).eval (u.envAt k g' st.data)) →
       (g'' 111).toNat = 11 ∧ SplitI i g'') :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'',
+    Eventually (Host.step) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us1 (PUs1 rt S σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ (.us 1) g'' < μ .u g') st1 := by
   have hS : 368 ≤ S := by omega
@@ -194,7 +194,7 @@ its right half, on to `us1`. -/
 theorem u_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr : Sr + 368 ≤ S)
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) u (PU rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) uf0 (PUf0 rt S σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ (.uf 0) g'' < μ .u g') ∨

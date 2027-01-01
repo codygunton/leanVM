@@ -138,7 +138,7 @@ theorem low_regions (k : Nat) (hE : Entry rt S σ0 a m0) {B : Cut2} (hcB : cutOk
 
 /-- **From the entry to 42**: the checks pass. -/
 theorem to_c42 (hp : NativeRustcX64.Placed code k) (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 336 NoOut NoH c42 (P42 S a m0) g st) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (Host.step) (fun st => ∃ g, At2 k m0 336 NoOut NoH c42 (P42 S a m0) g st) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hE hS
   obtain ⟨i, j, hμ, hρ⟩ := admissible_iff.mp hE.adm
   have hμ1 : 16 ≤ a.μ ∧ a.μ ≤ 30 := by have := i.isLt; omega
@@ -225,7 +225,7 @@ theorem to_c42 (hp : NativeRustcX64.Placed code k) (hE : Entry rt S σ0 a m0) (h
 /-- **From 42 to 45**: the array's address and length. -/
 theorem to_c45 (hp : NativeRustcX64.Placed code k) (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 336 NoOut NoH c42 (P42 S a m0) g st) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 336 NoOut NoH c45 (P45 S a m0) g st) st := by
+    Eventually (Host.step) (fun st => ∃ g, At2 k m0 336 NoOut NoH c45 (P45 S a m0) g st) st := by
   obtain ⟨hlow, h21, h22, h32, hof⟩ := hA.p
   have hb6 : (c42.envAt k g st.data).base 6 = slotAddr a := Env.base_eq (n := 16) (by rw [← h32]; rfl)
   obtain ⟨-, -, -, f4⟩ := slot_facts hE
@@ -288,7 +288,7 @@ theorem c45_at (hE : Entry rt S σ0 a m0) {g : Nat → BitVec 64} {st : MachineS
 
 /-- **From the entry to 45.** -/
 theorem start_step (hp : NativeRustcX64.Placed code k) (hE : Entry rt S σ0 a m0) (hS : 336 ≤ S) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, AtC a m0 k c45 (Q45 rt S σ0 a m0) g st) ⟨m0, Host.addrOf k⟩ :=
+    Eventually (Host.step) (fun st => ∃ g, AtC a m0 k c45 (Q45 rt S σ0 a m0) g st) ⟨m0, Host.addrOf k⟩ :=
   Eventually.bind (to_c42 hp hE hS) fun _ ⟨_, hA⟩ =>
     (to_c45 hp hE hS hA).mono fun _ ⟨g, hA⟩ => ⟨g, c45_at hE hA⟩
 

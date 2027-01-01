@@ -94,7 +94,7 @@ variable [Host] {z : Pm} {k k3 cap Sr : Nat} {T : List Blk} {D : DataMem} {rest 
 theorem s502 (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hfree : FreeSpec z.rt Sr)
     (hp3 : Placed ProverX64V3Clmul.Bus.LeafCoordVec3.code k3) (hSr : Sr + 336 ≤ z.S) (h0 : 0 < cap)
     (hA : AtF z k c502 (fun _ ↦ (q, 32 * cap) :: rest) (fun g d ↦ (R g ∧ Bf q cap 1 g) ∧ Bq q [c] Qr d) g st) :
-    Eventually (step1 Host.exe) (Don z k rest Qr R c) st := by
+    Eventually (Host.step) (Don z k rest Qr R c) st := by
   have rb : Rd z k T D ((q, 32 * cap) :: rest) (Bq q [c] Qr) := r.buf h0 h0
   have ck := k502
   rw [Bool.and_eq_true] at ck
@@ -183,7 +183,7 @@ theorem sum_loop (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hre : ReallocSpec z.r
     cs.length ≤ cap → 4 ≤ cap → Al8 q → cs.length + rem.length ≤ 4096 →
     AtF z k c349 (fun _ ↦ (q, 32 * cap) :: rest) (fun g d ↦ ((R g ∧ Bf q cap cs.length g) ∧
       (g 40).toNat = rem.length ∧ Flg g ∧ Cl D T (g 50) 0 (g 51).toNat rem) ∧ Bq q cs Qr d) g st →
-    Eventually (step1 Host.exe) (Don z k rest Qr R (clC (cs ++ cT rem))) st := by
+    Eventually (Host.step) (Don z k rest Qr R (clC (cs ++ cT rem))) st := by
   intro rem
   induction rem with
   | nil => ?_
@@ -241,7 +241,7 @@ theorem s311 (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hmal : MallocSpec z.rt Sr
     (hfree : FreeSpec z.rt Sr) (hp3 : Placed ProverX64V3Clmul.Bus.LeafCoordVec3.code k3) (hSr : Sr + 336 ≤ z.S)
     {rem : List Ent} {t : Ent} (hok : ∀ t ∈ rem, TermOk t) (hn : rem.length < 4096)
     (hA : AtF z k c311 (fun _ ↦ rest) (fun g d ↦ ((R g ∧ Rm D T rem g) ∧ Cw t g) ∧ Qr d) g st) :
-    Eventually (step1 Host.exe) (Don z k rest Qr R (clC (coordTerm t :: cT rem))) st := by
+    Eventually (Host.step) (Don z k rest Qr R (clC (coordTerm t :: cT rem))) st := by
   have ck := k311
   rw [Bool.and_eq_true] at ck
   refine Eventually.bind (p := fun st1 ↦ ∃ g', AtF z k c313 (fun g ↦ mal (g 39) 128 ++ rest) (fun g d ↦ (((R g ∧
@@ -319,7 +319,7 @@ theorem first_loop (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hmal : MallocSpec z
     (hfree : FreeSpec z.rt Sr) (hp3 : Placed ProverX64V3Clmul.Bus.LeafCoordVec3.code k3) (hSr : Sr + 336 ≤ z.S) :
     ∀ (rem : List Ent) {g : Nat → BitVec 64} {st : MachineState}, (∀ t ∈ rem, TermOk t) → rem.length ≤ 4096 →
       AtF z k c147 (fun _ ↦ rest) (fun g d ↦ ((R g ∧ (g 40).toNat = rem.length) ∧ Nx D T rem g) ∧ Qr d) g st →
-      Eventually (step1 Host.exe) (Don z k rest Qr R (clC (cT rem))) st := by
+      Eventually (Host.step) (Don z k rest Qr R (clC (cT rem))) st := by
   intro rem
   induction rem with
   | nil =>
@@ -353,7 +353,7 @@ theorem form_run (r : Rd z k T D rest Qr) (hR : Dep J0 R) (hmal : MallocSpec z.r
     {rem : List Ent} (hok : ∀ t ∈ rem, TermOk t) (hn : rem.length ≤ 4096)
     (hA : AtF z k lz (fun _ ↦ rest) (fun g d ↦ (R g ∧ (g 40).toNat = rem.length ∧ (rem ≠ [] → Flg g ∧
       Dn D T (g 44) (g 45).toNat rem)) ∧ Qr d) g st) :
-    Eventually (step1 Host.exe) (Don z k rest Qr R (clC (cT rem))) st := by
+    Eventually (Host.step) (Don z k rest Qr R (clC (cT rem))) st := by
   refine Eventually.bind (s_lz r ((hR.and (n := 40) (v := rem.length)).sub (by decide)) (AtO.wk hA fun _ h ↦
     ⟨⟨⟨h.1.1, h.1.2.1⟩, h.1.2⟩, h.2⟩)) fun st1 h ↦ ?_
   rcases h with ⟨rfl, g1, h⟩ | ⟨-, g1, h⟩

@@ -70,7 +70,7 @@ theorem ret_done (hp : Placed code k) {m0 : MachineData} {st : MachineState}
     (hret : ∀ j < 8, st.data.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) =
       m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j))
     (hQ : ∀ d : MachineData, d.dmem = st.data.dmem → Saved m0 d → Q d) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧
       rspOf st'.data = rspOf m0 + 8#64 ∧ Q st'.data) st := by
   have hfnw := frame_noWrap hst le_rfl
   have hf : Frame m0 0 [] 0 st.data := Frame.of_saved hsv hrsp hret

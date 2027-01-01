@@ -117,8 +117,8 @@ theorem _root_.NativeRustcX64.Sym.Cfg.At2.walkC {k : Nat} {m0 : MachineData} {fs
     (hp : Placed code k) (hA : At2 k m0 fsz Out H A P g st rel) (hS : stFree none A.S = true) {lv : List Leaf}
     (hw : run code jt cuts A.i A.S = some lv)
     (hret : AllOf (fun lf ↦ CondsOk (A.envAt k g st.data) lf.conds → lf.stop.RetOk (A.envAt k g st.data) k) lv)
-    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st := At2.walkRet hp hA hS hw A.ret hret cont
+    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (Host.step) R st') lv) :
+    Eventually (Host.step) R st := At2.walkRet hp hA hS hw A.ret hret cont
 
 /-- **The bucket's fields** at a template with its window as region 13. -/
 theorem bucket_loads {C : Cut2} (hD : TabD ctrl T nb st.data.dmem) (B : Bkt T ctrl (ren g) G v i) (hi : i ≤ T.mask)
@@ -142,8 +142,8 @@ theorem fail_next (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) {A :
     (hpc : st'.pc = Host.addrOf (X.c.k + 1541)) {σs : List (Nat × Sym)} (hσ : σFree a2Fx σs = true)
     (hok : edgeOk2 σs A d184 13 S [] = true) (hcv : (A.dirty ++ []).all (covered σs [] A d184) = true)
     (hb : gOf σs (A.envAt X.c.k g st.data) 269 = blkS.eval (A.envAt X.c.k g st.data))
-    (kP : ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st' := by
+    (kP : ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st' := by
   obtain ⟨-, -, ⟨σ, hS⟩, hD, ⟨h253, h254, -⟩, -⟩ := hA.p
   obtain ⟨-, rfl⟩ := hD.nb_eq h0
   exact d184_walk hX hfree (B := tabBlk 40 ctrl T.mask) (Px.next0 (B := d184) (ws0 := ws0)
@@ -166,11 +166,11 @@ theorem set268 (hA : X.At hk nb (TQ mm hd ctrl T nb (BucketQ mm ctrl T G j0 v i)
 (`kC`). -/
 theorem hk_step (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (M : MemL X mm hd)
     (hA : X.At hk nb (TQ mm hd ctrl T nb (BucketQ mm ctrl T G j0 v i)) g st)
-    (kP : ¬ AllEq mm T → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st')
+    (kP : ¬ AllEq mm T → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st')
     (kS : ∀ j1 g' st', X.At hl nb (TQ mm hd ctrl T nb (HeadQ mm ctrl T G j1 (v + 1))) g' st' →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kC : ∀ g' st', X.At hp nb (TQ mm hd ctrl T nb (PageQ mm hd ctrl T G j0 v i)) g' st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   replace hA := set268 hA (cellAddr hd.pg (T.key i))
   generalize setG g 268 (cellAddr hd.pg (T.key i)) = g at hA
   obtain ⟨-, -, ⟨σ, hS⟩, hD, ⟨h253, h254, h260, h261, h262⟩, ⟨S, B, h263⟩, h268⟩ := hA.p
@@ -197,7 +197,7 @@ theorem hk_step (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (M : M
       Match (hk.envAt X.c.k g st.data) U st'.data → st'.pc = Host.addrOf (X.c.k + 1541) →
       edgeOk2 σs hk d184 13 U [] = true → (hk.dirty ++ []).all (covered σs [] hk d184) = true →
       gOf σs (hk.envAt X.c.k g st.data) 269 = blkS.eval (hk.envAt X.c.k g st.data) →
-      memCell mm (T.key i) = Cell.unwritten → Cell.unwritten ≠ T.val i → Eventually (step1 Host.exe) R st' :=
+      memCell mm (T.key i) = Cell.unwritten → Cell.unwritten ≠ T.val i → Eventually (Host.step) R st' :=
     fun hσ hm hpc hok hcv hb hpa hne ↦ fail_next (ws0 := [(264, 40)]) hX hfree hA rfl h0 hm hpc hσ hok hcv hb
       (kP fun h ↦ hne (hpa.symm.trans (h i hi hf)))
   have page : ∀ {b : Bool}, (SBool.not (.cmp .ult .W64 (.bin .shr .W32 (.load 13 0 4) (.lit 16)) (.var 262))).eval
@@ -329,9 +329,9 @@ theorem hk_step (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (M : M
 /-- **The comparison with memory's cell** (1406): the head after one more bucket (`kS`), or a failure (`kP`). -/
 theorem hp_step (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (M : MemL X mm hd)
     (hA : X.At hp nb (TQ mm hd ctrl T nb (PageQ mm hd ctrl T G j0 v i)) g st)
-    (kP : ¬ AllEq mm T → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st')
+    (kP : ¬ AllEq mm T → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st')
     (kS : ∀ j1 g' st', X.At hl nb (TQ mm hd ctrl T nb (HeadQ mm ctrl T G j1 (v + 1))) g' st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   obtain ⟨-, -, ⟨σ, hS⟩, hD, ⟨h253, h254, -⟩, ⟨S, B, h263⟩, hlt, h268⟩ := hA.p
   obtain ⟨-, hi, hf, -⟩ := B.facts S
   have h0 := hD.mask_ne B.lt
@@ -353,7 +353,7 @@ theorem hp_step (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (M : M
       Match (hp.envAt X.c.k g st.data) U st'.data → st'.pc = Host.addrOf (X.c.k + 1541) →
       edgeOk2 σs hp d184 13 U [] = true → (hp.dirty ++ []).all (covered σs [] hp d184) = true →
       gOf σs (hp.envAt X.c.k g st.data) 269 = blkS.eval (hp.envAt X.c.k g st.data) →
-      mm.cells (T.key i) ≠ T.val i → Eventually (step1 Host.exe) R st' :=
+      mm.cells (T.key i) ≠ T.val i → Eventually (Host.step) R st' :=
     fun hσ hm hpc hok hcv hb hne ↦ fail_next (ws0 := [(264, 40), (267, 8), (268,
       32)]) hX hfree hA rfl h0 hm hpc hσ hok hcv
       hb (kP fun h ↦ hne (hmc.symm.trans (h i hi hf)))

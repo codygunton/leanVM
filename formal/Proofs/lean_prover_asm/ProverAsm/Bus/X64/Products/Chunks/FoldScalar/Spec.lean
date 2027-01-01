@@ -68,7 +68,7 @@ theorem loop (hp : Placed code k) (hfw : FoldWindowSpec S')
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m) :
     ∀ j t (st : MachineState), t + j = cl.stop →
       LoopAt k S y (vals values r identity R fullRows) cl m t st →
-      Eventually (step1 Host.exe)
+      Eventually (Host.step)
         (fun st' ↦ AtStop st' ∨ EpiAt k S y (vals values r identity R fullRows) cl m st') st
   | 0, _, _, hj, h => absurd h.ht.2 (by omega)
   | j + 1, t, st, hj, h => (task_step hp hfw hx h).bind fun st' h' ↦ by
@@ -82,7 +82,7 @@ claim's tasks done but on the trampoline's stack, the callee-saved registers and
 kept, the direction flag clear; or a stop entry. -/
 theorem claim_run (hp : Placed code k) (hfw : FoldWindowSpec S')
     (hx : Hyp rt σ T tbs dtp lines S S' y a b p c e R fullRows identity values r inputs cl m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       y.Done (vals values r identity R fullRows) m.dmem cl (scratch m S) cl.stop st.data.dmem ∧
       Saved m st.data ∧ st.data.df = false) ∨ AtStop st) ⟨m, Host.addrOf (k + b0Offset)⟩ := by
   have hst := hx.stack24
@@ -153,7 +153,7 @@ theorem foldScalarJob_spec {kw Sm : Nat} (hp : Placed code k)
       dst8 := hd8, sorted := hsrt, vrows := hvr, vsz := hvs, nwb := hnwb, ro := hro,
       reads := hreads, ap := hap, rtat := hrt, offrt := hoff }
   have hentry : Kraken.label! (trampoline 4) = Host.addrOf (k + b0Offset) := hp.label entry_at
-  show Eventually (step1 Host.exe) _ ⟨m, Kraken.label! (trampoline 4)⟩
+  show Eventually (Host.step) _ ⟨m, Kraken.label! (trampoline 4)⟩
   rw [hentry]
   refine (claim_run hp hfw hx).mono fun st h ↦ ?_
   rcases h with ⟨hpc, hrsp, hD, hsv, hdf'⟩ | hstop

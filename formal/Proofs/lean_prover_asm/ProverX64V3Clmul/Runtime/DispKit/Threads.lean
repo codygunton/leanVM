@@ -199,7 +199,7 @@ variable [Host] {code : List Directive} {K : DispSite} {rs : List (Reg64 × Sym)
 with `2 ≤ n` (the site's), to the inline path (fewer than two threads) or `POOL`'s test. -/
 theorem head_stepT (H : HeadCodeT code K rs) (hp : Placed code k) {st : MachineState}
     (h : AtHeadK K k c σc lines n st) (hn2 : 2 ≤ n) :
-    Eventually (step1 Host.exe) (fun st' ↦ (AtInl K k c rs st.data st' ∧ c.X.T % 2 ^ 64 < 2) ∨
+    Eventually (Host.step) (fun st' ↦ (AtInl K k c rs st.data st' ∧ c.X.T % 2 ^ 64 < 2) ∨
       AtPoolT K H.pool rs k c n st.data st') st := by
   have hI := h.inv
   have hf := hI.fr
@@ -308,7 +308,7 @@ theorem lock_stepT {pool : Nat} (hp : Placed code k)
     (hok : leavesOk (lockGood K rs pR lim kr wake0 cR cSet) lockBad lv = true)
     (hn : nOk K rs = true)
     (hsl : slotsOk K = true) {st : MachineState} (h : AtPoolT K pool rs k c n sh.data st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (AtLockK K k c pR lim (krW kr cR cSet) wake0 n sh.data
         (lockV (fun r ↦ reg st.data r) cR cSet K.lockRegs
           (c.X.p + BitVec.ofNat 64 poolDispatchLock))) st := by
@@ -625,7 +625,7 @@ theorem inl_stepT (hp : Placed code k) (hh : AtHeadK K k c σc lines n sh) (hn0 
     {jt : List (Nat × Nat)} {cuts : List Nat} {lv : List Leaf}
     (hw : run code jt cuts K.inl (inlS K.fsz) = some lv) (hok : inlOkT K tr lv = true) {st : MachineState}
     (h : AtInl K k c rs sh.data st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       AtTramp K k c n sh.data st' ∧ ∀ r ∈ tr, reg st'.data r.1 = r.2.eval c sh.data) st := by
   have hI := hh.inv
   have hf := hI.fr
@@ -700,7 +700,7 @@ theorem pool_drainT (D : DispCodeT code K) (hp : Placed code k)
     (hh : AtHeadK K k c σc lines n sh)
     {Sd Sw : Nat} (hSd : Sd + drainFrame + 8 ≤ c.S) (hSw : Sw + 8 ≤ c.S) (hwake : FutexWakeSpec Sw)
     {st : MachineState} (h : AtPoolT K D.HT.pool D.rs k c n sh.data st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
+    Eventually (Host.step) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
       reg st'.data D.pR = c.X.p ∧
       (D.cSet = true → reg st'.data D.cR = BitVec.ofNat 64 9223372036854775808)) st := by
   have hv : ∀ r ∈ D.rs, lockV (fun r ↦ reg st.data r) D.cR D.cSet K.lockRegs
@@ -749,7 +749,7 @@ theorem pool_doneT {Stp : MachineState → Prop} (D : DispCodeT code K) (hp : Pl
     (hpre : ∀ st', AtDrain K k c n Sd sh.data st' → PreD σc lines st'.data) {md : MachineState}
     (hd : AtDrain K k c n Sd sh.data md) (hpR : reg md.data D.pR = c.X.p)
     (hcR : D.cSet = true → reg md.data D.cR = BitVec.ofNat 64 9223372036854775808) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val sh.data σ' lines' st') md := by
   have hI := hh.inv
   have hT := hd.T2
@@ -826,7 +826,7 @@ theorem inl_doneT {Stp : MachineState → Prop} (D : DispCodeT code K) (I : InlC
     (hpre : ∀ st', AtTramp K k c n sh.data st' → PreI σc lines st'.data)
     {st : MachineState}
     (h : AtInl K k c D.rs sh.data st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val sh.data σ' lines' st') st := by
   have hI := hh.inv
   have hsl := D.okSl
@@ -953,7 +953,7 @@ theorem disp_specT {Stp : MachineState → Prop} (D : DispCodeT code K) (I : Inl
       (DispPost Si (fun _ ↦ False) Bf c.rt σc c.X.T c.X.tbs c.X.off lines Val))
     (hpreI : ∀ st', AtTramp K k c n st.data st' → PreI σc lines st'.data)
     (hn2 : 2 ≤ n) (hh : AtHeadK K k c σc lines n st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨
       ∃ σ' lines', AtDoneK K k c σc lines Bf Val st.data σ' lines' st') st := by
   refine Eventually.bind (head_stepT D.HT hp hh hn2) fun s1 h1 ↦ ?_
   rcases h1 with ⟨hi, -⟩ | hpl

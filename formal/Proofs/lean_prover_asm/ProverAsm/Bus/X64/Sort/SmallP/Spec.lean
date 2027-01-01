@@ -31,7 +31,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState} {xs : List T} 
 /-- **Each cut's step.** -/
 theorem cut_step (hp : Placed code k) (hpre : Pre rt S σ xs m0) (hSt : 1192 ≤ S) (n : Nat) (g : Nat → BitVec 64)
     (st : MachineState) (hA : AtP k S xs m0 (node n) (fact rt σ xs m0 n) g st) :
-    Eventually (step1 Host.exe) (Next k S rt σ xs m0 n g st.data) st := by
+    Eventually (Host.step) (Next k S rt σ xs m0 n g st.data) st := by
   match n, hA with
   | 0, hA =>
     exact Eventually.mono (s8_step hp hpre hSt hA) fun st' ⟨g', h⟩ =>

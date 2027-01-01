@@ -74,7 +74,7 @@ theorem tab_start_in (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hnx : nx
     {kT : Nat} (hp : Placed seg kT) (hX : EntCode nx seg) (hrp : nx.rPart = .r14) {st : MachineState} {σF : RtState}
     (x : TabIn tb rt S C m σF st.data.dmem) (hpc : st.pc = Host.addrOf kT) (hrsp : reg st.data .rsp = C.F)
     (hdf : st.data.df = false) (hrbx : reg st.data .rbx = C.sf) (hr14 : reg st.data .r14 = (C.Q tb).pp) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       THyp nx.H S st.data C.F (PartsBytes nx.H (C.Q nx)) (fun _ ↦ False) [] (C.Q nx) (C.start nx) ∧
       (TOut nx kT rt S st.data σF st.data.dmem C.F (PartsBytes nx.H (C.Q nx)) (fun _ ↦ False) [] (C.Q nx) (C.start nx) C.it
           C.sf 0 st' ∨
@@ -172,7 +172,7 @@ theorem tab_start_in (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hnx : nx
 theorem tab_start_of (h : AppendCallSite rt S Sw Sd C m) {tb nx : Tbl} (hnx : nx.idx = tb.idx + 1) {seg : List Directive}
     {kT : Nat} (hp : Placed seg kT) (hX : EntCode nx seg) (hrp : nx.rPart = .r14) {st : MachineState} {σF : RtState}
     {l : Nat → BitVec 64 × Nat} (hs : NextAt tb nx kT rt S C m σF l st) :
-    Eventually (step1 Host.exe) (TabStartAt nx kT rt S C m st.data σF l) st :=
+    Eventually (Host.step) (TabStartAt nx kT rt S C m st.data σF l) st :=
   (tab_start_in h hnx hp hX hrp hs.tin hs.pc hs.rsp hs.df hs.rbx hs.r14).mono
     fun _ ⟨hy, h', hhdr, w8, hit0, hitO, gap⟩ ↦ ⟨hy, h', hhdr, w8, hit0, hitO, gap, hs.way⟩
 
@@ -181,7 +181,7 @@ table's `LoopCode` runs the loop to its end (`TabEndAt` at the same `m0`, `σL` 
 theorem tab_tasks_at {Stp : MachineState → Prop} [AllocEnds Stp] {t : Tbl} {seg : List Directive} {kT : Nat} (hp : Placed seg kT) (hX : LoopCode t seg)
     (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat}
     {st : MachineState} (hs : TabStartAt t kT rt S C m m0 σL l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TabEndAt t kT rt S C m m0 σL l st' ∨ Stp st') st := by
+    Eventually (Host.step) (fun st' ↦ TabEndAt t kT rt S C m m0 σL l st' ∨ Stp st') st := by
   obtain ⟨hy, hcut, hhdr, -, hit, hown, g, hw⟩ := hs
   rcases hcut with hcut | hcut
   · exact (part_loop (Stp := Stp) hX hp hy hgrow _ 0 rfl st hcut).mono fun st' h' ↦

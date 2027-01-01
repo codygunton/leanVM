@@ -31,7 +31,7 @@ private theorem none_finish (hp : Placed code k) (h : RoundPolyPre a s x none m0
     (htail : (readScalars (cnt m0 - 2)).run si = some (xs, sf))
     (ht : TStateAt st.data.dmem (tAt m0) a sf) (hv : EWAt st.data.dmem (msgAt m0) v)
     (hx : EWsAt st.data.dmem (off (msgAt m0) 48) xs.toList) :
-    Eventually (step1 Host.exe) (Goal m0 a s x none) st := by
+    Eventually (Host.step) (Goal m0 a s x none) st := by
   have c := ctx_of h
   have hsz := readScalars_size htail
   have hlo := count_lo h
@@ -105,7 +105,7 @@ private theorem none_tail (hp : Placed code k) (h : RoundPolyPre a s x none m0)
     (r14 : reg st.data .r14 = reg m0 .rsi) (r15 : reg st.data .r15 = cAt m0)
     {v : EW} {si : TState} (hr : readScalar.run s = some (v, si))
     (ht : TStateAt st.data.dmem (tAt m0) a si) (hv : EWAt st.data.dmem (off (fb m0) 24) v) :
-    Eventually (step1 Host.exe) (Goal m0 a s x none) st := by
+    Eventually (Host.step) (Goal m0 a s x none) st := by
   have c := ctx_of h
   have hlo := count_lo h
   have hhi := count_hi h
@@ -200,7 +200,7 @@ theorem none_entry (hp : Placed code k) (h : RoundPolyPre a s x none m0)
     (hf : RF m0 8 st.data) (hpc : st.pc = Kraken.Labels.label! label_3)
     (rbx : reg st.data .rbx = msgAt m0) (r13 : reg st.data .r13 = tAt m0)
     (r14 : reg st.data .r14 = reg m0 .rsi) (r15 : reg st.data .r15 = cAt m0)
-    (ht : TStateAt st.data.dmem (tAt m0) a s) : Eventually (step1 Host.exe) (Goal m0 a s x none) st := by
+    (ht : TStateAt st.data.dmem (tAt m0) a s) : Eventually (Host.step) (Goal m0 a s x none) st := by
   have c := ctx_of h
   obtain ⟨hmid, hw, hr⟩ := after_eq run_b6 ▸ ok_b6
   refine local_block h hf (b6_in_code.trans hp.1 (by simp [b6])) run_b6 hmid

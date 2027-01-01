@@ -75,7 +75,7 @@ variable [Host] {rt : Runtime} {tb e : BitVec 64} {σ : RtState} {m : MachineDat
 besides the library's `Sc`, `TOPOLOGY` not at address `0`, few processors (`hfew`), and the entry. -/
 theorem coldTopology_ends {R : Retries rt} {M : MountInfo rt} {S Sc : Nat} (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 2400 + Sc ≤ S) (ht0 : addrOf topologyLabel ≠ 0)
     (hfew : FewTopology ⟨m, Kraken.label! topologyInitLabel⟩) (hm : ColdTopology rt S tb σ m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopoStop st) ⟨m, Kraken.label! topologyInitLabel⟩ := by
   refine eventually_tied ((topology_init_ends hC hL hS ht0 σ m ⟨hm.rt, hm.main, hm.mapped, hm.noWrap, hm.off, hm.got, .inl hm.fresh, hm.statics, hm.kept, hm.std, hm.vtable, hm.random, hm.image, hm.errno, hm.errnoOff,
     hm.df, hm.align⟩).mono fun st h ↦ ?_)
@@ -101,7 +101,7 @@ theorem topoEnd_off {st : MachineState} (hi : ProverAsm.Runtime.X64.StopsInjAll)
 theorem coldTopology_ends_named {R : Retries rt} {M : MountInfo rt} {S Sc : Nat} (hC : SetupCode) (hL : SetupLibc R M Sc tb e) (hS : 2400 + Sc ≤ S) (ht0 : addrOf topologyLabel ≠ 0)
     (hfew : FewTopology ⟨m, Kraken.label! topologyInitLabel⟩) (hmem : SmallMemory ⟨m, Kraken.label! topologyInitLabel⟩) (hcpu : SmallCpuRanges ⟨m, Kraken.label! topologyInitLabel⟩)
     (hm : ColdTopology rt S tb σ m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopoEnd st) ⟨m, Kraken.label! topologyInitLabel⟩ :=
   eventually_tied ((coldTopology_ends hC hL hS ht0 hfew hm).mono fun st h ↦ by
     by_cases hr : Runs Host.exe ⟨m, Kraken.label! topologyInitLabel⟩ st
@@ -117,7 +117,7 @@ theorem coldPool_ends {T Sc S0 off k k0 k1 : Nat} {cell : BitVec 64} {line : Bit
     (hp1 : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code k1) (hp : LoopPlaced k) (hP : addrOf poolLabel ≠ 0) (H : SpawnExternal rt Sc S0 off A K Sw lib W)
     (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc) (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hpos : PosixMemalignSpec rt Sc) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (htls : TlsGetAddrSpec rt Sc tb) (hplt : PltJmp "__tls_get_addr") :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       (∃ σ' p wp, PoolSetUp rt rt.budget σ σ' T tb p wp off m st.data ∧ PoolReady σ' T p wp cell (setUpScratches σ' off line) st.data.dmem ∧
         ∀ i, 0 < i → i < T → ThreadRec (addrOf currentDtpoffLabel) σ' st.data.dmem i) ∧ st.data.df = false) ∨
       PoolSetupEnd k W ⟨m, Kraken.label! poolInitLabel⟩ st) ⟨m, Kraken.label! poolInitLabel⟩ :=

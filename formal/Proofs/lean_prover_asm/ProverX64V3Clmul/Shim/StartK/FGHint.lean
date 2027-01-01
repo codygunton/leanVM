@@ -261,7 +261,7 @@ theorem hint_dh (h : SHyp c) (hdec : DecodeHintSpec c.rt c.S) {g : Nat → BitVe
     (hm : Match (hint.envAt c.k g s.data) wHint.S0 s1.data)
     (hpc : Stop.Ok (hint.envAt c.k g s.data) c.k s1
       (.call ProverX64V3Clmul.Prove.LeanvmProverPinDecodeHint.entryLabel 390)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s2 ↦ AtS c dh (PDh c) (gC σHint0_dh [] dhM (hint.envAt c.k g s.data) s2.data) s2) s1 := by
   obtain ⟨o, names, prog, m, lists, arms, rest, acc, hR, hne, h60, h62, h77, hlt, h72, h73, hlead,
     h74, h76, h75, h75a, hcap, hbody, hF⟩ := hA.p

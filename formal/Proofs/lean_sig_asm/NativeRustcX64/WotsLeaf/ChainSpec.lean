@@ -59,7 +59,7 @@ variable [Host]
 /-- **The chains' region**: from `b7` to `b42`. -/
 def ChainsSpec : Prop :=
   ∀ (x : List UInt8) (r : Run), Placed Sphincs.WotsLeaf.code r.k → Callees → r.Pre →
-    ∀ m, r.AtChains x m → Eventually (step1 Host.exe)
+    ∀ m, r.AtChains x m → Eventually (Host.step)
       (fun st ↦ st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b42Offset) ∧
         r.AtEnds x st.data)
       ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b7Offset)⟩

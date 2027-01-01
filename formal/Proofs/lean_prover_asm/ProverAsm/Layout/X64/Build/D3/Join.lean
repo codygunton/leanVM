@@ -64,7 +64,7 @@ theorem site_2009 {Stp : MachineState → Prop} [hs : StopOk Stp a] (hp : Placed
     (hlin : ProverAsm.Statement.Keccak.linearStack ≤ S2 + 1328) (Lo : LoneLib rt (sc.tbs 0))
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtT cd m0 c1856
         (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) :
-    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ JoinedAt none rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
+    Eventually (Host.step) (fun st ↦ Stp st ∨ JoinedAt none rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
   obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h hL (by omega) hA
   exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).mono fun _ hy ↦
     hy.imp (hs.fail _) fun ⟨σ1, l1, he⟩ ↦ ⟨L, σ, σ1, l1, hA, hR, hV, h3, he⟩
@@ -85,7 +85,7 @@ theorem build_2009 {Stp : MachineState → Prop} [StopOk Stp a] (hp : Placed cod
     (hfree : FreeSpec rt Sr) (hres : ReserveS Stp rt Sr) (hsort : SortS Stp rt Ss)
     (hms : MemsetSpec rt Sr)
     (hbl : BlockLanesS Stp rt Sr) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ Q, At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st)
+    Eventually (Host.step) (fun st ↦ ∃ Q, At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0 st)
       ⟨m0, Host.addrOf (cd + 118)⟩ :=
   (build_1856 (Stp := Stp) hp hpT hpJ h hSr hSs hmal htls hplt hd (by omega) hSf hal hfree hres hsort hms hbl).bind
       fun s hx ↦ by

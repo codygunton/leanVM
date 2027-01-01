@@ -91,7 +91,7 @@ theorem kw1 (hp : Placed code k) (hf : KF Sk m0) {a b : Fin 8 → E}
     (hb : ProverAsm.Bus.X64.ProductsInto.X8At m0.dmem (reg m0 .rdx) b) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 392 (fun _ => False) kH entry (KP m0 fun _ => True) g st)
     (hd : st.data = m0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH q1 (KP m0 (QF st1 a b)) g' st') st := by
   have hg := hA.p.1
   refine At2.walk hp hA wE (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
@@ -104,7 +104,7 @@ theorem kw1 (hp : Placed code k) (hf : KF Sk m0) {a b : Fin 8 → E}
 /-- **`a·b` reduced** (`wQ1`). -/
 theorem kw2 (hp : Placed code k) (hf : KF Sk m0) {a b : Fin 8 → E} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 392 (fun _ => False) kH q1 (KP m0 (QF st1 a b)) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH p1 (KP m0 (PF abG a b)) g' st') st := by
   refine At2.walk hp hA wQ1 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
     .done _ ⟨_, kstep (A := q1) (B := p1) hf rfl rfl (dirty_ok _ (by simp)) rfl rfl rfl hA hl.1 hl.2.2 okQ1P1 keysQ1 fun hq => ?_⟩, trivial⟩
@@ -119,7 +119,7 @@ theorem kw3 (hp : Placed code k) (hf : KF Sk m0) {a b c d : Fin 8 → E}
     (hc : ProverAsm.Bus.X64.ProductsInto.X8At m0.dmem (reg m0 .rcx) c)
     (hd : ProverAsm.Bus.X64.ProductsInto.X8At m0.dmem (reg m0 .r8) d) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 392 (fun _ => False) kH p1 (KP m0 (PF abG a b)) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH q2
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH q2
       (KP m0 fun g => PF abG a b g ∧ QF st2 c d g) g' st') st := by
   obtain ⟨hg, hfr, -⟩ := hA.p
   refine At2.walk hp hA wP1 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
@@ -137,7 +137,7 @@ theorem kw3 (hp : Placed code k) (hf : KF Sk m0) {a b c d : Fin 8 → E}
 theorem kw4 (hp : Placed code k) (hf : KF Sk m0) {a b c d : Fin 8 → E} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 392 (fun _ => False) kH q2
       (KP m0 fun g => PF abG a b g ∧ QF st2 c d g) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH p2
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH p2
       (KP m0 fun g => PF abG a b g ∧ PF cdG c d g) g' st') st := by
   refine At2.walk hp hA wQ2 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
     .done _ ⟨_, kstep (A := q2) (B := p2) hf rfl rfl (dirty_ok _ (by simp)) rfl rfl rfl hA hl.1 hl.2.2 okQ2P2 keysQ2 (fun ⟨hab, hq⟩ => ⟨?_, ?_⟩)⟩,
@@ -156,7 +156,7 @@ theorem kw4 (hp : Placed code k) (hf : KF Sk m0) {a b c d : Fin 8 → E} {g : Na
 theorem kw5 (hp : Placed code k) (hf : KF Sk m0) {a b c d : Fin 8 → E} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 392 (fun _ => False) kH p2
       (KP m0 fun g => PF abG a b g ∧ PF cdG c d g) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH q3
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 392 (fun _ => False) kH q3
       (KP m0 (QF st3 (fun p => a p * b p) (fun p => c p * d p))) g' st') st := by
   refine At2.walk hp hA wP2 (by simp [AllOf, Stop.RetOk]) ⟨fun st' hl =>
     .done _ ⟨_, kstep (A := p2) (B := q3) hf rfl rfl (dirty_ok _ (by simp)) rfl rfl rfl hA hl.1 hl.2.2 okP2Q3 keysP2 (fun ⟨hab, hcd⟩ => ?_)⟩, trivial⟩

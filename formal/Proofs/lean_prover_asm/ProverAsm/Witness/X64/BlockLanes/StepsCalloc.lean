@@ -39,7 +39,7 @@ theorem ne_of_test {env : Env} {v : BitVec 64} {j : Nat} (hv : env.vars j = v)
 /-- **After `malloc`**: a failure ends in a stop entry, else `.LBB207_5`. -/
 theorem c36_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c36 x.tag) (P36 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ FailStop st' ∨
+    Eventually (Host.step) (fun st' ↦ FailStop st' ∨
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c39 x.tag) (P39 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨hB, h25, hdf⟩, hrt⟩ := hA.p
   have h21 := hB.2.2.2.2.2.2
@@ -103,7 +103,7 @@ theorem calloc_eff (hx : Ok x) {A : Cut2} {P : (Nat → BitVec 64) → MachineDa
 theorem c39_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c39 x.tag) (P39 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ ∃ g', At2 k x.m0 48 x.Out (Hs x) (c49 x.tag) (P49 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨⟨hB, h25, hdf⟩, h22, h8⟩, hrt⟩ := hA.p
   have h21 := hB.2.2.2.2.2.2
@@ -138,7 +138,7 @@ theorem c39_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
 theorem c49_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c49 x.tag) (P49 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ FailStop st' ∨
+    Eventually (Host.step) (fun st' ↦ FailStop st' ∨
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c56 x.tag) (P56 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨⟨hB, h25, hdf⟩, h22, h8⟩, hrt⟩ := hA.p
   have h21 := hB.2.2.2.2.2.2
@@ -185,7 +185,7 @@ theorem c49_step (hp : Placed code k) (hx : Ok x) (hcs : CallocSpec x.rt x.S')
 zeros, the model's state before its rounds. -/
 theorem c56_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 48 x.Out (Hs x) (c56 x.tag) (P56 x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ FailStop st' ∨
+    Eventually (Host.step) (fun st' ↦ FailStop st' ∨
       ∃ g', At2 k x.m0 48 x.Out (Hs x) (c62 x.tag) (P62 x) g' st' (rtRel x.σ0.own)) st := by
   obtain ⟨⟨⟨hB, h25, hdf⟩, h22, h8⟩, h23, hz, hrt⟩ := hA.p
   have h21 := hB.2.2.2.2.2.2

@@ -51,7 +51,7 @@ theorem ood_runIn [Host] {k : Nat} (hp : Placed code k) {rt0 rt1 rt2 rt3 : Runti
     (hRS : ∀ σ h, h.cap.toNat = cap0 → cap0 < proof.length + 24 →
       ProverAsm.Runtime.X64.ReserveFs.ReserveIn Stp B rt2 rt3 Sr σ h proof.length 24)
     (h : OodPre rt0 S σ0 T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m0) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
       OodEnd rt3 S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ Stp st)
       ⟨m0, Host.addrOf (k + 3677)⟩ := by
   have h1 := oodPre_weak hw1 h
@@ -59,17 +59,17 @@ theorem ood_runIn [Host] {k : Nat} (hp : Placed code k) {rt0 rt1 rt2 rt3 : Runti
   have h3 := oodPre_weak hw3 h2
   have hW : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt3 S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl1 σ0 T sc buf cap0) →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
+      Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
         OodEnd rt3 S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ Stp st) st' :=
     fun _ _ hA => (cW_run h3 hS8 hp hA).mono fun _ h => .inl h
   have hW2 : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cW
       (PW rt2 S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl1 σ0 T sc buf cap0) →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
+      Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
         OodEnd rt3 S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ Stp st) st' :=
     fun _ _ hA => hW _ _ ⟨hA.pc, hA.fixed, hA.wf, hA.m, hA.kept, hA.frame, hA.outer, hA.born, pw_weak hw3 hA.p⟩
   have hJ : ∀ g' st', At2 k m0 8 (OutO S σ0 pool wp T sc buf cap0 m0) (fun _ _ => False) cJ
       (PJ rt2 S σ0 T pool wp cell sc sponge proof buf cap0 stack m0) g' st' (rl0 σ0 T sc) →
-      Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
+      Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
         OodEnd rt3 S σ0 T pool wp cell sc sponge proof buf cap0 stack m0 st.data) ∨ Stp st) st' :=
     fun _ _ hA => cJ_step hp h2 hS8 hA (fun _ _ hlf hm hpc hret =>
       (res_call hw3 h2 hS8 hSr hRS hA hlf hm hpc hret).bind
@@ -95,7 +95,7 @@ theorem ood_run [Host] {k : Nat} (hp : Placed code k) {rt : Runtime} {S Sr : Nat
     (hDup : DuplexSpec) (hRS : ProverAsm.Runtime.X64.ReserveFs.ReserveGrowSpec rt Sr) :
     ∀ σ T pool wp (sc : Scratches) sponge proof buf cap0 stack, sc.tbs 0 = tb → sc.off = off →
       ∀ m, OodPre rt S σ T pool wp cell sc proveOodLoc sponge proof buf cap0 stack m →
-        Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
+        Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3748) ∧
           OodEnd rt S σ T pool wp cell sc sponge proof buf cap0 stack m st.data) ∨
           AllocStopIf (proof.length < 2 ^ 61 ∧ FewThreads T ∧ ParFits stack.length (proveOodLoc.logN m)) st)
           ⟨m, Host.addrOf (k + 3677)⟩ := by

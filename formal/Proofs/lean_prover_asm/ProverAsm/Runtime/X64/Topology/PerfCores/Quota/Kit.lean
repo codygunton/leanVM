@@ -215,7 +215,7 @@ theorem Cr.slot {cuts : List Nat} {i j : Nat} {l : Label} {lv : List Leaf} (hp :
     (hsub : ∀ q ∈ ex', q ∈ ex) (hms : missOk (kept ex') lim = true) {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st',
       CrLeaf rt S σ0 tb R m0 σ L ex' (cenv m0 [] [(gotAddr l, 8)] st.data (Host.addrOf (k + j)).toBitVec) k lf st' →
-        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st := by
+        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st := by
   refine Cr.step hp hw he hS hC [] [(gotAddr l, 8)] hpc hj rfl ⟨rfl, rfl, trivial⟩ (fun r hr ↦ ?_) .nil
     (fun _ h ↦ nomatch h) ⟨hC.fr.rsp, trivial⟩ ⟨rfl, trivial⟩ (fun w hw ↦ ?_) trivial trivial lim hlim hlo hsub hms
     (fun _ h ↦ nomatch h) cont
@@ -263,7 +263,7 @@ theorem Cr.rd1 {cuts : List Nat} {i j n : Nat} {s : Sym} {z : Int} {a : BitVec 6
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st',
       CrLeaf rt S σ0 tb R m0 σ L ex' (cenv m0 [] [(a, n)] st.data (Host.addrOf (k + j)).toBitVec) k lf st' →
-        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
+        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st :=
   Cr.step hp hw he hS hC [] [(a, n)] hpc hj rfl ⟨rfl, rfl, trivial⟩ (fun r hr ↦ by
       rw [List.nil_append, List.mem_singleton] at hr; subst hr; exact hwin) .nil (fun _ h ↦ nomatch h)
     ⟨hC.fr.rsp, trivial⟩ trivial (fun _ h ↦ nomatch h) ⟨hs, trivial⟩ trivial lim hlim hlo hsub hms (fun _ h ↦ nomatch h)
@@ -281,7 +281,7 @@ theorem Cr.wr1 {cuts : List Nat} {i j n : Nat} {s : Sym} {z : Int} {a : BitVec 6
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st',
       CrLeaf rt S σ0 tb R m0 σ L ex' (cenv m0 [(a, n)] [] st.data (Host.addrOf (k + j)).toBitVec) k lf st' →
-        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
+        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st :=
   Cr.step hp hw he hS hC [(a, n)] [] hpc hj rfl ⟨rfl, rfl, trivial⟩ (fun r hr ↦ by
       rw [List.append_nil, List.mem_singleton] at hr; subst hr; exact hwin) (List.pairwise_singleton _ _)
     (fun _ _ _ h ↦ nomatch h)
@@ -296,7 +296,7 @@ variable {j : Nat}
 theorem Cr.malloc (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hm : MallocSpec rt S') (he : Ent rt S σ0 tb m0)
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! "malloc" ∧ retOf st.data = Host.addrOf (k + j)) {n : Nat}
     (hdi : (reg st.data .rdi).toNat = n) (h0 : 0 < n) (hok : pcOk (kept ex) [] = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ ∃ σ',
         (reg st'.data .rax = 0 ∧ Cr rt S σ0 tb R m0 8 σ' L ex st'.data) ∨
           (reg st'.data .rax ≠ 0 ∧ Cr rt S σ0 tb R m0 8 σ' ((reg st'.data .rax, n) :: L) ex st'.data)) st := by
@@ -320,7 +320,7 @@ theorem Cr.reserve (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hr : ReserveStdS
     (hr8 : reg st.data .r8 = 1#64) (hlt : c.toNat < n + a) (hle : n ≤ c.toNat)
     (hbig : 2 ^ 61 ≤ a → ∃ b ∈ L, 2 ^ 61 ≤ b.2) (hL : L.Perm (bufBlk p c.toNat ++ L'))
     (hc : (o, c) ∈ ex) (hp : (o + 8, p) ∈ ex) (hsub : ∀ q ∈ ex', q ∈ ex) (hok : pcOk (kept ex') [(o, 16)] = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ ∃ σ' c' p', n + a ≤ c'.toNat ∧
         Cr rt S σ0 tb R m0 8 σ' (bufBlk p' c'.toNat ++ L') ((o, c') :: (o + 8, p') :: ex') st'.data ∧
         (∀ i < c.toNat, st'.data.dmem.get? (p' + BitVec.ofNat 64 i) = st.data.dmem.get? (p + BitVec.ofNat 64 i)) ∧
@@ -359,7 +359,7 @@ theorem Cr.cpyB (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hc : MemcpySpec rt 
     (hdi : reg st.data .rdi = a + BitVec.ofNat 64 o) (hdx : (reg st.data .rdx).toNat = n)
     (hs : CallerBytes σ S' st.data (reg st.data .rsi) n)
     (hso : ∀ i < n, ¬ InRange a len (reg st.data .rsi + BitVec.ofNat 64 i)) (hok : pcOk (kept ex) [] = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       Cr rt S σ0 tb R m0 8 σ ([(a, len)] ++ L') ex st'.data ∧
       SameB L' st.data st'.data) st := by
@@ -409,7 +409,7 @@ theorem Cr.cpyF (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hc : MemcpySpec rt 
     (hdi : reg st.data .rdi = HashSet.fr fsz m0 + BitVec.ofNat 64 o) (hdx : (reg st.data .rdx).toNat = n)
     (hs : ∀ i < n, InBlks L (reg st.data .rsi + BitVec.ofNat 64 i))
     (hsw : NoWrap (reg st.data .rsi) n) (hsub : ∀ q ∈ ex', q ∈ ex) (hok : pcOk (kept ex') [(o, len)] = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       Cr rt S σ0 tb R m0 8 σ L ex' st'.data ∧
       SameB L st.data st'.data) st := by
@@ -491,7 +491,7 @@ theorem div_run [Host] {k i : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.
     (hw : w = .W32 ∨ w = .W64) {r : Reg64} (hd : ProverX64V3Clmul.Pool.TopologyPerfCores.code[i]? = some (divDir w r))
     {st : MachineState} (hdx : reg st.data .rdx = 0#64)
     (hr : low w (reg st.data r) ≠ 0) (hpc : st.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + i + 1) ∧ Kp [.rax, .rdx] st.data st'.data) st := by
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + i + 1) ∧ Kp [.rax, .rdx] st.data st'.data) st := by
   obtain ⟨m, pc⟩ := st
   change pc = Host.addrOf (k + i) at hpc
   subst hpc

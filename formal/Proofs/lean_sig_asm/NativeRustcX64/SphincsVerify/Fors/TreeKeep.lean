@@ -289,8 +289,8 @@ theorem memset_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (h0 : Run.RegIs st.data .rdi (r.off a)) (h1 : (reg st.data .rsi).toNat = 0)
     (h2 : (reg st.data .rdx).toNat = n) (ha : Scratch a n) {R : MachineState → Prop}
     (k : ∀ m₂, r.Frame m₂ → K m₂ → Saved st.data m₂ → KC r st.data m₂ a n →
-      BytesAt m₂.dmem (r.off a) (List.replicate n 0) → Eventually (step1 Host.exe) R ⟨m₂, next⟩) :
-    Eventually (step1 Host.exe) R st :=
+      BytesAt m₂.dmem (r.off a) (List.replicate n 0) → Eventually (Host.step) R ⟨m₂, next⟩) :
+    Eventually (Host.step) R st :=
   call_then hpc hc.2.1 (r.memset_pre hpre hA h0 h2 (by unfold Scratch at ha; omega))
     fun st₂ hpc₂ hrsp hpost ↦ by
       obtain ⟨hz, hout, hS⟩ := r.memset_out h0 h2 hpost
@@ -309,8 +309,8 @@ theorem memcpy_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hd : a + n ≤ b ∨ b + n ≤ a) {R : MachineState → Prop}
     (k : ∀ m₂, r.Frame m₂ → K m₂ → Saved st.data m₂ → KC r st.data m₂ a n →
       BytesAt m₂.dmem (r.off a) (bytesOf st.data.dmem (r.off b) n) →
-      Eventually (step1 Host.exe) R ⟨m₂, next⟩) :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R ⟨m₂, next⟩) :
+    Eventually (Host.step) R st :=
   call_then hpc hc.1 (r.memcpy_pre hpre hA h0 h1 h2 (by unfold Scratch at ha; omega) hb hd)
     fun st₂ hpc₂ hrsp hpost ↦ by
       obtain ⟨hB, hout, hS⟩ := r.memcpy_out h0 h1 h2 hpost
@@ -330,8 +330,8 @@ theorem update_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (hH : HasherAt r st.data a x) (hbs : BytesAt st.data.dmem (r.off b) bs)
     {R : MachineState → Prop}
     (k : ∀ m₂, r.Frame m₂ → K m₂ → Saved st.data m₂ → KC r st.data m₂ a 344 →
-      HasherAt r m₂ a (x ++ bs) → Eventually (step1 Host.exe) R ⟨m₂, next⟩) :
-    Eventually (step1 Host.exe) R st :=
+      HasherAt r m₂ a (x ++ bs) → Eventually (Host.step) R ⟨m₂, next⟩) :
+    Eventually (Host.step) R st :=
   call_then hpc hc.2.2.1
     (r.update_pre hpre hA h0 h1 h2 (by unfold Scratch at ha; omega) hb hd hH.holds_some)
     fun st₂ hpc₂ hrsp hpost ↦ by
@@ -353,8 +353,8 @@ theorem finalize_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (ho : Scratch o 32) (ha : a + 344 ≤ 16936) (hd : o + 32 ≤ a ∨ a + 344 ≤ o) {x : List UInt8}
     (hH : HasherAt r st.data a x) {R : MachineState → Prop}
     (k : ∀ m₂, r.Frame m₂ → K m₂ → Saved st.data m₂ → KC r st.data m₂ o 32 →
-      BytesAt m₂.dmem (r.off o) (Keccak.hashBytes x) → Eventually (step1 Host.exe) R ⟨m₂, next⟩) :
-    Eventually (step1 Host.exe) R st :=
+      BytesAt m₂.dmem (r.off o) (Keccak.hashBytes x) → Eventually (Host.step) R ⟨m₂, next⟩) :
+    Eventually (Host.step) R st :=
   call_then hpc hc.2.2.2.1
     (r.finalize_pre hpre hA h0 h1 (by unfold Scratch at ho; omega) ha hd hH.holds_some)
     fun st₂ hpc₂ hrsp hpost ↦ by
@@ -372,8 +372,8 @@ theorem keccakF_then (hpre : r.Pre) (hc : Callees) {K : MachineData → Prop}
     (h0 : Run.RegIs st.data .rdi (r.off a)) (ha : Scratch a 200) {R : MachineState → Prop}
     (k : ∀ m₂, r.Frame m₂ → K m₂ → Saved st.data m₂ → KC r st.data m₂ a 200 →
       BytesAt m₂.dmem (r.off a) (Keccak.keccakF (bytesOf st.data.dmem (r.off a) 200)) →
-      Eventually (step1 Host.exe) R ⟨m₂, next⟩) :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R ⟨m₂, next⟩) :
+    Eventually (Host.step) R st :=
   call_then hpc hc.2.2.2.2.1 (r.keccakF_pre hpre hA h0 (by unfold Scratch at ha; omega))
     fun st₂ hpc₂ hrsp hpost ↦ by
       obtain ⟨hB, hout, hS⟩ := r.keccakF_out h0 hpost

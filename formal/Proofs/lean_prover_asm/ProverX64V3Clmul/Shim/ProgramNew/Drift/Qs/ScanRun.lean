@@ -61,7 +61,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {xs A cur B : List Ent
 /-- An entry compared. -/
 theorem pi1_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0) {i : Nat}
     (h : AtQ rt σ S m0 k pi1 (PPi false m0 xs rm L A cur B t i) st) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k s1 (PSt false m0 xs rm L A cur B t i)) st := by
+    Eventually (Host.step) (AtQ rt σ S m0 k s1 (PSt false m0 xs rm L A cur B t i)) st := by
   obtain ⟨g, hA⟩ := h
   refine At2.walk hp hA (cuts := cutsP) (jt := jumpTable code) wPi1 ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ (pi_st hb hS hK c_pi1 c_s1 hA hm hpc okPiS1 fr_Pi10 wPi_cf.1 ?_), trivial⟩
@@ -71,7 +71,7 @@ theorem pi1_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0
 /-- An entry stored. -/
 theorem s1_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
     (h14 : xs.length ≤ 2 ^ 14) {i : Nat} (h : AtQ rt σ S m0 k s1 (PSt false m0 xs rm L A cur B t i) st) :
-    Eventually (step1 Host.exe) (fun s => AtQ rt σ S m0 k pi1 (PPi false m0 xs rm L A cur B t (i + 1)) s ∨
+    Eventually (Host.step) (fun s => AtQ rt σ S m0 k pi1 (PPi false m0 xs rm L A cur B t (i + 1)) s ∨
       AtQ rt σ S m0 k j1 (PJn false m0 xs rm L A cur B t) s) st := by
   obtain ⟨g, hA⟩ := h
   have hf : ∀ s : MachineState, Match (s1.envAt k g st.data) wS1.S0 s.data → _ := fun s hm =>
@@ -85,7 +85,7 @@ theorem s1_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
 /-- A segment. -/
 theorem ps1_run (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
     (h14 : xs.length ≤ 2 ^ 14) (h : AtQ rt σ S m0 k ps1 (PPs false m0 xs rm L A cur B t) st) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k j1 (PJn false m0 xs rm L A cur B t)) st := by
+    Eventually (Host.step) (AtQ rt σ S m0 k j1 (PJn false m0 xs rm L A cur B t)) st := by
   obtain ⟨g, hA⟩ := h
   refine At2.walk hp hA (cuts := cutsP) (jt := jumpTable code) wPs1 ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (ps_jn hb hS hK c_ps1 c_j1 hA hm hpc okPsJ1 fr_Ps10 hc.1),
@@ -99,10 +99,10 @@ theorem ps1_run (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
 theorem scan1 (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
     (h14 : xs.length ≤ 2 ^ 14) (hcpy : MemcpySpec rt (S - F))
     (h : AtQ rt σ S m0 k p0 (PP0 m0 xs rm L A cur B) st) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k cl1 (PCl false m0 xs rm L A cur B)) st := by
+    Eventually (Host.step) (AtQ rt σ S m0 k cl1 (PCl false m0 xs rm L A cur B)) st := by
   -- at the end of the last segment
   have last : ∀ s, AtQ rt σ S m0 k ps1 (PPs false m0 xs rm L A cur B cur.length) s →
-      Eventually (step1 Host.exe) (AtQ rt σ S m0 k cl1 (PCl false m0 xs rm L A cur B)) s := fun s h => by
+      Eventually (Host.step) (AtQ rt σ S m0 k cl1 (PCl false m0 xs rm L A cur B)) s := fun s h => by
     refine Eventually.bind (ps1_run hp hS hb hK h14 h) fun s1 ⟨g, hA⟩ => ?_
     refine At2.walk hp hA (cuts := cutsP) (jt := jumpTable code) wJ1 ⟨rfl, trivial, trivial⟩
       ⟨fun s ⟨hm, hc, hpc⟩ => jn_cl hb hS hK hcpy c_j1 c_cl1 hA hm hpc rfl okJ1Cl fr_J10 wJ1_call hc.1,
@@ -153,7 +153,7 @@ variable [Host] {rt : Runtime} {S L : Nat} {σ : RtState} {xs A cur B : List Ent
 /-- An entry compared. -/
 theorem pi2_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0) {i : Nat}
     (h : AtQ rt σ S m0 k pi2 (PPi true m0 xs rm L A cur B t i) st) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k s2 (PSt true m0 xs rm L A cur B t i)) st := by
+    Eventually (Host.step) (AtQ rt σ S m0 k s2 (PSt true m0 xs rm L A cur B t i)) st := by
   obtain ⟨g, hA⟩ := h
   refine At2.walk hp hA (cuts := cutsP) (jt := jumpTable code) wPi2 ⟨trivial, trivial⟩
     ⟨fun s ⟨hm, _, hpc⟩ => .done _ (pi_st hb hS hK c_pi2 c_s2 hA hm hpc okPiS2 fr_Pi20 wPi_cf.2 ?_), trivial⟩
@@ -163,7 +163,7 @@ theorem pi2_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0
 /-- An entry stored. -/
 theorem s2_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
     (h14 : xs.length ≤ 2 ^ 14) {i : Nat} (h : AtQ rt σ S m0 k s2 (PSt true m0 xs rm L A cur B t i) st) :
-    Eventually (step1 Host.exe) (fun s => AtQ rt σ S m0 k pi2 (PPi true m0 xs rm L A cur B t (i + 1)) s ∨
+    Eventually (Host.step) (fun s => AtQ rt σ S m0 k pi2 (PPi true m0 xs rm L A cur B t (i + 1)) s ∨
       AtQ rt σ S m0 k j2 (PJn true m0 xs rm L A cur B t) s) st := by
   obtain ⟨g, hA⟩ := h
   have hf : ∀ s : MachineState, Match (s2.envAt k g st.data) wS2.S0 s.data → _ := fun s hm =>
@@ -177,7 +177,7 @@ theorem s2_step (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
 /-- A segment. -/
 theorem ps2_run (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
     (h14 : xs.length ≤ 2 ^ 14) (h : AtQ rt σ S m0 k ps2 (PPs true m0 xs rm L A cur B t) st) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k j2 (PJn true m0 xs rm L A cur B t)) st := by
+    Eventually (Host.step) (AtQ rt σ S m0 k j2 (PJn true m0 xs rm L A cur B t)) st := by
   obtain ⟨g, hA⟩ := h
   refine At2.walk hp hA (cuts := cutsP) (jt := jumpTable code) wPs2 ⟨trivial, trivial, trivial⟩
     ⟨fun s ⟨hm, hc, hpc⟩ => .done _ (ps_jn hb hS hK c_ps2 c_j2 hA hm hpc okPsJ2 fr_Ps20 hc.1),
@@ -191,10 +191,10 @@ theorem ps2_run (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0)
 theorem scan2 (hp : Placed code k) (hS : F ≤ S) (hb : Base rt S σ xs rm m0) (hK : xs.length ≤ Kn m0)
     (h14 : xs.length ≤ 2 ^ 14) (hcpy : MemcpySpec rt (S - F))
     (h : AtQ rt σ S m0 k e0 (PP0 m0 xs rm L A cur B) st) :
-    Eventually (step1 Host.exe) (AtQ rt σ S m0 k cl2 (PCl true m0 xs rm L A cur B)) st := by
+    Eventually (Host.step) (AtQ rt σ S m0 k cl2 (PCl true m0 xs rm L A cur B)) st := by
   -- at the end of the last segment
   have last : ∀ s, AtQ rt σ S m0 k ps2 (PPs true m0 xs rm L A cur B cur.length) s →
-      Eventually (step1 Host.exe) (AtQ rt σ S m0 k cl2 (PCl true m0 xs rm L A cur B)) s := fun s h => by
+      Eventually (Host.step) (AtQ rt σ S m0 k cl2 (PCl true m0 xs rm L A cur B)) s := fun s h => by
     refine Eventually.bind (ps2_run hp hS hb hK h14 h) fun s1 ⟨g, hA⟩ => ?_
     refine At2.walk hp hA (cuts := cutsP) (jt := jumpTable code) wJ2 ⟨rfl, trivial, trivial⟩
       ⟨fun s ⟨hm, hc, hpc⟩ => jn_cl hb hS hK hcpy c_j2 c_cl2 hA hm hpc rfl okJ2Cl fr_J20 wJ2_call hc.1,

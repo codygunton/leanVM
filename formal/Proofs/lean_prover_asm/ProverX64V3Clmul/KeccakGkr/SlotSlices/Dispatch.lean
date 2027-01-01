@@ -44,7 +44,7 @@ theorem slices_dispatch (hd : DrainSpecMachine x.rt x.S cell off)
     (hn : job.tasks = (sh.n >>> 8) * 2 ^ sh.slotLog) (hs : x.slots = 2 ^ sh.slotLog)
     (hJ : ∀ stk mem, JobPlace x (dispOf x.rt x.S x.T tbs off job cell σ lines 0 m slot priv x.stp stk mem) J)
     (hhu : HoleUnmapped m.dmem) (hnw : ids → ∀ w < x.T, NoWrap (tbs w + addrOf workerIdDtpoffLabel) 8) :
-    Eventually (step1 Host.exe) (fun st ↦ x.stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ x.stp st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ γ, SlotReal (dispOf x.rt x.S x.T tbs off job cell σ lines 0 m slot priv x.stp (fun _ ↦ 0) m.dmem) False False (slotK x.arr x.slots v.delta)
         (slotW x) (fun _ _ _ ↦ True) γ st.data.dmem) ∧ SlicesAt x.arr x.T sh committed point st.data.dmem) o := by
   refine (ClaimRunSlots.dispatch hd hA (slices_claims hp hj hv) (slices_use hj) (fun stk mem ↦ ?_) hhu hnw).mono fun st h ↦

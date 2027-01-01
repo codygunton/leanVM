@@ -460,7 +460,7 @@ include W
 /-- **A part's head**: with no chunks, to the next part or the end; else to its first chunk's head. -/
 theorem out_spec (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
     {p : Nat} {st : MachineState} (h : TOut t k rt S m0 σL dS F K Z B Q start tls sf p st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd t k rt S m0 σL dS F K Z B Q start tls sf st'
+    Eventually (Host.step) (fun st' ↦ (if p + 1 = Q.P then TEnd t k rt S m0 σL dS F K Z B Q start tls sf st'
       else TOut t k rt S m0 σL dS F K Z B Q start tls sf (p + 1) st') ∨
       THead t k rt S m0 σL dS F K Z B Q start tls sf p 0 st') st := by
   obtain ⟨hpc, hpP, σ, hv, hl, hfr, hrax, hrbp, hr14, hdone⟩ := h
@@ -625,7 +625,7 @@ one of its stops) to the body with the `Vec` grown. -/
 theorem head_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
     (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {p c : Nat} {st : MachineState}
     (h : THead t k rt S m0 σL dS F K Z B Q start tls sf p c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ TBody t k rt S m0 σL dS F K Z B Q start tls sf p c st' ∨ Stp st') st := by
+    Eventually (Host.step) (fun st' ↦ TBody t k rt S m0 σL dS F K Z B Q start tls sf p c st' ∨ Stp st') st := by
   obtain ⟨hpc, hpP, hcn, σ, hv, hl, hfr, hrg, hdone⟩ := h
   obtain ⟨L0, L1, hw, ⟨e0c, e0s, e0m, e0sp, e0r⟩, e1c, e1s, e1w, e1sp, e1di, e1no, e1r⟩ := W.head
   obtain ⟨P0, hwp, p0s, p0m, p0sp, p0ax, p0r⟩ := W.post
@@ -745,7 +745,7 @@ theorem head_spec {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed seg
 end. -/
 theorem body_spec (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
     {p c : Nat} {st : MachineState} (h : TBody t k rt S m0 σL dS F K Z B Q start tls sf p c st) :
-    Eventually (step1 Host.exe) (fun st' ↦ if c + 1 = Q.nc p then
+    Eventually (Host.step) (fun st' ↦ if c + 1 = Q.nc p then
       (if p + 1 = Q.P then TEnd t k rt S m0 σL dS F K Z B Q start tls sf st' else TOut t k rt S m0 σL dS F K Z B Q start tls sf (p + 1) st')
       else THead t k rt S m0 σL dS F K Z B Q start tls sf p (c + 1) st') st := by
   obtain ⟨hpc, hpP, hcn, σ, hv, hl, hfr, hrg, hdone, hncap⟩ := h
@@ -991,7 +991,7 @@ theorem body_spec (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
 theorem chunk_loop {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
     (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) {p : Nat} :
     ∀ j c, Q.nc p - c = j → ∀ st, THead t k rt S m0 σL dS F K Z B Q start tls sf p c st →
-      Eventually (step1 Host.exe) (fun st' ↦ (if p + 1 = Q.P then TEnd t k rt S m0 σL dS F K Z B Q start tls sf st'
+      Eventually (Host.step) (fun st' ↦ (if p + 1 = Q.P then TEnd t k rt S m0 σL dS F K Z B Q start tls sf st'
         else TOut t k rt S m0 σL dS F K Z B Q start tls sf (p + 1) st') ∨ Stp st') st := by
   intro j
   induction j with
@@ -1012,7 +1012,7 @@ theorem chunk_loop {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed se
 theorem part_loop {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed seg k) (hy : THyp t.H S m0 F K Z B Q start)
     (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S) :
     ∀ j p, Q.P - p = j → ∀ st, TOut t k rt S m0 σL dS F K Z B Q start tls sf p st →
-      Eventually (step1 Host.exe) (fun st' ↦ TEnd t k rt S m0 σL dS F K Z B Q start tls sf st' ∨ Stp st') st := by
+      Eventually (Host.step) (fun st' ↦ TEnd t k rt S m0 σL dS F K Z B Q start tls sf st' ∨ Stp st') st := by
   intro j
   induction j with
   | zero => intro p hj st h; exact absurd h.2.1 (by omega)
@@ -1020,7 +1020,7 @@ theorem part_loop {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed seg
     intro p hj st h
     have next : ∀ st', (if p + 1 = Q.P then TEnd t k rt S m0 σL dS F K Z B Q start tls sf st'
         else TOut t k rt S m0 σL dS F K Z B Q start tls sf (p + 1) st') →
-        Eventually (step1 Host.exe) (fun st' ↦ TEnd t k rt S m0 σL dS F K Z B Q start tls sf st' ∨ Stp st') st' :=
+        Eventually (Host.step) (fun st' ↦ TEnd t k rt S m0 σL dS F K Z B Q start tls sf st' ∨ Stp st') st' :=
       fun st' h' ↦ by
         by_cases hl : p + 1 = Q.P
         · simp only [hl, ↓reduceIte] at h'
@@ -1067,7 +1067,7 @@ of the pinned copy and `finish_grow`'s contract at `Sf` bytes of stack, `Sf + 48
 its placement and `malloc`'s and `realloc`'s contracts at `Sr` bytes, `Sr + 80 ≤ Sf`. So `S` must be at least `Sr + 128`. -/
 theorem append_tasks {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (h : AppendCallPre rt S Sw Sd C m) {st : MachineState} (hs : AtStart K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtTasksEnd K0 rt S C m st' ∨ Stp st') st := by
+    Eventually (Host.step) (fun st' ↦ AtTasksEnd K0 rt S C m st' ∨ Stp st') st := by
   obtain ⟨hcut, hsv, -, -, hso⟩ := hs
   -- The saved registers at the loop's end: their bytes are none that the loop changes.
   have fin : ∀ st', TEnd .xor (K0 + b0Offset) rt S m C.σ st.data.dmem C.F ((C.ghost m.dmem).Kd .xor)

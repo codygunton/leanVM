@@ -270,8 +270,8 @@ theorem arrayCall (h : GkrStepPre a s0 g0 m0) {N dst : Nat}
         BytesAt d'.dmem (off (fb m0) o) bs) →
       TStateAt d'.dmem (reg m0 .rdi) a s →
       SameOutside st.data.dmem d'.dmem (fun q ↦ InRange (stackBelow m0 gkrStepStack) gkrStepStack q) →
-      Eventually (step1 Host.exe) R ⟨d', next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨d', next⟩) :
+    Eventually (Host.step) R st := by
   refine Fr.call (c := 16) (Nc := N) (lo := dst) (len := 24)
     (X := InRange (off (fb m0) dst) 24)
     (pre_stack h) N_ge (by omega) hN (slots_call (by omega) (by omega)) (by omega)
@@ -305,8 +305,8 @@ private theorem prodCall (h : GkrStepPre a s0 g0 m0)
         BytesAt st.data.dmem (off (fb m0) o) bs → BytesAt d'.dmem (off (fb m0) o) bs) →
       TStateAt d'.dmem (reg m0 .rdi) a s →
       SameOutside st.data.dmem d'.dmem (InRange (stackBelow m0 gkrStepStack) gkrStepStack) →
-      Eventually (step1 Host.exe) R ⟨d', next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨d', next⟩) :
+    Eventually (Host.step) R st := by
   refine arrayCall h (le16 (by simp)) (by decide) (by decide) spec fr pc
     (productPre h fr ho hon di si dx) di (fun _ q ↦ q.2) ts fun d' fr' q cs kp ts' hs ↦ ?_
   have val := q.1
@@ -324,8 +324,8 @@ private theorem cmpBlock (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     (hfail : (u == v) = false → run0 s0 g0 m0 = none)
     (cont : ∀ d', FR m0 24 d' → d'.dmem = d.dmem →
       (∀ r ∈ cs6, reg d' r = reg d r) → (u == v) = true →
-      Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d', Host.addrOf (k + nextOff)⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + off0)⟩ := by
+      Eventually (Host.step) (Goal a s0 g0 m0) ⟨d', Host.addrOf (k + nextOff)⟩) :
+    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + off0)⟩ := by
   let ret := (Host.addrOf (k + off0 + ds.length)).toBitVec
   have wf := wf0 h fr.frame.kept ret
   refine exec_then (infix_of hi hne hp) he wf (fun _ hx ↦ by cases hx)
@@ -368,8 +368,8 @@ private theorem checkClaim (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     (r13 : reg d .r13 = off (fb m0) 1928)
     (val : EWAt d.dmem (off (fb m0) 32) (polyEval #[prodE h0, prodE h1, prodE h2] c))
     (cont : ∀ d', AtTl a s0 g0 m0 xs h0 h1 h2 s d' →
-      Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d', Host.addrOf (k + b18Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b15Offset)⟩ := by
+      Eventually (Host.step) (Goal a s0 g0 m0) ⟨d', Host.addrOf (k + b18Offset)⟩) :
+    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b15Offset)⟩ := by
   let v := polyEval #[prodE h0, prodE h1, prodE h2] c
   have hr : run0 s0 g0 m0 = if (cl.c0 == v.c0 && cl.c1 == v.c1 && cl.c2 == v.c2) then
       ((sampleChallenges (reg m0 .rsi).toNat).run s).bind fun y ↦
@@ -435,10 +435,10 @@ theorem pr_spec (hp : Placed code k) (h : GkrStepPre a s0 g0 m0)
     (hpr : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.ProdE.entryLabel) ProdEPre ProdEPost)
     (hpe : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.PolyEval.entryLabel) PolyEvalPre PolyEvalPost)
     (htl : ∀ xs h0 h1 h2 s d, AtTl a s0 g0 m0 xs h0 h1 h2 s d →
-      Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b18Offset)⟩)
+      Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b18Offset)⟩)
     {d : MachineData} {c cl : EW} {xs h0 h1 h2 : Array EW} {s : TState}
     (p : AtPr a s0 g0 m0 c cl xs h0 h1 h2 s d) :
-    Eventually (step1 Host.exe) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 g0 m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
   have hl : 2 ^ (reg m0 .rsi).toNat ≤ 4 := by
     rcases pre_step h with h | h <;> rw [h] <;> decide
   have h0b : 1736 + 24 * h0.toList.length ≤ 2096 := by rw [Array.length_toList, p.z0]; omega

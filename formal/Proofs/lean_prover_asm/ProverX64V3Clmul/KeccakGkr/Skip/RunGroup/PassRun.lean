@@ -86,7 +86,7 @@ theorem jumps_to (hJ : JtOk V) {t j : Nat} (ht : t < 2) (hj : j < 4) : JumpsOk V
 
 /-- **From the prologue to the cofactor loop.** -/
 theorem head_run (hp : Placed code k) (hh : h < 2) (st : MachineState) (hpc : st.pc = Host.addrOf (k + b90Offset)) (hA : AtCut lay (T90 h) V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b91Offset) ∧ AtCut lay (T91 h) V st'.data ∧ Keeps lay V st.data st'.data) st := by
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b91Offset) ∧ AtCut lay (T91 h) V st'.data ∧ Keeps lay V st.data st'.data) st := by
   have c1 : step90Ok h = true := by interval_cases h; exacts [head90_0, head90_1]
   have c2 : step90mOk h = true := by interval_cases h; exacts [head90m_0, head90m_1]
   refine (seg_ok hp c1 keep_90 jumps_at hpc (at_S90 hh hA)).bind fun st1 ⟨h1, h2, h3⟩ ↦ ?_
@@ -95,7 +95,7 @@ theorem head_run (hp : Placed code k) (hh : h < 2) (st : MachineState) (hpc : st
 /-- **One vector of the first pass.** -/
 theorem first_step (hp : Placed code k) (hh : h < 2) (hJ : JtOk V) {m : Nat} (hm : m < 9) (st : MachineState) (hpc : st.pc = Host.addrOf (k + 1336))
     (hA : AtSt (P1 h m) V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + if m = 8 then 1758 else 1336) ∧ AtSt (if m = 8 then Q1 h else P1 h (m + 1)) V st'.data ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + if m = 8 then 1758 else 1336) ∧ AtSt (if m = 8 then Q1 h else P1 h (m + 1)) V st'.data ∧
       Keeps lay V st.data st'.data) st := by
   have c := first_all hh hm
   unfold step1Ok at c
@@ -109,7 +109,7 @@ theorem first_step (hp : Placed code k) (hh : h < 2) (hJ : JtOk V) {m : Nat} (hm
 
 /-- The first pass from vector `8 - n`. -/
 theorem first_from (hp : Placed code k) (hh : h < 2) (hJ : JtOk V) : ∀ n ≤ 8, ∀ st : MachineState, st.pc = Host.addrOf (k + 1336) → AtSt (P1 h (8 - n)) V st.data →
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 1758) ∧ AtSt (Q1 h) V st'.data ∧ Keeps lay V st.data st'.data) st
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 1758) ∧ AtSt (Q1 h) V st'.data ∧ Keeps lay V st.data st'.data) st
   | 0, _, st, hpc, hA => first_step hp hh hJ (m := 8) (by decide) st hpc hA
   | n + 1, hn, st, hpc, hA => by
     have s := first_step hp hh hJ (m := 8 - (n + 1)) (by omega) st hpc hA
@@ -118,7 +118,7 @@ theorem first_from (hp : Placed code k) (hh : h < 2) (hJ : JtOk V) : ∀ n ≤ 8
 
 /-- **From after the cofactor loop to the second pass's head.** -/
 theorem first_run (hp : Placed code k) (hh : h < 2) (hJ : JtOk V) (st : MachineState) (hpc : st.pc = Host.addrOf (k + b92Offset)) (hA : AtCut lay (T92 h) V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 1758) ∧ AtSt (Q1 h) V st'.data ∧ Keeps lay V st.data st'.data) st := by
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 1758) ∧ AtSt (Q1 h) V st'.data ∧ Keeps lay V st.data st'.data) st := by
   have c : step92Ok h = true := by interval_cases h; exacts [head92_0, head92_1]
   refine (seg_ok hp c (keep_92 hh) jumps_at hpc (at_S92 hh hA)).bind fun st1 ⟨h1, h2, h3⟩ ↦ ?_
   exact (first_from hp hh hJ 8 (Nat.le_refl _) st1 h1 h2).mono fun st2 ⟨g1, g2, g3⟩ ↦ ⟨g1, g2, h3.trans g3⟩
@@ -126,7 +126,7 @@ theorem first_run (hp : Placed code k) (hh : h < 2) (hJ : JtOk V) (st : MachineS
 /-- **One vector of the second pass.** -/
 theorem second_step (hp : Placed code k) (hh : h < 2) (hJ : JtOk V) {n : Nat} (hn : n < 36) (st : MachineState) (hpc : st.pc = Host.addrOf (k + 1758))
     (hA : AtSt (P2 h n) V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + if n = 35 then 2012 else 1758) ∧ AtSt (if n = 35 then S124 h else P2 h (n + 1)) V st'.data ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + if n = 35 then 2012 else 1758) ∧ AtSt (if n = 35 then S124 h else P2 h (n + 1)) V st'.data ∧
       Keeps lay V st.data st'.data) st := by
   have c := second_all hh hn
   unfold step2Ok at c
@@ -140,7 +140,7 @@ theorem second_step (hp : Placed code k) (hh : h < 2) (hJ : JtOk V) {n : Nat} (h
 
 /-- **The second pass from step `35 - n`.** -/
 theorem second_run (hp : Placed code k) (hh : h < 2) (hJ : JtOk V) : ∀ n ≤ 35, ∀ st : MachineState, st.pc = Host.addrOf (k + 1758) → AtSt (P2 h (35 - n)) V st.data →
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b124Offset) ∧ AtSt (S124 h) V st'.data ∧ Keeps lay V st.data st'.data) st
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b124Offset) ∧ AtSt (S124 h) V st'.data ∧ Keeps lay V st.data st'.data) st
   | 0, _, st, hpc, hA => second_step hp hh hJ (n := 35) (by decide) st hpc hA
   | n + 1, hn, st, hpc, hA => by
     have s := second_step hp hh hJ (n := 35 - (n + 1)) (by omega) st hpc hA

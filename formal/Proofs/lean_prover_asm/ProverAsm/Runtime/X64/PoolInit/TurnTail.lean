@@ -59,7 +59,7 @@ as they were, and either a thread more, its joinable handle at `32` of the frame
 def CreateCall : Prop :=
   ∀ i tbs t s f pk nm e l n σ1 R st, 1 ≤ i → i < T →
     AtCreate k rt Sc σ c P tb off T m p wp i tbs A t s f pk nm e l spawnDefaultStack n σ1 R st →
-    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 491) ∧
+    Eventually (Host.step) (fun st' ↦ E st' ∨ (st'.pc = Host.addrOf (k + 491) ∧
       rspOf st'.data = fb m + 8#64 ∧ reg st'.data .r15 = fb m + BitVec.ofNat 64 248 ∧
       A.Init st'.data.dmem (fb m + BitVec.ofNat 64 248) ∧
       (((reg st'.data .rax).setWidth 32 = 0#32 ∧
@@ -74,13 +74,13 @@ the rest, prints the error and aborts. -/
 def CreateFails : Prop :=
   ∀ i tbs t s f pk nm e l v x σ1 R st, st.pc = Host.addrOf (k + 675) → rspOf st.data = fb m + 8#64 →
     AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data → StdVals 2 tb st.data.dmem →
-    A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → Eventually (step1 Host.exe) E st
+    A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → Eventually (Host.step) E st
 
 /-- `CreateFails` from the states that have `Q`. -/
 def CreateFailsIf (Q : MachineState → Prop) : Prop :=
   ∀ i tbs t s f pk nm e l v x σ1 R st, st.pc = Host.addrOf (k + 675) → rspOf st.data = fb m + 8#64 →
     AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data → StdVals 2 tb st.data.dmem →
-    A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → Q st → Eventually (step1 Host.exe) E st
+    A.Init st.data.dmem (fb m + BitVec.ofNat 64 248) → Q st → Eventually (Host.step) E st
 
 /-- **`CreateFails` where the call that refused is known**: a possible run to the state makes the call of `pthread_create` that returns to `491`, and it returns an error. -/
 def CreateFailsBy : Prop := CreateFailsIf k rt Sc σ c P tb off T m p wp A E (CallRefused E "pthread_create" (Host.addrOf (k + 491)))
@@ -291,7 +291,7 @@ theorem drop_refs (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c
     (hnt : 2 ≤ nt) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 503)) (hr : rspOf st.data = fb m + 8#64)
     (h14 : reg st.data .r14 = fb m + BitVec.ofNat 64 248)
     (a : TailAt rt Sc σ c P tb off T m p wp i tbs t pk nt σ1 R st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 123) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 123) ∧
       SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st'.data) st := by
   have hnt64 : nt < 2 ^ 64 := lt_two64 (w := 8) (by decide) (a.thread.word.2 ▸ wordOf_lt_pow _ _ _)
   obtain ⟨x, hx⟩ : ∃ x, x = BitVec.ofNat 64 nt := ⟨_, rfl⟩
@@ -336,8 +336,8 @@ theorem finish_turn (H : AttrHyps k rt Sc σ c P tb off T m p wp A E) (hsl : ∀
     (h15 : reg st.data .r15 = fb m + BitVec.ofNat 64 248) (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248))
     (h0 : (reg st.data .rax).setWidth 32 = 0#32) (a : TailAt rt Sc σ c P tb off T m p wp i tbs t pk nt σ1 R st.data)
     {x : BitVec 64} (hx : WordAt st.data.dmem (fb m + BitVec.ofNat 64 32) 8 x.toNat) (hJ : A.Joinable σ1 st.data.dmem x)
-    (hX : ∀ st', (st'.pc = Host.addrOf (k + 123) ∧ ∃ σ2, SpawnInv rt Sc σ c P tb off T m p wp i σ2 tbs st'.data) → Eventually (step1 Host.exe) E st') :
-    Eventually (step1 Host.exe) E st := by
+    (hX : ∀ st', (st'.pc = Host.addrOf (k + 123) ∧ ∃ σ2, SpawnInv rt Sc σ c P tb off T m p wp i σ2 tbs st'.data) → Eventually (Host.step) E st') :
+    Eventually (Host.step) E st := by
   have ro1 : ∀ {l' : Label}, SlotRead Sc σ c P tb m l' → ∀ r ∈ [(gotAddr l', 8)], ReadOnly Sc σ c P tb m r :=
     fun hsl r hr ↦ by rw [List.mem_singleton] at hr; subst hr; exact hsl.1
   have r1 : ∀ r, r ∉ [1] → r < 0 + 1 + 1 → r < 0 + 1 := fun r h1 h2 ↦ ro_one (n := 1) h1 h2
@@ -416,7 +416,7 @@ theorem no_thread (hp : NativeRustcX64.Placed code k)
     (hr : rspOf st.data = fb m + 8#64) (h15 : reg st.data .r15 = fb m + BitVec.ofNat 64 248)
     (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248)) (h0 : (reg st.data .rax).setWidth 32 ≠ 0#32)
     (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm e l v x σ1 R st.data) (hv : StdVals 2 tb st.data.dmem) :
-    Eventually (step1 Host.exe) (NoThreadAt k rt Sc σ c P tb off T m p wp A) st := by
+    Eventually (Host.step) (NoThreadAt k rt Sc σ c P tb off T m p wp A) st := by
   let env1 : Env := { Env.ofMachine st.data [(fb m, 744), (gotAddr "pthread_attr_destroy", 8)]
     (fun _ ↦ reg st.data .rax) (Host.addrOf (k + 496)).toBitVec with roRegions := [1] }
   refine (turn_walk hp h hs hpc a.turn hv tC1 (env := env1) (Us := [])

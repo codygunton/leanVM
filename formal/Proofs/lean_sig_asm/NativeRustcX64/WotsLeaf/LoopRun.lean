@@ -103,7 +103,7 @@ theorem loop_step (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pr
     (hj : j < 20) (m : MachineData) (hF : r.Frame m) {E : List UInt8} (hE : BytesAt m.dmem (r.off 528) E)
     (hl : 20 ≤ E.length) (h6 : Run.RegIs m .rax (BitVec.ofNat 64 (2 * j + 1)))
     (h7 : Run.RegIs m .r15 (r.off (528 + j))) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       st.pc = (if j + 1 = 20 then r.pc b3Offset else r.pc b2Offset) ∧ r.Frame st.data ∧
       Run.RegIs st.data .rax (BitVec.ofNat 64 (2 * (j + 1) + 1)) ∧
       Run.RegIs st.data .r15 (r.off (528 + (j + 1))) ∧
@@ -176,7 +176,7 @@ theorem loop_run (r : Run) (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre
     ∀ n j, j + n + 1 = 20 → ∀ m : MachineData, r.Frame m → BytesAt m.dmem (r.off 528) E →
       Run.RegIs m .rax (BitVec.ofNat 64 (2 * j + 1)) → Run.RegIs m .r15 (r.off (528 + j)) →
       (∀ t < 2 * j, m.dmem.get? (r.off (1560 + t)) = some (digitAt E t)) →
-      Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b3Offset ∧ r.Frame st.data ∧
+      Eventually (Host.step) (fun st ↦ st.pc = r.pc b3Offset ∧ r.Frame st.data ∧
         BytesAt st.data.dmem (r.off 528) E ∧
         SameOutside m.dmem st.data.dmem (InRange (r.off (1560 + 2 * j)) (40 - 2 * j)) ∧
         ∀ t < 40, st.data.dmem.get? (r.off (1560 + t)) = some (digitAt E t))

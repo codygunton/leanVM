@@ -174,8 +174,8 @@ theorem bl_call (h : VerifyBusBalancePre a s0 L m0)
       NativeRustcVm.SameOutside st.data.dmem m2.dmem (fun q ↦
         NativeRustcVm.InRange (stackBelow st.data busLayoutStack) busLayoutStack q ∨
           NativeRustcVm.InRange (loc m0 272) optBusLayoutBytes q) →
-      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨m2, next⟩) :
+    Eventually (Host.step) R st := by
   have hS := pre_stack h
   have hob : optBusLayoutBytes = 976 := rfl
   have hle : 7168 - 80 + busLayoutStack ≤ NN := le_bl
@@ -235,8 +235,8 @@ theorem mc_call (h : VerifyBusBalancePre a s0 L m0)
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
       NativeRustcVm.SameOutside st.data.dmem m2.dmem (fun q ↦
         NativeRustcVm.InRange (stackBelow st.data 0) 0 q ∨ NativeRustcVm.InRange (loc m0 dst) n q) →
-      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨m2, next⟩) :
+    Eventually (Host.step) R st := by
   have hS := pre_stack h
   have hle : 7168 - 80 + 0 ≤ NN := le_mem
   refine callF h (c := 80) (Nc := 0) (lo := dst) (len := n)

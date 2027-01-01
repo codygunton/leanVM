@@ -176,7 +176,7 @@ theorem plan_site (hp' : NativeRustcX64.Placed site.code k) {s : MachineState} (
     (hpc : s.pc = Host.addrOf (k + 262)) (hrsp : rspOf s.data = F) (hdf : s.data.df = false) (hbud : rt.budget ≤ Sd + drainFrame) (hst : StopsOk stop)
     (h : PlanAt S σ0 T pool wp cell sc mE F Sd l σ e ls hp s.data) (hd : DrainSpecMachine rt Sd cell sc.off)
     (hcl : ∀ w < T, ClosFn rt Sd (sc.tbs w) stop) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteTo site k rt T pool wp cell sc F Sd l σ (planJ s.data.dmem e ls hp)
+    Eventually (Host.step) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteTo site k rt T pool wp cell sc F Sd l σ (planJ s.data.dmem e ls hp)
       (fun _ d σ' l' ↦ PlanEnd s.data.dmem e ls hp T σ l d σ' l') (e.Slots 0 e.tasks) s.data σ1 l1 st) s :=
   site_to site_ok hp' P hpc hrsp hdf hbud hst (h.jobTo hd hcl)
 

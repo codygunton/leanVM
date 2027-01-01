@@ -133,11 +133,11 @@ theorem urandom (he : Entry rt S σ0 m0) (hS : 832 + S0 ≤ S) (hp : NativeRustc
     (hW : HrkCallsWith rt Cm U S0 e W) (hO : OnceCallContSpec rt (544 + S0)) {E D : Nat → Seen → MachineState → Prop} (hX : Ends Cm U I W A e rt S σ0 m0 k E D) (σ : RtState) (st : MachineState) (hpc : st.pc = Host.addrOf (k + 112))
     (hM : Mid rt S σ0 m0 σ st.data) (hB : Buf m0 st.data)
     (hw : WordAt m0.dmem (la hrkAvail) 1 0 ∨ FellBack F e) {q : Nat} :
-    Eventually (step1 Host.exe) (E q F) st := by
+    Eventually (Host.step) (E q F) st := by
   have hS1 : 112 ≤ S := by omega
   -- The read, from the loop's head.
   have rd : ∀ (q : Nat) (σ : RtState) (st : MachineState), st.pc = Host.addrOf (k + 137) → Mid rt S σ0 m0 σ st.data →
-      Buf m0 st.data → Eventually (step1 Host.exe) (E q F) st := fun q σ st hpc hM hB ↦ by
+      Buf m0 st.data → Eventually (Host.step) (E q F) st := fun q σ st hpc hM hB ↦ by
     obtain ⟨n, hn, hst⟩ := hX.start hM.run.inv q
     exact Eventually.mono (read_loop he (by omega) hp hpi hX hA.read hW hw _ n σ st (Nat.le_refl _) hn hpc hM hB) (hst F)
   rcases hM.stat.2.2 with h3 | h0
@@ -238,7 +238,7 @@ theorem main_ok (hS : 832 + S0 ≤ S) (hp : NativeRustcX64.Placed code k)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {W F : Seen} {A : Label → Int64 → Prop} (hA : Sites A k ko)
     (hW : HrkCallsWith rt Cm U S0 e W) (hO : OnceCallContSpec rt (544 + S0)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 0))
-    (he : Entry rt S σ0 st.data) {E D : Nat → Seen → MachineState → Prop} (hX : Ends Cm U I W A e rt S σ0 st.data k E D) {q : Nat} : Eventually (step1 Host.exe) (E q F) st := by
+    (he : Entry rt S σ0 st.data) {E D : Nat → Seen → MachineState → Prop} (hX : Ends Cm U I W A e rt S σ0 st.data k E D) {q : Nat} : Eventually (Host.step) (E q F) st := by
   have hS1 : 112 ≤ S := by omega
   have h1 := he.rt.1.1
   have hf := fr_toNat he.rt hS1
@@ -299,7 +299,7 @@ theorem hashmap_random_keys_before (hS : 832 + S0 ≤ S)
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
-    (hL : HrkLibc R S0 e V) : ∀ σ m, LeafPre rt S σ m → Eventually (step1 Host.exe)
+    (hL : HrkLibc R S0 e V) : ∀ σ m, LeafPre rt S σ m → Eventually (Host.step)
       (fun st ↦ Main.Goal (fun st ↦ ¬ On st) (V.before On (LeafSite k ko) st) e rt S σ m k st) ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ := fun _ _ hm ↦
   (Main.main_ok (st := ⟨_, _⟩) (F := .none) hS hp hpn hpd hpo hpi leafSites hL.lowers (OnceWalk.onceCallCont_spec hpc)
     (hp.label (j := 0) rfl) ⟨Base.of_pre hm, hm.2.2.1.1⟩ (Main.ends_on (On := On)) (q := 0)).mono fun _ h ↦ h.goal.imp_right (Or.imp_left (.mono (Seen.Le.refl.sup none_le)))
@@ -310,7 +310,7 @@ theorem hashmap_random_keys_in {s0 : MachineState} (hS : 832 + S0 ≤ S)
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
-    (hL : HrkLibc R S0 e V) : ∀ σ m, LeafPre rt S σ m → Eventually (step1 Host.exe) (Main.Goal (fun st ↦ ¬ Runs Host.exe s0 st) (V.inRun s0) e rt S σ m k)
+    (hL : HrkLibc R S0 e V) : ∀ σ m, LeafPre rt S σ m → Eventually (Host.step) (Main.Goal (fun st ↦ ¬ Runs Host.exe s0 st) (V.inRun s0) e rt S σ m k)
       ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ :=
   fun σ m hm ↦ (hashmap_random_keys_before (On := Runs Host.exe s0) hS hp hpn hpd hpo hpi hpc hL σ m hm).mono fun _ h ↦ h.imp_right fun h ↦ h.imp_left (.mono before_inRun)
 
@@ -322,7 +322,7 @@ theorem hashmap_random_keys_spec (hS : 832 + S0 ≤ S)
     (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
-    (hL : HrkLibc R S0 e V) : ∀ σ m, LeafPre rt S σ m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LeafPost rt S σ m st.data) ∨ Stopped V e m k st)
+    (hL : HrkLibc R S0 e V) : ∀ σ m, LeafPre rt S σ m → Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LeafPost rt S σ m st.data) ∨ Stopped V e m k st)
       ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ :=
   fun σ m hm ↦ Eventually.mono (eventually_tied (hashmap_random_keys_in hS hp hpn hpd hpo hpi hpc hL σ m hm)) fun _ h ↦
     h.imp_right fun h ↦ h.imp (fun h ↦ ⟨h.1, h.2.1, refused_inRun h.2.2⟩) fun h ↦ ⟨h.1, h.2.1, fun hm ↦ noDevice_inRun (h.2.2 hm)⟩
@@ -335,7 +335,7 @@ theorem hashmap_random_keys_returns (hS : 832 + S0 ≤ S)
     (hpo : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FileOpenC.code ko)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc)
     (hL : HrkLibc R S0 e V) (hr : ¬ Refused V e) (σ : RtState) (m : MachineData) (hm : LeafPre rt S σ m)
-    (hpm : PathMaskAt m.dmem) (hd : ¬ NoDevice V e m) : Eventually (step1 Host.exe)
+    (hpm : PathMaskAt m.dmem) (hd : ¬ NoDevice V e m) : Eventually (Host.step)
       (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ LeafPost rt S σ m st.data)
       ⟨m, Kraken.label! hashmapRandomKeysLabel⟩ :=
   (hashmap_random_keys_spec hS hp hpn hpd hpo hpi hpc hL σ m hm).mono fun _ h ↦

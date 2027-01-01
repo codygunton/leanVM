@@ -130,8 +130,8 @@ theorem Fr.call [Host] {c Nc lo len : Nat} (hS : StackOk m0 N) (hFN : F ≤ N) (
       (∀ j, c ≤ j → j < F + 8 → (j < lo ∨ lo + len ≤ j) →
         m2.dmem.get? (off (stackBelow m0 F) j) = st.data.dmem.get? (off (stackBelow m0 F) j)) →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨m2, next⟩) :
+    Eventually (Host.step) R st := by
   refine Eventually.bind (Spec.apply hspec hpc.1 hP) fun ⟨m2, pc⟩ ⟨hpc', hrsp', hq⟩ ↦ ?_
   simp only at hpc' hrsp' hq
   rw [hpc', hpc.2]
@@ -264,8 +264,8 @@ theorem Fr.exit [Host] {rest : List (BitVec 64 × Nat)} {vars : Nat → BitVec 6
       st.pc = retOf m0 → rspOf st.data = rspOf m0 + 8#64 →
       NativeRustcVm.SameOutside m0.dmem st.data.dmem
         (fun q ↦ NativeRustcVm.InRange (stackBelow m0 N) N q ∨ outs q) →
-      Saved m0 st.data → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st0 := by
+      Saved m0 st.data → Eventually (Host.step) R st) :
+    Eventually (Host.step) R st0 := by
   refine exec_at hk hx hwf nofun hpc0 hm fun st hm' hpc ↦ ?_
   obtain ⟨hsv, hrsp⟩ := Frame.epilogue h.frame hwf hm' hepi
   have hs : NativeRustcVm.SameOutside d.dmem st.data.dmem outs :=
@@ -365,7 +365,7 @@ theorem Fr.mono_outs {o : Nat} {outs' : BitVec 64 → Prop} (h : Fr m0 F N slots
 
 /-- A machine state at an address. -/
 theorem at_pc [Host] {st : MachineState} {pc : Int64} (h : st.pc = pc) {R : MachineState → Prop}
-    (H : Eventually (step1 Host.exe) R ⟨st.data, pc⟩) : Eventually (step1 Host.exe) R st := by
+    (H : Eventually (Host.step) R ⟨st.data, pc⟩) : Eventually (Host.step) R st := by
   obtain ⟨d, q⟩ := st
   simp only at h
   subst h

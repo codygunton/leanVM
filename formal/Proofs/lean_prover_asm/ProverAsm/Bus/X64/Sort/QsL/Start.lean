@@ -300,7 +300,7 @@ first turn. -/
 theorem pc_step (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ S) (hp : Placed C.code k)
     {eq : Bool} {r : Nat} {o : Int}
     (hA : AtP s k S σ xs m0 (part s (if eq then s.iPe else s.iPl) r o) (PPc s E rt S L σ xs m0 eq r o) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtP s k S σ xs m0 (tcut s eq false true)
+    Eventually (Host.step) (fun st' => ∃ g', AtP s k S σ xs m0 (tcut s eq false true)
       (PT s E rt S L σ xs m0 eq false true) g' st' ∧ g' 21 = g 21) st := by
   obtain ⟨hdf, h33, hlim, σc, pre, cur, i, hrt, ⟨hv, hperm, hdone, e20, e21, hanc⟩, hi, e24, hpos, hle⟩ := hA.p
   set A := part s (if eq then s.iPe else s.iPl) r o with hAdef

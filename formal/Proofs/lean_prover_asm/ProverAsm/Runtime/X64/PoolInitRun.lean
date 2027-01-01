@@ -32,7 +32,7 @@ theorem PoolInitPost.setUp [Kraken.Labels] {rt : Runtime} {S off T : Nat} {σ σ
 /-- **The setup's run ends with the pool ready, or at one of the setup's named ends.** -/
 theorem pool_init_ready [Host] {rt : Runtime} {S off T : Nat} {σ : RtState} {tb cell : BitVec 64} {line : BitVec 64 × Nat} {m : MachineData}
     (h : PoolInitSpec rt S tb off) (hpre : PoolInitPre rt S σ T tb off m) (hc : ColdPool S σ T tb cell off line m) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ' p wp, PoolSetUp rt S σ σ' T tb p wp off m st.data ∧
         PoolReady σ' T p wp cell (setUpScratches σ' off line) st.data.dmem) ∨ PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩ st)
       ⟨m, Kraken.label! poolInitLabel⟩ :=

@@ -92,7 +92,7 @@ theorem Extends.directives (e : Extends h h') (pc : Int64) :
 
 /-- **A run of `h` is a run of `h'`.** Where `h` has no directive its step stays, so the run needs no step there. -/
 theorem Extends.lift (e : Extends h h') {Q : MachineState → Prop} {s : MachineState}
-    (hr : Eventually (step1 (@Host.exe h)) Q s) : Eventually (step1 (@Host.exe h')) Q s := by
+    (hr : Eventually (@Host.step h) Q s) : Eventually (@Host.step h') Q s := by
   have hL := e.labels
   simp only [instLabelsOfHost] at hL
   induction hr with

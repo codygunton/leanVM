@@ -79,7 +79,7 @@ theorem loop_at (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 96 ≤
     (C : (Pm.mk rt S 96 σ0 m [] gv r0).Ok) (hn : 0 < fs.length) (hcap : fs.length ≤ cap)
     (hA : AtO (Pm.mk rt S 96 σ0 m [] gv r0) k 3 [] hd (fun _ ↦ h ++ bufB p 24 cap)
       (fun g d ↦ Hd cap p fs.length g ∧ ArrAt FormE 24 d p fs h) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦ AtO (Pm.mk rt S 96 σ0 m [] gv r0) k 3 [] fin (fun _ ↦ bufB p 24 cap)
+    Eventually (Host.step) (fun st2 ↦ AtO (Pm.mk rt S 96 σ0 m [] gv r0) k 3 [] fin (fun _ ↦ bufB p 24 cap)
       (fun g _ ↦ Hd cap p fs.length g ∧ True) g st2) st := by
   obtain ⟨-, σ, H⟩ := hA.p
   rw [show blks 3 hd g = [] from rfl] at H
@@ -267,7 +267,7 @@ theorem vecFormsTo {Stp : MachineState → Prop} (hp : Placed code k) (hfree : F
       m)) := ⟨l0, l8, l16⟩
   have hSr' : Sr ≤ S := by omega
   have done : ∀ {g st}, AtO (Pm.mk rt S 96 σ m [] (h ++ bufB p 24 cap) r0) k 3 [] fin (fun _ ↦ bufB p 24 cap)
-      (fun g _ ↦ Hd cap p fs.length g ∧ True) g st → Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf m ∧
+      (fun g _ ↦ Hd cap p fs.length g ∧ True) g st → Eventually (Host.step) (fun st2 ↦ (st2.pc = retOf m ∧
         rspOf st2.data = rspOf m + 8#64 ∧ ∃ σ2 came, Eff rt S σ σ2 (InRegions []) (h ++ bufB p 24 cap) came m st2.data ∧
           came = []) ∨ Stp st2) st := fun {g st} hB ↦ by
     have hg := (AtO.fact hB).1

@@ -90,7 +90,7 @@ theorem set_poolDrop (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     (w : SOpened K0 rt S Sd C m σT d0 m0 σL hv l st σ hc cp dp dJ o) {s : MachineState} {σ2 : RtState}
     {l2 : Nat → BitVec 64 × Nat} (dd : SDispatched K0 rt Sd C hv l σ cp dp o s σ2 l2)
     {s' : MachineState} (hR : XRelW C.p C.F s.data.dmem s'.data) (hpc : s'.pc = Kraken.label! ".LRowSetAppend_311") :
-    Eventually (step1 Host.exe) (fun stD ↦ ∃ stE σ1 d1 σF,
+    Eventually (Host.step) (fun stD ↦ ∃ stE σ1 d1 σF,
       SFreed K0 rt S C m σT d0 hv st hc cp dp s'.data.dmem σ2 stE σ1 d1 σF stD) s' := by
   obtain ⟨-, frameV, hrun⟩ := set_poolEnd hcode h w dd hR hpc
   obtain ⟨hE, hs, r, hKv, -, hway, -, -, -, -⟩ := w
@@ -370,7 +370,7 @@ theorem AtSOpen.dropped {KT : Nat} (hdr : ClaimDrains rt Sd C.cell C.off) (h : A
     ∃ (σT : RtState) (d0 : DataMem) (m0 : MachineData) (σL : RtState) (hv : VecHdr) (l : Nat → BitVec 64 × Nat)
       (st : MachineState) (σ : RtState) (hc : VecHdr) (cp : Nat → BitVec 64) (dp : BitVec 64) (dJ : DataMem),
       SOpened K0 rt S Sd C m σT d0 m0 σL hv l st σ hc cp dp dJ o.data ∧
-      Eventually (step1 Host.exe) (fun stD ↦ ∃ (s s' : MachineState) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat),
+      Eventually (Host.step) (fun stD ↦ ∃ (s s' : MachineState) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat),
         SDispatched K0 rt Sd C hv l σ cp dp o.data s σ2 l2 ∧ XRelW C.p C.F s.data.dmem s'.data ∧
         s'.pc = Kraken.label! ".LRowSetAppend_311" ∧
         ∃ stE σ1 d1 σF, SFreed K0 rt S C m σT d0 hv st hc cp dp s'.data.dmem σ2 stE σ1 d1 σF stD) o := by

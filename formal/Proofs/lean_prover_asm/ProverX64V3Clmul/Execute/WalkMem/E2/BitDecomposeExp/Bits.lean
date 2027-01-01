@@ -89,7 +89,7 @@ theorem dlogOut_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpe
     (hbaby : BabyBlocksPos) {value : Nat} {bits : Exec.BitsDest} {nbits : Nat}
     (H : HintPre c s L i n hp sp (.bitDecomposeExp value bits nbits) sid m) {x : K}
     {st : MachineState} (hA : AtDlog c k s L m (hintAt hp i) x nbits st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (LeanVM.Prover.Exec.boundedDlog x nbits = none ∧
         BitDecompose.EndAt c k s L m (.error (.notAGPower x)) st') ∨
       ∃ nv, LeanVM.Prover.Exec.boundedDlog x nbits = some nv ∧

@@ -297,7 +297,7 @@ def Done [Host] (rt : Runtime) (S : Nat) (σ0 : RtState) (ns : List (Option Node
 def Next [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (fs : List FormRs)
     (ns : List (Option Node)) (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (st : MachineState) :
     Prop :=
-  Eventually (step1 Host.exe) (fun st' => Done rt S σ0 ns m0 st' ∨ ∃ j' g',
+  Eventually (Host.step) (fun st' => Done rt S σ0 ns m0 st' ∨ ∃ j' g',
     At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) (node j') (fact rt σ0 m0 fs ns j') g' st' (dRel σ0 ns) ∧
       μ ns j' g' st'.data < μ ns j g st.data) st
 

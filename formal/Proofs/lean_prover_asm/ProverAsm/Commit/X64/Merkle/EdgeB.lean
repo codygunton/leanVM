@@ -47,7 +47,7 @@ theorem stepB (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
     (hR : Rooms R F Srt) {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cB (fact (R (left nl 4 g)) F σ0 m0 nl rw dw lw 4)
       g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 4 g st.data) st := by
+    Eventually (Host.step) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 4 g st.data) st := by
   obtain ⟨σr, hbase, hmf, hbox0⟩ := hA.p
   have h0 : (cB.envAt k g st.data).regions[0]? = some (g 17, 616) := region0_of rfl
   have hb : g 17 = rspOf m0 - BitVec.ofNat 64 608 := hA.fixed.base_eq

@@ -33,28 +33,28 @@ public section
 or RAX not null and `K`. -/
 def ResReturnedK [Host] (K : MachineState → Prop) (e r : MachineState) : Prop :=
   r.pc = retOf e.data ∧ rspOf r.data = rspOf e.data + 8#64 ∧
-    ((reg r.data .rax = 0#64 ∧ Eventually (step1 Host.exe) (StopAt 1#64) r) ∨
-     (reg r.data .rax ≠ 0#64 ∧ Eventually (step1 Host.exe) K r))
+    ((reg r.data .rax = 0#64 ∧ Eventually (Host.step) (StopAt 1#64) r) ∨
+     (reg r.data .rax ≠ 0#64 ∧ Eventually (Host.step) K r))
 
 /-- **The refusal path**, from the entry `st1` of `finish_grow`, the block arm ending in `K`. -/
 def RefusalK [Host] (kf : Nat) (K : MachineState → Prop) (st1 : MachineState) : Prop :=
-  Eventually (step1 Host.exe) (fun e => AllocEntered kf st1.data e ∧
-    Eventually (step1 Host.exe) (ResReturnedK K e) e) st1
+  Eventually (Host.step) (fun e => AllocEntered kf st1.data e ∧
+    Eventually (Host.step) (ResReturnedK K e) e) st1
 
 /-- **The arms of the reserve** at its entry `s`, the reserve's return continuing to `K`. -/
 def ReserveCases [Host] (kr kf : Nat) (h : VecHdr)
     (K : MachineState → Prop) (s : MachineState) : Prop :=
   (2 ^ 64 ≤ (reg s.data .rsi).toNat + (reg s.data .rdx).toNat →
-    Eventually (step1 Host.exe) (fun t => t.pc = Host.addrOf (kr + 28) ∧
-      Eventually (step1 Host.exe) (StopAt 0#64) t) s) ∧
+    Eventually (Host.step) (fun t => t.pc = Host.addrOf (kr + 28) ∧
+      Eventually (Host.step) (StopAt 0#64) t) s) ∧
   ((reg s.data .rsi).toNat + (reg s.data .rdx).toNat < 2 ^ 64 →
     2 ^ 63 ≤ newCapOf (reg s.data .rsi).toNat h.cap.toNat (reg s.data .rdx).toNat →
-    Eventually (step1 Host.exe) (fun t =>
+    Eventually (Host.step) (fun t =>
       AtFg kr kf (newCapOf (reg s.data .rsi).toNat h.cap.toNat (reg s.data .rdx).toNat) t ∧
-        Eventually (step1 Host.exe) (StopAt 0#64) t) s) ∧
+        Eventually (Host.step) (StopAt 0#64) t) s) ∧
   ((reg s.data .rsi).toNat + (reg s.data .rdx).toNat < 2 ^ 64 →
     newCapOf (reg s.data .rsi).toNat h.cap.toNat (reg s.data .rdx).toNat < 2 ^ 63 →
-    Eventually (step1 Host.exe) (fun t =>
+    Eventually (Host.step) (fun t =>
       AtFg kr kf (newCapOf (reg s.data .rsi).toNat h.cap.toNat (reg s.data .rdx).toNat) t ∧
         RefusalK kf K t) s)
 
@@ -65,7 +65,7 @@ variable [Host] {kr kf : Nat} {rt : Runtime} {S Sr : Nat} {σ0 : RtState} {h : V
 
 /-- The block arm of `Refusal` goes on from the reserve's return to `K`. -/
 theorem Refusal.toK {m0 : MachineData} {st1 : MachineState} {K : MachineState → Prop}
-    (hK : ∀ r, ResReturn rt S σ0 h m0 r → Eventually (step1 Host.exe) K r)
+    (hK : ∀ r, ResReturn rt S σ0 h m0 r → Eventually (Host.step) K r)
     (hR : Refusal kf rt S σ0 h m0 st1) : RefusalK kf K st1 :=
   hR.mono fun _ ⟨hent, hret⟩ => ⟨hent, hret.mono fun _ ⟨h1, h2, h3⟩ =>
     ⟨h1, h2, h3.imp id fun ⟨h0, hE⟩ => ⟨h0, hE.bind hK⟩⟩⟩
@@ -77,7 +77,7 @@ theorem reserve_cases (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.Reser
     (hmal : MallocSpec rt Sr) (hre : ReallocSpec rt Sr) (hS : Sr + 80 ≤ S)
     {s : MachineState} (hpc : s.pc = Host.addrOf kr)
     (hpre : ReservePreFor 1 1 false rt S σ0 h s.data) {K : MachineState → Prop}
-    (hK : ∀ r, ResReturn rt S σ0 h s.data r → Eventually (step1 Host.exe) K r) :
+    (hK : ∀ r, ResReturn rt S σ0 h s.data r → Eventually (Host.step) K r) :
     ReserveCases kr kf h K s := by
   obtain ⟨a, b, c⟩ := reserve_stop hp hpf hmal hre hS hpre
   exact ⟨fun hb => eventually_at hpc (a hb), fun hb hn => eventually_at hpc (b hb hn),
@@ -89,13 +89,13 @@ section
 variable [Host] {kr kf : Nat} {h : VecHdr} {K K' : MachineState → Prop}
 
 /-- `RefusalK` with a longer continuation. -/
-theorem RefusalK.bind {st1 : MachineState} (hK : ∀ r, K r → Eventually (step1 Host.exe) K' r)
+theorem RefusalK.bind {st1 : MachineState} (hK : ∀ r, K r → Eventually (Host.step) K' r)
     (hR : RefusalK kf K st1) : RefusalK kf K' st1 :=
   hR.mono fun _ ⟨hent, hret⟩ => ⟨hent, hret.mono fun _ ⟨h1, h2, h3⟩ =>
     ⟨h1, h2, h3.imp id fun ⟨h0, hE⟩ => ⟨h0, hE.bind hK⟩⟩⟩
 
 /-- **The cases of the reserve with a longer continuation**: every state of `K` goes on to `K'`. -/
-theorem ReserveCases.bind {s : MachineState} (hK : ∀ r, K r → Eventually (step1 Host.exe) K' r)
+theorem ReserveCases.bind {s : MachineState} (hK : ∀ r, K r → Eventually (Host.step) K' r)
     (hc : ReserveCases kr kf h K s) : ReserveCases kr kf h K' s :=
   ⟨hc.1, hc.2.1, fun hb hn => (hc.2.2 hb hn).mono fun _ ⟨h1, h2⟩ => ⟨h1, h2.bind hK⟩⟩
 

@@ -594,7 +594,7 @@ theorem LocalJob.drain [Host] {rt : Runtime} {S T off c : Nat} {cell : BitVec 64
     (hslot : ∀ stk mem, (dispFor rt S T tbs off job cell σ lines c m slot priv stop stk mem).SlotsOk)
     (J : ∀ stk mem, Placed S T stk σ m mem → ∃ B, LocalJob (dispFor rt S T tbs off job cell σ lines c m slot priv stop stk mem) U A R W Q n B)
     (stk₀ : Nat → BitVec 64) (mem₀ : DataMem) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j < entryClosed, Waited (reg m .rdi) j st.data.dmem) ∧
       ∃ γ, LocalReal (dispFor rt S T tbs off job cell σ lines c m slot priv stop stk₀ mem₀) U W Q γ st.data.dmem)
       o := by
   have E0 := E stk₀ mem₀

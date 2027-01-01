@@ -19,7 +19,7 @@ private theorem returnLayer (hp : Placed code k) (h : VerifyLayerPre a s c m)
     (hrun : runL s c m = some (newClaim ch pt lp t beta, s6))
     (live : TailOutputs m a ch pt lp t beta s6 d) (hok : OkAl d true)
     (hClaim : NativeRustcVm.KeccakGkr.ClaimAt d.dmem (cA m) (newClaim ch pt lp t beta)) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b77Offset)⟩ := by
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b77Offset)⟩ := by
   have g := geo_of h
   have wf := wf0 h.1 live.body (vars := fun _ ↦ 0) (ret := 0)
   refine Body.blk (o' := 8) g live.body wf (blk hp b77_in_code (by decide)) e77 nofun
@@ -56,7 +56,7 @@ theorem tail (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
       (BufEWExtendPre 30) (BufEWExtendPost 30))
     (hpt : pt.size ≤ 30) (hrun : runL s c m = some (newClaim ch pt lp t beta, s6))
     (h : TailInput m a c ch pt lp t beta s6 d) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b72Offset)⟩ :=
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b72Offset)⟩ :=
   transpose hp hpre hlt h fun _ live hk ↦
     claim_value hp hpre hmul h live hk fun _ live hv hk ↦
       claim_copy hp hpre hmemcpy h live hv hk fun _ live hbx hv hmu hk ↦

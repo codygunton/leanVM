@@ -225,7 +225,7 @@ theorem fmt_leaf (he : Entry c) (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → B
     (hpc : Stop.Ok (cmp.envAt k g st.data) k st1 (.call formatInnerLabel 72))
     (hc : ((SBool.cmp .eq .W32 (.bin .and .W32 (.var 29) (.var 29)) (.lit 0)).not).eval
       (cmp.envAt k g st.data) = false) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtC k c fmt (PF c) g' st2) ∨ c.GivenTwice ∧ ProverAsm.Statement.AtAllocFailure st2) st1 := by
+    Eventually (Host.step) (fun st2 ↦ (∃ g', AtC k c fmt (PF c) g' st2) ∨ c.GivenTwice ∧ ProverAsm.Statement.AtAllocFailure st2) st1 := by
   have hC : PC c g st.data := hA.p
   set E := cmp.envAt k g st.data with hE
   obtain ⟨-, -, -, hok⟩ := ok_cmp
@@ -392,7 +392,7 @@ theorem fmt_leaf (he : Entry c) (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → B
 `fmt`, or a stop. -/
 theorem cmp_step (hp : Placed code k) (he : Entry c) (hfmt : TwiceFormatSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c cmp (PC c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨
+    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨
       (∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) ∨
       (∃ g', AtC k c headJ (PJ c) g' st' ∧ g' 23 = g 23 ∧ (g' 26).toNat = (g 26).toNat + 48) ∨
       (∃ g', AtC k c fmt (PF c) g' st') ∨ c.GivenTwice ∧ ProverAsm.Statement.AtAllocFailure st') st := by

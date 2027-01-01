@@ -167,7 +167,7 @@ theorem On.read_cellG (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.
       (∀ x ∈ keep, reg m' x = reg m1 x) →
       (∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m1.dmem.get? p) →
       ta.eval (c.env m' ex [] ret) = BitVec.ofNat 64 a)
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ (st' : MachineState) (s' : LS) (hm' : MemHdrs) (m1' m1 : MachineData) (S : SState),
       st'.pc = Host.addrOf (k + iK) → s'.mem = (s.mem.read a).2.2 → s'.r = s.r → s'.ks = s.ks →
       s'.es = s.es → s'.rh = s.rh → s'.hk = s.hk →
@@ -181,8 +181,8 @@ theorem On.read_cellG (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.
         ¬ limW (c.env m1' (E3.cellEx hm' a) [5] 0) lim p → m1.dmem.get? p = m1'.dmem.get? p) →
       (∀ x ∈ keep, reg st'.data x = reg m1 x) → (∀ x ∈ rm, reg st'.data x = c.ma) →
       (∀ p, InRange c.R walkFrame p → st'.data.dmem.get? p = m1.dmem.get? p) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + i0)⟩ := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + i0)⟩ := by
   have hnw := h.frame_noWrap
   obtain ⟨hq0, hqG, hqR⟩ := ensureLeafB_spec hens
   refine h.ensure_step hpl hg ha32 haS hcr hcs w0 hm0 wG wR hq0 hqG hqR hstop
@@ -268,7 +268,7 @@ theorem On.read_cell (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S
       (∀ x ∈ keep, reg m' x = reg m1 x) →
       (∀ p, InRange c.R walkFrame p → m'.dmem.get? p = m1.dmem.get? p) →
       ta.eval (c.env m' ex [] ret) = BitVec.ofNat 64 a)
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ (st' : MachineState) (s' : LS) (hm' : MemHdrs) (m1' m1 : MachineData) (S : SState),
       st'.pc = Host.addrOf (k + iK) → s'.mem = (s.mem.read a).2.2 → s'.r = s.r → s'.ks = s.ks →
       s'.es = s.es → s'.rh = s.rh → s'.hk = s.hk →
@@ -282,8 +282,8 @@ theorem On.read_cell (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S
         ¬ limW (c.env m1' (E3.cellEx hm' a) [5] 0) lim p → m1.dmem.get? p = m1'.dmem.get? p) →
       (∀ x ∈ keep, reg st'.data x = reg m1 x) → (∀ x ∈ rm, reg st'.data x = c.ma) →
       (∀ p, InRange c.R walkFrame p → st'.data.dmem.get? p = m1.dmem.get? p) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + i0)⟩ :=
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + i0)⟩ :=
   h.read_cellG hpl hg hgo hbaby ha32 hcnt hsz haS hcr hcs w0 hm0 wG wR hens hwR hlv htc
     (fun _ _ _ {_} {_} {_} _ h1 h2 h3 h4 ↦ htm h1 h2 h3 h4) hwO hO hwP hP hta hstop cont
 

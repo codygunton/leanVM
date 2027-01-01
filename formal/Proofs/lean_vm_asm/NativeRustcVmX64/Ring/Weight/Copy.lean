@@ -151,7 +151,7 @@ private theorem copyStored (h : RingWeightPre m) (hc : Ctx m 8 d) {S : SState} {
 
 private theorem pairTurn (hp : Placed code k) (h : RingWeightPre m) {t : Nat} {s : MachineState}
     (ht : t < nR m / 2) (hpc : s.pc = Host.addrOf (k + b8Offset)) (I : PairInv m t s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦
+    Eventually (Host.step) (fun s' ↦
       s'.pc = Host.addrOf (k + (if t + 1 = nR m / 2 then b9Offset else b8Offset)) ∧ PairInv m (t + 1) s'.data) s := by
   have hn : nR m ≤ 36 := h.2.1
   have hwf := wfWin (ret := 0) h I.frame (a := rPtr m) (n := 24 * nR m) h.2.2.1.1 h.2.2.1.2
@@ -200,7 +200,7 @@ private theorem pairTurn (hp : Placed code k) (h : RingWeightPre m) {t : Nat} {s
 private theorem lastCell (hp : Placed code k) (h : RingWeightPre m) {s : MachineState} {i : Nat}
     (hi : i + 1 = nR m) (hpc : s.pc = Host.addrOf (k + b10Offset)) (hc : Ctx m 8 s.data)
     (hcx : reg s.data .rcx = BitVec.ofNat 64 i) (live : CopyLive m s.data) (old : Copied m i s.data) :
-    Eventually (step1 Host.exe) (CopyDone m k) s := by
+    Eventually (Host.step) (CopyDone m k) s := by
   have hn : nR m ≤ 36 := h.2.1
   have hwf := wfWin (ret := 0) h hc (a := rPtr m) (n := 24 * nR m) h.2.2.1.1 h.2.2.1.2
     (o := 24 * i) (k := 24) (by omega) (by decide)
@@ -228,7 +228,7 @@ private theorem lastCell (hp : Placed code k) (h : RingWeightPre m) {s : Machine
 
 private theorem copyEnd (hp : Placed code k) (h : RingWeightPre m) {s : MachineState}
     (hpc : s.pc = Host.addrOf (k + b9Offset)) (I : PairInv m (nR m / 2) s.data) :
-    Eventually (step1 Host.exe) (CopyDone m k) s := by
+    Eventually (Host.step) (CopyDone m k) s := by
   have hExec : exec b9 stk = some (after b9 stk, .cond parityFlag label_5) :=
     run_b9.trans (by rw [after_eq run_b9])
   have hwf := wfBare (ret := 0) h I.frame
@@ -253,7 +253,7 @@ private theorem copyEnd (hp : Placed code k) (h : RingWeightPre m) {s : MachineS
 
 private theorem copyLoop (hp : Placed code k) (h : RingWeightPre m) {s : MachineState} {t : Nat}
     (hpc : s.pc = Host.addrOf (k + b8Offset)) (ht : t < nR m / 2) (I : PairInv m t s.data) :
-    Eventually (step1 Host.exe) (CopyDone m k) s := by
+    Eventually (Host.step) (CopyDone m k) s := by
   let Inv : Nat → MachineState → Prop := fun n s ↦ ∃ t, t < nR m / 2 ∧ n = nR m / 2 - t ∧
     s.pc = Host.addrOf (k + b8Offset) ∧ PairInv m t s.data
   refine Sym.loop Inv ?_ ⟨t, ht, rfl, hpc, I⟩
@@ -270,7 +270,7 @@ private theorem copyLoop (hp : Placed code k) (h : RingWeightPre m) {s : Machine
 /-- The nontrivial initial copy: paired elements followed by the last odd element, if any. -/
 theorem copyPairs (hp : Placed code k) (h : RingWeightPre m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b7Offset)) (hc : Ctx m 8 st.data) (hr : 2 ≤ nR m)
-    (live : CopyLive m st.data) : Eventually (step1 Host.exe) (CopyDone m k) st := by
+    (live : CopyLive m st.data) : Eventually (Host.step) (CopyDone m k) st := by
   have hExec : exec b7 stk = some (after b7 stk, .fall) := run_b7.trans (by rw [after_eq run_b7])
   obtain ⟨hMid, hw, hsi, hcx, hdx, h15, hLive⟩ := initCert
   have hwf := wfBare (ret := 0) h hc
@@ -291,7 +291,7 @@ theorem copyPairs (hp : Placed code k) (h : RingWeightPre m) {st : MachineState}
 theorem copyLast (hp : Placed code k) (h : RingWeightPre m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b10Offset)) (hc : Ctx m 8 st.data) (hr : nR m = 1)
     (hcx : reg st.data .rcx = 0#64) (live : CopyLive m st.data) :
-    Eventually (step1 Host.exe) (CopyDone m k) st :=
+    Eventually (Host.step) (CopyDone m k) st :=
   lastCell hp h (i := 0) hr.symm hpc hc hcx live (fun i hi ↦ False.elim (Nat.not_lt_zero i hi))
 
 end

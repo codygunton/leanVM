@@ -1383,11 +1383,11 @@ instance memFrame_sim {d₀ d₂₀ : DataMem} : MemSim (fun _ => True) (fun _ =
 theorem step1_frame_dmem [Host] {d₀ d₂₀ : DataMem} {m : MachineData} {pc : Int64}
     {d₂ : DataMem} {P Q : MachineState → Prop}
     (hf : MemFrame d₀ d₂₀ m.dmem d₂)
-    (hstep : step1 Host.exe ⟨m, pc⟩ P)
+    (hstep : Host.step ⟨m, pc⟩ P)
     (hPQ : ∀ m₁ d₂' pc', MemFrame d₀ d₂₀ m₁.dmem d₂' → P ⟨m₁, pc'⟩ →
       Q ⟨{ m₁ with dmem := d₂' }, pc'⟩) :
-    step1 Host.exe ⟨{ m with dmem := d₂ }, pc⟩ Q :=
-  Kraken.Effects.AllAcc.all (step1Acc_sim hf (Kraken.Effects.AllAcc.of_all hstep) hPQ)
+    Host.step ⟨{ m with dmem := d₂ }, pc⟩ Q :=
+  fun ht ↦ Kraken.Effects.AllAcc.all (step1Acc_sim hf (Kraken.Effects.AllAcc.of_all (hstep ht)) hPQ)
 
 /-- **Multi-step data-memory framing for x86-64 `Host`**: any execution that terminates in a
 sub-memory `m.dmem ⊆ d₂` terminates identically in `d₂`, preserving every byte outside
@@ -1395,16 +1395,16 @@ sub-memory `m.dmem ⊆ d₂` terminates identically in `d₂`, preserving every 
 theorem Eventually.frame_dmem [Host] {m : MachineData} {pc : Int64} {d₂ : DataMem}
     {Q : MachineState → Prop}
     (hsub : MemSub m.dmem d₂)
-    (hev : Eventually (step1 Host.exe) Q ⟨m, pc⟩) :
-    Eventually (step1 Host.exe)
+    (hev : Eventually (Host.step) Q ⟨m, pc⟩) :
+    Eventually (Host.step)
       (fun st₂ => ∃ d₁',
         MemFrame m.dmem d₂ d₁' st₂.data.dmem ∧
         Q ⟨{ st₂.data with dmem := d₁' }, st₂.pc⟩)
       ⟨{ m with dmem := d₂ }, pc⟩ := by
   have hgen : ∀ (st : MachineState),
-      Eventually (step1 Host.exe) Q st →
+      Eventually (Host.step) Q st →
       ∀ (d₂' : DataMem), MemFrame m.dmem d₂ st.data.dmem d₂' →
-      Eventually (step1 Host.exe)
+      Eventually (Host.step)
         (fun st₂ => ∃ d₁',
           MemFrame m.dmem d₂ d₁' st₂.data.dmem ∧
           Q ⟨{ st₂.data with dmem := d₁' }, st₂.pc⟩)
@@ -1423,8 +1423,8 @@ theorem Eventually.frame_dmem [Host] {m : MachineData} {pc : Int64} {d₂ : Data
 /-- Convenience framing corollary lifting an execution on `restrictMemory d areas` to `d`. -/
 theorem Eventually.frame_restrict [Host] {m : MachineData} {pc : Int64}
     {areas : List (BitVec 64 × Nat)} {Q : MachineState → Prop}
-    (hev : Eventually (step1 Host.exe) Q ⟨{ m with dmem := restrictMemory m.dmem areas }, pc⟩) :
-    Eventually (step1 Host.exe)
+    (hev : Eventually (Host.step) Q ⟨{ m with dmem := restrictMemory m.dmem areas }, pc⟩) :
+    Eventually (Host.step)
       (fun st₂ => ∃ d₁',
         MemFrame (restrictMemory m.dmem areas) m.dmem d₁' st₂.data.dmem ∧
         Q ⟨{ st₂.data with dmem := d₁' }, st₂.pc⟩)
@@ -1541,6 +1541,7 @@ sizes, and labels. -/
 @[expose, instance_reducible] def stripHost (h : Host) : Host where
   prog := stripProg K h
   layout := stripLayout h (stripProg K h)
+  tp := h.tp
   addr_determines_offset := by
     intro j k haddr
     rw [apply_strip] at haddr ⊢
@@ -2267,9 +2268,11 @@ private theorem directives_strip_lift [Kraken.Labels] {R : MachineData → Machi
 to the start, when each instruction `K` keeps keeps `R`. -/
 theorem step1_lift_strip [h : Host] {R : MachineData → MachineData → Prop} (hR : Kept' R)
     (hins : ∀ ins, K.ok (.instr ins) = true → InstrKeeps R ins) {s : MachineState}
-    {P Q : MachineState → Prop} (hstep : step1 (@Host.exe (stripHost K h)) s P)
+    {P Q : MachineState → Prop} (hstep : @Host.step (stripHost K h) s P)
     (hPQ : ∀ st', R st'.data s.data → P st' → Q st') :
-    step1 Host.exe s Q := by
+    Host.step s Q := by
+  intro ht
+  replace hstep := hstep ht
   unfold step1 Executable.step at hstep ⊢
   have hL := stripHost_labels K h
   simp only [instLabelsOfHost] at hL
@@ -2284,8 +2287,8 @@ theorem step1_lift_strip [h : Host] {R : MachineData → MachineData → Prop} (
 `h`, its end `R`-related to its start. -/
 theorem Eventually.lift_strip [h : Host] {R : MachineData → MachineData → Prop} (hR : Kept' R)
     (hins : ∀ ins, K.ok (.instr ins) = true → InstrKeeps R ins) {s : MachineState}
-    {Q : MachineState → Prop} (hev : Eventually (step1 (@Host.exe (stripHost K h))) Q s) :
-    Eventually (step1 Host.exe) (fun st => Q st ∧ R st.data s.data) s := by
+    {Q : MachineState → Prop} (hev : Eventually (@Host.step (stripHost K h)) Q s) :
+    Eventually (Host.step) (fun st => Q st ∧ R st.data s.data) s := by
   induction hev with
   | done s' hq => exact Eventually.done _ ⟨hq, hR.refl _⟩
   | step s' mid hstep _ ih =>
@@ -2313,24 +2316,24 @@ private theorem instrKeeps_zmmsDf [Kraken.Labels] (ins : Instr) (hno : noZmmsDf 
 /-- Any step that succeeds in `stripZmmsDfHost h` succeeds identically in `h` and preserves both
 `zmms` and `df`. -/
 theorem step1_lift_stripZmmsDf [h : Host] {s : MachineState} {P Q : MachineState → Prop}
-    (hstep : step1 (@Host.exe (stripZmmsDfHost h)) s P)
+    (hstep : @Host.step (stripZmmsDfHost h) s P)
     (hPQ : ∀ st', st'.data.zmms = s.data.zmms → st'.data.df = s.data.df → P st' → Q st') :
-    step1 Host.exe s Q :=
+    Host.step s Q :=
   step1_lift_strip zmmsDfKeep keptZmmsDf instrKeeps_zmmsDf hstep fun st' h1 => hPQ st' h1.1 h1.2
 
 /-- **Multi-step lifting and `zmms`/`df` preservation**: any execution that succeeds in
 `stripZmmsDfHost h` succeeds identically in the full host `h` (even when `h` contains arbitrary
 AVX/`cld`/`std` instructions elsewhere) and preserves `zmms` and `df` from start to finish. -/
 theorem Eventually.lift_stripZmmsDf [h : Host] {s : MachineState} {Q : MachineState → Prop}
-    (hev : Eventually (step1 (@Host.exe (stripZmmsDfHost h)))
+    (hev : Eventually (@Host.step (stripZmmsDfHost h))
       Q s) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => Q st ∧ st.data.zmms = s.data.zmms ∧ st.data.df = s.data.df) s :=
   Eventually.lift_strip zmmsDfKeep keptZmmsDf instrKeeps_zmmsDf hev
 
 /-- Every step keeps the direction flag. -/
 def DfKept [Host] : Prop := ∀ (s : MachineState) (Q : MachineState → Prop),
-  step1 Host.exe s Q → step1 Host.exe s (fun s' ↦ Q s' ∧ s'.data.df = s.data.df)
+  Host.step s Q → Host.step s (fun s' ↦ Q s' ∧ s'.data.df = s.data.df)
 
 private theorem ok_stripWith (size : Nat) (d : Directive) :
     K.ok (stripWith K size d) = true ∨ ∃ n v, stripWith K size d = .word n v := by
@@ -2356,7 +2359,8 @@ private theorem stripSized_idem (sd : Kraken.Sized Directive) :
 /-- In `stripZmmsDfHost h` every step keeps the direction flag: no directive writes it. -/
 theorem dfKept_stripZmmsDf (h : Host) : @DfKept (stripZmmsDfHost h) := by
   letI : Host := stripZmmsDfHost h
-  intro s Q hstep
+  intro s Q hstep ht
+  replace hstep := hstep ht
   unfold step1 Executable.step at hstep ⊢
   dsimp only at hstep ⊢
   rw [directivesAtAddress_strip zmmsDfKeep h] at hstep ⊢
@@ -2380,8 +2384,8 @@ theorem dfKept_stripZmmsDf (h : Host) : @DfKept (stripZmmsDfHost h) := by
 
 /-- An execution of a host that keeps the direction flag keeps it throughout. -/
 theorem Eventually.dfKept [Host] (hk : DfKept) {Q : MachineState → Prop} {s : MachineState}
-    (h : Eventually (step1 Host.exe) Q s) :
-    Eventually (step1 Host.exe) (fun st ↦ Q st ∧ st.data.df = s.data.df) s := by
+    (h : Eventually (Host.step) Q s) :
+    Eventually (Host.step) (fun st ↦ Q st ∧ st.data.df = s.data.df) s := by
   induction h with
   | done s' hq => exact Eventually.done _ ⟨hq, rfl⟩
   | step s' mid hstep _ ih =>
@@ -2648,8 +2652,8 @@ private theorem instrKeeps_df [Kraken.Labels] (ins : Instr) (hno : noDf (.instr 
 /-- **Lifting AVX code and keeping `df`**: any execution that succeeds in `stripDfHost h`
 succeeds identically in `h` (even when `h` contains `cld` and `std` elsewhere) and keeps `df`. -/
 theorem Eventually.lift_stripDf [h : Host] {s : MachineState} {Q : MachineState → Prop}
-    (hev : Eventually (step1 (@Host.exe (stripDfHost h))) Q s) :
-    Eventually (step1 Host.exe) (fun st => Q st ∧ st.data.df = s.data.df) s :=
+    (hev : Eventually (@Host.step (stripDfHost h)) Q s) :
+    Eventually (Host.step) (fun st => Q st ∧ st.data.df = s.data.df) s :=
   Eventually.lift_strip dfKeep keptDf instrKeeps_df hev
 
 end

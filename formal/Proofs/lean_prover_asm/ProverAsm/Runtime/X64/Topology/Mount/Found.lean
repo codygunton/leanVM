@@ -32,7 +32,7 @@ theorem at774 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) {q x : BitVec 64} {
     (hv : VecAt st.data.dmem (fb m0 + BitVec.ofNat 64 408) q n n) (hq : PathBack.PathOrd st.data.dmem q n)
     (hij : i' ≤ j') (hj : j' ≤ (reg m0 .rdx).toNat) (hbx : reg st.data .rbx = reg m0 .rsi + BitVec.ofNat 64 i')
     (hx : x.toNat = j' - i') (hpc : st.pc = Host.addrOf (k + 774)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st := by
   rw [bufBlk, ite_eq_right (by omega)] at h
   have hmem : (q, n) ∈ [(q, n)] ++ w.L := List.mem_cons_self
   have hlt := h.blk_lt hmem
@@ -79,7 +79,7 @@ theorem at758 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length 
     (hv : v.toNat = u) (hu : o' + u ≤ T.length)
     (hord : ∃ y, s3 + 1 ≤ y ∧ y < s4 ∧ ∃ b, T[y]? = some b ∧ b ≠ 47 ∧ b ≠ 46)
     (h : An M S σ0 R m0 8 σ w [(600, v)] ((.r14, r) :: rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T st.data)
-    (hpc : st.pc = Host.addrOf (k + 758)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 758)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hcap := h.cap_lt
   refine Fm.step0 (j := 764) c.hp w758 c.he c.hS' h.fm hpc rfl [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ h) rfl
     ⟨fun st1 l ↦ ?_, trivial⟩
@@ -153,7 +153,7 @@ theorem at687 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.length 
     (h : An M S σ0 R m0 8 σ w (exR w (w.p + BitVec.ofNat 64 i) s2 s3) (rgS w (w.p + BitVec.ofNat 64 i) s3 s4) i T
         st.data)
     (hpc : st.pc = Host.addrOf (k + 687)) (back : BackTo M S k σ0 R m0 σ w i T) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hcap := h.cap_lt
   refine Fm.step0 (j := 693) c.hp w687 c.he c.hS' h.fm hpc rfl [(0, 0, 8)] (by decide +kernel) rfl (fun _ h ↦ h) rfl
     ⟨fun st1 l ↦ ?_, trivial⟩
@@ -213,7 +213,7 @@ theorem at343_end (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : i + T.len
     (h : An M S σ0 R m0 8 σ w (exF w (w.p + BitVec.ofNat 64 i) T.length 0 y x g h') (rg0 w T) i T st.data)
     (h11 : reg st.data .r11 = w.p + BitVec.ofNat 64 i) (hax : reg st.data .rax = 0#64)
     (hpc : st.pc = Host.addrOf (k + 343)) (back : BackTo M S k σ0 R m0 σ w i T) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st := by
   refine at343 c hw hT h h11 hax hpc (fun st1 s0 s1 s2 s3 s4 f m4 p1 d1 h1 ↦ ?_) fun st1 p1 d1 h1 b1 ↦
     at594' c hw hT h1 p1 d1 b1
   refine at594 c hw hT h1 hsm m4 p1 d1 back fun st2 e1 e2 t p2 r h2 r2 ↦ ?_

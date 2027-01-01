@@ -460,7 +460,7 @@ theorem to_slot (he : Entry c S bs) {A : Cut2} {P : (Nat → BitVec 64) → Mach
 return, as `SendPost` says. -/
 theorem slot_exit (hp : Placed code k) (he : Entry c S bs) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 48 (Out c S) NoH slot (Ps c S bs) g st (rtRel fun p => c.σ.own p ∨ InRegions c.old p)) :
-    Eventually (step1 Host.exe) (Ret c S bs) st := by
+    Eventually (Host.step) (Ret c S bs) st := by
   obtain ⟨⟨σ', pv, hmid, h22, h23⟩, hl, hdf⟩ := hA.p
   refine At2.walk hp hA wSlot ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => .done _ ?_, trivial⟩
   obtain ⟨h1, h2, h3, -⟩ := hA.exit hm hpc exit_ok
@@ -551,7 +551,7 @@ theorem slot_exit (hp : Placed code k) (he : Entry c S bs) {g : Nat → BitVec 6
 /-- **From `post`**: the run with room for the words, `slot`. -/
 theorem post_step (hp : Placed code k) (he : Entry c S bs) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 48 (Out c S) NoH post (Pp c S bs) g st (rtRel fun p => c.σ.own p ∨ InRegions c.old p)) :
-    Eventually (step1 Host.exe) (Ret c S bs) st := by
+    Eventually (Host.step) (Ret c S bs) st := by
   obtain ⟨⟨σ', pv, hmid⟩, hl, hdf⟩ := hA.p
   refine At2.walk hp hA wPost ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => ?_, trivial⟩
   have hd : st'.data.dmem = st.data.dmem := hm.dmem_eq_ro hA.wf rfl
@@ -587,7 +587,7 @@ theorem room_of {x : BitVec 64} {y : Nat} (hy : y ≤ x.toNat)
 /-- **From the entry**: with room for the words, `slot`; else the call of `do_reserve_and_handle`,
 then `post`. -/
 theorem entry_step (hp : Placed code k) (he : Entry c S bs) {Sr : Nat} (hR : ReserveSpec c.rt Sr)
-    (hSr : Sr + 48 ≤ S) : Eventually (step1 Host.exe) (Done c S bs) ⟨c.m0, Host.addrOf k⟩ := by
+    (hSr : Sr + 48 ≤ S) : Eventually (Host.step) (Done c S bs) ⟨c.m0, Host.addrOf k⟩ := by
   have hA := (entry_at (k := k) he).toRel (rel := rtRel fun p => c.σ.own p ∨ InRegions c.old p)
   set E := entry.envAt k (g0 c.m0) c.m0 with hE
   have hregE : E.regions =

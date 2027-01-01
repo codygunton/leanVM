@@ -34,7 +34,7 @@ theorem part_loop (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0)
     (hp : Placed C.code k) (eq : Bool) (n : BitVec 64) :
     ∀ (μ : Nat) (last same : Bool) (g : Nat → BitVec 64) (st : MachineState), phT last g < μ → g 21 = n →
       AtP s k S σ xs m0 (tcut s eq last same) (PT s E rt S L σ xs m0 eq last same) g st →
-      Eventually (step1 Host.exe) (fun st' => ∃ zero g', AtP s k S σ xs m0 (bcut s eq zero)
+      Eventually (Host.step) (fun st' => ∃ zero g', AtP s k S σ xs m0 (bcut s eq zero)
         (PFs s E rt S L σ xs m0 eq zero) g' st' ∧ g' 21 = n) st := by
   intro μ
   induction μ with
@@ -54,7 +54,7 @@ theorem loop (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS'
     (hq : 0 < L → QuicksortS Stp C.selfL rt S' E.At s.sz E.Le L') :
     ∀ (n : Nat) (g : Nat → BitVec 64) (st : MachineState), (g 21).toNat < n →
       AtP s k S σ xs m0 (lp s) (PLp E.At s.sz E.Le rt S L σ xs m0) g st →
-      Eventually (step1 Host.exe) (DoneQ Stp s E rt S σ xs m0) st := by
+      Eventually (Host.step) (DoneQ Stp s E rt S σ xs m0) st := by
   have hS : 96 ≤ S := by omega
   intro n
   induction n with
@@ -63,13 +63,13 @@ theorem loop (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS'
     intro g st hlt hA
     -- the loop's next turn: on fewer elements
     have next : ∀ (m : Nat) st', m ≤ (g 21).toNat → RNext Stp s E k S L rt σ xs m0 m st' →
-        Eventually (step1 Host.exe) (DoneQ Stp s E rt S σ xs m0) st' := by
+        Eventually (Host.step) (DoneQ Stp s E rt S σ xs m0) st' := by
       rintro m st' hm (hd | ⟨g', hA', hlt'⟩)
       · exact .done _ hd
       · exact ih g' st' (by omega) hA'
     -- from a partition's start
     have part : ∀ st1, PcNext s E k S L rt σ xs m0 (g 21) st1 →
-        Eventually (step1 Host.exe) (DoneQ Stp s E rt S σ xs m0) st1 := by
+        Eventually (Host.step) (DoneQ Stp s E rt S σ xs m0) st1 := by
       rintro st1 ⟨eq, r, o, g1, hA1, e1⟩
       refine (pc_step C hs hpre hS hp hA1).bind fun st2 ⟨g2, hA2, e2⟩ => ?_
       refine (part_loop C hs hpre hS hp eq (g 21) (phT false g2 + 1) false true g2 st2 (Nat.lt_succ_self _)
@@ -84,7 +84,7 @@ theorem loop (C : Code s) (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) (hS'
         · exact .done _ (.inr hstop)
     -- from the pivot's choice
     have piv : ∀ st1, PivNext s E k S L rt σ xs m0 (g 21) st1 →
-        Eventually (step1 Host.exe) (DoneQ Stp s E rt S σ xs m0) st1 := by
+        Eventually (Host.step) (DoneQ Stp s E rt S σ xs m0) st1 := by
       rintro st1 (⟨born, g1, hA1, e1⟩ | hpc)
       · exact (an_step C hs hpre hS hp hA1).bind fun st2 h => part st2 (e1 ▸ h)
       · exact part st1 hpc

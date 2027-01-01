@@ -110,7 +110,7 @@ theorem pool_lock (hp : Placed code k) (hpre : FillTabPre rt S Sc σ X lines r m
     {linesc : Nat → BitVec 64 × Nat} {lo hi : BitVec 64} {R : Nat} {dz : DataMem}
     {st : MachineState} (hT : 2 ≤ X.T)
     (h : AtDisp 159 k rt S σ X lines r m0 σc linesc lo hi R dz st) :
-    Eventually (step1 Host.exe) (AtOpen k S m0 X dz (layout m0 lo hi R r).data
+    Eventually (Host.step) (AtOpen k S m0 X dz (layout m0 lo hi R r).data
       (layout m0 lo hi R r).tasks) st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS

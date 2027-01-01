@@ -252,14 +252,14 @@ theorem tail_run (hp : NativeRustcX64.Placed code k) (hmap : Mapped m0.dmem w (2
     {st : MachineState} {j r : Nat} (hr : 0 < r) (hr4 : r < 4) (hj : j + r = n) (h : Filled m0 st.data w n j)
     (hpc : st.pc = Host.addrOf (k + 82)) (hcx : reg st.data .rcx = w + BitVec.ofNat 64 (24 * j + 16))
     (hax : reg st.data .rax = BitVec.ofNat 64 (24 * r)) (hdx : reg st.data .rdx = 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 88) ∧ Filled m0 st'.data w n n) st := by
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 88) ∧ Filled m0 st'.data w n n) st := by
   have hwf := win_wf (fun i hi ↦ h.kept _ (hmap i hi)) hw hr (Nat.le_of_eq hj) (fun _ ↦ 0)
   have hm : Match (winE st.data w j r fun _ ↦ 0) (tailS r) st.data := by
     refine match_ofMachine ⟨rfl, trivial⟩ ⟨?_, hax, hdx, trivial⟩ trivial trivial trivial
     show reg st.data .rcx = w + BitVec.ofNat 64 (24 * j) + BitVec.ofInt 64 16
     rw [hcx, show BitVec.ofInt 64 16 = BitVec.ofNat 64 16 by decide, addr_add]
   have go : ∀ {S : SState}, run code jumpTargets [88] 82 (tailS r) = some [⟨[], S, .at 88⟩] → S.mem = rowsW r →
-      KeepsRegs S → S.reg .rbx = some (.reg .rbx) → Eventually (step1 Host.exe)
+      KeepsRegs S → S.reg .rbx = some (.reg .rbx) → Eventually (Host.step)
         (fun st' ↦ st'.pc = Host.addrOf (k + 88) ∧ Filled m0 st'.data w n n) st := fun {S} hrun h1 h2 h3 ↦ by
     refine (walk_df hp hrun hwf (by
       intro lf hlf
@@ -296,7 +296,7 @@ abbrev turnV (n j : Nat) (w : BitVec 64) : Nat → BitVec 64
 /-- **The loop** with `f + 1` turns left, and the last workers. -/
 theorem turns (hp : NativeRustcX64.Placed code k) (hn : n < 2 ^ 59) (hmap : Mapped m0.dmem w (24 * n))
     (hw : NoWrap w (24 * n)) : ∀ (f j : Nat) (st : MachineState), j + 4 * (f + 1) = 4 * (n / 4) →
-      AtTurn k m0 w n j st → Eventually (step1 Host.exe)
+      AtTurn k m0 w n j st → Eventually (Host.step)
         (fun st' ↦ st'.pc = Host.addrOf (k + 88) ∧ Filled m0 st'.data w n n) st := by
   intro f
   induction f with
@@ -305,9 +305,9 @@ theorem turns (hp : NativeRustcX64.Placed code k) (hn : n < 2 ^ 59) (hmap : Mapp
 where
   /-- One turn, the later ones given. -/
   turn_case {f j : Nat} {st : MachineState} (hf : j + 4 * (f + 1) = 4 * (n / 4)) (h : AtTurn k m0 w n j st)
-      (later : 0 < f → ∀ st', AtTurn k m0 w n (j + 4) st' → Eventually (step1 Host.exe)
+      (later : 0 < f → ∀ st', AtTurn k m0 w n (j + 4) st' → Eventually (Host.step)
         (fun st' ↦ st'.pc = Host.addrOf (k + 88) ∧ Filled m0 st'.data w n n) st') :
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 88) ∧ Filled m0 st'.data w n n) st := by
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 88) ∧ Filled m0 st'.data w n n) st := by
     have hj4 : j + 4 ≤ n := by omega
     have hwf := win_wf (fun i hi ↦ h.fill.kept _ (hmap i hi)) hw (by decide : 0 < 4) hj4 (turnV n j w)
     have hm : Match (winE st.data w j 4 (turnV n j w)) turnS st.data := by
@@ -375,7 +375,7 @@ theorem array_run (hp : NativeRustcX64.Placed code k) (hn2 : 2 ≤ n) (hn : n < 
     (hpc : st.pc = Host.addrOf (k + 35)) (hr : rspOf st.data = fr + 8#64) (hdf0 : st.data.df = false)
     (h40 : WordAt st.data.dmem (fr + BitVec.ofNat 64 40) 8 n) (hax : reg st.data .rax = w)
     (h15 : reg st.data .r15 = BitVec.ofNat 64 n) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 88) ∧ Filled st.data st'.data w n n) ∨
+    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 88) ∧ Filled st.data st'.data w n n) ∨
       (st'.pc = Host.addrOf (k + 739) ∧ rspOf st'.data = rspOf st.data ∧ Kept st.data.dmem st'.data.dmem)) st := by
   have hwn : w.toNat + 24 * n ≤ 2 ^ 64 := hw
   let env : Env := Env.ofMachine st.data [(fr, 744), (w, 8)]

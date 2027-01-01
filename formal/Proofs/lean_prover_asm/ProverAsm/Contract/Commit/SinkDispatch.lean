@@ -127,7 +127,7 @@ theorem sink_dispatch (hd : DrainSpecMachine rt S cell off)
       ∃ (X : Type) (Inv : X → Conf → Prop) (fp : X → Conf → Nat → Foot),
         Safe (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem)
           (SinkEnd (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) P steps l0 P.j.Same) Inv fp) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       ∃ γ, SinkPost rt S T tbs off job cell σ lines m slot priv stop wp P steps l0 γ st.data.dmem) o := by
   obtain ⟨μ, hopen⟩ := hA.opened
   refine (hd T job 0 σ tbs lines (SinkPost rt S T tbs off job cell σ lines m slot priv stop wp P steps l0) slot out

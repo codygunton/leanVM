@@ -71,7 +71,7 @@ abbrev AtD (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData)
 theorem present0 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) (hi : 0 < cs.length) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtZ k rt S σ0 m0 cs (a 0) [] g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       AtD k rt S σ0 m0 cs (d1 0) [] cs[0] st') st := by
   have hS : 224 ≤ S := by omega
   have hrc : g 2 = colA cs m0 0 := by
@@ -110,7 +110,7 @@ theorem present0 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
 theorem present1 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) (hi : 1 < cs.length) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtZ k rt S σ0 m0 cs (a 1) [(104, val cs 0)] g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       AtD k rt S σ0 m0 cs (d1 1) [(104, val cs 0)] cs[1] st') st := by
   have hS : 224 ≤ S := by omega
   have hrd := col_read h hS hA (by decide) hi (rc := colR 1) (congrArg (fun b => some (b, 8)) hA.p.2.1.1)
@@ -146,7 +146,7 @@ theorem present1 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpe
 theorem present2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) (hi : 2 < cs.length) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtZ k rt S σ0 m0 cs (a 2) [(104, val cs 0), (128, val cs 1)] g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       AtD k rt S σ0 m0 cs (d1 2) [(104, val cs 0), (128, val cs 1)] cs[2] st') st := by
   have hS : 224 ≤ S := by omega
   have hrd := col_read h hS hA (by decide) hi (rc := colR 2) (congrArg (fun b => some (b, 8)) hA.p.2.1.2.1)
@@ -195,7 +195,7 @@ theorem val_none {i : Nat} (hi : cs.length ≤ i) : val cs i = constant 0 := by
 theorem next_zero (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {i : Nat} (hi : i < 2) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtF k 224 S σ0 m0 (u i) (Held rt σ0 m0 224 (PC cs m0) (rK (recs cs (i + 1))) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtZ k rt S σ0 m0 cs (z (i + 1)) (recs cs (i + 1)) g'
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtZ k rt S σ0 m0 cs (z (i + 1)) (recs cs (i + 1)) g'
         st')
       st := by
   have hS : 224 ≤ S := by omega
@@ -221,7 +221,7 @@ theorem next_zero (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 224
 theorem first_zero (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtF k 224 S σ0 m0 s0 (Held rt σ0 m0 224 (PC cs m0) (rK (recs cs 0)) []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtZ k rt S σ0 m0 cs (z 0) (recs cs 0) g' st') st := by
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtZ k rt S σ0 m0 cs (z 0) (recs cs 0) g' st') st := by
   have hS : 224 ≤ S := by omega
   refine Eventually.bind (mal_step (r := rK []) (A := s0) (B := p 0) (padF := fun _ => []) (j := 50) (p := 8)
     (Q := PC cs m0) hp hmal hSr h wS0 rfl (by decide) (by decide) rfl rfl (fun _ h => h)
@@ -237,7 +237,7 @@ theorem first_zero (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 22
 theorem limb0 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtZ k rt S σ0 m0 cs (z 0) (recs cs 0) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 (u 0)
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 (u 0)
       (Held rt σ0 m0 224 (PC cs m0) (rK (recs cs 1)) []) g' st') st := by
   have hS : 224 ≤ S := by omega
   have hi : 0 < cs.length := (cols_len h).2.1
@@ -264,7 +264,7 @@ theorem limb0 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec r
 theorem limb1 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtZ k rt S σ0 m0 cs (z 1) (recs cs 1) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 (u 1)
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 (u 1)
       (Held rt σ0 m0 224 (PC cs m0) (rK (recs cs 2)) []) g' st') st := by
   have hS : 224 ≤ S := by omega
   obtain ⟨hl, h0, -⟩ := cols_len h
@@ -319,7 +319,7 @@ abbrev recsV (cs : List Nat) : List (Nat × FormRs) := [(24, val cs 0), (48, val
 theorem limb2 (hp : Placed code k) (hmal : MallocSpec rt Sr) (hfree : FreeSpec rt Sr) (hSr : Sr + 224 ≤ S)
     (h : MemoryColsPre rt S H σ0 bP bL lP lL fA tA cs m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtZ k rt S σ0 m0 cs (z 2) (recs cs 2) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 v
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtF k 224 S σ0 m0 v
       (Held rt σ0 m0 224 (PC cs m0) (rK (recsV cs)) []) g' st') st := by
   have hS : 224 ≤ S := by omega
   obtain ⟨hl, h0, h3⟩ := cols_len h

@@ -62,8 +62,8 @@ theorem At2.walk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List N
     (hw : run code jt cuts A.i A.S = some lv)
     (hret : AllOf (fun lf => lf.stop.RetOk (A.envAt k g st.data) k) lv) {R : MachineState → Prop}
     (cont : AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' →
-      Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st') lv) :
+    Eventually (Host.step) R st :=
   walk_then hp hw hA.wf hret hA.pc hA.m cont
 
 /-- **A leaf at a cut, dropping regions**: at `B` under `σ`, given `B`'s new regions and facts; a
@@ -329,11 +329,11 @@ theorem Cfg.spec2 (node : Nat → Cut2) (heap : Nat → (Nat → BitVec 64) → 
     (fact : Nat → (Nat → BitVec 64) → MachineData → Prop)
     (μ : Nat → (Nat → BitVec 64) → MachineData → Nat) {Q : MachineState → Prop}
     (step : ∀ j g st, At2 k m0 fsz Out (heap j) (node j) (fact j) g st rel →
-      Eventually (step1 Host.exe) (fun st' => Q st' ∨ ∃ j' g',
+      Eventually (Host.step) (fun st' => Q st' ∨ ∃ j' g',
         At2 k m0 fsz Out (heap j') (node j') (fact j') g' st' rel ∧ μ j' g' st'.data < μ j g st.data)
         st)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (h : At2 k m0 fsz Out (heap j) (node j) (fact j) g st rel) : Eventually (step1 Host.exe) Q st :=
+    (h : At2 k m0 fsz Out (heap j) (node j) (fact j) g st rel) : Eventually (Host.step) Q st :=
   loop (fun n st => ∃ j g, n = μ j g st.data ∧
       At2 k m0 fsz Out (heap j) (node j) (fact j) g st rel)
     (fun _ st ⟨j, g, hn, h⟩ => Eventually.mono (step j g st h) fun _ h' =>

@@ -90,7 +90,7 @@ theorem ring_call [Host] (hp : Placed code k) (h : In m0 ba b v)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b4Offset)) (ha : A4 m0 ba b v st.data)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b5Offset) → A5 m0 ba b v st'.data →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have hf := ha.base.fr
   let rest := [(reg m0 .rsi, 56), (ba.keccak, 8)]
   let ret := (Host.addrOf (k + b4Offset + b4.length)).toBitVec

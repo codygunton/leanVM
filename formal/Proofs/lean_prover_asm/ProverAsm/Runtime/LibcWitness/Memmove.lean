@@ -112,8 +112,8 @@ theorem run0 (hp : Placed (libcOf N) k) {i : Nat} {b : List Directive} (hb : (bl
     (hpc : st.pc = Host.addrOf (k + off i))
     (cont : ∀ st', Match (Env.ofMachine st.data []) S' st'.data →
       PcOk (Env.ofMachine st.data []) x (Host.addrOf (k + off (i + 1))) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   exec_at (blk hp hb hne) hx (Env.wf_nil _) (fun l h => absurd h (hxc l)) hpc (match_nil _)
     fun st' hm hpc' => cont st' hm (by rwa [nxt_of hb] at hpc')
 
@@ -121,7 +121,7 @@ theorem run0 (hp : Placed (libcOf N) k) {i : Nat} {b : List Directive} (hb : (bl
 clear. -/
 theorem spec_df (hdf : DfKept) {entry : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop}
-    (h : ∀ m, P m → m.df = false → Eventually (step1 Host.exe)
+    (h : ∀ m, P m → m.df = false → Eventually (Host.step)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ⟨m, entry⟩) :
     Spec entry (fun m => P m ∧ m.df = false) (fun m m' => Q m m' ∧ m'.df = false) :=
   fun m ⟨hP, hd⟩ => Eventually.mono ((h m hP hd).dfKept hdf) fun _ ⟨⟨h1, h2, h3⟩, h4⟩ =>
@@ -130,7 +130,7 @@ theorem spec_df (hdf : DfKept) {entry : Int64} {P : MachineData → Prop}
 /-- `spec_df` for a precondition that holds the direction flag clear among other clauses. -/
 theorem spec_df' (hdf : DfKept) {entry : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (hP : ∀ m, P m → m.df = false)
-    (h : ∀ m, P m → Eventually (step1 Host.exe)
+    (h : ∀ m, P m → Eventually (Host.step)
       (fun st => st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ⟨m, entry⟩) :
     Spec entry P (fun m m' => Q m m' ∧ m'.df = false) :=
   fun m hm => Eventually.mono ((h m hm).dfKept hdf) fun _ ⟨⟨h1, h2, h3⟩, h4⟩ =>
@@ -170,7 +170,7 @@ theorem Regs.run0 {m st st' : MachineData} {S' : SState} (h : Regs m st)
 theorem mm_finish (hp : Placed (libcOf N) k) {m : MachineData} (hpre : MemmovePre S m)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + off 8)) (hr : Regs m st.data)
     (hc : Copied m st.data.dmem 0 (reg m .rdx).toNat) :
-    Eventually (step1 Host.exe) (MPost m) st := by
+    Eventually (Host.step) (MPost m) st := by
   obtain ⟨hstk, -, -, hnd, -, hsp⟩ := hpre
   unfold NoWrap at hnd
   unfold Apart at hsp
@@ -202,7 +202,7 @@ structure Fwd (m : MachineData) (k j : Nat) (st : MachineState) : Prop where
 theorem bwd_step (hp : Placed (libcOf N) k) {m : MachineData} (hpre : MemmovePre S m)
     (hlt : (reg m .rsi).toNat < (reg m .rdi).toNat) {j : Nat} {st : MachineState}
     (hI : Bwd m k j st) :
-    Eventually (step1 Host.exe) (fun st' => MPost m st' ∨ ∃ j' < j, Bwd m k j' st') st := by
+    Eventually (Host.step) (fun st' => MPost m st' ∨ ∃ j' < j, Bwd m k j' st') st := by
   have hpre' := hpre
   obtain ⟨-, hmd, -, hnd, hns, -⟩ := hpre'
   unfold NoWrap at hnd hns
@@ -298,7 +298,7 @@ theorem bwd_step (hp : Placed (libcOf N) k) {m : MachineData} (hpre : MemmovePre
 theorem fwd_step (hp : Placed (libcOf N) k) {m : MachineData} (hpre : MemmovePre S m)
     (hlt : (reg m .rdi).toNat < (reg m .rsi).toNat) {j : Nat} {st : MachineState}
     (hI : Fwd m k j st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => MPost m st' ∨ ∃ j' < (reg m .rdx).toNat - j, ∃ i, j' = (reg m .rdx).toNat - i ∧
         Fwd m k i st') st := by
   have hpre' := hpre
@@ -399,7 +399,7 @@ theorem memmove_spec {rt : Runtime} (hp : Placed (libcOf N) k) (hdf : DfKept) : 
   have hpre' := hpre
   obtain ⟨hstk, hmd, -, hnd, hns, -⟩ := hpre'
   unfold NoWrap at hnd hns
-  suffices Eventually (step1 Host.exe) (MPost m) ⟨m, Host.addrOf (k + off 0)⟩ by
+  suffices Eventually (Host.step) (MPost m) ⟨m, Host.addrOf (k + off 0)⟩ by
     rw [lbl hp (i := 0) rfl]
     exact Eventually.mono this fun st ⟨h1, h2, h3⟩ => ⟨h1, h2, upToScratch_of h3 h3.2.2.2.2⟩
   refine run0 hp rfl (by simp [mm0]) e_mm0 (fun _ h => nomatch h) rfl fun st1 hm1 hpc1 => ?_

@@ -72,7 +72,7 @@ theorem end_step (hpl : Placed ExecuteMem.code k) {s : LS} {rs : List Reg64} {m1
     (hpc : st.pc = Host.addrOf (k + 2605)) {e : Nat} (he : e < 2 ^ 32)
     (h13 : reg st.data .r13 = BitVec.ofNat 64 e)
     (hrun : runHint s0.mem s0.r h sid = .ok (s.mem, { s0.r with nextFree := e })) :
-    Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st := by
+    Eventually (Host.step) (HintPost c k s0 L h sid m0) st := by
   have hon := P.on
   obtain ⟨hwf, hm⟩ := hon.none_match 0
   obtain ⟨hrsp, hww, hw4⟩ := tEnd_leaf
@@ -156,7 +156,7 @@ theorem put_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (h12 : reg st.data .r12 = BitVec.ofNat 64 (nf / 64))
     (h13 : reg st.data .r13 = BitVec.ofNat 64 e) (h14 : reg st.data .r14 = BitVec.ofNat 64 cell)
     (hrun : runHint s0.mem s0.r h sid = tailRes s.mem s0.r cell nf e) :
-    Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st := by
+    Eventually (Host.step) (HintPost c k s0 L h sid m0) st := by
   have hc' : nf / 64 < s.mem.g.strides.size := of_decide_eq_true hcov
   have hcell32 : cell < 2 ^ 32 := by unfold maxCells at hcell; omega
   -- To the product (2551): RCX the `Mem`.
@@ -188,7 +188,7 @@ theorem put_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
       st2.pc = Host.addrOf (k + j) →
       ((j = allocPut.iL ∧ cell < s.mem.used) ∨
         (j = allocPut.iG ∧ s.mem.used ≤ cell ∧ PutWalks allocPut true)) →
-      Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st2 := by
+      Eventually (Host.step) (HintPost c k s0 L h sid m0) st2 := by
     intro st2 j hm2 hpc2 hj
     obtain ⟨d2, pc2⟩ := st2
     simp only at hpc2 hm2 ⊢
@@ -249,7 +249,7 @@ theorem ens_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (h13 : reg st.data .r13 = BitVec.ofNat 64 e) (h14 : reg st.data .r14 = BitVec.ofNat 64 cell)
     (hrun : runHint s0.mem s0.r h sid =
       tailRes (ensMem s.mem s0.r.nextFree e) s0.r cell s0.r.nextFree e) :
-    Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st := by
+    Eventually (Host.step) (HintPost c k s0 L h sid m0) st := by
   set nf := s0.r.nextFree with hnf
   obtain ⟨hwf, hm⟩ := P.on.none_match 0
   set env := c.env st.data [] [] 0 with henv
@@ -270,7 +270,7 @@ theorem ens_step (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
   have toPut : ∀ (st2 : MachineState) (s2 : LS) {m' : MachineData}, st2.pc = Host.addrOf (k + 2549) →
       PutSt c true s0 L m0 [] m' s2 st2.data → s2.mem = ensMem s.mem nf e →
       (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14], reg st2.data r = reg st.data r) →
-      Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st2 := by
+      Eventually (Host.step) (HintPost c k s0 L h sid m0) st2 := by
     intro st2 s2 _ hpc2 P2 hx hk2
     refine put_step hpl hG hC hSp H P2 hpc2 (nf := nf) ?_ he hcell
       ((hk2 .rbx (by simp)).trans hbx) ((hk2 .r12 (by simp)).trans h12)

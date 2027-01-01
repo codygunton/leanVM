@@ -47,7 +47,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 /-- **`malloc(8)`**, from `gA3` to `gM7`: `col(fp, 0)`'s key's buffer null or a new block. -/
 theorem gA3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 gA3 (GFacts rt σ0 m0 14 rA3 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gM7 (GMal rt σ0 m0 14 rA3 [] 48 8) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 gM7 (GMal rt σ0 m0 14 rA3 [] 48 8) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGA3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := gA3_regs
@@ -64,7 +64,7 @@ theorem gA3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The key's buffer**, from `gM7` to `gB7`: a null block stops at `handle_alloc_error`; a block is region 10. -/
 theorem gM7_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM7 (GMal rt σ0 m0 14 rA3 [] 48 8) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB7 (GFacts rt σ0 m0 14 rA3 [(g' 48, 8)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM7 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -84,7 +84,7 @@ block. -/
 theorem gB7_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gB7 (GFacts rt σ0 m0 14 rA3 [(g 48, 8)]) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 gM8 (GMal rt σ0 m0 14 rA3 [(g' 48, 8)] 49 544) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB7 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
@@ -102,7 +102,7 @@ theorem gB7_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The leaf**, from `gM8` to `gB8`: a null block stops at `handle_alloc_error`; a block is region 11. -/
 theorem gM8_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gM8 (GMal rt σ0 m0 14 rA3 [(g 48, 8)] 49 544) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gB8
         (GFacts rt σ0 m0 14 rA3 [(g' 48, 8), (g' 49, 544)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGM8 ⟨rfl, trivial, trivial⟩
@@ -122,7 +122,7 @@ theorem gM8_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
 regions 10 and 11. -/
 theorem gB8_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 gB8 (GFacts rt σ0 m0 14 rA3 [(g 48, 8), (g 49, 544)]) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 gD3 (GFacts rt σ0 m0 14 rD3 []) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 gD3 (GFacts rt σ0 m0 14 rD3 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGB8 ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, hc, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
   have hA0 : Std0 gB8 = true := by decide
@@ -154,7 +154,7 @@ omit [TakesAlloc Stp] in
 theorem gD3_step (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAddStack Sa + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 gD3 (GFacts rt σ0 m0 14 rD3 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gA4
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 gA4
       (GFacts rt σ0 m0 14 rA4 []) g' st') st := by
   have hS : 2064 ≤ S := by unfold formAddStack at hSr; omega
   refine At2.walk hp hA (cuts := cutsG) (jt := jt) wGD3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩

@@ -32,7 +32,7 @@ theorem fl_fx (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi < 
     {c91 c92 c95 c96 : BitVec 64} (h96 : c96 ≠ 0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S (FL pi) (QF rt r cj w c91 c92 c95 c96 (fP3 (smid pi)) (fN3 (smid pi))
       (some (smid pi)) (EH h H)) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ c97 c98 c99 c100, MidV cj w c97 c99 ∧
+    Eventually (Host.step) (fun st' ↦ ∃ c97 c98 c99 c100, MidV cj w c97 c99 ∧
       r.In S (FX pi) (QI rt r cj w (exF c91 c92 c97 c98) 1 (fun a ↦ a = c95 ∨ a = c96) (xbOf pi)
         (sxlen pi) (sidx pi) idF (EF c91 c92 c95 c96 c97 c98 c99 c100 h H)) st') st := by
   simp only [okF, Bool.and_eq_true] at hok

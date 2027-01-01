@@ -84,7 +84,7 @@ theorem hO_step (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hO (WB rt σ0 sc m0 sHat point sponge w) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hG
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hG
       (PG rt σ0 sc m0 sHat point sponge w 0) g' st' (rtRel σ0.own)) st := by
   have hWB := hA.p
   have hWB0 := hWB
@@ -117,7 +117,7 @@ theorem cW_step (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cW (PW rt σ0 sc m0 sHat point sponge w) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => (w + 1 < 192 ∧ ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hO
+    Eventually (Host.step) (fun st' => (w + 1 < 192 ∧ ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hO
       (WB rt σ0 sc m0 sHat point sponge (w + 1)) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) cZ (PZ rt σ0 sc m0 sHat point sponge) g' st'
           (rtRel σ0.own)) st := by

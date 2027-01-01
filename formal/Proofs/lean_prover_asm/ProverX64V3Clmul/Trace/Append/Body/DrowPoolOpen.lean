@@ -108,7 +108,7 @@ theorem drow_pool_guard (hX : P.Ok) (hcode : Placed code K0) (h : AppendCallSite
     {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat}
     (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l) (hfree : LockFree C m0.dmem) {st : MachineState}
     (hs : DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (K0 + P.oWin) ∧ ∃ mL : MachineData,
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (K0 + P.oWin) ∧ ∃ mL : MachineData,
       mL.dmem = st.data.dmem ∧ reg mL .rsp = C.F ∧ mL.df = false ∧ reg mL .r15 = reg st.data .r15 ∧
       GuardedG C 24 mL st'.data) st := by
   have hpub := hs.2.2.2
@@ -273,7 +273,7 @@ theorem drow_pool_open (hX : P.Ok) (hcode : Placed code K0) (h : AppendCallSite 
     {d0 : DataMem} {m0 : MachineData} {σL : RtState} {hv : VecHdr} {l : Nat → BitVec 64 × Nat}
     (hE : TLoopEndAt D.t (tabKr D.t C m) rt S C m σT d0 m0 σL hv l) (hfree : LockFree C m0.dmem) (hcl : EntryClosed C m0.dmem)
     {st : MachineState} (hs : DPool D K0 rt S m (tabKr D.t C m) (tblCtx C D.t σT d0) C.T st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (K0 + P.oWin + 8) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (K0 + P.oWin + 8) ∧
       2 ≤ (C.Q D.t).idx (C.Q D.t).P 0 ∧ ∃ mL : MachineData, mL.dmem = st.data.dmem ∧ reg mL .rsp = C.F ∧
       mL.df = false ∧ reg mL .r15 = BitVec.ofNat 64 ((C.Q D.t).idx (C.Q D.t).P 0) ∧
       OpenG C 24 D.t ((C.Q D.t).idx (C.Q D.t).P 0) mL st'.data) st := by

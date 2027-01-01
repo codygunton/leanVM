@@ -200,7 +200,7 @@ sym_walk wPost := run code (jumpTable code) cuts post.i post.S
 theorem post_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : FormAddPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) post (PPost rt S σ0 f g tf tg m0) gh st
         (rtRel (σX σ0 (gone tf tg)).own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ fr gh', At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) lp
+    Eventually (Host.step) (fun st' => ∃ fr gh', At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) lp
       (PLp rt S σ0 f g tf tg m0 fr 0) gh' st' (rtRel (σX σ0 (gone tf tg)).own)) st := by
   have r0 : (post.envAt k gh st.data).regions[0]? = some (rspOf m0 - BitVec.ofNat 64 128, 136) := by
     show (post.regions gh)[0]? = _; rw [post_regs hA]; rfl

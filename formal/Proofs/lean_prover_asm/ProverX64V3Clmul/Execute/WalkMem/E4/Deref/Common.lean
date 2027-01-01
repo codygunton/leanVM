@@ -99,7 +99,7 @@ def ModeErr (c : Ctx) (k : Nat) (s0 : LS) (L : Nat) (m0 : MachineData) (mode : D
 def PrefixOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L o1 o2 o3 mode m0, c.K = K → c.rt = rt → c.S = S →
     OpPre c s0 L (.deref o1 o2 o3 mode) m0 →
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       (st.pc = Host.addrOf (k + 4854) ∧ ∃ s a2, AtMode c s0 L m0 o1 o2 o3 mode a2 s st.data) ∨
       E3.OpErr c k s0 L (.deref o1 o2 o3 mode) m0 st ∨ FailStop (OpFails c s0 (.deref o1 o2 o3 mode) ∧ c.Wide) st)
       ⟨m0, Host.addrOf (k + 3387)⟩
@@ -108,7 +108,7 @@ def PrefixOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
 def ModesOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
   ∀ k, Placed ExecuteMem.code k → ∀ (c : Ctx) s0 L o1 o2 o3 mode m0 a2 s m, c.K = K → c.rt = rt →
     c.S = S → On c s0 L m0 → (∀ j, (s0.mem.links j).length < 2 ^ 59) → AtMode c s0 L m0 o1 o2 o3 mode a2 s m →
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       (st.pc = Host.addrOf (k + 5262) ∧ ∃ s', AtTail c s0 L m0 o1 a2 (s0.r.fp + o3) s' st.data ∧
         derefMode s.mem s0.r a2 (s0.r.fp + o3) mode = .ok s'.mem) ∨
       ModeErr c k s0 L m0 mode a2 (s0.r.fp + o3) s.mem st ∨ FailStop (ModeFails s.mem s0.r a2 (s0.r.fp + o3) mode ∧ c.Wide) st)
@@ -126,7 +126,7 @@ def TailOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     s.mem.CountsLe ∧ s.mem.counts ≤ 30 * s0.r.steps + 1 ∧
       s0.r.steps < ProverAsm.Model.Execute.maxSteps →
     OpPre c s0 L (.deref o1 o2 o3 mode) m0 → s.mem.cnt = cntBump s0.mem.cnt (a1Of s0 o1) →
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       TailPost c k s0 L m0 (emitOf c.prog s0.mem s0.r (.deref o1 o2 o3 mode)) a2 a3 s st ∨ AllocAbort st)
       ⟨m, Host.addrOf (k + 5262)⟩
 

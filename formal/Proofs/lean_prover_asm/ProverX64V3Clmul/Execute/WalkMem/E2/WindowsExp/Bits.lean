@@ -140,7 +140,7 @@ theorem word_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c
     (hbaby : BabyBlocksPos) {value pos start width count : Nat} {dest : Exec.BitsDest}
     (H : HintPre c s L i n hp sp (.windowsExp value dest pos start width count) sid m)
     {st : MachineState} (hG : GotWord c k 1689 m (s.mem.word (s.r.fp + value)) st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       BitsOut c k s L m dest (min (pos + count) (2 ^ 32 - 1)) (s.mem.word (s.r.fp + value))
         (hintAt hp i) count st' ∨
       ∃ ptr, dest = .heap ptr ∧ AtHeap c k s L m (s.mem.word (s.r.fp + value)) (hintAt hp i) ptr

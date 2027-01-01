@@ -37,10 +37,10 @@ theorem exitSt_lanes {k : Nat} {c : Ctx} {a : Start} {L : Nat} {st st' : Machine
 theorem head_run_to {W : Prop} {k : Nat} {c : Ctx} {a : Start} {L : Nat} {R : MachineState → Prop} {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : Pieces W K rt S k)
     (hh : ∀ t : Fin 16, HintOkIf W K rt S t) (ho : ∀ t : Fin 6, OpOkIf W K rt S t) (hpl : Placed ExecuteMem.code k)
     (hK : c.K = K) (hrt : c.rt = rt) (hS : c.S = S)
-    (hx : ∀ o st, ExitSt k (c.withPc o) a L st → Eventually (step1 Host.exe) (fun st ↦ R st ∨ WStop W c a st) st)
-    (he : ∀ o st, ErrSt k (c.withPc o) a L st → Eventually (step1 Host.exe) (fun st ↦ R st ∨ WStop W c a st) st) :
+    (hx : ∀ o st, ExitSt k (c.withPc o) a L st → Eventually (Host.step) (fun st ↦ R st ∨ WStop W c a st) st)
+    (he : ∀ o st, ErrSt k (c.withPc o) a L st → Eventually (Host.step) (fun st ↦ R st ∨ WStop W c a st) st) :
     ∀ f n o st, L ≤ n + f → HeadSt k (c.withPc o) a L n st →
-      Eventually (step1 Host.exe) (fun st ↦ R st ∨ WStop W c a st) st := by
+      Eventually (Host.step) (fun st ↦ R st ∨ WStop W c a st) st := by
   intro f
   induction f with
   | zero =>
@@ -60,7 +60,7 @@ theorem head_run_to {W : Prop} {k : Nat} {c : Ctx} {a : Start} {L : Nat} {R : Ma
     -- a pass from the dispatch on
     have hdisp : ∀ s0 : LS, s0.r.steps = n → ∀ st2,
         DispSt k (c.withPc (some s0.r.pc)) a L s0 st2 →
-        Eventually (step1 Host.exe) (fun st ↦ R st ∨ WStop W c a st) st2 := by
+        Eventually (Host.step) (fun st ↦ R st ∨ WStop W c a st) st2 := by
       intro s0 hn st2 h2
       refine (hP.disp (c.withPc (some s0.r.pc)) a L s0 st2 hK hrt hS h2).bind fun st3 h3 ↦ ?_
       rcases h3 with h3 | h3

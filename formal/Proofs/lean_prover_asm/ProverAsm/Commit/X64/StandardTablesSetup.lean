@@ -192,7 +192,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 /-- **`b60`**: the parts' frame words and registers, then part 0's head at sum `0`. -/
 theorem b60_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState}
     (h : AtB60 k rt S σ0 dim m0 σ B P T i st) :
-    Eventually (step1 Host.exe) (H0 k rt S σ0 dim m0 σ B P T i 0) st := by
+    Eventually (Host.step) (H0 k rt S σ0 dim m0 σ B P T i 0) st := by
   have hl := c.dim_le
   have hlt := h.lt
   have hL1 := h.hL

@@ -41,7 +41,7 @@ theorem PoolRest.of_all {σ : RtState} {tb : Option GPowHdr} {lv : List Region} 
 theorem segRun_libs_cold {Stop : MachineState → Prop} {tls cell : BitVec 64} {off S S0 Sd : Nat} (L : CallLib c tls cell off Sd) (F : LaunchLib c off S)
     (h1 : ∀ st, Prep.JoinStop st → Stop st) (h2 : ∀ st, ColdStop st → Stop st) (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S)
     (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0) (hx' : ShortBy c.x0) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
+    Eventually (Host.step) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩ :=
   segRun_libs L F h1 (setupStops_cold h2) hpre hc hS hpool hx hx'
 
 /-- **`segRun_of_libs` with the stops in a set that has `ColdStop`.** -/
@@ -63,7 +63,7 @@ theorem ran_ends_ret {s t yp : WalkState GPow} {p : Prediction Arg} {n : Nat} {e
     (hdrop : DropGlue.GPow.GPowDropSpecH c.rt (c.S + WalkMem.walkFrame)) (hdc : Leave.DispatchCounts c) (h : Merge.AtRan c s t yp p n es' bl own σ tb st)
     (hlk : LinksBy s) (hpin : ∀ ob, WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat → pin ob) (hsi : SiteIn c σ tb (bl ++ own) st.data.dmem)
     (hls : LinksStatic st.data.dmem c.ma) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ bl' own' σ' tb', own' ⊆ own ∧ AtFin c s t yp p n es' bl' own' σ' tb' st' ∧ SiteAt c σ' tb' (bl' ++ own') st'.data.dmem ∧
         ∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → pin ob) ∨
       (Failed c p n yp ∧ st'.pc = retOf c.m0 ∧ rspOf st'.data = rspOf c.m0 + 8#64 ∧

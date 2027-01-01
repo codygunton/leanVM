@@ -53,8 +53,8 @@ theorem turnA (hp : Placed code k) (h : Pre L rows bl Fm SL m0)
     (cont : ∀ m', St m0 (outs m0) (TV h j) DSelector 8 m' →
       NativeRustcVm.EWAt m'.dmem (localAt m0 208) (tsel SL (ptA m0) j) →
       FormsAt m'.dmem (reg m0 .rsi) (stA L rows bl Fm SL m0 j).1 →
-      Eventually (step1 Host.exe) R ⟨m', Host.addrOf (k + b14Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + b13Offset)⟩ := by
+      Eventually (Host.step) R ⟨m', Host.addrOf (k + b14Offset)⟩) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + b13Offset)⟩ := by
   have hst := ht.st
   have hsz := h.sl_size
   have hcap := h.sl.tables.1

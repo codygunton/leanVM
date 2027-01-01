@@ -293,7 +293,7 @@ theorem Call.HandSet.inline (hk : NativeRustcX64.Placed AdditiveNttF64Transform.
     (hsink : SinkSpec c.rt Ss c.a.sink c.j c.J c.H) (hst : c.j.Steps) (hC : c.j.Composes c.J c.H)
     (hfr : ∀ q, InRange c.a.w (8 * (c.a.windowRows * c.a.numNtts)) q → ¬ c.j.Fresh q) {s : MachineState}
     (h : c.HandSet Ss it ls σ s.data) (hpc : s.pc = Host.addrOf (k + 1356)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ st.pc = Host.addrOf (k + 1414) ∧
+    Eventually (Host.step) (fun st => AtStop st ∨ st.pc = Host.addrOf (k + 1414) ∧
       ProverX64V3Clmul.Ntt.HandOver.Exit (c.inlCtx Ss σ ls s.data) st.data) s := by
   have O := h.inlOk hp hP hs hin hv hSs hsink hst hC hfr
   have hdv : 2 ^ c.a.blockLog c.T ∣ c.a.windowRows := (hp.handNum (Ss := Ss)).dvd

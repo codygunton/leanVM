@@ -259,9 +259,9 @@ theorem bo_cond [Kraken.Labels] {E : Env} {c : Bool} (hN : E.vars 316 = BitVec.o
 theorem bo_step (hX : X.Ok) (C : Pd X b pa pd m k cu dc xb) (hb1 : (b1, 8 * N) ∈ xb) (hne : (b1, 8 * N) ≠ (b, 8 * m))
     (hi : i < m) (hA : X.At bo xb (PdQ b b1 w N m v (pv k cu dc) i (BoP b pa pd i)) g st)
     (kN : i + 1 < m → ∀ g' st', X.At bo xb (PdQ b b1 w N m v (pv k cu dc) (i + 1) (BoP b pa pd (i + 1))) g' st' →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kC : i + 1 = m → ∀ g' st', X.At cmp xb (PdQ b b1 w N m v (pv k cu dc) m fun _ ↦ True) g' st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have h64 : m < 2 ^ 64 := Nat.lt_trans C.lt (by decide)
   obtain ⟨hgs, -, -, -, hK, h248, G⟩ := hA.p
   have hst := fun {T : SState} {st' : MachineState} (hT : T ∈ [wBo.S0, wBo.S1])
@@ -287,9 +287,9 @@ theorem bo_step (hX : X.Ok) (C : Pd X b pa pd m k cu dc xb) (hb1 : (b1, 8 * N) �
 /-- **The predicted cursors one at a time** (1328 to 1339). -/
 theorem bo_walk (hX : X.Ok) (C : Pd X b pa pd m k cu dc xb) (hb1 : (b1, 8 * N) ∈ xb) (hne : (b1, 8 * N) ≠ (b, 8 * m))
     (kC : ∀ g' st', X.At cmp xb (PdQ b b1 w N m v (pv k cu dc) m fun _ ↦ True) g' st' →
-      Eventually (step1 Host.exe) R st') :
+      Eventually (Host.step) R st') :
     ∀ (u i : Nat) (g : Nat → BitVec 64) (st : MachineState), i + (u + 1) = m →
-      X.At bo xb (PdQ b b1 w N m v (pv k cu dc) i (BoP b pa pd i)) g st → Eventually (step1 Host.exe) R st := by
+      X.At bo xb (PdQ b b1 w N m v (pv k cu dc) i (BoP b pa pd i)) g st → Eventually (Host.step) R st := by
   intro u
   induction u with
   | zero => exact fun i g st hi hA ↦ bo_step hX C hb1 hne (by omega) hA (fun h ↦ absurd h (by omega)) fun _ ↦ kC
@@ -339,11 +339,11 @@ theorem bv_step (hX : X.Ok) (C : Pd X b pa pd m k cu dc xb) (hb1 : (b1, 8 * N) �
     {e : Nat} (he : e ≤ m) (hi : i + 8 ≤ e) (hnx : i + 8 ≠ e → i + 16 ≤ e)
     (hA : X.At bv xb (PdQ b b1 w N m v (pv k cu dc) i (BvP b pa pd i)) g st) (hr : BvR e st.data)
     (kN : i + 8 ≠ e → ∀ g' st', X.At bv xb (PdQ b b1 w N m v (pv k cu dc) (i + 8) (BvP b pa pd (i + 8))) g' st' →
-      BvR e st'.data → Eventually (step1 Host.exe) R st')
+      BvR e st'.data → Eventually (Host.step) R st')
     (kO : e < m → ∀ g' st', X.At bo xb (PdQ b b1 w N m v (pv k cu dc) e (BoP b pa pd e)) g' st' →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kC : ∀ g' st', X.At cmp xb (PdQ b b1 w N m v (pv k cu dc) m fun _ ↦ True) g' st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have h60 := C.lt
   have h64 : m < 2 ^ 64 := by omega
   have h64' : 8 * e < 2 ^ 64 := by omega
@@ -386,12 +386,12 @@ theorem bv_step (hX : X.Ok) (C : Pd X b pa pd m k cu dc xb) (hb1 : (b1, 8 * N) �
 /-- **The predicted cursors from 1299 to 1339**, `e` a multiple of eight. -/
 theorem bv_walk (hX : X.Ok) (C : Pd X b pa pd m k cu dc xb) (hb1 : (b1, 8 * N) ∈ xb) (hne : (b1, 8 * N) ≠ (b, 8 * m))
     {e : Nat} (he : e ≤ m) (kC : ∀ g' st', X.At cmp xb (PdQ b b1 w N m v (pv k cu dc) m fun _ ↦ True) g' st' →
-      Eventually (step1 Host.exe) R st') :
+      Eventually (Host.step) R st') :
     ∀ (u i : Nat) (g : Nat → BitVec 64) (st : MachineState), i + 8 * (u + 1) = e →
       X.At bv xb (PdQ b b1 w N m v (pv k cu dc) i (BvP b pa pd i)) g st → BvR e st.data →
-      Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st := by
   have last : e < m → ∀ g' st', X.At bo xb (PdQ b b1 w N m v (pv k cu dc) e (BoP b pa pd e)) g' st' →
-      Eventually (step1 Host.exe) R st' := fun h g' st' hA ↦
+      Eventually (Host.step) R st' := fun h g' st' hA ↦
     bo_walk hX C hb1 hne kC (m - e - 1) e g' st' (by omega) hA
   intro u
   induction u with

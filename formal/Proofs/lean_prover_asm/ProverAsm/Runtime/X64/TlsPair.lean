@@ -315,7 +315,7 @@ private theorem lea_step {p : List Directive}
     (hdp : (Kraken.Directive.instr (.regular .W64 .W64 (.lea (.low .rdi .W64)
       { base := some .rip, idx := none, disp := .sub (.label ld) .after_current_instruction })) ::
         p).IsInfixAt Host.prog k) (m : MachineData) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ st = ⟨{ m with regs := m.regs.set64 .rdi (Kraken.label! ld).toBitVec }, Host.addrOf (k + 1)⟩)
       ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hdp
@@ -327,7 +327,7 @@ private theorem call_step {l : _root_.Label} {p : List Directive}
     (hdp : (Kraken.Directive.instr (.regular .W64 .W64
       (.call (.rel (.sub (.label l) .after_current_instruction)))) :: p).IsInfixAt Host.prog k)
     (hmap : Mapped m.dmem (rspOf m - 8#64) 8) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ st = ⟨{ m with
           regs := m.regs.set64 .rsp (rspOf m - 8#64)
           dmem := Mem.storeInt m.dmem (rspOf m - 8#64) 8 (Host.addrOf (k + 1)).toBitVec.toInt }, Kraken.label! l⟩)
@@ -348,7 +348,7 @@ private theorem call_step {l : _root_.Label} {p : List Directive}
 state that the contract gives. -/
 theorem pair_call (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr")
     (hk : (pairCode ld).IsInfixAt Host.prog k) (hpre : PairPre rt S σ ld m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2) ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 2) ∧
       CallPost rt S σ tb (called m (Kraken.label! ld).toBitVec (Host.addrOf (k + 2))) st.data) ⟨m, Host.addrOf k⟩ := by
   obtain ⟨hrt, hdf, hidx, hoff⟩ := hpre
   unfold pairCode at hk
@@ -365,7 +365,7 @@ theorem pair_call (htls : TlsGetAddrSpec rt S tb) (hplt : PltJmp "__tls_get_addr
       omega))).bind fun st2 e2 ↦ ?_
   subst e2
   rw [hr1]
-  change Eventually (step1 Host.exe) _ (⟨called m A (Host.addrOf (k + 2)), Kraken.label! "__tls_get_addr@PLT"⟩ : MachineState)
+  change Eventually (Host.step) _ (⟨called m A (Host.addrOf (k + 2)), Kraken.label! "__tls_get_addr@PLT"⟩ : MachineState)
   have hk2 : Kept m.dmem (called m A (Host.addrOf (k + 2))).dmem := kept_storeInt _ _ _
   have hw2 : SameOutside m.dmem (called m A (Host.addrOf (k + 2))).dmem (InRange (rspOf m - 8#64) 8) :=
     sameOutside_storeInt _ _ _
@@ -396,8 +396,8 @@ theorem relaxed_refines {tp : BitVec 64} (htls : TlsGetAddrSpec rt S tp) (hplt :
     (hk : (pairCode ld).IsInfixAt Host.prog k) (h7 : Host.layout.size k = 7) (h5 : Host.layout.size (k + 1) = 5)
     (hpre : PairPre rt S σ ld m) (hself : WordAt m.dmem tp 8 tp.toNat) {s' : MachineState}
     (hmov : MovFs0 tp ⟨m, Host.addrOf k⟩ s') {Q : MachineState → Prop}
-    (cont : ∀ m', PairPost rt S σ tp m m' → Eventually (step1 Host.exe) Q ⟨m', Host.addrOf (k + 2)⟩) :
-    Eventually (step1 Host.exe) Q ⟨m, Host.addrOf k⟩ ∧ Eventually (step1 Host.exe) Q s' := by
+    (cont : ∀ m', PairPost rt S σ tp m m' → Eventually (Host.step) Q ⟨m', Host.addrOf (k + 2)⟩) :
+    Eventually (Host.step) Q ⟨m, Host.addrOf k⟩ ∧ Eventually (Host.step) Q s' := by
   refine ⟨(pair_call htls hplt hk hpre).bind fun st ⟨hpc, h⟩ ↦ ?_, ?_⟩
   · obtain ⟨m', pc⟩ := st
     subst hpc

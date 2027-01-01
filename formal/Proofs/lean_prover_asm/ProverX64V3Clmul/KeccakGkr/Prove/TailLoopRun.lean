@@ -36,7 +36,7 @@ abbrev At1990 (c : Call)
 theorem s1984 {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c1984 (LoopB c pl fun _ ↦ []) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (At1990 c pl k g) st :=
+    Eventually (Host.step) (At1990 c pl k g) st :=
   At2.walk hp hA w1984 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ loop_copy he hmc (dropCut_tbase ..) rfl hA hm hpc r1984.1 r1984.2.1
       r1984.2.2.1 r1984.2.2.2.1 r1984.2.2.2.2 ww1984 e1990 e1990_cov, trivial⟩
@@ -45,7 +45,7 @@ theorem s1984 {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (h
 theorem s2011 {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (hmc : MemcpySpec rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c2011 (LoopB c pl fun _ ↦ []) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (At1990 c pl k g) st :=
+    Eventually (Host.step) (At1990 c pl k g) st :=
   At2.walk hp hA w2011 ⟨trivial, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ s1984 hp he hmc (loop_skip (dropCut_tbase ..) he (cap := 0) (ptr := 0)
       (obR := fun _ ↦ []) (by unfold vecBl; simp) hA hm hpc rfl wa2011 e1984b e1984b_cov),
@@ -55,7 +55,7 @@ theorem s2011 {rt : Runtime} (hp : Placed WitnessProve.code k) (he : Entry c) (h
 theorem s2006 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     (hmc : MemcpySpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c2006 (LoopB c pl fun g ↦ vecBl (g 72) (g 73)) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (At1990 c pl k g) st :=
+    Eventually (Host.step) (At1990 c pl k g) st :=
   At2.walk hp hA w2006 ⟨trivial, rfl, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ s1984 hp he hmc (loop_skip (dropCut_tbase ..) he (cap := g 72)
         (ptr := g 73) (obR := fun _ ↦ []) (List.append_nil _).symm hA hm hpc
@@ -70,7 +70,7 @@ theorem s2002 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c2002
       (LoopB c pl fun g ↦ vecBl (g 70) (g 71) ++ vecBl (g 72) (g 73)) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2006
+    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2006
       (LoopB c pl fun g ↦ vecBl (g 72) (g 73)) g st' (rtRel (RelC c))) st :=
   At2.walk hp hA w2002 ⟨trivial, rfl, trivial⟩
     ⟨fun _ ⟨hm, hc, hpc⟩ ↦ (loop_cdrop he hfree (dropCut_tbase ..) (dropCut_tbase ..) hA hm).1 hpc
@@ -83,7 +83,7 @@ theorem iter_step (hp : Placed WitnessProve.code k) (he : Entry c)
     (hpl : ProveLayerSpec c.rt c.S c.X pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ At1990 c pl k g st' ∨ AtStop st') st :=
+    Eventually (Host.step) (fun st' ↦ At1990 c pl k g st' ∨ AtStop st') st :=
   (layer_step hp he hpl hA).bind fun _ h ↦ h.elim
     (fun h ↦ ((s2002 hp he hfree h).bind fun _ h ↦ s2006 hp he hfree hmc h).mono fun _ h ↦ .inl h)
     fun h ↦ .done _ (.inr h)
@@ -92,7 +92,7 @@ theorem iter_step (hp : Placed WitnessProve.code k) (he : Entry c)
 theorem s2017 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c2017 (LoopX c pl fun g ↦ [pdBl g]) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH c2020 (LoopX c pl fun _ ↦ []) g st' (rtRel (RelC c))) st :=
   At2.walk hp hA w2017 ⟨rfl, trivial⟩
     ⟨fun _ ⟨hm, _, hpc⟩ ↦ x_free he hfree (dropCut_tbase ..) (dropCut_tbase ..)
@@ -111,7 +111,7 @@ abbrev AtOpen (c : Call)
 theorem s1990 (hp : Placed WitnessProve.code k) (he : Entry c) (hfree : FreeSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (OutT c) NoH c1990 (LoopA c pl) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st' (rtRel (RelC c)) ∨ AtOpen c pl k st') st := by
   have hd := depth_facts he
   refine At2.walk hp hA w1990 ⟨trivial, rfl, trivial, trivial⟩ ⟨fun _ ⟨hm, hc, hpc⟩ ↦ ?_,
@@ -139,7 +139,7 @@ theorem loop_run (hp : Placed WitnessProve.code k) (he : Entry c)
     (hpl : ProveLayerSpec c.rt c.S c.X pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S) :
     ∀ n (g : Nat → BitVec 64) (st : MachineState), c.w.shape.depth - (g 76).toNat = n →
       At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c)) →
-      Eventually (step1 Host.exe) (AtOpen c pl k) st := by
+      Eventually (Host.step) (AtOpen c pl k) st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -156,7 +156,7 @@ theorem tail_1992 (hp : Placed WitnessProve.code k) (he : Entry c)
     (hpl : ProveLayerSpec c.rt c.S c.X pl) (hfree : FreeSpec c.rt c.S) (hmc : MemcpySpec c.rt c.S)
     (hopen : OpenKSpec c.rt (c.S - 32) c.X) (hspan : SpanDropSpec c.rt c.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c1992 (LoopH c pl) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done c pl st' ∨ AtStop st') st :=
+    Eventually (Host.step) (fun st' ↦ Done c pl st' ∨ AtStop st') st :=
   (loop_run hp he hpl hfree hmc _ g st rfl hA).bind fun _ h ↦ h.elim
     (fun ⟨_, h⟩ ↦ (open_step hp he hopen h).bind fun _ h ↦ h.elim
       (fun h ↦ (tail_2046 hp he hfree hspan h).mono fun _ h ↦ .inl h) fun h ↦ .done _ (.inr h))

@@ -107,7 +107,7 @@ theorem two_ret [LanesPin] (G : Lib c) {y0 t u : WalkState GPow} {mk : Nat} {e :
     (hA : At2 c.k c.m0 frameSize (Out c) NoH w3 (AfterWalk c (itOf c) t (c.es0 ++ it1Es c s y0 mk es') (.at y0.2.1.pc mk 2) σ bl
       (fb ++ [(g 65, 8 * t.2.1.streams.size)]) tb limTw d) g st c.rel)
     (hw : ProverAsm.Model.Execute.walk c.plan (.at y0.2.1.pc mk 2) t.2.2 t.1 t.2.1 = .ok (true, u)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Two549 c s es' st' ∨ AllocAbort st') st := by
+    Eventually (Host.step) (fun st' ↦ Two549 c s es' st' ∨ AllocAbort st') st := by
   have hI := hO.it1
   have hwk : Walk (execInterp c.plan) (.at y0.2.1.pc mk 2) t (.ok (true, u)) := by
     have h' := walk_walk c.plan (.at y0.2.1.pc mk 2) _ t.2.2 t.1 t.2.1 le_rfl

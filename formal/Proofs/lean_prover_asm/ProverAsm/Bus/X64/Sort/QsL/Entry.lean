@@ -36,7 +36,7 @@ theorem rsi_eq (hs : ShapeOk s) (hpre : Pre s E rt S L σ xs m0) : reg m0 .rsi =
 /-- **From the entry**: the small sort's tail call below `33` elements, else the loop's head. -/
 theorem entry_step (C : Code s) (hs : ShapeOk s) (hp : Placed C.code k)
     (hss : UnstableS Stp C.smallL rt S E.At s.sz 0 32 E.Le) (hpre : Pre s E rt S L σ xs m0) (hS : 96 ≤ S) :
-    Eventually (step1 Host.exe) (fun st => DoneQ Stp s E rt S σ xs m0 st ∨
+    Eventually (Host.step) (fun st => DoneQ Stp s E rt S σ xs m0 st ∨
       ∃ g, AtP s k S σ xs m0 (lp s) (PLp E.At s.sz E.Le rt S L σ xs m0) g st) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hs hpre hS
   have hlb := len_bound hpre

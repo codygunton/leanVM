@@ -49,7 +49,7 @@ structure LibOk [Host] (rt : Runtime) (tb : BitVec 64) (Op : OnceRun → Prop) :
   futexWake : ∀ S, FutexWakeSpec S
   /-- `Once::call` on the word INCOMPLETE runs to the closure's entry, the word RUNNING, and the call is open. -/
   onceBegin : ∀ (S : Nat) (σ : RtState) (f : Int64) (m : MachineData), OncePre rt S σ f m → WordAt m.dmem (reg m .rdi) 4 3 →
-    Eventually (step1 Host.exe) (fun st ↦ ∃ m1, st = ⟨m1, f⟩ ∧ OnceCallback rt S σ m m1 ∧
+    Eventually (Host.step) (fun st ↦ ∃ m1, st = ⟨m1, f⟩ ∧ OnceCallback rt S σ m m1 ∧
         WordAt m1.dmem (reg m .rdi) 4 1 ∧ Op ⟨S, m, m1⟩)
       ⟨m, Kraken.label! onceCallLabel⟩
   /-- The closure's return in an open call runs to `Once::call`'s, the word COMPLETE. The call's stack is data memory,
@@ -57,10 +57,10 @@ structure LibOk [Host] (rt : Runtime) (tb : BitVec 64) (Op : OnceRun → Prop) :
   onceEnd : ∀ {Rd Wr : BitVec 64 → Prop} {o : OnceRun} {st : MachineState} {post : MachineState → Prop}, Op o →
     OnceEndIn Rd Wr o st post → (∀ q, scratchRet o.m (o.S + onceFrame) q → (st.data.dmem.get? q).isSome) →
     WordAt st.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat → (reg o.m .rdi).toNat % 4 = 0 →
-    Eventually (step1 Host.exe) post st
+    Eventually (Host.step) post st
   /-- `Once::call` on the word COMPLETE returns, and changes only its stack. -/
   onceDone : ∀ (S : Nat) (σ : RtState) (f : Int64) (m : MachineData), OncePre rt S σ f m → WordAt m.dmem (reg m .rdi) 4 0 →
-    Eventually (step1 Host.exe) (RetOf (fun m m' ↦ (∀ g, calleeSaved g = true → m'.regs.get64 g = m.regs.get64 g) ∧
+    Eventually (Host.step) (RetOf (fun m m' ↦ (∀ g, calleeSaved g = true → m'.regs.get64 g = m.regs.get64 g) ∧
       m'.df = false ∧ Kept m.dmem m'.dmem ∧ SameOutside m.dmem m'.dmem (scratch m (S + onceFrame)) ∧ HoleKept m m') m)
       ⟨m, Kraken.label! onceCallLabel⟩
 
@@ -148,7 +148,7 @@ theorem fr_upToScratch {D : BitVec 64 → Prop} {d₁ : DataMem} (h1 : SameOutsi
 /-- A call of `memcpy`, `memmove`, `memset` or `bcmp` is the library's run. -/
 theorem LibOk.mem (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (hWr : ∀ q, Wr q → W q)
     (h : MemCallIn rt Rd Wr st post) (t : Tr rt Q K d0 st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
+    Eventually (Host.step) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
   rcases h with ⟨S, -, hpc, hpre, hstk, hdf, -, hw, hpost⟩ | ⟨S, -, hpc, hpre, hdf, -, hw, hpost⟩ |
     ⟨S, -, hpc, hpre, hstk, hdf, -, hw, hpost⟩ | ⟨S, -, hpc, hpre, hdf, -, hw, hpost⟩
   · refine (Spec.apply (L.memcpy S) hpc ⟨hpre, hstk, hdf⟩).mono fun st' h => ⟨hpost st' h, ?_⟩
@@ -167,7 +167,7 @@ theorem LibOk.mem (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (hWr
 /-- A step inside a segment. -/
 theorem LibOk.step0 (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (hWr : ∀ q, Wr q → W q)
     (h : RunStepIn Host.exe rt Rd Wr st post) (t : Tr rt Q K d0 st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
+    Eventually (Host.step) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
   rcases h with h | h
   · refine .step _ _ (step1In_fr h) fun st' ⟨h1, h2⟩ =>
       .done _ ⟨h1, t.fr hW ⟨fun p hp => h2.1 p fun hw => hp (hWr p hw), h2.2⟩⟩
@@ -176,7 +176,7 @@ theorem LibOk.step0 (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (h
 /-- A call of the runtime taken as one step is the library's run. -/
 theorem LibOk.rtStep (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (hK : ∀ q, K q → Q q) (hWr : ∀ q, Wr q → W q)
     (h : RtCallIn rt tb Rd Wr st post) (t : Tr rt Q K d0 st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
+    Eventually (Host.step) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
   rcases h with ⟨S, σ, -, hpc, hpre, hmap, hnw, hdf, -, hw, hpost⟩ | ⟨S, σ, -, hpc, hpre, hdf, hdso, hrw, hpost⟩ |
     ⟨S, σ, -, hpc, hpre, hdf, hrw, hout, hpost⟩ | ⟨S, σ, -, hpc, hpre, hpos, hdf, hrw, hpost⟩ |
     ⟨S, σ, -, hpc, hpre, hpos, hdf, hrw, hpost⟩
@@ -211,7 +211,7 @@ theorem LibOk.rtStep (L : LibOk rt tb Op) (hW : ∀ q, W q → Q q ∧ ¬ K q) (
 /-- A run inside a segment. -/
 theorem LibOk.run (L : LibOk rt tb Op) (hW : ∀ q, Wr q → Q q ∧ ¬ K q)
     (h : Eventually (RunStepIn Host.exe rt Rd Wr) post st) (t : Tr rt Q K d0 st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
+    Eventually (Host.step) (fun st' ↦ post st' ∧ Tr rt Q K d0 st'.data.dmem) st := by
   induction h with
   | done _ h => exact .done _ ⟨h, t⟩
   | step _ mid h _ ih => exact (L.step0 hW (fun _ h => h) h t).bind fun st' ⟨h1, h2⟩ => ih st' h1 h2
@@ -224,7 +224,7 @@ theorem LibOk.segEnd (L : LibOk rt tb Op) (hW : ∀ q, Wr q → Q q ∧ ¬ K q) 
     (hsys : WordAt st.data.dmem (gotAddr "syscall") 8 (Kraken.label! "syscall").toBitVec.toNat)
     {G : (BitVec 64 → Prop) → Option OnceRun → MachineState → Prop}
     (h : SegEnd Host.exe rt tb on Rd Wr oR oW held Sh st G) (t : Tr rt Q K d0 st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ fr on', G fr on' st' ∧ (∀ o, on' = some o → Op o) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ fr on', G fr on' st' ∧ (∀ o, on' = some o → Op o) ∧
       ∀ q, K q → st'.data.dmem.get? q = d0.get? q) st := by
   rcases h with h | ⟨a, -, haS, hat, ⟨-, h⟩ | h⟩ | h | h | h | ⟨-, hwd, -, h⟩ | ⟨o, ho, hwd, -, hal, h⟩ | ⟨-, h⟩ | ⟨-, h, -⟩
   · exact .done _ ⟨_, _, h, hop, t.keep⟩
@@ -339,7 +339,7 @@ variable [Host] {tb : BitVec 64} {Op : OnceRun → Prop} {D : Disp} {Post : Ghos
 /-- **A safe job's claim of all the tasks left runs on the host** to a memory that meets the job's end, or stops. -/
 theorem claim_run (L : LibOk D.rt tb Op) (hT : 0 < D.T) (htb : D.tbs 0 = tb) (hs : Safe D Post Inv fp) :
     ∀ (n : Nat) (x : X) (C : Conf) (r : Running), Inv x C → One Op D C r → r.left = n → D.job.tasks ≤ C.next →
-      Eventually (step1 Host.exe) (fun st ↦ Ended D Post r.m0 st ∨ D.stop st) r.st := by
+      Eventually (Host.step) (fun st ↦ Ended D Post r.m0 st ∨ D.stop st) r.st := by
   intro n
   induction n with
   | zero =>
@@ -420,7 +420,7 @@ theorem machine_run (L : LibOk D.rt tb Op) (hT : 0 < D.T) (htb : D.tbs 0 = tb) (
     (hloc : ∀ q, D.Local q ∨ Kp D q → (D.mem.get? q).isSome ∧ ¬ D.σ.own q ∧ ¬ InWords (lineTok (D.lines 0)) q)
     (hm : SameOutside D.mem m0.dmem D.Local) (hk : Kept D.mem m0.dmem)
     (hkp : ∀ q, Kp D q → m0.dmem.get? q = D.mem.get? q) :
-    Eventually (step1 Host.exe) (fun st ↦ Ended D Post m0 st ∨ D.stop st) ⟨m0, D.job.entry⟩ := by
+    Eventually (Host.step) (fun st ↦ Ended D Post m0 st ∨ D.stop st) ⟨m0, D.job.entry⟩ := by
   obtain ⟨x, hI⟩ := hs.init ⟨D.mem, ⟨D.σ, fun w ↦ lineTok (D.lines w), fun _ ↦ False⟩, D.first, fun _ ↦ none⟩ rfl rfl rfl
     fun _ => rfl
   have hv : D.View D.mem m0.dmem := fun q => ⟨fun hq => hm q hq, fun hq => hk q (hloc q (.inl hq)).1⟩

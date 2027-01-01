@@ -95,7 +95,7 @@ theorem counts_dispatch (hp : NativeRustcX64.Placed code k) {rt : ProverAsm.Runt
     (hcell : ∀ i < 8, ¬ C.Reads (cell + BitVec.ofNat 64 i))
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (finishCountsJob C.data vt C.P) cell σ lines 0 m slot priv stop stk mem) C.J
       (fun _ ↦ C.Reads) (countsW C.tot C.seg C.K C.P)) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (finishCountsJob C.data vt C.P) 0 (regionsEff (countsTask C.tot C.seg C.K C.P) ((C.P + 4096 - 1) / 4096))
         (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o :=
   (counts_run hp rt hS C hc hnw vt).drained hd hA (counts_confined hc hcell)

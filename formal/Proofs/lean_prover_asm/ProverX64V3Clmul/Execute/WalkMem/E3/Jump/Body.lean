@@ -258,9 +258,9 @@ theorem k_test (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt
     (cont : ∀ st1 : MachineState, st1.pc = Host.addrOf (k + iN) → CondsOk (c.env m [] [] 0) cN →
       Match (c.env m [] [] 0) S st1.data → On c s L st1.data → st1.data.dmem = m.dmem →
       Step c s0 s [] m0 st1.data → KeepsSlots c m0 st1.data →
-      Eventually (step1 Host.exe) (OpPost c k s0 L op m0) st1)
+      Eventually (Host.step) (OpPost c k s0 L op m0) st1)
     (htf : 2 = SegWalk.faultTag f := by rfl) :
-    Eventually (step1 Host.exe) (OpPost c k s0 L op m0) ⟨m, Host.addrOf (k + iK)⟩ := by
+    Eventually (Host.step) (OpPost c k s0 L op m0) ⟨m, Host.addrOf (k + iK)⟩ := by
   have hwf : (c.env m [] [] 0).WFRo := hon.env_wf (by simp) (by simp) (by simp)
   -- A leaf that wrote nothing: the loop, the step and the locals as at `m`.
   have quiet : ∀ st1 : MachineState, Match (c.env m [] [] 0) S st1.data →

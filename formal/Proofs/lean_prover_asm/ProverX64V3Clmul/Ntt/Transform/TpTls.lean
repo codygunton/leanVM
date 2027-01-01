@@ -162,7 +162,7 @@ theorem Call.s438t (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transf
     (he : it = tb + addrOf inTaskDtpoffLabel) {g : Nat → BitVec 64} {s : MachineState} {σ : RtState}
     {ls : Nat → BitVec 64 × Nat}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c438t (c.TiledAt it) g s (rtRel c.RtGone))
-    (hL : c.Late it σ ls s.data.dmem) : Eventually (step1 Host.exe) (c.At439t k it) s := by
+    (hL : c.Late it σ ls s.data.dmem) : Eventually (Host.step) (c.At439t k it) s := by
   have hT := hA.p
   have hrl := hT.plan.noLanes
   have h17 : g 17 = c.fbase := by
@@ -272,7 +272,7 @@ theorem Call.toEnd (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transf
     (h : (c.a.start < planDeepStart c.T c.a.N c.a.numNtts c.a.start ∧ c.LandsR k c.RtGone c438t (c.TiledAt it) s) ∨
       (planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start ∧ c.LandsR k c.RtGone c820t (c.TiledAt it) s))
     (hk1 : Kept d s.data.dmem) (hs1 : SameOutside d s.data.dmem (c.WD it)) :
-    Eventually (step1 Host.exe) (c.TpEnd k it) s := by
+    Eventually (Host.step) (c.TpEnd k it) s := by
   obtain ⟨σ, ls, hL⟩ := hL
   rcases h with ⟨h1, g, hA⟩ | ⟨h1, g, hA⟩
   · have hL1 := hL.write hp hA.p.plan.noLanes hit hin hs hc hcp hk1 hs1
@@ -289,7 +289,7 @@ theorem Call.InlT.toEnd {kt : Nat} (hk : NativeRustcX64.Placed AdditiveNttF64Tra
     (htls : TlsGetAddrSpec c.rt Sc tb) (hplt : PltJmp "__tls_get_addr") (he : it = tb + addrOf inTaskDtpoffLabel)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c424 (c.InlT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ c.TpEnd k it s') s := by
+    Eventually (Host.step) (fun s' => AtStop s' ∨ c.TpEnd k it s') s := by
   refine (Call.InlT.to438 hk hkt hcal hp hit harg hSc hsh hs hin ht hc hS hA).bind fun s1 h => ?_
   rcases h with h | ⟨σ, st, hI, h1, h2, h3⟩
   · exact .done _ (.inl h)
@@ -309,7 +309,7 @@ theorem Call.PoolT.toEnd {kt kr ka kf S : Nat} (hk : NativeRustcX64.Placed Addit
     (htls : TlsGetAddrSpec c.rt Sc tb) (hplt : PltJmp "__tls_get_addr") (he : it = tb + addrOf inTaskDtpoffLabel)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g s (rtRel c.σ.own)) :
-    Eventually (step1 Host.exe) (fun s' => AtStop s' ∨ c.TpEnd k it s') s := by
+    Eventually (Host.step) (fun s' => AtStop s' ∨ c.TpEnd k it s') s := by
   refine (Call.PoolT.to438 hk hkt hkr hka hkf hp hit harg hSc hsh hs hv hin ht hc hcp hS hroom hd hA).bind
     fun s1 h => ?_
   rcases h with h | ⟨σ, m, st, st1, hI, hrel, h1, h2, h3⟩

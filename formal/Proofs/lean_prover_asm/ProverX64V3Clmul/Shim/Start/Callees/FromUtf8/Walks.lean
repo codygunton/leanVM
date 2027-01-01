@@ -52,7 +52,7 @@ variable [Host] {k S : Nat} {bs : List UInt8} {m0 : MachineData} {g : Nat → Bi
 `min (n - i) 4` bytes. -/
 theorem head_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0)
     (hA : At2 k m0 24 NoOut NoH head (LP bs m0) g st) :
-    Eventually (step1 Host.exe) (Next k bs m0 (μ bs .head g)) st := by
+    Eventually (Host.step) (Next k bs m0 (μ bs .head g)) st := by
   obtain ⟨hdf, hfr, hile, hinv, h20⟩ := hA.p
   have hlt := hpre.2.2.2.2.2.2.2.2.1
   have hsz : (ba bs).size = bs.length := size_ba bs
@@ -81,7 +81,7 @@ theorem head_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0)
     have go : ∀ K, 1 ≤ K → K ≤ 4 → (K = 4 ∨ (g 19).toNat + K = bs.length) →
         (g 19).toNat + K ≤ bs.length →
         edgeOk2 (σOf wHead.S0) head (byte K) 2 wHead.S0 lim = true →
-        Eventually (step1 Host.exe) (Next k bs m0 (μ bs .head g)) st' := by
+        Eventually (Host.step) (Next k bs m0 (μ bs .head g)) st' := by
       intro K hK1 hK4 hKe hKn he
       obtain ⟨g', hA', h19'⟩ := to_loop hpre hA (dirty1 rfl) rfl hm hpc he (c := 0) (adv_toNat rfl rfl (by omega) hlt)
         (fun _ ↦ by omega) (F := ByteP K bs m0) fun g' h19' h22' h20' ↦
@@ -102,7 +102,7 @@ theorem head_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0)
 bound check. -/
 theorem blk_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0)
     (hA : At2 k m0 24 NoOut NoH blk (LP bs m0) g st) :
-    Eventually (step1 Host.exe) (Next k bs m0 (μ bs .blk g)) st := by
+    Eventually (Host.step) (Next k bs m0 (μ bs .blk g)) st := by
   obtain ⟨hdf, hfr, hile, hinv, h20⟩ := hA.p
   have hlt := hpre.2.2.2.2.2.2.2.2.1
   have hlt64 : bs.length < 2 ^ 64 := Nat.lt_trans hlt (by decide)
@@ -188,7 +188,7 @@ theorem win16_ascii (hpre : StartK.FromUtf8Pre S bs m0) {c : Cut2} {P : (Nat →
 the ASCII loop at `i`. -/
 theorem blkRd_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0)
     (hA : At2 k m0 24 NoOut NoH blkRd (fact bs m0 .blkRd) g st) :
-    Eventually (step1 Host.exe) (Next k bs m0 (μ bs .blkRd g)) st := by
+    Eventually (Host.step) (Next k bs m0 (μ bs .blkRd g)) st := by
   obtain ⟨⟨⟨hdf, hfr, hile, hinv, h20⟩, hiw, h22⟩, h15⟩ := hA.p
   have hlt := hpre.2.2.2.2.2.2.2.2.1
   have hlt64 : bs.length < 2 ^ 64 := Nat.lt_trans hlt (by decide)
@@ -234,7 +234,7 @@ theorem blkRd_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0)
 the last. -/
 theorem asc_step (hp : Placed code k) (hpre : StartK.FromUtf8Pre S bs m0)
     (hA : At2 k m0 24 NoOut NoH asc (WinP 1 bs m0) g st) :
-    Eventually (step1 Host.exe) (Next k bs m0 (μ bs .asc g)) st := by
+    Eventually (Host.step) (Next k bs m0 (μ bs .asc g)) st := by
   obtain ⟨⟨hdf, hfr, hile, hinv, h20⟩, hiw, h22⟩ := hA.p
   have hlt := hpre.2.2.2.2.2.2.2.2.1
   have hsz : (ba bs).size = bs.length := size_ba bs

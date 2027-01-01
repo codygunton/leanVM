@@ -173,11 +173,11 @@ theorem rowPush {isXor : Bool} {D : PushCode} (hNW : NewChunkWalksAt D) (hRW : R
     {u0 u1 u2 ub : Nat} (hC : D.CountsAt c m u0 u1 u2 ub)
     (hcsE : [u0, u1, u2] = rowCounts (emitOf c.prog s0.mem s0.r (arithOp isXor a b cc)) (esCnt s0.es))
     (hbrE : ub = esBc s0.es s0.r.pc) :
-    (n % chunkRows = 0 → Eventually (step1 Host.exe)
+    (n % chunkRows = 0 → Eventually (Host.step)
       (fun st ↦ RowPost c k s0 L m0 isXor a b cc xp st ∨ AllocAbort st) ⟨m, Host.addrOf (k + D.iM)⟩) ∧
     (n % chunkRows ≠ 0 → reg m D.rP = (tableHdr s0.rh D.j).outer.ptr →
       reg m .rbx = BitVec.ofNat 64 (tableHdr s0.rh D.j).chunks.length →
-      Eventually (step1 Host.exe)
+      Eventually (Host.step)
         (fun st ↦ RowPost c k s0 L m0 isXor a b cc xp st ∨ AllocAbort st) ⟨m, Host.addrOf (k + D.i0)⟩) := by
   obtain ⟨htab, he3, hepc, hefp⟩ := h.emit
   have hj : D.j < 6 := by rw [← hD]; cases isXor <;> decide

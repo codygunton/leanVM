@@ -191,7 +191,7 @@ theorem ready_next (hp : Placed code c.k) (hL : Layout c)
     (hR : Ready c s t yp p n es' bl own σ tb st) {it bp : BitVec 64}
     (hs : HeadSlots c it st.data.dmem) (h112 : WordAt st.data.dmem (c.R + 112#64) 8 bp.toNat)
     {hm : MemHdrs} (hF : MemFullAt st.data.dmem c.ma hm yp.1) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       ∃ g, At2 c.k c.m0 Serial.frameSize (Out c) NoH cOwn
         (POwn c (fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads)) g st' c.rel) st := by
   set r : Fx := fxOf σ st.data.dmem (bl ++ own) tb it bp hm yp p n c.threads
@@ -305,7 +305,7 @@ theorem own_next (hp : Placed code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cOwn (POwn c r) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       (∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cPages (PPages c r) g' st' c.rel) ∨
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cVec (PVec c r) g' st' c.rel) st := by
   obtain ⟨σ', hM, hT, hO⟩ := hA.p
@@ -362,7 +362,7 @@ theorem pages_next {rt : Runtime} (hp : Placed code c.k) (hL : Layout c)
     (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cPages (PPages c r) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cCopied (PCopied c r) g' st' c.rel) st := by
   obtain ⟨σ', nb, hM, hT, hpos, hpar, hcase⟩ := hA.p
   obtain ⟨-, rs0, k1, v1, s1⟩ := ok_Pages
@@ -426,7 +426,7 @@ theorem pages_next {rt : Runtime} (hp : Placed code c.k) (hL : Layout c)
 theorem copied_next (hp : Placed code c.k) (hL : Layout c) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCopied (PCopied c r) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cVec (PVec c r) g' st' c.rel) st := by
   obtain ⟨σ', hM, hT, hpos, hpar, hcp⟩ := hA.p
   obtain ⟨-, -, -, wC, -⟩ := prep_within

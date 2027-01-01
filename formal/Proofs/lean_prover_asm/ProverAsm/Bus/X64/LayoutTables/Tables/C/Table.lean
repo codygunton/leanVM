@@ -51,7 +51,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 /-- **The output words' loop**, from `cK` to `cKo`: the words on the frame, ghosts 126 to 161, `kOutW`'s. -/
 theorem cK1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 cK (KFacts rt σ0 m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 cKo (KFacts2 rt σ0 m0) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 cKo (KFacts2 rt σ0 m0) g' st') st := by
   have hA0 : Std0 cK = true := std0_cutG
   have h17 := (base0 hA hA0).1
   have hb0 := frame_region (d := st.data) hA hA0
@@ -113,7 +113,7 @@ theorem cK1_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
 frame's 1832 among the records, the label regions and the block dropped. -/
 theorem cKo_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 cKo (KFacts2 rt σ0 m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 arC (GFacts rt σ0 m0 0 rAr0 []) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 arC (GFacts rt σ0 m0 0 rAr0 []) g' st') st := by
   have hA0 : Std0 cKo = true := std0_cutG
   have hlenC : lenC = 137 := rfl
   have hb0 := frame_region (d := st.data) hA hA0
@@ -269,7 +269,7 @@ KECCAK's `Table` at the frame's 1832. -/
 theorem phaseC (hp : Placed code k) (hmal : MallocSpec rt Sr) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hkf : VerifierKeccakFSpec) (hSk : verifierKeccakFStack + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 arC (GFacts rt σ0 m0 0 rAr0 []) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine Eventually.bind (bEnd_step hp hmal hSr hpre hA) fun st ⟨g, hA⟩ => ?_

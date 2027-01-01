@@ -215,8 +215,8 @@ theorem call_leafQ {env : Env} {l : Label} {i : Nat} {st : MachineState}
     (hpc : Stop.Ok env k st (.call l i)) (hspec : Spec (Kraken.label! l) P Q)
     (hP : P st.data)
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → rspOf st'.data = rspOf st.data + 8#64 →
-      Q st.data st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Q st.data st'.data → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   call_leaf (Q := Q) hpc hspec hP cont
 
 /-! ## `keccak_input` -/
@@ -235,8 +235,8 @@ theorem input_ok (hpl : Placed ExecuteMem.code k) (hIn : KeccakInputSpec c.rt c.
       (st'.pc = Host.addrOf (k + 4217) ∧ s0.ks.size ≠ s0.hk.cap.toNat ∨
         st'.pc = Host.addrOf (k + 4214) ∧ s0.ks.size = s0.hk.cap.toNat) →
       InputDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s' st'.data →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   set offs := keccakOffsets mo tail b8 cap out xs with hoffs
   have hon := hL.on
   have hnw := hon.frame_noWrap

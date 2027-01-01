@@ -174,7 +174,7 @@ theorem frame_call (he : Entry c) (hl : EoLabs c) {A B : Cut2} (hrsA : A.rs = rs
           RtPost c.rt c.S σ' σ'' (InRange (c.fr.base + BitVec.ofNat 64 o) n) st1.data d2 ∧
           (∀ q, InRange (c.fr.base + BitVec.ofNat 64 o) n q → ¬ σ''.own q) ∧ LiveSwap σ' σ'' [] eb ∧
           (∀ b ∈ eb, Handed c.S σ' σ'' (fun _ ↦ False) st1.data d2 b.1 b.2) ∧ HoleKept st1.data d2 ∧ R eb d2) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g' eb, (∀ j, g' j = g j) ∧
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ ∃ g' eb, (∀ j, g' j = g j) ∧
       AtD k c D B (fun g d ↦ PAft c g0 (eb ++ bl) M g d ∧ (∀ b ∈ eb, b ∉ bl) ∧ R eb d) g' st') st1 := by
   have hrs : A.rs = baseRs ++ [(52, 32), (156, 16)] := hrsA
   have hW := callOk2_within hok
@@ -233,7 +233,7 @@ theorem c1026_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {Sg : Nat
     (h30 : g 30 = BitVec.ofNat 64 mf) (h31 : g 31 = BitVec.ofNat 64 nc) (hmf : mf < 2 ^ 64) (hnc : nc + 2 < 2 ^ 64)
     (hu : max (nc + 2) mf < ProverAsm.Model.Hints.maxIndex)
     (hA : AtD k c D c1026 (PAft c g0 bl M) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨ ∃ g' h, (∀ j, g' j = g j) ∧
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨ ∃ g' h, (∀ j, g' j = g j) ∧
       AtD k c D c1052 (PGp c g0 bl M (max (nc + 2) mf) h) g' st') st := by
   have hP : PAft c g0 bl M g st.data := hA.p
   obtain ⟨hok, hcov⟩ := ok_c1026F

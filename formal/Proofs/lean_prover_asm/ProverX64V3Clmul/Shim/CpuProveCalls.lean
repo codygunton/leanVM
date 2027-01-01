@@ -57,7 +57,7 @@ theorem AtWith.pc (h : AtWith k m0 st1) : st1.pc = Kraken.label! executeWithLabe
 
 /-- **From `cpu::prove`'s entry to its call of `execute_with`**, for a rate in `1..=4`. -/
 theorem with_called (hp : Placed code k) (hS : frameSize ≤ S) (hρ : 1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4)
-    (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) : Eventually (step1 Host.exe) (AtWith k m0) ⟨m0, Host.addrOf k⟩ := by
+    (hpre : CpuProvePreGot PR rt S σ0 x program bl (reg m0 .r9).toNat m0) : Eventually (Host.step) (AtWith k m0) ⟨m0, Host.addrOf k⟩ := by
   have hrate : ∀ {b : Bool}, (SBool.cmp .ult .W64 (.bin .add .W64 (.var 9)
       (.lit 18446744073709551615)) (.lit 4)).eval (entry.envAt k (g0 m0) m0) = b →
       b = decide (1 ≤ (reg m0 .r9).toNat ∧ (reg m0 .r9).toNat ≤ 4) := fun h ↦ by
@@ -320,10 +320,10 @@ theorem AtWith.rest_back_known {ι : Type} (h : AtWith k m0 st1) (hp : Placed co
     (hmc : MemcpySpec rt' Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
     (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
     ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st2 ∧ (XR' i).execAt st2.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
-      Eventually (step1 Host.exe) (fun q ↦ ∃ (σ : RtState) (m : MachineData), q = ⟨m, Kraken.label! proveExecutionLabel⟩ ∧
+      Eventually (Host.step) (fun q ↦ ∃ (σ : RtState) (m : MachineData), q = ⟨m, Kraken.label! proveExecutionLabel⟩ ∧
         (ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m ∧ K m.dmem) ∧
         (∀ u : MachineState, u.pc = retOf m → rspOf u.data = rspOf m + 8#64 → ProveExecutionFreedPost C rt' Sc σ x program e ks ebl kbl (reg m0 .r9).toNat m u.data →
-          Eventually (step1 Host.exe) (Done C rt' S σ0 m0 x program) u)) st2 := by
+          Eventually (Host.step) (Done C rt' S σ0 m0 x program) u)) st2 := by
   obtain ⟨g, h⟩ := (with_facts (K := fun _ ↦ True) (fun _ _ _ _ _ _ _ ↦ trivial) hS' hpre hρ h).2 st2 h1 h2 h3
   clear h1 h2 h3
   rename MachineState => st
@@ -375,10 +375,10 @@ theorem AtWith.rest_back {ι : Type} (h : AtWith k m0 st1) (hp : Placed code k) 
     (hmc : MemcpySpec rt' Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
     (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
     ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st2 ∧ (XR' i).execAt st2.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
-      Eventually (step1 Host.exe) (fun q ↦ ∃ (σ : RtState) (m : MachineData), q = ⟨m, Kraken.label! proveExecutionLabel⟩ ∧
+      Eventually (Host.step) (fun q ↦ ∃ (σ : RtState) (m : MachineData), q = ⟨m, Kraken.label! proveExecutionLabel⟩ ∧
         (ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m) ∧
         (∀ u : MachineState, u.pc = retOf m → rspOf u.data = rspOf m + 8#64 → ProveExecutionFreedPost C rt' Sc σ x program e ks ebl kbl (reg m0 .r9).toNat m u.data →
-          Eventually (step1 Host.exe) (Done C rt' S σ0 m0 x program) u)) st2 :=
+          Eventually (Host.step) (Done C rt' S σ0 m0 x program) u)) st2 :=
   by
   obtain ⟨i, ebl, kbl, a, b, hc⟩ := h.rest_back_known hp hρ hpre hrun hX hL (K := fun _ ↦ True) (fun _ _ _ h ↦ h) (fun _ _ _ _ _ ↦ trivial) hR hmc hS' h1 h2 h3
   exact ⟨i, ebl, kbl, a, b, hc.mono fun _ ⟨σ, m, hq, ⟨g1, g2, g3, _⟩, g4⟩ ↦ ⟨σ, m, hq, ⟨g1, g2, g3⟩, g4⟩⟩
@@ -392,11 +392,11 @@ theorem AtWith.rest {ι : Type} (h : AtWith k m0 st1) (hp : Placed code k) (hρ 
     (hX : ∀ {d a e bl}, XR.execAt d a e bl → ∃ i, (XR' i).execAt d a e bl) (hL : ∀ i {d p n ks}, XR.lanesAt d p n ks → (XR' i).lanesAt d p n ks)
     {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
     (hpe : ∀ i σ ebl kbl m, ProveExecutionFreedPre PR (XR' i) rt' Sc σ x program bl e ks ebl kbl (reg m0 .r9).toNat m ∧ FromEntry σ0 m0 σ m ∧ ExecutionCall σ0 S m0 σ (ebl ++ kbl) m →
-      Eventually (step1 Host.exe) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
+      Eventually (Host.step) (Stp' i ebl kbl) ⟨m, Kraken.label! proveExecutionLabel⟩)
     (hmc : MemcpySpec rt' Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
     (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
     ∃ i ebl kbl, AtReturn k S m0 (Ex bl) ebl kbl st2 ∧ (XR' i).execAt st2.data.dmem (base m0 + BitVec.ofNat 64 384) e ebl ∧
-      Eventually (step1 Host.exe) (Stp' i ebl kbl) st2 := by
+      Eventually (Host.step) (Stp' i ebl kbl) st2 := by
   obtain ⟨i, ebl, kbl, a, b, hc⟩ := h.rest_back hp hρ hpre hrun hX hL hR hmc hS' h1 h2 h3
   refine ⟨i, ebl, kbl, a, b, hc.bind fun q ⟨σ, m, hq, hm, _⟩ ↦ ?_⟩
   subst hq
@@ -408,7 +408,7 @@ theorem AtWith.rest_err (h : AtWith k m0 st1) (hp : Placed code k) (hρ : 1 ≤ 
     {Ex : List HeapBlock → MachineData → MachineData → List HeapBlock → List HeapBlock → Prop} {rt' : Runtime} (hR : ∀ {σ m d ebl kbl}, rt.Inv σ d.dmem → Ex bl m d ebl kbl → rt'.Inv σ d.dmem)
     (hmc : MemcpySpec rt' Sc) (hfree : FreeSpec rt' Sc) (hS' : Sc + frameSize ≤ S) (h1 : st2.pc = retOf st1.data) (h2 : rspOf st2.data = rspOf st1.data + 8#64)
     (h3 : ExecuteWithPostB (Ex bl st1.data st2.data) C XR rt Sc σ0 x program st1.data st2.data) :
-    st2.pc = Host.addrOf (k + 23) ∧ Eventually (step1 Host.exe) (Done C rt' S σ0 m0 x program) st2 := by
+    st2.pc = Host.addrOf (k + 23) ∧ Eventually (Host.step) (Done C rt' S σ0 m0 x program) st2 := by
   obtain ⟨g, h⟩ := (with_facts (K := fun _ ↦ True) (Ex := Ex) (fun _ _ _ _ _ _ _ ↦ trivial) hS' hpre hρ h).2 st2 h1 h2 h3
   obtain ⟨p1, -, p2, p3, σ1, p4, p5, ebl, kbl, ⟨m, hc, hE⟩, p6, q1, q2, q3, q4, q5⟩ := h.p
   have hB : At2 k m0 frameSize (Out σ0 S m0) NoH afterExec (RunP (fun _ ↦ True) (fun _ _ ↦ True) XR C rt' σ0 m0 x program 384) g st2 (rtRel σ0.own) :=

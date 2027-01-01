@@ -62,7 +62,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ0 : RtState} {x s : K} 
 theorem c2_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
     (hpre : FromIterPre rt S σ0 x s ps n m0)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c2 (PC2 rt σ0 x s ps n m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h (PH rt σ0 x s ps n m0) g' st' (rtRel σ0.own)) st := by
   have hS : 96 ≤ S := by omega
   have hB := hpre.base
@@ -146,7 +146,7 @@ theorem blk_kept (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S) {A : 
 theorem t_step {Stp : MachineState → Prop} (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
     (hpre : FromIterPre rt S σ0 x s ps n m0)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) t (PT rt σ0 x s ps n m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 x s n m0 st' ∨
+    Eventually (Host.step) (fun st' => Done Stp rt S σ0 x s n m0 st' ∨
       ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) h (PH rt σ0 x s ps n m0) g' st' (rtRel σ0.own) ∧
         (g' 33).toNat = (g 33).toNat + 1) st := by
   have hS : 96 ≤ S := by omega

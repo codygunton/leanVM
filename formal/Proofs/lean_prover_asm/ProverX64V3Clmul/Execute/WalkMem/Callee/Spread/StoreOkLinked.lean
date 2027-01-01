@@ -44,7 +44,7 @@ cell pushed when it was linked, or a stop. -/
 theorem linked_step (hP : c.Pre) (hp : Placed code k)
     (hgo : GrowOneAbortFor u32GrowOneLabel 4 4 c.rt c.S) (x : Mem GPow) (todo : List Nat) (p : Nat)
     (ps0 : List Nat) (lk : Bool) (st : MachineState) (hlen : todo.length < 2 ^ 60) (h : AtLinked c k x todo p ps0 lk st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ AtNext c k x (if lk then p :: todo else todo) p ps0 st' ∨ AllocAbort st') st := by
   obtain ⟨hpc, s, th, mh, ps, i, rfl, hrest, E, h14, hal⟩ := h
   have hF0 := hP.F_toNat

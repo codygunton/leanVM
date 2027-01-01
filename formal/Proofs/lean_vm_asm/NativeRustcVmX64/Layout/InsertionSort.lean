@@ -261,7 +261,7 @@ theorem l14 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {D : Mem 64}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b17Offset)) (hc : Cmp m0 D i j a b st.data)
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 (sz m0 a))
     (hr14 : reg st.data .r14 = BitVec.ofNat 64 (sz m0 b)) (hab : a < b)
-    (hns : ¬sz m0 b < sz m0 a) : Eventually (step1 Host.exe) (Q k m0 D i j a b) st := by
+    (hns : ¬sz m0 b < sz m0 a) : Eventually (Host.step) (Q k m0 D i j a b) st := by
   have hwf := hF.wf0 hc.base.frame.kept (st := st.data)
   have hm := match_regs hc.base.frame
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) run_b17 hwf nofun hpc hm
@@ -285,7 +285,7 @@ theorem l14 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {D : Mem 64}
 theorem l10 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {D : Mem 64} {i j a b : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b12Offset)) (hc : Cmp m0 D i j a b st.data)
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 (sz m0 a)) (hns : ¬sz m0 b < sz m0 a) :
-    Eventually (step1 Host.exe) (Q k m0 D i j a b) st := by
+    Eventually (Host.step) (Q k m0 D i j a b) st := by
   have hwf := hF.wf0 hc.base.frame.kept (st := st.data)
   have hm := match_regs hc.base.frame
   refine exec_at (infix_of b12_in_code (by simp [b12]) hp) run_b12 hwf nofun hpc hm
@@ -386,7 +386,7 @@ theorem size_load [Kraken.Labels] {m0 st : MachineData} (hF : Facts m0) (hb : Ba
 theorem l11 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {D : Mem 64} {i j a b : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b11Offset)) (hc : Cmp m0 D i j a b st.data)
     (han : a < ns m0) (hr14 : reg st.data .r14 = BitVec.ofNat 64 (sz m0 b)) :
-    Eventually (step1 Host.exe) (Q k m0 D i j a b) st := by
+    Eventually (Host.step) (Q k m0 D i j a b) st := by
   have hwf := hF.wf_el (st := st.data) hc.base.frame.kept hF.sr hF.so (o := 8 * a) (l := 8)
     (by omega) (by omega)
   have hm := match_el (p := .rdx) (x := .r9) (t := a) (l := 8) hc.base.frame hc.base.rdx
@@ -413,7 +413,7 @@ theorem l11 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {D : Mem 64}
 /-- **`.L8`** (`b8`): `a` past `sizes`, `sz a = 0`. -/
 theorem l8 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {D : Mem 64} {i j a b : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b8Offset)) (hc : Cmp m0 D i j a b st.data)
-    (han : ns m0 ≤ a) : Eventually (step1 Host.exe) (Q k m0 D i j a b) st := by
+    (han : ns m0 ≤ a) : Eventually (Host.step) (Q k m0 D i j a b) st := by
   have hwf := hF.wf0 hc.base.frame.kept (st := st.data)
   have hm := match_regs hc.base.frame
   refine exec_at (infix_of b8_in_code (by simp [b8]) hp) run_b8 hwf nofun hpc hm
@@ -427,7 +427,7 @@ theorem l8 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {D : Mem 64} 
 /-- **`b7`**: `b` in `sizes`, its size read; is `a`? -/
 theorem l7 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {D : Mem 64} {i j a b : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b7Offset)) (hc : Cmp m0 D i j a b st.data)
-    (hbn : b < ns m0) : Eventually (step1 Host.exe) (Q k m0 D i j a b) st := by
+    (hbn : b < ns m0) : Eventually (Host.step) (Q k m0 D i j a b) st := by
   have hwf := hF.wf_el (st := st.data) hc.base.frame.kept hF.sr hF.so (o := 8 * b) (l := 8)
     (by omega) (by omega)
   have hm := match_el (p := .rdx) (x := .r11) (t := b) (l := 8) hc.base.frame hc.base.rdx
@@ -456,7 +456,7 @@ theorem l7 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {D : Mem 64} 
 /-- **`.L5`** (`b10`): `b` past `sizes`, `sz b = 0`; is `a` in `sizes`? -/
 theorem l5 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {D : Mem 64} {i j a b : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b10Offset)) (hc : Cmp m0 D i j a b st.data)
-    (hbn : ns m0 ≤ b) : Eventually (step1 Host.exe) (Q k m0 D i j a b) st := by
+    (hbn : ns m0 ≤ b) : Eventually (Host.step) (Q k m0 D i j a b) st := by
   have hwf := hF.wf0 hc.base.frame.kept (st := st.data)
   have hm := match_regs hc.base.frame
   refine exec_at (infix_of b10_in_code (by simp [b10]) hp) run_b10 hwf nofun hpc hm
@@ -550,7 +550,7 @@ theorem n_lt {m0 : MachineData} (hF : Facts m0) : 8 * n m0 ≤ 2 ^ 64 := by
 theorem l6 (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i j : Nat}
     {cur : Array Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b6Offset))
     (hI : Inner m0 i j cur st.data) :
-    Eventually (step1 Host.exe) (Q k m0 st.data.dmem i j cur[j]! cur[j - 1]!) st := by
+    Eventually (Host.step) (Q k m0 st.data.dmem i j cur[j]! cur[j - 1]!) st := by
   have hsz := hI.arr.size
   have hj1 : j - 1 < cur.size := by have := hI.le; have := hI.ilt; omega
   have hjl : j < cur.size := by have := hI.le; have := hI.ilt; omega
@@ -606,7 +606,7 @@ theorem addC_m1 {t : Nat} (ht : t < 2 ^ 64) :
 theorem inner (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i j : Nat}
     {cur : Array Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b6Offset))
     (hI : Inner m0 i j cur st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b3Offset) ∧ Done m0 i s.data) ∨
+    Eventually (Host.step) (fun s ↦ (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b3Offset) ∧ Done m0 i s.data) ∨
       (s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b6Offset) ∧ ∃ cur', Inner m0 i (j - 1) cur' s.data)) st := by
   have hsz := hI.arr.size
   have hjl : j < cur.size := by have := hI.le; have := hI.ilt; omega
@@ -723,7 +723,7 @@ theorem inner (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i j : Nat
 theorem innerLoop (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i j : Nat}
     {cur : Array Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b6Offset))
     (hI : Inner m0 i j cur st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b3Offset) ∧ Done m0 i s.data) st := by
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b3Offset) ∧ Done m0 i s.data) st := by
   refine Sym.loop (fun j s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b6Offset) ∧ ∃ cur, Inner m0 i j cur s.data)
     (fun j s ⟨hpc, cur, hI⟩ ↦ ?_) ⟨hpc, cur, hI⟩
   refine Eventually.mono (inner hp hF hpc hI) fun s' h ↦ ?_
@@ -752,7 +752,7 @@ theorem rax_val {x : BitVec 64} {i : Nat} (h : x + 1#64 = BitVec.ofNat 64 i) (hi
 /-- `b4`, `b5`: element `i` taken, swapped down. -/
 theorem outer (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {i : Nat}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b4Offset)) (hO : Outer m0 i st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b3Offset) ∧ Done m0 i s.data) st := by
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b3Offset) ∧ Done m0 i s.data) st := by
   have hn8 := n_lt hF
   have hil := hO.ilt
   have hwf := hF.wf0 hO.base.frame.kept (st := st.data)
@@ -810,7 +810,7 @@ abbrev Post (m0 : MachineData) (s : MachineState) : Prop :=
 /-- `b21`, `b22`: the pops and the return. -/
 theorem finish (hp : Placed code k) {m0 : MachineData} (hF : Facts m0) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.InsertionSortOfStackOffsets.b21Offset)) (hb : Base m0 st.data)
-    (ha : Arr m0 (acc m0 (n m0)) st.data.dmem) : Eventually (step1 Host.exe) (Post m0) st := by
+    (ha : Arr m0 (acc m0 (n m0)) st.data.dmem) : Eventually (Host.step) (Post m0) st := by
   have hwf := hF.wf0 hb.frame.kept (st := st.data)
   have hm := match_regs hb.frame
   refine exec_at (infix_of b21_in_code (by simp [b21]) hp) run_b21 hwf nofun hpc hm

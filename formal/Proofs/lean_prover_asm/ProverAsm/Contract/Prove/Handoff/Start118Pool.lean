@@ -68,7 +68,7 @@ theorem start118_pool {Bs : HeapBlock → Prop} {Lc : LayoutEnds} (hLc : HasAllo
     (hv : ProverAsm.Statement.ValidInput x) {κ : Nat} {img : MemoryImage κ} {steps : Array Step} (hX : RunsProgAt C x program img steps) (A : AtProve b tb cell off Hm x σ program bl m) {st : MachineState}
     (h : AtExecutionWith Bs C (runRepr Block) b.rt tb cell off b.σ₀ b.m0 (Hm m.dmem) σ m b.S (b.S - 1024) x program bl x.rho st)
     (hb : TablesBuilt st.data.dmem) {W : BitVec 64 → Prop} (hW : PoolOf W st.data.dmem) :
-    Eventually (step1 Host.exe) (fun s ↦ (∃ pi hold σ1 a M, StartPoolAt W b tb off cd x pi img steps hold σ1 a M s ∧ (PoolUninit s.data.dmem → PoolUninit b.m0.dmem)) ∨ EndsBefore118 Lc C b tb cd x program st.data s) st := by
+    Eventually (Host.step) (fun s ↦ (∃ pi hold σ1 a M, StartPoolAt W b tb off cd x pi img steps hold σ1 a M s ∧ (PoolUninit s.data.dmem → PoolUninit b.m0.dmem)) ∨ EndsBefore118 Lc C b tb cd x program st.data s) st := by
   obtain ⟨hpc, σ1, H, e, ks, ebl, kbl, hran, he, hc, hkb⟩ := h
   obtain ⟨mx, pc⟩ := st
   obtain rfl : pc = Host.addrOf cd := hpc.trans (K.main.label (j := 0) rfl)

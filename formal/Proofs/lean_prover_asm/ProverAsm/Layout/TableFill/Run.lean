@@ -95,7 +95,7 @@ public section
 
 /-- **A claim that calls the C library's memory functions only is a run of the program**, from these functions' contracts. -/
 theorem quiet_run [Host] {rt : Runtime} {Rd Wr : BitVec 64 → Prop} (hM : MemSpecs rt rt.budget) {P : MachineState → Prop} {st : MachineState}
-    (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) : Eventually (step1 Host.exe) P st := by
+    (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) : Eventually (Host.step) P st := by
   induction h with
   | done s h => exact .done _ h
   | step s mid h _ ih =>
@@ -191,7 +191,7 @@ include hC hp
 
 /-- **From the dispatch's end to the return**, with the postcondition. -/
 theorem fin_run {st : MachineState} (A : AtFin C k c (rspOf c.m0 - BitVec.ofNat 64 C.fsz + 8#64) st) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data) st := by
+    Eventually (Host.step) (fun st ↦ st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data) st := by
   have h56 := hC.size
   have H := frameAt he hN (by omega)
   obtain ⟨σ1, l1, N⟩ := A.now
@@ -228,7 +228,7 @@ theorem pool_run (h56 : 56 ≤ C.fsz) (hs : C.toSiteC.Ok) (hrb : C.regs = [(.rbp
     {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hso : StopsOk Stp)
     (hbud : c.rt.budget ≤ Sd + drainFrame) (hD : FillDispatchAt c.rt Sd c.cell c.sc.off c.kind Stp) {st : MachineState}
     (A : AtTest C c F y σc st) (hpc : st.pc = Host.addrOf (k + C.start)) (hT : 2 ≤ c.T) :
-    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ AtFin C k c F st) st := by
+    Eventually (Host.step) (fun st ↦ Stp st ∨ AtFin C k c F st) st := by
   have N := A.now
   have E := A.env
   have hfl := A.filled
@@ -376,7 +376,7 @@ theorem pool_run (h56 : 56 ≤ C.fsz) (hs : C.toSiteC.Ok) (hrb : C.regs = [(.rbp
 theorem lone_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog Stp) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimAt c.rt Sd c.kind Stp) {st : MachineState}
     (A : AtTest C c F y σc st) (hpc : st.pc = Host.addrOf (k + C.inl)) :
-    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ AtFin C k c F st) st := by
+    Eventually (Host.step) (fun st ↦ Stp st ∨ AtFin C k c F st) st := by
   have N := A.now
   have E := A.env
   have hfl := A.filled
@@ -506,7 +506,7 @@ theorem lone_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.pro
 /-- **The head**: from `__tls_get_addr`'s return to `POOL`'s test with two threads detected or more, or to the inline
 path. -/
 theorem fn_head {st : MachineState} (A : AtHead C k c F y σc st) :
-    Eventually (step1 Host.exe) (fun st ↦ AtTest C c F y σc st ∧
+    Eventually (Host.step) (fun st ↦ AtTest C c F y σc st ∧
       ((st.pc = Host.addrOf (k + C.start) ∧ 2 ≤ threadsOf c.cold c.T) ∨
         (st.pc = Host.addrOf (k + C.inl) ∧ (threadsOf c.cold c.T % 2 ^ 64 < 2 ∨ c.a.height ≤ runRows)))) st := by
   have h56 := hC.size
@@ -551,10 +551,10 @@ theorem fn_run {Stp : MachineState → Prop} (hst : FillStop c.a.trace c.a.prog 
     (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget) (hD : FillClaimAt c.rt Sd c.kind Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) (hw : c.cold = none) {st : MachineState} (A : AtHead C k c F y σc
     st) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
         ∨ Stp st) st := by
   refine (fn_head he hN hC hp hF A).bind fun s1 ⟨T1, hpc⟩ ↦ ?_
-  have hfin : Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ AtFin C k c F st) s1 := by
+  have hfin : Eventually (Host.step) (fun st ↦ Stp st ∨ AtFin C k c F st) s1 := by
     rcases hpc with ⟨hpc, hT⟩ | ⟨hpc, -⟩
     · rw [hw] at hT
       exact pool_run he hN hp hF hC.size hC.site hC.rbp hw hst hso hbud (hD.dispatch hdr) T1 hpc hT

@@ -60,7 +60,7 @@ theorem seed_closed {Sl Sw Sc k ks ke : Nat} {seg : Bool} {Stp Cs : MachineState
       x program bl seg m)
     (hel : ∀ b ∈ elemsBlocks m.dmem (reg m .rdx) 0 program.decoded.witness.length, b ∈ σ.live ∧ ¬ Meets H b) (hcap : VecHdrAt m.dmem (reg m .r9) ⟨0, 8⟩ 0)
     (hTa : ProverAsm.Runtime.WordAt m.dmem (addrOf gPowTablesLabel + 48#64) 4 0) (hP : P.At σ tb (tb + addrOf workerIdDtpoffLabel) off m.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
+    Eventually (Host.step) (fun st ↦ Stp st ∨ ∃ (T : Nat) (r : RtState) (t : Option Hints.GPowHdr),
       (GPowTablesAt r st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (addrOf gPowTablesLabel + 48#64) 4 0 ∧
         ∀ q, InRange (addrOf gPowTablesLabel) 56 q ∨ InRegions (gPowBlocks m.dmem) q → st.data.dmem.get? q = m.dmem.get? q) ∧
       EndAt (rt.withBudget Sl) (callOf (rt.withBudget Sl) (S + segRunFrame) σ program m) (planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1

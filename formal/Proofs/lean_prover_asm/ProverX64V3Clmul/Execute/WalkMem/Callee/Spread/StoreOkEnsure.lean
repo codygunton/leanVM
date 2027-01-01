@@ -88,7 +88,7 @@ variable [Host] {c : SCtx} {k : Nat}
 theorem ensure_step (hP : c.Pre) (hp : Placed code k) (hg : MemGrowSpec c.rt c.S)
     (x : Mem GPow) (todo : List Nat) (p : Nat) (ps0 : List Nat) (st : MachineState)
     (h : ElemAt c k x todo (p :: ps0) st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtBound c k (x.ensure p) todo p ps0 st' ∨ AllocAbort st')
+    Eventually (Host.step) (fun st' ↦ AtBound c k (x.ensure p) todo p ps0 st' ∨ AllocAbort st')
       st := by
   obtain ⟨hpc, s, th, mh, ps, i, rfl, hrest, E⟩ := h
   simp only [reduceCtorEq, ↓reduceIte] at hpc

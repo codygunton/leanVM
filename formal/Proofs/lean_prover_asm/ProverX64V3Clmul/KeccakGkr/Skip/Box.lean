@@ -93,7 +93,7 @@ theorem fS_stop {blk : List Directive} {kb : Nat} {S' : SState} {l : Label}
     (hk : blk.IsInfixAt Host.prog kb) (hx : exec blk fS = some (S', .call l)) (hl : l ∈ stopEntries)
     {F : BitVec 64} {st : MachineState} (hpc : st.pc = Host.addrOf kb) (hrsp : rspOf st.data = F)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (Host.step) AtStop st := by
   let env : Env := Env.ofMachine st.data [(F - 8#64, 33896)] (fun _ ↦ 0)
     (Host.addrOf (kb + blk.length)).toBitVec
   have hwf : env.WF := Env.wf_of ⟨⟨hfrM, show NoWrap (F - 8#64) 33896 by unfold NoWrap; omega⟩,
@@ -109,7 +109,7 @@ theorem fS_stop {blk : List Directive} {kb : Nat} {S' : SState} {l : Label}
 theorem alloc_error_call (hp : Placed code k) {F : BitVec 64} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b160Offset)) (hrsp : rspOf st.data = F)
     (hfrM : Mapped st.data.dmem (F - 8#64) 33896) (hfrN : (F - 8#64).toNat + 33896 ≤ 2 ^ 64) :
-    Eventually (step1 Host.exe) AtStop st :=
+    Eventually (Host.step) AtStop st :=
   fS_stop (b160_in_code.trans hp.1 (by decide)) (p160_out.1 ▸ p160.run) (by simp [stopEntries])
     hpc hrsp hfrM hfrN
 
@@ -132,7 +132,7 @@ theorem box_copy (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hms : Memse
     (hh0 : WordsAt st.data.dmem (F - 8#64 + 544#64) 3 (fun t ↦ [1600#64, b0, 1600#64].getD t 0))
     (hh1 : WordsAt st.data.dmem (F - 8#64 + 568#64) 3 (fun t ↦ [1600#64, b1, 1600#64].getD t 0))
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ (σ1 : RtState) (q : BitVec 64),
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ ∃ (σ1 : RtState) (q : BitVec 64),
       st'.pc = Host.addrOf (k + b40Offset) ∧ rspOf st'.data = F ∧ reg st'.data .r15 = q ∧
       (∀ r, calleeSaved r = true → r ≠ .r15 → reg st'.data r = reg st.data r) ∧
       st'.data.df = false ∧
@@ -686,7 +686,7 @@ theorem box_run (hp : Placed code k) {rt : Runtime} {S S' j : Nat} (hca : Calloc
     (hsl : ∀ p, InRange slot 32 p → ¬ σ0.own p ∧ (m0.dmem.get? p).isSome ∧ ¬ scratchRet m0 S p)
     (hslG : GotApart slot 32) (hstop : WordAt st.data.dmem (F + 248#64) 8 stop)
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ ∃ (σ' : RtState) (tot : BitVec 64),
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ ∃ (σ' : RtState) (tot : BitVec 64),
       st'.pc = (if (reg st.data .r14).toNat < stop then Host.addrOf (k + b43Offset)
         else Host.addrOf (k + b135Offset)) ∧
       rspOf st'.data = F ∧ reg st'.data .rdi = reg st.data .r14 ∧

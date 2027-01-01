@@ -124,16 +124,16 @@ theorem putCell_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : Ki
     (w2 : WordE st.data.dmem (F.c.R + BitVec.ofNat 64 704) w) (hcur : EvCur F l.length st.data)
     {R : MachineState → Prop}
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evJ 3064) l (stored mo a w) g' st' →
-      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+      EvCur F l.length st'.data → Eventually (Host.step) R st')
     (kS : ∀ (g' : Nat → BitVec 64) (st' : MachineState),
       EvM F (evB 3146 3152) [] (v :: l) m (stored mo a w) g' st' → (mo.cells a).state = .linked →
       reg st'.data .rbx = BitVec.ofNat 64 a → WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 704) w →
-      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+      EvCur F l.length st'.data → Eventually (Host.step) R st')
     (kC : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvM F (evB 3387 3394) [] (v :: l) m mo g' st' →
       (mo.cells a).state = .written ∧ (mo.cells a).word ≠ w → EvAll F (fun sk ↦ replay sk m v = none) →
       reg st'.data .rbx = BitVec.ofNat 64 a → WordE st'.data.dmem (F.c.R + BitVec.ofNat 64 448) w →
-      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      EvCur F l.length st'.data → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨rcx, rdx, -, rbx, -, r13, r14, hmem, hwr⟩ := wPg3120_f0
   refine h.page hp hL hlt hg hcx wPg3120 hwr hmem rdx rcx rfl wPg3120_0_3122.1 wPg3120_0_3122.2
     fun g2 st2 h2 _ hc hd hm2 ↦ ?_
@@ -172,13 +172,13 @@ theorem putCell_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : Ki
   have toL : ∀ {st3 : MachineState},
       Match ((evCl 3122 .rdx .rcx).envAt F.c.k g2 st2.data) wCl3122.S0 st3.data → st3.pc = Host.addrOf (F.c.k + 3064) →
       ¬((mo.cells a).state = .written ∧ (mo.cells a).word ≠ w) → (mo.cells a).state ≠ .linked →
-      Eventually (step1 Host.exe) R st3 := fun hm3 hpc3 hn hl ↦ by
+      Eventually (Host.step) R st3 := fun hm3 hpc3 hn hl ↦ by
     obtain ⟨h3, hcur3, -⟩ := toS (r := 0) hm3 hpc3 wCl3122_0_3064.1 wCl3122_0_3064.2
     exact kL _ _ (h3.step fun s' gs w' gj a1 a2 ↦
       (hput s' gs w' gj a1 a2).trans (put_plain hn hl)) hcur3
   have toSp : ∀ {st3 : MachineState},
       Match ((evCl 3122 .rdx .rcx).envAt F.c.k g2 st2.data) wCl3122.S0 st3.data → st3.pc = Host.addrOf (F.c.k + 3146) →
-      (mo.cells a).state = .linked → Eventually (step1 Host.exe) R st3 := fun hm3 hpc3 hl ↦ by
+      (mo.cells a).state = .linked → Eventually (Host.step) R st3 := fun hm3 hpc3 hl ↦ by
     obtain ⟨h3, hcur3, hw3⟩ := toS hm3 hpc3 wCl3122_0_3146.1 wCl3122_0_3146.2
     exact kS _ _ h3 hl ((hm3.regs .rbx _ sbx).trans hbx2) hw3 hcur3
   -- a conflict
@@ -186,7 +186,7 @@ theorem putCell_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (hK : Ki
       S.mem = [] → writesWithin S scrLim = true → S.reg .rbx = some (.reg .rbx) → S.reg .r13 = some (.reg .r13) →
       S.reg .r14 = some (.reg .r14) → st3.pc = Host.addrOf (F.c.k + 3387) →
       edgeOk2 [] (evCl 3122 .rdx .rcx) (evB 3387 3394) 14 S Serial.writable = true →
-      (mo.cells a).state = .written → (mo.cells a).word ≠ w → Eventually (step1 Host.exe) R st3 :=
+      (mo.cells a).state = .written → (mo.cells a).word ≠ w → Eventually (Host.step) R st3 :=
     fun hm3 hmem3 hw3 e1 e2 e3 hpc3 hok hst hne ↦ by
     refine kC _ _ (h2.toBlock hL hrs2 hm3 hw3 hpc3 hok wCl3122_1_3387.2) ⟨hst, hne⟩ (fun s' gs w' gj a1 a2 ↦
       (hput s' gs w' gj a1 a2).trans (put_conflict hst hne)) ((hm3.regs .rbx _ e1).trans hbx2) ?_ ?_

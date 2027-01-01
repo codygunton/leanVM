@@ -60,12 +60,12 @@ theorem SetSt.grow (hpl : Placed ExecuteMem.code k) (hg : MemGrowSpec c.rt c.S)
       S.reg .r14 = some (.reg .r14))
     {m0 m : MachineData} {a : Nat} {s' : LS} (h : SetSt c s L m0 a kv s' m)
     (hle : s'.mem.used ≤ a) {R : MachineState → Prop}
-    {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ st : MachineState, st.pc = Host.addrOf (k + j) →
       ∀ (σ' : RtState) (hm' : MemHdrs) (tb' : Option Hints.GPowHdr),
       SetSt c s L m0 a kv { s' with σ := σ', mem := s'.mem.grow a, hm := hm', tb := tb' } st.data →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + i)⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + i)⟩ := by
   obtain ⟨hw1, hok1, hrsp1, hrdi1, hrsi1, h15, hbx, hbp, h14⟩ := hS
   have hwf : (c.env m [] [] (Host.addrOf (k + j)).toBitVec).WFRo :=
     h.on.env_wf (by simp) (by simp) (by simp)

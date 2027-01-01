@@ -46,15 +46,15 @@ call for the first cell out of range (3597 `fp + oc`, 3615 `fp + od`, 3795 `fp +
 theorem jump_entry (hpl : Placed ExecuteMem.code k) {oc od of : Nat}
     (h : OpPre c s L (.jump oc od of) m) {R : MachineState → Prop}
     (hC : ∀ st : MachineState, st.pc = Host.addrOf (k + 3597) → EntSt c s L m st.data →
-      maxCells ≤ s.r.fp + oc → Eventually (step1 Host.exe) R st)
+      maxCells ≤ s.r.fp + oc → Eventually (Host.step) R st)
     (hD : ∀ st : MachineState, st.pc = Host.addrOf (k + 3615) → EntSt c s L m st.data →
-      s.r.fp + oc < maxCells → maxCells ≤ s.r.fp + od → Eventually (step1 Host.exe) R st)
+      s.r.fp + oc < maxCells → maxCells ≤ s.r.fp + od → Eventually (Host.step) R st)
     (hF : ∀ st : MachineState, st.pc = Host.addrOf (k + 3795) → EntSt c s L m st.data →
       s.r.fp + oc < maxCells → s.r.fp + od < maxCells → maxCells ≤ s.r.fp + of →
-      Eventually (step1 Host.exe) R st)
+      Eventually (Host.step) R st)
     (hgo : ∀ st : MachineState, st.pc = Host.addrOf (k + 3806) → ReadSt c s L m oc od of st.data →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 3590)⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + 3590)⟩ := by
   -- The op's fields and the dispatch's registers.
   have hf : opsFields m.dmem (c.ph.ops + BitVec.ofNat 64 (48 * s.r.pc)) oc od of := h.fields
   obtain ⟨-, -, -, -, -, -, h9, hbx, h8, -, -⟩ := h.regs

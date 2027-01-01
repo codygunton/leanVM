@@ -348,7 +348,7 @@ variable [Host] {N : MachineState → Prop} {On : MachineState → Prop} {V : Se
 theorem to_once (hS : 64 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 0))
     (hB : Base rt S σ st.data) (hdev : WordAt st.data.dmem (la hrkDevice) 4 3) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = Kraken.label! onceCallLabel → retOf st'.data = Host.addrOf (k + 26) →
-      AtOnce rt S σ st.data st'.data → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      AtOnce rt S σ st.data st'.data → Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   have h1 := hB.rt.1.1
   have h2 := hB.rt.1.2.1
   obtain ⟨hdm, hdn, hds⟩ := hB.st _ dev_mem
@@ -447,15 +447,15 @@ theorem init_ok (hS : 720 + S0 ≤ S) (hp : NativeRustcX64.Placed code k) (hpd :
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {W : Seen} {A : Label → Int64 → Prop} (hA : A "open64" (Host.addrOf (ko + 95)))
     (hW : HrkCallsWith rt Cm U S0 e W) (hO : OnceCallContSpec rt (544 + S0)) {Z : BitVec 64 → Prop} {E D : Nat → Seen → MachineState → Prop} (hX : Keeps rt Cm U I W A e Z E D) {F : Seen} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 0))
     (hB : Base rt S σ st.data) (hdev : WordAt st.data.dmem (la hrkDevice) 4 3) (hx : Z (rspOf st.data - 640#64 - 80#64))
-    {q : Nat} (K : ∀ q F', Seen.Le F F' → ∀ r, r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Post F' e rt S σ st.data r.data → Eventually (step1 Host.exe) (E q F') r) :
-    Eventually (step1 Host.exe) (E q F) st := by
+    {q : Nat} (K : ∀ q F', Seen.Le F F' → ∀ r, r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Post F' e rt S σ st.data r.data → Eventually (Host.step) (E q F') r) :
+    Eventually (Host.step) (E q F) st := by
   have hof : onceFrame = 112 := rfl
   have h1 := hB.rt.1.1
   have h2 := hB.rt.1.2.1
   refine to_once (by omega) hp hpc hB hdev fun st1 hpc1 hret1 h ↦ ?_
   -- What follows the return of `Once::call`, with the calls `F'` that the closure made.
   have after : ∀ q F', Seen.Le F F' → ∀ st2 : MachineState, st2.pc = retOf st1.data → rspOf st2.data = rspOf st1.data + 8#64 →
-      OnceStatePost rt (544 + S0) σ (fun _ m1 m2 ↦ Dev.Post F' e rt S σ st.data m1 m2) st1.data st2.data → Eventually (step1 Host.exe) (E q F') st2 := ?_
+      OnceStatePost rt (544 + S0) σ (fun _ m1 m2 ↦ Dev.Post F' e rt S σ st.data m1 m2) st1.data st2.data → Eventually (Host.step) (E q F') st2 := ?_
   · have hs : st1 = ⟨st1.data, Kraken.label! onceCallLabel⟩ := by rw [← hpc1]
     rw [hs]
     refine hO _ σ (Kraken.label! hrkDeviceClosure) st1.data (once_pre hB (by omega) h) (fun st2 h1 h2 h3 ↦ after q F .refl st2 h1 h2 ?_) fun m1 hc back ↦ ?_

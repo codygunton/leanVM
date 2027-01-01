@@ -193,8 +193,8 @@ theorem block (h : RoundPolyPre a s x e m0) {o o' : Nat} {st : MachineState} (hf
       Match (env m0 st.data areas (Host.addrOf (kk + ds.length)).toBitVec) S' st'.data →
       NativeRustcVm.SameOutside st.data.dmem st'.data.dmem R →
       PcOk (env m0 st.data areas (Host.addrOf (kk + ds.length)).toBitVec) y
-        (Host.addrOf (kk + ds.length)) st' → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+        (Host.addrOf (kk + ds.length)) st' → Eventually (Host.step) Q st') :
+    Eventually (Host.step) Q st := by
   refine exec_at hk hx hwf (fun _ _ ↦ rfl) hpc hm fun st' hm' hc ↦ ?_
   obtain ⟨hf', _⟩ := hf.block h.1 F_le hwf hm' hmid slots_le (fun q hq ↦ hR q (hw q hq))
   exact cont st' hf' hm' (fun q hq ↦ hm'.get?_mem0 hwf fun hw' ↦ hq (hw q hw')) hc
@@ -209,8 +209,8 @@ theorem local_block (h : RoundPolyPre a s x e m0) {o' : Nat} {st : MachineState}
       Match (env m0 st.data [] (Host.addrOf (kk + ds.length)).toBitVec) S' st'.data →
       NativeRustcVm.SameOutside st.data.dmem st'.data.dmem (NativeRustcVm.InRange (fb m0) F) →
       PcOk (env m0 st.data [] (Host.addrOf (kk + ds.length)).toBitVec) y
-        (Host.addrOf (kk + ds.length)) st' → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st :=
+        (Host.addrOf (kk + ds.length)) st' → Eventually (Host.step) Q st') :
+    Eventually (Host.step) Q st :=
   block h hf hk hx (wf_frame h hf) (match_frame hf) hmid hpc
     (fun _ hq ↦ written_fb h.1 F_le hw hq) (fun _ hq ↦ .inl hq) cont
 

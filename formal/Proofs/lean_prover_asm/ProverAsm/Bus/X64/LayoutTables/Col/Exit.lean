@@ -41,7 +41,7 @@ omit [TakesAlloc Stp] in
 /-- **The leaf and the `Form` stored, and the return.** -/
 theorem blk2_step (hp : Placed code k) (hpre0 : ColPre rt S σ0 m0) (hS : 64 ≤ S)
     (hA : At2 k m0 64 (Out 64 [] σ0 S m0) (Hp σ0 m0) blk2 (PB2 rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Done Stp rt S σ0 m0) st := by
+    Eventually (Host.step) (Done Stp rt S σ0 m0) st := by
   have hT := hpre0.term
   have hC : Ctx 64 S [] σ0 m0 := hT.ctx (by omega)
   obtain ⟨hdf, hn0, h21, h22, hval, σ2, hrt, hnb1, hnb2, hl⟩ := hA.p

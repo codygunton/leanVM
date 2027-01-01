@@ -75,7 +75,7 @@ theorem lim_env : LimOk limEnv := by
 /-- A contract whose run returns, as one whose run may stop. -/
 theorem spec_orAlloc [Host] {e : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (h : Spec e P Q) :
-    ∀ m, P m → Eventually (step1 Host.exe)
+    ∀ m, P m → Eventually (Host.step)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ AllocAbort st)
       ⟨m, e⟩ :=
   fun m hm ↦ (h m hm).mono fun _ h ↦ .inl h
@@ -119,7 +119,7 @@ theorem alloc_next (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walk
         (gC σ [(.rax, x)] [] (A.envAt c.k g st.data) st2.data x ≠ 0 ∧
           nb2 = [(gC σ [(.rax, x)] [] (A.envAt c.k g st.data) st2.data x, n)]) →
       P' (gC σ [(.rax, x)] [] (A.envAt c.k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 ↦
+    Eventually (Host.step) (fun st2 ↦
       (∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH B P' g' st2 c.rel) ∨ AllocAbort st2) st1 := by
   subst hl
   have h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456) := by
@@ -222,7 +222,7 @@ theorem copy_next {rt : Runtime} (hL : Layout c) (hcpy : MemcpySpec rt (c.S + Wa
         st1.data.dmem.get? (src + BitVec.ofNat 64 j)) →
       Mid c r nb σ' (gC [] [] [] (A.envAt c.k g st.data) st2.data) st2.data →
       P' (gC [] [] [] (A.envAt c.k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 ↦
+    Eventually (Host.step) (fun st2 ↦
       (∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH B P' g' st2 c.rel) ∨ AllocAbort st2) st1 := by
   have h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456) := by
     rw [hAe, pc_regions hM.ghosts.base]; rfl

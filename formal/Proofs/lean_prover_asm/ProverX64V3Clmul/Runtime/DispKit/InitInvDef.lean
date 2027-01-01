@@ -25,7 +25,7 @@ def PoolInitIn [Host] (Stp : MachineState → Prop) (rt : Runtime) (S : Nat) (tb
 
 /-- **A call that returns, or comes to an end that depends on the entry**: `E s st` for the entry state `s` and the end `st`. `CallOrStop` is the case where it does not. -/
 def CallOrEnd [Host] (E : MachineState → MachineState → Prop) (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ E ⟨m, entry⟩ st) ⟨m, entry⟩
+  ∀ m, P m → Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ E ⟨m, entry⟩ st) ⟨m, entry⟩
 
 /-- **`POOL`'s setup with its named ends, the direction flag clear before and after**: `PoolInitSpec` with `m'.df = false` at the return. An end is one of `PoolInitEnd` for the
 setup entered at this entry `m`. Producer: `PoolInitEnds.of_spec`. -/

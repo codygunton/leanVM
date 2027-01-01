@@ -332,7 +332,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl0 : List Region
 /-- **612's step**: room for one more entry, made if there is none, and into the search in the witness. -/
 theorem c612_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hrh : StrRehashSpec c.rt c.S)
     (hS : StrA c bl0 M0 h ss ps tm) (hR : RhOk c M0) (hA : AtNew k c D c612 g0 g1 bl0 M0 e p s v h ss ps g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ h', Grown c bl0 M0 h h' ss ps tm ∧
+    Eventually (Host.step) (fun st' ↦ (∃ h', Grown c bl0 M0 h h' ss ps tm ∧
       AtSrch k c D g0 g1 bl0 M0 e p s v h' ss ps st') ∨ AllocAbort st') st := by
   have hP := hA.at'.p
   have hrs : c612.rs = baseRs ++ [(52, 32), (156, 16)] := rfl

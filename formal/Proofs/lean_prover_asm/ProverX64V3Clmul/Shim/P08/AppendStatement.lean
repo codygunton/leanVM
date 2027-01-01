@@ -54,7 +54,7 @@ def P08AppendCountFixup [Host] : Prop :=
     PltJmp "__tls_get_addr" → FreeSpec c.rt z.Sap → FreeSpec c.rt Sf → Sf + 80 ≤ z.Sap →
     ∃ (obl : Nat → List Region) (fx : Nat → List (BitVec 64 × Nat)) (F : FinG),
       F = finG c P σ l0 st.data.dmem obl fx z ∧ F.RowSetForm F.d ∧
-      Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+      Eventually (Host.step) (fun st' ↦ AtStop st' ∨
         ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem)
           (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
           (σ' : RtState) (pp : BitVec 64) (m : MachineData) (σE : RtState) (l : Nat → BitVec 64 × Nat),

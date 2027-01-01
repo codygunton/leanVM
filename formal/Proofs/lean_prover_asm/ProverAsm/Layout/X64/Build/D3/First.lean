@@ -68,7 +68,7 @@ theorem first_2009 {Gs : MachineState → Prop} {Stp : MachineState → Prop} [h
     (hA : AtB k σ0 1 (coldScratch tb off line) (onFoot a m0) (tb + addrOf inTaskDtpoffLabel) m0 c1038
       (PEAt (some n) rt S σ0 1 pool wp0 (tb + addrOf workerIdDtpoffLabel) (coldScratch tb off line) (onFoot a m0) k tb
         (tb + addrOf inTaskDtpoffLabel) m0) g s) :
-    Eventually (step1 Host.exe) (fun e ↦ Stp e ∨
+    Eventually (Host.step) (fun e ↦ Stp e ∨
       (∃ g s, Lone3 rt S σ0 n pool wp0 (tb + addrOf workerIdDtpoffLabel) tb off line (onFoot a m0) k m0 g s e) ∨
       Gs e ∨ First rt S σ0 n off tb line (onFoot a m0) k m0 e) s := by
   have h := F.buildPre

@@ -68,8 +68,8 @@ theorem point_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     {i : Nat} (hi : i < 6) {acc : Acc} {xs : Array EW} {s' : TState} {w : EW} {d : MachineData}
     (H : Weighted a m0 i acc xs s' w d)
     (cont : ∀ d', PointDone a heights m0 i acc xs s' w d' →
-      Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + b11Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
+      Eventually (Host.step) (Goal a s heights forms m0) ⟨d', Host.addrOf (k + b11Offset)⟩) :
+    Eventually (Host.step) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b9Offset)⟩ := by
   have hS := Pre.stack h
   have eo := evi_out h hi
   obtain ⟨hw8, hh30⟩ := height_word h H.bd hi

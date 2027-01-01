@@ -60,7 +60,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S S' : Nat} {σ : RtState} {sponge : S
 /-- **`into_proof` at its call** (6489 to 6492). -/
 theorem into_spec (hp : Placed code k) (hI : IntoProofSpec rt S') (hS' : intoProofStack S' + 8 ≤ S)
     (h1 : IntoPre rt S σ sponge proof openings h m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 6492) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 6492) ∧
       IntoPost rt S S' σ sponge proof openings h m st.data) ∨ AtStop st) ⟨m, Host.addrOf (k + 6489)⟩ := by
   have hSN := h1.rtPre.1.1
   have n3 := Fragment.sub_toNat hSN

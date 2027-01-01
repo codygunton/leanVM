@@ -152,7 +152,7 @@ theorem len_lt [Kraken.Labels] (hpre : NextPre rt S σ0 a m0) : a.subs.length < 
 
 /-- **From the entry**: `None`, or `c12`. -/
 theorem c0_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ NextPost rt S σ0 a m0 st.data) ∨
       ∃ g, At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c12 (P12 rt σ0 m0 a) g st (rtRel σ0.own))
       ⟨m0, Host.addrOf k⟩ := by

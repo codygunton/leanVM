@@ -50,14 +50,14 @@ def C307HandoffProvenanceCorrected [Host] : Prop :=
     sc.tbs 0 = tb → sc.off = off → S ≤ grindStack Sg + 8 →
     (∀ x, observeStack + 16 ≤ S → SitePre rt S σ sponge bytes openings heap x ps m →
       GrindReady rt Sg tb cell σ T p wp sc sponge bytes openings heap ps whirSite.frame m →
-      Eventually (step1 Host.exe)
+      Eventually (Host.step)
         (HandoffN kr kf (AtWhirReserve kr ks ka kg true)
           (fun s => s.pc = Host.addrOf (k + 3210) ∧
             GrindBack rt S Sg tb cell σ T p wp sc sponge bytes openings heap x ps m s.data) 2)
         ⟨m, Host.addrOf (k + 3193)⟩) ∧
     (∀ xs, addScalarStack Sa + 8 ≤ S →
       PolyPre rt S Sg tb cell σ T p wp sc sponge bytes openings heap xs ps m →
-      Eventually (step1 Host.exe)
+      Eventually (Host.step)
         (HandoffN kr kf (AtWhirReserve kr ks ka kg false)
           (fun s => s.pc = Host.addrOf (k + 7698) ∧
             PolyPost rt S Sg tb cell σ T p wp sc sponge bytes openings heap xs ps m s.data) (xs.length + 1))

@@ -152,7 +152,7 @@ private theorem trail_split {X Y : List MachineState} (h : Trail b T st) (e : b 
       obtain ⟨T1, h1, h2, h3, h4⟩ := ih h.2 e'
       exact ⟨q :: T1, by rw [h1]; rfl, by rw [h2]; rfl, ⟨h.1, h3⟩, h4⟩
 
-private theorem trail_init {l : List MachineState} {q : MachineState} (h : Trail a (l ++ [q]) st) : ∃ c, Trail a l c ∧ ∃ Q, step1 Host.exe c Q := by
+private theorem trail_init {l : List MachineState} {q : MachineState} (h : Trail a (l ++ [q]) st) : ∃ c, Trail a l c ∧ ∃ Q, Host.step c Q := by
   induction l generalizing a with
   | nil => exact ⟨a, rfl, h.1.1⟩
   | cons d l ih => obtain ⟨c, h1, h2⟩ := ih h.2; exact ⟨c, ⟨h.1, h1⟩, h2⟩
@@ -171,12 +171,12 @@ theorem Trace.shift (ht : Trace t) (p : Nat) : Trace fun k ↦ t (p + k) := fun 
 
 /-- **Each place `i` has a place `n ≤ i` with the same state, before which the machine did not stop.** At `n` the machine stops, or `n = i`. -/
 theorem Trace.trail (ht : Trace t) (i : Nat) : ∃ n ≤ i, (∀ j, n ≤ j → j ≤ i → t j = t n) ∧ Trail (t 0) (states t 0 n) (t n) := by
-  suffices h : ∃ n ≤ i, (∀ j, n ≤ j → j ≤ i → t j = t n) ∧ Trail (t 0) (states t 0 n) (t n) ∧ (n = i ∨ ¬ ∃ Q, step1 Host.exe (t n) Q) from h.imp fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
+  suffices h : ∃ n ≤ i, (∀ j, n ≤ j → j ≤ i → t j = t n) ∧ Trail (t 0) (states t 0 n) (t n) ∧ (n = i ∨ ¬ ∃ Q, Host.step (t n) Q) from h.imp fun _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
   induction i with
   | zero => exact ⟨0, Nat.le_refl _, fun j _ h ↦ by rw [Nat.le_zero.1 h], rfl, .inl rfl⟩
   | succ i ih =>
     obtain ⟨n, h1, h2, h3, h4⟩ := ih
-    by_cases hs : ∃ Q, step1 Host.exe (t n) Q
+    by_cases hs : ∃ Q, Host.step (t n) Q
     · obtain rfl := h4.resolve_right (not_not_intro hs)
       refine ⟨n + 1, Nat.le_refl _, fun j h h' ↦ by rw [Nat.le_antisymm h' h], ?_, .inl rfl⟩
       rw [states_succ, Nat.zero_add]
@@ -254,8 +254,8 @@ theorem OnEach.of_trace (h : ∀ t, Trace t → t 0 = st → ∃ n, Trail (t 0) 
   refine Classical.byContradiction fun hn ↦ ?_
   -- where `R` can still be missed, there is a next state where it can be missed, or the machine stops
   have next : ∀ x : { x : List MachineState × MachineState // ¬ OnEach R x.1 x.2 }, ∃ y : { x : List MachineState × MachineState // ¬ OnEach R x.1 x.2 },
-      ((∃ Q, step1 Host.exe x.1.2 Q) ∧ StepTo Host.exe x.1.2 y.1.2 ∧ y.1.1 = x.1.1 ++ [y.1.2]) ∨ ((¬ ∃ Q, step1 Host.exe x.1.2 Q) ∧ y = x) := fun ⟨x, hx⟩ ↦ by
-    by_cases hs : ∃ Q, step1 Host.exe x.2 Q
+      ((∃ Q, Host.step x.1.2 Q) ∧ StepTo Host.exe x.1.2 y.1.2 ∧ y.1.1 = x.1.1 ++ [y.1.2]) ∨ ((¬ ∃ Q, Host.step x.1.2 Q) ∧ y = x) := fun ⟨x, hx⟩ ↦ by
+    by_cases hs : ∃ Q, Host.step x.2 Q
     · obtain ⟨Q, hQ⟩ := hs
       refine Classical.byContradiction fun hc ↦ hx (.step (fun q ↦ Q q ∧ StepTo Host.exe x.2 q) (all_meet hQ) fun q hq ↦ Classical.byContradiction fun h ↦ hc ⟨⟨(x.1 ++ [q], q), h⟩, .inl ⟨⟨Q, hQ⟩, hq.2, rfl⟩⟩)
     · exact ⟨⟨x, hx⟩, .inr ⟨hs, rfl⟩⟩

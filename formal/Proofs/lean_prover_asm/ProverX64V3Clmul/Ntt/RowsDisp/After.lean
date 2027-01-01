@@ -86,7 +86,7 @@ theorem PoolSite.run {st : MachineState} (h : PoolSite X c ls σ st.data) (L : c
     (hJ : ∀ o m, DrainEntry X c k S ls σ st.data o m → ∀ slot : BitVec 64 → Prop,
       (∀ q, slot q → scratchRet c.m0 c.S q) → ∀ stk mem D, D = c.disp X S σ ls m slot stk mem → EntryAt D →
       BarFix D → ProverAsm.Runtime.Placed D.S D.T D.stk D.σ D.m D.mem → LocalJob D True False R W Q n (B D)) :
-    Eventually (step1 Host.exe) (fun s => AtStop s ∨ Joined X c k O Q st.data s) st := by
+    Eventually (Host.step) (fun s => AtStop s ∨ Joined X c k O Q st.data s) st := by
   have hB2 : c.fbase.toNat + 616 ≤ 2 ^ 64 := hp.fr_nw
   refine (h.to_drain hk hX hp hS hbud hpc).bind fun o ⟨_, E⟩ => ?_
   generalize c.poView X k S σ.thr o.data = m at E

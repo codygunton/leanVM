@@ -73,7 +73,7 @@ theorem Call.s842 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hsh : c.OffShared it)
     (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
     (h : c.AtM k it c842 (fun _ => True) s) :
-    Eventually (step1 Host.exe) (fun s => c.AtM k it c1160m c.NoDeep s ∨ c.AtM k it c892 c.Deep0 s) s := by
+    Eventually (Host.step) (fun s => c.AtM k it c1160m c.NoDeep s ∨ c.AtM k it c892 c.Deep0 s) s := by
   obtain ⟨g, σ, ls, hA0, hL, hR⟩ := h
   have hA := Call.at842v hA0
   have hT := hA.p.1
@@ -92,7 +92,7 @@ theorem Call.s842 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     omega
   have go : ∀ {S : SState} {st : MachineState} {p : Sym}, Match E S st.data → st.pc = Host.addrOf (k + c892.i) →
       MidOk (σ892 p) c842v c892 S → c.ds < c.a.N → (p.eval E).toNat = planParLog c.T c.a.N →
-      Eventually (step1 Host.exe) (fun s => c.AtM k it c1160m c.NoDeep s ∨ c.AtM k it c892 c.Deep0 s) st := by
+      Eventually (Host.step) (fun s => c.AtM k it c1160m c.NoDeep s ∨ c.AtM k it c892 c.Deep0 s) st := by
     intro S st p hm hpc hok hlt hpar
     have hf : (deferS.eval E).toNat % 256 = 1 := by
       rw [defer_byte, h21, h26, ite_eq_left ⟨hds0, hlt⟩]
@@ -178,7 +178,7 @@ theorem Call.upd892 {g : Nat → BitVec 64} {s : MachineState} {j : Nat} {x : Bi
 the way. -/
 theorem Call.s892 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
-    (h : c.AtM k it c892 c.Deep0 s) : Eventually (step1 Host.exe) (c.AtM k it c1021 c.Deep) s := by
+    (h : c.AtM k it c892 c.Deep0 s) : Eventually (Host.step) (c.AtM k it c1021 c.Deep) s := by
   obtain ⟨g, σ, ls, hA, hL, hR⟩ := h
   obtain ⟨hds0, -⟩ := hp.ds_pos
   obtain ⟨_, _, -, -, hwin, -, hsN, hN63, -⟩ := hp.args
@@ -250,7 +250,7 @@ theorem Call.s892 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     mid_header hp hit hin hs hc rfl hA1 hL (by decide) hwin.2.2.2.1
   have go : ∀ {S : SState} {st : MachineState} {n : Sym}, Match E S st.data → st.pc = Host.addrOf (k + c1021.i) →
       MidOk (σ1021 n) c892 c1021 S → n.eval E = BitVec.ofNat 64 t →
-      Eventually (step1 Host.exe) (c.AtM k it c1021 c.Deep) st := by
+      Eventually (Host.step) (c.AtM k it c1021 c.Deep) st := by
     intro S st n hm hpc hok hn
     have a91 : BinOp.apply .sub .W64 (E.vars 21) (ltS.eval E) = BitVec.ofNat 64 (c.a.N - lt) := by
       rw [v21, eL]

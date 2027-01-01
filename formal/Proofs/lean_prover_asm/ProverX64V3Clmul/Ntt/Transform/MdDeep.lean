@@ -183,7 +183,7 @@ theorem Call.deepEnv {B : Cut2} (hBr : B.rs = gaRs) (hBw : ∀ w ∈ deepW, w �
 theorem Call.s842_1021 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hsh : c.OffShared it)
     (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
-    (h : c.AtM k it c842 (fun _ => True) s) : Eventually (step1 Host.exe) (c.MidEnd k it) s := by
+    (h : c.AtM k it c842 (fun _ => True) s) : Eventually (Host.step) (c.MidEnd k it) s := by
   refine (Call.s842 hp hk hit harg hsh hin hs hc hcp h).bind fun s1 h1 => ?_
   rcases h1 with h1 | h1
   · exact .done _ (.inl h1)
@@ -195,7 +195,7 @@ theorem Call.s842_1021 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tr
 theorem Call.s820r_1021 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hsh : c.OffShared it)
     (hin : c.InlShared it) (hs : c.PubShared it) (hc : c.CallerOff it) (hcp : c.CallerPool it) {s : MachineState}
-    (h : c.AtM k it c820r (fun _ => True) s) : Eventually (step1 Host.exe) (c.MidEnd k it) s :=
+    (h : c.AtM k it c820r (fun _ => True) s) : Eventually (Host.step) (c.MidEnd k it) s :=
   (Call.s820r hp hk hit hin hs hc hcp h).bind fun _ h1 => Call.s842_1021 hp hk hit harg hsh hin hs hc hcp h1
 
 /-- **From 820 after a transpose with no gathered pass**, through `replicate`, to the deep pass's dispatch, or to 1160.
@@ -206,7 +206,7 @@ theorem Call.s820_1021 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Tr
     (hS : Sr + 624 ≤ c.S) (hF : FnSpec c.rt Sr c.cell (c.sc.tbs 0) c.sc.off)
     (he : it = c.sc.tbs 0 + addrOf inTaskDtpoffLabel)
     (hds : planDeepStart c.T c.a.N c.a.numNtts c.a.start ≤ c.a.start) {s : MachineState} (h : c.At820t k it s) :
-    Eventually (step1 Host.exe) (c.MidEnd k it) s :=
+    Eventually (Host.step) (c.MidEnd k it) s :=
   (Call.s820t hp hk hit harg hsh hs hin hc hcp hv hS hF he hds h).bind fun _ h1 =>
     (Call.s841 hp hk hit hin hs hc hcp h1).bind fun _ h2 => Call.s842_1021 hp hk hit harg hsh hin hs hc hcp h2
 

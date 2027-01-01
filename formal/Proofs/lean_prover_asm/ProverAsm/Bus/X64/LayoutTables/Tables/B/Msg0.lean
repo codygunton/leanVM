@@ -33,7 +33,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {m0 : Machine
 /-- **The lanes on the frame**, from `bBC` to `mH 0`. -/
 theorem bBC_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 bBC (GFacts rt σ0 m0 12 rBB []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 (mH 0) (GFacts rt σ0 m0 12 (rBM 0) []) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 (mH 0) (GFacts rt σ0 m0 12 (rBM 0) []) g' st') st := by
   have hA0 : Std0 bBC = true := by decide +kernel
   refine walkB (cs := cutsBM) hp hpre hS hA hA0 (by decide +kernel) cutB_labs (fun w hw => (List.mem_filter.mp hw).1)
     wBBC ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩

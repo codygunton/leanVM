@@ -82,7 +82,7 @@ theorem EvAt.grow [ObPin] (hL : Layout c) (hK : KitImage c) (htb0 : DlogTableAt 
       (∀ l : List Region, l ⊆ own ++ ab → ∀ q, InRegions l q →
         st'.data.dmem.get? q = st1.data.dmem.get? q) →
       (∀ q, InRegions c.KS.ro q ∨ c.KS.reads q → st'.data.dmem.get? q = st1.data.dmem.get? q) →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st1 := by
   have hRg := regions_of hg hrs
   set E := A.envAt c.k g st.data with hEd
   have hreg0 : (A.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hRg]; rfl

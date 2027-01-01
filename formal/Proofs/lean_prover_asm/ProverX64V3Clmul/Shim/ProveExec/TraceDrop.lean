@@ -37,7 +37,7 @@ variable [Host] {code : List Directive} {k S Sf i kt : Nat} {l : Label} {rt : Ru
 
 /-- **A direct call** (`callq f`), from a state whose stack has `S + 8` bytes. -/
 theorem dir_edge (hp : NativeRustcX64.Placed code k) (hok : callOk code i (init [8] [(.rsp, .ptr 0 8)]) l = true) (hs : StackOk st.data (S + 8))
-    (hpc : st.pc = Host.addrOf (k + i)) : step1 Host.exe st (Edge k i l st.data) := by
+    (hpc : st.pc = Host.addrOf (k + i)) : Host.step st (Edge k i l st.data) := by
   obtain ⟨m, pc⟩ := st
   subst hpc
   refine callOk_step hp hok (rs := []) (wf_of_list (fun x hx => ?_) (List.pairwise_singleton _ _)) ?_
@@ -53,7 +53,7 @@ theorem trace_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.P
     (hdf : st.data.df = false) (hT : Drop.Trace.CapOk st.data.dmem (rspOf st.data + 536#64))
     (hR : Regions σ st.data (S + 8) ((rspOf st.data + 536#64, 224) :: traceBlocks st.data.dmem (rspOf st.data + 536#64)))
     (hl : ∀ b ∈ traceBlocks st.data.dmem (rspOf st.data + 536#64), b ∈ σ.live) :
-    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2658) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
+    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 2658) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧
       (∀ r ∈ savedRegs, s.data.regs.get64 r = st.data.regs.get64 r) ∧ ∃ σ', RtPre rt (S + 8) σ' s.data ∧
         σ'.live = (traceBlocks st.data.dmem (rspOf st.data + 536#64)).foldl List.erase σ.live ∧
         ∀ q, (st.data.dmem.get? q).isSome → ¬ σ.own q → ¬ scratchRet st.data (S + 8) q →

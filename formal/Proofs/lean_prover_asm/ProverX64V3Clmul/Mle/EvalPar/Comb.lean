@@ -361,10 +361,10 @@ theorem body_spec (hp : Placed code k) (g : CGeo m0 sl T d) {j : Nat} {st : Mach
     (hz3 : Z3 (st.data.zmms.get512 .mm3) (accOf d sl (2 * j)))
     (hz0 : Zero512 (st.data.zmms.get512 .mm0)) (hz1 : Zero512 (st.data.zmms.get512 .mm1))
     {R : MachineState → Prop}
-    (next : ∀ st', AtLoop k m0 sl T d (j + 1) st' → Eventually (step1 Host.exe) R st')
-    (odd : ∀ st', AtOdd k m0 sl T d st' → Eventually (step1 Host.exe) R st')
-    (fin : ∀ st', AtEnd k m0 sl T d st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (next : ∀ st', AtLoop k m0 sl T d (j + 1) st' → Eventually (Host.step) R st')
+    (odd : ∀ st', AtOdd k m0 sl T d st' → Eventually (Host.step) R st')
+    (fin : ∀ st', AtEnd k m0 sl T d st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hjj : 256 * j + 256 ≤ 128 * T := by omega
   have hT64 : 128 * T ≤ 2 ^ 64 := by have := g.snw; unfold NoWrap at this; omega
   set b := sl + BitVec.ofNat 64 (256 * j) with hb
@@ -538,10 +538,10 @@ theorem third_eval [Kraken.Labels] {env : Env} {x o : Nat} {c : Bool} (hc : c = 
 /-- **The loop's head**: a pair's tags and their third limbs, to the body. -/
 theorem loop_step (hp : Placed code k) (g : CGeo m0 sl T d) {j : Nat} {st : MachineState}
     (h : AtLoop k m0 sl T d j st) {R : MachineState → Prop}
-    (next : ∀ st', AtLoop k m0 sl T d (j + 1) st' → Eventually (step1 Host.exe) R st')
-    (odd : ∀ st', AtOdd k m0 sl T d st' → Eventually (step1 Host.exe) R st')
-    (fin : ∀ st', AtEnd k m0 sl T d st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (next : ∀ st', AtLoop k m0 sl T d (j + 1) st' → Eventually (Host.step) R st')
+    (odd : ∀ st', AtOdd k m0 sl T d st' → Eventually (Host.step) R st')
+    (fin : ∀ st', AtEnd k m0 sl T d st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hjj : 256 * j + 256 ≤ 128 * T := by have := h.lt; omega
   set b := sl + BitVec.ofNat 64 (256 * j) with hb
   obtain ⟨hbm, hbnw, hap⟩ := g.sub (o := 256 * j) (n := 256) hjj (by decide)
@@ -592,7 +592,7 @@ theorem loop_step (hp : Placed code k) (g : CGeo m0 sl T d) {j : Nat} {st : Mach
       ∀ st1 : MachineState, Match env S' st1.data →
       c0 = decide (wordOf d (b + BitVec.ofNat 64 (128 * 0)) 8 % 2 = 0) →
       c1 = decide (wordOf d (b + BitVec.ofNat 64 (128 * 1)) 8 % 2 = 0) →
-      st1.pc = Host.addrOf (k + 358) → Eventually (step1 Host.exe) R st1 := by
+      st1.pc = Host.addrOf (k + 358) → Eventually (Host.step) R st1 := by
     intro S' hS' c0 c1 hdi h8 st1 hm1 hc0 hc1 hpc1
     obtain ⟨hcx, hdx, hsi, hsp, hmem1, hz0, hz1, hz3, hkeep⟩ := comb2Facts S' hS'
     have hkr : ∀ r ∈ [Reg64.rax, .rbx, .r9, .r13], reg st1.data r = reg st.data r :=
@@ -643,8 +643,8 @@ variable [Host] {k : Nat} {m0 : MachineData} {sl : BitVec 64} {T : Nat} {d : Dat
 /-- **The last slot**, `T` odd: folded in, to the frees. -/
 theorem odd_spec (hp : Placed code k) (g : CGeo m0 sl T d) {st : MachineState}
     (h : AtOdd k m0 sl T d st) {R : MachineState → Prop}
-    (fin : ∀ st', AtEnd k m0 sl T d st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (fin : ∀ st', AtEnd k m0 sl T d st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hT1 := g.T1
   set b := sl + BitVec.ofNat 64 (128 * (T - 1)) with hb
   obtain ⟨hbm, hbnw, hap⟩ := g.sub (o := 128 * (T - 1)) (n := 128) (by omega) (by decide)
@@ -741,8 +741,8 @@ theorem odd_spec (hp : Placed code k) (g : CGeo m0 sl T d) {st : MachineState}
 
 /-- **The loop**, from the pair `j`: to the frees, through the last slot when `T` is odd. -/
 theorem loop_spec (hp : Placed code k) (g : CGeo m0 sl T d) {R : MachineState → Prop}
-    (fin : ∀ st', AtEnd k m0 sl T d st' → Eventually (step1 Host.exe) R st') :
-    ∀ n j st, T / 2 = j + 1 + n → AtLoop k m0 sl T d j st → Eventually (step1 Host.exe) R st := by
+    (fin : ∀ st', AtEnd k m0 sl T d st' → Eventually (Host.step) R st') :
+    ∀ n j st, T / 2 = j + 1 + n → AtLoop k m0 sl T d j st → Eventually (Host.step) R st := by
   intro n
   induction n with
   | zero =>
@@ -833,8 +833,8 @@ theorem comb_spec (hp : Placed code k) {it : BitVec 64} {st : MachineState}
     (h96 : WordAt st.data.dmem (fb m0 + BitVec.ofNat 64 96) 8 (128 * T)) {R : MachineState → Prop}
     (cont : ∀ st', AtEnd k m0 sl T st'.data.dmem st' →
       (∀ q, q ≠ it → st'.data.dmem.get? q = st.data.dmem.get? q) → st'.data.dmem.get? it = some 0 →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hT1 := g.T1
   set env := Env.ofMachine st.data [(fb m0, 312), (it, 1)] (fun _ ↦ 0) 0 with henv
   have hwf : env.WFRo := (Env.wf_of (env := env) ⟨⟨g.fm, g.fnw⟩,
@@ -877,7 +877,7 @@ theorem comb_spec (hp : Placed code k) {it : BitVec 64} {st : MachineState}
   unfold NoWrap at hnw
   have fin : ∀ st', (∀ q, q ≠ it → st'.data.dmem.get? q = st.data.dmem.get? q) →
       st'.data.dmem.get? it = some 0 → AtEnd k m0 sl T st'.data.dmem st' →
-      Eventually (step1 Host.exe) R st' := fun st' hag hit he ↦ cont st' he hag hit
+      Eventually (Host.step) R st' := fun st' hag hit he ↦ cont st' he hag hit
   have hS : ∀ S' ∈ [wDone.S1, wDone.S2], S'.mem = [⟨1, 0, 1, .lit 0⟩] → ∀ st1 : MachineState,
       Match env S' st1.data → CGeo m0 sl T st1.data.dmem ∧ (∀ q, q ≠ it → st1.data.dmem.get? q = st.data.dmem.get? q) ∧
         st1.data.dmem.get? it = some 0 := fun S' hS' hmem st1 hm1 ↦ by
@@ -886,7 +886,7 @@ theorem comb_spec (hp : Placed code k) {it : BitVec 64} {st : MachineState}
   -- Every path from the end keeps memory and `IN_TASK`: the end's continuation.
   have keep : ∀ {st1 : MachineState}, CGeo m0 sl T st1.data.dmem →
       (∀ q, q ≠ it → st1.data.dmem.get? q = st.data.dmem.get? q) → st1.data.dmem.get? it = some 0 →
-      ∀ st', AtEnd k m0 sl T st1.data.dmem st' → Eventually (step1 Host.exe) R st' := by
+      ∀ st', AtEnd k m0 sl T st1.data.dmem st' → Eventually (Host.step) R st' := by
     intro st1 _ hag hit st' he
     have hd := he.mem
     exact fin st' (fun q hq ↦ by rw [hd]; exact hag q hq) (by rw [hd]; exact hit) (by rw [hd]; exact he)

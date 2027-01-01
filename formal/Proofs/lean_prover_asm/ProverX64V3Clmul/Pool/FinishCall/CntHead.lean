@@ -223,7 +223,7 @@ theorem cnt_head {Stp : MachineState → Prop} [AllocEnds Stp] (hp : Placed code
     {d : DataMem} (h : CntSite rt S Sa R it cell base rs tot seg L P T σ tbs off lines d)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3849)) (hd : st.data.dmem = d)
     (hrsp : reg st.data .rsp = R) (hrax : reg st.data .rax = it) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ CHead k rt Sa R it base L σ d st st') st := by
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ CHead k rt Sa R it base L σ d st st') st := by
   subst hd
   have hF := h.frame
   have hsa := h.sa

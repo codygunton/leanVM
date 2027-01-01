@@ -94,7 +94,7 @@ theorem skip_phase_placed (hp : Placed ProverProveLayer.code k) (hp1 : Placed Sk
     {V : WitV} (hV : M.blocks = blocksOf V) {claim : KeccakClaim} {tb : ℕ → ℕ → Limbs} {binary : Array E}
     (C : SkipClaim M s bin claim tb binary) {st : MachineState}
     (H : SkipPhase c M (WitAt q V) (WitFp q V) W R q G lg gcap s bin σ lines st.data) (hpc : st.pc = Host.addrOf (k + 2425)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       (st'.pc = Host.addrOf (k + 2952) ∧ ∃ Z σ', PhaseOut c M G gcap s bin σ lines st.data Z σ' st'.data ∧
         SumsE st'.data.dmem Z (Layer.skipSums M.W M.step claim s.toE binary)) ∨
       ∃ p σ1 s1, AtStart k c (Plain c σ st.data) M (WitAt q V) (WitFp q V) W R q G σ lines st.data p σ1 s1 ∧

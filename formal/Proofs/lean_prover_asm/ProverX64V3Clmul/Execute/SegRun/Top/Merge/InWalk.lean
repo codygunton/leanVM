@@ -207,7 +207,7 @@ structure ScanAt (c : Ctx) (L i : Nat) (ob : BitVec 64) (d : DataMem) (st : Mach
 /-- **From 2131 to the scan** at output `0`. -/
 theorem in_scan (hp : Placed code c.k) (hL : Layout c) {st : MachineState}
     (h : InPre c L nc nd ob cp dp fp nf sr dn st) :
-    Eventually (step1 Host.exe) (ScanAt c L 0 ob st.data.dmem) st := by
+    Eventually (Host.step) (ScanAt c L 0 ob st.data.dmem) st := by
   obtain ⟨hm, hnw⟩ := h.frame
   let env : Env := Env.ofMachine st.data [(c.R - 8#64, 2456)] (fun _ ↦ 0)
     (Host.addrOf (c.k + 0)).toBitVec
@@ -276,7 +276,7 @@ theorem inScan_walk (hp : Placed code c.k) {d : DataMem} {st0 : MachineState} (h
     (h : InPre c L nc nd ob cp dp fp nf sr dn st0)
     (hsome : ∀ j < L, ∃ v, WordAt st0.data.dmem (slot ob j) 8 v ∧ v < 2 ^ 63) :
     ∀ (m i : Nat) (st : MachineState), i + m = L → 0 < m → ScanAt c L i ob d st →
-      Eventually (step1 Host.exe) (InPost c L nc nd ob cp dp fp nf sr dn d) st := by
+      Eventually (Host.step) (InPost c L nc nd ob cp dp fp nf sr dn d) st := by
   subst hd
   obtain ⟨hmF, hnwF⟩ := h.frame
   have hlow := h.obLow

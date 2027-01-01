@@ -851,7 +851,7 @@ theorem closure_spec (hp : Placed code k) {rt : Runtime} {Sc : Nat} (hcal : Call
 /-- **The closure from the runtime state `σ`, for `n` flags, with its exact stop**: it stops only if `Full` holds. -/
 @[expose] def ClosureAt (rt : Runtime) (Sc : Nat) (σ : RtState) (n : Nat) (Full : Prop) : Prop :=
   ∀ c nptr lock m, nptr ≠ 0 → ClosurePre rt Sc σ c nptr lock n m →
-    Eventually (step1 Host.exe) (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ (AtStop st ∧ Full))
+    Eventually (Host.step) (fun st ↦ RetOf (ClosurePost rt Sc σ c lock n) m st ∨ (AtStop st ∧ Full))
       ⟨m, Kraken.label! claimOnceClosureLabel⟩
 
 /-- `ClosureAt` from a `calloc` of `n` bytes that fails only if `Full` holds. -/

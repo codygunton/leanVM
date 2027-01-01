@@ -48,8 +48,8 @@ theorem run_plain {ds : List Directive} {o : Nat} {S' : SState} {ex : Exit} {σ 
     (hex : ∀ l, ex ≠ .call l) (hst : At k c σ h t tb o st) (hmem : S'.mem = [])
     (cont : ∀ st', PcOk (Env.ofMachine st.data []) ex (Host.addrOf (k + o + ds.length)) st' →
       (∀ r v, S'.reg r = some v → reg st'.data r = v.eval (Env.ofMachine st.data [])) →
-      st'.data.dmem = st.data.dmem → st'.data.df = st.data.df → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      st'.data.dmem = st.data.dmem → st'.data.df = st.data.df → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   FindProof.run_block hk hx (Env.wf_of (env := Env.ofMachine st.data []) trivial .nil)
     (fun l h ↦ absurd h (hex l)) hst.pc
     (match_ofMachine trivial trivial trivial trivial trivial) fun st' hm hpc hdf ↦
@@ -72,10 +72,10 @@ theorem probe6 (hp : Placed code k) (C : Ctx c) {σ : RtState} {h : GPowHdr}
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 (FindProof.homeOf (idxOf h t) y))
     (hr8 : reg st.data .r8 = BitVec.ofNat 64 (idxOf h t).n)
     (hmiss : ∀ st', At k c σ h t tb b12Offset st' → PRegs c h t y dx st'.data →
-      t.index.find (FindProof.kOf y) = none → Eventually (step1 Host.exe) R st')
+      t.index.find (FindProof.kOf y) = none → Eventually (Host.step) R st')
     (hfound : ∀ st', At k c σ h t tb b14Offset st' → reg st'.data .rdx = dx →
-      (t.index.find (FindProof.kOf y)).isSome → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (t.index.find (FindProof.kOf y)).isSome → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have cr := hst.cr
   have hco := idx_at cr
   have hnle := hco.n_le
@@ -254,10 +254,10 @@ theorem probe (hp : Placed code k) (C : Ctx c) {σ : RtState} {h : GPowHdr}
     (hrdi : reg st.data .rdi = BitVec.ofNat 64 (FindProof.homeOf (idxOf h t) y))
     (hr8 : reg st.data .r8 = BitVec.ofNat 64 (idxOf h t).n) (hr9 : reg st.data .r9 = FindProof.mixB y)
     (hmiss : ∀ st', At k c σ h t tb b12Offset st' → PRegs c h t y dx st'.data →
-      t.index.find (FindProof.kOf y) = none → Eventually (step1 Host.exe) R st')
+      t.index.find (FindProof.kOf y) = none → Eventually (Host.step) R st')
     (hfound : ∀ st', At k c σ h t tb b14Offset st' → reg st'.data .rdx = dx →
-      (t.index.find (FindProof.kOf y)).isSome → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (t.index.find (FindProof.kOf y)).isSome → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have cr := hst.cr
   have hco := idx_at cr
   have hlt := hco.home_lt y

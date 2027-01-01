@@ -47,7 +47,7 @@ run is set to `end`, `end`'s block is given back. -/
 theorem counts_stage [ObPin] (C : Callees c) (hcb : HeadBy s) (hg : BaseG c it g)
     (h : EvAt c 3480 s t yp p n j es' bl own ab σ tb [] m st)
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       ∃ bl' σ' tb', OutDone c s t yp p n j es' bl' own σ' tb' st') st :=
   mergeEnd_walk C.code C.layout C.kit C.table0 C.grow C.free hcb hg h hA (fun _ ↦ .inl) fun bl' σ' tb' _ h ↦
     .done _ (.inr ⟨bl', σ', tb', h⟩)

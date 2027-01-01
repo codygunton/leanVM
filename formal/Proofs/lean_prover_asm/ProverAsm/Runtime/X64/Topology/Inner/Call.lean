@@ -128,7 +128,7 @@ theorem St.cpyB (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx r
     (hb : (a, len) ∈ L) {o : Nat} (hpos : 0 < n) (hn : o + n ≤ len) (hdi : reg st.data .rdi = a + BitVec.ofNat 64 o)
     (hsi : reg st.data .rsi = s) (hdx : (reg st.data .rdx).toNat = n) (hsm : Mapped st.data.dmem s n) (hsw : NoWrap s n)
     (hso : ∀ i < n, ¬ InBlks L (s + BitVec.ofNat 64 i)) (hks : fsOk F (kept F ex) [] = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' ↦ Back rt S F k σ0 take R gs m0 ex ws j L st' ∧
+    Eventually (Host.step) (fun st' ↦ Back rt S F k σ0 take R gs m0 ex ws j L st' ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       BytesAt st'.data.dmem (a + BitVec.ofNat 64 o) (NativeRustcX64.bytesOf st.data.dmem s n) ∧
       ∀ p, InBlks L p → ¬ InRange (a + BitVec.ofNat 64 o) n p → st'.data.dmem.get? p = st.data.dmem.get? p) st := by
@@ -179,7 +179,7 @@ theorem St.cpyF (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx r
     (hdx : (reg st.data .rdx).toNat = n) (hsm : Mapped st.data.dmem s n) (hsw : NoWrap s n)
     (hso : ∀ i < n, ¬ scratchRet m0 S (s + BitVec.ofNat 64 i)) (ex' : List (Nat × BitVec 64))
     (hsub : ∀ q ∈ ex', q ∈ ex) (hf : fsOk F (kept F ex') [(o, len)] = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ Back rt S F k σ0 take R gs m0 ex' ws j L st' ∧
+    Eventually (Host.step) (fun st' ↦ Back rt S F k σ0 take R gs m0 ex' ws j L st' ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       ∀ p, InBlks L p → st'.data.dmem.get? p = st.data.dmem.get? p) st := by
   have hok := h.callOk c hS (tk := L) (L' := []) (by rw [List.append_nil])
@@ -247,7 +247,7 @@ theorem St.utf8 (h : St rt S F σ0 take R gs m0 0 σ L ex ws st.data) (c : Ctx r
     (hdi : reg st.data .rdi = fr F m0 + BitVec.ofNat 64 o) (hsi : reg st.data .rsi = p)
     (hdx : (reg st.data .rdx).toNat = n) (ex' : List (Nat × BitVec 64)) (hsub : ∀ q ∈ ex', q ∈ ex)
     (hf : fsOk F (kept F ex') [(o, 24)] = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ Back rt S F k σ0 take R gs m0 ex' ws j L st' ∧
+    Eventually (Host.step) (fun st' ↦ Back rt S F k σ0 take R gs m0 ex' ws j L st' ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       (∀ q, InBlks L q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
       ∃ w, WordAt st'.data.dmem (fr F m0 + BitVec.ofNat 64 o) 8 w ∧ (w = 0 → StrAt st'.data.dmem p n)) st := by

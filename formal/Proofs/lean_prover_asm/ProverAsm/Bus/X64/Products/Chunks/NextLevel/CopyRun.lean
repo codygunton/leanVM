@@ -61,8 +61,8 @@ theorem copy_call (hmc : MemcpySpec rt Sm)
       SameOutside st.data.dmem st'.data.dmem
         (fun q ↦ InRange (dOf y t + BitVec.ofNat 64 c) n q ∨ Wc m S q) →
       Kept st.data.dmem st'.data.dmem → (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) →
-      st'.data.df = false → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.data.df = false → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have N := hx.copyNums ht
   have := N.fN; have := N.rN; have := N.rS; have := N.hS; have := N.cf; have := N.L1; have := N.dN
   have := hx.st.1
@@ -115,7 +115,7 @@ theorem copy1 (hp : Placed code k) (hmc : MemcpySpec rt Sm)
     {d0 : DataMem} {st5 : MachineState} (hr : PiRet k S m y cur t d0 st5)
     (hk5 : Kept m.dmem st5.data.dmem)
     (hd5 : ∀ q, ¬ scratch m S q → ¬ y.Dst q → st5.data.dmem.get? q = m.dmem.get? q) :
-    Eventually (step1 Host.exe) (fun st ↦ AtStop st ∨
+    Eventually (Host.step) (fun st ↦ AtStop st ∨
       (st.pc = Host.addrOf (k + 113) ∧ Stage m S y t (hof y t) st5.data.dmem st.data)) st5 := by
   have N := hx.copyNums ht
   have := N.fN; have := N.rN; have := N.rS; have := N.hS; have := N.cf; have := N.L1; have := N.dN
@@ -207,7 +207,7 @@ theorem copy_mid (hp : Placed code k)
     (hx : Hyp rt σ T tbs dtp lines S Spi Sm y a h cp cur inputs cl m) {t : Nat} (ht : t < cl.stop)
     {d5 : DataMem} (hk5 : Kept m.dmem d5) {st : MachineData}
     (hs : Stage m S y t (hof y t) d5 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 20) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 20) ∧
       Stage m S y t (hof y t + bof y t) d5 st'.data ∧ reg st'.data .rax = BitVec.ofNat 64 (bof y t))
       ⟨st, Host.addrOf (k + 113)⟩ := by
   have N := hx.copyNums ht

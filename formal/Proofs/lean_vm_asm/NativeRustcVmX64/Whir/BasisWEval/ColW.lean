@@ -54,8 +54,8 @@ theorem col_weight (hp : Placed code k) (h : In m0 ba b v)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b16Offset)) (ha : A16 m0 ba b v i pl st.data)
     {R : MachineState → Prop}
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + b10Offset) →
-      Mid m0 ba b v i (i + 1) st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Mid m0 ba b v i (i + 1) st'.data → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hf := ha.outer.base.fr
   have hi := ha.ilt
   let col := v.cs[i].column

@@ -112,7 +112,7 @@ theorem entry_at (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) :
 
 /-- **From the entry**: the outer loop's head at step `1`. -/
 theorem entry_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => ∃ g, At2 k m0 48 (Out S m0) (Hs m0 xs.length) h (PH rt σ sizes xs m0) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre hS

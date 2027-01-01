@@ -250,7 +250,7 @@ structure AtStart (k : Nat) (c : DispCtx) (X : BitVec 64 → Prop) (M : SkipMode
 theorem start_run (hp : Placed ProverProveLayer.code k) {Si : Nat} (hSi : Si + 8 ≤ c.S)
     (hpm : PosixMemalignSpec c.rt Si) (hwf : WitFrame WitInv WitFp) {st : MachineState}
     (H : SkipStart c X M WitInv WitFp W R q G lg σ lines st.data) (hpc : st.pc = Host.addrOf (k + 2425)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ p σ', AtStart k c X M WitInv WitFp W R q G σ lines st.data p σ' st') st := by
   have hI := H.head
   have hf := hI.fr

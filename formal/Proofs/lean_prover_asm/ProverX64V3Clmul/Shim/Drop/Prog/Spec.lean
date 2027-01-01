@@ -30,7 +30,7 @@ include C
 
 /-- **The end** (`b31` to `b33`): the outer buffer freed by a tail call of `free`, or the return. -/
 theorem Cx.s_end (E' : EAt rt S σ a m0 mp st) (hpc : st.pc = Host.addrOf (k + b31Offset)) :
-    Eventually (step1 Host.exe) (Done pF rt S σ (programBlocks m0.dmem a) m0) st := by
+    Eventually (Host.step) (Done pF rt S σ (programBlocks m0.dmem a) m0) st := by
   have T := E'.tail
   have hwf := wf2 (ret := 0) (a := (a, 216)) (b := got) (C.frmOk T) (C.pArea T) (C.gotArea T) C.p_got
   have hm := m_t T.rsp 0 E'.l16 fun _ hj ↦ C.got_byte T hj
@@ -97,7 +97,7 @@ theorem prog_spec (hp : Placed ProverX64V3Clmul.Isa.ProgramProgramProgram.code k
   -- From `b2` on.
   have rest : ∀ st', Tail pF rt S σ (programBlocks m0.dmem a) m0 st1.data (b1s m0 a) st' →
       st'.data.regs.get64 .r13 = a → st'.pc = Host.addrOf (k + b2Offset) →
-      Eventually (step1 Host.exe) (Done pF rt S σ (programBlocks m0.dmem a) m0) st' :=
+      Eventually (Host.step) (Done pF rt S σ (programBlocks m0.dmem a) m0) st' :=
     fun st2 T2 h2 hpc2 ↦ C.s_b2 T2 h2 hpc2 fun st3 T3 h3 hpc3 ↦ C.s_fn T3 h3 hpc3 fun st4 T4 h4 h4' hpc4 ↦
       C.s_bufs T4 h4 h4' hpc4 fun st5 T5 h5 hpc5 ↦ C.s_bc T5 h5 hpc5 fun st6 E6 hpc6 ↦ C.s_end E6 hpc6
   by_cases h0 : pf m0 a 0 = 0

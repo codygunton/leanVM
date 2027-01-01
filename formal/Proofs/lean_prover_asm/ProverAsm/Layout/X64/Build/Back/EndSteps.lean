@@ -165,7 +165,7 @@ theorem rem_free (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBui
     (hl : lf.Holds (A.envAt cd g st.data) cd st1) (hrdi : reg st1.data .rdi = y.1)
     (hrest : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (A.envAt cd g st.data).regions[r]? = some (b, n) → 23 ≤ r → ∀ i < n,
       ∃ x ∈ rem, InRange x.1 x.2 (b + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 B (fun g' d ↦ EndM Q rt S σ0 T pool wp cell sc a cd tb m0 rem
+    Eventually (Host.step) (fun st2 ↦ ∃ g', AtT cd m0 B (fun g' d ↦ EndM Q rt S σ0 T pool wp cell sc a cd tb m0 rem
         g' d ∧
       g' = gOf (σB { B := B, call := some "free" } lf.S) (A.envAt cd g st.data)) g' st2) st1 := by
   have hS8 : 8 ≤ S := by omega

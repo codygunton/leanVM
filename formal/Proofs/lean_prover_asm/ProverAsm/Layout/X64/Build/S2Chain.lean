@@ -131,7 +131,7 @@ theorem edgeStep (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
           m0 σ st1.data → X g σ st.data →
       KeepsB σs m0 σ σ st.data st1.data → Kept st.data.dmem st1.data.dmem →
       X' (gOf (σOfX [] B lf.S) (A.envAt k g st.data)) σ st1.data) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ Stp st2) st := by
   refine walkS2 hp hA hw hf fun lf hl hf st1 hh => ?_
   rcases leafA_cases hf with hst | ⟨hstop, hchk⟩
@@ -178,7 +178,7 @@ theorem mallocStep (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool 
       (reg st2.data .rax = 0 ∨
         (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax, n) ∉ σ.live)) →
       X' (gC [] [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) ∨ Stp st2) st := by
   refine walkS2 hp hA hw hf fun lf hl hf st1 hh => ?_
   rcases leafA_cases hf with hst | ⟨hstop, hch⟩
@@ -269,7 +269,7 @@ variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T :
 theorem c578_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c578 (X578 σs m0) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c580 (X580 σs m0) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -⟩ := id hA.p
   refine edgeStep (A := c578) (B := c580) hp h hS8 (o := false) (i := false) (o' := true)
@@ -300,7 +300,7 @@ theorem c578_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
 theorem c580_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c580 (X580 σs m0) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 (cL 0) (XL σs m0 a 0) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -⟩, -⟩ := id hA.p
   have h49 := start_taus h hB
@@ -358,7 +358,7 @@ theorem cL_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {j : Nat} (hj : j < 36)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 (cL j) (XL σs m0 a j) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 (cR j) (XR σs m0 a j) g st2) ∨ Stp st2) st := by
   obtain ⟨-, -, σ0, -, -, hx0⟩ := id hA.p
   refine mallocStep (A := cL j) (B := cR j) (chk := fun σ _ S => σ.isEmpty && mallocA (.var 97) S)
@@ -382,7 +382,7 @@ theorem cR_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
     {j : Nat} (hj : j < 35)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 (cR j) (XR σs m0 a j) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 (cL (j + 1)) (XL σs m0 a (j + 1)) g st2) ∨ Stp st2) st := by
   refine edgeStep (A := cR j) (B := cL (j + 1)) (rf := noPanic)
     (chk := fun σ c _ => σId σ && c.contains (nullC (101 + j), false)) hp h hS8 (o := true) (i := false) (o' := true)
@@ -407,7 +407,7 @@ theorem cR35_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 (cR 35) (XR σs m0 a 35) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c622 (X622 σs m0 a) g st2) ∨ Stp st2) st := by
   refine mallocStep (A := cR 35) (B := c622)
     (chk := fun σ c S => σ.isEmpty && c.contains (nullC 136, false) && mallocA (.lit 648) S)
@@ -438,7 +438,7 @@ theorem cR35_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
 theorem c622_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c622 (X622 σs m0 a) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c625 (X625 σs m0 a) g st2) ∨ Stp st2) st := by
   obtain ⟨⟨hB, -, -, h87⟩, -⟩ := id hA.p
   have m98 : ∀ {g : Nat → BitVec 64}, (g 98, 864) ∈ LO a g 36 := by simp [LO, L1]
@@ -475,7 +475,7 @@ theorem c625_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c625 (X625 σs m0 a) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 (cU 0) (XU σs m0 a 0) g st2) ∨ Stp st2) st := by
   obtain ⟨-, -, σ0, -, -, hx0⟩ := id hA.p
   refine mallocStep (A := c625) (B := cU 0) (chk := fun σ _ S => σ.isEmpty && mallocA (.var 97) S)
@@ -505,7 +505,7 @@ theorem cU_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {j : Nat} (hj : j < 26)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 (cU j) (XU σs m0 a j) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 (cU (j + 1)) (XU σs m0 a (j + 1)) g st2) ∨ Stp st2) st := by
   obtain ⟨-, -, σ0, -, -, hx0⟩ := id hA.p
   refine mallocStep (A := cU j) (B := cU (j + 1))
@@ -541,7 +541,7 @@ theorem cU_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp 
 theorem cU26_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 (cU 26) (XU σs m0 a 26) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c829 (X829 σs m0 a) g st2) ∨ Stp st2) st := by
   refine edgeStep (A := cU 26) (B := c829) (rf := noPanic)
     (chk := fun σ c _ => σId σ && c.contains (nullC 163, false)) hp h hS8 (o := true) (i := true) (o' := true)
@@ -565,9 +565,9 @@ theorem cU26_step (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool w
 
 /-- A step to `Q` or a stop, then from `Q` to `Q'` or a stop. -/
 theorem ev_then {P Q : MachineState → Prop} {st : MachineState}
-    (h : Eventually (step1 Host.exe) (fun s => P s ∨ Stp s) st)
-    (k : ∀ s, P s → Eventually (step1 Host.exe) (fun s => Q s ∨ Stp s) s) :
-    Eventually (step1 Host.exe) (fun s => Q s ∨ Stp s) st :=
+    (h : Eventually (Host.step) (fun s => P s ∨ Stp s) st)
+    (k : ∀ s, P s → Eventually (Host.step) (fun s => Q s ∨ Stp s) s) :
+    Eventually (Host.step) (fun s => Q s ∨ Stp s) st :=
   h.bind fun s hs => hs.elim (k s) fun h => .done _ (.inr h)
 
 /-- **The output loop** from `cL j`: to `c622` or a stop. -/
@@ -575,7 +575,7 @@ theorem cL_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp c
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) :
     ∀ n j, j + n = 35 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtP cold rt S σs T pool wp cell sc a k tb m0 (cL j) (XL σs m0 a j) g st →
-      Eventually (step1 Host.exe) (fun st2 =>
+      Eventually (Host.step) (fun st2 =>
         (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c622 (X622 σs m0 a) g st2) ∨ Stp st2) st := by
   intro n
   induction n with
@@ -594,7 +594,7 @@ theorem cU_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp c
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) :
     ∀ n j, j + n = 26 → ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtP cold rt S σs T pool wp cell sc a k tb m0 (cU j) (XU σs m0 a j) g st →
-      Eventually (step1 Host.exe) (fun st2 =>
+      Eventually (Host.step) (fun st2 =>
         (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c829 (X829 σs m0 a) g st2) ∨ Stp st2) st := by
   intro n
   induction n with
@@ -611,7 +611,7 @@ theorem c574_run (hp : Placed code k) (h : BuildPreAt cold rt₀ S σs T pool wp
     (hS8 : 8 ≤ S)
     (hSr : Sr + 8 ≤ S) (hmal : MallocSpec rt Sr) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtP cold rt S σs T pool wp cell sc a k tb m0 c574 (X574 σs m0) g st) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g, AtP cold rt S σs T pool wp cell sc a k tb m0 c829 (X829 σs m0 a) g st2) ∨ Stp st2) st :=
   ev_then (c574_step hp h hSr hmal hA) fun _ ⟨_, hA⟩ =>
     ev_then (c578_step hp h hS8 hA) fun _ ⟨_, hA⟩ =>

@@ -130,7 +130,7 @@ theorem entry_at (hpre : EMulPre S x y m0) (hS : 128 ≤ S) :
 
 /-- **From the entry to `c1`**: the limbs loaded, `clmul(a0, b0)`. -/
 theorem entry_step (hp : Placed code k) (hc : ClmulSpec Sc) (hpre : EMulPre S x y m0) (hS : Sc + 128 ≤ S) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c1 (PAt S m0 x y 1) g st)
+    Eventually (Host.step) (fun st => ∃ g, At2 k m0 128 (Out S m0) NoH c1 (PAt S m0 x y 1) g st)
       ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hpre (by omega)
   have hx := hpre.2.2.1

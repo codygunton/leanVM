@@ -59,13 +59,13 @@ theorem dispatch_called (hp : NativeRustcX64.Placed (libcOf { topology := lt, on
     (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true) (hfx : ∀ S, FutexWakeSpec S)
     (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J I stop) (hn : 0 < job.tasks)
     {E : DataMem → Prop}
-    (hc : ∀ m0, AloneAt rt S T tbs job cell σ m m0 → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧
+    (hc : ∀ m0, AloneAt rt S T tbs job cell σ m m0 → Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧
       st.data.df = false ∧ E st.data.dmem ∧
       (∀ q, slot q ∨ Counts (reg m .rdi) q ∨ InRange (rspOf m) 8 q → st.data.dmem.get? q = m0.dmem.get? q) ∧
       ∀ q, scratch m (S + drainFrame) q → (st.data.dmem.get? q).isSome) ∨ stop st) ⟨m0, job.entry⟩) :
-    Eventually (step1 Host.exe) (fun st0 ↦ st0.pc = Kraken.label! drainLabel ∧
-      Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ Waited (reg m .rdi) 0 st.data.dmem ∧
+    Eventually (Host.step) (fun st0 ↦ st0.pc = Kraken.label! drainLabel ∧
+      Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ Waited (reg m .rdi) 0 st.data.dmem ∧
         ∃ d, E d ∧ (∀ q, Counts (reg m .rdi) q → d.get? q = m.dmem.get? q) ∧
           SameOutside d st.data.dmem (InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8)) st0) o := by
   obtain ⟨hpre, hce, hrt, -, -, hoff, P, -, hen, hex, ⟨μ, hqo⟩, hq, -, hslots, -⟩ := hA
@@ -161,12 +161,12 @@ theorem dispatch_alone (hp : NativeRustcX64.Placed (libcOf { topology := lt, onc
     (hno : (libcOf { topology := lt, once := lo, pool := lp }).all noZmmsDf = true) (hfx : ∀ S, FutexWakeSpec S)
     (hA : DispatchAt rt S T tbs off job cell σ lines wp o m slot priv out J I stop) (hn : 0 < job.tasks)
     {E : DataMem → Prop}
-    (hc : ∀ m0, AloneAt rt S T tbs job cell σ m m0 → Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧
+    (hc : ∀ m0, AloneAt rt S T tbs job cell σ m m0 → Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧
       rspOf st.data = rspOf m0 + 8#64 ∧ (∀ g, calleeSaved g = true → st.data.regs.get64 g = m0.regs.get64 g) ∧
       st.data.df = false ∧ E st.data.dmem ∧
       (∀ q, slot q ∨ Counts (reg m .rdi) q ∨ InRange (rspOf m) 8 q → st.data.dmem.get? q = m0.dmem.get? q) ∧
       ∀ q, scratch m (S + drainFrame) q → (st.data.dmem.get? q).isSome) ∨ stop st) ⟨m0, job.entry⟩) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ Waited (reg m .rdi) 0 st.data.dmem ∧
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ Waited (reg m .rdi) 0 st.data.dmem ∧
       ∃ d, E d ∧ (∀ q, Counts (reg m .rdi) q → d.get? q = m.dmem.get? q) ∧
         SameOutside d st.data.dmem (InRange (reg m .rdi + BitVec.ofNat 64 poolEntry) 8)) o :=
   (dispatch_called hp hno hfx hA hn hc).bind fun _ h => h.2
@@ -204,7 +204,7 @@ theorem dispatch_live (hp : NativeRustcX64.Placed (libcOf { topology := lt, once
     (hJc : ∀ q, Jc q → Jb q ∨ InRange cell 8 q) (F : Folds T job.tasks cell Inv Jb eff V R)
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off job cell σ lines 0 m slot priv stop stk mem) Jb R (slotW V))
     (h0 : Inv m.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T job 0 eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem }
         σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by
   obtain ⟨hpre, -, hrt, htls, hcg, hoff, P, -, hen, hex, -, -, -, hslots, -⟩ := id hA

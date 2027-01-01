@@ -28,7 +28,7 @@ def coldTopologyReturn : Prop :=
   ∀ [Host] {rt : Runtime} {tb e : BitVec 64} {σ : RtState} {m : MachineData} {R : Retries rt} {M : MountInfo rt} {S Sc : Nat},
     SetupCode → SetupLibc R M Sc tb e → 2400 + Sc ≤ S → addrOf topologyLabel ≠ 0 →
     FewTopology ⟨m, Kraken.label! topologyInitLabel⟩ → ColdTopology rt S tb σ m →
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       (∃ σ' T, TopoInitPost rt S (InStatics (topoStatics tb)) σ m st.data σ' T ∧ T < 2 ^ 32 ∧ workerBytes * T + 8 ≤ 2 ^ 63) ∧ st.data.df = false) ∨ TopoStop st)
       ⟨m, Kraken.label! topologyInitLabel⟩
 

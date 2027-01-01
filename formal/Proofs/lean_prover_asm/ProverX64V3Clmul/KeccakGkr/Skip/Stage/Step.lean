@@ -129,7 +129,7 @@ theorem group_step (hp : Placed code k) {m0 : MachineData} {F box blk : BitVec 6
     (htend : tendOk half = true) {Mdl : SkipBlock}
     (hpk : ∀ x < 5, ∀ q < 32, ∀ s < 4, Mdl.packs x q s = staged embedR block r zs x q s)
     (st : MachineState) (h : At90 k m0 F box sb.weights embedR block r zs half Mdl.acc st) :
-    Eventually (step1 Host.exe) (At124 k m0 F box sb.weights embedR block r zs half
+    Eventually (Host.step) (At124 k m0 F box sb.weights embedR block r zs half
       (Mdl.runGroup half (wload sb.weights r zs)).acc) st := by
   set G := geoOf F box blk wb with hGdef
   have hG : GeoOk G st.data.dmem := geoOk_of hin h.kept.1 h.kept.2.1

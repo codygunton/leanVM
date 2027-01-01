@@ -128,7 +128,7 @@ theorem fresh_gq (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
 check ends at a stop. -/
 theorem f_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 sizes m0 st' ∨
+    Eventually (Host.step) (fun st' => Done Stp rt S σ0 sizes m0 st' ∨
       ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) gq (PG rt σ0 m0 sizes) g' st' (rtRel σ0.own) ∧ g' 33 = g 33) st := by
   obtain ⟨hdf, h27, j, hj, h33, h28, σ1, hrt, hlive, hnb26, hnb32, h26z, h26a, h32z, h32a, hord,
     hoffs, h34⟩ := hA.p

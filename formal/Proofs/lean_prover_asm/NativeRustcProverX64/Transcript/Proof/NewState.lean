@@ -37,7 +37,7 @@ theorem lanes_spec (hp : Placed code k)
     (hmemset : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memset.entryLabel) MemsetPre MemsetPost)
     (hkf : Spec (Kraken.Labels.label! NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)
     {m0 : MachineData} (hpre : NewPre m0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ st.pc = Host.addrOf (k + b2Offset) ∧ ∃ m1, Pro m0 m1 ∧ Fr m0 m1 st.data ∧
         lanesIn m0 st.data = keccakF (seedBytes m0))
       ⟨m0, Host.addrOf (k + b0Offset)⟩ := by
@@ -256,7 +256,7 @@ theorem lanes_spec (hp : Placed code k)
 theorem copy_spec (hp : Placed code k)
     (hmemcpy : Spec (Kraken.Labels.label! NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)
     {m0 m1 m : MachineData} (hpre : NewPre m0) (hpro : Pro m0 m1) (hfr : Fr m0 m1 m) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ st.pc = Host.addrOf (k + b3Offset) ∧ Fr m0 m1 st.data ∧
         ∃ spare : List UInt8, spare.length = 24 ∧ bytesOf st.data.dmem (fsAt m0) 240 =
           wordBytes 0 ++ spare ++ (List.replicate 128 0 ++ (lanesIn m0 m).drop 128) ++

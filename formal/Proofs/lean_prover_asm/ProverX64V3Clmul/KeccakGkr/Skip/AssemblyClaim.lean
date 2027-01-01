@@ -250,7 +250,7 @@ theorem claim_run (hp : Placed code k) {rt : Runtime} {S S' : Nat}
     (hws : ∀ c < 3, ∀ j < 1600, WordAt st.data.dmem (pl.wb c + BitVec.ofNat 64 (8 * j)) 8
       ((mst.1.weights c).getD j 0).toNat)
     (htot : ∀ i < 65, TotAt st.data.dmem pl.buf i (mst.2 i)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg m r) ∧ st'.data.df = false ∧
       Frame rt σ σ (fun p ↦ scratchRet (belowPushes m d1) (S - 56) p ∨ InRange pl.box 30016 p ∨

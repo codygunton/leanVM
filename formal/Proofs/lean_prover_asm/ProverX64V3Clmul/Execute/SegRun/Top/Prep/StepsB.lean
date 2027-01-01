@@ -155,7 +155,7 @@ theorem vec_next (hp : Placed code c.k) (hL : Layout c)
     (hN : GPowNewSpecA c.rt (c.S + WalkMem.walkFrame - gpowNewFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cVec (PVec c r) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cNew (PNew c r) g' st' c.rel) st := by
   obtain ⟨σ', hM, hT, hpar, hcp⟩ := hA.p
   obtain ⟨hok, hcv, hrsp⟩ := ok_Vec
@@ -234,7 +234,7 @@ theorem new_next {rt : Runtime} (hp : Placed code c.k) (hL : Layout c)
     (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cNew (PNew c r) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cTake (PTake c r) g' st' c.rel) st := by
   obtain ⟨σ', nh, hM, hT, hpar, hcp, hgp⟩ := hA.p
   obtain ⟨hok, hcv, hrsp⟩ := ok_New
@@ -312,7 +312,7 @@ theorem take_next {rt : Runtime} (hp : Placed code c.k) (hL : Layout c)
     (hcpy : MemcpySpec rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cTake (PTake c r) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cPut (PPut c r) g' st' c.rel) st := by
   obtain ⟨σ', nh, hM, hpar, hcp, hgp, hout⟩ := hA.p
   obtain ⟨hok, hcv, hrsp⟩ := ok_Take

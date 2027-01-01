@@ -63,7 +63,7 @@ theorem once_in_fault_tight [CallShape] {L : Prop} {k St Sp Sd kr km : Nat} {Stp
     (hwalk : ∀ R, WalkMemInFew (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp R rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     ∀ σ H p bl seg m, ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 (callRepr.only (· = program)) rt (S + segRunFrame + frameSize) σ H x p bl seg m →
-      Eventually (step1 Host.exe) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
+      Eventually (Host.step) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
         (¬ L ∧ LostAt k e m st)) ⟨m, Kraken.label! executeOnceLabel⟩ := by
   intro σ H p bl seg m h
   obtain ⟨hprog, rfl⟩ := ProverAsm.Model.End.programAt_only.1 h.prog
@@ -78,7 +78,7 @@ theorem once_in_fault_tight [CallShape] {L : Prop} {k St Sp Sd kr km : Nat} {Stp
     obtain ⟨-, hn, -, -, hb0, -⟩ := h.rt.2.2.1.2.2 b hb
     exact Fragment.apart_of_disjoint hb0 (by decide) hn (h.objs (reg m .r9, 24) (by simp [onceWr])).2.1 fun q hq hs ↦ live b hb q hq (.inr hs)
   obtain ⟨s1, s2, s3, s4, s5⟩ := hl.site _ _ _ _ _ _ _ _ _ _ (h.preVocab hX) hI
-  have hw : Eventually (step1 Host.exe) _ ⟨m, Host.addrOf k⟩ := once_known_fault_tight_uninit (Block := Block) hpl h hsp hv hf hl.once hl.loop hl.seg hl.labs callRepr_laws hlive hvec (fun st h ↦ hcs st (hca st h)) hset hcs hst
+  have hw : Eventually (Host.step) _ ⟨m, Host.addrOf k⟩ := once_known_fault_tight_uninit (Block := Block) hpl h hsp hv hf hl.once hl.loop hl.seg hl.labs callRepr_laws hlive hvec (fun st h ↦ hcs st (hca st h)) hset hcs hst
     ⟨s1, s2, s3, s4, s5, roomT, roomP, topo, pool, hdk, roomD, by omega, drain, lone, once_claim hcode roomC hca⟩ hX (fun q hq ↦ own_image hs.image.loader.scratch hq) hI (once_format hcode lone hroom) (once_errNew hcode lone hroom) (fun Sh ↦ once_errNew_short hcode lone hroom Sh fun st h ↦ hcs st (hca st h)) (lone.tls.up (by omega))
     (once_lib hcode lone hbc hroom) hl.errno (fun w _ h2 ↦ envLookup_call henv (entry_of_shared h2 hsp hv hl.once callRepr_laws callRepr_name).1 h2 hs.image hl.fixed hkey) (fun q hq hf ↦ hl.fixed q hf (h.run.2 q (.inr ⟨(reg m .r9, 24), by simp [onceWr], hq⟩))) (lone.free.up (by omega)) lone.free (by unfold onceCallRoom at hroom; omega) hkr hkm
     (fun R r H' plan prog T s bl' t d ⟨a, ⟨e0, e, hw, b, b2⟩, c⟩ ↦ hseg R r H' plan prog T s bl' t d ⟨a, ⟨⟨e0, e, hw, σ, H, bl, seg, m, h, b⟩, b2⟩, c⟩) hwalk
@@ -102,7 +102,7 @@ theorem once_in_fault [CallShape] {L : Prop} {k St Sp Sd kr km : Nat} {Stp Cs : 
     (hwalk : ∀ R, WalkMemInAnd (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp (fixedKit R rowsHeld) rt (S + 2448) (ProverAsm.Model.Execute.planNew (program.decoded.compiled program.decoded.hints) program.decoded.witness).1
       (seedState (program.decoded.compiled program.decoded.hints) program.decoded.witness program.decoded.mainFrame x.input.word0 x.input.word1)) :
     ∀ σ H p bl seg m, ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 (callRepr.only (· = program)) rt (S + segRunFrame + frameSize) σ H x p bl seg m →
-      Eventually (step1 Host.exe) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
+      Eventually (Host.step) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) rt (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
         (¬ L ∧ LostAt k e m st)) ⟨m, Kraken.label! executeOnceLabel⟩ :=
   once_in_fault_tight hpl hs hl hsp hv hf (fun _ ↦ hset) hcs hca hst roomT roomP topo pool roomD roomC drain lone (.of_kept hdk hbc) hcode hroom henv hkey ⟨.of_kept hdk topo, .of_spec hdk pool⟩ hkr hkm
     (fun R r H plan prog T s bl t m ⟨a, b1, c⟩ ↦ hseg R r H plan prog T s bl t m ⟨a, b1.1, c⟩) fun R ↦ (hwalk R).few
@@ -124,7 +124,7 @@ theorem once_closed_seg_fault_tight [CallShape] {L : Prop} {Stp Cs : MachineStat
     (hseg : SegRunInAnd (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) (OnceCallsTight (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0)) :
     ∀ σ H p bl seg m, ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 (ProverAsm.Model.End.Repr.callRepr.only (· = program))
         (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H x p bl seg m →
-      Eventually (step1 Host.exe) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
+      Eventually (Host.step) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
         (¬ L ∧ LostAt k e m st)) ⟨m, Kraken.label! executeOnceLabel⟩ := by
   have hR := hRC.withBudget
   have e1 : SegRun.workerFrame = 2096 := rfl
@@ -156,7 +156,7 @@ theorem once_closed_seg_fault [CallShape] {L : Prop} {Stp Cs : MachineState → 
     (hseg : SegRunInAnd (fun d a b ↦ L → WalkMem.LanesOnErr d a b) Stp (publishVocab tb off σ0 m0 m0.dmem) (rt.withBudget Sl) S (HeapByte (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0) (OnceCalls (rt.withBudget Sl) tb off S0 S x program σ0 H0 m0)) :
     ∀ σ H p bl seg m, ExecuteOncePre (publishVocab tb off σ0 m0 m0.dmem) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 (ProverAsm.Model.End.Repr.callRepr.only (· = program))
         (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H x p bl seg m →
-      Eventually (step1 Host.exe) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
+      Eventually (Host.step) (fun st ↦ Returned (ExecuteOncePost (publishVocab tb off σ0 m0 m0.dmem) (faultRun e) (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H p seg) m st ∨ Stp st ∨
         (¬ L ∧ LostAt k e m st)) ⟨m, Kraken.label! executeOnceLabel⟩ :=
   once_closed_seg_fault_tight hpl hkm hcode h hs loaded hsp hv hf hRC hdk henv h1 h2 h3 hcs hca hst (fun _ ↦ hset)
     (fun R r H plan prog T s bl t m ⟨a, b1, c⟩ ↦ hseg R r H plan prog T s bl t m ⟨a, b1.1, c⟩)

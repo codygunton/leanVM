@@ -36,7 +36,7 @@ theorem count_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hext : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.BufEW63Extend.entryLabel) (BufEWExtendPre 63) (BufEWExtendPost 63))
     {w : Array EW} {beta : EW} {pt tv mem : Array EW} {mf bf share : EW} {bp : Array EW} {bv : EW}
     {s : TState} {d : MachineData} (hi : AtCount a s0 L m0 w beta pt tv mem mf bf share bp bv s d) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b48Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b48Offset)⟩ := by
   have hS := pre_stack h
   let E := frameEnv m0 d 7168 [] (fun _ ↦ 0) (Host.addrOf (k + b48Offset + b48.length)).toBitVec
   have hwf : E.WF := wf0 h hi.fr.frame.kept

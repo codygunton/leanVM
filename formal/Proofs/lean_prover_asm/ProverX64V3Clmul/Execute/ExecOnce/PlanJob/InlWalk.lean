@@ -58,7 +58,7 @@ variable [Host] {k n : Nat} {B it : BitVec 64} {st : MachineState}
 theorem inl_walk (hp : Placed code k) (hnw : NoWrap B 2912) (hmap : Mapped st.data.dmem B 2912) (hpc : st.pc = Host.addrOf (k + 371))
     (hrsp : rspOf st.data = B + 16#64) (hdf : st.data.df = false) (hrbx : reg st.data .rbx = BitVec.ofNat 64 n)
     (hflag : ((reg st.data .r14).toNat % 256 = 0) = ¬ n = 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtOne k B n st.data st' ∨ n = 0 ∧ st'.pc = Host.addrOf (k + 378) ∧ rspOf st'.data = B + 16#64 ∧
+    Eventually (Host.step) (fun st' ↦ AtOne k B n st.data st' ∨ n = 0 ∧ st'.pc = Host.addrOf (k + 378) ∧ rspOf st'.data = B + 16#64 ∧
       st'.data.df = false ∧ st'.data.dmem = st.data.dmem ∧ ∀ x ∈ ([.rbx, .rbp, .r13] : List Reg64), reg st'.data x = reg st.data x) st := by
   let env : Env := Env.ofMachine st.data [(B, 2912)] (fun _ ↦ 0) (Host.addrOf (k + 378)).toBitVec
   have hwf : env.WFRo := (Env.wf_of (env := env) ⟨⟨hmap, hnw⟩, trivial⟩ (List.pairwise_singleton _ _)).toWFRo
@@ -127,7 +127,7 @@ theorem inl_walk (hp : Placed code k) (hnw : NoWrap B 2912) (hmap : Mapped st.da
 theorem clear_walk (hp : Placed code k) (hnw : NoWrap B 2912) (hmap : Mapped st.data.dmem B 2912) (hpc : st.pc = Host.addrOf (k + 378))
     (hrsp : rspOf st.data = B + 16#64) (hit : (st.data.dmem.get? it).isSome) (hoff : ¬ InRange B 2912 it)
     (hw : WordAt st.data.dmem (B + BitVec.ofNat 64 24) 8 it.toNat) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 381) ∧ rspOf st'.data = B + 16#64 ∧ st'.data.df = st.data.df ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 381) ∧ rspOf st'.data = B + 16#64 ∧ st'.data.df = st.data.df ∧
       (∀ x ∈ ([.rbx, .rbp, .r13] : List Reg64), reg st'.data x = reg st.data x) ∧ st'.data.dmem.get? it = some 0 ∧
       ∀ q, q ≠ it → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
   let env : Env := { Env.ofMachine st.data [(B, 2912), (it, 1)] with roRegions := [] }

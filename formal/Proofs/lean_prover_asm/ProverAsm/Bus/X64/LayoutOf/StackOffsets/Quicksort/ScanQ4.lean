@@ -196,7 +196,7 @@ theorem to_cp (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) (hS : 128 ≤ S
     (h32 : gOf σ' (A'.envAt k g st.data) 32 = BitVec.ofNat 64 (cur.filter q).length)
     (hrdx : rdx.eval (A'.envAt k g st.data) = BitVec.ofNat 64 (8 * (cur.filter q).length))
     (hQ' : ∀ g' d, PCPW q L ℓ m0 sizes xs A cur B e c sp pp g' d → Q' g' d) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) Bc (Pq rt σ S m0 Bc Q') g' st2 (rtRel σ.own)) ∨ Stp st2) st1 := by
   obtain ⟨-, -, hregA, -, -⟩ := hA.p
   obtain ⟨a1, a2, a3, a4⟩ := hargs
@@ -259,7 +259,7 @@ theorem q4_step (hp : Placed code k) (hS : 128 ≤ S) (hcpy : MemcpySpec rt (S -
     {ℓ pp i t : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) q4
       (Pq rt σ S m0 q4 (PQ L ℓ m0 sizes xs A cur B e c sp pp i t 4)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) a0
         (Pq rt σ S m0 a0 (PA0 L ℓ m0 sizes xs A cur B e c sp pp (i + 4) t)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) b0

@@ -24,8 +24,8 @@ private theorem clear_lanes (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     (hlo : FrSame m d.dmem st.data.dmem 48 264) (hhi : FrSame m d.dmem st.data.dmem 1368 1376)
     (hreg : ∀ r ∈ [Reg64.r12, .r15, .r14], reg st.data r = reg d r)
     (cont : ∀ d', Factors m a c ch pt lp t v ss d' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) st := by
+      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
+    Eventually (Host.step) (Goal a s c m) st := by
   have g := geo_of hpre
   refine back_memset hpre (front_outs hpre) hms hpc hb (by decide) (by decide) hdi hdx fun d1 hb1 hs hz ↦ ?_
   have h1 := h.keep hb1 (back_tape_local hpre (by decide) hs.2 hz ht)
@@ -50,8 +50,8 @@ theorem factors (hp : Placed code k) (hpre : VerifyLayerPre a s c m)
     (heq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EqKernel.entryLabel) EqKernelPre EqKernelPost)
     (h : C4 m a c ch pt lp t v ss d)
     (cont : ∀ d', Factors m a c ch pt lp t v ss d' →
-      Eventually (step1 Host.exe) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
-    Eventually (step1 Host.exe) (Goal a s c m) ⟨d, Host.addrOf (k + b49Offset)⟩ := by
+      Eventually (Host.step) (Goal a s c m) ⟨d', Host.addrOf (k + b54Offset)⟩) :
+    Eventually (Host.step) (Goal a s c m) ⟨d, Host.addrOf (k + b49Offset)⟩ := by
   have g := geo_of hpre
   have hW := front_outs hpre
   obtain ⟨hwf, hm0⟩ := back_got_env hpre hW h.body (l := "memset") (by simp)

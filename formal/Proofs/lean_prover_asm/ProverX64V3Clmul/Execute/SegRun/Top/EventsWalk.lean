@@ -36,7 +36,7 @@ def WalkClause [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtim
     ∀ σ plan prog (x : WalkState GPow) es stop bl tb r,
       walk plan stop x.2.2 x.1 x.2.1 = .ok r → WalkMem.WalkIn stop x →
       ∀ entry, WalkMemPre K rt S σ plan prog x es stop bl tb entry →
-        Eventually (step1 Host.exe) (fun st ↦ AllocAbort st ∨
+        Eventually (Host.step) (fun st ↦ AllocAbort st ∨
           st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧
           WalkMemPost K rt S σ plan prog x es stop bl entry st.data)
           ⟨entry, Host.addrOf k⟩

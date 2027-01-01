@@ -82,7 +82,7 @@ theorem It1.congr [Kraken.Labels] {c : Ctx} {s y t : WalkState GPow} {mk : Nat} 
 /-- A contract as one whose run may stop, at no state. -/
 theorem spec_orNever [Host] {e : Int64} {P : MachineData → Prop}
     {Q : MachineData → MachineData → Prop} (h : Spec e P Q) (m : MachineData) (hm : P m) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ False) ⟨m, e⟩ :=
   (h m hm).mono fun _ h' ↦ .inl h'
 

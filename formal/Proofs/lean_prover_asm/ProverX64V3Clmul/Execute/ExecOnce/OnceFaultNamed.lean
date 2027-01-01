@@ -48,7 +48,7 @@ variable [Host] {rt : Runtime} {tb : BitVec 64} {off S Sl Sw Sc ks T : Nat} {x :
 
 /-- **`segments::run`'s contract at one call of `execute_once` at `mo`, for a run that fails, with the names of the call**: its runtime, its blocks, its kit, its environment and its pool. The premises are the same. -/
 theorem seg_call_fault_named [ProverAsm.Model.End.Repr.CallShape] {Stp : MachineState → Prop} {Way : SegRun.Top.Ctx → (MachineState → Prop) → MachineState → Prop}
-    (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
+    (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (Host.step) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
     (hks : Placed SegmentsRun.code ks) (hcode : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) {W2 : BitVec 64 → Prop} {σ3 : RtState} {m3 : MachineData} (loaded : ExecLoaded W2 σ3 m3 tb off)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x)
     (hRC : RuntimeContracts rt Sl Sw tb (tb + addrOf workerIdDtpoffLabel) off) (hdk : ProverX64V3Clmul.DispKit.LibDf rt Sl tb off)
@@ -130,7 +130,7 @@ variable [Host] {tb cell : BitVec 64} {off : Nat} {σs : RtState} {ms : MachineD
 
 /-- **From the call of `segments::run` to `execute_once`'s return**, for a run that fails, on the way that the call's contract says (`hseg`): `back_seg_way_from` for the error. The contract also gets the runtime and the shared reads there. -/
 theorem back_seg_fault_named [ProverAsm.Model.End.Repr.CallShape] {ι : Type} {Way : ι → (MachineState → Prop) → MachineState → Prop}
-    (hbind : ∀ {c : ι} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
+    (hbind : ∀ {c : ι} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (Host.step) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
     {Block : Type} {tp : Bool} {e : ExecError} {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed code k)
     (h : ExecuteOncePre ((onceVocab tb cell off σs ms w0).whole.topoIf tp) Z σ0 m0 ProverAsm.Model.End.Repr.callRepr rt (S + segRunFrame + frameSize) σ H x program bl true m)
     (hsp : ProverX64V3Clmul.Shim.StartProgram x program) (hv : ValidInput x) (hO : OnceConsts Z σ0 m0) (hP : ProgramLaws ProverAsm.Model.End.Repr.callRepr) (hC : LabsRo Z σ0 m0)
@@ -207,7 +207,7 @@ variable [Host] {rt : Runtime}
 
 /-- **`once_way` for a run that fails**: from the call at `m`, a stop, or the call `c` of `segments::run` at the program's seed, with all that the call has there (`SeedCallIn`), and from it on the way `Way` to the return with the error or with `None`. `hb`: `TABLES` are built at `cpu::prove`'s call. For `tp = true` the call comes with `TOPOLOGY` set, so no stop of its setup is asked. After the error `TOPOLOGY` is set for each `tp`. -/
 theorem once_fault_named [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {Stp Cs : MachineState → Prop} {Way : SegRun.Top.Ctx → (MachineState → Prop) → MachineState → Prop}
-    (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
+    (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (Host.step) (fun r ↦ Q' r ∨ Stp r) r) → Way c Q' st)
     {Block : Type} {tb : BitVec 64} {off S S0 Sl Sw Sc k ks km : Nat} {x : Input} {program : ProverAsm.Model.Shim.Program}
     {bl0 : List ProverAsm.Model.End.HeapBlock} {ρ : Nat} {σ0 : RtState} {H0 : BitVec 64 → Prop} {m0 : MachineData} {e' : ExecError}
     {m1 : ProverAsm.Model.Execute.Mem GPow} (hpl : Placed ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code k) (hkm : Placed ExecuteMemMem.code km) (hcode : OnceCode) (hc2 : SegRun.Top.SegRunPlaced) (hx : ExtraPlaced) (hps : Placed SegmentsRun.code ks)
@@ -227,7 +227,7 @@ theorem once_fault_named [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {Stp C
     {σ : RtState} {H : BitVec 64 → Prop} {bl : List HeapBlock} {m : MachineData}
     (h' : ExecuteOncePre ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) (fun q ↦ callMine S0 m0 q ∨ HeldMem σ0 H0 q) σ0 m0 ProverAsm.Model.End.Repr.callRepr (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
       x program bl true m) :
-    Eventually (step1 Host.exe) (fun q ↦ Stp q ∨ ∃ c, SeedCallIn (rt.withBudget Sl) tb off S k ks x program σ H m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
+    Eventually (Host.step) (fun q ↦ Stp q ∨ ∃ c, SeedCallIn (rt.withBudget Sl) tb off S k ks x program σ H m c ∧ q = ⟨c.m0, Host.addrOf c.k⟩ ∧
       Way c (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         OnceFactPost ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) TopologySet (faultRun e') (faultRepr Block) (rt.withBudget Sl) (S + segRunFrame + frameSize) σ H
           program true m st'.data) q) ⟨m, Kraken.label! executeOnceLabel⟩ := by

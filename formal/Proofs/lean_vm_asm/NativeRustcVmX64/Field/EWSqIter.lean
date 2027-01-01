@@ -190,7 +190,7 @@ private theorem hb (hp : Placed code k) {ds : List Directive} {j : Nat} (h : ds.
 private theorem finish (hp : Placed code k) {m0 : MachineData} {st : MachineState}
     (g : Geo m0 64 ewSqIterStack) (pre : EWSqIterPre m0) (h : Cursor m0 st.data 8)
     (hpc : st.pc = Host.addrOf (k + b4Offset)) (hv : EWAt st.data.dmem (input m0) (answer m0)) :
-    Eventually (step1 Host.exe) (Post m0) st := by
+    Eventually (Host.step) (Post m0) st := by
   obtain ⟨_, ho, hi, hap⟩ := pre
   let d := st.data
   let A := anchor m0 d
@@ -253,7 +253,7 @@ private theorem step (hp : Placed code k)
     (hsquare : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWSquare.entryLabel) EWSquarePre EWSquarePost)
     {m0 : MachineData} (g : Geo m0 64 ewSqIterStack) (pre : EWSqIterPre m0)
     {n : Nat} {st : MachineState} (I : Inv m0 k n st) :
-    Eventually (step1 Host.exe) (fun t ↦ Post m0 t ∨ Inv m0 k (n - 1) t) st := by
+    Eventually (Host.step) (fun t ↦ Post m0 t ∨ Inv m0 k (n - 1) t) st := by
   let d := st.data
   let A := anchor m0 d
   let E := ptrEnv A d 64 [] [] (Host.addrOf (k + b2Offset + b2.length)).toBitVec

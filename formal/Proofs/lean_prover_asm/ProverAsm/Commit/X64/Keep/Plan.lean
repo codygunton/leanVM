@@ -219,7 +219,7 @@ theorem cQ_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
     (hS : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cQ (PQ rt σ0 T pool wp cell sc lanes m0) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (OutQ F rt S σ0 pool wp cell T sc lanes k m0) st := by
+    Eventually (Host.step) (OutQ F rt S σ0 pool wp cell T sc lanes k m0) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, -, h22⟩ := plan_vals h
   have hG := hA.p.1.2.1
   have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2.1
@@ -272,7 +272,7 @@ theorem cQ_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
       Match (cQ.envAt k g1 st.data) Sy s.data → s.pc = Host.addrOf (k + cR.i) →
       edgeOk2 (σR s36) cQ cR 5 Sy limQ = true → (cQ.dirty ++ limQ).all (covered (σR s36) [] cQ cR) = true →
       writesWithin Sy limQ = true → s36.eval (cQ.envAt k g1 st.data) = BitVec.ofNat 64 (deepOf m0) →
-      Eventually (step1 Host.exe) (OutQ F rt S σ0 pool wp cell T sc lanes k m0) s := by
+      Eventually (Host.step) (OutQ F rt S σ0 pool wp cell T sc lanes k m0) s := by
     intro s36 Sy s hm hpc hok hcov hw h36
     refine .done _ (.inl ⟨_, At2.next hA1 hm hpc hok (fresh2_none (by decide)) (fun q hq => by simp [cR] at hq)
       (fun q hq => by simp [cR] at hq)
@@ -379,7 +379,7 @@ theorem cR_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
     (hS : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cR (PR rt σ0 T pool wp cell sc lanes m0) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (OutR F rt S σ0 pool wp cell T sc lanes k m0) st := by
+    Eventually (Host.step) (OutR F rt S σ0 pool wp cell T sc lanes k m0) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, hrw0, h22⟩ := plan_vals h
   have hG := hA.p.1.1.2.1
   have v33 : g 33 = BitVec.ofNat 64 (rwOf m0) := hG.2.2.2.1
@@ -425,7 +425,7 @@ theorem cR_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
       gOf σ (cR.envAt k g1 st.data) 44 = BitVec.ofNat 64 2305843009213693951 →
       (gOf σ (cR.envAt k g1 st.data) 38 = 0#64 ∨ gOf σ (cR.envAt k g1 st.data) 38 = 1#64 ∧
         RebuildsFromLanes T (codeLogOf m0) (rwOf m0) (proveCommitLoc.rate m0)) →
-      Eventually (step1 Host.exe) (OutR F rt S σ0 pool wp cell T sc lanes k m0) s := by
+      Eventually (Host.step) (OutR F rt S σ0 pool wp cell T sc lanes k m0) s := by
     intro σ Sy s hm hpc hok hcov hw hσ h44 h38
     exact .done _ (.inr (.inl ⟨_, At2.next hA1 hm hpc hok (fresh2_none (by decide))
       (fun q hq => by simp [cP] at hq) (fun q hq => by simp [cP] at hq)
@@ -516,7 +516,7 @@ theorem cD_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
     (hS : 8 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cD (PD rt σ0 T pool wp cell sc lanes m0) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP
+    Eventually (Host.step) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP
       (PP rt σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ KeepStop F m0 s) st := by
   obtain ⟨hLρ, h57, hρ1, hrw8, hrw64, hrw0, h22⟩ := plan_vals h
   have hG := hA.p.1.1.1.2.1
@@ -555,7 +555,7 @@ theorem cD_step {F : Prop} (hp : Placed code k) (h : CommitPre rt S σ0 T pool w
       gOf σ (cD.envAt k g1 st.data) 44 = BitVec.ofNat 64 2305843009213693951 →
       (gOf σ (cD.envAt k g1 st.data) 38 = 0#64 ∨ gOf σ (cD.envAt k g1 st.data) 38 = 1#64 ∧
         RebuildsFromLanes T (codeLogOf m0) (rwOf m0) (proveCommitLoc.rate m0)) →
-      Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP
+      Eventually (Host.step) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cP
         (PP rt σ0 T pool wp cell sc lanes m0) g' s (rtRel σ0.own)) ∨ KeepStop F m0 s) s := by
     intro σ Sy s hm hpc hok hcov hw hσ h44 h38
     have look : ∀ j, j < 35 → gOf σ (cD.envAt k g1 st.data) j = g j := fun j hj => by

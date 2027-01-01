@@ -122,7 +122,7 @@ theorem set_hdrTail (hpl : Placed ExecuteMem.code k) (h : On c t L m) {m5 : Mach
       ∀ r ∈ c.fixedRegs, Apart (P + BitVec.ofNat 64 (24 * len)) 24 r.1 r.2)
     (hC : Mapped m5.dmem cp 16 ∧ NoWrap cp 16 ∧ ∀ r ∈ c.fixedRegs, Apart cp 16 r.1 r.2)
     (hHC : Apart (P + BitVec.ofNat 64 (24 * len)) 24 cp 16) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 5720) ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 5720) ∧
       HdrOut c m5 (P + BitVec.ofNat 64 (24 * len)) cp len n pcv fpv bc st.data)
       ⟨m5, Host.addrOf (k + 3968)⟩ := by
   set hdr := P + BitVec.ofNat 64 (24 * len) with hhdr

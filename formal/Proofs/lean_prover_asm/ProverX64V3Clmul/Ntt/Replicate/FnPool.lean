@@ -30,7 +30,7 @@ variable [Host] {k kt : Nat} {rt : Runtime} {X : RX}
 /-- **The locks' release**, to `IN_TASK`'s clear. -/
 theorem release (hp : Placed code k) (h : X.Pre rt) (hS : 176 ≤ X.S) (hT : 2 ≤ X.T) {σ' : RtState}
     {lc : Nat → BitVec 64 × Nat} {st5 : MachineState} (hA : AtWait k rt X σ' lc st5) :
-    Eventually (step1 Host.exe) (AtDone k rt X σ' lc) st5 := by
+    Eventually (Host.step) (AtDone k rt X σ' lc) st5 := by
   obtain ⟨hfb, h1, h2, -, hFnw⟩ := h.geo hS
   unfold NoWrap at hFnw
   have PP := h.poolPre hT
@@ -155,7 +155,7 @@ theorem pool_path (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Ntt.Replic
     (hT : 2 ≤ X.T) (hN : 2 ≤ ntask X.cap) {Smc : Nat} (hd : TaskDrains rt (replStack Smc) X.cell X.sc.off)
     (hbud : rt.budget ≤ Smc) (hSd : replStack Smc + drainFrame + 176 ≤ X.S) {σ1 : RtState} {st : MachineState}
     (hA : AtGo 68 k rt X σ1 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ' lc, AtDone k rt X σ' lc st') st :=
+    Eventually (Host.step) (fun st' ↦ ∃ σ' lc, AtDone k rt X σ' lc st') st :=
   Eventually.bind (pool_lock hp h (by omega) hT hA) fun _ h1 ↦
     Eventually.bind (pool_dispatch hp hpT h hT hN hd hbud hSd h1) fun _ ⟨σ', lc, h2⟩ ↦
       (release hp h (by omega) hT h2).mono fun _ h3 ↦ ⟨σ', lc, h3⟩

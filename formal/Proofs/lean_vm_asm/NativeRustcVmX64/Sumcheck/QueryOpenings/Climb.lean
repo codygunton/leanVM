@@ -161,7 +161,7 @@ theorem climb_step (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
     {root : RootW} (hok : RootOk s m0 root) {j : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b20Offset)) (hI : CI a s Q m0 root j st.data)
     (hj : j < root.height) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ Goal a s Q m0 st' ∨ CI a s Q m0 root (j + 1) st'.data ∧
         (st'.pc = Host.addrOf (k + b20Offset) ∧ j + 1 < root.height ∨
           st'.pc = Host.addrOf (k + b24Offset) ∧ j + 1 = root.height)) st := by
@@ -400,7 +400,7 @@ theorem climb_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
       (ClimbLevelPre a s ns) (ClimbLevelPost a s ns))
     {root : RootW} (hok : RootOk s m0 root) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + b18Offset)) (h : L18 a s Q m0 root st.data) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ Goal a s Q m0 st' ∨ st'.pc = Host.addrOf (k + b27Offset) ∧
         TI a s Q m0 root st'.data) st := by
   have L := lay hpre
@@ -472,7 +472,7 @@ theorem climb_spec (hp : Placed code k) (hpre : QueryOpeningsPre a s Q m0)
   have hloop : ∀ {nn : Nat} {st' : MachineState},
       (st'.pc = Host.addrOf (k + b20Offset) ∧ ∃ j, root.height - j = nn ∧ j < root.height ∧
         CI a s Q m0 root j st'.data) →
-      Eventually (step1 Host.exe) (fun st'' ↦ Goal a s Q m0 st'' ∨
+      Eventually (Host.step) (fun st'' ↦ Goal a s Q m0 st'' ∨
         st''.pc = Host.addrOf (k + b24Offset) ∧ CI a s Q m0 root root.height st''.data) st' :=
     Sym.loop (fun nn (st' : MachineState) ↦ st'.pc = Host.addrOf (k + b20Offset) ∧
         ∃ j, root.height - j = nn ∧ j < root.height ∧ CI a s Q m0 root j st'.data)

@@ -40,7 +40,7 @@ structure Fail [Kraken.Labels] {rt : Runtime} (M : MountInfo rt) (S : Nat) (σ0 
 abbrev FailTo [Host] {rt : Runtime} (M : MountInfo rt) (S k : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) :
     Prop :=
   ∀ st' σ' w' T' v, st'.pc = Host.addrOf (k + 310) → Fail M S σ0 R m0 σ' w' T' v st'.data →
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st'
+    Eventually (Host.step) (Goal rt S σ0 m0) st'
 
 end
 
@@ -100,7 +100,7 @@ theorem An.errno (h : An M S σ0 R m0 0 σ w ex rg i T st.data) (c : Cx Rt M S S
     (hks : keptOk (ex ++ core m0 w) = true) (hg : (rg.all fun q ↦ calleeSaved q.1) = true)
     (cont : ∀ st', st'.pc = Host.addrOf (k + j) → An M S σ0 R m0 8 σ w ex rg i T st'.data → reg st'.data .rax = e →
       ErrnoOwned σ st'.data.dmem e → (∀ p, σ.own p → st'.data.dmem.get? p = st.data.dmem.get? p) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      Eventually (Host.step) (Goal rt S σ0 m0) st') : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hp := h.fm.callPre c.he c.hS
   refine Eventually.bind (Spec.apply (c.hD.errno σ) hpc.1 hp) fun st2 ⟨p1, p2, r1, r2, r3, r4⟩ ↦ ?_
   have hown : ∀ p, σ.own p → st2.data.dmem.get? p = st.data.dmem.get? p := fun p ho ↦ r1.1 p fun hq ↦
@@ -117,7 +117,7 @@ theorem at158 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ 
       An M S σ0 R m0 8 σ w [(520, BitVec.ofNat 64 T.length)] (rgR m0 w T.length) 0 T st'.data →
       ((reg st'.data .rax).setWidth 8 ≠ 0#8 → Interrupted st.data.dmem e) →
       (∀ p, σ.own p → st'.data.dmem.get? p = st.data.dmem.get? p) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      Eventually (Host.step) (Goal rt S σ0 m0) st') : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hT0 : 0 + T.length ≤ w.cap := by omega
   have hwE := c.he.errno_win h.fm.body ho
   have hwO : ∀ {m : MachineData}, KeptOff (Zone σ0 [] m0) m0.dmem m.dmem → Win S m0 m ((Kraken.label! hrkOsFunctions).toBitVec, 8) :=
@@ -136,7 +136,7 @@ theorem at158 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hT : T.length ≤ 
       WordAt st1.data.dmem (Kraken.label! hrkOsFunctions).toBitVec 8 (Kraken.label! hrkOsTable).toBitVec.toNat →
       reg st1.data .rbx = UnOp.apply (.sext .W32) .W64 (BitVec.ofNat 64 (wordOf st.data.dmem e 4)) →
       (∀ p, σ.own p → st1.data.dmem.get? p = st.data.dmem.get? p) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st1 := fun st1 p1 h1 w1 hbx own1 ↦ by
+      Eventually (Host.step) (Goal rt S σ0 m0) st1 := fun st1 p1 h1 w1 hbx own1 ↦ by
     have w2 := c.he.hrk_word h1.fm.body osTab_mem htm (o := 16) (n := 8) (show 16 + 8 ≤ 24 by decide)
       (v := (Kraken.label! hrkIsInterrupted).toBitVec.toNat) c.he.random.2.2.1
     refine Fm.stepR (j := 169) c.hp w163 c.he c.hS' h1.fm [((Kraken.label! hrkOsFunctions).toBitVec, 8),
@@ -238,7 +238,7 @@ theorem at150 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hC : w.C = []) (hn
     (nx : Next M S k σ0 R m0 (T.length + w.bs.length) w.bs.length) (fail : FailTo M S k σ0 R m0) {n : Nat}
     (hn : Rt.Left σ st.data.dmem n)
     (h : An M S σ0 R m0 8 σ w [(520, BitVec.ofNat 64 T.length)] (rgR m0 w T.length) 0 T st.data)
-    (hpc : st.pc = Host.addrOf (k + 150)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 150)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   induction n using Nat.strongRecOn generalizing σ st with
   | _ n ih =>
   have hT0 : 0 + T.length ≤ w.cap := by omega
@@ -333,9 +333,9 @@ theorem at150 (c : Cx Rt M S S0 k σ0 tb e R m0) (hw : w.Ok) (hC : w.C = []) (hn
 /-- **From `143`**: the line is read to its end; `N` bytes are in the line, the chunk and the file. -/
 theorem at143 (c : Cx Rt M S S0 k σ0 tb e R m0) (fail : FailTo M S k σ0 R m0) {N : Nat}
     (done : ∀ st' σ' w' T', st'.pc = Host.addrOf (k + 310) → Done M S σ0 R m0 σ' w' T' st'.data →
-      T'.length + (w'.C.length + w'.bs.length) = N → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st')
+      T'.length + (w'.C.length + w'.bs.length) = N → Eventually (Host.step) (Goal rt S σ0 m0) st')
     (h : Ln M S σ0 R m0 σ w T st.data) (hN : T.length + (w.C.length + w.bs.length) = N)
-    (hpc : st.pc = Host.addrOf (k + 143)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 143)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   induction hn : w.C.length + w.bs.length using Nat.strongRecOn generalizing σ w T st with
   | _ n ih =>
   have hT0 : 0 + T.length ≤ w.cap := by have := h.len; omega

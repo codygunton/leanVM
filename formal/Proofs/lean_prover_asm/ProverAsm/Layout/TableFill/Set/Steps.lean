@@ -198,7 +198,7 @@ theorem offsOk : OffsOk O c := ⟨by rw [n_eq hk]; rfl, by decide, by rw [hk]; r
 /-- **From the head to the windows' checks' end**. -/
 theorem toJ {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) head P g st) (hmem : MemAt c st.data) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cJ
+    Eventually (Host.step) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cJ
       (fun g d => WinsP W.G c 8 none g ∧ MemAt c d ∧ GX c g) g' st') st := by
   have hn : W.n = c.n := (n_eq hk).symm
   have hG : W.G.Ok c.n := by rw [n_eq hk]; decide
@@ -214,7 +214,7 @@ theorem toT {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (htls : TlsGetAddrSpec c.rt Sr
     (hplt : PltJmp "__tls_get_addr") {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cJ (fun g d => WinsP W.G c 8 none g ∧ MemAt c d ∧ GX c g)
       g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT
+    Eventually (Host.step) (fun st' => ∃ g', At2 k c.m0 O.fsz (Out O c) (fun _ _ => False) cT
       (TP c Sr) g' st' (rtRel c.σ.own)) st := by
   have hsh : HeadShape O cJ := ⟨rfl, rfl, rfl, fun q hq => by simp [cJ] at hq; exact .inl hq⟩
   have hTsh : HeadShape O cT := ⟨rfl, rfl, rfl, fun q hq => by

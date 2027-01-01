@@ -44,7 +44,7 @@ def FillReturns [Host] (Stp : MachineState → Prop) (rt : Runtime) (Sf : Nat) (
   ∃ v, (v, kindOf t) ∈ tableKinds ∧ s.pc = Kraken.label! v.fill ∧ retOf s.data = Host.addrOf ret ∧
     ∃ σ T p wp sc, ∃ x : FillArgs, sc.tbs 0 = tb ∧ sc.off = off ∧ CallArgs a t x ∧
       ProverAsm.Layout.TableFill.Entry ⟨rt, Sf, σ, T, p, wp, cell, tb, sc, kindOf t, x, s.data, none⟩ ∧ PoolPlacement σ T p wp cell sc s.data.dmem ∧
-      Eventually (step1 Host.exe) (fun e ↦ (e.pc = retOf s.data ∧ rspOf e.data = rspOf s.data + 8#64 ∧
+      Eventually (Host.step) (fun e ↦ (e.pc = retOf s.data ∧ rspOf e.data = rspOf s.data + 8#64 ∧
         let m := s.data
         let m' := e.data
         let ctx := reg m .rsi
@@ -62,12 +62,12 @@ def FillReturns [Host] (Stp : MachineState → Prop) (rt : Runtime) (Sf : Nat) (
 - With no pool and two threads or more: `FillReturns` once a fill has set the pool up; before that `ColdCall`, main's cut with the same result, in which the pool is still missing (the table
   is small) or is set up by this fill. The run can also stop inside the pool's setup. -/
 def SixFills [Host] (rt : Runtime) (S Si k : Nat) (tb : BitVec 64) (off : Nat) (a : BuildArgs) (m : MachineData) : Prop :=
-  (∀ t < 6, Eventually (step1 Host.exe) (fun s ↦
+  (∀ t < 6, Eventually (Host.step) (fun s ↦
     FillReturns FailStop rt (S - 8) (tb + addrOf workerIdDtpoffLabel) tb off (k + 2113) a t s ∨ FailStop s) ⟨m, Host.addrOf (k + 118)⟩) ∨
   (PoolUninit m.dmem ∧ ∃ n, 2 ≤ n ∧ TopologyAt n m.dmem ∧ ∀ t < 6,
     let rt' := holeRt rt m.dmem
     let Stp := ColdEndStop rt' Si tb off ⟨m, Host.addrOf (k + 118)⟩
-    Eventually (step1 Host.exe) (fun s ↦ (ColdCall Stp rt' (S - 8) Si (tb + addrOf workerIdDtpoffLabel) tb off (k + 2113) a t n s ∨
+    Eventually (Host.step) (fun s ↦ (ColdCall Stp rt' (S - 8) Si (tb + addrOf workerIdDtpoffLabel) tb off (k + 2113) a t n s ∨
       FillReturns Stp rt' (S - 8) (tb + addrOf workerIdDtpoffLabel) tb off (k + 2113) a t s) ∨ Stp s) ⟨m, Host.addrOf (k + 118)⟩)
 
 /-- **The pool from the build's start `m` at 118 to its end at 2656.**
@@ -78,10 +78,10 @@ def SixFills [Host] (rt : Runtime) (S Si k : Nat) (tb : BitVec 64) (off : Nat) (
 def PoolThroughBuild [Host] (rt : Runtime) (k : Nat) (σ : RtState) (tb : BitVec 64) (off : Nat) (a : BuildArgs) (m : MachineData) : Prop :=
   let cell := tb + addrOf workerIdDtpoffLabel
   (∃ T p wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ T p wp cell sc m.dmem ∧ PoolPlacement σ T p wp cell sc m.dmem ∧
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' lines, DispatchRt rt σ σ' p wp cell T sc a.taken lines m st.data ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' lines, DispatchRt rt σ σ' p wp cell T sc a.taken lines m st.data ∧
       PoolPlacement σ' T p wp cell { sc with lines := lines } st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ AllocationStop st) ⟨m, Host.addrOf (k + 118)⟩) ∨
   (PoolUninit m.dmem ∧ (∃ T, 2 ≤ T ∧ TopologyAt T m.dmem) ∧
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' T p wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ' T p wp cell sc st.data.dmem ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' T p wp sc, sc.tbs 0 = tb ∧ sc.off = off ∧ PoolReady σ' T p wp cell sc st.data.dmem ∧
       PoolPlacement σ' T p wp cell sc st.data.dmem ∧ ProverAsm.Runtime.WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ BuildStop rt k tb off m st) ⟨m, Host.addrOf (k + 118)⟩)
 
 /-- **`AtBuildStart` for any causes `Lc` of a stop in `layout_of`.** **The state `st` of a run that was at `prove_execution`'s entry `mx`**: `st` is the build's start `m` at 118. There the
@@ -129,7 +129,7 @@ theorem pool_of_entry [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Stat
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps)
     {st : MachineState} (h : AtPublishedEntry Block b tb cell off (callMem tb M t) x st) (hr : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStartOf Lc C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx st) st := by
+    Eventually (Host.step) (fun st ↦ ∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStartOf Lc C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx st) st := by
   have pl {σ : RtState} {T : Nat} {p wp cell : BitVec 64} {sc : Scratches} {d : DataMem} (h : PoolPlacementAt σ T p wp cell sc d) : PoolPlacement σ T p wp cell sc d := ⟨h.1, h.2.1, h.2.2.1, h.2.2.2⟩
   have warm {Stp : MachineState → Prop} {rt : Runtime} {Sf ret t : Nat} {cell : BitVec 64} {a : BuildArgs} {s : MachineState} (h : WarmCall Stp rt Sf cell tb off ret a t s) :
       FillReturns Stp rt Sf cell tb off ret a t s := by
@@ -172,7 +172,7 @@ theorem pool_at_run_causes [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     (∀ S', b.rt.budget ≤ S' → S' ≤ Sw → PoolParts b.rt S' Sw tb cell off) ∧
-      Eventually (step1 Host.exe) (fun st ↦
+      Eventually (Host.step) (fun st ↦
         (∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStartOf Lc C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx st) ∨
         ReturnK C₀ b tb x st ∨ AllocAbort st ∨
         ∃ σ m, Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ∧
@@ -204,7 +204,7 @@ theorem pool_at_run [Host] {b : ProverX64V3Clmul.Shim.Ctx} {x : ProverAsm.Statem
     -- The statement's executor halts, with the facts on its replay.
     (hex : Exec.execute x.prog x.input x.adv = .ok ex) (Rp : ReplayFacts x.prog x.input ex) (hparts : ReplayParts x.prog x.input x.adv ex Rp.steps) :
     (∀ S', b.rt.budget ≤ S' → S' ≤ Sw → PoolParts b.rt S' Sw tb cell off) ∧
-      Eventually (step1 Host.exe) (fun st ↦
+      Eventually (Host.step) (fun st ↦
         (∃ (mx : MachineData) (C : Callees (EntryTypes RunTrace Block)), Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ ⟨mx, Host.addrOf cd⟩ ∧ AtBuildStart C b.rt (execStack b) cd tb off x ex.memory Rp.steps mx st) ∨
         ReturnK C₀ b tb x st ∨ AllocAbort st ∨
         ∃ σ m, SetupStopIn b.rt tb off ⟨b.m0, Host.addrOf b.k⟩ st ∨ SegStopOf (StopFrom b tb off) (publishVocab tb off σ m m.dmem) b.rt S ⟨b.m0, Host.addrOf b.k⟩ st) ⟨b.m0, Host.addrOf b.k⟩ :=

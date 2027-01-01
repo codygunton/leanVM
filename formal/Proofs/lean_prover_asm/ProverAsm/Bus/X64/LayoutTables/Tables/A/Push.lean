@@ -295,7 +295,7 @@ theorem a_memcpy (hcpy : MemcpySpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : Table
     (hrdi : reg st1.data .rdi = b) (hrdx : (reg st1.data .rdx).toNat = len) {src : BitVec 64}
     {bs : List UInt8} (hrsi : reg st1.data .rsi = src) (hbs : bs.length = len) (hsrc : BytesAt m0.dmem src bs)
     (hrod : ∀ i < len, Rod σ0 S m0 (src + BitVec.ofNat 64 i)) (hsnw : NoWrap src len) :
-    Eventually (step1 Host.exe) (fun st2 => AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => AtT k S σ0 m0 B
       (fun g' d => AFacts rt σ0 m0 r pad g' d ∧ BytesAt d.dmem b bs) g st2) st1 := by
   have hS : 2064 ≤ S := by omega
   obtain ⟨hdf, hP, σ, s, hrt, hperm, hnb, hat⟩ := hF

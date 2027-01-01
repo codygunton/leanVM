@@ -87,7 +87,7 @@ sym_walk wCap := run code jtP cutsP arg1.i arg1.S
 /-- **From the entry to the `malloc` of the places.** -/
 theorem cap_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : Before rt S σ0 N start deep n lane ps xs w m0) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) pm0
+    Eventually (Host.step) (fun st => ∃ g, At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) pm0
       (AllocdPost rt σ0 m0 [] [] ((20, off (rspOf m0) 8) :: fixB N deep n ps.length) 24 (8 * ps.length)) g st
       (rtRel σ0.own)) ⟨m0, Host.addrOf k⟩ := by
   have hS : 608 ≤ S := by omega
@@ -174,7 +174,7 @@ theorem pm_step (hp : Placed code k) (hW : Before rt S σ0 N start deep n lane p
     (hA0 : At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) pm0
       (AllocdPost rt σ0 m0 [] [] ((20, off (rspOf m0) 8) :: fixB N deep n ps.length) 24 (8 * ps.length)) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ Filled1 k rt S σ0 m0 N deep n ps st') st := by
+    Eventually (Host.step) (fun st' => AtStop st' ∨ Filled1 k rt S σ0 m0 N deep n ps st') st := by
   have hW1 := hW.toArmPre
   have hC := hW1.ctx hS
   have hsz := hW1.size
@@ -289,7 +289,7 @@ theorem pm_step (hp : Placed code k) (hW : Before rt S σ0 N start deep n lane p
 /-- **From the entry to the filled places.** -/
 theorem places_filled (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 ≤ S)
     (hW : Before rt S σ0 N start deep n lane ps xs w m0) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ Filled1 k rt S σ0 m0 N deep n ps st) ⟨m0, Host.addrOf k⟩ :=
+    Eventually (Host.step) (fun st => AtStop st ∨ Filled1 k rt S σ0 m0 N deep n ps st) ⟨m0, Host.addrOf k⟩ :=
   Eventually.bind (cap_step hp hmal hSr hW) fun _ ⟨_, h⟩ => pm_step hp hW (by omega) h
 
 end

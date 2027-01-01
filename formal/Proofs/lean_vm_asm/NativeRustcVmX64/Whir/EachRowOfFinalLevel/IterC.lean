@@ -69,8 +69,8 @@ theorem eval_whats (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
     (h13 : reg m .r13 = loc m0 1936) (hbx : reg m .rbx = x.toBitVec) (h14 : reg m .r14 = qBytes j)
     (cont : ∀ m', FR m0 8 m' → Low m0 m'.dmem → FoldRegs m0 m' v j →
       BufWordsAt m'.dmem (loc m0 1680) rootCap (whatFor mu x).toList →
-      Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b8Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b7Offset)⟩ := by
+      Eventually (Host.step) (Done rows mu m0) ⟨m', Host.addrOf (k + b8Offset)⟩) :
+    Eventually (Host.step) (Done rows mu m0) ⟨m, Host.addrOf (k + b7Offset)⟩ := by
   have hl := lay h
   have hi := pre_table h
   let rt := (Host.addrOf (k + b7Offset + b7.length)).toBitVec
@@ -162,8 +162,8 @@ theorem eval_residual (h : EachRowFinalPre a q rows mu m0) (hp : Placed code k)
     (hw : BufWordsAt m.dmem (loc m0 1680) rootCap (whatFor mu x).toList)
     (cont : ∀ m', FR m0 8 m' → Low m0 m'.dmem → FoldRegs m0 m' v j →
       OptEWAt m'.dmem (loc m0 112) (some (resFor m0 mu x)) →
-      Eventually (step1 Host.exe) (Done rows mu m0) ⟨m', Host.addrOf (k + b9Offset)⟩) :
-    Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b8Offset)⟩ := by
+      Eventually (Host.step) (Done rows mu m0) ⟨m', Host.addrOf (k + b9Offset)⟩) :
+    Eventually (Host.step) (Done rows mu m0) ⟨m, Host.addrOf (k + b8Offset)⟩ := by
   have hl := lay h
   let rt := (Host.addrOf (k + b8Offset + b8.length)).toBitVec
   let env := EnvF m0 m [] rt

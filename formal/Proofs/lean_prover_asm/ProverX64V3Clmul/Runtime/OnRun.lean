@@ -33,7 +33,7 @@ theorem exists_listed {P : List MachineState → Prop} {E : MachineState → Pro
     exact ⟨l1 ++ (l2 ++ [st]), h4.append h6, .inr ⟨q, h3 _ (.cons _ (h5.trans (List.sublist_append_left _ _)))⟩⟩
 
 /-- **A run from `st` ends in a state of `On` that is reached from `st`, itself in `On`**; or in one that is not in `On`. -/
-theorem eventually_on (h : Eventually (step1 Host.exe) P st) : Eventually (step1 Host.exe) (fun st' ↦ (P st' ∧ On st ∧ On st' ∧ Runs Host.exe st st') ∨ ¬ On st') st := by
+theorem eventually_on (h : Eventually (Host.step) P st) : Eventually (Host.step) (fun st' ↦ (P st' ∧ On st ∧ On st' ∧ Runs Host.exe st st') ∨ ¬ On st') st := by
   by_cases hr : On st
   · exact (eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h).mono fun st' h ↦ (Classical.em (On st')).imp (fun h' ↦ ⟨h.1, hr, h', h.2⟩) id
   · exact .done _ (.inr hr)

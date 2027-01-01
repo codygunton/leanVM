@@ -186,7 +186,7 @@ theorem cnt_ne {env : Env} (h : (SBool.cmp .eq .W64 (.lit 6) (.bin .add .W64 (.v
 theorem round_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hF : FromTo Stp rt Sc) (hP : Keeps 40 bl P) (hn : n < 6)
     (hA : AtO (lz rt S σ0 m0) k (nbT []) [1] c353 (fun _ ↦ [(g 93, 288)] ++ hp ++ (hT ++ B ++ bl)) (LpP P hT hp B n) g
       st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ (hp' : List Blk) (g' : Nat → BitVec 64),
+    Eventually (Host.step) (fun st1 ↦ (∃ (hp' : List Blk) (g' : Nat → BitVec 64),
       AtO (lz rt S σ0 m0) k (nbT []) [1] (if n + 1 = 6 then c398 else c353)
         (fun _ ↦ [(g' 93, 288)] ++ hp' ++ (hT ++ B ++ bl)) (LpP P hT hp' B (n + 1)) g' st1) ∨ Stp st1) st := by
   have hL := hA.facts
@@ -368,7 +368,7 @@ theorem round_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hF : FromTo Stp rt Sc) (h
 theorem loop_step (e : TailEnv Stp rt S Sc σ0 m0 k) (hF : FromTo Stp rt Sc) (hP : Keeps 40 bl P) :
     ∀ (j n : Nat) (hp : List Blk) (g : Nat → BitVec 64) (st : MachineState), n + j = 5 →
       AtO (lz rt S σ0 m0) k (nbT []) [1] c353 (fun _ ↦ [(g 93, 288)] ++ hp ++ (hT ++ B ++ bl)) (LpP P hT hp B n) g st →
-      Eventually (step1 Host.exe) (fun st1 ↦ (∃ (hp' : List Blk) (g' : Nat → BitVec 64),
+      Eventually (Host.step) (fun st1 ↦ (∃ (hp' : List Blk) (g' : Nat → BitVec 64),
         AtO (lz rt S σ0 m0) k (nbT []) [1] c398 (fun _ ↦ [(g' 93, 288)] ++ hp' ++ (hT ++ B ++ bl))
           (LpP P hT hp' B 6) g' st1) ∨ Stp st1) st
   | 0, n, _, _, _, hj, hA => by

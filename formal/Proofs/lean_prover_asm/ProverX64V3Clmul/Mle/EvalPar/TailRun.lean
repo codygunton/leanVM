@@ -55,7 +55,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc) (hb0 : Base rt S
     (hrsp16 : (rspOf m0).toNat % 16 = 8) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {pt : List E} {table : List K} {p hi sl : BitVec 64} {dz : DataMem} {st : MachineState}
     (h : AtDone k rt S σ X lines m0 σc linesc pt table p hi sl dz st) :
-    Eventually (step1 Host.exe) (TailGoal rt S σ X lines table pt m0) st := by
+    Eventually (Host.step) (TailGoal rt S σ X lines table pt m0) st := by
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
   have hFnw := hb0.fb_noWrap

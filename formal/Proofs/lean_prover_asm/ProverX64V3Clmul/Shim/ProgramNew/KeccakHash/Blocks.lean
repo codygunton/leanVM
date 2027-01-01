@@ -113,9 +113,9 @@ theorem fb_zero [Kraken.Labels] {env : Env} {S' : SState} {d' : MachineData} (hm
 theorem entry_step (hp : Placed code k) (hpre : KeccakHashPre rt S σ bs m0) (g : Geo S m0 bs.length)
     {R : MachineState → Prop}
     (cont : ∀ d, 0 < bs.length / 136 → Lp S m0 bs 0 0 d →
-      Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + 38)⟩)
-    (contE : ∀ st, Cp k S m0 bs st → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + 0)⟩ := by
+      Eventually (Host.step) R ⟨d, Host.addrOf (k + 38)⟩)
+    (contE : ∀ st, Cp k S m0 bs st → Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS := g.hS; have hs := g.s; have hs8 := g.s8
   have hF := frAt_toNat g
   have hrdx : (reg m0 .rdx).toNat = bs.length := hpre.2.2.1
@@ -231,8 +231,8 @@ theorem loop_step (hp : Placed code k) (hkf : VerifierKeccakFSpec)
     (hpre : KeccakHashPre rt S σ bs m0) (g : Geo S m0 bs.length) {i : Nat} (hi : i < bs.length / 136)
     {d : MachineData} (h : Lp S m0 bs i i d) {R : MachineState → Prop}
     (cont : ∀ d', Lp S m0 bs i (i + 1) d' →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + 56)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + 38)⟩ := by
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + 56)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + 38)⟩ := by
   have hle : 136 * i + 136 ≤ bs.length := by omega
   have hbN : (reg m0 .rsi + BitVec.ofNat 64 (136 * i)).toNat = (reg m0 .rsi).toNat + 136 * i :=
     src_add g (by omega)
@@ -288,9 +288,9 @@ theorem back_step (hp : Placed code k) (hpre : KeccakHashPre rt S σ bs m0) (g :
     {i : Nat} (hi : i < bs.length / 136) {d : MachineData} (h : Lp S m0 bs i (i + 1) d)
     {R : MachineState → Prop}
     (cont : ∀ d', i + 1 < bs.length / 136 → Lp S m0 bs (i + 1) (i + 1) d' →
-      Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + 38)⟩)
-    (contE : ∀ st, Cp k S m0 bs st → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + 56)⟩ := by
+      Eventually (Host.step) R ⟨d', Host.addrOf (k + 38)⟩)
+    (contE : ∀ st, Cp k S m0 bs st → Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + 56)⟩ := by
   obtain ⟨hgN, hgS⟩ := got_side hpre g
   have hgd := g.d
   let env := Env.ofMachine d [(frAt m0, 536), (gotAddr "memcpy", 8)] (fun _ ↦ 0)
@@ -380,10 +380,10 @@ theorem back_step (hp : Placed code k) (hpre : KeccakHashPre rt S σ bs m0) (g :
 /-- **From the entry to `memcpy`'s call.** -/
 theorem blocks_run (hp : Placed code k) (hkf : VerifierKeccakFSpec)
     (hpre : KeccakHashPre rt S σ bs m0) (g : Geo S m0 bs.length) {R : MachineState → Prop}
-    (contE : ∀ st, Cp k S m0 bs st → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + 0)⟩ := by
+    (contE : ∀ st, Cp k S m0 bs st → Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hloop : ∀ n i d, i + (n + 1) = bs.length / 136 → Lp S m0 bs i i d →
-      Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + 38)⟩ := by
+      Eventually (Host.step) R ⟨d, Host.addrOf (k + 38)⟩ := by
     intro n
     induction n with
     | zero =>

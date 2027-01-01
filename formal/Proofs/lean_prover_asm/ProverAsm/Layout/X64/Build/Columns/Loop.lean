@@ -314,7 +314,7 @@ theorem turn_fin (h : LoopAt a P B m i d) (hm : LoopMem a P B m) (hi : i < 210) 
     (ha : sa.eval (cR.envAt k (gT d P B i) d) = r.1) (hl : sl.eval (cR.envAt k (gT d P B i) d) = BitVec.ofNat 64 r.2)
     (hlt : r.2 < 2 ^ 64) (hM : Match (cR.envAt k (gT d P B i) d) S st.data) {n : Nat}
     (hpc : st.pc = Host.addrOf (k + n))
-    (hn : n = if i + 1 = 210 then 4661 else 4625) : Eventually (step1 Host.exe) (TurnEnd k a P B m i) st := by
+    (hn : n = if i + 1 = 210 then 4661 else 4625) : Eventually (Host.step) (TurnEnd k a P B m i) st := by
   subst hr
   exact .done _ ⟨turn_end h hm hi hS hM ha hl hlt, by rw [hpc, hn]⟩
 
@@ -351,7 +351,7 @@ theorem env_vars (j : Nat) : (cR.envAt k (gT d P B i) d).vars j = gT d P B i j :
 
 /-- **A column at a slot of `q_keccak`**, 73 to 86. -/
 theorem turn_slotA (hp : Placed code k) (h : LoopAt a P B m i d) (hm : LoopMem a P B m) (hA : 73 ≤ i ∧ i < 87) :
-    Eventually (step1 Host.exe) (TurnEnd k a P B m i) ⟨d, Host.addrOf (k + 4625)⟩ := by
+    Eventually (Host.step) (TurnEnd k a P B m i) ⟨d, Host.addrOf (k + 4625)⟩ := by
   have hi : i < 210 := by omega
   obtain ⟨g1, g7, -, g11, g12, g15, -⟩ := turn_ghosts h hm hi
   have ht := hm.tau
@@ -380,7 +380,7 @@ theorem turn_slotA (hp : Placed code k) (h : LoopAt a P B m i d) (hm : LoopMem a
 
 /-- **A column at a slot of `q_keccak`**, 91 to 115. -/
 theorem turn_slotB (hp : Placed code k) (h : LoopAt a P B m i d) (hm : LoopMem a P B m) (hA : 91 ≤ i ∧ i < 116) :
-    Eventually (step1 Host.exe) (TurnEnd k a P B m i) ⟨d, Host.addrOf (k + 4625)⟩ := by
+    Eventually (Host.step) (TurnEnd k a P B m i) ⟨d, Host.addrOf (k + 4625)⟩ := by
   have hi : i < 210 := by omega
   obtain ⟨g1, g7, -, g11, g12, g15, -⟩ := turn_ghosts h hm hi
   have ht := hm.tau
@@ -411,7 +411,7 @@ theorem turn_slotB (hp : Placed code k) (h : LoopAt a P B m i d) (hm : LoopMem a
 /-- **A column with no placement**, or at one. -/
 theorem turn_place (hp : Placed code k) (h : LoopAt a P B m i d) (hm : LoopMem a P B m) (hi : i < 210)
     (hA : ¬ (73 ≤ i ∧ i < 87)) (hB : ¬ (91 ≤ i ∧ i < 116)) :
-    Eventually (step1 Host.exe) (TurnEnd k a P B m i) ⟨d, Host.addrOf (k + 4625)⟩ := by
+    Eventually (Host.step) (TurnEnd k a P B m i) ⟨d, Host.addrOf (k + 4625)⟩ := by
   obtain ⟨-, g7, g9, g11, -, -, g21⟩ := turn_ghosts h hm hi
   have hlen := hm.len
   have hE := env_vars (k := k) (d := d) (P := P) (B := B) (i := i)
@@ -469,7 +469,7 @@ theorem turn_place (hp : Placed code k) (h : LoopAt a P B m i d) (hm : LoopMem a
 
 /-- **One column.** -/
 theorem turn_run (hp : Placed code k) (h : LoopAt a P B m i d) (hm : LoopMem a P B m) (hi : i < 210) :
-    Eventually (step1 Host.exe) (TurnEnd k a P B m i) ⟨d, Host.addrOf (k + 4625)⟩ := by
+    Eventually (Host.step) (TurnEnd k a P B m i) ⟨d, Host.addrOf (k + 4625)⟩ := by
   by_cases hA : 73 ≤ i ∧ i < 87
   · exact turn_slotA hp h hm hA
   by_cases hB : 91 ≤ i ∧ i < 116
@@ -478,7 +478,7 @@ theorem turn_run (hp : Placed code k) (h : LoopAt a P B m i d) (hm : LoopMem a P
 
 /-- **The loop**, from column `i` on. -/
 theorem loop_from (hp : Placed code k) (hm : LoopMem a P B m) : ∀ (n i : Nat) (d : MachineData), i + n = 210 → 0 < n →
-    LoopAt a P B m i d → Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 4661) ∧
+    LoopAt a P B m i d → Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 4661) ∧
       LoopAt a P B m 210 st.data) ⟨d, Host.addrOf (k + 4625)⟩ := by
   intro n
   induction n with
@@ -496,7 +496,7 @@ theorem loop_from (hp : Placed code k) (hm : LoopMem a P B m) : ∀ (n i : Nat) 
 
 /-- **The loop over the placements.** -/
 theorem loop_run (hp : Placed code k) (hm : LoopMem a P B m) (h : LoopAt a P B m 0 d) :
-    Eventually (step1 Host.exe) (fun st => st.pc = Host.addrOf (k + 4661) ∧ LoopAt a P B m 210 st.data)
+    Eventually (Host.step) (fun st => st.pc = Host.addrOf (k + 4661) ∧ LoopAt a P B m 210 st.data)
       ⟨d, Host.addrOf (k + 4625)⟩ := loop_from hp hm 210 0 d rfl (by decide) h
 
 end

@@ -120,7 +120,7 @@ theorem un_mid (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
       μ pB g'' < μ (.un J) g')
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (un J)
       (PSp rt S σ0 m0 f g tf tg false (CNew J (EQ J true))) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) B
+    Eventually (Host.step) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) B
       (PSp rt S σ0 m0 f g tf tg false (CNew (J + 1) (EQ (J + 1) true))) g'' st' (rtRel σ0.own) ∧ μ pB g'' < μ
           (.un J) g') st := by
   have hc : Std0 (un J) = true := by
@@ -182,7 +182,7 @@ theorem un_mid (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) 
 theorem unj0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (un 0)
       (PSp rt S σ0 m0 f g tf tg false (CNew 0 (EQ 0 true))) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (un 1)
+    Eventually (Host.step) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (un 1)
       (PSp rt S σ0 m0 f g tf tg false (CNew 1 (EQ 1 true))) g'' st' (rtRel σ0.own) ∧ μ (.un 1) g'' < μ (.un 0) g') st :=
   un_mid hp hpre hS (J := 0) (by decide) (x := .un .trunc .W16 (.var 146)) wUn1 (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -196,7 +196,7 @@ theorem unj0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m
 theorem unj1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (un 1)
       (PSp rt S σ0 m0 f g tf tg false (CNew 1 (EQ 1 true))) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (un 2)
+    Eventually (Host.step) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (un 2)
       (PSp rt S σ0 m0 f g tf tg false (CNew 2 (EQ 2 true))) g'' st' (rtRel σ0.own) ∧ μ (.un 2) g'' < μ (.un 1) g') st :=
   un_mid hp hpre hS (J := 1) (by decide)
     (x := .un .trunc .W16 (.un .trunc .W32 (.bin .add .W64 (.un .trunc .W32 (.var 146)) (.lit 1)))) wUn2
@@ -215,7 +215,7 @@ theorem unj1_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m
 theorem unj2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) (un 2)
       (PSp rt S σ0 m0 f g tf tg false (CNew 2 (EQ 2 true))) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un4
+    Eventually (Host.step) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un4
       (PSp rt S σ0 m0 f g tf tg false (CNew 3 (EQ 3 true))) g'' st' (rtRel σ0.own) ∧ μ .un4 g'' < μ (.un 2) g') st :=
   un_mid hp hpre hS (J := 2) (by decide)
     (x := .un .trunc .W16 (.un .trunc .W32 (.bin .add .W64 (.un .trunc .W32 (.var 146)) (.lit 2)))) wUn3
@@ -245,7 +245,7 @@ sym_walk wUn4 := run code jt cuts un4.i un4.S
 theorem un4_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un4
       (PSp rt S σ0 m0 f g tf tg false (CNew 3 (EQ 3 true))) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un5
+    Eventually (Host.step) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un5
       (PSp rt S σ0 m0 f g tf tg false (CNew 4 (ER 4 false))) g'' st' (rtRel σ0.own) ∧ μ .un5 g'' < μ .un4 g') st := by
   have hc : Std0 un4 = true := by decide +kernel
   have hP := hA.p
@@ -355,7 +355,7 @@ sym_walk wUn5 := run code jt cuts un5.i un5.S
 theorem un5_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S) {J : Nat}
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un5
       (PSp rt S σ0 m0 f g tf tg false (CNew J (ER J false))) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un6
+    Eventually (Host.step) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un6
       (PSp rt S σ0 m0 f g tf tg false (CNew J (ER J true))) g'' st' (rtRel σ0.own) ∧ μ .un6 g'' < μ .un5 g') st := by
   have hc : Std0 un5 = true := by decide +kernel
   have hP := hA.p

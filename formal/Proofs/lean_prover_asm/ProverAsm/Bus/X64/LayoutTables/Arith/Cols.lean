@@ -210,7 +210,7 @@ theorem cols_step {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 688 ≤ S) (h
     (hcg : ∀ i < n, (cols arithColumnsRs ns).getD i 0 = colsAll.getD (n0 + i) 0)
     (hres : ∀ d2, ∀ i < n, gC [] [] (colsResAt o n (31 + n0)) (A.envAt k g st.data) d2 (31 + n0 + i) =
       word d2.dmem ((A.envAt k g st.data).base 0 + BitVec.ofNat 64 (o + 8 * i))) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => ∃ g', AtA k S σ0 m0 B (Held rt σ0 m0 688 (GA (n0 + n)) rA []) g' st2) st1 := by
   have htn : ∀ i (hi : i < n), ((nl[i]'(by omega)).1, (ns[i]'(by omega)).toUTF8.toList) ∈ arithColumnNames ∧
       (ns[i]'(by omega)).toUTF8.toList.length = (ns[i]'(by omega)).utf8ByteSize ∧
@@ -271,7 +271,7 @@ theorem cols_step {n n0 : Nat} (hcols : ColsSpec n Sr) (hSr : Sr + 688 ≤ S) (h
 /-- **The first `cols`**, from the entry to `c1`. -/
 theorem entry_step (hp : Placed code k) (hcols : ColsSpec 9 Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtA k S σ0 m0 c1 (Held rt σ0 m0 688 (GA 9) rA []) g' st') ⟨m0, Host.addrOf k⟩ := by
   have hC := ctx h (by omega)
   have hA : AtA k S σ0 m0 entry (Held rt σ0 m0 688 (GA 0) rA []) (g0 m0) ⟨m0, Host.addrOf k⟩ :=
@@ -288,7 +288,7 @@ theorem entry_step (hp : Placed code k) (hcols : ColsSpec 9 Sr) (hSr : Sr + 688 
 theorem c1_step (hp : Placed code k) (hcols : ColsSpec 3 Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 c1 (Held rt σ0 m0 688 (GA 9) rA []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtA k S σ0 m0 c2 (Held rt σ0 m0 688 (GA 12) rA []) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtA k S σ0 m0 c2 (Held rt σ0 m0 688 (GA 12) rA []) g' st') st := by
   have hC := ctx h (by omega)
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wC1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_step (n0 := 9) (ns := ["va_0", "va_1", "va_2"]) (nl := namesA) hcols hSr h hC (by decide) (by decide)
@@ -300,7 +300,7 @@ theorem c1_step (hp : Placed code k) (hcols : ColsSpec 3 Sr) (hSr : Sr + 688 ≤
 theorem c2_step (hp : Placed code k) (hcols : ColsSpec 3 Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 c2 (Held rt σ0 m0 688 (GA 12) rA []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtA k S σ0 m0 c3 (Held rt σ0 m0 688 (GA 15) rA []) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtA k S σ0 m0 c3 (Held rt σ0 m0 688 (GA 15) rA []) g' st') st := by
   have hC := ctx h (by omega)
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wC2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   exact cols_step (n0 := 12) (ns := ["vb_0", "vb_1", "vb_2"]) (nl := namesB) hcols hSr h hC (by decide) (by decide)

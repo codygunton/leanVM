@@ -97,7 +97,7 @@ theorem ret_post (hpre : Median3Pre rt S σ sizes xs v c sp m0) (hS : 64 ≤ S)
 theorem x_step (hp : Placed code k) (hS : 64 ≤ S) (hpre : Median3Pre rt S σ sizes xs v c sp m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 64 (Out σ S m0) NoH ms (PMs rt σ c v xs.length sizes.length) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (Done Stp rt S σ xs v m0) st := by
+    Eventually (Host.step) (Done Stp rt S σ xs v m0) st := by
   obtain ⟨⟨hdf, hinv, -, e19, e20, e21⟩, e33⟩ := id hA.p
   obtain ⟨ic, hic, hcc⟩ := id e21
   have hkA := keeps_at hpre hS hA frameCut_ms
@@ -133,7 +133,7 @@ theorem median3_lt (hp : Placed code k) (hrec : Median3LtS Stp rt S' N) (hS' : S
   have hl : Kraken.label! median3Label = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   have tail : ∀ st, (∃ g, At2 k m0 64 (Out σ S m0) NoH md (PMd rt σ c v xs.length) g st (rtRel σ.own)) →
-      Eventually (step1 Host.exe) (Done Stp rt S σ xs v m0) st := fun st ⟨_, hA⟩ =>
+      Eventually (Host.step) (Done Stp rt S σ xs v m0) st := fun st ⟨_, hA⟩ =>
     Eventually.bind (md_step hp hS hpre hA) fun _ ⟨_, hA'⟩ => x_step hp hS hpre hA'
   refine Eventually.bind (e_step hp hrec hS' hpre hN) fun st h => ?_
   rcases h with h | ⟨_, hA⟩ | h

@@ -43,9 +43,9 @@ private theorem initProduct (hp : Placed code k) (p : Pre m) {st : MachineState}
     (hr : reg st.data .rbp = loc m 152) (htl : (tab m).size ≤ rootCap)
     (onZero : ∀ s : MachineState, s.pc = Host.addrOf (k + b6Offset) → ProdBase m j q s.data →
       reg s.data .rbp = loc m 152 → EWAt s.data.dmem (loc m 40) (prod m j q (len m)) →
-      Eventually (step1 Host.exe) (Goal m) s)
+      Eventually (Host.step) (Goal m) s)
     (onProduct : ∀ s : MachineState, s.pc = Host.addrOf (k + b11Offset) → Inner m j q 0 s.data →
-      Eventually (step1 Host.exe) (Goal m) s) : Eventually (step1 Host.exe) (Goal m) st := by
+      Eventually (Host.step) (Goal m) s) : Eventually (Host.step) (Goal m) st := by
   have hS := p.1.1
   have hArgs := p.1.2.1
   have hf := h.fixed.fr
@@ -187,9 +187,9 @@ theorem outerStep (hp : Placed code k) (hat : AtTableSpec) (p : Pre m) {st : Mac
     (hpc : st.pc = Host.addrOf (k + b8Offset)) (h : Outer m j st.data)
     (onZero : ∀ q s, s.pc = Host.addrOf (k + b6Offset) → ProdBase m j q s.data →
       reg s.data .rbp = loc m 152 → EWAt s.data.dmem (loc m 40) (prod m j q (len m)) →
-      Eventually (step1 Host.exe) (Goal m) s)
+      Eventually (Host.step) (Goal m) s)
     (onProduct : ∀ q s, s.pc = Host.addrOf (k + b11Offset) → Inner m j q 0 s.data →
-      Eventually (step1 Host.exe) (Goal m) s) : Eventually (step1 Host.exe) (Goal m) st := by
+      Eventually (Host.step) (Goal m) s) : Eventually (Host.step) (Goal m) st := by
   have hS := p.1.1
   have hqIn := p.1.2.2.1
   have hg := p.1.2.2.2.2.2.2.2

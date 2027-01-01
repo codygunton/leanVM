@@ -48,7 +48,7 @@ the parts in the function's blocks, their names' bytes among `R`, beside other b
 def PlanDispatchP [Host] (Stp : MachineState → Prop) (R : BitVec 64 → Prop) (k : Nat) (c : Call) (nc : Nat)
     (hs : List (Nat × List RHint)) (ctrl : BitVec 64) (N : Nat) (tb : BitVec 64)
     (F : (Nat → BitVec 64) → List Region → DataMem → Prop) : Prop :=
-  ∀ g st, AtC k c tlsC (PTls c nc hs ctrl N tb) g st → Eventually (step1 Host.exe) (fun st' ↦
+  ∀ g st, AtC k c tlsC (PTls c nc hs ctrl N tb) g st → Eventually (Host.step) (fun st' ↦
     Stp st' ∨ ∃ D M bl g' E ph, PlanParts R c nc hs M D bl g' E (F g' E) ph ∧ PlanDone k c nc hs M D bl g' st') st
 
 end
@@ -145,7 +145,7 @@ theorem to_931_shared {V : ExecVocab} {Z : BitVec 64 → Prop} {σ0 σ : RtState
     (hgu : GrowOneSpecForAlloc usizeGrowOneSym 8 8 (plainRt rt V.Sh) S)
     (hdisp : ∀ ctrl N, PlanDispatchP Stp (fun q ↦ InRange (reg m .rsi) 216 q ∨ InRegions bl q) k
       (onceCall V rt S σ H program m) program.decoded.prog.length program.decoded.hints ctrl N tb F) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       (∃ D g E ph pn hp, At931 k (onceCall V rt S σ H program m) D g
         (planPCx (onceCall V rt S σ H program m) program.decoded.prog.length program.decoded.hints
           program.decoded.witness g E (F g E) ph pn hp) E st) ∨

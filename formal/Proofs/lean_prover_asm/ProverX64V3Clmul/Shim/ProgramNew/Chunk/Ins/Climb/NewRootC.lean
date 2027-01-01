@@ -38,7 +38,7 @@ theorem nb_base {g : Nat → BitVec 64} {d : MachineData} {j b : Nat} {n : Nat}
 /-- **The new root written** (`NB` to `PG`), the panics dead. -/
 theorem nb_step (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S NB (PNB rt r cj w) g st) :
-    Eventually (step1 Host.exe) (r.In S PG (PPG rt r cj w)) st := by
+    Eventually (Host.step) (r.In S PG (PPG rt r cj w)) st := by
   obtain ⟨h96, ns, nL, nR, nT, v, ⟨hb, hcj, h67, h72, hlo, hhi, h74, h71, hvo⟩, hl, he, hat, hT, hTa,
     hTv, -, hL, hLa, hLh, h9070, hR, hRa, hRh, hRp, h9569, hm1, hm2, hm3, hm4⟩ := hA.p
   have hrt := hb.2.2.2.2.2.2.2.2.2.2.2

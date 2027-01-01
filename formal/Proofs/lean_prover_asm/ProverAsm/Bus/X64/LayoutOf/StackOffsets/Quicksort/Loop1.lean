@@ -337,7 +337,7 @@ theorem ib_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ib (Pq rt σ S m0 ib (PIB p i m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st => Fin1 Stp k rt σ S p i m0 sizes xs e c sp st ∨
+    Eventually (Host.step) (fun st => Fin1 Stp k rt σ S p i m0 sizes xs e c sp st ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) z1 (Pq rt σ S m0 z1 (PZ1 p i m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ic (Pq rt σ S m0 ic (PIC p i i m0 sizes xs e c sp)) g st (rtRel σ.own)))
       st := by
@@ -486,7 +486,7 @@ theorem z1_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) z1 (Pq rt σ S m0 z1 (PZ1 p i m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (Fin1 Stp k rt σ S p i m0 sizes xs e c sp) st := by
+    Eventually (Host.step) (Fin1 Stp k rt σ S p i m0 sizes xs e c sp) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, hb, hx, hpi, hiH, e30, ⟨hh, hlt⟩, hpH⟩ := hA.p
   have ⟨⟨hclo, e22, e23, h2, hN, hv⟩, h1p, hpH', hp8, e32, e43, e44⟩ := hb
@@ -564,7 +564,7 @@ refuted). -/
 theorem ic_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {p i j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ic (Pq rt σ S m0 ic (PIC p i j m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) id (Pq rt σ S m0 id (PID p i j m0 sizes xs e c sp)) g st (rtRel σ.own))
       st := by
   obtain ⟨-, -, hregA, -, hP⟩ := hA.p
@@ -639,7 +639,7 @@ theorem id_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i j : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) id (Pq rt σ S m0 id (PID p i j m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st => Fin1 Stp k rt σ S p i m0 sizes xs e c sp st ∨
+    Eventually (Host.step) (fun st => Fin1 Stp k rt σ S p i m0 sizes xs e c sp st ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) z1 (Pq rt σ S m0 z1 (PZ1 p i m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) ic
         (Pq rt σ S m0 ic (PIC p i (j - 1) m0 sizes xs e c sp)) g st (rtRel σ.own))) st := by

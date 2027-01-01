@@ -44,7 +44,7 @@ theorem rn_step (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt S
     {Sq Lq : Nat} (hSq : Sq + 816 ≤ S) (hqs : QuicksortLeS Stp rt Sq Lq 32)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) rn (Pq rt σ S m0 rn (PRn m0 sizes xs eager c)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
         g' 23 = g 23) ∨ Stp st) st := by
   have hb := pre_base hpre
@@ -211,7 +211,7 @@ theorem run_made (hp : Placed code k) (hS : 816 ≤ S) (hpre : DriftSortPreP rt 
     {Sq Lq : Nat} (hSq : Sq + 816 ≤ S) (hqs : QuicksortLeS Stp rt Sq Lq 32)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 816 (Out σ S m0) (Hv m0) hd (Pq rt σ S m0 hd (PHd m0 sizes xs eager c)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) dp (Pq rt σ S m0 dp (PDp m0 sizes xs eager c)) g' st (rtRel σ.own) ∧
         g' 23 = g 23) ∨ Stp st) st := by
   refine Eventually.bind (hd_step hp hS hpre hSq hqs hA) fun s h => ?_

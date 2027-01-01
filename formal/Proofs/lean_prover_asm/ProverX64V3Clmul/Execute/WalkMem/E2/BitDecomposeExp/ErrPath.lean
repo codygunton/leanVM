@@ -29,7 +29,7 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {
 theorem entry_step (hpl : Placed ExecuteMem.code k) {value : Nat}
     {bits : LeanVM.Prover.Exec.BitsDest} {nbits : Nat}
     (H : HintPre c s L i n hp sp (.bitDecomposeExp value bits nbits) sid m) :
-    Eventually (step1 Host.exe) (AtCellAt k 1072 1060 m (s.r.fp + value))
+    Eventually (Host.step) (AtCellAt k 1072 1060 m (s.r.fp + value))
       ⟨m, Host.addrOf (k + 1055)⟩ :=
   cell_entry hpl wEnt_cell H H.hint.1.1
 
@@ -40,7 +40,7 @@ theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     (H : HintPre c s L i n hp sp (.bitDecomposeExp value bits nbits) sid m) {st0 : MachineState}
     (hA : AtCellAt k 1072 1060 m (s.r.fp + value) st0) (hpc : st0.pc = Host.addrOf (k + 1060))
     (hge : maxCells ≤ s.r.fp + value) :
-    Eventually (step1 Host.exe) (HintPost c k s L (.bitDecomposeExp value bits nbits) sid m) st0 := by
+    Eventually (Host.step) (HintPost c k s L (.bitDecomposeExp value bits nbits) sid m) st0 := by
   obtain ⟨hd0, hrsp0, hdf0, -, -, -, -, -⟩ := hA
   have hon0 : On c s L st0.data := H.on.congr hd0 hrsp0 hdf0
   have hrun : runHint s.mem s.r (.bitDecomposeExp value bits nbits) sid = .error .outOfMemory := by

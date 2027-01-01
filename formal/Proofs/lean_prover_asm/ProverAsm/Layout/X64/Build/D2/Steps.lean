@@ -155,7 +155,7 @@ theorem memset_step (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveB
     (hrsi : lf.S.reg .rsi = some (.lit 0)) (hσ : σB { B := cMR, call := some "memset" } lf.S = [])
     (hok : callT cMS limF { e := { B := cMR, call := some "memset" } } lf.S = true)
     (hl : lf.Holds (cMS.envAt k g st.data) k st1) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT k m0 cMR (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
+    Eventually (Host.step) (fun st2 ↦ ∃ g', AtT k m0 cMR (LoopAt cold rt S σ0 T pool wp cell sc a k tb m0 t
         (min (65536 * (t + 1)) (g 183).toNat)) g' st2 ∧
       g' 183 = g 183) st1 := by
   have hS8 : 8 ≤ S := by omega

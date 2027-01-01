@@ -79,7 +79,7 @@ theorem back_head (hL : Layout c) (hcont : Cont c s) (hE : ContE c s es')
 theorem back_free (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c.S + walkFrame)) (hcont : Cont c s)
     (hE : ContE c s es') {b : Region} (hb : b ∉ bl)
     (hA : At2 c.k c.m0 frameSize (Out c) NoH frR (fun g m ↦ BackP c it s es' bl [b] σ tb g m ∧ g 180 = b.1) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', Head c s es' bl σ' tb st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ σ', Head c s es' bl σ' tb st') st := by
   obtain ⟨⟨hg, hdf, hso, hP, hsite⟩, h180⟩ := hA.p
   obtain ⟨hw, hrsp, hrdi, hok, hcv⟩ := fr_leaf
   refine At2.walk (A := frR) hp hA wFr ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
@@ -101,7 +101,7 @@ theorem free_head (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hf
     (hb : Base c 1591 σ (bl ++ [b]) tb st) (hr : reg st.data .r12 = b.1)
     (h : SegRunPre c.K c.E c.rt c.S σ c.plan c.prog c.threads s (c.es0 ++ es') bl tb (c.virt st.data.dmem))
     (hs : ∃ it, HeadSlots c it st.data.dmem) (hbl : b ∉ bl) (hsite : PoolAt c σ tb (bl ++ [b]) st.data.dmem) (hcont : Cont c s)
-    (hE : ContE c s es') : Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', Head c s es' bl σ' tb st') st := by
+    (hE : ContE c s es') : Eventually (Host.step) (fun st' ↦ ∃ σ', Head c s es' bl σ' tb st') st := by
   obtain ⟨it, hs⟩ := hs
   have hg : BaseG c it (baseGhosts c it fun _ ↦ reg st.data .r12) := baseG_baseGhosts c it _
   have no : ∀ {α : Type} {P : α → Prop}, ∀ q ∈ ([] : List α), P q := fun _ h ↦ absurd h List.not_mem_nil
@@ -133,7 +133,7 @@ theorem flag_test {E : Env} (h0 : E.base 0 = c.R - 8#64) {f : Nat} (h : WordAt E
 /-- **`continue 'loops`**, from 1589 or 4753 to the loop's head, at the same state: `frame1`'s buffer is freed. The pool's state stays. -/
 theorem again (hp : Placed code c.k) (hpre : EntryPre c) (hL : Layout c) (hfree : FreeSpec c.rt (c.S + walkFrame)) {i : Nat}
     (h : AgainAt c i s es' bl buf σ tb st) (hsite : PoolAt c σ tb (bl ++ buf) st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ', Head c s es' bl σ' tb st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ σ', Head c s es' bl σ' tb st') st := by
   obtain ⟨it, hs⟩ := h.slots
   have hg : BaseG c it (baseGhosts c it fun _ ↦ reg st.data .r12) := baseG_baseGhosts c it _
   set g := baseGhosts c it fun _ ↦ reg st.data .r12

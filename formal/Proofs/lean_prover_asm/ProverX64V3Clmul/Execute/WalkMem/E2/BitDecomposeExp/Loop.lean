@@ -176,13 +176,13 @@ variable [Host] {k : Nat} {c : Ctx} {s : LS} {L : Nat} {m : MachineData}
 /-- **The loop runs to its end**, given its body: from the head at bit `j`, the head at bit
 `j + 1` or the end. -/
 theorem loop_run {x0 : Mem GPow} {nv bb nbits : Nat}
-    (body : ∀ j st, AtLoop c k s L m x0 nv bb nbits j st → Eventually (step1 Host.exe)
+    (body : ∀ j st, AtLoop c k s L m x0 nv bb nbits j st → Eventually (Host.step)
       (fun st' ↦ AtLoop c k s L m x0 nv bb nbits (j + 1) st' ∨
         EndAt c k s L m (putEach x0 bb nbits (expBitOf nv)) st') st) :
     ∀ j st, AtLoop c k s L m x0 nv bb nbits j st →
-      Eventually (step1 Host.exe) (EndAt c k s L m (putEach x0 bb nbits (expBitOf nv))) st := by
+      Eventually (Host.step) (EndAt c k s L m (putEach x0 bb nbits (expBitOf nv))) st := by
   suffices h : ∀ d j st, nbits - j = d → AtLoop c k s L m x0 nv bb nbits j st →
-      Eventually (step1 Host.exe) (EndAt c k s L m (putEach x0 bb nbits (expBitOf nv))) st from
+      Eventually (Host.step) (EndAt c k s L m (putEach x0 bb nbits (expBitOf nv))) st from
     fun j st ↦ h _ j st rfl
   intro d
   induction d using Nat.strong_induction_on with
@@ -198,7 +198,7 @@ bit `0`. -/
 theorem start_step (hpl : Placed ExecuteMem.code k) (hon0 : On c s L m) {x0 : Mem GPow}
     {nv bb nbits : Nat} (hbb : bb + nbits ≤ maxCells) {st : MachineState}
     (hA : AtStart c k s L m x0 nv bb nbits st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtLoop c k s L m x0 nv bb nbits 0 st' ∨
+    Eventually (Host.step) (fun st' ↦ AtLoop c k s L m x0 nv bb nbits 0 st' ∨
       EndAt c k s L m (putEach x0 bb nbits (expBitOf nv)) st') st := by
   obtain ⟨hpc, s1, hon, hstep, kl, hx0, hr, hsame, h112, h96, hrbx, hrdx⟩ := hA
   have hbb32 : bb < 2 ^ 32 := by unfold maxCells at hbb; omega

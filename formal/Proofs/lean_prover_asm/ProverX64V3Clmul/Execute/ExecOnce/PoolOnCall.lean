@@ -85,7 +85,7 @@ end
 public section
 
 /-- What each run from the place `k` of `t'` comes to, `t'` has at a first place. -/
-theorem firstOn_of_eventually [Host] {t' : Nat → MachineState} {k : Nat} {Q : MachineState → Prop} (ht : Trace t') (h : Eventually (step1 Host.exe) Q (t' k)) : FirstOn t' k Q := by
+theorem firstOn_of_eventually [Host] {t' : Nat → MachineState} {k : Nat} {Q : MachineState → Prop} (ht : Trace t') (h : Eventually (Host.step) Q (t' k)) : FirstOn t' k Q := by
   classical
   have h : ∃ n, k ≤ n ∧ Q (t' n) := h.along_trace ht rfl
   exact ⟨Nat.find h, (Nat.find_spec h).1, (Nat.find_spec h).2, fun j h1 h2 h3 ↦ Nat.find_min h h2 ⟨h1, h3⟩⟩
@@ -108,7 +108,7 @@ private theorem place_of_call {So : Nat} {G : Nat → Prop} (hl : ListPlaced) (h
     (hL : HrkCallsOn t' b.rt b.rt.budget eno V) (hmask : PathMaskAt b.m0.dmem) (hT0 : addrOf gPowTablesLabel ≠ 0)
     (hR : ∀ k, StartRefusedAt b V eno t' k ∨ StartEndlessAt b eno t' k ∨ StartBlockedAt b t' k → G k) (hA : ∀ k, AllocAbort (t' k) → G k)
     (h : ∀ st, ((EarlyBack C₀ b tb off M x st ∨ AllocAbort st) ∨ st.pc = Kraken.label! cpuProveLabel ∧ ∃ σ program bl, CallKnown b tb off x R M t σ program bl st ∧ TablesBuilt st.data.dmem) →
-      Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st → Eventually (step1 Host.exe) (fun st ↦ ∀ k, t' k = st → G k) st) : ∃ k, G k :=
+      Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ st → Eventually (Host.step) (fun st ↦ ∀ k, t' k = st → G k) st) : ∃ k, G k :=
   entry_on_start hp L I ht h0 (startOnTrace_calls hl B hT0 ht hL I.image hmask) hR hA fun _ hr _ ↦ (call_of_started_built hl hp hlk hxo B I hMx hr).bind fun st hst ↦
     later_at ht h0 fun hs ↦ (h st hst hs).mono fun _ h i _ hi ↦ ⟨i, Nat.le_refl _, h i hi⟩
 

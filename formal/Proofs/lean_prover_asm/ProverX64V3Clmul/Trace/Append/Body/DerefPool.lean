@@ -148,7 +148,7 @@ theorem deref_poolNext {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : 
     {hv : VecHdr} {l : Nat → BitVec 64 × Nat} (hE : TLoopEndAt .deref (tabKr .deref C m) rt S C m σT d0 m0 σL hv l)
     (hfr : LockFree C m0.dmem ∧ EntryClosed C m0.dmem ∧ ResultFree C m0.dmem) {st : MachineState}
     (hs : DPool derefDT K0 rt S m (tabKr .deref C m) (tblCtx C .deref σT d0) C.T st) :
-    Eventually (step1 Host.exe) (fun stD ↦ ∃ (σF : RtState) (l2 : Nat → BitVec 64 × Nat),
+    Eventually (Host.step) (fun stD ↦ ∃ (σF : RtState) (l2 : Nat → BitVec 64 × Nat),
       NextAt .deref .jump (K0 + b521Offset) rt S C m σF l2 stD) st :=
   DPool.next derefDP_ok hd h hfree hcode hpT h56 hbud hE hfr hs (by decide)
 

@@ -169,7 +169,7 @@ theorem tab_pub_head {segP : List Directive} {f : Label → Label}
     (htopo : TopologyAt T st.data.dmem) (hT64 : T < 2 ^ 64) (htNw : NoWrap (addrOf topologyLabel) topoBytes)
     (hitLow : ¬ low X.F S X.tls) (htopoLow : ∀ i < topoBytes, ¬ low X.F S (addrOf topologyLabel + BitVec.ofNat 64 i))
     (hitTopo : ¬ Statics X.tls) :
-    Eventually (step1 Host.exe) (fun st' ↦ TabPool kP kR rt S m0 K X T st' ∨
+    Eventually (Host.step) (fun st' ↦ TabPool kP kR rt S m0 K X T st' ∨
       TabInline (f ".LRowSetAppend_172") kR rt S m0 K X T st') st := by
   have h' := h
   obtain ⟨hpc, σ, hc, cp, dp, dJ, hs, -, hkJ, -, -, hrsp, hdf, -, hr12, -⟩ := h'
@@ -297,7 +297,7 @@ theorem mul_pub_head {K0 : Nat} (hcode : Placed code K0) {rt : Runtime} {S : Nat
     (htopo : TopologyAt T st.data.dmem) (hT64 : T < 2 ^ 64) (htNw : NoWrap (addrOf topologyLabel) topoBytes)
     (hitLow : ¬ low X.F S X.tls) (htopoLow : ∀ i < topoBytes, ¬ low X.F S (addrOf topologyLabel + BitVec.ofNat 64 i))
     (hitTopo : ¬ Statics X.tls) :
-    Eventually (step1 Host.exe) (fun st' ↦ MPool K0 rt S m0 K X T st' ∨ MInline K0 rt S m0 K X T st') st :=
+    Eventually (Host.step) (fun st' ↦ MPool K0 rt S m0 K X T st' ∨ MInline K0 rt S m0 K X T st') st :=
   tab_pub_head mulPub_walk (mulPubSeg_placed hcode) (by rw [Nat.add_assoc, mulJob_eq]) hF h hit htopo hT64 htNw hitLow htopoLow
     hitTopo
 
@@ -323,7 +323,7 @@ theorem tab_end_pub {Stp : MachineState → Prop} [AllocEnds Stp] {t : Tbl} {T :
     (hE : TEnd t kT rt S m0 σL m0.dmem C.F (PartsBytes t.H (C.Q t)) (fun _ ↦ False) [] (C.Q t) (C.start t) C.it C.sf st)
     (hhdr : ∀ q, C.Hdr t q → m0.dmem.get? q = m.dmem.get? q) (g : TabGap t S C m m0 σL K) (hown : ¬ σL.own C.it)
     (hit0 : WordAt m0.dmem C.it 1 0) (hw0 : 2 ≤ C.T → PoolWayNew rt C m σL l m0.dmem ∧ LinesOff C l t) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv, TLoopEndAt t K rt S C m σT d0 m0 σL hv l ∧
+    Eventually (Host.step) (fun st' ↦ (∃ σT d0 hv, TLoopEndAt t K rt S C m σT d0 m0 σL hv l ∧
       (TabInline (f ".LRowSetAppend_172") k rt S m K (tblCtx C t σT d0) C.T st' ∨
         TabPool kP k rt S m K (tblCtx C t σT d0) C.T st')) ∨ Stp st') st := by
   have hP := h.toAppendCallPre
@@ -397,7 +397,7 @@ theorem mul_start_pub {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Pla
     (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
     {m0 : MachineData} {σL : RtState} {l : Nat → BitVec 64 × Nat} {st1 : MachineState}
     (h1 : MulStartAt K0 rt S C m m0 σL l st1) (hown : ¬ σL.own C.it) (hit0 : WordAt m0.dmem C.it 1 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0 hv, MLoopEndAt rt S C m σT d0 m0 σL hv l ∧
+    Eventually (Host.step) (fun st' ↦ (∃ σT d0 hv, MLoopEndAt rt S C m σT d0 m0 σL hv l ∧
       (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st' ∨ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st')) ∨
       Stp st') st1 := by
   refine (append_mulTasks_at (Stp := Stp) hcode hgrow h h1).bind fun st2 h2 ↦ ?_
@@ -414,7 +414,7 @@ the inline path wrote (`AtXDropped.inTask`), the loop's end facts for the entry'
 theorem mul_xdropped_pub {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (h : AppendCallSite rt S Sw Sd C m)
     {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ σT d0, MLoopEnd rt S C m σT d0 ∧
+    Eventually (Host.step) (fun st' ↦ (∃ σT d0, MLoopEnd rt S C m σT d0 ∧
       (MInline K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st' ∨ MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st')) ∨
       Stp st') st :=
   (append_mulStart_at hcode h hs).bind fun _ ⟨σL, h1, hown⟩ ↦

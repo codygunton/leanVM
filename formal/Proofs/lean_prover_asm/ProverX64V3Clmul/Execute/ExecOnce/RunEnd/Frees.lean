@@ -108,7 +108,7 @@ theorem vec_step (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) (hfree : FreeS
       st'.pc = Host.addrOf (k + B.i) → AtX k c X B (PX c X R Lr g0 d1 bl') g st') ∧
     ∀ st1, Match (A.envAt k g st.data) S1 st1.data → cnd.eval (A.envAt k g st.data) = false →
       Stop.Ok (A.envAt k g st.data) k st1 (.call "free" B.i) →
-      Eventually (step1 Host.exe) (fun st' ↦ AtX k c X B (PX c X R Lr g0 d1 bl') g st') st1 := by
+      Eventually (Host.step) (fun st' ↦ AtX k c X B (PX c X R Lr g0 d1 bl') g st') st1 := by
   have hP : PX c X R Lr g0 d1 (capBlock (g0 z) (g0 q, n) ++ bl') g st.data := hA.p
   refine ⟨fun st' hm hc hpc ↦ ?_, fun st1 hm hc hpc ↦ ?_⟩
   · have hz : g0 z = 0 := (hP.ghosts z hz2).symm.trans (of_decide_eq_true (hcnd.symm.trans hc))
@@ -143,7 +143,7 @@ theorem dropB_ret : DropB ret 10 := ⟨⟨[], rfl⟩, by decide, rfl, rfl, .inl 
 theorem end_streams (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c X R)
     (hfree : FreeSpec Lr.rt c.S) {n : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtX k c X c2916 (PX c X R Lr g0 d1 (capBlock (g0 180) (g0 181, n) ++ bl')) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtX k c X c2922 (PX c X R Lr g0 d1 bl') g st') st := by
+    Eventually (Host.step) (fun st' ↦ AtX k c X c2922 (PX c X R Lr g0 d1 bl') g st') st := by
   have a1 : DropA c2916 := ⟨rfl, rfl, rfl, rfl, rfl⟩
   have a2 : DropA c2922 := ⟨rfl, rfl, rfl, rfl, rfl⟩
   have s1 := vec_step he hl hX hfree a1 (a2.to rfl) (z := 180) (q := 181) hA (cnd := capZero 180)
@@ -156,7 +156,7 @@ theorem end_streams (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XO
 theorem end_gpow (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c X R)
     (hfree : FreeSpec Lr.rt c.S) {n1 n2 n3 n4 n5 : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtX k c X c2974 (PX c X R Lr g0 d1 (gpowBlk g0 0 n1 n2 n3 n4 n5 bl')) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtX k c X c3005 (PX c X R Lr g0 d1 bl') g st') st := by
+    Eventually (Host.step) (fun st' ↦ AtX k c X c3005 (PX c X R Lr g0 d1 bl') g st') st := by
   have a2974 : DropA c2974 := ⟨rfl, rfl, rfl, rfl, rfl⟩
   have a2980 : DropA c2980 := ⟨rfl, rfl, rfl, rfl, rfl⟩
   have a2986 : DropA c2986 := ⟨rfl, rfl, rfl, rfl, rfl⟩
@@ -166,28 +166,28 @@ theorem end_gpow (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff 
   obtain ⟨-, -, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10⟩ := lim_gpow
   have s1 := vec_step he hl hX hfree a2974 (a2980.to rfl) (z := 218) (q := 219) hA
     (cnd := capZero 218) capZero_eval ok_c2974 ⟨w1, w2⟩ call_c2974_1
-  have e1 : Eventually (step1 Host.exe) (fun st' ↦ AtX k c X c2980 (PX c X R Lr g0 d1 (gpowBlk g0 1 n1 n2 n3 n4 n5
+  have e1 : Eventually (Host.step) (fun st' ↦ AtX k c X c2980 (PX c X R Lr g0 d1 (gpowBlk g0 1 n1 n2 n3 n4 n5
       bl')) g st') st :=
     At2.walk hp hA wv2974 ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (s1.1 st' hm hc.1 hpc),
       fun st1 ⟨hm, hc, hpc⟩ ↦ s1.2 st1 hm hc.1 hpc, trivial⟩
   refine e1.bind fun st2 hA2 ↦ ?_
   have s2 := vec_step he hl hX hfree a2980 (a2986.to rfl) (z := 220) (q := 221) hA2
     (cnd := capZero 220) capZero_eval ok_c2980 ⟨w3, w4⟩ call_c2980_1
-  have e2 : Eventually (step1 Host.exe) (fun st' ↦ AtX k c X c2986 (PX c X R Lr g0 d1 (gpowBlk g0 2 n1 n2 n3 n4 n5
+  have e2 : Eventually (Host.step) (fun st' ↦ AtX k c X c2986 (PX c X R Lr g0 d1 (gpowBlk g0 2 n1 n2 n3 n4 n5
       bl')) g st') st2 :=
     At2.walk hp hA2 wv2980 ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (s2.1 st' hm hc.1 hpc),
       fun st1 ⟨hm, hc, hpc⟩ ↦ s2.2 st1 hm hc.1 hpc, trivial⟩
   refine e2.bind fun st3 hA3 ↦ ?_
   have s3 := vec_step he hl hX hfree a2986 (a2992.to rfl) (z := 222) (q := 223) hA3
     (cnd := capZero 222) capZero_eval ok_c2986 ⟨w5, w6⟩ call_c2986_1
-  have e3 : Eventually (step1 Host.exe) (fun st' ↦ AtX k c X c2992 (PX c X R Lr g0 d1 (gpowBlk g0 3 n1 n2 n3 n4 n5
+  have e3 : Eventually (Host.step) (fun st' ↦ AtX k c X c2992 (PX c X R Lr g0 d1 (gpowBlk g0 3 n1 n2 n3 n4 n5
       bl')) g st') st3 :=
     At2.walk hp hA3 wv2986 ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (s3.1 st' hm hc.1 hpc),
       fun st1 ⟨hm, hc, hpc⟩ ↦ s3.2 st1 hm hc.1 hpc, trivial⟩
   refine e3.bind fun st4 hA4 ↦ ?_
   have s4 := vec_step he hl hX hfree a2992 (a2998.to rfl) (z := 224) (q := 225) hA4
     (cnd := capZero 224) capZero_eval ok_c2992 ⟨w7, w8⟩ call_c2992_1
-  have e4 : Eventually (step1 Host.exe) (fun st' ↦ AtX k c X c2998 (PX c X R Lr g0 d1 (gpowBlk g0 4 n1 n2 n3 n4 n5
+  have e4 : Eventually (Host.step) (fun st' ↦ AtX k c X c2998 (PX c X R Lr g0 d1 (gpowBlk g0 4 n1 n2 n3 n4 n5
       bl')) g st') st4 :=
     At2.walk hp hA4 wv2992 ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (s4.1 st' hm hc.1 hpc),
       fun st1 ⟨hm, hc, hpc⟩ ↦ s4.2 st1 hm hc.1 hpc, trivial⟩
@@ -201,14 +201,14 @@ theorem end_gpow (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff 
 theorem end_plan (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c X R)
     (hfree : FreeSpec Lr.rt c.S) {n1 n2 n3 : Nat} {keep : List Region} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtX k c X c3005 (PX c X R Lr g0 d1 (planBlk g0 n1 n2 n3 keep)) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtX k c X ret (PX c X R Lr g0 d1 keep) g st') st := by
+    Eventually (Host.step) (fun st' ↦ AtX k c X ret (PX c X R Lr g0 d1 keep) g st') st := by
   have a6 : DropA c3005 := ⟨rfl, rfl, rfl, rfl, rfl⟩
   have a7 : DropA c3011 := ⟨rfl, rfl, rfl, rfl, rfl⟩
   have a8 : DropA c3017 := ⟨rfl, rfl, rfl, rfl, rfl⟩
   obtain ⟨-, -, -, -, -, -, -, w8, w9, w10, w11, w12, w13⟩ := lim_drops
   have s1 := vec_step he hl hX hfree a6 (a7.to rfl) (z := 31) (q := 32) hA
     (cnd := .cmp .eq .W64 (.bin .and .W64 (.var 31) (.var 31)) (.lit 0)) zE ok_c3005 ⟨w8, w9⟩ call_c3005_1
-  have e1 : Eventually (step1 Host.exe) (fun st' ↦
+  have e1 : Eventually (Host.step) (fun st' ↦
       AtX k c X c3011 (PX c X R Lr g0 d1
         (capBlock (g0 35) (g0 34, n2) ++ (capBlock (g0 69) (g0 70, n3) ++ keep))) g st') st :=
     At2.walk hp hA wv3005 ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (s1.1 st' hm hc.1 hpc),
@@ -216,7 +216,7 @@ theorem end_plan (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff 
   refine e1.bind fun st2 hA2 ↦ ?_
   have s2 := vec_step he hl hX hfree a7 (a8.to rfl) (z := 35) (q := 34) hA2 (cnd := capZero 35)
     capZero_eval ok_c3011 ⟨w10, w11⟩ call_c3011_1
-  have e2 : Eventually (step1 Host.exe) (fun st' ↦
+  have e2 : Eventually (Host.step) (fun st' ↦
       AtX k c X c3017 (PX c X R Lr g0 d1 (capBlock (g0 69) (g0 70, n3) ++ keep)) g st') st2 :=
     At2.walk hp hA2 wv3011 ⟨trivial, rfl, trivial⟩ ⟨fun st' ⟨hm, hc, hpc⟩ ↦ .done _ (s2.1 st' hm hc.1 hpc),
       fun st1 ⟨hm, hc, hpc⟩ ↦ s2.2 st1 hm hc.1 hpc, trivial⟩
@@ -231,7 +231,7 @@ theorem end_plan (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff 
 bytes read and those blocks as in `d1`. -/
 theorem once_ret (hp : Placed code k) (he : Entry c) (hX : XOff c X R) {keep : List Region}
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtX k c X ret (PX c X R Lr g0 d1 keep) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf c.m0 ∧ rspOf st'.data = rspOf c.m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf c.m0 ∧ rspOf st'.data = rspOf c.m0 + 8#64 ∧
       SavedRel (relX c X) c.m0 st'.data ∧
       SameOutside c.m0.dmem st'.data.dmem (fun a ↦
         (InRange c.fr.base frameSize a ∨ InRange c.res 296 a ∨ InRange c.vec 24 a) ∨ c.fr.Heapish a ∨ (c.fr.Out a ∨ X a) ∨ Unm c.m0 a) ∧

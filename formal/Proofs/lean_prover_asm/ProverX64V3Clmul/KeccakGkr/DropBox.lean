@@ -125,7 +125,7 @@ theorem phase4 (hp : Placed code k) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0
     (M : Mid rt S σ0 m0 mp (Gall v1 v2 v3) (live3 σ0 v1 v2 v3) st)
     (hG : ∀ a, Gall v1 v2 v3 a → Off m0 S a) (hlb : (reg m0 .rdi, nBox) ∈ live3 σ0 v1 v2 v3)
     (hbo : ∀ i < nBox, ¬ scratchRet m0 (S + 16) (reg m0 .rdi + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
+    Eventually (Host.step) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
   have hk6 : b6.IsInfixAt Host.prog (k + b6Offset) := b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
   have hm := M.match C P hG 0
   have hwf := Mid.wf C (M.kept P) (st := st) hG 0
@@ -169,7 +169,7 @@ theorem phase3 (hp : Placed code k) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0
     (hl3 : v3.cap ≠ 0 → (v3.buf, v3.n) ∈ v2.freed (v1.freed σ0.live))
     (hlb : (reg m0 .rdi, nBox) ∈ live3 σ0 v1 v2 v3)
     (hbo : ∀ i < nBox, ¬ scratchRet m0 (S + 16) (reg m0 .rdi + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
+    Eventually (Host.step) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
   have hk4 : b4.IsInfixAt Host.prog (k + b4Offset) := b4_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine Eventually.bind (test_step C P hk4 (p4_exit ▸ p4.run) p4_mem p4_rsp p4_keeps (by decide)
     hv3.1 hpc M hG) fun st4 ⟨hbr, M4⟩ ↦ ?_
@@ -195,7 +195,7 @@ theorem phase2 (hp : Placed code k) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0
     (hl3 : v3.cap ≠ 0 → (v3.buf, v3.n) ∈ v2.freed (v1.freed σ0.live))
     (hlb : (reg m0 .rdi, nBox) ∈ live3 σ0 v1 v2 v3)
     (hbo : ∀ i < nBox, ¬ scratchRet m0 (S + 16) (reg m0 .rdi + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
+    Eventually (Host.step) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
   have hk2 : b2.IsInfixAt Host.prog (k + b2Offset) := b2_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine Eventually.bind (test_step C P hk2 (p2_exit ▸ p2.run) p2_mem p2_rsp p2_keeps (by decide)
     hv2.1 hpc M hG) fun st2 ⟨hbr, M2⟩ ↦ ?_
@@ -221,7 +221,7 @@ theorem phase1 (hp : Placed code k) (hfree : FreeSpec rt S) (C : Ctx rt S σ0 m0
     (hl3 : v3.cap ≠ 0 → (v3.buf, v3.n) ∈ v2.freed (v1.freed σ0.live))
     (hlb : (reg m0 .rdi, nBox) ∈ live3 σ0 v1 v2 v3)
     (hbo : ∀ i < nBox, ¬ scratchRet m0 (S + 16) (reg m0 .rdi + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
+    Eventually (Host.step) (Done rt S σ0 v1 v2 v3 nBox m0) st := by
   have hk1 : b1.IsInfixAt Host.prog (k + b1Offset) := b1_in_code.trans hp.1 (List.cons_ne_nil _ _)
   refine Eventually.bind (call_step C P hfree hk1 (p1_exit ▸ p1.run) p1_mem p1_regs.1
     p1_regs.2 p1_keeps (by decide) hv1.2.1 hc (hv1.2.2 hc).1 (C.pre.2.2.1.2.2 _ (hv1.2.2 hc).1).2.1

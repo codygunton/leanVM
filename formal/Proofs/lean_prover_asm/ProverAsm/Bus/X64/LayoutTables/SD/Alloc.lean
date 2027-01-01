@@ -87,7 +87,7 @@ theorem post1_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
     (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post1
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 0) [] 21 72) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk1
         (Allocd rt σ0 m0 (old bP bL) (bsI 1) []) g' st' (rtRel σ0.own)) st := by
   post_step wPost1 21 7 (fun q hq => by cases hq)
@@ -97,7 +97,7 @@ theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
     (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk1
       (Allocd rt σ0 m0 (old bP bL) (bsI 1) []) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
       post2 (AllocdPost rt σ0 m0 (old bP bL) (bsI 1) [] 22 544) g' st' (rtRel σ0.own)) st := by
   blk_step wBlk1 [] 22 8 [(0, 0, 128)]
 
@@ -106,7 +106,7 @@ theorem post2_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
     (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post2
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 1) [] 22 544) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk2
         (Allocd rt σ0 m0 (old bP bL) (bsI 2) []) g' st' (rtRel σ0.own)) st := by
   post_step wPost2 22 8 (lcpi_bound h hA (by decide +kernel) (by decide +kernel))
@@ -140,7 +140,7 @@ theorem blk2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
     (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk2
       (Allocd rt σ0 m0 (old bP bL) (bsI 2) []) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
       post3 (AllocdPost rt σ0 m0 (old bP bL) (bsI 2) (mvFix m0) 23 72) g' st' (rtRel σ0.own)) st := by
   blk_step wBlk2 mvLoads 23 9 [(0, 0, 128), (7, 0, 72), (8, 0, 544)] using (blk2_fix h hC hA)
 
@@ -149,7 +149,7 @@ theorem post3_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
     (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post3
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 2) (mvFix m0) 23 72) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk3
         (Allocd rt σ0 m0 (old bP bL) (bsI 3) (mvFix m0)) g' st' (rtRel σ0.own)) st := by
   post_step wPost3 23 9 (fun q hq => by cases hq)
@@ -159,7 +159,7 @@ theorem blk3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
     (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk3
       (Allocd rt σ0 m0 (old bP bL) (bsI 3) (mvFix m0)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
       post4 (AllocdPost rt σ0 m0 (old bP bL) (bsI 3) (mvFix m0) 24 544) g' st' (rtRel σ0.own)) st := by
   blk_step wBlk3 [] 24 10 [(0, 0, 128)]
 
@@ -168,7 +168,7 @@ theorem post4_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
     (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post4
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 3) (mvFix m0) 24 544) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk4
         (Allocd rt σ0 m0 (old bP bL) (bsI 4) (mvFix m0)) g' st' (rtRel σ0.own)) st := by
   post_step wPost4 24 10 (lcpi_bound h hA (by decide +kernel) (by decide +kernel))
@@ -178,7 +178,7 @@ theorem blk4_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
     (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk4
       (Allocd rt σ0 m0 (old bP bL) (bsI 4) (mvFix m0)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
       post5 (AllocdPost rt σ0 m0 (old bP bL) (bsI 4) (mvFix m0) 25 8) g' st' (rtRel σ0.own)) st := by
   blk_step wBlk4 [] 25 11 [(0, 0, 128), (10, 0, 544)]
 
@@ -187,7 +187,7 @@ theorem post5_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
     (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post5
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 4) (mvFix m0) 25 8) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk5
         (Allocd rt σ0 m0 (old bP bL) (bsI 5) (mvFix m0)) g' st' (rtRel σ0.own)) st := by
   post_step wPost5 25 11 (fun q hq => by cases hq)
@@ -197,7 +197,7 @@ theorem blk5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
     (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk5
       (Allocd rt σ0 m0 (old bP bL) (bsI 5) (mvFix m0)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
       post6 (AllocdPost rt σ0 m0 (old bP bL) (bsI 5) (mvFix m0) 26 544) g' st' (rtRel σ0.own)) st := by
   blk_step wBlk5 [] 26 12 [(0, 0, 128), (11, 0, 8)]
 
@@ -206,7 +206,7 @@ theorem post6_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
     (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post6
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 5) (mvFix m0) 26 544) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk6
         (Allocd rt σ0 m0 (old bP bL) (bsI 6) (mvFix m0)) g' st' (rtRel σ0.own)) st := by
   post_step wPost6 26 12 (fun q hq => by cases hq)
@@ -216,7 +216,7 @@ theorem blk6_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
     (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk6
       (Allocd rt σ0 m0 (old bP bL) (bsI 6) (mvFix m0)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
       post7 (AllocdPost rt σ0 m0 (old bP bL) (bsI 6) (mvFix m0) 27 8) g' st' (rtRel σ0.own)) st := by
   blk_step wBlk6 [] 27 13 [(0, 0, 128), (12, 0, 544)]
 
@@ -225,7 +225,7 @@ theorem post7_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
     (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post7
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 6) (mvFix m0) 27 8) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk7
         (Allocd rt σ0 m0 (old bP bL) (bsI 7) (mvFix m0)) g' st' (rtRel σ0.own)) st := by
   post_step wPost7 27 13 (fun q hq => by cases hq)
@@ -235,7 +235,7 @@ theorem blk7_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 128
     (h : StateDerivedPre rt S σ0 bP bL lP lL fP fF tP tF m0) (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk7
       (Allocd rt σ0 m0 (old bP bL) (bsI 7) (mvFix m0)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0)
       post8 (AllocdPost rt σ0 m0 (old bP bL) (bsI 7) (mvFix m0) 28 544) g' st' (rtRel σ0.own)) st := by
   blk_step wBlk7 [] 28 14 [(0, 0, 128), (13, 0, 8)]
 
@@ -244,7 +244,7 @@ theorem post8_step (hp : Placed code k) (h : StateDerivedPre rt S σ0 bP bL lP l
     (hC : Ctx 128 S (old bP bL) σ0 m0)
     (hA : At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) post8
       (AllocdPost rt σ0 m0 (old bP bL) (bsI 7) (mvFix m0) 28 544) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 128 (Out 128 (old bP bL) σ0 S m0) (Hp σ0 m0) blk8
         (Allocd rt σ0 m0 (old bP bL) (bsI 8) (mvFix m0)) g' st' (rtRel σ0.own)) st := by
   post_step wPost8 28 14 (fun q hq => by cases hq)

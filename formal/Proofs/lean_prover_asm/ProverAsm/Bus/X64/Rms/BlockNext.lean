@@ -101,7 +101,7 @@ final store. -/
 theorem c875_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {p0 e j' : Nat} {T Sr : Msg} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtR k S m0 c875 (QX R fullPairs index identity eq values m0 p0 e j' T Sr Fc875) g st) :
-    Eventually (step1 Host.exe) (BNext (k := k) (S := S) R fullPairs index identity eq values m0 p0 g) st := by
+    Eventually (Host.step) (BNext (k := k) (S := S) R fullPairs index identity eq values m0 p0 g) st := by
   obtain ⟨hC, hW, h33, -, -, hF⟩ := id hA.p.2
   have hB := hC.lb
   have hAd : ∀ q ∈ c875.dirty, q = (0, 0, 728) := fun q hq => by simpa [c875, mkL, dirtyB] using hq

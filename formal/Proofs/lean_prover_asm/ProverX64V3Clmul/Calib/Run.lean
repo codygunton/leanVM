@@ -241,8 +241,8 @@ theorem path_then (hwf : env.WFRo) {R : MachineState → Prop} :
       {cs : List (SBool × Bool)} {st : MachineState},
       Linked ps ks kf → execPath ps S = some (S', cs) → (∀ p ∈ cs, p.1.eval env = p.2) →
       Match env S st.data → st.pc = Host.addrOf (ks.headD kf) →
-      (∀ st', Match env S' st'.data → st'.pc = Host.addrOf kf → Eventually (step1 Host.exe) R st') →
-      Eventually (step1 Host.exe) R st
+      (∀ st', Match env S' st'.data → st'.pc = Host.addrOf kf → Eventually (Host.step) R st') →
+      Eventually (Host.step) R st
   | [], [], _, _, _, _, _, _, hx, _, hm, hpc, cont => by
     cases hx
     exact cont _ hm hpc
@@ -305,8 +305,8 @@ theorem part_then {code : List Directive} {k : Nat} (hp : Placed code k) (hwf : 
     {j kf : Nat} (hrun : pathPart ps S = some (S', x)) (hx : x = .cond (condsB L) "") (hL : ∀ q ∈ L, q.1.eval env = q.2)
     (hpa : (pathAt code ps j).map Prod.snd = some kf) {R : MachineState → Prop} {st : MachineState}
     (hm : Match env S st.data) (hpc : st.pc = Host.addrOf (k + j))
-    (cont : ∀ st', Match env S' st'.data → st'.pc = Host.addrOf (k + kf) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (cont : ∀ st', Match env S' st'.data → st'.pc = Host.addrOf (k + kf) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨cs, he, hcx⟩ := execPath_of_part hrun
   have hc : condsB cs = condsB L := (Exit.cond.inj (hcx.symm.trans hx)).1
   obtain ⟨⟨js, jf⟩, hpa', hjf⟩ := Option.map_eq_some_iff.mp hpa

@@ -79,7 +79,7 @@ theorem pow_run (hpl : Placed ExecuteMem.code k) {P : PowCode} (hw : PowWalks Ex
     ∀ (e : Nat) (st : MachineState), On c s L st.data →
       IterLocals c pc steps fp st.data.dmem → st.pc = Host.addrOf (k + P.iM) → e ≠ 0 →
       e < 2 ^ 64 → reg st.data .rax = BitVec.ofNat 64 e → reg st.data .rcx = 0#64 →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + P.iE) ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + P.iE) ∧
         st'.data.dmem = st.data.dmem ∧ rspOf st'.data = rspOf st.data ∧
         st'.data.df = st.data.df ∧
         reg st'.data P.r = powAcc (reg st.data P.r) (reg st.data P.b) e ∧

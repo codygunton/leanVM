@@ -54,7 +54,7 @@ theorem head_err (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     (hrdx1 : S.reg .rdx = some vp)
     (hvp : vp.eval (c.env m0 ex ro (Host.addrOf (k + i)).toBitVec) = BitVec.ofNat 64 e.pc)
     (hpe : e.pc < 2 ^ 32) (hte : t = SegWalk.faultTag e.fault) {n : Nat} :
-    Eventually (step1 Host.exe) (HeadGoal k c a L n) st1 := by
+    Eventually (Host.step) (HeadGoal k c a L n) st1 := by
   have hon0 := H.on
   have hnw := hon0.frame_noWrap
   set env := c.env m0 ex ro (Host.addrOf (k + i)).toBitVec with henv

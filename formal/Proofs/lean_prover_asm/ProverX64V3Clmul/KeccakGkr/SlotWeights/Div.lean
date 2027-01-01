@@ -122,7 +122,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ : RtState}
 theorem edgeD (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) NoH d0C (PD0 rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ ∃ g', At2 k m0 frameBytes (Out S σ D m0) NoH d1C
         (PD1 rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines)))
       st := by

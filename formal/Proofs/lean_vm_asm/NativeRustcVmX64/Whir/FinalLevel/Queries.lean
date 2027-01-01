@@ -56,8 +56,8 @@ private theorem afterGrind (hp : Placed code k) (c : Ctx a s level ba b w alphas
       WhirAt st'.data.dmem (pA m) w → TStateAt st'.data.dmem (tA m) a t' → OpenOk a t' →
       NativeRustcVm.EWsAt st'.data.dmem (loc m 936) folded.toList →
       runF level b w alphas m s = (C2 (reg m .rsi).toNat level (mu m) (laneFolds m) b w alphas folded).run t' →
-      Eventually (step1 Host.exe) (Goal a s level b w alphas m) st') :
-    Eventually (step1 Host.exe) (Goal a s level b w alphas m) st := by
+      Eventually (Host.step) (Goal a s level b w alphas m) st') :
+    Eventually (Host.step) (Goal a s level b w alphas m) st := by
   let E := argEnv m st.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b5Offset + b5.length)).toBitVec
   have hwf : E.WF := c.wf0 h.frame.frame.kept
   refine exec_at (infix_of b5_in_code (by simp [b5]) hp) runGrind hwf (fun _ _ ↦ rfl)
@@ -138,8 +138,8 @@ theorem queries (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     (hrun : runF level b w alphas m s = (C1 (reg m .rsi).toNat level (mu m) (laneFolds m) b w alphas folded).run t)
     (cont : ∀ st' qs t', st'.pc = Host.addrOf (k + b9Offset) → Queried a m st'.data w folded qs t' →
       runF level b w alphas m s = (C3 (reg m .rsi).toNat (mu m) (laneFolds m) b w alphas folded qs).run t' →
-      Eventually (step1 Host.exe) (Goal a s level b w alphas m) st') :
-    Eventually (step1 Host.exe) (Goal a s level b w alphas m) st := by
+      Eventually (Host.step) (Goal a s level b w alphas m) st') :
+    Eventually (Host.step) (Goal a s level b w alphas m) st := by
   refine afterGrind hp c hgr hpc h hw ht hoo hfsize hfold hrun fun st' t' hpc' h' hw' ht' hoo' hfold' hrun' ↦ ?_
   let E := argEnv m st'.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b7Offset + b7.length)).toBitVec
   have hwf : E.WF := c.wf0 h'.frame.frame.kept

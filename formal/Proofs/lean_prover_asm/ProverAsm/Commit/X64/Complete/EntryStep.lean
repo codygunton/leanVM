@@ -144,7 +144,7 @@ theorem entry_stepR {tr : MachineState → (MachineState → Prop) → Prop} (hl
 
 /-- **From the entry** (`entry_stepR`). -/
 theorem entry_step (hk : Placed code k) (hp : Pre c) :
-    Eventually (step1 Host.exe) (fun s => (∃ g, At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g s ∧
+    Eventually (Host.step) (fun s => (∃ g, At2 k c.m0 fsz c.Out c.Hx c8 c.P8 g s ∧
         (g 20).toNat = c.n ∧ (g 21).toNat = c.level ∧ (g 22).toNat = c.first) ∨
       ∃ g, At2 k c.m0 fsz c.Out c.Hx c2 c.P2 g s) ⟨c.m0, Host.addrOf k⟩ :=
   entry_stepR lift_step1 hk hp

@@ -53,7 +53,7 @@ theorem edge_go {code : List Directive} {jt : List (Nat × Nat)} {cs : List Nat}
     {p : Nat} {lim : List (Nat × Nat × Nat)} {S0 : SState} (hp : Placed code k)
     (hA : At2 k m0 40 NoOut (Wr m0) A P g st) (hE : Edge code jt cs σ' A B p lim S0) {Q : MachineState → Prop}
     (hnext : ∀ st', Match (A.envAt k g st.data) S0 st'.data → st'.pc = Host.addrOf (k + B.i) → Q st') :
-    Eventually (step1 Host.exe) Q st :=
+    Eventually (Host.step) Q st :=
   At2.walk hp hA hE.1 ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (hnext st' hm hpc), trivial⟩
 
 omit [Host] in
@@ -260,7 +260,7 @@ theorem pa_bounds (lt : Nat × Nat → Nat × Nat → Bool) (y : Nat → Nat × 
 include M in
 /-- **From the entry** to `a1`: the first group's first two comparisons. -/
 theorem e_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) (hS : 40 ≤ S) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st => ∃ g, At2 k m0 40 NoOut (Wr m0) (a1 s) (PA M.lt rt σ xs 0) g st) ⟨m0, Host.addrOf k⟩ := by
   have hl := lay_of hpre hS
   have hA := entry_at (k := k) pairAt_mapped hpre hS
@@ -289,7 +289,7 @@ theorem ab_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0)
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : ∀ g d, P g d → PA M.lt rt σ xs i0 g d ∧ X d.dmem)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 40 NoOut (Wr m0) (ca s iA o) P g st)
     (hX : ∀ d', SameOutside st.data.dmem d' (Fr m0) → X d') :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 40 NoOut (Wr m0) (cb s iB o)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 40 NoOut (Wr m0) (cb s iB o)
       (fun g d => PB M.lt rt σ xs i0 g d ∧ X d.dmem) g' st') st := by
   have hl := lay_of hpre hS
   obtain ⟨⟨⟨hdf, hinv⟩, h18, h19, h20, h21⟩, -⟩ := hP _ _ hA.p
@@ -315,7 +315,7 @@ first two comparisons: from `b1` to `a2`. -/
 theorem b1_step (hp : Placed W.code k) (hpre : Sort8Pre rt S σ PairAt 16 xs m0) (hS : 40 ≤ S)
     {P : (Nat → BitVec 64) → MachineData → Prop} (hP : ∀ g d, P g d → PB M.lt rt σ xs 0 g d)
     {g : Nat → BitVec 64} {st : MachineState} (hA : At2 k m0 40 NoOut (Wr m0) (b1 s) P g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 40 NoOut (Wr m0) (a2 s)
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 40 NoOut (Wr m0) (a2 s)
       (fun g d => PA M.lt rt σ xs 4 g d ∧ ElemsAt PairAt 16 d.dmem (reg m0 .rdx) (run0 M.lt xs)) g' st') st := by
   have hl := lay_of hpre hS
   obtain ⟨⟨hdf, hinv⟩, h22, h23, h24, h25⟩ := hP _ _ hA.p

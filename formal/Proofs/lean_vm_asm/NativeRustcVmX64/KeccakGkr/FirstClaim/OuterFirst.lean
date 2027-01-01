@@ -123,7 +123,7 @@ theorem exec_at_readonly {env : Env} {ds : List Directive} {k : Nat} {S S' : SSt
     (hret : ∀ l, x = .call l → env.ret = (Host.addrOf (k + ds.length)).toBitVec)
     (hpc : st.pc = Host.addrOf k) (hm : Match env S st.data)
     (cont : ∀ st', Match env S' st'.data → PcOk env x (Host.addrOf (k + ds.length)) st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   obtain ⟨m, pc⟩ := st
   cases hpc
   exact exec_then_ro hk hx hwf hret hm cont
@@ -162,7 +162,7 @@ private structure FirstDesc (m0 : MachineData) (words : Array EW) (j : Nat) (d :
 private theorem first_desc (hp : Placed code k) (h : PreOk inst segment words m0)
     {j : Nat} (hj : j < 36) {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset))
     (hi : WordInv m0 words j s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b7Offset) ∧ FirstDesc m0 words j s'.data) s := by
+    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + b7Offset) ∧ FirstDesc m0 words j s'.data) s := by
   let env := windowEnv m0 s.data [(tableA j, 64)]
   have w := (windows_fit j hj).1
   have hshift : (BitVec.ofNat 64 j) <<< (6 : Nat) = BitVec.ofNat 64 (64 * j) := by
@@ -224,7 +224,7 @@ abbrev SetupWrites (o : Nat) := (24 ≤ o ∧ o < 32) ∨ (80 ≤ o ∧ o < 96) 
 theorem setup_first (hp : Placed code k) (h : PreOk inst segment words m0)
     {j : Nat} (hj : j < 36) {s : MachineState} (hc : s.pc = Host.addrOf (k + b5Offset))
     (hi : WordInv m0 words j s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ s'.pc = Host.addrOf (k + b8Offset) ∧ FirstStart m0 words j s'.data) s := by
+    Eventually (Host.step) (fun s' ↦ s'.pc = Host.addrOf (k + b8Offset) ∧ FirstStart m0 words j s'.data) s := by
   refine (first_desc hp h hj hc hi).bind fun st ⟨hpc, hi⟩ ↦ ?_
   let env := windowEnv m0 st.data [(tableA j,64), (wordA m0 j,24)]
   have er : setupRowS.eval env = tableA j := by

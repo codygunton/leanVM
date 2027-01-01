@@ -109,21 +109,21 @@ theorem readL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
     (kL : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evB 3058 3064) (.link a b :: l) m g' st' → m.used ≤ a →
       m.used ≤ b → a < 2 ^ 32 → b < 2 ^ 32 → EvSkip F a false → EvSkip F b false →
       reg st'.data .rbx = BitVec.ofNat 64 a → reg st'.data .r12 = BitVec.ofNat 64 b → EvCur F l.length st'.data →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kB : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evPg 3311 .rcx) (.link a b :: l) m g' st' → m.used ≤ a →
       b < m.used → a < 2 ^ 32 → b < 2 ^ 32 → EvSkip F a false → EvSkip F b false → PgAt b g' →
       reg st'.data .rdx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 b) → EvLk m a b st'.data →
-      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+      EvCur F l.length st'.data → Eventually (Host.step) R st')
     (kA : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evPg 3246 .rcx) (.link a b :: l) m g' st' → a < m.used →
       a < 2 ^ 32 → b < 2 ^ 32 → EvSkip F a false → EvSkip F b false → PgAt a g' →
       reg st'.data .rdx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 a) → EvLk m a b st'.data →
-      EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
+      EvCur F l.length st'.data → Eventually (Host.step) R st')
     (kH : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvS F (evPg 3209 .r8) (.link a b :: l) m g' st' → a < m.used →
       a < 2 ^ 32 → b < 2 ^ 32 → a ≠ b → (EvAll F fun sk ↦ sk a ≠ sk b) → PgAt a g' →
       reg st'.data .rdx = UnOp.apply (.zext .W16) .W32 (BitVec.ofNat 64 a) → reg st'.data .r8 = g' 65 →
-      EvLk m a b st'.data → EvCur F l.length st'.data → Eventually (step1 Host.exe) R st')
-    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      EvLk m a b st'.data → EvCur F l.length st'.data → Eventually (Host.step) R st')
+    (kF : ∀ (g' : Nat → BitVec 64) (st' : MachineState), EvFail F g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hrs : cEv.rs = Serial.baseRs ++ outR :: [(46, 32)] := rfl
   obtain ⟨lo, hi, hlo, hhi, w160, w36, hsk⟩ := h.skips
   obtain ⟨e160, e36, hld⟩ := h.read w160 w36
@@ -139,11 +139,11 @@ theorem readL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
   -- the leaves of the other tags
   have d0 : ∀ {cs : List (SBool × Bool)} {S : SState} {sp : Stop},
       (SBool.cmp .eq .W32 (.bin .and .W32 (.load 14 0 4) (.load 14 0 4)) (.lit 0), true) ∈ cs →
-      ∀ st', (Leaf.mk cs S sp).Holds (cEv.envAt F.c.k g st.data) F.c.k st' → Eventually (step1 Host.exe) R st' :=
+      ∀ st', (Leaf.mk cs S sp).Holds (cEv.envAt F.c.k g st.data) F.c.k st' → Eventually (Host.step) R st' :=
     fun hin st' ⟨_, hc, _⟩ ↦ absurd ((mem_of_allOf hc hin).symm.trans t0) (by decide)
   have d1 : ∀ {cs : List (SBool × Bool)} {S : SState} {sp : Stop},
       (SBool.not (.cmp .eq .W32 (.load 14 0 4) (.lit 1)), true) ∈ cs →
-      ∀ st', (Leaf.mk cs S sp).Holds (cEv.envAt F.c.k g st.data) F.c.k st' → Eventually (step1 Host.exe) R st' :=
+      ∀ st', (Leaf.mk cs S sp).Holds (cEv.envAt F.c.k g st.data) F.c.k st' → Eventually (Host.step) R st' :=
     fun hin st' ⟨_, hc, _⟩ ↦ absurd ((mem_of_allOf hc hin).symm.trans t1) (by decide)
   have cur : ∀ {S : SState} {st' : MachineState}, Match (cEv.envAt F.c.k g st.data) S st'.data →
       writesWithin S scrLim = true → S.reg .r13 = some (.reg .r13) → S.reg .r14 = some (.reg .r14) →
@@ -164,13 +164,13 @@ theorem readL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
   -- the targets
   have toL : ∀ {st' : MachineState}, Match (cEv.envAt F.c.k g st.data) wEv.S8 st'.data →
       st'.pc = Host.addrOf (F.c.k + 3058) → m.used ≤ a → m.used ≤ b → EvSkip F a false → EvSkip F b false →
-      Eventually (step1 Host.exe) R st' := fun hm hpc h1 h2 h3 h4 ↦ by
+      Eventually (Host.step) R st' := fun hm hpc h1 h2 h3 h4 ↦ by
     obtain ⟨-, rbx, -, -, r12, r13, r14, -, hw⟩ := wEv_f8
     exact kL _ _ (h.toBlock hL hrs hm hw hpc wEv_8_3058.1 wEv_8_3058.2) h1 h2 ha hb h3 h4
       ((hm.regs .rbx _ rbx).trans e4) ((hm.regs .r12 _ r12).trans e8) (cur hm hw r13 r14)
   have toB : ∀ {st' : MachineState}, Match (cEv.envAt F.c.k g st.data) wEv.S10 st'.data →
       st'.pc = Host.addrOf (F.c.k + 3311) → m.used ≤ a → b < m.used → EvSkip F a false → EvSkip F b false →
-      Eventually (step1 Host.exe) R st' := fun hm hpc h1 h2 h3 h4 ↦ by
+      Eventually (Host.step) R st' := fun hm hpc h1 h2 h3 h4 ↦ by
     obtain ⟨rax, rbx, rcx, rdx, rsi, rdi, -, r12, r13, r14, -, hw⟩ := wEv_f10
     obtain ⟨q1, q2⟩ := h.toPage hL hrs evT_memW hm hw hpc (gs := wEv_σ10_3311) (by decide) wEv_10_3311.1 wEv_10_3311.2
       rfl rfl h2 (slot_eval rfl e8 hb) (hm.regs .rcx _ rcx) ((hm.regs .rdi _ rdi).trans (ed e8 hb))
@@ -179,7 +179,7 @@ theorem readL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
         (hm.regs .rsi _ rsi).trans g66⟩ (cur hm hw r13 r14)
   have toA : ∀ {st' : MachineState}, Match (cEv.envAt F.c.k g st.data) wEv.S12 st'.data →
       st'.pc = Host.addrOf (F.c.k + 3246) → a < m.used → EvSkip F a false → EvSkip F b false →
-      Eventually (step1 Host.exe) R st' := fun hm hpc h1 h3 h4 ↦ by
+      Eventually (Host.step) R st' := fun hm hpc h1 h3 h4 ↦ by
     obtain ⟨rax, rbx, rcx, rdx, rsi, rdi, -, r12, r13, r14, -, hw⟩ := wEv_f12
     obtain ⟨q1, q2⟩ := h.toPage hL hrs evT_memW hm hw hpc (gs := wEv_σ12_3246) (by decide) wEv_12_3246.1 wEv_12_3246.2
       rfl rfl h1 (slot_eval rfl e4 ha) (hm.regs .rcx _ rcx) ((hm.regs .rdi _ rdi).trans (ed e4 ha))
@@ -188,7 +188,7 @@ theorem readL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
         (hm.regs .rsi _ rsi).trans g66⟩ (cur hm hw r13 r14)
   have toH : ∀ {st' : MachineState}, Match (cEv.envAt F.c.k g st.data) wEv.S14 st'.data →
       st'.pc = Host.addrOf (F.c.k + 3209) → a < m.used → a ≠ b → (EvAll F fun sk ↦ sk a ≠ sk b) →
-      Eventually (step1 Host.exe) R st' := fun hm hpc h1 h3 h4 ↦ by
+      Eventually (Host.step) R st' := fun hm hpc h1 h3 h4 ↦ by
     obtain ⟨rax, rbx, -, rdx, rsi, rdi, -, r8, r12, r13, r14, -, hw⟩ := wEv_f14
     obtain ⟨q1, q2⟩ := h.toPage hL hrs evT_memW hm hw hpc (gs := wEv_σ14_3209) (by decide) wEv_14_3209.1 wEv_14_3209.2
       rfl rfl h1 (slot_eval rfl e4 ha) (hm.regs .r8 _ r8) ((hm.regs .rdi _ rdi).trans (ed e4 ha))
@@ -197,7 +197,7 @@ theorem readL_step [ObPin] (hp : Placed code F.c.k) (hL : Layout F.c) (h : EvS F
         (hm.regs .rsi _ rsi).trans g66⟩ (cur hm hw r13 r14)
   have toF : ∀ {st' : MachineState}, Match (cEv.envAt F.c.k g st.data) wEv.S13 st'.data →
       st'.pc = Host.addrOf (F.c.k + 4339) → m.used ≤ a → (EvAll F fun sk ↦ sk a ≠ sk b) →
-      Eventually (step1 Host.exe) R st' := fun hm hpc h1 h4 ↦ by
+      Eventually (Host.step) R st' := fun hm hpc h1 h4 ↦ by
     obtain ⟨-, -, -, -, -, -, -, -, hw⟩ := wEv_f13
     refine kF _ _ (h.toFail hL (fun s' gs w gj a1 a2 ↦ ?_) hrs hm hw hpc wEv_13_4339.1 wEv_13_4339.2)
     refine (replay_held (h4 s' gs w gj a1 a2)).trans (ite_eq_right_of_eq_false _ _ (eq_false fun h' ↦ ?_))

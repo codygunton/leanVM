@@ -132,8 +132,8 @@ def TPost (c : Ctx) (k : Nat) (s0 : LS) (L : Nat) (m0 : MachineData) (isXor : Bo
 /-- A machine at `k + i` is the machine `⟨st.data, k + i⟩`. -/
 theorem ev_at {R : MachineState → Prop} {st : MachineState} {i : Nat}
     (hpc : st.pc = Host.addrOf (k + i))
-    (h : Eventually (step1 Host.exe) R ⟨st.data, Host.addrOf (k + i)⟩) :
-    Eventually (step1 Host.exe) R st := by
+    (h : Eventually (Host.step) R ⟨st.data, Host.addrOf (k + i)⟩) :
+    Eventually (Host.step) R st := by
   obtain ⟨d, pc⟩ := st
   change pc = _ at hpc
   subst hpc
@@ -158,7 +158,7 @@ theorem tests_b (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {m : Machin
     (hrsi : reg m .rsi = BitVec.ofNat 64 s0.mem.pages) (hC : CellRegs s0 cc m)
     (h8 : (reg m .r8).setWidth 8 =
       if s0.mem.isWritten (s0.r.fp + a) then 1#8 else 0#8) :
-    Eventually (step1 Host.exe) (TPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 5364)⟩ := by
+    Eventually (Host.step) (TPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 5364)⟩ := by
   have hon := h.run.on
   have H := hon.held
   set ret := (Host.addrOf (k + 8090)).toBitVec
@@ -238,7 +238,7 @@ theorem tests_n (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {m : Machin
     (hwc : s0.mem.isWritten (s0.r.fp + cc) = true) (hge : s0.mem.used ≤ s0.r.fp + a)
     (h11 : reg m .r11 = BitVec.ofNat 64 (s0.r.fp + b)) (hrdi : reg m .rdi = s0.hm.pt.ptr)
     (hrsi : reg m .rsi = BitVec.ofNat 64 s0.mem.pages) (hC : CellRegs s0 cc m) :
-    Eventually (step1 Host.exe) (TPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 5359)⟩ := by
+    Eventually (Host.step) (TPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 5359)⟩ := by
   have hon := h.run.on
   set env := c.env m [] [] 0 with henv
   have hwf : env.WFRo := hon.env_wf (by simp) (by simp) (by simp)
@@ -277,7 +277,7 @@ theorem tests_a (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {m : Machin
     (hwc : s0.mem.isWritten (s0.r.fp + cc) = true) (hlt : s0.r.fp + a < s0.mem.used)
     (h11 : reg m .r11 = BitVec.ofNat 64 (s0.r.fp + b)) (hrdi : reg m .rdi = s0.hm.pt.ptr)
     (hrsi : reg m .rsi = BitVec.ofNat 64 s0.mem.pages) (hC : CellRegs s0 cc m) :
-    Eventually (step1 Host.exe) (TPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 3369)⟩ := by
+    Eventually (Host.step) (TPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 3369)⟩ := by
   have hon := h.run.on
   have H := hon.held
   set ret := (Host.addrOf (k + 8090)).toBitVec
@@ -346,7 +346,7 @@ theorem tests_c (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {m : Machin
     (h12 : reg m .r12 = BitVec.ofNat 64 ((s0.r.fp + cc) / pageCells))
     (h10 : reg m .r10 = BitVec.ofNat 64 (s0.r.fp + cc))
     (h11 : reg m .r11 = BitVec.ofNat 64 (s0.r.fp + b)) :
-    Eventually (step1 Host.exe) (TPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 3361)⟩ := by
+    Eventually (Host.step) (TPost c k s0 L m0 false a b cc) ⟨m, Host.addrOf (k + 3361)⟩ := by
   have hon := h.run.on
   have H := hon.held
   set env := tenv c m s0 (s0.r.fp + cc) 0 with henv

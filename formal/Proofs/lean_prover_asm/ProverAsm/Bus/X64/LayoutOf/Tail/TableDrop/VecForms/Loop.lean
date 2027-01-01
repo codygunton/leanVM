@@ -87,7 +87,7 @@ theorem cut_step (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 �
 theorem loop_done (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : DropFormsPre rt S σ0 fs ns m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 80 (Out 80 (treeBlocks ns) σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 fs ns) g st (dRel σ0 ns)) :
-    Eventually (step1 Host.exe) (Done k rt S σ0 ns m0) st :=
+    Eventually (Host.step) (Done k rt S σ0 ns m0) st :=
   Cfg.spec2 node (fun _ => Hp σ0 m0) (fact rt σ0 m0 fs ns) (μ ns)
     (fun j g st hA => cut_step hp hfree hSr hpre j g st hA) (j := 0) (g := g) hA
 

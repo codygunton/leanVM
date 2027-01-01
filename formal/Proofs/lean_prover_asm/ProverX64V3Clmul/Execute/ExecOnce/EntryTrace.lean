@@ -47,8 +47,8 @@ open ProverX64V3Clmul.Shim.StartK (startWrites)
 public section
 
 /-- A state that this execution does not have needs nothing; for one that it has, the run from its first state is known. -/
-theorem later_at [Host] {t : Nat → MachineState} {G : Nat → Prop} {s st : MachineState} (ht : Trace t) (h0 : t 0 = s) (h : Runs Host.exe s st → Eventually (step1 Host.exe) (Later t 0 G) st) :
-    Eventually (step1 Host.exe) (Later t 0 G) st := by
+theorem later_at [Host] {t : Nat → MachineState} {G : Nat → Prop} {s st : MachineState} (ht : Trace t) (h0 : t 0 = s) (h : Runs Host.exe s st → Eventually (Host.step) (Later t 0 G) st) :
+    Eventually (Host.step) (Later t 0 G) st := by
   by_cases hs : ∃ i, t i = st
   · obtain ⟨i, rfl⟩ := hs
     exact h (h0 ▸ ht.runs (Nat.zero_le i))
@@ -62,7 +62,7 @@ theorem entry_on_trace [Host] {t' : Nat → MachineState} {b : ProverX64V3Clmul.
     -- The contract of `start`.
     (hstart : StartEnds ProverX64V3Clmul.Runtime.AllocAbort shimRepr b tb x R)
     (hA : ∀ k, AllocAbort (t' k) → G k)
-    (h : ∀ r, StartReturned shimRepr b tb x r → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ r → Eventually (step1 Host.exe) (Later t' 0 G) r) : ∃ k, G k := by
+    (h : ∀ r, StartReturned shimRepr b tb x r → Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ r → Eventually (Host.step) (Later t' 0 G) r) : ∃ k, G k := by
   have := (later_of_eventually ht (entry_started_cont (Q := Later t' 0 G) I.hyp I.image hp (fun m hat hm hk ↦ (hstart m hat hm).bind fun r h ↦ ?_) L.path I.hole I.ready.random I.live (fun q hq hx ↦
     I.apart q (.inl (.inl (.inl (I.ready.tablesMem q hq)))) (.inr (.inl hx))) fun r hr ↦ later_at ht h0 (h r hr))) 0 (Nat.le_refl _) h0
   · exact this.imp fun _ h ↦ h.2

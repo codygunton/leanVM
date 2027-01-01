@@ -42,18 +42,18 @@ open ProverAsm.Commit.X64.Finish (AtF)
 
 /-- **A run of the program that writes only `W`**, taken as one step. -/
 def Framed [Host] (W : BitVec 64 → Prop) (s : MachineState) (P : MachineState → Prop) : Prop :=
-  Eventually (step1 Host.exe) (fun s' ↦ P s' ∧ SameOutside s.data.dmem s'.data.dmem W) s
+  Eventually (Host.step) (fun s' ↦ P s' ∧ SameOutside s.data.dmem s'.data.dmem W) s
 
 section
 variable [Host] {W : BitVec 64 → Prop}
 
 /-- A run of such steps is one run of the program with the same writes. -/
 theorem framed_run {P : MachineState → Prop} {s : MachineState} (h : Eventually (Framed W) P s) :
-    Eventually (step1 Host.exe) (fun s' ↦ P s' ∧ SameOutside s.data.dmem s'.data.dmem W) s := by
+    Eventually (Host.step) (fun s' ↦ P s' ∧ SameOutside s.data.dmem s'.data.dmem W) s := by
   induction h with
   | done s h => exact .done _ ⟨h, fun _ _ ↦ rfl⟩
   | step s mid h _ ih =>
-    exact Eventually.bindR (R := step1 Host.exe) h fun s1 ⟨hm, hs⟩ ↦
+    exact Eventually.bindR (R := Host.step) h fun s1 ⟨hm, hs⟩ ↦
       (ih s1 hm).monoR fun _ ⟨hp, hs2⟩ ↦ ⟨hp, fun q hq ↦ (hs2 q hq).trans (hs q hq)⟩
 
 /-- **A function's contract as one such step**, for the calls `P2` whose posts write only `W`. -/
@@ -103,7 +103,7 @@ theorem cXs_to_ret {rt' : Runtime} {Sl Sh Sm Sc : Nat}
     (hA : AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cXs
       (Absorb.PXs rt S σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st fp done first xs) g s0
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun s ↦ (AtStop s ∧ done (g 27).toNat = true) ∨
+    Eventually (Host.step) (fun s ↦ (AtStop s ∧ done (g 27).toNat = true) ∨
       ((∃ g', AtF ka m0 Absorb.fsz σ0 S (Xa m0 st np up ups fp) Absorb.cC
         (Absorb.PC rt S 4 σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs) g' s
           (rtRel σ0.own)) ∧
@@ -297,7 +297,7 @@ theorem sinkAt1_call {kc ka ki : Nat}
     (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st.data.dmem)
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       (callRows cx m0 msg pin w i) σ' m st.data.dmem) (hsJ : ∀ q, scratchRet m Ss q → ¬ readJ m0 4 pin q) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (SinkAt2 rt Ss σ0 T sc 4 m0 msg pin cx a ka w c i m st' (segTo cx σ0 T sc 4 m0 pin a w c i 1 s) ∧
         LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st'.data.dmem)) st := by
   obtain ⟨h0, ho, hkept, hret, d0, x, hR, hst, hA, hrun⟩ := sinkAt1_run hpc hpa hpi h hS hRI hps hcx hfa hF h1 hsees
@@ -353,7 +353,7 @@ theorem sinkAt2_call {rt' : Runtime} {ka Sl Sh Sm Sy : Nat}
     (hI : LoneInv rt' Ss (readJ m0 4 pin) (readHeap 4 m0 pin) σ σ' m st.data.dmem)
     (hsees : SinkSees rt Ss (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
       (callRows cx m0 msg pin w i) σ' m st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         (∀ r, calleeSaved r = true → st'.data.regs.get64 r = m.regs.get64 r) ∧ st'.data.df = false ∧
         word st'.data.dmem (rspOf m) = word m.dmem (rspOf m) ∧
@@ -469,7 +469,7 @@ theorem sinkAt2_call {rt' : Runtime} {ka Sl Sh Sm Sy : Nat}
   have hstk2 : ∀ q, scratchRet m Ss q → (s2.data.dmem.get? q).isSome := fun q hq ↦
     hr.kept.getRt (hrt.2.2.2.1 q (hsr' q hq)) (ProverAsm.Runtime.mapped_of_scratchRet hrt.1 (hsr' q hq))
   -- the return
-  refine (absorbEnd_exitR (tr := step1 Host.exe) (Rd := fun _ ↦ True) (Wr := fun _ ↦ True)
+  refine (absorbEnd_exitR (tr := Host.step) (Rd := fun _ ↦ True) (Wr := fun _ ↦ True)
     (fun _ _ h' ↦ Kraken.Effects.AllAcc.all h') hpa (dF := s2.data.dmem) ⟨g', hr⟩ (fun _ _ ↦ rfl)
     (hσ.2.2.1.1 "memcpy" (by decide)).1
     (fun i hi ↦ hr.kept.getRt ((Absorb.aRs_off hA (r := (reg m1 .rdi, builderBytes))
@@ -527,7 +527,7 @@ theorem sink_call {Full : Prop} {rt' : Runtime} (hwk : Room.Weaker rt' rt) {kc k
     {k first : Nat} {xs : List K} {m : MachineData}
     (hpre : Sink.SinkCallPre rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin)
       (readHeap 4 m0 pin) σ k first xs m) (hinv : rt'.Inv σ m.dmem) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
         Sink.SinkCallPost rt' Ss σ (readJobP cx σ0 T sc 4 m0 msg pin a) (readJ m0 4 pin) (readHeap 4 m0 pin)
           ((readJobP cx σ0 T sc 4 m0 msg pin a).eff first xs m.dmem) m st.data) ∨ (AtStop st ∧ Full))
       ⟨m, (keepSink m0).entry⟩ := by

@@ -29,7 +29,7 @@ theorem dup_step (hp : Placed code k) (hD : DuplexSpec) (hn : duplexStack + 16 �
     (hw : WordsHold m0 v [w6, w7] m0) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3137))
     (hst : St rt n σ0 m0 σ sponge proof pv st.data) (hr : RegsHold m0 v (rspR :: r4) st.data)
     (hg : sponge.ground = none) (h4 : sponge.pending.length = 4) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 3146) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 3146) ∧
       St rt n σ0 m0 σ (duplexed sponge) proof pv st'.data ∧ RegsHold m0 v (rspR :: r4) st'.data) st := by
   have hDS : duplexStack = 296 := rfl
   rw [hDS] at hn

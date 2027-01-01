@@ -96,7 +96,7 @@ variable [Host] {r : Run}
 theorem stage1 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
     {x E : List UInt8} (hEl : E.length = 800) {m : MachineData} (hF : r.Frame m)
     (hK : r.LeafK x m) (hE : BytesAt m.dmem (r.off 1560) E) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b43Offset) ∧ r.Frame st.data ∧
         r.LeafK x st.data ∧ Run.RegIs st.data .rbx (r.off 528) ∧
         BytesAt st.data.dmem (r.off 528) E)

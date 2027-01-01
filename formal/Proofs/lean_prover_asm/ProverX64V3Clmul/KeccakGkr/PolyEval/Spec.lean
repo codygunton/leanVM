@@ -107,7 +107,7 @@ theorem epilogue (hp : Placed code k) (hfree : FreeSpec rt S)
     (P : PolyEvalPre rt S σ s m0) {pbuf : BitVec 64} {σc : RtState} {buf cap : BitVec 64}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b19Offset))
     (E : Ed rt S σ s m0 pbuf σc buf cap st.data) :
-    Eventually (step1 Host.exe) (Done rt S σ s m0) st := by
+    Eventually (Host.step) (Done rt S σ s m0) st := by
   have hT := P.T'
   have htop := P.top
   have hn8 : nOf m0 < 2 ^ 50 := P.n

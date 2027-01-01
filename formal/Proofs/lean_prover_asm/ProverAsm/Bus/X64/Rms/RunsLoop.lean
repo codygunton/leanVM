@@ -137,7 +137,7 @@ theorem lbS_val {x : BitVec 64} {b : Nat} (hx : x = BitVec.ofNat 64 b) (hb : b <
 /-- **From the `SplitEq`'s words to the runs' head.** -/
 theorem n63_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 n63 (Q63 identity R fullPairs index m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g' j, AtR k S m0 r103 (QR R fullPairs index identity eq values m0 j) g' st') st := by
   obtain ⟨g25, g26, hlh, g55, g30, g56, g57, g58⟩ := hA.p.2
   have hl := len_le hI

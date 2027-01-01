@@ -714,7 +714,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat}
 left alone; `grow_one`'s call is dead (the length is below the capacity). -/
 theorem push_mut_run {c : Copy} (hc : c.Ok) (hp : Placed c.code k) (hS : 32 ≤ S) {σ : RtState}
     {e : List UInt8} {m0 : MachineData} (hpre : Pre c.size rt S σ e m0) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       Post c.size rt S σ e m0 st'.data ∧ HoleKept m0 st'.data ∧ Kept m0.dmem st'.data.dmem) ⟨m0, Host.addrOf k⟩ := by
   have F := facts (size := c.size) hpre hS hc.pos
   have hA := entry_at (k := k) 11 [2] F.fpre (oldOk_nil _ _ _) hS

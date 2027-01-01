@@ -373,7 +373,7 @@ theorem Hs.step {cuts : List Nat} {i j : Nat} {sizes ro : List Nat} {labs : List
     (hms : missOk (offs os) lim = true) {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', CrLeaf rt S σ0 tb R m0 σ (strB t t.fullList ++ (setBlk ctrl t ++ Lx))
       (ex' ++ sw ctrl t) (cenv m0 [] Rs st.data (Host.addrOf (k + j)).toBitVec) k lf st' →
-        Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q st :=
+        Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q st :=
   Cr.step hp hw he hS h.cr [] Rs hpc hj hro hsz hwin .nil (fun _ h ↦ nomatch h) ⟨h.cr.fr.rsp, trivial⟩ hl hk ha hb lim
     hlim hlo (fun q hq ↦ by
       rw [List.mem_append] at hq ⊢
@@ -384,7 +384,7 @@ theorem Hs.free (h : Hs rt S σ0 tb R m0 0 σ ctrl t Lx ex st.data) (hf : FreeSp
     (hS : fsz + S' ≤ S) {j : Nat} (hpc : st.pc = Kraken.label! "free" ∧ retOf st.data = Host.addrOf (k + j))
     {p : BitVec 64} {n : Nat} (hdi : reg st.data .rdi = p) (hL : Lx.Perm ([(p, n)] ++ Lx')) {os : List Nat}
     (hos : ex.map (·.1) = os) (hks : (offs os).all (fun o ↦ decide (8 ≤ o) && decide (o ≤ fsz)) = true) :
-    Eventually (step1 Host.exe) (Ret rt S k σ0 tb R m0 ctrl t Lx' ex j st.data) st := by
+    Eventually (Host.step) (Ret rt S k σ0 tb R m0 ctrl t Lx' ex j st.data) st := by
   refine (h.cr.free hf he hS hpc hdi (n := n) (L' := strB t t.fullList ++ (setBlk ctrl t ++ Lx'))
     (((hL.append_left _).append_left _).trans (((List.perm_append_comm_assoc _ _ _).append_left _).trans
       (List.perm_append_comm_assoc _ _ _))) (keptOk_os hos hks)).mono fun st' ⟨⟨g1, σ', hC⟩, g2, g3⟩ ↦

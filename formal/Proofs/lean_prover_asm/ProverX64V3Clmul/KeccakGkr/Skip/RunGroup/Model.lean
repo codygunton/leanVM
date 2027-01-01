@@ -128,7 +128,7 @@ each word of the block (at `R15`) `runGroup`'s of the block at `b90` (`blockV V`
 weights (`wV V`). The jump tables are read at `b90` (`JtAt`). -/
 theorem runGroup_model (hp : Placed code k) (hh : half < 2) (st : MachineState)
     (hJ : JtAt st.data.dmem) (hpc : st.pc = Host.addrOf (k + b90Offset)) (hA : AtCut lay (T90 half) V st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b124Offset) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b124Offset) ∧
       AtCut lay (Tend half) V st'.data ∧ Keeps lay V st.data st'.data ∧
       ∀ i < 3752, WordAt st'.data.dmem (reg st'.data .r15 + BitVec.ofNat 64 (8 * i)) 8
         (((blockV V).runGroup half (wV V)).word (8 * i)).toNat) st := by

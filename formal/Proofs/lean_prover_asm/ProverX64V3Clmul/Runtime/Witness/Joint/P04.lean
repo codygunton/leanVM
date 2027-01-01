@@ -107,7 +107,7 @@ theorem p04_powers_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData) (a : P
     Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧ RtPre (wrt 64) (64 + 8) σ m ∧ (rspOf m).toNat % 16 = 0 ∧ m.df = false ∧
     WordAt m.dmem (rspOf m + 160#64) 8 a.run.span ∧ 0 < a.run.span ∧ a.run.span < 2 ^ 61 ∧ (reg m .rdi).toNat = 8 * a.run.span ∧
     MallocSpec (wrt 64) 64 ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 187) ∧ rspOf st.data = rspOf m ∧ st.data.df = false) ⟨m, Host.addrOf (k + 186)⟩ := by
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 187) ∧ rspOf st.data = rspOf m ∧ st.data.df = false) ⟨m, Host.addrOf (k + 186)⟩ := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨k, hk⟩ := placedS_Prove_CpuProveExecution
   obtain ⟨-, h2, h3⟩ := call_base (m := mPow) data_pow rfl rfl
@@ -133,7 +133,7 @@ theorem data_pad : Data esPad := ⟨by simp [esPad, w, NativeRustc.length_wordBy
 /-- **P.04 (memory), `memset`, on the joint host**: the word at the base is `5` before and `0` after. -/
 theorem p04_padding_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
     RtPre (wrt 64) (64 + 8) σ m ∧ MemsetSpec (wrt 64) 64 ∧ WordAt m.dmem 0x20002000#64 8 5 ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 1226) ∧ rspOf st.data = rspOf m ∧ st.data.df = false ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 1226) ∧ rspOf st.data = rspOf m ∧ st.data.df = false ∧
       BytesAt st.data.dmem 0x20002000#64 (List.replicate 8 0)) ⟨m, Host.addrOf (k + 1186)⟩ := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨k, hk⟩ := placedS_Prove_CpuProveExecution
@@ -161,7 +161,7 @@ def mCpy [End] : MachineData where
 /-- **P.04 (memory), `memcpy`, on the joint host.** -/
 theorem p04_copy_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
     RtPre (wrt 64) (64 + 8) σ m ∧ (reg m .rdx).toNat = 296 ∧ MemcpySpec (wrt 64) 64 ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2632) ∧ rspOf st.data = rspOf m ∧ st.data.df = false ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 2632) ∧ rspOf st.data = rspOf m ∧ st.data.df = false ∧
       BytesAt st.data.dmem (reg m .rdi) (bytesOf m.dmem (reg m .rsi) 296)) ⟨m, Host.addrOf (k + 2631)⟩ := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨k, hk⟩ := placedS_Prove_CpuProveExecution
@@ -181,7 +181,7 @@ def mFree [End] : MachineData where
 /-- **P.04 (memory), `free`, on the joint host.** -/
 theorem p04_free_joint : ∃ (k : Nat) (σ : RtState) (m : MachineData), Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k ∧
     RtPre (wrt 64) (64 + 8) σ m ∧ reg m .r12 = addrOf "free" ∧ (reg m .rdi, 64) ∈ σ.live ∧ FreeSpec (wrt 64) 64 ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2643) ∧ rspOf st.data = rspOf m ∧ st.data.df = false)
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 2643) ∧ rspOf st.data = rspOf m ∧ st.data.df = false)
       ⟨m, Host.addrOf (k + 2642)⟩ := by
   obtain ⟨_⟩ := WarmProve.end_exists
   obtain ⟨k, hk⟩ := placedS_Prove_CpuProveExecution

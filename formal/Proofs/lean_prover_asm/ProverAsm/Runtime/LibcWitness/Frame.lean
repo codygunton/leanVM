@@ -21,8 +21,8 @@ public section
 
 /-- **A confined step changes only what it may write**, and keeps mapped bytes mapped. -/
 theorem step1In_fr [Host] {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop} {s : MachineState}
-    (h : step1In Host.exe Rd Wr s P) : step1 Host.exe s fun s' ↦ P s' ∧ Fr Wr s.data.dmem s'.data.dmem := by
-  have h1 : step1 Host.exe s _ := allIn_all (step1In_writes h)
+    (h : step1In Host.exe Rd Wr s P) : Host.step s fun s' ↦ P s' ∧ Fr Wr s.data.dmem s'.data.dmem := by
+  have h1 : Host.step s _ := allIn_all (step1In_writes h)
   exact Sym.step1_mono (step1_and h1 (step1_kept h1)) fun _ ⟨⟨a, b⟩, c⟩ ↦ ⟨a, b, c⟩
 
 end

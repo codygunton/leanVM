@@ -33,7 +33,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {a : BalanceA
 theorem stepL2 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL 2) (PLy rt σ0 m0 a n 3) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (Host.step) (fun st' => AtStop st' ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c432 (P432 rt σ0 m0 a (ShQ a) n) g' st' (rtRel σ0.own)) ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c107 (PSh rt σ0 m0 a n (E107 a)) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c93 (PSh rt σ0 m0 a n (E93 a)) g' st' (rtRel σ0.own)) st := by
@@ -116,7 +116,7 @@ at block 1. -/
 theorem step93 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c93 (PSh rt σ0 m0 a n (E93 a)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c429 (PSh rt σ0 m0 a n (E429 a)) g' st' (rtRel σ0.own)) ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c271 (PSh rt σ0 m0 a n (E271 m0 a)) g' st' (rtRel σ0.own)) ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cV 0) (PSh rt σ0 m0 a n (EV m0 a 0)) g' st' (rtRel σ0.own)) ∨
@@ -200,7 +200,7 @@ theorem step93 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz 
 theorem step107 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c107 (PSh rt σ0 m0 a n (E107 a)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c429 (PSh rt σ0 m0 a n (E429 a)) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c271 (PSh rt σ0 m0 a n (E271 m0 a)) g' st' (rtRel σ0.own)) st :=
           by
@@ -255,7 +255,7 @@ theorem step107 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz
 theorem step271 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c271 (PSh rt σ0 m0 a n (E271 m0 a)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cV 1) (PSh rt σ0 m0 a n (EV m0 a 1)) g' st' (rtRel σ0.own)) ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cF 1) (PSh rt σ0 m0 a n (EF m0 a 1)) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 1) (PSh rt σ0 m0 a n (ES m0 a 1)) g' st' (rtRel σ0.own)) st
@@ -313,9 +313,9 @@ abbrev To432 (k : Nat) (rt : Runtime) (S : Nat) (σ0 : RtState) (a : BalanceArgs
 theorem from271 (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c271 (PSh rt σ0 m0 a n (E271 m0 a)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (To432 k rt S σ0 a m0 n) st := by
+    Eventually (Host.step) (To432 k rt S σ0 a m0 n) st := by
   have hS1 : ∀ st1 g1, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 1) (PSh rt σ0 m0 a n (ES m0 a 1))
-      g1 st1 (rtRel σ0.own) → Eventually (step1 Host.exe) (To432 k rt S σ0 a m0 n) st1 := fun st1 g1 hA1 =>
+      g1 st1 (rtRel σ0.own) → Eventually (Host.step) (To432 k rt S σ0 a m0 n) st1 := fun st1 g1 hA1 =>
     Eventually.bind (sc_loop1 hp h hS _ g1 st1 rfl hA1) fun _ ⟨_, h2⟩ => step429 hp h hS h2
   refine Eventually.bind (step271 hp h hS hA) fun st1 h1 => ?_
   rcases h1 with ⟨g1, h1⟩ | ⟨g1, h1⟩ | ⟨g1, h1⟩
@@ -328,12 +328,12 @@ asserts and every push and pull block of at most 16 coordinates. -/
 theorem shape_run (hp : Placed code k) (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cL 2) (PLy rt σ0 m0 a n 3) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (To432 k rt S σ0 a m0 n) st := by
+    Eventually (Host.step) (To432 k rt S σ0 a m0 n) st := by
   have h429 : ∀ st1 g1, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c429 (PSh rt σ0 m0 a n (E429 a))
-      g1 st1 (rtRel σ0.own) → Eventually (step1 Host.exe) (To432 k rt S σ0 a m0 n) st1 := fun _ _ h1 =>
+      g1 st1 (rtRel σ0.own) → Eventually (Host.step) (To432 k rt S σ0 a m0 n) st1 := fun _ _ h1 =>
     step429 hp h hS h1
   have hS0 : ∀ st1 g1, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) (cS1 0) (PSh rt σ0 m0 a n (ES m0 a 0))
-      g1 st1 (rtRel σ0.own) → Eventually (step1 Host.exe) (To432 k rt S σ0 a m0 n) st1 := fun st1 g1 hA1 =>
+      g1 st1 (rtRel σ0.own) → Eventually (Host.step) (To432 k rt S σ0 a m0 n) st1 := fun st1 g1 hA1 =>
     Eventually.bind (sc_loop0 hp h hS _ g1 st1 rfl hA1) fun _ h2 => match h2 with
       | .inl ⟨_, h2⟩ => h429 _ _ h2
       | .inr ⟨_, h2⟩ => from271 hp h hS h2

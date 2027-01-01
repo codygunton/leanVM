@@ -672,10 +672,10 @@ theorem jumpStep (h : Lay m0 F N rs) {T T' S' : SState} {vals vals' : Nat → Bi
     {R : MachineState → Prop}
     (cont : ∀ st, PcOk (envS m0 m F rs vals 0) x (Host.addrOf (k + ds.length)) st →
       Bnd m0 F N rs wr T' vals' st.data → Match (envS m0 m F rs vals 0) S' st.data →
-      Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
+      Eventually (Host.step) R st) (hknown : T'.known = [] := by rfl)
     (hro : T'.roRegions = [] := by rfl)
     (hvregs : T'.vregs = [] := by rfl) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
+    Eventually (Host.step) R ⟨m, Host.addrOf k⟩ := by
   have hwf := h.wf hB.kept (vals := vals) (ret := 0)
   refine exec_then hk hrun hwf (fun l hl ↦ absurd hl (hx l)) (hB.mt 0) fun st hm hpc ↦
     cont st hpc ⟨fun ret ↦ ?_, ?_, fun p hp ↦ hm.kept hwf p (hB.kept p hp)⟩ hm
@@ -731,10 +731,10 @@ theorem callStep (h : Lay m0 F N rs) {T T' S' : SState} {vals vals' : Nat → Bi
     (cont : ∀ st, st.pc = Host.addrOf (k + ds.length) → Bnd m0 F N rs wr T' vals' st.data →
       (∃ mc, Match (envS m0 m F rs vals (Host.addrOf (k + ds.length)).toBitVec) S' mc ∧
         rspOf mc = stackBelow m0 F ∧ Q mc st.data) →
-      Eventually (step1 Host.exe) R st) (hknown : T'.known = [] := by rfl)
+      Eventually (Host.step) R st) (hknown : T'.known = [] := by rfl)
     (hro : T'.roRegions = [] := by rfl)
     (hvregs : T'.vregs = [] := by rfl) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
+    Eventually (Host.step) R ⟨m, Host.addrOf k⟩ := by
   let ra := (Host.addrOf (k + ds.length)).toBitVec
   have hwf := h.wf hB.kept (vals := vals) (ret := ra)
   have g := h.geo
@@ -806,8 +806,8 @@ theorem exitStep (h : Lay m0 F N rs) {T S' : SState} {vals : Nat → BitVec 64} 
     (cont : ∀ st, Match (envS m0 m F rs vals 0) S' st.data → st.pc = retOf m0 →
       rspOf st.data = rspOf m0 + 8#64 →
       SameOutside m0.dmem st.data.dmem (fun q ↦ InRange (stackBelow m0 N) N q ∨ outsOf rs wr q) →
-      Saved m0 st.data → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
+      Saved m0 st.data → Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Host.addrOf k⟩ := by
   have hwf := h.wf hB.kept (vals := vals) (ret := 0)
   have g := h.geo
   refine exec_then hk hrun hwf nofun (hB.mt 0) fun st hm hpc ↦ ?_

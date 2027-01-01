@@ -63,14 +63,14 @@ instance (S : SState) : Decidable (WalkRegs S) := by unfold WalkRegs; infer_inst
 stops in `Stp`. -/
 def WalkFrom [Host] (c : Ctx) (x : WalkState GPow) (stop : ProverAsm.Model.Execute.Stop) (Stp : MachineState → Prop) : Prop :=
   ∀ σ es bl tb m, WalkMemPre c.K c.rt c.S σ c.plan c.prog x es stop bl tb m →
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl m st.data) ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel⟩
 
 /-- **`WalkFrom`, with `LanesPin.on` and after an error with the steps' `Vec` whole** (`LanesOnErr`). -/
 def WalkFromPin [Host] [LanesPin] (c : Ctx) (x : WalkState GPow) (stop : ProverAsm.Model.Execute.Stop) (Stp : MachineState → Prop) : Prop :=
   ∀ σ es bl tb m, WalkMemPre c.K c.rt c.S σ c.plan c.prog x es stop bl tb m →
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl m st.data ∧ (LanesPin.on → LanesOnErr st.data.dmem (reg m .rdi) (reg m .r8))) ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Execute.ExecuteMem.entryLabel⟩
 
@@ -257,7 +257,7 @@ theorem walk_call_back [LanesPin] (hpre0 : EntryPre c) (hL : Layout c) {Stp : Ma
       [(0, 1032, 1136), (3, 0, 768), (4, 0, 288), (5, 0, 24)] [] = true)
     (hcv : (A.dirty ++ lim ++ [(0, 1032, 1136), (3, 0, 768), (4, 0, 288), (5, 0, 24)]).all
       (covered σs (exOf res resM) A B) = true) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (At2 c.k c.m0 frameSize (Out c) NoH B
+    Eventually (Host.step) (fun st2 ↦ (At2 c.k c.m0 frameSize (Out c) NoH B
       (AfterWalk c it x es stop σ bl own tb lim0 st.data.dmem)
       (gC σs res resM (A.envAt c.k g st.data) st2.data) st2 c.rel ∧ WalkBack c x stop st1 st2) ∨ Stp st2) st1 := by
   have h0 : (A.regions g)[0]? = some (c.R - 8#64, 2456) := (hAr 0 (by decide)).trans rfl
@@ -269,7 +269,7 @@ theorem walk_call_back [LanesPin] (hpre0 : EntryPre c) (hL : Layout c) {Stp : Ma
   obtain ⟨hc, h1⟩ := leaf_call hpre0 hL hA hAr h hso hdf hm hregs hw hlim0
   have hpre := walkPre_of hc h1 hstop h1.cnts
   have hi : B.i = i' := by rw [hBe]; rfl
-  have key : Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 frameSize (Out c) NoH B
+  have key : Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 frameSize (Out c) NoH B
       (fun g m ↦ AfterWalk c it x es stop σ bl own tb lim0 st.data.dmem g m ∧ WalkMemPost c.K c.rt c.S σ c.plan c.prog x es stop bl st1.data m)
       (gC σs res resM (A.envAt c.k g st.data) st2.data) st2 c.rel ∨ Stp st2) st1 := by
     refine At2.callS (Stp := Stp) (B := B) (H' := NoH)
@@ -406,7 +406,7 @@ theorem walk_call [LanesPin] (hpre0 : EntryPre c) (hL : Layout c) {Stp : Machine
       [(0, 1032, 1136), (3, 0, 768), (4, 0, 288), (5, 0, 24)] [] = true)
     (hcv : (A.dirty ++ lim ++ [(0, 1032, 1136), (3, 0, 768), (4, 0, 288), (5, 0, 24)]).all
       (covered σs (exOf res resM) A B) = true) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 frameSize (Out c) NoH B
+    Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 frameSize (Out c) NoH B
       (AfterWalk c it x es stop σ bl own tb lim0 st.data.dmem)
       (gC σs res resM (A.envAt c.k g st.data) st2.data) st2 c.rel ∨ Stp st2) st1 :=
   (walk_call_back hpre0 hL hwalk htb0 hBe hg hA hAr h hso hown hdf hm hregs hw hlim0 h64 hP hpc hstop hwin hσ hex hok hcv).mono fun _ h ↦ h.imp_left And.left

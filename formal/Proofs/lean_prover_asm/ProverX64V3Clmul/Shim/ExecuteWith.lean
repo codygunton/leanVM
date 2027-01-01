@@ -671,7 +671,7 @@ theorem AtFirstOnce.ret {st1 : MachineState} (h : AtFirstOnce k m0 st1) : retOf 
 
 /-- **From `execute_with`'s entry to its first call of `execute_once`.** -/
 theorem once_called (hp : Placed code k) (hS : frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) :
-    Eventually (step1 Host.exe) (AtFirstOnce k m0) ⟨m0, Host.addrOf k⟩ := by
+    Eventually (Host.step) (AtFirstOnce k m0) ⟨m0, Host.addrOf k⟩ := by
   refine At2.walk hp (entry_at (k := k) H hS) (cuts := cuts) (jt := jumpTable code) wEntry ⟨rfl, trivial⟩ ?_
   refine ⟨?_, trivial⟩
   rintro st1 ⟨hm, -, hpc⟩
@@ -794,7 +794,7 @@ theorem AtFirstOnce.back {st1 st2 : MachineState} (h : AtFirstOnce k m0 st1) (hS
 theorem entry_step {Stp : MachineState → Prop} (hp : Placed code k)
     (hone : ExecuteOnceSharedIn Stp V PR R XR rt Sc x Z σz mz)
     (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ ∃ g',
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ ∃ g',
       At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1
         (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g' st' (rtRel (Rl V H0 σ0 m0)))
       ⟨m0, Host.addrOf k⟩ :=
@@ -1011,7 +1011,7 @@ runtime and the heap that the first call left. -/
 theorem second_called (hp : Placed code k) (hrun : OnceRuns C R x program) (hS : Sc + frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0)
     {g : Nat → BitVec 64} {st : MachineState} {σ1 : RtState} {H1 : BitVec 64 → Prop}
     (hA1 : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1 (OnceAt V Z σz mz XR rt σ0 H0 m0 (R program true) 328 σ1 H1) g st (rtRel (Rl V H0 σ0 m0))) :
-    Eventually (step1 Host.exe) (fun st' ↦ (fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 ≠ 2 ^ 64 - 1 ∧ Done V C XR rt S σ0 H0 x program m0 st') ∨
+    Eventually (Host.step) (fun st' ↦ (fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 ≠ 2 ^ 64 - 1 ∧ Done V C XR rt S σ0 H0 x program m0 st') ∨
       fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 = 2 ^ 64 - 1 ∧ AtSecondOnce V Z σz mz PR R XR rt S Sc σ0 H0 x program bl m0 k σ1 H1 st') st := by
   have hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1 (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g st (rtRel (Rl V H0 σ0 m0)) := { hA1 with p := ⟨σ1, H1, hA1.p⟩ }
   have hS1 : frameSize ≤ S := by omega
@@ -1155,7 +1155,7 @@ theorem after1_step {Stp : MachineState → Prop} (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1
       (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g st (rtRel (Rl V H0 σ0 m0))) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done V C XR rt S σ0 H0 x program m0 st' ∨
+    Eventually (Host.step) (fun st' ↦ Done V C XR rt S σ0 H0 x program m0 st' ∨
       Stp st' ∨ ∃ g', At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after2
         (OnceP V Z σz mz XR rt σ0 H0 m0 (Rerun R program) 32) g' st' (rtRel (Rl V H0 σ0 m0))) st := by
   obtain ⟨σ1, H1, hp1⟩ := hA.p
@@ -1185,7 +1185,7 @@ private theorem none_slot {Q : OnceRes Trace Block} {off : Nat} {g : Nat → Bit
 private theorem first_fact (hp : Placed code k) (hrun : OnceRuns C R x program) (hS1 : frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1 (OnceP V Z σz mz XR rt σ0 H0 m0 (R program true) 328) g st (rtRel (Rl V H0 σ0 m0)))
     (hn : fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 ≠ 2 ^ 64 - 1) {K : DataMem → Prop} (hK : V.Keeps K) (hs : K st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done V C XR rt S σ0 H0 x program m0 st' ∧ K st'.data.dmem) st := by
+    Eventually (Host.step) (fun st' ↦ Done V C XR rt S σ0 H0 x program m0 st' ∧ K st'.data.dmem) st := by
   have hreg : after1.regions g = frameRs m0 := mk_regions hA
   have h30 := ghost30 hA hreg (off := 328) (by heavy_decide)
   have hv30 : (after1.envAt k g st.data).vars 30 = g 30 := rfl
@@ -1228,7 +1228,7 @@ private theorem after2_fact (hp : Placed code k) (hrun : OnceRuns C R x program)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after2
       (OnceP V Z σz mz XR rt σ0 H0 m0 (Rerun R program) 32) g st (rtRel (Rl V H0 σ0 m0)))
-    {K : DataMem → Prop} (hK : V.Keeps K) (hs : K st.data.dmem) : Eventually (step1 Host.exe) (fun st' ↦ Done V C XR rt S σ0 H0 x program m0 st' ∧ K st'.data.dmem) st := by
+    {K : DataMem → Prop} (hK : V.Keeps K) (hs : K st.data.dmem) : Eventually (Host.step) (fun st' ↦ Done V C XR rt S σ0 H0 x program m0 st' ∧ K st'.data.dmem) st := by
   have hreg : after2.regions g = frameRs m0 := mk_regions hA
   have h30 := ghost30 hA hreg (off := 32) (by heavy_decide)
   have hv30 : (after2.envAt k g st.data).vars 30 = g 30 := rfl
@@ -1283,7 +1283,7 @@ theorem after2_step (hp : Placed code k) (hrun : OnceRuns C R x program) (hS : f
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after2
       (OnceP V Z σz mz XR rt σ0 H0 m0 (Rerun R program) 32) g st (rtRel (Rl V H0 σ0 m0))) :
-    Eventually (step1 Host.exe) (Done V C XR rt S σ0 H0 x program m0) st :=
+    Eventually (Host.step) (Done V C XR rt S σ0 H0 x program m0) st :=
   (after2_fact hp hrun hS H hA (K := fun _ ↦ True) .true trivial).mono fun _ ↦ And.left
 
 end
@@ -1301,7 +1301,7 @@ theorem execute_with_fact {Stp : MachineState → Prop} (hp : Placed code k) (hr
   have hS' : Sc + frameSize ≤ S := hS
   have hS1 : frameSize ≤ S := by omega
   rw [show Kraken.label! executeWithLabel = Host.addrOf k from hp.label (j := 0) rfl]
-  refine Eventually.mono (?_ : Eventually (step1 Host.exe) (fun st' ↦ (Done V C XR rt S σ0 H0 x program m0 st' ∧ K st'.data.dmem) ∨ Stp st') _) fun _ ↦ Or.imp_left fun ⟨⟨a, b, c⟩, d⟩ ↦ ⟨a, b, c, d⟩
+  refine Eventually.mono (?_ : Eventually (Host.step) (fun st' ↦ (Done V C XR rt S σ0 H0 x program m0 st' ∧ K st'.data.dmem) ∨ Stp st') _) fun _ ↦ Or.imp_left fun ⟨⟨a, b, c⟩, d⟩ ↦ ⟨a, b, c, d⟩
   refine (once_called hp hS1 H).bind fun st1 h ↦ ?_
   have e1 := hone σ0 H0 program bl true st1.data (h.pre hS' H)
   rw [show (⟨st1.data, Kraken.label! executeOnceLabel⟩ : MachineState) = st1 by rw [← h.pc]] at e1

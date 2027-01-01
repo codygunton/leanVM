@@ -237,8 +237,8 @@ theorem prologue (g : Geo m0 F N) {vars : Nat → BitVec 64} {ds : List Directiv
       PcOk (frameEnv m0 m0 F vars (Host.addrOf (k + ds.length)).toBitVec) x
         (Host.addrOf (k + ds.length)) st →
       Fr m0 st.data F N o used st.data → Slots m0 st.data F slots →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf k⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m0, Host.addrOf k⟩ := by
   have hwf := g.wf (m := m0) (fun _ h ↦ h) (vars := vars)
     (ret := (Host.addrOf (k + ds.length)).toBitVec)
   refine exec_then hk hrun hwf (fun _ _ ↦ rfl) match_frame fun st hm' hpc ↦ cont st hm' hpc ?_ ?_
@@ -278,8 +278,8 @@ theorem block (g : Geo m0 F N) (hF : Fr m0 m1 F N 8 used m) {vars : Nat → BitV
         st.data →
       PcOk (frameEnv m0 m F vars (Host.addrOf (k + ds.length)).toBitVec) x
         (Host.addrOf (k + ds.length)) st →
-      Fr m0 m1 F N o used st.data → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf k⟩ := by
+      Fr m0 m1 F N o used st.data → Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Host.addrOf k⟩ := by
   have hwf := g.wf hF.kept (vars := vars) (ret := (Host.addrOf (k + ds.length)).toBitVec)
   have hsp8 := hF.sp_toNat g (o := 8) (by have := g.f8; omega)
   refine exec_then hk hrun hwf (fun _ _ ↦ rfl) (match_mid hF) fun st hm' hpc ↦
@@ -315,8 +315,8 @@ theorem call {env : Env} {l : Label} {next : Int64} {st : MachineState} (g : Geo
     (hQ : ∀ m m', Q m m' → SameOutside m.dmem m'.dmem (InRange (stackBelow m S) S) ∧ Saved m m')
     {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = next → Q st.data st'.data → Fr m0 m1 F N 8 used st'.data →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   call_then hpc hspec (hP (hF.stackOk g hS)) fun st' hpc' hrsp hq ↦
     cont st' hpc' hq (hF.call g hS hrsp (hQ _ _ hq).2 (hQ _ _ hq).1)
 
@@ -339,7 +339,7 @@ theorem epilogue (g : Geo m0 F N) (hF : Fr m0 m1 F N 8 used m) {slots : List (Re
     {S' : SState} {x : Exit} (hk : ds.IsInfixAt Host.prog k)
     (hrun : exec ds (midS F) = some (S', x)) (hres : restores slots used S' = true)
     (hmem : S'.mem = []) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       Match (frameEnv m0 m F vars (Host.addrOf (k + ds.length)).toBitVec) S' st.data ∧
       PcOk (frameEnv m0 m F vars (Host.addrOf (k + ds.length)).toBitVec) x
         (Host.addrOf (k + ds.length)) st ∧
@@ -369,7 +369,7 @@ theorem epilogue_ret (g : Geo m0 F N) (hF : Fr m0 m1 F N 8 used m) {slots : List
     {S' : SState} (hk : ds.IsInfixAt Host.prog k)
     (hrun : exec ds (midS F) = some (S', .ret (.load 0 F 8))) (hres : restores slots used S' = true)
     (hmem : S'.mem = []) (hsp : S'.reg .rsp = some (.ptr 0 ((F + 8 : Nat) : Int))) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       Match (frameEnv m0 m F vars (Host.addrOf (k + ds.length)).toBitVec) S' st.data ∧
       st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       SameOutside m0.dmem st.data.dmem (InRange (stackBelow m0 N) N) ∧ Saved m0 st.data)
@@ -392,7 +392,7 @@ theorem ret_blk (h : StackOk m0 F) (hrsp : rspOf m = rspOf m0) (hk : Kept m0.dme
     (hds : ds.IsInfixAt Host.prog k) (hrun : exec ds (frameS F) = some (S', .ret (.load 0 F 8)))
     (hsp : S'.reg .rsp = some (.ptr 0 ((F + 8 : Nat) : Int))) (hkeep : keeps (frameS F) S' = true)
     (hmem : S'.mem = []) :
-    Eventually (step1 Host.exe) (fun st ↦ Match (frameEnv m0 m F vars) S' st.data ∧
+    Eventually (Host.step) (fun st ↦ Match (frameEnv m0 m F vars) S' st.data ∧
       st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ st.data.dmem = m.dmem ∧
       Saved m st.data) ⟨m, Host.addrOf k⟩ := by
   have hwf := frame_wf (vars := vars) (ret := 0) h hk

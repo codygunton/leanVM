@@ -91,7 +91,7 @@ theorem own_ne {s : BitVec 64} (h : OwnRsp m0 s) : s + 8#64 ≠ stopRsp m0 := fu
 /-- A call of a stop entry is the function's end. -/
 theorem stopped_of {st : MachineState} {env : Env} {l : Label} {i : Nat} (h : Stop.Ok env k st (.call l i)) (hr : rspOf st.data = stopRsp m0)
     (hl : l = panicFmtLabel ∧ i = 182 ∧ Refused V e ∨ l = unwrapFailedLabel ∧ i = 202 ∧ (PathMaskAt m0.dmem → NoDevice V e m0)) :
-    Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st :=
+    Eventually (Host.step) (GoalR N V e rt S σ0 m0 k) st :=
   .done _ (.inr <| .inl ⟨hl.imp (fun ⟨h1, h2, hw⟩ ↦ ⟨h1 ▸ h.1, h2 ▸ h.2, hw⟩) fun ⟨h1, h2, hw⟩ ↦
     ⟨h1 ▸ h.1, h2 ▸ h.2, hw⟩, hr⟩)
 
@@ -101,12 +101,12 @@ theorem _root_.ProverAsm.Runtime.Hrk.Stopped.mono {W : Seen} {st : MachineState}
 /-- **The ends of the walk of one invocation**: `E n F` with the calls `F` kept has the return and the two stops with a cause in `F`. -/
 structure Ends (Cm : CallRel) (U : AskRel) (I : RtState → DataMem → Nat → Prop) (V : Seen) (A : Label → Int64 → Prop) (e : BitVec 64) (rt : Runtime) (S : Nat) (σ0 : RtState) (m0 : MachineData) (k : Nat) (E D : Nat → Seen → MachineState → Prop) : Prop
     extends Keeps rt Cm U I V A e (OwnRsp m0) E D where
-  ret : ∀ {n : Nat} {F : Seen} {st : MachineState}, st.pc = retOf m0 → rspOf st.data = rspOf m0 + 8#64 → LeafPost rt S σ0 m0 st.data → Eventually (step1 Host.exe) (E n F) st
-  stop : ∀ {n : Nat} {F : Seen} {st : MachineState}, Stopped F e m0 k st → rspOf st.data = stopRsp m0 → Eventually (step1 Host.exe) (E n F) st
+  ret : ∀ {n : Nat} {F : Seen} {st : MachineState}, st.pc = retOf m0 → rspOf st.data = rspOf m0 + 8#64 → LeafPost rt S σ0 m0 st.data → Eventually (Host.step) (E n F) st
+  stop : ∀ {n : Nat} {F : Seen} {st : MachineState}, Stopped F e m0 k st → rspOf st.data = stopRsp m0 → Eventually (Host.step) (E n F) st
 
 /-- **From a state `st` on, with the calls `F` as causes**: the end, or a cut `C` from which the run goes on. `Y` has the ends `E n`. -/
 theorem goal_cut {W F : Seen} {A : Label → Int64 → Prop} {E D : Nat → Seen → MachineState → Prop} (hX : Ends Cm U I W A e rt S σ0 m0 k E D) {C : MachineState → Prop} {st : MachineState} {n : Nat} {Y : Seen → MachineState → Prop} (hY : ∀ F st, E n F st → Y F st)
-    (h : Eventually (step1 Host.exe) (GoalR C F e rt S σ0 m0 k) st) (hc : ∀ st', C st' → Eventually (step1 Host.exe) (Y F) st') : Eventually (step1 Host.exe) (Y F) st :=
+    (h : Eventually (Host.step) (GoalR C F e rt S σ0 m0 k) st) (hc : ∀ st', C st' → Eventually (Host.step) (Y F) st') : Eventually (Host.step) (Y F) st :=
   h.bind fun st' h ↦ h.elim (fun h ↦ (hX.ret h.1 h.2.1 h.2.2).mono (hY F)) fun h ↦ h.elim (fun h ↦ (hX.stop h.1 h.2).mono (hY F)) (hc st')
 
 /-- **The ends for a set `On` of states**, each cause with its entry and its return in `On`, before the end, where `R` bounds the results that ask again. -/
@@ -197,7 +197,7 @@ theorem errno_call (he : Entry rt S σ0 m0) (hS : 112 + S0 ≤ S) (hE : ErrnoLoc
     (hpc : Stop.Ok env k st (.call "__errno_location" i)) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + i) → Mid rt S σ0 m0 σ st'.data → Quiet σ m st'.data →
       Run rt σ σ (Low S m0) m st'.data → Regs6 st.data st'.data → reg st'.data .rax = e → ErrnoOwned σ st'.data.dmem e →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   have hS' : 112 ≤ S := Nat.le_trans (Nat.le_add_right 112 S0) hS
   refine Eventually.bind (Spec.apply (hE σ) hpc.1 (hc.pre he hS hM.toBody)) fun st' ⟨h1, h2, ⟨h3, h4⟩, h5, h6, h7⟩ ↦ ?_
   have hown : ∀ p, Low S m0 p → ¬ σ.own p := fun p hp ↦ hM.wr_own he (low_wr he hp)
@@ -245,7 +245,7 @@ theorem ret_goal (hM : Mid rt S σ0 m0 σ m) {S1 : SState} {st : MachineState}
     (hrsp : S1.reg .rsp = some (.ptr 0 120))
     (hpops : AllOf (fun q ↦ S1.reg q.1 = some (.load 0 q.2 8)) pops)
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 112 8).eval (envAt m0 m ret ex))) :
-    Eventually (step1 Host.exe) (GoalR N V e rt S σ0 m0 k) st := by
+    Eventually (Host.step) (GoalR N V e rt S σ0 m0 k) st := by
   have hd : st.data.dmem = m.dmem := hm.dmem_eq_ro hwf hw
   have hpop := popped hm hpops (f := fun r ↦ m0.regs.get64 r) fun q hq ↦ saved_load hM (pops_saves q hq)
   have hpc1 : st.pc = retOf m0 := by

@@ -96,7 +96,7 @@ theorem out_not_ch (hI : Inp S identity values r base n m0) (hS : 448 ≤ S) {ds
 theorem st2_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     (hcpy : MemcpySpec rt Sm) (hSm : Sm + 448 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH st2 (fun g d => Bs S n m0 g d ∧ QS n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 440 (Out S n m0) NoH c304 (fun g d => Bs S n m0 g d ∧ Q304 n identity values r base m0 g d) g' st' ∧
       g' 33 = g 33 ∧ (g' 45).toNat + 4 = (g 45).toNat) st := by
   obtain ⟨hB, k0, j, hq, f2, hlt, h48, hv⟩ := hA.p
@@ -202,7 +202,7 @@ copy. -/
 theorem c304_step (hp : Placed code k) (hI : Inp S identity values r base n m0) (hS : 448 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 440 (Out S n m0) NoH c304 (fun g d => Bs S n m0 g d ∧ Q304 n identity values r base m0 g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       (At2 k m0 440 (Out S n m0) NoH h8 (fun g d => Bs S n m0 g d ∧ Q8 n identity values r base m0 g d) g' st' ∨
       At2 k m0 440 (Out S n m0) NoH c328 (fun g d => Bs S n m0 g d ∧ Q328 n identity values r base m0 g d) g' st') ∧
       K3 g g') st := by

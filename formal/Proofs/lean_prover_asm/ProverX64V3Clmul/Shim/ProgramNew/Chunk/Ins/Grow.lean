@@ -87,7 +87,7 @@ entry. -/
 theorem pg_step (hr : r.Ok rt S) (hS : fsz ≤ S) {Sc : Nat} (hSc : Sc + fsz ≤ S)
     (hgrow : GrowOneSmallFail pnGrowOneSym 2 2 rt Sc) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S PG (PPG rt r cj w) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ PnStop st' ∨ r.In S PA (PPA rt r cj w) st') st := by
+    Eventually (Host.step) (fun st' ↦ PnStop st' ∨ r.In S PA (PPA rt r cj w) st') st := by
   obtain ⟨hp, hpre⟩ := hr
   obtain ⟨ns, n, v, hP, hlo, hvo, ⟨hn, hna, hv, h85⟩⟩ := hA.p
   have hP0 := hP

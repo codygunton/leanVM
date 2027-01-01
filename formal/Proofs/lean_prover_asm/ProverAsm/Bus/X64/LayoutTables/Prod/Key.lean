@@ -89,7 +89,7 @@ theorem rs1_ns {c : Cut2} (hrs : c.rs = rs1) (hC : Ctx 144 S [] σ0 m0) {σ1 : R
 /-- **After `malloc(16)`**: a null block ends at `handle_alloc_error`; a block is the key's buffer. -/
 theorem post1_step (hp : Placed code k) (hpre0 : ProdPre rt S σ0 m0) (hS : 144 ≤ S)
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post1 (P1 rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk1 (PB rt σ0 m0) g' st' (rtRel σ0.own)) st := by
   have hT := hpre0.term
   have hC : Ctx 144 S [] σ0 m0 := hT.ctx (by omega)
@@ -136,7 +136,7 @@ accumulator `E::ONE`, `gpow(0)`; any other to the loop's head. -/
 theorem blk1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 144 ≤ S)
     (hpre0 : ProdPre rt S σ0 m0)
     (hA : At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) blk1 (PB rt σ0 m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) post2 (P2 rt σ0 m0) g' st' (rtRel σ0.own)) ∨
       ∃ g', At2 k m0 144 (Out 144 [] σ0 S m0) (Hp σ0 m0) head (PH rt σ0 m0) g' st' (rtRel σ0.own)) st := by
   have hT := hpre0.term

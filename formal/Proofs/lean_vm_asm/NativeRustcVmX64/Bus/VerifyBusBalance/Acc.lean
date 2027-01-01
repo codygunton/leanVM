@@ -167,8 +167,8 @@ theorem fpCall (h : VerifyBusBalancePre a s0 L m0)
         NativeRustcVm.InRange (loc m0 2168) 72 q) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨m2, next⟩) :
+    Eventually (Host.step) R st := by
   have hS := pre_stack h
   have hle : 7168 - 48 + fingerprintsStack ≤ NN := by decide
   have io {j n : Nat} (h1 : 56 ≤ j) (h2 : j + n ≤ 7168) : InOk st.data (loc m0 j) n fingerprintsStack :=
@@ -255,8 +255,8 @@ theorem accCall (h : VerifyBusBalancePre a s0 L m0)
         NativeRustcVm.InRange (stackBelow st.data accumulateSideStack) accumulateSideStack q ∨ AccWrites m0 o q) →
       Kept st.data.dmem m2.dmem →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨m2, next⟩) :
+    Eventually (Host.step) R st := by
   have hS := pre_stack h
   have hen : 7168 - 0 + accumulateSideStack ≤ NN := le_acc
   have hbus := pre_bus h

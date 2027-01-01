@@ -23,7 +23,7 @@ open ProverAsm.Contract.Sort
 /-- A contract whose run returns, or ends at `Stp`. -/
 def SpecS [Host] (Stp : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe)
+  ∀ m, P m → Eventually (Host.step)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ Stp st) ⟨m, entry⟩
 
 /-- `UnstableSpec`, a run ending at its return or at `Stp`. -/

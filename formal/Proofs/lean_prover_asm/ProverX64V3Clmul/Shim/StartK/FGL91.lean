@@ -31,7 +31,7 @@ theorem l91_vwOp (h : SHyp c) (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.op
     (hc : ((SBool.cmp .eq .W64 (.bin .and .W64 (.var 43) (.var 43)) (.lit 0)).not).eval
       (l91.envAt c.k g s.data) = false)
     (hpc : Stop.Ok (l91.envAt c.k g s.data) c.k s1 (.call Callees.VecWith.opSym 426)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s2 ↦ AtS c vwOp (PVwOp c) (gC σL911_vwOp [] vwM (l91.envAt c.k g s.data) s2.data) s2) s1 := by
   obtain ⟨o, names, prog, m, lists, arms, hlead, hF⟩ := hA.p
   have henv : (l91.envAt c.k g s.data).vars = g := rfl

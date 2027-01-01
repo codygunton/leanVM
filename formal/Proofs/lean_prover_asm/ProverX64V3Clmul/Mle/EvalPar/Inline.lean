@@ -76,7 +76,7 @@ theorem inline_path (hp : Placed code k) {kt kE St : Nat}
     (h24 : 24 ≤ St) (hfree : FreeSpec rt Sc) (hb0 : Base rt S Sc σ X lines m0)
     (he : Ent rt S Sc σ X lines m0 table pt) (hj : EntJ S σ X lines m0)
     (h : AtGo 333 k rt S σ X lines m0 σc linesc pt table.length p hi sl dz st) :
-    Eventually (step1 Host.exe) (TailGoal rt S σ X lines table pt m0) st := by
+    Eventually (Host.step) (TailGoal rt S σ X lines table pt m0) st := by
   obtain ⟨hS, h1, h2, h5, -⟩ := hb0.geo
   unfold stackNeed at hS
   have hFnw := hb0.fb_noWrap

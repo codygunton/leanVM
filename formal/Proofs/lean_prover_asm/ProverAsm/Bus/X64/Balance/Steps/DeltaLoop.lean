@@ -216,7 +216,7 @@ theorem e2069_2070 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S)
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2069 (BaseB rt S σ0 m0 a c2069 Q2069) g st (rtRel σ0.own))
     {lf : Leaf} (hok : leafOk c2069 l2069_2070 lf = true) {st1 : MachineState}
     (hl : lf.Holds (c2069.envAt k g st.data) k st1) (hstop : lf.stop = .call termGrowOneLabel 2070) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2070
+    Eventually (Host.step) (fun st2 => (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c2070
       (BaseB rt S σ0 m0 a c2070 Q2070) g' st2 (rtRel σ0.own)) ∨ AtStop st2) st1 := by
   have hσ := leafOk_call_sigma rfl hok
   obtain ⟨-, -, -, -, -, -, -, h31, -⟩ := hA.p

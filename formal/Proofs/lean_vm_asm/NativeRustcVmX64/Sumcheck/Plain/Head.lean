@@ -51,7 +51,7 @@ variable [Host] {a : NativeRustcVm.Region} {s : TState} {x : EW} {m0 : MachineDa
 theorem head_spec (hp : Placed code k)
     (hrp : ∀ a s c e, Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.TStateSumcheckRoundPoly.entryLabel) (RoundPolyPre a s c e) (RoundPolyPost a s c e))
     (hpre : SumcheckPlainPre a s x m0) {i : Nat} {m : MachineData} (hi : Inv a s x m0 i m) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ Goal a s x m0 k st ∨
         (st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b4Offset) ∧ ∃ xs msg s1, Mid a s x m0 i xs msg s1 st.data))
       ⟨m, Host.addrOf (k + NativeRustcVmX64.Vm.SumcheckOfSumcheckPlain.b2Offset)⟩ := by

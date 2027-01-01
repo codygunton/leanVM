@@ -251,7 +251,7 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
       ¬ PoolBytes σ T pool wp cell sc.tbs m0.dmem q ∧ ¬ InRegions a.taken q) ∧ (m0.dmem.get? q).isSome ∧ ¬ σ.own q)
     (hcw : WordAt m0.dmem (addrOf gPowersConst) 16 gPowersConstWord) (hca : (addrOf gPowersConst).toNat % 16 = 0)
     (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
-    Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem
+    Eventually (Host.step) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem
       (d1View k pool wp (rspOf m0) T Sd σ'.thr o.data)) o := by
   have L : CallSince T pool wp a.taken σ sc.lines mE.dmem σ' sc.lines o.data.dmem := by rw [ed]; exact h.since
   have hd128 : drainFrame = 128 := rfl
@@ -273,7 +273,7 @@ theorem d1_core (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Closure
     have := Quiet.Frag.of_placed hp 0 code.length
     rwa [List.drop_zero, List.take_length, Nat.add_zero] at this
   let KO := openCtx pool wp (rspOf m0) T Sd σ'.thr o.data
-  show Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem (KO.view openFin (Host.addrOf (k + 272)) o.data)) o
+  show Eventually (Host.step) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem (KO.view openFin (Host.addrOf (k + 272)) o.data)) o
   obtain ⟨m, hm⟩ : ∃ m, m = KO.view openFin (Host.addrOf (k + 272)) o.data := ⟨_, rfl⟩
   rw [← hm]
   have hvr := Open.viewRegs_get (K := KO) (fin := openFin) o.data.regs
@@ -620,7 +620,7 @@ theorem d1_dispatch (hp : Placed code k) (hpT : Placed ProverX64V3Clmul.Pool.Clo
     (hpre : BuildPreAt .none rt₀ S σ T pool wp cell tb sc proveBuildLoc a m0) {Sd : Nat}
     (hd : DrainSpecMachine rt Sd cell sc.off) (h40 : 40 ≤ Sd) (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame)
     (hT : 2 ≤ T) (h : AtOpen k rt σ T pool wp cell sc a m0 σ' base n o) :
-    Eventually (step1 Host.exe) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem
+    Eventually (Host.step) (Out k rt σ' T pool wp sc (rspOf m0) Sd base n o.data.dmem
       (d1View k pool wp (rspOf m0) T Sd σ'.thr o.data)) o := by
   have hv : (gPowersVtableLabel, gPowersTrampoline) ∈ buildJobVtables := List.mem_cons_self
   have hvm : (addrOf gPowersVtableLabel, vtableCall + 8) ∈ ProverAsm.Statement.vtableRegions buildVtables :=

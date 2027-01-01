@@ -193,7 +193,7 @@ theorem call_step (hp : Placed code k) (X : Ctx S σ m gv t ka ro y) (C : (pm rt
     (w1 : UsizeAt st.data.dmem (off (x.tup (css.length + 1)).1 8) p.toNat)
     (w2 : UsizeAt st.data.dmem (off (x.tup (css.length + 1)).1 16) cs.length)
     (hA : AtO (pm rt S σ m gv r0) k 8 [1, 2] (h39 t) (fun _ ↦ L) (OpenP y x L bs cs css cap p hV hc hT) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (pm rt S σ m gv r0) k 8 [1, 2] c59 (fun _ ↦ L)
+    Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (pm rt S σ m gv r0) k 8 [1, 2] c59 (fun _ ↦ L)
       (MadeP y x L bs ⟨ka, ro, cs.map (offsetCoord (globalColumnBases.getD t 0))⟩ css hV hc hT) g' st1) ∨ Stp st1)
       st := by
   have hck := List.all_eq_true.mp ckCall t (List.mem_range.mpr X.ht)
@@ -374,7 +374,7 @@ theorem call_step (hp : Placed code k) (X : Ctx S σ m gv t ka ro y) (C : (pm rt
 /-- **The new block in its place**: the loop goes on, or ends. -/
 theorem close_step (hp : Placed code k) (C : (pm rt S σ m gv r0).Ok)
     (hA : AtO (pm rt S σ m gv r0) k 8 [1, 2] c59 (fun _ ↦ L) (MadeP y x L bs b css hV hc hT) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦
+    Eventually (Host.step) (fun st1 ↦
       (css = [] ∧ ∃ g', AtO (pm rt S σ m gv r0) k 8 [1, 2] c72 (fun _ ↦ L)
         (LoopP y x L (bs ++ [b]) css (hV ++ hc) hT) g' st1) ∨
       (css ≠ [] ∧ ∃ g', AtO (pm rt S σ m gv r0) k 8 [1, 2] c39 (fun _ ↦ L)
@@ -460,7 +460,7 @@ theorem loop (hp : Placed code k) (X : Ctx S σ m gv t ka ro y) (C : (pm rt S σ
     ∀ (css : List (List Coord)) (bs : List Block) (hV hT : List Blk) (g : Nat → BitVec 64) (st : MachineState),
       css ≠ [] → (∀ cs ∈ css, OffsOk (globalColumnBases.getD t 0) cs ∧ coordsHeight cs ≤ 2) →
       AtO (pm rt S σ m gv r0) k 8 [1, 2] c39 (fun _ ↦ L) (LoopP y x L bs css hV hT) g st →
-      Eventually (step1 Host.exe) (fun st1 ↦ (∃ hV' g', AtO (pm rt S σ m gv r0) k 8 [1, 2] c72 (fun _ ↦ L)
+      Eventually (Host.step) (fun st1 ↦ (∃ hV' g', AtO (pm rt S σ m gv r0) k 8 [1, 2] c72 (fun _ ↦ L)
         (LoopP y x L (bs ++ tabBlocks t ka ro css) [] hV' []) g' st1) ∨ Stp st1) st
   | [], _, _, _, _, _, h, _, _ => absurd rfl h
   | cs :: css, bs, hV, hT, g, st, _, hok, hA => by

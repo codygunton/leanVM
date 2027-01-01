@@ -87,7 +87,7 @@ root's, the machine returns whether the message is the root. -/
 theorem cmp_chain (hp : Placed code r.k) (hpre : r.Pre) {s : List UInt8} (hs : s.length = 20) :
     ∀ n i : Nat, i + n = 19 → ∀ m : MachineData, r.Frame m → BytesAt m.dmem (r.off 8344) s →
       BytesAt m.dmem (r.off 40) r.pkB → (∀ j < i + 1, s[j]? = (r.pkB.drop 20)[j]?) →
-      Eventually (step1 Host.exe) (r.Done (s == r.pkB.drop 20)) ⟨m, r.pc (b86Offset + 3 * i)⟩ := by
+      Eventually (Host.step) (r.Done (s == r.pkB.drop 20)) ⟨m, r.pc (b86Offset + 3 * i)⟩ := by
   have hR : (r.pkB.drop 20).length = 20 := by simp [r.hpk]
   intro n
   induction n with
@@ -156,7 +156,7 @@ theorem cmp_chain (hp : Placed code r.k) (hpre : r.Pre) {s : List UInt8} (hs : s
 theorem final_cmp (hp : Placed code r.k) (hpre : r.Pre) {s : List UInt8} (hs : s.length = 20)
     {m : MachineData} (hF : r.Frame m) (hroot : BytesAt m.dmem (r.off 9944) s)
     (hpk : BytesAt m.dmem (r.off 40) r.pkB) :
-    Eventually (step1 Host.exe) (r.Done (s == r.pkB.drop 20)) ⟨m, r.pc b85Offset⟩ := by
+    Eventually (Host.step) (r.Done (s == r.pkB.drop 20)) ⟨m, r.pc b85Offset⟩ := by
   have hR : (r.pkB.drop 20).length = 20 := by simp [r.hpk]
   have hwf := r.frame_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
   have hm₀ := r.match_frame hpre hF (vars := fun _ ↦ 0) (ret := 0) (known := []) (labels := [])

@@ -92,7 +92,7 @@ theorem call_at {Stp : MachineState → Prop} (hpre : Pre At sz Le rt S L σ xs 
     (hrsp : rspOf st1.data = rspOf m0 - BitVec.ofNat 64 F)
     {l : Label} {i : Nat} (hpc : Stop.Ok (A.envAt k g st.data) k st1 (.call l i))
     {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
+    (hspec : ∀ m, Pc m → Eventually (Host.step) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st) ⟨m, Kraken.Labels.label! l⟩)
     (hPc : Pc st1.data) (hi : B.i = i)
     {σ' : List (Nat × Sym)} {res : List (Reg64 × Nat)} {lim clim : List (Nat × Nat × Nat)}
@@ -105,7 +105,7 @@ theorem call_at {Stp : MachineState → Prop} (hpre : Pre At sz Le rt S L σ xs 
       (∀ a, G a → ¬σc'.own a) ∧ d2.df = false)
     (hP' : ∀ d2 σc', Qc st1.data d2 → RtNow sz rt S σ xs m0 σc' d2 → RtPost rt S' σc σc' G st1.data d2 →
       d2.df = false → P' (gC σ' res [] (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g', AtQ sz F k S σ xs m0 B P' g' st2) ∨ Stp st2) st1 := by
+    Eventually (Host.step) (fun st2 => (∃ g', AtQ sz F k S σ xs m0 B P' g' st2) ∨ Stp st2) st1 := by
   have hS0 : S ≤ (rspOf m0).toNat := hpre.1.1.1.1.1
   have hS1 : (rspOf m0).toNat + 8 ≤ 2 ^ 64 := hpre.1.1.1.1.2.1
   obtain ⟨-, hk1, hrtf⟩ := leaf_so hpre hS hA hA0 hAd hm (ww_of_callOk2 hok) hl

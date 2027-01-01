@@ -221,7 +221,7 @@ variable [Host] {rt : Runtime} {S S' k : Nat} {σ0 : RtState} {tb : BitVec 64} {
 /-- **The line's end**, from its start. -/
 theorem at684 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS : fsz ≤ S)
     (h : Top rt S σ0 tb R m0 B cnt cap n p st.data) (hpc : st.pc = Host.addrOf (k + 684)) :
-    Eventually (step1 Host.exe) (fun st' ↦ NoKey rt S k σ0 tb R m0 B cnt cap st' ∨
+    Eventually (Host.step) (fun st' ↦ NoKey rt S k σ0 tb R m0 B cnt cap st' ∨
       (st'.pc = Host.addrOf (k + 800) ∧ ∃ q, Mid rt S σ0 tb R m0 B cnt cap n p q st'.data ∧ reg st'.data .rsi = B ∧
         (reg st'.data .rax).toNat = p ∧ (reg st'.data .r12).toNat = q)) st := by
   have hle := h.hp
@@ -266,7 +266,7 @@ theorem at684 (hp : NativeRustcX64.Placed code k) (he : Ent rt S σ0 tb m0) (hS 
 theorem at800 (hp : NativeRustcX64.Placed code k) (h : Mid rt S σ0 tb R m0 B cnt cap n p q st.data) (hsi : reg st.data .rsi = B)
     (hax : (reg st.data .rax).toNat = p) (h12 : (reg st.data .r12).toNat = q)
     (hpc : st.pc = Host.addrOf (k + 800)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 820) ∧ reg st'.data .rsi = B ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 820) ∧ reg st'.data .rsi = B ∧
       ∃ c, Cut rt S σ0 tb R m0 B cnt cap n p q c st'.data) st := by
   have hpq := h.hp
   have hqn := h.hq
@@ -366,7 +366,7 @@ theorem at800 (hp : NativeRustcX64.Placed code k) (h : Mid rt S σ0 tb R m0 B cn
 /-- **The next line**, from `680`. -/
 theorem at680 (hp : NativeRustcX64.Placed code k) (h : Mid rt S σ0 tb R m0 B cnt cap n p q st.data) (hsi : reg st.data .rsi = B)
     (hpc : st.pc = Host.addrOf (k + 680)) :
-    Eventually (step1 Host.exe) (fun st' ↦ NoKey rt S k σ0 tb R m0 B cnt cap st' ∨
+    Eventually (Host.step) (fun st' ↦ NoKey rt S k σ0 tb R m0 B cnt cap st' ∨
       (st'.pc = Host.addrOf (k + 684) ∧ Top rt S σ0 tb R m0 B cnt cap n q st'.data)) st := by
   refine ro_walk hp w680 (by decide +kernel) [.rax] (by decide +kernel) hpc [] trivial rfl trivial trivial
     trivial trivial ⟨fun s1 hr hc hs hk ↦ ?_, fun s1 hr hc hs hk ↦ ?_, trivial⟩
@@ -383,14 +383,14 @@ def LineEnd (rt : Runtime) (S k : Nat) (σ0 : RtState) (tb : BitVec 64) (R : Lis
 
 theorem next_line (hp : NativeRustcX64.Placed code k) (h : Mid rt S σ0 tb R m0 B cnt cap n p q st.data) (hsi : reg st.data .rsi = B)
     (hpc : st.pc = Host.addrOf (k + 680)) :
-    Eventually (step1 Host.exe) (LineEnd rt S k σ0 tb R m0 B cnt cap n p) st :=
+    Eventually (Host.step) (LineEnd rt S k σ0 tb R m0 B cnt cap n p) st :=
   (at680 hp h hsi hpc).mono fun _ h1 ↦ h1.elim (fun h1 ↦ .inl (.inl h1)) fun h1 ↦ .inr ⟨q, h.hp, h1⟩
 
 /-- **The key's comparison**, from `820`. -/
 theorem at820 (hp : NativeRustcX64.Placed code k) (hb : BcmpSpecDf S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : Cut rt S σ0 tb R m0 B cnt cap n p q c st.data) (hsi : reg st.data .rsi = B)
     (hpc : st.pc = Host.addrOf (k + 820)) :
-    Eventually (step1 Host.exe) (LineEnd rt S k σ0 tb R m0 B cnt cap n p) st := by
+    Eventually (Host.step) (LineEnd rt S k σ0 tb R m0 B cnt cap n p) st := by
   have hS1 : fsz ≤ S := by omega
   have hl : "bcmp" ∈ runtimeSyms := by simp [runtimeSyms]
   obtain ⟨σ, hC⟩ := h.mid.ln.cr
@@ -479,7 +479,7 @@ theorem at820 (hp : NativeRustcX64.Placed code k) (hb : BcmpSpecDf S') (he : Ent
 /-- **The lines of the status**, from `684`. -/
 theorem lines_run (hp : NativeRustcX64.Placed code k) (hb : BcmpSpecDf S') (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (h : Top rt S σ0 tb R m0 B cnt cap n p st.data) (hpc : st.pc = Host.addrOf (k + 684)) :
-    Eventually (step1 Host.exe) (fun st' ↦ NoKey rt S k σ0 tb R m0 B cnt cap st' ∨
+    Eventually (Host.step) (fun st' ↦ NoKey rt S k σ0 tb R m0 B cnt cap st' ∨
       Found rt S k σ0 tb R m0 B cnt cap st') st := by
   refine loop (fun μ s ↦ ∃ p, μ = n - p ∧ s.pc = Host.addrOf (k + 684) ∧ Top rt S σ0 tb R m0 B cnt cap n p s.data) ?_
     ⟨p, rfl, hpc, h⟩

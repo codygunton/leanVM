@@ -46,7 +46,7 @@ example : ∃ k, Placed MultilinearEqEval.code k ∧
     (mScalar.zmms.get512 .mm1).lane 64 0 = zero192.c0 ∧ (mScalar.zmms.get512 .mm1).lane 64 1 = zero192.c1 ∧
     reg mScalar .r8 = zero192.c2 ∧ reg mScalar .r9 = zero192.c0 ∧ reg mScalar .r10 = zero192.c1 ∧
     reg mScalar .r11 = zero192.c2 ∧ (mScalar.zmms.get512 .mm0).lane 128 0 = ProverAsm.FieldE.gSpill ∧
-    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 69) ∧ s.data.dmem = mScalar.dmem ∧
+    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 69) ∧ s.data.dmem = mScalar.dmem ∧
       (ProverAsm.FieldE.F192.mk ((s.data.zmms.get512 .mm1).lane 64 0) ((s.data.zmms.get512 .mm1).lane 64 1)
         (reg s.data .r8)).toE = zero192.toE * zero192.toE) ⟨mScalar, Host.addrOf (k + 20)⟩ := by
   obtain ⟨k, hk⟩ := placed_eqEval

@@ -33,7 +33,7 @@ def Cell2Ok (c : Ctx) : Prop :=
     (∀ j, (s.mem.links j).length < 2 ^ 59) →
     st.pc = Host.addrOf (k + 4981) → CellRegs c a2 a3 st.data →
     reg st.data .rax = BitVec.ofNat 64 s.mem.used → a2 < s.mem.used →
-    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 .cell a2 a3 s.mem) st
+    Eventually (Host.step) (ModesPost c k s0 L m0 o1 .cell a2 a3 s.mem) st
 
 /-- **The cell `a2` not written, `a3` covered** (`5190`): read; written, its word put in `a2`; else
 `Mem::link`. -/
@@ -44,7 +44,7 @@ def Cell3Ok (c : Ctx) : Prop :=
     st.pc = Host.addrOf (k + 5190) → CellRegs c a2 a3 st.data →
     reg st.data .rax = BitVec.ofNat 64 s.mem.used → s.mem.isWritten a2 = false →
     a3 < s.mem.used →
-    Eventually (step1 Host.exe) (ModesPost c k s0 L m0 o1 .cell a2 a3 s.mem) st
+    Eventually (Host.step) (ModesPost c k s0 L m0 o1 .cell a2 a3 s.mem) st
 
 end
 

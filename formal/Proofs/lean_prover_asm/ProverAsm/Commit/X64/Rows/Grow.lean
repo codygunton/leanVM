@@ -68,7 +68,7 @@ theorem grow_held (hC : Ctx 608 S [] σ0 m0) (hSr : Sr + 608 ≤ S) {l : Label} 
       SameBlks bs st.data.dmem d2.dmem → ∀ cap', cap < cap' → g' a = BitVec.ofNat 64 cap' →
       (∀ j < size * cap, d2.dmem.get? (g' b + BitVec.ofNat 64 j) = st.data.dmem.get? (p + BitVec.ofNat 64 j)) →
       Blks rt σ0 m0 ((g' b, size * cap') :: bs) d2 → P' g' d2) :
-    Eventually (step1 Host.exe) (fun st2 => (∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) B P' g' st2
+    Eventually (Host.step) (fun st2 => (∃ g', At2 k m0 608 (Out 608 [] σ0 S m0) (Hp σ0 m0) B P' g' st2
       (rtRel σ0.own)) ∨ AtStop st2) st1 := by
   obtain ⟨hS0, hS1⟩ := hC.stack
   have hw := callOk2_within hok

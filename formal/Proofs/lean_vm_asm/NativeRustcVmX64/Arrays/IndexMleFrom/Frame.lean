@@ -184,7 +184,7 @@ theorem callLocal (g : Geo m) {st : MachineState} (fr : St m 0 st.data) {C o : N
     {R : MachineState → Prop}
     (cont : ∀ d', St m 8 d' → Q st.data d' → NativeRustcVm.SameOutside st.data.dmem d'.dmem (stk m) →
       (∀ r, calleeSaved r = true → reg d' r = reg st.data r) →
-      Eventually (step1 Host.exe) R ⟨d', next⟩) : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨d', next⟩) : Eventually (Host.step) R st := by
   refine Fr.call g.stack frame_le (c := 0) (lo := o) (len := 24) (by omega) (by simpa using hc)
     (fun p hp ↦ ⟨Nat.zero_le _, ho.trans (slots_hi p hp), slots_le p hp⟩) (ho.trans (by decide))
     (fun _ hq ↦ g.outside_frame hq) (fun _ hq ↦ .inr hq) hspec fr hpc hpre

@@ -239,7 +239,7 @@ theorem args_grow (hpre : EntryPre c) (hL : Layout c) (hM : PredM c X)
     (hgrow : GrowOneAbortFor argGrowOneSym 48 8 c.rt (c.S + walkFrame)) (h : AtP c X ag' o a σ g st)
     (hA : ArgG k2 r g) (hm : Match (ag'.envAt c.k g st.data) wAg.S1 st1.data)
     (hpc : Stop.Ok (ag'.envAt c.k g st.data) c.k st1 (.call argGrowOneSym 985)) (hfull : (g 150).toNat = a.length) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ σ' g', AtP c X agG o a σ' g' st2 ∧ ArgG k2 r g' ∧
+    Eventually (Host.step) (fun st2 ↦ (∃ σ' g', AtP c X agG o a σ' g' st2 ∧ ArgG k2 r g' ∧
       a.length < (g' 150).toNat) ∨ AllocAbort st2) st1 := by
   obtain ⟨hrdi, hP⟩ := args_grow_pre hpre hL hM h hm hfull
   obtain ⟨hrsp1, hc1, hdf1, hs1, hk1⟩ := h.held.atCall hpre hL (ra := []) rfl hm grow_ok.2.2.2.1 (by

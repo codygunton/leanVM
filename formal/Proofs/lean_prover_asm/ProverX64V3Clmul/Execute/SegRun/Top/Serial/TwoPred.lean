@@ -121,8 +121,8 @@ variable [Host] {c : Ctx} {p : Ps} {σ : RtState} {g : Nat → BitVec 64} {st : 
 theorem dm2_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {pp : BitVec 64} (h : Sta c p dm2 0 4#64 pp σ g st)
     (h135 : g 135 = pp) (h136 : g 136 = BitVec.ofNat 64 (stp c p.t p.u 0)) (hle : curs c p.t 0 ≤ curs c p.u 0) (kF : ∀ st', AllocAbort st' → R st')
     (kX : ∀ st', Quit c p st' → R st')
-    (kE : ∀ cp pp σ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kE : ∀ cp pp σ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hM := h.bas.mid
   have hg := h.bas.held.baseG
   have hN := hM.nPos
@@ -174,8 +174,8 @@ theorem dm2_step (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {pp : 
 /-- **From iteration 2's cursors** (549) through the first step to the loop. -/
 theorem steps_start (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h : Bas c p [] a2j σ g st)
     (kF : ∀ st', AllocAbort st' → R st') (kX : ∀ st', Quit c p st' → R st')
-    (kE : ∀ cp pp σ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kE : ∀ cp pp σ g' st', Sta c p dj p.N cp pp σ g' st' → g' 141 = cp → g' 140 = pp → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hM := h.mid
   have hT := hM.tw
   have hI := hT.one.it1
@@ -313,7 +313,7 @@ theorem steps_start (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) (h 
 
 /-- **From the return of the walk to iteration 2** (373): `predict`'s loop (704), with the model's walks to iterations 1 and 2; or the epilogue, or the loop's head, or a failed allocation. -/
 theorem two_any_walked [LanesPin] (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {s : WalkState GPow} {es' : List ProverAsm.Model.Trace.Emit} (hsh : Short c s) (h : Two373 c s es' st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ X σ g, X.s = s ∧ Walk (execInterp c.plan) (.at X.y.2.1.pc X.ms 1) X.y (.ok (true, X.t)) ∧
+    Eventually (Host.step) (fun st' ↦ (∃ X σ g, X.s = s ∧ Walk (execInterp c.plan) (.at X.y.2.1.pc X.ms 1) X.y (.ok (true, X.t)) ∧
       Walk (execInterp c.plan) (.at X.y.2.1.pc X.ms 2) X.t (.ok (true, X.u)) ∧ PredAt704 c X 0 [] σ g st') ∨
       (AtRetPin c st' ∧ PassEnds c s) ∨ (AtHead c s st' ∧ NoReady c s) ∨ AllocAbort st') st := by
   refine (two_back G h).bind fun st1 h1 ↦ ?_
@@ -332,7 +332,7 @@ theorem two_any_walked [LanesPin] (G : Lib c) (hres : ReserveAbort c.rt (c.S + w
 /-- **From the return of the walk to iteration 2** (373): `predict`'s loop (704), the epilogue, or the loop's head, or a failed allocation. -/
 theorem two_any [LanesPin] (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {s : WalkState GPow}
     {es' : List ProverAsm.Model.Trace.Emit} (hsh : Short c s) (h : Two373 c s es' st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ X σ g, X.s = s ∧ PredAt704 c X 0 [] σ g st') ∨ (AtRetPin c st' ∧ PassEnds c s) ∨
+    Eventually (Host.step) (fun st' ↦ (∃ X σ g, X.s = s ∧ PredAt704 c X 0 [] σ g st') ∨ (AtRetPin c st' ∧ PassEnds c s) ∨
       (AtHead c s st' ∧ NoReady c s) ∨ AllocAbort st') st :=
   (two_any_walked G hres hsh h).mono fun _ h ↦ h.imp_left fun ⟨X, σ, g, e, _, _, h⟩ ↦ ⟨X, σ, g, e, h⟩
 
@@ -340,7 +340,7 @@ theorem two_any [LanesPin] (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFram
 theorem two_pred [LanesPin] (G : Lib c) (hres : ReserveAbort c.rt (c.S + walkFrame)) {s y0 v : WalkState GPow} {q : Prediction Arg} {n : Nat}
     {es' : List ProverAsm.Model.Trace.Emit} (hwf : Walk (execInterp c.plan) .first s (.ok (true, y0)))
     (hready : prep (execDriver (T := GPow) c.plan) c.threads y0 (.ready q n v)) (h : Two373 c s es' st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ X σ g, X.s = s ∧ X.y = y0 ∧ PredAt704 c X 0 [] σ g st') ∨ AllocAbort st') st := by
+    Eventually (Host.step) (fun st' ↦ (∃ X σ g, X.s = s ∧ X.y = y0 ∧ PredAt704 c X 0 [] σ g st') ∨ AllocAbort st') st := by
   refine (two_any G hres (short_of_ready hwf hready) h).mono fun st1 h1 ↦ ?_
   rcases h1 with ⟨X, σ, g, hs, h1⟩ | ⟨-, hn, -⟩ | ⟨-, hn⟩ | h1
   · subst hs

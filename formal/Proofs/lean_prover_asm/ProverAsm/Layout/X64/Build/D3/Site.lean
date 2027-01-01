@@ -216,7 +216,7 @@ theorem at3_head (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k)
     (A : At3 cold k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
         padLen
     s) :
-    Eventually (step1 Host.exe) (fun st ↦ ∃ perf eff, perf + eff = threadsOf cold T ∧ HeadEnd k (rspOf m0)
+    Eventually (Host.step) (fun st ↦ ∃ perf eff, perf + eff = threadsOf cold T ∧ HeadEnd k (rspOf m0)
         (tb + addrOf inTaskDtpoffLabel) perf eff s.data st ∧
       PastLAt cold rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ st.data ∧
       RunOk S σ0 T pool wp cell sc m0 l σ S'' Sd (env3 (rspOf m0) inp col pad nInputs nLog padLen) st.data) s := by
@@ -263,7 +263,7 @@ theorem disp_2009 {i : Nat} (hok : SiteB (site3At i)) (hp : Placed ProverX64V3Cl
     (A : At3 none k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
         padLen s) {s1 : MachineState}
     (H : HeadEnd k (rspOf m0) (tb + addrOf inTaskDtpoffLabel) perf eff s.data s1) :
-    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨ ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a
+    Eventually (Host.step) (fun st ↦ FailStop st ∨ ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a
         (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col nInputs nLog s.data σ1 l1 st)
       ⟨s1.data, Host.addrOf (k + i)⟩ := by
   have hS8 : 8 ≤ S := by omega
@@ -384,7 +384,7 @@ theorem run_site_at (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k
     (A : At3 cold k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
         padLen
     s) :
-    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨ (∃ σ1 l1, End3 cold k rt S σ0 T pool wp cell sc a
+    Eventually (Host.step) (fun st ↦ FailStop st ∨ (∃ σ1 l1, End3 cold k rt S σ0 T pool wp cell sc a
         (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ
       inp col nInputs nLog s.data σ1 l1 st) ∨ cold ≠ none ∧ Test3 cold k rt S σ0 T pool wp cell sc a
           (tb + addrOf inTaskDtpoffLabel)
@@ -543,7 +543,7 @@ theorem run_site (hp : Placed ProverX64V3Clmul.Prove.CpuProveExecution.code k) {
     (A : At3 none k rt S σ0 T pool wp cell sc a (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ inp col pad nInputs nLog
         padLen
     s) :
-    Eventually (step1 Host.exe) (fun st ↦ FailStop st ∨ ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a
+    Eventually (Host.step) (fun st ↦ FailStop st ∨ ∃ σ1 l1, End3 none k rt S σ0 T pool wp cell sc a
         (tb + addrOf inTaskDtpoffLabel) m0 l fr Ex σ
       inp col nInputs nLog s.data σ1 l1 st) s :=
   (run_site_at hp hpR hpL hpLin h hbud hS hSd hlin hd L hhu A).mono fun _ hx ↦

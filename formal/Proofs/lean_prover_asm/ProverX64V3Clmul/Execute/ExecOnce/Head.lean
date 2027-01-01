@@ -62,11 +62,11 @@ variable [Host] {k : Nat} {c : Call} {nc : Nat} {hs : List (Nat × List RHint)} 
 /-- **The two early tests**: every witness name compared with each earlier one. They stop only in the message for a name given twice. -/
 theorem checks_run_twice (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpecDf c.S)
     (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c entry (Pe c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
+    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
       (c.GivenTwice ∧ AtAllocFailure st')) st := by
   -- the inner loop, from stream `j`
   have inner : ∀ n, ∀ g st, AtC k c headJ (PJ c) g st → 48 * (g 23).toNat - (g 26).toNat ≤ n →
-      Eventually (step1 Host.exe) (fun st' ↦ ((∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
+      Eventually (Host.step) (fun st' ↦ ((∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
         (c.GivenTwice ∧ AtAllocFailure st')) ∨ ∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) st := by
     intro n
     induction n with
@@ -75,7 +75,7 @@ theorem checks_run_twice (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpecDf
       intro g st hA hn
       have hlt := PJ.jlt hA.p
       have next : ∀ g' st', AtC k c headJ (PJ c) g' st' → g' 23 = g 23 → (g' 26).toNat = (g 26).toNat + 48 →
-          Eventually (step1 Host.exe) (fun st' ↦ ((∃ g', AtC k c ok (POk c) g' st') ∨
+          Eventually (Host.step) (fun st' ↦ ((∃ g', AtC k c ok (POk c) g' st') ∨
             (∃ g', AtC k c errNew (PE c) g' st') ∨ (c.GivenTwice ∧ AtAllocFailure st')) ∨
               ∃ g', AtC k c headI (PI c) g' st' ∧ (g' 23).toNat = (g 23).toNat + 1) st' := fun g' st' hA' h1 h2 ↦ by
         rw [← h1]
@@ -94,7 +94,7 @@ theorem checks_run_twice (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpecDf
       · exact .done _ (.inl (.inr (.inr h)))
   -- the outer loop, from stream `i`
   have outer : ∀ n, ∀ g st, AtC k c headI (PI c) g st → c.n - (g 23).toNat ≤ n →
-      Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
+      Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
         (c.GivenTwice ∧ AtAllocFailure st')) st := by
     intro n
     induction n with
@@ -116,14 +116,14 @@ theorem checks_run_twice (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpecDf
 /-- **The two early tests**: every witness name compared with each earlier one. -/
 theorem checks_run (hp : Placed code k) (he : Entry c) (hbcmp : BcmpSpecDf c.S)
     (hfmt : TwiceFormatSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c entry (Pe c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
+    Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c ok (POk c) g' st') ∨ (∃ g', AtC k c errNew (PE c) g' st') ∨
       HeadStop c st') st :=
   (checks_run_twice hp he hbcmp hfmt hA).mono fun _ h ↦ h.imp_right (·.imp_right fun h ↦ .inr ⟨.inl h.1, h.2⟩)
 
 /-- **An early error**: `ExecError::new`, the error's word, the return. -/
 theorem err_run (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewAllocSpec c.rt c.S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtC k c errNew (PE c) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ EarlyErr c st' ∨ HeadStop c st') st := by
+    Eventually (Host.step) (fun st' ↦ EarlyErr c st' ∨ HeadStop c st') st := by
   have herr : c.GivenTwice ∨ ProverAsm.Model.Execute.maxCells ≤ c.mf := by
     obtain ⟨_, _, _, h⟩ := hA.p.rt
     exact h.elim (fun h ↦ .inr h.2.1) fun h ↦ .inl h.2.2.1
@@ -167,10 +167,10 @@ theorem err_run (hp : Placed code k) (he : Entry c) (hnew : ExecErrorNewAllocSpe
 /-- **The loop over the hint map**, from its first group: every entry's event and `at[pc]` written. -/
 theorem hints_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.length) (he2 : Entry2 c nc hs ctrl N)
     (hmal : MallocSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState} (hA : AtC k c grp0 (PGrp0 c nc hs ctrl) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c mr2 (PMr2 c nc hs ctrl N) g' st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtC k c mr2 (PMr2 c nc hs ctrl N) g' st') st := by
   -- the groups without a full bucket
   have grps : ∀ n, ∀ t G g st, AtC k c grp (PGrp c nc hs ctrl N t G) g st → N - 16 * G ≤ n →
-      Eventually (step1 Host.exe) (fun st' ↦ ∃ G' b g', AtC k c bkt (PBkt c nc hs ctrl N t G' b) g' st') st := by
+      Eventually (Host.step) (fun st' ↦ ∃ G' b g', AtC k c bkt (PBkt c nc hs ctrl N t G' b) g' st') st := by
     intro n
     induction n with
     | zero => exact fun t G g st hA hn ↦ absurd hA.p.2.2 (by omega)
@@ -183,7 +183,7 @@ theorem hints_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.leng
       · exact .done _ ⟨G + 1, b, g', h⟩
   -- the entries left
   have items : ∀ n, ∀ t G j0 g st, AtC k c item (PItem c nc hs ctrl N t G j0) g st → hs.length - t ≤ n →
-      Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c mr2 (PMr2 c nc hs ctrl N) g' st') st := by
+      Eventually (Host.step) (fun st' ↦ ∃ g', AtC k c mr2 (PMr2 c nc hs ctrl N) g' st') st := by
     intro n
     induction n with
     | zero => exact fun t G j0 g st hA hn ↦ absurd hA.p.2.1 (by omega)
@@ -191,7 +191,7 @@ theorem hints_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.leng
       intro t G j0 g st hA hn
       have := hA.p.2.1
       have next : ∀ G' b g' st', AtC k c bkt (PBkt c nc hs ctrl N t G' b) g' st' →
-          Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtC k c mr2 (PMr2 c nc hs ctrl N) g' st') st' := by
+          Eventually (Host.step) (fun st' ↦ ∃ g', AtC k c mr2 (PMr2 c nc hs ctrl N) g' st') st' := by
         intro G' b g' st' h
         refine (bkt_step hp he he1 he2 h).bind fun s1 ⟨g1, h1⟩ ↦ ?_
         refine (put_step hp he he2 hmal h1).bind fun s2 h2 ↦ ?_
@@ -209,7 +209,7 @@ theorem head_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.lengt
     (hidx : TlsIdx c) (hbcmp : BcmpSpecDf c.S) (hfmt : TwiceFormatSpec c.rt c.S)
     (hnew : ExecErrorNewAllocSpec c.rt c.S) (hcal : CallocSpec c.rt c.S) (hmal : MallocSpec c.rt c.S) {tb : BitVec 64}
     (htls : TlsGetAddrSpec c.rt c.S tb) (hplt : PltJmp "__tls_get_addr") :
-    Eventually (step1 Host.exe) (fun st ↦ (∃ g, AtC k c tlsC (PTls c nc hs ctrl N tb) g st) ∨ EarlyErr c st ∨
+    Eventually (Host.step) (fun st ↦ (∃ g, AtC k c tlsC (PTls c nc hs ctrl N tb) g st) ∨ EarlyErr c st ∨
       HeadStop c st) ⟨c.m0, Host.addrOf k⟩ := by
   refine (checks_run hp he hbcmp hfmt (entry_at he)).bind fun s1 h ↦ ?_
   rcases h with ⟨g1, h1⟩ | ⟨g1, h1⟩ | h
@@ -217,13 +217,13 @@ theorem head_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.lengt
   · exact (err_run hp he hnew h1).mono fun _ h ↦ .inr h
   · exact .done _ (.inr (.inr h))
   -- the index table and the events' buffer
-  have hsz : ∀ g st, AtC k c sz (PSz c nc) g st → Eventually (step1 Host.exe) (fun st' ↦
+  have hsz : ∀ g st, AtC k c sz (PSz c nc) g st → Eventually (Host.step) (fun st' ↦
       (∃ g', AtC k c hloop (PHm c nc hs.length) g' st') ∨ AllocAbort st') st := fun g st h ↦ by
     refine (sz_step hp he he1 h).bind fun s2 ⟨g2, h2⟩ ↦ (mal_step hp he he1 hmal h2).bind fun s3 h ↦ ?_
     rcases h with h | ⟨g3, h3⟩
     · exact .done _ (.inl h)
     · exact malRet_step hp he h3
-  have hbuf : Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtC k c hloop (PHm c nc hs.length) g' st') ∨
+  have hbuf : Eventually (Host.step) (fun st' ↦ (∃ g', AtC k c hloop (PHm c nc hs.length) g' st') ∨
       AllocAbort st') s1 := by
     refine (ok_step hp he he1 hcal h1).bind fun s2 h ↦ ?_
     rcases h with ⟨g2, h2⟩ | ⟨g2, h2⟩
@@ -232,7 +232,7 @@ theorem head_run (hp : Placed code k) (he : Entry c) (he1 : Entry1 c nc hs.lengt
     rcases h with ⟨g3, h3⟩ | h
     · exact hsz g3 s3 h3
     · exact .done _ (.inr h)
-  have htlsC : ∀ g st, AtC k c p231 (P231 c nc hs ctrl N) g st → Eventually (step1 Host.exe) (fun st ↦
+  have htlsC : ∀ g st, AtC k c p231 (P231 c nc hs ctrl N) g st → Eventually (Host.step) (fun st ↦
       (∃ g, AtC k c tlsC (PTls c nc hs ctrl N tb) g st) ∨ EarlyErr c st ∨ HeadStop c st) st := fun g st h ↦
     (tls_step hp he htls hplt hidx h).mono fun _ h ↦ .inl h
   refine hbuf.bind fun s2 h ↦ ?_

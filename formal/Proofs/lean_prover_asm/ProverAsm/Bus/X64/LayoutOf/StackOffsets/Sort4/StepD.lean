@@ -109,7 +109,7 @@ theorem iD_lt (sizes xs : List Nat) : iD sizes xs < 4 := by unfold iD; split <;>
 theorem d_step (hp : Placed code k) (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 56 NoOut NoH c (PC rt σ sizes xs) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 56 NoOut NoH d (PD rt σ sizes xs) g' st') st := by
   obtain ⟨⟨hdf, hinv, hbase⟩, h30, h31⟩ := hA.p
   replace h30 : g 30 = bitv (c1B sizes xs) := h30

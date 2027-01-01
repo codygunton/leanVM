@@ -80,7 +80,7 @@ theorem stop_frame (hp : Placed code k) {j : Nat} {lf : Leaf} {l : Label} {ri : 
     {st : MachineState} (h14 : lf.S.reg .rdi = some (.reg .r14) → reg st.data .r14 = 8#64) (hpc : st.pc = Host.addrOf (k + j))
     (hnw : NoWrap (rspOf st.data - 8#64) 2456)
     (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 2456) :
-    Eventually (step1 Host.exe) AllocAbort st := by
+    Eventually (Host.step) AllocAbort st := by
   let env := Env.ofMachine st.data [(rspOf st.data - 8#64, 2456)] (fun _ => 0)
     (Host.addrOf (k + ri)).toBitVec
   have hwf : env.WFRo := by
@@ -136,7 +136,7 @@ theorem stop_leaf_frame (hp : Placed code c.k) {C : Cut2} {i : Nat} {regs : List
     (hw : run code jumpTargets [] j stopFr = some [lf]) (hs : lf.stop = .call l ri)
     (hl : l = ProverAsm.Runtime.rawVecHandleErrorLabel ∧ ∃ x, lf.S.reg .rdi = some x ∧ (x = .lit 8 ∨ x = .reg .r14))
     (h14 : lf.S.reg .rdi = some (.reg .r14) → reg st'.data .r14 = 8#64) (hpc : st'.pc = Host.addrOf (c.k + j)) :
-    Eventually (step1 Host.exe) AllocAbort st' := by
+    Eventually (Host.step) AllocAbort st' := by
   have hb0 := (sc_at hA hC).2
   have hr : rspOf st'.data = c.R := by
     show st'.data.regs.get64 .rsp = _
@@ -194,12 +194,12 @@ theorem allocA_leaves [ObPin] (hp : Placed code c.k) {s t yp : WalkState GPow} {
     (k1 : ∀ st' : MachineState, 8 ≤ min p.at2.cursors.length p.dcur.length → g 70 ≠ 0 →
       Match (cAllocA.envAt c.k g st.data) wAllocA.S1 st'.data →
       SameOutside st.data.dmem st'.data.dmem (InLim (cAllocA.envAt c.k g st.data) limA) →
-      st'.pc = Host.addrOf (c.k + cVecA.i) → Eventually (step1 Host.exe) R st')
+      st'.pc = Host.addrOf (c.k + cVecA.i) → Eventually (Host.step) R st')
     (k2 : ∀ st' : MachineState, min p.at2.cursors.length p.dcur.length < 8 → g 70 ≠ 0 →
       Match (cAllocA.envAt c.k g st.data) wAllocA.S2 st'.data →
       SameOutside st.data.dmem st'.data.dmem (InLim (cAllocA.envAt c.k g st.data) limA) →
-      st'.pc = Host.addrOf (c.k + cOneA.i) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (c.k + cOneA.i) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   set E := cAllocA.envAt c.k g st.data
   obtain ⟨-, -, -, σ', xb, -, hH, -⟩ := hA.p
   have hb0 : E.base 0 = c.R - 8#64 := (sc_at hA rfl).2

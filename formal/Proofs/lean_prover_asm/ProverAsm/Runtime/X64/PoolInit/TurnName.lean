@@ -53,7 +53,7 @@ theorem nameWords_os : ∀ x ∈ nameWords i cap q n, x.1 ∈ nameOs := by simp 
 theorem to_format (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m)
     (hi64 : i < 2 ^ 64) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 126))
     (hi : SpawnInv rt Sc σ c P tb off T m p wp i σ1 tbs st.data) :
-    Eventually (step1 Host.exe) (AtFormat k rt Sc σ c P tb off T m p wp i σ1 tbs σ1.live) st := by
+    Eventually (Host.step) (AtFormat k rt Sc σ c P tb off T m p wp i σ1 tbs σ1.live) st := by
   let env : Env := Env.ofMachine st.data [(fb m, 744)] (fun _ ↦ 0) (Host.addrOf (k + 138)).toBitVec
   have hm : Match env turnHeadS st.data :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨hi.rsp.trans (rsp8 rfl).symm, hi.r14, trivial⟩ trivial trivial trivial
@@ -84,7 +84,7 @@ theorem from_format (hp : NativeRustcX64.Placed code k) (h : ClosurePre rt Sc σ
     (h48 : WordAt st.data.dmem (fb m + BitVec.ofNat 64 48) 8 i)
     (hname : VecAt st.data.dmem (fb m + BitVec.ofNat 64 224) q cap n)
     (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R st.data) (hv : StdVals 0 tb st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ rspOf st'.data = fb m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ rspOf st'.data = fb m + 8#64 ∧
       reg st'.data .r14 = fb m + BitVec.ofNat 64 248 ∧
       NameAt rt Sc σ c P tb off T m p wp i σ1 tbs Bs R (nameWords i cap q n) st.data.dmem.get? st'.data ∧
       (st'.pc = Host.addrOf (k + 153) ∨

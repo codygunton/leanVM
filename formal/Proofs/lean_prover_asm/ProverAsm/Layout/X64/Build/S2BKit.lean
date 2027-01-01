@@ -294,7 +294,7 @@ theorem allocB (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildL
       (reg st2.data .rax = 0 ∨ (Blk σs m0 (gbOf g) (reg st2.data .rax, n) σ' st2.data ∧ (reg st2.data .rax,
           n) ∉ σ.live)) →
       X' (gC σl [(.rax, res)] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtO Out cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
+    Eventually (Host.step) (fun st2 => ∃ g, AtO Out cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
   have hS8 : 8 ≤ S := by omega
   exact allocP h hSr hO hspec (by rw [hAr]; exact rsB_eq xs) hAl hAa (by rw [hBr]; exact rsB_eq ys) (hBb.trans
       (List.append_nil _)) hBa hBi hres hσ hax hA
@@ -337,7 +337,7 @@ theorem freeB (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBuildLo
         σ.own q ∨ scratch st1.data Sr q ∨ InRange y.1 y.2 q ∨ (st1.data.dmem.get? q).isNone) →
       LiveApart σ st1.data.dmem → Kept st.data.dmem st1.data.dmem → rspOf st1.data = Fragment.fragBase m0 →
       X' (gC σl [] [] (A.envAt k g st.data) st2.data) σ' st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtO Out cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
+    Eventually (Host.step) (fun st2 => ∃ g, AtO Out cold rt S σs T pool wp cell sc a k tb m0 B X' g st2) st1 := by
   have hS8 : 8 ≤ S := by omega
   exact freeP h hSr hO hfree (by rw [hAr]; exact rsB_eq xs) hAl hAa (by rw [hBr]; exact rsB_eq ys) (hBb.trans
       (List.append_nil _)) hBa hBi hσ hax hA

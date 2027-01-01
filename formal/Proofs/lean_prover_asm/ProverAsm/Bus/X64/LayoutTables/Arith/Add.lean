@@ -115,7 +115,7 @@ theorem a_formAdd (hadd : FormAddTo Stp rt Sr) (hSr : formAddStack Sr + 688 ≤ 
     (hrec2 : RecsIn 688 rk)
     (hzd : od ∈ rk.hz → os ∈ rk.hz ∧ (f.add f2).terms.length ≤ 11)
     (hP : ∀ d2, P (gC [] [] [] (A.envAt k g st.data) d2)) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtA k S σ0 m0 B
       (Held rt σ0 m0 688 P { rk with fs := rk.fs ++ [(od, f.add f2)] } []) g' st2) st1 := by
   have hS : 688 ≤ S := by unfold formAddStack at hSr; omega
   have hSr' : Sr + 688 ≤ S := by unfold formAddStack at hSr; omega

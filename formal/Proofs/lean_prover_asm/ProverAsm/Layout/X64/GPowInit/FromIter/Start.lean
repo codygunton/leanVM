@@ -108,7 +108,7 @@ def σA : List (Nat × Sym) := [(22, .load 2 0 8)]
 theorem a_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
     (hpre : FromIterPre rt S σ0 x s ps n m0)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) a (PA rt σ0 x ps n m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c1 (PC1 rt σ0 x s ps n m0) g' st' (rtRel σ0.own)) st := by
   have hS : 96 ≤ S := by omega
   have hB := hpre.base
@@ -153,7 +153,7 @@ theorem a_step (hp : Placed code k) (hc : ClmulSpec Sc) (hSc : Sc + 96 ≤ S)
 theorem c1_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + 96 ≤ S)
     (hpre : FromIterPre rt S σ0 x s ps n m0)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) c1 (PC1 rt σ0 x s ps n m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 x s ps n m0) g' st' (rtRel σ0.own)) st := by
   have hS : 96 ≤ S := by omega
   have hB := hpre.base
@@ -236,7 +236,7 @@ theorem c1_step (hp : Placed code k) (hmal : MallocSpec rt Sc) (hSc : Sc + 96 �
 theorem pm_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : FromIterPre rt S σ0 x s ps n m0) (hS : 96 ≤ S)
     (hF : ∀ st, FailStop st → Stp st)
     (hA : At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) pm (PPm rt σ0 x s ps n m0) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 96 (Out σ0 S m0) (Hp σ0 m0) blk (PBlk rt σ0 x s ps n m0) g' st' (rtRel σ0.own)) st := by
   have hB := hpre.base
   obtain ⟨hh, hdf, hinp, hpr, σ1, hrt, hcase⟩ := hA.p

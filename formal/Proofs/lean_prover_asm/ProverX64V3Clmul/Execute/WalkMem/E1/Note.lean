@@ -81,14 +81,14 @@ theorem PutSt.memCall (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineSta
     (hQ : ∀ m m', (∀ r v, S.reg r = some v →
         reg m r = v.eval (c.env st.data [] [] (Host.addrOf (k + i)).toBitVec)) → Q m m' →
       MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' (fun _ ↦ False) [] (fun _ _ ↦ True) m m')
-    {R : MachineState → Prop} (hstop : ∀ st, Stp st → Eventually (step1 Host.exe) R st)
+    {R : MachineState → Prop} (hstop : ∀ st, Stp st → Eventually (Host.step) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) → ∀ s' : LS,
       PutSt c hl s0 L m0 rs m1 s' st2.data → s'.mem = x' →
       (∀ r ∈ kr, reg st2.data r = reg st.data r) →
       (∀ r v, calleeSaved r = true → S.reg r = some v →
         reg st2.data r = v.eval (c.env st.data [] [] (Host.addrOf (k + i)).toBitVec)) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st := by
   obtain ⟨hw, hS⟩ := hw
   obtain ⟨hwf, hm⟩ := h.on.none_match (Host.addrOf (k + i)).toBitVec
   refine walk_then hpl hw hwf ⟨rfl, trivial⟩ hpc hm ⟨fun st1 ⟨hm1, _, hpc1⟩ ↦ ?_, trivial⟩
@@ -119,14 +119,14 @@ theorem PutSt.extend (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineStat
     (hK : K < ProverAsm.Model.Hints.maxIndex)
     (hvK : vK.eval (c.env st.data [] [] (Host.addrOf (k + i)).toBitVec) = BitVec.ofNat 64 K)
     (hnc : s.mem.g.strides.size ≤ K / ProverAsm.Model.Hints.stride)
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) → ∀ s' : LS,
       PutSt c hl s0 L m0 rs m1 s' st2.data → s'.mem = s.mem.gGrow K →
       (∀ r ∈ kr, reg st2.data r = reg st.data r) →
       (∀ r v, calleeSaved r = true → S.reg r = some v →
         reg st2.data r = v.eval (c.env st.data [] [] (Host.addrOf (k + i)).toBitVec)) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st := by
   have hK64 : K < 2 ^ 64 := Nat.lt_trans hK (Nat.pow_lt_pow_right (by decide) (by decide))
   exact h.memCall hpl hcs hsub hw hpc (hext s.σ s.hm s.mem s.tb c.ma).at
     (fun _ hr hpre ↦ ⟨hpre, by rw [hr _ _ hrdi]; exact ptr2_add _ _ _ _ 48, by
@@ -150,14 +150,14 @@ theorem PutSt.insert (hpl : Placed ExecuteMem.code k) {s : LS} {st : MachineStat
       (s.mem.g.pow K).lane.toBitVec)
     (hvK : (vK.eval (c.env st.data [] [] (Host.addrOf (k + i)).toBitVec)).setWidth 32 =
       BitVec.ofNat 32 K)
-    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    {R : MachineState → Prop} {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) → ∀ s' : LS,
       PutSt c hl s0 L m0 rs m1 s' st2.data → s'.mem = s.mem.gNote K →
       (∀ r ∈ kr, reg st2.data r = reg st.data r) →
       (∀ r v, calleeSaved r = true → S.reg r = some v →
         reg st2.data r = v.eval (c.env st.data [] [] (Host.addrOf (k + i)).toBitVec)) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st := by
   have hK32 : K < 2 ^ 32 := by
     have : ProverAsm.Model.Hints.maxIndex = 2 ^ 30 := rfl
     omega
@@ -352,11 +352,11 @@ theorem note_step (hpl : Placed ExecuteMem.code k) (hN : NoteWalks N) {s : LS} {
       (∀ r ∈ N.kp, reg m r = reg st.data r) →
       (N.kS.eval (c.env m ex ro ret)).setWidth 32 = BitVec.ofNat 32 K)
     (hnote : MemNoteSpec c.rt c.S) {R : MachineState → Prop}
-    {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    {F : Prop} (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + N.iB) → ∀ s' : LS,
       PutSt c hl s0 L m0 rs m1 s' st'.data → s'.mem = s.mem.gNote K →
-      (∀ r ∈ N.ks, reg st'.data r = reg st.data r) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (∀ r ∈ N.ks, reg st'.data r = reg st.data r) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨⟨cT, lvT, hwT, hcT⟩, ⟨cL, lvL, hwL, hcL⟩, ⟨SC, hwC, hrdiC, hrsiC, hrdxC⟩, hRet, hks⟩ :=
     hN
   have hks' : ∀ x ∈ N.ks, calleeSaved x = true ∧ x ∈ N.kp := fun x hx ↦ by
@@ -384,7 +384,7 @@ theorem note_step (hpl : Placed ExecuteMem.code k) (hN : NoteWalks N) {s : LS} {
   have ins : ∀ st1 : MachineState, st1.pc = Host.addrOf (k + N.iI) →
       PutSt c hl s0 L m0 rs m1 s st1.data → (s.mem.g.index.find (s.mem.g.pow K)).isNone →
       reg st1.data .rax = y → (∀ r ∈ N.kp, reg st1.data r = reg st.data r) →
-      Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st1 := by
     intro st1 hpc1 H1 hmiss hrax hk1
     refine H1.insert hpl hcsK hrs hwC hpc1 hnote hrdiC hrsiC hrdxC hK hcov hmiss hrax
       (hkS H1 hk1) hstop fun st2 hpc2 s' H2 hx hsv _ ↦ ?_
@@ -402,7 +402,7 @@ theorem note_step (hpl : Placed ExecuteMem.code k) (hN : NoteWalks N) {s : LS} {
       {st1 : MachineState}, PutSt c hl s0 L m0 rs m1 s m → Kept m →
       (c.env m ex [5] ret).WFRo → insOk N S = true → Match (c.env m ex [5] ret) S st1.data →
       st1.pc = Host.addrOf (k + N.iI) → (s.mem.g.index.find (s.mem.g.pow K)).isNone →
-      Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st1 := by
     intro m ex ret S st1 Hm hKm hwf hI hm1 hpc1 hmiss
     obtain ⟨H1, hreg1⟩ := Hm.quiet hwf hm1 hI fun x hx ↦ List.mem_cons_of_mem _ (hrsKp x hx)
     exact ins st1 hpc1 H1 hmiss ((hreg1 .rax (by simp)).trans hKm.1) fun r hr ↦

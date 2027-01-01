@@ -112,7 +112,7 @@ theorem loop_free (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc :
     (hww : writesWithin S limRet = true)
     (hok : callOk2 [] [] [] A B 8 S lim0 [cstk] [] = true)
     (hcov : (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) A B) = true) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st2 (rtRel (RelC c))) st1 := by
   obtain ⟨hdf, h30, h31, hlt, cl, pb, wb, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hsc,
     hmv, hwh⟩ := hA.p
@@ -212,14 +212,14 @@ theorem loop_cdrop (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2} (hAc 
     -- the skip
     (st1.pc = Host.addrOf (k + B.i) → g j = 0 → writesWithin S [] = true →
       edgeOkF 18 [] A B 8 S [] = true → (A.dirty ++ []).all (covered [] [] A B) = true →
-      Eventually (step1 Host.exe)
+      Eventually (Host.step)
         (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st' (rtRel (RelC c))) st1) ∧
     -- the call
     (Stop.Ok (A.envAt k g st.data) k st1 (.call "free" B.i) → g j ≠ 0 →
       S.reg .rsp = some (.ptr 0 8) → S.reg .rdi = some (.var jp) →
       writesWithin S limRet = true → callOk2 [] [] [] A B 8 S lim0 [cstk] [] = true →
       (A.dirty ++ lim0 ++ [cstk]).all (covered [] (exOf [] []) A B) = true →
-      Eventually (step1 Host.exe)
+      Eventually (Host.step)
         (fun st' ↦ At2 k c.m0 2008 (OutT c) NoH B (LoopB c pl obR) g st' (rtRel (RelC c))) st1) := by
   refine ⟨fun hpc h0 hww hok hcov ↦ .done _ (loop_skip hBc he rfl hA hm hpc h0 hww hok hcov),
     fun hpc hne hrsp hrdi hww hok hcov ↦ ?_⟩

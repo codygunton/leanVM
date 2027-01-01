@@ -63,7 +63,7 @@ def executionSeed [Host] (fns : List (Kraken.Label × List Directive)) (rt : Run
     (PoolUninit w.m0.dmem → SetupConditions rt tls off kl StartRefused ⟨c.m0, Host.addrOf k⟩) →
     let plan := planOf p
     let seed := seedOf p
-    Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
+    Eventually (Host.step) (fun st ↦ AllocationAbort st ∨
       -- Only for a run with no pool: a stop inside a setup of the pool, at an end with a name.
       (PoolUninit w.m0.dmem ∧ NamedSetupStop rt tls off kl StartRefused ⟨c.m0, Host.addrOf k⟩ st) ∨
       SeedCall c st.data ∧ NoWrap (reg st.data .rsi) 48 ∧ WalkMem.InsMatch plan x.prog ∧

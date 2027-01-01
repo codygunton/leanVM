@@ -290,7 +290,7 @@ structure Got (rt : Runtime) (S : Nat) (σ : RtState) (h : VecHdr) (m0 : Machine
 theorem memalign_call (I : ReservePreFor lineBytes lineBytes true rt S σ h m0) (hpm : PosixMemalignSpec rt Sa)
     (hS : Sa + 128 ≤ S) {k kf i : Nat} {nc v : BitVec 64} {s1 : MachineState} (hnc : 0 < nc.toNat)
     (A : AtMemalign (resCall m0 h) k kf i nc v m0.dmem s1) :
-    Eventually (step1 Host.exe) (fun s2 => s2.pc = Host.addrOf (kf + i) ∧ rspOf s2.data = rspOf m0 - 128#64 + 8#64 ∧
+    Eventually (Host.step) (fun s2 => s2.pc = Host.addrOf (kf + i) ∧ rspOf s2.data = rspOf m0 - 128#64 + 8#64 ∧
       Got rt S σ h m0 (64 * nc.toNat) s1.data s2.data) s1 := by
   obtain ⟨h0, h1, -⟩ := I.2.1.1
   have hb := base_toNat h0 hS
@@ -504,7 +504,7 @@ theorem regrow_call {k kf : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul.St
     (N : NewLines σ σ1 m0 S (64 * nc.toNat) q)
     (n1 : (reg m0 .rsi).toNat + (reg m0 .rdx).toNat ≤ nc.toNat) (n2 : h.cap.toNat ≤ nc.toNat) (n3 : 4 ≤ nc.toNat)
     (n4 : 64 * nc.toNat + 64 ≤ 2 ^ 63) :
-    Eventually (step1 Host.exe) (fun s => s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun s => s.pc = retOf m0 ∧ rspOf s.data = rspOf m0 + 8#64 ∧
       ReservePostFor lineBytes lineBytes rt S σ h m0 s.data) s2 := by
   obtain ⟨h0, h1, -⟩ := I.2.1.1
   have hb := base_toNat h0 hS

@@ -33,7 +33,7 @@ ghosts 53 and 54. -/
 theorem bEnd_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S)
     (hpre : TablesPreI rt S σ0 m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 bEnd (GFacts rt σ0 m0 0 rBEnd []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 cM (TabM rt σ0 m0 0 rBEnd lenC) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 cM (TabM rt σ0 m0 0 rBEnd lenC) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsC) (jt := jt) wBEnd ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   have hF1 := GFacts.leaf hpre hS hA std0_cutG hm (callOk2_within bEnd_call) (fun h => .inl h) bEnd_writes
@@ -47,14 +47,14 @@ theorem bEnd_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 206
 /-- **The null test**, from `cM` to `cZ`: a null block stops at `handle_error`. -/
 theorem cM_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 cM (TabM rt σ0 m0 0 rBEnd lenC) g st) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 cZ (TabB rt σ0 m0 0 rBEnd lenC) g' st')
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 cZ (TabB rt σ0 m0 0 rBEnd lenC) g' st')
       st :=
   g_tabNz hp hpre hS wCM (.inl (by decide +kernel)) cM_edge cM_within cM_cov hA rfl cM_labs
 
 /-- **`memset` of the padding's first `lenB - 1` elements**, from `cZ` to `cS`. -/
 theorem cZ_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 cZ (TabB rt σ0 m0 0 rBEnd lenC) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 cS (TabS rt σ0 m0 0 rBEnd lenC) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 cS (TabS rt σ0 m0 0 rBEnd lenC) g' st') st := by
   refine At2.walk hp hA (cuts := cutsC) (jt := jt) wCZ ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   refine g_tabSetCall hset hSr hpre cZ_call cZ_cov ⟨cZ_regs.1, cZ_regs.2.1, cZ_regs.2.2.1⟩ (by decide) (by decide)
     cZ_writes (by decide) hA hm hpc ?_ rfl cZ_labs
@@ -64,7 +64,7 @@ theorem cZ_step (hp : Placed code k) (hset : MemsetSpec rt Sr) (hSr : Sr + 2064 
 /-- **The padding's block region 50**, from `cS` to `cL`. -/
 theorem cS_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 cS (TabS rt σ0 m0 0 rBEnd lenC) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 cL (TabL rt σ0 m0 0 rBEnd lenC 48 0) g' st') st :=
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 cL (TabL rt σ0 m0 0 rBEnd lenC 48 0) g' st') st :=
   g_tabLastR hp hpre hS wCS cS_edge cS_within cS_cov (by decide) (by decide) (.inl ⟨rfl, rfl⟩) cS_labs.2.1
     cS_labs.2.2 (fun env he => by
       show BinOp.apply .sub .W64 (BinOp.apply .add .W64 (env.vars 48) _) _ = _

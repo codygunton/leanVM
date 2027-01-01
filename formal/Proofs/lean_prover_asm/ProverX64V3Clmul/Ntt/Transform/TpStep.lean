@@ -207,7 +207,7 @@ theorem tp_tests [Kraken.Labels] {E : Env} {n T perf eff : Nat} (hn : (E.vars 31
 theorem Call.s291 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     {st : MachineState} (hA : c.Lands k c291k (c.TpAt Sc it) st) :
-    Eventually (step1 Host.exe) (fun s => c.Lands k c418 (c.InlT Sc it) s ∨ c.Lands k c305 (c.PoolT Sc it) s) st := by
+    Eventually (Host.step) (fun s => c.Lands k c418 (c.InlT Sc it) s ∨ c.Lands k c305 (c.PoolT Sc it) s) st := by
   obtain ⟨g, hA⟩ := hA
   have hT := hA.p
   have hn : ((c291k.envAt k g st.data).vars 31).toNat = c.tpTasks := hT.tlm.tasks
@@ -237,7 +237,7 @@ theorem Call.s291 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
 /-- **The inline path to its call** (424): there is a task, so the way out at 425 is not taken. -/
 theorem Call.s418 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hit : c.ItOk it)
     {st : MachineState} (hA : c.Lands k c418 (c.InlT Sc it) st) :
-    Eventually (step1 Host.exe) (c.Lands k c424 (c.InlT Sc it)) st := by
+    Eventually (Host.step) (c.Lands k c424 (c.InlT Sc it)) st := by
   obtain ⟨g, hA⟩ := hA
   obtain ⟨hT, hw⟩ := hA.p
   refine At2.walk (cuts := [424, 425]) (jt := jt) hk hA w418 ⟨trivial, trivial, trivial⟩
@@ -258,7 +258,7 @@ theorem Call.to_transpose (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF6
     (harg : ∀ q, InRange (off (rspOf c.m0) 8) 8 q → ¬ c.σ.own q ∧ ¬ scratchRet c.m0 c.S q) (hSc : Sc + 624 ≤ c.S)
     {tb : BitVec 64} (he : it = tb + addrOf inTaskDtpoffLabel) {s0 s : MachineState}
     (hA : c.AfterTlsT k Sc tb s0 s) (hb : WordAt s.data.dmem it 1 0) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s' => c.Lands k c424 (c.InlT Sc it) s' ∨ c.Lands k c305 (c.PoolT Sc it) s') s := by
   refine (Call.s291 hp hk hit harg hSc (Call.at291k hit he hA.1 hb)).bind fun s1 h1 => ?_
   rcases h1 with h1 | h1

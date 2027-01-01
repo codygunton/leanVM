@@ -266,7 +266,7 @@ theorem put_conf (hpl : Placed ExecuteMem.code k) (hC : MemConflictSpec c.rt c.S
     (hrr : P.rr.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 a)
     (hmr : P.mrKept = true → reg m P.mr = c.ma) (hv : WordE m1.dmem (c.slot P.q) v) {fl : Fault}
     (hput : s.mem.put a v = .error fl) :
-    Eventually (step1 Host.exe) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
+    Eventually (Host.step) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
       ⟨m, Host.addrOf (k + P.iC)⟩ := by
   obtain ⟨-, -, hrrOk, -, hq, hqF, -, -, -, -, -, -, hres⟩ := PutCode.wf_spec hW.wf
   obtain ⟨h144, heo, hff⟩ := PutCode.resOk_spec hres
@@ -403,7 +403,7 @@ theorem put_after (hpl : Placed ExecuteMem.code k) (hSp : MemSpreadSpec c.rt c.S
     (hrk : ∀ p ∈ P.rk, reg m p.1 = p.2.eval (c.env m1 [] [] 0)) {lkd : Bool}
     (hlk : CmpOp.apply .eq .W8 (reg m P.lk) (BitVec.ofNat 64 1) = lkd)
     (hput : s.mem.put a v = if lkd then s1.mem.spread a v else .ok s1.mem) :
-    Eventually (step1 Host.exe) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
+    Eventually (Host.step) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
       ⟨m, Host.addrOf (k + P.iA)⟩ := by
   obtain ⟨-, -, hrrOk, -, -, -, -, -, -, hcs, -, hrkOk, hres⟩ := PutCode.wf_spec hW.wf
   obtain ⟨h144, heo, hff⟩ := PutCode.resOk_spec hres

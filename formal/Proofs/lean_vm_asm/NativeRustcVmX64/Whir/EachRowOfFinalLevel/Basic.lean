@@ -222,8 +222,8 @@ theorem direct_call [Host] {k j Sc : Nat} {st : MachineState} {R : MachineState 
       FR m0 0 mc → Q mc d → Saved mc d ∧ SameOutside mc.dmem d.dmem (Scratch m0))
     (cont : ∀ mc d, d.pc = Host.addrOf (k + j + ds.length) → FR m0 8 d.data → Low m0 d.data.dmem →
       Match (EnvF m0 st.data rest (Host.addrOf (k + j + ds.length)).toBitVec) T mc → FR m0 0 mc → Saved mc d.data →
-      Q mc d.data → SameOutside st.data.dmem mc.dmem (EachRow.Hit m0 F N 88 88) → Eventually (step1 Host.exe) R d) :
-    Eventually (step1 Host.exe) R st := by
+      Q mc d.data → SameOutside st.data.dmem mc.dmem (EachRow.Hit m0 F N 88 88) → Eventually (Host.step) R d) :
+    Eventually (Host.step) R st := by
   refine exec_at hcode hex hwf (fun _ _ ↦ rfl) hpc hm fun mc hm' hpc' ↦ ?_
   have hs : SameOutside st.data.dmem mc.data.dmem (EachRow.Hit m0 F N 88 88) :=
     EachRow.hit_of_block (lo := 88) (hi := 88) hl (by decide) (by decide) hm' hwf (by

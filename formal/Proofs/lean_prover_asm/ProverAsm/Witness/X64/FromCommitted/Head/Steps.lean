@@ -82,7 +82,7 @@ theorem Ok.inst_lt (hy : Ok y) : y.inst < 2 ^ 63 ∧ 2 ^ y.x.nLog < 2 ^ 60 := by
 /-- **The entry's `assert!`s hold.** -/
 theorem h0_step (hp : Placed code k) (hy : Ok y)
     (hA : At2 k y.x.m0 224 y.x.Out (Hx y) h0 (P0 y) g st (rtRel y.x.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h22 (P22 y) g' st' (rtRel y.x.own))
+    Eventually (Host.step) (fun st' ↦ ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h22 (P22 y) g' st' (rtRel y.x.own))
       st := by
   obtain ⟨hB, hrt, hdf⟩ := hA.p
   obtain ⟨a2, a3, a4, a5, a8, a9⟩ := hy.args hA
@@ -108,7 +108,7 @@ theorem h0_step (hp : Placed code k) (hy : Ok y)
 /-- **`written`.** -/
 theorem h22_step (hp : Placed code k) (hy : Ok y)
     (hA : At2 k y.x.m0 224 y.x.Out (Hx y) h22 (P22 y) g st (rtRel y.x.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h29 (P29 y) g' st' (rtRel y.x.own))
+    Eventually (Host.step) (fun st' ↦ ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h29 (P29 y) g' st' (rtRel y.x.own))
       st := by
   obtain ⟨⟨hB, hrt, hdf⟩, h36⟩ := hA.p
   have hw := rem_quo (env := h22.envAt k g st.data) (hy.args hA).1 hy.inst_lt.1
@@ -137,7 +137,7 @@ theorem aligned8 {n : Nat} {p : BitVec 64} (h : MallocAligned n p) (hn : 8 ≤ n
 /-- **The extent's `malloc`**, or no extent. -/
 theorem h29_step (hp : Placed code k) (hy : Ok y) (hms : MallocSpec y.x.rt y.x.S')
     (hA : At2 k y.x.m0 224 y.x.Out (Hx y) h29 (P29 y) g st (rtRel y.x.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h66 (P66 y) g' st' (rtRel y.x.own)) ∨
         ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h58 (P58 y) g' st' (rtRel y.x.own)) st := by
   obtain ⟨⟨hB, h36, h30, hdf⟩, hw2, hrt⟩ := hA.p
@@ -209,14 +209,14 @@ theorem h29_step (hp : Placed code k) (hy : Ok y) (hms : MallocSpec y.x.rt y.x.S
 /-- **The extent's failed allocation.** -/
 theorem stop_604 (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 604))
     (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop st :=
+    Eventually (Host.step) AtStop st :=
   stop_call hp wS604 (fun lf h ↦ by
     rw [List.mem_singleton.mp h]; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
 
 /-- **The slots' failed allocation.** -/
 theorem stop_608 (hp : Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 608))
     (h8 : 8 ≤ (rspOf st.data).toNat) (hmap : Mapped st.data.dmem (rspOf st.data - 8#64) 8) :
-    Eventually (step1 Host.exe) AtStop st :=
+    Eventually (Host.step) AtStop st :=
   stop_call hp wS608 (fun lf h ↦ by
     rw [List.mem_singleton.mp h]; exact ⟨_, by simp [stopEntries], rfl⟩) hpc h8 hmap
 
@@ -227,7 +227,7 @@ theorem var_test {env : Env} {j : Nat} :
 /-- **The extent's buffer in place.** -/
 theorem h58_step (hp : Placed code k) (hy : Ok y)
     (hA : At2 k y.x.m0 224 y.x.Out (Hx y) h58 (P58 y) g st (rtRel y.x.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h66 (P66 y) g' st' (rtRel y.x.own)) st := by
   obtain ⟨⟨hB, h36, h30, hdf⟩, hw2, h31, h0, h⟩ := hA.p
   refine At2.walk hp hA (cuts := cuts) (jt := jt) w58 ⟨trivial, trivial, trivial⟩
@@ -243,7 +243,7 @@ theorem h58_step (hp : Placed code k) (hy : Ok y)
 /-- **The slots' `malloc`**, or no slots. -/
 theorem h66_step (hp : Placed code k) (hy : Ok y) (hms : MallocSpec y.x.rt y.x.S')
     (hA : At2 k y.x.m0 224 y.x.Out (Hx y) h66 (P66 y) g st (rtRel y.x.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h181 (P181 y) g' st' (rtRel y.x.own)) ∨
         ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h76 (P76 y) g' st' (rtRel y.x.own)) st := by
   obtain ⟨⟨⟨hB, h36, h30, hdf⟩, h31, hext⟩, hw2, hrt⟩ := hA.p

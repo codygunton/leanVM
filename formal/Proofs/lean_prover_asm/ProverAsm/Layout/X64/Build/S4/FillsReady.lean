@@ -37,7 +37,7 @@ def FillsRunPre [Host] (Stp : MachineState → Prop) (rt : Runtime) (S cd : Nat)
     BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
       Build.At2009 none Stp Q rt S σ0 T pool wp cell sc a cd tb m0
       st →
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨
       ∃ g, AtT cd m0 c2126 (Back.BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st') st
 
 namespace Ready
@@ -197,7 +197,7 @@ def FillsRun [Host] (Stp : MachineState → Prop) (rt : Runtime) (S cd : Nat) (T
     BuildPre rt S σ0 T pool wp cell tb sc proveBuildLoc a m0 →
       At2009 Stp Q rt S σ0 T pool wp cell sc a cd tb m0
       st →
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨
       ∃ g, AtT cd m0 c2126 (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (fun _ b ↦ b) (freed1 a)) g st') st
 
 end Ready

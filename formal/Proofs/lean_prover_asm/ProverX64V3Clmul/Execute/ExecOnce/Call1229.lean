@@ -93,7 +93,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {g0 g : Nat → Bi
 return. -/
 theorem to_call_leaf (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (h67 : g 67 = 0#64)
     (hA : AtD k c D c1216 P g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! segRunLabel ∧ SegIn c st.data st'.data ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! segRunLabel ∧ SegIn c st.data st'.data ∧
       Match (c1216.envAt k g st.data) wv1216.S2 st'.data ∧ retOf st'.data = Host.addrOf (k + 1230)) st := by
   have hrs : c1216.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
   refine At2.walk hp hA wv1216 ⟨trivial, trivial, rfl, trivial⟩ ⟨fun st' ⟨_, hc, _⟩ ↦ ?_, fun st' ⟨_, hc, _⟩ ↦ ?_,
@@ -134,7 +134,7 @@ theorem to_call_leaf (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (
 /-- **From 1216 to the call of `segments::run`**, the flag set (`h175`) and no print hint (`h67`). -/
 theorem to_call (hp : Placed code k) (he : Entry c) (h175 : g 175 = 1#64) (h67 : g 67 = 0#64)
     (hA : AtD k c D c1216 P g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! segRunLabel ∧ SegIn c st.data st'.data) st :=
+    Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! segRunLabel ∧ SegIn c st.data st'.data) st :=
   (to_call_leaf hp he h175 h67 hA).mono fun _ h ↦ ⟨h.1, h.2.1⟩
 
 #guard_axioms to_call

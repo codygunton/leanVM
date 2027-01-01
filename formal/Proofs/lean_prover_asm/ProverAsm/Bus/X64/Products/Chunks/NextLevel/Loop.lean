@@ -204,7 +204,7 @@ variable [Host] {k : Nat}
 the exit. -/
 theorem l_iter (hp : Placed code k) {A Sv : BitVec 64} {B : Nat} (hl : LOk A Sv B) (c : Nat)
     (d : MachineData) (hc : c + 64 ≤ B) (h : LHead A Sv B c d) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       Copied d.dmem st.data.dmem (A + BitVec.ofNat 64 c) (Sv + BitVec.ofNat 64 c) 64 ∧
       SameOutside d.dmem st.data.dmem (InRange (A + BitVec.ofNat 64 c) 64) ∧
       Kept d.dmem st.data.dmem ∧ LKeep d st.data ∧
@@ -250,7 +250,7 @@ theorem l_iter (hp : Placed code k) {A Sv : BitVec 64} {B : Nat} (hl : LOk A Sv 
 at `A` those at `Sv`, memory written only there. -/
 theorem loop_spec (hp : Placed code k) {A Sv : BitVec 64} {B : Nat} (hl : LOk A Sv B)
     (hB : 0 < B) {d : MachineData} (h : LHead A Sv B 0 d) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 20) ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 20) ∧
       Copied d.dmem st.data.dmem A Sv B ∧ SameOutside d.dmem st.data.dmem (InRange A B) ∧
       Kept d.dmem st.data.dmem ∧ LKeep d st.data) ⟨d, Host.addrOf (k + 123)⟩ := by
   have := ntLoop (head := Host.addrOf (k + 123)) (out := Host.addrOf (k + 20))

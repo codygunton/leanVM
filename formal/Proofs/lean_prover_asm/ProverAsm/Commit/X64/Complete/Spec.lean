@@ -173,7 +173,7 @@ theorem complete_stepR {rt : Runtime} {tr : MachineState → (MachineState → P
 theorem complete_step {rt : Runtime} (hk : Placed code k) (hp : PreC c) (hHM : HashManySpec rt c.S0) (j : Nat)
     (g : Nat → BitVec 64) (st : MachineState) (htop : j = 5 → ∀ s, c.pin s)
     (hA : At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st) :
-    Eventually (step1 Host.exe) (fun st' => (5 ≤ j ∧ c.Done st') ∨ ∃ j' g',
+    Eventually (Host.step) (fun st' => (5 ≤ j ∧ c.Done st') ∨ ∃ j' g',
       At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data ∧
         (j ≤ 4 → j' ≤ 5 ∧ Keep g g') ∧ (6 ≤ j → 6 ≤ j')) st := by
   by_cases h5 : j = 5
@@ -218,7 +218,7 @@ theorem complete_runs {rt : Runtime} (hk : Placed code k) {S0 S : Nat} (hHM : Ha
   have hl : Kraken.label! completeLabel = Host.addrOf (k + 0) := hk.label (j := 0) rfl
   rw [hl, Nat.add_zero]
   have hstep : ∀ j g st, At2 k c.m0 fsz c.Out c.Hx (node j) (fact c j) g st →
-      Eventually (step1 Host.exe) (fun st' => c.Done st' ∨ ∃ j' g',
+      Eventually (Host.step) (fun st' => c.Done st' ∨ ∃ j' g',
         At2 k c.m0 fsz c.Out c.Hx (node j') (fact c j') g' st' ∧ μ c j' g' st'.data < μ c j g st.data) st :=
     fun j g st hA => (complete_step hk hp.toPreC hHM j g st (fun _ _ => trivial) hA).mono
       fun _ h => h.imp And.right fun ⟨j', g', h, hlt, _⟩ => ⟨j', g', h, hlt⟩

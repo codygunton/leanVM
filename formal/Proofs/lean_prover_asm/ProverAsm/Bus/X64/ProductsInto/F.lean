@@ -151,7 +151,7 @@ def FOut (k S : Nat) (cur : List E) (m0 : MachineData) (st : MachineState) : Pro
 /-- **After the realignment.** -/
 theorem f_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 48 (Out S m0) (Hout cur m0) f (Base S cur m0) g st) :
-    Eventually (step1 Host.exe) (FOut k S cur m0) st := by
+    Eventually (Host.step) (FOut k S cur m0) st := by
   have hB := hA.p
   obtain ⟨h4, h2, h3, h5, hl24⟩ := lens_of hpre hA.fixed
   have hlen : cur.length < 2 ^ 64 := by omega

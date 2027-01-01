@@ -169,8 +169,8 @@ theorem head_run {rt : Runtime} (S : TSite c σ me lv tb F K)
     (cont : ∀ st2 σ2, st2.pc = Host.addrOf (c.k + 4717) →
       TRun c σ (X2 c) me ([(ob, nB)] ++ gh.blocks t0 ++ hp.block 8) σ2 st2.data →
       (reg st2.data .rbx).setWidth 8 = (reg me .rbp).setWidth 8 →
-      GPowAt st2.data.dmem (c.ma + 48#64) hg t → Eventually (step1 Host.exe) Q st2) :
-    Eventually (step1 Host.exe) Q st := by
+      GPowAt st2.data.dmem (c.ma + 48#64) hg t → Eventually (Host.step) Q st2) :
+    Eventually (Host.step) Q st := by
   subst hme
   have hL := S.layout
   have hso := S.sofar

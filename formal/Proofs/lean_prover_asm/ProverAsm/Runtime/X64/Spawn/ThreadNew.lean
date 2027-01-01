@@ -401,7 +401,7 @@ theorem thread_new_specR {tr : Steps} [Takes rt tr]
 /-- **`Thread::new` meets its contract.** -/
 theorem thread_new_spec (hp : NativeRustcX64.Placed code k) (hcs : CStrFromVecSpec rt S0) (hmal : MallocSpec rt S0)
     (hS : 80 + S0 ≤ S) : ThreadNewSpec rt S :=
-  thread_new_specR (tr := step1 Host.exe) (fun _ _ _ _ _ h ↦ Kraken.Effects.AllAcc.all h) hp hcs hmal hS
+  thread_new_specR (tr := Host.step) (fun _ _ _ _ _ h ↦ Kraken.Effects.AllAcc.all h) hp hcs hmal hS
 
 #guard_axioms thread_new_spec
 

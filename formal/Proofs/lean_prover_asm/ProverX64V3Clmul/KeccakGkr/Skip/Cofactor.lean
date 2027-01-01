@@ -160,7 +160,7 @@ theorem CofIn.congr [Kraken.Labels] {m m' : MachineData} {e w : Nat → Nat → 
 theorem cof_iter (hp : Placed code k) {e w : Nat → Nat → Ymm} {n : Nat} (hn : n < 16)
     (st : MachineState) (hpc : st.pc = Host.addrOf (k + b91Offset)) (hin : CofIn st.data e w)
     (hrax : reg st.data .rax = raxAt n) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       st'.pc = (if n + 1 = 16 then Host.addrOf (k + b92Offset) else Host.addrOf (k + b91Offset)) ∧
       reg st'.data .rax = raxAt (n + 1) ∧ (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
       (∀ j < 8, lane64 (st'.data.zmms.get512 .mm12) j = lane64 (st.data.zmms.get512 .mm12) j) ∧
@@ -329,7 +329,7 @@ general registers, YMM12 and YMM14 (all eight lanes) kept, the cofactors (`cofBy
 theorem cof_loop (hp : Placed code k) {e w : Nat → Nat → Ymm} (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + b91Offset)) (hin : CofIn st.data e w)
     (hrax : reg st.data .rax = raxAt 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b92Offset) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b92Offset) ∧
       reg st'.data .rax = raxAt 16 ∧ (∀ r, r ≠ .rax → reg st'.data r = reg st.data r) ∧
       (∀ j < 8, lane64 (st'.data.zmms.get512 .mm12) j = lane64 (st.data.zmms.get512 .mm12) j) ∧
       (∀ j < 8, lane64 (st'.data.zmms.get512 .mm14) j = lane64 (st.data.zmms.get512 .mm14) j) ∧

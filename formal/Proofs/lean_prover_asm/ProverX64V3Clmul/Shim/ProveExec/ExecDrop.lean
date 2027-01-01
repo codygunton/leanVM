@@ -61,7 +61,7 @@ theorem exec_drop (hp : NativeRustcX64.Placed peCode k) (hpT : NativeRustcX64.Pl
     (hnd : (execBlocks ps N b capP b' capR (traceBlocks st.data.dmem (src + 56#64))).Nodup)
     (hin : ∀ x ∈ execBlocks ps N b capP b' capR (traceBlocks st.data.dmem (src + 56#64)),
       x ∈ σ.live ∧ ∀ q, InRange x.1 x.2 q → ¬ scratchRet st.data (S + 8) q ∧ ¬ InRange (rspOf st.data) 2208 q) :
-    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 2658) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ FrameOk s.data ∧
+    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 2658) ∧ rspOf s.data = rspOf st.data ∧ s.data.df = false ∧ FrameOk s.data ∧
       (∀ o, 8 ≤ o → o < 2208 → (o < 448 ∨ 456 ≤ o ∧ o < 480 ∨ 776 ≤ o) →
         s.data.dmem.get? (rspOf st.data + BitVec.ofNat 64 o) = st.data.dmem.get? (rspOf st.data + BitVec.ofNat 64 o)) ∧
       reg s.data .rbp = reg st.data .rbp ∧

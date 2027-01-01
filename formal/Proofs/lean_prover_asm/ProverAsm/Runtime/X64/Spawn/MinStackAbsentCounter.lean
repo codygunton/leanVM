@@ -33,7 +33,7 @@ def RustMinStackAbsent [Host] (S : Nat) : Prop :=
     simp [Kraken.Executable.sizeBefore, Kraken.Layout.apply]
 
 theorem step_empty (s : MachineState) (p : MachineState → Prop)
-    (h : step1 (@Host.exe emptyHost) s p) : p s := by
+    (h : @Host.step emptyHost s p) : p s := by
   have hw : ∀ a, Kraken.Executable.withAddresses (⟨a, []⟩ : Executable) = [] := by
     intro a; simp [Kraken.Executable.withAddresses]
   have hd : (@Host.exe emptyHost).directivesAtAddress s.pc = [] := by
@@ -44,7 +44,7 @@ theorem step_empty (s : MachineState) (p : MachineState → Prop)
   exact h
 
 theorem ev_empty {Q : MachineState → Prop} (st : MachineState)
-    (h : Eventually (step1 (@Host.exe emptyHost)) Q st) : Q st := by
+    (h : Eventually (@Host.step emptyHost) Q st) : Q st := by
   induction h with
   | done _ hq => exact hq
   | step _ mid hs _ ih => exact ih _ (step_empty _ _ hs)

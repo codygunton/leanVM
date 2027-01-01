@@ -225,7 +225,7 @@ theorem exit_b52 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
     (hok : Ok m0 st.data 8)
     (hal : OkAl st.data (runOf s layout target coefficients point cs z value m0).isSome)
     (hnext : NextAt st.data.dmem (tA m0) a (runOf s layout target coefficients point cs z value m0)) :
-    Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
+    Eventually (Host.step) (Goal a s layout target coefficients point cs z value m0) st := by
   have hwf : (frameEnv m0 st.data 560 [] (fun _ ↦ 0)
       (Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b52Offset + b52.length)).toBitVec).WF := hok.wf0 h
   refine exec_at (infix_of b52_in_code (List.cons_ne_nil _ _) hp) run_b52 hwf nofun hpc hok.m_reg
@@ -251,7 +251,7 @@ theorem exit_b52 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustc
 /-- **The failure path** `b51`: AL `0`, the model's `none`. -/
 theorem fail_b51 {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.VerifyStackedOpening.b51Offset))
     (hok : Ok m0 st.data 8) (hr : runOf s layout target coefficients point cs z value m0 = none) :
-    Eventually (step1 Host.exe) (Goal a s layout target coefficients point cs z value m0) st := by
+    Eventually (Host.step) (Goal a s layout target coefficients point cs z value m0) st := by
   refine h.run hp b51_in_code (List.cons_ne_nil _ _) hpc hok (vars := fun _ ↦ 0) (hok.wf0 h)
     hok.m_reg run_b51 (o := 8) (by decide +kernel) (by decide) fun st1 hok1 _ hm1 hpc1 ↦ ?_
   simp only [PcOk] at hpc1

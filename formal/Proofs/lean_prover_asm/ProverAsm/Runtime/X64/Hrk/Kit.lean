@@ -204,8 +204,8 @@ theorem walk_run [Host] {code : List Directive} {k : Nat} {jt : List (Nat × Nat
     (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) (lim : List (Nat × Nat × Nat))
     (hlim : ∀ lf ∈ lv, writesWithin lf.S lim = true) {R : MachineState → Prop}
     (cont : ∀ lf ∈ lv, ∀ st', lf.Holds env k st' → Kept env.mem0 st'.data.dmem →
-      SameOutside env.mem0 st'.data.dmem (InLim env lim) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      SameOutside env.mem0 st'.data.dmem (InLim env lim) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   walk_cases hp hw hwf hret hpc hm fun lf hlf st' h ↦
     cont lf hlf st' h (h.1.kept_ro hwf) (h.1.sameOutside_within hwf (hlim lf hlf))
 

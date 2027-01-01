@@ -83,7 +83,7 @@ variable [Host] {k : Nat}
 private theorem increment (hp : Placed code k) (h : Inputs m) {st : MachineState} {r i : Nat}
     (hpc : st.pc = Host.addrOf (k + b7Offset)) (ht : TRegs m r i st.data)
     (hv : LanesAt m st.data.dmem (foldPart (alpha m r) (i + 1) (lanes m r))) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually (Host.step) (fun s ↦
       (s.pc = Host.addrOf (k + b3Offset) ∧ EInv m r s.data) ∨
       (s.pc = Host.addrOf (k + b8Offset) ∧ TInv m r (i + 1) s.data)) st := by
   have hwf := ht.fr.wf (vars := fun _ ↦ 0) (ret := 0) h.stk frame_le
@@ -122,7 +122,7 @@ private theorem turns (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h : Inputs m) {st : MachineState} {r : Nat} (hpc : st.pc = Host.addrOf (k + b8Offset))
     (ht : TInv m r 0 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b3Offset) ∧ EInv m r s.data) st := by
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + b3Offset) ∧ EInv m r s.data) st := by
   refine Sym.loop (fun n s ↦ ∃ i, n = count m (r + 1) - i ∧ s.pc = Host.addrOf (k + b8Offset) ∧
     TInv m r i s.data) (fun n s ⟨i, he, hpc, ht⟩ ↦ ?_) ⟨0, rfl, hpc, ht⟩
   refine (turn hp hmul h hpc ht).bind fun s1 ⟨hc, hregs, hv⟩ ↦ ?_
@@ -136,7 +136,7 @@ theorem round (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h : Inputs m) {st : MachineState} {r : Nat} (hpc : st.pc = Host.addrOf (k + b4Offset))
     (ht : RInv m r st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b3Offset) ∧ EInv m r s.data) st := by
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + b3Offset) ∧ EInv m r s.data) st := by
   have hwf := ht.fr.wf (vars := fun _ ↦ 0) (ret := 0) h.stk frame_le
   have hm := ht.fr.mid_match (vars := fun _ ↦ 0) (ret := 0)
   refine exec_at (b4_in_code.trans hp.1 (by simp [b4])) run_b4 hwf (by intro l h; cases h) hpc hm
@@ -193,7 +193,7 @@ theorem round (hp : Placed code k)
 
 private theorem next (hp : Placed code k) (h : Inputs m) {st : MachineState} {r : Nat}
     (hpc : st.pc = Host.addrOf (k + b3Offset)) (ht : EInv m r st.data) :
-    Eventually (step1 Host.exe) (fun s ↦
+    Eventually (Host.step) (fun s ↦
       (s.pc = Host.addrOf (k + b11Offset) ∧ Done m s.data) ∨
       (s.pc = Host.addrOf (k + b4Offset) ∧ RInv m (r + 1) s.data)) st := by
   have hwf := ht.fr.wf (vars := fun _ ↦ 0) (ret := 0) h.stk frame_le
@@ -229,7 +229,7 @@ theorem rounds (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h : Inputs m) {st : MachineState} (hpc : st.pc = Host.addrOf (k + b4Offset))
     (ht : RInv m 0 st.data) :
-    Eventually (step1 Host.exe) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧ Done m s.data) st := by
+    Eventually (Host.step) (fun s ↦ s.pc = Host.addrOf (k + b11Offset) ∧ Done m s.data) st := by
   refine Sym.loop (fun n s ↦ ∃ r, n = rn m - r ∧ s.pc = Host.addrOf (k + b4Offset) ∧ RInv m r s.data)
     (fun n s ⟨r, hn, hpc, ht⟩ ↦ ?_) ⟨0, rfl, hpc, ht⟩
   refine (round hp hmul h hpc ht).bind fun s1 ⟨hc, he⟩ ↦ ?_

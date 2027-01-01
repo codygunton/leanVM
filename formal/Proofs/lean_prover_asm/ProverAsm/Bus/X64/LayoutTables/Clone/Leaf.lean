@@ -53,7 +53,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 /-- **After `malloc(544)`**: a null block ends at `handle_alloc_error`; a block is the leaf. -/
 theorem lm_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lm (Pm rt σ0 m0 h) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lb (Pb rt σ0 m0 h) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hh0, σ1, hrt, hcase⟩ := hA.p
   obtain ⟨-, -, -, hrsi, -, hn, -⟩ := pre_parts hpre
@@ -160,7 +160,7 @@ omit [TakesAlloc Stp] in
 /-- **The empty leaf**: a source without keys returns it; else the loop at key `0`. -/
 theorem lb_step (hp : Placed code k) (hpre : ClonePre rt S σ0 h par n m0) (hS : 192 ≤ S)
     (hA : At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) lb (Pb rt σ0 m0 h) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 h n m0 st' ∨
+    Eventually (Host.step) (fun st' => Done Stp rt S σ0 h n m0 st' ∨
       ∃ g', At2 k m0 192 (Out 192 [] σ0 S m0) (Hp σ0 m0) (ll 0) (Pl rt σ0 m0 h n 0) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, hh0, h20, -, σ1, hrt, hl, hnb⟩ := hA.p
   have hC := ctx hpre hS

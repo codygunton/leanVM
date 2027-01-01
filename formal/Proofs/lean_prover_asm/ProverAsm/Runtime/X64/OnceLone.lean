@@ -317,7 +317,7 @@ theorem OnceLonePre.start (h0 : OnceLonePre O rt S σ0 R W m0) : OnceHere O rt S
 /-- **An end of a segment at the cell**, as a run of the program. -/
 theorem CellCall.lone (hp : NativeRustcX64.Placed OnceCall.code k) (h0 : OnceLonePre O rt S σ0 R W m0) (h : OnceHere O rt S σ0 W m0 σ bs pub st.data)
     (hc : CellOk O k rt S σ0 R W m0 pub md st.data) (hcall : CellCall O rt S R W m0 bs md st G) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ bs' pub' md', OnceHere O rt S σ0 W m0 σ bs' pub' st'.data ∧ CellOk O k rt S σ0 R W m0 pub' md' st'.data ∧
+    Eventually (Host.step) (fun st' ↦ ∃ bs' pub' md', OnceHere O rt S σ0 W m0 σ bs' pub' st'.data ∧ CellOk O k rt S σ0 R W m0 pub' md' st'.data ∧
       G bs' md' st') st := by
   cases hcall with
   | load at_ step =>
@@ -423,7 +423,7 @@ theorem CellCall.lone (hp : NativeRustcX64.Placed OnceCall.code k) (h0 : OnceLon
 theorem OnceGo.lone {End : List Blk → MachineState → Prop} (L : LoneLib rt tb) (hp : NativeRustcX64.Placed OnceCall.code k) (h0 : OnceLonePre O rt S σ0 R W m0) :
     ∀ (n : Nat) (bs pub : List Blk) (md : OnceMode) (σ : RtState) (st : MachineState), OnceHere O rt S σ0 W m0 σ bs pub st.data →
       CellOk O k rt S σ0 R W m0 pub md st.data → OnceGo O rt S tb R W m0 stop End n bs md st →
-      Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨ ∃ σ' bs' pub' md', OnceHere O rt S σ0 W m0 σ' bs' pub' st'.data ∧
+      Eventually (Host.step) (fun st' ↦ stop st' ∨ ∃ σ' bs' pub' md', OnceHere O rt S σ0 W m0 σ' bs' pub' st'.data ∧
         CellOk O k rt S σ0 R W m0 pub' md' st'.data ∧ md'.open? = none ∧ End bs' st') st
   | 0, bs, pub, md, σ, st, h, hc, hg => by
     rw [OnceGo] at hg

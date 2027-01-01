@@ -67,7 +67,7 @@ theorem wr_post {a : BitVec 64} (h : WrIn objs [1, 2] m0 a ∨ InRegions [] a) :
 theorem c_step (hp : Placed ProverX64V3Clmul.Bus.LeafLeafBlockNext.code k) (hS : 112 ≤ S)
     (hpre : TasksNextPre rt S σ shapes groups it m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 112 (Out σ S 112 m0 []) NoH C (PC rt σ shapes groups it m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ shapes groups it m0) st := by
+    Eventually (Host.step) (Done rt S σ shapes groups it m0) st := by
   have hreg : C.regions g = frameRs 112 objs m0 := regions3 hA.fixed
   let env := C.envAt k g st.data
   have hb1 : env.regions[1]? = some (reg m0 .rdi, 32) := by

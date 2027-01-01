@@ -123,7 +123,7 @@ variable [Host] {rt : Runtime} {Sc : Nat}
 theorem ginit_call (hi : GInitCall rt Sc) {d : MachineData}
     (hn : wordOf d.dmem (addrOf gPowTablesLabel + 48#64) 4 ≠ 0) (σ : RtState)
     (h : CallPre rt Sc σ d) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf d ∧
+    Eventually (Host.step) (fun st2 ↦ (st2.pc = retOf d ∧
       rspOf st2.data = rspOf d + 8#64 ∧ TabPost rt Sc σ d st2.data ∧ True) ∨ PnStop st2)
       ⟨d, Kraken.Labels.label! gInitLabel⟩ :=
   (hi σ d ⟨h, hn⟩).mono fun _ h => h.imp (fun ⟨a, b, c⟩ => ⟨a, b, c, trivial⟩) id
@@ -159,7 +159,7 @@ theorem gInitCall_of_gPowInitTo (h : ProverAsm.Layout.X64.GPowInit.GPowInitTo Fa
 /-- The call of `g_pow` on `e` with `TABLES` built, in `tab_call`'s form: RAX `g^e`'s word. -/
 theorem gpow_call (hg : GPowTo rt Sc) {d : MachineData} (hb : Built d) {e : Nat}
     (he : (reg d .rdi).toNat % 2 ^ 32 = e) (σ : RtState) (h : CallPre rt Sc σ d) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf d ∧
+    Eventually (Host.step) (fun st2 ↦ (st2.pc = retOf d ∧
       rspOf st2.data = rspOf d + 8#64 ∧ TabPost rt Sc σ d st2.data ∧
       (reg st2.data .rax).toNat = gPowWord e) ∨ PnStop st2)
       ⟨d, Kraken.Labels.label! gPowLabel⟩ := by
@@ -209,13 +209,13 @@ theorem tab_call (hr : r.Ok rt S) (hS : Sc + fsz ≤ S) {A B : Cut2}
     (hok : callEdgeOk σc res A B Sy = true) (hres : ∀ p ∈ res, ¬(30 ≤ p.2 ∧ p.2 < 56))
     {Res : MachineData → Prop}
     (hcall : ∀ σ, CallPre rt Sc σ st1.data →
-      Eventually (step1 Host.exe) (fun st2 ↦ (st2.pc = retOf st1.data ∧
+      Eventually (Host.step) (fun st2 ↦ (st2.pc = retOf st1.data ∧
         rspOf st2.data = rspOf st1.data + 8#64 ∧ TabPost rt Sc σ st1.data st2.data ∧
         Res st2.data) ∨ PnStop st2) ⟨st1.data, Kraken.Labels.label! l⟩)
     {P' : (Nat → BitVec 64) → MachineData → Prop}
     (hP : ∀ d2 : MachineData, Core rt r pc j (gC σc res [] (A.envAt r.k g st.data) d2) d2 →
       Built d2 → Res d2 → P' (gC σc res [] (A.envAt r.k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g', r.At S B P' g' st2) ∨ PnStop st2) st1 := by
   obtain ⟨hrs, hlab, hdo⟩ := hAok
   simp only [callEdgeOk, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.isEmpty_iff] at hok

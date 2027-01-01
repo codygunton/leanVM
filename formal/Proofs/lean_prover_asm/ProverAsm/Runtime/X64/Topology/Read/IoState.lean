@@ -638,8 +638,8 @@ theorem St.step {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
     (hlo : limOk F [24, 8] lim = true) (hsub : ∀ q ∈ ex', q ∈ ex) (hms : missOk F (kept F pu ex') lim = true)
     {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', Lf rt S σ0 take v R m0 F pu σ L ex' (ienv F m0 v Ys st.data
-      (Host.addrOf (k + j)).toBitVec) st.data lim k lf st' → Eventually (step1 Host.exe) Q st') lv) :
-    Eventually (step1 Host.exe) Q st := by
+      (Host.addrOf (k + j)).toBitVec) st.data lim k lf st' → Eventually (Host.step) Q st') lv) :
+    Eventually (Host.step) Q st := by
   subst hys
   have hWw := he.ws_win hC.body.kept
   have hR : ∀ r ∈ ioRds ++ Ys, Rdy S m0 st.data v r := fun r hr ↦ (List.mem_append.mp hr).elim
@@ -682,7 +682,7 @@ theorem St.enter {code : List Directive} {jt : List (Nat × Nat)} {cuts : List N
     (lim : List (Nat × Nat × Nat)) (hlim : (lv.all fun lf ↦ writesWithin lf.S lim) = true)
     (hlo : limOk F [24, 8] lim = true) {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st', Lf0 rt S σ0 take v R m0 F pu (ienv F m0 v Ys m0 (Host.addrOf (k + j)).toBitVec) lim k
-      lf st' → Eventually (step1 Host.exe) Q st') lv) : Eventually (step1 Host.exe) Q ⟨m0, Host.addrOf (k + 0)⟩ := by
+      lf st' → Eventually (Host.step) Q st') lv) : Eventually (Host.step) Q ⟨m0, Host.addrOf (k + 0)⟩ := by
   subst hys
   have hWw := he.ws_win (m := m0) kept_start
   have hB : Body rt σ0 take (Wr S m0 v) R m0 σ0 take m0 := Body.start he.pre he.live
@@ -749,7 +749,7 @@ theorem St.errno {S0 : Nat} {e : BitVec 64} (h : St rt S σ0 take v R m0 F pu 0 
     (hv : VecAt st.data.dmem v p cap len) {Q : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + j) → St rt S σ0 take v R m0 F pu 8 σ L ex st'.data →
       reg st'.data .rax = e → ErrnoOwned σ st'.data.dmem e → OwnSame σ st.data st'.data → Saved st.data st'.data →
-      VecAt st'.data.dmem v p cap len → Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      VecAt st'.data.dmem v p cap len → Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   have hpre := h.callPre he hS h16
   refine Eventually.bind (Spec.apply (hc σ) hpc.1 hpre) fun st' ⟨g1, g2, g3, g4, g5, g6⟩ ↦ ?_
   have e' := Eff.of_scratch ⟨hpre, ⟨σ.live, .refl _⟩, fun _ h ↦ absurd h not_inBlks_nil⟩ g3.2.2 g3.1 g3.2.1 g6
@@ -766,7 +766,7 @@ theorem St.intr {ki : Nat} (h : St rt S σ0 take v R m0 F pu 0 σ L ex st.data)
       St rt S σ0 take v R m0 F pu 8 σ L ex st'.data →
       st'.data.dmem = st.data.dmem → Saved st.data st'.data →
       ((reg st'.data .rax).setWidth 8 = 0#8 ↔ (reg st.data .rdi).setWidth 32 ≠ 4#32) →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   refine intr_ok hi hpc.1 (stackOk_down (S' := 0) he.stk (h.body.stack he.pre he.ok.2.2) h.rsp0 (by omega)) fun st3 g1 g2 g3 g4 g5 g6 ↦ ?_
   exact cont st3 (g1.trans hpc.2) ⟨h.body.congr g3, ⟨by rw [g2, h.rsp0], fun q hq ↦ by rw [g3]; exact h.fr.saved q hq,
     fun _ h ↦ (nomatch h), g5.trans h.fr.df⟩⟩ g3 ⟨fun r hr ↦ g4 r (fun h ↦ by subst h; cases hr)

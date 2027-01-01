@@ -123,7 +123,7 @@ theorem cj : CContracts (wrt 64) 64 EntryProve.tbP := by
 
 /-- **C12.01 on the joint host**: `memcpy`'s call. -/
 example : ∃ k, MemcpySpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "memcpy") ∧ SlotBound mJ "memcpy" ∧ StackOk mJ 8 ∧
-    step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memcpy" ∧
+    Host.step ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memcpy" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_memcpy
   have hs := slot_bound "memcpy" (by decide)
@@ -131,7 +131,7 @@ example : ∃ k, MemcpySpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "memcp
 
 /-- **C12.01 on the joint host**: `memset`'s call. -/
 example : ∃ k, MemsetSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "memset") ∧ SlotBound mJ "memset" ∧ StackOk mJ 8 ∧
-    step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memset" ∧
+    Host.step ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memset" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_memset
   have hs := slot_bound "memset" (by decide)
@@ -139,7 +139,7 @@ example : ∃ k, MemsetSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "memse
 
 /-- **C12.01 on the joint host**: `memmove`'s call. -/
 example : ∃ k, MemmoveSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "memmove") ∧ SlotBound mJ "memmove" ∧ StackOk mJ 8 ∧
-    step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memmove" ∧
+    Host.step ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "memmove" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_memmove
   have hs := slot_bound "memmove" (by decide)
@@ -148,7 +148,7 @@ example : ∃ k, MemmoveSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "memm
 
 /-- **C12.01 on the joint host**: `bcmp`'s call. -/
 example : ∃ k, BcmpSpec 64 ∧ Host.prog[k]? = some (gotCall "bcmp") ∧ SlotBound mJ "bcmp" ∧ StackOk mJ 8 ∧
-    step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "bcmp" ∧
+    Host.step ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "bcmp" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_bcmp
   have hs := slot_bound "bcmp" (by decide)
@@ -156,7 +156,7 @@ example : ∃ k, BcmpSpec 64 ∧ Host.prog[k]? = some (gotCall "bcmp") ∧ SlotB
 
 /-- **C12.02 on the joint host**: `malloc`'s call. -/
 example : ∃ k, MallocSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "malloc") ∧ SlotBound mJ "malloc" ∧
-    StackOk mJ 8 ∧ step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "malloc" ∧
+    StackOk mJ 8 ∧ Host.step ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "malloc" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_malloc
   have hs := slot_bound "malloc" (by decide)
@@ -165,7 +165,7 @@ example : ∃ k, MallocSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "mallo
 
 /-- **C12.02 on the joint host**: `calloc`'s call. -/
 example : ∃ k, CallocSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "calloc") ∧ SlotBound mJ "calloc" ∧
-    StackOk mJ 8 ∧ step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "calloc" ∧
+    StackOk mJ 8 ∧ Host.step ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "calloc" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_calloc
   have hs := slot_bound "calloc" (by decide)
@@ -174,7 +174,7 @@ example : ∃ k, CallocSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "callo
 
 /-- **C12.02 on the joint host**: `posix_memalign`'s call. -/
 example : ∃ k, PosixMemalignSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "posix_memalign") ∧
-    SlotBound mJ "posix_memalign" ∧ StackOk mJ 8 ∧ step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦
+    SlotBound mJ "posix_memalign" ∧ StackOk mJ 8 ∧ Host.step ⟨mJ, Host.addrOf k⟩ (fun st ↦
       st.pc = Kraken.label! "posix_memalign" ∧ retOf st.data = Host.addrOf (k + 1) ∧
       rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_memalign
@@ -184,7 +184,7 @@ example : ∃ k, PosixMemalignSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall
 
 /-- **C12.03 on the joint host**: `free`'s call. -/
 example : ∃ k, FreeSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "free") ∧ SlotBound mJ "free" ∧
-    StackOk mJ 8 ∧ step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "free" ∧
+    StackOk mJ 8 ∧ Host.step ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "free" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_free
   have hs := slot_bound "free" (by decide)
@@ -193,7 +193,7 @@ example : ∃ k, FreeSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "free") 
 
 /-- **C12.03 on the joint host**: `realloc`'s call. -/
 example : ∃ k, ReallocSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "realloc") ∧ SlotBound mJ "realloc" ∧
-    StackOk mJ 8 ∧ step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "realloc" ∧
+    StackOk mJ 8 ∧ Host.step ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "realloc" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_realloc
   have hs := slot_bound "realloc" (by decide)
@@ -202,7 +202,7 @@ example : ∃ k, ReallocSpec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "real
 
 /-- **C12.17 (log10) on the joint host**: `log10`'s call. -/
 example : ∃ k, Log10Spec (wrt 64) 64 ∧ Host.prog[k]? = some (gotCall "log10") ∧ SlotBound mJ "log10" ∧ StackOk mJ 8 ∧
-    step1 Host.exe ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
+    Host.step ⟨mJ, Host.addrOf k⟩ (fun st ↦ st.pc = Kraken.label! "log10" ∧
       retOf st.data = Host.addrOf (k + 1) ∧ rspOf st.data = rspOf mJ - 8#64) := by
   obtain ⟨k, hk⟩ := site_log10
   have hs := slot_bound "log10" (by decide)
@@ -223,7 +223,7 @@ with `RtPost`. -/
 example : ∃ k, CxaThreadAtexitSpec (wrt 64) 64 ∧ CxaThreadAtexitLinked ∧
     Host.prog[k]? = some (gotJmp "__cxa_thread_atexit_impl") ∧ SlotBound mD "__cxa_thread_atexit_impl" ∧
     RtPre (wrt 64) 64 σ0 mD ∧ mD.df = false ∧ reg mD .rdx = addrOf dsoHandleWordLabel ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf mD ∧ rspOf st.data = rspOf mD + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf mD ∧ rspOf st.data = rspOf mD + 8#64 ∧
       st.data.df = false ∧ ∃ σ', RtPost (wrt 64) 64 σ0 σ' (fun _ ↦ False) mD st.data ∧ σ'.live = σ0.live ∧
         HoleKept mD st.data) ⟨mD, Host.addrOf k⟩ := by
   obtain ⟨k, hk⟩ := site_cxa

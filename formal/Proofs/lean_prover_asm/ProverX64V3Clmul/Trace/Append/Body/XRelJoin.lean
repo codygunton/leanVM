@@ -48,7 +48,7 @@ theorem xor_release' {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : Ap
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_95" ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_95" ∧
       ∃ st, XOut K0 C.p C.F st ∧ XRelW C.p C.F st.data.dmem st'.data ∧
         ProverAsm.Runtime.Woken C.T C.wp σ'.thr (xview K0 C Sd o.data).dmem st.data.dmem ∧
         (∃ j, Waited C.p j st.data.dmem) ∧ ∃ σ'' l', DrainEnd Sd C.T (xorJob C) 0
@@ -139,7 +139,7 @@ theorem xor_release {K0 KT : Nat} (hd : ClaimDrains rt Sd C.cell C.off) (h : App
     (hbud : rt.budget ≤ Sd + drainFrame) {o : MachineState} (ho : AtXOpen K0 rt S C m o)
     {dS σT hv dT σ hc cp dp dJ σ' d2} {mL : MachineData} (r : XHead rt S C m dS σT hv dT σ hc cp dp dJ σ' d2 mL)
     (x : XOpenSt C ((C.Q .xor).idx (C.Q .xor).P 0) mL o.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_95" ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! ".LRowSetAppend_95" ∧
       ∃ st, XOut K0 C.p C.F st ∧ XRelW C.p C.F st.data.dmem st'.data) o :=
   (xor_release' hd h hcode hpT h56 hbud ho r x).mono fun _ ⟨hpc, st, ho', hw, _, _⟩ ↦ ⟨hpc, st, ho', hw⟩
 

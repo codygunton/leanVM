@@ -105,7 +105,7 @@ theorem StartMeets.goes {x : Input} {V : Seen} {e : BitVec 64} {r : Nat → Mach
 /-- **The second clause gives its conclusion at this state**: the interpreter's call, of which the first facts stand here, or an end with a name. -/
 theorem OnceMeets.goes {x : Input} {p : ProverAsm.Model.Shim.Program} {c : ExecOnce.Call} {seg : Bool} {w : RunStart} {st : MachineState} (h : OnceMeets rt L tls cell off kl x p c seg w st) (hRC : RuntimeContracts rt L Sw tls cell off)
     (hG : GetenvDbgProfSpec rt L) (hF : SeedLinked fns) (hdk : ProverX64V3Clmul.DispKit.LibDf rt L tls off) (hS : SeedStacks startStack L Sw) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocationAbort st' ∨ (PoolUninit w.m0.dmem ∧ NamedSetupStop rt tls off kl StartRefused st st') ∨
+    Eventually (Host.step) (fun st' ↦ AllocationAbort st' ∨ (PoolUninit w.m0.dmem ∧ NamedSetupStop rt tls off kl StartRefused st st') ∨
       SegRun.Top.SeedCall c st'.data ∧ NoWrap (reg st'.data .rsi) 48 ∧ WalkMem.InsMatch (planOf p) x.prog) st := by
   obtain ⟨d, pc⟩ := st
   obtain ⟨rfl, h1, h2, h3, ⟨k, ke, ks, rfl, a1, a2, a3⟩, h4, h5, h6, h7, ⟨pool, h8⟩, h9, h10⟩ := h

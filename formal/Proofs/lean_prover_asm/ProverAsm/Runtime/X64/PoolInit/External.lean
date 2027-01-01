@@ -594,7 +594,7 @@ abbrev ThreadEff : Type :=
 /-- **A contract whose run may end in `E`** instead of returning: `SpecOrStop` with `E` for the stop entries. -/
 def SpecOrEnd [Host] (E : MachineState → Prop) (entry : Int64) (P : MachineData → Prop)
     (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe)
+  ∀ m, P m → Eventually (Host.step)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ E st) ⟨m, entry⟩
 
 /-- **`i` is the number that the next thread gets**: the first one after the dispatcher's that names no thread. -/

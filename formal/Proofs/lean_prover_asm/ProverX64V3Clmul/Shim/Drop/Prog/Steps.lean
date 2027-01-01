@@ -110,8 +110,8 @@ theorem Cx.s_b1 (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp [] st)
     (h13 : st.data.regs.get64 .r13 = a) (h0 : pf m0 a 0 ≠ 0)
     (hpc : st.pc = Host.addrOf (k + b1Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (b1s m0 a) st' →
-      st'.data.regs.get64 .r13 = a → st'.pc = Host.addrOf (k + b2Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.data.regs.get64 .r13 = a → st'.pc = Host.addrOf (k + b2Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hv : b1s m0 a = [(BitVec.ofNat 64 (pf m0 a 1), 48 * pf m0 a 0)] := by simp [b1s, vecBlock, h0]
   have hwf := wf2 (ret := ra (k := k) b1Offset b1.length) (a := (a, 216)) (b := got) (C.frmOk T) (C.pArea T) (C.gotArea T) C.p_got
   refine T.call C.V C.P C.hSf C.hfree (b := (BitVec.ofNat 64 (pf m0 a 1), 48 * pf m0 a 0))
@@ -130,8 +130,8 @@ theorem Cx.s_b1 (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp [] st)
 theorem Cx.s_b2 (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (b1s m0 a) st)
     (h13 : st.data.regs.get64 .r13 = a) (hpc : st.pc = Host.addrOf (k + b2Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (D2 m0 a) st' →
-      st'.data.regs.get64 .r13 = a → st'.pc = Host.addrOf (k + b3Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.data.regs.get64 .r13 = a → st'.pc = Host.addrOf (k + b3Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hnw := (C.V.obj _ Cx.obj_a).2.1
   have hw72 : Within (a + BitVec.ofNat 64 72) 32 a 216 := within_add hnw (by omega) (by decide)
   have hwf := wf1 (ret := ra (k := k) b2Offset b2.length) (a := (a, 216)) (C.frmOk T) (C.pArea T)
@@ -205,8 +205,8 @@ theorem Cx.s_fn (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (D2 m0 a) s
     (h13 : st.data.regs.get64 .r13 = a) (hpc : st.pc = Host.addrOf (k + b3Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (D2 m0 a ++ ups (fnb m0 a) (pf m0 a 5)) st' →
       st'.data.regs.get64 .r13 = a → st'.data.regs.get64 .r14 = BitVec.ofNat 64 (pf m0 a 4) →
-      st'.pc = Host.addrOf (k + b10Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.pc = Host.addrOf (k + b10Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hwf := wf1 (ret := 0) (a := (a, 216)) (C.frmOk T) (C.pArea T)
   have hm := m_p T.rsp 0 h13
   obtain ⟨hrsp3, h13q, hr14, hrbx⟩ := q3_regs
@@ -290,8 +290,8 @@ theorem Cx.capfree (T : Tail pF rt S σ (programBlocks m0.dmem a) m0 mp d st)
     (hpc : st.pc = Host.addrOf (k + kt)) {R : MachineState → Prop}
     (cont : ∀ st', Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (d ++ vecBlock sz (pf m0 a jc) (pf m0 a jp)) st' →
       st'.data.regs.get64 .r13 = a → st'.data.regs.get64 .r14 = v14 → st'.pc = Host.addrOf (k + kn) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hwf := wf1 (ret := 0) (a := (a, 216)) (C.frmOk T) (C.pArea T)
   have hm := m_p T.rsp 0 h13
   refine T.test (hkt.trans C.hp.1 hne) hxt hwf hm rfl hmt ⟨hrt .rsp List.mem_cons_self, pS_some .rsp List.mem_cons_self⟩ hpc
@@ -325,8 +325,8 @@ theorem Cx.s_bufs
     (h13 : st.data.regs.get64 .r13 = a) (h14 : st.data.regs.get64 .r14 = BitVec.ofNat 64 (pf m0 a 4))
     (hpc : st.pc = Host.addrOf (k + b10Offset)) {R : MachineState → Prop}
     (cont : ∀ st', Tail pF rt S σ (programBlocks m0.dmem a) m0 mp (D5 m0 a) st' →
-      st'.data.regs.get64 .r13 = a → st'.pc = Host.addrOf (k + b16Offset) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      st'.data.regs.get64 .r13 = a → st'.pc = Host.addrOf (k + b16Offset) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hq := q10_14
   refine C.capfree T h13 h14 (bt := b10) (bc := b11) (jc := 3) (jp := 4) (sz := 32) b10_in_code (by rw [b10_next]; exact b11_in_code)
     (List.cons_ne_nil _ _) (List.cons_ne_nil _ _) (q10_exit ▸ q10.run) hq.1 (fun r hr ↦ (hq.2.2.2 r hr).1)

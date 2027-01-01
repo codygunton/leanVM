@@ -374,15 +374,15 @@ theorem blk (r : Run) (hp : Placed Xmss.XmssVerify.code r.k) {ds : List Directiv
     (hret : ∀ l, x = .call l → env.ret = (r.pc (j + ds.length)).toBitVec) {m : MachineData}
     (hm : Match env S m) {R : MachineState → Prop}
     (cont : ∀ st, Match env S' st.data → PcOk env x (r.pc (j + ds.length)) st →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, r.pc j⟩ :=
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, r.pc j⟩ :=
   exec_then (hb.trans hp.1 hne) hx hwf
     (fun l h ↦ (hret l h).trans (by rw [Run.pc, Nat.add_assoc])) hm fun st h1 h2 ↦
     cont st h1 (by rw [Run.pc, ← Nat.add_assoc]; exact h2)
 
 /-- A state at a known pc. -/
 theorem pc_at {R : MachineState → Prop} {st : MachineState} {a : Int64} (h : st.pc = a)
-    (k : Eventually (step1 Host.exe) R ⟨st.data, a⟩) : Eventually (step1 Host.exe) R st := by
+    (k : Eventually (Host.step) R ⟨st.data, a⟩) : Eventually (Host.step) R st := by
   obtain ⟨d, pc⟩ := st
   subst h
   exact k

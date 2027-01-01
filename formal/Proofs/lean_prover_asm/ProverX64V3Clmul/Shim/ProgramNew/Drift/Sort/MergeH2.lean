@@ -89,7 +89,7 @@ theorem mh2_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ ea
     {Sq L : Nat} (hqs : eager = false → QsSpec rt Sq L) (hSq : Sq + F ≤ S) (hL : 28 ≤ L)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 F (Out σ S m0) (Hv m0) mh2 (Pq rt σ S m0 mh2 (PMh2 m0 xs eager)) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ql (Pq rt σ S m0 ql (PQl m0 xs eager)) g' st' ∧ KeepM g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ts (Pq rt σ S m0 ts (PQl m0 xs eager)) g' st' ∧ KeepM g g') ∨
       (∃ g', At2 k m0 F (Out σ S m0) (Hv m0) mh (Pq rt σ S m0 mh (PMh m0 xs eager)) g' st' ∧ ToMh g g') ∨
@@ -169,7 +169,7 @@ theorem mh2_step (hp : Placed code k) (hS : F ≤ S) (hpre : DriftPre rt S σ ea
       CmpOp.apply .eq .W8 (BinOp.apply .and .W8 (topS.eval (mh2.envAt k g st.data)) (BitVec.ofNat 64 1))
         (BitVec.ofNat 64 0) = true →
       Sy = wMh2.S0 →
-      Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ql
+      Eventually (Host.step) (fun st' => ∃ g', At2 k m0 F (Out σ S m0) (Hv m0) ql
         (Pq rt σ S m0 ql (PQl m0 xs eager)) g' st' ∧ KeepM g g') s := by
     intro Sy s hm hpc h1 hSy
     subst hSy

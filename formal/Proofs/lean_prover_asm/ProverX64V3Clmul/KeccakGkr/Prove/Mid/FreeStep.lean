@@ -49,7 +49,7 @@ theorem free_stepM (he : Entry c) (hfree : FreeSpec c.rt c.S) {A B : Cut2}
     (hPB : ∀ d : MachineData, d.df = false → MidRun c bl d →
       (∀ b' ∈ bl, AgreeOn st.data.dmem d.dmem b'.1 b'.2) →
       AgreeOn st.data.dmem d.dmem (c.base + BitVec.ofNat 64 16) 2000 → PB g d) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2 (rtRel (RelC c))) st1 := by
+    Eventually (Host.step) (fun st2 ↦ At2 k c.m0 2008 (Out c) NoH B PB g st2 (rtRel (RelC c))) st1 := by
   obtain ⟨h1, h2, h3, h4, hn, hS⟩ := he.rsp_toNat
   let env := A.envAt k g st.data
   have hb0 := region0 hA hA0

@@ -281,7 +281,7 @@ theorem to_segRun [WalkMem.SitesLaw] (hpl : Placed code k) (hS : EntrySeg c cp w
     (hL : cp.hints.length < 2 ^ 64)
     (h : At1216 k c (fun _ ↦ False) g0 (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length lq
       (listLen cp.hints) (listFirst cp.prog.size cp.hints) [(g0 32, 4 * cp.prog.size)] G mf cp.prog.size v0 v1 true st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (st'.pc = Kraken.label! segRunLabel ∧ retOf st'.data = Host.addrOf (k + 1230)) ∧ SegIn c st.data st'.data ∧
       ∃ (σ' : RtState) (bl : List Region), RtPre c.rt c.S σ' st'.data ∧
         CallKeep c wb (planBufs (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length [(g0 32, 4 * cp.prog.size)])
@@ -317,7 +317,7 @@ theorem to_walkMem [WalkMem.SitesLaw] (hpl : Placed code k) (hS : EntrySeg c cp 
     (hL : cp.hints.length < 2 ^ 64)
     (h : At1216 k c (fun _ ↦ False) g0 (planPCx c cp.prog.size cp.hints wit g1 Es F ph pn hp) lp cp.hints.length lq
       (listLen cp.hints) (listFirst cp.prog.size cp.hints) [(g0 32, 4 * cp.prog.size)] G mf cp.prog.size v0 v1 false st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (st'.pc = Kraken.label! ExecuteMem.entryLabel ∧ retOf st'.data = Host.addrOf (k + 1250)) ∧
       SegIn c st.data st'.data ∧ reg st'.data .r9 = c.fr.base + 88#64 ∧
       ∃ (σ' : RtState) (bl : List Region), RtPre c.rt c.S σ' st'.data ∧

@@ -136,7 +136,7 @@ theorem hd1_dec {t : PNode} {k : Nat} {g g' : Nat → BitVec 64} (hk : k < t.cou
 /-- **The first leaf**: its first entry (`st`), or the climb. -/
 theorem rt_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : r.At S Coll.rt (PRt rt r cj) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ t hh D, EntryAt rt S r cj t hh D 0 st') st := by
+    Eventually (Host.step) (fun st' => ∃ t hh D, EntryAt rt S r cj t hh D 0 st') st := by
   obtain ⟨t, hh, D, live, hcs, hd1, h75, he0⟩ := hA.p
   have h11 : (Coll.rt.regions g)[11]? = some ((BTree.frontEdge t 0).1, 368) := by
     rw [← h75, Cut.regions_get]; rfl
@@ -199,7 +199,7 @@ theorem rt_step (hr : r.Ok rt S) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : 
 climb. `.LBB188_346` and the lazy root's descent are not reached. -/
 theorem hd_step (hr : r.Ok rt S) (hS : fsz ≤ S) {t : PNode} {hh : Nat} {D : DataMem} {k : Nat}
     {g : Nat → BitVec 64} {st : MachineState} (hA : r.At S hd (PHd rt r cj t hh D k) g st) :
-    Eventually (step1 Host.exe) (EntryAt rt S r cj t hh D k) st := by
+    Eventually (Host.step) (EntryAt rt S r cj t hh D k) st := by
   obtain ⟨live, hcs, hk0, hk, h74, h78, h75, h76, htag⟩ := hA.p
   have h11 : (hd.regions g)[11]? = some ((BTree.frontEdge t k).1, 368) := by
     rw [← h75, Cut.regions_get]; rfl

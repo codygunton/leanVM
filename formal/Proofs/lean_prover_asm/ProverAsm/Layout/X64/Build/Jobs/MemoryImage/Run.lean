@@ -236,14 +236,14 @@ theorem memoryImage_call {rt : Runtime} (hp : Placed code k) {S S' : Nat} (hS : 
     (hdf : m.df = false)
     (hg : WordAt m.dmem (gotAddr "memcpy") 8 (Kraken.label! "memcpy").toBitVec.toNat ∧ NoWrap (gotAddr "memcpy") 8)
     (hgo : ∀ q, InColumns y.cols cells q ∨ scratchRet m S q → GotApart q 1) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       SameOutside (wordsEff y.cols 1024 cells (memVal mem gpow) c m.dmem) st.data.dmem (scratch m S) ∧ Saved m st.data ∧
           st.data.df = false)
       ⟨m, Kraken.label! memoryImageTrampoline⟩ := by
   let x : Ctx := ⟨m, S, S', y, mem, gpow, cells, c⟩
   have hx : Ok x := ⟨hrdi, hrsi, hrdx, hst, hJ, hinv, hdf, hg, hgo, by show 480 ≤ S; omega, hpz, hb⟩
   have hcs : x.cl.stop * 1024 ≤ x.cells := (Nat.le_div_iff_mul_le (by decide)).mp hcn
-  have hW : Runs x (step1 Host.exe) (fun _ ↦ True) (fun _ ↦ True) :=
+  have hW : Runs x (Host.step) (fun _ ↦ True) (fun _ ↦ True) :=
     ⟨fun _ _ h ↦ Kraken.Effects.AllAcc.all h, fun m ⟨h1, h2, h3, _⟩ ↦ hmc m ⟨h1, h2, h3⟩, fun _ _ ↦ ⟨trivial, trivial⟩,
         fun _ _ ↦ trivial, fun _ _ ↦ trivial,
       fun _ _ ↦ ⟨trivial, trivial⟩⟩

@@ -131,13 +131,13 @@ theorem idx_probe (hpl : Placed ExecuteMem.code k) {I : MachineData → Prop}
     {R : MachineState → Prop}
     (miss : ∀ st' : MachineState, st'.pc = Host.addrOf (k + iM) → I st'.data →
       st'.data.dmem = st.data.dmem → (∀ r ∈ ks, reg st'.data r = reg st.data r) →
-      s.mem.g.index.find (kOf y) = none → Eventually (step1 Host.exe) R st')
+      s.mem.g.index.find (kOf y) = none → Eventually (Host.step) R st')
     (found : ∀ lf ∈ fs, ∀ (m : MachineData) (ex : List Region) (st' : MachineState) (e : Nat),
       I m → m.dmem = st.data.dmem → (∀ r ∈ ks, reg m r = reg st.data r) →
       (c.env m ex [5] 0).WFRo → lf.Holds (c.env m ex [5] 0) k st' →
       (c.env m ex [5] 0).load 5 8 4 = BitVec.ofNat 64 e → e < 2 ^ 32 →
-      s.mem.g.index.find (kOf y) = some e → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      s.mem.g.index.find (kOf y) = some e → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hon := hIon P
   have H := hon.held
   have hco := H.co

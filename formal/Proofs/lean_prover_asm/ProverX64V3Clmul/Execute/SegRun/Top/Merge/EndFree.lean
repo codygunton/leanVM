@@ -293,8 +293,8 @@ theorem mergeEnd_walk [ObPin] (hp : Placed code c.k) (hL : Layout c) (hK : KitIm
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cCounts0 (fun _ _ ↦ True) g st c.rel) {R : MachineState → Prop}
     (hR : ∀ st', AllocAbort st' → R st')
     (kO : ∀ (bl' : List Region) (σ' : RtState) (tb' : Option GPowHdr) (st' : MachineState),
-      OutDone c s t yp p n j es' bl' own σ' tb' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      OutDone c s t yp p n j es' bl' own σ' tb' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   refine counts_walk hp hL hK htb0 hgrow hg h hA hR fun x q g1 st1 e1 e2 e3 e4 e5 e6 e7 e8 e9 hS hI ↦ ?_
   subst e1 e2 e3 e4 e5 e6 e7 e8 e9
   have hE := hS.ev.env

@@ -113,7 +113,7 @@ variable [Host] {rt : Runtime} {S : Nat} {r : Run}
 /-- **`PB` to `H`**: the slot takes the word's index, the length one more. -/
 theorem pb_step (hr : r.Ok rt S) {cj w : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : r.At S PB (PPB rt r cj w) g st) :
-    Eventually (step1 Host.exe) (r.In S H (PH rt r cj w)) st := by
+    Eventually (Host.step) (r.In S H (PH rt r cj w)) st := by
   obtain ⟨ns, n, v, hP, hlo, hvo, ⟨hn, hna, hv, h85⟩, h86, hlc, h87⟩ := hA.p
   have hP0 := hP
   obtain ⟨hb, hcj, h67, h72, hloW, hhiW, h74, hmap, hlen, hvo'⟩ := hP0

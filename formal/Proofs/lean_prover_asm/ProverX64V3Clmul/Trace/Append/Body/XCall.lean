@@ -77,7 +77,7 @@ variable [Host] {rt : Runtime} {S Sw Sd : Nat} {C : CallG} {m : MachineData}
 /-- **`drain`'s call in `RowSet::append`'s `XOR` publication** (x86-64): from `AtXDrain`, the pinned code, placed at `K0`, reaches
 `drain`'s entry (`AtXDrainEntry`). -/
 theorem append_xcall {K0 : Nat} (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
-    (hs : AtXDrain K0 rt S Sw C m st) : Eventually (step1 Host.exe) (AtXDrainEntry K0 rt S Sw C m) st := by
+    (hs : AtXDrain K0 rt S Sw C m st) : Eventually (Host.step) (AtXDrainEntry K0 rt S Sw C m) st := by
   obtain ⟨dS, σT, hv, dT, σ, hc, cp, dp, dJ, σ', d2, mL, mW, hpc, hn, hT, r, x, w⟩ := hs
   have hp : Placed xcallSeg (K0 + b56Offset) := xcallSeg_placed hcode
   have hF : FrameFit S C.F := h.toAppendCallPre.frameFit

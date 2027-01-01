@@ -332,7 +332,7 @@ it read; both are indices of `sizes` (the bounds checks' panics refuted). -/
 theorem ja_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {p i : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) ja (Pq rt σ S m0 ja (PJA p i m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jb (Pq rt σ S m0 jb (PJB p i m0 sizes xs e c sp)) g st (rtRel σ.own))
       st := by
   obtain ⟨-, -, hregA, -, hb, hx, hpi, hiH, hp0, hpH⟩ := hA.p
@@ -454,7 +454,7 @@ theorem jb_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) jb (Pq rt σ S m0 jb (PJB p i m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st => Fin2 Stp k rt σ S p i m0 sizes xs e c sp st ∨
+    Eventually (Host.step) (fun st => Fin2 Stp k rt σ S p i m0 sizes xs e c sp st ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jc (Pq rt σ S m0 jc (PJC p i i m0 sizes xs e c sp)) g st (rtRel σ.own)))
       st := by
@@ -592,7 +592,7 @@ theorem z2_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (Fin2 Stp k rt σ S p i m0 sizes xs e c sp) st := by
+    Eventually (Host.step) (Fin2 Stp k rt σ S p i m0 sizes xs e c sp) st := by
   have hS128 : 128 ≤ S := by omega
   obtain ⟨-, -, -, -, hb, hx, hpi, hiH, e33, e35, ⟨hh, hlt⟩, hp0⟩ := hA.p
   have ⟨⟨hclo, e22, e23, h2, hN, hv⟩, h1p, hpH', hp8, e32, e43, e44⟩ := hb
@@ -653,7 +653,7 @@ theorem z2_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 
 theorem jc_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S σ L sizes xs e c sp m0)
     {p i j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) jc (Pq rt σ S m0 jc (PJC p i j m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       ∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jd (Pq rt σ S m0 jd (PJD p i j m0 sizes xs e c sp)) g st (rtRel σ.own))
       st := by
   obtain ⟨-, -, hregA, -, hP⟩ := hA.p
@@ -737,7 +737,7 @@ theorem jd_step (hp : Placed code k) (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 
     (hpre : QuicksortPre rt S σ L sizes xs e c sp m0) {p i j : Nat} {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) jd (Pq rt σ S m0 jd (PJD p i j m0 sizes xs e c sp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st => Fin2 Stp k rt σ S p i m0 sizes xs e c sp st ∨
+    Eventually (Host.step) (fun st => Fin2 Stp k rt σ S p i m0 sizes xs e c sp st ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) z2 (Pq rt σ S m0 z2 (PZ2 p i m0 sizes xs e c sp)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) jc
         (Pq rt σ S m0 jc (PJC p i (j - 1) m0 sizes xs e c sp)) g st (rtRel σ.own))) st := by

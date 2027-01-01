@@ -165,7 +165,7 @@ theorem mark_stage (hp : Placed code k) (hwf0 : h.wfB = true) (P : c.Pre) {i : N
       ∃ h2, SegHeld σ1 d' c.sa h2 (s1.setSlot x.toNat { v with state := .linked }) c.pg c.pgt c.ga
         c.n c.gh tb1 ∧ h2.blocks = h1.blocks ∧ emptyCtrls h2 = emptyCtrls h1)
     (hpc : st.pc = Host.addrOf (k + i)) :
-    Eventually (step1 Host.exe) (AtHash c h k x y (if v.state = .unwritten then
+    Eventually (Host.step) (AtHash c h k x y (if v.state = .unwritten then
       s1.setSlot x.toNat { v with state := .linked } else s1)) st := by
   obtain ⟨-, -, -, -, h9⟩ := Half.wf_facts hwf0
   let rs : List (BitVec 64 × Nat) := [(A, 32)]
@@ -238,7 +238,7 @@ theorem over_stage (hp : Placed code k) (W : HalfWalks code jt h) (P : c.Pre)
     (Rg : Body (c.lctx h.L) x y 0 st.data) (h14 : reg st.data .r14 = c.sa)
     (hcR : reg st.data h.cR = BitVec.ofNat 64 x.toNat) (hown : s1.own x.toNat = false)
     (hpc : st.pc = Host.addrOf (k + h.ovc)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtHash c h k x y (markS s1 x.toNat) st' ∨ AtStop st')
+    Eventually (Host.step) (fun st' ↦ AtHash c h k x y (markS s1 x.toNat) st' ∨ AtStop st')
       st := by
   obtain ⟨⟨csk, csy⟩, -, -, -, h9⟩ := Half.wf_facts W.wf
   let env := lenv c.F c.sa 272 st.data [] [] (Host.addrOf (k + h.over)).toBitVec
@@ -317,7 +317,7 @@ theorem page_stage (hp : Placed code k) (W : HalfWalks code jt h) (P : c.Pre) (s
     (hrax : reg st.data .rax = BitVec.ofNat 64 (32 * (x.toNat % 65536)))
     (hown : s1.own x.toNat = true) (hpage : x.toNat / 65536 < c.n)
     (hpc : st.pc = Host.addrOf (k + h.page)) :
-    Eventually (step1 Host.exe) (AtHash c h k x y (markS s1 x.toNat)) st := by
+    Eventually (Host.step) (AtHash c h k x y (markS s1 x.toNat)) st := by
   obtain ⟨-, -, -, -, h9⟩ := Half.wf_facts W.wf
   have H := B.on.held
   set i := x.toNat / 65536 with hi
@@ -384,7 +384,7 @@ theorem slot_stage (hp : Placed SegmentLink.code k)
     (hcR : reg st.data h.cR = BitVec.ofNat 64 x.toNat)
     (haR : (reg st.data h.aR).toNat % 2 ^ 32 = x.toNat)
     (hrdi : h.ent = true → reg st.data .rdi = c.sa) (hpc : st.pc = Host.addrOf (k + h.cov)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtHash c h k x y (markS s1 x.toNat) st' ∨ AtStop st')
+    Eventually (Host.step) (fun st' ↦ AtHash c h k x y (markS s1 x.toNat) st' ∨ AtStop st')
       st := by
   obtain ⟨-, -, -, -, h9⟩ := Half.wf_facts W.wf
   have H := B.on.held
@@ -437,7 +437,7 @@ theorem slot_stage (hp : Placed SegmentLink.code k)
   -- The three ends.
   have ovr : ∀ {cs : List (SBool × Bool)} (S : SState), (h.overX cs).ok S = true →
       ∀ st1 : MachineState, Match env S st1.data → s1.own x.toNat = false →
-      st1.pc = Host.addrOf (k + h.ovc) → Eventually (step1 Host.exe)
+      st1.pc = Host.addrOf (k + h.ovc) → Eventually (Host.step)
         (fun st' ↦ AtHash c h k x y (markS s1 x.toNat) st' ∨ AtStop st') st1 := by
     intro cs S hS st1 hm1 ho hpc1
     have O := OkAt.of hm1 hS
@@ -446,7 +446,7 @@ theorem slot_stage (hp : Placed SegmentLink.code k)
       ((O.r14 rfl).trans lenv_base1) ((O.ks _ (by simp)).trans hcR) ho hpc1
   have pag : ∀ {cs : List (SBool × Bool)} (S : SState), (h.pageX cs).ok S = true →
       ∀ st1 : MachineState, Match env S st1.data → s1.own x.toNat = true →
-      h.zPg.eval env = false → st1.pc = Host.addrOf (k + h.page) → Eventually (step1 Host.exe)
+      h.zPg.eval env = false → st1.pc = Host.addrOf (k + h.page) → Eventually (Host.step)
         (fun st' ↦ AtHash c h k x y (markS s1 x.toNat) st' ∨ AtStop st') st1 := by
     intro cs S hS st1 hm1 ho hz hpc1
     have O := OkAt.of hm1 hS
@@ -462,7 +462,7 @@ theorem slot_stage (hp : Placed SegmentLink.code k)
     rw [lenv_base1]; exact H.full.pages.1
   have fal : ∀ {cs : List (SBool × Bool)} (S : SState), (Half.failX cs).ok S = true →
       ∀ st1 : MachineState, Match env S st1.data → st1.pc = Host.addrOf (k + 276) →
-      Eventually (step1 Host.exe)
+      Eventually (Host.step)
         (fun st' ↦ AtHash c h k x y (markS s1 x.toNat) st' ∨ AtStop st') st1 := by
     intro cs S hS st1 hm1 hpc1
     have O := OkAt.of hm1 hS

@@ -70,7 +70,7 @@ private theorem copy_local {st : MachineState} {env : Env} {next : Int64} {src d
     (cont : ∀ fin : MachineState, fin.pc = next → FrontBody m bodyOff fin.data →
       NativeRustcVm.BytesAt fin.data.dmem (off (frontBase m) dst) (bytesOf st.data.dmem (off (frontBase m) src) claimBytes) →
       Writes st.data fin.data 0 [fLocal m dst claimBytes] → Saved st.data fin.data →
-      Eventually (step1 Host.exe) Q fin) : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q fin) : Eventually (Host.step) Q st := by
   have hd := localOk g hDst (hEnd'.trans (by decide)) (by decide)
   have hs := localOk g hSrc (hEnd.trans (by decide)) (by decide)
   have hat := (g.localRegion hDst (hEnd'.trans (by decide)) (by decide)).2
@@ -137,8 +137,8 @@ private theorem copy_block (hp : Placed code k) (hpre : VerifyKeccakPre a s inst
       CopyCore m a tr first committed inputs d' → ClaimAt d'.dmem (off (frontBase m) dst) first →
       (∀ j n, bodyOff ≤ j → j + n ≤ frameSize + 8 → 0 < n → (j + n ≤ dst ∨ dst + claimBytes ≤ j) →
         Same d.dmem d'.dmem (off (frontBase m) j) n) →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + next)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + j)⟩ := by
+      Eventually (Host.step) Q ⟨d', Host.addrOf (k + next)⟩) :
+    Eventually (Host.step) Q ⟨d, Host.addrOf (k + j)⟩ := by
   refine frontBlock hp hpre.1 h.frame hplace hne hrun hwf hm (fun _ _ ↦ by rw [hnext]) hmid
     (fun w hw ↦ ⟨(hmem w hw).1, (hmem w hw).2.trans (by decide)⟩) fun st hb hmt hpc ↦ ?_
   have g : CallGeometry (s := s) m st.data a inst values 0 callOff := geom hpre hb (by decide) (by decide)
@@ -157,7 +157,7 @@ private theorem copy_block (hp : Placed code k) (hpre : VerifyKeccakPre a s inst
   have hC' : ClaimAt fin.data.dmem (off (frontBase m) dst) first := by
     rw [copied_options (setup_local hpre.1 hs hSrc (hEnd.trans (by decide)))] at hC
     exact claim_copy hsrc hC
-  show Eventually (step1 Host.exe) Q ⟨fin.data, fin.pc⟩
+  show Eventually (Host.step) Q ⟨fin.data, fin.pc⟩
   rw [hpc']
   exact cont _ _ hmt hsv hCore hC' (fun j n hj hjn hn ha ↦
     (setup_local hpre.1 hs hj hjn).trans
@@ -169,8 +169,8 @@ theorem claim_copies (hp : Placed code k) (hpre : VerifyKeccakPre a s inst value
     (h : CopyCore m a tr first committed inputs d) (hsrc : ClaimAt d.dmem (off (frontBase m) (runningOff + 8)) first)
     (hinput : reg d .r15 = off (frontBase m) inputValueOff)
     (cont : ∀ d', LayerCarry m a tr first first committed inputs 0 d' →
-      Eventually (step1 Host.exe) Q ⟨d', Host.addrOf (k + b17Offset)⟩) :
-    Eventually (step1 Host.exe) Q ⟨d, Host.addrOf (k + b14Offset)⟩ := by
+      Eventually (Host.step) Q ⟨d', Host.addrOf (k + b17Offset)⟩) :
+    Eventually (Host.step) Q ⟨d, Host.addrOf (k + b14Offset)⟩ := by
   let E := frontEnv m d [(gotAddr "memcpy", 8)] (Host.addrOf (k + b15Offset)).toBitVec
   have hG := outer_got hpre
   have hd := hG.1 "memcpy" (by simp)

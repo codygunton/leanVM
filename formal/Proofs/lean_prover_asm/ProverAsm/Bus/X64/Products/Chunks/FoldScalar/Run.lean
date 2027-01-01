@@ -216,7 +216,7 @@ theorem prologue (hp : Placed code k) {m : MachineData} {data w0 : BitVec 64}
     (hst : StackOk m 24) (hdata : reg m .rdi = data) (he : WordAt m.dmem data 8 w0.toNat)
     (hnw : data.toNat + 8 ≤ 2 ^ 64) (hap : Apart (stackBelow m 24) 32 data 8)
     (hlt : (reg m .rsi).toNat < (reg m .rdx).toNat) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + b6Offset) ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + b6Offset) ∧
       reg st.data .rbx = reg m .rdx ∧ reg st.data .r14 = w0 ∧ rspOf st.data = stackBelow m 24 ∧
       (∀ r ∈ [Reg64.rsi, .rbp, .r12, .r13], reg st.data r = reg m r) ∧
       SameOutside m.dmem st.data.dmem (InRange (stackBelow m 24) 24) ∧ Kept m.dmem st.data.dmem ∧
@@ -284,7 +284,7 @@ theorem epilogue (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 24) {
     (hsv : Saves m0 st.data.dmem) (hmap : Mapped st.data.dmem (stackBelow m0 24) 32)
     (hret : ∀ j < 8, st.data.dmem.get? (rspOf m0 + BitVec.ofNat 64 j) =
       m0.dmem.get? (rspOf m0 + BitVec.ofNat 64 j)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       st'.data.dmem = st.data.dmem ∧
       (∀ r ∈ [Reg64.rbx, .r14, .r15], reg st'.data r = reg m0 r) ∧
       (∀ r ∈ [Reg64.rbp, .r12, .r13], reg st'.data r = reg st.data r) ∧

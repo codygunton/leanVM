@@ -41,7 +41,7 @@ def SrchI (identity : List (Nat × Nat)) (R fullPairs index : Nat) (m0 : Machine
 /-- **The search**: its steps, to its last. -/
 theorem search_loop (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S) :
     ∀ {n : Nat} {st : MachineState}, SrchI (k := k) (S := S) identity R fullPairs index m0 n st →
-      Eventually (step1 Host.exe) (fun st => ∃ g, AtR k S m0 e47 (Q47 identity R fullPairs index m0) g st) st := by
+      Eventually (Host.step) (fun st => ∃ g, AtR k S m0 e47 (Q47 identity R fullPairs index m0) g st) st := by
   refine loop _ ?_
   rintro _ _ ⟨_, hA, hn⟩
   refine (l39_step hp hI hS hA).mono fun _ h => ?_
@@ -59,7 +59,7 @@ def PairsI (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitE
 theorem pairs_loop (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 736 ≤ S)
     {p0 : Nat} {G : BitVec 64} :
     ∀ {n : Nat} {st : MachineState}, PairsI (k := k) (S := S) R fullPairs index identity eq values m0 p0 G n st →
-      Eventually (step1 Host.exe) (fun st => AtStop st ∨
+      Eventually (Host.step) (fun st => AtStop st ∨
         ∃ g, AtR k S m0 e715 (QE R fullPairs index identity eq values m0 p0) g st ∧ g 42 = G) st := by
   refine loop _ ?_
   rintro _ _ ⟨g, p, hA, h42, hn⟩
@@ -78,7 +78,7 @@ theorem pairs_loop (hp : Placed code k) (hI : Inp S R fullPairs identity eq valu
 /-- **A block**: from the blocks' head, past the block (or a panic). -/
 theorem block_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 736 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 k142 (QK R fullPairs index identity eq values m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (Host.step) (fun st' => AtStop st' ∨
       BNext (k := k) (S := S) R fullPairs index identity eq values m0 (g 60).toNat g st') st := by
   have hS' : 728 ≤ S := by omega
   refine (k142_step hp hI hS' hA).bind fun _ ⟨g1, hA1, e1⟩ => ?_
@@ -116,7 +116,7 @@ def RunsI (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq
 theorem runs_loop (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {pos0 : Nat} :
     ∀ {n : Nat} {st : MachineState}, RunsI (k := k) (S := S) R fullPairs index identity eq values m0 pos0 n st →
-      Eventually (step1 Host.exe) (RunsOut (k := k) (S := S) R fullPairs index identity eq values m0 pos0) st := by
+      Eventually (Host.step) (RunsOut (k := k) (S := S) R fullPairs index identity eq values m0 pos0) st := by
   refine loop _ ?_
   rintro _ _ ⟨_, j, h⟩
   rcases h with ⟨hA, hp0, hn⟩ | ⟨hA, hp0, hn⟩
@@ -139,7 +139,7 @@ def BlocksI (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : Split
 /-- **The blocks' loop**: from a block's head, the final store (or a panic). -/
 theorem blocks_loop (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 736 ≤ S) :
     ∀ {n : Nat} {st : MachineState}, BlocksI (k := k) (S := S) R fullPairs index identity eq values m0 n st →
-      Eventually (step1 Host.exe) (fun st => AtStop st ∨
+      Eventually (Host.step) (fun st => AtStop st ∨
         ∃ g, AtR k S m0 f923 (QF (rmsWindow R fullPairs identity eq values index)) g st) st := by
   refine loop _ ?_
   rintro _ _ ⟨g, hA, hn⟩
@@ -166,21 +166,21 @@ theorem rms_spec (hp : Placed code k) (hS : 736 ≤ S) : RmsSpec S := by
   have hS' : 728 ≤ S := by omega
   have hl : Kraken.label! rmsLabel = Host.addrOf (k + 0) := hp.label (j := 0) rfl
   rw [hl, Nat.add_zero]
-  show Eventually (step1 Host.exe) (RmsOut S m0 (rmsWindow R fullPairs identity eq values index)) _
+  show Eventually (Host.step) (RmsOut S m0 (rmsWindow R fullPairs identity eq values index)) _
   have fin : ∀ st, (AtStop st ∨ ∃ g, AtR k S m0 f923 (QF (rmsWindow R fullPairs identity eq values index)) g st) →
-      Eventually (step1 Host.exe) (RmsOut S m0 (rmsWindow R fullPairs identity eq values index)) st := fun st h => by
+      Eventually (Host.step) (RmsOut S m0 (rmsWindow R fullPairs identity eq values index)) st := fun st h => by
     rcases h with hs | ⟨g, hA⟩
     · exact .done _ (.inr hs)
     · exact (f923_step hp hI hS' hA).mono fun _ h => .inl h
   have runs : ∀ st g, AtR k S m0 n63 (Q63 identity R fullPairs index m0) g st →
-      Eventually (step1 Host.exe) (RmsOut S m0 (rmsWindow R fullPairs identity eq values index)) st :=
+      Eventually (Host.step) (RmsOut S m0 (rmsWindow R fullPairs identity eq values index)) st :=
     fun _ _ hA => (n63_step hp hI hS' hA).bind fun _ ⟨g1, j, hA1⟩ =>
       (runs_loop hp hI hS' (pos0 := 0) ⟨g1, j, .inl ⟨hA1, Nat.zero_le _, rfl⟩⟩).bind fun st2 ⟨g2, h2⟩ => by
         rcases h2 with ⟨hA2, -⟩ | hF
         · exact (blocks_loop hp hI hS ⟨g2, hA2, rfl⟩).bind fin
         · exact fin st2 (.inr ⟨g2, hF⟩)
   have last : ∀ st g, AtR k S m0 e47 (Q47 identity R fullPairs index m0) g st →
-      Eventually (step1 Host.exe) (RmsOut S m0 (rmsWindow R fullPairs identity eq values index)) st :=
+      Eventually (Host.step) (RmsOut S m0 (rmsWindow R fullPairs identity eq values index)) st :=
     fun _ _ hA => (e47_step hp hI hS' hA).bind fun st1 ⟨g1, h1⟩ =>
       h1.elim (fun hF => fin st1 (.inr ⟨g1, hF⟩)) (runs st1 g1)
   refine (entry_step hp hI hS').bind fun _ ⟨_, hA1⟩ => ?_

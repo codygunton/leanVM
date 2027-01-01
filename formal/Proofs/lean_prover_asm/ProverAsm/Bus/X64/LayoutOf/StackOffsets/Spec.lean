@@ -84,7 +84,7 @@ theorem cut_step {Stp : MachineState → Prop} (hst : ∀ st, AllocStop st → S
     (hins : InsertionS Stp rt Sr) (hdrift : DriftsortS Stp rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 80 (Out σ0 S m0) (fun _ => Hp σ0 m0 g) (node j) (fact rt σ0 m0 sizes j) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 sizes m0 st' ∨ ∃ j' g',
+    Eventually (Host.step) (fun st' => Done Stp rt S σ0 sizes m0 st' ∨ ∃ j' g',
       At2 k m0 80 (Out σ0 S m0) (fun _ => Hp σ0 m0 g') (node j') (fact rt σ0 m0 sizes j') g' st' (rtRel σ0.own) ∧
         μ j' g' st'.data < μ j g st.data) st := by
   have hS : 80 ≤ S := by omega

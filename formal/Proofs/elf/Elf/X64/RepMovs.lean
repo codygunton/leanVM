@@ -202,7 +202,7 @@ in order, so overlapping ranges are followed too. -/
 theorem step1_rep_movsq {env : Env} {k : Nat} {S S' : SState} {m : MachineData}
     (hk : [repMovsq].IsInfixAt Host.prog k) (hS : S.repMovsq = some S') (hwf : env.WFRo)
     (hm : Match env S m) (hdf : m.df = false) :
-    Eventually (step1 Host.exe) (fun st => Match env S' st.data ∧ st.pc = Host.addrOf (k + 1) ∧
+    Eventually (Host.step) (fun st => Match env S' st.data ∧ st.pc = Host.addrOf (k + 1) ∧
       MovsKept m st.data) ⟨m, Host.addrOf k⟩ := by
   apply Host.eventually_of_interp hk
   exact Kraken.Effects.AllAcc.all (ok_rep_movsq hwf hm hdf hS _ fun m' hm' hk' => ⟨hm', rfl, hk'⟩)

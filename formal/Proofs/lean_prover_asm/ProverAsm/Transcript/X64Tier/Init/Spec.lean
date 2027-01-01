@@ -53,7 +53,7 @@ theorem cD_match (h : InitPre S iv pi m) {d : MachineData} (hd : Mid S iv pi m d
 /-- **From `duplex`'s return to the stop.** -/
 theorem move_step (hp : Placed code k) (hS : duplexStack + 8 ≤ S) (h : InitPre S iv pi m) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 2982)) (hd : Mid S iv pi m st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 3004) ∧ InitPost S iv pi m st'.data) st := by
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 3004) ∧ InitPost S iv pi m st'.data) st := by
   have hDS : duplexStack = 296 := rfl
   have h1 := h.stack.1
   have hnw := h.noWrap
@@ -164,7 +164,7 @@ contract left. The fragment never stops (`AtStop`). -/
 theorem init_spec_placed (hp : Placed code k) {kd : Nat}
     (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd) (hS : duplexStack + 8 ≤ S)
     (h : InitPre S iv pi m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 3004) ∧ InitPost S iv pi m st.data)
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 3004) ∧ InitPost S iv pi m st.data)
       ⟨m, Host.addrOf (k + 2950)⟩ :=
   (seed_step hp (Duplex.duplex_raw_spec hd) hS h).bind fun _ hst => move_step hp hS h hst.1 hst.2
 

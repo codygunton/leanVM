@@ -49,7 +49,7 @@ theorem final_merge (hS : 200 ≤ S) (hmg : MergeS Stp rt (S - 128))
       (keySort sizes (W xs (xs.length / 2) (xs.length - xs.length / 2))))
     (hinv1 : rt.Inv σ st1.data.dmem) (hdf1 : st1.data.df = false)
     (hkeep1 : Keeps σ S m0 st1.data.dmem) (hk01 : KeptRel (rtRel σ.own) m0.dmem st1.data.dmem) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g', At2 k m0 128 (Out σ S m0) (Hv m0) x (Pq rt σ S m0 x (PX m0 sizes xs)) g' st2 (rtRel σ.own)) ∨
         Stp st2) st1 := by
   have hS128 : 128 ≤ S := by omega

@@ -260,7 +260,7 @@ omit [TakesAlloc Stp] in
 theorem nx_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : FormAddPre rt S σ0 f g tf tg m0) {fr : Front}
     {j : Nat} (hA : At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) nx (PNx rt S σ0 f g tf tg m0 fr j) gh st
         (rtRel (σX σ0 (gone tf tg)).own)) :
-    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 f g tf tg m0 st' ∨ ∃ n hh' gh',
+    Eventually (Host.step) (fun st' => Done Stp rt S σ0 f g tf tg m0 st' ∨ ∃ n hh' gh',
       flen (.edge n hh' (j + 1)) < flen fr ∧
         At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) key (PKey rt S σ0 f g tf tg m0 n hh' j) gh' st'
             (rtRel (σX σ0 (gone tf tg)).own)) st := by

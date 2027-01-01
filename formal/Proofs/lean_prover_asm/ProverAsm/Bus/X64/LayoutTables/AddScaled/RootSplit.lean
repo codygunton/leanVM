@@ -125,7 +125,7 @@ omit [TakesAlloc Stp] in
 /-- **The old root loaded** (`rp0`): the root is a live block, not null, so `rp1` is next. -/
 theorem rp0_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp0 (PR rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp1 (PRt rt S σ0 m0 f g tf tg []) g'' st'
           (rtRel σ0.own) ∧
         μ (.rp 1) g'' < μ (.rp 0) g') st := by
@@ -174,7 +174,7 @@ theorem rp1_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp1 (PRt rt S σ0 m0 f g tf tg []) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'',
+    Eventually (Host.step) (fun st' => ∃ g'',
       At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp2 (PRp2 rt S σ0 m0 f g tf tg) g'' st' (rtRel σ0.own) ∧
         μ (.rp 2) g'' < μ (.rp 1) g') st := by
   have hS : 368 ≤ S := by omega
@@ -239,7 +239,7 @@ theorem rp1_step (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr) (hSr 
 region. -/
 theorem rp2_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp2 (PRp2 rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp3 (PRn rt S σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ (.rp 3) g'' < μ (.rp 2) g') st := by
@@ -278,7 +278,7 @@ omit [TakesAlloc Stp] in
 height plus one (178) is not zero (`height_le_blocks`), so `rp4` is next, the halves regions. -/
 theorem rp3_step (hp : Placed code k) (hpre : AddScaledPre rt S σ0 f g tf tg m0) (hS : 368 ≤ S)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp3 (PRn rt S σ0 m0 f g tf tg) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨
+    Eventually (Host.step) (fun st' => Stp st' ∨
       ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) rp4 (PRp4 rt S σ0 m0 f g tf tg) g'' st'
           (rtRel σ0.own) ∧
         μ (.rp 4) g'' < μ (.rp 3) g') st := by

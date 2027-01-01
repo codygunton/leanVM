@@ -105,7 +105,7 @@ include hp he hl hM
 /-- **1074's step**: cell 0 is covered. -/
 theorem c1074_step (hn : 0 < n) (hu : 2 ≤ used) (hu' : used < 2 ^ 64) (h170 : g 170 = pt.ptr)
     (hA : AtD k c D c1074 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧
       AtD k c D c1076 (PMem c g0 bl M u h pt pg n used cells) g' st') st := by
   have hP : PMem c g0 bl M u h pt pg n used cells g st.data := hA.p
   have hb0 : (c1074.envAt k g st.data).base 0 = c.fr.base :=
@@ -137,7 +137,7 @@ theorem page0_load {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
 /-- **1076's step**: to page 0. -/
 theorem c1076_step (hn : 0 < n) (hn' : n < 2 ^ 64) (h170 : g 170 = pt.ptr)
     (hA : AtD k c D c1076 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, j ≠ 163 → g' j = g j) ∧ g' 163 = pg 0 ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, j ≠ 163 → g' j = g j) ∧ g' 163 = pg 0 ∧
       AtD k c D c1081 (PMem c g0 bl M u h pt pg n used cells) g' st') st := by
   have hP : PMem c g0 bl M u h pt pg n used cells g st.data := hA.p
   have hb0 : (c1076.envAt k g st.data).base 0 = c.fr.base :=
@@ -167,7 +167,7 @@ theorem c1076_step (hn : 0 < n) (hn' : n < 2 ^ 64) (h170 : g 170 = pt.ptr)
 /-- **1110's step**: to page 0 again. -/
 theorem c1110_step (hn : 0 < n) (hn' : n < 2 ^ 64) (h170 : g 170 = pt.ptr)
     (hA : AtD k c D c1110 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, j ≠ 167 → g' j = g j) ∧ g' 167 = pg 0 ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, j ≠ 167 → g' j = g j) ∧ g' 167 = pg 0 ∧
       AtD k c D c1117 (PMem c g0 bl M u h pt pg n used cells) g' st') st := by
   have hP : PMem c g0 bl M u h pt pg n used cells g st.data := hA.p
   have hb0 : (c1110.envAt k g st.data).base 0 = c.fr.base :=
@@ -197,7 +197,7 @@ theorem c1110_step (hn : 0 < n) (hn' : n < 2 ^ 64) (h170 : g 170 = pt.ptr)
 /-- **1104's step**: cell 1 is covered; the second word of the public input. -/
 theorem c1104_step (hn : 0 < n) (hu : 2 ≤ used) (hu' : used < 2 ^ 64) (h170 : g 170 = pt.ptr)
     (hA : AtD k c D c1104 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, j < 164 ∨ 166 < j → g' j = g j) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, j < 164 ∨ 166 < j → g' j = g j) ∧
       AtD k c D c1110 (PMem c g0 bl M u h pt pg n used cells) g' st') st := by
   have hP : PMem c g0 bl M u h pt pg n used cells g st.data := hA.p
   have hb0 : (c1104.envAt k g st.data).base 0 = c.fr.base :=
@@ -343,7 +343,7 @@ omit hl in
 /-- **1081's step**: cell 0 written. -/
 theorem c1081_step (hn : 0 < n) (hu : cells 0 = Cell.unwritten) {v : E} (hv : PubAt c v 0) (h163 : g 163 = pg 0)
     (hA : AtD k c D c1081 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧
       AtD k c D c1104 (PMem c g0 bl M u h pt pg n used (putC cells 0 v)) g' st') st := by
   have hP : PMem c g0 bl M u h pt pg n used cells g st.data := hA.p
   have hb : (c1081.envAt k g st.data).base 12 = pg 0 :=
@@ -365,7 +365,7 @@ omit hl in
 /-- **1117's step**: cell 1 written. -/
 theorem c1117_step (hn : 0 < n) (hu : cells 1 = Cell.unwritten) {v : E} (hv : PubAt c v 24) (h167 : g 167 = pg 0)
     (hA : AtD k c D c1117 (PMem c g0 bl M u h pt pg n used cells) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j, g' j = g j) ∧
       AtD k c D c1137 (PMem c g0 bl M u h pt pg n used (putC cells 1 v)) g' st') st := by
   have hP : PMem c g0 bl M u h pt pg n used cells g st.data := hA.p
   have hb : (c1117.envAt k g st.data).base 12 = pg 0 :=
@@ -387,7 +387,7 @@ theorem c1117_step (hn : 0 < n) (hu : cells 1 = Cell.unwritten) {v : E} (hv : Pu
 theorem puts_run (hn : 0 < n) (hn' : n < 2 ^ 64) (hu : 2 ≤ used) (hu' : used < 2 ^ 64) (h170 : g 170 = pt.ptr)
     {v0 v1 : E} (hv0 : PubAt c v0 0) (hv1 : PubAt c v1 24)
     (hA : AtD k c D c1074 (PMem c g0 bl M u h pt pg n used fun _ ↦ Cell.unwritten) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', (∀ j < 163, g' j = g j) ∧
+    Eventually (Host.step) (fun st' ↦ ∃ g', (∀ j < 163, g' j = g j) ∧
       AtD k c D c1137 (PMem c g0 bl M u h pt pg n used (putC (putC (fun _ ↦ Cell.unwritten) 0 v0) 1 v1)) g' st')
       st := by
   refine (c1074_step hp he hl hM hn hu hu' h170 hA).bind fun s1 ⟨g1, k1, h1⟩ ↦ ?_

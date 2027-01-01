@@ -89,7 +89,7 @@ theorem set_errTail (hpl : Placed ExecuteMem.code k) {m0 : MachineData} {s2 : LS
     (hstep : Step c s s2 eb m0 st.data) (hks : KeepsSlots c m0 st.data)
     (hfresh : ∀ b ∈ eb, b ∉ s2.blocks) {op : Op}
     (hrun : ∃ e, runOp c.plan s.ks s.mem s.r op = .error e ∧ 0 = SegWalk.faultTag e) :
-    Eventually (step1 Host.exe) (OpErr c k s L op m0) st := by
+    Eventually (Host.step) (OpErr c k s L op m0) st := by
   have ht : WordAt d0 (c.slot 144 + 24#64) 4 0 :=
     WalkMem.NewErrAt.tag hnew (t := 0) (by decide) fun i hi ↦ (h0 i hi).trans (by simp)
   refine (exit_8113 hpl hon hpc hE hnew ht (by decide) hpcI).mono fun st' ⟨hpc', hon', kl, hlift, herr⟩ ↦ ?_
@@ -159,7 +159,7 @@ theorem set_conflict (hpl : Placed ExecuteMem.code k) (hcf : MemConflictSpec c.r
     (hbaby : BabyBlocksPos) {m0 m : MachineData} {a : Nat} {s' : LS}
     (h : SetSt c s L m0 a kv s' m) (hlt : a < s'.mem.used)
     (hrun : ∃ e, runOp c.plan s.ks s.mem s.r (.set o kv) = .error e ∧ 0 = SegWalk.faultTag e) :
-    Eventually (step1 Host.exe) (fun st ↦ OpErr c k s L (.set o kv) m0 st ∨ FailStop c.Wide st)
+    Eventually (Host.step) (fun st ↦ OpErr c k s L (.set o kv) m0 st ∨ FailStop c.Wide st)
       ⟨m, Host.addrOf (k + 6689)⟩ := by
   obtain ⟨hw1, hok1, hrsp1, hrdi1, hrdx1, hrcx1, -⟩ := errCall_leaf wConf.S0 (by simp)
   set env := c.env m [] [] (Host.addrOf (k + 6696)).toBitVec with henv
@@ -277,8 +277,8 @@ theorem set_spread (hpl : Placed ExecuteMem.code k) (hsp : MemSpreadSpec c.rt c.
       ∃ e, runOp c.plan s.ks s.mem s.r (.set o kv) = .error e ∧ 0 = SegWalk.faultTag e)
     (hok : ∀ (st : MachineState) (s2 : LS), st.pc = Host.addrOf (k + 3709) →
       BumpSt c s L m0 a kv s2 st.data → s'.mem.spread a kv = .ok s2.mem →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m, Host.addrOf (k + 6722)⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m, Host.addrOf (k + 6722)⟩ := by
   have hS := h.set
   obtain ⟨hw1, hok1, hrsp1, hrdi1, hrdx1, hrcx1, h15, hbx, hbp, h14, h12, h13⟩ :=
     errCall_leaf wSpread.S0 (by simp)

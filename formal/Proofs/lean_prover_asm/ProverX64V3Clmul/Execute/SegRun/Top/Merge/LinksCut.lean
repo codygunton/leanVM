@@ -161,7 +161,7 @@ variable [Host] {c : Ctx} {i : Nat} {σ : RtState} {lv : List Region} {tb : Opti
 theorem run_spec {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (hs : Spec e P Q)
     {st : MachineState} (hpc : st.pc = e) (hP : P st.data) {R : MachineState → Prop}
     (k : ∀ st', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → Q st.data st'.data →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   obtain ⟨m, pc⟩ := st
   subst hpc
   exact (hs m hP).bind fun st' ⟨h1, h2, h3⟩ ↦ k st' h1 h2 h3
@@ -170,7 +170,7 @@ theorem run_spec {e : Int64} {P : MachineData → Prop} {Q : MachineData → Mac
 theorem run_stop {e : Int64} {P : MachineData → Prop} {Q : MachineData → MachineData → Prop} (hs : SpecOrAbort e P Q)
     {st : MachineState} (hpc : st.pc = e) (hP : P st.data) {R : MachineState → Prop} (kS : ∀ st', AllocAbort st' → R st')
     (k : ∀ st', st'.pc = retOf st.data → rspOf st'.data = rspOf st.data + 8#64 → Q st.data st'.data →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   obtain ⟨m, pc⟩ := st
   subst hpc
   exact (hs m hP).bind fun st' h ↦ h.elim (fun ⟨h1, h2, h3⟩ ↦ k st' h1 h2 h3) fun h ↦ .done _ (kS st' h)

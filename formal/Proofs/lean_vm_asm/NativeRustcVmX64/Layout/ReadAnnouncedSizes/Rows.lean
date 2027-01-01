@@ -28,7 +28,7 @@ theorem from11 (hp : Placed code k)
     (h : ReadAnnouncedSizesPre bc a s m0) {xs : Array EW} {s1 : TState}
     (hrs : (readScalars 8).run s = some (xs, s1)) (hall : (xs.all fun x ↦ x.c1 == 0 && x.c2 == 0) = true)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + NativeRustcVmX64.Vm.ReadAnnouncedSizes.b11Offset)) (hM : Mid a m0 xs s1 st.data) :
-    Eventually (step1 Host.exe) (Goal bc a s m0) st := by
+    Eventually (Host.step) (Goal bc a s m0) st := by
   obtain ⟨-, -, -, -, -, -, hsize, hlr, hlo, hlrod, -⟩ := pre_parts h
   have c := ctx h
   have hsz := hM.size

@@ -138,7 +138,7 @@ theorem hG_step (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hG (PG rt σ0 sc m0 sHat point sponge w j) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pG
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pG
       (PGp rt σ0 sc m0 sHat point sponge w j) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hWB, hj, h115, hs1, hv⟩ := hA.p
   have hWB0 := hWB
@@ -182,7 +182,7 @@ theorem pG_step (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) pG (PGp rt σ0 sc m0 sHat point sponge w j) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) sG
+    Eventually (Host.step) (fun st' => ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) sG
       (PGs rt σ0 sc m0 sHat point sponge w j) g' st' (rtRel σ0.own)) st := by
   obtain ⟨⟨hWB, hj, h115, hs1, hv⟩, hc0, hc1, hc2, h131, h132⟩ := hA.p
   obtain ⟨hok, hcov, hwr⟩ := wGP_ok
@@ -257,7 +257,7 @@ theorem sG_step (hp : Placed code k)
     (hoff : RegionsOff σ0 S m0 (ringOut b point.length m0)) {w j : Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) sG (PGs rt σ0 sc m0 sHat point sponge w j) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hG
+    Eventually (Host.step) (fun st' => (∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hG
       (PG rt σ0 sc m0 sHat point sponge w (j + 1)) g' st' (rtRel σ0.own)) ∨
       (j + 1 = 8 ∧ ∃ g', At2 k m0 8 (OutR S σ0 b point.length m0) (HW m0) hF
         (PF rt σ0 sc m0 sHat point sponge w 0) g' st' (rtRel σ0.own))) st := by

@@ -71,7 +71,7 @@ theorem wordStep (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx}
     {a left n kk : Nat} {P : UInt64} {S : EW} {st : MachineState}
     (hA : At m0 144 NB k b9Offset (rs0 m0) wr t15 (vv m0 (s15 c a left S P n kk))
       (I15 m0 c a left n kk P S) st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨
+    Eventually (Host.step) (fun st' ↦ Goal m0 st' ∨
       (∃ w, kk - 1 ≠ 0 ∧ At m0 144 NB k b9Offset (rs0 m0) wr t15
         (vv m0 (s15 c a left (S + w) (P >>> 16) n (kk - 1)))
         (I15 m0 c a left n (kk - 1) (P >>> 16) (S + w)) st') ∨
@@ -156,7 +156,7 @@ theorem wordLoop (hp : Placed code k) (h : ProgramBlockValuePre m0) {c : Cx} {a 
     ∀ (kk : Nat) (P : UInt64) (S : EW) {st : MachineState},
       At m0 144 NB k b9Offset (rs0 m0) wr t15 (vv m0 (s15 c a left S P n kk))
         (I15 m0 c a left n kk P S) st →
-      Eventually (step1 Host.exe) (fun st' ↦ Goal m0 st' ∨ ∃ S' P',
+      Eventually (Host.step) (fun st' ↦ Goal m0 st' ∨ ∃ S' P',
         At m0 144 NB k b11Offset (rs0 m0) wr t11a (vv m0 (s15 c a left S' P' n 0))
           (I11a m0 c a left n S') st') st
   | 0, _, _, _, hA => absurd hA.2.2.2.2.2.2.1 (by omega)

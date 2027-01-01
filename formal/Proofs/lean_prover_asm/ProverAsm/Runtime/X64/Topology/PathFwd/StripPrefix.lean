@@ -72,7 +72,7 @@ variable [Host] {S S' A k : Nat} {m0 : MachineData} {st : MachineState} {s t h s
 theorem ret (hI : In S 528 NoG rs [] m0 st.data) {E : Env} {L : SState} {st' : MachineState}
     (hE : EnvOf E st.data (regsOf 528 m0 [] [])) (hm : Match E L st'.data) (hI' : In S 528 NoG rs [] m0 st'.data)
     (hx : exitChk L 528 rs [] = true) (hpc : st'.pc = Int64.ofBitVec ((Sym.load 0 528 8).eval E))
-    (hv : Res m0 st'.data) : Eventually (step1 Host.exe) (Goal S m0) st' := by
+    (hv : Res m0 st'.data) : Eventually (Host.step) (Goal S m0) st' := by
   obtain ⟨a, b, c⟩ := hI.done hE hm hI' hx hpc
   exact .done _ (.inl ⟨a, b, c, hv⟩)
 
@@ -80,7 +80,7 @@ theorem ret (hI : In S 528 NoG rs [] m0 st.data) {E : Env} {L : SState} {st' : M
 theorem ret0 (hI : In S 528 NoG rs [] m0 st.data) {E : Env} {L : SState} {st' : MachineState}
     (hE : EnvOf E st.data (regsOf 528 m0 [] [])) (hm : Match E L st'.data) (hI' : In S 528 NoG rs [] m0 st'.data)
     (hx : exitChk L 528 rs [] = true) (hpc : st'.pc = Int64.ofBitVec ((Sym.load 0 528 8).eval E))
-    (ha : L.reg .rax = some (.lit 0)) : Eventually (step1 Host.exe) (Goal S m0) st' :=
+    (ha : L.reg .rax = some (.lit 0)) : Eventually (Host.step) (Goal S m0) st' :=
   ret hI hE hm hI' hx hpc (.inl (hm.regs _ _ ha))
 
 omit [Host] in
@@ -93,7 +93,7 @@ theorem as_path (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (F : Fn S 
     (hs : s ≤ (reg m0 .rsi).toNat) (hp1 : Fw 528 m0 st.data 280 8 (reg m0 .rdi + BitVec.ofNat 64 s).toNat)
     (hp2 : Fw 528 m0 st.data 288 8 ((reg m0 .rsi).toNat - s)) {fr1 : Nat} (hp3 : Fw 528 m0 st.data 336 1 fr1) {rt : Nat}
     (hp4 : Fw 528 m0 st.data 338 1 rt) (hrt : rt ≤ 1) (hpc : st.pc = Kraken.label! asPathLabel)
-    (hret : retOf st.data = Host.addrOf (k + 143)) : Eventually (step1 Host.exe) (Goal S m0) st := by
+    (hret : retOf st.data = Host.addrOf (k + 143)) : Eventually (Host.step) (Goal S m0) st := by
   have hsp := base ⟨hr.1, trivial⟩
   have e9 : ∀ {x : Nat}, reg st.data .rdi + BitVec.ofNat 64 x = fr 528 m0 + BitVec.ofNat 64 (280 + x) := fun {x} ↦ by
     rw [hr.2.1, addr_add]
@@ -119,7 +119,7 @@ theorem as_path (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (F : Fn S 
 theorem give (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (F : Fn S 528 480 NoG rs m0) (h : TwoPre S m0)
     (hI : In S 528 NoG rs [] m0 st.data) (hpc : st.pc = Host.addrOf (k + 109))
       (hr : Rg 528 m0 st.data ((.rsp, 8) :: sv))
-    (hs : s ≤ (reg m0 .rsi).toNat) (hS : Sv m0 st.data s) : Eventually (step1 Host.exe) (Goal S m0) st :=
+    (hs : s ≤ (reg m0 .rsi).toNat) (hS : Sv m0 st.data s) : Eventually (Host.step) (Goal S m0) st :=
   fwalk hp F hI hr w109 143 (by decide +kernel) hpc trivial
     ⟨fun _ _ hE hm _ hpc' hI' ↦ as_path hH hp F h hI' (.leaf hE hm (by decide +kernel)) hs
         (fw_copy hE hm (src := 456) (by decide) (by decide +kernel) hS.ptr)
@@ -133,8 +133,8 @@ theorem after_eq (hp : NativeRustcX64.Placed code k) (F : Fn S 528 480 NoG rs m0
     (hpc : st.pc = Host.addrOf (k + 86)) (hr : Rg 528 m0 st.data ((.rsp, 8) :: sv)) (h2 : Its m0 st.data s 2 h s' t' h')
     (cont : ∀ st', In S 528 NoG rs [] m0 st'.data → Its m0 st'.data s 2 h s' t' h' → Sv m0 st'.data s →
       Rg 528 m0 st'.data ((.rsp, 0) :: (.rdi, 64) :: (.rsi, 392) :: sv) → st'.pc = Kraken.label! nextLabel →
-      retOf st'.data = Host.addrOf (k + 65) → Eventually (step1 Host.exe) (Goal S m0) st') :
-    Eventually (step1 Host.exe) (Goal S m0) st := by
+      retOf st'.data = Host.addrOf (k + 65) → Eventually (Host.step) (Goal S m0) st') :
+    Eventually (Host.step) (Goal S m0) st := by
   have kn : ∀ g, g < 2 ^ 8 → h = g → AllOf (fun w ↦ w.r = 0 ∧ w.n = 1 ∧ ∃ v < 2 ^ 8, w.v = .lit v ∧
       Fw 528 m0 st.data w.off 1 v) (kn g) := fun g hg e ↦
     ⟨⟨rfl, rfl, 255, by decide, rfl, h2.tag⟩, ⟨rfl, rfl, 2, by decide, rfl, h2.cp.front⟩,
@@ -145,7 +145,7 @@ theorem after_eq (hp : NativeRustcX64.Placed code k) (F : Fn S 528 480 NoG rs m0
       st'.pc = Kraken.label! nextLabel ∧ retOf st'.data = Host.addrOf (k + 65) →
       againChk L 392 h = true → keepsChk L (cpWs 120) = true → callChk L 64 392 = true →
       copyChk L 456 392 8 = true → L.reg .r12 = some (.load 0 400 8) → L.reg .r14 = some (.lit h) →
-      Eventually (step1 Host.exe) (Goal S m0) st' := fun {_ _ st'} hE hm hI' hpc' ha hk hr' hc c1 c2 ↦
+      Eventually (Host.step) (Goal S m0) st' := fun {_ _ st'} hE hm hI' hpc' ha hk hr' hc c1 c2 ↦
     cont _ hI' (h2.again hE hm (by decide) ha hk)
       ⟨fw_copy hE hm (by decide) hc h2.cp.ptr,
         (congrArg BitVec.toNat (hm.regs _ _ c1)).trans (hE.loadN (r := 0) rfl h2.cp.len (word_lt h2.cp.len)), by
@@ -169,7 +169,7 @@ theorem rounds (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (F : Fn S 5
     ∀ s t h1 s' t' h2 st, (reg m0 .rsi).toNat - s ≤ c → In S 528 NoG rs [] m0 st.data →
       Its m0 st.data s t h1 s' t' h2 → Sv m0 st.data s →
       Rg 528 m0 st.data ((.rsp, 0) :: (.rdi, 64) :: (.rsi, 392) :: sv) → st.pc = Kraken.label! nextLabel →
-      retOf st.data = Host.addrOf (k + 65) → Eventually (step1 Host.exe) (Goal S m0) st := by
+      retOf st.data = Host.addrOf (k + 65) → Eventually (Host.step) (Goal S m0) st := by
   induction c using Nat.strongRecOn with
   | ind c ih =>
   intro s t h1 s' t' h2 st hc hI hT hS hr hpc hret
@@ -220,7 +220,7 @@ theorem rounds (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (F : Fn S 5
   have out : ∀ {E : Env} {L : SState} {st' : MachineState}, EnvOf E st3.data (regsOf 528 m0 [] []) →
       Match E L st'.data → In S 528 NoG rs [] m0 st'.data → st'.pc = Host.addrOf (k + 109) →
       rgChk L ((.rsp, 8) :: sv) = true → firstOverlap 0 456 8 L.mem = none → L.reg .r12 = some (.reg .r12) →
-      L.reg .r14 = some (.reg .r14) → Eventually (step1 Host.exe) (Goal S m0) st' :=
+      L.reg .r14 = some (.reg .r14) → Eventually (Host.step) (Goal S m0) st' :=
     fun hE hm hI' hpc' c1 c2 c3 c4 ↦
       give hH hp F h hI' hpc' (.leaf hE hm c1) hT.pp.le ⟨fw_leaf hE hm (by decide) c2 S3.ptr,
         (congrArg BitVec.toNat (hE.keepR hm c3)).trans S3.len,
@@ -265,12 +265,12 @@ theorem rounds (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (F : Fn S 5
 
 /-- **From the entry to the first call.** -/
 theorem strip_mem (hH : Hyp S S' A) (hp : NativeRustcX64.Placed code k) (hk : Kraken.label! stripPrefixLabel = Host.addrOf k)
-    (h : TwoPre S m0) : Eventually (step1 Host.exe) (Goal S m0) ⟨m0, Kraken.label! stripPrefixLabel⟩ := by
+    (h : TwoPre S m0) : Eventually (Host.step) (Goal S m0) ⟨m0, Kraken.label! stripPrefixLabel⟩ := by
   have F0 : Fn S 528 528 NoG [] m0 :=
     ⟨h.stk, Nat.le_trans (Nat.le_add_right _ _) hH.stk, Nat.le_refl _, fun _ h ↦ (nomatch h), fun _ h ↦ h.elim⟩
   have F : Fn S 528 480 NoG rs m0 := F0.re (by decide) (by decide)
   have rest : ∀ st', st'.pc = Host.addrOf (k + 25) → In S 528 NoG rs [] m0 st'.data → At25 528 .r8 m0 st'.data →
-      Eventually (step1 Host.exe) (Goal S m0) st' := fun st' hpc hI h25 ↦ by
+      Eventually (Host.step) (Goal S m0) st' := fun st' hpc hI h25 ↦ by
     refine fwalk hp F hI h25.rg w25 65 (by decide +kernel) hpc trivial
       ⟨fun E st2 hE hm _ hpc2 hI2 ↦ ?_, fun _ _ _ _ hc _ _ ↦ ?_, trivial⟩
     · obtain ⟨h1, h2, hT, e1⟩ := Two.begin h25 hE hm (c := 392) (c' := 120) (by decide) (by decide +kernel)

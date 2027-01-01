@@ -77,7 +77,7 @@ def Post (B : DataMem → BitVec 64 → Prop) (c : SCtx) (r : Except Fault (Mem 
 
 /-- **The entry**: from `Mem::spread`'s first directive, the pop with the stack `[c]`, or a stop. -/
 def Entry (c : SCtx) (k : Nat) : Prop :=
-  Eventually (step1 Host.exe)
+  Eventually (Host.step)
     (fun st ↦ AtTop c k c.x0 [u32Arg c.m0 .rdx] st ∨ AllocAbort st) ⟨c.m0, Host.addrOf (k + 0)⟩
 
 /-- **The pieces of a call**. -/

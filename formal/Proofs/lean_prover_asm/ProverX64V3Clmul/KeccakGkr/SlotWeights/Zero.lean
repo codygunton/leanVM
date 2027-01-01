@@ -410,7 +410,7 @@ head with nothing zeroed. -/
 theorem edgeM (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) NoH mC (PM rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines)))
         st := by
   have hvars : (mC.envAt k g st.data).vars = g := rfl
@@ -520,7 +520,7 @@ segment's head (`count ≠ 0`) or the end (`count = 0`). -/
 theorem edgeZ (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) zC (PZ rt S σ X lines D m0 sh c) g' st' (rtRel (SwRel σ X lines)) ∧
         lenOf sh - (g' 27).toNat < lenOf sh - (g 27).toNat) ∨
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC

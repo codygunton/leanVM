@@ -93,7 +93,7 @@ theorem msb_var [Kraken.Labels] {env : Env} {g : Nat → BitVec 64} (hv : env.va
 theorem afterWit_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterWit (QWit C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) s := by
+    Eventually (Host.step) (Ended C c x r) s := by
   obtain ⟨e, hres, h5, hp⟩ := hA.p
   have h0 := (exec_res hp hres).1
   have hW := hp.W_err hres
@@ -114,7 +114,7 @@ theorem afterWit_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 theorem faultStr_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH faultStr (QFault C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) s := by
+    Eventually (Host.step) (Ended C c x r) s := by
   obtain ⟨e, hres, hp, h49⟩ := hA.p
   have h0 := (exec_res hp hres).1
   have hW := hp.W_err hres
@@ -194,7 +194,7 @@ theorem faultStr_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 theorem afterSite_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterSite (QFault C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) s := by
+    Eventually (Host.step) (Ended C c x r) s := by
   obtain ⟨e, hres, hp, h49⟩ := hA.p
   refine At2.walk H.hp hA wAfterSite ⟨trivial, trivial⟩ ⟨fun _ ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   have h := PF.next H.he (B := faultStr) rfl rfl rfl hA hp hm hpc (σ := []) (lim := [])
@@ -208,7 +208,7 @@ theorem afterSite_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock
 theorem t177_ended (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH (target 177) (QTarget C c x r 1 dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Ended C c x r) s := by
+    Eventually (Host.step) (Ended C c x r) s := by
   obtain ⟨hp, hnok, hj, -⟩ := hA.p
   obtain ⟨e, hres⟩ : ∃ e, r.cpu C x = .error (.execution e) := by
     revert hj hnok

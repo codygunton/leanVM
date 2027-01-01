@@ -40,8 +40,8 @@ theorem pop_at (hpl : Placed ExecuteMem.code k) {i0 iR oo off : Nat} (WP : PopWa
       writesWithin S1 [(0, 0, 8)] = true → frameFree true [5] [(0, 0, 8)] = true →
       Stop.Ok (c.env st0.data (hintEx hp i) [5] (Host.addrOf (k + iR)).toBitVec) k st1 (.call popLabel iR) →
       reg st1.data .rdi = c.slot oo → reg st1.data .rsi = s1.hs.ptr + BitVec.ofNat 64 (40 * sid) →
-      (reg st1.data .rdx).toNat % 2 ^ 32 = len → reg st1.data .r15 = reg st0.data .r15 → Eventually (step1 Host.exe) R st1) :
-    Eventually (step1 Host.exe) R st0 := by
+      (reg st1.data .rdx).toNat % 2 ^ 32 = len → reg st1.data .r15 = reg st0.data .r15 → Eventually (Host.step) R st1) :
+    Eventually (Host.step) R st0 := by
   obtain ⟨jB, cuts, S0, S1, hw, ⟨hrsp1, hrdi1, hrsi1, hrdx1, hr151, hww1, hff1⟩⟩ := WP
   have hlLt : len < 2 ^ 32 := by have := lt_of_wordAt hlenF; simpa using this
   have hsidLt := H.sidLt
@@ -119,7 +119,7 @@ theorem pop_run (hpl : Placed ExecuteMem.code k) (hG : MemGrowSpec c.rt c.S)
     (hps : popStream s1.r.streams sid len = .ok (vs, streams'))
     (hrun : runHint s.mem s.r h sid =
       (putRun s1.mem b vs).map (·, { s1.r with streams := streams' })) :
-    Eventually (step1 Host.exe) (HintPost c k s L h sid m) st0 := by
+    Eventually (Host.step) (HintPost c k s L h sid m) st0 := by
   obtain ⟨st, es, hst, hes, he, hlenv, hstr⟩ := popStream_ok hps
   refine pop_at hpl WP hoff H hpc hon1 hstep1 hrbx hr14 hrbp hlenF (getElem?_eq_some_iff.mp hst).1
     fun hwf S1 st1 hm1 hrsp1 hww1 hff1 hpc1 hrdi hrsi hrdx h15 ↦ ?_

@@ -115,7 +115,7 @@ theorem rows_run (r : Rd z k T D T (Eqs T D)) (hmal : MallocSpec z.rt Sr) (hre :
     {g : Nat → BitVec 64} {st : MachineState}, i + n + 1 = fss.length →
     AtF z k c68 (fun _ ↦ (res, 24 * fss.length) :: (hr ++ T)) (fun g d ↦ Ro a0 fss.length res i g ∧
       (ArrAt TupE 24 d res (coordsRs (fss.take i)) hr ∧ Eqs T D d)) g st →
-    Eventually (step1 Host.exe) (fun st2 ↦ Rtn z T (coordsRs fss) st2 ∨ AllocStop st2) st := by
+    Eventually (Host.step) (fun st2 ↦ Rtn z T (coordsRs fss) st2 ∨ AllocStop st2) st := by
   have ck := k513
   simp only [Bool.and_eq_true] at ck
   obtain ⟨⟨c1, c2⟩, c3⟩ := ck
@@ -287,7 +287,7 @@ theorem fromTo {rt : Runtime} {S : Nat} (hp : Placed code k)
   have zm : z.m0 = m := hz ▸ rfl
   have zrt : z.rt = rt := hz ▸ rfl
   have zS : z.S = S := hz ▸ rfl
-  have hfin : Eventually (step1 Host.exe) (fun st2 ↦ Rtn z T (coordsRs fss) st2 ∨ AllocStop st2)
+  have hfin : Eventually (Host.step) (fun st2 ↦ Rtn z T (coordsRs fss) st2 ∨ AllocStop st2)
       ⟨m, Host.addrOf k⟩ := by
     have g3 : g0 3 = off s.buf.ptr (24 * fss.length) :=
       (hA.fixed.regs .rdx).trans ((congrArg (reg · .rdx) zm).trans hdx)

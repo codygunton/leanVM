@@ -99,7 +99,7 @@ theorem g_rowsP {l : Label} {S' : Nat} {Pc : RtState → GShape → MachineData 
       st1.data.df = false → Pc σ s st1.data)
     (hQc : ∀ σ s d2, Qc σ s st1.data d2 → RowsPost rt S' σ (fr0 m0 + BitVec.ofNat 64 r.fo) s.fl.push.buf
       s.fl.pull.buf f.push.length f.pull.length push pull (X s) st1.data d2) :
-    Eventually (step1 Host.exe) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st2 => Stp st2 ∨ ∃ g', AtT k S σ0 m0 B
       (fun g' d => GFacts rt σ0 m0 n { rk with fl := some (f.pair push pull) } (padF g') g' d) g' st2) st1 := by
   refine Eventually.mono (g_callG (Sr := S') (l := l) (B := B) (σs := []) (res := []) (padF := padF) (r := r)
     (rk := rk) (r' := { rk with fl := some (f.pair push pull) }) (ws := (r.fo, 48) :: ws) (Pc := Pc) (Qc := Qc)
@@ -257,7 +257,7 @@ theorem f_memB (hp : Placed code k) (hmem : MemoryTo Stp rt Sr) (hSr : memorySta
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + c)) →
       gC [] [] [] ((cutB iA regsA wA bl retA).envAt k g st.data) d2 j = g j)
     (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 c { r0 with fl := some (f.memory fA cnt vs), fs := memVals ov vs } (blksAt bl g')) g' st')
       st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
@@ -410,7 +410,7 @@ theorem f_memIfAnyG (hp : Placed code k) (hmia : MemoryIfAnyTo Stp rt Sr) (hSr :
           (bf + BitVec.ofNat 64 ofl, 8 * fl.length), (fr0 m0 + BitVec.ofNat 64 oa, 24),
           (fr0 m0 + BitVec.ofNat 64 ov, 72)] ++ bP.block 24 ++ bL.block 24) d1 ∧ bf + BitVec.ofNat 64 ofl ≠ 0)
     (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 c { r0 with fl := some (f.memoryIfAny fl fA cnt vs), fs := memVals ov vs } (blksAt bl g'))
         g' st') st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
@@ -568,7 +568,7 @@ theorem f_memIfAnyB (hp : Placed code k) (hmia : MemoryIfAnyTo Stp rt Sr) (hSr :
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + c)) →
       gC [] [] [] ((cutB iA regsA wA bl retA).envAt k g st.data) d2 j = g j)
     (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 c { r0 with fl := some (f.memoryIfAny fl fA cnt vs), fs := memVals ov vs } (blksAt bl g'))
         g' st') st := by
   have hS : 2064 ≤ S := le_trans (Nat.le_add_left _ _) hSr
@@ -658,7 +658,7 @@ theorem f_memIfAnyH (hp : Placed code k) (hmia : MemoryIfAnyTo Stp rt Sr) (hSr :
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + c)) →
       gC [] [] [] ((cutB iA regsA wA bl retA).envAt k g st.data) d2 j = g j)
     (hfew : Few Stp f.push.length f.pull.length := by exact .inr (by decide +kernel)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 c { r0 with fl := some (f.memoryIfAny fl fA cnt vs), fs := memVals ov vs } (blksAt bl g'))
         g' st') st := by
   have hx : (g jb, nb) ∈ blksAt bl g := List.mem_map.mpr ⟨(jb, nb), hjb, rfl⟩
@@ -744,7 +744,7 @@ theorem f_constB (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064
     (hlen : wroteLen Sy rl = true)
     {Q : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 (cutB iA regsA wA (bl ++ [(j, 544)]) retA) (FS rt σ0 m0 r0 fs (bl ++ [(j, 544)]) Q c) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 (fs.map (fun q => (ρ q.1, q.2)) ++ [(oc, constant 0)]) bl Q c) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
@@ -788,7 +788,7 @@ theorem f_dropB (hp : Placed code k) (hdrop : DropFormsSpec rt Sr) (hSr : Sr + 2
     (hA : AtT k S σ0 m0 (cutB iA regsA wA bl retA) (GFacts rt σ0 m0 c { r0 with fs := fs } (blksAt bl g)) g st)
     (hg : ∀ d2 j, (j = 17 ∨ j = 22 ∨ j = 46 ∨ (31 ≤ j ∧ j < 31 + c)) →
       gC [] [] [] ((cutB iA regsA wA bl retA).envAt k g st.data) d2 j = g j) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 c r0 (blksAt bl g')) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨by subst hret; rfl, trivial⟩

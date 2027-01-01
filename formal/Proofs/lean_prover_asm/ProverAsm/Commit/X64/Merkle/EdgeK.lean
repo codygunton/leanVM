@@ -55,7 +55,7 @@ theorem stepK (hp : Placed code k) {g : Nat → BitVec 64} (hpre : NewPre (R (le
     (hS : 608 + Sc Srt ≤ S) (hkf : ProverAsm.Statement.Keccak.KeccakFSpec) {st : MachineState}
     (hA : At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) cK (fact (R (left nl 2 g)) F σ0 m0 nl rw dw lw 2)
       g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 2 g st.data) st := by
+    Eventually (Host.step) (Next k R F S Srt lanes σ0 m0 nl rw dw lw 2 g st.data) st := by
   obtain ⟨σr, hcm, hn, hkf2⟩ := hA.p
   have h0 : (cK.envAt k g st.data).regions[0]? = some (g 17, 616) := by
     show (cK.regions g)[0]? = _

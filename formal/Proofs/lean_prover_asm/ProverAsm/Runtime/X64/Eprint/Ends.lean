@@ -116,7 +116,7 @@ theorem keeps_runs {s0 : MachineState} {G : MachineState → Prop} :
     exact ⟨hr, h3, h5⟩
 
 private theorem laterF_of (ht : Trace t) {B : Nat → Prop} (hB : ∀ i j, i ≤ j → B i → B j) {F : Kept} {s : MachineState}
-    (h : Eventually (step1 Host.exe) (LaterF t p top G B F) s) : LaterF t p top G B F s := fun i hp hi hb hF ↦ by
+    (h : Eventually (Host.step) (LaterF t p top G B F) s) : LaterF t p top G B F s := fun i hp hi hb hF ↦ by
   obtain ⟨j, h1, h2⟩ := h.along_trace ht hi
   obtain ⟨k, h3, h4⟩ := h2 j (Nat.le_trans hp h1) rfl (hB i j h1 hb) (hF.trans fun _ _ ⟨hx, a, b, g1, g2, g3, g4⟩ ↦ ⟨hx, a, b, g1, g2, by omega, g4⟩)
   exact ⟨k, Nat.le_trans h1 h3, h4⟩

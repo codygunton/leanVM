@@ -170,9 +170,9 @@ theorem byte_loop (hp : NativeRustcX64.Placed code k) {A I N : Reg64} {x i f g :
       Free T (UInt8.ofNat x) a (a + j) → st.pc = Host.addrOf (k + i) →
       (∀ st' m, st'.pc = Host.addrOf (k + f) → Kp [I] st.data st'.data → a + m < e →
         reg st'.data I = BitVec.ofNat 64 m → T[a + m]? = some (UInt8.ofNat x) →
-        Free T (UInt8.ofNat x) a (a + m) → Eventually (step1 Host.exe) Q st') →
+        Free T (UInt8.ofNat x) a (a + m) → Eventually (Host.step) Q st') →
       (∀ st', st'.pc = Host.addrOf (k + g) → Kp [I] st.data st'.data → Free T (UInt8.ofNat x) a e →
-        Eventually (step1 Host.exe) Q st') → Eventually (step1 Host.exe) Q st := by
+        Eventually (Host.step) Q st') → Eventually (Host.step) Q st := by
   obtain ⟨he, hlt⟩ := he
   unfold loopShape at hs
   split at hs
@@ -307,7 +307,7 @@ theorem vec_loop (hp : NativeRustcX64.Placed code k) {cl : List Reg64} {A I L : 
       Free T (UInt8.ofNat x) a (a + j) → st.pc = Host.addrOf (k + i) →
       (∀ st' m, st'.pc = Host.addrOf (k + g) → Kp cl st.data st'.data → a + m ≤ e →
         reg st'.data I = BitVec.ofNat 64 m → Free T (UInt8.ofNat x) a (a + m) →
-        Eventually (step1 Host.exe) Q st') → Eventually (step1 Host.exe) Q st := by
+        Eventually (Host.step) Q st') → Eventually (Host.step) Q st := by
   obtain ⟨he, hlt⟩ := he
   unfold vecShape at hs
   split at hs
@@ -406,9 +406,9 @@ theorem nl242 (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b T)
     (h13 : reg st.data .r13 = b) (h15 : reg st.data .r15 = BitVec.ofNat 64 T.length) {e : Nat} (he : e ≤ T.length)
     (hax : reg st.data .rax = BitVec.ofNat 64 e) (hf : Free T 10 0 e) (hpc : st.pc = Host.addrOf (k + 242))
     (found : ∀ st' m, st'.pc = Host.addrOf (k + 260) → Kp nlCl st.data st'.data → m < T.length →
-      reg st'.data .rcx = BitVec.ofNat 64 m → T[m]? = some 10 → Free T 10 0 m → Eventually (step1 Host.exe) Q st')
+      reg st'.data .rcx = BitVec.ofNat 64 m → T[m]? = some 10 → Free T 10 0 m → Eventually (Host.step) Q st')
     (none : ∀ st', st'.pc = Host.addrOf (k + 255) → Kp nlCl st.data st'.data → Free T 10 0 T.length →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   refine PerfCores.ro_walk hp s242 (by decide +kernel) nlCl (by decide +kernel) hpc [] trivial rfl trivial trivial
     trivial trivial ⟨fun st' hr hc hs hk ↦ ?_, fun st' hr hc hs hk ↦ ?_, trivial⟩
   · have h1 : reg st.data .r15 = reg st.data .rax := of_eq hc.1
@@ -446,9 +446,9 @@ theorem nl227 (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b T)
     (hax : reg st.data .rax = BitVec.ofNat 64 e) (hcx : reg st.data .rcx = BitVec.ofNat 64 (T.length - 16))
     (hf : Free T 10 0 e) (hpc : st.pc = Host.addrOf (k + 227))
     (found : ∀ st' m, st'.pc = Host.addrOf (k + 260) → Kp nlCl st.data st'.data → m < T.length →
-      reg st'.data .rcx = BitVec.ofNat 64 m → T[m]? = some 10 → Free T 10 0 m → Eventually (step1 Host.exe) Q st')
+      reg st'.data .rcx = BitVec.ofNat 64 m → T[m]? = some 10 → Free T 10 0 m → Eventually (Host.step) Q st')
     (none : ∀ st', st'.pc = Host.addrOf (k + 255) → Kp nlCl st.data st'.data → Free T 10 0 T.length →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   refine vec_loop hp s227 (cl := [.rax, .rdx, .rsi, .rdi]) (A := .r13) (I := .rax) (L := .rcx) (x := 10) (g := 242)
     (by decide +kernel) (by decide) (a := 0) ⟨Nat.le_refl T.length, by omega⟩ (by omega) e st hT hK
     (h13.trans (BitVec.add_zero _).symm) hax (by rw [hcx, Nat.sub_zero]) (by omega) (by rwa [Nat.zero_add]) hpc
@@ -469,9 +469,9 @@ theorem nl_scan (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b 
       (16 ≤ T.length ∧ reg st.data .rax = 0#64 ∧ reg st.data .rcx = BitVec.ofNat 64 (T.length - 16) ∧
         st.pc = Host.addrOf (k + 227)))
     (found : ∀ st' m, st'.pc = Host.addrOf (k + 260) → Kp nlCl st.data st'.data → m < T.length →
-      reg st'.data .rcx = BitVec.ofNat 64 m → T[m]? = some 10 → Free T 10 0 m → Eventually (step1 Host.exe) Q st')
+      reg st'.data .rcx = BitVec.ofNat 64 m → T[m]? = some 10 → Free T 10 0 m → Eventually (Host.step) Q st')
     (none : ∀ st', st'.pc = Host.addrOf (k + 255) → Kp nlCl st.data st'.data → Free T 10 0 T.length →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   rcases hs with ⟨h0, hcx, hpc⟩ | ⟨h16, e, he, he', hax, hcx, hpc⟩ | ⟨h16, hax, hcx, hpc⟩
   · refine byte_loop hp s192 (A := .r13) (I := .rcx) (N := .r15) (x := 10) (f := 260) (g := 255) (by decide +kernel)
       (by decide) (a := 0) ⟨Nat.le_refl T.length, by omega⟩ 0 st hT (h13.trans (BitVec.add_zero _).symm) hcx
@@ -520,7 +520,7 @@ theorem sp415 (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b T)
     (hg : T[m]? = some 32) (hf : Free T 32 0 m) (hpc : st.pc = Host.addrOf (k + 415))
     (found : ∀ st' m, st'.pc = Host.addrOf (k + 428) → Kp spCl st.data st'.data → m < T.length →
       reg st'.data .r14 = BitVec.ofNat 64 (m + 1) → T[m]? = some 32 → Free T 32 0 m →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   obtain ⟨rg, hrg⟩ : ∃ rg, rg = [(b + BitVec.ofNat 64 m, 1)] := ⟨_, rfl⟩
   have e1 : (Sym.bin .add .W64 (.reg .rdi) (.reg .rax)).eval (roE st.data rg) = BitVec.ofNat 64 m := by
     rw [add64]
@@ -560,9 +560,9 @@ theorem sp397 (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b T)
     (hsi : reg st.data .rsi = BitVec.ofNat 64 e) (hf : Free T 32 0 e) (hpc : st.pc = Host.addrOf (k + 397))
     (found : ∀ st' m, st'.pc = Host.addrOf (k + 428) → Kp spCl st.data st'.data → m < T.length →
       reg st'.data .r14 = BitVec.ofNat 64 (m + 1) → T[m]? = some 32 → Free T 32 0 m →
-      Eventually (step1 Host.exe) Q st')
-    (none : ∀ st', st'.pc = Host.addrOf (k + 727) → Kp spCl st.data st'.data → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st')
+    (none : ∀ st', st'.pc = Host.addrOf (k + 727) → Kp spCl st.data st'.data → Eventually (Host.step) Q st') :
+    Eventually (Host.step) Q st := by
   refine PerfCores.ro_walk hp s397 (by decide +kernel) spCl (by decide +kernel) hpc [] trivial rfl trivial trivial
     trivial trivial ⟨fun st' hr hc hs hk ↦ none st' hs hk, fun st' hr hc hs hk ↦ ?_, trivial⟩
   have h1 : reg st.data .rdx ≠ reg st.data .rsi := of_ne hc.1
@@ -603,9 +603,9 @@ theorem sp382 (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b T)
     (hf : Free T 32 0 e) (hpc : st.pc = Host.addrOf (k + 382))
     (found : ∀ st' m, st'.pc = Host.addrOf (k + 428) → Kp spCl st.data st'.data → m < T.length →
       reg st'.data .r14 = BitVec.ofNat 64 (m + 1) → T[m]? = some 32 → Free T 32 0 m →
-      Eventually (step1 Host.exe) Q st')
-    (none : ∀ st', st'.pc = Host.addrOf (k + 727) → Kp spCl st.data st'.data → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st')
+    (none : ∀ st', st'.pc = Host.addrOf (k + 727) → Kp spCl st.data st'.data → Eventually (Host.step) Q st') :
+    Eventually (Host.step) Q st := by
   refine vec_loop hp s382 (cl := [.rsi, .r8, .r9, .r10]) (A := .rcx) (I := .rsi) (L := .rdi) (x := 32) (g := 397)
     (by decide +kernel) (by decide) (a := 0) ⟨Nat.le_refl T.length, by omega⟩ (by omega) e st hT hK
     (hcx.trans (BitVec.add_zero _).symm) hsi (by rw [hdi, Nat.sub_zero]) (by omega) (by rwa [Nat.zero_add]) hpc
@@ -623,9 +623,9 @@ theorem sp_scan (hp : NativeRustcX64.Placed code k) (hT : TextAt st.data.dmem b 
     (hpc : st.pc = Host.addrOf (k + 343))
     (found : ∀ st' m, st'.pc = Host.addrOf (k + 428) → Kp spCl st.data st'.data → m < T.length →
       reg st'.data .r14 = BitVec.ofNat 64 (m + 1) → T[m]? = some 32 → Free T 32 0 m →
-      Eventually (step1 Host.exe) Q st')
-    (none : ∀ st', st'.pc = Host.addrOf (k + 727) → Kp spCl st.data st'.data → Eventually (step1 Host.exe) Q st') :
-    Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st')
+    (none : ∀ st', st'.pc = Host.addrOf (k + 727) → Kp spCl st.data st'.data → Eventually (Host.step) Q st') :
+    Eventually (Host.step) Q st := by
   have v1 : ∀ rg, (Sym.bin .add .W64 (.reg .r11) (.reg .rax)).eval (roE st.data rg) = b := fun rg ↦ by
     rw [add64]
     show reg st.data .r11 + reg st.data .rax = _

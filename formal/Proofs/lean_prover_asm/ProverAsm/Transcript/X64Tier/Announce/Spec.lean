@@ -105,7 +105,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sr : Nat} {σ : RtState} {sponge : S
 
 /-- **The sizes loaded**: the state before the first scalar, from the start's. -/
 theorem start_step (hp : Placed code k) (hS : 16 ≤ S) (h : AnnouncePre rt S σ sponge m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 3014) ∧ Base rt S σ st.data ∧
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 3014) ∧ Base rt S σ st.data ∧
       rspOf st.data = rspOf m ∧ Kept m.dmem st.data.dmem ∧
       SameOutside m.dmem st.data.dmem (InRange (frameAt m 192) 8) ∧
       St rt S σ st.data σ sponge [] ⟨0, 1⟩ st.data ∧ RegsHold st.data (vS m) (rspR :: s0.regs) st.data ∧
@@ -244,9 +244,9 @@ theorem start_step (hp : Placed code k) (hS : 16 ≤ S) (h : AnnouncePre rt S σ
 
 /-- Runs one after the other, each to its goal or a stop. -/
 theorem ev_then {P Q : MachineState → Prop} {st : MachineState}
-    (h : Eventually (step1 Host.exe) (fun st ↦ P st ∨ AllocStop st) st)
-    (f : ∀ st, P st → Eventually (step1 Host.exe) (fun st ↦ Q st ∨ AllocStop st) st) :
-    Eventually (step1 Host.exe) (fun st ↦ Q st ∨ AllocStop st) st :=
+    (h : Eventually (Host.step) (fun st ↦ P st ∨ AllocStop st) st)
+    (f : ∀ st, P st → Eventually (Host.step) (fun st ↦ Q st ∨ AllocStop st) st) :
+    Eventually (Host.step) (fun st ↦ Q st ∨ AllocStop st) st :=
   h.bind fun st1 h1 => h1.elim (f st1) fun hs => .done _ (.inr hs)
 
 /-- **One scalar**, the new sponge and proof as variables. -/
@@ -256,7 +256,7 @@ theorem one_step (hp : Placed code k) (hRS : ReserveGrowSpec rt Sr) (hSr : Sr + 
     (hpc : st.pc = Host.addrOf (k + s.i)) (hst : St rt S σ m σ1 sponge proof pv st.data)
     (hr : RegsHold m v (rspR :: s.regs) st.data) (hg : sponge.ground = none) (hn : sponge.pending.length = s.n)
     (hj : proof.length = 24 * j) (hj8 : j < 8) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ s' p' σ' pv', st'.pc = Host.addrOf (k + s.iN) ∧
+    Eventually (Host.step) (fun st' ↦ (∃ s' p' σ' pv', st'.pc = Host.addrOf (k + s.iN) ∧
       St rt S σ m σ' s' p' pv' st'.data ∧ RegsHold m v (rspR :: s.regsN) st'.data ∧
       s' = observed sponge (sizeE (v s.val)) ∧ p' = proof ++ (sizeE (v s.val)).toBytes ∧ s'.ground = none ∧
       s'.pending.length = s.n + 1 ∧ p'.length = 24 * (j + 1)) ∨ AllocStop st') st := by
@@ -290,7 +290,7 @@ theorem sites_step (hp : Placed code k) (hD : DuplexSpec) (hRS : ReserveGrowSpec
     (hSd : duplexStack + 16 ≤ S) (hb : Base rt S σ m) {v : Nat → BitVec 64} (hw : WordsHold m v [w6, w7] m)
     (hg : sponge.ground = none) (hn : sponge.pending = []) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3014))
     (hst : St rt S σ m σ sponge [] ⟨0, 1⟩ st.data) (hr : RegsHold m v (rspR :: s0.regs) st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 3265) ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + 3265) ∧
       After rt S σ m v (announced sponge [v 20, v 21, v 22, v 23, v 24, v 25, v 26, v 27])
         (announcedBytes [v 20, v 21, v 22, v 23, v 24, v 25, v 26, v 27]) r8 st'.data) ∨ AllocStop st') st := by
   have hw7 : WordsHold m v [w7] m := fun w hm => hw w (List.mem_cons_of_mem _ hm)
@@ -345,7 +345,7 @@ theorem sites_step (hp : Placed code k) (hD : DuplexSpec) (hRS : ReserveGrowSpec
 theorem end_step (hp : Placed code k) (hb : Base rt S σ m) {v : Nat → BitVec 64} {σ' : RtState} {proof : List UInt8}
     {pv : VecHdr} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 3265))
     (hst : St rt S σ m σ' sponge proof pv st.data) (hr : RegsHold m v (rspR :: r8) st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 3267) ∧ st'.data.df = false ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 3267) ∧ st'.data.df = false ∧
       rspOf st'.data = rspOf m ∧ reg st'.data .rbp = BitVec.ofNat 64 (2 ^ 61 - 1) ∧
       rt.Inv σ' st'.data.dmem ∧ LiveApart σ' st'.data.dmem ∧ GotSlots σ' st'.data.dmem ∧
       ProverStateAt σ' st'.data.dmem (frameAt m 960) sponge proof [] (heapOf pv) ∧

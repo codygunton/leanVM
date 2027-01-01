@@ -82,8 +82,8 @@ theorem emp_call (c : Env0 rt S σ0 dim m0) {Sc : Nat} (hSc : 6648 + Sc ≤ S) (
     (hdx : reg st.data .rdx = BitVec.ofNat 64 2048) (hsi : reg st.data .rsi = 0) (hdf : st.data.df = false)
     (h15 : reg st.data .r15 = reg d0 .r15) (hpc : PcOk env (.call "memset") next st) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = next → Emp rt S σ0 dim m0 σ B P T i (t + 1) st'.data →
-      (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hemp := h.emp
   have hs' : SameOutside d0.dmem st.data.dmem (InRange (frameLo m0) 448) := fun p hp => hs p fun h' => hp (by
     unfold InRange at h' ⊢; omega)
@@ -120,7 +120,7 @@ include hp c hSc hms
 omit hSc hms in
 /-- **`b54`**: the buffer full of the row's tables, then the copy. -/
 theorem b54_ok {st : MachineState} (h : Emp rt S σ0 dim m0 σ B P T i 3 st.data)
-    (hpc : st.pc = Host.addrOf (k + b54Offset)) : Eventually (step1 Host.exe) (D2 k rt S σ0 dim m0 σ B P T i) st := by
+    (hpc : st.pc = Host.addrOf (k + b54Offset)) : Eventually (Host.step) (D2 k rt S σ0 dim m0 σ B P T i) st := by
   have hwf := frame_wf c h.traj
   refine exec_at (b54_in_code.trans hp.1 (by simp [b54])) u54.run hwf (fun _ h => by rw [u54_exit] at h; cases h)
     hpc (frame_match h.rsp) fun s hm hpc' => ?_
@@ -148,8 +148,8 @@ theorem rbx_call {t : Nat} (ht : t < 3) {b : List Directive} {off : Nat} (hb : b
     {st : MachineState} (h : Emp rt S σ0 dim m0 σ B P T i t st.data) (hpc : st.pc = Host.addrOf (k + off))
     (hbx : reg st.data .rbx = (Kraken.label! "memset").toBitVec) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + off + b.length) → Emp rt S σ0 dim m0 σ B P T i (t + 1) st'.data →
-      reg st'.data .rbx = (Kraken.label! "memset").toBitVec → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      reg st'.data .rbx = (Kraken.label! "memset").toBitVec → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hr := c.rsp
   have hS := c.hS
   have hlo := c.frameLo_toNat
@@ -173,7 +173,7 @@ theorem rbx_call {t : Nat} (ht : t < 3) {b : List Directive} {off : Nat} (hb : b
 /-- **`b53`**: part 2 cleared, then `b54`. -/
 theorem b53_ok {st : MachineState} (h : Emp rt S σ0 dim m0 σ B P T i 2 st.data)
     (hpc : st.pc = Host.addrOf (k + b53Offset)) (hbx : reg st.data .rbx = (Kraken.label! "memset").toBitVec) :
-    Eventually (step1 Host.exe) (D2 k rt S σ0 dim m0 σ B P T i) st := by
+    Eventually (Host.step) (D2 k rt S σ0 dim m0 σ B P T i) st := by
   obtain ⟨hbx', hdx, hsi, hdi, hsp, hk⟩ := u53_regs
   exact rbx_call c hSc hms (t := 2) (by omega) (b53_in_code.trans hp.1 (by simp [b53])) (u53.run.trans
     (by rw [u53_exit])) hdx hsi hdi rfl hsp hbx' (hk .r15 (by simp)) u53_mem h hpc hbx fun s hpc' hE _ =>
@@ -182,7 +182,7 @@ theorem b53_ok {st : MachineState} (h : Emp rt S σ0 dim m0 σ B P T i 2 st.data
 /-- **`b52`**: part 1 cleared, then part 2 (`b53`). -/
 theorem b52_ok {st : MachineState} (h : Emp rt S σ0 dim m0 σ B P T i 1 st.data)
     (hpc : st.pc = Host.addrOf (k + b52Offset)) (hbx : reg st.data .rbx = (Kraken.label! "memset").toBitVec) :
-    Eventually (step1 Host.exe) (D2 k rt S σ0 dim m0 σ B P T i) st := by
+    Eventually (Host.step) (D2 k rt S σ0 dim m0 σ B P T i) st := by
   obtain ⟨hbx', hdx, hsi, hdi, hsp, hk⟩ := u52_regs
   exact rbx_call c hSc hms (t := 1) (by omega) (b52_in_code.trans hp.1 (by simp [b52])) (u52.run.trans
     (by rw [u52_exit])) hdx hsi hdi rfl hsp hbx' (hk .r15 (by simp)) u52_mem h hpc hbx fun s hpc' hE hbx2 =>
@@ -191,7 +191,7 @@ theorem b52_ok {st : MachineState} (h : Emp rt S σ0 dim m0 σ B P T i 1 st.data
 /-- **`b51`**: part 0 cleared (the row has no entries past its first), then part 1 (`b52`). -/
 theorem b51_ok {st : MachineState} (h : Emp rt S σ0 dim m0 σ B P T i 0 st.data)
     (hpc : st.pc = Host.addrOf (k + b51Offset)) (h13 : reg st.data .r13 = fbase m0 + BitVec.ofNat 64 440) :
-    Eventually (step1 Host.exe) (D2 k rt S σ0 dim m0 σ B P T i) st := by
+    Eventually (Host.step) (D2 k rt S σ0 dim m0 σ B P T i) st := by
   have hr := c.rsp
   have hS := c.hS
   have hlo := c.frameLo_toNat

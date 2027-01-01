@@ -601,7 +601,7 @@ theorem cp1_step (hp : Placed code k) (hS : 128 ≤ S) (hpre : QuicksortPre rt S
     {ℓ pp : Nat} {A cur B : List Nat} {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (Out σ S m0) (Hv m0) cp1
       (Pq rt σ S m0 cp1 (PCP1 L ℓ m0 sizes xs A cur B e c sp pp)) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) w16
         (Pq rt σ S m0 w16 (PW16 (qP sizes cur pp) L ℓ m0 sizes xs A cur B e c sp pp 0)) g st (rtRel σ.own)) ∨
       (∃ g, At2 k m0 128 (Out σ S m0) (Hv m0) w4

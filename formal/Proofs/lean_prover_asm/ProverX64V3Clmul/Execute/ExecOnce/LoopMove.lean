@@ -206,13 +206,13 @@ theorem hdr_call (he : Entry c) (hl : EoLabs c) {A B : Cut2} {mA : List (Nat × 
       ¬ σ'.own (b + BitVec.ofNat 64 i) ∧ ¬ scratch st1.data c.S (b + BitVec.ofNat 64 i) ∧
         ¬ InRegions old (b + BitVec.ofNat 64 i))
     {Stp : MachineState → Prop} {Pc : MachineData → Prop} {Qc : MachineData → MachineData → Prop}
-    (hspec : ∀ m, Pc m → Eventually (step1 Host.exe) (fun st ↦
+    (hspec : ∀ m, Pc m → Eventually (Host.step) (fun st ↦
       (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Qc m st.data) ∨ Stp st) ⟨m, Kraken.Labels.label! l⟩)
     (hPc : Pc st1.data)
     (hQ : ∀ d2, Qc st1.data d2 → (∃ σ'', RtPostRel c.rt c.S σ' σ''
         (fun p ↦ InRange (c.fr.base + BitVec.ofNat 64 o) n p ∨ InRegions old p) (InRegions old) st1.data d2) ∧
       P' (gC σ [] resM (A.envAt k g st.data) d2) d2) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtD k c D B P' g' st2) ∨ Stp st2) st1 := by
+    Eventually (Host.step) (fun st2 ↦ (∃ g', AtD k c D B P' g' st2) ∨ Stp st2) st1 := by
   have hrs : A.rs = baseRs ++ ([(52, 32), (156, 16)] ++ mA) := hrsA.trans (List.append_assoc _ _ _)
   have hrs' : B.rs = baseRs ++ [(52, 32), (156, 16)] := hrsB
   have h0 := region0 hrs hA

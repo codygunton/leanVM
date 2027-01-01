@@ -67,10 +67,10 @@ theorem hint_loop (h : SHyp c) (hp : Placed code c.k) (hdec : DecodeHintSpec c.r
     (hpush : PushMutSpecH ProverX64V3Clmul.Isa.IsaRHintPushMut.entryLabel 40 c.rt c.S)
     (hins : HintsInsertSpec c.H c.rt c.S) (hdrop : RHintVecDropSpec c.rt c.S)
     {Q : MachineState → Prop} {y : BitVec 64}
-    (kMap : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s)
-    (kIns : ∀ g s, AtS c ins (PIns c) g s → g 60 = y → Eventually (step1 Host.exe) Q s)
+    (kMap : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (Host.step) Q s)
+    (kIns : ∀ g s, AtS c ins (PIns c) g s → g 60 = y → Eventually (Host.step) Q s)
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c hint (PHint c) g s) (hy : g 60 = y) :
-    Eventually (step1 Host.exe) Q s := by
+    Eventually (Host.step) Q s := by
   refine NativeRustcX64.Sym.loop
     (fun n s ↦ ∃ g, AtS c hint (PHint c) g s ∧ (g 73).toNat = n ∧ g 60 = y)
     (fun n s hI ↦ ?_) ⟨g, hA, rfl, hy⟩
@@ -120,15 +120,15 @@ theorem lists_loop (h : SHyp c) (hp : Placed code c.k) (hdec : DecodeHintSpec c.
     (hins : HintsInsertSpec c.H c.rt c.S) (hdrop : RHintVecDropSpec c.rt c.S)
     (hdropO : OptRHintVecDropSpec c.rt c.S)
     (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.rhintSym 8 40 c.rt c.S) {Q : MachineState → Prop}
-    (kMap : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s)
-    (kL91 : ∀ g s, AtS c l91 (PL91 c) g s → Eventually (step1 Host.exe) Q s)
+    (kMap : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (Host.step) Q s)
+    (kL91 : ∀ g s, AtS c l91 (PL91 c) g s → Eventually (Host.step) Q s)
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c head4 (PHead4 c) g s) :
-    Eventually (step1 Host.exe) Q s := by
+    Eventually (Host.step) Q s := by
   refine NativeRustcX64.Sym.loop
     (fun n s ↦ ∃ g, AtS c head4 (PHead4 c) g s ∧ (g 60).toNat = n)
     (fun n s hI ↦ ?_) ⟨g, hA, rfl⟩
   obtain ⟨g, hA, rfl⟩ := hI
-  have kMap' : ∀ g' s', AtS c errMap (PErrMap c) g' s' → Eventually (step1 Host.exe)
+  have kMap' : ∀ g' s', AtS c errMap (PErrMap c) g' s' → Eventually (Host.step)
       (fun s'' ↦ Q s'' ∨ ∃ n' < (g 60).toNat, ∃ g, AtS c head4 (PHead4 c) g s'' ∧ (g 60).toNat = n')
       s' :=
     fun g' s' h' ↦ (kMap g' s' h').mono fun _ hq ↦ .inl hq
@@ -174,10 +174,10 @@ theorem phaseF (h : SHyp c) (hp : Placed code c.k) (hdec : DecodeHintSpec c.rt c
     (hdropO : OptRHintVecDropSpec c.rt c.S)
     (hvw : Callees.VecWith.VwSpecAl Callees.VecWith.rhintSym 8 40 c.rt c.S)
     (hvwO : Callees.VecWith.VwSpecAl Callees.VecWith.opSym 8 48 c.rt c.S) {Q : MachineState → Prop}
-    (kMap : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s)
-    (kVwOp : ∀ g s, AtS c vwOp (PVwOp c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c group (PGroup c) g s → Eventually (step1 Host.exe) Q s := by
-  have kL91 : ∀ g s, AtS c l91 (PL91 c) g s → Eventually (step1 Host.exe) Q s := fun g s hA ↦
+    (kMap : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (Host.step) Q s)
+    (kVwOp : ∀ g s, AtS c vwOp (PVwOp c) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c group (PGroup c) g s → Eventually (Host.step) Q s := by
+  have kL91 : ∀ g s, AtS c l91 (PL91 c) g s → Eventually (Host.step) Q s := fun g s hA ↦
     At2.walk hp hA wL91 ⟨trivial, rfl, trivial⟩
       ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ kMap _ s1 (l91_errMap h hA hm hc.1 hpc),
         fun s1 ⟨hm, hc, hpc⟩ ↦ (l91_vwOp h hvwO hA hm hc.1 hpc).bind fun s2 h2 ↦ kVwOp _ s2 h2,

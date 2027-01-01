@@ -75,7 +75,7 @@ structure Rd [Kraken.Labels] (rt : Runtime) (S : Nat) (σ0 : RtState) (R : List 
 def More [Host] (rt : Runtime) (S k : Nat) (σ0 : RtState) (R : List Blk) (m0 : MachineData) (n : Nat) : Prop :=
   ∀ σ P C N M (st : MachineState), n < N.toNat → Lp rt S σ0 R m0 8 σ P C N M st.data →
     (st.pc = Host.addrOf (k + 216) ∧ Ini C st.data ∨ st.pc = Host.addrOf (k + 226)) →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st
+      Eventually (Host.step) (Goal rt S σ0 m0) st
 
 end
 
@@ -159,7 +159,7 @@ theorem next (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (m
     (h1 : lf.S.reg .rsp = some (.ptr 0 ((8 : Nat) : Int)))
     (h2 : lf.S.reg .rbp = some (.ptr 0 ((560 - 8 : Nat) : Int))) (h3 : keepsAll [.r13, .rbx, .r14, .rcx] lf.S = true)
     (h4 : ((List.range 8).all fun i ↦ decide (findWrite 0 (472 + i) lf.S.mem = some (x, i))) = true)
-    (hstop : lf.stop = .at 216) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st1 := by
+    (hstop : lf.stop = .at 216) : Eventually (Host.step) (Goal rt S σ0 m0) st1 := by
   have hk : ∀ r ∈ [Reg64.r13, .rbx, .r14, .rcx], reg st1.data r = reg st.data r := fun r hr ↦
     hf.hm.regs r _ (of_decide_eq_true (List.all_eq_true.mp h3 r hr))
   have hpc := hf.pc
@@ -171,7 +171,7 @@ theorem next (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (m
   rcases hq with rfl | rfl | rfl | rfl <;> simp
 
 theorem at349 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (more : More rt S k σ0 R m0 n) (hn : n < N.toNat)
-    (hpc : st.pc = Host.addrOf (k + 349)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 349)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hv : ∀ {ret : BitVec 64}, (Sym.load 0 472 8).eval (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data ret) ≠ 0#64 :=
     fun {ret} ↦ by rw [h.st.fl (o := 472) (x := M) (by simp)]; exact h.hM
   exact h.st.go0 (n := 1) c hp w349 hpc 0 (exW P C N) [] [(0, 472, 480)] (hr0 h.st)
@@ -181,7 +181,7 @@ theorem at349 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (
         (by decide +kernel) rfl, trivial⟩
 
 theorem at346 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (more : More rt S k σ0 R m0 n) (hn : n < N.toNat)
-    (hpc : st.pc = Host.addrOf (k + 346)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st :=
+    (hpc : st.pc = Host.addrOf (k + 346)) : Eventually (Host.step) (Goal rt S σ0 m0) st :=
   h.st.go0 (n := 1) c hp w346 hpc 0 (exL P C N M) [] [] (hr0 h.st)
     ⟨fun st1 hf ↦ more σ P C N M st1 hn (h.leaf hf rfl rfl (by decide +kernel))
         (.inl ⟨hf.pc, hi.of_reg (hf.hm.regs .rcx _ rfl)⟩),
@@ -189,7 +189,7 @@ theorem at346 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (
       trivial⟩
 
 theorem at356 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (more : More rt S k σ0 R m0 n) (hn : n < N.toNat)
-    (hpc : st.pc = Host.addrOf (k + 356)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 356)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   refine h.st.go0 (n := 1) c hp w356 hpc 0 (exW P C N) [] [(0, 472, 480)] (hr0 h.st) ⟨fun st1 hf ↦ ?_, trivial⟩
   refine next h hi more hn hf (.ite (.cmp .eq .W8 (.load 0 464 1) (.lit 0)) (.lit 18446744073709551615)
     (.load 0 472 8)) ?_ rfl rfl (by decide +kernel) (by decide +kernel) rfl
@@ -203,7 +203,7 @@ theorem at356 (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hi : Ini C st.data) (
 /-- **After a read** of RAX bytes. -/
 theorem at329 (D : Deps Rt S tb e s) (h : Rd rt S σ0 R m0 8 σ P C N M X st.data)
     (hc : (reg st.data .rax).toNat ≤ (reg st.data .r13).toNat) (more : More rt S k σ0 R m0 N.toNat)
-    (hpc : st.pc = Host.addrOf (k + 329)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 329)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have hroom := h.room
   have hC := C.isLt
   have hN : ((Sym.bin .add .W64 (.reg .rax) (.reg .r14)).eval
@@ -264,13 +264,13 @@ theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Pro
     (hax : reg st.data .rax = e) (hen : ErrnoOwned σ st.data.dmem e) (hpc : st.pc = Host.addrOf (k + 313))
     (again : ∀ st', st'.pc = Host.addrOf (k + 304) → Rd rt S σ0 R m0 8 σ P C N M X st'.data →
       reg st'.data .r12 = P + BitVec.ofNat 64 N.toNat → OwnSame σ st.data st'.data → Interrupted st.data.dmem e →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st') : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      Eventually (Host.step) (Goal rt S σ0 m0) st') : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   -- What follows once `OS_FUNCTIONS` is std's table.
   have from318 : ∀ st', st'.pc = Host.addrOf (k + 318) → Rd rt S σ0 R m0 8 σ P C N M X st'.data →
       reg st'.data .r12 = P + BitVec.ofNat 64 N.toNat → OwnSame σ st.data st'.data →
       WordAt st'.data.dmem osf 8 (la hrkOsTable).toNat →
       reg st'.data .r15 = ((BitVec.ofNat 64 (wordOf st.data.dmem e 4)).setWidth 32).signExtend 64 →
-      Eventually (step1 Host.exe) (Goal rt S σ0 m0) st' := fun st1 hpc1 h1 h121 ho1 hosf h15 ↦ by
+      Eventually (Host.step) (Goal rt S σ0 m0) st' := fun st1 hpc1 h1 h121 ho1 hosf h15 ↦ by
     obtain ⟨t1, t2⟩ := c.tab_rd h1.st.body
     refine h1.st.go c hp w318 [] [(osf, 8), (la hrkOsTable, 24)] hpc1 322 (exR P C N M (reg m0 .rdi) X) [] [(0, 0, 8)]
       (hr0 h1.st) (fun _ h ↦ nomatch h) .nil (fun r hr ↦ ?_) ⟨rfl, rfl, trivial⟩ (fun w hw ↦ ?_) trivial trivial
@@ -363,7 +363,7 @@ theorem failed (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Pro
 theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) : ∀ n σ (st : MachineState), Rt.Left σ st.data.dmem n →
       Rd rt S σ0 R m0 8 σ P C N M X st.data → reg st.data .r12 = P + BitVec.ofNat 64 N.toNat →
-      st.pc = Host.addrOf (k + 304) → Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+      st.pc = Host.addrOf (k + 304) → Eventually (Host.step) (Goal rt S σ0 m0) st := by
   intro n
   induction n using Nat.strongRecOn with
   | ind n ih =>
@@ -426,7 +426,7 @@ theorem reads (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
 /-- The address and the size, at most `2 ^ 63 - 1`. -/
 theorem at296 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Rq rt S σ0 R m0 8 σ P C N M st.data)
-    (hpc : st.pc = Host.addrOf (k + 296)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 296)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   refine h.st.go0 (n := 1) c hp w296 hpc 0 (exQ P C N M (reg m0 .rdi)) [] [(0, 448, 456)] (hr0 h.st)
     ⟨fun st1 hf ↦ ?_, trivial⟩
   have h13 := hf.hm.regs .r13 (.ite (.not (.cmp .ult .W64 (.reg .r13) (.lit 9223372036854775807)))
@@ -451,7 +451,7 @@ theorem at296 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
 /-- The size, at most the next read's. -/
 theorem at290 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Rq rt S σ0 R m0 8 σ P C N M st.data)
-    (hpc : st.pc = Host.addrOf (k + 290)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 290)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   refine h.st.go0 (n := 1) c hp w290 hpc 0 (exQ P C N M (reg m0 .rdi)) [] [(0, 440, 448)] (hr0 h.st)
     ⟨fun st1 hf ↦ ?_, trivial⟩
   have h13 := hf.hm.regs .r13 (.ite (.not (.cmp .ult .W64 (.reg .r13) (.load 0 472 8))) (.load 0 472 8) (.reg .r13)) rfl
@@ -470,7 +470,7 @@ passes. -/
 theorem at274 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hin : Ini C st.data)
     (hfree : 32 ≤ C.toNat - N.toNat)
-    (hpc : st.pc = Host.addrOf (k + 274)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 274)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   obtain ⟨hle, hlt⟩ := h.lt
   have e1 : ((Sym.bin .add .W64 (.reg .r14) (.lit 32)).eval
       (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec)).toNat = N.toNat + 32 := by
@@ -532,7 +532,7 @@ theorem blocked (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Pr
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk q X.toNat) [(504, N), (472, M), (16, q)] [] st.data)
     (hM : M ≠ 0#64) (hX : N.toNat + 32 ≤ X.toNat) (h13 : reg st.data .r13 = reg m0 .rdi) (h14 : reg st.data .r14 = N)
     (h15 : reg st.data .r15 = X) (hpc : st.pc = Host.addrOf (k + 265)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st := by
   refine h.go0 (n := 1) c hp w265 hpc 0 [(504, N), (472, M)] [] [(0, 456, 464), (0, 488, 504)] (hr0 h)
     ⟨fun st1 hf ↦ ?_, trivial⟩
   have w1 := hf.fw 488 (.reg .r15) 8 (lt8 _) (by decide) (by decide +kernel)
@@ -562,7 +562,7 @@ theorem grown (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
     (h : St rt S 560 σ0 [] R (hd m0) m0 8 σ (bufBlk q X.toNat) [(504, N), (472, M), (16, q)] [] st.data)
     (hw : WordAt st.data.dmem (fr 560 m0 + BitVec.ofNat 64 8) 8 0) (hM : M ≠ 0#64) (hX : N.toNat + 32 ≤ X.toNat)
     (h13 : reg st.data .r13 = reg m0 .rdi) (h14 : reg st.data .r14 = N) (h15 : reg st.data .r15 = X)
-    (hpc : st.pc = Host.addrOf (k + 263)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 263)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have h0 : (Sym.load 0 8 4).eval (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec) =
       BitVec.ofNat 64 0 := load_fr (word_low hw (by decide) (by decide))
   refine h.go0 (n := 1) c hp w263 hpc 0 [(504, N), (472, M), (16, q)] [] [] (hr0 h)
@@ -578,7 +578,7 @@ theorem grown (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
 theorem at245 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hin : Ini C st.data)
     (hal : (reg st.data .rax).setWidth 8 = 0#8 → 32 ≤ C.toNat - N.toNat) (hpc : st.pc = Host.addrOf (k + 245)) :
-    Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    Eventually (Host.step) (Goal rt S σ0 m0) st := by
   obtain ⟨hle, hlt⟩ := h.lt
   refine h.st.go0 (n := 1) c hp w245 hpc 263 (exL P C N M) [] [(0, 0, 8), (0, 432, 440)] (hr0 h.st)
     ⟨fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, fun st1 hf ↦ ?_, trivial⟩
@@ -670,7 +670,7 @@ theorem probe (D : Deps Rt S tb e s) {j : Nat}
     (h : St rt S 560 σ0 [] R (hd m0) m0 0 σ (bufBlk P C.toNat) (exL P C N M) [] st.data) (hle : N.toNat ≤ C.toNat)
     (hsi : reg st.data .rsi = fr 560 m0 + BitVec.ofNat 64 488)
     (hpc : st.pc = Kraken.label! probeFileLabel ∧ retOf st.data = Host.addrOf (k + j)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧ ∃ σ' P' C' N',
+    Eventually (Host.step) (fun st' ↦ (st'.pc = Host.addrOf (k + j) ∧ ∃ σ' P' C' N',
       St rt S 560 σ0 [] R (hd m0) m0 8 σ' (bufBlk P' C'.toNat) (exL P' C' N' M) [] st'.data ∧ N'.toNat ≤ C'.toNat ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       ((reg st'.data .rax = 0#64 ∧ N'.toNat = N.toNat + (reg st'.data .rdx).toNat) ∨
@@ -706,7 +706,7 @@ theorem probe (D : Deps Rt S tb e s) {j : Nat}
 /-- **One more probe**, when the first allocation is full. -/
 theorem at226 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data)
-    (hpc : st.pc = Host.addrOf (k + 226)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 226)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   refine h.st.go0 (n := 1) c hp w226 hpc 230 (exL P C N M) [] [(0, 0, 8)] (hr0 h.st) ⟨fun st1 hf ↦ ?_, trivial⟩
   have h1 := h.leaf hf (d := 0) rfl rfl (by decide +kernel)
   refine Eventually.bind (probe c D h1.st h.le ((hf.hm.regs .rsi _ rfl).trans (eval_ptr (sz := 568) rfl 488)) hf.pc)
@@ -784,7 +784,7 @@ theorem at226 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
 
 theorem at216 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (more : More rt S k σ0 R m0 N.toNat) (h : Lp rt S σ0 R m0 8 σ P C N M st.data) (hin : Ini C st.data)
-    (hpc : st.pc = Host.addrOf (k + 216)) : Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 216)) : Eventually (Host.step) (Goal rt S σ0 m0) st := by
   have room : ∀ {st1 : MachineState}, reg st1.data .rax = (Sym.bin .merge .W8 (.reg .rax) (.ite (.cmp .ult .W64
       (.bin .sub .W64 (.reg .rbx) (.reg .r14)) (.lit 32)) (.lit 1) (.lit 0))).eval
         (wenv 560 m0 (hdr (hd m0) ++ []) [] st.data (Host.addrOf (k + 0)).toBitVec) →
@@ -806,7 +806,7 @@ theorem at216 (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed Prov
 theorem rounds (D : Deps Rt S tb e s) {ki : Nat} (hi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) :
     ∀ μ σ P C N M (st : MachineState), 2 ^ 63 - N.toNat = μ → Lp rt S σ0 R m0 8 σ P C N M st.data →
       (st.pc = Host.addrOf (k + 216) ∧ Ini C st.data ∨ st.pc = Host.addrOf (k + 226)) →
-        Eventually (step1 Host.exe) (Goal rt S σ0 m0) st := by
+        Eventually (Host.step) (Goal rt S σ0 m0) st := by
   intro μ
   induction μ using Nat.strongRecOn with
   | ind μ ih =>

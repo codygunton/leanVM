@@ -262,7 +262,7 @@ theorem un6_step (hp : Placed code k) {Sr : Nat} (hmm : MemmoveSpec rt Sr) (hSr 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0) {J : Nat}
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un6
       (PSp rt S σ0 m0 f g tf tg false (CNew J (ER J true))) g' st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) un5
         (PSp rt S σ0 m0 f g tf tg false (CNew (J + 1) (ER (J + 1) false))) g'' st' (rtRel σ0.own) ∧
             μ .un5 g'' < μ .un6 g') ∨

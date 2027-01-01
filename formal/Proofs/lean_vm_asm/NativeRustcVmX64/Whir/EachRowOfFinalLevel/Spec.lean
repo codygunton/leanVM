@@ -30,7 +30,7 @@ theorem eachRowFinal_spec (hp : Placed code k)
   intro m0 hpre
   rw [show Kraken.label! entryLabel = Host.addrOf (k + b0Offset) from hp.label entry_at]
   have loop : ∀ n j m, (qsOf m0).size - j = n → Iter rows mu m0 j m →
-      Eventually (step1 Host.exe) (Done rows mu m0) ⟨m, Host.addrOf (k + b2Offset)⟩ := by
+      Eventually (Host.step) (Done rows mu m0) ⟨m, Host.addrOf (k + b2Offset)⟩ := by
     intro n
     induction n using Nat.strongRecOn with
     | ind n ih =>

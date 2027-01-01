@@ -26,11 +26,11 @@ variable [Host] {k : Nat}
 theorem head_task (hp : Placed code k) {m0 : MachineData} (hst : StackOk m0 160)
     (hal : (rspOf m0).toNat % 16 = 8) (h63 : (reg m0 .r8).toNat ≤ 63) {R : MachineState → Prop}
     (hlenT : (reg m0 .rdx).toNat = 2 ^ (reg m0 .r8).toNat)
-    (cA : ∀ st, AtHead k m0 56 st → (reg m0 .r8).toNat = 0 → Eventually (step1 Host.exe) R st)
+    (cA : ∀ st, AtHead k m0 56 st → (reg m0 .r8).toNat = 0 → Eventually (Host.step) R st)
     (cB : ∀ st, AtHead k m0 165 st → 1 ≤ (reg m0 .r8).toNat → (reg m0 .r8).toNat ≤ 2 →
-      Eventually (step1 Host.exe) R st)
-    (cC : ∀ st, AtHead k m0 25 st → 3 ≤ (reg m0 .r8).toNat → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R
+      Eventually (Host.step) R st)
+    (cC : ∀ st, AtHead k m0 25 st → 3 ≤ (reg m0 .r8).toNat → Eventually (Host.step) R st) :
+    Eventually (Host.step) R
       ⟨m0, Kraken.label! ProverAsm.Contract.Commit.MleEvalPar.mleEvalLabel⟩ := by
   rw [show ProverAsm.Contract.Commit.MleEvalPar.mleEvalLabel = entryLabel from rfl, hp.label entry_at,
     show entryOffset = 0 from rfl]

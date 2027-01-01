@@ -187,7 +187,7 @@ theorem Cr.bcmp (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hb : BcmpSpecDf S')
     (hS : fsz + S' ≤ S) (hpc : st.pc = Kraken.label! "bcmp" ∧ retOf st.data = Host.addrOf (k + j)) {a b : BitVec 64}
     {n : Nat} (hdi : reg st.data .rdi = a) (hsi : reg st.data .rsi = b) (hdx : (reg st.data .rdx).toNat = n)
     (ha : Rd st.data.dmem a n) (hb' : Rd st.data.dmem b n) (hks : keptOk ex = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ Back rt S k σ0 tb R m0 ex j L st' ∧
+    Eventually (Host.step) (fun st' ↦ Back rt S k σ0 tb R m0 ex j L st' ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ Same L st.data st'.data ∧
       ((reg st'.data .rax).setWidth 32 = 0 ↔ NativeRustcX64.bytesOf st.data.dmem a n =
         NativeRustcX64.bytesOf st.data.dmem b n)) st := by
@@ -208,7 +208,7 @@ theorem Cr.trim (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (ht : TrimSpec trimP
     {n o c : Nat} (hb : (a, n) ∈ L) (ho : o + c ≤ n) (hdi : reg st.data .rdi = a + BitVec.ofNat 64 o)
     (hsi : (reg st.data .rsi).toNat = c) (htx : StrAt st.data.dmem (a + BitVec.ofNat 64 o) c)
     (hks : keptOk ex = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ (Back rt S k σ0 tb R m0 ex j L st' ∧
+    Eventually (Host.step) (fun st' ↦ (Back rt S k σ0 tb R m0 ex j L st' ∧
       ∃ i, reg st'.data .rax = a + BitVec.ofNat 64 (o + i) ∧ i + (reg st'.data .rdx).toNat ≤ c) ∨ TopoStop st') st := by
   have hw : ((Kraken.label! whiteMap).toBitVec, 256) ∈ topoImageReads := by
     refine List.mem_append_right _ (List.mem_map.mpr ⟨(whiteMap, 256), List.mem_append_right _ ?_, rfl⟩)
@@ -229,7 +229,7 @@ theorem Cr.tls (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (ht : TlsGetAddrSpec 
     (he : Ent rt S σ0 tb m0) (hS : fsz + S' ≤ S)
     (hpc : st.pc = Kraken.label! "__tls_get_addr@PLT" ∧ retOf st.data = Host.addrOf (k + j))
     (hdi : reg st.data .rdi = (Kraken.label! keysTlsIndexLabel).toBitVec) (hks : keptOk ex = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ Back rt S k σ0 tb R m0 ex j L st' ∧
+    Eventually (Host.step) (fun st' ↦ Back rt S k σ0 tb R m0 ex j L st' ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ Same L st.data st'.data ∧
       reg st'.data .rax = tb) st := by
   have hr : ((Kraken.label! keysTlsIndexLabel).toBitVec, 16) ∈ topoImageReads :=
@@ -253,7 +253,7 @@ theorem Cr.hrk (h : Cr rt S σ0 tb R m0 0 σ L ex st.data) (hh : RandomKeysSpec 
     (hS : fsz + S' ≤ S)
     (hpc : st.pc = Kraken.label! hashmapRandomKeysLabel ∧ retOf st.data = Host.addrOf (k + j)) (hnk : NoKeys tb m0)
     (hks : keptOk ex = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ (Back rt S k σ0 tb R m0 ex j L st' ∧
+    Eventually (Host.step) (fun st' ↦ (Back rt S k σ0 tb R m0 ex j L st' ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ Same L st.data st'.data) ∨ TopoStop st') st := by
   have hF : fsz ≤ S := by omega
   obtain ⟨g1, g2⟩ := h.random he hS

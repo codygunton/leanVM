@@ -68,7 +68,7 @@ variable [Host] {k : Nat} {st : MachineState} {A : BitVec 64} {c : Nat}
 theorem push1_run (hp : NativeRustcX64.Placed code k) {s v d : Nat} (hrd : Rd st.data.dmem A (8 * c)) (hA : reg st.data .rdi = A)
     (hs : (reg st.data .rsi).toNat = s) (hv : (reg st.data .rcx).toNat = v)
     (he : (reg st.data .r13).toNat = v + d) (hd : 0 < d) (hc : s + d ≤ c) (hpc : st.pc = Host.addrOf (k + 1295)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Wr pushCl (InRange A (8 * c)) st.data st'.data ∧
+    Eventually (Host.step) (fun st' ↦ Wr pushCl (InRange A (8 * c)) st.data st'.data ∧
       st'.pc = Host.addrOf (k + 1301) ∧ (reg st'.data .rsi).toNat = s + d) st := by
   have hw := hrd.2
   unfold NoWrap at hw
@@ -104,7 +104,7 @@ theorem push4_run (hp : NativeRustcX64.Placed code k) {s i d : Nat} (hrd : Rd st
     (hA : reg st.data .rcx = A + BitVec.ofNat 64 (8 * s)) (hi : (reg st.data .rdx).toNat = i)
     (he : (reg st.data .r9).toNat = d) (h4 : i % 4 = 0) (hd4 : d % 4 = 0) (hd : i < d) (hc : s + d ≤ c)
     (hpc : st.pc = Host.addrOf (k + 1283)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Wr [.rdx] (InRange A (8 * c)) st.data st'.data ∧
+    Eventually (Host.step) (fun st' ↦ Wr [.rdx] (InRange A (8 * c)) st.data st'.data ∧
       st'.pc = Host.addrOf (k + 1289)) st := by
   have hw := hrd.2
   unfold NoWrap at hw
@@ -144,7 +144,7 @@ theorem push16_run (hp : NativeRustcX64.Placed code k) {s d : Nat} (hrd : Rd st.
     (hA : reg st.data .r9 = A + BitVec.ofNat 64 (8 * s) + BitVec.ofNat 64 96) (hi : (reg st.data .r10).toNat = 0)
     (he : (reg st.data .rdx).toNat = d) (hd16 : d % 16 = 0) (hd : 0 < d) (hc : s + d ≤ c)
     (hpc : st.pc = Host.addrOf (k + 1254)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Wr [.r10] (InRange A (8 * c)) st.data st'.data ∧
+    Eventually (Host.step) (fun st' ↦ Wr [.r10] (InRange A (8 * c)) st.data st'.data ∧
       st'.pc = Host.addrOf (k + 1266)) st := by
   have hw := hrd.2
   unfold NoWrap at hw
@@ -199,7 +199,7 @@ variable {m0 : MachineData} {s d v : Nat}
 theorem push_rest1 (hp : NativeRustcX64.Placed code k) {i : Nat} (h : PushAt m0 A c st.data) (hA : reg m0 .rdi = A)
     (he : (reg m0 .r13).toNat = v + d) (hi : i < d) (hc : s + d ≤ c) (h1 : (reg st.data .r8).toNat = s + i)
     (h2 : (reg st.data .rcx).toNat = v + i) (hpc : st.pc = Host.addrOf (k + 1293)) :
-    Eventually (step1 Host.exe) (PushEnd k m0 A c s d) st := by
+    Eventually (Host.step) (PushEnd k m0 A c s d) st := by
   refine ro_walk hp wPushPre1 (by decide +kernel) pushCl (by decide +kernel) hpc [] trivial rfl trivial trivial trivial
     trivial ⟨fun st' hr _ hs' hk' ↦ ?_, trivial⟩
   have h := h.next hk'.wr
@@ -213,7 +213,7 @@ theorem push_rest4 (hp : NativeRustcX64.Placed code k) {i : Nat} (h : PushAt m0 
     (he : (reg m0 .r13).toNat = v + d) (hx : (reg m0 .rax).toNat = d) (hi : i + 4 ≤ d) (h4 : i % 4 = 0)
     (hc : s + d ≤ c) (h1 : (reg st.data .rdx).toNat = i) (h2 : (reg st.data .rsi).toNat = s)
     (h3 : (reg st.data .rbp).toNat = v) (hpc : st.pc = Host.addrOf (k + 1273)) :
-    Eventually (step1 Host.exe) (PushEnd k m0 A c s d) st := by
+    Eventually (Host.step) (PushEnd k m0 A c s d) st := by
   have hx : (reg st.data .rax).toNat = d := by rw [h.wr.regs .rax rfl]; exact hx
   have hA' : reg st.data .rdi = A := by rw [h.wr.regs .rdi rfl]; exact hA
   have hw := h.rd.2
@@ -260,7 +260,7 @@ theorem push_rest4 (hp : NativeRustcX64.Placed code k) {i : Nat} (h : PushAt m0 
 /-- The last word, from directive `1301`. -/
 theorem push_last (hp : NativeRustcX64.Placed code k) (hrd : Rd st.data.dmem A (8 * c)) (hA : reg st.data .rdi = A)
     (hs : (reg st.data .rsi).toNat = s) (hc : s < c) (hpc : st.pc = Host.addrOf (k + 1301)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Wr pushCl (InRange A (8 * c)) st.data st'.data ∧
+    Eventually (Host.step) (fun st' ↦ Wr pushCl (InRange A (8 * c)) st.data st'.data ∧
       st'.pc = Host.addrOf (k + 1304) ∧ (reg st'.data .rsi).toNat = s + 1) st := by
   have hw := hrd.2
   unfold NoWrap at hw
@@ -281,13 +281,13 @@ theorem push_run (hp : NativeRustcX64.Placed code k) (hrd : Rd st.data.dmem A (8
     (hcst : Rd st.data.dmem (Kraken.label! pushConst).toBitVec 32)
     (hs : (reg st.data .rsi).toNat = s) (hv : (reg st.data .rbp).toNat = v) (he : (reg st.data .r13).toNat = v + d)
     (hx : (reg st.data .rax).toNat = d) (hd : 0 < d) (hc : s + d < c) (hpc : st.pc = Host.addrOf (k + 1222)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Wr pushCl (InRange A (8 * c)) st.data st'.data ∧
+    Eventually (Host.step) (fun st' ↦ Wr pushCl (InRange A (8 * c)) st.data st'.data ∧
       st'.pc = Host.addrOf (k + 1304) ∧ (reg st'.data .rsi).toNat = s + d + 1) st := by
   have hw := hrd.2
   unfold NoWrap at hw
   have h13 := (reg st.data .r13).isLt
   have h0 : PushAt st.data A c st.data := ⟨Wr.refl _, hrd, hstk, hcst⟩
-  have hrest : Eventually (step1 Host.exe) (PushEnd k st.data A c s d) st := by
+  have hrest : Eventually (Host.step) (PushEnd k st.data A c s d) st := by
     refine ro_walk hp wPushHead (by decide +kernel) pushCl (by decide +kernel) hpc [] trivial rfl trivial trivial
       trivial trivial ⟨fun st1 hr hc' hs1 hk1 ↦ ?_, fun st1 hr hc' hs1 hk1 ↦ ?_, fun st1 hr hc' hs1 hk1 ↦ ?_, trivial⟩
     · have c1 := hc'.1

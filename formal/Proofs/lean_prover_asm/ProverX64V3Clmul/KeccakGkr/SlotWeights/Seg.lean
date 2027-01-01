@@ -395,7 +395,7 @@ theorem edgeO (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
       (PO rt S σ X lines D m0 sh c wp first count) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC
         (PI rt S σ X lines D m0 sh c wp first count) g' st' (rtRel (SwRel σ X lines)) ∧ (g' 28).toNat = (g 28).toNat + 1)
           st := by
@@ -485,7 +485,7 @@ theorem edgeI (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC
       (PI rt S σ X lines D m0 sh c wp first count) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       At2 k m0 frameBytes (Out S σ D m0) (Hb sh) cC
         (PC rt S σ X lines D m0 sh c wp first count) g st' (rtRel (SwRel σ X lines)))
       st := by
@@ -672,7 +672,7 @@ theorem edgeC (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) cC
       (PC rt S σ X lines D m0 sh c wp first count) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
+    Eventually (Host.step) (fun st' ↦ ∃ g',
       At2 k m0 frameBytes (Out S σ D m0) (Hb sh) aC
         (PA k rt S σ X lines D m0 sh c wp first count) g' st' (rtRel (SwRel σ X lines)) ∧
         ∀ j < 38, g' j = g j) st := by
@@ -767,7 +767,7 @@ theorem edgeA (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) aC
       (PA k rt S σ X lines D m0 sh c wp first count) g
       st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g',
+    Eventually (Host.step) (fun st' ↦ ∃ g',
       At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC
         (PB k rt S σ X lines D m0 sh c wp first count) g' st' (rtRel (SwRel σ X lines)) ∧
         ∀ j < 38, g' j = g j) st := by
@@ -901,7 +901,7 @@ theorem edgeB (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) bC
       (PB k rt S σ X lines D m0 sh c wp first count) g
       st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) iC
         (PI rt S σ X lines D m0 sh c wp first count) g' st' (rtRel (SwRel σ X lines)) ∧ g' 28 = g 28 ∧ jOf g' = jOf g + 1) ∨
       (∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
@@ -1094,7 +1094,7 @@ theorem segs_spec (hpre : SwPre rt S Sc σ X lines D sh c pp wp first count m0)
     (hp : Placed OpenSlotWeights.code k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameBytes (Out S σ D m0) (Hb sh) oC
       (PO rt S σ X lines D m0 sh c wp first count) g st (rtRel (SwRel σ X lines))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k m0 frameBytes (Out S σ D m0) (Hb sh) xC
         (PX rt S σ X lines D m0 sh c first count) g' st' (rtRel (SwRel σ X lines)))
       st := by

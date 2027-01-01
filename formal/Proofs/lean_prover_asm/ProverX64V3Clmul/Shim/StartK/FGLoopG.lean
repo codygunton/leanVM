@@ -44,17 +44,17 @@ theorem entry_loop (h : SHyp c) (hp : Placed code c.k)
     (hpushE : PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut2.entryLabel 48 c.rt c.S)
     (hdrop : F192VecVecDropSpecH c.rt c.S) (hfree : FreeSpec c.rt c.S)
     {Q : MachineState → Prop} {y : BitVec 64}
-    (kWit : ∀ g s, AtS c errWit (PErrWit c) g s → Eventually (step1 Host.exe) Q s)
-    (kPush : ∀ g s, AtS c pushW5 (PPushW5 c) g s → g 84 = y → Eventually (step1 Host.exe) Q s)
+    (kWit : ∀ g s, AtS c errWit (PErrWit c) g s → Eventually (Host.step) Q s)
+    (kPush : ∀ g s, AtS c pushW5 (PPushW5 c) g s → g 84 = y → Eventually (Host.step) Q s)
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c entry5 (PEntry5 c) g s) (hy : g 84 = y) :
-    Eventually (step1 Host.exe) Q s := by
+    Eventually (Host.step) Q s := by
   refine NativeRustcX64.Sym.loop
     (fun n s ↦ ∃ g, AtS c entry5 (PEntry5 c) g s ∧ g 84 = y ∧ 8 * (g 87).toNat - (g 92).toNat = n)
     (fun n s hI ↦ ?_) ⟨g, hA, hy, rfl⟩
   obtain ⟨g, hA, hy, rfl⟩ := hI
   obtain ⟨_o, _n, _p, _b, _w, _k, _ke, _kv, _j, _es, _hk, _hidx, _hle, hj, _hes, _hl, _hwk, h87,
     h92, -, -, -, -, -, -, -, -, -, -, -, -, hcap, -, -⟩ := hA.p
-  have kWit' : ∀ g' s', AtS c errWit (PErrWit c) g' s' → Eventually (step1 Host.exe)
+  have kWit' : ∀ g' s', AtS c errWit (PErrWit c) g' s' → Eventually (Host.step)
       (fun s'' ↦ Q s'' ∨ ∃ n' < 8 * (g 87).toNat - (g 92).toNat, ∃ g, AtS c entry5 (PEntry5 c) g s'' ∧
         g 84 = y ∧ 8 * (g 87).toNat - (g 92).toNat = n') s' :=
     fun g' s' h' ↦ (kWit g' s' h').mono fun _ hq ↦ .inl hq
@@ -116,10 +116,10 @@ theorem streams_loop (h : SHyp c) (hp : Placed code c.k) (hso : StringOfSpec c.r
     (hpushC : PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut.entryLabel 24 c.rt c.S)
     (hpushE : PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut2.entryLabel 48 c.rt c.S)
     (hdrop : F192VecVecDropSpecH c.rt c.S) (hfree : FreeSpec c.rt c.S) {Q : MachineState → Prop}
-    (kWit : ∀ g s, AtS c errWit (PErrWit c) g s → Eventually (step1 Host.exe) Q s)
-    (kTail : ∀ g s, AtS c tail (PTail c) g s → Eventually (step1 Host.exe) Q s)
+    (kWit : ∀ g s, AtS c errWit (PErrWit c) g s → Eventually (Host.step) Q s)
+    (kTail : ∀ g s, AtS c tail (PTail c) g s → Eventually (Host.step) Q s)
     {g : Nat → BitVec 64} {s : MachineState} (hA : AtS c streams (PStreams c) g s) :
-    Eventually (step1 Host.exe) Q s := by
+    Eventually (Host.step) Q s := by
   obtain ⟨_o, _n, _p, _b, _w, k0, _ke, _kv, _hl, _hwk, hk0, h840, -, -, -⟩ := hA.p
   refine NativeRustcX64.Sym.loop
     (fun n s ↦ ∃ g k, AtS c streams (PStreams c) g s ∧ g 84 = BitVec.ofNat 64 (c.pS + 16 * k) ∧
@@ -128,13 +128,13 @@ theorem streams_loop (h : SHyp c) (hp : Placed code c.k) (hso : StringOfSpec c.r
   obtain ⟨g, k, hA, h84, hk, rfl⟩ := hI
   have hend := (srec_word h hk (t := 0) (by decide)).2.2
   have hpS := pS_pos h (by omega)
-  have kWit' : ∀ g' s', AtS c errWit (PErrWit c) g' s' → Eventually (step1 Host.exe)
+  have kWit' : ∀ g' s', AtS c errWit (PErrWit c) g' s' → Eventually (Host.step)
       (fun s'' ↦ Q s'' ∨ ∃ n' < c.A.streams.length - k, ∃ g k, AtS c streams (PStreams c) g s'' ∧
         g 84 = BitVec.ofNat 64 (c.pS + 16 * k) ∧ k < c.A.streams.length ∧
         c.A.streams.length - k = n') s' :=
     fun g' s' h' ↦ (kWit g' s' h').mono fun _ hq ↦ .inl hq
   -- `pushW5`, the record's pointer kept: back at `streams` at the next record, or `tail`.
-  have kPush : ∀ g' s', AtS c pushW5 (PPushW5 c) g' s' → g' 84 = g 84 → Eventually (step1 Host.exe)
+  have kPush : ∀ g' s', AtS c pushW5 (PPushW5 c) g' s' → g' 84 = g 84 → Eventually (Host.step)
       (fun s'' ↦ Q s'' ∨ ∃ n' < c.A.streams.length - k, ∃ g k, AtS c streams (PStreams c) g s'' ∧
         g 84 = BitVec.ofNat 64 (c.pS + 16 * k) ∧ k < c.A.streams.length ∧
         c.A.streams.length - k = n') s' := fun g' s' h' e84 ↦ by
@@ -204,10 +204,10 @@ theorem phaseG (h : SHyp c) (hp : Placed code c.k) (hso : StringOfSpec c.rt c.S)
     (hpushC : PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut.entryLabel 24 c.rt c.S)
     (hpushE : PushMutSpecH ProverX64V3Clmul.Field.Gf264x3F192PushMut2.entryLabel 48 c.rt c.S)
     (hdrop : F192VecVecDropSpecH c.rt c.S) (hfree : FreeSpec c.rt c.S) {Q : MachineState → Prop}
-    (kTail : ∀ g s, AtS c tail (PTail c) g s → Eventually (step1 Host.exe) Q s)
-    (kMap : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (step1 Host.exe) Q s)
-    (kWit : ∀ g s, AtS c errWit (PErrWit c) g s → Eventually (step1 Host.exe) Q s) :
-    ∀ g s, AtS c vwOp (PVwOp c) g s → Eventually (step1 Host.exe) Q s := fun _ _ hA ↦
+    (kTail : ∀ g s, AtS c tail (PTail c) g s → Eventually (Host.step) Q s)
+    (kMap : ∀ g s, AtS c errMap (PErrMap c) g s → Eventually (Host.step) Q s)
+    (kWit : ∀ g s, AtS c errWit (PErrWit c) g s → Eventually (Host.step) Q s) :
+    ∀ g s, AtS c vwOp (PVwOp c) g s → Eventually (Host.step) Q s := fun _ _ hA ↦
   At2.walk hp hA wVwOp ⟨trivial, trivial, trivial, trivial⟩
     ⟨fun s1 ⟨hm, hc, hpc⟩ ↦ kMap _ s1 (vwOp_errMap h hA hm hc.1 hpc),
       fun s1 ⟨hm, hc, hpc⟩ ↦ kTail _ s1 (vwOp_tail h hA hm hc.1 hc.2.1 hpc),

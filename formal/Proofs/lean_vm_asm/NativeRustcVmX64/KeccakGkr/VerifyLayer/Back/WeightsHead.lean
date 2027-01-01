@@ -27,9 +27,9 @@ theorem weights_next_lane (hp : Placed code k) (g : Geo m) (hS : StackOk m verif
     (h : WRun m before lp b (64 * (i + 1)) d) (hHd : SliceHead m d i 64 (laneFactor lp b i))
     {R : MachineState → Prop}
     (more : ∀ d', i + 1 < 25 → WRun m before lp b (64 * (i + 1)) d' →
-      LaneHead m d' (i + 1) → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b66Offset)⟩)
-    (done : ∀ d', WRun m before lp b 1600 d' → Eventually (step1 Host.exe) R ⟨d', Host.addrOf (k + b72Offset)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + b71Offset)⟩ := by
+      LaneHead m d' (i + 1) → Eventually (Host.step) R ⟨d', Host.addrOf (k + b66Offset)⟩)
+    (done : ∀ d', WRun m before lp b 1600 d' → Eventually (Host.step) R ⟨d', Host.addrOf (k + b72Offset)⟩) :
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + b71Offset)⟩ := by
   have hm : Match (wEnv m d) bodyS d :=
     match_ofMachine ⟨rfl, trivial⟩ ⟨h.body.rsp, trivial⟩ trivial trivial trivial
   refine weights_local_block g hS h.body (o := 8) (blk hp b71_in_code (by simp [b71])) e71 (by intro l h; cases h)

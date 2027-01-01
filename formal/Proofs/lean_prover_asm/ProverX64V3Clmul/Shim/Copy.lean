@@ -119,10 +119,10 @@ theorem buf_calm (he : EntryBase c x R) {a : BitVec 64} (h : InRange c.buf c.cap
 buffer then holding the proof's bytes. -/
 theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     (KC : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH afterMemcpy (QCopied C c x r dp rb) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Final C c x) s)
+      Eventually (Host.step) (Final C c x) s)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH fits (QFits C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (Host.step) (Final C c x) s := by
   have he := H.he
   obtain ⟨bs, hres, hle, hp⟩ := hA.p
   obtain ⟨h3, hle1, -, hbytes, hrb⟩ := ok_res hp hres
@@ -247,7 +247,7 @@ theorem fits_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterMemcpy (QCopied C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (Host.step) (Final C c x) s := by
   obtain ⟨bs, hres, hle, hp, hbuf⟩ := hA.p
   obtain ⟨h3, hle1, -, -, hrb⟩ := ok_res hp hres
   have hW := hp.W_ok hres
@@ -301,7 +301,7 @@ theorem copied_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 theorem post_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterProve (PF C c x r dp rb rb 0 0) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s :=
+    Eventually (Host.step) (Final C c x) s :=
   afterProve_final (fun _ h ↦ h.final) H (fun _ _ h ↦ okPath_final H (fun _ _ h ↦ fits_final H
     (fun _ _ h ↦ copied_final H h) h) h) hA
 

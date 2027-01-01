@@ -35,7 +35,7 @@ def PoolSetupEnd [Host] (E : MachineState → Prop) (rt : Runtime) (Si : Nat) (�
 def BuildColdSetupTight [Host] (rt : Runtime) (Si : Nat) (tb : BitVec 64) (off : Nat) : Prop :=
   PoolInitSpec rt Si tb off → ImageLink proveImage tb →
   ∀ σ line T m, 2 ≤ T → T < 2 ^ 64 → ColdAt proveImage rt σ tb off line m → SetupStack proveImage Si σ tb line m → TopologyAt T m.dmem →
-    Eventually (step1 Host.exe) (fun last ↦
+    Eventually (Host.step) (fun last ↦
       (last.pc = retOf m ∧ rspOf last.data = rspOf m + 8#64 ∧ ∃ σ' p wp, SetUp proveImage rt Si σ σ' tb off line T p wp m last.data) ∨
       PoolSetupEnd (PoolInitEnd ⟨m, Kraken.label! poolInitLabel⟩) rt Si σ T off m last) ⟨m, Kraken.label! poolInitLabel⟩
 

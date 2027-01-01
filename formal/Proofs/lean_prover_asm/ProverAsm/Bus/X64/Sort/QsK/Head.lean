@@ -257,7 +257,7 @@ theorem limOf_entry : limOf (entry s) = [(0, 0, s.F)] := by
 /-- **From the entry**: from `33` elements to the loop's head, else to the small sort. -/
 theorem entry_step (C : Code s) (hs : FrameOk s) (hpre : Pre C.Le rt S L σ xs m0) (hS : s.F ≤ S)
     (hp : Placed C.code k) :
-    Eventually (step1 Host.exe) (fun st =>
+    Eventually (Host.step) (fun st =>
       (∃ g, AtK s k S σ xs m0 (lp s) (PLp PairAt 16 C.Le rt S L σ xs m0) g st) ∨
       (∃ g, AtK s k S σ xs m0 (ss s) (PSs C.Le rt S σ xs m0) g st)) ⟨m0, Host.addrOf k⟩ := by
   have hA := entry_at (k := k) hs hpre hS

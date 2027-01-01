@@ -139,9 +139,9 @@ theorem faultCalls_in [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {μ : Cha
     -- The chain's first state, in a run from the call `b` of Prove; the stops are those of the runs from `b`.
     (hr0 : Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ a0)
     -- The way through `segments::run`: it takes a longer end, and it gives the chain with its passes.
-    (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (step1 Host.exe) (fun r ↦ Q' r ∨ (WayStopOf .alloc Et Ep b tb off r ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ r)) r) → Way c Q' st)
+    (hbind : ∀ {c : SegRun.Top.Ctx} {Q Q' : MachineState → Prop} {st : MachineState}, Way c Q st → (∀ r, Q r → Eventually (Host.step) (fun r ↦ Q' r ∨ (WayStopOf .alloc Et Ep b tb off r ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ r)) r) → Way c Q' st)
     (hthr : ∀ {c : SegRun.Top.Ctx} {Q : MachineState → Prop} {st : MachineState}, Way c Q st → ∀ (End : List MachineState → List MachineState → Prop) (C : List MachineState),
-      (∀ C q, Eventually (step1 Host.exe) (fun r ↦ Q r ∨ (WayStopOf .alloc Et Ep b tb off r ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ r)) q → CanIn μ a0 C q (fun L ↦ End L (C ++ [q]))) → CanIn μ a0 C st (fun L ↦ Heads End L c (C ++ [st])))
+      (∀ C q, Eventually (Host.step) (fun r ↦ Q r ∨ (WayStopOf .alloc Et Ep b tb off r ∨ ¬ Runs Host.exe ⟨b.m0, Host.addrOf b.k⟩ r)) q → CanIn μ a0 C q (fun L ↦ End L (C ++ [q]))) → CanIn μ a0 C st (fun L ↦ Heads End L c (C ++ [st])))
     -- The placed code.
     (hcp : Placed ProverX64V3Clmul.Prove.CpuProve.code kp) (hcw : Placed ProverX64V3Clmul.Execute.ExecuteExecuteWith.code kw)
     (hpl : Placed ExecuteExecuteOnce.code k) (hkm : Placed ExecuteMemMem.code km) (hks : Placed SegmentsRun.code ks) (hke : Placed ExecuteMem.code ke) (c1 : OnceCode) (c2 : SegRun.Top.SegRunPlaced) (c3 : ExtraPlaced)
@@ -183,7 +183,7 @@ theorem faultCalls_in [ProverAsm.Model.End.Repr.CallShape] {tp : Bool} {μ : Cha
   have hab : ∀ st, AllocAbort st → G st := fun _ h ↦ .inl (.inl h)
   have hset : SetupsFrom tp m0.dmem G G (b.rt.withBudget b.rt.budget) tb off := hN.tied (s0 := ⟨b.m0, Host.addrOf b.k⟩) (G := WayStopOf .alloc Et Ep b tb off) fun _ _ h ↦ .inr h
   -- from a state after which each run comes to the first call's return
-  have back : ∀ {D : List MachineState} {a : MachineState}, Eventually (step1 Host.exe) (fun r ↦ (r.pc = retOf m ∧ rspOf r.data = rspOf m + 8#64 ∧
+  have back : ∀ {D : List MachineState} {a : MachineState}, Eventually (Host.step) (fun r ↦ (r.pc = retOf m ∧ rspOf r.data = rspOf m + 8#64 ∧
       OnceFactPost ((publishVocab tb off σ0 m0 m0.dmem).topoIf tp) TopologySet (faultRun e) (faultRepr Block) b.rt (S + segRunFrame + frameSize) σ0 (Hm m0.dmem) program true m r.data) ∨ G r) a →
       CanIn μ a0 D a (fun L ↦ FaultReturnedOf (WayStopOf .alloc Et Ep b tb off) (FaultAt23 Block kp (publishVocab tb off σ0 m0 m0.dmem).topoed b.rt b.S σ0 (Hm m0.dmem) x program e m0) Block b tb off S k ke Hm x program e bl0 σ0 m0 m L (D ++ [a])) := fun {D a} h ↦ by
     refine .next h fun r he k0 k1 ↦ ?_

@@ -51,7 +51,7 @@ def completedEvents [Host] (fns : List (Kraken.Label × List Directive)) (rt : R
     ∀ σ plan prog (x : WalkState GPow) es stop bl tb b m r ks,
       walk plan stop x.2.2 x.1 x.2.1 = (.ok (b, m, r, ks) : Except ExecError (Bool × Mem GPow × Run × Array KeccakState)) → WalkMem.WalkIn stop x →
       ∀ entry, WalkMem.WalkMemPre K rt S σ plan prog x es stop bl tb entry →
-        Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
+        Eventually (Host.step) (fun st ↦ AllocationAbort st ∨
           st.pc = retOf entry ∧ rspOf st.data = rspOf entry + 8#64 ∧ WalkMem.WalkMemPost K rt S σ plan prog x es stop bl entry st.data) ⟨entry, Host.addrOf k⟩) ∧
   -- A pass that dispatches comes to the launch, from the entry or from the loop's head.
   (∀ (c : SegRun.Top.Ctx) (s t v : WalkState GPow) (p : Prediction Arg) (n : Nat) (entry : MachineState),
@@ -59,7 +59,7 @@ def completedEvents [Host] (fns : List (Kraken.Label × List Directive)) (rt : R
     (Leave.StartPre c ∧ PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem ∧ s = c.x0 ∧ entry.data = c.m0 ∧ entry.pc = Host.addrOf c.k ∨
       ∃ es bl σ tb, Head c s es bl σ tb entry) →
     Walk (execDriver c.plan).toInterp .first s (.ok (true, t)) → prep (execDriver c.plan) c.threads t (.ready p n v) →
-    Eventually (step1 Host.exe) (fun st ↦ AllocationAbort st ∨
+    Eventually (Host.step) (fun st ↦ AllocationAbort st ∨
       ∃ es bl own σ tb ob, LaunchSeed c s t ((execDriver c.plan).prepare v (reach p n)) p n es bl own σ tb ob st ∧ PoolAt c σ tb (bl ++ own) st.data.dmem) entry) ∧
   -- From the launch the dispatch comes to the join, where each slot has the model's segment.
   (∀ (c : SegRun.Top.Ctx) (kw : Nat) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es : List Emit) (bl own : List Region) (σ : RtState) (tb : Option GPowHdr)
@@ -67,11 +67,11 @@ def completedEvents [Host] (fns : List (Kraken.Label × List Directive)) (rt : R
     c.rt = rt → c.σ0.tls 0 = tls → Placed SegmentsRun.code c.k → Placed ExecuteRunClosure0.code kw → CallFacts c → (∃ W, c.E = ExecOnce.topoEnv W) →
     ShortTexts c → EventsRoom c.plan →
     LaunchSeed c s t yp p n es bl own σ tb ob st → RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)) →
-    (∀ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off → Eventually (step1 Host.exe) (Joined s t yp p n es ob gs c) st) ∧
+    (∀ P l, WarmLaunch c P σ l tb (bl ++ own) st.data.dmem libcStack workerStack tls cell off → Eventually (Host.step) (Joined s t yp p n es ob gs c) st) ∧
     -- With no pool, under the conditions of the two setups: first the setup of the pool, or a stop inside it at an end with a name.
     ∀ I line Sd kl, ColdLaunch c I line Sd σ tb (bl ++ own) st.data.dmem libcStack workerStack tls off → SetupConditions rt tls off kl StartRefused st →
-      Eventually (step1 Host.exe) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
-        ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (step1 Host.exe) (Joined s t yp p n es ob gs (c.rebase σ1 pn)) warm) st)
+      Eventually (Host.step) (fun warm ↦ (AllocationAbort warm ∨ NamedSetupStop rt tls off kl StartRefused st warm) ∨
+        ∃ σ1 pn, ColdSetupAt c σ σ1 pn st warm ∧ Eventually (Host.step) (Joined s t yp p n es ob gs (c.rebase σ1 pn)) warm) st)
 
 theorem completedEvents_eq [Host] (fns : List (Kraken.Label × List Directive)) (rt : Runtime) (libcStack workerStack : Nat) (tls cell : BitVec 64) (off : Nat) :
     Deployment.P06.Target.completedEvents fns rt libcStack workerStack tls cell off = Frozen.P06.P06EventsFixed fns rt libcStack workerStack tls cell off := rfl

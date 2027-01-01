@@ -343,7 +343,7 @@ theorem memCallE {s : LS} {m : MachineData} (h : On c s L m) {ex : List Region} 
       MemCallPost c.rt c.S s.σ c.ma s.hm s.mem s.tb x' Wc eb (ret' x' eb) st1.data m')
     (hWc : ∀ p, Wc p → InRange (c.R - 8#64) frameBytes p ∧ ¬ HeldReads c s p ∧ ¬ slotBytes c p)
     {R : MachineState → Prop}
-    (hstop : ∀ st, Stp st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, Stp st → Eventually (Host.step) R st)
     (cont : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + i) →
       ∀ (x' : ProverAsm.Model.Execute.Mem GPow) (eb : List Region) (σ' : RtState) (hm' : MemHdrs)
         (tb' : Option Hints.GPowHdr),
@@ -353,8 +353,8 @@ theorem memCallE {s : LS} {m : MachineData} (h : On c s L m) {ex : List Region} 
       KeepsLocals c hl m st1.data → SavedRegs st1.data st2.data →
       (∀ p, InRange c.R walkFrame p → ¬ Wc p → st2.data.dmem.get? p = st1.data.dmem.get? p) →
       SameOutside m.dmem st1.data.dmem (E3.LeafW c m ex ro ret lim) →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 := by
   have hb0 : (c.env m ex ro ret).regions[0]? = some (c.R - 8#64, frameBytes) := rfl
   have hrsp : rspOf st1.data = c.R - 8#64 := by
     show st1.data.regs.get64 .rsp = _
@@ -609,7 +609,7 @@ def PutCellOk : Prop :=
     P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat →
     P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat →
     ∀ i, (i = P.iL ∧ a < s.mem.used) ∨ (i = P.iG ∧ s.mem.used ≤ a ∧ PutWalks P hl) →
-    Eventually (step1 Host.exe) (PutPost c k hl s0 L m0 P m1 s a v) ⟨m1, Host.addrOf (k + i)⟩
+    Eventually (Host.step) (PutPost c k hl s0 L m0 P m1 s a v) ⟨m1, Host.addrOf (k + i)⟩
 
 /-- **One inlined put, either error tail** (`PutCode` `P`, its walks `PutCore`, its error tail
 `PutTail`, `Mem::grow`'s `PutGrowWalks`): as `PutCellOk`, the error at `tE`, past a direct tail's
@@ -625,7 +625,7 @@ def PutCellGOk : Prop :=
     P.e8.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c1.lane.toNat →
     P.e16.eval (c.env m1 [] [] 0) = BitVec.ofNat 64 v.c2.lane.toNat →
     ∀ i, (i = P.iL ∧ a < s.mem.used) ∨ (i = P.iG ∧ s.mem.used ≤ a ∧ PutGrowWalks P hl) →
-    Eventually (step1 Host.exe) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
+    Eventually (Host.step) (PutPostF c k hl s0 L m0 P P.eo P.tE m1 s a v)
       ⟨m1, Host.addrOf (k + i)⟩
 
 end

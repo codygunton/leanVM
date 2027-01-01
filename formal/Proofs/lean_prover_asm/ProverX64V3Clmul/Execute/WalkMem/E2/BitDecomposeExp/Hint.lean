@@ -72,7 +72,7 @@ theorem hintOk_bitDecomposeExp {K : MemWalkKit} {rt : Runtime} {S : Nat}
       simp only [hlt, ↓reduceIte, hx, hdl]
       rfl
     have hnv := dlog_lt hn81 hdl
-    have hbits : Eventually (step1 Host.exe) (BitsOut c k s L m bits nbits nv) st3 := by
+    have hbits : Eventually (Host.step) (BitsOut c k s L m bits nbits nv) st3 := by
       rcases h3 with h3 | ⟨ptr, rfl, hH3⟩
       · exact .done _ h3
       · exact heap_step hpl hE hH hbaby H hH3

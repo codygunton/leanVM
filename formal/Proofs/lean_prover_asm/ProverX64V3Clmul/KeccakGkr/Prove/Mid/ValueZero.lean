@@ -360,7 +360,7 @@ theorem bound_frame (he : Entry c) {A B : Cut2} {P : (Nat → BitVec 64) → Mac
 at the turns of four (`c1372`, `j = 0`), else at the turns of one (`c1389`, `i = 0`). -/
 theorem c1309_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g' st' (rtRel (RelC c))) ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨r0, r1, mu3, mu4, w3, w4⟩ := w1309_ok
@@ -614,7 +614,7 @@ theorem cond_eqAdd {env : Env} {i j : Nat} {a b m : Nat} (ha : a < 2 ^ 64) (hb :
 (`c1389`). -/
 theorem c1372_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g' st' (rtRel (RelC c)) ∧
         (g' 133).toNat = (g 133).toNat + 4) ∨
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st' (rtRel (RelC c))) ∨
@@ -821,7 +821,7 @@ theorem c1372_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 /-- **A turn of one** (`c1389`): the next (`c1389`), or the end (`c1394`). -/
 theorem c1389_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g' st' (rtRel (RelC c)) ∧
         (g' 139).toNat = (g 139).toNat + 128) ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st' (rtRel (RelC c))) st := by
@@ -953,12 +953,12 @@ theorem c1389_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 /-- **The tags zeroed**: from `posix_memalign`'s return (`c1309`), a stop or `c1394`. -/
 theorem zero_steps (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1309 (PPm c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st' (rtRel (RelC c))) st := by
   -- The turns of one: `512 - RDX` falls by `128` a turn.
   have rest : ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState},
       At2 k c.m0 2008 (Out c) NoH c1389 (P1389 c) g st (rtRel (RelC c)) → 512 - (g 139).toNat ≤ n →
-      Eventually (step1 Host.exe) (fun st' ↦
+      Eventually (Host.step) (fun st' ↦
         ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st' (rtRel (RelC c))) st := by
     intro n
     induction n with
@@ -977,7 +977,7 @@ theorem zero_steps (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
   -- The turns of four: `T - RCX` falls by `4` a turn.
   have four : ∀ (n : Nat) {g : Nat → BitVec 64} {st : MachineState},
       At2 k c.m0 2008 (Out c) NoH c1372 (P1372 c) g st (rtRel (RelC c)) → c.X.T - (g 133).toNat ≤ n →
-      Eventually (step1 Host.exe) (fun st' ↦
+      Eventually (Host.step) (fun st' ↦
         ∃ g', At2 k c.m0 2008 (Out c) NoH c1394 (P1394 c) g' st' (rtRel (RelC c))) st := by
     intro n
     induction n with

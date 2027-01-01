@@ -46,7 +46,7 @@ theorem first_call (hcl : SlotTaskSpec S' tc.cl y tasks P inputs val outs Q)
     (hrdx : S0.reg .rdx = some (.reg .r15)) (hrsp : S0.reg .rsp = some (.ptr 0 0))
     (hwr : ∀ w ∈ S0.mem, (w.r = 0 ∧ w.off + w.n ≤ fr (3 * tc.m3) - 48) ∨ (w.r = 4 ∧ w.off + w.n ≤ 8))
     (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf st.data ∧
       rspOf st'.data = fb (3 * tc.m3) m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧
       EsAt st'.data.dmem (fb (3 * tc.m3) m + BitVec.ofNat 64 buf) (val c.start) ∧
@@ -80,7 +80,7 @@ theorem head_set (hp : Placed tc.code k) (hcl : SlotTaskSpec S' tc.cl y tasks P 
     (hm : Match (env2 (3 * tc.m3) m y c.worker stB (Host.addrOf (k + tc.o 4 + (tc.b 4).length)).toBitVec)
       (tc.s 3) st.data)
     (hpc : st.pc = Host.addrOf (k + tc.o 4)) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ (FirstAt tc S y val out c m stB.dmem st' ∧
+    Eventually (Host.step) (fun st' ↦ (FirstAt tc S y val out c m stB.dmem st' ∧
       (st'.pc = Host.addrOf (k + tc.o 9) ∧ c.start + 1 < c.stop ∨
         st'.pc = Host.addrOf (k + tc.o 6) ∧ c.start + 1 = c.stop)) ∨ AtStop st') st := by
   have hn := hx.hn
@@ -184,7 +184,7 @@ theorem head_clear (hp : Placed tc.code k) (hcl : SlotTaskSpec S' tc.cl y tasks 
     (hm : Match (env2 (3 * tc.m3) m y c.worker stB (Host.addrOf (k + tc.o 7 + (tc.b 7).length)).toBitVec)
       (tc.s 3) st.data)
     (hpc : st.pc = Host.addrOf (k + tc.o 7)) (hdf : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ (FirstAt tc S y val out c m stB.dmem st' ∧
+    Eventually (Host.step) (fun st' ↦ (FirstAt tc S y val out c m stB.dmem st' ∧
       (st'.pc = Host.addrOf (k + tc.o 9) ∧ c.start + 1 < c.stop ∨
         st'.pc = Host.addrOf (k + tc.o 12) ∧ c.start + 1 = c.stop)) ∨ AtStop st') st := by
   have hn := hx.hn

@@ -101,7 +101,7 @@ variable [Host] {k n : Nat} {p : BitVec 64} {st : MachineState}
 
 /-- **The start.** -/
 theorem start (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) (h13 : reg st.data .r13 = p)
-    (hpc : st.pc = Host.addrOf (k + 24)) : Eventually (step1 Host.exe) (Nx k p n (16 * n + 33) st) st := by
+    (hpc : st.pc = Host.addrOf (k + 24)) : Eventually (Host.step) (Nx k p n (16 * n + 33) st) st := by
   obtain ⟨hn64, hw⟩ := h.lt
   have h23 := h.h23
   refine ro_walk hp w24 (by decide +kernel) scanCl (by decide +kernel) hpc [] trivial rfl trivial trivial trivial
@@ -126,7 +126,7 @@ theorem start (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) (h13 : r
 
 theorem step33 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e i : Nat} (he : (reg st.data .rax).toNat = e)
     (h13 : reg st.data .r13 = p) (hi : i < e) (he7 : e ≤ 7) (h3 : (reg st.data .rcx).toNat = i)
-    (hpc : st.pc = Host.addrOf (k + 33)) : Eventually (step1 Host.exe) (Nx k p n (16 * n + 32 - i) st) st := by
+    (hpc : st.pc = Host.addrOf (k + 33)) : Eventually (Host.step) (Nx k p n (16 * n + 32 - i) st) st := by
   obtain ⟨hn64, hw⟩ := h.lt
   have h23 := h.h23
   refine ro_walk hp w33 (by decide +kernel) scanCl (by decide +kernel) hpc [(reg st.data .r13 + reg st.data .rcx, 1)]
@@ -146,7 +146,7 @@ theorem step33 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e i : 
 
 theorem step39 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e : Nat} (he : (reg st.data .rax).toNat = e)
     (h13 : reg st.data .r13 = p) (he7 : e ≤ 7) (hpc : st.pc = Host.addrOf (k + 39)) :
-    Eventually (step1 Host.exe) (Nx k p n (16 * n + 20) st) st := by
+    Eventually (Host.step) (Nx k p n (16 * n + 20) st) st := by
   obtain ⟨hn64, hw⟩ := h.lt
   have h23 := h.h23
   refine ro_walk hp w39 (by decide +kernel) scanCl (by decide +kernel) hpc [(poolA, 16)] ⟨rfl, trivial⟩ rfl
@@ -170,7 +170,7 @@ theorem step39 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e : Na
 
 theorem step44 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e : Nat} (he : (reg st.data .rax).toNat = e)
     (h13 : reg st.data .r13 = p) (hle : e + 16 ≤ n) (h3 : (reg st.data .rdx).toNat = n - 16)
-    (hpc : st.pc = Host.addrOf (k + 44)) : Eventually (step1 Host.exe) (Nx k p n (16 * (n - e) + 4) st) st := by
+    (hpc : st.pc = Host.addrOf (k + 44)) : Eventually (Host.step) (Nx k p n (16 * (n - e) + 4) st) st := by
   obtain ⟨hn64, hw⟩ := h.lt
   refine ro_walk hp w44 (by decide +kernel) scanCl (by decide +kernel) hpc [(reg st.data .r13 + reg st.data .rax, 16)]
     ⟨rfl, trivial⟩ rfl ⟨h.rd.at (o := e) (by rw [h13, nadd (by omega)]; omega) (by omega), trivial⟩ trivial trivial
@@ -193,7 +193,7 @@ theorem step44 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e : Na
 
 theorem step57 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e : Nat} (he : (reg st.data .rax).toNat = e)
     (h13 : reg st.data .r13 = p) (hle : e ≤ n) (hpc : st.pc = Host.addrOf (k + 57)) :
-    Eventually (step1 Host.exe) (Nx k p n (16 * (n - e) + 3) st) st := by
+    Eventually (Host.step) (Nx k p n (16 * (n - e) + 3) st) st := by
   obtain ⟨hn64, hw⟩ := h.lt
   have hn := h.hn
   refine ro_walk hp w57 (by decide +kernel) scanCl (by decide +kernel) hpc [] trivial rfl trivial trivial trivial
@@ -211,7 +211,7 @@ theorem step57 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e : Na
 theorem step64 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e i : Nat} (hi : e + i < n)
     (h3 : (reg st.data .rcx).toNat = i) (h4 : (reg st.data .r13).toNat = p.toNat + e)
     (h5 : (reg st.data .rdx).toNat = n - e) (hpc : st.pc = Host.addrOf (k + 64)) :
-    Eventually (step1 Host.exe) (Nx k p n (16 * (n - e - i) + 2) st) st := by
+    Eventually (Host.step) (Nx k p n (16 * (n - e - i) + 2) st) st := by
   obtain ⟨hn64, hw⟩ := h.lt
   refine ro_walk hp w64 (by decide +kernel) scanCl (by decide +kernel) hpc [(reg st.data .r13 + reg st.data .rcx, 1)]
     ⟨rfl, trivial⟩ rfl ⟨h.rd.at (o := e + i) (by rw [nadd (by omega)]; omega) (by omega), trivial⟩ trivial trivial
@@ -228,7 +228,7 @@ theorem step64 (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {e i : 
 
 /-- **One step of the search.** -/
 theorem step (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {μ : Nat} (ha : At k p n μ st) :
-    Eventually (step1 Host.exe) (Nx k p n μ st) st := by
+    Eventually (Host.step) (Nx k p n μ st) st := by
   rcases ha with ⟨e, he, h13, ⟨i, hi, he7, h3, hpc, rfl⟩ | ⟨he7, hpc, rfl⟩ | ⟨hle, h3, hpc, rfl⟩ | ⟨hle, hpc, rfl⟩⟩ |
     ⟨e, i, hi, h3, h4, h5, hpc, rfl⟩
   · exact step33 hp h he h13 hi he7 h3 hpc
@@ -240,7 +240,7 @@ theorem step (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) {μ : Nat
 /-- **The search ends**, with memory as it was. -/
 theorem scan (hp : NativeRustcX64.Placed code k) (h : Ctx p n st.data) (h13 : reg st.data .r13 = p)
     (hpc : st.pc = Host.addrOf (k + 24)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Kp scanCl st.data st'.data ∧ Done k st') st := by
+    Eventually (Host.step) (fun st' ↦ Kp scanCl st.data st'.data ∧ Done k st') st := by
   refine Eventually.bind (start hp h h13 hpc) fun s1 ⟨hk1, h1⟩ ↦ ?_
   rcases h1 with h1 | ⟨μ, -, h1⟩
   · exact .done _ ⟨hk1, h1⟩

@@ -60,8 +60,8 @@ theorem callInsert (hp : Placed code k) (C : Ctx c) (hins : InsertAllocSpec c.rt
     (hinv : ({ t with index := t.index.insert (FindProof.kOf y) kk } : GPow).Inv)
     (cont : ∀ st' σ' hi, AtT k c σ' { h with index := hi }
       { t with index := t.index.insert (FindProof.kOf y) kk } tb b14Offset st' →
-      (reg st'.data .rdx).setWidth 32 = BitVec.ofNat 32 kk → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (reg st'.data .rdx).setWidth 32 = BitVec.ofNat 32 kk → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hT := C.T48
   have htop := C.top
   have hF := C.F_toNat
@@ -332,8 +332,8 @@ theorem step14 (hp : Placed code k) (C : Ctx c) {σ : RtState} {h : GPowHdr}
     {t : GPow} {tb : Option GPowHdr} {R : MachineState → Prop} {st : MachineState}
     (hst : AtT k c σ h t tb b14Offset st)
     (cont : ∀ st', AtT k c σ h t tb b15Offset st' → (reg st'.data .rax).setWidth 32 = 1#32 →
-      reg st'.data .rdx = reg st.data .rdx → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      reg st'.data .rdx = reg st.data .rdx → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hwf : (Env.ofMachine st.data []).WF := Env.wf_of trivial .nil
   refine FindProof.run_block (b14_in_code.trans hp.1 (List.cons_ne_nil _ _)) p14.run hwf
     (fun _ h ↦ by rw [p14_exit] at h; cases h) hst.pc

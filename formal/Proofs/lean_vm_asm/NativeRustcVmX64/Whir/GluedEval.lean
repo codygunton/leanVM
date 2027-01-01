@@ -81,7 +81,7 @@ private theorem induced (hp : Placed code k) (hind : InducedSpec) (hmul : MulSpe
     (hx : EWAt s.data.dmem (loc m 136) (eqEval g.p (point m)))
     (hr12 : reg s.data .r12 = reg m .rcx) (hr13 : reg s.data .r13 = g.p.size.toUInt64.toBitVec)
     (hr14 : reg s.data .r14 = reg m .rsi) (hr15 : reg s.data .r15 = reg m .rdx) :
-    Eventually (step1 Host.exe) (Goal m (g.eval (point m))) s := by
+    Eventually (Host.step) (Goal m (g.eval (point m))) s := by
   have hpre0 := hpre
   obtain ⟨hS, ⟨hl, _, _, hpbuf, hqbuf⟩, hin, hsx, hout, _⟩ := hpre
   obtain ⟨hq, hqw, hqs⟩ := hqbuf

@@ -36,7 +36,7 @@ abbrev KeccakCont [Host] (k : Nat) (a : Region) (m0 : MachineData) (bus : BusRes
       keccakInw + keccakInputWords ≤ (ev.getD opKeccak (#[], #[])).2.size →
       ∀ {cs : Array ColumnClaimW}, ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) cs →
         OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood →
-        Eventually (step1 Host.exe)
+        Eventually (Host.step)
           (Done a m0 ((walkKeccak (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus L rate ood cs ev).run s)) st
 
 /-- The public input is readable, apart from the callee's stack and its two outputs. -/
@@ -73,7 +73,7 @@ theorem callPublic (hp : Placed code k)
     (hcl : ClaimsWAt st.data.dmem (off (reg m0 .r8) workClaimsOff) cs) (hfits : cs.size + 3 ≤ claimCap)
     {ood : StackClaimW} (hood : OodAt st.data.dmem (off (reg m0 .r8) workOodOff) ood)
     (cont : KeccakCont k a m0 bus L rate ood) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (Done a m0 ((walkPublic (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) P bus L rate ood cs ev).run s)) st := by
   have hN : publicInputPhaseStack ≤ 17568 := by decide
   refine callBlock hp g h b12_in_code (by simp [b12]) exit_b12 ok_b12.1 (by decide) (by decide) hpc

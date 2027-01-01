@@ -150,7 +150,7 @@ theorem toNat_ofNat_lt {n : Nat} (h : n < 2 ^ 64) : (BitVec.ofNat 64 n).toNat = 
 /-- **The window's bounds.** -/
 theorem s11_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 s11 (Q11 m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtR k S m0 c18 (Q18 R fullPairs index m0) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtR k S m0 c18 (Q18 R fullPairs index m0) g' st') st := by
   obtain ⟨g22, g23⟩ := hA.p.2
   obtain ⟨hhi, hR, -⟩ := bounds_win hI
   refine At2.walk hp hA (cuts := [c18.i]) (jt := jt) w11 ⟨trivial, trivial⟩
@@ -301,7 +301,7 @@ theorem len_le (hI : Inp S R fullPairs identity eq values index m0) : identity.l
 search's step (two runs or more) or its last step (one). -/
 theorem c18_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 c18 (Q18 R fullPairs index m0) g st) :
-    Eventually (step1 Host.exe) (Srch (k := k) (S := S) identity R fullPairs index eq values m0) st := by
+    Eventually (Host.step) (Srch (k := k) (S := S) identity R fullPairs index eq values m0) st := by
   obtain ⟨g24, g25, g26⟩ := hA.p.2
   have hl := len_le hI
   have b4 : (c18.envAt k g st.data).base 4 = cA m0 := by rw [base_of (j := 24) (n := 24) rfl, g24]
@@ -449,7 +449,7 @@ theorem c18_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values
 /-- **A step of the search**: another step, its size smaller, or the last step. -/
 theorem l39_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 l39 (Q39 identity R fullPairs index m0) g st) :
-    Eventually (step1 Host.exe) (Step39 (k := k) (S := S) identity R fullPairs index m0 g) st := by
+    Eventually (Host.step) (Step39 (k := k) (S := S) identity R fullPairs index m0 g) st := by
   obtain ⟨⟨g28, g29, g25, g26⟩, hinv, hsz, g52, g50, g53, g27⟩ := hA.p.2
   have hl := len_le hI
   have hs := sorted_endsL hI.sorted
@@ -599,7 +599,7 @@ theorem fin_eval {b e lo : BitVec 64} (hb : b.toNat + 1 < 2 ^ 64) :
 final store with an empty window. -/
 theorem e47_step (hp : Placed code k) (hI : Inp S R fullPairs identity eq values index m0) (hS : 728 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtR k S m0 e47 (Q47 identity R fullPairs index m0) g st) :
-    Eventually (step1 Host.exe) (Done47 (k := k) (S := S) identity R fullPairs index eq values m0) st := by
+    Eventually (Host.step) (Done47 (k := k) (S := S) identity R fullPairs index eq values m0) st := by
   obtain ⟨⟨g28, g29, g25, g26⟩, hinv, g53, g27⟩ := hA.p.2
   have hl := len_le hI
   have hs := sorted_endsL hI.sorted

@@ -78,7 +78,7 @@ theorem Dn.ne (hT : Blks T) (hd : Dn D T a h rem) : a ≠ 0 := by
 /-- **One load of a child**, on the way. -/
 theorem ld_step (r : Rd z k T D bl Q) (hck : ldCk A B o = true) (hR : Dep js R) (hj : 50 ∉ js ∧ 60 ∉ js)
     (hA : AtF z k A (fun _ ↦ bl) (fun g d ↦ (R g ∧ Sl D T (off (g 50) o) h rem) ∧ Q d) g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k B (fun _ ↦ bl)
+    Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k B (fun _ ↦ bl)
       (fun g d ↦ (R g ∧ Dn D T (g 50) h rem) ∧ Q d) g' st2) st := by
   unfold ldCk at hck
   split at hck
@@ -106,7 +106,7 @@ theorem end_step {σB σE : List (Nat × Sym)} {q : Nat} (r : Rd z k T D bl Q) (
     (e3 : σE.lookup 50 = some ldS)
     (hA : AtF z k A (fun _ ↦ bl) (fun g d ↦ ((R g ∧ (g 48).toNat = 8 * (q + 1)) ∧ Dn D T (g 50) (8 * q + 1) rem) ∧ Q d)
       g st) :
-    Eventually (step1 Host.exe) (fun st2 ↦
+    Eventually (Host.step) (fun st2 ↦
       (0 < q ∧ ∃ g', AtF z k B (fun _ ↦ bl) (fun g d ↦ ((R g ∧ (g 48).toNat = 8 * q) ∧
         ((σB.lookup 50 = some ldS → Dn D T (g 50) (8 * q) rem) ∧
           (σB.lookup 50 = some ldN → Sl D T (g 50) (8 * q - 1) rem))) ∧ Q d) g' st2) ∨
@@ -164,7 +164,7 @@ theorem six (r : Rd z k T D bl Q) {U : Nat → Cut2} (hck : ∀ j, 1 ≤ j → j
     (hR : Dep js R) (hj : 50 ∉ js ∧ 60 ∉ js) {q : Nat} : ∀ n j : Nat, 1 ≤ j → j + n = 7 →
       ∀ {g : Nat → BitVec 64} {st : MachineState},
       AtF z k (U j) (fun _ ↦ bl) (fun g d ↦ (R g ∧ Dn D T (g 50) (q + n) rem) ∧ Q d) g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k (U 7) (fun _ ↦ bl)
+      Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k (U 7) (fun _ ↦ bl)
         (fun g d ↦ (R g ∧ Dn D T (g 50) q rem) ∧ Q d) g' st2) st
   | 0, j, _, h, _, _, hA => by
     obtain rfl : j = 7 := h
@@ -183,7 +183,7 @@ theorem rounds_sl (r : Rd z k T D bl Q) {U : Nat → Cut2} {σE : List (Nat × S
     ∀ (q : Nat) {g : Nat → BitVec 64} {st : MachineState},
       AtF z k (U 0) (fun _ ↦ bl) (fun g d ↦ ((R g ∧ (g 48).toNat = 8 * (q + 1)) ∧ Sl D T (g 50) (8 * q + 7) rem) ∧ Q d)
         g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k E (fun _ ↦ bl)
+      Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k E (fun _ ↦ bl)
         (fun g d ↦ (X g ∧ R g ∧ Dn D T (g 50) 0 rem) ∧ Q d) g' st2) st := by
   have hj8 : 50 ∉ 48 :: js ∧ 60 ∉ 48 :: js := by simp [hj.1, hj.2]
   have hn : noG [(50, ldN), (48, less8)] js = true := List.all_eq_true.mpr fun i hi ↦ by
@@ -194,7 +194,7 @@ theorem rounds_sl (r : Rd z k T D bl Q) {U : Nat → Cut2} {σE : List (Nat × S
   have key : ∀ (q : Nat) {g : Nat → BitVec 64} {st : MachineState},
       AtF z k (U 0) (fun _ ↦ bl) (fun g d ↦ ((R g ∧ (g 48).toNat = 8 * (q + 1)) ∧ Sl D T (g 50) (8 * q + 7) rem) ∧ Q d)
         g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k (U 7) (fun _ ↦ bl)
+      Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k (U 7) (fun _ ↦ bl)
         (fun g d ↦ ((R g ∧ (g 48).toNat = 8 * (q + 1)) ∧ Dn D T (g 50) (8 * q + 1) rem) ∧ Q d) g' st2) st :=
     fun q {g st} hA ↦ by
       have hA := AtO.wk (P' := fun g d ↦ ((R g ∧ (g 48).toNat = 8 * (q + 1)) ∧ Sl D T (off (g 50) 0)
@@ -226,7 +226,7 @@ theorem rounds_dn (r : Rd z k T D bl Q) {U : Nat → Cut2} {σE : List (Nat × S
     ∀ (q : Nat) {g : Nat → BitVec 64} {st : MachineState},
       AtF z k (U 0) (fun _ ↦ bl) (fun g d ↦ ((R g ∧ (g 48).toNat = 8 * (q + 1)) ∧ Dn D T (g 50) (8 * q + 8) rem) ∧ Q d)
         g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k E (fun _ ↦ bl)
+      Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k E (fun _ ↦ bl)
         (fun g d ↦ (X g ∧ R g ∧ Dn D T (g 50) 0 rem) ∧ Q d) g' st2) st := by
   have hj8 : 50 ∉ 48 :: js ∧ 60 ∉ 48 :: js := by simp [hj.1, hj.2]
   have hn : noG [(50, ldS), (48, less8)] js = true := List.all_eq_true.mpr fun i hi ↦ by
@@ -237,7 +237,7 @@ theorem rounds_dn (r : Rd z k T D bl Q) {U : Nat → Cut2} {σE : List (Nat × S
   have key : ∀ (q : Nat) {g : Nat → BitVec 64} {st : MachineState},
       AtF z k (U 0) (fun _ ↦ bl) (fun g d ↦ ((R g ∧ (g 48).toNat = 8 * (q + 1)) ∧ Dn D T (g 50) (8 * q + 8) rem) ∧ Q d)
         g st →
-      Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtF z k (U 7) (fun _ ↦ bl)
+      Eventually (Host.step) (fun st2 ↦ ∃ g', AtF z k (U 7) (fun _ ↦ bl)
         (fun g d ↦ ((R g ∧ (g 48).toNat = 8 * (q + 1)) ∧ Dn D T (g 50) (8 * q + 1) rem) ∧ Q d) g' st2) st :=
     fun q {g st} hA ↦ by
       have hA := AtO.wk (P' := fun g d ↦ ((R g ∧ (g 48).toNat = 8 * (q + 1)) ∧ Sl D T (off (g 50) 544)

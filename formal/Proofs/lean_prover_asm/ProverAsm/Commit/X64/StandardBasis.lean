@@ -91,7 +91,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S : Nat} {σ0 : RtState} {dim : Nat} {
 /-- **An iteration of the 4-wide loop**: words `j .. j + 3` written, then the head again or `b15`. -/
 theorem l14_step (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {j : Nat} {st : MachineState}
     (h : L14 k rt S σ0 dim m0 σ B j st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s => AtB15 k rt S σ0 dim m0 σ B s ∨ L14 k rt S σ0 dim m0 σ B (j + 4) s) st := by
   have hl := c.dim_le
   have hlt := h.lt
@@ -183,7 +183,7 @@ theorem l14_step (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {j : Nat} {st :
 
 /-- **From `b15`**: to `b18` when `dim & 60` is `dim`, else the scalar loop. -/
 theorem b15_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineState}
-    (h : AtB15 k rt S σ0 dim m0 σ B st) : Eventually (step1 Host.exe) (AtB18 k rt S σ0 dim m0 σ B) st := by
+    (h : AtB15 k rt S σ0 dim m0 σ B st) : Eventually (Host.step) (AtB18 k rt S σ0 dim m0 σ B) st := by
   have hl := c.dim_le
   have h60 := and60 dim (by omega)
   have hwf := frame_wf c h.traj
@@ -234,7 +234,7 @@ theorem b15_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {st : MachineStat
 
 /-- **The 4-wide loop** from its head, then `b15`. -/
 theorem loop14 (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {j : Nat} {st : MachineState}
-    (h : L14 k rt S σ0 dim m0 σ B j st) : Eventually (step1 Host.exe) (AtB18 k rt S σ0 dim m0 σ B) st := by
+    (h : L14 k rt S σ0 dim m0 σ B j st) : Eventually (Host.step) (AtB18 k rt S σ0 dim m0 σ B) st := by
   refine Eventually.bind (Sym.loop (Q := AtB15 k rt S σ0 dim m0 σ B)
     (fun n s => ∃ j, n = (dim &&& 60) - j ∧ L14 k rt S σ0 dim m0 σ B j s) (fun n s ⟨j, hn, hI⟩ => ?_)
     ⟨j, rfl, h⟩) fun s hs => b15_ok hp c hs
@@ -264,7 +264,7 @@ theorem FillSt.same {d d' : MachineData} (hf : FillSt rt S σ0 dim m0 σ B d) (h
 
 /-- **From `b13`**: the set-up of the 4-wide loop, the loop, then `b15`. -/
 theorem b13_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {i : Nat} {st : MachineState}
-    (h : AtB13 k rt S σ0 dim m0 σ B i st) : Eventually (step1 Host.exe) (AtB18 k rt S σ0 dim m0 σ B) st := by
+    (h : AtB13 k rt S σ0 dim m0 σ B i st) : Eventually (Host.step) (AtB18 k rt S σ0 dim m0 σ B) st := by
   have hl := c.dim_le
   have h60 := and60 dim (by omega)
   have hlt := h.lt

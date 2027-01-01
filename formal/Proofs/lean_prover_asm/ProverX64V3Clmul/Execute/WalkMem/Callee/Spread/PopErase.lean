@@ -179,7 +179,7 @@ theorem erase_walk1 (hp : Placed code k) {s : St} {th : VecHdr} {todo : List Nat
     (H : Popped c s th todo p st.data)
     (E : EraseAt c s I (HashTable.RawTable.beforeOf s.hm.t.mask I) st.data.dmem)
     (hr8 : reg st.data .r8 = BitVec.ofNat 64 I) :
-    Eventually (step1 Host.exe) (fun st1 ↦ st1.pc = Host.addrOf (k + 100) ∧
+    Eventually (Host.step) (fun st1 ↦ st1.pc = Host.addrOf (k + 100) ∧
       Erase1 c s I (HashTable.RawTable.beforeOf s.hm.t.mask I) st.data.dmem (reg st.data .rbp)
         (reg st.data .r9) st.data.df st1.data) st := by
   obtain ⟨n, hn, hn64⟩ : ∃ n, s.hm.t.mask + 1 = 2 ^ n ∧ n ≤ 64 := by
@@ -294,7 +294,7 @@ theorem erase_walk1 (hp : Placed code k) {s : St} {th : VecHdr} {todo : List Nat
 theorem erase_walk2 (hp : Placed code k) {s : St} {I bef : Nat} {d : DataMem} {rbp0 r90 : BitVec 64}
     {df0 : Bool} (E : EraseAt c s I bef d) {st1 : MachineState}
     (hpc1 : st1.pc = Host.addrOf (k + 100)) (A : Erase1 c s I bef d rbp0 r90 df0 st1.data) :
-    Eventually (step1 Host.exe) (fun st2 ↦ st2.pc = Host.addrOf (k + 102) ∧
+    Eventually (Host.step) (fun st2 ↦ st2.pc = Host.addrOf (k + 102) ∧
       Erase2 c s I bef d rbp0 r90 df0 st2.data) st1 := by
   have hI := E.hI
   have hOI : Off c.F c.ma st1.data.dmem (s.hm.ctrl + BitVec.ofNat 64 I) 1 :=
@@ -478,7 +478,7 @@ theorem erase_walk3 (hp : Placed code k) {s : St} {I bef : Nat} {d : DataMem} {r
     (B : Erase2 c s I bef d rbp0 (s.hm.ctrl - BitVec.ofNat 64 (32 * I)) df0 st2.data)
     {vh : VecHdr} {len : Nat} (hvh : VecHdrAt d (linkBucket s.hm.ctrl I + 8#64) vh len)
     (hcap : 4 * vh.cap.toNat < 2 ^ 63) :
-    Eventually (step1 Host.exe) (fun st3 ↦
+    Eventually (Host.step) (fun st3 ↦
       st3.pc = Host.addrOf (k + if len = 0 then 215 else 144) ∧
       (Erased c.F c.ma s.hm.ctrl s.hm.t I d vh st3.data ∧ BodyRegs c st3.data ∧
         reg st3.data .rbp = rbp0 ∧ st3.data.df = df0) ∧
@@ -603,7 +603,7 @@ theorem erase_run (hP : c.Pre) (hp : Placed code k) {s : St} {th : VecHdr} {todo
     (hr9 : reg st.data .r9 = s.hm.ctrl - BitVec.ofNat 64 (32 * I)) {vh : VecHdr} {len : Nat}
     (hvh : VecHdrAt st.data.dmem (linkBucket s.hm.ctrl I + 8#64) vh len)
     (hcap : 4 * vh.cap.toNat < 2 ^ 63) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       st'.pc = Host.addrOf (k + if len = 0 then 215 else 144) ∧
       Erased c.F c.ma s.hm.ctrl s.hm.t I st.data.dmem vh st'.data ∧ BodyKept st.data st'.data ∧
       (len ≠ 0 → reg st'.data .rbx = BitVec.ofNat 64 (4 * len) ∧ reg st'.data .r13 = 0#64)) st := by

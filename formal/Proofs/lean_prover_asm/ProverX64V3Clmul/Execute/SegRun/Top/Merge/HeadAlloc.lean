@@ -109,7 +109,7 @@ theorem allocA_step (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.wal
         reg st2.data .rax ≠ 0 ∧ Sofar c σ' ((reg st2.data .rax, 8 * nn) :: lv) tb st2.data.dmem) →
       st2.data.df = false →
       P' (gC [(50, .load 14 0 8)] [(.rax, 70)] [] (cHead.envAt c.k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA P'
+    Eventually (Host.step) (fun st2 ↦ At2 c.k c.m0 Serial.frameSize (Out c) NoH cAllocA P'
       (gC [(50, .load 14 0 8)] [(.rax, 70)] [] (cHead.envAt c.k g st.data) st2.data) st2 c.rel) st1 := by
   set E := cHead.envAt c.k g st.data
   obtain ⟨hrspS, hrdiS, hrsiS⟩ := wHead_callRegs

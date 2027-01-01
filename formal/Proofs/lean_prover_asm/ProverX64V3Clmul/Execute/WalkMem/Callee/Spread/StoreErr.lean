@@ -32,7 +32,7 @@ variable [Host] {c : SCtx} {k : Nat}
 
 /-- **The error's end**: from `253`, the contract's end of an error, or a stop. -/
 theorem err_end_step {B : DataMem → BitVec 64 → Prop} (hP : c.Pre) (hp : Placed code k) (hfree : FreeSpec c.rt c.S) (e : Fault)
-    {st : MachineState} (h : AtErrEnd c k st) : Eventually (step1 Host.exe) (Post B c (.error e)) st := by
+    {st : MachineState} (h : AtErrEnd c k st) : Eventually (Host.step) (Post B c (.error e)) st := by
   obtain ⟨hpc, s, th, todo, eb, I, hregs, hstk, hsaved, hebM, f, pc, hnew, hpcw, hf0⟩ := h
   have hgot : "free" ∈ runtimeSyms := by decide
   let env := senv c.F c.ma c.vp st.data [(gotAddr "free", 8)] [3] (fun _ ↦ 0)
@@ -118,7 +118,7 @@ theorem store_err {B : DataMem → BitVec 64 → Prop} (hB : Framed B) (hP : c.P
     (hconf : MemConflictSpecOf B c.rt c.S) (hfree : FreeSpec c.rt c.S) : StoreErr c k (Post B c) := by
   intro x todo p ps e st hs h
   have hc := store_err_eq hs
-  have hstop : ∀ r st', AllocAbort st' → Eventually (step1 Host.exe) (Post B c r) st' :=
+  have hstop : ∀ r st', AllocAbort st' → Eventually (Host.step) (Post B c r) st' :=
     fun _ st' h' ↦ .done _ (.inr h')
   refine (ensure_step hP hp hg x todo p ps st h).bind fun st1 h1 ↦ h1.elim (fun h1 ↦ ?_) (hstop _ st1)
   have hlt : p < (x.ensure p).used := by rw [Mem.used_ensure]; omega

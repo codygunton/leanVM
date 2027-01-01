@@ -234,7 +234,7 @@ theorem start_spec (hp : Placed code k) {kd : Nat}
     (hd : Placed ProverX64V3Clmul.Transcript.FiatShamirStateDuplex.code kd)
     (hRS : ProverAsm.Runtime.X64.ReserveFs.ReserveGrowSpec rt Sr)
     (hSd : duplexStack + 16 ≤ S) (hSr : Sr + 16 ≤ S) (h : StartPre rt S σ iv pi m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧
       ∃ σ' pv, StartPost rt S σ iv pi m st.data σ' pv) ∨ AllocStop st) ⟨m, Host.addrOf (k + 2950)⟩ := by
   refine (Init.init_spec_placed hp hd (S := S) (by omega) h.init).bind fun ⟨d1, pc1⟩ ⟨hpc, hq⟩ => ?_
   obtain rfl : pc1 = Host.addrOf (k + 3004) := hpc
@@ -248,7 +248,7 @@ theorem start_spec_placed (hp : Placed code k) {kd kr kf : Nat}
     (hr : Placed ProverX64V3Clmul.Runtime.ReserveFiatShamir.code kr)
     (hf : Placed ProverX64V3Clmul.Runtime.FinishGrowFiatShamir.code kf) (hmal : MallocSpec rt Sr)
     (hre : ReallocSpec rt Sr) (hSd : duplexStack + 16 ≤ S) (hSr : Sr + 96 ≤ S) (h : StartPre rt S σ iv pi m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 3267) ∧
       ∃ σ' pv, StartPost rt S σ iv pi m st.data σ' pv) ∨ AllocStop st) ⟨m, Host.addrOf (k + 2950)⟩ :=
   start_spec hp hd (ProverAsm.Runtime.X64.ReserveFs.reserve_grow_spec hr hf hmal hre (Nat.le_refl _)) hSd (by omega) h
 

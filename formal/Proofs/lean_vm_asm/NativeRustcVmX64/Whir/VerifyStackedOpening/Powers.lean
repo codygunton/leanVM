@@ -144,8 +144,8 @@ theorem Parts.runOut (h : Parts a s layout target coefficients point slices cs z
         st'.data →
       PcOk (frameEnv m0 st.data 560 rest vars (Host.addrOf (k + j + b.length)).toBitVec) x
         (Host.addrOf (k + j + b.length)) st' →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   exec_at (infix_of hb hne hp) hrun hwf (fun _ _ ↦ rfl) hpc hm fun st' hm' hpc' ↦
     have hb' := hok.blockOut h hwf hm' hS hi hy hW
     cont st' hb'.1 hb'.2 hm' hpc'
@@ -156,8 +156,8 @@ theorem powers_b23 (h : Parts a s layout target coefficients point slices cs z v
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b23Offset))
     (hA : AtB23 a s layout cs m0 st.data) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b24Offset) → AtB24 a s layout cs m0 st'.data →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hok := hA.ok
   have hP := (placedOf_le_self (layout := layout) (cs := cs) cs.size).trans h.n_le
   have hsb : scalesBytes = 3896 := rfl

@@ -28,7 +28,7 @@ sym_block e_op2 := exec op2 (init [])
 /-- **`open64` stops for a path whose byte `12` is not zero.** -/
 theorem open64_stops [Host] {k : Nat} (hp : NativeRustcX64.Placed openCode k) (m : MachineData) (b : UInt8)
     (hb : m.dmem.get? (reg m .rdi + 12#64) = some b) (hz : b ≠ 0) :
-    Eventually (step1 Host.exe) AtStop ⟨m, Kraken.label! "open64"⟩ := by
+    Eventually (Host.step) AtStop ⟨m, Kraken.label! "open64"⟩ := by
   have b0 : op0.IsInfixAt Host.prog k := hp.1.append.1
   have b2 : op2.IsInfixAt Host.prog (k + 5) := hp.1.append.2.append.2
   rw [show Kraken.label! "open64" = Host.addrOf k from hp.label (j := 0) rfl]

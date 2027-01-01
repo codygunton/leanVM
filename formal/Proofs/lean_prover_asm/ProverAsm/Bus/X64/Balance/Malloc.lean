@@ -148,7 +148,7 @@ theorem malloc432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr)
     {Q : (Nat → BitVec 64) → Prop} (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c432 (P432 rt σ0 m0 a Q n) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g',
+    Eventually (Host.step) (fun st' => ∃ g',
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c437 (P437 rt σ0 m0 a Q n) g' st' (rtRel σ0.own)) st := by
   have hfz : fsz = 2464 := rfl
   obtain ⟨hS0, hS1⟩ := stack_facts h.toBalanceEntry
@@ -293,7 +293,7 @@ theorem samples_from432 (hp : Placed code k) {Sr : Nat} (hmal : MallocSpec rt Sr
     (hQ : ∀ g g' : Nat → BitVec 64, (∀ i < 78, g' i = g i) → Q g → Q g') {n : Nat} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c432 (P432 rt σ0 m0 a Q n) g st
     (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g',
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) cB (PSm rt σ0 m0 a Q n 17) g' st' (rtRel σ0.own)) st :=
   Eventually.bind (malloc432 hp hmal h hS hSr hQ hA) fun _ ⟨_, hB⟩ => samples_step hp hD h.toBalanceEntry hS hDS hQ hB
 

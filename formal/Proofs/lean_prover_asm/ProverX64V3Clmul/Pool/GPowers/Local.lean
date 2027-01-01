@@ -49,7 +49,7 @@ theorem gPowers_dispatch [Host] {k : Nat} (hp : Placed Closure0Closure0.code k) 
     (hcell : ∀ i < 8, ¬ InRange base (8 * n) (cell + BitVec.ofNat 64 i) ∧ ¬ GPowersR data e v (cell + BitVec.ofNat 64 i))
     (hJ : ∀ stk mem, JobOk (dispOf rt S T tbs off (gPowersJob data vt n) cell σ lines 0 m slot priv stop stk mem)
       (GPowersJ data e v base n) (fun _ ↦ GPowersR data e v) (gPowersW base n)) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' lines', DrainEnd S T (gPowersJob data vt n) 0 (gPowersEff gWord base n) (LateFree σ wp T tbs) rt σ tbs off lines m
         { m with dmem := st.data.dmem } σ' lines') ∧ Woken T wp σ.thr m.dmem st.data.dmem) o := by
   have hb : base.toNat + 8 * n < 2 ^ 64 := hinv.2.2.2.2.2.2.2.1

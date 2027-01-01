@@ -71,7 +71,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl : List Region}
 theorem c514_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) {a : BitVec 64} {h : PartHdr}
     {part : List (String × Nat) × List Nat × Bool} (hblk : ∀ b ∈ h.names.block 24, b ∈ bl) (hM : HeldM c bl M)
     (hpart : ∀ d, M d → PartAt d a h part) (hA : AtD k c D c514 (PIdRet c g0 g1 bl M h part) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtD k c D nm82 (PNm c g0 g1 bl M h part 0) g' st') ∨
+    Eventually (Host.step) (fun st' ↦ (∃ g', AtD k c D nm82 (PNm c g0 g1 bl M h part 0) g' st') ∨
       AllocAbort st') st := by
   have hP : PIdRet c g0 g1 bl M h part g st.data := hA.p
   have hrs : c514.rs = baseRs ++ [(52, 32), (156, 16)] := rfl

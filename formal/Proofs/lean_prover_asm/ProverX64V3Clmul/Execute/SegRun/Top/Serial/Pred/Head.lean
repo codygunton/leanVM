@@ -156,8 +156,8 @@ theorem c1_of (h : AtP c X pl' o a σ g st) {s : List (Nat × Sym)} (hs : c1Sg s
 theorem pc_step (h : AtP c X pc o a σ g st) (hc : C1 (X.f1.getD o Cell.unwritten) g)
     {k : Nat} (hk : (X.at2 c).fp + o = k) (hu : k < X.u.1.used)
     (k2 : ∀ g' st', AtP c X pc2 o a σ g' st' → C1 (X.f1.getD o Cell.unwritten) g' →
-      CellAt st'.data.dmem (g' 166) (X.u.1.cells k) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      CellAt st'.data.dmem (g' 166) (X.u.1.cells k) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hlt := h.idx hM
   rw [hk] at hlt
   refine At2.walk hp h.held.at2 wPc ⟨trivial, trivial⟩ ⟨fun st' ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
@@ -218,10 +218,10 @@ theorem pc_step (h : AtP c X pc o a σ g st) (hc : C1 (X.f1.getD o Cell.unwritte
 /-- **From the loop's head** (704): the offset's two cells. -/
 theorem pl_step (h : AtP c X pl o a σ g st) {k : Nat} (hk : (X.at2 c).fp + o = k)
     (k1 : ∀ g' st', AtP c X pv o a σ g' st' → C1 (X.f1.getD o Cell.unwritten) g' →
-      X.u.1.cells k = Cell.unwritten → Eventually (step1 Host.exe) R st')
+      X.u.1.cells k = Cell.unwritten → Eventually (Host.step) R st')
     (k2 : ∀ g' st', AtP c X pc2 o a σ g' st' → C1 (X.f1.getD o Cell.unwritten) g' →
-      CellAt st'.data.dmem (g' 166) (X.u.1.cells k) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      CellAt st'.data.dmem (g' 166) (X.u.1.cells k) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hlt := h.idx hM
   rw [hk] at hlt
   obtain ⟨mh, hb, hF⟩ := h.held.core.mem

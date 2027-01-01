@@ -181,7 +181,7 @@ theorem EvM.memCall [ObPin] (hL : Layout F.c) (hK : KitImage F.c) {i r r' : Nat}
       (covered [] (exOf [] memRes) (evB i r) (evB r r')) = true)
     {ret : Mem GPow → List Region → MachineData → Prop}
     {Stp : MachineState → Prop} (hcall : ∀ {σ : RtState} {hm0 : MemHdrs} {tb : Option GPowHdr} {rest : List Region},
-      AtCall F.c σ hm0 (gless mo) tb rest st1.data → Eventually (step1 Host.exe) (fun st' ↦
+      AtCall F.c σ hm0 (gless mo) tb rest st1.data → Eventually (Host.step) (fun st' ↦
         (st'.pc = retOf st1.data ∧ rspOf st'.data = rspOf st1.data + 8#64 ∧ ∃ (mo' : Mem GPow) (eb : List Region),
           CallBack F.c σ hm0 (gless mo) (gless mo') tb rest eb W st1.data st'.data ∧ ret mo' eb st'.data) ∨ Stp st')
         ⟨st1.data, Kraken.Labels.label! lab⟩)
@@ -190,7 +190,7 @@ theorem EvM.memCall [ObPin] (hL : Layout F.c) (hK : KitImage F.c) {i r r' : Nat}
       EvM F (evB r r') eb l m mo' g' st' → ret mo' eb st'.data →
       (∀ q, calleeSaved q = true → S.reg q = some (.reg q) → reg st'.data q = reg st.data q) →
       FrameC F.c st.data.dmem st'.data.dmem → EvCur F K st'.data →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st1 := by
   have hw : writesWithin S scrLim = true := by
     unfold writesWithin
     rw [hmem]

@@ -43,7 +43,7 @@ theorem keep_run_room (hp : NativeRustcX64.Placed ProverX64V3Clmul.Prove.CpuProv
     (htr : ∀ i < W, TransformTo Stp (R (i + 1)) rt (R i) Sr Ss lanes σ0 T pool wp cell sc msg m0)
     (h : CommitPre rt1 S σ0 T pool wp cell sc proveCommitLoc msg m0) (ho : KeepTls S σ0 T pool wp cell sc msg m0)
     (hopen : KeepOpen rt S Ss lanes σ0 T pool wp cell sc msg m0) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
+    Eventually (Host.step) (fun s => (s.pc = Host.addrOf (k + 3673) ∧
       CommitEnd rtF S σ0 T pool wp cell sc msg m0 s.data ∧ s.data.df = false) ∨ KeepStop F m0 s ∨ Stp s)
       ⟨m0, Host.addrOf (k + 3267)⟩ := by
   have hS : 8 ≤ S := by omega

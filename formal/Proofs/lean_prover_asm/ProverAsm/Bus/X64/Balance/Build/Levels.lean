@@ -220,7 +220,7 @@ theorem lev_leaf (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hM : BufInv 
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A (QL M jA)) g st (rtRel σ0.own))
     {e : LeafL} {lf : Leaf} (hok : leafL A jA e lf = true) {st1 : MachineState}
     (hl : lf.Holds (A.envAt k g st.data) k st1) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨
+    Eventually (Host.step) (fun st' => AtStop st' ∨
       (∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584 (BaseB rt S σ0 m0 a c1584 (Q1584A M)) g' st'
         (rtRel σ0.own)) ∨
       ∃ B oj g', (B, oj) ∈ levCuts ∧ A.i < B.i ∧
@@ -334,7 +334,7 @@ theorem lev_run (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hM : BufInv M
     ∀ n {A : Cut2} {jA : Option Nat} {g : Nat → BitVec 64} {st : MachineState}, 1584 - A.i ≤ n →
       (A, jA) ∈ levCuts →
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) A (BaseB rt S σ0 m0 a A (QL M jA)) g st (rtRel σ0.own) →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
+      Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g',
         At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584 (BaseB rt S σ0 m0 a c1584 (Q1584A M)) g' st' (rtRel σ0.own)) st
   | n, A, jA, g, st, hn, hAm, hA => by
     obtain ⟨es, lv, hw, hwl⟩ := lev_walks _ hAm
@@ -362,7 +362,7 @@ theorem lev_run (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hM : BufInv M
 theorem levels_run (hp : Placed code k) (hral : RustAllocSpec rt Sr) (hM : BufInv M)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1195 (BaseB rt S σ0 m0 a c1195 (QL M none)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ ∃ g',
+    Eventually (Host.step) (fun st' => AtStop st' ∨ ∃ g',
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1584 (BaseB rt S σ0 m0 a c1584 (Q1584A M)) g' st' (rtRel σ0.own)) st :=
   lev_run hp hral hM h hSr _ le_rfl (by simp [levCuts]) hA
 

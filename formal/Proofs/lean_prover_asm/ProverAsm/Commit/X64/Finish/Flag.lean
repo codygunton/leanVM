@@ -37,7 +37,7 @@ def FinStop [Kraken.Labels] (Full : Prop) (d : DataMem) (fp : Option (BitVec 64 
   with
 its exact stops and `E` of the direction flag at its return. -/
 def FinishSpecAt [Host] (rt rt' : Runtime) (Full : Prop) (S lanes n : Nat) (E : Bool → Prop) : Prop :=
-  ∀ σ st np up ups fp m, 32 * lenOf st = n → FinishPre rt S lanes σ st np up ups fp m → Eventually (step1 Host.exe)
+  ∀ σ st np up ups fp m, 32 * lenOf st = n → FinishPre rt S lanes σ st np up ups fp m → Eventually (Host.step)
     (fun s ↦ (s.pc = retOf m ∧ rspOf s.data = rspOf m + 8#64 ∧ FinishPostCap rt' S σ st np up ups fp m s.data ∧
       E s.data.df) ∨ (AtStop s ∧ FinStop Full m.dmem fp s)) ⟨m, Kraken.label! finishLabel⟩
 

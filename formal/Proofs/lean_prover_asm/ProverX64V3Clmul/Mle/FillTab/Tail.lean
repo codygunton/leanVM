@@ -117,8 +117,8 @@ theorem free_step (hfree : FreeSpec rt Sc) (hpre : FillTabPre rt S Sc σ X lines
       (∀ q, InRange (fb m0 + 8#64) 232 q → st'.data.dmem.get? q = st.data.dmem.get? q) →
       (∀ q, ¬ InRange a n q → (st.data.dmem.get? q).isSome → ¬ σc.own q →
         ¬ scratchRet m0 S q → st'.data.dmem.get? q = st.data.dmem.get? q) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hS, hSc, -, -, -, -⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
@@ -172,7 +172,7 @@ theorem tail_spec (hp : Placed code k) (hfree : FreeSpec rt Sc)
     (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {lo hi : BitVec 64} {dz : DataMem} {st : MachineState}
     (h : AtFree k rt S σ X lines r m0 σc linesc lo hi dz st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+    Eventually (Host.step) (Goal rt S σ X lines r m0) st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)

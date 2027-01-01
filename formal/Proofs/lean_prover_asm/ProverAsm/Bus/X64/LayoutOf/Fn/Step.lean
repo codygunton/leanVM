@@ -379,7 +379,7 @@ theorem AtO.callT {τ : Type} {bl' : τ → (Nat → BitVec 64) → List Blk} {P
           ∀ d' : DataMem, (∀ a, InRegions (bl' t (gC σs res resM (A.envAt k g st.data) d2)) a →
             ¬ InRegions (blks nb A g) a → d'.get? a = d2.dmem.get? a) → P' t
                 (gC σs res resM (A.envAt k g st.data) d2) d')) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ t g', AtO z k nb wr B (bl' t) (P' t) g' st2) ∨ Stp st2) st1 := by
+    Eventually (Host.step) (fun st2 ↦ (∃ t g', AtO z k nb wr B (bl' t) (P' t) g' st2) ∨ Stp st2) st1 := by
   simp only [callCk, Bool.and_eq_true, decide_eq_true_eq] at hck
   obtain ⟨⟨⟨⟨⟨⟨hr, hrB⟩, hl⟩, hf⟩, hrsp⟩, hrs⟩, hgh⟩ := hck
   obtain ⟨hl1, hcl⟩ := all_append_iff.mp hl
@@ -488,7 +488,7 @@ theorem AtO.call (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineState
           ∀ d' : DataMem, (∀ a, InRegions (bl' (gC σs res resM (A.envAt k g st.data) d2)) a →
             ¬ InRegions (blks nb A g) a → d'.get? a = d2.dmem.get? a) → P'
                 (gC σs res resM (A.envAt k g st.data) d2) d')) :
-    Eventually (step1 Host.exe) (fun st2 ↦ (∃ g', AtO z k nb wr B bl' P' g' st2) ∨ Stp st2) st1 :=
+    Eventually (Host.step) (fun st2 ↦ (∃ g', AtO z k nb wr B bl' P' g' st2) ∨ Stp st2) st1 :=
   (AtO.callT (τ := Unit) (bl' := fun _ ↦ bl') (P' := fun _ ↦ P') C hA hm hpc hspec hok hck hSc hrest hPre
     fun σ d2 H hsp hq ↦ ⟨(), hPost σ d2 H hsp hq⟩).mono fun _ h ↦ h.imp_left fun ⟨_, h⟩ ↦ h
 
@@ -532,7 +532,7 @@ theorem AtO.alloc (C : z.Ok) (hA : AtO z k nb wr A bl P g st) {st1 : MachineStat
       mal (reg d2 .rax) sz ++ bl g)
     (hP : ∀ d2 d, let g' := gC σs [(.rax, j)] [] (A.envAt k g st.data) d2
       (g' j ≠ 0 → Al8 (g' j)) → P g d → P' g' d) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtO z k nb wr B bl' P' g' st2) st1 := by
+    Eventually (Host.step) (fun st2 ↦ ∃ g', AtO z k nb wr B bl' P' g' st2) st1 := by
   refine (AtO.call (Stp := fun _ ↦ False) C hA hm hpc (fun σ ↦ Spec.to (hmal σ)) hok hck hSc (rest := bl g)
     (fun a h ↦ by obtain ⟨-, σ, H⟩ := hA.p; exact H.op_byte h) (fun σ H hrt _ ↦ ⟨hrt, by omega, H.df⟩) (bl' := bl')
     (P' := P') fun σ d2 H hsp hq ↦ ?_).mono fun _ h ↦ h.elim id False.elim

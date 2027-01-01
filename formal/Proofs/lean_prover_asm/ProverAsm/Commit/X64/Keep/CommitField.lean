@@ -119,7 +119,7 @@ theorem commit_to_transformAt (hP : CodePlaced commitCode) {k : Nat}
     {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m : MachineData}
     (h : CommitPre (R (commitRoom m + a)) S σ0 T pool wp cell sc proveCommitLoc msg m)
     (ho : KeepTls S σ0 T pool wp cell sc msg m) (hI : ImageSource S σ0 T cell sc m) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Kraken.label! transformLabel ∧
+    Eventually (Host.step) (fun s => (s.pc = Kraken.label! transformLabel ∧
       retOf s.data = Host.addrOf (k + 3568) ∧
         TransformCall rt (transformStack S0) (sinkStack S0) 4 σ0 T pool wp cell sc msg m s.data ∧
           ∃ σ, (R a).Inv σ s.data.dmem) ∨ KeepStop F m s)
@@ -139,7 +139,7 @@ theorem commit_to_transform (hP : CodePlaced commitCode) {k : Nat}
     (hfree : FreeSpec rt S0) {S : Nat} (hS : commitStack S0 ≤ S) {σ0 : RtState} {T : Nat} {pool wp : BitVec 64}
     {sc : Scratches} {msg : List K} {m : MachineData} (h : CommitPre rt S σ0 T pool wp cell sc proveCommitLoc msg m)
     (ho : KeepTls S σ0 T pool wp cell sc msg m) (hI : ImageSource S σ0 T cell sc m) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Kraken.label! transformLabel ∧
+    Eventually (Host.step) (fun s => (s.pc = Kraken.label! transformLabel ∧
       retOf s.data = Host.addrOf (k + 3568) ∧
         TransformCall rt (transformStack S0) (sinkStack S0) 4 σ0 T pool wp cell sc msg m s.data) ∨ AtStop s)
       ⟨m, Host.addrOf (k + 3267)⟩ :=

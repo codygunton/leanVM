@@ -85,7 +85,7 @@ theorem oom_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
     (H : HintPre c s L i n hp sp (.allocDyn ptr size) sid m) {st0 : MachineState}
     (hA : AtCellAt k 522 1213 m (s.r.fp + size) st0) (hpc : st0.pc = Host.addrOf (k + 1213))
     (hge : maxCells ≤ s.r.fp + size) :
-    Eventually (step1 Host.exe) (HintPost c k s L (.allocDyn ptr size) sid m) st0 := by
+    Eventually (Host.step) (HintPost c k s L (.allocDyn ptr size) sid m) st0 := by
   obtain ⟨hd0, hrsp0, hdf0, -, -, -, -, -⟩ := hA
   obtain ⟨hw, h1⟩ := o_leaf
   exact (putSt_at H hd0 hrsp0 hdf0).faultG hpl hE (oo := 464) (of := 1024) (op := 72)
@@ -105,7 +105,7 @@ theorem at_alloc (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
     (P : PutSt c true s L m [] m1 s' st.data) (hpc : st.pc = Host.addrOf (k + 2450))
     (h13 : reg st.data .r13 = BitVec.ofNat 64 e) (h15 : reg st.data .r15 = BitVec.ofNat 64 ptr)
     (hbp : reg st.data .rbp = c.ma) :
-    Eventually (step1 Host.exe) (HintPost c k s L (.allocDyn ptr size) sid m) st :=
+    Eventually (Host.step) (HintPost c k s L (.allocDyn ptr size) sid m) st :=
   alloc_step hpl hE hX hN hG hC hSp H ⟨P.rebase, h15, h13, hbp, hptr,
     by have : maxCells = 268435456 := rfl; omega⟩
     ((runHint_allocDyn_ok _ _ _ hlt hx hlog).trans (by rw [P.same.1])) hpc
@@ -120,7 +120,7 @@ theorem log_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
     (hlt : s.r.fp + size < maxCells) {st : MachineState}
     (hG' : GotWord c k 2415 m (s.mem.word (s.r.fp + size)) st)
     (h15 : reg st.data .r15 = BitVec.ofNat 64 ptr) :
-    Eventually (step1 Host.exe) (HintPost c k s L (.allocDyn ptr size) sid m) st := by
+    Eventually (Host.step) (HintPost c k s L (.allocDyn ptr size) sid m) st := by
   set v := s.mem.word (s.r.fp + size) with hv
   obtain ⟨hpc, hd, hrsp0, hdf0, hrbp0, hr140, hwE, hok⟩ := hG'
   have hon : On c s L st.data := H.on.congr hd hrsp0 hdf0
@@ -195,7 +195,7 @@ theorem log_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
   have hnap : ∀ {st' : MachineState} {m1 : MachineData} {s' : LS},
       PutSt c true s L m [] m1 s' st'.data → st'.pc = Host.addrOf (k + 2880) →
       s.mem.gLogOr v.c0 maxCells (.notAGPower v.c0) = .error (.notAGPower v.c0) →
-      Eventually (step1 Host.exe) (HintPost c k s L (.allocDyn ptr size) sid m) st' :=
+      Eventually (Host.step) (HintPost c k s L (.allocDyn ptr size) sid m) st' :=
     fun P hpc hres ↦ by
       obtain ⟨hwX, hX1⟩ := x_leaf
       exact P.faultG hpl hE (oo := 752) (of := 1024) (op := 40) (by decide) (by decide)

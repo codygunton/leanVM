@@ -49,7 +49,7 @@ theorem tree_stage (hp : Placed code r.k) (hpre : r.Pre) (hlc : LayerCallees) {l
     (hkey : BytesAt m.dmem (r.off 768) (keyBytes (r.key l))) {P : MachineData → Prop}
     (hlay : ∀ m₁, Match (r.env m (fun _ ↦ 0) (r.pc jn).toBitVec) S' m₁ →
       ∀ m₂, Saved m₁ m₂ → P m₂) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st ↦ st.pc = r.pc jn ∧
         TreeOut r (treeFold r.seed (r.key l) leaf (r.sig.path l)) P st.data) ⟨m, r.pc jd⟩ := by
   obtain ⟨hF, hH⟩ := hLI

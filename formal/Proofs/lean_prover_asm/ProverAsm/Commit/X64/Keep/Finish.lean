@@ -379,7 +379,7 @@ theorem finish_call {rt' : Runtime} {Stp : MachineState → Prop} (hw : Weaker r
         (∀ p, InRange bb.1 bb.2 p → st2.data.dmem.get? p = s1.data.dmem.get? p) ∧
           TreeOff (gC [] [] resX (A.envAt k g st.data) st2.data) [bb]) → E st2.data.df →
       P' (gC [] [] resX (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun s =>
+    Eventually (Host.step) (fun s =>
       (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) B P' g' s (relK σ0 T sc m0)) ∨ Stp s) s1 := by
   have hS8 : 8 ≤ S := by omega
   have hpos : ∀ b ∈ σ0.live, 0 < b.2 := fun b hb => (h.2.2.2.1.2.2.1.2.2 b hb).2.2.2.2.1
@@ -681,7 +681,7 @@ theorem cC_stepF {rt' : Runtime} {Stp : MachineState → Prop} (hw : Weaker rt r
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC (PC rt σ0 T pool wp cell sc m0 msg J) g st
       (relK σ0 T sc m0)) :
-    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
+    Eventually (Host.step) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX
       (fun g d => PXC rt' S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) ∨ Stp s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, h38, h50, hrows, hfb, hlb,
@@ -728,7 +728,7 @@ theorem cC2_stepF {rt' : Runtime} {Stp : MachineState → Prop} (hw : Weaker rt 
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cC2 (PC2 rt σ0 T pool wp cell sc m0 J) g st
       (relK σ0 T sc m0)) :
-    Eventually (step1 Host.exe) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
+    Eventually (Host.step) (fun s => (∃ g', At2 k m0 8 (OutK S σ0 pool wp T sc m0) (fun _ _ => False) cX2
       (fun g d => PX2 rt' S σ0 T pool wp cell sc m0 msg g d ∧ E d.df) g' s (relK σ0 T sc m0)) ∨ Stp s) st := by
   have hS8 : 8 ≤ S := by omega
   obtain ⟨hdf, hG, hfl, v43, deferred, deep, maxG, hpl, σ, lines, ev, tb, hrt, hnl, hJ, hcopy⟩ := hA.p

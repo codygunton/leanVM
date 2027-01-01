@@ -423,7 +423,7 @@ theorem OnceStops.tied (h : OnceStops V PR R XR rt tb off S x Z σ0 m0) (s0 : Ma
 /-- **The stops in the run of the call itself**: it returns with the postcondition, or it is at a claim's stop, or at a stop that a run from the call's entry reaches inside a setup. -/
 theorem OnceStops.call (h : OnceStops V PR R XR rt tb off S x Z σ0 m0) {σ : RtState} {H : BitVec 64 → Prop} {program : ProverAsm.Model.Shim.Program}
     {bl : List ProverAsm.Model.End.HeapBlock} {seg : Bool} {m : MachineData} (hm : ExecuteOncePre V Z σ0 m0 PR rt S σ H x program bl seg m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecuteOncePost V R XR rt S σ H program seg m st.data) ∨
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ExecuteOncePost V R XR rt S σ H program seg m st.data) ∨
       JoinStop st ∧ Runs Host.exe ⟨m, Kraken.label! executeOnceLabel⟩ st ∨ SetupStopIn rt tb off ⟨m, Kraken.label! executeOnceLabel⟩ st)
       ⟨m, Kraken.label! executeOnceLabel⟩ :=
   eventually_tied (h.tied ⟨m, Kraken.label! executeOnceLabel⟩ (fun _ h1 h2 ↦ .inl ⟨h1, h2⟩) (fun _ h ↦ h.imp_left fun h ↦ ⟨.inl h.1, h.2⟩) σ H program bl seg m hm)

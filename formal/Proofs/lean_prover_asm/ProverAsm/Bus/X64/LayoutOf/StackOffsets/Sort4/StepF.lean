@@ -80,7 +80,7 @@ theorem frameCut_f : FrameCut f := ⟨rfl, fun q hq => by simpa [f] using hq⟩
 theorem f_step (hp : Placed code k) (hpre : Sort4Pre rt S σ sizes xs m0) (hS : 56 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 56 NoOut NoH d (PD rt σ sizes xs) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 56 NoOut NoH f (PF rt σ sizes xs) g' st') st := by
   obtain ⟨⟨⟨hdf, hinv, hbase⟩, h30, h31⟩, h32, h33, h34, h35, h36, h37, h38⟩ := hA.p
   replace h30 : g 30 = bitv (c1B sizes xs) := h30

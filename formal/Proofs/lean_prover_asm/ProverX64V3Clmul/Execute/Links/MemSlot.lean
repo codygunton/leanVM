@@ -142,7 +142,7 @@ theorem MB.used {σ1 : RtState} {h1 : MemHdrs} {d : DataMem} (B : MB c σ1 h1 x1
 theorem grow_stageM (hp : Placed code k) (W : MHalfWalks code jt h) (P : c.Pre)
     (hg : MemGrowRun c.rt c.S) (hlk : ∀ c', ∀ p ∈ x1.links c', p ≤ x.toNat) (st : MachineState)
     (hA : AtM c h k h.grc x y x1 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtM c h k h.bnd x y (x1.grow x.toNat) st' ∨ AllocAbort st')
+    Eventually (Host.step) (fun st' ↦ AtM c h k h.bnd x y (x1.grow x.toNat) st' ∨ AllocAbort st')
       st := by
   obtain ⟨σ1, h1, B, Rg, hpc⟩ := hA
   obtain ⟨⟨csk, csy⟩, -, -, -⟩ := MHalf.wf_facts W.wf
@@ -212,7 +212,7 @@ theorem cov_stage (hp : Placed code k) (W : MHalfWalks code jt h) (P : c.Pre)
     (hg : MemGrowRun c.rt c.S)
     (hlk : x1.used ≤ x.toNat → ∀ c', ∀ p ∈ x1.links c', p ≤ x.toNat) (st : MachineState)
     (hdi : h.ent = true → reg st.data .rdi = c.ma) (hA : AtM c h k h.cov x y x1 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtM c h k h.bnd x y (x1.ensure x.toNat) st' ∨
+    Eventually (Host.step) (fun st' ↦ AtM c h k h.bnd x y (x1.ensure x.toNat) st' ∨
       AllocAbort st') st := by
   obtain ⟨σ1, h1, B, Rg, hpc⟩ := hA
   have hx := x.toNat_lt
@@ -347,7 +347,7 @@ theorem mark_stageM (hp : Placed code k) (W : MHalfWalks code jt h) (P : c.Pre)
     (hrcx : reg st.data .rcx = h1.pg (x.toNat / 65536))
     (hrax : reg st.data .rax = BitVec.ofNat 64 (32 * (x.toNat % 65536)))
     (hpc : st.pc = Host.addrOf (k + h.cell)) :
-    Eventually (step1 Host.exe) (AtM c h k h.hash x y (markM x1 x.toNat)) st := by
+    Eventually (Host.step) (AtM c h k h.hash x y (markM x1 x.toNat)) st := by
   set A : BitVec 64 := cellAddr h1.pg x.toNat with hA
   have hAe : A = h1.pg (x.toNat / 65536) + BitVec.ofNat 64 (32 * (x.toNat % 65536)) := rfl
   have hj : x.toNat / pageCells < x1.pages := by
@@ -431,7 +431,7 @@ theorem mark_stageM (hp : Placed code k) (W : MHalfWalks code jt h) (P : c.Pre)
 theorem cell_stage (hp : Placed MemLink.code k)
     (W : MHalfWalks MemLink.code (jumpTable MemLink.code) h) (P : c.Pre) (st : MachineState)
     (hcov : x.toNat < x1.used) (hA : AtM c h k h.bnd x y x1 st) :
-    Eventually (step1 Host.exe) (AtM c h k h.hash x y (markM x1 x.toNat)) st := by
+    Eventually (Host.step) (AtM c h k h.hash x y (markM x1 x.toNat)) st := by
   obtain ⟨σ1, h1, B, Rg, hpc⟩ := hA
   have hx := x.toNat_lt
   have hP := B.on.full.mem.pages

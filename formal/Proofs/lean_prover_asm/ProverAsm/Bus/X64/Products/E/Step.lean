@@ -56,7 +56,7 @@ theorem stop_at (hp : Placed code k) (hpre : ProductsPre rt S σ0 T pool wp cell
     (hA : At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) A (fun g d => Base m0 g d ∧ Q g d) g st)
     {Sy : SState} (hm : Match (A.envAt k g st.data) Sy st'.data) (hrsp : Sy.reg .rsp = some (.ptr 8 0))
     {d : Nat} (hd : d = 9044 ∨ d = 9106) (hpc : st'.pc = Host.addrOf (k + d)) :
-    Eventually (step1 Host.exe) AtStop st' := by
+    Eventually (Host.step) AtStop st' := by
   obtain ⟨hl64, hl1, hl2⟩ := hA.p.1.loc
   have hr : rspOf st'.data = g 24 := by
     rw [show rspOf st'.data = _ from hm.regs .rsp _ hrsp]
@@ -213,7 +213,7 @@ theorem f_pm0 (hpre : ProductsPre rt S σ0 T pool wp cell sc a m0) (hS : 3200 �
     (hm : Match (f.envAt k g st.data) wkF.S4 st1.data)
     (hc : (SBool.cmp .eq .W64 (.bin .and .W64 (onesLen 0) (onesLen 0)) (.lit 0)).eval (f.envAt k g st.data) = false)
     (hpc : Stop.Ok (f.envAt k g st.data) k st1 (.call "malloc" c0.pmC.i)) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) c0.pmC
+    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 48 (Out σ0 S m0 a) (Hp S σ0 T pool wp sc a m0) c0.pmC
       (fun g d => Base m0 g d ∧ PPm rt σ0 m0 a 0 g d) g' st2 (rtRel σ0.own)) st1 := by
   have hA' := hA.mapP (P' := fun g d => Base m0 g d ∧ PF rt σ0 m0 a g d) fun h => ⟨h.base, h⟩
   have hpf := hA.p

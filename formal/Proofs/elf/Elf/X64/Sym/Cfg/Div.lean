@@ -228,7 +228,7 @@ theorem panic_walk (hp : Placed code k) (hwf : env.WFRo) {S : SState} (hS : stFr
     {j r : Nat} {cs : List (SBool × Bool)} {S' : SState} {l : Label}
     (hw : run code jt cuts j S = some [⟨cs, S', .call l r⟩]) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + j)) (hm : Match env S st.data) :
-    Eventually (step1 Host.exe) (fun s => s.pc = Kraken.Labels.label! l) st :=
+    Eventually (Host.step) (fun s => s.pc = Kraken.Labels.label! l) st :=
   walk_then (env := { env with ret := (Host.addrOf (k + r)).toBitVec }) hp hw
     ⟨hwf.noWrap, hwf.mapped, hwf.disjointOf⟩ ⟨rfl, trivial⟩ hpc (Match.ret hm hS)
     ⟨fun _ ⟨_, _, hpc'⟩ => .done _ hpc'.1, trivial⟩

@@ -103,7 +103,7 @@ theorem drow_poolEnd (hX : P.Ok) (hcode : Placed code K0) (h : AppendCallSite rt
       s.data.dmem.get? q = (doneTo .drow (tLayout D.t C hv dp cp) 0 (tLayout D.t C hv dp cp).n 0 md.dmem).get? q) ∧
     (∀ {o : Nat}, 8 ≤ o → o + 8 ≤ 24 ∨ 32 ≤ o → o + 8 ≤ 168 → ∀ i < 8,
       s.data.dmem.get? (slot C.F o + BitVec.ofNat 64 i) = st.data.dmem.get? (slot C.F o + BitVec.ofNat 64 i)) ∧
-    Eventually (step1 Host.exe) (XJEndG (K0 + D.oE) C.F C.sf (C.sf + BitVec.ofNat 64 D.t.H) hc.ptr C.it
+    Eventually (Host.step) (XJEndG (K0 + D.oE) C.F C.sf (C.sf + BitVec.ofNat 64 D.t.H) hc.ptr C.it
       (C.start D.t + (C.Q D.t).rowsBefore (C.Q D.t).P 0) (C.start D.t)
       (chunksOf (C.start D.t + (C.Q D.t).rowsBefore (C.Q D.t).P 0)) s.data.dmem (C.Q D.t).pp) s := by
   have hP := h.toAppendCallPre

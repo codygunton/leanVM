@@ -118,8 +118,8 @@ theorem entry_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec 
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + 2469) →
       PutSt c true s0 L m0 [] st'.data s st'.data → reg st'.data .r13 = BitVec.ofNat 64 size →
       reg st'.data .rbp = c.ma → reg st'.data .r14 = BitVec.ofNat 64 (s.r.fp + ptr) →
-      s.r.fp + ptr < maxCells → Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st') :
-    Eventually (step1 Host.exe) (HintPost c k s0 L h sid m0) st := by
+      s.r.fp + ptr < maxCells → Eventually (Host.step) (HintPost c k s0 L h sid m0) st') :
+    Eventually (Host.step) (HintPost c k s0 L h sid m0) st := by
   have P := A.put
   have hon := P.on
   set env := c.env st.data [] [] 0 with henv

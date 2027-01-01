@@ -32,7 +32,7 @@ variable [Host] {k : Nat} {c : Call}
 `0`. -/
 theorem c347_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c347 (P347 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g ∧ tOf g' = 0) st := by
   obtain ⟨r0, r1, wm2⟩ := w347_ok
   refine At2.walk hp hA w347s ⟨trivial, trivial, trivial, trivial⟩
@@ -44,7 +44,7 @@ theorem c347_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 /-- **From `c398`**, after `realloc`: its failure's stop, or the push into the new block (`c414`). -/
 theorem c398_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c398 (P398 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c414 (P414 c) g' st' (rtRel (RelC c)) ∧ sOf g' = sOf g) st := by
   obtain ⟨wm0, r1⟩ := w398_ok
   refine At2.walk hp hA w398s ⟨trivial, trivial, trivial⟩
@@ -171,7 +171,7 @@ theorem σj_361 : σj w361s.S8 .rdx = σinner := by
 theorem c361_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : ReallocSpec c.rt c.S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c361 (P361 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (Next361 c k g) st := by
+    Eventually (Host.step) (Next361 c k g) st := by
   have hP := hA.p
   obtain ⟨wm0, rsp1, rsp3, rdi3, rcx3, rsi3, -, wm3, wm4, -, -, wm8, wm9, -⟩ := w361_ok
   have hv : (c361.envAt k g st.data).vars = g := rfl
@@ -216,7 +216,7 @@ theorem c361_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
         (c361.envAt k g st.data) = false →
       (SBool.not (.cmp .eq .W64 (.var 67) (.var 104))).eval (c361.envAt k g st.data) = false →
       (wTest o).eval (c361.envAt k g st.data) = false →
-      Eventually (step1 Host.exe) (Next361 c k g) st1 := fun ho hm hpc hb hf hw ↦
+      Eventually (Host.step) (Next361 c k g) st1 := fun ho hm hpc hb hf hw ↦
     (realloc_stepB (B := c398) he hre (t := 0) (by decide) hA rfl rfl rfl (b := 103) (n := 67)
       (cp := 104) (fun _ ↦ rfl) (fun _ ↦ rfl) (fun _ ↦ rfl) rfl rfl rfl hm hpc wm3 rsp3 rdi3 rsi3
       rcx3 e361_398 e361_398_cov (var_eq_of_cond (not_eval_false hf))
@@ -229,7 +229,7 @@ theorem c361_step (hp : Placed WitnessProve.code k) (he : Entry c) (hre : Reallo
       (c361.dirty ++ lim0).all (covered σpush0 [] c361 c337) = true →
       (SBool.not (.cmp .eq .W64 (.var 67) (.var 104))).eval (c361.envAt k g st.data) = true →
       (wTest o).eval (c361.envAt k g st.data) = false →
-      Eventually (step1 Host.exe) (Next361 c k g) st' := fun ho hm hpc hW hok hcv hr hw ↦
+      Eventually (Host.step) (Next361 c k g) st' := fun ho hm hpc hW hok hcv hr hw ↦
     .done _ (.inr (.inr (.inr (.inl (push_entryB (B := c337) he (t := 0) (by decide) hA rfl rfl rfl
       (b := 103) (n := 67) (cp := 104) (fun _ ↦ rfl) (fun _ ↦ rfl) (fun _ ↦ rfl) (by decide)
       (by decide) rfl rfl rfl rfl rfl hm hpc hW hok hcv (not_eval_true hr) ho hw)))))

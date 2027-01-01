@@ -106,7 +106,7 @@ regions where they were and the memory outside them kept. -/
 theorem runGroup_run (hp : Placed code k) (hh : half < 2) (hJ : JtOk V) (st : MachineState)
     (hpc : st.pc = Host.addrOf (k + b90Offset)) (hA : AtCut lay (T90 half) V st.data) :
     ∃ T, blockOk half T = true ∧ (∀ w ∈ (Tend half).words, w ∈ T.words) ∧
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + b124Offset) ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + b124Offset) ∧
         AtCut lay T V st'.data ∧ Keeps lay V st.data st'.data) st := by
   refine ⟨Tfin half, blockOk_fin half hh, fun w hw ↦ List.mem_append_left _ hw, ?_⟩
   refine (head_run hp hh st hpc hA).bind fun st1 ⟨hpc1, hA1, hk1⟩ ↦ ?_

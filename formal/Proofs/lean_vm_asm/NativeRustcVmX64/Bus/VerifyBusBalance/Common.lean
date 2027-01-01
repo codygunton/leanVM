@@ -362,7 +362,7 @@ theorem exit_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {d : 
     (hok : ∀ res s', (verifyBusBalance L).run s0 = some (res, s') →
       TStateAt d.dmem (reg m0 .rdi) a s' ∧ BusWAt d.dmem (reg m0 .rdx) res ∧
         ClaimsWAt d.dmem (reg m0 .rcx) res.claims) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b54Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b54Offset)⟩ := by
   have hwf := wf0 h fr.frame.kept (vars := fun _ ↦ 0) (ret := 0)
   obtain ⟨hepi, hmem, hk⟩ := ok_b54
   refine fr.exit (pre_stack h) N_ge (infix_of b54_in_code (by simp [b54]) hp) exit_b54 hwf rfl
@@ -385,7 +385,7 @@ theorem exit_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {d : 
 /-- **A failure** (`NativeRustcVmX64.Vm.VerifyBusBalance.label_23`, `b53`): AL = `0`. -/
 theorem fail_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {d : MachineData}
     (fr : St m0 88 d) (hr : (verifyBusBalance L).run s0 = none) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b53Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.VerifyBusBalance.b53Offset)⟩ := by
   have hwf := wf0 h fr.frame.kept (vars := fun _ ↦ 0) (ret := 0)
   refine exec_then (infix_of b53_in_code (by simp [b53]) hp) exit_b53 hwf nofun (match_fS fr)
     fun st hm1 hpc1 ↦ ?_
@@ -405,10 +405,10 @@ theorem branch_spec (h : VerifyBusBalancePre a s0 L m0) {b : List Directive} {j 
     (hx : exec b (fS 88) = some (after b (fS 88), .cond c l)) (ho : TestOk (after b (fS 88)))
     {d : MachineData} (fr : St m0 88 d) {R : MachineState → Prop}
     (cont : ∀ d', St m0 88 d' → d'.dmem = d.dmem → (∀ r ∈ nsp, reg d' r = reg d r) →
-      Eventually (step1 Host.exe) R
+      Eventually (Host.step) R
         ⟨d', if c.eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) then Kraken.Labels.label! l
           else Host.addrOf (k + j + b.length)⟩) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf (k + j)⟩ := by
+    Eventually (Host.step) R ⟨d, Host.addrOf (k + j)⟩ := by
   have hwf := wf0 h fr.frame.kept (vars := fun _ ↦ 0) (ret := 0)
   refine exec_then hi hx hwf nofun (match_fS fr) fun st hm hpc ↦ ?_
   obtain ⟨hmid, hmem, hregs⟩ := ho
@@ -425,8 +425,8 @@ theorem test_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0) {bX :
     (cont : ∀ d' : MachineData, St m0 88 d' → d'.dmem = d.dmem →
       (∀ r ∈ nsp, reg d' r = reg d r) →
       c.eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) = false →
-      Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d', Host.addrOf (k + j + n)⟩) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + j)⟩ := by
+      Eventually (Host.step) (Goal a s0 L m0) ⟨d', Host.addrOf (k + j + n)⟩) :
+    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + j)⟩ := by
   refine branch_spec h hin hx hok fr fun d' fr' hd hk ↦ ?_
   cases hc : c.eval (frameEnv m0 d 7168 [] (fun _ ↦ 0) 0) with
   | true =>

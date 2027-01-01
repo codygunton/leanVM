@@ -111,7 +111,7 @@ private theorem setArgs (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     {st : MachineState} {folded : Array EW} {t : TState} (h : RowsChecked a m st.data w folded t)
     (hpc : st.pc = Host.addrOf (k + b17Offset)) {R : MachineState → Prop}
     (cont : ∀ st', st'.pc = Host.addrOf (k + b19Offset) → SumArgs a m st'.data st.data w folded t →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   let E := argEnv m st.data 2256 24 [(pA m, whirBytes)]
   have hwf : E.WF := wfWork c h.fr
   refine exec_at (infix_of b17_in_code (by simp [b17]) hp) exec17 hwf nofun hpc
@@ -335,8 +335,8 @@ theorem sum (hp : Placed code k) (c : Ctx a s level ba b w alphas m)
     (cont : ∀ st' tail claim t', st'.pc = Host.addrOf (k + b21Offset) →
       TailDone a m st'.data w folded tail claim t' →
       runF level b w alphas m s = (C6 (laneFolds m) b w folded (tail, claim)).run t' →
-      Eventually (step1 Host.exe) (Goal a s level b w alphas m) st') :
-    Eventually (step1 Host.exe) (Goal a s level b w alphas m) st := by
+      Eventually (Host.step) (Goal a s level b w alphas m) st') :
+    Eventually (Host.step) (Goal a s level b w alphas m) st := by
   refine setArgs hp c h hpc fun st0 pc0 h0 ↦ ?_
   let E := argEnv m st0.data 2256 24 [] (fun _ ↦ 0) (Host.addrOf (k + b19Offset + b19.length)).toBitVec
   have hwf : E.WF := c.wf0 h0.frame.frame.kept

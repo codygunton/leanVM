@@ -141,8 +141,8 @@ theorem P1.frameV (c : Env0 rt S σ0 dim m0) {x : Nat} {st : MachineState}
     (cont : ∀ st', Match (frameEnv m0 st.data) S' st'.data →
       PcOk (frameEnv m0 st.data) e (Host.addrOf (k + off + b.length)) st' →
       (∀ r ∈ l, reg st'.data r = reg st.data r) → P1 rt S σ0 dim m0 σ B P T i x st'.data →
-      Eventually (step1 Host.exe) R st') (hl : p1Regs ⊆ l := by decide) :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') (hl : p1Regs ⊆ l := by decide) :
+    Eventually (Host.step) R st := by
   have hwf := frame_wf c h.traj
   refine exec_at hb hx hwf (fun l' hl' => absurd hl' (he l')) hpc hm0 fun st' hm' hpc' => ?_
   have hreg : ∀ r ∈ l, reg st'.data r = reg st.data r := fun r hr => hm'.regs r _ (hk r hr)
@@ -166,7 +166,7 @@ theorem b101_1 (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x j : Nat} {st :
     (hdx : reg st.data .rdx = BitVec.ofNat 64 j)
     (h12 : reg st.data .r12 = rowP P dim i + BitVec.ofNat 64 (72 + 8 * j))
     (hax : reg st.data .rax = xp (partW dim i 1) x (j + 1)) (hj : j < c1 (tL dim i)) :
-    Eventually (step1 Host.exe) (fun s => X1 k rt S σ0 dim m0 σ B P T i x s ∨
+    Eventually (Host.step) (fun s => X1 k rt S σ0 dim m0 σ B P T i x s ∨
       ∃ n' < c1 (tL dim i) - j, ∃ j', n' = c1 (tL dim i) - j' ∧ SC1 k rt S σ0 dim m0 σ B P T i x j' s) st := by
   have hn := c1_le h.hL
   refine h.frameV c (b101_in_code.trans hp.1 (by simp [b101])) u101.run (frameV_match h.rsp)
@@ -206,7 +206,7 @@ theorem b101_1 (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x j : Nat} {st :
 /-- **An iteration of the scalar loop** (`b102`, `b103`). -/
 theorem sc1_step (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x j : Nat} {st : MachineState}
     (h : SC1 k rt S σ0 dim m0 σ B P T i x j st) :
-    Eventually (step1 Host.exe) (fun s => X1 k rt S σ0 dim m0 σ B P T i x s ∨
+    Eventually (Host.step) (fun s => X1 k rt S σ0 dim m0 σ B P T i x s ∨
       ∃ n' < c1 (tL dim i) - j, ∃ j', n' = c1 (tL dim i) - j' ∧ SC1 k rt S σ0 dim m0 σ B P T i x j' s) st := by
   have hn := c1_le h.hL
   have hj := h.jlt
@@ -258,14 +258,14 @@ theorem sc1_step (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x j : Nat} {st
 
 /-- **The scalar loop** runs to the sum. -/
 theorem sc1_loop (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x j : Nat} {st : MachineState}
-    (h : SC1 k rt S σ0 dim m0 σ B P T i x j st) : Eventually (step1 Host.exe) (X1 k rt S σ0 dim m0 σ B P T i x) st :=
+    (h : SC1 k rt S σ0 dim m0 σ B P T i x j st) : Eventually (Host.step) (X1 k rt S σ0 dim m0 σ B P T i x) st :=
   Sym.loop (fun n s => ∃ j, n = c1 (tL dim i) - j ∧ SC1 k rt S σ0 dim m0 σ B P T i x j s)
     (fun _ _ ⟨_, hn, hI⟩ => hn ▸ sc1_step hp c hI) ⟨j, rfl, h⟩
 
 /-- **An iteration of the 4-wide loop** (`b97`). -/
 theorem l41_step (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x cc : Nat} {st : MachineState}
     (h : I41 k rt S σ0 dim m0 σ B P T i x cc st) :
-    Eventually (step1 Host.exe) (fun s => A41 k rt S σ0 dim m0 σ B P T i x s ∨
+    Eventually (Host.step) (fun s => A41 k rt S σ0 dim m0 σ B P T i x s ∨
       ∃ n' < q4 (c1 (tL dim i)) - cc, ∃ c', n' = q4 (c1 (tL dim i)) - c' ∧ I41 k rt S σ0 dim m0 σ B P T i x c' s) st := by
   have hn := c1_le h.hL
   have hq0 : q4 (c1 (tL dim i)) ≤ c1 (tL dim i) := by unfold q4; omega
@@ -350,13 +350,13 @@ theorem l41_step (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x cc : Nat} {s
 
 /-- **The 4-wide loop** runs to `b98`. -/
 theorem l41_loop (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x cc : Nat} {st : MachineState}
-    (h : I41 k rt S σ0 dim m0 σ B P T i x cc st) : Eventually (step1 Host.exe) (A41 k rt S σ0 dim m0 σ B P T i x) st :=
+    (h : I41 k rt S σ0 dim m0 σ B P T i x cc st) : Eventually (Host.step) (A41 k rt S σ0 dim m0 σ B P T i x) st :=
   Sym.loop (fun n s => ∃ cc, n = q4 (c1 (tL dim i)) - cc ∧ I41 k rt S σ0 dim m0 σ B P T i x cc s)
     (fun _ _ ⟨_, hn, hI⟩ => hn ▸ l41_step hp c hI) ⟨cc, rfl, h⟩
 
 /-- **`b98`**: the four lanes' XOR, then the scalar loop for the rest, or `b99` to the store. -/
 theorem a41_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x : Nat} {st : MachineState}
-    (h : A41 k rt S σ0 dim m0 σ B P T i x st) : Eventually (step1 Host.exe) (X1 k rt S σ0 dim m0 σ B P T i x) st := by
+    (h : A41 k rt S σ0 dim m0 σ B P T i x st) : Eventually (Host.step) (X1 k rt S σ0 dim m0 σ B P T i x) st := by
   have hn := c1_le h.hL
   have hq0 : q4 (c1 (tL dim i)) ≤ c1 (tL dim i) := by unfold q4; omega
   have hm : Match (frameEnv m0 st.data) redS st.data :=
@@ -399,7 +399,7 @@ theorem b96_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x : Nat} {st : M
     (h : P1 rt S σ0 dim m0 σ B P T i x st.data) (hpc : st.pc = Host.addrOf (k + b96Offset))
     (hax : reg st.data .rax = BitVec.ofNat 64 0) (h8 : reg st.data .r8 = BitVec.ofNat 64 0)
     (hmm0 : lane64 (st.data.zmms.get512 .mm0) 0 = BitVec.ofNat 64 x) (h4 : 4 ≤ q4 (c1 (tL dim i))) :
-    Eventually (step1 Host.exe) (X1 k rt S σ0 dim m0 σ B P T i x) st := by
+    Eventually (Host.step) (X1 k rt S σ0 dim m0 σ B P T i x) st := by
   have hwf : (roEnv st.data [(frameLo m0, 6648)] lanesTables).WFRo :=
     roEnv_wf c h.traj (fun _ ht => List.mem_of_mem_drop (List.mem_of_mem_take ht))
       (fun e he => by rw [List.mem_singleton.mp he]; exact c.frame_wrOk h.traj) (List.pairwise_singleton _ _)
@@ -454,7 +454,7 @@ theorem b96_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x : Nat} {st : M
 
 /-- **Part 1's head** (`b86`): the scalar path (`b87`) or the 4-wide one (`b89`, `b90`, `b96`), to the sum. -/
 theorem head1_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x : Nat} {st : MachineState}
-    (h : H1 k rt S σ0 dim m0 σ B P T i x st) : Eventually (step1 Host.exe) (X1 k rt S σ0 dim m0 σ B P T i x) st := by
+    (h : H1 k rt S σ0 dim m0 σ B P T i x st) : Eventually (Host.step) (X1 k rt S σ0 dim m0 σ B P T i x) st := by
   have hn := c1_le h.hL
   refine h.frameV c (b86_in_code.trans hp.1 (by simp [b86])) u86.run (frameV_match h.rsp)
     (fun _ h => by rw [u86_exit] at h; cases h) h.pc u86_mem u86_regs.2.1 u86_regs.2.2 (hv := u86_vk)
@@ -508,7 +508,7 @@ theorem head1_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x : Nat} {st :
 /-- **`b85`**: sum `x` into word `256 + x` of the buffer, then the head at `x + 1`, or part 1 done. -/
 theorem x1_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x : Nat} {st : MachineState}
     (h : X1 k rt S σ0 dim m0 σ B P T i x st) :
-    Eventually (step1 Host.exe) (fun s => H1 k rt S σ0 dim m0 σ B P T i (x + 1) s ∨
+    Eventually (Host.step) (fun s => H1 k rt S σ0 dim m0 σ B P T i (x + 1) s ∨
       D1 k rt S σ0 dim m0 σ B P T i s) st := by
   have hx := h.xlt
   have hf := c.fbase_toNat
@@ -583,7 +583,7 @@ theorem x1_ok (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x : Nat} {st : Ma
 
 /-- **Part 1** from its head at sum `x` to `b105`. -/
 theorem part1_loop (hp : Placed code k) (c : Env0 rt S σ0 dim m0) {x : Nat} {st : MachineState}
-    (h : H1 k rt S σ0 dim m0 σ B P T i x st) : Eventually (step1 Host.exe) (D1 k rt S σ0 dim m0 σ B P T i) st :=
+    (h : H1 k rt S σ0 dim m0 σ B P T i x st) : Eventually (Host.step) (D1 k rt S σ0 dim m0 σ B P T i) st :=
   Sym.loop (fun n s => ∃ x, n = 256 - x ∧ H1 k rt S σ0 dim m0 σ B P T i x s)
     (fun _ _ ⟨x, hn, hI⟩ => (head1_ok hp c hI).bind fun _ hX => (x1_ok hp c hX).mono fun _ h' =>
       h'.elim (fun hH => .inr ⟨_, by have := hI.xlt; omega, x + 1, rfl, hH⟩) .inl) ⟨x, rfl, h⟩

@@ -27,7 +27,7 @@ include he hk hS hp
 
 /-- **From the entry to `__tls_get_addr`'s return**, a pool set up or not. -/
 theorem atHead {Sr : Nat} (hSr : Sr + O.fsz ≤ c.S) (hmc : MemcpySpec c.rt Sr) (htls : TlsGetAddrSpec c.rt Sr c.tb)
-    (hplt : PltJmp "__tls_get_addr") : Eventually (step1 Host.exe)
+    (hplt : PltJmp "__tls_get_addr") : Eventually (Host.step)
       (fun st => ∃ y σc, AtHead fn k c (rspOf c.m0 - BitVec.ofNat 64 fn.fsz + 8#64) y σc st) ⟨c.m0, Host.addrOf k⟩ := by
   refine (toHead he hk hS hp).bind fun st1 ⟨_, h1⟩ => ?_
   refine (toJ he hk hS hp h1 h1.p).bind fun st2 h2 => ?_
@@ -49,7 +49,7 @@ theorem run (hw : c.cold = none) {Stp : MachineState → Prop} (hst : FillStop c
     (hplt : PltJmp "__tls_get_addr") (hbud : c.rt.budget ≤ Sd + drainFrame) (hmem : MemSpecs c.rt c.rt.budget)
     (hD : FillClaimAt c.rt Sd .deref Stp)
     (hdr : DrainSpecMachine c.rt Sd c.cell c.sc.off) :
-    Eventually (step1 Host.exe) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
+    Eventually (Host.step) (fun st => (st.pc = retOf c.m0 ∧ rspOf st.data = rspOf c.m0 + 8#64 ∧ FillPost c st.data)
         ∨ Stp st)
       ⟨c.m0, Host.addrOf k⟩ := by
   exact (atHead he hk hS hp hSr hmc htls hplt).bind fun st1 ⟨_, _, A⟩ =>

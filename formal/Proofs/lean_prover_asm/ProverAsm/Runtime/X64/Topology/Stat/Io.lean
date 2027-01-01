@@ -113,7 +113,7 @@ theorem Md.errno {b : Nat} (herr : ErrnoLocationSpec rt S0 a) (hf : Fn rt S F σ
     (hM : Md rt S F σ0 [] (wsF out) σ0.live m0 pu cs 0 σ L kr st.data) (hpc : st.pc = Kraken.label! "__errno_location")
     (hS : F + S0 ≤ S) (h16 : F % 16 = 0) (hw : Wins L wins) (hb : puOk b F pu = true)
     (hc : (cs.all fun r ↦ calleeSaved r) = true) (hk : (kr.all fun q ↦ calleeSaved q.1) = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st.data ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf st.data ∧
       Md rt S F σ0 [] (wsF out) σ0.live m0 pu cs 8 σ L kr st'.data ∧ reg st'.data .rax = a ∧
       ErrCell σ0 [] m0 wins st'.data a) st :=
   (errno_call herr hpc (hM.callOk hf hS h16 (tk := []) (L' := L) (.refl _)).1).mono fun _ ⟨h1, h2, ef, h3, h4⟩ ↦

@@ -52,7 +52,7 @@ its entry reaches one of the ends of `PublishedEnd`. -/
 example {Block : Type} (C₀ : Callees (EntryTypes RunTrace Block)) : ∃ (b : ProverX64V3Clmul.Shim.Ctx)
     (M : BitVec 64 → Prop) (cd : Nat) (ex : Execution wInput.prog)
     (hex : Exec.execute wInput.prog wInput.input wInput.adv = .ok ex),
-    Eventually (step1 Host.exe) (PublishedEnd C₀ b tbP (tbP + addrOf workerIdDtpoffLabel)
+    Eventually (Host.step) (PublishedEnd C₀ b tbP (tbP + addrOf workerIdDtpoffLabel)
       (PlaceCells.startOf Place.All.cellsAt scratchDtpoffLabel) cd (b.rt.budget + 5896) (callMem tbP M none) wInput
       (replayFactsOf hex)) ⟨b.m0, Host.addrOf b.k⟩ := by
   obtain ⟨b, R, M, Sw, cd, P, hrk, -, -⟩ := cold_keys (Sl := 400) (Nat.le_refl _)

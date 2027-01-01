@@ -43,7 +43,7 @@ theorem finishFrame_first_of_landed [Host] {fns : List (Kraken.Label × List Dir
     (h11 : RunSegs (segMachine c.plan) p (Pass.bs n c.threads) 0 yp (some (s', gs)))
     (h12 : mergeAll (segMachine c.plan) p (Pass.bs n c.threads) ((Pass.bs n c.threads).length - 1) 0 s' gs = some w)
     (h13 : ∀ P l, AtSite c P σ l tb (bl ++ own) st.data.dmem → z.Fit (c.S + WalkMem.walkFrame) P.Sd) :
-    Eventually (step1 Host.exe) (fun fin ↦ AllocAbort fin ∨
+    Eventually (Host.step) (fun fin ↦ AllocAbort fin ∨
       ∃ bl' own' σ' tb' P l obl fx sb,
         let F := finG c P σ' l fin.data.dmem obl fx z
         c.At 3625 fin ∧ AtFin c s t yp p n es bl' own' σ' tb' fin ∧

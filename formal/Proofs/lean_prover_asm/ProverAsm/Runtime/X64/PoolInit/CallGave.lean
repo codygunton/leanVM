@@ -35,7 +35,7 @@ def AssertCause (k : Nat) (E : MachineState → Prop) (j : Nat) (st : MachineSta
 /-- **The library refused at directive `j`, the call known**: the run reaches `E`. -/
 def RefusalSiteBy (k : Nat) (E : MachineState → Prop) (j : Nat) : Prop :=
   ∀ st : MachineState, st.pc = Host.addrOf (k + j) → (8 ≤ (rspOf st.data).toNat ∧ Mapped st.data.dmem (rspOf st.data - 8#64) 8) → AssertCause k E j st →
-    Eventually (step1 Host.exe) E st
+    Eventually (Host.step) E st
 
 end
 

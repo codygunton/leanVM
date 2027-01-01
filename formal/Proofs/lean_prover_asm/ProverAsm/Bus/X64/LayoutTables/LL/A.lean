@@ -73,7 +73,7 @@ theorem pl_keep (hP : PK P) {g g' : Nat → BitVec 64} (hk : ∀ j < 50, g' j = 
 theorem am1_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 aM1 (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL []) [] 50 8 g d) g st) (h22 : MissG m0 g) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 aN1
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 aN1
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL []) [(g' 50, 8)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAM1 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -97,7 +97,7 @@ theorem keep_gC {σs : List (Nat × Sym)} {res : List (Reg64 × Nat)} {resM : Li
 theorem an1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 aN1 (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL []) [(g 50, 8)] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtLL k S σ0 m0 aM2
+    Eventually (Host.step) (fun st' => ∃ g', AtLL k S σ0 m0 aM2
       (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL []) [(g 50, 8)] 51 544 g d) g' st') st := by
   have h22 := hA.p.2.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAN1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -113,7 +113,7 @@ theorem am2_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 aM2 (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL []) [(g 50, 8)] 51 544 g d) g st)
     (h22 : MissG m0 g) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 aN2
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 aN2
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL []) [(g' 50, 8), (g' 51, 544)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAM2 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -134,7 +134,7 @@ abbrev colF (g : Nat → BitVec 64) : FormRs := .term [(g 25).toNat] (eNew 1 0 0
 theorem an2_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (hS : 544 ≤ S)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 aN2 (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL []) [(g 50, 8), (g 51, 544)] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtLL k S σ0 m0 aP1
+    Eventually (Host.step) (fun st' => ∃ g', AtLL k S σ0 m0 aP1
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL [(168, colF g')]) [] g' d) g' st') st := by
   have h22 := hA.p.2.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAN2 ⟨trivial, trivial⟩
@@ -151,7 +151,7 @@ theorem an2_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
 theorem ap1_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {F : FormRs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 aP1 (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL [(168, F)]) [] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtLL k S σ0 m0 aM3
+    Eventually (Host.step) (fun st' => ∃ g', AtLL k S σ0 m0 aM3
       (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL [(168, F)]) [] 52 16 g d) g' st') st := by
   have h22 := hA.p.2.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAP1 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -167,7 +167,7 @@ theorem am3_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 aM3 (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL [(168, F)]) [] 52 16 g d) g st)
     (h22 : MissG m0 g) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 aN3
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 aN3
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL [(168, F)]) [(g' 52, 16)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAM3 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -184,7 +184,7 @@ theorem am3_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
 theorem an3_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 544 ≤ S)
     (h : LayoutLimbPre rt S σ0 e o miss m0) (hP : PK P) {F : FormRs} {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 aN3 (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL [(168, F)]) [(g 52, 16)] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtLL k S σ0 m0 aM4
+    Eventually (Host.step) (fun st' => ∃ g', AtLL k S σ0 m0 aM4
       (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL [(168, F)]) [(g 52, 16)] 53 544 g d) g' st') st := by
   have h22 := hA.p.2.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAN3 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ => ?_, trivial⟩
@@ -200,7 +200,7 @@ theorem am4_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 aM4 (fun g d => HMal rt σ0 m0 544 (PL m0 P) (rL [(168, F)]) [(g 52, 16)] 53 544 g d) g st)
     (h22 : MissG m0 g) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 aN4
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtLL k S σ0 m0 aN4
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL [(168, F)]) [(g' 52, 16), (g' 53, 544)] g' d) g' st') st := by
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAM4 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -221,7 +221,7 @@ theorem an4_step (hp : Placed code k) (h : LayoutLimbPre rt S σ0 e o miss m0) (
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtLL k S σ0 m0 aN4
       (fun g d => Held rt σ0 m0 544 (PL m0 P) (rL [(168, F)]) [(g 52, 16), (g 53, 544)] g d) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtLL k S σ0 m0 aP2
+    Eventually (Host.step) (fun st' => ∃ g', AtLL k S σ0 m0 aP2
       (fun g' d => Held rt σ0 m0 544 (PL m0 P) (rL [(168, F), (48, prodF g' 55 56)]) [] g' d) g' st') st := by
   have h22 := hA.p.2.1.1
   refine At2.walk hp hA (cuts := cuts) (jt := jt) wAN4 ⟨trivial, trivial⟩

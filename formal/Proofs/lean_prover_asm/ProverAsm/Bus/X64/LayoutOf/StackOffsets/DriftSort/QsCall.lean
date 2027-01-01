@@ -163,7 +163,7 @@ theorem qs_at (hpre : DriftSortPreP rt S σ eager sizes xs c sp m0) (hS : 816 �
     (hQ' : ∀ d2 : MachineData, UsizesAt d2.dmem (reg m0 .rdi) (P ++ keySort sizes Z ++ R) →
       (∀ a, FrameByte 816 m0 a → d2.dmem.get? a = st1.data.dmem.get? a) →
       Keeps σ S m0 d2.dmem → Q' (gOf σ' (A.envAt k g st.data)) d2) :
-    Eventually (step1 Host.exe) (fun st2 =>
+    Eventually (Host.step) (fun st2 =>
       (∃ g', At2 k m0 816 (Out σ S m0) (Hv m0) B (Pq rt σ S m0 B Q') g' st2 (rtRel σ.own)) ∨ Stp st2) st1 := by
   have hb := pre_base hpre
   obtain ⟨hdf, hinv, hregA, -, -⟩ := hA.p

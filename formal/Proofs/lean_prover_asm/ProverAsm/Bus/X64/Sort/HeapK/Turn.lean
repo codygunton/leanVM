@@ -30,7 +30,7 @@ variable [Host] {s : Shape} {α : Type} [Inhabited α] {At : DataMem → BitVec 
 /-- **The swap of the elements `0` and `i > 0`**, then the next turn (`i = 1`) or the sift of the first `i` at `0`. -/
 theorem sw_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtH s k S xs m0 (sw s) (PSw s rt σ At le xs m0) g st) :
-    Eventually (step1 Host.exe) (Next s rt S σ At le xs m0 k 1 g st) st := by
+    Eventually (Host.step) (Next s rt S σ At le xs m0 k 1 g st) st := by
   obtain ⟨L, i, ⟨hdf, hinv, hv, hL⟩, hi0, hi, h18, h19, hE⟩ := hA.p
   obtain ⟨S0, S1, S2, hw, -, ok1, ok2, -, sw1, sw2⟩ := C.wSw
   have hn := h.len_lt
@@ -80,7 +80,7 @@ theorem sw_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : Machin
 /-- **The swap of element `0` with itself**: the last turn, the return. -/
 theorem sw0_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtH s k S xs m0 (sw0 s) (PSw0 s rt σ At le xs m0) g st) :
-    Eventually (step1 Host.exe) (Next s rt S σ At le xs m0 k 2 g st) st := by
+    Eventually (Host.step) (Next s rt S σ At le xs m0 k 2 g st) st := by
   obtain ⟨L, ⟨hdf, hinv, hv, hL⟩, h18, hE⟩ := hA.p
   obtain ⟨S0, S1, S2, hw, ok0, -, -, sw0', -, -⟩ := C.wSw0
   have hn := h.len_lt
@@ -113,7 +113,7 @@ theorem sw0_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : Machi
 /-- **The sift at `node`**: the left child alone, or both. -/
 theorem sf_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtH s k S xs m0 (sf s) (PSf s rt σ At le xs m0) g st) :
-    Eventually (step1 Host.exe) (Next s rt S σ At le xs m0 k 3 g st) st := by
+    Eventually (Host.step) (Next s rt S σ At le xs m0 k 3 g st) st := by
   obtain ⟨L, i, nd, hb, hS', h23, h24⟩ := hA.p
   obtain ⟨hib, h18, h21, h22, hkid, hE⟩ := id hS'
   obtain ⟨S0, S1, hw, ok0, ok1⟩ := C.wSf
@@ -180,7 +180,7 @@ theorem sf_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : Machin
 /-- **The pick of a child of two.** -/
 theorem sf2_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtH s k S xs m0 (sf2 s) (PSf2 s rt σ At le xs m0) g st) :
-    Eventually (step1 Host.exe) (Next s rt S σ At le xs m0 k 4 g st) st := by
+    Eventually (Host.step) (Next s rt S σ At le xs m0 k 4 g st) st := by
   obtain ⟨L, i, nd, hb, hS', h23, h25, hr, h27, h28⟩ := hA.p
   obtain ⟨hib, h18, h21, h22, hkid, hE⟩ := id hS'
   obtain ⟨S0, hw, ok0⟩ := C.wSf2
@@ -223,7 +223,7 @@ theorem sf2_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : Machi
 the child, or ends there. -/
 theorem c7_step (h : Hyp C rt S σ xs m0 k) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtH s k S xs m0 (c7 s) (PC7 s rt σ At le xs m0) g st) :
-    Eventually (step1 Host.exe) (Next s rt S σ At le xs m0 k 5 g st) st := by
+    Eventually (Host.step) (Next s rt S σ At le xs m0 k 5 g st) st := by
   obtain ⟨L, i, nd, hb, hS', h26, h27, h28⟩ := hA.p
   obtain ⟨hib, h18, h21, h22, hkid, hE⟩ := id hS'
   obtain ⟨S0, S1, S2, S3, S4, hw, ok0, ok1, ok2, ok3, ok4, sw2, sw3, sw4⟩ := C.wC7

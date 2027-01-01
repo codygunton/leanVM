@@ -112,7 +112,7 @@ theorem stop_frame {code : List Directive} {jt : List (Nat × Nat)} (hp : Placed
     (key : ∀ lf ∈ lv, ∃ l ∈ stopEntries, lf.stop = .call l d')
     {st : MachineState} {b : BitVec 64} (hpc : st.pc = Host.addrOf (k + d)) (hnw : NoWrap b n)
     (hmap : Mapped st.data.dmem b n) (hr : rspOf st.data = b + 8#64) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (Host.step) AtStop st := by
   let env := Env.ofMachine st.data [(b, n)] (fun _ => 0) (Host.addrOf (k + d')).toBitVec
   have hwf : env.WFRo := by
     refine ⟨fun r b' n' hr' => ?_, fun r b' n' hr' i hi => ?_, fun r r' b1 b2 n1 n2 _ hne h1 h2 => ?_⟩
@@ -153,7 +153,7 @@ that do not wrap, the run is at a stop. -/
 theorem stop_site (hp : Placed code k) {d : Nat} (hd : d ∈ panics) {st : MachineState} {b : BitVec 64}
     (hpc : st.pc = Host.addrOf (k + d)) (hnw : NoWrap b (fsz + 72)) (hmap : Mapped st.data.dmem b (fsz + 72))
     (hr : rspOf st.data = b + 8#64) :
-    Eventually (step1 Host.exe) AtStop st := by
+    Eventually (Host.step) AtStop st := by
   simp only [panics, List.mem_cons, List.not_mem_nil, or_false] at hd
   rcases hd with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -239,7 +239,7 @@ theorem stop_leaf (hp : Placed code k) {m0 : MachineData} {Out : BitVec 64 → P
     (hA : At2 k m0 fsz Out H A P g st rel)
     (h0 : A.rs[0]? = some (17, fsz + 72)) {S : SState} (hm : Match (A.envAt k g st.data) S st'.data)
     (hrsp : S.reg .rsp = some (.ptr 0 8)) {d : Nat} (hd : d ∈ panics) (hpc : st'.pc = Host.addrOf (k + d)) :
-    Eventually (step1 Host.exe) AtStop st' := by
+    Eventually (Host.step) AtStop st' := by
   have hb : (A.envAt k g st.data).regions[0]? = some (g 17, fsz + 72) := by
     show (A.regions g)[0]? = _
     rw [Cut.regions_get, h0, Option.map_some]

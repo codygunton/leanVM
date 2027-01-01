@@ -124,7 +124,7 @@ theorem xrel_post {k : Nat} (hp : Placed code k) {F : BitVec 64}
     {st : MachineState} {σ' : RtState} {lines' : Nat → BitVec 64 × Nat}
     (hE : DrainEnd S T job 0 eff (LateFree σ wp T tbs) rt σ tbs off lines m { m with dmem := st.data.dmem } σ' lines')
     (hv : XVals (reg m .rdi) m.dmem) (h : XOut k (reg m .rdi) F st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       st'.pc = Kraken.label! ".LRowSetAppend_95" ∧ XRelW (reg m .rdi) F st.data.dmem st'.data) st :=
   xrel_sel hp h (xpost_vals hA hc hJ hE hv)
 

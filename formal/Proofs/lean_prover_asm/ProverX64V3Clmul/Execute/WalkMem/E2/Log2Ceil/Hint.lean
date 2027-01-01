@@ -58,7 +58,7 @@ theorem hintOk_log2Ceil {K : MemWalkKit} {rt : Runtime} {S : Nat}
   rcases h1 with ⟨bb, x0, hbb, h1⟩ | ⟨f, hbb, hend⟩ | hstop
   · have hle := bitsBase_ok_le hbb
     have tail : ∀ st, AtTail c k s L m x0 (hintAt hp i) bb nbits st →
-        Eventually (step1 Host.exe) (HintPost c k s L (.log2Ceil bits dst nbits floor) sid m) st :=
+        Eventually (Host.step) (HintPost c k s L (.log2Ceil bits dst nbits floor) sid m) st :=
       fun st hT ↦ (tail_step put_cell hpl hG hC hSp hE hbaby H hT).mono fun st' h' ↦
         h'.post (hrun hbb)
     rcases h1 with ⟨hnb0, hA⟩ | hT

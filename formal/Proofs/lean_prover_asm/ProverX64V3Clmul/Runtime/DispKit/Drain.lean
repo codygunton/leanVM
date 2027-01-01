@@ -132,7 +132,7 @@ theorem call_step (hp : Placed code k)
     {v : Reg64 → BitVec 64} (hv : ∀ r ∈ rs, v r.1 = r.2.eval (K.headEnv c sh.data))
     (hvL : ∀ r ∈ K.lockRegs, v r = c.X.p + BitVec.ofNat 64 poolDispatchLock)
     {st : MachineState} (h : AtWokenK K k c pR kr call n sh.data v st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
+    Eventually (Host.step) (fun st' ↦ AtDrain K k c n Sd sh.data st' ∧
       reg st'.data pR = c.X.p ∧ ∀ r ∈ kr, reg st'.data r = v r) st := by
   have hI := hh.inv
   have PP := hI.pool hT

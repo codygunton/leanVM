@@ -36,7 +36,7 @@ def coldPoolReturn : Prop :=
     -- the C library
     SpawnExternal rt Sc S0 off A K Sw lib W → S0 + 400 ≤ Sc → 416 ≤ Sc → MallocSpec rt S0 → ReallocSpec rt S0 → PosixMemalignSpec rt Sc → MemcpySpec rt S0 → CxaThreadAtexitSpec rt S0 →
     TlsGetAddrSpec rt Sc tb → PltJmp "__tls_get_addr" →
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       (∃ σ' p wp, PoolSetUp rt rt.budget σ σ' T tb p wp off m st.data ∧ PoolReady σ' T p wp cell (setUpScratches σ' off line) st.data.dmem ∧
         ∀ i, 0 < i → i < T → ThreadRec (addrOf currentDtpoffLabel) σ' st.data.dmem i) ∧ st.data.df = false) ∨
       PoolSetupEnd k W ⟨m, Kraken.label! poolInitLabel⟩ st) ⟨m, Kraken.label! poolInitLabel⟩

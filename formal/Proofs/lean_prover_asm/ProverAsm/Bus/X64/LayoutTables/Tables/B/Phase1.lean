@@ -33,7 +33,7 @@ theorem phaseB1 (hp : Placed code k) {Sc Sl Sr Sd Sb : Nat} (hcols : ColsSpec 4 
     (hsd : StateDerivedTo Stp rt Sd) (hSd : Sd + 2064 ≤ S) (hbc : BytecodeTo Stp rt Sb)
     (hSb : bytecodeStack Sb 0 + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 bA (GFacts rt σ0 m0 0 rB0 []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 bBC (GFacts rt σ0 m0 12 rBB []) g' st') st := by
   refine Eventually.bind (bA_step hp hcols hSc hpre hA) fun st ⟨g, hA⟩ => ?_
   refine Eventually.bind (bC1_step hp hcols hSc hpre hA) fun st ⟨g, hA⟩ => ?_

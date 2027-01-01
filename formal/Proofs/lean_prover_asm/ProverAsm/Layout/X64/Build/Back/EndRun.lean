@@ -105,7 +105,7 @@ theorem win_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool 
     (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     {t : Nat} (ht : t < 2) (hA : AtT cd m0 (c2581F t) (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 ownL) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2586 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun g ↦
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtT cd m0 c2586 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun g ↦
         [gbOf g]) g' st') st := by
   refine AtT.walk hp hA (win_ok t ht) hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
   simp only [chkW, Bool.and_eq_true] at hc
@@ -127,7 +127,7 @@ theorem gp_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool w
     (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 c2586 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun g ↦ [gbOf g]) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦
         [])
         g' st') st := by
   have hA1 : AtT cd m0 c2586 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ [gbOf g]) g st := hA.imp hA.p
@@ -151,7 +151,7 @@ theorem mv_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool w
     (hSr : Sr + 8 ≤ S)
     (hcpy : MemcpySpec rt Sr)
     (hA : AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ []) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2632 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (remL a))
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtT cd m0 c2632 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (remL a))
         g'
         st') st := by
   refine AtT.walk hp hA mv_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
@@ -204,7 +204,7 @@ theorem opt_step (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBui
     {st1 : MachineState}
     (ho : oldTo 272 A tgtF lf = true) (hf : optFree B.i v (.var p) lf = true) (hlf : LeafIs A limZ false tgtF lf)
       (hl : lf.Holds (A.envAt cd g st.data) cd st1) :
-    Eventually (step1 Host.exe) (fun st2 ↦ ∃ g', AtT cd m0 B (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 rem) g' st2)
+    Eventually (Host.step) (fun st2 ↦ ∃ g', AtT cd m0 B (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 rem) g' st2)
         st1 := by
   have h0 : A.rs[0]? = some (17, 2888 + 8) := by rw [hAr]; rfl
   simp only [optFree, Bool.or_eq_true, Bool.and_eq_true] at hf
@@ -275,7 +275,7 @@ theorem pages_next (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
     (chkN A e x) A.i A.S = true)
     (hx : x.eval (A.envAt cd g st.data) = BitVec.ofNat 64 i) (he : e.1.eval (A.envAt cd g st.data) =
     (e.2 == decide (i < a.mem.pages.size))) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', AtT cd m0 c2639 (PgP Q rt S σ0 T pool wp cell sc a cd tb m0 i) g' st')
+    Eventually (Host.step) (fun st' ↦ (∃ g', AtT cd m0 c2639 (PgP Q rt S σ0 T pool wp cell sc a cd tb m0 i) g' st')
         ∨
       ∃ g', AtT cd m0 c2650 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (urL a)) g' st') st := by
   have hS8 : 8 ≤ S := by omega
@@ -392,7 +392,7 @@ theorem pages_next (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T poo
 theorem page_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr)
     {i : Nat} (hA : AtT cd m0 c2639 (PgP Q rt S σ0 T pool wp cell sc a cd tb m0 i) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2643 (fun g d ↦ EndM Q rt S σ0 T pool wp cell sc a cd tb m0
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtT cd m0 c2643 (fun g d ↦ EndM Q rt S σ0 T pool wp cell sc a cd tb m0
         (remP a (i + 1)) g d ∧
       g 272 = BitVec.ofNat 64 (i + 1)) g' st') st := by
   obtain ⟨H, hi, g272, g273⟩ := hA.p
@@ -445,7 +445,7 @@ theorem pages_run (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) :
     ∀ (k i : Nat) (g : Nat → BitVec 64) (st : MachineState), a.mem.pages.size ≤ i + k → AtT cd m0 c2639
       (PgP Q rt S σ0 T pool wp cell sc a cd tb m0 i) g st →
-      Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2650 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (urL a))
+      Eventually (Host.step) (fun st' ↦ ∃ g', AtT cd m0 c2650 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (urL a))
           g' st') st
   | 0, i, _, _, hk, hA => absurd hA.p.2.1 (by omega)
   | k + 1, i, _, _, hk, hA => by
@@ -470,7 +470,7 @@ theorem ur_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool w
     (hSr : Sr + 8 ≤ S)
     (hfree : FreeSpec rt Sr)
     (hA : AtT cd m0 c2650 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (urL a)) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2655 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g'
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtT cd m0 c2655 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g'
         st')
         st := by
   obtain ⟨-, n2, -, -⟩ := args_lt h
@@ -486,7 +486,7 @@ theorem ur_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool w
 theorem last_step (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hA : AtT cd m0 c2655 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g'
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 []) g'
         st')
         st := by
   refine AtT.walk hp hA last_ok hA.pc hA.m fun lf hc hlf st' hl ↦ ?_
@@ -532,7 +532,7 @@ theorem end_stack (hA : AtT cd m0 c2656 (EndM Q rt S σ0 T pool wp cell sc a cd 
 theorem end_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) {t : Nat} (ht : t < 2)
     (hA : AtT cd m0 (c2581 t) (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (bcF a) (freed1 a)) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦
         []) g' st') st := by
   obtain ⟨g1, h1⟩ := end_start ht hA
   exact (win_step hp h hSr hfree ht h1).bind fun _ ⟨_, h2⟩ ↦ gp_step hp h hSr hfree h2
@@ -541,7 +541,7 @@ theorem end_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool 
 theorem run_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hfree : FreeSpec rt Sr) (hcpy : MemcpySpec rt Sr) {κ : Nat} (hκ : a.mem.len = 2 ^ κ)
     (hA : AtT cd m0 c2624 (EndG Q rt S σ0 T pool wp cell sc a cd tb m0 fun _ ↦ []) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧
         BuildPostRtTabs rt S σ0 T pool wp cell tb sc
         proveBuildLoc a m0 st'.data ∧ StackAt Q st'.data) st
       := by
@@ -550,7 +550,7 @@ theorem run_2624 (hp : Placed code cd) (h : BuildPreAt .none rt₀ S σ0 T pool 
   have tail : ∀ {st' : MachineState}, (∃ g', AtT cd m0 c2650 (EndM Q rt S σ0 T pool wp cell sc a cd tb m0 (urL a)) g'
       st')
       →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (cd + 2656) ∧
           BuildPostRtTabs rt S σ0 T pool wp cell tb
         sc
           proveBuildLoc a m0 st'.data ∧ StackAt Q st'.data)

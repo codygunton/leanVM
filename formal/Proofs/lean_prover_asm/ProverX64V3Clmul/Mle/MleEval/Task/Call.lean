@@ -109,8 +109,8 @@ theorem call_task (hp : Placed code k) (hPE : PackSerSpec rt Sc) (hS : taskStack
     (hpre : MleEvalTaskPre rt S σ table point m0)
     {st : MachineState} (H : AtHead k m0 25 st) (hn3 : 3 ≤ (reg m0 .r8).toNat)
     {R : MachineState → Prop} (hR : ∀ st, AtAllocFailure st → R st)
-    (cont : ∀ σc p st', At35 k rt S σ point m0 σc p st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (cont : ∀ σc p st', At35 k rt S σ point m0 σc p st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   unfold taskStack at hS
   have hpre0 := hpre
   obtain ⟨hdf0, hal, hrt, -, -, -, hpt, hpl, -, -, -, -⟩ := hpre0

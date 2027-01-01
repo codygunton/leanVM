@@ -41,7 +41,7 @@ def IoPostWith [Kraken.Labels] (rt : Runtime) (U : AskRel) (S : Nat) (σ : RtSta
 abbrev CallRel := MachineState → (MachineState → Prop) → Prop
 
 /-- The call returns so, on every branch. -/
-abbrev Comes [Host] : CallRel := fun st P ↦ Eventually (step1 Host.exe) P st
+abbrev Comes [Host] : CallRel := fun st P ↦ Eventually (Host.step) P st
 
 /-- **A contract of the function `l`**, with `Cm` for what is said of a call: `Spec` where `Cm` is `Comes`. -/
 def CallSpec [Host] (Cm : CallRel) (l : Label) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=

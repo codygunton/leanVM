@@ -74,7 +74,7 @@ theorem publish_late_error_from [CallShape] {tp : Bool} {Lc : LayoutEnds} (hLc :
     (hmc : MemcpySpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     (hX : ∀ P, e.mem.pages ≤ P → ∀ C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) →
       RunsProgAt C x program img steps) :
-    Eventually (step1 Host.exe) (fun st ↦ (AtBuildStartFrom b tb cd ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨ CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tp) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨
+    Eventually (Host.step) (fun st ↦ (AtBuildStartFrom b tb cd ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨ CpuLateReturn ((publishVocab tb off σ m m.dmem).topoIf tp) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨
         (∃ d, Runs Host.exe ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopOf Lc b.rt (execStack b) cd d st) ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   have hsh := A.shared
@@ -152,7 +152,7 @@ theorem publish_late_error_causes [CallShape] {Lc : LayoutEnds} (hLc : HasAlloc 
     (hmc : MemcpySpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     (hX : ∀ P, e.mem.pages ≤ P → ∀ C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) →
       RunsProgAt C x program img steps) :
-    Eventually (step1 Host.exe) (fun st ↦ (AtBuildStartFrom b tb cd ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨
+    Eventually (Host.step) (fun st ↦ (AtBuildStartFrom b tb cd ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨
         (∃ d, Runs Host.exe ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopOf Lc b.rt (execStack b) cd d st) ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ :=
   publish_late_error_from (tp := false) hLc K L E B hp hpw A h nofun hone hmc hSo hX
@@ -168,7 +168,7 @@ theorem publish_late_error [CallShape] (K : RunCode cd) (L : BuildRunLink) (E : 
     (hmc : MemcpySpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) {κ : Nat} {img : MemoryImage κ} {steps : Array Step}
     (hX : ∀ P, e.mem.pages ≤ P → ∀ C : ProverAsm.Model.Orch.Callees (ProverAsm.Model.End.EntryTypes RunTrace Block), (∀ p w i, C.executeWith p w i = (.ok (withPages e P), ks)) →
       RunsProgAt C x program img steps) :
-    Eventually (step1 Host.exe) (fun st ↦ (AtBuildStart b tb cd st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨
+    Eventually (Host.step) (fun st ↦ (AtBuildStart b tb cd st ∧ ¬ LateResult (lateCallees e ks) x program e ks) ∨ CpuLateReturn (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e ks m st ∨
         (∃ d, Runs Host.exe ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ ⟨d, Host.addrOf (cd + 69)⟩ ∧ LayoutStopIn b.rt (execStack b) cd d st) ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ :=
   (publish_late_error_causes ProverAsm.Contract.Prove.EntryImage.hasAlloc_cause K L E B hp hpw A h hone hmc hSo hX).mono fun _ ↦ (Or.imp_left fun h ↦ ⟨h.1.start, h.2⟩)

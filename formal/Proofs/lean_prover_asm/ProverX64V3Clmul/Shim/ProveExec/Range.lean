@@ -53,7 +53,7 @@ theorem range_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
     {W : BitVec 64 → Prop} (hf : Frame rt σ σ1 W (fun _ ↦ False) m st.data)
     (hW : ∀ p, W p → scratch m (S + hF.P + 8) p ∨ InRange (reg m .rdi) 32 p) (hl : KeepsLive σ σ1)
     (ho : ∀ b ∈ σ1.live, b ∈ σ.live) (hh : HoleKept m st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ∃ σ', ErrPost rt (S + hF.P + 8) σ σ' (a.all B m.dmem (reg m .rdx)) m st'.data ∧
         ∀ q, InRange (reg m .rdi) 32 q → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
   have hlen := pe_len
@@ -93,7 +93,7 @@ theorem range_ret {k k2 Sf : Nat} (hp : Placed pe k) (hp2 : Placed code1.code k2
       st2.data.regs.get64 .r15 = BitVec.ofNat 64 a.urLen →
       ((a.lanesCap ≠ 0 ∧ st2.data.regs.get64 .rcx = reg m .rcx ∧ st2.pc = Host.addrOf (k + 25)) ∨
         (a.lanesCap = 0 ∧ st2.pc = Host.addrOf (k + 28))) →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
         ∃ σ', ErrPost rt (S + hF.P + 8) σ σ' (a.all B m.dmem (reg m .rdx)) m st'.data ∧
           ∀ q, InRange (reg m .rdi) 32 q → st'.data.dmem.get? q = st.data.dmem.get? q) st2 := by
     intro st2 hd hsp hdf h14 h15 hpc

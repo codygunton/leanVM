@@ -219,7 +219,7 @@ theorem tail_ret {k k2 Sf : Nat} (hp : Placed (pe.take 69) k) (hp2 : Placed code
     {W : BitVec 64 → Prop} (hf : Frame rt σ σ1 W (fun _ ↦ False) m st.data)
     (hW : ∀ p, W p → scratch m (S + hF.P + 8) p ∨ InRange (reg m .rdi) 32 p) (hl : KeepsLive σ σ1)
     (ho : ∀ b ∈ σ1.live, b ∈ σ.live) (hh : HoleKept m st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m ∧ rspOf st'.data = rspOf m + 8#64 ∧
       ∃ σ', ErrPost rt (S + hF.P + 8) σ σ' (a.all B m.dmem (reg m .rdx)) m st'.data ∧
         ∀ q, InRange (reg m .rdi) 32 q → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
   have hnE := (h.run.obj (reg m .rdx, 296) (by simp)).2.1

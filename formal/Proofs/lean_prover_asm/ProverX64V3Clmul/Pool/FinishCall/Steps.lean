@@ -326,7 +326,7 @@ theorem lanesLen_succ (nl : Nat → Nat) (j : Nat) : lanesLen nl (j + 1) = lanes
 next output (`L735`) or past the last (`L739`). -/
 theorem mid_next (hp : Placed code k) (h : SFix rt C) {j : Nat} (hj : j < C.L) {st : MachineState}
     (hm : StepsMid k 4584 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl (j + 1)) st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (j + 1 = C.L ∧ StepsDone k rt C st') ∨
+    Eventually (Host.step) (fun st' ↦ (j + 1 = C.L ∧ StepsDone k rt C st') ∨
       (j + 1 < C.L ∧ StepsAt k rt C (j + 1) st')) st := by
   obtain ⟨hpc, hrsp, hr15, hdf, hr14, hr12, hrbx, σ, hh, hr13, hcap, hs, hal⟩ := hm
   have hF := h.frame
@@ -429,7 +429,7 @@ variable [Host] {k : Nat} {rt : Runtime} {C : SCtx}
 `steps`' bytes. -/
 theorem mid_copy (hp : Placed code k) (h : SFix rt C) (hcpy : MemcpySpec rt C.Sm) {j : Nat} (hj : j < C.L)
     (hn0 : 0 < C.nl j) {st : MachineState} (hm : StepsMid k 4576 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) st) :
-    Eventually (step1 Host.exe) (StepsMid k 4584 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl (j + 1))) st := by
+    Eventually (Host.step) (StepsMid k 4584 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl (j + 1))) st := by
   obtain ⟨hpc, hrsp, hr15, hdf, hr14, hr12, hrbx, σ, hh, hr13, hcap, hs, hal⟩ := hm
   have hF := h.frame
   have hfb := hF.fb
@@ -696,7 +696,7 @@ theorem steps_reserve {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat �
     (hrbx : reg st.data .rbx = BitVec.ofNat 64 (C.len0 + lanesLen C.nl j)) {σ : RtState} {hh : VecHdr}
     (hs : SMem rt C (C.len0 + lanesLen C.nl j) (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) σ hh st.data.dmem)
     (hn : 0 < C.nl j) (hcapn : hh.cap.toNat ≤ C.len0 + lanesLen C.nl (j + 1)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨
       StepsMid k 4576 rt C j (C.B0 ++ lanesBytes C.d0 C.ln C.nl j) st') st := by
   have hF := h.frame
   have hfb := hF.fb
@@ -1004,7 +1004,7 @@ next output or past the last; or a stop. -/
 theorem steps_one {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (h : SFix rt C)
     (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec rt C.Sm) {j : Nat}
     (hj : j < C.L) {st : MachineState} (hat : StepsAt k rt C j st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (j + 1 = C.L ∧ StepsDone k rt C st') ∨
+    Eventually (Host.step) (fun st' ↦ Stp st' ∨ (j + 1 = C.L ∧ StepsDone k rt C st') ∨
       (j + 1 < C.L ∧ StepsAt k rt C (j + 1) st')) st := by
   obtain ⟨hpc, hrsp, hr15, hdf, σ, hh, hr13, hrbx, hs, hsal⟩ := hat
   have hF := h.frame
@@ -1127,7 +1127,7 @@ theorem steps_one {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → P
 theorem steps_loop {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} (hp : Placed code k) (h : SFix rt C)
     (hres : ReserveStopFew Stp few coreReserveSym 200 8 rt C.Sr) (hfew : ∀ j < C.L, few (C.len0 + lanesLen C.nl (j + 1))) (hcpy : MemcpySpec rt C.Sm) :
     ∀ n j (st : MachineState), j + n = C.L → 0 < n → StepsAt k rt C j st →
-      Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ StepsDone k rt C st') st
+      Eventually (Host.step) (fun st' ↦ Stp st' ∨ StepsDone k rt C st') st
   | 0, _, _, _, h0, _ => absurd h0 (Nat.lt_irrefl 0)
   | n + 1, j, st, hjn, _, hat => by
     refine Eventually.bind (steps_one (Stp := Stp) hp h hres hfew hcpy (by omega) hat) fun st' h' ↦ ?_

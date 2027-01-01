@@ -99,7 +99,7 @@ theorem start_held (himg : CallImage proveImageAll b.σ₀ tb off n unit R b.buf
     (hs : ∀ q, ¬ InRange (b.base - BitVec.ofNat 64 b.S) (b.S + frameSize + 8) q → m.dmem.get? q = b.m0.dmem.get? q)
     (hspec : StartSpecK PR b.rt b.S (InRegions (startWrites tb)) tb)
     (hp : StartPreK b.rt b.S (InRegions (startWrites tb)) tb b.σ₀ x R b.buf b.cap m) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ st.data.df = false ∧ OutputWritten st.data.dmem b.outp 0 0 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ st.data.df = false ∧ OutputWritten st.data.dmem b.outp 0 0 ∧
         ∃ σ', ProverAsm.Runtime.Held (H.less (InRegions (startWrites tb))) σ' st.data.dmem ∧
           RtPostW b.rt b.S b.σ₀ σ' (fun p ↦ InRange b.res 296 p ∨ InRange (at' b.outp 16) 16 p ∨ InRegions (startWrites tb) p) m st.data ∧
           StartPost PR x b.outp b.res b.σ₀ m σ' st.data.dmem ∧ StartLeaves b.S tb b.σ₀ σ' b.res m st.data) ∨ AtAllocFailure st)

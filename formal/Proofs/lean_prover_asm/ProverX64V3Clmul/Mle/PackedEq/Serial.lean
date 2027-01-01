@@ -145,7 +145,7 @@ theorem entry_of_walk {cd : List Directive} (hp : Placed cd k) {i j : Nat} {l : 
     {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + i)) (hmap : Mapped st.data.dmem (reg st.data .rsp - 8#64) 8)
     (hnw : NoWrap (reg st.data .rsp - 8#64) 8) {R : MachineState → Prop}
-    (hR : ∀ st, st.pc = Kraken.label! l → R st) : Eventually (step1 Host.exe) R st := by
+    (hR : ∀ st, st.pc = Kraken.label! l → R st) : Eventually (Host.step) R st := by
   let env : Env := Env.ofMachine st.data [(reg st.data .rsp - 8#64, 8)] (fun _ ↦ 0)
     (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Env.wf_of_ro ⟨⟨hmap, hnw⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by
@@ -268,7 +268,7 @@ theorem ser_err (hp : Placed code k) (g : PGeo S m0) {i j : Nat} {l : Label} {S'
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hrsp : reg st.data .rsp = pb m0 + 8#64)
     (hk : ∀ q, scratchRet m0 S q → (st.data.dmem.get? q).isSome) {R : MachineState → Prop}
     (hR : ∀ st, AtAllocFailure st → R st) :
-    Eventually (step1 Host.exe) R st := by
+    Eventually (Host.step) R st := by
   refine entry_of_walk hp hw hpc ?_ ?_ fun st h ↦ hR st ⟨l, hl, h⟩ <;> rw [hrsp, BitVec.add_sub_cancel]
   · exact fun t ht ↦ hk _ (g.fsr (n := 72) le_rfl (inRange_add g.fnw (by omega)))
   · exact FillDbl.noWrap_mono g.fnw (by omega)
@@ -292,8 +292,8 @@ theorem ser_alloc (hp : Placed code k) (hmal : MallocSpec rt Sc) (hpre : PackSer
       reg st.data .r13 = reg m0 .rsi →
       (reg st.data .rax = 0 ∨ σ1.live = (reg st.data .rax, 24 * 2 ^ r.length) :: σ.live ∧
         ∀ i < 24 * 2 ^ r.length, Born σ m0 (reg st.data .rax + BitVec.ofNat 64 i)) →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m0, Host.addrOf (k + 0)⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m0, Host.addrOf (k + 0)⟩ := by
   have hS := hpre.hS
   have hSc := hpre.hSc
   have hrt := hpre.rt
@@ -391,8 +391,8 @@ theorem ser_fill (hp : Placed code k) {kt kf : Nat} (hpT : Placed Field.Multilin
       reg st'.data .r15 = BitVec.ofNat 64 (2 ^ r.length) → σ1.live = (buf, 24 * 2 ^ r.length) :: σ.live →
       (∀ i < 24 * 2 ^ r.length, Born σ m0 (buf + BitVec.ofNat 64 i)) →
       (∀ i < 2 ^ r.length, EAt st'.data.dmem (buf + BitVec.ofNat 64 (24 * i)) (ProverAsm.Mle.eqWeight r i)) →
-      Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hS := hpre.hS
   have hrt := hpre.rt
   have g := pgeo hrt.1 (by omega)
@@ -552,8 +552,8 @@ theorem ser_memalign (hp : Placed code k) (hpm : PosixMemalignSpec rt Sc) (hpre 
     (cont : ∀ σ3 p st', SerAt k 48 rt S σ m0 σ3 st' → LoopOk buf p (2 ^ r.length / 8) r st'.data →
       LoopAt buf p (reg m0 .rdi) (pb m0) (reg m0 .rbp) (2 ^ r.length / 8) r st'.data 0 st'.data → p ≠ 0 →
       σ3.live = (p, 192 * (2 ^ r.length / 8)) :: (buf, 24 * 2 ^ r.length) :: σ.live →
-      (∀ i < 192 * (2 ^ r.length / 8), Born σ m0 (p + BitVec.ofNat 64 i)) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (∀ i < 192 * (2 ^ r.length / 8), Born σ m0 (p + BitVec.ofNat 64 i)) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hS := hpre.hS
   have hSc := hpre.hSc
   have hrt := hpre.rt
@@ -789,8 +789,8 @@ theorem ser_vec (hp : Placed code k) (hpre : PackSerPre rt S Sc σ r m0) {σ3 : 
       Frame rt σ3 σ3 (InRange (reg m0 .rdi) 24) (fun _ ↦ False) st.data st'.data →
       (WordAt st'.data.dmem (reg m0 .rdi) 8 (2 ^ r.length / 8) ∧
         WordAt st'.data.dmem (reg m0 .rdi + 8#64) 8 p.toNat ∧
-        WordAt st'.data.dmem (reg m0 .rdi + 16#64) 8 (2 ^ r.length / 8)) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        WordAt st'.data.dmem (reg m0 .rdi + 16#64) 8 (2 ^ r.length / 8)) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hS := hpre.hS
   have hrt := hpre.rt
   have g := pgeo hrt.1 (by omega)
@@ -914,7 +914,7 @@ theorem ser_exit (hp : Placed code k) (hfree : FreeSpec rt Sc) (hpre : PackSerPr
     (hp0 : p ≠ 0) (hlive : σ3.live = (p, 192 * (2 ^ r.length / 8)) :: (buf, 24 * 2 ^ r.length) :: σ.live)
     (hborn : ∀ i < 24 * 2 ^ r.length, Born σ m0 (buf + BitVec.ofNat 64 i))
     (hpborn : ∀ i < 192 * (2 ^ r.length / 8), Born σ m0 (p + BitVec.ofNat 64 i)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf m0 ∧ rspOf st'.data = rspOf m0 + 8#64 ∧
       PackSerPost rt S σ r m0 st'.data) st := by
   refine ser_vec hp hpre H L.rax L.rbx L.r15 fun st' hpc' hrsp' hrdi' hdf' hregs' hret' Fw hvec ↦ ?_
   have hS := hpre.hS

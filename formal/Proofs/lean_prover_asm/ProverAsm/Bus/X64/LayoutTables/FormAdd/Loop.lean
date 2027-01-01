@@ -98,7 +98,7 @@ theorem lp_step (hp : Placed code k) (hdn : DyingNextSpec rt (Sr + 64)) (hS : fo
     (hpre : FormAddPre rt S σ0 f g tf tg m0) {fr : Front} {j : Nat} {gh : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) lp (PLp rt S σ0 f g tf tg m0 fr j) gh st
         (rtRel (σX σ0 (gone tf tg)).own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ gh', At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) nx
+    Eventually (Host.step) (fun st' => ∃ gh', At2 k m0 128 (OutA σ0 S tf tg m0) (HpA σ0 tf tg m0) nx
       (PNx rt S σ0 f g tf tg m0 fr j) gh' st' (rtRel (σX σ0 (gone tf tg)).own)) st := by
   have hS128 : 128 ≤ S := by unfold formAddStack at hS; omega
   have hSr : Sr + 64 + 128 ≤ S := by unfold formAddStack at hS; omega

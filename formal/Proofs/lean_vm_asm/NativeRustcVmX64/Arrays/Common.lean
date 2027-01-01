@@ -468,8 +468,8 @@ theorem Body.callEW [Host] {label : Label} {C : Nat} {Pre : MachineData → Prop
       NativeRustcVm.EWAt st2.data.dmem (reg st1.data .rdi) (value st1.data) →
       Saved st1.data st2.data →
       Changes st1.data st2.data C (reg st1.data .rdi) 24 →
-      Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st1 := by
   have hR : rspOf st1.data = stackBelow m0 F := by
     change st1.data.regs.get64 .rsp = _
     rw [hm.regs .rsp _ hsp]; simp [Sym.eval]

@@ -117,7 +117,7 @@ theorem loop_call (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 80 �
     (h0 : 0 < fs.length) (hpc : st.pc = Host.addrOf (k + 30)) (hd : st.data.dmem = v.dmem) (hdf : st.data.df = v.df)
     (hrsp : reg st.data .rsp = rspOf v - 80#64 + 8#64) (hrbp : reg st.data .rbp = (Kraken.label! "free").toBitVec)
     (hrbx : reg st.data .rbx = reg v .rdi) (hr14 : reg st.data .r14 = 0) (hw : VW v v.dmem) :
-    Eventually (step1 Host.exe) (fun st2 ↦ st2.pc = Host.addrOf (k + 225) ∧
+    Eventually (Host.step) (fun st2 ↦ st2.pc = Host.addrOf (k + 225) ∧
       reg st2.data .rsp = rspOf v - 80#64 + 8#64 ∧ reg st2.data .rbx = reg v .rdi ∧ VW v st2.data.dmem ∧
       ∃ σ2, Eff rt S σ σ2 (fun _ ↦ False) (ns.flatMap formBlocks) [] v { st2.data with regs := v.regs }) st := by
   have hpre := formsPre hc h1 h2 h3

@@ -340,7 +340,7 @@ theorem to_bkt (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) {A : Cut2} {mA :
 theorem groups_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) (hL : LkH hm lvh g0 d1.dmem) :
     ∀ fuel G g st, hm.t.mask + 1 - 16 * (G + 1) ≤ fuel → Grp hm G v g →
       AtX k c X (born12 c2944) (PLk c X R Lr g0 d1 hm lvh rest v) g st →
-      Eventually (step1 Host.exe) (AtBkt k c X R Lr g0 d1 hm lvh rest v) st := by
+      Eventually (Host.step) (AtBkt k c X R Lr g0 d1 hm lvh rest v) st := by
   intro fuel
   induction fuel with
   | zero =>
@@ -408,7 +408,7 @@ theorem groups_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XO
 /-- **The head** (2940): on to the first full bucket left. -/
 theorem head_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) (hL : LkH hm lvh g0 d1.dmem)
     (hS : Scn hm G j0 v g) (hA : AtX k c X c2940 (PLk c X R Lr g0 d1 hm lvh rest v) g st) :
-    Eventually (step1 Host.exe) (AtBkt k c X R Lr g0 d1 hm lvh rest v) st := by
+    Eventually (Host.step) (AtBkt k c X R Lr g0 d1 hm lvh rest v) st := by
   have hP : PLk c X R Lr g0 d1 hm lvh rest v g st.data := hA.p
   obtain ⟨-, -, -, -, o1, o2⟩ := lk_edges1
   obtain ⟨-, -, -, -, w1, w2, -⟩ := lk_writes
@@ -491,7 +491,7 @@ theorem past_bkt (he : Entry c) (hX : XOff c X R) {A : Cut2} {mA : List (Nat × 
 /-- **A bucket's `Vec` given back** (2956, 2961): then the table's `free` (2962), or the head. -/
 theorem lk_bkt_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) (hfree : FreeSpec Lr.rt c.S)
     (hL : LkH hm lvh g0 d1.dmem) (h : AtBkt k c X R Lr g0 d1 hm lvh rest v st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', AtX k c X c2962 (PX c X R Lr g0 d1 ([tblk hm.ctrl hm.t.mask] ++ rest)) g' st') ∨
       v + 1 < (lview hm.t).fullList.length ∧ ∃ g' G j, Scn hm G j (v + 1) g' ∧
         AtX k c X c2940 (PLk c X R Lr g0 d1 hm lvh rest (v + 1)) g' st') st := by
@@ -581,7 +581,7 @@ theorem lk_bkt_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XO
 theorem scan_steps (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) (hfree : FreeSpec Lr.rt c.S)
     (hL : LkH hm lvh g0 d1.dmem) : ∀ fuel v G j0 g st, (lview hm.t).fullList.length - v = fuel → Scn hm G j0 v g →
       AtX k c X c2940 (PLk c X R Lr g0 d1 hm lvh rest v) g st →
-      Eventually (step1 Host.exe) (fun st' ↦
+      Eventually (Host.step) (fun st' ↦
         ∃ g', AtX k c X c2962 (PX c X R Lr g0 d1 ([tblk hm.ctrl hm.t.mask] ++ rest)) g' st') st := by
   intro fuel
   induction fuel with
@@ -597,7 +597,7 @@ theorem scan_steps (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOf
 theorem c2962_step (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff c X R) (hfree : FreeSpec Lr.rt c.S)
     (hL : LkH hm lvh g0 d1.dmem)
     (hA : AtX k c X c2962 (PX c X R Lr g0 d1 ([tblk hm.ctrl hm.t.mask] ++ rest)) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtX k c X c2974 (PX c X R Lr g0 d1 rest) g st') st := by
+    Eventually (Host.step) (fun st' ↦ AtX k c X c2974 (PX c X R Lr g0 d1 rest) g st') st := by
   have hP : PLk c X R Lr g0 d1 { hm with lv := [] } (fun _ ↦ ⟨0, 0⟩) rest (lview hm.t).fullList.length g st.data := by
     have : lvRest { hm with lv := [] } (fun _ ↦ ⟨0, 0⟩) (lview hm.t).fullList.length = [] := lvRest_end (Nat.le_refl _)
     unfold PLk
@@ -645,7 +645,7 @@ theorem end_links (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff
     (hL : LkH hm lvh g0 d1.dmem)
     (hA : AtX k c X c2922 (PX c X R Lr g0 d1 (hm.lv ++ (ProverAsm.Runtime.HashTable.block 32 hm.ctrl hm.t.mask ++ rest)))
       g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtX k c X c2974 (PX c X R Lr g0 d1 rest) g' st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtX k c X c2974 (PX c X R Lr g0 d1 rest) g' st') st := by
   have hP := hA.p
   have h28 : g 228 = hm.ctrl := (hP.ghosts 228 (by decide)).trans hL.g228
   have h29 : g 229 = BitVec.ofNat 64 hm.t.mask := (hP.ghosts 229 (by decide)).trans hL.g229
@@ -707,7 +707,7 @@ theorem end_links (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hX : XOff
           exact hL.align)
     have hB : AtX k c X (born12 c2930) (PLk c X R Lr g0 d1 hm lvh rest 0) g st' := hB
     have hP2 : PLk c X R Lr g0 d1 hm lvh rest 0 g st'.data := hB.p
-    refine (?_ : Eventually (step1 Host.exe) (fun s ↦ ∃ g', Scn hm 0 0 0 g' ∧
+    refine (?_ : Eventually (Host.step) (fun s ↦ ∃ g', Scn hm 0 0 0 g' ∧
       AtX k c X c2940 (PLk c X R Lr g0 d1 hm lvh rest 0) g' s) st').bind fun s ⟨g', hS, hA2⟩ ↦
         (scan_steps hp he hl hX hfree hL _ 0 0 0 g' s rfl hS hA2).bind fun s2 ⟨g2, hA3⟩ ↦
           (c2962_step hp he hl hX hfree hL hA3).mono fun _ h ↦ ⟨_, h⟩

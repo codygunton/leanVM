@@ -56,7 +56,7 @@ theorem BcmpSpecDf.keeps (h : BcmpSpecDf S) :
 
 /-- **A call of `bcmp` keeps the flag**, for a caller with the flag clear. -/
 theorem BcmpSpecDf.call_keeps (h : BcmpSpecDf S) {st : MachineState} (hpc : st.pc = Kraken.label! "bcmp") (hp : BcmpPre S st.data) (hd : st.data.df = false) :
-    Eventually (step1 Host.exe) (fun st' ↦ RetOf (BcmpPost S) st.data st' ∧ st'.data.df = st.data.df) st :=
+    Eventually (Host.step) (fun st' ↦ RetOf (BcmpPost S) st.data st' ∧ st'.data.df = st.data.df) st :=
   (Spec.apply h.keeps hpc ⟨hp, hd⟩).mono fun _ ⟨h1, h2, h3, h4⟩ ↦ ⟨⟨h1, h2, h3⟩, h4⟩
 
 /-- **From `BcmpSpec`, on a host where every step keeps the flag.** -/
@@ -80,7 +80,7 @@ and tells the caller that it is clear at the return. Both are in `BcmpSpecDf`. -
 theorem BcmpSpecDf.call (h : BcmpSpecDf S) {post : MachineState → Prop} {st : MachineState}
     (hpc : st.pc = Kraken.label! "bcmp") (hp : BcmpPre S st.data) (hd : st.data.df = false)
     (hpost : ∀ st', RetOf (fun m m' ↦ BcmpPost S m m' ∧ m'.df = false) st.data st' → post st') :
-    Eventually (step1 Host.exe) post st := by
+    Eventually (Host.step) post st := by
   obtain ⟨m, pc⟩ := st
   change pc = _ at hpc
   subst hpc

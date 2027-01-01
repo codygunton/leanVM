@@ -53,7 +53,7 @@ theorem scal_spec (hp : Placed code k) (h : VerifyBusBalancePre a s0 L m0)
     (hbs : ByteShareSpec a) (hext67 : ByteExtend) (next : FpCont a s0 L m0 k)
     {d : MachineData} {pt tv w : Array EW} {s : TState} {beta : EW}
     (A : AtScal a s0 L m0 w pt tv beta s d) :
-    Eventually (step1 Host.exe) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b18Offset)⟩ := by
+    Eventually (Host.step) (Goal a s0 L m0) ⟨d, Host.addrOf (k + b18Offset)⟩ := by
   have hS := pre_stack h
   have C : ClaimCore m0 L w pt tv beta d.dmem :=
     ⟨A.sm.wordBus, A.sm.push, A.sm.pull, A.sm.count, A.sm.weights, A.sm.wsz, A.sm.betaAt, A.sm.gkr⟩

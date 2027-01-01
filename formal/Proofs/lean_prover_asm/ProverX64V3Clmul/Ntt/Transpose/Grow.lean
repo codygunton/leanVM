@@ -140,7 +140,7 @@ theorem c98_c379 (hx : Ok x) (hres : ReserveLinesSpec x.rt x.S)
     {l : BitVec 64 × Nat} {len : Nat} (hIn : RtIn x st.data l len 0) (hs : len * 8 < x.c.chunk)
     {st1 : MachineState} (hm : Match (c98.envAt k g st.data) w98.S8 st1.data)
     (hpc : Stop.Ok (c98.envAt k g st.data) k st1 (.call reserveLbl 379)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 ↦ (∃ g', At2 k x.m0 176 x.Out (Hh x) c379 (fun g d ↦ ∃ l, PG x 69 l g d) g' st2 (rtRel x.Rel)) ∨
         AtStop st2) st1 := by
   obtain ⟨⟨hHG, hlo, hhi, hdone, hmo, -, hdf⟩, hVG⟩ := hA.p

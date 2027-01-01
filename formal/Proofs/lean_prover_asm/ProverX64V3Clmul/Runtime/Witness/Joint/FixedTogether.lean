@@ -73,7 +73,7 @@ theorem fill_together : ∃ B Sw, FillMet (wrt B) Sw (B + 124480) cellJ tbP offJ
   · exact .inl (.inr hc)
 
 /-- **The clause on the fills applies there**: the fill returns with a pool placed and `IN_TASK` clear, or it is at a stop. -/
-theorem fill_returns : Eventually (step1 Host.exe) (fun e ↦ (e.pc = retOf fillJ.data ∧ rspOf e.data = rspOf fillJ.data + 8#64 ∧
+theorem fill_returns : Eventually (Host.step) (fun e ↦ (e.pc = retOf fillJ.data ∧ rspOf e.data = rspOf fillJ.data + 8#64 ∧
     WordAt e.data.dmem (tbP + addrOf inTaskDtpoffLabel) 1 0 ∧ ∃ σ T p wp sc, Wave0.Runtime.PoolPlacement σ T p wp cellJ sc e.data.dmem) ∨ AtStop e) fillJ := by
   obtain ⟨_, _, h⟩ := fill_together
   exact h.run fun _ _ ↦ p05_tableFillReturn_fixed

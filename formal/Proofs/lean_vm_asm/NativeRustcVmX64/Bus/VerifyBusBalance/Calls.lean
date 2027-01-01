@@ -207,8 +207,8 @@ theorem callF (h : VerifyBusBalancePre a s0 L m0) {c Nc lo len : Nat} (hc : c �
       NativeRustcVm.SameOutside st.data.dmem m2.dmem
         (fun q ↦ NativeRustcVm.InRange (stackBelow st.data Nc) Nc q ∨ X q) →
       (∀ r, calleeSaved r = true → m2.regs.get64 r = st.data.regs.get64 r) →
-      Eventually (step1 Host.exe) R ⟨m2, next⟩) :
-    Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R ⟨m2, next⟩) :
+    Eventually (Host.step) R st :=
   Fr.call (pre_stack h) N_ge (by omega) hle (slots_call hc hlo) (by omega) (outs_not_frame h) hX
     hspec fr hpc hP hQ cont
 

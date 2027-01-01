@@ -97,7 +97,7 @@ theorem leaf_store {c : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop}
 /-- **The inner loop's store**: the hole one place left; the insert at `0`, or the next read. -/
 theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) i (PI rt σ sizes xs m0) g st) :
-    Eventually (step1 Host.exe) (fun st' =>
+    Eventually (Host.step) (fun st' =>
       (∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) t (PT rt σ sizes xs m0) g' st' ∧
         g' 19 = g 19) ∨
       ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) Ins.k (PK rt σ sizes xs m0) g' st' ∧
@@ -229,7 +229,7 @@ theorem i_step (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48
 /-- **The inner loop's read**: `v[h - 1]` and the two bounds checks, then the sizes' words. -/
 theorem k_step {Stp : MachineState → Prop} (hp : Placed code k) (hpre : Pre rt S σ sizes xs sp m0) (hS : 48 ≤ S)
     (hA : At2 k m0 48 (Out S m0) (Hs m0 xs.length) Ins.k (PK rt σ sizes xs m0) g st) :
-    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ sizes xs m0 st' ∨
+    Eventually (Host.step) (fun st' => Done Stp rt S σ sizes xs m0 st' ∨
       ∃ g', At2 k m0 48 (Out S m0) (Hs m0 xs.length) j (PJ rt σ sizes xs sp m0) g' st' ∧
         g' 19 = g 19 ∧ g' 26 = g 26) st := by
   obtain ⟨⟨hdf, hinv, h18⟩, i, L, q, hIn, hq1, hv, h31⟩ := hA.p

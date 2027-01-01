@@ -158,7 +158,7 @@ theorem Found.start {m : MachineData} {l c s : Nat} (h : Found S p n l m0 c s m)
 /-- **A component of one byte.** -/
 theorem at68 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {c s : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 68)) (h : Tail S p n (lbe F R n (bts m0.dmem p)) m0 c s st.data) (hc : n - c = 1) :
-    Eventually (step1 Host.exe) (Goal S p n F R m0) st := by
+    Eventually (Host.step) (Goal S p n F R m0) st := by
   have hn := n_lt hP
   refine h.i.walk hp (fn hP hS) [(reg m0 .rdi, 32)] [(p + BitVec.ofNat 64 c, 1)] (fun r hr ↦ ?_)
     (List.pairwise_singleton _ _) (fun w hw r hr ↦ ?_) w68 0 [(1, 0, 32)] (by decide)
@@ -206,7 +206,7 @@ theorem at68 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (h
 /-- **A component of two bytes.** -/
 theorem at51 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {c s : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 51)) (h : Tail S p n (lbe F R n (bts m0.dmem p)) m0 c s st.data) (hc : n - c = 2) :
-    Eventually (step1 Host.exe) (Goal S p n F R m0) st := by
+    Eventually (Host.step) (Goal S p n F R m0) st := by
   have hn := n_lt hP
   refine h.i.walk hp (fn hP hS) [(reg m0 .rdi, 32)] [(p + BitVec.ofNat 64 c, 2)] (fun r hr ↦ ?_)
     (List.pairwise_singleton _ _) (fun w hw r hr ↦ ?_) w51 0 [(1, 0, 32)] (by decide)
@@ -264,7 +264,7 @@ theorem at51 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (h
 /-- **The component is found**: its size and its tag. -/
 theorem at43 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) {c s : Nat} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 43)) (h : Found S p n (lbe F R n (bts m0.dmem p)) m0 c s st.data)
-    (hdx : (reg st.data .rdx).toNat = n) : Eventually (step1 Host.exe) (Goal S p n F R m0) st := by
+    (hdx : (reg st.data .rdx).toNat = n) : Eventually (Host.step) (Goal S p n F R m0) st := by
   have hn := n_lt hP
   have hcn := h.cn
   refine h.i.walk hp (fn hP hS) [(reg m0 .rdi, 32)] [] (fun r hr ↦ ?_)
@@ -335,7 +335,7 @@ theorem at43 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (h
 /-- **The search for the last separator.** -/
 theorem at27 (hp : NativeRustcX64.Placed code k) (hP : ParsePre S p n F R m0) (hS : 8 ≤ S) (e : Nat) :
     ∀ st : MachineState, st.pc = Host.addrOf (k + 27) → Scan S p n (lbe F R n (bts m0.dmem p)) m0 e st.data →
-      Eventually (step1 Host.exe) (Goal S p n F R m0) st := by
+      Eventually (Host.step) (Goal S p n F R m0) st := by
   induction e using Nat.strongRecOn with
   | ind e ih =>
   intro st hpc h

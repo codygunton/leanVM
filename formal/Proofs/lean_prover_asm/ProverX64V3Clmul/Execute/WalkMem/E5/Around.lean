@@ -54,7 +54,7 @@ def WriteOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     st.pc = Host.addrOf (k + 5750) →
     RoundsDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m st.data →
     s0.r.fp + out < maxCells → reg st.data .rcx = BitVec.ofNat 64 (s0.r.fp + out) →
-    Eventually (step1 Host.exe) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st
+    Eventually (Host.step) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st
 
 /-- **`WriteOk` for a placed write** (`flags.place = some _`). -/
 def PlacedOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
@@ -67,7 +67,7 @@ def PlacedOk (K : MemWalkKit) (rt : Runtime) (S : Nat) : Prop :=
     E5.Pre.PlaceByte fl pb → st.pc = Host.addrOf (k + 5750) →
     RoundsDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m st.data →
     s0.r.fp + out < maxCells → reg st.data .rcx = BitVec.ofNat 64 (s0.r.fp + out) →
-    Eventually (step1 Host.exe) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st
+    Eventually (Host.step) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st
 
 /-- **`WriteOk` from the placed write**: without one, the unplaced write (`Out.unplaced_ok`). -/
 theorem writeOk_of_placed {K : MemWalkKit} {rt : Runtime} {S : Nat} (hP : PlacedOk K rt S) :

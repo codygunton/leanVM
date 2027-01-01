@@ -71,7 +71,7 @@ theorem callLocal (h : PublicInputPhasePre a s L pub cs m0) {lo len Nc : Nat}
         (fun q ↦ NativeRustcVm.InRange (stackBelow st.data Nc) Nc q ∨
           NativeRustcVm.InRange (off (fb m0) lo) len q) →
       (∀ r, calleeSaved r = true → reg m' r = reg st.data r) →
-      Eventually (step1 Host.exe) R ⟨m', next⟩) : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨m', next⟩) : Eventually (Host.step) R st := by
   refine Fr.call (pre_parts h).1 N_ge (c := 0) (lo := lo) (len := len) (by omega)
     (by simpa using hle) (fun p hp ↦ ⟨Nat.zero_le _, hEnd.trans (slots_hi p hp), slots_le p hp⟩)
     (hEnd.trans (by decide)) (fun _ hq ↦ outs_not_frame h hq) (fun _ hq ↦ .inr hq)
@@ -103,7 +103,7 @@ public theorem mleStep (h : PublicInputPhasePre a s L pub cs m0) {st : MachineSt
       (∀ j, 112 ≤ j → j < 856 → st2.data.dmem.get? (off (fb m0) j) = st1.data.dmem.get? (off (fb m0) j)) →
       NativeRustcVm.SameOutside st.data.dmem st2.data.dmem (NativeRustcVm.InRange (stackBelow m0 N) N) →
       Kept st.data.dmem st2.data.dmem →
-      Eventually (step1 Host.exe) R st2) : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st2) : Eventually (Host.step) R st := by
   refine blkPub h fr hr15 hk hx hmid hin0 hpc fun st1 fr1 hm hs1 hpc1 ↦ ?_
   have hwf := wfPub h fr (vars := fun _ ↦ 0) (ret := (Host.addrOf (kk + D.length)).toBitVec)
   have hdi : reg st1.data .rdi = off (fb m0) 88 :=
@@ -238,8 +238,8 @@ public theorem pushStep (h : PublicInputPhasePre a s L pub cs m0) {st : MachineS
       NativeRustcVm.SameOutside st.data.dmem st2.data.dmem
         (fun q ↦ NativeRustcVm.InRange (stackBelow m0 N) N q ∨
           NativeRustcVm.InRange (reg m0 .rcx) claimsBytes q) →
-      Kept st.data.dmem st2.data.dmem → Eventually (step1 Host.exe) R st2) :
-    Eventually (step1 Host.exe) R st := by
+      Kept st.data.dmem st2.data.dmem → Eventually (Host.step) R st2) :
+    Eventually (Host.step) R st := by
   refine blk h fr hk hx hmid (fun w hw ↦ (hsmall w hw).1) hpc fun st1 fr1 hm hs1 hpc1 ↦ ?_
   have hwf := wfF h fr (vars := fun _ ↦ 0) (ret := (Host.addrOf (kk + D.length)).toBitVec)
   have e1di : reg st1.data .rdi = reg m0 .rcx :=

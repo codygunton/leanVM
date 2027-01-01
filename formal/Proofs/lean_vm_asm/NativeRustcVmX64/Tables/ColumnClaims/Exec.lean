@@ -217,7 +217,7 @@ theorem PlacedStep.run [Host] {s x P pc next} (h : PlacedStep s x P pc next)
     (hwf : env.WF) (hret : ∀ l, x = .call l → env.ret = next.toBitVec)
     (hm : Match env s st.data) (hpc : st.pc = pc)
     (cont : ∀ st' S, Match env S st'.data → P S → PcOk env x next st' →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   obtain ⟨d, k, hk, rfl, rfl, hok⟩ := h
   obtain ⟨S, hx, hp⟩ := hok.run
   exact exec_at hk hx hwf hret hpc hm fun st' hm' hc ↦ cont st' S hm' hp hc

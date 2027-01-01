@@ -104,7 +104,7 @@ theorem kmul_blk (hkmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.Kmul.en
     (hb : ∀ d : MachineData, reg d .rbx = abx.toBitVec → reg d .r14 = a14.toBitVec →
       reg d .r15 = a15.toBitVec → reg d r1 = b.toBitVec) {st : MachineState}
     (hA : At m0 m1 k j a0 abx a14 a15 st) :
-    Eventually (step1 Host.exe) (At m0 m1 k (j + ds.length) (kmul a0 b) abx a14 a15) st := by
+    Eventually (Host.step) (At m0 m1 k (j + ds.length) (kmul a0 b) abx a14 a15) st := by
   have g := geo hpre
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hF, hx0, hxbx, hx14, hx15⟩ := hA
@@ -138,7 +138,7 @@ theorem sq_blk (hsq : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.KinvSq.entr
       reg d .r14 = a14.toBitVec → reg d .r15 = a15.toBitVec →
       reg d rbx' = abx'.toBitVec ∧ reg d r14' = a14'.toBitVec ∧ reg d r15' = a15'.toBitVec)
     {st : MachineState} (hA : At m0 m1 k j a0 abx a14 a15 st) :
-    Eventually (step1 Host.exe) (At m0 m1 k (j + ds.length) (ksqIter c a0) abx' a14' a15') st := by
+    Eventually (Host.step) (At m0 m1 k (j + ds.length) (ksqIter c a0) abx' a14' a15') st := by
   have g := geo hpre
   obtain ⟨d, pc⟩ := st
   obtain ⟨hpc, hF, hx0, hxbx, hx14, hx15⟩ := hA

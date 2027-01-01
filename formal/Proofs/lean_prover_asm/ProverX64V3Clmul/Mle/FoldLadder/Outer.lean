@@ -71,10 +71,10 @@ theorem outer_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
     (hpend : pend = rdx0 + BitVec.ofNat 64 (24 * point.length)) {R : MachineState → Prop}
     (cont : ∀ st (c : ProverAsm.Mle.Buf E), st.pc = Host.addrOf (k + 102) →
       Base F buf pend len m1 st.data → BufAt st.data.dmem buf len c → c 0 = v →
-      Eventually (step1 Host.exe) R st) :
+      Eventually (Host.step) R st) :
     ∀ n j L (cur : ProverAsm.Mle.Buf E) (st : MachineState), point.length - j = n →
       ProverAsm.Mle.foldLadder cur L (point.drop j) = v →
-      AtL3 k F buf pend rdx0 len m1 point j L cur st → Eventually (step1 Host.exe) R st := by
+      AtL3 k F buf pend rdx0 len m1 point j L cur st → Eventually (Host.step) R st := by
   intro n
   induction n with
   | zero => intro j L cur st h _ A; have := A.hj; omega
@@ -140,7 +140,7 @@ theorem outer_run (hp : Placed code k) (hbm : Mapped m1.dmem buf (24 * len))
   have l2 : ∀ st2 : MachineState, st2.pc = Host.addrOf (k + 26) → Base F buf pend len m1 st2.data →
       reg st2.data .rax = C → reg st2.data .r14 = BitVec.ofNat 64 (L / 2) →
       BufAt st2.data.dmem buf len (ProverAsm.Mle.ladderPass p (L / 2) cur) →
-      Eventually (step1 Host.exe) R st2 := by
+      Eventually (Host.step) R st2 := by
     intro st2 hpc2 B2 hax2 h142 hbuf2
     let env2 : Env := Env.ofMachine st2.data [] (fun _ ↦ 0) 0
     have hwf2 : env2.WFRo := Env.wf_of_ro trivial fun _ _ _ _ _ _ _ _ h1 _ ↦ by simp [env2, Env.ofMachine] at h1

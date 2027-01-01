@@ -480,7 +480,7 @@ theorem σA_keep {j : Nat} (hj : j < 31 ∨ 36 < j) : ∀ q ∈ σA, q.1 ≠ j :
 /-- **From the head to the first `vpshufb`**: element `c` written, the product's qwords. -/
 theorem edgeH (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 160 (Out S σ m0) (Hh 0) hC (PH rt S σ x m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ ∃ g', At2 k m0 160 (Out S σ m0) (Hh 1) aC (PA rt S σ x m0) g' st' (rtRel σ.own) ∧ g' 28 = g 28)
       st := by
   obtain ⟨hlab, hmal, hne, hit⟩ := hA.p
@@ -641,7 +641,7 @@ theorem σB_keep {j : Nat} (hj : j < 37 ∨ 38 < j) : ∀ q ∈ σB, q.1 ≠ j :
 /-- **From the first `vpshufb` to the second**: `d0`, `d1` reduced. -/
 theorem edgeA (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 160 (Out S σ m0) (Hh 1) aC (PA rt S σ x m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ ∃ g', At2 k m0 160 (Out S σ m0) (Hh 1) bC (PB rt S σ x m0) g' st' (rtRel σ.own) ∧ g' 28 = g 28)
       st := by
   obtain ⟨hlab, hmal, hne, hit, hl⟩ := hA.p
@@ -714,7 +714,7 @@ theorem σH_keep {j : Nat} (hj : j < 25 ∨ 30 < j) : ∀ q ∈ σH, q.1 ≠ j :
 head, or the return once `c + 1 = n`. -/
 theorem edgeB (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 160 (Out S σ m0) (Hh 1) bC (PB rt S σ x m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done rt S σ x m0 st' ∨
+    Eventually (Host.step) (fun st' ↦ Done rt S σ x m0 st' ∨
       ∃ g', At2 k m0 160 (Out S σ m0) (Hh 0) hC (PH rt S σ x m0) g' st' (rtRel σ.own) ∧
         nOf m0 - (g' 28).toNat < nOf m0 - (g 28).toNat) st := by
   obtain ⟨hlab, hmal, hne, hit, hl⟩ := hA.p
@@ -874,7 +874,7 @@ def μL (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (_ : MachineData) :
 /-- **The loop**: from the head, the return with `powers`' postcondition. -/
 theorem loop_spec (hpre : PowersPre rt S σ x m0) (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 160 (Out S σ m0) (Hh 0) hC (PH rt S σ x m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (Done rt S σ x m0) st := by
+    Eventually (Host.step) (Done rt S σ x m0) st := by
   refine Cfg.spec2 nodeL heapL (factL rt S σ x m0) (μL m0) (fun j g st h ↦ ?_) (j := 0) hA
   have hlt : ∀ {g : Nat → BitVec 64} {d : MachineData}, factL rt S σ x m0 j g d →
       (g 28).toNat < nOf m0 := fun {g d} h ↦ by

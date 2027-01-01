@@ -70,7 +70,7 @@ theorem callEval (hp : Placed code k)
     (hn : NativeRustcVm.WordAt st.data.dmem (off (fb m0) 40) (UInt64.ofBitVec (reg m0 .rdx)))
     {s : TState} (hts : TStateAt st.data.dmem (reg m0 .rdi) a s) {bus : BusResultW}
     (hbus : BytecodeClaimAt st.data.dmem (reg m0 .r8) bus) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (Done a m0 ((walkBytecode (progOf m0 (reg m0 .rsi) (reg m0 .rdx)) bus).run s)) st := by
   have hF := g.F
   have h8 := g.e8

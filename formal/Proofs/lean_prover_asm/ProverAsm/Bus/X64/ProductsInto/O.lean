@@ -67,7 +67,7 @@ theorem tr_at {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤
 theorem o_step {rt : Runtime} (hp : Placed code k) (hpre : ProductsIntoPre rt S cur m0) (hS : 3704 ≤ S) (hcpy : MemcpySpec rt Sm)
     (hSm : Sm + 3704 ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 48 (Out S m0) (Hout cur m0) o (Po S cur m0) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 48 (Out S m0) (Hout cur m0) mc (Pmc S cur m0) g' st' ∧ g' 22 = g 22) st := by
   have hP := hA.p
   have hB := hP.toBase

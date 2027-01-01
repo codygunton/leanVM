@@ -275,7 +275,7 @@ abbrev Post (m0 : MachineData) (s : MachineState) : Prop :=
 /-- **The return without a last entry** (`b8`), every entry stored. -/
 theorem finish8 (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPointPre m0)
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SelectorPoint.b8Offset)) (hF : Frame m0 s.data)
-    (hE : EWsAt s.data.dmem (out m0) (pt m0)) : Eventually (step1 Host.exe) (Post m0) s := by
+    (hE : EWsAt s.data.dmem (out m0) (pt m0)) : Eventually (Host.step) (Post m0) s := by
   have hS : StackOk m0 16 := hpre.1
   have hwf := frame_wf (m := s.data) (vars := fun _ ↦ 0) (ret := 0) hS hF.kept
   have hm : Match (frameEnv m0 s.data 16) (frameS 16) s.data :=
@@ -313,7 +313,7 @@ theorem finishLast {bb : List Directive} {kb : Nat} {S : SState} {v : Sym}
     (hv : ewArg (v.eval (Env.ofMachine s.data [(stackBelow m0 16, 24),
       (out m0 + BitVec.ofNat 64 (24 * (len m0 - 1)), 24)])) 0#64 0#64 =
       EW.ofNat ((sel m0 >>> (len m0 - 1)) % 2)) :
-    Eventually (step1 Host.exe) (Post m0) s := by
+    Eventually (Host.step) (Post m0) s := by
   obtain ⟨hkeep, hsp, hw, hu, hz, hz2⟩ := hf
   obtain ⟨hS, ⟨⟨hmO, hnO⟩, hoO⟩⟩ := hpre
   have hS16 : StackOk m0 16 := hS
@@ -408,7 +408,7 @@ theorem afterPairs (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPoint
     (hrsi : reg s.data .rsi = out m0 + BitVec.ofNat 64 (24 * (2 * (len m0 / 2))))
     (hrdx : reg s.data .rdx = BitVec.ofNat 64 (len m0 - 1))
     (hE : EWsAt s.data.dmem (out m0) ((pt m0).take (2 * (len m0 / 2)))) :
-    Eventually (step1 Host.exe) (Post m0) s := by
+    Eventually (Host.step) (Post m0) s := by
   obtain ⟨hl, h64⟩ := hlen
   refine exec_at (hb5 hp) run_b5 (Env.wf_nil _) (by intro l h; cases h) hpc (match_nil _)
     fun s4 hm4 hpc4 ↦ ?_
@@ -476,7 +476,7 @@ theorem afterPairs (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPoint
 pairs. -/
 theorem step (hp : Placed code k) {m0 : MachineData} (hpre : SelectorPointPre m0) {t : Nat}
     {s : MachineState} (hpc : s.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SelectorPoint.b4Offset)) (hI : Inv m0 t s.data) :
-    Eventually (step1 Host.exe) (fun s' ↦ Post m0 s' ∨
+    Eventually (Host.step) (fun s' ↦ Post m0 s' ∨
       (s'.pc = Host.addrOf (k + NativeRustcVmX64.Vm.SelectorPoint.b4Offset) ∧ Inv m0 (t + 1) s'.data)) s := by
   obtain ⟨hS, ⟨⟨hmO, hnO⟩, hoO⟩⟩ := hpre
   have hS16 : StackOk m0 16 := hS

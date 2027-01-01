@@ -133,7 +133,7 @@ theorem c2032_regions_lt {g : Nat → BitVec 64} {env : Env} (hg : env.vars = g)
 /-- **The moves before `open`**: from `c2020`, the scratch's blocks freed, to `c2032`. -/
 theorem move_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (OutT c) NoH c2020 (LoopX c pl fun _ ↦ []) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ ∃ g', At2 k c.m0 2008 (OutT c) NoH c2032 (P2032 c pl) g' st' (rtRel (RelC c))) st := by
   refine At2.walk hp hA w2020 ⟨trivial, trivial⟩ ⟨fun st1 ⟨hm, _, hpc⟩ ↦ .done _ ?_, trivial⟩
   obtain ⟨hdf, h30, h31, cl, a, lines, pv, σc, sp, pf, hrun, hpos, hdisj, hcl, hmv, hwh⟩ := hA.p

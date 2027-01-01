@@ -133,7 +133,7 @@ theorem muLen (he : Entry c) : 24 * (firstM c).mu.length = 384 := by
 /-- **The last entry's stores, the closure, the slice** (`c970` to the division). -/
 theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c970 (P970 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k c.m0 2008 (Out c) NoH c1000 (PDiv2 c) g' st' (rtRel (RelC c))) ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1006 (PDivL2 c) g' st' (rtRel (RelC c))) st := by
   obtain ⟨⟨hPS, hz⟩, h126⟩ := hA.p
@@ -268,7 +268,7 @@ theorem c970_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → 
 /-- **`divq %rcx`** (`c1000`): RAX the quotient `n / 512`, at `c1001`. -/
 theorem c1000_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1000 (PDiv2 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1001 (PDiv2 c) g st' (rtRel (RelC c))) st := by
+    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1001 (PDiv2 c) g st' (rtRel (RelC c))) st := by
   have hP := hA.p
   have hlt := nM_lt he
   have hax : st.data.regs.get64 .rax = BitVec.ofNat 64 (nM c) :=
@@ -293,7 +293,7 @@ theorem c1000_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 /-- **`divl %ecx`** (`c1006`, `n < 2^32`): RAX the quotient `n / 512`, at `c1007`. -/
 theorem c1006_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1006 (PDivL2 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1007 (PDivL2 c) g st' (rtRel (RelC c)))
+    Eventually (Host.step) (fun st' ↦ At2 k c.m0 2008 (Out c) NoH c1007 (PDivL2 c) g st' (rtRel (RelC c)))
       st := by
   obtain ⟨hP, h32⟩ := hA.p
   have hax : (low .W32 (st.data.regs.get64 .rax)).toNat = nM c := by
@@ -343,7 +343,7 @@ theorem quot_edge (he : Entry c) {A : Cut2} {g : Nat → BitVec 64} {st st1 : Ma
 /-- **After `divq`** (`c1001`): the task count, the job's words, at the head. -/
 theorem c1001_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1001 (PDiv2 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st' (rtRel (RelC c)))
+    Eventually (Host.step) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st' (rtRel (RelC c)))
       st :=
   At2.walk hp hA w1001 ⟨trivial, trivial⟩ ⟨fun _ ⟨hm, _, hpc⟩ ↦ .done _ ⟨_,
     quot_edge he hA.p hA rfl hm hpc (q := .var 123) hA.p.quot w1001_ok.1 w1001_ok.2 e1018q e1018q_cov⟩, trivial⟩
@@ -351,7 +351,7 @@ theorem c1001_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 /-- **After `divl`** (`c1007`). -/
 theorem c1007_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k c.m0 2008 (Out c) NoH c1007 (PDivL2 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st' (rtRel (RelC c)))
+    Eventually (Host.step) (fun st' ↦ ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st' (rtRel (RelC c)))
       st := by
   obtain ⟨hP, h32⟩ := hA.p
   have hq : (Sym.un .trunc .W32 (.var 123)).eval (c1007.envAt k g st.data) =
@@ -365,7 +365,7 @@ theorem c1007_step (hp : Placed WitnessProve.code k) (he : Entry c) {g : Nat →
 theorem to1018 (hp : Placed WitnessProve.code k) (he : Entry c) (hmal : MallocSpec c.rt c.S)
     (hset : MemsetSpec c.rt c.S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 2008 (Out c) NoH c883 (P883 c) g st (rtRel (RelC c))) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       ∃ g', At2 k c.m0 2008 (Out c) NoH c1018 (P1018 c) g' st' (rtRel (RelC c))) st :=
   (c883_step hp he hmal hA).bind fun _ h ↦ by
     rcases h with h | ⟨_, h⟩

@@ -27,7 +27,7 @@ variable [Host] {c : Ctx} {st : MachineState} {s : WalkState GPow}
 
 /-- **`pass_walks_pin` with the return of each walk.** -/
 theorem pass_walks_back_pin [LanesPin] {N : Prop} (J : JoinLib c) (W : WalkFailsPin N c) (hz : SizesBy s) (hsh : Short c s) (h : Face44 c s st) :
-    Eventually (step1 Host.exe) (fun v ↦ AtWalk c 56 s .first v ∧ Eventually (step1 Host.exe) (fun r ↦ PassStopIf N c s r ∨ WalkBack c s .first v r ∧ Eventually (step1 Host.exe) (fun q ↦ PassOverPin N c s q ∨
+    Eventually (Host.step) (fun v ↦ AtWalk c 56 s .first v ∧ Eventually (Host.step) (fun r ↦ PassStopIf N c s r ∨ WalkBack c s .first v r ∧ Eventually (Host.step) (fun q ↦ PassOverPin N c s q ∨
       ∃ y mk, Walk (execInterp c.plan) .first s (.ok (true, y)) ∧ interpMark c.plan y.2.1.pc = some mk ∧ AtWalk c 98 y (.at y.2.1.pc mk 1) q ∧
         A2.LaterBack c y.2.1.pc mk (PassStopIf N c s) (fun q ↦ A2.LeavesPin c s q ∨ AllocAbort q) (Face1873 c s) 4 1 y q) r) v) st := by
   have G := J.lib

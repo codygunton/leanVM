@@ -37,7 +37,7 @@ def ran_ends : Prop :=
     EntryFacts c → EntryPre c → DropGlue.GPow.GPowDropSpecH c.rt (c.S + walkFrame) → DispatchCounts c → AtRan c s t yp p n es' bl own σ tb st →
     LinksBy s → (∀ ob, WordAt st.data.dmem (c.R + 536#64) 8 ob.toNat → ObPin.holds ob) → SiteIn c σ tb (bl ++ own) st.data.dmem →
     ExecOnce.LinksStatic st.data.dmem c.ma →
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ bl' own' σ' tb', own' ⊆ own ∧ AtFin c s t yp p n es' bl' own' σ' tb' st' ∧
         SiteIn c σ' tb' (bl' ++ own') st'.data.dmem ∧
           (∀ ob, WordAt st'.data.dmem (c.R + 24#64) 8 ob.toNat → ObPin.holds ob) ∧

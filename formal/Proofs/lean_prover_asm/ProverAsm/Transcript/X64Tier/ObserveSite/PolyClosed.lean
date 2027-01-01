@@ -44,7 +44,7 @@ theorem poly_stop_of_runtime {ks ka kg kd kn kc kr kf : Nat} (hp : Placed code k
     (htb : sc.tbs 0 = tb) (hoff : sc.off = off) (hSa : addScalarStack Sa + 8 ≤ S)
     (hSS : S ≤ grindStack Sg + 8)
     (h1 : PolyPre rt S Sg tb cell σ T p wp sc sponge proof openings h xs ps m) :
-    Eventually (step1 Host.exe) (HandoffN kr kf (AtWhirReserve kr ks ka kg false)
+    Eventually (Host.step) (HandoffN kr kf (AtWhirReserve kr ks ka kg false)
       (fun s => (s.pc = Host.addrOf (k + 7698) ∧
         PolyPost rt S Sg tb cell σ T p wp sc sponge proof openings h xs ps m s.data) ∨ False)
       (xs.length + 1)) ⟨m, Host.addrOf (k + 7687)⟩ := by

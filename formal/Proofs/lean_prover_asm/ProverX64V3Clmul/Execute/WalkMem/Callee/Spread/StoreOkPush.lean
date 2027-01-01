@@ -96,7 +96,7 @@ variable [Host] {c : SCtx} {k : Nat}
 /-- **The push**: at `137` with room in the stack, at `140` with the cell pushed. -/
 theorem push_step (hP : c.Pre) (hp : Placed code k) (x : Mem GPow) (todo : List Nat) (p : Nat)
     (ps0 : List Nat) (st : MachineState) (h : AtPush c k x todo p ps0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtNext c k x (p :: todo) p ps0 st' ∨ AllocAbort st') st := by
+    Eventually (Host.step) (fun st' ↦ AtNext c k x (p :: todo) p ps0 st' ∨ AllocAbort st') st := by
   obtain ⟨hpc, s, th, mh, ps, i, rfl, hrest, E, h14, hrax, hroom⟩ := h
   have hp32 : p < 2 ^ 32 := by
     obtain ⟨hi, hpi, -⟩ := drop_cons hrest
@@ -258,7 +258,7 @@ theorem push_step (hP : c.Pre) (hp : Placed code k) (x : Mem GPow) (todo : List 
 /-- **The next cell**: from `140`, at `144`, or at `215` past the moved `Vec`'s end. -/
 theorem next_step (hP : c.Pre) (hp : Placed code k) (x : Mem GPow) (todo : List Nat) (p : Nat)
     (ps0 : List Nat) (st : MachineState) (h : AtNext c k x todo p ps0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ElemAt c k x todo ps0 st' ∨ AllocAbort st') st := by
+    Eventually (Host.step) (fun st' ↦ ElemAt c k x todo ps0 st' ∨ AllocAbort st') st := by
   obtain ⟨hpc, s, th, mh, ps, i, rfl, hrest, E⟩ := h
   obtain ⟨hi, -, hdrop⟩ := drop_cons hrest
   have hlen64 : 4 * ps.length < 2 ^ 63 := by have := E.len; omega

@@ -117,8 +117,8 @@ theorem In.block [Host] (h : In m0 ba b v) {o o' : Nat} {d : MachineData} (hf : 
     (h0 : ∀ w ∈ S'.mem, w.r = 0) {R : MachineState → Prop}
     (cont : ∀ st : MachineState, Match (envB m0 d rest ret) S' st.data →
       PcOk (envB m0 d rest ret) x (Host.addrOf (j + ds.length)) st → Fb m0 o' st.data →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨d, Host.addrOf j⟩ :=
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨d, Host.addrOf j⟩ :=
   exec_then hk hx hwf hret hm fun st hm' hpc ↦
     cont st hm' hpc (hf.block0 h.stackOk N_ge hwf hm' hmid slots_le h0)
 
@@ -367,7 +367,7 @@ theorem In.mul_call [Host] (h : In m0 ba b v)
       (∀ j, 16 ≤ j → j < 344 → (j < o ∨ o + 24 ≤ j) →
         d'.dmem.get? (off (fb m0) j) = st.data.dmem.get? (off (fb m0) j)) →
       (∀ r, calleeSaved r = true → reg d' r = reg st.data r) →
-      Eventually (step1 Host.exe) R ⟨d', next⟩) : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R ⟨d', next⟩) : Eventually (Host.step) R st := by
   have hle : 336 - 16 + ewMulStack ≤ basisWEvalStack := stack_le.1
   have hP : EWMulPre st.data := by
     unfold EWMulPre

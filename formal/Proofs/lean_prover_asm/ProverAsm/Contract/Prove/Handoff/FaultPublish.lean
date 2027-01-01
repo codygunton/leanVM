@@ -25,7 +25,7 @@ public section
 /-- **A call of `cpu::prove` with a rate outside `1..=4`** (`hρ`) returns `InvalidRate`: its first test is the rate's. The other way of that test, to `execute_with`, is not taken. -/
 theorem cpu_prove_rate [Host] {Trace Block : Type} {k : Nat} (hp : Placed code k) {PR : ProgramRepr} {C : Callees (EntryTypes Trace Block)} {rt : Runtime} {S : Nat} {x : Input} {σ0 : RtState}
     {m0 : MachineData} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat} (hρ : ¬ (1 ≤ ρ ∧ ρ ≤ 4)) (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hS : 1024 ≤ S) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuProvePostM C rt S σ0 x program ρ m0 st.data) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuProvePostM C rt S σ0 x program ρ m0 st.data) ⟨m0, Kraken.label! cpuProveLabel⟩ := by
   have h9 : (reg m0 .r9).toNat = ρ := hpre.2.2.2.2.2.2.2.2.2.1
   subst h9
   have hS1 : frameSize ≤ S := hS
@@ -69,10 +69,10 @@ variable [Host] {Block : Type} {V : ExecVocab} {PR : ProgramRepr} {XR : ExecRepr
 theorem cpu_shared_of {C : Callees (EntryTypes RunTrace Block)} {program : ProverAsm.Model.Shim.Program} {bl : List HeapBlock} {ρ : Nat}
     (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hsh : SharedAt V S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0)
     (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) {Stp : MachineState → Prop} {st0 : MachineState}
-    (hcall : CpuProvePreGot PR (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) S (view σ0 H0 (outKept σ0 m0 H0)) x program bl ρ m0 → Eventually (step1 Host.exe)
+    (hcall : CpuProvePreGot PR (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) S (view σ0 H0 (outKept σ0 m0 H0)) x program bl ρ m0 → Eventually (Host.step)
       (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ∃ σ', CpuProveEnd C (sharedRt rt V.Sh (outKept σ0 m0 H0) (SrcByte σ0 m0)) S (view σ0 H0 (outKept σ0 m0 H0)) σ' x program ρ m0
         st.data ∧ RunSeg Z (view σ0 H0 (outKept σ0 m0 H0)) m0 σ' st.data) ∨ Stp st) st0) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V C rt S Z x program ρ σ0 H0 m0 st.data) ∨ Stp st) st0 := by
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V C rt S Z x program ρ σ0 H0 m0 st.data) ∨ Stp st) st0 := by
   obtain ⟨h1, h2, h3, h4, h5, h6, -, h8, h9, h10, h11, h12⟩ := hpre
   obtain ⟨hbl, wbl, hw, hw'⟩ := hin
   have hx0 : Fixed (outKept σ0 m0 H0) (SrcByte σ0 m0) σ0 m0.dmem :=
@@ -105,7 +105,7 @@ theorem cpu_prove_fault {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.c
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q)
     {Stp : MachineState → Prop} (hex : ExecuteWithShared Stp V PR (faultCallees (Block := Block) e) XR rt Sc x (fun p ↦ Z p ∨ HeldMem σ0 H0 p) σ0 m0)
     (hmc : MemcpySpec rt Sc) (hfree : FreeSpec rt Sc) (hS : Sc + 1024 ≤ S) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧
       CpuSharedRet V (faultCallees (Block := Block) e) rt S Z x program ρ σ0 H0 m0 st.data) ∨ Stp st)
       ⟨m0, Kraken.label! cpuProveLabel⟩ :=
   cpu_shared_of hpre hsh hin fun hpre' ↦ cpu_prove_seg hp hpre' hu hZ hO (fun d d' he ⟨T, ht⟩ ↦ ⟨T, ProverX64V3Clmul.Runtime.TopologyAt.of_agree ht
@@ -117,7 +117,7 @@ theorem cpu_prove_rate_shared {C : Callees (EntryTypes RunTrace Block)} {k : Nat
     (hρ : ¬ (1 ≤ ρ ∧ ρ ≤ 4)) (hpre : CpuProvePreGot PR rt S σ0 x program bl ρ m0) (hsh : SharedAt V S σ0 H0 [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)] m0)
     (hin : InputsOff PR H0 (fun _ ↦ False) S σ0 program bl m0) (hu : HoleUnmapped m0.dmem) (hZ : ∀ q, scratchRet m0 S q → Z q)
     (hO : ∀ q, (∃ o ∈ [(reg m0 .rdi, 296), (reg m0 .rsi, 216), (reg m0 .r8, 48)], InRange o.1 o.2 q) → Z q) (hS : 1024 ≤ S) {Stp : MachineState → Prop} :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V C rt S Z x program ρ σ0 H0 m0 st.data) ∨ Stp st) ⟨m0, Kraken.label! cpuProveLabel⟩ :=
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ CpuSharedRet V C rt S Z x program ρ σ0 H0 m0 st.data) ∨ Stp st) ⟨m0, Kraken.label! cpuProveLabel⟩ :=
   cpu_shared_of hpre hsh hin fun ⟨h1, h2, h3, h4, h5, h6, ⟨wbl, h7, h7'⟩, h8, h9, h10, h11, h12⟩ ↦
     (CpuProve.cpu_prove_rate (C := C) hp hρ ⟨rtPre_seg h1 hu hZ, h2, h3, fun b hb ↦ mem_seg.mpr (h4 b hb), h5, h6, ⟨wbl, h7, fun b hb ↦ ⟨mem_seg.mpr (h7' b hb).1, (h7' b hb).2⟩⟩, h8, h9, h10,
       callerObjs_seg h11 hu hO, h12⟩ hS).mono fun _ ⟨a, b, σ', hp, e1, e2, bl', e3, e4⟩ ↦ .inl (by
@@ -162,7 +162,7 @@ theorem publish_fault [CallShape] (hp : Placed ProverX64V3Clmul.Prove.CpuProve.c
     (hone : ExecuteOnceSharedIn Stp (publishVocab tb off σ m m.dmem) (callRepr.only (· = program)) (faultRun e) (faultRepr Block) b.rt Sp x
       (fun p ↦ callMine b.S m p ∨ HeldMem σ (Hm m.dmem) p) σ m)
     (hmc : MemcpySpec b.rt (b.S - 1024)) (hfree : FreeSpec b.rt (b.S - 1024)) (hSo : Sp + 672 ≤ b.S - 1024) (hS : 1024 ≤ b.S) :
-    Eventually (step1 Host.exe) (fun st ↦ CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e m st ∨ Stp st)
+    Eventually (Host.step) (fun st ↦ CpuFaultReturn Block (publishVocab tb off σ m m.dmem) b.rt b.S σ (Hm m.dmem) x program e m st ∨ Stp st)
       ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ := by
   have hsh := A.shared
   have hpre : ProverX64V3Clmul.Shim.CpuProvePreGot (callRepr.only (· = program)) b.rt b.S σ x program bl x.rho m := by
@@ -177,7 +177,7 @@ theorem publish_fault [CallShape] (hp : Placed ProverX64V3Clmul.Prove.CpuProve.c
 /-- **From `cpu::prove`'s entry `m` to its return with `InvalidRate`**, for a rate that it does not take. -/
 theorem publish_rate [CallShape] {C : ProverAsm.Model.Orch.Callees (EntryTypes RunTrace Block)} (hp : Placed ProverX64V3Clmul.Prove.CpuProve.code k) {σ : RtState} {program : ProverAsm.Model.Shim.Program}
     {bl : List HeapBlock} {m : MachineData} (A : AtProve b tb (tb + addrOf workerIdDtpoffLabel) off Hm x σ program bl m) (hρ : ¬ (1 ≤ x.rho ∧ x.rho ≤ 4)) (hS : 1024 ≤ b.S) {Stp : MachineState → Prop} :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧
       CpuSharedRet (publishVocab tb off σ m m.dmem) C b.rt b.S (callMine b.S m) x program x.rho σ (Hm m.dmem) m st.data) ∨ Stp st) ⟨m, Kraken.label! ProverX64V3Clmul.Shim.cpuProveLabel⟩ :=
   cpu_prove_rate_shared (Z := callMine b.S m) (V := publishVocab tb off σ m m.dmem) hp hρ A.pre ⟨tabled_start (vocab_restart A.shared.shared.1), A.shared.shared.2⟩ A.shared.inputs A.shared.hole
     (fun _ ↦ .inl) (fun _ ↦ .inr) hS

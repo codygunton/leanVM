@@ -48,7 +48,7 @@ private theorem turns (hp : Placed code k) (h : RingWeightPre m)
     (hmul : Spec (Kraken.Labels.label! mulLabel) EWMulPre EWMulPost)
     (hsq : Spec (Kraken.Labels.label! sqLabel) EWSquarePre EWSquarePost)
     (hnr : 0 < nR m) {s : MachineState} (initial : CopyDone m k s) :
-    Eventually (step1 Host.exe) (Goal m) s := by
+    Eventually (Host.step) (Goal m) s := by
   have hN : nR m ≤ 36 := h.2.1
   obtain ⟨pc, hc, live, hP⟩ := initial
   have hwf := wfBare (ret := 0) h hc

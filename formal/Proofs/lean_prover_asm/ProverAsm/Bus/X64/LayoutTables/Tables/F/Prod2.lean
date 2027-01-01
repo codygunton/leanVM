@@ -28,7 +28,7 @@ variable [Host] {Stp : MachineState → Prop} [TakesAlloc Stp]
 /-- **`malloc(16)`**, from `fD2` to `fM5`: `prod(f_fp, v3_0, 0)`'s key's buffer null or a new block. -/
 theorem fD2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState} (hA : AtT k S σ0 m0 fD2 (GFacts rt σ0 m0 7 rFD2 []) g st) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 fM5 (GMal rt σ0 m0 7 rFD2 [] 48 16) g' st') st := by
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 fM5 (GMal rt σ0 m0 7 rFD2 [] 48 16) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFD2 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2⟩ := fD2_regs
@@ -45,7 +45,7 @@ theorem fD2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 /-- **The key's buffer**, from `fM5` to `fB5`: a null block stops at `handle_alloc_error`; a block is region 10. -/
 theorem fM5_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 fM5 (GMal rt σ0 m0 7 rFD2 [] 48 16) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB5 (GFacts rt σ0 m0 7 rFD2 [(g' 48, 16)]) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFM5 ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_alloc hm (by decide +kernel))),
@@ -65,7 +65,7 @@ block. -/
 theorem fB5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 ≤ S) (hpre : TablesPreI rt S σ0 m0)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtT k S σ0 m0 fB5 (GFacts rt σ0 m0 7 rFD2 [(g 48, 16)]) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', AtT k S σ0 m0 fM6
         (fun g d => GMal rt σ0 m0 7 rFD2 [(g 48, 16)] 49 544 g d ∧ Key2 6 8 g) g' st') st := by
   have hS : 2064 ≤ S := by omega
@@ -96,7 +96,7 @@ theorem fB5_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064
 theorem fM6_step (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 ≤ S) {g : Nat → BitVec 64}
     {st : MachineState}
     (hA : AtT k S σ0 m0 fM6 (fun g d => GMal rt σ0 m0 7 rFD2 [(g 48, 16)] 49 544 g d ∧ Key2 6 8 g) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 fB6
         (fun g d => GFacts rt σ0 m0 7 rFD2 [(g 48, 16), (g 49, 544)] g d ∧ Key2 6 8 g) g' st') st := by
   refine At2.walk hp hA (cuts := cutsF) (jt := jt) wFM6 ⟨rfl, trivial, trivial⟩

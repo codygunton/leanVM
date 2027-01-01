@@ -32,11 +32,11 @@ theorem sum_step (hp : Placed code k) (h : TableTermsPre a s heights forms m0)
     (hrs : (readScalars (tb i).width).run si = some (xs, s'))
     (H : PointDone a heights m0 i acc xs s' (summand m0 i (forms.getD i #[]) xs) d)
     (cont : ∀ acc' d', Head a s heights forms m0 (i + 1) acc' s' d' →
-      (i + 1 < 6 → Eventually (step1 Host.exe) (Goal a s heights forms m0)
+      (i + 1 < 6 → Eventually (Host.step) (Goal a s heights forms m0)
         ⟨d', Host.addrOf (k + b1Offset)⟩) ∧
-      (i + 1 = 6 → Eventually (step1 Host.exe) (Goal a s heights forms m0)
+      (i + 1 = 6 → Eventually (Host.step) (Goal a s heights forms m0)
         ⟨d', Host.addrOf (k + b12Offset)⟩)) :
-    Eventually (step1 Host.exe) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
+    Eventually (Host.step) (Goal a s heights forms m0) ⟨d, Host.addrOf (k + b11Offset)⟩ := by
   let env := E m0 d [] 0
   have hwf : env.WF := wf_nil h H.bd.fr.kept
   have hm : Match env sF d := match_body H.bd ⟨rfl, trivial⟩ trivial

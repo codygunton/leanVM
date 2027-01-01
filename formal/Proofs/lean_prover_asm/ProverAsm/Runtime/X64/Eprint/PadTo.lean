@@ -49,7 +49,7 @@ theorem WriterBase.jump (H : WriterBase rt S σ0 a m0) (hS : Sa ≤ S) (hr : Run
 /-- **`write_prefix` with no sign and no prefix**: it returns `0` and leaves the writer. -/
 theorem prefix_ok {k : Nat} (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.FmtWritePrefix.code k) (hS : 40 ≤ S) {m : MachineData}
     (H : WriterBase rt S σ a m) (hdx : reg m .rdx = 4294967295#64) (hcx : reg m .rcx = 0#64) :
-    Eventually (step1 Host.exe) (fun st ↦ BackFrom m st ∧ reg st.data .rax = 0#64 ∧ RtPost rt S σ σ (InRegions (writerRegions a)) m st.data ∧
+    Eventually (Host.step) (fun st ↦ BackFrom m st ∧ reg st.data .rax = 0#64 ∧ RtPost rt S σ σ (InRegions (writerRegions a)) m st.data ∧
       NoGift σ σ m ∧ HoleKept m st.data ∧ OsStep m.dmem st.data.dmem ∧ KeepW a m.dmem st.data.dmem ∧ st.data.df = false) ⟨m, Kraken.label! writePrefixLabel⟩ := by
   rw [show Kraken.label! writePrefixLabel = Host.addrOf (k + 0) from hp.label (j := 0) rfl]
   have h0 := H.start hS

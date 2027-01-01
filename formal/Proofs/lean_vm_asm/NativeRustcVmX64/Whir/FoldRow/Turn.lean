@@ -95,7 +95,7 @@ variable [Host] {k : Nat}
 theorem turn (hp : Placed code k)
     (hmul : Spec (Kraken.Labels.label! NativeRustcVmX64.Vm.EWMul.entryLabel) EWMulPre EWMulPost)
     (h : Inputs m) {r i : Nat} {st : MachineState} (hpc : st.pc = Host.addrOf (k + b8Offset))
-    (ht : TInv m r i st.data) : Eventually (step1 Host.exe)
+    (ht : TInv m r i st.data) : Eventually (Host.step)
       (fun s ↦ s.pc = Host.addrOf (k + b7Offset) ∧
         TRegs m r i s.data ∧ LanesAt m s.data.dmem (foldPart (alpha m r) (i + 1) (lanes m r))) st := by
   have hi := ht.hi

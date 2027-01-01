@@ -35,7 +35,7 @@ theorem value_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec 
     {startCell : Option Nat}
     (H : HintPre c s L i n hp sp (.digitDecomposeExp value dst nbits ndigits digitBits start
       startCell) sid m) :
-    Eventually (step1 Host.exe) (fun st ↦
+    Eventually (Host.step) (fun st ↦
       HintPost c k s L (.digitDecomposeExp value dst nbits ndigits digitBits start startCell) sid
         m st ∨
       (s.r.fp + value < maxCells ∧ ∃ x, inK (s.mem.word (s.r.fp + value)) = .ok x ∧

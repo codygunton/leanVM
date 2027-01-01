@@ -102,7 +102,7 @@ theorem table_run (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     {Ls : List (BitVec 64 × Nat)} {dr : List (Nat × Nat)} {m0 : MachineData} {s : F192} {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 2778)) (H0 : Hp c 16 X Ls dr m0 σ st.data) (hc : EvalConsts X st.data.dmem)
     (hsA : F192At st.data.dmem (c.base + BitVec.ofNat 64 2000) s) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2784) ∧ ∃ B σ',
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨ (st'.pc = Host.addrOf (k + 2784) ∧ ∃ B σ',
       Hp c 16 X Ls [(0, 16), (5328, 5352)] st.data σ' st'.data ∧ σ'.live = (B, 344064) :: σ.live ∧
       (∀ q, InRange B 344064 q → ¬ XL X Ls q ∧ ¬ skipK.Stk c q) ∧ SameThreads σ σ' ∧
       WordAt st'.data.dmem (c.base + BitVec.ofNat 64 5328) 8 56 ∧

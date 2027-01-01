@@ -267,7 +267,7 @@ theorem Call.w491 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     (hd : M st.data.dmem) (hv : c.WordsAtLeaf s inP 92 (c461k.envAt k g st.data))
     (hpc : s1.pc = Host.addrOf (k + 491))
     (hm : Match (c461k.envAt k g st.data) (afterDiv 92 93 Transform.w461.S1) s1.data) :
-    Eventually (step1 Host.exe) (c.LandsM k R M c602 (c.WGa it s inP)) s1 := by
+    Eventually (Host.step) (c.LandsM k R M c602 (c.WGa it s inP)) s1 := by
   have ht3 : gaT3.eval (c461k.envAt k g st.data) = false := gaT3_win hA.p.tag
   have hlow := tagLowB_win (E := c461k.envAt k g st.data) hA.p.tag
   have hl := Call.loadsW hp hA
@@ -301,7 +301,7 @@ theorem Call.w486 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     (hd : M st.data.dmem) (hv : c.WordsAtLeaf s inP 90 (c461k.envAt k g st.data))
     (hpc : s1.pc = Host.addrOf (k + 486))
     (hm : Match (c461k.envAt k g st.data) (afterDiv 90 91 Transform.w461.S1) s1.data) :
-    Eventually (step1 Host.exe) (c.LandsM k R M c602 (c.WGa it s inP)) s1 := by
+    Eventually (Host.step) (c.LandsM k R M c602 (c.WGa it s inP)) s1 := by
   have ht3 : gaT3.eval (c461k.envAt k g st.data) = false := gaT3_win hA.p.tag
   have hlow := tagLowB_win (E := c461k.envAt k g st.data) hA.p.tag
   have hl := Call.loadsW hp hA
@@ -338,7 +338,7 @@ theorem Call.w490 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     (e93 : g 93 = BitVec.ofNat 64 (c.a.windowRows * c.a.numNtts % c.a.numNtts))
     (hv : c.WordsAtLeaf s inP 92 (c461k.envAt k g st.data)) (hpc : s1.pc = Host.addrOf (k + 490))
     (hm : Match (c461k.envAt k g st.data) Transform.w461.S1 s1.data) :
-    Eventually (step1 Host.exe) (c.LandsM k R M c602 (c.WGa it s inP)) s1 := by
+    Eventually (Host.step) (c.LandsM k R M c602 (c.WGa it s inP)) s1 := by
   obtain ⟨dt, pc⟩ := s1
   change pc = Host.addrOf (k + 490) at hpc
   subst hpc
@@ -361,7 +361,7 @@ theorem Call.w485 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
     (e91 : g 91 = BitVec.ofNat 64 (c.a.windowRows * c.a.numNtts % c.a.numNtts))
     (hv : c.WordsAtLeaf s inP 90 (c461k.envAt k g st.data)) (hpc : s1.pc = Host.addrOf (k + 485))
     (hm : Match (c461k.envAt k g st.data) Transform.w461.S1 s1.data) :
-    Eventually (step1 Host.exe) (c.LandsM k R M c602 (c.WGa it s inP)) s1 := by
+    Eventually (Host.step) (c.LandsM k R M c602 (c.WGa it s inP)) s1 := by
   obtain ⟨dt, pc⟩ := s1
   change pc = Host.addrOf (k + 485) at hpc
   subst hpc
@@ -377,7 +377,7 @@ theorem Call.w485 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
 /-- **From a pass's head to its dispatch's head** (602). The stop at 1896 is refuted. -/
 theorem Call.w461 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hs : c.LayerOk s)
     (hM : c.Stable it M) {st : MachineState} (hA : c.LandsM k R M c461k (c.WAt it s (winSrc inP).tag) st) :
-    Eventually (step1 Host.exe) (c.LandsM k R M c602 (c.WGa it s inP)) st := by
+    Eventually (Host.step) (c.LandsM k R M c602 (c.WGa it s inP)) st := by
   obtain ⟨⟨g0, hA0⟩, hd⟩ := hA
   obtain ⟨_, _, -, -, hwin, -⟩ := hp.args
   have hn0 := hp.num_pos
@@ -448,7 +448,7 @@ theorem Call.leafWN (hM : c.Stable it M) {g : Nat → BitVec 64} {st s1 : Machin
 /-- **The dispatch's head**: the inline path (`c722`) or the pool's (`c619`). -/
 theorem Call.w602 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hM : c.Stable it M)
     {st : MachineState} (hA : c.LandsM k R M c602 (c.WGa it s inP) st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s1 => c.LandsM k R M c722 (c.WInl it s inP) s1 ∨ c.LandsM k R M c619 (c.WPool it s inP) s1) st := by
   obtain ⟨⟨g, hA⟩, hd⟩ := hA
   have hn : (gaN.eval (c602.envAt k g st.data)).toNat = c.stepAt s :=
@@ -478,7 +478,7 @@ theorem Call.w602 (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transfo
 /-- **The inline path to its call** (728): the step is at least `1`, so the way out at 452 is not taken. -/
 theorem Call.w722 (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hM : c.Stable it M) {st : MachineState}
     (hA : c.LandsM k R M c722 (c.WInl it s inP) st) :
-    Eventually (step1 Host.exe) (c.LandsM k R M c728 (c.WInl it s inP)) st := by
+    Eventually (Host.step) (c.LandsM k R M c728 (c.WInl it s inP)) st := by
   obtain ⟨⟨g, hA⟩, hd⟩ := hA
   obtain ⟨hN, hw⟩ := hA.p
   have h1 : 1 ≤ c.stepAt s := Nat.two_pow_pos _
@@ -500,7 +500,7 @@ theorem Call.w722 (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (h
 (619). -/
 theorem Call.wDispatch (hp : Pre c) (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) (hs : c.LayerOk s)
     (hM : c.Stable it M) {st : MachineState} (hA : c.LandsM k R M c461k (c.WAt it s (winSrc inP).tag) st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun s1 => c.LandsM k R M c728 (c.WInl it s inP) s1 ∨ c.LandsM k R M c619 (c.WPool it s inP) s1) st := by
   refine (Call.w461 hp hk hs hM hA).bind fun s1 h1 => ?_
   refine (Call.w602 hp hk hM h1).bind fun s2 h2 => ?_

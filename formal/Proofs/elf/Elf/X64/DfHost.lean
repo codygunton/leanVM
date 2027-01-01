@@ -31,7 +31,7 @@ theorem stripHost_eq (K : Keep) (h : Host) (hno : (@Host.prog h).all K.ok = true
 /-- **A program with no `cld` and no `std` keeps the direction flag**, at each step from each state. -/
 theorem dfKept_of_noDf (h : Host) (hno : (@Host.prog h).all noDf = true) : @DfKept h := by
   intro s Q hs
-  have hs' : step1 (@Host.exe (stripHost dfKeep h)) s Q := by
+  have hs' : @Host.step (stripHost dfKeep h) s Q := by
     rw [stripHost_eq dfKeep h hno]
     exact hs
   exact step1_lift_strip dfKeep keptDf instrKeeps_df hs' fun _ h1 h2 => ⟨h2, h1⟩

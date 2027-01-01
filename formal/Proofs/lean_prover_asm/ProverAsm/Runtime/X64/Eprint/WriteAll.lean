@@ -148,13 +148,13 @@ private theorem leaf {σ : RtState} {m m1 : MachineData} {rs : List (BitVec 64 �
     h.2.1.trans (H.step_keep hS (by decide) h.1 ws_sub hr fun i hi ↦ by rw [hwl i hi]; rfl)⟩
 
 variable {E : Kept → MachineState → Prop} {F : Kept} (hp : NativeRustcX64.Placed code k)
-  (hret : ∀ r, BackFrom m0 r → AllPost rt S σ0 e a F m0 r.data → Eventually (step1 Host.exe) (E F) r)
+  (hret : ∀ r, BackFrom m0 r → AllPost rt S σ0 e a F m0 r.data → Eventually (Host.step) (E F) r)
 include hz hS hp hret
 
 /-- **The entry**: no bytes, or the loop. -/
 private theorem enter (hbuf : TextAt σ0 S a m0 (reg m0 .rsi) (reg m0 .rdx).toNat)
     (cont : ∀ st, st.pc = Host.addrOf (k + 20) → Lp rt S σ0 a m0 σ0 st.data → 0 < (reg st.data .r14).toNat →
-      Eventually (step1 Host.exe) (E F) st) : Eventually (step1 Host.exe) (E F) ⟨m0, Host.addrOf (k + 0)⟩ := by
+      Eventually (Host.step) (E F) st) : Eventually (Host.step) (E F) ⟨m0, Host.addrOf (k + 0)⟩ := by
   have h0 := H.start hS
   refine H.walk (fl := [(0, 64)]) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) (sv := [(64, (retOf m0).toBitVec)]) h0 hp w0 rfl ws_sub ?_
     (fun _ ↦ 0) 0 rfl nofun (by decide +kernel) rfl ⟨by
@@ -203,7 +203,7 @@ private theorem enter (hbuf : TextAt σ0 S a m0 (reg m0 .rsi) (reg m0 .rdx).toNa
 private theorem at17 {σ : RtState} {st : MachineState} (hpc : st.pc = Host.addrOf (k + 17)) (hL : Lp rt S σ0 a m0 σ st.data)
     (cont : ∀ st', st'.pc = Host.addrOf (k + 20) → Lp rt S σ0 a m0 σ st'.data → 0 < (reg st'.data .r14).toNat →
       reg st'.data .r14 = reg st.data .r14 → (∀ p, σ.own p → st'.data.dmem.get? p = st.data.dmem.get? p) →
-        Eventually (step1 Host.exe) (E F) st') : Eventually (step1 Host.exe) (E F) st := by
+        Eventually (Host.step) (E F) st') : Eventually (Host.step) (E F) st := by
   refine H.walk (fl := [(0, 8)]) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) hL.1 hp w17 hpc ws_sub (reads H hz hL.1)
     (fun _ ↦ 0) 0 rfl nofun (by decide +kernel) rfl (body_regs hL) ⟨rfl, rfl, rfl, trivial⟩ trivial trivial
     (known H hL.1 (rs := [])) fun lf hlf st1 h hs hr ↦ ?_
@@ -231,7 +231,7 @@ private theorem from46 {σ : RtState} {st : MachineState} (hpc : st.pc = Host.ad
     (herr : (reg st.data .r12).setWidth 32 ≠ 4#32 → FailedOs e ((reg st.data .r12).setWidth 32).toNat F)
     (cont : (reg st.data .r12).setWidth 32 = 4#32 → ∀ st', st'.pc = Host.addrOf (k + 17) → Lp rt S σ0 a m0 σ st'.data →
       reg st'.data .r14 = reg st.data .r14 → (∀ p, σ.own p → st'.data.dmem.get? p = st.data.dmem.get? p) →
-        Eventually (step1 Host.exe) (E F) st') : Eventually (step1 Host.exe) (E F) st := by
+        Eventually (Host.step) (E F) st') : Eventually (Host.step) (E F) st := by
   refine H.walk (fl := [(0, 8)]) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) hL.1 hp w46 hpc ws_sub (reads H hz hL.1)
     (fun _ ↦ 0) 0 rfl nofun (by decide +kernel) rfl (body_regs hL) ⟨rfl, rfl, rfl, trivial⟩ trivial trivial
     (known H hL.1 (rs := [])) fun lf hlf st1 h hs hr ↦ ?_
@@ -261,7 +261,7 @@ private theorem from42 {σ : RtState} {st : MachineState} (hpc : st.pc = Host.ad
     (herr : (reg st.data .r12).setWidth 32 ≠ 4#32 → FailedOs e ((reg st.data .r12).setWidth 32).toNat F)
     (cont : (reg st.data .r12).setWidth 32 = 4#32 → ∀ st', st'.pc = Host.addrOf (k + 17) → Lp rt S σ0 a m0 σ st'.data →
       reg st'.data .r14 = reg st.data .r14 → (∀ p, σ.own p → st'.data.dmem.get? p = st.data.dmem.get? p) →
-        Eventually (step1 Host.exe) (E F) st') : Eventually (step1 Host.exe) (E F) st := by
+        Eventually (Host.step) (E F) st') : Eventually (Host.step) (E F) st := by
   have hT : addrOf hrkOsTable + 16#64 + BitVec.ofInt 64 (-16) = addrOf hrkOsTable := by
     rw [BitVec.add_assoc, show (16#64 + BitVec.ofInt 64 (-16) : BitVec 64) = 0#64 by decide, BitVec.add_zero]
   obtain ⟨g1, g2, g3, -⟩ := known H hL.1 (rs := []) (vs := fun _ ↦ 0) (ret := (Host.addrOf (k + 46)).toBitVec)
@@ -299,7 +299,7 @@ private theorem from38 {σ : RtState} {st : MachineState} (hpc : st.pc = Host.ad
     (herr : wordOf st.data.dmem e 4 ≠ 4 → FailedOs e (wordOf st.data.dmem e 4) F)
     (cont : wordOf st.data.dmem e 4 = 4 → ∀ st', st'.pc = Host.addrOf (k + 17) → Lp rt S σ0 a m0 σ st'.data →
       reg st'.data .r14 = reg st.data .r14 → (∀ p, σ.own p → st'.data.dmem.get? p = st.data.dmem.get? p) →
-        Eventually (step1 Host.exe) (E F) st') : Eventually (step1 Host.exe) (E F) st := by
+        Eventually (Host.step) (E F) st') : Eventually (Host.step) (E F) st := by
   have hrs : ∀ r ∈ rsR ++ [(e, 4)], ReadAt S a m0 st.data r := fun r hr ↦ (List.mem_append.mp hr).elim (reads H hz hL.1 r) fun hr ↦ by
     obtain rfl := List.mem_singleton.mp hr
     exact H.read_errno hL.1.run hown
@@ -370,9 +370,9 @@ private theorem from25 (hS0 : 64 + S0 ≤ S) (herrno : ErrnoLocationSpec rt S0 e
     (hcn : reg c .rdx = reg st.data .r14)
     (intr : FailedIntr e st.data → ∀ st', st'.pc = Host.addrOf (k + 17) → Lp rt S σ0 a m0 σ st'.data →
       reg st'.data .r14 = reg st.data .r14 → (∀ p, σ.own p → st'.data.dmem.get? p = st.data.dmem.get? p) →
-        Eventually (step1 Host.exe) (E F) st')
+        Eventually (Host.step) (E F) st')
     (more : ∀ st', st'.pc = Host.addrOf (k + 17) → Lp rt S σ0 a m0 σ st'.data → (reg st'.data .r14).toNat < (reg st.data .r14).toNat →
-      Eventually (step1 Host.exe) (E F) st') : Eventually (step1 Host.exe) (E F) st := by
+      Eventually (Host.step) (E F) st') : Eventually (Host.step) (E F) st := by
   refine H.walk (fl := [(0, 8)]) (ws := wsR) (rs := rsR) (wl := []) hS (by decide) hL.1 hp w25 hpc ws_sub (reads H hz hL.1)
     (fun _ ↦ 0) 38 rfl nofun (by decide +kernel) rfl (body_regs hL) ⟨rfl, rfl, rfl, trivial⟩ trivial trivial
     (known H hL.1 (rs := [])) fun lf hlf st1 h hs hr ↦ ?_
@@ -441,9 +441,9 @@ private theorem loop {Cm : Hrk.CallRel} {U : AskRel} {I : RtState → DataMem �
     (K : Keeps rt Cm U I e top E D) (W : WriteCalls rt Cm U S0 e) (H : WriterBase rt S σ0 a m0) (hz : WriterImage) (hS : 64 + S0 ≤ S)
     (hp : NativeRustcX64.Placed code k) (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki)
     (htop : (rspOf m0).toNat ≤ top) {F0 : Kept}
-    (hret : ∀ n F r, F0.Le F → BackFrom m0 r → AllPost rt S σ0 e a F m0 r.data → Eventually (step1 Host.exe) (E n F) r) :
+    (hret : ∀ n F r, F0.Le F → BackFrom m0 r → AllPost rt S σ0 e a F m0 r.data → Eventually (Host.step) (E n F) r) :
     ∀ len nb σ F st, F0.Le F → (reg st.data .r14).toNat = len → 0 < len → st.pc = Host.addrOf (k + 20) → Lp rt S σ0 a m0 σ st.data →
-      I σ st.data.dmem nb → Eventually (step1 Host.exe) (E nb F) st := by
+      I σ st.data.dmem nb → Eventually (Host.step) (E nb F) st := by
   have hS' : 64 ≤ S := by omega
   intro len
   induction len using Nat.strongRecOn with | _ len ihl =>
@@ -484,7 +484,7 @@ private theorem loop {Cm : Hrk.CallRel} {U : AskRel} {I : RtState → DataMem �
   have hret1 := fun n r' ↦ hret n (F.add st1.data r.data) r' hle1
   -- after the return, with the bound `nb1`
   have after : ∀ nb1, (FailedIntr e r.data → nb1 < nb ∧ I σ' r.data.dmem nb1) →
-      Eventually (step1 Host.exe) (E nb1 (F.add st1.data r.data)) r := fun nb1 hb ↦ by
+      Eventually (Host.step) (E nb1 (F.add st1.data r.data)) r := fun nb1 hb ↦ by
     refine from25 (F := F.add st1.data r.data) H hz hS' hp (hret1 nb1) hpi hS W.errno (hpcr.trans h.2.2.2) hLr (by rw [h14]; omega)
       (by rw [h14, ← hdx]; exact hcnt) hc1 hdi (hdx.trans h14.symm) (fun hf st2 hp2 hL2 hr2 ho2 ↦ ?_) fun st2 hp2 hL2 hlt ↦ ?_
     · obtain ⟨hb1, hb2⟩ := hb hf

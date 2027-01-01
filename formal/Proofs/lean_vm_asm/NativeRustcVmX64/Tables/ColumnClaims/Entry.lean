@@ -36,8 +36,8 @@ theorem entry {pc firstPc next : Int64} {lEnd : Label}
     (cont : ∀ st, CountAt ev m0 .direct 0 st.data →
       ClaimsWAt st.data.dmem (reg m0 .rsi) (cs ++ (pre ev 0 0).toArray) →
       st.pc = (if cnt ev 0 = 0 then Kraken.Labels.label! lEnd else next) →
-      Eventually (step1 Host.exe) Q st) :
-    Eventually (step1 Host.exe) Q ⟨m0, pc⟩ := by
+      Eventually (Host.step) Q st) :
+    Eventually (Host.step) Q ⟨m0, pc⟩ := by
   obtain ⟨hS, -, -, hCR, hCO, hcl⟩ := pre_parts hpre
   have hsF := stackOk_mono hS F_le
   have hwf := frame_wf (m := m0) (vars := fun _ ↦ 0) (ret := 0) hsF fun _ h ↦ h

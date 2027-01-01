@@ -428,7 +428,7 @@ theorem tail_call {l : Label} (hO : R.Ok σ0 S m0) (hC : Ctx F S [] σ0 m0) (hSr
       X1 st1.data → Spec (Kraken.label! l) (fun m => m = st1.data) (FreeQ rt Sr σ gn))
     (hX' : ∀ d2 : MachineData, X1 st1.data → Agree st1.data.dmem d2.dmem Bl' →
       Same st1.data.dmem d2.dmem (frB F m0) (frB F m0) (F + 8) → X' d2) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R Bl' X') g' st2) st1 := by
+    Eventually (Host.step) (fun st2 => ∃ g', AtTail k F S σ0 m0 R B (TailP rt σ0 m0 R Bl' X') g' st2) st1 := by
   have hC0 := hO.ctx0 hC
   have hCx := hO.ctx hC
   have h17 : g 17 = frB F m0 := base17 hA

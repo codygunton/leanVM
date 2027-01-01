@@ -267,7 +267,7 @@ variable [Host] {k : Nat} {rt : Runtime} {Sm N : Nat} {σ : RtState} {sp : Spong
 
 theorem edgeE (h : CallPre rt N σ sp pf os ph m0) (hp : Placed code k) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k m0 frameSize (Out N σ m0) NoH entryC (PE m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k m0 frameSize (Out N σ m0) NoH pC (PP m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hdf, hso0⟩ := hA.p
   have hvars : (entryC.envAt k g st.data).vars = g := rfl
@@ -311,7 +311,7 @@ theorem edgeP {rt0 : Runtime} {Full : Prop} (hi0 : rt0.Inv σ m0.dmem) (h : Call
     (hp : Placed code k) (hmal : 0 < nOf m0 → ProverAsm.Contract.Commit.Room.MallocTo rt0 rt Full Sm
       (24 * nOf m0)) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out N σ m0) NoH pC (PP m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ Done rt N σ sp pf os ph m0 st' ∨
+    Eventually (Host.step) (fun st' ↦ Done rt N σ sp pf os ph m0 st' ∨
       ∃ g', At2 k m0 frameSize (Out N σ m0) NoH mC (PM rt Full Sm N σ sp m0) g' st' (rtRel σ.own)) st := by
   have hN : frameSize ≤ N := by omega
   obtain ⟨hlab, hdf, hnb, hso0⟩ := hA.p
@@ -461,7 +461,7 @@ setup. -/
 theorem edgeM {Full : Prop} (h : CallPre rt N σ sp pf os ph m0) (hN : frameSize ≤ N) (hp : Placed code k)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 frameSize (Out N σ m0) NoH mC (PM rt Full Sm N σ sp m0) g st (rtRel σ.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (Full ∧ AllocStop st') ∨
+    Eventually (Host.step) (fun st' ↦ (Full ∧ AllocStop st') ∨
       ∃ g', At2 k m0 frameSize (Out N σ m0) NoH sC (PS rt Sm N σ sp m0) g' st' (rtRel σ.own)) st := by
   obtain ⟨hlab, hmal, hfs, hFull⟩ := hA.p
   have hvars : (mC.envAt k g st.data).vars = g := rfl

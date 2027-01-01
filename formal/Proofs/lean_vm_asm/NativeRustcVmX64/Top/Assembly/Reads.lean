@@ -28,7 +28,7 @@ theorem asm_correct_reads [Host] (hP : VmAsm.Statement.X64.AllPlaced)
     (∀ p, ¬ NativeRustc.ReadRegions
         (readRegions m a bytes.length (Model.prepare bytecode).length) p →
       confined.dmem.get? p = none) ∧
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf confined ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf confined ∧
       rspOf st.data = rspOf confined + 8#64 ∧
       reg st.data .rax = (if Checks a bytes.length (Model.prepare bytecode).length
         then verdictWord bytes bytecode pub else 0).toBitVec ∧

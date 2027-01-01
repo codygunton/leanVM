@@ -320,7 +320,7 @@ theorem next_pc {st : MachineState} {x l y : Nat} (h : x + l = y)
 theorem at21 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {b c : Nat}
     (hpc : st.pc = Host.addrOf (c0 + b21Offset)) (h : LA rows m0 P b c st.data) (hc : c < 17)
     (hrdx : reg st.data .rdx = (wv rows (kk m0) (17 * b + c)).toBitVec) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       st'.pc = Host.addrOf (c0 + if c + 1 = 17 then b16Offset else b22Offset) ∧
         LA rows m0 P b (c + 1) st'.data) st := by
   have hnw := g.fnw
@@ -374,7 +374,7 @@ theorem at21 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {b 
 /-- **A turn of the whole blocks' lane loop** from `b22`. -/
 theorem stepA (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {b c : Nat}
     (hpc : st.pc = Host.addrOf (c0 + b22Offset)) (h : LA rows m0 P b c st.data) (hc : c < 17) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       st'.pc = Host.addrOf (c0 + if c + 1 = 17 then b16Offset else b22Offset) ∧
         LA rows m0 P b (c + 1) st'.data) st := by
   have hW : rows.zeros + rows.row ≤ 64 := g.hW
@@ -463,7 +463,7 @@ theorem stepA (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {b
 theorem at34 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {c : Nat}
     (hpc : st.pc = Host.addrOf (c0 + b34Offset)) (h : LB rows m0 P c st.data) (hc : c < 17)
     (hrsi : reg st.data .rsi = (wv rows (kk m0) (17 * nbk rows + c)).toBitVec) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       st'.pc = Host.addrOf (c0 + if c + 1 = 17 then b29Offset else b35Offset) ∧
         LB rows m0 P (c + 1) st'.data) st := by
   have hnw := g.fnw
@@ -515,7 +515,7 @@ theorem at34 (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {c 
 /-- **A turn of the last block's lane loop** from `b35`. -/
 theorem stepB (hp : Placed code c0) (g : Geo a rows m0 P) {st : MachineState} {c : Nat}
     (hpc : st.pc = Host.addrOf (c0 + b35Offset)) (h : LB rows m0 P c st.data) (hc : c < 17) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       st'.pc = Host.addrOf (c0 + if c + 1 = 17 then b29Offset else b35Offset) ∧
         LB rows m0 P (c + 1) st'.data) st := by
   have hW : rows.zeros + rows.row ≤ 64 := g.hW

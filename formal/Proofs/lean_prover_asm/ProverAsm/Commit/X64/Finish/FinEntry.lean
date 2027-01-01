@@ -178,7 +178,7 @@ theorem panic_stop {st : MachineState} {i : Nat} {env : Env}
 
 /-- **From the entry to `h`**, or a panic when the flags are not initialized. -/
 theorem fentry_step (hp : Placed code k) (h : FinishPre rt S lanes σ0 st np up ups fp m0) (hS : 64 ≤ S) :
-    Eventually (step1 Host.exe) (fun s => (AtStop s ∧ ¬ FlagsSet m0.dmem fp) ∨
+    Eventually (Host.step) (fun s => (AtStop s ∧ ¬ FlagsSet m0.dmem fp) ∨
       ∃ g, AtR k m0 64 σ0 S (Xf st np) fH (PFh rt σ0 st np fp m0) g s)
       ⟨m0, Host.addrOf k⟩ := by
   have hrt := fpre_rt h

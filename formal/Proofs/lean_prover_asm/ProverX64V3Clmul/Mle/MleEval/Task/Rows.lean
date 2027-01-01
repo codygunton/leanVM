@@ -63,8 +63,8 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ σc : RtState} {table 
 theorem rows_task (hp : Placed code k) (hmal : MallocSpec rt Sc) (hS : taskStack Sc ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0) {st : MachineState} (H : At35 k rt S σ point m0 σc p st)
     (hn3 : 3 ≤ (reg m0 .r8).toNat) {R : MachineState → Prop} (hR : ∀ st, AtAllocFailure st → R st)
-    (cont : ∀ σc' buf st', At247 k rt S σ table point m0 σc' p buf st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (cont : ∀ σc' buf st', At247 k rt S σ table point m0 σc' p buf st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   unfold taskStack at hS
   have hpre0 := hpre
   obtain ⟨-, hal, hrt, htab, hlen, hlen2, -, hpl, hle, -, htabs, -⟩ := hpre0

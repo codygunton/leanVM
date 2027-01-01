@@ -321,7 +321,7 @@ variable (hp : Placed eCode k) (hfree : FreeSpec rt Sf) (hSf : Sf ≤ S)
 include hp V P in
 /-- **The return** (`20`), every block given back. -/
 theorem ret_spec {n : Nat} (hall : bl.take n = bl) (st : MachineState) (I : Inv rt S σ bl m0 mp n st)
-    (hpc : st.pc = Host.addrOf (k + 20)) : Eventually (step1 Host.exe) (Done tF rt S σ bl m0) st := by
+    (hpc : st.pc = Host.addrOf (k + 20)) : Eventually (Host.step) (Done tF rt S σ bl m0) st := by
   obtain ⟨hlen, -, -, -, -, -, -, -, -, -, -, -, hret⟩ := blocks
   obtain ⟨SR, xR, hxR, rfl, hmemR, hrspR, hsvR, hkR⟩ := hret
   have B := I.tail
@@ -337,7 +337,7 @@ theorem fault_spec {pre : List (BitVec 64)}
       pre ++ (if tag m0 = 5 then vecFree m0.dmem (reg m0 .rdi + 32#64) else []))
     (st : MachineState) (I : Inv rt S σ bl m0 mp pre.length st)
     (hrdi : st.data.regs.get64 .rdi = reg m0 .rdi) (hpc : st.pc = Host.addrOf (k + 12)) :
-    Eventually (step1 Host.exe) (Done tF rt S σ bl m0) st := by
+    Eventually (Host.step) (Done tF rt S σ bl m0) st := by
   obtain ⟨hlen, -, -, l20, -, -, -, -, -, htag, hcap, hcall, -⟩ := blocks
   have hall := take_all haddrs
   -- The tag's test (`12`).
@@ -433,7 +433,7 @@ theorem execResultDropH_spec (hp : Placed eCode k) (hfree : FreeSpec rt Sf)
   have eSS : S - 16 + tF.P + 8 = S := by show S - 16 + 8 + 8 = S; omega
   obtain ⟨hlen, l0, l12, l20, hent, hok, hmov, hcall, hback, -⟩ := blocks
   rw [hp.label l0]
-  refine Eventually.bind (?_ : Eventually (step1 Host.exe) (Done tF rt (S - 16) σ bl m0)
+  refine Eventually.bind (?_ : Eventually (Host.step) (Done tF rt (S - 16) σ bl m0)
     ⟨m0, Host.addrOf (k + 0)⟩) fun st hd ↦ by
       obtain ⟨hpc, hrsp, hpost⟩ := hd.spec
       exact .done _ ⟨hpc, hrsp, by rw [← eSS]; exact hpost, hd.hole⟩

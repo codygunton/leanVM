@@ -67,7 +67,7 @@ theorem order_length (sizes : List Nat) : (offsetsOrder sizes).length = sizes.le
 theorem ri_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0)
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) ri (PR rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
   obtain ⟨hdf, h27, hnpos, σ1, hbuf, hord⟩ := hA.p
@@ -121,7 +121,7 @@ theorem ri_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
 theorem rd_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : StackOffsetsPre rt S σ0 sizes m0)
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) rd (PR rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
   obtain ⟨hdf, h27, hnpos, σ1, hbuf, hord⟩ := hA.p
@@ -175,7 +175,7 @@ theorem rd_step (hp : Placed code k) (hcal : CallocSpec rt Sr) (hSr : Sr + 80 �
 theorem pc_step {Stp : MachineState → Prop} (hst : ∀ st, AllocStop st → Stp st)
     (hp : Placed code k) (hpre : StackOffsetsPre rt S σ0 sizes m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) pc (PPc rt σ0 m0 sizes) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Done Stp rt S σ0 sizes m0 st' ∨
+    Eventually (Host.step) (fun st' => Done Stp rt S σ0 sizes m0 st' ∨
       ∃ g', At2 k m0 80 (Out σ0 S m0) (Hp σ0 m0) f (PF rt σ0 m0 sizes) g' st' (rtRel σ0.own)) st := by
   obtain ⟨hdf, h27, hnpos, hord, σ1, hrt, hnb, h0, h8, hcase⟩ := hA.p
   have hn8 := len8 hpre

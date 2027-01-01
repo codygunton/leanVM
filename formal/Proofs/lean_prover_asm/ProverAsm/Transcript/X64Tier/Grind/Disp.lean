@@ -834,8 +834,8 @@ theorem disp_step (hDS : DispatchSpec k c.rt c.S c.cell c.it c.sc.off) (htb : c.
     {R : MachineState → Prop} (hstop : ∀ st, AtStop st → R st) {n : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st (rtRel c.R0))
-    (kN : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st := by
+    (kN : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (Host.step) R st) :
+    Eventually (Host.step) R st := by
   obtain ⟨σ', lines', hrt⟩ := hA.p.1.2.2.2.2.2.2.2.2.2.2
   exact (hDS _ _ _ _ (scOf c lines') _ _ _ _ _ rfl (disp_pre he htb hA hrt)).bind fun st' h =>
     h.elim (fun hpost => kN g st' (join_at he hA hrt hpost)) fun hs => .done _ (hstop st' hs)
@@ -845,8 +845,8 @@ theorem disp_step_ns (hDS : DispatchSpecNS k c.rt c.S c.cell c.it c.sc.off) (htb
     {R : MachineState → Prop} {n : Nat}
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k c.m0 672 (Out c) NoH disp (fun g d => Pl c n g d ∧ 2 ≤ c.T) g st (rtRel c.R0))
-    (kN : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R st := by
+    (kN : ∀ g st, At2 k c.m0 672 (Out c) NoH joinW (Pj c n) g st (rtRel c.R0) → Eventually (Host.step) R st) :
+    Eventually (Host.step) R st := by
   obtain ⟨σ', lines', hrt⟩ := hA.p.1.2.2.2.2.2.2.2.2.2.2
   exact (hDS _ _ _ _ (scOf c lines') _ _ _ _ _ rfl (disp_pre he htb hA hrt)).bind fun st' hpost =>
     kN g st' (join_at he hA hrt hpost)

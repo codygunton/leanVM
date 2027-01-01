@@ -330,7 +330,7 @@ theorem back_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre rt
     (hursp : rspOf u.data = rspOf t + 8#64) (hsv : ∀ g, calleeSaved g = true → u.data.regs.get64 g = t.regs.get64 g)
     (hk : FrameKept m t u.data.dmem) (hfm : Mapped u.data.dmem (rspOf m - 112#64) 120)
     (h1 : WordAt u.data.dmem (reg m .rdi) 4 1) {w : Nat} (hw : WordAt u.data.dmem (onceStateAt m) 4 w) :
-    Eventually (step1 Host.exe) (Returned m w (onceFrameAt m) u) u := by
+    Eventually (Host.step) (Returned m w (onceFrameAt m) u) u := by
   have hcb := callback hpre h3 hmt
   have hrsp : rspOf t = rspOf m - 112#64 := hcb.2.2.2
   have hwf2 := back_wf hpre hfm h1.1
@@ -358,7 +358,7 @@ theorem return_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre 
     (hmt : Match (envE m f.toBitVec ret) e3W.S0 t) {u : MachineState} (hupc : u.pc = Host.addrOf (k + 77))
     (hursp : rspOf u.data = rspOf t + 8#64) {w : Nat} (hret : OnceStateReturn σ w m t u.data)
     {Q : MachineData → MachineData → MachineData → Prop} (hQ : Q m t u.data) :
-    Eventually (step1 Host.exe) (fun v ↦ v.pc = retOf m ∧ rspOf v.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun v ↦ v.pc = retOf m ∧ rspOf v.data = rspOf m + 8#64 ∧
       OnceStatePost rt S σ Q m v.data) u := by
   have hcb := callback hpre h3 hmt
   have hst : SameOutside m.dmem t.dmem fun p ↦ onceFrameAt m p ∨ InRange (reg m .rdi) 4 p :=
@@ -377,7 +377,7 @@ theorem return_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre 
 /-- **From the word `0`**: the run returns, with `OnceStatePost`. -/
 theorem zero_run (hp : NativeRustcX64.Placed OnceCall.code k) (hpre : OncePre rt S σ f m)
     (h0 : WordAt m.dmem (reg m .rdi) 4 0) {Q : MachineData → MachineData → MachineData → Prop} :
-    Eventually (step1 Host.exe) (fun t ↦ t.pc = retOf m ∧ rspOf t.data = rspOf m + 8#64 ∧
+    Eventually (Host.step) (fun t ↦ t.pc = retOf m ∧ rspOf t.data = rspOf m + 8#64 ∧
       OnceStatePost rt S σ Q m t.data) ⟨m, Kraken.label! onceCallLabel⟩ := by
   obtain ⟨hwf, hm0⟩ := entry_match hpre h0 rfl 0
   refine Eventually.mono (entry0_reaches hp hpre h0) fun t ht ↦ ?_

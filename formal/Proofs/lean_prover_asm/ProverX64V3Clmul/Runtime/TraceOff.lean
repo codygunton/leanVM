@@ -38,7 +38,7 @@ private theorem no_code {a : Int64} (h : ¬ Bad a) (hx : ExitAt (AtBad Bad) a) :
   Nat.eq_zero_of_not_pos fun hz ↦ h (by have h2 : Bad (Host.addrOf k) := hx k hl ha hz; rwa [ha] at h2)
 
 /-- **Off `Bad` the two hosts have the same steps.** -/
-theorem step_shut (h : ¬ Bad st.pc) : step1 (@Host.exe (H.mask (AtBad Bad))) st Q ↔ step1 Host.exe st Q := by
+theorem step_shut (h : ¬ Bad st.pc) : @Host.step (H.mask (AtBad Bad)) st Q ↔ Host.step st Q := by
   constructor
   · intro hs
     rcases step_mask hs with ⟨hx, hq, -⟩ | hs
@@ -57,7 +57,7 @@ theorem Trace.shut (ht : Trace t) (h : ∀ n, ¬ Bad (t n).pc) : @Trace (H.mask 
   (ht n).imp (fun ⟨⟨Q, h1⟩, h2⟩ ↦ ⟨⟨Q, (step_shut (h n)).2 h1⟩, fun Q hQ ↦ h2 Q ((step_shut (h n)).1 hQ)⟩) fun ⟨h1, h2⟩ ↦ ⟨fun ⟨Q, h3⟩ ↦ h1 ⟨Q, (step_shut (h n)).1 h3⟩, h2⟩
 
 /-- **An execution that stays at its first place at masked code is one of the masked host.** -/
-theorem Trace.frozen (ht : Trace t) {n : Nat} (hs : ∀ Q, ¬ step1 (@Host.exe (H.mask (AtBad Bad))) (t n) Q) (h : ∀ j < n, ¬ Bad (t j).pc) : @Trace (H.mask (AtBad Bad)) fun j ↦ t (min j n) := fun j ↦ by
+theorem Trace.frozen (ht : Trace t) {n : Nat} (hs : ∀ Q, ¬ @Host.step (H.mask (AtBad Bad)) (t n) Q) (h : ∀ j < n, ¬ Bad (t j).pc) : @Trace (H.mask (AtBad Bad)) fun j ↦ t (min j n) := fun j ↦ by
   dsimp only
   rcases Nat.lt_or_ge j n with hj | hj
   · rw [Nat.min_eq_left (Nat.le_of_lt hj), Nat.min_eq_left hj]
@@ -66,7 +66,7 @@ theorem Trace.frozen (ht : Trace t) {n : Nat} (hs : ∀ Q, ¬ step1 (@Host.exe (
     exact .inr ⟨fun ⟨Q, h⟩ ↦ hs Q h, rfl⟩
 
 /-- **A contract by which the call returns, at the masked host**, gives `CallOff` on each execution of the first host. -/
-theorem _root_.NativeRustcX64.Eventually.callOff (h : Eventually (step1 (@Host.exe (H.mask (AtBad Bad)))) P st) (ht : Trace t) (hP : ∀ r, P r → BackFrom st.data r) : CallOff Bad t st P := fun i hi ↦ by
+theorem _root_.NativeRustcX64.Eventually.callOff (h : Eventually (@Host.step (H.mask (AtBad Bad))) P st) (ht : Trace t) (hP : ∀ r, P r → BackFrom st.data r) : CallOff Bad t st P := fun i hi ↦ by
   have key : ∀ {s : MachineState}, Eventually (stepOff (AtBad Bad)) P s → ∀ {i : Nat}, t i = s → ∃ j, i ≤ j ∧ P (t j) ∧ ∀ l, i ≤ l → l < j → ¬ Bad (t l).pc := fun h ↦ by
     induction h with
     | done s h => exact fun {i} hi ↦ ⟨i, Nat.le_refl _, hi ▸ h, fun j h1 h2 ↦ absurd h1 (Nat.not_le.2 h2)⟩

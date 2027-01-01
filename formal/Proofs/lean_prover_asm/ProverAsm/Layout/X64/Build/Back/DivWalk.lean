@@ -90,8 +90,8 @@ theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List N
     {R : MachineState → Prop}
     (cont : ∀ s, (s = true → n < 2 ^ 32 ∧ w < 2 ^ 32) → ∀ lf, chk s lf = true → LeafIs A lim stp tgt lf →
     ∀ st', lf.Holds
-      (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      (A.envAt k g st.data) k st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   unfold Back.divWalk at hw
   split at hw
   swap
@@ -123,7 +123,7 @@ theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List N
       subst hpc
       have vd : d1.regs.get64 r = BitVec.ofNat 64 w := (hm.regs r _ hr0).trans hdv
       have fin : ((j == i32) = true → n < 2 ^ 32 ∧ w < 2 ^ 32) → ∀ s' : MachineState, s'.pc = Host.addrOf (k + j + 1) ∧
-          Match (A.envAt k g st.data) (afterDiv q (q + 1) lf.S) s'.data → Eventually (step1 Host.exe) R s' :=
+          Match (A.envAt k g st.data) (afterDiv q (q + 1) lf.S) s'.data → Eventually (Host.step) R s' :=
               fun hs s' ⟨hps, hms⟩ ↦
         hA.walk hp hwk hps hms (cont _ hs)
       have ne : ∀ {b : BitVec 64}, b.toNat ≠ 0 → b ≠ 0 := fun h e ↦ h (by rw [e]; rfl)

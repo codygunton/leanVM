@@ -76,7 +76,7 @@ structure JobAt [Host] (C : SiteC) (rt : Runtime) (S : Nat) (σ0 : RtState) (T :
         J q → m.dmem.get? q = s.dmem.get? q) →
     (∀ q, (m.dmem.get? q).isSome = (s.dmem.get? q).isSome) →
     (∀ stk mem, JobOk (dispOf rt Sd T sc.tbs sc.off job cell σ l 0 m slot (fun _ ↦ False) stop stk mem) J R W) →
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
+    Eventually (Host.step) (fun st ↦ stop st ∨ st.pc = out ∧ I st ∧ (∃ j, Waited (reg m .rdi) j st.data.dmem) ∧
       (∃ σ' l', DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m { m with dmem := st.data.dmem }
           σ' l') ∧
       Woken T wp σ.thr m.dmem st.data.dmem) o
@@ -143,7 +143,7 @@ theorem rel_core (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
     {Wr : BitVec 64 → Prop} {stop : MachineState → Prop} (hJ : JobTo C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W
         End Wr stop s) {m : MachineData}
     (hq : WaitEnd C k rt T pool wp sc F l σ Sd J End Wr s o.data.dmem m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σ1 l1, SiteTo C k rt T pool wp cell sc F Sd l σ J End Wr s σ1 l1 st')
+    Eventually (Host.step) (fun st' ↦ ∃ σ1 l1, SiteTo C k rt T pool wp cell sc F Sd l σ J End Wr s σ1 l1 st')
         st := by
   obtain ⟨σ1, l1, hend⟩ := hq.ends
   obtain ⟨j, hwait⟩ := hq.waited
@@ -466,7 +466,7 @@ theorem site_to (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {s : MachineSt
         (Nat → BitVec 64 × Nat) → Prop}
     {Wr : BitVec 64 → Prop} {stop : MachineState → Prop} (hst : StopsOk stop)
         (hJ : JobTo C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W End Wr stop s.data) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteTo C k rt T pool wp cell sc F Sd l σ J End Wr s.data
+    Eventually (Host.step) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteTo C k rt T pool wp cell sc F Sd l σ J End Wr s.data
         σ1 l1 st) s :=
   Eventually.bind (at_open hC hp P hpc hrsp hdf) fun _ O ↦
     Eventually.bind (disp_run hC hp P O hbud hst hJ) fun _ hq ↦ hq.elim (fun hs ↦ .done _ (.inl hs)) fun ⟨_, hq⟩ ↦
@@ -481,7 +481,7 @@ theorem site_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) {s : MachineS
         64 → Prop}
     {stop : MachineState → Prop} (hst : StopsOk stop) (hJ : JobAt C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W eff
         Wr stop s.data) :
-    Eventually (step1 Host.exe) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteEnd C k rt T pool wp cell sc F Sd l σ job J eff Wr
+    Eventually (Host.step) (fun st ↦ stop st ∨ ∃ σ1 l1, SiteEnd C k rt T pool wp cell sc F Sd l σ job J eff Wr
         s.data σ1 l1 st) s := by
   have hJ' : JobTo C rt S σ0 T pool wp cell sc mE F Sd l σ job J R W (fun m d σ' l' ↦
       DrainEnd Sd T job 0 eff (LateFree σ wp T sc.tbs) rt σ sc.tbs sc.off l m { m with dmem := d } σ' l') Wr stop

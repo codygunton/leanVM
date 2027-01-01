@@ -223,7 +223,7 @@ theorem call_step (hc : ClmulSpec Sc) (hpre : EMulPre S x y m0) (hS : Sc + 128 �
     (hP : ∀ st2 : MachineState, ClmulPost Sc st1.data st2.data →
       P0 S m0 (gC σ res [] (A.envAt k g st.data) st2.data) st2.data →
       P' (gC σ res [] (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 128 (Out S m0) NoH B P' g' st2) st1 := by
+    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 128 (Out S m0) NoH B P' g' st2) st1 := by
   have hS' : 128 ≤ S := by omega
   have hok' := hok
   simp only [callOk2, Bool.and_eq_true] at hok'

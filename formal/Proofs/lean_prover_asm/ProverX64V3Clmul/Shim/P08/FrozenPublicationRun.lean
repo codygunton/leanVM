@@ -45,7 +45,7 @@ open ProverX64V3Clmul.Shim.ProveExec (hF At69 headPre_of headRepr_run)
 
 /-- **A machine step from a state at no address of `exits`, at no stop entry and at no entry of a failed allocation.** -/
 def CleanStep [Host] (exits : List Int64) (st : MachineState) (next : MachineState → Prop) : Prop :=
-  st.pc ∉ exits ∧ ¬ AtStop st ∧ ¬ AtAllocFailure st ∧ step1 Host.exe st next
+  st.pc ∉ exits ∧ ¬ AtStop st ∧ ¬ AtAllocFailure st ∧ Host.step st next
 
 /-- The return address `a` is at no own instruction of `cpu::prove` before 67 and of `cpu::prove_execution` before 112. -/
 def RetOutside [Host] (kp ke : Nat) (a : Int64) : Prop := ¬ InBody kp 67 a ∧ ¬ InBody ke 112 a

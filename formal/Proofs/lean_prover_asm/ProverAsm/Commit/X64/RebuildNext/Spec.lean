@@ -46,7 +46,7 @@ theorem pass_ghosts {w : Nat} {env : Env} {b8 b9 : BitVec 64} (h8 : env.regions[
 
 theorem c80_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c80 (PL rt σ0 m0 a r 16 j) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => DoneN rt S σ0 a m0 st ∨ AtL k rt S σ0 a m0 r (j + 1) st) st := by
+    Eventually (Host.step) (fun st => DoneN rt S σ0 a m0 st ∨ AtL k rt S σ0 a m0 r (j + 1) st) st := by
   obtain ⟨hr, hfx, hjm, hj, h37, h39, h42, h40, h41, -⟩ := hA.p
   obtain ⟨-, -, h32, -⟩ := fixD_parts hfx
   obtain ⟨h0, hle, hn0, h8⟩ := run_lt hpre hS hr
@@ -129,7 +129,7 @@ theorem c80_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a 
 
 theorem c102_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c102 (PL rt σ0 m0 a r 4 j) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => DoneN rt S σ0 a m0 st ∨ AtL k rt S σ0 a m0 r (j + 1) st) st := by
+    Eventually (Host.step) (fun st => DoneN rt S σ0 a m0 st ∨ AtL k rt S σ0 a m0 r (j + 1) st) st := by
   obtain ⟨hr, hfx, hjm, hj, h37, h39, h42, h40, h41, -⟩ := hA.p
   obtain ⟨-, -, h32, -⟩ := fixD_parts hfx
   obtain ⟨h0, hle, hn0, h8⟩ := run_lt hpre hS hr
@@ -197,7 +197,7 @@ theorem c102_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a
 
 theorem c118_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S)
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c118 (PL rt σ0 m0 a r 1 j) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => DoneN rt S σ0 a m0 st ∨ AtL k rt S σ0 a m0 r (j + 1) st) st := by
+    Eventually (Host.step) (fun st => DoneN rt S σ0 a m0 st ∨ AtL k rt S σ0 a m0 r (j + 1) st) st := by
   obtain ⟨hr, hfx, hjm, hj, h37, h39, h42, h40, h41, -⟩ := hA.p
   obtain ⟨-, -, h32, -⟩ := fixD_parts hfx
   obtain ⟨h0, hle, hn0, h8⟩ := run_lt hpre hS hr
@@ -237,7 +237,7 @@ theorem c118_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a
 
 /-- **The copy loops** reach the return. -/
 theorem loops (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S) :
-    ∀ n j st, r - j = n → AtL k rt S σ0 a m0 r j st → Eventually (step1 Host.exe) (DoneN rt S σ0 a m0) st := by
+    ∀ n j st, r - j = n → AtL k rt S σ0 a m0 r j st → Eventually (Host.step) (DoneN rt S σ0 a m0) st := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -247,7 +247,7 @@ theorem loops (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a m0)
       · have := hA.p.2.2.2.1; omega
       · have := hA.p.2.2.2.1; omega
       · have := hA.p.2.2.2.1; omega
-    have hstep : Eventually (step1 Host.exe) (fun st =>
+    have hstep : Eventually (Host.step) (fun st =>
         DoneN rt S σ0 a m0 st ∨ AtL k rt S σ0 a m0 r (j' + 1) st) st := by
       rcases hw with rfl | rfl | rfl
       · exact c80_step hp hpre hS hA

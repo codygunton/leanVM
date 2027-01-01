@@ -105,7 +105,7 @@ theorem skip_phase (hp : Placed code k) (hpn : Placed PolyEvalNew.code kn)
     (hrun : ∀ p, Closure1Run c.rt Si c.X.tbs c.X.off (skipE c p W R q G) M vt WitInv WitFp (fun _ ↦ False) fun _ _ ↦ True)
     {st : MachineState} (H : SkipPhase c M WitInv WitFp W R q G lg gcap s bin σ lines st.data)
     (hpc : st.pc = Host.addrOf (k + 2425)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       (st'.pc = Host.addrOf (k + 2952) ∧ ∃ Z σ', PhaseOut c M G gcap s bin σ lines st.data Z σ' st'.data) ∨
       ∃ p σ1 s1, AtStart k c (Plain c σ st.data) M WitInv WitFp W R q G σ lines st.data p σ1 s1 ∧
         AtDrain skipK k c M.tasks Sd s1.data st') st := by

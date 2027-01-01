@@ -218,7 +218,7 @@ at 286. -/
 theorem entry_step (hpl : Placed ExecuteMem.code k)
     (H : HintPre c s L i n hp sp (.allocFrames ptr size stop si tail) sid m) {st : MachineState}
     (hD : AtDisp k m 1 ptr size st) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtGet c m (s.r.fp + stop) size tail ptr si st' ∧
+    Eventually (Host.step) (fun st' ↦ AtGet c m (s.r.fp + stop) size tail ptr si st' ∧
       (st'.pc = Host.addrOf (k + 298) ∧ s.r.fp + stop < maxCells ∨
         st'.pc = Host.addrOf (k + 286) ∧ maxCells ≤ s.r.fp + stop)) st := by
   obtain ⟨hpc, hd, hrsp, hdf, -, hrbp, hr14, h15, h13⟩ := hD
@@ -276,7 +276,7 @@ theorem oom_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
     (H : HintPre c s L i n hp sp (.allocFrames ptr size stop si tail) sid m) {st0 : MachineState}
     (hA : AtGet c m (s.r.fp + stop) size tail ptr si st0) (hpc : st0.pc = Host.addrOf (k + 286))
     (hge : maxCells ≤ s.r.fp + stop) :
-    Eventually (step1 Host.exe) (HintPost c k s L (.allocFrames ptr size stop si tail) sid m)
+    Eventually (Host.step) (HintPost c k s L (.allocFrames ptr size stop si tail) sid m)
       st0 := by
   obtain ⟨hd0, hrsp0, hdf0, -⟩ := hA
   obtain ⟨hw, h1⟩ := o_leaf
@@ -307,7 +307,7 @@ theorem log_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
     (hA : AtGet c m (s.r.fp + stop) size tail ptr si st0)
     (hG : GotWord c k 1569 st0.data (s.mem.word (s.r.fp + stop)) st)
     (hk : ∀ r ∈ [Reg64.rbx, .r13, .r15], reg st.data r = reg st0.data r) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       HintPost c k s L (.allocFrames ptr size stop si tail) sid m st' ∨
         ∃ x, inK (s.mem.word (s.r.fp + stop)) = .ok x ∧ x * si ≠ 0 ∧
           AtOvf c k s L m (x * si) size tail ptr st') st := by
@@ -450,7 +450,7 @@ theorem log_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
       PutSt c true s L m [] m1 s' st'.data → st'.pc = Host.addrOf (k + 7272) →
       s.mem.gLogOr (v.c0 * si) maxCells (.notAGPower (v.c0 * si)) =
         .error (.notAGPower (v.c0 * si)) →
-      Eventually (step1 Host.exe) (fun st'' ↦
+      Eventually (Host.step) (fun st'' ↦
         HintPost c k s L (.allocFrames ptr size stop si tail) sid m st'' ∨
           ∃ x, inK v = .ok x ∧ x * si ≠ 0 ∧ AtOvf c k s L m (x * si) size tail ptr st'') st' :=
     fun P hpc hres ↦ by
@@ -552,7 +552,7 @@ theorem ovf_step (hpl : Placed ExecuteMem.code k) (hE : ExecErrorNewAllocSpec c.
     (hsize : size < 2 ^ 32) (htail : tail < 2 ^ 32) (hlt : s.r.fp + stop < maxCells) {x : K}
     (hx : inK (s.mem.word (s.r.fp + stop)) = .ok x) (hnz : x * si ≠ 0) {st : MachineState}
     (hA : AtOvf c k s L m (x * si) size tail ptr st) :
-    Eventually (step1 Host.exe) (HintPost c k s L (.allocFrames ptr size stop si tail) sid m)
+    Eventually (Host.step) (HintPost c k s L (.allocFrames ptr size stop si tail) sid m)
       st := by
   obtain ⟨hpc, s', e, P, hlog, he, hdx, h13, h14, h15⟩ := hA
   have he32 : e < 2 ^ 32 := by have : maxCells = 268435456 := rfl; omega

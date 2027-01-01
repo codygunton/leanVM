@@ -171,7 +171,7 @@ theorem lim0_addr {a : BitVec 64} (h8 : 8 ≤ (rspOf m).toNat) (ha : InLim (c0.e
 
 /-- **From the start to `duplex`'s return.** -/
 theorem seed_step (hp : Placed code k) (hD : DuplexRawSpec) (hS : duplexStack + 8 ≤ S) (h : InitPre S iv pi m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = Host.addrOf (k + 2982) ∧ Mid S iv pi m st.data)
+    Eventually (Host.step) (fun st ↦ st.pc = Host.addrOf (k + 2982) ∧ Mid S iv pi m st.data)
       ⟨m, Host.addrOf (k + 2950)⟩ := by
   have hDS : duplexStack = 296 := rfl
   have h1 := h.stack.1

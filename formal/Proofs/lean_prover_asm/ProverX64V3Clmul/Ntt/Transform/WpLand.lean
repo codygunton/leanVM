@@ -55,7 +55,7 @@ theorem Call.PassEnv.index (H : c.PassEnv it k S) {d : MachineData}
 
 /-- **The lane-major branch**, from the call of `__tls_get_addr` (438) past all the gathered passes. -/
 theorem Call.PassEnv.from438 (H : c.PassEnv it k S) (hA : c.AtTls k g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Past k it st') st := by
+    Eventually (Host.step) (fun st' => AtStop st' ∨ c.Past k it st') st := by
   have hp := H.pre
   have hrl : ReadsLanes c.T c.a.N c.a.numNtts c.a.start := hA.1.p.2
   have hSc : c.rt.budget + 624 ≤ c.S := by
@@ -81,7 +81,7 @@ theorem Call.PassEnv.from438 (H : c.PassEnv it k S) (hA : c.AtTls k g st) :
 
 /-- **From the transpose's end, or from 438 with no transpose, to 820**, for every plan: a stop, or `Call.Landed`. -/
 theorem Call.PassEnv.land (H : c.PassEnv it k S) (h : c.TpEnd k it st ∨ ∃ g, c.AtTls k g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Landed k it st') st := by
+    Eventually (Host.step) (fun st' => AtStop st' ∨ c.Landed k it st') st := by
   rcases h with (⟨hlt, g, σ, ls, hA, hL⟩ | h) | ⟨g, hA⟩
   · exact ((H.head hA hL).bind fun _ h1 => H.all H.inlRuns ⟨Nat.le_refl _, hlt⟩ h1).mono fun _ h => h.imp_right .inl
   · exact .done _ (.inr (.inr h))
@@ -95,13 +95,13 @@ theorem Call.PassEnv.transpose_land {kt S' Sc : Nat} (H : c.PassEnv it k S)
     (h : (∃ g, At2 k c.m0 fsz c.Out (fun _ _ => False) c424 (c.InlT Sc it) g st (rtRel c.σ.own)) ∨
       (∃ g, At2 k c.m0 fsz c.Out (fun _ _ => False) c305 (c.PoolT Sc it) g st (rtRel c.σ.own)) ∨
         ∃ g, c.AtTls k g st) :
-    Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Landed k it st') st := by
+    Eventually (Host.step) (fun st' => AtStop st' ∨ c.Landed k it st') st := by
   obtain ⟨kr, hkr⟩ := H.register
   obtain ⟨ka, hka⟩ := H.alloc
   obtain ⟨kf, hkf⟩ := H.finish
   have hroom := H.room
   have fin : ∀ s1, AtStop s1 ∨ c.TpEnd k it s1 →
-      Eventually (step1 Host.exe) (fun st' => AtStop st' ∨ c.Landed k it st') s1 := fun s1 h1 =>
+      Eventually (Host.step) (fun st' => AtStop st' ∨ c.Landed k it st') s1 := fun s1 h1 =>
     h1.elim (fun h1 => .done _ (.inl h1)) fun h1 => H.land (.inl h1)
   rcases h with ⟨g, hA⟩ | ⟨g, hA⟩ | h
   · exact (Call.InlT.toEnd H.code hkt hcal H.pre H.itOk H.arg hSc H.offShared H.pub H.inl H.tls H.caller H.callerPool

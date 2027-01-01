@@ -137,7 +137,7 @@ theorem terms (hp : Placed code k) (h : TableSumcheckPre a s heights bus m0)
         xs.reverse (tableRows heights bus.forms (tableWeights heights bus.point xs.reverse))).run
           s1).bind fun q ↦ if q.1.1 == c then some (q.1.2, q.2) else none)
     {d : MachineData} (W : Wt a s1 heights bus m0 xs c d) :
-    Eventually (step1 Host.exe) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b8Offset)⟩ := by
+    Eventually (Host.step) (Goal a s heights bus m0) ⟨d, Host.addrOf (k + NativeRustcVmX64.Vm.TableSumcheck.b8Offset)⟩ := by
   have hS := Pre.stack h
   have hH := Pre.hts h
   have hn30 : nR heights ≤ 30 := foldl_max_le heights (hH.1.trans NativeVm.Math.Tables.tablesW_size) hH.2.1

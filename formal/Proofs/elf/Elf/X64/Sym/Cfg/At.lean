@@ -181,8 +181,8 @@ theorem At.walk {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Na
     (hA : At k m0 fsz A X P g st rel) {lv : List Leaf}
     (hw : run code jt cuts A.i A.S = some lv) (hret : AllOf (fun lf => lf.stop.RetOk (A.envAt k g st.data) k) lv)
     {R : MachineState → Prop}
-    (cont : AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') lv) :
-    Eventually (step1 Host.exe) R st :=
+    (cont : AllOf (fun lf => ∀ st', lf.Holds (A.envAt k g st.data) k st' → Eventually (Host.step) R st') lv) :
+    Eventually (Host.step) R st :=
   walk_then hp hw hA.wf hret hA.pc hA.m cont
 
 variable {k : Nat} {m0 : MachineData} {fsz : Nat} {A B : Cut} {X X' : (Nat → BitVec 64) → BitVec 64 → Prop}
@@ -433,7 +433,7 @@ theorem At.call (hA : At k m0 fsz A X P g st) {st1 : MachineState} (hm : Match (
       (∀ a, X g a ∨ InLim (A.envAt k g st.data) lim a ∨ InLim (A.envAt k g st.data) clim a →
         X' (gCall σ res (A.envAt k g st.data) st2.data) a) ∧
       P' (gCall σ res (A.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe) (fun st2 => At k m0 fsz B X' P' (gCall σ res (A.envAt k g st.data) st2.data) st2)
+    Eventually (Host.step) (fun st2 => At k m0 fsz B X' P' (gCall σ res (A.envAt k g st.data) st2.data) st2)
       st1 := by
   simp only [callOk, Bool.and_eq_true] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨hfx, hrx⟩, hr⟩, hve⟩, hw⟩, hinh⟩, hro⟩, hlim⟩ := hok
@@ -620,10 +620,10 @@ theorem Cfg.spec (node : Nat → Cut) (X : Nat → (Nat → BitVec 64) → BitVe
     (fact : Nat → (Nat → BitVec 64) → MachineData → Prop)
     (μ : Nat → (Nat → BitVec 64) → MachineData → Nat) {Q : MachineState → Prop}
     (step : ∀ j g st, At k m0 fsz (node j) (X j) (fact j) g st →
-      Eventually (step1 Host.exe) (fun st' => Q st' ∨ ∃ j' g',
+      Eventually (Host.step) (fun st' => Q st' ∨ ∃ j' g',
         At k m0 fsz (node j') (X j') (fact j') g' st' ∧ μ j' g' st'.data < μ j g st.data) st)
     {j : Nat} {g : Nat → BitVec 64} {st : MachineState}
-    (h : At k m0 fsz (node j) (X j) (fact j) g st) : Eventually (step1 Host.exe) Q st :=
+    (h : At k m0 fsz (node j) (X j) (fact j) g st) : Eventually (Host.step) Q st :=
   loop (fun n st => ∃ j g, n = μ j g st.data ∧ At k m0 fsz (node j) (X j) (fact j) g st)
     (fun _ st ⟨j, g, hn, h⟩ => Eventually.mono (step j g st h) fun _ h' =>
       h'.imp id fun ⟨j', g', h2, hlt⟩ => ⟨_, hn ▸ hlt, j', g', rfl, h2⟩) ⟨j, g, rfl, h⟩

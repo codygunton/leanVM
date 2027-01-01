@@ -41,12 +41,12 @@ theorem append_whole_in [Host] {Stp : MachineState → Prop} [AllocEnds Stp] {rt
     (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (htls : TlsGetAddrSpec rt S C.tbk) (hplt : PltJmp "__tls_get_addr")
     (hfree : FreeSpec rt S) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) (h : AppendCallSite rt S Sw Sd C st.data)
     (hpc : st.pc = Kraken.label! rowSetAppendSym) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ Stp st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRetOff rt S C st.data σ' l' st') st := by
   have hP := h.toAppendCallPre
   -- The tables after `XOR`.
   have rest : ∀ {s : MachineState}, (Stp s ∨ ∃ (σF : RtState) (l' : Nat → BitVec 64 × Nat),
-      NextAt .set .deref (K0 + b391Offset) rt S C st.data σF l' s) → Eventually (step1 Host.exe)
+      NextAt .set .deref (K0 + b391Offset) rt S C st.data σF l' s) → Eventually (Host.step)
       (fun st' ↦ Stp st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRetOff rt S C st.data σ' l' st') s := by
     rintro s (hs | ⟨_, _, hs⟩)
     · exact .done _ (.inl hs)
@@ -90,7 +90,7 @@ theorem append_whole [Host] {rt : Runtime} {S Sw Sd K0 KD KS KT : Nat} {C : Call
     (hres : ReserveSpecFor coreReserveSym 24 8 true rt S) (htls : TlsGetAddrSpec rt S C.tbk) (hplt : PltJmp "__tls_get_addr")
     (hfree : FreeSpec rt S) (h56 : 56 ≤ Sd) (hbud : rt.budget ≤ Sd + drainFrame) (h : AppendCallSite rt S Sw Sd C st.data)
     (hpc : st.pc = Kraken.label! rowSetAppendSym) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' ↦ AtStop st' ∨ ∃ (σ' : RtState) (l' : Nat → BitVec 64 × Nat), AppendRet rt S C st.data σ' l' st') st :=
   (append_whole_in (Stp := AtStop) hcode hpD hpS hpT hd hgrow.stop hmal hres.stop htls hplt hfree h56 hbud h hpc).mono fun _ h ↦
     h.imp_right fun ⟨σ', l', r⟩ ↦ ⟨σ', l', r.toRet⟩

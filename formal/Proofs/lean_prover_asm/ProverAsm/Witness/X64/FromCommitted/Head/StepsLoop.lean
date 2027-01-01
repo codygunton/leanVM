@@ -135,7 +135,7 @@ theorem winAlias {c : Cut2} {N o : Nat} (hc : c.rs = rs ++ [(48, N)]) (ha : c.al
 /-- **The slots' buffer in place**: to the vector loop, or to the scalar one with `16` slots or fewer. -/
 theorem h76_step (hp : Placed code k) (hy : Ok y)
     (hA : At2 k y.x.m0 224 y.x.Out (Hx y) h76 (P76 y) g st (rtRel y.x.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ AtStop st' ∨
+    Eventually (Host.step) (fun st' ↦ AtStop st' ∨
       (∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h98 (P98 y) g' st' (rtRel y.x.own)) ∨
         ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h171 (P171 y 0) g' st' (rtRel y.x.own)) st := by
   obtain ⟨⟨⟨hB, h36, h30, hdf⟩, h31, hext⟩, hw2, h0, h⟩ := hA.p
@@ -175,7 +175,7 @@ theorem h76_step (hp : Placed code k) (hy : Ok y)
 /-- **Before the vector loop.** -/
 theorem h98_step (hp : Placed code k) (hy : Ok y)
     (hA : At2 k y.x.m0 224 y.x.Out (Hx y) h98 (P98 y) g st (rtRel y.x.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h121 (P121 y 0) g' st' (rtRel y.x.own)) st := by
   obtain ⟨⟨⟨⟨hB, h36, h30, hdf⟩, h31, hext⟩, hw2, h0, h34, h39, hrt⟩, h16, h58⟩ := hA.p
   have hw := hy.w_lt
@@ -199,7 +199,7 @@ theorem h98_step (hp : Placed code k) (hy : Ok y)
 /-- **An iteration of the vector loop.** -/
 theorem h121_step (hp : Placed code k) (hy : Ok y) {i : Nat}
     (hA : At2 k y.x.m0 224 y.x.Out (Hx y) h121 (P121 y i) g st (rtRel y.x.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h121 (P121 y (i + 16)) g' st' (rtRel y.x.own)) ∨
         ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h171 (P171 y (vecN y.w)) g' st' (rtRel y.x.own)) st := by
   obtain ⟨⟨⟨⟨hB, h36, h30, hdf⟩, h31, hext⟩, hw2, h0, h34, h39, hrt⟩, h16, h55, ⟨hi1, hi2⟩, h48, h49, hl4, h54, hs⟩ := hA.p
@@ -284,7 +284,7 @@ theorem h121_step (hp : Placed code k) (hy : Ok y) {i : Nat}
 /-- **The vector loop.** -/
 theorem vec_loop (hp : Placed code k) (hy : Ok y) : ∀ (n i : Nat) (g : Nat → BitVec 64) (st : MachineState),
     vecN y.w - i ≤ n → At2 k y.x.m0 224 y.x.Out (Hx y) h121 (P121 y i) g st (rtRel y.x.own) →
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h171 (P171 y (vecN y.w)) g' st' (rtRel y.x.own)) st
   | 0, i, _, _, hn, hA => by
     have := hA.p.2.2.2.1.2; omega
@@ -294,7 +294,7 @@ theorem vec_loop (hp : Placed code k) (hy : Ok y) : ∀ (n i : Nat) (g : Nat →
 /-- **An iteration of the scalar loop.** -/
 theorem h171_step (hp : Placed code k) (hy : Ok y) {i : Nat}
     (hA : At2 k y.x.m0 224 y.x.Out (Hx y) h171 (P171 y i) g st (rtRel y.x.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h171 (P171 y (i + 1)) g' st' (rtRel y.x.own)) ∨
         ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h181 (P181 y) g' st' (rtRel y.x.own)) st := by
   obtain ⟨⟨⟨⟨hB, h36, h30, hdf⟩, h31, hext⟩, hw2, h0, h34, h39, hrt⟩, hi, h48, h49, h56, h57, hs⟩ := hA.p
@@ -355,7 +355,7 @@ theorem h171_step (hp : Placed code k) (hy : Ok y) {i : Nat}
 /-- **The scalar loop.** -/
 theorem scal_loop (hp : Placed code k) (hy : Ok y) : ∀ (n i : Nat) (g : Nat → BitVec 64) (st : MachineState),
     y.w - i ≤ n → At2 k y.x.m0 224 y.x.Out (Hx y) h171 (P171 y i) g st (rtRel y.x.own) →
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', At2 k y.x.m0 224 y.x.Out (Hx y) h181 (P181 y) g' st' (rtRel y.x.own)) st
   | 0, i, _, _, hn, hA => by
     have := hA.p.2.1; omega

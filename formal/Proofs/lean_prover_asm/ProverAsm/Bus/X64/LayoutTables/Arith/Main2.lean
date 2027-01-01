@@ -37,7 +37,7 @@ omit [TakesAlloc Stp] in
 theorem d5_step (hp : Placed code k) (hsd : StateDerivedTo Stp rt Sr) (hSr : Sr + 688 ≤ S)
     (h : FlushesArithPre rt S σ0 mul m0) {g : Nat → BitVec 64} {st : MachineState}
     (hA : AtA k S σ0 m0 d5 (Held rt σ0 m0 688 (GA 15) rD5 []) g st) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st' => Stp st' ∨ ∃ g', AtA k S σ0 m0 c5 (Held rt σ0 m0 688 (GA 15) rC5 []) g' st') st := by
   refine At2.walk hp hA (cuts := cutsA) (jt := jt) wD5 ⟨rfl, trivial⟩ ⟨fun st1 ⟨hm, hc, hpc⟩ => ?_, trivial⟩
   obtain ⟨hr1, hr2, hr3, hr4, hr5, hr6⟩ := d5_regs

@@ -53,7 +53,7 @@ theorem elem_step (hp : Placed LayoutOffsetCoords.code k) (C : (pm rt S σ m hb 
     (hbase : (reg m .rsi).toNat = base)
     (hI : ImageRead layoutImage σ S ((reg m .rdi, 24) :: (reg m .rdx, 24) :: hb) m)
     (hA : AtO (pm rt S σ m hb r0) k 5 [1] c38 (fun _ ↦ hb) (HeadP base hb xs c ys h1 h2) g st) :
-    Eventually (step1 Host.exe) (NextP Stp rt S σ m hb r0 k base xs c ys) st := by
+    Eventually (Host.step) (NextP Stp rt S σ m hb r0 k base xs c ys) st := by
   obtain ⟨hc, h2', w1, w2, w3, u1, u2, u3, w0, u0, hG⟩ := open_step C hA
   have hbase5 : (g38.envAt k g st.data).base 5 = g 40 := Env.base_eq (env := g38.envAt k g st.data) (n := 32) rfl
   have hJ := ckJ
@@ -95,7 +95,7 @@ theorem elem_step (hp : Placed LayoutOffsetCoords.code k) (C : (pm rt S σ m hb 
   -- the arms that keep the words
   have h60 : (offsetCoord base c = c) → ∀ st1, (∃ g', AtO (pm rt S σ m hb r0) k 5 [1] (arm 60 []) (fun _ ↦ hb)
       (ArmP base hb xs c ys h1 hc h2') g' st1) →
-      Eventually (step1 Host.exe) (NextP Stp rt S σ m hb r0 k base xs c ys) st1 := fun hid _ ⟨g', hB⟩ ↦
+      Eventually (Host.step) (NextP Stp rt S σ m hb r0 k base xs c ys) st1 := fun hid _ ⟨g', hB⟩ ↦
     (next_step (c := c) hp C n60 w60 hB rfl fun d ⟨e1, e2, e3⟩ ↦ ⟨e1, e2, hid.symm ▸ e3⟩).mono fun _ h ↦ fin h
   obtain ⟨⟨-, -⟩, hW⟩ := (⟨⟨trivial, trivial⟩, H1.box st.data.dmem fun _ _ _ ↦ rfl⟩ :
     (True ∧ True) ∧ OpenP base hb xs ys h1 hc h2' g st.data.dmem ∧ WOk c w0 w1 w2 w3 hc st.data.dmem)
@@ -177,7 +177,7 @@ theorem loop (hp : Placed LayoutOffsetCoords.code k) (C : (pm rt S σ m hb r0).O
     ∀ (ys xs : List Coord) (c : Coord) (h1 h2 : List Blk) (g : Nat → BitVec 64) (st : MachineState),
       (∀ c' ∈ c :: ys, OffOk base c' ∧ ∀ cs, c' = .sum cs → ∃ hh, OffTo Stp rt Sc hh ∧ coordsHeight cs ≤ hh) →
       AtO (pm rt S σ m hb r0) k 5 [1] c38 (fun _ ↦ hb) (HeadP base hb xs c ys h1 h2) g st →
-      Eventually (step1 Host.exe) (fun st1 ↦ (∃ g', AtO (pm rt S σ m hb r0) k 5 [1] c79 (fun _ ↦ hb)
+      Eventually (Host.step) (fun st1 ↦ (∃ g', AtO (pm rt S σ m hb r0) k 5 [1] c79 (fun _ ↦ hb)
         (EndP base hb (xs ++ c :: ys)) g' st1) ∨ Stp st1) st
   | ys, xs, c, h1, h2, g, st, hall, hA => by
     obtain ⟨hok, hrec⟩ := hall c List.mem_cons_self
@@ -208,7 +208,7 @@ theorem height_mem : ∀ {cs cs' : List Coord}, Coord.sum cs' ∈ cs → coordsH
 theorem end_step (hp : Placed LayoutOffsetCoords.code k) (C : (pm rt S σ m hb r0).Ok) (hS : Sc + 176 ≤ S)
     (hd : OffDrop.DropTo Stp rt Sc) {cs : List Coord}
     (hA : AtO (pm rt S σ m hb r0) k 5 [1] c79 (fun _ ↦ hb) (EndP base hb cs) g st) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (st1.pc = retOf m ∧ rspOf st1.data = rspOf m + 8#64 ∧ ∃ σ2,
+    Eventually (Host.step) (fun st1 ↦ (st1.pc = retOf m ∧ rspOf st1.data = rspOf m + 8#64 ∧ ∃ σ2,
       Eff rt S σ σ2 (InRegions [(reg m .rdi, 24)]) hb hb m st1.data ∧
         VecE CoordE 32 st1.data.dmem (reg m .rdi) (cs.map (offsetCoord base)) hb) ∨ Stp st1) st := by
   have hr : rsOk 176 5 c79 = true := by decide +kernel
@@ -277,7 +277,7 @@ theorem end_step (hp : Placed LayoutOffsetCoords.code k) (C : (pm rt S σ m hb r
 theorem entry_step (hp : Placed LayoutOffsetCoords.code k) (C : (pm rt S σ m hb r0).Ok)
     (hcall : CallOk rt S σ (objAt m [(.rdi, 24), (.rdx, 24)]) hb m) {hh : Nat} {cs : List Coord}
     (hpre : OffPre S hh base cs hb σ m) :
-    Eventually (step1 Host.exe) (fun st1 ↦ (cs = [] ∧ ∃ g', AtO (pm rt S σ m hb r0) k 5 [1] c79 (fun _ ↦ hb)
+    Eventually (Host.step) (fun st1 ↦ (cs = [] ∧ ∃ g', AtO (pm rt S σ m hb r0) k 5 [1] c79 (fun _ ↦ hb)
         (EndP base hb cs) g' st1) ∨
       ∃ c ys, cs = c :: ys ∧ ∃ h1 h2 g', AtO (pm rt S σ m hb r0) k 5 [1] c38 (fun _ ↦ hb)
         (HeadP base hb [] c ys h1 h2) g' st1) ⟨m, Host.addrOf k⟩ := by
@@ -426,7 +426,7 @@ theorem offTo {kd : Nat} (hp : Placed LayoutOffsetCoords.code k)
     have hSc : (S - 176) + 176 ≤ S := by omega
     have hd : OffDrop.DropTo Stp rt (S - 176) := OffDrop.dropTo hpd (by omega)
     have hfin : ∀ {st1}, (∃ g', AtO (pm rt S σ m hb r0) k 5 [1] c79 (fun _ ↦ hb) (EndP base hb cs) g' st1) →
-        Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ2 came,
+        Eventually (Host.step) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ2 came,
           Eff rt S σ σ2 (InRegions [(reg m .rdi, 24)]) hb came m st.data ∧ came = hb ∧
             VecE CoordE 32 st.data.dmem (reg m .rdi) (cs.map (offsetCoord base)) hb) ∨ Stp st) st1 := fun ⟨g', hA⟩ ↦
       (end_step hp C hSc hd hA).mono fun _ h ↦ h.imp_left fun ⟨a1, a2, σ2, E, hv⟩ ↦ ⟨a1, a2, σ2, hb, E, rfl, hv⟩

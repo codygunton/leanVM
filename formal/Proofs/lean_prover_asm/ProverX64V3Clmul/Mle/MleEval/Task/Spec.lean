@@ -96,7 +96,7 @@ theorem task_run (hpe : Placed Field.MultilinearMleEval.code ke) (hpp : Placed F
     (hpd : Placed Field.MultilinearFillEqDoubling.code kd) (hmal : MallocSpec rt Sc)
     (hpm : PosixMemalignSpec rt Sc) (hfree : FreeSpec rt Sc) (hS : taskStack Sc ≤ S) {σ : RtState}
     {table : List K} {point : List E} {m0 : MachineData} (hpre : MleEvalTaskPre rt S σ table point m0) :
-    Eventually (step1 Host.exe) (TGoal rt S σ table point m0) ⟨m0, Kraken.label! mleEvalLabel⟩ := by
+    Eventually (Host.step) (TGoal rt S σ table point m0) ⟨m0, Kraken.label! mleEvalLabel⟩ := by
   have hS' := hS
   unfold taskStack at hS'
   have hpre0 := hpre

@@ -211,7 +211,7 @@ theorem to_loop (hpre : NextPre rt S σ0 a m0) (hS : 80 ≤ S)
 theorem c42_step (hp : NativeRustcX64.Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 80 ≤ S)
     (hpre : NextPre rt S σ0 a m0) {r : Nat} (hr : IsRun a.g a.subs r)
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c42 (Allocd rt σ0 m0 [] [] (fixR a r)) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c60
+    Eventually (Host.step) (fun st => ∃ g, At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c60
       (AllocdPost rt σ0 m0 [] [] (fixD a r) 34 (8 * r)) g st (rtRel σ0.own)) st := by
   have hS : 80 ≤ S := by omega
   have hfx := hA.p.2.2.1
@@ -262,7 +262,7 @@ theorem c60_step (hp : NativeRustcX64.Placed code k) (hpre : NextPre rt S σ0 a 
     (hr : IsRun a.g a.subs r)
     (hA : At2 k m0 80 (Out 80 [] σ0 S m0) (Hp σ0 m0) c60 (AllocdPost rt σ0 m0 [] [] (fixD a r) 34 (8 * r)) g st
       (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => AtStop st ∨ AtL k rt S σ0 a m0 r 0 st) st := by
+    Eventually (Host.step) (fun st => AtStop st ∨ AtL k rt S σ0 a m0 r 0 st) st := by
   obtain ⟨hdf, -, hfx, σr, hrt, -, hcase⟩ := hA.p
   obtain ⟨hx, h29, h32, h35, h36, h38⟩ := fixD_parts hfx
   have hg := ghost hx

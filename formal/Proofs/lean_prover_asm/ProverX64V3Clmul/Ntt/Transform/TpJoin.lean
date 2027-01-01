@@ -47,7 +47,7 @@ theorem tile_join [Host] {k : Nat} (hk : NativeRustcX64.Placed AdditiveNttF64Tra
     (hlk : WordAt st.data.dmem (B + BitVec.ofNat 64 104) 8 (p + BitVec.ofNat 64 poolDispatchLock).toNat)
     (hit : WordAt st.data.dmem (B + BitVec.ofNat 64 8) 8 it.toNat)
     (hs : WordAt st.data.dmem (B + BitVec.ofNat 64 136) 8 s.toNat) (h : WaitEnd p st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' => st'.pc = Host.addrOf (k + 425) ∧ rspOf st'.data = B + 8#64 ∧
+    Eventually (Host.step) (fun st' => st'.pc = Host.addrOf (k + 425) ∧ rspOf st'.data = B + 8#64 ∧
       st'.data.df = st.data.df ∧ reg st'.data .rbx = it ∧ reg st'.data .r12 = s ∧
       reg st'.data .rbp = reg st.data .rbp ∧ Released p st.data.dmem st'.data.dmem) st := by
   have load : ∀ {o : Nat} {v : BitVec 64}, WordAt st.data.dmem (B + BitVec.ofNat 64 o) 8 v.toNat →

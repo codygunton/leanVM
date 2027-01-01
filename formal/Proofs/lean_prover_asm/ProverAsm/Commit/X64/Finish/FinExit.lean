@@ -299,7 +299,7 @@ theorem ftail_done {Full : Prop} (h : FinishPre rt S lanes σ0 st np up ups fp m
     (hhand : ∀ i < 32 * lenOf st, σ0.own (np' + BitVec.ofNat 64 i) ∨ Unm m0 (np' + BitVec.ofNat 64 i) ∨
       Xf st np (np' + BitVec.ofNat 64 i))
     (hapD : ∀ x ∈ fDrop st up ups f nf, 0 < x.2 → Apart np' (32 * lenOf st) x.1 x.2) :
-    Eventually (step1 Host.exe) (FDone rt Full S σ0 st np up ups fp m0) s := by
+    Eventually (Host.step) (FDone rt Full S σ0 st np up ups fp m0) s := by
   have hrt := fpre_rt h
   obtain ⟨hS0, hS1⟩ := stack_facts hrt
   have hB := fpre_b h

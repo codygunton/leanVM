@@ -53,8 +53,8 @@ def HCall (W : MachineState → Prop) (c : Call) (k : Nat) : Prop :=
   ∀ m : MachineData, retOf m = Host.addrOf (k + 60) → reg m .rdx = 24#64 →
     reg m .rdi = c.ps + BitVec.ofNat 64 proofOff →
     ReservePreFor 1 1 false c.rt c.S c.σ c.h.proof m →
-    (∀ st2, RetCase c m st2 → Eventually (step1 Host.exe) (Ret c) st2) →
-    Eventually (step1 Host.exe) (DoneW W c) ⟨m, Kraken.Labels.label! reserveSym⟩
+    (∀ st2, RetCase c m st2 → Eventually (Host.step) (Ret c) st2) →
+    Eventually (Host.step) (DoneW W c) ⟨m, Kraken.Labels.label! reserveSym⟩
 
 /-- `ReserveSpec`: the stops are `AtStop`. -/
 theorem HCall.of_spec {c : Call} {k : Nat} (hR : ReserveSpec c.rt c.S) : HCall AtStop c k :=
@@ -74,7 +74,7 @@ theorem reserve_leaf (hp : Placed code k) {c : Call} {W : MachineState → Prop}
     (hrdi : S.reg .rdi = some (.ptr 1 240)) (hrsi : S.reg .rsi = some (.load 1 256 8))
     (hrdx : S.reg .rdx = some (.lit 24)) (hrsp : S.reg .rsp = some (.ptr 0 296))
     (hfw : ∀ j < 240, findWrite 1 j S.mem = storedAt cc j) :
-    Eventually (step1 Host.exe) (DoneW W c) st1 := by
+    Eventually (Host.step) (DoneW W c) st1 := by
   have h5 : g 5 = c.ps := hA.fixed.regs .rdi
   have h4 : g 4 = reg c.m0 .rsi := hA.fixed.regs .rsi
   have hwf := hA.wf

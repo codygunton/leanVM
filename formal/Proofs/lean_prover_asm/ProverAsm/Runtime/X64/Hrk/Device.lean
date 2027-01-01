@@ -446,7 +446,7 @@ theorem dwalk (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hp : NativeRustcX64.Pl
     (cont : ∀ lf ∈ lv, ∀ st', lf.Holds (env mi st.data (Host.addrOf (k + j)).toBitVec) k st' →
       Kept st.data.dmem st'.data.dmem →
       SameOutside st.data.dmem st'.data.dmem (InLim (env mi st.data (Host.addrOf (k + j)).toBitVec) lim) →
-      Eventually (step1 Host.exe) Q st') : Eventually (step1 Host.exe) Q st := by
+      Eventually (Host.step) Q st') : Eventually (Host.step) Q st := by
   refine walk_run hp hw (env_wf he hS hM.run) (rets_ok hret rfl) hpc (cut_match (regs_ok hM.regs) (fun w hw ↦ ?_) hv) lim
     (fun lf hlf ↦ List.all_eq_true.mp hlim lf hlf) cont
   rcases List.mem_append.mp hw with hw | hw
@@ -475,7 +475,7 @@ theorem end_ok (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hM : Mid rt S σ0 mi 
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 464 8).eval (env mi m ret)))
     (h : ∃ w, WordAt st.data.dmem (sa mi 136) 4 w ∧ (w = 0 ∧ WordAt st.data.dmem (sa mi 24) 8 0 ∨
       ∃ v : BitVec 64, v ≠ 0#64 ∧ WordAt st.data.dmem (sa mi 24) 8 v.toNat ∧ (PathMaskAt mi.dmem → OpenFailed V e))) :
-    Eventually (step1 Host.exe) (Goal N V e rt S σ0 mi m1) st := by
+    Eventually (Host.step) (Goal N V e rt S σ0 mi m1) st := by
   have ld : ∀ {o : Nat} {x : BitVec 64}, (o, x) ∈ saves m1 → o ≤ 640 →
       (Sym.load 0 o 8).eval (env mi m ret) = x :=
     fun {o x} h hle ↦ load_reg (a := sa mi (640 - o)) (sa_add hle) (hM.saved (o, x) h)
@@ -590,7 +590,7 @@ theorem err_written {S1 : SState} {ret : BitVec 64} {t : Sym} (hm : Match (env m
 theorem dev_back (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hp : NativeRustcX64.Placed code k) {st : MachineState}
     (hpc : st.pc = Host.addrOf (k + 45)) (hM : Mid rt S σ0 mi m1 σ st.data)
     (h : WordAt st.data.dmem (sa mi 224) 4 0 ∨ WordAt st.data.dmem (sa mi 224) 4 1 ∧ ∃ v : BitVec 64, v ≠ 0#64 ∧
-      WordAt st.data.dmem (sa mi 216) 8 v.toNat ∧ (PathMaskAt mi.dmem → OpenFailed V e)) : Eventually (step1 Host.exe) (Goal N V e rt S σ0 mi m1) st := by
+      WordAt st.data.dmem (sa mi 216) 8 v.toNat ∧ (PathMaskAt mi.dmem → OpenFailed V e)) : Eventually (Host.step) (Goal N V e rt S σ0 mi m1) st := by
   have hB := he.base
   have tag : ∀ t : Nat, t < 2 ^ 32 → WordAt st.data.dmem (sa mi 224) 4 t →
       ∀ w ∈ [(⟨0, 416, 4, .lit t⟩ : Write)], ∀ i < w.n,
@@ -663,7 +663,7 @@ theorem vec_ok (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hp : NativeRustcX64.P
     (hpc : st.pc = Host.addrOf (k + 26)) (hM : Mid rt S σ0 mi m1 σ st.data)
     (hv0 : Two st.data .mm0 0 ones) (hv1 : Two st.data .mm1 0 0) (hv2 : Two st.data .mm2 ones ones)
     (hv3 : Two st.data .mm3 ones 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 35) ∧ Mid rt S σ0 mi m1 σ st'.data ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 35) ∧ Mid rt S σ0 mi m1 σ st'.data ∧
       (PathMaskAt mi.dmem → Two st'.data .mm0 signs signs)) st := by
   have hB := he.base
   refine (step_zx hp hpc).bind fun st1 ⟨hpc1, hr1, hd1, hf1, hg1, hz1⟩ ↦ ?_
@@ -688,7 +688,7 @@ theorem vec_ok (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hp : NativeRustcX64.P
   -- The packed word.
   have fin : ∀ st3 : MachineState, st3.pc = Host.addrOf (k + 34) → Mid rt S σ0 mi m1 σ st3.data →
       (PathMaskAt mi.dmem → Two st3.data .mm0 tops tops) →
-      Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 35) ∧ Mid rt S σ0 mi m1 σ st'.data ∧
+      Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 35) ∧ Mid rt S σ0 mi m1 σ st'.data ∧
         (PathMaskAt mi.dmem → Two st'.data .mm0 signs signs)) st3 := fun st3 hpc3 hM3 ht ↦
     (step_pack hp hpc3).bind fun st4 ⟨hpc4, hr4, hd4, hf4, hz4⟩ ↦
       .done _ ⟨hpc4, hM3.same hr4 hd4 hf4, fun h ↦ hz4 (ht h)⟩
@@ -754,8 +754,8 @@ theorem dev_body (he : Pre rt S σ0 mi m1) (hS : 640 + (80 + S0) ≤ S) (hp : Na
     (hpc : st.pc = Host.addrOf (k + 26)) (hM : Mid rt S σ0 mi m1 σ st.data)
     (hv0 : Two st.data .mm0 0 ones) (hv1 : Two st.data .mm1 0 0) (hv2 : Two st.data .mm2 ones ones)
     (hv3 : Two st.data .mm3 ones 0) (hx : Z (rspOf mi - 640#64 - 80#64))
-    {q : Nat} (K : ∀ q F', Seen.Le F F' → ∀ r, r.pc = retOf m1 ∧ rspOf r.data = rspOf m1 + 8#64 ∧ Post F' e rt S σ0 mi m1 r.data → Eventually (step1 Host.exe) (E q F') r) :
-    Eventually (step1 Host.exe) (E q F) st := by
+    {q : Nat} (K : ∀ q F', Seen.Le F F' → ∀ r, r.pc = retOf m1 ∧ rspOf r.data = rspOf m1 + 8#64 ∧ Post F' e rt S σ0 mi m1 r.data → Eventually (Host.step) (E q F') r) :
+    Eventually (Host.step) (E q F) st := by
   have hS' : 640 ≤ S := by omega
   have hB := he.base
   have h1 := hB.rt.1.1
@@ -852,8 +852,8 @@ theorem dev_ok (hS : 640 + (80 + S0) ≤ S) (hp : NativeRustcX64.Placed code k)
     (hpi : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.IsInterrupted.code ki) {W : Seen} {A : Label → Int64 → Prop} (hA : A "open64" (Host.addrOf (ko + 95)))
     (hW : HrkCallsWith rt Cm U S0 e W) {Z : BitVec 64 → Prop} {E D : Nat → Seen → MachineState → Prop} (hX : Keeps rt Cm U I W A e Z E D) {F : Seen} {st : MachineState}
     (hpc : st.pc = Kraken.label! hrkDeviceClosure) (he : Pre rt S σ0 mi st.data) (hx : Z (rspOf mi - 640#64 - 80#64))
-    {q : Nat} (K : ∀ q F', Seen.Le F F' → ∀ r, r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Post F' e rt S σ0 mi st.data r.data → Eventually (step1 Host.exe) (E q F') r) :
-    Eventually (step1 Host.exe) (E q F) st := by
+    {q : Nat} (K : ∀ q F', Seen.Le F F' → ∀ r, r.pc = retOf st.data ∧ rspOf r.data = rspOf st.data + 8#64 ∧ Post F' e rt S σ0 mi st.data r.data → Eventually (Host.step) (E q F') r) :
+    Eventually (Host.step) (E q F) st := by
   have hS' : 640 ≤ S := by omega
   have hB := he.base
   have h1 := hB.rt.1.1

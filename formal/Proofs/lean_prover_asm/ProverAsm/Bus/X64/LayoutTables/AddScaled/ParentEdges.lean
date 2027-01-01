@@ -85,7 +85,7 @@ omit [TakesAlloc Stp] in
 theorem us6_step (hp : Placed code k)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us6 (PSp rt S σ0 m0 f g tf tg false CMid) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0)
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0)
       (Hp σ0 m0) us7 (PSp rt S σ0 m0 f g tf tg false CMid) g'' st' (rtRel σ0.own) ∧ μ (.us 7) g'' < μ (.us 6) g') st :=
           by
   have hc : Std0 us6 = true := by decide +kernel
@@ -122,7 +122,7 @@ theorem us7_step (hp : Placed code k) {Sr : Nat} (hcpy : MemcpySpec rt Sr) (hSr 
     (hpre : AddScaledPre rt S σ0 f g tf tg m0)
     (hA : At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us7 (PSp rt S σ0 m0 f g tf tg false CMid) g' st
         (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us8
+    Eventually (Host.step) (fun st' => ∃ g'', At2 k m0 368 (Out 368 (xs0 m0 tf) σ0 S m0) (Hp σ0 m0) us8
       (PSp rt S σ0 m0 f g tf tg false (CNew 0 fun _ _ _ _ => True)) g'' st' (rtRel σ0.own) ∧ μ (.us 8) g'' < μ
           (.us 7) g') st := by
   have hS : 368 ≤ S := by omega

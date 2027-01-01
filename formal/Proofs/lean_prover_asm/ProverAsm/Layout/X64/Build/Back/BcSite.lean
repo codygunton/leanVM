@@ -349,7 +349,7 @@ theorem pub5_step (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.C
     κ
     g0 dS wins b l σ ba)
     (H : Pub5 rt S σ0 T pool wp cell sc a cd tb m0 g0 dS wins b l σ ba w st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2581J (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (bcF a)
+    Eventually (Host.step) (fun st' ↦ ∃ g, AtT cd m0 c2581J (BackF Q rt S σ0 T pool wp cell sc a cd tb m0 (bcF a)
         (freed1 a)) g st') st := by
   obtain ⟨hT, hN2, g, hA, G, hN⟩ := H
   have hS8 : 8 ≤ S := by omega
@@ -423,7 +423,7 @@ theorem d5_run (hp : Placed code cd) (hpC : Placed ProverX64V3Clmul.Witness.Clos
     (hSd48 : 48 ≤ Sd)
     (hSd : Sd + drainFrame + 8 ≤ S) (hbud : rt.budget ≤ Sd + drainFrame) {P : (Nat → BitVec 64) → MachineData → Prop}
     (hA : AtT cd m0 c2382 P g st) (C : C5 Q rt S σ0 T pool wp cell sc a cd tb m0 κ g st.data wins b l σ ba) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g, AtT cd m0 c2581J (BackF Q rt S σ0 T pool wp cell sc a cd tb
+    Eventually (Host.step) (fun st' ↦ ∃ g, AtT cd m0 c2581J (BackF Q rt S σ0 T pool wp cell sc a cd tb
         m0 (bcF a) (freed1 a)) g st')
       st := by
   have hS8 : 8 ≤ S := by omega

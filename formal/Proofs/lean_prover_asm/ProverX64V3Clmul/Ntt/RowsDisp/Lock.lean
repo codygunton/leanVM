@@ -143,7 +143,7 @@ variable [Host] {k : Nat} {X : PubSite} {c : Call} {ls : Nat → BitVec 64 × Na
 theorem PoolSite.opened {st : MachineState} (h : PoolSite X c ls σ st.data)
     (hk : NativeRustcX64.Placed code k) (hX : X.Ok) (hp : Pre X c)
     (hpc : st.pc = Host.addrOf (k + X.start)) :
-    Eventually (step1 Host.exe) (fun o => o.pc = Host.addrOf (k + X.opens) ∧ Opened X c st.data o.data)
+    Eventually (Host.step) (fun o => o.pc = Host.addrOf (k + X.opens) ∧ Opened X c st.data o.data)
       st := by
   have hpanicNw := hp.panicNw
   have hSA := hp.entry.shared

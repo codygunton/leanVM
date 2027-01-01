@@ -95,7 +95,7 @@ theorem set_start_of (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
     (hway : 2 ≤ C.T → PoolWayNew rt C m σF l st.data.dmem ∧ LinesOff C l .set)
     (hpc : st.pc = Host.addrOf (K0 + b260Offset)) (hrsp : reg st.data .rsp = C.F) (hdf : st.data.df = false)
     (hrbx : reg st.data .rbx = C.sf) (hr14 : reg st.data .r14 = (C.Q .mul).pp) :
-    Eventually (step1 Host.exe) (SetStartAt K0 rt S C m st.data σF l) st :=
+    Eventually (Host.step) (SetStartAt K0 rt S C m st.data σF l) st :=
   (tab_start_in h (by decide) (setSeg_placed hcode) set_entCode rfl x hpc hrsp hdf hrbx hr14).mono
     fun _ ⟨hy, h', hhdr, w8, hit0, hitO, gap⟩ ↦ ⟨hy, h', hhdr, w8, hit0, hitO, gap, hway⟩
 
@@ -104,7 +104,7 @@ theorem set_start_of (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m
 runtime state `σL` and the lines `l`. No contract is called. -/
 theorem append_setStart_at (hcode : Placed code K0) (h : AppendCallSite rt S Sw Sd C m) {st : MachineState}
     {m0 : MachineData} {l : Nat → BitVec 64 × Nat} (hs : AtMDropped K0 rt S C m m0 l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ σL, SetStartAt K0 rt S C m st.data σL l st') st := by
+    Eventually (Host.step) (fun st' ↦ ∃ σL, SetStartAt K0 rt S C m st.data σL l st') st := by
   obtain ⟨σF, x, hway, hpc, hrsp, hdf, hrbx, hr14⟩ := AtTDroppedAt.tabIn hs fun _ hq ↦ hq
   exact (set_start_of hcode h x (fun hT ↦ ⟨(hway hT).1, hs.linesOff hT⟩) hpc hrsp hdf hrbx hr14).mono fun _ h' ↦ ⟨σF, h'⟩
 
@@ -114,7 +114,7 @@ entry (`Stp`). -/
 theorem append_setTasks_at {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (h : AppendCallSite rt S Sw Sd C m) {m0 : MachineData} {σL : RtState} {st : MachineState}
     {l : Nat → BitVec 64 × Nat} (hs : SetStartAt K0 rt S C m m0 σL l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ SetEndAt K0 rt S C m m0 σL l st' ∨ Stp st') st := by
+    Eventually (Host.step) (fun st' ↦ SetEndAt K0 rt S C m m0 σL l st' ∨ Stp st') st := by
   obtain ⟨hy, hcut, hhdr, -, hit, hown, g, hw⟩ := hs
   have fin : ∀ st', TEnd .set (K0 + b260Offset) rt S m0 σL m0.dmem C.F (setK C) (fun _ ↦ False) [] (C.Q .set)
       (C.start .set) C.it C.sf st' → SetEndAt K0 rt S C m m0 σL l st' := fun st' ht ↦
@@ -133,7 +133,7 @@ dispatch and frees, then the `SET` table's entry and tasks' loop, to its end (`S
 theorem mul_xdropped_setTasks {Stp : MachineState → Prop} [AllocEnds Stp] (hcode : Placed code K0) (hgrow : GrowOneStopFor Stp eventGrowOneSym 32 8 rt S)
     (hmal : MallocSpec rt S) (hres : ReserveStopFor Stp coreReserveSym 24 8 rt S) (hfree : FreeSpec rt S)
     (h : AppendCallSite rt S Sw Sd C m) {st : MachineState} (hs : AtXDropped K0 rt S C m st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ m0 σL, SetEndAt K0 rt S C m m0 σL C.lines st') ∨
+    Eventually (Host.step) (fun st' ↦ (∃ m0 σL, SetEndAt K0 rt S C m m0 σL C.lines st') ∨
       (∃ σT d0, MPool K0 rt S m (mulKr C m) (mulCtx C σT d0) C.T st') ∨ Stp st') st := by
   refine (mul_xdropped_drop (Stp := Stp) hcode hgrow hmal hres hfree h hs).bind fun st1 h1 ↦ ?_
   rcases h1 with h1 | h1 | h1

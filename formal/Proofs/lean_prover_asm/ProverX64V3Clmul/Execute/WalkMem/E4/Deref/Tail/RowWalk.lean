@@ -109,8 +109,8 @@ theorem rowWalk {D : PushCode} (hW : RowWalksAt D) (hj : D.j < 6) (hpl : Placed 
       (∀ f ∈ rowFields e [u0, u1, u2] ub,
         WordAt st.data.dmem (Q + BitVec.ofNat 64 (24 * r) + BitVec.ofNat 64 f.1) f.2.1 f.2.2) →
       reg st.data .rdi = BitVec.ofNat 64 pc → reg st.data D.rK = reg y D.rK →
-      Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨y, Host.addrOf (k + D.i0)⟩ := by
+      Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨y, Host.addrOf (k + D.i0)⟩ := by
   obtain ⟨⟨S0, w5330, hmem1, hrsp1, hbx1, hbp1, h13a, hK1, h12a⟩,
     ⟨S1, S1', l, w5335, hmem2, hrsp2, h15b, hbxb, h13b, hbpb, hK2, h12b⟩,
     ⟨S2, w5340, hw3, hrsp3, hrdi3, hK3, hwc, hwl, hw0, hw4, hw8, hw12, hw16, hw20⟩⟩ := hW

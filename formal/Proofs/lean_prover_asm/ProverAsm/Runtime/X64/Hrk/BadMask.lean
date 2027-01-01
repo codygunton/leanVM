@@ -84,7 +84,7 @@ variable [Host] {V : Seen} {rt : Runtime} {S : Nat} {σ0 σ : RtState} {mi m1 m 
 
 /-- `vpacksswb` on the word of the failed test. -/
 theorem step_pack_bad (hp : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 34)) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 35) ∧ st'.data.regs = st.data.regs ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 35) ∧ st'.data.regs = st.data.regs ∧
       st'.data.dmem = st.data.dmem ∧ st'.data.df = st.data.df ∧
       (Two st.data .mm0 0 tops → Two st'.data .mm0 halves halves)) st := by
   obtain ⟨m, pc⟩ := st
@@ -109,7 +109,7 @@ theorem end_bad (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hM : Mid rt S σ0 mi
     (hpc : st.pc = Int64.ofBitVec ((Sym.load 0 464 8).eval (env mi m ret)))
     (h2 : WordAt st.data.dmem (sa mi 136) 4 2) (h : ∃ w, WordAt st.data.dmem (sa mi 136) 4 w ∧ (w = 0 ∧ WordAt st.data.dmem (sa mi 24) 8 0 ∨
       ∃ v : BitVec 64, v ≠ 0#64 ∧ WordAt st.data.dmem (sa mi 24) 8 v.toNat ∧ (PathMaskAt mi.dmem → OpenFailed V e))) :
-    Eventually (step1 Host.exe) (GoalB V e rt S σ0 mi m1) st := by
+    Eventually (Host.step) (GoalB V e rt S σ0 mi m1) st := by
   have ld : ∀ {o : Nat} {x : BitVec 64}, (o, x) ∈ saves m1 → o ≤ 640 →
       (Sym.load 0 o 8).eval (env mi m ret) = x :=
     fun {o x} h hle ↦ load_reg (a := sa mi (640 - o)) (sa_add hle) (hM.saved (o, x) h)
@@ -137,7 +137,7 @@ theorem end_bad (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hM : Mid rt S σ0 mi
 /-- **The test of the path fails.** -/
 theorem vec_bad (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hb : BadMask mi.dmem) (hp : NativeRustcX64.Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 26)) (hM : Mid rt S σ0 mi m1 σ st.data)
     (hv0 : Two st.data .mm0 0 ones) (hv1 : Two st.data .mm1 0 0) (hv2 : Two st.data .mm2 ones ones) (hv3 : Two st.data .mm3 ones 0) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 35) ∧ Mid rt S σ0 mi m1 σ st'.data ∧ Two st'.data .mm0 halves halves) st := by
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 35) ∧ Mid rt S σ0 mi m1 σ st'.data ∧ Two st'.data .mm0 halves halves) st := by
   have hB := he.base
   refine (step_zx hp hpc).bind fun st1 ⟨hpc1, hr1, hd1, hf1, hg1, hz1⟩ ↦ ?_
   have hM1 := hM.same hr1 hd1 hf1
@@ -203,7 +203,7 @@ theorem vec_bad (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hb : BadMask mi.dmem
 /-- **The body with these bytes**: the error of a path with a zero byte, and the state's word `2`. -/
 theorem body_bad (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hb : BadMask mi.dmem) (hp : NativeRustcX64.Placed code k) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 26)) (hM : Mid rt S σ0 mi m1 σ st.data)
     (hv0 : Two st.data .mm0 0 ones) (hv1 : Two st.data .mm1 0 0) (hv2 : Two st.data .mm2 ones ones) (hv3 : Two st.data .mm3 ones 0) :
-    Eventually (step1 Host.exe) (GoalB V e rt S σ0 mi m1) st := by
+    Eventually (Host.step) (GoalB V e rt S σ0 mi m1) st := by
   have hB := he.base
   refine (vec_bad he hS hb hp hpc hM hv0 hv1 hv2 hv3).bind fun st3 ⟨hpc3, hM3, hv⟩ ↦ ?_
   refine dwalk he hS hp hM3 (vs := [vatom .mm0]) (kn := []) w35 45 [(0, 0, 8), (1, 0, 32), (3, 0, 4)] rfl rfl hpc3
@@ -239,7 +239,7 @@ theorem body_bad (he : Pre rt S σ0 mi m1) (hS : 640 ≤ S) (hb : BadMask mi.dme
 theorem dev_bad (hS : 640 ≤ S) (hb : BadMask mi.dmem) (hp : NativeRustcX64.Placed code k)
     {st : MachineState}
     (hpc : st.pc = Kraken.label! hrkDeviceClosure) (he : Pre rt S σ0 mi st.data) :
-    Eventually (step1 Host.exe) (GoalB V e rt S σ0 mi st.data) st := by
+    Eventually (Host.step) (GoalB V e rt S σ0 mi st.data) st := by
   have hS' : 640 ≤ S := hS
   have hB := he.base
   have h1 := hB.rt.1.1
@@ -375,7 +375,7 @@ variable [Host] {V : Seen} {rt : Runtime} {S S0 : Nat} {σ : RtState} {st0 : Mac
 theorem init_bad (hS : 720 + S0 ≤ S) (hb : BadMask st0.dmem) (hp : NativeRustcX64.Placed code k) (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd)
     (hO : OnceCallStateSpec rt (544 + S0)) {st : MachineState} (h0 : st.data = st0) (hpc : st.pc = Host.addrOf (k + 0))
     (hB : Base rt S σ st.data) (hdev : WordAt st.data.dmem (la hrkDevice) 4 3) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = retOf st0 ∧ rspOf st'.data = rspOf st0 + 8#64 ∧ Post V e rt S σ st0 st'.data ∧ reg st'.data .rax ≠ 0#64) st := by
+    Eventually (Host.step) (fun st' ↦ st'.pc = retOf st0 ∧ rspOf st'.data = rspOf st0 + 8#64 ∧ Post V e rt S σ st0 st'.data ∧ reg st'.data .rax ≠ 0#64) st := by
   subst h0
   have hof : onceFrame = 112 := rfl
   have h1 := hB.rt.1.1
@@ -492,7 +492,7 @@ variable [Host] {rt : Runtime} {S S0 : Nat} {σ0 σ : RtState} {m0 : MachineData
 /-- **The way to `/dev/urandom` with these bytes** ends at `unwrap_failed`. -/
 theorem urandom_bad (he : Entry rt S σ0 m0) (hS : 832 + S0 ≤ S) (hb : BadCall m0.dmem) (hp : NativeRustcX64.Placed code k) (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn)
     (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd) (hO : OnceCallStateSpec rt (544 + S0)) {st : MachineState} (hpc : st.pc = Host.addrOf (k + 112)) (hM : Mid rt S σ0 m0 σ st.data)
-    (h3 : WordAt st.data.dmem (la hrkDevice) 4 3) : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! unwrapFailedLabel) st := by
+    (h3 : WordAt st.data.dmem (la hrkDevice) 4 3) : Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! unwrapFailedLabel) st := by
   have hS1 : 112 ≤ S := by omega
   refine mwalk he hS1 hp hM.toBody none (fun _ h ↦ nomatch h) w112b 117 [(0, 0, 64)] rfl rfl hpc (body_ok hM.toBody)
     trivial (known_word rfl (by decide) h3) fun lf hlf st1 h hk hs ↦ ?_
@@ -532,7 +532,7 @@ open Main in
 /-- **`hashmap_random_keys` gives up**: from each state of its precondition with `BadCall` it comes to `unwrap_failed`. -/
 theorem leaf_bad (hS : 832 ≤ S) (hp : NativeRustcX64.Placed ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code k) (hpn : NativeRustcX64.Placed ProverX64V3Clmul.Isa.ErrorError.code kn)
     (hpd : NativeRustcX64.Placed ProverX64V3Clmul.Runtime.DeviceInit.code kd) (hpc : NativeRustcX64.Placed ProverX64V3Clmul.Isa.OnceCall.code kc) {st : MachineState}
-    (h0 : st.pc = Kraken.label! hashmapRandomKeysLabel) (hm : LeafPre rt S σ0 st.data) (hb : BadCall st.data.dmem) : Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Kraken.label! unwrapFailedLabel) st := by
+    (h0 : st.pc = Kraken.label! hashmapRandomKeysLabel) (hm : LeafPre rt S σ0 st.data) (hb : BadCall st.data.dmem) : Eventually (Host.step) (fun st' ↦ st'.pc = Kraken.label! unwrapFailedLabel) st := by
   have hS1 : 112 ≤ S := by omega
   have he : Entry rt S σ0 st.data := ⟨Base.of_pre hm, hm.2.2.1.1⟩
   have hO : OnceCallStateSpec rt (544 + 0) := OnceWalk.onceCallState_spec hpc

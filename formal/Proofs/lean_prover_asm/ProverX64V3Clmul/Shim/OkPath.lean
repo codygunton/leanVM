@@ -134,7 +134,7 @@ theorem g73_eq {dp : DataMem} {rb pend : List HeapBlock} {L F : Nat} {g : Nat �
 theorem long_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH afterFree105 (QLong C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (Host.step) (Final C c x) s := by
   obtain ⟨bs, hres, hlt, hp⟩ := hA.p
   have hW := hp.W_ok hres
   simp only [hlt, ↓reduceIte] at hW
@@ -148,10 +148,10 @@ theorem long_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
 status `3`. -/
 theorem okPath_final (H : Hyp PR c x R r) {dp : DataMem} {rb : List HeapBlock}
     (KF : ∀ g s, At2 c.k c.m0 frameSize c.Out NoH fits (QFits C c x r dp rb) g s (rtRel c.σ₀.own) →
-      Eventually (step1 Host.exe) (Final C c x) s)
+      Eventually (Host.step) (Final C c x) s)
     {g : Nat → BitVec 64} {s : MachineState}
     (hA : At2 c.k c.m0 frameSize c.Out NoH okPath (QOk C c x r dp rb) g s (rtRel c.σ₀.own)) :
-    Eventually (step1 Host.exe) (Final C c x) s := by
+    Eventually (Host.step) (Final C c x) s := by
   obtain ⟨hp, bs, hres⟩ := hA.p
   obtain ⟨h3, hle1, -, -, hrb⟩ := ok_res hp hres
   have h73 := g73_eq hp hres

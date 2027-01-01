@@ -42,8 +42,8 @@ theorem leaf_E (hX : X.Ok) (B : BdN X s n) (hA : X.At A nb Q g st) (hA0 : A.rs =
     (hm : Match (A.envAt X.c.k g st.data) S st'.data) (hc : lbS.eval (A.envAt X.c.k g st.data) = true)
     (hpc : st'.pc = Host.addrOf (X.c.k + 1862)) (hok : edgeOk2 [] A rs0 13 S [] = true)
     (hcv : (A.dirty ++ []).all (covered [] [] A rs0) = true)
-    (kE : BdDone p mm n s s → ∀ g' st', X.At rs0 nb (RsQ b n s p mm) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st' := by
+    (kE : BdDone p mm n s s → ∀ g' st', X.At rs0 nb (RsQ b n s p mm) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st' := by
   obtain ⟨hO, h299, -, -, -, h302⟩ := hQ
   have h := of_decide_eq_true ((last_bd (E := A.envAt X.c.k g st.data) h299 hO.2.1 hO.2.2.1 (by omega) B.lt
       hi).symm.trans hc)
@@ -59,8 +59,8 @@ theorem leaf_N (hT : Twin F C P) (hX : X.Ok) (B : BdN X s n) (hnb : (b, 8 * (s +
     (hm : Match (A.envAt X.c.k g st.data) S st'.data) (hc : lbS.eval (A.envAt X.c.k g st.data) = false)
     (hpc : st'.pc = Host.addrOf (X.c.k + F.i)) (hok : edgeOk2 σFs1 A F 13 S [] = true)
     (hcv : (A.dirty ++ []).all (covered σFs1 [] A F) = true)
-    (kN : i + 1 < s → ∀ g' st', X.At F nb (FrQ b n s p mm hd (i + 1)) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st' := by
+    (kN : i + 1 < s → ∀ g' st', X.At F nb (FrQ b n s p mm hd (i + 1)) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st' := by
   obtain ⟨-, -, ⟨σ, hS⟩, -⟩ := hA.p
   obtain ⟨hO, h299, h303, h300, h301, h302⟩ := hQ
   have h := of_decide_eq_false ((last_bd (E := A.envAt X.c.k g st.data) h299 hO.2.1 hO.2.2.1 (by omega) B.lt
@@ -103,10 +103,10 @@ theorem to_C (hT : Twin F C P) (hX : X.Ok) (hA : X.At A nb Q g st) (hA0 : A.rs =
 /-- **A middle bound** (1782, 1826): nothing of its frame at or above `LOW`, or its first cell. -/
 theorem F_step (hT : Twin F C P) (hX : X.Ok) (N : FrN X p n) (B : BdN X s n) (hnb : (b, 8 * (s + 1)) ∈ nb) (hi : i < s)
     (hA : X.At F nb (FrQ b n s p mm hd i) g st)
-    (kE : BdDone p mm n s s → ∀ g' st', X.At rs0 nb (RsQ b n s p mm) g' st' → Eventually (step1 Host.exe) R st')
-    (kN : i + 1 < s → ∀ g' st', X.At F nb (FrQ b n s p mm hd (i + 1)) g' st' → Eventually (step1 Host.exe) R st')
-    (kC : ∀ c g' st', X.At C nb (FcQ b n s p mm hd i c) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kE : BdDone p mm n s s → ∀ g' st', X.At rs0 nb (RsQ b n s p mm) g' st' → Eventually (Host.step) R st')
+    (kN : i + 1 < s → ∀ g' st', X.At F nb (FrQ b n s p mm hd (i + 1)) g' st' → Eventually (Host.step) R st')
+    (kC : ∀ c g' st', X.At C nb (FcQ b n s p mm hd i c) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨hgs, -, -, hQ, hdn⟩ := hA.p
   have hrs : F.rs = baseRs ++ [(303, 8)] := by rcases hT with ⟨rfl, -, -⟩ | ⟨rfl, -, -⟩ <;> rfl
   have hb : (F.envAt X.c.k g st.data).base 13 = g 303 := by
@@ -120,7 +120,7 @@ theorem F_step (hT : Twin F C P) (hX : X.Ok) (N : FrN X p n) (B : BdN X s n) (hn
   have cell : ∀ {U : SState} {st' : MachineState}, Match (F.envAt X.c.k g st.data) U st'.data →
       (SBool.not (.cmp .ult .W32 mxS feS)).eval (F.envAt X.c.k g st.data) = false → st'.pc = Host.addrOf (X.c.k + C.i) →
       edgeOk2 σFs2 F C 13 U [] = true → (F.dirty ++ []).all (covered σFs2 [] F C) = true →
-      Eventually (step1 Host.exe) R st' := fun hm hc hpc hok hcv ↦ by
+      Eventually (Host.step) R st' := fun hm hc hpc hok hcv ↦ by
     have h' := E.none.symm.trans hc
     simp only [Bool.not_eq_false', decide_eq_true_eq] at h'
     exact kC _ _ _ (to_C hT hX hA hrs hm hpc (σs := σFs2) (by decide) hok hcv
@@ -194,11 +194,11 @@ theorem set308 (hT : Twin F C P) (hA : X.At C nb (FcQ b n s p mm hd i c) g st) (
 /-- **A cell of a middle bound's frame** (1803, 1847): untouched past the cells' count, or its page. -/
 theorem C_step (hT : Twin F C P) (hX : X.Ok) (M : MemL X mm hd) (hcl : mm.Clean) (N : FrN X p n) (B : BdN X s n)
     (hnb : (b, 8 * (s + 1)) ∈ nb) (hi : i < s) (hA : X.At C nb (FcQ b n s p mm hd i c) g st)
-    (kE : BdDone p mm n s s → ∀ g' st', X.At rs0 nb (RsQ b n s p mm) g' st' → Eventually (step1 Host.exe) R st')
-    (kN : i + 1 < s → ∀ g' st', X.At F nb (FrQ b n s p mm hd (i + 1)) g' st' → Eventually (step1 Host.exe) R st')
-    (kC : ∀ g' st', X.At C nb (FcQ b n s p mm hd i (c + 1)) g' st' → Eventually (step1 Host.exe) R st')
-    (kP : ∀ g' st', X.At P nb (FpQ b n s p mm hd i c) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kE : BdDone p mm n s s → ∀ g' st', X.At rs0 nb (RsQ b n s p mm) g' st' → Eventually (Host.step) R st')
+    (kN : i + 1 < s → ∀ g' st', X.At F nb (FrQ b n s p mm hd (i + 1)) g' st' → Eventually (Host.step) R st')
+    (kC : ∀ g' st', X.At C nb (FcQ b n s p mm hd i (c + 1)) g' st' → Eventually (Host.step) R st')
+    (kP : ∀ g' st', X.At P nb (FpQ b n s p mm hd i c) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   replace hA := set308 hT hA (cellAddr hd.pg c)
   generalize setG g 308 (cellAddr hd.pg c) = g at hA
   obtain ⟨-, -, ⟨σ, hS⟩, hQ, h308⟩ := hA.p
@@ -237,7 +237,7 @@ theorem C_step (hT : Twin F C P) (hX : X.Ok) (M : MemL X mm hd) (hcl : mm.Clean)
       (SBool.or (.cmp .ult .W64 (.var 300) (.var 304)) (.cmp .eq .W64 (.var 300) (.var 304))).eval
         (C.envAt X.c.k g st.data) = false → st'.pc = Host.addrOf (X.c.k + P.i) →
       edgeOk2 σFc4 C P 13 U [] = true → (C.dirty ++ []).all (covered σFc4 [] C P) = true →
-      Eventually (step1 Host.exe) R st' := fun {U st'} hm hc hpc hok hcv ↦ by
+      Eventually (Host.step) R st' := fun {U st'} hm hc hpc hok hcv ↦ by
     obtain ⟨hlt', hpg⟩ := below hc
     obtain ⟨hw, hwin⟩ := M.slot hX hS hpg
     obtain ⟨-, hcw⟩ := M.cell hX hS hlt'
@@ -309,12 +309,12 @@ theorem P_step (hT : Twin F C P) (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + w
     (N : FrN X p n) (B : BdN X s n) (hi : i < s) (hi1 : 1 ≤ i)
     (hA : X.At P [(b, 8 * (s + 1))] (FpQ b n s p mm hd i c) g st)
     (kE : BdDone p mm n s s → ∀ g' st', X.At rs0 [(b, 8 * (s + 1))] (RsQ b n s p mm) g' st' →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kN : i + 1 < s → ∀ g' st', X.At F [(b, 8 * (s + 1))] (FrQ b n s p mm hd (i + 1)) g' st' →
-      Eventually (step1 Host.exe) R st')
-    (kC : ∀ g' st', X.At C [(b, 8 * (s + 1))] (FcQ b n s p mm hd i (c + 1)) g' st' → Eventually (step1 Host.exe) R st')
-    (kD : ¬ BdDone p mm n s s → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st')
+    (kC : ∀ g' st', X.At C [(b, 8 * (s + 1))] (FcQ b n s p mm hd i (c + 1)) g' st' → Eventually (Host.step) R st')
+    (kD : ¬ BdDone p mm n s s → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨-, -, ⟨σ, hS⟩, hQ, hlt', h308⟩ := hA.p
   have hF := hQ.1.1
   obtain ⟨-, -, -, hlt, hmx, -⟩ := id hQ
@@ -353,7 +353,7 @@ theorem P_step (hT : Twin F C P) (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + w
   have fail : ∀ {U : SState} {st' : MachineState}, touched (mm.cells c) ≠ false →
       Match (P.envAt X.c.k g st.data) U st'.data → st'.pc = Host.addrOf (X.c.k + 1541) →
       edgeOk2 σFp0 P d184 13 U [] = true → (P.dirty ++ []).all (covered σFp0 [] P d184) = true →
-      Eventually (step1 Host.exe) R st' := fun hne hm hpc hok hcv ↦
+      Eventually (Host.step) R st' := fun hne hm hpc hok hcv ↦
     d184_walk hX hfree (B := (b, 8 * (s + 1))) (Px.next0 (B := d184) (bd := []) hX hA hrs rfl rfl rfl rfl
       (fun q hq ↦ absurd hq List.not_mem_nil) hm hpc (by decide) hok hcv
       (fun q hq ↦ absurd hq List.not_mem_nil) (fun q hq ↦ absurd hq List.not_mem_nil) fun _ _ _ _ ↦ hF.1.2.1)
@@ -396,21 +396,21 @@ theorem P_step (hT : Twin F C P) (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + w
 theorem frames_walk (hT : Twin F C P) (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.S + walkFrame)) (M : MemL X mm hd)
     (hcl : mm.Clean) (N : FrN X p n) (B : BdN X s n) (hA : X.At F [(b, 8 * (s + 1))] (FsQ b n s p mm hd 1) g st)
     (kE : BdDone p mm n s s → ∀ g' st', X.At rs0 [(b, 8 * (s + 1))] (RsQ b n s p mm) g' st' →
-      Eventually (step1 Host.exe) R st')
-    (kD : ¬ BdDone p mm n s s → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st')
+    (kD : ¬ BdDone p mm n s s → ∀ g' st', X.At dp [] (fun _ _ ↦ True) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hnb : (b, 8 * (s + 1)) ∈ [(b, 8 * (s + 1))] := List.mem_singleton_self _
   have key : ∀ (K i : Nat) (g : Nat → BitVec 64) (st : MachineState), s ≤ i + K → 1 ≤ i → i < s →
-      X.At F [(b, 8 * (s + 1))] (FrQ b n s p mm hd i) g st → Eventually (step1 Host.exe) R st := by
+      X.At F [(b, 8 * (s + 1))] (FrQ b n s p mm hd i) g st → Eventually (Host.step) R st := by
     intro K
     induction K with
     | zero => intro i g st h1 _ h3; omega
     | succ K ih =>
       intro i g st h1 h2 h3 hA
       have kN : i + 1 < s → ∀ g' st', X.At F [(b, 8 * (s + 1))] (FrQ b n s p mm hd (i + 1)) g' st' →
-          Eventually (step1 Host.exe) R st' := fun h g' st' h' ↦ ih (i + 1) g' st' (by omega) (by omega) h h'
+          Eventually (Host.step) R st' := fun h g' st' h' ↦ ih (i + 1) g' st' (by omega) (by omega) h h'
       have cells : ∀ (L c : Nat) (g : Nat → BitVec 64) (st : MachineState), (p.start (bd n s i)).fp + p.stride ≤ c + L →
-          X.At C [(b, 8 * (s + 1))] (FcQ b n s p mm hd i c) g st → Eventually (step1 Host.exe) R st := by
+          X.At C [(b, 8 * (s + 1))] (FcQ b n s p mm hd i c) g st → Eventually (Host.step) R st := by
         intro L
         induction L with
         | zero =>
@@ -420,7 +420,7 @@ theorem frames_walk (hT : Twin F C P) (hX : X.Ok) (hfree : FreeSpec X.c.rt (X.c.
         | succ L ihL =>
           intro c g st hL hA
           have kC : ∀ g' st', X.At C [(b, 8 * (s + 1))] (FcQ b n s p mm hd i (c + 1)) g' st' →
-              Eventually (step1 Host.exe) R st' := fun g' st' h ↦ ihL (c + 1) g' st' (by omega) h
+              Eventually (Host.step) R st' := fun g' st' h ↦ ihL (c + 1) g' st' (by omega) h
           exact C_step hT hX M hcl N B hnb h3 hA kE kN kC fun g' st' h ↦ P_step hT hX hfree M N B h3 h2 h kE kN kC kD
       exact F_step hT hX N B hnb h3 hA kE kN fun c g' st' h ↦ cells _ c g' st' (Nat.le_add_left _ _) h
   have h2 := B.two

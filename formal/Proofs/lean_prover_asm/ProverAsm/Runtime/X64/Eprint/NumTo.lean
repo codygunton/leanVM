@@ -117,8 +117,8 @@ private theorem stepL (hp : NativeRustcX64.Placed code k) {j : Nat} (hj : j ∈ 
     (h9 : reg st.data .r9 = 3777893186295716171#64) {R : MachineState → Prop}
     (cont : ∀ st' (w : BitVec 64), Nu rt S σ0 a m0 N σ st'.data → reg st'.data .rax = BitVec.ofNat 64 (j - 4) → w.toNat = v.toNat / 10000 →
       (st'.pc = Host.addrOf (k + 14) ∧ reg st'.data .rcx = w ∧ reg st'.data .r9 = 3777893186295716171#64 ∧ 9999999 < v.toNat ∨
-        st'.pc = Host.addrOf (k + 35) ∧ reg st'.data .rdx = w ∧ v.toNat ≤ 9999999) → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        st'.pc = Host.addrOf (k + 35) ∧ reg st'.data .rdx = w ∧ v.toNat ≤ 9999999) → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨lv, hw, hret, hok, hlim⟩ := okW_spec (ckL j hj)
   have hz0 : ∀ {p : BitVec 64}, p = p + BitVec.ofInt 64 0 := (BitVec.add_zero _).symm
   refine H.walk (fl := [(0, 32)]) (ws := []) (rs := [(addrOf fmtDigitsLabel, 200)]) (wl := []) hS (by decide) h.st hp hw hpc (List.nil_sublist _)
@@ -168,8 +168,8 @@ private theorem stepT (hp : NativeRustcX64.Placed code k) {j : Nat} (hj : j ∈ 
     (cont : ∀ (st' : MachineState) (i : Nat), i ≤ 20 → st'.pc = Kraken.label! padIntSym → retOf st'.data = Host.addrOf (k + 70) → St 48 (svs m0) rt S σ0 a m0 σ st'.data →
       KeepW a m0.dmem st'.data.dmem → reg st'.data .rsp = base 48 m0 → reg st'.data .rdi = reg m0 .rsi → reg st'.data .rsi = 1#64 → reg st'.data .rcx = 0#64 →
       reg st'.data .r8 = base 48 m0 + BitVec.ofNat 64 (12 + i) → reg st'.data .r9 = BitVec.ofNat 64 (20 - i) → (∀ r ∈ [Reg64.r12, .r13, .r14, .r15], reg st'.data r = reg m0 r) →
-        Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   obtain ⟨lv, hw, hret, hok, hlim⟩ := okW_spec (ckT j hj)
   have hz0 : ∀ {p : BitVec 64}, p = p + BitVec.ofInt 64 0 := (BitVec.add_zero _).symm
   have hU : ∀ {env : Env}, env.vars 21 = v → (iU.eval env).toNat < 100 := fun {env} he ↦ by
@@ -208,9 +208,9 @@ private theorem stepT (hp : NativeRustcX64.Placed code k) {j : Nat} (hj : j ∈ 
 /-- **The loop to its end.** -/
 private theorem loop (hp : NativeRustcX64.Placed code k) {R : MachineState → Prop}
     (cont : ∀ (st' : MachineState) (j : Nat) (w : BitVec 64), j ∈ [20, 16, 12, 8, 4, 0] → st'.pc = Host.addrOf (k + 35) → Nu rt S σ0 a m0 N σ st'.data →
-      reg st'.data .rax = BitVec.ofNat 64 j → reg st'.data .rdx = w → w.toNat < 1000 → (j = 0 → w.toNat = 0) → Eventually (step1 Host.exe) R st') :
+      reg st'.data .rax = BitVec.ofNat 64 j → reg st'.data .rdx = w → w.toNat < 1000 → (j = 0 → w.toNat = 0) → Eventually (Host.step) R st') :
     ∀ j ∈ [20, 16, 12, 8, 4], ∀ (v : BitVec 64) (st : MachineState), v.toNat < 10 ^ j → st.pc = Host.addrOf (k + 14) → Nu rt S σ0 a m0 N σ st.data →
-      reg st.data .rax = BitVec.ofNat 64 j → reg st.data .rcx = v → reg st.data .r9 = 3777893186295716171#64 → Eventually (step1 Host.exe) R st := by
+      reg st.data .rax = BitVec.ofNat 64 j → reg st.data .rcx = v → reg st.data .r9 = 3777893186295716171#64 → Eventually (Host.step) R st := by
   intro j
   induction j using Nat.strongRecOn with | _ j ih =>
   intro hj v st hv hpc h hax hcx h9
@@ -259,7 +259,7 @@ theorem usize_argSpec [Host] {rt : Runtime} {S Sa k : Nat} {a e p : BitVec 64} {
   have hz0 : ∀ {p : BitVec 64}, p = p + BitVec.ofInt 64 0 := (BitVec.add_zero _).symm
   -- from the code after the loop to the return
   have tail : ∀ (st : MachineState) (N : BitVec 64) (j : Nat) (w : BitVec 64), j ∈ [20, 16, 12, 8, 4, 0] → st.pc = Host.addrOf (k + 35) → NumTo.Nu rt S σ a m N σ st.data →
-      reg st.data .rax = BitVec.ofNat 64 j → reg st.data .rdx = w → w.toNat < 1000 → (j = 0 → w.toNat = 0 ∧ N.toNat ≠ 0) → Eventually (step1 Host.exe) (E n F) st := by
+      reg st.data .rax = BitVec.ofNat 64 j → reg st.data .rdx = w → w.toNat < 1000 → (j = 0 → w.toNat = 0 ∧ N.toNat ≠ 0) → Eventually (Host.step) (E n F) st := by
     intro st N j w hj hpc h hax hdx hw hj0
     refine NumTo.stepT H hS' hd hp hj hpc h hax hdx hw hj0 fun st1 i hi g1 g2 g3 g4 g5 g6 g7 g8 g9 g10 g11 ↦ ?_
     have hsp1 : (rspOf st1.data).toNat = (rspOf m).toNat - 48 := by

@@ -181,7 +181,7 @@ theorem stop_of_walk (hp : Placed code k) {i j : Nat} {l : Label} {S' : SState}
     (hl : l ∈ stopEntries) {st : MachineState} (hpc : st.pc = Host.addrOf (k + i))
     (hmap : Mapped st.data.dmem (reg st.data .rsp - 8#64) 8)
     (hnw : NoWrap (reg st.data .rsp - 8#64) 8) {R : MachineState → Prop}
-    (hR : ∀ st, AtStop st → R st) : Eventually (step1 Host.exe) R st := by
+    (hR : ∀ st, AtStop st → R st) : Eventually (Host.step) R st := by
   let env : Env := Env.ofMachine st.data [(reg st.data .rsp - 8#64, 8)] (fun _ ↦ 0)
     (Host.addrOf (k + j)).toBitVec
   have hwf : env.WFRo := Env.wf_of_ro ⟨⟨hmap, hnw⟩, trivial⟩ fun q q' _ _ _ _ _ hne h1 h2 ↦ by
@@ -300,8 +300,8 @@ reaches `malloc` for `low` (`AtLow`). -/
 theorem headR (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
     (hpre : FillTabPre rt S Sc σ X lines r m0) {R : MachineState → Prop}
     (hEnd : ∀ st, st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ FillTabPost rt S σ X lines r m0 st.data → R st)
-    (cont : 16 ≤ r.length → ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) R st) :
-    Eventually (step1 Host.exe) R ⟨m0, Kraken.label! entryLabel⟩ := by
+    (cont : 16 ≤ r.length → ∀ st, AtLow k r m0 st → Eventually (Host.step) R st) :
+    Eventually (Host.step) R ⟨m0, Kraken.label! entryLabel⟩ := by
   rw [hp.label entry_at, show entryOffset = 0 from rfl]
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
@@ -484,8 +484,8 @@ theorem headR (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling
 /-- **The entry**, to the end of a run (`Goal`). -/
 theorem head (hp : Placed code k) (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
     (hpre : FillTabPre rt S Sc σ X lines r m0)
-    (cont : ∀ st, AtLow k r m0 st → Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) ⟨m0, Kraken.label! entryLabel⟩ :=
+    (cont : ∀ st, AtLow k r m0 st → Eventually (Host.step) (Goal rt S σ X lines r m0) st) :
+    Eventually (Host.step) (Goal rt S σ X lines r m0) ⟨m0, Kraken.label! entryLabel⟩ :=
   headR hp hpF hpre (fun _ ↦ .inl) fun _ ↦ cont
 
 end

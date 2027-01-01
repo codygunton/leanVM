@@ -257,7 +257,7 @@ theorem place_free (h : BuildPreAt cold rt₀ S σs T pool wp cell tb sc proveBu
     (hva : va.eval (A.envAt k g st.data) = g 95 + BitVec.ofNat 64 (8 * placed))
     (hvb : vb.eval (A.envAt k g st.data) = BitVec.ofNat 64 ((g 94).toNat - placed)) (hW : WinsAt st1.data.dmem (g 173)
         (baQ (g 95)) wins) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g
+    Eventually (Host.step) (fun st2 => ∃ g, AtQ cold rt S σs T pool wp cell sc a k tb m0 c1038 (XEnd σs m0 a) g
         st2) st1 := by
   subst hpB
   rw [hres, hresM] at hp3

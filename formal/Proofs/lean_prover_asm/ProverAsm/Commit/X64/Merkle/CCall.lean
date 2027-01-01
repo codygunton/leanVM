@@ -90,7 +90,7 @@ theorem calloc_callTo (hpre : NewPre rt1 S σ0 nl rw dw lw m0) (hS : 608 + Sc Sr
       (∀ q ∈ B.bounds,
         (q.1.eval (B.envAt k (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       P' (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) B P'
         (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 := by
   have hb : g 17 = rspOf m0 - BitVec.ofNat 64 608 := hA.fixed.base_eq
@@ -175,7 +175,7 @@ theorem calloc_call (hpre : NewPre rt S σ0 nl rw dw lw m0) (hS : 608 + Sc Srt �
       (∀ q ∈ B.bounds,
         (q.1.eval (B.envAt k (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data)).toNat < q.2) ∧
       P' (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2.data) :
-    Eventually (step1 Host.exe)
+    Eventually (Host.step)
       (fun st2 => At2 k m0 608 (Out Srt σ0 m0) (Hp Srt σ0 m0) B P'
         (gC σ [(.rax, 43)] [] (c.envAt k g st.data) st2.data) st2 (rtRel σ0.own)) st1 :=
   calloc_callTo (rt1 := rt) (F := True) hpre hS Weaker.rfl (callocTo_of hcal hn) hA h0 hreg hbox hpow hnodes hm hpc

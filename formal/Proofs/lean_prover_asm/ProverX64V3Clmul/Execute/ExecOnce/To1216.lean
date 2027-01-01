@@ -75,7 +75,7 @@ theorem to_1216 (hp : Placed code k) (he : Entry c) (hl : EoLabs c) (hro : LoopR
     (h31 : g0 31 = BitVec.ofNat 64 nc) (h36 : g0 36 = BitVec.ofNat 64 (max mf 2)) (hmf : mf < 2 ^ 32)
     (hnc : 4 * (nc + 2) < 2 ^ 64) (hu : max (nc + 2) mf < ProverAsm.Model.Hints.maxIndex) {v0 v1 : E}
     (hv0 : PubAt c v0 0) (hv1 : PubAt c v1 24) (h : At931 k c D g0 x E0 st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       At1216 k c D g0 x lp L lq ln fs E' G mf nc v0 v1 seg st' ∨ AllocAbort st') st := by
   refine (marks_1026 hp he hl hro hfree hG0 hids hlen hK hL hroom h34 h45 h).bind fun s1 h1 ↦ ?_
   obtain ⟨H, ss, ps, tm, hsv, g1, a1, a2, a3, a4, a5, a6, hM, hA1⟩ := h1

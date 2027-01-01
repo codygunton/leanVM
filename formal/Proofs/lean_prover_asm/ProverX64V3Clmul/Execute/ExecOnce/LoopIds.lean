@@ -204,7 +204,7 @@ variable [Host] {k : Nat} {c : Call} {D : BitVec 64 → Prop} {bl : List Region}
 /-- **823's step**: no stream, to the push of `u32::MAX` (817); else to the global id (831). -/
 theorem c823_step (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) (H : IdsH c bl ip gp hp m n l0 icap cap x v M)
     (hA : AtD k c D c823 (PId c g0 g1 bl ip gp hp m n l0 j (M j)) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (∃ g', AtD k c D c817 (PPush c g0 g1 bl ip gp hp m n l0 j (v j) (M j)) g' st') ∨
       ∃ g', AtD k c D c831 (PGid c g0 g1 bl ip gp hp m n l0 j (x j) (M j)) g' st') st := by
   have hP : PId c g0 g1 bl ip gp hp m n l0 j (M j) g st.data := hA.p
@@ -344,7 +344,7 @@ theorem c823_step (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) (H : IdsH
 /-- **831's step**: the global id loaded, to the push (817). -/
 theorem c831_step (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) (H : IdsH c bl ip gp hp m n l0 icap cap x v M)
     (hA : AtD k c D c831 (PGid c g0 g1 bl ip gp hp m n l0 j (x j) (M j)) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       ∃ g', AtD k c D c817 (PPush c g0 g1 bl ip gp hp m n l0 j (v j) (M j)) g' st') st := by
   have hP : PGid c g0 g1 bl ip gp hp m n l0 j (x j) (M j) g st.data := hA.p
   have hrs : c831.rs = baseRs ++ [(52, 32), (156, 16), (118, 4)] := rfl
@@ -405,7 +405,7 @@ theorem c831_step (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) (H : IdsH
 /-- **817's step**: the value pushed; the last id, to 835; else to the next (823). -/
 theorem c817_step (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) (H : IdsH c bl ip gp hp m n l0 icap cap x v M)
     (hA : AtD k c D c817 (PPush c g0 g1 bl ip gp hp m n l0 j (v j) (M j)) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (j + 1 = m ∧ ∃ g', AtD k c D c835 (PIdsE c g0 g1 bl (l0 + m) (M m)) g' st') ∨
       (j + 1 < m ∧ ∃ g', AtD k c D c823 (PId c g0 g1 bl ip gp hp m n l0 (j + 1) (M (j + 1))) g' st')) st := by
   have hP : PPush c g0 g1 bl ip gp hp m n l0 j (v j) (M j) g st.data := hA.p
@@ -551,20 +551,20 @@ theorem c817_step (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) (H : IdsH
 theorem ids_loop (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) (H : IdsH c bl ip gp hp m n l0 icap cap x v M) :
     ∀ (r j : Nat) (g : Nat → BitVec 64) (st : MachineState), j + r + 1 = m →
       AtD k c D c823 (PId c g0 g1 bl ip gp hp m n l0 j (M j)) g st →
-      Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtD k c D c835 (PIdsE c g0 g1 bl (l0 + m) (M m)) g' st') st := by
+      Eventually (Host.step) (fun st' ↦ ∃ g', AtD k c D c835 (PIdsE c g0 g1 bl (l0 + m) (M m)) g' st') st := by
   intro r
   induction r with
   | zero =>
     intro j g st hj hA
     have push : ∀ g st, AtD k c D c817 (PPush c g0 g1 bl ip gp hp m n l0 j (v j) (M j)) g st →
-        Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtD k c D c835 (PIdsE c g0 g1 bl (l0 + m) (M m)) g' st') st :=
+        Eventually (Host.step) (fun st' ↦ ∃ g', AtD k c D c835 (PIdsE c g0 g1 bl (l0 + m) (M m)) g' st') st :=
       fun g st h ↦ (c817_step hpl he hl H h).mono fun _ h ↦ h.elim And.right fun ⟨h1, _⟩ ↦ absurd h1 (by omega)
     exact (c823_step hpl he hl H hA).bind fun st1 h ↦ h.elim (fun ⟨g', h1⟩ ↦ push g' st1 h1) fun ⟨_, h1⟩ ↦
       (c831_step hpl he hl H h1).bind fun st2 ⟨g', h2⟩ ↦ push g' st2 h2
   | succ r ih =>
     intro j g st hj hA
     have push : ∀ g st, AtD k c D c817 (PPush c g0 g1 bl ip gp hp m n l0 j (v j) (M j)) g st →
-        Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtD k c D c835 (PIdsE c g0 g1 bl (l0 + m) (M m)) g' st') st :=
+        Eventually (Host.step) (fun st' ↦ ∃ g', AtD k c D c835 (PIdsE c g0 g1 bl (l0 + m) (M m)) g' st') st :=
       fun g st h ↦ (c817_step hpl he hl H h).bind fun st1 h ↦ h.elim (fun h1 ↦ .done _ h1.2)
         fun ⟨_, g', h1⟩ ↦ ih (j + 1) g' st1 (by omega) h1
     exact (c823_step hpl he hl H hA).bind fun st1 h ↦ h.elim (fun ⟨g', h1⟩ ↦ push g' st1 h1) fun ⟨_, h1⟩ ↦
@@ -586,7 +586,7 @@ theorem c800_step (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) {P : (Nat
     (h69 : g 69 = BitVec.ofNat 64 cap) (h70 : g 70 = hp) (h72 : g 72 = gp) (h74 : g 74 = BitVec.ofNat 64 n)
     (h88 : g 88 = ip) (h89 : g 89 = BitVec.ofNat 64 m) (hA : AtD k c D c800 P g st)
     (hP : PAft c g0 bl (M 0) g st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       (m = 0 ∧ ∃ g', AtD k c D c835 (PIdsE c g0 g bl (l0 + m) (M m)) g' st') ∨
       (m ≠ 0 ∧ ∃ g', AtD k c D c823 (PId c g0 g bl ip gp hp m n l0 0 (M 0)) g' st')) st := by
   have hrs : c800.rs = baseRs ++ [(52, 32), (156, 16)] := rfl
@@ -696,7 +696,7 @@ theorem ids_all (hpl : Placed code k) (he : Entry c) (hl : EoLabs c) {P : (Nat �
     (h69 : g 69 = BitVec.ofNat 64 cap) (h70 : g 70 = hp) (h72 : g 72 = gp) (h74 : g 74 = BitVec.ofNat 64 n)
     (h88 : g 88 = ip) (h89 : g 89 = BitVec.ofNat 64 m) (hA : AtD k c D c800 P g st)
     (hP : PAft c g0 bl (M 0) g st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', AtD k c D c835 (PIdsE c g0 g bl (l0 + m) (M m)) g' st') st :=
+    Eventually (Host.step) (fun st' ↦ ∃ g', AtD k c D c835 (PIdsE c g0 g bl (l0 + m) (M m)) g' st') st :=
   (c800_step hpl he hl hM0 hcap hroom H h66 h69 h70 h72 h74 h88 h89 hA hP).bind fun st1 h ↦
     h.elim (fun h1 ↦ .done _ h1.2) fun ⟨h0, g', h1⟩ ↦
       ids_loop hpl he hl (H h0) (m - 1) 0 g' st1 (by omega) h1

@@ -57,8 +57,8 @@ variable [Host] {k : Nat} {rt : Runtime} {Sc : Nat} {σ σ1 : RtState} {c P tb p
   {pk t nm s f : BitVec 64} {l : Nat} {st : MachineState}
 
 /-- A run with the fact that it is one. -/
-private theorem runs {Q : MachineState → Prop} (h : Eventually (step1 Host.exe) Q st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Q st' ∧ Runs Host.exe st st') st := eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h
+private theorem runs {Q : MachineState → Prop} (h : Eventually (Host.step) Q st) :
+    Eventually (Host.step) (fun st' ↦ Q st' ∧ Runs Host.exe st st') st := eventually_runsBy (R := fun _ ↦ False) (fun _ h ↦ h.elim) h
 
 omit [Host] in
 /-- The error that the closure makes from an operating system's code. -/
@@ -90,7 +90,7 @@ private theorem walk0 (H : RefusedHyps k rt Sc σ c P tb T m A e) {j : Nat} (hpc
     (hi : Refused rt Sc σ c P tb m σ1 Bs R st.data) {cuts : List Nat} {S : SState} {lv : List Leaf}
     (hw : run code jumpTargets cuts j S = some lv) {ret : Int64} (hm : Match (env0 st m ret) S st.data)
     (hret : ∀ lf ∈ lv, lf.stop.RetOk (env0 st m ret) k) (hok : ∀ lf ∈ lv, refusedOk [] lf.S.mem = true) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ lf ∈ lv, lf.Holds (env0 st m ret) k st' ∧ Refused rt Sc σ c P tb m σ1 Bs R st'.data ∧
+    Eventually (Host.step) (fun st' ↦ ∃ lf ∈ lv, lf.Holds (env0 st m ret) k st' ∧ Refused rt Sc σ c P tb m σ1 Bs R st'.data ∧
       ∀ q, InBlks Bs q → st'.data.dmem.get? q = st.data.dmem.get? q) st :=
   (refused_walk (Us := []) (Rs := []) H.placed H.pre H.ready hpc hi hw rfl rfl (fun _ _ h ↦ h) nofun .nil nofun hm hret rfl hok).mono
     fun _ ⟨lf, hlf, hh, hi', hso⟩ ↦ ⟨lf, hlf, hh, hi', fun _ hq ↦ hi.blk_same H.pre H.ready hso hq not_inBlks_nil⟩
@@ -116,7 +116,7 @@ private theorem word24 (H : RefusedHyps k rt Sc σ c P tb T m A e) {d d' : Machi
 
 /-- **The packet's last reference dropped**: from `709` to `714`. -/
 private theorem drop_packet (H : RefusedHyps k rt Sc σ c P tb T m A e) (a : LeftAt k 709 rt Sc σ c P tb m pk t nm l st) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + 714) ∧ rspOf st'.data = fb m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + 714) ∧ rspOf st'.data = fb m + 8#64 ∧
       reg st'.data .r14 = reg st.data .r14 ∧ WordAt st'.data.dmem (fb m + BitVec.ofNat 64 24) 8 t.toNat ∧ ThreadLeft st'.data.dmem t nm l 1 ∧
       ∃ σ1 R, Refused rt Sc σ c P tb m σ1 [(t, 48), (nm, l)] R st'.data) st := by
   obtain ⟨hpc, hr, hbx, hw, hp, ht, σ1, R, hi⟩ := a
@@ -163,7 +163,7 @@ private theorem drop_thread (H : RefusedHyps k rt Sc σ c P tb T m A e) (hpc : s
     (hr : rspOf st.data = fb m + 8#64) (herr : RefusedError (reg st.data .r14))
     (hw : WordAt st.data.dmem (fb m + BitVec.ofNat 64 24) 8 t.toNat) (ht : ThreadLeft st.data.dmem t nm l 1)
     (hi : Refused rt Sc σ c P tb m σ1 [(t, 48), (nm, l)] R st.data) :
-    Eventually (step1 Host.exe) (PrintAt k rt Sc σ c P tb m) st := by
+    Eventually (Host.step) (PrintAt k rt Sc σ c P tb m) st := by
   let env : Env := Env.ofMachine st.data [(fb m, 744), (t, 48)] (fun _ ↦ 0) (Host.addrOf (k + 720)).toBitVec
   have hm : Match env innerS st.data := by
     have h1 : Match env (init [744, 48] [(.rsp, .ptr 0 8)]) st.data :=
@@ -211,7 +211,7 @@ private theorem drop_thread (H : RefusedHyps k rt Sc σ c P tb T m A e) (hpc : s
 
 /-- **From `709` to an end.** -/
 private theorem finish_refused (H : RefusedHyps k rt Sc σ c P tb T m A e) (a : LeftAt k 709 rt Sc σ c P tb m pk t nm l st)
-    (herr : RefusedError (reg st.data .r14)) : Eventually (step1 Host.exe) (RefusedEnd k e st) st := by
+    (herr : RefusedError (reg st.data .r14)) : Eventually (Host.step) (RefusedEnd k e st) st := by
   refine Eventually.bind (runs (drop_packet H a)) fun st1 ⟨⟨h1, h2, h3, h4, h5, σ2, R2, h6⟩, r1⟩ ↦ ?_
   refine Eventually.bind (runs (drop_thread H h1 h2 (h3 ▸ herr) h4 h5 h6)) fun st2 ⟨h7, r2⟩ ↦ ?_
   exact (H.message _ h7).mono fun _ h ↦ h.from (r1.trans r2)
@@ -221,7 +221,7 @@ private theorem drop_init (H : RefusedHyps k rt Sc σ c P tb T m A e) {j : Nat} 
     (hret : retOf st.data = Host.addrOf (k + j)) (hr : rspOf st.data = fb m) (hdi : reg st.data .rdi = s) (hbx : reg st.data .rbx = pk)
     (hw : WordAt st.data.dmem (fb m + BitVec.ofNat 64 24) 8 t.toNat) (hg : Given st.data.dmem p t s f pk nm i l)
     (hi : Refused rt Sc σ c P tb m σ1 (heldBlks t s f pk nm l) R st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ LeftAt k j rt Sc σ c P tb m pk t nm l st' ∧ reg st'.data .r15 = reg st.data .r15 ∧
+    Eventually (Host.step) (fun st' ↦ LeftAt k j rt Sc σ c P tb m pk t nm l st' ∧ reg st'.data .r15 = reg st.data .r15 ∧
       ∀ q, InRange (fb m) 744 q → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
   have hi' : Refused rt Sc σ c P tb m σ1 (heldBlks t s f pk nm l ++ []) R st.data := hi
   obtain ⟨⟨hv, hvo⟩, hv1, hv2, hv3⟩ := H.vtable
@@ -247,7 +247,7 @@ private theorem drop_init (H : RefusedHyps k rt Sc σ c P tb T m A e) {j : Nat} 
 private theorem destroy_attr (H : RefusedHyps k rt Sc σ c P tb T m A e) {j : Nat} (hpc : st.pc = Kraken.label! "pthread_attr_destroy")
     (hret : retOf st.data = Host.addrOf (k + j)) (hr : rspOf st.data = fb m) (hdi : reg st.data .rdi = fb m + BitVec.ofNat 64 248)
     (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248)) (hi : Refused rt Sc σ c P tb m σ1 Bs R st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ rspOf st'.data = fb m + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ st'.pc = Host.addrOf (k + j) ∧ rspOf st'.data = fb m + 8#64 ∧
       (∀ r, calleeSaved r = true → reg st'.data r = reg st.data r) ∧ (∃ σ2 R2, Refused rt Sc σ c P tb m σ2 Bs R2 st'.data) ∧
       (∀ v, WordAt st.data.dmem (fb m + BitVec.ofNat 64 24) 8 v → WordAt st'.data.dmem (fb m + BitVec.ofNat 64 24) 8 v) ∧
       (∀ q, InBlks Bs q → st'.data.dmem.get? q = st.data.dmem.get? q) ∧
@@ -293,7 +293,7 @@ private theorem slot_ro (H : RefusedHyps k rt Sc σ c P tb T m A e) : ∀ r ∈ 
 /-- **From `680` to `pthread_attr_destroy`'s return**: `OS_FUNCTIONS` set, the attributes destroyed. -/
 private theorem os_destroy (H : RefusedHyps k rt Sc σ c P tb T m A e) (b : LeftAt k 680 rt Sc σ c P tb m pk t nm l st)
     (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248)) :
-    Eventually (step1 Host.exe) (fun st' ↦ LeftAt k 687 rt Sc σ c P tb m pk t nm l st' ∧
+    Eventually (Host.step) (fun st' ↦ LeftAt k 687 rt Sc σ c P tb m pk t nm l st' ∧
       ((reg st'.data .rax).setWidth 32 ≠ 0#32 → DestroyRefused k 687 st st')) st := by
   obtain ⟨hpc2, hr2, hbx2, hw2, hp2, ht2, σ2, R2, hi2⟩ := b
   have hosm : Mapped st.data.dmem (addrOf hrkOsFunctions) 8 := fun y hy ↦ by
@@ -340,7 +340,7 @@ private theorem os_destroy (H : RefusedHyps k rt Sc σ c P tb T m A e) (b : Left
 /-- **From `687` to an end**: the result of `pthread_attr_destroy`, whose call a run from `s0` made. -/
 private theorem from687 (H : RefusedHyps k rt Sc σ c P tb T m A e) {s0 : MachineState} (b : LeftAt k 687 rt Sc σ c P tb m pk t nm l st)
     (hd : (reg st.data .rax).setWidth 32 ≠ 0#32 → DestroyRefused k 687 s0 st) (hr0 : Runs Host.exe s0 st) :
-    Eventually (step1 Host.exe) (RefusedEnd k e s0) st := by
+    Eventually (Host.step) (RefusedEnd k e s0) st := by
   obtain ⟨hpc, hr, hbx, hw, hp, ht, σ1, R, hi⟩ := b
   refine Eventually.bind (runs (walk0 H hpc hi rA3 (ret := Host.addrOf (k + 699)) (match_rax hr) (by
       intro lf hlf
@@ -363,7 +363,7 @@ private theorem from687 (H : RefusedHyps k rt Sc σ c P tb T m A e) {s0 : Machin
 /-- **No thread was made**: from `675` to an end. -/
 theorem create_refused (H : RefusedHyps k rt Sc σ c P tb T m A e) {v : Nat} {y x : BitVec 64} (hpc : st.pc = Host.addrOf (k + 675))
     (hr : rspOf st.data = fb m + 8#64) (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm y l v x σ1 R st.data)
-    (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248)) : Eventually (step1 Host.exe) (RefusedEnd k e st) st := by
+    (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248)) : Eventually (Host.step) (RefusedEnd k e st) st := by
   have hi := Refused.of_turn a.turn
   refine Eventually.bind (runs (walk0 H hpc hi rA1 (ret := Host.addrOf (k + 680)) (match0 hr) (by
       intro lf hlf
@@ -398,7 +398,7 @@ private structure HeldAt [Host] (k : Nat) (rt : Runtime) (Sc : Nat) (σ : RtStat
 private theorem twice_destroy (H : RefusedHyps k rt Sc σ c P tb T m A e) {v : Nat} {y x : BitVec 64} (hpc : st.pc = Host.addrOf (k + 700))
     (hr : rspOf st.data = fb m + 8#64) (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm y l v x σ1 R st.data)
     (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248)) :
-    Eventually (step1 Host.exe) (fun st' ↦ HeldAt k rt Sc σ c P tb m p t s f pk nm i l st' ∧
+    Eventually (Host.step) (fun st' ↦ HeldAt k rt Sc σ c P tb m p t s f pk nm i l st' ∧
       ((reg st'.data .rax).setWidth 32 ≠ 0#32 → DestroyRefused k 703 st st')) st := by
   have hi := Refused.of_turn a.turn
   let env : Env := { Env.ofMachine st.data [(fb m, 744), (gotAddr "pthread_attr_destroy", 8)] (fun _ ↦ 0) (Host.addrOf (k + 703)).toBitVec with
@@ -421,7 +421,7 @@ private theorem twice_destroy (H : RefusedHyps k rt Sc σ c P tb T m A e) {v : N
 /-- **From `703` to an end.** -/
 private theorem from703 (H : RefusedHyps k rt Sc σ c P tb T m A e) {s0 : MachineState} (a : HeldAt k rt Sc σ c P tb m p t s f pk nm i l st)
     (hd : (reg st.data .rax).setWidth 32 ≠ 0#32 → DestroyRefused k 703 s0 st) (hr0 : Runs Host.exe s0 st) :
-    Eventually (step1 Host.exe) (RefusedEnd k e s0) st := by
+    Eventually (Host.step) (RefusedEnd k e s0) st := by
   obtain ⟨σ1, R, hi⟩ := a.held
   refine Eventually.bind (runs (walk0 H a.pc hi rB2 (ret := Host.addrOf (k + 708)) (match_rax a.rsp) (by
       intro lf hlf
@@ -462,7 +462,7 @@ private theorem from703 (H : RefusedHyps k rt Sc σ c P tb T m A e) {s0 : Machin
 /-- **The rounded stack size was refused too**: from `700` to an end. -/
 theorem twice_refused (H : RefusedHyps k rt Sc σ c P tb T m A e) {v : Nat} {y x : BitVec 64} (hpc : st.pc = Host.addrOf (k + 700))
     (hr : rspOf st.data = fb m + 8#64) (a : AttrAt rt Sc σ c P tb off T m p wp i tbs t s f pk nm y l v x σ1 R st.data)
-    (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248)) : Eventually (step1 Host.exe) (RefusedEnd k e st) st :=
+    (hI : A.Init st.data.dmem (fb m + BitVec.ofNat 64 248)) : Eventually (Host.step) (RefusedEnd k e st) st :=
   Eventually.bind (runs (twice_destroy H hpc hr a hI)) fun _ ⟨⟨a2, hd2⟩, r2⟩ ↦ from703 H a2 hd2 r2
 
 end

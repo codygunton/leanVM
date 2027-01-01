@@ -125,7 +125,7 @@ theorem err_exit (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.
     (hpc1 : Stop.Ok (c.env st0.data [] [] (Host.addrOf (k + i1)).toBitVec) k st1
       (.call execErrorNewLabel i1))
     (hprog : WordAt st0.data.dmem (c.slot q) 8 c.ph.program.toNat) :
-    Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 7658) ∧
+    Eventually (Host.step) (fun st ↦ (st.pc = Host.addrOf (k + 7658) ∧
       KeepsLocals c false st0.data st.data ∧ ∃ (s' : LS) (eb : List Region), On c s' L st.data ∧
         Step c s s' eb st0.data st.data ∧ ErrFor c st.data.dmem eb t ∧
         (∀ b ∈ eb, b ∉ s'.blocks) ∧ s'.mem = s.mem ∧ s'.r = s.r ∧ s'.ks = s.ks ∧ s'.es = s.es ∧

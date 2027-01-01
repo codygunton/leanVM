@@ -112,7 +112,7 @@ theorem ood_field (hP : CodePlaced commitCode) {k : Nat}
 
 /-- **A run of a segment's steps is a run of the program**, from the contracts of the memory functions. -/
 theorem quiet_run {rt : Runtime} (hM : MemSpecs rt rt.budget) {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop}
-    {st : MachineState} (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) : Eventually (step1 Host.exe) P st := by
+    {st : MachineState} (h : Eventually (RunStepIn Host.exe rt Rd Wr) P st) : Eventually (Host.step) P st := by
   induction h with
   | done s h => exact .done _ h
   | step s mid h _ ih =>

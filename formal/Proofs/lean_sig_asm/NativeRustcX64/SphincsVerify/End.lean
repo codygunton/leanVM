@@ -28,7 +28,7 @@ theorem verify_correct_of {k : Nat} (hp : Placed Sphincs.SphincsVerify.code k) (
     {pk msg sig : List UInt8} (hpk : pk.length = 40) (hmsg : msg.length = 40)
     (hsig : sig.length = 6772)
     {m : MachineData} (hpre : (Run.mk m pk msg sig hpk hmsg hsig k).Pre) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧
+    Eventually (Host.step) (fun st ↦ st.pc = retOf m ∧
       rspOf st.data = rspOf m + 8#64 ∧
       reg st.data .rax = (if Sphincs.sphincsVerifyBytes pk msg sig then 1 else 0) ∧
       SameOutside m.dmem st.data.dmem (InRange (stackBelow m sphincsStack) sphincsStack) ∧

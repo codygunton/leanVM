@@ -58,7 +58,7 @@ theorem deep_entry [Host] {k : Nat} (hk : NativeRustcX64.Placed ProverX64V3Clmul
 theorem di_enter [Host] {k : Nat} (hk : NativeRustcX64.Placed AdditiveNttF64Transform.code k) {st : MachineState}
     {B : BitVec 64} (hnw : NoWrap B 632) (hm : Mapped st.data.dmem B 632) (hpc : st.pc = Host.addrOf (k + 1149))
     (hsp : rspOf st.data = B + 8#64) (h14 : 0 < (reg st.data .r14).toNat) :
-    Eventually (step1 Host.exe) (fun s => s.pc = vtEntry deepInPlaceVtableLabel ∧
+    Eventually (Host.step) (fun s => s.pc = vtEntry deepInPlaceVtableLabel ∧
       retOf s.data = Host.addrOf (k + 1156) ∧ rspOf s.data = B ∧ reg s.data .rdi = B + 128#64 ∧ reg s.data .rsi = 0 ∧
       reg s.data .rdx = reg st.data .r14 ∧
       (∀ r ∈ [Reg64.rbx, .rbp, .r12, .r13, .r14, .r15], reg s.data r = reg st.data r) ∧ s.data.df = st.data.df ∧

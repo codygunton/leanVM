@@ -83,7 +83,7 @@ variable [Host] {k S Sm n : Nat} {identity : List (Nat × Nat)} {values : Array 
 theorem cut_step {rt : Runtime} (hp : Placed code k) (hI : Inp S identity values r base n m0) (hcpy : MemcpySpec rt Sm)
     (hSm : Sm + 448 ≤ S) (j : Nat) (g : Nat → BitVec 64) (st : MachineState)
     (hA : At2 k m0 440 (Out S n m0) ((fun _ => NoH) j) (node j) (fact S n identity values r base m0 j) g st) :
-    Eventually (step1 Host.exe) (fun st' => Ret S n identity values r base m0 st' ∨ ∃ j' g',
+    Eventually (Host.step) (fun st' => Ret S n identity values r base m0 st' ∨ ∃ j' g',
       At2 k m0 440 (Out S n m0) ((fun _ => NoH) j') (node j') (fact S n identity values r base m0 j') g' st' ∧
         μ j' g' st'.data < μ j g st.data) st := by
   have hS : 448 ≤ S := by omega

@@ -128,7 +128,7 @@ theorem put_next (hp : Placed code c.k) (hL : Layout c)
     (hRA : RustAllocSpec c.rt (c.S + WalkMem.walkFrame)) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cPut (PPut c r) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cOuts (POuts c r) g' st' c.rel) st := by
   obtain ⟨σ', nh, hM, hT⟩ := hA.p
   obtain ⟨-, -, -, -, hok, hcv, hrsp⟩ := ok_Put
@@ -173,7 +173,7 @@ theorem put_next (hp : Placed code c.k) (hL : Layout c)
 theorem outs_next (hp : Placed code c.k) (hL : Layout c) (hr : FxOk c r yp es bl)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 c.k c.m0 Serial.frameSize (Out c) NoH cOuts (POuts c r) g st c.rel) :
-    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
+    Eventually (Host.step) (fun st' ↦ AllocAbort st' ∨
       ∃ g', At2 c.k c.m0 Serial.frameSize (Out c) NoH cLaunch (PLaunch c r) g' st' c.rel) st := by
   obtain ⟨σ', nh, ob, hM, hT, hcase⟩ := hA.p
   obtain ⟨-, rs0, hok, hcv⟩ := ok_Outs

@@ -53,7 +53,7 @@ theorem second_called_fact (hp : Placed code k) (hrun : OnceRuns C R x program) 
     {g : Nat → BitVec 64} {st : MachineState} {σ1 : RtState} {H1 : BitVec 64 → Prop}
     (hA1 : At2 k m0 frameSize (Out V H0 σ0 S m0) NoH after1 (OnceAt V Z σz mz XR rt σ0 H0 m0 (R program true) 328 σ1 H1) g st (rtRel (Rl V H0 σ0 m0)))
     {Q : DataMem → Prop} (hQ : V.Keeps Q) (hq : fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 ≠ 2 ^ 64 - 1 → Q st.data.dmem) :
-    Eventually (step1 Host.exe) (fun st' ↦ (fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 ≠ 2 ^ 64 - 1 ∧ Done V C XR rt S σ0 H0 x program m0 st' ∧ Q st'.data.dmem) ∨
+    Eventually (Host.step) (fun st' ↦ (fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 ≠ 2 ^ 64 - 1 ∧ Done V C XR rt S σ0 H0 x program m0 st' ∧ Q st'.data.dmem) ∨
       fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 = 2 ^ 64 - 1 ∧ AtSecondOnce V Z σz mz PR R XR rt S Sc σ0 H0 x program bl m0 k σ1 H1 st') st := by
   by_cases hn : fieldOf st.data.dmem (base m0 + BitVec.ofNat 64 328) 0 = 2 ^ 64 - 1
   · exact (second_called hp hrun hS H hA1).mono fun _ h ↦ .inr (h.resolve_left fun h ↦ h.1 hn)
@@ -65,7 +65,7 @@ theorem AtSecondOnce.rest_fact {σ1 : RtState} {H1 : BitVec 64 → Prop} {st1 : 
     (hS : frameSize ≤ S) (H : In V Z σz mz PR rt S σ0 H0 x program bl m0) {Q : DataMem → Prop} (hQ : V.Keeps Q) :
     ∃ ks, R program true (.ok none) ks ∧ ExecuteOncePre V Z σz mz PR rt Sc σ1 H1 x program bl false st1.data ∧
       ∀ st2 : MachineState, st2.pc = retOf st1.data → rspOf st2.data = rspOf st1.data + 8#64 → ExecuteOncePost V R XR rt Sc σ1 H1 program false st1.data st2.data → Q st2.data.dmem →
-        Eventually (step1 Host.exe) (fun st ↦ Done V C XR rt S σ0 H0 x program m0 st ∧ Q st.data.dmem) st2 := by
+        Eventually (Host.step) (fun st ↦ Done V C XR rt S σ0 H0 x program m0 st ∧ Q st.data.dmem) st2 := by
   obtain ⟨ks, h1, -, -, h2, h3⟩ := h
   exact ⟨ks, h1, h2, fun st2 a b c q ↦ (h3 st2 a b c).elim fun _ hA ↦ after2_fact hp hrun hS H hA hQ q⟩
 

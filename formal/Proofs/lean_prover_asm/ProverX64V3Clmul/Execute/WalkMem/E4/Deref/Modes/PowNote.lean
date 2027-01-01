@@ -137,11 +137,11 @@ theorem note_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
       reg m .r13 = reg st.data .r13 → (kS.eval (c.env m ex ro ret)).setWidth 32 = BitVec.ofNat 32 K)
     (hr12 : reg st.data .r12 = BitVec.ofNat 64 (K / 64)) (hrsi : reg st.data .rsi = BitVec.ofNat 64 s.mem.g.strides.size)
     (hnote : MemNoteSpec c.rt c.S) (hbaby : BabyBlocksPos) {R : MachineState → Prop} {F : Prop}
-    (hstop : ∀ st, FailStop F st → Eventually (step1 Host.exe) R st)
+    (hstop : ∀ st, FailStop F st → Eventually (Host.step) R st)
     (cont : ∀ st' : MachineState, st'.pc = Host.addrOf (k + iB) → ∀ s' : LS,
       ModeRun c s0 L m0 o1 a2 a3 s' st'.data → s'.mem = s.mem.gNote K →
-      NoteRegs c K s.mem.g.strides.size st.data st'.data → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+      NoteRegs c K s.mem.g.strides.size st.data st'.data → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hon := h.run.on
   have H := hon.held
   have hco := H.co
@@ -162,7 +162,7 @@ theorem note_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
       reg st'.data .r11 = c.ma →
       (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15], reg st'.data r = reg st.data r) →
       reg st'.data .rsi = BitVec.ofNat 64 s.mem.g.strides.size →
-      Eventually (step1 Host.exe) R st' := fun st' hpc' s' H' hx h11 hk hsi ↦
+      Eventually (Host.step) R st' := fun st' hpc' s' H' hx h11 hk hsi ↦
     cont st' hpc' s' H' hx ⟨(hk .rbx (by simp)).trans hT.rbx, (hk .r12 (by simp)).trans hr12,
       h11, hk .r13 (by simp), hk .r14 (by simp), hk .r15 (by simp), hsi⟩
   -- **The insert**, `g^K` missed: at `iI` with the registers kept.
@@ -170,7 +170,7 @@ theorem note_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
       ModeRun c s0 L m0 o1 a2 a3 s st1.data → (s.mem.g.index.find (s.mem.g.pow K)).isNone →
       reg st1.data .rdi = c.ma + 72#64 → reg st1.data .rsi = y → u32Arg st1.data .rdx = K →
       (∀ r ∈ [Reg64.rbx, .r12, .r13, .r14, .r15], reg st1.data r = reg st.data r) →
-      Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st1 := by
     intro st1 hpc1 H1 hmiss hrdi hrsi1 hu hk1
     refine H1.call (Wc := fun _ ↦ False) (eb := []) (x' := s.mem.gNote K) (rt := fun _ _ ↦ True)
       hpl h0 hwC hSC hpc1 (hnote s.σ s.hm s.mem s.tb c.ma K).at
@@ -202,7 +202,7 @@ theorem note_step {k : Nat} (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0)
       {st1 : MachineState}, ModeRun c s0 L m0 o1 a2 a3 s m → Kept m →
       (c.env m ex [5] ret).WFRo → InsLeaf kS S → Match (c.env m ex [5] ret) S st1.data →
       st1.pc = Host.addrOf (k + iI) → (s.mem.g.index.find (s.mem.g.pow K)).isNone →
-      Eventually (step1 Host.exe) R st1 := by
+      Eventually (Host.step) R st1 := by
     intro m ex ret S st1 Hm hKm hwf hI hm1 hpc1 hmiss
     obtain ⟨hrsp, hmem, hrdi, hrsi, hrdx, -, hkeep⟩ := hI
     refine ins st1 hpc1 (Hm.quiet hwf hm1 hrsp hmem) hmiss ?_ ?_ ?_ fun r hr ↦ ?_

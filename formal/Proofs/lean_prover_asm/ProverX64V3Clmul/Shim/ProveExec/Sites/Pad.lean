@@ -208,7 +208,7 @@ theorem blk (hp : NativeRustcX64.Placed pe k) {i c : Nat} {S0 S' : SState} {x : 
     (hpc : st.pc = Host.addrOf (k + i)) {R : MachineState → Prop}
     (cont : ∀ st', Match (Env.ofMachine st.data rs vars 0) S' st'.data → st'.data.dmem = st.data.dmem →
       st'.data.df = st.data.df → PcOk (Env.ofMachine st.data rs vars 0) x (Host.addrOf (k + (i + c))) st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have hl := pad_code.2.2.2.2
   refine exec_at (sl_in hp (by omega) hc) hx hwf (fun l h => absurd h (hnc l)) hpc hm fun st' hm' hpc' => ?_
   rw [sl_len (by omega), Nat.add_assoc] at hpc'
@@ -221,7 +221,7 @@ theorem blk0 (hp : NativeRustcX64.Placed pe k) {i c : Nat} {S' : SState} {x : Ex
     {R : MachineState → Prop}
     (cont : ∀ st', PadS m0 n t st'.data → Match (Env.ofMachine st.data [] (fun _ => 0) 0) S' st'.data →
       PcOk (Env.ofMachine st.data [] (fun _ => 0) 0) x (Host.addrOf (k + (i + c))) st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st :=
+      Eventually (Host.step) R st') : Eventually (Host.step) R st :=
   blk hp hx hi hc hnc (Env.wf_nil _ _ _) (match_nil _ _) hmem hpc fun st' hm' hd hdf hpc' =>
     cont st' (I.keep hd hdf fun r hr => hm'.regs _ _ (hk r hr)) hm' hpc'
 
@@ -234,7 +234,7 @@ theorem div_step (hp : NativeRustcX64.Placed pe k) {w : Width} (hw : w = .W32 �
     (hdx : st.data.regs.get64 .rdx = BitVec.ofNat 64 0) (hne : low w (BitVec.ofNat 64 65536) ≠ 0) {q r : BitVec 64}
     (hq : udivW w (st.data.regs.get64 .rax) (BitVec.ofNat 64 65536) = q)
     (hr : umodW w (st.data.regs.get64 .rax) (BitVec.ofNat 64 65536) = r) :
-    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + i + 1) ∧ PadS m0 n t s.data ∧
+    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + i + 1) ∧ PadS m0 n t s.data ∧
       s.data.regs.get64 .rax = q ∧ s.data.regs.get64 .rdx = r) st := by
   obtain ⟨m, pc⟩ := st
   change pc = _ at hpc
@@ -255,7 +255,7 @@ theorem pad_head (hp : NativeRustcX64.Placed pe k) (hpc : st.pc = Host.addrOf (k
     (hs : ProverAsm.Runtime.WordAt st.data.dmem (rspOf st.data + 2200#64) 8 (rspOf st.data + 1344#64).toNat)
     (h14 : reg st.data .r14 = rspOf st.data + 2192#64) (h15 : reg st.data .r15 = BitVec.ofNat 64 t)
     (hbp : reg st.data .rbp = addrOf "memset") :
-    Eventually (step1 Host.exe) (fun s => PadS st.data n t s.data ∧
+    Eventually (Host.step) (fun s => PadS st.data n t s.data ∧
       (s.pc = Host.addrOf (k + 1196) ∨ n < 2 ^ 32 ∧ s.pc = Host.addrOf (k + 1204))) st := by
   have l0 : ∀ {vars ret}, (Env.ofMachine st.data [(rspOf st.data + 2200#64, 8), (rspOf st.data + 1352#64, 8)] vars
       ret).load 0 0 8 = rspOf st.data + 1344#64 := fun {_ _} =>
@@ -335,7 +335,7 @@ theorem task_lt (h : 65536 * t < n) : t < n / 65536 + if n % 65536 = 0 then 0 el
 /-- `1196` or `1204` to `1212`: the division, and the test of the task's index. -/
 theorem pad_div (hp : NativeRustcX64.Placed pe k) (hn' : n < 2 ^ 64) (ht : 65536 * t < n) (I : PadS m0 n t st.data)
     (hpc : st.pc = Host.addrOf (k + 1196) ∨ n < 2 ^ 32 ∧ st.pc = Host.addrOf (k + 1204)) :
-    Eventually (step1 Host.exe) (fun s => PadS m0 n t s.data ∧ s.pc = Host.addrOf (k + 1212)) st := by
+    Eventually (Host.step) (fun s => PadS m0 n t s.data ∧ s.pc = Host.addrOf (k + 1212)) st := by
   rcases hpc with hpc | ⟨h32, hpc⟩
   · obtain ⟨S3, x3, hx3, rfl, hm3, hk3, hax, hdx⟩ := b3
     refine blk0 hp hx3 (by decide) (by decide) nofun hm3 hk3 hpc I fun s3 I3 M3 hpc3 => ?_
@@ -372,7 +372,7 @@ theorem pad_args (hp : NativeRustcX64.Placed pe k) (hn' : 8 * n ≤ 2 ^ 64) (ht 
     (h16 : (rspOf m0).toNat % 16 = 0) {base : BitVec 64}
     (hb : ProverAsm.Runtime.WordAt m0.dmem (rspOf m0 + 1344#64) 8 base.toNat) (I : PadS m0 n t st.data)
     (hpc : st.pc = Host.addrOf (k + 1212)) :
-    Eventually (step1 Host.exe) (fun s => s.pc = Host.addrOf (k + 1225) ∧ s.data.dmem = m0.dmem ∧ s.data.df = false ∧
+    Eventually (Host.step) (fun s => s.pc = Host.addrOf (k + 1225) ∧ s.data.dmem = m0.dmem ∧ s.data.df = false ∧
       rspOf s.data = rspOf m0 ∧ s.data.regs.get64 .rbp = (Kraken.label! "memset").toBitVec ∧
       s.data.regs.get64 .rdi = base + BitVec.ofNat 64 (8 * (65536 * t)) ∧ s.data.regs.get64 .rsi = 0 ∧
       s.data.regs.get64 .rdx = BitVec.ofNat 64 (8 * min 65536 (n - 65536 * t)) ∧

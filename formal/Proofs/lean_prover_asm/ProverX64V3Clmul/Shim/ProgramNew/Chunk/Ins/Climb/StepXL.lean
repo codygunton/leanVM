@@ -78,7 +78,7 @@ theorem xl_end (hr : r.Ok rt S) (hS : fsz ≤ S) {cj w pi h H : Nat} (hpi : pi <
     (hA : r.At S (XL pi) (QI rt r cj w (exF c91 c92 c97 c98) 1 (fun a ↦ a = c95 ∨ a = c96) (xbOf pi)
       (sxlen pi) (sidx pi) (insF (sidx pi) (sxlen pi)) (EF c91 c92 c95 c96 c97 c98 c99 c100 h H))
       g st) :
-    Eventually (step1 Host.exe) (fun st' ↦
+    Eventually (Host.step) (fun st' ↦
       r.In S Cl (fun g d ↦ PC rt r cj w g d ∧ (g 90).toNat = h + 1 ∧ (g 70).toNat = H) st' ∨
         r.In S NR (PNR rt r cj w) st') st := by
   simp only [okF, Bool.and_eq_true] at hok

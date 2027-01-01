@@ -157,7 +157,7 @@ def topoEnds : List Label :=
 
 /-- **A contract whose run may stop at one of these calls**: `SpecOrStop` with `TopoStop`. -/
 def TopoOrStop [Host] (entry : Int64) (P : MachineData → Prop) (Q : MachineData → MachineData → Prop) : Prop :=
-  ∀ m, P m → Eventually (step1 Host.exe)
+  ∀ m, P m → Eventually (Host.step)
     (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ Q m st.data) ∨ TopoStop st) ⟨m, entry⟩
 
 end
@@ -220,7 +220,7 @@ theorem topoEnds_sub : ∀ l ∈ topoEnds, l ∈ stopEntries := by decide +kerne
 theorem one_ne {x : BitVec 64} (h : x = 1#64) : x ≠ 0 := fun h0 ↦ absurd (h.symm.trans h0) (by decide)
 
 theorem TopoStop.done [Host] {Q : MachineState → Prop} {st : MachineState} (h : TopoStop st) :
-    Eventually (step1 Host.exe) (fun st ↦ Q st ∨ TopoStop st) st :=
+    Eventually (Host.step) (fun st ↦ Q st ∨ TopoStop st) st :=
   .done _ (.inr h)
 
 /-- A mapped range of `2 ^ 61` bytes or more. -/
@@ -231,7 +231,7 @@ variable [Host] {entry : Int64} {P : MachineData → Prop} {Q : MachineData → 
 
 /-- A call whose run may stop, from a state at its entry. -/
 theorem TopoOrStop.call {st : MachineState} (h : TopoOrStop entry P Q) (hpc : st.pc = entry) (hP : P st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
+    Eventually (Host.step) (fun st' ↦ (st'.pc = retOf st.data ∧ rspOf st'.data = rspOf st.data + 8#64 ∧
       Q st.data st'.data) ∨ TopoStop st') st := by
   obtain ⟨m, pc⟩ := st
   subst hpc

@@ -155,7 +155,7 @@ theorem fail_end (hp : Placed code k) (hpre : ClimbLevelPre a s ns m0) {st : Mac
     (hf : Frame m0 192 slots 8 st.data)
     (hs : NativeRustcVm.SameOutside m0.dmem st.data.dmem (Out m0))
     (hnone : (climbLevel ns).run s = none) (hpc : st.pc = Host.addrOf (k + b16Offset)) :
-    Eventually (step1 Host.exe) (Fin a s ns m0) st := by
+    Eventually (Host.step) (Fin a s ns m0) st := by
   refine exec_at (infix_of b16_in_code (by simp [b16]) hp) exit_b16 (wf0 hpre.1 hf 0) nofun hpc
     (match_frS hf 0) fun st1 hm1 hpc1 => ?_
   simp only [PcOk] at hpc1
@@ -173,7 +173,7 @@ theorem back_spec (hp : Placed code k)
     (hpre : ClimbLevelPre a s ns m0) {i : Nat} {ps : List NodeW} {s' : TState}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b9Offset))
     (B : Back m0 a s ns i ps s' st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ Fin a s ns m0 st' ∨ ReadyAt k m0 a s ns i st') st := by
+    Eventually (Host.step) (fun st' ↦ Fin a s ns m0 st' ∨ ReadyAt k m0 a s ns i st') st := by
   have hst := hpre.1
   have hf := B.mem.frame
   have hi := B.hi
@@ -282,7 +282,7 @@ theorem head_spec (hp : Placed code k)
     (hpre : ClimbLevelPre a s ns m0) {i : Nat} {ps : List NodeW} {s' : TState}
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + b2Offset))
     (h : Inv m0 a s ns i ps s' st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ Fin a s ns m0 st' ∨ ReadyAt k m0 a s ns i st') st := by
+    Eventually (Host.step) (fun st' ↦ Fin a s ns m0 st' ∨ ReadyAt k m0 a s ns i st') st := by
   have hst := hpre.1
   have hlen : ns.length = (reg m0 .rdx).toNat := hpre.2.2.2.2.1
   have hcap : ns.length ≤ queryCap := hpre.2.2.2.2.2.1

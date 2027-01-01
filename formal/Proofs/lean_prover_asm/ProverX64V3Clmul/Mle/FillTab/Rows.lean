@@ -152,7 +152,7 @@ theorem stop_at {σc : RtState} {linesc : Nat → BitVec 64 × Nat} {m : Machine
     (hmid : Mid rt S σ X lines r m0 σc linesc m) (hpre : FillTabPre rt S Sc σ X lines r m0)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + i)) (hrsp : reg st.data .rsp = fb m0 + 8#64)
     (hk : Kept m.dmem st.data.dmem) (hdead : FewThreads X.T → False) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+    Eventually (Host.step) (Goal rt S σ X lines r m0) st := by
   obtain ⟨hS, -, hR, hR8, hfb, -⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
@@ -195,8 +195,8 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
     (hpre : FillTabPre rt S Sc σ X lines r m0) {σc : RtState} {linesc : Nat → BitVec 64 × Nat}
     {lo hi : BitVec 64} {st : MachineState} (h : AtRows k rt S σ X lines r m0 σc linesc lo hi st)
     (cont : ∀ st σc linesc R, AtTask k rt S σ X lines r m0 σc linesc lo hi R st →
-      Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st) :
-    Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st := by
+      Eventually (Host.step) (Goal rt S σ X lines r m0) st) :
+    Eventually (Host.step) (Goal rt S σ X lines r m0) st := by
   obtain ⟨hS, hSc, hR, hR8, hfb, hsb⟩ := hpre.geo
   unfold levelBytes at hS
   have h240 : 240 ≤ 240 * (r.length / 10 + 1) := Nat.le_mul_of_pos_right _ (by omega)
@@ -288,7 +288,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
   have tlsLeaf : ∀ S' ∈ [wTlsAA.S0, wTlsAB.S0], ∀ st' : MachineState, Match env S' st'.data →
       st'.pc = Kraken.label! "__tls_get_addr@PLT" → retOf st'.data = Host.addrOf (k + 145) →
       reg st'.data .r15 = BitVec.ofNat 64 ((N + W - 1) / W) → 0 < Tp →
-      Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st' := by
+      Eventually (Host.step) (Goal rt S σ X lines r m0) st' := by
     intro S' hS' st' hm hpc hret hr15 hT0
     obtain ⟨hmem, hrsp0, hrdi, -, -, -, -, h13, h14⟩ :=
       tlsFacts S' (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hS' ⊢; tauto)
@@ -414,7 +414,7 @@ theorem rows_spec (hp : Placed code k) (htls : TlsGetAddrSpec rt Sc X.tb)
   have after1 : ∀ (i : Nat) (S0 : SState), run code (jumpTable code) cuts i S0 =
       run code (jumpTable code) cuts 91 (divS 0 1 wRows.S3) → 0 < Tp → ∀ st' : MachineState,
       st'.pc = Host.addrOf (k + i) → Match env S0 st'.data →
-      Eventually (step1 Host.exe) (Goal rt S σ X lines r m0) st' := by
+      Eventually (Host.step) (Goal rt S σ X lines r m0) st' := by
     intro i S0 hw hT0 st' hpc hm
     obtain ⟨hax2, hcx2, hdx2, hax1, hcx1, hdx1, hsp0, -⟩ := rowsABFacts
     refine walk_then hp (hw.trans wRowsA) hwf (by simp [AllOf, Stop.RetOk]) hpc hm

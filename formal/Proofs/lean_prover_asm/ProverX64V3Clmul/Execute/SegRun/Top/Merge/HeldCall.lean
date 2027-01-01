@@ -115,8 +115,8 @@ theorem held0_args [ObPin] (hp : Placed code c.k) (hL : Layout c)
     (hR : ∀ st', AllocAbort st' → R st')
     (kM : ∀ (g' : Nat → BitVec 64) (st' : MachineState), BaseG c it g' →
       At2 c.k c.m0 Serial.frameSize (Out c) NoH cArgsRet (MapP c s t yp p n j es' bl own tb lines)
-        g' st' c.rel → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+        g' st' c.rel → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hR0 : cHeld0.regions g = Top.baseRegions c ++ [(g 45, 584)] := regions_of hg (rest := [outR]) rfl
   have hreg0 : (cHeld0.regions g)[0]? = some (c.R - 8#64, 2456) := by rw [hR0]; rfl
   have hreg13 : (cHeld0.regions g)[13]? = some (g 45, 584) := by rw [hR0]; rfl

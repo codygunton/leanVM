@@ -56,7 +56,7 @@ theorem not_dfKept_of_std [Host] {k : Nat} (hk : stdAt = some k) : ¬ DfKept := 
     rw [hd]
     exact Host.layout.instrSize_pos k
   obtain ⟨pc', key⟩ : ∃ pc', ∀ post : MachineState → Prop,
-      step1 Host.exe ⟨({} : MachineData), Host.addrOf k⟩ post ↔ post ⟨{ ({} : MachineData) with df := true }, pc'⟩ := by
+      Host.step ⟨({} : MachineData), Host.addrOf k⟩ post ↔ post ⟨{ ({} : MachineData) with df := true }, pc'⟩ := by
     refine ⟨Host.addrOf k + .ofNat (Host.layout.size k), fun post ↦ ?_⟩
     unfold step1 Executable.step
     dsimp only

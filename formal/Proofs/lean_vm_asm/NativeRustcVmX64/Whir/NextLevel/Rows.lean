@@ -106,8 +106,8 @@ theorem rows (hp : Placed code k) (c : PrefixInput a s level w m)
       (glueLevel w lam ood v qs (batchedOf (reg m .rsi).toNat alphas words lam), t)))
     (cont : ∀ st' bt, st'.pc = Host.addrOf (k + b17Offset) → Batched a m w ood v qs lam bt t st'.data →
       prefixRun m s level w alphas = some (glueLevel w lam ood v qs bt, t) →
-      Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st') :
-    Eventually (step1 Host.exe) (PrefixGoal a s level w alphas m) st := by
+      Eventually (Host.step) (PrefixGoal a s level w alphas m) st') :
+    Eventually (Host.step) (PrefixGoal a s level w alphas m) st := by
   have ctx := c.tailCtx
   have hk := h.body.fr.kept
   have hle : 256 + eachRowNextStack ≤ nextLevelStack := by decide

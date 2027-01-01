@@ -42,11 +42,11 @@ theorem lim_in {E : Env} {σ : RtState} {d : DataMem} (hS : Since X.c X.tb (X.bl
 /-- **A turn** (1621). -/
 theorem bl_turn (hX : X.Ok) (B : BdN X s n) (hnb : (b, 8 * (s + 1)) ∈ nb) (hc : c + 2 ≤ 2 * (s / 2))
     (hA : X.At bl nb (BlQ b n s c) g st)
-    (kN : c + 2 < 2 * (s / 2) → ∀ g' st', X.At bl nb (BlQ b n s (c + 2)) g' st' → Eventually (step1 Host.exe) R st')
+    (kN : c + 2 < 2 * (s / 2) → ∀ g' st', X.At bl nb (BlQ b n s (c + 2)) g' st' → Eventually (Host.step) R st')
     (kO : c + 2 = 2 * (s / 2) → s % 2 = 1 → ∀ g' st', X.At bz nb (BzQ b n s (c + 2)) g' st' →
-      Eventually (step1 Host.exe) R st')
+      Eventually (Host.step) R st')
     (kE : c + 2 = 2 * (s / 2) → s % 2 = 0 → ∀ g' st', X.At bzE nb (BzQ b n s (c + 2)) g' st' →
-      Eventually (step1 Host.exe) R st') : Eventually (step1 Host.exe) R st := by
+      Eventually (Host.step) R st') : Eventually (Host.step) R st := by
   have hgs := hA.p.1
   have hlt := B.lt
   have h2 := B.two
@@ -130,10 +130,10 @@ theorem bl_turn (hX : X.Ok) (B : BdN X s n) (hnb : (b, 8 * (s + 1)) ∈ nb) (hc 
 
 /-- **The loop**, by induction on the turns left. -/
 theorem bl_loop (hX : X.Ok) (B : BdN X s n) (hnb : (b, 8 * (s + 1)) ∈ nb)
-    (kO : s % 2 = 1 → ∀ g' st', X.At bz nb (BzQ b n s (s - 1)) g' st' → Eventually (step1 Host.exe) R st')
-    (kE : s % 2 = 0 → ∀ g' st', X.At bzE nb (BzQ b n s s) g' st' → Eventually (step1 Host.exe) R st') :
+    (kO : s % 2 = 1 → ∀ g' st', X.At bz nb (BzQ b n s (s - 1)) g' st' → Eventually (Host.step) R st')
+    (kE : s % 2 = 0 → ∀ g' st', X.At bzE nb (BzQ b n s s) g' st' → Eventually (Host.step) R st') :
     ∀ (N m : Nat) (g : Nat → BitVec 64) (st : MachineState), m + 1 ≤ s / 2 → s / 2 ≤ m + 1 + N →
-      X.At bl nb (BlQ b n s (2 * m)) g st → Eventually (step1 Host.exe) R st := by
+      X.At bl nb (BlQ b n s (2 * m)) g st → Eventually (Host.step) R st := by
   intro N
   induction N with
   | zero =>
@@ -261,8 +261,8 @@ theorem bd_last (h : 0 < s) (h6 : 6 ≤ n) : bd n s s = n - 1 := by
 /-- **The last bounds of an odd count** (1657 to 1707). -/
 theorem bz_step (hX : X.Ok) (B : BdN X s n) (hnb : (b, 8 * (s + 1)) ∈ nb) (hodd : s % 2 = 1)
     (hA : X.At bz nb (BzQ b n s (s - 1)) g st)
-    (kW : ∀ g' st', X.At bw nb (BwQ b n s) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kW : ∀ g' st', X.At bw nb (BwQ b n s) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hgs := hA.p.1
   have hlt := B.lt
   have h2 := B.two
@@ -324,8 +324,8 @@ theorem bz_step (hX : X.Ok) (B : BdN X s n) (hnb : (b, 8 * (s + 1)) ∈ nb) (hod
 /-- **The last bound of an even count** (1657 to 1707). -/
 theorem be_step (hX : X.Ok) (B : BdN X s n) (hnb : (b, 8 * (s + 1)) ∈ nb) (heven : s % 2 = 0)
     (hA : X.At bzE nb (BzQ b n s s) g st)
-    (kW : ∀ g' st', X.At bw nb (BwQ b n s) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st := by
+    (kW : ∀ g' st', X.At bw nb (BwQ b n s) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st := by
   have hgs := hA.p.1
   have hlt := B.lt
   have h2 := B.two
@@ -381,8 +381,8 @@ theorem be_step (hX : X.Ok) (B : BdN X s n) (hnb : (b, 8 * (s + 1)) ∈ nb) (hev
 /-- **The bounds** (1451 to 1707), after iteration 5's check. -/
 theorem bounds_walk (hX : X.Ok) (hR : ∀ st', AllocAbort st' → R st') (hal : RustAllocSpec X.c.rt (X.c.S + walkFrame))
     (B : BdN X s n) (hk : X.g0 220 = BitVec.ofNat 64 5) (hA : X.At fe [] (fun _ _ ↦ True) g st)
-    (kW : ∀ b g' st', X.At bw [(b, 8 * (s + 1))] (BwQ b n s) g' st' → Eventually (step1 Host.exe) R st') :
-    Eventually (step1 Host.exe) R st :=
+    (kW : ∀ b g' st', X.At bw [(b, 8 * (s + 1))] (BwQ b n s) g' st' → Eventually (Host.step) R st') :
+    Eventually (Host.step) R st :=
   fe_alloc hX hal B hk hA fun _ _ _ h1 ↦ ba_step hX hR B h1 fun b g2 st2 h2 ↦
     bl_loop hX B (List.mem_singleton_self _) (fun h _ _ h3 ↦ bz_step hX B (List.mem_singleton_self _) h h3 (kW b))
       (fun h _ _ h3 ↦ be_step hX B (List.mem_singleton_self _) h h3 (kW b)) (s / 2) 0 g2 st2

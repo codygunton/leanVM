@@ -116,7 +116,7 @@ theorem e1654_1659 (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat �
 theorem step_c1654 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hS : fsz ≤ S) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1654 (BaseB rt S σ0 m0 a c1654 Q1654) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => ∃ g,
+    Eventually (Host.step) (fun st => ∃ g,
       At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1659 (BaseB rt S σ0 m0 a c1659 Q1659) g st (rtRel σ0.own)) st := by
   have hw := w1654_ok
   rw [w1654] at hw
@@ -134,7 +134,7 @@ theorem e1659_1660 (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hra
       { B := c1660, p := 7, res := [(.rax, 31)], σ := some [(32, .var 31), (33, .var 34)], ws := some [⟨0, 0, 8,
         .retAddr⟩], args := [(.rdi, .var 33), (.rsi, .var 32)] }) lf = true)
     {st1 : MachineState} (hl : lf.Holds (c1659.envAt k g st.data) k st1) (hstop : lf.stop = .call rustAllocLabel 1660) :
-    Eventually (step1 Host.exe) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1660
+    Eventually (Host.step) (fun st2 => ∃ g', At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1660
       (BaseB rt S σ0 m0 a c1660 Q1660) g' st2 (rtRel σ0.own)) st1 := by
   have hS : fsz ≤ S := by omega
   have hσ := leafOk_call_sigma rfl hok
@@ -197,7 +197,7 @@ theorem step_c1659 (hp : Placed ProverX64V3Clmul.Bus.LeafProveBalance.code k)
     (h : BalanceInputs rt S σ0 a m0) (hSr : Sr + fsz ≤ S) (hral : RustAllocSpec rt Sr)
     {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1659 (BaseB rt S σ0 m0 a c1659 Q1659) g st (rtRel σ0.own)) :
-    Eventually (step1 Host.exe) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1660
+    Eventually (Host.step) (fun st => ∃ g, At2 k m0 fsz (Quiet σ0 S a m0) (Hp σ0 m0) c1660
       (BaseB rt S σ0 m0 a c1660 Q1660) g st (rtRel σ0.own)) st := by
   have hw := w1659_ok
   rw [w1659] at hw

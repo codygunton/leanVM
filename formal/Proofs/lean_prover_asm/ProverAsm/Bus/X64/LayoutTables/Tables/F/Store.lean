@@ -101,7 +101,7 @@ theorem f_malL (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 �
     (h2072 : ∀ q ∈ ({ r0 with fs := [] } : GRecs).recs, q.1 + q.2 ≤ 2072 := by decide)
     (hz : ∀ q ∈ fs, ρ q.1 ∈ r0.hz → q.1 ∈ r0.hz := by decide)
     (hbuf : r0.buf = buf := by rfl) (hAl : LabsOk (cutG iA regsA wA bl retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 B
       (FM rt σ0 m0 r0 (fs.map fun q => (ρ q.1, q.2)) bl j sz Q c) g' st') st := by
   have hS : 2064 ≤ S := by omega
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨by subst hret; rfl, trivial⟩
@@ -136,7 +136,7 @@ theorem f_blkL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
     {r0 : GRecs} {fs : List (Nat × FormRs)} {Q : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (cutG iA regsA wA bl retA buf labs) (FM rt σ0 m0 r0 fs bl j sz Q c) g st)
     (hbuf : r0.buf = buf := by rfl) (hAl : LabsOk (cutG iA regsA wA bl retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 fs (bl ++ [(j, sz)]) Q c) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨rfl, trivial, trivial⟩
     ⟨fun st' ⟨hm, _, hpc⟩ => .done _ (.inl (hpc.call_leaf hm hl)),
@@ -192,7 +192,7 @@ theorem f_recL (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
         (s.eval ((cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA buf labs).envAt k g st.data)).toNat) = ns)
     (hbuf : r0.buf = buf := by rfl)
     (hAl : LabsOk (cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA buf labs) = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 (fs ++ [(o, f)]) bl0 (fun _ => True) c) g' st') st := by
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨trivial, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ => .done _ ⟨g, ?_⟩, trivial⟩
@@ -243,7 +243,7 @@ theorem f_mal (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 2064 �
     (h2072 : ∀ q ∈ ({ r0 with fs := [] } : GRecs).recs, q.1 + q.2 ≤ 2072 := by decide)
     (hz : ∀ q ∈ fs, ρ q.1 ∈ r0.hz → q.1 ∈ r0.hz := by decide)
     (hbuf : r0.buf = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 B
       (FM rt σ0 m0 r0 (fs.map fun q => (ρ q.1, q.2)) bl j sz Q c) g' st') st :=
   f_malL hp hmal hSr hpre hw hret hA0 hB0 hBr hBal hBb hbn ρ hl hun hmv hfr hok hcv hrsp hrdi h8 hsz hrec2 hA hg hj
     hpad hQ h2072 hz hbuf
@@ -265,7 +265,7 @@ theorem f_blk (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
     {r0 : GRecs} {fs : List (Nat × FormRs)} {Q : (Nat → BitVec 64) → Prop} {g : Nat → BitVec 64}
     {st : MachineState} (hA : AtT k S σ0 m0 (cutG iA regsA wA bl retA) (FM rt σ0 m0 r0 fs bl j sz Q c) g st)
     (hbuf : r0.buf = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 fs (bl ++ [(j, sz)]) Q c) g' st') st :=
   f_blkL hp hpre hS hw hl hA0 hB0 hbn hBr hBborn hBal hBb (fun q hq => .inl (hpos q hq)) hsz hBd hok hwi hA hbuf
 
@@ -302,7 +302,7 @@ theorem f_rec (hp : Placed code k) (hpre : TablesPreI rt S σ0 m0) (hS : 2064 �
       (ks.map fun s =>
         (s.eval ((cutG iA regsA wA (bl0 ++ [(48, 8 * n), (49, 544)]) retA).envAt k g st.data)).toNat) = ns)
     (hbuf : r0.buf = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => ∃ g', AtT k S σ0 m0 B
       (FS rt σ0 m0 r0 (fs ++ [(o, f)]) bl0 (fun _ => True) c) g' st') st :=
   f_recL hp hpre hS hw hA0 hB0 hp10 hBr hBal hBb hl hok hwi hcv hun hrec2 h10 h11 ho hks hn0 hn hinl hlen hf hA hkv hbuf
 
@@ -358,7 +358,7 @@ theorem f_addInl (hp : Placed code k) (hadd : FormAddTo Stp rt Sa) (hSr : formAd
     (hz : ∀ q ∈ fs, ρ q.1 ∈ r0.hz → q.1 ∈ r0.hz := by decide) (hos0 : os ∉ r0.hz := by decide)
     (hf2 : f2.terms ≠ [] := by decide) (hf2l : f2.terms.length ≤ 11 := by decide)
     (hbuf : r0.buf = true := by rfl) :
-    Eventually (step1 Host.exe) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
+    Eventually (Host.step) (fun st' => Stp st' ∨ ∃ g', AtT k S σ0 m0 B
       (GFacts rt σ0 m0 7 { r0 with fs := fsk ++ [(280, ({} : FormRs).add f2)] } []) g' st') st := by
   have hS : 2064 ≤ S := by unfold formAddStack at hSr; omega
   refine At2.walk hp hA (cuts := cs) (jt := jt) hw ⟨by subst hret; rfl, trivial⟩

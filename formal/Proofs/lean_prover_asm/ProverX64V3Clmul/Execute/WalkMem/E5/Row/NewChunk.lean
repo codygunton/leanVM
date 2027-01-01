@@ -111,7 +111,7 @@ theorem atHdrK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emit} {
       ∃ σ' : RtState,
         On c (s.withChunk σ' e 5 o' cp) L m' ∧
         Step c s (s.withChunk σ' e 5 o' cp) [] m m' ∧ KeepsLocals c false m m') :
-    Eventually (step1 Host.exe) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
+    Eventually (Host.step) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
       ⟨x, Host.addrOf (k + 6588)⟩ := by
   have hon := hb.on
   have H := hon.held
@@ -384,7 +384,7 @@ theorem hdrFinishK (hpl : Placed ExecuteMem.code k) (h0 : On c s0 L m0) {e : Emi
       Apart o'.ptr (24 * o'.cap.toNat) (reg m2 .rax) (rowBytes.getD 5 0 * chunkRows))
     (hbx : reg x .rbx = BitVec.ofNat 64 (tableHdr s.rh 5).chunks.length)
     (h15 : reg x .r15 = reg m2 .rax) :
-    Eventually (step1 Host.exe) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
+    Eventually (Host.step) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
       ⟨x, Host.addrOf (k + 6588)⟩ := by
   have hon := hb.on
   have hnw := hon.frame_noWrap
@@ -416,7 +416,7 @@ theorem push_newChunkK (hmal : MallocSpec c.rt c.S)
     (hgo : GrowOneAbortFor drowVecGrowOneSym 24 8 c.rt c.S) (hpl : Placed ExecuteMem.code k)
     (h0 : On c s0 L m0) {e : Emit} {g : Nat → Nat} (hb : KPushRun c s0 L m0 e g s m) {n : Nat}
     (hrows : RowsAt m.dmem (c.slot 1648) (tableHdr s0.rh 5) n) (hmod : n % chunkRows = 0) :
-    Eventually (step1 Host.exe) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
+    Eventually (Host.step) (fun st ↦ KPushPost c k s0 L m0 e s st ∨ AllocAbort st)
       ⟨m, Host.addrOf (k + 6575)⟩ := by
   have hon := hb.on
   have H := hon.held

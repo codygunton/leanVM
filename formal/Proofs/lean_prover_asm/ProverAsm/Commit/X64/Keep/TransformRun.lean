@@ -47,7 +47,7 @@ theorem transform_from_call {Sr Ss lanes : Nat} (htr : TransformSpecOnce InHole 
     {T : Nat} {pool wp : BitVec 64} {sc : Scratches} {msg : List K} {m0 : MachineData} (htb : sc.tbs 0 = tb)
     (hoff : sc.off = off) {s : MachineState} (hpc : s.pc = Kraken.label! transformLabel)
     (hc : TransformCall rt Sr Ss lanes σ0 T pool wp cell sc msg m0 s.data) :
-    Eventually (step1 Host.exe) (fun st => (st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧
+    Eventually (Host.step) (fun st => (st.pc = retOf s.data ∧ rspOf st.data = rspOf s.data + 8#64 ∧
       TransformReturn rt Sr lanes σ0 T pool wp cell sc msg m0 s.data st.data) ∨ AtStop st) s := by
   obtain ⟨b, w, buf, σ, lines, cx, pin, a, hb, hw0, hwb, -, hps, hsink, hst, hcomp, hfr, hpre⟩ := hc
   obtain ⟨d, pc⟩ := s
@@ -70,9 +70,9 @@ theorem commit_through_transform (hP : CodePlaced commitCode) {k : Nat}
     {m : MachineData} (htb : sc.tbs 0 = tb) (hoff : sc.off = off)
     (h : CommitPre (R (commitRoom m + a)) S σ0 T pool wp cell sc proveCommitLoc msg m)
     (ho : KeepTls S σ0 T pool wp cell sc msg m) (hI : ImageSource S σ0 T cell sc m) :
-    Eventually (step1 Host.exe) (fun s => (s.pc = Kraken.label! transformLabel ∧
+    Eventually (Host.step) (fun s => (s.pc = Kraken.label! transformLabel ∧
       TransformCall rt (transformStack S0) (sinkStack S0) 4 σ0 T pool wp cell sc msg m s.data ∧
-      Eventually (step1 Host.exe) (fun st => (st.pc = Host.addrOf (k + 3568) ∧
+      Eventually (Host.step) (fun st => (st.pc = Host.addrOf (k + 3568) ∧
         TransformReturn rt (transformStack S0) 4 σ0 T pool wp cell sc msg m s.data st.data) ∨ AtStop st) s) ∨
           KeepStop F m s) ⟨m, Host.addrOf (k + 3267)⟩ := by
   have htr := transform_code (CommitCode.of_placed hP) hR hb hbc hSw
