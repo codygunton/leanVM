@@ -260,7 +260,7 @@ def PadPre (S : Nat) (m : MachineData) : Prop :=
     NoWrap (BitVec.ofNat 64 cp) 24 ∧ Apart (BitVec.ofNat 64 c + 40#64) 16 (f - 8#64) (frameBytes + 8) ∧
     Apart (BitVec.ofNat 64 pd) 16 (f - 8#64) (frameBytes + 8) ∧
     Apart (BitVec.ofNat 64 cp) 24 (f - 8#64) (frameBytes + 8) ∧
-    BitVec.ofNat 64 pad ≠ 0 ∧ 512 * slots ≤ padLen ∧ CallRule m
+    BitVec.ofNat 64 pad ≠ 0 ∧ 512 * slots ≤ padLen ∧ (rspOf m).toNat % 16 = 0 ∧ m.df = false
 
 /-- **What the task accesses**: the frame, `memcpy`'s stack below it, and block `t` of each slot of the column; it
 only reads `memcpy`'s GOT

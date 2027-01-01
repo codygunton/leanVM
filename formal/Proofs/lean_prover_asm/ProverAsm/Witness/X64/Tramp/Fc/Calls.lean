@@ -46,14 +46,15 @@ theorem Ok.calleeRet (hx : Ok x) {m : MachineData} (hrsp : rspOf m = x.fr - 8#64
 
 /-- **The claim at a call into the allocator**, RSP at the frame region's base. -/
 theorem Ok.heapCall (hx : Ok x) {st : MachineState} (hrsp : rspOf st.data = x.fr - 8#64)
-    (hk : KeptOff x.Oth x.m0.dmem st.data.dmem) (hdf : CallRule st.data) : HeapCall x.rt x.S x.S' x.m0 st := by
-  obtain ⟨-, h2, -, h4⟩ := hx.fr_toNat
+    (hk : KeptOff x.Oth x.m0.dmem st.data.dmem) (hdf : st.data.df = false) : HeapCall x.rt x.S x.S' x.m0 st := by
+  obtain ⟨h1, h2, -, h4⟩ := hx.fr_toNat
   have hlo := hx.lo_toNat
   have hst := hx.stack
   unfold StackOk at hst
   have hR : (rspOf st.data).toNat = x.fr.toNat - 8 := by
     rw [hrsp, BitVec.toNat_sub, BitVec.toNat_ofNat]; omega
-  refine ⟨hx.budget, ⟨by omega, by simp only [Ctx.rsp0] at *; omega, fun i hi ↦ ?_⟩, fun q hq ↦ hx.calleeRet hrsp hq, hdf⟩
+  refine ⟨hx.budget, ⟨by omega, by simp only [Ctx.rsp0] at *; omega, fun i hi ↦ ?_⟩, fun q hq ↦ hx.calleeRet hrsp hq,
+    .of (by rw [hR]; omega) hdf⟩
   have hs := hx.calleeRet hrsp (inRange_ofNat hi (by have := hst.2.1; simp only [Ctx.rsp0] at *; omega))
   exact hk _ (hx.stackOff hs).1 (hx.stackMapped hs)
 

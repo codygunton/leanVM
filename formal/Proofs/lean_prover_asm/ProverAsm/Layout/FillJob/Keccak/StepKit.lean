@@ -377,9 +377,9 @@ theorem memset_call {Sm : Nat} (hms : J.rt.budget ≤ Sm) (hSm : Sm + 8 ≤ J.S)
     unfold NoWrap at hnw
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hdN]; simp only [frameSize] at hnw hon; omega), hdN] at h
     exact h
-  have hPc : MemsetPre st1.data ∧ StackOk st1.data Sm ∧ CallRule st1.data := by
+  have hPc : MemsetPre st1.data ∧ StackOk st1.data Sm ∧ ProverAsm.Runtime.CallRule st1.data := by
     refine ⟨⟨stackOk_below hstk (by omega) hrsp1 hk1, ?_, ?_, ?_⟩, stackOk_below hstk hSm hrsp1 hk1,
-      .of_push hpre.2.2.2.2.2.2.2.2.2 hrsp1 (hm.df.trans hdf)⟩
+      .of (by rw [hrsp1, hfb]; have := hpre.2.2.2.2.2.2.2.2.2; omega) (hm.df.trans hdf)⟩
     · show Mapped _ (reg st1.data .rdi) (reg st1.data .rdx).toNat
       rw [hdi, hdx]
       intro i hi
@@ -503,9 +503,9 @@ theorem memcpy_call {Sm : Nat} (hmc : J.rt.budget ≤ Sm) (hSm : Sm + 8 ≤ J.S)
     unfold NoWrap at hnw
     rw [ProverX64V3Clmul.Runtime.inRange_iff (by rw [hdN]; simp only [frameSize] at hnw hon; omega), hdN] at h
     exact h
-  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ CallRule st1.data := by
+  have hPc : MemcpyPre st1.data ∧ StackOk st1.data Sm ∧ ProverAsm.Runtime.CallRule st1.data := by
     refine ⟨⟨stackOk_below hstk (by omega) hrsp1 hk1, ?_, ?_, ?_, ?_, ?_, ?_⟩, stackOk_below hstk hSm hrsp1 hk1,
-      .of_push hpre.2.2.2.2.2.2.2.2.2 hrsp1 (hm.df.trans hdf)⟩
+      .of (by rw [hrsp1, hfb]; have := hpre.2.2.2.2.2.2.2.2.2; omega) (hm.df.trans hdf)⟩
     · show Mapped _ (reg st1.data .rdi) (reg st1.data .rdx).toNat
       rw [hdi, hdx]
       intro i hi
