@@ -42,8 +42,8 @@ def AttrsTaken (s0 : MachineState) : Prop :=
   ∀ e st, ¬ RunGave s0 (· ≠ 0#32) "pthread_attr_init" e st ∧ ¬ RunGave s0 (fun v ↦ v ≠ 0#32 ∧ v ≠ 22#32) "pthread_attr_setstacksize" e st ∧
     ¬ RunGave s0 (· ≠ 0#32) "pthread_attr_destroy" e st
 
-/-- **The ends of `POOL`'s setup that are no return**, on the possible runs from `s0`: a failed allocation; a refused thread, with the call that the C library refused; or an end of a new thread's own start, in `W`. -/
-def PoolSetupEnd (k : Nat) (W : MachineState → Prop) (s0 st : MachineState) : Prop := AllocAbort st ∨ ThreadRefused k s0 st ∨ W st
+/-- **The ends of `POOL`'s setup that are no return**, on the possible runs from `s0`: a failed allocation; a refused thread, with the call that the C library refused; an end of a new thread's own start, in `W`; or no memory for a destructor's record (`DtorEnd`). -/
+def PoolSetupEnd (k : Nat) (W : MachineState → Prop) (s0 st : MachineState) : Prop := AllocAbort st ∨ ThreadRefused k s0 st ∨ W st ∨ DtorEnd s0 st
 
 end
 

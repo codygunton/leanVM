@@ -215,7 +215,7 @@ them:
   was unmapped, and the call's bytes of the new thread's stack; it keeps the callee-saved registers, every live block
   and the hole, and takes nothing of the thread's. It does not call the destructor it is given: that happens when the
   thread ends, which a pool worker does not. Source: the C library. -/
-def ThreadStep [Kraken.Labels] (exe : Executable) (rt : Runtime) (K : PthreadKeys) (tb : BitVec 64)
+def ThreadStep [Host] (exe : Executable) (rt : Runtime) (K : PthreadKeys) (tb : BitVec 64)
     (Rd Wr : BitVec 64 → Prop) (st : MachineState) (post : MachineState → Prop) : Prop :=
   step0In exe rt Rd Wr st post ∨ OnceFirstIn exe rt Rd Wr st post ∨ RtCallIn rt tb Rd Wr st post ∨
     PthreadCallIn rt K Rd Wr st post ∨ WaitStepIn exe rt K tb Rd Wr st post

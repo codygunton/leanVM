@@ -182,12 +182,12 @@ theorem vals_hooks [Kraken.Labels] (hs : SpawnReady Sc σ c P tb m)
 
 /-- **From `Thread::new`'s return to `339`.** -/
 theorem to_packet_at (hp : NativeRustcX64.Placed code k) (hreg : RegisterDtorSpec rt Sc) (hdrop : HooksDropSpec rt Sc)
-    (hcxa : CxaThreadAtexitLinked) (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m) (hi1' : i + 1 < 2 ^ 64)
+    {E : MachineState → Prop} (hE : DtorsIn E) (hcxa : CxaThreadAtexitLinked) (h : ClosurePre rt Sc σ c P T m) (hs : SpawnReady Sc σ c P tb m) (hi1' : i + 1 < 2 ^ 64)
     {st : MachineState} (hpc : st.pc = Host.addrOf (k + 244)) (hr : rspOf st.data = fb m + 8#64)
     (hax : reg st.data .rax = t) (h13 : reg st.data .r13 = BitVec.ofNat 64 (i + 1))
     (h14 : reg st.data .r14 = fb m + BitVec.ofNat 64 248) (hw : FrameWords m st.data [(168, v), (184, i)])
     (hv : StdVals 1 tb st.data.dmem) (hi : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs ((t, 48) :: N) R st.data) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ σ2 R',
+    Eventually (step1 Host.exe) (fun st' ↦ E st' ∨ (∃ σ2 R',
         AtPacket k rt Sc σ c P tb off T m p wp i σ2 tbs t (reg st.data .rbp) v N R' st') ∧ StdVals 2 tb st'.data.dmem ∧
       ∀ q, InBlks ((t, 48) :: N) q → st'.data.dmem.get? q = st.data.dmem.get? q) st := by
   have hcm : (spawnHooksCell tb, 16) ∈ spawnStatics tb := by simp [spawnStatics]
@@ -234,7 +234,7 @@ theorem to_packet_at (hp : NativeRustcX64.Placed code k) (hreg : RegisterDtorSpe
     have hv1 := vals_hooks (ph := 2) hs hso hv k0 ⟨0, by decide, hbyte k1⟩ fun _ ↦ hbyte k1
     refine (hooks_dropped hp hdrop h hs hh.2.2.1 hh.2.2.2 ((hm1.regs _ _ g1).trans (ptr0_eval _ 0)) (hm1.regs _ _ g2)
       (hm1.regs _ _ g3) (hm1.regs _ _ g4) ((hm1.regs _ _ g5).trans hax) (v := v) (fun x hx ↦ ?_) ?_ hv1 hi1).mono
-      fun st2 ⟨⟨σ2, R2, h2⟩, h3, h4⟩ ↦ ⟨⟨σ2, R2, ?_⟩, h3, fun q hq ↦
+      fun st2 ⟨⟨σ2, R2, h2⟩, h3, h4⟩ ↦ .inr ⟨⟨σ2, R2, ?_⟩, h3, fun q hq ↦
         (h4 q hq).trans (hi.blk_same h hs hso hq (hoff hi q hq))⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl
@@ -268,8 +268,11 @@ theorem to_packet_at (hp : NativeRustcX64.Placed code k) (hreg : RegisterDtorSpe
       wordAt_leaf hm1 (r := 0) (o := 24) (n := 744) (v := .reg .rax) rfl (by decide) (by decide) t.isLt
         (hax.trans (ofNat_toNat64 t).symm) wH1_word
     have hi10 : TurnAt rt Sc σ c P tb off T m p wp i σ1 tbs ([] ++ (t, 48) :: N) R st1.data := hi1
-    refine Eventually.bind (Spec.apply (hreg σ1) hh.2.2.1 ⟨hi10.entry h hs hr1, hcxa⟩)
-      fun st2 ⟨hpc2, hr2, σ2, he, _⟩ ↦ ?_
+    refine Eventually.bind (show Eventually (step1 Host.exe) _ st1 from (show (⟨st1.data, _⟩ : MachineState) = st1 by rw [← hh.2.2.1]) ▸ hreg E hE σ1 st1.data ⟨hi10.entry h hs hr1, hcxa⟩)
+      fun st2 h2 ↦ ?_
+    rcases h2 with ⟨hpc2, hr2, σ2, he, _⟩ | h2
+    swap
+    · exact .done _ (.inl h2)
     obtain ⟨⟨R2, hi2⟩, hb2, hf2, hs2⟩ := turn_call0 h hs hi1 hr1 he fun _ h ↦ h.elim
     have hv2 : StdVals 1 tb st2.data.dmem := hv1.keep fun q hq ↦ hs2 q hq.std id
     have hw2 : FrameWords m st2.data [(24, t.toNat), (168, v), (184, i)] := by
@@ -304,7 +307,7 @@ theorem to_packet_at (hp : NativeRustcX64.Placed code k) (hreg : RegisterDtorSpe
     refine (hooks_dropped hp hdrop h hs hh3.2.2.1 hh3.2.2.2 ((hm3.regs _ _ f1).trans (ptr0_eval _ 0))
       (hm3.regs _ _ f2) (hm3.regs _ _ f3) (hm3.regs _ _ f4) ((hm3.regs _ _ f5).trans ((he.post.1.1 .r15 rfl).trans
         ((hm1.regs _ _ g5).trans hax))) (v := v) (fun x hx ↦ ?_) ?_ hv3 hi3).mono
-      fun st4 ⟨⟨σ4, R4, h2⟩, h3, h4⟩ ↦ ⟨⟨σ4, R4, ?_⟩, h3, fun q hq ↦ (h4 q hq).trans
+      fun st4 ⟨⟨σ4, R4, h2⟩, h3, h4⟩ ↦ .inr ⟨⟨σ4, R4, ?_⟩, h3, fun q hq ↦ (h4 q hq).trans
         ((hi2.blk_same h hs hso3 hq (hoff hi2 q hq)).trans ((hb2 q hq).trans
           (hi.blk_same h hs hso hq (hoff hi q hq))))⟩
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx

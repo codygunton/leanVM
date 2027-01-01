@@ -42,8 +42,8 @@ def AttrRefused (k : Nat) (s0 st : MachineState) : Prop :=
     (st.pc = Host.addrOf (k + 657) ∧ RunGave s0 (fun v ↦ v ≠ 0#32 ∧ v ≠ 22#32) "pthread_attr_setstacksize" (Host.addrOf (k + 469)) st) ∨
     (st.pc = Host.addrOf (k + 694) ∧ RunGave s0 (· ≠ 0#32) "pthread_attr_destroy" (Host.addrOf (k + 496)) st)
 
-/-- **A new thread's start was refused**, with the code: `StartRefused` where EAX is not `0`. -/
-def StartRefusedBy (st : MachineState) : Prop := StartRefused st ∧ (reg st.data .rax).setWidth 32 ≠ 0#32
+/-- **A new thread's start was refused**, with the code: `StartRefused` where EAX is not `0`, or the C library ended the process. -/
+def StartRefusedBy (st : MachineState) : Prop := StartRefused st ∧ ((reg st.data .rax).setWidth 32 ≠ 0#32 ∨ FatalStop st)
 
 /-- **The pinned start routine meets its effect, and a refused start has a code other than `0`**: `WorkerStartSpec` for the ends `StartRefusedBy`. A premise about pinned code, stronger than `WorkerStartSpec StartRefused`. -/
 def StartKnownSpec (rt : Runtime) (K : PthreadKeys) (S Sw off : Nat) : Prop := WorkerStartSpec StartRefusedBy rt K S Sw off
@@ -56,8 +56,9 @@ structure SpawnKnown (rt : Runtime) (Sc S0 off : Nat) (A : Attrs) (K : PthreadKe
   stack : StackLeft rt Sc Sw lib
   start : StartKnownSpec rt K Sc Sw off
 
-/-- **The named ends of the setup on the possible runs from `s0`, each refusal with its cause**; an end of a new thread's start is in `W`. -/
-def KnownEnd (k : Nat) (W : MachineState → Prop) (s0 st : MachineState) : Prop := AllocAbort st ∨ ThreadRefused k s0 st ∨ AttrRefused k s0 st ∨ IdsUsedUp k st ∨ W st
+/-- **The named ends of the setup on the possible runs from `s0`, each refusal with its cause**; an end of a new thread's start is in `W`; `DtorEnd`: no memory for a destructor's record. -/
+def KnownEnd (k : Nat) (W : MachineState → Prop) (s0 st : MachineState) : Prop :=
+  AllocAbort st ∨ ThreadRefused k s0 st ∨ AttrRefused k s0 st ∨ IdsUsedUp k st ∨ W st ∨ DtorEnd s0 st
 
 end
 
@@ -68,7 +69,7 @@ variable [Host] {k : Nat} {s0 st : MachineState} {W W' : MachineState → Prop}
 theorem AttrRefused.other (h : AttrRefused k s0 st) : OtherRefused k st := by
   rcases h with h | h | h <;> exact .inl ⟨_, by simp, h.1⟩
 
-theorem KnownEnd.mono (hW : ∀ st, W st → W' st) (h : KnownEnd k W s0 st) : KnownEnd k W' s0 st := h.imp_right (.imp_right (.imp_right (.imp_right (hW st))))
+theorem KnownEnd.mono (hW : ∀ st, W st → W' st) (h : KnownEnd k W s0 st) : KnownEnd k W' s0 st := h.imp_right (.imp_right (.imp_right (.imp_right (.imp_left (hW st)))))
 
 /-- They are ends of `CauseEnd`. -/
 theorem KnownEnd.cause (h : KnownEnd k W s0 st) : CauseEnd k W s0 st := by
@@ -100,7 +101,7 @@ theorem SpawnKnown.external (h : SpawnKnown rt Sc S0 off A K Sw lib) : SpawnExte
 theorem spawnTurn_ends (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
     (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) : SpawnTurnOr rt Sc off k tb (OrUnmet (KnownEnd k W s0) s0) :=
-  spawnTurn_known hp H (fun _ h ↦ .inl (.inl (allocAbort_of_stop h))) (fun _ h ↦ .inl (.inr (.inr (.inr (.inr h)))))
+  spawnTurn_known hp H (fun _ h ↦ .inl (.inl (allocAbort_of_stop h))) (fun _ h ↦ .inl (.inr (.inr (.inr (.inr (.inl h)))))) (dtorsIn_runs fun _ h ↦ .inr (.inr (.inr (.inr (.inr h)))))
     { ids := fun _ h _ _ _ ↦ .done _ (.inl (.inr (.inr (.inr (.inl h)))))
       sites := fun _ _ _ h _ hc ↦ .done _ (.inl (.inr (.inr (.inl (attrRefused_of h hc)))))
       thread := fun _ _ _ _ _ _ _ _ _ ↦

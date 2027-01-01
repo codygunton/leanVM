@@ -39,8 +39,8 @@ def ThreadRefused (k : Nat) (s0 st : MachineState) : Prop :=
 /-- **The refusals that are not a refused thread**, by their address: an assertion on `pthread_attr_init`, `pthread_attr_setstacksize` or `pthread_attr_destroy`, or the thread ids are used up. -/
 def OtherRefused (k : Nat) (st : MachineState) : Prop := (∃ j ∈ [646, 657, 694], st.pc = Host.addrOf (k + j)) ∨ st.pc = Kraken.label! idExhaustedLabel
 
-/-- **The named ends of the setup on the possible runs from `s0`**: a failed allocation, a refused thread with its cause, another refusal, or an end of a worker's start, in `W`. -/
-def CauseEnd (k : Nat) (W : MachineState → Prop) (s0 st : MachineState) : Prop := AllocAbort st ∨ ThreadRefused k s0 st ∨ OtherRefused k st ∨ W st
+/-- **The named ends of the setup on the possible runs from `s0`**: a failed allocation, a refused thread with its cause, another refusal, an end of a worker's start, in `W`, or no memory for a destructor's record. -/
+def CauseEnd (k : Nat) (W : MachineState → Prop) (s0 st : MachineState) : Prop := AllocAbort st ∨ ThreadRefused k s0 st ∨ OtherRefused k st ∨ W st ∨ DtorEnd s0 st
 
 end
 
@@ -58,12 +58,16 @@ theorem CauseEnd.few (h : CauseEnd k W s0 st) : FewEnd k W st := by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hj ⊢
     omega
   · exact .inr (.inl (.inr h))
-  · exact .inr (.inr h)
+  · exact .inr (.inr (h.imp_right (·.stop)))
 
 /-- A call at a state that is not an end or unmet is one of a possible run from `s0`. -/
 theorem runRefused_of {E : MachineState → Prop} {l : Label} {e : Int64} (h : CallRefused (OrUnmet E s0) l e st) : RunRefused s0 l e st := by
   obtain ⟨c, h0, h1⟩ := h
   exact ⟨c, Classical.byContradiction fun hn ↦ h0 (.inr hn), h1⟩
+
+/-- **The ends of `__cxa_thread_atexit_impl`'s calls on the possible runs from `s0`.** -/
+theorem dtorsIn_runs {E : MachineState → Prop} (hE : ∀ st, DtorEnd s0 st → E st) : DtorsIn (OrUnmet E s0) := fun c h1 h2 ↦
+  (Classical.em (Runs Host.exe s0 c)).imp (fun hr st h ↦ .inl (hE st ⟨c, ProverAsm.Runtime.X64.PoolInit.reaches_of_runs hr, h1, h2, h⟩)) .inr
 
 variable {rt : Runtime} {tb : BitVec 64} {off Sc S0 k0 k1 : Nat} {A : Attrs} {K : PthreadKeys} {Sw lib : Nat}
 
@@ -71,7 +75,7 @@ variable {rt : Runtime} {tb : BitVec 64} {off Sc S0 k0 k1 : Nat} {A : Attrs} {K 
 theorem spawnTurn_cause (hp : LoopPlaced k) (H : SpawnExternal rt Sc S0 off A K Sw lib W) (hS : S0 + 400 ≤ Sc) (hS' : 416 ≤ Sc)
     (hmal : MallocSpec rt S0) (hre : ReallocSpec rt S0) (hmc : MemcpySpec rt S0) (hcxa : CxaThreadAtexitSpec rt S0)
     (hln : CxaThreadAtexitLinked) : SpawnTurnOr rt Sc off k tb (OrUnmet (CauseEnd k W s0) s0) :=
-  spawnTurn_by hp H (fun _ h ↦ .inl (.inl (allocAbort_of_stop h))) (fun _ h ↦ .inl (.inr (.inr (.inr h))))
+  spawnTurn_by hp H (fun _ h ↦ .inl (.inl (allocAbort_of_stop h))) (fun _ h ↦ .inl (.inr (.inr (.inr (.inl h))))) (dtorsIn_runs fun _ h ↦ .inr (.inr (.inr (.inr h))))
     { ids := fun _ h _ _ _ ↦ .done _ (.inl (.inr (.inr (.inl (.inr h)))))
       sites := fun j hj _ h _ ↦ .done _ (.inl (.inr (.inr (.inl (.inl ⟨j, hj, h⟩)))))
       thread := fun _ _ _ _ _ _ _ _ _ ↦

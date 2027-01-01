@@ -67,11 +67,11 @@ def HooksDropSpec [Host] (rt : Runtime) (S : Nat) : Prop := HooksDropSpecR (step
 /-! ## `register` -/
 
 /-- **`thread_local::destructors::linux_like::register(obj, dtor)`** (RDI, RSI), with `__cxa_thread_atexit_impl` linked:
-no effect but on the runtime. -/
+no effect but on the runtime, or the run ends in each set `E` that has the ends of `__cxa_thread_atexit_impl`'s calls. -/
 def RegisterDtorSpec [Host] (rt : Runtime) (S : Nat) : Prop :=
-  ∀ σ, Spec (Kraken.label! ProverX64V3Clmul.Runtime.Register.entryLabel)
-    (fun m ↦ CallOk rt S σ [] m ∧ CxaThreadAtexitLinked)
-    (fun m m' ↦ ∃ σ', Eff rt S σ σ' NoG [] [] m m' ∧ σ'.live = σ.live)
+  ∀ E, DtorsIn rt E → ∀ σ m, CallOk rt S σ [] m ∧ CxaThreadAtexitLinked →
+    Eventually (step1 Host.exe) (fun st ↦ (st.pc = retOf m ∧ rspOf st.data = rspOf m + 8#64 ∧ ∃ σ', Eff rt S σ σ' NoG [] [] m st.data ∧ σ'.live = σ.live) ∨ E st)
+      ⟨m, Kraken.label! ProverX64V3Clmul.Runtime.Register.entryLabel⟩
 
 /-! ## `getenv`'s closure -/
 

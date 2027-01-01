@@ -29,6 +29,7 @@ structure TurnCallees [Host] (rt : Runtime) (Sc k : Nat) (A : Attrs) (E : Machin
   getenv : Getenv0UnsetSpec rt Sc minStackKey
   new : ThreadNewSpec rt Sc
   reg : RegisterDtorSpec rt Sc
+  dtor : DtorsIn E
   drop : HooksDropSpec rt Sc
   malloc : MallocSpec rt Sc
   libc : SpawnLibc rt A Sc
