@@ -231,6 +231,7 @@ def coreWrites (σ : RtState) (M : BitVec 64 → Prop) (t : Option GPowHdr) (m2 
 - `args`: the arguments' contents, in the words of `cpu::prove`'s call. R9 is no argument here, so its value is free.
 - `memory`, `places`, `loaded`, `built`: what `execute_with` needs of the shared memory and of the image, as at `cpu::prove`'s call.
 - `witness`, `blocks`: the witness's `Vec` at `c.base + 32`, with its capacity. The entry frees its blocks and the program's after the call.
+- `copies`: the witness's length and pointer stand once more at `c.base + 8` and `c.base + 24`; after the call the loop that frees the witness reads only these two;
 - `out`: R15 is the output, its `length` and `fault_pc` are `0`.
 - `kept`, `same`: what the process keeps, and what the call has changed so far;
 - `buffer`: the output's buffer is as at the entry;
@@ -248,6 +249,7 @@ structure AtExecute (k : Nat) (σ : RtState) (M : BitVec 64 → Prop) (t : Optio
   built : TablesBuilt m2.dmem
   witness : fieldOf m2.dmem (c.base + 32#64) 1 = (reg m2 .rdx).toNat ∧ fieldOf m2.dmem (c.base + 32#64) 2 = (reg m2 .rcx).toNat ∧
     (reg m2 .rcx).toNat ≤ fieldOf m2.dmem (c.base + 32#64) 0 ∧ fieldOf m2.dmem (c.base + 32#64) 0 < 2 ^ 63 ∧ WitnessShape m2.dmem (reg m2 .rdx).toNat (reg m2 .rcx).toNat
+  copies : ProverAsm.Runtime.WordAt m2.dmem (c.base + 8#64) 8 (reg m2 .rcx).toNat ∧ ProverAsm.Runtime.WordAt m2.dmem (c.base + 24#64) 8 (reg m2 .rdx).toNat
   blocks : let all := bl ++ wBlocks m2.dmem (reg m2 .rdx).toNat (reg m2 .rcx).toNat (fieldOf m2.dmem (c.base + 32#64) 0)
     all.Nodup ∧ ∀ b ∈ all, b ∈ σ.live ∧ b ∉ c.σ.live ∧ ¬ Meets (shared c M t) b
   out : reg m2 .r15 = reg c.m .rsi ∧ OutputWritten m2.dmem (reg c.m .rsi) 0 0

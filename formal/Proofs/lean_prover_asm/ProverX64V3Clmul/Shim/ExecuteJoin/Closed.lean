@@ -145,7 +145,7 @@ theorem inv_start (L : Placement p) (h : Started p σ m) : Inv p σ p.file m := 
   · exact .inr hq
 
 /-- **The caller's steps keep it.** -/
-private theorem inv_step (h : Inv p σ K m) (s : Between p K σ m σ' m') : Inv p σ' K m' := by
+theorem inv_step (h : Inv p σ K m) (s : Between p K σ m σ' m') : Inv p σ' K m' := by
   obtain ⟨hr, M, t, hk, hK⟩ := h
   have Q := s.quiet
   have sub : ∀ q, (KeptByte σ p.tb M t q ∨ InRegions execOnly.readOnly q) → K q := fun q hq ↦ hK q (hq.imp_right .inl)
