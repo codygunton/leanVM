@@ -689,6 +689,34 @@ visible; stops halt threads). Records on pfv-a `~/prover-fv/inputs/records/{kecc
 3. `repl_next_opening` (end → `between_jobs` → next `ReplOpen`, with `DispatchAt.late_idle`); its open premises are
    `late_idle`'s above.
 
+## Step 2, nineteenth part (worker `ThreadPool18`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done** (the row draft `C12PoolRow` checks: `run.py draft`: ok):
+- **Re-basing at moment 0** (`62b3fd6f8a`). A run may start with a worker at any `WorkerAt` place.
+  - `OffFrom`'s first case is now "moment 0, the worker not at a walked place" (`Walked0`: `WPos.free`'s or `.load`'s facts at 0, `Pool/Position.lean`).
+  - `wpos_zero` gives `WPos` at 0 from either side. `wpos_upto` and `workers_hC` take the buffer at 0 (`hb0`).
+  - `OffHyp.start`, for a worker not `Walked0`, takes one of two things:
+    - `StartOff`: before or inside its start (`StartSafe` goes on from any `Start.StartMid`; `StartOff` no longer says "at the entry"), or at its end at 51 (`startOff_end`);
+    - the parking path: `¬ Back … 0` and `PPos … 0 0` with `ParkHyp` (`worker_off_ppos`, `ppos_buf`).
+  - `offHyp_of` takes the same at `OffFs`/`OffFp`.
+  - Why `PT`'s history raises no problem: its only use is at 195 (`back195`). The generation loads of the way back (191, 192 to 195) are walked places, so a worker there at 0 is `Walked0`.
+- **`repl_next_opening`** (next commit, `Pool/NextOpen.lean`). From `DispatchAt` at the next site's sequential `o`/`m`, with thread 0 at `o`'s place and its real view `d₀` agreeing with `o` on `Mine L H` (`between_jobs`' end), it gives `DispatchAt` at thread 0's real state `view t.st d₀`, the runtime at `σ'`, and the call view `lateView`. By `late_idle`.
+  - Open premises, all internal, are the fields of `IdleView`:
+    - `rtAt`, `live`, `threads`, `own`, `kept`, `hole`: LibraryView. Ruling (a): one clause of `LibModel`. The draft, per caller, up to the library's bytes, is `drafts/live/RTVIEWS-DRAFT.md` on Lucy. It is not in Design: it waits for LIB-STEP.md and the reviewer.
+    - `idle`: ruling (c), an obligation of the end theorem on `L`, proved with `L` fixed by the setup's layout.
+    - `woken`, `ids`: `Start.once_mem`.
+    - `cover`: layout. Each mapped byte that is not the runtime's, not idle and not a static is `Mine L H`. Note that `Mine` leaves out thread 0's rseq area, which the kernel writes.
+    - `keep`: `OpenKeep` and the return word are in `Mine L H` or are the generation.
+    - `gen`, `entry`: thread 0 is their only writer between two dispatches.
+- **Row draft:** `WorkerStartAt` is restated with `Start.StartMid`, replacing the opaque `StartMid`; item G is updated and the CHAIN's re-basing is resolved.
+
+**Left:**
+1. Per worker, `OffHyp.start`'s pieces from `WorkerAt`: `StartOff` from `StartSafe` at `n = 0`, and `ParkPool` with `¬ Back … 0` on the parking path. Also `Bo i := PoolBo`.
+2. `IdleView`'s fields as above. `between_jobs` itself is BetweenJobs' (a draft statement today).
+3. **FixesOff** (OPEN, named; from lane B's callrule-land, where `LibContracts` has `MemCalls rt.loose C` and `libModel_mem` uses it): the `Runtime.Fixes` bytes are in no thread's write set. It is the thread form of the sequential `run_data`. No proof now; moot if LIB-STEP.md is adopted.
+4. CLAIMS-ENDS.md part 4, items 1 to 4 (lane A): `EndsAt`/`EndedT` with `Stp ⊆ AtStop`; `site_hyp` with library calls, on `SeqOffLib.Claims`; `DrainEndsTo Stp`; `StartEnd.refused` as an end (`Spawn.StartRefused` in `Stp`; `RefusedOff` covers the pool side).
+5. After lane B's callrule-land on main: merge, then port to the full calling rule (`drafts/live/CALLRULE-PORT.md`, gate `pfv-callrule`).
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
