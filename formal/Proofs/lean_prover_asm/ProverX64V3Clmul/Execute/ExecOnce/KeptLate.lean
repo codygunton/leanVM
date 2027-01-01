@@ -12,7 +12,7 @@ import ProverAsm.Heavy
 
 A worker can start late, or go to sleep, after Prove's return (`Late`). `CallerKeeps` does not allow such writes.
 
-- **`KeptState.late`**: what the pool's threads write in this way keeps `KeptState`, with the same kept memory and the same bytes of `TABLE`;
+- **`KeptState.late`**, `KeptState.late_names` (with the pool's names): what the pool's threads write in this way keeps `KeptState`, with the same kept memory and the same bytes of `TABLE`;
 - `Between`: steps of the caller and of the pool's threads, in any order. **`KeptState.laterCalls_between`**: after them a later call is legal on the conditions of `LaterCalls`.
 
 **Not said**: that the threads of a process do only what `Late` allows. `Between` leaves out:
@@ -123,12 +123,15 @@ end
 
 section
 variable [Host] {rt : Runtime} {σ σ' : RtState} {M : BitVec 64 → Prop} {tb : BitVec 64} {off : Nat} {t : Option GPowHdr} {m m' : MachineData}
+  {T : Nat} {pool wp : BitVec 64} {sc : Scratches}
 
-/-- **A late step of the pool's threads keeps `KeptState`.** `hlk`, `hx`: the linked file, as `LegalCall` (`image.link`) and `ExecOnlyAt` (`off`) of the call before have it. -/
-theorem KeptState.late (h : KeptState σ tb off M t m) (hr : RtAt rt σ m.dmem) (hlk : LinkOk proveImageAll)
+/-- **A late step of the pool's threads keeps `KeptState`, and the pool its names**: the threads, the pool, the workers' array and the scratches. `hlk`, `hx`: the linked file, as `LegalCall`
+(`image.link`) and `ExecOnlyAt` (`off`) of the call before have it. -/
+theorem KeptState.late_names (h : KeptState σ tb off M t m) (hr : RtAt rt σ m.dmem) (hlk : LinkOk proveImageAll)
     (hx : ∀ r ∈ execOnly.readOnly, ∀ w ∈ proveImage.writable ++ proveImage.cells tb, ∀ q, InRange r.1 r.2 q → ¬ InRange w.1 w.2 q)
-    (s : LateStep rt tb off M σ m.dmem σ' m'.dmem) : ∃ t', KeptState σ' tb off M t' m' ∧ RtAt rt σ' m'.dmem ∧ ∀ q, TableMem t' q ↔ TableMem t q := by
-  obtain ⟨T, pool, wp, sc, h2, N, hl⟩ := s
+    (h2 : 2 ≤ T) (N : PoolNames σ tb (tb + addrOf workerIdDtpoffLabel) off M m.dmem T pool wp sc) (hl : Late rt T wp sc.tbs σ m.dmem σ' m'.dmem) :
+    ∃ t', KeptState σ' tb off M t' m' ∧ RtAt rt σ' m'.dmem ∧ (∀ q, TableMem t' q ↔ TableMem t q) ∧
+      PoolNames σ' tb (tb + addrOf workerIdDtpoffLabel) off M m'.dmem T pool wp sc := by
   have R := h.ready
   obtain ⟨e1, -, hR, -, hc⟩ := id N
   have start_w : ∀ {q}, StartStatic q → InRegions proveImageAll.writable q := fun ⟨l, hl, hq⟩ ↦ ⟨_, List.mem_map.mpr ⟨l, ready_listed.2.1 l hl, rfl⟩, hq⟩
@@ -175,12 +178,13 @@ theorem KeptState.late (h : KeptState σ tb off M t m) (hr : RtAt rt σ m.dmem) 
   have hgp := hs (l := (gPowTablesLabel, 56)) (by decide +kernel)
   have hdev := hs (l := (hrkDevice, 8)) (by decide +kernel)
   have hg : gPowBlocks m'.dmem = gPowBlocks m.dmem := gPowBlocks_same fun i hi ↦ qR.same _ (hgp _ (inRange_offset hi))
+  have N' := names_late h2 hr N hoff hst hg hl
   have ready : ReadyState σ' tb (tb + addrOf workerIdDtpoffLabel) off M m'.dmem := {
     topology := by
       rcases R.topology with h | ⟨T, hT, h⟩
       · exact .inl (qR.wordAt (N := 24) h (by decide) htop)
       · exact .inr ⟨T, hT, ProverX64V3Clmul.Runtime.TopologyAt.of_agree h fun i hi ↦ qR.same _ (htop _ (inRange_offset (Nat.lt_of_lt_of_le hi (by decide))))⟩
-    pool := .inr ⟨T, pool, wp, sc, names_late h2 hr N hoff hst hg hl⟩
+    pool := .inr ⟨T, pool, wp, sc, N'⟩
     starts := ⟨fun l hl' i hi ↦ hl.mapped (R.starts.mapped l hl' i hi) (R.starts.off _ ⟨l, hl', inRange_offset hi⟩).1, R.starts.noWrap, fun p hp ↦
       ⟨noOwn (stat (.inr (.inl hp))), by rw [hl.live]; exact (R.starts.off p hp).2⟩⟩
     tables := gPowTables_step R.tables qR hgp fun p hp ↦ .inr (.inl hp)
@@ -242,7 +246,15 @@ theorem KeptState.late (h : KeptState σ tb off M t m) (hr : RtAt rt σ m.dmem) 
       · exact (hl.own q hq).imp_right .inl
       · by_contra hn
         exact isNone_not_some hq (hl.mapped (by by_contra hm; exact hn (.inr (.inl (isNone_of hm)))) fun ho ↦ hn (.inl ho))
-      · exact .inr (.inr ⟨c, by rwa [hl.live] at hc, hin⟩))⟩ }, hl.rt, he⟩
+      · exact .inr (.inr ⟨c, by rwa [hl.live] at hc, hin⟩))⟩ }, hl.rt, he, N'⟩
+
+/-- **A late step of the pool's threads keeps `KeptState`** (`KeptState.late_names`, the names not given). -/
+theorem KeptState.late (h : KeptState σ tb off M t m) (hr : RtAt rt σ m.dmem) (hlk : LinkOk proveImageAll)
+    (hx : ∀ r ∈ execOnly.readOnly, ∀ w ∈ proveImage.writable ++ proveImage.cells tb, ∀ q, InRange r.1 r.2 q → ¬ InRange w.1 w.2 q)
+    (s : LateStep rt tb off M σ m.dmem σ' m'.dmem) : ∃ t', KeptState σ' tb off M t' m' ∧ RtAt rt σ' m'.dmem ∧ ∀ q, TableMem t' q ↔ TableMem t q := by
+  obtain ⟨T, pool, wp, sc, h2, N, hl⟩ := s
+  obtain ⟨t', K, r, he, -⟩ := h.late_names hr hlk hx h2 N hl
+  exact ⟨t', K, r, he⟩
 
 /-- **The steps between two calls keep `KeptState`.** -/
 theorem KeptState.between (h : KeptState σ tb off M t m) (hr : RtAt rt σ m.dmem) (hlk : LinkOk proveImageAll)
@@ -272,6 +284,7 @@ end
 
 end ProverX64V3Clmul.Execute.ExecOnce
 
+#guard_axioms ProverX64V3Clmul.Execute.ExecOnce.KeptState.late_names
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.KeptState.late
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.KeptState.between
 #guard_axioms ProverX64V3Clmul.Execute.ExecOnce.KeptState.laterCalls_between
