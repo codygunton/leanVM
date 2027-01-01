@@ -37,7 +37,7 @@ structure RebuildOk (N start deep maxG nl n len : Nat) : Prop where
   nl0 : 0 < nl
   nl_le : nl ≤ n
   len : len = nl * 2 ^ (N - start)
-  fits : n * 2 ^ N ≤ 2 ^ 61
+  fits : n * 2 ^ N < 2 ^ 60
 
 /-- A coset: its first sub-block, the number of its sub-blocks, and the address of its rows. -/
 structure Coset where
@@ -183,7 +183,10 @@ theorem rebuildJob_shape {B : BitVec 64} {N start deep maxG nl n : Nat} {msg : L
       sub8 := hR.three
       n8 := hR.n8
       pos := hR.n0
-      fits := hR.fits
+      fits := by
+        have := hR.fits
+        show n * 2 ^ N ≤ 2 ^ 61
+        omega
       data := hR.nl0
       lanes := hR.nl_le
       size := by

@@ -171,7 +171,6 @@ theorem parity_ev {env : Env} {a b : Sym} {m i : Nat} (ha : a.eval env = BitVec.
   rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_eq, ← BitVec.toNat_inj]
   simp only [BinOp.apply, UnOp.apply, low, ext]
   simp [Nat.and_one_is_mod]
-  trace_state
   omega
 
 /-! ## The state across a leaf -/
