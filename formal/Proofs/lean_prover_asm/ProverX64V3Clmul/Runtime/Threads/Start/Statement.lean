@@ -199,6 +199,16 @@ def StartRd [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitV
     (q : BitVec 64) : Prop :=
   StartKept L i box tp dp p wp np nl num q ∨ StartWr L i box tp wp num q
 
+/-- **The start's bytes off its stack are apart from its stack's region**: every byte of `StartKept` or `StartWr`
+outside the thread's stack `L.stack i` lies outside the `startDepth rt` bytes below `sp` and the return address
+(the box, the records and the handle are on the heap, in `.bss` or the image; the stack is `pthread`'s mapping), so
+the start's frames write none of them. Discharged at the pool's setup. -/
+def StartStackApart [Kraken.Labels] (L : PoolLayout) (i : Nat) (rt : Runtime) (sp box tp dp p wp np : BitVec 64)
+    (nl num : Nat) : Prop :=
+  ∀ q, StartKept L i box tp dp p wp np nl num q ∨ StartWr L i box tp wp num q →
+    ¬ InRange (L.stack i).1 (L.stack i).2 q →
+    ¬ InRange (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) q
+
 /-- **What the start's proof asks of the rely `R`**: reflexive and transitive; it keeps the bytes `K`; it keeps
 std's `DTORS` key once it is set (another thread's `lazy_init` sets it only from `0`); it holds after writes of the
 thread to bytes `X` of `W` alone, the same on both sides (as `drain`'s `Rely.wr`, for each step's `X`: a segment's
@@ -248,15 +258,15 @@ goes on from it. `sp` is RSP at `thread_start`'s entry, `tb` the thread's block 
 handle's strong count on `d` is the thread's own references plus `c`). One constructor for each place the start's
 proof passes through (`start_safe`'s invariant), its stage `j` growing along the start:
 
-Every stage has `StartCommon`; `entry` (stage `0`) is `thread_start`'s entry, RSP `sp`, RDI the box, with the box
-(`StartBox`), the thread-locals of a new thread (`FreshTls`), the worker's record as the pool made it
-(`StartRecord`) and the count `1 + c` (the box's reference). -/
+Every stage has `StartCommon`; `entry` (stage `0`) is `thread_start`'s entry, RSP `sp`, RDI the box, DF clear (the
+ABI), with the box (`StartBox`), the thread-locals of a new thread (`FreshTls`), the worker's record as the pool made
+it (`StartRecord`) and the count `1 + c` (the box's reference). -/
 inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) :
     Nat → MachineState → DataMem → Prop
   | entry {st : MachineState} {d : DataMem} (common : StartCommon rt sp tb tp p wp np nl d)
       (pc : st.pc = Kraken.label! threadStartLabel) (rsp : rspOf st.data = sp) (rdi : reg st.data .rdi = box)
-      (boxW : StartBox d box tp dp p num) (tls : FreshTls d tb) (record : StartRecord d p wp num)
-      (count : WordAt d tp 8 (1 + c)) :
+      (df : st.data.df = false) (boxW : StartBox d box tp dp p num) (tls : FreshTls d tb)
+      (record : StartRecord d p wp num) (count : WordAt d tp 8 (1 + c)) :
       StartAt rt sp tb box tp dp p wp np num nl c 0 st d
 
 /-- **A worker in its start, at one of its places** (`StartAt` of some stage). -/
@@ -295,8 +305,9 @@ as `DrainEnds`, it holds of a library that owns none of the threads' own bytes (
 tied to the real threads (`ThreadsAt`) and the library's calls meeting their contracts at `L`'s `errno` offset
 (`LibModel`). In every run, a thread `i` that stands at `n` at a place of its start (`StartMid`, on its view: its
 entry, RSP `sp` and RDI the box `box` there, is one), its stack and thread-locals in `L`'s (`StartStackIn`,
-`StartTlsIn`), std's `DTORS` key 8-aligned (the image's alignment, `LinkOk.align` at the pool's setup: its loads read it
-in one piece), the others holding `o n ≤ x0` of the handle's references (`x0 + 3 < 2 ^ 63`),
+`StartTlsIn`), its bytes off the stack apart from the stack's region (`StartStackApart`), std's `DTORS` key 8-aligned
+(the image's alignment, `LinkOk.align` at the pool's setup: its loads read it in one piece), the others holding
+`o n ≤ x0` of the handle's references (`x0 + 3 < 2 ^ 63`),
 the others keeping `R` on its view from `n` to `M` (`KeepOn`; `R` as `StartHyp` asks, keeping `StartKept` and
 allowing the thread's writes `StartWr`, which hold no byte of `F`) and dropping their references only (`CountOn`), the
 library's state in `Lg` at each moment, is at `StartSafeAt` at `M`. -/
@@ -308,7 +319,7 @@ def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent
     StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num) →
     (∀ q, StartWr L i box tp wp num q → ¬ F q) → x0 + 3 < 2 ^ 63 → (addrOf dtorsKeyLabel).toNat % 8 = 0 →
     (r.s n).thr i = some t0 → t0.mode = .run →
-    StartStackIn L i rt sp → StartTlsIn L i t0.tb →
+    StartStackIn L i rt sp → StartTlsIn L i t0.tb → StartStackApart L i rt sp box tp dp p wp np nl num →
     StartMid rt sp t0.tb box tp dp p wp np num nl (o n) (view t0.st ((r.s n).view (arch lib Call Spawn) i))
       ((r.s n).view (arch lib Call Spawn) i) →
     Lift.KeepOn r i F R n n M → o n ≤ x0 → CountOn r i F tp o n M →

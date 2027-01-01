@@ -175,7 +175,20 @@ def startEntryB [Host] (s : Stop) : List (String × Bool) :=
     ("syscall", slotBoundB s "syscall"), ("StartStack", startStackB s), ("StartTls", startTlsB s),
     ("StartHandle", startHandleB s), ("StartRecord", startRecordB s),
     ("count", mappedAtB s (tpOf s) 8 && decide (1 ≤ wordVal s (tpOf s) 8)),
-    ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8)]
+    ("workers", mappedAtB s (poolOf s + BitVec.ofNat 64 poolWorkers) 8), ("df", dfB s)]
+
+/-- **`StartStackApart`'s regions** that the record fixes (the box, the closure's data, the workers' array, the
+record's words, the handle's `ArcInner`, the name's copied bytes, `DTORS`, the thread-local words), each apart from
+the stack's region below RSP; the image's words and the layout's blocks (`L` free) are not checked. -/
+def stackApartB [Kraken.Labels] (s : Stop) : Bool :=
+  let sp := s.reg .rsp; let D := startFramesR + startBudget; let lo := (sp - BitVec.ofNat 64 D).toNat
+  let wp := wpOf s; let num := numOf s; let tb := startTb s
+  let apart : BitVec 64 × Nat → Bool := fun (a, n) ↦ a.toNat + n ≤ lo || lo + (D + 8) ≤ a.toNat
+  [(boxOf s, 24), (dpOf s, 56), (poolOf s + BitVec.ofNat 64 poolWorkers, 16),
+    (wp + BitVec.ofNat 64 (workerBytes * num + workerThread), 8), (onceAddr wp num, 4), (tpOf s, 40),
+    (npOf s, min (nlOf s - 1) 15), (addrOf dtorsKeyLabel, 8), (tb + addrOf currentDtpoffLabel, 8),
+    (tb + addrOf startIdLabel, 8), (tb + addrOf spawnHooksDtpoffLabel, 9), (tb + addrOf workerIdDtpoffLabel, 8),
+    (tb + addrOf inTaskDtpoffLabel, 1)].all apart
 
 /-- The premises at the entry `e`, and the `ready` checks at `g`. -/
 def startChecks (e g : String) : List Premise :=
@@ -185,6 +198,9 @@ def startChecks (e g : String) : List Premise :=
         (verdictOf (r.all (·.2)) s!"fails: {(r.filter (!·.2)).map (·.1)}",
           s!"StartMid.entry: box {(boxOf s).toNat} = RDI, tb {(startTb s).toNat} = FS base, sp = RSP, " ++
             s!"rt.budget = {startBudget}, c = the word at tp less 1") },
+    atHost e "StartStackApart" (fun h s ↦ letI : Host := h; stackApartB s)
+      (fun _ s ↦ s!"sp {(s.reg .rsp).toNat}")
+      "L free: the regions the record fixes, the image's words and L's blocks not checked",
     atStop e "lt" (fun s ↦ mappedAtB s (tpOf s) 8 && decide (wordVal s (tpOf s) 8 + 2 < 2 ^ 63))
       (fun s ↦ s!"count {wordVal s (tpOf s) 8}") "x0 + 1 = the word at tp",
     atHost e "eq_hMod" (fun h _ ↦ letI : Host := h; (addrOf dtorsKeyLabel).toNat % 8 == 0)

@@ -291,8 +291,8 @@ theorem kept_span {F₂ K : BitVec 64 → Prop} (hK : ∀ d d', R d d' → ∀ q
 
 include hsys hsp hg in
 /-- **A run of the start up to `M`, keeping more** (`spos_upto` whose steps keep `F₂ ⊇ F`): it runs at `M` from a
-place of `Ok`, or it reached the run's end at a fresh moment `m'` up to `M`, where every byte of `K` (which `R`
-keeps, never the library's) and of `F₂` is on the view as at `m`. -/
+place of `Ok`, or it reached the run's end at a fresh moment `m'` up to `M`, its steps from `m` keeping `F₂`, where
+every byte of `K` (which `R` keeps, never the library's) and of `F₂` is on the view as at `m`. -/
 theorem spos_keep (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep : Lift.KeepOn r i F R n n M)
     {F₂ K W Rd : BitVec 64 → Prop} (hF : ∀ q, F q → F₂ q)
     (hK : ∀ d d', R d d' → ∀ q, K q → d'.get? q = d.get? q) (hno : ∀ g, Lg g → ∀ q, K q → ¬ Call.own g q)
@@ -300,7 +300,7 @@ theorem spos_keep (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep 
     (h : Eventually (StepP lib Call Spawn tb F₂ W Rd R Lg Ok) Q s) (hp : SPos r i n tb F Rd R s m) (hmM : m ≤ M)
     (hnr : Lift.NoReadOn r i F W n m M) :
     RunsOk r i n F Rd Ok M ∨ ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F Rd R s' m' ∧
-      ∀ q, K q → F₂ q → ((r.s m').view (arch lib Call Spawn) i).get? q =
+      Lift.Quiet r i F₂ m m' ∧ ∀ q, K q → F₂ q → ((r.s m').view (arch lib Call Spawn) i).get? q =
         ((r.s m).view (arch lib Call Spawn) i).get? q := by
   obtain ⟨⟨⟨hn, hq, t, ht, htb, hr, hat⟩, hfr, ha⟩, hrd⟩ := hp
   have hk2 : Lift.KeepOn r i F₂ R m m M :=
@@ -310,7 +310,7 @@ theorem spos_keep (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep 
     run_upto_pc hsys hsp r i htr m n (fun k _ ↦ hg k) h M m t (Nat.le_refl _) hmM hfr DrainWalk.quiet_nil ht htb hr
       hat hk2 hnr2
   · refine .inr ⟨k, s', hk, hkM, hQ, ⟨⟨⟨by omega, DrainWalk.quiet_restart r i n hF hq hqk, t', ht', htb', hr', hat'⟩,
-      hfk, ha.trans hak⟩, hrd.trans hrk⟩, fun q hqK hqF ↦ ?_⟩
+      hfk, ha.trans hak⟩, hrd.trans hrk⟩, hqk, fun q hqK hqF ↦ ?_⟩
     have hs := kept_span r i hK (fun j q hq ↦ hno _ (hg _) q hq) (hk2.mono (Nat.le_refl _) hkM) hqk (k - m)
       (by omega) q hqK hqF
     rwa [show m + (k - m) = k by omega] at hs
@@ -319,7 +319,8 @@ theorem spos_keep (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep 
 
 include hsys hsp hg in
 /-- **A frame walk up to `M`, the kept bytes outside the frame carried** (`frame_upto` by `spos_keep`): at the walk's
-end, every byte of `StartKept` outside the frame is on the view as at its start. -/
+end, every byte of `StartKept` outside the frame is on the view as at its start, and the walk's steps kept every byte
+outside the frame (`Quiet`: the count's word among them, for `count_keep`). -/
 theorem frame_keep {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Nat}
     (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
@@ -330,20 +331,21 @@ theorem frame_keep {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Na
     (hp : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) Ok M ∨
       ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
+        Lift.Quiet r i (fun q ↦ F q ∨ ¬ InRange b len q) m m' ∧
         ∀ q, StartKept L i box tp dp p wp np nl num q → ¬ InRange b len q →
           ((r.s m').view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q := by
   have hr := spos_keep hsys hsp r i n hg hy.trans hkeep
-    (F₂ := fun q ↦ F q ∨ (StartKept L i box tp dp p wp np nl num q ∧ ¬ InRange b len q)) (fun _ h ↦ .inl h)
+    (F₂ := fun q ↦ F q ∨ ¬ InRange b len q) (fun _ h ↦ .inl h)
     hy.keep (fun g hg q hq ↦ hy.not_own hg hq)
     (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h) (fun q h ↦ stk_rd (hst q h))
         (fun _ h ↦ h))
       (eventually_stepP_ok (W' := fun _ ↦ False) (wl := (List.range (2 ^ 64)).map (BitVec.ofNat 64)) hlib hy
         (fun q hq ↦ .inl (hst q (hq.elim id id))) (fun q hq ↦ .inl (hst q hq))
         (fun q _ ↦ List.mem_map.2 ⟨q.toNat, List.mem_range.2 q.isLt, by simp⟩)
-        (fun q hq ↦ hq.elim (hF q) And.right) hok h))
+        (fun q hq ↦ hq.elim (hF q) id) hok h))
     hp hmM Lift.noReadOn_none
-  exact hr.imp_right fun ⟨m', s', h1, h2, h3, h4, h5⟩ ↦
-    ⟨m', s', h1, h2, h3, h4, fun q hq hb ↦ h5 q hq (.inr ⟨hq, hb⟩)⟩
+  exact hr.imp_right fun ⟨m', s', h1, h2, h3, h4, h5, h6⟩ ↦
+    ⟨m', s', h1, h2, h3, h4, h5, fun q hq hb ↦ h6 q hq (.inr hb)⟩
 
 /-- **The handle's count along the start** (`CountOn`): from `a` to `a + e`, the count on thread `i`'s view is its own
 `v` references plus the others' `o`, as long as thread `i`'s steps keep the count's 8 bytes (`F₂`, none of them the
