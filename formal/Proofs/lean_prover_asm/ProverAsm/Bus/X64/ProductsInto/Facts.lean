@@ -524,10 +524,9 @@ theorem tbl_apart_in {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) (h0 : 0
   exact (tbl_facts hpre).2 a ⟨_, List.mem_singleton_self _, (inRange_iff htn).mpr ha1⟩
     ⟨(reg m0 .rdi, 24 * cur.length), by simp, (inRange_iff hnw).mpr ha2⟩
 
-/-- Where a run of `products_into` ends: the return with `ProductsIntoPost`, or a stop entry. -/
+/-- Where a run of `products_into` ends: the return with `ProductsIntoPost`. -/
 def Done (S : Nat) (cur : List E) (m0 : MachineData) (st : MachineState) : Prop :=
-  (st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ProductsIntoPost S cur m0 st.data) ∨
-    AtStop st
+  st.pc = retOf m0 ∧ rspOf st.data = rspOf m0 + 8#64 ∧ ProductsIntoPost S cur m0 st.data
 
 /-- **The return's contract**, from the memory, the registers and every row written. -/
 theorem post_of {rt : Runtime} (hpre : ProductsIntoPre rt S cur m0) {d : MachineData} (hM : Mem S cur m0 d) (hdf : d.df = false)

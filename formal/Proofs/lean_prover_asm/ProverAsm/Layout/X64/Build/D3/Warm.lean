@@ -284,7 +284,7 @@ end
 /-- **D3 with the pool that its own dispatch set up**: from the instruction after the test (1895) to S4's start (2009),
 or to a stop where
 the allocator fails. -/
-theorem d3_warm (hp : Placed code k) (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
+theorem d3_warm (hp : NativeRustcX64.Sym.PlacedBut 2010 code k) (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin)
     (N : NewPool rt rt₀ S σ0 σ1 σ σ' T pool wp cell tb sc a k m0 m1 d.data e.data) (hT : threadsOf cold T0 = T)
@@ -303,9 +303,10 @@ theorem d3_warm (hp : Placed code k) (hpR : Placed ProverX64V3Clmul.KeccakGkr.Ru
   obtain ⟨L1, σ2, hR, hV, h3⟩ := at3_of N.pre hL hS8 hA
   have er : rspOf m0 = rspOf m1 := by unfold rspOf; rw [N.startRegs]
   rw [er] at hH
-  have hy := disp_2009 (i := 1895) site3c_ok hp hpR hpL hpLin N.pre N.two hbud hS2 hSd hlin hd N.pre.hole h3 hH
+  have hy := disp_2009 (i := 1895) site3c_ok site3c_on hp hpR hpL hpLin N.pre N.two hbud hS2 hSd hlin hd N.pre.hole h3 hH
   rw [show (⟨e.data, Host.addrOf (k + 1895)⟩ : MachineState) = e from by rw [← hpc]] at hy
-  exact hy.mono fun st hy ↦ hy.imp_right fun ⟨σ3, l1, he⟩ ↦ ⟨_, L1, σ2, σ3, l1, hA, hR, hV, h3, he⟩
+  exact hy.mono fun st hy ↦ hy.imp ProverAsm.Witness.X64.Tramp.Run.runCalls_fail fun ⟨σ3, l1, he⟩ ↦
+    ⟨_, L1, σ2, σ3, l1, hA, hR, hV, h3, he⟩
 
 /-- **The build with the pool that D2's dispatch set up**: from the instruction after D2's test (1069) to S4's start
 (2009), or to a stop

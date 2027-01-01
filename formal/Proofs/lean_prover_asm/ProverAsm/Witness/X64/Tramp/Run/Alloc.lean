@@ -214,14 +214,14 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64}
 /-- **After the first allocation**: a failed one ends the run, else `calloc` for `u`. -/
 theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c88 (P88 x bs) g st (rtRel x.Oth)) :
-    Eventually (x.tr bs) (fun st' ↦ FailStop st' ∨ AtCall x tb bs (fun bs' st2 ↦
+    Eventually (x.tr bs) (fun st' ↦ ClaimNull (runCalls k) st' ∨ AtCall x tb bs (fun bs' st2 ↦
       ∃ g', At2 k x.m0 48 x.Out (Hh x) c94 (P94 x bs') g' st2 (rtRel x.Oth) ∧ g' 25 = g 25) st st') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, hrt⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts) (jt := jumpTable code) w88
-      ⟨trivial, rfl, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hx hA rfl f20 hm chk_88.1 (by decide) hpc).monoR
-      fun _ h ↦ .inl h, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts)
+      (jt := jumpTable code) w88 ⟨trivial, rfl, trivial⟩ ?_)
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (stop_leaf hp hx hA rfl f20 hm chk_88.1 (by decide) hpc).monoR
+      fun _ h ↦ .inl ⟨(hA.m.regs .rax (.var 32) rfl).trans (zero_of_test hc.1), h⟩, fun st1 ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   let env := c88.envAt k g st.data
   have h32 : g 32 ≠ 0 := by
     have h := hc.1
@@ -266,14 +266,14 @@ theorem c88_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)}
 /-- **After the second allocation**: a failed one ends the run, else `block`'s first loop's start. -/
 theorem c94_step (hp : Placed code k) (hx : Ok x) {bs : List (BitVec 64 × Nat)} {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 48 x.Out (Hh x) c94 (P94 x bs) g st (rtRel x.Oth)) :
-    Eventually (x.tr bs) (fun st' ↦ FailStop st' ∨ x.Ran bs st st' ∧
+    Eventually (x.tr bs) (fun st' ↦ ClaimNull (runCalls k) st' ∨ x.Ran bs st st' ∧
       ∃ g', At2 k x.m0 48 x.Out (Hh x) c98 (P98 x) g' st' (rtRel x.Oth) ∧ g' 25 = g 25 ∧ bs = blks g') st := by
   obtain ⟨⟨hB, ht, hbg, hcol, hdf⟩, h32, hrt⟩ := hA.p
   obtain ⟨⟨f20, f21⟩, f26, f22, f23, f24, f28⟩ := hB
-  refine At2.walkR allocRun hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts) (jt := jumpTable code) w94
-      ⟨trivial, trivial, trivial⟩ ?_
-  refine ⟨fun st' ⟨hm, _, hpc⟩ ↦ (stop_leaf hp hx hA rfl f20 hm chk_94.1 (by decide) hpc).monoR
-      fun _ h ↦ .inl h, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
+  refine null_of_run (by decide) hA.pc (At2.walkR (fun _ _ h ↦ h) hp hA (cut_in hx hA rfl rfl (by decide) f20 bs) (cuts := cuts)
+      (jt := jumpTable code) w94 ⟨trivial, trivial, trivial⟩ ?_)
+  refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ (stop_leaf hp hx hA rfl f20 hm chk_94.1 (by decide) hpc).monoR
+      fun _ h ↦ .inl ⟨(hA.m.regs .rax (.var 38) rfl).trans (zero_of_test hc.1), h⟩, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   have h38 : g 38 ≠ 0 := by
     have h := hc.1
     simp only [SBool.eval, Sym.eval, CmpOp.apply, BinOp.apply, low, Width.bits,

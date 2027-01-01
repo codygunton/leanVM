@@ -26,7 +26,7 @@ changed only on the stack, in `out` and where the runtime may write, and nothing
 (`Frame`, no gift: the block `buf` it frees was the runtime's or unmapped at the entry); `p` is
 `64`-aligned, its block the only one newly live, its bytes the runtime's or unmapped at the entry.
 
-The run (`SerialRun.Run`) is `packed_eq_spec`'s, on the same walks, cut at its calls:
+The run (`SerialRun.Run`) is `packed_eq_specIn`'s, on the same walks, cut at its calls:
 
 - `ser_alloc`: the entry and `malloc(24 · 2^n)`, back at 14;
 - `ser_fill`: `fill_eq_table` into the block, back at 24, or `handle_error`;

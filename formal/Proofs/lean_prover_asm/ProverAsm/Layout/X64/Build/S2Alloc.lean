@@ -356,21 +356,22 @@ variable [Host] {k : Nat} {rt₀ rt : Runtime} {S Sr : Nat} {σs : RtState} {T :
   {Stp : MachineState → Prop} [StopOk Stp a]
 
 /-- **A walk of the allocations** whose leaves pass `walkOkS` and `f`. -/
-theorem walkS2 (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+theorem walkS2 (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st : MachineState}
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) {tgt : Nat → Option Cut2} {res : Nat}
         (h1 : walkOkS A tgt res = true)
     {f : Leaf → Bool} (h2 : walkA A f = true) {Q : MachineState → Prop}
     (cont : ∀ lf, leafOkS A tgt res (limS2 A) lf = true → f lf = true → ∀ st',
-      lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) Q st') :
+      lf.Holds (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) Q st')
+    (hi : A.i ∉ (fenceS2).B := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) Q st :=
-  At2.walkOk hp hA (walkA_and h1 h2) (fun _ hl => leafOkS_ret (Bool.and_eq_true _ _ |>.mp hl).1)
+  At2.walkOk (hp.walkFrom hi) hA (walkA_and h1 h2) (fun _ hl => leafOkS_ret (Bool.and_eq_true _ _ |>.mp hl).1)
     fun lf hl => cont lf (Bool.and_eq_true _ _ |>.mp hl).1 (Bool.and_eq_true _ _ |>.mp hl).2
 
 omit [StopOk Stp a] in
 /-- **A leaf at a stop's call** in a walk of the allocations: a failed allocation (`FailStop`, with what the leaf
 gives of it, `F`), or the run is in `Stp`, a panic's conditions `rf` refuted by the arguments' facts. -/
-theorem stop_leafAC [PanicOk Stp a] (hp : Placed code k) {Out : BitVec 64 → Prop}
+theorem stop_leafAC [PanicOk Stp a] (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {Out : BitVec 64 → Prop}
     {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2896))
@@ -394,12 +395,12 @@ theorem stop_leafAC [PanicOk Stp a] (hp : Placed code k) {Out : BitVec 64 → Pr
       cases hs'
   rw [hd] at hpc
   rcases hs with ⟨hs, hF⟩ | ⟨-, hs⟩
-  · exact (fail_leaf_raw hp hA hrs hm hrsp hs hd hpc).mono fun _ h => .inr ⟨h, hF⟩
-  · exact (panic_leaf hp hA hrs hm hrsp (List.contains_iff_mem.mp hi) hpc (hrf _ hs hc)).mono fun _ h => .inl h
+  · exact (fail_leaf_rawB hp hA hrs hm hrsp hs hd hpc).mono fun _ h => .inr ⟨h, hF⟩
+  · exact (panic_leafB hp hA hrs hm hrsp (List.contains_iff_mem.mp hi) hpc (hrf _ hs hc)).mono fun _ h => .inl h
 
 /-- **A leaf at a stop's call** in a walk of the allocations: the run is in `Stp`, a panic's conditions `rf` refuted
 by the arguments' facts. -/
-theorem stop_leafA (hp : Placed code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
+theorem stop_leafA (hp : NativeRustcX64.Sym.PlacedBut 1856 code k) {Out : BitVec 64 → Prop} {H : (Nat → BitVec 64) → BitVec 64 → Prop}
     {A : Cut2} {P : (Nat → BitVec 64) → MachineData → Prop} {g : Nat → BitVec 64} {st st1 : MachineState}
     {rel : Option (BitVec 64 → Prop)} (hA : At2 k m0 8 Out H A P g st rel) (hrs : A.rs[0]? = some (17, 2896))
     {tgt : Nat → Option Cut2} {res : Nat} {lim : List (Nat × Nat × Nat)} {lf : Leaf}

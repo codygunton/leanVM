@@ -7,9 +7,9 @@ public import ProverX64V3Clmul.Mle.FillTab.PoolJoin
 /-!
 # `fill_eq_table`'s contract from its parts (x86-64)
 
-`fill_spec`: by strong induction on `r`'s length, the entry (`head`), `low` (`low_spec`), `high` and
+`fill_specIn`: by strong induction on `r`'s length, the entry (`head`), `low` (`low_spec`), `high` and
 the recursive call (`high_spec`), the rows (`rows_spec`), `IN_TASK` (`task_spec`), and the inline
-path (`inline_path`) or the pool's path (`pool_path`), give `FillTabSpecAlloc`.
+path (`inline_path`) or the pool's path (`pool_path`), give `FillTabIn`.
 -/
 
 namespace ProverX64V3Clmul.Mle.FillTab
@@ -17,37 +17,42 @@ namespace ProverX64V3Clmul.Mle.FillTab
 open NativeRustcX64 LeanVM.Parameters ProverAsm.Runtime ProverX64V3Clmul.Runtime
   ProverX64V3Clmul.Field.MultilinearFillEqTable
 
+open ProverAsm.Contract.Commit.Room (MallocVia SpecVia)
+
 public section
 
-variable [Host] {k kf kt : Nat} {rt : Runtime} {Sc : Nat} {X : Disp}
+variable [Host] {Stp : MachineState → Prop} {k kf kt : Nat} {rt : Runtime} {Sc : Nat} {X : Disp}
 
 /-- **`fill_eq_table`'s contract**, under the callees' contracts: `malloc`, `free`,
 `__tls_get_addr` and its procedure linkage table entry (`PltJmp`), the pool's
-one contract (`drain` with `Sd` bytes of stack) and the dispatch's trampoline. -/
-theorem fill_spec (hp : Placed code k)
+one contract (`drain` with `Sd` bytes of stack) and the dispatch's trampoline. The run stops as `Stp` says: after a failed `malloc` of its
+own (`fillCalls`) or of a nested call, or at any stop entry for `2^56` threads or more. -/
+theorem fill_specIn (hp : Placed code k)
     (hpF : Placed Field.MultilinearFillEqDoubling.code kf)
     (hpT : Placed ProverX64V3Clmul.Pool.Closure0Closure02.code kt)
-    (hmal : MallocSpec rt Sc) (hfree : FreeSpec rt Sc) (htls : TlsGetAddrSpec rt Sc X.tb)
+    {G : Label → MachineState → Prop} (hmal : ∀ n, 0 < n → MallocVia rt rt (G "malloc") Stp Sc n)
+    (hNam : FailNames G Stp (fillCalls k)) (hfew : ¬ FewThreads X.T → ∀ st, AtStop st → Stp st)
+    (hfree : FreeSpec rt Sc) (htls : TlsGetAddrSpec rt Sc X.tb)
     (hplt : PltJmp "__tls_get_addr")
     {Sd : Nat} (hd : DrainSpecMachine rt Sd X.cell X.off) (hSd : Sd + drainFrame ≤ Sc)
-    (h24 : 24 ≤ Sd) (hbud : rt.budget ≤ Sd) : FillTabSpecAlloc rt Sc X := by
-  intro S σ lines r
+    (h24 : 24 ≤ Sd) (hbud : rt.budget ≤ Sd) (r : List E) : FillTabIn Stp rt Sc X r := by
+  intro S σ lines
   induction hn : r.length using Nat.strong_induction_on generalizing S σ lines r with
   | _ n ih =>
   intro m0 hpre
   have ih' : ∀ S' σ' lines' (r' : List E), r'.length < r.length →
-      SpecOrAllocIf (FewThreads X.T) (Kraken.label! entryLabel) (FillTabPre rt S' Sc σ' X lines' r')
+      SpecVia Stp (Kraken.label! entryLabel) (FillTabPre rt S' Sc σ' X lines' r')
         (FillTabPost rt S' σ' X lines' r') := fun S' σ' lines' r' hlt ↦
-    ih r'.length (hn ▸ hlt) S' σ' lines' r' rfl
+    ih r'.length (hn ▸ hlt) r' S' σ' lines' rfl
   exact head hp hpF hpre fun st h ↦
-    low_spec hp hpF hmal hpre h fun st σc lo h ↦
-      high_spec hp hmal hpre ih' h fun st σc linesc hi h ↦
-        rows_spec hp htls hplt hpre h fun st σc linesc R h ↦
+    low_spec hp hpF hmal hNam hpre h fun st σc lo h ↦
+      high_spec hp hmal hNam hpre ih' h fun st σc linesc hi h ↦
+        rows_spec hp hfew htls hplt hpre h fun st σc linesc R h ↦
           task_spec hp hpre h (fun st' h' ↦ inline_path hp hpT hfree hpre h')
             fun st' _ hT h' ↦ pool_path hp hpT hfree hd hSd h24 hbud hpre hT h'
 
 end
 
-#guard_axioms ProverX64V3Clmul.Mle.FillTab.fill_spec
+#guard_axioms ProverX64V3Clmul.Mle.FillTab.fill_specIn
 
 end ProverX64V3Clmul.Mle.FillTab

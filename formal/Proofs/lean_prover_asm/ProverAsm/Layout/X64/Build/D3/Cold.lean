@@ -84,7 +84,7 @@ theorem Cold3By.cold3 {S'' Sd : Nat} {m : MachineData} {r : SetupRun} {e : Machi
   let ⟨h1, d, L, h2, h3, h4⟩ := h; ⟨h1, d, L, _, m, _, _, _, h2, h3, h4⟩
 
 /-- **D3 with no pool, with the setup's call and return named**: from S3's end (1856) to S4's start (2009) and no call of the setup is named, or past the test of `POOL` (1895) with the pool of the call `r` (`Cold3By`); or a stop where the allocator fails. -/
-theorem d3_cold_call {Gs : MachineState → Prop} (hp : Placed code cd) {kR kL kLin S'' Sd : Nat}
+theorem d3_cold_call {Gs : MachineState → Prop} (hp : NativeRustcX64.Sym.PlacedBut 2010 code cd) {kR kL kLin S'' Sd : Nat}
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (hup : PoolUpAt rt Si tb off (PlAt tb off) Gs)
@@ -102,7 +102,7 @@ theorem d3_cold_call {Gs : MachineState → Prop} (hp : Placed code cd) {kR kL k
   have F : From3 (some n) rt S σ0 1 pool wp cell (coldScratch tb off line) a cd tb m0 L σ g s := ⟨hA, hR, hV, h3⟩
   refine NamedCall.pre (run_site_at hp hpR hpL hpLin h hbud hS hSd hlin hd Lo h.hole h3) fun d hd ↦ ?_
   rcases hd with hx | ⟨σ1, l1, E⟩ | ⟨-, hT⟩
-  · exact .none (.done _ (.inl hx))
+  · exact .none (.done _ (.inl (ProverAsm.Witness.X64.Tramp.Run.runCalls_fail hx)))
   · exact .none (.done _ (.inr (.inl ⟨rfl, L, σ, σ1, l1, F, E⟩)))
   · obtain ⟨hpc, hn, perf, eff, -, H, P, -⟩ := id hT
     refine (cold_pool_call hp coldOk3 hup hl hi hc h hn hlt h8 hSi P hpc H.rsp (H.df.trans h3.df)).map (fun _ ⟨_, _, _, _, _, h, _⟩ ↦ nomatch h) (fun _ h ↦ h)
@@ -113,7 +113,7 @@ theorem d3_cold_call {Gs : MachineState → Prop} (hp : Placed code cd) {kR kL k
 /-- **D3 with no pool**: from S3's end (1856) to S4's start (2009) with no pool, or to a stop where the allocator
 fails; or to a stop
 inside the setup, or past the test of `POOL` (1895) with a pool. -/
-theorem d3_cold {Gs : MachineState → Prop} (hp : Placed code cd) {kR kL kLin S'' Sd : Nat}
+theorem d3_cold {Gs : MachineState → Prop} (hp : NativeRustcX64.Sym.PlacedBut 2010 code cd) {kR kL kLin S'' Sd : Nat}
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (hup : PoolUpAt rt Si tb off (PlAt tb off) Gs)

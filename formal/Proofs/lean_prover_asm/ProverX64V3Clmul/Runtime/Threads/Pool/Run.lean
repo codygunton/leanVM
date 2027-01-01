@@ -331,9 +331,10 @@ joins again only on a generation value it has not joined on, and between the fir
 joins the generation moves, which happens
 once per opening: so each worker joins at most four times per opening, and the entry word is at most
 `4 (T - 1) < 2^63 - 1` for `T < 2^32`. Proved by `joinsBounded_of` (`Pool/Joins.lean`, worker `PoolJoins`) from
-`GenSite` (the sites') and `ParkBack` (the parking path). -/
-def JoinsBounded (r : Run (arch lib Call Spawn)) (p : BitVec 64) (T : Nat) : Prop :=
-  ∀ m, (∀ m' ≤ m, PoolAt r p T m') →
+`GenSite` (the sites') and `ParkBack` (the parking path). Asked below the horizon `N`, as the workers' premises it
+comes from. -/
+def JoinsBounded (r : Run (arch lib Call Spawn)) (p : BitVec 64) (T N : Nat) : Prop :=
+  ∀ m, m < N → (∀ m' ≤ m, PoolAt r p T m') →
     (∀ m' ≤ m, ∀ i, 1 ≤ i → i < T → ¬ ∃ t, (r.s m').thr i = some t ∧ AtStop t.st) →
     ¬ Closed (wordsAt (r.s m).mem p).entry → (wordsAt (r.s m).mem p).entry + 1 < closedBit
 
@@ -537,14 +538,15 @@ theorem worker_step (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g'
     {k : Nat} (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201)))
     (hl205 : ¬ lib (Host.addrOf (k + 205))) {r : Run (arch lib Call Spawn)} {p : BitVec 64}
     (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T m i : Nat} (hjb : JoinsBounded r p T) (hi : 1 ≤ i)
+    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T N m i : Nat} (hjb : JoinsBounded r p T N) (hmN : m < N)
+    (hi : 1 ≤ i)
     (hT : i < T) (hw : r.who m = i) (hs : Step (arch lib Call Spawn) i (r.s m) (r.s (m + 1)))
     (hlw : WordsOff r p i) (hws : WStep k r p i m) (hist : ∀ m' ≤ m, PoolAt r p T m')
     (hns : ∀ m' ≤ m, ∀ j, 1 ≤ j → j < T → ¬ ∃ t, (r.s m').thr j = some t ∧ AtStop t.st) : PoolAt r p T (m + 1) := by
   have hinv := hist m (Nat.le_refl _)
   rcases hws with hq | ⟨t, ht, hr, hpc, hb, hcx, hax, hn⟩ | ⟨t, ht, hr, hpc, hb, hn⟩
   · exact poolInv_worker hi hs hq hlw hinv
-  · exact poolInv_join hsys hsp hp hi hT hw hs ht hr hpc hb hcx hax hl201 hnw (hmapE m) (hjb m hist hns) hn hinv
+  · exact poolInv_join hsys hsp hp hi hT hw hs ht hr hpc hb hcx hax hl201 hnw (hmapE m) (hjb m hmN hist hns) hn hinv
   · exact poolInv_exit hsys hsp hp hi hT hw hs ht hr hpc hl205 hb hnw (hmapX m) hn hinv
 
 /-- **The pool's invariant along a run up to `M`, the workers discharged**: it holds at every moment up to `M` when
@@ -555,10 +557,10 @@ theorem poolInv_run_workers (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat} (hp : Placed Closure0Closure1Closure12.code k)
     (hl201 : ¬ lib (Host.addrOf (k + 201))) (hl205 : ¬ lib (Host.addrOf (k + 205))) (r : Run (arch lib Call Spawn))
     {p : BitVec 64} (hnw : NoWrap p poolBytes) (hmapE : ∀ m, Mapped (r.s m).mem (entryAt p) 8)
-    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T : Nat} (hjb : JoinsBounded r p T) (h0 : PoolAt r p T 0)
+    (hmapX : ∀ m, Mapped (r.s m).mem (exitedAt p) 8) {T N : Nat} (hjb : JoinsBounded r p T N) (h0 : PoolAt r p T 0)
     (hT : ∀ m, Step (arch lib Call Spawn) (r.who m) (r.s m) (r.s (m + 1)) → r.who m < T)
     (hlw : ∀ i, 1 ≤ i → i < T → WordsOff r p i)
-    {M : Nat}
+    {M : Nat} (hMN : M ≤ N)
     (hsite : ∀ m, m < M → (∀ m' ≤ m, PoolAt r p T m') → r.who m = 0 →
       Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r p T (m + 1))
     (hwork : ∀ m, m < M → (∀ m' ≤ m, PoolAt r p T m') → 1 ≤ r.who m →
@@ -568,7 +570,7 @@ theorem poolInv_run_workers (hsys : lib (Kraken.label! "syscall"))
   poolInv_upto r h0 fun m hm ih hs ↦ by
     rcases Nat.eq_zero_or_pos (r.who m) with h | h
     · exact hsite m hm ih h (h ▸ hs)
-    · exact worker_step hsys hsp hp hl201 hl205 hnw hmapE hmapX hjb h (hT m hs) rfl hs (hlw _ h (hT m hs))
+    · exact worker_step hsys hsp hp hl201 hl205 hnw hmapE hmapX hjb (by omega) h (hT m hs) rfl hs (hlw _ h (hT m hs))
         (hwork m hm ih h hs) ih fun m' h' ↦ hns m' (by omega)
 
 end

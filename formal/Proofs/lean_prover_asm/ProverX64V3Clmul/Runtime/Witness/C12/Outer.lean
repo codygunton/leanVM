@@ -1,7 +1,7 @@
 import ProverX64V3Clmul.Runtime.Witness.Joint.PreC2C3
 import ProverX64V3Clmul.Runtime.Witness.Joint.RandomState
 import ProverX64V3Clmul.Runtime.ZeroedSiteEntry
-import ProverAsm.Commit.X64.StandardSpec
+import ProverAsm.Commit.X64.Keep.CalleesNamed
 import ProverX64V3Clmul.Field.Inv
 import ProverAsm.Contract.Prove.ProveToOod
 import ProverAsm.Runtime.LibcWitness.Threads.Spec
@@ -41,10 +41,12 @@ def mF : MachineData where
   dmem := dP
 
 /-- **C12.04: the premises of the six ways that start inside a function hold together.** The state `mF` has the frame of each of them, its direction flag is clear, and the PC of a start is any place of the code, as no premise ties it to the state. The host also has
-`standard`'s contract, which the seventh way asks for. -/
+`standard`'s contract with a failed allocation as its only stop, which the seventh way asks for. -/
 theorem zeroedWrapperRequestAt_outer : ∃ kw kr, Placed ProverX64V3Clmul.KeccakGkr.WitnessProve.code kw ∧
     Placed ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code kr ∧
-    ProverAsm.Statement.Commit.X64.StandardSpec (wrt 64) (6648 + max 64 ProverX64V3Clmul.Field.Inv.invStack) ∧
+    (∀ σ dim, SpecOrAllocIf True (Kraken.label! ProverAsm.Statement.Commit.X64.standardLabel)
+      (ProverAsm.Statement.Commit.X64.StandardPre (wrt 64) (6648 + max 64 ProverX64V3Clmul.Field.Inv.invStack) σ dim)
+      (ProverAsm.Statement.Commit.X64.StandardPost (wrt 64) (6648 + max 64 ProverX64V3Clmul.Field.Inv.invStack) σ dim)) ∧
     ∀ n ≤ 1920, ProverX64V3Clmul.Runtime.ZeroedSite.Frame mF n := by
   obtain ⟨kw, hw⟩ := placedS (f := Place.KeccakGkr5.fWitnessProve) (Place.Lists.in_KeccakGkr5 (by simp [Place.KeccakGkr5.fns])) (by decide +kernel)
   obtain ⟨kr, hr⟩ := placed_whir
@@ -55,8 +57,8 @@ theorem zeroedWrapperRequestAt_outer : ∃ kw kr, Placed ProverX64V3Clmul.Keccak
     stand_contracts (B := 64) (S := max 64 ProverX64V3Clmul.Field.Inv.invStack) (Nat.le_max_left _ _) 0
   obtain ⟨⟨-, -, -, -, -, -, -, -, -, -, hfree, -⟩, -⟩ :=
     stand_contracts (B := 64) (S := 6648 + max 64 ProverX64V3Clmul.Field.Inv.invStack) (by omega) 0
-  refine ⟨kw, kr, hw, hr, ProverAsm.Commit.X64.Standard.standard_spec hs (Nat.le_refl _) (Nat.le_max_right _ _) hmal hmc hms
-    (ProverX64V3Clmul.Field.Inv.inv_spec hi hg) hfree, fun n hn ↦ ?_⟩
+  refine ⟨kw, kr, hw, hr, ProverAsm.Commit.X64.Keep.standard_alloc hs (Nat.le_refl _) (Nat.le_max_right _ _) hmal hmc hms
+    (ProverX64V3Clmul.Field.Inv.inv_spec hi hg) hfree _, fun n hn ↦ ?_⟩
   have hR : (rspOf mF).toNat = 0x40000008 := by decide
   have hlo : (rspOf mF - BitVec.ofNat 64 8) = BitVec.ofNat 64 0x40000000 := by decide
   refine ⟨by omega, by omega, ?_⟩

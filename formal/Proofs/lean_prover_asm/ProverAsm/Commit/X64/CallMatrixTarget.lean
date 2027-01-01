@@ -135,7 +135,8 @@ def C208GrindFnCall [Host] : Prop :=
       Eventually (step1 Host.exe) (fun st => ∃ w, Calls k x job T v w 93 st ∧
         st.pc = Host.addrOf kc ∧ st.pc ≠ Host.addrOf ks) u)
 
-/-- **`MerkleBuilder::new`'s call of `keccak_f`.** With a zero block before the data, the run from the constructor's entry reaches the call with the zeroed state in its frame and the callee's precondition, or a stop. -/
+/-- **`MerkleBuilder::new`'s call of `keccak_f`.** With a zero block before the data, the run from the constructor's entry reaches the call with the zeroed state in its frame and the callee's precondition, or a failed allocation (`FailStop`).
+Only for arguments that `new`'s assertions do not allow (`¬ NewArgs`) it can be any stop entry. `commit_named`, the commitment from 3267 to 3673, has allowed ones at its call. -/
 def C208ConstructorFrame [Host] : Prop :=
   ∀ k rt S Sr σ nl rw dw lw (m : MachineData),
     Placed Commit.MerkleBuilderNew.code k → NewPre rt S σ nl rw dw lw m →
@@ -144,7 +145,8 @@ def C208ConstructorFrame [Host] : Prop :=
     Eventually (step1 Host.exe) (fun s =>
       (s.pc = Kraken.label! keccakFSym ∧ retOf s.data = Host.addrOf (k + 83) ∧
         reg s.data .rdi = rspOf s.data + 136#64 ∧ ProverAsm.Statement.Keccak.KeccakFPre s.data ∧
-        BytesAt s.data.dmem (reg s.data .rdi) (List.replicate 200 0)) ∨ AtStop s)
+        BytesAt s.data.dmem (reg s.data .rdi) (List.replicate 200 0)) ∨ FailStop s ∨
+        (AtStop s ∧ ¬ ProverAsm.Contract.Commit.Room.NewArgs nl rw dw lw))
       ⟨m, Host.addrOf k⟩
 
 /-- **`LeafHasher::hash`'s calls of `hash_many_from_state_uninit`.** With digests to write, the run from the entry reaches the first call, by the hasher's tag: on the rows in place, or on the first tile in its frame. The callee's

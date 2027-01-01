@@ -26,7 +26,8 @@ open ProverX64V3Clmul
 private def grindCall : Directive :=
   .instr (.regular .W64 .W64 (.call (.rel (.sub (.label grindSym) .after_current_instruction))))
 
-/-- C3.06, `Spec/Prover/Run.lean` and the v14 WHIR code: the two actual callq sites,
+/-- C3.06. `GrindAllocSpec` is `GrindSpec` where the only stop, for a proof shorter than `2^61` bytes, is a failed allocation.
+`Spec/Prover/Run.lean` and the v14 WHIR code: the two actual callq sites,
 3209 and 7697, reach the same placed 17-bit grind body. C12.13 supplies the same
 `RuntimeContracts` (TLS, drain and counters); P.03 supplies read-only statics, actual
 TLS offsets, and the host bindings. Existing component proof:
@@ -45,7 +46,7 @@ def C306GrindSearch [Host] : Prop :=
     RuntimeContracts rt S0 Sw tb cell off → S0 + 80 ≤ S → S ≤ Sw → grindClaimStack ≤ S →
     ProverAsm.Transcript.X64Tier.Grind.StaticsGot → ¬ ThreadRo (tb + addrOf inTaskDtpoffLabel) →
     (∀ i ∈ ([3209, 7697] : List Nat), Host.prog[k + i]? = some grindCall) ∧
-    Kraken.label! grindSym = Host.addrOf kg ∧ GrindSpec rt S tb cell off ∧
+    Kraken.label! grindSym = Host.addrOf kg ∧ ProverAsm.Transcript.X64Tier.Callees.GrindAllocSpec rt S tb cell off ∧
     ∀ sp : Sponge,
       let passes := fun n => powOk 17
         (Id.run (absorbNonce (m := Id) keccakF1600 sp (LeanVM.Prover.nonceOf n))).1
