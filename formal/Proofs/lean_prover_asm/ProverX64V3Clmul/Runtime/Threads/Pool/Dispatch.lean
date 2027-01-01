@@ -105,13 +105,20 @@ def KpD (D : Nat → Prop) (n : Nat → Nat) (b j m : Nat) : Prop := D j ∧ n j
 
 variable {X : Nat → MachineData} {cell : Nat → BitVec 64} {wk : Nat → Nat} {ctr : BitVec 64}
 
+/-- **The program's bytes of a dispatch**: the job's (`J`), the claims' (`W`), the counter's, and what each thread of
+the dispatch keeps (`KR`: `drain`'s bytes, what the claims read, its stack, its `WORKER_ID` cell, the GOT slots). The
+library owns none of them in any state of the run (`hlo`): they are the program's memory, never handed to it. -/
+def DispB (D : Nat → Prop) (X : Nat → MachineData) (job : Job) (J R : BitVec 64 → Prop)
+    (W : Claim → BitVec 64 → Prop) (cell : Nat → BitVec 64) (S : Nat) (ctr q : BitVec 64) : Prop :=
+  J q ∨ (∃ c, W c q) ∨ InRange ctr 8 q ∨ ∃ j, D j ∧ KR (X j) job R (cell j) S q
+
 /-- **A dispatch's threads at a site, together.** The threads `D`, below `T` (`hDT`), thread `j` entering `drain` at
 `n j` with `X j` (`SiteEntry`, its claims a confined walk with the site's `Shape`), their layout (`DispLay`), the
 counter at most the tasks at the window's start `a` (`hc0`) with room for `T + 2` batches past them (`hroom`), what
 their buffers held at their entries (`B`, apart from the others' `KC`: `hB0`, and from the counter: `hBc`), the rest
 of `relyR` at each move (`hrest`), what the threads out of `drain` write and read (`hC`, `hCo`, `hCr`, and never the
-counter: `hCc`), no kept byte and no byte of the counter the library's (`hlb`, `hlc`), and one value per byte in each
-group of the start's buffers (`h0`): the counter does not fall or wrap in the window (`CtrUp`), each thread of the
+counter: `hCc`), none of the dispatch's bytes the library's (`hlo`), and one value per byte in each group of the
+start's buffers (`h0`): the counter does not fall or wrap in the window (`CtrUp`), each thread of the
 dispatch runs `drain` safely up to every `M` of the window (`SafeRd`), and every thread is within its footprint at
 every move. -/
 theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
@@ -126,7 +133,7 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
     (sh : ∀ j, D j → Shape T job Inv J R eff W)
     (hrun : ∀ j, D j → ClaimRunIn rt S T job (cell j) Inv J eff W (fun _ ↦ R) stop)
     (E : ∀ j, D j → SiteEntry r j (n j) (X j) job Inv J R (cell j) S (wk j) T (F j))
-    (hg : ∀ j, D j → ∀ k, siteLg Call (X j) J S (r.s k).lib)
+    (hlo : ∀ k q, DispB D X job J R W cell S ctr q → ¬ Call.own (r.s k).lib q)
     (hbuf : ∀ j, D j → BufIn r j (n j) (B j)) (ha : ∀ j, D j → a ≤ n j)
     (hrest : ∀ j m, KpD D n b j m → ¬ IS r j m →
       RelyRest (X j) J S ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j))
@@ -140,9 +147,6 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
       ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ B j q)
     (hBc : ∀ j q, B j q → ¬ InRange ctr 8 q)
     (hCc : ∀ j m, ¬ InD r D n X b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
-    (hlb : ∀ i m, KpD D n b i m → r.who m ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q →
-      ¬ Call.own (r.s (m + 1)).lib q)
-    (hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q)
     (h0 : BufsOk (r.s 0)) :
     CtrUp r ctr a b ∧
     (∀ j M, D j → n j ≤ M → M ≤ b →
@@ -154,6 +158,14 @@ theorem site_dispatch (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, 
         (¬ InD r D n X b j m ∧ Ro j m q)) := by
   have hroom' : job.tasks + 4096 ≤ 2 ^ 64 :=
     Nat.le_trans (Nat.add_le_add_left (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)) _) hroom
+  have hg : ∀ j, D j → ∀ k, siteLg Call (X j) J S (r.s k).lib := fun j hD k q hq ↦
+    hlo k q (hq.elim .inl fun h ↦ .inr (.inr (.inr ⟨j, hD, .inr (.inr (.inl h))⟩)))
+  have hlb : ∀ i m, KpD D n b i m → r.who m ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q →
+      ¬ Call.own (r.s (m + 1)).lib q := fun i m hi _ q hq ↦
+    hlo (m + 1) q (hq.elim (fun h ↦ .inr (.inr (.inr ⟨i, hi.1, h⟩)))
+      fun ⟨_, _, _, _, _, _, _, _, h⟩ ↦ .inr (.inl ⟨_, h⟩))
+  have hlc : ∀ m q, InRange ctr 8 q → ¬ Call.own (r.s (m + 1)).lib q := fun m q h ↦
+    hlo (m + 1) q (.inr (.inr (.inl h)))
   have hInKp : ∀ j m, InD r D n X b j m → KpD D n b j m := fun _ _ h ↦ ⟨h.1, h.2.1, h.2.2.1⟩
   have hKp : ∀ j m, KpD D n b j m → a ≤ n j ∧ n j ≤ m ∧ m < b := fun j _ h ↦ ⟨ha j h.1, h.2⟩
   -- a thread in `drain` at `m`, with its rely at the moves of `drain` before `M > m`, is within its footprint
