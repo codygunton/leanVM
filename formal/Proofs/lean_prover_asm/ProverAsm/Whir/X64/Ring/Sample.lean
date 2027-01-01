@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Whir.X64.Ring.Draw
 public import ProverAsm.Transcript.X64Tier.Common
+public import ProverAsm.Runtime.X64.CallRule
 
 /-!
 # The ring switch's samples, step by step
@@ -1029,7 +1030,10 @@ theorem rC15_call (hp : Placed code k)
     · unfold NoWrap; rw [hsN]; omega
     · unfold Apart; rw [hdN, hsN]; omega
     · unfold Apart; rw [hdN, Fragment.fragBase_toNat hR8]; omega
-  refine Eventually.mono (At2.call hA hm hpc hmc ⟨hPm, hPc.1, hm.df.trans hdf⟩ rfl (σ := []) (res := [])
+  refine Eventually.mono (At2.call hA hm hpc hmc ⟨hPm, hPc.1, .of_rt (.of (by
+      rw [hrsp, Fragment.fragBase_toNat hF.1]; have : (rspOf m0).toNat % 16 = 0 := h16; have := hF.1; omega) (hm.df.trans hdf)) hPc
+      fun q hq => hF.not_own hstk hS8 (X := fun _ => False) (fun _ h => h.elim)
+        (fun a h => (hrt1.2.2.2.1 a h).imp_right .inl) (hF.inFrag_slot (o := 9888) (n := 384) (by omega) (by rwa [hrdi, hrdx] at hq))⟩ rfl (σ := []) (res := [])
     (resM := []) (p := 6) (lim := limA) (clim := [(0, 9896, 10280)]) (cp := [])
     (Rc := fun a => False ∨ scratch st1.data Sr a) hok ?_) fun st2 h => ⟨_, h⟩
   rintro st2 ⟨⟨⟨d, ⟨-, hbytes, hsod, hsvd⟩, hsc⟩, hk2⟩, hdf2⟩

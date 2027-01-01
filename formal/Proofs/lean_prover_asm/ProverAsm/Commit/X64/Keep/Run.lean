@@ -130,7 +130,7 @@ theorem windows_runIn {Stp : MachineState → Prop} {R : Nat → Runtime} (hw : 
       | succ n hn => exact (hR n).trans hn
     refine (cL_stepIn (hw _) (hR n) hp h hSr (htr n (Nat.lt_succ_self n)) hJF hJR hJT (hJS n) hA).bind fun s hs => ?_
     rcases hs with ⟨g', hT, hg'⟩ | hs
-    · refine (cT_step hp (h.weak (hR n)) hSm hmc hJF hT).bind fun s' hs' => ?_
+    · refine (cT_step hp (h.weak (hR n)) hSm (hmc.weak (hw n)) hJF hT).bind fun s' hs' => ?_
       rcases hs' with ⟨g'', hL, he⟩ | ⟨g'', hr⟩ | ⟨g'', hr⟩
       · exact ih (fun i hi => htr i (Nat.lt_succ_of_lt hi)) (h.weak (hR n)) (by rw [he]; omega) hL
       · exact .done _ (.inl (.inl ⟨_, At2.weaken hr fun hp => PE.weak (h0 n) hp⟩))

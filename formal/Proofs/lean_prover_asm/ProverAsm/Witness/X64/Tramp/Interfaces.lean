@@ -181,7 +181,7 @@ def RoundPre (m : MachineData) : Prop :=
     Mapped m.dmem u stateBytes ∧ NoWrap u stateBytes ∧ Apart st stateBytes u stateBytes ∧
     (∀ p, FrameAndBelow m roundStack p → ¬ InRange st stateBytes p ∧ ¬ InRange u stateBytes p) ∧
     (∀ t ∈ linearTables, TableOff m.dmem t W) ∧ TableOff m.dmem (rcLabel, rcBytes) W ∧
-    CallRule m
+    m.df = false
 
 /-- **What a round accesses**: the state, `u`, the frame and `linear`'s stack below it; it only reads `linear`'s
 tables and the round
@@ -236,7 +236,7 @@ RSI the environment's closure `c`, whose word `48` is `&padding` (the padding la
 `0` for none, and their count `padLen`) and word `40` `&column` (the column's words `col`, `n`, and
 the slot count `slots`); the frame, its words `88` (`4096·t + 63`) and `96` (`-4096·t`); block `t`
 inside the column; the padding there (`pad` not null), `512` lanes a slot; the column, the padding and the frame apart
-from each other and from `memcpy`'s stack below the frame; `memcpy`'s GOT slot; the direction flag clear. -/
+from each other and from `memcpy`'s stack below the frame; `memcpy`'s GOT slot; RSP a multiple of 16 (the frame, before a call pushes), the direction flag clear. -/
 def PadPre (S : Nat) (m : MachineData) : Prop :=
   ∃ c pd pad padLen cp col n slots : Nat,
     let f := rspOf m; let t := frameWord m 112
