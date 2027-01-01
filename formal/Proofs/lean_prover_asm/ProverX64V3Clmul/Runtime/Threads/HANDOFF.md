@@ -404,16 +404,17 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
 **Next:**
 - The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc` (part 3, open). Done
   for it: `TlsCalls` names its reads and writes (3a28ab25ec), `StartCallIn` and `free` keep the library's bytes
-  (`∀ q, own g q → own g' q`, 5528066427), `StepAt` lets a call take bytes (563676d7ce). **Waiting** on ThreadPool9's
-  `Lift` change (decided by Main): the library clause's `Keeps` on `F` alone (a call may rewrite the library's bytes;
-  `view_split`/`atom_step` use `R`'s library-ignoring conjunct), with the allocation step (malloc may return 0, so a
-  thread at an allocation is always `Enabled`). Then: one lemma in `Start/` as `stepAt_mem`, for a call whose
+  (`∀ q, own g q → own g' q`, 5528066427), `StepAt` lets a call take bytes (563676d7ce). ThreadPool9's `Lift` change
+  is a-threads3 5fa6b9f51a (merge it once it is on main): the library clause's existence is an end taking nothing
+  (`∃ g' st', (∀ q, own g q → own g' q) ∧ …`), and Q's premise is `(∀ q, F q → own g q → own g' q) → EndIn R P st →
+  Keeps F d st.data.dmem → Q g' st` (the library's bytes may change); `stepAt_mem` shows the pattern. Then: one lemma in `Start/` as `stepAt_mem`, for a call whose
   contract at its place is `LibCallAt … Pre Post` (premises from `Lg` and the view, `R` reflexive and ignoring library
   bytes, `F` apart from `libWr`, `Spawn` never at the place, `wl` all addresses as `eventually_runStepIn`), and its
   instances at `thread_start` 14 (TLS), 29 and 93 (`pthread_setspecific`), 49 (`memcpy`: `stepAt_mem`), 53, 56
   (`pthread_self`, `pthread_setname_np`), 66 (`free` of the box); `lazy_init`'s key calls; the hooks' 13 (TLS);
   `register`'s TLS, `pthread_setspecific` and allocations; the loop head's 11 (TLS).
-  `drop_glue<[Box<dyn FnOnce()+Send>]>` (hooks 72) is to be ingested by lane B; `register`, `SpawnHooks::drop` (with
+  `drop_glue<[Box<dyn FnOnce()+Send>]>` (hooks 72) is ingested as `Runtime.DropBoxFnOnceSlice` on lane B's
+  `prover-fv/worker/a/ingest-drop` 414031583d (after merging: `builds/fix-place-index`, `inventory.py`); `register`, `SpawnHooks::drop` (with
   its first word `0`) and `OnceLock::initialize` (loop head 247) still need walks.
 - `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
   bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).
