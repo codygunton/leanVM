@@ -154,19 +154,20 @@ theorem tgtT_of {i : Nat} {tg : Tgt} (h : tgtT t i = some tg) :
   · cases h
 
 /-- **From a cut of table `t` whose only leaves are stops and the call back at `r`.** -/
-theorem call_step (hp : Placed code cd) (hA : AtT cd m0 A P g st) (hw : walkS t A) {r : Nat}
+theorem call_step (hp : PlacedBut 2656 code cd) (hA : AtT cd m0 A P g st) (hw : walkS t A) {r : Nat}
     (hed : ∀ i lf, edT A.i i lf = false) (hcl : ∀ i lf, clT t A.i i lf = true → i = r) {R : MachineState → Prop}
     (hrf : ∀ cs, rfT t A.i cs = true → CondsOk (A.envAt cd g st.data) cs → False)
     (hc : ∀ lf tg lb s, tgtT t r = some tg → tg.e.B.i = r → CallAt 227 A g st.data cd lf tg lb s → clT t A.i r lf = true
-    → Eventually (step1 Host.exe) R s) :
+    → Eventually (step1 Host.exe) R s)
+    (hi : A.i ∉ near2656 := by first | decide +kernel | exact of_decide_eq_true rfl) :
     Eventually (step1 Host.exe) R st :=
-  walk_step hp hA tgtT_cut hw hrf (fun lf tg _ _ _ hk ↦ absurd ((hed _ lf).symm.trans hk) Bool.false_ne_true) fun lf
+  walk_step (hi := hi) hp hA tgtT_cut hw hrf (fun lf tg _ _ _ hk ↦ absurd ((hed _ lf).symm.trans hk) Bool.false_ne_true) fun lf
       tg lb s ht C hk ↦ by
     have hi := hcl _ _ hk
     exact hc lf tg lb s (hi ▸ ht) hi C (hi ▸ hk)
 
 /-- **`n_committed_columns`** (2060 to 2068). -/
-theorem count_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem count_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hS8 : 8 ≤ S)
     (hnc : NCommittedSpec) (ht : t < 6)
     (hA : AtT cd m0 (cH t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (HeadS m0)) g st) :
@@ -216,7 +217,7 @@ theorem PaddingS.of_fail (hfl : ∀ st, FailStop st → Stp st) (hpad : PaddingK
   fun v kind hv σ m hm ↦ (hpad v kind hv σ m hm).mono fun _ hx ↦ hx.imp_right (hfl _)
 
 /-- **`padding`** (2068 to 2076), its stops in `Stp` (`PaddingS`). -/
-theorem pad_stepS (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem pad_stepS (hp : PlacedBut 2656 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hSr : Sr + 8 ≤ S) (hpad : PaddingS Stp rt Sr) (ht : t < 6)
     (hA : AtT cd m0 (cN t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (CountS m0 t)) g st) :
     Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cPd t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr
@@ -363,7 +364,7 @@ theorem pad_stepS (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool 
       exact hfresh.2.2 (H1.byte hx hptr0).1
 
 /-- **`padding`** (2068 to 2076). -/
-theorem pad_step (hp : Placed code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
+theorem pad_step (hp : PlacedBut 2656 code cd) (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveBuildLoc a m0)
     (hfl : ∀ st, FailStop st → Stp st) (hSr : Sr + 8 ≤ S) (hpad : PaddingKeptSpec rt Sr) (ht : t < 6)
     (hA : AtT cd m0 (cN t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr (CountS m0 t)) g st) :
     Eventually (step1 Host.exe) (fun s ↦ (∃ g', AtT cd m0 (cPd t) (PS4 cold Q rt S σ0 T pool wp cell sc a cd tb m0 t fr

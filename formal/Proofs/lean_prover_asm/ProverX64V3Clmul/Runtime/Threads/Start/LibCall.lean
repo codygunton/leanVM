@@ -244,7 +244,7 @@ it writes its stack and the thread's `errno` word alone, returns RAX the thread'
 (`retWithF` is a return), and each return meets `P`. -/
 theorem stepAt_tls {rt : Runtime} {off : BitVec 64} {Wr : BitVec 64 → Prop} {wl : List (BitVec 64)}
     {s : MachineState} {P : MachineState → Prop} (hT : TlsCalls rt Call off)
-    (hl : lib s.pc) (hsys : s.pc ≠ Kraken.label! "syscall") (hpc : s.pc = Kraken.label! "__tls_get_addr@PLT")
+    (hl : lib s.pc) (hsys : s.pc ≠ Kraken.label! "syscall") (hpc : s.pc = Kraken.label! "__tls_get_addr")
     (hsp : ∀ g d g' st' o, Lg g → R s.data.dmem d → ¬ Spawn tb g (view s d) g' st' o)
     (hpre : ∀ g d, Lg g → R s.data.dmem d → TlsPre rt (Call.ok g) (Call.own g) (view s d).data)
     (hW0 : ∀ q, libWr rt (fun _ ↦ InRange (tb + off) 4) s.data q → Wr q)

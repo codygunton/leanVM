@@ -73,15 +73,14 @@ theorem smallS_eval {E : Env} {ax dv : Sym} (h : (smallS ax dv).eval E = true) :
 /-- **A walk that `divWalk` accepts**: the divisor is not 0, so it does not stop. The caller sets the ghosts `q` and
 `q
 + 1` to the quotient and the remainder. -/
-theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List Nat} {lim : List (Nat × Nat × Nat)}
+theorem AtT.divWalkOf {cuts : List Nat} {i32 i64 : Nat} (hp : WalkFrom code k jt cuts A.i)
+    (hp' : ∀ j, j = i32 ∨ j = i64 → WalkFrom code k jt cuts (j + 1)) (hA : AtT k m0 A P g st) {lim : List (Nat × Nat × Nat)}
     {stp : Bool}
     {tgt : Nat → Option Tgt}
-    {chk : Bool → Leaf → Bool} {q i32 i64 : Nat} {r : Reg64} {ax dv : Sym} {nz : Option SBool} (hw : Back.divWalk A cuts
+    {chk : Bool → Leaf → Bool} {q : Nat} {r : Reg64} {ax dv : Sym} {nz : Option SBool} (hw : Back.divWalk A cuts
     lim stp tgt chk q A.i i32 i64
       r ax dv nz = true)
-    (h32 : ProverX64V3Clmul.Prove.CpuProveExecution.code[i32]? = some (divDir .W32 r))
-    (h64 : ProverX64V3Clmul.Prove.CpuProveExecution.code[i64]? =
-      some (divDir .W64 r)) {n w : Nat}
+    (h32 : [divDir .W32 r].IsInfixAt Host.prog (k + i32)) (h64 : [divDir .W64 r].IsInfixAt Host.prog (k + i64)) {n w : Nat}
     (hax : ax.eval (A.envAt k g st.data) = BitVec.ofNat 64 n) (hdv : dv.eval (A.envAt k g st.data) = BitVec.ofNat 64 w)
     (hn : n < 2 ^ 64)
       (hw64 : w < 2 ^ 64)
@@ -98,7 +97,7 @@ theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List N
   · cases hw
   rename_i lv hrun
   have hall := List.all_eq_true.1 hw
-  refine walk_cases hp hrun hA.wf (fun lf hl ↦ ?_) hA.pc hA.m fun lf hl st1 h1 ↦ ?_
+  refine hp hrun hA.wf (fun lf hl ↦ ?_) hA.pc hA.m fun lf hl st1 h1 ↦ ?_
   · have := hall lf hl
     revert this
     cases lf.stop <;> intro this <;> trivial
@@ -125,7 +124,7 @@ theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List N
       have fin : ((j == i32) = true → n < 2 ^ 32 ∧ w < 2 ^ 32) → ∀ s' : MachineState, s'.pc = Host.addrOf (k + j + 1) ∧
           Match (A.envAt k g st.data) (afterDiv q (q + 1) lf.S) s'.data → Eventually (step1 Host.exe) R s' :=
               fun hs s' ⟨hps, hms⟩ ↦
-        hA.walk hp hwk hps hms (cont _ hs)
+        hA.walkOf (hp' j (hx.imp (fun h ↦ h.1.1) fun h ↦ h.1.1)) hwk hps hms (cont _ hs)
       have ne : ∀ {b : BitVec 64}, b.toNat ≠ 0 → b ≠ 0 := fun h e ↦ h (by rw [e]; rfl)
       rcases hx with ⟨⟨hj, hax'⟩, hsm⟩ | ⟨⟨hj, hj2⟩, hax'⟩
       · obtain rfl := hj
@@ -134,7 +133,7 @@ theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List N
         have hd := ProverAsm.Commit.X64.Absorb.div32_apply n w hsm.1 hsm.2
         have va : d1.regs.get64 .rax = UnOp.apply .trunc .W32 (BitVec.ofNat 64 n) :=
           (hm.regs .rax _ hax').trans (congrArg (UnOp.apply .trunc .W32) hax)
-        refine Eventually.bind (step_div (Or.inl rfl) (r := r) (i := q) (j := q + 1) (placed_infix hp h32) hm (by
+        refine Eventually.bind (step_div (Or.inl rfl) (r := r) (i := q) (j := q + 1) h32 hm (by
             rw [hm.regs .rdx _ hdx]; rfl)
           (by
             rw [vd]
@@ -147,7 +146,7 @@ theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List N
       · obtain rfl := hj
         have hd := ProverAsm.Commit.X64.Absorb.div64_apply n w hn hw64
         have va : d1.regs.get64 .rax = BitVec.ofNat 64 n := (hm.regs .rax _ hax').trans hax
-        refine Eventually.bind (step_div (Or.inr rfl) (r := r) (i := q) (j := q + 1) (placed_infix hp h64) hm (by
+        refine Eventually.bind (step_div (Or.inr rfl) (r := r) (i := q) (j := q + 1) h64 hm (by
             rw [hm.regs .rdx _ hdx]; rfl)
           (by
             rw [vd]
@@ -159,6 +158,52 @@ theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List N
           (by rw [va, vd]; exact hq.trans hd.1.symm) (by rw [va, vd]; exact hr.trans hd.2.symm)) (fin fun he ↦ by
               rw [he] at hj2; cases hj2)
     | _ => rw [hs] at this; cases this
+
+/-- `AtT.divWalkOf` where the function is placed. -/
+theorem AtT.divWalk (hp : Placed code k) (hA : AtT k m0 A P g st) {cuts : List Nat} {lim : List (Nat × Nat × Nat)}
+    {stp : Bool}
+    {tgt : Nat → Option Tgt}
+    {chk : Bool → Leaf → Bool} {q i32 i64 : Nat} {r : Reg64} {ax dv : Sym} {nz : Option SBool} (hw : Back.divWalk A cuts
+    lim stp tgt chk q A.i i32 i64
+      r ax dv nz = true)
+    (h32 : ProverX64V3Clmul.Prove.CpuProveExecution.code[i32]? = some (divDir .W32 r))
+    (h64 : ProverX64V3Clmul.Prove.CpuProveExecution.code[i64]? =
+      some (divDir .W64 r)) {n w : Nat}
+    (hax : ax.eval (A.envAt k g st.data) = BitVec.ofNat 64 n) (hdv : dv.eval (A.envAt k g st.data) = BitVec.ofNat 64 w)
+    (hn : n < 2 ^ 64)
+      (hw64 : w < 2 ^ 64)
+    (hnz : ∀ c, nz = some c → c.eval (A.envAt k g st.data) = false) (hw0 : w ≠ 0) (hq : g q = BitVec.ofNat 64 (n / w))
+      (hr : g (q + 1) = BitVec.ofNat 64 (n % w))
+    {R : MachineState → Prop}
+    (cont : ∀ s, (s = true → n < 2 ^ 32 ∧ w < 2 ^ 32) → ∀ lf, chk s lf = true → LeafIs A lim stp tgt lf →
+    ∀ st', lf.Holds
+      (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st') :
+    Eventually (step1 Host.exe) R st :=
+  AtT.divWalkOf (hp.walkFrom _) (fun _ _ ↦ hp.walkFrom _) hA hw (placed_infix hp h32) (placed_infix hp h64) hax hdv hn hw64 hnz hw0 hq hr cont
+
+/-- `AtT.divWalkOf` where the function is placed but for the directive `c`, to which the walk does not come. -/
+theorem AtT.divWalkB {c : Nat} (hp : PlacedBut c code k) (hA : AtT k m0 A P g st) {cuts : List Nat} [F : FenceAt c code jt cuts] {lim : List (Nat × Nat × Nat)}
+    {stp : Bool}
+    {tgt : Nat → Option Tgt}
+    {chk : Bool → Leaf → Bool} {q i32 i64 : Nat} {r : Reg64} {ax dv : Sym} {nz : Option SBool} (hw : Back.divWalk A cuts
+    lim stp tgt chk q A.i i32 i64
+      r ax dv nz = true)
+    (h32 : ProverX64V3Clmul.Prove.CpuProveExecution.code[i32]? = some (divDir .W32 r))
+    (h64 : ProverX64V3Clmul.Prove.CpuProveExecution.code[i64]? =
+      some (divDir .W64 r)) {n w : Nat}
+    (hax : ax.eval (A.envAt k g st.data) = BitVec.ofNat 64 n) (hdv : dv.eval (A.envAt k g st.data) = BitVec.ofNat 64 w)
+    (hn : n < 2 ^ 64)
+      (hw64 : w < 2 ^ 64)
+    (hnz : ∀ c, nz = some c → c.eval (A.envAt k g st.data) = false) (hw0 : w ≠ 0) (hq : g q = BitVec.ofNat 64 (n / w))
+      (hr : g (q + 1) = BitVec.ofNat 64 (n % w))
+    {R : MachineState → Prop}
+    (cont : ∀ s, (s = true → n < 2 ^ 32 ∧ w < 2 ^ 32) → ∀ lf, chk s lf = true → LeafIs A lim stp tgt lf →
+    ∀ st', lf.Holds
+      (A.envAt k g st.data) k st' → Eventually (step1 Host.exe) R st')
+    (h0 : A.i ∉ F.B := by first | decide +kernel | exact of_decide_eq_true rfl) (h1 : i32 + 1 ∉ F.B := by first | decide +kernel | exact of_decide_eq_true rfl)
+    (h2 : i64 + 1 ∉ F.B := by first | decide +kernel | exact of_decide_eq_true rfl) (n1 : i32 ≠ c := by decide) (n2 : i64 ≠ c := by decide) :
+    Eventually (step1 Host.exe) R st :=
+  AtT.divWalkOf (hp.walkFrom h0) (fun j hj ↦ hp.walkFrom (by rcases hj with rfl | rfl <;> assumption)) hA hw (hp.infix n1 h32) (hp.infix n2 h64) hax hdv hn hw64 hnz hw0 hq hr cont
 
 omit [Host] in
 /-- **An edge of a walk**, from a leaf at a directive that is no stop's call. -/
