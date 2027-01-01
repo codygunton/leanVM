@@ -109,6 +109,22 @@ theorem foot_in (hsys : lib (Kraken.label! "syscall"))
       exact Lift.read_step rfl hat hA.2 trivial
     buf := hb.mono hBW }
 
+/-- **A thread at a step of the sequential proofs keeps every byte off `Wr`** (`foot_in`'s write half, whatever its
+buffer holds). -/
+theorem quiet_in (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {i m : Nat} {t : Thr MachineState}
+    {Rd Wr : BitVec 64 → Prop} {P : MachineState → Prop}
+    (ht : (r.s m).thr i = some t) (hr : t.mode = .run) (hl : ¬ lib t.st.pc)
+    (hs : step1In Host.exe Rd Wr (view t.st ((r.s m).view (arch lib Call Spawn) i)) P) (hIS : IS r i m) :
+    Lift.QuietAt r i (fun q ↦ ¬ Wr q) m := by
+  have hat : At (Ag Rd Wr) t ((r.s m).view (arch lib Call Spawn) i)
+      (view t.st ((r.s m).view (arch lib Call Spawn) i)) := ⟨rfl, fun _ _ ↦ rfl⟩
+  have hA := Lift.stepA_of_acc (lib := lib) (Call := Call) (Spawn := Spawn) (tb := t.tb) (F := fun q ↦ ¬ Wr q)
+    (W := fun _ ↦ False) (Lg := fun _ ↦ True) (R := Ag Rd Wr)
+    (s := view t.st ((r.s m).view (arch lib Call Spawn) i)) (fun _ _ h ↦ h) (fun _ _ _ _ _ _ _ h ↦ h)
+    (fun q _ ↦ Site.mem_allAddrs q) (fun q hq hw ↦ hq hw) hl (NativeRustcX64.Sym.step1Acc_iff.mpr hs)
+  exact (stepAt_run hsys hsp ht hr hat hA.1 hIS).1
+
 /-- A thread at the loop's place `j` stands, on its view, at `⟨_, k + j⟩`. -/
 theorem view_at {k j : Nat} {sp p : BitVec 64} {st : MachineState} {d : DataMem} (hw : WReg k sp p j st) :
     view st d = ⟨(view st d).data, Host.addrOf (k + j)⟩ := by
@@ -127,6 +143,30 @@ theorem foot_join (hsys : lib (Kraken.label! "syscall"))
   have hs := join_in (m := (view t.st ((r.s m).view (arch lib Call Spawn) i)).data) hp hw.2.2 hnw hmE
   rw [← view_at hw] at hs
   exact foot_in hsys hsp ht hr (hw.1 ▸ hl201) (NativeRustcX64.Sym.step1Acc_iff.mp hs) hb hBW hEW
+
+/-- **A worker's join keeps every byte off the entry word.** -/
+theorem quiet_join (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat}
+    (hp : Placed Closure0Closure1Closure12.code k) (hl201 : ¬ lib (Host.addrOf (k + 201))) {p sp : BitVec 64}
+    (hnw : NoWrap p poolBytes) {i m : Nat} {t : Thr MachineState}
+    (ht : (r.s m).thr i = some t) (hr : t.mode = .run) (hw : WReg k sp p 201 t.st)
+    (hmE : Mapped ((r.s m).view (arch lib Call Spawn) i) (entryAt p) 8) (hIS : IS r i m) :
+    Lift.QuietAt r i (fun q ↦ ¬ InRange (entryAt p) 8 q) m := by
+  have hs := join_in (m := (view t.st ((r.s m).view (arch lib Call Spawn) i)).data) hp hw.2.2 hnw hmE
+  rw [← view_at hw] at hs
+  exact quiet_in hsys hsp ht hr (hw.1 ▸ hl201) (NativeRustcX64.Sym.step1Acc_iff.mp hs) hIS
+
+/-- **A worker's exit keeps every byte off `exited`.** -/
+theorem quiet_exit (hsys : lib (Kraken.label! "syscall"))
+    (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc) {k : Nat}
+    (hp : Placed Closure0Closure1Closure12.code k) (hl205 : ¬ lib (Host.addrOf (k + 205))) {p sp : BitVec 64}
+    (hnw : NoWrap p poolBytes) {i m : Nat} {t : Thr MachineState}
+    (ht : (r.s m).thr i = some t) (hr : t.mode = .run) (hw : WReg k sp p 205 t.st)
+    (hmX : Mapped ((r.s m).view (arch lib Call Spawn) i) (exitedAt p) 8) (hIS : IS r i m) :
+    Lift.QuietAt r i (fun q ↦ ¬ InRange (exitedAt p) 8 q) m := by
+  have hs := exit_in (m := (view t.st ((r.s m).view (arch lib Call Spawn) i)).data) hp hw.2.2 hnw hmX
+  rw [← view_at hw] at hs
+  exact quiet_in hsys hsp ht hr (hw.1 ▸ hl205) (NativeRustcX64.Sym.step1Acc_iff.mp hs) hIS
 
 /-- **A worker at its exit is within its footprint**: it reads and writes only `exited` (within `Wo`), its buffer
 naming only `B` (within `Wo`). -/
