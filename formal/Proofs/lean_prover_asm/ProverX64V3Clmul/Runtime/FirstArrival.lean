@@ -125,6 +125,29 @@ theorem Halted.lt (h : Halted Bad t u φ) (hij : i < j) (hb : BackFrom (u i).dat
   rw [h.at_ i, h.at_ j, he] at h2
   bv_omega
 
+/-- A place that is not in `Bad` is the same place of `t`. -/
+theorem Halted.fix (h : Halted Bad t u φ) (hj : ¬ Bad (u j).pc) : φ j = j := by
+  rcases h.place with ⟨n, hn, e⟩ | e
+  · rw [e]
+    refine Nat.min_eq_left (Nat.le_of_not_lt fun hlt ↦ hj ?_)
+    rw [h.at_, e, Nat.min_eq_right (Nat.le_of_lt hlt)]
+    exact hn
+  · exact e j
+
+/-- So each later place of `u` is a later one of `t`. -/
+theorem Halted.strict (h : Halted Bad t u φ) (hij : i < j) (hi : ¬ Bad (u i).pc) : φ i < φ j := by
+  have hi' := h.fix hi
+  rcases h.place with ⟨n, hn, e⟩ | e
+  · refine Nat.lt_of_le_of_ne (h.mono (Nat.le_of_lt hij)) fun he ↦ hi ?_
+    rw [h.at_, he]
+    rw [e] at hi' he ⊢
+    rw [e] at he
+    have : min j n = n := by omega
+    rw [this]
+    exact hn
+  · rw [e, e]
+    exact hij
+
 /-- **What holds of each place between `i` and `j`.** -/
 theorem Halted.between (h : Halted Bad t u φ) {Q : MachineState → Prop} (hQ : ∀ b, i < b → b ≤ j → Q (u b)) : ∀ b, φ i < b → b ≤ φ j → Q (t b) := fun b h1 h2 ↦ by
   have e := h.own h2
