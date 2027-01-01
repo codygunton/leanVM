@@ -22,6 +22,13 @@ def slot(r): st = r.stop(COPY); a = r.label('memcpy@GOTPCREL'); r.write(st, a, s
 MLE = '_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear8mle_eval=<_RNvNtCs7VU6Pm764Vb_21primitives_x86v3clmul11multilinear12mle_eval_par@28'; POOL = '_RNvNvCsbEINLP2WzYj_8parallel4pool4POOL'
 def pool_word(r, off, v): st = r.stop(MLE); r.write(st, int.from_bytes(r.read(st, r.label(POOL), 8), 'little') + off, struct.pack('<Q', v))
 
+BAL = '_RNvNtCsfRVUItdVKpH_23lean_vm_core_x86v3clmul4leaf13prove_balance@0'
+def bal_reg(r, x): return int(r.stop(BAL)['threads'][0]['gpr'][x], 16)
+def bal_coord(r):
+    """The first coordinate of the push side's first block, a constant (tag 0), gets the tag of a column (1)."""
+    st = r.stop(BAL); r.flip(BAL, int.from_bytes(r.read(st, bal_reg(r, 'rsi') + 8, 8), 'little'))
+def bal_cols(r): st = r.stop(BAL); r.write(st, bal_reg(r, 'rsp') + 24, struct.pack('<Q', 4))
+
 CASES = [
     ('a register: RDI points at the round constants', lambda r: r.register(KF, 'rdi', r.label(RC)), 'C2.01', ['pre.KeccakFPre.ApartTables'], True),
     ('a register: RSP is where nothing is mapped', lambda r: r.register(KF, 'rsp', 0x1000), 'C2.01', ['pre.KeccakFPre.StackOk'], True),
@@ -35,4 +42,7 @@ CASES = [
     ('the entry count of the pool is not closed', lambda r: pool_word(r, 256, 0), 'C1.05', ['pre.MleEvalPre.PoolReady'], True),
     ("a window of a table's fill over IN_TASK (the first text of P.05 allows it)", window, 'test:window', ['Entry.wsPw: windows, filled and IN_TASK are apart'], True),
     ('nothing: the C library of this host has a `std`', None, 'test:DfKept', ['DfKept'], False),
+    ("prove_balance: a coordinate of a block changed", bal_coord, 'C8.06', ['BalanceInputs.inputsAt', 'BalanceInputs.stable'], True),
+    ('prove_balance: four columns (stack argument 3)', bal_cols, 'C8.06', ['BalanceInputs.columns', 'BalanceInputs.built'], True),
+    ('prove_balance: the pull blocks at the result', lambda r: r.register(BAL, 'rcx', bal_reg(r, 'rdi')), 'C8.06', ['BalanceInputs.regionsRo'], True),
 ]
