@@ -10,7 +10,7 @@ public import Bridge.ProverAsm.Statement.Commit.X64
 /-!
 # C4.08:l0: 
 
-`ProverFV.Draft.C4.SelectedRowsAtL0`. the same cut, with the producer and the body as hypotheses.
+`Deployment.C4.Target.SelectedRowsAtL0`. the same cut, with the producer and the body as hypotheses.
 
 The variables, and how each is read from the record:
 
@@ -54,7 +54,7 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 def rowC408L0 : Row :=
   let c_h := symOf (ProverX64V3Clmul.Whir.WhirRecursiveProverWithPreparedBasis.code)
   let s_h := s!"{c_h}@3283"
-  { id := "C4.08:l0", thm := "ProverFV.Draft.C4.SelectedRowsAtL0", draft := true, work := ["C4.08"]
+  { id := "C4.08:l0", thm := "Deployment.C4.Target.SelectedRowsAtL0", work := ["C4.08"]
     stops := [{ id := s_h, sym := some c_h, directive := some 3283 }]
     premises := rowsCallsPremises s_h ++ [
       .notChecked "RowsPreAtL0" "a contract over all states",
