@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Runtime.Threads.Start.Statement
 import ProverX64V3Clmul.Runtime.Threads.Start.Segs
 import ProverX64V3Clmul.Runtime.Threads.Start.TSegs
+import ProverX64V3Clmul.Runtime.Threads.Start.Access
 
 /-!
 # The start's segments as steps within the rely (threads, a thread's start)
@@ -83,6 +84,29 @@ theorem view_stepAt {K W Wr : BitVec 64 → Prop} {wl : List (BitVec 64)} (hy : 
       fun q hq ↦ hso q (hF q hq), fun sp hs a ha hFa ↦ hF a hFa (hsp sp hs a (mem_addrs ha).1 (mem_addrs ha).2)⟩,
       changed_of _ fun a _ hne ↦ hwl a (Classical.byContradiction fun hw ↦ hne (hso a hw).symm)⟩)
     (stepS_of_step1Acc (h d hd))⟩
+
+/-- **`DTORS`' load is a step within `R`** (`thread_start` 24, 86), from whatever view: RDI the key's word in the end's
+memory (the view's; `StartHyp.mapped` keeps it mapped), the other registers and the direction flag kept, and the
+bytes of `K` as the thread's own memory held them. -/
+theorem dtors_stepAt {K W : BitVec 64 → Prop} {k j : Nat} (hp : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
+    (hj : j = 24 ∨ j = 86)
+    (hy : StartHyp Call Lg R tp K W) {s : MachineState} (hpc : s.pc = Host.addrOf (k + j)) (hl : ¬ lib s.pc)
+    (hf : Mapped s.data.dmem (addrOf dtorsKeyLabel) 8) (hnw : NoWrap (addrOf dtorsKeyLabel) 8) :
+    StepAt lib Call Spawn tb F R Lg s fun st ↦
+      (st.pc = Host.addrOf (k + j + 1) ∧
+        reg st.data .rdi = BitVec.ofNat 64 (wordOf st.data.dmem (addrOf dtorsKeyLabel) 8) ∧
+        (∀ r, r ≠ .rdi → reg st.data r = reg s.data r) ∧ st.data.df = s.data.df ∧
+        Mapped st.data.dmem (addrOf dtorsKeyLabel) 8) ∧
+      ∀ q, K q → ¬ False → st.data.dmem.get? q = s.data.dmem.get? q :=
+  view_stepAt (Wr := fun _ ↦ False) (wl := []) hy (fun _ h ↦ h.elim) (fun _ _ h ↦ h) hl fun d hd ↦ by
+    have hfd : Mapped d (addrOf dtorsKeyLabel) 8 := fun i hi ↦
+      hy.mapped _ _ hd _ (.inl (LibcWitness.inRange_ofNat hi (by decide))) (hf i hi)
+    have h := ThreadStart.dtors_step (m := { s.data with dmem := d }) hp hj hfd hnw
+    rw [← hpc] at h
+    exact Kraken.Effects.AllAcc.post (fun st ⟨h1, h2, h3, h4, h5⟩ ↦
+      have hso : SameOutside d st.data.dmem (fun _ ↦ False) := fun q _ ↦ h5 q
+      ⟨⟨h1, h2.trans (by rw [wordOf_same hso (by decide) fun _ _ h ↦ h]; rfl), h3, h4,
+        mapped_same hso (by decide) (fun _ _ h ↦ h) hfd⟩, hso⟩) h
 
 end
 

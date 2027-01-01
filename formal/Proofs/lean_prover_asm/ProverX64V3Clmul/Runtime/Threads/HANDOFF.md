@@ -618,11 +618,15 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
 - **Next, in order** (the accesses left, then as before):
   - `vt69`, `box62` and the code after 68 are not on the start's path (the shim's call does not return before the
     generation load; `drop_slow` at 63 is not reached): no need to lift them.
-  - `inc9`, `dec60` (the count: not kept, the others move it): `view_stepAt` with `Wr` the count's 8 bytes, the walks
-    `inc9`/`dec60` on `tArc` from every view (mapped by `StartHyp.mapped`), with `CountOn`. `AtomOn` will want them as
-    `StepA` (one piece, as `Drain/Run.lean`'s `ctr_at`).
-  - `dtors24`, `dtors86` (`DTORS`, not kept: another thread may set it from `0`): `view_stepAt` with `Wr` empty, its
-    post for any value read, `StartHyp.dtors` once it is not `0`.
+  - **Done, part 3** (`ThreadStart8`): the words the others may change as ONE step from any memory
+    (`DrainWalk.oneStep`, its state `tNext j S` checked by `rfl`): `dtors_step` (24, 86: RDI the key's word, no byte
+    changed) and its lift `Lift.dtors_stepAt` (from every view, by `view_stepAt` and `StartHyp.mapped`; RDI the
+    word in the end's memory); `cnt_step` (9, 60: the count's 8 bytes alone, `tCnt`; the word the leaf's `v`, no
+    other byte changed, the flags as `tNext j tCnt` gives them).
+  - Next: `cnt_step`'s lift by `view_stepAt` (`Wr` the count's 8 bytes, in `StartWr`, apart from `F`), with the
+    count's value from `CountOn` at the composition; evaluate `v` (`x ± 1`) and the flags for `inc_run`'s and
+    `drop_run`'s branch conditions. `AtomOn` will want the count's and `DTORS`' steps as `StepA` (one piece, as
+    `Drain/Run.lean`'s `ctr_at`): `stepA_any` with `one_reads`.
   - The loop head's `tls12`, `tls13`, `tls24` (`word_stepAt`), `once31` (kept), `got48`, `got49` (`StartImage`),
     `inc27`, `dec39` (as `inc9`). The hooks' and the shim's accesses.
   - Then the calls (3), the composition (4), `Runtime.DropBoxFnOnceSlice` from length 0, and the walks of futex

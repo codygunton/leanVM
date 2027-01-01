@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.Threads.Start.TSegs
 public import Elf.X64.Sym.AccFrame
 public import ProverAsm.Runtime.X64.Hrk.Kit
+public import ProverX64V3Clmul.Runtime.Threads.Drain.Counter
 import all ProverX64V3Clmul.Runtime.Threads.Start.ThreadStart
 
 /-!
@@ -50,6 +51,16 @@ theorem acc_one {code : List Directive} {jt : List (Nat × Nat)} {k i : Nat} {S 
   (eventually_keep (walk_thenAcc (R := fun st ↦ st.pc = Host.addrOf (k + (i + 1)) ∧ Match env S' st.data)
     hp hw hwf ⟨trivial, trivial⟩ hRd hWr hpc hm
     ⟨fun st ⟨hs, _, hq⟩ ↦ .done st ⟨hq, hs⟩, trivial⟩)).monoR fun _ h ↦ ⟨h.1.1, h.1.2, h.2⟩
+
+omit [Host] in
+/-- An address outside the `n` bytes at `b` is outside a one-region environment's region. -/
+theorem outside_one {b q : BitVec 64} {n : Nat} (h : ¬ InRange b n q) :
+    ¬ (b.toNat ≤ q.toNat ∧ q.toNat < b.toNat + n) := by
+  rintro ⟨h1, h2⟩
+  apply h
+  unfold InRange
+  rw [BitVec.toNat_sub_of_le (by simpa [BitVec.le_def] using h1)]
+  omega
 
 /-- A read-only region alone: the `n` bytes at `b`. -/
 abbrev envR (b : BitVec 64) (n : Nat) (u : MachineData) : Env :=
@@ -169,6 +180,15 @@ theorem word_of_wr {S' : SState} {a : BitVec 64} {u st : MachineData} {r : Reg64
     simp only [List.length_map, List.length_range] at hi
     rw [hs.mem 0 a 8 rfl i hi, hmem]
     simp [memByte, findWrite, hi, Sym.eval, Env.ofMachine, NativeRustcX64.reg]
+
+/-- A leaf that wrote `v` over its one 8-byte region: the word there is `v`'s value. -/
+theorem word_of_wrv {S' : SState} {a : BitVec 64} {u st : MachineData} {v : Sym}
+    (hmem : S'.mem = [⟨0, 0, 8, v⟩]) (hs : Match (envF a 8 u 0) S' st) :
+    WordAt st.dmem a 8 (v.eval (envF a 8 u 0)).toNat :=
+  LibcWitness.wordAt_of_byteOf fun i hi ↦ by
+    simp only [List.length_map, List.length_range] at hi
+    rw [hs.mem 0 a 8 rfl i hi, hmem]
+    simp [memByte, findWrite, hi]
 
 /-- The state at a thread-local access: the region's base is RAX plus the `@DTPOFF` label `l`. -/
 theorem match_tls {n : Nat} {l : Label} {u : MachineData} {a : BitVec 64} (h : reg u .rax + addrOf l = a) :
@@ -340,6 +360,88 @@ theorem id85_run {u : MachineState} (hpc : u.pc = Host.addrOf (k + 85)) (hf : Ma
       by_cases hr : r = .rax
       · subst hr; exact (hs.regs .rax _ rfl).trans (by show reg u.data .rax + BitVec.ofInt 64 0 = _; simp)
       · exact hs.regs r (.reg r) (by cases r <;> first | rfl | exact absurd rfl hr), hs.df, hso⟩
+
+/-- The state after `thread_start`'s instruction at `j` from `S`, as `stepD` gives it (what `oneStep` checks). -/
+def tNext (j : Nat) (S : SState) : SState :=
+  match ThreadStart.code[j]? with
+  | some d => match stepD d S with
+    | some (S', _) => S'
+    | none => S
+  | none => S
+
+omit hp in
+theorem match_dtors {m : MachineData} : Match (envR (addrOf dtorsLabel) 8 m) tDtors m :=
+  match_ofMachine_ro ⟨rfl, trivial⟩ trivial ⟨rfl, trivial⟩ trivial trivial
+
+/-- **`DTORS`' load** (24, 86) as ONE step from any memory `m` where it is mapped: RDI its word in `m`, every other
+register and the direction flag kept, no byte changed. A step from whatever view, for `DTORS` is not kept. -/
+theorem dtors_step {j : Nat} (hj : j = 24 ∨ j = 86) {m : MachineData}
+    (hf : Mapped m.dmem (addrOf dtorsLabel) 8) (hnw : NoWrap (addrOf dtorsLabel) 8) :
+    step1Acc (fun _ ↦ True) (fun _ ↦ False) Host.exe ⟨m, Host.addrOf (k + j)⟩ fun st ↦
+      st.pc = Host.addrOf (k + j + 1) ∧
+      reg st.data .rdi = BitVec.ofNat 64 (wordOf m.dmem (addrOf dtorsLabel) 8) ∧
+      (∀ r, r ≠ .rdi → reg st.data r = reg m r) ∧ st.data.df = m.df ∧
+      ∀ q, st.data.dmem.get? q = m.dmem.get? q := by
+  have hone : DrainWalk.oneStep ThreadStart.code j tDtors (tNext j tDtors) = true ∧
+      (tNext j tDtors).reg .rdi = some (.load 0 0 8) ∧ (tNext j tDtors).mem = [] ∧
+      ∀ r, r ≠ .rdi → (tNext j tDtors).reg r = some (.reg r) := by
+    rcases hj with rfl | rfl <;>
+      exact ⟨rfl, rfl, rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr⟩
+  obtain ⟨hj1, hd, hmem, hrest⟩ := hone
+  have h0 := load_envR hf (off := 0) (m := 8) (by omega)
+  rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero] at h0
+  refine Kraken.Effects.AllAcc.mono (fun _ _ ↦ trivial)
+    (Env.wr_sub (env := envR (addrOf dtorsLabel) 8 m) (Wr := fun _ ↦ False)
+      (envR_ro (b := addrOf dtorsLabel) (n := 8) (u := m) (Wr := fun _ ↦ False)))
+    (Kraken.Effects.AllAcc.post (fun st ⟨hs, hpc⟩ ↦ ?_)
+      (DrainWalk.oneStep_sound hp hj1 (envR_wf hf hnw) match_dtors))
+  refine ⟨hpc, (hs.regs .rdi _ hd).trans h0, fun r hr ↦ hs.regs r (.reg r) (hrest r hr), hs.df, fun q ↦ ?_⟩
+  by_cases hq : InRange (addrOf dtorsLabel) 8 q
+  · obtain ⟨he, hlt⟩ := LibcWitness.eq_add_of_inRange hq
+    rw [he, hs.mem 0 _ 8 rfl _ hlt, hmem]
+    rfl
+  · exact hs.outside q fun r b n hb ↦ by
+      match r, hb with
+      | 0, hb => cases hb; exact outside_one hq
+      | _ + 1, hb => simp at hb
+
+/-- At the count's `lock incq` and `lock decq` (9, 60, through R15): its 8 bytes alone. -/
+def tCnt : SState := init [8] [(.r15, .ptr 0 0)]
+
+omit hp in
+theorem match_cnt {m : MachineData} {tp : BitVec 64} (h : reg m .r15 = tp) : Match (envF tp 8 m 0) tCnt m :=
+  match_ofMachine ⟨rfl, trivial⟩ ⟨base0 h, trivial⟩ trivial trivial trivial
+
+/-- **The count's `lock incq` and `lock decq`** (9: `v` the word plus one; 60: less one) as ONE step from any memory
+`m` where the count at `tp` (R15) is mapped: the count is `v`'s value, no other byte changed, the registers and the
+direction flag kept, the flags as the step's state gives them (`tNext j tCnt`). A step from whatever view, for the
+count is not kept. -/
+theorem cnt_step {j : Nat} {v : Sym}
+    (hj : (j = 9 ∧ v = .bin .add .W64 (.load 0 0 8) (.lit 1)) ∨ (j = 60 ∧ v = .bin .sub .W64 (.load 0 0 8) (.lit 1)))
+    {m : MachineData} {tp : BitVec 64} (h15 : reg m .r15 = tp) (hf : Mapped m.dmem tp 8) (hnw : NoWrap tp 8) :
+    step1Acc (fun _ ↦ True) (InRange tp 8) Host.exe ⟨m, Host.addrOf (k + j)⟩ fun st ↦
+      st.pc = Host.addrOf (k + j + 1) ∧ WordAt st.data.dmem tp 8 (v.eval (envF tp 8 m 0)).toNat ∧
+      SameOutside m.dmem st.data.dmem (InRange tp 8) ∧ (∀ r, reg st.data r = reg m r) ∧ st.data.df = m.df ∧
+      FlagsOk (envF tp 8 m 0) (tNext j tCnt).flags st.data.status := by
+  have hone : DrainWalk.oneStep ThreadStart.code j tCnt (tNext j tCnt) = true ∧
+      (tNext j tCnt).mem = [⟨0, 0, 8, v⟩] ∧ (tNext j tCnt).reg .r15 = some (.ptr 0 0) ∧
+      ∀ r, r ≠ .r15 → (tNext j tCnt).reg r = some (.reg r) := by
+    rcases hj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+      exact ⟨rfl, rfl, rfl, fun r hr ↦ by cases r <;> first | rfl | exact absurd rfl hr⟩
+  obtain ⟨hj1, hmem, h15', hrest⟩ := hone
+  have hn : (8 : Nat) ≤ 2 ^ 64 := by decide
+  refine Kraken.Effects.AllAcc.mono (fun _ _ ↦ trivial)
+    (Env.wr_sub (env := envF tp 8 m 0) (Wr := InRange tp 8) fun r b n h _ ↦ envF_in hn r b n h)
+    (Kraken.Effects.AllAcc.post (fun st ⟨hs, hpc⟩ ↦ ?_)
+      (DrainWalk.oneStep_sound hp hj1 (envF_wf hf hnw 0).toWFRo (match_cnt h15)))
+  refine ⟨hpc, word_of_wrv hmem hs, fun q hq ↦ ?_, fun r ↦ ?_, hs.df, hs.flags⟩
+  · exact hs.outside q fun r b n hb ↦ by
+      match r, hb with
+      | 0, hb => cases hb; exact outside_one hq
+      | _ + 1, hb => simp at hb
+  · by_cases hr : r = .r15
+    · subst hr; exact (hs.regs _ _ h15').trans (base0 h15).symm
+    · exact hs.regs r (.reg r) (hrest r hr)
 
 end ThreadStart
 
