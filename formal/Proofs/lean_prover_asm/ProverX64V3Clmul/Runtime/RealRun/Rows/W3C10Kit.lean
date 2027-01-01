@@ -171,7 +171,7 @@ def openTaken (s : Stop) (stackVec data : BitVec 64) : List (BitVec 64 × Nat) :
 def lanesOf (len μ : Nat) : Nat := len / 2 ^ (μ - 6)
 
 /-- A premise whose ghosts the row chooses so that it holds: `text` says how. -/
-def chosen (key text : String) : Premise := ⟨key, [], fun _ ↦ (.holds, text)⟩
+def chosen (key text : String) : Premise := { name := key, stops := [], check := fun _ ↦ (.holds, text) }
 
 /-- `Window μ (ring's offset) (ring's point length)` of the `RingSwitchOpen` at `a`, by its three parts. -/
 def ringWindowK (stop pre : String) (ring : Stop → BitVec 64) (mu : Stop → Nat) : List Premise :=

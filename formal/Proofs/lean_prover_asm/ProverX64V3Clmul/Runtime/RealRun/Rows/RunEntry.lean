@@ -108,13 +108,36 @@ def runRoR : List Blk := ProverAsm.Statement.tableRegions runRoData
 /-- `POOL` is not initialized at the entry: the call sets it up. -/
 def cold (e : Stop) : Bool := decide (2 ≤ e.threadCount ∧ wordVal e (addrOf poolLabel + 8#64) 4 ≠ 0)
 
-/-- **The entry as the call `c` has it** (`Ctx.rebase`): where the call set the pool up, its threads are those of the cut. -/
-def based (e a : Stop) : Stop := if cold e then { e with threads := e.threads ++ a.threads.drop e.threads.length } else e
+/-- The blocks that the setup of the pool in this call made (`pn` of `Ctx.rebase`): of the blocks live at `w`, after the setup, those that the pool's memory or its threads' records meet and that were not live at the entry. -/
+def madeB (e w : Stop) : List Blk :=
+  if cold e then let old := setOf (liveL e); let pool := poolRanges w ++ lineRanges w; (liveL w).filter fun b ↦ !old.contains (keyOf b) && !sepB [b] pool else []
+
+/-- **The entry as the call `c` has it** (`Ctx.rebase`): where the call set the pool up, its threads are those of `w`, after the setup. `c.σ0` also has the blocks `madeB` live, which are not in this stop: each check that reads `c.σ0.live` takes them by
+themselves. None of them is in `bl0`, whose blocks were live at the entry, so `own` and `bl0` are the entry's. -/
+def based (e w : Stop) : Stop := if cold e then { e with threads := e.threads ++ w.threads.drop e.threads.length } else e
 
 /-- No block of `l` is one that the pool needs (`SiteNeeds`). -/
 def needsNo (s : Stop) (l : List Blk) : Bool :=
   let n := setOf (lineRanges s ++ if 2 ≤ s.threadCount then (s.pool, poolBytes) :: (s.workers, workerBytes * s.threadCount) :: (List.range s.threadCount).map fun i ↦ (s.threadRec i, threadBytes) else [])
   l.all fun b ↦ decide (b.2 = 0) || !n.contains (keyOf b)
+
+/-- What the setup of the pool in this call writes: with `siteW` at the entry the one `W` of `c.E`. -/
+def setupW (R : Rec) (e a : Stop) : List Blk :=
+  if cold e then siteW R a ++ (addrOf poolLabel, poolStaticBytes) :: spawnStatics (e.tbs 0) else []
+
+/-- What the clause `k` of the entry says of the setup besides: its blocks (`madeB`) are live in `c.σ0`, and `c.E` writes `setupW`. -/
+def setupParts (k : String) (R : Rec) (e a : Stop) : Parts :=
+  let apart : List Blk → Parts := fun l ↦ [("the setup's blocks", fun _ ↦ sepB l (madeB e a)), ("the setup's writes", fun _ ↦ sepB l (setupW R e a))]
+  match k with
+  | "rt" => [("the blocks that the call's setup of the pool made are live in c.σ0 and are not memory of the program at c.m0", fun _ ↦ (madeB e a).all fun b ↦ mappedAtB e b.1 b.2 && offOwnB R e b)]
+  | "stackLive" => [("the setup's blocks", fun _ ↦ sepB [stk0 e] (madeB e a))]
+  | "emptyLive" => [("the setup's blocks", fun _ ↦ emptyB R e (madeB e a))]
+  | "wOk" => [("the setup's blocks", fun _ ↦ sepB (walkW e) (madeB e a))]
+  | "segRo" => apart segRunRoRegions
+  | "segPools" => apart SegWalk.segPoolRegions
+  | "runRo" => [("the setup's writes", fun _ ↦ sepB runRoR (setupW R e a))]
+  | "image" => apart (segRunRoRegions ++ SegWalk.segPoolRegions ++ runRoR)
+  | _ => []
 
 /-! ## `SegRunPre` at the entry -/
 
@@ -213,17 +236,17 @@ def slotsParts (e a : Stop) : Parts :=
     (1000, (at' (ra e) 24).toNat), (992, (at' (ra e) 48).toNat), (64, (Fin.it a).toNat), (744, 0), (984, 36028797018963966), (432, (addrOf ".Lanon.fa7bb112913a791c48da4d7d7df50f96.331").toNat)].map fun (o, v) ↦ (s!"the word at {o}", fun _ ↦ wordAtB a (Fin.fw a o) 8 v)
 
 /-- `Base c i σ lv tb st`, but `Sofar`'s clauses on the kit and the environment. -/
-def baseParts (R : Rec) (e a : Stop) (fin : Bool) : Parts :=
-  let w := (stk0 e).1; let free : List Blk := (w, S0) :: walkW e ++ siteW R e ++ tableR a ++ (if cold e then siteW R a ++ (addrOf poolLabel, poolStaticBytes) :: spawnStatics (e.tbs 0) else []); let bl := bl0 e; let lv := lvAt e a fin
+def baseParts (R : Rec) (e w a : Stop) (fin : Bool) : Parts :=
+  let free : List Blk := ((stk0 e).1, S0) :: walkW e ++ siteW R e ++ tableR a ++ setupW R e w; let bl := bl0 e; let lv := lvAt e a fin
   [("rsp", fun _ ↦ decide (Fin.R a = e.reg .rsp - 2440#64)), ("df", fun _ ↦ dfB a),
     ("saved", fun _ ↦ [Reg64.rbx, .r12, .r13, .r14, .r15, .rbp].zipIdx.all (fun (r, i) ↦ wordAtB a (Fin.fw a (2392 + 8 * i)) 8 (e.reg r).toNat) && wordAtB a (Fin.fw a 2440) 8 (wordVal e (e.reg .rsp) 8)),
-    ("sofar.same", fun _ ↦ let new := if cold e then e.tlsRanges.filter (fun r ↦ !mappedAtB e r.1 r.2) else []; Append.sameB R e e a (new ++ free) (bl ++ lineRanges e)), ("sofar.kept", fun _ ↦ Append.keptB' R e a), ("sofar.threads", fun _ ↦ cold e || Append.threadsB e a), ("sofar.own", fun _ ↦ ownB R e a), ("sofar.got", fun _ ↦ rtPreB R a 8),
+    ("sofar.same", fun _ ↦ let new := if cold e then e.tlsRanges.filter (fun r ↦ !mappedAtB e r.1 r.2) else []; Append.sameB R e e a (new ++ free) (bl ++ lineRanges e)), ("sofar.kept", fun _ ↦ Append.keptB' R e a), ("sofar.threads", fun _ ↦ Append.threadsB (if cold e then w else e) a), ("sofar.own", fun _ ↦ ownB R e a), ("sofar.got", fun _ ↦ rtPreB R a 8),
     ("sofar.swap: what is gone", fun _ ↦ let l := setOf (bl ++ lineRanges e); (goneB e a).all fun b ↦ l.contains (keyOf b)), ("sofar.swap: lv is live", fun _ ↦ let l := setOf (liveL a); lv.all fun b ↦ decide (b.2 = 0) || l.contains (keyOf b)),
     ("sofar.hole", fun _ ↦ holeB a), ("sofar.pool", fun _ ↦ topologyAtB a), ("sofar.stackLive", fun _ ↦ sepB [stk0 e] (liveL a)), ("sofar.objsOff", fun _ ↦ sepB (objs e) [stk0 e]), ("sofar.objsLive", fun _ ↦ sepB (objs e) (liveL a)),
     ("sofar.reads", fun _ ↦ let r := envR; r.all (fun x ↦ mappedAtB a x.1 x.2 && offOwnB R a x) && sepB r [stk0 e])]
 
-def sitePool (R : Rec) (e a : Stop) : Parts :=
-  [("fit", fun _ ↦ decide (BitVec.ofNat 64 a.scratches.off = addrOf scratchDtpoffLabel)), ("wr", fun _ ↦ let w := siteW R e; let b := bl0 e; (siteW R a).all fun r ↦ decide (r.2 = 0) || w.contains r || b.contains r || runtimeOrFreshB R e r)]
+def sitePool (R : Rec) (e w0 a : Stop) : Parts :=
+  [("fit", fun _ ↦ decide (BitVec.ofNat 64 a.scratches.off = addrOf scratchDtpoffLabel)), ("wr", fun _ ↦ let w := siteW R e ++ setupW R e w0; let b := bl0 e; (siteW R a).all fun r ↦ decide (r.2 = 0) || w.contains r || b.contains r || runtimeOrFreshB R e r)]
 
 /-- `LinksStatic`. -/
 def linksB (e a : Stop) : Bool := decide (wordVal a (at' (ma e) 704) 8 ≠ 0) || decide (wb a (at' (ma e) 696) = addrOf SegRun.Args.emptyGroupLabel)
@@ -232,46 +255,43 @@ end
 
 /-! ## The premises -/
 
-def ghosts : String := "c: the entry's registers; bl0, tb0: by the objects' headers; c: the entry's, or rebased where the call sets the pool up (Ctx.rebase); σ: Stop.σP, the other threads' stacks the runtime's; c.S = 16384 (a choice); c.E: the pool's"
+def ghosts : String := "c: the entry's registers; bl0, tb0: by the objects' headers; c: the entry's, or rebased where the call sets the pool up (Ctx.rebase; pn: the pool's new blocks at directive 2028); σ: Stop.σP, the other threads' stacks the runtime's; c.S = 16384 (a choice); c.E: the pool's"
 
-/-- A premise on the entry, or on the entry and a cut, by its parts; `left` what the parts do not say. -/
-def runP (e a key left : String) (f : Host → Rec → Stop → Stop → Parts) : Premise :=
-  { name := key, stops := [e, a], check := fun c ↦ c.at e fun e0 ↦ c.at a fun a0 ↦ c.onHost fun h ↦ letI : Host := h
-      let a1 := (a0.quiet).keepRseq e0; let e1 := based e0.quiet a1
-      let ok := fits e1.dataRegions && fits a1.dataRegions && decide (a1.reg .rsp = e1.reg .rsp - 2440#64 ∧ wordVal a1 (Fin.fw a1 120) 8 = (ra e1).toNat) && saneAt e1 (ma e1) (ra e1) (la e1)
+/-- The stop after the pool's setup, if the call makes one: the entry of the segments' dispatch (`ColdJoin.entry`). -/
+def setupId : String := "segments_run@2028"
+
+/-- A premise on the entry, the stop `setupId` and a cut, by its parts; `left` what the parts do not say. -/
+def runP (e a key left : String) (f : Host → Rec → Stop → Stop → Stop → Parts) : Premise :=
+  { name := key, stops := [e, setupId, a], proved := false, check := fun c ↦ c.at e fun e0 ↦ c.at setupId fun w0 ↦ c.at a fun a0 ↦ c.onHost fun h ↦ letI : Host := h
+      let w1 := (w0.quiet).keepRseq e0; let a1 := (a0.quiet).keepRseq e0; let e1 := based e0.quiet w1
+      let inCall := fun (t : Stop) ↦ fits t.dataRegions && decide (t.reg .rsp = e1.reg .rsp - 2440#64 ∧ wordVal t (Fin.fw t 120) 8 = (ra e1).toNat)
+      let ok := fits e1.dataRegions && inCall w1 && inCall a1 && saneAt e1 (ma e1) (ra e1) (la e1)
       if !ok then (.fails "the stops are of two calls, or a count passes the bound", ghosts) else
-      let bad := (f h c.rcd e1 a1).filterMap fun p ↦ if p.2 () then none else some p.1
+      let bad := (f h c.rcd e1 w1 a1).filterMap fun p ↦ if p.2 () then none else some p.1
       if !bad.isEmpty then (.fails (", ".intercalate (bad.take 12)), ghosts) else if left.isEmpty then (.holds, ghosts) else (.notChecked s!"the rest holds; left: {left}", ghosts) }
 
 def openP (key why : String) : Premise := .notChecked key s!"open: {why}"
 
-def segRunPre (e a : String) : List Premise :=
-  ["rt", "df", "align", "shared", "planWF", "ins", "readsOk", "readsGot", "counts", "cnts", "empty", "emptyLive", "objs", "live", "disj", "res", "jt", "wconsts", "roTable", "constsTable", "ro", "objsMapped", "countsLen", "streamsLen", "fpLt", "pos",
-    "consts", "table", "wOk", "wGot", "errConsts", "roReads", "noPrint", "marks", "pool", "poolReads", "poolNeeds", "stackLive", "planHead", "runRo", "segRo", "segPools", "rowsAligned", "hole"].map fun k ↦
-    let left := match k with | "consts" => "FROBENIUS's 6144 bytes are not compared with the table" | "table" => "the powers in a TABLE that is built are not compared" | "wOk" | "errConsts" => "off what c.K reads: the kit's reads are not decoded" | _ => ""
-    if ["shared", "planWF", "ins", "readsOk", "readsGot", "counts", "cnts", "objs", "countsLen", "streamsLen", "roReads", "noPrint", "marks"].contains k then openP ("SegRunPre." ++ k) "the decoded plan, the kit's reads or the walk's model state: not read from the record"
-    else runP e a ("SegRunPre." ++ k) left fun h R s _ ↦ letI : Host := h; match (segKeys h).lookup k with | some (f, _) => f R s | none => [("no such clause", fun _ ↦ false)]
-
 def layoutP (e a pre : String) : List Premise := ["noWrap", "mapped", "apart", "align", "lcpi", "runRo0", "entry0", "planHeadOff", "runOff", "hole"].map fun k ↦
-  runP e a (pre ++ k) (if k = "runOff" then "off what c.K and the workers' kit read: not decoded" else "") fun h R s _ ↦ letI : Host := h; match layoutKeys.lookup k with | some (f, _) => f R s | none => [("no such clause", fun _ ↦ false)]
+  runP e a (pre ++ k) (if k = "runOff" then "off what c.K and the workers' kit read: not decoded" else "") fun h R s _ _ ↦ letI : Host := h; match layoutKeys.lookup k with | some (f, _) => f R s | none => [("no such clause", fun _ ↦ false)]
 
 /-- All of `Layout` at once (`EntryFacts.layout`). -/
-def layoutAll (e a key : String) : Premise := runP e a key "runOff, off what c.K and the workers' kit read: not decoded" fun h R s _ ↦ letI : Host := h; layoutKeys.flatMap fun k ↦ k.2.1 R s
+def layoutAll (e a key : String) : Premise := runP e a key "runOff, off what c.K and the workers' kit read: not decoded" fun h R s _ _ ↦ letI : Host := h; layoutKeys.flatMap fun k ↦ k.2.1 R s
 
 /-- `EntryHeld`. -/
-def heldP (e a key : String) : Premise := runP e a key "the powers in a TABLE that is built are not compared" fun h R s _ ↦ letI : Host := h
-  segRunRoParts s ++ [("live", fun _ ↦ sepB segRunRoRegions (liveL s))] ++ match (segKeys h).lookup "table" with | some (f, _) => f R s | none => []
+def heldP (e a key : String) : Premise := runP e a key "the powers in a TABLE that is built are not compared" fun h R s w _ ↦ letI : Host := h
+  segRunRoParts s ++ [("live", fun _ ↦ sepB segRunRoRegions (liveL s ++ madeB s w))] ++ match (segKeys h).lookup "table" with | some (f, _) => f R s | none => []
 
 /-- `PoolHeld`. -/
-def poolHeld (e a : String) (pre : String) : List Premise := ["fit", "wr"].map fun k ↦ runP e a (pre ++ k) "" fun h R s t ↦ letI : Host := h; (sitePool R s t).filter (·.1 == k)
+def poolHeld (e a : String) (pre : String) : List Premise := ["fit", "wr"].map fun k ↦ runP e a (pre ++ k) "" fun h R s w t ↦ letI : Host := h; (sitePool R s w t).filter (·.1 == k)
 
 /-- What `Leave.EntryPre` has of `SegRunPre`, and its own clauses. -/
 def entryPre (e a : String) : List Premise :=
   ["df", "align", "shared", "planWF", "ins", "readsGot", "image", "imageStat", "readsStat", "disj", "ro", "consts", "table", "tabOff", "errConsts", "roReads", "noPrint", "planHead", "runRo", "segRo", "segPools", "hole"].map fun k ↦
     if ["shared", "planWF", "ins", "readsGot", "readsStat", "roReads", "noPrint"].contains k then openP ("EntryPre." ++ k) "the decoded plan or the kit's reads: not read from the record" else
     let left := match k with | "consts" | "image" => "FROBENIUS's 6144 bytes are not compared with the table" | "table" => "the powers in a TABLE that is built are not compared" | "errConsts" => "off what c.K reads: the kit's reads are not decoded" | _ => ""
-    runP e a ("EntryPre." ++ k) left fun h R s _ ↦ letI : Host := h
-      match k with
+    runP e a ("EntryPre." ++ k) left fun h R s w _ ↦ letI : Host := h
+      setupParts k R s w ++ match k with
       | "disj" => [("disj", fun _ ↦ sepSelfB (objs s))]
       | "image" => ["wconsts", "consts", "errConsts", "runRo", "segRo", "segPools", "jt"].flatMap fun k ↦ match (segKeys h).lookup k with | some (f, _) => f R s | none => []
       | "imageStat" => [("imageStat", fun _ ↦ areaB R s segRunImageRegions && sepB segRunImageRegions (walkW s))]
@@ -279,7 +299,7 @@ def entryPre (e a : String) : List Premise :=
       | _ => match (segKeys h).lookup k with | some (f, _) => f R s | none => [("no such clause", fun _ ↦ false)]
 
 def atSite (e a : String) (fin : Bool) : List Premise := ["toPoolSite", "inTask", "clear"].map fun k ↦
-  runP e a ("AtSite." ++ k) "" fun h R s t ↦ letI : Host := h; match (siteKeys fin).lookup k with | some (f, _) => f R s t | none => [("no such clause", fun _ ↦ false)]
+  runP e a ("AtSite." ++ k) (if k = "toPoolSite" && !fin then "the blocks of the outputs and the cursors (own)" else "") fun h R s _ t ↦ letI : Host := h; match (siteKeys fin).lookup k with | some (f, _) => f R s t | none => [("no such clause", fun _ ↦ false)]
 
 end
 

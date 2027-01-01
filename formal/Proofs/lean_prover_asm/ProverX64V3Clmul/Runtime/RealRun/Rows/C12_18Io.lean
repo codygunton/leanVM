@@ -11,7 +11,7 @@ public import Bridge.ProverX64V3Clmul.Code.Runtime.StdioEprint
 
 Two stops, each the first arrival: the entry of `hashmap_random_keys` (c1: `LeafPre rt S σ m`, `PathMaskAt m.dmem`) and the entry of `__eprint` (c2: `EprintPre rt S σ tb M m`).
 
-**Variables**: `rt` free; `σ = Stop.σ`; `S = hrkS = libStack + 832` for c1 (`832 + S0 ≤ S`, `S0 = libStack`); `S = eprintS` for c2 (`112 + S0 ≤ Sa`, `112 + Sa ≤ S`, `Sa = libStack + 112`, `S1 = libStack`); `tb` = the arriving thread's FS base; `T`, `A`, `ps`, `xs`:
+**Variables**: `rt` free; `σ = Stop.σ`; `S = hrkS = libStack + 832` for c1 (`832 + S0 ≤ S`, `S0 = libStack`); `S = eprintS` for c2 (`112 + S0 ≤ S`, `112 + Sa ≤ S0`, `112 + S1 ≤ Sa`: `S1 = libStack`, `Sa = S1 + 112`, `S0 = Sa + 112`, `S = S0 + 112`); `tb` = the arriving thread's FS base; `T`, `A`, `ps`, `xs`:
 the message's template, the argument block and its pieces, chosen as `T = rdi`, `A = rsi` (`EprintPre.rdi` and `.rsi` hold by the choice); `V`, `R`, `e`, `Comes`, `Lowers`: the contracts' ghosts; `r`: the execution, `p` the
 place of the stop in it (`eq_r`: `r p` is the state at the stop, by choice, and its `pc` is the function's entry, which is checked).
 
@@ -27,7 +27,8 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Statement ProverAsm.Statement.X6
 
 def hrkS : Nat := libStack + 832
 def eprintSa : Nat := libStack + 112
-def eprintS : Nat := eprintSa + 112
+/-- `S0 + 112` for `S0 = eprintSa + 112`. -/
+def eprintS : Nat := eprintSa + 2 * 112
 
 def eprintSym : String := symOf ProverX64V3Clmul.Runtime.StdioEprint.code
 def hrkSym : String := symOf ProverX64V3Clmul.Isa.LinuxHashmapRandomKeys.code

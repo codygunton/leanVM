@@ -129,7 +129,7 @@ def rowC2_06_linearRunJob : Row where
       -- `DrainSpecMachine` [contract]: DrainSpecMachine rt Sd cell sc.off
       .notChecked "DrainSpecMachine" "a contract over all states",
       -- `HoleUnmapped` [plain]: HoleUnmapped s.dmem
-      atStop linJob "HoleUnmapped" (fun s ↦ fits s.dataRegions && holeB s) (fun _ ↦ "no data region below the hole's end"),
+      .notChecked "HoleUnmapped" "open: s is the dispatching function's state before the dispatch, which is no stop of this row",
       -- `byte:J` [plain]: e.J q
       .notChecked "byte:J" "free: q (bound by the claim's own ∀)",
       -- `reads:ClaimOf` [plain]: ClaimOf T (forEachJob runTrampoline e.data (addrOf runVtableLabel) e.nBlocks).tasks c

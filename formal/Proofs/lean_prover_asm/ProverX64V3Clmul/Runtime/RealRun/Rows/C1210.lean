@@ -43,7 +43,7 @@ def c1210 : Row where
   premises := placedAt "Placed ExecuteExecuteOnce.code k" ProverX64V3Clmul.Execute.ExecuteExecuteOnce.code executeOnceSym "eo_head" ++ [
     model "Sd + drainFrame + 8 ≤ c.S, Sw + 8 ≤ c.S" "the stacks of the model: chosen",
     contract "FutexWakeSpec Sw",
-    ⟨"AtHeadK.df", ["eo_head"], fun c ↦ c.at "eo_head" fun s ↦ (verdictOf (dfB s) "DF set", "")⟩,
+    { name := "AtHeadK.df", stops := ["eo_head"], check := fun c ↦ c.at "eo_head" fun s ↦ (verdictOf (dfB s) "DF set", "") },
     needs "AtHeadK.pc, rsp: c.base = RSP + 16" "Stop.reg; c.base is chosen from it",
     needs "AtHeadK.it: K.itS at the head = tbs 0 + dtpoff(IN_TASK)" "dtpoff labels of the host (Rec.image.dtpoff), Stop.reg",
     needs "AtHeadK.cnt, nLt: n = RBX" "Stop.reg",

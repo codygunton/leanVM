@@ -237,7 +237,7 @@ end
 
 /-- A premise by its parts, on the entry and later stops of its call: the entry with the other threads' stacks as the runtime's, the later ones also without the kernel's writes. -/
 def partsP (ids : List String) (key : String) (f : ∀ [Kraken.Labels], Rec → List Stop → Parts) (ghosts : String := "") : Premise :=
-  { name := key, stops := ids, check := fun c ↦
+  { name := key, stops := ids, proved := false, check := fun c ↦
       let rec go : List String → List Stop → Verdict × String
         | [], l => c.onHost fun h ↦ letI : Host := h
           let l := l.reverse
