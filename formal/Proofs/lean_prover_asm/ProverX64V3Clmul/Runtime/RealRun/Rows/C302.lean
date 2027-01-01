@@ -46,7 +46,8 @@ open NativeRustcX64 ProverAsm.Runtime
 /-- `S`: `Sr + 96` for `Sr = libStackW2`, the stack that `malloc` and `realloc` are given. -/
 def c302S : Nat := libStackW2 + 96
 
-/-- `StartPre.init` at `S = c302S`. -/
+/-- `InitPre` at `S = c302S`, with the IV and the public input as the words in memory hold them. It is no check of the text's `StartPre.init`: the text's IV is `fiatShamirIv (bytecodeWords program)`, and the record has no `program`, so that the
+words are not compared with it. -/
 def initPreS (e k : String) : Premise :=
   { name := k, stops := [e]
     check := fun c ↦ c.at e fun s ↦ c.onHost fun h ↦ letI : Host := h
@@ -72,7 +73,8 @@ def rowC302 : Row :=
       .notChecked "ReallocSpec" "a contract over all states",
       atStop s_p "le" (fun _ ↦ decide (ProverAsm.Statement.TranscriptTier.duplexStack + 16 ≤ c302S)) argsText s!"S = {c302S}",
       atStop s_p "le#2" (fun _ ↦ decide (libStackW2 + 96 ≤ c302S)) argsText s!"Sr = {libStackW2}, S = {c302S}",
-      initPreS s_p "StartPre.init",
+      .notChecked "StartPre.init" "open: the text's iv is fiatShamirIv (bytecodeWords program) and its digest is publicInputDigest pi, for a program and a public input that the record does not have; the IV and the public input as the words in memory hold them are checked in the line below, but not compared with these",
+      initPreS s_p "+ InitPre S (the IV, the public input) as memory holds them, not the text's IV",
       proveFrameS s_p "StartPre.base",
       frameMappedK s_p "ProveSizes.logMem" [2104],
       frameMappedK s_p "ProveSizes.rows" [2056, 2064, 2072, 2080, 2088, 2096],
