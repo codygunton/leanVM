@@ -139,17 +139,33 @@ theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt
       (replStack Smc) ctr q → (∃ a n, Bl (r.s k).lib a n ∧ InRange a n q) ∨ Img q ∨ Th q)
     (hbuf : ∀ j, D j → BufIn r j (n j) (Bf j)) (ha : ∀ j, D j → a ≤ n j)
     (hrunK : ∀ j m, KpD D n b j m → ∃ t, (r.s m).thr j = some t ∧ t.mode = .run)
-    (hC : ∀ j m, ¬ InD r D n Xs b j m → FootAt r j m (Wo j m) (Ro j m))
+    {Q : Nat → Nat → Prop} {Rq : Nat → Nat → DataMem → DataMem → Prop}
+    (hQ : ∀ j m, Q j m → ¬ InD r D n Xs b j m ∧ a ≤ m ∧ m < b)
+    (hAq : ∀ j M, (∀ m, m < M → Q j m → ¬ Lift.IS r j m →
+        Rq j m ((r.s m).view (arch lib Call Spawn) j) ((r.s (m + 1)).view (arch lib Call Spawn) j)) →
+      ∀ m, m < M → Q j m →
+        FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧
+          WrE r j (n j) (Xs j) (regionsW (taskReg c) (ntask c)) (replStack Smc) (wks j) (Bf j) m q)) (Ro j m))
+    (hBq : ∀ i m, Q i m → ¬ Lift.IS r i m →
+      (r.who m ≠ i → FootAt r (r.who m) m
+        (WrS r (InD r D n Xs b) (KpD D n b) n Xs (regionsW (taskReg c) (ntask c)) (replStack Smc) wks Bf Wo
+          (r.who m) m)
+        (RdS r (InD r D n Xs b) n Xs (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc)
+          wks Ro (r.who m) m)) →
+      Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
+    (hC : ∀ j m, a ≤ m → m < b → ¬ InD r D n Xs b j m → ¬ Q j m →
+      FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧
+        WrE r j (n j) (Xs j) (regionsW (taskReg c) (ntask c)) (replStack Smc) (wks j) (Bf j) m q)) (Ro j m))
     (hCo : ∀ i j m, KpD D n b i m → ¬ InD r D n Xs b j m → j ≠ i →
       ∀ q, KC r i (n i) (Xs i) (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (cells i)
         (replStack Smc) (wks i) m q → ¬ Wo j m q)
     (hCr : ∀ i j m, KpD D n b i m → ¬ InD r D n Xs b j m → j ≠ i →
       ∀ q, SW r i (n i) (Xs i) (regionsW (taskReg c) (ntask c)) (replStack Smc) (wks i) m q → ¬ Ro j m q)
-    (hB0 : ∀ i j m, KpD D n b i m → InD r D n Xs b j m → j ≠ i →
+    (hB0 : ∀ i j m, KpD D n b i m → KpD D n b j m → j ≠ i →
       ∀ q, KC r i (n i) (Xs i) (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (cells i)
         (replStack Smc) (wks i) m q → ¬ Bf j q)
     (hBc : ∀ j q, Bf j q → ¬ InRange ctr 8 q)
-    (hCc : ∀ j m, ¬ InD r D n Xs b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
+    (hCc : ∀ j m, a ≤ m → m < b → ¬ InD r D n Xs b j m → ∀ q, InRange ctr 8 q → ¬ Wo j m q)
     (h0 : BufsOk (r.s 0)) {i : Nat} (hDi : D i) {p : BitVec 64} (hFi : F i = WordByte p) (hi : 1 ≤ i)
     (hlw : WordsOff r p i) (hjn : JoinedH r p i (n i)) (hnb : n i ≤ b) (hpb : PoolAt r p T b)
     (hwb : (wordsAt (r.s b).mem p).exited = joins (wordsAt (r.s b).mem p).entry) :
@@ -158,8 +174,7 @@ theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt
   have hd := site_dispatch hC0 hA hlibM hsp hp hlib hT0 hT4 hroom htn hst hsys hspL hl hc0 hm0 hJs hDT
     (fun j hD ↦ repl_shape (repl_cell (E j hD).hs))
     (fun j hD ↦ repl_run hpr rt hbud env c B (cells j) (repl_cell (E j hD).hs) stop) E hAC hok hTh hlive hbuf ha
-    hrunK hC hCo hCr
-    hB0 hBc hCc h0
+    hrunK hQ hAq hBq hC hCo hCr hB0 hBc hCc h0
   have hend : ∃ n', n i ≤ n' ∧ n' < b ∧ Ended r i (Xs i) n' :=
     ended_before hlw hnb hjn (hFi ▸ hd.2.1 i b hDi hnb (Nat.le_refl _))
       (not_joined_of_wait hi (hDT i hDi) hpb hwb)
