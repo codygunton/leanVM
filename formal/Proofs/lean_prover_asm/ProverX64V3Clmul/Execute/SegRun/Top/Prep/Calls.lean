@@ -143,7 +143,7 @@ theorem alloc_next (hL : Layout c) (hRA : RustAllocSpec c.rt (c.S + WalkMem.walk
     exact hx
   have hpre : RtPre c.rt (c.S + WalkMem.walkFrame) σ' st1.data ∧ 0 < (reg st1.data .rdi).toNat ∧
       PowTwo (reg st1.data .rsi).toNat ∧ CallRule st1.data :=
-    ⟨hM1.sofar.rtPre_callee hrsp1, by rw [hrdi]; exact hn, ⟨3, by rw [hrsi]; rfl⟩, (by call_rule hM1.df)⟩
+    ⟨hM1.sofar.rtPre_callee hrsp1, by rw [hrdi]; exact hn, ⟨3, by rw [hrsi]; rfl⟩, hM1.sofar.callRule hL hrsp1 hM1.df⟩
   refine (pc_call hL hAe hBe hM.ghosts.base hM.ghosts.got hA hM.sofar (hM.env hL hr) hm hrsp hw
     hlim.1 hpc (spec_orAlloc (hRA σ')) hpre hσ45 hr45 hok hcv
     (G := fun _ ↦ False) (Gx := fun _ ↦ False) (fun _ h ↦ h.elim) (fun _ h ↦ h.elim)

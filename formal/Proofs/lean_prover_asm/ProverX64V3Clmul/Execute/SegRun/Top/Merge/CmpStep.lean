@@ -467,7 +467,7 @@ theorem cmp_call [ObPin] (hL : Layout c) (hbc : BcmpSpecDf (c.S + WalkMem.walkFr
   have hRS : cSteps.regions g = Top.baseRegions c ++ [(g 45, 584)] :=
     hg.regions 2317 headRegs hw [outR] [outAl] [] [] [] 2339 [] [] []
   refine (At2.call (B := cBcmp) (P' := BcmpP c s t yp p n j es' bl own tb lines) (H' := NoH) hA hm
-    hpc hbc.keeps ⟨hPc, (by call_rule hm.df.trans hdf)⟩ rfl (σ := []) (res := []) (resM := []) (p := 14)
+    hpc hbc.keeps ⟨hPc, hso1.callRule hL hrsp1 (hm.df.trans hdf)⟩ rfl (σ := []) (res := []) (resM := []) (p := 14)
     (lim := Serial.writable) (clim := []) (cp := [])
     (Rc := scratch st1.data (c.S + WalkMem.walkFrame)) wCmp_edges.2.2.2
     fun st2 ⟨⟨hiff, hso2, hsv⟩, hdf2⟩ ↦ ?_).mono fun st2 h ↦ by

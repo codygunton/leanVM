@@ -5,6 +5,8 @@ public import ProverX64V3Clmul.Runtime.ReserveAlloc
 public import ProverX64V3Clmul.Execute.Links.Extend
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksFind
 public import ProverX64V3Clmul.Execute.SegRun.Top.Merge.LinksPut
+public import ProverAsm.Runtime.X64.CallRule
+import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
 # `merge`'s links in `segments::run` (x86-64): the entry extended
@@ -84,7 +86,7 @@ theorem LX.NoRoom.step (hp : Placed code X.c.k) (hL : Layout X.c) (hX : X.S) (h 
     (kM : ∀ s' st', X.Miss s' st' → X.MapOk f s'.mp → Eventually (step1 Host.exe) R st') :
     Eventually (step1 Host.exe) R st := by
   have hI := h.inn
-  refine run_stop (hr _ _ _ _) h.pc (hI.lh.tablePre hX.geo h.rsp hI.df h.rdi) kS fun st1 h1 h2 ⟨hP, hh⟩ ↦ ?_
+  refine run_stop (hr _ _ _ _) h.pc (hI.lh.tablePre hX.geo h.rsp (by call_rule hI.df) h.rdi) kS fun st1 h1 h2 ⟨hP, hh⟩ ↦ ?_
   obtain ⟨σ', ctrl', g', lvh', hs, H, hgr⟩ := hI.lh.rehash hX.geo h.rsp h.rdi hP hh
   obtain ⟨hdf, _, _, _, ⟨⟨hsv, -⟩, -⟩, -⟩ := id hP
   set s' : LG := ⟨σ', ctrl', g', s.mp, lvh'⟩

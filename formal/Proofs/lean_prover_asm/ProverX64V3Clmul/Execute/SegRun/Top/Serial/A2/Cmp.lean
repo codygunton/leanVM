@@ -214,7 +214,7 @@ theorem cmp_bcmp (hX : X.Ok) (hbc : BcmpSpecDf (X.c.S + walkFrame)) (W : CmpW X 
       ⟨(hS.sofar.apart.2.2 _ (hS.live ha)).1, (hS.sofar.apart.2.2 _ (hS.live ha)).2.1⟩
     have h1 := hmem (a := b1) (List.mem_cons_of_mem _ List.mem_cons_self)
     have h2 := hmem (a := b) List.mem_cons_self
-    refine (hbc st1.data ⟨⟨(hS.sofar.rtPre_callee hrsp).1, ?_⟩, hdf⟩).mono fun s h ↦ .inl ⟨h.1, h.2.1, h.2.2⟩
+    refine (hbc st1.data ⟨⟨(hS.sofar.rtPre_callee hrsp).1, ?_⟩, hS.sofar.callRule hX.layout hrsp hdf⟩).mono fun s h ↦ .inl ⟨h.1, h.2.1, h.2.2⟩
     rw [hrdi, hrsi, hrdx]
     exact ⟨h1.1, h2.1, h1.2, h2.2⟩
   · rw [hrdi, hrsi, hrdx] at hiff

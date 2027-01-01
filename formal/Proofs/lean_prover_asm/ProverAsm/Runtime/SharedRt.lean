@@ -312,6 +312,11 @@ theorem RtPostRel.toCall (h : RtPostRel rt S r r' G Rel m m') : CallPost rt S r 
 
 end
 
+/-- **`memcpy`'s contract at `sharedRt`**: its fixed bytes are the runtime's own. -/
+theorem MemcpySpec.shared [Host] {rt : Runtime} {S : Nat} (h : MemcpySpec rt S) (Sh : Shared) (K P : BitVec 64 → Prop) :
+    MemcpySpec (sharedRt rt Sh K P) S :=
+  h.of_inv fun _ _ hi ↦ let ⟨r, _, d1, e, h1, _, _, h2⟩ := hi; ⟨r, d1, h1, fun q hq ↦ have h' := e ▸ .inl hq; ⟨h', h2 q h'⟩⟩
+
 /-- **`free`'s contract at `sharedRt`.** -/
 theorem FreeSpec.shared [Host] {rt : Runtime} {S : Nat} (h : FreeSpec rt S) (Sh : Shared) (K P : BitVec 64 → Prop) :
     FreeSpec (sharedRt rt Sh K P) S := by

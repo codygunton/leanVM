@@ -499,7 +499,7 @@ theorem cpu_prove_shared_or {k : Nat} (hp : Placed ProverX64V3Clmul.Prove.CpuPro
   refine (cpu_prove_seg hp hpre' hu hZ hO (fun d d' he ⟨T, ht⟩ ↦ ⟨T, ProverX64V3Clmul.Runtime.TopologyAt.of_agree ht
     fun i hi ↦ he _ (.inl (.inl (.inr (.inl (.inl (V.topology hsh.1 _ (inRange_add
       (Nat.lt_of_lt_of_le hi (by decide)))))))))⟩) ((hex.seg fun _ hc ↦ call_not_src h1 hS hc hl).spec hu hg) (hpe hg)
-        hmc (hfree.shared V.Sh _ _) hS).mono fun _
+        (hmc.shared V.Sh _ _) (hfree.shared V.Sh _ _) hS).mono fun _
       ht ↦
     ht.imp_left fun ⟨a, b, σ', ⟨hr, e1, e2, e3⟩, hs⟩ ↦ ?_
   obtain ⟨r', H', rfl, hc, hs', hx'⟩ := rtPostRel_unview hr.1

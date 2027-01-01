@@ -232,7 +232,7 @@ theorem fail_run (S : TSite c σ me lv tb F K) {st : MachineState} (D : TRun c �
   obtain ⟨hpf2, hrt2⟩ := callAt_ok hst2 (tgot D1 (l := "free") (by decide) (r := 1) rfl)
   have hbF : (bp, nb) ∈ F := p2.subset (List.mem_append_right _ (List.mem_singleton_self _))
   have hbd : (bp, nb) ∉ ds := Ends.not_mem_of_prefix S.nodup p2 (List.mem_singleton_self _)
-  refine t_free S.free hso D1' A2 hpf2 ((his.reg hm2 (v := .load 0 120 8) (by simp)).trans
+  refine t_free S.layout S.free hso D1' A2 hpf2 ((his.reg hm2 (v := .load 0 120 8) (by simp)).trans
     (ptr_load (o := 112) (D1.slot hL hso (S.ds_lv p1) (o := 112) (by decide) hbp))) (S.sub _ hbF) hbd
     fun st3 σ3 hpc3 D3 _ hk3 ↦ ?_
   have k3 : ∀ p, K p → st3.data.dmem.get? p = st2.data.dmem.get? p := fun p hp ↦
