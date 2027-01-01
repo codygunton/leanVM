@@ -85,6 +85,116 @@ variable [Host] {k : Nat} {sp p : BitVec 64} (hp : Placed Closure0Closure1Closur
   (hnw : (wframe sp).toNat + 80 ≤ 2 ^ 64)
 include hp hnw
 
+/-- **At a call from the parking path**: at `pc`, its return address the place `i`, RSP 8 below `sp`, the frame
+mapped. -/
+def PCall (k : Nat) (sp : BitVec 64) (pc : Int64) (i : Nat) (st : MachineState) : Prop :=
+  st.pc = pc ∧ retOf st.data = Host.addrOf (k + i) ∧ rspOf st.data = sp - 8#64 ∧ Mapped st.data.dmem (wframe sp) 80
+
+omit hp in
+/-- A call leaf of a parking walk is a `PCall`. -/
+theorem leaf_call {u : MachineState} {i : Nat} (hu : WAt k sp p i u) {ret : BitVec 64} {S : SState}
+    {st : MachineState} (hs : Match (envW sp u.data ret) S st.data) (hsp : S.reg .rsp = some (.ptr 0 0))
+    {pc : Int64} {j : Nat} (hpc : st.pc = pc) (hr : retOf st.data = Host.addrOf (k + j)) :
+    PCall k sp pc j st :=
+  ⟨hpc, hr, (Start.leaf_ptr (o := 0) hs hsp).trans (BitVec.add_zero _),
+    fun n hn ↦ hs.kept_ro (envW_wf hu.mapped hnw ret).toWFRo _ (hu.mapped n hn)⟩
+
+/-- **After the pool's length** (70): to the array's load (72), or the bounds' panic. -/
+theorem run70 {u : MachineState} (hu : WAt k sp p 70 u) :
+    Eventually (WAcc sp) (fun st ↦ WAt k sp p 72 st ∨
+      PCall k sp (Kraken.label! "_RNvNtCskADBYZwJmSU_4core9panicking18panic_bounds_check") 218 st) u :=
+  wwalk (ret := (Host.addrOf (k + 218)).toBitVec) hp w70 hnw hu ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_call hnw hu hs rfl hq.1 hq.2)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)), trivial⟩
+
+/-- **After the array's load** (73): to the flag's `xchgb` (75). -/
+theorem run73 {u : MachineState} (hu : WAt k sp p 73 u) : Eventually (WAcc sp) (WAt k sp p 75) u :=
+  wwalk (ret := 0) hp w73 hnw hu ⟨trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (leaf_wat hnw hu hs rfl rfl hq), trivial⟩
+
+/-- **After the generation's load** (77): to `CURRENT`'s load (80) or, the generation moved, to 95. -/
+theorem run77 {u : MachineState} (hu : WAt k sp p 77 u) :
+    Eventually (WAcc sp) (fun st ↦ WAt k sp p 95 st ∨ WAt k sp p 80 st) u :=
+  wwalk (ret := 0) hp w77 hnw hu ⟨trivial, trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_wat hnw hu hs rfl rfl hq)), trivial⟩
+
+/-- **After `CURRENT`'s load** (81): to the count's `lock incq` (83) or, `CURRENT` at most 2, to 107. -/
+theorem run81 {u : MachineState} (hu : WAt k sp p 81 u) :
+    Eventually (WAcc sp) (fun st ↦ WAt k sp p 107 st ∨ WAt k sp p 83 st) u :=
+  wwalk (ret := 0) hp w81 hnw hu ⟨trivial, trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_wat hnw hu hs rfl rfl hq)), trivial⟩
+
+/-- **After the count's `lock incq`** (84): to the parker's `lock decl` (86) or, the count overflowed, `ud2` (283). -/
+theorem run84 {u : MachineState} (hu : WAt k sp p 84 u) :
+    Eventually (WAcc sp) (fun st ↦ WAt k sp p 283 st ∨ WAt k sp p 86 st) u :=
+  wwalk (ret := 0) hp w84 hnw hu ⟨trivial, trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_wat hnw hu hs rfl rfl hq)), trivial⟩
+
+/-- **After the parker's `lock decl`** (87): to its state's load (160, parked) or the count's `lock decq` (89). -/
+theorem run87 {u : MachineState} (hu : WAt k sp p 87 u) :
+    Eventually (WAcc sp) (fun st ↦ WAt k sp p 160 st ∨ WAt k sp p 89 st) u :=
+  wwalk (ret := 0) hp w87 hnw hu ⟨trivial, trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_wat hnw hu hs rfl rfl hq)), trivial⟩
+
+/-- **After the count's `lock decq`** (90, R13 restored from `64(%rsp)`): to the length's load (95) or, the count
+was 1, `drop_slow`. -/
+theorem run90 {u : MachineState} (hu : WAt k sp p 90 u) :
+    Eventually (WAcc sp) (fun st ↦ WAt k sp p 95 st ∨ PCall k sp (Kraken.label!
+      "_RNvMsn_NtCsgFX3jaOk65H_5alloc4syncINtB5_3ArcNtNtNtCs8ZKwes1zzDd_3std6thread6thread5InnerNtNtBM_5alloc6SystemE9drop_slowBM_")
+      94 st) u :=
+  wwalk (ret := (Host.addrOf (k + 94)).toBitVec) hp w90 hnw hu ⟨trivial, rfl, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_call hnw hu hs rfl hq.1 hq.2)), trivial⟩
+
+/-- **After the length's load** (96): to the array's load (98), or the bounds' panic. -/
+theorem run96 {u : MachineState} (hu : WAt k sp p 96 u) :
+    Eventually (WAcc sp) (fun st ↦ WAt k sp p 98 st ∨
+      PCall k sp (Kraken.label! "_RNvNtCskADBYZwJmSU_4core9panicking18panic_bounds_check") 222 st) u :=
+  wwalk (ret := (Host.addrOf (k + 222)).toBitVec) hp w96 hnw hu ⟨rfl, trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_call hnw hu hs rfl hq.1 hq.2)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)), trivial⟩
+
+/-- **After the array's load** (99): to the flag's `xchgb` (102). -/
+theorem run99 {u : MachineState} (hu : WAt k sp p 99 u) : Eventually (WAcc sp) (WAt k sp p 102) u :=
+  wwalk (ret := 0) hp w99 hnw hu ⟨trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (leaf_wat hnw hu hs rfl rfl hq), trivial⟩
+
+/-- **After the parker's `lock cmpxchgl`** (155): to the count's `lock decq` (89, the state taken) or its load
+(160). -/
+theorem run155 {u : MachineState} (hu : WAt k sp p 155 u) :
+    Eventually (WAcc sp) (fun st ↦ WAt k sp p 89 st ∨ WAt k sp p 160 st) u :=
+  wwalk (ret := 0) hp w155 hnw hu ⟨trivial, trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_wat hnw hu hs rfl rfl hq)), trivial⟩
+
+/-- **After the parker's load** (161): to the `lock cmpxchgl` (154, not parked) or the futex call through RBX. -/
+theorem run161 {u : MachineState} (hu : WAt k sp p 161 u) :
+    Eventually (WAcc sp) (fun st ↦ WAt k sp p 154 st ∨
+      PCall k sp (Int64.ofBitVec (reg u.data .rbx)) 174 st) u :=
+  wwalk (ret := (Host.addrOf (k + 174)).toBitVec) hp w161 hnw hu ⟨trivial, rfl, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_call hnw hu hs rfl hq.1 hq.2)), trivial⟩
+
+/-- **After the futex returns** (174): to the `lock cmpxchgl` (154) or, RAX negative, `__errno_location` through
+RBP. -/
+theorem run174 {u : MachineState} (hu : WAt k sp p 174 u) :
+    Eventually (WAcc sp) (fun st ↦ WAt k sp p 154 st ∨
+      PCall k sp (Int64.ofBitVec (reg u.data .rbp)) 177 st) u :=
+  wwalk (ret := (Host.addrOf (k + 177)).toBitVec) hp w174 hnw hu ⟨trivial, rfl, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_call hnw hu hs rfl hq.1 hq.2)), trivial⟩
+
+/-- **After `errno`'s comparison** (178): to the parker's load (160, `EINTR`) or the `lock cmpxchgl` (154). -/
+theorem run178 {u : MachineState} (hu : WAt k sp p 178 u) :
+    Eventually (WAcc sp) (fun st ↦ WAt k sp p 160 st ∨ WAt k sp p 154 st) u :=
+  wwalk (ret := 0) hp w178 hnw hu ⟨trivial, trivial, trivial⟩
+    ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inl (leaf_wat hnw hu hs rfl rfl hq)),
+      fun _ ⟨hs, _, hq⟩ ↦ .done _ (.inr (leaf_wat hnw hu hs rfl rfl hq)), trivial⟩
+
 /-- **The way back from the parking** (104, after the generation's load into R12): to the spin's count check (66)
 when R12 equals R13, else to the entry word's load (195); R12 and R13 as they were. -/
 theorem run104 {u : MachineState} (hu : WAt k sp p 104 u) :
