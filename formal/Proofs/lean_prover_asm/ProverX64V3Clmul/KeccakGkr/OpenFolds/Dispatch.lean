@@ -119,7 +119,7 @@ theorem folds_use (hj : JobIn k y rt S S' R job J e) : SlotUse T job.tasks J Slo
 theorem folds_claims (hp : Placed code k) (hpn : Placed Field.BitFoldNew.code kn) (hst : ∀ s, ClaimNull (foldCalls k kn) s → stp s)
     (hj : JobIn k y rt S S' R job J e) :
     ClaimRunSlots rt S T tbs False job cell J Slots.none (fun _ ↦ R) (outW y) (foldsQ y) (fun c ↦ y.segsN c.start (c.stop - c.start)) stp e := by
-  intro c hc m ks hpre hg _ hJ he _ _
+  intro c hc m ks hpre hg _ hJ _ he _ _
   obtain ⟨p1, p2, p3, p4, p5, p6, -, -, -, p10⟩ := hpre
   have hn := hj.tasks
   have hle := hc.2.1

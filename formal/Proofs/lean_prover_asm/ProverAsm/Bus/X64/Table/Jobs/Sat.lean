@@ -12,7 +12,7 @@ import all ProverAsm.Contract.Bus.Lanes
 # The premises of the three jobs hold together
 
 `jobs_sat`: for every runtime there are one host, which has the code of the three jobs and of all that they call, and one memory, in which each job's
-premises (`In`, `Entered`, `Places`) hold: a table of sixteen rows with one column of zeros, whose summand is a linear form in that column, one worker, and
+premises (`In`, `Entered`, `Places`, and `GotClear` of the third) hold: a table of sixteen rows with one column of zeros, whose summand is a linear form in that column, one worker, and
 one task a job. The host and the memory are made up. They show that the premises do not contradict each other, and give no premise of a dispatch to any
 caller.
 -/
@@ -471,6 +471,25 @@ theorem places3 (T : Nat) : Places T 1 (InRegions (o3 ++ [] ++ [(0x2006400, 24)]
       obtain rfl := task_zero hc ht
       exact one_region (a := 0x2006400) (o := 0) hq (by decide) (by decide)) (by decide +kernel) (by decide +kernel) (by decide +kernel)
 
+/-- **The GOT slots are pairwise apart, and off regions** that end below the first slot's window or start at the jobs' data. -/
+theorem got_clear {L : List (BitVec 64 × Nat)} (h : L.all (fun r ↦ r.1.toNat + r.2 ≤ 0x1024000 || (0x2000000 ≤ r.1.toNat && r.1.toNat + r.2 ≤ 2 ^ 64)) = true) :
+    GotClear (InRegions L) := by
+  have hc : ∀ l ∈ runtimeSyms, gotLabel l ∈ labels ∧ 0x1024000 ≤ idxAddr labels (gotLabel l) ∧ idxAddr labels (gotLabel l) + 8 ≤ 0x2000000 := by decide +kernel
+  have e' : ∀ l ∈ runtimeSyms, (gotAddr l).toNat = idxAddr labels (gotLabel l) := fun l hl ↦ by
+    obtain ⟨h1, -, h2⟩ := hc l hl
+    rw [show gotAddr l = BitVec.ofNat 64 (idxAddr labels (gotLabel l)) from place_data bytes_ok count_ok own_ok apart_ok h1, BitVec.toNat_ofNat]
+    exact Nat.mod_eq_of_lt (by omega)
+  have hp : runtimeSyms.Pairwise fun l l' ↦ idxAddr labels (gotLabel l) + 8 ≤ idxAddr labels (gotLabel l') ∨
+      idxAddr labels (gotLabel l') + 8 ≤ idxAddr labels (gotLabel l) := by decide +kernel
+  refine ⟨hp.imp_of_mem fun {l l'} hl hl' h ↦ by unfold Apart; rw [e' l hl, e' l' hl']; exact h, fun q ⟨r, hr, hq⟩ l hl i hi hin ↦ ?_⟩
+  have hb := List.all_eq_true.1 h r hr
+  simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hb
+  obtain ⟨-, h1, h2⟩ := hc l hl
+  have hq' := (Sym.inRange_iff (by omega)).1 hq
+  have e : (gotAddr l + BitVec.ofNat 64 i).toNat = idxAddr labels (gotLabel l) + i := by rw [Sym.toNat_add_ofNat _ _ (by rw [e' l hl]; omega), e' l hl]
+  rw [BarFix.one hin] at e
+  omega
+
 theorem entered (rt : Runtime) (k : Nat) {data : BitVec 64} {n frame : Nat} (hn : n = 1) :
     Entered rt k { data, vtable := 0, entry := Host.addrOf (k + 0), tasks := 1 } data n frame (frame + max 40 rt.budget) (max 40 rt.budget) :=
   ⟨rfl, rfl, hn.symm, by omega, Nat.le_refl _, Nat.le_max_right _ _⟩
@@ -485,7 +504,8 @@ theorem jobs_sat (rt : Runtime) : ∃ (h : Host) (e : DataMem) (k : Fin 9 → Na
       (@Entered h rt (k 2) j2 y2.data (taskCount y2.blocks foldBlocks) foldFrame (foldFrame + S) S ∧ @FoldJob.In (@instLabelsOfHost h) y2 e ∧
         @Places (@instLabelsOfHost h) y2.T j2.tasks J2 (@FoldJob.objs (@instLabelsOfHost h) y2) y2.slotV y2.own ∧ j2.tasks = 1) ∧
       (@Entered h rt (k 3) j3 y3.data y3.cols.length (evalsFrame + mleFrame) (evalsFrame + mleFrame + S) S ∧ @EvalsJob.In (@instLabelsOfHost h) y3 e ∧
-        @Places (@instLabelsOfHost h) 1 j3.tasks J3 (@EvalsJob.objs (@instLabelsOfHost h) y3) (fun _ _ ↦ False) y3.own ∧ j3.tasks = 1) := by
+        @Places (@instLabelsOfHost h) 1 j3.tasks J3 (@EvalsJob.objs (@instLabelsOfHost h) y3) (fun _ _ ↦ False) y3.own ∧
+        @GotClear (@instLabelsOfHost h) J3 ∧ j3.tasks = 1) := by
   have hp : ∀ i : Fin 9, ∃ k, @NativeRustcX64.Placed host (fns.getD i fnA).code k := fun i ↦ by
     have hi : (i : Nat) < fns.length := i.isLt
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
@@ -494,7 +514,7 @@ theorem jobs_sat (rt : Runtime) : ∃ (h : Host) (e : DataMem) (k : Fin 9 → Na
   let job : Nat → BitVec 64 → Job := fun i d ↦ { data := d, vtable := 0, entry := @Host.addrOf host (i + 0), tasks := 1 }
   refine ⟨host, mem, k, y1, y2, y3, max 40 rt.budget, job (k 0) y1.data, job (k 2) y2.data, job (k 3) y3.data, _, _, _, fun i ↦ (hp i).choose_spec,
     ⟨Nat.le_max_left _ _, entered rt _ (by decide +kernel), in1, places1, rfl⟩, ⟨entered rt _ (by decide +kernel), in2, places2, rfl⟩,
-    ⟨entered rt _ (by decide +kernel), in3, places3 1, rfl⟩⟩
+    ⟨entered rt _ (by decide +kernel), in3, places3 1, got_clear (by decide +kernel), rfl⟩⟩
 
 #guard_axioms jobs_sat
 
