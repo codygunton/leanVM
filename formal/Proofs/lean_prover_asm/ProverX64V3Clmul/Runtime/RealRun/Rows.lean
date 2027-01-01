@@ -3,6 +3,7 @@ module
 public import ProverX64V3Clmul.Runtime.RealRun.Load
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Kit
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.Host
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C11_04
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C11_10
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C12
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C1210
@@ -119,6 +120,7 @@ namespace ProverX64V3Clmul.Runtime.RealRun
 /-- **The rows.** -/
 def rows : List Row := ([
   Rows.hostRow,
+  Rows.rowC11_04,
   Rows.rowC11_10,
   Rows.c1201memmove,
   Rows.c1201bcmp,
@@ -287,6 +289,7 @@ def rows : List Row := ([
 /-- Each definition of rows, and its rows (`cli/CheckHash.lean`). -/
 def rowDefs : List (String × List Row) := [
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.hostRow", [Rows.hostRow]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC11_04", [Rows.rowC11_04]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC11_10", [Rows.rowC11_10]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.c1201memmove", [Rows.c1201memmove]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.c1201bcmp", [Rows.c1201bcmp]),
