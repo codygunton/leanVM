@@ -93,7 +93,7 @@ def TlsCallRun (tb : BitVec 64) (F : BitVec 64 → Prop) (R : DataMem → DataMe
       reg st.data .rax = tb + BitVec.ofNat 64 (wordOf u.data.dmem (reg u.data .rdi + 8#64) 8) ∧
       (∀ q, StkOf L i q ∨ InRange tp 8 q ∨ InRange (addrOf dtorsKeyLabel) 8 q → (u.data.dmem.get? q).isSome →
         (st.data.dmem.get? q).isSome) ∧
-      ∀ q, StartKept L i box tp dp p wp np nl num q → ¬ callStk u.data rt.budget q → ¬ InRange (tb + off) 4 q →
+      ∀ q, StartKeptB L i box tp dp p wp np nl num q → ¬ callStk u.data rt.budget q → ¬ InRange (tb + off) 4 q →
         st.data.dmem.get? q = u.data.dmem.get? q) u
 
 omit [Host] in
@@ -113,7 +113,7 @@ theorem adv_at14 (hsys : lib (Kraken.label! "syscall"))
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
     {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)

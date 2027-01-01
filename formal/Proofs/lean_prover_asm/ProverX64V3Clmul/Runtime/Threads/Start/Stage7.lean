@@ -27,7 +27,7 @@ theorem adv_at30 (hsys : lib (Kraken.label! "syscall"))
     (hlib : LibOffProg lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hkeep : Lift.KeepOn r i F R n n M) (hcnt : CountOn r i F tp o n M)

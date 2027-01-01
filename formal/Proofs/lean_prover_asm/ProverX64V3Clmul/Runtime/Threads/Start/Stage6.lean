@@ -63,7 +63,7 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
     {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop}
     (hL : StartLibs lib Call Spawn rt L.errnoOff B K Lg)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num) (htbL : tb = (L.tls i).1)
@@ -133,7 +133,7 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
     apart_of_not (by decide) (by decide) fun j hj ↦ hoffF _ (hgK _ (inRange_ofNat hj (by decide)))
   have hwc := got_callOk (Ok := CodePc) hpl tsSpec29 callLeaf_sites.2.1 (Nat.le_refl _) hT29.pc hT29.rsp
     hT29.mapped hnwf hslot hslot.1 hgn hapG (codeOk hpl)
-  have hKf : ∀ q, InRange (sp - 80#64) 88 q → StartKept L i box tp dp p wp np nl num q := fun q hq ↦
+  have hKf : ∀ q, InRange (sp - 80#64) 88 q → StartKeptB L i box tp dp p wp np nl num q := fun q hq ↦
     .inl (hstk q (hfr q hq))
   rcases spos_keep hsys hsp r i n hg hy.trans hkeep (F₂ := fun q ↦ F q ∨ ¬ InRange (sp - 80#64) 88 q)
       (fun _ h ↦ .inl h) hy.keep (fun g hg q hq ↦ hy.not_own hg hq) (W := fun _ ↦ False)
@@ -177,7 +177,7 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
       df := hdf1.trans df }
   -- the library's step: `pthread_setspecific`, from library states in which the key is live
   let Lg' : G → Prop := fun g ↦ Lg g ∧ K g (keyOf s1.data)
-  have hyL : StartHyp Call Lg' R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num) :=
+  have hyL : StartHyp Call Lg' R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num) :=
     hy.mono_lg fun _ h ↦ h.1
   have hl : lib (Kraken.label! "pthread_setspecific") := hL.startLib _ ⟨_, hlm, rfl⟩
   have hl2 : lib s2.pc := hce.1 ▸ hl

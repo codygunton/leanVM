@@ -44,9 +44,9 @@ theorem in_sub2 {a q : BitVec 64} {o o' n N : Nat} (h : InRange (a + BitVec.ofNa
 
 variable [Host] {L : PoolLayout} {i : Nat} {box tp dp p wp np tb : BitVec 64} {nl num : Nat}
 
-/-- The start's kept bytes off its stack (`StartKept` and `StartOff`), region by region. -/
+/-- The start's kept bytes off its stack (`StartKeptB` and `StartOff`), region by region. -/
 abbrev KO (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat) (q : BitVec 64) : Prop :=
-  StartKept L i box tp dp p wp np nl num q ∧ StartOff L i box tp dp p wp np nl num q
+  StartKeptB L i box tp dp p wp np nl num q ∧ StartOff L i box tp dp p wp np nl num q
 
 theorem off_img {q : BitVec 64} (h : StartImage q) : StartOff L i box tp dp p wp np nl num q :=
   .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inl h)))))))))
@@ -255,7 +255,7 @@ theorem adv_entry (hsys : lib (Kraken.label! "syscall"))
     {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M k : Nat}
     (hpl : Placed ProverX64V3Clmul.Runtime.ThreadStart.code k)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hkeep : Lift.KeepOn r i F R n n M)
     (hcnt : CountOn r i F tp o n M) (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q) :

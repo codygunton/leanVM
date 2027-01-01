@@ -6,7 +6,7 @@ import ProverX64V3Clmul.Runtime.Threads.Start.Access
 /-!
 # The start's segments as steps within the rely (threads, a thread's start)
 
-A run of steps that read and write only bytes `X` that the rely keeps (`StartHyp.keep`, `X` in `StartKept`) and that
+A run of steps that read and write only bytes `X` that the rely keeps (`StartHyp.keep`, `X` in `StartKeptB`) and that
 the thread alone writes (`StartHyp.wr`, `X` in `StartWr`), none of `F`, is a run of `StepAt` steps
 (`eventually_stepAt_start`): the other threads' moves leave `X` as it is, so the thread's view agrees with its own
 memory there. The frame segments of the loop head (`Start/Segs.lean`) and of `thread_start` (`Start/TSegs.lean`) are
@@ -40,7 +40,7 @@ thread's stack (`L.stack i`), none of `F`, listed in `wl`. The loop head's segme
 `thread_start`'s (`ThreadStart.TAcc`, 88 bytes) are such runs. -/
 theorem frame_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b : BitVec 64}
     {n : Nat} {wl : List (BitVec 64)} (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
     (hD : ∀ q, InRange b n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
@@ -51,12 +51,12 @@ theorem frame_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} 
 
 /-- **A frame segment that also reads kept bytes is a run within `R`**: its steps read the `n` bytes at `b` and the `m`
 bytes at `a`, and write only the frame, which is in the thread's stack, none of `F`, listed in `wl`; `R` keeps the `m`
-bytes (`StartKept`: a GOT slot of `StartImage`). The calls through the GOT (`Start/CallSites.lean`'s `got_call`). -/
+bytes (`StartKeptB`: a GOT slot of `StartImage`). The calls through the GOT (`Start/CallSites.lean`'s `got_call`). -/
 theorem frameRo_stepAt {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b a : BitVec 64}
     {n m : Nat} {wl : List (BitVec 64)} (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
-    (hK : ∀ q, InRange a m q → StartKept L i box tp dp p wp np nl num q)
+    (hK : ∀ q, InRange a m q → StartKeptB L i box tp dp p wp np nl num q)
     (hD : ∀ q, InRange b n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
     {Q : MachineState → Prop} {s : MachineState}
@@ -82,9 +82,9 @@ theorem eventually_stepA_start {K W Rd Wr W' : BitVec 64 → Prop} {wl : List (B
 theorem frameRo_stepA {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat} {b a : BitVec 64}
     {n m : Nat} {wl : List (BitVec 64)} {W' : BitVec 64 → Prop}
     (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
-    (hK : ∀ q, InRange a m q → StartKept L i box tp dp p wp np nl num q)
+    (hK : ∀ q, InRange a m q → StartKeptB L i box tp dp p wp np nl num q)
     (hD : ∀ q, InRange b n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
     {Q : MachineState → Prop} {s : MachineState}

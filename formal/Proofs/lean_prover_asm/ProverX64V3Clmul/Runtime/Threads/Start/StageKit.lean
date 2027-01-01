@@ -50,7 +50,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   (hlib : LibOffProg lib)
   {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
   {tb sp box tp dp p wp np : BitVec 64} {num nl : Nat} {o : Nat → Nat} {M : Nat}
-  (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+  (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
   (hkeep : Lift.KeepOn r i F R n n M) (hcnt : CountOn r i F tp o n M)
   (hown : ∀ k q, InRange tp 8 q → ¬ Call.own (r.s (k + 1)).lib q)
 include hsys hsp hlib hg hy hkeep hcnt hown
@@ -60,7 +60,7 @@ runs at `M`, or reached the access's end at a fresh moment `m'`, the count on th
 `DTORS` still set on the view if it was. -/
 theorem word_upto (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q)
     (hca : StartCountApart L i box tp dp p wp np nl num) {a : BitVec 64} {len : Nat}
-    (hK : ∀ q, InRange a len q → StartKept L i box tp dp p wp np nl num q)
+    (hK : ∀ q, InRange a len q → StartKeptB L i box tp dp p wp np nl num q)
     (hW : ∀ q, InRange a len q → StartWr L i box tp wp num q)
     (hD : ∀ q, InRange a len q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) {Q : MachineState → Prop} {s : MachineState}
     {m : Nat} (h : Eventually (AccPc (InRange a len) (InRange a len)) Q s)
@@ -93,7 +93,7 @@ theorem word_upto (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q)
 /-- **A read of kept bytes, up to `M`** (`ro_stepP` by `spos_keep`): the start runs at `M`, or reached the read's end
 at a fresh moment `m'`, the count on the view its `v` plus the others', and `DTORS` still set on the view if it
 was. -/
-theorem ro_upto {a : BitVec 64} {len : Nat} (hK : ∀ q, InRange a len q → StartKept L i box tp dp p wp np nl num q)
+theorem ro_upto {a : BitVec 64} {len : Nat} (hK : ∀ q, InRange a len q → StartKeptB L i box tp dp p wp np nl num q)
     {Q : MachineState → Prop} {s : MachineState} {m : Nat}
     (h : Eventually (AccPc (InRange a len) (fun _ ↦ False)) Q s)
     (hp : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M) {v : Nat}

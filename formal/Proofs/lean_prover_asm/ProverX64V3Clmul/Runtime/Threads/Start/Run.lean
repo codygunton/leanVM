@@ -199,7 +199,7 @@ write), from library states of `Lg`, which the run's are from `m` on (`hgm`: a c
 state than `StartSafe`'s `Lg`, as a live key). Thread `i`, standing at it at the fresh moment `m`, runs at `M` from a
 place of `Ok`, or took it at some `m' < M`: it stands at an end of the call (`mid`) at `m' + 1`, and every byte of `K`
 and `F₂` is on its view as it was at `m`: the others kept `K` up to `m'` (`R` keeps it), the call kept `F₂` outside
-the library's bytes (`Quiet`), and the library owns no byte of `K` (`hno`; `StartHyp.not_own` for `StartKept`). So
+the library's bytes (`Quiet`), and the library owns no byte of `K` (`hno`; `StartHyp.not_own` for `StartKeptB`). So
 too a byte of `F₂` that `R` keeps mapped and no library state owns stays mapped on the view. -/
 theorem call_upto (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep : Lift.KeepOn r i F R n n M)
     {F₂ K W Rd : BitVec 64 → Prop} (hF : ∀ q, F q → F₂ q)
@@ -259,7 +259,7 @@ read and write only the `len` bytes at `b`, in the thread's stack (none of `F`),
 `Ok`, or it reached the walk's end at a fresh moment up to `M`. -/
 theorem frame_upto {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Nat}
     (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     {M : Nat} (hkeep : Lift.KeepOn r i F R n n M) {b : BitVec 64} {len : Nat}
     (hst : ∀ q, InRange b len q → StkOf L i q) (hF : ∀ q, F q → ¬ InRange b len q)
     (hD : ∀ q, InRange b len q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) {Ok₀ Ok : Int64 → Prop}
@@ -322,11 +322,11 @@ theorem spos_keep (htr : ∀ a b c, R a b → R b c → R a c) {M : Nat} (hkeep 
 
 include hsys hsp hg in
 /-- **A frame walk up to `M`, the kept bytes outside the frame carried** (`frame_upto` by `spos_keep`): at the walk's
-end, every byte of `StartKept` outside the frame is on the view as at its start, and the walk's steps kept every byte
+end, every byte of `StartKeptB` outside the frame is on the view as at its start, and the walk's steps kept every byte
 outside the frame (`Quiet`: the count's word among them, for `count_keep`). -/
 theorem frame_keep {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Nat}
     (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     {M : Nat} (hkeep : Lift.KeepOn r i F R n n M) {b : BitVec 64} {len : Nat}
     (hst : ∀ q, InRange b len q → StkOf L i q) (hF : ∀ q, F q → ¬ InRange b len q)
     (hD : ∀ q, InRange b len q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) {Ok₀ Ok : Int64 → Prop}
@@ -337,7 +337,7 @@ theorem frame_keep {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Na
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) Ok M ∨
       ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
         Lift.Quiet r i (fun q ↦ F q ∨ ¬ InRange b len q) m m' ∧
-        ∀ q, StartKept L i box tp dp p wp np nl num q → ¬ InRange b len q →
+        ∀ q, StartKeptB L i box tp dp p wp np nl num q → ¬ InRange b len q →
           ((r.s m').view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q := by
   have hr := spos_keep hsys hsp r i n hg hy.trans hkeep
     (F₂ := fun q ↦ F q ∨ ¬ InRange b len q) (fun _ h ↦ .inl h)

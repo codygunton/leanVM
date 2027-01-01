@@ -135,4 +135,37 @@ theorem stk_not_own {G : Type} {Call : LibCalls G} {L : PoolLayout} {i : Nat}
     (hO : OwnApart Call (ThreadsOwn L)) (hi : i < L.T) : ∀ g q, StkOf L i q → ¬ Call.own g q :=
   fun g q hq ↦ hO g q ⟨i, hi, .inl hq⟩
 
+/-- **The rely while the box is live**: `R`, and the box's 24 bytes at `box` kept (`BoxOn`). -/
+def boxRel (box : BitVec 64) (R : DataMem → DataMem → Prop) (d d' : DataMem) : Prop :=
+  R d d' ∧ ∀ q, InRange box 24 q → d'.get? q = d.get? q
+
+/-- A byte kept while the box is live is kept, or the box's. -/
+theorem StartKeptB.cases [Kraken.Labels] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat}
+    {q : BitVec 64} (h : StartKeptB L i box tp dp p wp np nl num q) :
+    StartKept L i box tp dp p wp np nl num q ∨ InRange box 24 q := by
+  rcases h with h | h | h | h
+  · exact .inl (.inl h)
+  · exact .inl (.inr (.inl h))
+  · exact .inr h
+  · exact .inl (.inr (.inr h))
+
+/-- **`StartHyp` while the box is live** (`boxRel`): the rely that also keeps the box meets `StartHyp` with the bytes
+kept while the box is live (`StartKeptB`), for the library's states that own no byte of the box (`BoxNotLib`). The
+box is among the thread's writes (`StartWr`). -/
+theorem StartHyp.box [Kraken.Labels] {G : Type} {Call : LibCalls G} {Lg : G → Prop}
+    {R : DataMem → DataMem → Prop} {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat}
+    {W : BitVec 64 → Prop} (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) W) :
+    StartHyp Call (fun g ↦ Lg g ∧ ∀ q, InRange box 24 q → ¬ Call.own g q) (boxRel box R) tp
+      (StartKeptB L i box tp dp p wp np nl num) W where
+  refl d := ⟨hy.refl d, fun _ _ ↦ rfl⟩
+  trans _ _ _ h₁ h₂ := ⟨hy.trans _ _ _ h₁.1 h₂.1, fun q hq ↦ (h₂.2 q hq).trans (h₁.2 q hq)⟩
+  keep d d' h q hq := hq.cases.elim (hy.keep d d' h.1 q) (h.2 q)
+  dtors d d' h := hy.dtors d d' h.1
+  wr X hX hD d₁ d₂ e₁ e₂ h h₁ h₂ hag := ⟨hy.wr X hX hD d₁ d₂ e₁ e₂ h.1 h₁ h₂ hag, fun q hq ↦ by
+    by_cases hx : X q
+    · exact hag q hx
+    · rw [h₁ q hx, h₂ q hx]; exact h.2 q hq⟩
+  lib g d₁ d₂ d₃ hg h h₃ := ⟨hy.lib g d₁ d₂ d₃ hg.1 h.1 h₃, fun q hq ↦ (h₃ q (hg.2 q hq)).trans (h.2 q hq)⟩
+  mapped d d' h := hy.mapped d d' h.1
+
 end ProverAsm.Threads.Start

@@ -55,7 +55,7 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
     (hlib : LibOffProg lib)
     {r : Run (arch lib Call Spawn)} {i n : Nat} (hg : ∀ k, Lg (r.s k).lib) {L : PoolLayout} {rt : Runtime}
     {tb sp box tp dp p wp np : BitVec 64} {x0 num nl : Nat} {o : Nat → Nat} {M : Nat}
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hFW : ∀ q, StartWr L i box tp wp num q → ¬ F q) (hstk : StartStackIn L i rt sp) (htls : StartTlsIn L i tb)
     (hap : StartStackApart L i rt sp box tp dp p wp np nl num) (hca : StartCountApart L i box tp dp p wp np nl num)
     (hwa : StartWordsApart L i tb box tp dp p wp np nl num)
@@ -81,8 +81,8 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
   have hnwf : (sp - 80#64).toNat + 88 ≤ 2 ^ 64 := by bv_omega
   -- the stack's bytes are kept, none of them the count's
   have hstkK : ∀ q, InRange (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) q →
-      StartKept L i box tp dp p wp np nl num q := fun q hq ↦ .inl (hstk q hq)
-  have hnT : ∀ q, StartKept L i box tp dp p wp np nl num q → ¬ InRange tp 8 q := fun q hk ht ↦ hca q ht hk
+      StartKeptB L i box tp dp p wp np nl num q := fun q hq ↦ .inl (hstk q hq)
+  have hnT : ∀ q, StartKeptB L i box tp dp p wp np nl num q → ¬ InRange tp 8 q := fun q hk ht ↦ hca q ht hk
   have hok : ∀ pc, CodePc pc → StartPlace lib pc := fun _ h ↦ .inr (.inl h)
   -- 8: the handle into R15
   have hb8 := ThreadStart.box8_run hpl pc rdi boxW.mapped boxW.noWrap
@@ -133,7 +133,7 @@ theorem adv_at8 (hsys : lib (Kraken.label! "syscall"))
     rw [hso2 _ fun ht ↦ (dtors_apart hwa).2.2 _ hq (in_wide ht (by decide))]
     exact hy.mapped _ _ hR2 _ (.inl hq) (hD1 j hj)
   -- the memory of `s2`: the kept bytes as at `s`
-  have hmem2 : ∀ q, StartKept L i box tp dp p wp np nl num q → s2.data.dmem.get? q = s.data.dmem.get? q :=
+  have hmem2 : ∀ q, StartKeptB L i box tp dp p wp np nl num q → s2.data.dmem.get? q = s.data.dmem.get? q :=
     fun q hq ↦ (hkept2 q hq (hnT q hq)).trans (hmem1 q)
   have hmf : Mapped s2.data.dmem (sp - 80#64) 88 := fun j hj ↦ by
     rw [hmem2 _ (hstkK _ (hfb j hj))]

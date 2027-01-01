@@ -10,7 +10,7 @@ frame, and for `got_call` the GOT slot, and writes the return address into the f
 function's label (`Start/LibCall.lean`'s `stepAt_start`, `stepAt_free`, `stepAt_errno`, `stepAt_tls`, or
 `Site.stepAt_mem`). `got_then` and `plt_then` chain them: from the site, a run of `StepAt` steps to the library step's
 end `P`, where the library step is given at every state the call instruction can reach (`CallEnd`). The frame is in the
-thread's stack; the GOT slot is in `StartKept` (`StartImage`).
+thread's stack; the GOT slot is in `StartKeptB` (`StartImage`).
 -/
 
 namespace ProverAsm.Threads.Start
@@ -40,7 +40,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
 (the frame in the thread's stack, none of `F`; the slot kept), then at each state it can reach the library's step
 `hcall`, to `P`. -/
 theorem got_then {l : Label} {S' : SState} (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k) (hw : run code jt [j + 1] j (cGot l n o) = some [⟨[], S', .call l (j + 1)⟩])
     (hc : CallLeaf S' o) (ho : 8 ≤ o) {u : MachineState} (hpc : u.pc = Host.addrOf (k + j))
     (hsp : rspOf u.data = b + BitVec.ofNat 64 o) (hf : Mapped u.data.dmem b n) (hnw : NoWrap b n)
@@ -48,7 +48,7 @@ theorem got_then {l : Label} {S' : SState} (hlib : LibOffProg lib)
     (hg : Mapped u.data.dmem (gotAddr l) 8) (hgn : NoWrap (gotAddr l) 8) (hap : Apart b n (gotAddr l) 8)
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
     (hD : ∀ q, InRange b n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
-    (hK : ∀ q, InRange (gotAddr l) 8 q → StartKept L i box tp dp p wp np nl num q)
+    (hK : ∀ q, InRange (gotAddr l) 8 q → StartKeptB L i box tp dp p wp np nl num q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q) {P : MachineState → Prop}
     (hcall : ∀ st, CallEnd k j b n o (Kraken.label! l) u st → StepAt lib Call Spawn tb F R Lg st P) :
     Eventually (StepAt lib Call Spawn tb F R Lg) P u :=
@@ -59,7 +59,7 @@ theorem got_then {l : Label} {S' : SState} (hlib : LibOffProg lib)
 /-- **A direct call, then the library's step**, as a run within `R` (`plt_call`, the frame in the thread's stack,
 none of `F`). -/
 theorem plt_then {l : Label} {S' : SState} (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k) (hw : run code jt [j + 1] j (cPlt n o) = some [⟨[], S', .call l (j + 1)⟩])
     (hc : CallLeaf S' o) (ho : 8 ≤ o) {u : MachineState} (hpc : u.pc = Host.addrOf (k + j))
     (hsp : rspOf u.data = b + BitVec.ofNat 64 o) (hf : Mapped u.data.dmem b n) (hnw : NoWrap b n)
@@ -74,7 +74,7 @@ theorem plt_then {l : Label} {S' : SState} (hlib : LibOffProg lib)
 /-- **`got_then` reading atomically**: the call instruction reads the frame and the slot, kept bytes, within `Rd`. -/
 theorem got_thenA {l : Label} {S' : SState} {W Rd : BitVec 64 → Prop}
     (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k) (hw : run code jt [j + 1] j (cGot l n o) = some [⟨[], S', .call l (j + 1)⟩])
     (hc : CallLeaf S' o) (ho : 8 ≤ o) {u : MachineState} (hpc : u.pc = Host.addrOf (k + j))
     (hsp : rspOf u.data = b + BitVec.ofNat 64 o) (hf : Mapped u.data.dmem b n) (hnw : NoWrap b n)
@@ -82,7 +82,7 @@ theorem got_thenA {l : Label} {S' : SState} {W Rd : BitVec 64 → Prop}
     (hg : Mapped u.data.dmem (gotAddr l) 8) (hgn : NoWrap (gotAddr l) 8) (hap : Apart b n (gotAddr l) 8)
     (hst : ∀ q, InRange b n q → InRange (L.stack i).1 (L.stack i).2 q)
     (hD : ∀ q, InRange b n q → ¬ InRange (addrOf dtorsKeyLabel) 8 q)
-    (hK : ∀ q, InRange (gotAddr l) 8 q → StartKept L i box tp dp p wp np nl num q)
+    (hK : ∀ q, InRange (gotAddr l) 8 q → StartKeptB L i box tp dp p wp np nl num q)
     (hwl : ∀ q, InRange b n q → q ∈ wl) (hF : ∀ q, F q → ¬ InRange b n q)
     (hRd : ∀ q, InRange b n q ∨ InRange (gotAddr l) 8 q → Rd q) {P : MachineState → Prop}
     (hcall : ∀ st, CallEnd k j b n o (Kraken.label! l) u st → Lift.StepA lib Call Spawn tb F W Rd R Lg st P) :
@@ -94,7 +94,7 @@ theorem got_thenA {l : Label} {S' : SState} {W Rd : BitVec 64 → Prop}
 /-- **`plt_then` reading atomically**: the call instruction reads the frame, within `Rd`. -/
 theorem plt_thenA {l : Label} {S' : SState} {W Rd : BitVec 64 → Prop}
     (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKept L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
     (hp : Placed code k) (hw : run code jt [j + 1] j (cPlt n o) = some [⟨[], S', .call l (j + 1)⟩])
     (hc : CallLeaf S' o) (ho : 8 ≤ o) {u : MachineState} (hpc : u.pc = Host.addrOf (k + j))
     (hsp : rspOf u.data = b + BitVec.ofNat 64 o) (hf : Mapped u.data.dmem b n) (hnw : NoWrap b n)

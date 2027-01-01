@@ -184,17 +184,34 @@ def StartImage [Kraken.Labels] (q : BitVec 64) : Prop :=
     InRange (addrOf handleVtableLabel + 32#64) 8 q ∨ ∃ l ∈ threadTlsIndexes, InRange (addrOf l) 16 q
 
 /-- **The bytes the other threads keep while thread `i` starts**: its stack and its block of thread-local storage
-(`L`'s), the box's 24 bytes at `box`, the closure's 56 bytes at `dp`, the pool's workers' array and its length (at
-`p`), the worker's record (its handle's word and its `Once` word), the handle's id, name and length (at `tp + 16`)
-and the name's copied bytes (`np`, `nameCopy nl`), and the image's words the start reads (`StartImage`). At the
-pool's setup the handle's words are kept because a `Thread`'s id and name never change, and the image's because it
-is read-only to every thread: the GOT after RELRO, the vtables in `.data.rel.ro`. -/
-def StartKept [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
+(`L`'s), the closure's 56 bytes at `dp`, the pool's workers' array and its length (at `p`), the worker's record (its
+handle's word and its `Once` word), the handle's id, name and length (at `tp + 16`) and the name's copied bytes (`np`,
+`nameCopy nl`), and the image's words the start reads (`StartImage`). At the pool's setup the handle's words are kept
+because a `Thread`'s id and name never change, and the image's because it is read-only to every thread: the GOT after
+RELRO, the vtables in `.data.rel.ro`. The closure's data stays kept through the whole start: `thread_start` frees it
+only at 72, after the call through the vtable at 68 returns, and that call is the pool's loop, which does not return
+before the start's end. The name is never freed by the start. The box is not here: the start frees it at 66, and then
+its bytes may be another thread's. The others keep it only while it is live (`BoxOn`, `BoxLive`). -/
+def StartKept [Kraken.Labels] (L : PoolLayout) (i : Nat) (_box tp dp p wp np : BitVec 64) (nl num : Nat)
+    (q : BitVec 64) : Prop :=
+  InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨ InRange dp 56 q ∨
+    InRange (p + BitVec.ofNat 64 poolWorkers) 16 q ∨
+    InRange (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 q ∨ InRange (onceAddr wp num) 4 q ∨
+    InRange (tp + 16#64) 24 q ∨ InRange np (nameCopy nl) q ∨ StartImage q
+
+/-- **The bytes the others keep while the box is live** (`BoxLive`): `StartKept` and the box's 24 bytes at `box`. The
+start's stages before the free run within a rely that keeps them (`StartKept`'s rely and `BoxOn`). -/
+def StartKeptB [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
     (q : BitVec 64) : Prop :=
   InRange (L.stack i).1 (L.stack i).2 q ∨ InRange (L.tls i).1 (L.tls i).2 q ∨ InRange box 24 q ∨ InRange dp 56 q ∨
     InRange (p + BitVec.ofNat 64 poolWorkers) 16 q ∨
     InRange (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 q ∨ InRange (onceAddr wp num) 4 q ∨
     InRange (tp + 16#64) 24 q ∨ InRange np (nameCopy nl) q ∨ StartImage q
+
+/-- The bytes the others keep are kept while the box is live. -/
+theorem StartKept.toB [Kraken.Labels] {L : PoolLayout} {i : Nat} {box tp dp p wp np : BitVec 64} {nl num : Nat}
+    {q : BitVec 64} (h : StartKept L i box tp dp p wp np nl num q) : StartKeptB L i box tp dp p wp np nl num q :=
+  h.imp_right (·.imp_right .inr)
 
 /-- **The bytes thread `i`'s start writes** (its own steps, and its library calls' footprints): its stack and its
 block of thread-local storage, the box (which it frees), the handle's count at `tp`, the worker's record (handle and
@@ -205,14 +222,15 @@ def StartWr [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp wp : BitVec 64) (
     InRange (wp + BitVec.ofNat 64 (workerBytes * num + workerThread)) 8 q ∨ InRange (onceAddr wp num) 4 q ∨
     InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange ((L.tls i).1 + L.errnoOff) 4 q
 
-/-- **The bytes thread `i`'s start reads**: those the others keep (`StartKept`) and those it writes (`StartWr`: the
+/-- **The bytes thread `i`'s start reads**: those the others keep while the box is live (`StartKeptB`, the box being in
+`StartWr` too) and those it writes (`StartWr`: the
 handle's count and std's `DTORS` key, which the others may change, are read in one piece). Every step of the start
 reads within it (`ReadOn`), which tells the other threads which of their bytes the start may read. -/
 def StartRd [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
     (q : BitVec 64) : Prop :=
-  StartKept L i box tp dp p wp np nl num q ∨ StartWr L i box tp wp num q
+  StartKeptB L i box tp dp p wp np nl num q ∨ StartWr L i box tp wp num q
 
-/-- **The start's bytes off its stack**: those of `StartKept` and `StartWr` that are not the stack's: its block of
+/-- **The start's bytes off its stack**: those of `StartKeptB` and `StartWr` that are not the stack's: its block of
 thread-local storage and its `errno` word, the box, the closure's data, the workers' array and the record's words,
 the handle's `ArcInner` and name, the image's words and std's `DTORS` key. -/
 def StartOff [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat)
@@ -231,12 +249,13 @@ def StartStackApart [Kraken.Labels] (L : PoolLayout) (i : Nat) (rt : Runtime) (s
   ∀ q, StartOff L i box tp dp p wp np nl num q →
     ¬ InRange (sp - BitVec.ofNat 64 (startDepth rt)) (startDepth rt + 8) q
 
-/-- **The handle's count is apart from the bytes the others keep** (`StartKept`): its 8 bytes at `tp` are none of
-them (the `ArcInner` is its own heap block; its words at `tp + 16`, which `StartKept` holds, are other bytes of that
+/-- **The handle's count is apart from the bytes the others keep while the box is live** (`StartKeptB`): its 8 bytes
+at `tp` are none of them (the `ArcInner` and the box are their own heap blocks; its words at `tp + 16`, which
+`StartKeptB` holds, are other bytes of that
 block), so the count's `lock incq`/`lock decq` change no kept byte. Discharged at the pool's setup. -/
 def StartCountApart [Kraken.Labels] (L : PoolLayout) (i : Nat) (box tp dp p wp np : BitVec 64) (nl num : Nat) :
     Prop :=
-  ∀ q, InRange tp 8 q → ¬ StartKept L i box tp dp p wp np nl num q
+  ∀ q, InRange tp 8 q → ¬ StartKeptB L i box tp dp p wp np nl num q
 
 /-- The thread-local words of a worker's start that are cells of the image's thread-locals (`setupImage.locals`,
 `ImageLink.cellsApart`): `SPAWN_HOOKS` (16 bytes there; the start touches its first 9), `WORKER_ID` and `IN_TASK`. -/
@@ -336,6 +355,20 @@ def StartPlace [Host] (lib : Int64 → Prop) (pc : Int64) : Prop :=
 /-- `thread_start`'s entry, where `pthread_create` starts a worker. -/
 def threadStartLabel : Label :=
   "_RNvNvMs0_NtNtNtCs8ZKwes1zzDd_3std3sys6thread4unixNtB7_6Thread3new12thread_start"
+
+/-- **A worker's box is live at the state `st`** (`sp` its RSP at `thread_start`'s entry): the worker has not yet
+freed it at 66. This reads only `st`'s `pc` and RSP. It holds at `thread_start`'s entry, at `thread_start`'s directives
+up to 66 and from 85 to 97 (the path that registers `DTORS`, between 24 and 35), at `lazy_init`'s directives, and at a
+place off the start's functions (`CodePc`: a library's entry or the `__tls_get_addr` stub) with RSP in the 160 bytes
+below `sp`. The start's calls of the library before the free enter at RSP `sp - 80` (from `thread_start`) or `sp - 128`
+(from `lazy_init`); those after it, at RSP `sp - 368` or lower (the spawn hooks, the loop head, `Once::call`). -/
+def BoxLive [Host] (sp : BitVec 64) (st : MachineState) : Prop :=
+  st.pc = Kraken.label! threadStartLabel ∨
+    (∃ k j, Placed ProverX64V3Clmul.Runtime.ThreadStart.code k ∧ (j ≤ 66 ∨ (85 ≤ j ∧ j ≤ 97)) ∧
+      st.pc = Host.addrOf (k + j)) ∨
+    (∃ k j, Placed ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code k ∧
+      j < ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code.length ∧ st.pc = Host.addrOf (k + j)) ∨
+    (¬ CodePc st.pc ∧ InRange (sp - 160#64) 160 (rspOf st.data))
 
 /-- **What holds of the view at every place of a worker's start**: the image's words (`ThreadImage`, `syscall`'s GOT
 slot), the start's stack and thread-locals mapped (`StartStack`, `StartTls`), the handle (`StartHandle`), the
@@ -484,6 +517,22 @@ def CountOn (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 64 → Prop) (
     (¬ Lift.IS r i k → ∀ v, WordAt ((r.s k).view (arch lib Call Spawn) i) tp 8 (v + o k) →
       WordAt ((r.s (k + 1)).view (arch lib Call Spawn) i) tp 8 (v + o (k + 1)))
 
+/-- **The others keep the box while it is live**, from `n` up to `M`: a move of another thread at `k`, thread `i`
+standing where its box is live (`BoxLive`), changes none of the box's 24 bytes on `i`'s view. The guards are
+`CountOn`'s. A premise of `StartSafe`, discharged at the pool's setup: a live block of the allocator is its holder's,
+and no other thread writes it. -/
+def BoxOn (r : Run (arch lib Call Spawn)) (i : Nat) (F : BitVec 64 → Prop) (sp box : BitVec 64) (n M : Nat) :
+    Prop :=
+  ∀ k, n ≤ k → k < M → Lift.Quiet r i F n k → ¬ Lift.IS r i k →
+    (∃ t, (r.s k).thr i = some t ∧ BoxLive sp t.st) → ∀ q, InRange box 24 q →
+      ((r.s (k + 1)).view (arch lib Call Spawn) i).get? q = ((r.s k).view (arch lib Call Spawn) i).get? q
+
+/-- **No library state owns a byte of the box while it is live**, from `n` up to `M`. A premise of `StartSafe`,
+discharged at the pool's setup from `AllocCalls`: a live block is not the allocator's. -/
+def BoxNotLib (r : Run (arch lib Call Spawn)) (i : Nat) (sp box : BitVec 64) (n M : Nat) : Prop :=
+  ∀ k, n ≤ k → k ≤ M → (∃ t, (r.s k).thr i = some t ∧ BoxLive sp t.st) → ∀ q, InRange box 24 q →
+    ¬ Call.own (r.s k).lib q
+
 /-- **Thread `i`'s start, entered at `n`, up to `M`**: it runs at `M` (`RunsAt`) and stands at a place of the start
 (`StartPlace`), or it came to an end of `StartEnd` at some `n'` up to `M`, its steps up to there having kept `F` and
 met `Atomic`'s clauses. -/
@@ -507,7 +556,8 @@ std's `DTORS` key 8-aligned
 (the image's alignment, `LinkOk.align` at the pool's setup: its loads read it in one piece), the others holding
 `o n ≤ x0` of the handle's references (`x0 + 3 < 2 ^ 63`),
 the others keeping `R` on its view from `n` to `M` (`KeepOn`; `R` as `StartHyp` asks, keeping `StartKept` and
-allowing the thread's writes `StartWr`, which hold no byte of `F`) and dropping their references only (`CountOn`), the
+allowing the thread's writes `StartWr`, which hold no byte of `F`), dropping their references only (`CountOn`) and
+keeping the box while it is live (`BoxOn`; no library state owning a byte of it then, `BoxNotLib`), the
 library's state in `Lg` at each moment, is at `StartSafeAt` at `M`. -/
 def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent G) (Lg : G → Prop)
     (R : DataMem → DataMem → Prop) (F : BitVec 64 → Prop) : Prop :=
@@ -521,7 +571,8 @@ def StartSafe (rt : Runtime) (L : PoolLayout) (S0 : Sys MachineState DataMem Ent
     StartCountApart L i box tp dp p wp np nl num → StartWordsApart L i t0.tb box tp dp p wp np nl num →
     StartMid rt sp t0.tb box tp dp p wp np num nl (o n) (view t0.st ((r.s n).view (arch lib Call Spawn) i))
       ((r.s n).view (arch lib Call Spawn) i) →
-    Lift.KeepOn r i F R n n M → o n ≤ x0 → CountOn r i F tp o n M →
+    Lift.KeepOn r i F R n n M → o n ≤ x0 → CountOn r i F tp o n M → BoxOn r i F sp box n M →
+    BoxNotLib r i sp box n M →
     StartSafeAt r i n F sp t0.tb p wp tp x0 num M
 
 end
