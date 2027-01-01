@@ -3,12 +3,15 @@ module
 public import ProverAsm.Commit.X64.Keep.StackBudget
 public import ProverAsm.Commit.X64.TrustedFields
 public import Bridge.ProverAsm.Statement.Prove
+public import ProverX64V3Clmul.Ntt.Transform.WholeParts
+public import ProverX64V3Clmul.Runtime.AllocAbort
 import ProverAsm.Heavy
 
 /-!
 # The commitment's fields with the runtime's contracts of the end statements
 
-Four fields of the trusted `Commit.X64.Theorems` publish jobs: `transform`, `rows`, `commit` and `ood`. A claim of such
+Four fields publish jobs: `rows`, `commit` and `ood` of the trusted `Commit.X64.Theorems`, and `transform`, which only
+`TheoremsSw` has (`TransformSpecOnceTo` at `AllocAbort`: its precondition is the proof side's). A claim of such
 a job calls the C library, so it needs more stack than the library's `S0`. `Contracts rt S0` has `drain`'s contract for
 claims of `S0` bytes only. `RuntimeContracts rt S0 Sw` has it for each stack from `S0` to the workers' `Sw`, and
 `RuntimeOk S0 Sw`, a premise of the end statements, gives it.
@@ -47,14 +50,16 @@ structure FramesSw extends Frames where
   workers : Nat
 
 /-- **The record with `RuntimeContracts` in the fields that dispatch.** `twiddle`, `standard` and `runLayers` are as in
-`Theorems`. -/
+`Theorems`. `transform`'s contract, which `Theorems` does not have, is `TransformSpecOnceTo` with the stops `AllocAbort`
+for it and for the sink, the claims' stacks in the hole (`InHole`). -/
 structure TheoremsSw (placed : ∀ [Host], Prop) (F : FramesSw) (commitAt oodAt : ∀ [Host], Int64 × Int64)
     (commitLoc : CommitLoc) (oodLoc : OodLoc) : Prop where
   twiddle : ∀ [Host], placed → TwiddleSpec
   standard : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → StandardSpec rt F.standard
   runLayers : ∀ [Host] rt tb cell, placed → Contracts rt F.rt tb cell F.scratchOff → RunLayersSpec rt F.runLayers
   transform : ∀ [Host] rt tb cell, placed → RuntimeContracts rt F.rt F.workers tb cell F.scratchOff →
-    TransformSpec rt F.transform F.sink cell tb F.scratchOff
+    ProverX64V3Clmul.Ntt.Transform.TransformSpecOnceTo ProverX64V3Clmul.Runtime.AllocAbort
+      ProverX64V3Clmul.Runtime.AllocAbort InHole rt F.transform F.sink cell tb F.scratchOff
   rows : ∀ [Host] rt tb cell, placed → RuntimeContracts rt F.rt F.workers tb cell F.scratchOff →
     RowsSpec rt F.rows cell tb F.scratchOff
   commit : ∀ [Host] rt tb cell, placed → RuntimeContracts rt F.rt F.workers tb cell F.scratchOff →
@@ -84,13 +89,17 @@ section
 variable {placed : ∀ [Host], Prop} {F : FramesSw} {commitAt oodAt : ∀ [Host], Int64 × Int64} {commitLoc : CommitLoc}
   {oodLoc : OodLoc}
 
-/-- **The old record gives the new one**: `RuntimeContracts` has `Contracts` as its first part. -/
-theorem TheoremsSw.of_old (h : Theorems placed F.toFrames commitAt oodAt commitLoc oodLoc) :
+/-- **The old record and `transform`'s contract give the new one**: `RuntimeContracts` has `Contracts` as its first
+part. -/
+theorem TheoremsSw.of_old (h : Theorems placed F.toFrames commitAt oodAt commitLoc oodLoc)
+    (ht : ∀ [Host] rt tb cell, placed → RuntimeContracts rt F.rt F.workers tb cell F.scratchOff →
+      ProverX64V3Clmul.Ntt.Transform.TransformSpecOnceTo ProverX64V3Clmul.Runtime.AllocAbort
+        ProverX64V3Clmul.Runtime.AllocAbort InHole rt F.transform F.sink cell tb F.scratchOff) :
     TheoremsSw placed F commitAt oodAt commitLoc oodLoc where
   twiddle := h.twiddle
   standard := h.standard
   runLayers := h.runLayers
-  transform rt tb cell hp hc := h.transform rt tb cell hp hc.1
+  transform := ht
   rows rt tb cell hp hc := h.rows rt tb cell hp hc.1
   commit rt tb cell hp hc := h.commit rt tb cell hp hc.1
   ood rt tb cell hp hc := h.ood rt tb cell hp hc.1
@@ -102,7 +111,8 @@ not say that the offset is the record's. -/
 theorem TheoremsSw.of_runtime [Host] (h : TheoremsSw placed F commitAt oodAt commitLoc oodLoc) (hp : placed)
     {m : MachineData} {own : BitVec 64 → Prop} (hR : ProverAsm.Statement.RuntimeOk F.rt F.workers m own) :
     ∃ (rt : Runtime) (σ : RtState) (tb cell : BitVec 64) (off : Nat), RtPre rt F.rt σ m ∧ own = σ.own ∧
-      (off = F.scratchOff → TransformSpec rt F.transform F.sink cell tb off ∧ RowsSpec rt F.rows cell tb off ∧
+      (off = F.scratchOff → ProverX64V3Clmul.Ntt.Transform.TransformSpecOnceTo ProverX64V3Clmul.Runtime.AllocAbort
+          ProverX64V3Clmul.Runtime.AllocAbort InHole rt F.transform F.sink cell tb off ∧ RowsSpec rt F.rows cell tb off ∧
         CommitSpec rt F.commit cell tb off commitAt.1 commitAt.2 commitLoc ∧
           OodSpec rt F.ood cell tb off oodAt.1 oodAt.2 oodLoc) := by
   obtain ⟨rt, σ, tb, cell, off, hc, hpre, hown⟩ := hR
