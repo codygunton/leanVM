@@ -96,7 +96,7 @@ def rowsMoreParts [Kraken.Labels] (R : Rec) (s : Stop) (S : Nat) (g : RowsRegs) 
     ("dtpoff", decide (BitVec.ofNat 64 s.scratches.off = addrOf scratchDtpoffLabel)),
     ("cxa", decide ((Kraken.label! "__cxa_thread_atexit_impl").toBitVec ≠ 0)),
     ("size", decide (8 * (g.nPos * n) < 2 ^ 63)), ("few", decide (g.nPos < 2 ^ 51)), ("dim", decide (0 < N)),
-    ("fits", decide (n * 2 ^ N ≤ 2 ^ 61)),
+    ("fits", decide (n * 2 ^ N < 2 ^ 60)),
     ("subBlocks", !(wordVal s g.rdx 8 == 1) ||
       (let deep := wordVal s (g.rdx + 32#64) 8; let len := wordVal s (g.rdx + 64#64) 8
        (List.range 65).any fun e ↦ decide (N - deep ≤ e) && decide (len = n * 2 ^ e))) ]
@@ -159,7 +159,7 @@ def l0NewPremise (name e : String) (S : Nat) (pre : List String) : Premise :=
       let ps := (l0NewParts c.rcd s S).filter fun p ↦ pre.any fun (x : String) ↦ p.1.startsWith x
       let bad := ps.filter (!·.2)
       let k := l0Pk s
-      (if bad.isEmpty then .holds else .fails (", ".intercalate (bad.map (·.1))),
+      (if ps.isEmpty then .fails "no part has one of these names" else if bad.isEmpty then .holds else .fails (", ".intercalate (bad.map (·.1))),
         s!"S + 8 = {S + 8}; stackPtr = {(l0StackPtr s).toNat} (the word at rsp + 664), tag {k.tag}, msg.length {k.len}; IN_TASK {(inTaskB s).toNat}; {s.poolText c.rcd}") }
 
 /-- The clauses that `C4-TEXTS.diff` added to `L0RowsHandoff` at the group return `e`, keyed (`pre` is the key's prefix), and two `+` lines: the

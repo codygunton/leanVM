@@ -1,5 +1,6 @@
 import ProverX64V3Clmul.Runtime.Threads.Start.Lift
 import ProverX64V3Clmul.Runtime.Threads.Drain.Piece
+import ProverX64V3Clmul.Runtime.Threads.Start.LazyCas
 
 /-!
 # The count's and `DTORS`' steps (threads, a thread's start)
@@ -398,6 +399,121 @@ theorem one_inc27 [Host] {k : Nat} (hp : Placed Closure0Closure1Closure12.code k
   refine allS_exec (allS_read hn (by decide) fun sp h1 h2 ↦ allS_write hn (by decide) fun _ ↦ ?_)
   simp only [show Width.W64.bytes = 8 from rfl, hv]
   exact one_whole h1 h2 hal hn
+
+end
+
+/-! ## `lazy_init`'s install of `DTORS` (30) -/
+
+/-- **`lazy_init`'s `lock cmpxchgq` reads one aligned span of 8 bytes**, `DTORS`'. -/
+theorem one_cas30 [Host] {k : Nat} (hp : Placed LazyKeyLazyInit.code k) {m : MachineData}
+    (hn : (addrOf dtorsKeyLabel).toNat + 8 ≤ 2 ^ 64) (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0)
+    (hmap : Mapped m.dmem (addrOf dtorsKeyLabel) 8) :
+    stepS Host.exe ⟨m, Host.addrOf (k + 30)⟩ (OneSpan (addrOf dtorsKeyLabel)) := by
+  obtain ⟨v, hv⟩ := LibcWitness.loadInt_mapped hmap
+  have hk := Cfg.placed_infix hp LazyInit.casD_at
+  refine stepS_of_interp hk (size_pos hk ⟨_, rfl⟩) ?_
+  simp only [LazyInit.casD, LazyInit.casAddr, Directive.interp, Instr.interp, Operation.interp, AddrExpr.interp,
+    ConstExpr.interp!, ThreadStart.rip_at, MachineData.rmw, Kraken.Effects.rmw]
+  rw [show (Kraken.label! LazyInit.dtorsLabel).toBitVec = addrOf dtorsKeyLabel from rfl]
+  refine allS_exec (allS_read hn (by decide) fun sp h1 h2 ↦ allS_write hn (by decide) fun _ ↦ ?_)
+  simp only [show Width.W64.bytes = 8 from rfl, hv]
+  split <;> exact one_whole h1 h2 hal hn
+
+section
+variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
+  {Spawn : BitVec 64 → G → MachineState → G → MachineState → Option (Thr MachineState) → Prop} {tb : BitVec 64}
+  {F : BitVec 64 → Prop} {R : DataMem → DataMem → Prop} {Lg : G → Prop} {tp : BitVec 64}
+
+/-- **`lazy_init`'s install is a step within `R` that reads in one piece** (30): from every view it reads and writes
+`DTORS`' 8 bytes alone (`cas30`), which are none of `F`, in one aligned span; the bytes of `K` off `DTORS` as the
+thread's own memory held them. Its outcome is the run's business (`cas_mem`). -/
+theorem cas_stepA {K W Wa : BitVec 64 → Prop} {k : Nat} (hp : Placed LazyKeyLazyInit.code k)
+    (hy : StartHyp Call Lg R tp K W) (hF : ∀ q, F q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) {s : MachineState}
+    (hpc : s.pc = Host.addrOf (k + 30)) (hl : ¬ lib s.pc) (hf : Mapped s.data.dmem (addrOf dtorsKeyLabel) 8)
+    (hal : (addrOf dtorsKeyLabel).toNat % 8 = 0) :
+    Lift.StepA lib Call Spawn tb F Wa (InRange (addrOf dtorsKeyLabel) 8) R Lg s fun st ↦
+      st.pc = Host.addrOf (k + 30 + 1) ∧
+        ∀ q, K q → ¬ InRange (addrOf dtorsKeyLabel) 8 q → st.data.dmem.get? q = s.data.dmem.get? q := by
+  have hn : (addrOf dtorsKeyLabel).toNat + 8 ≤ 2 ^ 64 := by have := (addrOf dtorsKeyLabel).isLt; omega
+  have hfd : ∀ d, R s.data.dmem d → Mapped d (addrOf dtorsKeyLabel) 8 := fun d hd i hi ↦
+    hy.mapped _ _ hd _ (.inl (LibcWitness.inRange_ofNat hi (by decide))) (hf i hi)
+  refine ⟨view_stepAt (Wr := InRange (addrOf dtorsKeyLabel) 8) (wl := DrainWalk.bytesOf (addrOf dtorsKeyLabel) 8)
+    hy (fun _ h ↦ DrainWalk.mem_bytesOf h) hF hl fun d hd ↦ ?_, fun g d _ hd ↦ ?_⟩
+  · have h := LazyInit.cas30 (m := { s.data with dmem := d }) hp hn (hfd d hd)
+    rw [← hpc] at h
+    refine Kraken.Effects.AllAcc.mono (fun _ _ ↦ trivial) (fun _ h ↦ h) (h.post fun st ⟨h1, _, hc⟩ ↦ ⟨h1, ?_⟩)
+    rcases hc with ⟨-, -, -, hso, -⟩ | ⟨-, -, hm, -, -⟩
+    · exact hso
+    · exact fun q _ ↦ by rw [hm]
+  · have hone : stepS Host.exe (view s d) (OneSpan (addrOf dtorsKeyLabel)) := by
+      obtain ⟨sd, spc⟩ := s
+      simp only at hpc
+      subst hpc
+      exact one_cas30 hp (m := { sd with dmem := d }) hn hal (hfd d hd)
+    obtain ⟨h1, h2⟩ := DrainWalk.one_reads (Call := Call) (tb := tb) hl hone
+    exact ⟨.inl h1, fun h ↦ absurd h hl, fun q hq ↦ h2 g q hq⟩
+
+/-- **`lazy_init`'s install in the run** (30): a `lock` step, so thread `i` finds its buffer empty and leaves it so,
+its view memory before and after. On memory it is `cas30`: where `DTORS` held RAX it now holds RDI, ZF set, the
+registers kept, no other byte changed; where not, memory is as it was, RAX the word, ZF clear, the other registers
+kept. The thread stands at 31, the direction flag kept. -/
+theorem cas_mem (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
+    (hlib : LibOffProg lib) {k : Nat} (hp : Placed LazyKeyLazyInit.code k) {i : Nat}
+    {S S' : Sys MachineState DataMem Ent G} {t : Thr MachineState}
+    (h : Step (arch lib Call Spawn) i S S') (ht : S.thr i = some t) (hr : t.mode = .run)
+    (hpc : t.st.pc = Host.addrOf (k + 30)) (hmap : Mapped (S.view (arch lib Call Spawn) i) (addrOf dtorsKeyLabel) 8)
+    (hn : (addrOf dtorsKeyLabel).toNat + 8 ≤ 2 ^ 64) :
+    S.buf i = [] ∧ S'.buf i = [] ∧ ∃ l, S'.thr i = some { t with st := l } ∧ l.pc = Host.addrOf (k + 30 + 1) ∧
+      l.data.df = t.st.data.df ∧ SameOutside S.mem S'.mem (InRange (addrOf dtorsKeyLabel) 8) ∧
+      ((wordOf S.mem (addrOf dtorsKeyLabel) 8 = (reg t.st.data .rax).toNat ∧ l.data.status.zf = true ∧
+          (∀ r, reg l.data r = reg t.st.data r) ∧
+          WordAt S'.mem (addrOf dtorsKeyLabel) 8 (reg t.st.data .rdi).toNat) ∨
+        (wordOf S.mem (addrOf dtorsKeyLabel) 8 ≠ (reg t.st.data .rax).toNat ∧ l.data.status.zf = false ∧
+          S'.mem = S.mem ∧ reg l.data .rax = BitVec.ofNat 64 (wordOf S.mem (addrOf dtorsKeyLabel) 8) ∧
+          ∀ r, r ≠ .rax → reg l.data r = reg t.st.data r)) := by
+  have hl : ¬ lib t.st.pc := hpc ▸ not_lib_at hlib hp LazyInit.casD_at
+  obtain ⟨hb0, hb1⟩ := DrainWalk.step_drains hsys hsp h ht hr hl (flush_lock_at hp LazyInit.casD_at hpc)
+  have hv0 : S.view (arch lib Call Spawn) i = S.mem := by simp [Sys.view, Arch.view, hb0]
+  have hv1 : S'.view (arch lib Call Spawn) i = S'.mem := by simp [Sys.view, Arch.view, hb1]
+  rw [hv0] at hmap
+  let D := addrOf dtorsKeyLabel
+  let P : MachineState → Prop := fun st ↦ st.pc = Host.addrOf (k + 30 + 1) ∧ st.data.df = t.st.data.df ∧
+    SameOutside S.mem st.data.dmem (InRange D 8) ∧
+    ((wordOf S.mem D 8 = (reg t.st.data .rax).toNat ∧ st.data.status.zf = true ∧
+        (∀ r, reg st.data r = reg t.st.data r) ∧ WordAt st.data.dmem D 8 (reg t.st.data .rdi).toNat) ∨
+      (wordOf S.mem D 8 ≠ (reg t.st.data .rax).toNat ∧ st.data.status.zf = false ∧ st.data.dmem = S.mem ∧
+        reg st.data .rax = BitVec.ofNat 64 (wordOf S.mem D 8) ∧ ∀ r, r ≠ .rax → reg st.data r = reg t.st.data r))
+  have hs : Lift.StepAt lib Call Spawn t.tb (fun _ ↦ False) (· = ·) (fun _ ↦ True) (X64.view t.st S.mem) P := by
+    refine Lift.stepAt_any hl fun d hd ↦ ?_
+    subst hd
+    have hacc := LazyInit.cas30 hp (m := { t.st.data with dmem := S.mem }) hn hmap
+    rw [← hpc] at hacc
+    refine stepS.mono (fun st _ _ ⟨⟨h1, h2, hc⟩, _⟩ ↦ ?_) (stepS_of_step1Acc hacc)
+    have hso : SameOutside S.mem st.data.dmem (InRange D 8) := by
+      rcases hc with ⟨-, -, -, hso, -⟩ | ⟨-, -, hm, -, -⟩
+      · exact hso
+      · exact fun q _ ↦ by rw [hm]
+    refine ⟨⟨⟨h1, h2, hso, hc.imp (fun ⟨a, b, c, _, e⟩ ↦ ⟨a, b, c, e⟩) id⟩, rfl, fun _ h ↦ h.elim,
+      fun _ _ _ _ h ↦ h⟩, changed_of _ fun a _ hne ↦
+        DrainWalk.mem_bytesOf (Classical.byContradiction fun hc ↦ hne (hso a hc).symm)⟩
+  have hat : Lift.At (· = ·) t (S.view (arch lib Call Spawn) i) (X64.view t.st S.mem) := by
+    rw [hv0]; exact ⟨rfl, rfl⟩
+  obtain ⟨-, hmv⟩ := Lift.can_step hsys hsp ht rfl hr hat trivial hs
+  obtain ⟨l, hl', -, ⟨m₁, ⟨hpc₁, hdf₁, hso₁, hc₁⟩, hm₁, heq⟩, -⟩ := hmv S' h trivial
+  have hm₁' : m₁.dmem = S'.mem := hm₁.trans hv1
+  have hreg : ∀ r, reg l.data r = reg m₁ r := fun r ↦ by
+    have h := congrArg (fun m : MachineData ↦ reg m r) heq
+    exact h
+  have hzf : l.data.status.zf = m₁.status.zf := by
+    have h := congrArg (fun m : MachineData ↦ m.status.zf) heq
+    exact h
+  have hdf : l.data.df = m₁.df := by
+    have h := congrArg (fun m : MachineData ↦ m.df) heq
+    exact h
+  refine ⟨hb0, hb1, l, hl', hpc₁, hdf.trans hdf₁, hm₁' ▸ hso₁, ?_⟩
+  rcases hc₁ with ⟨h1, h2, h3, h4⟩ | ⟨h1, h2, h3, h4, h5⟩
+  · exact .inl ⟨h1, hzf.trans h2, fun r ↦ (hreg r).trans (h3 r), hm₁' ▸ h4⟩
+  · exact .inr ⟨h1, hzf.trans h2, hm₁'.symm.trans h3, (hreg .rax).trans h4, fun r hr ↦ (hreg r).trans (h5 r hr)⟩
 
 end
 
