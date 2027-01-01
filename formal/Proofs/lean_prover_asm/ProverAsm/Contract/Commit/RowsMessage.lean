@@ -164,7 +164,7 @@ def withMessageRo [Kraken.Labels] (a : WithMessageArgs) : List (BitVec 64 × Nat
 /-- **The entry of `with_message`**, `S` its bytes of stack.
 
 - `df` to `poolReady`: the calling rule, the runtime, the pool.
-- `self` to `rate`: the registers, the record, the message, and no output buffer (`RDX = 0`). `plan`: every layer of the encode is deep.
+- `self` to `rate`: the registers, the record (the word at 32, which the code does not read, is data memory), the message, and no output buffer (`RDX = 0`). `plan`: every layer of the encode is deep.
 - `tables` to `cxa`: the constants with their bytes and alignment, the vtables, the `tls_index`es, the linked offset of `SCRATCH`, `__cxa_thread_atexit_impl`.
 - `regions` to `shared`: what the call reads is off all that the call, the pool's threads and the runtime write.
 - `inTask` and the three after it: the dispatcher's `IN_TASK` byte is 0, is data memory, and is off all of that and off the job.
@@ -177,6 +177,7 @@ structure WithMessagePre [Kraken.Labels] (StpS : MachineState → Prop) (Bad : B
   poolReady : PoolReady σ T pool wp cell sc m.dmem
   self : reg m .rdi = a.self
   record : a.SelfAt (a.enc.blockLog T) m.dmem
+  recordPad : Mapped m.dmem (off a.self 32) 8
   ntt : NttAt m.dmem (reg m .rsi) ev tb a.N
   noOut : reg m .rdx = 0
   msgPtr : reg m .rcx = a.msgPtr

@@ -94,7 +94,7 @@ sym_walk wEnter := run code jtW [] 0 enterS
 sym_walk wHead := run code jtW [181, 72, 225, 230] 56 site.headS
 
 /-- The slow paths of the lock and of the release. -/
-def slow : List Nat := [176, 236, 243, 250, 262, 269, 276, 282, 293, 303, 312, 318]
+def slow : List Nat := [176, 233, 236, 243, 250, 262, 269, 276, 282, 293, 303, 312, 318]
 
 sym_walk wOpen := run code jtW (100 :: slow) 72 (lockS 304)
 
