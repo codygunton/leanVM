@@ -48,7 +48,8 @@ theorem oneA : OneRegion atA recFrame 8 := ⟨rfl, rfl, rfl, ⟨[], rfl, fun _ h
 def ghosts (b : BitVec 64) (vs : List (BitVec 64)) (j : Nat) : BitVec 64 := if j = 17 then b else vs.getD (j - 18) 0
 
 theorem callees_mem : "_RNvMNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whirNtB2_13LigeroWitness4open" ∈ recCallees ∧
-    "_RNvMNtCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul10transcriptNtB2_11ProverState18add_merkle_opening" ∈ recCallees := by decide +kernel
+    "_RNvMNtCsfJm4CibwiLm_29fiat_shamir_prover_x86v3clmul10transcriptNtB2_11ProverState18add_merkle_opening" ∈ recCallees :=
+  ⟨callee_of_site 3318 (by decide +kernel) (by decide +kernel), callee_of_site 3330 (by decide +kernel) (by decide +kernel)⟩
 
 public section
 
@@ -60,7 +61,7 @@ theorem stays_all {own : List (BitVec 64 × Nat)} {ps : List (BitVec 64)} : Stay
 variable [Host] {rt : Runtime} {S Sr : Nat} {σ σ1 : RtState} {T : Nat} {pool wp tb cell : BitVec 64} {sc : Scratches} {a : RecArgs} {W : Array E}
   {m0 : MachineData} {own : List (BitVec 64 × Nat)} {k i : Nat} {level next : Whir.Level} {before s : LevelState} {z : List E} {qs : List Nat} {lam : E} {s0 st : MachineState}
 
-/-- **The openings of a later level.** -/
+/-- **The openings of a later level.** Conditions not shown together: no state is given here that meets all the premises. -/
 theorem open_later (hp : Placed recCode k) (hopen : LigeroOpenSpec rt Sr cell tb sc.off) (hadd : AddOpeningSpec rt Sr) (hSr0 : Sr + (recFrame + 16) ≤ S)
     (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb) (hi : i ≠ 0)
     (hv : a.levels[i]? = some level) (hnx : a.levels[i + 1]? = some next) (hbf : levelAt keccakF1600 a.levels (recStart a W) i = some before)

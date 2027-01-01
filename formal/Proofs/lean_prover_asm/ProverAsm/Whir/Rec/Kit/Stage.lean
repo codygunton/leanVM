@@ -38,6 +38,11 @@ variable [Host] {k : Nat} {s0 st : MachineState}
 private theorem stageOf_sub {F : List Directive} {lo hi : Nat} {l : Label} (hl : l ∈ (((callsIn F lo hi).filterMap (·.2)).filter fun l ↦ l ∉ stopEntries ∧ '@' ∉ l.toList).dedup) :
     SubSite.place l AllocAbort ∈ (stageOf F k lo hi).subs := List.mem_map.mpr ⟨l, hl, rfl⟩
 
+omit [Host] in
+/-- A function that the code calls at directive `i`. To decide this is much cheaper than to decide the membership itself. -/
+theorem callee_of_site {l : Label} (i : Nat) (h : (i, some l) ∈ callsIn recCode 0 recCode.length) (hs : decide (l ∉ stopEntries ∧ '@' ∉ l.toList) = true) : l ∈ recCallees :=
+  List.mem_dedup.mpr (List.mem_filter.mpr ⟨List.mem_filterMap.mpr ⟨_, h, rfl⟩, hs⟩)
+
 /-- **A refused allocation inside a function that the code calls** is a named stop. -/
 theorem rec_sub {l : Label} {c : MachineState} (hl : l ∈ recCallees) (hr : Reaches s0 c) (hc : c.pc = Kraken.label! l) (h : Reaches c st) (ha : AllocAbort st) : StageStop (recStage k) s0 st :=
   .sub (d := SubSite.place l AllocAbort) (stageOf_sub hl) hr hc ⟨h, ha⟩

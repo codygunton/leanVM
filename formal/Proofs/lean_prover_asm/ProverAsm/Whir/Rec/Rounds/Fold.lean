@@ -69,7 +69,8 @@ theorem wD_run : ∀ c, 1 ≤ c → c ≤ 3 → run recCode jt cuts (atD c).i (a
   | 0, h, _ => absurd h (by decide)
   | c + 4, _, h => absurd h (by omega)
 
-theorem callees_folds : "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir16fold_and_msg_lsb" ∈ recCallees ∧ "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir8fold_lsb" ∈ recCallees := by decide +kernel
+theorem callees_folds : "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir16fold_and_msg_lsb" ∈ recCallees ∧ "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir8fold_lsb" ∈ recCallees :=
+  ⟨callee_of_site 2391 (by decide +kernel) (by decide +kernel), callee_of_site 2347 (by decide +kernel) (by decide +kernel)⟩
 
 theorem al {L : List Bool} (h : L.all id = true) (i : Nat) {b : Bool} (hi : L[i]? = some b) : b = true := List.all_eq_true.mp h b (List.mem_of_getElem? hi)
 

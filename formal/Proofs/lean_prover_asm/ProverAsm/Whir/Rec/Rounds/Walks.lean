@@ -218,7 +218,7 @@ theorem wR_ok : rg wR.S0 .rdi (.lit 8) = true := by decide +kernel
 
 def limA : List (Nat × Nat × Nat) := [(0, 0, 8), (0, 144, 168)]
 
-theorem wA_ok : ([(wA.S0, 8)].all fun x ↦ writesWithin x.1 [(0, 0, 8)] && rg x.1 .rsp (.ptr 0 (x.2 : Nat)) && rg x.1 .r12 (.reg .r12)) = true ∧ writesWithin wA.S1 limA = true ∧ [rg wA.S1 .rsp (.ptr 0 (0 : Nat)), rg wA.S1 .rdi (fp 1168), rg wA.S1 .rsi (.var 20), rg wA.S1 .rdx (.var 21), rg wA.S1 .rcx (.var 22),
+theorem wA_ok : ([(wA.S0, 8)].all fun x ↦ writesWithin x.1 [(0, 0, 8)] && rg x.1 .rsp (.ptr 0 (x.2 : Nat)) && rg x.1 .r12 (.lit 8)) = true ∧ writesWithin wA.S1 limA = true ∧ [rg wA.S1 .rsp (.ptr 0 (0 : Nat)), rg wA.S1 .rdi (fp 1168), rg wA.S1 .rsi (.var 20), rg wA.S1 .rdx (.var 21), rg wA.S1 .rcx (.var 22),
     rg wA.S1 .r8 (.var 19), rg wA.S1 .r15 (.lit 4), rg wA.S1 .r14 (.var 19), rg wA.S1 .r13 (.reg .r13), fwd atA wA.S1 136 (.lit 4), fwd atA wA.S1 144 (.var 18),
     fwd atA wA.S1 152 (.lit 0)].all id = true := by decide +kernel
 

@@ -4,7 +4,7 @@ public import ProverAsm.Whir.Rec.Rounds.Start
 public import ProverAsm.Whir.Rec.Rounds.Send
 public import ProverAsm.Whir.Rec.Rounds.FoldLast
 import ProverAsm.Whir.Rec.Rounds.Push
-import ProverAsm.Whir.Rec.Rounds.Finish
+public import ProverAsm.Whir.Rec.Rounds.Finish
 import ProverAsm.Whir.Rec.Rounds.Sizes
 import ProverAsm.Heavy
 
@@ -28,11 +28,10 @@ set_option linter.unusedSectionVars false
 
 @[expose] public section
 
-/-- **The rounds of level `i` are done** (directive 2456), in the model's state after them: R12 has the word at 728 and R13 is 1, as the way of level `0` leaves them. -/
+/-- **The rounds of level `i` are done** (directive 2456), in the model's state after them. -/
 def RoundsDone [Host] (k : Nat) (rt : Runtime) (S : Nat) (σ : RtState) (T : Nat) (pool wp tb cell : BitVec 64) (sc : Scratches) (a : RecArgs) (W : Array E) (m0 : MachineData) (i : Nat) (level : Whir.Level)
     (before : LevelState) (st : MachineState) : Prop :=
-  st.pc = Host.addrOf (k + 2456) ∧ ∃ σ' own s, roundsAt keccakF1600 a.levels (recStart a W) i = some s ∧ AtCommit rt S σ T pool wp tb cell sc a m0 σ' own i level before s st.data ∧
-    FrWord m0 728 (reg st.data .r12).toNat st.data ∧ reg st.data .r13 = 1
+  st.pc = Host.addrOf (k + 2456) ∧ ∃ σ' own s, roundsAt keccakF1600 a.levels (recStart a W) i = some s ∧ AtCommit rt S σ T pool wp tb cell sc a m0 σ' own i level before s st.data
 
 end
 
@@ -68,14 +67,16 @@ theorem round_all (hp : Placed recCode k) (hfold : ProverX64V3Clmul.Whir.Rounds.
     Eventually (step1 Host.exe) (fun st' ↦ (st'.pc = Host.addrOf (k + 2431) ∧ RoundAt rt S σ T pool wp tb cell sc a m0 mA mid rb before 4 st'.data ∧ Reaches s0 st') ∨ StageStop (recStage k) s0 st') st
   | 0, j, st, hd, h, hpc, hr => by
     obtain rfl : j = 3 := by omega
-    exact round_one hp hfold hlsb hadd hdup hfree hSa hSr0 hE hI htb hps hws hmu hmu' hg0 hlen hpsw (by decide) h hpc hr
+    have h1 := round_one hp hfold hlsb hadd hdup hfree hSa hSr0 hE hI htb hps hws hmu hmu' hg0 hlen hpsw (j := 3) (by decide) h hpc hr
+    rw [ite_eq_right (show ¬ 3 < 3 by decide)] at h1
+    exact h1
   | d + 1, j, st, hd, h, hpc, hr => by
     refine (round_one hp hfold hlsb hadd hdup hfree hSa hSr0 hE hI htb hps hws hmu hmu' hg0 hlen hpsw (by omega) h hpc hr).bind fun st1 h1 ↦ h1.elim (fun ⟨p1, d1, r1⟩ ↦ ?_) fun h1 ↦ .done _ (.inr h1)
     rw [ite_eq_left (by omega)] at p1
     exact round_all hp hfold hlsb hadd hdup hfree hSa hSr0 hE hI htb hps hws hmu hmu' hg0 hlen hpsw d (j + 1) st1 (by omega) d1 p1 r1
 
 /-- **The cut from the state after the last round.** -/
-theorem commit_of {m : MachineData} (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hi : i ≠ 0) (h : AtLevel rt S σ T pool wp tb cell sc a m0 σ' own i before mA)
+theorem commit_of {m : MachineData} (hi : i ≠ 0) (h : AtLevel rt S σ T pool wp tb cell sc a m0 σ' own i level before mA)
     (hop : RecOpened a m0 own i level before (2 ^ (before.mu - level.fold + level.logInvRate)) mA) (hf4 : level.fold = 4) (hrate : 0 < level.logInvRate) (hps : before.p.size = 2 ^ before.mu)
     (hws : before.w.size = 2 ^ before.mu) (hmu : 4 ≤ before.mu) (hKB : KB.map (·.1) = openedBufs a m0 i mA) (hstay : Stays own KB (openedBufs a m0 i mA)) {w48 : BitVec 64} (hw48 : w48.toNat = i)
     (he : EndAt rt S σ T pool wp tb cell sc a m0 mA KB rb (roundIter keccakF1600 before 4) (2 ^ (before.mu - 4)) m) (h9 : reg m .r9 = w48) :
@@ -99,7 +100,7 @@ theorem commit_of {m : MachineData} (hE : RecEntry rt S σ T pool wp tb cell sc 
     exact bufAt_vec (by rw [g4]; decide) hrs.1
   have e184 : frBuf m0 184 464 m = [pw] := by
     unfold frBuf bufAt
-    rw [hcw.2, ite_eq_right fun h0 ↦ hcw0 (BitVec.eq_of_toNat_eq h0), hT.wp.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    rw [hcw.2, ite_eq_right (show ¬ cw.toNat = 0 from fun h0 ↦ hcw0 (BitVec.eq_of_toNat_eq h0)), hT.wp.2, BitVec.ofNat_toNat, BitVec.setWidth_eq]
   have elev : levelBufs m0 m ++ openedBufs a m0 i m = ((pw, nw) :: (pp, np) :: (rb, 96) :: KB).map (·.1) := by
     unfold levelBufs
     rw [e184, e496, e688, e1]
@@ -108,7 +109,7 @@ theorem commit_of {m : MachineData} (hE : RecEntry rt S σ T pool wp tb cell sc 
   have hndB := hperm.nodup_iff.mpr (own_nodup hk.own hk.la)
   have hnames := map_nodup hk.own hk.la (fun b hb ↦ hperm.mem_iff.mp hb) hndB
   have hkf := fixed_keep hf h.base.fixed (hk.rsp.trans h.base.kept.choose_spec.rsp.symm) (by decide) (by decide)
-  refine ⟨σ2, own2, ?_, ?_, h15.trans (by rw [g1]), by rw [h9]; exact hw48, h2056, h2048, by rw [← hw48, ← h9]; exact h48⟩
+  refine ⟨σ2, own2, ?_, ?_, h15.trans (by rw [g1]), by rw [h9]; exact hw48, h2056, h2048, h728, h13, by rw [← hw48, ← h9]; exact h48⟩
   · exact
       { kept := ⟨lines, hk⟩
         fixed := hkf
@@ -131,7 +132,7 @@ theorem commit_of {m : MachineData} (hE : RecEntry rt S σ T pool wp tb cell sc 
     rw [g1, ← hf4]
     exact this
 
-/-- **The rounds of a later level.** -/
+/-- **The rounds of a later level.** Conditions not shown together: no state is given here that meets all the premises. -/
 theorem rounds_later (hp : Placed recCode k) (hround : ProverX64V3Clmul.Whir.Rounds.RoundSpec rt Sr cell tb) (hfold : ProverX64V3Clmul.Whir.Rounds.FoldSpec rt Sr cell tb)
     (hlsb : ProverX64V3Clmul.Whir.FoldLsbFn.FoldLsbSpec kl rt Sr cell tb sc.off) (hadd : AddScalarAbortSpec rt Sr) (hdup : DuplexSpec) (halloc : RustAllocSpec rt Sr) (hfree : FreeSpec rt Sr)
     (hSa : addScalarStack Sr + (recFrame + 8) ≤ S) (hSr0 : Sr + (recFrame + 16) ≤ S) (hE : RecEntry rt S σ T pool wp tb cell sc a W m0) (hI : RecImage S σ T pool wp tb cell sc a m0) (htb : sc.tbs 0 = tb)
@@ -152,18 +153,24 @@ theorem rounds_later (hp : Placed recCode k) (hround : ProverX64V3Clmul.Whir.Rou
     rw [hk0.rsp] at hw
     exact hw
   have hpsw : FrWord m0 7824 a.ps.toNat st.data := fx (by simp [recFixed])
-  obtain ⟨w728, e728⟩ := word_bv (fx (o := 728) (by simp [recFixed]; rfl))
-  obtain ⟨w2048, e2048⟩ := word_bv (fx (o := 2048) (by simp [recFixed]; rfl))
-  obtain ⟨w2056, e2056⟩ := word_bv (fx (o := 2056) (by simp [recFixed]; rfl))
+  have fa : ∀ o ∈ fixedOffs.take 20, ∃ v, (o, v) ∈ recFixed a := fun o ho ↦ by
+    simp only [fixedOffs, List.cons_append, List.take_succ_cons, List.take_zero, List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      exact ⟨_, List.mem_append_left _ (by repeat first | exact List.mem_cons_self | apply List.mem_cons_of_mem)⟩
+  have fb : ∀ o ∈ fixedOffs.take 20, ∃ w : BitVec 64, FrWord m0 o w.toNat st.data := fun o ho ↦ by
+    obtain ⟨v, hm⟩ := fa o ho
+    obtain ⟨w, hw⟩ := word_bv (fx hm)
+    exact ⟨w, by rw [hw]; exact fx hm⟩
+  obtain ⟨w728, e728⟩ := fb 728 (by decide)
+  obtain ⟨w2048, e2048⟩ := fb 2048 (by decide)
+  obtain ⟨w2056, e2056⟩ := fb 2056 (by decide)
   obtain ⟨w48, e48⟩ := word_bv h.index
   refine (eventually_reaches (rounds_start hp hround halloc hSr0 hE hI htb hps hws hmu hmu' hv hf4 h hpc hr)).bind fun st1 ⟨h1, r1⟩ ↦ h1.elim (fun h1 ↦ ?_) fun h1 ↦ .done _ (.inr h1)
   obtain ⟨p1, rb, Rold, KB, co, rp, d1, hco, hrp, hold, hKB, hstay⟩ := h1
   refine (round_all hp hfold hlsb hadd hdup hfree hSa hSr0 hE hI htb hps hws hmu hmu' hg0 (by omega) hpsw 3 0 st1 rfl d1 p1 (hr.trans r1)).bind fun st2 h2 ↦ h2.elim (fun ⟨p2, d2, r2⟩ ↦ ?_) fun h2 ↦ .done _ (.inr h2)
-  refine (rounds_finish hp hfree (by omega) hE hI htb hps hws hmu hco hrp hold (w728 := w728) (w2056 := w2056) (w2048 := w2048) (w48 := w48) (by rw [e728]; exact fx (by simp [recFixed]; rfl))
-    (by rw [e2056]; exact fx (by simp [recFixed]; rfl)) (by rw [e2048]; exact fx (by simp [recFixed]; rfl)) (by rw [e48]; exact h.index) d2 p2 r2).bind fun st3 ⟨p3, d3, h9, _⟩ ↦ .done _ (.inl ?_)
-  obtain ⟨σ3, own3, hc⟩ := commit_of hE hi h h.opened hf4 hrate hps hws hmu hKB hstay e48 d3 h9
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h13, h728, -⟩ := d3
-  refine ⟨p3, σ3, own3, _, ?_, hc, h728, h13⟩
+  refine (rounds_finish hp hfree (by omega) hE hI htb hps hws hmu hco hrp hold (w728 := w728) (w2056 := w2056) (w2048 := w2048) (w48 := w48) e728 e2056 e2048 (by rw [e48]; exact h.index) d2 p2 r2).bind fun st3 ⟨p3, d3, h9, _⟩ ↦ .done _ (.inl ?_)
+  obtain ⟨σ3, own3, hc⟩ := commit_of hi h h.opened hf4 hrate hps hws hmu hKB hstay e48 d3 h9
+  refine ⟨p3, σ3, own3, _, ?_, hc⟩
   rw [roundsAt, hbf, Option.bind_some, hv, Option.bind_some, hf4]
   exact rounds_eq hps hws hmu
 

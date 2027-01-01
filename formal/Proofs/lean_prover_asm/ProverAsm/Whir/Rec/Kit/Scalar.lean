@@ -35,7 +35,7 @@ end
 
 public section
 
-theorem callee_scalar : addScalarSym ∈ recCallees := by decide +kernel
+theorem callee_scalar : addScalarSym ∈ recCallees := callee_of_site 2323 (by decide +kernel) (by decide +kernel)
 
 /-- Nothing waits after an `observe` where nothing waited. -/
 theorem scalar_ground (ps : ProverState) (x : E) : (ps.addScalar keccakF1600 x).fs.ground = ps.fs.ground := by

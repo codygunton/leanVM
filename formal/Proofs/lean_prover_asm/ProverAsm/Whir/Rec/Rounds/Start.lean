@@ -29,7 +29,7 @@ theorem oneA : OneRegion atA recFrame 8 := ⟨rfl, rfl, rfl, ⟨[], rfl, fun _ h
 theorem oneR : OneRegion atR recFrame 8 := ⟨rfl, rfl, rfl, ⟨[], rfl, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, rfl, fun _ h ↦ absurd h List.not_mem_nil⟩
 theorem oneM : OneRegion atM recFrame 8 := ⟨rfl, rfl, rfl, ⟨[], rfl, fun _ h ↦ absurd h List.not_mem_nil⟩, rfl, rfl, fun _ h ↦ absurd h List.not_mem_nil⟩
 
-theorem callee_round : "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir13round_msg_lsb" ∈ recCallees := by decide +kernel
+theorem callee_round : "_RNvNtCs1Q7I9Pn6ABD_14pcs_x86v3clmul4whir13round_msg_lsb" ∈ recCallees := callee_of_site 2278 (by decide +kernel) (by decide +kernel)
 theorem site_alloc : (2260, some rustAllocLabel) ∈ callsIn recCode 0 recCode.length := by decide +kernel
 
 theorem and_same (x : BitVec 64) : BinOp.apply .and .W64 x x = x := by simp [BinOp.apply, ext_W64, low_W64]
@@ -96,9 +96,11 @@ theorem level_blocks (h : AtLevel rt S σ T pool wp tb cell sc a m0 σ' own i le
   obtain ⟨Bs, hB1, hB2⟩ := exists_blocks hheld
   rw [← hB1, ← List.map_append] at hnd
   have hBn := List.Nodup.of_map _ hnd
-  obtain ⟨b1, Bs1, rfl, hb1, hB1⟩ := List.map_eq_cons_iff.mp (show Bs.map (·.1) = pw :: (pp :: frBuf m0 688 696 m ++ openedBufs a m0 i m) from hB1)
-  obtain ⟨b2, Bs2, rfl, hb2, hB1⟩ := List.map_eq_cons_iff.mp (show Bs1.map (·.1) = pp :: (frBuf m0 688 696 m ++ openedBufs a m0 i m) from hB1)
-  obtain ⟨Rold, KB, rfl, hR, hKB⟩ := List.map_eq_append_iff.mp hB1
+  have hB1' := hB1
+  rw [List.cons_append, List.cons_append] at hB1'
+  obtain ⟨b1, Bs1, rfl, hb1, hB1'⟩ := List.map_eq_cons_iff.mp hB1'
+  obtain ⟨b2, Bs2, rfl, hb2, hB1'⟩ := List.map_eq_cons_iff.mp hB1'
+  obtain ⟨Rold, KB, rfl, hR, hKB⟩ := List.map_eq_append_iff.mp hB1'
   obtain ⟨p1, nw⟩ := b1
   obtain ⟨p2, np⟩ := b2
   obtain rfl : p1 = pw := hb1
@@ -170,9 +172,9 @@ theorem rounds_start (hp : Placed recCode k) (hround : ProverX64V3Clmul.Whir.Rou
     have hw := hfx.words (2080, a.configBufs.folds.toNat) (by simp [recFixed])
     rw [hrs] at hw
     exact hw
-  have w536 : WordAt st.data.dmem (fr m0 536) 8 ((2 ^ 63 - 1) / 24) := by
+  have w536 : WordAt st.data.dmem (fr m0 536) 8 (BitVec.ofNat 64 384307168202282325).toNat := by
     have hw := hfx.words (536, (2 ^ 63 - 1) / 24) (by simp [recFixed])
-    rw [hrs] at hw
+    rw [hrs, show (2 ^ 63 - 1) / 24 = (BitVec.ofNat 64 384307168202282325).toNat by decide] at hw
     exact hw
   let g := gh (rspOf m0 - BitVec.ofNat 64 (recFrame + 8)) [off a.configBufs.folds (8 * i), reg st.data .r15, BitVec.ofNat 64 i, a.configBufs.folds]
   have hA : WideAt m0 recFrame [(off a.configBufs.folds (8 * i), 8)] atS g := rfl
@@ -253,7 +255,7 @@ theorem rounds_start (hp : Placed recCode k) (hround : ProverX64V3Clmul.Whir.Rou
       rcases hp' with rfl | rfl
       · refine hk3.rsp.trans ((ptr_slot oneR hgR 0).trans ?_).symm
         simp [slot]
-      · exact (leaf_reg hl3 (rgv ok.2)).trans ((hsv2 .r12 rfl).trans (hreg1 4 rfl))
+      · exact leaf_reg hl3 (rgv ok.2)
     · refine .done _ (.inr (rec_lib (fails := (· = 0)) site_alloc rfl hr1 hl1.2.2.1 hret2 hr12 hpc2' hsp2 h0 hr4 (.inl ⟨hl4.2.2.1, ?_⟩)))
       rw [leaf_reg hl4 (rgv wR_ok)]
       exact (show BitVec.ofNat 64 8 ≠ 0 by decide)
