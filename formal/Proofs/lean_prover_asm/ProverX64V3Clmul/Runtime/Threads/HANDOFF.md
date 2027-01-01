@@ -1308,6 +1308,41 @@ later, the entry word is closed before `a` and after thread 0's close until `b`:
 **Next:** item 7's `hwk` (`Woken`: the start line's `once_mem`/`once_buf`) and `hSo`/`hSw` after MAPSWR; item 9
 (`OpenWindow`, `GenSite`, `hsite`, `WordsOff`, `hc0`/`hm0`, `DispLay`); 8; 10–12; POOL's setup.
 
+## Step 2, thirty-second part (worker `ThreadPool31`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Done:**
+- **Merge**: fork main `feb99ea1e0` (a-threads3 `fd3957966c` and a-thstart `d48987a74a` landed). `fix-place-index`
+  changed nothing, and `Pool/` needed no change. The module list gains `Start.LzCalls`, `Start.LzRun`,
+  `Start.Stage17` and `Pool.Keep0` (`/tmp/tp31-mods` on Lucy).
+- **`GenSite r p N`, with a horizon** (`ec48a4b40d`): `once` and `entry0` are asked only at moves below `N`.
+  `poolInv_run_loop`, `poolInv_run_gen` and `wpos_at` ask `hsite` below their horizon. `pool_feet_at`, `site_feet`
+  and `repl_site_feet` ask `hgen` at each horizon `M < b` and `hsite` at each move `m < b`, each seeing the table
+  below (`FeetBelow`, at `hsite` the move `m` included). After the window thread 0 runs other code, so a site can
+  give them only inside it.
+- **`Lift.can_step_grp`**: `can_step_buf2` with the buffer's shape after the step (as it was, or one group more,
+  off `F`). `can_step_buf2` follows from it, and its statement is unchanged. ThreadStart25 was told.
+- **Thread 0's steps keep `PoolAt` (item 9's `hsite`)** (`0ca818729e` and the next commit; new `Pool/Keep0.lean`):
+  `keep0_grp`/`keep0_quiet`/`keep0_foot` (a step that keeps the words on its view, the words not the library's),
+  `keep0_open` (a step of `QuietOpen`'s walk), `keep0_wait` (a step of `QuietWait`'s walk: no write, or a locked access
+  that leaves the entry word or closes it with its joins, `poolInv_close0` split out of `close_step0`). `site0_pos`
+  (`Site0Run.lean`, split out of `site0_q`): where thread 0 stands in `Q` (`OpenPos`, `WaitPos`). `site0_keep`:
+  `site_feet`'s new `hsiteQ`. `site_feet` now splits `hsite`:
+  - in `Q`, `hsiteQ` (in `hAq`'s form; the rely from the table by `hBq`);
+  - in thread 0's `drain`, derived from `Ex` with `hDw0` (what its `drain` writes is apart from the words) and
+    `hlw0` (`WordsOff r L.p 0`);
+  - left: `hsite` at moves before `s`, out of `Q` and of `drain`: the opening's stores (`opening_off`,
+    `opening_exited`, `opening_entry`, `Pool/Store.lean`) and thread 0's code before them (POOL's setup, the previous
+    site's code).
+  `open_wake` asks `hBW` only at moves that are not thread 0's step.
+  `site0_keep`'s premises are internal and come from the layout: `hlw`, `hWa`, `hWk`, `hWl` and `hE` (the opening's
+  writes, the wake's stack and its `errno` word, and what `drain` left are apart from the words).
+
+**Next:** `GenSite` at each horizon from the same phases (`entry0` holds in `Q` and in `drain` as `hsite` does,
+since no such step changes the entry word but the close; `once` needs that no worker writes the generation, from
+`PoolWf`, and that thread 0 bumps it once per window); `hsite` before `s` from `Store0` with `BufC`'s shape; then
+`OpenWindow`, `hc0`/`hm0` (`ctr_window_start`), `WordsOff`, `DispLay` (item 9); item 7's `hwk` and `hSo`/`hSw`
+(after a-libmodel lands); 8; 10–12; POOL's setup.
+
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
 - **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;

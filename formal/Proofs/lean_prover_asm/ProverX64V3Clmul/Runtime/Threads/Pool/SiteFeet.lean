@@ -1,4 +1,5 @@
 import ProverX64V3Clmul.Runtime.Threads.Pool.FeetL
+import ProverX64V3Clmul.Runtime.Threads.Pool.Keep0
 
 /-!
 # A site's dispatch inside the footprint table: one induction over time (threads, step 2)
@@ -115,9 +116,10 @@ What a thread out of `drain` writes and reads comes from the table; left are:
   words, `CURRENT` and the count (`FWordByte`, `XB`: its own words, `words_in`, off its claims' stack,
   `words_not_own`, off the counter and the claims' bytes; the library's never, by `ParkFeet`).
 Thread 0's premises on the pool, `hgen` (`GenSite` up to the horizon `M`) and `hsite` (its step at `m` out of `Q`
-keeps `PoolAt`), are asked within the window and see the table below (at `hsite`, the move `m` included): thread
-0's steps in `drain` are within `drain`'s footprint. In `Q` (`hsiteQ`, in `hAq`'s form: `site0_keep`) its step
-keeps `PoolAt` where its rely held below, which the table gives (`hBq`).
+and of `drain` keeps `PoolAt`), are asked within the window and see the table below (at `hsite`, the move `m`
+included). In `drain` its steps are within `drain`'s writes (`Ex`), apart from the pool's words (`hDw0`), which are
+none of the library's (`hlw0`). In `Q` (`hsiteQ`, in `hAq`'s form: `site0_keep`) its step keeps `PoolAt` where its
+rely held below, which the table gives (`hBq`).
 The table's pieces are named by their equations (`eDw`, `eW0`, `eRt`, `eR0`, `eEx`, `eWo`, `eRo`). Every thread is
 within the table at every move with `Ex`, the counter does not fall or wrap in the window (`CtrUp`), each thread of
 the dispatch runs `drain` safely up to each `M ≤ b` (`SafeRd`), and each thread in `Q` has its rely. -/
@@ -169,8 +171,10 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
     (hgen : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M < b →
       GenSite r L.p M) (h0P : PoolAt r L.p L.T 0)
     (hsite : ∀ m, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → m < b →
-      ¬ Q 0 m → (∀ m' ≤ m, PoolAt r L.p L.T m') → r.who m = 0 →
-      Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r L.p L.T (m + 1))
+      ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) → (∀ m' ≤ m, PoolAt r L.p L.T m') →
+      r.who m = 0 → Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r L.p L.T (m + 1))
+    (hlw0 : WordsOff r L.p 0)
+    (hDw0 : ∀ u m q, th u = 0 → WrD r 0 (n u) (X u) W S (wk u) (B u) m q → ¬ WordByte L.p q)
     (hsiteQ : ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
         Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
       ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
@@ -506,7 +510,11 @@ theorem site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLayout} 
       · exact hsiteQ (m + 1) (fun m' hm' hq' hn ↦ hBq 0 m' hq' hn fun _ ↦
             hcv _ m' (hQ 0 m' hq').2.2 (hg _ m' hm')) m (Nat.lt_succ_self m)
           (fun j' m' _ h2 ↦ hcv j' m' (by omega) (hg j' m' (by omega))) hq ⟨hw, hs⟩ (hpool m (Nat.le_refl m))
-      · exact hsite m hg hmb hq hpool hw hs)
+      by_cases hd : ∃ u, th u = 0 ∧ InD r D th n X AtStop b u m
+      · obtain ⟨u, hu, hin⟩ := hd
+        exact keep0_foot ⟨hw, hs⟩ (exE 0 m (hg 0 m (Nat.lt_succ_self m)).2 u hu hin).1 (hDw0 u m · hu)
+          (hlw0 (m + 1)) (hpool m (Nat.le_refl m))
+      · exact hsite m hg hmb hq (fun u hu h ↦ hd ⟨u, hu, h⟩) hpool hw hs)
     (mapF := mapF) (refused := refused) (hb0e := hb0e) (hpk := hpk) (hBo := hBo) (x0w := x0w) (xF := xF)
     (hSt := hSt) (hthr := hthr) (hS := hS) (hfK := hfK)
     (hRs := fun j m hs hm hIS t ht q h ↦ by subst eRt; exact .inr (hRs j m hs hm hIS t ht q h))

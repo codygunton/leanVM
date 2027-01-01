@@ -79,8 +79,11 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
     (hgen : ∀ M, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex M → M < b →
       GenSite r L.p M) (h0P : PoolAt r L.p L.T 0)
     (hsite : ∀ m, FeetBelow r (· < b) L.T L.p (fun j ↦ sp0 j - 376#64) Bo Dw W0 Rt R0 Ex (m + 1) → m < b →
-      ¬ Q 0 m → (∀ m' ≤ m, PoolAt r L.p L.T m') → r.who m = 0 →
-      Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r L.p L.T (m + 1))
+      ¬ Q 0 m → (∀ u, th u = 0 → ¬ InD r D th n X AtStop b u m) → (∀ m' ≤ m, PoolAt r L.p L.T m') →
+      r.who m = 0 → Step (arch lib Call Spawn) 0 (r.s m) (r.s (m + 1)) → PoolAt r L.p L.T (m + 1))
+    (hlw0 : WordsOff r L.p 0)
+    (hDw0 : ∀ u m q, th u = 0 →
+      WrD r 0 (n u) (X u) (regionsW (taskReg cp) (ntask cp)) (replStack Smc) (wk u) (B u) m q → ¬ WordByte L.p q)
     (hsiteQ : ∀ M, (∀ m, m < M → Q 0 m → ¬ IS r 0 m →
         Rq 0 m ((r.s m).view (arch lib Call Spawn) 0) ((r.s (m + 1)).view (arch lib Call Spawn) 0)) →
       ∀ m, m < M → (∀ j' m', a ≤ m' → m' < m →
@@ -230,8 +233,8 @@ theorem repl_site_feet {r : Run (arch lib Call Spawn)} {k kD : Nat} {L : PoolLay
       Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i) :=
   site_feet hNS hp hlibP hl201 hl205 hsys hsp hst0 hnw hC0 hLA hlibM hspM hpD hT0 hT4 htn hst (repl_room hw le_rfl)
     eDw eW0 eRt eR0
-    eEx eWo eRo h0 hnone hmapG hmapE hmapEm hmapXm hT hT32 hgen h0P hsite hsiteQ hPF0 hPS0 hlw mapF refused hb0e hpk
-    hBo x0w
+    eEx eWo eRo h0 hnone hmapG hmapE hmapEm hmapXm hT hT32 hgen h0P hsite hlw0 hDw0 hsiteQ hPF0 hPS0 hlw mapF refused
+    hb0e hpk hBo x0w
     xF hSt hthr hS hfK hRs hRw hrd hXR hap0 hPA hKb hDw h0S h0A h0C h0U hDS hDA hDC hDU hlib hD hmap hl hc0 hm0 hJs
     hDT hDs hnD hwin (fun u hD ↦ repl_shape (repl_cell (E u hD).hs)) (fun u hD ↦ hoff _ (repl_cell (E u hD).hs)) E hAC
     hok hTh
