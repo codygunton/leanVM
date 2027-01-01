@@ -57,7 +57,7 @@ variable [Host] {Q : BitVec 64 × BitVec 64} {rt₀ rt : Runtime} {S Sr Ss Sd S2
 
 /-- **1856 to 2009**: D3's site from the cut at 1856, with its state `s` and its ghosts `g`, or the stop of a claim after one of its
 `calloc`s failed. -/
-theorem site_null (hp : Placed code cd)
+theorem site_null (hp : PlacedBut 2010 code cd)
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc
@@ -68,11 +68,11 @@ theorem site_null (hp : Placed code cd)
         (S3.PD none rt S σ0 T pool wp cell sc a cd tb m0) g s) :
     Eventually (step1 Host.exe) (fun st ↦ ClaimNull (runCalls kR) st ∨ JoinedAt none rt S σ0 T pool wp cell sc a cd tb m0 g s st) s := by
   obtain ⟨L, σ, hR, hV, h3⟩ := at3_of h hL (by omega) hA
-  exact (D3.run_site hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).mono fun _ hy ↦
+  exact (D3.run_siteB hp hpR hpL hpLin h hbud hS2 hSd hlin hd Lo h.hole h3).mono fun _ hy ↦
     hy.imp_right fun ⟨σ1, l1, he⟩ ↦ ⟨L, σ, σ1, l1, hA, hR, hV, h3, he⟩
 
 /-- `site_null` with a failed allocation's stop in `Stp`. -/
-theorem site_2009 {Stp : MachineState → Prop} [hs : StopOk Stp a] (hp : Placed code cd)
+theorem site_2009 {Stp : MachineState → Prop} [hs : StopOk Stp a] (hp : PlacedBut 2010 code cd)
     (hpR : Placed ProverX64V3Clmul.KeccakGkr.RunClosure1Closure0.code kR)
     (hpL : Placed ProverX64V3Clmul.KeccakGkr.Closure1Closure1.code kL)
     (hpLin : Placed ProverX64V3Clmul.Keccak.WitnessXor.code kLin) (h : BuildPreAt .none rt₀ S σ0 T pool wp cell tb sc

@@ -1,5 +1,6 @@
 module
 
+public import ProverX64V3Clmul.Runtime.Via
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Place.Put
 public import ProverX64V3Clmul.Execute.WalkMem.E5.Around
 import ProverAsm.Heavy
@@ -23,6 +24,7 @@ The step's row (`emitOf`) takes its placed fills from the output cells' words at
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E5.Place
 
+open ProverX64V3Clmul.Runtime (FailStop)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E2 (isStop ev_at)
@@ -30,7 +32,7 @@ open ProverX64V3Clmul.Execute.WalkMem.E3 (slot_load)
 open ProverX64V3Clmul.Execute.WalkMem.E5 (KeccakCallees runOp_keccak_write keccakCellAt_ok
   keccakWrite_place keccakWrite_place_error priorWords priorWords_reads)
 open ProverX64V3Clmul.Execute.WalkMem.E5.Pre (RoundsDone kWords cellOf cellParts_eq readLimbs)
-open ProverX64V3Clmul.Execute.WalkMem.E5.Out (walkOk_spec readLimbs_eq_words)
+open ProverX64V3Clmul.Execute.WalkMem.E5.Out (OpExit walkOk_spec readLimbs_eq_words)
 open ProverX64V3Clmul.Execute.WalkMem.E5.Row (KStageRun KPushPost kpush_ok)
 open ProverAsm.Model.Execute (Op maxCells keccakOffsets keccakFill emitOf placeFillsOf)
 open LeanVM.Semantics (KeccakFlags KeccakState)
@@ -199,20 +201,75 @@ theorem tail_run (hpl : Placed ExecuteMem.code k) (hfree : FreeSpec c.rt c.S) {s
 
 /-! ## The placed write -/
 
-/-- **The placed write to `OpPost`** (5750, `RoundsDone`, a placed write at `x`, the base
-`fp + out` in range and in RCX), the op entered at `m0` in `s0` (`OpPre`), every cell at or past
-`used` of word `0` there: the write, the row's staging and push, the back edge (`OpPost`); or the
-op's error exit, or a stop. -/
-theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
+/-- **From the output's cells to the first counted write** (6085, over the call of `place_value` at 6395, to 6411): at the call the prior words' low limbs are at RSI, the loop's state is the one at the
+entry of the write but for the runtime; then the put loop's head, `place_value`'s words at RBX. -/
+theorem placed_open (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
+    {mo : Vector Nat 4} {tail b8 cap out : Nat} {xs : Vector Nat 2} {fl : KeccakFlags} {pb : Nat}
+    {lanes : KeccakState} {s0 : LS} {m0 : MachineData} (h0 : On c s0 L m0) {x : Fin 8} (hx : fl.place = some x)
+    (hpbP : E5.Pre.PlaceByte fl pb) {s : LS} {m md : MachineData}
+    (hD : RoundsDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m md)
+    {st1 : MachineState} {s1 : LS} {cb : BitVec 64} (hpc1 : st1.pc = Host.addrOf (k + 6085))
+    (hC : CollectAt c s0 L m0 md s (s0.r.fp + out) (LeanVM.Semantics.placedCells x) s0.r.pc (LeanVM.Semantics.placedCells x) cb s1 st1.data)
+    (hbn : s0.r.fp + out + LeanVM.Semantics.placedCells x ≤ maxCells) (hst1 : Step c s0 s1 [(cb, 16)] m0 st1.data)
+    (w464 : WordAt st1.data.dmem (c.slot 464) 8 (2 ^ 64 - 1)) {R : MachineState → Prop} {F : Prop}
+    (hgo : ∀ (st4 : MachineState) (s4 : LS) (pw pv : BitVec 64) (cp : Nat), st4.pc = Host.addrOf (k + 6411) →
+      PutAt c s0 L m0 md s (s0.r.fp + out) (LeanVM.Semantics.placedCells x) (ProverAsm.Model.Execute.placeValue (priorWords s.mem (s0.r.fp + out) (LeanVM.Semantics.placedCells x)) (LeanVM.Semantics.keccakF1600 lanes) x) (placeFillsOf (priorWords s.mem (s0.r.fp + out) (LeanVM.Semantics.placedCells x)) (2 * x.val)) 0 cb pw pv cp s4 st4.data →
+      Eventually (step1 Host.exe) R st4)
+    (hstop : ∀ st', FailStop F st' → Eventually (step1 Host.exe) R st') :
+    ProverX64V3Clmul.Runtime.Via (step1 Host.exe) (FailStop F) (fun b ↦ b.pc = Host.addrOf (k + 6395) ∧ (∃ s' d, b.data.dmem = d.dmem ∧ On c s' L d ∧ s'.ks = s.ks ∧ s'.es = s.es) ∧
+      SegWalk.LimbsAt b.data.dmem (reg b.data .rsi) (priorWords s.mem (s0.r.fp + out) (LeanVM.Semantics.placedCells x))) R st1 := by
+  set offs := keccakOffsets mo tail b8 cap out xs with hoffs
+  have hP := hD.done
+  have hn : 2 ≤ LeanVM.Semantics.placedCells x ∧ LeanVM.Semantics.placedCells x ≤ 3 := by
+    have := x.isLt
+    unfold LeanVM.Semantics.placedCells LeanVM.Semantics.placedCellsAt
+      LeanVM.Semantics.keccakValueBytes
+    omega
+  -- The frame words at 5750.
+  have kw : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
+      Rounds.lim0.all (fun q ↦ decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)) = true →
+      WordAt m.dmem (c.slot o) n v → WordAt md.dmem (c.slot o) n v := hD.keep
+  have h20 := kw (o := 20) (n := 4) (by decide) (by decide) (by decide)
+    (hP.words (20, 4, s0.r.pc) (by simp [kWords]))
+  have h72 := kw (o := 72) (n := 8) (by decide) (by decide) (by decide)
+    (hP.words (72, 8, c.ph.program.toNat) (by simp [kWords]))
+  have h1232 := kw (o := 1232) (n := 8) (by decide) (by decide) (by decide)
+    (hP.words (1232, 8, s0.r.steps) (by simp [kWords]))
+  have h1264 := kw (o := 1264) (n := 8) (by decide) (by decide) (by decide)
+    (hP.words (1264, 8, s0.r.bytecodeCount s0.r.pc - 1) (by simp [kWords]))
+  have h1296 := kw (o := 1296) (n := 8) (by decide) (by decide) (by decide) hP.pb
+  have hpbx : pb = 2 * x.val := hpbP.2 x hx
+  -- The prior words' block (6085 to 6362), the words (to 6391).
+  have hR1 := hC.prun hst1 h20 h72 h1232 h1264
+  refine alloc_run hpl C.malloc h0 hpc1 hC hn.1 hbn hR1 w464 h1296 (fun st2 s2 pw hpc2 P0 ↦ ?_)
+    fun st' h ↦ .done _ (.inl h)
+  refine prior_run hpl (fun st3 s3 hpc3 hrdx3 P3 ↦ ?_) (LeanVM.Semantics.placedCells x - 1) 0
+    (by omega) hpc2 P0
+  -- `place_value` (6391 to 6411).
+  refine (pv_run hpl C.placeValue h0 hpc3 P3 hrdx3 hD.at752 hpbx rfl hP.bound
+    (fun t ht ↦ by
+      have h := hD.cn (17 + t) (by omega)
+      rwa [getD_of_length_le _ (by rw [E5.Pre.rcOf_length]; omega),
+        show 2208 + 4 * (17 + t) = 2276 + 4 * t by omega] at h)
+    (fun st4 s4 pv cp hpc4 Q0 ↦ hgo st4 s4 pw pv cp hpc4 Q0) hstop).mono fun b ⟨⟨hpcb, hd, hsi⟩, hR⟩ ↦ .inr ⟨⟨hpcb, ⟨s3, st3.data, hd, P3.run.on, P3.same.2.2.1, P3.same.2.2.2.1⟩, ?_⟩, hR⟩
+  rw [hd, hsi]
+  intro i hi
+  have hi' : i < LeanVM.Semantics.placedCells x := by simpa [priorWords] using hi
+  simpa [priorWords] using P3.prior i hi'
+
+/-- **The placed write's puts and its row**, from the put loop's head with cell `0` next (6411) to the directive `iE` after the row's push; or the op's error exit, or a stop. -/
+theorem placed_row {iE : Nat} (hE : Row.RowEnd iE) (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
     {mo : Vector Nat 4} {tail b8 cap out : Nat} {xs : Vector Nat 2} {fl : KeccakFlags} {pb : Nat}
     {lanes : KeccakState} {s0 : LS} {m0 : MachineData}
     (hpre : OpPre c s0 L (.keccak mo tail b8 cap out xs fl) m0)
-    (hW : ∀ a, s0.mem.used ≤ a → (s0.mem.cells a).word = 0) {x : Fin 8} (hx : fl.place = some x)
-    (hpbP : E5.Pre.PlaceByte fl pb) {s : LS} {m : MachineData} {st : MachineState}
-    (hD : RoundsDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m st.data)
-    (hpc : st.pc = Host.addrOf (k + 5750)) (hlt : s0.r.fp + out < maxCells)
-    (hrcx : reg st.data .rcx = BitVec.ofNat 64 (s0.r.fp + out)) :
-    Eventually (step1 Host.exe) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st := by
+    (hW : ∀ a, s0.mem.used ≤ a → (s0.mem.cells a).word = 0) {x : Fin 8} (hx : fl.place = some x) {s : LS} {m md : MachineData}
+    (hD : RoundsDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m md) (hlt : s0.r.fp + out < maxCells)
+    (hbn : s0.r.fp + out + LeanVM.Semantics.placedCells x ≤ maxCells) {st4 : MachineState} {s4 : LS} {cb pw pv : BitVec 64} {cp : Nat} (hpc4 : st4.pc = Host.addrOf (k + 6411))
+    (Q0 : PutAt c s0 L m0 md s (s0.r.fp + out) (LeanVM.Semantics.placedCells x) (ProverAsm.Model.Execute.placeValue (priorWords s.mem (s0.r.fp + out) (LeanVM.Semantics.placedCells x)) (LeanVM.Semantics.keccakF1600 lanes) x) (placeFillsOf (priorWords s.mem (s0.r.fp + out) (LeanVM.Semantics.placedCells x)) (2 * x.val)) 0 cb pw pv cp s4 st4.data) :
+    Eventually (step1 Host.exe) (fun st ↦ (∃ s' : LS, E5.placedWrite (s0.r.fp + out) (ProverAsm.Model.Execute.placeValue (priorWords s.mem (s0.r.fp + out) (LeanVM.Semantics.placedCells x))
+          (LeanVM.Semantics.keccakF1600 lanes) x) s.mem (LeanVM.Semantics.placedCells x) = .ok s'.mem ∧ (s'.mem.CountsLe ∧ s'.mem.counts ≤ 30 * s0.r.steps + 17 + LeanVM.Semantics.placedCells x) ∧
+        s'.ks = s.ks ∧ Row.KPushAt iE c k s0 L m0 (emitOf c.prog s0.mem s0.r (.keccak mo tail b8 cap out xs fl)) s' st) ∨
+      OpExit c k s0 L (.keccak mo tail b8 cap out xs fl) m0 st) st4 := by
   set offs := keccakOffsets mo tail b8 cap out xs with hoffs
   set ys := LeanVM.Semantics.keccakF1600 lanes with hys
   set base := s0.r.fp + out with hbase
@@ -241,46 +298,8 @@ theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
   -- The frame words at 5750.
   have kw : ∀ {o n v : Nat}, o + 8 + n ≤ frameBytes → 0 < n →
       Rounds.lim0.all (fun q ↦ decide (q.2.2 ≤ o + 8) || decide (o + 8 + n ≤ q.2.1)) = true →
-      WordAt m.dmem (c.slot o) n v → WordAt st.data.dmem (c.slot o) n v := hD.keep
-  have h20 := kw (o := 20) (n := 4) (by decide) (by decide) (by decide)
-    (hP.words (20, 4, s0.r.pc) (by simp [kWords]))
-  have h72 := kw (o := 72) (n := 8) (by decide) (by decide) (by decide)
-    (hP.words (72, 8, c.ph.program.toNat) (by simp [kWords]))
-  have h1232 := kw (o := 1232) (n := 8) (by decide) (by decide) (by decide)
-    (hP.words (1232, 8, s0.r.steps) (by simp [kWords]))
-  have h1264 := kw (o := 1264) (n := 8) (by decide) (by decide) (by decide)
-    (hP.words (1264, 8, s0.r.bytecodeCount s0.r.pc - 1) (by simp [kWords]))
-  have h1296 := kw (o := 1296) (n := 8) (by decide) (by decide) (by decide) hP.pb
+      WordAt m.dmem (c.slot o) n v → WordAt md.dmem (c.slot o) n v := hD.keep
   have h2072 := kw (o := 2072) (n := 8) (by decide) (by decide) (by decide) hP.fill
-  have hpbx : pb = 2 * x.val := hpbP.2 x hx
-  -- The output's cells (5750 to 6085).
-  have hpast : maxCells < s0.r.fp + out + LeanVM.Semantics.placedCells x →
-      ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r (.keccak mo tail b8 cap out xs fl) = .error .outOfMemory := fun h ↦ by
-    rw [hrun, keccakWrite_place_error hx hlt (by rw [hwr]; omega)]
-    rfl
-  refine cells_run hpl C.shuntNext C.malloc babyBlocksPos h0 hD hpc hx hpbP hlt hrcx (fun h ↦ ⟨_, hpast h⟩)
-    (fun st1 s1 cb j hpc1 hC ↦ ?_) fun st' h ↦ .done _ (.inr h)
-  rcases hC.out with ⟨rfl, hbn, hst1, w464⟩ | ⟨hjn, hge, ee, f, hst1, hfresh, hcbn, hnew, htag⟩
-  swap
-  · -- A cell past `MAX_CELLS`: `OutOfMemory`.
-    refine (collect_err hpl C.free h0 hpc1 hC hjn hst1 hfresh hcbn hnew htag
-      (hD.on.pcIs_word h20)).mono ?_
-    rintro st2 (⟨hpc2, hks2, s2, eb, hon2, hst2, herr2, hfresh2⟩ | hstop)
-    · refine .inl ⟨hks2, .inr (.inr ⟨hpc2, s2, eb, .outOfMemory, hon2, hst2, herr2, hfresh2, hpast (by omega)⟩)⟩
-    · exact .inr (hstop.with ⟨_, hpast (by omega)⟩)
-  -- The prior words' block (6085 to 6362), the words (to 6391).
-  have hR1 := hC.prun hst1 h20 h72 h1232 h1264
-  refine alloc_run hpl C.malloc h0 hpc1 hC hn.1 hbn hR1 w464 h1296 (fun st2 s2 pw hpc2 P0 ↦ ?_)
-    fun st' h ↦ .done _ (.inr h)
-  refine prior_run hpl (fun st3 s3 hpc3 hrdx3 P3 ↦ ?_) (LeanVM.Semantics.placedCells x - 1) 0
-    (by omega) hpc2 P0
-  -- `place_value` (6391 to 6411).
-  refine pv_run hpl C.placeValue h0 hpc3 P3 hrdx3 hD.at752 hpbx rfl hP.bound
-    (fun t ht ↦ by
-      have h := hD.cn (17 + t) (by omega)
-      rwa [getD_of_length_le _ (by rw [E5.Pre.rcOf_length]; omega),
-        show 2208 + 4 * (17 + t) = 2276 + 4 * t by omega] at h)
-    (fun st4 s4 pv cp hpc4 Q0 ↦ ?_) fun st' h ↦ .done _ (.inr h)
   -- The put loop (6411 to 6538).
   have hws : E5.placedWrite base (ProverAsm.Model.Execute.placeValue
       (priorWords s.mem base (LeanVM.Semantics.placedCells x)) ys x) s.mem
@@ -293,12 +312,12 @@ theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
     rw [hrun, ← hws, hf]
     rfl
   refine put_run hpl C.free C.memGrow C.memConflict C.memSpread h0
-    (fun st5 s5 hpc5 Q ↦ ?_) (fun st5 f hf herr ↦ ?_) (fun f hf ↦ ⟨f, hrunE f hf⟩) (fun st' h ↦ .done _ (.inr h))
+    (fun st5 s5 hpc5 Q ↦ ?_) (fun st5 f hf herr ↦ ?_) (fun f hf ↦ ⟨f, hrunE f hf⟩) (fun st' h ↦ .done _ (.inr (.inr h)))
     (LeanVM.Semantics.placedCells x - 1) 0 (by omega) hpc4 Q0
   swap
   · -- A failed put: the op's error.
     obtain ⟨hpc5, hks5, s5, eb, hon5, hst5, herr5, hfresh5⟩ := herr
-    refine .done _ (.inl ⟨hks5, .inr (.inr ⟨hpc5, s5, eb, f, hon5, hst5, herr5, hfresh5, hrunE f hf⟩)⟩)
+    refine .done _ (.inr (.inl ⟨hks5, hpc5, s5, eb, f, hon5, hst5, herr5, hfresh5, hrunE f hf⟩))
   -- The frees (6538 to 6557).
   refine tail_run hpl C.free h0 hpc5 Q fun st6 s6 hpc6 hR6 hsame6 k6 kc6 ↦ ?_
   have hon6 := hR6.on
@@ -358,20 +377,79 @@ theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
       rw [← c.slot_shift, show 2176 + 8 * (4 + i / 2) + 4 * (i % 2) = 2208 + 4 * i by omega] at hu
       rw [wordAt_unique hu hslot, ← hpre.rows.1,
         E5.Pre.keccak_rowCounts (E5.Row.countsOf_tab5 htab) hi, ← keccakReads_mem _ _ hP.reads]
-  refine ev_at hpc6 ((kpush_ok C.malloc C.drowVecGrowOne hpl h0 hK).mono ?_)
-  rintro st7 (⟨hpc7, hks7, s7, hon7, hst7, hmem7, hr7, hks7', hhk7, hes7, hrdi7, h12327⟩ | hstop)
+  refine ev_at hpc6 ((kpush_ok hE C.malloc C.drowVecGrowOne hpl h0 hK).mono ?_)
+  rintro st7 (h | hstop)
+  · refine .inl ⟨s6, by rw [hm6]; exact Q.mem, by rw [hm6]; exact Q.cnt, hks6.trans Q.same.2.1, h⟩
+  · exact .inr (.inr hstop)
+
+/-- **The placed write to `OpPost`** (5750, `RoundsDone`, a placed write at `x`, the base
+`fp + out` in range and in RCX), the op entered at `m0` in `s0` (`OpPre`), every cell at or past
+`used` of word `0` there: the write, the row's staging and push, the back edge (`OpPost`); or the
+op's error exit, or a stop. -/
+theorem placed_ok (C : KeccakCallees c.rt c.S) (hpl : Placed ExecuteMem.code k)
+    {mo : Vector Nat 4} {tail b8 cap out : Nat} {xs : Vector Nat 2} {fl : KeccakFlags} {pb : Nat}
+    {lanes : KeccakState} {s0 : LS} {m0 : MachineData}
+    (hpre : OpPre c s0 L (.keccak mo tail b8 cap out xs fl) m0)
+    (hW : ∀ a, s0.mem.used ≤ a → (s0.mem.cells a).word = 0) {x : Fin 8} (hx : fl.place = some x)
+    (hpbP : E5.Pre.PlaceByte fl pb) {s : LS} {m : MachineData} {st : MachineState}
+    (hD : RoundsDone c s0 L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out lanes s m st.data)
+    (hpc : st.pc = Host.addrOf (k + 5750)) (hlt : s0.r.fp + out < maxCells)
+    (hrcx : reg st.data .rcx = BitVec.ofNat 64 (s0.r.fp + out)) :
+    Eventually (step1 Host.exe) (OpPost c k s0 L (.keccak mo tail b8 cap out xs fl) m0) st := by
+  set offs := keccakOffsets mo tail b8 cap out xs with hoffs
+  set ys := LeanVM.Semantics.keccakF1600 lanes with hys
+  set base := s0.r.fp + out with hbase
+  have h0 := hpre.on
+  have hP := hD.done
+  obtain ⟨hsr, hsks, hses, hsrh⟩ := hP.same
+  have hpc32 : s0.r.pc < 2 ^ 32 := E1.wordAt_lt (hP.words (20, 4, s0.r.pc) (by simp [kWords]))
+  have hfp32 : s0.r.fp < 2 ^ 32 := E1.wordAt_lt h0.held.fp
+  obtain ⟨htab, hepc, hefp, heplaced, hefill⟩ :=
+    emit_keccak_placed (prog := c.prog) hpre.ins hpc32 hfp32 hx hW
+  have hwr : fl.written = LeanVM.Semantics.placedCells x := by
+    simp [LeanVM.Semantics.KeccakFlagBits.written, hx]
+  have hn : 2 ≤ LeanVM.Semantics.placedCells x ∧ LeanVM.Semantics.placedCells x ≤ 3 := by
+    have := x.isLt
+    unfold LeanVM.Semantics.placedCells LeanVM.Semantics.placedCellsAt
+      LeanVM.Semantics.keccakValueBytes
+    omega
+  -- The model: the cells, the reads, the input; the write the placed one.
+  have hok : ∀ i < 17, E5.keccakCellAt offs s0.r.fp i = .ok (cellOf offs s0.r.fp i) := fun i hi ↦
+    keccakCellAt_ok (cellParts_eq offs i) (hP.inr i hi)
+  have hrun := runOp_keccak_write c.plan s0.ks s0.mem s0.r mo tail b8 cap out xs fl
+    (cellOf offs s0.r.fp) hok hP.reads hP.input hlt
+  have h20 := hD.keep (o := 20) (n := 4) (by decide) (by decide) (by decide)
+    (hP.words (20, 4, s0.r.pc) (by simp [kWords]))
+  -- The output's cells (5750 to 6085).
+  have hpast : maxCells < s0.r.fp + out + LeanVM.Semantics.placedCells x →
+      ProverAsm.Model.Execute.runOp c.plan s0.ks s0.mem s0.r (.keccak mo tail b8 cap out xs fl) = .error .outOfMemory := fun h ↦ by
+    rw [hrun, keccakWrite_place_error hx hlt (by rw [hwr]; omega)]
+    rfl
+  refine cells_run hpl C.shuntNext C.malloc babyBlocksPos h0 hD hpc hx hpbP hlt hrcx (fun h ↦ ⟨_, hpast h⟩)
+    (fun st1 s1 cb j hpc1 hC ↦ ?_) fun st' h ↦ .done _ (.inr h)
+  rcases hC.out with ⟨rfl, hbn, hst1, w464⟩ | ⟨hjn, hge, ee, f, hst1, hfresh, hcbn, hnew, htag⟩
   swap
-  · exact .inr (.inl hstop)
+  · -- A cell past `MAX_CELLS`: `OutOfMemory`.
+    refine (collect_err hpl C.free h0 hpc1 hC hjn hst1 hfresh hcbn hnew htag
+      (hD.on.pcIs_word h20)).mono ?_
+    rintro st2 (⟨hpc2, hks2, s2, eb, hon2, hst2, herr2, hfresh2⟩ | hstop)
+    · refine .inl ⟨hks2, .inr (.inr ⟨hpc2, s2, eb, .outOfMemory, hon2, hst2, herr2, hfresh2, hpast (by omega)⟩)⟩
+    · exact .inr (hstop.with ⟨_, hpast (by omega)⟩)
+  refine (placed_open C hpl h0 hx hpbP hD hpc1 hC hbn hst1 w464 (F := OpFails c s0 (.keccak mo tail b8 cap out xs fl) ∧ c.Wide) (fun st4 s4 pw pv cp hpc4 Q0 ↦ ?_)
+    fun st' h ↦ .done _ (.inr h)).run fun st' h ↦ .inr h
+  refine (placed_row Row.row_ok C hpl hpre hW hx hD hlt hbn hpc4 Q0).mono ?_
+  rintro st7 (⟨s6, hw6, ⟨hcle, hcnt⟩, hks6, hpc7, hks7, s7, hon7, hst7, hmem7, hr7, hks7', hhk7, hes7, hrdi7, h12327⟩ | hpost)
+  swap
+  · exact hpost.post
   -- The back edge: `OpPost`'s first branch.
-  obtain ⟨hcle, hcnt⟩ := Q.cnt
   obtain ⟨-, -, hbc, -⟩ := hpre.cnt
   refine .inl ⟨hks7, .inl ⟨s7, hon7, hst7, ?_, hes7, hpc7, hrdi7, by rw [hr7],
     (by rw [hr7]; exact hfp32), h12327, ?_, ?_, fun i ↦ ?_⟩⟩
-  · rw [hrun, ← hws, Q.mem, hmem7, hm6, hr7, hks7', hks6, Q.same.2.1, hsks]
+  · rw [hrun, keccakWrite_place hx (by rw [hwr]; exact hbn), hwr, hw6, hmem7, hr7, hks7', hks6, hsks]
     rfl
-  · rw [hmem7, hm6]; exact hcle
+  · rw [hmem7]; exact hcle
   · show s7.mem.counts ≤ 30 * (s0.r.steps + 1)
-    rw [hmem7, hm6]
+    rw [hmem7]
     have := hn.2
     omega
   · show s7.r.bytecodeCount i ≤ s0.r.steps + 1

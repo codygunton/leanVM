@@ -210,19 +210,14 @@ theorem consts_of {c : Ctx} {s : LS} {m : MachineData} (h : On c s m) (q : BitVe
 
 /-! ## The lift -/
 
-/-- **`KECCAK` from the loop**: at the handler's entry (directive 4689) in the loop's `OpPre` for
-the op, the op's state `OpModel`: `OpPost`. -/
-theorem keccak_post {E : RunCfg} (hR : E.Ok) (hF : E.Full) {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vector Nat 4}
+/-- **What the handler's pieces take, from the loop's state** at the handler's entry. -/
+theorem handler_pre {E : RunCfg} (hR : E.Ok) (hF : E.Full) {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vector Nat 4}
     {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {m : MachineData}
-    (hC : SegKeccakCallees E c.rt c.hS)
-    (P : Loop.OpPre c s (.keccak mo tail b8 cap out x flags) m) (M : OpModel s) (hI : LoopIn E c s m) (hroom : Room E s.mem 6 64)
-    (hlanes : AnyStop E ∨ s.ks.size ≤ ProverAsm.Model.Execute.maxSteps) :
-    Eventually E.tr (OpPost E c k s (.keccak mo tail b8 cap out x flags) m)
-      ⟨m, Host.addrOf (k + entry)⟩ := by
+    (P : Loop.OpPre c s (.keccak mo tail b8 cap out x flags) m) (M : OpModel s) (hI : LoopIn E c s m) (hroom : Room E s.mem 6 64) :
+    ∃ hk, VecHdrAt m.dmem c.la hk s.ks.size ∧ s.lb = hk.block lanesBytes ∧ Pre (c.opc s m) mo tail b8 cap out x flags c.la hk s.ks ∧ Side (c.opc s m) ∧
+      KOn E k (c.opc s m) c.la := by
   have h := P.on
   have H := h.held
-  have hnw : NoWrap (c.R - 8#64) frameRegBytes :=
-    (h.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
   obtain ⟨hk, hhdr, hlb, hcap⟩ := c.LK.lanes_block _ _ _ _ H.lanes
   have hlaR : (c.la, 24) ∈ s.regions c :=
     List.mem_append_left _ (List.mem_append_left _ (by simp [Ctx.fixedRegs]))
@@ -265,6 +260,22 @@ theorem keccak_post {E : RunCfg} (hR : E.Ok) (hF : E.Full) {k : Nat} (hpl : Plac
   -- The handler's end, lifted.
   have hK : KOn E k (c.opc s m) c.la :=
     ⟨⟨hpl, hR, hF, hI.octx hroom _ _⟩, hI.at hq.2, hI.lanes, fun _ ho d q hq ↦ hI.kconsts d q ⟨_, List.mem_map_of_mem ho, hq⟩⟩
+  exact ⟨hk, hhdr, hlb, Pk, sd, hK⟩
+
+/-- **`KECCAK` from the loop**: at the handler's entry (directive 4689) in the loop's `OpPre` for
+the op, the op's state `OpModel`: `OpPost`. -/
+theorem keccak_post {E : RunCfg} (hR : E.Ok) (hF : E.Full) {k : Nat} (hpl : Placed code k) {c : Ctx} {s : LS} {mo : Vector Nat 4}
+    {tail b8 cap out : Nat} {x : Vector Nat 2} {flags : KeccakFlags} {m : MachineData}
+    (hC : SegKeccakCallees E c.rt c.hS)
+    (P : Loop.OpPre c s (.keccak mo tail b8 cap out x flags) m) (M : OpModel s) (hI : LoopIn E c s m) (hroom : Room E s.mem 6 64)
+    (hlanes : AnyStop E ∨ s.ks.size ≤ ProverAsm.Model.Execute.maxSteps) :
+    Eventually E.tr (OpPost E c k s (.keccak mo tail b8 cap out x flags) m)
+      ⟨m, Host.addrOf (k + entry)⟩ := by
+  have h := P.on
+  have H := h.held
+  have hnw : NoWrap (c.R - 8#64) frameRegBytes :=
+    (h.loop_ok _ (List.mem_append_left _ List.mem_cons_self)).2
+  obtain ⟨hk, hhdr, hlb, Pk, sd, hK⟩ := handler_pre hR hF hpl P M hI hroom
   refine (spec_out (pieces hK hC hlanes hk) Pk sd (r := s.r) (plan := c.plan) rfl rfl hroom).bindR
     fun st hst ↦ ?_
   -- The run's writes: the callees' stack, the frame, `keccak_steps`' header.

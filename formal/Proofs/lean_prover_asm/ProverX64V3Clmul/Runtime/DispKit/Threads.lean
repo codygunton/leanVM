@@ -446,9 +446,9 @@ theorem lock_stepT {pool : Nat} (hp : Placed code k)
   refine walk_cases hp hw hwf (leavesOk_retOk hok) h.pc hm0 fun lf hlf st' h' ↦ ?_
   obtain ⟨hm', hcs, hpc'⟩ := h'
   have hg := leaf_good hok hbad hlf hcs
-  simp only [lockGood, Bool.and_eq_true, decide_eq_true_eq] at hg
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hsp⟩, hpR⟩, hlim⟩, hwi⟩, hpw⟩, w512⟩, w520⟩, w528⟩, w128⟩, w256⟩,
-    w384⟩, w536⟩, hfw⟩, hls⟩, hhs⟩, hkr⟩, hlr⟩, hcl⟩ := hg
+  simp only [lockGood, lockCore, lockRest, Bool.and_eq_true, decide_eq_true_eq] at hg
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hstop, hsp⟩, hpR⟩, hwi⟩, hpw⟩, w512⟩, w520⟩, w528⟩, w128⟩, w384⟩, w536⟩, hfw⟩, hls⟩, hhs⟩,
+    ⟨⟨⟨hlim, w256⟩, hkr⟩, hlr⟩, hcl⟩ := hg
   rw [hstop] at hpc'
   have hb0 : env.regions[0]? = some (c.base, K.fsz) := rfl
   have hb3 : env.regions[3]? = some (c.X.p, 640) := rfl

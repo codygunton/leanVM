@@ -8,6 +8,7 @@ public import ProverX64V3Clmul.Execute.WalkMem.E3.Row
 public import ProverX64V3Clmul.Execute.WalkMem.Kit
 public import ProverX64V3Clmul.Execute.WalkMem.Head
 public import ProverX64V3Clmul.Execute.WalkMem.StepTrans
+public import ProverX64V3Clmul.Execute.WalkMem.Fails
 
 /-!
 # `walk::<Mem>`'s `KECCAK` handler (x86-64): the 17 cells
@@ -23,6 +24,7 @@ byte go to `2080(%rsp)` and `1296(%rsp)`, and the reads' loop starts (3736): `Ce
 
 namespace ProverX64V3Clmul.Execute.WalkMem.E5.Pre
 
+open ProverX64V3Clmul.Runtime (FailStop)
 open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverAsm.Statement.TranscriptTier
 open ProverX64V3Clmul.Execute.ExecuteMem ProverX64V3Clmul.Execute.WalkMem
 open ProverX64V3Clmul.Execute.WalkMem.E3 (OpRun slot_load wordAt_of_write)
@@ -239,6 +241,10 @@ omit [Host] in
 theorem slot_eq0 (c : Ctx) (o : Nat) : c.R - 8#64 + BitVec.ofNat 64 (o + 8) = c.slot o := by
   simpa using (c.slot_add o 0).symm
 
+/-- **The reads fail**: a cell past `MAX_CELLS`, or a word with a top limb. -/
+def ReadsFail (x : ProverAsm.Model.Execute.Mem ProverAsm.Model.Hints.GPow) (offs : List Nat) (fp : Nat) : Prop :=
+  (∃ j < 17, keccakCellAt offs fp j = .error .outOfMemory) ∨ ProverAsm.Model.Execute.keccakReads x ((List.range 17).map (cellOf offs fp)) = .error .keccakInput
+
 /-- **Cell `j`'s iteration** (3555, `j < 17`): the cell in range, on to `cellNext j` at cell
 `j + 1`'s state; past `MAX_CELLS`, `ExecError::new` and the error exit: `OpPost`'s error branch. -/
 theorem cell_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt c.S)
@@ -246,7 +252,8 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
     {fl : KeccakFlags} {pb : Nat} (h0 : On c s L m0) {j : Nat} (hj : j < 17) {st : MachineState}
     (hL : CellLoop c s L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out j st.data)
     (hpc : st.pc = Host.addrOf (k + 3555)) {R : MachineState → Prop}
-    (herr : ∀ st', OpPost c k s L (.keccak mo tail b8 cap out xs fl) m0 st' → R st')
+    (herr : ∀ st', OpPost c k s L (.keccak mo tail b8 cap out xs fl) m0 st' →
+      FailStop (OpFails c s (.keccak mo tail b8 cap out xs fl) ∧ c.Wide) st' ∨ ReadsFail s.mem (keccakOffsets mo tail b8 cap out xs) s.r.fp → R st')
     (hnext : ∀ st' : MachineState, st'.pc = Host.addrOf (k + cellNext j) →
       CellLoop c s L m0 (keccakOffsets mo tail b8 cap out xs) fl pb out (j + 1) st'.data →
       Eventually (step1 Host.exe) R st') :
@@ -304,9 +311,10 @@ theorem cell_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c
       rwa [e]
     rintro st' (⟨hpc', hkl, s', eb, hon', hstep', herrAt, hfresh, -, -⟩ | hstop)
     · refine herr st' (.inl ⟨fun p hp ↦ (hkl p (.inl hp)).trans (hks1 p hp), .inr (.inr
-        ⟨hpc', s', eb, .outOfMemory, hon', Step.trans h0 hon1 hst1 hstep', herrAt, hfresh, ?_⟩)⟩)
+        ⟨hpc', s', eb, .outOfMemory, hon', Step.trans h0 hon1 hst1 hstep', herrAt, hfresh, ?_⟩)⟩) (.inr (.inl ⟨j, hj, he⟩))
       exact runOp_keccak_cell_error _ _ _ _ mo tail b8 cap out xs fl hj _ hok he
-    · exact herr st' (.inr (hstop.with ⟨_, runOp_keccak_cell_error _ _ _ _ mo tail b8 cap out xs fl hj _ hok he⟩))
+    · have h : FailStop (OpFails c s (.keccak mo tail b8 cap out xs fl) ∧ c.Wide) st' := hstop.with ⟨_, runOp_keccak_cell_error _ _ _ _ mo tail b8 cap out xs fl hj _ hok he⟩
+      exact herr st' (.inr h) (.inl h)
   -- The program, as RSI at the errors' leaves.
   have hprog : (cellEnv c st.data).load 0 80 8 = c.ph.program := by
     rw [slot_load (o := 72) hL.run.iter.2.2.2.2.2.1]

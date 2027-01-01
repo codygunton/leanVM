@@ -1048,15 +1048,17 @@ at `__tls_get_addr` (`TlsCalls`), `ErrnoCallIn` at `__errno_location` (`ErrnoCal
 `syscall` (`FutexCalls`, a wait returning `0`), `StartCallIn` at the entries
 of a worker's start (`StartCalls`) and `AllocCallIn` at the allocator `A`'s (`AllocCalls`, owning no byte of a live
 block or of the image `Img`), each call whose contract's premises hold returning, leaves no streaming store unfenced
-(`OthersFenced`) and owns none of `Th` (`OwnApart`). -/
+(`OthersFenced`) and owns none of `Th` (`OwnApart`). It is for any host and any places `lib`: it does not ask that the
+host places the stub `__tls_get_addr@PLT` (`P03.stubCode`) nor that `lib` is off the program (`LibOffProg`), so it says
+nothing of the stub; the start takes the stub's placement and `LibOffProg lib` as its own premises. -/
 theorem libCalls_all_exist (hA : LibApart) (hS : StartApart A) (rt : Runtime) (lib : Int64 → Prop) (off : BitVec 64)
     (Th Img : BitVec 64 → Prop) :
     ∃ C : LibCalls (WLib fun q ↦ Th q ∨ Img q), MemCalls rt.loose C ∧ TlsCalls rt C off ∧ ErrnoCalls rt C off ∧
       FutexCalls rt C off ∧ StartCalls rt C lib off WLib.B WLib.K ∧ AllocCalls rt A C off WLib.B WLib.K Img ∧
       (∀ lib, OthersFenced lib C) ∧ OwnApart C Th := by
-  have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr@PLT" → ¬ MemPc st.pc :=
+  have htls : ∀ (st : MachineState), st.pc = Kraken.label! "__tls_get_addr" → ¬ MemPc st.pc :=
     fun st h hm ↦ hA.ne.2.2.2.2.2.2 _ hm h
-  have hts : Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall" := by
+  have hts : Kraken.label! "__tls_get_addr" ≠ Kraken.label! "syscall" := by
     have h1 := hA.1
     simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or, List.nodup_nil,
       and_true] at h1
@@ -1156,7 +1158,8 @@ end
 /-- **The library's contracts exist at one `errno` offset** (`LibModel`), with glibc's allocator and the Host's image,
 for any places `lib` of the library: `libCalls_all_exist` at `glibcAlloc` and `HostImage`, under `LibApart` and
 `StartApart glibcAlloc`. Its `__cxa_thread_atexit_impl` has both ends: it returns (`start_ret`), and every fatal end
-that `FatalEnd` allows is one of its ends (its call is `StartCallIn` itself). -/
+that `FatalEnd` allows is one of its ends (its call is `StartCallIn` itself). As `libCalls_all_exist`, for any host:
+whether the host places the stub `__tls_get_addr@PLT` is not asked here. -/
 theorem libModel_exists [Host] (hA : LibApart) (hS : StartApart glibcAlloc) (rt : Runtime) (lib : Int64 → Prop)
     (off : BitVec 64) (Th : BitVec 64 → Prop) :
     ∃ C : LibCalls (WLib fun q ↦ Th q ∨ HostImage q), LibModel rt C lib off ∧ (∀ lib, OthersFenced lib C) ∧
