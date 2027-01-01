@@ -30,7 +30,7 @@ open NativeRustcX64 NativeRustcX64.Sym ProverAsm.Runtime ProverX64V3Clmul.Pool
 @[expose] public section
 
 /-- A step of the loop head that reads and writes only its frame, the 128 bytes at `fsp`. -/
-abbrev HAcc [Host] (fsp : BitVec 64) : MachineState → (MachineState → Prop) → Prop := FAcc fsp 128
+abbrev HAcc [Host] (fsp : BitVec 64) : MachineState → (MachineState → Prop) → Prop := FAccR fsp 128
 
 /-- The frame walks' environment: the frame alone. -/
 abbrev envH (fsp : BitVec 64) (u : MachineData) (ret : BitVec 64) : Env := envF fsp 128 u ret
@@ -62,7 +62,7 @@ theorem hwalk (hp : Placed Closure0Closure1Closure12.code k) {cuts : List Nat} {
     (hret : AllOf (fun lf ↦ lf.stop.RetOk (envH fsp u.data ret) k) lv) {Q : MachineState → Prop}
     (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envH fsp u.data ret) k st → Eventually (HAcc fsp) Q st) lv) :
     Eventually (HAcc fsp) Q u :=
-  fwalk hp hw hnw hu.pc hu.mapped (envH_match hu.rsp ret) hret cont
+  fwalkAcc hp hw hnw hu.pc hu.mapped (envH_match hu.rsp ret) hret cont
 
 /-- **A leaf of a frame walk is a place**: RSP and R14 as at the start, the frame mapped. -/
 theorem leaf_hat (hnw : fsp.toNat + 128 ≤ 2 ^ 64) {u : MachineState} {i : Nat} (hu : HAt k fsp p i u)

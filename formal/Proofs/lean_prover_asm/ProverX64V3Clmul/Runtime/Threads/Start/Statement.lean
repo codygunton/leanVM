@@ -1,15 +1,6 @@
 import ProverX64V3Clmul.Runtime.Threads.Drain.Run
 import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Closure12
-import Bridge.ProverX64V3Clmul.Code.Runtime.ThreadStart
-import Bridge.ProverX64V3Clmul.Code.Runtime.LazyKeyLazyInit
-import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Shim
-import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Closure0
-import Bridge.ProverX64V3Clmul.Code.Runtime.Register
-import Bridge.ProverX64V3Clmul.Code.Runtime.SpawnHooksDrop
-import Bridge.ProverX64V3Clmul.Code.Runtime.DropBoxFnOnceSlice
-import Bridge.ProverX64V3Clmul.Code.Std.GetOrInitClosure0
-import Bridge.ProverX64V3Clmul.Code.Isa.OnceCall
-import Bridge.ProverX64V3Clmul.Code.Runtime.ThreadCellInitClosure
+import ProverX64V3Clmul.Runtime.Threads.Start.Places
 
 /-!
 # A thread's start: the statement (threads, C12.09)
@@ -219,25 +210,11 @@ structure StartHyp [Kraken.Labels] {G : Type} (Call : LibCalls G) (Lg : G → Pr
   mapped : ∀ d d', R d d' → ∀ q, InRange (addrOf dtorsKeyLabel) 8 q ∨ InRange tp 8 q → (d.get? q).isSome →
     (d'.get? q).isSome
 
-/-- **The functions of a worker's start**, each whole: `thread_start`, `LazyKey::lazy_init`, the shim that calls the
-worker's closure, the spawn hooks, `register`, `SpawnHooks::drop`, `drop_glue<[Box<dyn FnOnce() + Send>]>`,
-`OnceLock<Thread>::initialize`, futex `Once::call` and its `call_once_force` closure. -/
-def startCodes : List (List Directive) :=
-  [ProverX64V3Clmul.Runtime.ThreadStart.code, ProverX64V3Clmul.Runtime.LazyKeyLazyInit.code,
-    ProverX64V3Clmul.Pool.Closure0Closure1Shim.code, ProverX64V3Clmul.Pool.Closure0Closure1Closure0.code,
-    ProverX64V3Clmul.Runtime.Register.code, ProverX64V3Clmul.Runtime.SpawnHooksDrop.code,
-    ProverX64V3Clmul.Runtime.DropBoxFnOnceSlice.code, ProverX64V3Clmul.Std.GetOrInitClosure0.code,
-    ProverX64V3Clmul.Isa.OnceCall.code, ProverX64V3Clmul.Runtime.ThreadCellInitClosure.code]
-
-/-- **The pool loop's directives on a worker's start**: the loop head before the first generation load (`j < 51`)
-and its cold paths (`240 ≤ j ≤ 282`: `CURRENT`'s initialisation, `OnceLock::initialize`'s call, the bounds check).
-None of the loop's other places (55, 66, 195 among them). -/
-def HeadPath (j : Nat) : Prop := j < 51 ∨ (240 ≤ j ∧ j ≤ 282)
-
-/-- **A place of a worker's start**: a place of the C library (a call's entry), a directive of one of the start's
-functions (`startCodes`), or of the pool loop's head before the first generation load (`HeadPath`). -/
+/-- **A place of a worker's start** (`Start/Places.lean`): a place of the C library (a call's entry), a directive of
+one of the start's functions (`CodePc`: `startCodes`), or of the pool loop's head before the first generation load
+(`HeadPath`). -/
 def StartPlace [Host] (lib : Int64 → Prop) (pc : Int64) : Prop :=
-  lib pc ∨ (∃ c ∈ startCodes, ∃ k j, Placed c k ∧ j < c.length ∧ pc = Host.addrOf (k + j)) ∨
+  lib pc ∨ CodePc pc ∨
     ∃ k j, Placed ProverX64V3Clmul.Pool.Closure0Closure1Closure12.code k ∧ HeadPath j ∧ pc = Host.addrOf (k + j)
 
 section

@@ -25,7 +25,7 @@ namespace ProverAsm.Threads.Start
 
 open NativeRustcX64 NativeRustcX64.Sym
 
-public section
+@[expose] public section
 
 section
 variable [Host] {env : Env}
