@@ -37,7 +37,7 @@ structure SlotSt [Host] (x : Cx) (k : Nat) (h : Hd) (i start stop : Nat) (uA uB 
   pB : ProdW st.data.dmem (off h.sl 416) uB
   tag : st.data.dmem.get? h.sl = some 1
   reads : ∀ a, x.R a → st.data.dmem.get? a = x.m0.dmem.get? a
-  same : SameOutside x.m0.dmem st.data.dmem fun a ↦ (InRange h.sl 800 a ∨ scratchRet x.m0 x.S a) ∨ W a
+  same : SameOutside x.m0.dmem st.data.dmem fun a ↦ (InRange h.sl 800 a ∨ scratch x.m0 x.S a) ∨ W a
 
 /-- The caller's registers that a call may change. -/
 def callerCh : List Reg64 := [.rax, .rcx, .rdx, .rsi, .rdi, .r8, .r9, .r10, .r11]
@@ -332,15 +332,15 @@ theorem zero_slot (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) 
 /-- **From the thread's number to the worker's slot, ready.** A worker's first claim finds its tag `0`. -/
 theorem front_slot (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (hpl : Placed code k) {Sm : Nat} (hms : MemsetR tr x.Rd x.Wr Sm) (hSm : Sm + 2080 ≤ x.S) (H : FtMem x h f) (A : AtF x k 14 st)
     (hdf : st.data.df = false) (hax : reg st.data .rax + addrOf workerIdDtpoffLabel = f.num) (hbx : reg st.data .rbx = f.view) (h15 : reg st.data .r15 = f.data) {start stop : Nat}
-    (h14 : reg st.data .r14 = BitVec.ofNat 64 start) (hs : Saves x st.data) (hstop : FW x st.data 16 (BitVec.ofNat 64 stop)) (same : SameOutside x.m0.dmem st.data.dmem (scratchRet x.m0 x.S)) {uA uB : Nat → F192Unreduced}
+    (h14 : reg st.data .r14 = BitVec.ofNat 64 start) (hs : Saves x st.data) (hstop : FW x st.data 16 (BitVec.ofNat 64 stop)) (same : SameOutside x.m0.dmem st.data.dmem (scratch x.m0 x.S)) {uA uB : Nat → F192Unreduced}
     (hsl : (x.m0.dmem.get? h.sl = some 1 ∧ ProdW x.m0.dmem (off h.sl 32) uA ∧ ProdW x.m0.dmem (off h.sl 416) uB) ∨ (x.m0.dmem.get? h.sl = some 0 ∧ uA = zeroU ∧ uB = zeroU)) {R : MachineState → Prop}
     (cont : ∀ st', SlotSt x k h 36 start stop uA uB (fun _ ↦ False) st' → (∀ a, x.O a → ¬ InRange h.sl 800 a → st'.data.dmem.get? a = x.m0.dmem.get? a) → Eventually tr R st') : Eventually tr R st := by
   have hg := A.good
   have hf := A.fsz
   have hF : ∀ a : BitVec 64, False → x.O a := fun _ h ↦ h.elim
   have l0 : ∀ q ∈ ([] : List (Nat × Nat)), q.2 ≤ x.fsz + 8 := by simp
-  have hR : ∀ a, x.R a → st.data.dmem.get? a = x.m0.dmem.get? a := fun a ha ↦ same a (hg.reads a ha).2.1
-  have hO : ∀ a, x.O a → st.data.dmem.get? a = x.m0.dmem.get? a := fun a ha ↦ same a (hg.owns a ha).2
+  have hR : ∀ a, x.R a → st.data.dmem.get? a = x.m0.dmem.get? a := fun a ha ↦ same a fun hs ↦ (hg.reads a ha).2.1 (BarFix.toRet hs)
+  have hO : ∀ a, x.O a → st.data.dmem.get? a = x.m0.dmem.get? a := fun a ha ↦ same a fun hs ↦ (hg.owns a ha).2 (BarFix.toRet hs)
   have o0 : x.O h.sl := by
     have := H.oS.2.2 0 (by decide)
     rwa [show h.sl + BitVec.ofNat 64 0 = h.sl from BitVec.add_zero _] at this
@@ -362,12 +362,12 @@ theorem front_slot (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P)
     have hrs := hg.rsp; have hrm := hg.room
     have fr : ∀ a : BitVec 64, (rspOf x.m0).toNat - 2080 + 8 ≤ a.toNat → a.toNat < (rspOf x.m0).toNat + 8 → s2.data.dmem.get? a = st.data.dmem.get? a := fun a h1 h2 ↦
       (hsm a fun hn ↦ hn.elim (fun hi ↦ (hg.owns _ (obj_in H.oS hi)).2 ((hg.scrR _).2 (by omega))) fun hi ↦ by omega).trans (e1 a)
-    have hsc : ∀ a : BitVec 64, (rspOf x.m0).toNat - x.S ≤ a.toNat ∧ a.toNat < (rspOf x.m0).toNat - 2072 → scratchRet x.m0 x.S a := fun a ha ↦ (hg.scrR a).2 (by omega)
+    have hsc : ∀ a : BitVec 64, (rspOf x.m0).toNat - x.S ≤ a.toNat ∧ a.toNat < (rspOf x.m0).toNat - 2072 → scratch x.m0 x.S a := fun a ha ↦ (hg.scr a).2 (by omega)
     refine cont s2 ⟨⟨hg, hf, (A.kept.trans d1.kept).trans hk, hpc, hsp⟩, hdf2, (hrg .r14 (by simp [callerCh]) (by simp)).trans ((d1.regs _ (by simp)).trans h14), (hrg .r15 (by simp [callerCh]) (by simp)).trans r15,
       (hrg .rbx (by simp [callerCh]) (by simp)).trans rbx, hs.congr hg hf fr, (rdF_congr hg hf (lo := 8) (by decide) (by decide) fr).trans hstop, pA, pB, tg2,
-      fun a ha ↦ (hsm a fun hn ↦ hn.elim (fun hi ↦ (hg.reads a ha).2.2 (obj_in H.oS hi)) fun hi ↦ (hg.reads a ha).2.1 (hsc a hi)).trans ((e1 a).trans (hR a ha)),
+      fun a ha ↦ (hsm a fun hn ↦ hn.elim (fun hi ↦ (hg.reads a ha).2.2 (obj_in H.oS hi)) fun hi ↦ (hg.reads a ha).2.1 (BarFix.toRet (hsc a hi))).trans ((e1 a).trans (hR a ha)),
       fun a ha ↦ (hsm a fun hn ↦ ha (.inl (hn.imp_right (hsc a)))).trans ((e1 a).trans (same a fun hn ↦ ha (.inl (.inr hn))))⟩
-      fun a ha hn ↦ (hsm a fun h ↦ h.elim hn fun hi ↦ (hg.owns a ha).2 (hsc a hi)).trans ((e1 a).trans (hO a ha))
+      fun a ha hn ↦ (hsm a fun h ↦ h.elim hn fun hi ↦ (hg.owns a ha).2 (BarFix.toRet (hsc a hi))).trans ((e1 a).trans (hO a ha))
 
 end
 

@@ -377,6 +377,7 @@ theorem in2 : y2.In mem where
     interval_cases v <;> exact x8_zero (sub (a := 0x2003000#64) (n := 768) (bs := z 768) (by decide +kernel) _ _ (by decide +kernel) (by decide +kernel))
   stateEnd := by unfold NoWrap; decide
   stateAlign := by decide
+  baseNe := by decide
   r := x8_zero (holds (e := (0x2004800, 192, z 192)) (by decide +kernel))
   rAlign := by decide
   eqr := ⟨by unfold NoWrap; decide, holds (e := (0x2004900, 192, (List.replicate 8 (0 : E)).flatMap E.toBytes)) (by decide +kernel)⟩

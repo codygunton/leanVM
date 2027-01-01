@@ -71,9 +71,9 @@ theorem Saves.did {st' : MachineState} {pc : Int64} {ch : List Reg64} {L : List 
 
 omit [Host] in
 /-- What a stretch writes, in the run's terms. -/
-theorem Did.outer {st' : MachineState} {pc : Int64} {ch : List Reg64} {L : List (Nat × Nat)} {V : BitVec 64 → Prop} (hD : Did x pc ch L V st st') (hg : Good x) (hL : ∀ q ∈ L, q.2 ≤ x.fsz + 8)
-    {d : DataMem} {U : BitVec 64 → Prop} (hs : SameOutside d st.data.dmem U) (hU : ∀ a, scratchRet x.m0 x.S a → U a) (hV : ∀ a, V a → U a) : SameOutside d st'.data.dmem U := fun a ha ↦
-  (hD.same a fun hn ↦ hn.elim (fun h ↦ ha (hV a h)) fun ⟨q, hq, hn⟩ ↦ ha (hU a (frR_scr hg (hL q hq) hn))).trans (hs a ha)
+theorem Did.outer {st' : MachineState} {pc : Int64} {ch : List Reg64} {L : List (Nat × Nat)} {V : BitVec 64 → Prop} (hD : Did x pc ch L V st st') (hg : Good x) (hL : ∀ q ∈ L, q.2 ≤ x.fsz)
+    {d : DataMem} {U : BitVec 64 → Prop} (hs : SameOutside d st.data.dmem U) (hU : ∀ a, scratch x.m0 x.S a → U a) (hV : ∀ a, V a → U a) : SameOutside d st'.data.dmem U := fun a ha ↦
+  (hD.same a fun hn ↦ hn.elim (fun h ↦ ha (hV a h)) fun ⟨q, hq, hn⟩ ↦ ha (hU a ((hg.scr a).2 (by have := hg.rsp; have := hg.room; have := hL q hq; unfold FrR at hn; omega)))).trans (hs a ha)
 
 /-- **The accumulators are loaded.** -/
 theorem load_slot (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) (hpl : Placed code k) (oS : WObj x h.sl 800) (aS : h.sl.toNat % 32 = 0) {start stop : Nat} (hlt : start < stop) (h64 : stop < 2 ^ 64)
@@ -114,7 +114,7 @@ theorem load_slot (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) 
       rwa [BitVec.ofNat_add, ← BitVec.add_assoc] at this)
     refine cont s1 ⟨⟨by rw [ite_eq_right (by omega)]; exact A1, d1.df.trans A.df, (d1.regs _ (by simp)).trans A.r14, (d1.regs _ (by simp)).trans A.r15, (d1.regs _ (by simp)).trans A.rbx, A.saves.did d1 hg hf hF (by decide),
       A.stop'.did d1 hg hF (by decide) (by rw [hf]; decide), pr 32 _ A.pA (by decide), pr 416 _ A.pB (by decide), (ow _ ?_).trans A.tag, fun a ha ↦ (d1.read hg hL hF ha).trans (A.reads a ha),
-      Did.outer d1 hg hL A.same (fun a ha ↦ .inl (.inr ha)) fun _ h ↦ h.elim⟩, ?_, ?_, ?_⟩ ow d1.kept
+      Did.outer d1 hg (by rw [hf]; decide) A.same (fun a ha ↦ .inl (.inr ha)) fun _ h ↦ h.elim⟩, ?_, ?_, ?_⟩ ow d1.kept
     · have := oS.2.2 0 (by decide)
       rwa [show h.sl + BitVec.ofNat 64 0 = h.sl from BitVec.add_zero _] at this
     · exact ((at_rdF hr wf1 (l := .mem 0 216) (by rw [hf]; decide)).symm.trans (m1 (.mem 0 216, .reg .rbx) (by simp))).trans A.rbx
@@ -160,7 +160,7 @@ theorem task_turn (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) 
     (va : Vs st.data.dmem (h.tk t).lo ((h.tk t).nb * (h.tk t).w) fa) (vb : Vs st.data.dmem (h.tk t).hi ((h.tk t).nb * (h.tk t).w) fb) (n0 : 0 < (h.tk t).nb) {R : MachineState → Prop}
     (cont : ∀ st', TaskSt x k h (t + 1) stop (accF uA ((h.tk t).tA fa fb ga gb fr fq) (h.tk t).nb) (accF uB ((h.tk t).tB fa fb ga gb fr fq) (h.tk t).nb)
         (fun a ↦ W a ∨ InRange (h.tk t).lo (192 * ((h.tk t).nb * (h.tk t).w)) a ∨ InRange (h.tk t).hi (192 * ((h.tk t).nb * (h.tk t).w)) a) st' →
-      Kept st.data.dmem st'.data.dmem → SameOutside st.data.dmem st'.data.dmem (fun a ↦ (h.tk t).WT a ∨ scratchRet x.m0 x.S a) →
+      Kept st.data.dmem st'.data.dmem → SameOutside st.data.dmem st'.data.dmem (fun a ↦ (h.tk t).WT a ∨ scratch x.m0 x.S a) →
       Vs st'.data.dmem (h.tk t).lo ((h.tk t).nb * (h.tk t).w) (fun v ↦ foldE (fa v) (ga v) fr) → Vs st'.data.dmem (h.tk t).hi ((h.tk t).nb * (h.tk t).w) (fun v ↦ foldE (fb v) (gb v) fr) → Eventually tr R st') : Eventually tr R st := by
   have A0 := A.at'
   rw [ite_eq_right (show ¬ t = stop by omega)] at A0
@@ -228,24 +228,27 @@ theorem task_turn (hlift : ∀ s P, step1Acc x.Rd x.Wr Host.exe s P → tr s P) 
   have oSl : x.O h.sl := by
     have := M.oS.2.2 0 (by decide)
     rwa [show (h.tk t).sl + BitVec.ofNat 64 0 = h.sl by rw [hsl]; exact BitVec.add_zero _] at this
-  have U : ∀ a, (h.tk t).WT a → (InRange h.sl 800 a ∨ scratchRet x.m0 x.S a) ∨ W a ∨ InRange (h.tk t).lo (192 * ((h.tk t).nb * (h.tk t).w)) a ∨ InRange (h.tk t).hi (192 * ((h.tk t).nb * (h.tk t).w)) a := fun a ha ↦ by
+  have U : ∀ a, (h.tk t).WT a → (InRange h.sl 800 a ∨ scratch x.m0 x.S a) ∨ W a ∨ InRange (h.tk t).lo (192 * ((h.tk t).nb * (h.tk t).w)) a ∨ InRange (h.tk t).hi (192 * ((h.tk t).nb * (h.tk t).w)) a := fun a ha ↦ by
     rcases ha with ha | ha | ha
     · exact .inr (.inr (.inl ha))
     · exact .inr (.inr (.inr ha))
     · exact .inl (.inl (by rw [← hsl]; exact in_sub (o := 32) M.oS.1 (by decide) (by decide) ha))
   have l0 : ∀ q ∈ ([] : List (Nat × Nat)), q.2 ≤ x.fsz + 8 := by simp
+  have l0' : ∀ q ∈ ([] : List (Nat × Nat)), q.2 ≤ x.fsz := by simp
+  have l1' : ∀ q ∈ hdL, q.2 ≤ x.fsz := by rw [hf]; decide
+  have l2' : ∀ q ∈ blkL, q.2 ≤ x.fsz := by rw [hf]; decide
   refine cont s3 ⟨⟨A2.next d3 (by simp), (d3.df.trans d2.df).trans (d1.df.trans A.df), r14, ?_, rb, ((A.saves.did d1 hg hf hF (by decide)).did d2 hg hf oT (by decide)).did d3 hg hf hF (by decide),
       ((A.stop'.did d1 hg hF (by decide) (by rw [hf]; decide)).did d2 hg oT (by decide) (by rw [hf]; decide)).did d3 hg hF (by decide) (by rw [hf]; decide), pr3 32 _ B2.pA (by decide), pr3 416 _ B2.pB (by decide), ?_,
       fun a ha ↦ (d3.read hg l0 hF ha).trans (B2.reads a ha), ?_⟩, ((A.mrc.did d1 hg hF (by decide) (by rw [hf]; decide)).did d2 hg oT (by decide) (by rw [hf]; decide)).did d3 hg hF (by decide) (by rw [hf]; decide),
       B2.sA.did d3 hg hF (by rw [hf]; decide +kernel), B2.sB.did d3 hg hF (by rw [hf]; decide +kernel)⟩ ((d1.kept.trans d2.kept).trans d3.kept) ?_ ?_ ?_
   · exact (d3.regs _ (by simp)).trans (B2.r15.trans hsl)
   · exact (ow3 _ oSl).trans ((d2.own hg l2 oSl slNot).trans ((ow _ oSl).trans A.tag))
-  · have s0 : SameOutside x.m0.dmem st.data.dmem fun a ↦ (InRange h.sl 800 a ∨ scratchRet x.m0 x.S a) ∨ W a ∨ InRange (h.tk t).lo (192 * ((h.tk t).nb * (h.tk t).w)) a ∨ InRange (h.tk t).hi (192 * ((h.tk t).nb * (h.tk t).w)) a :=
+  · have s0 : SameOutside x.m0.dmem st.data.dmem fun a ↦ (InRange h.sl 800 a ∨ scratch x.m0 x.S a) ∨ W a ∨ InRange (h.tk t).lo (192 * ((h.tk t).nb * (h.tk t).w)) a ∨ InRange (h.tk t).hi (192 * ((h.tk t).nb * (h.tk t).w)) a :=
       A.same.mono fun a ha ↦ ha.imp_right .inl
-    have u0 : ∀ a, scratchRet x.m0 x.S a → (InRange h.sl 800 a ∨ scratchRet x.m0 x.S a) ∨ W a ∨ InRange (h.tk t).lo (192 * ((h.tk t).nb * (h.tk t).w)) a ∨ InRange (h.tk t).hi (192 * ((h.tk t).nb * (h.tk t).w)) a := fun a ha ↦ .inl (.inr ha)
-    exact Did.outer d3 hg l0 (Did.outer d2 hg l2 (Did.outer d1 hg l1 s0 u0 fun _ h ↦ h.elim) u0 U) u0 fun _ h ↦ h.elim
-  · have u0 : ∀ a, scratchRet x.m0 x.S a → (h.tk t).WT a ∨ scratchRet x.m0 x.S a := fun a ha ↦ .inr ha
-    exact Did.outer d3 hg l0 (Did.outer d2 hg l2 (Did.outer d1 hg l1 (SameOutside.refl _ _) u0 fun _ h ↦ h.elim) u0 fun a ha ↦ .inl ha) u0 fun _ h ↦ h.elim
+    have u0 : ∀ a, scratch x.m0 x.S a → (InRange h.sl 800 a ∨ scratch x.m0 x.S a) ∨ W a ∨ InRange (h.tk t).lo (192 * ((h.tk t).nb * (h.tk t).w)) a ∨ InRange (h.tk t).hi (192 * ((h.tk t).nb * (h.tk t).w)) a := fun a ha ↦ .inl (.inr ha)
+    exact Did.outer d3 hg l0' (Did.outer d2 hg l2' (Did.outer d1 hg l1' s0 u0 fun _ h ↦ h.elim) u0 U) u0 fun _ h ↦ h.elim
+  · have u0 : ∀ a, scratch x.m0 x.S a → (h.tk t).WT a ∨ scratch x.m0 x.S a := fun a ha ↦ .inr ha
+    exact Did.outer d3 hg l0' (Did.outer d2 hg l2' (Did.outer d1 hg l1' (SameOutside.refl _ _) u0 fun _ h ↦ h.elim) u0 fun a ha ↦ .inl ha) u0 fun _ h ↦ h.elim
   · exact vs3 M.oLo B2.vA fun v hv ↦ ite_eq_left hv
   · exact vs3 M.oHi B2.vB fun v hv ↦ ite_eq_left hv
 

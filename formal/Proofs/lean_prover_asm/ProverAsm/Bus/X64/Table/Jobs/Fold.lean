@@ -122,6 +122,8 @@ structure In [Kraken.Labels] (y : FoldJob) (e : DataMem) : Prop where
   state : ∀ v < 4 * y.quarter, X8At e (y.vec v) (y.state v)
   stateEnd : NoWrap y.base (192 * (4 * y.quarter))
   stateAlign : y.base.toNat % 32 = 0
+  /-- A buffer is not at the null address, which would be an iterator's end. -/
+  baseNe : y.base ≠ 0
   r : X8At e y.rA fun _ ↦ y.r
   rAlign : y.rA.toNat % 32 = 0
   eqr : EsAt e y.eqrP y.eqr
