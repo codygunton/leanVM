@@ -93,10 +93,10 @@ def TranscriptNow (own : List (BitVec 64 × Nat)) (σ' : RtState) (d : DataMem) 
 /-! ## The entry -/
 
 /-- **The vtables `vs` of a function's jobs, which `drain` reads after the function wrote its frame**: off what the call writes (`rw`), off the stack, none of the runtime's, of the pool's or of the
-scratches'. -/
+scratches', and none that the pool's threads write (`WorkerMem`), as a worker can start during any dispatch. -/
 def VtablesOff [Kraken.Labels] (S : Nat) (σ : RtState) (T : Nat) (pool wp : BitVec 64) (sc : Scratches) (rw : List (BitVec 64 × Nat)) (vs : List (Label × Label)) (m : MachineData) : Prop :=
   let ro := vtableRegions (dispatchVtables vs)
-  RegionsRo σ m S rw ro ∧ RodataSafe σ pool wp T m.dmem ro ∧ ScratchPre T sc ro
+  RegionsRo σ m S rw ro ∧ RodataSafe σ pool wp T m.dmem ro ∧ ScratchPre T sc ro ∧ ∀ q, InRegions ro q → ¬ WorkerMem σ wp T sc.tbs m.dmem q
 
 /-- The product of a tree's leaves, its root. -/
 def rootOf (D : Nat) (P : Array E) : E := ((treeLayers D P).getD D #[]).getD 0 0
