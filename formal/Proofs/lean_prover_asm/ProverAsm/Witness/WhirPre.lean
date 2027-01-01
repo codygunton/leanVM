@@ -1294,6 +1294,8 @@ theorem rec_entry : RecEntry rt SR σ0 1 0x4000 0x5000 tbW 0x6000 scW ra (Array.
   pre := rec_pre
   jobs := ⟨regionsRo_of mR SR _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel), rodataSafe_of _ (by decide +kernel) fun r hr ↦ openRo_mapped r (recRo_sub r hr),
     scratchPre _ (by decide +kernel), by unfold OffStack NoWrap Apart; decide, jumpsW, tlsIndexW _ (by decide), tlsIndexW _ (by decide), claimOnceVtableAt_dm,
+    ⟨(show gotAddr "__errno_location" = (0x6A40 : BitVec 64) by decide) ▸ mapped_of (hold 17 (by decide) 9 (by decide)) 8 (by decide), noWrap_of (by decide),
+      by unfold scratchRet InRange; decide⟩,
     by unfold ScratchDtpoff; decide, by unfold CxaThreadAtexitLinked; decide⟩
   weight := ⟨Array.size_replicate, basis0_represents⟩
   basis := ⟨layout0, [], [], ⟨[], [rw0], rfl, rfl, by simp, by simp [rw0]⟩, by decide, by decide⟩
