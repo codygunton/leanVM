@@ -795,6 +795,43 @@ the job's kind, with their sites (fork main `6c1dcf93c8`, `git grep`; paths belo
 - **`posix_memalign` in `finish_grow`, own kits**: 12. transpose (`ProverX64V3Clmul/Ntt/Transpose/Job.lean`, `JobEnd.lean`); 13. gathered and rebuild (`Ntt/GatheredRun/Seg0-3.lean`, `Ntt/Rebuild/Job.lean`); 14. the built rows (`Ntt/BuiltRows/Job.lean`).
 - Also allocating inside claims, through the above: `segments::run`'s per-segment walks (`ProverX64V3Clmul/Execute/SegWalk/*/Lift.lean`, 14 files, `AllocKit`).
 
+## Step 2, twenty-second part (worker `ThreadPool21`, branch `a-threads3`; the changed modules built, not `all`)
+
+The design is `drafts/live/POOL-INV.md` on Lucy, approved by Main: a footprint per thread and move (`FootAt`, reads
+not tracked), its place deciding which, and named clauses K1 to K7 and `Thread0Off`/`Thread0Writes`.
+
+**Done:**
+- **Merge of fork main `107db3c96c`** (`cb3a601116`). No Threads module changed, and `fix-place-index` changed
+  nothing.
+- **(a), the start's rely from the others** (`dfa259259f`, `dfc27413f0`, `Pool/StartFeet.lean`):
+  - `startR_move`: one move of another thread meets `StartR`. It needs the mover within a footprint apart from
+    `StartKept` and the count (`StartMove`), `DtorsOnce` (K1) and `DtorsMapped` (K2).
+  - `start_keepOn` and `start_countOn` (constant `o`, K3) give the rely up to `M`.
+  - `startOff_of_moves` is `StartOff … 0` from `StartSafe`, asking `StartMove` only before the start's first end
+    (`startSafeAt_of_noEnd`).
+  - `feet_starts` is `feet_upto` with the starting workers as a phase: a start's footprint (what `F` leaves out,
+    `start_foot`) comes from `StartSafe` given its rely (`start_quiet`), and its rely from the others' footprints
+    (`startMove_of_feet`). `keep_other_any` and `thr_some_run` are `keep_other` for a thread in any mode.
+- **`ParkHyp`, `ParkRun` and `ParkPool` ask `CURRENT` and the count from the parking `n₀` on** (`b0d9bf0326`, a new
+  parameter). Before its own start a worker has neither, and a worker may start inside the run.
+- **(b) and (c)** (`35b418e457`, `Pool/ParkL.lean`):
+  - (c) `ParkLayAt L rt i num sp0` is `ParkLay` at the loop's data `L` fixes, an obligation of the end theorem on `L`;
+    `parkPool_at` pairs it with `ParkRun`.
+  - (b) `parkRun_of` builds `ParkRun` from four sources: `LibModel` (futex and `errno` contracts); `OwnApart`
+    (`ParkLg`); the footprints (the frame its own, the array word kept: `keeps_move_feet`, `keeps_run`); and
+    `ParkInv` (K2 mappings, K7 `CURRENT`/count from the parking).
+
+**Left, named (none reaches a row):**
+1. K1 `DtorsOnce`: the start's half is a guarantee `StartSafe` does not state (ThreadStart17's line); thread 0's half
+   is sequential.
+2. `OnceClean` (K6, per claim) and `Thread0Writes` (beside `RunsMine`, sequential).
+3. Layout, obligations of the end theorem on `L`/`H`: `Thread0Off` (a), `ParkLayAt`, and the apartness that `hap`,
+   `hapS` and `hapA` ask of the footprint table.
+4. K2 and K7 (`ParkInv`, `DtorsMapped`): mappings from `AllocCalls` (`block_run`); K7's count needs the parking
+   path's own count balance, not yet an invariant.
+5. Instantiating the footprint table `Wf` for every place (`wpos_foot`, `off_footAt`, `ret_foot`, `foot_in_drain`,
+   thread 0's) into `feet_starts`' `hC`/`hA` in one theorem over the run.
+
 ## Next, in the coordinator's order
 
 1. **Step 2, the rest** (draft `THREADS-step2.lean.txt` on Lucy; what is done of it is above):
@@ -1492,3 +1529,9 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   each, 71 sites; generator-friendly).
 - The positive example (a fair run with `T = 2`, a late worker writing its record while thread 0 mallocs, writes and
   frees; all of `Between`'s premises) on the library witness (`Start/Witness.lean`).
+
+**Beside `RunsMine`, a separate obligation `Thread0Writes`** (POOL-INV, Main's ruling; sequential, open, named):
+thread 0's writes outside a dispatch lie within `Mine L H`, the pool words it owns and the runtime's bytes. `StepMine`
+does not give it: it says the step writes and buffers no `IdleW` byte, and a box, closure or name copy handed to
+`pthread_create`, or an image word of `StartImage`, is neither idle nor held. It is what keeps a late worker's
+`StartKept` from thread 0 (with its layout half, `StartKept i` apart from `Mine L H`, an obligation on `L` and `H`).
