@@ -113,7 +113,7 @@ theorem repl_room [Kraken.Labels] (hw : NoWrap c.dst c.winBytes) (hT : T ≤ 2 ^
 entering `drain` at `n i` with `Xs i`, a thread of the dispatch `D` (`site_dispatch`, whose premises are the
 window's, with `repl_shape` and `repl_run` for each thread), `drain` ending before the window's end (`hend`). -/
 theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt.ReplicateClosure1Closure0.code kr)
-    (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
+    (hbud : rt.budget ≤ Smc) (hC0 : MemCalls rt.loose Call) (hA : LibApart) (hlibM : ∀ pc, MemPc pc → lib pc)
     (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc)
     (hp : NativeRustcX64.Placed ParallelDrain.code k) (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
     (hT0 : 0 < T) (hT4 : 4 * T < 2 ^ 64) (hroom : (replJob env c).tasks + 4096 * (T + 2) ≤ 2 ^ 64)

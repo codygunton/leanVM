@@ -191,7 +191,7 @@ theorem memCallIn_agree {rt : Runtime} {st : MachineState} {P : MachineState →
     have hst0 := stack_tr hst fun q hq ↦ hagW q (.inr hq)
     refine .inl ⟨S, h0, hpc, ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst0 (Nat.zero_le _),
       mapped_tr hmd fun i hi ↦ hagW _ (.inl (inRange_add hi (by have := hn1; unfold NoWrap at this; omega))),
-      mapped_tr hms hsrc, hn1, hn2, ha1, ha2⟩, hst0, hdf, hrd, hwr, fun st' hr ↦ ?_⟩
+      mapped_tr hms hsrc, hn1, hn2, ha1, ha2⟩, hst0, .loose hdf.1, hrd, hwr, fun st' hr ↦ ?_⟩
     obtain ⟨h1, h2⟩ := copy_end (bs := fun dm ↦ NativeRustcX64.bytesOf dm (reg st.data .rsi) (reg st.data .rdx).toNat)
       hst hn1 hagW (bytesOf_tr hsrc) (by simp [NativeRustcX64.bytesOf]) hr
     refine ⟨_, hpost _ h1, rfl, rfl, fun q hq ↦ ?_⟩
@@ -208,7 +208,7 @@ theorem memCallIn_agree {rt : Runtime} {st : MachineState} {P : MachineState →
     have hst0 := stack_tr hst fun q hq ↦ hagW q (.inr hq)
     refine .inr (.inl ⟨S, h0, hpc, ⟨hst0,
       mapped_tr hmd fun i hi ↦ hagW _ (.inl (inRange_add hi (by have := hn1; unfold NoWrap at this; omega))),
-      mapped_tr hms hsrc, hn1, hn2, ha⟩, hdf, hrd, hwr, fun st' hr ↦ ?_⟩)
+      mapped_tr hms hsrc, hn1, hn2, ha⟩, .loose hdf.1, hrd, hwr, fun st' hr ↦ ?_⟩)
     obtain ⟨h1, h2⟩ := copy_end (bs := fun dm ↦ NativeRustcX64.bytesOf dm (reg st.data .rsi) (reg st.data .rdx).toNat)
       hst hn1 hagW (bytesOf_tr hsrc) (by simp [NativeRustcX64.bytesOf]) hr
     refine ⟨_, hpost _ h1, rfl, rfl, fun q hq ↦ ?_⟩
@@ -222,7 +222,7 @@ theorem memCallIn_agree {rt : Runtime} {st : MachineState} {P : MachineState →
     have hst0 := stack_tr hst fun q hq ↦ hagW q (.inr hq)
     refine .inr (.inr (.inl ⟨S, h0, hpc, ⟨ProverX64V3Clmul.Runtime.StackOk.mono hst0 (Nat.zero_le _),
       mapped_tr hmd fun i hi ↦ hagW _ (.inl (inRange_add hi (by have := hn1; unfold NoWrap at this; omega))),
-      hn1, ha⟩, hst0, hdf, hrd, hwr, fun st' hr ↦ ?_⟩))
+      hn1, ha⟩, hst0, .loose hdf.1, hrd, hwr, fun st' hr ↦ ?_⟩))
     obtain ⟨h1, h2⟩ := copy_end (bs := fun _ ↦ List.replicate (reg st.data .rdx).toNat (UInt8.ofNat (reg st.data .rsi).toNat))
       hst hn1 hagW rfl (by simp) hr
     refine ⟨_, hpost _ h1, rfl, rfl, fun q hq ↦ ?_⟩
