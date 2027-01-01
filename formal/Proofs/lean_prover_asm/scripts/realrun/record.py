@@ -33,6 +33,14 @@ def image_of(elf):
         else: o['labels'].append(dict(label=e[0], vaddr=hx(int(e[1]))))
     return o
 
+def image(elf):
+    """The file with the image of `elf` for the function lists of this checkout, next to `elf`; written if it is not there."""
+    lists = ''.join(sha(f'{REPO}/formal/Bridge/ProverAsm/StatementX64/{f}.lean') for f in ('Functions', 'FunctionsMore')); f = f'{os.path.dirname(elf)}/image-{hashlib.sha256((sha(elf) + lists).encode()).hexdigest()[:12]}.json'
+    if not os.path.exists(f):
+        with open(f'{f}.{os.getpid()}', 'w') as o: json.dump(image_of(elf), o, indent=0)
+        os.replace(o.name, f)
+    return f
+
 class Names:
     """The places of the program by name."""
     def __init__(s, img):
@@ -189,10 +197,7 @@ if __name__ == '__main__':
     ap.add_argument('--request'); ap.add_argument('--trace', default='none'); ap.add_argument('--heap', action='store_true'); ap.add_argument('--cpus', type=int, default=2)
     ap.add_argument('--aslr', action='store_true'); ap.add_argument('args', nargs='*')
     a = ap.parse_args(); elf = os.path.realpath(a.elf)
-    lists = ''.join(sha(f'{REPO}/formal/Bridge/ProverAsm/StatementX64/{f}.lean') for f in ('Functions', 'FunctionsMore'))   # the image has the functions of these lists
-    cache = f'{os.path.dirname(elf)}/image-{hashlib.sha256((sha(elf) + lists).encode()).hexdigest()[:12]}.json'
-    if not os.path.exists(cache): t = json.dumps(image_of(elf), indent=0); open(cache, 'w').write(t)
-    img = json.load(open(cache)); names = Names(img)
+    img = json.load(open(image(elf))); names = Names(img)
     if a.calls:
         for f in names.fn:
             for k, (x, at) in enumerate(names.code(f)):
