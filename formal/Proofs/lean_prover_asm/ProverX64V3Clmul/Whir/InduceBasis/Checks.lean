@@ -130,7 +130,7 @@ theorem wX : leafAt (walkOf cX) okX = true := by decide +kernel
 /-- **The division of `low`'s length** (`ChunkWalk.divStep`). -/
 theorem div_row : ∀ b : Bool, let D := if b then cE32 else cE64; (code : List Directive)[D.i]? = some (divDir (if b then .W32 else .W64) .r14) ∧
     edgeB L [] D (cR (if b then 88 else 79)) (afterDiv 60 61 D.S) = true ∧ stFree (some 60) D.S = true ∧ stFree (some 61) D.S = true ∧
-    D.S.reg .rdx = some (.lit 0) ∧ D.S.reg .rax = some (if b then .un .trunc .W32 (.var 33) else .var 33) ∧ D.S.reg .r14 = some (.var 34) := by decide +kernel
+    D.S.reg .rdx = some (.lit 0) ∧ D.S.reg .rax = some (.var 33) ∧ D.S.reg .r14 = some (.var 34) := by decide +kernel
 
 /-- **The chunk's bounds** (`ChunkWalk.BoundsCode`). -/
 theorem bounds_wH : leafAt (walkOf cH) (fun lf ↦ match lf.stop with

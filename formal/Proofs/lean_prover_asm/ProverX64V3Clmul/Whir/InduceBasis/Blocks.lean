@@ -406,8 +406,10 @@ theorem row (ht : t < 2 ^ (m - lo))
   refine Eventually.bindR (toDiv hp hl h hN hC ht h1) fun st2 ⟨g2, b32, h32, h2⟩ ↦ ?_
   have hc := h2.p.con
   have hqr : low.size / (8 * G) = 2 ^ lo := by rw [hN.hl, Nat.mul_div_cancel_left _ (by omega)]
+  obtain ⟨d1, d2, d3, d4, d5, d6, d7⟩ := div_row b32
   refine Eventually.bindR (divStep (B := cR (if b32 then 88 else 79)) (r := .r14) (iN := 33) (iD := 34) (N := low.size) (D := 8 * G) hp hl h hC
-    (by cases b32 <;> first | exact sE32 | exact sE64) (sR _) (by decide) (by decide) rfl rfl (by cases b32 <;> rfl) (by decide) (by decide) (div_row b32)
+    (by cases b32 <;> first | exact sE32 | exact sE64) (sR _) (by decide) (by decide) rfl rfl (by cases b32 <;> rfl) (by decide) (by decide)
+    ⟨d1, d2, d3, d4, d5, .inr d6, d7⟩
     (by omega) (by omega) (by omega) h32 (fun g j v hj hg ↦ ⟨⟨(setG_ne (by omega)).trans hg.g50, (setG_ne (by omega)).trans hg.g59⟩,
       (setG_ne (by omega)).trans hg.g51, (setG_ne (by omega)).trans hg.g52⟩) (hc 33 (by decide) (by decide)) (hc 34 (by decide) (by decide)) h2) fun st3 ⟨g3, h3⟩ ↦ ?_
   rw [hqr] at h3

@@ -74,7 +74,7 @@ def rowR : List (Reg64 × Sym) := loopR ++ [(.rdi, .ptr 5 0), (.rbx, .var 51), (
 
 /-- **Before the division** of `low`'s length by the padded number, of 64 or 32 bits. -/
 def cE64 : Cut2 := L.cut 78 [] none (rowR ++ [(.rax, .var 33), (.rdx, .lit 0)]) tabR loopW
-def cE32 : Cut2 := L.cut 87 [] none (rowR ++ [(.rax, .un .trunc .W32 (.var 33)), (.rdx, .lit 0)]) tabR loopW
+def cE32 : Cut2 := L.cut 87 [] none (rowR ++ [(.rax, .var 33), (.rdx, .lit 0)]) tabR loopW
 
 /-- **After it.** -/
 def cR (i : Nat) : Cut2 := L.cut i [] none (rowR ++ [(.rax, .var 60), (.rdx, .var 61)]) tabR loopW

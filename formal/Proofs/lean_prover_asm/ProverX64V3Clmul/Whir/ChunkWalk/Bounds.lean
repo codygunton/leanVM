@@ -283,7 +283,7 @@ theorem divStep {A B : Cut2} (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x
     (hi : B.i = A.i + 1) {r : Reg64} {iN iD N D : Nat} (hiN : iN < 60) (hiD : iD < 60) {b32 : Bool}
     (hdiv : code[A.i]? = some (divDir (if b32 then .W32 else .W64) r) ∧ edgeB L [] A B (afterDiv 60 61 A.S) = true ∧
       stFree (some 60) A.S = true ∧ stFree (some 61) A.S = true ∧ A.S.reg .rdx = some (.lit 0) ∧
-      A.S.reg .rax = some (if b32 then .un .trunc .W32 (.var iN) else .var iN) ∧ A.S.reg r = some (.var iD))
+      (A.S.reg .rax = some (if b32 then .un .trunc .W32 (.var iN) else .var iN) ∨ A.S.reg .rax = some (.var iN)) ∧ A.S.reg r = some (.var iD))
     (hD : 0 < D) (hD' : D < 2 ^ 64) (hN : N < 2 ^ 64) (h32 : b32 = true → D < 2 ^ 32 ∧ N < 2 ^ 32)
     (Qset : ∀ g j v, 60 ≤ j → Q g → Q (setG g j v)) (gN : g iN = BitVec.ofNat 64 N) (gD : g iD = BitVec.ofNat 64 D)
     (hA : At2 k x.m0 L.F (x.Out L.F) noH A (PB x L.N G dT a b Q) g st) :
@@ -323,16 +323,21 @@ theorem divStep {A B : Cut2} (hp : Placed code k) (hl : ∀ s P, step1Acc x.Rd x
     | true => exact vlo _ (h32 rfl).1
     | false => rw [ite_eq_right (by decide), low_W64]; exact toNat_ofNat_of hD'
   have vax : (low (if b32 then .W32 else .W64) (d.regs.get64 .rax)).toNat = N := by
-    rw [h2.m.regs _ _ rax]
-    cases b32 with
-    | true =>
-      show (low .W32 (UnOp.apply .trunc .W32 (setG _ _ _ iN))).toNat = _
-      rw [e25]
-      have := (h32 rfl).2
-      simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
-    | false =>
-      show (low .W64 (setG _ _ _ iN)).toNat = _
-      rw [e25, low_W64]; exact toNat_ofNat_of hN
+    have hv : d.regs.get64 .rax = BitVec.ofNat 64 N → (low (if b32 then .W32 else .W64) (d.regs.get64 .rax)).toNat = N := fun e ↦ by
+      rw [e]
+      cases b32 with
+      | true => exact vlo _ (h32 rfl).2
+      | false => rw [ite_eq_right (by decide), low_W64]; exact toNat_ofNat_of hN
+    rcases rax with rax | rax
+    · cases b32 with
+      | true =>
+        rw [h2.m.regs _ _ rax]
+        show (low .W32 (UnOp.apply .trunc .W32 (setG _ _ _ iN))).toNat = _
+        rw [e25]
+        have := (h32 rfl).2
+        simp only [UnOp.apply, low, ext, Width.bits, BitVec.toNat_setWidth, BitVec.toNat_ofNat]; omega
+      | false => exact hv ((h2.m.regs _ _ rax).trans e25)
+    · exact hv ((h2.m.regs _ _ rax).trans e25)
   refine Eventually.thenR hl (step_divAcc (i := 60) (j := 61) (w := if b32 then .W32 else .W64) (by cases b32 <;> simp) (placed_infix hp hd) h2.m
     (by rw [vx]; cases b32 <;> rfl) (fun e ↦ by rw [e] at vlow; rw [← vlow] at hD; cases b32 <;> exact absurd hD (by decide)) ?_ ?_) fun st1 ⟨hpc1, hm1⟩ ↦ ?_
   · rw [udivW, vax, vlow]; exact g60
@@ -348,7 +353,9 @@ theorem BoundsCode.divide (C : BoundsCode L code) (hp : Placed code k) (hl : ∀
     Eventually tr (fun st' ↦ ∃ g', At2 k x.m0 L.F (x.Out L.F) noH (C.Q b32) (PB x L.N G dT a b fun g ↦ Q g ∧
       g 60 = BitVec.ofNat 64 (x.J.n / x.J.w) ∧ g 61 = BitVec.ofNat 64 (x.J.n % x.J.w)) g' st') st := by
   have hN := C.N
-  exact divStep hp hl h hC (C.sD b32) (C.sQ b32) C.ro hN.2 (C.free b32).2.2.1 (C.free b32).2.2.2.1 (C.free b32).2.2.2.2 (by decide) (by decide) (C.div b32) hw hw' hn
+  obtain ⟨d1, d2, d3, d4, d5, d6, d7⟩ := C.div b32
+  exact divStep hp hl h hC (C.sD b32) (C.sQ b32) C.ro hN.2 (C.free b32).2.2.1 (C.free b32).2.2.2.1 (C.free b32).2.2.2.2 (by decide) (by decide)
+    ⟨d1, d2, d3, d4, d5, .inl d6, d7⟩ hw hw' hn
     h32 Qset ((hA.p.con 25 (by decide) (by omega)).trans g25) ((hA.p.con 24 (by decide) (by omega)).trans g24) hA
 
 /-- **From a chunk's start to its bounds**: the count is not zero and the chunk is below it. -/
