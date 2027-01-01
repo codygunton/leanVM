@@ -434,23 +434,24 @@ include hsys hsp in
 /-- **A frame walk up to `M`, the kept bytes outside the frame carried** (`spos_keep` of `eventually_stepP_ok`): a
 walk whose steps read and write only the `len` bytes at `b`, in the thread's stack (none of `F`), each at a place of
 `Ok₀` (`FAcc`, `HAcc`, `OAcc`'s frame, `TAccB`), a state of `Inv` (`hinv`), from a position of the start reading
-within `StartRd`. At the walk's end every byte of `StartKeptB` outside the frame is on the view as at its start, the
-walk's steps kept every byte outside the frame (`Quiet`: the count's word among them, for `count_keep`), and thread `i`
-stood at states of `Inv`. -/
+within `StartRd`. At the walk's end every byte the others keep (`Kp`, `KeptIn`) outside the frame is on the view as at
+its start, the walk's steps kept every byte outside the frame (`Quiet`: the count's word among them, for
+`count_keep`), and thread `i` stood at states of `Inv`. -/
 theorem frame_keep {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Nat}
-    (hlib : LibOffProg lib)
-    (hy : StartHyp Call Lg R tp (StartKeptB L i box tp dp p wp np nl num) (StartWr L i box tp wp num))
+    (hlib : LibOffProg lib) {Kp : BitVec 64 → Prop}
+    (hy : StartHyp Call Lg R tp Kp (StartWr L i box tp wp num))
     {M : Nat} {Inv : MachineState → Prop} (hG : Guard r i F R Lg Inv n n M) {b : BitVec 64} {len : Nat}
     (hst : ∀ q, InRange b len q → StkOf L i q) (hF : ∀ q, F q → ¬ InRange b len q)
     (hD : ∀ q, InRange b len q → ¬ InRange (addrOf dtorsKeyLabel) 8 q) {Ok₀ Ok : Int64 → Prop}
     (hprog : ∀ pc, Ok₀ pc → ProgPc pc) (hok : ∀ pc, Ok₀ pc → Ok pc) (hinv : ∀ s, Ok₀ s.pc → Inv s)
     {Q : MachineState → Prop} {s : MachineState} {m : Nat}
     (h : Eventually (fun s P ↦ Sym.step1Acc (InRange b len) (InRange b len) Host.exe s P ∧ Ok₀ s.pc) Q s)
-    (hp : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M) :
+    (hp : SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s m) (hmM : m ≤ M)
+    (hKi : KeptIn L i box tp dp p wp np nl num Kp := by exact KeptIn.b) :
     RunsOk r i n F (StartRd L i box tp dp p wp np nl num) Ok M ∨
       ∃ m' s', m ≤ m' ∧ m' ≤ M ∧ Q s' ∧ SPos r i n tb F (StartRd L i box tp dp p wp np nl num) R s' m' ∧
         Lift.Quiet r i (fun q ↦ F q ∨ ¬ InRange b len q) m m' ∧
-        (∀ q, StartKeptB L i box tp dp p wp np nl num q → ¬ InRange b len q →
+        (∀ q, Kp q → ¬ InRange b len q →
           ((r.s m').view (arch lib Call Spawn) i).get? q = ((r.s m).view (arch lib Call Spawn) i).get? q) ∧
         ∀ j, m ≤ j → j < m' → StandsAt r i Inv j := by
   have hr := spos_keep hsys hsp r i n hy.trans hG
@@ -459,7 +460,7 @@ theorem frame_keep {L : PoolLayout} {box tp dp p wp np : BitVec 64} {nl num : Na
     (Lift.eventually_rel (fun _ _ h ↦ h.mono (fun _ h ↦ h) (fun _ h ↦ h) (fun q h ↦ stk_rd (hst q h))
         (fun _ h ↦ h))
       (eventually_stepP_ok (W' := fun _ ↦ False) (wl := (List.range (2 ^ 64)).map (BitVec.ofNat 64)) hlib hprog hy
-        (fun q hq ↦ .inl (hst q (hq.elim id id))) (fun q hq ↦ .inl (hst q hq)) (.apart hD)
+        (fun q hq ↦ hKi.stk q (hst q (hq.elim id id))) (fun q hq ↦ .inl (hst q hq)) (.apart hD)
         (fun q _ ↦ List.mem_map.2 ⟨q.toNat, List.mem_range.2 q.isLt, by simp⟩)
         (fun q hq ↦ hq.elim (hF q) id) hok hinv h))
     hp hmM Lift.noReadOn_none
