@@ -1085,6 +1085,59 @@ word's address) but not the `Thread` `L.record i`; either a parameter (ripples t
 2. `hret`, `hA`/`hB`, `h0F` at replicate's site (`ret_foot` in the window; `site_keeps`; `Site0`/`JointSite`,
    `Thread0Off`), then replicate's items 7–12 (`DRAIN-ENDS.md` §1), then POOL's setup in the thread model.
 
+Item 1 done in the twenty-eighth part (below); item 2 carries over, with its plan there.
+
+## Step 2, twenty-eighth part (worker `ThreadPool27`, branch `a-threads3`; every Threads module built, not `all`)
+
+**Done:**
+- **Merges**: fork main `247bd4f156` (the joint landing, `7649a6d4f2`), a-thstart `3cabe63721` (`BoxLive` at the TLS
+  stub, `7c6af01f2a`); `fix-place-index` changed nothing. Nothing in `Pool/` needed a change for either.
+- **`pool_feet_at` asks nothing per move** (`a25f8e19a2`):
+  - `hPF` is `ParkFeet` at horizon 0 per worker (`hPF0`); `ParkFeet.up` gives it at `M` from the footprints below `M`
+    and their apartness there.
+  - `hS0`/`hS1`: a worker not in its start at moment 0 and not at a walked place is on the parking path (`hPS0`,
+    `ParkStart0`, split out of `OffStartL`). A worker in its start: `StartIn` now names its `Thread` `t` and asks
+    `x0 + 4 < 2 ^ 63` (`startIn_of_safe` takes that room), so `OffStartL … (m + 1)` is `StartIn` at its rely up to `m`,
+    which `startRl_move` (split out of `feet_starts`) gives from the footprints below `m + 1` (`poolWf_startK`, split
+    out of `pool_feet`). `hpos` at moment 0 is `wpos_zero` (no `OffHyp` there). At `L`, `F j := OffFs …` and
+    `tp j := L.record j`, so `hnf`, `hFf`, `hFB`, `hb0` are derived.
+  - `hW`: `workerHyp_of` takes the site's `DrainHyp` and `WordsOff`.
+- **The table within a horizon** (`acf514be4c`). **Finding:** `pool_feet` cannot hold for every moment at a site:
+  after the next opening a worker's `drain` runs another site's job, whose safety (`WorkerHyp.drain`) the site
+  cannot give, and the apartness premises (`hap0`, `hapW`, `h0S` …) fail there. So:
+  - `PoolWf Hz T …` takes a horizon `Hz` (closed downwards `hHd`, within the first stop `hHz`) in place of
+    `NoStopBefore`; past it the footprint is every byte. `hz_le`. For a site, `Hz m` is "before the first stop and no
+    opening in `(b, m]`" (`b` thread 0's first `out`).
+  - `ParkFeet`'s and `parkRun_of`'s `hapS`, `hapA`, `hapC`, `hapCur` are asked below their horizon `N` only (they
+    were used only there). `WorkerHyp.drainW`/`drainX` and `DrainHyp` are asked below `N`.
+  - `pool_feet_at`: `hDr` gives `DrainHyp … M` at each `M` within `Hz` **from the footprints below `M`** (drain's rely
+    up to `M` comes from them: this is the shape in which the site's pieces can give it inside the one induction).
+    The parking path's apartness is `hapS_of` … `hapCur_of` from `PoolApart` and `h0S` … `hDU` (thread 0's footprint
+    and `drain`'s writes apart from the workers' stacks, the array word, the counts, `CURRENT`); `hapW` is `hapW_of`.
+
+**Finding for part 2 (`hA`/`hB`/`hret`/`h0F`, the joint induction with the site):** the site's window machinery
+(`site_keeps`, `site_dispatch`) and `pool_feet` are two separate inductions over time, each needing the other's
+conclusion below the move (the window's `hC` needs `WPos`, which needs `DrainHyp` up to the move, which needs `drain`'s
+rely, which needs the window's footprints). They must become one. The plan: `pool_feet` is the one induction, with
+`In'` = the dispatch's `InD` (workers and thread 0 in `drain`) or thread 0's `Q`, `Rl'` = `site_keeps`' `Rl'` (`KC`
+kept, `NoRd`, `RelyRest`; `Rq` for thread 0), `hA` from `entry_rd`/`rd_foot` (as `site_keeps`' `hA`), `hB` from
+`site_keeps`' keep step (to split out of it, as `startRl_move` out of `feet_starts`), `Dw j m` = `WrD`/`WrE` of the
+window, `W0 m` = `Wo 0 m` in the window and `Thread0Off`'s footprint outside, `hDr` from `entry_rd` at the relies up to
+`M`, `hret` = `ret_foot`, and the counter's `CtrUp` carried as `site_keeps` carries it (`hG`). **Blocker inside the
+plan:** `site_keeps`' rely has `NoRd` (no other thread reads what a claim's library calls write, `Atomic`'s
+`NoReadOn`), which needs the movers' read sets; `pool_feet`'s table tracks writes only (`FootAt … (fun _ ↦ True)`).
+So the table needs a read part (`PoolRd`: a walked place's reads are `wpos_foot`'s; `drain`'s `RdAt`; thread 0's `Ro`;
+the paths not walked and a worker's start have no tracked reads today: `workers_hC`'s `hrd` and `start_foot`'s `True`,
+named premises until their walks track reads, the start's from the start line).
+
+**Left, in Main's order:**
+1. The read part of the table (`PoolRd`, `FootAt … (PoolWf …) (PoolRd …)` through `feet_starts`/`pool_feet`/
+   `pool_feet_at`; `start_foot`'s reads and the paths not walked' reads as named premises).
+2. The joint induction at replicate as above: `hA`, `hB` (split `site_keeps`' keep step), `hDr` (`entry_rd`,
+   `drainW_of_window`/`drainX` at `K := XB …`: `hKf` from `ParkLayAt`'s `aCura`/`aCount` (the words off the worker's
+   stack) and `drain`'s stack inside `L.stack i`; `hKc`, `hKw` layout; `hKl` = `ParkFeet.xown`), `hret`, `h0F`, the
+   horizon `Hz`; then replicate's items 7–12 (`DRAIN-ENDS.md` §1), then POOL's setup in the thread model.
+
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
 - **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;
