@@ -44,8 +44,9 @@ def maskProg [Host] (M : Nat → Prop) [DecidablePred M] : Program := Host.prog.
 /-- The code at the address `a` is all masked, or there is none. -/
 def ExitAt [Host] (M : Nat → Prop) (a : Int64) : Prop := ∀ k, k < Host.prog.length → Host.addrOf k = a → 0 < Host.layout.size k → M k
 
-/-- Kraken's steps that do not leave an address of `ExitAt`. -/
-def rawOff [Host] (M : Nat → Prop) (st : MachineState) (next : MachineState → Prop) : Prop := ¬ ExitAt M st.pc ∧ _root_.step1 Host.exe st next
+/-- Steps of the host that do not leave an address of `ExitAt`. A call of the library is a step: the mask is on the program. -/
+def rawOff [Host] (M : Nat → Prop) (st : MachineState) (next : MachineState → Prop) : Prop :=
+  (Host.library.entry st.pc ∧ ∀ t, Host.library.ans st t → next t) ∨ (¬ Host.library.entry st.pc ∧ ¬ ExitAt M st.pc ∧ _root_.step1 Host.exe st next)
 
 /-- **Steps of the run's thread that do not leave an address of `ExitAt`.** -/
 def stepOff [Host] (M : Nat → Prop) (st : MachineState) (next : MachineState → Prop) : Prop := st.data.fsBase = Host.tp → rawOff M st next
@@ -217,9 +218,9 @@ theorem mask_stuck {k : Nat} (hl : k < Host.prog.length) (hz : 0 < Host.layout.s
   simp only [dataOf, Directives.interp, Directive.interp, hne, Bool.false_eq_true, ↓reduceIte] at h'
   exact h'
 
-/-- **A step of the masked host** is a step of the first one, not at masked code, or the address has no code and the state stays. -/
+/-- **A step of the masked program** is a step of the first one, not at masked code, or the address has no code and the state stays. -/
 theorem step_mask_raw {st : MachineState} {Q : MachineState → Prop} (h : _root_.step1 (@Host.exe (H.mask M)) st Q) :
-    (ExitAt M st.pc ∧ Q st ∧ ∀ Q' : MachineState → Prop, Q' st → _root_.step1 (@Host.exe (H.mask M)) st Q') ∨ rawOff M st Q := by
+    (ExitAt M st.pc ∧ Q st ∧ ∀ Q' : MachineState → Prop, Q' st → _root_.step1 (@Host.exe (H.mask M)) st Q') ∨ (¬ ExitAt M st.pc ∧ _root_.step1 Host.exe st Q) := by
   obtain ⟨m, a⟩ := st
   by_cases hk : ∃ k, k < Host.prog.length ∧ Host.addrOf k = a ∧ 0 < Host.layout.size k
   · obtain ⟨k, hl, rfl, hz⟩ := hk
@@ -242,13 +243,15 @@ theorem step_mask_raw {st : MachineState} {Q : MachineState → Prop} (h : _root
       exact h0 k (lt_of_lt_of_eq hl maskProg_length) ((mask_addrOf k).symm.trans ha)) m Q'
     exact ⟨(e Q).1 h, fun Q' ↦ (e Q').2⟩
 
-/-- `step_mask_raw` for the run's thread. -/
+/-- **A step of the masked host** is a step of the first one that does not leave masked code, or the address has no code and the state stays. -/
 theorem step_mask {st : MachineState} {Q : MachineState → Prop} (h : @NativeRustcX64.step1 (H.mask M) (@Host.exe (H.mask M)) st Q) :
     (ExitAt M st.pc ∧ Q st ∧ ∀ Q' : MachineState → Prop, Q' st → @NativeRustcX64.step1 (H.mask M) (@Host.exe (H.mask M)) st Q') ∨ stepOff M st Q := by
   by_cases hb : st.data.fsBase = H.tp
-  · rcases step_mask_raw (h (hb : st.data.fsBase = (H.mask M).tp)) with ⟨h1, h2, h3⟩ | h
-    · exact .inl ⟨h1, h2, fun Q' hq _ ↦ h3 Q' hq⟩
-    · exact .inr fun _ ↦ h
+  · rcases h (hb : st.data.fsBase = (H.mask M).tp) with h | ⟨hl, h⟩
+    · exact .inr fun _ ↦ .inl h
+    · rcases step_mask_raw h with ⟨h1, h2, h3⟩ | h
+      · exact .inl ⟨h1, h2, fun Q' hq _ ↦ .inr ⟨hl, h3 Q' hq⟩⟩
+      · exact .inr fun _ ↦ .inr ⟨hl, h⟩
   · exact .inr fun h ↦ absurd h hb
 
 /-- **A run of the masked host** is a run of the first one that does not step past `M`. -/
@@ -261,7 +264,7 @@ theorem eventually_unmask {P : MachineState → Prop} {st : MachineState} (h : E
     · exact .step _ mid hs ih
 
 /-- **A step that is not at masked code** is a step of the masked host. -/
-theorem rawOff.mask {st : MachineState} {Q : MachineState → Prop} (h : rawOff M st Q) : _root_.step1 (@Host.exe (H.mask M)) st Q := by
+theorem mask_step1 {st : MachineState} {Q : MachineState → Prop} (h : ¬ ExitAt M st.pc ∧ _root_.step1 Host.exe st Q) : _root_.step1 (@Host.exe (H.mask M)) st Q := by
   obtain ⟨m, a⟩ := st
   obtain ⟨hx, h⟩ := h
   obtain ⟨k, hl, ha, hz, hM⟩ : ∃ k, k < Host.prog.length ∧ Host.addrOf k = a ∧ 0 < Host.layout.size k ∧ ¬ M k :=
@@ -276,8 +279,9 @@ theorem rawOff.mask {st : MachineState} {Q : MachineState → Prop} (h : rawOff 
   rw [mask_labels, show (H.mask M).layout.size k = _ from mask_size k, mask_addrOf]
   exact h'
 
-/-- `rawOff.mask` for the run's thread. -/
-theorem stepOff.mask {st : MachineState} {Q : MachineState → Prop} (h : stepOff M st Q) : @NativeRustcX64.step1 (H.mask M) (@Host.exe (H.mask M)) st Q := fun hb ↦ (h (hb : st.data.fsBase = H.tp)).mask
+/-- **A step that does not leave masked code** is a step of the masked host. -/
+theorem stepOff.mask {st : MachineState} {Q : MachineState → Prop} (h : stepOff M st Q) : @NativeRustcX64.step1 (H.mask M) (@Host.exe (H.mask M)) st Q := fun hb ↦
+  (h (hb : st.data.fsBase = H.tp)).imp id fun h ↦ ⟨h.1, mask_step1 h.2⟩
 
 /-- **The two runs are the same**: a run of the masked host is a run of the first one that does not step from `M`, and the other way round. So a fact on the
 masked host is a fact on the first host's own steps. -/
@@ -287,28 +291,37 @@ theorem eventually_mask {P : MachineState → Prop} {st : MachineState} : Eventu
   | done s hp => exact .done _ hp
   | step s mid hs _ ih => exact .step _ mid hs.mask ih
 
-/-- **A run that does not step from a state of `Bad`**, if each address of such a state is masked. -/
-theorem eventually_guarded {Bad P : MachineState → Prop} (hB : ∀ st, Bad st → ExitAt M st.pc) {st : MachineState} (h : Eventually (@NativeRustcX64.step1 (H.mask M) (@Host.exe (H.mask M))) P st) :
-    Eventually (fun st next ↦ st.data.fsBase = Host.tp → ¬ Bad st ∧ _root_.step1 Host.exe st next) P st := by
+/-- **A run that does not step from a state of `Bad`**, if each address of such a state is masked and is no entry of the library. -/
+theorem eventually_guarded {Bad P : MachineState → Prop} (hB : ∀ st, Bad st → ExitAt M st.pc ∧ ¬ Host.library.entry st.pc) {st : MachineState}
+    (h : Eventually (@NativeRustcX64.step1 (H.mask M) (@Host.exe (H.mask M))) P st) :
+    Eventually (fun st next ↦ st.data.fsBase = Host.tp → ¬ Bad st ∧ Host.step st next) P st := by
   have h1 := eventually_unmask h
   clear h
   induction h1 with
   | done s hp => exact .done _ hp
-  | step s mid hs _ ih => exact .step _ mid (fun ht ↦ ⟨fun hb ↦ (hs ht).1 (hB s hb), (hs ht).2⟩) ih
+  | step s mid hs _ ih =>
+    refine .step _ mid (fun ht ↦ ?_) ih
+    rcases hs ht with h | h
+    · exact ⟨fun hb ↦ (hB s hb).2 h.1, .inl h⟩
+    · exact ⟨fun hb ↦ h.2.1 (hB s hb).1, .inr ⟨h.1, h.2.2⟩⟩
 
 /-- A run of the thread, from a state with its base, needs no guard: no step changes the base. -/
 theorem eventually_unguard {I P : MachineState → Prop} {s : MachineState} (hb : s.data.fsBase = Host.tp)
-    (h : Eventually (fun st next ↦ st.data.fsBase = Host.tp → I st ∧ _root_.step1 Host.exe st next) P s) :
-    Eventually (fun st next ↦ I st ∧ _root_.step1 Host.exe st next) P s := by
+    (h : Eventually (fun st next ↦ st.data.fsBase = Host.tp → I st ∧ Host.step st next) P s) :
+    Eventually (fun st next ↦ I st ∧ Host.step st next) P s := by
   induction h with
   | done s h => exact .done s h
-  | step s mid hs _ ih => exact .step s _ ⟨(hs hb).1, step1_fsBase (hs hb).2⟩ fun t ht ↦ ih t ht.1 (ht.2.trans hb)
+  | step s mid hs _ ih => exact .step s _ ⟨(hs hb).1, stepOn_fs (hs hb).2⟩ fun t ht ↦ ih t ht.1 (ht.2.trans hb)
 
 /-- The direction flag's premise goes to the masked host. -/
 theorem DfKept.mask (h : DfKept) : @DfKept (H.mask M) := fun s Q hs ↦ by
   rcases step_mask hs with ⟨-, hq, hs⟩ | hs
   · exact hs _ ⟨hq, rfl⟩
-  · exact stepOff.mask fun hb ↦ ⟨(hs hb).1, h s Q (fun _ ↦ (hs hb).2) hb⟩
+  · refine stepOff.mask fun hb ↦ ?_
+    have h' := h s Q (fun _ ↦ (hs hb).imp id fun h ↦ ⟨h.1, h.2.2⟩) hb
+    rcases hs hb with h1 | h1
+    · exact .inl ⟨h1.1, (h'.resolve_right fun h ↦ h.1 h1.1).2⟩
+    · exact .inr ⟨h1.1, h1.2.1, (h'.resolve_left fun h ↦ h1.1 h.1).2⟩
 
 /-- **A function with no masked directive is placed where it was.** A directive without size is never replaced. -/
 theorem Placed.mask {F : List Directive} {k : Nat} (h : Placed F k) (hM : ∀ i < F.length, 0 < Host.layout.size (k + i) → ¬ M (k + i)) :
