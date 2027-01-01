@@ -148,12 +148,13 @@ whose memory holds `F` as `d` does, and none of its writes (an instruction's wri
 footprint) is a byte of `F`, so none of the entries that join its buffer is (`can_step`). The step is
 - an instruction, at no place of the C library, with its entries (`Changed`);
 - or a call of the C library by its contract (`Call`), from any state `g` of the library in `Lg`, neither the
-  `syscall` nor a `pthread_create`, whose footprint holds no byte the library owns and which takes nothing from the
-  library: the library owns every byte after it that it owned before (it may take bytes, as `free`), and the bytes it
-  owned before and after are kept. Its entries on the bytes the library owns after it land at once, so the thread's
-  view agrees with the call's end outside those bytes; `R` does not look at them (a library state in `Lg` after it).
-  The call returns (an end at which every guarantee of it holds), the bytes it may write are listed, and every post
-  that its ends within `R` meet, it guarantees. -/
+  `syscall` nor a `pthread_create`, whose footprint holds no byte the library owns. It has an end at which every
+  guarantee of it holds and which takes no byte from the library (the library owns after it every byte it owned
+  before: `free` gives bytes to the library, an allocation's failure takes none), so the thread can always step
+  there, whatever the other buffers hold (`Step.exec`'s guard). Its other ends may take bytes, but none of `F`, and
+  the library's bytes may change (its frame). Its entries on the bytes the library owns after it land at once, so
+  the thread's view agrees with the call's end outside those bytes; `R` does not look at them (a library state in
+  `Lg` after it). The bytes it may write are listed, and every post that its ends within `R` meet, it guarantees. -/
 def StepAt (tb : BitVec 64) (F : BitVec 64 → Prop) (R : DataMem → DataMem → Prop) (Lg : G → Prop)
     (s : MachineState) (P : MachineState → Prop) : Prop :=
   (¬ lib s.pc ∧ ∀ d : DataMem, R s.data.dmem d → stepS Host.exe (view s d) fun st _ ws ↦
@@ -162,11 +163,11 @@ def StepAt (tb : BitVec 64) (F : BitVec 64 → Prop) (R : DataMem → DataMem �
   (lib s.pc ∧ s.pc ≠ Kraken.label! "syscall" ∧ ∀ (g : G) (d : DataMem), Lg g → R s.data.dmem d →
     (∀ g' st' o, ¬ Spawn tb g (view s d) g' st' o) ∧ (∀ q, Call.wr tb g (view s d) q → ¬ F q) ∧
       (∀ q, Call.wr tb g (view s d) q → ¬ Call.own g q) ∧
-      (∃ g' st', ∀ Q, Call.call tb g (view s d) Q → Q g' st') ∧
+      (∃ g' st', (∀ q, Call.own g q → Call.own g' q) ∧ ∀ Q, Call.call tb g (view s d) Q → Q g' st') ∧
     (∃ wl : List (BitVec 64), ∀ q, Call.wr tb g (view s d) q → q ∈ wl) ∧
     (∀ g' d₁ d₂ d₃, Lg g' → R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃) ∧
-    ∀ Q : G → MachineState → Prop, (∀ g' st, (∀ q, Call.own g q → Call.own g' q) → EndIn R P st →
-      Keeps (fun q ↦ F q ∨ (Call.own g q ∧ Call.own g' q)) d st.data.dmem → Q g' st) → Call.call tb g (view s d) Q)
+    ∀ Q : G → MachineState → Prop, (∀ g' st, (∀ q, F q → Call.own g q → Call.own g' q) → EndIn R P st →
+      Keeps F d st.data.dmem → Q g' st) → Call.call tb g (view s d) Q)
 
 omit [Host] in
 /-- An end of a step within `R` stays one when its memory changes to a memory `R` relates to as well. -/
@@ -499,12 +500,11 @@ theorem can_step_buf (hsys : lib (Kraken.label! "syscall"))
     show FlushAt Host.exe t.st ∨ t.st.pc = Kraken.label! "syscall" ↔ _
     exact ⟨fun h ↦ h.elim hfl.1 fun h ↦ absurd h hns, fun h ↦ .inl (hfl.2 h)⟩
   -- What a successor from a view `d` at which the thread stands, the library's state going from `g` to `g'`,
-  -- gives: the library owns after it every byte it owned before, `R` does not look at the bytes it owns after a
-  -- library call, and the entries of a call name distinct bytes.
+  -- gives: `R` does not look at the bytes the library owns after a library call, and the entries of a call name
+  -- distinct bytes.
   let Goal : DataMem → G → G → MachineState × List Ent → Prop := fun d g g' x ↦
     (arch lib Call Spawn).view d x.2 = x.1.data.dmem ∧ EndIn R mid x.1 ∧ Keeps F d x.1.data.dmem ∧
       (∀ e ∈ x.2, (arch lib Call Spawn).now t.st g' e = false → ∀ y ∈ e.bytes, ¬ F y.1) ∧
-      (∀ q, Call.own g q → Call.own g' q) ∧
       (lib t.st.pc → Lg g' → ∀ d₁ d₂ d₃, R d₁ d₂ → (∀ q, ¬ Call.own g' q → d₃.get? q = d₂.get? q) → R d₁ d₃) ∧
       ((∀ e ∈ x.2, (arch lib Call Spawn).now t.st g' e = false) ∨ ((x.2.flatMap Ent.bytes).map Prod.fst).Nodup)
   have key : ∀ g d, Lg g → view t.st d = view s d → R s.data.dmem d → ∀ Q : G → MachineState × List Ent → Prop,
@@ -518,7 +518,7 @@ theorem can_step_buf (hsys : lib (Kraken.label! "syscall"))
         Q g (st, (if sfAt t.st.pc then [fenceEnt] else []) ++ entriesOf (ntAt t.st.pc) ws st.data.dmem ++ cs)
       rw [hv', hpc]
       exact stepS.mono (fun st _ ws ⟨⟨he, hk, hw⟩, _⟩ cs hcs ↦ hQ _ _ ⟨view_entries hcs _, he, hk,
-        fun e he' _ ↦ entries_off hcs hk hw e he', fun _ h ↦ h, fun h ↦ absurd (hpc ▸ h) hl,
+        fun e he' _ ↦ entries_off hcs hk hw e he', fun h ↦ absurd (hpc ▸ h) hl,
         .inl fun e _ ↦ hnow _ e⟩) (hs d hR)
     · have hl' : lib t.st.pc := hpc ▸ hl
       refine .inl ⟨hl', ?_⟩
@@ -527,8 +527,8 @@ theorem can_step_buf (hsys : lib (Kraken.label! "syscall"))
           (Call.fenced t.tb g (view t.st d)) es → Q g' (st, es)
       rw [hv']
       obtain ⟨-, hwF, hwM, -, -, hRo, hcall⟩ := hs g d hLg hR
-      refine hcall _ fun g' st hmono he hk es hes ↦ hQ _ _ ⟨hes.1, he, fun q hq ↦ hk q (.inl hq),
-        fun e he' hn y hy hF ↦ ?_, hmono, fun _ hg' d₁ d₂ d₃ ↦ hRo g' d₁ d₂ d₃ hg',
+      refine hcall _ fun g' st hmono he hk es hes ↦ hQ _ _ ⟨hes.1, he, hk,
+        fun e he' hn y hy hF ↦ ?_, fun _ hg' d₁ d₂ d₃ ↦ hRo g' d₁ d₂ d₃ hg',
         .inr (by rw [List.map_flatMap]; exact hes.2.1)⟩
       obtain ⟨a, v, f, rfl, hw⟩ := hes.2.2 e he'
       simp only [List.mem_singleton] at hy; subst hy
@@ -538,21 +538,21 @@ theorem can_step_buf (hsys : lib (Kraken.label! "syscall"))
         rw [hn] at this; cases this
       rcases hw with (hw | hw | hw) | hne
       · exact hwF a hw hF
-      · exact hno (hmono a hw)
+      · exact hno (hmono a hF hw)
       · exact hno hw
-      · exact hne (hk a (.inl hF)).symm
+      · exact hne (hk a hF).symm
   -- Every successor is an end of the step.
   have succ : ∀ g d, Lg g → view t.st d = view s d → R s.data.dmem d → ∀ g' x,
       Moves (arch lib Call Spawn) t.tb g (t.st, d) g' x → Goal d g g' x :=
     fun g d hLg hv' hR g' x hm ↦ hm.2 _ (key g d hLg hv' hR _ fun _ _ h ↦ h)
-  -- A successor exists.
+  -- A successor exists that takes no byte from the library.
   have moves : ∀ g d, Lg g → view t.st d = view s d → R s.data.dmem d →
-      ∃ g' x, Moves (arch lib Call Spawn) t.tb g (t.st, d) g' x := by
+      ∃ g' x, Moves (arch lib Call Spawn) t.tb g (t.st, d) g' x ∧ ∀ q, Call.own g q → Call.own g' q := by
     intro g d hLg hv' hR
     rcases hs with ⟨hl, hs⟩ | ⟨hl, -, hs⟩
     · obtain ⟨st0, rs0, ws0, ⟨-, cs0, hcs0⟩, hall⟩ := AllS.leaf _ _ _ (hs d hR)
       refine ⟨g, (st0, (if sfAt s.pc then [fenceEnt] else []) ++ entriesOf (ntAt s.pc) ws0 st0.data.dmem ++ cs0),
-        key g d hLg hv' hR _ fun _ _ _ ↦ trivial, fun P hP ↦ ?_⟩
+        ⟨key g d hLg hv' hR _ fun _ _ _ ↦ trivial, fun P hP ↦ ?_⟩, fun _ h ↦ h⟩
       rcases hP with ⟨hl', -⟩ | ⟨-, hP⟩
       · exact absurd (show lib s.pc from hpc ▸ hl') hl
       · have hP' : stepS Host.exe (view t.st d) fun st _ ws ↦ ∀ cs, Changed (ntAt t.st.pc) d st.data.dmem ws cs →
@@ -560,13 +560,13 @@ theorem can_step_buf (hsys : lib (Kraken.label! "syscall"))
           hP
         rw [hv', hpc] at hP'
         exact hall _ hP' cs0 hcs0
-    · obtain ⟨-, -, -, ⟨g0, st0, hleaf⟩, -, -, -⟩ := hs g d hLg hR
+    · obtain ⟨-, -, -, ⟨g0, st0, hown, hleaf⟩, -, -, -⟩ := hs g d hLg hR
       -- every address is listed, the bytes the call changes among them
       obtain ⟨es, hes⟩ := libEntries_of (W := fun q ↦ Call.wr t.tb g (view s d) q ∨ Call.own g q ∨ Call.own g0 q)
         (fd := Call.fenced t.tb g (view s d)) (m := d) (m' := st0.data.dmem)
         (wl := (List.range (2 ^ 64)).map (BitVec.ofNat 64)) fun a _ ↦
         List.mem_map.mpr ⟨a.toNat, List.mem_range.mpr a.isLt, by simp⟩
-      refine ⟨g0, (st0, es), key g d hLg hv' hR _ fun _ _ _ ↦ trivial, fun P hP ↦ ?_⟩
+      refine ⟨g0, (st0, es), ⟨key g d hLg hv' hR _ fun _ _ _ ↦ trivial, fun P hP ↦ ?_⟩, hown⟩
       rcases hP with ⟨-, hP⟩ | ⟨hl', -⟩
       · rw [hv'] at hP
         exact hleaf _ hP es hes
@@ -577,11 +577,10 @@ theorem can_step_buf (hsys : lib (Kraken.label! "syscall"))
   · by_cases hFl : FlushAt Host.exe s
     · have hb : S.buf i = [] := hcase.resolve_right (not_not_intro hFl)
       rw [hmem hb] at hv hag
-      obtain ⟨g', ⟨l, es⟩, hm⟩ := moves S.lib _ hg hv hag
+      obtain ⟨g', ⟨l, es⟩, hm, -⟩ := moves S.lib _ hg hv hag
       exact ⟨t, ht, fun a e => (by rw [hr] at e; cases e), _,
         .execD ht hr hwk (fun a v e => (by rw [hwt] at e; cases e)) hb (hdir.2 hFl) hm rfl⟩
-    · obtain ⟨g', ⟨l, es⟩, hm⟩ := moves S.lib _ hg hv hag
-      have hmono := (succ _ _ hg hv hag _ _ hm).2.2.2.2.1
+    · obtain ⟨g', ⟨l, es⟩, hm, hmono⟩ := moves S.lib _ hg hv hag
       exact ⟨t, ht, fun a e => (by rw [hr] at e; cases e), _,
         .exec ht hr hwk hwt trivial (fun h ↦ hFl (hdir.1 h)) hm fun _ _ _ _ ⟨_, x, _, ho, hno⟩ ↦
           hno (hmono x.1 ho)⟩
@@ -589,7 +588,7 @@ theorem can_step_buf (hsys : lib (Kraken.label! "syscall"))
     cases h' with
     | @exec _ g' l es ht' _ _ _ _ _ hm _ =>
       rw [ht] at ht'; cases ht'
-      obtain ⟨h1, h2, h3, h4, -, hRo, h6⟩ := succ _ _ hg hv hag _ _ hm
+      obtain ⟨h1, h2, h3, h4, hRo, h6⟩ := succ _ _ hg hv hag _ _ hm
       -- the view after the step, byte by byte: the end's memory, or at a byte the library owns after the call
       -- (where an entry landed at once) what the view held before
       have hpt : ∀ q, ((S.set i { t with st := l } ((arch lib Call Spawn).view S.mem
