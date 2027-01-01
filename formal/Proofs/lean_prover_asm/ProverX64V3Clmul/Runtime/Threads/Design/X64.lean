@@ -373,7 +373,9 @@ def startW [Kraken.Labels] (pc : Int64) (m : MachineData) (q : BitVec 64) : Prop
 def keyOf (m : MachineData) : Nat := ((reg m .rdi).setWidth 32).toNat
 
 /-- **The pthread and `atexit` calls of a worker's start**, each one step of its contract (`LibCallAt`), `B` the
-live blocks and `K` the live pthread keys of the library's state; all keep every live block and key but as said:
+live blocks and `K` the live pthread keys of the library's state; all keep every live block and key but as said,
+and hand no byte of the library's to the caller: each byte the library owns before the call it owns after (its
+internal allocations, `atexit`'s record and a new key's data, stay its own):
 
 - `__cxa_thread_atexit_impl(dtor, obj, dso)`: nothing more (`RtCallIn`'s clause, `ATEXIT-OWN`);
 - `pthread_self()`: any word; `pthread_setname_np(h, name)`: `name` a string of at most 15 bytes and its zero, the
@@ -384,7 +386,8 @@ live blocks and `K` the live pthread keys of the library's state; all keep every
 def StartCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (B : G → BitVec 64 → Nat → Prop)
     (K : G → Nat → Prop) (g : G) (st : MachineState) (P : G → MachineState → Prop) : Prop :=
   let no : MachineData → BitVec 64 → Prop := fun _ _ ↦ False
-  let keep : G → MachineData → MachineData → Prop := fun g' _ _ ↦ LiveKept B K (fun _ ↦ False) g g'
+  let keep : G → MachineData → MachineData → Prop := fun g' _ _ ↦
+    LiveKept B K (fun _ ↦ False) g g' ∧ ∀ q, C.own g q → C.own g' q
   LibCallAt rt C "__cxa_thread_atexit_impl" no no no (fun _ ↦ True) keep g st P ∨
   LibCallAt rt C "pthread_self" no no no (fun _ ↦ True) keep g st P ∨
   LibCallAt rt C "pthread_setname_np" (fun m ↦ InRange (reg m .rsi) 16) no no
@@ -392,7 +395,8 @@ def StartCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (C : LibCalls G) (B : 
       ∃ i < 16, m.dmem.get? (reg m .rsi + BitVec.ofNat 64 i) = some 0) keep g st P ∨
   LibCallAt rt C "pthread_setspecific" no no no (fun m ↦ K g (keyOf m)) keep g st P ∨
   LibCallAt rt C "pthread_key_delete" no no no (fun m ↦ K g (keyOf m))
-    (fun g' m m' ↦ LiveKept B K (· = keyOf m) g g' ∧ (reg m' .rax).setWidth 32 = 0) g st P ∨
+    (fun g' m m' ↦ LiveKept B K (· = keyOf m) g g' ∧ (∀ q, C.own g q → C.own g' q) ∧ (reg m' .rax).setWidth 32 = 0)
+    g st P ∨
   LibCallAt rt C "pthread_key_create" no (fun m ↦ InRange (reg m .rdi) 4) no
     (fun m ↦ Mapped m.dmem (reg m .rdi) 4 ∧ NoWrap (reg m .rdi) 4 ∧ GotApart (reg m .rdi) 4 ∧
       ∀ q, InRange (reg m .rdi) 4 q → ¬ scratchRet m rt.budget q)
@@ -442,7 +446,9 @@ def Handed {G : Type} (C : LibCalls G) (B : G → BitVec 64 → Nat → Prop) (O
 and `K` the live keys of the library's state; all keep every live key, and every live block but as said:
 
 - `free(p)`: `p` null, or the live block of `n` bytes at `p`, data memory, not wrapping, off the stack, none of it
-  the library's; the block is live no more and the library's (`FreeIn`);
+  the library's; the block is live no more and the library's (`FreeIn`), and every byte the library owned before it
+  still owns: it hands none to the caller. Memory that it unmaps counts as still its own: nothing of the program's may
+  touch it, and only the library maps it again, so the clause holds with `munmap` too;
 - `malloc(n)`, `n > 0`: RAX null, or a block of `n` bytes handed out, aligned to 16 (`RtCallIn`'s clause);
 - `calloc(k, s)`: RAX null, or a block of `k * s` bytes handed out, aligned to 16, all zero (`CallocIn`);
 - `realloc(p, n)`, `p` the live block of `n0` bytes, `n > 0`: RAX null and the old block as it was, or a block of
@@ -461,8 +467,9 @@ def AllocCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (A : AllocEntries) (C 
   LibCallAt rt C A.free (oldBlk B g) (oldBlk B g) no
     (fun m ↦ reg m .rdi = 0 ∨ ∃ n, B g (reg m .rdi) n ∧ Mapped m.dmem (reg m .rdi) n ∧ NoWrap (reg m .rdi) n ∧
       ∀ i < n, ¬ scratchRet m rt.budget (reg m .rdi + BitVec.ofNat 64 i) ∧ ¬ C.own g (reg m .rdi + BitVec.ofNat 64 i))
-    (fun g' m _ ↦ others (· = reg m .rdi) g' ∧ (reg m .rdi ≠ 0 → ∀ n, B g (reg m .rdi) n →
-      (∀ n', ¬ B g' (reg m .rdi) n') ∧ ∀ i < n, C.own g' (reg m .rdi + BitVec.ofNat 64 i))) g st P ∨
+    (fun g' m _ ↦ others (· = reg m .rdi) g' ∧ (∀ q, C.own g q → C.own g' q) ∧
+      (reg m .rdi ≠ 0 → ∀ n, B g (reg m .rdi) n →
+        (∀ n', ¬ B g' (reg m .rdi) n') ∧ ∀ i < n, C.own g' (reg m .rdi + BitVec.ofNat 64 i))) g st P ∨
   LibCallAt rt C A.malloc no no no (fun m ↦ 0 < (reg m .rdi).toNat)
     (fun g' m m' ↦ others (fun _ ↦ False) g' ∧
       (reg m' .rax ≠ 0 → Handed C B (fun _ ↦ False) g g' m' (reg m' .rax) (reg m .rdi).toNat 16)) g st P ∨
