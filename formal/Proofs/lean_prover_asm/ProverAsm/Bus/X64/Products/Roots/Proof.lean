@@ -462,7 +462,7 @@ public theorem root_part [Host] {rt : Runtime} {S Sr : Nat} {σ : RtState} {T : 
   have H := home_of hC (by omega)
   have hps := psIn g m0
   have hdp := Begin.depth_lt H hC
-  have Rc : RoAt S σ T pool wp tb cell sc (taken g) (Kit.written g m0) m0 [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] := (ro_of hC hC.constants).sub fun r hr ↦ List.mem_append_left _ (List.mem_append_right _ hr)
+  have Rc : RoAt S σ T pool wp tb cell sc (taken g) (Kit.written g m0) m0 [(TranscriptTier.rcAddr, TranscriptTier.rcSize)] := (ro_of hC ⟨hC.constants.1, hC.constants.2.1⟩).sub fun r hr ↦ List.mem_append_left _ (List.mem_append_right _ hr)
   have hrc : TranscriptTier.RcAt m0.dmem := hC.pre.2.2.2.2.2.2.2.2.1.2.2
   have hpl := hC.proof
   have stop : ∀ c st', Reaches ⟨m, Host.addrOf (k + 1207)⟩ c → c.pc = Kraken.label! TranscriptTier.reserveSym → Reaches c st' → AllocAbort st' →

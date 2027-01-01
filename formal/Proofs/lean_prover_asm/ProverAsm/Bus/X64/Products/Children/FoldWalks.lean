@@ -16,7 +16,7 @@ and from there the fold of their results at the second.
 
 namespace ProverAsm.Bus.X64.Products.Children
 
-open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg
+open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg ProverAsm.Bus.X64.Products.Kit
 open ProverAsm.Bus.X64.ProductsInto.Kernel (xo)
 open ProverX64V3Clmul.Bus.GkrProveProductsWith (code jumpTargets)
 
@@ -34,15 +34,15 @@ def chalV (a b c : RegMm) (x : Nat → Sym) : List (RegMm × List Sym) := [(a, [
 /-- **After the draws (2829).** -/
 def atC : Cut2 where
   i := 2829
-  rs := [(17, 3080)]
+  rs := [(17, frameSize)]
   regs := [(.rsp, .ptr 0 8)]
   words := [fw 1472 (lowS 0), fw 1480 (lowS 1), fw 1488 (lowS 2), fw 672 (highS 0), fw 680 (highS 1), fw 688 (highS 2)]
-  bounds := [al 1472 16, al 672 16]
+  bounds := frameBounds [(1472, 16), (672, 16)]
 
 /-- **The head of turn `t`.** Region 1 is the tree's row, its limbs the ghosts from 31 on; 30 is the number of its values. Region 2 is the table of the reduction. -/
 def atF (t : Nat) : Cut2 where
   i := 2848
-  rs := [(17, 3080), (18, 96), (19, 16)]
+  rs := [(17, frameSize), (18, 96), (19, 16)]
   regs := [(.rsp, .ptr 0 8), (.rax, .lit (16 + 104 * t)), (.rcx, .ptr 0 (2968 + 24 * t))]
   vregs := chalV .mm0 .mm1 .mm2 lowS ++ chalV .mm3 .mm4 .mm5 highS
   words := [fw (1816 + 104 * t) (.ptr 1 0), fw (1824 + 104 * t) (.var 30), ⟨2, 0, 8, .lit ProverAsm.Field.Lanes.tab0⟩, ⟨2, 8, 8, .lit ProverAsm.Field.Lanes.tab1⟩] ++
@@ -54,7 +54,7 @@ def atF (t : Nat) : Cut2 where
 /-- **The middle of turn `t` (2950).** Ghosts 26 to 28: the fold of the row's first pair; 29, 30 and 31: that XOR the fold of the second pair. -/
 def atG (t : Nat) : Cut2 where
   i := 2950
-  rs := [(17, 3080)]
+  rs := [(17, frameSize)]
   regs := [(.rsp, .ptr 0 8), (.rax, .lit (16 + 104 * t)), (.rcx, .ptr 0 (2968 + 24 * t)), (.rdx, .var 28), (.r10, .var 31)]
   words := []
   vregs := chalV .mm0 .mm1 .mm2 lowS ++ chalV .mm3 .mm4 .mm5 highS ++ [(.mm6, [.var 26, .var 27]), (.mm7, [.var 29, .var 30]), (.mm15, ProverAsm.Field.Lanes.tabV)]

@@ -184,7 +184,7 @@ theorem finish (H : Home') (hC : ProductsCall rt S σ T pool wp tb cell sc g m0)
     have hpre := hC.pre
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hreg, -, -, -, h1, h2, -⟩ := hpre
     exact ⟨h1, (hreg.1 _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)))).1.1, h2⟩
-  have hT1 : ProverAsm.Statement.TlsIndexAt st1.data.dmem (addrOf inTaskTlsIndexLabel) := (ro_of hC hC.constants).tlsIndexAt H I1.kept (List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton_self _))) hT0
+  have hT1 : ProverAsm.Statement.TlsIndexAt st1.data.dmem (addrOf inTaskTlsIndexLabel) := (ro_of hC ⟨hC.constants.1, hC.constants.2.1⟩).tlsIndexAt H I1.kept (List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton_self _))) hT0
   have hdi : reg st1.data .rdi = addrOf inTaskTlsIndexLabel := tmpl_reg hl' (show w267.S0.reg .rdi = some (.label inTaskTlsIndexLabel) by decide +kernel)
   have hf : ∀ l : List (BitVec 64 × Nat), l.filter (· ∉ ([] : List (BitVec 64 × Nat))) = l := fun l ↦ List.filter_eq_self.mpr fun _ _ ↦ by simp
   refine rt_step H (ProverX64V3Clmul.Runtime.TlsGetAddrSpec.plt htls hplt σ') hSr I1.kept hl.2.2.1 (fun h1 h2 ↦ ⟨h1, by rw [hdi]; exact hT1.1, by rw [hdi]; exact hT1.2.1, h2⟩) hr1 fun m' ⟨⟨σ'', hpost, hlive, hax, hh⟩, hdf⟩ ↦
