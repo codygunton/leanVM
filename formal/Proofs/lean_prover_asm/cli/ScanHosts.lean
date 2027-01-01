@@ -43,6 +43,9 @@ partial def isMachine : Expr → Bool
   | .mdata _ e => isMachine e
   | e => (e.getAppFn.constName?.map machineTypes.contains).getD false
 
+/-- A module of examples, by the last part of its name: a state on a model machine that meets a job's premises (`Sat`, `Example`), or entries that a text refuses (`Wrong`). -/
+def isExample (m : Name) : Bool := [`Sat, `Example, `Wrong].any (m.componentsRev.head? == some ·)
+
 structure Mod where
   name : Name
   constants : Array ConstantInfo
@@ -114,7 +117,7 @@ def main (args : List String) : IO UInt32 := do
     bad := new.foldl (·.insert ·) bad
     again := !new.isEmpty
   let all := bad
-  let hits := onMods mods fun m ↦ if allowed.any (·.isPrefixOf m.name) then #[] else m.constants.filterMap fun c ↦
+  let hits := onMods mods fun m ↦ if isExample m.name || allowed.any (·.isPrefixOf m.name) then #[] else m.constants.filterMap fun c ↦
     if c.name.isInternalDetail || allowed.any (·.isPrefixOf c.name) then none else
       let ns := mentions all c
       if ns.isEmpty then none else some s!"{m.name}: {privateToUserName c.name}: {ns.toList.map privateToUserName}"
