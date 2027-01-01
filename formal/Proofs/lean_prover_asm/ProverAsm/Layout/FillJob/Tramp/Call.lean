@@ -112,7 +112,11 @@ theorem Ok.memcpyCall (hx : Ok O x) (hspec : x.rt.budget ≤ x.Sm) {A B : Cut2}
       (fun st2 ↦ At2 k x.m0 O.fsz (x.Out O) NoH B P' (gOf σ (A.envAt k g st.data)) st2) st1 := by
   have hk1 : Kept x.m0.dmem st1.data.dmem := hA.kept.trans (hm.kept_ro hA.wf)
   have h0A : (A.envAt k g st.data).regions[0]? = some (x.fr O, O.fsz + 8) := hA0
-  refine At2.callR hA hm hpc (memcpy_specTr hspec) ⟨⟨hpre, hx.calleeStack hrsp hk1, (by call_rule hdf)⟩,
+  have hcr : CallRule st1.data := .of (by
+    rw [hrsp, hx.fr_toNat]; have := hx.align; have := hx.fsz16; have := hx.big
+    have : x.S ≤ x.rsp0.toNat := hx.stack.1
+    omega) hdf
+  refine At2.callR hA hm hpc (memcpy_specTr hspec) ⟨⟨hpre, hx.calleeStack hrsp hk1, hcr⟩,
       fun q h ↦ h.elim (hsR q) fun h ↦ .inr (.inr (hx.calleeRet hrsp h)),
       fun q h ↦ h.elim (hdR q) fun h ↦ .inr (hx.lowStack (hx.calleeLow hrsp h))⟩ hi (σ := σ) (res := []) (resM := [])
     (p := p) (lim := lim) (clim := clim) (cp := [])

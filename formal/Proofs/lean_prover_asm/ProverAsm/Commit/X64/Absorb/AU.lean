@@ -196,8 +196,14 @@ theorem leafPre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
     (hapB : Apart out (32 * cnt) (reg m0 .rdi) builderBytes)
     (hapR : Apart out (32 * cnt) (reg m0 .rdx) (8 * xs.length))
     (hapT : ProverAsm.Statement.ApartTables out (32 * cnt) hashManyTables)
-    (hapG : ∀ l ∈ absorbGot, Apart (gotAddr l) 8 out (32 * cnt)) :
+    (hapG : ∀ l ∈ absorbGot, Apart (gotAddr l) 8 out (32 * cnt)) {σ' : RtState} (hinv : rt.Inv σ' d1.dmem)
+    (hown : ∀ a, σ'.own a → σ0.own a ∨ Unm m0 a)
+    (hOut : ∀ a, InRange out (32 * cnt) a → (m0.dmem.get? a).isSome ∧ ¬σ0.own a) :
     LeafHashPre rt Sl d1 := by
+  have hnot : ∀ a, σ'.own a → (m0.dmem.get? a).isSome → ¬σ0.own a → False := fun a ho hs hno => by
+    rcases hown a ho with hq | hq
+    · exact hno hq
+    · unfold Unm at hq; rw [Option.isNone_iff_eq_none.mp hq] at hs; cases hs
   have hrt := apre_rt h
   obtain ⟨-, -, -, hleaf, -⟩ := apre_b h
   have hPmem : (reg m0 .rdi, builderBytes) ∈ aRs m0 st np up ups fp xs := by simp [aRs, builderRegions]
@@ -226,7 +232,12 @@ theorem leafPre (h : AbsorbPreW rt S lanes σ0 st np up ups fp done first xs m0)
   unfold NoWrap at hRnw
   have hl0 : 0 < len := by rw [hlen]; exact Nat.mul_pos hc0 hlo.1
   have hro : (reg m0 .rdx + BitVec.ofNat 64 o).toNat = (reg m0 .rdx).toNat + o := toNat_add_ofNat _ _ (by omega)
-  refine ⟨hdf, stackOk_callee hrt hSl hk hrsp, fun t ht => tableAt_callee h hSl hk hrsp hmine (hBT t ht),
+  have hdr : DataRule rt (fun p => scratchRet d1 (leafHashStack Sl) p ∨ InRange (reg d1 .rcx) (32 * (reg d1 .r8).toNat) p)
+      d1 :=
+    DataRule.of_inv (CallRule.of_sub h.2.2.1 hrsp (by decide) hdf) hinv fun a ha ho => Or.elim ha
+      (fun ha => let hs := stack_ok hrt (callee_stack hrt hSl hrsp ha).1; hnot a ho hs.1 hs.2)
+      fun ha => by rw [hrcx, hr8] at ha; exact hnot a ho (hOut a ha).1 (hOut a ha).2
+  refine ⟨hdr, stackOk_callee hrt hSl hk hrsp, fun t ht => tableAt_callee h hSl hk hrsp hmine (hBT t ht),
     ⟨_, _, _, by rw [hrdi]; exact hstmt, fun hs => ?_,
     by rw [hrdx, hr8, hlen]⟩, by rw [hrdx]; have := apre_lenB h; omega, by rw [hr8]; exact hc63, ?_, ?_,
     by rw [hrcx, hr8]; exact hbufO, ?_, ?_, by rw [hrcx, hr8]; exact hapT, ?_⟩
@@ -457,7 +468,9 @@ theorem cU_leafR {tr : MachineState → (MachineState → Prop) → Prop}
     rw [l248, l256, l264, BitVec.ofNat_toNat, BitVec.setWidth_eq]
     show BinOp.apply .add .W64 (BinOp.apply .add .W64 np _) (BinOp.apply .shl .W64 (g 4) _) = _
     rw [rcx_cut0 _ _ _ (by rw [hf4]; have := apre_firstN h; omega), hf4, ← hout']
-  have hPc : LeafHashPre rt Sl s1.data := by
+  have hPc : ∀ {σ' : RtState}, rt.Inv σ' s1.data.dmem → (∀ a, σ'.own a → σ0.own a ∨ Unm m0 a) →
+      LeafHashPre rt Sl s1.data := by
+    intro σ' hinv hown
     have hNmem : (np, 32 * ((2 * st.numLeaves) >>> st.cut - 1)) ∈
         (builderRegions (reg m0 .rdi) np up ups fp st).tail := by simp [builderRegions]
     have hNB := apre_nodes h
@@ -481,6 +494,7 @@ theorem cU_leafR {tr : MachineState → (MachineState → Prop) → Prop}
       (fun t ht => hsubN ((List.pairwise_append.mp (apre_regions h).2).2.2 _ (mem_aRs_of_tail hNmem) _ (hBR t ht)))
       (fun l hl => apart_symm (hsubN (apart_symm (((apre_got h).1.1 l hl).2.2.2 _
         (mem_aRsP (mem_aRs_of_tail hNmem) (by dsimp only; rw [hcut, Nat.shiftRight_zero]; omega))))))
+      hinv hown fun a ha => ⟨(hO a ha).2.2.2.1, (hO a ha).2.2.1⟩
   -- the runtime at the call
   have hX : ∀ a, Xa m0 st np up ups fp a → ¬scratchRet m0 S a := fun a => xa_off h
   have hregOk : ∀ (r : Nat) (b : BitVec 64) (n : Nat), (cS.envAt k g s0.data).regions[r]? = some (b, n) →
@@ -492,7 +506,8 @@ theorem cU_leafR {tr : MachineState → (MachineState → Prop) → Prop}
     rtIn_leaf hrt hS hX hA hregOk hm eU_ww (by decide) (got_not_frame hrt hS hA rfl (by decide))
       ⟨hσ.1, hσ.2.1, hσ.2.2.1, fun a ho => (hσ.2.2.2 a ho).imp_right (Or.imp_right False.elim)⟩
   have hPc' : Pc s1.data := hargs s1.data
-    ⟨hrsp, hrdi, by rw [hrsi, BitVec.add_zero], hrdx, hrcx.trans hout'.symm, hr8.trans hlen.symm⟩ hPc
+    ⟨hrsp, hrdi, by rw [hrsi, BitVec.add_zero], hrdx, hrcx.trans hout'.symm, hr8.trans hlen.symm⟩
+    (hPc hσ1.1 fun a ho => (hσ.2.2.2 a ho).imp_right fun h => h.elim id False.elim)
   refine Eventually.monoR (At2.callR hA hm hpc hspec hPc' rfl (B := cU) (σ := []) (res := []) (resM := []) (p := 3)
     (lim := limF) (clim := []) (cp := []) (H' := fun _ _ => False)
     (P' := PU rt S lanes σ0 m0 (Xa m0 st np up ups fp) (Xn m0 st np up ups) st np up ups fp done first xs)

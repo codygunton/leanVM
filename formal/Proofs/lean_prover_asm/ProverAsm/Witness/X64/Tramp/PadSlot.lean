@@ -104,6 +104,8 @@ public structure PadOk (x : PadCtx) : Prop where
   tLt : x.t < 2 ^ 64
   /-- The padding has a block for every slot. -/
   lanes : 512 * x.slots ≤ x.padLen
+  /-- The slot loop's frame is 16-byte aligned: `memcpy` is called from it. -/
+  al : x.f.toNat % 16 = 0
 
 /-- **The slot loop's head** for slot `s`: RSP `f`; RAX `s`, R14 `D s + 63`, RCX `P s - D s`; the
 frame's words the task's start set; the frame, the stack below it, the column, the padding and
@@ -1060,7 +1062,8 @@ theorem slot_copy1 (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x)
     refine ⟨by rw [hrsp1]; omega, by rw [hrsp1]; omega, ?_⟩
     rw [hrsp1, scratch_eq]
     exact fun i hi ↦ hk1 _ (h.stk i (by omega))
-  refine memcpy_leaf hmc hpc ⟨hpre, hstk1, hm.df.trans h.df⟩
+  refine memcpy_leaf hmc hpc ⟨hpre, hstk1, ProverAsm.Runtime.CallRule.of
+    (by rw [hrsp1, F_toNat hx]; have := hx.al; have := hx.fS; omega) (hm.df.trans h.df)⟩
     (fun q hq ↦ by
       rw [hrsi1, hlen] at hq
       exact hin.src hx N (o := 0) (n' := x.h s) (by omega) (by rw [BitVec.add_zero]; exact hq))
@@ -1261,7 +1264,8 @@ theorem slot_tail (hp : Placed code k) (hmc : rt.budget ≤ x.S) (hx : PadOk x) 
       Apart (reg st5.data .rdi) (reg st5.data .rdx).toNat (rspOf st5.data) 8
     rw [hrdi5, hrsi5, hrdx5, hrsp5]
     exact ⟨st0, dstMap, srcMap, nwD', nwP', apDP', apDF⟩
-  refine memcpy_leaf hmc hpc5 ⟨hpre, stS, hm5.df.trans M.df⟩
+  refine memcpy_leaf hmc hpc5 ⟨hpre, stS, ProverAsm.Runtime.CallRule.of
+    (by rw [hrsp5, F_toNat hx]; have := hx.al; have := hx.fS; omega) (hm5.df.trans M.df)⟩
     (fun q hq ↦ by rw [hrsi5, hrdx5] at hq; exact hin.src hx N (by omega) hq)
     (fun q hq ↦ by rw [hrdi5, hrdx5] at hq; exact (hin.dst h.slot (by omega) hq).2)
     (fun q hq ↦ hin.callee hrsp5 hq) fun st6 hpc6 hrsp6 ⟨hut, hdf6⟩ ↦ ?_
