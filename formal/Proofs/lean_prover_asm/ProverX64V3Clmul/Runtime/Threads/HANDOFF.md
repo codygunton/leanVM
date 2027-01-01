@@ -400,6 +400,18 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   (`KeepOn`) is at `StartSafeAt` at `M`: `RunsAt`, or an end of `StartEnd` (`refused`, `alloc`, `ready` at directive
   51 with RSP `sp - 376`, R14 `p`, R13 `0`, `WORKER_ID`, `IN_TASK`, `CURRENT`, the entry's handle and `Once` word, the
   count `c + 2`, `c ≤ x0`, `DTORS ≠ 0`). TLS through `blockOf tb o` only.
+- **The count and the rely** (worker `ThreadStart6`, approved by Main): the count at the entry is `x0 + 1` (the box's
+  reference and the others' `x0`, the `JoinHandle` that `pool()` drops after the spawn), `x0 + 3 < 2 ^ 63`; the
+  thread's two at the end are `CURRENT`'s (ts 9) and the record's (loop head 27, kept by `initialize`); the box's is
+  dropped at ts 60. `StartSafe`'s docstring has the derivation. New premises: `StartHyp Call Lg R (StartKept …)
+  (StartWr …)` (R reflexive, transitive, keeps the thread's stack and TLS block, the box, the closure's 56 bytes, the
+  workers' array and length, the record's handle and `Once` word; keeps `DTORS ≠ 0`; holds after equal writes to
+  `StartWr`; ignores the library's bytes), `StartWr` apart from `F`, and `CountOn r i F tp o n M` with `o n = x0`
+  (the others' references `o k` never grow, change only at their moves, and move the count by exactly their change).
+  Both are INTERNAL premises: they are discharged where the workers are spawned, the pool's setup (`pool()`'s spawn
+  loop, `PoolInit`/`Spawn`: the main thread's only later touch of the handle is the `JoinHandle`'s drop, and it
+  writes none of `StartKept`), never left on a row (C12_09Start lists them `not checked`, "discharged at the pool's
+  setup").
 
 **Next:**
 - The calls at the cuts, by `TlsCalls`, `StartCalls`, `MemCalls` and `AllocCalls glibcAlloc` (part 3, open). Done
@@ -412,10 +424,20 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
   bytes, `F` apart from `libWr`, `Spawn` never at the place, `wl` all addresses as `eventually_runStepIn`), and its
   instances at `thread_start` 14 (TLS), 29 and 93 (`pthread_setspecific`), 49 (`memcpy`: `stepAt_mem`), 53, 56
   (`pthread_self`, `pthread_setname_np`), 66 (`free` of the box); `lazy_init`'s key calls; the hooks' 13 (TLS);
-  `register`'s TLS, `pthread_setspecific` and allocations; the loop head's 11 (TLS).
+  `register`'s tail call of `__cxa_thread_atexit_impl` (its TLS, `pthread_setspecific` and allocations are the
+  fallback, not reached); the loop head's 11 (TLS).
   `drop_glue<[Box<dyn FnOnce()+Send>]>` (hooks 72) is ingested as `Runtime.DropBoxFnOnceSlice` on lane B's
-  `prover-fv/worker/a/ingest-drop` 414031583d (after merging: `builds/fix-place-index`, `inventory.py`); `register`, `SpawnHooks::drop` (with
-  its first word `0`) and `OnceLock::initialize` (loop head 247) still need walks.
+  `prover-fv/worker/a/ingest-drop` 414031583d (after merging: `builds/fix-place-index`, `inventory.py`). It IS
+  reached (`hkVec0` goes from 35 to the call at 72 with RSI, the length, `0`), so it needs its walk from a length `0`
+  (its loop not entered).
+- **The callees' walks** (`Start/Callees.lean`, worker `ThreadStart6`): `register` is `Runtime/Register.lean`'s
+  `head`/`tail` (a tail call of `__cxa_thread_atexit_impl`, the slot not `0`: one `StartCalls` call); `SpawnHooks::drop`
+  from a `0` word is `ProverAsm.Runtime.Spawn.HooksDrop.wEntry`; `OnceLock<Thread>::initialize` is walked there
+  (`iHead`, `iRet`). **Open:** a new worker's record is not complete, so the start calls futex `Once::call`
+  (`Isa/OnceCall`, ingested) from `initialize` (16), which calls the `call_once_force` closure of
+  `OnceLock<Thread>::initialize` through the vtable `.Lanon.607ba1a7bd7acfc380732952602b524f.11`. That closure is
+  NOT ingested (lane B), and `Once::call` has no walk in the threads' model (`lock cmpxchg` of the `Once` word, the
+  closure, the swap to COMPLETE `0`, the futex wake when a waiter queued: a `syscall`).
 - `start_safe`: a `StepAt` variant whose library steps depend on `g` (keys live, through `Lg`). It fixes its own
   bytes as `DrainEnds` does (`ThreadsAt`, `ErrnoCalls`, `OwnApart`).
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`, records
