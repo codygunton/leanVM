@@ -14,6 +14,7 @@ import ProverAsm.Heavy
 `WalkMemPost.recorded`: where a call of `walk::<Mem>` succeeds, the `Run`'s `RowSet` holds the six tables that `record` makes of the steps before the call and of the walk's own.
 
 - `walkEmits_pc`: each step of a walk is of an instruction of the plan; `walk_steps_le`: a walk ends within the step limit.
+- `counts_reached`, `steps_counted`: so the steps before a walk are of the plan's instructions too, as the run's counts are theirs.
 -/
 
 namespace ProverAsm.Model.Execute
@@ -75,6 +76,30 @@ theorem walk_steps_le (plan : Plan) (stop : Stop) (ks : Array KeccakState) (m : 
     exact hr
 termination_by maxSteps - r.steps
 decreasing_by omega
+
+/-- **The interpreter counts no instruction past the plan's**: each step counts its own pc, which the loop's head bounds. -/
+theorem counts_reached {plan : Plan} (hpos : 0 < plan.prog.size) {s t : WalkState T} (h : ProverAsm.Model.Segments.Reaches (ProverAsm.Model.Segments.execInterp plan) s t)
+    (hs : ∀ i, plan.prog.size ≤ i → s.2.1.bytecodeCount i = 0) : ∀ i, plan.prog.size ≤ i → t.2.1.bytecodeCount i = 0 := by
+  induction h with
+  | refl => exact hs
+  | @step s u _ hh hw _ ih =>
+    refine ih fun i hi ↦ ?_
+    have hh : walkHead plan s.2.1 = .ok false := hh
+    have hw : walkStep plan s.2.2 s.1 s.2.1 = .ok u := hw
+    have := walkHead_pc_le hh
+    rw [walkStep_bc hw]
+    show (if i = s.2.1.pc then s.2.1.bytecodeCount i + 1 else s.2.1.bytecodeCount i) = 0
+    rw [ite_eq_right (by omega)]
+    exact hs i hi
+
+omit [GPowTable T] in
+/-- **The steps that the counts count are of the plan's instructions**, where no other instruction is counted. -/
+theorem steps_counted {plan : Plan} {x : WalkState T} {es : List ProverAsm.Model.Trace.Emit} (hc : x.2.1.bytecodeCount = ProverAsm.Model.Trace.esBc es)
+    (h0 : ∀ i, plan.prog.size ≤ i → x.2.1.bytecodeCount i = 0) : ∀ e ∈ es, e.pc.toNat < plan.prog.size := fun e he ↦ Nat.lt_of_not_le fun hle ↦ by
+  have h1 := h0 _ hle
+  rw [hc] at h1
+  have : 0 < ProverAsm.Model.Trace.esBc es e.pc.toNat := List.countP_pos_iff.2 ⟨e, he, decide_eq_true rfl⟩
+  omega
 
 end
 
