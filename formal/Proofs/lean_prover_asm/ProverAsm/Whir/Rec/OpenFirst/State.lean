@@ -90,6 +90,7 @@ structure RowsWritten [Kraken.Labels] (rt : Runtime) (S : Nat) (σ : RtState) (T
   count : FrWord m0 80 qs.length m
   rbp : (reg m .rbp).toNat = qs.length
   r12 : (reg m .r12).toNat = cutOf (dom a)
+  r14 : (reg m .r14).toNat = 64 * qs.length
 
 end
 
