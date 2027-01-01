@@ -2,6 +2,7 @@ module
 
 public import ProverAsm.Bus.X64.Balance.CutState
 public import ProverAsm.Whir.Rec.Kit.Callee
+public import ProverAsm.Whir.Rec.Kit.Frame
 import ProverAsm.Transcript.X64Tier.Common
 import ProverAsm.Heavy
 
@@ -9,6 +10,7 @@ import ProverAsm.Heavy
 # What the cuts of `leaf::prove_balance` keep, across a step
 
 - `AtEntry.home`: the entry gives what the steps of a body need (`Home`).
+- `AtEntry.args`: the stack arguments are off all that the call writes.
 - `Body.walk`, `Body.rtCall`, `Body.dispatch`: a cut's `Body` after the body's own writes, after a call into the runtime, after a call of a function that dispatches. The bytes that stay are in `CallKept.own_keep_rt`,
   `own_keep_disp`, `stk_keep_rt` and `stk_keep_disp`.
 - `Body.inputs`: the inputs are as at the entry.
@@ -68,6 +70,33 @@ theorem AtEntry.home (h : AtEntry c) : Home c.rt c.S c.σ c.T c.pool c.wp c.tb c
     taskOff := ⟨Fragment.not_scratchRet_of_offStack hrt.1 (hrw _ htask).1 hin, fun hx ↦ (inRegions_app.mp hx).elim (fun hx ↦ hsc _ hx ⟨_, List.mem_append_left _ htask, hin⟩) fun ⟨r, hr, hq⟩ ↦
       not_both_of_apart ((List.pairwise_append.mp hpw).2.2 r (List.mem_cons_of_mem _ (sub r hr)) _ (List.mem_singleton_self _)) (hrw r (rw' r hr)).1.1 (hrw _ htask).1.1 hq hin⟩
     taskPool := ⟨fun hx ↦ (hsh _ (.inl (.inl hx))).2.2.2 (inRegions_app.mpr (.inr ⟨_, List.mem_append_left _ htask, hin⟩)), fun hT ↦ htb ▸ (hready.2.2.2.1 hT).1⟩ }
+
+/-- **The stack arguments**: eight words above the return address, which no step writes. -/
+theorem AtEntry.args (h : AtEntry c) : Args c.σ c.T c.pool c.wp c.tb c.cell c.sc c.a.ps.heap.blocks (balancePs c.m0) c.m0 64 := by
+  have H := h.home
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hro, -, hsc, -, ⟨-, -, -, hsh, -, -⟩, -, -, -, -, -, -⟩ := h.call.pre
+  have htb := h.call.tbs
+  rw [htb] at hro hsc hsh
+  obtain ⟨⟨hrw, hpw⟩, -, -⟩ := hro
+  have hmap := h.call.inputs.args
+  have hr0 : (off (rspOf c.m0) 8, 64) ∈ (off (rspOf c.m0) 8, 64) :: ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) ++ [(c.tb + addrOf inTaskDtpoffLabel, 1)] := List.mem_cons_self
+  have hpw' := (List.pairwise_cons.mp (List.cons_append ▸ hpw)).1
+  refine ⟨h.call.inputs.top, hmap, fun i hi ↦ ?_, fun i hi he ↦ ?_⟩
+  · have hin : InRange (off (rspOf c.m0) 8) 64 (off (off (rspOf c.m0) 8) i) := inRange_lt' hi
+    have hs : ∀ q, InRange (off (rspOf c.m0) 8) 64 q → ¬ InRegions (c.sc.regions c.T) q := fun q hq hx ↦ hsc q hx ⟨_, List.mem_append_left _ hr0, hq⟩
+    refine ⟨fun hx ↦ ?_, fun hx ↦ ?_, fun ⟨r, hr, hx⟩ ↦ ?_⟩
+    · rcases hx with hx | hx | ⟨j, hj, hx⟩
+      · exact (hrw _ hr0).2.1 i hi hx
+      · exact not_none_of_some (hmap i hi) hx
+      · exact hs _ hin (line_region hj hx)
+    · rcases hx with hx | hx | ⟨j, hj, hx⟩
+      · exact (hsh _ (.inl hx)).2.2.2 (inRegions_app.mpr (.inr ⟨_, List.mem_append_left _ hr0, hin⟩))
+      · exact (hsh _ (.inr hx)).2.2.2 (inRegions_app.mpr (.inr ⟨_, List.mem_append_left _ hr0, hin⟩))
+      · exact hs _ hin (cell_region hj hx)
+    · have hm : r ∈ ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) ++ [(c.tb + addrOf inTaskDtpoffLabel, 1)] := List.mem_append_left _ (List.mem_cons_of_mem _ hr)
+      exact not_both_of_apart (hpw' r hm) (hrw _ hr0).1.1 (hrw r (List.mem_cons_of_mem _ hm)).1.1 hin hx
+  · have hm : (c.tb + addrOf inTaskDtpoffLabel, 1) ∈ ((reg c.m0 .rdi, 120) :: c.a.ps.regions (balancePs c.m0)) ++ [(c.tb + addrOf inTaskDtpoffLabel, 1)] := List.mem_append_right _ (List.mem_singleton_self _)
+    exact not_both_of_apart (hpw' _ hm) (hrw _ hr0).1.1 (hrw _ (List.mem_cons_of_mem _ hm)).1.1 (inRange_lt' hi) (by show InRange _ 1 (off (off (rspOf c.m0) 8) i); rw [he]; exact inRange_self Nat.zero_lt_one)
 
 /-- **The inputs are as at the entry.** -/
 theorem Body.inputs (hE : AtEntry c) (h : Body c σ' lines own δ m) (hq : c.a.inputs q) : m.dmem.get? q = c.m0.dmem.get? q := by
@@ -144,6 +173,7 @@ theorem Body.keptProof (h : Body c σ' lines own δ m) (ho : ∀ b ∈ c.a.ps.he
   · exact hK q (fun h' ↦ h'.elim (fun h' ↦ hq (.inl h')) hx) hm
 
 #guard_axioms AtEntry.home
+#guard_axioms AtEntry.args
 #guard_axioms Body.dispatch
 #guard_axioms Body.runProof
 
