@@ -55,11 +55,6 @@ def rowC307Stops : Row :=
   { id := "C3.07:stops", thm := "Deployment.C3.C307CalleeStops", work := ["C3.07"]
     stops := []
     premises := [
-      .notChecked "le" "free: Sr, Ssend: the stacks of the model, chosen; no run fixes them",
-      .notChecked "le#2" "free: Sr, Sa: the stacks of the model, chosen; no run fixes them",
-      .notChecked "le#3" "free: Sr, Sg: the stacks of the model, chosen; no run fixes them",
-      .notChecked "le#4" "free: Sg, Sw: the stacks of the model, chosen; no run fixes them",
-      .notChecked "le#5" "free: Sg, the stack of the model, chosen; grindClaimStack is a constant of the model",
       .notChecked "c1:pre.SendPre.PsCallPre" "open: PsCallPre rt Ssend σ (reg m rdi) sp bytes openings h [(reg m rsi, 24)]",
       .notChecked "c1:pre.SendPre.length" "open: bs.length = 24",
       .notChecked "c1:pre.SendPre.BytesAt" "open: BytesAt m.dmem (reg m rsi) bs",

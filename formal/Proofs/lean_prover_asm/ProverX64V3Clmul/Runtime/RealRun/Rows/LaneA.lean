@@ -20,7 +20,7 @@ open NativeRustcX64
 
 /-- **`Placed F k`** on the record's host, and `sym`'s code in the memory at the stop `stop`. -/
 def placedAt (name : String) (F : List Directive) (sym stop : String) : List Premise :=
-  [placedPremise name F, { codeAt sym stop with name := s!"+ {name}: the code in memory" }]
+  [placedPremise name F, { codeAt sym stop with name := s!"{name}: the code in memory" }]
 
 /-- A state premise whose check `check` is to come (`Check.lean`). -/
 def needs (name check : String) : Premise := Premise.notChecked name s!"needs {check} (C1210Producer)"

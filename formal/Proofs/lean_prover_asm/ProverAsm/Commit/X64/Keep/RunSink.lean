@@ -21,13 +21,13 @@ open NativeRustcX64 NativeRustcX64.Sym NativeRustcX64.Sym.Cfg LeanVM.Parameters
 open ProverAsm.Runtime ProverAsm.Runtime.MerkleInst ProverAsm.Statement.Commit ProverAsm.Statement.Commit.X64
 open ProverAsm.Statement.Keccak
 open ProverAsm.Keccak.X64 (HashManySpecIn)
-open ProverAsm.Contract.Commit (SinkCodeStepsOnce SinkStepsRealizedOnce SinkWrites dispatchRo)
+open ProverAsm.Contract.Commit (SinkStepsRealizedOnceTo SinkWrites dispatchRo)
 open ProverAsm.Contract.Commit.Merkle ProverAsm.Model.Merkle
 
 @[expose] public section
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc Sx S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss Sc Sx S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64}
   {sc : Scratches} {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {kc ka ki kk kq w : Nat}
 
 /-- **The boundaries from the claim on hold after another claim's segment.** -/
@@ -44,7 +44,7 @@ theorem lateRun (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
     (hSx : Sx + Absorb.fsz ≤ Ss) {Sl : Nat} (hbl : rt.budget ≤ Sl) (hleaf : LeafHash.LeafHashSpecIn Sl)
     (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hb0 : rt.budget ≤ S0) (hHM : HashManySpecIn S0)
     (hS0 : Complete.fsz + hashManyStack S0 ≤ Sx) :
-    LateRun rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w := by
+    LateRun Stp rt Ss Sc Sx S0 σ0 T sc m0 msg pin cx a ka ki kq w := by
   obtain ⟨σp, dp, hps⟩ := hs.pins
   intro c i m b st s σ₀ hb _ hA hsees
   rcases two_or_three hb with rfl | ⟨k, rfl⟩
@@ -72,14 +72,15 @@ theorem sinkWrites_read {Base : BitVec 64 × Nat → Prop} {H0 : List (BitVec 64
     have hk : keepJ m0 4 pin q := merkleJ_hdr (hdr_of_sub (o := mbOnce) (n := 4) (by decide) hq)
     exact ⟨readJ_of_keepJ hk, off q hk⟩
 
-/-- **The sink's code realizes the published claims' steps on the window `w`, the initializer's call split.** -/
+/-- **The sink's code realizes the published claims' steps on the window `w`, the initializer's call split.** Its only stop
+is that of `calloc`'s call (`hnull`). -/
 theorem sinkStepsRealizedOnce_read (hs : RunSite rt S Ss σ0 T pool wp cell sc msg m0 4 pin cx a)
     (ha : ∀ q, InRange a cx.G0 q → InHole q) (hK : RunCode rt Ss Sc kc ka ki kk)
     (hpq : NativeRustcX64.Placed ProverX64V3Clmul.Commit.MerkleBuilderComplete.code kq)
     (hSx : Sx + Absorb.fsz ≤ Ss) {Sl : Nat} (hbl : rt.budget ≤ Sl) (hleaf : LeafHash.LeafHashSpecIn Sl)
     (hSl : leafHashStack Sl + Absorb.fsz ≤ Ss) (hb0 : rt.budget ≤ S0) (hHM : HashManySpecIn S0)
-    (hS0 : Complete.fsz + hashManyStack S0 ≤ Sx) :
-    SinkStepsRealizedOnce InHole (dispatchRo T) Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a)
+    (hS0 : Complete.fsz + hashManyStack S0 ≤ Sx) (hnull : ∀ st, ClaimNull (Once.boxCalls kk) st → Stp st) :
+    SinkStepsRealizedOnceTo Stp InHole (dispatchRo T) Host.exe rt Ss (keepSink m0) (readJobP cx σ0 T sc 4 m0 msg pin a)
       (readJ m0 4 pin) (readHeap 4 m0 pin) T (2 ^ (cx.sh.h - cx.sh.b - pin.b))
       (keepArgs m0 msg pin.b w pin.buf).firstRow cx.sh.b
       (blockRows (codeLogOf m0) (proveCommitLoc.rate m0) (rwOf m0) cx.sh.b (keepArgs m0 msg pin.b w pin.buf).lane)
@@ -89,7 +90,7 @@ theorem sinkStepsRealizedOnce_read (hs : RunSite rt S Ss σ0 T pool wp cell sc m
   intro Base H0
   refine ⟨_, _, _, _, _, _, _, _, _, ?_, sinkWrites_read (Base := Base) (H0 := H0) hs, sinkCodeStepsOnce_read hs ha hK
     (lateRun hs hK.pa hpq hSx hbl hleaf hSl hb0 hHM hS0)
-    (lateStable hs (Nat.le_trans (Nat.le_add_left _ _) hSl))⟩
+    (lateStable hs (Nat.le_trans (Nat.le_add_left _ _) hSl)) hnull⟩
   intro c i
   rw [runSegs_length]
   decide

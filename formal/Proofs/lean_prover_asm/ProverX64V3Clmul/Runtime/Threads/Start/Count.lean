@@ -220,13 +220,10 @@ theorem flush_lock_at [Host] {code : List Directive} {k j : Nat} (hp : Placed co
   exact Host.layout.instrSize_pos _
 
 /-- No place of the C library holds an instruction of placed code. -/
-theorem not_lib_at [Host] {lib : Int64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+theorem not_lib_at [Host] {lib : Int64 → Prop} (hlib : LibOffProg lib)
     {code : List Directive} {k j : Nat} (hp : Placed code k) {i : Instr} (hj : code[j]? = some (.instr i)) :
-    ¬ lib (Host.addrOf (k + j)) := fun hl ↦ by
-  have hk := Cfg.placed_infix hp hj
-  obtain ⟨pre, h1, -⟩ := Host.directivesAtAddress_addrOf hk.cons.1 (DrainWalk.size_pos hk ⟨_, rfl⟩)
-  have h2 := h1.symm.trans (hlib _ hl)
-  simp at h2
+    ¬ lib (Host.addrOf (k + j)) :=
+  hlib code k j hp (List.getElem?_eq_some_iff.mp hj).1
 
 /-- The state after the instruction of `code` at `j` from `S`, as `stepD` gives it (what `oneStep` checks). -/
 def nextOf (code : List Directive) (j : Nat) (S : SState) : SState :=
@@ -306,7 +303,7 @@ thread `i`'s step finds its buffer empty and leaves it so, so its view is memory
 `v`'s value on memory, no other byte of memory changes, the thread's registers stay, its flags are the step's, and
 it stands at the next directive. -/
 theorem rmw_mem (hsys : lib (Kraken.label! "syscall")) (hsp : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc)
-    (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = []) {code : List Directive} {k j : Nat} {rb : Reg64}
+    (hlib : LibOffProg lib) {code : List Directive} {k j : Nat} {rb : Reg64}
     {po : Int} {v : Sym} (hp : Placed code k) {as ow op e}
     (hc : code[j]? = some (.instr (.regular as ow (.lock op e)))) (hrs : RmwStep code j rb po v)
     {a : BitVec 64} {i : Nat} {S S' : Sys MachineState DataMem Ent G} {t : Thr MachineState}

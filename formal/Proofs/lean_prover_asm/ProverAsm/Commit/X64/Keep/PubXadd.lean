@@ -99,7 +99,7 @@ structure SinkAt3 [Host] (rt : Runtime) (Ss Sc S0 : Nat) (σ0 : RtState) (T : Na
     XaddBack rt Ss Sc S0 m0 msg pin cx ka kq w i m pc st
 
 section
-variable [Host] {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
+variable [Host] {Stp : MachineState → Prop} {rt : Runtime} {S Ss Sc S0 : Nat} {σ0 : RtState} {T : Nat} {pool wp cell : BitVec 64} {sc : Scratches}
   {msg : List K} {m0 : MachineData} {pin : JPins} {cx : Ctx} {a : BitVec 64} {w : Nat}
 
 /-! ## Another claim's step -/
@@ -306,7 +306,7 @@ theorem sinkAt2_segN {Nd : BitVec 64 → Prop} {ka kq : Nat}
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i
     let s' := runSteps ((segs.getD 2 []).map (liftStep c)) s
     Eventually (SegStepIn Host.exe { rt with pre := pr } Rd Wr)
-      (fun st₁ ↦ AtStop st₁ ∨
+      (fun st₁ ↦ Stp st₁ ∨
         (2 + 1 < segs.length ∧ AtomicAt Host.exe (L st₁.data.dmem) st₁ ∧
           step1 Host.exe st₁ (SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m · s')) ∨
         SinkAt3 rt Ss Sc S0 σ0 T sc m0 msg pin cx a ka kq w c i m st₁ s') st := by
@@ -314,7 +314,7 @@ theorem sinkAt2_segN {Nd : BitVec 64 → Prop} {ka kq : Nat}
   have hlen : 2 + 1 < segs.length := Nat.lt_of_lt_of_eq (show 2 + 1 < 67 by decide)
     (pSegs_length_eq cx (frameAt m0 1344) pin.np (fun j => pin.ups.getD j 0) (2 ^ codeLogOf m0) (builder0 4 m0).cut
       (keepArena σ0 T sc 4 m0 pin) (fun _ ↦ a) (winTask cx pin w) c i).symm
-  obtain ⟨x, m1, hT, hp1, hsh, hA, hloc, hin, hrun⟩ := sinkAt2_arriveN (pr := pr) hpa hpq h hS hRI hps hcx hfa hSs h2
+  obtain ⟨x, m1, hT, hp1, hsh, hA, hloc, hin, hrun⟩ := sinkAt2_arriveN (Stp := Stp) (pr := pr) hpa hpq h hS hRI hps hcx hfa hSs h2
     hsees hbl hleaf hSl hSc hb hHM hS0 hNd hRd hWr
   have hrsp : rspOf m1 = rspOf m := (Sink.rspOf_tail hT).trans rfl
   -- the return address, from `absorb`'s epilogue

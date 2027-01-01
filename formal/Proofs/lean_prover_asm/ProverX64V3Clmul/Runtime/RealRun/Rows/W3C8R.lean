@@ -155,7 +155,7 @@ def w3C806Mle : Row := Row.gid {
   stops := [entryStop leafCode, afterD "call" leafCode 5273 "entry"]
   premises := commonK ++ [
     .notChecked "le#2" "free: Sm, the evaluator's stack (Sm + fsz + 8 ≤ S)",
-    ⟨"lt", [], fun _ ↦ (.holds, "s = 0: the first arrival at 5273 is side 0's first job")⟩] ++ cutK "At2" "call" 5273 }
+    { name := "lt", stops := [], check := fun _ ↦ (.holds, "s = 0: the first arrival at 5273 is side 0's first job") }] ++ cutK "At2" "call" 5273 }
 
 /-- **C8.07, the suffix** (`BytecodeShareReturn`): the entry `m₀` and the loop's fall-through at 5321 (`C8Dec.cDone`, the three sides done). -/
 def w3C807 : Row := Row.gid {

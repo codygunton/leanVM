@@ -3,7 +3,6 @@ module
 public import ProverX64V3Clmul.Runtime.Threads.Pool.Segs
 public import ProverX64V3Clmul.Runtime.Threads.Start.Frame
 public import ProverX64V3Clmul.Runtime.Threads.Pool.Loads
-public import ProverX64V3Clmul.Runtime.Threads.Pool.WalkPc
 public meta import Elf.X64.Sym.WalkCmd
 public meta import Bridge.ProverX64V3Clmul.Code.Pool.Closure0Closure1Closure12
 public meta import ProverX64V3Clmul.Runtime.Threads.Pool.Walks
@@ -47,7 +46,7 @@ def pCuts : List Nat := [55, 56, 66, 67, 72, 75, 76, 80, 83, 86, 89, 95, 98, 102
 
 /-- **A step of a parking walk**: on the loop's frame alone, from a directive of the loop at `k` that is no cut. -/
 abbrev PAcc [Host] (k : Nat) (sp : BitVec 64) : MachineState → (MachineState → Prop) → Prop :=
-  step1AccPc (InRange (wframe sp) 80) (InRange (wframe sp) 80) k pCuts
+  Start.step1AccPc (InRange (wframe sp) 80) (InRange (wframe sp) 80) Closure0Closure1Closure12.code k pCuts
 
 /-- At `xchgb` of the parked flag, `16(%b, %i, 8)`: the flag alone, the address's base and index an alias of it. -/
 def tFlag (b i : Reg64) : SState :=
@@ -300,7 +299,7 @@ theorem wwalkP {i : Nat} {lv : List Leaf}
     (cont : AllOf (fun lf ↦ ∀ st, lf.Holds (envW f.sp u.data ret) k st → PK f st →
       Eventually (PAcc k f.sp) Q st) lv) (hi : i ∉ pCuts := by decide) :
     Eventually (PAcc k f.sp) Q u :=
-  walk_thenPc hp hi hw (envW_wf hu.pk.mapped hnw ret).toWFRo hret envW_in (fun r b n h _ ↦ envW_in r b n h) hu.pc
+  Start.walk_thenPc hp hi hw (envW_wf hu.pk.mapped hnw ret).toWFRo hret envW_in (fun r b n h _ ↦ envW_in r b n h) hu.pc
     (envW_match hu.rsp ret) (allOf_imp2 (fun _ hk hc st hh ↦ hc st hh (leaf_pk hnw hu.pk hh.1 hk)) hk cont)
 
 omit hp hnw in

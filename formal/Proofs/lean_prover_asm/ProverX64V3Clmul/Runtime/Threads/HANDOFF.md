@@ -653,10 +653,69 @@ ok; stand-ins `Mine` without `Rseq` and `DrainEnds` without `H` until a-between 
    `Woken`); `entry0`/`exited0` are on the sequential `m`, tied to the real view only by RSP/RDI (`site0_q`'s `hxm`).
    (b) `CallSince.late` + sweep: 84 files use `CallSince`, 87 `.kept`; only if (a) fails. Estimate sent to Main; wait
    for its go.
-3. **StartMid** from ThreadStart14 (a `StartAt` at each `StartPlace`).
+3. **StartMid** (ThreadStart14, a-thstart f58ad823ef): `Start.StartMid rt sp tb box tp dp p wp np num nl c st d := ∃ j, StartAt … j st d` (`st = view t.st d`, `d` the view, `c` the others' references); only `entry` exists, constructors grow with start_safe; `StartSafe` now starts from any `StartMid`. Replace the draft's opaque `StartMid` and `WorkerStartAt` by it.
 Then the row's check: `WorkerAt` at all openings of the records (no record stops at the opening store; buffers not
 visible; stops halt threads). Records on pfv-a `~/prover-fv/inputs/records/{keccak,recursion}/record.json`,
 `stops[].threads[]` (`rip`, `gpr`); the script used is `/tmp/tp16_stops.py` (nm-symbolized, libc offsets +0x28000).
+
+## Step 2, eighteenth part (worker `ThreadPool17`, branch `a-threads3`; all of `Runtime/Threads` built, not `all`)
+
+**Done** (merged fork main `a46eecd385`; the row draft `C12PoolRow` checks: `run.py draft`: ok):
+- **`DispatchAt.late`** (`090d6a469c`, `Pool/DispLate.lean`): DispatchAt at the sequential `o`/`m` and a `Late σ σ'` of
+  `o`'s memory to thread 0's real view `d₀` that keeps `OpenKeep`, `Pool::entry` and the word above the return
+  address (`hK`) ⇒ `σ'.live = σ.live`, the call view `lateView` (`m` on the site's bytes `SiteB`, `d₀` elsewhere) a
+  `Late` change of `m`, and DispatchAt at `⟨{o.data with dmem := d₀}, o.pc⟩`, `σ'`, `lateView`. `m` does NOT stay
+  sequential: `QuietOpen.same` ties the call view to the opening, and the thread proof uses QuietOpen (`opens`,
+  `others`, `quiet` with `OpenKeep`'s slots and stack) and QuietWait/`hslot` of it. Pieces: `of_late` (the
+  certificate at any `Late` change of the call's memory, given QuietOpen there: `there'`, `pre'`, `poolBar'`, `id'`),
+  `late_view`, `quietOpen_late` (first step by `step1Acc_agree` + `step1Acc_frame`, then `others`).
+- **The pool-side lemma** (next commit, same file): `late_of_idle` (Late from the idle pool's change: the converse
+  of `Late.idle`) and `DispatchAt.late_idle`. Its premises are NOT from the pool's invariant: the runtime's view at
+  `d₀` (`RtAt rt σ' d₀`, live blocks and threads the same, `own`/`kept`/`hole`: LibraryView), `d₀` = `o` outside
+  `IdleBytes ∨ statics ∨ own ∨ unmapped` (thread 0's `KeepMine`), the layout's `hidle` (each idle byte or static
+  `LateFree`, the runtime's, or the generation/entry word), `Woken`/`WorkerIdsSet` at `d₀` (`Start.once_mem`).
+- **`hlib` → `LibOffProg`** (`4bf9e4b3b7`): the library's places are off the program's placed code
+  (`Threads/WalkLib.lean`: `ProgPc`, `LibOffProg`, `walk_thenP`); walks carry their place (`WAcc`, `Acc` are
+  `step1AccP`; the parking's `PAcc` is `Start.step1AccPc`; `Pool/WalkPc.lean` removed). Internal premise `SeqOffLib`
+  (`drafts/live/SEQ-OFF-LIB.diff.md`): `SeqOffLib.Claims` (`RunStepOff`) in place of `ClaimRunIn` at the sites,
+  `SeqOffLib.Open` in `open_wake`/`site0_q`. `lib` stays a parameter (plan owner: until `Host.lib`).
+
+**Left:**
+1. Start/* still uses `Lift.eventually_stepAt_nocode`/`eventually_stepA_nocode` (old `hlib`); the start line moves
+   to `LibOffProg` (CodePc/HeadPc → `ProgPc` → `not_lib`) and drops the pair.
+2. The re-basing at moment 0 (HANDOFF 17th part, gap 2): `OffHyp.start` / `OffFrom`'s `n = 0` case as "at a
+   `WorkerAt` place" (`Pool/Off.lean`, `Pool/OffPool.lean`, `Pool/Position.lean`: `wpos_upto`), with `Start.StartMid`
+   (on main, `Start/Statement.lean:295`).
+3. `repl_next_opening` (end → `between_jobs` → next `ReplOpen`, with `DispatchAt.late_idle`); its open premises are
+   `late_idle`'s above.
+
+## Step 2, nineteenth part (worker `ThreadPool18`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done** (the row draft `C12PoolRow` checks: `run.py draft`: ok):
+- **Re-basing at moment 0** (`62b3fd6f8a`). A run may start with a worker at any `WorkerAt` place.
+  - `OffFrom`'s first case is now "moment 0, the worker not at a walked place" (`Walked0`: `WPos.free`'s or `.load`'s facts at 0, `Pool/Position.lean`).
+  - `wpos_zero` gives `WPos` at 0 from either side. `wpos_upto` and `workers_hC` take the buffer at 0 (`hb0`).
+  - `OffHyp.start`, for a worker not `Walked0`, takes one of two things:
+    - `StartOff`: before or inside its start (`StartSafe` goes on from any `Start.StartMid`; `StartOff` no longer says "at the entry"), or at its end at 51 (`startOff_end`);
+    - the parking path: `¬ Back … 0` and `PPos … 0 0` with `ParkHyp` (`worker_off_ppos`, `ppos_buf`).
+  - `offHyp_of` takes the same at `OffFs`/`OffFp`.
+  - Why `PT`'s history raises no problem: its only use is at 195 (`back195`). The generation loads of the way back (191, 192 to 195) are walked places, so a worker there at 0 is `Walked0`.
+- **`repl_next_opening`** (next commit, `Pool/NextOpen.lean`). From `DispatchAt` at the next site's sequential `o`/`m`, with thread 0 at `o`'s place and its real view `d₀` agreeing with `o` on `Mine L H` (`between_jobs`' end), it gives `DispatchAt` at thread 0's real state `view t.st d₀`, the runtime at `σ'`, and the call view `lateView`. By `late_idle`.
+  - Open premises, all internal, are the fields of `IdleView`:
+    - `rtAt`, `live`, `threads`, `own`, `kept`, `hole`: LibraryView. Ruling (a): one clause of `LibModel`. The draft, per caller, up to the library's bytes, is `drafts/live/RTVIEWS-DRAFT.md` on Lucy. It is not in Design: it waits for LIB-STEP.md and the reviewer.
+    - `idle`: ruling (c), an obligation of the end theorem on `L`, proved with `L` fixed by the setup's layout.
+    - `woken`, `ids`: `Start.once_mem`.
+    - `cover`: layout. Each mapped byte that is not the runtime's, not idle and not a static is `Mine L H`. Note that `Mine` leaves out thread 0's rseq area, which the kernel writes.
+    - `keep`: `OpenKeep` and the return word are in `Mine L H` or are the generation.
+    - `gen`, `entry`: thread 0 is their only writer between two dispatches.
+- **Row draft:** `WorkerStartAt` is restated with `Start.StartMid`, replacing the opaque `StartMid`; item G is updated and the CHAIN's re-basing is resolved.
+
+**Left:**
+1. Per worker, `OffHyp.start`'s pieces from `WorkerAt`: `StartOff` from `StartSafe` at `n = 0`, and `ParkPool` with `¬ Back … 0` on the parking path. Also `Bo i := PoolBo`.
+2. `IdleView`'s fields as above. `between_jobs` itself is BetweenJobs' (a draft statement today).
+3. **FixesOff** (OPEN, named; from lane B's callrule-land, where `LibContracts` has `MemCalls rt.loose C` and `libModel_mem` uses it): the `Runtime.Fixes` bytes are in no thread's write set. It is the thread form of the sequential `run_data`. No proof now; moot if LIB-STEP.md is adopted.
+4. CLAIMS-ENDS.md part 4, items 1 to 4 (lane A): `EndsAt`/`EndedT` with `Stp ⊆ AtStop`; `site_hyp` with library calls, on `SeqOffLib.Claims`; `DrainEndsTo Stp`; `StartEnd.refused` as an end (`Spawn.StartRefused` in `Stp`; `RefusedOff` covers the pool side).
+5. After lane B's callrule-land on main: merge, then port to the full calling rule (`drafts/live/CALLRULE-PORT.md`, gate `pfv-callrule`).
 
 ## Next, in the coordinator's order
 
@@ -1237,6 +1296,78 @@ directive = asm line − 233733 up to 39, one less after the dropped `#MEMBARRIE
     `StartEnd.fatal`; one statement diff with ExtraPage's text to Main before landing; tell ThreadPool17 the commit
     (Pool/Off treats `.fatal` as a stop); (4) `start_safe` (C1), `#print axioms`, then `Start.once_mem`,
     `Start.once_buf` (for ThreadPool16's successor).
+- **Worker `ThreadStart15`** (each changed module built, all `Start/*` and `Pool/*` before each commit; none landed:
+  main is frozen until lane B's callrule-land, then merge main and port to the full calling rule,
+  `drafts/live/CALLRULE-PORT.md`):
+  - **Stage 1 advances** (83583d0e75, Main's rulings, internal premises, row-checked): `StartBox.noWrap` (the box's
+    24 bytes), `StartCountApart` (the count's 8 bytes at `tp` none of `StartKept`; a premise of `StartSafe`);
+    `StartHandle` states the count's 8 bytes and the words at `tp + 16` mapped, not the whole 40 (a weaker premise: the
+    weak count is neither kept nor read). `StartAt.at14` (stage 2, the call of `__tls_get_addr` at 14: RBX the box,
+    R15 the handle, the count `2 + c`). `Stage1.lean`'s `adv_at8`: `box8_run`, `rmw_upto` with `cnt_stepA`/`cnt_inc`
+    (the `ud2` at 99 excluded by `x0 + 3 < 2 ^ 63` and `countOn_le`), `inc_run`. `Stage0`'s transports carry `KO`
+    (kept and off the stack), the count's mapping apart.
+  - **`StageKit.lean`** (473cde7644): `word_upto`, `ro_upto`, `fr_upto` (a piece of a stage as a run that carries
+    the count), `tFrame`. `cur_run`/`id_run` also give RAX and DF.
+  - **The `hlib` change, Start's part** (b0bd491de7, on ThreadPool17's 4bf9e4b3b7): `LibOffProg lib` in place of
+    "no directive at a library place"; the Start lifts take `step1AccP` runs (`got_call`/`plt_call` by
+    `walk_thenP`); `eventually_stepP_ok`, `ro_stepP`, `word_stepP`, `frame_upto`, `frame_keep` take `hprog`
+    (`CodePc.prog`); Lift's `_nocode` pair deleted.
+  - **The fatal end** (7a73b345e0, f5b97c0649; statement diff `drafts/live/ATEXIT-END-threads.diff`, read by Main,
+    with the plan owner and the reviewer; do not land before their word): Design's `FatalStop lib` (lane B's text,
+    `lib` a parameter until the one rebuild makes it `Host.lib`), `FatalEnd`, `StartCallIn`'s atexit clause
+    `LibCallAt … (EAX 0) ∧ FatalEnd` (no `N`: the thread model allows the end at every such call; the sequential
+    `DtorNoMemory` names the refused `calloc`), `StartCalls`/`LibContracts`/`LibModel` take `lib`, `StartEnd lib`
+    with `.fatal`, `DrainEnds`' abort set `ProcAbort lib` (`AbortStop` has no C `abort`). Witness: `fatal_mono`,
+    `fatal_frame`, `fatal_agree`, `libModel_exists` for every `lib`. Pool/Off: `.fatal` is a stop (`abort` ∈
+    `stopEntries`). Row: `run.py complete --rows C12_09Start` ok, 32 keys.
+  - **The end theorem's obligations on its parameters** (beside `L`, tied by `ThreadsAt`, and `lib`, the library's
+    places): open: `lib` must not hold a place of the program (std's `abort_internal`, asm 402869, whose return
+    address would make Rust's abort a `FatalStop lib`, so a `ProcAbort`); it comes from `Host.lib` (lane B's one
+    rebuild). `scripts/abort-scan.sh` checks that 402869 is the pin's only reference to `abort` (plan owner's
+    ruling (b) on the reviewer's A1: no clause for `.Ltmp24692`, whose label is not ingested).
+  - **Left, in order**: (1) stage 2 (`at14`): the TLS call at 14. `TlsCalls` is keyed at `"__tls_get_addr@PLT"`,
+    the program's stub; Main's ruling: the stub (`jmp *GOT`) is a program instruction, the call keyed at glibc's
+    `__tls_get_addr`, after lane B's ingestion (`plt-host`'s `PltJmp`); then 15 (`tls15_run`), `cur_run`, 18, `id_run`
+    (85 with `StartWordsApart`, approved by Main: the stored thread-local, record and `DTORS` words apart from
+    `box`/`dp`/workers/`tp + 16`/name/`StartImage` across blocks, internal and row-checked; apartness within one
+    block PROVED from the offsets), 24 …, each stage an `Advance` with a `StartAt` constructor, `startStages` bumped;
+    (2) `start_safe` (C1), `#print axioms`, `Start.once_mem`, `Start.once_buf`.
+- **Worker `ThreadStart16`** (all `Start/*`, `Pool/*`, the row and `realrun` built before each commit; `all` not run):
+  - **A1/P3 of the fatal end** (3de3fb28b4, plan owner's ruling (b)): `FatalStop`'s and `ProcAbort`'s docstrings say
+    that `lib` must not hold a place of the program (std's `abort_internal`, asm 402869) and that it comes from
+    `Host.lib`; `ProcAbort` reads the return slot off the stored state (the library's own call wrote it).
+    `scripts/abort-scan.sh` (mutation-tested): 402869 is the pin's only reference to `abort`. `.Ltmp` labels are
+    not ingested (`RustcIngest/Core.lean` drops them), so no clause names `.Ltmp24692`.
+  - **Stage 3** (4c0d58ccd1): `StartAt.at15` (back from the TLS call, RAX the block) and `at85` (the id's store, `ID`
+    still `0`); `at14` states RDI (`CURRENT`'s `tls_index`, from `inc_run`); `startStages` 5. `Stage3.lean`:
+    `adv_at15` (15 → 85: `CURRENT` and `ID` of a new thread are `0`).
+  - **`StartWordsApart`** (4c0d58ccd1, Main's conditions): `cells` (`startTlsCells`: SPAWN_HOOKS 16, WORKER_ID, IN_TASK,
+    the image's cells; `WordsApart.lean`'s `cells_of_setup` discharges it from `ImageLink.cellsApart` with
+    `setupImage.Sub I`), `std` (CURRENT and ID, in no image's cells: restricted pairwise), `blocks` (Pairwise over
+    `startBlocks`: TLS words, record handle+Once, DTORS, errno word, ArcInner `tp` 40), `reads` (each stored region
+    off box, dp, workers, name, `StartImage`). Within-block pairs proved: `rec_once_apart`, `count_words_apart`. The
+    errno word's offset and the `@DTPOFF` offsets are the layout's (not constants): apart by the premise. Row: the
+    four clauses hold on keccak (worker 1) and recursion (workers 1, 7); the errno word not checked (`L` free).
+  - **Stage 2 given the TLS call** (28064d5995): `Stage2.lean`'s `adv_at14` takes `TlsCallRun` (the call as
+    `TlsCalls` at glibc's `__tls_get_addr` will give it: a `StepP` run from the site to 15, writes the call's stack
+    and the errno word, RAX the block plus the `tls_index`'s offset, kept bytes off the call's stack and the errno word
+    unchanged). `factsOff_errno`; Stage0's transports generalized (`FactsOff`, `common_trX`, …). To discharge
+    `TlsCallRun` after `PltJmp` lands: `PltJmp` has no access footprint (the stub's jmp must be a `StepA` reading the
+    GOT slot within `StartRd`), the stub's place must be a `StartPlace`, and `__tls_get_addr`'s GOT slot must be in
+    `StartImage` (not in `threadSyms` now).
+  - **Merge** of fork main 6c1dcf93c8 (2c01b415da): LibContracts keeps `lib`, mem at `rt.loose`; Pool/Off's
+    `startEnd_ends` has the fatal end. No calling-rule port was needed in `Start/*`.
+  - **Stage 4 and `r.Fair`** (the commit after b5972fab73): `StartAt.at86` (`HooksTls`: SPAWN_HOOKS' two words),
+    `startStages` 6; `Stage4.lean`'s `adv_at85` (the id's store), `factsOff_tls` (a TLS word off every other block's
+    region), `id_apart`. `FactsOff` no longer has the TLS words (`common_trX`'s `htm`, `fresh_trX`'s `hXt`).
+    `StartSafe` drops `r.Fair` (Main's ruling: no stage uses it), the row's `Fair.*` keys with it.
+  - **Do not touch `StartHyp`**: ThreadPool20 changes `StartHyp.wr` (only over an `X` holding all or none of
+    `DTORS`' 8 bytes) in a-threads3 after a-thstart lands; merge it. No Start callsite splits the word.
+  - **Left, in order**: `DTORS`' load at 86 (`dtors_stepA`: a run-level
+    `dtors_upto` like `rmw_upto`, the word read on the view; at29 must carry the key read, nonzero, held by `DTORS` at
+    some moment, for `DtorsLive`), `key2_run`; then 29 (`pthread_setspecific`, `got_lib` + `start_cut` +
+    `call_upto`), 30 `spec_run` (97 refused), 35 `cur35_run` (needs `std`), …, 90 `lazy_init`; then the shim, hooks,
+    loop head, `initialize`, `Once::call`, `StartEnd.ready`; `start_safe`, `once_mem`, `once_buf`.
 - The real-run check is the row `C12_09Start` (`RealRun/Rows/C12_09Start.lean`, worker `ThreadStart5`): `StartBox`,
   `FreshTls`, `ThreadImage` and the two words hold at `thread_start`'s entry of the first and the seventh worker, and
   `StartEnd.ready`'s facts at their first generation load (`+ ready`), on `recursion` (eight threads: the seventh to

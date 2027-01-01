@@ -11,7 +11,7 @@ What the pool line's lemmas ask of a site, discharged at `replicate`'s from its 
 
 - `libModel_mem`, `libModel_tls`, `libModel_errno`, `libModel_futex`, `libModel_apart`: the library's clauses that the
   pool's lemmas take (`FutexCalls`, `ErrnoCalls` at a free offset, `MemCalls`, `LibApart`), from the one bundle
-  `DrainEnds` assumes, `LibModel rt Call L.errnoOff`: a caller takes them at the layout's offset;
+  `DrainEnds` assumes, `LibModel rt Call lib L.errnoOff`: a caller takes them at the layout's offset;
 - `repl_wait_notLib`: `site0_q`'s `hIl`, no state of the wait (`Quiet.Inv` of `waitTable`, directives 109 to 127) at
   a place of the library: each directive the table names is an instruction of the placed code, or a directive of no
   bytes before one (`not_lib_chain`);
@@ -29,17 +29,17 @@ open NativeRustcX64 ProverAsm.Runtime ProverAsm.Threads ProverAsm.Threads.X64 Pr
 open ProverAsm.Threads.DrainWalk ProverAsm.Threads.Site
 
 section
-variable [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {off : BitVec 64}
+variable [Host] {G : Type} {rt : Runtime} {C : LibCalls G} {lib : Int64 → Prop} {off : BitVec 64}
 
-theorem libModel_mem (h : LibModel rt C off) : MemCalls rt.loose C := let ⟨_, _, h⟩ := h; h.mem
+theorem libModel_mem (h : LibModel rt C lib off) : MemCalls rt.loose C := let ⟨_, _, h⟩ := h; h.mem
 
-theorem libModel_tls (h : LibModel rt C off) : TlsCalls rt C off := let ⟨_, _, h⟩ := h; h.tls
+theorem libModel_tls (h : LibModel rt C lib off) : TlsCalls rt C off := let ⟨_, _, h⟩ := h; h.tls
 
-theorem libModel_errno (h : LibModel rt C off) : ErrnoCalls rt C off := let ⟨_, _, h⟩ := h; h.errno
+theorem libModel_errno (h : LibModel rt C lib off) : ErrnoCalls rt C off := let ⟨_, _, h⟩ := h; h.errno
 
-theorem libModel_futex (h : LibModel rt C off) : FutexCalls rt C off := let ⟨_, _, h⟩ := h; h.futex
+theorem libModel_futex (h : LibModel rt C lib off) : FutexCalls rt C off := let ⟨_, _, h⟩ := h; h.futex
 
-theorem libModel_apart (h : LibModel rt C off) : LibApart := let ⟨_, _, h⟩ := h; h.libApart
+theorem libModel_apart (h : LibModel rt C lib off) : LibApart := let ⟨_, _, h⟩ := h; h.libApart
 
 omit [Host] in
 theorem isInstr_some {d : Option Directive} (h : Quiet.isInstr d = true) : ∃ i, d = some (.instr i) := by
@@ -48,37 +48,22 @@ theorem isInstr_some {d : Option Directive} (h : Quiet.isInstr d = true) : ∃ i
   · exact ⟨_, rfl⟩
   · cases h
 
-/-- **A directive of positive size holds its address**, so that address is no place of the library. -/
-theorem not_lib_pos {lib : Int64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
-    {n : Nat} {d : Directive} (hd : Host.prog[n]? = some d) (hz : 0 < Host.layout.size n) :
-    ¬ lib (Host.addrOf n) := fun hl ↦ by
-  obtain ⟨pre, h1, -⟩ := Host.directivesAtAddress_addrOf hd hz
-  have h2 := h1.symm.trans (hlib _ hl)
-  simp at h2
-
-/-- **A place of placed code followed, within `t` directives, by an instruction is no place of the library**: each
-directive before the instruction either takes bytes there, or none, and the next one is at the same address. -/
-theorem not_lib_chain {lib : Int64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+/-- **A place of placed code followed, within `t` directives, by an instruction is no place of the library**: the
+place is one of the code's directives (`LibOffProg`). -/
+theorem not_lib_chain {lib : Int64 → Prop} (hlib : LibOffProg lib)
     {code : List Directive} {k : Nat} (hp : Placed code k) :
     ∀ t j, Quiet.isInstr code[j + t]? = true → (∀ u < t, code[j + u]?.isSome) → ¬ lib (Host.addrOf (k + j))
-  | 0, j, h, _ => let ⟨_, hc⟩ := isInstr_some h; Start.not_lib_at hlib hp hc
-  | t + 1, j, h, hs => by
+  | 0, j, h, _ => let ⟨_, hc⟩ := isInstr_some h; hlib _ k j hp (List.getElem?_eq_some_iff.mp hc).1
+  | t + 1, j, _, hs => by
     obtain ⟨d, hd⟩ := Option.isSome_iff_exists.1 (hs 0 (Nat.succ_pos t))
-    have hd' : Host.prog[k + j]? = some d := hp.1.getElem?_of hd rfl
-    by_cases hz : Host.layout.size (k + j) = 0
-    · have e : Host.addrOf (k + j + 1) = Host.addrOf (k + j) := by
-        rw [Host.addrOf_succ hd', hz]; exact Int64.add_zero _
-      rw [← e]
-      exact not_lib_chain hlib hp t (j + 1) (by rw [show j + 1 + t = j + (t + 1) by omega]; exact h)
-        fun u hu ↦ by rw [show j + 1 + u = j + (u + 1) by omega]; exact hs (u + 1) (by omega)
-    · exact not_lib_pos hlib hd' (Nat.pos_of_ne_zero hz)
+    exact hlib _ k j hp (List.getElem?_eq_some_iff.mp hd).1
 
 /-- Within two directives from `j`, an instruction (the check of `not_lib_chain` for `t ≤ 2`). -/
 def instrNear (code : List Directive) (j : Nat) : Bool :=
   Quiet.isInstr code[j]? || code[j]?.isSome && Quiet.isInstr code[j + 1]? ||
     code[j]?.isSome && code[j + 1]?.isSome && Quiet.isInstr code[j + 2]?
 
-theorem not_lib_near {lib : Int64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+theorem not_lib_near {lib : Int64 → Prop} (hlib : LibOffProg lib)
     {code : List Directive} {k j : Nat} (hp : Placed code k) (h : instrNear code j = true) :
     ¬ lib (Host.addrOf (k + j)) := by
   simp only [instrNear, Bool.or_eq_true, Bool.and_eq_true] at h
@@ -101,7 +86,7 @@ theorem repl_noSlot (p : BitVec 64) (m : MachineData) (q : BitVec 64) :
 
 /-- **`replicate`'s wait is at no place of the library** (`site0_q`'s `hIl`): a state of its invariant stands at a
 directive of `waitTable`, each followed within two directives by an instruction of the placed code. -/
-theorem repl_wait_notLib {lib : Int64 → Prop} (hlib : ∀ pc, lib pc → Host.exe.directivesAtAddress pc = [])
+theorem repl_wait_notLib {lib : Int64 → Prop} (hlib : LibOffProg lib)
     {k : Nat} (hp : Placed ProverX64V3Clmul.Ntt.SourceReplicate.code k) (p : BitVec 64) (m : MachineData) :
     ∀ st, Quiet.Inv (ProverX64V3Clmul.Ntt.ReplicateFn.waitCtx p m) (k + 109)
       ProverX64V3Clmul.Ntt.ReplicateFn.waitTable st → ¬ lib st.pc := by
