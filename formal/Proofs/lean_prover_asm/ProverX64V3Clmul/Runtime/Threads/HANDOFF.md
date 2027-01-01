@@ -887,6 +887,46 @@ box, and K3's lines in the pinned assembly).
    `step_upto2`) and `acba620368` (`BoxNotLib` covers the moment after a step from a live box); every module that
    imports `Atom` or `Start/Statement` was built.
 
+## Step 2, twenty-fourth part (worker `ThreadPool23`, branch `a-threads3`; the changed modules built, not `all`)
+
+**Done:**
+- **Merge of fork main `76d7cde063`** (`181337f83a`); `fix-place-index` changed nothing.
+- **The parking path asks the others only before the first stop** (`900de9def0`; its message was cut short, and
+  `1cdd36f078`'s completes it).
+  - `ParkHyp`/`ParkRun` take the thread count `T`. `frame` and `arr` hold where `NoStopBefore r T (m + 1)`.
+  - The bound runs through every consumer: `park_run` and the rest of Off, `OffHyp`/`OffPark`/`OffBuf` (with
+    `T`), `WorkerHyp.off`, `wpos_step`/`wpos_upto`/`worker_wstep`, `ParkBack`, the joins' lemmas, `off_footAt`.
+  - `pool_feet`'s cutoff is the run's first stop itself (`PoolWf r T`), so `Ms` and `hns` are gone.
+  - `parkRun_of` takes the footprints (`hapS`, `hapA`, and now `hapC`) only there, as `hapS_of`/`hapA_of` give them.
+- **`DrainEnds` strengthened at `out`** (trusted, `1cdd36f078`, `c5868be7b8`), as recorded below.
+- **K7, the `Thread`'s count, proved along the parking path** (`ba5c12872e`).
+  - The old `ParkHeld` (pc in (83, 89]) was wrong: the clone is held through the parker's loop (154, 160, 177)
+    and its futex and `errno` calls.
+  - `PT` carries the held bit (`heldJ`). `PPos` carries the count's base `x` and at each position
+    `Cnt … x h m` (the count on the view is `x + h.toNat`). Segments keep `FC F cur`.
+  - `cut_step` does +1 at 83 (`Start.rmw_mem`, `cnt_inc`) and −1 at 89 (`cnt_dec`; `x + 1 ≥ 3`, so no
+    `drop_slow`); every other step keeps the count.
+  - `ParkHyp.count` is gone. New fields: `cnt0` (K7's base at the parking), `kc` (K3, before the first stop),
+    `cown` (K4), `capart` (layout). `capart` comes from `ParkLay.cnt`, which joins `PoolApart`'s end-theorem
+    obligation.
+  - `ParkHeld`/`ParkCount` are deleted and `ParkInv` has no count.
+- **Merged a-thstart `2508e353c3`** (BoxLive's range `≤ 66 ∨ 83–97`; stages 8 to 10).
+- Pages on Lucy: `DRAIN-ENDS.md` (what `DrainEnds` still needs; §6, the one theorem "DrainSpecMachine's premises +
+  DispatchAt ⇒ DrainEnds" with the ~24–28 site functions) and `DRAINENDS-OUT.diff`.
+
+**Left, in Main's order** (replicate's site to the end first; items of `DRAIN-ENDS.md` §1):
+1. K2 `StaysMapped`. No lemma on mappedness exists yet; every use takes it as a premise. It needs three things:
+   (a) a fact of the model, that a program step and a flush keep every byte mapped (a store writes a value;
+   `Ent`'s `none` arises only from library calls);
+   (b) `LibCalls.frame`, for unowned bytes outside `wr`;
+   (c) a named obligation for the bytes in a call's `wr` (the contracts write values), unless each contract
+   says so.
+2. `CURRENT` kept from the parking (narrow `Bo i` after the start).
+3. `pool_feet`'s `hpos`, `hret`, `hA`/`hB`, `h0F`, and the cycle `pool_feet` ↔ `OffPark` (the joint induction over
+   time: `ParkHyp` up to the move).
+4. Replicate's items 7–12 (`DRAIN-ENDS.md` §1), then POOL's setup in the thread model (Main, by name).
+5. `JOBS-NO-PANIC.md` (FrozenP08, on Lucy) is now the table of the 71 sites: 40 have it, 31 do not yet.
+
 ## `DrainEnds` at `out`, and no panic (worker `ThreadPool23`, 1 Jan 2027)
 
 - **`DrainEnds` strengthened** (trusted, plan owner approved, 26th read; `1cdd36f078` and the next commit;
