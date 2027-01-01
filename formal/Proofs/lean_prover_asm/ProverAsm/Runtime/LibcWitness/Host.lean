@@ -138,22 +138,22 @@ theorem lay_structuralOk : lay.structuralOk spec = true := by
   apply structuralOk_of_linear <;> decide +kernel
 
 /-- **The witness host.** -/
-@[instance_reducible, local instance] def host : Host := mkX64Host spec lay lay_structuralOk
+@[instance_reducible, local instance] def host : Host := mkX64Host spec lay lay_structuralOk 0
 
 theorem host_all : host.prog.all noZmmsDf = true :=
-  mkX64Host_prog_all spec lay lay_structuralOk noZmmsDf (by decide +kernel) (fun _ ↦ rfl)
+  mkX64Host_prog_all spec lay lay_structuralOk 0 noZmmsDf (by decide +kernel) (fun _ ↦ rfl)
     (fun _ ↦ rfl) (fun _ _ ↦ rfl)
 
 theorem host_dfKept : DfKept := dfKept_of_all host_all
 
 theorem host_libc : ∃ k, NativeRustcX64.Placed libc k :=
-  (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by decide)
+  (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 0 (by decide)
 
 theorem host_memcpy : ∃ k, NativeRustcX64.Placed Common.Memcpy.code k :=
-  (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 1 (by decide)
+  (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 1 (by decide)
 
 theorem host_memset : ∃ k, NativeRustcX64.Placed Common.Memset.code k :=
-  (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 2 (by decide)
+  (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 2 (by decide)
 
 /-- The places of the job's and of its closure's first instructions in the program. -/
 def jobAt : Nat := (host.prog.findIdx? (· = .label "libcw_pair_job")).getD 0 + 1
@@ -171,14 +171,14 @@ theorem host_site : (∀ i < 16, host.prog[siteAt + i]? = siteCode[i]?) ∧ (∀
 
 /-- `WORKER_ID`'s `@DTPOFF` in the witness host. -/
 theorem host_wid : addrOf workerIdDtpoffLabel = 0x80#64 := by
-  have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 3 (by decide)
+  have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.1 3 (by decide)
   unfold addrOf
   exact (congrArg Int64.toBitVec this).trans (by decide)
 
 /-- A section's address. -/
 theorem host_sec (i : Nat) (hi : i < spec.rodataSecs.length) :
     addrOf (spec.rodataSecs[i]'hi).1 = BitVec.ofNat 64 (lay.rodataAddrs.getD i 0) :=
-  congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 i hi)
+  congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.1 i hi)
 
 /-- The offsets of the words that a worker writes when it starts. -/
 theorem host_startLocals : ∀ l ∈ startLocals, ∃ o, 0x90 ≤ o ∧ o + l.2 ≤ 0x100 ∧ (o + l.2 ≤ 0x98 ∨ 0xA0 ≤ o) ∧ addrOf l.1 = BitVec.ofNat 64 o := by
@@ -235,7 +235,7 @@ theorem host_threadGot : ∀ l ∈ threadSyms, ∃ a, 0xA068 ≤ a ∧ a + 8 ≤
   intro l hl
   obtain ⟨j, hj, h⟩ := hc l hl
   exact ⟨0xA068 + 8 * j, by omega, by omega,
-    congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 l _ h)⟩
+    congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.2 l _ h)⟩
 
 theorem host_startVtable : addrOf startVtableLabel = 0xB380#64 := host_sec 33 (by decide)
 theorem host_currentIdx : addrOf currentTlsIndexLabel = 0xB340#64 := host_sec 31 (by decide)
@@ -261,23 +261,23 @@ theorem host_threadReads {q : BitVec 64} (h : ThreadGot q) : 0xA068 ≤ q.toNat 
 
 /-- `__errno_location`'s GOT slot, the first of `threadSyms`. -/
 theorem host_errnoGot : gotAddr "__errno_location" = 0xA068#64 :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 _ 0xA068 (by decide +kernel))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.2 _ 0xA068 (by decide +kernel))).trans (by decide)
 
 /-- No directive is at address `0` but the first ones, `SCRATCH`'s label among them. -/
 theorem host_addr_ne : ∀ k < Host.prog.length, 8 ≤ k → Host.addrOf k ≠ 0 := by decide +kernel
 
 theorem host_topo : addrOf topologyLabel = topoW := by
-  have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide)
+  have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.1 0 (by decide)
   unfold addrOf
   exact (congrArg Int64.toBitVec this).trans (by decide)
 
 theorem host_pool : addrOf poolLabel = poolW := by
-  have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 1 (by decide)
+  have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.1 1 (by decide)
   unfold addrOf
   exact (congrArg Int64.toBitVec this).trans (by decide)
 
 theorem host_panic : addrOf globalPanicCountLabel = panicW := by
-  have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 2 (by decide)
+  have := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.1 2 (by decide)
   unfold addrOf
   exact (congrArg Int64.toBitVec this).trans (by decide)
 
@@ -289,7 +289,7 @@ theorem host_slots : ∀ l ∈ slotSyms, ∃ j < 28, slotSyms.getD j "" = l ∧ 
   have hc : ∀ l ∈ slotSyms, ∃ j < 28, slotSyms.getD j "" = l ∧ lay.lookupGot l = some (0xA000 + 8 * j) := by decide +kernel
   intro l hl
   obtain ⟨j, hj, h1, h2⟩ := hc l hl
-  exact ⟨j, hj, h1, congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 l _ h2)⟩
+  exact ⟨j, hj, h1, congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.2 l _ h2)⟩
 
 theorem host_imgs : addrOf poolOnceVtableLabel = 0xB000#64 ∧ addrOf ".LCPI593_0" = 0xB060#64 ∧ addrOf ".LCPI1071_0" = 0xB070#64 ∧
     addrOf poolNameTemplateLabel = 0xB080#64 ∧ addrOf minStackNameLabel = 0xB0A0#64 ∧
@@ -303,7 +303,7 @@ theorem host_imgs : addrOf poolOnceVtableLabel = 0xB000#64 ∧ addrOf ".LCPI593_
 /-- The runtime's GOT slots: the `j`-th of `runtimeSyms` at `gotW + 8 j`. -/
 theorem host_got : ∀ l ∈ runtimeSyms,
     gotAddr l = gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by
-  have h := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2
+  have h := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.2
   have hc : ∀ l ∈ runtimeSyms, (Int64.ofNat ((lay.lookupGot l).getD 0)).toBitVec =
       gotW + BitVec.ofNat 64 (8 * runtimeSyms.idxOf l) := by decide +kernel
   have hs : ∀ l ∈ runtimeSyms, (lay.lookupGot l).isSome = true := by decide +kernel

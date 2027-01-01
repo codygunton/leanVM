@@ -154,19 +154,19 @@ def lay : X64ElfLayout where
 theorem lay_structuralOk : lay.structuralOk spec = true := by decide +kernel
 
 /-- The host of `LinkedElfVerifyConfined .all` at `lay`. -/
-instance host : Host := mkX64Host spec lay lay_structuralOk
+instance host : Host := mkX64Host spec lay lay_structuralOk 0
 
 private theorem rcAddr : roundConstsAddr = (0x95500 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.1 0 (by decide))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.1 0 (by decide))).trans (by decide)
 
 private theorem gotMemcpy : gotAddr "memcpy" = (0x99e7d8 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memcpy" 10086360 (by decide))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.2 "memcpy" 10086360 (by decide))).trans (by decide)
 
 private theorem gotMemset : gotAddr "memset" = (0x99e7e0 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "memset" 10086368 (by decide))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.2 "memset" 10086368 (by decide))).trans (by decide)
 
 private theorem gotVerify : gotAddr "sphincs_verify" = (0x99c078 : BitVec 64) :=
-  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).2.2 "sphincs_verify" 10076280 (by decide))).trans (by decide)
+  (congrArg Int64.toBitVec ((X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).2.2 "sphincs_verify" 10076280 (by decide))).trans (by decide)
 
 private def rsp : UInt64 := 0x70000000
 private def ret : Int64 := Int64.ofBitVec (0x12345678 : UInt64).toBitVec
@@ -394,17 +394,17 @@ theorem hypotheses_hold_together :
         BytesAt s.dmem (rspOf s) (wordBytes (UInt64.ofBitVec r.toBitVec)) ∧
         Native.SphincsVerifier.checkedErrorCode (reg s .rdi) (reg s .rsi)
           (reg s .rdx) (reg s .rcx) (reg s .r8) (reg s .r9) = some errCode) := by
-  obtain ⟨_, hV⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 0 (by decide)
-  obtain ⟨_, hMc⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 1 (by decide)
-  obtain ⟨_, hMs⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 2 (by decide)
-  obtain ⟨_, hK⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 3 (by decide)
-  obtain ⟨_, hU⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 4 (by decide)
-  obtain ⟨_, hF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 5 (by decide)
-  obtain ⟨_, hH⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 6 (by decide)
-  obtain ⟨_, hWl⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 7 (by decide)
-  obtain ⟨_, hT⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 8 (by decide)
-  obtain ⟨_, hB⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 9 (by decide)
-  obtain ⟨_, hC⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk).1 10 (by decide)
+  obtain ⟨_, hV⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 0 (by decide)
+  obtain ⟨_, hMc⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 1 (by decide)
+  obtain ⟨_, hMs⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 2 (by decide)
+  obtain ⟨_, hK⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 3 (by decide)
+  obtain ⟨_, hU⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 4 (by decide)
+  obtain ⟨_, hF⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 5 (by decide)
+  obtain ⟨_, hH⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 6 (by decide)
+  obtain ⟨_, hWl⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 7 (by decide)
+  obtain ⟨_, hT⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 8 (by decide)
+  obtain ⟨_, hB⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 9 (by decide)
+  obtain ⟨_, hC⟩ := (X64ElfLayout.structuralOk_layout spec lay lay_structuralOk 0).1 10 (by decide)
   obtain ⟨hretB, -, hrc, hpkB, hmsgB, hsigB, -⟩ := bytes
   have hpkL : pkV.toList.length = 40 := by simp [pkV]
   have hmsgL : msgV.toList.length = 40 := by simp [msgV]

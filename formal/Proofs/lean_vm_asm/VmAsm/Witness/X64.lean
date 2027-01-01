@@ -23,14 +23,14 @@ open LeanVM.Protocol.KeccakHash (wordBytes)
 open SphincsAsm.Witness (HoldsAt storeBytes holdsAt_storeBytes holdsAt_storeBytes_other)
 
 /-- The host constructed by the linked-ELF statement at the extracted layout. -/
-public instance host : Host := mkX64Host vmX64ElfSpec lay lay_structuralOk
+public instance host : Host := mkX64Host vmX64ElfSpec lay lay_structuralOk 0
 
 private theorem placement :
     AllPlaced ∧
       (∀ j (hj : j < vmX64ElfSpec.rodataSecs.length),
         Kraken.label! vmX64ElfSpec.rodataSecs[j].1 = Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
       (∀ l a, lay.lookupGot l = some a → Kraken.label! (gotLabel l) = Int64.ofNat a) :=
-  X64ElfLayout.structuralOk_layout vmX64ElfSpec lay lay_structuralOk
+  X64ElfLayout.structuralOk_layout vmX64ElfSpec lay lay_structuralOk 0
 
 private def ctx : UInt64 := 0x10000000
 private def rsp : UInt64 := 0x70000008

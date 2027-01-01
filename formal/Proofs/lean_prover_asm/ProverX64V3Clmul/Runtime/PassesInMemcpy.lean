@@ -54,13 +54,13 @@ private theorem passLay_ok : passLay.structuralOk passSpec = true := by
   apply structuralOk_of_linear <;> decide +kernel
 
 /-- The host with this `memcpy`. -/
-@[instance_reducible] def passHost : Host := mkX64Host passSpec passLay passLay_ok
+@[instance_reducible] def passHost : Host := mkX64Host passSpec passLay passLay_ok 0
 
 private theorem pass_all : passHost.prog.all noZmmsDf = true :=
-  mkX64Host_prog_all passSpec passLay passLay_ok noZmmsDf (by decide +kernel) (fun _ ↦ rfl) (fun _ ↦ rfl) (fun _ _ ↦ rfl)
+  mkX64Host_prog_all passSpec passLay passLay_ok 0 noZmmsDf (by decide +kernel) (fun _ ↦ rfl) (fun _ ↦ rfl) (fun _ _ ↦ rfl)
 
 private theorem pass_placed {i : Nat} (h : i < passSpec.codeFns.length) : ∃ k, @Placed passHost (passSpec.codeFns[i]).2 k :=
-  (X64ElfLayout.structuralOk_layout passSpec passLay passLay_ok).1 i h
+  (X64ElfLayout.structuralOk_layout passSpec passLay passLay_ok 0).1 i h
 
 /-- The step of a function that is one jump. -/
 private theorem jump_step [Host] {l l' : Label} {k : Nat} (hp : Placed (jumpFn l l') k) (m : MachineData) :
