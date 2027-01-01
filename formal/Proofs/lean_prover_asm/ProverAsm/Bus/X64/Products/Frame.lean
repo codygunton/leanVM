@@ -161,14 +161,18 @@ structure RootHead (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (B : Bufs)
   transcript : TranscriptIn σ' m.dmem (reg m0 .rdx) g.ps g.ps.sponge [] B.proof
 
 /-- **What each place inside the walk has**, with `n` levels not read yet, the blocks `more` besides `Bufs.blocks`, and the transcript at `sp`, `bytes`: the words that do not change, and the levels, at 2624. -/
-structure Walking (n : Nat) (more : List (BitVec 64 × Nat)) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (B : Bufs) (m : MachineData) : Prop where
+structure Between (n : Nat) (more : List (BitVec 64 × Nat)) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (B : Bufs) (m : MachineData) : Prop where
   kept : ProductsKept rt S σ T pool wp tb cell sc g m0 σ' lines (B.blocks g ++ more) m
   rbp : reg m .rbp = rspOf m0 - 8#64
-  r13 : reg m .r13 = BitVec.ofNat 64 (2 ^ 59)
   fixed : Fixed tb g m0 B m
   ends : Ends g m0 B m
   trees : ∀ u : Fin 3, TreeAt g m0 B (2624 + 24 * u.val) n u m
   transcript : TranscriptIn σ' m.dmem (reg m0 .rdx) g.ps sp bytes B.proof
+
+/-- **`Between`, with R13 the constant that the code after the place reads.** The vertical kernels overwrite R13, and it is loaded again at 8493. -/
+structure Walking (n : Nat) (more : List (BitVec 64 × Nat)) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (B : Bufs) (m : MachineData) : Prop extends
+    Between rt S σ T pool wp tb cell sc g m0 n more sp bytes σ' lines B m where
+  r13 : reg m .r13 = BitVec.ofNat 64 (2 ^ 59)
 
 /-- **The head of the loop over the steps (1457)**, with `j` steps done and `leftAt D j` levels left, at least one. The specification's state is `s` (`productsState`): its three values are at 2944, its point in the
 buffer `P`, whose length is in RBX, whose capacity and address are at 80 and 32. R14 is the number of the levels left, R12 the offset of the last of them in a `Vec` of levels; the word at 2880 is the number of rounds of a

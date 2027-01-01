@@ -64,7 +64,7 @@ structure InRound (j r n : Nat) (x y : RoundState) (c : E) (sp : Sponge) (bytes 
   rest : x.fold.rest = x.s.point.drop r
   two : 2 ≤ leftAt g.D j ∧ leftAt g.D j % 2 = 0
   lt : r < g.D - leftAt g.D j
-  walking : Walking rt S σ T pool wp tb cell sc g m0 (leftAt g.D j - 2) (P.block 24 ++ R.block 24 ++ ((List.finRange 3).flatMap fun t ↦ (L t).blocks) ++ more) sp bytes σ' lines B m
+  walking : Between rt S σ T pool wp tb cell sc g m0 (leftAt g.D j - 2) (P.block 24 ++ R.block 24 ++ ((List.finRange 3).flatMap fun t ↦ (L t).blocks) ++ more) sp bytes σ' lines B m
   left : FW m0 m 2584 (leftAt g.D j - 2)
   rounds : FW m0 m 2288 (g.D - leftAt g.D j) ∧ FW m0 m 2880 (g.D - leftAt g.D j)
   round : FW m0 m 2864 (r + 1)
@@ -81,6 +81,7 @@ structure Pushed (j r : Nat) (x y : RoundState) (c : E) (sp : Sponge) (bytes : L
     (st : Fin 3 → Layer) (m : MachineData) : Prop where
   round : InRound rt S σ T pool wp tb cell sc g m0 j r 0 x y c sp bytes [] σ' lines B P R L st m
   more : r + 1 < g.D - leftAt g.D j
+  r13 : reg m .r13 = BitVec.ofNat 64 (2 ^ 59)
   rbx : reg m .rbx = BitVec.ofNat 64 r
 
 /-- The weights of the message of the round after `r`. -/
@@ -92,6 +93,7 @@ structure Weights (j r : Nat) (x y : RoundState) (c : E) (sp : Sponge) (bytes : 
   round : InRound rt S σ T pool wp tb cell sc g m0 j r 0 x y c sp bytes W.blocks σ' lines B P R L st m
   more : r + 1 < g.D - leftAt g.D j
   weights : WeightsAt m.dmem (gf m0 1728) W (nextWeights x r)
+  r13 : reg m .r13 = BitVec.ofNat 64 (2 ^ 59)
 
 /-- The next message of the tree `t`, of the layers `f` folded so far. -/
 def nextMessage (f : GkrFold) (t : Fin 3) : ProverAsm.Model.Gkr.Msg := ProverAsm.Model.Gkr.msg4 (ProverAsm.Model.Gkr.treeRound (ProverAsm.Model.Gkr.tbl f t) f.rest)
@@ -106,12 +108,13 @@ structure ScalarHead (j r u : Nat) (x y : RoundState) (c : E) (sp : Sponge) (byt
   lt : u < 3
   small : 2 ^ (g.D - leftAt g.D j - r) < 1024
   rows : ∀ t, (st t).groups = #[]
+  r13 : reg m .r13 = BitVec.ofNat 64 (2 ^ 59)
   r15 : reg m .r15 = BitVec.ofNat 64 u
   r14 : reg m .r14 = gf m0 (648 + 8 * u)
   states : ∀ t : Fin 3, FW m0 m (648 + 8 * t.val) (gf m0 (1808 + 104 * t.val)).toNat
   messages : ∀ t : Fin 3, t.val < u → MsgAt m.dmem (gf m0 (672 + 96 * t.val)) (nextMessage y.fold t)
 
-/-- **The trees are folded and the next messages are in the frame (8474)**; the weights are freed next. -/
+/-- **The trees are folded and the next messages are in the frame (8474)**; the weights are freed next. R13 is free here: the vertical kernels use it. -/
 structure Folded (j r : Nat) (x y : RoundState) (c : E) (sp : Sponge) (bytes : List UInt8) (σ' : RtState) (lines : Nat → BitVec 64 × Nat) (B : Bufs) (P R : Buf) (L : Fin 3 → TreeBufs)
     (W : EqBufs) (st : Fin 3 → Layer) (m : MachineData) : Prop where
   round : InRound rt S σ T pool wp tb cell sc g m0 j r 3 x y c sp bytes W.blocks σ' lines B P R L st m
@@ -126,6 +129,7 @@ structure LastHead (j r u : Nat) (x y : RoundState) (c : E) (sp : Sponge) (bytes
   last : r + 1 = g.D - leftAt g.D j
   lt : u < 3
   rows : ∀ t : Fin 3, t.val < u → (st t).groups = #[]
+  r13 : reg m .r13 = BitVec.ofNat 64 (2 ^ 59)
   rbx : reg m .rbx = BitVec.ofNat 64 (104 * u)
 
 end heads
