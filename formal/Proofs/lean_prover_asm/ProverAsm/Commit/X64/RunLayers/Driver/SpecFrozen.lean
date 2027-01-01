@@ -11,11 +11,15 @@ import ProverAsm.Heavy
 the frozen text. No file of `drafts/targets/` fixes a text for C4.03. `RunLayersPost` is unchanged on this branch, so the
 frozen `RunLayersSpec` names the branch's.
 
-This branch's `RunLayersPre` (`ProverAsm.Statement.Commit.X64.RunLayersPre`) asks three things more than the frozen one:
-`memcpy`'s GOT slot (`GotAt`), the stack arguments not wrapping, and the stack arguments apart from the buffer.
-`run_layers_spec_frozen` derives the frozen contract from the held end `run_layers_spec_memSpecs`, with each of these three
-as a named hypothesis on every entry state that meets the frozen precondition (`hGot`, `hArgsWrap`, `hArgsApart`), and the
-held end's own premises (the placed code, the C library's memory functions and the stack) as named hypotheses too.
+This branch's `RunLayersPre` (`ProverAsm.Statement.Commit.X64.RunLayersPre`) asks four things more than the frozen one:
+`memcpy`'s GOT slot (`GotAt`), the stack arguments not wrapping, the stack arguments apart from the buffer, and the C library's
+fixed bytes in place, off what the function writes (`DataRule`).
+`run_layers_spec_frozen` derives the frozen contract from the held end `run_layers_spec_memSpecs`, with each of these four
+as a named hypothesis on every entry state that meets the frozen precondition (`hGot`, `hArgsWrap`, `hArgsApart`, `hData`), and the
+held end's own premises (the placed code, the C library's memory functions and the stack) as named hypotheses too. The frozen
+precondition does not name the runtime, so it says nothing of the fixed bytes: `hData` holds for a runtime `rt` without them (`Runtime.loose`),
+not for one with a fixed byte, because an entry state of the frozen precondition can have another value there. The branch's contract is the
+one to use.
 -/
 
 namespace ProverAsm.Commit.X64.RunLayers.Frozen
@@ -66,10 +70,11 @@ end
 
 public section
 
-/-- **The frozen `run_layers` contract**, from the held end `run_layers_spec_memSpecs`. The three clauses that this
+/-- **The frozen `run_layers` contract**, from the held end `run_layers_spec_memSpecs`. The four clauses that this
 branch's `RunLayersPre` adds to the frozen one are named hypotheses, on every entry state that meets the frozen
 precondition: `memcpy`'s GOT slot apart from the buffer and the source (`hGot`), the stack arguments not wrapping from
-the return address on (`hArgsWrap`), and the stack arguments apart from the buffer (`hArgsApart`). The held end's
+the return address on (`hArgsWrap`), the stack arguments apart from the buffer (`hArgsApart`), and the C library's fixed bytes in
+place and off what the function writes (`hData`, for a runtime without fixed bytes). The held end's
 premises are named hypotheses too: the placed code of `run_layers`, its three closures and `twiddle` (`hp`, `hpO`,
 `hpQ`, `hpL`, `hpT`), the C library's memory functions with `Sm` bytes of stack (`hM`), and the stack (`hS`). -/
 theorem run_layers_spec_frozen [Host] {k kO kQ kL kT S Sm : Nat} {rt : Runtime}
@@ -83,12 +88,13 @@ theorem run_layers_spec_frozen [Host] {k kO kQ kL kT S Sm : Nat} {rt : Runtime}
       GotAt m S ((a.bufPtr, 8 * a.buf.length) :: (a.src.map fun s ↦ (s.1, 8 * s.2.length)).toList) ["memcpy"])
     (hArgsWrap : ∀ a m, RunLayersPre S a m → NoWrap (rspOf m) (8 + (runLayersArgs m).2))
     (hArgsApart : ∀ a m, RunLayersPre S a m →
-      Apart (runLayersArgs m).1 (runLayersArgs m).2 a.bufPtr (8 * a.buf.length)) :
+      Apart (runLayersArgs m).1 (runLayersArgs m).2 a.bufPtr (8 * a.buf.length))
+    (hData : ∀ a m, RunLayersPre S a m → rt.DataOk (fun p ↦ scratchRet m S p ∨ InRange a.bufPtr (8 * a.buf.length) p) m.dmem) :
     RunLayersSpec S := by
   intro a m h
   obtain ⟨d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20, d21⟩ := id h
   exact ProverAsm.Commit.X64.RunLayers.Driver.run_layers_spec_memSpecs hp hpO hpQ hpL hpT hM hS a m
-    ⟨d1, d2, d3, d4, d5, hGot a m h, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20,
+    ⟨.of_data (.of d2 d1) (hData a m h), d2, d3, d4, d5, hGot a m h, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18, d19, d20,
       hArgsWrap a m h, hArgsApart a m h, d21⟩
 
 end

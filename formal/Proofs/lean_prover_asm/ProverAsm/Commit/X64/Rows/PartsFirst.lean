@@ -204,7 +204,7 @@ theorem qd_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 �
   · have hdi : (reg st1.data .rdi).toNat = 8 * (n * ps.length) := by
       rw [show reg st1.data .rdi = _ from
         hm.regs .rdi (.bin .mul .W64 (.bin .mul .W64 (.var 22) (.var 21)) (.lit 8)) rfl, hsize, hx]
-    refine Eventually.mono (malloc_held hC H16 hSr hmal hA hc hstd (no_reg (by decide)) hA.p.df hA.p.blks hm hpc (B := om)
+    refine Eventually.mono (malloc_held hC hW.al hSr hmal hA hc hstd (no_reg (by decide)) hA.p.df hA.p.blks hm hpc (B := om)
       rfl rfl hdi (by omega) (σs := [(38, .bin .mul .W64 (.var 22) (.var 21))]) (j := 40) (lim := [(0, 0, 608)])
       (by decide +kernel) (by decide) (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl rfl
       (by decide +kernel) fun d2 g' hg' hdf hs hcase => ?_) fun _ h => .inr h
@@ -423,7 +423,7 @@ theorem f1_run (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 �
       rw [eq_ev e21 e28 (by omega) (by omega), Bool.not_eq_false', decide_eq_true_eq] at he
       have hdi : (reg st1.data .rdi).toNat = 192 := by
         rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 192) rfl]; rfl
-      refine Eventually.mono (malloc_held hC H16 hSr hmal hA hc hstd (no_reg (by decide)) harm.df harm.blks hm hpc
+      refine Eventually.mono (malloc_held hC hW.al hSr hmal hA hc hstd (no_reg (by decide)) harm.df harm.blks hm hpc
         (B := pv 1356) rfl rfl hdi (by decide) (σs := [(28, .var 21), (44, .lit 0), (45, .var 38)]) (j := 41)
         (lim := [(0, 0, 608)]) (by decide +kernel) (by decide) (by decide +kernel) (by decide +kernel)
         (by decide +kernel) rfl rfl rfl (by decide +kernel) (P' := AtPv rt σ0 m0 N deep n ps ps.length)
@@ -468,7 +468,7 @@ theorem f2_step (hp : Placed code k) (hmal : MallocSpec rt Sr) (hSr : Sr + 608 �
   · exact (not_above e45 e38 (by omega) (by omega) hmle hc1.1).elim
   · have hdi : (reg st1.data .rdi).toNat = 192 := by
         rw [show reg st1.data .rdi = _ from hm.regs .rdi (.lit 192) rfl]; rfl
-    refine Eventually.mono (malloc_held hC H16 hSr hmal hA hc hstd (no_reg (by decide)) harm.df harm.blks hm hpc
+    refine Eventually.mono (malloc_held hC hW.al hSr hmal hA hc hstd (no_reg (by decide)) harm.df harm.blks hm hpc
       (B := pv 1226) rfl rfl hdi (by decide) (σs := [(44, .bin .sub .W64 (.var 21) (.var 28)),
         (45, .bin .mul .W64 (.var 22) (.var 28))]) (j := 41) (lim := [(0, 0, 608)]) (by decide +kernel) (by decide)
       (by decide +kernel) (by decide +kernel) (by decide +kernel) rfl rfl rfl (by decide +kernel)
