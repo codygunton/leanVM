@@ -7,6 +7,7 @@ import ProverAsm.Contract.Prove.RunLibs
 import ProverX64V3Clmul.Runtime.HoleDrain
 import ProverX64V3Clmul.Runtime.HoleCalls
 import ProverAsm.Layout.X64.Build.Shape
+import ProverAsm.Layout.X64.Build.CalleesAlloc
 import ProverAsm.Layout.X64.Tables.NCommitted
 import ProverAsm.Runtime.X64.RustAlloc
 import ProverAsm.Runtime.X64.Reserve
@@ -89,7 +90,7 @@ theorem premises_at_prover (h : ListPlaced) (hrc : RuntimeContracts rt rt.budget
     ∃ S Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm, RuntimeContracts rt S Sw tb cell off ∧ BuildFullBudget rt Sbuild S Sj Si Ss S2 Sm ∧ (S ≤ Sj ∧ Sj ≤ Sw ∧ S ≤ Si) ∧ MemcpySpec rt Sm ∧
       (Sb + 8 ≤ Sbuild ∧ Sl + 8 ≤ Sbuild ∧ Sp + 8 ≤ Sbuild ∧ Sf + 8 ≤ Sbuild ∧ Ss + 8 ≤ Sbuild) ∧ (S ≤ SdFill ∧ SdFill ≤ Sw ∧ rt.budget + 4312 ≤ SdFill) ∧
       (S + 72464 ≤ Sf ∧ Si + 72464 ≤ Sf ∧ 72464 + SdFill + drainFrame ≤ Sf) ∧ (S + 2728 ≤ Sw ∧ ClaimStack rt SdFill ∧ 13696 ≤ Ss ∧ S + 512 ≤ Sp) ∧ RustAllocSpec rt S ∧
-      ProverAsm.Statement.RawVec.ReserveSpecFor ProverAsm.Statement.RawVec.coreReserveSym 24 8 true rt S ∧ MemSpecs rt rt.budget ∧ BlockLanesIntoSpec rt Sb ∧ NCommittedSpec := by
+      ProverAsm.Layout.X64.Build.ReserveS FailStop rt S ∧ MemSpecs rt rt.budget ∧ ProverAsm.Layout.X64.Build.BlockLanesS FailStop rt Sb ∧ NCommittedSpec := by
   have e1 : ProverAsm.Statement.Keccak.linearStack = 40984 := rfl
   have e2 : drainFrame = 128 := rfl
   have L := ProverAsm.Contract.Prove.EntryImage.loneLib_of_contracts hrc.1 hdk.bcmp
@@ -109,8 +110,8 @@ theorem premises_at_prover (h : ListPlaced) (hrc : RuntimeContracts rt rt.budget
   have u2 := up (n := rt.budget + 40984) (by omega)
   refine ⟨rt.budget + 128, rt.budget + 51888, 0, rt.budget + 42384, rt.budget + 640, rt.budget + 124480, rt.budget + 51888, 13696, rt.budget + 128, rt.budget + 40984, rt.budget, ?_, ?_, ?_, L.mem.copy, ?_, ?_, ?_, ?_,
     ProverAsm.Runtime.X64.RustAlloc.rust_alloc_spec pA u1.2.2.2.2.1 hrc.1.2.2.2.2.2.2.2.2.2.1 (Nat.add_le_add_left (by decide) _),
-    ProverAsm.Runtime.X64.Reserve.reserve_core_spec pR pG hrc.1.2.2.2.2.2.2.1 hrc.1.2.2.2.2.2.2.2.2.1 (Nat.le_refl _) (by decide) (by decide) (by decide), L.mem,
-    ProverAsm.Witness.X64.BlockLanes.Into.blockLanesInto_spec_placed pB pL pX u2.2.2.2.2.1 u2.2.2.2.2.2.1 u2.2.2.2.2.2.2.2.2.1 (by omega) (by omega) (by omega),
+    ProverAsm.Layout.X64.Build.ReserveS.of_placed pR pG hrc.1.2.2.2.2.2.2.1 hrc.1.2.2.2.2.2.2.2.2.1 (Nat.le_refl _), L.mem,
+    ProverAsm.Layout.X64.Build.BlockLanesS.of_placed pB pL pX u2.2.2.2.2.1 u2.2.2.2.2.2.1 u2.2.2.2.2.2.2.2.2.1 (by omega) (by omega) (by omega),
     ProverAsm.Layout.X64.Tables.nCommitted_spec n5 n1 n2 n3 n4⟩
   · exact ⟨hrc.contracts (by omega) (by omega), fun S' a b ↦ hrc.2.1 S' (by omega) b, hrc.2.2⟩
   · refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> omega
@@ -141,7 +142,7 @@ def BuildMet (rt : Runtime) (Sw Sbuild k : Nat) (tb cell : BitVec 64) (off : Nat
     (∃ S Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm, RuntimeContracts rt S Sw tb cell off ∧ BuildFullBudget rt Sbuild S Sj Si Ss S2 Sm ∧ (S ≤ Sj ∧ Sj ≤ Sw ∧ S ≤ Si) ∧ MemcpySpec rt Sm ∧
       (Sb + 8 ≤ Sbuild ∧ Sl + 8 ≤ Sbuild ∧ Sp + 8 ≤ Sbuild ∧ Sf + 8 ≤ Sbuild ∧ Ss + 8 ≤ Sbuild) ∧ (S ≤ SdFill ∧ SdFill ≤ Sw ∧ rt.budget + 4312 ≤ SdFill) ∧
       (S + 72464 ≤ Sf ∧ Si + 72464 ≤ Sf ∧ 72464 + SdFill + drainFrame ≤ Sf) ∧ (S + 2728 ≤ Sw ∧ ClaimStack rt SdFill ∧ 13696 ≤ Ss ∧ S + 512 ≤ Sp) ∧ RustAllocSpec rt S ∧
-      ProverAsm.Statement.RawVec.ReserveSpecFor ProverAsm.Statement.RawVec.coreReserveSym 24 8 true rt S ∧ MemSpecs rt rt.budget ∧ BlockLanesIntoSpec rt Sb ∧ NCommittedSpec) ∧
+      ProverAsm.Layout.X64.Build.ReserveS FailStop rt S ∧ MemSpecs rt rt.budget ∧ ProverAsm.Layout.X64.Build.BlockLanesS FailStop rt Sb ∧ NCommittedSpec) ∧
     ∃ T p wp, ∃ sc : ProverAsm.Statement.Commit.X64.Scratches, sc.tbs 0 = tb ∧ sc.off = off ∧ ProverAsm.Contract.Layout.BuildPreHeld rt Sbuild σ T p wp cell tb sc ProverAsm.Contract.Layout.proveBuildLoc a m ∧
       PoolPlacement σ T p wp cell sc m.dmem ∧ TausFit a.layout
 
@@ -166,9 +167,9 @@ variable [Host] {rt : Runtime} {Sw Sbuild Sf k t S Sm κ : Nat} {tb cell pi : Bi
 /-- **`BuildMet` is all that the clause asks**: with it the clause gives the run to 2656. -/
 theorem BuildMet.run (h : BuildMet rt Sw Sbuild k tb cell off σ a m) (hc : ∀ S, P05BuildProgressFixed rt S Sw Sbuild tb cell off) :
     ∃ T p wp, ∃ sc : ProverAsm.Statement.Commit.X64.Scratches, Eventually (step1 Host.exe) (fun st ↦ (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' lines, ProverAsm.Statement.Commit.X64.DispatchRt rt σ σ' p wp cell T sc a.taken lines m st.data ∧
-      PoolPlacement σ' T p wp cell { sc with lines := lines } st.data.dmem ∧ WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ AtStop st) ⟨m, Host.addrOf (k + 118)⟩ := by
+      PoolPlacement σ' T p wp cell { sc with lines := lines } st.data.dmem ∧ WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ FailStop st ∨ (AtStop st ∧ ¬ ProverAsm.Layout.X64.Build.StopFacts a)) ⟨m, Host.addrOf (k + 118)⟩ := by
   obtain ⟨hb, hk, ⟨S, Sj, Sl, Sb, Sp, Sf, SdFill, Ss, Si, S2, Sm, c1, c2, ⟨c3, c4, c5⟩, c6, ⟨c7, c8, c9, c10, c11⟩, ⟨c12, c13, c14⟩, ⟨c15, c16, c17⟩, ⟨c18, c19, c20, c21⟩, c22, c23, c24, c25, c26⟩, T, p, wp, sc, h1, h2, h3, h4, h5⟩ := h
-  exact ⟨T, p, wp, sc, hc S hb c1 k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm hk c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21 c22 c24 c26 AtStop (.of_spec c23) (.of_spec c25) σ T p wp sc a h1 h2 inferInstance m ⟨h3, h4, h5⟩⟩
+  exact ⟨T, p, wp, sc, hc S hb c1 k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm hk c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21 c22 c23 c24 c25 c26 σ T p wp sc a h1 h2 m ⟨h3, h4, h5⟩⟩
 
 open ProverX64V3Clmul.DispKit (Runs SetupConditions PoolSetupEnd) in
 /-- **`NoPoolMet` is all that the clause asks**: with it the clause gives the run; and with the conditions of the two setups, for the runs from a state `s0` that comes to this start, the named ends. -/

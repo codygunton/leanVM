@@ -17,7 +17,8 @@ open ProverX64V3Clmul.Commit.MerkleBuilderNew
 Scope: "The conditional Merkle constructor. Does not prove the caller's transform windows."
 Covered: the statement is `MerkleBuilder::new`'s contract (`NewSpec`) from its placed code and the contracts of
 `malloc`, `calloc` and `keccak_f`, with its stops named: one of `new`'s four allocations returned null (`newStage`), or, for
-arguments that `new`'s assertions do not allow (`¬ NewArgs`), any stop entry. -/
+arguments that `new`'s assertions do not allow (`¬ NewArgs`), any stop entry. `commit_named`, the commitment from 3267 to 3673, has
+such arguments at its call, and there the null answers are the only stops. -/
 def C502 [Host] : Prop :=
   ∀ {k : Nat}, Placed code k → Kraken.label! newLabel = Host.addrOf k →
     ∀ {rt : Runtime} {S Srt lanes : Nat}, 608 + ProverAsm.Commit.X64.Merkle.Sc Srt ≤ S → MallocSpec rt Srt →

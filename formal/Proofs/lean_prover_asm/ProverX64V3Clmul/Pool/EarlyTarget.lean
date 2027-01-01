@@ -1,6 +1,7 @@
 import ProverX64V3Clmul.Execute.SegRun.Top.ColdWalk
 import ProverX64V3Clmul.Pool.SegRun.Dispatch
 import ProverX64V3Clmul.Pool.FinishCall.Finish
+import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
 import ProverAsm.Heavy
 
 /-!
@@ -65,23 +66,23 @@ open ProverX64V3Clmul.Trace (eval_load ult_apply add_ofNat_apply add_ofNat_zero 
 
 The row says: "Dispatch under the pass context and runtime budget."
 
-The statement covers this. It has two more premises: the job's precondition (`JobPreWide`) and, for two threads or more, that the job runs (`JobRunsIn`), with the stops `stop` of its claims.
-The dispatch has no stop of its own: the run can also end in `stop`, any set for which `StopsOk` holds. For `AllocAbort` that is a failed allocation inside a claim, for `AtStop` any stop entry. -/
+The statement covers this. It has two more premises: the job's precondition (`JobPreWide`) and, for two threads or more, that the job runs (`JobRunsIn`), where the claims stop only at a failed allocation (`AllocAbort`).
+The dispatch has no stop of its own: the only other end is a failed allocation inside a claim. `seg_dispatch_in` proves this for any set of the claims' stops for which `StopsOk` holds. -/
 def seg_dispatch : Prop :=
   ∀ [Host] {k : Nat} {F : SiteG} {rt : Runtime}, NativeRustcX64.Placed code k → rt.budget ≤ F.Sd → F.PassCtx rt → WordAt F.d F.it 1 0 →
     WordAt F.d (F.R + BitVec.ofNat 64 64) 8 F.it.toNat → ∀ {n : Nat} {J Rd Wr : BitVec 64 → Prop} {W : Claim → BitVec 64 → Prop},
     WordAt F.d (F.R + BitVec.ofNat 64 72) 8 n → F.JobPreWide (segJob n J Rd Wr W) →
-    ∀ {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop} {stop : MachineState → Prop}, StopsOk stop →
-    (2 ≤ F.T → ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRunsIn rt (segJob n J Rd Wr W) 16 e End stop) → ∀ {st : MachineState},
+    ∀ {End : MachineData → DataMem → RtState → (Nat → BitVec 64 × Nat) → Prop},
+    (2 ≤ F.T → ∀ e, Kept F.d e → SameOutside F.d e (InRange F.it 1) → F.JobRunsIn rt (segJob n J Rd Wr W) 16 e End AllocAbort) → ∀ {st : MachineState},
     st.pc = Host.addrOf (k + 2006) → reg st.data .rsp = F.R → st.data.df = false → st.data.dmem = F.d →
-    Eventually (step1 Host.exe) (fun st' ↦ stop st' ∨
+    Eventually (step1 Host.exe) (fun st' ↦ AllocAbort st' ∨
       (st'.pc = Host.addrOf (k + 2019) ∧ F.T < 2 ∧ reg st'.data .rsp = F.R ∧ st'.data.df = false ∧ reg st'.data .rbx = reg st.data .rbx ∧
         Kept F.d st'.data.dmem ∧ SameOutside F.d st'.data.dmem (InRange F.it 1)) ∨
       (st'.pc = Host.addrOf (k + 2131) ∧ 2 ≤ F.T ∧ SegOut F rt (segJob n J Rd Wr W) End (reg st.data .rbx) st'.data)) st
 
-theorem seg_dispatch_eq : Deployment.P05.Target.seg_dispatch = type_of% @ProverX64V3Clmul.Pool.SegRun.seg_dispatch_in := rfl
-
-theorem seg_dispatch_holds : Deployment.P05.Target.seg_dispatch := @ProverX64V3Clmul.Pool.SegRun.seg_dispatch_in
+theorem seg_dispatch_holds : Deployment.P05.Target.seg_dispatch := by
+  intro _ k F rt hp hb h h1 h2 n J Rd Wr W hn hj End hrun st hpc hrsp hdf hmem
+  exact ProverX64V3Clmul.Pool.SegRun.seg_dispatch_in hp hb h h1 h2 hn hj ProverX64V3Clmul.Execute.SegRun.Top.Prep.allocAbort_ok hrun hpc hrsp hdf hmem
 
 end
 
@@ -98,30 +99,30 @@ open ProverX64V3Clmul.Trace.Append (AppendCallPre AppendCallSite rowSetAppendSym
 
 The row says: "Finish to append under the placed worker and call premises."
 
-The statement covers this. It also takes the facts on `finish`'s memory (`FinPre`, `FixPre`, `CntPre`, `SrcPcs`). The run can also end in `Stp`, any set that has the failed allocations (`AllocEnds`) and the
-stops of `do_reserve_and_handle` for lengths that `few` allows. `reserve_core_few` proves that contract for `AllocAbort` and `few n := n < 2 ^ 52`: then the only end is a failed allocation. -/
+The statement covers this. It also takes the facts on `finish`'s memory (`FinPre`, `FixPre`, `CntPre`, `SrcPcs`). The only other end is a failed allocation. Only
+where the lanes' list does not fit (`¬ LanesFit`) the end can be any allocation failure's entry (`FailStop`), so also a capacity overflow; `once_closed` (P.08) has no such end for an input within `eventsFit`. `reserve_core_if` proves the contract of
+`do_reserve_and_handle` here from its placed code. `finish_to_append_in` proves this for any set of stops with the failed allocations. -/
 def finish_to_append : Prop :=
-  ∀ [Host] {Stp : MachineState → Prop} [AllocEnds Stp] {few : Nat → Prop} {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : BitVec 64 → Prop} {rs : BitVec 64},
+  ∀ [Host] {k kt kc : Nat} {rt : Runtime} {F : FinG} {sb : BitVec 64 → Prop} {rs : BitVec 64},
     NativeRustcX64.Placed Execute.SegmentsRun.code k →
     NativeRustcX64.Placed Execute.ExecuteRunClosure02.code kt → NativeRustcX64.Placed Execute.FinishClosure2Closure0.code kc →
-    ClaimDrains rt F.Sd F.cell F.off → 208 ≤ F.Sd → rt.budget ≤ F.Sd → ReserveStopFew Stp few coreReserveSym 200 8 rt F.Sr →
-    (∀ j < F.L, few (F.len0 + lanesLen F.nl (j + 1))) → MemcpySpec rt F.Sm →
+    ClaimDrains rt F.Sd F.cell F.off → 208 ≤ F.Sd → rt.budget ≤ F.Sd → ReserveStopFew (ProverX64V3Clmul.Runtime.FailStop (¬ F.LanesFit)) (fun n ↦ F.LanesFit → n < 2 ^ 52) coreReserveSym 200 8 rt F.Sr →
+    MemcpySpec rt F.Sm →
     RustAllocSpec rt F.Sa → F.FinPre rt → F.FixPre sb → F.CntPre rs → F.SrcPcs → ∀ {st : MachineState}, st.pc = Host.addrOf (k + 3625) →
     reg st.data .rsp = F.R → st.data.df = false → st.data.dmem = F.d →
-    Eventually (step1 Host.exe) (fun st' ↦ Stp st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
+    Eventually (step1 Host.exe) (fun st' ↦ ProverX64V3Clmul.Runtime.FailStop (¬ F.LanesFit) st' ∨ (st'.pc = Kraken.label! rowSetAppendSym ∧
       ∃ (σ1 : RtState) (l1 : Nat → BitVec 64 × Nat) (m1 : DataMem) (σ2 : RtState) (l2 : Nat → BitVec 64 × Nat) (m2 : DataMem) (b : BitVec 64)
         (σ' : RtState) (pp : BitVec 64), F.FixOut rt σ1 l1 m1 ∧ (F.CntOut rt σ1 l1 m1 σ2 l2 m2 b ∧ F.SameLines l2) ∧ F.CalledAl k rt σ2 l2 m2 σ' pp st'.data ∧
         AppendCallPre rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data ∧ AppendCallSite rt F.Sap F.Sw F.Sd (F.callG m2 l2 σ' pp) st'.data)) st
 
-theorem finish_to_append_eq : Deployment.P05.Target.finish_to_append = type_of% @ProverX64V3Clmul.Pool.FinishCall.finish_to_append_in := rfl
+theorem finish_to_append_eq : Deployment.P05.Target.finish_to_append = type_of% @ProverX64V3Clmul.Pool.FinishCall.finish_to_append_abort := rfl
 
-theorem finish_to_append_holds : Deployment.P05.Target.finish_to_append := @ProverX64V3Clmul.Pool.FinishCall.finish_to_append_in
+theorem finish_to_append_holds : Deployment.P05.Target.finish_to_append := @ProverX64V3Clmul.Pool.FinishCall.finish_to_append_abort
 
 end
 
 #guard_axioms cold_setup_eq
 #guard_axioms cold_setup_holds
-#guard_axioms seg_dispatch_eq
 #guard_axioms seg_dispatch_holds
 #guard_axioms finish_to_append_eq
 #guard_axioms finish_to_append_holds

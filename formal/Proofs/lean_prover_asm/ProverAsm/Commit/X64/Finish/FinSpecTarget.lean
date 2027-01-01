@@ -16,7 +16,8 @@ open ProverAsm.Model.Merkle ProverAsm.Contract.Commit.Merkle ProverAsm.Contract.
 Scope: "Merkle finish under the resize and entry conditions, not a proof of the actual window handoff."
 Covered: the statement is `finish`'s contract (`FinishSpec`) for a batch width from `1` to `512`, from `realloc`'s and
 `drop_in_place::<Progress>`'s contracts and a stack bound, with its stops named: `finish`'s `realloc` returned null (`finishStage`), or, if
-a flag of a block is not set (`¬ FlagsSet`), any stop entry. -/
+a flag of a block is not set (`¬ FlagsSet`), any stop entry. In `commit_named`, the commitment from 3267 to 3673, the flags are set at the
+call, and there the null answer is the only stop. -/
 def C505Finish [Host] : Prop :=
   ∀ {k : Nat} {rt : Runtime} {S Sr : Nat}, Placed ProverX64V3Clmul.Commit.MerkleBuilderFinish.code k →
     ReallocSpec rt Sr → Sr + 64 ≤ S → ProverAsm.Commit.X64.Finish.DropSpec rt S → ∀ {lanes : Nat}, 0 < lanes →

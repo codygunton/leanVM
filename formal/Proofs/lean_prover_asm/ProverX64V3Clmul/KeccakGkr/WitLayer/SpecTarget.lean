@@ -24,6 +24,9 @@ The row says: "Witness::layer's placed body on an initialized extent. It does no
 
 The statement covers this: the result is the block `blocksOf V` in the extents or in the padding. The run ends at a stop entry only where the witness does not have the block (`¬ HasBlock`): no
 extent ends after `g`, or there is no padding, or its data is too short. `LayerPost` is `Skip.LayerSpec`'s postcondition.
+
+No landed theorem has `HasBlock` for the prover's own witness yet: the closure that calls `layer` (C9.08, `closure1_run_placed`) takes the contract with any stop entry.
+
 `Extent::round` is inlined in `Witness::layer`, and `offOf` is its index. The contract C9.05 asks more, which is not here: that the block's words
 are the input or the slice before χ, and the gather and the transpose. -/
 def layer_spec : Prop :=

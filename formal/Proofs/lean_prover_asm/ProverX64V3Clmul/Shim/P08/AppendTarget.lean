@@ -4,8 +4,8 @@ import ProverAsm.Heavy
 /-!
 # P.08: the fixed text against the landed one
 
-`p08AppendCountFixup` is the fixed text of the row, word for word but for the premise `DfKept`, which is gone, and the stops, which are any set `Stp` in the place of `AtStop`. It is `Wave0.P08AppendCountFixup` by definition
-(`p08AppendCountFixup_eq`), so the landed theorem proves it (`p08AppendCountFixup_holds`).
+`p08AppendCountFixup` is the fixed text of the row, word for word but for the premise `DfKept`, which is gone, and the stops, which are named in the place of `AtStop`. `Wave0.P08AppendCountFixup`, the same
+for any set of stops with the failed allocations, proves it (`p08AppendCountFixup_holds`).
 -/
 
 namespace Deployment.P08.Target
@@ -30,9 +30,9 @@ surrogates. P.04 supplies placement, stack and memory callees; P.05 supplies
 `AtSite` and the joined claim contract (including inline claims). The
 `Left` result and the live lanes survive the outputs' drops. No-segment and empty-table publication is P.08b.
 
-`Stp` is any stop set that has the failed allocations (`AllocEnds`) and the stops of the three growing callees in bounds; the fixed text has `AtStop` in its place. The bounds are proved here: the append
-calls them only with lists that fit. For the lanes' list that is so if the run before the dispatch has at most as many Keccak states as steps, which each run from the program's start has. So
-`reserve_core_if` and `event_abort` prove the callees' contracts for `Stp := FailStop (¬ yp.2.2.size ≤ yp.2.1.steps)`: then the end is a failed allocation, and for such a run no capacity overflow.
+The only other end is a failed allocation (`AllocAbort`). Only where the run before the dispatch has more Keccak states than steps, which no run from the program's start has, it can be any allocation failure's entry (`FailStop`), so
+also a capacity overflow. The three callees that grow a `Vec` have the same stops by premise, for lists in bounds: `reserve_core_if` and `event_abort` prove that from the placed code, and the bounds are proved here. The fixed text has
+`AtStop` in the place of these stops. `Wave0.P08AppendCountFixup` says the same of any set of stops with the failed allocations.
 
 `DfKept`, a premise of the fixed text, is not here: the proof does not use it, and it is false for a C library that copies backwards.
 
@@ -43,7 +43,8 @@ def p08AppendCountFixup [Host] : Prop :=
   ∀ (c : Execute.SegRun.Top.Ctx) (s t yp : WalkState GPow) (p : Prediction Arg) (n : Nat) (es' : List Emit)
     (bl own : List Region) (σ : RtState) (tb : Option GPowHdr) (st : MachineState)
     (P : PoolPlace) (l0 : Nat → BitVec 64 × Nat) (z : StackParts)
-    (kt kc ka kd ks kk ko kr kg Sf : Nat) (Stp : MachineState → Prop) [AllocEnds Stp],
+    (kt kc ka kd ks kk ko kr kg Sf : Nat),
+    let Stp : MachineState → Prop := ProverX64V3Clmul.Runtime.FailStop (¬ yp.2.2.size ≤ yp.2.1.steps)
     AtFin c s t yp p n es' bl own σ tb st →
     EntryHeld c →
     AtSite c P σ l0 tb (bl ++ own) st.data.dmem → z.Fit (c.S + Execute.WalkMem.walkFrame) P.Sd →
@@ -70,11 +71,11 @@ def p08AppendCountFixup [Host] : Prop :=
           ∃ (d1 dS : DataMem) (hh : VecHdr), F.Here c.rt σ2 l2 m2 d1 dS σ' hh pp m ∧
             (∀ b0 ∈ hh.block 200, b0 ∈ σE.live) ∧ BytesAt st'.data.dmem hh.ptr ((F.C σ2 m2).at d1).BE) st
 
-theorem p08AppendCountFixup_eq [Host] : Deployment.P08.Target.p08AppendCountFixup = ProverX64V3Clmul.Wave0.P08AppendCountFixup := rfl
+theorem p08AppendCountFixup_holds [Host] : Deployment.P08.Target.p08AppendCountFixup :=
+  fun c s t yp p n es' bl own σ tb st P l0 z kt kc ka kd ks kk ko kr kg Sf ↦
+    let _ : AllocEnds (ProverX64V3Clmul.Runtime.FailStop (¬ yp.2.2.size ≤ yp.2.1.steps)) := ⟨.inl⟩
+    ProverX64V3Clmul.Wave0.p08AppendCountFixup c s t yp p n es' bl own σ tb st P l0 z kt kc ka kd ks kk ko kr kg Sf (ProverX64V3Clmul.Runtime.FailStop (¬ yp.2.2.size ≤ yp.2.1.steps))
 
-theorem p08AppendCountFixup_holds [Host] : Deployment.P08.Target.p08AppendCountFixup := ProverX64V3Clmul.Wave0.p08AppendCountFixup
-
-#guard_axioms p08AppendCountFixup_eq
 #guard_axioms p08AppendCountFixup_holds
 
 end Deployment.P08.Target

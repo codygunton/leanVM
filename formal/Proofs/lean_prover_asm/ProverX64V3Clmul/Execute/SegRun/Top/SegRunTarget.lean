@@ -37,17 +37,18 @@ The row says: "Segment entry to the epilogue or stop under library contracts."
 The statement covers this. It also takes the call's precondition (`StartPre`), the state of the pool (`PoolRest`) and the bounds at the start
 (`LoopBy`, `ShortBy`).
 
-The run can also end in `Stop`, any set that has the ends of the pool's setup (`SetupStops`) and the stops of the segments (`FitStop`). Where the model's run of the call's plan fits (`CallFits`), the segments stop only at a
-failed allocation (`AllocAbort`): no capacity overflow, and no panic of a claim. Else it is any stop of a dispatch (`JoinStop`). -/
+The run can also end in two ways. In the segments (`FitStop`): where the model's run of the call's plan fits (`CallFits`), only at a failed allocation (`AllocAbort`), so at no capacity overflow and at no panic of a claim; else at any stop of a
+dispatch (`JoinStop`). And inside a setup that this run calls, at a named end of it (`SetupStopIn`). `segRun_libs_fit` proves this for any set of stops that has these. -/
 def segRun_libs : Prop :=
-  ∀ [Host] {Stop : MachineState → Prop} {c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx} {off S : Nat} {tls cell : BitVec 64} {S0 Sd : Nat}, CallLib c tls cell off Sd →
-    LaunchLib c off S → (∀ st, FitStop (CallFits c) st → Stop st) → SetupStops Stop c.rt tls off → Leave.StartPre c → Contracts c.rt S0 tls cell off →
+  ∀ [Host] {c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx} {off S : Nat} {tls cell : BitVec 64} {S0 Sd : Nat}, CallLib c tls cell off Sd →
+    LaunchLib c off S → Leave.StartPre c → Contracts c.rt S0 tls cell off →
     S0 ≤ c.S → PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem → LoopBy c.x0 → ShortBy c.x0 →
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ Stop st') ⟨c.m0, Host.addrOf c.k⟩
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ FitStop (CallFits c) st' ∨
+      SetupStopIn c.rt tls off ⟨c.m0, Host.addrOf c.k⟩ st') ⟨c.m0, Host.addrOf c.k⟩
 
-theorem segRun_libs_eq : Deployment.P06.Target.segRun_libs = type_of% @ProverX64V3Clmul.Execute.SegRun.Top.segRun_libs_fit := rfl
+theorem segRun_libs_eq : Deployment.P06.Target.segRun_libs = type_of% @ProverX64V3Clmul.Execute.SegRun.Top.segRun_libs_ends := rfl
 
-theorem segRun_libs_holds : Deployment.P06.Target.segRun_libs := @ProverX64V3Clmul.Execute.SegRun.Top.segRun_libs_fit
+theorem segRun_libs_holds : Deployment.P06.Target.segRun_libs := @ProverX64V3Clmul.Execute.SegRun.Top.segRun_libs_ends
 
 end
 

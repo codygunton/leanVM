@@ -6,6 +6,7 @@ public import ProverX64V3Clmul.Shim.PoolEntry.EntryFrozen
 public import ProverX64V3Clmul.Shim.PoolEntry.FrozenOf
 public import ProverX64V3Clmul.Shim.PoolEntry.ColdSetupTight
 public import ProverAsm.Layout.X64.Build.Stops
+public import ProverX64V3Clmul.Execute.SegRun.Top.Prep.JoinStopLeast
 import ProverX64V3Clmul.Shim.PoolEntry.Build
 import ProverX64V3Clmul.Runtime.FewThreads
 import ProverX64V3Clmul.Runtime.SetupNarrow
@@ -37,8 +38,8 @@ import ProverAsm.Heavy
 - **the linked file** in `P05Dispatch`, `P05BuildEntry`, `P05BuildColdSetup` and `P05FreshPlacement`: today's `ImageLink`, in place of the frozen one, which asks that the read-only objects are pairwise apart. A linker that merges
   equal constants can make that false. Each of these four clauses gives the frozen one (`coldProgress`, `buildEntry`, `buildColdSetup`, `freshPlacement`);
 - **where a run ends that does not return.** A fill ends at a stop only where a row of the trace is not one of its table. The setup of `POOL` ends at a named end of its contract, in the dispatches (`PoolEndIn`) and in the build's first setup
-  (`BuildColdSetupTight`). The segments' dispatch, `finish`, `RowSet::append` and the build's progress end in a set of stops `Stp` that the caller gives: it has the failed allocations and the stops of the callees and of the claims, and for the build every
-  stop entry unless `StopFacts` refutes its panics. With `AtStop` for `Stp` these are the frozen ends.
+  (`BuildColdSetupTight`). The segments' dispatch, `finish`, `RowSet::append` and the build's progress end at a failed allocation, as their claims and callees do by premise. Past a fact of the inputs there is more: for `finish` a capacity overflow where
+  the lanes' list does not fit (`LanesFit`), and for the build any stop entry where `StopFacts` fails.
 
 **`BuildPreHeld` asks less than the frozen `BuildPre`**: the buffer of `bytecode_count` is at a multiple of 4, not of 8, and the read-only data can share bytes with each other. `BuildPre.today` and `BuildPre.held` give it.
 
@@ -58,6 +59,8 @@ open ProverAsm.Statement ProverAsm.Runtime ProverAsm.Statement.Commit.X64
 open ProverAsm.Contract.Layout (TausFit BuildPreHeld)
 open ProverAsm.Contract.Prove.EntryImage hiding LinkOk ImageLink PoolPlaces PoolWarm ReadyState LeftReady SetUp
 open Wave0.Runtime
+open ProverX64V3Clmul.Runtime (AllocAbort)
+open ProverX64V3Clmul.Execute.SegRun.Top.Prep (allocAbort_ok)
 
 @[expose] public section
 
@@ -78,7 +81,8 @@ def BuildBodiesMore : List (List Directive) :=
 open ProverAsm.Contract.Layout ProverAsm.Statement.Build.X64 in
 /-- **The return of a table's fill**: the frozen `P05TableFillReturn` with `Entry` in place of `TableFillPre`, with `FillBodiesMore` and `ClaimStack`, and without the premise on the claims of the fill, which these two give.
 
-The run ends at a stop only where some row of the trace is not one of its table (`OpsFit` fails): then the fill panics. Where the rows are right it returns. -/
+The run ends at a stop only where some row of the trace is not one of its table (`OpsFit` fails): then the fill panics. Where the rows are right it returns. `WarmStart.build` has them right
+at the prover's own calls (`opsFit_of_run`). -/
 def P05TableFillReturnFixed [Host] (rt : Runtime) (S Sw Sf Sd : Nat) (cell tb : BitVec 64) (off : Nat) : Prop :=
   BodiesPlaced (RuntimeBodies ++ FillBodies ++ FillBodiesMore) → RuntimeContracts rt S Sw tb cell off →
   S ≤ Sd → Sd ≤ Sw → S + 72464 ≤ Sf → 72464 + Sd + drainFrame ≤ Sf →
@@ -105,8 +109,9 @@ open ProverAsm.Contract.Layout in
 that the proof does not use: the first setup of `POOL`, the wait and the library of a claim, the contracts of the jobs, of `lanes`, of `linear`, of the sort and of `Table::padding`, the claims of the fills, and
 `P05TableFillReturn`. No premise here is a clause of P.05.
 
-**Where the run ends.** `Stp` is any set of stops that has those of `do_reserve_and_handle` and of `block_lanes_into`, the failed allocations of the build itself, and every stop entry unless the arguments refute the build's panics (`StopOk`, with
-`StopFacts`). For `FailStop` the placed code gives the two contracts (`ReserveS.of_placed`, `BlockLanesS.of_placed`), so with `StopFacts` a run that does not return is at a failed allocation. For `AtStop` nothing is asked beyond the contracts. -/
+**Where the run ends.** At 2656, or at a failed allocation (`FailStop`). Only where the arguments do not refute the build's panics (`¬ StopFacts`) it can be at any stop entry. `WarmStart.build` has them for the arguments of the prover's own call
+(`stopFacts_of_run`), and there the only other end is a failed allocation. The contracts of `do_reserve_and_handle` and of `block_lanes_into` have the same end (`ReserveS FailStop`, `BlockLanesS FailStop`): `ReserveS.of_placed` and
+`BlockLanesS.of_placed` prove them from the placed code. `build_run` proves this for any set of stops with `StopOk`. -/
 def P05BuildProgressFixed [Host] (rt : Runtime) (S Sw Sbuild : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   BodiesPlaced (RuntimeBodies ++ BuildBodies ++ FillBodies ++ FillBodiesMore ++ BuildBodiesMore) → RuntimeContracts rt S Sw tb cell off →
   ∀ k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm,
@@ -117,15 +122,14 @@ def P05BuildProgressFixed [Host] (rt : Runtime) (S Sw Sbuild : Nat) (tb cell : B
     S ≤ SdFill → SdFill ≤ Sw → rt.budget + 4312 ≤ SdFill →
     S + 72464 ≤ Sf → Si + 72464 ≤ Sf → 72464 + SdFill + drainFrame ≤ Sf →
     S + 2728 ≤ Sw → ClaimStack rt SdFill → 13696 ≤ Ss → S + 512 ≤ Sp →
-    RustAllocSpec rt S → MemSpecs rt rt.budget → NCommittedSpec →
-    ∀ Stp : MachineState → Prop, ProverAsm.Layout.X64.Build.ReserveS Stp rt S → ProverAsm.Layout.X64.Build.BlockLanesS Stp rt Sb →
+    RustAllocSpec rt S → ProverAsm.Layout.X64.Build.ReserveS FailStop rt S → MemSpecs rt rt.budget →
+    ProverAsm.Layout.X64.Build.BlockLanesS FailStop rt Sb → NCommittedSpec →
     ∀ σ T p wp (sc : Scratches) a, sc.tbs 0 = tb → sc.off = off →
-      ProverAsm.Layout.X64.Build.StopOk Stp a →
       ∀ m, BuildPreHeld rt Sbuild σ T p wp cell tb sc proveBuildLoc a m ∧ PoolPlacement σ T p wp cell sc m.dmem ∧ TausFit a.layout →
         Eventually (step1 Host.exe) (fun st =>
           (st.pc = Host.addrOf (k + 2656) ∧ ∃ σ' lines, DispatchRt rt σ σ' p wp cell T sc a.taken lines m st.data ∧
             PoolPlacement σ' T p wp cell { sc with lines := lines } st.data.dmem ∧
-            WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ Stp st) ⟨m, Host.addrOf (k + 118)⟩
+            WordAt st.data.dmem (tb + addrOf inTaskDtpoffLabel) 1 0) ∨ FailStop st ∨ (AtStop st ∧ ¬ ProverAsm.Layout.X64.Build.StopFacts a)) ⟨m, Host.addrOf (k + 118)⟩
 
 open ProverAsm.Contract.Prove.EntryImage (ColdEndStopOf) in
 open ProverAsm.Contract.Prove.Handoff (PoolCutOf) in
@@ -167,31 +171,31 @@ def P05ClaimLibDf [Host] (rt : Runtime) (tb cell : BitVec 64) (off : Nat) : Prop
   LoneLib rt tb ∧ ∀ (d₀ : DataMem), LoneLib (ProverX64V3Clmul.Runtime.holeRt rt d₀) tb
 
 open ProverX64V3Clmul.Pool.FinishCall in
-/-- **The segments' dispatch with a pool, the call and the return with one thread, and `finish` to its call of `RowSet::append`**: the frozen `P05SegmentFinishProgress`, where the dispatch ends at the stops of the claims (`stop`), and `finish` in any set
-that has the failed allocations (`AllocEnds`) and the stops of `do_reserve_and_handle`. Neither has a stop of its own. -/
+/-- **The segments' dispatch with a pool, the call and the return with one thread, and `finish` to its call of `RowSet::append`**: the frozen `P05SegmentFinishProgress`, with the ends named. The claims of the
+dispatch stop only at a failed allocation (`AllocAbort`), and so does the dispatch. `finish` stops at a failed allocation; only where the lanes' list does not fit (`¬ LanesFit`) at any allocation failure's entry. -/
 def P05SegmentFinishFixed [Host] (rt : Runtime) (tb cell : BitVec 64) (off : Nat) : Prop :=
   (∀ F : SiteG, F.tbs 0 = tb → F.cell = cell → F.off = off →
-    type_of% (@ProverX64V3Clmul.Pool.SegRun.seg_dispatch_in ‹Host› (F := F) (rt := rt))) ∧
+    type_of% (@ProverX64V3Clmul.Pool.SegRun.seg_dispatch_in ‹Host› (F := F) (rt := rt) (stop := AllocAbort) (hst := allocAbort_ok))) ∧
   P05InlineSegmentEntry rt tb cell off ∧ P05InlineSegmentExit rt tb cell off ∧
   (∀ F : FinG, F.tbs 0 = tb → F.cell = cell → F.off = off →
-    type_of% (@finish_to_append_in ‹Host› (rt := rt) (F := F)))
+    type_of% (@finish_to_append_abort ‹Host› (rt := rt) (F := F)))
 
 open ProverX64V3Clmul.Trace.Append in
-/-- **The return of `RowSet::append`** for its six tables: the frozen `P05AppendReturn`, where the run that does not return ends in any set that has the failed allocations (`AllocEnds`) and the stops of the two functions that grow a `Vec`. `append`
-has no other stop. -/
+/-- **The return of `RowSet::append`** for its six tables: the frozen `P05AppendReturn`, where the run that does not return ends at a failed allocation (`AllocAbort`), as the two functions that grow a `Vec` do for
+lists in bounds (`event_abort`, `reserve_core_few`). -/
 def P05AppendReturnFixed [Host] (rt : Runtime) (S Sw : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   BodiesPlaced RuntimeBodies → RuntimeContracts rt S Sw tb cell off →
   ∀ Sappend Sd (C : CallG), C.tbk = tb → C.cell = cell → C.off = off →
     S ≤ Sd → Sd ≤ Sw → Sd + drainFrame ≤ Sappend →
-    type_of% (@Body.append_whole_in ‹Host› (rt := rt) (S := Sappend) (Sw := Sw) (Sd := Sd) (C := C))
+    type_of% (@Body.append_whole_in ‹Host› AllocAbort inferInstance rt Sappend Sw Sd (C := C))
 
 /-- **The dispatches of the callers**: the frozen `P05Dispatch`, where the first dispatch of a process with no pool takes the contract of `POOL`'s setup with the direction flag clear at the return, a part of `LibDf`, in the place of `DfKept`. The ends are the named ones of `POOL`'s setup that
-this run called (`PoolEndIn`), and the stops of the segments' claims (`stop`, any set with `StopsOk`). -/
+this run called (`PoolEndIn`), and a failed allocation in a claim of the segments (`AllocAbort`). -/
 def P05DispatchDf [Host] (rt : Runtime) (S : Nat) (tb cell : BitVec 64) (off : Nat) : Prop :=
   BodiesPlaced RuntimeBodies →
   (∀ c : ProverX64V3Clmul.Execute.SegRun.Top.Ctx, c.rt = rt →
     (type_of% (@ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_named ‹Host› (c := c) (tb := tb) (off := off) (Si := S))) ∧
-    (type_of% (@ProverX64V3Clmul.Execute.SegRun.Top.seg_cold_named ‹Host› (c := c) (tb := tb) (off := off) (Si := S)))) ∧
+    (type_of% (@ProverX64V3Clmul.Execute.SegRun.Top.seg_cold_named ‹Host› (c := c) (tb := tb) (off := off) (Si := S) (stop := AllocAbort) (hstop := allocAbort_ok)))) ∧
   P05SegmentFinishFixed rt tb cell off
 
 /-- The joined returns: the frozen `P05JoinedReturn` over the three changed clauses, and the build with no pool. -/
@@ -215,7 +219,7 @@ In `P05BuildProgressFixed`:
 - `TausFit`, each table's exponent is below 64: `layout_of` gives at most 30. `tausFit_at_prover`;
 - `S + 2728 ≤ Sw`, `ClaimStack`, `13696 ≤ Ss`, `S + 512 ≤ Sp`, the stacks of a claim, of the sort and of the padding: the prover's stacks are larger. `premises_at_prover`;
 - `BuildBodiesMore`, the other functions that the build runs are placed: they are functions of the pinned prover. `code_at_prover`;
-- kept from the frozen text, the bounds on the stacks and the contracts of `__rust_alloc`, of `n_committed_columns`, and, for `AtStop`, of `reserve` and of `block_lanes_into` and of the library: `premises_at_prover`.
+- kept from the frozen text, the bounds on the stacks and the contracts of `__rust_alloc`, of `reserve`, of `block_lanes_into`, of `n_committed_columns` and of the library: `premises_at_prover`.
 
 In `P05ClaimLibDf` and `P05DispatchDf`: `LibDf`, or its part on `POOL`'s setup, in the place of `DfKept`, which is false for a C library that copies backwards;
 
@@ -268,7 +272,12 @@ open ProverAsm.Contract.Prove.Progress ProverAsm.Layout.X64.Build ProverAsm.Layo
 /-- **The pool over the build, without the premises that the proof does not use.** The build gives `Entry` at each call of a fill itself (`S4.fills_run`). -/
 theorem p05_buildProgress_fixed : P05BuildProgressFixed rt S Sw Sbuild tb cell off := by
   intro hbm hrc k Sj Sl Sb Sp Sf SdFill Ss Si S2 Sm hpk hB hS1 hS2 hSi hcpyM hSb hSl hSp hSf
-    hSs hD1 hD2 hD3 hF1 hF2 hF3 hroom hcs hSs2 hSp2 hRA hMem hNC Stp hRes hBL σ T p wp sc a htb hoff hst m ⟨hpre, hP, hτ⟩
+    hSs hD1 hD2 hD3 hF1 hF2 hF3 hroom hcs hSs2 hSp2 hRA hRes hMem hBL hNC σ T p wp sc a htb hoff m ⟨hpre, hP, hτ⟩
+  -- the named ends are stops that the build's run may have
+  let Stp : MachineState → Prop := fun st ↦ FailStop st ∨ (AtStop st ∧ ¬ ProverAsm.Layout.X64.Build.StopFacts a)
+  have hst : ProverAsm.Layout.X64.Build.StopOk Stp a := ⟨fun _ h ↦ .inl h, (Classical.em _).imp_right fun hf _ h ↦ .inr ⟨h, hf⟩⟩
+  have hRes : ReserveS Stp rt S := fun σ v m hm ↦ (hRes σ v m hm).mono fun _ h ↦ h.imp_right .inl
+  have hBL : BlockLanesS Stp rt Sb := fun σ d m hm ↦ (hBL σ d m hm).mono fun _ h ↦ h.imp_right .inl
   have hbp := placed_left (placed_left hbm)
   have hbf₀ := placed_right hbp
   have hkf := placed_right (placed_left hbm)
@@ -388,13 +397,13 @@ theorem p05_claimLib_df : P05ClaimLibDf rt tb cell off := fun hk h ↦
 
 /-- **The dispatches of the callers.** -/
 theorem p05_dispatch_df : P05DispatchDf rt S tb cell off := fun _ ↦
-  ⟨fun c _ ↦ ⟨@ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_named _ (c := c) (tb := tb) (off := off) (Si := S), @ProverX64V3Clmul.Execute.SegRun.Top.seg_cold_named _ (c := c) (tb := tb) (off := off) (Si := S)⟩,
-    fun F _ _ _ ↦ @ProverX64V3Clmul.Pool.SegRun.seg_dispatch_in _ (F := F) (rt := rt), ProverX64V3Clmul.Shim.PoolEntry.p05_segmentFinishProgress.2.1, ProverX64V3Clmul.Shim.PoolEntry.p05_segmentFinishProgress.2.2.1,
-    fun F _ _ _ ↦ @ProverX64V3Clmul.Pool.FinishCall.finish_to_append_in _ (rt := rt) (F := F)⟩
+  ⟨fun c _ ↦ ⟨@ProverX64V3Clmul.Execute.SegRun.Top.cold_setup_named _ (c := c) (tb := tb) (off := off) (Si := S), @ProverX64V3Clmul.Execute.SegRun.Top.seg_cold_named _ (c := c) (tb := tb) (off := off) (Si := S) (stop := AllocAbort) (hstop := allocAbort_ok)⟩,
+    fun F _ _ _ ↦ @ProverX64V3Clmul.Pool.SegRun.seg_dispatch_in _ (F := F) (rt := rt) (stop := AllocAbort) (hst := allocAbort_ok), ProverX64V3Clmul.Shim.PoolEntry.p05_segmentFinishProgress.2.1, ProverX64V3Clmul.Shim.PoolEntry.p05_segmentFinishProgress.2.2.1,
+    fun F _ _ _ ↦ @ProverX64V3Clmul.Pool.FinishCall.finish_to_append_abort _ (rt := rt) (F := F)⟩
 
 /-- **The return of `RowSet::append`.** -/
 theorem p05_appendReturn_fixed : P05AppendReturnFixed rt S Sw tb cell off := fun _ _ Sappend Sd C _ _ _ _ _ _ ↦
-  @ProverX64V3Clmul.Trace.Append.Body.append_whole_in _ (rt := rt) (S := Sappend) (Sw := Sw) (Sd := Sd) (C := C)
+  @ProverX64V3Clmul.Trace.Append.Body.append_whole_in _ AllocAbort inferInstance rt Sappend Sw Sd (C := C)
 
 /-- **P.05 with the changes holds**, for every runtime, stack and thread base. -/
 theorem p05_fixed : P05Fixed rt S Sw tb cell off := fun a b c d ↦ by

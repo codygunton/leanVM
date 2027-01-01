@@ -76,6 +76,14 @@ theorem segRun_libs_fit {c : Ctx} {off S : Nat} {tls cell : BitVec 64} {S0 Sd : 
     exact segRun_joins_at (·.2.1) J (fun _ h ↦ h) (fun _ ↦ bounds_keep) (fun h ↦ (hN h).2) ⟨.refl hpre.table.1, L, F⟩ hpre hc hS hpool ⟨hx, hx'⟩
   · exact segRun_libs L F (fun st h ↦ h1 st (.ofNot hf h)) h2 hpre hc hS hpool hx hx'
 
+/-- **`segRun_libs_fit` with the ends of the call itself**: a stop of the segments (`FitStop`), or an end inside a setup that the run from this entry calls (`SetupStopIn`). -/
+theorem segRun_libs_ends {c : Ctx} {off S : Nat} {tls cell : BitVec 64} {S0 Sd : Nat} (L : CallLib c tls cell off Sd) (F : LaunchLib c off S)
+    (hpre : Leave.StartPre c) (hc : Contracts c.rt S0 tls cell off) (hS : S0 ≤ c.S)
+    (hpool : PoolRest c c.σ0 c.tb0 c.bl0 c.m0.dmem) (hx : LoopBy c.x0) (hx' : ShortBy c.x0) :
+    Eventually (step1 Host.exe) (fun st' ↦ (∃ c', Calls c tls cell off Sd S c' ∧ AtRet c' st') ∨ FitStop (CallFits c) st' ∨
+      SetupStopIn c.rt tls off ⟨c.m0, Host.addrOf c.k⟩ st') ⟨c.m0, Host.addrOf c.k⟩ :=
+  eventually_tied (segRun_libs_fit L F (fun _ h ↦ .inl (.inl h)) (setupStops_abort (fun _ h _ ↦ .inl (.ofAbort h)) fun _ h ↦ .inr h) hpre hc hS hpool hx hx')
+
 /-- **`segRun_of_libs` with its stops named**, for the calls with few shared reads: where the run of the program's plan fits, and the code and the library that the merge calls are there, the segments stop
 only at a failed allocation. -/
 theorem segRun_of_libs_fit [CallShape] {rt : Runtime} {S Sr off Sd Sc : Nat} {σs : RtState} {ms : MachineData}
@@ -101,4 +109,5 @@ end
 end ProverX64V3Clmul.Execute.SegRun.Top
 
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_libs_fit
+#guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_libs_ends
 #guard_axioms ProverX64V3Clmul.Execute.SegRun.Top.segRun_of_libs_fit

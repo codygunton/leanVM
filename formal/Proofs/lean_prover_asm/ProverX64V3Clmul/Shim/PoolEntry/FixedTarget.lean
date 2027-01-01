@@ -25,6 +25,8 @@ lacks facts on its state, on the stacks and on the placed code that the proof ne
 **Where it is weaker than the first text**, that is, it has more premises:
 
 - `P05TableFillReturnFixed`: `Entry` for the state at the call, in place of `TableFillPre`; `ClaimStack`; `keccak_f` is placed (`FillBodiesMore`);
+- **the claims and the callees that stop only at a failed allocation**, where the first text has contracts with any stop entry: the segments' claims in `P05DispatchDf`, the functions that grow a `Vec` in `P05DispatchDf`, `P05AppendReturnFixed` and
+  `P05BuildProgressFixed`, and there `block_lanes_into`. The placed code gives them (`reserve_core_if`, `event_abort`, `ReserveS.of_placed`, `BlockLanesS.of_placed`; for the claims `segRun_libs`);
 - `P05BuildProgressFixed`: `TausFit`, the exponent of each table's height is below 64; `S + 2728 ≤ Sw`, `ClaimStack`, `13696 ≤ Ss` and `S + 512 ≤ Sp`; twelve more functions are placed (`BuildBodiesMore`).
 
 **Where it is stronger**, that is, it asks less or says more:
@@ -35,8 +37,8 @@ lacks facts on its state, on the stacks and on the placed code that the proof ne
 - `P05ClaimLibDf` and `P05DispatchDf`: `LibDf`, or its part on `POOL`'s setup, in the place of `DfKept`. Only `bcmp` and the two setups are asked to return with the direction flag clear. `DfKept`, that no step of the process sets it, is false for a C library that copies backwards. Changed on 31 December 2026;
 - `P05BuildNoPool` is new: the build that sets the pool up itself;
 - the ends of a run that does not return, in place of any stop entry (`AtStop`, `ColdStop`, `SetupStop`). `P05TableFillReturnFixed`: a stop only where a row of the trace is not one of its table. `P05DispatchDf` and `BuildColdSetupTight`: the named ends of `POOL`'s setup
-  (`PoolInitEnd`), and in the dispatches the stops of the claims. `P05AppendReturnFixed`, `P05BuildProgressFixed` and the way of `finish` in `P05DispatchDf`: any set `Stp` that has the failed allocations and the stops of the callees; for the build also every stop entry unless
-  `StopFacts` refutes its panics. With `AtStop` for `Stp` they are the first ends.
+  (`PoolInitEnd`), and in the dispatches a failed allocation in a claim. `P05AppendReturnFixed`, `P05BuildProgressFixed` and the way of `finish` in `P05DispatchDf`: a failed allocation. Past a fact of the inputs there is more: in `finish` a
+  capacity overflow where the lanes' list does not fit (`LanesFit`), in the build any stop entry where `StopFacts` fails. `WarmStart.build` has `StopFacts` and the right rows for the prover's own call.
 
 **The ends that are not narrowed.** `P05Setup` repeats the contracts of `POOL`'s and `TOPOLOGY`'s setups that are premises here (`RuntimeContracts`), with the ends that these contracts have.
 
