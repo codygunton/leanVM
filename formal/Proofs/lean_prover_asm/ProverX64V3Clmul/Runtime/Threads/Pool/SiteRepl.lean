@@ -156,7 +156,10 @@ theorem repl_worker_drain_disp (hpr : NativeRustcX64.Placed ProverX64V3Clmul.Ntt
         (RdS r (InD r D n Xs b) n Xs (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc)
           wks Ro (r.who m) m)) →
       Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
-    (hC : ∀ j m, a ≤ m → m < b → ¬ InD r D n Xs b j m → ¬ Q j m →
+    (hC : ∀ j m, a ≤ m → m < b → (∀ j' m', a ≤ m' → m' < m → FootAt r j' m'
+        (WrS r (InD r D n Xs b) (KpD D n b) n Xs (regionsW (taskReg c) (ntask c)) (replStack Smc) wks Bf Wo j' m')
+        (RdS r (InD r D n Xs b) n Xs (replJob env c) (replR env c) (regionsW (taskReg c) (ntask c)) (replStack Smc)
+          wks Ro j' m')) → ¬ InD r D n Xs b j m → ¬ Q j m →
       FootAt r j m (fun q ↦ Wo j m q ∨ (KpD D n b j m ∧
         WrE r j (n j) (Xs j) (regionsW (taskReg c) (ntask c)) (replStack Smc) (wks j) (Bf j) m q)) (Ro j m))
     (hCo : ∀ i j m, KpD D n b i m → ¬ InD r D n Xs b j m → j ≠ i →

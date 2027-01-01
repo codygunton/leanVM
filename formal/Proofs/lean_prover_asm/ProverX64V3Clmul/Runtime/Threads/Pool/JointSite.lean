@@ -341,7 +341,9 @@ theorem site_keeps (hl : DispLay X job J R W cell S ctr) {a b T : Nat}
       (r.who m ≠ i → FootAt r (r.who m) m (WrS r In Kp n X W S wk B Wo (r.who m) m)
         (RdS r In n X job R W S wk Ro (r.who m) m)) →
       Rq i m ((r.s m).view (arch lib Call Spawn) i) ((r.s (m + 1)).view (arch lib Call Spawn) i))
-    (hC : ∀ j m, a ≤ m → m < b → ¬ In j m → ¬ Q j m →
+    (hC : ∀ j m, a ≤ m → m < b → (∀ j' m', a ≤ m' → m' < m →
+        FootAt r j' m' (WrS r In Kp n X W S wk B Wo j' m') (RdS r In n X job R W S wk Ro j' m')) →
+      ¬ In j m → ¬ Q j m →
       FootAt r j m (fun q ↦ Wo j m q ∨ (Kp j m ∧ WrE r j (n j) (X j) W S (wk j) (B j) m q)) (Ro j m))
     (hCo : ∀ i j m, Kp i m → ¬ In j m → j ≠ i → ∀ q, KC r i (n i) (X i) job R W (cell i) S (wk i) m q → ¬ Wo j m q)
     (hCr : ∀ i j m, Kp i m → ¬ In j m → j ≠ i → ∀ q, SW r i (n i) (X i) W S (wk i) m q → ¬ Ro j m q)
@@ -417,8 +419,9 @@ theorem site_keeps (hl : DispLay X job J R W cell S ctr) {a b T : Nat}
       exact ⟨(hAq j M (fun m' h1 h2 h3 ↦ (hk m' h1 (.inr h2) h3).2 h2) m hm
         (fun j' m' h1 h2 ↦ (hGm j' m' h2 h1 (by omega)).1) hq).mono
         (fun _ h ↦ .inr ⟨hnq, h⟩) fun _ h ↦ .inr ⟨hnq, h⟩, fun h ↦ absurd h hnq⟩
-  have hC' : ∀ j m, ¬ (In j m ∨ Q j m) → Ft j m := fun j m hj h1 h2 ↦
-    ⟨(hC j m h1 h2 (fun h ↦ hj (.inl h)) fun h ↦ hj (.inr h)).mono (fun _ h ↦ .inr ⟨fun h' ↦ hj (.inl h'), h⟩)
+  have hC' : ∀ j m, (∀ j m', m' < m → Ft j m') → ¬ (In j m ∨ Q j m) → Ft j m := fun j m hGm hj h1 h2 ↦
+    ⟨(hC j m h1 h2 (fun j' m' g1 g2 ↦ (hGm j' m' g2 g1 (by omega)).1) (fun h ↦ hj (.inl h))
+      fun h ↦ hj (.inr h)).mono (fun _ h ↦ .inr ⟨fun h' ↦ hj (.inl h'), h⟩)
       fun _ h ↦ .inr ⟨fun h' ↦ hj (.inl h'), h⟩, fun h ↦ absurd (.inl h) hj⟩
   have hB' : ∀ i m, (∀ j m', m' < m → Ft j m') → Kp i m → ¬ IS r i m →
       (r.who m ≠ i → Ft (r.who m) m) →
