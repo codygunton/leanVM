@@ -443,9 +443,9 @@ theorem front_open (hp : Placed code k) (h : BuildPreAt cold rt S σ0 T pool wp 
         (PD rt S σ0 (threadsOf cold T) k tb (tb + addrOf inTaskDtpoffLabel) m0) g e) ∨
             Stp e) ⟨m0, Host.addrOf (k + 118)⟩ :=
   haveI : StopOkC ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩ Stp a :=
-    StopOkC.of_stopOk fun s hs _ he ↦ by
+    StopOkC.of_stopOk (fun s hs _ he ↦ by
       obtain rfl := List.mem_singleton.1 hs
-      exact he
+      exact he) fun _ hd ↦ absurd hd List.not_mem_nil
   front_openC (G := ⟨[LibSite.c "malloc" (Host.addrOf (k + 187)) VecExit], []⟩) List.mem_cons_self hp h hSr hmal htls
     hplt
 
