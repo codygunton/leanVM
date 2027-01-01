@@ -220,8 +220,13 @@ theorem reach_of (hL : 0 < L ∧ L ≤ 65) {s' : Nat} (hT : ∀ n, Taken L s n �
       rcases hq with hq | hq
       · have := rg (a := 0x12240#64) (n := 8) hq (by decide); simp only [BitVec.toNat_ofNat] at this; omega
       · have := rg (a := 0x12300#64) (n := 48) hq (by decide); simp only [BitVec.toNat_ofNat] at this; omega)
+  -- Worker `1`'s `WORKER_ID`, a low word that no stage changes.
+  have hid : ∀ q, IdMem 2 (sig L s).tls q → (mem L s').get? q = (mem L s).get? q := fun q ⟨i, h0, hi, hx⟩ ↦ by
+    rcases wid_iff hi hx with ⟨hi0, -, -⟩ | ⟨-, h1, h2⟩
+    · omega
+    · exact (get_same (by rw [show q.toNat / 8 * 8 = 0x10440 by omega]; rfl)).symm
   refine ⟨fun q _ hq ↦ kept q hq, hown, hln, fun b hb hn q hq ↦ ?_, fun b hb hn ↦ ?_, ⟨rfl, rfl⟩, fun _ ↦ ⟨.of_agree (fun q _ hq ↦ kept q hq)
-    (fun q h ↦ .inl (hown q h)) (fun i hi q h ↦ .inl (hln i hi q h)) ⟨rfl, rfl⟩ (by unfold NoWrap; decide) hag, idle⟩⟩
+    (fun q h ↦ .inl (hown q h)) (fun i hi q h ↦ .inl (hln i hi q h)) ⟨rfl, rfl⟩ (by unfold NoWrap; decide) hag hid, idle⟩⟩
   · rcases mem_blocks.1 hb with h | h
     · have hb' := heap_bound hL h
       have := rg hq (by omega)

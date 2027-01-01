@@ -76,7 +76,8 @@ def PoolInitPost [Kraken.Labels] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off 
     (∀ q, PoolMem p wp T m'.dmem q ∨ (∃ i, 0 < i ∧ i < T ∧ InRange (σ'.thr i) threadBytes q) →
       (σ.own q ∨ (m.dmem.get? q).isNone) ∧ ¬ σ'.own q ∧ ¬ scratchRet m S q) ∧
     PoolLive σ' p wp T m'.dmem ∧ WorkersFresh S σ σ' p wp T σ'.tls off m m' ∧
-    (StartApart σ' T σ'.tls ∧ ∀ i, 0 < i → i < T → σ'.tls i ≠ 0) ∧ HoleKept m m' ∧ NewFromRt σ σ' m
+    (StartApart σ' T σ'.tls ∧ ∀ i, 0 < i → i < T → σ'.tls i ≠ 0) ∧ HoleKept m m' ∧ NewFromRt σ σ' m ∧
+    WorkerIdsSet T wp σ'.tls m'.dmem
 
 /-- **`PoolInitSpec` at one thread count `T`**, with the direction flag clear at the return. -/
 def PoolInitSpecAt [Host] (rt : Runtime) (S : Nat) (tb : BitVec 64) (off T : Nat) : Prop :=
@@ -744,12 +745,12 @@ theorem back (hp : NativeRustcX64.Placed code k) (h : Entry rt Sc σ T tb m0)
   have hfr : Fr rt σ σ2 V0 m0 st'.data := f4.congr hd
   -- the pool, as the closure left it: `Once::call`'s own writes are off the memory the run got
   have hk : Kept m0.dmem m1.dmem := fun q hq ↦ hk1 q (a.kept q hq)
-  have hpool : PoolMade σ m0 σ2 st'.data.dmem p w T T σ2.tls off := (hmade.base hk).move (fun q hq ↦
-    ⟨by rw [hd]; exact e4 q fun ho ↦ hq.1.elim (hOm q ho).2 (not_isNone_of_isSome (hOm q ho).1), hq.2.1⟩)
-    (fun _ hb ↦ hb) rfl
-  have hth : ThreadsAt σ m0 σ2 st'.data.dmem off T := (hthr.base hk).write
-    fun q hq _ _ _ ↦ by
-      rw [hd]; exact e4 q fun ho ↦ hq.elim (hOm q ho).2 (not_isNone_of_isSome (hOm q ho).1)
+  have hkm : ∀ q, (σ.own q ∨ (m0.dmem.get? q).isNone) → st'.data.dmem.get? q = m2.dmem.get? q := fun q hq ↦ by
+    rw [hd]; exact e4 q fun ho ↦ hq.elim (hOm q ho).2 (not_isNone_of_isSome (hOm q ho).1)
+  have hth : ThreadsAt σ m0 σ2 st'.data.dmem off T := (hthr.base hk).write fun q hq _ _ _ ↦ hkm q hq
+  have hpool : PoolMade σ m0 σ2 st'.data.dmem p w T T σ2.tls off := (hmade.base hk).move
+    (fun q hq ↦ ⟨hkm q hq.1, hq.2.1⟩) (fun _ hb ↦ hb) rfl
+    ((hthr.base hk).keep_ids fun q hq _ _ _ ↦ hkm q hq)
   have hoffS : ∀ q, (σ.own q ∨ (m0.dmem.get? q).isNone) → ¬ scratchRet m0 (initStack Sc) q := fun q hq hs ↦
     hq.elim (istack_mine hrt hs).2 (not_isNone_of_isSome (istack_mine hrt hs).1)
   have hla : LiveApart σ2 st'.data.dmem := hfr.2.2.1
@@ -762,7 +763,7 @@ theorem back (hp : NativeRustcX64.Placed code k) (h : Entry rt Sc σ T tb m0)
     hpool.live, hth.fresh (fun q hs ↦ istack_mine hrt hs) (fun q hq ↦ hpool.inLive hla.2.2 hq) fun j h0 hj ↦
       ⟨(hpool.cells j h0 hj).1, fun q hq ↦ ((hpool.cells j h0 hj).2 q hq).2.2⟩,
     ⟨hth.startApart (fun j h0 hj ↦ ⟨(hpool.thrs j h0 hj).1, (hpool.thrs j h0 hj).2.2.2.2⟩) (by rw [htls0]; exact hid)
-      fun hT2 l hl q hq ↦ ?_, hth.named⟩, ?_, hth.blocks⟩,
+      fun hT2 l hl q hq ↦ ?_, hth.named⟩, ?_, hth.blocks, hpool.ids⟩,
     hdf'.trans hdf⟩)
   · -- the return address
     refine Eq.trans (show st'.pc = Int64.ofBitVec (env.load 0 48 8) from hh.2.2) (retOf_load (fun i hi ↦ ?_)

@@ -119,7 +119,7 @@ theorem poolReady_lend (hP : PoolReady σ T pool wp cell sc m.dmem) (hla : LiveA
   have htls := fun i hi => hP.1.2.2.2.1 i hi
   refine PoolReady.of_agree_lines hP ⟨rfl, rfl⟩ (liveApart_lend hla hb.live)
     (fun i hi q hq => ((htls i hi).2.2.2.2.2.1 q hq).1) (fun _ _ _ => rfl) (fun i hi h0 hl => ?_) (fun b hl hp => ?_)
-    (fun q hq ho => ?_) fun b hl => .inl (mem_lend.mp hl).1
+    (fun q hq ho => ?_) (fun b hl => .inl (mem_lend.mp hl).1) fun _ _ => rfl
   · refine mem_lend.mpr ⟨hl, fun hbs => ?_⟩
     have hs := ProverAsm.Runtime.inRange_self (a := (sc.lines i).1) (Nat.mul_pos (by decide : 0 < lineBytes) h0)
     exact hb.scratch _ ⟨_, hbs, hs⟩ (inScratch_regions hi (.inr hs))

@@ -288,7 +288,7 @@ theorem cold_setup_std_call {W : BitVec 64 → Prop} {Stp : MachineState → Pro
           · exact hq (.inr (.inl (mapM hx)))
         own := fun q hq ↦ (hown q hq).imp_right mapM
         live := hpost.2.2.2.1
-        new := fun b hb hn q hq ↦ (hpost.2.2.2.2.2.2.2.2.2.2.2.2.2 b hb hn q hq).imp_right mapM
+        new := fun b hb hn q hq ↦ (hpost.2.2.2.2.2.2.2.2.2.2.2.2.2.1 b hb hn q hq).imp_right mapM
         hole := fun q hq _ ↦ hpost.2.2.2.2.2.2.2.2.2.2.2.2.1 q hq (c1.hole q hq)
         rt := ⟨hpost.1.2.1, hpost.1.2.2.1, hpost.1.2.2.2.2.2.1⟩ }
 

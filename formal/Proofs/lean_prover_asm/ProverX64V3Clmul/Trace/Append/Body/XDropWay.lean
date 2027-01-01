@@ -26,7 +26,7 @@ open ProverAsm.Statement.TranscriptTier ProverAsm.Statement.RawVec
 public section
 
 section
-variable {T : Nat} {pool wp : BitVec 64} {rs rs' : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState}
+variable [Kraken.Labels] {T : Nat} {pool wp : BitVec 64} {rs rs' : List (BitVec 64 × Nat)} {σ σ1 σ2 : RtState}
   {l l1 l2 : Nat → BitVec 64 × Nat} {d d1 d2 : DataMem}
 
 /-- **`CallSince.trans` for a second step on more regions `rs'`**, each loose at the first's start. -/
@@ -45,7 +45,8 @@ theorem CallSince.trans' (h : CallSince T pool wp rs σ l d σ1 l1 d1) (h' : Cal
         · rcases h.started i hi h1 with ⟨h3, h4⟩ | ⟨h3, h4⟩
           · exact .inl ⟨h3, h2.trans h4⟩
           · exact .inr ⟨h3, h2.trans h4⟩
-        · exact .inr ⟨h1, h2.trans (congrFun h.threads.2 i)⟩ }
+        · exact .inr ⟨h1, h2.trans (congrFun h.threads.2 i)⟩
+      ids := fun hw ↦ h.threads.1 ▸ h'.ids (h.threads.1 ▸ h.ids hw) }
 
 end
 
@@ -141,6 +142,13 @@ theorem PoolWayNew.of_freeW (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
     have hm := (h.pool hT).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq
     have hn := offR q hm h'.2.1 h'.2.2.2
     refine keep q (since.kept q hn hm) (notOwn hn) h'.1 fun hin ↦ hn (hbL q hin)
+  -- A worker's `WORKER_ID`: of the pool's threads' bytes, as the pool's.
+  have ids : ∀ q, IdMem C.T σ.tls q → d2.get? q = d.get? q := fun q ⟨i, _, hi, hx⟩ ↦ by
+    rw [since.threads.1, (E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+    have h' := E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hx⟩))
+    have hm := E.poolBytes_mapped hT (.inr (.inl ⟨i, hi, .inr hx⟩))
+    have hn := offR q hm h'.2.1 h'.2.2.2
+    exact keep q (since.kept q hn hm) (notOwn hn) h'.1 fun hin ↦ hn (hbL q hin)
   have inPool : ∀ {o}, o + 8 ≤ poolBytes → ∀ i < 8, PoolMem C.p C.wp C.T m.dmem (C.p + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun ho i hi ↦ ⟨hT, .inl (BarFix.sub (inRange_ofLt hi) ho (by decide))⟩
   -- A worker's line is a live block at the entry, none of the `RowSet`'s.
@@ -157,8 +165,8 @@ theorem PoolWayNew.of_freeW (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T)
             · exact .inl (.inr (.inl h1))
             · exact .inr ⟨b, List.mem_append_right _ (List.mem_singleton_self _), h1⟩)
           (fun w hw _ h' ↦ .inl (.inr (.inr ⟨w, hw, h'⟩))) x.threads (PoolAt.array (h.pool hT).pool).2
-          fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide)
-            (by decide))) fun hq ↦ .inr (.inl hq)⟩)
+          (fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide)
+            (by decide))) fun hq ↦ .inr (.inl hq)⟩) ids)
         fun q ⟨r, hr, hin⟩ ↦ by
           rcases List.mem_append.mp hr with hr | hr
           · exact .inr ⟨r, hr, hin⟩

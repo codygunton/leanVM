@@ -226,6 +226,13 @@ theorem EntrySince.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {tb 
     have hn : ¬ InRegions C.regs q := fun ⟨r, hr, hin⟩ ↦ h'.2.2.2 ⟨r, List.mem_append_right _ hr, hin⟩
     exact e.same q ((h.pool hT).pool.2.2.2.2.2.2.2.2.2.2.2.1 q hq) h'.2.1 h'.1 (fun hq ↦ hn (hdrR hq)) (fun hq ↦ hn (bufR hq))
       fun hq ↦ hn (itR hq)
+  -- A worker's `WORKER_ID` is of the pool's threads' bytes, none that the call writes.
+  have ids : ∀ q, IdMem C.T C.σ.tls q → d.get? q = m.dmem.get? q := fun q ⟨i, _, hi, hx⟩ ↦ by
+    rw [(E.ready.1.2.2.2.1 i hi).2.2.2.2.1] at hx
+    have h' := E.shared.2.2.2.1 q (.inr (.inl ⟨i, hi, .inr hx⟩))
+    have hn : ¬ InRegions C.regs q := fun ⟨r, hr, hin⟩ ↦ h'.2.2.2 ⟨r, List.mem_append_right _ hr, hin⟩
+    exact e.same q (E.poolBytes_mapped hT (.inr (.inl ⟨i, hi, .inr hx⟩))) h'.2.1 h'.1 (fun hq ↦ hn (hdrR hq))
+      (fun hq ↦ hn (bufR hq)) fun hq ↦ hn (itR hq)
   have inPool : ∀ {o}, o + 8 ≤ poolBytes → ∀ i < 8, PoolMem C.p C.wp C.T m.dmem (C.p + BitVec.ofNat 64 o + BitVec.ofNat 64 i) :=
     fun ho i hi ↦ ⟨hT, .inl (BarFix.sub (inRange_ofLt hi) ho (by decide))⟩
   have notNone : ∀ {q}, (m.dmem.get? q).isSome → ¬ (m.dmem.get? q).isNone := isSome_not_isNone
@@ -243,8 +250,8 @@ theorem EntrySince.way (h : AppendCallSite rt S Sw Sd C m) (hT : 2 ≤ C.T) {tb 
         (fun q hq ↦ (e.own q hq).elim (fun ho ↦ .inl (.inl ho)) fun hw ↦
           hw.elim (fun hn ↦ .inl (.inr (.inl hn))) fun hb ↦ .inr (bufR hb))
         (fun w hw _ hq ↦ .inl (.inr (.inr ⟨w, hw, hq⟩))) e.threads (PoolAt.array (h.pool hT).pool).2
-        fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide)))
-          fun hq ↦ .inr (.inl hq)⟩
+        (fun q hq ↦ pool q ⟨hT, hq.elim (fun hq ↦ .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide)))
+          fun hq ↦ .inr (.inl hq)⟩) ids
       live := fun b hb _ hn ↦ e.live b hb fun hb' ↦ hn (regB hb')
       new := fun b hb hn q hq ↦ (e.grow b hb hn q hq).elim (fun ho ↦ .inl (.inl ho)) fun hw ↦
         hw.elim (fun hn ↦ .inl (.inr (.inl hn))) fun hb ↦ .inr (bufR hb)

@@ -181,7 +181,8 @@ theorem FinLeft.unhole {σE : RtState} (h : (F.holed F.d).FinLeft (withHole σE 
              lines := fun i hi q hq ↦ loose_hole (S.lines i hi q hq)
              threads := S.threads
              workers := S.workers
-             started := S.started }, I⟩
+             started := S.started
+             ids := S.ids }, I⟩
 
 end
 

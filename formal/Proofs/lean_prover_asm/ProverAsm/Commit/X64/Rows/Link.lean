@@ -209,7 +209,7 @@ theorem Since.keeps (hW : ∀ q, W q → InRange (reg m0 .rdi) 24 q ∨ RtMem σ
 /-- **What a worker's start only reads keeps its value.** -/
 theorem Since.keeps_ro (hW : ∀ q, W q → InRange (reg m0 .rdi) 24 q ∨ RtMem σ0 T sc.lines m0.dmem q) (hT : 2 ≤ T)
     (hq : ThreadRo q) : d.get? q = m0.dmem.get? q := hs.same q fun hx => by
-  have hP := (hpre.2.2.2.1.2.2.2 hT).2.2 q hq
+  have hP := (hpre.2.2.2.1.2.2.2.1 hT).2.2 q hq
   obtain ⟨-, -, -, -, ev, tb, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hR, -, -, hsh⟩ := hpre
   obtain ⟨ha, hb, -, he, hf⟩ := hsh.2.2.2.2.1 hT q hq
   have hm := (hsh.2.2.2.2.2 hT).1 q (.inr hq)

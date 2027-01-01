@@ -43,7 +43,7 @@ theorem ColdAt.ready_one (h : ColdAt I rt σ tb off line m) (hl : ImageLink I tb
   have hp : Mapped m.dmem (addrOf poolLabel) 16 := (h.image _ (Obj.region (setupObj_in hI pool_obj))).1
   exact ⟨⟨ht, fun h2 => absurd h2 n2, h.worker, h.scratch, rfl, hc.cellNoWrap, fun h2 => absurd h2 n2,
     fun i hi => hp i (Nat.lt_of_lt_of_le hi (by decide)), h.panic⟩, hc.cells, fun h2 => absurd h2 n2,
-    fun h2 => absurd h2 n2⟩
+    fun h2 => absurd h2 n2, fun i h0 hi _ => absurd hi (by omega)⟩
 
 end
 

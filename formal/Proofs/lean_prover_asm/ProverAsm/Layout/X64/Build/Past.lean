@@ -214,8 +214,11 @@ theorem Along.since (h : BuildPreAt cold rt₀ S σ0 T pool wp cell tb sc proveB
   refine .of_agree (fun q hn hm ↦ hr.kept q (fun ho ↦ hn (.inl (.inl ho))) hm) (fun q hq ↦ loose_own (T := T)
       (sc := sc) (a := a) (hr.own q hq))
     (fun w hw q hq ↦ .inl (.inr (.inr ⟨w, hw, hq⟩))) hr.threads
-        (h.2.2.2.2.1.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.2.1 fun q hq ↦
-      hr.poolAt h hT (.inl (.inl ⟨hT, ?_⟩))
+        (h.2.2.2.2.1.1.2.1 hT).pool.2.2.2.2.2.2.2.2.2.2.1 (fun q hq ↦
+      hr.poolAt h hT (.inl (.inl ⟨hT, ?_⟩))) fun q ⟨i, _, hi, hin⟩ ↦ by
+    -- a worker's `WORKER_ID` is a byte the pool's threads use (`WorkerMem`)
+    rw [((h.2.2.2.2.1).tls i hi).2.2.2.2.1] at hin
+    exact hr.poolAt h hT (.inr (.inl ⟨i, hi, .inr hin⟩))
   rcases hq with hq | hq
   · exact .inl (BarFix.sub hq (show poolWorkers + 8 ≤ poolBytes by decide) (by decide))
   · exact .inr (.inl hq)
