@@ -26,10 +26,12 @@ public section
 section
 variable [Kraken.Labels] {σ σ' : RtState} {T : Nat} {lines lines' : Nat → BitVec 64 × Nat} {rs : List (BitVec 64 × Nat)} {d d' d0 : DataMem} {p wp q : BitVec 64}
 
+omit [Kraken.Labels] in
 /-- The runtime's memory with the hole owned is the runtime's memory: a byte of the hole is unmapped. -/
 private theorem rtMem_unhole (hn : ∀ q, HoleFree d0 q → (d.get? q).isNone) (h : RtMem (withHole σ d0) T lines d q) : RtMem σ T lines d q :=
   h.elim (fun h ↦ (own_withHole.mp h).elim .inl fun h ↦ .inr (.inl (hn q h))) .inr
 
+omit [Kraken.Labels] in
 private theorem loose_unhole (hn : ∀ q, HoleFree d0 q → (d.get? q).isNone) (h : Loose (withHole σ d0) T lines rs d q) : Loose σ T lines rs d q :=
   h.imp_left (rtMem_unhole hn)
 
