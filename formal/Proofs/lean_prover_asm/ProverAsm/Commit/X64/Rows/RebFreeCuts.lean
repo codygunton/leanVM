@@ -73,7 +73,7 @@ def fZ : Cut2 := { fe 756 0 [] with aliases := [] }
 def zA : Cut2 where
   i := 756
   rs := rs1
-  regs := [(.rsp, .ptr 0 8), (.rbp, .var 59), (.r14, .ptr 2 0)]
+  regs := [(.rsp, .ptr 0 8), (.rbp, .var 21), (.r14, .ptr 2 0)]
   words := pushW ++ leftW ++ builtW
   dirty := [(0, 0, 608)]
   labels := labs

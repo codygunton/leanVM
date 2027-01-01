@@ -171,7 +171,8 @@ theorem again_same {c B : Cut2} {g1 : Nat → BitVec 64} {l : List (BitVec 64 ×
     (hres : GotApart (reg m0 .rdi) 24) (hro7 : ∀ r < 7, r ∈ c.ro → r ∈ B.ro)
     (hB : B.rs = rs1 ∨ B.rs = rs1 ++ [(57, 8)] ∧ B.ro = [2, 3, 4, 5, 6, 7]) (hi : B.i = c.i) (hbn : B.born = [])
     (hv : B.vregs = []) (hbd : B.bounds = []) (hal : ∀ q ∈ B.aliases, q = (.ptr 0 616, 6, 0))
-    (hr : ∀ p ∈ B.regs, c.S.reg p.1 = some p.2 ∧ symOk [] p.2 = true)
+    (hr : ∀ p ∈ B.regs, ∃ y, c.S.reg p.1 = some y ∧ symOk [] p.2 = true ∧
+      y.eval (c.envAt k g st.data) = p.2.eval (c.envAt k g st.data))
     (hw : ∀ w ∈ B.words, w ∈ c.words ∧ w.r < B.rs.length ∧ symOk [] w.v = true)
     (hlb : ∀ p ∈ B.labels, c.S.labels.lookup p.1 = some p.2 ∧ p.2 < B.rs.length)
     (h608 : (⟨0, 608, 8, .var 16⟩ : Write) ∈ c.words) (hq : Q g st.data) :
@@ -233,8 +234,8 @@ theorem again_same {c B : Cut2} {g1 : Nat → BitVec 64} {l : List (BitVec 64 ×
       rw [h] at this
       exact absurd this (by simp [rs1, rs0]; omega)
     · exact slot7 hC hgr hres h hro h17 h5 h57 r h7 b z hz
-  · obtain ⟨h1, h2⟩ := hr p hp
-    exact (hA.m.regs p.1 p.2 h1).trans (hev _ h2).symm
+  · obtain ⟨y, h1, h2, h3⟩ := hr p hp
+    exact ((hA.m.regs p.1 y h1).trans h3).trans (hev _ h2).symm
   · obtain ⟨h1, h2, h3⟩ := hw w hw'
     have := hA.m.known w h1 i hi
     have e1 := hb w.r h2
@@ -402,7 +403,7 @@ theorem after (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ 
         [(g 54, 8 * totOf (subsOf ps (N - deep)).length n (N - deep)), (g 24, 8 * ps.length)] σ4 ls2
         [(g 54, 8 * totOf (subsOf ps (N - deep)).length n (N - deep)), (g 24, 8 * ps.length)] W2 st'.data.dmem ∧
       At2 k { m0 with dmem := st'.data.dmem } 608 (Out 608 [] σ4 S { m0 with dmem := st'.data.dmem })
-        (Hp σ4 { m0 with dmem := st'.data.dmem }) zA (fun g' d => d.df = false ∧ ∀ j < 57, j ≠ 33 → g' j = g j) g' st'
+        (Hp σ4 { m0 with dmem := st'.data.dmem }) zA (fun g' d => d.df = false ∧ ∀ j < 62, j ≠ 33 → j ≠ 57 → g' j = g j) g' st'
         (rtRel σ4.own) ∧
       ∀ i < 8 * totOf (subsOf ps (N - deep)).length n (N - deep),
         st'.data.dmem.get? (g 54 + BitVec.ofNat 64 i) = st.data.dmem.get? (g 54 + BitVec.ofNat 64 i)) st := by
@@ -488,7 +489,8 @@ theorem after (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ 
   have hg2 := A2.p.got hGg
   have A2' := again_same (B := fE) (Q := FreeG rt (own2 σ3 [(g 41, 48 * cap)]) { m0 with dmem := st2.data.dmem } (gF g) σ3.live)
     rfl hGg A2 F1.ctx F2.ctx F2.ground hres (by decide) (.inr ⟨rfl, rfl⟩) rfl rfl rfl rfl
-    (fun q hq => List.mem_singleton.mp hq) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
+    (fun q hq => List.mem_singleton.mp hq) (fun p hp => ⟨p.2, (by decide +kernel : ∀ p ∈ fE.regs, fE.S.reg p.1 = some p.2 ∧
+      symOk [] p.2 = true) p hp |>.1, (by decide +kernel : ∀ p ∈ fE.regs, symOk [] p.2 = true) p hp, rfl⟩) (by decide +kernel) (by decide +kernel) (by decide)
     ⟨A2.p.df, A2.p.same, σ3, ⟨h3.since.disp.1, fun a ha => .inl (.inl ha), fun _ _ hn => hn, rfl, rfl⟩, rfl⟩
   have hGg3 : GotG { m0 with dmem := st2.data.dmem } (gF g) := ⟨hGg.g18, hGg.g19, hGg.g20, hGg.g57⟩
   have hm3 := h3.since.disp.1.2.1.2.2 _ (h3.live _ List.mem_cons_self)
@@ -508,8 +510,16 @@ theorem after (hp : Placed code k) (hfree : FreeSpec rt Sr) (hSr : Sr + 608 ≤ 
   have hC4 := h4.ctxLater (σv := σ4) fun _ => .inl
   have hG4 := h4.ground (σv := σ4) hW fun _ => .inl
   refine ⟨σ4, ls2, _, g3, h4, again_same (B := zA) rfl hGg3 A3 F2.ctx hC4 hG4 hres (by decide) (.inl rfl) rfl rfl rfl
-    rfl (fun q hq => List.mem_singleton.mp hq) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide)
-    ⟨A3.p.df, fun j h1 h2 => (A3.p.same j (by omega) h2).trans (ite_eq_right (by omega))⟩, fun i hi => ?_⟩
+    rfl (fun q hq => List.mem_singleton.mp hq) (fun p hp => by
+      simp only [zA, List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl | rfl
+      · exact ⟨.ptr 0 8, rfl, rfl, rfl⟩
+      · refine ⟨.var 59, rfl, rfl, ?_⟩
+        show g3 59 = g3 21
+        rw [A3.p.same 59 (by decide) (by decide), A3.p.same 21 (by decide) (by decide)]
+        exact h.rebT.g59.trans (h.fx (by simp [fixR, fixN])).symm
+      · exact ⟨.ptr 2 0, rfl, rfl, rfl⟩) (by decide +kernel) (by decide +kernel) (by decide)
+    ⟨A3.p.df, fun j h1 h2 h3 => (A3.p.same j h1 h2).trans (ite_eq_right h3)⟩, fun i hi => ?_⟩
   exact (hk4 _ List.mem_cons_self i hi).trans (hk3 _ (List.mem_cons_of_mem _ List.mem_cons_self) i hi)
 
 end RbSite
