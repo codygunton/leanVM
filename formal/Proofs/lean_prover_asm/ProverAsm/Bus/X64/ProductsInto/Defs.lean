@@ -65,6 +65,13 @@ def KPost (Sk : Nat) (a b c d : Fin 8 → E) (m m' : MachineData) : Prop :=
   m'.df = false ∧ X8At m'.dmem (reg m .rdi) (prodX8 a b c d) ∧
     SameOutside m.dmem m'.dmem (fun p ↦ InRange (reg m .rdi) 192 p ∨ scratch m Sk p) ∧ Saved m m'
 
+/-- **The closure's bytes at its entry are the run's**: it writes its frame of 392 bytes and the result, and reads the return address, the four operands and the table besides. -/
+structure KIn [Kraken.Labels] (m : MachineData) (Rd Wr : BitVec 64 → Prop) : Prop where
+  frame : ∀ i < 400, Rd (rspOf m - BitVec.ofNat 64 392 + BitVec.ofNat 64 i) ∧ Wr (rspOf m - BitVec.ofNat 64 392 + BitVec.ofNat 64 i)
+  res : ∀ i < 192, Rd (reg m .rdi + BitVec.ofNat 64 i) ∧ Wr (reg m .rdi + BitVec.ofNat 64 i)
+  ops : ∀ r ∈ [Reg64.rsi, .rdx, .rcx, .r8], ∀ i < 192, Rd (reg m r + BitVec.ofNat 64 i)
+  table : ∀ i < 32, Rd ((Kraken.label! kernelTable.1).toBitVec + BitVec.ofNat 64 i)
+
 /-- **`vertical::products_into`'s closure's contract**, with `Sk` bytes of stack. -/
 def VerticalProductsSpec [Host] (Sk : Nat) : Prop :=
   ∀ a b c d, Spec (Kraken.label! kernelLabel) (KPre Sk a b c d) (KPost Sk a b c d)

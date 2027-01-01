@@ -14,7 +14,7 @@ trampoline meets `JobSpecTo AllocStop` for `build_leaves`' job: on every claim, 
 returns with memory its tasks' effect (`leavesEff`) outside the scratch stack and the memory the
 runtime may change, the runtime as it was (`RtStep` to the same scratches' lines), or it stops
 at a refused allocation of `fill`; no check of the Rust fails. `buildLeaves_jobSpec` is `BuildLeavesJobSpec`, with `fill`, `products_into`
-and its kernel placed (`fill_spec`, `products_into_ret`), from the contracts of `posix_memalign`, `free` and `memcpy`.
+and its kernel placed (`fill_spec`, `products_into_ret`), from the contracts of the allocator and of `memcpy`.
 -/
 
 namespace ProverX64V3Clmul.Pool.Leaves
@@ -26,29 +26,32 @@ open ProverX64V3Clmul.Bus.BuildLeavesClosure8Closure0 (code)
 
 public section
 
-/-- The memory before task `t` is the claim's start's off the output. -/
-theorem before_off {y : LeavesJob} (hf : LevelsFit y) {start t : Nat} {d : DataMem} {p : BitVec 64}
-    (hp : ¬ y.Out p) : (before y start t d).get? p = d.get? p :=
-  foldl_out hf _ d fun _ _ h ↦ hp (taskW_out h)
-
 section
 variable [Host] {k : Nat}
 
 /-- **`build_leaves`' trampoline meets the pool's contract.** -/
 theorem leaves_jobSpec (hp : Placed code k) {rt : Runtime} {S S' : Nat} (hS : S' + fsz ≤ S)
-    (hfs : FillSpec rt S') (hps : ProductsRet rt S') (hms : MemcpySpec rt S') {T : Nat}
+    (hfs : FillSpec rt S')
+    (hps : ∀ cur, Spec (Kraken.label! ProverAsm.Statement.Bus.X64.productsIntoLabel) (ProverAsm.Statement.Bus.X64.ProductsIntoPre rt S' cur) (ProverAsm.Statement.Bus.X64.ProductsIntoPost S' cur))
+    (hms : MemcpySpec rt S') {T : Nat}
     {tbs : Nat → BitVec 64} {off : Nat} {cell : BitVec 64} {y : LeavesJob} {vt : BitVec 64}
     {Ready : Claim → DataMem → Prop} (hf : LeavesFilled y) (hr : LeavesRoom y) :
     JobSpecTo AllocStop rt S T tbs off (leavesJob y vt) cell (LeavesInv y) (LeavesJ y) Ready (leavesEff y) Eq
       (fun _ ↦ []) := by
   rintro - c ⟨hcs, hcn, -⟩ σ lines m ⟨⟨hrdi, hrsi, hrdx, hst, hal, hJ, -, hinv, -, hdf⟩, -, hrt, hts, hoff⟩
   let x : Ctx := ⟨m, rt, S, S', T, tbs, off, σ, lines, c.start, c.stop, y⟩
-  have hx : Ok x := ⟨hrdi, hrsi, hrdx, hcs, hcn, hst, hal, hS, hJ, hinv, hf, hr, hdf, hrt, hts, hoff⟩
+  have sub : ∀ {p}, x.J p → LeavesJ y p := fun h ↦ h.imp_right fun ⟨_, _, _, h⟩ ↦ taskW_out h
+  have outM : ∀ p, x.W p → (m.dmem.get? p).isSome := fun p ⟨_, _, _, h⟩ ↦ by
+    obtain ⟨l, hl, s, hs, hin⟩ := taskW_out h
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Witness.X64.Tramp.eq_add_of_inRange hin
+    exact (hinv.2.2.2.2.2.2.2.2.2 l hl s hs).1 i hi
+  have hx : Ok x := ⟨hrdi, hrsi, hrdx, hcs, hcn, hst, hal, hS, fun p h1 h2 ↦ hJ p h1 (sub h2), leavesFit_of hinv, outM, hf, hr, hdf, hrt, hts, fun p h ↦ hoff p (h.imp_left sub)⟩
   have hentry : (leavesJob y vt).entry = Host.addrOf (k + entry.i) :=
     hp.label (j := 0) ProverX64V3Clmul.Bus.BuildLeavesClosure8Closure0.entry_at
   rw [hentry]
   have hlf : LevelsFit y := levelsFit_of hinv
-  refine (trampoline_run (x := x) hp hx hfs hps hms).mono fun st h ↦ h.imp (fun h ↦ ?_) id
+  refine (trampoline_run (x := x) (ρ := seqCfg rt) (Stp := AllocStop) ⟨seqCfg_acc rt, rfl, fun _ _ ↦ trivial, fun _ _ _ ↦ trivial, fun _ _ _ ↦ ⟨trivial, trivial⟩⟩ hp hx
+    (fun σ _ _ _ _ _ _ _ m h _ _ _ ↦ (hfs σ _ _ _ _ _ _ _ m h).mono fun _ h ↦ h.imp_right (·.2)) (fun cur m h ↦ hps cur m h.1) fun m h ↦ hms m h.1.1).mono fun st h ↦ h.imp (fun h ↦ ?_) id
   obtain ⟨hpc, hsp, hsv, hso, ⟨σ', hrtσ, htls, hlive, hown, -, hhole, hthr⟩, hmem, hdf'⟩ := h
   have hnoNew : ∀ p, ¬ NewLive σ σ' T lines lines p := fun p ⟨b, hb, hnew, hnl, _⟩ ↦ by
     rw [hlive] at hb
@@ -62,7 +65,7 @@ theorem leaves_jobSpec (hp : Placed code k) {rt : Runtime} {S S' : Nat} (hS : S'
       fun p hp ↦ (hown p hp).elim .inl fun h ↦ .inr (.inl h),
       fun b hb hn ↦ absurd (by rw [hlive] at hb; exact hb) hn, hthr⟩, fun _ h ↦ by cases h⟩
   rw [leavesEff_eq]
-  by_cases ho : y.Out p
+  by_cases ho : x.W p
   · exact hmem p ho
   · have hlo : ∀ q, InRange x.lo (x.fb - x.lo).toNat q → scratch m S q := fun q h ↦ by
       have := hx.fb_toNat; have := hx.lo_toNat; have := hx.big; have := hx.rsp_toNat
@@ -73,18 +76,19 @@ theorem leaves_jobSpec (hp : Placed code k) {rt : Runtime} {S S' : Nat} (hS : S'
     rw [hso p fun h ↦ h.elim (fun h ↦ hp (.inl h)) fun h ↦ h.elim
         (fun h ↦ h.elim (fun h ↦ hp (.inl (hlo p h))) fun h ↦ h.elim (fun h ↦ hp (.inr ⟨.inl h, hnoNew p⟩)) ho)
         fun h ↦ hp (.inr ⟨.inr (.inl h), hnoNew p⟩),
-      before_off hlf ho]
+      foldl_out hlf _ _ fun t ht h ↦ ho ⟨t, (mem_claim.mp ht).1, (mem_claim.mp ht).2, h⟩]
+    rfl
 
-/-- **`BuildLeavesJobSpec`**, from the code: `fill` placed at `kf` (`fill_spec`, with `posix_memalign`'s and `free`'s contracts on `Sr`),
+/-- **`BuildLeavesJobSpec`**, from the code: `fill` placed at `kf` (`fill_spec`, with the allocator's contracts on `Sr`),
 `products_into` and its kernel placed at `kpi` and `kk` (`products_into_ret`, with `memcpy`'s contract on `Sm`). -/
 theorem buildLeaves_jobSpec {kf kpi kk Sr Sm : Nat} (hp : Placed code k) {rt : Runtime}
-    {S S' : Nat} (hS : S' + fsz ≤ S) (hpf : Placed ProverX64V3Clmul.Bus.LeafBlockFill.code kf) (hmem : PosixMemalignSpec rt Sr)
+    {S S' : Nat} (hS : S' + fsz ≤ S) (hpf : Placed ProverX64V3Clmul.Bus.LeafBlockFill.code kf) (hmal : MallocSpec rt Sr) (hmem : PosixMemalignSpec rt Sr)
     (hfree : FreeSpec rt Sr) (hSr : Sr + 320 ≤ S')
     (hpp : Placed ProverX64V3Clmul.Bus.GkrProductsInto.code kpi)
     (hpk : Placed ProverX64V3Clmul.Bus.ProductsIntoClosure0.code kk) (hcpy : MemcpySpec rt Sm)
     (hSmi : Sm + 3704 ≤ S') (hSk : 4096 ≤ S') (hms : MemcpySpec rt S')
     (off : Nat) (cell : BitVec 64) : BuildLeavesJobSpec rt S off cell :=
-  fun _ _ _ _ _ hf hr ↦ leaves_jobSpec hp hS (ProverAsm.Bus.X64.LeafFill.fill_spec hpf hmem hfree hSr)
+  fun _ _ _ _ _ hf hr ↦ leaves_jobSpec hp hS (ProverAsm.Bus.X64.LeafFill.fill_spec hpf hmal hmem hfree hSr)
     (ProverAsm.Bus.X64.ProductsInto.products_into_ret hpp hpk hcpy hSmi hSk) hms hf hr
 
 end

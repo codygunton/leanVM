@@ -45,7 +45,7 @@ def TmG (x : Ctx) (g : Nat → BitVec 64) : Prop := g 35 = x.tp ∧ g 36 = BitVe
 def AmQ (x : Ctx) (bf : Option (BitVec 64)) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   PwQ x g d ∧ TmG x g ∧ 0 < x.T ∧ match bf with
     | none => (g 34).setWidth 32 ≠ 0
-    | some p => (g 34).setWidth 32 = 0 ∧ g 38 = p
+    | some p => (g 34).setWidth 32 = 0 ∧ g 38 = p ∧ p ≠ 0
 
 /-- The block's constant and its flag's word. -/
 def KG (x : Ctx) (g : Nat → BitVec 64) : Prop :=
@@ -197,10 +197,15 @@ theorem word_at {d : DataMem} {a : BitVec 64} {v : BitVec 64} (h : WordAt d a 8 
   ProverAsm.Bus.X64.LayoutTables.word_of_bytes fun i hi ↦ by
     rw [ProverAsm.Bus.X64.LayoutTables.WordAt.byte h hi, byteOf, show 256 ^ i = 2 ^ (8 * i) by rw [Nat.pow_mul]]
 
+omit [Host] in
+/-- A cut with the common regions alone has no heap region. -/
+theorem no_heap {r : Nat} (h1 : 8 ≤ r) (h2 : kindOf [] r = .heap) : False := by
+  simp [kindOf, show r ≠ 0 by omega, show ¬ r < 8 by omega] at h2
+
 /-- **Before the coefficients**: no term, the coefficients' start at once; else `posix_memalign`'s answer. -/
-theorem pw_step (hp : Placed code k) (hx : Ok x) (hmem : PosixMemalignSpec x.rt Sr) (hS : Sr + 320 ≤ x.S)
+theorem pw_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) (hS : Sr + 320 ≤ x.S)
     (hA : At k x none pw (fun g d ↦ PwQ x g d) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At k x none cd (CdQ x none) g' st') ∨ ∃ bf g', At k x bf am (AmQ x bf) g' st') st := by
+    Eventually ρ.tr (fun st' ↦ (∃ g', At k x none cd (CdQ x none) g' st') ∨ ∃ bf g', At k x bf am (AmQ x bf) g' st') st := by
   obtain ⟨⟨hl1, σ, hn, hb⟩, hQ⟩ := hA.p
   obtain ⟨ltp, lT⟩ := load_terms hx hA (by decide) (by decide)
   have hsz := size_eval (x := x) lT
@@ -209,7 +214,7 @@ theorem pw_step (hp : Placed code k) (hx : Ok x) (hmem : PosixMemalignSpec x.rt 
   have hH : x.H < 2 ^ 64 := by show 96 * x.T < _; omega
   have c1 := zero_eval hT lT
   have c2 := zero_eval hH hsz
-  refine At2.walk hp hA wPw ⟨trivial, trivial, trivial, rfl, trivial, trivial⟩
+  refine hA.walk hr hp hx wPw ⟨trivial, trivial, trivial, rfl, trivial, trivial⟩
     ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · have h0 := c1.symm.trans (holds_cond h (c := zeroS (.load 1 16 8)) (b := true) (by decide +kernel))
     rw [decide_eq_true_eq] at h0
@@ -284,19 +289,17 @@ theorem pw_step (hp : Placed code k) (hx : Ok x) (hmem : PosixMemalignSpec x.rt 
       have := (Sym.inRange_iff hnw).mp hc
       obtain ⟨i, hi, rfl⟩ := addr_of_range (b := x.fb + BitVec.ofNat 64 64) (a := a) (n := 8) (by omega) (by omega)
       exact kb_disj hx (k1 := .frm) (k2 := .out) (by decide) (hslot i hi).1 ha
-    refine (At2.call (B := am) (P' := fun g d ↦ ∃ bf, Core x bf g d ∧ AmQ x bf g d) (H' := Hh x) hA hm h.2.2 (hmem σ) hPc rfl
+    have hOn : ρ.OnStk Sr st'.data := fun q hq ↦ hr.stk q (callee_ret hx.pre.1 hS hrsp hq)
+    have hwStk : ∀ q, InRange (reg st'.data .rdi) 8 q → ρ.Stk q := fun q hq ↦ by
+      rw [hrdi] at hq
+      have := (Sym.inRange_iff hnw).mp hq
+      obtain ⟨j, hj, e⟩ := addr_of_range (b := x.fb + BitVec.ofNat 64 64) (a := q) (n := 8) (by omega) (by omega)
+      exact hr.stk q (hx.frm_stack (e ▸ (hslot j hj).1))
+    refine (At2.callR (tr := ρ.tr) (B := am) (P' := fun g d ↦ ∃ bf, Core x bf g d ∧ AmQ x bf g d) (H' := Hh x) hA.toAt2 hm h.2.2 (hr.heap.memalign σ).spec ⟨⟨hPc, hwStk⟩, hOn⟩ rfl
       (σ := sCall) (res := [(.rax, 34)]) (resM := [(0, 64, 38)]) (p := 8) (lim := [(0, 0, 320)]) (clim := [(0, 64, 72)]) (cp := [])
-      (Rc := fun a ↦ σ.own a ∨ scratch st'.data Sr a ∨ False ∨ (st'.data.dmem.get? a).isNone) cPw fun st2 ⟨⟨σ', hres, hhk⟩, hdf2⟩ ↦ ?_).mono
+      (Rc := fun a ↦ σ.own a ∨ scratch st'.data Sr a ∨ False ∨ (st'.data.dmem.get? a).isNone) cPw fun st2 ⟨⟨σ', hpost, hng, hres, hhk⟩, hdf2⟩ ↦ ?_).monoR
       fun st2 h2 ↦ .inr ?_
-    · have hng : ∀ p, σ'.own p → σ.own p ∨ (st'.data.dmem.get? p).isNone := by
-        rcases hres with ⟨-, q, -, h, -⟩ | ⟨-, h, -⟩
-        · exact h
-        · exact fun p hp ↦ (h.2.2.2.2.1 p hp).imp_right fun h ↦ h.resolve_right id
-      obtain ⟨G, hpost, hGr⟩ : ∃ G, RtPost x.rt Sr σ σ' G st'.data st2.data ∧ ∀ a, G a → InRange (reg st'.data .rdi) 8 a := by
-        rcases hres with ⟨-, q, h, -⟩ | ⟨-, h, -⟩
-        · exact ⟨_, h, fun _ h ↦ h⟩
-        · exact ⟨_, h, fun _ h ↦ h.elim⟩
-      have hn2 : Now x σ' st2.data := hn1.call hk1 hpost (fun p hp ↦ (hng p hp).imp_right .inl) hhk hdf2
+    · have hn2 : Now x σ' st2.data := hn1.call hk1 hpost (fun p hp ↦ (hng p hp).imp_right .inl) hhk hdf2
       let g2 := gC sCall [(.rax, 34)] [(0, 64, 38)] (pw.envAt k g st.data) st2.data
       have low : ∀ j < 24, g2 j = g j := fun j hj ↦ by
         have h34 : ¬ 34 = j := by omega
@@ -308,11 +311,11 @@ theorem pw_step (hp : Placed code k) (hx : Ok x) (hmem : PosixMemalignSpec x.rt 
         rfl
       have hlab : ∀ j, 18 ≤ j → j < 24 → g2 j = Ctx.lab j := fun j h1 h2 ↦ (low j h2).trans (hl1 j h1 h2)
       have hslots : SlotsAt st2.data.dmem x.op (x.ones x.N) :=
-        call_out hx hn1 hk1 hrsp hS hpost.2.2.2.1 (fun a h1 h2 ↦ hgO a h1 (hGr a h2)) (ones_size x x.N)
+        call_out hx hn1 hk1 hrsp hS hpost.2.2.2.1 hgO (ones_size x x.N)
           (hsm.slots hx (ones_size x x.N) hQ.1.1.1.1.2.2)
       have hPw : PwQ x g2 st2.data := ⟨⟨⟨⟨⟨hQ.1.1.1.1.1, hQ.1.1.1.1.2.1, hslots⟩, hQ.1.1.1.2⟩, hQ.1.1.2⟩, hQ.1.2⟩, hQ.2⟩
       refine ⟨CallEff.of_rt_mix hpost hk1 hn1.own (fun a h ↦ .inl (.inl h)) (fun a h ↦ .inl (.inr (hsc a h)))
-          (fun a h ↦ .inl (hlim a (hGr a h))) (fun a h ↦ h.elim) (fun r b n hr i hi ↦ (hoff r b n hr i hi).1)
+          (fun a h ↦ .inl (hlim a h)) (fun a h ↦ h.elim) (fun r b n hr i hi ↦ (hoff r b n hr i hi).1)
           (fun r b n hr i hi h ↦ h.elim (hoff r b n hr i hi).2.2.1 fun h ↦ h.elim (hoff r b n hr i hi).2.2.2 id),
         fun c hc ↦ absurd hc List.not_mem_nil, fresh2_none (by decide), fun q hq ↦ absurd hq List.not_mem_nil,
         labB_ok (A := am) hx (by decide) hlab ((low 17 (by decide)).trans hA.g17),
@@ -321,21 +324,21 @@ theorem pw_step (hp : Placed code k) (hx : Ok x) (hmem : PosixMemalignSpec x.rt 
       have hT1 : TmG x g2 := ⟨ltp, lT⟩
       have g34 : g2 34 = reg st2.data .rax := rfl
       have hb1' : σ.live = x.σ0.live := hb1
-      rcases hres with ⟨h34, q, -, -, hwd, hnd, hal, hlv⟩ | ⟨h34, -, hlv⟩
+      rcases hres with ⟨h34, q, hwd, hnd, hq0, hal, hlv⟩ | ⟨h34, hlv⟩
       · have g38 : g2 38 = q := by
           have : g2 38 = word st2.data.dmem ((pw.envAt k g st.data).base 0 + BitVec.ofNat 64 64) := rfl
           rw [this, hb0, ← hrdi]
           exact word_at hwd
         rw [hrdx] at hnd hlv
         refine ⟨some q, ⟨hlab, σ', hn2, by rw [hlv, hb1'], ⟨hnd.1, hnd.2.1, fun i hi ↦ ⟨?_, (hnd.2.2 i hi).2.1⟩⟩, by rw [hrsi] at hal; exact hal⟩,
-          hPw, hT1, hT0, h34, g38⟩
+          hPw, hT1, hT0, h34, g38, hq0⟩
         rcases (hnd.2.2 i hi).1 with h | h | h
         · exact hn1.own _ h
         · exact hk1.isNoneRt h
         · exact h.elim
       · exact ⟨none, ⟨hlab, σ', hn2, hlv.trans hb1'⟩, hPw, hT1, hT0, h34⟩
     · obtain ⟨bf, hc, hq⟩ := h2.p
-      exact ⟨bf, _, ⟨h2.pc, h2.fixed, h2.wf, h2.m, h2.kept, h2.frame, h2.outer, h2.born, hc, hq⟩⟩
+      exact ⟨bf, _, ⟨h2.pc, h2.fixed, h2.wf, h2.m, h2.kept, h2.frame, h2.outer, h2.born, hc, hq⟩, regIn_of (B := am) (ks := []) (p := 8) (bd := []) hx (by decide +kernel) hc.1 h2.fixed.base_eq (h2.fixed.regs .rdi) (flat_reg rfl) (fun r h1 h2 ↦ (no_heap h1 h2).elim)⟩
   · have h1 := holds_cond h (c := .cmp .ult .W64 (.load 1 16 8) (.lit 96076792050570582)) (b := false) (by decide +kernel)
     have : CmpOp.apply .ult .W64 ((Sym.load 1 16 8).eval (pw.envAt k g st.data)) (BitVec.ofNat 64 96076792050570582) = false := h1
     rw [lT, ult64, nat64 hT, nat64 (by decide), decide_eq_false_iff_not] at this
@@ -352,12 +355,12 @@ theorem LnQ.move (hx : Ok x) {g g' : Nat → BitVec 64} {d d' : MachineData} (h 
   exact h4.2.2.2
 
 /-- **After the lanes**: the buffer given back, if there is one. -/
-theorem fr_step (hp : Placed code k) (hx : Ok x) (hfree : FreeSpec x.rt Sr) (hS : Sr + 320 ≤ x.S) (hN : x.lanes.size = x.N)
+theorem fr_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) (hS : Sr + 320 ≤ x.S) (hN : x.lanes.size = x.N)
     (hA : At k x bf fr (fun g d ↦ LnQ x g d ∧ BufG x bf g) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none fd (LnQ x) g' st') st := by
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x none fd (LnQ x) g' st') st := by
   obtain ⟨⟨hl1, σ, hn, hb⟩, hQ, hB⟩ := hA.p
   have hT : x.T < 2 ^ 64 := by have := hx.few; omega
-  refine At2.walk hp hA wFr ⟨trivial, rfl, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wFr ⟨trivial, rfl, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · have h0 : CmpOp.apply .eq .W64 (g 39) (BitVec.ofNat 64 0) = true :=
       holds_cond h (c := .cmp .eq .W64 (.var 39) (.lit 0)) (b := true) (by decide +kernel)
     cases bf with
@@ -388,18 +391,17 @@ theorem fr_step (hp : Placed code k) (hx : Ok x) (hfree : FreeSpec x.rt Sr) (hS 
         have := (Sym.inRange_iff hblk.2.1).mp ha
         obtain ⟨i, hi, rfl⟩ := addr_of_range (b := p) (a := a) (n := x.H) (by omega) (by omega)
         exact (hblk.2.2 i hi).1
-      have hPc : FreePre x.rt Sr σ x.H st'.data ∧ CallRule st'.data := by
-        refine ⟨⟨hpre, .inr ⟨by rw [hrdi, hlv]; exact List.mem_cons_self .., by rw [hrdi]; exact hblk.1, by rw [hrdi]; exact hblk.2.1,
-          fun i hi hc ↦ ?_⟩⟩, hcr⟩
+      have hoffS : ∀ i < x.H, ¬ scratchRet st'.data Sr (reg st'.data .rdi + BitVec.ofNat 64 i) := fun i hi hc ↦ by
         rw [hrdi] at hc
         have hs := callee_ret hx.pre.1 hS hrsp hc
         exact not_heap (stack_mapped hx.pre.1 hs) (hx.pre.2.2.2.1 _ hs) (hblk.2.2 i hi).1
       have hoff := call_off hx hA (by decide) (by decide) hn1 hk1 hrsp hS
       have hsc := fun a (ha : scratch st'.data Sr a) ↦ callee_low hx.pre.1 hS hrsp ha
-      refine (At2.call (B := fd) (P' := fun g d ↦ Core x none g d ∧ LnQ x g d) (H' := Hh x) hA hm h.2.2 (hfree σ x.H) hPc rfl
+      refine (At2.callR (tr := ρ.tr) (B := fd) (P' := fun g d ↦ Core x none g d ∧ LnQ x g d) (H' := Hh x) hA.toAt2 hm h.2.2 (hr.heap.free σ x.H).spec
+        ⟨⟨hpre, by rw [hrdi, hlv]; exact List.mem_cons_self .., hoffS, hcr, fun q _ ↦ hr.heap.thaw _ q⟩, fun q hq ↦ hr.stk q (callee_ret hx.pre.1 hS hrsp hq)⟩ rfl
         (σ := []) (res := []) (resM := []) (p := 8) (lim := [(0, 0, 320)]) (clim := []) (cp := [])
         (Rc := fun a ↦ σ.own a ∨ scratch st'.data Sr a ∨ InRange p x.H a ∨ (st'.data.dmem.get? a).isNone) cFr
-        fun st2 ⟨⟨σ', hres, hhk⟩, hdf2⟩ ↦ ?_).mono fun st2 h2 ↦ ⟨_, h2⟩
+        fun st2 ⟨⟨σ', hres, hhk⟩, hdf2⟩ ↦ ?_).monoR fun st2 h2 ↦ ⟨_, h2, regIn_of (B := fd) (ks := []) (p := 8) (bd := []) hx (by decide +kernel) h2.p.1.1 h2.fixed.base_eq (h2.fixed.regs .rdi) (flat_reg rfl) (fun r h1 h2 ↦ (no_heap h1 h2).elim)⟩
       rw [hrdi] at hres
       obtain ⟨-, hpost, hlv2⟩ := hres.resolve_left fun h ↦ hp0 h.1
       have hn2 : Now x σ' st2.data := hn1.call hk1 hpost

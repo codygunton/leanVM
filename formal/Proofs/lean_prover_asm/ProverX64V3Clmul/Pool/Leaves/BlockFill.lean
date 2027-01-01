@@ -1,6 +1,7 @@
 module
 
 public import ProverX64V3Clmul.Pool.Leaves.BlockP
+public import ProverAsm.Bus.X64.LeafFill.Spec
 import ProverAsm.Runtime.X64.CallRuleTac
 
 /-!
@@ -25,7 +26,7 @@ open LeanVM.Parameters (E)
 public section
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 /-- **A byte of the frame's `[o, o + n)`**: on the claim's stack, its offset. -/
 theorem Ok.frameIn (hx : Ok x) {o n : Nat} (h : o + n < fsz + 8) {p : BitVec 64}
@@ -136,7 +137,7 @@ end
 /-! ## `fill` -/
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 omit [Host] in
 theorem ro_filled : ∀ r < filled.rs.length, r ∉ filled.ro → r = 0 := by decide
@@ -176,7 +177,7 @@ theorem Ok.z0_small (hx : Ok x) {g : Nat → BitVec 64} {ci j : Nat} (hC : Block
   have hfit := hx.inv.2.2.2.2.2.2.2.1 (tk g) htl (blkOf x.y (tk g) j) (by
     rw [e, ← task_eq htl, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hg]; exact List.getElem_mem hj) (z0Of x.y (tk g) ci) (by
     rw [List.mem_range', ← task_eq htl]; exact ⟨ci, hci, rfl⟩)
-  have hnw := (hx.inv.2.2.2.2.2.2.2.2.2 0 (by decide) _ hs).2.1
+  have hnw := (hx.inv.2.2.2.2.2.2.2.2.2 0 (by decide) _ hs).1
   unfold NoWrap at hnw
   simp only [LeavesJob.levelLen, pow_zero, Nat.div_one] at hnw
   omega
@@ -203,14 +204,14 @@ theorem Ok.fillRoom (hx : Ok x) {g : Nat → BitVec 64} {ci j : Nat} (hC : Block
   omega
 
 /-- **A block's head**: `fill`, then `filled`, or a refused allocation. -/
-theorem block_step (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S') {g : Nat → BitVec 64}
+theorem block_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) (hfs : ProverAsm.Bus.X64.LeafFill.FillFn ρ x.S' Stp) {g : Nat → BitVec 64}
     {st : MachineState} (hA : At2 k x.m0 fsz x.Out NoH block (Pb x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦
-      (∃ g', At2 k x.m0 fsz x.Out NoH filled (Pf x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ AllocStop st') st := by
+    Eventually ρ.tr (fun st' ↦
+      (∃ g', At2 k x.m0 fsz x.Out NoH filled (Pf x) g' st' (rtRel x.σ0.own) ∧ KeepCtx g g') ∨ Stp st') st := by
   obtain ⟨ci, j, hC, hrt, hst, hdf⟩ := hA.p
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
   have h17 := g17_of hA
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wBlock ⟨rfl, trivial⟩
+  refine At2.walkA hρ.acc hp hA (hρ.block hx hA rfl rfl (by decide) hC) (cuts := cuts) (jt := jumpTable code) wBlock ⟨rfl, trivial⟩
     ⟨fun st1 ⟨hm, _, hpc⟩ ↦ ?_, trivial⟩
   let env := block.envAt k g st.data
   obtain ⟨hrt1, hst1⟩ := hx.lowKeep hA rfl hm low_wBlock_S0 hrt hst
@@ -276,9 +277,12 @@ theorem block_step (hp : Placed code k) (hx : Ok x) (hfs : FillSpec x.rt x.S') {
       exact ⟨R.rodata hr1 c (List.mem_append_right _ hc), h.1, h.2.1, h.2.2⟩
   refine (frameCall hA rfl rfl rfl (hx.blockMap hA rfl rfl hC') hm hpc
       (Qc := FillPost x.rt x.S' σ (blkOf x.y t j) (z0Of x.y t ci) (s1B x t ci j) x.y.cols)
-      (fun m hPm ↦ (hfs σ _ _ _ _ _ _ _ m hPm).mono fun _ h ↦ h.imp_right (·.2)) hpre rfl
+      (Pc := fun m ↦ FillPre ρ.rt x.S' σ (blkOf x.y t j) (x.y.tps (task x.y t).1 j) (z0Of x.y t ci) (s1B x t ci j) x.y.cols x.y.cs x.y.inputs m ∧
+        ρ.OnStk x.S' m ∧ ∀ d a, InRange (reg m .rdx) (24 * (s1B x t ci j).size) a → ρ.Rd d a ∧ ρ.Wr d a)
+      (fun m hPm ↦ by rw [hρ.rtE]; exact hfs σ _ _ _ _ _ _ _ m hPm.1 hPm.2.1 hρ.inp hPm.2.2)
+      ⟨hρ.rtE ▸ hpre, fun q hq ↦ hρ.stk q (hx.calleeRet' hrs hq), fun d a ha ↦ hρ.acc.stk _ _ (hρ.stk _ (by rw [e_rdx] at ha; exact (hx.frameIn hfr ha).1))⟩ rfl
       (σ := []) (res := [(.rax, 40), (.rdx, 41)]) (p := 12) (clim := [(0, 15552, 64704)])
-      e_block_filled (by decide) rfl rfl fun st2 hpost ↦ ?_).mono
+      e_block_filled (by decide) rfl rfl fun st2 hpost ↦ ?_).monoR
     fun st2 h ↦ h.imp (fun h ↦ ⟨_, h, keep_gC (by simp) (by simp)⟩) id
   obtain ⟨σ', hrp, hng, hlv, hrax, hrdx', hsl, hhk, hdf2⟩ := hpost
   have hso : SameOutside st1.data.dmem st2.data.dmem (StepW x 15552 (15552 + 24 * (s1B x t ci j).size)) :=

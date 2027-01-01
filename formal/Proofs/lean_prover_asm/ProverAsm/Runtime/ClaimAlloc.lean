@@ -175,7 +175,7 @@ def ClaimRunAlloc [Host] (rt : Runtime) (S T : Nat) (tbs : Nat → BitVec 64) (i
     (Inv : DataMem → Prop) (J : BitVec 64 → Prop) (eff : Claim → DataMem → DataMem) (W R : Claim → BitVec 64 → Prop) (N : Claim → Nat)
     (stop : MachineState → Prop) : Prop :=
   ∀ c, ClaimOf T job.tasks c → ∀ m, ClaimPre S job cell Inv J (fun _ _ ↦ True) c m → GotSeen m S →
-    (ids → NumSeen S J (tbs c.worker) c.worker m) →
+    (ids → NumSeen S J (tbs c.worker) c.worker m) → HoleUnmapped m.dmem →
     AllocGo rt S (tbs c.worker) (RdNum ids (tbs c.worker) (R c)) (W c) m (fun _ _ ↦ True) stop
       (fun bs st ↦ bs = [] ∧ ClaimEnd eff W c m st) (N c) [] ⟨m, job.entry⟩
 
@@ -1038,12 +1038,12 @@ theorem ClaimRunAlloc.localJob (O : LocalJob.EntryOk D) (hJ : ClaimBytes D J R W
   suffices h : SlotJob D U False (Slots.none.placed D) (RdGot R) W _ (fun c ↦ N c + 1) _ by
     rw [e] at h
     exact h.toLocal
-  refine ClaimRunSlots.slotJob O hJ (fun c hco m ks hp hgs hns hJm _ ho _ _ ↦ ?_) ?_ hhu hids
+  refine ClaimRunSlots.slotJob O hJ (fun c hco m ks hp hgs hns hJm hhm ho _ _ ↦ ?_) ?_ hhu hids
   · obtain ⟨p1, p2, p3, p4, p5, p6, p7, -, p9, p10⟩ := hp
     have ho' : ∀ q, R c q ∨ W c q → m.dmem.get? q = D.m.dmem.get? q := fun q hq ↦ ho q ⟨hq, id⟩
     rw [Slots.wr_none]
     refine AllocGo.mono (fun _ _ _ ↦ ⟨fun _ h ↦ (nomatch h), fun _ h ↦ (nomatch h)⟩) (fun bs st h ↦ ?_) _ _ _
-      (hrun c hco m ⟨p1, p2, p3, p4, p5, p6, p7, hInv c _ hco ho' hJm, p9, p10⟩ hgs hns)
+      (hrun c hco m ⟨p1, p2, p3, p4, p5, p6, p7, hInv c _ hco ho' hJm, p9, p10⟩ hgs hns hhm)
     obtain ⟨rfl, h1, h2, h3, h4, h5⟩ := h
     exact ⟨h1, h2, h3, h4, ⟨⟨rfl, fun q hq ↦ (h5 q hq).trans (hc.2.1 c _ _ ho' q hq)⟩, fun _ h ↦ (nomatch h), fun _ _ ↦ trivial⟩,
       fun _ h ↦ (nomatch h)⟩

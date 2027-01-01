@@ -49,8 +49,8 @@ section
 variable [Host] {k : Nat} {x : Ctx} {g : Nat → BitVec 64} {st : MachineState}
 
 /-- **A row's end.** -/
-theorem uv_step (hp : Placed code k) (hx : Ok x) {j : Nat} (hA : At k x none uv (UvQ x j) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none sh (ShQ x (j + 1) 0) g' st') st := by
+theorem uv_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {j : Nat} (hA : At k x none uv (UvQ x j) g st) :
+    Eventually ρ.tr (fun st' ↦ ∃ g', At k x none sh (ShQ x (j + 1) 0) g' st') st := by
   obtain ⟨-, hL, hS⟩ := hA.p
   have hlt := hL.lt
   have hfl : (SBool.cmp .eq .W8 (.bin .and .W8 (.var 154) (.var 154)) (.lit 0)).eval (uv.envAt k g st.data) = !x.lb.onto := by
@@ -70,7 +70,7 @@ theorem uv_step (hp : Placed code k) (hx : Ok x) {j : Nat} (hA : At k x none uv 
         rw [env_base (A := uv) (r := 8) (j := 155) (n := 24) rfl, hL.g155, add_ofNat]; rfl
       · have h := gS_eval (env := uv.envAt k g st.data) (v := .var 152) (n := x.zr j) hL.g152
         exact h.trans (congrArg gWord (by show x.z0 + (x.dn + j) + 1 = x.z0 + x.dn + (j + 1); omega))
-  refine At2.walk hp hA wUv ⟨trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
+  refine hA.walk hr hp hx wUv ⟨trivial, trivial, trivial⟩ ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · have h1 : x.lb.onto = false := by simpa using hfl.symm.trans (holds_cond h (b := true) (by decide +kernel))
     exact .done _ (next h.1 h.2.2 eUvS0 (by rw [h1]; exact vUvN))
   · have h1 : x.lb.onto = true := by simpa using hfl.symm.trans (holds_cond h (b := false) (by decide +kernel))
@@ -124,8 +124,8 @@ theorem fin_of (hx : Ok x) {j w : Nat} (hA : At k x none sh (ShQ x j w) g st) (h
     exact hS.slots hx (rowsA_lt x j) hQ.sl
 
 /-- **The loop's head**: the return, or a row's start. -/
-theorem sh_step (hp : Placed code k) (hx : Ok x) {j w : Nat} (hA : At k x none sh (ShQ x j w) g st) :
-    Eventually (step1 Host.exe) (fun st' ↦ Fin x st' ∨ (x.dn + j < x.n ∧ ∃ g', At k x none uv (UvQ x j) g' st')) st := by
+theorem sh_step {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {j w : Nat} (hA : At k x none sh (ShQ x j w) g st) :
+    Eventually ρ.tr (fun st' ↦ Fin x st' ∨ (x.dn + j < x.n ∧ ∃ g', At k x none uv (UvQ x j) g' st')) st := by
   obtain ⟨-, hQ⟩ := hA.p
   have hsm := hx.small
   have hfew := hx.few
@@ -173,9 +173,9 @@ theorem sh_step (hp : Placed code k) (hx : Ok x) {j w : Nat} (hA : At k x none s
   have toUt : ∀ {S : SState} {st' : MachineState} {σ : List (Nat × Sym)}, Match (sh.envAt k g st.data) S st'.data → st'.pc = Host.addrOf (k + ut.i) →
       eOk σ sh ut [.out, .rd] 8 [] S [] = true → RG x j (gOf σ (sh.envAt k g st.data)) st'.data → USum x j 0 (gOf σ (sh.envAt k g st.data)) →
       gOf σ (sh.envAt k g st.data) 157 = BitVec.ofNat 64 (x.zr j) → gOf σ (sh.envAt k g st.data) 158 = g 35 → 0 < x.T →
-      Eventually (step1 Host.exe) (fun st' ↦ ∃ g', At k x none uv (UvQ x j) g' st') st' := fun {S st' σ} hm hpc hok hR hU h7 h8 hT ↦ by
+      Eventually ρ.tr (fun st' ↦ ∃ g', At k x none uv (UvQ x j) g' st') st' := fun {S st' σ} hm hpc hok hR hU h7 h8 hT ↦ by
     have h8' : gOf σ (sh.envAt k g st.data) 158 = x.tp + BitVec.ofNat 64 (48 * 0) := (h8.trans hQ.tm.1).trans (BitVec.add_zero _).symm
-    refine ut_loop hp hx rfl (edgeF (B := ut) (Q' := UtQ x j 0) hx hA hm hpc hok (l := [(155, 24), (158, 48)]) rfl (by decide) (fun r q hq ↦ ?_)
+    refine ut_loop hr hp hx rfl (edgeF (B := ut) (Q' := UtQ x j 0) hx hA hm hpc hok (l := [(155, 24), (158, 48)]) rfl (by decide) (fun r q hq ↦ ?_)
       (fun q hq ↦ by cases hq) (fun q hq ↦ by cases hq) fun _ ↦ ⟨hR, hU, hT, h7, h8'⟩)
     rcases r with _ | _ | r
     · cases hq
@@ -188,7 +188,7 @@ theorem sh_step (hp : Placed code k) (hx : Ok x) {j w : Nat} (hA : At k x none s
       ∃ g', At k x none uv (UvQ x j) g' st' := fun {S st' σ} hm hpc hok hR hU hT ↦
     ⟨_, edgeF (B := uv) (Q' := UvQ x j) hx hA hm hpc hok (l := [(155, 24)]) rfl (by decide) (out_reg1 hx hR rfl) (fun q hq ↦ by cases hq)
       (fun q hq ↦ by cases hq) fun _ ↦ ⟨hR, by rw [hT]; exact hU⟩⟩
-  refine At2.walk hp hA wSh ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
+  refine hA.walk hr hp hx wSh ⟨trivial, trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, fun st' h ↦ ?_, trivial⟩
   · have a := cw.symm.trans (cn (holds_cond h (c := .not (zeroS (.var 156))) (b := true) (by decide +kernel)))
     have hw : w ≠ 0 := by simpa using a
@@ -204,7 +204,7 @@ theorem sh_step (hp : Placed code k) (hx : Ok x) {j w : Nat} (hA : At k x none s
     have hj0 := (hQ.skip.resolve_left hw).2
     have hlt : x.dn + j < x.n := by omega
     have hR := ShQ.rg hx hA hlt (G := gOf sShT1 (sh.envAt k g st.data)) (keep (by decide)) h1 h5 (same_of hA h.1 (eOk_parts eShT1).1 (by decide))
-    exact (toUt h.1 h.2.2 eShT1 hR (zs fun i h1 h2 ↦ by interval_cases i <;> rfl) (hz h1) rfl (by omega)).mono fun _ h ↦ .inr ⟨hlt, h⟩
+    exact (toUt h.1 h.2.2 eShT1 hR (zs fun i h1 h2 ↦ by interval_cases i <;> rfl) (hz h1) rfl (by omega)).monoR fun _ h ↦ .inr ⟨hlt, h⟩
   · have a := cw.symm.trans (cn (holds_cond h (c := .not (zeroS (.var 156))) (b := true) (by decide +kernel)))
     have hw : w ≠ 0 := by simpa using a
     have b := (crem hw).symm.trans (holds_cond h (b := false) (by decide +kernel))
@@ -240,21 +240,21 @@ theorem sh_step (hp : Placed code k) (hx : Ok x) {j w : Nat} (hA : At k x none s
     have h151 : g 151 = BitVec.ofNat 64 (x.dn + j) := by rw [hQ.g151, hw, Nat.sub_zero]
     have hR := ShQ.rg hx hA hlt (G := gOf sShT0 (sh.envAt k g st.data)) (keep (by decide)) h151
       (by rw [← Nat.sub_zero (x.dn + j), ← hw]; exact hQ.g155) (same_of hA h.1 (eOk_parts eShT0).1 (by decide))
-    exact (toUt h.1 h.2.2 eShT0 hR (zs fun i h1 h2 ↦ by interval_cases i <;> rfl) (hz h151) rfl (by omega)).mono fun _ h ↦ .inr ⟨hlt, h⟩
+    exact (toUt h.1 h.2.2 eShT0 hR (zs fun i h1 h2 ↦ by interval_cases i <;> rfl) (hz h151) rfl (by omega)).monoR fun _ h ↦ .inr ⟨hlt, h⟩
 
 /-- **All the rows**, to the return. -/
-theorem rows_loop (hp : Placed code k) (hx : Ok x) {n : Nat} : ∀ {j w : Nat} {g : Nat → BitVec 64} {st : MachineState}, x.n - (x.dn + j) = n →
-    At k x none sh (ShQ x j w) g st → Eventually (step1 Host.exe) (Fin x) st := by
+theorem rows_loop {ρ : RunCfg} {Sr : Nat} (hr : InRun ρ x Sr) (hp : Placed code k) (hx : Ok x) {n : Nat} : ∀ {j w : Nat} {g : Nat → BitVec 64} {st : MachineState}, x.n - (x.dn + j) = n →
+    At k x none sh (ShQ x j w) g st → Eventually ρ.tr (Fin x) st := by
   induction n with
   | zero =>
     intro j w g st hn hA
-    refine (sh_step hp hx hA).mono fun _ h ↦ h.elim id fun ⟨h, _⟩ ↦ absurd h (by omega)
+    refine (sh_step hr hp hx hA).monoR fun _ h ↦ h.elim id fun ⟨h, _⟩ ↦ absurd h (by omega)
   | succ n ih =>
     intro j w g st hn hA
-    refine (sh_step hp hx hA).bind fun st1 h ↦ ?_
+    refine (sh_step hr hp hx hA).bindR fun st1 h ↦ ?_
     rcases h with h | ⟨-, g1, h1⟩
     · exact .done _ h
-    · exact (uv_step hp hx h1).bind fun st2 ⟨g2, h2⟩ ↦ ih (by omega) h2
+    · exact (uv_step hr hp hx h1).bindR fun st2 ⟨g2, h2⟩ ↦ ih (by omega) h2
 
 end
 
