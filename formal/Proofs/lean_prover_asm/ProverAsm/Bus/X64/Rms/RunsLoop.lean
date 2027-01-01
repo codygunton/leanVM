@@ -53,13 +53,13 @@ structure LB (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : Spli
   bits : (g 41).toNat = eq.loBits
   mask : g 47 = BinOp.apply .shl .W64 (BitVec.ofNat 64 18446744073709551615) (g 41)
 
-/-- **The runs' iterator** at run `j`, its peek flag `pk`: nothing peeked, the cursor at run `j`;
+/-- **The runs' iterator** over the runs at `P`, at run `j`, its peek flag `pk`: nothing peeked, the cursor at run `j`;
 peeked, the cursor past run `j` and the peeked run `j`'s address, or none once the runs are done. -/
-def ItR (identity : List (Nat × Nat)) (m0 : MachineData) (cur : BitVec 64) (pk : Nat) (pkd : BitVec 64)
+def ItR (identity : List (Nat × Nat)) (P : BitVec 64) (cur : BitVec 64) (pk : Nat) (pkd : BitVec 64)
     (j : Nat) : Prop :=
-  j ≤ identity.length ∧ pk < 2 ∧ (pk = 0 → cur = pA m0 + BitVec.ofNat 64 (16 * j)) ∧
-    (pk = 1 → cur = pA m0 + BitVec.ofNat 64 (16 * min (j + 1) identity.length) ∧
-      pkd = if j < identity.length then pA m0 + BitVec.ofNat 64 (16 * j) else 0#64)
+  j ≤ identity.length ∧ pk < 2 ∧ (pk = 0 → cur = P + BitVec.ofNat 64 (16 * j)) ∧
+    (pk = 1 → cur = P + BitVec.ofNat 64 (16 * min (j + 1) identity.length) ∧
+      pkd = if j < identity.length then P + BitVec.ofNat 64 (16 * j) else 0#64)
 
 /-- The runs from `j`, each ending at or after `pos`. -/
 def PastJ (identity : List (Nat × Nat)) (pos j : Nat) : Prop := ∀ r ∈ identity.drop j, pos ≤ r.2
@@ -69,7 +69,7 @@ def PastJ (identity : List (Nat × Nat)) (pos j : Nat) : Prop := ∀ r ∈ ident
 def QR (R fullPairs index : Nat) (identity : List (Nat × Nat)) (eq : SplitEq) (values : Array E)
     (m0 : MachineData) (j : Nat) (g : Nat → BitVec 64) (d : MachineData) : Prop :=
   LB R fullPairs index identity eq m0 g ∧ (g 102).toNat < hi R fullPairs index ∧
-    ∃ T, ItR identity m0 (g 100) (flag (g 101) % 2) (g 103) j ∧ PastJ identity (g 102).toNat j ∧
+    ∃ T, ItR identity (pA m0) (g 100) (flag (g 101) % 2) (g 103) j ∧ PastJ identity (g 102).toNat j ∧
       rmsWindow R fullPairs identity eq values index =
         add4 T (openSum (hi R fullPairs index) (fR eq values) (g 102).toNat (identity.drop j)) ∧ QF T g d
 

@@ -84,12 +84,12 @@ theorem X4At.mapped {d : DataMem} {a : BitVec 64} {v : Fin 4 → E} (h : X4At d 
   rfl
 
 section
-variable [Host] {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
+variable [Host] {rt : Runtime} {S : Nat} {inputs : Fin 3 → Vertical.Input} {r : E} {eq : SplitEq}
   {dst : Fin 3 → BitVec 64} {i : Nat} {inp : BitVec 64 → Prop} {m0 : MachineData}
 
 /-- **The environment's objects**: each not wrapping, data memory, within the bytes the task
 reads. -/
-theorem env_objs (hpre : VFoldPre S inputs r eq dst i inp m0) {j : Nat} (hj : j < 7) :
+theorem env_objs (hpre : VFoldPre rt S inputs r eq dst i inp m0) {j : Nat} (hj : j < 7) :
     NoWrap (envW m0 j) envSz[j]! ∧ Mapped m0.dmem (envW m0 j) envSz[j]! ∧ Within inp (envW m0 j) envSz[j]! := by
   obtain ⟨tv, e, n, o, i', x, q, tp, h0, h1, h2, h3, h4, h5, h6, hvec, -, ntv, -, nn, no, ni, nx, nq,
     -, -, wtv, -, wn, wo, wi, wx, wq, -, hseq, hx8, ht⟩ := env_m0 hpre
