@@ -189,7 +189,21 @@ def entryParts (Rc : Rec) (s : Stop) (rs vts : List Blk) : Parts :=
 
 /-! ## `FinPre` -/
 
+/-- The model's stacks, a choice of the row: `Sr = Sm = Sa = Sw = libStackW2` (the library's), `Sap = S - 232`, `Sd = Sap - drainFrame`. -/
+def sLib : Nat := libStackW2
+def sAp : Nat := S - 232
+def sD : Nat := sAp - drainFrame
+
+/-- `FinStack`'s `sr`, `sm`, `sa`, `sap`, `sw`, `sd` at the row's choice of `Sr`, `Sm`, `Sa`, `Sap`, `Sw`, `Sd` (the ghosts `F.Sr` to `F.Sd`); and `CtxStack.sd`. -/
+def boundParts : Parts :=
+  [("sr, sm, sa: Sr = Sm = Sa = libStackW2 ≤ S", fun _ ↦ decide (sLib ≤ S)), ("sap: Sap + 232 ≤ S, Sap = S - 232", fun _ ↦ decide (sAp + 232 ≤ S)), ("sw: Sw = libStackW2 ≤ Sap", fun _ ↦ decide (sLib ≤ sAp)),
+    ("sd: Sd + drainFrame ≤ Sap, Sd = Sap - drainFrame", fun _ ↦ decide (sD + drainFrame ≤ sAp)), ("CtxStack.sd: Sd + drainFrame + 232 ≤ S", fun _ ↦ decide (sD + drainFrame + 232 ≤ S))]
+
+/-- `low`: the stack below the frame is `m0`'s scratch (`S0` bytes below its RSP, `R + 2440`). -/
+def lowPart (s : Stop) : Parts := [("low", fun _ ↦ decide (stkR s = s0R s))]
+
 def stackParts (s : Stop) : Parts :=
+  [("fits: the data regions do not overlap", fun _ ↦ fits s.dataRegions)] ++ boundParts ++ lowPart s ++
   [("frame", fun _ ↦ decide (S + 8 ≤ (R s).toNat ∧ (R s).toNat + 2448 ≤ 2 ^ 64)), ("align", fun _ ↦ decide ((R s).toNat % 16 = 0)), ("L55", fun _ ↦ decide (L s < 2 ^ 55)), ("noLive", fun _ ↦ sepB [stkR s] (liveL s)),
     ("wL, wBase, wSv, wRows", fun _ ↦ [16, 24, 272, 992].all fun o ↦ mappedAtB s (fw s o) 8), ("wEnd", fun _ ↦ wordAtB s (fw s 104) 8 (out s (L s)).toNat), ("wMask", fun _ ↦ wordAtB s (fw s 984) 8 (2 ^ 55 - 2))]
 
@@ -280,7 +294,7 @@ def fixSums : List (String × (Rec → Stop → Parts)) := [
 def cntVtParts (Rc : Rec) (s : Stop) : Parts := vtParts Rc s Pool.FinishCall.Cnt.cntVt finishCountsTrampoline (cntR s)
 
 def passCtxKeys : List (String × (Rec → Stop → Parts)) := [
-  ("stack", fun _ s ↦ (stackParts s).take 2),
+  ("stack", fun _ s ↦ ((stackParts s).filter fun p ↦ ["frame", "align", "CtxStack.sd: Sd + drainFrame + 232 ≤ S", "low"].contains p.1)),
   ("rtp", fun Rc s ↦ [("rtp", fun _ ↦ rtPreB Rc (atEntry s) S0)]),
   ("scr", fun Rc s ↦ [("scr", fun _ ↦ tlsScratchB Rc s && sepB (s.scratches.regions s.threadCount) [s0R s])]),
   ("ex", fun Rc s ↦ if s.threadCount < 2 then [] else entryParts Rc s [] [vtR Pool.FinishCall.Cnt.cntVt]),
@@ -343,8 +357,11 @@ def finGhosts : String := "F: the frame's words (FinState.lean); σ: Stop.σP, t
 
 def free (k why : String) : Premise := .notChecked k s!"free: {why}"
 
+/-- The keys whose check has a lemma (). -/
+def provedKeys : List String := ["FinPre.stack"]
+
 def keysP (id pre : String) (ks : ∀ [Kraken.Labels], List (String × (Rec → Stop → Parts))) (names : List String) (ghosts : String) : List Premise :=
-  names.map fun k ↦ { name := pre ++ k, stops := [id], proved := false, check := fun c ↦ c.at id fun _ ↦ c.onHost fun h ↦ letI : Host := h
+  names.map fun k ↦ { name := pre ++ k, stops := [id], proved := provedKeys.contains (pre ++ k), check := fun c ↦ c.at id fun _ ↦ c.onHost fun h ↦ letI : Host := h
     match (ks.lookup k) with
     | some f => (finP id (pre ++ k) f ghosts).check c
     | none => (.fails "no such clause", "") }
