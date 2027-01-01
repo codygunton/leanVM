@@ -42,7 +42,7 @@ variable [Kraken.Labels] {env : Env}
 
 omit [Kraken.Labels] in
 /-- A multiple of `2 ^ e` under a mask of the bits from `e`. -/
-theorem and_mask {n e u : Nat} (he : e ≤ u) (hu : u ≤ 64) (hn : n < 2 ^ u) (hd : n % 2 ^ e = 0) :
+theorem and_mask {n e u : Nat} (he : e ≤ u) (hn : n < 2 ^ u) (hd : n % 2 ^ e = 0) :
     BitVec.ofNat 64 n &&& BitVec.ofNat 64 (2 ^ u - 2 ^ e) = BitVec.ofNat 64 n := by
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
@@ -122,14 +122,14 @@ theorem sizes_eval {h : Nat} (hl : lenS.eval env = BitVec.ofNat 64 (2 * h)) (h16
   refine ⟨hl, half, ?_, ?_, ?_, ?_, ?_, ?_, hmin, ?_, ?_, ?_, ?_⟩
   · show BinOp.apply .and .W64 _ _ = _
     rw [and64, add4 hw]
-    exact and_mask (e := 2) (u := 64) (by decide) (by decide) (by omega) (by omega)
+    exact and_mask (e := 2) (u := 64) (by decide) (by omega) (by omega)
   · have := shrS_eval (m := 2) (add4 (w3_eval low)) (by omega) (by decide)
     rwa [show (3 * h + 4) / 2 ^ 2 = 3 * h / 4 + 1 by omega] at this
   · exact shrS_eval (m := 2) (w3_eval low) (by omega) (by decide)
   · exact shrS_eval (m := 2) hw (by omega) (by decide)
   · show BinOp.apply .and .W64 _ _ = _
     rw [and64, hw]
-    exact and_mask (e := 2) (u := 64) (by decide) (by decide) (by omega) (by omega)
+    exact and_mask (e := 2) (u := 64) (by decide) (by omega) (by omega)
   · show BinOp.apply .and .W32 (UnOp.apply .trunc .W32 (hwS.eval env)) (BitVec.ofNat 64 3) = _
     rw [hw]
     apply BitVec.eq_of_toNat_eq
@@ -143,12 +143,12 @@ theorem sizes_eval {h : Nat} (hl : lenS.eval env = BitVec.ofNat 64 (2 * h)) (h16
   · have e : (Sym.bin .and .W64 (.bin .mul .W64 minS (.lit 8)) (.lit (2 ^ 64 - 32))).eval env = BitVec.ofNat 64 (h * 8) := by
       show BinOp.apply .and .W64 _ _ = _
       rw [and64, mulS_eval (m := 8) hmin]
-      exact and_mask (e := 5) (u := 64) (by decide) (by decide) (by omega) (by omega)
+      exact and_mask (e := 5) (u := 64) (by decide) (by omega) (by omega)
     have := w3_eval e
     rwa [show 3 * (h * 8) = 24 * h by omega] at this
   · show BinOp.apply .and .W64 _ _ = _
     rw [and64, hmin]
-    exact and_mask (e := 2) (u := 58) (by decide) (by decide) (by omega) (by omega)
+    exact and_mask (e := 2) (u := 58) (by decide) (by omega) (by omega)
 
 end
 

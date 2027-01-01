@@ -43,6 +43,11 @@ def okQ (b : Bool) (p : Nat) (lf : Leaf) : Bool := match lf.stop with
   | .at i => (lf.conds.contains (noRowS, true) || lf.conds.contains (rowS, false)) || (i == 556 && edge (L p) σQ (cQ b p) (cW p) lf.S)
   | _ => false
 
+/-- The leaf is no call. -/
+def noCall (lf : Leaf) : Bool := match lf.stop with
+  | .call _ _ | .callAt _ _ => false
+  | _ => true
+
 /-- Words `o` to `o + n` of region `r` are `f`'s. -/
 def storesAt (r o n : Nat) (f : Nat → Sym) (S : SState) : Bool :=
   (List.range n).all fun s ↦ (List.range 8).all fun b ↦ findWrite r (8 * (o + s) + b) S.mem == some (f s, b)
@@ -148,7 +153,7 @@ def σM : List (Nat × Sym) := [(56, topS), (57, topS), (58, botS), (59, botS), 
 def σO : List (Nat × Sym) := [(56, topS), (58, botS), (76, lo)]
 def ptrX (i : Sym) : Sym := .bin .add .W64 (.bin .add .W64 (.var 4) (.lit 16)) i
 def σX0 : List (Nat × Sym) := [(77, ptrX (.bin .mul .W64 lo (.var 73))), (76, .var 71), (57, topS), (59, botS)]
-def okB (p : Nat) (lf : Leaf) : Bool := (lf.conds.contains (noMulS, false) && lf.conds.contains (zero68, true)) || match lf.stop with
+def okB (p : Nat) (lf : Leaf) : Bool := (lf.conds.contains (noMulS, false) && lf.conds.contains (zero68, true) && noCall lf) || match lf.stop with
   | .at i => badB lf.conds ||
       (lf.conds.contains (noMulS, true) && (lf.conds.contains (zero71, true) ||
         (lf.conds.contains (smallB, true) && i == 351 && edge (L p) σO (cB p) (cO p) lf.S) ||
@@ -177,7 +182,7 @@ def pM (l : Nat) : Sym := .bin .xor .W64 (.bin .xor .W64 (.bin .xor .W64 (loM l)
   (.bin .xor .W64 (.load 16 (8 * l) 8) (ChunkWalk.zS (hiM l)))
 def σM' : List (Nat × Sym) := [(76, .bin .add .W64 (.var 76) (.lit 4)), (77, .bin .add .W64 (.var 77) (.lit 1)), (57, .bin .add .W64 (.var 57) (.lit 32)),
   (59, .bin .add .W64 (.var 59) (.lit 32))]
-def okM (p : Nat) (lf : Leaf) : Bool := (lf.conds.contains (moreM, false) && lf.conds.contains (tailM, false)) || match lf.stop with
+def okM (p : Nat) (lf : Leaf) : Bool := (lf.conds.contains (moreM, false) && lf.conds.contains (tailM, false) && noCall lf) || match lf.stop with
   | .at i => badM lf.conds || (storesAt 15 0 4 sM lf.S && storesAt 16 0 4 pM lf.S &&
       ((lf.conds.contains (moreM, true) && i == 224 && edge (L p) σM' (cM p) (cM p) lf.S [(15, 0, 32), (16, 0, 32)]) ||
         (lf.conds.contains (moreM, false) && i == 195 && edge (L p) [] (cM p) (cT p) lf.S [(15, 0, 32), (16, 0, 32)])))
