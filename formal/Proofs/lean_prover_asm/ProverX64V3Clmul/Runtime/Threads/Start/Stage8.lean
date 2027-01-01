@@ -108,7 +108,7 @@ theorem adv_at35 (hsys : lib (Kraken.label! "syscall"))
   have hD1 : Mapped s1.data.dmem (addrOf dtorsKeyLabel) 8 := mp_tr common.dtors (by decide) fun q hq ↦
     hso1 q fun hx ↦ (dtors_apart hwa).1 _ hc0 q hx hq
   have common1 := common_trX hX hoff1 common htm hmap1 hcnt1 hD1
-  have boxW1 := box_trX hX hoff1 boxW
+  have boxW1 := box_trX hX hoff1 (tls_box hwa hc0) boxW
   have record1 := record_trX hX hoff1 record
   -- 36: the handle from the box into R15
   have hb36 := ThreadStart.box36_run hpl hpc1 (by rw [hregs1]; exact rbx) boxW1.mapped boxW1.noWrap

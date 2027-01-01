@@ -33,12 +33,12 @@ structure StartLibs [Host] (lib : Int64 → Prop) {G : Type} (Call : LibCalls G)
   sys : lib (Kraken.label! "syscall")
   startLib : ∀ pc, StartPc pc → lib pc
   memLib : ∀ pc, MemPc pc → lib pc
-  tlsLib : lib (Kraken.label! "__tls_get_addr@PLT")
+  tlsLib : lib (Kraken.label! "__tls_get_addr")
   freeLib : lib (Kraken.label! glibcAlloc.free)
   spawnLib : ∀ tb g st g' st' o, Spawn tb g st g' st' o → lib st.pc
   spawnMem : ∀ tb g st g' st' o, Spawn tb g st g' st' o → ¬ MemPc st.pc
   spawnOff : ∀ tb g st g' st' o, Spawn tb g st g' st' o →
-    ¬ StartPc st.pc ∧ st.pc ≠ Kraken.label! "__tls_get_addr@PLT" ∧ st.pc ≠ Kraken.label! glibcAlloc.free
+    ¬ StartPc st.pc ∧ st.pc ≠ Kraken.label! "__tls_get_addr" ∧ st.pc ≠ Kraken.label! glibcAlloc.free
 
 section
 variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
@@ -46,7 +46,7 @@ variable [Host] {lib : Int64 → Prop} {G : Type} {Call : LibCalls G}
   {rt : Runtime} {off : BitVec 64} {B : G → BitVec 64 → Nat → Prop} {K : G → Nat → Prop} {Lg : G → Prop}
 
 theorem StartLibs.tls_ne_sys (h : StartLibs lib Call Spawn rt off B K Lg) :
-    Kraken.label! "__tls_get_addr@PLT" ≠ Kraken.label! "syscall" := fun e ↦ by
+    Kraken.label! "__tls_get_addr" ≠ Kraken.label! "syscall" := fun e ↦ by
   have hd := h.libApart.1
   simp [e] at hd
 

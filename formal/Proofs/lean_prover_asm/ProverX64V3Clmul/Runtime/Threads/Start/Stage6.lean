@@ -266,7 +266,7 @@ theorem adv_at87 (hsys : lib (Kraken.label! "syscall"))
   exact StartAt.at30 hpl (common_trX hX hoff3 common htm hmap3 hc3.1 hD3) hback.pc
     (hback.rsp.trans hT29.rsp) ((hreg .rbp rfl).trans hT29.rbp) ((hreg .rbx rfl).trans (hsv1.1.trans rbx))
     ((hreg .r14 rfl).trans (hsv1.2.2.2.1.trans r14)) ((hreg .r15 rfl).trans (hsv1.2.2.2.2.trans r15)) hdf3
-    (box_trX hX hoff3 boxW)
+    (box_trX hX hoff3 (errno_box hwa) boxW)
     ⟨wa_tr hooks.1 (by decide) fun q hq ↦ hoff3 q (ko_tls (htls _ hh0 q (in_wide hq (by decide))))
         (hXt _ hh0 q (in_wide hq (by decide))),
       wa_tr hooks.2 (by decide) fun q hq ↦
