@@ -67,6 +67,11 @@ theorem Ok.framePart (hx : Ok x) {o n : Nat} (h : o + n ≤ fsz) :
   · rw [off, BitVec.add_assoc, ← BitVec.ofNat_add]
     exact (hx.frameByte (by omega)).2
 
+/-- **The frame's bytes are the run's.** -/
+theorem InRun.frame {ρ : RunCfg} (hρ : InRun ρ x) (hx : Ok x) {o n : Nat} (h : o + n ≤ fsz) (d : DataMem) :
+    ∀ i < n, ρ.Rd d (off x.fb o + BitVec.ofNat 64 i) ∧ ρ.Wr d (off x.fb o + BitVec.ofNat 64 i) :=
+  fun i hi ↦ hρ.acc.stk _ _ (hρ.stk _ ((hx.framePart h).2.2 i hi))
+
 /-- A byte of the frame from `192` on is not one of the first `192`. -/
 theorem Ok.notLow (hx : Ok x) {o i : Nat} (ho : 192 ≤ o) (h : o + i < fsz + 8) :
     ¬ InRange x.fb 192 (off x.fb o + BitVec.ofNat 64 i) := by
@@ -148,7 +153,7 @@ theorem Ok.stAt_fresh (hx : Ok x) {t : Nat} {d : MachineData} (hk : KeptRel (rtR
   have hl := lenOf_le x.y t
   have hf : fsz = 64752 := rfl
   have hfit : ∀ l < 3, ∀ s < 3, NoWrap (x.y.bases l s) (24 * x.y.levelLen l s) :=
-    fun l hl s hs ↦ (hx.inv.2.2.2.2.2.2.2.2.2 l hl s hs).2.1
+    fun l hl s hs ↦ (hx.inv.2.2.2.2.2.2.2.2.2 l hl s hs).1
   refine ⟨lvAt_none hfit hm, ?_, ?_, ?_⟩
   · obtain ⟨a, -, b⟩ := hx.framePart (o := 15552) (n := 24 * lenOf x.y t) (by omega)
     exact slotsAt_rep (by show _ ≤ 2048; omega) a fun i hi ↦ hx.stackKept hk (b i hi)

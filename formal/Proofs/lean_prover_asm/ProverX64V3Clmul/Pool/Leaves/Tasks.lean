@@ -38,10 +38,10 @@ theorem leavesTask_empty {y : LeavesJob} (hf : ∀ l < 3, ∀ s < 3, NoWrap (y.b
     exact slotByte_noLevels _ (mem_pairs9 hq).1 _ _ _
 
 section
-variable [Host] {k : Nat} {x : Ctx}
+variable [Host] {k : Nat} {x : Ctx} {ρ : RunCfg} {Stp : MachineState → Prop}
 
 theorem Ok.fit (hx : Ok x) : ∀ l < 3, ∀ s < 3, NoWrap (x.y.bases l s) (24 * x.y.levelLen l s) :=
-  fun l hl s hs ↦ (hx.inv.2.2.2.2.2.2.2.2.2 l hl s hs).2.1
+  fun l hl s hs ↦ (hx.inv.2.2.2.2.2.2.2.2.2 l hl s hs).1
 
 omit [Host] in
 theorem bef_succ {t : Nat} (h : x.start ≤ t) : bef x (t + 1) = leavesTask x.y t (bef x t) :=
@@ -60,14 +60,14 @@ theorem g17_of {H : (Nat → BitVec 64) → BitVec 64 → Prop} {c : Cut2}
   rw [← this, BitVec.add_sub_cancel]
 
 /-- What a task's head reaches: the task's end, its first chunk, or a refused allocation. -/
-@[expose] def HeadEnd (x : Ctx) (t : Nat) (st : MachineState) : Prop :=
+@[expose] def HeadEnd (x : Ctx) (Stp : MachineState → Prop) (t : Nat) (st : MachineState) : Prop :=
   (∃ g', At2 k x.m0 fsz x.Out NoH tend (Pt x) g' st (rtRel x.σ0.own) ∧ (g' 22).toNat = t) ∨
-    (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st (rtRel x.σ0.own) ∧ (g' 22).toNat = t) ∨ AllocStop st
+    (∃ g', At2 k x.m0 fsz x.Out NoH chunk (Pc x) g' st (rtRel x.σ0.own) ∧ (g' 22).toNat = t) ∨ Stp st
 
 /-- **The task loop's head.** -/
-theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+theorem head_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH head (Ph x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (HeadEnd (k := k) x (g 22).toNat) st := by
+    Eventually ρ.tr (HeadEnd (k := k) x Stp (g 22).toNat) st := by
   obtain ⟨⟨f20, f21, f81⟩, ⟨ht1, ht2, f22, f23⟩, hrt, hmem, hdf⟩ := hA.p
   set t := (g 22).toNat with ht
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
@@ -94,7 +94,7 @@ theorem head_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
     by_cases h : (task x.y t).2.2 < (task x.y t).2.1
     · simp [h, Nat.le_of_lt h]
     · by_cases h' : (task x.y t).2.2 = (task x.y t).2.1 <;> simp [h, h']; omega
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wHead ⟨trivial, trivial, trivial, trivial⟩ ?_
+  refine At2.walkA hρ.acc hp hA (hρ.cut hx hA (l := [(20, 32), (81, 16), (23, 24)]) rfl (by decide) (by decide) (by decide) rfl ⟨hρ.ro (by decide) f20 (hx.rgC), ⟨hρ.ro (by decide) f81 (hx.rgTv), ⟨hρ.ro (by decide) f23 (hx.rgTask htl), trivial⟩⟩⟩) (cuts := cuts) (jt := jumpTable code) wHead ⟨trivial, trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- a task past the tasks' `Vec`: none
     have h1 : (!CmpOp.apply .ult .W64 (g 22) ((Sym.load 5 8 8).eval env)) = true := hc.1
@@ -215,10 +215,10 @@ omit [Host] in
 theorem ro_head' : ∀ r < head.rs.length, r ∉ head.ro → r = 0 := by decide
 
 /-- **A task's end**: the next task's head, or the claim's `ret`. -/
-theorem tend_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
+theorem tend_step (hρ : InRun ρ x) (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st : MachineState}
     (hA : At2 k x.m0 fsz x.Out NoH tend (Pt x) g st (rtRel x.σ0.own)) :
-    Eventually (step1 Host.exe) (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH head (Ph x) g' st' (rtRel x.σ0.own) ∧
-      (g' 22).toNat = (g 22).toNat + 1) ∨ ClaimEnd x st') st := by
+    Eventually ρ.tr (fun st' ↦ (∃ g', At2 k x.m0 fsz x.Out NoH head (Ph x) g' st' (rtRel x.σ0.own) ∧
+      (g' 22).toNat = (g 22).toNat + 1) ∨ ClaimEnd x Stp st') st := by
   obtain ⟨⟨f20, f21, f81⟩, ht1, ht2, hrt, hmem, hdf⟩ := hA.p
   set t := (g 22).toNat with ht
   have hr := hx.readsAt hA rfl rfl fun _ h ↦ h
@@ -233,7 +233,7 @@ theorem tend_step (hp : Placed code k) (hx : Ok x) {g : Nat → BitVec 64} {st :
       decide (t + 1 = x.stop) := by
     show CmpOp.apply .eq .W64 (BinOp.apply .add .W64 (g 22) (BitVec.ofNat 64 1)) (g 3) = _
     rw [g22, g3, add_ofNat, eq_ofNat' (by omega) (by omega)]
-  refine At2.walk hp hA (cuts := cuts) (jt := jumpTable code) wTend ⟨trivial, trivial, trivial⟩ ?_
+  refine At2.walkA hρ.acc hp hA (hρ.cut hx hA (l := [(20, 32), (81, 16)]) rfl (by decide) (by decide) (by decide) rfl ⟨hρ.ro (by decide) f20 (hx.rgC), ⟨hρ.ro (by decide) f81 (hx.rgTv), trivial⟩⟩) (cuts := cuts) (jt := jumpTable code) wTend ⟨trivial, trivial, trivial⟩ ?_
   refine ⟨fun st' ⟨hm, hc, hpc⟩ ↦ ?_, fun st' ⟨hm, hc, hpc⟩ ↦ ?_, trivial⟩
   · -- the claim's last task: the `ret`
     have hl : t + 1 = x.stop := by

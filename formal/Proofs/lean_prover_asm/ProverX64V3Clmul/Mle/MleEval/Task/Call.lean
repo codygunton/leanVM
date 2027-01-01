@@ -24,7 +24,7 @@ open ProverX64V3Clmul.KeccakGkr (Frame)
 open ProverX64V3Clmul.Mle.FillTab (Born)
 open ProverX64V3Clmul.Mle.FillDbl (oneConst spill32 spill16 spill32Word)
 open ProverX64V3Clmul.Mle.EqEval (spillWord)
-open ProverX64V3Clmul.Mle.PackedEq (PackSerPre PackSerFn PackIn packedSites)
+open ProverX64V3Clmul.Mle.PackedEq (PackSerPre PackSerFn PackIn)
 open NativeRustcX64.Sym.Cfg (call_leafR call_leafSR)
 open ProverX64V3Clmul.Pool.GPowers (reg_of_keepsAll)
 
@@ -111,7 +111,7 @@ variable [Host] {k : Nat} {rt : Runtime} {S Sc : Nat} {σ : RtState} {table : Li
 theorem call_task (G : ρ.Heap rt Sc) (hg : TaskIn ρ S table.length point.length m0) (hp : Placed code k) (hPE : PackSerFn ρ kp rt Sc) (hS : taskStack Sc ≤ S)
     (hpre : MleEvalTaskPre rt S σ table point m0)
     {st : MachineState} (H : AtHead k m0 25 st) (hn3 : 3 ≤ (reg m0 .r8).toNat)
-    {R : MachineState → Prop} (hR : ∀ s ∈ packedSites kp, ∀ st, FailAt ρ s st → R st)
+    {R : MachineState → Prop} (hR : ∀ s ∈ PackedEq.packedCalls kp, ∀ st, FailAt ρ s st → R st)
     (cont : ∀ σc p st', At35 k rt S σ point m0 σc p st' → Eventually ρ.tr R st') :
     Eventually ρ.tr R st := by
   unfold taskStack at hS
