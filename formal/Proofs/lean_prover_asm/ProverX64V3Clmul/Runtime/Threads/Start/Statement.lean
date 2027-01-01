@@ -60,7 +60,7 @@ def startIdDtpoffLabel : Label := "_RNvNtNtNtCs8ZKwes1zzDd_3std6thread7current2i
 `dp` and the pool's vtable for a worker's closure (`startVtableLabel`, whose `call_once` slot the image gives:
 `ThreadImage`). The closure's data holds the vector of spawn hooks to run, empty (capacity and length `0`: the program
 installs no spawn hook), no spawn hooks (`0`), the pool `p` and the worker's number `num`. The box's 24 bytes do not
-wrap (a heap block). -/
+wrap, and the closure's data's 56 bytes are mapped and do not wrap (heap blocks). -/
 structure StartBox [Kraken.Labels] (d : DataMem) (box t dp p : BitVec 64) (num : Nat) : Prop where
   handle : WordAt d box 8 t.toNat
   data : WordAt d (box + 8#64) 8 dp.toNat
@@ -71,21 +71,25 @@ structure StartBox [Kraken.Labels] (d : DataMem) (box t dp p : BitVec 64) (num :
   pool : WordAt d (dp + 32#64) 8 p.toNat
   num : WordAt d (dp + 40#64) 8 num
   noWrap : NoWrap box 24
+  dpMapped : Mapped d dp 56
+  dpNoWrap : NoWrap dp 56
 
 /-- **The closure's data**, in `d`: of `StartBox`, the words at `dp` that the start reads after it has freed the box
-(the shim reads the closure's 56 bytes): the vector of spawn hooks to run, empty (capacity and length `0`), no spawn
-hooks (`0`), the pool `p` and the worker's number `num`. -/
+(the shim reads the closure's 56 bytes, mapped and not wrapping): the vector of spawn hooks to run, empty (capacity
+and length `0`), no spawn hooks (`0`), the pool `p` and the worker's number `num`. -/
 structure StartClosure (d : DataMem) (dp p : BitVec 64) (num : Nat) : Prop where
   cap : WordAt d dp 8 0
   len : WordAt d (dp + 16#64) 8 0
   hooks : WordAt d (dp + 24#64) 8 0
   pool : WordAt d (dp + 32#64) 8 p.toNat
   num : WordAt d (dp + 40#64) 8 num
+  dpMapped : Mapped d dp 56
+  dpNoWrap : NoWrap dp 56
 
 /-- The box's closure data. -/
 theorem StartBox.closure [Kraken.Labels] {d : DataMem} {box t dp p : BitVec 64} {num : Nat}
     (h : StartBox d box t dp p num) : StartClosure d dp p num :=
-  ⟨h.cap, h.len, h.hooks, h.pool, h.num⟩
+  ⟨h.cap, h.len, h.hooks, h.pool, h.num, h.dpMapped, h.dpNoWrap⟩
 
 /-- **A new thread's thread-locals**, as the loader copies `.tdata` into its block `tb`: `CURRENT` and `ID` `0`, and
 `SPAWN_HOOKS` empty, its state byte `1` (its destructor not registered yet). -/
@@ -481,7 +485,10 @@ stage has `StartCommon`; the stages so far:
   return address 67), the thread's reference for `CURRENT` alone left (the count `1 + c`), R14 the closure's data `dp`
   and R12 its vtable, both read from the box, the rest as at `at58`;
 - `at67` (stage `16`): back from `free` at 67, the box freed: of the box's facts the closure's data alone
-  (`StartClosure`), RSP and RBP as at `at58`, R12, R14 and R15 as at `atFree`, the rest as at `atFree`. -/
+  (`StartClosure`), RSP and RBP as at `at58`, R12, R14 and R15 as at `atFree`, the rest as at `atFree`;
+- `atShim` (stage `17`): called through the closure's vtable at 68, at the entry of the worker closure's `call_once`
+  shim (placed at `ks`), RSP `sp - 80` (the return address 69 pushed), RDI the closure's data `dp`, the rest as at
+  `at67` but the registers. -/
 inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) :
     Nat → MachineState → DataMem → Prop
   | entry {st : MachineState} {d : DataMem} (common : StartCommon rt sp tb tp p wp np nl st.data.dmem)
@@ -629,6 +636,15 @@ inductive StartAt [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (n
       (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c))
       (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
       StartAt rt sp tb box tp dp p wp np num nl c 16 st d
+  | atShim {st : MachineState} {d : DataMem} {ks : Nat}
+      (code : Placed ProverX64V3Clmul.Pool.Closure0Closure1Shim.code ks)
+      (common : StartCommon rt sp tb tp p wp np nl st.data.dmem) (pc : st.pc = Host.addrOf (ks + 0))
+      (rsp : rspOf st.data = sp - 80#64) (rdi : reg st.data .rdi = dp) (df : st.data.df = false)
+      (clos : StartClosure st.data.dmem dp p num) (hooks : HooksTls st.data.dmem tb)
+      (current : WordAt st.data.dmem (blockOf tb (addrOf currentDtpoffLabel)) 8 (tp + 16#64).toNat)
+      (record : StartRecord st.data.dmem p wp num) (count : WordAt d tp 8 (1 + c))
+      (dtors : ¬ WordAt d (addrOf dtorsKeyLabel) 8 0) :
+      StartAt rt sp tb box tp dp p wp np num nl c 17 st d
 
 /-- **A worker in its start, at one of its places** (`StartAt` of some stage). -/
 def StartMid [Host] (rt : Runtime) (sp tb box tp dp p wp np : BitVec 64) (num nl c : Nat) (st : MachineState)

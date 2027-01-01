@@ -309,10 +309,11 @@ theorem free_run {u : MachineState} (hu : TAt k fb 64 u) :
 
 /-- **After `free`** (67): to the call through the vtable (68, RDI the closure's data, R14). -/
 theorem clos_run {u : MachineState} (hu : TAt k fb 67 u) :
-    Eventually (TAcc fb) (fun st ↦ TAt k fb 68 st ∧ Saved u.data st.data ∧ reg st.data .rdi = reg u.data .r14) u :=
+    Eventually (TAcc fb) (fun st ↦ TAt k fb 68 st ∧ Saved u.data st.data ∧ reg st.data .rdi = reg u.data .r14 ∧
+      st.data.df = u.data.df) u :=
   fwalk (ret := 0) hp wClos hnw hu.pc hu.mapped (fr_match hu.rsp hu.rbp 0) ⟨trivial, trivial⟩
     ⟨fun _ ⟨hs, _, hq⟩ ↦ .done _ ⟨leaf_tat hnw hu.mapped hs rfl rfl hq, leaf_saved hs rfl rfl rfl rfl rfl,
-      hs.regs .rdi _ rfl⟩, trivial⟩
+      hs.regs .rdi _ rfl, hs.df⟩, trivial⟩
 
 /-- **After `DTORS`' second load** (87, the key in RDI): a key to `pthread_setspecific` (29, RSI `1`), none to
 `lazy_init` (90). -/

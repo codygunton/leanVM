@@ -189,6 +189,8 @@ theorem closure_trX (h : StartClosure d dp p num) : StartClosure d' dp p num whe
     have hb := in_sub (o := 32) hq (by decide) (by decide); hoff q (ko_dp hb) (hX.dp q hb)
   num := wa_tr h.num (by decide) fun q hq ↦
     have hb := in_sub (o := 40) hq (by decide) (by decide); hoff q (ko_dp hb) (hX.dp q hb)
+  dpMapped := mp_tr h.dpMapped (by decide) fun q hq ↦ hoff q (ko_dp hq) (hX.dp q hq)
+  dpNoWrap := h.dpNoWrap
 
 /-- The box carried to `d'`, none of its bytes in `X` (`hXb`). -/
 theorem box_trX (hXb : ∀ q, InRange box 24 q → ¬ X q) (h : StartBox d box tp dp p num) :
@@ -210,6 +212,8 @@ theorem box_trX (hXb : ∀ q, InRange box 24 q → ¬ X q) (h : StartBox d box t
   num := wa_tr h.num (by decide) fun q hq ↦
     have hb := in_sub (o := 40) hq (by decide) (by decide); hoff q (ko_dp hb) (hX.dp q hb)
   noWrap := h.noWrap
+  dpMapped := mp_tr h.dpMapped (by decide) fun q hq ↦ hoff q (ko_dp hq) (hX.dp q hq)
+  dpNoWrap := h.dpNoWrap
 
 omit hX in
 theorem fresh_trX (htls : StartTlsIn L i tb)
