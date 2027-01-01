@@ -2,9 +2,9 @@ import ProverX64V3Clmul.Execute.SegRun.Top.FinishFrameOf
 import ProverAsm.Heavy
 
 /-!
-# P.07: the first text of `finishFrame` against `FinishFrame`
+# P.07: `FinishFrame` with the pool's site alone
 
-`finishFrame_first_of_landed`: `FinishFrame` gives the conclusion of the first text of P.07, if two more facts hold at the join.
+`finishFrame_first_of_landed`: `FinishFrame`'s conclusion from `AtSite` alone, if two more facts hold at the join.
 -/
 
 namespace ProverX64V3Clmul.Execute.SegRun.Top
@@ -17,15 +17,12 @@ open ProverAsm.Model.Trace (Emit)
 open ProverX64V3Clmul.Hints (GPowHdr)
 open ProverX64V3Clmul.Runtime (AllocAbort)
 
-/-- **`FinishFrame` gives the first text's conclusion**, with two premises that the first text does not have:
+/-- **`FinishFrame`'s conclusion where the pool is given by `AtSite` alone**, with two premises on the join:
 
 - `links`: the bound on the model's lists of linked cells at the head of the pass. `finish_at_join` has it at each dispatch of the run;
 - `held`: the pool's site also has `PoolHeld`, where the call's writes stay off its reads (`ReadsOff`).
 
-The other premises are premises of the first text or parts of them. The first text has more, which are not needed: the source of what the call may write
-(`SeedDispatchEnv`), and the segments' results at `ob` (`RanSegs`, `JoinedSlots`). `LibDf` is in the place of the first text's `DfKept`, which is false for a C library that copies backwards.
-
-That the first text is false without `links` is known by review only, not by a proof: with a list of `2 ^ 60` links at the start, the next link asks the
+That the conclusion is false without `links` is known by review only, not by a proof: with a list of `2 ^ 60` links at the start, the next link asks the
 allocator for `2 ^ 63` bytes, and the run stops at the capacity overflow, which is no failed allocation. -/
 theorem finishFrame_first_of_landed [Host] {fns : List (Kraken.Label × List Directive)} {libcStack workerStack : Nat} {tls cell : BitVec 64} {off : Nat}
     (new : FinishFrame fns libcStack workerStack tls cell off)

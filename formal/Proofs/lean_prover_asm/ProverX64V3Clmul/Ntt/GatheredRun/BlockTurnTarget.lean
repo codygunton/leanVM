@@ -21,7 +21,7 @@ sink."
 Covered: the statement is a claim's loops, from directive 941 to 1516, under the claim's entry facts and the layer calls'
 contracts (`LoopCalls`).
 
-1 January 2027: the words are unchanged. `loop_run` now runs at `D.rt.loose`, the runtime with no fixed byte of the library, as a claim
+`loop_run` runs at `D.rt.loose`, the runtime with no fixed byte of the library, as a claim
 knows its own bytes only; `run_data` gives the fixed bytes back, which are in place at `st` and which the claim does not write. -/
 def C405 [Host] : Prop :=
   ∀ {k N : Nat}, NativeRustcX64.Placed ProverX64V3Clmul.Ntt.RunClosure0.code k → LoopCalls k N →

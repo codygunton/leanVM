@@ -108,6 +108,9 @@ structure WaitEnd [Host] (C : SiteC) (k : Nat) (rt : Runtime) (T : Nat) (pool wp
         (Nat → BitVec 64 × Nat) → Prop) (Wr : BitVec 64 → Prop) (s : MachineData) (d : DataMem) (m : MachineData)
     (st : MachineState) : Prop where
   rspm : rspOf m = F - 8#64
+  ret : retOf m = Host.addrOf (k + C.ret)
+  /-- The view's generation is the one at the opening, one higher. -/
+  gen : WordAt m.dmem pool 8 ((wordOf d pool 8 + 1) % 2 ^ 64)
   rdim : reg m .rdi = pool
   map : ∀ q, (m.dmem.get? q).isSome = (d.get? q).isSome
   view : SameOutside d m.dmem fun q ↦ InRange (F - 8#64) 8 q ∨ InRange pool 8 q ∨ InRange
@@ -528,6 +531,15 @@ theorem disp_run (hC : C.Ok) (hp : NativeRustcX64.Placed C.code k) (P : Pt C rt 
       exact (o2 r hk.2 (.inr hr)).trans hk.1
     refine .inr ⟨m, {
       rspm := hrspm
+      ret := hret1
+      gen := by
+        have h1 : WordAt m.dmem pool 8 (KO.g0 + 1#64).toNat := by
+          rw [hm]
+          exact (Open.view_gen hKOk).wordAt (BitVec.isLt _)
+        rwa [show (KO.g0 + 1#64).toNat = (wordOf o.data.dmem pool 8 + 1) % 2 ^ 64 by
+          show (BitVec.ofNat 64 (wordOf o.data.dmem pool 8) + 1#64).toNat = _
+          rw [BitVec.toNat_add, BitVec.toNat_ofNat, show (1#64 : BitVec 64).toNat = 1 from rfl]
+          omega] at h1
       rdim := hrdi
       map := fun q ↦ by rw [hm]; exact Open.view_mapped hKOk hMem q
       view := hW

@@ -19,7 +19,7 @@ return, does not hold in it (`not_observedGotReturn`). Hence:
 - `spawnBranchSource` and `ioStopSource` conclude `observedGotReturn`, so they say that no checked
   trace reaches their stops.
 
-The corrected forms, with the external calls as cuts, are in `StopCut.lean`.
+The forms with the external calls as cuts can be used. `StopCut.lean` has the one for `finish_grow`.
 -/
 
 namespace ProverX64V3Clmul.Runtime.StopSource

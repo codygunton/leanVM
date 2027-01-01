@@ -78,7 +78,7 @@ def rowC407 : Row :=
   let c_p := symOf (ProverX64V3Clmul.Prove.CpuProveExecution.code)
   let s_p := s!"{c_p}@3567"
   let c_t := symOf (ProverX64V3Clmul.Ntt.AdditiveNttF64Transform.code)
-  let s_t := c_t
+  let s_t := c_t ++ "="
   { id := "C4.07", thm := "ProverFV.Draft.C4.KeepWindowReturn", work := ["C4.07"]
     stops := [{ id := s_p, sym := some c_p, directive := some 3567 }, { id := s_t, sym := some c_t, after := some s_p, sameThread := true }]
     premises := [

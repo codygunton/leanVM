@@ -41,13 +41,13 @@ def FillCallsRun [Host] (rt : Runtime) (S Si k : Nat) (tb : BitVec 64) (tlsOff :
 
 /-- **The return of a table's fill, at the build's calls**: from each start of the build at 118. -/
 def P05TableFillAtBuild [Host] (rt : Runtime) (S Sr Sd S2 Sm Si k : Nat) (tb : BitVec 64) (tlsOff : Nat) : Prop :=
-  RunCode k → ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff →
+  RunCode k → ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff →
   ∀ (σ : RtState) (x : ProverAsm.Statement.Input) (pi : BitVec 64) (κ : Nat) (img : MemoryImage κ) (steps : Array Step) (hold : List (BitVec 64 × Nat)) (a : BuildArgs)
     (m : MachineData), Entry rt S σ tb tlsOff x pi img steps hold a m → ProgramPowersAt σ m.dmem → BuildRest S σ tb tlsOff a m → FillCallsRun rt S Si k tb tlsOff a m
 
 /-- **What the build does to the pool, from each start of the build at 118**. -/
 def P05BuildProgressAtBuild [Host] (rt : Runtime) (S Sr Sd S2 Sm Si k : Nat) (tb : BitVec 64) (tlsOff : Nat) : Prop :=
-  RunCode k → ColdLibs rt S Sr Sd S2 Sm Si tb tlsOff →
+  RunCode k → ColdLibsDf rt S Sr Sd S2 Sm Si tb tlsOff →
   ∀ (σ : RtState) (x : ProverAsm.Statement.Input) (pi : BitVec 64) (κ : Nat) (img : MemoryImage κ) (steps : Array Step) (hold : List (BitVec 64 × Nat)) (a : BuildArgs)
     (m : MachineData), Entry rt S σ tb tlsOff x pi img steps hold a m → ProgramPowersAt σ m.dmem → BuildRest S σ tb tlsOff a m → ProgressRun rt S k σ tb tlsOff a m
 
@@ -94,11 +94,11 @@ variable {rt : Runtime} {S Sr Sd S2 Sm Si k : Nat} {tb : BitVec 64} {tlsOff : Na
 
 /-- `P05TableFillAtBuild` holds. -/
 theorem p05_tableFillAtBuild : P05TableFillAtBuild rt S Sr Sd S2 Sm Si k tb tlsOff :=
-  fun K B _ _ _ _ _ _ _ _ _ F hpow R ↦ fillCalls_run K F B.toDf hpow R
+  fun K B _ _ _ _ _ _ _ _ _ F hpow R ↦ fillCalls_run K F B hpow R
 
 /-- `P05BuildProgressAtBuild` holds. -/
 theorem p05_buildProgressAtBuild : P05BuildProgressAtBuild rt S Sr Sd S2 Sm Si k tb tlsOff :=
-  fun K B _ _ _ _ _ _ _ _ _ F hpow R ↦ progress_run K F B.toDf hpow R
+  fun K B _ _ _ _ _ _ _ _ _ F hpow R ↦ progress_run K F B hpow R
 
 end
 

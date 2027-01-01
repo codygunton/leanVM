@@ -22,7 +22,7 @@ on one of the two says nothing of the other.
 
 **Not said.** That the run calls neither setup: only that no listed stop is of the kind `setup` there; a failed allocation is of the kind `alloc` wherever it is. The case `built` excludes the listed stops, so here it says nothing of an earlier state that is a
 stop inside `TOPOLOGY`'s setup, and `program_run_trace` does: these theorems do not replace it. An input on which the executor fails is not covered (`program_fault_trace` and `program_call_trace` keep both setups), so a caller that does not know if the
-executor halts gets nothing new. The setups' trusted contracts stay premises, in `ProveLibrary`. What
+executor halts gets nothing new. The setups' trusted contracts stay premises, in `ProveLibraryDf`. What
 `ProgramEach` does not say, this does not say either. A process with one thread may never set `POOL` up; the second theorem does not speak of it.
 -/
 

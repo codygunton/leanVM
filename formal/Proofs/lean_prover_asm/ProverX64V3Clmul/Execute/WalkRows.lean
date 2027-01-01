@@ -72,14 +72,20 @@ theorem bothWalks [Host] (K : WalkMem.MemWalkKit) (rt : Runtime) (S T : Nat) : B
   ⟨fun h ↦ h.lib.elim fun _ ⟨_, _, _, hRC⟩ ↦ WalkMem.walkMem_of_contracts h.code h.placeValue h.align hRC h.room,
     fun _ _ _ _ _ _ _ _ _ _ h ⟨_, h1⟩ ⟨_, h2⟩ h3 h4 h5 ↦ SegWalk.walk_claim_at h h1 h2 h3 h4 h5 fun _ h ↦ h⟩
 
-theorem segHandlers [Host] {rt : Runtime} {T : Nat} (reads : BitVec 64 → Prop) (Ent : DataMem → BitVec 64 × Nat → Option (Array (List E)) → Prop) :
-    OnClaims rt T fun E ↦ ∀ h, SegWalk.Loop.HandlerOk E (SegWalk.Kit.workerKit reads Ent) SegWalk.Kit.loopKit E.rt T h := by
+/-- **The callees of the segment walk's handlers** have their contracts in the run of each claim. -/
+theorem claimCallees [Host] {rt : Runtime} {T : Nat} :
+    OnClaims rt T fun E ↦ E.Ok ∧ E.Full ∧ SegWalk.HandlerCallees E E.rt (T - (walkFrame + 8)) := by
   intro F S0 tb R W Z m0 d0 h _ _ C P hT
   have hw : walkFrame + 8 = 2800 := rfl
   have hF : (claimRun F rt S0 tb R W Z m0).Full := ⟨(ProverAsm.Runtime.once_full : (onceCfg (ProverX64V3Clmul.Hints.tableCellZ Z) F rt S0 tb R W m0).Full).kept⟩
   have hE : (claimRun F rt S0 tb R W Z m0).Ok := h.okAt fun _ h ↦ h
-  have H := SegWalk.handlerCallees (E := claimRun F rt S0 tb R W Z m0) (S := rt.budget + 720) (D := rt.budget + 3168) (T := T - (walkFrame + 8))
-    hE hF C (fun _ hD ↦ ProverX64V3Clmul.Execute.SegWalk.once_dlog_at P h hD fun _ h ↦ h) (Nat.le_refl _) (by omega) (by omega)
+  exact ⟨hE, hF, SegWalk.handlerCallees (E := claimRun F rt S0 tb R W Z m0) (S := rt.budget + 720) (D := rt.budget + 3168) (T := T - (walkFrame + 8))
+    hE hF C (fun _ hD ↦ ProverX64V3Clmul.Execute.SegWalk.once_dlog_at P h hD fun _ h ↦ h) (Nat.le_refl _) (by omega) (by omega)⟩
+
+theorem segHandlers [Host] {rt : Runtime} {T : Nat} (reads : BitVec 64 → Prop) (Ent : DataMem → BitVec 64 × Nat → Option (Array (List E)) → Prop) :
+    OnClaims rt T fun E ↦ ∀ h, SegWalk.Loop.HandlerOk E (SegWalk.Kit.workerKit reads Ent) SegWalk.Kit.loopKit E.rt T h := by
+  intro F S0 tb R W Z m0 d0 h a b C P hT
+  obtain ⟨hE, hF, H⟩ := claimCallees F S0 tb R W Z m0 d0 h a b C P hT
   exact H.handlers hE hF (SegWalk.Kit.planLenLaw_workerKit reads Ent)
 
 theorem hintHandlers [Host] (K : WalkMem.MemWalkKit) (rt : Runtime) (S T : Nat) (ts : List (Fin 16)) : HintHandlers K rt S T ts :=

@@ -3,13 +3,12 @@ import ProverX64V3Clmul.Shim.C12.GotFree
 import ProverAsm.Heavy
 
 /-!
-# C12.03: the fixed text against the landed one
+# C12.03: the statements and the theorems that prove them
 
-`Deployment.C12.Target.<name>` is the fixed text of `drafts/targets/C12.03.lean`, word for word, under its file's imports and
-opens. It is `ProverFVDraft.Runtime.<name>` by definition (`<name>_eq`), so the landed theorem proves it (`<name>_holds`).
+`Deployment.C12.Target.<name>` is the statement `ProverFVDraft.Runtime.<name>`, written out. It is that statement by definition
+(`<name>_eq`), so its theorem proves it (`<name>_holds`).
 
-The text was corrected on 31 December 2026, with the library's contracts: the state at the callee's entry meets the calling rule (`CallRule`), not only
-a clear direction flag.
+The state at the callee's entry has to meet the calling rule (`CallRule`: RSP is 8 modulo 16 and the direction flag is clear).
 -/
 
 namespace Deployment.C12.Target

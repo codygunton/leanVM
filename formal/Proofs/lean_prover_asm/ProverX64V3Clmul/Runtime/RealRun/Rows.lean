@@ -37,6 +37,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_06_linearRunJob
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_07
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_07_absorb
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_08
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C2_08_frames
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C302
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C306
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C307Bound
@@ -61,6 +62,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_03_complete
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_04
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_04L
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_05_finish
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_06
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C5_07
@@ -78,6 +80,7 @@ public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_01
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_02
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_05
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_11
+public import ProverX64V3Clmul.Runtime.RealRun.Rows.C9_writer
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.COnce
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CPool
 public import ProverX64V3Clmul.Runtime.RealRun.Rows.CStackBudget
@@ -162,6 +165,12 @@ def rows : List Row := ([
   Rows.rowC2_07,
   Rows.rowC2_07_absorb,
   Rows.rowC2_08,
+  Rows.rowC2_08_noOther,
+  Rows.rowC2_08_new,
+  Rows.rowC2_08_leaf,
+  Rows.rowC2_08_complete,
+  Rows.rowC2_08_confined,
+  Rows.rowC2_08_grind,
   Rows.rowC302,
   Rows.c306,
   Rows.rowC307Bound,
@@ -186,6 +195,7 @@ def rows : List Row := ([
   Rows.rowC5_03_complete,
   Rows.rowC5_04,
   Rows.rowC5_04L,
+  Rows.rowC5_05,
   Rows.rowC5_05_finish,
   Rows.rowC5_06,
   Rows.rowC5_07,
@@ -206,6 +216,8 @@ def rows : List Row := ([
   Rows.rowC9_05,
   Rows.rowC9_11,
   Rows.rowC9_11_spec,
+  Rows.rowC9_03,
+  Rows.rowC9_04,
   Rows.rowC1214,
   Rows.rowC1214state,
   Rows.rowC1208,
@@ -291,6 +303,8 @@ def rowDefs : List (String × List Row) := [
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC12_12", [Rows.rowC12_12]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC12_17_entropy", [Rows.rowC12_17_entropy]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC1218Io", [Rows.rowC1218Io]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.c1219Late", [Rows.c1219Late]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.c1219Next", [Rows.c1219Next]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC1_01", [Rows.rowC1_01]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC1_01_delayedSum", [Rows.rowC1_01_delayedSum]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC1_03", [Rows.rowC1_03]),
@@ -319,6 +333,12 @@ def rowDefs : List (String × List Row) := [
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC2_07", [Rows.rowC2_07]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC2_07_absorb", [Rows.rowC2_07_absorb]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC2_08", [Rows.rowC2_08]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC2_08_noOther", [Rows.rowC2_08_noOther]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC2_08_new", [Rows.rowC2_08_new]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC2_08_leaf", [Rows.rowC2_08_leaf]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC2_08_complete", [Rows.rowC2_08_complete]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC2_08_confined", [Rows.rowC2_08_confined]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC2_08_grind", [Rows.rowC2_08_grind]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC302", [Rows.rowC302]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.c306", [Rows.c306]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC307Bound", [Rows.rowC307Bound]),
@@ -343,6 +363,7 @@ def rowDefs : List (String × List Row) := [
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_03_complete", [Rows.rowC5_03_complete]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_04", [Rows.rowC5_04]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_04L", [Rows.rowC5_04L]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_05", [Rows.rowC5_05]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_05_finish", [Rows.rowC5_05_finish]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_06", [Rows.rowC5_06]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC5_07", [Rows.rowC5_07]),
@@ -363,6 +384,8 @@ def rowDefs : List (String × List Row) := [
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC9_05", [Rows.rowC9_05]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC9_11", [Rows.rowC9_11]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC9_11_spec", [Rows.rowC9_11_spec]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC9_03", [Rows.rowC9_03]),
+  ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC9_04", [Rows.rowC9_04]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC1214", [Rows.rowC1214]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC1214state", [Rows.rowC1214state]),
   ("ProverX64V3Clmul.Runtime.RealRun.Rows.rowC1208", [Rows.rowC1208]),

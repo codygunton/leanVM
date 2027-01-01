@@ -24,7 +24,7 @@ import ProverAsm.Heavy
 
 The exact count is `run_pages_exact` (`SegSerial.lean`), taken through `execute_once` by `once_fits_pages`; no walk is made again.
 
-**More premises than the text**: `GrowsAfterMarks`; `eventsFit`; `DfKept` (in `ProveLibrary`); `DBG_PROF` not set; the linked file; the state at the prover's own call (`AtProve`, `ExecLoaded`) in the place of `PublicationEntry`. The stack of `layout_of` is `execStack b`, with its contract proved.
+**More premises than the text**: `GrowsAfterMarks`; `eventsFit`; `LibDf` (in `ProveLibraryDf`); `DBG_PROF` not set; the linked file; the state at the prover's own call (`AtProve`, `ExecLoaded`) in the place of `PublicationEntry`. The stack of `layout_of` is `execStack b`, with its contract proved.
 -/
 
 namespace ProverX64V3Clmul.Execute.ExecOnce

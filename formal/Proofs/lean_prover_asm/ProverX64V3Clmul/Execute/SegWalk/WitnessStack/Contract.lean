@@ -51,21 +51,24 @@ def fw (c : HCtx) (p : BitVec 64) : Prop :=
 /-- The registers `WitnessStack` keeps: R15. -/
 def kept : List Reg64 := [.r15]
 
-/-- **`WitnessStack`'s contract**, its code placed at `k`, the run `r`'s streams at `sp`. -/
+/-- **`WitnessStack`'s ends**, its code placed at `k`, the run `r`'s streams at `sp`: the next hint, the error exit 9849 of a failed pop,
+the error exit 9593 of a run past `MAX_CELLS`, or a stop. -/
+abbrev SpecPost [Host] (ρ : RunCfg) (k : Nat) (c : HCtx) (r : Run) (sp : BitVec 64) (es : Nat → BitVec 64 × Nat)
+    (base len : Nat) (m : MachineState) : Prop :=
+  (m.pc = Host.addrOf (k + 250) ∧ c.fp + base + len ≤ maxCells ∧
+    ∃ vs st, popStream r.streams c.sid len = .ok (vs, st) ∧
+      WitnessNext c (fw c) kept (putRunSeg c.s (c.fp + base) vs) sp st es m.data) ∨
+  (m.pc = Host.addrOf (k + 9849) ∧ c.fp + base + len ≤ maxCells ∧
+    ∃ f, popStream r.streams c.sid len = .error f ∧
+      ErrOut c (fw c) kept c.s (ErrStored c (faultTag f)) m.data) ∨
+  (m.pc = Host.addrOf (k + 9593) ∧ maxCells < c.fp + base + len ∧
+    ErrOut c (fw c) kept c.s (CellAddress.ErrIn c .rax .rbx outOfMemoryTag) m.data) ∨
+  ρ.Stp m
+
+/-- **`WitnessStack`'s contract**: from its entry, one of its ends. -/
 def Spec [Host] (ρ : RunCfg) (k : Nat) (c : HCtx) (r : Run) (sp : BitVec 64) (es : Nat → BitVec 64 × Nat)
     (base len : Nat) : Prop :=
-  Eventually ρ.tr
-    (fun m ↦
-      (m.pc = Host.addrOf (k + 250) ∧ c.fp + base + len ≤ maxCells ∧
-        ∃ vs st, popStream r.streams c.sid len = .ok (vs, st) ∧
-          WitnessNext c (fw c) kept (putRunSeg c.s (c.fp + base) vs) sp st es m.data) ∨
-      (m.pc = Host.addrOf (k + 9849) ∧ c.fp + base + len ≤ maxCells ∧
-        ∃ f, popStream r.streams c.sid len = .error f ∧
-          ErrOut c (fw c) kept c.s (ErrStored c (faultTag f)) m.data) ∨
-      (m.pc = Host.addrOf (k + 9593) ∧ maxCells < c.fp + base + len ∧
-        ErrOut c (fw c) kept c.s (CellAddress.ErrIn c .rax .rbx outOfMemoryTag) m.data) ∨
-      ρ.Stp m)
-    ⟨c.m0, Host.addrOf (k + 886)⟩
+  Eventually ρ.tr (SpecPost ρ k c r sp es base len) ⟨c.m0, Host.addrOf (k + 886)⟩
 
 end
 

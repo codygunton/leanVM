@@ -30,7 +30,7 @@ open ProverX64V3Clmul.Execute.WalkMem.E2.FieldLimbs (add_eval ult_lit_eval)
 
 @[expose] public section
 
-variable [Host] {k : Nat} {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {sid : Nat}
+variable [Host] {k : Nat} {c : Ctx} {s : LS} {L i n : Nat} {hp sp : BitVec 64} {h : RHint} {sid : Nat}
   {m : MachineData}
 
 /-- **Past the entry**: memory, RSP, the direction flag, RBX, RBP and R14 as at the entry `m`,
@@ -99,6 +99,13 @@ theorem entry_step (hpl : Placed ExecuteMem.code k) {name : String} {base len : 
     have := of_decide_eq_false hc'
     exact .inr ⟨hpc, by unfold maxCells; omega⟩
 
+/-- **At `946` the pop is next** (`PopReady`), the loop still at `s`. -/
+theorem AtRun.ready (H : HintPre c s L i n hp sp h sid m) {b len iE : Nat} {st0 : MachineState} (hA : AtRun k m b len 946 iE st0)
+    (hpc0 : st0.pc = Host.addrOf (k + 946)) : PopReady c k L 946 s s m b st0 := by
+  obtain ⟨hd0, hrsp0, hdf0, hrbx0, hrbp0, hr140, hr150, -⟩ := hA
+  exact ⟨hpc0, H.on.congr hd0 hrsp0 hdf0, Step.of_fixed H.on (fun p hp ↦ by rw [hd0]; exact hp) (W := fun _ ↦ False)
+    (fun p _ ↦ by rw [hd0]) (fun _ hp ↦ hp.elim), fun p _ ↦ by rw [hd0], ⟨rfl, rfl, rfl, rfl⟩, hrbx0, hr140, hrbp0.trans H.rbp, hr150⟩
+
 /-- **The run past `MAX_CELLS`** (`935`): `ExecError::new` with `OutOfMemory`, then the error
 exit. -/
 theorem err_step (hpl : Placed ExecuteMem.code k) (hS : ExecErrorNewAllocSpec c.rt c.S)
@@ -138,26 +145,18 @@ theorem hintOk_witnessStack {K : MemWalkKit} {rt : Runtime} {S : Nat}
   obtain ⟨name, base, len, rfl⟩ : ∃ name base len, h = .witnessStack name base len := by
     cases h <;> simp [hintTag] at ht
     exact ⟨_, _, _, rfl⟩
+  have hF : witnessStackFields m.dmem (hintAt hp i) base len := H.hint.1
   refine (entry_step hpl H).bind fun st0 hA ↦ ?_
   obtain ⟨-, -, -, -, -, -, -, hpc0⟩ := id hA
   rcases hpc0 with ⟨hpc0, hle⟩ | ⟨hpc0, hgt⟩
-  · cases hps : popStream s.r.streams sid len with
+  · have h0 := hA.ready H hpc0
+    cases hps : popStream s.r.streams sid len with
     | error f =>
-      obtain ⟨hd0, hrsp0, hdf0, hrbx0, hrbp0, hr140, -, -⟩ := hA
-      exact pop_fail hpl hE hfail popW poppedW faultW (by decide) (by decide) (by decide) (by decide) H hpc0 (H.on.congr hd0 hrsp0 hdf0)
-        (Step.of_fixed H.on (fun p hp ↦ by rw [hd0]; exact hp) (W := fun _ ↦ False)
-          (fun p _ ↦ by rw [hd0]) (fun _ hp ↦ hp.elim)) (fun p _ ↦ by rw [hd0]) rfl rfl
-        hrbx0 hr140 (hrbp0.trans H.rbp)
-        (show witnessStackFields m.dmem (hintAt hp i) base len from H.hint.1).2 (H.sidIn rfl) hps (by rw [runHint_witnessStack, if_pos_eq' hle, hps])
+      exact pop_fail hpl hE hfail popW poppedW faultW (by decide) (by decide) (by decide) (by decide) H h0 hF.2 (H.sidIn rfl) hps
+        (by rw [runHint_witnessStack, if_pos_eq' hle, hps])
     | ok p =>
       obtain ⟨vs, streams'⟩ := p
-      obtain ⟨hd0, hrsp0, hdf0, hrbx0, hrbp0, hr140, hr150, -⟩ := hA
-      have hF : witnessStackFields m.dmem (hintAt hp i) base len := H.hint.1
-      exact pop_run hpl hG hC hSp hpop hPS popW poppedW loopW (by decide) (by decide) (by decide) H
-        hpc0 (H.on.congr hd0 hrsp0 hdf0)
-        (Step.of_fixed H.on (fun p hp ↦ by rw [hd0]; exact hp) (W := fun _ ↦ False)
-          (fun p _ ↦ by rw [hd0]) (fun _ hp ↦ hp.elim)) (fun p _ ↦ by rw [hd0])
-        ⟨rfl, rfl, rfl, rfl⟩ hrbx0 hr140 (hrbp0.trans H.rbp) hr150 hF.2 hle hps
+      exact pop_run hpl hG hC hSp hpop hPS popW poppedW loopW (by decide) (by decide) (by decide) H h0 hF.2 hle hps
         (by rw [runHint_witnessStack, if_pos_eq' hle, hps])
   · exact err_step hpl hE babyBlocksPos H hA hpc0 hgt
 
