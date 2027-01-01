@@ -156,7 +156,7 @@ theorem finSteps (K : FinCut c P σ l d bl own tb obl fx sb z rh Nr hk nk hc hl 
       have h2 := hs.2.2.2
       refine ⟨by omega, fun i hi ↦ by omega⟩
     · have hb := K.lay.la.2.2 _ (K.lay.live_bl (blk (mem_vecBlock hk 200 h0)))
-      exact ⟨hb.2.2.2.1, fun i hi ↦ hb.1 i (Nat.lt_of_lt_of_le hi (Nat.mul_le_mul_left _ hs.2.2.2))⟩
+      exact ⟨Nat.lt_trans hb.2.2.2.1 (by decide), fun i hi ↦ hb.1 i (Nat.lt_of_lt_of_le hi (Nat.mul_le_mul_left _ hs.2.2.2))⟩
   have L := fun j (hj : j < wordOf d (c.R + 16#64) 8) ↦ (K.lay.out j hj).lanes
   have eln : ∀ j, j < wordOf d (c.R + 16#64) 8 → (finG c P σ l d obl fx z).ln j = (hl j).ptr := fun j hj ↦
     ptrAt_eq (by have := (L j hj).2.1; rwa [show outA (ptrAt d (c.R + 24#64)) j + 560#64 + 8#64 = outA (ptrAt d (c.R + 24#64)) j + 568#64 from
