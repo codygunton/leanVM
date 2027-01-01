@@ -105,8 +105,7 @@ theorem at2656Lend_of {msg : List K} (hf : fits s.dataRegions = true) (hp : (len
   have e1 : (ProverAsm.Statement.Commit.X64.proveCommitLoc.msg s.data, 8 * msg.length) = commitMsg s := by
     rw [hm]
     simp only [proveCommitLoc, commitMsg, frameWord_eq hf]
-  refine ⟨fun b hb ↦ setOf_iff.mp (List.all_eq_true.mp h1 b hb), fun q hq hx ↦ sepB_of h2 hq hx, fun q hq hx ↦ ?_, fun hT q hq hx ↦ ?_, fun q hq hx ↦ ?_,
-    fun q hq hx ↦ sepB_of h6 hq ⟨errnoR, List.mem_singleton_self _, hx⟩⟩
+  refine ⟨fun b hb ↦ setOf_iff.mp (List.all_eq_true.mp h1 b hb), fun q hq hx ↦ sepB_of h2 hq hx, fun q hq hx ↦ ?_, fun hT q hq hx ↦ ?_, fun q hq hx ↦ ?_, fun q hq hx ↦ sepB_of h6 hq ⟨_, List.mem_singleton_self _, hx⟩⟩
   · have hx' : InRegions (poolBytesR R s) q := poolBytes_in (R := R) hf hx
     exact sepB_of h3 hq hx'
   · rw [Bool.or_eq_true, decide_eq_true_eq] at h4
@@ -331,16 +330,17 @@ theorem layoutStill_of (hf : fits s.dataRegions = true) (hp : (layoutStillParts 
         unfold Fragment.InFrag Fragment.fragBase at hx
         rwa [Stop.rsp_data] at hx
 
-/-! ## `OodStart.consts`, `OodStart.claim` -/
+/-! ## `OodStart.consts`, `OodStart.claim`, `OodStart.errno` -/
 
-/-- **`OodStart.consts`, `OodStart.claim`**. -/
+/-- **`OodStart.consts`, `OodStart.claim`, `OodStart.errno`**. -/
 theorem constsClaim_of (hp : (constsClaimParts R s).all (·.2) = true) :
     (∀ r ∈ ProverAsm.Commit.X64.Ood.Entry.commitConsts, Apart r.1 r.2 (frameAt s.data 8) 2880) ∧
-      ∀ q, InRange claimOnceSlot.1 claimOnceSlot.2 q → ¬ (s.σP R).own q ∧ ¬ scratchRet s.data oodStack q ∧ ¬ Fragment.InFrag s.data 2888 q := by
+      (∀ q, InRange claimOnceSlot.1 claimOnceSlot.2 q → ¬ (s.σP R).own q ∧ ¬ scratchRet s.data oodStack q ∧ ¬ Fragment.InFrag s.data 2888 q) ∧
+      ∀ q, InRange (gotAddr "__errno_location") 8 q → ¬ (s.σP R).own q := by
   simp only [constsClaimParts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hp
-  obtain ⟨h1, h2, h3⟩ := hp
+  obtain ⟨h1, ⟨h2, h3⟩, h4⟩ := hp
   simp only [regionsApartB, Bool.and_eq_true, List.all_eq_true] at h1
-  refine ⟨fun r hr ↦ apart_of (h1.2 r hr _ (List.mem_singleton_self _)), fun q hq ↦ ⟨offOwn_of h2 hq, fun hx ↦ ?_, fun hx ↦ ?_⟩⟩
+  refine ⟨fun r hr ↦ apart_of (h1.2 r hr _ (List.mem_singleton_self _)), fun q hq ↦ ⟨offOwn_of h2 hq, fun hx ↦ ?_, fun hx ↦ ?_⟩, fun q hq ↦ offOwn_of h4 hq⟩
   · exact regionsApart_of h3 q ⟨_, List.mem_singleton_self _, hq⟩ ⟨stkR s, List.mem_cons_self .., by rwa [scratchRet, Stop.rsp_data] at hx⟩
   · refine regionsApart_of h3 q ⟨_, List.mem_singleton_self _, hq⟩ ⟨fragR s, List.mem_cons_of_mem _ (List.mem_cons_self ..), ?_⟩
     unfold Fragment.InFrag Fragment.fragBase at hx

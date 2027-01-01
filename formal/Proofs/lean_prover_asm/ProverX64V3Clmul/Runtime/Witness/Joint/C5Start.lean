@@ -162,10 +162,10 @@ theorem oodStartC (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) :
     have h2 := hk.inside hs
     have h3 := (WarmProve.fixed_off hF (slot_fixed claim_mem) hq).1
     omega
-  · obtain ⟨e, h1, h2⟩ := hF.slot "__errno_location" (by decide +kernel)
-    rw [e] at hq
-    have h3 := rgN hq (by omega)
-    have h4 := (own_at ho).1
+  · obtain ⟨e1, h1, h2⟩ := hF.slot "__errno_location" (by decide +kernel)
+    obtain ⟨i, hi, rfl⟩ := ProverAsm.Runtime.range_offset hq
+    have h3 := (ProverAsm.Witness.TwoState.own_at ho).1
+    rw [e1, nat_add (by omega)] at h3
     omega
 
 theorem preL (hF : HostFacts G C) (hT : ThreadFacts C) (hS : S ≤ 65536) (h8 : 8 ≤ S) :
