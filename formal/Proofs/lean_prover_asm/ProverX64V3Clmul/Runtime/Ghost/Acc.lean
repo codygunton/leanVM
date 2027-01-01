@@ -61,6 +61,18 @@ theorem _root_.NativeRustcX64.Sym.Cfg.At2.walkA (hE : E.Acc) {code : List Direct
   exact Eventually.bindR (hE.run ⟨d, _⟩ _ (run_reachesAcc hp hw hA.wf (fun _ h ↦ mem_of_allOf hret h) hA.m (hin.rd _ _) (hin.wr _ _)))
     fun st ⟨lf, hlf, h⟩ ↦ mem_of_allOf cont hlf st h
 
+/-- **A walk whose environment is of the run's bytes** (`walk_thenIn`). -/
+theorem RunCfg.Acc.walk (hE : E.Acc) {code : List Directive} {jt : List (Nat × Nat)} {cuts : List Nat} {k : Nat} {env : Env}
+    (hp : NativeRustcX64.Placed code k) {i : Nat} {S : SState} {lv : List Leaf} (hw : Sym.run code jt cuts i S = some lv) (hwf : env.WFRo)
+    {st : MachineState} (hin : EnvIn (E.Rd st.data.dmem) (E.Wr st.data.dmem) env) (hret : AllOf (fun lf ↦ lf.stop.RetOk env k) lv)
+    (hpc : st.pc = Host.addrOf (k + i)) (hm : Match env S st.data) {R : MachineState → Prop}
+    (cont : AllOf (fun lf ↦ ∀ st', lf.Holds env k st' → Eventually E.tr R st') lv) : Eventually E.tr R st := by
+  obtain ⟨d, pc⟩ := st
+  simp only at hpc
+  subst hpc
+  exact Eventually.bindR (hE.run ⟨d, _⟩ _ (run_reachesAcc hp hw hwf (fun _ h ↦ mem_of_allOf hret h) hm (fun r b n hr i hi ↦ (hin r b n hr i hi).1)
+    fun r b n hr hn i hi ↦ (hin r b n hr i hi).2 hn)) fun st ⟨lf, hlf, h⟩ ↦ mem_of_allOf cont hlf st h
+
 /-- **A block whose regions are the run's.** -/
 theorem RunCfg.Acc.exec (hE : E.Acc) {env : Env} {ds : List Directive} {k : Nat} {S S' : SState} {x : Exit} {st : MachineState} {R : MachineState → Prop}
     (hk : ds.IsInfixAt Host.prog k) (hx : Sym.exec ds S = some (S', x)) (hwf : env.WFRo) (hin : EnvIn (E.Rd st.data.dmem) (E.Wr st.data.dmem) env)

@@ -161,7 +161,7 @@ theorem PlanAt.jobTo (h : PlanAt S σ0 T pool wp cell sc mE F Sd l σ e ls hp s)
     show e.tasks < _
     omega
   · have hrun := plan_claims (T := T) (tbs := sc.tbs) (job := planJob e) (cell := cell) (J := planJ s.dmem e ls hp) h.mem hcl rfl rfl rfl fun _ h ↦ h
-    refine (ClaimRunSlots.dispatch hd hA (ids := False) (fun c hc m' ks h1 h2 h3 h4 h5 ↦ hrun c hc m' ks h1 h2 h3 h4 fun q hq ↦
+    refine (ClaimRunSlots.dispatch hd hA (ids := False) (fun c hc m' ks h1 h2 h3 h4 hh h5 ↦ hrun c hc m' ks h1 h2 h3 h4 hh fun q hq ↦
       (h5 q hq).trans (hm q (hq.1.imp_right (hW c q hc)))) (plan_use h.mem rfl _) hJ (fun q hq ↦ ?hole) (fun hx ↦ False.elim hx)).mono fun st hx ↦ hx.imp_right fun ⟨a, b, w, γ, hγ⟩ ↦ ?done
     case done =>
       obtain ⟨-, -, -, -, -, hγ⟩ := hγ.out
