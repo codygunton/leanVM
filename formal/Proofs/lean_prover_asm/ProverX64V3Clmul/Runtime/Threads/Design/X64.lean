@@ -490,10 +490,17 @@ def AllocCallIn [Kraken.Labels] {G : Type} (rt : Runtime) (A : AllocEntries) (C 
       Handed C B (fun _ ↦ False) g g' m' (BitVec.ofNat 64 (wordOf m'.dmem (reg m .rdi) 8)) (reg m .rdx).toNat
         (reg m .rsi).toNat)) g st P
 
+/-- **The program's image, as the Host places it**: the bytes of each directive of `Host.exe` (its code and data),
+at the directive's address for its size. It is never larger than the image the loader maps, so `AllocCalls` with it
+cannot be false for that reason; every end statement and row instantiates `AllocCalls`' image with it, and the
+parameter stays only inside lemmas. (To become the checked layout's loaded segments, `.bss` included.) -/
+def HostImage [Host] (q : BitVec 64) : Prop :=
+  ∃ k x, Host.exe.program[k]? = some x ∧ InRange (Host.exe.addrOf k).toBitVec x.size q
+
 /-- **The allocator in the thread model** (trusted of the allocator that the program is linked with, whose entries
 are `A`: `glibcAlloc` at the current pin), a structure apart from `StartCalls` so that it can be dropped as a whole:
 a block's size is told by its address; in a state in order the library owns no byte of a live block and none of the
-program's own image `Img` (its loaded segments, `.bss` included): glibc's use of a chunk's last word as the next
+program's own image `Img` (`HostImage` in every end statement and row): glibc's use of a chunk's last word as the next
 chunk's `prev_size` applies only to a FREE chunk; at each of its entries (`HeapPc A`) a call by any thread is
 `AllocCallIn` on the thread's view and the library's state, reading `libRd` and writing `libWr` with the footprints
 `heapR` and `heapW`; and a call whose contract's premises hold returns. -/

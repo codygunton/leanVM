@@ -277,7 +277,15 @@ The branch is `prover-fv/worker/a/a-threads2` (from a-thstart, with a-threads me
   instantiates from the checked ELF) says that in a state in order no byte of a live block and none of `Img` is the
   library's; the witness keeps live blocks apart and off its owned bytes (`WLib.disj`, `.bo`). `ownOff_of`,
   `wordsOff_of_live` derive `WordsOff`; `site_dispatch` takes `hlive` (each dispatch byte a live block, image, or a
-  thread's own: `OwnApart`), `hAC`, `hok` instead of `hlo`.
+  thread's own: `OwnApart`), `hAC`, `hok` instead of `hlo`. The image is FIXED in every end statement and row as
+  `HostImage` (`Design/X64.lean`: the bytes of each directive of `Host.exe` at its address for its size, never
+  larger than the loaded image); the parameter stays only inside lemmas.
+  FOLLOW-UP (no work yet): `HostImage` becomes the checked layout's loaded segments, `.bss` included: lane B's
+  `NativeRustc.Binary.Elf64.File.loadSegments : File → List Phdr` (`formal/Bridge/Elf/Binary/Elf64.lean:673`), a
+  segment covering `[p.pVaddr, p.pVaddr + p.pMemsz)`, `f` the certificate's `Cert.file`:
+  `ImgElf f a := ∃ p ∈ f.loadSegments, p.pVaddr ≤ a ∧ a < p.pVaddr + p.pMemsz`. CAUTION: the layout has load base 0
+  (`LIMITATIONS`' load-base row) while the runs load at a PIE base (`0x5555555xxxxx`): shift by the same base the
+  Host's labels use; do not round to pages (smaller is safe).
 
 **Left, in order** (all internal premises, none in an end statement):
 1. What `WordsOff`/`hlive` now rest on: the pool block live in every state (leaked, never freed), the job's window
